@@ -12,6 +12,8 @@
 #include "WbLife.generated.h"
 
 class UProceduralMeshComponent;
+class UInstancedStaticMeshComponent;
+class AWbLand;
 class UMaterialInterface;
 class AWbCameraRig;
 
@@ -48,6 +50,9 @@ private:
 	/** Flat quads on the ground (the steam's shadow). */
 	void BuildFlat(UProceduralMeshComponent* C, UMaterialInterface* M, const TArray<FSprite>& S);
 	void Wisps(float Dt);
+	/** Now and then a small flock of gulls crosses the view, flapping and gliding, with real shadows. */
+	void Birds(float Dt);
+	double Ground(double X, double Y) const;
 
 	UPROPERTY(Transient) TObjectPtr<UProceduralMeshComponent> SteamMesh;
 	UPROPERTY(Transient) TObjectPtr<UProceduralMeshComponent> ShadowMesh;
@@ -56,6 +61,12 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> ShadowMat;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> WispMat;
 	UPROPERTY(Transient) TObjectPtr<AWbCameraRig> Rig;
+	UPROPERTY(Transient) TObjectPtr<AWbLand> Land;
+	UPROPERTY(Transient) TObjectPtr<UInstancedStaticMeshComponent> BirdMesh;
+
+	struct FFlock { FVector Start = FVector::ZeroVector; FVector Dir = FVector::ForwardVector; double T0 = 0.0, Length = 0.0; float Speed = 1000.0f; int32 Count = 0; int32 Seed = 0; bool bActive = false; };
+	FFlock Flock;
+	double NextFlock = 8.0;
 
 	TArray<FPuff> Puffs;
 	TMap<uint32, FEngine> Engines;

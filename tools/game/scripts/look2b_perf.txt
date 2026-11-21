@@ -1,0 +1,52 @@
+# look-b frame rate (packaged, 3440 x 1440, no cap): the seed-1 sites with a bridge and two trains with steam; at Top
+# and at Medium: the bridge lake close, the busiest mid view idle and touring (the worst camera), the whole map.
+#   UE_SLOT_EXCLUSIVE=1 tools/game/run.sh look2b-perf tools/game/scripts/look2b_perf.txt --res 3440x1440 --packaged
+seed 1
+play
+speed 1
+fps free
+tool track
+cam 47 21 -45 30
+wait 10
+xdrag tile:40.5,20.5 tile:46.5,20.5 20
+xdrag tile:47.25,20.75 tile:52.25,25.75 20
+cam 107 19 -45 30
+wait 10
+tool bridge
+xdrag tile:102.5,19.5 tile:113.5,19.5 20
+tool track
+xdrag tile:101.5,19.5 tile:92.5,19.5 20
+xdrag tile:114.5,19.5 tile:122.5,19.5 20
+tool train
+xmouse tile:97.6,19.5
+xclick
+xmouse tile:118.6,19.5
+xclick
+xmouse tile:44.6,20.5
+xclick
+tool none
+preset 3
+cam 104 19 -45 14
+waitsec 10
+perf top_bridge 6
+cam 80 40 -45 60
+waitsec 6
+perf top_idle 8
+perf top_tour 15 tour
+cam 64 64 -45 128
+waitsec 4
+perf top_wide 6
+jshot perf_top_wide
+preset 1
+cam 104 19 -45 14
+waitsec 6
+perf medium_bridge 6
+jshot perf_medium_bridge
+cam 80 40 -45 60
+waitsec 6
+perf medium_idle 8
+perf medium_tour 15 tour
+cam 64 64 -45 128
+waitsec 4
+perf medium_wide 6
+quit

@@ -105,6 +105,13 @@ void AWbSky::Apply()
 		const float WYaw = FMath::DegreesToRadians(T.F(TEXT("wind.dir"), 25.0f));
 		CloudMid->SetVectorParameterValue(TEXT("Layout_WindControls"), FLinearColor(FMath::Cos(WYaw), FMath::Sin(WYaw), 0.5f, T.F(TEXT("cloud.wind_speed"), 0.33f) * (0.5f + T.F(TEXT("wind.speed"), 0.45f))));
 	}
+	// look-b: lighter cloud undersides (the water reflects them: dark ones read as blotches), lit by the land below
+	// the volumetric clouds stay out of the sky light's capture (and so out of the water's reflections, where their dark
+	// undersides read as blotches); the water draws soft reflections of the same drifting cloud field itself
+	Cloud->SetVisibleInRealTimeSkyCaptures(T.F(TEXT("cloud.in_capture"), 1.0f) > 0.5f);
+	Cloud->SetSkyLightCloudBottomOcclusion(T.F(TEXT("cloud.bottom_occlusion"), 0.5f));
+	const FLinearColor Albedo = T.C(TEXT("cloud.ground_albedo"), FLinearColor(0.4f, 0.4f, 0.4f));
+	Cloud->SetGroundAlbedo(Albedo.ToFColor(true));
 	Cloud->MarkRenderStateDirty();
 	SkyLight->SetIntensity(T.F(TEXT("sky.intensity"), 1.0f));
 	SkyLight->SetLightColor(T.C(TEXT("sky.color"), FLinearColor(1.0f, 1.0f, 1.0f)));
@@ -163,9 +170,14 @@ void AWbSky::Tick(float Dt)
 	const float Haze = T.F(TEXT("fog.haze"), 0.0f);
 	if (Haze > 0.0f)
 	{
-		Fog->SetStartDistance(float(Dist * T.F(TEXT("fog.haze_start"), 0.8f)));
-		// Unreal's fog density is per 1000 cm; the top of the view lies about 0.45 x the camera's distance beyond the start
-		Fog->SetFogDensity(float(Haze * 1000.0 / (0.45 * Dist)));
+		Fog->SetStartDistance(float(Dist * T.F(TEXT("fog.haze_start"), 0.93f)));
+		// Unreal's fog density is per 1000 cm. At the game camera (38 degrees down, 18 degrees across, 21:9) the top edge of
+		// the view is 1.094 x the focus distance away and the bottom edge 0.922 x, at every zoom: fog.haze is the optical
+		// depth at the top edge, beyond a start of fog.haze_start x the focus distance.
+		const double Span = FMath::Max(0.02, 1.094 - T.F(TEXT("fog.haze_start"), 0.93f));
+		Fog->SetFogDensity(float(Haze * 1000.0 / (Span * Dist)));
+		// the sky itself stays clear (the water mirrors it)
+		Fog->SetFogCutoffDistance(float(Dist * T.F(TEXT("fog.cutoff"), 3.0f)));
 	}
 	// The model-photograph camera: a tilt-shift, the very top and bottom of the view softly out of focus when zoomed in,
 	// gone when zoomed out (a big sensor at the same field of view: the blur falls off with the distance by itself).

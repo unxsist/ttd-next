@@ -365,9 +365,12 @@ void AWbLand::BuildChunk(int32 Cx, int32 Cy)
 				WCol.Append({ Open(X, Y), Open(X + 1, Y), Open(X + 1, Y + 1), Open(X, Y + 1) });
 				// A, B, C run west to east then north: clockwise from above in Unreal's axes is (A, B, C) with
 				// (B - A) x (C - A) = +Z; keep that order.
+				// look-b: split along the same diagonal as the land under it, so the depth in G follows the bank
 				const FVector N = FVector::CrossProduct(B - A, C - A);
-				if (N.Z < 0.0) { WIdx.Append({ Base, Base + 1, Base + 2, Base, Base + 2, Base + 3 }); }
-				else { WIdx.Append({ Base, Base + 2, Base + 1, Base, Base + 3, Base + 2 }); }
+				const bool bFront = N.Z < 0.0;
+				auto WTri = [&](int32 I0, int32 I1, int32 I2) { if (bFront) { WIdx.Append({ Base + I0, Base + I1, Base + I2 }); } else { WIdx.Append({ Base + I0, Base + I2, Base + I1 }); } };
+				if (SplitSwNe(h)) { WTri(0, 1, 2); WTri(0, 2, 3); }
+				else { WTri(0, 1, 3); WTri(1, 2, 3); }
 				// The map's edge under water: a wall down to the base.
 				const bool bEdgeW = X == 0, bEdgeE = X == W - 1, bEdgeS = Y == 0, bEdgeN = Y == H - 1;
 				auto EdgeWall = [&](const FVector& Ea, const FVector& Eb, const FVector& Out)

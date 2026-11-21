@@ -1,7 +1,11 @@
 #include "WbLife.h"
 #include "WbCamera.h"
 #include "WbCommon.h"
+#include "WbLand.h"
 #include "WbTune.h"
+
+#include "Components/InstancedStaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
 
 #include "Camera/CameraComponent.h"
 #include "EngineUtils.h"
@@ -62,6 +66,18 @@ AWbLife* AWbLife::Get(UWorld* World)
 	L->ShadowMat = Mat(TEXT("MI_LookSteamShadow"));
 	L->WispMat = Mat(TEXT("MI_LookWisp"));
 	for (TActorIterator<AWbCameraRig> It(World); It; ++It) { L->Rig = *It; break; }
+	if (UStaticMesh* Gull = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Tiles/Life/SM_life_gull.SM_life_gull"), nullptr, LOAD_NoWarn | LOAD_Quiet))
+	{
+		UInstancedStaticMeshComponent* B = NewObject<UInstancedStaticMeshComponent>(L);
+		B->SetupAttachment(L->RootComponent);
+		B->SetStaticMesh(Gull);
+		B->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		B->SetCastShadow(true);
+		B->SetMobility(EComponentMobility::Movable);
+		B->NumCustomDataFloats = 2;
+		B->RegisterComponent();
+		L->BirdMesh = B;
+	}
 	UE_LOG(LogWb, Display, TEXT("LogWb: life: steam sprites %s, wisps %s"), L->SteamMat ? TEXT("on") : TEXT("missing (MI_LookSteam)"), L->WispMat ? TEXT("on") : TEXT("missing (MI_LookWisp)"));
 	GLife = L;
 	return L;
@@ -275,6 +291,13 @@ void AWbLife::Wisps(float Dt)
 		const float Alpha = Zoom * A * (1.0f - Smooth(0.6f, 1.0f, Edge)) * Near * Below;
 		if (Alpha > 0.002f) { S.Add(FSprite{ P, Size, Spin, Alpha, Frame, FLinearColor::White }); }
 	}
+	static double NextLog = 0.0;
+	if (Clock > NextLog)
+	{
+		NextLog = Clock + 3.0;
+		float MaxA = 0.0f; for (const FSprite& Sp : S) { MaxA = FMath::Max(MaxA, Sp.Alpha); }
+		UE_LOG(LogWb, Display, TEXT("LogWb: wisps %d drawn (max alpha %.2f), zoom %.2f, tiles %.0f, eye z %.0f m, dist %.0f m"), S.Num(), MaxA, Zoom, Tiles, Eye.Z / 100.0, V.Dist / 100.0);
+	}
 	// never over the pointer's working area
 	FVector2f Mouse(-1e6f, -1e6f);
 	if (APlayerController* PC = GetWorld()->GetFirstPlayerController()) { float Mx, My; if (PC->GetMousePosition(Mx, My)) { Mouse = FVector2f(Mx, My); } }
@@ -288,10 +311,75 @@ void AWbLife::Wisps(float Dt)
 	});
 }
 
+double AWbLife::Ground(double X, double Y) const
+{
+	return Land ? Land->SurfaceLevel(X / Wb::TileUU, -Y / Wb::TileUU) * Wb::LevelUU : 0.0;
+}
+
+void AWbLife::Birds(float Dt)
+{
+	if (!BirdMesh || !Rig) { return; }
+	const FWbTune& T = FWbTune::Get();
+	const FWbView& V = Rig->GetView();
+	const double Tiles = Rig->TilesAcross();
+	const double Radius = Tiles * Wb::TileUU * 0.6;
+	if (!Flock.bActive && Clock >= NextFlock && T.F(TEXT("life.birds"), 1.0f) > 0.5f && Tiles <= T.F(TEXT("life.bird_max_tiles"), 70.0f))
+	{
+		// in from beyond the edge of the view, across it, out at the other side: nothing appears or vanishes in sight
+		FRandomStream R(int32(Clock * 1000.0) ^ 0x5eed);
+		const float Ang = R.FRandRange(0.0f, 2.0f * PI);
+		Flock.Dir = FVector(FMath::Cos(Ang), FMath::Sin(Ang), 0.0f);
+		const FVector Side(-Flock.Dir.Y, Flock.Dir.X, 0.0f);
+		const double Margin = Radius + 6000.0;
+		Flock.Start = FVector(V.Focus.X, V.Focus.Y, 0.0) - Flock.Dir * Margin + Side * R.FRandRange(-0.45f, 0.45f) * Radius;
+		Flock.Start.Z = FMath::Max(Ground(V.Focus.X, V.Focus.Y), Ground(Flock.Start.X, Flock.Start.Y)) + R.FRandRange(2600.0f, 4200.0f);
+		Flock.Length = 2.0 * Margin;
+		Flock.Speed = T.F(TEXT("life.bird_speed_cms"), 1100.0f) * R.FRandRange(0.85f, 1.15f);
+		Flock.Count = R.RandRange(int32(T.F(TEXT("life.bird_min"), 5.0f)), int32(T.F(TEXT("life.bird_max"), 11.0f)));
+		Flock.Seed = R.RandRange(0, 1 << 20);
+		Flock.T0 = Clock;
+		Flock.bActive = true;
+	}
+	if (!Flock.bActive) { if (BirdMesh->GetInstanceCount() > 0) { BirdMesh->ClearInstances(); } return; }
+	const double Run = (Clock - Flock.T0) * Flock.Speed;
+	if (Run > Flock.Length)
+	{
+		Flock.bActive = false;
+		NextFlock = Clock + T.F(TEXT("life.bird_every_s"), 35.0f) * FMath::FRandRange(0.6f, 1.4f);
+		BirdMesh->ClearInstances();
+		return;
+	}
+	const float Scale = T.F(TEXT("life.bird_scale"), 1.2f);
+	const FVector Side(-Flock.Dir.Y, Flock.Dir.X, 0.0f);
+	const float Yaw = FMath::RadiansToDegrees(FMath::Atan2(Flock.Dir.Y, Flock.Dir.X));
+	TArray<FTransform> X;
+	X.Reserve(Flock.Count);
+	for (int32 i = 0; i < Flock.Count; ++i)
+	{
+		FRandomStream R(Flock.Seed + i * 131);
+		const float Along = -FMath::Abs(R.FRandRange(-1.0f, 1.0f)) * 900.0f - i * 60.0f, Across = R.FRandRange(-700.0f, 700.0f), Up = R.FRandRange(-250.0f, 250.0f);
+		const float Wob = float(Clock) * R.FRandRange(0.35f, 0.6f) + i;
+		const FVector P = Flock.Start + Flock.Dir * (Run + Along + 120.0f * FMath::Sin(Wob * 0.7f)) + Side * (Across + 220.0f * FMath::Sin(Wob)) + FVector(0, 0, Up + 120.0f * FMath::Sin(Wob * 1.3f));
+		X.Add(FTransform(FRotator(0.0f, Yaw + 9.0f * FMath::Cos(Wob), -14.0f * FMath::Sin(Wob)), P, FVector(Scale)));
+	}
+	if (BirdMesh->GetInstanceCount() != X.Num()) { BirdMesh->ClearInstances(); BirdMesh->AddInstances(X, false, true, false); }
+	else { BirdMesh->BatchUpdateInstancesTransforms(0, X, true, true, true); }
+	for (int32 i = 0; i < X.Num(); ++i)
+	{
+		// flap a few beats, glide a little, each bird in its own rhythm
+		const float Phase = float(i) * 1.7f;
+		const float Glide = FMath::SmoothStep(-0.2f, 0.25f, FMath::Sin(float(Clock) * 0.55f + i * 0.9f));
+		BirdMesh->SetCustomDataValue(i, 0, Phase, false);
+		BirdMesh->SetCustomDataValue(i, 1, FMath::Lerp(0.12f, 1.0f, Glide), i == X.Num() - 1);
+	}
+}
+
 void AWbLife::Tick(float Dt)
 {
 	Super::Tick(Dt);
 	Clock += Dt;
 	if (!Rig) { for (TActorIterator<AWbCameraRig> It(GetWorld()); It; ++It) { Rig = *It; break; } }
+	if (!Land) { for (TActorIterator<AWbLand> It(GetWorld()); It; ++It) { Land = *It; break; } }
 	Wisps(Dt);
+	Birds(Dt);
 }

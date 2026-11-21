@@ -69,26 +69,24 @@ struct WbWater
     float height(float2 q, float t, float2 wd, float amp, float px, float fish, float rippleScale, inout float lost)
     {
         float h = 0.0;
-        const float ang[4] = { -0.45, 0.3, -0.12, 0.55 };
-        const float lam[4] = { 150.0, 92.0, 55.0, 33.0 };
-        [unroll] for (int i = 0; i < 4; ++i)
+        float2 wp = float2(-wd.y, wd.x);
+        // ripples: crests across the wind, longer along the crest than across it, drifting downwind (noise, not
+        // sines: no regular grid); three sizes, the small ones handed to the roughness where a pixel cannot hold them
+        const float lam[3] = { 130.0, 58.0, 27.0 };
+        [unroll] for (int i = 0; i < 3; ++i)
         {
             float l = lam[i] * rippleScale;
-            float s = sin(ang[i]), c = cos(ang[i]);
-            float2 d = float2(wd.x * c - wd.y * s, wd.x * s + wd.y * c);
-            float k = 6.2831853 / l;
-            float w = sqrt(981.0 * k) * 0.55;                      // deep-water waves, a little slowed
-            float ph = dot(q, d) * k - w * t + 2.2 * vnoise(q / (l * 3.1) + i * 7.3);
-            float vis = saturate(l / (px * 7.0) - 0.4);
-            float a = l * 0.0075 * amp;
-            h += a * vis * sin(ph);
-            lost += (1.0 - vis) * a * k;
+            float c = sqrt(981.0 * 6.2831853 / l) * 0.5;
+            float2 r = float2(dot(q, wd) - c * t, dot(q, wp) * 0.38) / l + i * 17.3;
+            float n = vnoise(r) + 0.5 * vnoise(r * 2.03 + 5.1) - 0.75;
+            float vis = saturate(l / (px * 6.0) - 0.4);
+            float a = l * 0.02 * amp;
+            h += a * vis * n;
+            lost += (1.0 - vis) * a * 6.2831853 / l * 0.5;
         }
-        float2 qa = (q - wd * t * 55.0) / (190.0 * rippleScale);
-        float ch = (vnoise(qa) - 0.5) + 0.5 * (vnoise(qa * 2.3 + 3.1) - 0.5);
-        float cv = saturate(190.0 * rippleScale / (px * 9.0) - 0.4);
-        h += ch * 1.6 * amp * cv;
-        lost += (1.0 - cv) * 0.025 * amp;
+        // a long low swell under it, its phase broken by noise
+        float k = 6.2831853 / (300.0 * rippleScale);
+        h += 300.0 * rippleScale * 0.0035 * amp * sin(dot(q, wd) * k - sqrt(981.0 * k) * 0.5 * t + 2.5 * vnoise(q / 900.0));
         // a fish now and then: a ring that spreads and fades in a few seconds, in one cell of 12 m out of many
         float2 cell = floor(q / 1200.0);
         if (hash(cell + 19.7) < fish)
@@ -130,19 +128,25 @@ float depth = P.z - landZ;
 float sh = 1.0 - smoothstep(0.0, DeepAt, open);              // 1 in the shallows .. 0 out in the lake
 float2 buv = (q + n.xy * Refract) / (BedMetres * 100.0);
 float3 bed = lerp(1.0, Texture2DSample(BedTex, BedTexSampler, buv).rgb * BedInv, 1.5) * BedTint.rgb;
-float2 cq = q / 95.0;
+float2 cq = q / 140.0;
 float cz = abs(W.vnoise(cq + float2(Tm * 0.11, Tm * 0.07)) - W.vnoise(cq * 1.37 + float2(5.0 - Tm * 0.09, 2.0 + Tm * 0.12)));
-float caustic = pow(saturate(1.0 - cz * 4.5), 5.0) * saturate(30.0 / px);
+float caustic = pow(saturate(1.0 - cz * 3.0), 4.0) * saturate(30.0 / px);
 float bedVis = max(sh * sh * BedAmount, 1.0 - smoothstep(4.0, 36.0, depth));
 float3 body = lerp(Shallow.rgb, Deep.rgb, smoothstep(0.05, 1.0, open));
 float3 col = lerp(body, bed * BedWater.rgb * (1.0 + caustic * Caustics * sh), saturate(bedVis));
+// soft reflections of the drifting clouds whose shadows cross the land (the same field as M_TileCloudShadow)
+float2 cp = (q + CloudOffset.xy) / (CloudScale * 100.0) + Wind.xy * (0.6 + 2.0 * spd) * Tm * 0.01;
+float cn = 0.0, ca = 0.55, cf = 1.0;
+[unroll] for (int ci = 0; ci < 4; ++ci) { cn += ca * W.vnoise(cp * cf + ci * 3.7); ca *= 0.5; cf *= 2.03; }
+float cloud = smoothstep(1.0 - CloudCover - 0.18, 1.0 - CloudCover + 0.18, cn);
+col = lerp(col, CloudColor.rgb, cloud * CloudRefl * (1.0 - 0.6 * saturate(bedVis)));
 // the foam line: where the water meets the bank, broken and lapping
 float band = smoothstep(-6.0, 4.0, depth) * (1.0 - smoothstep(4.0, FoamWidth, depth));
 float fn = W.vnoise(q / 55.0 + float2(Tm * 0.13, -Tm * 0.09)) * 0.65 + W.vnoise(q / 21.0 - float2(Tm * 0.21, Tm * 0.05)) * 0.35;
 float lap = 0.5 + 0.5 * sin(Tm * 0.9 + (q.x * 0.0021 + q.y * 0.0017));
 float foam = band * smoothstep(0.35, 0.85, fn * 0.8 + lap * 0.3) * Foam * saturate(20.0 / px + 0.35);
 Base = lerp(col, lerp(bed * 1.6, FoamColor.rgb, 0.6), saturate(foam));
-Rough = saturate(Roughness + lost * LostRough + foam * 0.5 + (1.0 - sh) * 0.0);
+Rough = min(Roughness + lost * LostRough, MaxRough) + foam * 0.5;
 return n;
 """
 
@@ -159,19 +163,21 @@ def build_water(mpc):
     bed = g.tex_object("BedTex", shore)
     inputs = [("P", wp), ("Tm", t), ("VC", vc), ("Wind", wind), ("BedTex", bed),
               ("BedInv", g.vector("BedInv", (1.0, 1.0, 1.0))), ("BedTint", g.vector("BedTint", (0.42, 0.37, 0.27))),
-              ("BedWater", g.vector("BedWater", (0.62, 0.78, 0.74))), ("BedMetres", g.scalar("BedMetres", 3.0)),
-              ("BedAmount", g.scalar("BedAmount", 0.85)), ("DeepAt", g.scalar("DeepAt", 0.7)),
-              ("Shallow", g.vector("Shallow", (0.075, 0.15, 0.15))), ("Deep", g.vector("Deep", (0.018, 0.055, 0.075))),
-              ("Refract", g.scalar("Refract", 30.0)), ("Caustics", g.scalar("Caustics", 0.5)),
+              ("BedWater", g.vector("BedWater", (0.42, 0.56, 0.5))), ("BedMetres", g.scalar("BedMetres", 3.0)),
+              ("BedAmount", g.scalar("BedAmount", 0.55)), ("DeepAt", g.scalar("DeepAt", 0.22)),
+              ("Shallow", g.vector("Shallow", (0.055, 0.14, 0.14))), ("Deep", g.vector("Deep", (0.03, 0.095, 0.16))),
+              ("Refract", g.scalar("Refract", 30.0)), ("Caustics", g.scalar("Caustics", 0.22)),
               ("GustM", g.scalar("GustM", 45.0)), ("RippleStrength", g.scalar("RippleStrength", 1.0)), ("RippleScale", g.scalar("RippleScale", 1.0)),
               ("FishRate", g.scalar("FishRate", 0.22)), ("LevelCm", g.scalar("LevelCm", 500.0)),
               ("Foam", g.scalar("Foam", 0.45)), ("FoamWidth", g.scalar("FoamWidth", 40.0)), ("FoamColor", g.vector("FoamColor", (0.72, 0.74, 0.72))),
-              ("Roughness", g.scalar("Roughness", 0.05)), ("LostRough", g.scalar("LostRough", 1.2))]
+              ("CloudScale", g.scalar("CloudScale", 220.0)), ("CloudCover", g.scalar("CloudCover", 0.38)), ("CloudOffset", g.vector("CloudOffset", (-9000.0, 4000.0, 0.0))),
+              ("CloudColor", g.vector("CloudColor", (0.22, 0.27, 0.30))), ("CloudRefl", g.scalar("CloudRefl", 0.22)),
+              ("Roughness", g.scalar("Roughness", 0.06)), ("LostRough", g.scalar("LostRough", 0.25)), ("MaxRough", g.scalar("MaxRough", 0.14))]
     n = g.custom(WATER_CODE, inputs, output_type=F3, description="Water", outputs=[("Base", F3), ("Rough", F1)])
     g.out(n, "", MP.MP_NORMAL)
     g.out(n, "Base", MP.MP_BASE_COLOR)
     g.out(n, "Rough", MP.MP_ROUGHNESS)
-    g.out(g.scalar("Specular", 0.5), "", MP.MP_SPECULAR)
+    g.out(g.scalar("Specular", 0.25), "", MP.MP_SPECULAR)
     return g.finish()
 
 
@@ -222,6 +228,61 @@ def build_sprite_shadow(default_tex):
     return g.finish()
 
 
+# ------------------------------------------------------------------ small life
+
+LOOK_EXPORT = os.path.join(os.environ.get("TTD_EXPORT", r"C:\ttd\export"), "look")
+
+
+def build_bird():
+    """The gull: vertex colour x Tint, its wings flapped by world position offset: the further a vertex is from the
+    body (local |Y|), the more it moves up and down. Per-instance custom data 0: the flap's phase, 1: how hard it flaps
+    (0 = gliding)."""
+    g = Graph(MATS, "M_LookBird")
+    m = g.mat
+    m.set_editor_property("used_with_instanced_static_meshes", True)
+    lp = g.node(unreal.MaterialExpressionLocalPosition)
+    t = g.node(unreal.MaterialExpressionTime)
+    ph = g.node(unreal.MaterialExpressionPerInstanceCustomData, data_index=0, const_default_value=0.0)
+    amt = g.node(unreal.MaterialExpressionPerInstanceCustomData, data_index=1, const_default_value=1.0)
+    off = g.custom("float w = saturate((abs(L.y) - 5.0) / 53.0); float f = sin(Tm * Rate + Ph) * A;"
+                   " return float3(-abs(f) * w * 4.0, 0.0, pow(w, 1.3) * Lift * f);",
+                   [("L", lp), ("Tm", t), ("Ph", ph), ("A", amt), ("Rate", g.scalar("Rate", 8.0)), ("Lift", g.scalar("Lift", 30.0))], description="Flap")
+    tr = g.node(unreal.MaterialExpressionTransform)
+    tr.set_editor_property("transform_source_type", unreal.MaterialVectorCoordTransformSource.TRANSFORMSOURCE_LOCAL)
+    tr.set_editor_property("transform_type", unreal.MaterialVectorCoordTransform.TRANSFORM_WORLD)
+    g.link(off, "", tr, "")
+    g.out(tr, "", MP.MP_WORLD_POSITION_OFFSET)
+    vc = g.node(unreal.MaterialExpressionVertexColor)
+    g.out(g.custom("return V.rgb * Tint.rgb;", [("V", vc), ("Tint", g.vector("Tint", (0.85, 0.85, 0.84)))], description="Base"), "", MP.MP_BASE_COLOR)
+    g.out(g.scalar("Roughness", 0.8), "", MP.MP_ROUGHNESS)
+    return g.finish()
+
+
+def import_life(bird):
+    from ue_lib import import_file
+    glb = os.path.join(LOOK_EXPORT, "life_gull.glb")
+    if not os.path.exists(glb):
+        log(f"look-b: MISSING {glb}")
+        return
+    tmp = f"{ROOT}/_import/life_gull"
+    if EAL.does_directory_exist(tmp):
+        EAL.delete_directory(tmp)
+    meshes = [a for a in import_file(glb, tmp) if isinstance(a, unreal.StaticMesh)]
+    if not meshes:
+        log("look-b: life_gull import failed")
+        return
+    dest = f"{ROOT}/Life/SM_life_gull"
+    if EAL.does_asset_exist(dest):
+        EAL.delete_asset(dest)
+    EAL.rename_asset(meshes[0].get_path_name().split(".")[0], dest)
+    EAL.delete_directory(tmp)
+    mesh = unreal.load_asset(dest)
+    for i in range(len(mesh.get_editor_property("static_materials"))):
+        mesh.set_material(i, bird)
+    EAL.save_loaded_asset(mesh)
+    log(f"look-b: imported {dest}, {mesh.get_num_triangles(0)} tris")
+
+
 def main(args):
     mpc = wind_collection()
     textures = {}
@@ -240,12 +301,13 @@ def main(args):
     sprite = build_sprite(sheet)
     shadow = build_sprite_shadow(sheet)
     if "b_steam_puffs" in textures:
-        make_instance(sprite, MATS, "MI_LookSteam", scalars={"SoftCm": 120.0, "Gain": 1.25, "Strength": 1.0, "Glow": 0.06},
+        make_instance(sprite, MATS, "MI_LookSteam", scalars={"SoftCm": 120.0, "Gain": 1.5, "Strength": 1.0, "Glow": 0.3},
                       vectors={"Tint": (0.92, 0.92, 0.94)}, textures={"Tex": textures["b_steam_puffs"]})
         make_instance(shadow, MATS, "MI_LookSteamShadow", scalars={"SoftCm": 150.0, "Strength": 1.0}, textures={"Tex": textures["b_steam_puffs"]})
     if "b_cloud_wisps" in textures:
-        make_instance(sprite, MATS, "MI_LookWisp", scalars={"SoftCm": 4000.0, "Gain": 1.6, "Curve": 1.1, "Strength": 1.0, "Glow": 0.08},
+        make_instance(sprite, MATS, "MI_LookWisp", scalars={"SoftCm": 4000.0, "Gain": 3.0, "Curve": 0.85, "Strength": 1.0, "Glow": 0.15},
                       vectors={"Tint": (0.95, 0.95, 0.96)}, textures={"Tex": textures["b_cloud_wisps"]})
+    import_life(build_bird())
     log("=== LOOK_ASSETS_OK")
 
 

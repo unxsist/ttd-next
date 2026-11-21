@@ -1,0 +1,37 @@
+{
+ "id": "depot_shed",
+ "glb": "tiles/depot_shed.glb",
+ "tris": 4980,
+ "bounds_m": {
+  "min": [
+   -7.9,
+   -7.9,
+   -0.6
+  ],
+  "max": [
+   7.9,
+   7.9,
+   6.92
+  ]
+ },
+ "slots": [
+  "dp_yard",
+  "st_floor_dark",
+  "st_brick_dark",
+  "st_iron",
+  "tk_railhead",
+  "st_wood",
+  "st_brick",
+  "st_dressing",
+  "st_window",
+  "st_slate",
+  "st_paint_cream",
+  "st_ridge",
+  "dp_door",
+  "st_paint_green",
+  "vh_coal",
+  "st_lamp_glass"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "the tile's centre on the floor (formation); doors to +X"
+}

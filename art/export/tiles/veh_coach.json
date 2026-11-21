@@ -1,7 +1,7 @@
 {
  "id": "veh_coach",
  "glb": "tiles/veh_coach.glb",
- "tris": 4878,
+ "tris": 5646,
  "bounds_m": {
   "min": [
    -4.0,
@@ -23,6 +23,7 @@
   "vh_wood",
   "vh_window",
   "vh_brass",
+  "vh_green_line",
   "vh_roof"
  ],
  "axes": "Blender: metres, +X along, +Y left, +Z up",

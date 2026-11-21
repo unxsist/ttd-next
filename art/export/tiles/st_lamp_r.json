@@ -1,0 +1,25 @@
+{
+ "id": "st_lamp_r",
+ "glb": "tiles/st_lamp_r.glb",
+ "tris": 280,
+ "bounds_m": {
+  "min": [
+   4.66,
+   -6.5,
+   0.95
+  ],
+  "max": [
+   5.14,
+   -5.9,
+   4.23
+  ]
+ },
+ "slots": [
+  "st_paint_green",
+  "st_lamp_glass"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "the tile's centre on the track formation; +X along the station; authored for the front half (x 0..8)",
+ "platform_top_m": 0.95,
+ "face_from_centre_m": 1.75
+}

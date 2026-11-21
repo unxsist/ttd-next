@@ -24,7 +24,7 @@ RAMP_X = 5.3        # an end slab's ramp starts here and reaches the formation a
 
 # the station's palette (sRGB, roughness, metallic) and review textures; the Unreal side sets the same up from the glb
 C.PALETTE.update({
-    "st_paving": ((0.63, 0.58, 0.50), 0.92, 0.0),
+    "st_paving": ((0.66, 0.58, 0.46), 0.92, 0.0),
     "st_coping": ((0.82, 0.79, 0.72), 0.88, 0.0),
     "st_edge_line": ((0.90, 0.89, 0.84), 0.8, 0.0),
     "st_brick": ((0.58, 0.32, 0.23), 0.9, 0.0),
@@ -35,7 +35,7 @@ C.PALETTE.update({
     "st_paint_green": ((0.19, 0.31, 0.23), 0.55, 0.0),
     "st_paint_cream": ((0.87, 0.83, 0.72), 0.6, 0.0),
     "st_window": ((0.11, 0.13, 0.15), 0.2, 0.0),
-    "st_canopy_roof": ((0.64, 0.63, 0.58), 0.75, 0.0),
+    "st_canopy_roof": ((0.76, 0.72, 0.62), 0.75, 0.0),
     "st_iron": ((0.17, 0.18, 0.18), 0.6, 0.3),
     "st_wood": ((0.56, 0.41, 0.27), 0.8, 0.0),
     "st_hedge": ((0.26, 0.37, 0.15), 0.9, 0.0),
@@ -241,7 +241,7 @@ def canopy():
     """An umbrella canopy over a half slab: one line of fluted iron columns at y = 5.0, a ridged roof with ribs from
     y 2.4 to 7.6, fretted valances along both eaves and on the gables. x 0..8 (columns at x = 4)."""
     g = C.Geo()
-    yc, ye0, ye1 = 5.0, 2.4, 7.6
+    yc, ye0, ye1 = 5.0, 2.8, 7.2
     ze, zr = P + 3.25, P + 3.85        # eaves, ridge
     G, CR, R = "st_paint_green", "st_paint_cream", "st_canopy_roof"
     # column with base and capital
@@ -250,17 +250,17 @@ def canopy():
                  (0.16, ze - 0.38), (0.13, ze - 0.3), (0.13, ze - 0.12)], G, axis="z", center=(x, yc, 0), n=12, cap0=False, cap1=True)
         # brackets: curved struts as a few straight bars, both sides
         for s in (-1, 1):
-            pts = [(x, yc, ze - 0.4), (x, yc + s * 0.5, ze - 0.32), (x, yc + s * 1.0, ze - 0.18), (x, yc + s * 1.6, ze + 0.06)]
+            pts = [(x, yc, ze - 0.4), (x, yc + s * 0.5, ze - 0.3), (x, yc + s * 1.0, ze - 0.12), (x, yc + s * 1.4, ze + 0.1)]
             for a, b in zip(pts[:-1], pts[1:]):
                 bar(g, a, b, 0.05, 0.06, G)
-            bar(g, (x, yc, ze - 0.36), (x, yc + s * 1.6, ze - 0.2), 0.035, 0.035, G)
+            bar(g, (x, yc, ze - 0.36), (x, yc + s * 1.4, ze - 0.12), 0.035, 0.035, G)
             # the lower struts along the track direction
         for s in (-1, 1):
             bar(g, (x, yc, ze - 0.42), (x + s * 1.2, yc, ze - 0.02), 0.04, 0.05, G)
     # longitudinal beams: under the ridge and under each eave purlin
     g.box((4.0, yc, ze - 0.06), (8.0, 0.14, 0.18), G)
-    for y in (yc - 1.6, yc + 1.6):
-        g.box((4.0, y, ze + (zr - ze) * (1 - 1.6 / (yc - ye0)) - 0.12), (8.0, 0.08, 0.12), G)
+    for y in (yc - 1.4, yc + 1.4):
+        g.box((4.0, y, ze + (zr - ze) * (1 - 1.4 / (yc - ye0)) - 0.12), (8.0, 0.08, 0.12), G)
     # the roof: two slopes, 6 cm thick, with standing ribs every 0.5 m
     th = 0.06
     for s, ye in ((-1, ye0), (1, ye1)):
@@ -276,7 +276,7 @@ def canopy():
             x = 0.25 + 0.5 * k
             p0 = np.array([x, ye, ze + 0.02])
             p1 = np.array([x, yc, zr + 0.02])
-            bar(g, p0, p1, 0.045, 0.07, R, col=(0.72, 0.72, 0.72))
+            bar(g, p0, p1, 0.05, 0.08, R, col=(0.66, 0.66, 0.66))
     # ridge cap
     g.box((4.0, yc, zr + 0.035), (8.0, 0.14, 0.07), G)
     # valances along both eaves, and the gable boards (at x = 0 and 8: hidden where two canopies meet)
@@ -1018,46 +1018,78 @@ def station_parts(tx0, ty0, rows, length, z=0.0):
     return parts, lines
 
 
+def rotate_parts(parts, lines, off_tiles):
+    """A station built along +X turned 90 degrees (so it runs along +Y), then moved by whole tiles."""
+    ox, oy = off_tiles[0] * T, off_tiles[1] * T
+    p2 = [(n, -y + ox, x + oy, z, yaw + math.pi / 2) for n, x, y, z, yaw in parts]
+    l2 = [[(-b + off_tiles[0], a + off_tiles[1]) for a, b in ln] for ln in lines]
+    return p2, l2
+
+
+LAYOUT = []        # every placed mesh of the review scene: (mesh id, x, y, z, yaw radians), for the Unreal review
+
+
+def put_logged(name, x, y, z, yaw):
+    LAYOUT.append((name, x, y, z, yaw))
+    return put(name, x, y, z, yaw)
+
+
 def review(which=("all",)):
-    import bpy
+    import json
     import review as R
-    sys.path.append(os.path.dirname(os.path.abspath(__file__)))
     import vehicles as V
     out = os.path.join(C.OUT, "station")
     C.clear_scene()
     _mesh_cache.clear()
+    LAYOUT.clear()
     h = lambda px, py: 0
-    R.ground(-6, -4, 22, 16, h)
+    R.ground(-6, -8, 24, 20, h)
     lines = []
-    # a 1 x 1, a 2 x 3 and a 3 x 5 along X, a 1 x 1 next to the depot
-    for (tx0, ty0, rows, length) in ((-4, -2, 1, 1), (1, -2, 2, 3), (6, 1, 3, 5), (0, 5, 1, 2)):
-        parts, ln = station_parts(tx0, ty0, rows, length)
+    # along X: a 3 x 5 with the building, a 2 x 3, a 1 x 1, a 1 x 2 by the depot; along Y: a 2 x 4
+    sets = [station_parts(6, 1, 3, 5), station_parts(1, -2, 2, 3), station_parts(-4, -2, 1, 1), station_parts(0, 5, 1, 2)]
+    sets.append(rotate_parts(*station_parts(0, 0, 2, 4), (16, -7)))
+    for parts, ln in sets:
         lines += ln
         for name, x, y, z, yaw in parts:
-            put(name, x, y, z, yaw)
-    R.place(R.layout(lines, h))
+            put_logged(name, x, y, z, yaw)
+    track_parts = R.layout(lines, h) + R.layout([[(-2.5, 5.5), (-2, 5.5), (-1, 5.5)]], h)
+    R.place(track_parts)
+    for pid, loc, yaw in track_parts:
+        LAYOUT.append((pid, loc[0], loc[1], loc[2], yaw))
     # a depot facing +X at (-3, 5) with track out of its doors
-    put("depot_shed", -2.5 * T, 5.5 * T, 0.0, 0.0)
-    R.place(R.layout([[(-2.5, 5.5), (-2, 5.5), (-1, 5.5)]], h), prefix="dep")
-    # a train standing at the big station
+    put_logged("depot_shed", -2.5 * T, 5.5 * T, 0.0, 0.0)
+    # trains: a goods train at the big station, a passenger train in the station along Y
     rail_top = 0.535
-    for i, k in enumerate(["veh_tank_engine", "veh_coach", "veh_coach", "veh_wagon_coal"]):
-        b = V.assemble(k, (6 + 4.5) * T - 8.0 * i, 2.5 * T, 0.0, phase=0.4)
-        b.location.z = rail_top
+    trains = [(["veh_tender_engine", "veh_covered_van", "veh_wagon_coal", "veh_covered_van"], ((6 + 4.6) * T, 2.5 * T), 0.0),
+              (["veh_tank_engine", "veh_coach", "veh_coach"], (14.5 * T, -3.4 * T), math.pi / 2)]
+    for kinds, (x0, y0), yaw in trains:
+        for i, k in enumerate(kinds):
+            x, y = x0 - 8.0 * i * math.cos(yaw), y0 - 8.0 * i * math.sin(yaw)
+            b = V.assemble(k, x, y, yaw, phase=0.0)
+            b.location.z = rail_top
+            LAYOUT.append((k, x, y, rail_top, yaw))
+            gear, rod_x = V.running_gear(k)
+            for ws, ax in gear:
+                r = V.WHEELSETS[ws][0]
+                LAYOUT.append((ws, x + ax * math.cos(yaw), y + ax * math.sin(yaw), rail_top + r, yaw))
+            if rod_x is not None:
+                for side in (1, -1):
+                    a = V.CRANK_A0[side]
+                    lx, ly, lz = rod_x + V.CRANK_R * math.sin(a), side * 1.0, V.ENGINE_WHEEL_R + V.CRANK_R * math.cos(a)
+                    LAYOUT.append(("veh_tank_rod", x + lx * math.cos(yaw) - ly * math.sin(yaw), y + lx * math.sin(yaw) + ly * math.cos(yaw),
+                                   rail_top + lz, yaw + (0 if side > 0 else math.pi)))
+    os.makedirs(C.EXPORT, exist_ok=True)
+    with open(os.path.join(C.EXPORT, "_r1b_layout.json"), "w", encoding="utf-8") as f:
+        json.dump({"axes": "Blender metres, yaw radians about +Z", "parts": [[n, round(x, 4), round(y, 4), round(z, 4), round(yaw, 6)] for n, x, y, z, yaw in LAYOUT]}, f)
+    print("LAYOUT", len(LAYOUT), "parts")
     C.review_world()
-    C.game_camera((8.5 * T, 2.5 * T, 2.0), 7.5 * T, yaw=-30.0)
-    C.render_still(os.path.join(out, "station_3x5.jpg"), samples=96, label="r1b-art")
-    C.game_camera((2.5 * T, -1.0 * T, 2.0), 4.5 * T, yaw=-30.0)
-    C.render_still(os.path.join(out, "station_2x3_1x1.jpg"), samples=96, label="r1b-art")
-    C.game_camera((8.5 * T, 1.5 * T, 3.0), 2.6 * T, yaw=-35.0)
-    C.render_still(os.path.join(out, "building_close.jpg"), samples=128, label="r1b-art")
-    C.game_camera((-2.0 * T, 5.5 * T, 3.0), 2.4 * T, yaw=-60.0)
-    C.render_still(os.path.join(out, "depot_close.jpg"), samples=128, label="r1b-art")
-    C.game_camera((4.0 * T, 2.0 * T, 2.0), 16.0 * T, yaw=-30.0)
-    C.render_still(os.path.join(out, "stations_wide.jpg"), samples=96, label="r1b-art")
-    C.game_camera((8.5 * T, 2.5 * T, 2.0), 3.0 * T, yaw=150.0)
-    C.render_still(os.path.join(out, "station_back.jpg"), samples=96, label="r1b-art")
-
+    # the game's closest zoom shows 12 tiles across (cam.fov 18, cam.min_tiles 12): judge there, and wider
+    shots = (("r1b_station_3x5_12", (8.5 * T, 2.5 * T, 2.0), 12 * T, -30.0), ("r1b_station_y_12", (15.0 * T, -5.0 * T, 2.0), 12 * T, -60.0),
+             ("r1b_depot_12", (-1.5 * T, 4.0 * T, 2.0), 12 * T, -30.0), ("r1b_wide_30", (5.0 * T, 2.0 * T, 2.0), 30 * T, -30.0),
+             ("r1b_building_6", (8.5 * T, 1.0 * T, 3.0), 6 * T, -35.0), ("r1b_station_back_12", (8.5 * T, 2.5 * T, 2.0), 12 * T, 150.0))
+    for name, tgt, w, yaw in shots:
+        C.game_camera(tgt, w, yaw=yaw, lens=36.0 / (2 * math.tan(math.radians(9.0))))
+        C.render_still(os.path.join(out, name + ".jpg"), samples=96, label="r1b-art")
 
 if __name__ == "__main__":
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []

@@ -1,0 +1,26 @@
+{
+ "id": "st_canopy_r",
+ "glb": "tiles/st_canopy_r.glb",
+ "tris": 1420,
+ "bounds_m": {
+  "min": [
+   0.0,
+   -7.23,
+   0.95
+  ],
+  "max": [
+   8.0,
+   -2.77,
+   4.87
+  ]
+ },
+ "slots": [
+  "st_paint_green",
+  "st_canopy_roof",
+  "st_paint_cream"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "the tile's centre on the track formation; +X along the station; authored for the front half (x 0..8)",
+ "platform_top_m": 0.95,
+ "face_from_centre_m": 1.75
+}

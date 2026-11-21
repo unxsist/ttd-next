@@ -46,6 +46,13 @@ LIVERIES = {"eng_paint": {"black": (0.07, 0.07, 0.075), "maroon": (0.33, 0.10, 0
             "coach_lower": {"teak": (0.50, 0.30, 0.16), "green": (0.17, 0.30, 0.21)},
             "coach_upper": {"teak": (0.53, 0.33, 0.18), "green": (0.84, 0.79, 0.66)},
             "wagon_paint": {"red": (0.45, 0.20, 0.14), "brown": (0.33, 0.25, 0.19)}}
+# Step 1b (art helper, the notes of step 1b-assets): the station kit and the depot under /Game/Tiles/Station, the new
+# vehicles' slots and liveries. Kept in this one block.
+GROUPS[:0] = [("st_", "Station"), ("depot_", "Station")]
+TEXTURED.update({"st_paving": ("tex_paving", 4.0, True, 0.7), "st_brick": ("tex_brick", 2.0, False, 1.0),
+                 "st_brick_dark": ("tex_brick", 2.0, False, 0.8), "st_slate": ("tex_slate", 2.0, False, 1.0),
+                 "dp_yard": ("tex_ballast", 2.0, True, 0.6), "st_hedge": ("tex_leaves", 2.0, True, 0.6)})
+LIVERIES.update({"van_paint": {"grey": (0.50, 0.50, 0.48), "brown": (0.33, 0.25, 0.19)}})
 MP = unreal.MaterialProperty
 SS = unreal.MaterialSamplerType
 

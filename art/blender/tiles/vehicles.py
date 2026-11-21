@@ -20,6 +20,8 @@ sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 import common as C  # noqa: E402
 
 RAIL_HALF = 0.795      # wheel tread centre from the track centre
+# 1b: the covered van's own painted slot (red-brown by default; art/unreal/tiles_assets.py makes __grey and __brown)
+C.PALETTE.update({"van_paint": ((0.47, 0.25, 0.18), 0.8, 0.0), "vh_roof": ((0.70, 0.69, 0.64), 0.85, 0.0)})
 
 
 # ------------------------------------------------------------------ parts shared by all three
@@ -67,13 +69,13 @@ def roof(g, x0, x1, width, rise, thick, z0, slot):
     g.prism(ring(x0), ring(x1), slot)
 
 
-def frame_rect(g, x0, x1, z0, z1, y, slot, w=0.035, proud=0.012, side=1):
+def frame_rect(g, x0, x1, z0, z1, y, slot, w=0.035, proud=0.012, side=1, col=(1, 1, 1)):
     """A rectangular frame of beading on a side face at y (side +1 faces +Y)."""
     yy = y + side * proud / 2
-    g.box(((x0 + x1) / 2, yy, z1 - w / 2), (x1 - x0, proud, w), slot)
-    g.box(((x0 + x1) / 2, yy, z0 + w / 2), (x1 - x0, proud, w), slot)
-    g.box((x0 + w / 2, yy, (z0 + z1) / 2), (w, proud, z1 - z0), slot)
-    g.box((x1 - w / 2, yy, (z0 + z1) / 2), (w, proud, z1 - z0), slot)
+    g.box(((x0 + x1) / 2, yy, z1 - w / 2), (x1 - x0, proud, w), slot, col=col)
+    g.box(((x0 + x1) / 2, yy, z0 + w / 2), (x1 - x0, proud, w), slot, col=col)
+    g.box((x0 + w / 2, yy, (z0 + z1) / 2), (w, proud, z1 - z0), slot, col=col)
+    g.box((x1 - w / 2, yy, (z0 + z1) / 2), (w, proud, z1 - z0), slot, col=col)
 
 
 # ------------------------------------------------------------------ wheelsets
@@ -344,17 +346,18 @@ def coach():
             dw = 0.66
             # door outline (a dark gap line) and its droplight
             frame_rect(g, xc - dw / 2, xc + dw / 2, zb + 0.06, zt - 0.08, y, "vh_black", w=0.018, proud=0.004, side=s)
-            frame_rect(g, xc - 0.22, xc + 0.22, 2.12, 2.86, y + s * 0.004, HI, w=0.04, proud=0.012, side=s)
+            frame_rect(g, xc - 0.22, xc + 0.22, 2.12, 2.86, y + s * 0.004, HI, w=0.045, proud=0.014, side=s, col=(0.78, 0.76, 0.72))
             g.box((xc, y + s * 0.005, 2.49), (0.36, 0.01, 0.66), "vh_window")
             g.box((xc + 0.26, y + s * 0.02, 1.95), (0.03, 0.04, 0.12), "vh_brass")       # handle
             g.box((xc - 0.25, y + s * 0.015, 2.0), (0.025, 0.03, 0.5), "vh_brass")       # grab rail
             for q in (-1, 1):
                 qx = xc + q * (dw / 2 + 0.2)
-                frame_rect(g, qx - 0.16, qx + 0.16, 2.12, 2.86, y + s * 0.004, HI, w=0.04, proud=0.012, side=s)
+                frame_rect(g, qx - 0.16, qx + 0.16, 2.12, 2.86, y + s * 0.004, HI, w=0.045, proud=0.014, side=s, col=(0.78, 0.76, 0.72))
                 g.box((qx, y + s * 0.005, 2.49), (0.24, 0.01, 0.66), "vh_window")
                 # lower panel beading
-                frame_rect(g, qx - 0.18, qx + 0.18, zb + 0.14, zw - 0.1, y, LO, w=0.03, proud=0.012, side=s)
-            frame_rect(g, xc - 0.26, xc + 0.26, zb + 0.14, zw - 0.1, y + s * 0.004, LO, w=0.03, proud=0.012, side=s)
+                frame_rect(g, qx - 0.18, qx + 0.18, zb + 0.14, zw - 0.1, y, LO, w=0.035, proud=0.014, side=s, col=(0.62, 0.6, 0.6))
+                frame_rect(g, qx - 0.14, qx + 0.14, zb + 0.18, zw - 0.14, y + s * 0.006, "vh_green_line", w=0.012, proud=0.004, side=s)
+            frame_rect(g, xc - 0.26, xc + 0.26, zb + 0.14, zw - 0.1, y + s * 0.004, LO, w=0.035, proud=0.014, side=s, col=(0.62, 0.6, 0.6))
         # waist and cantrail mouldings
         g.box((0, y + s * 0.008, zw), (2 * hx, 0.016, 0.05), "vh_black")
         g.box((0, y + s * 0.008, zt - 0.03), (2 * hx, 0.016, 0.05), LO)
@@ -525,7 +528,7 @@ def covered_van():
     """A four-wheel covered goods van: vertical planking in outside framing with diagonal braces, sliding doors on
     each side, an arched roof, end vents."""
     g = C.Geo()
-    P = "wagon_paint"
+    P = "van_paint"
     rng = np.random.default_rng(17)
     for y in (-1.0, 1.0):
         g.box((0, y, 0.72), (6.9, 0.12, 0.3), "vh_black")

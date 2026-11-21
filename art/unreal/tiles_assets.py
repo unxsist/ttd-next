@@ -194,9 +194,15 @@ def build_steam_master():
     soft = g.custom("return saturate(A) * saturate(pow(saturate(dot(normalize(N), normalize(V))), Edge) * 1.25);",
                     [("A", a), ("N", vn), ("V", cam), ("Edge", g.scalar("EdgeSoftness", 0.8))],
                     output_type=unreal.CustomMaterialOutputType.CMOT_FLOAT1, description="Alpha")
-    dither = g.node(unreal.MaterialExpressionDitherTemporalAA)
-    MEL.connect_material_expressions(soft, "", dither, "Alpha")
-    MEL.connect_material_property(dither, "", MP.MP_OPACITY_MASK)
+    fn = load("/Engine/Functions/Engine_MaterialFunctions02/Utility/DitherTemporalAA")
+    if fn is not None:
+        dither = g.node(unreal.MaterialExpressionMaterialFunctionCall)
+        dither.set_material_function(fn)
+        ok = any(MEL.connect_material_expressions(soft, "", dither, name) for name in ("Alpha Threshold", "AlphaThreshold", "Alpha"))
+        log(f"steam dither linked: {ok}")
+        MEL.connect_material_property(dither, "", MP.MP_OPACITY_MASK)
+    else:
+        MEL.connect_material_property(soft, "", MP.MP_OPACITY_MASK)
     vc = g.node(unreal.MaterialExpressionVertexColor)
     base = g.custom("return Tint.rgb * V.rgb;", [("Tint", g.vector("Tint", (0.7, 0.7, 0.72))), ("V", vc)], description="Base")
     MEL.connect_material_property(base, "", MP.MP_BASE_COLOR)

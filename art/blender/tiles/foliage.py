@@ -200,7 +200,7 @@ def leaf_cluster(m, c, nrm, size, slot, col, rng, phase, shape="broad", centre=N
         m.add(tri, slot, col, (phase, 1.0), [out[0], out[1 + i], out[j]])
 
 
-def clump(m, centre, r, slot, rng, base_col, shade_fn, density=1.0, leaf=0.42, shape="broad", core=0.72, flutter_core=0.15, blossom=0.0):
+def clump(m, centre, r, slot, rng, base_col, shade_fn, density=1.0, leaf=0.42, shape="broad", core=0.86, flutter_core=0.15, blossom=0.0):
     """A leafy clump: a dark core and leaf clusters on its surface. shade_fn(p, d) -> brightness for a point and its
     outward direction."""
     centre = np.asarray(centre, float)
@@ -345,7 +345,7 @@ def conifer(kind, var, seed):
         core_v = []
         for k in range(sides):
             a = 2 * math.pi * k / sides
-            core_v.append((math.cos(a) * r_base * 0.3, math.sin(a) * r_base * 0.3, z_base + 0.4))
+            core_v.append((math.cos(a) * r_base * 0.5, math.sin(a) * r_base * 0.5, z_base + 0.4))
         tip = (0, 0, H * 0.97)
         for k in range(sides):
             a, b = core_v[k], core_v[(k + 1) % sides]
@@ -386,7 +386,7 @@ def conifer(kind, var, seed):
         c = cc + np.array([math.cos(a) * rad, math.sin(a) * rad, rng.uniform(-0.12, 0.14) * H])
         rr = rng.uniform(0.075, 0.11) * H
         limb(m, np.array([top[0], top[1], c[2] - 0.12 * H]), c, 0.012 * H, 0.005 * H, "fo2_bark_pine", (1, 1, 1), sides=5)
-        clump(m, c, rr, slot, rng, np.array([1.0, 1.0, 1.0]), shade, leaf=0.42, shape="needle", core=0.6)
+        clump(m, c, rr, slot, rng, np.array([1.0, 1.0, 1.0]), shade, leaf=0.42, shape="needle", core=0.78)
     return m, H
 
 

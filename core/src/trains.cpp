@@ -12,7 +12,8 @@ namespace {
 constexpr int32_t U = kTrackUnit;
 constexpr int32_t kPlaceLen = 2 * U;        // PlaceTrain's train: four vehicles of half a tile
 constexpr int32_t kKeepBehind = U / 4;      // extra line kept behind the tail for drawing the rounding
-constexpr int32_t kLookAhead = 3 * U;       // route chosen this far ahead of the head
+constexpr int32_t kLookAhead = 4 * U;       // route chosen this far ahead of the head (1b: more than the braking
+                                            // distance of the fastest engine plus a platform's last tile)
 constexpr int32_t kBrake = 44;              // track units a tick per tick (1a: to a stop in about 2 s)
 constexpr int32_t kCreep = kBrake;          // never slower than this while running to a stop
 constexpr int32_t kTurnTicks = kTicksPerSecond / 2;  // standing at a dead end before turning round

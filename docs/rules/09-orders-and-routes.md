@@ -28,7 +28,7 @@ Our own rules, after the plan (section 5) and how OpenTTD behaves (`docs/mechani
   A train sent to a depot, or whose current order is a depot, stops nowhere on the way.
 - **Where:** the train brakes so that its head halts at the far end of the platform row it runs along: the end of
   the last platform tile of that station in its way. A train longer than the platform still halts there, its tail
-  outside. It looks for that point within its route ahead (about three tiles, more than its braking distance).
+  outside. It looks for that point within its route ahead (about four tiles, more than the fastest engine's braking distance).
 - It stands 90 ticks (3 seconds, the placeholder for loading), counts one stop, then:
   - if the station was its order's target, the next order becomes current;
   - it checks the way to its (new) destination both ahead and behind and turns round in place when the way behind is
@@ -51,7 +51,7 @@ Our own rules, after the plan (section 5) and how OpenTTD behaves (`docs/mechani
 
 ## Finding the way
 
-- **When:** the train keeps a short route ahead (about three tiles, as in 1a). Each time it extends that route past a
+- **When:** the train keeps a short route ahead (about four tiles; 1a: three). Each time it extends that route past a
   junction (more than one way on), it searches from each branch to its destination and takes the branch with the
   shortest way. It also checks its whole way (ahead and behind) when its order changes, when it leaves a station or
   depot, after it turns round, and, while lost, whenever track, stations or depots change.

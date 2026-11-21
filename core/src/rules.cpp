@@ -154,9 +154,9 @@ Seg seg_reversed(const State& s, const Seg& g) {
     return r;
   }
   if (g.worm) {
-    const TileXY far = step_n({g.x, g.y}, Edge(g.edge), g.tiles + 1);
-    r.x = far.x;
-    r.y = far.y;
+    const TileXY far_tile = step_n({g.x, g.y}, Edge(g.edge), g.tiles + 1);
+    r.x = far_tile.x;
+    r.y = far_tile.y;
     r.edge = uint8_t(opposite(Edge(g.edge)));
   } else {
     r.rev = g.rev ? 0 : 1;
@@ -204,14 +204,14 @@ void next_segs(const State& s, const Seg& g, std::vector<Seg>& out) {
     return;
   }
   if (g.worm) {
-    const TileXY far = step_n({g.x, g.y}, Edge(g.edge), g.tiles + 1);
-    if (!s.in_map(far)) return;
-    const TileData& d = s.td(far);
+    const TileXY far_tile = step_n({g.x, g.y}, Edge(g.edge), g.tiles + 1);
+    if (!s.in_map(far_tile)) return;
+    const TileData& d = s.td(far_tile);
     if (d.structure == Structure::None) return;
     const Edge e = Edge(g.edge);
     Seg n;
-    n.x = far.x;
-    n.y = far.y;
+    n.x = far_tile.x;
+    n.y = far_tile.y;
     n.piece = uint8_t((e == Edge::W || e == Edge::E) ? Piece::WE : Piece::SN);
     n.rev = (e == Edge::W || e == Edge::S) ? 1 : 0;
     out.push_back(n);

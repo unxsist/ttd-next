@@ -130,6 +130,8 @@ void write_ppm(const wb::Sim& sim, const std::string& path) {
             r = int(96 * k); g = int(150 * k); b = int(70 * k);
           }
           if (ti.trees && ((px * 7 + py * 3 + tx + ty) % (6 - ti.trees)) == 0) { r = 34; g = 70; b = 30; }
+          if (ti.kind == wb::TileKind::Station) { r = 200; g = 196; b = 186; }
+          if (ti.kind == wb::TileKind::Depot) { r = 150; g = 90; b = 60; }
           if ((px == 0 || py == 0) && ti.kind != wb::TileKind::Water) { r = r * 9 / 10; g = g * 9 / 10; b = b * 9 / 10; }
           put(tx * S + px, ty * S + py, r < 0 ? 0 : r > 255 ? 255 : r, g < 0 ? 0 : g > 255 ? 255 : g, b < 0 ? 0 : b > 255 ? 255 : b);
         }

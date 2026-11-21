@@ -479,7 +479,9 @@ void AWbBuildFx::TickFx(float Dt)
 		{
 			// A bridge's or tunnel's parts stay (settled) until all of it has landed: the rail draws it whole then.
 			if (It.Bridge || It.Tunnel) { if (It.Bridge) { DoneBridges.Add(It.Bridge); } if (It.Tunnel) { DoneTunnels.Add(It.Tunnel); } continue; }
-			if (It.Tile.X >= 0 && It.Kind != 2) { Done.Add(It.Tile); }
+			// A settled piece stays drawn here (at rest) until every piece of the change has landed; then the rail
+			// takes them back a chunk or two a frame (rebuilding chunks as each tile lands cost frames on long drags).
+			if (It.Tile.X >= 0 && It.Kind != 2) { continue; }
 			Items.RemoveAtSwap(i, 1, EAllowShrinking::No);
 		}
 	}
@@ -494,6 +496,21 @@ void AWbBuildFx::TickFx(float Dt)
 	if (DoneBridges.Num() || DoneTunnels.Num())
 	{
 		Items.RemoveAll([&](const FItem& X) { return (X.Bridge && DoneBridges.Contains(X.Bridge)) || (X.Tunnel && DoneTunnels.Contains(X.Tunnel)); });
+	}
+	// every piece landed: hand the settled ones back to the rail, at most two chunks a frame
+	bool bLanding = false;
+	for (const FItem& It : Items) { if (It.Tile.X >= 0 && It.Kind != 2 && (It.Age - It.Delay) < It.Dur) { bLanding = true; break; } }
+	if (!bLanding)
+	{
+		TSet<int32> Chunks;
+		for (const FItem& It : Items)
+		{
+			if (It.Tile.X < 0 || It.Kind == 2) { continue; }
+			const int32 Ck = (It.Tile.Y / 16) * 1024 + It.Tile.X / 16;
+			if (Chunks.Num() < 2) { Chunks.Add(Ck); }
+			if (Chunks.Contains(Ck)) { Done.Add(It.Tile); }
+		}
+		Items.RemoveAll([&](const FItem& X) { return X.Tile.X >= 0 && X.Kind != 2 && Done.Contains(X.Tile); });
 	}
 	AWbRail* Rail = Game->GetRail();
 	if (Rail && (Done.Num() || DoneBridges.Num() || DoneTunnels.Num()))

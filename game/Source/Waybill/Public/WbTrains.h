@@ -7,6 +7,8 @@
 #include "WbTrains.generated.h"
 
 class UInstancedStaticMeshComponent;
+class UNiagaraComponent;
+class UNiagaraSystem;
 class UWbGame;
 
 /** One steam puff (drawing only). */
@@ -41,4 +43,7 @@ private:
 	TMap<uint32, float> EmitDebt;
 	TMap<uint32, FVector> LastEngine;
 	FRandomStream Rng{ 1900 };
+	// The Niagara steam (/Game/Tiles/Fx/NS_Steam, built by wb.steamfx): one component per engine; puffs when it is missing.
+	UPROPERTY(Transient) TObjectPtr<UNiagaraSystem> SteamSystem;
+	UPROPERTY(Transient) TMap<uint32, TObjectPtr<UNiagaraComponent>> SteamFx;
 };

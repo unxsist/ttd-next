@@ -227,6 +227,25 @@ def build_steam_master():
     EAL.save_loaded_asset(m)
 
 
+def build_steam_sprite():
+    """The Niagara steam's sprite: soft round puff, lit translucent (volumetric, cheap), colour and fade from the particle."""
+    g = Graph(MATS, "M_TileSteamSprite")
+    m = g.mat
+    m.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
+    m.set_editor_property("translucency_lighting_mode", unreal.TranslucencyLightingMode.TLM_VOLUMETRIC_NON_DIRECTIONAL)
+    m.set_editor_property("used_with_niagara_sprites", True)
+    pc = g.node(unreal.MaterialExpressionParticleColor)
+    uv = g.node(unreal.MaterialExpressionTextureCoordinate)
+    op = g.custom("float r = length(UV - 0.5) * 2.0; float soft = pow(saturate(1.0 - r), 1.6);"
+                  " float lump = 0.85 + 0.15 * sin(UV.x * 17.0) * sin(UV.y * 13.0); return saturate(C.a * soft * lump * Strength);",
+                  [("UV", uv), ("C", pc), ("Strength", g.scalar("Strength", 0.75))], output_type=unreal.CustomMaterialOutputType.CMOT_FLOAT1, description="Opacity")
+    MEL.connect_material_property(op, "", MP.MP_OPACITY)
+    base = g.custom("return C.rgb * Tint.rgb;", [("C", pc), ("Tint", g.vector("Tint", (0.78, 0.78, 0.8)))], description="Base")
+    MEL.connect_material_property(base, "", MP.MP_BASE_COLOR)
+    MEL.recompile_material(m)
+    EAL.save_loaded_asset(m)
+
+
 def build_cloud_shadow():
     """Drifting cloud shadows as the sun's light function: soft patches a few tiles across, moving with the wind.
     Cheap and the same on every preset; the game sets Scale, Coverage, Strength and Wind on a dynamic instance."""
@@ -387,6 +406,9 @@ def main(args):
         log("built M_TileWater")
     land = instance("MI_Land", load(f"{MATS}/M_TileLand"))
     set_params(land, {}, {"Tint": (1.0, 1.0, 1.0)})
+    if masters or not EAL.does_asset_exist(f"{MATS}/M_TileSteamSprite"):
+        build_steam_sprite()
+        log("built M_TileSteamSprite")
     if masters or not EAL.does_asset_exist(f"{MATS}/M_TileCloudShadow"):
         build_cloud_shadow()
         log("built M_TileCloudShadow")

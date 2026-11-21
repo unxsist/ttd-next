@@ -1,0 +1,29 @@
+{
+ "id": "st_bench_r",
+ "glb": "tiles/st_bench_r.glb",
+ "tris": 724,
+ "bounds_m": {
+  "min": [
+   0.13,
+   -6.875,
+   0.9489
+  ],
+  "max": [
+   4.465,
+   -3.62,
+   2.1
+  ]
+ },
+ "slots": [
+  "st_iron",
+  "st_wood",
+  "st_hedge",
+  "st_flower_w",
+  "st_flower",
+  "st_brick_dark"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "the tile's centre on the track formation; +X along the station; authored for the front half (x 0..8)",
+ "platform_top_m": 0.95,
+ "face_from_centre_m": 1.75
+}

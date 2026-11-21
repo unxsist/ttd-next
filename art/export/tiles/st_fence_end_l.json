@@ -1,0 +1,26 @@
+{
+ "id": "st_fence_end_l",
+ "glb": "tiles/st_fence_end_l.glb",
+ "tris": 1054,
+ "bounds_m": {
+  "min": [
+   0.0,
+   7.2252,
+   0.1237
+  ],
+  "max": [
+   8.0128,
+   7.961,
+   2.21
+  ]
+ },
+ "slots": [
+  "st_paint_green",
+  "st_paint_cream",
+  "st_hedge"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "the tile's centre on the track formation; +X along the station; authored for the front half (x 0..8)",
+ "platform_top_m": 0.95,
+ "face_from_centre_m": 1.75
+}

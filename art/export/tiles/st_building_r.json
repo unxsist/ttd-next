@@ -1,0 +1,38 @@
+{
+ "id": "st_building_r",
+ "glb": "tiles/st_building_r.glb",
+ "tris": 8036,
+ "bounds_m": {
+  "min": [
+   -7.045,
+   -7.895,
+   0.9473
+  ],
+  "max": [
+   7.04,
+   -2.525,
+   9.8
+  ]
+ },
+ "slots": [
+  "st_dressing",
+  "st_brick",
+  "st_slate",
+  "st_paint_cream",
+  "st_iron",
+  "st_ridge",
+  "st_paint_green",
+  "st_clock_face",
+  "st_gold",
+  "st_window",
+  "st_brick_dark",
+  "st_terracotta",
+  "st_canopy_roof",
+  "st_lamp_glass",
+  "st_wood"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "the tile's centre on the track formation; +X along the station; authored for the front half (x 0..8)",
+ "platform_top_m": 0.95,
+ "face_from_centre_m": 1.75
+}

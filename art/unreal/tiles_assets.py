@@ -174,17 +174,18 @@ WIND_DIR = "float2 d = W.xy / max(length(W.xy), 1e-4); return float3(d, 0.0);"
 
 
 def build_wind_function(mpc):
+    """MF_Wind for other materials (look-b): Strength, Dir, Time at a Position. Built ONLY WHEN MISSING: rebuilding it in
+    place (all expressions deleted and made again) lost a different connection in three of five rebuilds on 2026-11-21;
+    a first build always held. To change it, delete the asset first. Each output has its own source nodes."""
     g = Graph(MATS, "MF_Wind", function=True)
     pos = g.fn_input("Position", "vec3", order=0)
-    t = g.node(unreal.MaterialExpressionTime)
-    w = g.mpc(mpc, "Wind")
-    ww = g.mpc(mpc, "WindWave")
     F1 = unreal.CustomMaterialOutputType.CMOT_FLOAT1
-    strength = g.custom(WIND_STRENGTH, [("P", pos), ("Tm", t), ("W", w), ("WW", ww)], output_type=F1, description="WindStrength")
-    d = g.custom(WIND_DIR, [("W", w)], description="WindDir")
+    strength = g.custom(WIND_STRENGTH, [("P", pos), ("Tm", g.node(unreal.MaterialExpressionTime)), ("W", g.mpc(mpc, "Wind")), ("WW", g.mpc(mpc, "WindWave"))],
+                        output_type=F1, description="WindStrength")
+    d = g.custom(WIND_DIR, [("W", g.mpc(mpc, "Wind"))], description="WindDir")
     g.fn_output("Strength", strength, "", order=0)
     g.fn_output("Dir", d, "", order=1)
-    g.fn_output("Time", t, "", order=3)
+    g.fn_output("Time", g.node(unreal.MaterialExpressionTime), "", order=3)
     g.finish()
     return g.mat
 
@@ -345,8 +346,12 @@ def build_foliage_master(st, wind_fn, mpc):
     g.link(wp, "", loc, "")
     cam = g.node(unreal.MaterialExpressionCameraPositionWS)
     uv1 = g.node(unreal.MaterialExpressionTextureCoordinate, coordinate_index=1)
-    wind = wind_call(g, wind_fn, wp)
-    wpo = g.custom(FOLIAGE_WPO, [("L", loc), ("P", wp), ("Cam", cam), ("UV1", uv1), ("S", wind, "Strength"), ("D", wind, "Dir"), ("Tm", wind, "Time"),
+    # the wind computed here from MPC_Wind (not through MF_Wind: rebuilding that function in place lost connections)
+    F1 = unreal.CustomMaterialOutputType.CMOT_FLOAT1
+    tm = g.node(unreal.MaterialExpressionTime)
+    strength = g.custom(WIND_STRENGTH, [("P", wp), ("Tm", tm), ("W", g.mpc(mpc, "Wind")), ("WW", g.mpc(mpc, "WindWave"))], output_type=F1, description="WindStrength")
+    wdir = g.custom(WIND_DIR, [("W", g.mpc(mpc, "Wind"))], description="WindDir")
+    wpo = g.custom(FOLIAGE_WPO, [("L", loc), ("P", wp), ("Cam", cam), ("UV1", uv1), ("S", strength), ("D", wdir), ("Tm", tm),
                                  ("WW", g.mpc(mpc, "WindWave")), ("Cov", g.mpc(mpc, "Cover")),
                                  ("BendScale", g.scalar("BendScale", 0.45)), ("BendPow", g.scalar("BendPow", 2.0)),
                                  ("Flutter", g.scalar("Flutter", 4.0)), ("FlutterHz", g.scalar("FlutterHz", 7.0)),
@@ -639,7 +644,7 @@ def main(args):
                 import_texture(p, TEXS, f"T_{name}", "color")
     masters = "--masters" in args
     mpc = build_wind_collection()          # once, never rebuilt
-    if masters or not EAL.does_asset_exist(f"{MATS}/MF_Wind"):
+    if not EAL.does_asset_exist(f"{MATS}/MF_Wind"):      # once (see build_wind_function), not with --masters
         build_wind_function(mpc)
         log("built MF_Wind")
     wind_fn = load(f"{MATS}/MF_Wind")

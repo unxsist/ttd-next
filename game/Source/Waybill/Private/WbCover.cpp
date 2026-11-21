@@ -206,6 +206,7 @@ void AWbCover::RebuildBlock(int32 Bx, int32 By)
 			const wbg::Tile T = Core.tile(X, Y);
 			const uint32 Seed = Hash(uint32(X) * 73856093u ^ uint32(Y) * 19349663u);
 			int32 LandAround = 0, TreesAround = 0;
+			bool bNearBuilt = false;        // track, a foundation or a structure next door: keep the cover off its edge
 			FVector2D TowardWood(0, 0);
 			for (int32 Dy = -1; Dy <= 1; ++Dy)
 			{
@@ -214,6 +215,7 @@ void AWbCover::RebuildBlock(int32 Bx, int32 By)
 					if (Dx == 0 && Dy == 0) { continue; }
 					const wbg::Tile N = TileAt(X + Dx, Y + Dy);
 					if (!N.water) { ++LandAround; }
+					if (N.pieces != 0 || N.foundation || N.bridge_head || N.tunnel_mouth || N.structure != 0) { bNearBuilt = true; }
 					if (N.trees > 0 && !N.water) { TreesAround += N.trees; TowardWood += FVector2D(Dx, Dy) * N.trees; }
 				}
 			}
@@ -281,12 +283,14 @@ void AWbCover::RebuildBlock(int32 Bx, int32 By)
 				Spots[NumSpots] = Spot;
 				SpotR[NumSpots++] = 0.14;
 			}
-			auto Free = [&](uint32 R, double Radius, double Margin, FVector2D Bias, FVector2D& Out)
+			auto Free = [&](uint32 R, double Radius, double Margin, FVector2D Bias, FVector2D& Out, double Pull = 0.0, FVector2D Centre = FVector2D(0.5, 0.5))
 			{
+				if (bNearBuilt) { Margin = FMath::Max(Margin, Radius + 0.17); }
 				for (int32 Try = 0; Try < 10 && NumSpots < 24; ++Try)
 				{
 					const uint32 Q = Hash(R + Try * 6151u);
 					FVector2D P(Margin + Rand01(Q) * (1.0 - 2.0 * Margin), Margin + Rand01(Hash(Q + 1)) * (1.0 - 2.0 * Margin));
+					P = FMath::Lerp(P, Centre, Pull);
 					P = FVector2D(FMath::Clamp(P.X + Bias.X, Margin, 1.0 - Margin), FMath::Clamp(P.Y + Bias.Y, Margin, 1.0 - Margin));
 					bool bOk = true;
 					for (int32 j = 0; j < NumSpots; ++j) { if (FVector2D::Distance(P, Spots[j]) < Radius + SpotR[j]) { bOk = false; break; } }
@@ -353,7 +357,9 @@ void AWbCover::RebuildBlock(int32 Bx, int32 By)
 			for (int32 k = 0, n = Count(NPatch, Seed >> 11); k < n; ++k)
 			{
 				const uint32 R = Hash(Seed + 907u * (k + 1));
-				if (!Free(R, 0.07, 0.1, FVector2D(0, 0), P)) { continue; }
+				// patches gather round a spot of the tile (swathes of long grass, a corner of flowers), not spread evenly
+				const FVector2D Centre(0.2 + 0.6 * Rand01(Hash(Seed + 1301u)), 0.2 + 0.6 * Rand01(Hash(Seed + 1303u)));
+				if (!Free(R, 0.07, 0.1, FVector2D(0, 0), P, 0.45, Centre)) { continue; }
 				if (Land->GroundLevel(X + P.X, Y + P.Y) * Lu < 150.0) { continue; }      // the shore's sand strip stays bare
 				const bool bFlowers = Rand01(Hash(R + 3)) < 0.15 + 0.7 * Flowery * Flowery;
 				Add((bFlowers ? MFlowers : MGrass) + (R % 3), X + P.X, Y + P.Y, Rand01(Hash(R + 1)) * 2.0 * PI, 0.7 + 0.8 * Rand01(Hash(R + 2)), true, R);

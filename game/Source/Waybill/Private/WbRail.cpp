@@ -10,6 +10,7 @@
 #include "Engine/StaticMesh.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "ProceduralMeshComponent.h"
+#include "UObject/UObjectIterator.h"
 
 #include <algorithm>
 
@@ -64,7 +65,7 @@ namespace
 		case wbg::VehicleKind::TankEngine: return TEXT("veh_tank_engine");
 		case wbg::VehicleKind::OpenWagon: return TEXT("veh_wagon_coal");
 		case wbg::VehicleKind::TenderEngine: return TEXT("veh_tender_engine");
-		case wbg::VehicleKind::CoveredVan: return TEXT("veh_wagon_van");
+		case wbg::VehicleKind::CoveredVan: return TEXT("veh_covered_van");
 		default: return TEXT("veh_coach");
 		}
 	}
@@ -102,6 +103,7 @@ void AWbRail::Init(UWbGame* InGame)
 
 void AWbRail::AddTileParts(const wbg::Core& C, int32 X, int32 Y, uint8 PieceMask, TMap<FName, TArray<FTransform>>& Out)
 {
+	if (C.tile(X, Y).depot) { return; }   // a depot's track is drawn with its shed (AddTileDraw, bit 7)
 	thread_local std::vector<wbg::Part> Parts;
 	Parts.clear();
 	C.tile_parts(X, Y, Parts);
@@ -120,11 +122,74 @@ void AWbRail::AddTileParts(const wbg::Core& C, int32 X, int32 Y, uint8 PieceMask
 	}
 }
 
+namespace
+{
+	/** A small hash of a tile (and a few more numbers) for the furniture: drawing only, the same every run. */
+	uint32 TileHash(int32 X, int32 Y, uint32 A = 0, uint32 B = 0)
+	{
+		uint32 H = uint32(X) * 0x8DA6B343u ^ uint32(Y) * 0xD8163841u ^ A * 0xCB1AB31Fu ^ B * 0x165667B1u;
+		H ^= H >> 15; H *= 0x2C1B3C6Du; H ^= H >> 12; H *= 0x297A2D39u; H ^= H >> 15;
+		return H;
+	}
+}
+
+void AWbRail::AddPlatformParts(const wbg::Core& C, int32 X, int32 Y, TArray<FWbPart>& Out)
+{
+	// the notes of step 1b-assets: four half slabs a tile, each at the tile's transform (the front half, +X along the
+	// station) or that turned 180 degrees (the back half) with left and right swapped; end slabs where the row ends;
+	// fences on outer sides (the end fence on an end slab); canopy, lamp and bench by a hash of the tile; nameboards at
+	// the ends of the first and last row; one building per row 0 run on its outer side at the (lower) middle tile, and
+	// nothing else on that side of that tile.
+	const wbg::PlatformView Pv = C.platform(X, Y);
+	const double Axis = Pv.axis == 0 ? 0.0 : 90.0;
+	// The row beside counts as a neighbour (an island platform, no fence) only at the same height.
+	auto Beside = [&](bool bHi)
+	{
+		if (!(bHi ? Pv.side_hi : Pv.side_lo)) { return false; }
+		const int32 D = bHi ? 1 : -1;
+		const wbg::PlatformView N = C.platform(X + (Pv.axis == 1 ? D : 0), Y + (Pv.axis == 0 ? D : 0));
+		return FMath::Abs(N.z - Pv.z) < 0.01f;
+	};
+	const bool bNeighbour[2] = { Beside(false), Beside(true) };   // lo, hi
+	// Looking along +axis, left is +y (hi) for a W-E station and -x (lo) for an S-N one.
+	const bool bLeftIsHi = Pv.axis == 0;
+	const bool bBuilding = Pv.row == 0 && Pv.pos == (Pv.length - 1) / 2;   // the building stands on the lo side
+	const bool bMiddle = !Pv.end_back && !Pv.end_front;
+	const bool bCanopyTile = bMiddle && Pv.length >= 3 && (TileHash(X, Y) % 3) != 0;
+	const FName Board[2] = { TEXT("st_board_l"), TEXT("st_board_r") };
+	for (int32 Front = 0; Front < 2; ++Front)
+	{
+		const FTransform Xf = At(X + 0.5, Y + 0.5, Pv.z, Front ? Axis : Axis + 180.0);
+		const bool bEnd = Front ? Pv.end_front : Pv.end_back;
+		for (int32 Left = 0; Left < 2; ++Left)
+		{
+			const bool bHi = Left ? bLeftIsHi : !bLeftIsHi;
+			const TCHAR* Side = (Front == Left) ? TEXT("l") : TEXT("r");
+			auto Put = [&](const TCHAR* Part) { Out.Add({ FName(*FString::Printf(TEXT("%s_%s"), Part, Side)), Xf, 6 }); };
+			if (bBuilding && !bHi)
+			{
+				// The building's side: level slabs under it (no ramp under its end walls), the building once.
+				Put(TEXT("st_plat_half"));
+				if (Front) { Put(TEXT("st_building")); }
+				continue;
+			}
+			Put(bEnd ? TEXT("st_plat_end") : TEXT("st_plat_half"));
+			const bool bOuter = !bNeighbour[bHi ? 1 : 0];
+			if (bOuter) { Put(bEnd ? TEXT("st_fence_end") : TEXT("st_fence")); }
+			const uint32 Hv = TileHash(X, Y, uint32(Front), uint32(bHi));
+			if (!bEnd && bCanopyTile) { Put(TEXT("st_canopy")); }
+			if (Hv % 2 == 0) { Put(TEXT("st_lamp")); }   // the lamp stands before the ramp (x < 5.3) on an end half too
+			if (Hv % 5 == 1) { Put(TEXT("st_bench")); }
+			if ((Pv.row == 0 || Pv.row == Pv.rows - 1) && bEnd && bOuter) { Put(TEXT("st_board")); }
+		}
+	}
+}
+
 uint8 AWbRail::AddTileDraw(const wbg::Core& C, int32 X, int32 Y, uint8 Mask, TArray<FWbPart>& Out)
 {
 	const wbg::Tile T = C.tile(X, Y);
 	uint8 Bits = T.pieces & 0x3F;
-	if (Bits & Mask)
+	if ((Bits & Mask) && !T.depot)
 	{
 		// Per piece, so each part knows its bit (a joint belongs to the piece it continues).
 		thread_local std::vector<wbg::Part> Parts;
@@ -145,30 +210,24 @@ uint8 AWbRail::AddTileDraw(const wbg::Core& C, int32 X, int32 Y, uint8 Mask, TAr
 			Out.Add(Pt);
 		}
 	}
-	// 1b: a platform (bit 6) and its place in the station; a depot (bit 7). Meshes by name (WbStandIns.h).
+	// 1b: a platform (bit 6) and its place in the station; a depot (bit 7). The art by the contract of
+	// the notes of step 1b-assets (WbStandIns.h draws stand-ins of the same names until it is imported).
 	if (T.station)
 	{
 		Bits |= 0x40;
-		if (Mask & 0x40)
-		{
-			const wbg::PlatformView Pv = C.platform(X, Y);
-			const double Axis = Pv.axis == 0 ? 0.0 : 90.0;
-			const bool bEnd = Pv.end_back != Pv.end_front;
-			const double Yaw = bEnd && Pv.end_back ? Axis + 180.0 : Axis;
-			Out.Add({ FName(bEnd ? TEXT("station_platform_end") : TEXT("station_platform")), At(X + 0.5, Y + 0.5, Pv.z, Yaw), 6 });
-			// the building on the outer platform of the first row, half way along it
-			if (Pv.row == 0 && Pv.pos == Pv.length / 2) { Out.Add({ FName(TEXT("station_building")), At(X + 0.5, Y + 0.5, Pv.z, Pv.axis == 0 ? 180.0 : 90.0), 6 }); }
-			// canopies over some middle tiles of longer rows
-			else if (!Pv.end_back && !Pv.end_front && Pv.length >= 3 && (Pv.pos % 2) == 1) { Out.Add({ FName(TEXT("station_canopy")), At(X + 0.5, Y + 0.5, Pv.z, Axis), 6 }); }
-		}
+		if (Mask & 0x40) { AddPlatformParts(C, X, Y, Out); }
 	}
 	if (T.depot)
 	{
 		Bits |= 0x80;
 		if (Mask & 0x80)
 		{
+			// The shed with its doors to the exit, and one core straight from the tile's centre to the exit edge (the
+			// shed has its own rails inside): the same transform, both pivots at the centre on the formation.
 			const wbg::DepotView Dv = C.depot_view(T.depot);
-			Out.Add({ FName(TEXT("depot_shed")), At(X + 0.5, Y + 0.5, Dv.z, Dv.yaw_deg), 7 });
+			const FTransform Xf = At(X + 0.5, Y + 0.5, Dv.z, Dv.yaw_deg);
+			Out.Add({ FName(TEXT("depot_shed")), Xf, 7 });
+			Out.Add({ FName(TEXT("track_core_straight")), Xf, 7 });
 		}
 	}
 	return Bits;
@@ -308,6 +367,52 @@ void AWbRail::ClearPreview()
 	for (auto& KV : GhostSet) { if (KV.Value) { KV.Value->ClearInstances(); } }
 	for (auto& KV : RedSet) { if (KV.Value) { KV.Value->ClearInstances(); } }
 	if (GhostLand) { GhostLand->ClearAllMeshSections(); }
+	HideTrees(TSet<FIntPoint>());
+}
+
+void AWbRail::HideTrees(const TSet<FIntPoint>& Tiles)
+{
+	if (Tiles.Num() == TreeTiles.Num() && Tiles.Includes(TreeTiles)) { return; }
+	// Put back what the last preview hid, unless the land has redrawn those instances since (then they are new).
+	TSet<UInstancedStaticMeshComponent*> Dirty;
+	for (const FHiddenTree& Hd : HiddenTrees)
+	{
+		UInstancedStaticMeshComponent* C = Hd.Comp.Get();
+		if (!C || Hd.Index >= C->GetInstanceCount()) { continue; }
+		FTransform Now;
+		C->GetInstanceTransform(Hd.Index, Now, true);
+		if (Now.GetScale3D().GetMax() > 0.002) { continue; }
+		C->UpdateInstanceTransform(Hd.Index, Hd.Was, true, false, true);
+		Dirty.Add(C);
+	}
+	HiddenTrees.Reset();
+	TreeTiles = Tiles;
+	if (Tiles.Num() > 0)
+	{
+		FBox Box(ForceInit);
+		for (const FIntPoint& T : Tiles) { Box += Wb::ToUE(T.X, T.Y, -1000.0); Box += Wb::ToUE(T.X + 1, T.Y + 1, 1000.0); }
+		for (TObjectIterator<UInstancedStaticMeshComponent> It; It; ++It)
+		{
+			UInstancedStaticMeshComponent* C = *It;
+			if (!IsValid(C) || C->GetWorld() != GetWorld() || C->GetOwner() == this || !C->GetStaticMesh()) { continue; }
+			const FString N = C->GetStaticMesh()->GetName();
+			if (!N.Contains(TEXT("tree_")) && !N.Contains(TEXT("bush"))) { continue; }
+			if (!C->Bounds.GetBox().Intersect(Box)) { continue; }
+			for (int32 i = 0; i < C->GetInstanceCount(); ++i)
+			{
+				FTransform X;
+				C->GetInstanceTransform(i, X, true);
+				const FVector M = Wb::ToMap(X.GetLocation());
+				if (!Tiles.Contains(FIntPoint(FMath::FloorToInt32(M.X), FMath::FloorToInt32(M.Y)))) { continue; }
+				HiddenTrees.Add({ C, i, X });
+				FTransform Gone = X;
+				Gone.SetScale3D(FVector(0.001));
+				C->UpdateInstanceTransform(i, Gone, true, false, true);
+				Dirty.Add(C);
+			}
+		}
+	}
+	for (UInstancedStaticMeshComponent* C : Dirty) { C->MarkRenderStateDirty(); }
 }
 
 void AWbRail::ShowPreview(const wbg::Core& Real, const wbg::Core& Ghost, const wbg::Result& R, const TArray<wbg::PieceRef>& ExtraRed)
@@ -418,4 +523,8 @@ void AWbRail::ShowPreview(const wbg::Core& Real, const wbg::Core& Ghost, const w
 		Surface(Tiles, Ghost, 0, LandGhostMid);
 		Surface(RedTiles, Real, 1, RedMid);
 	}
+	// The trees it would clear make way at once, so the ghost reads clearly over a wood.
+	TSet<FIntPoint> Cleared;
+	for (const wbg::TileRef& T : R.trees_cleared) { Cleared.Add(FIntPoint(T.x, T.y)); }
+	HideTrees(Cleared);
 }

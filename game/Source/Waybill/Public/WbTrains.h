@@ -29,9 +29,10 @@ public:
 
 private:
 	UPROPERTY(Transient) TObjectPtr<UWbGame> Game;
+	/** The instanced component of a mesh and livery (index mesh * 4 + livery), made when first needed. */
+	UInstancedStaticMeshComponent* Comp(int32 Index);
 	UPROPERTY(Transient) TArray<TObjectPtr<UInstancedStaticMeshComponent>> Kinds;
-	TArray<FTransform> Xf[9];
-	TMap<uint32, double> Odometer;     // cm run by each train (turns its wheels)
+	TArray<FTransform> Xf[9 * 4];
 	TMap<uint32, FVector> Engines;
 	int32 Drawn = 0;
 

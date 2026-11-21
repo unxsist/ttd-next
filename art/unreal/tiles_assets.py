@@ -227,6 +227,33 @@ def build_steam_master():
     EAL.save_loaded_asset(m)
 
 
+def build_cloud_shadow():
+    """Drifting cloud shadows as the sun's light function: soft patches a few tiles across, moving with the wind.
+    Cheap and the same on every preset; the game sets Scale, Coverage, Strength and Wind on a dynamic instance."""
+    g = Graph(MATS, "M_TileCloudShadow")
+    m = g.mat
+    m.set_editor_property("material_domain", unreal.MaterialDomain.MD_LIGHT_FUNCTION)
+    wp = g.node(unreal.MaterialExpressionWorldPosition)
+    t = g.node(unreal.MaterialExpressionTime)
+    code = ("float2 p = P.xy / (Scale * 100.0) + Wind.xy * Tm * 0.01;"
+            " float n = 0.0, a = 0.55, f = 1.0;"
+            " [unroll] for (int i = 0; i < 4; ++i) {"
+            "   float2 q = p * f; float2 c = floor(q); float2 u = frac(q); u = u * u * (3.0 - 2.0 * u);"
+            "   float h00 = frac(sin(dot(c, float2(127.1, 311.7))) * 43758.5453);"
+            "   float h10 = frac(sin(dot(c + float2(1, 0), float2(127.1, 311.7))) * 43758.5453);"
+            "   float h01 = frac(sin(dot(c + float2(0, 1), float2(127.1, 311.7))) * 43758.5453);"
+            "   float h11 = frac(sin(dot(c + float2(1, 1), float2(127.1, 311.7))) * 43758.5453);"
+            "   n += a * lerp(lerp(h00, h10, u.x), lerp(h01, h11, u.x), u.y); a *= 0.5; f *= 2.03; }"
+            " float cloud = smoothstep(1.0 - Coverage - Softness, 1.0 - Coverage + Softness, n);"
+            " return 1.0 - Strength * cloud;")
+    c = g.custom(code, [("P", wp), ("Tm", t), ("Scale", g.scalar("Scale", 220.0)), ("Wind", g.vector("Wind", (1.0, 0.4, 0.0))),
+                        ("Coverage", g.scalar("Coverage", 0.38)), ("Softness", g.scalar("Softness", 0.12)), ("Strength", g.scalar("Strength", 0.45))],
+                 output_type=unreal.CustomMaterialOutputType.CMOT_FLOAT1, description="CloudShadow")
+    MEL.connect_material_property(c, "", MP.MP_EMISSIVE_COLOR)
+    MEL.recompile_material(m)
+    EAL.save_loaded_asset(m)
+
+
 def set_params(mi, scalars=None, vectors=None, textures=None, switches=None):
     for k, v in (scalars or {}).items():
         MEL.set_material_instance_scalar_parameter_value(mi, k, float(v))
@@ -360,6 +387,9 @@ def main(args):
         log("built M_TileWater")
     land = instance("MI_Land", load(f"{MATS}/M_TileLand"))
     set_params(land, {}, {"Tint": (1.0, 1.0, 1.0)})
+    if masters or not EAL.does_asset_exist(f"{MATS}/M_TileCloudShadow"):
+        build_cloud_shadow()
+        log("built M_TileCloudShadow")
     if masters or not EAL.does_asset_exist(f"{MATS}/M_TileSteam"):
         build_steam_master()
         log("built M_TileSteam")

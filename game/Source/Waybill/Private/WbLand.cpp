@@ -258,8 +258,13 @@ void AWbLand::BuildChunk(int32 Cx, int32 Cy)
 		TArray<FVector>& P = bStone ? XPos : Pos; TArray<FVector>& Nn = bStone ? XNrm : Nrm; TArray<FVector2D>& U = bStone ? XUv : Uv;
 		TArray<FColor>& Cl = bStone ? XCol : Col; TArray<int32>& I = bStone ? XIdx : Idx;
 		const int32 Base = P.Num();
-		P.Append({ A, B, C, D });
-		const FVector N = Out.GetSafeNormal();
+		// Foundations (art helper): a battered retaining wall, its foot stepped out by part of its height, so it catches
+		// the sky's light and reads as a low wall instead of a dark slab. The map's edge stays plumb.
+		const double Batter = bStone ? FWbTune::Get().F(TEXT("wall.batter"), 0.35f) : 0.0;
+		const FVector O = Out.GetSafeNormal();
+		const FVector Cb = C + O * Batter * FMath::Max(0.0, B.Z - C.Z), Db = D + O * Batter * FMath::Max(0.0, A.Z - D.Z);
+		P.Append({ A, B, Cb, Db });
+		const FVector N = (O + FVector::UpVector * Batter).GetSafeNormal();
 		Nn.Append({ N, N, N, N });
 		U.Append({ FVector2D(0, 0), FVector2D(1, 0), FVector2D(1, 1), FVector2D(0, 1) });
 		Cl.Append({ Cw, Cw, Cw, Cw });

@@ -33,4 +33,5 @@ public:
 	UPROPERTY() TObjectPtr<UPostProcessComponent> Post;
 	UPROPERTY() TObjectPtr<UVolumetricCloudComponent> Cloud;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> CloudMid;
+	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> ShadowMid;
 };

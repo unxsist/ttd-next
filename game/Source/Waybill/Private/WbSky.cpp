@@ -47,7 +47,27 @@ void AWbSky::Apply()
 	Sun->MarkRenderStateDirty();
 	// Soft shadows (virtual shadow maps soften with the sun's angle) and the clouds' shadows on the land.
 	Sun->SetLightSourceAngle(T.F(TEXT("sun.angle"), 1.2f));
-	Sun->bCastCloudShadows = T.F(TEXT("cloud.enabled"), 1.0f) > 0.5f;
+	// Cloud shadows (art helper): soft patches a few tiles across drifting with the wind, as the sun's light function
+	// (M_TileCloudShadow); the volumetric clouds stay high for the sky's light and the water's reflections.
+	Sun->bCastCloudShadows = false;
+	if (!ShadowMid)
+	{
+		if (UMaterialInterface* M = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Tiles/Materials/M_TileCloudShadow.M_TileCloudShadow"), nullptr, LOAD_NoWarn | LOAD_Quiet))
+		{
+			ShadowMid = UMaterialInstanceDynamic::Create(M, this);
+		}
+	}
+	if (ShadowMid)
+	{
+		const bool bShadows = T.F(TEXT("cloud.shadows"), 1.0f) > 0.5f;
+		ShadowMid->SetScalarParameterValue(TEXT("Scale"), T.F(TEXT("cloud.shadow_scale_m"), 220.0f));
+		ShadowMid->SetScalarParameterValue(TEXT("Coverage"), T.F(TEXT("cloud.shadow_coverage"), 0.38f));
+		ShadowMid->SetScalarParameterValue(TEXT("Softness"), T.F(TEXT("cloud.shadow_softness"), 0.12f));
+		ShadowMid->SetScalarParameterValue(TEXT("Strength"), T.F(TEXT("cloud.shadow"), 0.45f));
+		ShadowMid->SetVectorParameterValue(TEXT("Wind"), T.C(TEXT("cloud.shadow_wind"), FLinearColor(1.0f, 0.4f, 0.0f)));
+		Sun->SetLightFunctionMaterial(bShadows ? ShadowMid.Get() : nullptr);
+		Sun->SetLightFunctionFadeDistance(1e9f);
+	}
 	Sun->CloudShadowStrength = T.F(TEXT("cloud.shadow"), 0.55f);
 	Sun->CloudShadowOnSurfaceStrength = T.F(TEXT("cloud.shadow_surface"), 1.0f);
 	Sun->CloudShadowOnAtmosphereStrength = 0.0f;

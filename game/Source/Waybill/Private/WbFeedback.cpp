@@ -263,8 +263,7 @@ FString FWbFeedback::Context()
 		// 1b: which panel was open, and the selected train with its status and orders
 		const EWbPanel P = Game->Panel;
 		const TCHAR* PanelName = P == EWbPanel::Train ? TEXT("train") : P == EWbPanel::Depot ? TEXT("depot") : P == EWbPanel::Station ? TEXT("station") : P == EWbPanel::TrainList ? TEXT("trains") : TEXT("none");
-		J += FString::Printf(TEXT(",
-  "panel": {"open": "%s", "id": %u, "order_line": %d}"), PanelName, Game->PanelId, Game->SelOrder);
+		J += FString::Printf(TEXT(",\n  \"panel\": {\"open\": \"%s\", \"id\": %u, \"order_line\": %d}"), PanelName, Game->PanelId, Game->SelOrder);
 		if (P == EWbPanel::Train)
 		{
 			const wbg::TrainInfo T = Game->Core().train(Game->PanelId);
@@ -274,8 +273,7 @@ FString FWbFeedback::Context()
 				Orders += FString::Printf(TEXT("%s{\"kind\": \"%s\", \"target\": %u, \"non_stop\": %s}"), Orders.IsEmpty() ? TEXT("") : TEXT(", "),
 					O.kind == wbg::OrderKind::Depot ? TEXT("depot") : TEXT("station"), O.target, O.non_stop ? TEXT("true") : TEXT("false"));
 			}
-			J += FString::Printf(TEXT(",
-  "selected_train": {"id": %u, "status": %s, "stopped": %s, "depot": %u, "current_order": %d, "stops": %u, "vehicles": %d, "orders": [%s]}"),
+			J += FString::Printf(TEXT(",\n  \"selected_train\": {\"id\": %u, \"status\": %s, \"stopped\": %s, \"depot\": %u, \"current_order\": %d, \"stops\": %u, \"vehicles\": %d, \"orders\": [%s]}"),
 				T.id, *Q(Game->TrainStatusText(T)), T.stopped ? TEXT("true") : TEXT("false"), T.depot, T.current_order, T.stops, int32(T.vehicles.size()), *Orders);
 		}
 	}

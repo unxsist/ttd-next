@@ -15,14 +15,14 @@ sun.lux = 10
 sun.angle = 2.2
 sun.color = 1.0 0.93 0.82
 sky.intensity = 1.4
-exposure.bias = -0.6
+exposure.bias = -0.2
 cloud.enabled = 1
 cloud.coverage = -0.1
 cloud.density = 0.008
 cloud.scale = 256
 cloud.bottom_km = 7
 cloud.height_km = 3
-cloud.shadow = 0.45
+cloud.shadow = 0.32
 cloud.shadows = 1
 cloud.shadow_scale_m = 220
 cloud.shadow_coverage = 0.38
@@ -35,12 +35,12 @@ fog.start = 200000
 sky.aerial_scale = 0.15
 sky.fog_contribution = 0.3
 post.ao = 0.45
-post.contrast = 0.94
-post.saturation = 0.95
+post.contrast = 1.0
+post.saturation = 1.04
 post.vignette = 0.12
 post.bloom = 0.12
 # the land's light softened over its facets (0 hard, 1 round)
-land.smooth = 0.12
+land.smooth = 0.25
 # foundation walls lean back by this part of their height
 wall.batter = 0.35
 # steam from the chimney (drawing only)

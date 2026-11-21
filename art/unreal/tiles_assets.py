@@ -26,6 +26,8 @@ import unreal  # noqa: E402
 from ue_lib import EAL, MEL, PROJECT_DIR, Graph, get_or_create, import_file, import_texture, load, log  # noqa: E402
 
 ROOT = "/Game/Tiles"
+# Leaf colours (sRGB) set here over the glb palette: mid greens, clearly greener than the grass.
+LEAF_TINT = {"fo_leaf": (0.30, 0.45, 0.19), "fo_leaf_oak": (0.31, 0.43, 0.18), "fo_leaf_lime": (0.37, 0.50, 0.19), "fo_leaf_birch": (0.45, 0.56, 0.24)}
 MATS = f"{ROOT}/Materials"
 TEXS = f"{ROOT}/Textures"
 EXPORT = os.path.join(os.environ.get("TTD_EXPORT", r"C:\ttd\export"), "tiles")
@@ -152,7 +154,7 @@ def build_land_master(st):
             " return lerp(col, col * 0.62, saturate(gl * Grid * land)) * Tint.rgb;")
     inputs = [("P", wp), ("N", vn), ("VC", vc), ("VA", vc, "A"), ("G", layers["Grass"]), ("B", layers["Bank"]), ("S", layers["Shore"]), ("Wt", wall),
               ("Detail", g.scalar("Detail", 1.5)), ("BankAmount", g.scalar("BankAmount", 0.3)),
-              ("GrassTint", g.vector("GrassTint", (0.15, 0.19, 0.035))), ("BankTint", g.vector("BankTint", (0.15, 0.16, 0.05))),
+              ("GrassTint", g.vector("GrassTint", (0.122, 0.198, 0.04))), ("BankTint", g.vector("BankTint", (0.13, 0.165, 0.052))),
               ("SlopeTint", g.vector("SlopeTint", (1.0, 0.96, 0.88))), ("ShoreTint", g.vector("ShoreTint", (0.42, 0.37, 0.27))),
               ("TileCm", g.scalar("TileCm", 1600.0)), ("TileTone", g.scalar("TileTone", 0.018)),
               ("SteepLo", g.scalar("SteepLo", 0.72)), ("SteepHi", g.scalar("SteepHi", 0.86)),
@@ -185,7 +187,7 @@ def build_water_master():
     MEL.connect_material_property(n, "", MP.MP_NORMAL)
     vc = g.node(unreal.MaterialExpressionVertexColor)
     wc = g.custom("return lerp(Shallow.rgb, Deep.rgb, smoothstep(0.0, 1.0, VC.r));",
-                  [("Shallow", g.vector("Shallow", (0.10, 0.125, 0.11))), ("Deep", g.vector("Deep", (0.05, 0.08, 0.09))), ("VC", vc)], description="WaterTint")
+                  [("Shallow", g.vector("Shallow", (0.13, 0.19, 0.195))), ("Deep", g.vector("Deep", (0.07, 0.12, 0.14))), ("VC", vc)], description="WaterTint")
     MEL.connect_material_property(wc, "", MP.MP_BASE_COLOR)
     MEL.connect_material_property(g.scalar("Roughness", 0.045), "", MP.MP_ROUGHNESS)
     MEL.connect_material_property(g.scalar("Specular", 0.5), "", MP.MP_SPECULAR)
@@ -304,6 +306,8 @@ def slot_instance(slot, factors, st):
     parent = load(f"{MATS}/M_TileAsset")
     mi = instance(f"MI_{slot}", parent)
     tint = factors.get("tint", [0.5, 0.5, 0.5, 1])
+    if slot in LEAF_TINT:                            # greener than the glb palette, so trees stand out from the grass
+        tint = list(lin(LEAF_TINT[slot])) + [1]
     scalars = {"Roughness": factors.get("rough", 0.8), "Metallic": factors.get("metal", 0.0)}
     vectors = {"Tint": tint[:3]}
     textures, switches = {}, {"WorldProjected": False}

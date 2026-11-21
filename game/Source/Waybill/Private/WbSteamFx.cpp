@@ -24,7 +24,7 @@ namespace
 			if (P->GetOwnerClass() && P->GetOwnerClass()->GetName().StartsWith(TEXT("Object"))) { continue; }
 			FString V;
 			P->ExportTextItem_Direct(V, P->ContainerPtrToValuePtr<void>(O), nullptr, O, PPF_None);
-			Out += FString::Printf(TEXT("%s   %s.%s = %s\n"), *FString::ChrN(Depth * 2, TEXT(' ')), *P->GetOwnerClass()->GetName(), *P->GetName(), *V.Left(400));
+			Out += FString::Printf(TEXT("%s   %s.%s = %s\n"), *FString::ChrN(Depth * 2, TEXT(' ')), *P->GetOwnerClass()->GetName(), *P->GetName(), *V.Left(3000));
 		}
 		return Out;
 	}
@@ -68,6 +68,13 @@ namespace
 		if (!Template) { UE_LOG(LogTemp, Error, TEXT("STEAMFX template missing")); return; }
 		const FString PackagePath = TEXT("/Game/Tiles/Fx/NS_Steam");
 		UPackage* Pkg = CreatePackage(*PackagePath);
+		Pkg->FullyLoad();
+		// a run before left NS_Steam: move it out of the way (a partly loaded package cannot be saved over)
+		if (UObject* Old = StaticFindObject(UObject::StaticClass(), Pkg, TEXT("NS_Steam")))
+		{
+			Old->Rename(*MakeUniqueObjectName(GetTransientPackage(), Old->GetClass(), TEXT("NS_Steam_Old")).ToString(), GetTransientPackage(), REN_DontCreateRedirectors | REN_NonTransactional);
+			Old->ClearFlags(RF_Public | RF_Standalone);
+		}
 		UObject* Sys = StaticDuplicateObject(Template, Pkg, TEXT("NS_Steam"), RF_Public | RF_Standalone);
 		// edits: "Class|Property|Value"
 		for (const FString& E : Edits)

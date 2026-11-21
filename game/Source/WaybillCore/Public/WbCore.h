@@ -46,6 +46,8 @@ namespace wbg
 		bool foundation = false;    // some piece does not lie on the natural ground
 		bool under_bridge = false;
 		u32 structure = 0;      // the bridge or tunnel id of a head or mouth
+		u32 station = 0;        // 1b: a platform tile of this station
+		u32 depot = 0;          // 1b: a depot tile
 	};
 
 	/** One part of the track kit placed on a tile (wb::present): kind, start of its centre line, heading, heights. */
@@ -73,16 +75,52 @@ namespace wbg
 	struct TunnelView { u32 id = 0; u8 axis = 0; TunnelPortalView portals[2]; i32 length = 0; };
 
 	/** One vehicle of a train, posed on the rounded line (wb::present): the middle of the vehicle on the formation. */
-	enum class VehicleKind : u8 { TankEngine, OpenWagon, Coach };
-	struct Vehicle { VehicleKind kind = VehicleKind::TankEngine; float x = 0, y = 0, z = 0; float yaw_deg = 0, pitch_deg = 0; };
-	struct Train { u32 id = 0; std::vector<Vehicle> vehicles; float speed_tiles_per_s = 0; i32 head_x = 0, head_y = 0; };
+	enum class VehicleKind : u8 { TankEngine = 0, OpenWagon = 1, Coach = 2, TenderEngine = 3, CoveredVan = 4, Count = 5 };
+	inline bool is_engine(VehicleKind k) { return k == VehicleKind::TankEngine || k == VehicleKind::TenderEngine; }
+	/** in_depot: behind the depot's doors (drawn hidden). travelled: tiles the train has run (wheels and rods). */
+	struct Vehicle { VehicleKind kind = VehicleKind::TankEngine; float x = 0, y = 0, z = 0; float yaw_deg = 0, pitch_deg = 0; bool in_depot = false; float travelled = 0; };
+	struct Train { u32 id = 0; std::vector<Vehicle> vehicles; float speed_tiles_per_s = 0; i32 head_x = 0, head_y = 0; u32 depot = 0; };
+
+	// ---- 1b: stations, depots, vehicles, orders ----
+	/** Edges as the core: 0 W, 1 E, 2 S, 3 N. Axis 0 along x (W-E), 1 along y (S-N). */
+	struct Station { u32 id = 0; std::string name; };
+	struct PlatformView
+	{
+		i32 x = 0, y = 0; u32 station = 0; u8 axis = 0; float z = 0; bool foundation = false;
+		bool end_back = false, end_front = false, side_lo = false, side_hi = false;
+		i32 row = 0, rows = 1, pos = 0, length = 1;
+	};
+	struct StationView { u32 id = 0; std::string name; std::vector<PlatformView> tiles; i32 lo_x = 0, lo_y = 0, hi_x = 0, hi_y = 0; float sign_x = 0, sign_y = 0, sign_z = 0; };
+	struct DepotView { u32 id = 0; i32 x = 0, y = 0; u8 exit = 1; float yaw_deg = 0, z = 0; bool foundation = false; i32 trains_inside = 0; };
+	enum class OrderKind : u8 { Station = 0, Depot = 1 };
+	struct Order { OrderKind kind = OrderKind::Station; u32 target = 0; bool non_stop = true; };
+	/** The status keys of a train (the game makes the sentence): see TrainInfo::status. */
+	enum class TrainStatus : u8 { NoOrders = 0, Heading = 1, Standing = 2, Stopped = 3, InDepot = 4, NoWay = 5, HeadingDepot = 6, NoWayDepot = 7 };
+	struct TrainInfo
+	{
+		u32 id = 0;                         // 0: no such train. Its number too ("Train 3").
+		std::vector<VehicleKind> vehicles;  // front to back
+		bool has_engine = false, stopped = false, standing = false, lost = false;
+		u32 depot = 0, depot_moving = 0;
+		i32 current_order = 0, order_count = 0;
+		u32 stops = 0;
+		i32 top_speed_kmh = 0, power_kw = 0, weight_t = 0;
+		i64 value = 0;
+		TrainStatus status = TrainStatus::NoOrders;
+		u32 status_station = 0, status_depot = 0;
+	};
+	struct VehicleModel { VehicleKind kind = VehicleKind::TankEngine; std::string key, name; bool engine = false; i64 price = 0; i32 top_speed_kmh = 0, power_kw = 0, weight_t = 0; };
 
 	/** What a command would do or did (wb::Outcome, copied). */
 	struct TileRef { i32 x = 0, y = 0; };
 	struct PieceRef { i32 x = 0, y = 0; u8 piece = 0; i32 reason = 0; };
 	struct PointMove { i32 x = 0, y = 0; i32 from = 0, to = 0; };
 	struct PointRefusal { i32 x = 0, y = 0; i32 reason = 0; };
-	struct Price { i64 track = 0, foundation = 0, trees = 0, land = 0, bridge = 0, tunnel = 0, removal = 0; i64 total() const { return track + foundation + trees + land + bridge + tunnel + removal; } };
+	struct Price
+	{
+		i64 track = 0, foundation = 0, trees = 0, land = 0, bridge = 0, tunnel = 0, removal = 0, station = 0, depot = 0, vehicles = 0;
+		i64 total() const { return track + foundation + trees + land + bridge + tunnel + removal + station + depot + vehicles; }
+	};
 	struct Result
 	{
 		bool ok = false;
@@ -97,9 +135,21 @@ namespace wbg
 		std::vector<Bridge> bridges_added, bridges_removed;
 		std::vector<Tunnel> tunnels_added, tunnels_removed;
 		std::vector<u32> trains_added, trains_removed;
+		// 1b
+		std::vector<PieceRef> platforms_added, platforms_removed;
+		std::vector<DepotView> depots_added, depots_removed;
+		std::vector<Station> stations_added, stations_removed;
+		u32 station = 0;    // the station a BuildStation builds or joins
+		u32 train = 0;      // the train a vehicle command made or changed
 	};
 
-	enum class CmdKind : u8 { Raise, Lower, BuildTrack, RemoveTrack, BuildBridge, RemoveBridge, BuildTunnel, RemoveTunnel, PlaceTrain, RemoveTrain };
+	enum class CmdKind : u8
+	{
+		Raise, Lower, BuildTrack, RemoveTrack, BuildBridge, RemoveBridge, BuildTunnel, RemoveTunnel, PlaceTrain, RemoveTrain,
+		// 1b
+		BuildStation, RemoveStation, BuildDepot, RemoveDepot, RenameStation, BuyVehicle, SellVehicle, CloneTrain, StartStopTrain,
+		TurnRound, SendToDepot, AddOrder, RemoveOrder, SkipOrder, SetOrderNonStop
+	};
 	struct Cmd
 	{
 		CmdKind kind = CmdKind::Raise;
@@ -108,7 +158,13 @@ namespace wbg
 		i32 x1 = 0, y1 = 0;             // the end tile of a drag, the other head
 		u8 piece = 0;                   // the first piece of a track line; the piece a train is put on
 		bool reverse = false;           // a train heading backward along its piece
-		u32 id = 0;                     // a train to remove
+		u32 id = 0;                     // a train to remove; 1b: the train, station or depot a command is about
+		// 1b
+		u8 dir = 0;                     // a station's axis (0 x, 1 y); a depot's exit edge (0 W, 1 E, 2 S, 3 N)
+		u32 target = 0;                 // an order's station or depot; a clone's depot; a vehicle kind to buy
+		i32 index = -1;                 // an order line (-1: the end / the next)
+		bool flag = false;              // stop (StartStop), last only (Sell), non-stop (SetOrderNonStop), depot order (AddOrder)
+		std::string text;               // a station's new name
 	};
 
 	/** Changes since a revision: the tiles to draw again. */
@@ -168,6 +224,27 @@ namespace wbg
 		/** The setting "90-degree turns" (default allowed). */
 		void set_allow_90(bool allow);
 		bool allow_90() const;
+
+		// ---- 1b ----
+		std::vector<Station> stations() const;
+		StationView station_view(u32 id) const;
+		std::vector<StationView> station_views() const;
+		u32 station_at(i32 x, i32 y) const;
+		/** The platform on a tile and its place in its station (station 0: none). */
+		PlatformView platform(i32 x, i32 y) const;
+		std::vector<DepotView> depots() const;
+		DepotView depot_view(u32 id) const;
+		u32 depot_at(i32 x, i32 y) const;
+		std::vector<u32> trains_in_depot(u32 depot) const;
+		/** Every train, loose rows of wagons and trains in depots included, by id. */
+		std::vector<TrainInfo> train_infos() const;
+		TrainInfo train(u32 id) const;
+		std::vector<Order> orders(u32 train) const;
+		std::vector<u32> trains_calling_at(u32 station) const;
+		static const std::vector<VehicleModel>& vehicle_models();
+		/** The setting "trains stop only where ordered" (default on). */
+		void set_stop_only_where_ordered(bool on);
+		bool stop_only_where_ordered() const;
 
 		/** A line describing a tile for F8's debug.json (heights, pieces, what is above, trains on it): JSON object text. */
 		std::string describe(i32 x, i32 y) const;

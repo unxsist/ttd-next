@@ -1,6 +1,7 @@
 #include "WbBuildFx.h"
 #include "WbAssets.h"
 #include "WbCommon.h"
+#include "WbStandIns.h"
 #include "WbGame.h"
 #include "WbLand.h"
 #include "WbRail.h"
@@ -363,7 +364,7 @@ UInstancedStaticMeshComponent* AWbBuildFx::Comp(FName Mesh)
 	{
 		C = NewObject<UInstancedStaticMeshComponent>(this);
 		C->SetupAttachment(RootComponent);
-		C->SetStaticMesh(Game->Assets().Mesh(Mesh));
+		C->SetStaticMesh(WbStandIns::Mesh(Game, Mesh));
 		C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		C->SetCastShadow(true);
 		C->SetMobility(EComponentMobility::Movable);

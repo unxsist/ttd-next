@@ -1,6 +1,7 @@
 #include "WbRail.h"
 #include "WbAssets.h"
 #include "WbCommon.h"
+#include "WbStandIns.h"
 #include "WbGame.h"
 #include "WbLand.h"
 #include "WbTune.h"
@@ -58,7 +59,14 @@ namespace
 
 	const TCHAR* VehicleMesh(wbg::VehicleKind K)
 	{
-		return K == wbg::VehicleKind::TankEngine ? TEXT("veh_tank_engine") : K == wbg::VehicleKind::OpenWagon ? TEXT("veh_wagon_coal") : TEXT("veh_coach");
+		switch (K)
+		{
+		case wbg::VehicleKind::TankEngine: return TEXT("veh_tank_engine");
+		case wbg::VehicleKind::OpenWagon: return TEXT("veh_wagon_coal");
+		case wbg::VehicleKind::TenderEngine: return TEXT("veh_tender_engine");
+		case wbg::VehicleKind::CoveredVan: return TEXT("veh_wagon_van");
+		default: return TEXT("veh_coach");
+		}
 	}
 }
 
@@ -137,6 +145,32 @@ uint8 AWbRail::AddTileDraw(const wbg::Core& C, int32 X, int32 Y, uint8 Mask, TAr
 			Out.Add(Pt);
 		}
 	}
+	// 1b: a platform (bit 6) and its place in the station; a depot (bit 7). Meshes by name (WbStandIns.h).
+	if (T.station)
+	{
+		Bits |= 0x40;
+		if (Mask & 0x40)
+		{
+			const wbg::PlatformView Pv = C.platform(X, Y);
+			const double Axis = Pv.axis == 0 ? 0.0 : 90.0;
+			const bool bEnd = Pv.end_back != Pv.end_front;
+			const double Yaw = bEnd && Pv.end_back ? Axis + 180.0 : Axis;
+			Out.Add({ FName(bEnd ? TEXT("station_platform_end") : TEXT("station_platform")), At(X + 0.5, Y + 0.5, Pv.z, Yaw), 6 });
+			// the building on the outer platform of the first row, half way along it
+			if (Pv.row == 0 && Pv.pos == Pv.length / 2) { Out.Add({ FName(TEXT("station_building")), At(X + 0.5, Y + 0.5, Pv.z, Pv.axis == 0 ? 180.0 : 90.0), 6 }); }
+			// canopies over some middle tiles of longer rows
+			else if (!Pv.end_back && !Pv.end_front && Pv.length >= 3 && (Pv.pos % 2) == 1) { Out.Add({ FName(TEXT("station_canopy")), At(X + 0.5, Y + 0.5, Pv.z, Axis), 6 }); }
+		}
+	}
+	if (T.depot)
+	{
+		Bits |= 0x80;
+		if (Mask & 0x80)
+		{
+			const wbg::DepotView Dv = C.depot_view(T.depot);
+			Out.Add({ FName(TEXT("depot_shed")), At(X + 0.5, Y + 0.5, Dv.z, Dv.yaw_deg), 7 });
+		}
+	}
 	return Bits;
 }
 
@@ -200,7 +234,7 @@ void AWbRail::Fill(TMap<FName, TObjectPtr<UInstancedStaticMeshComponent>>& Set, 
 		{
 			Comp = NewObject<UInstancedStaticMeshComponent>(this);
 			Comp->SetupAttachment(RootComponent);
-			Comp->SetStaticMesh(Game->Assets().Mesh(KV.Key));
+			Comp->SetStaticMesh(WbStandIns::Mesh(Game, KV.Key));
 			Comp->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 			Comp->SetCastShadow(bShadow);
 			if (Override)

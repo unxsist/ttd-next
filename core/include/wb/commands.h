@@ -2,6 +2,7 @@
 // Sim::test(cmd) returns exactly the Outcome that Sim::exec(cmd) would return and apply. See docs/rules/00-core-api.md.
 #pragma once
 #include <cstdint>
+#include <string>
 #include <variant>
 #include <vector>
 
@@ -11,6 +12,9 @@ namespace wb {
 
 struct Settings {
   bool allow_90 = true;  // trains may take 90-degree turns (corner piece to the corner piece turning the other way)
+  // 1b: new station orders are non-stop (trains do not stop at stations on the way); off: TTD's old default, they
+  // stop at every station they pass.
+  bool stop_only_where_ordered = true;
 };
 
 // ---- commands ----
@@ -63,8 +67,92 @@ struct SetSettings {
 struct Undo {};
 struct Redo {};
 
+// ---- 1b: stations, depots, vehicles, orders (docs/rules/07-stations.md, 08-depots-and-vehicles.md,
+// 09-orders-and-routes.md) ----
+
+// A rectangle of platform tiles from corner a to corner b (any order), every tile with one straight track along
+// `axis`. Joins the station it touches by an edge; a new station otherwise. All or nothing. An undo step.
+struct BuildStation {
+  TileXY a, b;
+  Axis axis = Axis::X;
+};
+// Takes away the platform tiles in the rectangle a..b, their track included. The last tile takes the station and
+// every order for it. An undo step.
+struct RemoveStation {
+  TileXY a, b;
+};
+// A depot on `tile` with its exit on edge `exit`. Also lays the short pieces on the tile in front of the exit that join
+// it to track there. An undo step.
+struct BuildDepot {
+  TileXY tile;
+  Edge exit = Edge::E;
+};
+// Removes the depot on `tile` (refused while vehicles are inside). Orders for it are deleted. An undo step.
+struct RemoveDepot {
+  TileXY tile;
+};
+// Not undo steps from here on.
+struct RenameStation {
+  uint32_t station = 0;
+  std::string name;  // UTF-8, 1..32 bytes, unique
+};
+// Buys one vehicle in a depot. An engine starts a new train (stopped in the depot, picking up a loose row of wagons
+// there); a wagon joins the end of the last train in the depot, or a loose row of wagons.
+struct BuyVehicle {
+  uint32_t depot = 0;
+  VehicleKind kind = VehicleKind::TankEngine;
+};
+// Sells a whole train (stopped, inside a depot), or only its last vehicle (last_only).
+struct SellVehicle {
+  uint32_t train = 0;
+  bool last_only = false;
+};
+// A copy of a train with a copy of its orders, stopped, in `depot` (0: the depot the original stands in).
+struct CloneTrain {
+  uint32_t train = 0;
+  uint32_t depot = 0;
+};
+// Stop (stop = true) or start a train where it stands. Starting a train in a depot sends it out.
+struct StartStopTrain {
+  uint32_t train = 0;
+  bool stop = false;
+};
+// Reverse a train in place (TTD's turn round). Not inside or half inside a depot.
+struct TurnRound {
+  uint32_t train = 0;
+};
+// Go to the nearest depot it can reach and stay there, stopped. Sent again while on the way: cancelled.
+struct SendToDepot {
+  uint32_t train = 0;
+};
+enum class OrderKind : uint8_t { Station = 0, Depot = 1 };
+// Adds an order before line `before` (-1 or past the end: at the end). New station orders are non-stop when the
+// setting stop_only_where_ordered is on.
+struct AddOrder {
+  uint32_t train = 0;
+  int32_t before = -1;
+  OrderKind kind = OrderKind::Station;
+  uint32_t target = 0;  // station or depot id
+};
+struct RemoveOrder {
+  uint32_t train = 0;
+  int32_t index = 0;
+};
+// Skip to the next order (to = -1) or to order `to`. A train standing at a station leaves.
+struct SkipOrder {
+  uint32_t train = 0;
+  int32_t to = -1;
+};
+struct SetOrderNonStop {
+  uint32_t train = 0;
+  int32_t index = 0;
+  bool non_stop = true;
+};
+
 using Command = std::variant<Terraform, BuildTrack, RemoveTrack, BuildBridge, RemoveBridge, BuildTunnel, RemoveTunnel,
-                             PlaceTrain, RemoveTrain, SetSettings, Undo, Redo>;
+                             PlaceTrain, RemoveTrain, SetSettings, Undo, Redo, BuildStation, RemoveStation, BuildDepot,
+                             RemoveDepot, RenameStation, BuyVehicle, SellVehicle, CloneTrain, StartStopTrain, TurnRound,
+                             SendToDepot, AddOrder, RemoveOrder, SkipOrder, SetOrderNonStop>;
 
 // ---- reasons ----
 
@@ -103,11 +191,32 @@ enum class Reason : uint8_t {
   NoTunnel,           // "There is no tunnel mouth here."
   NoTrack,            // "There is no track here."
   TrackTooShort,      // "There is not enough track here for a train."
-  TooManyTrains,      // "There can be at most 16 trains."
+  TooManyTrains,      // "There can be at most 250 trains."
   NoTrain,            // "There is no such train."
   NothingToUndo,      // "There is nothing to undo."
   NothingToRedo,      // "There is nothing to redo."
   BadCommand,         // "That command is not valid."
+  // 1b
+  StationInWay,       // "A station is in the way."
+  DepotInWay,         // "A depot is in the way."
+  JoinTwoStations,    // "This would join two stations."
+  StationTooLarge,    // "A station can be at most 16 by 16 tiles."
+  NoStation,          // "There is no station here."
+  NoDepot,            // "There is no depot here."
+  NothingToRemoveHere,// "There is nothing to remove here."
+  TrainInStation,     // "A train is at this platform."
+  VehiclesInDepot,    // "There are vehicles inside this depot."
+  StationInOrders,    // "Trains have orders for this: remove it with the remove tool instead."
+  BadName,            // "A name needs 1 to 32 letters."
+  NameTaken,          // "Another station already has that name."
+  NotInDepot,         // "The train must be stopped inside a depot."
+  TrainFull,          // "A train can have at most 15 wagons."
+  NoEngine,           // "This row of wagons has no engine."
+  InDepot,            // "The train is in a depot."
+  NoDepotReachable,   // "No depot can be reached from here."
+  NoSuchOrder,        // "There is no such order."
+  TooManyOrders,      // "A train can have at most 64 orders."
+  NotAStationOrder,   // "Only an order for a station can be non-stop."
   Count
 };
 // One English sentence per reason; the game translates the whole sentence.
@@ -124,8 +233,11 @@ struct Price {
   int64_t land = 0;        // grid points moved
   int64_t bridge = 0;
   int64_t tunnel = 0;
-  int64_t removal = 0;     // removing track, bridges, tunnels (negative: a refund)
-  int64_t total() const { return track + foundation + trees + land + bridge + tunnel + removal; }
+  int64_t removal = 0;     // removing track, bridges, tunnels, stations, depots (negative: a refund)
+  int64_t station = 0;     // 1b: platform tiles
+  int64_t depot = 0;       // 1b
+  int64_t vehicles = 0;    // 1b: bought (positive) or sold (negative)
+  int64_t total() const { return track + foundation + trees + land + bridge + tunnel + removal + station + depot + vehicles; }
 };
 
 // ---- structures ----
@@ -142,6 +254,24 @@ struct Tunnel {
   TileXY a, b;  // mouths; a is the west/south one
   Axis axis = Axis::X;
   uint8_t level = 0;  // the track inside runs level at this height
+};
+// 1b. A station's tiles are read with Sim::station_tiles (the tiles hold the station id).
+struct Station {
+  uint32_t id = 0;
+  std::string name;
+};
+struct Depot {
+  uint32_t id = 0;
+  TileXY tile;
+  Edge exit = Edge::E;
+};
+struct Order {
+  OrderKind kind = OrderKind::Station;
+  uint32_t target = 0;   // station or depot id
+  bool non_stop = true;  // station orders: do not stop at other stations on the way
+  friend bool operator==(const Order& a, const Order& b) {
+    return a.kind == b.kind && a.target == b.target && a.non_stop == b.non_stop;
+  }
 };
 
 // ---- outcome ----
@@ -180,6 +310,14 @@ struct Outcome {
   std::vector<uint32_t> trains_added, trains_removed;
   std::vector<TileXY> tiles_changed;         // every tile whose stored contents or corners change
   std::vector<TileXY> tiles_refused;         // a refused bridge or tunnel: the tile that is the problem (draw it red)
+                                             // 1b: a refused station or depot: every tile that is a problem
+  // 1b
+  std::vector<PieceAt> platforms_added;      // platform tiles built (tile and its straight piece), for the ghost
+  std::vector<PieceAt> platforms_removed;
+  std::vector<Depot> depots_added, depots_removed;
+  std::vector<Station> stations_added, stations_removed;  // a new station (with its name) or one that is gone
+  uint32_t station = 0;                      // the station a BuildStation builds or joins
+  uint32_t train = 0;                        // the train a vehicle command made or changed (BuyVehicle, Clone, Sell)
   const char* text() const { return reason_text(reason); }
 };
 

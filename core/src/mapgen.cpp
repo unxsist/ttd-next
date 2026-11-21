@@ -1,5 +1,6 @@
 // The map maker for 1a (docs/rules/06-map-maker.md): integer value noise, a sea at one edge, a lake or two, levels
-// cut so about a fifth is water, the one-level rule, woods and scattered trees. All integer; same seed, same map.
+// cut so about a fifth is water, the one-level rule, woods (1b: thicker, clustered, with clearings) and scattered
+// trees. All integer; same seed, same map.
 #include <algorithm>
 
 #include "state.h"
@@ -134,18 +135,25 @@ void make_map(State& s, uint64_t seed, int w, int h) {
   build(quantile((lo + hi) / 2, 100));
   s.heights = std::move(hgt);
 
-  // 5. trees: woods from a second noise field, scattered trees elsewhere
+  // 5. trees (1b): thick, clustered woods with clearings, a ragged edge of loose trees, single trees elsewhere
   s.tiles.assign(size_t(w) * h, TileData{});
-  const int64_t wood_cell = std::max<int64_t>(6, side / 8);
+  const int64_t wood_cell = std::max<int64_t>(8, side / 6);
   for (int y = 0; y < h; ++y)
     for (int x = 0; x < w; ++x) {
       const TileXY t{x, y};
       if (s.is_water(t)) continue;
       const int64_t n = fractal(nseed ^ 0x5bd1e995ull, x, y, wood_cell, 2);
+      const int64_t glade = value_noise(nseed ^ 0x2545f491ull, x, y, 5, 3);
       TileData& d = s.td(t);
       const int base = shape_of(s, t).base;
-      if (n > 39000) d.trees = uint8_t(3 + s.rng.below(2));
-      else if (s.rng.below(8) == 0) d.trees = uint8_t(1 + s.rng.below(2));
+      if (n > 38500) {  // in a wood
+        if (glade < 10000) d.trees = uint8_t(s.rng.below(3) == 0 ? 1 : 0);  // a clearing
+        else d.trees = uint8_t(n > 42000 || s.rng.below(3) != 0 ? 4 : 3);
+      } else if (n > 35500) {  // the wood's edge
+        d.trees = uint8_t(s.rng.below(3) == 0 ? 0 : 1 + s.rng.below(2));
+      } else if (s.rng.below(12) == 0) {  // a lone tree or two
+        d.trees = uint8_t(s.rng.below(4) == 0 ? 2 : 1);
+      }
       if (!d.trees) continue;
       if (base >= 4) d.tree_kind = s.rng.below(4) == 0 ? uint8_t(s.rng.below(3)) : uint8_t(TreeKind::Conifer);
       else d.tree_kind = s.rng.below(8) == 0 ? uint8_t(TreeKind::Conifer) : uint8_t(s.rng.below(3));

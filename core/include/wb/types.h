@@ -85,7 +85,16 @@ enum class TileKind : uint8_t {
   Track = 2,        // land with one or more track pieces
   BridgeHead = 3,   // one end of a bridge (carries the axis piece)
   TunnelMouth = 4,  // one end of a tunnel (carries the axis piece)
+  Station = 5,      // a platform tile (1b): one straight piece along the station's direction
+  Depot = 6,        // a depot (1b): carries the piece of its exit's axis, joins track only at its exit
 };
+
+// The vehicles one can buy (1b). Engines first in a train; wagons behind (docs/rules/08-depots-and-vehicles.md).
+enum class VehicleKind : uint8_t { TankEngine = 0, OpenWagon = 1, Coach = 2, TenderEngine = 3, CoveredVan = 4 };
+constexpr int kVehicleKindCount = 5;
+constexpr bool is_engine(VehicleKind k) { return k == VehicleKind::TankEngine || k == VehicleKind::TenderEngine; }
+// The edge a heading leaves through for the four axis headings (E, N, W, S).
+constexpr Axis edge_axis(Edge e) { return (e == Edge::W || e == Edge::E) ? Axis::X : Axis::Y; }
 
 enum class TreeKind : uint8_t { BroadleafA = 0, BroadleafB = 1, BroadleafC = 2, Conifer = 3 };
 constexpr int kMaxTreesPerTile = 4;

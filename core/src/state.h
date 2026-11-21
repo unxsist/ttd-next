@@ -1,6 +1,7 @@
 // The core's internal state. Not part of the public API (wb::present and the tests read it).
 #pragma once
 #include <cstdint>
+#include <map>
 #include <optional>
 #include <utility>
 #include <vector>
@@ -19,7 +20,7 @@ struct Rng {
 uint64_t splitmix64(uint64_t& x);
 uint64_t hash64(uint64_t v);  // a mixing function (stateless)
 
-enum class Structure : uint8_t { None = 0, BridgeHead = 1, TunnelMouth = 2 };
+enum class Structure : uint8_t { None = 0, BridgeHead = 1, TunnelMouth = 2, Station = 3, Depot = 4 };
 
 struct TileData {
   PieceMask pieces = 0;
@@ -35,11 +36,13 @@ struct TileData {
 
 // One step of a train's line: a piece of a tile travelled forward or backward, or a wormhole (the inside of a bridge
 // or tunnel: from the head/mouth tile (x, y), leaving through `edge`, `tiles` tiles long).
+// 1b: worm 2 is the inside of a depot behind its back wall (x, y the depot tile, `tiles` = kDepotInside): rev 0 going
+// in (edge: the depot's back edge), rev 1 coming out (edge: the depot's exit).
 struct Seg {
   int32_t x = 0, y = 0;
   uint8_t piece = 0;  // Piece
   uint8_t rev = 0;    // travelled backward
-  uint8_t worm = 0;   // a wormhole
+  uint8_t worm = 0;   // a wormhole (1: bridge or tunnel; 2: depot inside)
   uint8_t edge = 0;   // wormhole: the Edge of (x, y) it leaves through
   int32_t tiles = 0;  // wormhole: tiles between the two ends
   friend bool operator==(const Seg& a, const Seg& b) {
@@ -48,15 +51,32 @@ struct Seg {
   }
 };
 
+constexpr int32_t kDepotInside = 8;  // tiles of track inside a depot behind its back wall (the longest train)
+
 struct Train {
   uint32_t id = 0;
-  uint8_t set = 0;
-  std::vector<Seg> path;     // tail .. head
+  std::vector<uint8_t> vehicles;  // VehicleKind, front to back
+  std::vector<Seg> path;     // tail .. head (empty: inside a depot)
   int32_t head_off = 0;      // along the head seg, track units
   int32_t speed = 0;         // track units a tick
   int32_t wait = 0;          // ticks left standing at a dead end before turning round
   std::vector<Seg> ahead;    // the route chosen ahead of the head (lookahead)
   uint8_t dead_end = 0;      // the route ahead ends at a dead end
+  // 1b
+  uint32_t depot = 0;        // inside this depot (path empty)
+  uint32_t depot_seq = 0;    // when it came into the depot (the newest is the "last train" there)
+  uint8_t stopped = 0;       // stopped by the player
+  std::vector<Order> orders;
+  int32_t cur = 0;           // current order
+  int32_t stand = 0;         // ticks left standing at a station
+  uint32_t at_station = 0;   // the station it stands at (stand > 0)
+  uint32_t last_station = 0; // the station it last stopped at, while any of it is still there
+  uint32_t send_depot = 0;   // sent to this depot to stop there (SendToDepot), else 0
+  uint8_t lost = 0;          // no track leads to its destination
+  uint32_t stops = 0;        // stations stopped at
+  uint32_t travelled = 0;    // track units run (wraps), for wheels
+  uint64_t route_net = 0;    // State::net_hash when it was last found lost (a lost train checks again when it changes)
+                             // (saved, so a load mid-run goes on exactly as without it)
 };
 
 // Undo entries swap: applying one exchanges the stored values with the current ones, so the same entry undoes and
@@ -68,6 +88,18 @@ struct UndoEntry {
   std::vector<std::pair<uint32_t, std::optional<Tunnel>>> tunnels;
   std::vector<std::pair<uint32_t, std::optional<Train>>> trains;
   uint32_t next_bridge = 0, next_tunnel = 0, next_train = 0;
+  // 1b
+  std::vector<std::pair<uint32_t, std::optional<Station>>> stations;
+  std::vector<std::pair<uint32_t, std::optional<Depot>>> depots;
+  struct OrderList {
+    std::vector<Order> orders;
+    int32_t cur = 0;
+    uint32_t send_depot = 0;
+    uint8_t lost = 0;
+  };
+  std::vector<std::pair<uint32_t, OrderList>> orders;  // a train's whole order list (removing a station or depot)
+  uint32_t next_station = 0, next_depot = 0;
+  uint32_t depot_seq = 0;  // non-zero: the new value of State::depot_seq
   Outcome outcome;  // what the command did (for its description)
 };
 
@@ -83,7 +115,11 @@ struct State {
   std::vector<Bridge> bridges;  // sorted by id
   std::vector<Tunnel> tunnels;  // sorted by id
   std::vector<Train> trains;    // sorted by id
-  uint32_t next_bridge = 1, next_tunnel = 1, next_train = 1;
+  uint32_t next_bridge = 1, next_tunnel = 1, next_train = 1;  // next_train: unused since 1b (lowest free number)
+  std::vector<Station> stations;  // sorted by id
+  std::vector<Depot> depots;      // sorted by id
+  uint32_t next_station = 1, next_depot = 1;
+  uint32_t depot_seq = 0;         // counts trains coming into depots
 
   // ---- not saved ----
   std::vector<UndoEntry> undo, redo;
@@ -94,6 +130,12 @@ struct State {
   // derived caches (rebuilt from the saved state)
   std::vector<uint32_t> over_x, over_y;  // bridge id over each tile along each axis
   std::vector<uint8_t> under;            // number of tunnels passing under each tile
+  std::map<uint32_t, std::vector<uint32_t>> station_tiles;  // station id -> its tile indices, sorted
+  // A hash of the track network (every tile's pieces and structure, XORed): undo restores it exactly. Not saved:
+  // worked out again on load (rebuild_caches).
+  uint64_t net_hash = 0;
+  // route search statistics (not saved; for the cost test)
+  uint64_t route_searches = 0, route_steps = 0, route_max_steps = 0;
 
   // ---- helpers ----
   int pw() const { return w + 1; }
@@ -118,6 +160,9 @@ struct State {
   const Tunnel* find_tunnel(uint32_t id) const;
   const Train* find_train(uint32_t id) const;
   Train* find_train(uint32_t id);
+  const Station* find_station(uint32_t id) const;
+  const Depot* find_depot(uint32_t id) const;
+  uint32_t free_train_id() const;  // the lowest number no train has
 
   void rebuild_caches();
   void mark_tile(uint32_t ti);         // the tile and its neighbours change
@@ -159,14 +204,73 @@ void make_map(State& s, uint64_t seed, int w, int h);
 
 // trains (trains.cpp)
 void step_trains(State& s);
+TrainInfo train_info(const State& s, const Train& tr);
+TrainStatusInfo train_status_of(const State& s, const Train& tr);
+int32_t train_len(const Train& tr);  // track units: half a tile a vehicle
 bool make_train(const State& s, TileXY tile, Piece piece, bool reverse, Train& out);
 bool train_occupies(const State& s, const Train& tr, TileXY t, Piece p);
 bool any_train_on(const State& s, TileXY t, Piece p);
 bool any_train_on_tile(const State& s, TileXY t);
 bool any_train_in_wormhole(const State& s, TileXY head);
 
+// finding the way (route.cpp, docs/rules/09-orders-and-routes.md)
+struct Goal {
+  uint8_t kind = 0;  // 0 none, 1 a station, 2 a depot, 3 any depot
+  uint32_t id = 0;
+  TileXY lo, hi;     // the destination's tiles' bounding box (kinds 1, 2)
+};
+Goal train_goal(const State& s, const Train& tr);
+struct RouteStart {
+  Seg seg;
+  int64_t g = 0;  // cost so far, including this seg
+  int first = 0;  // which choice it stands for
+};
+struct RouteResult {
+  bool found = false;
+  int64_t cost = 0;
+  int first = -1;    // the start that leads there
+  int closest = -1;  // not found: the start whose search came closest
+  uint32_t depot = 0;  // kind 3: the depot found
+  uint64_t steps = 0;
+};
+// turn_at_dead_ends: the way may turn round at a dead end or in a depot (a second try, when the direct way fails).
+RouteResult route_search(const State& s, const std::vector<RouteStart>& starts, const Goal& goal,
+                         bool turn_at_dead_ends = false);
+bool seg_at_goal(const State& s, const Seg& g, const Goal& goal);
+int64_t joint_penalty(const State& s, const Seg& a, const Seg& b, const Goal& goal);
+uint64_t net_contrib(uint32_t ti, const TileData& d);
+
+// trains (trains.cpp, more)
+void reverse_train(const State& s, Train& tr);
+// The way to the train's destination, ahead and behind: sets `lost`, turns round when allow_reverse and behind is
+// shorter, drops the route ahead so it is chosen again. Returns the search steps.
+uint64_t check_route(const State& s, Train& tr, bool allow_reverse);
+// The seg the train's tail is on (reversed: pointing away from the train) and the cost of reaching its end.
+bool tail_start(const State& s, const Train& tr, Seg& out);
+// A train inside a depot comes out: its path from the inside to the doors.
+void leave_depot(const State& s, Train& tr);
+void advance_order(Train& tr);
+
 // commands (commands.cpp): plan a command against the state; apply a plan.
 Outcome plan_command(const State& s, const Command& cmd, UndoEntry* entry);
+bool is_undo_step(const Command& cmd);
+// stations.cpp
+Outcome plan_build_station(const State& s, const BuildStation& c, UndoEntry* e);
+Outcome plan_remove_station(const State& s, const RemoveStation& c, UndoEntry* e);
+Outcome plan_build_depot(const State& s, const BuildDepot& c, UndoEntry* e);
+Outcome plan_remove_depot(const State& s, const RemoveDepot& c, UndoEntry* e);
+Outcome plan_rename_station(const State& s, const RenameStation& c, UndoEntry* e);
+// orders.cpp
+Outcome plan_buy_vehicle(const State& s, const BuyVehicle& c, UndoEntry* e);
+Outcome plan_sell_vehicle(const State& s, const SellVehicle& c, UndoEntry* e);
+Outcome plan_clone_train(const State& s, const CloneTrain& c, UndoEntry* e);
+Outcome plan_start_stop(const State& s, const StartStopTrain& c, UndoEntry* e);
+Outcome plan_turn_round(const State& s, const TurnRound& c, UndoEntry* e);
+Outcome plan_send_to_depot(const State& s, const SendToDepot& c, UndoEntry* e);
+Outcome plan_add_order(const State& s, const AddOrder& c, UndoEntry* e);
+Outcome plan_remove_order(const State& s, const RemoveOrder& c, UndoEntry* e);
+Outcome plan_skip_order(const State& s, const SkipOrder& c, UndoEntry* e);
+Outcome plan_set_non_stop(const State& s, const SetOrderNonStop& c, UndoEntry* e);
 void apply_entry(State& s, UndoEntry& e);  // swap
 
 }  // namespace wb::detail

@@ -73,8 +73,12 @@ Outcome Sim::exec(const Command& cmd) {
   UndoEntry e;
   Outcome o = plan_command(s, cmd, &e);
   if (!o.ok) return o;
-  e.outcome = o;
   apply_entry(s, e);  // e now holds the values from before: the undo entry
+  if (!is_undo_step(cmd)) {  // vehicles, orders, names: not undo steps
+    s.log.push_back({s.tick, cmd});
+    return o;
+  }
+  e.outcome = o;
   s.undo.push_back(std::move(e));
   if (int(s.undo.size()) > kUndoDepth) s.undo.erase(s.undo.begin());
   s.redo.clear();
@@ -130,6 +134,8 @@ TileInfo Sim::tile(TileXY t) const {
   const bool water = s.is_water(t);
   if (d.structure == Structure::BridgeHead) r.kind = TileKind::BridgeHead;
   else if (d.structure == Structure::TunnelMouth) r.kind = TileKind::TunnelMouth;
+  else if (d.structure == Structure::Station) r.kind = TileKind::Station;
+  else if (d.structure == Structure::Depot) r.kind = TileKind::Depot;
   else if (d.pieces) r.kind = TileKind::Track;
   else if (water) r.kind = TileKind::Water;
   else r.kind = TileKind::Land;
@@ -144,7 +150,8 @@ TileInfo Sim::tile(TileXY t) const {
         }
       }
   }
-  r.foundation = d.structure == Structure::None && d.pieces && tile_needs_foundation(s, t, d.pieces);
+  r.foundation = (d.structure == Structure::None || d.structure == Structure::Station || d.structure == Structure::Depot) &&
+                 d.pieces && tile_needs_foundation(s, t, d.pieces);
   const uint32_t i = s.ti(t);
   if (i < s.over_x.size()) {
     r.bridge_over[0] = s.over_x[i];
@@ -161,16 +168,14 @@ const Tunnel* Sim::tunnel(uint32_t id) const { return s_->find_tunnel(id); }
 
 std::vector<TrainInfo> Sim::trains() const {
   std::vector<TrainInfo> r;
-  for (const Train& tr : s_->trains) {
-    TrainInfo i;
-    i.id = tr.id;
-    i.set = tr.set;
-    i.speed = tr.speed;
-    i.waiting = tr.wait > 0;
-    if (!tr.path.empty()) i.head_tile = {tr.path.back().x, tr.path.back().y};
-    r.push_back(i);
-  }
+  r.reserve(s_->trains.size());
+  for (const Train& tr : s_->trains) r.push_back(train_info(*s_, tr));
   return r;
+}
+
+TrainInfo Sim::train(uint32_t id) const {
+  const Train* tr = s_->find_train(id);
+  return tr ? train_info(*s_, *tr) : TrainInfo{};
 }
 
 std::vector<uint32_t> Sim::trains_on_tile(TileXY t) const {
@@ -185,6 +190,73 @@ std::vector<uint32_t> Sim::trains_on_tile(TileXY t) const {
 }
 
 const Settings& Sim::settings() const { return s_->settings; }
+
+// ---- 1b reading ----
+
+const std::vector<Station>& Sim::stations() const { return s_->stations; }
+const Station* Sim::station(uint32_t id) const { return s_->find_station(id); }
+std::vector<TileXY> Sim::station_tiles(uint32_t id) const {
+  std::vector<TileXY> r;
+  auto it = s_->station_tiles.find(id);
+  if (it == s_->station_tiles.end()) return r;
+  for (uint32_t i : it->second) r.push_back(s_->txy(i));
+  return r;
+}
+uint32_t Sim::station_at(TileXY t) const {
+  if (!s_->in_map(t)) return 0;
+  const TileData& d = s_->td(t);
+  return d.structure == Structure::Station ? d.structure_id : 0;
+}
+const std::vector<Depot>& Sim::depots() const { return s_->depots; }
+const Depot* Sim::depot(uint32_t id) const { return s_->find_depot(id); }
+uint32_t Sim::depot_at(TileXY t) const {
+  if (!s_->in_map(t)) return 0;
+  const TileData& d = s_->td(t);
+  return d.structure == Structure::Depot ? d.structure_id : 0;
+}
+std::vector<uint32_t> Sim::trains_in_depot(uint32_t depot) const {
+  std::vector<std::pair<uint32_t, uint32_t>> v;  // (seq, id)
+  for (const Train& tr : s_->trains)
+    if (depot && tr.depot == depot) v.push_back({tr.depot_seq, tr.id});
+  std::sort(v.begin(), v.end());
+  std::vector<uint32_t> r;
+  for (const auto& p : v) r.push_back(p.second);
+  return r;
+}
+std::vector<Order> Sim::orders(uint32_t train) const {
+  const Train* tr = s_->find_train(train);
+  return tr ? tr->orders : std::vector<Order>{};
+}
+TrainStatusInfo Sim::train_status(uint32_t train) const {
+  const Train* tr = s_->find_train(train);
+  return tr ? train_status_of(*s_, *tr) : TrainStatusInfo{};
+}
+std::string Sim::train_status_text(uint32_t train) const {
+  const TrainStatusInfo st = train_status(train);
+  const Station* sn = s_->find_station(st.station);
+  const std::string name = sn ? sn->name : std::string("?");
+  switch (st.key) {
+    case TrainStatus::NoOrders: return "No orders";
+    case TrainStatus::Heading: return "Heading for " + name;
+    case TrainStatus::Standing: return "Standing at " + name;
+    case TrainStatus::Stopped: return "Stopped";
+    case TrainStatus::InDepot: return "In depot";
+    case TrainStatus::NoWay: return "No track leads to " + name + ".";
+    case TrainStatus::HeadingDepot: return "Heading for the depot";
+    case TrainStatus::NoWayDepot: return "No track leads to the depot.";
+  }
+  return "";
+}
+std::vector<uint32_t> Sim::trains_calling_at(uint32_t station) const {
+  std::vector<uint32_t> r;
+  for (const Train& tr : s_->trains)
+    for (const Order& o : tr.orders)
+      if (o.kind == OrderKind::Station && o.target == station) {
+        r.push_back(tr.id);
+        break;
+      }
+  return r;
+}
 uint64_t Sim::revision() const { return s_->revision; }
 
 Changes Sim::changed_since(uint64_t rev) const {
@@ -253,6 +325,22 @@ Train* State::find_train(uint32_t id) {
   auto it = std::lower_bound(trains.begin(), trains.end(), id, [](const Train& b, uint32_t v) { return b.id < v; });
   return it != trains.end() && it->id == id ? &*it : nullptr;
 }
+const Station* State::find_station(uint32_t id) const {
+  auto it = std::lower_bound(stations.begin(), stations.end(), id, [](const Station& b, uint32_t v) { return b.id < v; });
+  return it != stations.end() && it->id == id ? &*it : nullptr;
+}
+const Depot* State::find_depot(uint32_t id) const {
+  auto it = std::lower_bound(depots.begin(), depots.end(), id, [](const Depot& b, uint32_t v) { return b.id < v; });
+  return it != depots.end() && it->id == id ? &*it : nullptr;
+}
+uint32_t State::free_train_id() const {
+  uint32_t id = 1;
+  for (const Train& tr : trains) {  // sorted by id
+    if (tr.id != id) break;
+    ++id;
+  }
+  return id;
+}
 
 void State::rebuild_caches() {
   const size_t n = size_t(w) * size_t(h);
@@ -267,6 +355,12 @@ void State::rebuild_caches() {
   for (const Tunnel& tu : tunnels) {
     const int dx = tu.axis == Axis::X ? 1 : 0, dy = 1 - dx;
     for (TileXY t{tu.a.x + dx, tu.a.y + dy}; t != tu.b; t = {t.x + dx, t.y + dy}) ++under[ti(t)];
+  }
+  station_tiles.clear();
+  net_hash = 0;
+  for (uint32_t i = 0; i < uint32_t(tiles.size()); ++i) {
+    if (tiles[i].structure == Structure::Station) station_tiles[tiles[i].structure_id].push_back(i);
+    net_hash ^= net_contrib(i, tiles[i]);
   }
 }
 

@@ -1,5 +1,11 @@
 # Trains in step 1a
 
+**Changed in 1b** (`08-depots-and-vehicles.md`, `09-orders-and-routes.md`): trains come from depots and have any
+length (one engine and 0 to 15 wagons, half a tile each); top speed, acceleration and climbing come from the
+engine's power and the train's weight; at a junction a train with a destination takes the branch on the shortest way
+(random only without orders); trains stop at stations; at most 250 trains; a train gets the lowest free number as
+its id. What follows is still true for the 1a placing tool and for everything not named here.
+
 Our own rules, after the plan (section 6) and how OpenTTD behaves (`docs/mechanics/03-train-movement.md`
 section 2). Code: `core/src/trains.cpp`.
 

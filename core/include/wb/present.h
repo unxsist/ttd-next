@@ -5,6 +5,7 @@
 // See docs/rules/00-core-api.md and docs/rules/03-track-shapes.md.
 #pragma once
 #include <cstdint>
+#include <string>
 #include <vector>
 
 #include "wb/sim.h"
@@ -37,13 +38,18 @@ std::vector<Part> track_parts(const Sim& sim, TileXY tile);
 
 // ---- trains ----
 
-enum class VehicleKind : uint8_t { TankEngine, OpenWagon, Coach };
+// 1b: the same enum as wb::VehicleKind (TankEngine, OpenWagon, Coach as in 1a, then TenderEngine, CoveredVan).
+using VehicleKind = wb::VehicleKind;
 
 struct VehiclePose {
   VehicleKind kind = VehicleKind::TankEngine;
   float x = 0, y = 0, z = 0;  // the middle of the vehicle on the formation
   float yaw_deg = 0;          // facing the train's direction of travel
   float pitch_deg = 0;
+  // 1b: the vehicle's middle is behind the depot doors (the depot's exit edge): it is inside the shed. Draw it hidden
+  // (or only through the open doors). A train driving into or out of a depot shows vehicle by vehicle this way.
+  bool in_depot = false;
+  float travelled = 0;        // 1b: how far the train has run, in tiles, for turning wheels and rods (wraps at 4096)
 };
 
 // One stretch of the line a train occupies: a piece of a tile travelled forward or backward, or the inside of a
@@ -55,6 +61,7 @@ struct LineStep {
   bool wormhole = false;
   int32_t tiles = 0;
   float z0 = 0, z1 = 0;  // heights at its two ends in travel order
+  bool depot_inside = false;  // 1b: the inside of the depot on `tile` (behind its back wall), `tiles` long
 };
 
 struct TrainView {
@@ -63,11 +70,52 @@ struct TrainView {
   float head_offset = 0;       // how far the head is along the last step, in tiles of its unrounded length
   std::vector<VehiclePose> vehicles;  // engine first (at the head)
   float speed_tiles_per_s = 0;
+  uint32_t depot = 0;          // 1b: the depot it is about to drive into, or driving into or out of, else 0
 };
 
 // alpha in 0..1: how far between this tick and the next to draw (the head is moved on by speed * alpha).
+// 1b: a train inside a depot (not on the map) gives an empty view; train_views leaves it out.
 TrainView train_view(const Sim& sim, uint32_t id, float alpha = 0.0f);
 std::vector<TrainView> train_views(const Sim& sim, float alpha = 0.0f);
+
+// ---- 1b: stations and depots ----
+
+// One platform tile and its place in the station. "Along" is the station's direction on this tile (axis): the back
+// end is W (axis X) or S (axis Y), the front end E or N. "Beside" is across it: side_lo is S (axis X) or W (axis Y),
+// side_hi N or E.
+struct PlatformView {
+  TileXY tile;
+  uint32_t station = 0;
+  Axis axis = Axis::X;
+  float z = 0;              // the platform's track formation height (a foundation lifts it when the land slopes)
+  bool foundation = false;  // the land under it is not flat
+  bool end_back = false, end_front = false;  // no platform of this station continues along the row on that side
+  bool side_lo = false, side_hi = false;     // a platform of this station lies beside it on that side
+  int row = 0, rows = 1;    // its row across the station's bounding box (0 = lowest S or W) and how many rows
+  int pos = 0, length = 1;  // its place along its row (0 = back end) and the row's length
+};
+PlatformView platform_view(const Sim& sim, TileXY tile);
+
+struct StationView {
+  uint32_t id = 0;
+  std::string name;
+  std::vector<PlatformView> tiles;
+  TileXY lo, hi;            // bounding box (inclusive)
+  float sign_x = 0, sign_y = 0, sign_z = 0;  // where its name sign hangs: over the middle, at the highest platform
+};
+StationView station_view(const Sim& sim, uint32_t id);
+std::vector<StationView> station_views(const Sim& sim);
+
+struct DepotView {
+  uint32_t id = 0;
+  TileXY tile;
+  Edge exit = Edge::E;
+  float yaw_deg = 0;        // facing out of the doors
+  float z = 0;              // floor and track height (a foundation lifts it when the land slopes)
+  bool foundation = false;
+  int trains_inside = 0;
+};
+DepotView depot_view(const Sim& sim, const Depot& d);
 
 // ---- bridges and tunnels ----
 

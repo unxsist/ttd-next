@@ -1,0 +1,38 @@
+// The vehicles on sale and the train status keys (docs/rules/08-depots-and-vehicles.md). Our own names and
+// placeholder numbers.
+#include "wb/sim.h"
+
+namespace wb {
+
+const std::vector<VehicleModel>& vehicle_models() {
+  // kind, key, name, engine, price, top speed km/h, power kW, weight t
+  static const std::vector<VehicleModel> models = {
+      {VehicleKind::TankEngine, "vehicle_tank_engine", "Linnet tank engine", true, 4200, 70, 400, 45},
+      {VehicleKind::OpenWagon, "vehicle_open_wagon", "Open wagon", false, 600, 0, 0, 12},
+      {VehicleKind::Coach, "vehicle_coach", "Four-wheel coach", false, 900, 0, 0, 16},
+      {VehicleKind::TenderEngine, "vehicle_tender_engine", "Kestrel tender engine", true, 7800, 95, 750, 82},
+      {VehicleKind::CoveredVan, "vehicle_covered_van", "Covered van", false, 700, 0, 0, 13},
+  };
+  return models;
+}
+
+const VehicleModel& vehicle_model(VehicleKind k) {
+  const std::vector<VehicleModel>& m = vehicle_models();
+  return m[uint8_t(k) < m.size() ? uint8_t(k) : 0];
+}
+
+const char* train_status_key(TrainStatus k) {
+  switch (k) {
+    case TrainStatus::NoOrders: return "train_no_orders";
+    case TrainStatus::Heading: return "train_heading";
+    case TrainStatus::Standing: return "train_standing";
+    case TrainStatus::Stopped: return "train_stopped";
+    case TrainStatus::InDepot: return "train_in_depot";
+    case TrainStatus::NoWay: return "train_no_way";
+    case TrainStatus::HeadingDepot: return "train_heading_depot";
+    case TrainStatus::NoWayDepot: return "train_no_way_depot";
+  }
+  return "";
+}
+
+}  // namespace wb

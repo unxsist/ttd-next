@@ -283,7 +283,17 @@ Line::Step make_step(const State& s, const Seg& g) {
   st.z0 = float(z0);
   st.z1 = float(z1);
   st.len = float(seg_len(g)) / float(kTrackUnit);
-  if (g.worm) {
+  if (g.worm == 2) {
+    // the inside of a depot, behind its back wall: going in it starts at the back wall, coming out it ends there
+    const Edge back = g.rev ? opposite(Edge(g.edge)) : Edge(g.edge);
+    const V2 m = edge_mid({g.x, g.y}, back);
+    if (!g.rev) {
+      st.p = m;
+    } else {
+      const V2 dv = dir_vec(st.h);
+      st.p = {m.x - dv.x * st.len, m.y - dv.y * st.len};
+    }
+  } else if (g.worm) {
     st.p = edge_mid({g.x, g.y}, Edge(g.edge));
   } else {
     const Piece p = Piece(g.piece);
@@ -298,6 +308,7 @@ LineStep line_step(const State& s, const Seg& g) {
   ls.piece = Piece(g.piece);
   ls.reverse = g.rev != 0;
   ls.wormhole = g.worm != 0;
+  ls.depot_inside = g.worm == 2;
   ls.tiles = g.tiles;
   int z0, z1;
   seg_heights(s, g, z0, z1);
@@ -333,21 +344,48 @@ TrainView train_view(const Sim& sim, uint32_t id, float alpha) {
     along = std::min(along, line.steps[size_t(step)].len);
   }
   const float head_r = line.rounded_of(step, along);
-  const VehicleKind wagon = tr->set == 0 ? VehicleKind::OpenWagon : VehicleKind::Coach;
+  // the depot doors on the line, if the train drives into or out of a depot
+  float door_r = 0;
+  int door_side = 0;  // +1: going in (vehicles past the door are inside), -1: coming out (vehicles before it are)
+  {
+    const size_t n = tr->path.size() + tr->ahead.size();
+    for (size_t k = 0; k < n; ++k) {
+      const Seg& g = k < tr->path.size() ? tr->path[k] : tr->ahead[k - tr->path.size()];
+      if (g.worm) continue;
+      const TileData& d = s.td({g.x, g.y});
+      if (d.structure != Structure::Depot) continue;
+      const Depot* dp = s.find_depot(d.structure_id);
+      if (!dp) continue;
+      const Edge out = g.rev ? piece_from(Piece(g.piece)) : piece_to(Piece(g.piece));
+      v.depot = dp->id;
+      if (out == opposite(dp->exit)) {
+        door_side = 1;
+        door_r = line.rounded_of(int(k), 0.0f);
+      } else {
+        door_side = -1;
+        door_r = line.rounded_of(int(k), line.steps[k].len);
+      }
+      break;
+    }
+  }
+  const float travelled = float(tr->travelled % (4096u * uint32_t(kTrackUnit))) / float(kTrackUnit) +
+                          (tr->wait == 0 ? std::clamp(alpha, 0.0f, 1.0f) * float(tr->speed) / float(kTrackUnit) : 0.0f);
   constexpr float kVehicle = 0.5f, kBogie = 0.17f;
-  for (int k = 0; k < 4; ++k) {
+  for (int k = 0; k < int(tr->vehicles.size()); ++k) {
     const float mid = head_r - kVehicle * 0.5f - kVehicle * float(k);
     float fx, fy, fz, fyaw, rx, ry, rz, ryaw;
     line.at(mid + kBogie, fx, fy, fz, fyaw);
     line.at(mid - kBogie, rx, ry, rz, ryaw);
     VehiclePose vp;
-    vp.kind = k == 0 ? VehicleKind::TankEngine : wagon;
+    vp.kind = VehicleKind(tr->vehicles[size_t(k)]);
     vp.x = 0.5f * (fx + rx);
     vp.y = 0.5f * (fy + ry);
     vp.z = 0.5f * (fz + rz);
     vp.yaw_deg = std::atan2(fy - ry, fx - rx) * kDeg;
     const float dist = std::sqrt((fx - rx) * (fx - rx) + (fy - ry) * (fy - ry));
     vp.pitch_deg = pitch_of(rz, fz, dist);
+    vp.in_depot = (door_side > 0 && mid > door_r) || (door_side < 0 && mid < door_r);
+    vp.travelled = travelled;
     v.vehicles.push_back(vp);
   }
   return v;
@@ -355,7 +393,8 @@ TrainView train_view(const Sim& sim, uint32_t id, float alpha) {
 
 std::vector<TrainView> train_views(const Sim& sim, float alpha) {
   std::vector<TrainView> r;
-  for (const Train& tr : sim.state().trains) r.push_back(train_view(sim, tr.id, alpha));
+  for (const Train& tr : sim.state().trains)
+    if (!tr.path.empty()) r.push_back(train_view(sim, tr.id, alpha));
   return r;
 }
 
@@ -398,6 +437,95 @@ TunnelView tunnel_view(const Sim& sim, const Tunnel& t) {
   v.portals[0] = {t.a, x ? Dir8::W : Dir8::S, float(t.level)};
   v.portals[1] = {t.b, x ? Dir8::E : Dir8::N, float(t.level)};
   v.length = (x ? t.b.x - t.a.x : t.b.y - t.a.y) + 1;
+  return v;
+}
+
+// ---- stations and depots (1b) ----
+
+PlatformView platform_view(const Sim& sim, TileXY tile) {
+  const State& s = sim.state();
+  PlatformView v;
+  v.tile = tile;
+  if (!s.in_map(tile)) return v;
+  const TileData& d = s.td(tile);
+  if (d.structure != Structure::Station) return v;
+  v.station = d.structure_id;
+  v.axis = has_piece(d.pieces, Piece::WE) ? Axis::X : Axis::Y;
+  const Piece p = axis_piece(v.axis);
+  v.z = float(s.eh(tile, piece_from(p)));
+  v.foundation = tile_needs_foundation(s, tile, d.pieces);
+  auto same = [&](TileXY t) {
+    if (!s.in_map(t)) return false;
+    const TileData& e = s.td(t);
+    return e.structure == Structure::Station && e.structure_id == v.station && e.pieces == d.pieces;
+  };
+  const bool x = v.axis == Axis::X;
+  const Edge eb = x ? Edge::W : Edge::S, ef = x ? Edge::E : Edge::N;
+  v.end_back = !same(across(tile, eb));
+  v.end_front = !same(across(tile, ef));
+  v.side_lo = same(across(tile, x ? Edge::S : Edge::W));
+  v.side_hi = same(across(tile, x ? Edge::N : Edge::E));
+  for (TileXY t = across(tile, eb); same(t); t = across(t, eb)) ++v.pos;
+  v.length = v.pos + 1;
+  for (TileXY t = across(tile, ef); same(t); t = across(t, ef)) ++v.length;
+  auto it = s.station_tiles.find(v.station);
+  if (it != s.station_tiles.end() && !it->second.empty()) {
+    int lo = 1 << 30, hi = -(1 << 30);
+    for (uint32_t i : it->second) {
+      const TileXY t = s.txy(i);
+      lo = std::min(lo, x ? t.y : t.x);
+      hi = std::max(hi, x ? t.y : t.x);
+    }
+    v.row = (x ? tile.y : tile.x) - lo;
+    v.rows = hi - lo + 1;
+  }
+  return v;
+}
+
+StationView station_view(const Sim& sim, uint32_t id) {
+  const State& s = sim.state();
+  StationView v;
+  v.id = id;
+  const Station* st = s.find_station(id);
+  if (!st) return v;
+  v.name = st->name;
+  auto it = s.station_tiles.find(id);
+  if (it == s.station_tiles.end() || it->second.empty()) return v;
+  v.lo = v.hi = s.txy(it->second.front());
+  for (uint32_t i : it->second) {
+    const TileXY t = s.txy(i);
+    v.lo = {std::min(v.lo.x, t.x), std::min(v.lo.y, t.y)};
+    v.hi = {std::max(v.hi.x, t.x), std::max(v.hi.y, t.y)};
+    v.tiles.push_back(platform_view(sim, t));
+    v.sign_z = std::max(v.sign_z, v.tiles.back().z);
+  }
+  v.sign_x = 0.5f * float(v.lo.x + v.hi.x + 1);
+  v.sign_y = 0.5f * float(v.lo.y + v.hi.y + 1);
+  return v;
+}
+
+std::vector<StationView> station_views(const Sim& sim) {
+  std::vector<StationView> r;
+  for (const Station& st : sim.stations()) r.push_back(station_view(sim, st.id));
+  return r;
+}
+
+DepotView depot_view(const Sim& sim, const Depot& d) {
+  const State& s = sim.state();
+  DepotView v;
+  v.id = d.id;
+  v.tile = d.tile;
+  v.exit = d.exit;
+  switch (d.exit) {
+    case Edge::E: v.yaw_deg = 0; break;
+    case Edge::N: v.yaw_deg = 90; break;
+    case Edge::W: v.yaw_deg = 180; break;
+    default: v.yaw_deg = 270; break;
+  }
+  if (!s.in_map(d.tile)) return v;
+  v.z = float(s.eh(d.tile, d.exit));
+  v.foundation = tile_needs_foundation(s, d.tile, s.td(d.tile).pieces);
+  for (const Train& tr : s.trains) v.trains_inside += tr.depot == d.id ? 1 : 0;
   return v;
 }
 

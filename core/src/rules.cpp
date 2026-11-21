@@ -74,7 +74,12 @@ void piece_heights(const State& s, TileXY t, Piece p, int& h_from, int& h_to) {
 }
 
 bool edge_joins(const State& s, TileXY t, Edge e) {
-  if (s.td(t).structure == Structure::None) return true;
+  const TileData& d = s.td(t);
+  if (d.structure == Structure::None || d.structure == Structure::Station) return true;
+  if (d.structure == Structure::Depot) {
+    const Depot* dp = s.find_depot(d.structure_id);
+    return dp && dp->exit == e;
+  }
   return outer_edge(s, t) == e;
 }
 
@@ -120,6 +125,11 @@ static Dir8 edge_dir(Edge e) {
 
 void seg_exit(const State& s, const Seg& g, TileXY& tile, Edge& edge) {
   (void)s;
+  if (g.worm == 2) {
+    tile = {g.x, g.y};
+    edge = Edge(g.edge);
+    return;
+  }
   if (g.worm) {
     tile = step_n({g.x, g.y}, Edge(g.edge), g.tiles + 1);
     edge = opposite(Edge(g.edge));
@@ -138,10 +148,15 @@ Dir8 seg_heading(const State& s, const Seg& g) {
 Seg seg_reversed(const State& s, const Seg& g) {
   (void)s;
   Seg r = g;
+  if (g.worm == 2) {
+    r.rev = g.rev ? 0 : 1;
+    r.edge = uint8_t(opposite(Edge(g.edge)));
+    return r;
+  }
   if (g.worm) {
-    const TileXY far = step_n({g.x, g.y}, Edge(g.edge), g.tiles + 1);
-    r.x = far.x;
-    r.y = far.y;
+    const TileXY far_tile = step_n({g.x, g.y}, Edge(g.edge), g.tiles + 1);
+    r.x = far_tile.x;
+    r.y = far_tile.y;
     r.edge = uint8_t(opposite(Edge(g.edge)));
   } else {
     r.rev = g.rev ? 0 : 1;
@@ -157,6 +172,8 @@ void seg_heights(const State& s, const Seg& g, int& z0, int& z1) {
       if (const Bridge* b = s.find_bridge(d.structure_id)) z = b->deck;
     } else if (d.structure == Structure::TunnelMouth) {
       if (const Tunnel* tu = s.find_tunnel(d.structure_id)) z = tu->level;
+    } else if (d.structure == Structure::Depot) {
+      if (const Depot* dp = s.find_depot(d.structure_id)) z = s.eh({g.x, g.y}, dp->exit);
     }
     z0 = z1 = z;
     return;
@@ -169,15 +186,32 @@ void seg_heights(const State& s, const Seg& g, int& z0, int& z1) {
 
 // The steps a train can take after g (in index order). Defined here so trains, placement and present share it.
 void next_segs(const State& s, const Seg& g, std::vector<Seg>& out) {
+  if (g.worm == 2) {
+    if (!g.rev) return;  // going in: the end
+    const TileXY t{g.x, g.y};
+    if (!s.in_map(t)) return;
+    const TileData& d = s.td(t);
+    if (d.structure != Structure::Depot) return;
+    const Depot* dp = s.find_depot(d.structure_id);
+    if (!dp) return;
+    const Piece p = axis_piece(edge_axis(dp->exit));
+    Seg n;
+    n.x = t.x;
+    n.y = t.y;
+    n.piece = uint8_t(p);
+    n.rev = piece_to(p) == dp->exit ? 0 : 1;
+    out.push_back(n);
+    return;
+  }
   if (g.worm) {
-    const TileXY far = step_n({g.x, g.y}, Edge(g.edge), g.tiles + 1);
-    if (!s.in_map(far)) return;
-    const TileData& d = s.td(far);
+    const TileXY far_tile = step_n({g.x, g.y}, Edge(g.edge), g.tiles + 1);
+    if (!s.in_map(far_tile)) return;
+    const TileData& d = s.td(far_tile);
     if (d.structure == Structure::None) return;
     const Edge e = Edge(g.edge);
     Seg n;
-    n.x = far.x;
-    n.y = far.y;
+    n.x = far_tile.x;
+    n.y = far_tile.y;
     n.piece = uint8_t((e == Edge::W || e == Edge::E) ? Piece::WE : Piece::SN);
     n.rev = (e == Edge::W || e == Edge::S) ? 1 : 0;
     out.push_back(n);
@@ -187,6 +221,18 @@ void next_segs(const State& s, const Seg& g, std::vector<Seg>& out) {
   if (!s.in_map(t)) return;
   const Edge e = g.rev ? piece_from(Piece(g.piece)) : piece_to(Piece(g.piece));
   const TileData& d = s.td(t);
+  if (d.structure == Structure::Depot && !edge_joins(s, t, e)) {
+    // into the depot, behind its back wall
+    Seg w;
+    w.x = t.x;
+    w.y = t.y;
+    w.worm = 2;
+    w.rev = 0;
+    w.edge = uint8_t(e);
+    w.tiles = kDepotInside;
+    out.push_back(w);
+    return;
+  }
   if (d.structure != Structure::None && !edge_joins(s, t, e)) {
     // into the span or the hill
     Seg w;

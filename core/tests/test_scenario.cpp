@@ -125,3 +125,62 @@ TEST(scenario_seed_map) {
     (void)h0;
   }
 }
+
+// The 1b scenario on generated maps (plan section 11): two stations and a line, a depot, a train of an engine and
+// three wagons with two orders, running A to B to A; a clone; undo of the builds once the trains are gone.
+TEST(scenario_1b_seed_maps) {
+  for (uint64_t seed : {1ull, 2ull, 3ull}) {
+    Sim sim;
+    sim.new_game(seed, 128, 128);
+    const wbsites::LineSite ls = wbsites::line_site(sim, 24);
+    CHECK(ls.y >= 0);
+    if (ls.y < 0) continue;
+    const int y = ls.y;
+    const uint32_t a = sim.exec(BuildStation{{ls.x0, y}, {ls.x0 + 3, y}, Axis::X}).station;
+    CHECK(sim.exec(BuildTrack{{ls.x0 + 4, y}, Piece::WE, {ls.x1 - 4, y}}).ok);
+    const uint32_t b = sim.exec(BuildStation{{ls.x1 - 3, y}, {ls.x1, y}, Axis::X}).station;
+    const Outcome od = sim.exec(BuildDepot{{ls.x0 + 6, y + ls.depot_dy}, ls.depot_dy > 0 ? Edge::S : Edge::N});
+    CHECK(a && b && od.ok);
+    if (!od.ok) continue;
+    CHECK_EQ(int(od.pieces_added.size()), 2);
+    const uint32_t d = od.depots_added.front().id;
+    const uint32_t t = sim.exec(BuyVehicle{d, VehicleKind::TankEngine}).train;
+    for (VehicleKind k : {VehicleKind::Coach, VehicleKind::Coach, VehicleKind::OpenWagon})
+      CHECK(sim.exec(BuyVehicle{d, k}).train == t);
+    CHECK(sim.exec(AddOrder{t, -1, OrderKind::Station, a}).ok);
+    CHECK(sim.exec(AddOrder{t, -1, OrderKind::Station, b}).ok);
+    CHECK(sim.exec(StartStopTrain{t, false}).ok);
+    std::vector<uint32_t> visits;
+    uint32_t last_stops = 0;
+    for (int i = 0; i < 6000 && visits.size() < 3; ++i) {
+      sim.step();
+      const TrainInfo ti = sim.train(t);
+      if (ti.stops != last_stops) {
+        last_stops = ti.stops;
+        visits.push_back(ti.status.station);
+        // the head at the platform's far end
+        CHECK(ti.head_tile == (TileXY{ti.status.station == a ? ls.x0 : ls.x1, y}));
+      }
+    }
+    CHECK_EQ(int(visits.size()), 3);
+    if (visits.size() == 3) {
+      CHECK_EQ(visits[0], a);
+      CHECK_EQ(visits[1], b);
+      CHECK_EQ(visits[2], a);
+    }
+    const uint32_t c = sim.exec(CloneTrain{t, d}).train;
+    CHECK(c != 0);
+    CHECK(sim.orders(c) == sim.orders(t));
+    for (uint32_t tr : {t, c}) {
+      CHECK(sim.exec(StartStopTrain{tr, false}).ok);
+      for (int i = 0; i < 200; ++i) sim.step();
+      CHECK(sim.exec(SendToDepot{tr}).ok || sim.train(tr).depot != 0);
+    }
+    for (int i = 0; i < 4000 && (sim.train(t).depot == 0 || sim.train(c).depot == 0); ++i) sim.step();
+    CHECK(sim.exec(SellVehicle{t, false}).ok);
+    CHECK(sim.exec(SellVehicle{c, false}).ok);
+    for (int k = 0; k < 4; ++k) CHECK(sim.undo().ok);
+    CHECK_EQ(int(sim.stations().size()), 0);
+    CHECK_EQ(int(sim.depots().size()), 0);
+  }
+}

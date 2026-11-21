@@ -81,4 +81,33 @@ inline wb::TileXY flat_block(const wb::Sim& sim, int w, int h) {
   return {-1, -1};
 }
 
+// 1b: a straight W-E line on row y from x0 to x1 (len tiles): a 4-tile station fits at each end, the track between
+// builds whole, and a depot fits beside it at (x0 + 6, y + depot_dy) facing the line. y < 0: none found.
+struct LineSite {
+  int y = -1, x0 = 0, x1 = 0, depot_dy = 1;
+};
+inline LineSite line_site(const wb::Sim& sim, int len) {
+  for (int y = 3; y < sim.height() - 3; ++y)
+    for (int x0 = 2; x0 + len < sim.width() - 2; ++x0) {
+      const int x1 = x0 + len - 1;
+      if (!sim.test(wb::BuildStation{{x0, y}, {x0 + 3, y}, wb::Axis::X}).ok) continue;
+      if (!sim.test(wb::BuildStation{{x1 - 3, y}, {x1, y}, wb::Axis::X}).ok) continue;
+      const wb::Outcome t = sim.test(wb::BuildTrack{{x0 + 4, y}, wb::Piece::WE, {x1 - 4, y}});
+      if (!t.ok || int(t.pieces_added.size()) != len - 8) continue;
+      // the tile in front of the depot flat, so its joining pieces go both ways
+      const wb::TileShape front = sim.shape({x0 + 6, y});
+      if (front.raised || front.steep) continue;
+      for (int dy : {1, -1}) {
+        if (!sim.test(wb::BuildDepot{{x0 + 6, y + dy}, dy > 0 ? wb::Edge::S : wb::Edge::N}).ok) continue;
+        LineSite r;
+        r.y = y;
+        r.x0 = x0;
+        r.x1 = x1;
+        r.depot_dy = dy;
+        return r;
+      }
+    }
+  return {};
+}
+
 }  // namespace wbsites

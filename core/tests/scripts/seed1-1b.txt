@@ -1,0 +1,74 @@
+# wb_headless --seed 1 --script core/tests/scripts/seed1-1b.txt
+# The 1b scenario on seed 1 (plan section 11; the place from `line`): two stations and the track between them, a
+# depot, an engine and three wagons bought, two orders, start; the train stops at both stations and returns; clone
+# it; send one to the depot and sell it; remove a station and see the order go; undo the builds.
+line
+station 37 20 40 20 WE      # A: station 1 (a terminus at the west end)
+expect ok
+track 41 20 WE 56 20
+expect ok
+station 57 20 60 20 WE      # B: station 2 (a terminus at the east end)
+expect ok
+depot 43 21 S               # depot 1, its exit on the line, joined both ways
+expect ok
+buy 1 tank
+expect ok
+buy 1 coach
+buy 1 coach
+buy 1 open
+expect vehicles 1 4
+order 1 add station 1
+order 1 add station 2
+expect orders 1 2
+expect status 1 train_in_depot
+start 1
+expect ok
+until 1 train_standing 3000   # at A
+expect stops 1 1
+status
+until 1 train_heading 200
+until 1 train_standing 3000   # at B
+expect stops 1 2
+status
+until 1 train_heading 200
+until 1 train_standing 3000   # back at A
+expect stops 1 3
+ppm core/out/s1b_a.ppm
+clone 1 1
+expect ok
+expect orders 2 2
+start 2
+expect ok
+until 2 train_standing 3000
+status
+senddepot 1
+expect ok
+expect status 1 train_heading_depot
+until 1 train_in_depot 3000
+sell 1
+expect ok
+expect trains 1
+unstation 57 20 60 20       # B goes, and train 2's order for it
+expect ok
+expect orders 2 1
+expect stations 1
+undo                        # B comes back with the order
+expect ok
+expect orders 2 2
+status
+until 2 train_standing 3000   # at a station: the depot lies ahead or behind it
+senddepot 2
+expect ok
+until 2 train_in_depot 3000
+sell 2
+expect ok
+expect trains 0
+undo                        # the depot
+expect ok
+undo                        # B
+expect ok
+undo                        # the track
+expect ok
+undo                        # A
+expect ok
+expect stations 0

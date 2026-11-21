@@ -238,7 +238,7 @@ def build_steam_sprite():
     uv = g.node(unreal.MaterialExpressionTextureCoordinate)
     op = g.custom("float r = length(UV - 0.5) * 2.0; float soft = pow(saturate(1.0 - r), 1.6);"
                   " float lump = 0.85 + 0.15 * sin(UV.x * 17.0) * sin(UV.y * 13.0); return saturate(A * soft * lump * Strength);",
-                  [("UV", uv), ("A", pc, "A"), ("Strength", g.scalar("Strength", 0.75))], output_type=unreal.CustomMaterialOutputType.CMOT_FLOAT1, description="Opacity")
+                  [("UV", uv), ("A", pc, "A"), ("Strength", g.scalar("Strength", 1.0))], output_type=unreal.CustomMaterialOutputType.CMOT_FLOAT1, description="Opacity")
     MEL.connect_material_property(op, "", MP.MP_OPACITY)
     base = g.custom("return C.rgb * Tint.rgb;", [("C", pc), ("Tint", g.vector("Tint", (0.78, 0.78, 0.8)))], description="Base")
     MEL.connect_material_property(base, "", MP.MP_BASE_COLOR)

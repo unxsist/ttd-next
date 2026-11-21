@@ -157,8 +157,12 @@ void AWbRail::AddPlatformParts(const wbg::Core& C, int32 X, int32 Y, TArray<FWbP
 	const bool bMiddle = !Pv.end_back && !Pv.end_front;
 	// Canopies by the tile's column along the station (not per tile), so every row is covered at the same places and
 	// the canopies of rows side by side meet over an island as one spine.
-	const int32 Along = Pv.axis == 0 ? X : Y;
-	const bool bCanopyTile = bMiddle && Pv.length >= 3 && (TileHash(Along, 7) % 4) != 0;
+	// Only over the middle third of a row (1, 2, 1, 2, 3 tiles for rows of 3 to 7): the ends stay open, so trains and
+	// what stands on the platforms can be seen and a station is not one big roof.
+	int32 CanopyLen = Pv.length >= 3 ? FMath::Max(1, Pv.length / 3) : 0;
+	if (CanopyLen > 0 && ((Pv.length - CanopyLen) % 2) != 0) { ++CanopyLen; }
+	const int32 CanopyFrom = (Pv.length - CanopyLen) / 2;
+	const bool bCanopyTile = bMiddle && CanopyLen > 0 && Pv.pos >= CanopyFrom && Pv.pos < CanopyFrom + CanopyLen;
 	for (int32 Front = 0; Front < 2; ++Front)
 	{
 		const FTransform Xf = At(X + 0.5, Y + 0.5, Pv.z, Front ? Axis : Axis + 180.0);

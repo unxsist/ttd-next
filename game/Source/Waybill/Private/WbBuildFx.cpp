@@ -346,7 +346,7 @@ void AWbBuildFx::Puff(const FVector& At, int32 Count, uint8 Type, float Scale)
 			P.P = At + FVector(FMath::Cos(A), FMath::Sin(A), 0.0f) * Rng.FRandRange(60.0f, 220.0f) * Zs + FVector(0, 0, 40.0f);
 			P.V = FVector(FMath::Cos(A), FMath::Sin(A), 0.0f) * Rng.FRandRange(160.0f, 320.0f) * Zs + FVector(0, 0, Rng.FRandRange(60.0f, 160.0f) * DustZoom);
 			P.Life = Rng.FRandRange(0.5f, 0.8f);
-			P.Size = Rng.FRandRange(220.0f, 330.0f) * DustSize * Zs;
+			P.Size = Rng.FRandRange(220.0f, 330.0f) * DustSize * Scale;   // times the zoom factor of the frame it is drawn in
 		}
 		else if (Type == Leaf)
 		{
@@ -439,7 +439,7 @@ void AWbBuildFx::DrawParticles(float Dt)
 		const float T = P.Age / P.Life;
 		float S = P.Size / 100.0f, Al = 1.0f;
 		FVector Sc(S);
-		if (P.Type == Dust) { S *= 0.7f + 0.8f * FMath::Sqrt(T); Sc = FVector(S, S, S * 0.6f); Al = DustAlpha * FMath::SmoothStep(0.0f, 0.08f, T) * FMath::Pow(1.0f - T, 1.2f); }
+		if (P.Type == Dust) { S *= (0.7f + 0.8f * FMath::Sqrt(T)) * DustZoom; Sc = FVector(S, S, S * 0.6f); Al = DustAlpha * FMath::SmoothStep(0.0f, 0.08f, T) * FMath::Pow(1.0f - T, 1.2f); }
 		else if (P.Type == Leaf) { Sc = FVector(S, S * 0.6f, S * 0.12f); Al = FMath::Min(1.0f, (1.0f - T) * 3.0f); }
 		else { Sc = FVector(S); Al = FMath::Min(1.0f, (1.0f - T) * 4.0f); }
 		X[P.Type].Add(FTransform(FRotator(P.Type == Leaf ? P.Spin * 0.5f : 0.0f, P.Spin, P.Type == Leaf ? P.Spin : 0.0f), P.P, Sc));

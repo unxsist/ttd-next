@@ -39,6 +39,8 @@ public:
 	void Init();
 	/** The mesh for a part name: the art's when imported, else the stand-in. */
 	UStaticMesh* Mesh(FName Name);
+	/** True when the art helper imported a mesh of that name (no stand-in would be drawn). */
+	bool HasArt(FName Name) const { return ArtMeshes.Contains(FName(*Name.ToString().ToLower())); }
 	bool IsStandIn(FName Name) const { return StandIns.Contains(Name); }
 	/** Names drawn as stand-ins so far (logged at the end of a run and written beside F8 notes). */
 	TArray<FName> StandInNames() const { return StandIns.Array(); }

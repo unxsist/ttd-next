@@ -14,6 +14,7 @@ class UInstancedStaticMeshComponent;
 class UMaterialInstanceDynamic;
 class UMaterialInterface;
 class UWbGame;
+class AWbCover;
 
 UCLASS()
 class WAYBILL_API AWbLand : public AActor
@@ -50,7 +51,7 @@ private:
 
 	UPROPERTY(Transient) TObjectPtr<UWbGame> Game;
 	UPROPERTY(Transient) TArray<TObjectPtr<UProceduralMeshComponent>> Chunks;
-	UPROPERTY(Transient) TArray<TObjectPtr<UInstancedStaticMeshComponent>> Trees;   // per tree block and kind
+	UPROPERTY(Transient) TObjectPtr<AWbCover> Cover;    // trees and everything else that grows (look pass 2, WbCover.cpp)
 	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> LandMid;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> GridMid;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> ArtLand;
@@ -60,5 +61,4 @@ private:
 	int32 W = 0, H = 0, ChunksX = 0, ChunksY = 0, TreeBlocksX = 0, TreeBlocksY = 0;
 	static constexpr int32 Chunk = 16;
 	static constexpr int32 TreeBlock = 32;
-	static constexpr int32 TreeMeshes = 8;
 };

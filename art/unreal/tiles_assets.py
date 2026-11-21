@@ -33,9 +33,11 @@ TEXS = f"{ROOT}/Textures"
 EXPORT = os.path.join(os.environ.get("TTD_EXPORT", r"C:\ttd\export"), "tiles")
 ART = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))      # art/ next to this script's folder
 TEX_SRC = os.path.join(ART, "2d", "tiles")
+TEX_SRC2 = os.path.join(ART, "2d", "look2")         # look pass 2 (part A): the meadow, the wood floor, the shore bank
 STATE = os.path.join(PROJECT_DIR, "Saved", "tiles_import_state.json")
-REV = "6"           # bump when meshes or instances are built differently
-GROUPS = [("fx_", "Fx"), ("track_", "Track"), ("bridge_", "Bridge"), ("tunnel_", "Bridge"), ("veh_", "Vehicles"), ("tree_", "Trees")]
+REV = "7"           # bump when meshes or instances are built differently
+GROUPS = [("fx_", "Fx"), ("track_", "Track"), ("bridge_", "Bridge"), ("tunnel_", "Bridge"), ("veh_", "Vehicles"), ("tree_", "Trees"), ("tree2_", "Trees"),
+          ("cover_", "Cover"), ("shore_", "Cover")]
 # slot -> (texture, metres a repeat, world projected, amount)
 TEXTURED = {"tk_ballast": ("tex_ballast", 2.0, True, 1.0),
             "st_stone": ("tex_stone", 4.0, False, 1.0), "st_stone_dark": ("tex_stone", 4.0, False, 0.7),
@@ -59,7 +61,12 @@ def group_of(asset_id):
 
 def tex_stats():
     with open(os.path.join(TEX_SRC, "tex_stats.json"), encoding="utf-8") as f:
-        return json.load(f)
+        st = json.load(f)
+    p2 = os.path.join(TEX_SRC2, "tex_stats.json")
+    if os.path.exists(p2):
+        with open(p2, encoding="utf-8") as f:
+            st.update(json.load(f))
+    return st
 
 
 # ------------------------------------------------------------------ masters
@@ -113,55 +120,165 @@ def tex_sample_code():
             " return t * Inv;")
 
 
-def build_land_master(st):
-    """The land. Drop-in for the game's M_WbLand: the vertex colour is the tint the game paints (grass, slope, shore,
-    walls; alpha 0 on walls and edges) and Grid (0..1) draws the tile lines. The textures add the material's detail,
-    normalised to their mean so the painted colour stays the average: grass in world space (two scales), the bank on
-    steep faces, shore sand near sea level, the stone wall (projected along the face's main axis) where alpha is 0."""
+# ------------------------------------------------------------------ look pass 2, part A: wind, meadow, foliage
+
+MPC_WIND = f"{MATS}/MPC_Wind"
+# One wind for the whole world (the notes of step look-2-rich-and-alive, section 2.5). The game writes these from tune.txt
+# (wind.*, cover.*, tree.*; game/Source/Waybill/Private/WbCover.cpp). CREATED ONCE AND NEVER REBUILT: rebuilding a
+# collection gives its parameters new ids and every material built before stops compiling.
+#   Wind      x, y: where it blows to (unit, Unreal axes), z: speed 0..1, w: gust 0..1
+#   WindWave  x: gust size (m), y: how fast gusts travel (m/s), z: leaf flutter scale, w: spare
+#   Cover     x, y: ground cover sinks into the ground between these camera distances (cm), z, w: the trees' wind fades out
+#             between these camera distances (cm)
+#   Spare     free for later (look-b may use it)
+MPC_VECTORS = {"Wind": (0.8, 0.6, 0.5, 0.5), "WindWave": (55.0, 9.0, 1.0, 0.0), "Cover": (300000.0, 450000.0, 450000.0, 600000.0), "Spare": (0.0, 0.0, 0.0, 0.0)}
+
+
+def build_wind_collection():
+    """MPC_Wind, only when it does not exist yet."""
+    if EAL.does_asset_exist(MPC_WIND):
+        return load(MPC_WIND)
+    mpc, _ = get_or_create("MPC_Wind", MATS, unreal.MaterialParameterCollection, unreal.MaterialParameterCollectionFactoryNew())
+    params = []
+    for name, v in MPC_VECTORS.items():
+        p = unreal.CollectionVectorParameter()
+        p.set_editor_property("parameter_name", name)
+        p.set_editor_property("default_value", unreal.LinearColor(*v))
+        params.append(p)
+    mpc.set_editor_property("vector_parameters", params)
+    EAL.save_loaded_asset(mpc)
+    log("built MPC_Wind (once)")
+    return mpc
+
+
+# The wind at a world position (cm): its direction, its strength there (the speed with the travelling gusts in it) and
+# the gust alone (0..1). Gusts are soft bands across the wind that travel downwind, so they move through the grass and
+# the crowns as visible waves.
+WIND_CODE = ("struct WbWindFn {"
+             "  float h(float2 c) { return frac(sin(dot(c, float2(127.1, 311.7))) * 43758.5453); }"
+             "  float n(float2 p) { float2 c = floor(p); float2 u = frac(p); u = u * u * (3.0 - 2.0 * u);"
+             "    return lerp(lerp(h(c), h(c + float2(1, 0)), u.x), lerp(h(c + float2(0, 1)), h(c + float2(1, 1)), u.x), u.y); }"
+             "}; WbWindFn F;"
+             " float2 d = W.xy / max(length(W.xy), 1e-4); float2 s = float2(-d.y, d.x);"
+             " float L = max(WW.x, 1.0) * 100.0; float v = WW.y * 100.0;"
+             " float2 q = float2((dot(P.xy, d) - Tm * v) / L, dot(P.xy, s) / (L * 1.8));"
+             " float g = F.n(q) * 0.65 + F.n(q * 2.3 + 11.7) * 0.35;"
+             " g = smoothstep(0.38, 0.82, g);"
+             " Gust = g; Dir = float3(d, 0.0);"
+             " return W.z * (1.0 - 0.45 * W.w + 1.6 * W.w * g);")
+
+
+def build_wind_function(mpc):
+    g = Graph(MATS, "MF_Wind", function=True)
+    pos = g.fn_input("Position", "vec3", order=0)
+    t = g.node(unreal.MaterialExpressionTime)
+    w = g.mpc(mpc, "Wind")
+    ww = g.mpc(mpc, "WindWave")
+    c = g.custom(WIND_CODE, [("P", pos), ("Tm", t), ("W", w), ("WW", ww)], output_type=unreal.CustomMaterialOutputType.CMOT_FLOAT1,
+                 description="Wind", outputs=[("Dir", unreal.CustomMaterialOutputType.CMOT_FLOAT3), ("Gust", unreal.CustomMaterialOutputType.CMOT_FLOAT1)])
+    g.fn_output("Strength", c, "", order=0)
+    g.fn_output("Dir", c, "Dir", order=1)
+    g.fn_output("Gust", c, "Gust", order=2)
+    g.fn_output("Time", t, "", order=3)
+    g.finish()
+    return g.mat
+
+
+def wind_call(g, fn, pos):
+    return g.call(fn, {"Position": pos})
+
+
+LAND_CODE = (
+    "struct WbLandFn {"
+    "  float h(float2 c) { return frac(sin(dot(c, float2(127.1, 311.7))) * 43758.5453); }"
+    "  float n(float2 p) { float2 c = floor(p); float2 u = frac(p); u = u * u * (3.0 - 2.0 * u);"
+    "    return lerp(lerp(h(c), h(c + float2(1, 0)), u.x), lerp(h(c + float2(0, 1)), h(c + float2(1, 1)), u.x), u.y); }"
+    "}; WbLandFn F;"
+    " float2 m = P.xy / 100.0;"
+    " float2 t = P.xy / TileCm; float2 c = floor(t);"
+    " float alt = fmod(abs(c.x + c.y), 2.0);"
+    # soft patches of greens from far away; where the long grass grows; ragged edges
+    " float big = F.n(m / 70.0) * 0.6 + F.n(m / 23.0 + 17.3) * 0.4;"
+    " float lg = F.n(m / 31.0 + 5.1) * 0.65 + F.n(m / 9.0 + 2.7) * 0.35;"
+    " float longg = smoothstep(LongLo, LongHi, lg);"
+    " float rag = F.n(m / 3.1 + 9.9) * 0.7 + F.n(m / 0.9 + 3.3) * 0.3;"
+    # the meadow in two scales and turns, the long grass
+    " float2 a = m / GrassMetres; float2 b = float2(a.x * 0.809 - a.y * 0.588, a.x * 0.588 + a.y * 0.809) * 0.43;"
+    " float3 gm = 0.5 * (Texture2DSample(GTex, GTexSampler, a).rgb + Texture2DSample(GTex, GTexSampler, b).rgb) * GInv.rgb;"
+    " float3 gl = 0.5 * (Texture2DSample(LTex, LTexSampler, a * 0.93 + 0.31).rgb + Texture2DSample(LTex, LTexSampler, b * 1.07).rgb) * LInv.rgb;"
+    " float3 g = lerp(lerp(1.0, gm, Detail) * GrassTint.rgb, lerp(1.0, gl, Detail) * LongTint.rgb, longg);"
+    " g *= lerp(PatchA.rgb, PatchB.rgb, smoothstep(0.2, 0.8, big));"
+    # the wind's gusts move over the meadow as soft waves of light (bent grass shows its paler side)
+    " g *= 1.0 + Sheen * (Gust - 0.3) * (0.4 + 0.6 * longg);"
+    # the wood floor: the game writes the wood's density into the blue of the land's vertex colour (0.3 + 0.7 x density)
+    " float wood = saturate((VC.b - 0.3) / 0.7);"
+    " wood = smoothstep(0.3, 0.75, wood + (rag - 0.5) * 0.55);"
+    " float3 wf = lerp(1.0, Texture2DSample(WTex, WTexSampler, a * 1.13 + 0.17).rgb * WInv.rgb, Detail) * WoodTint.rgb;"
+    " g = lerp(g, wf, wood * WoodAmount);"
+    # slopes and steep faces as in 1a
+    " float steep = 1.0 - smoothstep(SteepLo, SteepHi, N.z);"
+    " float slope = 1.0 - smoothstep(SlopeLo, SlopeHi, N.z);"
+    " float3 bk = lerp(1.0, B, BankDetail) * BankTint.rgb;"
+    " float3 sl = lerp(g, lerp(g, bk, BankAmount) * SlopeTint.rgb, slope);"
+    " float3 d = lerp(sl, bk, steep);"
+    # the shore: a soft sand and pebble strip, ragged into the grass
+    " float sh = 1.0 - smoothstep(ShoreLo, ShoreHi, P.z - SeaZ + (rag - 0.5) * ShoreRag);"
+    " float3 sb = lerp(1.0, Texture2DSample(STex, STexSampler, m / ShoreMetres).rgb * SInv.rgb, Detail) * ShoreTint.rgb;"
+    " d = lerp(d, sb, sh);"
+    " d *= 1.0 + (alt - 0.5) * 2.0 * TileTone;"
+    " float3 w = VC.rgb * lerp(float3(1, 1, 1), Wt, 1.5);"
+    " float land = step(0.5, VA);"
+    " float3 col = lerp(w, d, land);"
+    " float2 f = frac(t); float2 e = min(f, 1.0 - f) * TileCm;"
+    " float px = max(length(ddx(P.xy)), length(ddy(P.xy)));"
+    " float gl2 = 1.0 - smoothstep(px * 0.6, px * 1.8, min(e.x, e.y));"
+    " return lerp(col, col * 0.62, saturate(gl2 * Grid * land)) * Tint.rgb;")
+
+
+def build_land_master(st, wind_fn=None):
+    """The land (look pass 2): a meadow. Drop-in for the game's M_WbLand: vertex alpha 0 on walls and edges (their
+    colour is the vertex colour with the stone texture); on land faces the blue of the vertex colour carries the wood's
+    density (0.3 + 0.7 x density; under 0.3: no wood). Everything else is the material's own, in world space: the meadow
+    texture in two scales and turns, patches of long grass and soft patches of different greens from noise, the wind's
+    gusts passing as soft waves of light, the wood floor under thick woods, the bank on steep faces, a ragged sand and
+    pebble strip at the shore. Grid (0..1) draws the tile lines."""
     g = Graph(MATS, "M_TileLand")
     m = g.mat
     wp = g.node(unreal.MaterialExpressionWorldPosition)
     vn = g.node(unreal.MaterialExpressionVertexNormalWS)
     vc = g.node(unreal.MaterialExpressionVertexColor)
-    layers = {}
-    for key, tex_name, metres in (("Grass", "tex_grass", 4.0), ("Bank", "tex_bank", 4.0), ("Shore", "tex_shore", 3.0)):
-        to = g.tex_object(f"{key}Tex", load(f"{TEXS}/T_{tex_name}"))
-        inv = g.vector(f"{key}InvMean", tuple(1.0 / max(c, 1e-3) for c in st[tex_name]))
-        s = g.custom(tex_sample_code(), [("P", wp), ("Tex", to), ("Inv", inv), ("M", g.scalar(f"{key}Metres", metres))], description=f"{key}Sample")
-        layers[key] = s
+    bank_to = g.tex_object("BankTex", load(f"{TEXS}/T_tex_bank"))
+    bank = g.custom(tex_sample_code(), [("P", wp), ("Tex", bank_to), ("Inv", g.vector("BankInvMean", tuple(1.0 / max(c, 1e-3) for c in st["tex_bank"]))),
+                                        ("M", g.scalar("BankMetres", 4.0))], description="BankSample")
     wall_to = g.tex_object("WallTex", load(f"{TEXS}/T_tex_stone"))
     wall_inv = g.vector("WallInvMean", tuple(1.0 / max(c, 1e-3) for c in st["tex_stone"]))
     wall = g.custom("float3 a = abs(N); float2 uv = a.z >= max(a.x, a.y) ? P.xy : (a.x >= a.y ? float2(P.y, -P.z) : float2(P.x, -P.z));"
                     " return Texture2DSample(Tex, TexSampler, uv / (M * 100.0)).rgb * Inv;",
                     [("P", wp), ("N", vn), ("Tex", wall_to), ("Inv", wall_inv), ("M", g.scalar("WallMetres", 4.0))], description="WallSample")
-    code = ("float2 t = P.xy / TileCm; float2 c = floor(t);"
-            " float alt = fmod(abs(c.x + c.y), 2.0);"
-            " float steep = 1.0 - smoothstep(SteepLo, SteepHi, N.z);"
-            " float slope = 1.0 - smoothstep(SlopeLo, SlopeHi, N.z);"
-            " float3 g = lerp(1.0, G, Detail) * GrassTint.rgb;"
-            " float3 b = lerp(1.0, B, Detail) * BankTint.rgb;"
-            " float3 sl = lerp(g, lerp(g, b, BankAmount) * SlopeTint.rgb, slope);"
-            " float3 d = lerp(sl, b, steep);"
-            " float shore = 1.0 - smoothstep(ShoreLo, ShoreHi, P.z - SeaZ);"
-            " d = lerp(d, lerp(1.0, S, Detail) * ShoreTint.rgb, shore);"
-            " d *= 1.0 + (alt - 0.5) * 2.0 * TileTone;"
-            " float3 w = VC.rgb * lerp(float3(1, 1, 1), Wt, Detail);"
-            " float land = step(0.5, VA);"
-            " float3 col = lerp(w, d, land);"
-            " float2 f = frac(t); float2 e = min(f, 1.0 - f) * TileCm;"
-            " float px = max(length(ddx(P.xy)), length(ddy(P.xy)));"
-            " float gl = 1.0 - smoothstep(px * 0.6, px * 1.8, min(e.x, e.y));"
-            " return lerp(col, col * 0.62, saturate(gl * Grid * land)) * Tint.rgb;")
-    inputs = [("P", wp), ("N", vn), ("VC", vc), ("VA", vc, "A"), ("G", layers["Grass"]), ("B", layers["Bank"]), ("S", layers["Shore"]), ("Wt", wall),
-              ("Detail", g.scalar("Detail", 1.5)), ("BankAmount", g.scalar("BankAmount", 0.3)),
-              ("GrassTint", g.vector("GrassTint", (0.122, 0.198, 0.04))), ("BankTint", g.vector("BankTint", (0.13, 0.165, 0.052))),
-              ("SlopeTint", g.vector("SlopeTint", (1.0, 0.96, 0.88))), ("ShoreTint", g.vector("ShoreTint", (0.42, 0.37, 0.27))),
-              ("TileCm", g.scalar("TileCm", 1600.0)), ("TileTone", g.scalar("TileTone", 0.018)),
-              ("SteepLo", g.scalar("SteepLo", 0.72)), ("SteepHi", g.scalar("SteepHi", 0.86)),
-              ("SlopeLo", g.scalar("SlopeLo", 0.97)), ("SlopeHi", g.scalar("SlopeHi", 0.995)),
-              ("SeaZ", g.scalar("SeaZ", 0.0)), ("ShoreLo", g.scalar("ShoreLo", 55.0)), ("ShoreHi", g.scalar("ShoreHi", 105.0)),
-              ("Grid", g.scalar("Grid", 0.0)), ("Tint", g.vector("Tint", (1.0, 1.0, 1.0)))]
-    base = g.custom(code, inputs, description="Land")
+    if wind_fn is not None:
+        wind = wind_call(g, wind_fn, wp)
+        gust = (wind, "Gust")
+    else:
+        gust = (g.const(0.3), "")
+    texs = []
+    for key, tex_name in (("GTex", "tex_meadow"), ("LTex", "tex_meadow_long"), ("WTex", "tex_woodfloor"), ("STex", "tex_shore_bank")):
+        texs.append((key, g.tex_object(key, load(f"{TEXS}/T_{tex_name}"))))
+        texs.append((key[0] + "Inv", g.vector(key[0] + "InvMean", tuple(1.0 / max(c, 1e-3) for c in st[tex_name]))))
+    inputs = [("P", wp), ("N", vn), ("VC", vc), ("VA", vc, "A"), ("B", bank), ("Wt", wall), ("Gust", gust[0], gust[1])] + texs + [
+        ("Detail", g.scalar("Detail", 1.0)), ("BankDetail", g.scalar("BankDetail", 1.5)), ("BankAmount", g.scalar("BankAmount", 0.3)),
+        ("GrassMetres", g.scalar("GrassMetres", 4.0)), ("ShoreMetres", g.scalar("ShoreMetres", 3.0)),
+        ("GrassTint", g.vector("GrassTint", (0.142, 0.188, 0.038))), ("LongTint", g.vector("LongTint", (0.165, 0.185, 0.04))),
+        ("PatchA", g.vector("PatchA", (0.90, 0.97, 0.92))), ("PatchB", g.vector("PatchB", (1.10, 1.05, 0.86))),
+        ("LongLo", g.scalar("LongLo", 0.5)), ("LongHi", g.scalar("LongHi", 0.72)), ("Sheen", g.scalar("Sheen", 0.10)),
+        ("WoodTint", g.vector("WoodTint", (0.075, 0.085, 0.03))), ("WoodAmount", g.scalar("WoodAmount", 0.85)),
+        ("BankTint", g.vector("BankTint", (0.13, 0.165, 0.052))), ("SlopeTint", g.vector("SlopeTint", (1.0, 0.96, 0.88))),
+        ("ShoreTint", g.vector("ShoreTint", (0.36, 0.31, 0.22))), ("ShoreRag", g.scalar("ShoreRag", 60.0)),
+        ("TileCm", g.scalar("TileCm", 1600.0)), ("TileTone", g.scalar("TileTone", 0.012)),
+        ("SteepLo", g.scalar("SteepLo", 0.72)), ("SteepHi", g.scalar("SteepHi", 0.86)),
+        ("SlopeLo", g.scalar("SlopeLo", 0.97)), ("SlopeHi", g.scalar("SlopeHi", 0.995)),
+        ("SeaZ", g.scalar("SeaZ", 0.0)), ("ShoreLo", g.scalar("ShoreLo", 50.0)), ("ShoreHi", g.scalar("ShoreHi", 140.0)),
+        ("Grid", g.scalar("Grid", 0.0)), ("Tint", g.vector("Tint", (1.0, 1.0, 1.0)))]
+    base = g.custom(LAND_CODE, inputs, description="Land")
     MEL.connect_material_property(base, "", MP.MP_BASE_COLOR)
     MEL.connect_material_property(g.scalar("Roughness", 0.93), "", MP.MP_ROUGHNESS)
     MEL.connect_material_property(g.scalar("Specular", 0.3), "", MP.MP_SPECULAR)
@@ -169,6 +286,110 @@ def build_land_master(st):
     m.set_editor_property("used_with_instanced_static_meshes", True)
     MEL.recompile_material(m)
     EAL.save_loaded_asset(m)
+
+
+# The wind on a plant (vertex shader): the whole plant bends downwind with the square of the height above its pivot,
+# swaying a little; each leaf cluster flutters on its own phase (UV1 = phase, flutter); far away the motion fades out
+# (cheap shadows, no shimmer) and the small ground cover sinks into the ground before it is culled (no pop: it is far
+# smaller than a pixel by then).
+FOLIAGE_WPO = (
+    " float h = max(L.z, 0.0) / 100.0;"
+    " float cd = length(Cam - P);"
+    " float s = S * (1.0 + 0.22 * sin(Tm * 1.3 + dot(P.xy, float2(0.0011, 0.0017))) + 0.12 * sin(Tm * 2.9 + dot(P.xy, float2(0.0023, -0.0013))));"
+    " float bend = BendScale * pow(h, BendPow) * s;"
+    " float3 o = float3(D.xy * bend, -bend * bend / max(2.0 * h * 100.0, 60.0));"
+    " float ph = UV1.x * 6.2832;"
+    " float3 fd = float3(sin(ph * 3.1), cos(ph * 2.3), 0.6 * sin(ph * 5.7));"
+    " o += fd * Flutter * WW.z * UV1.y * (0.3 + s) * sin(Tm * FlutterHz * (0.8 + 0.45 * UV1.x) + ph);"
+    " o *= 1.0 - smoothstep(Cov.z, Cov.w, cd);"
+    " float k = Shrink > 0.5 ? smoothstep(Cov.x, Cov.y, cd) : 0.0;"
+    " o.z -= (h * 100.0 * Scale + 25.0) * k;"
+    " return o;")
+
+
+def build_foliage_master(st, wind_fn, mpc):
+    """Everything that grows (look pass 2): two-sided foliage shading (light through the leaves), Tint x vertex colour x
+    an optional world-projected leaf texture, a hue per instance (custom data 0), and the wind in the vertex shader."""
+    g = Graph(MATS, "M_TileFoliage")
+    m = g.mat
+    m.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_TWO_SIDED_FOLIAGE)
+    m.set_editor_property("two_sided", True)
+    vc = g.node(unreal.MaterialExpressionVertexColor)
+    tint = g.vector("Tint", (0.3, 0.45, 0.18))
+    amount = g.scalar("TexAmount", 0.0)
+    inv = g.vector("TexInvMean", (1.0, 1.0, 1.0))
+    uvw = world_uv(g, g.scalar("TexMetres", 3.0))
+    white = unreal.load_asset("/Engine/EngineResources/WhiteSquareTexture")
+    tex = g.tex_param("Tex", white, SS.SAMPLERTYPE_COLOR, uv=uvw)
+    hue = g.node(unreal.MaterialExpressionPerInstanceCustomData, data_index=0, const_default_value=0.0)
+    base = g.custom("float3 t = T.rgb * Inv.rgb; float h = H * IH;"
+                    " float3 shift = float3(1.0 + 0.22 * h, 1.0 + 0.10 * h, 1.0 - 0.30 * h) * (1.0 + 0.10 * IH * frac(H * 7.31));"
+                    " return Tint.rgb * V.rgb * lerp(float3(1, 1, 1), t, A) * shift;",
+                    [("T", tex), ("Inv", inv), ("Tint", tint), ("V", vc), ("A", amount), ("H", hue), ("IH", g.scalar("InstanceHue", 1.0))], description="Base")
+    MEL.connect_material_property(base, "", MP.MP_BASE_COLOR)
+    sss = g.custom("return B.rgb * Tr.rgb * Amount;", [("B", base), ("Tr", g.vector("Transmit", (1.25, 1.35, 0.55))), ("Amount", g.scalar("TransmitAmount", 0.8))],
+                   description="Subsurface")
+    MEL.connect_material_property(sss, "", MP.MP_SUBSURFACE_COLOR)
+    MEL.connect_material_property(g.scalar("Roughness", 0.8), "", MP.MP_ROUGHNESS)
+    MEL.connect_material_property(g.scalar("Specular", 0.35), "", MP.MP_SPECULAR)
+    # the wind
+    wp = g.node(unreal.MaterialExpressionWorldPosition)
+    loc = g.node(unreal.MaterialExpressionTransformPosition, transform_source_type=unreal.MaterialPositionTransformSource.TRANSFORMPOSSOURCE_WORLD,
+                 transform_type=unreal.MaterialPositionTransformSource.TRANSFORMPOSSOURCE_LOCAL)
+    g.link(wp, "", loc, "")
+    cam = g.node(unreal.MaterialExpressionCameraPositionWS)
+    uv1 = g.node(unreal.MaterialExpressionTextureCoordinate, coordinate_index=1)
+    wind = wind_call(g, wind_fn, wp)
+    wpo = g.custom(FOLIAGE_WPO, [("L", loc), ("P", wp), ("Cam", cam), ("UV1", uv1), ("S", wind, "Strength"), ("D", wind, "Dir"), ("Tm", wind, "Time"),
+                                 ("WW", g.mpc(mpc, "WindWave")), ("Cov", g.mpc(mpc, "Cover")),
+                                 ("BendScale", g.scalar("BendScale", 0.45)), ("BendPow", g.scalar("BendPow", 2.0)),
+                                 ("Flutter", g.scalar("Flutter", 4.0)), ("FlutterHz", g.scalar("FlutterHz", 7.0)),
+                                 ("Shrink", g.scalar("Shrink", 0.0)), ("Scale", g.scalar("ShrinkScale", 1.2))], description="Wind")
+    MEL.connect_material_property(wpo, "", MP.MP_WORLD_POSITION_OFFSET)
+    m.set_editor_property("max_world_position_offset_displacement", 120.0)
+    m.set_editor_property("used_with_nanite", True)
+    m.set_editor_property("used_with_instanced_static_meshes", True)
+    MEL.recompile_material(m)
+    EAL.save_loaded_asset(m)
+
+
+# Per slot of the look-2 plants: tint (sRGB), texture (name, metres, amount), wind (bend cm per m^BendPow at full
+# strength, flutter cm, flutter Hz, sinks far away), light through (transmission amount)
+FO2 = {
+    "fo2_leaf_oak": dict(tint=(0.40, 0.50, 0.20), tex=("tex_leaves", 3.0, 0.5), bend=0.45, flutter=5.0),
+    "fo2_leaf_lime": dict(tint=(0.45, 0.56, 0.22), tex=("tex_leaves", 3.0, 0.5), bend=0.45, flutter=5.0),
+    "fo2_leaf_birch": dict(tint=(0.54, 0.62, 0.27), tex=("tex_leaves", 2.5, 0.45), bend=0.55, flutter=6.0),
+    "fo2_leaf_poplar": dict(tint=(0.44, 0.54, 0.22), tex=("tex_leaves", 2.5, 0.45), bend=0.4, flutter=6.0),
+    "fo2_leaf_haw": dict(tint=(0.38, 0.50, 0.19), tex=("tex_leaves", 2.5, 0.45), bend=0.9, flutter=4.0),
+    "fo2_leaf_fruit": dict(tint=(0.46, 0.56, 0.23), tex=("tex_leaves", 2.5, 0.45), bend=0.9, flutter=4.0),
+    "fo2_needle": dict(tint=(0.21, 0.32, 0.20), tex=("tex_needles", 2.0, 0.6), bend=0.35, flutter=2.0, transmit=0.4),
+    "fo2_needle_pine": dict(tint=(0.28, 0.38, 0.21), tex=("tex_needles", 2.0, 0.6), bend=0.35, flutter=2.0, transmit=0.4),
+    "fo2_blossom": dict(tint=(0.97, 0.92, 0.92), bend=0.9, flutter=4.0, transmit=0.6, hue=0.2),
+    "fo2_bark": dict(tint=(0.36, 0.30, 0.24), bend=0.45, flutter=0.0, transmit=0.0, hue=0.2),
+    "fo2_bark_birch": dict(tint=(0.84, 0.82, 0.77), bend=0.5, flutter=0.0, transmit=0.0, hue=0.0),
+    "fo2_bark_pine": dict(tint=(0.50, 0.36, 0.27), bend=0.35, flutter=0.0, transmit=0.0, hue=0.2),
+    "fo2_grass": dict(tint=(0.50, 0.56, 0.22), bend=55.0, flutter=3.0, hz=4.5, shrink=True, transmit=0.9),
+    "fo2_flower": dict(tint=(1.0, 1.0, 1.0), bend=55.0, flutter=3.0, hz=4.5, shrink=True, transmit=0.5, hue=0.3),
+    "fo2_fern": dict(tint=(0.36, 0.50, 0.18), bend=10.0, flutter=3.0, hz=3.0, transmit=0.9),
+    "fo2_reed": dict(tint=(0.52, 0.55, 0.28), bend=9.0, flutter=4.0, hz=3.0, transmit=0.8),
+    "fo2_lily": dict(tint=(0.24, 0.38, 0.16), bend=0.0, flutter=1.5, hz=1.0, transmit=0.3),
+}
+
+
+def foliage_instance(slot, st):
+    p = FO2[slot]
+    mi = instance(f"MI_{slot}", load(f"{MATS}/M_TileFoliage"))
+    scalars = {"BendScale": p.get("bend", 0.45), "Flutter": p.get("flutter", 4.0), "FlutterHz": p.get("hz", 7.0), "Shrink": 1.0 if p.get("shrink") else 0.0,
+               "TransmitAmount": p.get("transmit", 0.8), "InstanceHue": p.get("hue", 1.0), "TexAmount": 0.0}
+    vectors = {"Tint": lin(p["tint"])}
+    textures = {}
+    if "tex" in p:
+        tname, metres, amount = p["tex"]
+        textures["Tex"] = load(f"{TEXS}/T_{tname}")
+        vectors["TexInvMean"] = tuple(1.0 / max(c, 1e-3) for c in st[tname])
+        scalars.update({"TexMetres": metres, "TexAmount": amount})
+    set_params(mi, scalars, vectors, textures)
+    return mi
 
 
 def build_water_master():
@@ -298,6 +519,8 @@ def instance(name, parent):
 
 def slot_instance(slot, factors, st):
     """MI_<slot> from the glb's factors (and the slot's texture when it has one)."""
+    if slot in FO2:
+        return foliage_instance(slot, st)
     if slot.startswith("fx_steam"):
         mi = instance(f"MI_{slot}", load(f"{MATS}/M_TileSteam"))
         tint = factors.get("tint", [0.7, 0.7, 0.72, 1])
@@ -368,6 +591,11 @@ def import_mesh(asset_id, glb):
     if settings.get_editor_property("enabled") != want_nanite:
         settings.set_editor_property("enabled", want_nanite)
         mesh.set_editor_property("nanite_settings", settings)
+    if asset_id.startswith(("tree2_", "cover_", "shore_")):
+        # look pass 2: leaf clusters keep their coverage as Nanite simplifies them far away
+        settings = mesh.get_editor_property("nanite_settings")
+        settings.set_editor_property("shape_preservation", unreal.NaniteShapePreservation.PRESERVE_AREA)
+        mesh.set_editor_property("nanite_settings", settings)
     if asset_id.startswith("tree_"):
         # leaf masses keep their coverage as Nanite simplifies them far away
         settings = mesh.get_editor_property("nanite_settings")
@@ -398,13 +626,26 @@ def main(args):
         p = os.path.join(TEX_SRC, name, name + ".png")
         if name.startswith("tex_") and os.path.exists(p):
             import_texture(p, TEXS, f"T_{name}", "gray" if name == "tex_water" else "color")
+    if os.path.isdir(TEX_SRC2):
+        for name in os.listdir(TEX_SRC2):
+            p = os.path.join(TEX_SRC2, name, name + ".png")
+            if name.startswith("tex_") and os.path.exists(p):
+                import_texture(p, TEXS, f"T_{name}", "color")
     masters = "--masters" in args
+    mpc = build_wind_collection()          # once, never rebuilt
+    if masters or not EAL.does_asset_exist(f"{MATS}/MF_Wind"):
+        build_wind_function(mpc)
+        log("built MF_Wind")
+    wind_fn = load(f"{MATS}/MF_Wind")
     if masters or not EAL.does_asset_exist(f"{MATS}/M_TileAsset"):
         build_asset_master()
         log("built M_TileAsset")
     if masters or not EAL.does_asset_exist(f"{MATS}/M_TileLand"):
-        build_land_master(st)
+        build_land_master(st, wind_fn)
         log("built M_TileLand")
+    if masters or not EAL.does_asset_exist(f"{MATS}/M_TileFoliage"):
+        build_foliage_master(st, wind_fn, mpc)
+        log("built M_TileFoliage")
     if masters or not EAL.does_asset_exist(f"{MATS}/M_TileWater"):
         build_water_master()
         log("built M_TileWater")

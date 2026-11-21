@@ -1,5 +1,6 @@
 #include "WbLand.h"
 #include "WbAssets.h"
+#include "WbCover.h"
 #include "WbCommon.h"
 #include "WbGame.h"
 #include "WbTune.h"
@@ -43,7 +44,6 @@ namespace
 		return h[3] + (h[3] - h[2]) * (u - 1.0) + (h[3] - h[1]) * (v - 1.0);
 	}
 
-	uint32 Hash(uint32 X) { X ^= X >> 16; X *= 0x7feb352dU; X ^= X >> 15; X *= 0x846ca68bU; X ^= X >> 16; return X; }
 }
 
 AWbLand::AWbLand()
@@ -69,6 +69,12 @@ void AWbLand::Init(UWbGame* InGame)
 	ArtWater = A.ArtMaterial(TEXT("Water"));
 	if (!ArtWater) { ArtWater = A.ArtMaterial(TEXT("TileWater")); }
 	ArtWall = A.ArtMaterial(TEXT("StoneWall"));
+	// look pass 2: the land's material with the land.mat.* tune overrides; trees and ground cover drawn by AWbCover
+	ArtLand = AWbCover::LandMaterial(this, ArtLand);
+	FActorSpawnParameters Sp;
+	Sp.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	Cover = GetWorld()->SpawnActor<AWbCover>(Sp);
+	Cover->Init(Game, this);
 	GArtWater = ArtWater != nullptr;
 	GridMid = UMaterialInstanceDynamic::Create(A.GhostMaterial(), this);
 	GridMid->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.02f, 0.03f, 0.02f));
@@ -169,9 +175,7 @@ void AWbLand::SetGrid(bool bOn)
 void AWbLand::RebuildAll()
 {
 	for (UProceduralMeshComponent* C : Chunks) { if (C) { C->DestroyComponent(); } }
-	for (UInstancedStaticMeshComponent* C : Trees) { if (C) { C->DestroyComponent(); } }
 	Chunks.Reset();
-	Trees.Reset();
 	W = Game->Core().width();
 	H = Game->Core().height();
 	ChunksX = (W + Chunk - 1) / Chunk;
@@ -179,10 +183,9 @@ void AWbLand::RebuildAll()
 	TreeBlocksX = (W + TreeBlock - 1) / TreeBlock;
 	TreeBlocksY = (H + TreeBlock - 1) / TreeBlock;
 	Chunks.SetNum(ChunksX * ChunksY);
-	Trees.SetNum(TreeBlocksX * TreeBlocksY * TreeMeshes);
 	const double T0 = FPlatformTime::Seconds();
 	for (int32 Cy = 0; Cy < ChunksY; ++Cy) { for (int32 Cx = 0; Cx < ChunksX; ++Cx) { BuildChunk(Cx, Cy); } }
-	for (int32 By = 0; By < TreeBlocksY; ++By) { for (int32 Bx = 0; Bx < TreeBlocksX; ++Bx) { BuildTrees(Bx, By); } }
+	Cover->RebuildAll();
 	UE_LOG(LogWb, Display, TEXT("LogWb: land %d x %d drawn in %.1f ms (%d chunks)"), W, H, (FPlatformTime::Seconds() - T0) * 1000.0, Chunks.Num());
 }
 
@@ -197,6 +200,7 @@ void AWbLand::Rebuild(const TArray<FIntPoint>& Tiles)
 			const int32 X = T.X + D.X, Y = T.Y + D.Y;
 			if (X < 0 || Y < 0 || X >= W || Y >= H) { continue; }
 			ChunkSet.Add((Y / Chunk) * ChunksX + X / Chunk);
+			TreeSet.Add((Y / TreeBlock) * TreeBlocksX + X / TreeBlock);     // the cover reads its neighbours (wood edges)
 		}
 		if (T.X >= 0 && T.Y >= 0 && T.X < W && T.Y < H) { TreeSet.Add((T.Y / TreeBlock) * TreeBlocksX + T.X / TreeBlock); }
 	}
@@ -299,13 +303,17 @@ void AWbLand::BuildChunk(int32 Cx, int32 Cy)
 			const wbg::Tile T = Game->Core().tile(X, Y);
 			const FVector Sw = P3(X, Y, h[0]), Se = P3(X + 1, Y, h[1]), Nw = P3(X, Y + 1, h[2]), Ne = P3(X + 1, Y + 1, h[3]);
 			const bool bFlat = h[0] == h[1] && h[1] == h[2] && h[2] == h[3];
-			auto CornerCol = [&](int32 Lv)
+			auto CornerCol = [&](int32 Lv, int32 Px, int32 Py)
 			{
 				// Sand where the land meets the water (level 0 at the shore), grass elsewhere; slopes a little drier.
 				if (Lv == 0 && (T.shore || T.water)) { return Enc(Sand, 0.6f); }
-				return Enc(bFlat ? Grass : GrassSlope, 1.0f);
+				// look pass 2: the wood's density in the blue (0.3 + 0.7 x density) for the art's wood floor
+				FLinearColor G = bFlat ? Grass : GrassSlope;
+				const float Wood = AWbCover::WoodAt(Game, Px, Py);
+				if (Wood > 0.02f) { G.B = 0.3f + 0.7f * Wood; }
+				return Enc(G, 1.0f);
 			};
-			const FColor C0 = CornerCol(h[0]), C1 = CornerCol(h[1]), C2 = CornerCol(h[2]), C3 = CornerCol(h[3]);
+			const FColor C0 = CornerCol(h[0], X, Y), C1 = CornerCol(h[1], X + 1, Y), C2 = CornerCol(h[2], X, Y + 1), C3 = CornerCol(h[3], X + 1, Y + 1);
 			if (bGrid)
 			{
 				auto Wz = [&](const FVector& V) { return FVector(V.X, V.Y, FMath::Max(V.Z, WaterZ)); };
@@ -415,72 +423,8 @@ void AWbLand::BuildChunk(int32 Cx, int32 Cy)
 
 void AWbLand::BuildTrees(int32 Bx, int32 By)
 {
-	// The core's kinds: three broadleaf (oak, lime, birch) and a conifer (spruce); small and large (the notes of step 1a-assets).
-	static const TCHAR* Names[TreeMeshes] = { TEXT("tree_oak_s"), TEXT("tree_oak_l"), TEXT("tree_lime_s"), TEXT("tree_lime_l"),
-		TEXT("tree_birch_s"), TEXT("tree_birch_l"), TEXT("tree_spruce_s"), TEXT("tree_spruce_l") };
-	TArray<FTransform> Xf[TreeMeshes];
-	TArray<float> Hue[TreeMeshes];
-	const int32 X0 = Bx * TreeBlock, Y0 = By * TreeBlock, X1 = FMath::Min(X0 + TreeBlock, W), Y1 = FMath::Min(Y0 + TreeBlock, H);
-	for (int32 Y = Y0; Y < Y1; ++Y)
-	{
-		for (int32 X = X0; X < X1; ++X)
-		{
-			const wbg::Tile T = Game->Core().tile(X, Y);
-			if (T.trees == 0 || T.water) { continue; }
-			int32 h[4];
-			DrawnCorners(X, Y, h);
-			// Looks only (art helper): each tree's spot, kind, size, turn and hue come from the tile's own number. Spots
-			// are scattered over the tile with a little room between them (no lattice); a wood mixes its neighbour kinds.
-			const uint32 Seed = Hash(uint32(X) * 73856093u ^ uint32(Y) * 19349663u);
-			FVector2D Placed[4];
-			int32 NumPlaced = 0;
-			for (int32 k = 0; k < FMath::Min<int32>(T.trees, 4); ++k)
-			{
-				uint32 R = Hash(Seed + k * 977u);
-				FVector2D Spot(0.5, 0.5);
-				for (int32 Try = 0; Try < 8; ++Try)
-				{
-					const uint32 Q = Hash(R + Try * 7919u);
-					Spot = FVector2D(0.06 + (Q & 1023) / 1023.0 * 0.88, 0.06 + ((Q >> 10) & 1023) / 1023.0 * 0.88);
-					bool bFree = true;
-					for (int32 j = 0; j < NumPlaced; ++j) { if (FVector2D::Distance(Spot, Placed[j]) < 0.3) { bFree = false; break; } }
-					if (bFree) { break; }
-				}
-				Placed[NumPlaced++] = Spot;
-				const double U = Spot.X, V = Spot.Y;
-				const double Lv = TileHeight(h, U, V);
-				int32 Kind = FMath::Clamp<int32>(T.tree_kind, 0, 3);
-				const uint32 Mix = (R >> 24) & 15;
-				if (Kind < 3 && Mix < 5) { Kind = (Kind + 1 + (Mix & 1)) % 3; }
-				else if (Kind == 3 && Mix < 2) { Kind = 2; }
-				else if (Kind < 3 && Mix == 15) { Kind = 3; }
-				const bool bLarge = ((R >> 16) & 7) > 2;
-				const int32 Mesh = Kind * 2 + (bLarge ? 1 : 0);
-				const float S = 0.72f + ((R >> 20) & 255) / 255.0f * 0.5f;
-				Xf[Mesh].Add(FTransform(FRotator(0.0, (R >> 4) % 360, 0.0), FVector((X + U) * Wb::TileUU, -(Y + V) * Wb::TileUU, Lv * Wb::LevelUU), FVector(S)));
-				Hue[Mesh].Add(((R >> 8) & 255) / 127.5f - 1.0f);
-			}
-		}
-	}
-	for (int32 m = 0; m < TreeMeshes; ++m)
-	{
-		TObjectPtr<UInstancedStaticMeshComponent>& Comp = Trees[(By * TreeBlocksX + Bx) * TreeMeshes + m];
-		if (!Comp)
-		{
-			if (Xf[m].Num() == 0) { continue; }
-			Comp = NewObject<UInstancedStaticMeshComponent>(this);
-			Comp->SetupAttachment(RootComponent);
-			Comp->SetStaticMesh(Game->Assets().Mesh(Names[m]));
-			Comp->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-			Comp->SetCastShadow(true);
-			Comp->NumCustomDataFloats = 1;
-			Comp->RegisterComponent();
-		}
-		Comp->ClearInstances();
-		if (Xf[m].Num() > 0)
-		{
-			Comp->AddInstances(Xf[m], false, false, false);
-			for (int32 i = 0; i < Hue[m].Num(); ++i) { Comp->SetCustomDataValue(i, 0, Hue[m][i], i == Hue[m].Num() - 1); }
-		}
-	}
+	// look pass 2: trees, undergrowth, meadow and shore plants are drawn by AWbCover (WbCover.cpp), in blocks of the
+	// same size
+	static_assert(AWbCover::Block == TreeBlock, "the cover's blocks are the land's tree blocks");
+	if (Cover) { Cover->RebuildBlock(Bx, By); }
 }

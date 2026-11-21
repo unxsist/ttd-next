@@ -748,6 +748,14 @@ void UWbGame::Action(FName Id)
 	else if (S == TEXT("depot_clone") || S == TEXT("train_clone"))
 	{
 		wbg::Cmd C; C.kind = wbg::CmdKind::CloneTrain; C.id = S == TEXT("depot_clone") ? DepotSel : PanelId; C.target = 0;
+		// A train on the line is cloned into a depot of its orders, else the first depot (TTD clones into the depot
+		// the clone tool is used in).
+		if (!CoreSim->train(C.id).depot)
+		{
+			for (const wbg::Order& O : CoreSim->orders(C.id)) { if (O.kind == wbg::OrderKind::Depot && !C.target) { C.target = O.target; } }
+			const std::vector<wbg::DepotView> Ds = CoreSim->depots();
+			if (!C.target && Ds.size() > 0) { C.target = Ds[0].id; }
+		}
 		const wbg::Result R = PanelExec(C);
 		if (R.ok && R.train && S == TEXT("depot_clone")) { DepotSel = R.train; }
 		else if (R.ok && R.train) { HudPtr->Toast(FString::Printf(TEXT("Train %u is in the depot"), R.train), 2.0f); }

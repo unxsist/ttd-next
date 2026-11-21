@@ -1,0 +1,30 @@
+# the game's 1b smoke sites on seed 1 (tools/game/scripts/smoke_1b.txt): two stations, the track between, a depot
+station 44 20 47 20 WE
+station 56 20 59 20 WE
+track 48 20 WE 55 20
+depot 50 21 S
+buy 1 tank
+buy 1 open
+buy 1 coach
+buy 1 van
+order 1 add station 1
+order 1 add station 2
+start 1
+until 1 train_standing 3000
+status
+until 1 train_heading 600
+until 1 train_standing 3000
+status
+until 1 train_heading 600
+until 1 train_standing 3000
+status
+clone 1 0
+senddepot 1
+until 1 train_in_depot 3000
+sell 1
+status
+unstation 56 20 59 20
+order 2 remove 0
+status
+undo
+undo

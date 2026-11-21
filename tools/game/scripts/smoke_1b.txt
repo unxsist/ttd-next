@@ -1,0 +1,168 @@
+# The 1b smoke (docs/steps/1b section 11), played through the game's own input on seed 1 (the sites are checked
+# headless in core/tests/scripts/game-1b-sites.txt): two stations and the track between them, a depot, an engine and
+# three wagons bought in the depot's panel, two orders picked on the map, start; the train stops at both stations and
+# returns; clone it; send one to the depot and sell it; remove a station and see the order go; undo the builds.
+#   tools/game/run.sh smoke1b tools/game/scripts/smoke_1b.txt --res 3440x1440 [--packaged]
+seed 1
+play
+speed 0
+cam 51.5 21 -30 26
+wait 30
+jshot s00_start
+
+# two stations
+tool station
+xmouse tile:44.5,20.5
+xpress
+xmouse tile:46.5,20.5
+wait 3
+xmouse tile:47.5,20.5
+wait 4
+expect preview_ok
+jshot s01_station_preview
+xrelease
+expect exec_ok
+expect stations 1
+xdrag tile:56.5,20.5 tile:59.5,20.5 20
+expect exec_ok
+expect stations 2
+# the track between them
+tool track
+xdrag tile:48.5,20.5 tile:55.5,20.5 20
+expect exec_ok
+# a depot below the line, its doors to the track
+tool depot
+xmouse tile:50.5,21.3
+wait 4
+expect preview_ok
+jshot s02_depot_preview
+xclick
+expect exec_ok
+expect depots 1
+tool none
+waitsec 0.5
+jshot s03_built
+
+# the depot's panel: buy an engine and three wagons
+xmouse tile:50.5,21.5
+xclick
+expect panel depot
+xmouse ui:depot_new
+xclick
+wait 4
+jshot s04_buy_list
+xmouse ui:buy_0
+xclick
+expect exec_ok
+expect trains 1
+xmouse ui:buy_1
+xclick
+xmouse ui:buy_2
+xclick
+xmouse ui:buy_4
+xclick
+expect exec_ok
+wait 4
+jshot s05_depot_bought
+
+# its orders: Add stop, then click the two stations
+xmouse ui:depot_open
+xclick
+expect panel train
+xmouse ui:order_add
+xclick
+expect tool pick
+xmouse tile:45.5,20.5
+wait 3
+jshot s06_pick_hover
+xclick
+xmouse tile:58.5,20.5
+wait 3
+xclick
+expect orders 1 2
+xkey Escape
+expect tool none
+wait 3
+jshot s07_train_orders
+
+# start: it stops at both stations and comes back
+xmouse ui:train_go
+xclick
+expect exec_ok
+speed 4
+until status 1 train_standing 60
+expect stops_min 1 1
+speed 1
+waitsec 0.6
+jshot s08_standing
+speed 4
+until stops 1 2 60
+until stops 1 3 60
+expect stops_min 1 3
+speed 1
+waitsec 0.5
+jshot s09_returned
+
+# clone it, then send the first one to the depot and sell it
+xmouse ui:train_clone
+xclick
+expect exec_ok
+expect trains 2
+expect orders 2 2
+xmouse ui:train_depot
+xclick
+expect exec_ok
+speed 4
+until status 1 train_in_depot 60
+speed 1
+open depot 1
+xmouse ui:depot_sel_1
+xclick
+xmouse ui:depot_sell
+xclick
+expect exec_ok
+expect trains 1
+wait 3
+jshot s10_sold
+
+# the station panel (a click on its name sign), the train list
+close
+open station 2
+wait 3
+jshot s11_station_panel
+xkey L
+expect panel trains
+wait 3
+jshot s12_train_list
+close
+
+# remove a station: the clone's order for it goes
+tool station
+remove on
+xdrag tile:56.5,20.5 tile:59.5,20.5 20
+expect exec_ok
+expect stations 1
+expect orders 2 1
+remove off
+tool none
+
+# undo the builds: the station comes back (its orders do not); the depot holds the clone, so sell it first
+undo
+expect stations 2
+open depot 1
+xmouse ui:depot_sel_2
+xclick
+xmouse ui:depot_sell
+xclick
+expect trains 0
+undo
+expect depots 0
+undo
+undo
+undo
+expect stations 0
+cam 51.5 21 -30 26
+wait 30
+jshot s13_all_undone
+expect stand_ins_max 99
+quit

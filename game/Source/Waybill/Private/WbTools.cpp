@@ -215,7 +215,9 @@ bool FWbTools::CommandNow(wbg::Cmd& C, TArray<wbg::PieceRef>& ExtraRed) const
 			for (int32 e = 0; e < 4; ++e)
 			{
 				const wbg::Tile N = Core.tile(Tx + Nb[e].X, Ty + Nb[e].Y);
-				if (!(N.pieces & Reach[e]) && !N.station) { continue; }
+				// any track there counts (the depot lays the joining pieces), the pieces reaching this edge first
+				if (!N.pieces && !N.station) { continue; }
+				if (!(N.pieces & Reach[e])) { if (Dist[e] + 0.5 < Best) { Best = Dist[e] + 0.5; Pick = e; } continue; }
 				if (Dist[e] < Best) { Best = Dist[e]; Pick = e; }
 			}
 			if (Pick < 0) { for (int32 e = 0; e < 4; ++e) { if (Dist[e] < Best) { Best = Dist[e]; Pick = e; } } }

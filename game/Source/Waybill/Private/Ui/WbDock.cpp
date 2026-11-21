@@ -216,7 +216,7 @@ void FWbHud::DockDepot(const FWbRect& R, float& Y)
 	const bool bHave = Sel != 0;
 	const wbg::TrainInfo S = bHave ? C.train(Sel) : wbg::TrainInfo();
 	DockButtons(X, Y, Wd, {
-		MakeTuple(FName(TEXT("depot_new")), FName(TEXT("plus")), FString(TEXT("New vehicle")), Game->bBuyList, FTip{ TEXT("New vehicle"), TEXT(""), TEXT("Buy an engine (a new train) or a wagon (it joins the picked train).") }),
+		MakeTuple(FName(TEXT("depot_new")), FName(TEXT("plus")), FString(TEXT("New vehicle")), Game->bBuyList, FTip{ TEXT("New vehicle"), TEXT(""), TEXT("Buy an engine (a new train) or a wagon (it joins the last train here).") }),
 		MakeTuple(FName(bHave && S.has_engine ? TEXT("depot_go") : TEXT("off_go")), FName(TEXT("play")), FString(TEXT("Start")), false, FTip{ TEXT("Start"), TEXT(""), TEXT("The picked train drives out.") }),
 		MakeTuple(FName(bHave && S.has_engine ? TEXT("depot_open") : TEXT("off_open")), FName(TEXT("steam")), FString(TEXT("Orders")), false, FTip{ TEXT("Open the train"), TEXT(""), TEXT("Its panel: orders, start and stop.") }),
 	});
@@ -235,7 +235,7 @@ void FWbHud::DockDepot(const FWbRect& R, float& Y)
 		if (DockRow(Id, Rr, false, false))
 		{
 			if (HoverId != Id) { HoverId = Id; HoverSince = Now; }
-			HoverTip = { TEXT("Buy"), TEXT(""), M.engine ? TEXT("An engine starts a new train in this depot.") : TEXT("A wagon joins the picked train (or the last one in the depot).") };
+			HoverTip = { TEXT("Buy"), TEXT(""), M.engine ? TEXT("An engine starts a new train in this depot.") : TEXT("A wagon joins the last train in the depot.") };
 			HoverRect = Rr; bHoverTip = true;
 		}
 		D.Icon(VehicleIcon(M.kind), X + 2.0f, Y + 9.0f, 16.0f, Text1);

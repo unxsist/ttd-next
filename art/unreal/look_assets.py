@@ -114,6 +114,8 @@ float2 gq = q / (GustM * 100.0) - wd * Tm * (2.0 + 6.0 * spd) / GustM;
 float g = W.vnoise(gq) * 0.65 + W.vnoise(gq * 2.1 + 9.0) * 0.35;
 float amp = (0.25 + 1.25 * spd) * lerp(1.0, smoothstep(0.25, 0.8, g) * 1.7, gst) * RippleStrength;
 float open = saturate(VC.r);
+float calm = lerp(Sheltered, 1.0, smoothstep(0.0, 0.45, open));   // the water by the bank lies in the lee: calmer
+amp *= calm;
 float fish = FishRate * saturate(open * 3.0 - 0.4);
 float lost = 0.0;
 float e = max(px * 0.6, 2.0);
@@ -152,7 +154,8 @@ float3 ls = normalize(L); ls = ls.z < 0.0 ? -ls : ls;            // towards the 
 float3 hv = normalize(normalize(ls + normalize(V)) + float3(0, 0, GlintLift));
 float gl = pow(saturate(dot(n, hv)), GlintSharp) * GlintAmount * saturate(ls.z * 4.0) * (1.0 - saturate(foam * 2.0)) * saturate(open * 3.0) * smoothstep(0.2, 0.6, g);
 Glint = gl * GlintColor.rgb;
-Rough = min(Roughness + lost * LostRough, MaxRough) + foam * 0.5;
+Rough = min(Roughness * lerp(0.5, 1.0, calm) + lost * LostRough, MaxRough) + foam * 0.5;
+Spec = lerp(SpecBank, Specular, smoothstep(0.0, 0.45, open)) * (1.0 - saturate(foam));
 return n;
 """
 
@@ -183,12 +186,13 @@ def build_water(mpc):
     cam = g.node(unreal.MaterialExpressionCameraVectorWS)
     inputs += [("L", sun), ("V", cam), ("GlintLift", g.scalar("GlintLift", 2.9)), ("GlintSharp", g.scalar("GlintSharp", 1000.0)),
                ("GlintAmount", g.scalar("GlintAmount", 14.0)), ("GlintColor", g.vector("GlintColor", (1.0, 0.85, 0.6)))]
-    n = g.custom(WATER_CODE, inputs, output_type=F3, description="Water", outputs=[("Base", F3), ("Rough", F1), ("Glint", F3)])
+    inputs += [("Sheltered", g.scalar("Sheltered", 0.35)), ("SpecBank", g.scalar("SpecBank", 0.45)), ("Specular", g.scalar("Specular", 0.18))]
+    n = g.custom(WATER_CODE, inputs, output_type=F3, description="Water", outputs=[("Base", F3), ("Rough", F1), ("Glint", F3), ("Spec", F1)])
     g.out(n, "Glint", MP.MP_EMISSIVE_COLOR)
+    g.out(n, "Spec", MP.MP_SPECULAR)
     g.out(n, "", MP.MP_NORMAL)
     g.out(n, "Base", MP.MP_BASE_COLOR)
     g.out(n, "Rough", MP.MP_ROUGHNESS)
-    g.out(g.scalar("Specular", 0.18), "", MP.MP_SPECULAR)
     return g.finish()
 
 

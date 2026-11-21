@@ -89,7 +89,24 @@ bool FWbHud::DockRow(FName Id, const FWbRect& R, bool bSel, bool bMark)
 	return bHover;
 }
 
-void FWbHud::DockButtons(float X, float& Y, float Wd, const TArray<TTuple<FName, FName, FString, bool, FTip>>& Bs)
+TArray<float> FWbHud::DockColumns(float Wd, const TArray<TArray<FDockButton>>& Rows, bool& bOutIcons) const
+{
+	const float Gap = 4.0f;
+	int32 N = 0;
+	for (const TArray<FDockButton>& Rw : Rows) { N = FMath::Max(N, Rw.Num()); }
+	TArray<float> Col;
+	Col.Init(0.0f, N);
+	for (const TArray<FDockButton>& Rw : Rows) { for (int32 i = 0; i < Rw.Num(); ++i) { Col[i] = FMath::Max(Col[i], D.TextW(Rw[i].Get<2>(), F(600, 11.0f)) + 14.0f); } }
+	float Sum = 0.0f;
+	for (float V : Col) { Sum += V; }
+	const float Room = Wd - Gap * (N - 1);
+	bOutIcons = Sum + 17.0f * N <= Room;
+	const float Extra = (Room - Sum - (bOutIcons ? 17.0f * N : 0.0f)) / FMath::Max(N, 1);
+	for (float& V : Col) { V = Extra >= 0.0f ? V + (bOutIcons ? 17.0f : 0.0f) + Extra : Room * V / FMath::Max(Sum, 1.0f); }
+	return Col;
+}
+
+void FWbHud::DockButtons(float X, float& Y, float Wd, const TArray<FDockButton>& Bs, const TArray<float>* Cols, bool bColIcons)
 {
 	// one row of small equal buttons: id, icon, label, on, tooltip (title, key, text); an empty id is greyed out
 	const float Gap = 4.0f, Bh = 24.0f;
@@ -102,7 +119,7 @@ void FWbHud::DockButtons(float X, float& Y, float Wd, const TArray<TTuple<FName,
 	const float Room = Wd - Gap * (N - 1);
 	float MaxNeed = 0.0f;
 	for (float V : Need) { MaxNeed = FMath::Max(MaxNeed, V); }
-	const bool bIcons = MaxNeed + 17.0f <= Room / N || (Sum + 17.0f * N <= Room && MaxNeed > Room / N);
+	const bool bIcons = Cols ? bColIcons : MaxNeed + 17.0f <= Room / N || (Sum + 17.0f * N <= Room && MaxNeed > Room / N);
 	// equal buttons when every label fits an equal share (rows line up), else sized by their labels
 	const bool bEqual = MaxNeed + (bIcons ? 17.0f : 0.0f) <= Room / N;
 	const float Extra = (Room - Sum - (bIcons ? 17.0f * N : 0.0f)) / N;
@@ -112,7 +129,7 @@ void FWbHud::DockButtons(float X, float& Y, float Wd, const TArray<TTuple<FName,
 		const FName Id = Bs[i].Get<0>();
 		const FName Icon = bIcons ? Bs[i].Get<1>() : FName();
 		const bool bOn = Bs[i].Get<3>();
-		const float Bw = bEqual ? Room / N : Extra >= 0.0f ? Need[i] + (bIcons ? 17.0f : 0.0f) + Extra : Room * Need[i] / FMath::Max(Sum, 1.0f);
+		const float Bw = Cols && Cols->IsValidIndex(i) ? (*Cols)[i] : bEqual ? Room / N : Extra >= 0.0f ? Need[i] + (bIcons ? 17.0f : 0.0f) + Extra : Room * Need[i] / FMath::Max(Sum, 1.0f);
 		const FWbRect R(Bx, Y, Bw, Bh);
 		Bx += Bw + Gap;
 		const bool bEnabled = !Id.IsNone() && !Id.ToString().StartsWith(TEXT("off_"));
@@ -230,16 +247,21 @@ void FWbHud::DockDepot(const FWbRect& R, float& Y)
 	Y += 6.0f;
 	const bool bHave = Sel != 0;
 	const wbg::TrainInfo S = bHave ? C.train(Sel) : wbg::TrainInfo();
-	DockButtons(X, Y, Wd, {
+	// two rows of three that line up in columns, however long the labels run (Dutch)
+	const TArray<FDockButton> Row1 = {
 		MakeTuple(FName(TEXT("depot_new")), FName(TEXT("plus")), FString(TEXT("New vehicle")), Game->bBuyList, FTip{ TEXT("New vehicle"), TEXT(""), TEXT("Buy an engine (a new train) or a wagon (it joins the last train here).") }),
 		MakeTuple(FName(bHave && S.has_engine ? TEXT("depot_go") : TEXT("off_go")), FName(TEXT("play")), FString(TEXT("Start")), false, FTip{ TEXT("Start"), TEXT(""), TEXT("The picked train drives out.") }),
 		MakeTuple(FName(bHave && S.has_engine ? TEXT("depot_open") : TEXT("off_open")), FName(TEXT("steam")), FString(TEXT("Orders")), false, FTip{ TEXT("Open the train"), TEXT(""), TEXT("Its panel: orders, start and stop.") }),
-	});
-	DockButtons(X, Y, Wd, {
+	};
+	const TArray<FDockButton> Row2 = {
 		MakeTuple(FName(bHave ? TEXT("depot_sell") : TEXT("off_sell")), FName(TEXT("trash")), FString(TEXT("Sell")), false, FTip{ TEXT("Sell"), TEXT(""), TEXT("Sells the picked train.") }),
 		MakeTuple(FName(bHave && S.vehicles.size() > 1 ? TEXT("depot_sell_last") : TEXT("off_sell_last")), FName(TEXT("minus")), FString(TEXT("Last wagon")), false, FTip{ TEXT("Sell the last wagon"), TEXT(""), TEXT("") }),
 		MakeTuple(FName(bHave && S.has_engine ? TEXT("depot_clone") : TEXT("off_clone")), FName(TEXT("clone")), FString(TEXT("Clone")), false, FTip{ TEXT("Clone"), TEXT(""), TEXT("A copy of the picked train, with a copy of its orders.") }),
-	});
+	};
+	bool bColIcons = false;
+	const TArray<float> Cols = DockColumns(Wd, { Row1, Row2 }, bColIcons);
+	DockButtons(X, Y, Wd, Row1, &Cols, bColIcons);
+	DockButtons(X, Y, Wd, Row2, &Cols, bColIcons);
 	if (!Game->bBuyList) { return; }
 	Y += 2.0f;
 	Y = DockSection(X, Y, Wd, TEXT("New vehicle"));
@@ -320,8 +342,11 @@ void FWbHud::DockList(const FWbRect& R, float& Y)
 	Y = DockHeader(FWbRect(R.X, Y, R.W, 0), TEXT("lines"), TEXT("Trains"), Trains.Num() == 1 ? FString(TEXT("1 train")) : FString::Printf(TEXT("%d trains"), Trains.Num()), Text2);
 	const float X = R.X + Pad, Wd = R.W - 2 * Pad;
 	if (Trains.Num() == 0) { D.TextBox(X, Y, 18.0f, TEXT("No trains yet: build a depot and buy one there."), F(400, 11.0f), Text3); Y += 22.0f; return; }
+	// As many rows as the screen has room for; the wheel scrolls the rest (a slim bar shows where you are).
 	const int32 MaxRows = FMath::Max(4, int32((H - Y - 60.0f) / RowH));
-	for (int32 i = 0; i < Trains.Num() && i < MaxRows; ++i)
+	ListScroll = FMath::Clamp(ListScroll, 0, FMath::Max(0, Trains.Num() - MaxRows));
+	const float Top = Y;
+	for (int32 i = ListScroll; i < Trains.Num() && i < ListScroll + MaxRows; ++i)
 	{
 		const wbg::TrainInfo& T = *Trains[i];
 		const FWbRect Rr(X - 4.0f, Y, Wd + 8.0f, RowH);
@@ -331,7 +356,18 @@ void FWbHud::DockList(const FWbRect& R, float& Y)
 		D.TextBox(X + 64.0f, Y, RowH, Game->TrainStatusText(T), F(500, 11.0f), bTrouble ? Warn : Text2);
 		Y += RowH;
 	}
-	if (Trains.Num() > MaxRows) { D.TextBox(X + 4.0f, Y, RowH, FString::Printf(TEXT("and %d more"), Trains.Num() - MaxRows), F(500, 11.0f), Text3); Y += RowH; }
+	if (Trains.Num() > MaxRows)
+	{
+		const float Th = MaxRows * RowH, Bh = FMath::Max(18.0f, Th * MaxRows / Trains.Num());
+		const float By = Top + (Th - Bh) * ListScroll / FMath::Max(1, Trains.Num() - MaxRows);
+		D.Fill(FWbRect(R.R() - 5.0f, Top, 2.0f, Th), LineC, 1.0f);
+		D.Fill(FWbRect(R.R() - 5.0f, By, 2.0f, Bh), Text3, 1.0f);
+	}
+}
+
+void FWbHud::Wheel(float Delta)
+{
+	if (Game->Panel == EWbPanel::TrainList) { ListScroll -= FMath::RoundToInt32(Delta * 3.0f); }
 }
 
 void FWbHud::Dock()
@@ -378,6 +414,10 @@ void FWbHud::Signs()
 		const float Tw = D.TextW(Name, Ft) + 30.0f;
 		const FWbRect R(P.X - Tw * 0.5f, P.Y - 10.0f, Tw, 20.0f);
 		if (R.R() < 0 || R.X > W || R.B() < BarBottom || R.Y > H) { continue; }
+		// A sign under a pane (the dock, the bar) is not drawn: it showed through the dock as a faint smudge.
+		bool bUnder = false;
+		for (const FWbRect& Pn : PrevPanes) { if (R.X < Pn.R() && R.R() > Pn.X && R.Y < Pn.B() && R.B() > Pn.Y) { bUnder = true; break; } }
+		if (bUnder) { continue; }
 		SignRects.Add({ V.id, R });
 		if (R.Contains(MouseRef)) { Hover = V.id; }
 	}

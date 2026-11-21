@@ -1,0 +1,15 @@
+station 42 21 46 23 WE
+station 50 21 54 23 WE
+station 42 26 46 28 WE
+station 52 26 56 28 WE
+station 42 31 46 33 WE
+track 47 21 WE 49 21
+track 47 22 WE 49 22
+track 47 23 WE 49 23
+depot 48 20 N
+buy 1 tank
+order 1 add station 1
+order 1 add station 2
+start 1
+until 1 train_standing 3000
+status

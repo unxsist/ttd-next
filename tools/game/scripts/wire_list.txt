@@ -1,0 +1,149 @@
+# r1b wire: the train list scrolls with the wheel (80 trains do not fit at 3440 x 1440), in Dutch.
+#   tools/game/run.sh wirelist tools/game/scripts/wire_list.txt --res 3440x1440 [--packaged]
+seed 1
+play
+screen settings
+wait 5
+xmouse ui:set_lang_nl
+waitsec 0.5
+xclick
+screen none
+speed 0
+cam 47 31 -30 30
+wait 20
+tool track
+xdrag tile:41.5,31.5 tile:53.5,31.5 20
+tool depot
+xmouse tile:45.5,32.2
+wait 4
+xclick
+tool none
+expect depots 1
+cmd buy 1 0
+cmd buy 1 3
+cmd buy 1 0
+cmd buy 1 3
+cmd buy 1 0
+cmd buy 1 3
+cmd buy 1 0
+cmd buy 1 3
+cmd buy 1 0
+cmd buy 1 3
+cmd buy 1 0
+cmd buy 1 3
+cmd buy 1 0
+cmd buy 1 3
+cmd buy 1 0
+cmd buy 1 3
+cmd buy 1 0
+cmd buy 1 3
+cmd buy 1 0
+cmd buy 1 3
+cmd buy 1 0
+cmd buy 1 3
+cmd buy 1 0
+cmd buy 1 3
+cmd buy 1 0
+cmd buy 1 3
+cmd buy 1 0
+cmd buy 1 3
+cmd buy 1 0
+cmd buy 1 3
+cmd buy 1 0
+cmd buy 1 3
+cmd buy 1 0
+cmd buy 1 3
+cmd buy 1 0
+cmd buy 1 3
+cmd buy 1 0
+cmd buy 1 3
+cmd buy 1 0
+cmd buy 1 3
+cmd buy 1 0
+cmd buy 1 3
+cmd buy 1 0
+cmd buy 1 3
+cmd buy 1 0
+cmd buy 1 3
+cmd buy 1 0
+cmd buy 1 3
+cmd buy 1 0
+cmd buy 1 3
+cmd buy 1 0
+cmd buy 1 3
+cmd buy 1 0
+cmd buy 1 3
+cmd buy 1 0
+cmd buy 1 3
+cmd buy 1 0
+cmd buy 1 3
+cmd buy 1 0
+cmd buy 1 3
+cmd buy 1 0
+cmd buy 1 3
+cmd buy 1 0
+cmd buy 1 3
+cmd buy 1 0
+cmd buy 1 3
+cmd buy 1 0
+cmd buy 1 3
+cmd buy 1 0
+cmd buy 1 3
+cmd buy 1 0
+cmd buy 1 3
+cmd buy 1 0
+cmd buy 1 3
+cmd buy 1 0
+cmd buy 1 3
+cmd buy 1 0
+cmd buy 1 3
+cmd buy 1 0
+cmd buy 1 3
+expect trains 80
+open list 0
+wait 6
+jshot l00_top
+xmouse ui:open_train_10
+xwheel -1
+xwheel -1
+xwheel -1
+wait 4
+jshot l01_scrolled
+xwheel -1
+xwheel -1
+xwheel -1
+xwheel -1
+xwheel -1
+xwheel -1
+xwheel -1
+xwheel -1
+xwheel -1
+xwheel -1
+wait 4
+jshot l02_end
+xwheel 1
+xwheel 1
+xwheel 1
+xwheel 1
+xwheel 1
+xwheel 1
+xwheel 1
+xwheel 1
+xwheel 1
+xwheel 1
+xwheel 1
+xwheel 1
+xwheel 1
+xwheel 1
+xwheel 1
+xwheel 1
+wait 4
+jshot l03_back_top
+close
+screen settings
+wait 5
+xmouse ui:set_lang_en
+waitsec 0.5
+xclick
+screen none
+quit

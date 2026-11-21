@@ -52,6 +52,8 @@ public:
 
 	/** Everything drawn on a tile (track parts, platform, depot), bits in Mask only. Returns the tile's drawn bits. */
 	static uint8 AddTileDraw(const wbg::Core& C, int32 X, int32 Y, uint8 Mask, TArray<FWbPart>& Out);
+	/** The station kit of one platform tile (the notes of step 1b-assets), all on bit 6. */
+	static void AddPlatformParts(const wbg::Core& C, int32 X, int32 Y, TArray<FWbPart>& Out);
 	/** The build animation draws these itself while they move: bits of a tile, bridges and tunnels by id. */
 	void SetHidden(const FIntPoint& Tile, uint8 Bits) { if (Bits) { HiddenBits.Add(Tile, Bits); } else { HiddenBits.Remove(Tile); } }
 	uint8 GetHidden(const FIntPoint& Tile) const { return HiddenBits.FindRef(Tile); }
@@ -68,6 +70,12 @@ public:
 
 private:
 	void BuildChunk(int32 Cx, int32 Cy);
+	/** The preview hides the trees on the tiles a build would clear (so they never show through the ghost), and puts
+	 *  them back when the preview changes or ends. Works on any tree instances in the world (by mesh name). */
+	void HideTrees(const TSet<FIntPoint>& Tiles);
+	struct FHiddenTree { TWeakObjectPtr<UInstancedStaticMeshComponent> Comp; int32 Index = 0; FTransform Was; };
+	TArray<FHiddenTree> HiddenTrees;
+	TSet<FIntPoint> TreeTiles;
 	/** Fills a set of instanced components (one per mesh) from batches, reusing what is there. */
 	void Fill(TMap<FName, TObjectPtr<UInstancedStaticMeshComponent>>& Set, const TMap<FName, TArray<FTransform>>& Batches, UMaterialInterface* Override, bool bShadow);
 

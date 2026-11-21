@@ -1,5 +1,6 @@
 #include "WbBuildFx.h"
 #include "WbAssets.h"
+#include "WbCamera.h"
 #include "WbCommon.h"
 #include "WbStandIns.h"
 #include "WbGame.h"
@@ -46,6 +47,8 @@ void AWbBuildFx::Init(UWbGame* InGame)
 	StepS = T.F(TEXT("anim.step_s"), 0.025f);
 	RippleS = T.F(TEXT("anim.ripple_s"), 0.23f);
 	EaseS = T.F(TEXT("anim.land_s"), 0.12f);
+	DustSize = T.F(TEXT("anim.dust_size"), 1.3f);
+	DustAlpha = T.F(TEXT("anim.dust_alpha"), 0.95f);
 	// Puffs: the steam puff mesh and its material (M_TileSteam: Tint, alpha in custom data 0), tinted per kind.
 	const FLinearColor Tints[NumPuffs] = {
 		T.C(TEXT("anim.dust_tint"), FLinearColor(0.62f, 0.55f, 0.44f)),
@@ -335,12 +338,15 @@ void AWbBuildFx::Puff(const FVector& At, int32 Count, uint8 Type, float Scale)
 		P.Spin = Rng.FRandRange(0.0f, 360.0f);
 		if (Type == Dust)
 		{
-			// low and wide, along the ground: a soft ring that spreads and fades
+			// low and wide, along the ground: a soft ring that spreads and fades. It grows with the view (r1b wire: at
+			// the default zoom the 1b puff was too faint to see), so it reads as a puff at every zoom: small at the
+			// closest, about twice that at 40 tiles across.
 			const float A = Rng.FRandRange(0.0f, 2.0f * PI);
-			P.P = At + FVector(FMath::Cos(A), FMath::Sin(A), 0.0f) * Rng.FRandRange(60.0f, 220.0f) * Scale + FVector(0, 0, 40.0f);
-			P.V = FVector(FMath::Cos(A), FMath::Sin(A), 0.0f) * Rng.FRandRange(160.0f, 320.0f) * Scale + FVector(0, 0, Rng.FRandRange(40.0f, 110.0f));
-			P.Life = Rng.FRandRange(0.45f, 0.75f);
-			P.Size = Rng.FRandRange(220.0f, 330.0f) * Scale;
+			const float Zs = DustZoom * Scale;
+			P.P = At + FVector(FMath::Cos(A), FMath::Sin(A), 0.0f) * Rng.FRandRange(60.0f, 220.0f) * Zs + FVector(0, 0, 40.0f);
+			P.V = FVector(FMath::Cos(A), FMath::Sin(A), 0.0f) * Rng.FRandRange(160.0f, 320.0f) * Zs + FVector(0, 0, Rng.FRandRange(60.0f, 160.0f) * DustZoom);
+			P.Life = Rng.FRandRange(0.5f, 0.8f);
+			P.Size = Rng.FRandRange(220.0f, 330.0f) * DustSize * Scale;   // times the zoom factor of the frame it is drawn in
 		}
 		else if (Type == Leaf)
 		{
@@ -433,7 +439,7 @@ void AWbBuildFx::DrawParticles(float Dt)
 		const float T = P.Age / P.Life;
 		float S = P.Size / 100.0f, Al = 1.0f;
 		FVector Sc(S);
-		if (P.Type == Dust) { S *= 0.7f + 0.8f * FMath::Sqrt(T); Sc = FVector(S, S, S * 0.55f); Al = 0.7f * FMath::SmoothStep(0.0f, 0.1f, T) * FMath::Pow(1.0f - T, 1.5f); }
+		if (P.Type == Dust) { S *= (0.7f + 0.8f * FMath::Sqrt(T)) * DustZoom; Sc = FVector(S, S, S * 0.6f); Al = DustAlpha * FMath::SmoothStep(0.0f, 0.08f, T) * FMath::Pow(1.0f - T, 1.2f); }
 		else if (P.Type == Leaf) { Sc = FVector(S, S * 0.6f, S * 0.12f); Al = FMath::Min(1.0f, (1.0f - T) * 3.0f); }
 		else { Sc = FVector(S); Al = FMath::Min(1.0f, (1.0f - T) * 4.0f); }
 		X[P.Type].Add(FTransform(FRotator(P.Type == Leaf ? P.Spin * 0.5f : 0.0f, P.Spin, P.Type == Leaf ? P.Spin : 0.0f), P.P, Sc));
@@ -452,6 +458,7 @@ void AWbBuildFx::TickFx(float Dt)
 {
 	Dt = FixedStep > 0.0f ? FixedStep : FMath::Clamp(Dt, 0.0f, 0.05f);
 	Clock += Dt;
+	if (const AWbCameraRig* Rig = Game->GetRig()) { DustZoom = FMath::Clamp(float(Rig->TilesAcross() / 20.0), 0.8f, 2.0f); }
 	if (Items.Num() == 0 && Particles.Num() == 0 && Eases.Num() == 0 && EaseTiles.Num() == 0) { return; }
 	// the land
 	if (Eases.Num() > 0 || EaseTiles.Num() > 0)

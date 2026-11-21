@@ -1,0 +1,52 @@
+# r1b wire: the build dust at the default zoom and at the closest, and a camera jump in right after a build (the puffs
+# follow the zoom of the frame they are drawn in).
+#   tools/game/run.sh wiredust tools/game/scripts/wire_dust.txt --res 3440x1440
+seed 1
+play
+speed 0
+cam 47 31 -30 40
+wait 20
+tool track
+animstep 0.0001
+xmouse tile:41.5,31.5
+xpress
+xmouse tile:47.5,31.5
+wait 2
+xmouse tile:53.5,31.5
+wait 3
+xrelease
+animstep 0.03
+jshot d00_default_a
+jshot d00_default_b
+jshot d00_default_c
+animstep 0
+waitsec 1
+cam 45.6 32.1 -30 12
+wait 10
+tool depot
+animstep 0.0001
+xmouse tile:45.5,32.2
+wait 4
+xclick
+animstep 0.03
+jshot d01_close_a
+jshot d01_close_b
+jshot d01_close_c
+animstep 0
+waitsec 1
+cam 47 36 -30 40
+wait 10
+tool track
+animstep 0.0001
+xmouse tile:41.5,36.5
+xpress
+xmouse tile:53.5,36.5
+wait 3
+xrelease
+animstep 0.03
+jshot d02_before_jump
+cam 47 36.5 -30 12
+wait 2
+jshot d02_after_jump
+animstep 0
+quit

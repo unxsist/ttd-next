@@ -14,11 +14,60 @@
 
 namespace
 {
-	// the notes of step 1a-assets: the bodies carry no wheels; wheelsets sit on their axles at their radius above the rail
-	// top and turn by distance / radius; the engine has two coupling rods on its crank pins.
+	// the notes of step 1a-assets and 1b-assets.md: the bodies carry no wheels; wheelsets sit on their axles at their radius
+	// above the rail top and turn by distance / radius; the engines have two coupling rods on their crank pins.
 	enum EMesh { Engine, Wagon, Coach, WheelEngine, WheelSmall, WheelCoach, Rod, Tender, Van, NumMeshes };
 	const TCHAR* const Names[NumMeshes] = { TEXT("veh_tank_engine"), TEXT("veh_wagon_coal"), TEXT("veh_coach"), TEXT("veh_wheelset_engine"),
-		TEXT("veh_wheelset_small"), TEXT("veh_wheelset_coach"), TEXT("veh_tank_rod"), TEXT("veh_tender_engine"), TEXT("veh_wagon_van") };
+		TEXT("veh_wheelset_small"), TEXT("veh_wheelset_coach"), TEXT("veh_tank_rod"), TEXT("veh_tender_engine"), TEXT("veh_covered_van") };
+
+	// Liveries (1a-assets.md "Liveries", 1b-assets.md van_paint): livery 0 is the mesh's own colours; the others swap
+	// painted slots for MI_<slot>__<livery>. Up to two slots a livery.
+	constexpr int32 MaxLiveries = 4;
+	struct FLivery { const TCHAR* Slot[2]; const TCHAR* Mat[2]; };
+	const FLivery EngineLiveries[] = { { { nullptr, nullptr }, { nullptr, nullptr } },
+		{ { TEXT("eng_paint"), nullptr }, { TEXT("eng_paint__black"), nullptr } },
+		{ { TEXT("eng_paint"), nullptr }, { TEXT("eng_paint__maroon"), nullptr } },
+		{ { TEXT("eng_paint"), nullptr }, { TEXT("eng_paint__blue"), nullptr } } };
+	const FLivery CoachLiveries[] = { { { nullptr, nullptr }, { nullptr, nullptr } },
+		{ { TEXT("coach_lower"), TEXT("coach_upper") }, { TEXT("coach_lower__teak"), TEXT("coach_upper__teak") } },
+		{ { TEXT("coach_lower"), nullptr }, { TEXT("coach_lower__green"), nullptr } } };
+	const FLivery WagonLiveries[] = { { { nullptr, nullptr }, { nullptr, nullptr } },
+		{ { TEXT("wagon_paint"), nullptr }, { TEXT("wagon_paint__red"), nullptr } },
+		{ { TEXT("wagon_paint"), nullptr }, { TEXT("wagon_paint__brown"), nullptr } } };
+	const FLivery VanLiveries[] = { { { nullptr, nullptr }, { nullptr, nullptr } },
+		{ { TEXT("van_paint"), nullptr }, { TEXT("van_paint__grey"), nullptr } },
+		{ { TEXT("van_paint"), nullptr }, { TEXT("van_paint__brown"), nullptr } } };
+
+	const FLivery* LiveriesOf(int32 Mesh, int32& Count)
+	{
+		switch (Mesh)
+		{
+		case Engine: case Tender: Count = UE_ARRAY_COUNT(EngineLiveries); return EngineLiveries;
+		case Coach: Count = UE_ARRAY_COUNT(CoachLiveries); return CoachLiveries;
+		case Wagon: Count = UE_ARRAY_COUNT(WagonLiveries); return WagonLiveries;
+		case Van: Count = UE_ARRAY_COUNT(VanLiveries); return VanLiveries;
+		default: Count = 1; return nullptr;
+		}
+	}
+
+	uint32 Mix(uint32 A, uint32 B)
+	{
+		uint32 H = A * 0x9E3779B1u ^ (B + 0x7F4A7C15u) * 0x85EBCA77u;
+		H ^= H >> 16; H *= 0x7FEB352Du; H ^= H >> 15; H *= 0x846CA68Bu; H ^= H >> 16;
+		return H;
+	}
+
+	/** A vehicle's livery: one per train for the engine and the coaches (a train in one company's colours), one per
+	 *  wagon for goods wagons and vans (mixed, the default colour about half of them). Drawing only. */
+	int32 LiveryOf(int32 Mesh, uint32 TrainId, int32 Index)
+	{
+		int32 N = 1;
+		LiveriesOf(Mesh, N);
+		if (N <= 1) { return 0; }
+		if (Mesh == Engine || Mesh == Tender || Mesh == Coach) { return int32(Mix(TrainId, Mesh == Coach ? 7u : 3u) % uint32(N)); }
+		const uint32 V = Mix(TrainId * 64u + uint32(Index), 11u) % 4u;
+		return V < 2u ? 0 : int32(V) - 1;
+	}
 }
 
 AWbTrains::AWbTrains()
@@ -30,17 +79,7 @@ AWbTrains::AWbTrains()
 void AWbTrains::Init(UWbGame* InGame)
 {
 	Game = InGame;
-	for (int32 k = 0; k < NumMeshes; ++k)
-	{
-		UInstancedStaticMeshComponent* C = NewObject<UInstancedStaticMeshComponent>(this);
-		C->SetupAttachment(RootComponent);
-		C->SetStaticMesh(WbStandIns::Mesh(Game, Names[k]));
-		C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-		C->SetCastShadow(true);
-		C->SetMobility(EComponentMobility::Movable);
-		C->RegisterComponent();
-		Kinds.Add(C);
-	}
+	Kinds.SetNum(NumMeshes * MaxLiveries);   // made when first drawn (Comp)
 	Puffs = NewObject<UInstancedStaticMeshComponent>(this);
 	Puffs->SetupAttachment(RootComponent);
 	Puffs->SetStaticMesh(Game->Assets().Mesh(TEXT("fx_steam_puff")));
@@ -130,68 +169,110 @@ void AWbTrains::Steam(float Dt, const TMap<uint32, FTransform>& Chimneys, const 
 	}
 }
 
+UInstancedStaticMeshComponent* AWbTrains::Comp(int32 Index)
+{
+	TObjectPtr<UInstancedStaticMeshComponent>& C = Kinds[Index];
+	if (C) { return C; }
+	const int32 Mesh = Index / MaxLiveries, Livery = Index % MaxLiveries;
+	C = NewObject<UInstancedStaticMeshComponent>(this);
+	C->SetupAttachment(RootComponent);
+	C->SetStaticMesh(WbStandIns::Mesh(Game, Names[Mesh]));
+	C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	C->SetCastShadow(true);
+	C->SetMobility(EComponentMobility::Movable);
+	int32 N = 1;
+	if (const FLivery* L = LiveriesOf(Mesh, N); L && Livery > 0 && Livery < N)
+	{
+		for (int32 k = 0; k < 2; ++k)
+		{
+			if (!L[Livery].Slot[k]) { continue; }
+			if (UMaterialInterface* M = Game->Assets().ArtMaterial(L[Livery].Mat[k])) { C->SetMaterialByName(L[Livery].Slot[k], M); }
+		}
+	}
+	C->RegisterComponent();
+	return C;
+}
+
 void AWbTrains::Draw(float Alpha)
 {
 	for (TArray<FTransform>& X : Xf) { X.Reset(); }
-	TMap<uint32, FVector> Prev = MoveTemp(Engines);
 	Engines.Reset();
 	const double Rail = AWbRail::RailTopUU();
 	TSet<uint32> Seen;
 	TMap<uint32, FTransform> Chimneys;
 	TMap<uint32, float> Speeds;
 	const float Dt = FMath::Clamp(float(FApp::GetDeltaTime()), 0.0f, 0.1f);
-	for (const wbg::Train& T : Game->Core().trains(Alpha))
+	// A vehicle driving into or out of a depot shows while any of it is outside, and while it is in the shed between
+	// its doorway and the back wall (seen through the doors, under the roof): it goes out of sight only when its middle
+	// is this far behind the tile's centre (metres along the exit; the shed's back wall is at -7.1 m).
+	const double HideM = FWbTune::Get().F(TEXT("depot.hide_m"), -2.8f);
+	const wbg::Core& Core = Game->Core();
+	for (const wbg::Train& T : Core.trains(Alpha))
 	{
 		Seen.Add(T.id);
+		FVector2D DepotC(0, 0), DepotOut(1, 0);
+		if (T.depot)
+		{
+			const wbg::DepotView Dv = Core.depot_view(T.depot);
+			DepotC = FVector2D(Dv.x + 0.5, Dv.y + 0.5);
+			DepotOut = FVector2D(FMath::Cos(FMath::DegreesToRadians(Dv.yaw_deg)), FMath::Sin(FMath::DegreesToRadians(Dv.yaw_deg)));
+		}
 		for (int32 i = 0; i < int32(T.vehicles.size()); ++i)
 		{
 			const wbg::Vehicle& V = T.vehicles[i];
-			if (V.in_depot) { continue; }   // behind the depot's doors
 			const FVector P = Wb::ToUE(V.x, V.y, V.z) + FVector(0, 0, Rail);
+			if (i == 0) { Engines.Add(T.id, P); }
+			if (V.in_depot)
+			{
+				const double Along = FVector2D::DotProduct(FVector2D(V.x, V.y) - DepotC, DepotOut) * (Wb::TileUU / Wb::CmPerM);
+				if (!T.depot || Along < HideM) { continue; }   // behind the depot's doors
+			}
 			const FTransform Body(FRotator(V.pitch_deg, Wb::YawFromMapDeg(V.yaw_deg), 0.0), P);
 			const int32 K = V.kind == wbg::VehicleKind::TankEngine ? Engine : V.kind == wbg::VehicleKind::OpenWagon ? Wagon : V.kind == wbg::VehicleKind::TenderEngine ? Tender
 				: V.kind == wbg::VehicleKind::CoveredVan ? Van : Coach;
-			Xf[K].Add(Body);
-			if (i == 0)
+			Xf[K * MaxLiveries + LiveryOf(K, T.id, i)].Add(Body);
+			if (K == Engine || K == Tender)
 			{
-				// The distance run, from the engine's movement (a jump, the turn round at a dead end, is not run).
-				Engines.Add(T.id, P);
-				// the chimney top of veh_tank_engine: 2.72 m ahead of the middle, 3.94 m above the rail top
-				Chimneys.Add(T.id, FTransform(FVector(272.0, 0.0, 392.0)) * Body);
+				// the chimney top: veh_tank_engine 2.72 m ahead of the middle, 3.92 m above the rail top; veh_tender_engine 3.0 m, 3.96 m
+				Chimneys.Add(T.id, FTransform(K == Engine ? FVector(272.0, 0.0, 392.0) : FVector(300.0, 0.0, 396.0)) * Body);
 				if (const FVector* Last = LastEngine.Find(T.id)) { Speeds.Add(T.id, Dt > 0.0f ? float((P - *Last).Size() / Dt) : 0.0f); }
 				LastEngine.Add(T.id, P);
-				if (const FVector* Was = Prev.Find(T.id))
-				{
-					const FVector D = P - *Was;
-					if (D.Size() < 400.0) { Odometer.FindOrAdd(T.id) += FVector::DotProduct(D, Body.GetRotation().GetForwardVector()); }
-				}
 			}
-			const double Run = Odometer.FindRef(T.id);
+			// The distance run, from the core (tiles, the same for every vehicle of the train): turns the wheels.
+			const double Run = double(V.travelled) * Wb::TileUU;
 			auto Wheels = [&](int32 Mesh, double RadiusCm, std::initializer_list<double> Axles)
 			{
 				const double Turn = FMath::RadiansToDegrees(Run / RadiusCm);
-				for (double Ax : Axles) { Xf[Mesh].Add(FTransform(FRotator(-Turn, 0.0, 0.0), FVector(Ax * 100.0, 0.0, RadiusCm)) * Body); }
+				for (double Ax : Axles) { Xf[Mesh * MaxLiveries].Add(FTransform(FRotator(-Turn, 0.0, 0.0), FVector(Ax * 100.0, 0.0, RadiusCm)) * Body); }
 			};
-			if (K == Engine)
+			auto Rods = [&](double MiddleAxleCm)
 			{
-				Wheels(WheelEngine, 65.0, { -1.55, 0.0, 1.55 });
 				const double T0 = Run / 65.0, R = 28.0, Rr = 65.0;
-				Xf[Rod].Add(FTransform(FRotator::ZeroRotator, FVector(R * FMath::Sin(HALF_PI + T0), -100.0, Rr + R * FMath::Cos(HALF_PI + T0))) * Body);
-				Xf[Rod].Add(FTransform(FRotator(0.0, 180.0, 0.0), FVector(R * FMath::Sin(T0), 100.0, Rr + R * FMath::Cos(T0))) * Body);
+				Xf[Rod * MaxLiveries].Add(FTransform(FRotator::ZeroRotator, FVector(MiddleAxleCm + R * FMath::Sin(HALF_PI + T0), -100.0, Rr + R * FMath::Cos(HALF_PI + T0))) * Body);
+				Xf[Rod * MaxLiveries].Add(FTransform(FRotator(0.0, 180.0, 0.0), FVector(MiddleAxleCm + R * FMath::Sin(T0), 100.0, Rr + R * FMath::Cos(T0))) * Body);
+			};
+			if (K == Engine) { Wheels(WheelEngine, 65.0, { -1.55, 0.0, 1.55 }); Rods(0.0); }
+			else if (K == Tender)
+			{
+				// veh_tender_engine's sidecar: coupled wheels at 2.25, 0.70, -0.85, tender wheels at -2.2, -3.25; its rods
+				// are the tank engine's moved forward to the middle coupled axle (0.70 m).
+				Wheels(WheelEngine, 65.0, { 2.25, 0.70, -0.85 });
+				Wheels(WheelSmall, 46.0, { -2.2, -3.25 });
+				Rods(70.0);
 			}
-			else if (K == Tender) { Wheels(WheelEngine, 65.0, { -2.4, -0.6, 1.2 }); }
 			else if (K == Wagon || K == Van) { Wheels(WheelSmall, 46.0, { -1.9, 1.9 }); }
 			else { Wheels(WheelCoach, 47.5, { -2.2, 2.2 }); }
 		}
 	}
-	for (auto It = Odometer.CreateIterator(); It; ++It) { if (!Seen.Contains(It.Key())) { It.RemoveCurrent(); } }
 	for (auto It = LastEngine.CreateIterator(); It; ++It) { if (!Seen.Contains(It.Key())) { It.RemoveCurrent(); } }
 	Steam(Dt, Chimneys, Speeds);
 	Drawn = 0;
-	for (int32 k = 0; k < NumMeshes; ++k)
+	for (int32 k = 0; k < NumMeshes * MaxLiveries; ++k)
 	{
-		UInstancedStaticMeshComponent* C = Kinds[k];
-		if (k <= Coach || k == Tender || k == Van) { Drawn += Xf[k].Num(); }
+		const int32 Mesh = k / MaxLiveries;
+		if (Mesh <= Coach || Mesh == Tender || Mesh == Van) { Drawn += Xf[k].Num(); }
+		if (!Kinds[k] && Xf[k].Num() == 0) { continue; }
+		UInstancedStaticMeshComponent* C = Comp(k);
 		if (C->GetInstanceCount() == Xf[k].Num())
 		{
 			if (Xf[k].Num() > 0) { C->BatchUpdateInstancesTransforms(0, Xf[k], true, true, true); }

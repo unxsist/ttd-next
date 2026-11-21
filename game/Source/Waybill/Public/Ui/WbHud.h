@@ -42,6 +42,8 @@ public:
 	/** A station's name sign's middle in device pixels (scripts: "xmouse sign:ID"). */
 	bool SignAt(uint32 Id, FVector2f& OutDevicePx) const { for (const FSign& S : SignRects) { if (S.Id == Id) { OutDevicePx = FVector2f(S.R.X + S.R.W * 0.5f, S.R.Y + S.R.H * 0.5f) * Scale; return true; } } return false; }
 	/** The price of a build rises from where it was built as small text and fades (as TTD shows a cost). World: Unreal units. */
+	/** The wheel over the interface: scrolls the train list when it is open. */
+	void Wheel(float Delta);
 	void AddFloat(const FString& Text, const FVector& World) { Floats.Add({ Text, World, 0.0f }); if (Floats.Num() > 12) { Floats.RemoveAt(0); } }
 
 private:
@@ -82,7 +84,11 @@ private:
 	float DockHeader(const FWbRect& R, FName Icon, const FString& Title, const FString& Sub, const FWbCol& SubInk);
 	float DockSection(float X, float Y, float Wd, const FString& Label, const FString& Right = FString());
 	bool DockRow(FName Id, const FWbRect& R, bool bSel, bool bMark);
-	void DockButtons(float X, float& Y, float Wd, const TArray<TTuple<FName, FName, FString, bool, FTip>>& Bs);
+	using FDockButton = TTuple<FName, FName, FString, bool, FTip>;
+	/** One row of buttons; Cols (from DockColumns) gives every button's width, so rows on top of each other line up. */
+	void DockButtons(float X, float& Y, float Wd, const TArray<FDockButton>& Bs, const TArray<float>* Cols = nullptr, bool bColIcons = false);
+	/** Shared column widths for rows of the same count, each column as wide as its longest label needs. */
+	TArray<float> DockColumns(float Wd, const TArray<TArray<FDockButton>>& Rows, bool& bOutIcons) const;
 	void DockTrain(const FWbRect& R, float& Y);
 	void DockDepot(const FWbRect& R, float& Y);
 	void DockStation(const FWbRect& R, float& Y);
@@ -92,6 +98,7 @@ private:
 	TArray<FSign> SignRects;
 	uint32 SignHover = 0;
 	float DockScroll = 0.0f;
+	int32 ListScroll = 0;          // the train list: the first row shown
 	struct FFloat { FString Text; FVector World; float Age = 0.0f; };
 	TArray<FFloat> Floats;
 	void FloatTexts(float Dt);

@@ -12,18 +12,14 @@ namespace
 
 	const FColor Paving(176, 168, 152), EdgeLine(228, 220, 196), Brick(140, 84, 62), Slate(70, 74, 82), Timber(96, 72, 52), Black(24, 24, 26), Iron(60, 64, 70);
 
-	/** One side's platform along a tile (Blender axes, metres): from the track's edge outwards, top 1.0 m above the formation. */
-	void Platform(FWbKit& K, float Side, bool bEnd)
+	/** A half slab of the platform (Blender axes, metres): x 0..8 m, from 1.75 m off the track to the tile's edge, top
+	 *  0.95 m above the formation, on the left (Side +1) or right (-1); an end slab ramps down from x 5.3 m. */
+	void HalfSlab(FWbKit& K, float Side, bool bEnd)
 	{
-		const float L = bEnd ? 14.0f : 16.0f, X0 = -8.0f;
-		const float Cx = X0 + L * 0.5f;
-		K.Box(FVector3f(Cx, Side * 4.45f, 0.5f), FVector3f(L, 4.3f, 1.0f), Paving);
-		K.Box(FVector3f(Cx, Side * 2.45f, 1.01f), FVector3f(L, 0.3f, 0.02f), EdgeLine);
-		if (bEnd) { K.Box(FVector3f(X0 + L + 1.0f, Side * 4.45f, 0.25f), FVector3f(2.0f, 4.3f, 0.5f), Paving); }   // the ramp down at the end
-		// a lamp and a bench per tile
-		K.Box(FVector3f(Cx - 3.0f, Side * 5.9f, 2.4f), FVector3f(0.14f, 0.14f, 2.8f), Iron);
-		K.Box(FVector3f(Cx - 3.0f, Side * 5.9f, 3.85f), FVector3f(0.4f, 0.4f, 0.35f), FColor(230, 214, 160));
-		K.Box(FVector3f(Cx + 2.5f, Side * 5.6f, 1.25f), FVector3f(1.8f, 0.5f, 0.5f), Timber);
+		const float L = bEnd ? 5.3f : 8.0f;
+		K.Box(FVector3f(L * 0.5f, Side * 4.875f, 0.325f), FVector3f(L, 6.25f, 1.25f), Paving);
+		K.Box(FVector3f(L * 0.5f, Side * 1.9f, 0.96f), FVector3f(L, 0.3f, 0.02f), EdgeLine);
+		if (bEnd) { K.Box(FVector3f(6.65f, Side * 4.875f, 0.1f), FVector3f(2.7f, 6.25f, 0.4f), Paving); }
 	}
 }
 
@@ -35,29 +31,20 @@ UStaticMesh* WbStandIns::Mesh(UWbGame* Game, FName Name)
 	if (const TStrongObjectPtr<UStaticMesh>* Found = GMine.Find(Name)) { return Found->Get(); }
 	const FString N = Name.ToString().ToLower();
 	FWbKit K;
-	if (N == TEXT("station_platform") || N == TEXT("station_platform_end"))
+	if (N.StartsWith(TEXT("st_plat_")))
 	{
-		const bool bEnd = N.EndsWith(TEXT("_end"));
-		Platform(K, -1.0f, bEnd);
-		Platform(K, 1.0f, bEnd);
+		HalfSlab(K, N.EndsWith(TEXT("_l")) ? 1.0f : -1.0f, N.StartsWith(TEXT("st_plat_end")));
 	}
-	else if (N == TEXT("station_canopy"))
+	else if (N == TEXT("st_building_l") || N == TEXT("st_building_r"))
 	{
-		for (float S : { -1.0f, 1.0f })
-		{
-			for (float X : { -5.0f, 0.0f, 5.0f }) { K.Box(FVector3f(X, S * 5.2f, 2.6f), FVector3f(0.18f, 0.18f, 3.2f), Iron); }
-			K.Box(FVector3f(0, S * 4.6f, 4.3f), FVector3f(15.6f, 3.6f, 0.2f), FColor(92, 86, 80));
-		}
+		// stands on the outer part of the slab (y 3.6 .. 8 m), its long side along the track
+		const float S = N.EndsWith(TEXT("_l")) ? 1.0f : -1.0f;
+		K.Box(FVector3f(0, S * 5.8f, 3.15f), FVector3f(12.0f, 3.4f, 4.4f), Brick);
+		K.Box(FVector3f(0, S * 5.8f, 5.55f), FVector3f(12.6f, 3.9f, 0.4f), Slate);
+		K.Box(FVector3f(0, S * 5.8f, 6.15f), FVector3f(11.6f, 2.2f, 0.9f), Slate);
+		for (float X : { -3.0f, 0.0f, 3.0f }) { K.Box(FVector3f(X, S * 4.08f, 2.6f), FVector3f(1.2f, 0.05f, 1.8f), FColor(48, 54, 60)); }
 	}
-	else if (N == TEXT("station_building"))
-	{
-		// stands on the platform beside the track (+Y side), its long side along the track
-		K.Box(FVector3f(0, 5.0f, 3.2f), FVector3f(10.0f, 3.4f, 4.4f), Brick);
-		K.Box(FVector3f(0, 5.0f, 5.6f), FVector3f(10.6f, 3.9f, 0.4f), Slate);
-		K.Box(FVector3f(0, 5.0f, 6.2f), FVector3f(9.6f, 2.2f, 0.9f), Slate);
-		K.Box(FVector3f(2.6f, 5.0f, 7.0f), FVector3f(0.6f, 0.6f, 1.2f), Brick);
-		for (float X : { -3.0f, 0.0f, 3.0f }) { K.Box(FVector3f(X, 3.28f, 2.6f), FVector3f(1.2f, 0.05f, 1.8f), FColor(48, 54, 60)); }
-	}
+	else if (N.StartsWith(TEXT("st_"))) { return nullptr; }   // furniture: drawn when the art is there
 	else if (N == TEXT("depot_shed"))
 	{
 		// a one-track engine shed over the tile, open doors at +X; its track comes from the rail
@@ -85,7 +72,7 @@ UStaticMesh* WbStandIns::Mesh(UWbGame* Game, FName Name)
 		K.Prism(FVector3f(-1.4f, 0, 2.75f), 0.32f, 0.5f, 8, Brass);
 		for (float X : { -3.85f, 3.85f }) { K.Box(FVector3f(X, 0, 0.85f), FVector3f(0.3f, 2.4f, 0.35f), FColor(130, 30, 26)); }
 	}
-	else if (N == TEXT("veh_wagon_van") || N == TEXT("veh_covered_van"))
+	else if (N == TEXT("veh_covered_van"))
 	{
 		const FColor Body(124, 112, 92), Roof(80, 80, 84);
 		K.Box(FVector3f(0, 0, 0.7f), FVector3f(7.0f, 2.2f, 0.4f), Black);

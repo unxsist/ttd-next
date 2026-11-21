@@ -25,7 +25,9 @@ RAMP_X = 5.3        # an end slab's ramp starts here and reaches the formation a
 # the station's palette (sRGB, roughness, metallic) and review textures; the Unreal side sets the same up from the glb
 C.PALETTE.update({
     "st_paving": ((0.66, 0.58, 0.46), 0.92, 0.0),
-    "st_coping": ((0.82, 0.79, 0.72), 0.88, 0.0),
+    "st_plat_body": ((0.47, 0.37, 0.33), 0.9, 0.0),
+    "st_glazing": ((0.27, 0.33, 0.37), 0.35, 0.0),
+    "st_coping": ((0.84, 0.81, 0.74), 0.88, 0.0),
     "st_edge_line": ((0.90, 0.89, 0.84), 0.8, 0.0),
     "st_brick": ((0.52, 0.30, 0.23), 0.9, 0.0),
     "st_brick_dark": ((0.36, 0.22, 0.18), 0.9, 0.0),
@@ -36,7 +38,7 @@ C.PALETTE.update({
     "st_paint_cream": ((0.87, 0.83, 0.72), 0.6, 0.0),
     "st_window": ((0.11, 0.13, 0.15), 0.2, 0.0),
     "st_rooflight": ((0.20, 0.23, 0.25), 0.55, 0.0),
-    "st_canopy_roof": ((0.76, 0.72, 0.62), 0.75, 0.0),
+    "st_canopy_roof": ((0.47, 0.49, 0.51), 0.6, 0.15),
     "st_iron": ((0.17, 0.18, 0.18), 0.6, 0.3),
     "st_wood": ((0.56, 0.41, 0.27), 0.8, 0.0),
     "st_hedge": ((0.26, 0.37, 0.15), 0.9, 0.0),
@@ -46,12 +48,16 @@ C.PALETTE.update({
     "st_gold": ((0.74, 0.58, 0.30), 0.4, 0.8),
     "st_flower": ((0.72, 0.24, 0.26), 0.8, 0.0),
     "st_flower_w": ((0.92, 0.88, 0.70), 0.8, 0.0),
+    "st_flower_y": ((0.86, 0.70, 0.24), 0.8, 0.0),
+    "st_flower_b": ((0.42, 0.40, 0.66), 0.8, 0.0),
+    "st_soil": ((0.25, 0.19, 0.14), 0.95, 0.0),
+    "st_poster": ((0.90, 0.87, 0.78), 0.7, 0.0),
     "st_floor_dark": ((0.16, 0.15, 0.14), 0.95, 0.0),
     "dp_yard": ((0.40, 0.37, 0.33), 0.95, 0.0),
     "dp_door": ((0.42, 0.20, 0.15), 0.7, 0.0),
     "vh_coal": ((0.09, 0.09, 0.095), 0.7, 0.0),
 })
-C.REVIEW_TEX.update({"st_paving": ("tex_paving", 4.0, 0.7), "st_brick": ("tex_brick", 2.0), "st_brick_dark": ("tex_brick", 2.0),
+C.REVIEW_TEX.update({"st_plat_body": ("tex_plat_pavior", 4.0, 1.0), "st_paving": ("tex_paving", 4.0, 0.7), "st_brick": ("tex_brick", 2.0), "st_brick_dark": ("tex_brick", 2.0),
                      "st_slate": ("tex_slate", 2.0), "dp_yard": ("tex_ballast", 2.0, 0.6)})
 
 
@@ -139,10 +145,22 @@ def slab(end=False):
         return P + (0.04 - P) * (x - RAMP_X) / (8.0 - RAMP_X)
 
     xs = [0.0, 8.0] if not end else [0.0, RAMP_X, 8.0]
-    yc = Y0 + 0.50       # inner edge of the paving (the coping's back)
-    # paving: one strip per x span (the ramp sloped)
+    yc = Y0 + 0.50       # inner edge of the edge band (the coping's back)
+    yb = Y0 + 1.50       # the edge band of light flags ends here; the body of the platform from here to y = 8
+    # the body: a darker, warmer, finer surface (one strip per x span, the ramp sloped)
     for xa, xb in zip(xs[:-1], xs[1:]):
-        quad(g, (xa, yc, top(xa)), (xb, yc, top(xb)), (xb, 8.0, top(xb)), (xa, 8.0, top(xa)), "st_paving")
+        quad(g, (xa, yb, top(xa)), (xb, yb, top(xb)), (xb, 8.0, top(xb)), (xa, 8.0, top(xa)), "st_plat_body")
+    # the edge band: light stone flags 0.8 m along, each its own tone, on a darker joint bed 1 cm lower
+    for xa, xb in zip(xs[:-1], xs[1:]):
+        quad(g, (xa, yc, top(xa) - 0.012), (xb, yc, top(xb) - 0.012), (xb, yb, top(xb) - 0.012), (xa, yb, top(xa) - 0.012), "st_coping", col=(0.55, 0.53, 0.5))
+    cuts = sorted(set([0.8 * k for k in range(11)] + ([RAMP_X] if end else [])))
+    for k, (xa, xb) in enumerate(zip(cuts[:-1], cuts[1:])):
+        t = tone(rng, 0.9, 1.06)
+        ga, gb = xa + 0.006, xb - 0.006
+        quad(g, (ga, yc + 0.006, top(ga)), (gb, yc + 0.006, top(gb)), (gb, yb - 0.006, top(gb)), (ga, yb - 0.006, top(ga)), "st_coping", col=t)
+    # a dressed kerb between the band and the body
+    for xa, xb in zip(xs[:-1], xs[1:]):
+        quad(g, (xa, yb - 0.02, top(xa) + 0.01), (xb, yb - 0.02, top(xb) + 0.01), (xb, yb + 0.1, top(xb) + 0.01), (xa, yb + 0.1, top(xa) + 0.01), "st_dressing")
     # the face wall to the track (brick), the outer wall at y = 8 (brick, shows when no row beside it or a lower one)
     fy = Y0 + 0.05
     for xa, xb in zip(xs[:-1], xs[1:]):
@@ -168,12 +186,10 @@ def slab(end=False):
         # the white edge line painted along the nose's top
         lz_a, lz_b = za + 0.003, zb + 0.003
         quad(g, (xa, Y0 + 0.03, lz_a), (xb, Y0 + 0.03, lz_b), (xb, Y0 + 0.24, lz_b), (xa, Y0 + 0.24, lz_a), "st_edge_line")
-    # two drainage gratings by the outer edge (fine detail for a close look)
-    g.box((1.5, 7.6, P + 0.006), (0.45, 0.3, 0.012), "st_iron", col=(0.55, 0.55, 0.55))
     if end:
         # the ramp's foot: a low end face and a nosing
         quad(g, (8.0, 8.0, top(8.0)), (8.0, fy, top(8.0) - 0.01), (8.0, fy, FACE_BOT), (8.0, 8.0, FACE_BOT), "st_brick")
-        g.box((7.93, (yc + 8.0) / 2, 0.02), (0.14, 8.0 - yc, 0.06), "st_coping")
+        g.box((7.93, (yc + 8.0) / 2, 0.025), (0.14, 8.0 - yc, 0.06), "st_coping")
     return g
 
 
@@ -237,56 +253,60 @@ def fence(end=False):
 # ------------------------------------------------------------------ the canopy
 
 def canopy():
-    """An umbrella canopy over a half slab: one line of fluted iron columns at y = 5.0, a ridged roof with ribs from
-    y 2.4 to 7.6, fretted valances along both eaves and on the gables. x 0..8 (columns at x = 4)."""
+    """An umbrella canopy over a half slab, from the edge band to the tile's edge (y 2.6 .. 8), so the canopies of two
+    rows beside each other meet over an island as one covered spine: a line of dark green fluted iron columns at
+    y = 5.3 (x = 4) with cast brackets, a zinc-grey ridged roof with standing seams and a glazed strip along the ridge,
+    cut valances along both eaves and gable boards at x = 0 and 8 (hidden where two canopies meet). x 0..8."""
     g = C.Geo()
-    yc, ye0, ye1 = 5.0, 2.8, 7.2
-    ze, zr = P + 3.25, P + 3.85        # eaves, ridge
-    G, CR, R = "st_paint_green", "st_paint_cream", "st_canopy_roof"
+    yc, ye0, ye1 = 5.3, 2.6, 8.0
+    ze, zr = P + 3.3, P + 4.05          # eaves, ridge
+    G, CR, R, GL = "st_paint_green", "st_paint_cream", "st_canopy_roof", "st_glazing"
+    half = yc - ye0
+    zat = lambda d: zr - (zr - ze) * d / half          # the roof's height at a distance d from the ridge
     # column with base and capital
-    for x in (4.0,):
-        g.lathe([(0.2, P), (0.2, P + 0.12), (0.14, P + 0.18), (0.1, P + 0.35), (0.075, P + 0.5), (0.075, ze - 0.55), (0.1, ze - 0.45),
-                 (0.16, ze - 0.38), (0.13, ze - 0.3), (0.13, ze - 0.12)], G, axis="z", center=(x, yc, 0), n=12, cap0=False, cap1=True)
-        # brackets: curved struts as a few straight bars, both sides
-        for s in (-1, 1):
-            pts = [(x, yc, ze - 0.4), (x, yc + s * 0.5, ze - 0.3), (x, yc + s * 1.0, ze - 0.12), (x, yc + s * 1.4, ze + 0.1)]
-            for a, b in zip(pts[:-1], pts[1:]):
-                bar(g, a, b, 0.05, 0.06, G)
-            bar(g, (x, yc, ze - 0.36), (x, yc + s * 1.4, ze - 0.12), 0.035, 0.035, G)
-            # the lower struts along the track direction
-        for s in (-1, 1):
-            bar(g, (x, yc, ze - 0.42), (x + s * 1.2, yc, ze - 0.02), 0.04, 0.05, G)
-    # longitudinal beams: under the ridge and under each eave purlin
+    x = 4.0
+    g.lathe([(0.2, P), (0.2, P + 0.12), (0.14, P + 0.18), (0.1, P + 0.35), (0.075, P + 0.5), (0.075, ze - 0.55), (0.1, ze - 0.45),
+             (0.16, ze - 0.38), (0.13, ze - 0.3), (0.13, ze - 0.12)], G, axis="z", center=(x, yc, 0), n=12, cap0=False, cap1=True)
+    for s in (-1, 1):                     # brackets across, out to the purlins
+        pts = [(x, yc, ze - 0.4), (x, yc + s * 0.55, ze - 0.28), (x, yc + s * 1.1, ze - 0.06), (x, yc + s * 1.6, zat(1.6) - 0.16)]
+        for p0, p1 in zip(pts[:-1], pts[1:]):
+            bar(g, p0, p1, 0.05, 0.06, G)
+        bar(g, (x, yc, ze - 0.36), (x, yc + s * 1.6, zat(1.6) - 0.2), 0.035, 0.035, G)
+        bar(g, (x, yc, ze - 0.42), (x + s * 1.3, yc, ze - 0.02), 0.04, 0.05, G)      # along the line
+    # beams: under the ridge and two purlins
     g.box((4.0, yc, ze - 0.06), (8.0, 0.14, 0.18), G)
-    for y in (yc - 1.4, yc + 1.4):
-        g.box((4.0, y, ze + (zr - ze) * (1 - 1.4 / (yc - ye0)) - 0.12), (8.0, 0.08, 0.12), G)
-    # the roof: two slopes, 6 cm thick, with standing ribs every 0.5 m
+    for y in (yc - 1.6, yc + 1.6):
+        g.box((4.0, y, zat(1.6) - 0.14), (8.0, 0.08, 0.12), G)
+    # the roof: on each slope a glazed strip by the ridge (0.9 m) and zinc down to the eave; 6 cm thick
     th = 0.06
+    dg = 0.9
     for s, ye in ((-1, ye0), (1, ye1)):
-        a, b = (0.0, ye, ze), (8.0, ye, ze)
-        c, d = (8.0, yc, zr), (0.0, yc, zr)
-        pts = [a, b, c, d] if s < 0 else [b, a, d, c]
-        g.poly(pts, R)
-        lo = [(p[0], p[1], p[2] - th) for p in pts]
-        g.poly(lo[::-1], R, col=(0.8, 0.8, 0.8))
-        # eave edge
+        yg = yc + s * dg
+        for (y_a, z_a), (y_b, z_b), slot in (((ye, ze), (yg, zat(dg)), R), ((yg, zat(dg)), (yc, zr), GL)):
+            pts = [(0.0, y_a, z_a), (8.0, y_a, z_a), (8.0, y_b, z_b), (0.0, y_b, z_b)]
+            pts = pts if s < 0 else [pts[1], pts[0], pts[3], pts[2]]
+            g.poly(pts, slot)
+            g.poly([(p[0], p[1], p[2] - th) for p in pts][::-1], R, col=(0.7, 0.7, 0.7))
         g.poly([(0.0, ye, ze - th), (8.0, ye, ze - th), (8.0, ye, ze), (0.0, ye, ze)][::(-1 if s > 0 else 1)], R)
-        for k in range(16):
-            x = 0.25 + 0.5 * k
-            p0 = np.array([x, ye, ze + 0.02])
-            p1 = np.array([x, yc, zr + 0.02])
-            bar(g, p0, p1, 0.05, 0.08, R, col=(0.66, 0.66, 0.66))
-    # ridge cap
-    g.box((4.0, yc, zr + 0.035), (8.0, 0.14, 0.07), G)
-    # valances along both eaves, and the gable boards (at x = 0 and 8: hidden where two canopies meet)
-    zigzag_strip(g, 0.0, 8.0, ye0 - 0.015, ze + 0.02, 0.36, 0.16, CR, facing=-1)
-    zigzag_strip(g, 0.0, 8.0, ye1 + 0.015, ze + 0.02, 0.36, 0.16, CR, facing=1)
+        for k in range(16):               # standing seams on the zinc
+            xx = 0.25 + 0.5 * k
+            bar(g, (xx, ye, ze + 0.015), (xx, yg, zat(dg) + 0.015), 0.035, 0.05, R, col=(0.72, 0.72, 0.72))
+        for k in range(14):               # glazing bars
+            xx = (k + 0.5) * 8.0 / 14
+            bar(g, (xx, yg, zat(dg) + 0.02), (xx, yc, zr + 0.02), 0.03, 0.04, G)
+        bar(g, (0.0, yg, zat(dg) + 0.02), (8.0, yg, zat(dg) + 0.02), 0.06, 0.05, G)      # the glazing's lower frame
+    g.box((4.0, yc, zr + 0.04), (8.0, 0.16, 0.08), G)                                  # ridge cap
+    # cut valances along both eaves, a gutter behind each; gable boards at x = 0 and 8
+    zigzag_strip(g, 0.0, 8.0, ye0 - 0.015, ze + 0.02, 0.38, 0.16, CR, facing=-1)
+    zigzag_strip(g, 0.0, 8.0, ye1 - 0.015, ze + 0.02, 0.38, 0.16, CR, facing=1)
+    for ye, s in ((ye0, -1), (ye1, 1)):
+        g.box((4.0, ye - s * 0.1, ze - 0.02), (8.0, 0.12, 0.1), G)
     for x, s in ((0.0, -1), (8.0, 1)):
         tri = [(x, ye0, ze - th), (x, ye1, ze - th), (x, yc, zr)]
         if s < 0:
             tri = tri[::-1]
         g.poly(tri, CR)
-        g.poly([(x, ye0, ze - th), (x, ye1, ze - th), (x, ye1, ze - 0.34), (x, ye0, ze - 0.34)][::(-1 if s > 0 else 1)], CR)
+        g.poly([(x, ye0, ze - th), (x, ye1, ze - th), (x, ye1, ze - 0.36), (x, ye0, ze - 0.36)][::(-1 if s > 0 else 1)], CR)
     return g
 
 
@@ -367,6 +387,234 @@ def board():
         g.box((bx, by - 0.03, zz), (w + 0.02, 0.03, frame), G)
     for xx in (bx - w / 2 + frame / 2, bx + w / 2 - frame / 2):
         g.box((xx, by - 0.03, z0 + h / 2), (frame, 0.03, h), G)
+    return g
+
+
+# ------------------------------------------------------------------ the middle of the platform (round 2)
+# Each stands on a half slab inside x 0.3 .. 3.6, y 3.3 .. 6.9 (clear of the canopy column at (4, 5.3), the lamp at
+# (4.9, 6.2), the nameboard at y 7.4 and the fence): the game puts at most one of st_bench / st_mid_* on a half.
+
+def blob(g, c, r, h, slot, n=7, col=(1, 1, 1), rng=None):
+    """A small rounded clump (a shrub, a flower head, a sack): a squashed lathe."""
+    k = 1.0 if rng is None else float(rng.uniform(0.85, 1.15))
+    prof = [(0.0, c[2]), (r * 0.8 * k, c[2] + h * 0.08), (r * k, c[2] + h * 0.45), (r * 0.7 * k, c[2] + h * 0.85), (0.0, c[2] + h)]
+    g.lathe(prof, slot, axis="z", center=(c[0], c[1], 0), n=n, cap0=False, cap1=False, col=col)
+
+
+def mid_flowers():
+    """A raised flower bed in a dressed stone kerb, edged with clipped box, planted with clumps in four colours."""
+    g = C.Geo()
+    rng = np.random.default_rng(41)
+    x0, x1, y0, y1 = 0.45, 3.45, 4.6, 6.2
+    walls_box(g, x0, x1, y0, y1, P, P + 0.28, "st_dressing")
+    g.poly([(x0, y0, P + 0.28), (x1, y0, P + 0.28), (x1, y1, P + 0.28), (x0, y1, P + 0.28)], "st_dressing", col=(0.9, 0.9, 0.9))
+    g.poly([(x0 + 0.1, y0 + 0.1, P + 0.3), (x1 - 0.1, y0 + 0.1, P + 0.3), (x1 - 0.1, y1 - 0.1, P + 0.3), (x0 + 0.1, y1 - 0.1, P + 0.3)], "st_soil")
+    for xa, xb, ya, yb in ((x0 + 0.12, x1 - 0.12, y0 + 0.12, y0 + 0.3), (x0 + 0.12, x1 - 0.12, y1 - 0.3, y1 - 0.12)):
+        g.box(((xa + xb) / 2, (ya + yb) / 2, P + 0.42), (xb - xa, yb - ya, 0.24), "st_hedge")
+    slots = ["st_flower", "st_flower_w", "st_flower_y", "st_flower_b"]
+    for i in range(7):
+        for j in range(3):
+            x = x0 + 0.38 + i * 0.37 + float(rng.uniform(-0.06, 0.06))
+            y = y0 + 0.5 + j * 0.3 + float(rng.uniform(-0.05, 0.05))
+            slot = slots[(i + 2 * j + int(rng.integers(0, 2))) % 4] if j != 1 else slots[(i // 2) % 2]
+            blob(g, (x, y, P + 0.3), 0.15, 0.3, "st_hedge" if (i + j) % 3 == 0 else slot, rng=rng)
+    blob(g, (1.95, 5.4, P + 0.3), 0.32, 1.1, "st_hedge", n=9)            # a clipped cone in the middle
+    return g
+
+
+def mid_shelter():
+    """A small timber waiting shelter, open to the track: green framing, panelled lower walls, glazed upper walls,
+    a zinc roof with a valance, a bench inside."""
+    g = C.Geo()
+    G, CR = "st_paint_green", "st_paint_cream"
+    x0, x1, y0, y1 = 0.5, 3.5, 5.0, 6.8
+    zt = P + 2.45
+    # back and ends: lower panels, glazed upper part between posts
+    for (a, b) in (((x0, y1), (x1, y1)), ((x0, y0), (x0, y1)), ((x1, y1), (x1, y0))):
+        ax, ay = a
+        bx, by = b
+        dx, dy = bx - ax, by - ay
+        ln = math.hypot(dx, dy)
+        nx, ny = dy / ln, -dx / ln
+        # outward normal: back faces +y, ends face -x / +x
+        out = (nx, ny) if (nx * ((ax + bx) / 2 - 2.0) + ny * ((ay + by) / 2 - 5.9)) > 0 else (-nx, -ny)
+        def face(z0, z1, slot, inset=0.0, col=(1, 1, 1)):
+            o = (out[0] * inset, out[1] * inset)
+            pts = [(ax + o[0], ay + o[1], z0), (bx + o[0], by + o[1], z0), (bx + o[0], by + o[1], z1), (ax + o[0], ay + o[1], z1)]
+            n = np.cross(np.subtract(pts[1], pts[0]), np.subtract(pts[3], pts[0]))
+            if n[0] * out[0] + n[1] * out[1] < 0:
+                pts = pts[::-1]
+            g.poly(pts, slot, col=col)
+            g.poly(pts[::-1], slot, col=(0.6, 0.6, 0.6))
+        face(P, P + 1.0, G)
+        face(P + 1.0, zt - 0.15, "st_window")
+        face(zt - 0.15, zt, G)
+        g.box(((ax + bx) / 2 + out[0] * 0.03, (ay + by) / 2 + out[1] * 0.03, P + 1.02), (abs(dx) + 0.06, abs(dy) + 0.06, 0.06), CR)
+        n = max(1, int(ln / 0.6))
+        for k in range(1, n):
+            t = k / n
+            g.box((ax + dx * t + out[0] * 0.02, ay + dy * t + out[1] * 0.02, (P + 1.0 + zt) / 2), (0.04 if dx else 0.04, 0.04, zt - P - 1.0), CR)
+    for (x, y) in ((x0, y0), (x1, y0), (x0, y1), (x1, y1)):
+        g.box((x, y, (P + zt) / 2), (0.1, 0.1, zt - P), G)
+    # roof: a shallow zinc lean-to falling to the front, a valance along the front
+    q = [(x0 - 0.2, y0 - 0.35, zt + 0.05), (x1 + 0.2, y0 - 0.35, zt + 0.05), (x1 + 0.2, y1 + 0.1, zt + 0.45), (x0 - 0.2, y1 + 0.1, zt + 0.45)]
+    g.poly(q, "st_canopy_roof")
+    g.poly([(p[0], p[1], p[2] - 0.05) for p in q][::-1], "st_canopy_roof", col=(0.6, 0.6, 0.6))
+    for k in range(9):
+        xx = x0 - 0.1 + k * (x1 - x0 + 0.2) / 8
+        bar(g, (xx, y0 - 0.35, zt + 0.07), (xx, y1 + 0.1, zt + 0.47), 0.03, 0.04, "st_canopy_roof", col=(0.75, 0.75, 0.75))
+    zigzag_strip(g, x0 - 0.2, x1 + 0.2, y0 - 0.36, zt + 0.06, 0.22, 0.12, CR, facing=-1)
+    # the bench inside along the back
+    for k in range(3):
+        g.box(((x0 + x1) / 2, y1 - 0.45 + k * 0.11, P + 0.46), (x1 - x0 - 0.2, 0.09, 0.035), "st_wood")
+    g.box(((x0 + x1) / 2, y1 - 0.1, P + 0.75), (x1 - x0 - 0.2, 0.03, 0.4), "st_wood")
+    for x in (x0 + 0.3, (x0 + x1) / 2, x1 - 0.3):
+        g.box((x, y1 - 0.34, P + 0.22), (0.05, 0.4, 0.44), "st_iron")
+    return g
+
+
+def crate(g, c, size, rng, slot="st_wood"):
+    t = tone(rng, 0.8, 1.1)
+    g.box((c[0], c[1], c[2] + size[2] / 2), size, slot, col=t)
+    for dz in (0.2, 0.8):          # battens round it
+        g.box((c[0], c[1], c[2] + size[2] * dz), (size[0] + 0.02, size[1] + 0.02, 0.05), slot, col=(t[0] * 0.75,) * 3)
+
+
+def barrel(g, c, rng, h=0.85, r=0.3):
+    t = tone(rng, 0.85, 1.05)
+    g.lathe([(0.0, c[2]), (r * 0.85, c[2]), (r, c[2] + h * 0.5), (r * 0.85, c[2] + h), (0.0, c[2] + h)], "st_wood", axis="z", center=(c[0], c[1], 0), n=12, cap0=False, cap1=False, col=t)
+    for zz in (0.12, 0.88):
+        rr = r * (0.85 + 0.15 * (1 - abs(zz - 0.5) * 2) ) + 0.008
+        g.lathe([(rr, c[2] + h * zz - 0.03), (rr, c[2] + h * zz + 0.03)], "st_iron", axis="z", center=(c[0], c[1], 0), n=12, cap0=False, cap1=False)
+
+
+def churn(g, c):
+    g.lathe([(0.0, c[2]), (0.17, c[2]), (0.17, c[2] + 0.5), (0.1, c[2] + 0.62), (0.1, c[2] + 0.72), (0.12, c[2] + 0.74), (0.0, c[2] + 0.76)], "st_dressing", axis="z",
+            center=(c[0], c[1], 0), n=12, cap0=False, cap1=False, col=(0.95, 0.95, 0.97))
+
+
+def mid_goods():
+    """Goods waiting for a train: stacked crates, barrels, a row of milk churns, sacks on a pallet."""
+    g = C.Geo()
+    rng = np.random.default_rng(53)
+    crate(g, (0.9, 6.2, P), (0.9, 0.7, 0.6), rng)
+    crate(g, (1.75, 6.25, P), (0.7, 0.6, 0.55), rng)
+    crate(g, (1.2, 6.2, P + 0.6), (0.7, 0.6, 0.5), rng)
+    crate(g, (0.95, 5.45, P), (0.6, 0.6, 0.45), rng)
+    for x, y in ((2.6, 6.3), (3.2, 6.25), (2.9, 5.75)):
+        barrel(g, (x, y, P), rng)
+    for k in range(5):
+        churn(g, (1.0 + k * 0.38, 4.25 + (k % 2) * 0.05, P))
+    g.box((2.9, 4.6, P + 0.06), (1.0, 0.8, 0.12), "st_wood", col=(0.7, 0.7, 0.7))
+    for i in range(3):
+        for j in range(2):
+            blob(g, (2.6 + i * 0.3, 4.4 + j * 0.4, P + 0.12), 0.17, 0.3, "st_poster", n=6, col=(0.95, 0.9, 0.78), rng=rng)
+    return g
+
+
+def mid_luggage():
+    """Luggage on the platform: two barrows with trunks, cases and hampers, a sack truck."""
+    g = C.Geo()
+    rng = np.random.default_rng(61)
+    W, I = "st_wood", "st_iron"
+    for ox, oy, rot in ((1.3, 4.3, 0.0), (2.3, 6.0, 0.25)):
+        h = C.Geo()
+        h.box((0, 0, P + 0.42), (1.45, 0.62, 0.05), W, col=tone(rng))
+        for s in (-1, 1):
+            h.box((0, s * 0.3, P + 0.36), (1.45, 0.04, 0.08), I)
+            h.cylinder((-0.3, s * 0.34, P + 0.3), (-0.3, s * 0.38, P + 0.3), 0.3, I, n=12)
+            h.cylinder((0.55, s * 0.3, P + 0.13), (0.55, s * 0.34, P + 0.13), 0.13, I, n=10)
+            bar(h, (0.72, s * 0.27, P + 0.45), (1.25, s * 0.2, P + 0.95), 0.03, 0.03, I)
+        bar(h, (1.25, -0.22, P + 0.95), (1.25, 0.22, P + 0.95), 0.03, 0.03, W)
+        z = P + 0.445
+        for (dx, sx, sy, sz, slot, col) in ((-0.3, 0.7, 0.5, 0.38, "st_brick_dark", (1.0, 0.85, 0.7)), (0.35, 0.55, 0.45, 0.3, "st_paint_green", (1, 1, 1)),
+                                            (-0.25, 0.5, 0.35, 0.22, "st_wood", (0.55, 0.42, 0.32))):
+            h.box((dx, 0, z + sz / 2), (sx, sy, sz), slot, col=col)
+            h.box((dx, 0, z + sz + 0.01), (sx + 0.02, sy + 0.02, 0.02), I)
+            z = z + sz if dx < 0 else z
+        cs, sn = math.cos(rot), math.sin(rot)
+        g.extend(h, xf=lambda q, ox=ox, oy=oy, cs=cs, sn=sn: np.array([ox + q[0] * cs - q[1] * sn, oy + q[0] * sn + q[1] * cs, q[2]]))
+    # a hamper and a hat box on the slab, a sack truck leaning
+    g.box((3.1, 4.4, P + 0.2), (0.5, 0.4, 0.4), W, col=(1.0, 0.92, 0.7))
+    g.lathe([(0.0, P), (0.18, P), (0.18, P + 0.25), (0.0, P + 0.25)], "st_poster", axis="z", center=(3.2, 4.95, 0), n=10, cap0=False, cap1=False, col=(0.75, 0.6, 0.5))
+    bar(g, (0.55, 6.3, P + 0.1), (0.75, 6.4, P + 1.2), 0.04, 0.04, I)
+    bar(g, (0.55, 6.7, P + 0.1), (0.75, 6.8, P + 1.2), 0.04, 0.04, I)
+    g.cylinder((0.5, 6.25, P + 0.12), (0.5, 6.85, P + 0.12), 0.12, I, n=10)
+    return g
+
+
+def mid_posters():
+    """Two poster boards on posts facing the track, a bench between them and a weighing machine."""
+    g = C.Geo()
+    rng = np.random.default_rng(71)
+    G = "st_paint_green"
+    cols = [(0.62, 0.22, 0.2), (0.25, 0.35, 0.55), (0.75, 0.6, 0.3), (0.3, 0.45, 0.32), (0.85, 0.82, 0.7)]
+    for bx in (0.95, 3.0):
+        for dx in (-0.55, 0.55):
+            g.box((bx + dx, 6.75, P + 0.95), (0.07, 0.07, 1.9), G)
+        g.box((bx, 6.72, P + 1.35), (1.25, 0.05, 1.0), G)
+        for k in range(2):
+            c = cols[int(rng.integers(0, len(cols)))]
+            g.box((bx - 0.3 + k * 0.6, 6.69, P + 1.35), (0.52, 0.01, 0.86), "st_poster", col=c)
+            g.box((bx - 0.3 + k * 0.6, 6.685, P + 1.55), (0.4, 0.008, 0.18), "st_poster", col=(0.95, 0.93, 0.85))
+    for k in range(3):
+        g.box((1.98, 6.3 + k * 0.11, P + 0.46), (1.0, 0.09, 0.035), "st_wood", col=tone(rng))
+    for dx in (-0.4, 0.4):
+        g.box((1.98 + dx, 6.42, P + 0.22), (0.05, 0.4, 0.44), "st_iron")
+    # weighing machine
+    g.box((3.2, 5.6, P + 0.06), (0.6, 0.5, 0.12), "st_iron")
+    g.box((3.2, 5.8, P + 0.8), (0.22, 0.12, 1.4), "st_paint_cream", col=(0.8, 0.3, 0.25))
+    g.lathe([(0.0, 5.73), (0.2, 5.73)], "st_clock_face", axis="y", center=(3.2, 0, P + 1.35), n=14, cap0=False, cap1=False)
+    return g
+
+
+def mid_clock():
+    """A two-faced clock on a fluted cast-iron post in a round bed of flowers."""
+    g = C.Geo()
+    rng = np.random.default_rng(81)
+    cx, cy = 2.0, 5.1
+    G = "st_paint_green"
+    g.lathe([(0.0, P), (0.85, P), (0.9, P + 0.18), (0.0, P + 0.18)], "st_dressing", axis="z", center=(cx, cy, 0), n=16, cap0=False, cap1=False)
+    g.lathe([(0.0, P + 0.19), (0.78, P + 0.19)], "st_soil", axis="z", center=(cx, cy, 0), n=16, cap0=False, cap1=False)
+    for k in range(12):
+        a = 2 * math.pi * k / 12
+        slot = ["st_flower", "st_flower_w", "st_flower_y"][k % 3]
+        blob(g, (cx + 0.55 * math.cos(a), cy + 0.55 * math.sin(a), P + 0.18), 0.16, 0.28, slot, n=6, rng=rng)
+    g.lathe([(0.2, P + 0.18), (0.2, P + 0.4), (0.12, P + 0.5), (0.09, P + 0.6), (0.08, P + 2.2), (0.12, P + 2.3), (0.12, P + 2.35)], G, axis="z",
+            center=(cx, cy, 0), n=10, cap0=False)
+    zc = P + 2.75
+    g.box((cx, cy, zc), (0.22, 0.86, 0.86), G)
+    for s in (-1, 1):
+        x = cx + s * 0.112
+        prof = [(0.36, x), (0.0, x)] if s > 0 else [(0.0, x), (0.36, x)]
+        g.lathe(prof, "st_clock_face", axis="x", center=(0, cy, zc), n=20, cap0=False, cap1=False)
+        bar(g, (x + s * 0.01, cy, zc), (x + s * 0.01, cy, zc + 0.26), 0.02, 0.02, "st_iron")
+        bar(g, (x + s * 0.01, cy, zc), (x + s * 0.01, cy + 0.16, zc - 0.06), 0.02, 0.02, "st_iron")
+    g.lathe([(0.12, zc + 0.43), (0.12, zc + 0.5), (0.0, zc + 0.75)], G, axis="z", center=(cx, cy, 0), n=8, cap0=True)
+    return g
+
+
+def mid_water():
+    """A water column for the engines by the platform edge, its arm swung along the line, with a fire brazier
+    (for frosty nights) and a coal scuttle. Meant for halves near a platform end."""
+    g = C.Geo()
+    G = "st_paint_green"
+    wx, wy = 2.2, 2.95
+    g.lathe([(0.3, P), (0.3, P + 0.2), (0.2, P + 0.28), (0.16, P + 0.45), (0.13, P + 2.5), (0.18, P + 2.6), (0.18, P + 2.75)], G, axis="z", center=(wx, wy, 0), n=14, cap0=False)
+    g.box((wx, wy, P + 2.85), (0.3, 0.3, 0.2), G)
+    bar(g, (wx + 0.1, wy, P + 2.9), (wx - 1.9, wy, P + 2.9), 0.16, 0.16, G)
+    bar(g, (wx, wy, P + 3.0), (wx + 0.8, wy, P + 3.0), 0.09, 0.09, "st_iron")
+    g.lathe([(0.09, P + 1.7), (0.11, P + 2.0), (0.11, P + 2.9)], "st_iron", axis="z", center=(wx - 1.85, wy, 0), n=10, cap0=True)
+    g.box((wx + 0.45, wy, P + 0.45), (0.06, 0.06, 0.9), "st_iron")                 # the valve wheel post
+    g.lathe([(0.16, P + 0.9), (0.16, P + 0.94)], "st_iron", axis="z", center=(wx + 0.45, wy, 0), n=12, cap0=True, cap1=True)
+    # brazier on three legs and a scuttle
+    bx, by = 3.2, 3.9
+    for k in range(3):
+        a = 2 * math.pi * k / 3
+        bar(g, (bx + 0.2 * math.cos(a), by + 0.2 * math.sin(a), P), (bx + 0.1 * math.cos(a), by + 0.1 * math.sin(a), P + 0.55), 0.03, 0.03, "st_iron")
+    g.lathe([(0.12, P + 0.5), (0.2, P + 0.95)], "st_iron", axis="z", center=(bx, by, 0), n=10, cap0=True, cap1=False)
+    g.lathe([(0.0, P + 0.85), (0.17, P + 0.85), (0.1, P + 0.98), (0.0, P + 1.0)], "vh_coal", axis="z", center=(bx, by, 0), n=10, cap0=False, cap1=False)
+    g.box((2.75, 4.3, P + 0.15), (0.35, 0.25, 0.3), "st_iron")
     return g
 
 
@@ -946,6 +1194,13 @@ PARTS = {
     "st_bench": bench,
     "st_board": board,
     "st_building": building,
+    "st_mid_flowers": mid_flowers,
+    "st_mid_shelter": mid_shelter,
+    "st_mid_goods": mid_goods,
+    "st_mid_luggage": mid_luggage,
+    "st_mid_posters": mid_posters,
+    "st_mid_clock": mid_clock,
+    "st_mid_water": mid_water,
 }
 
 
@@ -1036,12 +1291,20 @@ def station_parts(tx0, ty0, rows, length, z=0.0):
                     if not neighbour:
                         parts.append((("st_fence_end_" if is_end else "st_fence_") + part_side, cx, cy, z, yaw))
                     hv = hsh(tx, ty, 1 if front else 0, 1 if tile_side == "hi" else 0)
-                    if not is_end and length >= 3 and not end_back and not end_front and (hsh(tx, ty) % 3) != 0:
+                    # canopies by the tile's column along the station, so every row is covered on the same tiles and
+                    # the canopies of neighbouring rows meet over an island as one spine
+                    if length >= 3 and not end_back and not end_front and (hsh(tx, 7) % 4) != 0:
                         parts.append(("st_canopy_" + part_side, cx, cy, z, yaw))
                     if hv % 2 == 0:
                         parts.append(("st_lamp_" + part_side, cx, cy, z, yaw))
-                    if hv % 5 == 1:
-                        parts.append(("st_bench_" + part_side, cx, cy, z, yaw))
+                    m = (hv >> 3) % 10
+                    if is_end:
+                        extra = "st_mid_water_" if m % 3 == 0 else ("st_bench_" if m % 3 == 1 else None)
+                    else:
+                        extra = ["st_bench_", "st_bench_", "st_mid_flowers_", "st_mid_shelter_", "st_mid_goods_", "st_mid_luggage_",
+                                 "st_mid_posters_", "st_mid_clock_", None, None][m]
+                    if extra:
+                        parts.append((extra + part_side, cx, cy, z, yaw))
                     if (r == 0 or r == rows - 1) and is_end and not neighbour:
                         parts.append(("st_board_" + part_side, cx, cy, z, yaw))
     return parts, lines

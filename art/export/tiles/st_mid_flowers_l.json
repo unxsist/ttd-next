@@ -1,0 +1,30 @@
+{
+ "id": "st_mid_flowers_l",
+ "glb": "tiles/st_mid_flowers_l.glb",
+ "tris": 1284,
+ "bounds_m": {
+  "min": [
+   0.45,
+   4.6,
+   0.95
+  ],
+  "max": [
+   3.45,
+   6.2,
+   2.35
+  ]
+ },
+ "slots": [
+  "st_dressing",
+  "st_soil",
+  "st_hedge",
+  "st_flower",
+  "st_flower_w",
+  "st_flower_b",
+  "st_flower_y"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "the tile's centre on the track formation; +X along the station; authored for the front half (x 0..8)",
+ "platform_top_m": 0.95,
+ "face_from_centre_m": 1.75
+}

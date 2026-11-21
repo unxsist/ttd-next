@@ -1,0 +1,31 @@
+{
+ "id": "st_mid_clock_l",
+ "glb": "tiles/st_mid_clock_l.glb",
+ "tris": 1010,
+ "bounds_m": {
+  "min": [
+   1.1,
+   4.2,
+   0.95
+  ],
+  "max": [
+   2.9,
+   6.0,
+   4.45
+  ]
+ },
+ "slots": [
+  "st_dressing",
+  "st_soil",
+  "st_flower",
+  "st_flower_w",
+  "st_flower_y",
+  "st_paint_green",
+  "st_clock_face",
+  "st_iron"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "the tile's centre on the track formation; +X along the station; authored for the front half (x 0..8)",
+ "platform_top_m": 0.95,
+ "face_from_centre_m": 1.75
+}

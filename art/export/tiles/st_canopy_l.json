@@ -1,22 +1,23 @@
 {
  "id": "st_canopy_l",
  "glb": "tiles/st_canopy_l.glb",
- "tris": 1420,
+ "tris": 1812,
  "bounds_m": {
   "min": [
    0.0,
-   2.77,
+   2.57,
    0.95
   ],
   "max": [
    8.0,
-   7.23,
-   4.87
+   8.0067,
+   5.08
   ]
  },
  "slots": [
   "st_paint_green",
   "st_canopy_roof",
+  "st_glazing",
   "st_paint_cream"
  ],
  "axes": "Blender: metres, +X along, +Y left, +Z up",

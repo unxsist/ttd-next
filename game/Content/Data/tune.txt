@@ -32,7 +32,7 @@ post.saturation = 1.06
 post.vignette = 0.12
 post.bloom = 0.12
 # the land's light softened over its facets (0 hard, 1 round)
-land.smooth = 0.7
+land.smooth = 0.85
 # steam from the chimney (drawing only)
 steam.rate_idle = 3
 steam.rate_run = 16

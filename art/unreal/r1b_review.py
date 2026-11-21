@@ -2,9 +2,10 @@
 C:\\ttd\\export\\tiles\\_r1b_layout.json) placed as static mesh actors on a grass ground, lit like the game's AWbSky with
 the values of game/Content/Data/tune.txt, and captured from the game camera (cam.fov 18, cam.tilt 38) at 3440 x 1440.
 
-Runs in the full editor (it must tick so shaders compile and the viewport renders):
+Runs in the full editor (it must tick so shaders compile and the viewport renders), started with -ExecCmds="py <this file>"
+(-ExecutePythonScript quits the editor as soon as the file has run):
   art/unreal/r1b_capture.sh      (uploads, takes the build PC's game slot, starts the editor with this script, fetches the stills)
-Writes C:/ttd/lab/<lab>/captures/<shot>_hr.png (the viewport's high-res screenshot) and <shot>_sc.png (a scene capture).
+Writes C:/ttd/lab/<lab>/captures/<shot>_hr.png (the viewport's high-res screenshot through the shot's camera).
 """
 import json
 import math
@@ -24,7 +25,11 @@ T = 1600.0
 # shots: name, target (tiles x, y in Blender's axes), tiles across, yaw of the view (degrees, Blender's game_camera sense)
 SHOTS = [("r1b_ue_station_3x5_12", (8.5, 2.5), 12, -30.0), ("r1b_ue_station_y_12", (15.0, -5.0), 12, -60.0),
          ("r1b_ue_depot_12", (-1.5, 4.0), 12, -30.0), ("r1b_ue_wide_30", (5.0, 2.0), 30, -30.0),
-         ("r1b_ue_station_back_12", (8.5, 2.5), 12, 150.0), ("r1b_ue_close_6", (8.5, 1.5), 6, -35.0)]
+         ("r1b_ue_station_back_12", (8.5, 2.5), 12, 150.0),
+         # closer than the game's closest zoom (12 tiles), to judge detail
+         ("r1b_ue_building_front_4", (8.5, 1.4), 4, 165.0), ("r1b_ue_depot_doors_4", (-2.2, 5.5), 4, 60.0),
+         ("r1b_ue_goods_train_3", (10.0, 2.5), 3, -40.0), ("r1b_ue_passenger_train_3", (14.5, -4.6), 3, -70.0)]
+Z0 = 500.0          # the review stands one level up: the land material paints shore sand near level 0
 
 
 def log(msg):
@@ -129,7 +134,7 @@ def build_level():
     pp.set_editor_property("settings", s)
     # ground: the land material on a big plane at the formation (the review layout is on flat land at level 0)
     plane = unreal.load_asset("/Engine/BasicShapes/Plane")
-    g = spawn(unreal.StaticMeshActor, (5.0 * T, 2.0 * T, -2.0))
+    g = spawn(unreal.StaticMeshActor, (5.0 * T, 2.0 * T, Z0 - 2.0))
     g.static_mesh_component.set_static_mesh(plane)
     g.set_actor_scale3d(unreal.Vector(64 * T / 100.0, 64 * T / 100.0, 1.0))
     land = unreal.load_asset("/Game/Tiles/Materials/MI_Land")
@@ -147,13 +152,13 @@ def build_level():
         if m is None:
             missing.add(name)
             continue
-        a = spawn(unreal.StaticMeshActor, (x * 100.0, -y * 100.0, z * 100.0), (0.0, 0.0, -math.degrees(yaw)))
+        a = spawn(unreal.StaticMeshActor, (x * 100.0, -y * 100.0, Z0 + z * 100.0), (0.0, 0.0, -math.degrees(yaw)))
         a.static_mesh_component.set_static_mesh(m)
         a.set_folder_path(folder)
     log(f"placed {len(lay['parts'])} parts; missing meshes: {sorted(missing)}")
     cams = []
     for name, (tx, ty), tiles, vyaw in SHOTS:
-        tgt = unreal.Vector(tx * T, -ty * T, 200.0)
+        tgt = unreal.Vector(tx * T, -ty * T, Z0 + 200.0)
         dist = (tiles * T * 0.5) / math.tan(math.radians(FOV / 2))
         # Blender's game_camera puts the camera at target + d * dist, d = (cos t sin y, -cos t cos y, sin t) in Blender axes
         tr, yr = math.radians(TILT), math.radians(vyaw)
@@ -170,22 +175,7 @@ def build_level():
     return cams
 
 
-STATE = {"t0": None, "cams": None, "i": 0, "phase": "wait", "next": 0.0, "rt": None, "busy": False}
-
-
-def scene_capture(name, cam):
-    world = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world()
-    if STATE["rt"] is None:
-        STATE["rt"] = unreal.RenderingLibrary.create_render_target2d(world, RES[0], RES[1], unreal.TextureRenderTargetFormat.RTF_RGBA8_SRGB)
-    sc = spawn(unreal.SceneCapture2D, cam.get_actor_location(), cam.get_actor_rotation())
-    c = sc.capture_component2d
-    c.set_editor_property("fov_angle", FOV)
-    c.set_editor_property("texture_target", STATE["rt"])
-    c.set_editor_property("capture_source", unreal.SceneCaptureSource.SCS_FINAL_COLOR_LDR)
-    c.capture_scene()
-    os.makedirs(OUT, exist_ok=True)
-    unreal.RenderingLibrary.export_render_target(world, STATE["rt"], OUT, name + "_sc")
-    sc.destroy_actor()
+STATE = {"t0": None, "cams": None, "i": 0, "phase": "wait", "next": 0.0, "busy": False}
 
 
 def tick(dt):
@@ -222,10 +212,6 @@ def step():
     if STATE["phase"] == "wait":
         ues = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem)
         ues.set_level_viewport_camera_info(cam.get_actor_location(), cam.get_actor_rotation())
-        try:
-            scene_capture(name, cam)
-        except Exception as e:
-            log(f"scene capture {name}: {e}")
         os.makedirs(OUT, exist_ok=True)
         ok = unreal.AutomationLibrary.take_high_res_screenshot(RES[0], RES[1], os.path.join(OUT, name + "_hr.png").replace("\\", "/"), camera=cam)
         log(f"shot {name}: high-res task {ok}")

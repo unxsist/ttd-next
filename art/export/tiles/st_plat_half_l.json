@@ -1,7 +1,7 @@
 {
  "id": "st_plat_half_l",
  "glb": "tiles/st_plat_half_l.glb",
- "tris": 142,
+ "tris": 130,
  "bounds_m": {
   "min": [
    0.0,
@@ -20,8 +20,7 @@
   "st_brick_dark",
   "st_coping",
   "st_edge_line",
-  "st_iron",
-  "st_dressing"
+  "st_iron"
  ],
  "axes": "Blender: metres, +X along, +Y left, +Z up",
  "origin": "the tile's centre on the track formation; +X along the station; authored for the front half (x 0..8)",

@@ -27,7 +27,7 @@ C.PALETTE.update({
     "st_paving": ((0.66, 0.58, 0.46), 0.92, 0.0),
     "st_coping": ((0.82, 0.79, 0.72), 0.88, 0.0),
     "st_edge_line": ((0.90, 0.89, 0.84), 0.8, 0.0),
-    "st_brick": ((0.58, 0.32, 0.23), 0.9, 0.0),
+    "st_brick": ((0.52, 0.30, 0.23), 0.9, 0.0),
     "st_brick_dark": ((0.36, 0.22, 0.18), 0.9, 0.0),
     "st_dressing": ((0.80, 0.75, 0.64), 0.88, 0.0),
     "st_slate": ((0.37, 0.39, 0.43), 0.8, 0.0),
@@ -167,10 +167,9 @@ def slab(end=False):
         # the white edge line painted along the nose's top
         lz_a, lz_b = za + 0.003, zb + 0.003
         quad(g, (xa, Y0 + 0.03, lz_a), (xb, Y0 + 0.03, lz_b), (xb, Y0 + 0.24, lz_b), (xa, Y0 + 0.24, lz_a), "st_edge_line")
-    # a line of small drainage gratings and a few lifting covers in the paving (fine detail for a close look)
+    # two drainage gratings by the outer edge (fine detail for a close look)
     for x in (1.5, 5.5) if not end else (1.5,):
         g.box((x, 7.55, P + 0.006), (0.5, 0.35, 0.012), "st_iron")
-    g.box((3.6, 3.2, P + 0.005), (0.6, 0.6, 0.01), "st_dressing", col=(0.95, 0.95, 0.95))
     if end:
         # the ramp's foot: a low end face and a nosing
         quad(g, (8.0, 8.0, top(8.0)), (8.0, fy, top(8.0) - 0.01), (8.0, fy, FACE_BOT), (8.0, 8.0, FACE_BOT), "st_brick")
@@ -1086,7 +1085,8 @@ def review(which=("all",)):
     # the game's closest zoom shows 12 tiles across (cam.fov 18, cam.min_tiles 12): judge there, and wider
     shots = (("r1b_station_3x5_12", (8.5 * T, 2.5 * T, 2.0), 12 * T, -30.0), ("r1b_station_y_12", (15.0 * T, -5.0 * T, 2.0), 12 * T, -60.0),
              ("r1b_depot_12", (-1.5 * T, 4.0 * T, 2.0), 12 * T, -30.0), ("r1b_wide_30", (5.0 * T, 2.0 * T, 2.0), 30 * T, -30.0),
-             ("r1b_building_6", (8.5 * T, 1.0 * T, 3.0), 6 * T, -35.0), ("r1b_station_back_12", (8.5 * T, 2.5 * T, 2.0), 12 * T, 150.0))
+             ("r1b_building_6", (8.5 * T, 1.0 * T, 3.0), 6 * T, -35.0), ("r1b_station_back_12", (8.5 * T, 2.5 * T, 2.0), 12 * T, 150.0),
+             ("r1b_depot_doors_4", (-2.2 * T, 5.5 * T, 2.0), 4 * T, 60.0), ("r1b_building_front_4", (8.5 * T, 1.4 * T, 3.0), 4 * T, 165.0))
     for name, tgt, w, yaw in shots:
         C.game_camera(tgt, w, yaw=yaw, lens=36.0 / (2 * math.tan(math.radians(9.0))))
         C.render_still(os.path.join(out, name + ".jpg"), samples=96, label="r1b-art")

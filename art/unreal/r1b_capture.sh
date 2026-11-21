@@ -17,7 +17,7 @@ ue_slot game $$ "r1b_capture.sh in ${lab##*/}" || { echo "no the build PC game s
 enc=$(printf '%s' "\$ProgressPreference='SilentlyContinue'
 Remove-Item -Recurse -Force '$lab/captures' -ErrorAction SilentlyContinue
 \$env:R1B_WARM = '${R1B_WARM:-150}'
-\$a = @('\"$uproject\"', '-ExecutePythonScript=\"$lab/art/unreal/r1b_review.py\"', '-RenderOffscreen', '-unattended', '-nosplash', '-nopause', '-nosound', '-log', '-abslog=$lab/r1b_capture.log', '-ResX=3440', '-ResY=1440')
+\$a = @('\"$uproject\"', '-ExecCmds=\"py $lab/art/unreal/r1b_review.py\"', '-RenderOffscreen', '-unattended', '-nosplash', '-nopause', '-nosound', '-log', '-abslog=$lab/r1b_capture.log', '-ResX=3440', '-ResY=1440')
 \$p = Start-Process 'C:\\Program Files\\Epic Games\\UE_5.8\\Engine\\Binaries\\Win64\\UnrealEditor.exe' -ArgumentList \$a -PassThru
 if (-not \$p.WaitForExit(2400000)) { \$p.Kill(); 'TIMEOUT: killed' }
 'exit: ' + \$p.ExitCode

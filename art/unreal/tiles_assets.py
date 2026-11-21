@@ -274,10 +274,10 @@ def build_land_master(st, wind_fn=None):
     inputs = [("P", wp), ("N", vn), ("VC", vc), ("VA", vc, "A"), ("B", bank), ("Wt", wall), ("Gust", gust[0], gust[1])] + texs + [
         ("Detail", g.scalar("Detail", 1.25)), ("BankDetail", g.scalar("BankDetail", 1.5)), ("BankAmount", g.scalar("BankAmount", 0.3)),
         ("GrassMetres", g.scalar("GrassMetres", 6.0)), ("ShoreMetres", g.scalar("ShoreMetres", 3.0)),
-        ("GrassTint", g.vector("GrassTint", (0.122, 0.132, 0.028))), ("LongTint", g.vector("LongTint", (0.148, 0.152, 0.032))),
+        ("GrassTint", g.vector("GrassTint", (0.112, 0.152, 0.024))), ("LongTint", g.vector("LongTint", (0.138, 0.160, 0.028))),
         ("PatchA", g.vector("PatchA", (0.80, 0.94, 0.90))), ("PatchB", g.vector("PatchB", (1.10, 1.05, 0.86))),
         ("LongLo", g.scalar("LongLo", 0.5)), ("LongHi", g.scalar("LongHi", 0.72)), ("Sheen", g.scalar("Sheen", 0.16)),
-        ("WoodTint", g.vector("WoodTint", (0.068, 0.088, 0.026))), ("WoodAmount", g.scalar("WoodAmount", 0.8)),
+        ("WoodTint", g.vector("WoodTint", (0.062, 0.090, 0.022))), ("WoodAmount", g.scalar("WoodAmount", 0.8)),
         ("BankTint", g.vector("BankTint", (0.13, 0.165, 0.052))), ("SlopeTint", g.vector("SlopeTint", (1.0, 0.96, 0.88))),
         ("ShoreTint", g.vector("ShoreTint", (0.34, 0.30, 0.22))), ("ShoreRag", g.scalar("ShoreRag", 110.0)),
         ("TileCm", g.scalar("TileCm", 1600.0)), ("TileTone", g.scalar("TileTone", 0.012)),

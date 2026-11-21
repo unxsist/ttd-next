@@ -41,7 +41,7 @@ def turn_kind(d_out, d_next):
     return None
 
 
-def layout(lines, h):
+def layout(lines, h, skip=()):
     """Parts to draw for track lines (lists of edge middles in tile units) over heights h(px, py) in levels.
     Returns [(part id, (x, y, z) metres, yaw radians)]."""
     pieces = []
@@ -54,7 +54,10 @@ def layout(lines, h):
         ends.setdefault(key(a), []).append((i, 0))
         ends.setdefault(key(b), []).append((i, 1))
     out = []
+    skip = {(tuple(map(float, a)), tuple(map(float, b))) for a, b in skip}
     for i, (a, b) in enumerate(pieces):
+        if (tuple(map(float, a)), tuple(map(float, b))) in skip:
+            continue
         a, b = np.array(a, float), np.array(b, float)
         d = b - a
         ln_t = float(np.linalg.norm(d))
@@ -163,12 +166,9 @@ def ground_material():
     return m
 
 
-def ground(x0, y0, nx, ny, h):
-    g = C.ground_grid(x0, y0, nx, ny, h)
-    ob = g.to_object("ground")
-    ob.data.materials.clear()
-    ob.data.materials.append(ground_material())
-    return ob
+def ground(x0, y0, nx, ny, h, omit=()):
+    g = C.ground_grid(x0, y0, nx, ny, h, omit=omit)
+    return g.to_object("ground")
 
 
 def track_loop():

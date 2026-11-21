@@ -310,6 +310,9 @@ def main(args):
         for i, s in enumerate(slots):
             name = str(s.get_editor_property("material_slot_name"))
             names.append(name)
+            if name == "land":                       # the tile's own grass: the land material, so it matches the land mesh
+                mesh.set_material(i, load(f"{MATS}/MI_Land"))
+                continue
             if name not in done_slots:
                 slot_instance(name, factors.get(name, {}), st)
                 livery_instances(name, factors.get(name, {}), st)

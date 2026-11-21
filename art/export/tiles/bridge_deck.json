@@ -1,0 +1,32 @@
+{
+ "id": "bridge_deck",
+ "glb": "tiles/bridge_deck.glb",
+ "tris": 9268,
+ "bounds_m": {
+  "min": [
+   0.0,
+   -2.625,
+   -0.57
+  ],
+  "max": [
+   16.0,
+   2.625,
+   1.45
+  ]
+ },
+ "slots": [
+  "br_steel",
+  "br_steel_dark",
+  "tk_sleeper",
+  "tk_chair",
+  "br_deck",
+  "tk_rail",
+  "tk_railhead"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "length_m": 16.0,
+ "below_formation_m": 0.45,
+ "girders_y_m": 2.35,
+ "girder_top_m": 1.45,
+ "place": "origin on the formation at the span's start edge middle, deck level D: z = 5 D"
+}

@@ -1,0 +1,25 @@
+{
+ "id": "bridge_pier_top",
+ "glb": "tiles/bridge_pier_top.glb",
+ "tris": 34,
+ "bounds_m": {
+  "min": [
+   -1.1,
+   -3.55,
+   -2.0
+  ],
+  "max": [
+   1.1,
+   3.55,
+   4.55
+  ]
+ },
+ "slots": [
+  "st_stone",
+  "st_stone_dark"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "height_m": 4.55,
+ "buried_m": 2.0,
+ "place": "the stack's top module, foot at 5 (D - 1): its top is the girders' underside"
+}

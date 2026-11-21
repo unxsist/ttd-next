@@ -73,6 +73,9 @@ PALETTE = {
     "fo_bark": ((0.36, 0.31, 0.26), 0.9, 0.0),
     "fo_bark_birch": ((0.82, 0.80, 0.75), 0.85, 0.0),
     "fo_leaf": ((0.30, 0.44, 0.19), 0.8, 0.0),
+    # the land (MI_Land in the game; in reviews the grass texture in world space) and review-only water
+    "land": ((0.40, 0.53, 0.22), 0.95, 0.0),
+    "rv_water": ((0.20, 0.27, 0.28), 0.08, 0.0),
     "fo_needle": ((0.18, 0.30, 0.18), 0.85, 0.0),
 }
 
@@ -125,7 +128,7 @@ def material(name):
 
 
 # slot -> (texture folder in art/2d/tiles, metres a repeat): the same as art/unreal/tiles_assets.py TEXTURED
-REVIEW_TEX = {"tk_ballast": ("tex_ballast", 2.0), "st_stone": ("tex_stone", 4.0), "st_stone_dark": ("tex_stone", 4.0)}
+REVIEW_TEX = {"land": ("tex_grass", 4.0), "tk_ballast": ("tex_ballast", 2.0), "st_stone": ("tex_stone", 4.0), "st_stone_dark": ("tex_stone", 4.0)}
 
 
 class Geo:
@@ -385,7 +388,7 @@ def render_still(path, samples=64, label="r1a-art"):
     print("RENDERED", path)
 
 
-def ground_grid(x0, y0, nx, ny, heights=None, name="ground", water_level=None):
+def ground_grid(x0, y0, nx, ny, heights=None, name="ground", water_level=None, omit=()):
     """A TTD tile ground for reviews: heights on grid points (levels), two triangles a tile, a faint tone change
     per tile so the grid reads. heights: function (px, py) -> level."""
     g = Geo()
@@ -394,12 +397,14 @@ def ground_grid(x0, y0, nx, ny, heights=None, name="ground", water_level=None):
     for ty in range(ny):
         for tx in range(nx):
             px, py = x0 + tx, y0 + ty
+            if (px, py) in omit:
+                continue
             c = [(px, py), (px + 1, py), (px + 1, py + 1), (px, py + 1)]
             z = [h(*q) * LEVEL for q in c]
             pts = [(q[0] * TILE, q[1] * TILE, zz) for q, zz in zip(c, z)]
             tone = 1.0 + rng.uniform(-0.035, 0.035)
             water = water_level is not None and max(z) <= 0 and all(zz <= 0 for zz in z)
-            slot = "fo_leaf"
+            slot = "land"
             col = (0.98 * tone, 1.0 * tone, 0.9 * tone) if not water else (0.5, 0.7, 0.9)
             # split along the diagonal that keeps the shape (TTD: the diagonal through the odd corner)
             if abs(z[0] - z[2]) <= abs(z[1] - z[3]):

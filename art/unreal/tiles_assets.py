@@ -151,9 +151,9 @@ def build_land_master(st):
             " float gl = 1.0 - smoothstep(px * 0.6, px * 1.8, min(e.x, e.y));"
             " return lerp(col, col * 0.62, saturate(gl * Grid * land)) * Tint.rgb;")
     inputs = [("P", wp), ("N", vn), ("VC", vc), ("VA", vc, "A"), ("G", layers["Grass"]), ("B", layers["Bank"]), ("S", layers["Shore"]), ("Wt", wall),
-              ("Detail", g.scalar("Detail", 1.5)), ("BankAmount", g.scalar("BankAmount", 0.5)),
-              ("GrassTint", g.vector("GrassTint", (0.19, 0.19, 0.05))), ("BankTint", g.vector("BankTint", (0.17, 0.155, 0.065))),
-              ("SlopeTint", g.vector("SlopeTint", (1.0, 0.93, 0.85))), ("ShoreTint", g.vector("ShoreTint", (0.42, 0.37, 0.27))),
+              ("Detail", g.scalar("Detail", 1.5)), ("BankAmount", g.scalar("BankAmount", 0.3)),
+              ("GrassTint", g.vector("GrassTint", (0.15, 0.19, 0.035))), ("BankTint", g.vector("BankTint", (0.15, 0.16, 0.05))),
+              ("SlopeTint", g.vector("SlopeTint", (1.0, 0.96, 0.88))), ("ShoreTint", g.vector("ShoreTint", (0.42, 0.37, 0.27))),
               ("TileCm", g.scalar("TileCm", 1600.0)), ("TileTone", g.scalar("TileTone", 0.018)),
               ("SteepLo", g.scalar("SteepLo", 0.72)), ("SteepHi", g.scalar("SteepHi", 0.86)),
               ("SlopeLo", g.scalar("SlopeLo", 0.97)), ("SlopeHi", g.scalar("SlopeHi", 0.995)),
@@ -185,7 +185,7 @@ def build_water_master():
     MEL.connect_material_property(n, "", MP.MP_NORMAL)
     vc = g.node(unreal.MaterialExpressionVertexColor)
     wc = g.custom("return lerp(Shallow.rgb, Deep.rgb, smoothstep(0.0, 1.0, VC.r));",
-                  [("Shallow", g.vector("Shallow", (0.10, 0.125, 0.11))), ("Deep", g.vector("Deep", (0.035, 0.065, 0.075))), ("VC", vc)], description="WaterTint")
+                  [("Shallow", g.vector("Shallow", (0.10, 0.125, 0.11))), ("Deep", g.vector("Deep", (0.05, 0.08, 0.09))), ("VC", vc)], description="WaterTint")
     MEL.connect_material_property(wc, "", MP.MP_BASE_COLOR)
     MEL.connect_material_property(g.scalar("Roughness", 0.045), "", MP.MP_ROUGHNESS)
     MEL.connect_material_property(g.scalar("Specular", 0.5), "", MP.MP_SPECULAR)

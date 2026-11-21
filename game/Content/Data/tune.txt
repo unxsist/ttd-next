@@ -31,7 +31,7 @@ sky.aerial_scale = 0.15
 sky.fog_contribution = 0.3
 post.ao = 0.45
 post.contrast = 0.94
-post.saturation = 0.86
+post.saturation = 0.95
 post.vignette = 0.12
 post.bloom = 0.12
 # the land's light softened over its facets (0 hard, 1 round)

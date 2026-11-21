@@ -38,7 +38,7 @@ cloud.shadow_speed = 1
 cloud.wind_speed = 0.5
 # thin wisps of low cloud between the camera and the land when zoomed out (WbLife.cpp)
 cloud.wisps = 1
-cloud.wisp_alpha = 0.8
+cloud.wisp_alpha = 0.4
 cloud.wisp_from_tiles = 45
 cloud.wisp_full_tiles = 100
 cloud.wisp_count = 150

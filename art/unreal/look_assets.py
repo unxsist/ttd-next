@@ -305,7 +305,7 @@ def main(args):
                       vectors={"Tint": (0.92, 0.92, 0.94)}, textures={"Tex": textures["b_steam_puffs"]})
         make_instance(shadow, MATS, "MI_LookSteamShadow", scalars={"SoftCm": 150.0, "Strength": 1.0}, textures={"Tex": textures["b_steam_puffs"]})
     if "b_cloud_wisps" in textures:
-        make_instance(sprite, MATS, "MI_LookWisp", scalars={"SoftCm": 4000.0, "Gain": 3.0, "Curve": 0.85, "Strength": 1.0, "Glow": 1.2},
+        make_instance(sprite, MATS, "MI_LookWisp", scalars={"SoftCm": 4000.0, "Gain": 2.2, "Curve": 1.0, "Strength": 1.0, "Glow": 0.8},
                       vectors={"Tint": (0.95, 0.95, 0.96)}, textures={"Tex": textures["b_cloud_wisps"]})
     import_life(build_bird())
     log("=== LOOK_ASSETS_OK")

@@ -44,6 +44,12 @@ jshot b_bridge
 cam 109 24 -45 9
 waitsec 3
 jshot b_shore
+cam 52 25 -60 9
+waitsec 3
+jshot b_shore2
+cam 113 15 -45 10
+waitsec 3
+jshot b_shore3
 cam 64 40 -45 40
 waitsec 3
 jshot b_mid

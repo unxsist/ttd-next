@@ -84,18 +84,27 @@ def crown_mesh(kind, scale, seed, voxel):
     else:
         cr = np.array(p["cr"]) * H
         cc = np.array([0, 0, p["cc"] * H])
-        # a full core so the crown has no holes; the clumps make its surface
-        core = bmesh.ops.create_icosphere(bm, subdivisions=3, radius=1.0)
-        for v in core["verts"]:
-            v.co = Vector((v.co.x * cr[0] * 0.78, v.co.y * cr[1] * 0.78, cc[2] + v.co.z * cr[2] * 0.74))
-        for i in range(p["n"]):
+        # a few broad lobes give the crown its irregular outline; many small, shallow clumps on their surface give it a
+        # fine leafy relief (no deep pits between big balls, no plain blob)
+        lobes = []
+        for j in range(5):
+            off = np.array([rng.uniform(-0.3, 0.3), rng.uniform(-0.3, 0.3), rng.uniform(-0.15, 0.25)]) * cr
+            rr = cr * np.array([rng.uniform(0.62, 0.78), rng.uniform(0.62, 0.78), rng.uniform(0.6, 0.75)])
+            core = bmesh.ops.create_icosphere(bm, subdivisions=3, radius=1.0)
+            for v in core["verts"]:
+                v.co = Vector((cc[0] + off[0] + v.co.x * rr[0], cc[1] + off[1] + v.co.y * rr[1], cc[2] + off[2] + v.co.z * rr[2]))
+            lobes.append((cc + off, rr))
+            centres.append(tuple(cc + off))
+            tints.append(rng.uniform(0.92, 1.08))
+        for i in range(p["n"] * 2):
+            lc, lr = lobes[int(rng.integers(0, len(lobes)))]
             d = rng.normal(size=3)
             d /= np.linalg.norm(d)
-            rad = 0.78 + 0.24 * rng.uniform() ** 0.5
-            c = cc + d * cr * rad
-            c[0] += rng.uniform(-0.04, 0.04) * H
-            r = rng.uniform(*p["clr"]) * H
-            icosphere(bm, c, r, rng, squash=0.85)
+            if d[2] < -0.5:
+                d[2] = -d[2] * 0.3
+            c = lc + d * lr * rng.uniform(0.95, 1.06)
+            r = rng.uniform(0.065, 0.095) * H
+            icosphere(bm, c, r, rng, subdiv=1, squash=0.9)
             centres.append(tuple(c))
             tints.append(rng.uniform(0.9, 1.1))
     me = bpy.data.meshes.new("crown")
@@ -110,7 +119,7 @@ def crown_mesh(kind, scale, seed, voxel):
     # a fine leafy displacement along the normals
     me = ob.data
     me.update()
-    amp = 0.05 * scale if kind != "spruce" else 0.05 * scale
+    amp = 0.035 * scale if kind != "spruce" else 0.05 * scale
     for v in me.vertices:
         q = v.co * (1.0 / (0.5 * max(scale, 0.6)))
         v.co += v.normal * (noise.noise(q) * amp + noise.noise(q * 2.7) * amp * 0.4)

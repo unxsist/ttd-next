@@ -1,17 +1,17 @@
 {
  "id": "tree_oak_l",
  "glb": "tiles/tree_oak_l.glb",
- "tris": 6675,
+ "tris": 6676,
  "bounds_m": {
   "min": [
-   -4.431,
-   -4.1133,
+   -2.803,
+   -3.3129,
    -0.3
   ],
   "max": [
-   4.9968,
-   4.3231,
-   8.7626
+   4.7302,
+   3.5711,
+   8.3251
   ]
  },
  "slots": [
@@ -19,8 +19,8 @@
   "fo_bark"
  ],
  "axes": "Blender: metres, +X along, +Y left, +Z up",
- "height_m": 8.76,
- "crown_radius_m": 5.0,
+ "height_m": 8.33,
+ "crown_radius_m": 4.73,
  "lod": 0,
  "origin": "foot of the trunk on the ground"
 }

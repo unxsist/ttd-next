@@ -1,17 +1,17 @@
 {
  "id": "tree_lime_s",
  "glb": "tiles/tree_lime_s.glb",
- "tris": 6659,
+ "tris": 6658,
  "bounds_m": {
   "min": [
-   -2.1603,
-   -2.2949,
+   -1.9969,
+   -1.7284,
    -0.3
   ],
   "max": [
-   2.2879,
-   2.0644,
-   6.1589
+   1.9617,
+   1.934,
+   5.6505
   ]
  },
  "slots": [
@@ -19,8 +19,8 @@
   "fo_bark"
  ],
  "axes": "Blender: metres, +X along, +Y left, +Z up",
- "height_m": 6.16,
- "crown_radius_m": 2.29,
+ "height_m": 5.65,
+ "crown_radius_m": 2.0,
  "lod": 0,
  "origin": "foot of the trunk on the ground"
 }

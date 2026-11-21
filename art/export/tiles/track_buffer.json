@@ -1,0 +1,26 @@
+{
+ "id": "track_buffer",
+ "glb": "tiles/track_buffer.glb",
+ "tris": 344,
+ "bounds_m": {
+  "min": [
+   2.1645,
+   -2.12,
+   -0.06
+  ],
+  "max": [
+   4.8,
+   2.12,
+   1.835
+  ]
+ },
+ "slots": [
+  "tk_buffer_iron",
+  "tk_rail",
+  "tk_buffer_wood",
+  "tk_sleeper",
+  "tk_ballast"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "place": "same transform as the track_h0 it caps"
+}

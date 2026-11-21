@@ -1,0 +1,13 @@
+{
+	"FileVersion": 3,
+	"EngineAssociation": "5.8",
+	"Description": "TilesLab: the art helper's Blueprint-only lab for step 1a (imports, materials, light and sky, look and frame-rate checks). Content is generated, never committed.",
+	"Plugins": [
+		{ "Name": "PythonScriptPlugin", "Enabled": true },
+		{ "Name": "EditorScriptingUtilities", "Enabled": true },
+		{ "Name": "Interchange", "Enabled": true },
+		{ "Name": "InterchangeEditor", "Enabled": true },
+		{ "Name": "GLTFExporter", "Enabled": false }
+	],
+	"TargetPlatforms": [ "Windows" ]
+}

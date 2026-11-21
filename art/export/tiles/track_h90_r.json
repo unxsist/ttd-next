@@ -1,0 +1,33 @@
+{
+ "id": "track_h90_r",
+ "glb": "tiles/track_h90_r.glb",
+ "tris": 2510,
+ "bounds_m": {
+  "min": [
+   0.0,
+   -2.6706,
+   -0.06
+  ],
+  "max": [
+   4.3275,
+   2.12,
+   0.535
+  ]
+ },
+ "slots": [
+  "tk_ballast",
+  "tk_rail",
+  "tk_railhead",
+  "tk_sleeper",
+  "tk_chair"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "length_m": 3.1416,
+ "end": [
+  2.8284,
+  -1.1716,
+  0.0,
+  -45.0
+ ],
+ "rise_m": 0.0
+}

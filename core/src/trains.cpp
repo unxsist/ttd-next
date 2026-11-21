@@ -328,6 +328,7 @@ void step_one(State& s, Train& tr) {
   tr.travelled += uint32_t(move);
   tr.head_off += int32_t(move);
   while (tr.head_off >= seg_len(tr.path.back())) {
+    if (arrive && tr.head_off == seg_len(tr.path.back())) break;  // stands at the platform's end
     if (tr.ahead.empty()) {
       tr.head_off = seg_len(tr.path.back());
       if (tr.dead_end && !arrive) {

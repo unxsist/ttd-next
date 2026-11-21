@@ -276,7 +276,7 @@ void AWbCover::RebuildBlock(int32 Bx, int32 By)
 				const int32 Kind = TreeKindFor(CoreKind, Hash(R + 17u), T.trees == 1 && TreesAround == 0);
 				const uint32 Vr = (R >> 16) & 7;
 				const int32 Variant = Vr > 3 ? 0 : (Vr > 1 ? 1 : 2);
-				const float S = 0.85f + ((R >> 20) & 255) / 255.0f * 0.3f;
+				const float S = 0.72f + ((R >> 20) & 255) / 255.0f * 0.3f;      // as 1a: a little small on their tiles
 				int32 M = Kind * 3 + Variant;
 				const double Yaw = FMath::DegreesToRadians(double((R >> 4) % 360));
 				Add(M, X + Spot.X, Y + Spot.Y, Yaw, S, false, R);      // without the look-2 trees: the 1a tree of that kind (below)
@@ -310,18 +310,18 @@ void AWbCover::RebuildBlock(int32 Bx, int32 By)
 			if (T.trees > 0)
 			{
 				const double Dense = Undergrowth * (0.6 + 0.25 * T.trees);
-				for (int32 k = 0, n = bLow ? 0 : Count(1.7 * Dense, Seed >> 3); k < n; ++k)
+				for (int32 k = 0, n = bLow ? 0 : Count(1.5 * Dense, Seed >> 3); k < n; ++k)
 				{
 					const uint32 R = Hash(Seed + 211u * (k + 1));
 					if (Free(R, 0.05, 0.06, FVector2D(0, 0), P)) { Add(MFern + (R & 1), X + P.X, Y + P.Y, Rand01(Hash(R + 1)) * 2.0 * PI, 0.8 + 0.6 * Rand01(Hash(R + 2)), true, R); }
 				}
-				for (int32 k = 0, n = Count((T.trees >= 2 ? 1.8 : 0.6) * Dense, Seed >> 5); k < n; ++k)
+				for (int32 k = 0, n = Count((T.trees >= 2 ? 1.2 : 0.4) * Dense, Seed >> 5); k < n; ++k)
 				{
 					const uint32 R = Hash(Seed + 307u * (k + 1));
 					if (Free(R, 0.07, 0.06, FVector2D(0, 0), P)) { Add(MBush + (R % 3), X + P.X, Y + P.Y, Rand01(Hash(R + 1)) * 2.0 * PI, 0.75 + 0.5 * Rand01(Hash(R + 2)), false, R); }
 				}
-				// young trees inside the wood and more at its edge: a wood reads as a wood, not as single trees
-				if (Rand01(Hash(Seed + 401u)) < (TreesAround < 10 ? 0.8 : 0.55) * Undergrowth)
+				// young trees at a wood's edge (inside, they closed the meadow between the trees: more forest than the target)
+				if (TreesAround < 10 && Rand01(Hash(Seed + 401u)) < 0.5 * Undergrowth)
 				{
 					const uint32 R = Hash(Seed + 409u);
 					if (Free(R, 0.08, 0.08, FVector2D(0, 0), P)) { Add(MSapling + (R % 3), X + P.X, Y + P.Y, Rand01(Hash(R + 1)) * 2.0 * PI, 0.8 + 0.5 * Rand01(Hash(R + 2)), false, R); }

@@ -51,7 +51,7 @@ jshot a_wide
 cam 64 40 -45 40
 waitsec 3
 jshot a_mid
-cam 53 15 -60 6
+cam 51 17.5 -60 12
 waitsec 3
 jshot a_shore
 cam 40 26 -60 12

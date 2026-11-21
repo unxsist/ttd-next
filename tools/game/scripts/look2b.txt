@@ -38,6 +38,9 @@ speed 1
 cam 47 21 -60 12
 waitsec 6
 jshot b_close
+cam 50 24 -60 8
+waitsec 3
+jshot b_closer
 cam 104 19 -45 14
 waitsec 3
 jshot b_bridge

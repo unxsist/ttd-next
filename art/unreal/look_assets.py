@@ -241,6 +241,30 @@ def build_sprite_shadow(default_tex):
 
 # ------------------------------------------------------------------ small life
 
+def build_small_life(sheet):
+    """Butterflies and leaves: a colour sheet on magenta (GPT image), keyed out here; masked with temporal dither so
+    they fade in and out without a pop and need no sorting; lit as a surface facing up. Vertex colour: tint, alpha."""
+    g = Graph(MATS, "M_LookSmallLife")
+    m = g.mat
+    m.set_editor_property("blend_mode", unreal.BlendMode.BLEND_MASKED)
+    m.set_editor_property("two_sided", True)
+    tex = g.tex_param("Tex", sheet, SS.SAMPLERTYPE_COLOR)
+    vc = g.node(unreal.MaterialExpressionVertexColor)
+    key = g.custom("float k = smoothstep(0.35, 0.6, length(T.rgb - float3(1.0, 0.0, 1.0))); return k * A;",
+                   [("T", tex, "RGB"), ("A", vc, "A")], output_type=F1, description="Key")
+    fn = unreal.load_asset("/Engine/Functions/Engine_MaterialFunctions02/Utility/DitherTemporalAA")
+    if fn is not None:
+        dither = g.node(unreal.MaterialExpressionMaterialFunctionCall)
+        dither.set_material_function(fn)
+        any(MEL.connect_material_expressions(key, "", dither, name) for name in ("Alpha Threshold", "AlphaThreshold", "Alpha"))
+        g.out(dither, "", MP.MP_OPACITY_MASK)
+    else:
+        g.out(key, "", MP.MP_OPACITY_MASK)
+    g.out(g.custom("return T.rgb * V.rgb;", [("T", tex, "RGB"), ("V", vc)], description="Base"), "", MP.MP_BASE_COLOR)
+    g.out(g.scalar("Roughness", 0.85), "", MP.MP_ROUGHNESS)
+    return g.finish()
+
+
 LOOK_EXPORT = os.path.join(os.environ.get("TTD_EXPORT", r"C:\ttd\export"), "look")
 
 
@@ -297,10 +321,10 @@ def import_life(bird):
 def main(args):
     mpc = wind_collection()
     textures = {}
-    for job in ("b_steam_puffs", "b_cloud_wisps"):
+    for job in ("b_steam_puffs", "b_cloud_wisps", "b_small_life"):
         p = os.path.join(ART, "2d", "look2", job, job + ".png")
         if os.path.exists(p):
-            textures[job] = import_texture(p, TEXS, "T_look_" + job[2:], "gray")
+            textures[job] = import_texture(p, TEXS, "T_look_" + job[2:], "color" if job == "b_small_life" else "gray")
         else:
             log(f"look-b: MISSING texture {p}")
     water = build_water(mpc)
@@ -319,6 +343,8 @@ def main(args):
         make_instance(sprite, MATS, "MI_LookWisp", scalars={"SoftCm": 4000.0, "Gain": 2.2, "Curve": 1.0, "Strength": 1.0, "Glow": 0.8},
                       vectors={"Tint": (0.95, 0.95, 0.96)}, textures={"Tex": textures["b_cloud_wisps"]})
     import_life(build_bird())
+    if "b_small_life" in textures:
+        build_small_life(textures["b_small_life"])
     log("=== LOOK_ASSETS_OK")
 
 

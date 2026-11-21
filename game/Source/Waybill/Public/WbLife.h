@@ -53,6 +53,8 @@ private:
 	/** Now and then a small flock of gulls crosses the view, flapping and gliding, with real shadows. */
 	void Birds(float Dt);
 	double Ground(double X, double Y) const;
+	/** Close to the ground: butterflies fluttering round their spots, leaves carried on the gusts. */
+	void Small(float Dt);
 
 	UPROPERTY(Transient) TObjectPtr<UProceduralMeshComponent> SteamMesh;
 	UPROPERTY(Transient) TObjectPtr<UProceduralMeshComponent> ShadowMesh;
@@ -63,6 +65,11 @@ private:
 	UPROPERTY(Transient) TObjectPtr<AWbCameraRig> Rig;
 	UPROPERTY(Transient) TObjectPtr<AWbLand> Land;
 	UPROPERTY(Transient) TObjectPtr<UInstancedStaticMeshComponent> BirdMesh;
+	UPROPERTY(Transient) TObjectPtr<UProceduralMeshComponent> SmallMesh;
+	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> SmallMat;
+	struct FLeaf { FVector P, V; float Age, Life, Spin, SpinRate; int32 Frame; };
+	TArray<FLeaf> Leaves;
+	float LeafDebt = 0.0f;
 
 	struct FFlock { FVector Start = FVector::ZeroVector; FVector Dir = FVector::ForwardVector; double T0 = 0.0, Length = 0.0; float Speed = 1000.0f; int32 Count = 0; int32 Seed = 0; bool bActive = false; };
 	FFlock Flock;

@@ -65,6 +65,8 @@ AWbLife* AWbLife::Get(UWorld* World)
 	L->SteamMat = Mat(TEXT("MI_LookSteam"));
 	L->ShadowMat = Mat(TEXT("MI_LookSteamShadow"));
 	L->WispMat = Mat(TEXT("MI_LookWisp"));
+	L->SmallMesh = NewMesh(L, L->RootComponent);
+	L->SmallMat = Mat(TEXT("M_LookSmallLife"));
 	for (TActorIterator<AWbCameraRig> It(World); It; ++It) { L->Rig = *It; break; }
 	if (UStaticMesh* Gull = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Tiles/Life/SM_life_gull.SM_life_gull"), nullptr, LOAD_NoWarn | LOAD_Quiet))
 	{
@@ -78,7 +80,8 @@ AWbLife* AWbLife::Get(UWorld* World)
 		B->RegisterComponent();
 		L->BirdMesh = B;
 	}
-	UE_LOG(LogWb, Display, TEXT("LogWb: life: steam sprites %s, wisps %s"), L->SteamMat ? TEXT("on") : TEXT("missing (MI_LookSteam)"), L->WispMat ? TEXT("on") : TEXT("missing (MI_LookWisp)"));
+	UE_LOG(LogWb, Display, TEXT("LogWb: life: steam sprites %s, wisps %s, butterflies and leaves %s"), L->SteamMat ? TEXT("on") : TEXT("missing (MI_LookSteam)"), L->WispMat ? TEXT("on") : TEXT("missing (MI_LookWisp)"),
+		L->SmallMat ? TEXT("on") : TEXT("missing (M_LookSmallLife)"));
 	GLife = L;
 	return L;
 }
@@ -379,6 +382,75 @@ void AWbLife::Birds(float Dt)
 	}
 }
 
+void AWbLife::Small(float Dt)
+{
+	if (!SmallMat || !Rig || !SmallMesh) { return; }
+	const FWbTune& T = FWbTune::Get();
+	const FWbView& V = Rig->GetView();
+	const float Tiles = float(Rig->TilesAcross());
+	// only close to the ground, faded in (dithered) over a few tiles of zoom: nothing pops
+	const float Near = T.F(TEXT("life.small"), 1.0f) * (1.0f - Smooth(T.F(TEXT("life.small_full_tiles"), 14.0f), T.F(TEXT("life.small_from_tiles"), 22.0f), Tiles));
+	const double Half = Tiles * Wb::TileUU * 0.75;
+	TArray<FSprite> S;
+	if (Near > 0.003f)
+	{
+		// butterflies: in some of the 30 m cells of the map one flutters round its own spot, a metre or two up
+		const double Cell = 3000.0;
+		const float Chance = T.F(TEXT("life.butterflies"), 0.3f), Size = T.F(TEXT("life.butterfly_m"), 1.8f) * 100.0f;
+		const int32 X0 = FMath::FloorToInt((V.Focus.X - Half) / Cell), X1 = FMath::FloorToInt((V.Focus.X + Half) / Cell);
+		const int32 Y0 = FMath::FloorToInt((V.Focus.Y - Half) / Cell), Y1 = FMath::FloorToInt((V.Focus.Y + Half) / Cell);
+		for (int32 Cy = Y0; Cy <= Y1; ++Cy)
+		{
+			for (int32 Cx = X0; Cx <= X1; ++Cx)
+			{
+				FRandomStream R(Cx * 73856093 ^ Cy * 19349663 ^ 0x51ed);
+				if (R.FRand() > Chance) { continue; }
+				const double Ph = R.FRand() * 100.0, Sp = R.FRandRange(0.25f, 0.5f), Tt = Clock * Sp + Ph;
+				FVector P((Cx + 0.5) * Cell + 900.0 * FMath::Sin(Tt * 1.3) + 400.0 * FMath::Sin(Tt * 3.1), (Cy + 0.5) * Cell + 900.0 * FMath::Cos(Tt * 1.1) + 300.0 * FMath::Sin(Tt * 2.7), 0.0);
+				const double G = Ground(P.X, P.Y);
+				P.Z = G + 130.0 + 60.0 * FMath::Sin(Tt * 5.0);
+				const double Dx = 900.0 * 1.3 * FMath::Cos(Tt * 1.3) + 400.0 * 3.1 * FMath::Cos(Tt * 3.1), Dy = -900.0 * 1.1 * FMath::Sin(Tt * 1.1) + 300.0 * 2.7 * FMath::Cos(Tt * 2.7);
+				const int32 Frame = FMath::Frac(Clock * 7.0 + Ph) < 0.5 ? 2 : 3;
+				S.Add(FSprite{ P, Size, float(FMath::Atan2(Dy, Dx)) + HALF_PI, Near, Frame, FLinearColor::White });
+			}
+		}
+	}
+	// leaves carried on the gusts (the same gust as the steam's)
+	const float Gust = FMath::Clamp(T.F(TEXT("wind.gust"), 0.5f), 0.0f, 1.0f) * FMath::Sin(Clock * 0.71) * FMath::Sin(Clock * 0.23 + 1.0) * 2.0f;
+	if (Near > 0.003f && Gust > 0.15f)
+	{
+		LeafDebt += Dt * T.F(TEXT("life.leaf_rate"), 6.0f) * (Gust - 0.15f) / 0.85f;
+		while (LeafDebt >= 1.0f && Leaves.Num() < 120)
+		{
+			LeafDebt -= 1.0f;
+			FLeaf L;
+			L.P = FVector(V.Focus.X + Rng.FRandRange(-0.8f, 0.8f) * Half, V.Focus.Y + Rng.FRandRange(-0.8f, 0.8f) * Half, 0.0);
+			L.P.Z = Ground(L.P.X, L.P.Y) + Rng.FRandRange(300.0f, 900.0f);
+			L.V = WindVelocity(1.6f) + FVector(Rng.FRandRange(-60.f, 60.f), Rng.FRandRange(-60.f, 60.f), 0.0f);
+			L.Age = 0.0f; L.Life = Rng.FRandRange(5.0f, 8.0f);
+			L.Spin = Rng.FRandRange(0.0f, 2.0f * PI); L.SpinRate = Rng.FRandRange(-3.0f, 3.0f);
+			L.Frame = Rng.RandRange(0, 1);
+			Leaves.Add(L);
+		}
+	}
+	const FVector Wind = WindVelocity(1.6f) * (1.0f + FMath::Max(0.0f, Gust));
+	const float LeafSize = T.F(TEXT("life.leaf_m"), 0.9f) * 100.0f;
+	for (int32 i = Leaves.Num() - 1; i >= 0; --i)
+	{
+		FLeaf& L = Leaves[i];
+		L.Age += Dt;
+		L.V.X += (Wind.X - L.V.X) * FMath::Min(1.0f, Dt * 1.5f);
+		L.V.Y += (Wind.Y - L.V.Y) * FMath::Min(1.0f, Dt * 1.5f);
+		L.V.Z = -55.0f + 45.0f * FMath::Sin(L.Age * 3.0f + L.Spin);
+		L.P += L.V * Dt;
+		L.Spin += L.SpinRate * Dt;
+		if (L.Age >= L.Life || L.P.Z < Ground(L.P.X, L.P.Y) + 5.0) { Leaves.RemoveAtSwap(i, 1, EAllowShrinking::No); continue; }
+		const float A = Near * Smooth(0.0f, 0.6f, L.Age) * (1.0f - Smooth(L.Life - 1.2f, L.Life, L.Age));
+		S.Add(FSprite{ L.P, LeafSize, L.Spin, A, L.Frame, FLinearColor::White });
+	}
+	BuildFlat(SmallMesh, SmallMat, S);
+}
+
 void AWbLife::Tick(float Dt)
 {
 	Super::Tick(Dt);
@@ -387,4 +459,5 @@ void AWbLife::Tick(float Dt)
 	if (!Land) { for (TActorIterator<AWbLand> It(GetWorld()); It; ++It) { Land = *It; break; } }
 	Wisps(Dt);
 	Birds(Dt);
+	Small(Dt);
 }

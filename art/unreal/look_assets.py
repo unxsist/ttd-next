@@ -1,0 +1,252 @@
+"""Look pass 2, part B (look-b): the water, the sprites (steam, cloud wisps) and their textures, under /Game/Tiles.
+Run after tiles_assets.py (it builds MI_Water, the shore texture and the wind collection MPC_Wind, which this reads):
+
+  tools/buildpc/tiles-ue.sh art/unreal/look_assets.py          (TILES_PROJECT: the game checkout)
+
+1. Textures from art/2d/look2/b_* (GPT image) as /Game/Tiles/Textures/T_look_<name>: the steam puff sheet and the
+   cloud wisp sheet, 2 x 2 frames each, brightness = opacity.
+2. M_LookWater, the water (MI_Water is pointed at it): opaque, its look made in the shader from the game's per-corner
+   data (vertex colour R: how far the nearest land is, 0 at the bank .. 1 three tiles out; G: the land's level under
+   the corner / 2) and the wind (MPC_Wind):
+     ripples that run downwind in travelling gusts, sharp sun glints, the lake bed (the shore texture) seen through
+     the shallows with a little refraction and caustics, darker depth further out, a soft moving foam line where the
+     water meets the bank, now and then the ring of a fish. Small ripples fade into roughness before they flicker.
+3. M_LookSprite (lit translucent, soft against the ground) with MI_LookSteam and MI_LookWisp, and M_LookSpriteShadow
+   (modulate: a soft darkening on the ground) with MI_LookSteamShadow. The game builds the quads (WbLife.cpp):
+   UV0 picks the frame of the sheet, the vertex colour is tint and opacity.
+"""
+import os
+import sys
+
+sys.path.append(os.path.dirname(__file__))
+import unreal  # noqa: E402
+from ue_lib import EAL, MEL, Graph, get_or_create, import_texture, load, log, make_instance  # noqa: E402
+
+ROOT = "/Game/Tiles"
+MATS = f"{ROOT}/Materials"
+TEXS = f"{ROOT}/Textures"
+ART = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+MP = unreal.MaterialProperty
+SS = unreal.MaterialSamplerType
+F1 = unreal.CustomMaterialOutputType.CMOT_FLOAT1
+F3 = unreal.CustomMaterialOutputType.CMOT_FLOAT3
+
+MPC_WIND = f"{MATS}/MPC_Wind"
+# look-a owns MPC_Wind (tiles_assets.py builds it once and never again). Only when this checkout has none yet (look-b's
+# branch before the merge) is it made here, with look-a's exact parameters, so the water has a wind to read.
+MPC_VECTORS = {"Wind": (0.8, 0.6, 0.5, 0.5), "WindWave": (55.0, 9.0, 1.0, 0.0), "Cover": (300000.0, 450000.0, 450000.0, 600000.0), "Spare": (0.0, 0.0, 0.0, 0.0)}
+
+
+def wind_collection():
+    if EAL.does_asset_exist(MPC_WIND):
+        return load(MPC_WIND)
+    mpc, _ = get_or_create("MPC_Wind", MATS, unreal.MaterialParameterCollection, unreal.MaterialParameterCollectionFactoryNew())
+    params = []
+    for name, v in MPC_VECTORS.items():
+        p = unreal.CollectionVectorParameter()
+        p.set_editor_property("parameter_name", name)
+        p.set_editor_property("default_value", unreal.LinearColor(*v))
+        params.append(p)
+    mpc.set_editor_property("vector_parameters", params)
+    EAL.save_loaded_asset(mpc)
+    log("look-b: MPC_Wind was missing; made with look-a's parameters")
+    return mpc
+
+
+# ------------------------------------------------------------------ water
+
+WATER_FNS = r"""
+struct WbWater
+{
+    float hash(float2 c) { return frac(sin(dot(c, float2(127.1, 311.7))) * 43758.5453); }
+    float vnoise(float2 q)
+    {
+        float2 c = floor(q); float2 u = frac(q); u = u * u * (3.0 - 2.0 * u);
+        return lerp(lerp(hash(c), hash(c + float2(1, 0)), u.x), lerp(hash(c + float2(0, 1)), hash(c + float2(1, 1)), u.x), u.y);
+    }
+    // The surface's height (cm) at q (world cm): wind ripples, a little chop and the rings of fish. lost: the slope of
+    // the waves too small for this pixel, handed to the roughness instead of drawn (no flicker far away).
+    float height(float2 q, float t, float2 wd, float amp, float px, float fish, float rippleScale, inout float lost)
+    {
+        float h = 0.0;
+        const float ang[4] = { -0.45, 0.3, -0.12, 0.55 };
+        const float lam[4] = { 150.0, 92.0, 55.0, 33.0 };
+        [unroll] for (int i = 0; i < 4; ++i)
+        {
+            float l = lam[i] * rippleScale;
+            float s = sin(ang[i]), c = cos(ang[i]);
+            float2 d = float2(wd.x * c - wd.y * s, wd.x * s + wd.y * c);
+            float k = 6.2831853 / l;
+            float w = sqrt(981.0 * k) * 0.55;                      // deep-water waves, a little slowed
+            float ph = dot(q, d) * k - w * t + 2.2 * vnoise(q / (l * 3.1) + i * 7.3);
+            float vis = saturate(l / (px * 7.0) - 0.4);
+            float a = l * 0.0075 * amp;
+            h += a * vis * sin(ph);
+            lost += (1.0 - vis) * a * k;
+        }
+        float2 qa = (q - wd * t * 55.0) / (190.0 * rippleScale);
+        float ch = (vnoise(qa) - 0.5) + 0.5 * (vnoise(qa * 2.3 + 3.1) - 0.5);
+        float cv = saturate(190.0 * rippleScale / (px * 9.0) - 0.4);
+        h += ch * 1.6 * amp * cv;
+        lost += (1.0 - cv) * 0.025 * amp;
+        // a fish now and then: a ring that spreads and fades in a few seconds, in one cell of 12 m out of many
+        float2 cell = floor(q / 1200.0);
+        if (hash(cell + 19.7) < fish)
+        {
+            float period = 18.0 + 30.0 * hash(cell + 3.1);
+            float age = fmod(t + hash(cell + 7.7) * 100.0, period);
+            float2 ctr = (cell + 0.25 + 0.5 * float2(hash(cell + 1.3), hash(cell + 5.9))) * 1200.0;
+            float dd = length(q - ctr), r = age * 48.0;
+            float env = exp(-pow((dd - r) / 26.0, 2.0)) * saturate(1.0 - age / 3.2) * step(age, 3.2);
+            h += sin((dd - r) * 0.3) * env * 1.6 * saturate(14.0 / px);
+        }
+        return h;
+    }
+};
+"""
+
+WATER_CODE = WATER_FNS + r"""
+WbWater W;
+float2 wd = Wind.xy; float wl = length(wd); wd = wl > 1e-3 ? wd / wl : float2(1.0, 0.0);
+float spd = saturate(Wind.z), gst = saturate(Wind.w);
+float2 q = P.xy;
+float px = max(length(ddx(P.xy)), length(ddy(P.xy))) + 0.01;
+// gusts: soft patches of stronger ripples (cat's paws) travelling downwind
+float2 gq = q / (GustM * 100.0) - wd * Tm * (2.0 + 6.0 * spd) / GustM;
+float g = W.vnoise(gq) * 0.65 + W.vnoise(gq * 2.1 + 9.0) * 0.35;
+float amp = (0.25 + 1.25 * spd) * lerp(1.0, smoothstep(0.25, 0.8, g) * 1.7, gst) * RippleStrength;
+float open = saturate(VC.r);
+float fish = FishRate * saturate(open * 3.0 - 0.4);
+float lost = 0.0;
+float e = max(px * 0.6, 2.0);
+float h0 = W.height(q, Tm, wd, amp, px, fish, RippleScale, lost);
+float lx = 0.0, ly = 0.0;
+float hx = W.height(q + float2(e, 0.0), Tm, wd, amp, px, fish, RippleScale, lx);
+float hy = W.height(q + float2(0.0, e), Tm, wd, amp, px, fish, RippleScale, ly);
+float3 n = normalize(float3(-(hx - h0) / e, -(hy - h0) / e, 1.0));
+// depth: how far the land is (the game's per-corner value) and, near a bank, the real depth over the land under it
+float landZ = VC.g * 2.0 * LevelCm;
+float depth = P.z - landZ;
+float sh = 1.0 - smoothstep(0.0, DeepAt, open);              // 1 in the shallows .. 0 out in the lake
+float2 buv = (q + n.xy * Refract) / (BedMetres * 100.0);
+float3 bed = lerp(1.0, Texture2DSample(BedTex, BedTexSampler, buv).rgb * BedInv, 1.5) * BedTint.rgb;
+float2 cq = q / 95.0;
+float cz = abs(W.vnoise(cq + float2(Tm * 0.11, Tm * 0.07)) - W.vnoise(cq * 1.37 + float2(5.0 - Tm * 0.09, 2.0 + Tm * 0.12)));
+float caustic = pow(saturate(1.0 - cz * 4.5), 5.0) * saturate(30.0 / px);
+float bedVis = max(sh * sh * BedAmount, 1.0 - smoothstep(4.0, 36.0, depth));
+float3 body = lerp(Shallow.rgb, Deep.rgb, smoothstep(0.05, 1.0, open));
+float3 col = lerp(body, bed * BedWater.rgb * (1.0 + caustic * Caustics * sh), saturate(bedVis));
+// the foam line: where the water meets the bank, broken and lapping
+float band = smoothstep(-6.0, 4.0, depth) * (1.0 - smoothstep(4.0, FoamWidth, depth));
+float fn = W.vnoise(q / 55.0 + float2(Tm * 0.13, -Tm * 0.09)) * 0.65 + W.vnoise(q / 21.0 - float2(Tm * 0.21, Tm * 0.05)) * 0.35;
+float lap = 0.5 + 0.5 * sin(Tm * 0.9 + (q.x * 0.0021 + q.y * 0.0017));
+float foam = band * smoothstep(0.35, 0.85, fn * 0.8 + lap * 0.3) * Foam * saturate(20.0 / px + 0.35);
+Base = lerp(col, lerp(bed * 1.6, FoamColor.rgb, 0.6), saturate(foam));
+Rough = saturate(Roughness + lost * LostRough + foam * 0.5 + (1.0 - sh) * 0.0);
+return n;
+"""
+
+
+def build_water(mpc):
+    g = Graph(MATS, "M_LookWater")
+    m = g.mat
+    m.set_editor_property("tangent_space_normal", False)
+    wp = g.node(unreal.MaterialExpressionWorldPosition)
+    t = g.node(unreal.MaterialExpressionTime)
+    vc = g.node(unreal.MaterialExpressionVertexColor)
+    wind = g.mpc(mpc, "Wind")
+    shore = load(f"{TEXS}/T_tex_shore")
+    bed = g.tex_object("BedTex", shore)
+    inputs = [("P", wp), ("Tm", t), ("VC", vc), ("Wind", wind), ("BedTex", bed),
+              ("BedInv", g.vector("BedInv", (1.0, 1.0, 1.0))), ("BedTint", g.vector("BedTint", (0.42, 0.37, 0.27))),
+              ("BedWater", g.vector("BedWater", (0.62, 0.78, 0.74))), ("BedMetres", g.scalar("BedMetres", 3.0)),
+              ("BedAmount", g.scalar("BedAmount", 0.85)), ("DeepAt", g.scalar("DeepAt", 0.7)),
+              ("Shallow", g.vector("Shallow", (0.075, 0.15, 0.15))), ("Deep", g.vector("Deep", (0.018, 0.055, 0.075))),
+              ("Refract", g.scalar("Refract", 30.0)), ("Caustics", g.scalar("Caustics", 0.5)),
+              ("GustM", g.scalar("GustM", 45.0)), ("RippleStrength", g.scalar("RippleStrength", 1.0)), ("RippleScale", g.scalar("RippleScale", 1.0)),
+              ("FishRate", g.scalar("FishRate", 0.22)), ("LevelCm", g.scalar("LevelCm", 500.0)),
+              ("Foam", g.scalar("Foam", 0.45)), ("FoamWidth", g.scalar("FoamWidth", 40.0)), ("FoamColor", g.vector("FoamColor", (0.72, 0.74, 0.72))),
+              ("Roughness", g.scalar("Roughness", 0.05)), ("LostRough", g.scalar("LostRough", 1.2))]
+    n = g.custom(WATER_CODE, inputs, output_type=F3, description="Water", outputs=[("Base", F3), ("Rough", F1)])
+    g.out(n, "", MP.MP_NORMAL)
+    g.out(n, "Base", MP.MP_BASE_COLOR)
+    g.out(n, "Rough", MP.MP_ROUGHNESS)
+    g.out(g.scalar("Specular", 0.5), "", MP.MP_SPECULAR)
+    return g.finish()
+
+
+# ------------------------------------------------------------------ sprites
+
+def build_sprite(default_tex):
+    g = Graph(MATS, "M_LookSprite")
+    m = g.mat
+    m.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
+    # lit per pixel like a surface facing up (the game gives the quads an upward normal): the translucency lighting
+    # volume only reaches a few tens of metres from the camera, and the camera is hundreds of metres away
+    m.set_editor_property("translucency_lighting_mode", unreal.TranslucencyLightingMode.TLM_SURFACE_PER_PIXEL_LIGHTING)
+    m.set_editor_property("two_sided", True)
+    tex = g.tex_param("Tex", default_tex, SS.SAMPLERTYPE_LINEAR_GRAYSCALE)
+    vc = g.node(unreal.MaterialExpressionVertexColor)
+    fade = g.node(unreal.MaterialExpressionDepthFade)
+    fade.set_editor_property("fade_distance_default", 150.0)
+    fd = g.scalar("SoftCm", 150.0)
+    g.link(fd, "", fade, "FadeDistance")
+    one = g.const(1.0)
+    g.link(one, "", fade, "Opacity")
+    op = g.custom("return saturate(pow(saturate(T * Gain), Curve) * A * Strength * F);",
+                  [("T", tex, "R"), ("A", vc, "A"), ("F", fade), ("Gain", g.scalar("Gain", 1.15)), ("Curve", g.scalar("Curve", 1.0)), ("Strength", g.scalar("Strength", 1.0))],
+                  output_type=F1, description="Opacity")
+    g.out(op, "", MP.MP_OPACITY)
+    base = g.custom("return V.rgb * Tint.rgb;", [("V", vc), ("Tint", g.vector("Tint", (0.9, 0.9, 0.92)))], description="Base")
+    g.out(base, "", MP.MP_BASE_COLOR)
+    em = g.custom("return V.rgb * Tint.rgb * Glow;", [("V", vc), ("Tint", g.vector("Tint", (0.9, 0.9, 0.92))), ("Glow", g.scalar("Glow", 0.0))], description="Glow")
+    g.out(em, "", MP.MP_EMISSIVE_COLOR)
+    return g.finish()
+
+
+def build_sprite_shadow(default_tex):
+    g = Graph(MATS, "M_LookSpriteShadow")
+    m = g.mat
+    m.set_editor_property("blend_mode", unreal.BlendMode.BLEND_MODULATE)
+    m.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
+    m.set_editor_property("two_sided", True)
+    tex = g.tex_param("Tex", default_tex, SS.SAMPLERTYPE_LINEAR_GRAYSCALE)
+    vc = g.node(unreal.MaterialExpressionVertexColor)
+    fade = g.node(unreal.MaterialExpressionDepthFade)
+    g.link(g.scalar("SoftCm", 120.0), "", fade, "FadeDistance")
+    g.link(g.const(1.0), "", fade, "Opacity")
+    c = g.custom("float a = saturate(saturate(T * 1.2) * A * Strength * F); return lerp(float3(1, 1, 1), Tint.rgb, a);",
+                 [("T", tex, "R"), ("A", vc, "A"), ("F", fade), ("Strength", g.scalar("Strength", 1.0)), ("Tint", g.vector("Tint", (0.55, 0.58, 0.66)))],
+                 output_type=F3, description="Shade")
+    g.out(c, "", MP.MP_EMISSIVE_COLOR)
+    return g.finish()
+
+
+def main(args):
+    mpc = wind_collection()
+    textures = {}
+    for job in ("b_steam_puffs", "b_cloud_wisps"):
+        p = os.path.join(ART, "2d", "look2", job, job + ".png")
+        if os.path.exists(p):
+            textures[job] = import_texture(p, TEXS, "T_look_" + job[2:], "gray")
+        else:
+            log(f"look-b: MISSING texture {p}")
+    water = build_water(mpc)
+    import json
+    with open(os.path.join(ART, "2d", "tiles", "tex_stats.json"), encoding="utf-8") as f:
+        st = json.load(f)
+    make_instance(water, MATS, "MI_Water", vectors={"BedInv": tuple(1.0 / max(c, 1e-3) for c in st["tex_shore"])})
+    sheet = textures.get("b_steam_puffs")
+    sprite = build_sprite(sheet)
+    shadow = build_sprite_shadow(sheet)
+    if "b_steam_puffs" in textures:
+        make_instance(sprite, MATS, "MI_LookSteam", scalars={"SoftCm": 120.0, "Gain": 1.25, "Strength": 1.0, "Glow": 0.06},
+                      vectors={"Tint": (0.92, 0.92, 0.94)}, textures={"Tex": textures["b_steam_puffs"]})
+        make_instance(shadow, MATS, "MI_LookSteamShadow", scalars={"SoftCm": 150.0, "Strength": 1.0}, textures={"Tex": textures["b_steam_puffs"]})
+    if "b_cloud_wisps" in textures:
+        make_instance(sprite, MATS, "MI_LookWisp", scalars={"SoftCm": 4000.0, "Gain": 1.6, "Curve": 1.1, "Strength": 1.0, "Glow": 0.08},
+                      vectors={"Tint": (0.95, 0.95, 0.96)}, textures={"Tex": textures["b_cloud_wisps"]})
+    log("=== LOOK_ASSETS_OK")
+
+
+main(sys.argv[1:])

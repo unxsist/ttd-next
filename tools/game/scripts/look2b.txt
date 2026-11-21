@@ -1,0 +1,62 @@
+# look-b (look pass 2, part B: light, sky, water, life): the seed-1 sites of the 1a look pass, two trains, Top preset;
+# stills at the three 1a cameras (close, bridge, whole map), the lake shore and a mid view, then a short row of
+# frames for things in motion (steam, water, clouds).
+seed 1
+play
+preset 3
+wait 60
+speed 0
+tool track
+xdrag tile:44.5,20.5 tile:46.5,20.5 30
+xmouse tile:47.25,20.75
+xpress
+xmouse tile:48.2,21.7
+wait 3
+xmouse tile:49.25,22.75
+wait 6
+xrelease
+tool bridge
+cam 107 19 -45 22
+wait 10
+xmouse tile:102.5,19.5
+xpress
+xmouse tile:108.5,19.5
+wait 3
+xmouse tile:113.5,19.5
+wait 6
+xrelease
+tool track
+xdrag tile:101.5,19.5 tile:95.5,19.5 30
+xdrag tile:114.5,19.5 tile:120.5,19.5 30
+tool train
+xmouse tile:97.6,19.5
+xclick
+xmouse tile:45.6,20.5
+xclick
+tool none
+speed 1
+cam 47 21 -60 12
+waitsec 6
+jshot b_close
+cam 104 19 -45 14
+waitsec 3
+jshot b_bridge
+cam 109 24 -45 9
+waitsec 3
+jshot b_shore
+cam 64 40 -45 40
+waitsec 3
+jshot b_mid
+cam 64 64 -45 128
+waitsec 4
+jshot b_wide
+cam 104 19 -45 14
+waitsec 3
+jshot b_m0
+waitsec 0.5
+jshot b_m1
+waitsec 0.5
+jshot b_m2
+waitsec 0.5
+jshot b_m3
+quit

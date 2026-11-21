@@ -359,7 +359,8 @@ void AWbLand::BuildChunk(int32 Cx, int32 Cy)
 							Best = FMath::Min(Best, FVector2D(Tx + 0.5 - Px, Ty + 0.5 - Py).Size() - 0.5);
 						}
 					}
-					return FColor(uint8(FMath::Clamp((Best - 0.3) / 3.0, 0.0, 1.0) * 255.0), 255, 255, 255);
+					// look-b: G is the land's level under the corner / 2 (the water's real depth near a bank, for its foam line)
+					return FColor(uint8(FMath::Clamp((Best - 0.3) / 3.0, 0.0, 1.0) * 255.0), uint8(FMath::Clamp(Point(Px, Py), 0, 2) * 127), 255, 255);
 				};
 				WCol.Append({ Open(X, Y), Open(X + 1, Y), Open(X + 1, Y + 1), Open(X, Y + 1) });
 				// A, B, C run west to east then north: clockwise from above in Unreal's axes is (A, B, C) with

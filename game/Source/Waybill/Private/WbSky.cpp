@@ -1,5 +1,9 @@
 #include "WbSky.h"
+#include "WbCamera.h"
+#include "WbLife.h"
 #include "WbTune.h"
+
+#include "EngineUtils.h"
 
 #include "Components/DirectionalLightComponent.h"
 #include "Components/ExponentialHeightFogComponent.h"
@@ -12,7 +16,8 @@
 
 AWbSky::AWbSky()
 {
-	PrimaryActorTick.bCanEverTick = false;
+	PrimaryActorTick.bCanEverTick = true;
+	PrimaryActorTick.TickGroup = TG_PostUpdateWork;
 	RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
 	Sun = CreateDefaultSubobject<UDirectionalLightComponent>(TEXT("Sun"));
 	Sun->SetupAttachment(RootComponent);
@@ -44,6 +49,10 @@ void AWbSky::Apply()
 	Sun->SetDynamicShadowCascades(int32(T.F(TEXT("sun.cascades"), 4.0f)));
 	Sun->SetShadowAmount(T.F(TEXT("sun.shadow_amount"), 0.85f));
 	Sun->SetCastShadows(true);
+	// look-b: contact shadows under small things (rails, wheels, the feet of trees)
+	Sun->ContactShadowLength = T.F(TEXT("sun.contact"), 0.03f);
+	Sun->ContactShadowCastingIntensity = 1.0f;
+	Sun->ContactShadowNonCastingIntensity = 0.0f;
 	Sun->MarkRenderStateDirty();
 	// Soft shadows (virtual shadow maps soften with the sun's angle) and the clouds' shadows on the land.
 	Sun->SetLightSourceAngle(T.F(TEXT("sun.angle"), 1.2f));
@@ -64,7 +73,10 @@ void AWbSky::Apply()
 		ShadowMid->SetScalarParameterValue(TEXT("Coverage"), T.F(TEXT("cloud.shadow_coverage"), 0.38f));
 		ShadowMid->SetScalarParameterValue(TEXT("Softness"), T.F(TEXT("cloud.shadow_softness"), 0.12f));
 		ShadowMid->SetScalarParameterValue(TEXT("Strength"), T.F(TEXT("cloud.shadow"), 0.45f));
-		ShadowMid->SetVectorParameterValue(TEXT("Wind"), T.C(TEXT("cloud.shadow_wind"), FLinearColor(1.0f, 0.4f, 0.0f)));
+		// look-b: the cloud shadows drift with the one wind (wind.dir, wind.speed), a little faster than at the ground
+		const float WYaw = FMath::DegreesToRadians(T.F(TEXT("wind.dir"), 25.0f)), WSpeed = T.F(TEXT("wind.speed"), 0.45f);
+		const float Drift = T.F(TEXT("cloud.shadow_speed"), 1.0f) * (0.6f + 2.0f * WSpeed);
+		ShadowMid->SetVectorParameterValue(TEXT("Wind"), FLinearColor(FMath::Cos(WYaw) * Drift, FMath::Sin(WYaw) * Drift, 0.0f));
 		Sun->SetLightFunctionMaterial(bShadows ? ShadowMid.Get() : nullptr);
 		Sun->SetLightFunctionFadeDistance(1e9f);
 	}
@@ -90,8 +102,8 @@ void AWbSky::Apply()
 		CloudMid->SetScalarParameterValue(TEXT("Cloud_GlobalCoverage"), T.F(TEXT("cloud.coverage"), -0.15f));
 		CloudMid->SetScalarParameterValue(TEXT("Cloud_GlobalDensity"), T.F(TEXT("cloud.density"), 0.008f));
 		CloudMid->SetScalarParameterValue(TEXT("Layout_CloudGlobalScale"), T.F(TEXT("cloud.scale"), 256.0f));
-		const FLinearColor Wind = T.C(TEXT("cloud.wind"), FLinearColor(1.0f, 0.4f, 0.5f));
-		CloudMid->SetVectorParameterValue(TEXT("Layout_WindControls"), FLinearColor(Wind.R, Wind.G, Wind.B, T.F(TEXT("cloud.wind_speed"), 0.33f)));
+		const float WYaw = FMath::DegreesToRadians(T.F(TEXT("wind.dir"), 25.0f));
+		CloudMid->SetVectorParameterValue(TEXT("Layout_WindControls"), FLinearColor(FMath::Cos(WYaw), FMath::Sin(WYaw), 0.5f, T.F(TEXT("cloud.wind_speed"), 0.33f) * (0.5f + T.F(TEXT("wind.speed"), 0.45f))));
 	}
 	Cloud->MarkRenderStateDirty();
 	SkyLight->SetIntensity(T.F(TEXT("sky.intensity"), 1.0f));
@@ -116,4 +128,58 @@ void AWbSky::Apply()
 	P.bOverride_AmbientOcclusionRadius = true; P.AmbientOcclusionRadius = T.F(TEXT("post.ao_radius"), 400.0f);
 	P.bOverride_ColorSaturation = true; P.ColorSaturation = FVector4(1, 1, 1, T.F(TEXT("post.saturation"), 1.0f));
 	P.bOverride_ColorContrast = true; P.ColorContrast = FVector4(1, 1, 1, T.F(TEXT("post.contrast"), 1.0f));
+	// look-b: shadows open a little (local exposure), never black and never flat; a soft warm grade
+	P.bOverride_LocalExposureShadowContrastScale = true; P.LocalExposureShadowContrastScale = T.F(TEXT("post.local_shadows"), 1.0f);
+	P.bOverride_LocalExposureHighlightContrastScale = true; P.LocalExposureHighlightContrastScale = T.F(TEXT("post.local_highlights"), 1.0f);
+	P.bOverride_LocalExposureDetailStrength = true; P.LocalExposureDetailStrength = T.F(TEXT("post.local_detail"), 1.0f);
+	P.bOverride_BloomThreshold = true; P.BloomThreshold = T.F(TEXT("post.bloom_threshold"), -1.0f);
+	const FLinearColor Gain = T.C(TEXT("post.gain"), FLinearColor(1.0f, 1.0f, 1.0f));
+	P.bOverride_ColorGain = true; P.ColorGain = FVector4(Gain.R, Gain.G, Gain.B, 1.0f);
+	const FLinearColor Lift = T.C(TEXT("post.shadow_tint"), FLinearColor(1.0f, 1.0f, 1.0f));
+	P.bOverride_ColorGainShadows = true; P.ColorGainShadows = FVector4(Lift.R, Lift.G, Lift.B, 1.0f);
+	P.bOverride_LumenSkylightLeaking = true; P.LumenSkylightLeaking = T.F(TEXT("sky.leak"), 0.0f);
+	P.bOverride_DynamicGlobalIlluminationMethod = false;
+	// the haze: warm, with the sun's glow towards the sun (its density follows the zoom: Tick)
+	Fog->SetDirectionalInscatteringColor(T.C(TEXT("fog.sun_color"), FLinearColor(0.0f, 0.0f, 0.0f)));
+	Fog->SetDirectionalInscatteringExponent(T.F(TEXT("fog.sun_exponent"), 6.0f));
+	Fog->SetFogMaxOpacity(T.F(TEXT("fog.max"), 1.0f));
+	LastDist = -1.0;
+}
+
+void AWbSky::Tick(float Dt)
+{
+	Super::Tick(Dt);
+	AWbLife::Get(GetWorld());
+	if (!Rig) { for (TActorIterator<AWbCameraRig> It(GetWorld()); It; ++It) { Rig = *It; break; } }
+	if (!Rig) { return; }
+	FWbTune& T = FWbTune::Get();
+	const double Dist = Rig->GetView().Dist;
+	if (FMath::Abs(Dist - LastDist) < LastDist * 0.005 && T.Revision == LastRevision) { return; }
+	LastDist = Dist;
+	LastRevision = T.Revision;
+	// look-b: a warm haze that starts a little before the middle of the view and thickens towards its far edge, the
+	// same at every zoom (so the far side of the map reads as distance without washing the near side out). fog.haze is
+	// the haze's thickness at the top of the view; 0 keeps the fixed fog.density and fog.start.
+	const float Haze = T.F(TEXT("fog.haze"), 0.0f);
+	if (Haze > 0.0f)
+	{
+		Fog->SetStartDistance(float(Dist * T.F(TEXT("fog.haze_start"), 0.8f)));
+		// Unreal's fog density is per 1000 cm; the top of the view lies about 0.45 x the camera's distance beyond the start
+		Fog->SetFogDensity(float(Haze * 1000.0 / (0.45 * Dist)));
+	}
+	// The model-photograph camera: a tilt-shift, the very top and bottom of the view softly out of focus when zoomed in,
+	// gone when zoomed out (a big sensor at the same field of view: the blur falls off with the distance by itself).
+	FPostProcessSettings& P = Post->Settings;
+	const bool bTilt = T.F(TEXT("dof.tiltshift"), 0.0f) > 0.5f;
+	P.bOverride_DepthOfFieldFocalDistance = bTilt;
+	P.bOverride_DepthOfFieldFstop = bTilt;
+	P.bOverride_DepthOfFieldSensorWidth = bTilt;
+	P.bOverride_DepthOfFieldMinFstop = bTilt;
+	if (bTilt)
+	{
+		P.DepthOfFieldFocalDistance = float(Dist);
+		P.DepthOfFieldSensorWidth = T.F(TEXT("dof.sensor_mm"), 2000.0f);
+		P.DepthOfFieldFstop = T.F(TEXT("dof.fstop"), 4.0f);
+		P.DepthOfFieldMinFstop = 0.0f;
+	}
 }

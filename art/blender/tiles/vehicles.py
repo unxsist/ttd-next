@@ -21,7 +21,8 @@ import common as C  # noqa: E402
 
 RAIL_HALF = 0.795      # wheel tread centre from the track centre
 # 1b: the covered van's own painted slot (red-brown by default; art/unreal/tiles_assets.py makes __grey and __brown)
-C.PALETTE.update({"van_paint": ((0.47, 0.25, 0.18), 0.8, 0.0), "vh_roof": ((0.70, 0.69, 0.64), 0.85, 0.0)})
+C.PALETTE.update({"van_paint": ((0.47, 0.25, 0.18), 0.8, 0.0), "vh_roof": ((0.58, 0.58, 0.55), 0.9, 0.0),
+                  "vh_brass": ((0.76, 0.58, 0.27), 0.22, 0.95), "vh_copper": ((0.70, 0.38, 0.22), 0.28, 0.95)})
 
 
 # ------------------------------------------------------------------ parts shared by all three
@@ -321,7 +322,7 @@ def open_wagon(coal=True):
     for x in (-3.4, 3.4):
         g.box((x, 0, z1 - 0.02), (0.03, 2.35, 0.05), "vh_iron")
     if coal:
-        coal_heap(g, -3.33, 3.33, -1.135, 1.135, 1.95, 0.42, seed=5)
+        coal_heap(g, -3.33, 3.33, -1.135, 1.135, 1.95, 0.55, seed=5, nx=32, ny=12)
     return g
 
 
@@ -348,8 +349,8 @@ def coach():
     g.box((0, 0, (zw + zt) / 2), (2 * hx, 2 * hy, zt - zw), HI, bottom=False)
     # footboards
     for s in (-1, 1):
-        g.box((0, s * (hy + 0.07), 0.86), (6.6, 0.14, 0.04), "vh_wood")
-        g.box((0, s * (hy + 0.06), 0.5), (5.8, 0.1, 0.04), "vh_wood")
+        g.box((0, s * (hy + 0.07), 0.86), (6.6, 0.15, 0.04), "vh_wood", col=(1.0, 0.95, 0.85))
+        g.box((0, s * (hy + 0.06), 0.5), (5.8, 0.12, 0.04), "vh_wood", col=(1.0, 0.95, 0.85))
         for x in (-2.6, -0.9, 0.9, 2.6):
             g.box((x, s * (hy + 0.05), 0.68), (0.05, 0.05, 0.38), "vh_iron")
     # four compartments: a door in each, quarter lights either side, beading, handles
@@ -375,6 +376,8 @@ def coach():
             frame_rect(g, xc - 0.26, xc + 0.26, zb + 0.14, zw - 0.1, y + s * 0.004, LO, w=0.035, proud=0.014, side=s, col=(0.62, 0.6, 0.6))
         # waist and cantrail mouldings
         g.box((0, y + s * 0.008, zw), (2 * hx, 0.016, 0.05), "vh_black")
+        g.box((0, y + s * 0.012, zw + 0.045), (2 * hx, 0.008, 0.018), "vh_green_line")
+        g.box((0, y + s * 0.012, zw - 0.045), (2 * hx, 0.008, 0.018), "vh_green_line")
         g.box((0, y + s * 0.008, zt - 0.03), (2 * hx, 0.016, 0.05), LO)
     # ends: beading and a grab rail
     for x, s in ((hx, 1), (-hx, -1)):
@@ -382,11 +385,18 @@ def coach():
         g.box((x + s * 0.03, 0.9, 1.9), (0.03, 0.03, 0.7), "vh_iron")
     # roof with rain strips and lamp tops
     roof(g, -hx - 0.1, hx + 0.1, 2.62, 0.42, 0.06, zt + 0.42, "vh_roof")
+    rr = (1.31 ** 2 + 0.42 ** 2) / 0.84
+    zroof = lambda y: zt + 0.84 - (rr - math.sqrt(rr * rr - y * y))     # the roof's top surface across Y
     for s in (-1, 1):
-        g.box((0, s * 1.05, zt + 0.2), (2 * hx + 0.1, 0.03, 0.03), "vh_roof")
-    for k in range(4):
+        g.box((0, s * 1.05, zroof(1.05) + 0.015), (2 * hx + 0.1, 0.04, 0.04), "vh_iron")          # rain strips
+        g.box((0, s * 0.62, zroof(0.62) + 0.01), (2 * hx + 0.1, 0.03, 0.025), "vh_roof", col=(0.78, 0.78, 0.78))
+    for k in range(4):                    # lamp tops, low (the roof is at the 4 m limit)
         xc = -hx + comp * (k + 0.5)
-        g.lathe([(0.14, zt + 0.36), (0.14, zt + 0.48), (0.1, zt + 0.52), (0.05, zt + 0.58), (0.0, zt + 0.6)], "vh_iron", axis="z", center=(xc, 0, 0), n=14, cap0=False)
+        g.lathe([(0.15, zroof(0.15) - 0.02), (0.15, 3.975), (0.06, 3.99), (0.0, 3.995)], "vh_iron", axis="z", center=(xc, 0, 0), n=14, cap0=False)
+    for k in range(3):                    # torpedo ventilators between the lamps
+        xv = -hx + comp * (k + 1)
+        for s in (-1, 1):
+            g.lathe([(0.0, xv - 0.2), (0.05, xv - 0.12), (0.05, xv + 0.12), (0.0, xv + 0.2)], "vh_iron", axis="x", center=(0, s * 0.45, zroof(0.45) + 0.03), n=8, cap0=False, cap1=False)
     return g
 
 
@@ -492,6 +502,8 @@ def tender_engine():
         g.box(((cx0 + cx1) / 2, y + s * 0.03, 2.31), (cx1 - cx0, 0.03, 0.05), "vh_wood")
         frame_rect(g, cx0 + 0.06, cx1 - 0.06, zf + 0.08, 2.2, y, "vh_green_line", w=0.022, proud=0.006, side=s)
         g.cylinder((cx0 + 0.25, y + s * 0.04, zf + 0.1), (cx0 + 0.25, y + s * 0.04, 2.55), 0.016, "vh_brass", n=6)
+        g.box(((cx0 + cx1) / 2 + 0.05, y + s * 0.03, 1.85), (0.46, 0.012, 0.22), "vh_brass")              # number plate
+        g.box(((cx0 + cx1) / 2 + 0.05, y + s * 0.037, 1.85), (0.38, 0.004, 0.14), "vh_red")
         g.box((cx0 + 0.25, s * 1.18, 0.95), (0.32, 0.18, 0.03), "vh_black")              # steps
         g.box((cx0 + 0.25, s * 1.18, 0.6), (0.32, 0.18, 0.03), "vh_black")
         g.box((cx0 + 0.25, s * 1.26, 0.92), (0.03, 0.03, 0.7), "vh_black")
@@ -603,8 +615,11 @@ def covered_van():
             g.box((sx * (hx + 0.04), -0.56 + k * 0.28, zt - 0.25), (0.02, 0.2, 0.025), P)
         g.box((sx * (hx + 0.05), 0.85, zb + 0.9), (0.03, 0.03, 0.8), "vh_iron")
     roof(g, -hx - 0.12, hx + 0.12, 2.6, 0.32, 0.05, zt + 0.32, "vh_roof")
-    for x in (-hx - 0.12, hx + 0.12):
-        pass
+    for k in range(13):                   # roof ribs (the carlines' cover strips)
+        xr = -hx + 0.05 + k * (2 * hx - 0.1) / 12
+        roof(g, xr - 0.03, xr + 0.03, 2.64, 0.325, 0.03, zt + 0.345, "vh_iron")
+    g.box((1.1, 0, zt + 0.655), (0.75, 0.62, 0.07), "vh_roof", col=(0.85, 0.85, 0.85))     # a roof hatch
+    g.box((1.1, 0, zt + 0.695), (0.81, 0.68, 0.025), "vh_iron")
     return g
 
 

@@ -29,6 +29,21 @@ cam 64 40 -45 40
 waitsec 3
 perf top_tour 15 tour
 jshot perf_top_end
+# the cost of the ground cover alone: the same woods with the drawing's own plants off (the core's trees stay)
+console wb.Set cover.grass 0
+console wb.Set cover.undergrowth 0
+console wb.Set cover.shore 0
+seed 1
+play
+preset 3
+cam 50 30 -45 40
+waitsec 10
+perf top_woods_mid_nocover 8
+console wb.Set cover.grass 1
+console wb.Set cover.undergrowth 1
+console wb.Set cover.shore 1
+seed 1
+play
 preset 1
 cam 50 30 -45 40
 waitsec 10

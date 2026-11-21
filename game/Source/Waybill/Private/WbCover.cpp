@@ -237,7 +237,7 @@ void AWbCover::RebuildBlock(int32 Bx, int32 By)
 					const int32 M = Rand01(Hash(R + 3)) < 0.6 ? MReeds + (R >> 4) % 2 : MRushes + (R >> 5) % 2;
 					Add(M, Mx, My, Rand01(Hash(R + 4)) * 2.0 * PI, 0.8 + 0.4 * Rand01(Hash(R + 5)), false, R, Land->GroundLevel(Mx, My) * Lu);
 				}
-				if (LandAround == 0 && Rand01(Hash(Seed + 7u)) < 0.3 * Shore)
+				if (Rand01(Hash(Seed + 7u)) < (LandAround == 0 ? 0.3 : 0.22) * Shore)
 				{
 					bool bNear = false;
 					for (int32 Dy = -2; Dy <= 2 && !bNear; ++Dy) { for (int32 Dx = -2; Dx <= 2; ++Dx) { if (!TileAt(X + Dx, Y + Dy).water) { bNear = true; break; } } }
@@ -402,6 +402,9 @@ void AWbCover::RebuildBlock(int32 Bx, int32 By)
 			Comp->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 			Comp->SetCastShadow(CastsShadow(M));
 			Comp->NumCustomDataFloats = 1;
+			// the wind does not re-render the cached virtual shadow pages every frame (the shadows keep the plants' rest
+			// shape; at the game camera the difference is a few centimetres)
+			if (Tune.F(TEXT("tree.rigid_shadows"), 1.0f) > 0.5f) { Comp->ShadowCacheInvalidationBehavior = EShadowCacheInvalidationBehavior::Rigid; }
 			if (Sinks(M))
 			{
 				// sunk into the ground by the material before this distance: culled, never seen to go

@@ -414,6 +414,10 @@ void FWbHud::Signs()
 		const float Tw = D.TextW(Name, Ft) + 30.0f;
 		const FWbRect R(P.X - Tw * 0.5f, P.Y - 10.0f, Tw, 20.0f);
 		if (R.R() < 0 || R.X > W || R.B() < BarBottom || R.Y > H) { continue; }
+		// A sign under a pane (the dock, the bar) is not drawn: it showed through the dock as a faint smudge.
+		bool bUnder = false;
+		for (const FWbRect& Pn : PrevPanes) { if (R.X < Pn.R() && R.R() > Pn.X && R.Y < Pn.B() && R.B() > Pn.Y) { bUnder = true; break; } }
+		if (bUnder) { continue; }
 		SignRects.Add({ V.id, R });
 		if (R.Contains(MouseRef)) { Hover = V.id; }
 	}

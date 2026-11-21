@@ -137,7 +137,7 @@ void AWbRail::AddPlatformParts(const wbg::Core& C, int32 X, int32 Y, TArray<FWbP
 {
 	// the notes of step 1b-assets: four half slabs a tile, each at the tile's transform (the front half, +X along the
 	// station) or that turned 180 degrees (the back half) with left and right swapped; end slabs where the row ends;
-	// fences on outer sides (the end fence on an end slab); canopy, lamp and bench by a hash of the tile; nameboards at
+	// fences on outer sides (the end fence on an end slab); canopies by column, lamps and one middle part a half by hash; nameboards at
 	// the ends of the first and last row; one building per row 0 run on its outer side at the (lower) middle tile, and
 	// nothing else on that side of that tile.
 	const wbg::PlatformView Pv = C.platform(X, Y);
@@ -155,8 +155,10 @@ void AWbRail::AddPlatformParts(const wbg::Core& C, int32 X, int32 Y, TArray<FWbP
 	const bool bLeftIsHi = Pv.axis == 0;
 	const bool bBuilding = Pv.row == 0 && Pv.pos == (Pv.length - 1) / 2;   // the building stands on the lo side
 	const bool bMiddle = !Pv.end_back && !Pv.end_front;
-	const bool bCanopyTile = bMiddle && Pv.length >= 3 && (TileHash(X, Y) % 3) != 0;
-	const FName Board[2] = { TEXT("st_board_l"), TEXT("st_board_r") };
+	// Canopies by the tile's column along the station (not per tile), so every row is covered at the same places and
+	// the canopies of rows side by side meet over an island as one spine.
+	const int32 Along = Pv.axis == 0 ? X : Y;
+	const bool bCanopyTile = bMiddle && Pv.length >= 3 && (TileHash(Along, 7) % 4) != 0;
 	for (int32 Front = 0; Front < 2; ++Front)
 	{
 		const FTransform Xf = At(X + 0.5, Y + 0.5, Pv.z, Front ? Axis : Axis + 180.0);
@@ -179,7 +181,14 @@ void AWbRail::AddPlatformParts(const wbg::Core& C, int32 X, int32 Y, TArray<FWbP
 			const uint32 Hv = TileHash(X, Y, uint32(Front), uint32(bHi));
 			if (!bEnd && bCanopyTile) { Put(TEXT("st_canopy")); }
 			if (Hv % 2 == 0) { Put(TEXT("st_lamp")); }   // the lamp stands before the ramp (x < 5.3) on an end half too
-			if (Hv % 5 == 1) { Put(TEXT("st_bench")); }
+			// One middle-of-platform part a half at most (they share one spot): on a middle half a bench (2 in 10),
+			// flowers, a shelter, goods, luggage, posters or a clock (1 in 10 each) or nothing (2 in 10); on an end half a
+			// water column, a bench or nothing (a third each).
+			static const TCHAR* const Mid[10] = { TEXT("st_bench"), TEXT("st_bench"), TEXT("st_mid_flowers"), TEXT("st_mid_shelter"), TEXT("st_mid_goods"),
+				TEXT("st_mid_luggage"), TEXT("st_mid_posters"), TEXT("st_mid_clock"), nullptr, nullptr };
+			const uint32 M = (Hv >> 3) % 10;
+			const TCHAR* Extra = bEnd ? (M % 3 == 0 ? TEXT("st_mid_water") : M % 3 == 1 ? TEXT("st_bench") : nullptr) : Mid[M];
+			if (Extra) { Put(Extra); }
 			if ((Pv.row == 0 || Pv.row == Pv.rows - 1) && bEnd && bOuter) { Put(TEXT("st_board")); }
 		}
 	}

@@ -82,6 +82,8 @@ wait 3
 xclick
 expect exec_ok
 # a S-N line with depots facing E and W
+cam 55 32 -30 30
+wait 10
 tool track
 xdrag tile:57.5,28.5 tile:57.5,36.5 20
 tool depot
@@ -102,7 +104,7 @@ waitsec 1
 cam 49 27 -30 30
 wait 10
 jshot w10_all
-cam 46.5 23.5 -30 14
+cam 46.5 23.5 -30 12
 wait 6
 jshot w11_3x5
 cam 46.5 23.5 150 14
@@ -203,23 +205,25 @@ waitsec 1.5
 jshot w33_in_08
 waitsec 1.5
 jshot w33_in_09
-# the tender engine standing, then running (wheels and rods)
-until status 2 train_standing 120
-cam 54.5 31.5 -30 9
-wait 6
-jshot w34_tender_standing
-cam 54.9 31.5 60 4
-wait 6
-jshot w35_tender_close
-until status 2 train_heading 30
-waitsec 2.5
-cam 53.2 31.5 -20 4
+# the tender engine, followed by the camera: running (wheels and rods, three frames apart), then standing
+open train 2
+wait 4
+cam 50 31.5 -30 5
 wait 2
+xmouse ui:train_follow
+xclick
+waitsec 2
 jshot w36_tender_run_a
 wait 3
 jshot w36_tender_run_b
 wait 3
 jshot w36_tender_run_c
+until status 2 train_standing 120
+waitsec 1
+jshot w34_tender_standing
+xmouse ui:train_follow
+xclick
+close
 expect stand_ins_max 0
 
 # job 2: the dust of a drag at the default zoom (40 tiles across)
@@ -276,46 +280,46 @@ xmouse tile:44,36
 wait 10
 jshot w42_nl_depot_rows
 # the train list scrolls
-cmd buy 3 0
-cmd buy 3 3
-cmd buy 3 0
-cmd buy 3 3
-cmd buy 3 0
-cmd buy 3 3
-cmd buy 3 0
-cmd buy 3 3
-cmd buy 3 0
-cmd buy 3 3
-cmd buy 3 0
-cmd buy 3 3
-cmd buy 3 0
-cmd buy 3 3
-cmd buy 3 0
-cmd buy 3 3
-cmd buy 3 0
-cmd buy 3 3
-cmd buy 3 0
-cmd buy 3 3
-cmd buy 3 0
-cmd buy 3 3
-cmd buy 3 0
-cmd buy 3 3
-cmd buy 3 0
-cmd buy 3 3
-cmd buy 3 0
-cmd buy 3 3
-cmd buy 3 0
-cmd buy 3 3
-cmd buy 3 0
-cmd buy 3 3
-cmd buy 3 0
-cmd buy 3 3
-cmd buy 3 0
-cmd buy 3 3
-cmd buy 3 0
-cmd buy 3 3
-cmd buy 3 0
-cmd buy 3 3
+cmd buy 2 0
+cmd buy 2 3
+cmd buy 2 0
+cmd buy 2 3
+cmd buy 2 0
+cmd buy 2 3
+cmd buy 2 0
+cmd buy 2 3
+cmd buy 2 0
+cmd buy 2 3
+cmd buy 2 0
+cmd buy 2 3
+cmd buy 2 0
+cmd buy 2 3
+cmd buy 2 0
+cmd buy 2 3
+cmd buy 2 0
+cmd buy 2 3
+cmd buy 2 0
+cmd buy 2 3
+cmd buy 2 0
+cmd buy 2 3
+cmd buy 2 0
+cmd buy 2 3
+cmd buy 2 0
+cmd buy 2 3
+cmd buy 2 0
+cmd buy 2 3
+cmd buy 2 0
+cmd buy 2 3
+cmd buy 2 0
+cmd buy 2 3
+cmd buy 2 0
+cmd buy 2 3
+cmd buy 2 0
+cmd buy 2 3
+cmd buy 2 0
+cmd buy 2 3
+cmd buy 2 0
+cmd buy 2 3
 open list 0
 wait 6
 jshot w43_nl_list_top

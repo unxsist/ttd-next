@@ -1,0 +1,26 @@
+{
+ "id": "st_mid_water_l",
+ "glb": "tiles/st_mid_water_l.glb",
+ "tris": 464,
+ "bounds_m": {
+  "min": [
+   0.24,
+   2.6575,
+   0.9473
+  ],
+  "max": [
+   3.4148,
+   4.425,
+   3.995
+  ]
+ },
+ "slots": [
+  "st_paint_green",
+  "st_iron",
+  "vh_coal"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "the tile's centre on the track formation; +X along the station; authored for the front half (x 0..8)",
+ "platform_top_m": 0.95,
+ "face_from_centre_m": 1.75
+}

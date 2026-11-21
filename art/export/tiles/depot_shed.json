@@ -1,7 +1,7 @@
 {
  "id": "depot_shed",
  "glb": "tiles/depot_shed.glb",
- "tris": 4980,
+ "tris": 5382,
  "bounds_m": {
   "min": [
    -7.9,
@@ -22,6 +22,7 @@
   "tk_railhead",
   "st_wood",
   "st_brick",
+  "st_whitewash",
   "st_dressing",
   "st_window",
   "st_slate",
@@ -29,6 +30,7 @@
   "st_ridge",
   "st_rooflight",
   "dp_door",
+  "dp_ash",
   "st_paint_green",
   "vh_coal",
   "st_lamp_glass"

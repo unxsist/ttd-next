@@ -1,17 +1,17 @@
 {
  "id": "veh_coach",
  "glb": "tiles/veh_coach.glb",
- "tris": 5646,
+ "tris": 5894,
  "bounds_m": {
   "min": [
    -4.0,
-   -1.39,
+   -1.395,
    0.345
   ],
   "max": [
    4.0,
-   1.39,
-   3.96
+   1.395,
+   3.995
   ]
  },
  "slots": [

@@ -1,7 +1,7 @@
 {
  "id": "st_building_l",
  "glb": "tiles/st_building_l.glb",
- "tris": 6503,
+ "tris": 8036,
  "bounds_m": {
   "min": [
    -7.045,
@@ -9,9 +9,9 @@
    0.9473
   ],
   "max": [
-   7.045,
+   7.04,
    7.895,
-   7.75
+   9.8
   ]
  },
  "slots": [

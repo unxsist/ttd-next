@@ -496,8 +496,9 @@ def quoins(g, x, y, z0, z1, sx, sy):
 
 def building():
     """The station building on the left of the track, over the whole tile's slab: x -7..7, y 3.6..8 (front to the
-    platform at -Y). A brick hall with a slate roof, a central gabled pavilion with the door and a clock, sash
-    windows, chimneys, a fretted awning over the front, lamps and a bench."""
+    platform at -Y). A brick hall with a slate roof, a central gabled pavilion with the door and a clock, a
+    two-storey station house at the +X end with its gable to the platform, sash windows, chimneys, a fretted awning over
+    the front, lamps and benches."""
     g = C.Geo()
     rng = np.random.default_rng(21)
     yf, yb = 4.25, 7.35               # main front and back walls (the back door's hood and the churns stay inside y = 8)
@@ -507,6 +508,8 @@ def building():
     zp = zb + 0.45                    # top of the plinth
     ze = zb + 3.75                    # eaves
     zr = ze + 1.6                     # ridge
+    xw0 = 3.2                         # the station house: x xw0..x1, two storeys
+    ze2, zr2 = zb + 6.2, zb + 7.55
     # plinth and walls
     walls_box(g, x0 - 0.05, x1 + 0.05, yf - 0.05, yb + 0.05, zb, zp, "st_dressing")
     g.box((0, (yf + yb) / 2, zp + 0.02), (x1 - x0 + 0.14, yb - yf + 0.14, 0.06), "st_dressing")
@@ -521,12 +524,31 @@ def building():
         g.box((0, yb + 0.02, zz), (x1 - x0, 0.06, hh), "st_dressing")
         for x in (x0 - 0.02, x1 + 0.02):
             g.box((x, (yf + yb) / 2, zz), (0.06, yb - yf, hh), "st_dressing")
-    for (x, y, sx, sy) in ((x0, yf, -1, -1), (x1, yf, 1, -1), (x0, yb, -1, 1), (x1, yb, 1, 1)):
+    for (x, y, sx, sy) in ((x0, yf, -1, -1), (x0, yb, -1, 1)):
         quoins(g, x, y, zp, ze, sx, sy)
-    # roof with gables at the ends
-    slope_z = gable_roof_x(g, x0, x1, yf, yb, ze, zr, over=0.35)
-    for x, sx in ((x0, -1), (x1, 1)):
-        gable_wall(g, x, yf, yb, ze, zr, sx)
+    for (x, y, sx, sy) in ((x1, yf, 1, -1), (x1, yb, 1, 1)):
+        quoins(g, x, y, zp, ze2, sx, sy)
+    for (y, sy) in ((yf, -1), (yb, 1)):
+        quoins(g, xw0, y, ze, ze2, -1, sy)
+    # roof of the hall with a gable at -X (the house closes it at +X)
+    slope_z = gable_roof_x(g, x0, xw0, yf, yb, ze, zr, over=0.35)
+    gable_wall(g, x0, yf, yb, ze, zr, -1)
+    # the station house's upper storey, a band at the floor, its roof with the ridge across (gables front and back)
+    walls_box(g, xw0, x1, yf, yb, ze, ze2)
+    for zz in (ze2 - 0.18,):
+        g.box(((xw0 + x1) / 2, yf - 0.02, zz), (x1 - xw0, 0.06, 0.12), "st_dressing")
+        g.box(((xw0 + x1) / 2, yb + 0.02, zz), (x1 - xw0, 0.06, 0.12), "st_dressing")
+        g.box((x1 + 0.02, (yf + yb) / 2, zz), (0.06, yb - yf, 0.12), "st_dressing")
+    g2 = C.Geo()
+    gable_roof_x(g2, yf, yb, -x1, -xw0, ze2, zr2, over=0.12)
+    gable_wall(g2, yf, -x1, -xw0, ze2, zr2, -1)
+    gable_wall(g2, yb, -x1, -xw0, ze2, zr2, 1)
+    g.extend(g2, xf=lambda q: np.array([-q[1], q[0], q[2]]))
+    xw = (xw0 + x1) / 2
+    for y, s in ((yf, -1), (yb, 1)):                 # bargeboards with a finial on both gables
+        for sx in (-1, 1):
+            bar(g, (xw + sx * 1.9, y + s * 0.1, ze2 - 0.12), (xw, y + s * 0.1, zr2 + 0.03), 0.05, 0.2, "st_paint_cream")
+        g.lathe([(0.05, zr2), (0.05, zr2 + 0.3), (0.0, zr2 + 0.6)], "st_paint_cream", axis="z", center=(xw, y + s * 0.1, 0), n=8)
     # the pavilion: brick block from ypf to the main wall, its own gable to the platform, taller
     pze, pzr = ze + 0.75, zr + 0.2
     walls_box(g, pv0, pv1, ypf, yf + 0.01, zp, pze, skip=("+y",))
@@ -589,6 +611,12 @@ def building():
         window(g, x, yf, -1, zb + 1.15, 0.85, 1.75, panes=(2, 4))
     for x in (-5.4, -4.0, -2.6, 2.6, 4.0, 5.4):
         window(g, x, yb, 1, zb + 1.15, 0.85, 1.75, panes=(2, 4))
+    for x in (4.25, 5.75):
+        window(g, x, yf, -1, zb + 4.0, 0.8, 1.5, panes=(2, 4))
+        window(g, x, yb, 1, zb + 4.0, 0.8, 1.5, panes=(2, 4))
+    # a small round window in the house's front gable
+    g.lathe([(0.0, yf - 0.004), (0.26, yf - 0.004)], "st_window", axis="y", center=(xw, 0, ze2 + 0.6), n=16, cap0=False, cap1=False)
+    g.lathe([(0.26, yf - 0.006), (0.36, yf - 0.006)], "st_dressing", axis="y", center=(xw, 0, ze2 + 0.6), n=16, cap0=False, cap1=False)
     # the back door (to the road) with a small hood
     g.poly([(0.65, yb + 0.002, zb), (-0.65, yb + 0.002, zb), (-0.65, yb + 0.002, zb + 2.4), (0.65, yb + 0.002, zb + 2.4)], "st_paint_green")
     g.box((0, yb + 0.03, zb + 2.55), (1.7, 0.06, 0.3), "st_dressing")
@@ -599,14 +627,16 @@ def building():
         bar(g, (s * 0.85, yb, zb + 2.35), (s * 0.85, yb + 0.5, zb + 2.72), 0.05, 0.05, "st_paint_cream")
     # gable ends: a round window each, two windows below
     for x, sx in ((x0, -1), (x1, 1)):
-        for yy in (5.1, 6.5):
+        for yy, wz, wh in ((5.1, zb + 1.15, 1.7), (6.5, zb + 1.15, 1.7)) + (((5.1, zb + 4.0, 1.5), (6.5, zb + 4.0, 1.5)) if sx > 0 else ()):
             yc0 = (yf + yb) / 2
             w2 = C.Geo()
-            window(w2, (yc0 - yy) if sx > 0 else (yy - yc0), 0.0, 1, zb + 1.15, 0.8, 1.7, panes=(2, 4))
+            window(w2, (yc0 - yy) if sx > 0 else (yy - yc0), 0.0, 1, wz, 0.8, wh, panes=(2, 4))
             if sx > 0:
                 g.extend(w2, xf=lambda q, x=x, yc0=yc0: np.array([x + q[1], yc0 - q[0], q[2]]))
             else:
                 g.extend(w2, xf=lambda q, x=x, yc0=yc0: np.array([x - q[1], yc0 + q[0], q[2]]))
+        if sx > 0:
+            continue
         # round window in the gable
         zc = ze + 0.65
         g.lathe([(0.3, x + sx * 0.002), (0.0, x + sx * 0.002)] if sx > 0 else [(0.0, x + sx * 0.002), (0.3, x + sx * 0.002)], "st_window", axis="x",
@@ -614,9 +644,9 @@ def building():
         g.lathe([(0.42, x + sx * 0.002), (0.3, x + sx * 0.002)] if sx > 0 else [(0.3, x + sx * 0.002), (0.42, x + sx * 0.002)], "st_dressing", axis="x",
                 center=(0, (yf + yb) / 2, zc), n=16, cap0=False, cap1=False)
     # chimneys: one on each gable, one tall on the ridge behind the pavilion
-    for x in (x0 + 0.45, x1 - 0.45):
-        chimney(g, x, (yf + yb) / 2, zr - 0.6, zr + 1.05, w=0.75, d=0.55)
-    chimney(g, 3.3, (yf + yb) / 2 + 0.6, slope_z((yf + yb) / 2 + 0.6) - 0.3, zr + 0.85, w=0.6, d=0.5)
+    chimney(g, x0 + 0.45, (yf + yb) / 2, zr - 0.6, zr + 1.05, w=0.75, d=0.55)
+    chimney(g, -3.6, (yf + yb) / 2 + 0.6, slope_z((yf + yb) / 2 + 0.6) - 0.3, zr + 0.85, w=0.6, d=0.5)
+    chimney(g, x1 - 0.5, (yf + yb) / 2, zr2 - 1.0, zr2 + 0.9, w=0.6, d=0.75)
     # the awning along the front, either side of the pavilion: glazed lean-to on cast brackets with a valance
     za, ya_out = zb + 3.05, 2.55
     for xa, xb in ((x0 + 0.1, pv0 - 0.35), (pv1 + 0.35, x1 - 0.1)):

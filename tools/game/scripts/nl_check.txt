@@ -1,0 +1,113 @@
+# Dutch everywhere: every control's tooltip, every tool's hint, refusals, toasts, the menu, Settings and the F8 note in
+# Dutch. Any text the table misses is logged as "untranslated (nl)"; the run's summary lists them.
+#   tools/game/run.sh nl tools/game/scripts/nl_check.txt
+seed 1
+play
+screen settings
+wait 5
+xmouse ui:set_lang_nl
+xclick
+screen none
+cam 47 21 -45 24
+wait 5
+xmouse ui:group_rail
+waitsec 0.6
+xmouse ui:group_land
+waitsec 0.6
+xmouse ui:group_train
+waitsec 0.6
+xmouse ui:undo
+waitsec 0.6
+xmouse ui:speed_0
+waitsec 0.6
+xmouse ui:speed_1
+waitsec 0.6
+xmouse ui:speed_4
+waitsec 0.6
+xmouse ui:newmap
+waitsec 0.6
+xmouse ui:settings
+waitsec 0.6
+tool track
+wait 3
+xmouse ui:tool_track
+waitsec 0.6
+xmouse ui:tool_bridge
+waitsec 0.6
+xmouse ui:tool_tunnel
+waitsec 0.6
+xmouse ui:tool_remove
+waitsec 0.6
+xmouse tile:44.5,20.5
+wait 5
+xdrag tile:44.5,20.5 tile:46.5,20.5 20
+xmouse tile:44.5,20.5
+wait 5
+remove on
+xmouse tile:45.5,20.5
+wait 5
+remove off
+tool bridge
+xmouse tile:44.5,20.5
+wait 5
+xpress
+xmouse tile:44.5,24.5
+wait 5
+xrelease
+remove on
+xmouse tile:44.5,20.5
+wait 5
+remove off
+tool tunnel
+xmouse tile:48.5,22.5
+wait 5
+remove on
+wait 5
+remove off
+tool raise
+wait 3
+xmouse ui:tool_raise
+waitsec 0.6
+xmouse ui:tool_lower
+waitsec 0.6
+xmouse tile:2,2
+wait 5
+tool lower
+xmouse tile:47,22
+wait 5
+tool train
+wait 3
+xmouse ui:tool_train
+waitsec 0.6
+xmouse tile:45.6,20.5
+wait 5
+xclick
+remove on
+xmouse tile:45.6,20.5
+wait 5
+remove off
+tool none
+xmouse tile:47,21
+wait 5
+undo
+wait 5
+redo
+wait 5
+undo
+undo
+undo
+undo
+undo
+undo
+wait 5
+screen menu
+wait 5
+screen settings
+wait 5
+screen none
+xkey F8
+waitsec 2
+xkey Escape
+waitsec 1
+jshot nl_end
+quit

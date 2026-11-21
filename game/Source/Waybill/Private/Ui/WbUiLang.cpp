@@ -32,6 +32,7 @@ namespace
 		TArray<FPattern> Patterns;
 	};
 	FTable GTable;
+	TSet<FString> GOutputs;     // every translation in the table (a text already in the language is not a miss)
 	FCaseMap GDrawCache;        // game thread: what the draw layer asked, and the answer ("" = no translation)
 
 	bool Compile(const FString& En, const FString& Out, FPattern& P)
@@ -255,6 +256,8 @@ void WbSetLanguage(const FString& Code)
 		T.Patterns.Sort([](const FPattern& A, const FPattern& B) { return A.Literal > B.Literal; });
 		UE_LOG(LogTemp, Display, TEXT("LogWb: interface: language %s: %d texts, %d patterns from %d files"), *T.Code, T.Exact.Num(), T.Patterns.Num(), Files.Num());
 	}
+	GOutputs.Reset();
+	for (const auto& KV : T.Exact) { GOutputs.Add(KV.Value); }
 	GTable = MoveTemp(T);
 }
 
@@ -280,5 +283,12 @@ bool WbTrDraw(const FString& S, FString& Out)
 	const bool bHit = Lookup(S, Tr);
 	GDrawCache.Add(S, bHit ? Tr : FString());
 	if (bHit) { Out = MoveTemp(Tr); }
+	else
+	{
+		// Every text on screen must be in the table: a miss is logged once (scripts collect them: tools/game/scripts/nl_check.txt).
+		bool bWord = false;
+		for (TCHAR C : S) { if (FChar::IsLower(C)) { bWord = true; break; } }
+		if (bWord && !GOutputs.Contains(S)) { UE_LOG(LogTemp, Display, TEXT("LogWb: untranslated (%s): %s"), *GTable.Code, *S); }
+	}
 	return bHit;
 }

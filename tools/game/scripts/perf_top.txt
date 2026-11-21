@@ -1,0 +1,21 @@
+# Frame rate at the Top preset (Lumen, software tracing): the same scene as perf_1a.txt.
+seed 1
+play
+speed 1
+fps free
+tool track
+xdrag tile:40.5,20.5 tile:46.5,20.5 20
+xdrag tile:47.25,20.75 tile:52.25,25.75 20
+tool bridge
+xdrag tile:102.5,19.5 tile:113.5,19.5 20
+tool none
+preset 3
+cam 80 40 -45 60
+waitsec 8
+perf top_idle 8
+perf top_tour 15 tour
+cam 64 64 -45 128
+waitsec 3
+perf top_whole_map 6
+jshot top_end
+quit

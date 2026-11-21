@@ -17,4 +17,6 @@ exposure.bias = 0
 
 # water surface above level 0, in levels
 water.level = 0.08
-grid.strength = 0.55
+
+grid.width_cm = 12
+grid.opacity = 0.36

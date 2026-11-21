@@ -80,7 +80,7 @@ struct WbWater
             float2 r = float2(dot(q, wd) - c * t, dot(q, wp) * 0.38) / l + i * 17.3;
             float n = vnoise(r) + 0.5 * vnoise(r * 2.03 + 5.1) - 0.75;
             float vis = saturate(l / (px * 6.0) - 0.4);
-            float a = l * 0.02 * amp;
+            float a = l * 0.055 * amp;
             h += a * vis * n;
             lost += (1.0 - vis) * a * 6.2831853 / l * 0.5;
         }
@@ -163,9 +163,9 @@ def build_water(mpc):
     bed = g.tex_object("BedTex", shore)
     inputs = [("P", wp), ("Tm", t), ("VC", vc), ("Wind", wind), ("BedTex", bed),
               ("BedInv", g.vector("BedInv", (1.0, 1.0, 1.0))), ("BedTint", g.vector("BedTint", (0.42, 0.37, 0.27))),
-              ("BedWater", g.vector("BedWater", (0.42, 0.56, 0.5))), ("BedMetres", g.scalar("BedMetres", 3.0)),
-              ("BedAmount", g.scalar("BedAmount", 0.55)), ("DeepAt", g.scalar("DeepAt", 0.22)),
-              ("Shallow", g.vector("Shallow", (0.055, 0.14, 0.14))), ("Deep", g.vector("Deep", (0.03, 0.095, 0.16))),
+              ("BedWater", g.vector("BedWater", (0.55, 0.62, 0.48))), ("BedMetres", g.scalar("BedMetres", 3.0)),
+              ("BedAmount", g.scalar("BedAmount", 0.32)), ("DeepAt", g.scalar("DeepAt", 0.12)),
+              ("Shallow", g.vector("Shallow", (0.045, 0.12, 0.105))), ("Deep", g.vector("Deep", (0.02, 0.075, 0.14))),
               ("Refract", g.scalar("Refract", 30.0)), ("Caustics", g.scalar("Caustics", 0.22)),
               ("GustM", g.scalar("GustM", 45.0)), ("RippleStrength", g.scalar("RippleStrength", 1.0)), ("RippleScale", g.scalar("RippleScale", 1.0)),
               ("FishRate", g.scalar("FishRate", 0.22)), ("LevelCm", g.scalar("LevelCm", 500.0)),
@@ -177,7 +177,7 @@ def build_water(mpc):
     g.out(n, "", MP.MP_NORMAL)
     g.out(n, "Base", MP.MP_BASE_COLOR)
     g.out(n, "Rough", MP.MP_ROUGHNESS)
-    g.out(g.scalar("Specular", 0.25), "", MP.MP_SPECULAR)
+    g.out(g.scalar("Specular", 0.18), "", MP.MP_SPECULAR)
     return g.finish()
 
 
@@ -305,7 +305,7 @@ def main(args):
                       vectors={"Tint": (0.92, 0.92, 0.94)}, textures={"Tex": textures["b_steam_puffs"]})
         make_instance(shadow, MATS, "MI_LookSteamShadow", scalars={"SoftCm": 150.0, "Strength": 1.0}, textures={"Tex": textures["b_steam_puffs"]})
     if "b_cloud_wisps" in textures:
-        make_instance(sprite, MATS, "MI_LookWisp", scalars={"SoftCm": 4000.0, "Gain": 3.0, "Curve": 0.85, "Strength": 1.0, "Glow": 0.15},
+        make_instance(sprite, MATS, "MI_LookWisp", scalars={"SoftCm": 4000.0, "Gain": 3.0, "Curve": 0.85, "Strength": 1.0, "Glow": 1.2},
                       vectors={"Tint": (0.95, 0.95, 0.96)}, textures={"Tex": textures["b_cloud_wisps"]})
     import_life(build_bird())
     log("=== LOOK_ASSETS_OK")

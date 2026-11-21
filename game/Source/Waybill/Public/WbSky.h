@@ -38,5 +38,7 @@ public:
 	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> ShadowMid;
 	UPROPERTY(Transient) TObjectPtr<class AWbCameraRig> Rig;
 	double LastDist = -1.0;
+	float TiltAmount = 0.0f;
+	void ApplyTiltShift(float Dt);
 	uint32 LastRevision = 0;
 };

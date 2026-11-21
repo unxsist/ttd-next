@@ -318,7 +318,7 @@ double AWbLife::Ground(double X, double Y) const
 
 void AWbLife::Birds(float Dt)
 {
-	if (!BirdMesh || !Rig) { return; }
+	if (!BirdMesh || !Rig) { static bool bOnce = false; if (!bOnce) { bOnce = true; UE_LOG(LogWb, Display, TEXT("LogWb: life: no gulls (%s)"), BirdMesh ? TEXT("no camera") : TEXT("SM_life_gull missing")); } return; }
 	const FWbTune& T = FWbTune::Get();
 	const FWbView& V = Rig->GetView();
 	const double Tiles = Rig->TilesAcross();
@@ -331,7 +331,7 @@ void AWbLife::Birds(float Dt)
 		Flock.Dir = FVector(FMath::Cos(Ang), FMath::Sin(Ang), 0.0f);
 		const FVector Side(-Flock.Dir.Y, Flock.Dir.X, 0.0f);
 		const double Margin = Radius + 6000.0;
-		Flock.Start = FVector(V.Focus.X, V.Focus.Y, 0.0) - Flock.Dir * Margin + Side * R.FRandRange(-0.45f, 0.45f) * Radius;
+		Flock.Start = FVector(V.Focus.X, V.Focus.Y, 0.0) - Flock.Dir * Margin + Side * R.FRandRange(-0.18f, 0.18f) * Radius;
 		Flock.Start.Z = FMath::Max(Ground(V.Focus.X, V.Focus.Y), Ground(Flock.Start.X, Flock.Start.Y)) + R.FRandRange(2600.0f, 4200.0f);
 		Flock.Length = 2.0 * Margin;
 		Flock.Speed = T.F(TEXT("life.bird_speed_cms"), 1100.0f) * R.FRandRange(0.85f, 1.15f);
@@ -339,17 +339,22 @@ void AWbLife::Birds(float Dt)
 		Flock.Seed = R.RandRange(0, 1 << 20);
 		Flock.T0 = Clock;
 		Flock.bActive = true;
+		UE_LOG(LogWb, Display, TEXT("LogWb: life: %d gulls set off at %.0f s, %.0f m from the view's middle"), Flock.Count, Clock, Margin / 100.0);
 	}
 	if (!Flock.bActive) { if (BirdMesh->GetInstanceCount() > 0) { BirdMesh->ClearInstances(); } return; }
 	const double Run = (Clock - Flock.T0) * Flock.Speed;
-	if (Run > Flock.Length)
+	// the view moved far away from the flock: it ends unseen, and the next one comes sooner
+	const FVector Mid = Flock.Start + Flock.Dir * Run;
+	const bool bGone = FVector::Dist2D(Mid, V.Focus) > (Radius + 6000.0) * 1.8;
+	if (Run > Flock.Length || bGone)
 	{
+		UE_LOG(LogWb, Display, TEXT("LogWb: life: the gulls are gone at %.0f s (%s)"), Clock, bGone ? TEXT("the view moved away") : TEXT("across"));
 		Flock.bActive = false;
-		NextFlock = Clock + T.F(TEXT("life.bird_every_s"), 35.0f) * FMath::FRandRange(0.6f, 1.4f);
+		NextFlock = Clock + T.F(TEXT("life.bird_every_s"), 35.0f) * FMath::FRandRange(0.6f, 1.4f) * (bGone ? 0.3f : 1.0f);
 		BirdMesh->ClearInstances();
 		return;
 	}
-	const float Scale = T.F(TEXT("life.bird_scale"), 1.2f);
+	const float Scale = T.F(TEXT("life.bird_scale"), 2.2f);
 	const FVector Side(-Flock.Dir.Y, Flock.Dir.X, 0.0f);
 	const float Yaw = FMath::RadiansToDegrees(FMath::Atan2(Flock.Dir.Y, Flock.Dir.X));
 	TArray<FTransform> X;
@@ -357,7 +362,7 @@ void AWbLife::Birds(float Dt)
 	for (int32 i = 0; i < Flock.Count; ++i)
 	{
 		FRandomStream R(Flock.Seed + i * 131);
-		const float Along = -FMath::Abs(R.FRandRange(-1.0f, 1.0f)) * 900.0f - i * 60.0f, Across = R.FRandRange(-700.0f, 700.0f), Up = R.FRandRange(-250.0f, 250.0f);
+		const float Along = -FMath::Abs(R.FRandRange(-1.0f, 1.0f)) * 1300.0f - i * 90.0f, Across = R.FRandRange(-900.0f, 900.0f), Up = R.FRandRange(-300.0f, 300.0f);
 		const float Wob = float(Clock) * R.FRandRange(0.35f, 0.6f) + i;
 		const FVector P = Flock.Start + Flock.Dir * (Run + Along + 120.0f * FMath::Sin(Wob * 0.7f)) + Side * (Across + 220.0f * FMath::Sin(Wob)) + FVector(0, 0, Up + 120.0f * FMath::Sin(Wob * 1.3f));
 		X.Add(FTransform(FRotator(0.0f, Yaw + 9.0f * FMath::Cos(Wob), -14.0f * FMath::Sin(Wob)), P, FVector(Scale)));

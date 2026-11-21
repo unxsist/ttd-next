@@ -1,0 +1,33 @@
+# look-b: the tilt-shift with a tool at the screen's edges (the build preview must stay sharp), and gulls crossing.
+seed 1
+play
+preset 3
+wait 60
+cam 47 21 -45 12
+xmouse 1720 720
+waitsec 3
+jshot t_close
+tool track
+xmouse 1400 200
+waitsec 2
+jshot t_tool_top
+xmouse 1400 1380
+waitsec 2
+jshot t_tool_bottom
+xmouse 1720 720
+tool none
+cam 64 40 -45 40
+waitsec 3
+jshot t_mid
+cam 47 21 -45 14
+waitsec 4
+jshot t_b0
+waitsec 4
+jshot t_b1
+waitsec 4
+jshot t_b2
+waitsec 4
+jshot t_b3
+waitsec 4
+jshot t_b4
+quit

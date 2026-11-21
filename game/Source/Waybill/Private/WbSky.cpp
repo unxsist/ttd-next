@@ -4,6 +4,7 @@
 #include "WbTune.h"
 
 #include "EngineUtils.h"
+#include "GameFramework/PlayerController.h"
 
 #include "Components/DirectionalLightComponent.h"
 #include "Components/ExponentialHeightFogComponent.h"
@@ -161,6 +162,7 @@ void AWbSky::Tick(float Dt)
 	if (!Rig) { return; }
 	FWbTune& T = FWbTune::Get();
 	const double Dist = Rig->GetView().Dist;
+	ApplyTiltShift(Dt);
 	if (FMath::Abs(Dist - LastDist) < LastDist * 0.005 && T.Revision == LastRevision) { return; }
 	LastDist = Dist;
 	LastRevision = T.Revision;
@@ -179,19 +181,39 @@ void AWbSky::Tick(float Dt)
 		// the sky itself stays clear (the water mirrors it)
 		Fog->SetFogCutoffDistance(float(Dist * T.F(TEXT("fog.cutoff"), 3.0f)));
 	}
-	// The model-photograph camera: a tilt-shift, the very top and bottom of the view softly out of focus when zoomed in,
-	// gone when zoomed out (a big sensor at the same field of view: the blur falls off with the distance by itself).
+
+}
+
+void AWbSky::ApplyTiltShift(float Dt)
+{
+	// The model-photograph camera: a tilt-shift, the top and bottom of the view softly out of focus when zoomed in, gone
+	// when zoomed out (a big sensor at the same field of view: the blur falls off with the distance by itself). It eases
+	// away while the pointer is near the top or bottom edge, so what the player points at is always sharp.
+	FWbTune& T = FWbTune::Get();
 	FPostProcessSettings& P = Post->Settings;
 	const bool bTilt = T.F(TEXT("dof.tiltshift"), 0.0f) > 0.5f;
-	P.bOverride_DepthOfFieldFocalDistance = bTilt;
-	P.bOverride_DepthOfFieldFstop = bTilt;
-	P.bOverride_DepthOfFieldSensorWidth = bTilt;
-	P.bOverride_DepthOfFieldMinFstop = bTilt;
+	float Want = bTilt ? 1.0f : 0.0f;
 	if (bTilt)
 	{
-		P.DepthOfFieldFocalDistance = float(Dist);
+		float Mx = 0.0f, My = 0.0f;
+		const float H = FMath::Max(1.0f, Rig->GetViewSize().Y);
+		if (APlayerController* PC = GetWorld()->GetFirstPlayerController(); PC && PC->GetMousePosition(Mx, My))
+		{
+			const float Edge = FMath::Min(My, H - My) / H;
+			Want = FMath::SmoothStep(T.F(TEXT("dof.pointer_lo"), 0.16f), T.F(TEXT("dof.pointer_hi"), 0.3f), Edge);
+		}
+	}
+	TiltAmount += (Want - TiltAmount) * FMath::Min(1.0f, Dt * 3.0f);
+	const bool bOn = TiltAmount > 0.02f;
+	P.bOverride_DepthOfFieldFocalDistance = bOn;
+	P.bOverride_DepthOfFieldFstop = bOn;
+	P.bOverride_DepthOfFieldSensorWidth = bOn;
+	P.bOverride_DepthOfFieldMinFstop = bOn;
+	if (bOn)
+	{
+		P.DepthOfFieldFocalDistance = float(Rig->GetView().Dist);
 		P.DepthOfFieldSensorWidth = T.F(TEXT("dof.sensor_mm"), 2000.0f);
-		P.DepthOfFieldFstop = T.F(TEXT("dof.fstop"), 4.0f);
+		P.DepthOfFieldFstop = T.F(TEXT("dof.fstop"), 5.0f) / TiltAmount;
 		P.DepthOfFieldMinFstop = 0.0f;
 	}
 }

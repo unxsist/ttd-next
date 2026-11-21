@@ -38,12 +38,13 @@ cloud.shadow_speed = 1
 cloud.wind_speed = 0.5
 # thin wisps of low cloud between the camera and the land when zoomed out (WbLife.cpp)
 cloud.wisps = 1
-cloud.wisp_alpha = 0.6
+cloud.wisp_alpha = 0.8
 cloud.wisp_from_tiles = 45
 cloud.wisp_full_tiles = 100
-cloud.wisp_count = 90
-cloud.wisp_size_lo_m = 220
-cloud.wisp_size_hi_m = 550
+cloud.wisp_count = 150
+cloud.wisp_box_km = 6
+cloud.wisp_size_lo_m = 300
+cloud.wisp_size_hi_m = 700
 fog.haze = 0.22
 fog.haze_start = 0.93
 fog.falloff = 0.0005
@@ -62,10 +63,11 @@ post.bloom = 0.15
 post.local_shadows = 0.7
 post.local_highlights = 0.9
 post.gain = 1.0 0.99 0.96
-# the model-photograph camera: the top and bottom edge softly out of focus when zoomed in (WbSky.cpp)
-dof.tiltshift = 0
+# the model-photograph camera: the top and bottom edge softly out of focus when zoomed in, eased away while the pointer
+# is near either edge (WbSky.cpp); High and Top only (WbSettings.cpp)
+dof.tiltshift = 1
 dof.sensor_mm = 2000
-dof.fstop = 4
+dof.fstop = 5
 # the land's light softened over its facets (0 hard, 1 round)
 land.smooth = 0.25
 # foundation walls lean back by this part of their height
@@ -88,6 +90,11 @@ steam.shadow = 0.4
 steam.rate_idle = 3
 steam.rate_run = 16
 steam.wind_cm = 60 25 0
+# small life (WbLife.cpp): now and then a flock of gulls crosses the view, with real shadows
+life.birds = 1
+life.bird_every_s = 35
+life.bird_scale = 2.2
+life.bird_max_tiles = 70
 
 # water surface above level 0, in levels
 water.level = 0.08

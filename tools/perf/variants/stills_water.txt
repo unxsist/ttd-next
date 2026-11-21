@@ -1,2 +1,0 @@
-ultra: r.Lumen.HardwareRayTracing=1 r.RayTracing.Enable=1
-light: r.Lumen.HardwareRayTracing=0 r.RayTracing.Enable=0

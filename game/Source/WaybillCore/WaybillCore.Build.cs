@@ -1,11 +1,11 @@
 using System.IO;
 using UnrealBuildTool;
 
-// The deterministic simulation (../../../core), compiled into the game as its own module, plus
-// the thin engine-side shell around it: the simulation thread and the snapshot hand-over.
-// The core's sources live outside game/ and are pulled in through the unity file(s) in Private/.
-// The core is plain C++20 without exceptions or RTTI and includes no engine headers; only the
-// shell files (WbSim*.cpp) include Unreal's Core.
+// The deterministic core (../../../core, namespace wb), compiled into the game as its own module, plus the game's one
+// door to it (Private/WbCore.cpp, the wbg::Core facade). Every core/src/*.cpp gets a one-line wrapper in
+// Private/Core/ (git-ignored), written by Tools/Pc/build.ps1 before each build, so a new core file is picked up
+// without touching this module, and each is its own translation unit (bUseUnity = false: the core's files may share
+// helper names). The core is plain C++20 without exceptions or RTTI and includes no engine headers.
 public class WaybillCore : ModuleRules
 {
 	public WaybillCore(ReadOnlyTargetRules Target) : base(Target)
@@ -21,9 +21,7 @@ public class WaybillCore : ModuleRules
 		PrivateIncludePaths.Add(CoreRoot);
 		PrivateIncludePaths.Add(Path.Combine(CoreRoot, "src"));
 		PublicDefinitions.Add("WB_CORE_IN_UNREAL=1");
-
-		// Only "Core": the shell needs threads, containers and files; the simulation itself never
-		// sees an engine type.
 		PublicDependencyModuleNames.AddRange(new string[] { "Core" });
+
 	}
 }

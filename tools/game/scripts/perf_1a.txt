@@ -1,0 +1,54 @@
+# Frame rate for step 1a (plan section 14): 3440 x 1440 on the packaged build, no frame cap, no vsync. Idle, the
+# camera panning, zooming and turning, and the pointer dragging track (a preview every frame) - at High and at Medium.
+#   tools/game/run.sh perf tools/game/scripts/perf_1a.txt --res 3440x1440 --packaged     (UE_SLOT_EXCLUSIVE=1)
+seed 1
+play
+speed 1
+fps free
+# some track, a bridge and three trains in view
+tool track
+cam 47 21 -45 30
+wait 10
+xdrag tile:40.5,20.5 tile:46.5,20.5 20
+xdrag tile:47.25,20.75 tile:52.25,25.75 20
+cam 107 19 -45 30
+wait 10
+tool bridge
+xdrag tile:102.5,19.5 tile:113.5,19.5 20
+tool track
+xdrag tile:101.5,19.5 tile:92.5,19.5 20
+xdrag tile:114.5,19.5 tile:122.5,19.5 20
+tool train
+xmouse tile:97.6,19.5
+xclick
+xmouse tile:118.6,19.5
+xclick
+xmouse tile:44.6,20.5
+xclick
+tool none
+cam 80 40 -45 60
+waitsec 8
+preset 2
+perf high_idle 8
+perf high_tour 15 tour
+cam 80 40 -45 40
+wait 30
+perf high_build 10 build
+tool none
+preset 1
+cam 80 40 -45 60
+waitsec 4
+perf medium_idle 8
+perf medium_tour 15 tour
+cam 80 40 -45 40
+wait 30
+perf medium_build 10 build
+tool none
+cam 64 64 -45 128
+waitsec 3
+perf medium_whole_map 6
+preset 2
+waitsec 3
+perf high_whole_map 6
+jshot perf_end
+quit

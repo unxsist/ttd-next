@@ -1,2 +1,0 @@
-debug.motion_log = 1
-sim.timed_snapshots = 1

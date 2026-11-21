@@ -1,4 +1,0 @@
-# vehicles-engine: Marlvale's weir lock (barge, horse), the dug canal (built by canal_dig.txt at 4 s), the lower river (map metres)
-shot weir dur=16 look=905,955 dist=170 bearing=200 pitch=36 fov=30 blur=0
-shot canal dur=16 look=1220,900 dist=240 bearing=70 pitch=40 fov=30 blur=0 cut=1
-shot lower dur=12 look=950,1050 dist=900 bearing=0 pitch=60 fov=30 blur=0 cut=1

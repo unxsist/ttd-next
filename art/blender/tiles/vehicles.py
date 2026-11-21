@@ -1,0 +1,479 @@
+"""The train of step 1a: a side tank engine, an open wagon (with a coal load and empty) and a four-wheel coach, around
+1900. Each is 8 m over buffers, at most 2.8 m wide and 4.0 m high (the notes of step 1a-land-and-track section 1).
+
+Origin of a body: the middle of the vehicle on the rail top (0.535 m above the track's formation), +X to the front,
++Y left, Z up. Bodies carry no wheels: the wheelsets are their own meshes (origin on the axle, which runs along Y) so
+the game can turn them, placed at (axle x, 0, wheel radius) in the body's frame. The engine's coupling rods are one
+mesh per side, moved round the crank circle with the wheels.
+
+Painted slots (eng_paint, coach_lower, coach_upper, wagon_paint) take their livery from the material instance:
+art/unreal/tiles_assets.py makes MI_<slot> (the default) and MI_<slot>__<livery> for the others.
+Usage: bl.sh <label> art/blender/tiles/vehicles.py [export] [review]
+"""
+import math
+import os
+import sys
+
+import numpy as np
+
+sys.path.append(os.path.dirname(os.path.abspath(__file__)))
+import common as C  # noqa: E402
+
+RAIL_HALF = 0.795      # wheel tread centre from the track centre
+
+
+# ------------------------------------------------------------------ parts shared by all three
+
+def buffers(g, x_beam, sign, z=1.05, beam_slot="vh_black", beam=(0.15, 2.5, 0.45), housing_len=0.24, over=4.0):
+    """A buffer beam at x_beam (its outer face) and two buffers reaching `over` from the middle; sign +1 front."""
+    g.box((x_beam - sign * beam[0] / 2, 0, z), beam, beam_slot)
+    head = over - 0.04
+    for y in (-0.87, 0.87):
+        g.box((x_beam + sign * 0.02, y, z), (0.04, 0.32, 0.32), "vh_iron")
+        g.cylinder((x_beam + sign * 0.04, y, z), (sign * (head - 0.02), y, z), 0.1, "vh_iron", n=12, r1=0.075)
+        g.cylinder((sign * (head - 0.02), y, z), (sign * over, y, z), 0.18, "vh_buffer", n=18)
+    # coupling hook and a slack link of the screw coupling
+    g.box((x_beam + sign * 0.11, 0, z - 0.02), (0.2, 0.07, 0.14), "vh_iron")
+    g.box((x_beam + sign * 0.17, 0, z - 0.12), (0.1, 0.05, 0.05), "vh_iron")
+
+
+def axle_guards(g, xs, z_top=0.85, half=1.0, wheel_r=0.45):
+    """W-irons, axleboxes and leaf springs on the solebars over each axle."""
+    for x in xs:
+        for y in (-half, half):
+            g.box((x, y, wheel_r), (0.26, 0.12, 0.26), "vh_iron")                   # axlebox
+            g.box((x, y, wheel_r + 0.19), (1.05, 0.09, 0.05), "vh_iron")              # spring leaves
+            g.box((x, y, wheel_r + 0.15), (0.85, 0.09, 0.04), "vh_iron")
+            g.box((x, y, wheel_r + 0.11), (0.5, 0.09, 0.04), "vh_iron")
+            for dx in (-0.48, 0.48):
+                g.box((x + dx, y, (wheel_r + 0.22 + z_top) / 2), (0.06, 0.08, z_top - wheel_r - 0.2), "vh_iron")
+
+
+def arc_section(width, rise, thick, z0, n=10):
+    """A shallow roof arc across Y (seen from +X, counter-clockwise): outer edge then inner edge."""
+    half = width / 2
+    r = (half * half + rise * rise) / (2 * rise)
+    top = []
+    for k in range(n + 1):
+        y = half - width * k / n
+        top.append((y, z0 + rise - (r - math.sqrt(max(r * r - y * y, 0.0)))))
+    bot = [(y, z - thick) for y, z in reversed(top)]
+    return top + bot
+
+
+def roof(g, x0, x1, width, rise, thick, z0, slot):
+    sec = arc_section(width, rise, thick, z0)
+    ring = lambda x: [np.array([x, y, z]) for y, z in sec]
+    g.prism(ring(x0), ring(x1), slot)
+
+
+def frame_rect(g, x0, x1, z0, z1, y, slot, w=0.035, proud=0.012, side=1):
+    """A rectangular frame of beading on a side face at y (side +1 faces +Y)."""
+    yy = y + side * proud / 2
+    g.box(((x0 + x1) / 2, yy, z1 - w / 2), (x1 - x0, proud, w), slot)
+    g.box(((x0 + x1) / 2, yy, z0 + w / 2), (x1 - x0, proud, w), slot)
+    g.box((x0 + w / 2, yy, (z0 + z1) / 2), (w, proud, z1 - z0), slot)
+    g.box((x1 - w / 2, yy, (z0 + z1) / 2), (w, proud, z1 - z0), slot)
+
+
+# ------------------------------------------------------------------ wheelsets
+
+CRANK_A0 = {1: math.pi / 2, -1: 0.0}     # crank angle at rest, measured from +Z towards +X, per side (+1 is +Y)
+
+
+def wheelset(radius, spokes, slot_centre, counterweight=False):
+    """Two wheels and their axle; origin on the axle, the axle along Y. With counterweight: the engine's driving
+    wheels, a crank boss at CRANK_A0 on each side and the counterweight opposite it."""
+    g = C.Geo()
+    r = radius
+    for side in (1, -1):
+        # profile from the inner face (flange) outward, t across the rail
+        t0 = RAIL_HALF - 0.065
+        prof = [(0.12, t0 - 0.03), (r + 0.035, t0 - 0.03), (r + 0.035, t0 - 0.005), (r, t0 + 0.02), (r - 0.012, t0 + 0.13), (r - 0.07, t0 + 0.13),
+                (r - 0.07, t0 + 0.11), (0.14, t0 + 0.11), (0.14, t0 + 0.17), (0.0, t0 + 0.17)]
+        if side < 0:
+            prof = [(rr, -t) for rr, t in reversed(prof)]
+        g.lathe(prof, "vh_iron", axis="y", n=32, smooth=False, cap0=False, cap1=False)
+        # centre: spokes and hub in the wheel's colour on a dark disc
+        face_t = side * (t0 + 0.105)
+        g.lathe([(r - 0.07, face_t - 0.01 * side), (0.0, face_t - 0.01 * side)] if side > 0 else [(0.0, face_t - 0.01 * side), (r - 0.07, face_t - 0.01 * side)],
+                "vh_black", axis="y", n=32, cap0=False, cap1=False, smooth=False)
+        for k in range(spokes):
+            a = 2 * math.pi * (k + 0.5) / spokes
+            rr = (r - 0.07 + 0.12) / 2
+            ln = r - 0.07 - 0.12
+            cx, cz = math.sin(a) * rr, math.cos(a) * rr
+            xf = lambda q, a=a, cx=cx, cz=cz: np.array([cx + q[0] * math.cos(a) + q[2] * math.sin(a), q[1], cz - q[0] * math.sin(a) + q[2] * math.cos(a)])
+            g.box((0, face_t - side * 0.03, 0), (0.05, 0.06, ln), slot_centre, xf=xf)
+        g.lathe([(0.17, side * (t0 + 0.06)), (0.17, side * (t0 + 0.2))] if side > 0 else [(0.17, side * (t0 + 0.2)), (0.17, side * (t0 + 0.06))],
+                slot_centre, axis="y", n=16, smooth=True)
+        if counterweight:
+            a0 = CRANK_A0[side]
+            for k in range(7):
+                a = a0 + math.pi + (k - 3) * 0.18
+                rr = r - 0.17
+                g.box((math.sin(a) * rr, face_t - side * 0.03, math.cos(a) * rr), (0.16, 0.06, 0.14), slot_centre,
+                      xf=None, yaw=0.0)
+            cx, cz = math.sin(a0) * CRANK_R, math.cos(a0) * CRANK_R
+            g.cylinder((cx, face_t - side * 0.02, cz), (cx, face_t + side * 0.05, cz), 0.09, slot_centre, n=14)
+    g.cylinder((0, -RAIL_HALF + 0.1, 0), (0, RAIL_HALF - 0.1, 0), 0.08, "vh_iron", n=10)
+    return g
+
+
+def coupling_rod(crank_xs, pin_r=0.06):
+    """One side's coupling rod over the crank pins at crank_xs; origin on the middle pin, pins along Y."""
+    g = C.Geo()
+    x0, x1 = min(crank_xs) - 0.12, max(crank_xs) + 0.12
+    g.box(((x0 + x1) / 2, 0, 0), (x1 - x0, 0.04, 0.09), "vh_iron")
+    for x in crank_xs:
+        g.cylinder((x, -0.03, 0), (x, 0.05, 0), 0.085, "vh_iron", n=14)
+        g.cylinder((x, 0.05, 0), (x, 0.09, 0), pin_r, "vh_brass", n=10)
+    return g
+
+
+# ------------------------------------------------------------------ the tank engine
+
+ENGINE_AXLES = [-1.55, 0.0, 1.55]
+ENGINE_WHEEL_R = 0.65
+CRANK_R = 0.28
+
+
+def tank_engine():
+    g = C.Geo()
+    P = "eng_paint"
+    zf = 1.36                                    # top of the footplate
+    bz = 2.13                                    # boiler centre
+    # frames, footplate, valance, buffer beams
+    for y in (-0.62, 0.62):
+        g.box((-0.05, y, 0.85), (7.0, 0.05, 0.95), "vh_black")
+    g.box((0, 0, zf - 0.03), (7.4, 2.6, 0.06), "vh_black")
+    for y in (-1.285, 1.285):
+        g.box((0, y, zf - 0.12), (7.3, 0.03, 0.18), "vh_black")
+    buffers(g, 3.75, 1, beam_slot="vh_red", beam=(0.14, 2.5, 0.5))
+    buffers(g, -3.75, -1, beam_slot="vh_red", beam=(0.14, 2.5, 0.5))
+    # lamps on the buffer beams
+    for x in (3.62, -3.62):
+        g.box((x, 0.0, zf + 0.12), (0.16, 0.2, 0.24), "vh_black")
+        g.box((x + math.copysign(0.085, x), 0.0, zf + 0.12), (0.01, 0.12, 0.12), "vh_lamp")
+    # smokebox, saddle, door
+    g.box((2.65, 0, 1.6), (0.7, 1.1, 0.5), "vh_black")
+    g.lathe([(0.75, 2.3), (0.75, 3.12)], "vh_black", axis="x", center=(0, 0, bz), n=32, cap0=True, cap1=False)
+    g.lathe([(0.75, 3.12), (0.7, 3.14), (0.62, 3.18), (0.45, 3.22), (0.0, 3.235)], "vh_black", axis="x", center=(0, 0, bz), n=32, cap0=False, cap1=False)
+    g.box((3.24, 0, bz), (0.03, 0.05, 0.3), "vh_iron")
+    for dz in (-0.25, 0.25):
+        g.box((3.2, 0.15, bz + dz), (0.04, 0.5, 0.04), "vh_iron")
+    # boiler with bands, handrails
+    g.lathe([(0.70, -0.85), (0.70, 2.3)], P, axis="x", center=(0, 0, bz), n=32, cap0=False, cap1=False)
+    for x in (-0.2, 0.9, 2.25):
+        g.lathe([(0.712, x - 0.02), (0.712, x + 0.02)], "vh_black", axis="x", center=(0, 0, bz), n=32, cap0=False, cap1=False)
+    for y in (-0.66, 0.66):
+        g.cylinder((-0.8, y, bz + 0.42), (3.0, y, bz + 0.42), 0.015, "vh_brass", n=6)
+        for x in (0.2, 1.4, 2.6):
+            g.box((x, y * 0.97, bz + 0.40), (0.02, 0.06, 0.06), "vh_iron")
+    # chimney, dome, safety valves, whistle
+    g.lathe([(0.27, bz + 0.6), (0.2, bz + 0.78), (0.18, bz + 1.45), (0.21, bz + 1.6), (0.255, bz + 1.72), (0.255, bz + 1.8), (0.16, bz + 1.81), (0.0, bz + 1.81)],
+            "vh_black", axis="z", center=(2.72, 0, 0), n=24, cap0=False, cap1=False)
+    g.lathe([(0.44, bz + 0.45), (0.44, bz + 0.62), (0.41, bz + 0.74), (0.37, bz + 0.88), (0.30, bz + 1.0), (0.19, bz + 1.08), (0.0, bz + 1.11)],
+            "vh_brass", axis="z", center=(0.95, 0, 0), n=24, cap0=False, cap1=False)
+    g.lathe([(0.2, bz + 0.6), (0.17, bz + 0.78), (0.09, bz + 0.82), (0.06, bz + 1.0), (0.09, bz + 1.02), (0.0, bz + 1.04)],
+            "vh_brass", axis="z", center=(-0.45, 0, 0), n=16, cap0=False, cap1=False)
+    g.cylinder((-0.7, 0.25, bz + 0.65), (-0.7, 0.25, bz + 1.15), 0.035, "vh_brass", n=8)
+    # side tanks with a black top edge and lining
+    for s in (-1, 1):
+        yc = s * 1.0
+        g.box((0.68, yc, (zf + 2.56) / 2), (2.96, 0.56, 2.56 - zf), P)
+        g.box((0.68, yc, 2.575), (2.98, 0.58, 0.03), "vh_black")
+        frame_rect(g, -0.68, 2.04, zf + 0.1, 2.44, s * 1.28, "vh_green_line", w=0.025, proud=0.006, side=s)
+        # sandbox filler and tank filler
+        g.cylinder((1.9, yc, 2.59), (1.9, yc, 2.66), 0.11, "vh_black", n=12)
+    # cab: front and rear walls with spectacle windows, sides with an opening, an arched roof
+    cx0, cx1 = -2.45, -0.8
+    for x, s in ((cx1 - 0.03, 1), (cx0 + 0.03, -1)):
+        g.box((x, 0, (zf + 3.4) / 2), (0.06, 2.6, 3.4 - zf), P)
+        for y in (-0.82, 0.82):
+            for rr, d, slot in ((0.19, 0.02, "vh_brass"), (0.15, 0.021, "vh_window")):
+                prof = [(rr, 0.0), (rr, d)] if s > 0 else [(rr, -d), (rr, 0.0)]
+                g.lathe(prof, slot, axis="x", center=(x + s * 0.03, y, 2.95), n=16, cap0=s < 0, cap1=s > 0)
+    for s in (-1, 1):
+        y = s * 1.28
+        g.box(((cx0 + cx1) / 2, y, (zf + 2.35) / 2), (cx1 - cx0, 0.05, 2.35 - zf), P)       # lower side sheet
+        g.box((cx1 - 0.18, y, (2.35 + 3.4) / 2), (0.36, 0.05, 3.4 - 2.35), P)              # front pillar
+        g.box((cx0 + 0.15, y, (2.35 + 3.4) / 2), (0.30, 0.05, 3.4 - 2.35), P)              # rear pillar
+        g.box(((cx0 + cx1) / 2, y + s * 0.03, 2.36), (cx1 - cx0 - 0.6, 0.02, 0.05), "vh_wood")  # cab-side beading
+        frame_rect(g, cx0 + 0.08, cx1 - 0.08, zf + 0.1, 2.25, y, "vh_green_line", w=0.025, proud=0.006, side=s)
+        g.cylinder((cx1 - 0.42, y + s * 0.04, zf + 0.15), (cx1 - 0.42, y + s * 0.04, 2.6), 0.015, "vh_brass", n=6)   # grab rail
+        g.box((cx1 - 0.6, s * 1.22, 0.95), (0.35, 0.18, 0.03), "vh_black")                  # steps
+        g.box((cx1 - 0.6, s * 1.22, 0.62), (0.35, 0.18, 0.03), "vh_black")
+        g.box((cx1 - 0.6, s * 1.30, 0.95), (0.03, 0.03, 0.75), "vh_black")
+    roof(g, cx0 - 0.08, cx1 + 0.1, 2.7, 0.32, 0.05, 3.42, "vh_black")
+    # the boiler's back head inside the cab (seen through the opening)
+    g.box((-1.1, 0, 2.2), (0.6, 1.4, 1.6), "vh_black")
+    # bunker with coal
+    g.box((-3.1, 0, (zf + 2.5) / 2), (1.2, 2.45, 2.5 - zf), P)
+    g.box((-3.1, 0, 2.515), (1.22, 2.47, 0.03), "vh_black")
+    for s in (-1, 1):
+        frame_rect(g, -3.62, -2.58, zf + 0.1, 2.4, s * 1.225, "vh_green_line", w=0.025, proud=0.006, side=s)
+    coal_heap(g, -3.62, -2.55, -1.12, 1.12, 2.5, 0.28, seed=3, nx=12, ny=11)
+    # outside cylinders, slide bars, piston rods
+    for s in (-1, 1):
+        y = s * 1.06
+        g.lathe([(0.28, 2.25), (0.31, 2.27), (0.31, 2.33), (0.28, 2.35), (0.28, 3.12), (0.31, 3.14), (0.31, 3.2), (0.2, 3.22), (0.0, 3.23)],
+                P, axis="x", center=(0, y, 0.82), n=20, cap1=False)
+        g.box((1.85, y, 0.92), (0.9, 0.05, 0.04), "vh_iron")
+        g.box((1.85, y, 0.72), (0.9, 0.05, 0.04), "vh_iron")
+        g.cylinder((1.5, y, 0.82), (2.25, y, 0.82), 0.035, "vh_iron", n=8)
+    return g
+
+
+def coal_heap(g, x0, x1, y0, y1, z0, h, seed=1, nx=24, ny=10):
+    """A heap of coal: a domed, lumpy surface over a rectangle, meeting z0 at its edges."""
+    rng = np.random.default_rng(seed)
+    ids = []
+    for i in range(nx + 1):
+        row = []
+        for j in range(ny + 1):
+            u, v = i / nx, j / ny
+            x, y = x0 + (x1 - x0) * u, y0 + (y1 - y0) * v
+            dome = (1 - abs(2 * u - 1) ** 3) * (1 - abs(2 * v - 1) ** 2)
+            edge = 0 < i < nx and 0 < j < ny
+            z = z0 + h * dome + (rng.uniform(-0.035, 0.045) if edge else 0.0)
+            if edge:
+                x += rng.uniform(-0.3, 0.3) * (x1 - x0) / nx
+                y += rng.uniform(-0.3, 0.3) * (y1 - y0) / ny
+            row.append(g.vert((x, y, z)))
+        ids.append(row)
+    for i in range(nx):
+        for j in range(ny):
+            tone = float(rng.uniform(0.75, 1.3))
+            a, b, c, d = ids[i][j], ids[i + 1][j], ids[i + 1][j + 1], ids[i][j + 1]
+            g.face([a, b, c], "vh_coal", col=(tone, tone, tone))
+            g.face([a, c, d], "vh_coal", col=(tone, tone, tone))
+
+
+# ------------------------------------------------------------------ the open wagon
+
+WAGON_AXLES = [-1.9, 1.9]
+WAGON_WHEEL_R = 0.46
+
+
+def open_wagon(coal=True):
+    g = C.Geo()
+    P = "wagon_paint"
+    rng = np.random.default_rng(11)
+    # underframe
+    for y in (-1.0, 1.0):
+        g.box((0, y, 0.72), (6.9, 0.12, 0.3), P)
+    for x in (-1.0, 0.0, 1.0):
+        g.box((x, 0, 0.72), (0.1, 1.9, 0.22), P)
+    buffers(g, 3.45, 1, beam_slot=P, beam=(0.15, 2.45, 0.36))
+    buffers(g, -3.45, -1, beam_slot=P, beam=(0.15, 2.45, 0.36))
+    axle_guards(g, WAGON_AXLES, z_top=0.6, half=0.95, wheel_r=WAGON_WHEEL_R)
+    # brake lever along one side, brake blocks
+    g.box((0.4, -1.12, 0.62), (2.2, 0.03, 0.06), "vh_iron")
+    # floor
+    g.box((0, 0, 0.93), (6.8, 2.36, 0.08), "vh_wood")
+    # sides and ends: planks with their own tone, 1 cm apart
+    z0, z1, n = 0.97, 2.15, 5
+    ph = (z1 - z0) / n
+    for k in range(n):
+        zc = z0 + ph * (k + 0.5)
+        for s in (-1, 1):
+            t = float(rng.uniform(0.9, 1.08))
+            g.box((0, s * 1.17, zc), (6.8, 0.07, ph - 0.012), P, col=(t, t, t))
+        for sx in (-1, 1):
+            t = float(rng.uniform(0.9, 1.08))
+            g.box((sx * 3.365, 0, zc), (0.07, 2.27, ph - 0.012), P, col=(t, t, t))
+    # ironwork: corner plates, end and side stanchions, diagonal straps, door hinges, top rail
+    for s in (-1, 1):
+        y = s * 1.21
+        for x in (-3.36, 3.36):
+            g.box((x, y, (z0 + z1) / 2), (0.12, 0.02, z1 - z0 + 0.04), "vh_iron")
+        for x in (-2.2, -0.75, 0.75, 2.2):
+            g.box((x, y, (z0 + z1) / 2), (0.07, 0.025, z1 - z0), "vh_iron")
+        for x0, x1 in ((-2.15, -0.8), (0.8, 2.15)):
+            d = np.array([x1 - x0, 0, z1 - z0 - 0.1])
+            ln = float(np.linalg.norm(d))
+            pitch = math.atan2(d[2], d[0]) * (1 if x0 < 0 else -1)
+            mid = np.array([(x0 + x1) / 2, y, (z0 + z1) / 2])
+            xf = lambda q, mid=mid, pitch=pitch: mid + np.array([q[0] * math.cos(pitch) - q[2] * math.sin(pitch), q[1], q[0] * math.sin(pitch) + q[2] * math.cos(pitch)])
+            g.box((0, 0, 0), (ln, 0.02, 0.05), "vh_iron", xf=xf)
+        for zh in (z0 + 0.15, z1 - 0.15):
+            g.box((0, y, zh), (1.45, 0.02, 0.05), "vh_iron")
+        g.box((0, s * 1.215, z1 - 0.02), (6.8, 0.03, 0.05), "vh_iron")
+        g.box((0.0, s * 1.22, z0 + 0.5), (0.06, 0.03, 0.12), "vh_iron")      # door catch
+    for x in (-3.4, 3.4):
+        g.box((x, 0, z1 - 0.02), (0.03, 2.35, 0.05), "vh_iron")
+    if coal:
+        coal_heap(g, -3.33, 3.33, -1.135, 1.135, 1.95, 0.42, seed=5)
+    return g
+
+
+# ------------------------------------------------------------------ the coach
+
+COACH_AXLES = [-2.2, 2.2]
+COACH_WHEEL_R = 0.475
+
+
+def coach():
+    g = C.Geo()
+    LO, HI = "coach_lower", "coach_upper"
+    zb, zw, zt = 0.98, 2.02, 3.12          # body bottom, waist, cantrail
+    hx, hy = 3.55, 1.25
+    # underframe
+    for y in (-1.0, 1.0):
+        g.box((0, y, 0.74), (7.0, 0.12, 0.3), "vh_black")
+    buffers(g, 3.6, 1, beam_slot="vh_black", beam=(0.15, 2.5, 0.36))
+    buffers(g, -3.6, -1, beam_slot="vh_black", beam=(0.15, 2.5, 0.36))
+    axle_guards(g, COACH_AXLES, z_top=0.6, half=0.95, wheel_r=COACH_WHEEL_R)
+    g.box((0, 0, 0.62), (1.6, 0.9, 0.25), "vh_black")          # gas cylinder / battery box
+    # body: lower panels and upper panels as one shell each
+    g.box((0, 0, (zb + zw) / 2), (2 * hx, 2 * hy, zw - zb), LO)
+    g.box((0, 0, (zw + zt) / 2), (2 * hx, 2 * hy, zt - zw), HI, bottom=False)
+    # footboards
+    for s in (-1, 1):
+        g.box((0, s * (hy + 0.07), 0.86), (6.6, 0.14, 0.04), "vh_wood")
+        g.box((0, s * (hy + 0.06), 0.5), (5.8, 0.1, 0.04), "vh_wood")
+        for x in (-2.6, -0.9, 0.9, 2.6):
+            g.box((x, s * (hy + 0.05), 0.68), (0.05, 0.05, 0.38), "vh_iron")
+    # four compartments: a door in each, quarter lights either side, beading, handles
+    comp = 2 * hx / 4
+    for s in (-1, 1):
+        y = s * hy
+        for k in range(4):
+            xc = -hx + comp * (k + 0.5)
+            dw = 0.66
+            # door outline (a dark gap line) and its droplight
+            frame_rect(g, xc - dw / 2, xc + dw / 2, zb + 0.06, zt - 0.08, y, "vh_black", w=0.018, proud=0.004, side=s)
+            frame_rect(g, xc - 0.22, xc + 0.22, 2.12, 2.86, y + s * 0.004, HI, w=0.04, proud=0.012, side=s)
+            g.box((xc, y + s * 0.005, 2.49), (0.36, 0.01, 0.66), "vh_window")
+            g.box((xc + 0.26, y + s * 0.02, 1.95), (0.03, 0.04, 0.12), "vh_brass")       # handle
+            g.box((xc - 0.25, y + s * 0.015, 2.0), (0.025, 0.03, 0.5), "vh_brass")       # grab rail
+            for q in (-1, 1):
+                qx = xc + q * (dw / 2 + 0.2)
+                frame_rect(g, qx - 0.16, qx + 0.16, 2.12, 2.86, y + s * 0.004, HI, w=0.04, proud=0.012, side=s)
+                g.box((qx, y + s * 0.005, 2.49), (0.24, 0.01, 0.66), "vh_window")
+                # lower panel beading
+                frame_rect(g, qx - 0.18, qx + 0.18, zb + 0.14, zw - 0.1, y, LO, w=0.03, proud=0.012, side=s)
+            frame_rect(g, xc - 0.26, xc + 0.26, zb + 0.14, zw - 0.1, y + s * 0.004, LO, w=0.03, proud=0.012, side=s)
+        # waist and cantrail mouldings
+        g.box((0, y + s * 0.008, zw), (2 * hx, 0.016, 0.05), "vh_black")
+        g.box((0, y + s * 0.008, zt - 0.03), (2 * hx, 0.016, 0.05), LO)
+    # ends: beading and a grab rail
+    for x, s in ((hx, 1), (-hx, -1)):
+        g.box((x + s * 0.006, 0, zw), (0.012, 2 * hy, 0.05), "vh_black")
+        g.box((x + s * 0.03, 0.9, 1.9), (0.03, 0.03, 0.7), "vh_iron")
+    # roof with rain strips and lamp tops
+    roof(g, -hx - 0.1, hx + 0.1, 2.62, 0.42, 0.06, zt + 0.42, "vh_roof")
+    for s in (-1, 1):
+        g.box((0, s * 1.05, zt + 0.2), (2 * hx + 0.1, 0.03, 0.03), "vh_roof")
+    for k in range(4):
+        xc = -hx + comp * (k + 0.5)
+        g.lathe([(0.14, zt + 0.36), (0.14, zt + 0.48), (0.1, zt + 0.52), (0.05, zt + 0.58), (0.0, zt + 0.6)], "vh_iron", axis="z", center=(xc, 0, 0), n=14, cap0=False)
+    return g
+
+
+# ------------------------------------------------------------------ export and review
+
+def check_size(g, name):
+    v = np.array(g.v)
+    lo, hi = v.min(0), v.max(0)
+    size = hi - lo
+    print(f"SIZE {name}: length {size[0]:.3f} width {size[1]:.3f} height {hi[2]:.3f}")
+    assert size[0] <= 8.001 and size[1] <= 2.8 and hi[2] <= 4.0, f"{name} breaks the size rule"
+
+
+def export_all():
+    meta_common = {"origin": "the middle of the vehicle on the rail top (0.535 m above the formation); +X front", "length_over_buffers_m": 8.0}
+    for name, g, extra in (("veh_tank_engine", tank_engine(), {"axles_x": ENGINE_AXLES, "wheel_radius": ENGINE_WHEEL_R, "wheelset": "veh_wheelset_engine",
+                                                                 "rods": {"mesh": "veh_tank_rod", "side_y": 1.0, "crank_radius": CRANK_R,
+                                                                          "crank_at_rest_deg": {"+Y": 90, "-Y": 0},
+                                                                          "place": "for wheel turn t about +Y (Blender): (R sin(a0 + t), +-1.0, wheel_radius + R cos(a0 + t)); the -Y rod is the same mesh turned 180 degrees about Z"}}),
+                           ("veh_wagon_coal", open_wagon(True), {"axles_x": WAGON_AXLES, "wheel_radius": WAGON_WHEEL_R, "wheelset": "veh_wheelset_small"}),
+                           ("veh_wagon_empty", open_wagon(False), {"axles_x": WAGON_AXLES, "wheel_radius": WAGON_WHEEL_R, "wheelset": "veh_wheelset_small"}),
+                           ("veh_coach", coach(), {"axles_x": COACH_AXLES, "wheel_radius": COACH_WHEEL_R, "wheelset": "veh_wheelset_coach"})):
+        check_size(g, name)
+        m = dict(meta_common)
+        m.update(extra)
+        C.export_asset(g.to_object(name), name, m)
+    for name, g, r in (("veh_wheelset_engine", wheelset(ENGINE_WHEEL_R, 14, "eng_paint", counterweight=True), ENGINE_WHEEL_R),
+                       ("veh_wheelset_small", wheelset(WAGON_WHEEL_R, 8, "vh_iron"), WAGON_WHEEL_R),
+                       ("veh_wheelset_coach", wheelset(COACH_WHEEL_R, 10, "vh_wood"), COACH_WHEEL_R)):
+        C.export_asset(g.to_object(name), name, {"origin": "on the axle, the axle along Y; turn about Y", "wheel_radius": r})
+    C.export_asset(coupling_rod([a for a in ENGINE_AXLES]).to_object("veh_tank_rod"), "veh_tank_rod",
+                   {"origin": "on the middle crank pin; place at (crank x + R cos(phase), side y, R + R sin(phase)) in the engine's frame, no rotation"})
+
+
+def assemble(kind, x, y, yaw, phase=0.0):
+    """A vehicle placed in a review scene: its body plus wheelsets (and rods), as the game would."""
+    import bpy
+    builders = {"veh_tank_engine": (tank_engine, ENGINE_AXLES, ENGINE_WHEEL_R, "veh_wheelset_engine"),
+                "veh_wagon_coal": (lambda: open_wagon(True), WAGON_AXLES, WAGON_WHEEL_R, "veh_wheelset_small"),
+                "veh_wagon_empty": (lambda: open_wagon(False), WAGON_AXLES, WAGON_WHEEL_R, "veh_wheelset_small"),
+                "veh_coach": (coach, COACH_AXLES, COACH_WHEEL_R, "veh_wheelset_coach")}
+    build, axles, r, ws = builders[kind]
+    cache = assemble.__dict__.setdefault("cache", {})
+    if kind not in cache:
+        cache[kind] = build().to_object("_" + kind).data
+    if ws not in cache:
+        wr = {"veh_wheelset_engine": (ENGINE_WHEEL_R, 14, "eng_paint", True), "veh_wheelset_small": (WAGON_WHEEL_R, 8, "vh_iron", False),
+              "veh_wheelset_coach": (COACH_WHEEL_R, 10, "vh_wood", False)}[ws]
+        cache[ws] = wheelset(*wr).to_object("_" + ws).data
+    obs = []
+    body = bpy.data.objects.new(kind, cache[kind])
+    obs.append(body)
+    for ax in axles:
+        w = bpy.data.objects.new(ws, cache[ws])
+        w.parent = body
+        w.location = (ax, 0, r)
+        w.rotation_euler = (0, phase, 0)
+        obs.append(w)
+    if kind == "veh_tank_engine":
+        if "rod" not in cache:
+            cache["rod"] = coupling_rod(ENGINE_AXLES).to_object("_rod").data
+        for side in (1, -1):
+            rd = bpy.data.objects.new("rod", cache["rod"])
+            rd.parent = body
+            a = CRANK_A0[side] + phase
+            rd.location = (CRANK_R * math.sin(a), side * 1.0, r + CRANK_R * math.cos(a))
+            rd.rotation_euler = (0, 0, 0 if side > 0 else math.pi)
+            obs.append(rd)
+    body.location = (x, y, 0)
+    body.rotation_euler = (0, 0, yaw)
+    for o in obs:
+        bpy.context.scene.collection.objects.link(o)
+    for k, v in ((o.name, o) for o in bpy.data.objects if o.name.startswith("_")):
+        v.hide_render = True
+    return body
+
+
+def review():
+    """The train on a ground of tiles, from the game camera, close and middle distance."""
+    import review as R
+    C.clear_scene()
+    R.ground(-3, -2, 6, 5, lambda px, py: 0)
+    track_parts = R.layout([[(-3, .5), (-2, .5), (-1, .5), (0, .5), (1, .5), (2, .5), (3, .5)]], lambda px, py: 0)
+    R.place(track_parts)
+    rail_top = 0.535
+    order = ["veh_tank_engine", "veh_wagon_coal", "veh_coach", "veh_wagon_empty", "veh_coach"]
+    for i, k in enumerate(order):
+        b = assemble(k, 12.0 - 8.0 * i, 8.0, 0.0, phase=0.6)
+        b.location.z = rail_top
+    C.review_world()
+    out = os.path.join(C.OUT, "train")
+    C.game_camera((0.0, 8.0, 1.5), 34.0, yaw=-30.0)
+    C.render_still(os.path.join(out, "train_close.jpg"), samples=128)
+    C.game_camera((6.0, 8.0, 1.5), 14.0, yaw=-55.0)
+    C.render_still(os.path.join(out, "engine_close.jpg"), samples=128)
+    C.game_camera((0.0, 8.0, 1.5), 80.0, yaw=-30.0)
+    C.render_still(os.path.join(out, "train_mid.jpg"), samples=96)
+    C.game_camera((-8.0, 8.0, 1.5), 16.0, yaw=150.0)
+    C.render_still(os.path.join(out, "coach_wagon_back.jpg"), samples=128)
+
+
+if __name__ == "__main__":
+    argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+    C.clear_scene()
+    if not argv or "export" in argv:
+        export_all()
+    if "review" in argv:
+        review()

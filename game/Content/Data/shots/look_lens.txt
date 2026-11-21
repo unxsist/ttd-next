@@ -1,6 +1,0 @@
-# The lens: the same frames at the gameplay amount of tilt-shift and at the film's.
-#   tools/look/stills.sh <label> --list look_lens
-shot wide_gameplay   dur=1 t=50 look=250,250 dist=1175 bearing=47 pitch=38 fov=15 blur=1
-shot wide_film       dur=1 t=50 look=250,250 dist=1175 bearing=47 pitch=38 fov=15 blur=4.5
-shot station_gameplay dur=1 t=-6 look=182,170 dist=260 bearing=45 pitch=36 fov=15 blur=1
-shot station_film    dur=1 t=-6 look=182,170 dist=260 bearing=45 pitch=36 fov=15 blur=3

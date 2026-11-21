@@ -1,6 +1,0 @@
-# Buses between Marlvale's two largest towns in 1935 (engine C: the player's road vehicles on screen; needs core 1's roads).
-map content/maps/marlvale.wbmap unlimited
-date 1935
-busline bus_1932_dd_a 3
-run 120
-save build/road_marlvale.wbsave

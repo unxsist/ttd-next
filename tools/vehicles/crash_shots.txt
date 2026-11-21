@@ -1,2 +1,0 @@
-# vehicles-engine: build-core crash scene: the two trains meet ~10 s after the load at (628, 244)
-shot crash dur=25 look=628,244 dist=110:80 bearing=225 pitch=24 fov=30 blur=0

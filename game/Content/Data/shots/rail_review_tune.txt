@@ -1,3 +1,0 @@
-# For the rail review stills and captures: the tripod may stand on the ballast.
-cam.clearance = 0.35
-capture.still_settle_frames = 90

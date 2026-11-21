@@ -1,0 +1,147 @@
+# The 1a smoke (docs/steps/1a section 14), played through the game's own input at the core's seed-1 sites
+# (core/tests/scripts/seed1-1a.txt): raise and lower, a track drag with a bend, a bridge over water, a tunnel, trains
+# dropped and seen moving, then everything undone, one step at a time. Stills under <out>/ui.
+#   tools/game/run.sh smoke tools/game/scripts/smoke_1a.txt --res 3440x1440 [--packaged]
+seed 1
+play
+speed 0
+mark hash start
+cam 47 21 -45 18
+wait 20
+jshot s00_start
+
+# raise and lower one corner
+tool raise
+xmouse tile:47,22
+wait 4
+expect preview_ok
+jshot s01_raise_preview
+xclick
+expect exec_ok
+expect hash_not start
+jshot s02_raised
+# undo with no tick between gives back the exact state; redo builds it again
+undo
+expect hash start
+redo
+expect hash_not start
+tool lower
+xmouse tile:47,22
+wait 4
+xclick
+expect exec_ok
+
+# a straight drag, then a diagonal off its end: a bend
+tool track
+xdrag tile:44.5,20.5 tile:46.5,20.5 30
+expect exec_ok
+expect piece 44 20 0
+expect piece 46 20 0
+xmouse tile:47.25,20.75
+xpress
+xmouse tile:48.2,21.7
+wait 3
+xmouse tile:49.25,22.75
+wait 6
+expect preview_ok
+jshot s03_bend_preview
+xrelease
+expect exec_ok
+expect anypiece 48 21
+jshot s04_bend_built
+
+# a bridge over the water
+cam 107 19 -45 22
+wait 10
+tool bridge
+xmouse tile:102.5,19.5
+xpress
+xmouse tile:108.5,19.5
+wait 3
+xmouse tile:113.5,19.5
+wait 6
+expect preview_ok
+jshot s05_bridge_preview
+xrelease
+expect exec_ok
+expect bridges 1
+tool track
+xdrag tile:101.5,19.5 tile:95.5,19.5 30
+expect exec_ok
+xdrag tile:114.5,19.5 tile:120.5,19.5 30
+expect exec_ok
+jshot s06_bridge_built
+
+# a tunnel through the hill
+cam 71 31 -45 20
+wait 10
+tool tunnel
+xmouse tile:70.5,31.5
+wait 6
+expect preview_ok
+jshot s07_tunnel_preview
+xclick
+expect exec_ok
+expect tunnels 1
+tool track
+xdrag tile:69.5,31.5 tile:62.5,31.5 30
+expect exec_ok
+xdrag tile:74.5,31.5 tile:80.5,31.5 30
+expect exec_ok
+jshot s08_tunnel_built
+
+# trains
+tool train
+cam 104 19 -45 22
+wait 10
+xmouse tile:97.6,19.5
+wait 4
+jshot s09_train_preview
+xclick
+expect exec_ok
+xmouse tile:64.6,31.5
+xclick
+expect exec_ok
+xmouse tile:45.6,20.5
+xclick
+expect exec_ok
+expect trains 3
+tool none
+speed 1
+mark train
+waitsec 5
+expect train_moved
+jshot s10_train_moving
+waitsec 2
+jshot s11_train_moving
+cam 47 21 -60 14
+wait 30
+jshot s12_bend_train
+
+# undo every step (13 commands)
+speed 0
+undo
+undo
+undo
+expect trains 0
+undo
+undo
+undo
+expect tunnels 0
+undo
+undo
+undo
+expect bridges 0
+undo
+expect nopiece 48 21 4
+undo
+expect nopiece 44 20 0
+undo
+undo
+cam 47 21 -45 18
+wait 10
+jshot s13_all_undone
+redo
+expect can_undo
+expect stand_ins_max 99
+quit

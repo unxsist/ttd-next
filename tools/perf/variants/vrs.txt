@@ -1,4 +1,0 @@
-# perf-gpu: the ground's LOD (colour earlier) as built, then variable-rate shading by image contrast (VRS tier 2, the whole frame)
-lod: r.VRS.Enable=1 r.VRS.ContrastAdaptiveShading=0
-lodcas: r.VRS.ContrastAdaptiveShading=1
-lod2: r.VRS.ContrastAdaptiveShading=0

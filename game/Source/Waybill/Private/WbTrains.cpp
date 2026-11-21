@@ -1,193 +1,106 @@
 #include "WbTrains.h"
-#include "WbProfile.h"
 #include "WbAssets.h"
 #include "WbCommon.h"
-#include "WbWeather.h"
+#include "WbGame.h"
+#include "WbRail.h"
 
 #include "Components/InstancedStaticMeshComponent.h"
-#include "Components/StaticMeshComponent.h"
-#include "Engine/StaticMesh.h"
-#include "EngineUtils.h"
-#include "Materials/MaterialInterface.h"
-#include "Misc/CommandLine.h"
+
+namespace
+{
+	// the notes of step 1a-assets: the bodies carry no wheels; wheelsets sit on their axles at their radius above the rail
+	// top and turn by distance / radius; the engine has two coupling rods on its crank pins.
+	enum EMesh { Engine, Wagon, Coach, WheelEngine, WheelSmall, WheelCoach, Rod, NumMeshes };
+	const TCHAR* const Names[NumMeshes] = { TEXT("veh_tank_engine"), TEXT("veh_wagon_coal"), TEXT("veh_coach"), TEXT("veh_wheelset_engine"),
+		TEXT("veh_wheelset_small"), TEXT("veh_wheelset_coach"), TEXT("veh_tank_rod") };
+}
 
 AWbTrains::AWbTrains()
 {
-	PrimaryActorTick.bCanEverTick = true;
-	PrimaryActorTick.TickGroup = TG_PrePhysics;
-	SetRootComponent(CreateDefaultSubobject<USceneComponent>(TEXT("Root")));
+	PrimaryActorTick.bCanEverTick = false;
+	RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
 }
 
-AWbTrains* AWbTrains::Get(const UObject* WorldContext)
+void AWbTrains::Init(UWbGame* InGame)
 {
-	const UWorld* World = WorldContext ? WorldContext->GetWorld() : nullptr;
-	if (World)
+	Game = InGame;
+	for (int32 k = 0; k < NumMeshes; ++k)
 	{
-		for (TActorIterator<AWbTrains> It(World); It; ++It)
+		UInstancedStaticMeshComponent* C = NewObject<UInstancedStaticMeshComponent>(this);
+		C->SetupAttachment(RootComponent);
+		C->SetStaticMesh(Game->Assets().Mesh(Names[k]));
+		C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		C->SetCastShadow(true);
+		C->SetMobility(EComponentMobility::Movable);
+		C->RegisterComponent();
+		Kinds.Add(C);
+	}
+}
+
+void AWbTrains::Draw(float Alpha)
+{
+	for (TArray<FTransform>& X : Xf) { X.Reset(); }
+	TMap<uint32, FVector> Prev = MoveTemp(Engines);
+	Engines.Reset();
+	const double Rail = AWbRail::RailTopUU();
+	TSet<uint32> Seen;
+	for (const wbg::Train& T : Game->Core().trains(Alpha))
+	{
+		Seen.Add(T.id);
+		for (int32 i = 0; i < int32(T.vehicles.size()); ++i)
 		{
-			return *It;
-		}
-	}
-	return nullptr;
-}
-
-FTransform AWbTrains::ToTransform(const FWbPose& Pose)
-{
-	// Map (x east, y north) to Unreal (x, -y): directions flip their y too. The asset's front
-	// (Blender -Y) is Unreal +Y after import, so +Y lies along the pose's forward.
-	const FVector Forward(Pose.Forward.X, -Pose.Forward.Y, Pose.Forward.Z);
-	const FVector Up(Pose.Up.X, -Pose.Up.Y, Pose.Up.Z);
-	return FTransform(FRotationMatrix::MakeFromYZ(Forward, Up).ToQuat(), Wb::ToUE(Pose.Pos));
-}
-
-void AWbTrains::Init(FWbSimBridge* InSim)
-{
-	Sim = InSim;
-	const TCHAR* Cmd = FCommandLine::Get();
-	bDraw = !FParse::Param(Cmd, TEXT("notrains"));
-	if (Sim && Sim->IsLoaded() && FParse::Param(Cmd, TEXT("debugtrack")))
-	{
-		BuildDebugTrack();
-	}
-}
-
-void AWbTrains::BuildDebugTrack()
-{
-	UStaticMesh* Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
-	UMaterialInterface* Material = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Generated/Materials/M_Marker.M_Marker"));
-	if (!Cube)
-	{
-		return;
-	}
-	TArray<FWbTrackLine> Lines;
-	TArray<FWbTrackStructure> Structures;
-	Sim->GetTrack(Lines, Structures);
-	UInstancedStaticMeshComponent* Rails = NewObject<UInstancedStaticMeshComponent>(this);
-	Rails->SetStaticMesh(Cube);
-	if (Material) { Rails->SetMaterial(0, Material); }
-	Rails->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	Rails->SetNumCustomDataFloats(3);
-	Rails->SetupAttachment(GetRootComponent());
-	Rails->RegisterComponent();
-	int32 Count = 0;
-	for (const FWbTrackLine& Line : Lines)
-	{
-		for (int32 i = 0; i + 1 < Line.Samples.Num(); ++i)
-		{
-			const FWbTrackSample& A = Line.Samples[i];
-			const FWbTrackSample& B = Line.Samples[i + 1];
-			if (A.Layer == 2)
+			const wbg::Vehicle& V = T.vehicles[i];
+			const FVector P = Wb::ToUE(V.x, V.y, V.z) + FVector(0, 0, Rail);
+			const FTransform Body(FRotator(V.pitch_deg, Wb::YawFromMapDeg(V.yaw_deg), 0.0), P);
+			const int32 K = V.kind == wbg::VehicleKind::TankEngine ? Engine : V.kind == wbg::VehicleKind::OpenWagon ? Wagon : Coach;
+			Xf[K].Add(Body);
+			if (i == 0)
 			{
-				continue;   // in the tunnel
-			}
-			const FVector Mid = (A.Pos + B.Pos) * 0.5;
-			const FVector Dir = (B.Pos - A.Pos);
-			const double Len = Dir.Size();
-			if (Len < 1e-3)
-			{
-				continue;
-			}
-			FWbPose Pose;
-			Pose.Forward = Dir / Len;
-			Pose.Up = FVector(0, 0, 1);
-			for (int32 Part = 0; Part < 3; ++Part)
-			{
-				// 0 ballast strip, 1 and 2 the rails.
-				const FVector Right = FVector::CrossProduct(Pose.Forward, Pose.Up);
-				const double Side = Part == 0 ? 0.0 : (Part == 1 ? -0.7175 : 0.7175);
-				Pose.Pos = Mid + Right * Side + FVector(0, 0, Part == 0 ? 0.10 : 0.37);
-				FTransform T = ToTransform(Pose);
-				T.SetScale3D(Part == 0 ? FVector(3.0, Len + 0.02, 0.24) : FVector(0.07, Len + 0.02, 0.16));
-				const int32 Index = Rails->AddInstance(T, true);
-				const float Data[3] = { Part == 0 ? 0.25f : 1.0f, Part == 0 ? 0.75f : 0.35f, 0.0f };
-				Rails->SetCustomData(Index, MakeArrayView(Data, 3), false);
-				++Count;
-			}
-		}
-	}
-	Rails->MarkRenderStateDirty();
-	DebugTrack.Add(Rails);
-	UE_LOG(LogWb, Display, TEXT("LogWb: debug track: %d lines, %d pieces, %d bridges and tunnels"), Lines.Num(), Count, Structures.Num());
-}
-
-bool AWbTrains::GetTrainPosition(int32 Index, FVector& OutPos, FVector* OutForward) const
-{
-	if (!Poses.IsValidIndex(Index) || Poses[Index].Vehicles.Num() == 0)
-	{
-		return false;
-	}
-	OutPos = Poses[Index].Vehicles[0].Body.Pos;
-	if (OutForward)
-	{
-		*OutForward = Poses[Index].Vehicles[0].Body.Forward;
-	}
-	return true;
-}
-
-void AWbTrains::Tick(float DeltaTime)
-{
-	Super::Tick(DeltaTime);
-	WB_SCOPE(TrainsActor);
-	if (!Sim || !Sim->IsLoaded())
-	{
-		return;
-	}
-	Sim->GetTrains(Poses);
-	if (!bDraw)
-	{
-		return;
-	}
-	FWbAssets& Assets = FWbAssets::Get();
-	TSet<uint64> Seen;
-	for (const FWbTrainPose& Train : Poses)
-	{
-		for (int32 i = 0; i < Train.Vehicles.Num(); ++i)
-		{
-			const FWbVehiclePose& Vehicle = Train.Vehicles[i];
-			const uint64 Key = (uint64(Train.Id) << 16) | uint64(i);
-			Seen.Add(Key);
-			TObjectPtr<UStaticMeshComponent>& Body = Bodies.FindOrAdd(Key);
-			if (!Body)
-			{
-				UStaticMesh* Mesh = Assets.LoadMesh(Vehicle.Asset);
-				if (!Mesh)
+				// The distance run, from the engine's movement (a jump, the turn round at a dead end, is not run).
+				Engines.Add(T.id, P);
+				if (const FVector* Was = Prev.Find(T.id))
 				{
-					if (!Missing.Contains(Vehicle.Asset))
-					{
-						Missing.Add(Vehicle.Asset);
-						UE_LOG(LogWb, Display, TEXT("LogWb: vehicle without an asset yet: %s"), *Vehicle.Asset.ToString());
-					}
-					continue;
-				}
-				// One instance of an instanced mesh, so the body carries its own weathering numbers. The hook for the
-				// simulation: pass the distance run since the last cleaning and the years since the last repaint
-				// to WbWeather::ForVehicle and write the result again when they change.
-				UInstancedStaticMeshComponent* Instanced = NewObject<UInstancedStaticMeshComponent>(this);
-				Body = Instanced;
-				Body->SetMobility(EComponentMobility::Movable);
-				Body->SetStaticMesh(Mesh);
-				Body->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-				Instanced->SetNumCustomDataFloats(WbWeather::NumFloats);
-				Body->SetupAttachment(GetRootComponent());
-				Body->RegisterComponent();
-				const int32 Index = Instanced->AddInstance(FTransform::Identity);
-				if (const FWbAssetInfo* Info = Assets.Find(Vehicle.Asset))
-				{
-					float Data[WbWeather::NumFloats];
-					WbWeather::Fill(Data, 0.5f, 1.0f, WbWeather::ForVehicle(*Info, uint32(Key * 2654435761ull)));
-					Instanced->SetCustomData(Index, MakeArrayView(Data, WbWeather::NumFloats), true);
+					const FVector D = P - *Was;
+					if (D.Size() < 400.0) { Odometer.FindOrAdd(T.id) += FVector::DotProduct(D, Body.GetRotation().GetForwardVector()); }
 				}
 			}
-			Body->SetWorldTransform(ToTransform(Vehicle.Body));
+			const double Run = Odometer.FindRef(T.id);
+			auto Wheels = [&](int32 Mesh, double RadiusCm, std::initializer_list<double> Axles)
+			{
+				const double Turn = FMath::RadiansToDegrees(Run / RadiusCm);
+				for (double Ax : Axles) { Xf[Mesh].Add(FTransform(FRotator(-Turn, 0.0, 0.0), FVector(Ax * 100.0, 0.0, RadiusCm)) * Body); }
+			};
+			if (K == Engine)
+			{
+				Wheels(WheelEngine, 65.0, { -1.55, 0.0, 1.55 });
+				const double T0 = Run / 65.0, R = 28.0, Rr = 65.0;
+				Xf[Rod].Add(FTransform(FRotator::ZeroRotator, FVector(R * FMath::Sin(HALF_PI + T0), -100.0, Rr + R * FMath::Cos(HALF_PI + T0))) * Body);
+				Xf[Rod].Add(FTransform(FRotator(0.0, 180.0, 0.0), FVector(R * FMath::Sin(T0), 100.0, Rr + R * FMath::Cos(T0))) * Body);
+			}
+			else if (K == Wagon) { Wheels(WheelSmall, 46.0, { -1.9, 1.9 }); }
+			else { Wheels(WheelCoach, 47.5, { -2.2, 2.2 }); }
 		}
 	}
-	// Trains that left the map.
-	for (auto It = Bodies.CreateIterator(); It; ++It)
+	for (auto It = Odometer.CreateIterator(); It; ++It) { if (!Seen.Contains(It.Key())) { It.RemoveCurrent(); } }
+	Drawn = 0;
+	for (int32 k = 0; k < NumMeshes; ++k)
 	{
-		if (!Seen.Contains(It.Key()))
+		UInstancedStaticMeshComponent* C = Kinds[k];
+		if (k <= Coach) { Drawn += Xf[k].Num(); }
+		if (C->GetInstanceCount() == Xf[k].Num())
 		{
-			if (It.Value()) { It.Value()->DestroyComponent(); }
-			It.RemoveCurrent();
+			if (Xf[k].Num() > 0) { C->BatchUpdateInstancesTransforms(0, Xf[k], true, true, true); }
+		}
+		else
+		{
+			C->ClearInstances();
+			if (Xf[k].Num() > 0) { C->AddInstances(Xf[k], false, true, false); }
 		}
 	}
+}
+
+bool AWbTrains::EnginePos(uint32 Id, FVector& Out) const
+{
+	if (const FVector* P = Engines.Find(Id)) { Out = *P; return true; }
+	return false;
 }

@@ -1,6 +1,0 @@
-# The showcase game of 1905: its opening view and the places worth filming (tools/showcase/places.py).
-shot view dur=4 look=10336,4952 dist=640 bearing=30 pitch=40 fov=15 blur=1
-shot place0 dur=3 look=10336,4952 dist=300 bearing=40 pitch=35 fov=15 blur=1
-shot place1 dur=3 look=14252,8140 dist=300 bearing=65 pitch=35 fov=15 blur=1
-shot place2 dur=3 look=19796,9012 dist=450 bearing=90 pitch=35 fov=15 blur=1
-shot place3 dur=3 look=28028,12916 dist=300 bearing=115 pitch=35 fov=15 blur=1

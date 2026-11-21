@@ -1,0 +1,25 @@
+{
+ "id": "veh_wheelset_coach",
+ "glb": "tiles/veh_wheelset_coach.glb",
+ "tris": 1676,
+ "bounds_m": {
+  "min": [
+   -0.51,
+   -0.93,
+   -0.51
+  ],
+  "max": [
+   0.51,
+   0.93,
+   0.51
+  ]
+ },
+ "slots": [
+  "vh_iron",
+  "vh_black",
+  "vh_wood"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "on the axle, the axle along Y; turn about Y",
+ "wheel_radius": 0.475
+}

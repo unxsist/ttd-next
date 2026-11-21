@@ -1,0 +1,464 @@
+{
+ "tile_m": 16.0,
+ "level_m": 5.0,
+ "formation": "origin on the formation (ground); rail top at 0.535 m",
+ "parts": {
+  "track_core_straight": {
+   "length_m": 8.0,
+   "end": [
+    8.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "tris": 912,
+   "slots": [
+    "tk_ballast",
+    "tk_rail",
+    "tk_railhead",
+    "tk_sleeper",
+    "tk_chair"
+   ],
+   "bounds_m": {
+    "min": [
+     0.0,
+     -2.12,
+     -0.06
+    ],
+    "max": [
+     8.0,
+     2.12,
+     0.535
+    ]
+   }
+  },
+  "track_core_diag": {
+   "length_m": 3.3137,
+   "end": [
+    3.3137,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "tris": 422,
+   "slots": [
+    "tk_ballast",
+    "tk_rail",
+    "tk_railhead",
+    "tk_sleeper",
+    "tk_chair"
+   ],
+   "bounds_m": {
+    "min": [
+     0.0,
+     -2.12,
+     -0.06
+    ],
+    "max": [
+     3.3137,
+     2.12,
+     0.535
+    ]
+   }
+  },
+  "track_h0": {
+   "length_m": 4.0,
+   "end": [
+    4.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "tris": 492,
+   "slots": [
+    "tk_ballast",
+    "tk_rail",
+    "tk_railhead",
+    "tk_sleeper",
+    "tk_chair"
+   ],
+   "bounds_m": {
+    "min": [
+     0.0,
+     -2.12,
+     -0.06
+    ],
+    "max": [
+     4.0,
+     2.12,
+     0.535
+    ]
+   }
+  },
+  "track_h45_l": {
+   "length_m": 3.7922,
+   "end": [
+    3.6955,
+    0.7351,
+    0.0,
+    22.5
+   ],
+   "tris": 1500,
+   "slots": [
+    "tk_ballast",
+    "tk_rail",
+    "tk_railhead",
+    "tk_sleeper",
+    "tk_chair"
+   ],
+   "bounds_m": {
+    "min": [
+     0.0,
+     -2.12,
+     -0.06
+    ],
+    "max": [
+     4.5068,
+     2.6937,
+     0.535
+    ]
+   }
+  },
+  "track_h45_r": {
+   "length_m": 3.7922,
+   "end": [
+    3.6955,
+    -0.7351,
+    0.0,
+    -22.5
+   ],
+   "tris": 1500,
+   "slots": [
+    "tk_ballast",
+    "tk_rail",
+    "tk_railhead",
+    "tk_sleeper",
+    "tk_chair"
+   ],
+   "bounds_m": {
+    "min": [
+     0.0,
+     -2.6937,
+     -0.06
+    ],
+    "max": [
+     4.5068,
+     2.12,
+     0.535
+    ]
+   }
+  },
+  "track_h90_l": {
+   "length_m": 3.1416,
+   "end": [
+    2.8284,
+    1.1716,
+    0.0,
+    45.0
+   ],
+   "tris": 2510,
+   "slots": [
+    "tk_ballast",
+    "tk_rail",
+    "tk_railhead",
+    "tk_sleeper",
+    "tk_chair"
+   ],
+   "bounds_m": {
+    "min": [
+     0.0,
+     -2.12,
+     -0.06
+    ],
+    "max": [
+     4.3275,
+     2.6706,
+     0.535
+    ]
+   }
+  },
+  "track_h90_r": {
+   "length_m": 3.1416,
+   "end": [
+    2.8284,
+    -1.1716,
+    0.0,
+    -45.0
+   ],
+   "tris": 2510,
+   "slots": [
+    "tk_ballast",
+    "tk_rail",
+    "tk_railhead",
+    "tk_sleeper",
+    "tk_chair"
+   ],
+   "bounds_m": {
+    "min": [
+     0.0,
+     -2.6706,
+     -0.06
+    ],
+    "max": [
+     4.3275,
+     2.12,
+     0.535
+    ]
+   }
+  },
+  "track_core_straight_up": {
+   "length_m": 8.0,
+   "end": [
+    8.0,
+    0.0,
+    2.5,
+    0.0
+   ],
+   "tris": 1416,
+   "slots": [
+    "tk_ballast",
+    "tk_rail",
+    "tk_railhead",
+    "tk_sleeper",
+    "tk_chair"
+   ],
+   "bounds_m": {
+    "min": [
+     0.0,
+     -2.12,
+     -0.06
+    ],
+    "max": [
+     8.0,
+     2.12,
+     3.035
+    ]
+   }
+  },
+  "track_core_straight_dn": {
+   "length_m": 8.0,
+   "end": [
+    8.0,
+    0.0,
+    -2.5,
+    0.0
+   ],
+   "tris": 1416,
+   "slots": [
+    "tk_ballast",
+    "tk_rail",
+    "tk_railhead",
+    "tk_sleeper",
+    "tk_chair"
+   ],
+   "bounds_m": {
+    "min": [
+     0.0,
+     -2.12,
+     -2.56
+    ],
+    "max": [
+     8.0,
+     2.12,
+     0.535
+    ]
+   }
+  },
+  "track_h0_up": {
+   "length_m": 4.0,
+   "end": [
+    4.0,
+    0.0,
+    1.25,
+    0.0
+   ],
+   "tris": 708,
+   "slots": [
+    "tk_ballast",
+    "tk_rail",
+    "tk_railhead",
+    "tk_sleeper",
+    "tk_chair"
+   ],
+   "bounds_m": {
+    "min": [
+     0.0,
+     -2.12,
+     -0.06
+    ],
+    "max": [
+     4.0,
+     2.12,
+     1.785
+    ]
+   }
+  },
+  "track_h0_dn": {
+   "length_m": 4.0,
+   "end": [
+    4.0,
+    0.0,
+    -1.25,
+    0.0
+   ],
+   "tris": 708,
+   "slots": [
+    "tk_ballast",
+    "tk_rail",
+    "tk_railhead",
+    "tk_sleeper",
+    "tk_chair"
+   ],
+   "bounds_m": {
+    "min": [
+     0.0,
+     -2.12,
+     -1.31
+    ],
+    "max": [
+     4.0,
+     2.12,
+     0.535
+    ]
+   }
+  },
+  "track_h45_l_up": {
+   "length_m": 3.7922,
+   "end": [
+    3.6955,
+    0.7351,
+    1.25,
+    22.5
+   ],
+   "tris": 1500,
+   "slots": [
+    "tk_ballast",
+    "tk_rail",
+    "tk_railhead",
+    "tk_sleeper",
+    "tk_chair"
+   ],
+   "bounds_m": {
+    "min": [
+     0.0,
+     -2.12,
+     -0.06
+    ],
+    "max": [
+     4.5068,
+     2.6937,
+     1.785
+    ]
+   }
+  },
+  "track_h45_l_dn": {
+   "length_m": 3.7922,
+   "end": [
+    3.6955,
+    0.7351,
+    -1.25,
+    22.5
+   ],
+   "tris": 1500,
+   "slots": [
+    "tk_ballast",
+    "tk_rail",
+    "tk_railhead",
+    "tk_sleeper",
+    "tk_chair"
+   ],
+   "bounds_m": {
+    "min": [
+     0.0,
+     -2.12,
+     -1.31
+    ],
+    "max": [
+     4.5068,
+     2.6937,
+     0.535
+    ]
+   }
+  },
+  "track_h45_r_up": {
+   "length_m": 3.7922,
+   "end": [
+    3.6955,
+    -0.7351,
+    1.25,
+    -22.5
+   ],
+   "tris": 1500,
+   "slots": [
+    "tk_ballast",
+    "tk_rail",
+    "tk_railhead",
+    "tk_sleeper",
+    "tk_chair"
+   ],
+   "bounds_m": {
+    "min": [
+     0.0,
+     -2.6937,
+     -0.06
+    ],
+    "max": [
+     4.5068,
+     2.12,
+     1.785
+    ]
+   }
+  },
+  "track_h45_r_dn": {
+   "length_m": 3.7922,
+   "end": [
+    3.6955,
+    -0.7351,
+    -1.25,
+    -22.5
+   ],
+   "tris": 1500,
+   "slots": [
+    "tk_ballast",
+    "tk_rail",
+    "tk_railhead",
+    "tk_sleeper",
+    "tk_chair"
+   ],
+   "bounds_m": {
+    "min": [
+     0.0,
+     -2.6937,
+     -1.31
+    ],
+    "max": [
+     4.5068,
+     2.12,
+     0.535
+    ]
+   }
+  },
+  "track_buffer": {
+   "tris": 344,
+   "slots": [
+    "tk_buffer_iron",
+    "tk_rail",
+    "tk_buffer_wood",
+    "tk_sleeper",
+    "tk_ballast"
+   ],
+   "bounds_m": {
+    "min": [
+     2.1645,
+     -2.12,
+     -0.06
+    ],
+    "max": [
+     4.8,
+     2.12,
+     1.835
+    ]
+   }
+  }
+ }
+}

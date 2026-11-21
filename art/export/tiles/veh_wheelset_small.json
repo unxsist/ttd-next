@@ -1,0 +1,24 @@
+{
+ "id": "veh_wheelset_small",
+ "glb": "tiles/veh_wheelset_small.glb",
+ "tris": 1628,
+ "bounds_m": {
+  "min": [
+   -0.495,
+   -0.93,
+   -0.495
+  ],
+  "max": [
+   0.495,
+   0.93,
+   0.495
+  ]
+ },
+ "slots": [
+  "vh_iron",
+  "vh_black"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "on the axle, the axle along Y; turn about Y",
+ "wheel_radius": 0.46
+}

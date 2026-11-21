@@ -1,3 +1,0 @@
-# vehicles-engine: follow the first trains in real time (perf mode) for the motion log
-shot t1 dur=25 follow=1 look=0,0 dist=90 bearing=300 pitch=26 fov=30 blur=0
-shot t2 dur=25 follow=2 look=0,0 dist=90 bearing=300 pitch=26 fov=30 blur=0 cut=1

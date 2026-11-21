@@ -1,9 +1,0 @@
-# perf-gpu A/B 1 (one load): Ultra as made, then one change at a time. The first line is the base.
-ultra: r.ScreenPercentage=100 r.TSR.History.ScreenPercentage=200 r.RayTracing.Culling=0 r.Lumen.HardwareRayTracing=1 r.Shadow.Virtual.ResolutionLodBiasDirectional=-1.5 r.Shadow.Virtual.SMRT.RayCountDirectional=12 r.Shadow.Virtual.SMRT.SamplesPerRayDirectional=6
-hist100: r.TSR.History.ScreenPercentage=100
-rtcull1: r.RayTracing.Culling=1
-swlumen: r.Lumen.HardwareRayTracing=0
-vsm: r.Shadow.Virtual.ResolutionLodBiasDirectional=-0.5 r.Shadow.Virtual.SMRT.RayCountDirectional=8 r.Shadow.Virtual.SMRT.SamplesPerRayDirectional=4
-up75: r.ScreenPercentage=75 r.TSR.History.ScreenPercentage=100
-up67: r.ScreenPercentage=67 r.TSR.History.ScreenPercentage=100
-ultra2: r.ScreenPercentage=100

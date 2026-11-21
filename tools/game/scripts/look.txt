@@ -1,0 +1,31 @@
+# A first look: the menu, the game with the bar, a tool's strip and hint, the grid, settings in Dutch.
+screen menu
+wait 90
+jshot 00_menu
+play
+cam 64 64 -45 40
+wait 30
+jshot 01_game
+tool track
+xmouse tile:60.3,62.5
+wait 10
+jshot 02_track_hover
+grid on
+wait 5
+jshot 03_grid
+grid off
+screen settings
+wait 5
+jshot 04_settings
+xmouse ui:set_lang_nl
+xclick
+wait 10
+jshot 05_settings_nl
+screen none
+cam 64 64 -45 128
+wait 30
+jshot 06_wide
+cam 64 64 -45 12
+wait 30
+jshot 07_close
+quit

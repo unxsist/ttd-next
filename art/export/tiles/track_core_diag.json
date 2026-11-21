@@ -1,0 +1,33 @@
+{
+ "id": "track_core_diag",
+ "glb": "tiles/track_core_diag.glb",
+ "tris": 422,
+ "bounds_m": {
+  "min": [
+   0.0,
+   -2.12,
+   -0.06
+  ],
+  "max": [
+   3.3137,
+   2.12,
+   0.535
+  ]
+ },
+ "slots": [
+  "tk_ballast",
+  "tk_rail",
+  "tk_railhead",
+  "tk_sleeper",
+  "tk_chair"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "length_m": 3.3137,
+ "end": [
+  3.3137,
+  0.0,
+  0.0,
+  0.0
+ ],
+ "rise_m": 0.0
+}

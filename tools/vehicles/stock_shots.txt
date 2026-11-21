@@ -1,3 +1,0 @@
-# vehicles-engine: the review layout's two trains, followed from the side (any consist: -railexpress= / -railfreight=)
-shot express dur=15 follow=1 look=0,0 dist=60 bearing=300 pitch=18 fov=30 blur=0
-shot freight dur=15 follow=2 look=0,0 dist=60 bearing=300 pitch=18 fov=30 blur=0 cut=1

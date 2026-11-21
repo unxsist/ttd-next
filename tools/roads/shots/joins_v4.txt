@@ -1,8 +1,0 @@
-# joins (2026-11-16): bridge end, dead ends, level crossing at the default height. Showcase 2030 by Ivydale.
-shot brtop   dur=6 look=15610,9580 dist=140 bearing=45 pitch=45 fov=15
-shot brlow2  dur=6 look=15604,9588 dist=50 bearing=340 pitch=25 fov=15
-shot dead    dur=6 look=14276,8140 dist=110 bearing=45 pitch=50 fov=15
-shot dead2   dur=6 look=14276,8108 dist=110 bearing=135 pitch=50 fov=15
-shot stn     dur=6 look=14004,7420 dist=140 bearing=45 pitch=45 fov=15
-shot deadd   dur=6 look=14276,8140 dist=400 bearing=45 pitch=40 fov=15
-shot lxd     dur=6 look=13900,7140 dist=900 bearing=45 pitch=40 fov=15

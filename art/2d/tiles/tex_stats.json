@@ -1,0 +1,11 @@
+{"_note": "linear mean colour of each texture (for normalising it to a tint in the material)"
+,
+  "tex_ballast": [0.280436,0.216681,0.171316],
+  "tex_bank": [0.112699,0.116585,0.0139336],
+  "tex_grass": [0.177138,0.27322,0.014562],
+  "tex_leaves": [0.127907,0.19885,0.0157786],
+  "tex_needles": [0.052287,0.100738,0.0256937],
+  "tex_shore": [0.624499,0.468521,0.333698],
+  "tex_stone": [0.516488,0.37944,0.24662],
+  "tex_water": [0.214126,0.214126,0.214126]
+}

@@ -1,0 +1,330 @@
+#include "WbRail.h"
+#include "WbAssets.h"
+#include "WbCommon.h"
+#include "WbGame.h"
+#include "WbLand.h"
+#include "WbTune.h"
+
+#include "Components/InstancedStaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "ProceduralMeshComponent.h"
+
+#include <algorithm>
+
+namespace
+{
+	const TCHAR* PartMesh(wbg::PartKind K);
+
+	/** The kit part for a part of wb::present: a ramp part takes the kit's ramp variant (_up rising along the part,
+	 * _dn falling), whose sections stay level (the notes of step 1a-assets). */
+	FString PartMeshName(const wbg::Part& P)
+	{
+		FString N = PartMesh(P.kind);
+		const bool bRamp = FMath::Abs(P.z1 - P.z0) > 0.01f;
+		const bool bHasVariant = P.kind == wbg::PartKind::CoreStraight || P.kind == wbg::PartKind::H0 || P.kind == wbg::PartKind::H45L || P.kind == wbg::PartKind::H45R;
+		if (bRamp && bHasVariant) { N += P.z1 > P.z0 ? TEXT("_up") : TEXT("_dn"); }
+		return N;
+	}
+
+	const TCHAR* PartMesh(wbg::PartKind K)
+	{
+		switch (K)
+		{
+		case wbg::PartKind::CoreStraight: return TEXT("track_core_straight");
+		case wbg::PartKind::CoreDiag: return TEXT("track_core_diag");
+		case wbg::PartKind::H0: return TEXT("track_h0");
+		case wbg::PartKind::H45L: return TEXT("track_h45_l");
+		case wbg::PartKind::H45R: return TEXT("track_h45_r");
+		case wbg::PartKind::H90L: return TEXT("track_h90_l");
+		case wbg::PartKind::H90R: return TEXT("track_h90_r");
+		default: return TEXT("track_buffer");
+		}
+	}
+
+	/** Unreal transform of something at map position (tiles, levels) heading MapYaw (degrees counter-clockwise from east). */
+	FTransform At(double X, double Y, double Z, double MapYaw, double Pitch = 0.0, double ScaleX = 1.0)
+	{
+		return FTransform(FRotator(Pitch, Wb::YawFromMapDeg(MapYaw), 0.0), Wb::ToUE(X, Y, Z), FVector(ScaleX, 1.0, 1.0));
+	}
+
+	FVector2D Dir8Vec(int32 D) { const double A = FMath::DegreesToRadians(45.0 * D); return FVector2D(FMath::Cos(A), FMath::Sin(A)); }
+
+	// The edge middles of a tile and the pieces' edges (W, E, S, N; WE, SN, SW, SE, NW, NE as from -> to).
+	const FVector2D EdgeMid[4] = { FVector2D(0.0, 0.5), FVector2D(1.0, 0.5), FVector2D(0.5, 0.0), FVector2D(0.5, 1.0) };
+	const int32 PieceFrom[6] = { 0, 2, 2, 2, 0, 1 };
+	const int32 PieceTo[6] = { 1, 3, 0, 1, 3, 3 };
+	const int32 EdgeCorners[4][2] = { { 0, 2 }, { 1, 3 }, { 0, 1 }, { 2, 3 } };
+
+	const TCHAR* VehicleMesh(wbg::VehicleKind K)
+	{
+		return K == wbg::VehicleKind::TankEngine ? TEXT("veh_tank_engine") : K == wbg::VehicleKind::OpenWagon ? TEXT("veh_wagon_coal") : TEXT("veh_coach");
+	}
+}
+
+AWbRail::AWbRail()
+{
+	PrimaryActorTick.bCanEverTick = false;
+	RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
+}
+
+double AWbRail::RailTopUU() { return FWbTune::Get().F(TEXT("rail.top_m"), 0.535f) * Wb::CmPerM; }
+
+void AWbRail::Init(UWbGame* InGame)
+{
+	Game = InGame;
+	UMaterialInterface* Ghost = Game->Assets().GhostMaterial();
+	GhostMid = UMaterialInstanceDynamic::Create(Ghost, this);
+	GhostMid->SetVectorParameterValue(TEXT("Color"), FWbTune::Get().C(TEXT("ghost.build"), FLinearColor(0.80f, 0.96f, 1.0f)));
+	GhostMid->SetScalarParameterValue(TEXT("Opacity"), FWbTune::Get().F(TEXT("ghost.opacity"), 0.62f));
+	RedMid = UMaterialInstanceDynamic::Create(Ghost, this);
+	RedMid->SetVectorParameterValue(TEXT("Color"), FWbTune::Get().C(TEXT("ghost.refused"), FLinearColor(1.0f, 0.16f, 0.10f)));
+	RedMid->SetScalarParameterValue(TEXT("Opacity"), 0.66f);
+	LandGhostMid = UMaterialInstanceDynamic::Create(Ghost, this);
+	LandGhostMid->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.95f, 1.0f, 1.0f));
+	LandGhostMid->SetScalarParameterValue(TEXT("Opacity"), 0.30f);
+	GhostLand = NewObject<UProceduralMeshComponent>(this);
+	GhostLand->SetupAttachment(RootComponent);
+	GhostLand->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	GhostLand->SetCastShadow(false);
+	GhostLand->RegisterComponent();
+}
+
+// ------------------------------------------------------------------------------------------------ parts
+
+void AWbRail::AddTileParts(const wbg::Core& C, int32 X, int32 Y, uint8 PieceMask, TMap<FName, TArray<FTransform>>& Out)
+{
+	thread_local std::vector<wbg::Part> Parts;
+	Parts.clear();
+	C.tile_parts(X, Y, Parts);
+	for (const wbg::Part& P : Parts)
+	{
+		if (!(PieceMask & (1 << P.piece))) { continue; }
+		if (P.kind == wbg::PartKind::Buffer)
+		{
+			// wb::present puts the buffer at the edge middle, facing out; the kit's buffer takes the transform of the
+			// half joint it caps, which starts a quarter tile back.
+			const double A = FMath::DegreesToRadians(P.yaw_deg);
+			Out.FindOrAdd(TEXT("track_buffer")).Add(At(P.x - 0.25 * FMath::Cos(A), P.y - 0.25 * FMath::Sin(A), P.z0, P.yaw_deg));
+			continue;
+		}
+		Out.FindOrAdd(FName(*PartMeshName(P))).Add(At(P.x, P.y, P.z0, P.yaw_deg));
+	}
+}
+
+void AWbRail::AddPlainPiece(const wbg::Core& C, int32 X, int32 Y, uint8 Piece, TMap<FName, TArray<FTransform>>& Out)
+{
+	if (Piece >= 6) { return; }
+	const int32 Pt[4] = { C.point(X, Y), C.point(X + 1, Y), C.point(X, Y + 1), C.point(X + 1, Y + 1) };
+	auto EdgeH = [&](int32 E) { return FMath::Max(Pt[EdgeCorners[E][0]], Pt[EdgeCorners[E][1]]); };
+	const FVector2D A = FVector2D(X, Y) + EdgeMid[PieceFrom[Piece]], B = FVector2D(X, Y) + EdgeMid[PieceTo[Piece]];
+	const double Za = EdgeH(PieceFrom[Piece]), Zb = EdgeH(PieceTo[Piece]);
+	const double Len = FVector2D::Distance(A, B);
+	const double Yaw = FMath::RadiansToDegrees(FMath::Atan2(B.Y - A.Y, B.X - A.X));
+	const double Pitch = FMath::RadiansToDegrees(FMath::Atan2((Zb - Za) * Wb::LevelUU, Len * Wb::TileUU));
+	// One straight half joint (a quarter tile long) stretched over the whole line.
+	Out.FindOrAdd(TEXT("track_h0")).Add(At(A.X, A.Y, Za, Yaw, Pitch, (Len / 0.25) / FMath::Cos(FMath::DegreesToRadians(Pitch))));
+}
+
+void AWbRail::AddBridge(const wbg::Core& C, const wbg::BridgeView& B, TMap<FName, TArray<FTransform>>& Out)
+{
+	// the notes of step 1a-assets: a deck at the start edge of every span tile; piers at every edge between two span tiles,
+	// stacked from the edge's lower corner up, the capped module at D - 1; each head at its outer edge middle.
+	const double Yaw = B.axis == 0 ? 0.0 : 90.0;
+	const int32 D = FMath::RoundToInt32(B.deck_z);
+	for (int32 i = 0; i < int32(B.span.size()); ++i)
+	{
+		const wbg::BridgeSpanView& S = B.span[i];
+		const FVector2D Start = B.axis == 0 ? FVector2D(S.x, S.y + 0.5) : FVector2D(S.x + 0.5, S.y);
+		Out.FindOrAdd(TEXT("bridge_deck")).Add(At(Start.X, Start.Y, B.deck_z, Yaw));
+		if (i == 0) { continue; }
+		const int32 G = B.axis == 0 ? FMath::Min(C.point(S.x, S.y), C.point(S.x, S.y + 1)) : FMath::Min(C.point(S.x, S.y), C.point(S.x + 1, S.y));
+		for (int32 k = G; k <= D - 2; ++k) { Out.FindOrAdd(TEXT("bridge_pier")).Add(At(Start.X, Start.Y, k, Yaw)); }
+		Out.FindOrAdd(TEXT("bridge_pier_top")).Add(At(Start.X, Start.Y, D - 1, Yaw));
+	}
+	for (const wbg::BridgeHeadView& Hd : B.heads)
+	{
+		const FVector2D Dv = Dir8Vec(Hd.toward_span);
+		const FVector2D Outer = FVector2D(Hd.x + 0.5, Hd.y + 0.5) - Dv * 0.5;
+		Out.FindOrAdd(Hd.ramp ? TEXT("bridge_head_ramp") : TEXT("bridge_head_level")).Add(At(Outer.X, Outer.Y, Hd.ramp ? Hd.z_outer : B.deck_z, 45.0 * Hd.toward_span));
+	}
+}
+
+void AWbRail::AddTunnel(const wbg::TunnelView& T, TMap<FName, TArray<FTransform>>& Out)
+{
+	// The kit's portal is the whole mouth tile: pivot at the low edge middle at the track's height, +X into the hill.
+	for (const wbg::TunnelPortalView& P : T.portals)
+	{
+		const FVector2D Low = FVector2D(P.x + 0.5, P.y + 0.5) + Dir8Vec(P.facing) * 0.5;
+		Out.FindOrAdd(TEXT("tunnel_portal")).Add(At(Low.X, Low.Y, P.z, 45.0 * ((P.facing + 4) & 7)));
+	}
+}
+
+// ------------------------------------------------------------------------------------------------ building the components
+
+void AWbRail::Fill(TMap<FName, TObjectPtr<UInstancedStaticMeshComponent>>& Set, const TMap<FName, TArray<FTransform>>& Batches, UMaterialInterface* Override, bool bShadow)
+{
+	for (auto& KV : Set) { if (KV.Value) { KV.Value->ClearInstances(); } }
+	for (const auto& KV : Batches)
+	{
+		TObjectPtr<UInstancedStaticMeshComponent>& Comp = Set.FindOrAdd(KV.Key);
+		if (!Comp)
+		{
+			Comp = NewObject<UInstancedStaticMeshComponent>(this);
+			Comp->SetupAttachment(RootComponent);
+			Comp->SetStaticMesh(Game->Assets().Mesh(KV.Key));
+			Comp->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			Comp->SetCastShadow(bShadow);
+			if (Override)
+			{
+				// A preview draws translucent: Nanite meshes cannot, so the ghost uses the mesh's ordinary LODs.
+				Comp->bDisallowNanite = true;
+				for (int32 i = 0; i < FMath::Max(1, Comp->GetNumMaterials()); ++i) { Comp->SetMaterial(i, Override); }
+				Comp->SetTranslucentSortPriority(10);
+			}
+			Comp->RegisterComponent();
+			AllComponents.Add(Comp);
+		}
+		Comp->AddInstances(KV.Value, false, false, false);
+	}
+}
+
+void AWbRail::RebuildAll()
+{
+	W = Game->Core().width();
+	H = Game->Core().height();
+	ChunksX = (W + Chunk - 1) / Chunk;
+	ChunksY = (H + Chunk - 1) / Chunk;
+	for (auto& Set : ChunkSets) { for (auto& KV : Set) { if (KV.Value) { KV.Value->ClearInstances(); } } }
+	ChunkSets.SetNum(ChunksX * ChunksY);
+	for (int32 Cy = 0; Cy < ChunksY; ++Cy) { for (int32 Cx = 0; Cx < ChunksX; ++Cx) { BuildChunk(Cx, Cy); } }
+	RebuildStructures();
+	ClearPreview();
+}
+
+void AWbRail::Rebuild(const TArray<FIntPoint>& Tiles)
+{
+	TSet<int32> Set;
+	for (const FIntPoint& T : Tiles)
+	{
+		if (T.X < 0 || T.Y < 0 || T.X >= W || T.Y >= H) { continue; }
+		Set.Add((T.Y / Chunk) * ChunksX + T.X / Chunk);
+	}
+	for (int32 C : Set) { BuildChunk(C % ChunksX, C / ChunksX); }
+}
+
+void AWbRail::BuildChunk(int32 Cx, int32 Cy)
+{
+	TMap<FName, TArray<FTransform>> B;
+	const int32 X0 = Cx * Chunk, Y0 = Cy * Chunk, X1 = FMath::Min(X0 + Chunk, W), Y1 = FMath::Min(Y0 + Chunk, H);
+	for (int32 Y = Y0; Y < Y1; ++Y)
+	{
+		for (int32 X = X0; X < X1; ++X)
+		{
+			if (Game->Core().tile(X, Y).pieces) { AddTileParts(Game->Core(), X, Y, 0x3F, B); }
+		}
+	}
+	Fill(ChunkSets[Cy * ChunksX + Cx], B, nullptr, true);
+}
+
+void AWbRail::RebuildStructures()
+{
+	TMap<FName, TArray<FTransform>> B;
+	for (const wbg::Bridge& Br : Game->Core().bridges()) { AddBridge(Game->Core(), Game->Core().bridge_view(Br.id), B); }
+	for (const wbg::Tunnel& Tn : Game->Core().tunnels()) { AddTunnel(Game->Core().tunnel_view(Tn.id), B); }
+	Fill(StructureSet, B, nullptr, true);
+}
+
+// ------------------------------------------------------------------------------------------------ the preview
+
+void AWbRail::ClearPreview()
+{
+	for (auto& KV : GhostSet) { if (KV.Value) { KV.Value->ClearInstances(); } }
+	for (auto& KV : RedSet) { if (KV.Value) { KV.Value->ClearInstances(); } }
+	if (GhostLand) { GhostLand->ClearAllMeshSections(); }
+}
+
+void AWbRail::ShowPreview(const wbg::Core& Real, const wbg::Core& Ghost, const wbg::Result& R, const TArray<wbg::PieceRef>& ExtraRed)
+{
+	TMap<FName, TArray<FTransform>> G, Red;
+	// What it adds, drawn from the state it would make (joints and all).
+	TMap<FIntPoint, uint8> Added, Removed;
+	for (const wbg::PieceRef& P : R.pieces_added) { Added.FindOrAdd(FIntPoint(P.x, P.y)) |= uint8(1 << P.piece); }
+	for (const auto& KV : Added) { AddTileParts(Ghost, KV.Key.X, KV.Key.Y, KV.Value, G); }
+	for (const wbg::Bridge& B : R.bridges_added) { AddBridge(Ghost, Ghost.bridge_view(B.id), G); }
+	for (const wbg::Tunnel& T : R.tunnels_added) { AddTunnel(Ghost.tunnel_view(T.id), G); }
+	if (R.trains_added.size() > 0)
+	{
+		for (const wbg::Train& T : Ghost.trains())
+		{
+			if (std::find(R.trains_added.begin(), R.trains_added.end(), T.id) == R.trains_added.end()) { continue; }
+			for (const wbg::Vehicle& V : T.vehicles)
+			{
+				FTransform X = At(V.x, V.y, V.z, V.yaw_deg, V.pitch_deg);
+				X.AddToTranslation(FVector(0, 0, RailTopUU()));
+				G.FindOrAdd(VehicleMesh(V.kind)).Add(X);
+			}
+		}
+	}
+	// What it removes, and what cannot be built, in red.
+	for (const wbg::PieceRef& P : R.pieces_removed) { Removed.FindOrAdd(FIntPoint(P.x, P.y)) |= uint8(1 << P.piece); }
+	for (const auto& KV : Removed) { AddTileParts(Real, KV.Key.X, KV.Key.Y, KV.Value, Red); }
+	for (const wbg::Bridge& B : R.bridges_removed) { AddBridge(Real, Real.bridge_view(B.id), Red); }
+	for (const wbg::Tunnel& T : R.tunnels_removed) { AddTunnel(Real.tunnel_view(T.id), Red); }
+	if (R.trains_removed.size() > 0)
+	{
+		for (const wbg::Train& T : Real.trains())
+		{
+			if (std::find(R.trains_removed.begin(), R.trains_removed.end(), T.id) == R.trains_removed.end()) { continue; }
+			for (const wbg::Vehicle& V : T.vehicles)
+			{
+				FTransform X = At(V.x, V.y, V.z, V.yaw_deg, V.pitch_deg, 1.04);
+				X.AddToTranslation(FVector(0, 0, RailTopUU()));
+				Red.FindOrAdd(VehicleMesh(V.kind)).Add(X);
+			}
+		}
+	}
+	for (const wbg::PieceRef& P : R.pieces_refused) { AddPlainPiece(Real, P.x, P.y, P.piece, Red); }
+	for (const wbg::PieceRef& P : ExtraRed) { AddPlainPiece(Real, P.x, P.y, P.piece, Red); }
+	Fill(GhostSet, G, GhostMid, false);
+	Fill(RedSet, Red, RedMid, false);
+
+	// Land: the surface it would make over the tiles that change, a little above the land.
+	GhostLand->ClearAllMeshSections();
+	if (R.points_moved.size() > 0 || R.points_refused.size() > 0 || R.tiles_refused.size() > 0)
+	{
+		TSet<FIntPoint> Tiles;
+		for (const wbg::PointMove& P : R.points_moved) { for (int32 dy = -1; dy <= 0; ++dy) { for (int32 dx = -1; dx <= 0; ++dx) { Tiles.Add(FIntPoint(P.x + dx, P.y + dy)); } } }
+		TSet<FIntPoint> RedTiles;
+		for (const wbg::PointRefusal& P : R.points_refused) { for (int32 dy = -1; dy <= 0; ++dy) { for (int32 dx = -1; dx <= 0; ++dx) { RedTiles.Add(FIntPoint(P.x + dx, P.y + dy)); } } }
+		for (const wbg::TileRef& T : R.tiles_refused) { RedTiles.Add(FIntPoint(T.x, T.y)); }
+		auto Surface = [&](const TSet<FIntPoint>& Set, const wbg::Core& C, int32 Section, UMaterialInterface* Mat)
+		{
+			TArray<FVector> Pos; TArray<int32> Idx; TArray<FVector> Nrm; TArray<FVector2D> Uv; TArray<FColor> Col; TArray<FProcMeshTangent> Tan;
+			for (const FIntPoint& T : Set)
+			{
+				if (T.X < 0 || T.Y < 0 || T.X >= W || T.Y >= H) { continue; }
+				const int32 h[4] = { C.point(T.X, T.Y), C.point(T.X + 1, T.Y), C.point(T.X, T.Y + 1), C.point(T.X + 1, T.Y + 1) };
+				const double Lift = 30.0;
+				const FVector Sw = Wb::ToUE(T.X, T.Y, h[0]) + FVector(0, 0, Lift), Se = Wb::ToUE(T.X + 1, T.Y, h[1]) + FVector(0, 0, Lift);
+				const FVector Nw = Wb::ToUE(T.X, T.Y + 1, h[2]) + FVector(0, 0, Lift), Ne = Wb::ToUE(T.X + 1, T.Y + 1, h[3]) + FVector(0, 0, Lift);
+				const bool bSwNe = [&]() { const int32 A = FMath::Abs(h[0] - h[3]), B = FMath::Abs(h[1] - h[2]); return A != B ? A < B : h[0] + h[3] >= h[1] + h[2]; }();
+				auto Tri = [&](const FVector& A, FVector B, FVector Cc)
+				{
+					if (FVector::CrossProduct(B - A, Cc - A).Z > 0.0) { Swap(B, Cc); }
+					const int32 Base = Pos.Num();
+					Pos.Append({ A, B, Cc });
+					const FVector N = -FVector::CrossProduct(B - A, Cc - A).GetSafeNormal();
+					Nrm.Append({ N, N, N });
+					Uv.Append({ FVector2D(0, 0), FVector2D(1, 0), FVector2D(0, 1) });
+					Col.Append({ FColor::White, FColor::White, FColor::White });
+					Idx.Append({ Base, Base + 1, Base + 2 });
+				};
+				if (bSwNe) { Tri(Sw, Se, Ne); Tri(Sw, Ne, Nw); } else { Tri(Sw, Se, Nw); Tri(Se, Ne, Nw); }
+			}
+			if (Idx.Num() > 0) { GhostLand->CreateMeshSection(Section, Pos, Idx, Nrm, Uv, Col, Tan, false); GhostLand->SetMaterial(Section, Mat); }
+		};
+		Surface(Tiles, Ghost, 0, LandGhostMid);
+		Surface(RedTiles, Real, 1, RedMid);
+	}
+}

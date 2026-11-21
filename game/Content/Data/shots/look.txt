@@ -1,5 +1,0 @@
-# Three views for look work: the whole valley, the classic view, the village close.
-shot valley   dur=1 look=262,250 dist=2000 bearing=48 pitch=42 fov=15 blur=2.0
-shot classic  dur=1 look=296,150 dist=900 bearing=45 pitch=40 fov=15 blur=1
-shot village  dur=1 look=292,152 dist=300 bearing=40 pitch=34 fov=15 blur=1.2
-shot pond     dur=1 look=420,262 dist=380 bearing=70 pitch=22 fov=15 blur=1.4

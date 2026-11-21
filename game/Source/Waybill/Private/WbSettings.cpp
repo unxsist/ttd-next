@@ -1,0 +1,92 @@
+#include "WbSettings.h"
+#include "WbCommon.h"
+#include "WbTune.h"
+
+#include "Dom/JsonObject.h"
+#include "HAL/IConsoleManager.h"
+#include "Internationalization/Culture.h"
+#include "Internationalization/Internationalization.h"
+#include "Misc/CommandLine.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
+#include "Serialization/JsonReader.h"
+#include "Serialization/JsonSerializer.h"
+#include "Serialization/JsonWriter.h"
+
+FString FWbSettings::File()
+{
+	// A scripted run keeps its own settings file, so a test never changes what the player chose.
+	const bool bScript = FParse::Param(FCommandLine::Get(), TEXT("wbscript")) || FCString::Strifind(FCommandLine::Get(), TEXT("wbscript=")) != nullptr;
+	return FPaths::ProjectSavedDir() / TEXT("Settings") / (bScript ? TEXT("settings.script.json") : TEXT("settings.json"));
+}
+
+void FWbSettings::Load()
+{
+	FString Text;
+	if (!FFileHelper::LoadFileToString(Text, *File())) { return; }
+	TSharedPtr<FJsonObject> J;
+	if (!FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Text), J) || !J.IsValid()) { return; }
+	int32 V = 0;
+	if (J->TryGetNumberField(TEXT("preset"), V)) { Preset = FMath::Clamp(V, 0, 3); }
+	J->TryGetStringField(TEXT("language"), Language);
+	J->TryGetBoolField(TEXT("allow_90"), bAllow90);
+	if (J->TryGetNumberField(TEXT("ui_scale_pct"), V)) { UiScalePct = FMath::Clamp(V, 90, 140); }
+}
+
+void FWbSettings::Save() const
+{
+	TSharedRef<FJsonObject> J = MakeShared<FJsonObject>();
+	J->SetNumberField(TEXT("preset"), Preset);
+	J->SetStringField(TEXT("language"), Language);
+	J->SetBoolField(TEXT("allow_90"), bAllow90);
+	J->SetNumberField(TEXT("ui_scale_pct"), UiScalePct);
+	FString Text;
+	FJsonSerializer::Serialize(J, TJsonWriterFactory<>::Create(&Text));
+	FFileHelper::SaveStringToFile(Text, *File());
+}
+
+FString FWbSettings::EffectiveLanguage() const
+{
+	if (Language == TEXT("en") || Language == TEXT("nl")) { return Language; }
+	const FString Sys = FInternationalization::Get().GetCurrentLanguage()->GetTwoLetterISOLanguageName();
+	return Sys == TEXT("nl") ? FString(TEXT("nl")) : FString(TEXT("en"));
+}
+
+namespace
+{
+	void CVar(const TCHAR* Name, const TCHAR* Value)
+	{
+		if (IConsoleVariable* V = IConsoleManager::Get().FindConsoleVariable(Name)) { V->Set(Value, ECVF_SetByCode); }
+	}
+}
+
+const TCHAR* WbGraphics::PresetName(int32 Preset)
+{
+	static const TCHAR* Names[] = { TEXT("Low"), TEXT("Medium"), TEXT("High"), TEXT("Top") };
+	return Names[FMath::Clamp(Preset, 0, 3)];
+}
+
+void WbGraphics::ApplyPreset(int32 Preset)
+{
+	Preset = FMath::Clamp(Preset, 0, 3);
+	// Light: Top uses Lumen (software tracing, no hardware ray tracing); everything else a plain sky light with
+	// screen-space ambient occlusion, which a mid-range card runs at 60 fps at 3440 x 1440.
+	CVar(TEXT("r.DynamicGlobalIlluminationMethod"), Preset >= 3 ? TEXT("1") : TEXT("0"));
+	CVar(TEXT("r.ReflectionMethod"), Preset >= 3 ? TEXT("1") : TEXT("2"));
+	CVar(TEXT("r.Lumen.HardwareRayTracing"), TEXT("0"));
+	CVar(TEXT("r.AmbientOcclusionLevels"), Preset >= 1 ? TEXT("-1") : TEXT("0"));
+	CVar(TEXT("r.SSR.Quality"), Preset >= 2 ? TEXT("2") : Preset == 1 ? TEXT("1") : TEXT("0"));
+	// Shadows: virtual shadow maps from High, cascades below.
+	CVar(TEXT("r.Shadow.Virtual.Enable"), Preset >= 2 ? TEXT("1") : TEXT("0"));
+	CVar(TEXT("r.Shadow.CSM.MaxCascades"), Preset >= 1 ? TEXT("4") : TEXT("2"));
+	CVar(TEXT("r.Shadow.MaxResolution"), Preset >= 1 ? TEXT("2048") : TEXT("1024"));
+	CVar(TEXT("r.Shadow.DistanceScale"), Preset >= 1 ? TEXT("1.0") : TEXT("0.6"));
+	// Anti-aliasing: TSR (4) from Medium, TAA (2) on Low; full resolution except Low (85 %).
+	CVar(TEXT("r.AntiAliasingMethod"), Preset >= 1 ? TEXT("4") : TEXT("2"));
+	CVar(TEXT("r.ScreenPercentage"), Preset >= 1 ? TEXT("100") : TEXT("85"));
+	CVar(TEXT("r.PostProcessAAQuality"), Preset >= 1 ? TEXT("4") : TEXT("3"));
+	CVar(TEXT("r.ViewDistanceScale"), Preset >= 2 ? TEXT("1.0") : TEXT("0.7"));
+	// Look overrides from tune.txt (cvar.<name> = value) win over the preset.
+	FWbTune::Get().ForEachPrefixedText(TEXT("cvar."), [](const FString& Name, const FString& Text) { CVar(*Name, *Text); });
+	UE_LOG(LogWb, Display, TEXT("LogWb: graphics preset %s"), PresetName(Preset));
+}

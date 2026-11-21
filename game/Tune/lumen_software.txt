@@ -1,2 +1,0 @@
-# Spike 1 comparison: Lumen with software tracing (distance fields) instead of hardware ray tracing.
-cvar.r.Lumen.HardwareRayTracing = 0

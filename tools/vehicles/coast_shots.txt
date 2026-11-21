@@ -1,3 +1,0 @@
-# vehicles-engine: Sallowwold's coasters at their quays and the surf (tile 241 6 => map metres)
-shot quay dur=14 look=1932,52 dist=300 bearing=200 pitch=40 fov=30 blur=0
-shot surf dur=12 look=1960,120 dist=160 bearing=250 pitch=32 fov=30 blur=0 cut=1

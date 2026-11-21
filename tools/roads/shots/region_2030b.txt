@@ -1,7 +1,0 @@
-# roads-engine: the 2030 region (world's save, seed 3): Highmarsh close and at the default height, then high over the
-# land south-west of the city where world says the motorways run, then lower on the first motorway's line.
-shot city     dur=7  look=27572,24956 dist=160 bearing=30 pitch=32 fov=15 blur=0.8
-shot citydef  dur=7  look=27400,25000 dist=480 bearing=30 pitch=45 fov=15 blur=1
-shot swhigh   dur=7  look=26400,25400 dist=2600 bearing=20 pitch=60 fov=15 blur=1
-shot mway     dur=8  look=26560,25200 dist=420 bearing=100 pitch=40 fov=15 blur=1
-shot mway2    dur=8  look=26800,25450 dist=420 bearing=200 pitch=40 fov=15 blur=1

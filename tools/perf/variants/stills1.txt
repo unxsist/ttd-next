@@ -1,5 +1,0 @@
-# perf-gpu stills 1: the light (hardware vs software Lumen, ray tracing off) and the resolution (native, 75 %, 67 %)
-ultra: r.ScreenPercentage=100 r.TSR.History.ScreenPercentage=200 r.Lumen.HardwareRayTracing=1 r.RayTracing.Enable=1
-swlumen: r.Lumen.HardwareRayTracing=0 r.RayTracing.Enable=0
-up75: r.ScreenPercentage=75 r.TSR.History.ScreenPercentage=100
-up67: r.ScreenPercentage=67 r.TSR.History.ScreenPercentage=100

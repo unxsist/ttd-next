@@ -349,14 +349,14 @@ void AWbCover::RebuildBlock(int32 Bx, int32 By)
 				if (Free(R, 0.07, 0.1, FVector2D(0, 0), P)) { Add(MBush + (R % 3), X + P.X, Y + P.Y, Rand01(Hash(R + 1)) * 2.0 * PI, 0.8 + 0.4 * Rand01(Hash(R + 2)), false, R); }
 			}
 			// patches of long grass and wildflowers: many where the meadow is lush, few in woods, none on the sand
-			const double NPatch = Lush * (T.trees > 0 ? 0.8 : 0.7 + 8.0 * Lushness * Lushness);
+			const double NPatch = Lush * (T.trees > 0 ? 0.8 : 1.2 + 10.0 * Lushness * Lushness);
 			for (int32 k = 0, n = Count(NPatch, Seed >> 11); k < n; ++k)
 			{
 				const uint32 R = Hash(Seed + 907u * (k + 1));
-				if (!Free(R, 0.1, 0.13, FVector2D(0, 0), P)) { continue; }
+				if (!Free(R, 0.07, 0.1, FVector2D(0, 0), P)) { continue; }
 				if (Land->GroundLevel(X + P.X, Y + P.Y) * Lu < 150.0) { continue; }      // the shore's sand strip stays bare
 				const bool bFlowers = Rand01(Hash(R + 3)) < 0.15 + 0.7 * Flowery * Flowery;
-				Add((bFlowers ? MFlowers : MGrass) + (R % 3), X + P.X, Y + P.Y, Rand01(Hash(R + 1)) * 2.0 * PI, 0.8 + 0.4 * Rand01(Hash(R + 2)), true, R);
+				Add((bFlowers ? MFlowers : MGrass) + (R % 3), X + P.X, Y + P.Y, Rand01(Hash(R + 1)) * 2.0 * PI, 0.7 + 0.8 * Rand01(Hash(R + 2)), true, R);
 			}
 			// reeds and rushes where a shore tile dips to the water
 			if (T.shore && Shore > 0.0f)

@@ -165,7 +165,9 @@ WIND_HEAD = ("struct WbWindFn {"
              " float g = F.n(q) * 0.65 + F.n(q * 2.3 + 11.7) * 0.35;"
              " g = smoothstep(0.38, 0.82, g);")
 # Each output is its own single-output node (extra outputs on one custom node lost their connections to the function's
-# outputs on a rebuild: "Missing function output connection", 2026-11-21).
+# outputs on a rebuild: "Missing function output connection", 2026-11-21). A separate Gust output failed the same way,
+# so there is none: the gust band (0..1) is WIND_GUST below, for a material to use inline with the collection's Wind,
+# WindWave and Time (the land does), or (Strength / speed - 1 + 0.45 gust) / (1.6 gust).
 WIND_STRENGTH = WIND_HEAD + " return W.z * (1.0 - 0.45 * W.w + 1.6 * W.w * g);"
 WIND_GUST = WIND_HEAD + " return g;"
 WIND_DIR = "float2 d = W.xy / max(length(W.xy), 1e-4); return float3(d, 0.0);"
@@ -179,11 +181,9 @@ def build_wind_function(mpc):
     ww = g.mpc(mpc, "WindWave")
     F1 = unreal.CustomMaterialOutputType.CMOT_FLOAT1
     strength = g.custom(WIND_STRENGTH, [("P", pos), ("Tm", t), ("W", w), ("WW", ww)], output_type=F1, description="WindStrength")
-    gust = g.custom(WIND_GUST, [("P", pos), ("Tm", t), ("W", w), ("WW", ww)], output_type=F1, description="WindGust")
     d = g.custom(WIND_DIR, [("W", w)], description="WindDir")
     g.fn_output("Strength", strength, "", order=0)
     g.fn_output("Dir", d, "", order=1)
-    g.fn_output("Gust", gust, "", order=2)
     g.fn_output("Time", t, "", order=3)
     g.finish()
     return g.mat
@@ -260,9 +260,10 @@ def build_land_master(st, wind_fn=None):
     wall = g.custom("float3 a = abs(N); float2 uv = a.z >= max(a.x, a.y) ? P.xy : (a.x >= a.y ? float2(P.y, -P.z) : float2(P.x, -P.z));"
                     " return Texture2DSample(Tex, TexSampler, uv / (M * 100.0)).rgb * Inv;",
                     [("P", wp), ("N", vn), ("Tex", wall_to), ("Inv", wall_inv), ("M", g.scalar("WallMetres", 4.0))], description="WallSample")
-    if wind_fn is not None:
-        wind = wind_call(g, wind_fn, wp)
-        gust = (wind, "Gust")
+    mpc = load(MPC_WIND)
+    if mpc is not None:
+        gust = (g.custom(WIND_GUST, [("P", wp), ("Tm", g.node(unreal.MaterialExpressionTime)), ("W", g.mpc(mpc, "Wind")), ("WW", g.mpc(mpc, "WindWave"))],
+                         output_type=unreal.CustomMaterialOutputType.CMOT_FLOAT1, description="WindGust"), "")
     else:
         gust = (g.const(0.3), "")
     texs = []
@@ -373,7 +374,7 @@ FO2 = {
     "fo2_bark": dict(tint=(0.36, 0.30, 0.24), bend=0.45, flutter=0.0, transmit=0.0, hue=0.2),
     "fo2_bark_birch": dict(tint=(0.84, 0.82, 0.77), bend=0.5, flutter=0.0, transmit=0.0, hue=0.0),
     "fo2_bark_pine": dict(tint=(0.50, 0.36, 0.27), bend=0.35, flutter=0.0, transmit=0.0, hue=0.2),
-    "fo2_grass": dict(tint=(0.50, 0.52, 0.20), bend=55.0, flutter=3.0, hz=4.5, shrink=True, transmit=0.9),
+    "fo2_grass": dict(tint=(0.43, 0.48, 0.19), bend=55.0, flutter=3.0, hz=4.5, shrink=True, transmit=0.9),
     "fo2_flower": dict(tint=(1.0, 1.0, 1.0), bend=55.0, flutter=3.0, hz=4.5, shrink=True, transmit=0.5, hue=0.3),
     "fo2_fern": dict(tint=(0.36, 0.44, 0.16), bend=10.0, flutter=3.0, hz=3.0, transmit=0.9),
     "fo2_reed": dict(tint=(0.44, 0.52, 0.24), bend=9.0, flutter=4.0, hz=3.0, transmit=0.8),

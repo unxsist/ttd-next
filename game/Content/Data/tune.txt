@@ -58,3 +58,21 @@ water.level = 0.08
 
 grid.width_cm = 12
 grid.opacity = 0.36
+
+# look pass 2, part A (look-a): one wind for the whole world (MPC_Wind; part B reads it too). wind.dir: degrees, Unreal
+# yaw, where it blows to; speed and gust 0..1; gusts are bands gust_m across that travel downwind at gust_mps
+wind.dir = 25
+wind.speed = 0.45
+wind.gust = 0.5
+wind.gust_m = 55
+wind.gust_mps = 9
+wind.flutter = 1
+# everything that grows (WbCover.cpp): amounts (1 = as made), where the small cover sinks away (camera distance, m),
+# where the trees' motion has faded out
+cover.grass = 1
+cover.undergrowth = 1
+cover.shore = 1
+cover.fade_near_m = 3000
+cover.fade_far_m = 4500
+tree.wind_near_m = 4500
+tree.wind_far_m = 6000

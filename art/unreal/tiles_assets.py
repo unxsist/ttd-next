@@ -140,12 +140,12 @@ def build_land_master(st):
             " float2 f = frac(t); float2 e = min(f, 1.0 - f) * TileCm;"
             " float px = max(length(ddx(P.xy)), length(ddy(P.xy)));"
             " float gl = 1.0 - smoothstep(px * 0.6, px * 1.8, min(e.x, e.y));"
-            " return lerp(col, col * 0.62, saturate(gl * Grid * land));")
+            " return lerp(col, col * 0.62, saturate(gl * Grid * land)) * Tint.rgb;")
     inputs = [("P", wp), ("N", vn), ("VC", vc), ("VA", vc, "A"), ("G", layers["Grass"]), ("B", layers["Bank"]), ("S", layers["Shore"]), ("Wt", wall),
               ("Detail", g.scalar("Detail", 1.0)), ("BankAmount", g.scalar("BankAmount", 1.0)), ("ShoreAmount", g.scalar("ShoreAmount", 1.0)),
               ("TileCm", g.scalar("TileCm", 1600.0)), ("TileTone", g.scalar("TileTone", 0.035)), ("TileHue", g.scalar("TileHue", 0.05)),
               ("SteepLo", g.scalar("SteepLo", 0.72)), ("SteepHi", g.scalar("SteepHi", 0.86)),
-              ("SeaZ", g.scalar("SeaZ", 0.0)), ("ShoreLo", g.scalar("ShoreLo", 40.0)), ("ShoreHi", g.scalar("ShoreHi", 130.0)), ("Grid", g.scalar("Grid", 0.0))]
+              ("SeaZ", g.scalar("SeaZ", 0.0)), ("ShoreLo", g.scalar("ShoreLo", 40.0)), ("ShoreHi", g.scalar("ShoreHi", 130.0)), ("Grid", g.scalar("Grid", 0.0)), ("Tint", g.vector("Tint", (1.0, 1.0, 1.0)))]
     base = g.custom(code, inputs, description="Land")
     MEL.connect_material_property(base, "", MP.MP_BASE_COLOR)
     MEL.connect_material_property(g.scalar("Roughness", 0.93), "", MP.MP_ROUGHNESS)
@@ -305,7 +305,7 @@ def main(args):
         build_water_master()
         log("built M_TileWater")
     land = instance("MI_Land", load(f"{MATS}/M_TileLand"))
-    set_params(land, {"Detail": 1.8})
+    set_params(land, {"Detail": 1.8}, {"Tint": (0.97, 1.05, 0.9)})
     instance("MI_Water", load(f"{MATS}/M_TileWater"))
     wall = instance("MI_StoneWall", load(f"{MATS}/M_TileAsset"))
     set_params(wall, {"Roughness": 0.9, "TexMetres": 4.0, "TexAmount": 1.0}, {"Tint": (0.47, 0.42, 0.34), "TexInvMean": tuple(1.0 / c for c in st["tex_stone"])},

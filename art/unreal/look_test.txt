@@ -75,8 +75,10 @@ cam 47 21 -60 14
 wait 30
 jshot s12_bend_train
 screen settings
+wait 10
 xmouse ui:set_preset_3
 xclick
+wait 5
 screen none
 wait 60
 cam 47 21 -60 12
@@ -98,8 +100,10 @@ cam 64 40 -45 40
 perf top_tour 25 tour
 perf top_build 10 build
 screen settings
+wait 10
 xmouse ui:set_preset_1
 xclick
+wait 5
 screen none
 wait 60
 cam 104 19 -45 16

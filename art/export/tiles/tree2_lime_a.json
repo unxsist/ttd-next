@@ -1,0 +1,26 @@
+{
+ "id": "tree2_lime_a",
+ "glb": "tiles/tree2_lime_a.glb",
+ "tris": 25835,
+ "bounds_m": {
+  "min": [
+   -3.9956,
+   -4.2938,
+   -0.3076
+  ],
+  "max": [
+   4.3757,
+   4.3131,
+   11.6046
+  ]
+ },
+ "slots": [
+  "fo2_bark",
+  "fo2_leaf_lime"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "height_m": 11.6,
+ "radius_m": 4.38,
+ "origin": "foot of the trunk / middle of the patch on the ground",
+ "wind": "UV1 = (phase, flutter)"
+}

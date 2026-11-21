@@ -1,0 +1,26 @@
+{
+ "id": "tree2_spruce_a",
+ "glb": "tiles/tree2_spruce_a.glb",
+ "tris": 7242,
+ "bounds_m": {
+  "min": [
+   -3.4685,
+   -3.1056,
+   -0.3006
+  ],
+  "max": [
+   3.1831,
+   3.4152,
+   11.7703
+  ]
+ },
+ "slots": [
+  "fo2_bark",
+  "fo2_needle"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "height_m": 11.77,
+ "radius_m": 3.47,
+ "origin": "foot of the trunk / middle of the patch on the ground",
+ "wind": "UV1 = (phase, flutter)"
+}

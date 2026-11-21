@@ -1,0 +1,25 @@
+{
+ "id": "cover_fern_a",
+ "glb": "tiles/cover_fern_a.glb",
+ "tris": 360,
+ "bounds_m": {
+  "min": [
+   -0.9963,
+   -1.1367,
+   0.02
+  ],
+  "max": [
+   0.9271,
+   1.1142,
+   0.7164
+  ]
+ },
+ "slots": [
+  "fo2_fern"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "height_m": 0.72,
+ "radius_m": 1.14,
+ "origin": "foot of the trunk / middle of the patch on the ground",
+ "wind": "UV1 = (phase, flutter)"
+}

@@ -1,0 +1,27 @@
+{
+ "id": "tree2_fruit_b",
+ "glb": "tiles/tree2_fruit_b.glb",
+ "tris": 14514,
+ "bounds_m": {
+  "min": [
+   -2.4798,
+   -2.7741,
+   -0.3037
+  ],
+  "max": [
+   2.4842,
+   2.7424,
+   5.307
+  ]
+ },
+ "slots": [
+  "fo2_bark",
+  "fo2_leaf_fruit",
+  "fo2_blossom"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "height_m": 5.31,
+ "radius_m": 2.77,
+ "origin": "foot of the trunk / middle of the patch on the ground",
+ "wind": "UV1 = (phase, flutter)"
+}

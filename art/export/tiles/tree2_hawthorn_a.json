@@ -1,0 +1,27 @@
+{
+ "id": "tree2_hawthorn_a",
+ "glb": "tiles/tree2_hawthorn_a.glb",
+ "tris": 16102,
+ "bounds_m": {
+  "min": [
+   -2.871,
+   -2.8019,
+   -0.3038
+  ],
+  "max": [
+   3.2314,
+   2.5165,
+   5.4399
+  ]
+ },
+ "slots": [
+  "fo2_bark",
+  "fo2_leaf_haw",
+  "fo2_blossom"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "height_m": 5.44,
+ "radius_m": 3.23,
+ "origin": "foot of the trunk / middle of the patch on the ground",
+ "wind": "UV1 = (phase, flutter)"
+}

@@ -1,0 +1,26 @@
+{
+ "id": "shore_reeds_a",
+ "glb": "tiles/shore_reeds_a.glb",
+ "tris": 1026,
+ "bounds_m": {
+  "min": [
+   -2.563,
+   -2.269,
+   -0.05
+  ],
+  "max": [
+   2.4514,
+   1.5816,
+   2.6149
+  ]
+ },
+ "slots": [
+  "fo2_reed",
+  "fo2_bark"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "height_m": 2.61,
+ "radius_m": 2.56,
+ "origin": "foot of the trunk / middle of the patch on the ground",
+ "wind": "UV1 = (phase, flutter)"
+}

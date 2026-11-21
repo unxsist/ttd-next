@@ -1,0 +1,27 @@
+{
+ "id": "tree2_birch_a",
+ "glb": "tiles/tree2_birch_a.glb",
+ "tris": 14684,
+ "bounds_m": {
+  "min": [
+   -3.2875,
+   -2.4652,
+   -0.3036
+  ],
+  "max": [
+   3.0323,
+   2.9357,
+   10.9349
+  ]
+ },
+ "slots": [
+  "fo2_bark_birch",
+  "fo2_bark",
+  "fo2_leaf_birch"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "height_m": 10.93,
+ "radius_m": 3.29,
+ "origin": "foot of the trunk / middle of the patch on the ground",
+ "wind": "UV1 = (phase, flutter)"
+}

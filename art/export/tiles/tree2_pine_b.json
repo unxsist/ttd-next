@@ -1,0 +1,26 @@
+{
+ "id": "tree2_pine_b",
+ "glb": "tiles/tree2_pine_b.glb",
+ "tris": 3152,
+ "bounds_m": {
+  "min": [
+   -2.252,
+   -2.4021,
+   -0.3036
+  ],
+  "max": [
+   3.0376,
+   2.3981,
+   10.8428
+  ]
+ },
+ "slots": [
+  "fo2_bark_pine",
+  "fo2_needle_pine"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "height_m": 10.84,
+ "radius_m": 3.04,
+ "origin": "foot of the trunk / middle of the patch on the ground",
+ "wind": "UV1 = (phase, flutter)"
+}

@@ -1,0 +1,26 @@
+{
+ "id": "cover_flowers_b",
+ "glb": "tiles/cover_flowers_b.glb",
+ "tris": 2528,
+ "bounds_m": {
+  "min": [
+   -2.3121,
+   -2.3505,
+   -0.02
+  ],
+  "max": [
+   2.2292,
+   2.1972,
+   1.0418
+  ]
+ },
+ "slots": [
+  "fo2_grass",
+  "fo2_flower"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "height_m": 1.04,
+ "radius_m": 2.35,
+ "origin": "foot of the trunk / middle of the patch on the ground",
+ "wind": "UV1 = (phase, flutter)"
+}

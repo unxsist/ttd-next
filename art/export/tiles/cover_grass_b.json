@@ -1,0 +1,25 @@
+{
+ "id": "cover_grass_b",
+ "glb": "tiles/cover_grass_b.glb",
+ "tris": 2570,
+ "bounds_m": {
+  "min": [
+   -2.2659,
+   -2.1535,
+   -0.02
+  ],
+  "max": [
+   2.5333,
+   2.2145,
+   1.059
+  ]
+ },
+ "slots": [
+  "fo2_grass"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "height_m": 1.06,
+ "radius_m": 2.53,
+ "origin": "foot of the trunk / middle of the patch on the ground",
+ "wind": "UV1 = (phase, flutter)"
+}

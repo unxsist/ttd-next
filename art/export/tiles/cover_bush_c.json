@@ -1,0 +1,26 @@
+{
+ "id": "cover_bush_c",
+ "glb": "tiles/cover_bush_c.glb",
+ "tris": 5096,
+ "bounds_m": {
+  "min": [
+   -1.8189,
+   -1.3791,
+   -0.1149
+  ],
+  "max": [
+   1.6687,
+   1.4374,
+   2.5759
+  ]
+ },
+ "slots": [
+  "fo2_bark",
+  "fo2_leaf_haw"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "height_m": 2.58,
+ "radius_m": 1.82,
+ "origin": "foot of the trunk / middle of the patch on the ground",
+ "wind": "UV1 = (phase, flutter)"
+}

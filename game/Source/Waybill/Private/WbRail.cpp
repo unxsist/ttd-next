@@ -112,6 +112,34 @@ void AWbRail::AddTileParts(const wbg::Core& C, int32 X, int32 Y, uint8 PieceMask
 	}
 }
 
+uint8 AWbRail::AddTileDraw(const wbg::Core& C, int32 X, int32 Y, uint8 Mask, TArray<FWbPart>& Out)
+{
+	const wbg::Tile T = C.tile(X, Y);
+	uint8 Bits = T.pieces & 0x3F;
+	if (Bits & Mask)
+	{
+		// Per piece, so each part knows its bit (a joint belongs to the piece it continues).
+		thread_local std::vector<wbg::Part> Parts;
+		Parts.clear();
+		C.tile_parts(X, Y, Parts);
+		for (const wbg::Part& P : Parts)
+		{
+			if (!(Mask & Bits & (1 << P.piece))) { continue; }
+			FWbPart Pt;
+			Pt.Bit = P.piece;
+			if (P.kind == wbg::PartKind::Buffer)
+			{
+				const double A = FMath::DegreesToRadians(P.yaw_deg);
+				Pt.Mesh = TEXT("track_buffer");
+				Pt.Xf = At(P.x - 0.25 * FMath::Cos(A), P.y - 0.25 * FMath::Sin(A), P.z0, P.yaw_deg);
+			}
+			else { Pt.Mesh = FName(*PartMeshName(P)); Pt.Xf = At(P.x, P.y, P.z0, P.yaw_deg); }
+			Out.Add(Pt);
+		}
+	}
+	return Bits;
+}
+
 void AWbRail::AddPlainPiece(const wbg::Core& C, int32 X, int32 Y, uint8 Piece, TMap<FName, TArray<FTransform>>& Out)
 {
 	if (Piece >= 6) { return; }
@@ -216,12 +244,16 @@ void AWbRail::Rebuild(const TArray<FIntPoint>& Tiles)
 void AWbRail::BuildChunk(int32 Cx, int32 Cy)
 {
 	TMap<FName, TArray<FTransform>> B;
+	TArray<FWbPart> Parts;
 	const int32 X0 = Cx * Chunk, Y0 = Cy * Chunk, X1 = FMath::Min(X0 + Chunk, W), Y1 = FMath::Min(Y0 + Chunk, H);
 	for (int32 Y = Y0; Y < Y1; ++Y)
 	{
 		for (int32 X = X0; X < X1; ++X)
 		{
-			if (Game->Core().tile(X, Y).pieces) { AddTileParts(Game->Core(), X, Y, 0x3F, B); }
+			Parts.Reset();
+			// What the build animation is drawing just now stays out of the chunk until it has settled.
+			AddTileDraw(Game->Core(), X, Y, uint8(~HiddenBits.FindRef(FIntPoint(X, Y))), Parts);
+			for (const FWbPart& P : Parts) { B.FindOrAdd(P.Mesh).Add(P.Xf); }
 		}
 	}
 	Fill(ChunkSets[Cy * ChunksX + Cx], B, nullptr, true);
@@ -230,8 +262,8 @@ void AWbRail::BuildChunk(int32 Cx, int32 Cy)
 void AWbRail::RebuildStructures()
 {
 	TMap<FName, TArray<FTransform>> B;
-	for (const wbg::Bridge& Br : Game->Core().bridges()) { AddBridge(Game->Core(), Game->Core().bridge_view(Br.id), B); }
-	for (const wbg::Tunnel& Tn : Game->Core().tunnels()) { AddTunnel(Game->Core().tunnel_view(Tn.id), B); }
+	for (const wbg::Bridge& Br : Game->Core().bridges()) { if (!HiddenBridges.Contains(Br.id)) { AddBridge(Game->Core(), Game->Core().bridge_view(Br.id), B); } }
+	for (const wbg::Tunnel& Tn : Game->Core().tunnels()) { if (!HiddenTunnels.Contains(Tn.id)) { AddTunnel(Game->Core().tunnel_view(Tn.id), B); } }
 	Fill(StructureSet, B, nullptr, true);
 }
 

@@ -1,5 +1,6 @@
 #include "WbGame.h"
 #include "WbAssets.h"
+#include "WbBuildFx.h"
 #include "WbCamera.h"
 #include "WbCommon.h"
 #include "WbFeedback.h"
@@ -167,6 +168,8 @@ void UWbGame::OnWorldBeginPlay(UWorld& InWorld)
 	Rail->Init(this);
 	Trains = InWorld.SpawnActor<AWbTrains>(P);
 	Trains->Init(this);
+	Fx = InWorld.SpawnActor<AWbBuildFx>(P);
+	Fx->Init(this);
 	Rig = InWorld.SpawnActor<AWbCameraRig>(P);
 	if (APlayerController* PC = InWorld.GetFirstPlayerController())
 	{
@@ -198,6 +201,7 @@ void UWbGame::OnWorldBeginPlay(UWorld& InWorld)
 		Seed = 0;
 		Land->RebuildAll();
 		Rail->RebuildAll();
+		Fx->Reset();
 		Rig->SetMap(CoreSim->width(), CoreSim->height());
 		Rig->Place(FVector2D(CoreSim->width() * 0.5, CoreSim->height() * 0.5), -45.0, 40.0);
 		SeenRevision = CoreSim->revision();
@@ -249,8 +253,11 @@ void UWbGame::NewMap(uint64 InSeed)
 	CoreSim->new_game(Seed, 128, 128);
 	CoreSim->set_allow_90(Set.bAllow90);
 	const double T1 = FPlatformTime::Seconds();
+	Fx->Reset();
 	Land->RebuildAll();
 	Rail->RebuildAll();
+	UndoOrigins.Reset();
+	RedoOrigins.Reset();
 	Rig->SetMap(CoreSim->width(), CoreSim->height());
 	// The first view (art helper): not the map's middle blindly (often deep forest) but the nearby spot whose view has
 	// the most varied land: some wood, some open grass, some water. Deterministic per map.
@@ -286,9 +293,36 @@ void UWbGame::NewMap(uint64 InSeed)
 	UE_LOG(LogWb, Display, TEXT("LogWb: new map, seed %llu: made in %.0f ms, drawn in %.0f ms"), (unsigned long long)Seed, (T1 - T0) * 1000.0, (FPlatformTime::Seconds() - T1) * 1000.0);
 }
 
+namespace
+{
+	/** Building commands are undo steps; vehicles, orders and settings are not (docs/steps/1b section 6). */
+	bool IsUndoStep(const wbg::Cmd& C)
+	{
+		switch (C.kind)
+		{
+		case wbg::CmdKind::Raise: case wbg::CmdKind::Lower: case wbg::CmdKind::BuildTrack: case wbg::CmdKind::RemoveTrack:
+		case wbg::CmdKind::BuildBridge: case wbg::CmdKind::RemoveBridge: case wbg::CmdKind::BuildTunnel: case wbg::CmdKind::RemoveTunnel:
+		case wbg::CmdKind::PlaceTrain: case wbg::CmdKind::RemoveTrain:
+			return true;
+		default:
+			return false;
+		}
+	}
+}
+
 wbg::Result UWbGame::Exec(const wbg::Cmd& Cmd)
 {
+	// The build animation's ripple starts at the command's first tile (a drag's start, the first point of a land drag).
+	const FVector2D Origin = (Cmd.kind == wbg::CmdKind::Raise || Cmd.kind == wbg::CmdKind::Lower) && Cmd.points.size() > 0
+		? FVector2D(Cmd.points[0].x - 0.5, Cmd.points[0].y - 0.5) : FVector2D(Cmd.x, Cmd.y);
+	Fx->SetNext(Origin, 1.0f, false);
 	const wbg::Result R = CoreSim->exec(Cmd);
+	if (R.ok && IsUndoStep(Cmd))
+	{
+		UndoOrigins.Add(Origin);
+		if (UndoOrigins.Num() > 100) { UndoOrigins.RemoveAt(0); }
+		RedoOrigins.Reset();
+	}
 	UE_LOG(LogWb, Display, TEXT("LogWb: exec %d (%d,%d)-(%d,%d) piece %d points %d: %s, +%d -%d pieces, %lld"), int32(Cmd.kind), Cmd.x, Cmd.y, Cmd.x1, Cmd.y1, int32(Cmd.piece),
 		int32(Cmd.points.size()), R.ok ? TEXT("ok") : UTF8_TO_TCHAR(R.text.c_str()), int32(R.pieces_added.size()), int32(R.pieces_removed.size()), (long long)R.price.total());
 	RefreshView(false);
@@ -298,7 +332,11 @@ wbg::Result UWbGame::Exec(const wbg::Cmd& Cmd)
 
 bool UWbGame::Undo()
 {
+	// Undo plays the build animation backwards and faster: from the far end of the ripple back to where it began.
+	const FVector2D Origin = UndoOrigins.Num() ? UndoOrigins.Last() : FVector2D(-1, -1);
+	if (Origin.X >= 0.0) { Fx->SetNext(Origin, FWbTune::Get().F(TEXT("anim.undo_speed"), 1.8f), true); }
 	const wbg::Result R = CoreSim->undo();
+	if (R.ok && UndoOrigins.Num()) { RedoOrigins.Add(UndoOrigins.Pop()); }
 	RefreshView(false);
 	ToolsPtr->Invalidate();
 	HudPtr->Toast(R.ok ? TEXT("Undone") : FString(UTF8_TO_TCHAR(R.text.c_str())), 1.6f);
@@ -307,7 +345,10 @@ bool UWbGame::Undo()
 
 bool UWbGame::Redo()
 {
+	const FVector2D Origin = RedoOrigins.Num() ? RedoOrigins.Last() : FVector2D(-1, -1);
+	if (Origin.X >= 0.0) { Fx->SetNext(Origin, FWbTune::Get().F(TEXT("anim.undo_speed"), 1.8f), false); }
 	const wbg::Result R = CoreSim->redo();
+	if (R.ok && RedoOrigins.Num()) { UndoOrigins.Add(RedoOrigins.Pop()); }
 	RefreshView(false);
 	ToolsPtr->Invalidate();
 	HudPtr->Toast(R.ok ? TEXT("Done again") : FString(UTF8_TO_TCHAR(R.text.c_str())), 1.6f);
@@ -320,12 +361,14 @@ void UWbGame::RefreshView(bool bAll)
 	if (!bAll && Rev == SeenRevision) { return; }
 	const double T0 = FPlatformTime::Seconds();
 	const wbg::Changes C = CoreSim->changed_since(SeenRevision);
-	if (bAll || C.all) { Land->RebuildAll(); Rail->RebuildAll(); }
+	if (bAll || C.all) { Fx->Reset(); Land->RebuildAll(); Rail->RebuildAll(); }
 	else
 	{
 		TArray<FIntPoint> Tiles;
 		Tiles.Reserve(int32(C.tiles.size()));
 		for (const wbg::TileRef& T : C.tiles) { Tiles.Add(FIntPoint(T.x, T.y)); }
+		// The build animation first: it compares what was drawn with what is now, and hides what it animates.
+		Fx->OnChanged(Tiles);
 		Land->Rebuild(Tiles);
 		Rail->Rebuild(Tiles);
 		Rail->RebuildStructures();
@@ -405,6 +448,7 @@ void UWbGame::Tick(float DeltaTime)
 	if (!FeedbackPtr->IsOpen()) { ToolsPtr->Tick(); }
 	StepClock(DeltaTime);
 	RefreshView(false);
+	Fx->TickFx(DeltaTime);
 	Trains->Draw(float(FMath::Clamp(TickDebt * 30.0, 0.0, 1.0)));
 }
 

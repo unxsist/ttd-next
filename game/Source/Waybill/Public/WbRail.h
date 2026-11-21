@@ -21,6 +21,15 @@ struct FWbBatch
 	TArray<FTransform> Xf;
 };
 
+/** One drawn thing on a tile: a mesh, where, and which of the tile's drawn bits it belongs to (bits 0..5 the track
+ *  pieces, 6 a platform, 7 a depot). The build animation hides and animates them bit by bit. */
+struct FWbPart
+{
+	FName Mesh;
+	FTransform Xf;
+	uint8 Bit = 0;
+};
+
 UCLASS()
 class WAYBILL_API AWbRail : public AActor
 {
@@ -40,6 +49,14 @@ public:
 
 	/** Height of the rail tops above the formation (Unreal units): where wheels stand. */
 	static double RailTopUU();
+
+	/** Everything drawn on a tile (track parts, platform, depot), bits in Mask only. Returns the tile's drawn bits. */
+	static uint8 AddTileDraw(const wbg::Core& C, int32 X, int32 Y, uint8 Mask, TArray<FWbPart>& Out);
+	/** The build animation draws these itself while they move: bits of a tile, bridges and tunnels by id. */
+	void SetHidden(const FIntPoint& Tile, uint8 Bits) { if (Bits) { HiddenBits.Add(Tile, Bits); } else { HiddenBits.Remove(Tile); } }
+	uint8 GetHidden(const FIntPoint& Tile) const { return HiddenBits.FindRef(Tile); }
+	void SetHiddenStructure(bool bBridge, uint32 Id, bool bHide) { TSet<uint32>& S = bBridge ? HiddenBridges : HiddenTunnels; if (bHide) { S.Add(Id); } else { S.Remove(Id); } }
+	void ClearHidden() { HiddenBits.Reset(); HiddenBridges.Reset(); HiddenTunnels.Reset(); }
 
 	/** Adds the parts of a tile's track (from either state), optionally only some pieces. */
 	static void AddTileParts(const wbg::Core& C, int32 X, int32 Y, uint8 PieceMask, TMap<FName, TArray<FTransform>>& Out);
@@ -66,4 +83,6 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> LandGhostMid;
 	int32 W = 0, H = 0, ChunksX = 0, ChunksY = 0;
 	static constexpr int32 Chunk = 16;
+	TMap<FIntPoint, uint8> HiddenBits;
+	TSet<uint32> HiddenBridges, HiddenTunnels;
 };

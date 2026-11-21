@@ -287,6 +287,27 @@ void FWbHud::Pointer()
 	}
 }
 
+void FWbHud::FloatTexts(float Dt)
+{
+	AWbCameraRig* Rig = Game->GetRig();
+	for (int32 i = Floats.Num() - 1; i >= 0; --i) { Floats[i].Age += Dt; if (Floats[i].Age > 1.3f) { Floats.RemoveAt(i); } }
+	if (!Rig) { return; }
+	for (const FFloat& Fl : Floats)
+	{
+		FVector2f P;
+		if (!Rig->Project(Fl.World, P)) { continue; }
+		P /= Scale;
+		const float T = Fl.Age / 1.3f;
+		const float Rise = 46.0f * (1.0f - FMath::Pow(1.0f - T, 2.0f));
+		const float A = FMath::Clamp((1.0f - T) / 0.45f, 0.0f, 1.0f) * FMath::Clamp(Fl.Age / 0.06f, 0.0f, 1.0f);
+		const FWbFont Ft = F(600, 11.5f);
+		const float Tw = D.TextW(Fl.Text, Ft) + 12.0f;
+		const FWbRect R(P.X - Tw * 0.5f, P.Y - 34.0f - Rise, Tw, 18.0f);
+		D.Fill(R, PaneSolid.MulA(0.82f * A), 3.0f);
+		D.TextBox(R.X, R.Y, R.H, Fl.Text, Ft, Text1.MulA(A), R.W, 0.5f);
+	}
+}
+
 void FWbHud::HintLine()
 {
 	FWbTools& T = Game->Tools();
@@ -416,7 +437,7 @@ void FWbHud::Paint(FSlateWindowElementList& Out, int32& Layer, const FVector2f& 
 	if (!bHidden && !bClean)
 	{
 		const EWbScreen Scr = Game->GetScreen();
-		if (Scr == EWbScreen::None) { Pointer(); }
+		if (Scr == EWbScreen::None) { FloatTexts(Dt); Pointer(); }
 		Bar();
 		if (Scr == EWbScreen::None) { Strip(); HintLine(); }
 		if (Scr == EWbScreen::Menu) { Menu(); }

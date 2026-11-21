@@ -312,6 +312,7 @@ void FWbTools::Release()
 		bLastExecOk = LastExec.ok;
 		++ExecCount;
 		if (!LastExec.ok) { UE_LOG(LogWb, Display, TEXT("LogWb: tool %s refused: %s"), Name(Tool), UTF8_TO_TCHAR(LastExec.text.c_str())); }
+		else if (LastExec.price.total() != 0) { Game->Hud().AddFloat(Money(LastExec.price.total()), HitUE); }
 		// A placed train or a single tunnel puts nothing more in hand; the tool stays, as TTD's do.
 	}
 	else { LastExec = wbg::Result(); LastExec.text = "Nothing to do there."; bLastExecOk = false; ++ExecCount; }

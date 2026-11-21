@@ -20,6 +20,7 @@ class FWbFeedback;
 class FWbAssets;
 class FWbDraw;
 class AWbSky;
+class AWbBuildFx;
 class IInputProcessor;
 class SWidget;
 class FSlateWindowElementList;
@@ -70,6 +71,7 @@ public:
 	AWbRail* GetRail() const { return Rail; }
 	AWbTrains* GetTrains() const { return Trains; }
 	AWbCameraRig* GetRig() const { return Rig; }
+	AWbBuildFx* GetFx() const { return Fx; }
 	FWbTools& Tools() { return *ToolsPtr; }
 	FWbHud& Hud() { return *HudPtr; }
 	FWbAssets& Assets() { return *AssetsPtr; }
@@ -132,6 +134,9 @@ private:
 	UPROPERTY(Transient) TObjectPtr<AWbTrains> Trains;
 	UPROPERTY(Transient) TObjectPtr<AWbCameraRig> Rig;
 	UPROPERTY(Transient) TObjectPtr<AWbSky> Sky;
+	UPROPERTY(Transient) TObjectPtr<AWbBuildFx> Fx;
+	/** Where each undo step's build began (the build animation's ripple runs back from there on undo). */
+	TArray<FVector2D> UndoOrigins, RedoOrigins;
 
 	TSharedPtr<SWidget> Root;
 	TSharedPtr<IInputProcessor> Input;

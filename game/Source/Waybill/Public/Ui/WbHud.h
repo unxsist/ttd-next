@@ -36,6 +36,8 @@ public:
 
 	/** A short message over the hint line (Undone, Saved), seconds to show. */
 	void Toast(const FString& Text, float Seconds = 2.5f) { ToastText = Text; ToastLeft = Seconds; }
+	/** The price of a build rises from where it was built as small text and fades (as TTD shows a cost). World: Unreal units. */
+	void AddFloat(const FString& Text, const FVector& World) { Floats.Add({ Text, World, 0.0f }); if (Floats.Num() > 12) { Floats.RemoveAt(0); } }
 
 private:
 	struct FCtl { FName Id; FWbRect R; };
@@ -68,6 +70,9 @@ private:
 	FTip HoverTip;
 	FWbRect HoverRect;
 	bool bHoverTip = false;
+	struct FFloat { FString Text; FVector World; float Age = 0.0f; };
+	TArray<FFloat> Floats;
+	void FloatTexts(float Dt);
 	FString ToastText;
 	float ToastLeft = 0.0f;
 	float BarBottom = 0.0f;

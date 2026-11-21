@@ -3,6 +3,7 @@
 #include "WbCommon.h"
 #include "WbGame.h"
 #include "WbTune.h"
+#include "WbBuildFx.h"   // r1b game helper: the land's raise and lower easing (see the marked lines below)
 
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -204,6 +205,19 @@ void AWbLand::Rebuild(const TArray<FIntPoint>& Tiles)
 	for (int32 B : TreeSet) { BuildTrees(B % TreeBlocksX, B / TreeBlocksX); }
 }
 
+// ---- r1b game helper, build animation: the land chunks of some tiles, every frame while their points ease ----
+void AWbLand::RebuildGround(const TArray<FIntPoint>& Tiles)
+{
+	TSet<int32> ChunkSet;
+	for (const FIntPoint& T : Tiles)
+	{
+		if (T.X < 0 || T.Y < 0 || T.X >= W || T.Y >= H) { continue; }
+		ChunkSet.Add((T.Y / Chunk) * ChunksX + T.X / Chunk);
+	}
+	for (int32 C : ChunkSet) { BuildChunk(C % ChunksX, C / ChunksX); }
+}
+// ---- end r1b game helper ----
+
 void AWbLand::BuildChunk(int32 Cx, int32 Cy)
 {
 	TArray<FVector> Pos, WPos;
@@ -218,7 +232,8 @@ void AWbLand::BuildChunk(int32 Cx, int32 Cy)
 	TArray<int32> XIdx, GIdx;
 	const double L = Wb::LevelUU, Ts = Wb::TileUU;
 	const double WaterZ = WaterLevel() * L;
-	auto P3 = [&](double X, double Y, double Lv) { return FVector(X * Ts, -Y * Ts, Lv * L); };
+	// ---- r1b game helper, build animation: a grid point that just moved eases to its new height (AWbBuildFx) ----
+	auto P3 = [&](double X, double Y, double Lv) { return FVector(X * Ts, -Y * Ts, (Lv + AWbBuildFx::LandEase(FMath::RoundToInt32(X), FMath::RoundToInt32(Y))) * L); };
 	// A triangle in map terms (counter-clockwise seen from above in map axes = clockwise in Unreal's, which Unreal
 	// draws as the front: see FWbKit::Tri). Corners in Unreal space; colours per corner.
 	// Shading normals (art helper): the slopes keep TTD's flat facets in shape, but their light is softened towards

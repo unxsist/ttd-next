@@ -32,3 +32,5 @@ film/
 # The 32 km region: generated at package time (build/core/mapgen/region --seed 3 --size 4096 --year 1935), 27 MB, not committed
 content/maps/Region.wbsave
 
+# Step 1a art: imported tile assets are generated (art/unreal/tiles_assets.py), never committed
+game/Content/Tiles/

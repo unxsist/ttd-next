@@ -1,0 +1,26 @@
+{
+ "id": "tree_spruce_s_lod1",
+ "glb": "tiles/tree_spruce_s_lod1.glb",
+ "tris": 1574,
+ "bounds_m": {
+  "min": [
+   -2.1078,
+   -2.0433,
+   -0.3
+  ],
+  "max": [
+   2.0439,
+   2.3008,
+   6.913
+  ]
+ },
+ "slots": [
+  "fo_needle",
+  "fo_bark"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "height_m": 6.91,
+ "crown_radius_m": 2.3,
+ "lod": 1,
+ "origin": "foot of the trunk on the ground"
+}

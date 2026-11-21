@@ -1,0 +1,26 @@
+{
+ "id": "tunnel_portal",
+ "glb": "tiles/tunnel_portal.glb",
+ "tris": 811,
+ "bounds_m": {
+  "min": [
+   0.0,
+   -8.0,
+   -0.6
+  ],
+  "max": [
+   29.8,
+   8.0,
+   6.31
+  ]
+ },
+ "slots": [
+  "land",
+  "st_stone",
+  "st_stone_dark",
+  "st_tunnel_dark"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "place": "origin on the formation at the mouth tile's low edge middle (the track's height), +X into the hill; covers the whole tile including its grass (slot land = MI_Land): draw no land there",
+ "bore_m": 14.0
+}

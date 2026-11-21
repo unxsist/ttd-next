@@ -1,0 +1,25 @@
+{
+ "id": "bridge_head_ramp",
+ "glb": "tiles/bridge_head_ramp.glb",
+ "tris": 416,
+ "bounds_m": {
+  "min": [
+   0.0,
+   -3.4,
+   -6.0
+  ],
+  "max": [
+   16.65,
+   3.4,
+   5.62
+  ]
+ },
+ "slots": [
+  "st_stone",
+  "st_stone_dark",
+  "land"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "rise_m": 5.0,
+ "place": "origin on the formation at the head's outer edge middle, z = 5 (D - 1), +X to the span"
+}

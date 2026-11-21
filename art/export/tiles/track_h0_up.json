@@ -1,0 +1,33 @@
+{
+ "id": "track_h0_up",
+ "glb": "tiles/track_h0_up.glb",
+ "tris": 708,
+ "bounds_m": {
+  "min": [
+   0.0,
+   -2.12,
+   -0.06
+  ],
+  "max": [
+   4.0,
+   2.12,
+   1.785
+  ]
+ },
+ "slots": [
+  "tk_ballast",
+  "tk_rail",
+  "tk_railhead",
+  "tk_sleeper",
+  "tk_chair"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "length_m": 4.0,
+ "end": [
+  4.0,
+  0.0,
+  1.25,
+  0.0
+ ],
+ "rise_m": 1.25
+}

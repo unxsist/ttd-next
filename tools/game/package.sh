@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The step 1a package: syncs the build PC's checkout, imports the art (masters rebuilt), builds the editor and game targets, packages into a staging folder on the build PC, runs the 1a smoke
+# The step 1a package: syncs the build PC's checkout, imports the art (masters rebuilt), builds the editor and game targets, packages into a staging folder on the build PC, runs the steps' smokes (1a, 1b)
 # on that package (3440 x 1440), and when the smoke passes and no Waybill.exe runs from the play folder, copies the
 # package into C:\Games\WaybillTest (the player's play folder). Results of the smoke: art/out/game/<label>/.
 #
@@ -27,10 +27,13 @@ if [[ $build == 1 ]]; then
 fi
 # Which commit the package was made from: F8's debug.json reads it.
 "$repo/tools/buildpc/brun.sh" "Set-Content -Path '$stage\\Windows\\Waybill\\build-commit.txt' -Value '$commit' -Encoding ascii; 'build-commit: $commit'"
-"$here/run.sh" "$label" "$here/scripts/smoke_1a.txt" --res 3440x1440 --packaged
-out="$repo/art/out/game/$label"
-if ! grep -q " 0 failed" "$out/expect.txt" 2>/dev/null; then echo "SMOKE FAILED: the play folder is left as it is"; exit 1; fi
-echo "smoke passed: $(tail -1 "$out/expect.txt")"
+# Every step's smoke runs on the package, each under its own label; one failure leaves the play folder as it is.
+for smoke in smoke_1a smoke_1b; do
+  "$here/run.sh" "$label-$smoke" "$here/scripts/$smoke.txt" --res 3440x1440 --packaged
+  out="$repo/art/out/game/$label-$smoke"
+  if ! grep -q " 0 failed" "$out/expect.txt" 2>/dev/null; then echo "SMOKE FAILED ($smoke): the play folder is left as it is"; exit 1; fi
+  echo "$smoke passed: $(tail -1 "$out/expect.txt")"
+done
 [[ $copy == 1 ]] || { echo "--no-copy: the package stays in $stage"; exit 0; }
 "$repo/tools/buildpc/brun.sh" "
   \$running = @(Get-Process -Name Waybill* -ErrorAction SilentlyContinue | Where-Object { \$_.Path -and \$_.Path.StartsWith('$play', [StringComparison]::OrdinalIgnoreCase) })

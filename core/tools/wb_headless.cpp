@@ -14,6 +14,16 @@
 //   expect hash HEX | expect trains N
 //   print   hash   trains   ppm file   save file   load file
 //   sites   (places where a bridge over water, a tunnel and a flat 6 x 6 block work on this map)
+// 1b:
+//   station ax ay bx by WE|SN    unstation ax ay bx by    depot x y W|E|S|N    undepot x y    rename id name...
+//   buy depot tank|tender|coach|open|van    sell train [last]    clone train [depot]
+//   start id   stop id   turn id   senddepot id
+//   order id add station|depot target [before]   order id remove idx   order id skip [to]   order id nonstop idx 0|1
+//   set stoponlyordered 0|1
+//   expect status id key | expect stops id N | expect orders id N | expect stations N | expect cur id N
+//   expect depot id D (inside depot D; 0 on the map) | expect vehicles id N
+//   until id status_key maxticks   (ticks until the train's status key is reached; fails if not within maxticks)
+//   status   (every train: its status in plain words)   line   (sites1b: a place for two stations and a line)
 // Every command prints one line: what it did (ok or the reason) and the price.
 #include <algorithm>
 #include <cmath>
@@ -155,6 +165,25 @@ void write_ppm(const wb::Sim& sim, const std::string& path) {
   std::printf("ppm %s (%dx%d)\n", path.c_str(), W, H);
 }
 
+bool parse_kind(const std::string& s, wb::VehicleKind& k) {
+  if (s == "tank") k = wb::VehicleKind::TankEngine;
+  else if (s == "tender") k = wb::VehicleKind::TenderEngine;
+  else if (s == "coach") k = wb::VehicleKind::Coach;
+  else if (s == "open") k = wb::VehicleKind::OpenWagon;
+  else if (s == "van") k = wb::VehicleKind::CoveredVan;
+  else return false;
+  return true;
+}
+
+bool parse_edge(const std::string& s, wb::Edge& e) {
+  if (s == "W") e = wb::Edge::W;
+  else if (s == "E") e = wb::Edge::E;
+  else if (s == "S") e = wb::Edge::S;
+  else if (s == "N") e = wb::Edge::N;
+  else return false;
+  return true;
+}
+
 void print_outcome(const char* what, const wb::Outcome& o) {
   std::printf("%-10s %s", what, o.ok ? "ok" : "refused");
   if (o.reason != wb::Reason::None) std::printf(" [%s] %s", wb::reason_key(o.reason), o.text());
@@ -169,6 +198,14 @@ void print_outcome(const char* what, const wb::Outcome& o) {
     std::printf(" tunnel %u (%d,%d)-(%d,%d) level %d", o.tunnels_added[0].id, o.tunnels_added[0].a.x, o.tunnels_added[0].a.y,
                 o.tunnels_added[0].b.x, o.tunnels_added[0].b.y, o.tunnels_added[0].level);
   if (!o.trains_added.empty()) std::printf(" train %u", o.trains_added[0]);
+  if (!o.platforms_added.empty()) std::printf(" +%zu platforms", o.platforms_added.size());
+  if (!o.platforms_removed.empty()) std::printf(" -%zu platforms", o.platforms_removed.size());
+  if (!o.stations_added.empty()) std::printf(" new station %u \"%s\"", o.stations_added[0].id, o.stations_added[0].name.c_str());
+  if (!o.stations_removed.empty()) std::printf(" station %u gone", o.stations_removed[0].id);
+  if (o.station) std::printf(" station %u", o.station);
+  if (!o.depots_added.empty()) std::printf(" depot %u", o.depots_added[0].id);
+  if (o.train) std::printf(" (train %u)", o.train);
+  if (!o.tiles_refused.empty()) std::printf(" %zu tiles refused, first (%d,%d)", o.tiles_refused.size(), o.tiles_refused[0].x, o.tiles_refused[0].y);
   std::printf("\n");
 }
 
@@ -285,7 +322,105 @@ int main(int argc, char** argv) {
         ss >> key >> v;
         wb::Settings st = sim.settings();
         if (key == "allow90") st.allow_90 = v != 0;
+        if (key == "stoponlyordered") st.stop_only_where_ordered = v != 0;
         run(wb::SetSettings{st});
+      } else if (op == "station" || op == "unstation") {
+        int ax, ay, bx, by;
+        std::string ax_s;
+        ss >> ax >> ay >> bx >> by >> ax_s;
+        if (op == "station") run(wb::BuildStation{{ax, ay}, {bx, by}, ax_s == "SN" ? wb::Axis::Y : wb::Axis::X});
+        else run(wb::RemoveStation{{ax, ay}, {bx, by}});
+      } else if (op == "depot" || op == "undepot") {
+        int x, y;
+        std::string es;
+        ss >> x >> y >> es;
+        wb::Edge e = wb::Edge::E;
+        if (op == "depot" && !parse_edge(es, e)) { std::printf("line %d: bad edge %s\n", lineno, es.c_str()); ++failed; continue; }
+        if (op == "depot") run(wb::BuildDepot{{x, y}, e});
+        else run(wb::RemoveDepot{{x, y}});
+      } else if (op == "rename") {
+        unsigned id = 0;
+        ss >> id;
+        std::string name;
+        std::getline(ss, name);
+        run(wb::RenameStation{id, name});
+      } else if (op == "buy") {
+        unsigned dep = 0;
+        std::string ks;
+        ss >> dep >> ks;
+        wb::VehicleKind k;
+        if (!parse_kind(ks, k)) { std::printf("line %d: bad vehicle %s\n", lineno, ks.c_str()); ++failed; continue; }
+        run(wb::BuyVehicle{dep, k});
+      } else if (op == "sell") {
+        unsigned id = 0;
+        std::string last_s;
+        ss >> id >> last_s;
+        run(wb::SellVehicle{id, last_s == "last"});
+      } else if (op == "clone") {
+        unsigned id = 0, dep = 0;
+        ss >> id >> dep;
+        run(wb::CloneTrain{id, dep});
+      } else if (op == "start" || op == "stop") {
+        unsigned id = 0;
+        ss >> id;
+        run(wb::StartStopTrain{id, op == "stop"});
+      } else if (op == "turn") {
+        unsigned id = 0;
+        ss >> id;
+        run(wb::TurnRound{id});
+      } else if (op == "senddepot") {
+        unsigned id = 0;
+        ss >> id;
+        run(wb::SendToDepot{id});
+      } else if (op == "order") {
+        unsigned id = 0;
+        std::string what;
+        ss >> id >> what;
+        if (what == "add") {
+          std::string ks;
+          unsigned target = 0;
+          int before = -1;
+          ss >> ks >> target;
+          if (!(ss >> before)) before = -1;
+          run(wb::AddOrder{id, before, ks == "depot" ? wb::OrderKind::Depot : wb::OrderKind::Station, target});
+        } else if (what == "remove") {
+          int idx = 0;
+          ss >> idx;
+          run(wb::RemoveOrder{id, idx});
+        } else if (what == "skip") {
+          int to = -1;
+          if (!(ss >> to)) to = -1;
+          run(wb::SkipOrder{id, to});
+        } else if (what == "nonstop") {
+          int idx = 0, v = 1;
+          ss >> idx >> v;
+          run(wb::SetOrderNonStop{id, idx, v != 0});
+        } else {
+          std::printf("line %d: bad order command %s\n", lineno, what.c_str());
+          ++failed;
+        }
+      } else if (op == "until") {
+        unsigned id = 0;
+        std::string key;
+        int maxt = 0, n = 0;
+        ss >> id >> key >> maxt;
+        while (n < maxt && key != wb::train_status_key(sim.train_status(id).key)) {
+          sim.step();
+          ++n;
+        }
+        const bool good = key == wb::train_status_key(sim.train_status(id).key);
+        std::printf("until      train %u %s after %d ticks: %s\n", id, good ? "reached" : "NOT REACHED", n,
+                    sim.train_status_text(id).c_str());
+        if (!good) ++failed;
+      } else if (op == "status") {
+        for (const wb::TrainInfo& ti : sim.trains())
+          std::printf("train %u: %s (%zu vehicles, %d orders, current %d, stops %u, speed %.2f tiles/s)\n", ti.id,
+                      sim.train_status_text(ti.id).c_str(), ti.vehicles.size(), ti.order_count, ti.current_order,
+                      ti.stops, double(ti.speed) * wb::kTicksPerSecond / wb::kTrackUnit);
+      } else if (op == "line") {
+        const wbsites::LineSite ls = wbsites::line_site(sim, 24);
+        if (ls.y < 0) std::printf("line: no site\n");
+        else std::printf("line y %d from x %d to x %d (stations of 4 at both ends)\n", ls.y, ls.x0, ls.x1);
       } else if (op == "expect") {
         std::string what, arg;
         ss >> what >> arg;
@@ -294,7 +429,21 @@ int main(int argc, char** argv) {
         else if (what == "refused") good = !last.ok && (arg.empty() || arg == wb::reason_key(last.reason));
         else if (what == "hash") good = std::strtoull(arg.c_str(), nullptr, 16) == sim.state_hash();
         else if (what == "trains") good = int(sim.trains().size()) == std::atoi(arg.c_str());
-        else good = false;
+        else if (what == "stations") good = int(sim.stations().size()) == std::atoi(arg.c_str());
+        else {
+          std::string arg2;
+          ss >> arg2;
+          const unsigned id = unsigned(std::atoi(arg.c_str()));
+          const wb::TrainInfo ti = sim.train(id);
+          if (what == "status") good = arg2 == wb::train_status_key(sim.train_status(id).key);
+          else if (what == "stops") good = int(ti.stops) == std::atoi(arg2.c_str());
+          else if (what == "orders") good = ti.order_count == std::atoi(arg2.c_str());
+          else if (what == "cur") good = ti.current_order == std::atoi(arg2.c_str());
+          else if (what == "depot") good = int(ti.depot) == std::atoi(arg2.c_str());
+          else if (what == "vehicles") good = int(ti.vehicles.size()) == std::atoi(arg2.c_str());
+          else good = false;
+          if (!good) std::printf("  (train %u: %s)\n", id, sim.train_status_text(id).c_str());
+        }
         if (!good) {
           std::printf("line %d: EXPECT %s %s FAILED\n", lineno, what.c_str(), arg.c_str());
           ++failed;
@@ -312,6 +461,7 @@ int main(int argc, char** argv) {
         std::printf("hash %016llx at tick %llu\n", (unsigned long long)sim.state_hash(), (unsigned long long)sim.tick());
       } else if (op == "trains") {
         for (const wb::present::TrainView& tv : wb::present::train_views(sim)) {
+          if (tv.vehicles.empty()) continue;
           const wb::TrainInfo* ti = nullptr;
           const std::vector<wb::TrainInfo> all = sim.trains();
           for (const wb::TrainInfo& t : all)

@@ -73,8 +73,12 @@ Outcome Sim::exec(const Command& cmd) {
   UndoEntry e;
   Outcome o = plan_command(s, cmd, &e);
   if (!o.ok) return o;
-  e.outcome = o;
   apply_entry(s, e);  // e now holds the values from before: the undo entry
+  if (!is_undo_step(cmd)) {  // vehicles, orders, names: not undo steps
+    s.log.push_back({s.tick, cmd});
+    return o;
+  }
+  e.outcome = o;
   s.undo.push_back(std::move(e));
   if (int(s.undo.size()) > kUndoDepth) s.undo.erase(s.undo.begin());
   s.redo.clear();
@@ -353,8 +357,11 @@ void State::rebuild_caches() {
     for (TileXY t{tu.a.x + dx, tu.a.y + dy}; t != tu.b; t = {t.x + dx, t.y + dy}) ++under[ti(t)];
   }
   station_tiles.clear();
-  for (uint32_t i = 0; i < uint32_t(tiles.size()); ++i)
+  net_hash = 0;
+  for (uint32_t i = 0; i < uint32_t(tiles.size()); ++i) {
     if (tiles[i].structure == Structure::Station) station_tiles[tiles[i].structure_id].push_back(i);
+    net_hash ^= net_contrib(i, tiles[i]);
+  }
 }
 
 void State::mark_tile(uint32_t i) {

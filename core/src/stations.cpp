@@ -159,6 +159,7 @@ Outcome plan_build_station(const State& s, const BuildStation& c, UndoEntry* e) 
       else if (d.structure == Structure::TunnelMouth) r = Reason::TunnelInWay;
       else if (d.structure == Structure::Depot) r = Reason::DepotInWay;
       else if (d.pieces && d.pieces != piece_bit(piece)) r = Reason::TrackInWay;
+      else if (d.pieces && any_train_on_tile(s, t)) r = Reason::TrainInWay;
       else if (under_bridge(s, t)) r = Reason::BridgeInWay;
       else r = level_piece_ground(s, t, c.axis);
       if (r != Reason::None) {

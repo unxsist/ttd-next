@@ -414,13 +414,15 @@ int main(int argc, char** argv) {
         if (!good) ++failed;
       } else if (op == "status") {
         for (const wb::TrainInfo& ti : sim.trains())
-          std::printf("train %u: %s (%zu vehicles, %d orders, current %d, stops %u, speed %.2f tiles/s)\n", ti.id,
-                      sim.train_status_text(ti.id).c_str(), ti.vehicles.size(), ti.order_count, ti.current_order,
-                      ti.stops, double(ti.speed) * wb::kTicksPerSecond / wb::kTrackUnit);
+          std::printf("train %u: %s (%zu vehicles, %d orders, current %d, stops %u, speed %.2f tiles/s, head %d %d)\n",
+                      ti.id, sim.train_status_text(ti.id).c_str(), ti.vehicles.size(), ti.order_count,
+                      ti.current_order, ti.stops, double(ti.speed) * wb::kTicksPerSecond / wb::kTrackUnit,
+                      ti.head_tile.x, ti.head_tile.y);
       } else if (op == "line") {
         const wbsites::LineSite ls = wbsites::line_site(sim, 24);
         if (ls.y < 0) std::printf("line: no site\n");
-        else std::printf("line y %d from x %d to x %d (stations of 4 at both ends)\n", ls.y, ls.x0, ls.x1);
+        else std::printf("line y %d from x %d to x %d (stations of 4 at both ends), depot at %d %d exit %s\n", ls.y, ls.x0,
+                         ls.x1, ls.x0 + 6, ls.y + ls.depot_dy, ls.depot_dy > 0 ? "S" : "N");
       } else if (op == "expect") {
         std::string what, arg;
         ss >> what >> arg;

@@ -167,6 +167,7 @@ std::vector<uint8_t> save_state(const State& s) {
     w.u8(tr.lost);
     w.u32(tr.stops);
     w.u32(tr.travelled);
+    w.u64(tr.route_net);
   }
   w.u32(uint32_t(s.stations.size()));
   for (const Station& st : s.stations) {
@@ -295,6 +296,7 @@ bool load_state(State& s, const uint8_t* data, size_t size) {
     tr.lost = uint8_t(r.u8());
     tr.stops = r.u32();
     tr.travelled = r.u32();
+    tr.route_net = r.u64();
     if (tr.path.empty() != (tr.depot != 0) || tr.cur < 0 || (tr.cur > 0 && tr.cur >= int32_t(tr.orders.size())))
       return false;
     n.trains.push_back(std::move(tr));

@@ -13,5 +13,9 @@ map on every machine.
    the highest land is about level 6 (never above 15).
 5. **The one-level rule.** Every point is lowered to at most one level above its lowest edge neighbour plus the
    distance (a two-pass sweep), which makes the rule hold everywhere. The outer ring is kept as it falls.
-6. **Trees.** A second noise field marks woods: tiles there get 3 or 4 trees, elsewhere about one tile in eight gets
-   1 or 2. No trees on water; conifers on higher land, the three broadleaf kinds mixed below.
+6. **Trees** (changed in 1b for the look pass: thicker, more clustered woods). A second noise field, with larger
+   features than before, marks woods. Deep in a wood a tile has 4 trees (3 now and then); a fine third noise field
+   cuts clearings into the woods (no tree, or one); a band round each wood is its ragged edge of loose trees (0 to 2);
+   elsewhere about one tile in twelve has a lone tree or two. Up to four trees a tile. No trees on water; conifers on
+   higher land, the three broadleaf kinds mixed below. Nothing before this step changed: the same seed gives the same
+   land and water as in 1a.

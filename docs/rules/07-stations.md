@@ -19,7 +19,8 @@ Our own rules, after the plan (the notes of step 1b-stations-and-trains section 
     direction (one side or one corner up); the foundation brings it level at the edge height (one fee per tile, as
     for track);
   - any track other than the one straight piece along the direction ("Remove the track here first"). That one piece
-    alone is taken over: it costs nothing as track, the platform price still applies;
+    alone is taken over: it costs nothing as track, the platform price still applies. Not while a train is on it
+    ("A train is on this track");
   - a bridge head, a tunnel mouth, a depot, or a platform of another station or of the other direction;
   - under a bridge ("A bridge is in the way": no bridge over a platform, as the plan says).
   Tiles that already are platforms of the joined station with the same direction are skipped; a rectangle with

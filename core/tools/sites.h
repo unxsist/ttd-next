@@ -94,6 +94,9 @@ inline LineSite line_site(const wb::Sim& sim, int len) {
       if (!sim.test(wb::BuildStation{{x1 - 3, y}, {x1, y}, wb::Axis::X}).ok) continue;
       const wb::Outcome t = sim.test(wb::BuildTrack{{x0 + 4, y}, wb::Piece::WE, {x1 - 4, y}});
       if (!t.ok || int(t.pieces_added.size()) != len - 8) continue;
+      // the tile in front of the depot flat, so its joining pieces go both ways
+      const wb::TileShape front = sim.shape({x0 + 6, y});
+      if (front.raised || front.steep) continue;
       for (int dy : {1, -1}) {
         if (!sim.test(wb::BuildDepot{{x0 + 6, y + dy}, dy > 0 ? wb::Edge::S : wb::Edge::N}).ok) continue;
         LineSite r;

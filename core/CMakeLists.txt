@@ -31,3 +31,6 @@ target_compile_options(wb_headless PRIVATE ${WB_WARNINGS})
 
 enable_testing()
 add_test(NAME wb_tests COMMAND wb_tests)
+# The seed scenarios through the headless tool (a failed `expect` exits 1).
+add_test(NAME seed1_1a COMMAND wb_headless --seed 1 --script ${CMAKE_CURRENT_SOURCE_DIR}/tests/scripts/seed1-1a.txt)
+add_test(NAME seed1_1b COMMAND wb_headless --seed 1 --script ${CMAKE_CURRENT_SOURCE_DIR}/tests/scripts/seed1-1b.txt)

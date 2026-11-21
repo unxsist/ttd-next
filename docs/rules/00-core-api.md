@@ -185,4 +185,18 @@ Not undo steps (they never touch the undo or redo lists): `RenameStation{station
   `SetOrderNonStop{train, index, on}`. A station's panel lists `trains_calling_at(station)`.
 - **Removing a station or depot** deletes every order for it (`orders` shrinks; the panel just redraws).
 - **Following a train.** Its head is the first `VehiclePose` of its view.
-- The 1a `PlaceTrain` still works (the scripted player may keep it); its train has no orders and roams.
+- The 1a `PlaceTrain` still works (the scripted player may keep it); its train has no orders, roams, and stops at
+  every station it meets.
+- **Places on a seed map for the scripted player:** the headless script line `line` prints a row where two 4-tile
+  stations, the track between them and a depot beside it all build (seed 1: stations on row 20 at x 37..40 and
+  57..60, the track 41..56, the depot at 43 21 with its exit S). `core/tests/scripts/seed1-1b.txt` is the whole 1b
+  scenario on seed 1 and doubles as an example of every new command (ctest runs it).
+
+### The headless tool (1b script lines)
+
+`station ax ay bx by WE|SN`, `unstation ax ay bx by`, `depot x y W|E|S|N`, `undepot x y`, `rename id name`,
+`buy depot tank|tender|coach|open|van`, `sell train [last]`, `clone train [depot]`, `start id`, `stop id`,
+`turn id`, `senddepot id`, `order id add station|depot target [before]`, `order id remove idx`,
+`order id skip [to]`, `order id nonstop idx 0|1`, `set stoponlyordered 0|1`, `until id status_key maxticks`,
+`status`, `line`; checks `expect status id key`, `expect stops id N`, `expect orders id N`, `expect cur id N`,
+`expect depot id D`, `expect vehicles id N`, `expect stations N`.

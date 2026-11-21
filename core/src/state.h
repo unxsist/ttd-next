@@ -76,6 +76,7 @@ struct Train {
   uint32_t stops = 0;        // stations stopped at
   uint32_t travelled = 0;    // track units run (wraps), for wheels
   uint64_t route_net = 0;    // State::net_hash when it was last found lost (a lost train checks again when it changes)
+                             // (saved, so a load mid-run goes on exactly as without it)
 };
 
 // Undo entries swap: applying one exchanges the stored values with the current ones, so the same entry undoes and

@@ -1,0 +1,38 @@
+# wb_headless --seed 1 --script core/tests/scripts/seed1-1a.txt
+# The 1a checks on seed 1 (places from `sites`): raise and lower, a bend, a bridge over water, a tunnel, trains.
+raise 47 22
+expect ok
+lower 47 22
+expect ok
+track 44 20 WE 46 20
+expect ok
+track 47 20 NW 49 22      # a diagonal off the straight: a 45-degree bend
+expect ok
+bridge 102 19 113 19
+expect ok
+track 101 19 WE 95 19
+expect ok
+track 114 19 WE 120 19
+expect ok
+tunnel 70 31
+expect ok
+track 69 31 WE 62 31
+expect ok
+track 74 31 WE 80 31
+expect ok
+train 97 19 WE
+expect ok
+train 64 31 WE
+expect ok
+train 45 20 WE
+expect ok
+tick 150
+trains
+ppm core/out/s1_a.ppm
+tick 450
+trains
+ppm core/out/s1_b.ppm
+undo
+undo
+undo
+expect trains 0

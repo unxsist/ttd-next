@@ -1,6 +1,7 @@
 # The core's API (step 1a)
 
-API changes since first publication: none.
+API changes since first publication (additions only, nothing renamed):
+- 2026-11-21: `Outcome::tiles_refused` (a refused bridge or tunnel names the tile that is the problem).
 
 The core (`core/`, C++20, namespace `wb`) owns every bit of game state. The game draws what it reads and sends
 commands. No engine code, no floats in game state, no wall clock, no unordered containers, its own random generator
@@ -40,7 +41,8 @@ A piece's forward direction: WE W->E, SN S->N, SW S->W, SE S->E, NW W->N, NE E->
 - `Outcome`: `ok`; `reason` (why refused, or why a drag stopped early) with `text()`; `price` broken down; the lists
   for the preview: `pieces_added`, `pieces_removed`, `pieces_refused` (the unbuilt rest of a drag line; the first
   carries the reason; draw it red), `points_moved`, `points_refused`, `trees_cleared`, `foundations_added`,
-  `bridges_added/removed`, `tunnels_added/removed`, `trains_added/removed`, `tiles_changed`.
+  `bridges_added/removed`, `tunnels_added/removed`, `trains_added/removed`, `tiles_changed`, and for a refused bridge
+  or tunnel `tiles_refused` (the tile to mark red).
 - Commands: `Terraform{points, dir}` (a drag lists its points; each goes to its start level plus dir),
   `BuildTrack/RemoveTrack{start, piece, end}` (piece from `track_drag_piece`), `BuildBridge{a, b}`,
   `RemoveBridge{tile}`, `BuildTunnel{tile}` (the entrance incline; the result lists the whole tunnel),
@@ -69,3 +71,23 @@ A piece's forward direction: WE W->E, SN S->N, SW S->W, SE S->E, NW W->N, NE E->
 
 The rules behind all this are in `docs/rules/01-land.md`, `02-track.md`, `03-track-shapes.md`,
 `04-bridges-and-tunnels.md`, `05-trains.md`, `06-map-maker.md`.
+
+## For the game
+
+- One `wb::Sim` on the game thread. Call `step()` 30 times a second at normal speed (0 paused, 4x fast); draw trains
+  with `train_views(sim, alpha)` where alpha is the time since the last step in ticks (0..1), so 60 fps is smooth.
+- While dragging or pointing, call `test(cmd)` every time the pointer moves to a new tile (it is cheap: a 128-tile
+  drag is microseconds). Draw `pieces_added` as the ghost, `pieces_refused` / `points_refused` / `tiles_refused` red,
+  the price from `price.total()`, the sentence from `text()` (or `reason_key` for the language table). On release
+  call `exec` with the same command: it does exactly what the preview showed.
+- Ctrl+Z / Ctrl+Y: `exec(Undo{})` / `exec(Redo{})` (they are logged like every command). `can_undo()` greys the button.
+- Rebuild only `changed_since(last_revision)` tiles; on `all` rebuild everything (new map, load).
+- Track: draw `present::track_parts` per tile; a tile's foundation (`TileInfo::foundation`) means some piece is lifted
+  off the ground: a small wall or embankment under the formation (end heights are on the parts).
+- Bridges and tunnels: `bridges()` / `tunnels()` with `bridge_view` / `tunnel_view`; their head and mouth tiles also
+  give normal track parts (a ramp head's parts rise from deck-1 to the deck).
+- F8: `save()` gives the bytes; `load()` takes them back (no undo history in them).
+- Working places on a seed map for the scripted player: `tools/buildpc/core-run.sh headless --seed N --script
+  core/tests/scripts/sites.txt` lists bridges over water, tunnels and a flat block that the core accepts.
+  `core/tests/scripts/seed1-1a.txt` is the whole 1a scenario on seed 1 (raise, lower, bend, bridge, tunnel, trains,
+  undo).

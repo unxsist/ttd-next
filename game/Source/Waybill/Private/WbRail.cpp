@@ -177,6 +177,8 @@ void AWbRail::Fill(TMap<FName, TObjectPtr<UInstancedStaticMeshComponent>>& Set, 
 			Comp->SetCastShadow(bShadow);
 			if (Override)
 			{
+				// A preview draws translucent: Nanite meshes cannot, so the ghost uses the mesh's ordinary LODs.
+				Comp->bDisallowNanite = true;
 				for (int32 i = 0; i < FMath::Max(1, Comp->GetNumMaterials()); ++i) { Comp->SetMaterial(i, Override); }
 				Comp->SetTranslucentSortPriority(10);
 			}

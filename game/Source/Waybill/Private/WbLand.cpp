@@ -63,8 +63,11 @@ void AWbLand::Init(UWbGame* InGame)
 	Game = InGame;
 	LandMid = UMaterialInstanceDynamic::Create(Game->Assets().LandMaterial(), this);
 	FWbAssets& A = Game->Assets();
+	// The art's instances MI_Land / MI_Water, else their masters (an import without the instances).
 	ArtLand = A.ArtMaterial(TEXT("Land"));
+	if (!ArtLand) { ArtLand = A.ArtMaterial(TEXT("TileLand")); }
 	ArtWater = A.ArtMaterial(TEXT("Water"));
+	if (!ArtWater) { ArtWater = A.ArtMaterial(TEXT("TileWater")); }
 	ArtWall = A.ArtMaterial(TEXT("StoneWall"));
 	GArtWater = ArtWater != nullptr;
 	GridMid = UMaterialInstanceDynamic::Create(A.GhostMaterial(), this);

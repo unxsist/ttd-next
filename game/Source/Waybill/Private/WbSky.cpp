@@ -67,11 +67,11 @@ void AWbSky::Apply()
 	}
 	if (CloudMid)
 	{
-		CloudMid->SetScalarParameterValue(TEXT("Cloud_GlobalCoverage"), T.F(TEXT("cloud.coverage"), 0.42f));
-		CloudMid->SetScalarParameterValue(TEXT("Cloud_GlobalDensity"), T.F(TEXT("cloud.density"), 0.6f));
-		CloudMid->SetScalarParameterValue(TEXT("Layout_CloudGlobalScale"), T.F(TEXT("cloud.scale"), 1.0f));
-		const FLinearColor Wind = T.C(TEXT("cloud.wind"), FLinearColor(1.0f, 0.4f, 0.0f));
-		CloudMid->SetVectorParameterValue(TEXT("Layout_WindControls"), FLinearColor(Wind.R, Wind.G, Wind.B, T.F(TEXT("cloud.wind_speed"), 0.6f)));
+		CloudMid->SetScalarParameterValue(TEXT("Cloud_GlobalCoverage"), T.F(TEXT("cloud.coverage"), -0.15f));
+		CloudMid->SetScalarParameterValue(TEXT("Cloud_GlobalDensity"), T.F(TEXT("cloud.density"), 0.008f));
+		CloudMid->SetScalarParameterValue(TEXT("Layout_CloudGlobalScale"), T.F(TEXT("cloud.scale"), 256.0f));
+		const FLinearColor Wind = T.C(TEXT("cloud.wind"), FLinearColor(1.0f, 0.4f, 0.5f));
+		CloudMid->SetVectorParameterValue(TEXT("Layout_WindControls"), FLinearColor(Wind.R, Wind.G, Wind.B, T.F(TEXT("cloud.wind_speed"), 0.33f)));
 	}
 	Cloud->MarkRenderStateDirty();
 	SkyLight->SetIntensity(T.F(TEXT("sky.intensity"), 1.0f));

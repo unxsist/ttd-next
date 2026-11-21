@@ -1,0 +1,17 @@
+# The art helper's light check (1a): the start view and a close view, Top preset, twice a few seconds apart (cloud drift).
+seed 1
+play
+screen settings
+wait 10
+xmouse ui:set_preset_3
+xclick
+wait 5
+screen none
+wait 90
+jshot l_start
+cam 47 21 -60 14
+waitsec 3
+jshot l_close
+waitsec 8
+jshot l_close_later
+quit

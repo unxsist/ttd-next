@@ -212,7 +212,7 @@ def clump(m, centre, r, slot, rng, base_col, shade_fn, density=1.0, leaf=0.42, s
     for fc in sf:
         p = cv[fc].mean(0)
         d = unit(p - centre)
-        s = shade_fn(p, d) * 0.62
+        s = shade_fn(p, d) * 0.5
         cols.append(tuple(base_col * s))
     normals = [unit(p - centre) for p in cv]
     m.tri_mesh(cv, sf, slot, cols, (rng.uniform(0, 1), flutter_core), normals)
@@ -302,7 +302,7 @@ def broadleaf(kind, var, seed, scale_override=None):
     def shade(pt, d):
         t = np.clip((pt[2] - z0) / max(z1 - z0, 1e-3), 0, 1)
         out = np.linalg.norm((pt - cc) / cr)
-        return (0.62 + 0.45 * t ** 1.1) * (0.78 + 0.28 * np.clip(out, 0, 1.1)) * (0.86 + 0.2 * np.clip(d[2], -0.4, 1.0))
+        return (0.5 + 0.58 * t ** 1.2) * (0.72 + 0.34 * np.clip(out, 0, 1.1)) * (0.8 + 0.26 * np.clip(d[2], -0.4, 1.0))
 
     # clumps fill the crown envelope; the outer ones are bigger and carry the silhouette
     n = int(p["n"] * (0.75 + 0.35 * S))
@@ -413,7 +413,7 @@ def blade(m, base, height, width, lean_dir, lean, slot, col_lo, col_hi, phase, s
             m.add([pts_l[s], pts_r[s], pts_r[s + 1], pts_l[s + 1]], slot, tuple((cols[s] + cols[s + 1]) / 2), (phase, 0.3 + 0.7 * (s + 1) / segs), [nrm] * 4)
 
 
-def tuft(m, c, rng, height, blades, slot="fo2_grass", spread=0.12, width=0.07, dry=0.0):
+def tuft(m, c, rng, height, blades, slot="fo2_grass", spread=0.16, width=0.13, dry=0.0):
     c = np.asarray(c, float)
     lo = np.array([0.55, 0.62, 0.5])
     hi = np.array([1.05, 1.05, 0.9]) * (1 + 0.15 * dry) * np.array([1.0 + 0.12 * dry, 1.0, 1.0 - 0.25 * dry])
@@ -428,7 +428,7 @@ def flower(m, c, rng, height, colour, size=0.07):
     c = np.asarray(c, float)
     lean = rng.normal(size=2) * 0.08
     top = c + np.array([lean[0], lean[1], height])
-    limb(m, c, top, 0.008, 0.006, "fo2_grass", (0.6, 0.7, 0.5), sides=3)
+    limb(m, c, top, 0.016, 0.012, "fo2_grass", (0.6, 0.7, 0.5), sides=3)
     leaf_cluster(m, top, np.array([lean[0], lean[1], 1.0]), size, "fo2_flower", np.array(colour), rng, rng.uniform(0, 1), shape="blossom", centre=top - [0, 0, 0.1], bend=0.3)
 
 
@@ -439,21 +439,21 @@ def grass_patch(seed, flowers=False, size=4.0):
     """A patch of long grass tufts (and wildflowers), size x size metres round the origin."""
     rng = np.random.default_rng(seed)
     m = Mesh()
-    n = int(size * size * (2.6 if not flowers else 1.8))
+    n = int(size * size * (2.2 if not flowers else 1.5))
     for _ in range(n):
         c = rng.uniform(-size / 2 + 0.2, size / 2 - 0.2, 2)
         if np.linalg.norm(c) > size * 0.55 and rng.uniform() < 0.6:       # rounder patch
             continue
-        tuft(m, np.append(c, 0.0), rng, rng.uniform(0.35, 0.75), int(rng.integers(10, 17)), spread=0.16, dry=rng.uniform(0, 0.8))
+        tuft(m, np.append(c, 0.0), rng, rng.uniform(0.55, 1.05), int(rng.integers(12, 19)), spread=0.22, dry=rng.uniform(0, 0.8))
     if flowers:
-        groups = int(size * size * 0.5)
+        groups = int(size * size * 0.65)
         kinds = list(FLOWERS)
         for g in range(groups):
             gc = rng.uniform(-size / 2 + 0.3, size / 2 - 0.3, 2)
             col = FLOWERS[kinds[int(rng.choice(4, p=[0.45, 0.33, 0.12, 0.10]))]]
             for _ in range(int(rng.integers(3, 8))):
-                c = gc + rng.normal(size=2) * 0.18
-                flower(m, np.append(c, 0.0), rng, rng.uniform(0.25, 0.55), np.array(col) * rng.uniform(0.9, 1.05), size=rng.uniform(0.045, 0.075))
+                c = gc + rng.normal(size=2) * 0.28
+                flower(m, np.append(c, 0.0), rng, rng.uniform(0.45, 0.85), np.array(col) * rng.uniform(0.9, 1.05), size=rng.uniform(0.1, 0.16))
     return m
 
 
@@ -510,26 +510,26 @@ def reeds(seed, size=2.0, rushes=False):
     """A clump of reeds (tall blades and brown cattail heads) or rushes (thin dark stems), size across."""
     rng = np.random.default_rng(seed)
     m = Mesh()
-    n = int(size * size * (14 if not rushes else 18))
+    n = int(size * size * (16 if not rushes else 20))
     for _ in range(n):
         c = rng.normal(size=2) * size * 0.25
-        h = rng.uniform(1.1, 2.1) * (0.7 if rushes else 1.0)
+        h = rng.uniform(1.4, 2.5) * (0.7 if rushes else 1.0)
         a = rng.uniform(0, 2 * math.pi)
         lean_d = np.array([math.cos(a), math.sin(a)])
         lo, hi = np.array([0.55, 0.6, 0.45]), np.array([1.05, 1.0, 0.75]) * (0.85 if rushes else 1.0)
-        blade(m, np.append(c, -0.05), h, 0.045 if not rushes else 0.03, lean_d, rng.uniform(0.05, 0.3), "fo2_reed", lo, hi, rng.uniform(0, 1), segs=4)
+        blade(m, np.append(c, -0.05), h, 0.10 if not rushes else 0.06, lean_d, rng.uniform(0.05, 0.35), "fo2_reed", lo, hi, rng.uniform(0, 1), segs=4)
         if not rushes and rng.uniform() < 0.22:
             top = np.append(c, h * 0.95)
-            limb(m, top, top + [0, 0, 0.22], 0.035, 0.035, "fo2_bark", (0.75, 0.5, 0.35), sides=5)
+            limb(m, top, top + [0, 0, 0.3], 0.06, 0.06, "fo2_bark", (0.75, 0.5, 0.35), sides=5)
     return m
 
 
 def lily(seed, size=2.2):
     rng = np.random.default_rng(seed)
     m = Mesh()
-    for _ in range(int(rng.integers(6, 11))):
-        c = rng.normal(size=2) * size * 0.3
-        r = rng.uniform(0.18, 0.32)
+    for _ in range(int(rng.integers(9, 15))):
+        c = rng.normal(size=2) * size * 0.32
+        r = rng.uniform(0.3, 0.55)
         notch = rng.uniform(0, 2 * math.pi)
         pts = []
         for k in range(12):
@@ -541,7 +541,7 @@ def lily(seed, size=2.2):
             m.add([cen, pts[k], pts[k + 1]], "fo2_lily", (shade, shade, shade * 0.9), (rng.uniform(0, 1), 0.2), [(0, 0, 1)] * 3)
     for _ in range(int(rng.integers(1, 3))):
         c = rng.normal(size=2) * size * 0.25
-        leaf_cluster(m, np.array([c[0], c[1], 0.06]), np.array([0, 0, 1.0]), 0.11, "fo2_flower", np.array([0.97, 0.95, 0.92]), rng, 0.5, shape="blossom")
+        leaf_cluster(m, np.array([c[0], c[1], 0.08]), np.array([0, 0, 1.0]), 0.2, "fo2_flower", np.array([0.97, 0.95, 0.92]), rng, 0.5, shape="blossom")
     return m
 
 

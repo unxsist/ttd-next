@@ -57,7 +57,7 @@ jshot a_shore
 cam 40 26 -60 12
 waitsec 3
 jshot a_meadow
-cam 36 14 -60 12
+cam 52 32 -60 12
 waitsec 3
 jshot a_wood
 cam 47 21 -60 12

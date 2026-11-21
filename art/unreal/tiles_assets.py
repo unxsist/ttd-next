@@ -265,8 +265,8 @@ def build_land_master(st, wind_fn=None):
         texs.append((key, g.tex_object(key, load(f"{TEXS}/T_{tex_name}"))))
         texs.append((key[0] + "Inv", g.vector(key[0] + "InvMean", tuple(1.0 / max(c, 1e-3) for c in st[tex_name]))))
     inputs = [("P", wp), ("N", vn), ("VC", vc), ("VA", vc, "A"), ("B", bank), ("Wt", wall), ("Gust", gust[0], gust[1])] + texs + [
-        ("Detail", g.scalar("Detail", 1.0)), ("BankDetail", g.scalar("BankDetail", 1.5)), ("BankAmount", g.scalar("BankAmount", 0.3)),
-        ("GrassMetres", g.scalar("GrassMetres", 4.0)), ("ShoreMetres", g.scalar("ShoreMetres", 3.0)),
+        ("Detail", g.scalar("Detail", 1.25)), ("BankDetail", g.scalar("BankDetail", 1.5)), ("BankAmount", g.scalar("BankAmount", 0.3)),
+        ("GrassMetres", g.scalar("GrassMetres", 6.0)), ("ShoreMetres", g.scalar("ShoreMetres", 3.0)),
         ("GrassTint", g.vector("GrassTint", (0.128, 0.150, 0.030))), ("LongTint", g.vector("LongTint", (0.165, 0.165, 0.036))),
         ("PatchA", g.vector("PatchA", (0.80, 0.94, 0.90))), ("PatchB", g.vector("PatchB", (1.16, 1.06, 0.84))),
         ("LongLo", g.scalar("LongLo", 0.5)), ("LongHi", g.scalar("LongHi", 0.72)), ("Sheen", g.scalar("Sheen", 0.10)),
@@ -327,7 +327,7 @@ def build_foliage_master(st, wind_fn, mpc):
                     " return Tint.rgb * V.rgb * lerp(float3(1, 1, 1), t, A) * shift;",
                     [("T", tex), ("Inv", inv), ("Tint", tint), ("V", vc), ("A", amount), ("H", hue), ("IH", g.scalar("InstanceHue", 1.0))], description="Base")
     MEL.connect_material_property(base, "", MP.MP_BASE_COLOR)
-    sss = g.custom("return B.rgb * Tr.rgb * Amount;", [("B", base), ("Tr", g.vector("Transmit", (1.25, 1.12, 0.5))), ("Amount", g.scalar("TransmitAmount", 0.5))],
+    sss = g.custom("return B.rgb * Tr.rgb * Amount;", [("B", base), ("Tr", g.vector("Transmit", (1.15, 1.1, 0.6))), ("Amount", g.scalar("TransmitAmount", 0.4))],
                    description="Subsurface")
     MEL.connect_material_property(sss, "", MP.MP_SUBSURFACE_COLOR)
     MEL.connect_material_property(g.scalar("Roughness", 0.8), "", MP.MP_ROUGHNESS)
@@ -356,12 +356,12 @@ def build_foliage_master(st, wind_fn, mpc):
 # Per slot of the look-2 plants: tint (sRGB), texture (name, metres, amount), wind (bend cm per m^BendPow at full
 # strength, flutter cm, flutter Hz, sinks far away), light through (transmission amount)
 FO2 = {
-    "fo2_leaf_oak": dict(tint=(0.38, 0.42, 0.17), tex=("tex_leaves", 3.0, 0.5), bend=0.45, flutter=5.0),
-    "fo2_leaf_lime": dict(tint=(0.45, 0.49, 0.19), tex=("tex_leaves", 3.0, 0.5), bend=0.45, flutter=5.0),
-    "fo2_leaf_birch": dict(tint=(0.53, 0.56, 0.23), tex=("tex_leaves", 2.5, 0.45), bend=0.55, flutter=6.0),
-    "fo2_leaf_poplar": dict(tint=(0.43, 0.47, 0.19), tex=("tex_leaves", 2.5, 0.45), bend=0.4, flutter=6.0),
-    "fo2_leaf_haw": dict(tint=(0.35, 0.41, 0.16), tex=("tex_leaves", 2.5, 0.45), bend=0.9, flutter=4.0),
-    "fo2_leaf_fruit": dict(tint=(0.46, 0.50, 0.20), tex=("tex_leaves", 2.5, 0.45), bend=0.9, flutter=4.0),
+    "fo2_leaf_oak": dict(tint=(0.35, 0.40, 0.19), tex=("tex_leaves", 3.0, 0.5), bend=0.45, flutter=5.0),
+    "fo2_leaf_lime": dict(tint=(0.41, 0.46, 0.21), tex=("tex_leaves", 3.0, 0.5), bend=0.45, flutter=5.0),
+    "fo2_leaf_birch": dict(tint=(0.49, 0.53, 0.25), tex=("tex_leaves", 2.5, 0.45), bend=0.55, flutter=6.0),
+    "fo2_leaf_poplar": dict(tint=(0.40, 0.45, 0.21), tex=("tex_leaves", 2.5, 0.45), bend=0.4, flutter=6.0),
+    "fo2_leaf_haw": dict(tint=(0.32, 0.39, 0.18), tex=("tex_leaves", 2.5, 0.45), bend=0.9, flutter=4.0),
+    "fo2_leaf_fruit": dict(tint=(0.42, 0.48, 0.22), tex=("tex_leaves", 2.5, 0.45), bend=0.9, flutter=4.0),
     "fo2_needle": dict(tint=(0.21, 0.29, 0.18), tex=("tex_needles", 2.0, 0.6), bend=0.35, flutter=2.0, transmit=0.4),
     "fo2_needle_pine": dict(tint=(0.28, 0.38, 0.21), tex=("tex_needles", 2.0, 0.6), bend=0.35, flutter=2.0, transmit=0.4),
     "fo2_blossom": dict(tint=(0.97, 0.92, 0.92), bend=0.9, flutter=4.0, transmit=0.6, hue=0.2),
@@ -371,7 +371,7 @@ FO2 = {
     "fo2_grass": dict(tint=(0.50, 0.52, 0.20), bend=55.0, flutter=3.0, hz=4.5, shrink=True, transmit=0.9),
     "fo2_flower": dict(tint=(1.0, 1.0, 1.0), bend=55.0, flutter=3.0, hz=4.5, shrink=True, transmit=0.5, hue=0.3),
     "fo2_fern": dict(tint=(0.36, 0.44, 0.16), bend=10.0, flutter=3.0, hz=3.0, transmit=0.9),
-    "fo2_reed": dict(tint=(0.52, 0.55, 0.28), bend=9.0, flutter=4.0, hz=3.0, transmit=0.8),
+    "fo2_reed": dict(tint=(0.44, 0.52, 0.24), bend=9.0, flutter=4.0, hz=3.0, transmit=0.8),
     "fo2_lily": dict(tint=(0.24, 0.38, 0.16), bend=0.0, flutter=1.5, hz=1.0, transmit=0.3),
 }
 

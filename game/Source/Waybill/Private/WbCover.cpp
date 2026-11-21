@@ -343,7 +343,7 @@ void AWbCover::RebuildBlock(int32 Bx, int32 By)
 				if (Free(R, 0.07, 0.1, FVector2D(0, 0), P)) { Add(MBush + (R % 3), X + P.X, Y + P.Y, Rand01(Hash(R + 1)) * 2.0 * PI, 0.8 + 0.4 * Rand01(Hash(R + 2)), false, R); }
 			}
 			// patches of long grass and wildflowers: many where the meadow is lush, few in woods, none on the sand
-			const double NPatch = Lush * (T.trees > 0 ? 0.6 : 0.4 + 6.5 * Lushness * Lushness);
+			const double NPatch = Lush * (T.trees > 0 ? 0.8 : 0.7 + 8.0 * Lushness * Lushness);
 			for (int32 k = 0, n = Count(NPatch, Seed >> 11); k < n; ++k)
 			{
 				const uint32 R = Hash(Seed + 907u * (k + 1));

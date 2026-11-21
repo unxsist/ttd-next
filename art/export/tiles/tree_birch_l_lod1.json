@@ -1,27 +1,27 @@
 {
  "id": "tree_birch_l_lod1",
  "glb": "tiles/tree_birch_l_lod1.glb",
- "tris": 1666,
+ "tris": 1668,
  "bounds_m": {
   "min": [
-   -2.3712,
-   -2.1629,
+   -2.5943,
+   -2.1417,
    -0.3
   ],
   "max": [
-   2.3269,
-   2.2253,
-   9.0604
+   2.4131,
+   2.396,
+   8.8847
   ]
  },
  "slots": [
-  "fo_leaf",
+  "fo_leaf_birch",
   "fo_bark_birch",
   "fo_bark"
  ],
  "axes": "Blender: metres, +X along, +Y left, +Z up",
- "height_m": 9.06,
- "crown_radius_m": 2.37,
+ "height_m": 8.88,
+ "crown_radius_m": 2.59,
  "lod": 1,
  "origin": "foot of the trunk on the ground"
 }

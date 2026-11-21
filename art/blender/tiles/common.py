@@ -49,10 +49,10 @@ PALETTE = {
     # vehicles
     "vh_black": ((0.08, 0.08, 0.085), 0.5, 0.2),
     # liveries: the default of each painted slot (art/unreal/tiles_assets.py LIVERIES makes the others)
-    "eng_paint": ((0.16, 0.31, 0.20), 0.45, 0.0),
-    "coach_lower": ((0.36, 0.11, 0.10), 0.45, 0.0),
-    "coach_upper": ((0.86, 0.80, 0.66), 0.5, 0.0),
-    "wagon_paint": ((0.50, 0.50, 0.48), 0.8, 0.0),
+    "eng_paint": ((0.26, 0.44, 0.23), 0.45, 0.0),
+    "coach_lower": ((0.60, 0.24, 0.17), 0.45, 0.0),
+    "coach_upper": ((0.90, 0.84, 0.70), 0.5, 0.0),
+    "wagon_paint": ((0.56, 0.56, 0.53), 0.8, 0.0),
     "vh_iron": ((0.22, 0.21, 0.20), 0.55, 0.4),
     "vh_brass": ((0.72, 0.56, 0.28), 0.35, 0.9),
     "vh_copper": ((0.66, 0.36, 0.22), 0.4, 0.9),
@@ -65,7 +65,7 @@ PALETTE = {
     "vh_wagon_grey": ((0.50, 0.50, 0.48), 0.8, 0.0),
     "vh_wagon_red": ((0.47, 0.20, 0.14), 0.8, 0.0),
     "vh_wood": ((0.55, 0.43, 0.30), 0.85, 0.0),
-    "vh_roof": ((0.56, 0.55, 0.52), 0.85, 0.0),
+    "vh_roof": ((0.76, 0.75, 0.70), 0.85, 0.0),
     "vh_window": ((0.10, 0.12, 0.13), 0.15, 0.0),
     "vh_coal": ((0.09, 0.09, 0.095), 0.7, 0.0),
     "vh_lamp": ((0.95, 0.90, 0.75), 0.3, 0.0),
@@ -76,10 +76,13 @@ PALETTE = {
     "fo_bark": ((0.36, 0.31, 0.26), 0.9, 0.0),
     "fo_bark_birch": ((0.82, 0.80, 0.75), 0.85, 0.0),
     "fo_leaf": ((0.33, 0.45, 0.19), 0.85, 0.0),
+    "fo_leaf_oak": ((0.39, 0.44, 0.19), 0.85, 0.0),
+    "fo_leaf_lime": ((0.44, 0.50, 0.20), 0.85, 0.0),
+    "fo_leaf_birch": ((0.52, 0.56, 0.25), 0.85, 0.0),
     # the land (MI_Land in the game; in reviews the grass texture in world space) and review-only water
     "land": ((0.40, 0.53, 0.22), 0.95, 0.0),
     "rv_water": ((0.20, 0.27, 0.28), 0.08, 0.0),
-    "fo_needle": ((0.18, 0.29, 0.18), 0.85, 0.0),
+    "fo_needle": ((0.24, 0.33, 0.20), 0.85, 0.0),
 }
 
 
@@ -138,7 +141,8 @@ def material(name):
 
 
 # slot -> (texture folder in art/2d/tiles, metres a repeat): the same as art/unreal/tiles_assets.py TEXTURED
-REVIEW_TEX = {"land": ("tex_grass", 4.0), "tk_ballast": ("tex_ballast", 2.0), "fo_leaf": ("tex_leaves", 4.0, 0.6), "fo_needle": ("tex_needles", 3.0, 0.7), "st_stone": ("tex_stone", 4.0), "st_stone_dark": ("tex_stone", 4.0)}
+REVIEW_TEX = {"land": ("tex_grass", 4.0), "tk_ballast": ("tex_ballast", 2.0), "fo_leaf": ("tex_leaves", 4.0, 0.45),
+              "fo_leaf_oak": ("tex_leaves", 4.0, 0.45), "fo_leaf_lime": ("tex_leaves", 4.0, 0.45), "fo_leaf_birch": ("tex_leaves", 3.0, 0.45), "fo_needle": ("tex_needles", 3.0, 0.7), "st_stone": ("tex_stone", 4.0), "st_stone_dark": ("tex_stone", 4.0)}
 
 
 class Geo:

@@ -76,6 +76,10 @@ void AWbSky::Apply()
 	Cloud->MarkRenderStateDirty();
 	SkyLight->SetIntensity(T.F(TEXT("sky.intensity"), 1.0f));
 	SkyLight->SetLightColor(T.C(TEXT("sky.color"), FLinearColor(1.0f, 1.0f, 1.0f)));
+	// The far map keeps its colours: little aerial perspective (the camera is kilometres away at the widest zoom).
+	Atmosphere->SetAerialPespectiveViewDistanceScale(T.F(TEXT("sky.aerial_scale"), 0.15f));
+	Atmosphere->SetHeightFogContribution(T.F(TEXT("sky.fog_contribution"), 0.3f));
+	SkyLight->SetLowerHemisphereColor(T.C(TEXT("sky.lower_color"), FLinearColor(0.12f, 0.13f, 0.10f)));
 	Fog->SetFogDensity(T.F(TEXT("fog.density"), 0.0035f));
 	Fog->SetFogHeightFalloff(T.F(TEXT("fog.falloff"), 0.002f));
 	Fog->SetStartDistance(T.F(TEXT("fog.start"), 60000.0f));

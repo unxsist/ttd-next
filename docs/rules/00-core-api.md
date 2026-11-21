@@ -5,6 +5,8 @@ API changes since first publication (additions only, nothing renamed):
 - 2026-11-21 (1b, first publication of the 1b part): everything under "1b additions" below. Changed values, not
   shapes: `kMaxTrains` is 250 (was 16) and its sentence says so; `present::VehicleKind` is now an alias of
   `wb::VehicleKind` with the same first three values; the save format is version 2 (1a saves no longer load).
+- Since the 1b publication (5b6e0cfc): no change to any declaration. Bodies filled in; `TrainView::depot` is also set
+  while a train is about to drive into a depot (open the doors early).
 
 The core (`core/`, C++20, namespace `wb`) owns every bit of game state. The game draws what it reads and sends
 commands. No engine code, no floats in game state, no wall clock, no unordered containers, its own random generator
@@ -176,6 +178,8 @@ Not undo steps (they never touch the undo or redo lists): `RenameStation{station
   buying is `exec(BuyVehicle{depot, kind})`; `Outcome::train` is the train it made or extended. Sell:
   `SellVehicle{train, false}` (whole train) or `{train, true}` (its last vehicle). Clone:
   `CloneTrain{train, depot}`. Start: `StartStopTrain{train, false}` (it drives out); stop: `{train, true}`.
+- **Cheap and not so cheap.** `test()` of building commands is cheap on every pointer move. `test(SendToDepot)` and
+  the order commands search the network (bounded, at most a few milliseconds): call them on a click, not every frame.
 - **Train panel.** `train(id)`: status (`status.key` + `station`/`depot`; make the sentence from the language table,
   English from `train_status_text`), `stopped`, `current_order`. Buttons: `StartStopTrain`, `TurnRound`,
   `SendToDepot` (pressed again: cancel), and the orders.

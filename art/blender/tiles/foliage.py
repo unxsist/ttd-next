@@ -212,7 +212,7 @@ def clump(m, centre, r, slot, rng, base_col, shade_fn, density=1.0, leaf=0.42, s
     for fc in sf:
         p = cv[fc].mean(0)
         d = unit(p - centre)
-        s = shade_fn(p, d) * 0.5
+        s = shade_fn(p, d) * 0.7      # the core shows more where Nanite drops leaf clusters far away
         cols.append(tuple(base_col * s))
     normals = [unit(p - centre) for p in cv]
     m.tri_mesh(cv, sf, slot, cols, (rng.uniform(0, 1), flutter_core), normals)

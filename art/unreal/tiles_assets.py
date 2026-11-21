@@ -603,9 +603,11 @@ def import_mesh(asset_id, glb):
         settings.set_editor_property("enabled", want_nanite)
         mesh.set_editor_property("nanite_settings", settings)
     if asset_id.startswith(("tree2_", "cover_", "shore_")):
-        # look pass 2: leaf clusters keep their coverage as Nanite simplifies them far away
+        # look pass 2: no area preservation. The crowns keep their coverage with their closed cores; preserving the
+        # area of the separate leaf clusters blew a coarse level up into a few huge triangles, seen as giant spiky
+        # shadows at the whole-map zoom (the far virtual shadow pages use the coarsest levels).
         settings = mesh.get_editor_property("nanite_settings")
-        settings.set_editor_property("shape_preservation", unreal.NaniteShapePreservation.PRESERVE_AREA)
+        settings.set_editor_property("shape_preservation", unreal.NaniteShapePreservation.NONE)
         mesh.set_editor_property("nanite_settings", settings)
     if asset_id.startswith("tree_"):
         # leaf masses keep their coverage as Nanite simplifies them far away

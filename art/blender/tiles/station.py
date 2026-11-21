@@ -35,6 +35,7 @@ C.PALETTE.update({
     "st_paint_green": ((0.19, 0.31, 0.23), 0.55, 0.0),
     "st_paint_cream": ((0.87, 0.83, 0.72), 0.6, 0.0),
     "st_window": ((0.11, 0.13, 0.15), 0.2, 0.0),
+    "st_rooflight": ((0.20, 0.23, 0.25), 0.55, 0.0),
     "st_canopy_roof": ((0.76, 0.72, 0.62), 0.75, 0.0),
     "st_iron": ((0.17, 0.18, 0.18), 0.6, 0.3),
     "st_wood": ((0.56, 0.41, 0.27), 0.8, 0.0),
@@ -168,8 +169,7 @@ def slab(end=False):
         lz_a, lz_b = za + 0.003, zb + 0.003
         quad(g, (xa, Y0 + 0.03, lz_a), (xb, Y0 + 0.03, lz_b), (xb, Y0 + 0.24, lz_b), (xa, Y0 + 0.24, lz_a), "st_edge_line")
     # two drainage gratings by the outer edge (fine detail for a close look)
-    for x in (1.5, 5.5) if not end else (1.5,):
-        g.box((x, 7.55, P + 0.006), (0.5, 0.35, 0.012), "st_iron")
+    g.box((1.5, 7.6, P + 0.006), (0.45, 0.3, 0.012), "st_iron", col=(0.55, 0.55, 0.55))
     if end:
         # the ramp's foot: a low end face and a nosing
         quad(g, (8.0, 8.0, top(8.0)), (8.0, fy, top(8.0) - 0.01), (8.0, fy, FACE_BOT), (8.0, 8.0, FACE_BOT), "st_brick")
@@ -836,7 +836,7 @@ def depot():
             ya, yb_ = s * 1.0, s * 3.0
             za, zb_ = slope_z(ya) + 0.03, slope_z(yb_) + 0.03
             pts = [(xc - 0.6, yb_, zb_), (xc + 0.6, yb_, zb_), (xc + 0.6, ya, za), (xc - 0.6, ya, za)]
-            g.poly(pts if s < 0 else pts[::-1], "st_window", col=(1.6, 1.7, 1.8))
+            g.poly(pts if s < 0 else pts[::-1], "st_rooflight")
             for dx in (-0.6, 0.0, 0.6):
                 bar(g, (xc + dx, yb_, zb_ + 0.02), (xc + dx, ya, za + 0.02), 0.04, 0.04, "st_iron")
     # smoke vent: a raised louvred ridge with its own little roof, along the middle 9 m

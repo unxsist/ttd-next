@@ -1,7 +1,7 @@
 {
  "id": "st_plat_half_l",
  "glb": "tiles/st_plat_half_l.glb",
- "tris": 130,
+ "tris": 118,
  "bounds_m": {
   "min": [
    0.0,

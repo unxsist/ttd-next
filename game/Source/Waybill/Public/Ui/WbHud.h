@@ -39,6 +39,8 @@ public:
 	void Toast(const FString& Text, float Seconds = 2.5f) { ToastText = Text; ToastLeft = Seconds; }
 	/** The station whose name sign is under the pointer (last frame), 0 none. */
 	uint32 HoveredSign() const { return SignHover; }
+	/** A station's name sign's middle in device pixels (scripts: "xmouse sign:ID"). */
+	bool SignAt(uint32 Id, FVector2f& OutDevicePx) const { for (const FSign& S : SignRects) { if (S.Id == Id) { OutDevicePx = FVector2f(S.R.X + S.R.W * 0.5f, S.R.Y + S.R.H * 0.5f) * Scale; return true; } } return false; }
 	/** The price of a build rises from where it was built as small text and fades (as TTD shows a cost). World: Unreal units. */
 	void AddFloat(const FString& Text, const FVector& World) { Floats.Add({ Text, World, 0.0f }); if (Floats.Num() > 12) { Floats.RemoveAt(0); } }
 

@@ -43,6 +43,12 @@ bool FWbScript::Place(const FString& Tok, FVector2f& Out) const
 		return Game->GetRig()->Project(Wb::ToUE(X, Y, Z), Out);
 	}
 	if (Tok.StartsWith(TEXT("ui:"))) { return Game->Hud().ControlAt(FName(*Tok.Mid(3)), Out); }
+	if (Tok.StartsWith(TEXT("sign:"))) { return Game->Hud().SignAt(uint32(FCString::Atoi(*Tok.Mid(5))), Out); }
+	if (Tok.StartsWith(TEXT("train:")))
+	{
+		FVector P;
+		return Game->GetTrains() && Game->GetTrains()->EnginePos(uint32(FCString::Atoi(*Tok.Mid(6))), P) && Game->GetRig()->Project(P + FVector(0, 0, 150.0), Out);
+	}
 	return false;
 }
 
@@ -102,6 +108,12 @@ void FWbScript::Expect(const TArray<FString>& A)
 	else if (W == TEXT("preview_ok")) { Check(T.bHasPreview && T.bPreviewOk, Line, T.bHasPreview ? (T.bPreviewOk ? TEXT("ok") : FString(UTF8_TO_TCHAR(T.Preview.text.c_str()))) : TEXT("no preview")); }
 	else if (W == TEXT("preview_refused")) { Check(T.bHasPreview && !T.bPreviewOk, Line, T.bHasPreview ? (T.bPreviewOk ? TEXT("ok") : FString(UTF8_TO_TCHAR(T.Preview.text.c_str()))) : TEXT("no preview")); }
 	else if (W == TEXT("vehicles_min")) { const int32 N = Game->GetTrains() ? Game->GetTrains()->NumVehicles() : 0; Check(N >= I(2), Line, FString::FromInt(N)); }
+	else if (W == TEXT("station_name") && A.Num() > 3)
+	{
+		const FString Want = FString::Join(TArray<FString>(A.GetData() + 3, A.Num() - 3), TEXT(" ")).Replace(TEXT("_"), TEXT(" "));
+		const FString Name = Game->StationName(uint32(I(2)));
+		Check(Name == Want, Line, Name);
+	}
 	else if (W == TEXT("stations")) { Check(int32(C.stations().size()) == I(2), Line, FString::FromInt(int32(C.stations().size()))); }
 	else if (W == TEXT("depots")) { Check(int32(C.depots().size()) == I(2), Line, FString::FromInt(int32(C.depots().size()))); }
 	else if (W == TEXT("orders")) { const int32 N = int32(C.orders(uint32(I(2))).size()); Check(N == I(3), Line, FString::FromInt(N)); }
@@ -196,7 +208,7 @@ bool FWbScript::Run(const FString& Raw)
 	else if (C == TEXT("xtype"))
 	{
 		const FString Typed = Raw.TrimStartAndEnd().Mid(5).TrimStartAndEnd().Replace(TEXT("_"), TEXT(" "));
-		for (TCHAR Ch : Typed) { Game->Feedback().Char(Ch); }
+		for (TCHAR Ch : Typed) { if (Game->bRenaming) { Game->OnChar(Ch); } else { Game->Feedback().Char(Ch); } }
 	}
 	else if (C == TEXT("speed")) { Game->SetSpeed(FCString::Atoi(*Arg)); }
 	else if (C == TEXT("undo")) { Game->Undo(); Wait = 2; }

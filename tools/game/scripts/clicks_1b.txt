@@ -1,0 +1,62 @@
+# Clicking the world (docs/steps/1b section 7): a train on the map, a station's name sign (also as an Add stop
+# target), renaming a station by typing.
+seed 1
+play
+speed 0
+cam 51.5 21 -30 26
+wait 30
+tool station
+xdrag tile:44.5,20.5 tile:47.5,20.5 20
+xdrag tile:56.5,20.5 tile:59.5,20.5 20
+tool track
+xdrag tile:48.5,20.5 tile:55.5,20.5 20
+tool depot
+xmouse tile:50.5,21.3
+wait 3
+xclick
+tool none
+cmd buy 1 0
+cmd buy 1 2
+cmd start 1
+speed 1
+waitsec 4
+speed 0
+# a click on the train opens it
+xmouse train:1
+wait 2
+xclick
+expect panel train
+# Add stop by clicking the stations' name signs
+xmouse ui:order_add
+xclick
+xmouse sign:1
+wait 3
+xclick
+xmouse sign:2
+wait 3
+xclick
+expect orders 1 2
+xkey Escape
+# a click on a sign opens the station; rename it by typing
+xmouse sign:2
+wait 3
+xclick
+expect panel station
+xmouse ui:station_rename
+xclick
+xkey BackSpace
+xkey BackSpace
+xkey BackSpace
+xkey BackSpace
+xkey BackSpace
+xkey BackSpace
+xkey BackSpace
+xkey BackSpace
+xtype Harbour_End
+wait 3
+jshot c00_renaming
+xkey Enter
+expect station_name 2 Harbour End
+wait 5
+jshot c01_renamed
+quit

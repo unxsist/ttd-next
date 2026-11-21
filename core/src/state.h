@@ -90,7 +90,7 @@ struct State {
   std::vector<LoggedCommand> log;
   uint64_t revision = 1;
   std::vector<std::pair<uint64_t, uint32_t>> change_log;  // (revision, tile index), oldest first
-  uint64_t change_log_floor = 1;  // revisions below this are no longer listed
+  uint64_t change_log_floor = 1;  // changes up to this revision are no longer listed
   // derived caches (rebuilt from the saved state)
   std::vector<uint32_t> over_x, over_y;  // bridge id over each tile along each axis
   std::vector<uint8_t> under;            // number of tunnels passing under each tile
@@ -139,6 +139,8 @@ bool edge_joins(const State& s, TileXY t, Edge e);
 // appends Segs (forward pieces in index order; a bridge head or tunnel mouth gives its axis piece).
 // heading_in: the heading of the arriving piece; 90-degree turns are left out when !settings.allow_90.
 void continuations(const State& s, TileXY t, Edge e, Dir8 heading_in, std::vector<Seg>& out);
+// The steps a train can take after g (in index order): continuations, or into/out of a bridge or tunnel.
+void next_segs(const State& s, const Seg& g, std::vector<Seg>& out);
 // Segment length in track units.
 int32_t seg_len(const Seg& g);
 // Where a seg leaves: the tile and edge at its far end (for a wormhole: the far head and its span-side edge).
@@ -157,6 +159,7 @@ void make_map(State& s, uint64_t seed, int w, int h);
 
 // trains (trains.cpp)
 void step_trains(State& s);
+bool make_train(const State& s, TileXY tile, Piece piece, bool reverse, Train& out);
 bool train_occupies(const State& s, const Train& tr, TileXY t, Piece p);
 bool any_train_on(const State& s, TileXY t, Piece p);
 bool any_train_on_tile(const State& s, TileXY t);

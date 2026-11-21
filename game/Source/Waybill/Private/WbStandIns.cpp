@@ -46,7 +46,7 @@ UStaticMesh* WbStandIns::Mesh(UWbGame* Game, FName Name)
 		for (float S : { -1.0f, 1.0f })
 		{
 			for (float X : { -5.0f, 0.0f, 5.0f }) { K.Box(FVector3f(X, S * 5.2f, 2.6f), FVector3f(0.18f, 0.18f, 3.2f), Iron); }
-			K.Box(FVector3f(0, S * 4.6f, 4.3f), FVector3f(15.6f, 3.6f, 0.2f), FColor(120, 70, 50));
+			K.Box(FVector3f(0, S * 4.6f, 4.3f), FVector3f(15.6f, 3.6f, 0.2f), FColor(92, 86, 80));
 		}
 	}
 	else if (N == TEXT("station_building"))

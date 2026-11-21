@@ -94,10 +94,13 @@ void FWbHud::DockButtons(float X, float& Y, float Wd, const TArray<TTuple<FName,
 	// one row of small equal buttons: id, icon, label, on, tooltip (title, key, text); an empty id is greyed out
 	const float Gap = 4.0f, Bh = 24.0f;
 	const float Bw = (Wd - Gap * (Bs.Num() - 1)) / FMath::Max(1, Bs.Num());
+	// icons for all buttons of the row, or for none (some labels leave no room)
+	bool bIcons = true;
+	for (int32 i = 0; i < Bs.Num(); ++i) { if (D.TextW(Bs[i].Get<2>(), F(600, 11.0f)) + 17.0f + 12.0f > Bw) { bIcons = false; } }
 	for (int32 i = 0; i < Bs.Num(); ++i)
 	{
 		const FName Id = Bs[i].Get<0>();
-		const FName Icon = Bs[i].Get<1>();
+		const FName Icon = bIcons ? Bs[i].Get<1>() : FName();
 		const bool bOn = Bs[i].Get<3>();
 		const FWbRect R(X + i * (Bw + Gap), Y, Bw, Bh);
 		const bool bEnabled = !Id.IsNone() && !Id.ToString().StartsWith(TEXT("off_"));

@@ -1,0 +1,200 @@
+# Frame rates for step 1b (docs/steps/1b section 11) at the window's size: 20 trains running on the smoke's line,
+# then a 108-tile track drag over the whole map with its ripple (perf.json). Run it packaged for honest numbers:
+#   tools/game/run.sh perf1b tools/game/scripts/perf_1b.txt --res 3440x1440 --packaged
+seed 1
+play
+speed 0
+fps free
+cam 51.5 21 -30 26
+wait 30
+# two stations
+tool station
+xmouse tile:44.5,20.5
+xpress
+xmouse tile:46.5,20.5
+wait 3
+xmouse tile:47.5,20.5
+wait 4
+expect preview_ok
+jshot s01_station_preview
+xrelease
+expect exec_ok
+expect stations 1
+xdrag tile:56.5,20.5 tile:59.5,20.5 20
+expect exec_ok
+expect stations 2
+# the track between them
+tool track
+xdrag tile:48.5,20.5 tile:55.5,20.5 20
+expect exec_ok
+# a depot below the line, its doors to the track
+tool depot
+xmouse tile:50.5,21.3
+wait 4
+expect preview_ok
+jshot s02_depot_preview
+xclick
+expect exec_ok
+expect depots 1
+
+tool none
+cmd buy 1 0
+cmd buy 1 2
+cmd buy 1 1
+cmd buy 1 4
+cmd buy 1 3
+cmd buy 1 2
+cmd buy 1 1
+cmd buy 1 4
+cmd buy 1 0
+cmd buy 1 2
+cmd buy 1 1
+cmd buy 1 4
+cmd buy 1 3
+cmd buy 1 2
+cmd buy 1 1
+cmd buy 1 4
+cmd buy 1 0
+cmd buy 1 2
+cmd buy 1 1
+cmd buy 1 4
+cmd buy 1 3
+cmd buy 1 2
+cmd buy 1 1
+cmd buy 1 4
+cmd buy 1 0
+cmd buy 1 2
+cmd buy 1 1
+cmd buy 1 4
+cmd buy 1 3
+cmd buy 1 2
+cmd buy 1 1
+cmd buy 1 4
+cmd buy 1 0
+cmd buy 1 2
+cmd buy 1 1
+cmd buy 1 4
+cmd buy 1 3
+cmd buy 1 2
+cmd buy 1 1
+cmd buy 1 4
+cmd buy 1 0
+cmd buy 1 2
+cmd buy 1 1
+cmd buy 1 4
+cmd buy 1 3
+cmd buy 1 2
+cmd buy 1 1
+cmd buy 1 4
+cmd buy 1 0
+cmd buy 1 2
+cmd buy 1 1
+cmd buy 1 4
+cmd buy 1 3
+cmd buy 1 2
+cmd buy 1 1
+cmd buy 1 4
+cmd buy 1 0
+cmd buy 1 2
+cmd buy 1 1
+cmd buy 1 4
+cmd buy 1 3
+cmd buy 1 2
+cmd buy 1 1
+cmd buy 1 4
+cmd buy 1 0
+cmd buy 1 2
+cmd buy 1 1
+cmd buy 1 4
+cmd buy 1 3
+cmd buy 1 2
+cmd buy 1 1
+cmd buy 1 4
+cmd buy 1 0
+cmd buy 1 2
+cmd buy 1 1
+cmd buy 1 4
+cmd buy 1 3
+cmd buy 1 2
+cmd buy 1 1
+cmd buy 1 4
+cmd order 1 station 1
+cmd order 1 station 2
+cmd start 1
+cmd order 2 station 1
+cmd order 2 station 2
+cmd start 2
+cmd order 3 station 1
+cmd order 3 station 2
+cmd start 3
+cmd order 4 station 1
+cmd order 4 station 2
+cmd start 4
+cmd order 5 station 1
+cmd order 5 station 2
+cmd start 5
+cmd order 6 station 1
+cmd order 6 station 2
+cmd start 6
+cmd order 7 station 1
+cmd order 7 station 2
+cmd start 7
+cmd order 8 station 1
+cmd order 8 station 2
+cmd start 8
+cmd order 9 station 1
+cmd order 9 station 2
+cmd start 9
+cmd order 10 station 1
+cmd order 10 station 2
+cmd start 10
+cmd order 11 station 1
+cmd order 11 station 2
+cmd start 11
+cmd order 12 station 1
+cmd order 12 station 2
+cmd start 12
+cmd order 13 station 1
+cmd order 13 station 2
+cmd start 13
+cmd order 14 station 1
+cmd order 14 station 2
+cmd start 14
+cmd order 15 station 1
+cmd order 15 station 2
+cmd start 15
+cmd order 16 station 1
+cmd order 16 station 2
+cmd start 16
+cmd order 17 station 1
+cmd order 17 station 2
+cmd start 17
+cmd order 18 station 1
+cmd order 18 station 2
+cmd start 18
+cmd order 19 station 1
+cmd order 19 station 2
+cmd start 19
+cmd order 20 station 1
+cmd order 20 station 2
+cmd start 20
+expect trains 20
+speed 4
+waitsec 25
+speed 1
+cam 51.5 21 -30 40
+wait 60
+jshot p00_trains20
+perf trains20 10
+perf trains20_tour 10 tour
+cam 64 90 0 140
+wait 60
+tool track
+jshot p01_before_drag
+xdrag tile:10.5,90.5 tile:117.5,90.5 60 perf drag108
+expect exec_ok
+jshot p02_after_drag
+waitsec 1
+jshot p03_settled
+expect piece 60 90 0
+quit

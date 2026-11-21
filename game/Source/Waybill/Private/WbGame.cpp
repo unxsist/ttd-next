@@ -27,6 +27,8 @@
 #include "UnrealClient.h"
 #include "Widgets/SLeafWidget.h"
 
+#include <algorithm>
+
 // ------------------------------------------------------------------------------------------------ the root widget
 
 class SWbRoot : public SLeafWidget
@@ -454,6 +456,12 @@ void UWbGame::Tick(float DeltaTime)
 	if (Panel == EWbPanel::Train && !CoreSim->train(PanelId).id) { ClosePanel(); }
 	else if (Panel == EWbPanel::Depot && !CoreSim->depot_view(PanelId).id) { ClosePanel(); }
 	else if (Panel == EWbPanel::Station && StationName(PanelId) == TEXT("?")) { ClosePanel(); }
+	if (Panel == EWbPanel::Depot)
+	{
+		// the depot panel always has a train picked while there is one inside (the newest)
+		const std::vector<uint32> In = CoreSim->trains_in_depot(PanelId);
+		if (std::find(In.begin(), In.end(), DepotSel) == In.end()) { DepotSel = In.size() ? In.back() : 0; }
+	}
 	if (bFollow && Panel == EWbPanel::Train)
 	{
 		FVector P;

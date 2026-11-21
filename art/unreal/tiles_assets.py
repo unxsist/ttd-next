@@ -37,6 +37,11 @@ GROUPS = [("track_", "Track"), ("bridge_", "Bridge"), ("tunnel_", "Bridge"), ("v
 # slot -> (texture, metres a repeat, world projected, amount)
 TEXTURED = {"tk_ballast": ("tex_ballast", 2.0, True, 1.0),
             "st_stone": ("tex_stone", 4.0, False, 1.0), "st_stone_dark": ("tex_stone", 4.0, False, 0.7)}
+# painted slots: other liveries as MI_<slot>__<livery> (sRGB colours; the default comes from the glb)
+LIVERIES = {"eng_paint": {"black": (0.07, 0.07, 0.075), "maroon": (0.33, 0.10, 0.09), "blue": (0.15, 0.21, 0.33)},
+            "coach_lower": {"teak": (0.50, 0.30, 0.16), "green": (0.17, 0.30, 0.21)},
+            "coach_upper": {"teak": (0.53, 0.33, 0.18), "green": (0.84, 0.79, 0.66)},
+            "wagon_paint": {"red": (0.45, 0.20, 0.14), "brown": (0.33, 0.25, 0.19)}}
 MP = unreal.MaterialProperty
 SS = unreal.MaterialSamplerType
 
@@ -197,6 +202,16 @@ def slot_instance(slot, factors, st):
     return mi
 
 
+def lin(c):
+    return tuple(x / 12.92 if x <= 0.04045 else ((x + 0.055) / 1.055) ** 2.4 for x in c)
+
+
+def livery_instances(slot, factors, st):
+    for name, col in LIVERIES.get(slot, {}).items():
+        mi = instance(f"MI_{slot}__{name}", load(f"{MATS}/M_TileAsset"))
+        set_params(mi, {"Roughness": factors.get("rough", 0.5), "Metallic": factors.get("metal", 0.0)}, {"Tint": lin(col)})
+
+
 def read_glb_factors(path):
     with open(path, "rb") as f:
         f.read(12)
@@ -228,7 +243,7 @@ def import_mesh(asset_id, glb):
     EAL.rename_asset(mesh.get_path_name().split(".")[0], dest)
     mesh = unreal.load_asset(dest)
     settings = mesh.get_editor_property("nanite_settings")
-    want_nanite = not asset_id.startswith("veh_")
+    want_nanite = True
     if settings.get_editor_property("enabled") != want_nanite:
         settings.set_editor_property("enabled", want_nanite)
         mesh.set_editor_property("nanite_settings", settings)
@@ -297,6 +312,7 @@ def main(args):
             names.append(name)
             if name not in done_slots:
                 slot_instance(name, factors.get(name, {}), st)
+                livery_instances(name, factors.get(name, {}), st)
                 done_slots.add(name)
             mesh.set_material(i, load(f"{MATS}/MI_{name}"))
         EAL.save_loaded_asset(mesh)

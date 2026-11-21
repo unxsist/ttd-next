@@ -47,6 +47,11 @@ PALETTE = {
     "st_tunnel_dark": ((0.05, 0.05, 0.05), 1.0, 0.0),
     # vehicles
     "vh_black": ((0.08, 0.08, 0.085), 0.5, 0.2),
+    # liveries: the default of each painted slot (art/unreal/tiles_assets.py LIVERIES makes the others)
+    "eng_paint": ((0.16, 0.31, 0.20), 0.45, 0.0),
+    "coach_lower": ((0.36, 0.11, 0.10), 0.45, 0.0),
+    "coach_upper": ((0.86, 0.80, 0.66), 0.5, 0.0),
+    "wagon_paint": ((0.50, 0.50, 0.48), 0.8, 0.0),
     "vh_iron": ((0.22, 0.21, 0.20), 0.55, 0.4),
     "vh_brass": ((0.72, 0.56, 0.28), 0.35, 0.9),
     "vh_copper": ((0.66, 0.36, 0.22), 0.4, 0.9),
@@ -189,6 +194,33 @@ class Geo:
         ring = lambda c, rr: [c + rr * (math.cos(2 * math.pi * k / n) * t + math.sin(2 * math.pi * k / n) * u) for k in range(n)]
         self.prism(ring(p0, r), ring(p1, r1), slot, col=col, cap_lo=caps, cap_hi=caps, smooth=smooth)
 
+    def lathe(self, profile, slot, axis="z", center=(0, 0, 0), n=24, col=(1, 1, 1), smooth=True, cap0=True, cap1=True):
+        """A surface of revolution: profile [(radius, position along the axis)], axis "x", "y" or "z" through center."""
+        c = np.asarray(center, float)
+        rings = []
+        for r, t in profile:
+            ring = []
+            for k in range(n):
+                a = 2 * math.pi * k / n
+                ca, sa = math.cos(a) * r, math.sin(a) * r
+                if axis == "z":
+                    p = c + (ca, sa, t)
+                elif axis == "x":
+                    p = c + (t, ca, sa)
+                else:
+                    p = c + (sa, t, ca)
+                ring.append(self.vert(p))
+            rings.append(ring)
+        for i in range(len(rings) - 1):
+            a, b = rings[i], rings[i + 1]
+            for k in range(n):
+                k2 = (k + 1) % n
+                self.face([a[k], a[k2], b[k2], b[k]], slot, col=col, smooth=smooth)
+        if cap0 and profile[0][0] > 0:
+            self.face(rings[0][::-1], slot, col=col)
+        if cap1 and profile[-1][0] > 0:
+            self.face(rings[-1], slot, col=col)
+
     def to_object(self, name):
         me = bpy.data.meshes.new(name)
         slots = []
@@ -280,7 +312,7 @@ def export_asset(ob, asset_id, meta=None, category="tiles"):
 
 # ------------------------------------------------------------------ review scenes
 
-def review_world(sun_el=48.0, sun_az=-35.0, strength=3.2):
+def review_world(sun_el=50.0, sun_az=135.0, strength=3.2):
     """Soft natural daylight for review renders: a sun plus a pale sky, a little haze-free."""
     sc = bpy.context.scene
     w = bpy.data.worlds.new("sky")
@@ -288,15 +320,13 @@ def review_world(sun_el=48.0, sun_az=-35.0, strength=3.2):
     w.use_nodes = True
     bg = w.node_tree.nodes["Background"]
     sky = w.node_tree.nodes.new("ShaderNodeTexSky")
-    try:
-        sky.sky_type = "NISHITA"
-        sky.sun_disc = False
-        sky.sun_elevation = math.radians(sun_el)
-        sky.sun_rotation = math.radians(sun_az)
-        sky.air_density = 1.0
-        sky.dust_density = 1.5
-    except Exception:
-        pass
+    for k, v in (("sky_type", "MULTIPLE_SCATTERING"), ("sky_type", "NISHITA"), ("sun_disc", False), ("sun_elevation", math.radians(sun_el)),
+                 ("sun_rotation", math.radians(sun_az)), ("air_density", 1.0), ("aerosol_density", 1.5), ("dust_density", 1.5)):
+        try:
+            setattr(sky, k, v)
+        except Exception as e:
+            print("sky:", k, "not set:", e)
+    print("SKY", sky.sky_type, "disc", getattr(sky, "sun_disc", None), "elevation", round(math.degrees(sky.sun_elevation), 1))
     w.node_tree.links.new(sky.outputs[0], bg.inputs[0])
     bg.inputs[1].default_value = 0.14
     sun = bpy.data.lights.new("sun", "SUN")
@@ -304,7 +334,11 @@ def review_world(sun_el=48.0, sun_az=-35.0, strength=3.2):
     sun.angle = math.radians(6.0)
     sun.color = (1.0, 0.96, 0.9)
     so = bpy.data.objects.new("sun", sun)
-    so.rotation_euler = (math.radians(90 - sun_el), 0, math.radians(sun_az + 90))
+    from mathutils import Vector
+    el, az = math.radians(sun_el), math.radians(sun_az)
+    to_sun = Vector((math.cos(el) * math.cos(az), math.cos(el) * math.sin(az), math.sin(el)))
+    so.rotation_euler = (-to_sun).to_track_quat("-Z", "Y").to_euler()
+    print("SUN direction to the sun", tuple(round(c, 3) for c in to_sun), "elevation", sun_el)
     sc.collection.objects.link(so)
     return so
 

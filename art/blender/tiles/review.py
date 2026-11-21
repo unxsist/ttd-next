@@ -147,7 +147,7 @@ def ground_material():
     tx.image = bpy.data.images.load(os.path.abspath(os.path.join(TEX, "tex_grass", "tex_grass.png")))
     nt.links.new(mp.outputs["Vector"], tx.inputs["Vector"])
     hsv = nt.nodes.new("ShaderNodeHueSaturation")
-    hsv.inputs["Saturation"].default_value = 0.95
+    hsv.inputs["Saturation"].default_value = 0.8
     hsv.inputs["Value"].default_value = 0.92
     hsv.inputs["Hue"].default_value = 0.505
     nt.links.new(tx.outputs["Color"], hsv.inputs["Color"])

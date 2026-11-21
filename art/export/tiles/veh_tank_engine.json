@@ -1,0 +1,50 @@
+{
+ "id": "veh_tank_engine",
+ "glb": "tiles/veh_tank_engine.glb",
+ "tris": 4442,
+ "bounds_m": {
+  "min": [
+   -4.0,
+   -1.37,
+   0.375
+  ],
+  "max": [
+   4.0,
+   1.37,
+   3.94
+  ]
+ },
+ "slots": [
+  "vh_black",
+  "vh_red",
+  "vh_iron",
+  "vh_buffer",
+  "vh_lamp",
+  "eng_paint",
+  "vh_brass",
+  "vh_green_line",
+  "vh_window",
+  "vh_wood",
+  "vh_coal"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "the middle of the vehicle on the rail top (0.535 m above the formation); +X front",
+ "length_over_buffers_m": 8.0,
+ "axles_x": [
+  -1.55,
+  0.0,
+  1.55
+ ],
+ "wheel_radius": 0.65,
+ "wheelset": "veh_wheelset_engine",
+ "rods": {
+  "mesh": "veh_tank_rod",
+  "side_y": 1.0,
+  "crank_radius": 0.28,
+  "crank_at_rest_deg": {
+   "+Y": 90,
+   "-Y": 0
+  },
+  "place": "for wheel turn t about +Y (Blender): (R sin(a0 + t), +-1.0, wheel_radius + R cos(a0 + t)); the -Y rod is the same mesh turned 180 degrees about Z"
+ }
+}

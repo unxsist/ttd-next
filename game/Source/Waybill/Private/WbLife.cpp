@@ -294,13 +294,6 @@ void AWbLife::Wisps(float Dt)
 		const float Alpha = Zoom * A * (1.0f - Smooth(0.6f, 1.0f, Edge)) * Near * Below;
 		if (Alpha > 0.002f) { S.Add(FSprite{ P, Size, Spin, Alpha, Frame, FLinearColor::White }); }
 	}
-	static double NextLog = 0.0;
-	if (Clock > NextLog)
-	{
-		NextLog = Clock + 3.0;
-		float MaxA = 0.0f; for (const FSprite& Sp : S) { MaxA = FMath::Max(MaxA, Sp.Alpha); }
-		UE_LOG(LogWb, Display, TEXT("LogWb: wisps %d drawn (max alpha %.2f), zoom %.2f, tiles %.0f, eye z %.0f m, dist %.0f m"), S.Num(), MaxA, Zoom, Tiles, Eye.Z / 100.0, V.Dist / 100.0);
-	}
 	// never over the pointer's working area
 	FVector2f Mouse(-1e6f, -1e6f);
 	if (APlayerController* PC = GetWorld()->GetFirstPlayerController()) { float Mx, My; if (PC->GetMousePosition(Mx, My)) { Mouse = FVector2f(Mx, My); } }

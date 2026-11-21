@@ -675,14 +675,14 @@ uint32 UWbGame::TrainAt(const FVector2f& Px) const
 	if (!Rig) { return 0; }
 	uint32 Best = 0;
 	float BestD = 22.0f * HudPtr->GetScale();
-	const double Rail = AWbRail::RailTopUU();
+	const double RailTop = AWbRail::RailTopUU();
 	for (const wbg::Train& Tr : CoreSim->trains(0.0f))
 	{
 		for (const wbg::Vehicle& V : Tr.vehicles)
 		{
 			if (V.in_depot) { continue; }
 			FVector2f P;
-			if (!Rig->Project(Wb::ToUE(V.x, V.y, V.z) + FVector(0, 0, Rail + 150.0), P)) { continue; }
+			if (!Rig->Project(Wb::ToUE(V.x, V.y, V.z) + FVector(0, 0, RailTop + 150.0), P)) { continue; }
 			const float D = FVector2f::Distance(P, Px);
 			if (D < BestD) { BestD = D; Best = Tr.id; }
 		}

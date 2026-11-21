@@ -1,5 +1,6 @@
 #include "WbScript.h"
 #include "WbAssets.h"
+#include "WbBuildFx.h"
 #include "WbCamera.h"
 #include "WbCommon.h"
 #include "WbFeedback.h"
@@ -200,6 +201,7 @@ bool FWbScript::Run(const FString& Raw)
 		if (A.Num() > 3 && A[3] == TEXT("tour")) { TourStart = FPlatformTime::Seconds(); TourUntil = PerfUntil; }
 		if (A.Num() > 3 && A[3] == TEXT("build")) { BuildStart = FPlatformTime::Seconds(); BuildUntil = PerfUntil; Game->Tools().SetTool(EWbTool::Track); }
 	}
+	else if (C == TEXT("animstep")) { AWbBuildFx::FixedStep = FCString::Atof(*Arg); }
 	else if (C == TEXT("tour")) { TourStart = FPlatformTime::Seconds(); TourUntil = TourStart + FCString::Atof(*Arg); }
 	else if (C == TEXT("preset")) { Game->Settings().Preset = FMath::Clamp(FCString::Atoi(*Arg), 0, 3); Game->ApplySettings(); Wait = 30; }
 	else if (C == TEXT("grid")) { Game->SetGrid(Arg != TEXT("off")); }
@@ -310,7 +312,7 @@ bool FWbScript::OnShot(int32 Width, int32 Height, const TArray<FColor>& Pixels)
 	else { FImageUtils::PNGCompressImageArray(Width, Height, TArrayView64<const FColor>(Opaque.GetData(), Opaque.Num()), Data); }
 	const FString File = Wb::OutDir() / TEXT("ui") / (PendingShot + (bShotJpg ? TEXT(".jpg") : TEXT(".png")));
 	FFileHelper::SaveArrayToFile(Data, *File);
-	UE_LOG(LogWb, Display, TEXT("LogWb: still %s (%d x %d)"), *File, Width, Height);
+	UE_LOG(LogWb, Display, TEXT("LogWb: still %s (%d x %d), animation clock %.3f s"), *File, Width, Height, AWbBuildFx::Clock);
 	return true;
 }
 

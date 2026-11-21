@@ -24,6 +24,9 @@ namespace
 	enum EPuff : uint8 { Dust = 0, Leaf = 1, Crumb = 2, NumPuffs = 3 };
 }
 
+float AWbBuildFx::FixedStep = 0.0f;
+double AWbBuildFx::Clock = 0.0;
+
 AWbBuildFx::AWbBuildFx()
 {
 	PrimaryActorTick.bCanEverTick = false;
@@ -270,7 +273,7 @@ void AWbBuildFx::OnChanged(const TArray<FIntPoint>& Tiles)
 			FItem& It = Items.Last();
 			It.Delay = float(FMath::Min(D * StepS * 1.6, RippleS * D / Len) / Speed);
 			It.Dur = SettleS * 1.2f / Speed;
-			It.bPuffed = P.Mesh != FName(TEXT("bridge_deck"));
+			It.bPuffed = true;   // no dust over water: the heads' track tiles puff
 		}
 		if (Rail) { Rail->SetHiddenStructure(true, B.id, true); }
 	}
@@ -337,7 +340,7 @@ void AWbBuildFx::Puff(const FVector& At, int32 Count, uint8 Type, float Scale)
 			P.P = At + FVector(FMath::Cos(A), FMath::Sin(A), 0.0f) * Rng.FRandRange(60.0f, 220.0f) * Scale + FVector(0, 0, 40.0f);
 			P.V = FVector(FMath::Cos(A), FMath::Sin(A), 0.0f) * Rng.FRandRange(160.0f, 320.0f) * Scale + FVector(0, 0, Rng.FRandRange(40.0f, 110.0f));
 			P.Life = Rng.FRandRange(0.45f, 0.75f);
-			P.Size = Rng.FRandRange(170.0f, 260.0f) * Scale;
+			P.Size = Rng.FRandRange(220.0f, 330.0f) * Scale;
 		}
 		else if (Type == Leaf)
 		{
@@ -430,7 +433,7 @@ void AWbBuildFx::DrawParticles(float Dt)
 		const float T = P.Age / P.Life;
 		float S = P.Size / 100.0f, Al = 1.0f;
 		FVector Sc(S);
-		if (P.Type == Dust) { S *= 0.7f + 0.8f * FMath::Sqrt(T); Sc = FVector(S, S, S * 0.55f); Al = 0.55f * FMath::SmoothStep(0.0f, 0.1f, T) * FMath::Pow(1.0f - T, 1.5f); }
+		if (P.Type == Dust) { S *= 0.7f + 0.8f * FMath::Sqrt(T); Sc = FVector(S, S, S * 0.55f); Al = 0.7f * FMath::SmoothStep(0.0f, 0.1f, T) * FMath::Pow(1.0f - T, 1.5f); }
 		else if (P.Type == Leaf) { Sc = FVector(S, S * 0.6f, S * 0.12f); Al = FMath::Min(1.0f, (1.0f - T) * 3.0f); }
 		else { Sc = FVector(S); Al = FMath::Min(1.0f, (1.0f - T) * 4.0f); }
 		X[P.Type].Add(FTransform(FRotator(P.Type == Leaf ? P.Spin * 0.5f : 0.0f, P.Spin, P.Type == Leaf ? P.Spin : 0.0f), P.P, Sc));
@@ -447,7 +450,8 @@ void AWbBuildFx::DrawParticles(float Dt)
 
 void AWbBuildFx::TickFx(float Dt)
 {
-	Dt = FMath::Clamp(Dt, 0.0f, 0.05f);
+	Dt = FixedStep > 0.0f ? FixedStep : FMath::Clamp(Dt, 0.0f, 0.05f);
+	Clock += Dt;
 	if (Items.Num() == 0 && Particles.Num() == 0 && Eases.Num() == 0 && EaseTiles.Num() == 0) { return; }
 	// the land
 	if (Eases.Num() > 0 || EaseTiles.Num() > 0)
@@ -473,23 +477,29 @@ void AWbBuildFx::TickFx(float Dt)
 		}
 		if (T >= 1.0f)
 		{
+			// A bridge's or tunnel's parts stay (settled) until all of it has landed: the rail draws it whole then.
+			if (It.Bridge || It.Tunnel) { if (It.Bridge) { DoneBridges.Add(It.Bridge); } if (It.Tunnel) { DoneTunnels.Add(It.Tunnel); } continue; }
 			if (It.Tile.X >= 0 && It.Kind != 2) { Done.Add(It.Tile); }
-			if (It.Bridge) { DoneBridges.Add(It.Bridge); }
-			if (It.Tunnel) { DoneTunnels.Add(It.Tunnel); }
 			Items.RemoveAtSwap(i, 1, EAllowShrinking::No);
 		}
+	}
+	// structures whose every part has landed
+	TSet<int32> StillB, StillT;
+	for (const FItem& It : Items)
+	{
+		if ((It.Age - It.Delay) < It.Dur) { if (It.Bridge) { StillB.Add(It.Bridge); } if (It.Tunnel) { StillT.Add(It.Tunnel); } }
+	}
+	for (auto It = DoneBridges.CreateIterator(); It; ++It) { if (StillB.Contains(*It)) { It.RemoveCurrent(); } }
+	for (auto It = DoneTunnels.CreateIterator(); It; ++It) { if (StillT.Contains(*It)) { It.RemoveCurrent(); } }
+	if (DoneBridges.Num() || DoneTunnels.Num())
+	{
+		Items.RemoveAll([&](const FItem& X) { return (X.Bridge && DoneBridges.Contains(X.Bridge)) || (X.Tunnel && DoneTunnels.Contains(X.Tunnel)); });
 	}
 	AWbRail* Rail = Game->GetRail();
 	if (Rail && (Done.Num() || DoneBridges.Num() || DoneTunnels.Num()))
 	{
 		TMap<FIntPoint, uint8> Hide;
-		TSet<int32> StillB, StillT;
-		for (const FItem& It : Items)
-		{
-			if (It.Tile.X >= 0 && It.Kind != 2) { Hide.FindOrAdd(It.Tile) |= It.Bits; }
-			if (It.Bridge) { StillB.Add(It.Bridge); }
-			if (It.Tunnel) { StillT.Add(It.Tunnel); }
-		}
+		for (const FItem& It : Items) { if (It.Tile.X >= 0 && It.Kind != 2) { Hide.FindOrAdd(It.Tile) |= It.Bits; } }
 		TArray<FIntPoint> Redraw;
 		for (const FIntPoint& T : Done)
 		{
@@ -497,10 +507,9 @@ void AWbBuildFx::TickFx(float Dt)
 			if (Now != Rail->GetHidden(T)) { Rail->SetHidden(T, Now); Redraw.Add(T); }
 		}
 		if (Redraw.Num()) { Rail->Rebuild(Redraw); }
-		bool bStruct = false;
-		for (int32 Id : DoneBridges) { if (!StillB.Contains(Id)) { Rail->SetHiddenStructure(true, uint32(Id), false); bStruct = true; } }
-		for (int32 Id : DoneTunnels) { if (!StillT.Contains(Id)) { Rail->SetHiddenStructure(false, uint32(Id), false); bStruct = true; } }
-		if (bStruct) { Rail->RebuildStructures(); }
+		for (int32 Id : DoneBridges) { Rail->SetHiddenStructure(true, uint32(Id), false); }
+		for (int32 Id : DoneTunnels) { Rail->SetHiddenStructure(false, uint32(Id), false); }
+		if (DoneBridges.Num() || DoneTunnels.Num()) { Rail->RebuildStructures(); }
 	}
 	DrawMeshes();
 	DrawParticles(Dt);

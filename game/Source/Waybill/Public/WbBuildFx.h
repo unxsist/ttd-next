@@ -47,6 +47,11 @@ public:
 	/** The land's easing offset (levels) at a grid point now; 0 when it is not moving. WbLand reads it while drawing. */
 	static float LandEase(int32 X, int32 Y);
 
+	/** Scripts: every frame advances the animation by exactly this many seconds (0: real time), to film it. */
+	static float FixedStep;
+	/** Seconds the animation has run since the start (logged with each script still). */
+	static double Clock;
+
 	/** The one place a sound per event will hook in (step 5). At: Unreal units. */
 	static void Sound(EWbFxSound Event, const FVector& At);
 

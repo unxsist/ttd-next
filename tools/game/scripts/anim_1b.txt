@@ -1,0 +1,82 @@
+# The build animation (docs/steps/1b section 8), filmed: every frame advances the animation by a fixed step
+# (animstep), so the stills are an exact row in time (the log gives each still's animation clock).
+#   tools/game/run.sh anim tools/game/scripts/anim_1b.txt --res 3440x1440
+seed 1
+play
+speed 0
+cam 51 21 -45 22
+wait 40
+# a 15-tile drag: the ripple from where it began
+tool track
+animstep 0.0001
+xmouse tile:44.5,20.5
+xpress
+xmouse tile:50.5,20.5
+wait 2
+xmouse tile:58.5,20.5
+wait 3
+jshot t_preview
+xrelease
+animstep 0.02
+jshot t00
+jshot t01
+jshot t02
+jshot t03
+jshot t04
+jshot t05
+jshot t06
+jshot t07
+jshot t08
+animstep 0
+waitsec 1
+jshot t_done
+# undo: the same, quickly and backwards
+animstep 0.02
+undo
+jshot u00
+jshot u01
+jshot u02
+jshot u03
+jshot u04
+animstep 0
+waitsec 1
+redo
+waitsec 1
+# raise: the land eases with crumbs
+tool raise
+animstep 0.0001
+xmouse tile:49,23
+wait 3
+xclick
+tool none
+animstep 0.015
+jshot r00
+jshot r01
+jshot r02
+jshot r03
+jshot r04
+animstep 0
+waitsec 1
+# the bridge grows from both heads
+cam 107 19 -45 22
+wait 20
+tool bridge
+animstep 0.0001
+xmouse tile:102.5,19.5
+xpress
+xmouse tile:108.5,19.5
+wait 3
+xmouse tile:113.5,19.5
+wait 4
+xrelease
+animstep 0.03
+jshot b00
+jshot b01
+jshot b02
+jshot b03
+jshot b04
+jshot b05
+animstep 0
+waitsec 1
+jshot b_done
+quit

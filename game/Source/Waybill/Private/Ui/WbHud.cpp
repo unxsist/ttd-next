@@ -150,15 +150,16 @@ void FWbHud::Bar()
 		},
 	};
 	float Total = 0.0f;
-	for (const TArray<FB>& G : Groups) { for (const FB& B : G) { Total += B.Wd + 2.0f; } Total += 17.0f; }
+	for (const TArray<FB>& G : Groups) { for (const FB& B : G) { Total += FMath::Max(B.Wd, D.TextW(WbT(B.Label), F(600, 10.5f)) + 16.0f) + 2.0f; } Total += 17.0f; }
 	float X = FMath::Max(8.0f, (W - Total) * 0.5f);
 	for (int32 g = 0; g < Groups.Num(); ++g)
 	{
 		if (g > 0) { D.Fill(FWbRect(X + 7.0f, 8.0f, 1.0f, Bh - 16.0f), LineC); X += 17.0f; }
 		for (const FB& B : Groups[g])
 		{
-			Button(FName(B.Id), FWbRect(X, 2.0f, B.Wd, Bh - 4.0f), FName(B.Icon), B.Label, B.bOn, B.bEnabled, B.Tip, true);
-			X += B.Wd + 2.0f;
+			const float Wd = FMath::Max(B.Wd, D.TextW(WbT(B.Label), F(600, 10.5f)) + 16.0f);
+			Button(FName(B.Id), FWbRect(X, 2.0f, Wd, Bh - 4.0f), FName(B.Icon), B.Label, B.bOn, B.bEnabled, B.Tip, true);
+			X += Wd + 2.0f;
 		}
 	}
 	BarBottom = Bh;
@@ -335,7 +336,7 @@ void FWbHud::Settings()
 	D.Fill(FWbRect(0, 0, W, H), FWbCol(0.08f, 0.09f, 0.10f, 0.22f));
 	Panes.Add(FWbRect(0, 0, W, H));
 	FWbSettings& S = Game->Settings();
-	const float Pw = 520.0f, Ph = 470.0f;
+	const float Pw = 640.0f, Ph = 430.0f;
 	const FWbRect R((W - Pw) * 0.5f, FMath::Max(56.0f, (H - Ph) * 0.5f), Pw, Ph);
 	D.Shadow(R, FWbShadowLayer{ 0.0f, 8.0f, 30.0f, FWbCol(0, 0, 0, 0.28f) }, 6.0f);
 	D.Fill(R, PaneSolid, 6.0f);

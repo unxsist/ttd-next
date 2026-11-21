@@ -24,12 +24,12 @@ LAND_HLSL = r"""
 float2 t = WP.xy / 1600.0;
 float2 cell = floor(t);
 float h = frac(sin(dot(cell, float2(12.9898, 78.233))) * 43758.5453);
-float3 c = VC.rgb * (0.965 + 0.07 * h * VC.a);
+float3 c = VC.rgb * (0.965 + 0.07 * h * VA);
 float2 f = frac(t);
 float2 d = min(f, 1.0 - f) * 1600.0;
 float px = max(length(ddx(WP.xy)), length(ddy(WP.xy)));
 float gl = 1.0 - smoothstep(px * 0.6, px * 1.8, min(d.x, d.y));
-return lerp(c, c * 0.62, saturate(gl * Grid * VC.a));
+return lerp(c, c * 0.62, saturate(gl * Grid * VA));
 """
 
 
@@ -38,7 +38,7 @@ def land():
     vc = g.node(unreal.MaterialExpressionVertexColor)
     wp = g.node(unreal.MaterialExpressionWorldPosition)
     grid = g.scalar("Grid", 0.0)
-    c = g.custom(LAND_HLSL, [("WP", wp), ("VC", vc), ("Grid", grid)], output_type=F3, description="Land")
+    c = g.custom(LAND_HLSL, [("WP", wp), ("VC", vc), ("VA", vc, "A"), ("Grid", grid)], output_type=F3, description="Land")
     g.out(c, "", MP.MP_BASE_COLOR)
     g.out(g.scalar("Roughness", 0.92), "", MP.MP_ROUGHNESS)
     g.out(g.scalar("Specular", 0.3), "", MP.MP_SPECULAR)

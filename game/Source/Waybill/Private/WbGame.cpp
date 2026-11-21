@@ -142,6 +142,9 @@ void UWbGame::OnWorldBeginPlay(UWorld& InWorld)
 	if (!GEngine || !GEngine->GameViewport) { return; }
 	const double T0 = FPlatformTime::Seconds();
 	const TCHAR* Cmd = FCommandLine::Get();
+	// No engine messages over the game (shader and texture preparation notes, "DisableAllScreenMessages").
+	GEngine->bEnableOnScreenDebugMessages = false;
+	GEngine->Exec(&InWorld, TEXT("DisableAllScreenMessages"));
 	Set.Load();
 	WbSetLanguage(Set.EffectiveLanguage());
 

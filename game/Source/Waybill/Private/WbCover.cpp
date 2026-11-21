@@ -114,7 +114,7 @@ float AWbCover::WoodAt(const UWbGame* InGame, int32 Px, int32 Py)
 		{
 			if (Tx < 0 || Ty < 0 || Tx >= Wd || Ty >= Ht) { continue; }
 			const wbg::Tile T = Core.tile(Tx, Ty);
-			if (!T.water) { Sum += FMath::Min<int32>(T.trees, 3) / 3.0f; }
+			if (!T.water) { Sum += FMath::Clamp<int32>(T.trees - 1, 0, 3) / 3.0f; }      // a lone tree leaves the meadow as it is
 		}
 	}
 	return Sum * 0.25f;
@@ -221,7 +221,7 @@ void AWbCover::RebuildBlock(int32 Bx, int32 By)
 					const wbg::Tile N = TileAt(X + Sides[s].X, Y + Sides[s].Y);
 					if (N.water || N.pieces || N.bridge_head) { continue; }
 					const uint32 R = Hash(Seed + 101u * (s + 1));
-					if (Rand01(R) > 0.55 * Shore) { continue; }
+					if (Rand01(R) > 0.8 * Shore) { continue; }
 					const double Along = 0.15 + 0.7 * Rand01(Hash(R + 1)), In = 0.06 + 0.16 * Rand01(Hash(R + 2));
 					double Mx = X + 0.5, My = Y + 0.5;
 					if (Sides[s].X != 0) { Mx = Sides[s].X < 0 ? X + In : X + 1 - In; My = Y + Along; }
@@ -229,7 +229,7 @@ void AWbCover::RebuildBlock(int32 Bx, int32 By)
 					const int32 M = Rand01(Hash(R + 3)) < 0.6 ? MReeds + (R >> 4) % 2 : MRushes + (R >> 5) % 2;
 					Add(M, Mx, My, Rand01(Hash(R + 4)) * 2.0 * PI, 0.8 + 0.4 * Rand01(Hash(R + 5)), false, R, Land->GroundLevel(Mx, My) * Lu);
 				}
-				if (LandAround == 0 && Rand01(Hash(Seed + 7u)) < 0.13 * Shore)
+				if (LandAround == 0 && Rand01(Hash(Seed + 7u)) < 0.3 * Shore)
 				{
 					bool bNear = false;
 					for (int32 Dy = -2; Dy <= 2 && !bNear; ++Dy) { for (int32 Dx = -2; Dx <= 2; ++Dx) { if (!TileAt(X + Dx, Y + Dy).water) { bNear = true; break; } } }
@@ -356,12 +356,12 @@ void AWbCover::RebuildBlock(int32 Bx, int32 By)
 			if (T.shore && Shore > 0.0f)
 			{
 				int32 Placed = 0;
-				for (int32 k = 0; k < 12 && Placed < 3; ++k)
+				for (int32 k = 0; k < 16 && Placed < 5; ++k)
 				{
 					const uint32 R = Hash(Seed + 1009u * (k + 1));
 					const double U = 0.08 + 0.84 * Rand01(R), V = 0.08 + 0.84 * Rand01(Hash(R + 1));
 					const double Lv = Land->GroundLevel(X + U, Y + V);
-					if (Lv > 0.2 || Rand01(Hash(R + 2)) > 0.7 * Shore) { continue; }
+					if (Lv > 0.25 || Rand01(Hash(R + 2)) > 0.9 * Shore) { continue; }
 					const int32 M = Rand01(Hash(R + 3)) < 0.6 ? MReeds + (R >> 4) % 2 : MRushes + (R >> 5) % 2;
 					Add(M, X + U, Y + V, Rand01(Hash(R + 4)) * 2.0 * PI, 0.8 + 0.4 * Rand01(Hash(R + 5)), false, R, Lv * Lu);
 					++Placed;

@@ -198,7 +198,7 @@ LAND_CODE = (
     " float2 t = P.xy / TileCm; float2 c = floor(t);"
     " float alt = fmod(abs(c.x + c.y), 2.0);"
     # soft patches of greens from far away; where the long grass grows; ragged edges
-    " float big = F.n(m / 70.0) * 0.6 + F.n(m / 23.0 + 17.3) * 0.4;"
+    " float big = F.n(m / 85.0) * 0.55 + F.n(m / 29.0 + 17.3) * 0.3 + F.n(m / 9.0 + 4.1) * 0.15;"
     " float lg = F.n(m / 31.0 + 5.1) * 0.65 + F.n(m / 9.0 + 2.7) * 0.35;"
     " float longg = smoothstep(LongLo, LongHi, lg);"
     " float rag = F.n(m / 3.1 + 9.9) * 0.7 + F.n(m / 0.9 + 3.3) * 0.3;"
@@ -267,16 +267,16 @@ def build_land_master(st, wind_fn=None):
     inputs = [("P", wp), ("N", vn), ("VC", vc), ("VA", vc, "A"), ("B", bank), ("Wt", wall), ("Gust", gust[0], gust[1])] + texs + [
         ("Detail", g.scalar("Detail", 1.0)), ("BankDetail", g.scalar("BankDetail", 1.5)), ("BankAmount", g.scalar("BankAmount", 0.3)),
         ("GrassMetres", g.scalar("GrassMetres", 4.0)), ("ShoreMetres", g.scalar("ShoreMetres", 3.0)),
-        ("GrassTint", g.vector("GrassTint", (0.142, 0.188, 0.038))), ("LongTint", g.vector("LongTint", (0.165, 0.185, 0.04))),
-        ("PatchA", g.vector("PatchA", (0.90, 0.97, 0.92))), ("PatchB", g.vector("PatchB", (1.10, 1.05, 0.86))),
+        ("GrassTint", g.vector("GrassTint", (0.128, 0.150, 0.030))), ("LongTint", g.vector("LongTint", (0.165, 0.165, 0.036))),
+        ("PatchA", g.vector("PatchA", (0.80, 0.94, 0.90))), ("PatchB", g.vector("PatchB", (1.16, 1.06, 0.84))),
         ("LongLo", g.scalar("LongLo", 0.5)), ("LongHi", g.scalar("LongHi", 0.72)), ("Sheen", g.scalar("Sheen", 0.10)),
-        ("WoodTint", g.vector("WoodTint", (0.075, 0.085, 0.03))), ("WoodAmount", g.scalar("WoodAmount", 0.85)),
+        ("WoodTint", g.vector("WoodTint", (0.068, 0.088, 0.026))), ("WoodAmount", g.scalar("WoodAmount", 0.8)),
         ("BankTint", g.vector("BankTint", (0.13, 0.165, 0.052))), ("SlopeTint", g.vector("SlopeTint", (1.0, 0.96, 0.88))),
-        ("ShoreTint", g.vector("ShoreTint", (0.36, 0.31, 0.22))), ("ShoreRag", g.scalar("ShoreRag", 60.0)),
+        ("ShoreTint", g.vector("ShoreTint", (0.34, 0.30, 0.22))), ("ShoreRag", g.scalar("ShoreRag", 110.0)),
         ("TileCm", g.scalar("TileCm", 1600.0)), ("TileTone", g.scalar("TileTone", 0.012)),
         ("SteepLo", g.scalar("SteepLo", 0.72)), ("SteepHi", g.scalar("SteepHi", 0.86)),
         ("SlopeLo", g.scalar("SlopeLo", 0.97)), ("SlopeHi", g.scalar("SlopeHi", 0.995)),
-        ("SeaZ", g.scalar("SeaZ", 0.0)), ("ShoreLo", g.scalar("ShoreLo", 50.0)), ("ShoreHi", g.scalar("ShoreHi", 140.0)),
+        ("SeaZ", g.scalar("SeaZ", 0.0)), ("ShoreLo", g.scalar("ShoreLo", 45.0)), ("ShoreHi", g.scalar("ShoreHi", 190.0)),
         ("Grid", g.scalar("Grid", 0.0)), ("Tint", g.vector("Tint", (1.0, 1.0, 1.0)))]
     base = g.custom(LAND_CODE, inputs, description="Land")
     MEL.connect_material_property(base, "", MP.MP_BASE_COLOR)
@@ -327,7 +327,7 @@ def build_foliage_master(st, wind_fn, mpc):
                     " return Tint.rgb * V.rgb * lerp(float3(1, 1, 1), t, A) * shift;",
                     [("T", tex), ("Inv", inv), ("Tint", tint), ("V", vc), ("A", amount), ("H", hue), ("IH", g.scalar("InstanceHue", 1.0))], description="Base")
     MEL.connect_material_property(base, "", MP.MP_BASE_COLOR)
-    sss = g.custom("return B.rgb * Tr.rgb * Amount;", [("B", base), ("Tr", g.vector("Transmit", (1.25, 1.35, 0.55))), ("Amount", g.scalar("TransmitAmount", 0.8))],
+    sss = g.custom("return B.rgb * Tr.rgb * Amount;", [("B", base), ("Tr", g.vector("Transmit", (1.25, 1.12, 0.5))), ("Amount", g.scalar("TransmitAmount", 0.5))],
                    description="Subsurface")
     MEL.connect_material_property(sss, "", MP.MP_SUBSURFACE_COLOR)
     MEL.connect_material_property(g.scalar("Roughness", 0.8), "", MP.MP_ROUGHNESS)
@@ -335,7 +335,7 @@ def build_foliage_master(st, wind_fn, mpc):
     # the wind
     wp = g.node(unreal.MaterialExpressionWorldPosition)
     loc = g.node(unreal.MaterialExpressionTransformPosition, transform_source_type=unreal.MaterialPositionTransformSource.TRANSFORMPOSSOURCE_WORLD,
-                 transform_type=unreal.MaterialPositionTransformSource.TRANSFORMPOSSOURCE_LOCAL)
+                 transform_type=unreal.MaterialPositionTransformSource.TRANSFORMPOSSOURCE_INSTANCE)   # the instance's own space (Local is the component's)
     g.link(wp, "", loc, "")
     cam = g.node(unreal.MaterialExpressionCameraPositionWS)
     uv1 = g.node(unreal.MaterialExpressionTextureCoordinate, coordinate_index=1)
@@ -356,21 +356,21 @@ def build_foliage_master(st, wind_fn, mpc):
 # Per slot of the look-2 plants: tint (sRGB), texture (name, metres, amount), wind (bend cm per m^BendPow at full
 # strength, flutter cm, flutter Hz, sinks far away), light through (transmission amount)
 FO2 = {
-    "fo2_leaf_oak": dict(tint=(0.40, 0.50, 0.20), tex=("tex_leaves", 3.0, 0.5), bend=0.45, flutter=5.0),
-    "fo2_leaf_lime": dict(tint=(0.45, 0.56, 0.22), tex=("tex_leaves", 3.0, 0.5), bend=0.45, flutter=5.0),
-    "fo2_leaf_birch": dict(tint=(0.54, 0.62, 0.27), tex=("tex_leaves", 2.5, 0.45), bend=0.55, flutter=6.0),
-    "fo2_leaf_poplar": dict(tint=(0.44, 0.54, 0.22), tex=("tex_leaves", 2.5, 0.45), bend=0.4, flutter=6.0),
-    "fo2_leaf_haw": dict(tint=(0.38, 0.50, 0.19), tex=("tex_leaves", 2.5, 0.45), bend=0.9, flutter=4.0),
-    "fo2_leaf_fruit": dict(tint=(0.46, 0.56, 0.23), tex=("tex_leaves", 2.5, 0.45), bend=0.9, flutter=4.0),
-    "fo2_needle": dict(tint=(0.21, 0.32, 0.20), tex=("tex_needles", 2.0, 0.6), bend=0.35, flutter=2.0, transmit=0.4),
+    "fo2_leaf_oak": dict(tint=(0.38, 0.42, 0.17), tex=("tex_leaves", 3.0, 0.5), bend=0.45, flutter=5.0),
+    "fo2_leaf_lime": dict(tint=(0.45, 0.49, 0.19), tex=("tex_leaves", 3.0, 0.5), bend=0.45, flutter=5.0),
+    "fo2_leaf_birch": dict(tint=(0.53, 0.56, 0.23), tex=("tex_leaves", 2.5, 0.45), bend=0.55, flutter=6.0),
+    "fo2_leaf_poplar": dict(tint=(0.43, 0.47, 0.19), tex=("tex_leaves", 2.5, 0.45), bend=0.4, flutter=6.0),
+    "fo2_leaf_haw": dict(tint=(0.35, 0.41, 0.16), tex=("tex_leaves", 2.5, 0.45), bend=0.9, flutter=4.0),
+    "fo2_leaf_fruit": dict(tint=(0.46, 0.50, 0.20), tex=("tex_leaves", 2.5, 0.45), bend=0.9, flutter=4.0),
+    "fo2_needle": dict(tint=(0.21, 0.29, 0.18), tex=("tex_needles", 2.0, 0.6), bend=0.35, flutter=2.0, transmit=0.4),
     "fo2_needle_pine": dict(tint=(0.28, 0.38, 0.21), tex=("tex_needles", 2.0, 0.6), bend=0.35, flutter=2.0, transmit=0.4),
     "fo2_blossom": dict(tint=(0.97, 0.92, 0.92), bend=0.9, flutter=4.0, transmit=0.6, hue=0.2),
     "fo2_bark": dict(tint=(0.36, 0.30, 0.24), bend=0.45, flutter=0.0, transmit=0.0, hue=0.2),
     "fo2_bark_birch": dict(tint=(0.84, 0.82, 0.77), bend=0.5, flutter=0.0, transmit=0.0, hue=0.0),
     "fo2_bark_pine": dict(tint=(0.50, 0.36, 0.27), bend=0.35, flutter=0.0, transmit=0.0, hue=0.2),
-    "fo2_grass": dict(tint=(0.50, 0.56, 0.22), bend=55.0, flutter=3.0, hz=4.5, shrink=True, transmit=0.9),
+    "fo2_grass": dict(tint=(0.50, 0.52, 0.20), bend=55.0, flutter=3.0, hz=4.5, shrink=True, transmit=0.9),
     "fo2_flower": dict(tint=(1.0, 1.0, 1.0), bend=55.0, flutter=3.0, hz=4.5, shrink=True, transmit=0.5, hue=0.3),
-    "fo2_fern": dict(tint=(0.36, 0.50, 0.18), bend=10.0, flutter=3.0, hz=3.0, transmit=0.9),
+    "fo2_fern": dict(tint=(0.36, 0.44, 0.16), bend=10.0, flutter=3.0, hz=3.0, transmit=0.9),
     "fo2_reed": dict(tint=(0.52, 0.55, 0.28), bend=9.0, flutter=4.0, hz=3.0, transmit=0.8),
     "fo2_lily": dict(tint=(0.24, 0.38, 0.16), bend=0.0, flutter=1.5, hz=1.0, transmit=0.3),
 }
@@ -719,6 +719,10 @@ def main(args):
         state[asset_id] = sig
         count += 1
         log(f"TILES_IMPORTED {asset_id} -> {dest} bounds {measured[asset_id]['min_cm']} {measured[asset_id]['max_cm']}")
+    # the look-2 foliage instances are refreshed every run (tints and wind live here, not in the glb)
+    if EAL.does_asset_exist(f"{MATS}/M_TileFoliage"):
+        for slot in FO2:
+            foliage_instance(slot, st)
     # instances for slots whose meshes were not imported this time are refreshed too (palette changes)
     os.makedirs(os.path.dirname(STATE), exist_ok=True)
     with open(STATE, "w", encoding="utf-8") as f:

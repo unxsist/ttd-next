@@ -54,7 +54,10 @@ jshot a_mid
 cam 53 15 -60 6
 waitsec 3
 jshot a_shore
-cam 40 26 -60 4
+cam 40 26 -60 12
+waitsec 3
+jshot a_meadow
+cam 36 14 -60 12
 waitsec 3
 jshot a_wood
 cam 47 21 -60 12
@@ -66,4 +69,94 @@ waitsec 0.5
 jshot w_2
 waitsec 0.5
 jshot w_3
+cam 50 30 -45 12.0
+wait 12
+jshot z_00
+cam 50 30 -45 13.6
+wait 12
+jshot z_01
+cam 50 30 -45 15.3
+wait 12
+jshot z_02
+cam 50 30 -45 17.3
+wait 12
+jshot z_03
+cam 50 30 -45 19.6
+wait 12
+jshot z_04
+cam 50 30 -45 22.1
+wait 12
+jshot z_05
+cam 50 30 -45 25.0
+wait 12
+jshot z_06
+cam 50 30 -45 28.2
+wait 12
+jshot z_07
+cam 50 30 -45 31.9
+wait 12
+jshot z_08
+cam 50 30 -45 36.0
+wait 12
+jshot z_09
+cam 50 30 -45 40.7
+wait 12
+jshot z_10
+cam 50 30 -45 46.0
+wait 12
+jshot z_11
+cam 50 30 -45 52.0
+wait 12
+jshot z_12
+cam 50 30 -45 58.8
+wait 12
+jshot z_13
+cam 50 30 -45 66.4
+wait 12
+jshot z_14
+cam 50 30 -45 75.1
+wait 12
+jshot z_15
+cam 50 30 -45 84.8
+wait 12
+jshot z_16
+cam 50 30 -45 95.8
+wait 12
+jshot z_17
+cam 50 30 -45 108.3
+wait 12
+jshot z_18
+cam 50 30 -45 122.4
+wait 12
+jshot z_19
+cam 38.0 22.0 -45 18
+wait 10
+jshot p_00
+cam 39.5 22.5 -45 18
+wait 10
+jshot p_01
+cam 41.0 23.0 -45 18
+wait 10
+jshot p_02
+cam 42.5 23.5 -45 18
+wait 10
+jshot p_03
+cam 44.0 24.0 -45 18
+wait 10
+jshot p_04
+cam 45.5 24.5 -45 18
+wait 10
+jshot p_05
+cam 47.0 25.0 -45 18
+wait 10
+jshot p_06
+cam 48.5 25.5 -45 18
+wait 10
+jshot p_07
+cam 50.0 26.0 -45 18
+wait 10
+jshot p_08
+cam 51.5 26.5 -45 18
+wait 10
+jshot p_09
 quit

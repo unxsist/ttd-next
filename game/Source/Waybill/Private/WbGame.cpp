@@ -37,7 +37,7 @@ public:
 
 	void Construct(const FArguments&, UWbGame* InGame) { Game = InGame; SetVisibility(EVisibility::Visible); }
 	virtual FVector2D ComputeDesiredSize(float) const override { return FVector2D(64.0, 64.0); }
-	virtual bool SupportsKeyboardFocus() const override { return Game.IsValid() && Game->Feedback().IsOpen(); }
+	virtual bool SupportsKeyboardFocus() const override { return Game.IsValid() && (Game->Feedback().IsOpen() || Game->bRenaming); }
 	virtual FReply OnKeyChar(const FGeometry&, const FCharacterEvent& E) override
 	{
 		return Game.IsValid() && Game->OnChar(E.GetCharacter()) ? FReply::Handled() : FReply::Unhandled();
@@ -426,7 +426,7 @@ void UWbGame::TickKeys(float Dt)
 	if (Down(EKeys::S) || Down(EKeys::Down)) { Dir.Y -= 1; }
 	if (Down(EKeys::D) || Down(EKeys::Right)) { Dir.X += 1; }
 	if (Down(EKeys::A) || Down(EKeys::Left)) { Dir.X -= 1; }
-	if (!Dir.IsNearlyZero()) { Rig->PanKeys(Dir.GetSafeNormal(), Dt); }
+	if (!Dir.IsNearlyZero()) { Rig->PanKeys(Dir.GetSafeNormal(), Dt); bFollow = false; }
 }
 
 void UWbGame::Tick(float DeltaTime)
@@ -450,6 +450,15 @@ void UWbGame::Tick(float DeltaTime)
 	RefreshView(false);
 	Fx->TickFx(DeltaTime);
 	Trains->Draw(float(FMath::Clamp(TickDebt * 30.0, 0.0, 1.0)));
+	// The dock's subject may be gone (a sold train, a removed station or depot): it closes.
+	if (Panel == EWbPanel::Train && !CoreSim->train(PanelId).id) { ClosePanel(); }
+	else if (Panel == EWbPanel::Depot && !CoreSim->depot_view(PanelId).id) { ClosePanel(); }
+	else if (Panel == EWbPanel::Station && StationName(PanelId) == TEXT("?")) { ClosePanel(); }
+	if (bFollow && Panel == EWbPanel::Train)
+	{
+		FVector P;
+		if (Trains->EnginePos(PanelId, P)) { Rig->Target().Focus.X = P.X; Rig->Target().Focus.Y = P.Y; }
+	}
 }
 
 void UWbGame::Paint(FSlateWindowElementList& Out, int32& Layer, const FGeometry& Geometry)
@@ -493,8 +502,8 @@ bool UWbGame::OnMouse(int32 Kind, int32 Button, const FVector2f& Px, bool bCtrl,
 	if (Screen != EWbScreen::None) { return true; }
 	if (Kind == 1)
 	{
-		if (Button == 0) { ToolsPtr->Press(bCtrl); }
-		else if (Button == 1) { bRightDrag = true; DragFrom = Px; DragMoved = 0.0f; Rig->BeginGrab(Px); }
+		if (Button == 0) { if (ToolsPtr->GetTool() == EWbTool::None) { ClickWorld(); } else { ToolsPtr->Press(bCtrl); } }
+		else if (Button == 1) { bRightDrag = true; DragFrom = Px; DragMoved = 0.0f; Rig->BeginGrab(Px); bFollow = false; }
 		else if (Button == 2) { bMiddleDrag = true; Rig->BeginTurn(Px); }
 		return true;
 	}
@@ -507,6 +516,7 @@ bool UWbGame::OnMouse(int32 Kind, int32 Button, const FVector2f& Px, bool bCtrl,
 			Rig->EndGrab();
 			// A right click without a drag drops a drag in progress.
 			if (DragMoved < 5.0f && ToolsPtr->IsDragging()) { ToolsPtr->Cancel(); }
+			else if (DragMoved < 5.0f && ToolsPtr->GetTool() == EWbTool::Pick) { ToolsPtr->SetTool(EWbTool::None); }
 		}
 		else if (Button == 2) { bMiddleDrag = false; Rig->EndTurn(); }
 		return true;
@@ -525,6 +535,11 @@ bool UWbGame::OnWheel(float Delta, const FVector2f& Px)
 
 bool UWbGame::OnChar(TCHAR Char)
 {
+	if (bRenaming)
+	{
+		if (Char >= 32 && Char != 127 && RenameText.Len() < 32) { RenameText.AppendChar(Char); }
+		return true;
+	}
 	return FeedbackPtr && FeedbackPtr->Char(Char);
 }
 
@@ -535,6 +550,14 @@ bool UWbGame::OnKey(const FKey& Key, bool bDown, bool bCtrl, bool bShift, bool b
 	bShiftHeld = bShift;
 	if (!bDown) { Held.Remove(Key); return false; }
 	if (FeedbackPtr->Key(Key, bShift, bCtrl, bAlt, 0)) { return true; }
+	if (bRenaming)
+	{
+		// The station's name is being typed: the letters arrive as characters (OnChar); keys do nothing else.
+		if (Key == EKeys::Enter) { Action(TEXT("rename_ok")); }
+		else if (Key == EKeys::Escape) { Action(TEXT("rename_cancel")); }
+		else if (Key == EKeys::BackSpace) { RenameText.LeftChopInline(1); }
+		return true;
+	}
 	Held.Add(Key);
 	if (bRepeat) { return true; }
 	if (Key == EKeys::Escape)
@@ -542,6 +565,7 @@ bool UWbGame::OnKey(const FKey& Key, bool bDown, bool bCtrl, bool bShift, bool b
 		if (Screen == EWbScreen::Settings) { SetScreen(ScreenBack); }
 		else if (Screen == EWbScreen::Menu) { if (bInGame) { SetScreen(EWbScreen::None); } }
 		else if (ToolsPtr->IsDragging() || ToolsPtr->GetTool() != EWbTool::None) { ToolsPtr->Cancel(); }
+		else if (Panel != EWbPanel::None) { ClosePanel(); }
 		else { SetScreen(EWbScreen::Menu); }
 		return true;
 	}
@@ -554,7 +578,14 @@ bool UWbGame::OnKey(const FKey& Key, bool bDown, bool bCtrl, bool bShift, bool b
 	if (Key == EKeys::T) { Action(TEXT("tool_track")); }
 	else if (Key == EKeys::B) { Action(TEXT("tool_bridge")); }
 	else if (Key == EKeys::N) { Action(TEXT("tool_tunnel")); }
+	else if (Key == EKeys::Delete && Panel == EWbPanel::Train && SelOrder >= 0) { Action(TEXT("order_del")); }
 	else if (Key == EKeys::X || Key == EKeys::Delete) { Action(TEXT("tool_remove")); }
+	else if (Key == EKeys::P) { Action(TEXT("tool_station")); }
+	else if (Key == EKeys::O) { Action(TEXT("tool_depot")); }
+	else if (Key == EKeys::Z) { Action(TEXT("tool_turn")); }
+	else if (Key == EKeys::L) { Action(TEXT("trains")); }
+	else if (Key == EKeys::Insert && Panel == EWbPanel::Train) { Action(TEXT("order_add")); }
+	else if (Key == EKeys::Enter && Panel == EWbPanel::Train) { Action(TEXT("train_go")); }
 	else if (Key == EKeys::R) { Action(TEXT("tool_raise")); }
 	else if (Key == EKeys::F) { Action(TEXT("tool_lower")); }
 	else if (Key == EKeys::V) { Action(TEXT("tool_train")); }
@@ -567,6 +598,108 @@ bool UWbGame::OnKey(const FKey& Key, bool bDown, bool bCtrl, bool bShift, bool b
 	else if (Key == EKeys::W || Key == EKeys::A || Key == EKeys::S || Key == EKeys::D || Key == EKeys::Up || Key == EKeys::Down || Key == EKeys::Left || Key == EKeys::Right) { return true; }
 	else { return false; }
 	return true;
+}
+
+// ------------------------------------------------------------------------------------------------ 1b: the dock
+
+void UWbGame::OpenPanel(EWbPanel P, uint32 Id)
+{
+	if (P != Panel || Id != PanelId) { SelOrder = -1; bBuyList = false; bRenaming = false; bFollow = false; DepotSel = 0; }
+	if (ToolsPtr->GetTool() == EWbTool::Pick && P != EWbPanel::Train) { ToolsPtr->SetTool(EWbTool::None); }
+	Panel = P;
+	PanelId = Id;
+	if (P == EWbPanel::Depot)
+	{
+		const std::vector<uint32> In = CoreSim->trains_in_depot(Id);
+		if (In.size() > 0 && !DepotSel) { DepotSel = In.back(); }
+	}
+}
+
+void UWbGame::ClosePanel()
+{
+	if (ToolsPtr->GetTool() == EWbTool::Pick) { ToolsPtr->SetTool(EWbTool::None); }
+	Panel = EWbPanel::None;
+	PanelId = 0;
+	SelOrder = -1;
+	bFollow = false;
+	bRenaming = false;
+}
+
+wbg::Result UWbGame::PanelExec(const wbg::Cmd& Cmd)
+{
+	const wbg::Result R = Exec(Cmd);
+	ToolsPtr->LastExec = R;
+	ToolsPtr->bLastExecOk = R.ok;
+	++ToolsPtr->ExecCount;
+	if (!R.ok) { HudPtr->Toast(FString(UTF8_TO_TCHAR(R.text.c_str())), 2.5f); }
+	else if (R.price.vehicles != 0) { HudPtr->Toast(FWbTools::Money(R.price.vehicles), 1.4f); }
+	return R;
+}
+
+void UWbGame::AddOrderPicked(uint32 Station, uint32 Depot)
+{
+	if (Panel != EWbPanel::Train || !PanelId) { return; }
+	wbg::Cmd C;
+	C.kind = wbg::CmdKind::AddOrder;
+	C.id = PanelId;
+	C.index = SelOrder;   // insert before the selected line, else at the end
+	C.flag = Depot != 0;
+	C.target = Depot ? Depot : Station;
+	const wbg::Result R = PanelExec(C);
+	if (R.ok && SelOrder >= 0) { ++SelOrder; }
+}
+
+FString UWbGame::StationName(uint32 Id) const
+{
+	for (const wbg::Station& St : CoreSim->stations()) { if (St.id == Id) { return UTF8_TO_TCHAR(St.name.c_str()); } }
+	return TEXT("?");
+}
+
+FString UWbGame::TrainStatusText(const wbg::TrainInfo& T) const
+{
+	switch (T.status)
+	{
+	case wbg::TrainStatus::Heading: return FString::Printf(TEXT("Heading for %s"), *StationName(T.status_station));
+	case wbg::TrainStatus::Standing: return FString::Printf(TEXT("Standing at %s"), *StationName(T.status_station));
+	case wbg::TrainStatus::Stopped: return TEXT("Stopped");
+	case wbg::TrainStatus::InDepot: return TEXT("In depot");
+	case wbg::TrainStatus::NoWay: return FString::Printf(TEXT("No track leads to %s"), *StationName(T.status_station));
+	case wbg::TrainStatus::HeadingDepot: return TEXT("Heading for the depot");
+	case wbg::TrainStatus::NoWayDepot: return TEXT("No track leads to the depot");
+	default: return TEXT("No orders");
+	}
+}
+
+uint32 UWbGame::TrainAt(const FVector2f& Px) const
+{
+	if (!Rig) { return 0; }
+	uint32 Best = 0;
+	float BestD = 22.0f * HudPtr->GetScale();
+	const double Rail = AWbRail::RailTopUU();
+	for (const wbg::Train& Tr : CoreSim->trains(0.0f))
+	{
+		for (const wbg::Vehicle& V : Tr.vehicles)
+		{
+			if (V.in_depot) { continue; }
+			FVector2f P;
+			if (!Rig->Project(Wb::ToUE(V.x, V.y, V.z) + FVector(0, 0, Rail + 150.0), P)) { continue; }
+			const float D = FVector2f::Distance(P, Px);
+			if (D < BestD) { BestD = D; Best = Tr.id; }
+		}
+	}
+	return Best;
+}
+
+bool UWbGame::ClickWorld()
+{
+	if (const uint32 St = HudPtr->HoveredSign()) { OpenPanel(EWbPanel::Station, St); return true; }
+	if (const uint32 Tr = TrainAt(Pointer)) { OpenPanel(EWbPanel::Train, Tr); return true; }
+	const FWbTools& T = *ToolsPtr;
+	if (!T.bHover) { return false; }
+	const wbg::Tile Ti = CoreSim->tile(T.HoverTile.X, T.HoverTile.Y);
+	if (Ti.depot) { OpenPanel(EWbPanel::Depot, Ti.depot); return true; }
+	if (Ti.station) { OpenPanel(EWbPanel::Station, Ti.station); return true; }
+	return false;
 }
 
 void UWbGame::Action(FName Id)
@@ -584,6 +717,74 @@ void UWbGame::Action(FName Id)
 	else if (S == TEXT("tool_raise")) { Pick(EWbTool::Raise); }
 	else if (S == TEXT("tool_lower")) { Pick(EWbTool::Lower); }
 	else if (S == TEXT("tool_train")) { if (T.IsRemove() && T.GetTool() == EWbTool::Train) { T.SetRemove(false); } else { Pick(EWbTool::Train); } }
+	else if (S == TEXT("tool_station")) { const bool bRem = T.IsRemove(); T.SetTool(T.GetTool() == EWbTool::Station && !bRem ? EWbTool::None : EWbTool::Station); T.SetRemove(bRem && T.GetTool() == EWbTool::Station); }
+	else if (S == TEXT("tool_depot")) { const bool bRem = T.IsRemove(); T.SetTool(T.GetTool() == EWbTool::Depot && !bRem ? EWbTool::None : EWbTool::Depot); T.SetRemove(bRem && T.GetTool() == EWbTool::Depot); }
+	else if (S == TEXT("tool_turn")) { T.Turn(); }
+	else if (S == TEXT("trains")) { if (Panel == EWbPanel::TrainList) { ClosePanel(); } else { OpenPanel(EWbPanel::TrainList, 0); } }
+	else if (S == TEXT("dock_close")) { ClosePanel(); }
+	else if (S.StartsWith(TEXT("open_train_"))) { OpenPanel(EWbPanel::Train, uint32(FCString::Atoi(*S.RightChop(11)))); }
+	else if (S.StartsWith(TEXT("open_station_"))) { OpenPanel(EWbPanel::Station, uint32(FCString::Atoi(*S.RightChop(13)))); }
+	else if (S.StartsWith(TEXT("open_depot_"))) { OpenPanel(EWbPanel::Depot, uint32(FCString::Atoi(*S.RightChop(11)))); }
+	else if (S.StartsWith(TEXT("depot_sel_"))) { DepotSel = uint32(FCString::Atoi(*S.RightChop(10))); }
+	else if (S == TEXT("depot_new")) { bBuyList = !bBuyList; }
+	else if (S.StartsWith(TEXT("buy_")))
+	{
+		wbg::Cmd C; C.kind = wbg::CmdKind::BuyVehicle; C.id = PanelId; C.target = uint32(FCString::Atoi(*S.RightChop(4)));
+		const wbg::Result R = PanelExec(C);
+		if (R.ok && R.train) { DepotSel = R.train; }
+	}
+	else if (S == TEXT("depot_go") || S == TEXT("train_go"))
+	{
+		const uint32 Id = S == TEXT("depot_go") ? DepotSel : PanelId;
+		wbg::Cmd C; C.kind = wbg::CmdKind::StartStopTrain; C.id = Id; C.flag = !CoreSim->train(Id).stopped;
+		PanelExec(C);
+	}
+	else if (S == TEXT("depot_sell") || S == TEXT("depot_sell_last"))
+	{
+		wbg::Cmd C; C.kind = wbg::CmdKind::SellVehicle; C.id = DepotSel; C.flag = S == TEXT("depot_sell_last");
+		const wbg::Result R = PanelExec(C);
+		if (R.ok && !CoreSim->train(DepotSel).id) { DepotSel = 0; }
+	}
+	else if (S == TEXT("depot_clone") || S == TEXT("train_clone"))
+	{
+		wbg::Cmd C; C.kind = wbg::CmdKind::CloneTrain; C.id = S == TEXT("depot_clone") ? DepotSel : PanelId; C.target = 0;
+		const wbg::Result R = PanelExec(C);
+		if (R.ok && R.train && S == TEXT("depot_clone")) { DepotSel = R.train; }
+		else if (R.ok && R.train) { HudPtr->Toast(FString::Printf(TEXT("Train %u is in the depot"), R.train), 2.0f); }
+	}
+	else if (S == TEXT("depot_open")) { if (DepotSel) { OpenPanel(EWbPanel::Train, DepotSel); } }
+	else if (S == TEXT("train_turn")) { wbg::Cmd C; C.kind = wbg::CmdKind::TurnRound; C.id = PanelId; PanelExec(C); }
+	else if (S == TEXT("train_depot")) { wbg::Cmd C; C.kind = wbg::CmdKind::SendToDepot; C.id = PanelId; PanelExec(C); }
+	else if (S == TEXT("train_follow")) { bFollow = !bFollow; }
+	else if (S == TEXT("order_add")) { if (Panel == EWbPanel::Train) { T.SetTool(T.GetTool() == EWbTool::Pick ? EWbTool::None : EWbTool::Pick); } }
+	else if (S == TEXT("order_del"))
+	{
+		const int32 N = int32(CoreSim->orders(PanelId).size());
+		if (N > 0)
+		{
+			wbg::Cmd C; C.kind = wbg::CmdKind::RemoveOrder; C.id = PanelId; C.index = SelOrder >= 0 && SelOrder < N ? SelOrder : N - 1;
+			if (PanelExec(C).ok) { SelOrder = FMath::Min(SelOrder, N - 2); }
+		}
+	}
+	else if (S == TEXT("order_skip")) { wbg::Cmd C; C.kind = wbg::CmdKind::SkipOrder; C.id = PanelId; C.index = -1; PanelExec(C); }
+	else if (S == TEXT("order_nonstop"))
+	{
+		const std::vector<wbg::Order> O = CoreSim->orders(PanelId);
+		if (SelOrder >= 0 && SelOrder < int32(O.size()))
+		{
+			wbg::Cmd C; C.kind = wbg::CmdKind::SetOrderNonStop; C.id = PanelId; C.index = SelOrder; C.flag = !O[SelOrder].non_stop;
+			PanelExec(C);
+		}
+		else { HudPtr->Toast(TEXT("Pick an order line first."), 1.8f); }
+	}
+	else if (S.StartsWith(TEXT("order_sel_"))) { const int32 I = FCString::Atoi(*S.RightChop(10)); SelOrder = SelOrder == I ? -1 : I; }
+	else if (S == TEXT("station_rename")) { bRenaming = true; RenameText = StationName(PanelId); if (Root.IsValid()) { FSlateApplication::Get().SetKeyboardFocus(Root); } }
+	else if (S == TEXT("rename_ok"))
+	{
+		wbg::Cmd C; C.kind = wbg::CmdKind::RenameStation; C.id = PanelId; C.text = TCHAR_TO_UTF8(*RenameText.TrimStartAndEnd());
+		if (PanelExec(C).ok) { bRenaming = false; }
+	}
+	else if (S == TEXT("rename_cancel")) { bRenaming = false; }
 	else if (S == TEXT("undo")) { Undo(); }
 	else if (S == TEXT("redo")) { Redo(); }
 	else if (S == TEXT("speed_0")) { SetSpeed(0); }

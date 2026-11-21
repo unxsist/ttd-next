@@ -31,6 +31,43 @@ namespace wbg
 			return o;
 		}
 
+		DepotView CopyDepot(const wb::Depot& d)
+		{
+			DepotView o;
+			o.id = d.id; o.x = d.tile.x; o.y = d.tile.y; o.exit = u8(d.exit);
+			return o;
+		}
+
+		PlatformView CopyPlatform(const wb::present::PlatformView& p)
+		{
+			PlatformView o;
+			o.x = p.tile.x; o.y = p.tile.y; o.station = p.station; o.axis = u8(p.axis); o.z = p.z; o.foundation = p.foundation;
+			o.end_back = p.end_back; o.end_front = p.end_front; o.side_lo = p.side_lo; o.side_hi = p.side_hi;
+			o.row = p.row; o.rows = p.rows; o.pos = p.pos; o.length = p.length;
+			return o;
+		}
+
+		StationView CopyStation(const wb::present::StationView& v)
+		{
+			StationView o;
+			o.id = v.id; o.name = v.name; o.lo_x = v.lo.x; o.lo_y = v.lo.y; o.hi_x = v.hi.x; o.hi_y = v.hi.y;
+			o.sign_x = v.sign_x; o.sign_y = v.sign_y; o.sign_z = v.sign_z;
+			for (const wb::present::PlatformView& p : v.tiles) { o.tiles.push_back(CopyPlatform(p)); }
+			return o;
+		}
+
+		TrainInfo CopyTrain(const wb::TrainInfo& t)
+		{
+			TrainInfo o;
+			o.id = t.id;
+			for (wb::VehicleKind k : t.vehicles) { o.vehicles.push_back(VehicleKind(u8(k))); }
+			o.has_engine = t.has_engine; o.stopped = t.stopped; o.standing = t.standing; o.lost = t.lost;
+			o.depot = t.depot; o.depot_moving = t.depot_moving; o.current_order = t.current_order; o.order_count = t.order_count;
+			o.stops = t.stops; o.top_speed_kmh = t.top_speed_kmh; o.power_kw = t.power_kw; o.weight_t = t.weight_t; o.value = t.value;
+			o.status = TrainStatus(u8(t.status.key)); o.status_station = t.status.station; o.status_depot = t.status.depot;
+			return o;
+		}
+
 		Result Copy(const wb::Outcome& c)
 		{
 			Result r;
@@ -55,6 +92,15 @@ namespace wbg
 			for (const wb::Tunnel& t : c.tunnels_removed) { r.tunnels_removed.push_back(Copy(t)); }
 			r.trains_added = c.trains_added;
 			r.trains_removed = c.trains_removed;
+			r.price.station = c.price.station; r.price.depot = c.price.depot; r.price.vehicles = c.price.vehicles;
+			for (const wb::PieceAt& p : c.platforms_added) { r.platforms_added.push_back(PieceRef{ p.tile.x, p.tile.y, u8(p.piece), 0 }); }
+			for (const wb::PieceAt& p : c.platforms_removed) { r.platforms_removed.push_back(PieceRef{ p.tile.x, p.tile.y, u8(p.piece), 0 }); }
+			for (const wb::Depot& d : c.depots_added) { r.depots_added.push_back(CopyDepot(d)); }
+			for (const wb::Depot& d : c.depots_removed) { r.depots_removed.push_back(CopyDepot(d)); }
+			for (const wb::Station& st : c.stations_added) { r.stations_added.push_back(Station{ st.id, st.name }); }
+			for (const wb::Station& st : c.stations_removed) { r.stations_removed.push_back(Station{ st.id, st.name }); }
+			r.station = c.station;
+			r.train = c.train;
 			return r;
 		}
 
@@ -79,6 +125,21 @@ namespace wbg
 			case CmdKind::RemoveTunnel: return wb::RemoveTunnel{ T(c.x, c.y) };
 			case CmdKind::PlaceTrain: return wb::PlaceTrain{ T(c.x, c.y), wb::Piece(c.piece), c.reverse };
 			case CmdKind::RemoveTrain: return wb::RemoveTrain{ c.id };
+			case CmdKind::BuildStation: return wb::BuildStation{ T(c.x, c.y), T(c.x1, c.y1), wb::Axis(c.dir & 1) };
+			case CmdKind::RemoveStation: return wb::RemoveStation{ T(c.x, c.y), T(c.x1, c.y1) };
+			case CmdKind::BuildDepot: return wb::BuildDepot{ T(c.x, c.y), wb::Edge(c.dir & 3) };
+			case CmdKind::RemoveDepot: return wb::RemoveDepot{ T(c.x, c.y) };
+			case CmdKind::RenameStation: return wb::RenameStation{ c.id, c.text };
+			case CmdKind::BuyVehicle: return wb::BuyVehicle{ c.id, wb::VehicleKind(u8(c.target)) };
+			case CmdKind::SellVehicle: return wb::SellVehicle{ c.id, c.flag };
+			case CmdKind::CloneTrain: return wb::CloneTrain{ c.id, c.target };
+			case CmdKind::StartStopTrain: return wb::StartStopTrain{ c.id, c.flag };
+			case CmdKind::TurnRound: return wb::TurnRound{ c.id };
+			case CmdKind::SendToDepot: return wb::SendToDepot{ c.id };
+			case CmdKind::AddOrder: return wb::AddOrder{ c.id, c.index, c.flag ? wb::OrderKind::Depot : wb::OrderKind::Station, c.target };
+			case CmdKind::RemoveOrder: return wb::RemoveOrder{ c.id, c.index };
+			case CmdKind::SkipOrder: return wb::SkipOrder{ c.id, c.index };
+			case CmdKind::SetOrderNonStop: return wb::SetOrderNonStop{ c.id, c.index, c.flag };
 			}
 			return wb::Undo{};
 		}
@@ -119,6 +180,8 @@ namespace wbg
 		o.foundation = t.foundation;
 		o.under_bridge = t.bridge_over[0] != 0 || t.bridge_over[1] != 0;
 		o.structure = t.structure;
+		o.station = t.kind == wb::TileKind::Station ? t.structure : 0;
+		o.depot = t.kind == wb::TileKind::Depot ? t.structure : 0;
 		return o;
 	}
 
@@ -220,7 +283,8 @@ namespace wbg
 			t.id = v.id;
 			t.speed_tiles_per_s = v.speed_tiles_per_s;
 			if (!v.line.empty()) { t.head_x = v.line.back().tile.x; t.head_y = v.line.back().tile.y; }
-			for (const wb::present::VehiclePose& p : v.vehicles) { t.vehicles.push_back(Vehicle{ VehicleKind(u8(p.kind)), p.x, p.y, p.z, p.yaw_deg, p.pitch_deg }); }
+			t.depot = v.depot;
+			for (const wb::present::VehiclePose& p : v.vehicles) { t.vehicles.push_back(Vehicle{ VehicleKind(u8(p.kind)), p.x, p.y, p.z, p.yaw_deg, p.pitch_deg, p.in_depot, p.travelled }); }
 			o.push_back(std::move(t));
 		}
 		return o;
@@ -236,6 +300,82 @@ namespace wbg
 		impl->sim.exec(wb::SetSettings{ s });
 	}
 	bool Core::allow_90() const { return impl->sim.settings().allow_90; }
+
+	// ---- 1b ----
+	std::vector<Station> Core::stations() const
+	{
+		std::vector<Station> o;
+		for (const wb::Station& st : impl->sim.stations()) { if (st.id != 0) { o.push_back(Station{ st.id, st.name }); } }
+		return o;
+	}
+	StationView Core::station_view(u32 id) const
+	{
+		if (!impl->sim.station(id)) { return StationView(); }
+		return CopyStation(wb::present::station_view(impl->sim, id));
+	}
+	std::vector<StationView> Core::station_views() const
+	{
+		std::vector<StationView> o;
+		for (const wb::present::StationView& v : wb::present::station_views(impl->sim)) { o.push_back(CopyStation(v)); }
+		return o;
+	}
+	u32 Core::station_at(i32 x, i32 y) const { return impl->sim.in_map(T(x, y)) ? impl->sim.station_at(T(x, y)) : 0; }
+	PlatformView Core::platform(i32 x, i32 y) const
+	{
+		if (!impl->sim.in_map(T(x, y)) || impl->sim.station_at(T(x, y)) == 0) { return PlatformView(); }
+		return CopyPlatform(wb::present::platform_view(impl->sim, T(x, y)));
+	}
+	std::vector<DepotView> Core::depots() const
+	{
+		std::vector<DepotView> o;
+		for (const wb::Depot& d : impl->sim.depots()) { if (d.id != 0) { o.push_back(depot_view(d.id)); } }
+		return o;
+	}
+	DepotView Core::depot_view(u32 id) const
+	{
+		const wb::Depot* d = impl->sim.depot(id);
+		if (!d) { return DepotView(); }
+		const wb::present::DepotView v = wb::present::depot_view(impl->sim, *d);
+		DepotView o;
+		o.id = v.id; o.x = v.tile.x; o.y = v.tile.y; o.exit = u8(v.exit); o.yaw_deg = v.yaw_deg; o.z = v.z; o.foundation = v.foundation; o.trains_inside = v.trains_inside;
+		return o;
+	}
+	u32 Core::depot_at(i32 x, i32 y) const { return impl->sim.in_map(T(x, y)) ? impl->sim.depot_at(T(x, y)) : 0; }
+	std::vector<u32> Core::trains_in_depot(u32 depot) const { return impl->sim.trains_in_depot(depot); }
+	std::vector<TrainInfo> Core::train_infos() const
+	{
+		std::vector<TrainInfo> o;
+		for (const wb::TrainInfo& t : impl->sim.trains()) { o.push_back(CopyTrain(t)); }
+		return o;
+	}
+	TrainInfo Core::train(u32 id) const { return CopyTrain(impl->sim.train(id)); }
+	std::vector<Order> Core::orders(u32 train) const
+	{
+		std::vector<Order> o;
+		for (const wb::Order& x : impl->sim.orders(train)) { o.push_back(Order{ OrderKind(u8(x.kind)), x.target, x.non_stop }); }
+		return o;
+	}
+	std::vector<u32> Core::trains_calling_at(u32 station) const { return impl->sim.trains_calling_at(station); }
+	const std::vector<VehicleModel>& Core::vehicle_models()
+	{
+		static std::vector<VehicleModel> List;
+		if (List.empty())
+		{
+			for (const wb::VehicleModel& m : wb::vehicle_models())
+			{
+				List.push_back(VehicleModel{ VehicleKind(u8(m.kind)), m.key, m.name, m.engine, m.price, m.top_speed_kmh, m.power_kw, m.weight_t });
+			}
+		}
+		return List;
+	}
+	void Core::set_stop_only_where_ordered(bool on)
+	{
+		wb::Settings s = impl->sim.settings();
+		if (s.stop_only_where_ordered == on) { return; }
+		s.stop_only_where_ordered = on;
+		impl->sim.exec(wb::SetSettings{ s });
+	}
+	bool Core::stop_only_where_ordered() const { return impl->sim.settings().stop_only_where_ordered; }
 
 	std::string Core::describe(i32 x, i32 y) const
 	{

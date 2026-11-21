@@ -332,8 +332,33 @@ void AWbRail::ShowPreview(const wbg::Core& Real, const wbg::Core& Ghost, const w
 			}
 		}
 	}
-	// What it removes, and what cannot be built, in red.
 	for (const wbg::PieceRef& P : R.pieces_removed) { Removed.FindOrAdd(FIntPoint(P.x, P.y)) |= uint8(1 << P.piece); }
+	// 1b: platforms and depots it would build (with their tiles' track), from the state it would make.
+	for (const wbg::PieceRef& P : R.platforms_added)
+	{
+		TArray<FWbPart> Parts;
+		AddTileDraw(Ghost, P.x, P.y, uint8(~Added.FindRef(FIntPoint(P.x, P.y))), Parts);
+		for (const FWbPart& Pt : Parts) { G.FindOrAdd(Pt.Mesh).Add(Pt.Xf); }
+	}
+	for (const wbg::DepotView& Dv : R.depots_added)
+	{
+		TArray<FWbPart> Parts;
+		AddTileDraw(Ghost, Dv.x, Dv.y, uint8(~Added.FindRef(FIntPoint(Dv.x, Dv.y))), Parts);
+		for (const FWbPart& Pt : Parts) { G.FindOrAdd(Pt.Mesh).Add(Pt.Xf); }
+	}
+	for (const wbg::PieceRef& P : R.platforms_removed)
+	{
+		TArray<FWbPart> Parts;
+		AddTileDraw(Real, P.x, P.y, uint8(~Removed.FindRef(FIntPoint(P.x, P.y))), Parts);
+		for (const FWbPart& Pt : Parts) { Red.FindOrAdd(Pt.Mesh).Add(Pt.Xf); }
+	}
+	for (const wbg::DepotView& Dv : R.depots_removed)
+	{
+		TArray<FWbPart> Parts;
+		AddTileDraw(Real, Dv.x, Dv.y, uint8(~Removed.FindRef(FIntPoint(Dv.x, Dv.y))), Parts);
+		for (const FWbPart& Pt : Parts) { Red.FindOrAdd(Pt.Mesh).Add(Pt.Xf); }
+	}
+	// What it removes, and what cannot be built, in red.
 	for (const auto& KV : Removed) { AddTileParts(Real, KV.Key.X, KV.Key.Y, KV.Value, Red); }
 	for (const wbg::Bridge& B : R.bridges_removed) { AddBridge(Real, Real.bridge_view(B.id), Red); }
 	for (const wbg::Tunnel& T : R.tunnels_removed) { AddTunnel(Real.tunnel_view(T.id), Red); }

@@ -1,0 +1,33 @@
+# The deterministic core of the game (namespace wb): a static library, its tests (wb_tests) and the headless tool
+# (wb_headless). No engine code. Built on the build PC with MSVC (tools/buildpc/core-ctest.sh, tools/buildpc/core-run.sh).
+cmake_minimum_required(VERSION 3.20)
+project(wb_core CXX)
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+
+if(MSVC)
+  # Unreal compiles with shadowing as an error: the core must too. No exceptions or RTTI are needed.
+  set(WB_WARNINGS /W4 /permissive- /utf-8 /we4456 /we4457 /we4458 /we4459 /wd4244 /wd4267 /wd4146 /bigobj)
+else()
+  set(WB_WARNINGS -Wall -Wextra -Wshadow -Wno-sign-compare)
+endif()
+
+file(GLOB WB_CORE_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/src/*.cpp)
+add_library(wb_core STATIC ${WB_CORE_SOURCES})
+target_include_directories(wb_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+target_compile_options(wb_core PRIVATE ${WB_WARNINGS})
+
+file(GLOB WB_TEST_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/tests/*.cpp)
+add_executable(wb_tests ${WB_TEST_SOURCES})
+target_link_libraries(wb_tests PRIVATE wb_core)
+target_include_directories(wb_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+target_compile_options(wb_tests PRIVATE ${WB_WARNINGS})
+
+add_executable(wb_headless ${CMAKE_CURRENT_SOURCE_DIR}/tools/wb_headless.cpp)
+target_link_libraries(wb_headless PRIVATE wb_core)
+target_include_directories(wb_headless PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+target_compile_options(wb_headless PRIVATE ${WB_WARNINGS})
+
+enable_testing()
+add_test(NAME wb_tests COMMAND wb_tests)

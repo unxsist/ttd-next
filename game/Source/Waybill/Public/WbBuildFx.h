@@ -104,5 +104,6 @@ private:
 	bool bNextReverse = false;
 	int32 Started = 0;
 	// tune (read once)
+	float DustSize = 1.3f, DustAlpha = 0.95f, DustZoom = 1.0f;   // the dust puff (anim.dust_size, anim.dust_alpha); its zoom factor per frame
 	float DropCm = 140, Overshoot = 1.25f, SettleS = 0.12f, HeavyS = 0.17f, RemoveS = 0.15f, StepS = 0.025f, RippleS = 0.23f, EaseS = 0.12f;
 };

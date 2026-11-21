@@ -396,7 +396,7 @@ void AWbRail::HideTrees(const TSet<FIntPoint>& Tiles)
 			UInstancedStaticMeshComponent* C = *It;
 			if (!IsValid(C) || C->GetWorld() != GetWorld() || C->GetOwner() == this || !C->GetStaticMesh()) { continue; }
 			const FString N = C->GetStaticMesh()->GetName();
-			if (!N.Contains(TEXT("tree_")) && !N.Contains(TEXT("bush"))) { continue; }
+			if (!N.Contains(TEXT("tree")) && !N.Contains(TEXT("bush"))) { continue; }
 			if (!C->Bounds.GetBox().Intersect(Box)) { continue; }
 			for (int32 i = 0; i < C->GetInstanceCount(); ++i)
 			{

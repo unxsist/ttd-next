@@ -536,7 +536,8 @@ bool UWbGame::OnWheel(float Delta, const FVector2f& Px)
 {
 	if (!bStarted || FeedbackPtr->IsOpen()) { return true; }
 	Pointer = Px;
-	if (Screen != EWbScreen::None || HudPtr->WantsPointer(Px)) { return true; }
+	if (Screen != EWbScreen::None) { return true; }
+	if (HudPtr->WantsPointer(Px)) { HudPtr->Wheel(Delta); return true; }
 	Rig->ZoomAt(Delta, Px);
 	return true;
 }
@@ -635,12 +636,22 @@ void UWbGame::ClosePanel()
 
 wbg::Result UWbGame::PanelExec(const wbg::Cmd& Cmd)
 {
+	// The depot a purchase or sale happens in (a sold train is gone afterwards, so look first).
+	uint32 Depot = Cmd.kind == wbg::CmdKind::BuyVehicle ? Cmd.id : Cmd.kind == wbg::CmdKind::SellVehicle ? CoreSim->train(Cmd.id).depot : 0;
 	const wbg::Result R = Exec(Cmd);
 	ToolsPtr->LastExec = R;
 	ToolsPtr->bLastExecOk = R.ok;
 	++ToolsPtr->ExecCount;
+	if (R.ok && Cmd.kind == wbg::CmdKind::CloneTrain && R.train) { Depot = CoreSim->train(R.train).depot; }
 	if (!R.ok) { HudPtr->Toast(FString(UTF8_TO_TCHAR(R.text.c_str())), 2.5f); }
-	else if (R.price.vehicles != 0) { HudPtr->Toast(FWbTools::Money(R.price.vehicles), 1.4f); }
+	else if (R.price.vehicles != 0)
+	{
+		// The price rises from the depot as a build's does from the pointer; a sale's money comes back with a +.
+		const FString Text = R.price.vehicles < 0 ? TEXT("+") + FWbTools::Money(-R.price.vehicles) : FWbTools::Money(R.price.vehicles);
+		const wbg::DepotView Dv = Depot ? CoreSim->depot_view(Depot) : wbg::DepotView();
+		if (Dv.id) { HudPtr->AddFloat(Text, Wb::ToUE(Dv.x + 0.5, Dv.y + 0.5, Dv.z) + FVector(0.0, 0.0, 750.0)); }
+		else { HudPtr->Toast(Text, 1.4f); }
+	}
 	return R;
 }
 

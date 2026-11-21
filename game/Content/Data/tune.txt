@@ -72,5 +72,7 @@ anim.ripple_s = 0.23
 anim.land_s = 0.12
 anim.undo_speed = 1.8
 anim.dust_tint = 0.62 0.55 0.44
+anim.dust_size = 1.3
+anim.dust_alpha = 0.95
 anim.leaf_tint = 0.20 0.34 0.10
 anim.crumb_tint = 0.30 0.22 0.14

@@ -1,0 +1,349 @@
+# r1b wire: the real station kit, depots and vehicles in the game (the notes of step 1b-assets), the stills of the wire
+# helper's hand-back. Sites on seed 1 checked headless in tools/game/scripts/wire_sites_headless.txt.
+#   tools/game/run.sh wire tools/game/scripts/wire_1b.txt --res 3440x1440
+seed 1
+play
+speed 0
+cam 49 27 -30 30
+wait 40
+jshot w00_site
+
+# A: a 3 x 5 along W-E over a wood: the ghost (trees make way), then the ripple
+cam 46.5 23.5 -30 16
+wait 10
+jshot w01_wood_before
+tool station
+animstep 0.0001
+xmouse tile:44.5,22.5
+xpress
+xmouse tile:46.5,23.5
+wait 2
+xmouse tile:48.5,24.5
+wait 6
+jshot w01_ghost_3x5
+xrelease
+expect exec_ok
+animstep 0.03
+jshot w02_ripple_a
+jshot w02_ripple_b
+jshot w02_ripple_c
+jshot w02_ripple_d
+animstep 0
+waitsec 1
+cam 49 27 -30 30
+wait 10
+# B: a 1 x 1
+xmouse tile:51.5,23.5
+xclick
+expect exec_ok
+# C: a 2 x 4 along S-N
+xkey Z
+xdrag tile:54.5,21.5 tile:55.5,24.5 20
+expect exec_ok
+xkey Z
+# D: a 1 x 3 on a slope across the track (a foundation)
+tool raise
+xdrag tile:44,28 tile:47,28 20
+expect exec_ok
+tool station
+xdrag tile:44.5,27.5 tile:46.5,27.5 20
+expect exec_ok
+# E: two rows at different heights (the upper one on a foundation)
+tool raise
+xdrag tile:50,28 tile:55,28 20
+expect exec_ok
+tool station
+xdrag tile:50.5,26.5 tile:54.5,27.5 20
+expect exec_ok
+# track between A and B
+tool track
+xdrag tile:49.5,23.5 tile:50.5,23.5 10
+# the line with two small stations and the depots facing S and N
+tool station
+xdrag tile:39.5,31.5 tile:40.5,31.5 10
+xdrag tile:54.5,31.5 tile:55.5,31.5 10
+tool track
+xdrag tile:41.5,31.5 tile:53.5,31.5 20
+tool depot
+xmouse tile:45.5,32.2
+wait 4
+jshot w03_ghost_depot
+xclick
+expect exec_ok
+xmouse tile:49.5,30.8
+wait 3
+cam 47.5 31.5 -30 14
+wait 6
+jshot w03_ghost_depot_n
+cam 49 27 -30 30
+wait 6
+xmouse tile:49.5,30.8
+wait 3
+xclick
+expect exec_ok
+# a S-N line with depots facing E and W
+tool track
+xdrag tile:57.5,28.5 tile:57.5,36.5 20
+tool depot
+xmouse tile:56.8,33.5
+wait 3
+xclick
+expect exec_ok
+xmouse tile:58.2,31.5
+wait 3
+xclick
+expect exec_ok
+tool none
+expect stations 7
+expect depots 4
+waitsec 1
+
+# the stills of what was built
+cam 49 27 -30 30
+wait 10
+jshot w10_all
+cam 46.5 23.5 -30 14
+wait 6
+jshot w11_3x5
+cam 46.5 23.5 150 14
+wait 6
+jshot w12_3x5_back
+cam 46.5 23.5 -30 7
+wait 6
+jshot w13_3x5_close
+cam 51.5 23.5 -30 12
+wait 6
+jshot w14_1x1
+cam 55 23 -30 12
+wait 6
+jshot w15_sn
+cam 55 23 60 12
+wait 6
+jshot w16_sn_turned
+cam 45.5 27.5 -30 12
+wait 6
+jshot w17_slope
+cam 52.5 27 -30 12
+wait 6
+jshot w18_two_heights
+cam 52.5 27 150 12
+wait 6
+jshot w19_two_heights_back
+cam 47.5 31.5 -30 12
+wait 6
+jshot w20_depots_s_n
+cam 57.5 32.5 -30 12
+wait 6
+jshot w21_depots_e_w
+cam 57.5 32.5 150 12
+wait 6
+jshot w22_depots_e_w_back
+
+# trains: a tank engine and a tender engine, each with a coach, an open wagon and a covered van
+cmd buy 1 0
+cmd buy 1 2
+cmd buy 1 1
+cmd buy 1 4
+cmd buy 1 3
+cmd buy 1 2
+cmd buy 1 1
+cmd buy 1 4
+cmd order 1 station 6
+cmd order 1 depot 1
+cmd order 1 station 7
+cmd order 2 station 7
+cmd order 2 station 6
+expect trains 2
+speed 1
+cam 45.5 32 -30 10
+wait 6
+cmd start 1
+jshot w30_out_00
+waitsec 1.5
+jshot w30_out_01
+waitsec 1.5
+jshot w30_out_02
+waitsec 1.5
+jshot w30_out_03
+waitsec 1.5
+jshot w30_out_04
+waitsec 1.5
+jshot w30_out_05
+waitsec 1.5
+jshot w30_out_06
+waitsec 1.5
+jshot w30_out_07
+until status 1 train_standing 90
+cmd start 2
+cam 39.5 31.5 -30 9
+wait 6
+jshot w31_tank_standing
+cam 39.6 31.5 60 4
+wait 6
+jshot w32_tank_close
+# into the shed: the depot order
+cam 45.5 32 -30 10
+waitsec 3
+jshot w33_in_00
+waitsec 1.5
+jshot w33_in_01
+waitsec 1.5
+jshot w33_in_02
+waitsec 1.5
+jshot w33_in_03
+waitsec 1.5
+jshot w33_in_04
+waitsec 1.5
+jshot w33_in_05
+waitsec 1.5
+jshot w33_in_06
+waitsec 1.5
+jshot w33_in_07
+waitsec 1.5
+jshot w33_in_08
+waitsec 1.5
+jshot w33_in_09
+# the tender engine standing, then running (wheels and rods)
+until status 2 train_standing 120
+cam 54.5 31.5 -30 9
+wait 6
+jshot w34_tender_standing
+cam 54.9 31.5 60 4
+wait 6
+jshot w35_tender_close
+until status 2 train_heading 30
+waitsec 2.5
+cam 53.2 31.5 -20 4
+wait 2
+jshot w36_tender_run_a
+wait 3
+jshot w36_tender_run_b
+wait 3
+jshot w36_tender_run_c
+expect stand_ins_max 0
+
+# job 2: the dust of a drag at the default zoom (40 tiles across)
+cam 47 36 -30 40
+wait 10
+tool track
+animstep 0.0001
+xmouse tile:40.5,35.5
+xpress
+xmouse tile:47.5,35.5
+wait 2
+xmouse tile:54.5,35.5
+wait 3
+xrelease
+animstep 0.03
+jshot w40_dust_a
+jshot w40_dust_b
+jshot w40_dust_c
+jshot w40_dust_d
+jshot w40_dust_e
+animstep 0
+tool none
+waitsec 1
+
+# the panels in Dutch: a purchase and a sale rise as prices from the depot; the two button rows line up
+screen settings
+wait 5
+xmouse ui:set_lang_nl
+waitsec 0.5
+xclick
+screen none
+cam 45.5 32 -30 16
+wait 8
+open depot 1
+wait 4
+xmouse ui:depot_new
+xclick
+wait 4
+xmouse ui:buy_0
+xclick
+wait 2
+xmouse ui:buy_4
+xclick
+wait 8
+jshot w41_nl_depot_buy
+waitsec 1.5
+xmouse ui:depot_sell_last
+xclick
+wait 8
+jshot w42_nl_depot_sell
+xmouse ui:depot_new
+xclick
+xmouse tile:44,36
+wait 10
+jshot w42_nl_depot_rows
+# the train list scrolls
+cmd buy 3 0
+cmd buy 3 3
+cmd buy 3 0
+cmd buy 3 3
+cmd buy 3 0
+cmd buy 3 3
+cmd buy 3 0
+cmd buy 3 3
+cmd buy 3 0
+cmd buy 3 3
+cmd buy 3 0
+cmd buy 3 3
+cmd buy 3 0
+cmd buy 3 3
+cmd buy 3 0
+cmd buy 3 3
+cmd buy 3 0
+cmd buy 3 3
+cmd buy 3 0
+cmd buy 3 3
+cmd buy 3 0
+cmd buy 3 3
+cmd buy 3 0
+cmd buy 3 3
+cmd buy 3 0
+cmd buy 3 3
+cmd buy 3 0
+cmd buy 3 3
+cmd buy 3 0
+cmd buy 3 3
+cmd buy 3 0
+cmd buy 3 3
+cmd buy 3 0
+cmd buy 3 3
+cmd buy 3 0
+cmd buy 3 3
+cmd buy 3 0
+cmd buy 3 3
+cmd buy 3 0
+cmd buy 3 3
+open list 0
+wait 6
+jshot w43_nl_list_top
+xmouse ui:open_train_4
+xwheel -1
+xwheel -1
+xwheel -1
+xwheel -1
+xwheel -1
+wait 4
+jshot w44_nl_list_scrolled
+xwheel -1
+xwheel -1
+xwheel -1
+xwheel -1
+xwheel -1
+xwheel -1
+xwheel -1
+xwheel -1
+xwheel -1
+xwheel -1
+wait 4
+jshot w45_nl_list_end
+close
+screen settings
+wait 5
+xmouse ui:set_lang_en
+waitsec 0.5
+xclick
+screen none
+quit

@@ -1,0 +1,29 @@
+{
+ "id": "st_mid_shelter_l",
+ "glb": "tiles/st_mid_shelter_l.glb",
+ "tris": 592,
+ "bounds_m": {
+  "min": [
+   0.3,
+   4.625,
+   0.95
+  ],
+  "max": [
+   3.7,
+   6.9035,
+   3.8897
+  ]
+ },
+ "slots": [
+  "st_paint_green",
+  "st_window",
+  "st_paint_cream",
+  "st_canopy_roof",
+  "st_wood",
+  "st_iron"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "the tile's centre on the track formation; +X along the station; authored for the front half (x 0..8)",
+ "platform_top_m": 0.95,
+ "face_from_centre_m": 1.75
+}

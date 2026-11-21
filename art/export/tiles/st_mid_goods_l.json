@@ -1,0 +1,27 @@
+{
+ "id": "st_mid_goods_l",
+ "glb": "tiles/st_mid_goods_l.glb",
+ "tris": 1596,
+ "bounds_m": {
+  "min": [
+   0.44,
+   4.08,
+   0.95
+  ],
+  "max": [
+   3.5,
+   6.6,
+   2.05
+  ]
+ },
+ "slots": [
+  "st_wood",
+  "st_iron",
+  "st_dressing",
+  "st_poster"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "the tile's centre on the track formation; +X along the station; authored for the front half (x 0..8)",
+ "platform_top_m": 0.95,
+ "face_from_centre_m": 1.75
+}

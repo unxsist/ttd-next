@@ -1,7 +1,7 @@
 {
  "id": "veh_covered_van",
  "glb": "tiles/veh_covered_van.glb",
- "tris": 2992,
+ "tris": 4108,
  "bounds_m": {
   "min": [
    -4.0,
@@ -11,7 +11,7 @@
   "max": [
    4.0,
    1.35,
-   3.36
+   3.4275
   ]
  },
  "slots": [

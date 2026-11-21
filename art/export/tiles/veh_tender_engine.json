@@ -1,7 +1,7 @@
 {
  "id": "veh_tender_engine",
  "glb": "tiles/veh_tender_engine.glb",
- "tris": 4706,
+ "tris": 4754,
  "bounds_m": {
   "min": [
    -4.0,

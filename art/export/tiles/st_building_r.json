@@ -1,11 +1,11 @@
 {
  "id": "st_building_r",
  "glb": "tiles/st_building_r.glb",
- "tris": 8036,
+ "tris": 8952,
  "bounds_m": {
   "min": [
    -7.045,
-   -7.895,
+   -7.96,
    0.9473
   ],
   "max": [
@@ -29,7 +29,10 @@
   "st_terracotta",
   "st_canopy_roof",
   "st_lamp_glass",
-  "st_wood"
+  "st_wood",
+  "st_poster",
+  "st_hedge",
+  "st_flower"
  ],
  "axes": "Blender: metres, +X along, +Y left, +Z up",
  "origin": "the tile's centre on the track formation; +X along the station; authored for the front half (x 0..8)",

@@ -1,7 +1,7 @@
 {
  "id": "veh_wagon_coal",
  "glb": "tiles/veh_wagon_coal.glb",
- "tris": 2044,
+ "tris": 2332,
  "bounds_m": {
   "min": [
    -4.0,
@@ -11,7 +11,7 @@
   "max": [
    4.0,
    1.235,
-   2.4115
+   2.5318
   ]
  },
  "slots": [

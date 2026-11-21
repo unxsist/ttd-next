@@ -1,0 +1,1069 @@
+"""The station kit and the depot of step 1b (the notes of step 1b-assets): platform halves and ends, fences, canopies,
+lamps, benches, nameboards, the station building and the engine shed, around 1900.
+
+Pivots (the contract): every platform part at the tile's centre on the track formation, +X along the station, authored
+for the FRONT half of the tile (x 0..8 m); `_l` parts on the left (+Y), `_r` the mirror. The back half of a tile is the
+same parts turned 180 degrees with left and right swapped. The depot: the tile's centre on the floor, doors to +X.
+
+Usage: bl.sh <label> art/blender/tiles/station.py [export] [review] [only=<prefix>]
+"""
+import math
+import os
+import sys
+
+import numpy as np
+
+sys.path.append(os.path.dirname(os.path.abspath(__file__)))
+import common as C  # noqa: E402
+
+T = C.TILE
+P = 0.95            # platform top above the formation
+Y0 = 1.75           # platform face from the track's centre line
+FACE_BOT = -0.30    # face walls reach below the formation so nothing floats
+RAMP_X = 5.3        # an end slab's ramp starts here and reaches the formation at x = 8
+
+# the station's palette (sRGB, roughness, metallic) and review textures; the Unreal side sets the same up from the glb
+C.PALETTE.update({
+    "st_paving": ((0.63, 0.58, 0.50), 0.92, 0.0),
+    "st_coping": ((0.82, 0.79, 0.72), 0.88, 0.0),
+    "st_edge_line": ((0.90, 0.89, 0.84), 0.8, 0.0),
+    "st_brick": ((0.58, 0.32, 0.23), 0.9, 0.0),
+    "st_brick_dark": ((0.36, 0.22, 0.18), 0.9, 0.0),
+    "st_dressing": ((0.80, 0.75, 0.64), 0.88, 0.0),
+    "st_slate": ((0.37, 0.39, 0.43), 0.8, 0.0),
+    "st_ridge": ((0.50, 0.30, 0.22), 0.8, 0.0),
+    "st_paint_green": ((0.19, 0.31, 0.23), 0.55, 0.0),
+    "st_paint_cream": ((0.87, 0.83, 0.72), 0.6, 0.0),
+    "st_window": ((0.11, 0.13, 0.15), 0.2, 0.0),
+    "st_canopy_roof": ((0.64, 0.63, 0.58), 0.75, 0.0),
+    "st_iron": ((0.17, 0.18, 0.18), 0.6, 0.3),
+    "st_wood": ((0.56, 0.41, 0.27), 0.8, 0.0),
+    "st_hedge": ((0.26, 0.37, 0.15), 0.9, 0.0),
+    "st_lamp_glass": ((0.96, 0.93, 0.80), 0.3, 0.0),
+    "st_clock_face": ((0.94, 0.92, 0.86), 0.5, 0.0),
+    "st_terracotta": ((0.66, 0.38, 0.25), 0.85, 0.0),
+    "st_gold": ((0.74, 0.58, 0.30), 0.4, 0.8),
+    "st_flower": ((0.72, 0.24, 0.26), 0.8, 0.0),
+    "st_flower_w": ((0.92, 0.88, 0.70), 0.8, 0.0),
+    "st_floor_dark": ((0.16, 0.15, 0.14), 0.95, 0.0),
+    "dp_yard": ((0.40, 0.37, 0.33), 0.95, 0.0),
+    "dp_door": ((0.42, 0.20, 0.15), 0.7, 0.0),
+    "vh_coal": ((0.09, 0.09, 0.095), 0.7, 0.0),
+})
+C.REVIEW_TEX.update({"st_paving": ("tex_paving", 4.0, 0.7), "st_brick": ("tex_brick", 2.0), "st_brick_dark": ("tex_brick", 2.0),
+                     "st_slate": ("tex_slate", 2.0), "dp_yard": ("tex_ballast", 2.0, 0.6)})
+
+
+# ------------------------------------------------------------------ helpers
+
+def mirror_y(g):
+    """The mirror of a part across the track (y -> -y), faces turned so they still face out."""
+    m = C.Geo()
+    m.v = [(x, -y, z) for x, y, z in g.v]
+    m.f = [(tuple(reversed(idx)), s, list(reversed(uvs)), col, sm) for idx, s, uvs, col, sm in g.f]
+    return m
+
+
+def quad(g, a, b, c, d, slot, col=(1, 1, 1)):
+    g.poly([a, b, c, d], slot, col=col)
+
+
+def tone(rng, lo=0.92, hi=1.06):
+    t = float(rng.uniform(lo, hi))
+    return (t, t, t)
+
+
+def bar(g, p0, p1, w, h, slot, col=(1, 1, 1)):
+    """A rectangular bar from p0 to p1 (w across horizontally, h across the other way)."""
+    p0, p1 = np.asarray(p0, float), np.asarray(p1, float)
+    d = p1 - p0
+    ln = float(np.linalg.norm(d))
+    ax = d / ln
+    side = np.cross([0, 0, 1.0], ax)
+    if np.linalg.norm(side) < 1e-6:
+        side = np.array([1.0, 0, 0])
+    side /= np.linalg.norm(side)
+    up = np.cross(ax, side)
+    mid = (p0 + p1) / 2
+    xf = lambda q: mid + q[0] * ax + q[1] * side + q[2] * up
+    g.box((0, 0, 0), (ln, w, h), slot, xf=xf, col=col)
+
+
+def zigzag_strip(g, x0, x1, y, z_top, depth, teeth_w, slot, facing=-1, thick=0.03):
+    """A valance: a board along X at y hanging from z_top, its lower edge cut in V-teeth; two faces back to back plus
+    a top edge. facing -1: the front face looks to -Y."""
+    n = max(1, int(round((x1 - x0) / teeth_w)))
+    tw = (x1 - x0) / n
+    body = depth * 0.55
+    for side, yy in ((facing, y + facing * thick / 2), (-facing, y - facing * thick / 2)):
+        pts = [(x0, yy, z_top)]
+        pts.append((x0, yy, z_top - depth))
+        for k in range(n):
+            xa = x0 + k * tw
+            pts.append((xa + tw / 2, yy, z_top - body))
+            pts.append((xa + tw, yy, z_top - depth))
+        pts.append((x1, yy, z_top))
+        # the outline goes clockwise seen from -Y: reverse it for the +Y face
+        if side > 0:
+            pts = pts[::-1]
+        # the face polygon of a sawtooth is concave: fan it from points on the top edge instead
+        top_pts = []
+        for k in range(n + 1):
+            top_pts.append((x0 + k * tw, yy, z_top))
+        for k in range(n):
+            xa = x0 + k * tw
+            a = (xa, yy, z_top)
+            b = (xa + tw, yy, z_top)
+            lo0 = (xa, yy, z_top - depth)
+            mid = (xa + tw / 2, yy, z_top - body)
+            lo1 = (xa + tw, yy, z_top - depth)
+            poly = [a, lo0, mid, lo1, b]
+            if side < 0:
+                g.poly(poly, slot)
+            else:
+                g.poly(poly[::-1], slot)
+    g.box(((x0 + x1) / 2, y, z_top - 0.01), (x1 - x0, thick, 0.02), slot)
+
+
+# ------------------------------------------------------------------ the platform slab
+
+def slab(end=False):
+    """Half a platform slab on the left of the track: y from Y0 to 8, x 0..8; with end: a ramp down at x = 8."""
+    g = C.Geo()
+    rng = np.random.default_rng(3 if end else 2)
+
+    def top(x):          # the walking surface's height at x
+        if not end or x <= RAMP_X:
+            return P
+        return P + (0.04 - P) * (x - RAMP_X) / (8.0 - RAMP_X)
+
+    xs = [0.0, 8.0] if not end else [0.0, RAMP_X, 8.0]
+    yc = Y0 + 0.50       # inner edge of the paving (the coping's back)
+    # paving: one strip per x span (the ramp sloped)
+    for xa, xb in zip(xs[:-1], xs[1:]):
+        quad(g, (xa, yc, top(xa)), (xb, yc, top(xb)), (xb, 8.0, top(xb)), (xa, 8.0, top(xa)), "st_paving")
+    # the face wall to the track (brick), the outer wall at y = 8 (brick, shows when no row beside it or a lower one)
+    fy = Y0 + 0.05
+    for xa, xb in zip(xs[:-1], xs[1:]):
+        quad(g, (xa, fy, FACE_BOT), (xb, fy, FACE_BOT), (xb, fy, top(xb) - 0.12), (xa, fy, top(xa) - 0.12), "st_brick")
+        quad(g, (xb, 8.0, FACE_BOT), (xa, 8.0, FACE_BOT), (xa, 8.0, top(xa)), (xb, 8.0, top(xb)), "st_brick")
+    # a blue-brick plinth course along the foot of the face wall
+    for xa, xb in zip(xs[:-1], xs[1:]):
+        quad(g, (xa, fy - 0.03, FACE_BOT), (xb, fy - 0.03, FACE_BOT), (xb, fy - 0.03, 0.42), (xa, fy - 0.03, 0.42), "st_brick_dark")
+        quad(g, (xa, fy - 0.03, 0.42), (xb, fy - 0.03, 0.42), (xb, fy, 0.45), (xa, fy, 0.45), "st_brick_dark")
+    # the coping: stone blocks of 1 m along the edge with a rounded nose, overhanging the face by 5 cm
+    nose = [(Y0, -0.05), (Y0 + 0.01, -0.02), (Y0 + 0.03, 0.0)]       # (y, dz below the top) round the nose
+    for k in range(8):
+        xa, xb = float(k), float(k + 1)
+        za, zb = top(xa), top(xb)
+        t = tone(rng, 0.94, 1.05)
+        sec = [(Y0 + 0.05, -0.12), (Y0, -0.12)] + nose + [(yc, 0.0)]
+        ring = lambda x, z: [np.array([x, y, z + dz]) for y, dz in sec]
+        # ends: rings at xa, xb (top follows the ramp)
+        ra, rb = ring(xa + 0.004, za), ring(xb - 0.004, zb)
+        ia, ib = [g.vert(p) for p in ra], [g.vert(p) for p in rb]
+        for j in range(len(sec) - 1):
+            g.face([ia[j], ia[j + 1], ib[j + 1], ib[j]][::-1], "st_coping", col=t)
+        # the white edge line painted along the nose's top
+        lz_a, lz_b = za + 0.003, zb + 0.003
+        quad(g, (xa, Y0 + 0.03, lz_a), (xb, Y0 + 0.03, lz_b), (xb, Y0 + 0.24, lz_b), (xa, Y0 + 0.24, lz_a), "st_edge_line")
+    # a line of small drainage gratings and a few lifting covers in the paving (fine detail for a close look)
+    for x in (1.5, 5.5) if not end else (1.5,):
+        g.box((x, 7.55, P + 0.006), (0.5, 0.35, 0.012), "st_iron")
+    g.box((3.6, 3.2, P + 0.005), (0.6, 0.6, 0.01), "st_dressing", col=(0.95, 0.95, 0.95))
+    if end:
+        # the ramp's foot: a low end face and a nosing
+        quad(g, (8.0, 8.0, top(8.0)), (8.0, fy, top(8.0) - 0.01), (8.0, fy, FACE_BOT), (8.0, 8.0, FACE_BOT), "st_brick")
+        g.box((7.93, (yc + 8.0) / 2, 0.02), (0.14, 8.0 - yc, 0.06), "st_coping")
+    return g
+
+
+def fence(end=False):
+    """A painted paling fence on the slab's outer edge with a low hedge inside it (left side). With end: it follows
+    the ramp of an end slab down to its foot."""
+    g = C.Geo()
+    rng = np.random.default_rng(5)
+    yf = 7.88
+
+    def top(x):
+        if not end or x <= RAMP_X:
+            return P
+        return P + (0.04 - P) * (x - RAMP_X) / (8.0 - RAMP_X)
+
+    # posts every 2 m (at 0 shared with the neighbour half, so start at 1 and centre them)
+    for x in (1.0, 3.0, 5.0, 7.0):
+        z0 = top(x)
+        g.box((x, yf, z0 + 0.6), (0.1, 0.1, 1.2), "st_paint_green")
+        g.box((x, yf, z0 + 1.23), (0.14, 0.14, 0.06), "st_paint_green")
+    # two rails
+    for zr in (0.3, 0.95):
+        xs = np.linspace(0.0, 8.0, 9 if end else 2)
+        for xa, xb in zip(xs[:-1], xs[1:]):
+            bar(g, (xa, yf + 0.03, top(xa) + zr), (xb, yf + 0.03, top(xb) + zr), 0.04, 0.08, "st_paint_green")
+    # palings
+    n = 40
+    for k in range(n):
+        x = (k + 0.5) * 8.0 / n
+        z0 = top(x)
+        h = 1.05 + 0.02 * math.sin(k * 0.7)
+        g.box((x, yf + 0.07, z0 + 0.05 + h / 2), (0.075, 0.022, h), "st_paint_cream", col=tone(rng, 0.97, 1.02), bottom=False)
+        # pointed top
+        g.poly([(x - 0.0375, yf + 0.059, z0 + 0.05 + h), (x + 0.0375, yf + 0.059, z0 + 0.05 + h), (x, yf + 0.059, z0 + 0.13 + h)], "st_paint_cream")
+        g.poly([(x + 0.0375, yf + 0.081, z0 + 0.05 + h), (x - 0.0375, yf + 0.081, z0 + 0.05 + h), (x, yf + 0.081, z0 + 0.13 + h)], "st_paint_cream")
+    # the hedge: a lumpy clipped hedge 0.7 m high, 0.55 m deep, just inside the fence (only along the level part)
+    hx1 = 8.0 if not end else RAMP_X - 0.2
+    nx, nz = int(hx1 / 0.25), 4
+    y_in, y_out = yf - 0.62, yf - 0.08
+    hh = 0.72
+    grid = []
+    for i in range(nx + 1):
+        x = hx1 * i / nx
+        col_ring = []
+        sec = [(y_out, 0.0), (y_in + 0.05, 0.0), (y_in, hh * 0.45), (y_in + 0.06, hh * 0.9), (y_in + 0.2, hh), (y_out - 0.15, hh), (y_out, hh * 0.92), (y_out + 0.001, 0.02)]
+        for j, (yy, zz) in enumerate(sec):
+            j_in = 0 < j < len(sec) - 1
+            jit = 0.04 * float(rng.uniform(-1, 1)) if j_in and 0 < i < nx else 0.0
+            jz = 0.03 * float(rng.uniform(-1, 1)) if j_in and 0 < i < nx else 0.0
+            col_ring.append(g.vert((x, yy + (jit if j < 4 else 0), P + zz + jz)))
+        grid.append(col_ring)
+    for i in range(nx):
+        for j in range(len(grid[0]) - 1):
+            t = tone(rng, 0.82, 1.12)
+            g.face([grid[i][j], grid[i + 1][j], grid[i + 1][j + 1], grid[i][j + 1]], "st_hedge", col=t, smooth=True)
+    if end:      # close the hedge's end
+        g.face(grid[-1][::-1], "st_hedge")
+    return g
+
+
+# ------------------------------------------------------------------ the canopy
+
+def canopy():
+    """An umbrella canopy over a half slab: one line of fluted iron columns at y = 5.0, a ridged roof with ribs from
+    y 2.4 to 7.6, fretted valances along both eaves and on the gables. x 0..8 (columns at x = 4)."""
+    g = C.Geo()
+    yc, ye0, ye1 = 5.0, 2.4, 7.6
+    ze, zr = P + 3.25, P + 3.85        # eaves, ridge
+    G, CR, R = "st_paint_green", "st_paint_cream", "st_canopy_roof"
+    # column with base and capital
+    for x in (4.0,):
+        g.lathe([(0.2, P), (0.2, P + 0.12), (0.14, P + 0.18), (0.1, P + 0.35), (0.075, P + 0.5), (0.075, ze - 0.55), (0.1, ze - 0.45),
+                 (0.16, ze - 0.38), (0.13, ze - 0.3), (0.13, ze - 0.12)], G, axis="z", center=(x, yc, 0), n=12, cap0=False, cap1=True)
+        # brackets: curved struts as a few straight bars, both sides
+        for s in (-1, 1):
+            pts = [(x, yc, ze - 0.4), (x, yc + s * 0.5, ze - 0.32), (x, yc + s * 1.0, ze - 0.18), (x, yc + s * 1.6, ze + 0.06)]
+            for a, b in zip(pts[:-1], pts[1:]):
+                bar(g, a, b, 0.05, 0.06, G)
+            bar(g, (x, yc, ze - 0.36), (x, yc + s * 1.6, ze - 0.2), 0.035, 0.035, G)
+            # the lower struts along the track direction
+        for s in (-1, 1):
+            bar(g, (x, yc, ze - 0.42), (x + s * 1.2, yc, ze - 0.02), 0.04, 0.05, G)
+    # longitudinal beams: under the ridge and under each eave purlin
+    g.box((4.0, yc, ze - 0.06), (8.0, 0.14, 0.18), G)
+    for y in (yc - 1.6, yc + 1.6):
+        g.box((4.0, y, ze + (zr - ze) * (1 - 1.6 / (yc - ye0)) - 0.12), (8.0, 0.08, 0.12), G)
+    # the roof: two slopes, 6 cm thick, with standing ribs every 0.5 m
+    th = 0.06
+    for s, ye in ((-1, ye0), (1, ye1)):
+        a, b = (0.0, ye, ze), (8.0, ye, ze)
+        c, d = (8.0, yc, zr), (0.0, yc, zr)
+        pts = [a, b, c, d] if s < 0 else [b, a, d, c]
+        g.poly(pts, R)
+        lo = [(p[0], p[1], p[2] - th) for p in pts]
+        g.poly(lo[::-1], R, col=(0.8, 0.8, 0.8))
+        # eave edge
+        g.poly([(0.0, ye, ze - th), (8.0, ye, ze - th), (8.0, ye, ze), (0.0, ye, ze)][::(-1 if s > 0 else 1)], R)
+        for k in range(16):
+            x = 0.25 + 0.5 * k
+            p0 = np.array([x, ye, ze + 0.02])
+            p1 = np.array([x, yc, zr + 0.02])
+            bar(g, p0, p1, 0.045, 0.07, R, col=(0.72, 0.72, 0.72))
+    # ridge cap
+    g.box((4.0, yc, zr + 0.035), (8.0, 0.14, 0.07), G)
+    # valances along both eaves, and the gable boards (at x = 0 and 8: hidden where two canopies meet)
+    zigzag_strip(g, 0.0, 8.0, ye0 - 0.015, ze + 0.02, 0.36, 0.16, CR, facing=-1)
+    zigzag_strip(g, 0.0, 8.0, ye1 + 0.015, ze + 0.02, 0.36, 0.16, CR, facing=1)
+    for x, s in ((0.0, -1), (8.0, 1)):
+        tri = [(x, ye0, ze - th), (x, ye1, ze - th), (x, yc, zr)]
+        if s < 0:
+            tri = tri[::-1]
+        g.poly(tri, CR)
+        g.poly([(x, ye0, ze - th), (x, ye1, ze - th), (x, ye1, ze - 0.34), (x, ye0, ze - 0.34)][::(-1 if s > 0 else 1)], CR)
+    return g
+
+
+# ------------------------------------------------------------------ furniture
+
+def lamp():
+    """A cast-iron platform lamp post with a square lantern and a ladder bar, near the outer edge."""
+    g = C.Geo()
+    x, y = 4.9, 6.2
+    G = "st_paint_green"
+    g.lathe([(0.17, P), (0.17, P + 0.1), (0.12, P + 0.16), (0.09, P + 0.45), (0.07, P + 0.55), (0.05, P + 0.62), (0.045, P + 2.45),
+             (0.07, P + 2.5), (0.07, P + 2.56)], G, axis="z", center=(x, y, 0), n=10, cap0=False)
+    g.box((x, y, P + 2.3), (0.03, 0.6, 0.03), G)                      # ladder bar
+    # lantern: tapered glass box with a frame, a cap and a finial
+    zl = P + 2.56
+    g.lathe([(0.13, zl), (0.2, zl + 0.42)], "st_lamp_glass", axis="z", center=(x, y, 0), n=4, cap0=True, cap1=False, smooth=False)
+    for k in range(4):
+        a = math.pi / 4 + k * math.pi / 2
+        bar(g, (x + 0.13 * math.cos(a) * 1.0, y + 0.13 * math.sin(a), zl), (x + 0.2 * math.cos(a), y + 0.2 * math.sin(a), zl + 0.42), 0.02, 0.02, G)
+    g.lathe([(0.24, zl + 0.42), (0.24, zl + 0.46), (0.12, zl + 0.58), (0.04, zl + 0.62), (0.04, zl + 0.7), (0.0, zl + 0.72)], G, axis="z",
+            center=(x, y, 0), n=4, cap0=True, smooth=False)
+    return g
+
+
+def bench():
+    """A slatted platform bench with cast-iron ends, facing the track, and a four-wheeled luggage barrow."""
+    g = C.Geo()
+    rng = np.random.default_rng(9)
+    bx, by = 1.5, 6.65
+    W, I = "st_wood", "st_iron"
+    for dx in (-0.8, 0.0, 0.8):
+        # cast end frames: leg, seat bracket, back post
+        bar(g, (bx + dx, by - 0.22, P), (bx + dx, by - 0.2, P + 0.45), 0.05, 0.05, I)
+        bar(g, (bx + dx, by + 0.18, P), (bx + dx, by + 0.2, P + 0.85), 0.05, 0.05, I)
+        bar(g, (bx + dx, by - 0.24, P + 0.45), (bx + dx, by + 0.2, P + 0.43), 0.05, 0.05, I)
+    for k in range(4):              # seat slats
+        g.box((bx, by - 0.18 + k * 0.12, P + 0.47), (1.85, 0.09, 0.035), W, col=tone(rng))
+    for k in range(3):              # back slats, leaning back
+        z = P + 0.6 + k * 0.11
+        g.box((bx, by + 0.17 + k * 0.012, z), (1.85, 0.03, 0.08), W, col=tone(rng))
+    # a wooden tub with a clipped shrub and a few flowers
+    tx, ty = 0.55, 5.3
+    g.lathe([(0.0, P), (0.3, P), (0.34, P + 0.45), (0.0, P + 0.45)], W, axis="z", center=(tx, ty, 0), n=8, cap0=False, cap1=False, smooth=False)
+    for zz in (P + 0.1, P + 0.36):
+        g.lathe([(0.31 + (zz - P) * 0.09, zz - 0.03), (0.32 + (zz - P) * 0.09, zz + 0.03)], I, axis="z", center=(tx, ty, 0), n=8, smooth=False, cap0=False, cap1=False)
+    shrub = [(0.0, P + 0.42), (0.3, P + 0.45), (0.42, P + 0.65), (0.4, P + 0.9), (0.28, P + 1.08), (0.0, P + 1.15)]
+    g.lathe(shrub, "st_hedge", axis="z", center=(tx, ty, 0), n=10, cap0=False, cap1=False)
+    for k in range(7):
+        a = k * 2.4
+        g.box((tx + 0.33 * math.cos(a), ty + 0.33 * math.sin(a), P + 0.7 + 0.12 * math.sin(k * 1.7)), (0.07, 0.07, 0.07), "st_flower" if k % 2 else "st_flower_w")
+    # the barrow: deck, two big wheels, two small, handle
+    ox, oy = 3.2, 4.0
+    g.box((ox, oy, P + 0.42), (1.45, 0.62, 0.05), W, col=tone(rng))
+    for s in (-1, 1):
+        g.box((ox, oy + s * 0.3, P + 0.36), (1.45, 0.04, 0.08), I)
+        g.cylinder((ox - 0.3, oy + s * 0.34, P + 0.3), (ox - 0.3, oy + s * 0.38, P + 0.3), 0.3, I, n=12)
+        g.cylinder((ox + 0.55, oy + s * 0.3, P + 0.13), (ox + 0.55, oy + s * 0.34, P + 0.13), 0.13, I, n=10)
+        bar(g, (ox + 0.72, oy + s * 0.27, P + 0.45), (ox + 1.25, oy + s * 0.2, P + 0.95), 0.03, 0.03, I)
+    bar(g, (ox + 1.25, oy - 0.22, P + 0.95), (ox + 1.25, oy + 0.22, P + 0.95), 0.03, 0.03, W)
+    # a trunk and a hamper on the barrow
+    g.box((ox - 0.15, oy, P + 0.62), (0.75, 0.48, 0.36), "st_brick_dark", col=(1.1, 1.0, 0.9))
+    g.box((ox - 0.15, oy, P + 0.805), (0.77, 0.5, 0.02), I)
+    g.box((ox + 0.45, oy - 0.05, P + 0.58), (0.4, 0.36, 0.28), W, col=(1.2, 1.1, 0.85))
+    return g
+
+
+def board():
+    """A blank nameboard on two posts near the outer edge, facing the track: cream face, dark green frame."""
+    g = C.Geo()
+    bx, by, w, h, z0 = 2.2, 7.4, 2.5, 0.55, P + 1.25
+    G = "st_paint_green"
+    for dx in (-w / 2 + 0.12, w / 2 - 0.12):
+        g.box((bx + dx, by + 0.04, (P + z0 + h + 0.15) / 2), (0.08, 0.08, z0 + h + 0.15 - P), G)
+        g.lathe([(0.05, z0 + h + 0.15), (0.06, z0 + h + 0.18), (0.0, z0 + h + 0.25)], G, axis="z", center=(bx + dx, by + 0.04, 0), n=8, cap0=True)
+    g.box((bx, by, z0 + h / 2), (w, 0.05, h), "st_paint_cream")
+    frame = 0.06
+    for zz in (z0 + frame / 2, z0 + h - frame / 2):
+        g.box((bx, by - 0.03, zz), (w + 0.02, 0.03, frame), G)
+    for xx in (bx - w / 2 + frame / 2, bx + w / 2 - frame / 2):
+        g.box((xx, by - 0.03, z0 + h / 2), (frame, 0.03, h), G)
+    return g
+
+
+# ------------------------------------------------------------------ the station building
+
+def window(g, x, y, s, z0, w, h, arch=True, panes=(2, 2), sill=True, frame_slot="st_paint_cream", depth=0.1, inset=False):
+    """A sash window in a wall face at y (s: the face looks to s*Y): dark glass set back, a cream frame and glazing
+    bars, a stone sill and a segmental head with a keystone."""
+    yf = y + s * 0.001
+    gy = y - s * depth if inset else y + s * 0.006
+    if not inset:            # on a solid wall: a dark brick surround, the glass just proud of it
+        g.poly([(x - w / 2 - 0.05, y + s * 0.003, z0 - 0.03), (x + w / 2 + 0.05, y + s * 0.003, z0 - 0.03), (x + w / 2 + 0.05, y + s * 0.003, z0 + h + 0.02),
+                (x - w / 2 - 0.05, y + s * 0.003, z0 + h + 0.02)][::(1 if s < 0 else -1)], "st_brick_dark")
+    # reveal (the opening's sides) in brick, glass at the back
+    g.poly([(x - w / 2, gy, z0), (x + w / 2, gy, z0), (x + w / 2, gy, z0 + h), (x - w / 2, gy, z0 + h)][::(1 if s < 0 else -1)], "st_window")
+    for a, b in (((x - w / 2, z0), (x - w / 2, z0 + h)), ((x + w / 2, z0 + h), (x + w / 2, z0))) if inset else ():
+        pts = [(a[0], yf, a[1]), (b[0], yf, b[1]), (b[0], gy, b[1]), (a[0], gy, a[1])]
+        g.poly(pts[::(-1 if s < 0 else 1)], "st_brick")
+    if inset:
+        g.poly([(x - w / 2, yf, z0 + h), (x + w / 2, yf, z0 + h), (x + w / 2, gy, z0 + h), (x - w / 2, gy, z0 + h)][::(-1 if s < 0 else 1)], "st_brick")
+    # frame and bars
+    fy = gy + s * 0.022
+    fw = 0.06
+    g.box((x, fy, z0 + fw / 2), (w, 0.05, fw), frame_slot)
+    g.box((x, fy, z0 + h - fw / 2), (w, 0.05, fw), frame_slot)
+    g.box((x - w / 2 + fw / 2, fy, z0 + h / 2), (fw, 0.05, h), frame_slot)
+    g.box((x + w / 2 - fw / 2, fy, z0 + h / 2), (fw, 0.05, h), frame_slot)
+    g.box((x, fy, z0 + h / 2), (w, 0.06, 0.05), frame_slot)               # meeting rail
+    nx, nz = panes
+    for k in range(1, nx):
+        g.box((x - w / 2 + w * k / nx, fy + s * 0.005, z0 + h / 2), (0.025, 0.03, h), frame_slot)
+    if nz > 2:
+        for k in (1, 3):
+            g.box((x, fy + s * 0.005, z0 + h * k / 4), (w, 0.03, 0.025), frame_slot)
+    if sill:
+        g.box((x, y + s * 0.05, z0 - 0.05), (w + 0.2, 0.14, 0.08), "st_dressing")
+    if arch:
+        # a segmental brick arch in dressing stone with a keystone
+        n = 7
+        for k in range(n):
+            a0 = math.radians(-35 + 70 * k / n)
+            a1 = math.radians(-35 + 70 * (k + 1) / n)
+            rr = w / 2 / math.sin(math.radians(35))
+            cz = z0 + h - rr * math.cos(math.radians(35))
+            r2 = rr + 0.2
+            pts = [(x + rr * math.sin(a0), cz + rr * math.cos(a0)), (x + rr * math.sin(a1), cz + rr * math.cos(a1)),
+                   (x + r2 * math.sin(a1), cz + r2 * math.cos(a1)), (x + r2 * math.sin(a0), cz + r2 * math.cos(a0))]
+            pp = [(px, y + s * 0.025, pz) for px, pz in pts]
+            pp = pp if s < 0 else pp[::-1]
+            slot = "st_dressing" if k == n // 2 else "st_brick_dark"
+            g.poly(pp, slot, col=(1.0, 1.0, 1.0) if k == n // 2 else (1.25, 1.15, 1.1))
+        g.box((x, y + s * 0.04, z0 + h + 0.17), (0.16, 0.05, 0.3), "st_dressing")
+    else:
+        g.box((x, y + s * 0.04, z0 + h + 0.1), (w + 0.2, 0.08, 0.2), "st_dressing")
+
+
+def walls_box(g, x0, x1, y0, y1, z0, z1, slot="st_brick", skip=()):
+    """Four outer walls of a block (no top, no bottom), each a quad facing out."""
+    faces = {"-y": [(x0, y0, z0), (x1, y0, z0), (x1, y0, z1), (x0, y0, z1)],
+             "+y": [(x1, y1, z0), (x0, y1, z0), (x0, y1, z1), (x1, y1, z1)],
+             "-x": [(x0, y1, z0), (x0, y0, z0), (x0, y0, z1), (x0, y1, z1)],
+             "+x": [(x1, y0, z0), (x1, y1, z0), (x1, y1, z1), (x1, y0, z1)]}
+    for k, pts in faces.items():
+        if k not in skip:
+            g.poly(pts, slot)
+
+
+def gable_roof_x(g, x0, x1, y0, y1, ze, zr, over=0.3, slot="st_slate", thick=0.12, ridge_slot="st_ridge"):
+    """A pitched roof with its ridge along X over the block x0..x1, y0..y1, eaves at ze, ridge at zr; overhangs by
+    `over`; the gable ends get bargeboards. Returns the slope's z at a y (for chimneys)."""
+    yc = (y0 + y1) / 2
+    half = (y1 - y0) / 2 + over
+    slope = (zr - ze) / ((y1 - y0) / 2)
+    zo = ze - over * slope
+    xa, xb = x0 - over * 0.7, x1 + over * 0.7
+    for s in (-1, 1):
+        ye = yc + s * half
+        pts = [(xa, ye, zo), (xb, ye, zo), (xb, yc, zr), (xa, yc, zr)]
+        g.poly(pts if s < 0 else pts[::-1], slot)
+        low = [(p[0], p[1], p[2] - thick) for p in pts]
+        g.poly(low[::-1] if s < 0 else low, "st_paint_cream", col=(0.7, 0.7, 0.7))
+        # the eave's front edge (fascia) and a gutter
+        f = [(xa, ye, zo - thick), (xb, ye, zo - thick), (xb, ye, zo), (xa, ye, zo)]
+        g.poly(f if s < 0 else f[::-1], "st_paint_cream")
+        g.cylinder((xa, ye + s * 0.06, zo - thick - 0.02), (xb, ye + s * 0.06, zo - thick - 0.02), 0.06, "st_iron", n=8, caps=True)
+    # gable-end edges of the roof slab
+    for x, sx in ((xa, -1), (xb, 1)):
+        for s in (-1, 1):
+            ye = yc + s * half
+            q = [(x, ye, zo - thick), (x, yc, zr - thick), (x, yc, zr), (x, ye, zo)]
+            if (sx > 0) == (s > 0):
+                q = q[::-1]
+            g.poly(q, "st_paint_cream")
+    # ridge tiles: a row of small rolls
+    g.cylinder((xa, yc, zr + 0.02), (xb, yc, zr + 0.02), 0.075, ridge_slot, n=8)
+    return lambda y: zr - slope * abs(y - yc)
+
+
+def gable_wall(g, x, y0, y1, ze, zr, sx, slot="st_brick"):
+    """The triangle of a gable end wall at x (facing sx*X) from the eaves to the ridge."""
+    yc = (y0 + y1) / 2
+    tri = [(x, y0, ze), (x, y1, ze), (x, yc, zr)]
+    g.poly(tri if sx > 0 else tri[::-1], slot)
+
+
+def chimney(g, x, y, z_base, z_top, w=0.7, d=0.5):
+    g.box((x, y, (z_base + z_top) / 2), (w, d, z_top - z_base), "st_brick", bottom=False)
+    g.box((x, y, z_top - 0.25), (w + 0.1, d + 0.1, 0.08), "st_dressing")
+    g.box((x, y, z_top + 0.04), (w + 0.08, d + 0.08, 0.08), "st_dressing")
+    for k, dx in enumerate((-w / 4, w / 4)):
+        g.lathe([(0.11, z_top + 0.08), (0.1, z_top + 0.3), (0.12, z_top + 0.36), (0.12, z_top + 0.4), (0.0, z_top + 0.4)], "st_terracotta",
+                axis="z", center=(x + dx, y, 0), n=10, cap0=False)
+
+
+def quoins(g, x, y, z0, z1, sx, sy):
+    """Alternating dressed stones on a wall corner at (x, y); sx, sy: which way the two faces look."""
+    k = 0
+    z = z0
+    while z < z1 - 0.05:
+        h = min(0.28, z1 - z)
+        long_x = k % 2 == 0
+        lx, ly = (0.42, 0.24) if long_x else (0.24, 0.42)
+        g.box((x - sx * lx / 2 + sx * 0.02, y - sy * ly / 2 + sy * 0.02, z + h / 2), (lx, ly, h - 0.02), "st_dressing")
+        z += h
+        k += 1
+
+
+def building():
+    """The station building on the left of the track, over the whole tile's slab: x -7..7, y 3.6..8 (front to the
+    platform at -Y). A brick hall with a slate roof, a central gabled pavilion with the door and a clock, sash
+    windows, chimneys, a fretted awning over the front, lamps and a bench."""
+    g = C.Geo()
+    rng = np.random.default_rng(21)
+    yf, yb = 4.25, 7.35               # main front and back walls (the back door's hood and the churns stay inside y = 8)
+    ypf = 3.65                        # the pavilion's front
+    x0, x1 = -6.8, 6.8
+    zb = P                            # on the platform
+    zp = zb + 0.45                    # top of the plinth
+    ze = zb + 3.75                    # eaves
+    zr = ze + 1.6                     # ridge
+    # plinth and walls
+    walls_box(g, x0 - 0.05, x1 + 0.05, yf - 0.05, yb + 0.05, zb, zp, "st_dressing")
+    g.box((0, (yf + yb) / 2, zp + 0.02), (x1 - x0 + 0.14, yb - yf + 0.14, 0.06), "st_dressing")
+    walls_box(g, x0, x1, yf, yb, zp, ze, skip=("-y",))
+    # the front wall in pieces round the pavilion
+    pv0, pv1 = -1.9, 1.9
+    g.poly([(x0, yf, zp), (pv0, yf, zp), (pv0, yf, ze), (x0, yf, ze)], "st_brick")
+    g.poly([(pv1, yf, zp), (x1, yf, zp), (x1, yf, ze), (pv1, yf, ze)], "st_brick")
+    # string course under the eaves and a band at sill height
+    for zz, hh in ((ze - 0.18, 0.12), (zb + 1.35, 0.07)):
+        g.box((0, yf - 0.02, zz), (x1 - x0, 0.06, hh), "st_dressing")
+        g.box((0, yb + 0.02, zz), (x1 - x0, 0.06, hh), "st_dressing")
+        for x in (x0 - 0.02, x1 + 0.02):
+            g.box((x, (yf + yb) / 2, zz), (0.06, yb - yf, hh), "st_dressing")
+    for (x, y, sx, sy) in ((x0, yf, -1, -1), (x1, yf, 1, -1), (x0, yb, -1, 1), (x1, yb, 1, 1)):
+        quoins(g, x, y, zp, ze, sx, sy)
+    # roof with gables at the ends
+    slope_z = gable_roof_x(g, x0, x1, yf, yb, ze, zr, over=0.35)
+    for x, sx in ((x0, -1), (x1, 1)):
+        gable_wall(g, x, yf, yb, ze, zr, sx)
+    # the pavilion: brick block from ypf to the main wall, its own gable to the platform, taller
+    pze, pzr = ze + 0.75, zr + 0.2
+    walls_box(g, pv0, pv1, ypf, yf + 0.01, zp, pze, skip=("+y",))
+    walls_box(g, pv0 - 0.05, pv1 + 0.05, ypf - 0.05, yf, zb, zp, "st_dressing", skip=("+y",))
+    for (x, sx) in ((pv0, -1), (pv1, 1)):
+        quoins(g, x, ypf, zp, pze, sx, -1)
+    # pavilion roof: ridge along Y from the front over the main roof
+    yc_ridge_end = (yf + yb) / 2
+    over = 0.3
+    half = (pv1 - pv0) / 2 + over
+    pslope = (pzr - pze) / ((pv1 - pv0) / 2)
+    pzo = pze - over * pslope
+    ya, yb2 = ypf - 0.25, yc_ridge_end
+    for s in (-1, 1):
+        xe = s * half
+        pts = [(xe, ya, pzo), (xe, yb2, pzo), (0, yb2, pzr), (0, ya, pzr)]
+        g.poly(pts if s > 0 else pts[::-1], "st_slate")
+        low = [(p[0], p[1], p[2] - 0.12) for p in pts]
+        g.poly(low[::-1] if s > 0 else low, "st_paint_cream", col=(0.7, 0.7, 0.7))
+        g.cylinder((xe + s * 0.06, ya, pzo - 0.14), (xe + s * 0.06, yb2, pzo - 0.14), 0.06, "st_iron", n=8)
+    g.cylinder((0, ya, pzr + 0.02), (0, yb2, pzr + 0.02), 0.075, "st_ridge", n=8)
+    # pavilion gable wall, bargeboards with a little fretwork and a finial
+    tri = [(pv0, ypf, pze), (pv1, ypf, pze), (0, ypf, pzr)]
+    g.poly(tri, "st_brick")
+    for s in (-1, 1):
+        bar(g, (s * half, ya - 0.02, pzo - 0.02), (0, ya - 0.02, pzr + 0.02), 0.06, 0.24, "st_paint_cream")
+    g.lathe([(0.06, pzr), (0.06, pzr + 0.35), (0.1, pzr + 0.4), (0.0, pzr + 0.75)], "st_paint_cream", axis="z", center=(0, ya, 0), n=8)
+    g.box((0, ypf - 0.03, pze - 0.1), (pv1 - pv0, 0.08, 0.14), "st_dressing")
+    # the clock in the gable: a round dial with a dark rim and gilt hands
+    cz = pze + 0.38
+    cy = ypf - 0.04
+    g.lathe([(0.0, cy - 0.06), (0.44, cy - 0.06), (0.44, cy + 0.02)], "st_paint_green", axis="y", center=(0, 0, cz), n=24, cap0=False, cap1=False)
+    g.lathe([(0.0, cy - 0.065), (0.37, cy - 0.065)], "st_clock_face", axis="y", center=(0, 0, cz), n=24, cap0=False, cap1=False)
+    for k in range(12):
+        a = 2 * math.pi * k / 12
+        g.box((0.31 * math.sin(a), cy - 0.075, cz + 0.31 * math.cos(a)), (0.03, 0.01, 0.06 if k % 3 else 0.1), "st_iron", yaw=0,
+              xf=None)
+    bar(g, (0, cy - 0.085, cz), (0.0, cy - 0.085, cz + 0.27), 0.02, 0.025, "st_gold")
+    bar(g, (0, cy - 0.09, cz), (0.18, cy - 0.09, cz - 0.08), 0.02, 0.03, "st_gold")
+    # the door: double doors in an arched opening with a fanlight, stone surround and steps
+    dz0, dw, dh = zb, 1.5, 2.45
+    g.poly([(-dw / 2, ypf - 0.006, dz0), (dw / 2, ypf - 0.006, dz0), (dw / 2, ypf - 0.006, dz0 + dh), (-dw / 2, ypf - 0.006, dz0 + dh)], "st_paint_green")
+    for s in (-1, 1):
+        g.poly([(s * dw / 2, ypf - 0.006, dz0), (s * dw / 2, ypf, dz0), (s * dw / 2, ypf, dz0 + dh + 0.55), (s * dw / 2, ypf - 0.006, dz0 + dh + 0.55)][::(1 if s > 0 else -1)], "st_dressing")
+        for k in range(2):           # door panels
+            g.box((s * dw / 4, ypf - 0.02, dz0 + 0.55 + k * 1.05), (dw / 2 - 0.2, 0.03, 0.8), "st_paint_green", col=(0.8, 0.8, 0.8))
+        g.box((s * 0.06, ypf - 0.04, dz0 + 1.2), (0.03, 0.04, 0.12), "st_gold")
+    g.box((0, ypf - 0.02, dz0 + dh / 2), (0.04, 0.03, dh), "st_iron")
+    g.poly([(-dw / 2, ypf - 0.006, dz0 + dh), (dw / 2, ypf - 0.006, dz0 + dh), (dw / 2, ypf - 0.006, dz0 + dh + 0.55), (-dw / 2, ypf - 0.006, dz0 + dh + 0.55)], "st_window")
+    g.box((0, ypf - 0.03, dz0 + dh + 0.03), (dw, 0.05, 0.06), "st_paint_cream")
+    for k in (-1, 0, 1):
+        g.box((k * 0.37, ypf - 0.03, dz0 + dh + 0.28), (0.03, 0.04, 0.5), "st_paint_cream")
+    # door surround: pilasters and a pediment-like cornice
+    for s in (-1, 1):
+        g.box((s * (dw / 2 + 0.14), ypf - 0.04, dz0 + (dh + 0.6) / 2), (0.24, 0.1, dh + 0.6), "st_dressing")
+    g.box((0, ypf - 0.07, dz0 + dh + 0.72), (dw + 0.65, 0.16, 0.16), "st_dressing")
+    g.box((0, ypf - 0.04, dz0 + dh + 0.62), (dw + 0.5, 0.1, 0.06), "st_dressing")
+    # windows: the front (to the platform) and the back (to the road)
+    for x in (-5.4, -4.0, -2.75, 2.75, 4.0, 5.4):
+        window(g, x, yf, -1, zb + 1.15, 0.85, 1.75, panes=(2, 4))
+    for x in (-5.4, -4.0, -2.6, 2.6, 4.0, 5.4):
+        window(g, x, yb, 1, zb + 1.15, 0.85, 1.75, panes=(2, 4))
+    # the back door (to the road) with a small hood
+    g.poly([(0.65, yb + 0.002, zb), (-0.65, yb + 0.002, zb), (-0.65, yb + 0.002, zb + 2.4), (0.65, yb + 0.002, zb + 2.4)], "st_paint_green")
+    g.box((0, yb + 0.03, zb + 2.55), (1.7, 0.06, 0.3), "st_dressing")
+    for k in range(2):
+        g.box((0, yb + 0.02, zb + 0.6 + k * 1.0), (1.0, 0.02, 0.75), "st_paint_green", col=(0.8, 0.8, 0.8))
+    g.box((0, yb + 0.27, zb + 2.75), (1.9, 0.55, 0.06), "st_slate")
+    for s in (-1, 1):
+        bar(g, (s * 0.85, yb, zb + 2.35), (s * 0.85, yb + 0.5, zb + 2.72), 0.05, 0.05, "st_paint_cream")
+    # gable ends: a round window each, two windows below
+    for x, sx in ((x0, -1), (x1, 1)):
+        for yy in (5.1, 6.5):
+            yc0 = (yf + yb) / 2
+            w2 = C.Geo()
+            window(w2, (yc0 - yy) if sx > 0 else (yy - yc0), 0.0, 1, zb + 1.15, 0.8, 1.7, panes=(2, 4))
+            if sx > 0:
+                g.extend(w2, xf=lambda q, x=x, yc0=yc0: np.array([x + q[1], yc0 - q[0], q[2]]))
+            else:
+                g.extend(w2, xf=lambda q, x=x, yc0=yc0: np.array([x - q[1], yc0 + q[0], q[2]]))
+        # round window in the gable
+        zc = ze + 0.65
+        g.lathe([(0.3, x + sx * 0.002), (0.0, x + sx * 0.002)] if sx > 0 else [(0.0, x + sx * 0.002), (0.3, x + sx * 0.002)], "st_window", axis="x",
+                center=(0, (yf + yb) / 2, zc), n=16, cap0=False, cap1=False)
+        g.lathe([(0.42, x + sx * 0.002), (0.3, x + sx * 0.002)] if sx > 0 else [(0.3, x + sx * 0.002), (0.42, x + sx * 0.002)], "st_dressing", axis="x",
+                center=(0, (yf + yb) / 2, zc), n=16, cap0=False, cap1=False)
+    # chimneys: one on each gable, one tall on the ridge behind the pavilion
+    for x in (x0 + 0.45, x1 - 0.45):
+        chimney(g, x, (yf + yb) / 2, zr - 0.6, zr + 1.05, w=0.75, d=0.55)
+    chimney(g, 3.3, (yf + yb) / 2 + 0.6, slope_z((yf + yb) / 2 + 0.6) - 0.3, zr + 0.85, w=0.6, d=0.5)
+    # the awning along the front, either side of the pavilion: glazed lean-to on cast brackets with a valance
+    za, ya_out = zb + 3.05, 2.55
+    for xa, xb in ((x0 + 0.1, pv0 - 0.35), (pv1 + 0.35, x1 - 0.1)):
+        q = [(xa, ya_out, za), (xb, ya_out, za), (xb, yf, za + 0.45), (xa, yf, za + 0.45)]
+        g.poly(q, "st_canopy_roof")
+        g.poly([(p[0], p[1], p[2] - 0.05) for p in q][::-1], "st_canopy_roof", col=(0.75, 0.75, 0.75))
+        nrib = int((xb - xa) / 0.5)
+        for k in range(nrib + 1):
+            x = xa + (xb - xa) * k / nrib
+            bar(g, (x, ya_out, za + 0.02), (x, yf, za + 0.47), 0.03, 0.035, "st_canopy_roof", col=(0.9, 0.9, 0.9))
+        zigzag_strip(g, xa, xb, ya_out - 0.01, za + 0.02, 0.32, 0.16, "st_paint_cream", facing=-1)
+        for x in np.linspace(xa + 0.4, xb - 0.4, 3):
+            pts = [(x, yf, za - 0.75), (x, yf - 0.6, za - 0.45), (x, yf - 1.2, za - 0.15), (x, ya_out + 0.05, za - 0.02)]
+            for a, b in zip(pts[:-1], pts[1:]):
+                bar(g, a, b, 0.05, 0.05, "st_paint_green")
+            bar(g, (x, yf, za - 0.05), (x, ya_out + 0.05, za - 0.05), 0.05, 0.06, "st_paint_green")
+    # wall lamps by the door, a bench against the front wall, a poster board, drainpipes
+    for s in (-1, 1):
+        x = s * 1.35
+        bar(g, (x, ypf, zb + 2.6), (x, ypf - 0.3, zb + 2.6), 0.03, 0.03, "st_iron")
+        g.lathe([(0.08, zb + 2.45), (0.12, zb + 2.75)], "st_lamp_glass", axis="z", center=(x, ypf - 0.32, 0), n=4, cap0=True, cap1=False, smooth=False)
+        g.lathe([(0.15, zb + 2.75), (0.0, zb + 2.9)], "st_iron", axis="z", center=(x, ypf - 0.32, 0), n=4, cap0=True, smooth=False)
+    for xb in (-4.7, 4.7):
+        for k in range(3):
+            g.box((xb, yf - 0.32 + k * 0.1, zb + 0.46), (1.6, 0.08, 0.035), "st_wood", col=tone(rng))
+        for dx in (-0.7, 0.7):
+            bar(g, (xb + dx, yf - 0.4, zb), (xb + dx, yf - 0.35, zb + 0.46), 0.05, 0.05, "st_iron")
+            bar(g, (xb + dx, yf - 0.06, zb), (xb + dx, yf - 0.04, zb + 0.9), 0.05, 0.05, "st_iron")
+        g.box((xb, yf - 0.05, zb + 0.72), (1.6, 0.03, 0.3), "st_wood", col=tone(rng))
+    for x in (-3.35, 3.35):
+        g.box((x, yf - 0.03, zb + 1.85), (0.75, 0.04, 1.0), "st_paint_green")
+        g.box((x, yf - 0.055, zb + 1.85), (0.62, 0.01, 0.86), "st_paint_cream", col=(0.95, 0.9, 0.8))
+    for (x, y) in ((x0 + 0.08, yf - 0.08), (x1 - 0.08, yf - 0.08), (x0 + 0.08, yb + 0.08), (x1 - 0.08, yb + 0.08)):
+        g.cylinder((x, y, zb + 0.05), (x, y, ze - 0.05), 0.045, "st_iron", n=8)
+    # milk churns and a sack trolley by the back door (the road side)
+    for k, dx in enumerate((1.2, 1.56, 1.92)):
+        yy = yb + 0.3
+        g.lathe([(0.0, zb), (0.17, zb), (0.17, zb + 0.5), (0.1, zb + 0.62), (0.1, zb + 0.72), (0.0, zb + 0.72)], "st_dressing", axis="z",
+                center=(dx, yy, 0), n=12, cap0=False, cap1=False, smooth=True)
+    return g
+
+
+# ------------------------------------------------------------------ the depot
+
+def arch_ring(cx, cy, cz, r_in, r_out, a0, a1, n, axis_plane="yz"):
+    """Points of an arch band in a vertical plane: a list of quads [(inner a, inner b, outer b, outer a)]."""
+    quads = []
+    for k in range(n):
+        u0 = a0 + (a1 - a0) * k / n
+        u1 = a0 + (a1 - a0) * (k + 1) / n
+        ia = (r_in * math.cos(u0), r_in * math.sin(u0))
+        ib = (r_in * math.cos(u1), r_in * math.sin(u1))
+        oa = (r_out * math.cos(u0), r_out * math.sin(u0))
+        ob = (r_out * math.cos(u1), r_out * math.sin(u1))
+        quads.append((ia, ib, ob, oa))
+    return quads
+
+
+def wall_with_arch(g, x, y0, y1, z0, z1, ay0, ay1, spring, rise, sx, slot="st_brick", n=10, thick=0.45, gable=None):
+    """A wall in the plane x = const facing sx*X (and its inner face, thick back) with an arched opening
+    (ay0..ay1, straight sides to `spring`, a segmental head `rise` high). gable: (z_eave, z_ridge) adds the triangle."""
+    w = ay1 - ay0
+    yc = (ay0 + ay1) / 2
+    half = w / 2
+    r = (half * half + rise * rise) / (2 * rise)
+    cz = spring + rise - r
+    amax = math.asin(half / r)
+    head = []
+    for k in range(n + 1):
+        a = -amax + 2 * amax * k / n
+        head.append((yc + r * math.sin(a), cz + r * math.cos(a)))
+    for face, xx in ((sx, x), (-sx, x - sx * thick)):
+        # the wall around the opening as strips: left of it, right of it, and above it column by column
+        polys = [[(y0, z0), (ay0, z0), (ay0, z1), (y0, z1)], [(ay1, z0), (y1, z0), (y1, z1), (ay1, z1)]]
+        for (ya, za), (yb, zb) in zip(head[:-1], head[1:]):
+            polys.append([(ya, za), (yb, zb), (yb, z1), (ya, z1)])
+        for pl in polys:
+            if abs(pl[0][0] - pl[1][0]) < 1e-6 and abs(pl[2][1] - pl[1][1]) < 1e-6:
+                continue
+            pts = [(xx, yy, zz) for yy, zz in pl]
+            # pl is CCW seen from +X looking back? Points go +y then up: seen from +X that is CCW when y points left.
+            g.poly(pts if face > 0 else pts[::-1], slot)
+        if gable:
+            zeave, zridge = gable
+            ym = (y0 + y1) / 2
+            tri = [(xx, y0, z1), (xx, y1, z1), (xx, ym, zridge)]
+            g.poly(tri if face > 0 else tri[::-1], slot)
+    # reveals of the opening
+    for k in range(len(head) - 1):
+        (ya, za), (yb, zb) = head[k], head[k + 1]
+        pts = [(x, ya, za), (x, yb, zb), (x - sx * thick, yb, zb), (x - sx * thick, ya, za)]
+        g.poly(pts[::-1] if sx > 0 else pts, slot)
+    for yy, s in ((ay0, 1), (ay1, -1)):
+        pts = [(x, yy, z0), (x, yy, spring), (x - sx * thick, yy, spring), (x - sx * thick, yy, z0)]
+        g.poly(pts[::-1] if (s * sx) > 0 else pts, slot)
+    return head
+
+
+def depot():
+    """An engine shed of one road, about 1900: x -7..7, y -4..4, doors at +X; brick with pilasters and arched
+    windows, a slate roof with roof lights and a smoke vent, open planked doors, rails and a pit inside; a water crane,
+    a coal stage and a lamp in the yard; a cinder yard over the tile."""
+    g = C.Geo()
+    rng = np.random.default_rng(31)
+    x0, x1, y0, y1 = -7.0, 7.0, -4.0, 4.0
+    ze, zr = 4.4, 6.05
+    th = 0.45
+    # the yard: cinders over the tile, a little inside its edges
+    g.poly([(-7.9, -7.9, 0.025), (7.9, -7.9, 0.025), (7.9, 7.9, 0.025), (-7.9, 7.9, 0.025)], "dp_yard")
+    # floor inside, the pit between the rails, rails from the back wall to the tile's centre (the game's track goes on)
+    g.poly([(x0 + th, y0 + th, 0.05), (0.0, y0 + th, 0.05), (0.0, y1 - th, 0.05), (x0 + th, y1 - th, 0.05)], "st_floor_dark")
+    g.poly([(0.0, y0 + th, 0.05), (x1, y0 + th, 0.05), (x1, -2.4, 0.05), (0.0, -2.4, 0.05)], "st_floor_dark")
+    g.poly([(0.0, 2.4, 0.05), (x1, 2.4, 0.05), (x1, y1 - th, 0.05), (0.0, y1 - th, 0.05)], "st_floor_dark")
+    g.poly([(x0 + 0.8, -0.55, -0.6), (-0.6, -0.55, -0.6), (-0.6, 0.55, -0.6), (x0 + 0.8, 0.55, -0.6)], "st_floor_dark", col=(0.5, 0.5, 0.5))
+    for s in (-1, 1):
+        g.poly([(x0 + 0.8, s * 0.55, 0.06), (-0.6, s * 0.55, 0.06), (-0.6, s * 0.55, -0.6), (x0 + 0.8, s * 0.55, -0.6)][::(-1 if s > 0 else 1)], "st_brick_dark")
+        g.box(((x0 + th - 0.05) / 2, s * 0.795, 0.33), (-(x0 + th), 0.07, 0.15), "st_iron")
+        g.box(((x0 + th - 0.05) / 2, s * 0.795, 0.425), (-(x0 + th), 0.075, 0.04), "tk_railhead")
+    for k in range(int(-(x0 + th) / 0.65)):
+        g.box((x0 + th + 0.3 + k * 0.65, 0, 0.12), (0.25, 2.5, 0.13), "st_wood", col=(0.6, 0.55, 0.5))
+    # side walls: plinth, brick between pilasters, arched windows (outer face and an inner face)
+    g.box((0, y0 + 0.02, 0.3), (x1 - x0 + 0.16, 0.12, 0.6), "st_brick_dark")
+    g.box((0, y1 - 0.02, 0.3), (x1 - x0 + 0.16, 0.12, 0.6), "st_brick_dark")
+    piers = [x0, -3.5, 0.0, 3.5, x1]
+    for s, y in ((-1, y0), (1, y1)):
+        for k in range(len(piers) - 1):
+            xa, xb = piers[k] + 0.3, piers[k + 1] - 0.3
+            xm = (xa + xb) / 2
+            wy, wz0, wz1 = 1.5, 1.4, 3.1
+            wtop = wz1 + 0.75
+            # wall around the window: four quads on the outer face, the same inside
+            for face, yy in ((s, y), (-s, y - s * th)):
+                parts = [((xa, 0.0), (xb, 0.0), (xb, wz0), (xa, wz0)), ((xa, wtop), (xb, wtop), (xb, ze), (xa, ze)),
+                         ((xa, wz0), (xm - wy / 2, wz0), (xm - wy / 2, wtop), (xa, wtop)),
+                         ((xm + wy / 2, wz0), (xb, wz0), (xb, wtop), (xm + wy / 2, wtop))]
+                for pl in parts:
+                    pts = [(px, yy, pz) for px, pz in pl]
+                    g.poly(pts if face < 0 else pts[::-1], "st_brick")
+            # the arched head over the window as a filled half-disc of brick around the glass
+            n = 8
+            r = wy / 2
+            for kk in range(n):
+                a0, a1 = math.pi * kk / n, math.pi * (kk + 1) / n
+                p_in = [(xm + r * math.cos(a0), wz1 + r * math.sin(a0) * 0.7), (xm + r * math.cos(a1), wz1 + r * math.sin(a1) * 0.7)]
+                pts = [(p_in[0][0], y, p_in[0][1]), (p_in[1][0], y, p_in[1][1]), (p_in[1][0], y, wtop), (p_in[0][0], y, wtop)]
+                g.poly(pts if s > 0 else pts[::-1], "st_brick")
+                ro = r + 0.14
+                q = [(xm + r * math.cos(a0), wz1 + r * math.sin(a0) * 0.7), (xm + r * math.cos(a1), wz1 + r * math.sin(a1) * 0.7),
+                     (xm + ro * math.cos(a1), wz1 + ro * math.sin(a1) * 0.7 + 0.04), (xm + ro * math.cos(a0), wz1 + ro * math.sin(a0) * 0.7 + 0.04)]
+                pts = [(px, y + s * 0.02, pz) for px, pz in q]
+                g.poly(pts if s > 0 else pts[::-1], "st_dressing")
+            # glass set back, iron glazing bars
+            gy = y - s * 0.2
+            outline = [(xm - wy / 2, wz0), (xm + wy / 2, wz0), (xm + wy / 2, wz1)] + \
+                      [(xm + r * math.cos(math.pi * kk / 8), wz1 + r * math.sin(math.pi * kk / 8) * 0.7) for kk in range(1, 8)] + [(xm - wy / 2, wz1)]
+            pts = [(px, gy, pz) for px, pz in outline]
+            g.poly(pts[::-1] if s > 0 else pts, "st_window")
+            for kk in range(1, 4):
+                g.box((xm - wy / 2 + wy * kk / 4, gy + s * 0.02, (wz0 + wz1 + 0.3) / 2), (0.03, 0.03, wz1 + 0.3 - wz0), "st_iron")
+            for kk in range(1, 5):
+                g.box((xm, gy + s * 0.02, wz0 + (wz1 - wz0) * kk / 4), (wy, 0.03, 0.03), "st_iron")
+            # reveals and sill
+            for xx, sgn in ((xm - wy / 2, 1), (xm + wy / 2, -1)):
+                pts = [(xx, y, wz0), (xx, gy, wz0), (xx, gy, wz1 + 0.3), (xx, y, wz1 + 0.3)]
+                g.poly(pts[::-1] if (sgn * s) > 0 else pts, "st_brick")
+            g.box((xm, y + s * 0.06, wz0 - 0.04), (wy + 0.2, 0.16, 0.08), "st_dressing")
+        # pilasters, with a stone cap
+        for x in piers:
+            g.box((x, y + s * 0.1, ze / 2), (0.6, 0.2, ze), "st_brick", bottom=False, col=(0.92, 0.92, 0.92))
+            g.box((x, y + s * 0.12, ze - 0.1), (0.7, 0.26, 0.15), "st_dressing")
+        # a corbel course under the eaves
+        g.box((0, y + s * 0.06, ze - 0.12), (x1 - x0 + 0.4, 0.12, 0.2), "st_brick", col=(0.85, 0.85, 0.85))
+    # front gable with the doorway (at +X) and the back gable (at -X) with a round window
+    head = wall_with_arch(g, x1, y0, y1, 0.0, ze, -1.95, 1.95, 4.3, 0.75, 1, gable=(ze, zr), thick=th)
+    # voussoirs round the doorway
+    n = len(head) - 1
+    for k in range(n):
+        (ya, za), (yb, zb) = head[k], head[k + 1]
+        cy, cz0 = 0.0, 4.3 + 0.75 - ((1.95 ** 2 + 0.75 ** 2) / (2 * 0.75))
+        def out(p):
+            v = np.array([p[0] - cy, p[1] - cz0])
+            v = v / np.linalg.norm(v) * (np.linalg.norm(v) + 0.32)
+            return (cy + v[0], cz0 + v[1])
+        oa, ob = out((ya, za)), out((yb, zb))
+        pts = [(x1 + 0.03, ya, za), (x1 + 0.03, yb, zb), (x1 + 0.03, ob[0], ob[1]), (x1 + 0.03, oa[0], oa[1])]
+        g.poly(pts, "st_dressing" if k in (0, n // 2, n - 1) else "st_brick_dark", col=(1, 1, 1) if k in (0, n // 2, n - 1) else (1.3, 1.2, 1.15))
+    for s in (-1, 1):                              # stone jambs (impost blocks) at the spring
+        g.box((x1 + 0.03, s * 2.12, 4.3 - 0.1), (0.08, 0.38, 0.2), "st_dressing")
+    # front pilasters at the corners and a stone band at the eaves across the gable
+    for s in (-1, 1):
+        g.box((x1 + 0.1, s * 3.7, ze / 2), (0.2, 0.6, ze), "st_brick", bottom=False, col=(0.92, 0.92, 0.92))
+        g.box((x1 + 0.12, s * 3.7, ze - 0.1), (0.26, 0.7, 0.15), "st_dressing")
+    g.box((x1 + 0.05, 0, ze + 0.0), (0.1, 8.2, 0.1), "st_dressing")
+    # the oculus in the front gable, and a datestone-like roundel
+    for xx, sx in ((x1, 1), (x0, -1)):
+        zc = ze + 1.05
+        prof_g = [(0.42, xx + sx * 0.01), (0.0, xx + sx * 0.01)] if sx > 0 else [(0.0, xx + sx * 0.01), (0.42, xx + sx * 0.01)]
+        prof_s = [(0.58, xx + sx * 0.015), (0.42, xx + sx * 0.015)] if sx > 0 else [(0.42, xx + sx * 0.015), (0.58, xx + sx * 0.015)]
+        g.lathe(prof_g, "st_window", axis="x", center=(0, 0, zc), n=20, cap0=False, cap1=False)
+        g.lathe(prof_s, "st_dressing", axis="x", center=(0, 0, zc), n=20, cap0=False, cap1=False)
+        for a in range(4):
+            aa = a * math.pi / 4
+            bar(g, (xx + sx * 0.02, -0.42 * math.cos(aa), zc - 0.42 * math.sin(aa)), (xx + sx * 0.02, 0.42 * math.cos(aa), zc + 0.42 * math.sin(aa)), 0.025, 0.025, "st_iron")
+    # back wall: plain with two blind arches
+    for face, xx in ((-1, x0), (1, x0 + th)):
+        pts = [(xx, y1, 0.0), (xx, y0, 0.0), (xx, y0, ze), (xx, y1, ze)]
+        g.poly(pts if face < 0 else pts[::-1], "st_brick")
+        tri = [(xx, y1, ze), (xx, y0, ze), (xx, 0.0, zr)]
+        g.poly(tri if face < 0 else tri[::-1], "st_brick")
+    for yy in (-1.8, 1.8):
+        g.box((x0 - 0.03, yy, 2.2), (0.06, 1.5, 3.0), "st_brick", col=(0.8, 0.8, 0.8))
+    g.box((x0 - 0.1, 0, ze / 2), (0.2, 0.6, ze), "st_brick", col=(0.92, 0.92, 0.92))
+    # the roof: slate slopes with a cream fascia, roof lights, the smoke vent on the ridge
+    slope_z = gable_roof_x(g, x0, x1, y0, y1, ze, zr, over=0.4)
+    for s in (-1, 1):
+        for xc in (-4.6, -1.2, 2.2, 5.4):
+            ya, yb_ = s * 1.0, s * 3.0
+            za, zb_ = slope_z(ya) + 0.03, slope_z(yb_) + 0.03
+            pts = [(xc - 0.6, yb_, zb_), (xc + 0.6, yb_, zb_), (xc + 0.6, ya, za), (xc - 0.6, ya, za)]
+            g.poly(pts if s < 0 else pts[::-1], "st_window", col=(1.6, 1.7, 1.8))
+            for dx in (-0.6, 0.0, 0.6):
+                bar(g, (xc + dx, yb_, zb_ + 0.02), (xc + dx, ya, za + 0.02), 0.04, 0.04, "st_iron")
+    # smoke vent: a raised louvred ridge with its own little roof, along the middle 9 m
+    vx0, vx1 = -4.5, 4.5
+    g.box((0, 0, zr + 0.25), (vx1 - vx0, 0.9, 0.5), "st_paint_cream", col=(0.55, 0.55, 0.52))
+    for k in range(int((vx1 - vx0) / 0.3)):
+        x = vx0 + 0.15 + k * 0.3
+        for s in (-1, 1):
+            g.box((x, s * 0.47, zr + 0.25), (0.03, 0.03, 0.45), "st_paint_cream")
+    for s in (-1, 1):
+        q = [(vx0 - 0.2, s * 0.85, zr + 0.5), (vx1 + 0.2, s * 0.85, zr + 0.5), (vx1 + 0.2, 0.0, zr + 0.8), (vx0 - 0.2, 0.0, zr + 0.8)]
+        g.poly(q if s < 0 else q[::-1], "st_slate")
+    for x in (vx0 - 0.2, vx1 + 0.2):
+        tri = [(x, -0.85, zr + 0.5), (x, 0.85, zr + 0.5), (x, 0.0, zr + 0.8)]
+        g.poly(tri if x > 0 else tri[::-1], "st_paint_cream")
+    g.cylinder((vx0 - 0.2, 0, zr + 0.81), (vx1 + 0.2, 0, zr + 0.81), 0.06, "st_ridge", n=8)
+    # the doors: two planked leaves swung right open against the front wall, Z-braced, with strap hinges
+    for s in (-1, 1):
+        ya, yb_ = s * 2.0, s * 3.95
+        xx = x1 + 0.2
+        for k in range(10):
+            y_a = ya + (yb_ - ya) * k / 10
+            y_b = ya + (yb_ - ya) * (k + 1) / 10
+            t = tone(rng, 0.93, 1.05)
+            g.box((xx + 0.04, (y_a + y_b) / 2, 2.15), (0.07, abs(y_b - y_a) - 0.012, 4.3), "dp_door", col=t, bottom=False)
+        for zz in (0.5, 2.15, 3.8):
+            g.box((xx + 0.1, (ya + yb_) / 2, zz), (0.04, 1.9, 0.14), "dp_door", col=(0.85, 0.85, 0.85))
+        for (za, zb_) in ((0.5, 2.15), (2.15, 3.8)):
+            bar(g, (xx + 0.1, ya + s * 0.1, za), (xx + 0.1, yb_ - s * 0.1, zb_), 0.04, 0.12, "dp_door", col=(0.85, 0.85, 0.85))
+        for zz in (0.8, 3.5):
+            g.box((xx + 0.13, ya + s * 0.5, zz), (0.02, 1.0, 0.06), "st_iron")
+        g.box((xx - 0.02, ya, 2.15), (0.08, 0.08, 4.3), "st_iron")
+    # the water crane: a fluted column with a swinging arm along the line and a leather bag
+    wx, wy = 6.2, -5.4
+    g.lathe([(0.32, 0.0), (0.32, 0.25), (0.2, 0.32), (0.16, 0.5), (0.13, 2.6), (0.18, 2.7), (0.18, 2.85)], "st_paint_green", axis="z", center=(wx, wy, 0), n=14, cap0=False)
+    g.box((wx, wy, 2.95), (0.3, 0.3, 0.2), "st_paint_green")
+    bar(g, (wx + 0.1, wy, 3.0), (wx - 2.1, wy + 0.3, 3.0), 0.18, 0.18, "st_paint_green")
+    bar(g, (wx, wy, 3.1), (wx + 0.9, wy, 3.1), 0.1, 0.1, "st_iron")
+    g.lathe([(0.1, 1.3), (0.12, 1.6), (0.12, 3.0)], "st_iron", axis="z", center=(wx - 2.05, wy + 0.3, 0), n=10, cap0=True, cap1=True)
+    g.lathe([(0.0, 0.025), (0.9, 0.025), (0.9, 0.06), (0.0, 0.06)], "st_dressing", axis="z", center=(wx, wy, 0), n=16, cap0=False, cap1=False)
+    # the coal stage: a brick base with a timber deck, coal on it, tubs and a jib
+    cx0, cx1, cy0, cy1 = -3.0, 3.0, 4.7, 7.4
+    walls_box(g, cx0, cx1, cy0, cy1, 0.0, 1.2, "st_brick")
+    g.box(((cx0 + cx1) / 2, (cy0 + cy1) / 2, 1.24), (cx1 - cx0 + 0.2, cy1 - cy0 + 0.2, 0.08), "st_wood")
+    for k in range(13):
+        g.box((cx0 + 0.25 + k * 0.46, (cy0 + cy1) / 2, 1.285), (0.42, cy1 - cy0 + 0.18, 0.012), "st_wood", col=tone(rng, 0.85, 1.1))
+    import vehicles as V
+    V.coal_heap(g, cx0 + 0.4, cx0 + 3.4, cy0 + 0.9, cy1 - 0.2, 1.29, 0.7, seed=4, nx=14, ny=8)
+    for k, x in enumerate((1.2, 1.9, 2.5)):
+        g.lathe([(0.0, 1.29), (0.26, 1.29), (0.32, 1.75), (0.0, 1.75)], "st_iron", axis="z", center=(x, cy0 + 0.6 + 0.4 * (k % 2), 0), n=10, cap0=False, cap1=False)
+    for x in (cx0 + 0.2, cx1 - 0.2):
+        g.box((x, cy0 + 0.1, 2.3), (0.15, 0.15, 2.0), "st_wood")
+    bar(g, (cx1 - 0.2, cy0 + 0.1, 3.3), (cx1 - 0.2, cy0 - 1.2, 3.0), 0.12, 0.12, "st_wood")
+    g.lathe([(0.03, 2.2), (0.03, 3.0)], "st_iron", axis="z", center=(cx1 - 0.2, cy0 - 1.15, 0), n=6)
+    # a yard lamp
+    lx, ly = 7.3, 4.7
+    g.lathe([(0.17, 0.0), (0.17, 0.12), (0.09, 0.3), (0.05, 0.4), (0.045, 3.2), (0.07, 3.26)], "st_paint_green", axis="z", center=(lx, ly, 0), n=10, cap0=False)
+    g.lathe([(0.13, 3.26), (0.2, 3.66)], "st_lamp_glass", axis="z", center=(lx, ly, 0), n=4, cap0=True, cap1=False, smooth=False)
+    g.lathe([(0.24, 3.66), (0.12, 3.8), (0.0, 3.9)], "st_paint_green", axis="z", center=(lx, ly, 0), n=4, cap0=True, smooth=False)
+    # buffer stop at the back wall inside, and a few sleepers stacked by the shed
+    g.box((x0 + th + 0.25, 0, 0.75), (0.25, 2.2, 0.35), "st_paint_cream", col=(0.6, 0.3, 0.22))
+    for k in range(4):
+        g.box((-5.0, -5.3 - 0.0, 0.08 + k * 0.14), (2.6, 0.26, 0.14), "st_wood", col=(0.55, 0.48, 0.42))
+        g.box((-5.0, -5.6 + 0.0, 0.08 + k * 0.14), (2.6, 0.26, 0.14), "st_wood", col=(0.52, 0.46, 0.4)) if k < 3 else None
+    return g
+
+
+# ------------------------------------------------------------------ export and review
+
+PARTS = {
+    "st_plat_half": lambda: slab(False),
+    "st_plat_end": lambda: slab(True),
+    "st_fence": lambda: fence(False),
+    "st_fence_end": lambda: fence(True),
+    "st_canopy": canopy,
+    "st_lamp": lamp,
+    "st_bench": bench,
+    "st_board": board,
+    "st_building": building,
+}
+
+
+def build(name):
+    """A part by its full name (with _l / _r)."""
+    base, side = name[:-2], name[-1]
+    g = PARTS[base]()
+    return g if side == "l" else mirror_y(g)
+
+
+def export_all(only=None):
+    meta = {"origin": "the tile's centre on the track formation; +X along the station; authored for the front half (x 0..8)",
+            "platform_top_m": P, "face_from_centre_m": Y0}
+    out = {}
+    for base in PARTS:
+        for side in ("l", "r"):
+            name = f"{base}_{side}"
+            if only and not name.startswith(only):
+                continue
+            out[name] = C.export_asset(build(name).to_object(name), name, meta)
+    if not only or "depot_shed".startswith(only):
+        out["depot_shed"] = C.export_asset(depot().to_object("depot_shed"), "depot_shed",
+                                           {"origin": "the tile's centre on the floor (formation); doors to +X"})
+    return out
+
+
+_mesh_cache = {}
+
+
+def mesh_data(name):
+    import bpy
+    if name not in _mesh_cache:
+        if name == "depot_shed":
+            g = depot()
+        else:
+            g = build(name)
+        ob = g.to_object("_" + name)
+        ob.hide_render = True
+        ob.hide_viewport = True
+        _mesh_cache[name] = ob.data
+    return _mesh_cache[name]
+
+
+def put(name, x, y, z, yaw):
+    import bpy
+    ob = bpy.data.objects.new(name, mesh_data(name))
+    ob.location = (x, y, z)
+    ob.rotation_euler = (0, 0, yaw)
+    bpy.context.scene.collection.objects.link(ob)
+    return ob
+
+
+def hsh(*a):
+    h = 2166136261
+    for v in a:
+        h = ((h ^ (v & 0xFFFFFFFF)) * 16777619) & 0xFFFFFFFF
+    return h
+
+
+def station_parts(tx0, ty0, rows, length, z=0.0):
+    """The parts of a station along +X: rows across (+Y), `length` tiles along, by the contract's rules.
+    Returns [(name, x, y, z, yaw)] and the track lines."""
+    parts = []
+    lines = []
+    mid = (length - 1) // 2
+    for r in range(rows):
+        ty = ty0 + r
+        lines.append([(tx0 + i, ty + 0.5) for i in range(-1, length + 2)])
+        for p in range(length):
+            tx = tx0 + p
+            cx, cy = (tx + 0.5) * T, (ty + 0.5) * T
+            end_back, end_front = p == 0, p == length - 1
+            side_lo, side_hi = r > 0, r < rows - 1
+            building_side = "lo" if (r == 0 and p == mid) else None
+            # four halves: (which slab side of the tile, yaw, part side, is it the front half)
+            for front in (True, False):
+                yaw = 0.0 if front else math.pi
+                is_end = end_front if front else end_back
+                for tile_side in ("hi", "lo"):          # hi: +Y of the tile (left looking along +X)
+                    part_side = ("l" if tile_side == "hi" else "r") if front else ("r" if tile_side == "hi" else "l")
+                    neighbour = side_hi if tile_side == "hi" else side_lo
+                    slab_name = ("st_plat_end_" if is_end else "st_plat_half_") + part_side
+                    parts.append((slab_name, cx, cy, z, yaw))
+                    if building_side == tile_side:
+                        if front:
+                            parts.append(("st_building_" + part_side, cx, cy, z, yaw))
+                        continue
+                    if not neighbour:
+                        parts.append((("st_fence_end_" if is_end else "st_fence_") + part_side, cx, cy, z, yaw))
+                    hv = hsh(tx, ty, 1 if front else 0, 1 if tile_side == "hi" else 0)
+                    if not is_end and length >= 3 and not end_back and not end_front and (hsh(tx, ty) % 3) != 0:
+                        parts.append(("st_canopy_" + part_side, cx, cy, z, yaw))
+                    if hv % 2 == 0:
+                        parts.append(("st_lamp_" + part_side, cx, cy, z, yaw))
+                    if hv % 5 == 1:
+                        parts.append(("st_bench_" + part_side, cx, cy, z, yaw))
+                    if (r == 0 or r == rows - 1) and is_end and not neighbour:
+                        parts.append(("st_board_" + part_side, cx, cy, z, yaw))
+    return parts, lines
+
+
+def review(which=("all",)):
+    import bpy
+    import review as R
+    sys.path.append(os.path.dirname(os.path.abspath(__file__)))
+    import vehicles as V
+    out = os.path.join(C.OUT, "station")
+    C.clear_scene()
+    _mesh_cache.clear()
+    h = lambda px, py: 0
+    R.ground(-6, -4, 22, 16, h)
+    lines = []
+    # a 1 x 1, a 2 x 3 and a 3 x 5 along X, a 1 x 1 next to the depot
+    for (tx0, ty0, rows, length) in ((-4, -2, 1, 1), (1, -2, 2, 3), (6, 1, 3, 5), (0, 5, 1, 2)):
+        parts, ln = station_parts(tx0, ty0, rows, length)
+        lines += ln
+        for name, x, y, z, yaw in parts:
+            put(name, x, y, z, yaw)
+    R.place(R.layout(lines, h))
+    # a depot facing +X at (-3, 5) with track out of its doors
+    put("depot_shed", -2.5 * T, 5.5 * T, 0.0, 0.0)
+    R.place(R.layout([[(-2.5, 5.5), (-2, 5.5), (-1, 5.5)]], h), prefix="dep")
+    # a train standing at the big station
+    rail_top = 0.535
+    for i, k in enumerate(["veh_tank_engine", "veh_coach", "veh_coach", "veh_wagon_coal"]):
+        b = V.assemble(k, (6 + 4.5) * T - 8.0 * i, 2.5 * T, 0.0, phase=0.4)
+        b.location.z = rail_top
+    C.review_world()
+    C.game_camera((8.5 * T, 2.5 * T, 2.0), 7.5 * T, yaw=-30.0)
+    C.render_still(os.path.join(out, "station_3x5.jpg"), samples=96, label="r1b-art")
+    C.game_camera((2.5 * T, -1.0 * T, 2.0), 4.5 * T, yaw=-30.0)
+    C.render_still(os.path.join(out, "station_2x3_1x1.jpg"), samples=96, label="r1b-art")
+    C.game_camera((8.5 * T, 1.5 * T, 3.0), 2.6 * T, yaw=-35.0)
+    C.render_still(os.path.join(out, "building_close.jpg"), samples=128, label="r1b-art")
+    C.game_camera((-2.0 * T, 5.5 * T, 3.0), 2.4 * T, yaw=-60.0)
+    C.render_still(os.path.join(out, "depot_close.jpg"), samples=128, label="r1b-art")
+    C.game_camera((4.0 * T, 2.0 * T, 2.0), 16.0 * T, yaw=-30.0)
+    C.render_still(os.path.join(out, "stations_wide.jpg"), samples=96, label="r1b-art")
+    C.game_camera((8.5 * T, 2.5 * T, 2.0), 3.0 * T, yaw=150.0)
+    C.render_still(os.path.join(out, "station_back.jpg"), samples=96, label="r1b-art")
+
+
+if __name__ == "__main__":
+    argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+    only = next((a[5:] for a in argv if a.startswith("only=")), None)
+    C.clear_scene()
+    if not argv or "export" in argv:
+        export_all(only)
+    if "review" in argv:
+        review()

@@ -372,6 +372,229 @@ def coach():
     return g
 
 
+
+# ------------------------------------------------------------------ the tender engine
+
+TENDER_ENGINE_AXLES = [2.25, 0.70, -0.85]          # the coupled wheels (veh_wheelset_engine), rods about the middle one
+TENDER_AXLES = [-2.2, -3.25]                       # the tender's wheels (veh_wheelset_small)
+
+
+def splasher(g, x, r, y, w, slot, line_slot):
+    """A curved splasher over a coupled wheel: an arc of sheet from the footplate over the wheel, with a brass beading."""
+    n = 12
+    zc = ENGINE_WHEEL_R
+    top, side = [], []
+    for k in range(n + 1):
+        a = math.pi * k / n
+        px, pz = x + r * math.cos(a), zc + r * math.sin(a)
+        top.append((px, pz))
+    for k in range(n):
+        (xa, za), (xb, zb) = top[k], top[k + 1]
+        za, zb = max(za, 1.36), max(zb, 1.36)
+        # the outer face (looking out of the engine, to sign(y))
+        s = 1 if y > 0 else -1
+        yo = y + s * w / 2
+        pts = [(xa, yo, 1.36), (xb, yo, 1.36), (xb, yo, zb), (xa, yo, za)]
+        g.poly(pts if s > 0 else pts[::-1], slot)
+        # the curved top
+        q = [(xa, y - w / 2, za), (xb, y - w / 2, zb), (xb, y + w / 2, zb), (xa, y + w / 2, za)]
+        g.poly(q[::-1], slot)
+        # beading along the edge
+        bar_q = [(xa, yo + s * 0.012, za - 0.03), (xb, yo + s * 0.012, zb - 0.03), (xb, yo + s * 0.012, zb + 0.005), (xa, yo + s * 0.012, za + 0.005)]
+        g.poly(bar_q if s > 0 else bar_q[::-1], line_slot)
+
+
+def tender_engine():
+    """A six-coupled goods engine with inside cylinders and a short six-wheel-looking tender, one rigid 8 m vehicle:
+    front buffers at +4, the tender's at -4."""
+    g = C.Geo()
+    P = "eng_paint"
+    zf = 1.36
+    bz = 2.25
+    br = 0.72
+    # frames and footplate of the engine, valance, buffer beam
+    for y in (-0.62, 0.62):
+        g.box((1.0, y, 0.85), (5.6, 0.05, 0.95), "vh_black")
+    g.box((1.05, 0, zf - 0.03), (5.5, 2.5, 0.06), "vh_black")
+    for y in (-1.235, 1.235):
+        g.box((1.05, y, zf - 0.1), (5.4, 0.03, 0.16), "vh_black")
+    buffers(g, 3.78, 1, beam_slot="vh_red", beam=(0.14, 2.5, 0.5))
+    g.box((3.66, 0.0, zf + 0.12), (0.16, 0.2, 0.24), "vh_black")                       # lamp
+    g.box((3.75, 0.0, zf + 0.12), (0.01, 0.12, 0.12), "vh_lamp")
+    for y in (-0.8, 0.8):                                                            # lamp irons
+        g.box((3.68, y, zf + 0.1), (0.05, 0.05, 0.2), "vh_iron")
+    # splashers over the coupled wheels, with brass beading; sandboxes on the leading ones
+    for x in TENDER_ENGINE_AXLES:
+        for y in (-1.0, 1.0):
+            splasher(g, x, ENGINE_WHEEL_R + 0.08, y, 0.36, P, "vh_brass")
+    for y in (-1.0, 1.0):
+        g.box((1.48, y, zf + 0.2), (0.4, 0.3, 0.4), P)
+        g.box((1.48, y, zf + 0.41), (0.42, 0.32, 0.03), "vh_black")
+    # smokebox on a saddle, its door with hinges and a dart handle
+    g.box((2.95, 0, 1.68), (0.75, 1.0, 0.6), "vh_black")
+    g.lathe([(br + 0.05, 2.6), (br + 0.05, 3.32)], "vh_black", axis="x", center=(0, 0, bz), n=32, cap0=True, cap1=False)
+    g.lathe([(br + 0.05, 3.32), (br, 3.34), (br - 0.08, 3.38), (0.5, 3.42), (0.0, 3.44)], "vh_black", axis="x", center=(0, 0, bz), n=32, cap0=False, cap1=False)
+    g.lathe([(0.56, 3.33), (0.56, 3.36)], "vh_iron", axis="x", center=(0, 0, bz), n=32, cap0=False, cap1=False)
+    for dz in (-0.28, 0.28):
+        g.box((3.42, 0.18, bz + dz), (0.04, 0.55, 0.05), "vh_iron")
+    g.cylinder((3.44, 0, bz), (3.52, 0, bz), 0.05, "vh_iron", n=8)
+    g.box((3.53, 0, bz), (0.03, 0.04, 0.3), "vh_iron")
+    # boiler with bands, handrails on knobs
+    g.lathe([(br, -0.15), (br, 2.6)], P, axis="x", center=(0, 0, bz), n=32, cap0=False, cap1=False)
+    for x in (0.25, 1.05, 1.85, 2.58):
+        g.lathe([(br + 0.012, x - 0.02), (br + 0.012, x + 0.02)], "vh_brass" if x == 2.58 else "vh_black", axis="x", center=(0, 0, bz), n=32, cap0=False, cap1=False)
+    for y in (-0.7, 0.7):
+        g.cylinder((-0.1, y, bz + 0.38), (3.25, y, bz + 0.38), 0.016, "vh_brass", n=6)
+        for x in (0.3, 1.4, 2.4, 3.15):
+            g.box((x, y * 0.98, bz + 0.37), (0.02, 0.07, 0.06), "vh_iron")
+    # firebox: a round-topped casing a little larger, with the washout plugs
+    g.lathe([(br + 0.06, -0.95), (br + 0.06, -0.15)], P, axis="x", center=(0, 0, bz), n=32, cap0=False, cap1=False)
+    g.box((-0.55, 0, 1.75), (0.8, 1.5, 0.75), P)
+    g.lathe([(br + 0.075, -0.17), (br + 0.075, -0.13)], "vh_brass", axis="x", center=(0, 0, bz), n=32, cap0=False, cap1=False)
+    # chimney with a copper cap, a tall brass dome, brass safety valves, a whistle
+    g.lathe([(0.3, bz + 0.6), (0.21, bz + 0.78), (0.19, bz + 1.35), (0.205, bz + 1.45)], "vh_black", axis="z", center=(3.0, 0, 0), n=24, cap0=False, cap1=False)
+    g.lathe([(0.205, bz + 1.45), (0.26, bz + 1.56), (0.26, bz + 1.64), (0.17, bz + 1.65), (0.0, bz + 1.65)], "vh_copper", axis="z", center=(3.0, 0, 0), n=24, cap0=False, cap1=False)
+    g.lathe([(0.46, bz + 0.5), (0.46, bz + 0.66), (0.42, bz + 0.8), (0.37, bz + 0.95), (0.29, bz + 1.08), (0.17, bz + 1.15), (0.0, bz + 1.18)],
+            "vh_brass", axis="z", center=(1.25, 0, 0), n=24, cap0=False, cap1=False)
+    g.lathe([(0.28, bz + 0.62), (0.24, bz + 0.78), (0.12, bz + 0.84), (0.09, bz + 1.08), (0.12, bz + 1.1), (0.0, bz + 1.12)],
+            "vh_brass", axis="z", center=(-0.55, 0, 0), n=16, cap0=False, cap1=False)
+    g.cylinder((-0.85, -0.25, bz + 0.7), (-0.85, -0.25, bz + 1.18), 0.035, "vh_brass", n=8)
+    # cab: front spectacle plate, sides with a cut-out, a roof with rain strips, the back open to the tender
+    cx0, cx1 = -1.85, -0.95
+    zt = 3.38
+    g.box((cx1 - 0.03, 0, (zf + zt) / 2), (0.06, 2.5, zt - zf), P)
+    for y in (-0.78, 0.78):
+        for rr, d, slot in ((0.2, 0.025, "vh_brass"), (0.16, 0.026, "vh_window")):
+            g.lathe([(rr, 0.0), (rr, d)], slot, axis="x", center=(cx1, y, 2.98), n=16, cap0=False, cap1=True)
+    for s in (-1, 1):
+        y = s * 1.23
+        g.box(((cx0 + cx1) / 2, y, (zf + 2.3) / 2), (cx1 - cx0, 0.05, 2.3 - zf), P)
+        g.box((cx1 - 0.15, y, (2.3 + zt) / 2), (0.3, 0.05, zt - 2.3), P)
+        g.box((cx0 + 0.08, y, (2.3 + zt) / 2), (0.16, 0.05, zt - 2.3), P)
+        g.box(((cx0 + cx1) / 2, y + s * 0.03, 2.31), (cx1 - cx0, 0.03, 0.05), "vh_wood")
+        frame_rect(g, cx0 + 0.06, cx1 - 0.06, zf + 0.08, 2.2, y, "vh_green_line", w=0.022, proud=0.006, side=s)
+        g.cylinder((cx0 + 0.25, y + s * 0.04, zf + 0.1), (cx0 + 0.25, y + s * 0.04, 2.55), 0.016, "vh_brass", n=6)
+        g.box((cx0 + 0.25, s * 1.18, 0.95), (0.32, 0.18, 0.03), "vh_black")              # steps
+        g.box((cx0 + 0.25, s * 1.18, 0.6), (0.32, 0.18, 0.03), "vh_black")
+        g.box((cx0 + 0.25, s * 1.26, 0.92), (0.03, 0.03, 0.7), "vh_black")
+        # the reversing rod along the right side, from the cab to the front
+        if s < 0:
+            g.box((0.9, y + s * 0.02, zf + 0.35), (3.6, 0.03, 0.04), "vh_iron")
+    roof(g, cx0 - 0.25, cx1 + 0.06, 2.62, 0.3, 0.05, zt + 0.3, "vh_black")
+    for s in (-1, 1):
+        g.box(((cx0 + cx1) / 2 - 0.1, s * 1.0, zt + 0.24), (cx1 - cx0 + 0.3, 0.03, 0.03), "vh_black")
+    g.box((-1.2, 0, 2.15), (0.4, 1.4, 1.5), "vh_black")              # backhead, seen through the cab openings
+    g.box(((cx0 + cx1) / 2, 0, zf + 0.02), (cx1 - cx0, 2.4, 0.04), "vh_wood")
+    # the tender: frames, tank with a flared top, coal, tool boxes, water filler, handrails
+    tx0, tx1 = -3.72, -1.98
+    for y in (-0.95, 0.95):
+        g.box(((tx0 + tx1) / 2, y, 0.8), (tx1 - tx0 + 0.1, 0.08, 0.45), "vh_black")
+    g.box(((tx0 + tx1) / 2, 0, 1.12), (tx1 - tx0 + 0.1, 2.36, 0.08), "vh_black")
+    buffers(g, -3.75, -1, beam_slot="vh_red", beam=(0.14, 2.4, 0.42))
+    axle_guards(g, TENDER_AXLES, z_top=1.05, half=0.98, wheel_r=WAGON_WHEEL_R)
+    zt0, zt1 = 1.16, 2.45
+    g.box(((tx0 + tx1) / 2, 0, (zt0 + zt1) / 2), (tx1 - tx0, 2.3, zt1 - zt0), P)
+    for s in (-1, 1):
+        # the flare: an outward-leaning coping
+        a = [(tx0, s * 1.15, zt1), (tx1, s * 1.15, zt1), (tx1, s * 1.27, zt1 + 0.22), (tx0, s * 1.27, zt1 + 0.22)]
+        g.poly(a[::-1] if s > 0 else a, P)
+        b = [(tx0, s * 1.13, zt1), (tx1, s * 1.13, zt1), (tx1, s * 1.25, zt1 + 0.22), (tx0, s * 1.25, zt1 + 0.22)]
+        g.poly(b if s > 0 else b[::-1], "vh_black")
+        g.cylinder((tx0, s * 1.27, zt1 + 0.22), (tx1, s * 1.27, zt1 + 0.22), 0.02, "vh_black", n=6)
+        frame_rect(g, tx0 + 0.1, tx1 - 0.1, zt0 + 0.1, zt1 - 0.1, s * 1.15, "vh_green_line", w=0.022, proud=0.006, side=s)
+        g.cylinder((tx0 + 0.06, s * 1.19, zt0 + 0.1), (tx0 + 0.06, s * 1.19, zt1 + 0.1), 0.016, "vh_brass", n=6)
+        g.cylinder((tx1 - 0.06, s * 1.19, zt0 + 0.1), (tx1 - 0.06, s * 1.19, zt1 + 0.1), 0.016, "vh_brass", n=6)
+        g.box((tx0 + 0.2, s * 1.18, 0.95), (0.3, 0.16, 0.03), "vh_black")
+    # the back plate with its flare, the coal space and the water filler at the back
+    g.box((tx0 + 0.02, 0, zt1 + 0.12), (0.04, 2.3, 0.24), P)
+    coal_heap(g, tx0 + 0.45, tx1, -1.12, 1.12, zt1, 0.42, seed=8, nx=12, ny=12)
+    g.box((tx0 + 0.22, 0, zt1 + 0.05), (0.4, 2.2, 0.1), "vh_black")
+    g.cylinder((tx0 + 0.22, 0.5, zt1 + 0.1), (tx0 + 0.22, 0.5, zt1 + 0.24), 0.16, "vh_black", n=14)
+    for y in (-0.75, 0.75):
+        g.box((tx1 - 0.05, y, zt1 + 0.12), (0.12, 0.5, 0.24), "vh_black")              # tool boxes at the front
+    g.box((tx0 + 0.08, 0.0, zf + 0.12), (0.16, 0.2, 0.24), "vh_black")                  # tail lamp
+    g.box((tx0 - 0.0, 0.0, zf + 0.12), (0.01, 0.12, 0.12), "vh_red")
+    # the fall plate and the gap between engine and tender
+    g.box((-1.92, 0, zf + 0.01), (0.2, 1.4, 0.03), "vh_iron")
+    return g
+
+
+# ------------------------------------------------------------------ the covered van
+
+def covered_van():
+    """A four-wheel covered goods van: vertical planking in outside framing with diagonal braces, sliding doors on
+    each side, an arched roof, end vents."""
+    g = C.Geo()
+    P = "wagon_paint"
+    rng = np.random.default_rng(17)
+    for y in (-1.0, 1.0):
+        g.box((0, y, 0.72), (6.9, 0.12, 0.3), "vh_black")
+    for x in (-1.0, 0.0, 1.0):
+        g.box((x, 0, 0.72), (0.1, 1.9, 0.22), "vh_black")
+    buffers(g, 3.45, 1, beam_slot="vh_black", beam=(0.15, 2.45, 0.36))
+    buffers(g, -3.45, -1, beam_slot="vh_black", beam=(0.15, 2.45, 0.36))
+    axle_guards(g, WAGON_AXLES, z_top=0.6, half=0.95, wheel_r=WAGON_WHEEL_R)
+    # brake gear: lever along one side, V-hangers, blocks
+    g.box((0.4, -1.12, 0.62), (2.2, 0.03, 0.06), "vh_iron")
+    for x in WAGON_AXLES:
+        for y in (-0.8, 0.8):
+            g.box((x + (0.5 if x < 0 else -0.5), y, WAGON_WHEEL_R), (0.08, 0.1, 0.3), "vh_wood")
+    hx, hy = 3.3, 1.2
+    zb, zt = 0.88, 2.72
+    g.box((0, 0, (zb + zt) / 2), (2 * hx, 2 * hy, zt - zb), P, col=(0.96, 0.96, 0.96))
+    # planks: vertical boards on the sides and ends, each its own tone
+    n = 44
+    for s in (-1, 1):
+        for k in range(n):
+            x = -hx + (k + 0.5) * 2 * hx / n
+            g.box((x, s * (hy + 0.01), (zb + zt) / 2), (2 * hx / n - 0.012, 0.02, zt - zb - 0.02), P, col=tone_v(rng), bottom=False)
+    for sx in (-1, 1):
+        for k in range(16):
+            y = -hy + (k + 0.5) * 2 * hy / 16
+            g.box((sx * (hx + 0.01), y, (zb + zt) / 2 - 0.1), (0.02, 2 * hy / 16 - 0.012, zt - zb - 0.2), P, col=tone_v(rng), bottom=False)
+    # outside framing: corner posts, middle posts, top and bottom rails, diagonal braces (in the body colour, darker)
+    F = (0.78, 0.78, 0.78)
+    for s in (-1, 1):
+        y = s * (hy + 0.04)
+        for x in (-hx + 0.05, -1.6, -0.75, 0.75, 1.6, hx - 0.05):
+            g.box((x, y, (zb + zt) / 2), (0.1, 0.05, zt - zb), P, col=F)
+        g.box((0, y, zb + 0.06), (2 * hx, 0.05, 0.12), P, col=F)
+        g.box((0, y, zt - 0.05), (2 * hx, 0.05, 0.1), P, col=F)
+        for x0, x1 in ((-hx + 0.1, -1.65), (1.65, hx - 0.1)):
+            d = np.array([x1 - x0, 0, zt - zb - 0.25])
+            ln = float(np.linalg.norm(d))
+            pitch = math.atan2(d[2], d[0]) * (1 if x0 < 0 else -1)
+            mid = np.array([(x0 + x1) / 2, y, (zb + zt) / 2])
+            xf = lambda q, mid=mid, pitch=pitch: mid + np.array([q[0] * math.cos(pitch) - q[2] * math.sin(pitch), q[1], q[0] * math.sin(pitch) + q[2] * math.cos(pitch)])
+            g.box((0, 0, 0), (ln, 0.05, 0.1), P, col=F, xf=xf)
+        # the sliding door: a planked leaf proud of the side, its top rail and hangers, a handle and a label board
+        yd = s * (hy + 0.09)
+        g.box((0.0, yd, (zb + zt) / 2 + 0.02), (1.5, 0.05, zt - zb - 0.12), P, col=(0.9, 0.9, 0.9))
+        for k in range(1, 8):
+            g.box((-0.75 + k * 1.5 / 8, yd + s * 0.026, (zb + zt) / 2 + 0.02), (0.012, 0.004, zt - zb - 0.14), "vh_black")
+        g.box((0.0, yd + s * 0.03, zb + 0.95), (1.5, 0.03, 0.08), P, col=F)
+        bar_d = np.array([1.4, 0, zt - zb - 0.3])
+        g.box((0.0, s * (hy + 0.13), zt - 0.02), (3.4, 0.04, 0.05), "vh_iron")              # door rail
+        g.box((0.0, s * (hy + 0.13), zb + 0.02), (3.4, 0.04, 0.04), "vh_iron")
+        g.box((0.6, yd + s * 0.04, zb + 0.95), (0.05, 0.04, 0.2), "vh_iron")
+        g.box((-1.2, y + s * 0.02, zb + 1.3), (0.4, 0.02, 0.25), "vh_black")
+    # ends: vents near the top, a grab rail
+    for sx in (-1, 1):
+        g.box((sx * (hx + 0.03), 0, zt - 0.25), (0.02, 1.4, 0.18), "vh_black")
+        for k in range(5):
+            g.box((sx * (hx + 0.04), -0.56 + k * 0.28, zt - 0.25), (0.02, 0.2, 0.025), P)
+        g.box((sx * (hx + 0.05), 0.85, zb + 0.9), (0.03, 0.03, 0.8), "vh_iron")
+    roof(g, -hx - 0.12, hx + 0.12, 2.6, 0.32, 0.05, zt + 0.32, "vh_roof")
+    for x in (-hx - 0.12, hx + 0.12):
+        pass
+    return g
+
+
+def tone_v(rng):
+    t = float(rng.uniform(0.9, 1.04))
+    return (t, t, t)
+
+
 # ------------------------------------------------------------------ export and review
 
 def check_size(g, name):
@@ -382,7 +605,7 @@ def check_size(g, name):
     assert size[0] <= 8.001 and size[1] <= 2.8 and hi[2] <= 4.0, f"{name} breaks the size rule"
 
 
-def export_all():
+def export_all(only=None):
     meta_common = {"origin": "the middle of the vehicle on the rail top (0.535 m above the formation); +X front", "length_over_buffers_m": 8.0}
     for name, g, extra in (("veh_tank_engine", tank_engine(), {"axles_x": ENGINE_AXLES, "wheel_radius": ENGINE_WHEEL_R, "wheelset": "veh_wheelset_engine",
                                                                  "rods": {"mesh": "veh_tank_rod", "side_y": 1.0, "crank_radius": CRANK_R,
@@ -390,8 +613,17 @@ def export_all():
                                                                           "place": "for wheel turn t about +Y (Blender): (R sin(a0 + t), +-1.0, wheel_radius + R cos(a0 + t)); the -Y rod is the same mesh turned 180 degrees about Z"}}),
                            ("veh_wagon_coal", open_wagon(True), {"axles_x": WAGON_AXLES, "wheel_radius": WAGON_WHEEL_R, "wheelset": "veh_wheelset_small"}),
                            ("veh_wagon_empty", open_wagon(False), {"axles_x": WAGON_AXLES, "wheel_radius": WAGON_WHEEL_R, "wheelset": "veh_wheelset_small"}),
-                           ("veh_coach", coach(), {"axles_x": COACH_AXLES, "wheel_radius": COACH_WHEEL_R, "wheelset": "veh_wheelset_coach"})):
+                           ("veh_coach", coach(), {"axles_x": COACH_AXLES, "wheel_radius": COACH_WHEEL_R, "wheelset": "veh_wheelset_coach"}),
+                           ("veh_tender_engine", tender_engine(), {"axles_x": TENDER_ENGINE_AXLES + TENDER_AXLES,
+                                                                   "wheelsets": [{"mesh": "veh_wheelset_engine", "x": x, "radius": ENGINE_WHEEL_R} for x in TENDER_ENGINE_AXLES]
+                                                                   + [{"mesh": "veh_wheelset_small", "x": x, "radius": WAGON_WHEEL_R} for x in TENDER_AXLES],
+                                                                   "rods": {"mesh": "veh_tank_rod", "middle_axle_x": TENDER_ENGINE_AXLES[1], "side_y": 1.0, "crank_radius": CRANK_R,
+                                                                            "crank_at_rest_deg": {"+Y": 90, "-Y": 0},
+                                                                            "place": "as on the tank engine, moved forward by middle_axle_x"}}),
+                           ("veh_covered_van", covered_van(), {"axles_x": WAGON_AXLES, "wheel_radius": WAGON_WHEEL_R, "wheelset": "veh_wheelset_small"})):
         check_size(g, name)
+        if only and not name.startswith(only):
+            continue
         m = dict(meta_common)
         m.update(extra)
         C.export_asset(g.to_object(name), name, m)
@@ -403,38 +635,48 @@ def export_all():
                    {"origin": "on the middle crank pin; place at (crank x + R cos(phase), side y, R + R sin(phase)) in the engine's frame, no rotation"})
 
 
+WHEELSETS = {"veh_wheelset_engine": (ENGINE_WHEEL_R, 14, "eng_paint", True), "veh_wheelset_small": (WAGON_WHEEL_R, 8, "vh_iron", False),
+             "veh_wheelset_coach": (COACH_WHEEL_R, 10, "vh_wood", False)}
+
+
+def running_gear(kind):
+    """[(wheelset, axle x)] and the x of the rods' middle axle (None: no rods) of a vehicle kind."""
+    e, sm, co = "veh_wheelset_engine", "veh_wheelset_small", "veh_wheelset_coach"
+    return {"veh_tank_engine": ([(e, x) for x in ENGINE_AXLES], 0.0),
+            "veh_tender_engine": ([(e, x) for x in TENDER_ENGINE_AXLES] + [(sm, x) for x in TENDER_AXLES], TENDER_ENGINE_AXLES[1]),
+            "veh_wagon_coal": ([(sm, x) for x in WAGON_AXLES], None), "veh_wagon_empty": ([(sm, x) for x in WAGON_AXLES], None),
+            "veh_covered_van": ([(sm, x) for x in WAGON_AXLES], None), "veh_coach": ([(co, x) for x in COACH_AXLES], None)}[kind]
+
+
 def assemble(kind, x, y, yaw, phase=0.0):
     """A vehicle placed in a review scene: its body plus wheelsets (and rods), as the game would."""
     import bpy
-    builders = {"veh_tank_engine": (tank_engine, ENGINE_AXLES, ENGINE_WHEEL_R, "veh_wheelset_engine"),
-                "veh_wagon_coal": (lambda: open_wagon(True), WAGON_AXLES, WAGON_WHEEL_R, "veh_wheelset_small"),
-                "veh_wagon_empty": (lambda: open_wagon(False), WAGON_AXLES, WAGON_WHEEL_R, "veh_wheelset_small"),
-                "veh_coach": (coach, COACH_AXLES, COACH_WHEEL_R, "veh_wheelset_coach")}
-    build, axles, r, ws = builders[kind]
+    builders = {"veh_tank_engine": tank_engine, "veh_tender_engine": tender_engine, "veh_wagon_coal": lambda: open_wagon(True),
+                "veh_wagon_empty": lambda: open_wagon(False), "veh_coach": coach, "veh_covered_van": covered_van}
     cache = assemble.__dict__.setdefault("cache", {})
     if kind not in cache:
-        cache[kind] = build().to_object("_" + kind).data
-    if ws not in cache:
-        wr = {"veh_wheelset_engine": (ENGINE_WHEEL_R, 14, "eng_paint", True), "veh_wheelset_small": (WAGON_WHEEL_R, 8, "vh_iron", False),
-              "veh_wheelset_coach": (COACH_WHEEL_R, 10, "vh_wood", False)}[ws]
-        cache[ws] = wheelset(*wr).to_object("_" + ws).data
+        cache[kind] = builders[kind]().to_object("_" + kind).data
+    gear, rod_x = running_gear(kind)
     obs = []
     body = bpy.data.objects.new(kind, cache[kind])
     obs.append(body)
-    for ax in axles:
+    for ws, ax in gear:
+        if ws not in cache:
+            cache[ws] = wheelset(*WHEELSETS[ws]).to_object("_" + ws).data
+        r = WHEELSETS[ws][0]
         w = bpy.data.objects.new(ws, cache[ws])
         w.parent = body
         w.location = (ax, 0, r)
-        w.rotation_euler = (0, phase, 0)
+        w.rotation_euler = (0, phase * ENGINE_WHEEL_R / r, 0)
         obs.append(w)
-    if kind == "veh_tank_engine":
+    if rod_x is not None:
         if "rod" not in cache:
             cache["rod"] = coupling_rod(ENGINE_AXLES).to_object("_rod").data
         for side in (1, -1):
             rd = bpy.data.objects.new("rod", cache["rod"])
             rd.parent = body
             a = CRANK_A0[side] + phase
-            rd.location = (CRANK_R * math.sin(a), side * 1.0, r + CRANK_R * math.cos(a))
+            rd.location = (rod_x + CRANK_R * math.sin(a), side * 1.0, ENGINE_WHEEL_R + CRANK_R * math.cos(a))
             rd.rotation_euler = (0, 0, 0 if side > 0 else math.pi)
             obs.append(rd)
     body.location = (x, y, 0)
@@ -454,26 +696,23 @@ def review():
     track_parts = R.layout([[(-3, .5), (-2, .5), (-1, .5), (0, .5), (1, .5), (2, .5), (3, .5)]], lambda px, py: 0)
     R.place(track_parts)
     rail_top = 0.535
-    order = ["veh_tank_engine", "veh_wagon_coal", "veh_coach", "veh_wagon_empty", "veh_coach"]
+    order = ["veh_tender_engine", "veh_covered_van", "veh_wagon_coal", "veh_covered_van", "veh_tank_engine", "veh_coach", "veh_coach"]
     for i, k in enumerate(order):
         b = assemble(k, 12.0 - 8.0 * i, 8.0, 0.0, phase=0.6)
         b.location.z = rail_top
     C.review_world()
     out = os.path.join(C.OUT, "train")
-    C.game_camera((0.0, 8.0, 1.5), 34.0, yaw=-30.0)
-    C.render_still(os.path.join(out, "train_close.jpg"), samples=128)
-    C.game_camera((6.0, 8.0, 1.5), 14.0, yaw=-55.0)
-    C.render_still(os.path.join(out, "engine_close.jpg"), samples=128)
-    C.game_camera((0.0, 8.0, 1.5), 80.0, yaw=-30.0)
-    C.render_still(os.path.join(out, "train_mid.jpg"), samples=96)
-    C.game_camera((-8.0, 8.0, 1.5), 16.0, yaw=150.0)
-    C.render_still(os.path.join(out, "coach_wagon_back.jpg"), samples=128)
-
+    for name, tgt, w, yaw in (("train_close", (-4.0, 8.0, 1.5), 40.0, -30.0), ("tender_engine_close", (12.0, 8.0, 1.6), 11.0, -55.0),
+                              ("tank_engine_close", (-20.0, 8.0, 1.6), 11.0, -40.0), ("van_close", (4.0, 8.0, 1.5), 11.0, 150.0),
+                              ("train_mid", (-8.0, 8.0, 1.5), 90.0, -30.0)):
+        C.game_camera(tgt, w, yaw=yaw)
+        C.render_still(os.path.join(out, name + ".jpg"), samples=128, label="r1b-art")
 
 if __name__ == "__main__":
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     C.clear_scene()
+    only = next((a[5:] for a in argv if a.startswith("only=")), None)
     if not argv or "export" in argv:
-        export_all()
+        export_all(only)
     if "review" in argv:
         review()

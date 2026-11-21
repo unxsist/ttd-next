@@ -25,7 +25,7 @@ Our own rules, after the plan (section 5) and how OpenTTD behaves (`docs/mechani
   - it has no orders (it roams and stops at every station it meets); or
   - its current order is a station order without non-stop (TTD's old default: stop at every station on the way);
   and it is not the station it last stopped at while still on it (so leaving a station never stops it there again).
-  A train sent to a depot stops nowhere on the way.
+  A train sent to a depot, or whose current order is a depot, stops nowhere on the way.
 - **Where:** the train brakes so that its head halts at the far end of the platform row it runs along: the end of
   the last platform tile of that station in its way. A train longer than the platform still halts there, its tail
   outside. It looks for that point within its route ahead (about three tiles, more than its braking distance).
@@ -65,7 +65,9 @@ Our own rules, after the plan (section 5) and how OpenTTD behaves (`docs/mechani
   insertion count), a strict order, so every platform picks the same way.
 - **Bounds:** a search stops after 4,000 junction nodes or 100,000 pieces walked, whichever comes first. Searches run
   only at junctions, not every tick; a train between junctions costs nothing. The test `route_cost_250_trains`
-  measures it on a 512 x 512 map with 250 trains.
+  measures it on a 512 x 512 map with 250 trains on 24 lines of 494 tiles joined at both ends (2026-11-21 on the build PC:
+  ten minutes of play in 0.8 s, 0.045 ms a tick for everything the trains do; 2,941 searches, 690 pieces walked a
+  tick on average, the largest search 10,322).
 - **No way there (lost):** when neither ahead nor behind leads to the destination, the train is lost ("No track
   leads to Elmbridge"). It keeps moving like a lost TTD train: at a junction it takes the branch whose search came
   closest to the destination (by the estimate), at a dead end it turns round. Whenever the track changes it checks

@@ -660,6 +660,7 @@ Outcome plan_place_train(const State& s, const PlaceTrain& c, UndoEntry* e) {
   if (!s.in_map(c.tile)) return refused(Reason::OutsideMap);
   if (int(s.trains.size()) >= kMaxTrains) return refused(Reason::TooManyTrains);
   if (!has_piece(s.td(c.tile).pieces, c.piece)) return refused(Reason::NoTrack);
+  if (s.td(c.tile).structure == Structure::Depot) return refused(Reason::DepotInWay);
   Train tr;
   if (!make_train(s, c.tile, c.piece, c.reverse, tr)) return refused(Reason::TrackTooShort);
   tr.id = s.free_train_id();

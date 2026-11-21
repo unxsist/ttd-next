@@ -386,3 +386,79 @@ TEST(route_cost_250_trains) {
   CHECK(double(s.route_steps) / kTicks < 20000.0);  // a budget: about 1 ms of searching a tick on the build PC
   CHECK(ms / kTicks < 4.0);                         // the whole step, 250 trains (at 30 ticks a second)
 }
+
+// Random commands of every 1b kind with ticks between: test() always equals exec(), nothing crashes, a replay of the
+// log gives the same hash, and a save and load mid-run goes on exactly as the original.
+TEST(random_1b_commands_replay_and_save) {
+  for (uint64_t fuzz_seed : {11ull, 12ull, 13ull}) {
+  Line l;
+  Sim& sim = l.sim;
+  CHECK(build(sim, 12, 12, Piece::SN, 12, 20).ok);
+  CHECK(sim.exec(BuildTrack{{12, 21}, Piece::SE, {12, 21}}).ok);
+  CHECK(build(sim, 13, 21, Piece::WE, 26, 21).ok);
+  detail::Rng rng;
+  rng.seed(fuzz_seed);
+  int okays = 0;
+  for (int it = 0; it < 2500; ++it) {
+    Command c;
+    const std::vector<TrainInfo> trs = sim.trains();
+    const uint32_t tr = trs.empty() ? 1 : trs[rng.below(uint32_t(trs.size()))].id;
+    const TileXY p{3 + int(rng.below(30)), 6 + int(rng.below(20))};
+    const uint32_t st = 1 + rng.below(4);
+    switch (rng.below(18)) {
+      case 0: c = BuyVehicle{l.depot, VehicleKind(rng.below(5))}; break;
+      case 1: c = SellVehicle{tr, rng.below(2) == 0}; break;
+      case 2: c = CloneTrain{tr, rng.below(2) ? l.depot : 0}; break;
+      case 3: case 4: c = StartStopTrain{tr, rng.below(4) == 0}; break;
+      case 5: c = TurnRound{tr}; break;
+      case 6: c = SendToDepot{tr}; break;
+      case 7: case 8: c = AddOrder{tr, int32_t(rng.below(4)) - 1, rng.below(5) ? OrderKind::Station : OrderKind::Depot, rng.below(5) ? st : l.depot}; break;
+      case 9: c = RemoveOrder{tr, int32_t(rng.below(3))}; break;
+      case 10: c = SkipOrder{tr, int32_t(rng.below(3)) - 1}; break;
+      case 11: c = SetOrderNonStop{tr, int32_t(rng.below(3)), rng.below(2) == 0}; break;
+      case 12: c = BuildStation{p, {p.x + int(rng.below(4)), p.y + int(rng.below(2))}, Axis(rng.below(2))}; break;
+      case 13: c = RemoveStation{p, {p.x + int(rng.below(3)), p.y}}; break;
+      case 14: c = BuildTrack{p, Piece(rng.below(6)), {p.x + int(rng.below(9)) - 4, p.y + int(rng.below(9)) - 4}}; break;
+      case 15: c = RemoveTrack{p, Piece(rng.below(6)), {p.x + int(rng.below(5)) - 2, p.y}}; break;
+      case 16: c = rng.below(2) ? Command{Undo{}} : Command{Redo{}}; break;
+      default: c = BuildDepot{p, Edge(rng.below(4))}; break;
+    }
+    const Outcome t = sim.test(c);
+    const Outcome e = sim.exec(c);
+    CHECK(t.ok == e.ok);
+    CHECK(t.reason == e.reason);
+    CHECK(t.price.total() == e.price.total());
+    CHECK(t.train == e.train);
+    okays += e.ok;
+    const int ticks = int(rng.below(40));
+    for (int k = 0; k < ticks; ++k) sim.step();
+    for (const TrainInfo& ti : sim.trains()) {
+      CHECK(ti.depot != 0 || raw(sim).find_train(ti.id)->path.size() > 0);
+      CHECK(ti.vehicles.size() >= 1 && ti.vehicles.size() <= 16);
+      CHECK(ti.current_order >= 0 && (ti.order_count == 0 || ti.current_order < ti.order_count));
+    }
+    if (it == 1200) {
+      Sim other;
+      CHECK(other.load(sim.save()));
+      for (int k = 0; k < 500; ++k) {
+        other.step();
+        sim.step();
+      }
+      CHECK(other.state_hash() == sim.state_hash());
+    }
+  }
+  CHECK(okays > 500);
+  // replay
+  Sim replay = flat(40, 2);
+  for (const LoggedCommand& lc : sim.command_log()) {
+    while (replay.tick() < lc.tick) replay.step();
+    replay.exec(lc.cmd);
+  }
+  while (replay.tick() < sim.tick()) replay.step();
+  CHECK(replay.state_hash() == sim.state_hash());
+  uint32_t stops = 0;
+  for (const TrainInfo& ti : sim.trains()) stops += ti.stops;
+  std::printf("random_1b_commands seed %llu: %d of 2500 commands done, %zu trains, %zu stations, %u stops at the end\n",
+              (unsigned long long)fuzz_seed, okays, sim.trains().size(), sim.stations().size(), stops);
+  }
+}

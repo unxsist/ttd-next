@@ -70,7 +70,7 @@ struct TrainView {
   float head_offset = 0;       // how far the head is along the last step, in tiles of its unrounded length
   std::vector<VehiclePose> vehicles;  // engine first (at the head)
   float speed_tiles_per_s = 0;
-  uint32_t depot = 0;          // 1b: the depot it is driving into or out of (some vehicles have in_depot), else 0
+  uint32_t depot = 0;          // 1b: the depot it is about to drive into, or driving into or out of, else 0
 };
 
 // alpha in 0..1: how far between this tick and the next to draw (the head is moved on by speed * alpha).

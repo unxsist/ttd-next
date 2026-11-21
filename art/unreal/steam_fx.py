@@ -7,6 +7,7 @@ import unreal
 EDITS = [
     "NiagaraStatelessEmitter|SpawnInfos|((Type=Rate,Rate=(Min=14.000000,Max=14.000000,ChannelConstantsAndRanges=(14.000000))))",
     "NiagaraStatelessEmitter|FixedBounds|(Min=(X=-2000.000000,Y=-2000.000000,Z=-300.000000),Max=(X=2000.000000,Y=2000.000000,Z=2000.000000),IsValid=True)",
+    "NiagaraStatelessEmitter|EmitterState|(MaxDistance=10000000.000000,VisibilityCullDelay=5.000000)",
     "NiagaraStatelessModule_GravityForce|bModuleEnabled|False",
     "NiagaraStatelessModule_AddVelocity|ConeVelocityDistribution|(Min=170.000000,Max=260.000000,Mode=UniformRange,ChannelConstantsAndRanges=(170.000000,260.000000))",
     "NiagaraStatelessModule_AddVelocity|ConeAngle|14.0",

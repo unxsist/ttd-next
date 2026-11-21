@@ -32,7 +32,7 @@ EXPORT = os.path.join(os.environ.get("TTD_EXPORT", r"C:\ttd\export"), "tiles")
 ART = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))      # art/ next to this script's folder
 TEX_SRC = os.path.join(ART, "2d", "tiles")
 STATE = os.path.join(PROJECT_DIR, "Saved", "tiles_import_state.json")
-REV = "3"           # bump when meshes or instances are built differently
+REV = "4"           # bump when meshes or instances are built differently
 GROUPS = [("track_", "Track"), ("bridge_", "Bridge"), ("tunnel_", "Bridge"), ("veh_", "Vehicles"), ("tree_", "Trees")]
 # slot -> (texture, metres a repeat, world projected, amount)
 TEXTURED = {"tk_ballast": ("tex_ballast", 2.0, True, 1.0),
@@ -108,37 +108,50 @@ def tex_sample_code():
 
 
 def build_land_master(st):
+    """The land. Drop-in for the game's M_WbLand: the vertex colour is the tint the game paints (grass, slope, shore,
+    walls; alpha 0 on walls and edges) and Grid (0..1) draws the tile lines. The textures add the material's detail,
+    normalised to their mean so the painted colour stays the average: grass in world space (two scales), the bank on
+    steep faces, shore sand near sea level, the stone wall (projected along the face's main axis) where alpha is 0."""
     g = Graph(MATS, "M_TileLand")
     m = g.mat
     wp = g.node(unreal.MaterialExpressionWorldPosition)
     vn = g.node(unreal.MaterialExpressionVertexNormalWS)
+    vc = g.node(unreal.MaterialExpressionVertexColor)
     layers = {}
-    for key, tex_name, tint, metres in (("Grass", "tex_grass", (0.20, 0.30, 0.085), 4.0), ("Bank", "tex_bank", (0.16, 0.20, 0.07), 4.0),
-                                        ("Shore", "tex_shore", (0.42, 0.37, 0.28), 3.0)):
-        t = load(f"{TEXS}/T_{tex_name}")
-        to = g.tex_object(f"{key}Tex", t)
+    for key, tex_name, metres in (("Grass", "tex_grass", 4.0), ("Bank", "tex_bank", 4.0), ("Shore", "tex_shore", 3.0)):
+        to = g.tex_object(f"{key}Tex", load(f"{TEXS}/T_{tex_name}"))
         inv = g.vector(f"{key}InvMean", tuple(1.0 / max(c, 1e-3) for c in st[tex_name]))
-        mt = g.scalar(f"{key}Metres", metres)
-        s = g.custom(tex_sample_code(), [("P", wp), ("Tex", to), ("Inv", inv), ("M", mt)], description=f"{key}Sample")
-        layers[key] = (s, g.vector(f"{key}Tint", tint))
-    code = ("float2 c = floor(P.xy / TileCm); float h = frac(sin(dot(c, float2(12.9898, 78.233))) * 43758.5453);"
+        s = g.custom(tex_sample_code(), [("P", wp), ("Tex", to), ("Inv", inv), ("M", g.scalar(f"{key}Metres", metres))], description=f"{key}Sample")
+        layers[key] = s
+    wall_to = g.tex_object("WallTex", load(f"{TEXS}/T_tex_stone"))
+    wall_inv = g.vector("WallInvMean", tuple(1.0 / max(c, 1e-3) for c in st["tex_stone"]))
+    wall = g.custom("float3 a = abs(N); float2 uv = a.z >= max(a.x, a.y) ? P.xy : (a.x >= a.y ? float2(P.y, -P.z) : float2(P.x, -P.z));"
+                    " return Texture2DSample(Tex, TexSampler, uv / (M * 100.0)).rgb * Inv;",
+                    [("P", wp), ("N", vn), ("Tex", wall_to), ("Inv", wall_inv), ("M", g.scalar("WallMetres", 4.0))], description="WallSample")
+    code = ("float2 t = P.xy / TileCm; float2 c = floor(t);"
+            " float h = frac(sin(dot(c, float2(12.9898, 78.233))) * 43758.5453);"
             " float h2 = frac(sin(dot(c, float2(39.346, 11.135))) * 24634.6345);"
-            " float tone = 1.0 + (h - 0.5) * 2.0 * TileTone;"
-            " float3 grass = G * Gt * tone * float3(1.0 + (h2 - 0.5) * TileHue, 1.0, 1.0);"
             " float steep = 1.0 - smoothstep(SteepLo, SteepHi, N.z);"
-            " float3 col = lerp(grass, B * Bt, steep);"
-            " float shore = 1.0 - smoothstep(ShoreLo, ShoreHi, P.z - SeaZ);"
-            " return lerp(col, S * St, shore);")
-    inputs = [("P", wp), ("N", vn), ("G", layers["Grass"][0]), ("Gt", layers["Grass"][1]), ("B", layers["Bank"][0]), ("Bt", layers["Bank"][1]),
-              ("S", layers["Shore"][0]), ("St", layers["Shore"][1]),
+            " float3 d = lerp(lerp(G, B, steep * BankAmount), S, (1.0 - smoothstep(ShoreLo, ShoreHi, P.z - SeaZ)) * ShoreAmount);"
+            " d = lerp(float3(1, 1, 1), d, Detail);"
+            " float3 w = lerp(float3(1, 1, 1), Wt, Detail);"
+            " float land = step(0.5, VA);"
+            " float3 col = VC.rgb * lerp(w, d * (1.0 + (h - 0.5) * 2.0 * TileTone) * float3(1.0 + (h2 - 0.5) * TileHue, 1.0, 1.0), land);"
+            " float2 f = frac(t); float2 e = min(f, 1.0 - f) * TileCm;"
+            " float px = max(length(ddx(P.xy)), length(ddy(P.xy)));"
+            " float gl = 1.0 - smoothstep(px * 0.6, px * 1.8, min(e.x, e.y));"
+            " return lerp(col, col * 0.62, saturate(gl * Grid * land));")
+    inputs = [("P", wp), ("N", vn), ("VC", vc), ("VA", vc, "A"), ("G", layers["Grass"]), ("B", layers["Bank"]), ("S", layers["Shore"]), ("Wt", wall),
+              ("Detail", g.scalar("Detail", 1.0)), ("BankAmount", g.scalar("BankAmount", 1.0)), ("ShoreAmount", g.scalar("ShoreAmount", 1.0)),
               ("TileCm", g.scalar("TileCm", 1600.0)), ("TileTone", g.scalar("TileTone", 0.035)), ("TileHue", g.scalar("TileHue", 0.05)),
               ("SteepLo", g.scalar("SteepLo", 0.72)), ("SteepHi", g.scalar("SteepHi", 0.86)),
-              ("SeaZ", g.scalar("SeaZ", 0.0)), ("ShoreLo", g.scalar("ShoreLo", 40.0)), ("ShoreHi", g.scalar("ShoreHi", 130.0))]
+              ("SeaZ", g.scalar("SeaZ", 0.0)), ("ShoreLo", g.scalar("ShoreLo", 40.0)), ("ShoreHi", g.scalar("ShoreHi", 130.0)), ("Grid", g.scalar("Grid", 0.0))]
     base = g.custom(code, inputs, description="Land")
     MEL.connect_material_property(base, "", MP.MP_BASE_COLOR)
-    MEL.connect_material_property(g.scalar("Roughness", 0.95), "", MP.MP_ROUGHNESS)
+    MEL.connect_material_property(g.scalar("Roughness", 0.93), "", MP.MP_ROUGHNESS)
     MEL.connect_material_property(g.scalar("Specular", 0.3), "", MP.MP_SPECULAR)
     m.set_editor_property("used_with_nanite", True)
+    m.set_editor_property("used_with_instanced_static_meshes", True)
     MEL.recompile_material(m)
     EAL.save_loaded_asset(m)
 
@@ -157,10 +170,13 @@ def build_water_master():
             " return normalize(float3((h0 - hx) * S, (h0 - hy) * S, 1.0));")
     n = g.custom(code, [("P", wp), ("Tm", t), ("Tex", to), ("M", g.scalar("RippleMetres", 8.0)), ("S", g.scalar("RippleStrength", 6.0))], description="Ripple")
     MEL.connect_material_property(n, "", MP.MP_NORMAL)
-    MEL.connect_material_property(g.vector("WaterColor", (0.030, 0.052, 0.056)), "", MP.MP_BASE_COLOR)
+    vc = g.node(unreal.MaterialExpressionVertexColor)
+    wc = g.custom("return WaterColor.rgb * VC.rgb;", [("WaterColor", g.vector("WaterColor", (0.030, 0.052, 0.056))), ("VC", vc)], description="WaterTint")
+    MEL.connect_material_property(wc, "", MP.MP_BASE_COLOR)
     MEL.connect_material_property(g.scalar("Roughness", 0.07), "", MP.MP_ROUGHNESS)
     MEL.connect_material_property(g.scalar("Specular", 0.5), "", MP.MP_SPECULAR)
     m.set_editor_property("used_with_nanite", True)
+    m.set_editor_property("used_with_instanced_static_meshes", True)
     MEL.recompile_material(m)
     EAL.save_loaded_asset(m)
 

@@ -156,7 +156,7 @@ def head(level):
     # fill between the walls (grass), just under the ballast's foot
     for i in range(n):
         xa_, xb = T * i / n, T * (i + 1) / n
-        g.poly([np.array(q) for q in ((xa_, -wy_in, form(xa_) - 0.03), (xb, -wy_in, form(xb) - 0.03), (xb, wy_in, form(xb) - 0.03), (xa_, wy_in, form(xa_) - 0.03))], "land")
+        g.poly([np.array(q) for q in ((xa_, -wy_in, form(xa_) - 0.03), (xb, -wy_in, form(xb) - 0.03), (xb, wy_in, form(xb) - 0.03), (xa_, wy_in, form(xa_) - 0.03))], "land", col=C.GRASS_VC)
     # abutment front face from below the lower ground up to the bridge seat, the seat and the ballast wall
     zb = ground(T) - 6.0
     seat = form(T) + DECK_BOTTOM
@@ -195,14 +195,14 @@ def tunnel_portal():
             q = [(xa_, s * wy_out, land(xa_)), (xb, s * wy_out, land(xb)), (xb, s * T / 2, land(xb)), (xa_, s * T / 2, land(xa_))]
             if s < 0:
                 q = q[::-1]
-            g.poly([np.array(p) for p in q], "land")
+            g.poly([np.array(p) for p in q], "land", col=C.GRASS_VC)
         q = [(xp, s * fw, land(xp)), (T, s * fw, land(T)), (T, s * T / 2, land(T)), (xp, s * T / 2, land(xp))]
         if s < 0:
             q = q[::-1]
-        g.poly([np.array(p) for p in q], "land")
-    g.poly([np.array(p) for p in ((xp + tw, -fw, land(xp + tw)), (T, -fw, land(T)), (T, fw, land(T)), (xp + tw, fw, land(xp + tw)))], "land")
+        g.poly([np.array(p) for p in q], "land", col=C.GRASS_VC)
+    g.poly([np.array(p) for p in ((xp + tw, -fw, land(xp + tw)), (T, -fw, land(T)), (T, fw, land(T)), (xp + tw, fw, land(xp + tw)))], "land", col=C.GRASS_VC)
     # cutting floor
-    g.poly([np.array(p) for p in ((0, -wy_in, -0.03), (xp, -wy_in, -0.03), (xp, wy_in, -0.03), (0, wy_in, -0.03))], "land")
+    g.poly([np.array(p) for p in ((0, -wy_in, -0.03), (xp, -wy_in, -0.03), (xp, wy_in, -0.03), (0, wy_in, -0.03))], "land", col=C.GRASS_VC)
     # cutting walls rising with the land, with coping
     for s in (-1, 1):
         rows = [(xp * i / n, max(land(xp * i / n) + 0.35, 0.35)) for i in range(n + 1)]

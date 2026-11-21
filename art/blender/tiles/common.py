@@ -17,6 +17,7 @@ sys.path.append(os.path.join(HERE, ".."))          # the folder that holds lib/ 
 from lib import compat  # noqa: E402  (lib.export, shapes and sdf need sites/site_common.py, gone since the clean-out)
 
 TILE = 16.0
+GRASS_VC = (0.118, 0.205, 0.052)       # the game's painted grass (linear), in the vertex colour of land faces
 LEVEL = 5.0
 EXPORT = os.path.join(os.environ.get("TTD_EXPORT", os.path.join(HERE, "..", "..", "export")), "tiles")
 OUT = os.environ.get("TTD_OUT", os.path.join(HERE, "..", "..", "out", "local"))
@@ -127,7 +128,8 @@ def material(name):
             mixa.inputs[6].default_value = tuple(stats) + (1.0,)
             nt.links.new(ti.outputs["Color"], mixa.inputs[7])
             nt.links.new(mixa.outputs[2], norm.inputs[6])
-            norm.inputs[7].default_value = tuple(srgb(col)[k] / stats[k] for k in range(3)) + (1.0,)
+            tint = (1.0, 1.0, 1.0) if name == "land" else srgb(col)
+            norm.inputs[7].default_value = tuple(tint[k] / stats[k] for k in range(3)) + (1.0,)
             nt.links.new(norm.outputs[2], mul.inputs[6])
     m.diffuse_color = srgb(col) + (1.0,)
     return m
@@ -411,7 +413,7 @@ def ground_grid(x0, y0, nx, ny, heights=None, name="ground", water_level=None, o
             tone = 1.0 + rng.uniform(-0.035, 0.035)
             water = water_level is not None and max(z) <= 0 and all(zz <= 0 for zz in z)
             slot = "land"
-            col = (0.98 * tone, 1.0 * tone, 0.9 * tone) if not water else (0.5, 0.7, 0.9)
+            col = tuple(c * tone for c in GRASS_VC)
             # split along the diagonal that keeps the shape (TTD: the diagonal through the odd corner)
             if abs(z[0] - z[2]) <= abs(z[1] - z[3]):
                 tris = [(0, 1, 2), (0, 2, 3)]

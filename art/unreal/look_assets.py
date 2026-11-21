@@ -146,6 +146,12 @@ float fn = W.vnoise(q / 55.0 + float2(Tm * 0.13, -Tm * 0.09)) * 0.65 + W.vnoise(
 float lap = 0.5 + 0.5 * sin(Tm * 0.9 + (q.x * 0.0021 + q.y * 0.0017));
 float foam = band * smoothstep(0.35, 0.85, fn * 0.8 + lap * 0.3) * Foam * saturate(20.0 / px + 0.35);
 Base = lerp(col, lerp(bed * 1.6, FoamColor.rgb, 0.6), saturate(foam));
+// sun glints: ripples that tip towards a half vector pulled up towards the zenith sparkle (the true mirror image of the
+// sun is rarely in view from the game camera); only on open, sunlit-side water, never on foam
+float3 ls = normalize(L); ls = ls.z < 0.0 ? -ls : ls;            // towards the sun, whichever way the node gives it
+float3 hv = normalize(normalize(ls + normalize(V)) + float3(0, 0, GlintLift));
+float gl = pow(saturate(dot(n, hv)), GlintSharp) * GlintAmount * saturate(ls.z * 4.0) * (1.0 - saturate(foam * 2.0)) * saturate(open * 3.0) * smoothstep(0.2, 0.6, g);
+Glint = gl * GlintColor.rgb;
 Rough = min(Roughness + lost * LostRough, MaxRough) + foam * 0.5;
 return n;
 """
@@ -165,7 +171,7 @@ def build_water(mpc):
               ("BedInv", g.vector("BedInv", (1.0, 1.0, 1.0))), ("BedTint", g.vector("BedTint", (0.42, 0.37, 0.27))),
               ("BedWater", g.vector("BedWater", (0.55, 0.62, 0.48))), ("BedMetres", g.scalar("BedMetres", 3.0)),
               ("BedAmount", g.scalar("BedAmount", 0.32)), ("DeepAt", g.scalar("DeepAt", 0.12)),
-              ("Shallow", g.vector("Shallow", (0.045, 0.12, 0.105))), ("Deep", g.vector("Deep", (0.02, 0.075, 0.14))),
+              ("Shallow", g.vector("Shallow", (0.04, 0.11, 0.11))), ("Deep", g.vector("Deep", (0.015, 0.065, 0.15))),
               ("Refract", g.scalar("Refract", 30.0)), ("Caustics", g.scalar("Caustics", 0.22)),
               ("GustM", g.scalar("GustM", 45.0)), ("RippleStrength", g.scalar("RippleStrength", 1.0)), ("RippleScale", g.scalar("RippleScale", 1.0)),
               ("FishRate", g.scalar("FishRate", 0.22)), ("LevelCm", g.scalar("LevelCm", 500.0)),
@@ -173,7 +179,12 @@ def build_water(mpc):
               ("CloudScale", g.scalar("CloudScale", 220.0)), ("CloudCover", g.scalar("CloudCover", 0.38)), ("CloudOffset", g.vector("CloudOffset", (-9000.0, 4000.0, 0.0))),
               ("CloudColor", g.vector("CloudColor", (0.22, 0.27, 0.30))), ("CloudRefl", g.scalar("CloudRefl", 0.22)),
               ("Roughness", g.scalar("Roughness", 0.06)), ("LostRough", g.scalar("LostRough", 0.25)), ("MaxRough", g.scalar("MaxRough", 0.14))]
-    n = g.custom(WATER_CODE, inputs, output_type=F3, description="Water", outputs=[("Base", F3), ("Rough", F1)])
+    sun = g.node(unreal.MaterialExpressionSkyAtmosphereLightDirection)
+    cam = g.node(unreal.MaterialExpressionCameraVectorWS)
+    inputs += [("L", sun), ("V", cam), ("GlintLift", g.scalar("GlintLift", 2.9)), ("GlintSharp", g.scalar("GlintSharp", 1000.0)),
+               ("GlintAmount", g.scalar("GlintAmount", 14.0)), ("GlintColor", g.vector("GlintColor", (1.0, 0.85, 0.6)))]
+    n = g.custom(WATER_CODE, inputs, output_type=F3, description="Water", outputs=[("Base", F3), ("Rough", F1), ("Glint", F3)])
+    g.out(n, "Glint", MP.MP_EMISSIVE_COLOR)
     g.out(n, "", MP.MP_NORMAL)
     g.out(n, "Base", MP.MP_BASE_COLOR)
     g.out(n, "Rough", MP.MP_ROUGHNESS)

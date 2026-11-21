@@ -1,0 +1,26 @@
+{
+ "id": "cover_sapling_c",
+ "glb": "tiles/cover_sapling_c.glb",
+ "tris": 6013,
+ "bounds_m": {
+  "min": [
+   -1.6049,
+   -1.6536,
+   -0.3001
+  ],
+  "max": [
+   1.7181,
+   1.7479,
+   4.3304
+  ]
+ },
+ "slots": [
+  "fo2_bark",
+  "fo2_leaf_lime"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "height_m": 4.33,
+ "radius_m": 1.75,
+ "origin": "foot of the trunk / middle of the patch on the ground",
+ "wind": "UV1 = (phase, flutter)"
+}

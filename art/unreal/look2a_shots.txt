@@ -1,0 +1,171 @@
+# Look pass 2, part A (look-a): the seed-1 sites built as in art/unreal/look_test.txt, two trains running, Top preset;
+# stills at the cameras of the 1a frames (close bend = the target's camera, bridge, whole map), the lake shore, a
+# closest zoom in a wood; then a slow zoom and a pan shot frame by frame (no pop), and wind frames at one camera.
+#   tools/game/run.sh look2a art/unreal/look2a_shots.txt --res 3440x1440 [--packaged]
+seed 1
+play
+speed 0
+tool track
+xdrag tile:44.5,20.5 tile:46.5,20.5 30
+xmouse tile:47.25,20.75
+xpress
+xmouse tile:48.2,21.7
+wait 3
+xmouse tile:49.25,22.75
+wait 6
+xrelease
+cam 107 19 -45 22
+wait 10
+tool bridge
+xmouse tile:102.5,19.5
+xpress
+xmouse tile:108.5,19.5
+wait 3
+xmouse tile:113.5,19.5
+wait 6
+xrelease
+tool track
+xdrag tile:101.5,19.5 tile:95.5,19.5 30
+xdrag tile:114.5,19.5 tile:120.5,19.5 30
+tool train
+cam 104 19 -45 22
+wait 10
+xmouse tile:97.6,19.5
+wait 4
+xclick
+xmouse tile:45.6,20.5
+xclick
+tool none
+speed 1
+preset 3
+wait 60
+cam 47 21 -60 12
+waitsec 4
+jshot a_close
+cam 104 19 -45 16
+waitsec 3
+jshot a_bridge
+cam 64 64 -45 128
+waitsec 4
+jshot a_wide
+cam 64 40 -45 40
+waitsec 3
+jshot a_mid
+cam 51 17.5 -60 12
+waitsec 3
+jshot a_shore
+cam 40 26 -60 12
+waitsec 3
+jshot a_meadow
+cam 52 32 -60 12
+waitsec 3
+jshot a_wood
+cam 47 21 -60 12
+waitsec 3
+jshot w_0
+waitsec 0.3
+jshot w_1
+waitsec 0.3
+jshot w_2
+waitsec 0.3
+jshot w_3
+waitsec 0.3
+jshot w_4
+waitsec 0.3
+jshot w_5
+waitsec 0.3
+jshot w_6
+waitsec 0.3
+jshot w_7
+waitsec 0.3
+cam 50 30 -45 12.0
+wait 12
+jshot z_00
+cam 50 30 -45 13.6
+wait 12
+jshot z_01
+cam 50 30 -45 15.3
+wait 12
+jshot z_02
+cam 50 30 -45 17.3
+wait 12
+jshot z_03
+cam 50 30 -45 19.6
+wait 12
+jshot z_04
+cam 50 30 -45 22.1
+wait 12
+jshot z_05
+cam 50 30 -45 25.0
+wait 12
+jshot z_06
+cam 50 30 -45 28.2
+wait 12
+jshot z_07
+cam 50 30 -45 31.9
+wait 12
+jshot z_08
+cam 50 30 -45 36.0
+wait 12
+jshot z_09
+cam 50 30 -45 40.7
+wait 12
+jshot z_10
+cam 50 30 -45 46.0
+wait 12
+jshot z_11
+cam 50 30 -45 52.0
+wait 12
+jshot z_12
+cam 50 30 -45 58.8
+wait 12
+jshot z_13
+cam 50 30 -45 66.4
+wait 12
+jshot z_14
+cam 50 30 -45 75.1
+wait 12
+jshot z_15
+cam 50 30 -45 84.8
+wait 12
+jshot z_16
+cam 50 30 -45 95.8
+wait 12
+jshot z_17
+cam 50 30 -45 108.3
+wait 12
+jshot z_18
+cam 50 30 -45 122.4
+wait 12
+jshot z_19
+cam 38.0 22.0 -45 18
+wait 10
+jshot p_00
+cam 39.5 22.5 -45 18
+wait 10
+jshot p_01
+cam 41.0 23.0 -45 18
+wait 10
+jshot p_02
+cam 42.5 23.5 -45 18
+wait 10
+jshot p_03
+cam 44.0 24.0 -45 18
+wait 10
+jshot p_04
+cam 45.5 24.5 -45 18
+wait 10
+jshot p_05
+cam 47.0 25.0 -45 18
+wait 10
+jshot p_06
+cam 48.5 25.5 -45 18
+wait 10
+jshot p_07
+cam 50.0 26.0 -45 18
+wait 10
+jshot p_08
+cam 51.5 26.5 -45 18
+wait 10
+jshot p_09
+quit

@@ -1,0 +1,26 @@
+{
+ "id": "tree2_oak_b",
+ "glb": "tiles/tree2_oak_b.glb",
+ "tris": 17139,
+ "bounds_m": {
+  "min": [
+   -4.197,
+   -4.411,
+   -0.3095
+  ],
+  "max": [
+   3.6366,
+   3.7993,
+   8.3864
+  ]
+ },
+ "slots": [
+  "fo2_bark",
+  "fo2_leaf_oak"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "height_m": 8.39,
+ "radius_m": 4.41,
+ "origin": "foot of the trunk / middle of the patch on the ground",
+ "wind": "UV1 = (phase, flutter)"
+}

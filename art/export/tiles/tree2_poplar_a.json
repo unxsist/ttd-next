@@ -1,0 +1,26 @@
+{
+ "id": "tree2_poplar_a",
+ "glb": "tiles/tree2_poplar_a.glb",
+ "tris": 18554,
+ "bounds_m": {
+  "min": [
+   -2.5125,
+   -2.5263,
+   -0.3154
+  ],
+  "max": [
+   2.6561,
+   2.3408,
+   14.1512
+  ]
+ },
+ "slots": [
+  "fo2_bark",
+  "fo2_leaf_poplar"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "height_m": 14.15,
+ "radius_m": 2.66,
+ "origin": "foot of the trunk / middle of the patch on the ground",
+ "wind": "UV1 = (phase, flutter)"
+}

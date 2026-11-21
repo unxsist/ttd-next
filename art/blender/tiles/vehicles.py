@@ -173,8 +173,16 @@ def tank_engine():
         for x in (0.2, 1.4, 2.6):
             g.box((x, y * 0.97, bz + 0.40), (0.02, 0.06, 0.06), "vh_iron")
     # chimney, dome, safety valves, whistle
-    g.lathe([(0.27, bz + 0.6), (0.2, bz + 0.78), (0.18, bz + 1.45), (0.21, bz + 1.6), (0.255, bz + 1.72), (0.255, bz + 1.8), (0.16, bz + 1.81), (0.0, bz + 1.81)],
+    g.lathe([(0.27, bz + 0.6), (0.2, bz + 0.78), (0.18, bz + 1.45), (0.21, bz + 1.6)],
             "vh_black", axis="z", center=(2.72, 0, 0), n=24, cap0=False, cap1=False)
+    g.lathe([(0.21, bz + 1.6), (0.255, bz + 1.72), (0.255, bz + 1.8), (0.16, bz + 1.81), (0.0, bz + 1.81)],
+            "vh_copper", axis="z", center=(2.72, 0, 0), n=24, cap0=False, cap1=False)
+    g.lathe([(0.5, 3.13), (0.5, 3.16)], "vh_iron", axis="x", center=(0, 0, bz), n=32, cap0=False, cap1=False)
+    for y in (-0.8, 0.0, 0.8):
+        g.box((3.6, y, zf + 0.1), (0.05, 0.05, 0.2), "vh_iron")            # lamp irons
+    for y in (-0.95, 0.95):
+        g.box((2.55, y, zf + 0.17), (0.45, 0.3, 0.34), P)                  # sandboxes
+        g.box((2.55, y, zf + 0.355), (0.47, 0.32, 0.03), "vh_black")
     g.lathe([(0.44, bz + 0.45), (0.44, bz + 0.62), (0.41, bz + 0.74), (0.37, bz + 0.88), (0.30, bz + 1.0), (0.19, bz + 1.08), (0.0, bz + 1.11)],
             "vh_brass", axis="z", center=(0.95, 0, 0), n=24, cap0=False, cap1=False)
     g.lathe([(0.2, bz + 0.6), (0.17, bz + 0.78), (0.09, bz + 0.82), (0.06, bz + 1.0), (0.09, bz + 1.02), (0.0, bz + 1.04)],
@@ -188,6 +196,8 @@ def tank_engine():
         frame_rect(g, -0.68, 2.04, zf + 0.1, 2.44, s * 1.28, "vh_green_line", w=0.025, proud=0.006, side=s)
         # sandbox filler and tank filler
         g.cylinder((1.9, yc, 2.59), (1.9, yc, 2.66), 0.11, "vh_black", n=12)
+        g.box((0.68, yc + s * 0.283, 1.95), (0.5, 0.012, 0.24), "vh_brass")       # number plate
+        g.box((0.68, yc + s * 0.29, 1.95), (0.42, 0.004, 0.16), "vh_red")
     # cab: front and rear walls with spectacle windows, sides with an opening, an arched roof
     cx0, cx1 = -2.45, -0.8
     for x, s in ((cx1 - 0.03, 1), (cx0 + 0.03, -1)):
@@ -272,6 +282,11 @@ def open_wagon(coal=True):
     axle_guards(g, WAGON_AXLES, z_top=0.6, half=0.95, wheel_r=WAGON_WHEEL_R)
     # brake lever along one side, brake blocks
     g.box((0.4, -1.12, 0.62), (2.2, 0.03, 0.06), "vh_iron")
+    for x in WAGON_AXLES:
+        for y in (-0.8, 0.8):
+            g.box((x + (0.5 if x < 0 else -0.5), y, WAGON_WHEEL_R), (0.08, 0.1, 0.3), "vh_wood")
+    for y in (-1.06, 1.06):
+        g.box((0.0, y, 0.5), (0.06, 0.04, 0.35), "vh_iron")
     # floor
     g.box((0, 0, 0.93), (6.8, 2.36, 0.08), "vh_wood")
     # sides and ends: planks with their own tone, 1 cm apart

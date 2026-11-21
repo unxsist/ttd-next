@@ -1,12 +1,12 @@
 {
  "id": "veh_wagon_empty",
  "glb": "tiles/veh_wagon_empty.glb",
- "tris": 1492,
+ "tris": 1564,
  "bounds_m": {
   "min": [
    -4.0,
    -1.235,
-   0.33
+   0.31
   ],
   "max": [
    4.0,

@@ -1,7 +1,7 @@
 {
  "id": "veh_tank_engine",
  "glb": "tiles/veh_tank_engine.glb",
- "tris": 4442,
+ "tris": 4638,
  "bounds_m": {
   "min": [
    -4.0,
@@ -22,6 +22,7 @@
   "vh_lamp",
   "eng_paint",
   "vh_brass",
+  "vh_copper",
   "vh_green_line",
   "vh_window",
   "vh_wood",

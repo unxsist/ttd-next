@@ -30,7 +30,7 @@ KINDS = {
     "birch": dict(H=11.0, th=0.34, tr=0.020, cc=0.64, cr=(0.20, 0.19, 0.34), n=100, clr=(0.04, 0.062), col=(0.42, 0.52, 0.21), bark="fo_bark_birch", slot="fo_leaf", limbs=4),
     "spruce": dict(H=12.0, th=0.10, tr=0.022, col=(0.17, 0.28, 0.17), bark="fo_bark", slot="fo_needle"),
 }
-SIZES = {"l": 1.0, "s": 0.58}
+SIZES = {"l": 0.82, "s": 0.5}
 
 
 def icosphere(bm, center, radius, rng, subdiv=2, squash=1.0):

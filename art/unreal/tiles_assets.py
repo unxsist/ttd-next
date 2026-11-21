@@ -305,7 +305,7 @@ def main(args):
         build_water_master()
         log("built M_TileWater")
     land = instance("MI_Land", load(f"{MATS}/M_TileLand"))
-    set_params(land, {"Detail": 1.8}, {"Tint": (0.97, 1.05, 0.9)})
+    set_params(land, {"Detail": 1.8}, {"Tint": (0.9, 0.93, 0.86)})
     instance("MI_Water", load(f"{MATS}/M_TileWater"))
     wall = instance("MI_StoneWall", load(f"{MATS}/M_TileAsset"))
     set_params(wall, {"Roughness": 0.9, "TexMetres": 4.0, "TexAmount": 1.0}, {"Tint": (0.47, 0.42, 0.34), "TexInvMean": tuple(1.0 / c for c in st["tex_stone"])},

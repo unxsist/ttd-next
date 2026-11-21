@@ -194,7 +194,7 @@ def build_steam_master():
     soft = g.custom("return saturate(A) * saturate(pow(saturate(dot(normalize(N), normalize(V))), Edge) * 1.25);",
                     [("A", a), ("N", vn), ("V", cam), ("Edge", g.scalar("EdgeSoftness", 0.8))],
                     output_type=unreal.CustomMaterialOutputType.CMOT_FLOAT1, description="Alpha")
-    fn = load("/Engine/Functions/Engine_MaterialFunctions02/Utility/DitherTemporalAA")
+    fn = unreal.load_asset("/Engine/Functions/Engine_MaterialFunctions02/Utility/DitherTemporalAA")
     if fn is not None:
         dither = g.node(unreal.MaterialExpressionMaterialFunctionCall)
         dither.set_material_function(fn)

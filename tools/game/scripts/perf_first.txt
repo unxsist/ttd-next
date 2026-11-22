@@ -4,6 +4,7 @@
 # the woods and the lake, the whole map; then a level crossing, a train over it, a bridge over the river, a station by
 # the town, a tunnel and a depot. Writes frames_first.csv and a summary line (frames.txt, the log).
 fps free
+console csvprofile start
 speed 1
 phase start
 wait 30
@@ -94,5 +95,6 @@ phase follow_train
 cam 21 38.5 -40 12
 waitsec 3
 frames first
+console csvprofile stop
 jshot pf_end
 quit

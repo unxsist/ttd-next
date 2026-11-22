@@ -194,6 +194,8 @@ namespace wbg
 	/** A crash whose wreck is on the track: where, which trains, the news sentence, its vehicles as they lie. */
 	struct Wreck { u32 id = 0; i32 x = 0, y = 0; std::vector<u32> trains; std::string text; std::vector<Vehicle> vehicles; i32 clear_in = 0; };
 
+	struct PointMove { i32 x = 0, y = 0; i32 from = 0, to = 0; };
+	struct PointRefusal { i32 x = 0, y = 0; i32 reason = 0; };
 	struct Price
 	{
 		i64 track = 0, foundation = 0, trees = 0, land = 0, bridge = 0, tunnel = 0, removal = 0, station = 0, depot = 0, vehicles = 0;

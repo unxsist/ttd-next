@@ -132,7 +132,7 @@ void FWbScript::Expect(const TArray<FString>& A)
 	{
 		// expect signal_at X Y KIND: a signal of that kind (number) on the tile
 		bool bOk = false;
-		for (const wbg::SignalView& Sv : C.signals_on(I(2), I(3))) { if (int32(Sv.kind) == I(4)) { bOk = true; } }
+		for (const wbg::SignalAt& Sv : C.signals_on(I(2), I(3))) { if (int32(Sv.kind) == I(4)) { bOk = true; } }
 		Check(bOk, Line, FString::Printf(TEXT("%d signals on the tile"), int32(C.signals_on(I(2), I(3)).size())));
 	}
 	else if (W == TEXT("crashes")) { const int32 N = Game->GetSignals() ? Game->GetSignals()->CrashesSeen() : 0; Check(N == I(2), Line, FString::FromInt(N)); }

@@ -87,6 +87,18 @@ void FWbTools::SetRemove(bool bOn)
 	UpdateHint();
 }
 
+FString FWbTools::CostText(const wbg::Result& R)
+{
+	FString Out;
+	for (const wbg::GoodCount& G : R.cost)
+	{
+		if (G.count == 0) { continue; }
+		if (!Out.IsEmpty()) { Out += TEXT(", "); }
+		Out += FString::Printf(TEXT("%s%lld %s"), G.count < 0 ? TEXT("+") : TEXT(""), (long long)FMath::Abs(G.count), UTF8_TO_TCHAR(wbg::Core::good_key(G.good).c_str()));
+	}
+	return Out;
+}
+
 FString FWbTools::Money(int64 Amount)
 {
 	const bool bNl = WbLanguage() == TEXT("nl");
@@ -371,7 +383,7 @@ void FWbTools::ShowSignal(const wbg::Cmd& C)
 		if (N) { const wbg::SignalAt& S = Preview.signals_added[0]; Tag = FString(AWbSignals::KindName(S.kind)) + (S.facing == 3 ? TEXT(" · both ways") : TEXT("")); }
 		break;
 	}
-	if (Preview.price.total() != 0) { Tag += TEXT(" · ") + Money(Preview.price.total()); }
+	if (!CostText(Preview).IsEmpty()) { Tag += TEXT(" · ") + CostText(Preview); }     // 2a: goods, no money
 }
 
 bool FWbTools::SignalAction(const FString& Id)
@@ -439,9 +451,9 @@ void FWbTools::Show(const wbg::Cmd& C, const TArray<wbg::PieceRef>& ExtraRed)
 	Tag.Reset();
 	if (!Preview.ok) { return; }
 	// land adjusts (docs/rules/13-land-adjusts.md): the price says what the land costs ("12 tiles · £1,450, of which land £310")
-	const int64 LandPart = Preview.price.land;
-	const bool bBuild = C.kind == wbg::CmdKind::BuildTrack || C.kind == wbg::CmdKind::BuildBridge || C.kind == wbg::CmdKind::BuildTunnel || C.kind == wbg::CmdKind::BuildStation || C.kind == wbg::CmdKind::BuildDepot;
-	const FString Price = Money(Preview.price.total()) + (bBuild && LandPart > 0 ? FString(TEXT(", of which land ")) + Money(LandPart) : FString());
+	// 2a: no money: the tag says what it costs in goods, nothing when it is free (the basics)
+	const FString Cost = CostText(Preview);
+	const FString Price = Cost;     // empty: the " · " left at the end is taken off below
 	auto Tiles = [](const std::vector<wbg::PieceRef>& V) { TSet<FIntPoint> S; for (const wbg::PieceRef& P : V) { S.Add(FIntPoint(P.x, P.y)); } return S.Num(); };
 	switch (C.kind)
 	{
@@ -480,6 +492,7 @@ void FWbTools::Show(const wbg::Cmd& C, const TArray<wbg::PieceRef>& ExtraRed)
 	case wbg::CmdKind::RemoveTrain: Tag = TEXT("Remove train"); break;
 	default: Tag = Price; break;
 	}
+	Tag.RemoveFromEnd(TEXT(" · "));     // 2a: free
 }
 
 void FWbTools::UpdateHover()
@@ -588,7 +601,7 @@ void FWbTools::Release()
 		bLastExecOk = LastExec.ok;
 		++ExecCount;
 		if (!LastExec.ok) { UE_LOG(LogWb, Display, TEXT("LogWb: tool %s refused: %s"), Name(Tool), UTF8_TO_TCHAR(LastExec.text.c_str())); }
-		else if (LastExec.price.total() != 0) { Game->Hud().AddFloat(Money(LastExec.price.total()), HitUE); }
+		else if (!CostText(LastExec).IsEmpty()) { Game->Hud().AddFloat(TEXT("−") + CostText(LastExec), HitUE); }     // 2a: the goods it took
 		// A placed train or a single tunnel puts nothing more in hand; the tool stays, as TTD's do.
 	}
 	else { LastExec = wbg::Result(); LastExec.text = "Nothing to do there."; bLastExecOk = false; ++ExecCount; }

@@ -272,3 +272,10 @@ nl: Een trein wacht hier tot het enkele spoor verderop vrij is.
 
 en: Splits the line into blocks so trains can follow each other.
 nl: Deelt de lijn in blokken, zodat treinen elkaar kunnen volgen.
+
+# round 2
+en: Trains share this track
+nl: Treinen delen dit spoor
+
+en: Trains crash where they meet without signals. Suggest signals (U) places them for you.
+nl: Treinen botsen waar ze elkaar zonder seinen tegenkomen. Seinen voorstellen (U) zet ze voor je neer.

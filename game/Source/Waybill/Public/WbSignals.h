@@ -78,6 +78,8 @@ private:
 	UPROPERTY(Transient) TMap<FName, TObjectPtr<UInstancedStaticMeshComponent>> Wrecks;
 	UPROPERTY(Transient) TObjectPtr<UInstancedStaticMeshComponent> Band;      // the reserved paths
 	UPROPERTY(Transient) TObjectPtr<UInstancedStaticMeshComponent> Smoke;     // crash smoke (the steam puff, dark)
+	UPROPERTY(Transient) TObjectPtr<UInstancedStaticMeshComponent> Dust;      // the puff when a signal is placed
+	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> DustMid;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> GhostOk;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> GhostRed;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> BandMid;
@@ -109,7 +111,11 @@ private:
 
 	// the crash: smoke puffs and wrecks seen
 	struct FPuff { FVector P, V; float Age = 0, Life = 4, Size = 300; };
-	TArray<FPuff> Puffs;
+	TArray<FPuff> Puffs, DustPuffs;
+	void DrawDust(float Dt);
+	// 1c round 2: the one hint when two trains share track without any signal (once per game)
+	bool bNoSignalHintDone = false;
+	bool bNoSignalHintShown = false;
 	TMap<uint32, float> SmokeDebt;
 	TSet<uint32> SeenWrecks;
 	struct FNews { uint32 Wreck = 0; FString Text; FVector At; double Born = 0; };

@@ -29,10 +29,7 @@ jshot f03_handbook_path
 handbook crashes
 wait 6
 jshot f04_handbook_crashes
-screen settings
-xmouse ui:set_lang_nl
-xclick
-screen none
+lang nl
 handbook which
 wait 6
 jshot f05_handbook_which_nl
@@ -41,14 +38,42 @@ tool signal
 xmouse tile:80.5,51.3
 wait 6
 jshot f06_tool_nl
-screen settings
-xmouse ui:set_lang_en
-xclick
-screen none
+lang en
 tool none
 xkey F8
 wait 10
 jshot f07_f8
 xkey Escape
+# ---- the handbook's pictures, taken again: the track page (a drag in progress: the land's ghost in earth tones and
+# the track's ghost on top) and the waiting page (a train held at a red block signal, its reason over its mark)
+seed 1
+speed 0
+hud off
+cam 49 31.5 -30 16
+wait 20
+tool track
+xmouse tile:42.5,31.5
+xpress
+xmouse tile:47.5,31.5
+wait 3
+xmouse tile:55.5,31.5
+wait 12
+jshot hb_track
+xkey Escape
+tool none
+hud on
+cmd track 36 31 0 63 31
+cmd signal 50 31 0 1 0
+cmd train 56 31 0
+cmd stop 1
+cmd train 40 31 0
+speed 1
+until wait 2 40
+open train 2
+cam 49 31.5 -30 14
+waitsec 1.5
+speed 0
+jshot hb_stuck_raw
+close
 expect stand_ins_max 99
 quit

@@ -553,12 +553,14 @@ void AWbWorld::BuildChunk(int32 Cx, int32 Cy)
 				static const TCHAR* const RockNames[4] = { TEXT("sc_rock_a"), TEXT("sc_rock_b"), TEXT("sc_rock_c"), TEXT("sc_rock_d") };
 				const wbg::Rocks Rk = Core.rocks(X, Y);
 				// the core's cluster at its place, turn and scale; a second and third smaller one by the tile's hash
-				for (int32 k = 0; k < FMath::Clamp<int32>(Rk.count, 1, 3); ++k)
+				// TTD's rocky tile reads at a glance: the core's cluster a little larger, and one or two more round it
+				const double RockScale = FWbTune::Get().F(TEXT("rocks.scale"), 1.3f);
+				for (int32 k = 0; k < FMath::Clamp<int32>(Rk.count + 1, 2, 3); ++k)
 				{
 					const uint32 R = Hash(X, Y, 501u + k);
 					const double Ang = Rand01(R) * 2.0 * PI;
-					const double U = k == 0 ? Rk.px - X : 0.5 + 0.28 * FMath::Cos(Ang), V = k == 0 ? Rk.py - Y : 0.5 + 0.28 * FMath::Sin(Ang);
-					const double Sc = k == 0 ? Rk.scale : 0.45 + 0.25 * Rand01(R >> 17);
+					const double U = k == 0 ? Rk.px - X : 0.5 + 0.3 * FMath::Cos(Ang), V = k == 0 ? Rk.py - Y : 0.5 + 0.3 * FMath::Sin(Ang);
+					const double Sc = (k == 0 ? Rk.scale : 0.6 + 0.3 * Rand01(R >> 17)) * RockScale;
 					const double Yaw = k == 0 ? Rk.yaw_deg : Rand01(R >> 5) * 360.0;
 					const int32 Var = (Rk.variant + k) % 4;
 					Inst.FindOrAdd(RockNames[Var]).Add(FTransform(FRotator(0, Wb::YawFromMapDeg(Yaw), 0), FVector((X + U) * Ts, -(Y + V) * Ts, Ground(FMath::Clamp(U, 0.0, 1.0), FMath::Clamp(V, 0.0, 1.0)) - 10.0), FVector(Sc)));

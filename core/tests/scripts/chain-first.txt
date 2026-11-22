@@ -19,6 +19,8 @@ station 83 88 86 88 WE
 works 82 89 sawmill
 expect ok
 expect works 7
+expect kind 84 90 works
+expect kind 66 91 works
 depot 67 89 S
 # locked at the start: signals (node 1, Signalling) and the tender engine (node 2)
 signal 70 88 WE path fwd

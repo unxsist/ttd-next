@@ -925,9 +925,10 @@ int main(int argc, char** argv) {
           std::string ys, k;
           ss >> ys >> k;
           const wb::TileKind tk = sim.tile({std::atoi(arg.c_str()), std::atoi(ys.c_str())}).kind;
-          const char* names[] = {"land", "water", "track", "bridgehead", "tunnelmouth", "station", "depot", "river", "road", "house"};
-          good = uint8_t(tk) < 10 && k == names[uint8_t(tk)];
-          if (!good) std::printf("  tile kind is %s\n", uint8_t(tk) < 10 ? names[uint8_t(tk)] : "?");
+          const char* names[] = {"land", "water", "track", "bridgehead", "tunnelmouth", "station",
+                                 "depot", "river", "road", "house", "works"};
+          good = uint8_t(tk) < 11 && k == names[uint8_t(tk)];
+          if (!good) std::printf("  tile kind is %s\n", uint8_t(tk) < 11 ? names[uint8_t(tk)] : "?");
         } else {
           std::string arg2;
           ss >> arg2;

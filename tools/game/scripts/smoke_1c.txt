@@ -65,7 +65,7 @@ expect signals 0
 remove off
 # a drag places a row every 4 tiles; undo takes the row away in one step
 sigkind 0
-xdrag tile:44.5,31.3 tile:48.5,31.3 20
+xdrag tile:50.5,31.3 tile:54.5,31.3 20
 expect exec_ok
 expect signals_min 2
 wait 6

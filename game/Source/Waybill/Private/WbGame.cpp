@@ -603,6 +603,7 @@ bool UWbGame::OnKey(const FKey& Key, bool bDown, bool bCtrl, bool bShift, bool b
 	if (bCtrl && Key == EKeys::Z) { if (bShift) { Redo(); } else { Undo(); } return true; }
 	if (bCtrl && Key == EKeys::Y) { Redo(); return true; }
 	if (bCtrl && Key == EKeys::N) { Action(TEXT("newmap")); return true; }
+	if (Key == EKeys::Enter && Screen == EWbScreen::Menu) { Action(TEXT("menu_continue")); return true; }     // first-view: Enter plays
 	if (Key == EKeys::F10) { SetScreen(Screen == EWbScreen::Settings ? ScreenBack : EWbScreen::Settings); return true; }
 	if (Screen != EWbScreen::None) { return true; }
 	if (bCtrl || bAlt) { return false; }

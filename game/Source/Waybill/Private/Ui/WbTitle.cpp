@@ -39,7 +39,7 @@ void FWbHud::Title()
 	D.TextBox(X, Y, 16.0f, StepLine, FWbFont::W(400, 11.0f), Ink3);
 	Y += 52.0f;
 	struct FB { const TCHAR* Id; const TCHAR* Label; const TCHAR* Key; };
-	const FB Bs[] = { { TEXT("menu_continue"), Game->InGame() ? TEXT("Continue") : TEXT("Play"), TEXT("Esc") }, { TEXT("menu_newmap"), TEXT("New map"), TEXT("Ctrl+N") },
+	const FB Bs[] = { { TEXT("menu_continue"), Game->InGame() ? TEXT("Continue") : TEXT("Play"), Game->InGame() ? TEXT("Esc") : TEXT("Enter") }, { TEXT("menu_newmap"), TEXT("New map"), TEXT("Ctrl+N") },
 		{ TEXT("menu_settings"), TEXT("Settings"), TEXT("F10") }, { TEXT("menu_quit"), TEXT("Quit"), TEXT("") } };
 	const int32 Nb = UE_ARRAY_COUNT(Bs);
 	for (int32 i = 0; i < Nb; ++i)

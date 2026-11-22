@@ -295,7 +295,7 @@ KINDS = {
     "hawthorn": dict(H=5.2, th=0.22, tr=0.05, cc=0.56, cr=(0.48, 0.46, 0.40), rc=(0.16, 0.24), leaf=0.20, shape="small", slot="fo2_leaf_haw", bark="fo2_bark", n=20, blossom=0.34,
                      blossom_col=(1.0, 0.98, 0.94)),
     "fruit":    dict(H=6.0, th=0.30, tr=0.05, cc=0.62, cr=(0.50, 0.48, 0.34), rc=(0.15, 0.22), leaf=0.22, shape="small", slot="fo2_leaf_fruit", bark="fo2_bark", n=20, blossom=0.55,
-                     blossom_col=(1.0, 0.76, 0.84)),
+                     blossom_col=(1.0, 0.66, 0.77)),
 }
 VARIANTS = {"a": 1.0, "b": 0.82, "c": 0.66}
 
@@ -566,6 +566,11 @@ def lily(seed, size=2.2):
 
 # ------------------------------------------------------------------ flora-2: small things that reward a close look
 
+def smooth01(x):
+    x = min(max(x, 0.0), 1.0)
+    return x * x * (3 - 2 * x)
+
+
 def boulder(m, c, r, rng, flat=0.8, moss=0.5, subdiv=2):
     """A weathered-smooth boulder (no decay: clean grey stone, a little moss on top), sunk a fifth into the ground."""
     sv, sf = SPHERES[subdiv]
@@ -575,18 +580,15 @@ def boulder(m, c, r, rng, flat=0.8, moss=0.5, subdiv=2):
     v = sv * bump[:, None] * stretch * r
     v[:, 2] = np.where(v[:, 2] < 0, v[:, 2] * 0.35, v[:, 2])        # a flatter underside
     v = v + np.asarray(c, float) + np.array([0, 0, -0.18 * r])
-    cols, slots = [], []
-    for fc in sf:
-        q = v[fc].mean(0)
-        nz = unit(np.cross(v[fc[1]] - v[fc[0]], v[fc[2]] - v[fc[0]]))[2]
-        g = rng.uniform(0.88, 1.08) * (0.78 + 0.26 * max(nz, -0.3))
-        cols.append((g, g, g * 0.97))
+    # a soft greenish bloom of moss on the top, in the stone's own colour (per-face moss read as hard green triangles)
     normals = [unit((p - np.asarray(c, float)) / stretch) for p in v]
-    for k, fc in enumerate(sf):
-        q = v[fc].mean(0)
-        nz = unit(np.cross(v[fc[1]] - v[fc[0]], v[fc[2]] - v[fc[0]]))[2]
-        mossy = nz > 0.55 and rng.uniform() < moss * (nz - 0.4)
-        m.add([v[i] for i in fc], "fo2_fern" if mossy else "dc_rock", (0.55, 0.62, 0.42) if mossy else cols[k], (0.0, 0.0), [normals[i] for i in fc])
+    vcol = []
+    for p, nrm in zip(v, normals):
+        g = rng.uniform(0.92, 1.04) * (0.80 + 0.24 * max(nrm[2], -0.3))
+        mo = moss * smooth01((nrm[2] - 0.35) / 0.5)
+        vcol.append(np.array([g * (1 - 0.30 * mo), g * (1 - 0.12 * mo), g * (1 - 0.45 * mo)]))
+    for fc in sf:
+        m.add([v[i] for i in fc], "dc_rock", tuple(np.mean([vcol[i] for i in fc], 0)), (0.0, 0.0), [normals[i] for i in fc])
 
 
 def rocks(seed, kind):
@@ -784,6 +786,65 @@ def review(only=None):
     C.render_still(os.path.join(out, "foliage_cover.jpg"), samples=64, label="look2a")
 
 
+# flora-2: the game's leaf tints (sRGB, tune.txt flora.*) for the tree review, so shapes and colours are judged as in game
+REVIEW_TINTS = {"fo2_leaf_oak": (0.25, 0.34, 0.13), "fo2_leaf_lime": (0.42, 0.50, 0.18), "fo2_leaf_birch": (0.52, 0.58, 0.23),
+                "fo2_leaf_poplar": (0.31, 0.41, 0.19), "fo2_leaf_haw": (0.26, 0.35, 0.15), "fo2_leaf_fruit": (0.37, 0.46, 0.19),
+                "fo2_needle": (0.13, 0.21, 0.16), "fo2_needle_pine": (0.23, 0.31, 0.17), "fo2_bark_birch": (0.86, 0.84, 0.79)}
+
+
+def review_trees():
+    """flora-2: every kind (a and b) in a row, and a closed wood beside scattered trees as the game places them, from the
+    game camera at 5 and at 12 tiles across, in the game's leaf tints."""
+    C.clear_scene()
+    for k, v in REVIEW_TINTS.items():
+        C.PALETTE[k] = (v, C.PALETTE[k][1], C.PALETTE[k][2])
+    C.ground_grid(-6, -6, 12, 12).to_object("ground")
+    assets = all_assets()
+    rng = np.random.default_rng(11)
+    meshes = {}
+
+    def get(name):
+        if name not in meshes:
+            o = assets[name]().to_object("_" + name)
+            o.hide_render = True
+            meshes[name] = o.data
+        return meshes[name]
+
+    def place(name, x, y, s=1.0):
+        ob = bpy.data.objects.new(name, get(name))
+        ob.location = (x, y, 0)
+        ob.rotation_euler = (0, 0, rng.uniform(0, 6.28))
+        ob.scale = (s, s, s)
+        bpy.context.scene.collection.objects.link(ob)
+    kinds = list(KINDS) + ["spruce", "pine"]
+    for i, k in enumerate(kinds):
+        place(f"tree2_{k}_a", (i - 3.5) * 11.0, 4.0, 0.9)
+        place(f"tree2_{k}_b", (i - 3.5) * 11.0, -8.0, 0.85)
+    T = C.TILE
+    # a closed wood: 4 x 3 tiles of four trees each over the quarters, grown old
+    for ty in range(3):
+        for tx in range(4):
+            for cell in range(4):
+                u = rng.uniform()
+                k = "oak" if u < 0.55 else "lime" if u < 0.86 else "birch"
+                x = (tx - 6 + 0.27 + 0.46 * (cell % 2) + rng.uniform(-0.1, 0.1)) * T
+                y = (ty + 2 + 0.27 + 0.46 * (cell // 2) + rng.uniform(-0.1, 0.1)) * T
+                place(f"tree2_{k}_{'a' if rng.uniform() < 0.6 else 'b'}", x, y, rng.uniform(0.96, 1.24))
+            place(f"cover_sapling_{'abc'[int(rng.integers(0, 3))]}", (tx - 6 + 0.5) * T, (ty + 2 + 0.5) * T, rng.uniform(1.35, 1.85))
+    # scattered trees on the meadow beside it (one or two a tile, sizes young to grown)
+    for ty in range(4):
+        for tx in range(5):
+            for _ in range(int(rng.integers(0, 3))):
+                k = kinds[int(rng.integers(0, len(kinds)))]
+                place(f"tree2_{k}_{'abc'[int(rng.integers(0, 3))]}", (tx - 1 + rng.uniform(0.1, 0.9)) * T, (ty + 1 + rng.uniform(0.1, 0.9)) * T, rng.uniform(0.64, 1.06))
+    C.review_world(sun_el=30.0, sun_az=150.0)
+    out = os.path.join(C.OUT, "foliage")
+    C.game_camera((0, -2, 3), 5.0 * T, yaw=-30.0)
+    C.render_still(os.path.join(out, "trees_kinds.jpg"), samples=48, label="flora2")
+    C.game_camera((-1.0 * T, 2.5 * T, 3), 12.0 * T, yaw=-30.0)
+    C.render_still(os.path.join(out, "trees_wood12.jpg"), samples=48, label="flora2")
+
+
 if __name__ == "__main__":
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     only = [a.split("=", 1)[1] for a in argv if a.startswith("only=")] or None
@@ -795,5 +856,7 @@ if __name__ == "__main__":
         export_all(only)
     if "review" in argv:
         review(only)
+    if "trees" in argv:
+        review_trees()
     import time
     print("FOLIAGE_DONE", time.strftime("%H:%M:%S"))

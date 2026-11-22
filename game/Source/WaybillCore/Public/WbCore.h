@@ -49,6 +49,7 @@ namespace wbg
 		u32 station = 0;        // 1b: a platform tile of this station
 		u32 depot = 0;          // 1b: a depot tile
 		// world (night of 2026-11-22): scenery the map maker lays out; nothing grows or changes
+		bool river_bank = false;    // land beside a river (banks, reeds)
 		bool river = false;     // a river runs here (WbWorld draws its channel; the land is not drawn on it)
 		bool road = false;      // a road tile (a level crossing has pieces too)
 		bool house = false;     // a house, church, town hall or square
@@ -124,23 +125,32 @@ namespace wbg
 	struct RiverTile
 	{
 		i32 x = 0, y = 0;
-		u8 links = 0;           // the edges the river runs through (to another river tile, a lake or the map's edge)
-		u8 out = 0xFF;          // the edge the water leaves by (0xFF: a spring's pond with nowhere to go)
-		bool rapid = false;     // the tile slopes straight down along the flow
-		float z[4] = { 0, 0, 0, 0 };   // the water's surface at the corners SW, SE, NW, NE (levels); the game may lower it into its channel
+		u8 links = 0;           // the edges the water runs through (in, out, and at a mouth into the lake or off the map)
+		u8 out = 0xFF;          // the edge the water leaves by
+		bool rapid = false;     // the tile slopes straight down towards out
+		bool spring = false, mouth = false;
+		float ground[4] = { 0, 0, 0, 0 };   // the land at the corners SW, SE, NW, NE (levels)
+		float z[4] = { 0, 0, 0, 0 };        // the water's surface at the corners (levels)
+		float flow_yaw_deg = 0;
 	};
 	struct RoadTile
 	{
 		i32 x = 0, y = 0;
 		u8 links = 0;           // bit per edge with road towards it
-		u32 town = 0;           // 0: a lane in the country
+		u8 dead_ends = 0;       // linked edges where the road stops (rounded off)
+		u32 town = 0;           // the town's id
+		bool town_street = false;   // a town street (MI_RoadTown); else a lane or country road (MI_Road)
 		bool crossing = false;  // a level crossing: track crosses here
 		u8 rail_axis = 0;       // the crossing's track: 0 W-E, 1 S-N
+		float crossing_yaw_deg = 0;
+		float z_mid = 0;
+		u8 variant = 0;
 	};
 	enum class HouseKind : u8 { Cottage = 0, Terrace = 1, Shop = 2, Inn = 3, Farm = 4, Church = 5, TownHall = 6, Square = 7, Count = 8 };
-	struct House { i32 x = 0, y = 0; HouseKind kind = HouseKind::Cottage; u8 facing = 1; u32 town = 0; u32 variant = 0; };
+	struct House { i32 x = 0, y = 0; HouseKind kind = HouseKind::Cottage; u8 facing = 1; float yaw_deg = 0, z = 0; u32 town = 0; u32 variant = 0; u8 zone = 0; };
+	struct Rocks { i32 x = 0, y = 0; i32 count = 0; float px = 0, py = 0, z = 0, yaw_deg = 0, scale = 1; u8 variant = 0; };
 	/** size: 0 hamlet, 1 village, 2 small town. The label hangs at label_x/y/z (tiles, levels). */
-	struct Town { u32 id = 0; std::string name; i32 cx = 0, cy = 0; u8 size = 0; i32 houses = 0; float label_x = 0, label_y = 0, label_z = 0; };
+	struct Town { u32 id = 0; std::string name; i32 cx = 0, cy = 0; u8 size = 0; i32 houses = 0; i32 lo_x = 0, lo_y = 0, hi_x = 0, hi_y = 0; float label_x = 0, label_y = 0, label_z = 0; };
 
 	/** What a command would do or did (wb::Outcome, copied). */
 	struct TileRef { i32 x = 0, y = 0; };
@@ -176,6 +186,7 @@ namespace wbg
 		// world
 		std::vector<TileRef> rocks_cleared;     // rock tiles a build clears (drawn away in the preview)
 		std::vector<TileRef> crossings_added;   // road tiles a track drag turns into level crossings
+		std::vector<TileRef> crossings_removed; // crossings whose track goes (the road stays)
 	};
 
 	enum class CmdKind : u8
@@ -289,6 +300,10 @@ namespace wbg
 		RiverTile river(i32 x, i32 y) const;
 		RoadTile road(i32 x, i32 y) const;
 		House house(i32 x, i32 y) const;
+		Rocks rocks(i32 x, i32 y) const;
+		/** world-game, drawing tests only: a made-up town, river and rocks laid over the current map (never in the game
+		 *  state, the hash or the rules), until the core's map maker lays out its own. Off by default. */
+		void debug_fake_world(bool on);
 		std::vector<Town> towns() const;
 
 		/** A line describing a tile for F8's debug.json (heights, pieces, what is above, trains on it): JSON object text. */

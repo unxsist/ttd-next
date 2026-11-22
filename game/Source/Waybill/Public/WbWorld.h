@@ -53,7 +53,9 @@ public:
 	/** The map maker's options for the next new map: tune.txt world.towns / world.rivers (0 or 1, default 1), unless the
 	 *  scripted player set them (`world towns 0`: ForceTowns 0). */
 	static void ApplyOptions(wbg::Core& Core);
-	static int32 ForceTowns, ForceRivers;
+	static int32 ForceTowns;
+	static int32 ForceRivers;
+	static int32 ForceFake;
 	/** The scripted player's `expect world ...` checks; returns false when the word is not one of them. */
 	static bool ScriptExpect(UWbGame* Game, const TArray<FString>& A, bool& bOk, FString& Found);
 	/** The scripted player's places `site:<what>` (a tile's middle in map tiles): house, road_cross (a straight road on
@@ -92,6 +94,7 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> GroundMat;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> WaterMat;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> PlainMat;
+	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> FoamMat;     // white water on rapids (the ghost material, white)
 	TArray<TMap<FName, TObjectPtr<UInstancedStaticMeshComponent>>> ChunkSets;
 	TArray<FWbTownLabel> Labels;
 	int32 W = 0, H = 0, ChunksX = 0, ChunksY = 0;

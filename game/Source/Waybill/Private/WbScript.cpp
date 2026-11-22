@@ -158,6 +158,7 @@ bool FWbScript::Run(const FString& Raw)
 		// world-game: `world towns 0|1`, `world rivers 0|1` (before `seed`); `world cam <site>` puts the camera over a site
 		if (Arg == TEXT("towns")) { AWbWorld::ForceTowns = FCString::Atoi(*A[2]); }
 		else if (Arg == TEXT("rivers")) { AWbWorld::ForceRivers = FCString::Atoi(*A[2]); }
+		else if (Arg == TEXT("fake")) { AWbWorld::ForceFake = FCString::Atoi(*A[2]); }
 		else if (Arg == TEXT("cam") && Game->GetRig())
 		{
 			FVector2D M;

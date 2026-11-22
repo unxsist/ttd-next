@@ -1,0 +1,38 @@
+# world-game: the scenery from the game camera (town, river, rapid, rocks) at 12, 40 and whole-map zoom.
+# `world fake 1` lays world-game's drawing test over seed 1 until the core's map maker lays out real towns; drop it
+# when it does.
+#   tools/game/run.sh world-look tools/game/scripts/world_look.txt --res 3440x1440
+world fake 1
+world towns 1
+world rivers 1
+seed 1
+play
+speed 1
+hud off
+world cam town -40 40
+wait 60
+jshot w01_town_40
+world cam town -40 12
+wait 40
+jshot w02_town_12
+world cam river/4 -30 12
+wait 40
+jshot w03_river_12
+world cam rapid -60 16
+wait 40
+jshot w04_rapid_16
+world cam river/6 -45 40
+wait 40
+jshot w05_river_40
+world cam rocks/3 -45 16
+wait 40
+jshot w06_rocks_16
+hud on
+world cam town -40 40
+wait 40
+jshot w07_town_40_hud
+cam 64 64 -45 128
+wait 40
+jshot w08_whole
+expect world standins
+quit

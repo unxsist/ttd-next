@@ -13,6 +13,12 @@ namespace wbg
 		wb::Sim sim;
 		std::unique_ptr<Core> ghost;   // the preview's state (a copy of sim with the previewed command applied)
 		bool world_towns = true, world_rivers = true;   // world: the map maker's options for the next new_game
+		// world-game's drawing test (debug_fake_world): per tile kind 0 none, 1 river, 2 road, 3 house
+		struct Fake { u8 kind = 0, links = 0, out = 0xFF, facing = 1, hkind = 0, variant = 0, rocks = 0; bool rapid = false; u32 town = 0; };
+		std::vector<Fake> fake;
+		std::vector<Town> fake_towns;
+		bool fake_on = false;
+		const Fake* fk(i32 x, i32 y) const { return fake.empty() || x < 0 || y < 0 || x >= sim.width() || y >= sim.height() ? nullptr : &fake[size_t(y) * sim.width() + x]; }
 	};
 
 	namespace
@@ -102,6 +108,11 @@ namespace wbg
 			for (const wb::Station& st : c.stations_removed) { r.stations_removed.push_back(Station{ st.id, st.name }); }
 			r.station = c.station;
 			r.train = c.train;
+			// world
+			r.price.rocks = c.price.rocks;
+			for (const wb::TileXY& t : c.rocks_cleared) { r.rocks_cleared.push_back(TileRef{ t.x, t.y }); }
+			for (const wb::PieceAt& p : c.crossings_added) { r.crossings_added.push_back(TileRef{ p.tile.x, p.tile.y }); }
+			for (const wb::PieceAt& p : c.crossings_removed) { r.crossings_removed.push_back(TileRef{ p.tile.x, p.tile.y }); }
 			return r;
 		}
 
@@ -149,7 +160,15 @@ namespace wbg
 	Core::Core() : impl(new Impl()) {}
 	Core::~Core() = default;
 
-	void Core::new_game(u64 seed, i32 w, i32 h) { impl->sim.new_game(seed, w, h); }
+	void Core::new_game(u64 seed, i32 w, i32 h)
+	{
+		// world: the options set_world_options gave (both off: exactly the map of 1a and 1b)
+		wb::MapOptions mo;
+		mo.towns = impl->world_towns;
+		mo.rivers = impl->world_rivers;
+		impl->sim.new_game(seed, w, h, mo);
+		if (impl->fake_on) { debug_fake_world(true); }
+	}
 	void Core::step() { impl->sim.step(); }
 	u64 Core::tick() const { return impl->sim.tick(); }
 	u64 Core::hash() const { return impl->sim.state_hash(); }
@@ -175,7 +194,9 @@ namespace wbg
 		o.trees = t.trees;
 		o.tree_kind = u8(t.tree_kind);
 		o.water = t.kind == wb::TileKind::Water;
-		o.shore = t.shore;
+		// world: land beside a river is shore for the core; the game draws a lake's water only on a lake's shore
+		o.shore = t.shore && (!t.shore_river || point(x, y) == 0 || point(x + 1, y) == 0 || point(x, y + 1) == 0 || point(x + 1, y + 1) == 0);
+		o.river_bank = t.shore_river;
 		o.bridge_head = t.kind == wb::TileKind::BridgeHead;
 		o.tunnel_mouth = t.kind == wb::TileKind::TunnelMouth;
 		o.foundation = t.foundation;
@@ -183,6 +204,17 @@ namespace wbg
 		o.structure = t.structure;
 		o.station = t.kind == wb::TileKind::Station ? t.structure : 0;
 		o.depot = t.kind == wb::TileKind::Depot ? t.structure : 0;
+		// world
+		o.river = t.kind == wb::TileKind::River;
+		o.road = t.kind == wb::TileKind::Road || t.road.crossing;
+		o.house = t.kind == wb::TileKind::House;
+		o.rocks = t.rocks;
+		o.town = o.house ? t.house.town : o.road ? t.road.town : 0;
+		if (const Impl::Fake* f = impl->fk(x, y))
+		{
+			if (f->kind) { o.river = f->kind == 1; o.road = f->kind == 2; o.house = f->kind == 3; o.trees = 0; o.town = f->town; }
+			if (f->rocks) { o.rocks = f->rocks; o.trees = 0; }
+		}
 		return o;
 	}
 
@@ -394,12 +426,203 @@ namespace wbg
 		return s + "]}";
 	}
 
-	// ---- world: rivers, rocks and small towns (world-game; filled from the core's world API) ----
+	// ---- world: rivers, rocks and small towns (world-game, over the core's world API) ----
 	void Core::set_world_options(bool towns, bool rivers) { impl->world_towns = towns; impl->world_rivers = rivers; }
-	bool Core::world_towns() const { return impl->world_towns; }
-	bool Core::world_rivers() const { return impl->world_rivers; }
-	RiverTile Core::river(i32 x, i32 y) const { RiverTile o; o.x = x; o.y = y; return o; }
-	RoadTile Core::road(i32 x, i32 y) const { RoadTile o; o.x = x; o.y = y; return o; }
-	House Core::house(i32 x, i32 y) const { House o; o.x = x; o.y = y; return o; }
-	std::vector<Town> Core::towns() const { return {}; }
+	bool Core::world_towns() const { return impl->sim.map_options().towns; }
+	bool Core::world_rivers() const { return impl->sim.map_options().rivers; }
+	RiverTile Core::river(i32 x, i32 y) const
+	{
+		RiverTile o; o.x = x; o.y = y;
+		if (!impl->sim.in_map(T(x, y))) { return o; }
+		if (const Impl::Fake* f = impl->fk(x, y))
+		{
+			if (f->kind != 1) { return o; }
+			o.links = f->links; o.out = f->out; o.rapid = f->rapid;
+			const i32 h[4] = { point(x, y), point(x + 1, y), point(x, y + 1), point(x + 1, y + 1) };
+			for (int i = 0; i < 4; ++i) { o.ground[i] = float(h[i]); o.z[i] = float(h[i]) - 0.08f; }
+			return o;
+		}
+		const wb::present::RiverView v = wb::present::river_view(impl->sim, T(x, y));
+		if (!v.valid) { return o; }
+		o.links = v.links; o.out = u8(v.out); o.rapid = v.rapid; o.spring = v.spring; o.mouth = v.mouth; o.flow_yaw_deg = v.flow_yaw_deg;
+		for (int i = 0; i < 4; ++i) { o.ground[i] = v.ground[i]; o.z[i] = v.surface[i]; }
+		return o;
+	}
+	RoadTile Core::road(i32 x, i32 y) const
+	{
+		RoadTile o; o.x = x; o.y = y;
+		if (!impl->sim.in_map(T(x, y))) { return o; }
+		if (const Impl::Fake* f = impl->fk(x, y))
+		{
+			if (f->kind != 2) { return o; }
+			o.links = f->links; o.town = f->town; o.town_street = f->town != 0; o.z_mid = float(point(x, y)); o.variant = f->variant;
+			for (int e = 0; e < 4; ++e)
+			{
+				static const int dx[4] = { -1, 1, 0, 0 }, dy[4] = { 0, 0, -1, 1 };
+				const Impl::Fake* n = impl->fk(x + dx[e], y + dy[e]);
+				if ((f->links >> e) & 1) { if (!n || n->kind != 2 || !((n->links >> (e ^ 1)) & 1)) { o.dead_ends |= u8(1 << e); } }
+			}
+			return o;
+		}
+		const wb::present::RoadView v = wb::present::road_view(impl->sim, T(x, y));
+		if (!v.valid) { return o; }
+		o.links = v.links; o.dead_ends = v.dead_ends; o.town = v.town_id; o.town_street = v.town; o.crossing = v.crossing;
+		o.rail_axis = v.rail == wb::Piece::SN ? 1 : 0; o.crossing_yaw_deg = v.crossing_yaw_deg; o.z_mid = v.z_mid; o.variant = v.variant;
+		return o;
+	}
+	House Core::house(i32 x, i32 y) const
+	{
+		House o; o.x = x; o.y = y;
+		if (!impl->sim.in_map(T(x, y))) { return o; }
+		if (const Impl::Fake* f = impl->fk(x, y))
+		{
+			if (f->kind != 3) { return o; }
+			static const float yaw[4] = { 180.f, 0.f, 270.f, 90.f };
+			o.kind = HouseKind(f->hkind); o.facing = f->facing; o.yaw_deg = yaw[f->facing & 3]; o.z = float(point(x, y)); o.town = f->town; o.variant = f->variant;
+			return o;
+		}
+		const wb::present::HouseView v = wb::present::house_view(impl->sim, T(x, y));
+		if (!v.valid) { return o; }
+		o.kind = HouseKind(u8(v.kind)); o.facing = u8(v.facing); o.yaw_deg = v.yaw_deg; o.z = v.z; o.town = v.town; o.variant = v.variant; o.zone = v.zone;
+		return o;
+	}
+	Rocks Core::rocks(i32 x, i32 y) const
+	{
+		Rocks o; o.x = x; o.y = y;
+		if (!impl->sim.in_map(T(x, y))) { return o; }
+		if (const Impl::Fake* f = impl->fk(x, y))
+		{
+			if (!f->rocks) { return o; }
+			const u32 hv = u32(x) * 2654435761u ^ u32(y) * 40503u;
+			o.count = f->rocks; o.px = x + 0.5f; o.py = y + 0.5f; o.z = float(point(x, y)); o.yaw_deg = float(hv % 360); o.scale = 0.85f + float((hv >> 9) % 30) / 100.0f; o.variant = u8((hv >> 4) % 4);
+			return o;
+		}
+		const wb::present::RockView v = wb::present::rock_view(impl->sim, T(x, y));
+		o.count = v.count; o.px = v.x; o.py = v.y; o.z = v.z; o.yaw_deg = v.yaw_deg; o.scale = v.scale; o.variant = v.variant;
+		return o;
+	}
+	std::vector<Town> Core::towns() const
+	{
+		if (!impl->fake.empty()) { return impl->fake_towns; }
+		std::vector<Town> o;
+		for (const wb::present::TownView& v : wb::present::town_views(impl->sim))
+		{
+			Town t;
+			t.id = v.id; t.name = v.name; t.cx = v.centre.x; t.cy = v.centre.y; t.size = u8(v.size); t.houses = i32(v.houses);
+			t.lo_x = v.lo.x; t.lo_y = v.lo.y; t.hi_x = v.hi.x; t.hi_y = v.hi.y; t.label_x = v.label_x; t.label_y = v.label_y; t.label_z = v.label_z;
+			o.push_back(t);
+		}
+		return o;
+	}
+
+	// ---- world-game's drawing test: a town on the flattest block near the middle, a river beside it, rocks up high ----
+	void Core::debug_fake_world(bool on)
+	{
+		impl->fake.clear();
+		impl->fake_towns.clear();
+		impl->fake_on = on;
+		if (!on || width() <= 0) { return; }
+		const i32 w = width(), h = height();
+		impl->fake.assign(size_t(w) * h, Impl::Fake());
+		auto F = [&](i32 x, i32 y) -> Impl::Fake& { return impl->fake[size_t(y) * w + x]; };
+		auto flat = [&](i32 x, i32 y) { const i32 a = point(x, y); return a > 0 && a == point(x + 1, y) && a == point(x, y + 1) && a == point(x + 1, y + 1); };
+		auto free_ = [&](i32 x, i32 y) { if (x < 1 || y < 1 || x >= w - 1 || y >= h - 1) return false; const wb::TileInfo t = impl->sim.tile(T(x, y)); return t.kind == wb::TileKind::Land && !t.shore; };
+		// the flattest 13 x 9 block near the middle
+		i32 bx = w / 2, by = h / 2, best = -1;
+		for (i32 cy = h / 4; cy < h * 3 / 4; ++cy)
+			for (i32 cx = w / 4; cx < w * 3 / 4; ++cx)
+			{
+				i32 n = 0;
+				for (i32 y = cy - 4; y <= cy + 4; ++y) for (i32 x = cx - 6; x <= cx + 6; ++x) n += (free_(x, y) && flat(x, y) && point(x, y) == point(cx, cy)) ? 1 : 0;
+				n -= (std::abs(cx - w / 2) + std::abs(cy - h / 2)) / 4;
+				if (n > best) { best = n; bx = cx; by = cy; }
+			}
+		const i32 lv = point(bx, by);
+		auto ok = [&](i32 x, i32 y) { return free_(x, y) && flat(x, y) && point(x, y) == lv && F(x, y).kind == 0; };
+		auto road = [&](i32 x, i32 y) { if (ok(x, y) || (F(x, y).kind == 2)) { F(x, y).kind = 2; F(x, y).town = 1; } };
+		// a main street W-E and two side streets
+		for (i32 x = bx - 6; x <= bx + 6; ++x) road(x, by);
+		for (i32 y = by - 4; y <= by + 4; ++y) { road(bx - 3, y); road(bx + 3, y); }
+		// a lane out east into the country
+		for (i32 x = bx + 7; x <= bx + 10; ++x) { if (free_(x, by) && flat(x, by)) { F(x, by).kind = 2; F(x, by).town = 0; } }
+		// links between neighbouring road tiles
+		static const i32 dx[4] = { -1, 1, 0, 0 }, dy[4] = { 0, 0, -1, 1 };
+		for (i32 y = 1; y < h - 1; ++y) for (i32 x = 1; x < w - 1; ++x)
+		{
+			if (F(x, y).kind != 2) continue;
+			for (int e = 0; e < 4; ++e) if (F(x + dx[e], y + dy[e]).kind == 2) F(x, y).links |= u8(1 << e);
+			if (F(x, y).links == 0) F(x, y).kind = 0;
+		}
+		// the town's ends: lanes that run on one tile and stop
+		F(bx - 6, by).links |= 1;
+		// houses beside the roads, facing them
+		u8 v = 0;
+		for (i32 y = by - 5; y <= by + 5; ++y) for (i32 x = bx - 7; x <= bx + 7; ++x)
+		{
+			if (!ok(x, y)) continue;
+			for (int e = 0; e < 4; ++e)
+			{
+				const Impl::Fake& n = F(x + dx[e], y + dy[e]);
+				if (n.kind != 2 || n.town == 0) continue;
+				Impl::Fake& f = F(x, y);
+				f.kind = 3; f.facing = u8(e); f.town = 1; f.variant = v;
+				const i32 d = std::max(std::abs(x - bx), std::abs(y - by));
+				f.hkind = d <= 1 ? (v % 3 == 0 ? 2 : 1) : d <= 3 ? u8(v % 4 == 0 ? 2 : v % 4 == 1 ? 3 : 1) : u8(v % 3 == 0 ? 4 : 0);
+				v = u8(v * 7 + 3);
+				break;
+			}
+		}
+		// a church, a town hall and the square near the middle
+		u8 civic[3] = { 5, 6, 7 };
+		int ci = 0;
+		for (i32 r = 1; r <= 3 && ci < 3; ++r)
+			for (i32 y = by - r; y <= by + r && ci < 3; ++y)
+				for (i32 x = bx - r; x <= bx + r && ci < 3; ++x)
+					if (F(x, y).kind == 3 && F(x, y).hkind != 5 && F(x, y).hkind != 6 && F(x, y).hkind != 7) { F(x, y).hkind = civic[ci++]; }
+		Town t; t.id = 1; t.name = "Hollin Brook"; t.cx = bx; t.cy = by; t.size = 2; t.houses = 0;
+		t.lo_x = bx - 7; t.lo_y = by - 5; t.hi_x = bx + 7; t.hi_y = by + 5; t.label_x = bx + 0.5f; t.label_y = by + 0.5f; t.label_z = float(lv);
+		for (const Impl::Fake& f : impl->fake) t.houses += f.kind == 3 ? 1 : 0;
+		impl->fake_towns.push_back(t);
+		// a river: from the high ground north of the town down to wherever the land falls, one tile a step
+		i32 rx = bx - 10, ry = by + 12;
+		if (rx < 2) rx = 2;
+		if (ry > h - 3) ry = h - 3;
+		i32 prev_e = -1;
+		for (int step = 0; step < 60; ++step)
+		{
+			if (rx < 1 || ry < 1 || rx >= w - 1 || ry >= h - 1) break;
+			const wb::TileInfo ti = impl->sim.tile(T(rx, ry));
+			if (ti.kind == wb::TileKind::Water) break;
+			Impl::Fake& f = F(rx, ry);
+			if (f.kind != 0) break;
+			f.kind = 1;
+			// the next tile: down the slope, preferring south then the lower side
+			int ne = 2;
+			i32 bestz = 1 << 20;
+			for (int e = 0; e < 4; ++e)
+			{
+				if (prev_e >= 0 && e == (prev_e ^ 1)) continue;
+				const i32 nx = rx + dx[e], ny = ry + dy[e];
+				if (nx < 1 || ny < 1 || nx >= w - 1 || ny >= h - 1 || F(nx, ny).kind != 0) continue;
+				const i32 z = point(nx, ny) + point(nx + 1, ny) + point(nx, ny + 1) + point(nx + 1, ny + 1) + (e == 2 ? -1 : 1);
+				if (z < bestz) { bestz = z; ne = e; }
+			}
+			f.out = u8(ne);
+			f.links |= u8(1 << ne);
+			if (prev_e >= 0) f.links |= u8(1 << (prev_e ^ 1));
+			const i32 hh[4] = { point(rx, ry), point(rx + 1, ry), point(rx, ry + 1), point(rx + 1, ry + 1) };
+			f.rapid = !(hh[0] == hh[1] && hh[1] == hh[2] && hh[2] == hh[3]);
+			prev_e = ne;
+			rx += dx[ne]; ry += dy[ne];
+		}
+		// rocks on high ground without trees
+		for (i32 y = 1; y < h - 1; ++y) for (i32 x = 1; x < w - 1; ++x)
+		{
+			if (F(x, y).kind) continue;
+			const wb::TileInfo ti = impl->sim.tile(T(x, y));
+			if (ti.kind != wb::TileKind::Land || ti.trees) continue;
+			const u32 hv = (u32(x) * 73856093u) ^ (u32(y) * 19349663u);
+			if (point(x, y) >= 4 && hv % 9 == 0) F(x, y).rocks = u8(1 + hv % 3);
+		}
+	}
 }

@@ -82,7 +82,7 @@ jshot p107_bridge_built
 tool track
 cam 56 36 -30 50
 wait 20
-xmouse tile:34.5,36.5
+xmouse tile:39.5,36.5
 xpress
 xmouse tile:56.5,36.5
 wait 3

@@ -365,7 +365,7 @@ void FWbHud::Settings()
 	D.Fill(FWbRect(0, 0, W, H), FWbCol(0.08f, 0.09f, 0.10f, 0.22f));
 	Panes.Add(FWbRect(0, 0, W, H));
 	FWbSettings& S = Game->Settings();
-	const float Pw = 640.0f, Ph = 500.0f;
+	const float Pw = 640.0f, Ph = 540.0f;
 	const FWbRect R((W - Pw) * 0.5f, FMath::Max(56.0f, (H - Ph) * 0.5f), Pw, Ph);
 	D.Shadow(R, FWbShadowLayer{ 0.0f, 8.0f, 30.0f, FWbCol(0, 0, 0, 0.28f) }, 6.0f);
 	D.Fill(R, PaneSolid, 6.0f);
@@ -399,6 +399,7 @@ void FWbHud::Settings()
 	Row(TEXT("90-degree turns"), { { TEXT("set_90_on"), TEXT("Allowed") }, { TEXT("set_90_off"), TEXT("Not allowed") } }, S.bAllow90 ? 0 : 1);
 	Row(TEXT("Interface size"), { { TEXT("set_scale_90"), TEXT("90 %") }, { TEXT("set_scale_100"), TEXT("100 %") }, { TEXT("set_scale_115"), TEXT("115 %") }, { TEXT("set_scale_130"), TEXT("130 %") } },
 		S.UiScalePct <= 95 ? 0 : S.UiScalePct <= 107 ? 1 : S.UiScalePct <= 122 ? 2 : 3);
+	Row(TEXT("Sound"), { { TEXT("set_vol_0"), TEXT("Off") }, { TEXT("set_vol_25"), TEXT("25 %") }, { TEXT("set_vol_50"), TEXT("50 %") }, { TEXT("set_vol_80"), TEXT("80 %") }, { TEXT("set_vol_100"), TEXT("100 %") } }, S.bMuted || S.VolumePct <= 12 ? 0 : S.VolumePct <= 37 ? 1 : S.VolumePct <= 65 ? 2 : S.VolumePct <= 90 ? 3 : 4);
 	Y += 6.0f;
 	D.Fill(FWbRect(R.X + 20.0f, Y, Pw - 40.0f, 1.0f), LineC);
 	Y += 10.0f;
@@ -411,7 +412,7 @@ void FWbHud::Settings()
 		{ TEXT("Delete the picked order"), TEXT("Del") }, { TEXT("Put the tool away, close the panel"), TEXT("Esc") },
 		{ TEXT("Undo"), TEXT("Ctrl+Z") }, { TEXT("Redo"), TEXT("Ctrl+Y") }, { TEXT("Pause"), TEXT("Space") }, { TEXT("Fast"), TEXT("Tab") },
 		{ TEXT("Move the map"), TEXT("WASD, arrows, right-drag") }, { TEXT("Zoom"), TEXT("Wheel") }, { TEXT("Turn"), TEXT("Q, E, middle-drag") }, { TEXT("Grid"), TEXT("G") },
-		{ TEXT("New map"), TEXT("Ctrl+N") }, { TEXT("Note"), TEXT("F8") },
+		{ TEXT("New map"), TEXT("Ctrl+N") }, { TEXT("Note"), TEXT("F8") }, { TEXT("Sound on or off"), TEXT("M") },
 	};
 	const int32 N = UE_ARRAY_COUNT(Keys);
 	for (int32 i = 0; i < N; ++i)

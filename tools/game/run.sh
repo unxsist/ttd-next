@@ -7,17 +7,20 @@
 #   --packaged   run the packaged build in UE_GAME_DIR (default C:/Games/Waybill; needed for honest frame times);
 #                default: the uncooked project with the editor binary (no package needed)
 #   --build      sync and compile first (editor target)
+#   --sound      with the game's sound (runs are silent by default: -nosound); add -wbaudioquiet=40 to keep the speakers
+# quiet and -wbaudiorec=<file on the build PC> to record the mix (game/Source/Waybill/Public/WbAudio.h)
 # Results: art/out/game/<label>/ (not in git). The run's files stay on the build PC in C:\ttd\captures\<label>.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 source "$here/../buildpc/ue-common.sh"
 label="${1:?label}"; script="${2:?script}"; shift 2
-resx=2560; resy=1440; packaged=0; build=0; extra=""
+resx=2560; resy=1440; packaged=0; build=0; extra=""; nosound="'-nosound', "
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --res) resx="${2%x*}"; resy="${2#*x}"; shift ;;
     --packaged) packaged=1 ;;
     --build) build=1 ;;
+    --sound) nosound="" ;;
     *) extra="$extra $1" ;;
   esac; shift
 done
@@ -29,7 +32,7 @@ scp -q "$script" "buildpc:$remote/script.txt"
 ue_ps "
   . .\\Tools\\Pc\\env.ps1
   \$out = '$remote' -replace '/', '\\'
-  \$a = @('-RenderOffscreen', '-resx=$resx', '-resy=$resy', '-windowed', '-unattended', '-nosplash', '-nosound', '-log', \"-abslog=\$out\\Waybill.log\", \"-wbout=\$out\", \"-wbscript=\$out\\script.txt\")
+  \$a = @('-RenderOffscreen', '-resx=$resx', '-resy=$resy', '-windowed', '-unattended', '-nosplash', $nosound'-log', \"-abslog=\$out\\Waybill.log\", \"-wbout=\$out\", \"-wbscript=\$out\\script.txt\")
   if ('$extra'.Trim()) { \$a += '$extra'.Trim().Split(' ', [StringSplitOptions]::RemoveEmptyEntries) }
   if ($packaged -eq 1) {
     . .\\Tools\\Pc\\trust.ps1

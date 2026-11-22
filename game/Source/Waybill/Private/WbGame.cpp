@@ -1,5 +1,6 @@
 #include "WbGame.h"
 #include "WbAssets.h"
+#include "WbAudio.h"
 #include "WbBuildFx.h"
 #include "WbCamera.h"
 #include "WbCommon.h"
@@ -319,6 +320,7 @@ wbg::Result UWbGame::Exec(const wbg::Cmd& Cmd)
 		? FVector2D(Cmd.points[0].x - 0.5, Cmd.points[0].y - 0.5) : FVector2D(Cmd.x, Cmd.y);
 	Fx->SetNext(Origin, 1.0f, false);
 	const wbg::Result R = CoreSim->exec(Cmd);
+	UWbAudio::OnExec(Cmd, R);
 	if (R.ok && IsUndoStep(Cmd))
 	{
 		UndoOrigins.Add(Origin);
@@ -338,6 +340,7 @@ bool UWbGame::Undo()
 	const FVector2D Origin = UndoOrigins.Num() ? UndoOrigins.Last() : FVector2D(-1, -1);
 	if (Origin.X >= 0.0) { Fx->SetNext(Origin, FWbTune::Get().F(TEXT("anim.undo_speed"), 1.8f), true); }
 	const wbg::Result R = CoreSim->undo();
+	UWbAudio::OnUndo(R.ok);
 	if (R.ok && UndoOrigins.Num()) { RedoOrigins.Add(UndoOrigins.Pop()); }
 	RefreshView(false);
 	ToolsPtr->Invalidate();
@@ -350,6 +353,7 @@ bool UWbGame::Redo()
 	const FVector2D Origin = RedoOrigins.Num() ? RedoOrigins.Last() : FVector2D(-1, -1);
 	if (Origin.X >= 0.0) { Fx->SetNext(Origin, FWbTune::Get().F(TEXT("anim.undo_speed"), 1.8f), false); }
 	const wbg::Result R = CoreSim->redo();
+	UWbAudio::OnUndo(R.ok);
 	if (R.ok && RedoOrigins.Num()) { UndoOrigins.Add(RedoOrigins.Pop()); }
 	RefreshView(false);
 	ToolsPtr->Invalidate();
@@ -599,6 +603,7 @@ bool UWbGame::OnKey(const FKey& Key, bool bDown, bool bCtrl, bool bShift, bool b
 	else if (Key == EKeys::F) { Action(TEXT("tool_lower")); }
 	else if (Key == EKeys::V) { Action(TEXT("tool_train")); }
 	else if (Key == EKeys::G) { SetGrid(!bGrid); }
+	else if (Key == EKeys::M) { Action(TEXT("audio_mute")); }
 	else if (Key == EKeys::SpaceBar) { SetSpeed(Speed == 0 ? 1 : 0); }
 	else if (Key == EKeys::Tab) { SetSpeed(Speed == 4 ? 1 : 4); }
 	else if (Key == EKeys::One) { SetSpeed(1); }
@@ -723,6 +728,7 @@ bool UWbGame::ClickWorld()
 
 void UWbGame::Action(FName Id)
 {
+	if (UWbAudio::OnAction(this, Id)) { return; }
 	const FString S = Id.ToString();
 	FWbTools& T = *ToolsPtr;
 	auto Pick = [&](EWbTool Tool) { T.SetTool(T.GetTool() == Tool && !T.IsRemove() ? EWbTool::None : Tool); };

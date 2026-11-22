@@ -357,6 +357,7 @@ void FWbHud::SignalTags()
 		const float Tw = D.TextW(R.Text, Ft) + 14.0f;
 		const FWbRect Rr(P.X - Tw * 0.5f, P.Y - 22.0f, Tw, 19.0f);
 		bool bHit = false;
+		for (const FWbRect& O : PrevPanes) { if (Rr.X < O.R() && Rr.R() > O.X && Rr.Y < O.B() && Rr.B() > O.Y) { bHit = true; break; } }     // never under a pane
 		for (const FWbRect& O : Taken) { if (Rr.X < O.R() && Rr.R() > O.X && Rr.Y < O.B() && Rr.B() > O.Y) { bHit = true; break; } }
 		if (bHit) { continue; }
 		Taken.Add(Rr);

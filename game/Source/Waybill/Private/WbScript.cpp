@@ -313,6 +313,11 @@ bool FWbScript::Run(const FString& Raw)
 		Wait = 2;
 	}
 	else if (C == TEXT("close")) { Game->ClosePanel(); }
+	else if (C == TEXT("cmd") && Arg == TEXT("clearsignals"))
+	{
+		// 1c: every signal taken off (straight to the core, one command each)
+		for (const wbg::SignalAt& S : Game->Core().signals()) { wbg::Cmd X; X.kind = wbg::CmdKind::RemoveSignal; X.x = S.x; X.y = S.y; X.piece = S.piece; Game->Exec(X); }
+	}
 	else if (C == TEXT("cmd") && A.Num() > 2)
 	{
 		wbg::Cmd X;

@@ -44,6 +44,34 @@ console wb.Set cover.grass 1
 console wb.Set cover.undergrowth 1
 console wb.Set cover.shore 1
 console wb.Set cover.small 1
+# flora-2's own additions one by one at the worst camera: the closed canopy (bigger trees, a young tree under them), the
+# small things, the trees' far sway (motion re-renders more pixels of Nanite programmable raster)
+console wb.Set tree.canopy 0
+seed 1
+play
+preset 3
+cam 50 30 -45 40
+waitsec 10
+perf top_woods_mid_nocanopy 8
+console wb.Set tree.canopy 1
+console wb.Set cover.small 0
+seed 1
+play
+preset 3
+cam 50 30 -45 40
+waitsec 10
+perf top_woods_mid_nosmall 8
+console wb.Set cover.small 1
+console wb.Set tree.far_sway 0
+console wb.Set tree.sway 0
+seed 1
+play
+preset 3
+cam 50 30 -45 40
+waitsec 10
+perf top_woods_mid_nosway 8
+console wb.Set tree.far_sway 1.5
+console wb.Set tree.sway 1
 seed 1
 play
 preset 1

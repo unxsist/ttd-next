@@ -119,6 +119,9 @@ as without it):
   (`kLoadPerStep`):
   1. **Unload** first: goods the station takes go to the works that takes them. While anything unloads nothing loads.
   2. **Load** then: each wagon takes what waits of its good, up to its capacity. A raw good counts in the stock now.
+     Once it has loaded in a stop nothing more unloads in that stop, so a station that reaches both a camp and a
+     sawmill never hands the logs it just gave straight back (TTD never delivers goods to the station they came from;
+     ours is the simpler per-stop form).
   3. The train leaves when a step moves nothing, unless its order for this station has the **full-load** flag and a
      wagon that carries a good is not full: then it waits (TTD's "full load of everything").
 - Two trains loading at one station take turns step by step in train number order (no reservation as yet).

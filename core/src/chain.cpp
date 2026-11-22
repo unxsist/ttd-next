@@ -706,15 +706,16 @@ bool station_work(State& s, Train& tr) {
   const uint32_t station = tr.at_station;
   if (!station) return false;
   // a step every kLoadStepTicks; between steps the train keeps what the last step said
-  if ((s.tick + tr.id) % uint64_t(kLoadStepTicks) != 0) return tr.load_state != 0;
+  if ((s.tick + tr.id) % uint64_t(kLoadStepTicks) != 0) return (tr.load_state & kLoadBusy) != 0;
   bool full = false;
   if (!tr.orders.empty()) {
     const Order& o = tr.orders[size_t(tr.cur) < tr.orders.size() ? size_t(tr.cur) : 0];
     full = o.kind == OrderKind::Station && o.target == station && o.full_load;
   }
   uint8_t state = 0;
-  // unload: goods a works reached by this station takes
-  for (size_t i = 0; i < tr.vehicles.size() && i < tr.load.size(); ++i) {
+  const bool started = (tr.load_state & kLoadStarted) != 0;
+  // unload: goods a works reached by this station takes (not once it has loaded in this stop)
+  for (size_t i = 0; i < tr.vehicles.size() && i < tr.load.size() && !started; ++i) {
     if (tr.load[i] <= 0) continue;
     Good g;
     int32_t cap;
@@ -762,9 +763,10 @@ bool station_work(State& s, Train& tr) {
         state |= kLoadWaitFull;
     }
   }
-  tr.load_state = state;
+  if (state & kLoadLoading) state |= kLoadStarted;
+  tr.load_state = uint8_t(state | (started ? kLoadStarted : 0));
   vehicle_loads_resize(tr);
-  return state != 0;
+  return (state & kLoadBusy) != 0;
 }
 
 // ---- costs and locks ----
@@ -957,6 +959,7 @@ Outcome plan_place_works(const State& s, WorksKind kind, TileXY tile, bool rotat
         o.trees_cleared.push_back(t);
         o.price.trees += 20 * nd.trees;
         nd.trees = 0;
+        nd.tree_kind = 0;
       }
       if (nd.rocks) {
         o.rocks_cleared.push_back(t);

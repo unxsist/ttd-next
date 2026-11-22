@@ -693,3 +693,29 @@ TEST(chain_station_goods_go_with_it_and_undo) {
   CHECK(d.map_options().camps);
   CHECK_EQ(d.state_hash(), c.state_hash());
 }
+
+TEST(chain_no_unloading_what_was_just_loaded) {
+  // one station reaches both the camp and a sawmill: a log train loads there and leaves, it does not feed the logs
+  // straight back to the sawmill
+  Sim sim = flat(40, 2);
+  CHECK(sim.exec(SetSandbox{false}).ok);
+  place_camp(sim, {5, 12});
+  const uint32_t a = sim.exec(BuildStation{{5, 10}, {8, 10}, Axis::X}).station;
+  CHECK(sim.exec(BuildWorks{{7, 6}, WorksKind::Sawmill, false}).ok);  // 7..9, 6..7: within reach of A
+  CHECK(build(sim, 9, 10, Piece::WE, 20, 10).ok);
+  const uint32_t b = sim.exec(BuildStation{{21, 10}, {24, 10}, Axis::X}).station;
+  const uint32_t depot = sim.exec(BuildDepot{{12, 11}, Edge::S}).depots_added.front().id;
+  CHECK(station_goods(sim, a).takes.size() == 1 && station_goods(sim, a).gives.size() == 1);
+  const uint32_t t = sim.exec(BuyVehicle{depot, VehicleKind::TankEngine}).train;
+  for (int i = 0; i < 4; ++i) CHECK(sim.exec(BuyVehicle{depot, VehicleKind::LogWagon}).ok);
+  CHECK(sim.exec(AddOrder{t, -1, OrderKind::Station, a}).ok);
+  CHECK(sim.exec(AddOrder{t, -1, OrderKind::Station, b}).ok);
+  CHECK(sim.exec(StartStopTrain{t, false}).ok);
+  CHECK(run_until(sim, 3000, [&] { return sim.train(t).stops == 1; }));
+  CHECK(run_until(sim, 600, [&] { return !sim.train(t).standing; }));
+  CHECK_EQ(load_of(sim, t), 80);
+  CHECK_EQ(stock(sim, Good::Timber), 0);
+  // back at A (B takes nothing) it unloads into the sawmill first, then loads again
+  CHECK(run_until(sim, 3000, [&] { return sim.train(t).stops == 3; }));
+  CHECK(run_until(sim, 600, [&] { return stock(sim, Good::Timber) > 0; }));
+}

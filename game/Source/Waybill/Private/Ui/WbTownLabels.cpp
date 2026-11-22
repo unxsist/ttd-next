@@ -22,9 +22,9 @@ void FWbHud::TownLabels()
 		FVector2f P;
 		if (!Rig->Project(L.World + FVector(0, 0, Lift), P)) { continue; }
 		P /= Scale;
-		// hamlet, village, small town: 13, 15.5, 18 px; small capitals by letter spacing
-		const float Size = L.Size >= 2 ? 18.0f : L.Size == 1 ? 15.5f : 13.0f;
-		const FWbFont Ft = FWbFont::W(L.Size >= 2 ? 700 : 600, Size, Size * 0.09f);
+		// hamlet, village, small town: 14, 16.5, 20 px; capitals, a little letter spacing
+		const float Size = L.Size >= 2 ? 20.0f : L.Size == 1 ? 16.5f : 14.0f;
+		const FWbFont Ft = FWbFont::W(L.Size >= 2 ? 700 : 600, Size, 0.08f);     // spacing in ems
 		const FString Name = L.Name.ToUpper();
 		const float Tw = D.TextW(Name, Ft);
 		const FWbRect R(P.X - Tw * 0.5f - 10.0f, P.Y - Size * 0.75f - 4.0f, Tw + 20.0f, Size * 1.5f + 8.0f);

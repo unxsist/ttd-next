@@ -112,10 +112,11 @@ def build_road_master(st):
             "  c = u < KerbIn ? se * gut : (u < KerbOut ? KerbTint.rgb * (0.94 + 0.06 * gr.r) : fl);"
             " }"
             " float3 verge = VergeTint.rgb * lerp(float3(1, 1, 1), gr, 0.5);"
-            " return lerp(verge, c, smoothstep(VergeFrom, VergeTo, VC.a));")
+            " return lerp(verge, c, smoothstep(VergeFrom, VergeTo, Parameters.VertexColor.a));")  # world-game: VC is the RGB pin (VC.a did not compile)
     base = g.custom(code, ins, description="Road")
     MEL.connect_material_property(base, "", MP.MP_BASE_COLOR)
-    a = g.custom("return saturate(VC.a * 1.6);", [("VC", vc)], output_type=unreal.CustomMaterialOutputType.CMOT_FLOAT1, description="Edge")
+    a = g.custom("return saturate(Parameters.VertexColor.a * 1.6);"  # world-game: as above
+                , [("VC", vc)], output_type=unreal.CustomMaterialOutputType.CMOT_FLOAT1, description="Edge")
     fn = unreal.load_asset("/Engine/Functions/Engine_MaterialFunctions02/Utility/DitherTemporalAA")
     if fn is not None:
         dither = g.node(unreal.MaterialExpressionMaterialFunctionCall)

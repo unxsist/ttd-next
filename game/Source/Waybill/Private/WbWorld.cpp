@@ -522,7 +522,9 @@ void AWbWorld::BuildChunk(int32 Cx, int32 Cy)
 				const FName Mn = HouseMesh(Hs.kind, Hs.variant);
 				const int32 Sets = FMath::Clamp(int32(FWbTune::Get().F(TEXT("town.livery_sets"), 4.0f)), 1, 8);
 				const FName M = Game->Assets().HasArt(Mn) ? FName(*FString::Printf(TEXT("%s#%d"), *Mn.ToString(), int32((Hs.variant >> 2) % uint32(Sets)))) : Mn;
-				Inst.FindOrAdd(M).Add(FTransform(FRotator(0, Wb::YawFromMapDeg(Hs.yaw_deg), 0), Wb::ToUE(X + 0.5, Y + 0.5, Hs.z)));
+				// mirrored across its own X axis by one more bit (the art's note: no lettering, ends joinable)
+				const double Mirror = ((Hs.variant >> 5) & 1) ? -1.0 : 1.0;
+				Inst.FindOrAdd(M).Add(FTransform(FRotator(0, Wb::YawFromMapDeg(Hs.yaw_deg), 0), Wb::ToUE(X + 0.5, Y + 0.5, Hs.z), FVector(1.0, Mirror, 1.0)));
 			}
 
 			// ---- rocks: a cluster by the tile's hash

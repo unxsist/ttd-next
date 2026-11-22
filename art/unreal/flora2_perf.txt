@@ -88,6 +88,29 @@ waitsec 10
 perf top_woods_mid_nosway 8
 console wb.Set tree.far_sway 1.5
 console wb.Set tree.sway 1
+console wb.Set cover.distance_fields 0
+seed 1
+play
+preset 3
+cam 50 30 -45 40
+waitsec 10
+perf top_woods_mid_nodf_cover 8
+console wb.Set tree.distance_fields 0
+seed 1
+play
+preset 3
+cam 50 30 -45 40
+waitsec 10
+perf top_woods_mid_nodf_all 8
+jshot perf_nodf_all
+console wb.Set tree.distance_fields 1
+console wb.Set cover.distance_fields 1
+seed 1
+play
+preset 3
+cam 50 30 -45 40
+waitsec 10
+jshot perf_df_all
 seed 1
 play
 preset 1

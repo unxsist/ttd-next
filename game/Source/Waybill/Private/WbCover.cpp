@@ -643,6 +643,10 @@ void AWbCover::RebuildBlock(int32 Bx, int32 By)
 				Comp->bAffectDistanceFieldLighting = false;
 			}
 			else { Comp->WorldPositionOffsetDisableDistance = int32(TreeWindFar * 1.05f); }
+			// flora-2: whether the trees (tree.distance_fields) and the rest of the cover (cover.distance_fields) feed the
+			// distance-field lighting (Lumen's software tracing, distance-field shadows and AO); a measured knob
+			const bool bTree = M < MGrass;
+			if (Tune.F(bTree ? TEXT("tree.distance_fields") : TEXT("cover.distance_fields"), 1.0f) < 0.5f) { Comp->bAffectDistanceFieldLighting = false; }
 			Comp->RegisterComponent();
 		}
 		Comp->ClearInstances();

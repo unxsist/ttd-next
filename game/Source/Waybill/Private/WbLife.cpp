@@ -551,8 +551,7 @@ void AWbLife::Birds(float Dt)
 		const FVector P = Flock.Start + Flock.Dir * (Run + Along + 120.0f * FMath::Sin(Wob * 0.7f)) + Side * (Across + 220.0f * FMath::Sin(Wob)) + FVector(0, 0, Up + 120.0f * FMath::Sin(Wob * 1.3f));
 		X.Add(FTransform(FRotator(0.0f, Yaw + 9.0f * FMath::Cos(Wob), -14.0f * FMath::Sin(Wob)), P, FVector(Scale)));
 	}
-	if (BirdMesh->GetInstanceCount() != X.Num()) { BirdMesh->ClearInstances(); BirdMesh->AddInstances(X, false, true, false); }
-	else { BirdMesh->BatchUpdateInstancesTransforms(0, X, true, true, true); }
+	BirdMotion.Set(BirdMesh, X);     // fix-2a: motion vectors (the gulls fly fast)
 	for (int32 i = 0; i < X.Num(); ++i)
 	{
 		// flap a few beats, glide a little, each bird in its own rhythm

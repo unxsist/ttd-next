@@ -108,6 +108,10 @@ jshot c08_train_waits
 open train 1
 wait 6
 jshot c09_train_status
+# fix-2a: the selected train's reserved path (the band) and the lit signals are drawn now; no part of them may be an
+# engine stand-in (play note 2026-11-22 shipped sg_band and sg_lamp_back as stand-ins). package.sh also fails on any
+# stand-in in any smoke's standins.txt.
+expect stand_ins_max 0
 close
 speed 4
 until stops 1 4 180

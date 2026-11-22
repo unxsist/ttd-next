@@ -251,6 +251,7 @@ void FWbHud::Pointer()
 	AWbCameraRig* Rig = Game->GetRig();
 	AWbLand* Land = Game->GetLand();
 	if (!Rig || !Land || !T.bHover) { return; }
+	if (T.GetTool() == EWbTool::None) { return; }     // no tool, no selector: the map is left alone while he only looks
 	// The tile under the pointer, outlined on its drawn corners; for raise and lower its corner, marked.
 	auto Proj = [&](double X, double Y, double Lv, FVector2f& Out) { FVector2f P; if (!Rig->Project(Wb::ToUE(X, Y, Lv), P)) { return false; } Out = P / Scale; return true; };
 	const bool bLand = T.GetTool() == EWbTool::Raise || T.GetTool() == EWbTool::Lower;

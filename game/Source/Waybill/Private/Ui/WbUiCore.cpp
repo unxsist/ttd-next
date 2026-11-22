@@ -360,6 +360,19 @@ bool FWbUiIcons::Load(const FWbUiTheme& Theme, FString& OutError)
 	{
 		if (const int32* I = Index.Find(FName(*KV.Value))) { Index.Add(FName(*KV.Key), *I); }
 	}
+	// Mirrored copies, "<name>_l": the same master looking left. A train is listed head first, so its engine must look
+	// away from the wagons behind it.
+	for (const TCHAR* Nm : { TEXT("steam") })
+	{
+		const int32* I = Index.Find(FName(Nm));
+		if (!I) { continue; }
+		const int32 N = Cell * Cell, From = *I, To = Masters.Num() / N;
+		Masters.AddUninitialized(N);
+		const uint8* Src = Masters.GetData() + From * N;
+		uint8* Dst = Masters.GetData() + To * N;
+		for (int32 y = 0; y < Cell; ++y) { for (int32 x = 0; x < Cell; ++x) { Dst[y * Cell + x] = Src[y * Cell + (Cell - 1 - x)]; } }
+		Index.Add(FName(*(FString(Nm) + TEXT("_l"))), To);
+	}
 	Reset();
 	return true;
 }

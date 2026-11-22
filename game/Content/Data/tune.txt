@@ -244,16 +244,16 @@ flora.fo2_reed = 0.44 0.52 0.24
 # (life.gate_swing_s) while a train is within life.gate_near_tiles coming or life.gate_on_tiles of it, held
 # life.gate_hold_s after its last vehicle. 0 turns each off.
 life.smoke = 1
-life.smoke_share = 0.33
+life.smoke_share = 0.28
 life.smoke_hz = 2.2
 life.smoke_life = 8.0
 life.smoke_size_cm = 45
 life.smoke_grow = 5.0
-life.smoke_alpha = 0.65
+life.smoke_alpha = 0.5
 life.smoke_near_tiles = 14
 life.smoke_far_tiles = 45
-life.smoke_far_size = 2.6
-life.smoke_far_alpha = 1.3
+life.smoke_far_size = 1.8
+life.smoke_far_alpha = 0.9
 life.smoke_grey = 0.96
 life.smoke_rise_cms = 110
 life.smoke_buoy_cms = 30
@@ -278,3 +278,6 @@ life.waterbird_full_tiles = 60
 life.waterbird_off_tiles = 85
 life.swan_scale = 1.8
 life.duck_scale = 2.6
+# plan, final balance: trees on tiles beside track, roads and buildings stay low (scale cap), so a closed wood
+# never hides what is built from the tilted camera
+tree.near_built_scale = 0.6

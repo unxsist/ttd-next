@@ -304,6 +304,7 @@ void AWbCover::RebuildBlock(int32 Bx, int32 By)
 	// the closed wood's cost (2 ms at the thickest woods with the large variants): lean = the small variant grown to the
 	// large one's reach (about half the triangles, the same crown cover); young = a young tree under the old crowns
 	const bool bCanopyLean = Tune.F(TEXT("tree.canopy_lean"), 1.0f) > 0.5f, bCanopyYoung = Tune.F(TEXT("tree.canopy_young"), 0.0f) > 0.5f;
+	const float NearBuiltScale = Tune.F(TEXT("tree.near_built_scale"), 0.6f);
 
 	auto TileAt = [&](int32 X, int32 Y)
 	{
@@ -474,6 +475,9 @@ void AWbCover::RebuildBlock(int32 Bx, int32 By)
 					if (bCanopyLean) { S *= CrownM[Kind][Variant] / CrownM[Kind][2] * 0.95; Variant = 2; }
 				}
 				if (bOld) { Variant = 0; S = 1.12 + 0.3 * U; }
+				// Trees beside track, roads and buildings stay low: from the tilted camera a tall tree hides a tile behind
+				// it, and what is built must stay the clearest thing on the map (a low fringe, like a real line's verge).
+				if (bNearBuilt) { S = FMath::Min(S, double(NearBuiltScale)); }
 				// keep the crown off built neighbours (track corridors stay open): move the tree away, then shrink it to fit
 				const double R0 = CrownM[Kind][Variant] * S / 16.0;
 				double Rc = R0;

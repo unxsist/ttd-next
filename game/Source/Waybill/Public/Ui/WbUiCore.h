@@ -263,11 +263,11 @@ struct FWbLook
 	FWbCol CardSolid = FWbCol::Hex(0xF8F0E0, 0.985f);    // a card that must be read over anything (tips, the pointer)
 	FWbCol Edge = FWbCol::Hex(0x6E5638, 0.28f);          // the hair-thin darker edge (one device pixel)
 	FWbCol EdgeIn = FWbCol::Hex(0xFFFCF4, 0.55f);        // the light top edge inside a card
-	FWbCol Well = FWbCol::Hex(0xFCF7EC, 0.72f);          // a picture button's slightly recessed well
+	FWbCol Well = FWbCol::Hex(0xFBF5E9, 0.85f);          // a picture button's slightly recessed well
 	FWbCol WellEdge = FWbCol::Hex(0x6E5638, 0.2f);
 	FWbCol WellHover = FWbCol::Hex(0xFFFCF6);
 	FWbCol WellPress = FWbCol::Hex(0xE8DDC7);
-	FWbCol WellActive = FWbCol::Hex(0xFFFDF8);
+	FWbCol WellActive = FWbCol::Hex(0xFDF9F0);
 	FWbCol Ink = FWbCol::Hex(0x33261C);                  // charcoal brown: names, numbers
 	FWbCol Ink2 = FWbCol::Hex(0x685846);                 // second rank: symbols, small numbers
 	FWbCol Ink3 = FWbCol::Hex(0x968672);                 // dimmed, locked

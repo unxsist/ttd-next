@@ -905,6 +905,21 @@ void FWbDraw::Stroke(const FWbRect& R, const FWbCol& C, float Radius, float Widt
 void FWbDraw::Shadow(const FWbRect& R, const FWbShadowLayer& Layer, float Radius)
 {
 	if (!bShadows || Layer.C.A <= 0.0f) { return; }
+	if (Radius >= 0.45f * FMath::Min(R.W, R.H) && Layer.Blur > 0.0f)
+	{
+		// 2a ui-shell: a round shape (a round button, the tray's icons). The box shadow below is a blurred rectangle
+		// masked round inside, which leaves square corners round a circle; this is a stack of soft discs instead,
+		// each a little larger and fainter, summing to the layer's alpha at the middle.
+		const int32 N = FMath::Clamp(FMath::CeilToInt32(Layer.Blur * 0.75f), 3, 8);
+		const float A = 1.0f - FMath::Pow(1.0f - FMath::Min(Layer.C.A, 0.95f), 1.0f / float(N));
+		for (int32 i = 0; i < N; ++i)
+		{
+			const float E = FMath::Lerp(-0.35f * Layer.Blur, Layer.Blur, float(i) / float(N - 1));
+			const FWbRect Rr(R.X + Layer.X - E, R.Y + Layer.Y - E, R.W + 2.0f * E, R.H + 2.0f * E);
+			Fill(Rr, Layer.C.WithA(A), FMath::Max(0.0f, Radius + E));
+		}
+		return;
+	}
 	FCmd& Cmd = Add(EType::Shadow);
 	Cmd.R = R; Cmd.C = Layer.C; Cmd.P0 = Layer.X; Cmd.P1 = Layer.Y; Cmd.P2 = Layer.Blur;
 	Cmd.Radii = FVector4f(Radius, Radius, Radius, Radius);
@@ -1391,6 +1406,8 @@ void FWbDraw::Well(const FWbRect& R, EWbLook S, float Radius)
 	const float Rd = Radius < 0.0f ? L.RadiusWell : Radius;
 	const float Px1 = 1.0f / FMath::Max(Scale, 0.01f);
 	const FWbCol Fc = S == EWbLook::Hover ? L.WellHover : S == EWbLook::Pressed ? L.WellPress : S == EWbLook::Active ? L.WellActive : S == EWbLook::Locked ? L.Well.MulA(0.55f) : L.Well;
+	// a small crafted tile on the card: a faint short shadow under it (the mock-up's wells), not under a pressed one
+	if (S != EWbLook::Pressed && S != EWbLook::Locked) { for (const FWbShadowLayer& Layer : L.ShadowTight) { Shadow(R, Layer.C.A > 0.0f ? FWbShadowLayer{ Layer.X, Layer.Y, Layer.Blur, Layer.C.MulA(0.7f) } : Layer, Rd); } }
 	Fill(R, Fc, Rd);
 	// slightly recessed: a soft darker line along the top inside, the edge all round
 	if (S != EWbLook::Hover) { Fill(FWbRect(R.X + Rd * 0.5f, R.Y + Px1, R.W - Rd, Px1), L.WellEdge.MulA(S == EWbLook::Pressed ? 1.4f : 0.8f)); }

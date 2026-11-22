@@ -145,7 +145,8 @@ seed 1
 sandbox on
 speed 0
 cmd track 44 31 0 57 31
-cam 50.5 31.5 -30 20
+# 2a ui-shell: a wider view (30 tiles, was 20), so the row's lower end is clear of the bar and its trays at the bottom
+cam 50.5 31.5 -30 30
 wait 10
 tool signal
 sigkind 4

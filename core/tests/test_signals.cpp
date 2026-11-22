@@ -1,4 +1,5 @@
 // Step 1c: signals, blocks, path reservation, crashes, the helper, hints (docs/rules/14-signals.md, 15-crashes.md).
+#include <algorithm>
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
@@ -206,15 +207,17 @@ TEST(signal_drag_every_n_tiles) {
   CHECK(o2.ok);
   CHECK_EQ(int(o2.signals_added.size()), 3);  // 17, 12, 7 (the walk stops before the station)
   for (const SignalAt& a : o2.signals_added) CHECK(a.facing == SignalFacing::Backward);
-  // a drag across the junction stops there
+  // a drag along the loop track goes on over the loop's junction (24, 10) onto the main line, as TTD's drag does:
+  // 19, 21, 23 on the loop, none on the junction, then 25, 27, 29 (the tile nearest the end tile 30 9)
   d = BuildSignals{{19, 9}, Piece::WE, {30, 9}, SignalKind::Block, SignalFacing::Both, 2};
   const Outcome o3 = sim.exec(d);
   CHECK(o3.ok);
-  CHECK_EQ(int(o3.signals_added.size()), 3);  // 19, 21, 23 (24 is a corner piece without a junction: allowed?)
-  // the remove drag
+  CHECK_EQ(int(o3.signals_added.size()), 6);
+  for (const SignalAt& a : o3.signals_added) CHECK(!(a.tile == (TileXY{24, 10})));
+  // the remove drag: 25, 27, 29 (block, both ways now) and 33, 37
   const Outcome r = sim.exec(RemoveSignals{{25, 10}, Piece::WE, {40, 10}});
   CHECK(r.ok);
-  CHECK_EQ(int(r.signals_removed.size()), 4);
+  CHECK_EQ(int(r.signals_removed.size()), 5);
 }
 
 TEST(block_and_presignal_aspects) {
@@ -856,4 +859,83 @@ TEST(presignal_station_on_a_circuit) {
   uint32_t stops = 0;
   for (uint32_t t : ts) stops += sim.train(t).stops;
   CHECK(stops >= 12);
+}
+
+namespace {
+std::vector<TileXY> tiles_of(const std::vector<SignalAt>& v) {
+  std::vector<TileXY> t;
+  for (const SignalAt& a : v) t.push_back(a.tile);
+  std::sort(t.begin(), t.end(), [](TileXY p, TileXY q) { return p.x != q.x ? p.x < q.x : p.y < q.y; });
+  return t;
+}
+Outcome drag(Sim& sim, const Command& c) {
+  const Outcome t = sim.test(c);
+  const Outcome o = sim.exec(c);
+  CHECK(t.ok == o.ok && t.reason == o.reason && t.signals_added.size() == o.signals_added.size() &&
+        t.signals_removed.size() == o.signals_removed.size() && t.price.total() == o.price.total());
+  return o;
+}
+}  // namespace
+
+TEST(signal_drag_passes_junctions) {
+  // TTD's drag runs along the dragged line: a junction tile gets no signal, the count goes on over it, and the next
+  // signal goes on the next tile that can carry one
+  {
+    // a line with a depot joined in its middle: its doors make (17, 10) a junction
+    Sim sim = flat(48, 2);
+    CHECK(build(sim, 4, 10, Piece::WE, 40, 10).ok);
+    CHECK(sim.exec(BuildDepot{{17, 11}, Edge::S}).ok);
+    CHECK(!can_hold_signal(sim, {17, 10}, Piece::WE));
+    const Outcome o = drag(sim, BuildSignals{{5, 10}, Piece::WE, {38, 10}, SignalKind::PathOneWay, SignalFacing::Forward, 4});
+    CHECK(o.ok);
+    const std::vector<TileXY> want = {{5, 10}, {9, 10}, {13, 10}, {18, 10}, {22, 10}, {26, 10}, {30, 10}, {34, 10}, {38, 10}};
+    CHECK(tiles_of(o.signals_added) == want);
+    for (const SignalAt& a : o.signals_added) CHECK(a.facing == SignalFacing::Forward);
+    // one undo step; removal over the same line takes them all
+    CHECK(sim.undo().ok);
+    CHECK_EQ(int(signals(sim).size()), 0);
+    CHECK(sim.redo().ok);
+    const Outcome r = drag(sim, RemoveSignals{{5, 10}, Piece::WE, {38, 10}});
+    CHECK(r.ok);
+    CHECK_EQ(int(r.signals_removed.size()), 9);
+    CHECK_EQ(int(signals(sim).size()), 0);
+  }
+  {
+    // a line with a branch turning off north at (20, 10): a row along the line stays on it
+    Sim sim = flat(48, 2);
+    CHECK(build(sim, 4, 10, Piece::WE, 40, 10).ok);
+    CHECK(build(sim, 20, 10, Piece::NW, 20, 10).ok);
+    CHECK(build(sim, 20, 11, Piece::SN, 20, 30).ok);
+    Sim towards = sim;
+    const Outcome o = drag(sim, BuildSignals{{8, 10}, Piece::WE, {38, 10}, SignalKind::PathOneWay, SignalFacing::Forward, 4});
+    CHECK(o.ok);
+    const std::vector<TileXY> want = {{8, 10}, {12, 10}, {16, 10}, {21, 10}, {25, 10}, {29, 10}, {33, 10}, {37, 10}};
+    CHECK(tiles_of(o.signals_added) == want);
+    const Outcome r = drag(sim, RemoveSignals{{8, 10}, Piece::WE, {38, 10}});
+    CHECK(r.ok);
+    CHECK_EQ(int(r.signals_removed.size()), 8);
+    // a row dragged towards the branch (the end tile on it) takes the branch
+    const Outcome b = drag(towards, BuildSignals{{8, 10}, Piece::WE, {20, 28}, SignalKind::PathOneWay, SignalFacing::Forward, 4});
+    CHECK(b.ok);
+    const std::vector<TileXY> want_b = {{8, 10}, {12, 10}, {16, 10}, {20, 11}, {20, 15}, {20, 19}, {20, 23}, {20, 27}};
+    CHECK(tiles_of(b.signals_added) == want_b);
+    for (const SignalAt& a : b.signals_added)
+      if (a.tile.x == 20) CHECK(a.piece == Piece::SN && a.facing == SignalFacing::Forward);  // facing north, with the row
+    const Outcome rb = drag(towards, RemoveSignals{{8, 10}, Piece::WE, {20, 28}});
+    CHECK(rb.ok);
+    CHECK_EQ(int(rb.signals_removed.size()), 8);
+  }
+  {
+    // a crossing: the row goes straight over the diamond
+    Sim sim = flat(48, 2);
+    CHECK(build(sim, 4, 20, Piece::WE, 40, 20).ok);
+    CHECK(build(sim, 20, 4, Piece::SN, 20, 40).ok);
+    const Outcome o = drag(sim, BuildSignals{{8, 20}, Piece::WE, {36, 20}, SignalKind::PathOneWay, SignalFacing::Forward, 4});
+    CHECK(o.ok);
+    const std::vector<TileXY> want = {{8, 20}, {12, 20}, {16, 20}, {21, 20}, {25, 20}, {29, 20}, {33, 20}};
+    CHECK(tiles_of(o.signals_added) == want);
+    const Outcome r = drag(sim, RemoveSignals{{8, 20}, Piece::WE, {36, 20}});
+    CHECK(r.ok);
+    CHECK_EQ(int(r.signals_removed.size()), 7);
+  }
 }

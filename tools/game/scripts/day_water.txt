@@ -1,0 +1,98 @@
+# day water (2026-11-22): rapids, lake shores, river banks on seed 1 (the day-nature scene: track, the lake bridge, a
+# station at the water's edge), Top preset; each new part also shown switched off (live) as the before.
+#   UE_SLOT_SHARE=1 tools/game/run.sh water-a tools/game/scripts/day_water.txt --res 3440x1440
+seed 1
+play
+speed 1
+fps free
+tool track
+cam 107 19 -45 30
+wait 10
+tool bridge
+xdrag tile:102.5,19.5 tile:113.5,19.5 20
+tool track
+xdrag tile:101.5,19.5 tile:92.5,19.5 20
+xdrag tile:114.5,19.5 tile:122.5,19.5 20
+cmd station 115 19 118 19 0
+cmd station 96 19 99 19 0
+tool train
+xmouse tile:118.6,19.5
+xclick
+tool none
+xmouse 1720 720
+hud off
+preset 3
+# rapids at 12, 16 and 40 tiles, a second frame half a second later (the white water moves), then switched off
+world cam rapid -50 12
+waitsec 8
+jshot dw_rapid12
+waitsec 0.5
+jshot dw_rapid12_t
+console wb.Set water.mat.RapidWhite 0
+waitsec 2
+jshot dw_rapid12_off
+console wb.Set water.mat.RapidWhite 1
+world cam rapid -50 16
+waitsec 4
+jshot dw_rapid16
+world cam rapid -50 40
+waitsec 4
+jshot dw_rapid40
+world cam rapid/1 -40 16
+waitsec 4
+jshot dw_rapid16_b
+# lake shores at 12 and 24, the wandering sand off as the before
+cam 113 15 -45 12
+waitsec 4
+jshot dw_shore12
+cam 113 15 -45 24
+waitsec 3
+jshot dw_shore24
+console wb.Set water.mat.LakeSand 0
+console wb.Set water.mat.RiverSand 0
+waitsec 2
+jshot dw_shore24_off
+cam 113 15 -45 12
+waitsec 2
+jshot dw_shore12_off
+console wb.Set water.mat.LakeSand 0.11
+console wb.Set water.mat.RiverSand 35
+# a station and track at the water's edge, the bridge lake
+cam 116 19.5 -45 12
+waitsec 3
+jshot dw_station12
+cam 97 19.5 -45 12
+waitsec 3
+jshot dw_station12_b
+cam 108 19 -45 20
+waitsec 3
+jshot dw_bridge20
+# rivers: the day-nature river camera, a river close
+cam 57 92 585 16
+waitsec 4
+jshot dw_river16
+world cam river/30 -40 12
+waitsec 4
+jshot dw_river12
+console wb.Set water.mat.RiverSand 0
+waitsec 2
+jshot dw_river12_off
+console wb.Set water.mat.RiverSand 35
+cam 64 64 -45 128
+waitsec 5
+jshot dw_whole1
+# once on High
+preset 2
+waitsec 5
+world cam rapid -50 16
+waitsec 3
+jshot dw_high_rapid16
+cam 113 15 -45 24
+waitsec 3
+jshot dw_high_shore24
+preset 3
+# a slow zoom over the lake shore and a river for pop
+cam 113 15 -45 12
+waitsec 3
+film dwzoom 6 20 113 15 -45 12 113 15 -45 90
+quit

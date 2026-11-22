@@ -1,0 +1,264 @@
+# hero-3 (day 2026-11-22): frame rates with 20 trains, the steam before (steam.beats 0) and after (1) in the same run,
+# at 40 tiles and at the closest zoom (hero_perf.txt's setup); Top preset:
+#   UE_SLOT_EXCLUSIVE=1 tools/game/run.sh hero3-perf tools/game/scripts/hero3_perf.txt --res 3440x1440 [--packaged]
+world towns 0
+world rivers 0
+seed 1
+play
+speed 0
+fps free
+preset 3
+cam 51.5 21 -30 26
+wait 30
+tool station
+xmouse tile:44.5,20.5
+xpress
+xmouse tile:46.5,20.5
+wait 3
+xmouse tile:47.5,20.5
+wait 4
+expect preview_ok
+xrelease
+expect exec_ok
+expect stations 1
+xdrag tile:56.5,20.5 tile:59.5,20.5 20
+expect exec_ok
+expect stations 2
+tool track
+xdrag tile:48.5,20.5 tile:55.5,20.5 20
+expect exec_ok
+tool depot
+xmouse tile:50.5,21.3
+wait 4
+expect preview_ok
+xclick
+expect exec_ok
+expect depots 1
+
+tool none
+cmd buy 1 0
+cmd buy 1 2
+cmd buy 1 1
+cmd buy 1 4
+cmd buy 1 3
+cmd buy 1 2
+cmd buy 1 1
+cmd buy 1 4
+cmd buy 1 0
+cmd buy 1 2
+cmd buy 1 1
+cmd buy 1 4
+cmd buy 1 3
+cmd buy 1 2
+cmd buy 1 1
+cmd buy 1 4
+cmd buy 1 0
+cmd buy 1 2
+cmd buy 1 1
+cmd buy 1 4
+cmd buy 1 3
+cmd buy 1 2
+cmd buy 1 1
+cmd buy 1 4
+cmd buy 1 0
+cmd buy 1 2
+cmd buy 1 1
+cmd buy 1 4
+cmd buy 1 3
+cmd buy 1 2
+cmd buy 1 1
+cmd buy 1 4
+cmd buy 1 0
+cmd buy 1 2
+cmd buy 1 1
+cmd buy 1 4
+cmd buy 1 3
+cmd buy 1 2
+cmd buy 1 1
+cmd buy 1 4
+cmd buy 1 0
+cmd buy 1 2
+cmd buy 1 1
+cmd buy 1 4
+cmd buy 1 3
+cmd buy 1 2
+cmd buy 1 1
+cmd buy 1 4
+cmd buy 1 0
+cmd buy 1 2
+cmd buy 1 1
+cmd buy 1 4
+cmd buy 1 3
+cmd buy 1 2
+cmd buy 1 1
+cmd buy 1 4
+cmd buy 1 0
+cmd buy 1 2
+cmd buy 1 1
+cmd buy 1 4
+cmd buy 1 3
+cmd buy 1 2
+cmd buy 1 1
+cmd buy 1 4
+cmd buy 1 0
+cmd buy 1 2
+cmd buy 1 1
+cmd buy 1 4
+cmd buy 1 3
+cmd buy 1 2
+cmd buy 1 1
+cmd buy 1 4
+cmd buy 1 0
+cmd buy 1 2
+cmd buy 1 1
+cmd buy 1 4
+cmd buy 1 3
+cmd buy 1 2
+cmd buy 1 1
+cmd buy 1 4
+speed 4
+cmd order 1 station 1
+cmd order 1 station 2
+cmd start 1
+waitsec 0.4
+cmd order 2 station 1
+cmd order 2 station 2
+cmd start 2
+waitsec 0.4
+cmd order 3 station 1
+cmd order 3 station 2
+cmd start 3
+waitsec 0.4
+cmd order 4 station 1
+cmd order 4 station 2
+cmd start 4
+waitsec 0.4
+cmd order 5 station 1
+cmd order 5 station 2
+cmd start 5
+waitsec 0.4
+cmd order 6 station 1
+cmd order 6 station 2
+cmd start 6
+waitsec 0.4
+cmd order 7 station 1
+cmd order 7 station 2
+cmd start 7
+waitsec 0.4
+cmd order 8 station 1
+cmd order 8 station 2
+cmd start 8
+waitsec 0.4
+cmd order 9 station 1
+cmd order 9 station 2
+cmd start 9
+waitsec 0.4
+cmd order 10 station 1
+cmd order 10 station 2
+cmd start 10
+waitsec 0.4
+cmd order 11 station 1
+cmd order 11 station 2
+cmd start 11
+waitsec 0.4
+cmd order 12 station 1
+cmd order 12 station 2
+cmd start 12
+waitsec 0.4
+cmd order 13 station 1
+cmd order 13 station 2
+cmd start 13
+waitsec 0.4
+cmd order 14 station 1
+cmd order 14 station 2
+cmd start 14
+waitsec 0.4
+cmd order 15 station 1
+cmd order 15 station 2
+cmd start 15
+waitsec 0.4
+cmd order 16 station 1
+cmd order 16 station 2
+cmd start 16
+waitsec 0.4
+cmd order 17 station 1
+cmd order 17 station 2
+cmd start 17
+waitsec 0.4
+cmd order 18 station 1
+cmd order 18 station 2
+cmd start 18
+waitsec 0.4
+cmd order 19 station 1
+cmd order 19 station 2
+cmd start 19
+waitsec 0.4
+cmd order 20 station 1
+cmd order 20 station 2
+cmd start 20
+waitsec 0.4
+expect trains 20
+speed 4
+waitsec 20
+speed 1
+cam 51.5 21 -30 40
+wait 60
+expect vehicles_min 80
+cam 51.5 21 -30 40
+wait 60
+console wb.Set steam.beats 0
+console wb.Set steam.clear 0
+waitsec 5
+perf trains20_40_before 6
+console wb.Set steam.beats 1
+console wb.Set steam.clear 1
+waitsec 5
+perf trains20_40_after 6
+console wb.Set steam.beats 0
+console wb.Set steam.clear 0
+waitsec 5
+perf trains20_40_before2 6
+console wb.Set steam.beats 1
+console wb.Set steam.clear 1
+waitsec 5
+perf trains20_40_after2 6
+jshot trains20_40
+cam 51 21 -45 12
+wait 60
+console wb.Set steam.beats 0
+console wb.Set steam.clear 0
+waitsec 5
+perf trains20_close12_before 6
+console wb.Set steam.beats 1
+console wb.Set steam.clear 1
+waitsec 5
+perf trains20_close12_after 6
+console wb.Set steam.beats 0
+console wb.Set steam.clear 0
+waitsec 5
+perf trains20_close12_before2 6
+console wb.Set steam.beats 1
+console wb.Set steam.clear 1
+waitsec 5
+perf trains20_close12_after2 6
+jshot trains20_close12
+cam 46 21 -45 12
+wait 60
+console wb.Set steam.beats 0
+console wb.Set steam.clear 0
+waitsec 5
+perf trains20_station12_before 6
+console wb.Set steam.beats 1
+console wb.Set steam.clear 1
+waitsec 5
+perf trains20_station12_after 6
+console wb.Set steam.beats 0
+console wb.Set steam.clear 0
+waitsec 5
+perf trains20_station12_before2 6
+console wb.Set steam.beats 1
+console wb.Set steam.clear 1
+waitsec 5
+perf trains20_station12_after2 6
+jshot trains20_station12
+quit

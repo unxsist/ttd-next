@@ -264,6 +264,10 @@ void AWbSignals::Reset()
 	Puffs.Reset();
 	DustPuffs.Reset();
 	bNoSignalHintDone = bNoSignalHintShown = false;
+	Steps.Reset();
+	// stations already served when a game is loaded (the demo railway) are no news
+	Arrived.Reset();
+	if (Game) { for (const wbg::Station& St : Game->Core().stations()) { Arrived.Add(St.id); } }
 	bCardsDirty = true;
 	SeenWrecks.Reset();
 	News.Reset();
@@ -622,16 +626,16 @@ void AWbSignals::UpdateCards()
 	Cards.Reset();
 	auto Born = [&](const FString& Key) { if (double* B = CardBorn.Find(Key)) { return *B; } CardBorn.Add(Key, Clock); return Clock; };
 	// news of crashes, newest first; each stays half a minute or until closed
-	for (int32 i = News.Num() - 1; i >= 0; --i) { if (Clock - News[i].Born > 30.0) { News.RemoveAt(i); } }
+	for (int32 i = News.Num() - 1; i >= 0; --i) { if (Clock - News[i].Born > (News[i].bArrival ? 12.0 : 30.0)) { News.RemoveAt(i); } }
 	for (const FNews& N : News)
 	{
-		const FString Key = FString::Printf(TEXT("crash_%u"), N.Wreck);
+		const FString Key = N.bArrival ? N.Key : FString::Printf(TEXT("crash_%u"), N.Wreck);
 		if (Dismissed.Contains(Key)) { continue; }
 		FWbCard C;
-		C.Key = Key; C.Icon = TEXT("warning"); C.Title = TEXT("Crash"); C.Text = N.Text; C.bWarn = true;
+		C.Key = Key; C.Icon = N.bArrival ? FName(TEXT("station")) : FName(TEXT("warning")); C.Title = N.bArrival ? TEXT("First arrival") : TEXT("Crash"); C.Text = N.Text; C.bWarn = !N.bArrival;
 		C.bHasWorld = true; C.World = N.At; C.Born = Born(Key);
 		C.Buttons.Add({ FName(*(TEXT("card_show_") + Key)), TEXT("Show") });
-		C.Buttons.Add({ FName(*(TEXT("card_book_") + Key)), TEXT("Handbook") });
+		if (!N.bArrival) { C.Buttons.Add({ FName(*(TEXT("card_book_") + Key)), TEXT("Handbook") }); }
 		Cards.Add(C);
 	}
 	const wbg::Core& Core = Game->Core();
@@ -707,7 +711,33 @@ void AWbSignals::TickSignals(float Dt)
 				if (Game->GetTrains() && Game->GetTrains()->EnginePos(T.id, At)) { UWbAudio::OnTrainStart(T.id, At); }
 			}
 			Was = bWait;
+			// the first arrival at a station is news (as in TTD): a card, the chime, a puff over the platform
+			if (T.status == wbg::TrainStatus::Standing && T.status_station && !Arrived.Contains(T.status_station) && !bFirst)
+			{
+				Arrived.Add(T.status_station);
+				const wbg::StationView V = C.station_view(T.status_station);
+				FNews Nw;
+				Nw.Key = FString::Printf(TEXT("arrive_%u"), T.status_station);
+				Nw.bArrival = true;
+				Nw.Text = FString::Printf(TEXT("The first train arrives at %s."), UTF8_TO_TCHAR(V.name.c_str()));
+				Nw.At = Wb::ToUE(V.sign_x, V.sign_y, V.sign_z);
+				Nw.Born = Clock;
+				News.Insert(Nw, 0);
+				UWbAudio::OnHint();
+				for (int32 k = 0; k < 10 && DustPuffs.Num() < 400; ++k)
+				{
+					FPuff P;
+					const float Ang = Rng.FRandRange(0.0f, 2.0f * PI);
+					P.P = Nw.At + FVector(FMath::Cos(Ang), FMath::Sin(Ang), 0.0f) * Rng.FRandRange(100.0f, 500.0f) + FVector(0, 0, 150.0f);
+					P.V = FVector(FMath::Cos(Ang), FMath::Sin(Ang), 0.0f) * Rng.FRandRange(150.0f, 300.0f) + FVector(0, 0, Rng.FRandRange(100.0f, 220.0f));
+					P.Life = Rng.FRandRange(0.6f, 1.0f);
+					P.Size = Rng.FRandRange(220.0f, 320.0f);
+					DustPuffs.Add(P);
+				}
+				UE_LOG(LogWb, Display, TEXT("LogWb: %s"), *Nw.Text);
+			}
 		}
+		Steps.Tick(Game, CrashesSeen());
 		SeenRevision = C.revision();
 		SeenTick = C.tick();
 		bFirst = false;
@@ -722,6 +752,12 @@ void AWbSignals::TickSignals(float Dt)
 		CardsTick = C.tick(); CardsRevision = C.revision(); bCardsDirty = false;
 		UpdateCards();
 	}
+}
+
+bool AWbSignals::StepsVisible() const
+{
+	if (!Game || Game->GetSeed() == 0 || Game->Settings().bStepsOff) { return false; }
+	return !Steps.AllDone() || FPlatformTime::Seconds() - Steps.FinishedAt < 12.0;
 }
 
 FString AWbSignals::WaitText(uint32 Train) const
@@ -747,6 +783,12 @@ bool AWbSignals::Action(const FString& Id)
 		if (Where(KeyOf(TEXT("card_show_")), At) && Game->GetRig()) { Game->GetRig()->Target().Focus.X = At.X; Game->GetRig()->Target().Focus.Y = At.Y; Game->bFollow = false; }
 		return true;
 	}
+	// First steps
+	if (Id == TEXT("steps_how")) { Game->Hud().OpenBook(FWbSteps::Page(Steps.NumDone())); return true; }
+	if (Id == TEXT("steps_fold")) { Steps.bFolded = !Steps.bFolded; Steps.bMenu = false; return true; }
+	if (Id == TEXT("steps_menu")) { Steps.bMenu = !Steps.bMenu; return true; }
+	if (Id == TEXT("steps_off")) { Game->Settings().bStepsOff = true; Game->SaveSettings(); Steps.bMenu = false; return true; }
+	if (Id == TEXT("steps_on")) { Game->Settings().bStepsOff = false; Game->SaveSettings(); Steps.bFolded = false; return true; }
 	if (Id.StartsWith(TEXT("card_which_"))) { Game->Hud().OpenBook(TEXT("which")); return true; }
 	if (Id.StartsWith(TEXT("card_book_"))) { Game->Hud().OpenBook(TEXT("crashes")); return true; }
 	if (Id.StartsWith(TEXT("card_fix_")))

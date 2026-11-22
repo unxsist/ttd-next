@@ -138,6 +138,7 @@ private:
 	void Handbook();
 	float BookExample(float X, float Y, float W, const FString& Page);     // title-demo: "Show me a working example" (Ui/WbTitle.cpp)
 	void CardsDraw();
+	float StepsCard(float Bottom);     // round 3: "First steps"; returns the y above it
 	void CardMarkers();
 	void SignalTags();      // the helper's reasons at its ghost signals, the suggestion's area
 	void LoadBook();

@@ -143,6 +143,8 @@ void FWbScript::Expect(const TArray<FString>& A)
 	else if (W == TEXT("crashes_min")) { const int32 N = Game->GetSignals() ? Game->GetSignals()->CrashesSeen() : 0; Check(N >= I(2), Line, FString::FromInt(N)); }
 	else if (W == TEXT("wrecks")) { const int32 N = int32(C.wrecks().size()); Check(N == I(2), Line, FString::FromInt(N)); }
 	else if (W == TEXT("hints")) { const int32 N = int32(C.hints().size()); Check(N == I(2), Line, FString::FromInt(N)); }
+	else if (W == TEXT("steps")) { const int32 N = Game->GetSignals() ? Game->GetSignals()->Steps.NumDone() : -1; Check(N == I(2), Line, FString::FromInt(N)); }     // round 3: First steps done
+	else if (W == TEXT("steps_min")) { const int32 N = Game->GetSignals() ? Game->GetSignals()->Steps.NumDone() : -1; Check(N >= I(2), Line, FString::FromInt(N)); }
 	else if (W == TEXT("deadlocks")) { int32 N = 0; for (const wbg::Hint& H : C.hints()) { N += H.kind == 0 ? 1 : 0; } Check(N == I(2), Line, FString::FromInt(N)); }
 	else if (W == TEXT("hints_min")) { const int32 N = int32(C.hints().size()); Check(N >= I(2), Line, FString::FromInt(N)); }
 	else if (W == TEXT("cards_min")) { const int32 N = Game->Hud().Cards.Num(); Check(N >= I(2), Line, FString::FromInt(N)); }

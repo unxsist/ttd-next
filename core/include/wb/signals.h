@@ -61,9 +61,11 @@ struct BuildSignal {
 };
 // The drag: from the piece on `start` along the track towards `end`, a signal on the first tile and then every
 // `every` tiles (counted along the track), each of the first one's kind and facing (relative to the drag's direction
-// of travel; if the start piece already has a signal, its kind and facing are used). The walk follows the track while
-// there is one way on (through bends, bridges and tunnels) and stops at a junction, at the end of the track, or at the
-// tile nearest to `end`. A tile that cannot carry a signal is skipped: the signal goes on the next one that can.
+// of travel; if the start piece already has a signal, its kind and facing are used). The walk follows the track
+// (through bends, bridges and tunnels) and goes on over junctions: where several ways go on it takes the one heading
+// for `end` (straight on when two are as good; it stops only when there is no telling). It ends at the end of the
+// track or at the tile nearest to `end`. A tile that cannot carry a signal (a junction tile too) is skipped: the count
+// goes on over it and the signal goes on the next tile that can (changed 2026-11-22: it stopped at a junction).
 // Existing signals on the way are replaced by the drag's kind and facing. Refused if not one signal can be placed.
 struct BuildSignals {
   TileXY start;

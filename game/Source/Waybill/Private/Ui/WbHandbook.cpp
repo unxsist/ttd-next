@@ -181,6 +181,16 @@ void FWbHud::Handbook()
 			D.TextBox(X + 20.0f, Y, 22.0f, Pages[i].Title, F(500, 11.5f), Text1);
 			Y += 22.0f;
 		}
+		if (Game->Settings().bStepsOff)
+		{
+			const FName Id(TEXT("steps_on"));
+			const FWbRect Rr(X - 4.0f, Y + 4.0f, Wd + 8.0f, 22.0f);
+			Ctls.Add({ Id, Rr });
+			if (Rr.Contains(MouseRef)) { D.Fill(Rr, Pressed == Id ? PressC : HoverC, 3.0f); }
+			D.Icon(FName(TEXT("flag")), X + 2.0f, Rr.Y + 5.0f, 12.0f, Accent);
+			D.TextBox(X + 20.0f, Rr.Y, 22.0f, TEXT("Show First steps again"), F(500, 11.5f), Accent);
+			Y += 28.0f;
+		}
 		Y += 6.0f;
 	}
 	else
@@ -238,10 +248,90 @@ void FWbHud::Handbook()
 
 // ------------------------------------------------------------------------------------------------ the cards
 
+float FWbHud::StepsCard(float Bottom)
+{
+	// "First steps" (round 3): a calm card at the bottom of the hint area; folds to one line, closes for good from its
+	// own menu, never over the middle of the screen, never stops play.
+	AWbSignals* Sg = Game->GetSignals();
+	if (!Sg || !Sg->StepsVisible()) { return Bottom; }
+	FWbSteps& St = Sg->Steps;
+	const float X = 8.0f, Wd = CardW;
+	const bool bAll = St.AllDone();
+	const int32 N = FMath::Min(St.NumDone(), FWbSteps::Count - 1);
+	const FString Progress = FString::Printf(TEXT("%d of %d"), St.NumDone(), FWbSteps::Count);
+	const FString Body = bAll ? FString(FWbSteps::Closing()) : FString(FWbSteps::Text(N));
+	auto SmallIcon = [&](FName Id, const FWbRect& Br, FName Icon, const TCHAR* Tip)
+	{
+		Ctls.Add({ Id, Br });
+		if (Br.Contains(MouseRef))
+		{
+			D.Fill(Br, Pressed == Id ? PressC : HoverC, 3.0f);
+			if (HoverId != Id) { HoverId = Id; HoverSince = Now; }
+			HoverTip = { Tip, TEXT(""), TEXT("") }; HoverRect = Br; bHoverTip = true;
+		}
+		D.Icon(Icon, Br.X + 3.0f, Br.Y + 3.0f, 12.0f, Text2);
+	};
+	if (St.bFolded && !bAll)
+	{
+		const FWbRect R(X, Bottom - 30.0f, Wd, 30.0f);
+		D.Shadow(R, Shadow, 5.0f); D.Fill(R, PaneSolid, 5.0f); Panes.Add(R);
+		D.Fill(FWbRect(R.X, R.Y + 6.0f, 3.0f, R.H - 12.0f), Accent, 1.5f);
+		D.Icon(FName(TEXT("flag")), R.X + 12.0f, R.Y + 8.0f, 14.0f, Accent);
+		const float Tw = D.TextBox(R.X + 34.0f, R.Y, R.H, TEXT("First steps"), F(600, 12.0f), Text1);
+		D.TextBox(R.X + 42.0f + Tw, R.Y, R.H, Progress, F(500, 11.0f), Text3);
+		SmallIcon(TEXT("steps_fold"), FWbRect(R.R() - 28.0f, R.Y + 6.0f, 18.0f, 18.0f), TEXT("chevron_down"), TEXT("Open"));
+		return R.Y - 8.0f;
+	}
+	// measure the sentence
+	const float TxtW = Wd - 36.0f - 12.0f;
+	int32 Lines = 1;
+	{
+		const FString Tr = WbT(Body);
+		TArray<FString> Words; Tr.ParseIntoArray(Words, TEXT(" "), true);
+		FString Line;
+		GWbRawText = true;
+		for (const FString& W0 : Words) { const FString Try = Line.IsEmpty() ? W0 : Line + TEXT(" ") + W0; if (!Line.IsEmpty() && D.TextW(Try, F(400, 11.5f)) > TxtW) { ++Lines; Line = W0; } else { Line = Try; } }
+		GWbRawText = false;
+	}
+	const float Ch = 32.0f + Lines * 17.0f + (bAll ? 8.0f : 34.0f) + (St.bMenu ? 30.0f : 0.0f);
+	const FWbRect R(X, Bottom - Ch, Wd, Ch);
+	D.Shadow(R, Shadow, 5.0f); D.Fill(R, PaneSolid, 5.0f); Panes.Add(R);
+	D.Fill(FWbRect(R.X, R.Y + 6.0f, 3.0f, R.H - 12.0f), Accent, 1.5f);
+	D.Icon(FName(TEXT("flag")), R.X + 12.0f, R.Y + 11.0f, 15.0f, Accent);
+	const float Tw = D.TextBox(R.X + 36.0f, R.Y + 8.0f, 20.0f, TEXT("First steps"), F(600, 12.0f), Text1);
+	D.TextBox(R.X + 44.0f + Tw, R.Y + 8.0f, 20.0f, Progress, F(500, 11.0f), Text3);
+	// a bar of seven small marks: done ones filled
+	for (int32 i = 0; i < FWbSteps::Count; ++i)
+	{
+		const FWbRect M(R.R() - 64.0f - 92.0f + i * 13.0f, R.Y + 15.0f, 10.0f, 4.0f);
+		D.Fill(M, i < St.NumDone() ? Accent : LineC, 2.0f);
+	}
+	if (!bAll)
+	{
+		SmallIcon(TEXT("steps_menu"), FWbRect(R.R() - 50.0f, R.Y + 9.0f, 18.0f, 18.0f), TEXT("more"), TEXT("More"));
+		SmallIcon(TEXT("steps_fold"), FWbRect(R.R() - 28.0f, R.Y + 9.0f, 18.0f, 18.0f), TEXT("minus"), TEXT("Fold"));
+	}
+	float Y = Para(R.X + 36.0f, R.Y + 32.0f, TxtW, Body, F(400, 11.5f), Text2, 17.0f);
+	auto Btn = [&](FName Id, float Bx, float By, const TCHAR* Label)
+	{
+		const float Bw = D.TextW(Label, F(600, 11.0f)) + 20.0f;
+		const FWbRect Br(Bx, By, Bw, 22.0f);
+		Ctls.Add({ Id, Br });
+		const bool bHover = Br.Contains(MouseRef);
+		D.Fill(Br, bHover ? (Pressed == Id ? PressC : AccentWash) : FWbCol(0, 0, 0, 0.035f), 3.0f);
+		D.Stroke(Br, bHover ? Accent.WithA(0.55f) : LineC, 3.0f);
+		D.TextBox(Br.X, Br.Y, Br.H, Label, F(600, 11.0f), bHover ? Accent : Text1, Br.W, 0.5f);
+		return Bw;
+	};
+	if (!bAll) { Btn(TEXT("steps_how"), R.X + 36.0f, Y + 5.0f, TEXT("How?")); Y += 30.0f; }
+	if (St.bMenu) { Btn(TEXT("steps_off"), R.X + 36.0f, Y + 3.0f, TEXT("Hide First steps for good")); }
+	return R.Y - 8.0f;
+}
+
 void FWbHud::CardsDraw()
 {
+	float Bottom = StepsCard(H - 22.0f - 10.0f);      // over the hint line
 	if (Cards.Num() == 0) { return; }
-	float Bottom = H - 22.0f - 10.0f;      // over the hint line
 	const float X = 8.0f;
 	int32 Shown = 0;
 	for (const FWbCard& Cd : Cards)

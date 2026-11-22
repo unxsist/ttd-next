@@ -821,7 +821,7 @@ void UWbGame::Action(FName Id)
 	auto Pick = [&](EWbTool Tool) { T.SetTool(T.GetTool() == Tool && !T.IsRemove() ? EWbTool::None : Tool); };
 	if (S.StartsWith(TEXT("hb_example_"))) { ShowExample(FCString::Atoi(*S.RightChop(11))); return; }     // title-demo
 	if (S.StartsWith(TEXT("handbook")) || S.StartsWith(TEXT("hb_"))) { HudPtr->BookAction(S); return; }     // 1c: the handbook
-	if (S.StartsWith(TEXT("card_")) || S.StartsWith(TEXT("sig_"))) { if (Signals && Signals->Action(S)) { return; } }     // 1c: signal tool, cards
+	if (S.StartsWith(TEXT("card_")) || S.StartsWith(TEXT("sig_")) || S.StartsWith(TEXT("steps_"))) { if (Signals && Signals->Action(S)) { return; } }     // 1c: signal tool, cards
 		if (S == TEXT("group_rail")) { T.SetTool(FWbTools::GroupOf(T.GetTool()) == 0 && T.GetTool() != EWbTool::None ? EWbTool::None : EWbTool::Track); }
 	else if (S == TEXT("group_land")) { T.SetTool(FWbTools::GroupOf(T.GetTool()) == 1 ? EWbTool::None : EWbTool::Raise); }
 	else if (S == TEXT("group_train")) { T.SetTool(T.GetTool() == EWbTool::Train ? EWbTool::None : EWbTool::Train); }

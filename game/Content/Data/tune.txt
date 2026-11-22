@@ -33,11 +33,11 @@ cloud.ground_albedo = 0.45 0.5 0.35
 cloud.scale = 256
 cloud.bottom_km = 7
 cloud.height_km = 3
-cloud.shadow = 0.45
+cloud.shadow = 0.6
 cloud.shadows = 1
-cloud.shadow_scale_m = 220
-cloud.shadow_coverage = 0.38
-cloud.shadow_softness = 0.14
+cloud.shadow_scale_m = 350
+cloud.shadow_coverage = 0.42
+cloud.shadow_softness = 0.22
 cloud.shadow_speed = 1
 cloud.wind_speed = 0.5
 # thin wisps of low cloud between the camera and the land when zoomed out (WbLife.cpp)
@@ -164,7 +164,8 @@ plant.transmit = 0.5
 # the water a teal mirror (part metal): it reflects the bridge, the far bank and the sky (Lumen at Top, screen space at
 # Medium) instead of a lit body that drowned every reflection
 water.mat.Metallic = 0.75
-water.mat.Shallow = 0.11 0.27 0.31
-water.mat.CloudRefl = 0.08
-water.mat.Deep = 0.06 0.18 0.33
+water.mat.Shallow = 0.12 0.24 0.28
+water.mat.CloudRefl = 0.04
+water.mat.RippleStrength = 1.4
+water.mat.Deep = 0.07 0.17 0.30
 post.sharpen = 0.6

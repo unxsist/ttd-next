@@ -1,0 +1,72 @@
+# look-c showcase (night of 2026-11-22): two stations with a train on its orders, the bridge over the lake with a train
+# shuttling across, Top preset; six hero stills and a 20-second clip at 60 fps over the bridge (film: a JPG a frame,
+# encoded on the build PC with ffmpeg). Run it packaged:
+#   tools/game/run.sh lookc-show tools/game/scripts/lookc_showcase.txt --res 3440x1440 --packaged
+seed 1
+play
+preset 3
+speed 0
+cam 51.5 21 -30 26
+wait 30
+tool station
+xdrag tile:44.5,20.5 tile:47.5,20.5 20
+expect exec_ok
+xdrag tile:56.5,20.5 tile:59.5,20.5 20
+expect exec_ok
+tool track
+xdrag tile:48.5,20.5 tile:55.5,20.5 20
+expect exec_ok
+tool depot
+xmouse tile:50.5,21.3
+wait 4
+xclick
+expect exec_ok
+tool bridge
+cam 107 19 -45 22
+wait 10
+xmouse tile:102.5,19.5
+xpress
+xmouse tile:108.5,19.5
+wait 3
+xmouse tile:113.5,19.5
+wait 6
+xrelease
+tool track
+xdrag tile:101.5,19.5 tile:95.5,19.5 30
+xdrag tile:114.5,19.5 tile:120.5,19.5 30
+tool train
+xmouse tile:97.6,19.5
+xclick
+tool none
+cmd buy 1 0
+cmd buy 1 1
+cmd buy 1 1
+cmd buy 1 1
+cmd order 2 station 1
+cmd order 2 station 2
+cmd start 2
+xmouse 4 720
+speed 1
+cam 52 21 -60 9
+waitsec 9
+jshot hero_train_close
+until status 2 train_standing 90
+cam 46.5 21 -55 9
+waitsec 2
+jshot hero_station
+cam 106 19 -45 13
+waitsec 3
+jshot hero_bridge
+cam 52 26 -60 10
+waitsec 3
+jshot hero_shore
+cam 40 31 -45 13
+waitsec 3
+jshot hero_wood_edge
+cam 64 64 -45 128
+waitsec 4
+jshot hero_whole_map
+cam 101 21 -40 15
+waitsec 3
+film clip_bridge 20 60 101 21 -40 15 110 18 -52 12
+quit

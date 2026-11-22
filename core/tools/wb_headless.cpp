@@ -1,7 +1,8 @@
 // wb_headless: check the core's rules without the game. Makes a map from a seed, runs commands from a script, prints
 // the map as text and writes a small PPM picture.
 //
-//   wb_headless [--seed N] [--size N | --w N --h N] [--script file] [--text] [--ppm file] [--ticks N]
+//   wb_headless [--seed N] [--size N | --w N --h N] [--towns 0|1] [--rivers 0|1] [--script file] [--text]
+//               [--ppm file] [--ticks N]
 //
 // Script lines (# starts a comment; coordinates are tiles, or grid points for raise/lower):
 //   raise x y [x y ...]          lower x y [x y ...]      (one drag: all points in one command)
@@ -14,6 +15,11 @@
 //   expect hash HEX | expect trains N
 //   print   hash   trains   ppm file   save file   load file
 //   sites   (places where a bridge over water, a tunnel and a flat 6 x 6 block work on this map)
+// world (night of 2026-11-22):
+//   world towns|rivers 0|1   (options for the next `seed` line)    seed N [w h]   (a new map with the options)
+//   towns   (lists the towns)    worldsites   (a river bridge, a road to cross, a house, a river tile, a town station)
+//   expect towns N | expect rivers N (river tiles at least N) | expect name station_id text...
+//   expect crossing (the last command made a level crossing) | expect kind x y land|water|track|river|road|house|...
 // 1b:
 //   station ax ay bx by WE|SN    unstation ax ay bx by    depot x y W|E|S|N    undepot x y    rename id name...
 //   buy depot tank|tender|coach|open|van    sell train [last]    clone train [depot]
@@ -26,6 +32,7 @@
 //   status   (every train: its status in plain words)   line   (sites1b: a place for two stations and a line)
 // Every command prints one line: what it did (ok or the reason) and the price.
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -130,6 +137,22 @@ void write_ppm(const wb::Sim& sim, const std::string& path) {
             r = int(96 * k); g = int(150 * k); b = int(70 * k);
           }
           if (ti.trees && ((px * 7 + py * 3 + tx + ty) % (6 - ti.trees)) == 0) { r = 34; g = 70; b = 30; }
+          if (ti.rocks && ((px * 5 + py * 11 + tx * 3 + ty) % (7 - ti.rocks)) == 0) { r = 150; g = 146; b = 138; }
+          if (ti.kind == wb::TileKind::River) {
+            // the water strip: the middle half of the tile, joined through the linked edges
+            const wb::present::RiverView rv = wb::present::river_view(sim, {tx, ty});
+            const bool mid = px >= S / 4 && px < S - S / 4 && py >= S / 4 && py < S - S / 4;
+            const bool wl = px < S / 4 && py >= S / 4 && py < S - S / 4 && (rv.links & 1);
+            const bool el = px >= S - S / 4 && py >= S / 4 && py < S - S / 4 && (rv.links & 2);
+            const bool sl = py < S / 4 && px >= S / 4 && px < S - S / 4 && (rv.links & 4);
+            const bool nl = py >= S - S / 4 && px >= S / 4 && px < S - S / 4 && (rv.links & 8);
+            if (mid || wl || el || sl || nl) {
+              r = 60; g = 120; b = 190;
+              if (rv.rapid && ((px + py) & 1)) { r = 215; g = 230; b = 240; }
+            } else {
+              r = 150; g = 160; b = 96;  // the bank
+            }
+          }
           if (ti.kind == wb::TileKind::Station) { r = 200; g = 196; b = 186; }
           if (ti.kind == wb::TileKind::Depot) { r = 150; g = 90; b = 60; }
           if ((px == 0 || py == 0) && ti.kind != wb::TileKind::Water) { r = r * 9 / 10; g = g * 9 / 10; b = b * 9 / 10; }
@@ -146,6 +169,56 @@ void write_ppm(const wb::Sim& sim, const std::string& path) {
         const float a = p.yaw_deg / 57.2957795f;
         line(p.x, p.y, p.x + std::cos(a) * p.length, p.y + std::sin(a) * p.length, 30, 30, 30);
       }
+  // world: roads, houses, town names' places
+  for (int ty = 0; ty < h; ++ty)
+    for (int tx = 0; tx < w; ++tx) {
+      const wb::present::RoadView rv = wb::present::road_view(sim, {tx, ty});
+      if (rv.valid) {
+        const int cr = rv.town ? 120 : 170, cg = rv.town ? 112 : 150, cb = rv.town ? 104 : 110;
+        for (int e = 0; e < 4; ++e) {
+          if (!(rv.links & (1 << e))) continue;
+          const float ex = e == 0 ? 0.0f : e == 1 ? 1.0f : 0.5f, ey = e == 2 ? 0.0f : e == 3 ? 1.0f : 0.5f;
+          for (int k = -1; k <= 0; ++k) {
+            const float o = float(k) / S;
+            line(tx + 0.5f + (e >= 2 ? o : 0), ty + 0.5f + (e < 2 ? o : 0), tx + ex + (e >= 2 ? o : 0),
+                 ty + ey + (e < 2 ? o : 0), cr, cg, cb);
+          }
+        }
+        if (rv.crossing) put(tx * S + S / 2, ty * S + S / 2, 250, 250, 250);
+      }
+      const wb::present::HouseView hv = wb::present::house_view(sim, {tx, ty});
+      if (hv.valid) {
+        int r = 168, g = 84, b = 62;  // a tiled roof
+        switch (hv.kind) {
+          case wb::HouseKind::Cottage: r = 176; g = 128; b = 84; break;
+          case wb::HouseKind::Terrace: r = 150; g = 70; b = 58; break;
+          case wb::HouseKind::Shop: r = 120; g = 90; b = 110; break;
+          case wb::HouseKind::Inn: r = 190; g = 150; b = 60; break;
+          case wb::HouseKind::Farmhouse: r = 140; g = 110; b = 70; break;
+          case wb::HouseKind::Church: r = 70; g = 70; b = 82; break;
+          case wb::HouseKind::TownHall: r = 90; g = 60; b = 140; break;
+          case wb::HouseKind::Square: r = 205; g = 200; b = 190; break;
+        }
+        r += (hv.variant % 5) * 6 - 12;
+        g += (hv.variant % 3) * 6 - 6;
+        // the building stands back from its road: a block in the half away from the facing edge, a garden in front
+        const int f = int(hv.facing);
+        for (int py = 1; py < S - 1; ++py)
+          for (int px = 1; px < S - 1; ++px) {
+            const bool front = (f == 0 && px < 2) || (f == 1 && px >= S - 2) || (f == 2 && py < 2) || (f == 3 && py >= S - 2);
+            if (hv.kind != wb::HouseKind::Square && front) continue;
+            put(tx * S + px, ty * S + py, r, g, b);
+          }
+        // the door side: a dark dot on the front
+        const int dx = f == 0 ? 2 : f == 1 ? S - 3 : S / 2, dy = f == 2 ? 2 : f == 3 ? S - 3 : S / 2;
+        if (hv.kind != wb::HouseKind::Square) put(tx * S + dx, ty * S + dy, 40, 30, 30);
+      }
+    }
+  for (const wb::present::TownView& tv : wb::present::town_views(sim))
+    for (int k = -3; k <= 3; ++k) {
+      put(int(tv.label_x * S) + k, int(tv.label_y * S), 255, 255, 255);
+      put(int(tv.label_x * S), int(tv.label_y * S) + k, 255, 255, 255);
+    }
   for (const wb::Bridge& b : sim.bridges()) {
     line(b.a.x + 0.5f, b.a.y + 0.5f, b.b.x + 0.5f, b.b.y + 0.5f, 120, 70, 30);
   }
@@ -165,6 +238,65 @@ void write_ppm(const wb::Sim& sim, const std::string& path) {
   f << "P6\n" << W << " " << H << "\n255\n";
   f.write(reinterpret_cast<const char*>(img.data()), std::streamsize(img.size()));
   std::printf("ppm %s (%dx%d)\n", path.c_str(), W, H);
+}
+
+// world: places on this map for the scripted player and the world scenario.
+void world_sites(const wb::Sim& sim) {
+  const int w = sim.width(), h = sim.height();
+  int found_bridge = 0, found_cross = 0, found_house = 0, found_river = 0, found_station = 0;
+  for (int y = 1; y < h - 1; ++y)
+    for (int x = 1; x < w - 1; ++x) {
+      const wb::TileXY t{x, y};
+      const wb::TileInfo ti = sim.tile(t);
+      if (found_river < 2 && ti.kind == wb::TileKind::River) {
+        std::printf("river tile %d %d (out %d%s)\n", x, y, int(ti.river.out), ti.river.rapid ? ", a rapid" : "");
+        ++found_river;
+      }
+      if (found_house < 2 && ti.kind == wb::TileKind::House) {
+        std::printf("house tile %d %d (town %u)\n", x, y, ti.house.town);
+        ++found_house;
+      }
+      if (found_cross < 3 && ti.kind == wb::TileKind::Road) {
+        for (wb::Piece p : {wb::Piece::WE, wb::Piece::SN}) {
+          const wb::Outcome o = sim.test(wb::BuildTrack{t, p, t});
+          if (o.ok && !o.crossings_added.empty()) {
+            std::printf("crossing %d %d %s\n", x, y, p == wb::Piece::WE ? "WE" : "SN");
+            ++found_cross;
+          }
+        }
+      }
+      if (found_bridge < 2 && ti.kind == wb::TileKind::River) {
+        for (int axis = 0; axis < 2 && found_bridge < 2; ++axis)
+          for (int a = 1; a <= 3 && found_bridge < 2; ++a)
+            for (int b = 1; b <= 3; ++b) {
+              const wb::TileXY ta = axis == 0 ? wb::TileXY{x - a, y} : wb::TileXY{x, y - a};
+              const wb::TileXY tb = axis == 0 ? wb::TileXY{x + b, y} : wb::TileXY{x, y + b};
+              if (!sim.in_map(ta) || !sim.in_map(tb)) continue;
+              const wb::Outcome o = sim.test(wb::BuildBridge{ta, tb});
+              if (o.ok) {
+                std::printf("river bridge %d %d %d %d\n", ta.x, ta.y, tb.x, tb.y);
+                ++found_bridge;
+                break;
+              }
+            }
+      }
+    }
+  for (const wb::Town& tw : sim.towns()) {
+    if (found_station >= 2) break;
+    for (int r = 3; r <= 10 && found_station < 2; ++r)
+      for (int k = -r; k <= r && found_station < 2; ++k)
+        for (int axis = 0; axis < 2; ++axis) {
+          const wb::TileXY a{tw.centre.x + k, tw.centre.y + r};
+          const wb::TileXY b = axis == 0 ? wb::TileXY{a.x + 3, a.y} : wb::TileXY{a.x, a.y + 3};
+          const wb::Outcome o = sim.test(wb::BuildStation{a, b, axis == 0 ? wb::Axis::X : wb::Axis::Y});
+          if (o.ok && !o.stations_added.empty()) {
+            std::printf("town station %d %d %d %d %s \"%s\"\n", a.x, a.y, b.x, b.y, axis == 0 ? "WE" : "SN",
+                        o.stations_added[0].name.c_str());
+            ++found_station;
+            break;
+          }
+        }
+  }
 }
 
 bool parse_kind(const std::string& s, wb::VehicleKind& k) {
@@ -213,11 +345,38 @@ void print_outcome(const char* what, const wb::Outcome& o) {
 
 }  // namespace
 
+void describe_map(const wb::Sim& sim, unsigned long long seed, long long make_ms) {
+  int water = 0, trees = 0, top = 0, river = 0, rocks = 0, roads = 0, houses = 0, springs = 0, rapids = 0;
+  for (int y = 0; y < sim.height(); ++y)
+    for (int x = 0; x < sim.width(); ++x) {
+      const wb::TileInfo ti = sim.tile({x, y});
+      water += ti.kind == wb::TileKind::Water;
+      trees += ti.trees > 0;
+      top = std::max(top, int(sim.shape({x, y}).base));
+      river += ti.river.river;
+      springs += ti.river.spring;
+      rapids += ti.river.rapid;
+      rocks += ti.rocks > 0;
+      roads += ti.road.sides != 0;
+      houses += ti.house.house;
+    }
+  std::printf("map seed %llu %dx%d: water %d%%, tiles with trees %d%%, highest level %d, hash %016llx\n", seed,
+              sim.width(), sim.height(), water * 100 / (sim.width() * sim.height()),
+              trees * 100 / (sim.width() * sim.height()), top, (unsigned long long)sim.state_hash());
+  const wb::MapOptions& o = sim.map_options();
+  if (o.towns || o.rivers)
+    std::printf("world: %d rivers (%d river tiles, %d rapids), %d rock tiles, %zu towns, %d road tiles, %d houses; "
+                "made in %lld ms\n",
+                springs, river, rapids, rocks, sim.towns().size(), roads, houses, make_ms);
+}
+
 int main(int argc, char** argv) {
+  std::setvbuf(stdout, nullptr, _IONBF, 0);  // nothing lost when a run crashes
   unsigned long long seed = 1;
   int w = 128, h = 128, ticks = 0;
   std::string script, ppm;
   bool text = false;
+  wb::MapOptions opts;
   for (int i = 1; i < argc; ++i) {
     const std::string a = argv[i];
     auto next = [&]() -> std::string { return i + 1 < argc ? argv[++i] : ""; };
@@ -229,24 +388,19 @@ int main(int argc, char** argv) {
     else if (a == "--ppm") ppm = next();
     else if (a == "--ticks") ticks = std::atoi(next().c_str());
     else if (a == "--text") text = true;
+    else if (a == "--towns") opts.towns = std::atoi(next().c_str()) != 0;
+    else if (a == "--rivers") opts.rivers = std::atoi(next().c_str()) != 0;
     else {
       std::fprintf(stderr, "unknown argument %s\n", a.c_str());
       return 2;
     }
   }
   wb::Sim sim;
-  sim.new_game(seed, w, h);
-  int water = 0, trees = 0, top = 0;
-  for (int y = 0; y < sim.height(); ++y)
-    for (int x = 0; x < sim.width(); ++x) {
-      const wb::TileInfo ti = sim.tile({x, y});
-      water += ti.kind == wb::TileKind::Water;
-      trees += ti.trees > 0;
-      top = std::max(top, int(sim.shape({x, y}).base));
-    }
-  std::printf("map seed %llu %dx%d: water %d%%, tiles with trees %d%%, highest level %d, hash %016llx\n", seed,
-              sim.width(), sim.height(), water * 100 / (sim.width() * sim.height()),
-              trees * 100 / (sim.width() * sim.height()), top, (unsigned long long)sim.state_hash());
+  const auto t_make = std::chrono::steady_clock::now();
+  sim.new_game(seed, w, h, opts);
+  const long long make_ms =
+      (long long)std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t_make).count();
+  describe_map(sim, seed, make_ms);
   int failed = 0;
   if (!script.empty()) {
     std::ifstream in(script);
@@ -434,7 +588,29 @@ int main(int argc, char** argv) {
         else if (what == "hash") good = std::strtoull(arg.c_str(), nullptr, 16) == sim.state_hash();
         else if (what == "trains") good = int(sim.trains().size()) == std::atoi(arg.c_str());
         else if (what == "stations") good = int(sim.stations().size()) == std::atoi(arg.c_str());
-        else {
+        else if (what == "towns") good = int(sim.towns().size()) == std::atoi(arg.c_str());
+        else if (what == "crossing") good = last.ok && !last.crossings_added.empty();
+        else if (what == "rivers") {
+          int n = 0;
+          for (int y = 0; y < sim.height(); ++y)
+            for (int x = 0; x < sim.width(); ++x) n += sim.tile({x, y}).river.river;
+          good = n >= std::atoi(arg.c_str());
+        } else if (what == "name") {
+          std::string rest;
+          std::getline(ss, rest);
+          while (!rest.empty() && (rest.front() == ' ' || rest.front() == '"')) rest.erase(rest.begin());
+          while (!rest.empty() && (rest.back() == ' ' || rest.back() == '"' || rest.back() == '\r')) rest.pop_back();
+          const wb::Station* st = sim.station(unsigned(std::atoi(arg.c_str())));
+          good = st && st->name == rest;
+          if (!good) std::printf("  station name is \"%s\"\n", st ? st->name.c_str() : "?");
+        } else if (what == "kind") {
+          std::string ys, k;
+          ss >> ys >> k;
+          const wb::TileKind tk = sim.tile({std::atoi(arg.c_str()), std::atoi(ys.c_str())}).kind;
+          const char* names[] = {"land", "water", "track", "bridgehead", "tunnelmouth", "station", "depot", "river", "road", "house"};
+          good = uint8_t(tk) < 10 && k == names[uint8_t(tk)];
+          if (!good) std::printf("  tile kind is %s\n", uint8_t(tk) < 10 ? names[uint8_t(tk)] : "?");
+        } else {
           std::string arg2;
           ss >> arg2;
           const unsigned id = unsigned(std::atoi(arg.c_str()));
@@ -474,6 +650,31 @@ int main(int argc, char** argv) {
                       tv.vehicles[0].y, tv.vehicles[0].z, tv.vehicles[0].yaw_deg, tv.speed_tiles_per_s,
                       ti && ti->waiting ? " (turning round)" : "");
         }
+      } else if (op == "world") {
+        std::string what;
+        int v = 0;
+        ss >> what >> v;
+        if (what == "towns") opts.towns = v != 0;
+        else if (what == "rivers") opts.rivers = v != 0;
+        else { std::printf("line %d: world towns|rivers 0|1\n", lineno); ++failed; }
+      } else if (op == "seed") {
+        unsigned long long sd = 1;
+        int nw = 0, nh = 0;
+        ss >> sd;
+        if (!(ss >> nw >> nh)) nw = nh = 0;
+        if (nw > 0) { w = nw; h = nh; }
+        seed = sd;
+        const auto t0 = std::chrono::steady_clock::now();
+        sim.new_game(seed, w, h, opts);
+        describe_map(sim, seed,
+                     (long long)std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t0).count());
+      } else if (op == "towns") {
+        for (const wb::Town& tw : sim.towns())
+          std::printf("town %u \"%s\" %s centre %d %d, %u houses, box %d %d - %d %d\n", tw.id, tw.name.c_str(),
+                      tw.size == wb::TownSize::Town ? "town" : tw.size == wb::TownSize::Village ? "village" : "hamlet",
+                      tw.centre.x, tw.centre.y, tw.houses, tw.lo.x, tw.lo.y, tw.hi.x, tw.hi.y);
+      } else if (op == "worldsites") {
+        world_sites(sim);
       } else if (op == "ppm") {
         std::string f;
         ss >> f;

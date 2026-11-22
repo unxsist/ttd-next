@@ -12,6 +12,7 @@
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "HAL/FileManager.h"
+#include "HAL/IConsoleManager.h"
 #include "ImageUtils.h"
 #include "Engine/Texture2D.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -71,6 +72,16 @@ void AWbWarmup::Init(UWbGame* InGame)
 {
 	Game = InGame;
 	bLog = FParse::Param(FCommandLine::Get(), TEXT("wbframes"));
+	// fix-2a, for proving the loading fix from SSH: -wbwarmold tours with the old rule (quick against the quickest frame,
+	// 4 in a row, at most 120 frames a view, no time box); -wbcap=N caps the frame rate at N (t.MaxFPS, and a sleep on
+	// the game thread when the offscreen run ignores it)
+	bOldRule = FParse::Param(FCommandLine::Get(), TEXT("wbwarmold"));
+	FParse::Value(FCommandLine::Get(), TEXT("wbcap="), CapFps);
+	if (CapFps > 0.0f)
+	{
+		if (IConsoleVariable* V = IConsoleManager::Get().FindConsoleVariable(TEXT("t.MaxFPS"))) { V->Set(CapFps, ECVF_SetByCommandline); }
+		UE_LOG(LogWb, Display, TEXT("LogWb: warm-up: frame capped at %.0f fps (-wbcap)%s"), CapFps, bOldRule ? TEXT(", the old rule (-wbwarmold)") : TEXT(""));
+	}
 	if (UMaterialInterface* Ghost = Game->Assets().GhostMaterial())
 	{
 		UMaterialInstanceDynamic* M = UMaterialInstanceDynamic::Create(Ghost, this);
@@ -253,6 +264,14 @@ void AWbWarmup::SpawnBatch()
 
 bool AWbWarmup::TickWarm(float Dt)
 {
+	if (CapFps > 0.0f)
+	{
+		// -wbcap: no frame shorter than 1/N (a sleep on the game thread, as a limiter does)
+		const double Step = 1.0 / CapFps;
+		double Now0 = FPlatformTime::Seconds();
+		if (CapLast > 0.0 && Now0 < CapLast + Step) { FPlatformProcess::SleepNoStats(float(CapLast + Step - Now0)); Now0 = FPlatformTime::Seconds(); }
+		CapLast = Now0;
+	}
 	// ---- the frame log: every frame after control is handed over ----
 	if (bControl && (bLog || Game->GetScript()))
 	{
@@ -410,7 +429,7 @@ bool AWbWarmup::TickWarm(float Dt)
 		// The tour ends early when the time box is spent; the views are ordered by importance.
 		if (StageFrames == 1) { TourAt = 0; ViewFrames = 0; QuickRun = 0; TourMinMs = 1000.0f; TourMs.Reset(); TourTimeouts = 0; }
 		const double TourEnd = Budget - 0.35;     // the final frames and the fade
-		const bool bOutOfTime = Now - StartedAt > TourEnd;
+		const bool bOutOfTime = !bOldRule && Now - StartedAt > TourEnd;
 		if (TourAt < TourViews.Num() && !bOutOfTime)
 		{
 			if (ViewFrames == 0)
@@ -431,16 +450,18 @@ bool AWbWarmup::TickWarm(float Dt)
 				Recent.Sort();
 				Typical = Recent[Recent.Num() * 3 / 10];
 			}
-			QuickRun = ViewFrames > 2 && Ms < FMath::Max(13.0f, Typical * 1.35f + 2.0f) ? QuickRun + 1 : 0;
-			const int32 MinFrames = TourViews[TourAt].W >= 60.0 ? 16 : 6;     // wide views longer: more comes into sight
-			const bool bLimit = ViewFrames >= 45;
-			if ((ViewFrames >= MinFrames && QuickRun >= 3) || bLimit) { TourTimeouts += (bLimit && QuickRun < 3) ? 1 : 0; ++TourAt; ViewFrames = 0; }
+			const float Base = bOldRule ? TourMinMs : Typical;     // -wbwarmold: the rule the first start ran with
+			QuickRun = ViewFrames > 2 && Ms < FMath::Max(13.0f, Base * 1.35f + 2.0f) ? QuickRun + 1 : 0;
+			const int32 MinFrames = bOldRule ? (TourViews[TourAt].W >= 60.0 ? 30 : 8) : (TourViews[TourAt].W >= 60.0 ? 16 : 6);     // wide views longer: more comes into sight
+			const int32 NeedQuick = bOldRule ? 4 : 3;
+			const bool bLimit = ViewFrames >= (bOldRule ? 120 : 45);
+			if ((ViewFrames >= MinFrames && QuickRun >= NeedQuick) || bLimit) { TourTimeouts += (bLimit && QuickRun < NeedQuick) ? 1 : 0; ++TourAt; ViewFrames = 0; }
 		}
 		// honest progress: the views done, or the time box spent, whichever is further
 		const float ByViews = float(TourAt) / FMath::Max(1, TourViews.Num());
 		const float ByTime = float(FMath::Clamp((Now - StageAt) / FMath::Max(0.3, TourEnd - (StageAt - StartedAt)), 0.0, 1.0));
 		Progress = FMath::Max(Progress, 0.82f + 0.15f * FMath::Clamp(FMath::Max(ByViews, ByTime), 0.0f, 1.0f));
-		if ((TourAt >= TourViews.Num() && Pending() == 0) || bOutOfTime)
+		if ((TourAt >= TourViews.Num() && (Pending() == 0 || (bOldRule && Now - StageAt > 30.0))) || bOutOfTime)
 		{
 			TArray<float> Sorted = TourMs;
 			Sorted.Sort();

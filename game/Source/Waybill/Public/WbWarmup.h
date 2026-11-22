@@ -122,6 +122,9 @@ private:
 	TArray<FVector4> TourViews;    // x, y tiles, yaw, tiles across; the most important first (the budget may end the tour early)
 	TArray<float> TourMs;          // fix-2a: the tour's frame times, for its typical frame (a capped screen's pace)
 	int32 TourTimeouts = 0;        // views left at their frame limit (not quick again)
+	bool bOldRule = false;         // fix-2a: -wbwarmold
+	float CapFps = 0.0f;           // fix-2a: -wbcap=N
+	double CapLast = 0.0;
 	double Budget = 8.0;           // fix-2a: the loading screen's time box in seconds (warmup.budget_s)
 	/** fix-2a: seconds the loading screen has left in its time box. */
 	double TimeLeft(double Now) const { return Budget - (Now - StartedAt); }

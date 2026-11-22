@@ -1,0 +1,8 @@
+# playtest: the tiles along the session-1 line on seed 7 (y 34-38, x 30-84) and around Norria on seed 36
+world towns 1
+world rivers 1
+world fields 1
+seed 7
+look 30 33 84 39
+seed 36
+look 40 40 80 70

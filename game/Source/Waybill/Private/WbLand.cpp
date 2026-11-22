@@ -321,7 +321,10 @@ void AWbLand::BuildChunk(int32 Cx, int32 Cy)
 			auto CornerCol = [&](int32 Lv, int32 Px, int32 Py)
 			{
 				// Sand where the land meets the water (level 0 at the shore), grass elsewhere; slopes a little drier.
-				if (Lv == 0 && (T.shore || T.water)) { return Enc(Sand, 0.6f); }
+				const bool bSand = Lv == 0 && (T.shore || T.water);
+				// flora-2: the art's land material reads the flower drifts, the long grass and the wood from the colour
+				if (ArtLand) { return AWbCover::GroundCode(Game, Px, Py, bSand); }
+				if (bSand) { return Enc(Sand, 0.6f); }
 				// look pass 2: the wood's density in the blue (0.3 + 0.7 x density) for the art's wood floor
 				FLinearColor G = bFlat ? Grass : GrassSlope;
 				const float Wood = AWbCover::WoodAt(Game, Px, Py);

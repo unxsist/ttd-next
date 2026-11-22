@@ -1,0 +1,133 @@
+# flora-2 (plants, second round): frame rate at Top and Medium with everything that grows, the seed-1 sites built as in
+# tools/game/scripts/perf_top.txt; fixed cameras over the thickest woods (the worst: most plants, wind in the shadows),
+# the closest zoom there, the whole map, and the tour. Packaged:
+#   tools/game/run.sh flora2-perf art/unreal/flora2_perf.txt --res 3440x1440 --packaged
+seed 1
+play
+speed 1
+fps free
+tool track
+xdrag tile:40.5,20.5 tile:46.5,20.5 20
+xdrag tile:47.25,20.75 tile:52.25,25.75 20
+tool bridge
+xdrag tile:102.5,19.5 tile:113.5,19.5 20
+tool none
+preset 3
+cam 50 30 -45 40
+waitsec 10
+perf top_woods_mid 8
+cam 50 30 -45 12
+waitsec 4
+perf top_woods_close 6
+cam 30 100 -45 40
+waitsec 4
+perf top_woods_nw 6
+cam 64 64 -45 128
+waitsec 4
+perf top_whole 6
+cam 64 40 -45 40
+waitsec 3
+perf top_tour 15 tour
+jshot perf_top_end
+# the cost of the ground cover alone: the same woods with the drawing's own plants off (the core's trees stay)
+console wb.Set cover.grass 0
+console wb.Set cover.undergrowth 0
+console wb.Set cover.shore 0
+console wb.Set cover.small 0
+seed 1
+play
+preset 3
+cam 50 30 -45 40
+waitsec 10
+perf top_woods_mid_nocover 8
+console wb.Set cover.grass 1
+console wb.Set cover.undergrowth 1
+console wb.Set cover.shore 1
+console wb.Set cover.small 1
+# flora-2's own additions one by one at the worst camera: the closed canopy (bigger trees, a young tree under them), the
+# small things, the trees' far sway (motion re-renders more pixels of Nanite programmable raster)
+console wb.Set tree.canopy 0
+seed 1
+play
+preset 3
+cam 50 30 -45 40
+waitsec 10
+perf top_woods_mid_nocanopy 8
+console wb.Set tree.canopy 1
+console wb.Set tree.canopy_lean 0
+seed 1
+play
+preset 3
+cam 50 30 -45 40
+waitsec 10
+perf top_woods_mid_canopy_large 8
+console wb.Set tree.canopy_young 1
+seed 1
+play
+preset 3
+cam 50 30 -45 40
+waitsec 10
+perf top_woods_mid_canopy_large_young 8
+console wb.Set tree.canopy_lean 1
+console wb.Set tree.canopy_young 0
+console wb.Set cover.small 0
+seed 1
+play
+preset 3
+cam 50 30 -45 40
+waitsec 10
+perf top_woods_mid_nosmall 8
+console wb.Set cover.small 1
+console wb.Set tree.far_sway 0
+console wb.Set tree.sway 0
+seed 1
+play
+preset 3
+cam 50 30 -45 40
+waitsec 10
+perf top_woods_mid_nosway 8
+console wb.Set tree.far_sway 1.5
+console wb.Set tree.sway 1
+console wb.Set cover.distance_fields 0
+seed 1
+play
+preset 3
+cam 50 30 -45 40
+waitsec 10
+perf top_woods_mid_nodf_cover 8
+console wb.Set tree.distance_fields 0
+seed 1
+play
+preset 3
+cam 50 30 -45 40
+waitsec 10
+perf top_woods_mid_nodf_all 8
+jshot perf_nodf_all
+console wb.Set tree.distance_fields 1
+console wb.Set cover.distance_fields 1
+seed 1
+play
+preset 3
+cam 50 30 -45 40
+waitsec 10
+jshot perf_df_all
+seed 1
+play
+preset 1
+cam 50 30 -45 40
+waitsec 10
+perf med_woods_mid 8
+cam 50 30 -45 12
+waitsec 4
+perf med_woods_close 6
+cam 30 100 -45 40
+waitsec 4
+perf med_woods_nw 6
+cam 64 64 -45 128
+waitsec 4
+perf med_whole 6
+cam 64 40 -45 40
+waitsec 3
+perf med_tour 15 tour
+jshot perf_med_end
+quit

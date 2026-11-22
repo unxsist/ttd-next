@@ -44,7 +44,7 @@ jshot adj03_settle_3
 wait 2
 jshot adj03_settle_5
 animstep 0
-wait 30
+wait 180
 jshot adj04_merrstad_after
 
 # 2.:
@@ -65,7 +65,7 @@ xrelease
 wait 2
 expect exec_ok
 expect bridges 1
-wait 30
+wait 180
 jshot adj07_bridge_after
 xkey Z ctrl
 wait 10
@@ -86,7 +86,7 @@ expect exec_ok
 expect foundation 90 81 0
 expect foundation 91 81 0
 expect foundation 99 81 0
-wait 30
+wait 180
 jshot adj08_kellholm_after
 cam 105.82 80.65 450.0 39.5
 wait 20
@@ -102,6 +102,6 @@ xclick
 wait 2
 expect exec_ok
 expect foundation 79 86 1
-wait 30
+wait 180
 jshot adj10_barrek_bank
 quit

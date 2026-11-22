@@ -356,13 +356,15 @@ def railheads():
         log("hero: MI_tk_railhead missing")
         return
     tint = MEL.get_material_instance_vector_parameter_value(mi, "Tint")
+    # the palette's (0.70, 0.69, 0.67) is linear (0.448, 0.434, 0.406) after the import; x1.12, set outright so a second run
+    # does not brighten it again
     k = 1.12
-    MEL.set_material_instance_vector_parameter_value(mi, "Tint", unreal.LinearColor(min(tint.r * k, 1.0), min(tint.g * k, 1.0), min(tint.b * k, 1.0), 1.0))
+    MEL.set_material_instance_vector_parameter_value(mi, "Tint", unreal.LinearColor(0.448 * k, 0.434 * k, 0.406 * k, 1.0))
     MEL.set_material_instance_scalar_parameter_value(mi, "Metallic", 1.0)
     MEL.set_material_instance_scalar_parameter_value(mi, "Roughness", 0.3)
     MEL.update_material_instance(mi)
     EAL.save_loaded_asset(mi)
-    log(f"hero: MI_tk_railhead tint {tint.r:.3f} -> {tint.r * k:.3f}, metallic 1, roughness 0.3")
+    log(f"hero: MI_tk_railhead tint {tint.r:.3f} -> {0.448 * k:.3f}, metallic 1, roughness 0.3")
 
 
 def main(args):

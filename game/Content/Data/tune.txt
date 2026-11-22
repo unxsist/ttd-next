@@ -358,3 +358,8 @@ river.foam_opacity = 0.7
 river.rock_scale = 1.3
 river.rock_sink_cm = 12
 river.rapid_level_light = 0.85
+# rivers: the white water opaque off-white (0: the night's translucent foam, which showed brown); fields: tiles the block
+# went round (rocks, a lone tree) drawn with its crop round a clearing of field.hole_m metres (0 off: field.fill_holes)
+river.foam_opaque = 1
+field.fill_holes = 1
+field.hole_m = 5.5

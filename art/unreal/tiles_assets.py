@@ -178,7 +178,7 @@ FIELD_LOOK = {
               {"TintB": (0.86, 1.0, 0.62), "EdgeTint": (0.72, 0.95, 0.45), "Tint2": (0.86, 0.74, 0.5)}),
     "Barley": ({"Poppy": 0.12, "Bump": 0.16, "LandAmp": 0.0, "LandTone": 0.0, "StripTone": 0.07},
                {"TintB": (1.06, 1.02, 0.80), "EdgeTint": (0.78, 0.95, 0.55)}),
-    "Green": ({"Bump": 0.22, "LandAmp": 0.12, "LandM": 4.0, "LandTone": 0.04, "StripTone": 0.04, "Thin": 2.0},
+    "Green": ({"Bump": 0.22, "LandAmp": 0.04, "LandM": 4.0, "LandTone": 0.0, "StripTone": 0.04, "Thin": 2.0},
               {"TintB": (0.78, 0.92, 1.10), "EdgeTint": (0.95, 0.9, 0.7)}),
     "Ploughed": ({"Bump": 0.32, "LandAmp": 0.28, "LandM": 6.0, "LandTone": 0.05, "StripTone": 0.05, "Split": 0.45, "ThinAmount": 0.25, "Thin": 1.5},
                  {"TintB": (0.80, 0.74, 0.70), "Tint2": (0.72, 0.62, 0.44), "EdgeTint": (0.85, 0.95, 0.6)}),
@@ -208,6 +208,8 @@ def field_fn():
             " float de = 99.0;"
             " if ((k & 1u) != 0u) de = min(de, lm.x); if ((k & 2u) != 0u) de = min(de, 16.0 - lm.x);"
             " if ((k & 4u) != 0u) de = min(de, lm.y); if ((k & 8u) != 0u) de = min(de, 16.0 - lm.y);"
+            # a filled hole (bit 32): a round clearing of rough grass round the rocks or the tree in its middle
+            " if ((k & 32u) != 0u) de = min(de, length(lm - VC.rg * 16.0) - VC.b * 16.0);"
             " float2 m = P.xy / 100.0;"
             " float rag = F.n(m / 2.3 + 5.7) * 0.6 + F.n(m / 0.7 + 1.9) * 0.4;"
             " float hw = Head * (0.6 + 0.8 * F.n(m / 9.0 + 2.2));"
@@ -228,7 +230,8 @@ def build_field_master(mpc):
     white = unreal.load_asset("/Engine/EngineResources/WhiteSquareTexture")
     tex = g.tex_object("Tex", white)
     tex2 = g.tex_object("Tex2", white)
-    common = [("P", wp), ("UV", uv), ("B", uv1), ("E", uv2), ("Lc", uv3), ("Tm", g.node(unreal.MaterialExpressionTime)),
+    vcol = g.node(unreal.MaterialExpressionVertexColor)
+    common = [("P", wp), ("UV", uv), ("B", uv1), ("E", uv2), ("Lc", uv3), ("VC", vcol), ("Tm", g.node(unreal.MaterialExpressionTime)),
               ("W", g.mpc(mpc, "Wind")), ("WW", g.mpc(mpc, "WindWave"))]
     sc = {}
     for name, val in (("Sheen", 0.5), ("Tone", 0.16), ("ToneMetres", 45.0), ("Detail", 1.0), ("Sat", 0.8), ("TexMetres", 8.0),
@@ -257,7 +260,7 @@ def build_field_master(mpc):
             " float bs = F.h(float2(B.y * 1.7, 9.3));"
             # a harvested block (the game puts stooks on the same blocks: E.y under Harvest) is stubble in rows
             " if (E.y < Harvest) { float3 u1 = Texture2DSample(Tex2, Tex2Sampler, a).rgb; t = lerp(dot(u1, float3(0.3, 0.6, 0.1)).xxx, u1, 0.35); tint = Tint2.rgb; }"
-            " else if (Split > 0.0 && bs < Split && sh > 0.45) { float3 u1 = Texture2DSample(Tex2, Tex2Sampler, a * 1.3).rgb; t = lerp(dot(u1, float3(0.3, 0.6, 0.1)).xxx, u1, 0.45); tint = Tint2.rgb; }"
+            " else if (Split > 0.0 && bs < Split && frac(sA / (StripM * 5.0) + bs * 7.0) > 0.55) { float3 u1 = Texture2DSample(Tex2, Tex2Sampler, a * 1.3).rgb; t = lerp(dot(u1, float3(0.3, 0.6, 0.1)).xxx, u1, 0.45); tint = Tint2.rgb; }"
             " float tone = F.n(m / ToneMetres + 3.7) * 0.6 + F.n(m / (ToneMetres * 0.31) + 9.1) * 0.4;"
             " float bright = (B.x > 0.0 ? B.x : 1.0) * (1.0 + Tone * (tone - 0.5) * 2.0) * (1.0 + StripTone * (sh - 0.5) * 2.0);"
             " float px = max(length(ddx(P.xy)), length(ddy(P.xy))) / 100.0;"

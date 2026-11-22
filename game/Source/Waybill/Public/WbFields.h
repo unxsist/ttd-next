@@ -13,6 +13,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "WbCore.h"
 #include "WbFields.generated.h"
 
 class UInstancedStaticMeshComponent;
@@ -37,6 +38,8 @@ public:
 private:
 	void BuildChunk(int32 Cx, int32 Cy);
 	UStaticMesh* PartMesh(FName Name);
+	/** day nature-look: whether (X, Y) is a non-field tile the block went round, drawn with its crop; Out: its field. */
+	bool HoleBlock(int32 X, int32 Y, wbg::Field& Out) const;
 
 	UPROPERTY(Transient) TObjectPtr<UWbGame> Game;
 	UPROPERTY(Transient) TArray<TObjectPtr<UProceduralMeshComponent>> Chunks;

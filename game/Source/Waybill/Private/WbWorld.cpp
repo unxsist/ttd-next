@@ -841,7 +841,7 @@ void AWbWorld::BuildChunk(int32 Cx, int32 Cy)
 							for (const FVector2D& Q : Pts)
 							{
 								const double U = FMath::Clamp(Q.X, 0.0, 1.0), V = FMath::Clamp(Q.Y, 0.0, 1.0);
-								Foam.Add(FVector((X + U) * Ts, -(Y + V) * Ts, SurfaceZ(U, V) + 3.0), FVector::UpVector, FVector2D(U, V), FVector2D(0, 0), FColor::White);
+								Foam.Add(FVector((X + U) * Ts, -(Y + V) * Ts, SurfaceZ(U, V) + 3.0), FVector::UpVector, FVector2D(U, V), FVector2D(0, 0), FColor(214, 222, 220));
 							}
 							Foam.Tri(Base, Base + 1, Base + 2);
 							Foam.Tri(Base, Base + 2, Base + 3);
@@ -938,7 +938,9 @@ void AWbWorld::BuildChunk(int32 Cx, int32 Cy)
 		Put(1, Road[1], RoadTownMat ? RoadTownMat.Get() : PlainMat.Get(), false);
 		Put(2, Bank, GroundMat.Get(), true);
 		Put(3, Water, WaterMat.Get(), false);
-		Put(4, Foam, FoamMat.Get(), false);
+		// day nature-look: the white water opaque in the plain lit material (the translucent foam over the water showed the
+		// bed's earth through it: brown streaks), off-white from its vertex colour (river.foam_opaque 0: the night's)
+		Put(4, Foam, FWbTune::Get().F(TEXT("river.foam_opaque"), 1.0f) > 0.5f ? PlainMat.Get() : FoamMat.Get(), false);
 		Put(5, Earth, PlainMat.Get(), true);
 	}
 	Fill(ChunkSets[Cy * ChunksX + Cx], Inst);

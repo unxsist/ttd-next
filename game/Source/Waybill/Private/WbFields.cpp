@@ -171,6 +171,41 @@ UStaticMesh* AWbFields::PartMesh(FName Name)
 	return M;
 }
 
+bool AWbFields::HoleBlock(int32 X, int32 Y, wbg::Field& Out) const
+{
+	// day nature-look: a non-field tile inside a block (three or four of its neighbours that block's field tiles), that
+	// holds nothing built: rocks, a lone tree or bare land. Out: that block's field, without edges, stooks or a haystack.
+	const wbg::Core& Core = Game->Core();
+	if (FWbTune::Get().F(TEXT("field.fill_holes"), 1.0f) < 0.5f) { return false; }
+	if (X < 0 || Y < 0 || X >= W || Y >= H) { return false; }
+	const wbg::Tile T = Core.tile(X, Y);
+	if (T.field || T.water || T.taken() || T.pieces != 0 || T.structure != 0 || T.station != 0 || T.depot != 0 || T.bridge_head || T.tunnel_mouth
+		|| T.foundation || T.under_bridge || T.trees > 1) { return false; }
+	static const FIntPoint Nb[4] = { FIntPoint(-1, 0), FIntPoint(1, 0), FIntPoint(0, -1), FIntPoint(0, 1) };
+	wbg::Field Fs[4];
+	int32 Num = 0;
+	for (const FIntPoint& D : Nb)
+	{
+		const int32 Nx = X + D.X, Ny = Y + D.Y;
+		if (Nx < 0 || Ny < 0 || Nx >= W || Ny >= H || !Core.tile(Nx, Ny).field) { continue; }
+		const wbg::Field Fn = Core.field(Nx, Ny);
+		if (Fn.field && Fn.crop <= 5) { Fs[Num++] = Fn; }
+	}
+	for (int32 i = 0; i < Num; ++i)
+	{
+		int32 Same = 0;
+		for (int32 j = 0; j < Num; ++j) { Same += Fs[j].block == Fs[i].block ? 1 : 0; }
+		if (Same >= 3)
+		{
+			Out = Fs[i];
+			for (uint8& E : Out.edge) { E = 0; }
+			Out.edge_tree = 0; Out.stooks = 0; Out.haystack = false;
+			return true;
+		}
+	}
+	return false;
+}
+
 void AWbFields::BuildChunk(int32 Cx, int32 Cy)
 {
 	const wbg::Core& Core = Game->Core();
@@ -188,10 +223,22 @@ void AWbFields::BuildChunk(int32 Cx, int32 Cy)
 	{
 		for (int32 X = X0; X < X1; ++X)
 		{
-			if (!Core.tile(X, Y).field) { continue; }
-			const wbg::Field F = Core.field(X, Y);
-			if (!F.field || F.crop > 5) { continue; }
-			++N;
+			// day nature-look: a tile the block went round (rocks, a lone tree, a bare tile inside it) is drawn with the
+			// block's crop too, cleared in a ragged round patch of rough grass (the material's headland round its middle),
+			// instead of a ruler-straight square hole in the crop; drawing only (field.fill_holes)
+			wbg::Field F;
+			bool bHole = false;
+			if (Core.tile(X, Y).field)
+			{
+				F = Core.field(X, Y);
+				if (!F.field || F.crop > 5) { continue; }
+			}
+			else
+			{
+				if (!HoleBlock(X, Y, F)) { continue; }
+				bHole = true;
+			}
+			if (!bHole) { ++N; }
 			int32 h[4];
 			if (Land) { Land->DrawnCorners(X, Y, h); }
 			else { h[0] = Core.point(X, Y); h[1] = Core.point(X + 1, Y); h[2] = Core.point(X, Y + 1); h[3] = Core.point(X + 1, Y + 1); }
@@ -215,10 +262,11 @@ void AWbFields::BuildChunk(int32 Cx, int32 Cy)
 				{
 					const int32 Nx = X + Nb[e].X, Ny = Y + Nb[e].Y;
 					bool bSame = false;
-					if (Nx >= 0 && Ny >= 0 && Nx < W && Ny < H && Core.tile(Nx, Ny).field)
+					if (Nx >= 0 && Ny >= 0 && Nx < W && Ny < H)
 					{
-						const wbg::Field Fn = Core.field(Nx, Ny);
-						bSame = Fn.field && Fn.block == F.block;
+						wbg::Field Fn;
+						if (Core.tile(Nx, Ny).field) { Fn = Core.field(Nx, Ny); bSame = Fn.field && Fn.block == F.block; }
+						else if (HoleBlock(Nx, Ny, Fn)) { bSame = Fn.block == F.block; }    // day nature-look: a filled hole
 					}
 					if (!bSame) { Mask |= 1 << e; }
 				}
@@ -235,9 +283,11 @@ void AWbFields::BuildChunk(int32 Cx, int32 Cy)
 				S.P.Add(P);
 				S.Uv0.Add(Uv + Off);
 				S.Uv1.Add(FVector2D(Bj, double(F.block & 1023u)));
-				S.Uv2.Add(FVector2D(double(Mask), BlockHash));
+				S.Uv2.Add(FVector2D(double(Mask | (bHole ? 32 : 0)), BlockHash));
 				S.Uv3.Add(FVector2D(U, V));
-				S.C.Add(Col);
+				// day nature-look: on a filled hole the vertex colour says where its clearing is (R, G: the middle on the
+				// tile, B: the radius / 16 m); the material reads it when UV2.x has bit 32
+				S.C.Add(bHole ? FColor(128, 128, uint8(FMath::Clamp(Tune.F(TEXT("field.hole_m"), 5.5f) / 16.0f, 0.0f, 1.0f) * 255.f)) : Col);
 				S.N.Add(FVector::UpVector);
 			}
 			// the fold as the land's; smooth normals at the corners from the land round them (no tile-sized facets in a
@@ -266,7 +316,7 @@ void AWbFields::BuildChunk(int32 Cx, int32 Cy)
 			// day nature-look: where a field was cleared beside it (track laid, land shaped) the core draws no boundary; a
 			// hedge closes the gap along track and along plain land left by a cleared field (drawn only, field.gap_hedges)
 			uint8 EdgeKind[4] = { F.edge[0], F.edge[1], F.edge[2], F.edge[3] };
-			if (Tune.F(TEXT("field.gap_hedges"), 1.0f) > 0.5f)
+			if (!bHole && Tune.F(TEXT("field.gap_hedges"), 1.0f) > 0.5f)
 			{
 				static const FIntPoint Nb2[4] = { FIntPoint(-1, 0), FIntPoint(1, 0), FIntPoint(0, -1), FIntPoint(0, 1) };
 				for (int32 e = 0; e < 4; ++e)
@@ -310,7 +360,7 @@ void AWbFields::BuildChunk(int32 Cx, int32 Cy)
 
 			// ---- hay: stooks in rows along the block's axis, or a haystack (day nature-look: and a harvested wheat block,
 			// drawn only: stooks on the stubble the material draws there)
-			const bool bHarvested = F.crop == 0 && BlockHash < Tune.F(TEXT("field.harvest"), 0.3f);
+			const bool bHarvested = !bHole && F.crop == 0 && BlockHash < Tune.F(TEXT("field.harvest"), 0.3f);
 			if (bHarvested)
 			{
 				const int32 Stooks = 2 + int32(FieldHash(X, Y, 720u) % 2u);

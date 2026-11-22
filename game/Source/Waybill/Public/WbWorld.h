@@ -85,6 +85,7 @@ private:
 	void BuildChunk(int32 Cx, int32 Cy);
 	void Fill(TMap<FName, TObjectPtr<UInstancedStaticMeshComponent>>& Set, const TMap<FName, TArray<FTransform>>& Batches);
 	void ReadLabels();
+	void ApplyLivery(UInstancedStaticMeshComponent* Comp, UStaticMesh* M, int32 Set);
 
 	UPROPERTY(Transient) TObjectPtr<UWbGame> Game;
 	UPROPERTY(Transient) TArray<TObjectPtr<UProceduralMeshComponent>> Chunks;

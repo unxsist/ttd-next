@@ -1,0 +1,128 @@
+# The world smoke (the notes of step night-world section 6), played through the game's own input on seed 1 with towns and
+# rivers on. The places are the core's (tools/game/scripts/world_sites_headless.txt, core/tests/scripts/seed1-world.txt):
+# Feldark round (21, 46), a house at (18, 41), a lane south of it with a crossing site at (21, 38), a river at (64, 73)
+# with a bridge from 63 to 65, a station site by the town at (26..29, 51).
+# A town and a river exist; a house refuses track and the raise tool with its reason; a road cannot be cleared; track
+# crosses a road (a level crossing, in the preview too) and a train runs over it; the river refuses track and a bridge
+# crosses it; a station by the town takes its name.
+#   tools/game/run.sh smokeworld tools/game/scripts/smoke_world.txt --res 3440x1440 [--packaged]
+world towns 1
+world rivers 1
+seed 1
+play
+speed 1
+wait 20
+expect world towns 5
+expect world rivers_min 60
+expect world houses_min 60
+expect world roads_min 100
+cam 22 44 -40 40
+wait 40
+jshot ww01_town_40
+
+# a house refuses track, and the raise tool, with the reason
+tool track
+cam 19 40 -40 16
+wait 10
+xmouse tile:18.1,41.5
+xpress
+xmouse tile:18.9,41.5
+wait 4
+expect preview_refused
+expect world reason house_here
+jshot ww02_house_refuses
+xrelease
+expect exec_refused
+tool raise
+xmouse tile:18.0,41.0
+wait 4
+xclick
+expect exec_refused
+expect world reason house_here
+
+# a road cannot be cleared
+tool track
+remove on
+xdrag tile:21.5,36.15 tile:21.5,36.85 20
+expect exec_refused
+expect world reason towns_not_clearable
+remove off
+
+# track across the lane: a level crossing, shown in the preview, then built; a train over it
+cam 21 38.5 -40 16
+wait 10
+xmouse tile:18.5,38.5
+xpress
+xmouse tile:21.5,38.5
+wait 3
+xmouse tile:24.5,38.5
+wait 6
+expect preview_ok
+jshot ww03_crossing_preview
+xrelease
+expect exec_ok
+expect piece 21 38 0
+expect world crossings_min 1
+wait 30
+jshot ww04_crossing
+tool train
+xmouse tile:19.6,38.5
+wait 4
+xclick
+expect exec_ok
+expect trains 1
+tool none
+wait 45
+jshot ww05_crossing_train_a
+wait 40
+jshot ww06_crossing_train_b
+wait 40
+jshot ww07_crossing_train_c
+
+# the river refuses track; a bridge crosses it
+tool track
+cam 64 73 -40 16
+wait 10
+xmouse tile:64.5,73.1
+xpress
+xmouse tile:64.5,73.9
+wait 4
+expect preview_refused
+expect world reason river_here
+jshot ww08_river_refuses
+xrelease
+expect exec_refused
+tool bridge
+xmouse tile:63.5,73.5
+xpress
+xmouse tile:64.5,73.5
+wait 3
+xmouse tile:65.5,73.5
+wait 6
+expect preview_ok
+jshot ww09_bridge_preview
+xrelease
+expect exec_ok
+expect bridges 1
+wait 30
+jshot ww10_bridge
+
+# a station by the town takes its name
+tool station
+cam 27.5 50 -40 24
+wait 10
+xdrag tile:26.5,51.5 tile:29.5,51.5 20
+expect exec_ok
+expect stations 1
+expect station_name 1 Feldark
+expect world station_named_after_town
+tool none
+wait 30
+jshot ww11_station_named
+
+# the whole map, and what is still a stand-in
+cam 64 64 -45 128
+wait 40
+jshot ww12_whole
+expect world standins
+quit

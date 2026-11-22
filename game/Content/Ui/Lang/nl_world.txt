@@ -1,0 +1,23 @@
+# Dutch for the world scenery (world-game, night of 2026-11-22: rivers, rocks, towns). Same format as nl.txt.
+# Town names are the same in both languages.
+
+en: A river runs here.
+nl: Hier stroomt een rivier.
+
+en: A house stands here.
+nl: Hier staat een huis.
+
+en: A road is in the way.
+nl: Er ligt een weg in de weg.
+
+en: Towns cannot be cleared yet.
+nl: Steden en dorpen kun je nog niet slopen.
+
+en: Track can cross a road only straight across a straight road, on flat land.
+nl: Spoor kan een weg alleen haaks kruisen, over een rechte weg op vlak land.
+
+en: {1#} tile · {2} · level crossing
+nl: {1} tegel · {2} · overweg
+
+en: {1#} tiles · {2} · level crossing
+nl: {1} tegels · {2} · overweg

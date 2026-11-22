@@ -1,6 +1,9 @@
 # r1b wire: the vehicles close (with -tune=<file with cam.min_tiles = 4> for closer than the game goes): the tender
 # train out of the shed, standing and leaving (wheels and rods); the tank train standing, then into the shed.
 #   tools/game/run.sh wiretrains tools/game/scripts/wire_trains.txt --res 3440x1440 [--packaged] -tune=...
+# the map of steps 1a and 1b: no towns or rivers (world-game, night of 2026-11-22)
+world towns 0
+world rivers 0
 seed 1
 play
 speed 0

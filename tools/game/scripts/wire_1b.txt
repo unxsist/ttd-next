@@ -1,6 +1,9 @@
 # r1b wire: the real station kit, depots and vehicles in the game (the notes of step 1b-assets), the stills of the wire
 # helper's hand-back. Sites on seed 1 checked headless in tools/game/scripts/wire_sites_headless.txt.
 #   tools/game/run.sh wire tools/game/scripts/wire_1b.txt --res 3440x1440
+# the map of steps 1a and 1b: no towns or rivers (world-game, night of 2026-11-22)
+world towns 0
+world rivers 0
 seed 1
 play
 speed 0

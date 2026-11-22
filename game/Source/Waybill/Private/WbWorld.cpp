@@ -422,6 +422,39 @@ void AWbWorld::ReadLabels()
 	}
 }
 
+void AWbWorld::ApplyLivery(UInstancedStaticMeshComponent* Comp, UStaticMesh* M, int32 Set)
+{
+	// the notes of step night-world, "Liveries": each painted slot takes its default or one of its liveries, picked for this
+	// set by different bits, so a street of one model is never one colour
+	struct FSlot { const TCHAR* Name; TArray<const TCHAR*> Liveries; };
+	static const FSlot Slots[] = {
+		{ TEXT("tw_render"), { TEXT("white"), TEXT("ochre"), TEXT("pink"), TEXT("sage"), TEXT("grey") } },
+		{ TEXT("tw_brick"), { TEXT("buff"), TEXT("dark"), TEXT("orange") } },
+		{ TEXT("tw_door"), { TEXT("red"), TEXT("blue"), TEXT("black"), TEXT("brown"), TEXT("cream") } },
+		{ TEXT("tw_shutter"), { TEXT("blue"), TEXT("red"), TEXT("grey"), TEXT("brown") } },
+		{ TEXT("tw_awning"), { TEXT("red"), TEXT("blue"), TEXT("brown"), TEXT("ochre") } },
+		{ TEXT("tw_rooftile"), { TEXT("brown"), TEXT("orange"), TEXT("dark") } },
+		{ TEXT("tw_slate"), { TEXT("purple"), TEXT("green"), TEXT("dark") } },
+	};
+	const TArray<FStaticMaterial>& Mats = M->GetStaticMaterials();
+	for (int32 i = 0; i < Mats.Num(); ++i)
+	{
+		const FString SlotName = Mats[i].MaterialSlotName.ToString().ToLower();
+		for (int32 k = 0; k < UE_ARRAY_COUNT(Slots); ++k)
+		{
+			if (!SlotName.StartsWith(Slots[k].Name)) { continue; }
+			const int32 N = Slots[k].Liveries.Num() + 1;
+			const int32 Pick = int32(Hash(Set, k, 0x51u) % uint32(N));
+			if (Pick == 0) { break; }     // the default
+			if (UMaterialInterface* Mi = Game->Assets().ArtMaterial(FName(*FString::Printf(TEXT("%s__%s"), Slots[k].Name, Slots[k].Liveries[Pick - 1]))))
+			{
+				Comp->SetMaterial(i, Mi);
+			}
+			break;
+		}
+	}
+}
+
 void AWbWorld::Fill(TMap<FName, TObjectPtr<UInstancedStaticMeshComponent>>& Set, const TMap<FName, TArray<FTransform>>& Batches)
 {
 	for (auto& KV : Set) { if (KV.Value) { KV.Value->ClearInstances(); } }
@@ -430,11 +463,15 @@ void AWbWorld::Fill(TMap<FName, TObjectPtr<UInstancedStaticMeshComponent>>& Set,
 		TObjectPtr<UInstancedStaticMeshComponent>& Comp = Set.FindOrAdd(KV.Key);
 		if (!Comp)
 		{
-			UStaticMesh* M = PartMesh(Game, KV.Key);
+			// "<mesh>#<k>": the mesh in livery set k (painted slots swapped for the art's MI_<slot>__<livery>)
+			FString Base = KV.Key.ToString(), Livery;
+			const bool bLivery = Base.Split(TEXT("#"), &Base, &Livery);
+			UStaticMesh* M = PartMesh(Game, FName(*Base));
 			if (!M) { continue; }
 			Comp = NewObject<UInstancedStaticMeshComponent>(this);
 			Comp->SetupAttachment(RootComponent);
 			Comp->SetStaticMesh(M);
+			if (bLivery) { ApplyLivery(Comp, M, FCString::Atoi(*Livery)); }
 			Comp->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 			Comp->SetCastShadow(true);
 			Comp->RegisterComponent();
@@ -481,7 +518,10 @@ void AWbWorld::BuildChunk(int32 Cx, int32 Cy)
 			if (T.house)
 			{
 				const wbg::House Hs = Core.house(X, Y);
-				const FName M = HouseMesh(Hs.kind, Hs.variant);
+				// the model by kind and variant; its colours by the variant's other bits (four livery sets a model)
+				const FName Mn = HouseMesh(Hs.kind, Hs.variant);
+				const int32 Sets = FMath::Clamp(int32(FWbTune::Get().F(TEXT("town.livery_sets"), 4.0f)), 1, 8);
+				const FName M = Game->Assets().HasArt(Mn) ? FName(*FString::Printf(TEXT("%s#%d"), *Mn.ToString(), int32((Hs.variant >> 2) % uint32(Sets)))) : Mn;
 				Inst.FindOrAdd(M).Add(FTransform(FRotator(0, Wb::YawFromMapDeg(Hs.yaw_deg), 0), Wb::ToUE(X + 0.5, Y + 0.5, Hs.z)));
 			}
 
@@ -735,8 +775,8 @@ void AWbWorld::BuildChunk(int32 Cx, int32 Cy)
 							{
 								// R: how far from the bank (the deeper colour in the middle); G: white water on a rapid
 								const double Mid = FMath::Clamp(1.0 - V.D / BankHalf, 0.0, 1.0);
-								const double Foam = Rv.rapid ? 0.6 + 0.4 * Mid : 0.0;
-								Water.Add(V.P, Nf, FVector2D(V.P.X / Ts, -V.P.Y / Ts), V.Flow * Speed, FColor(uint8(Mid * 0.45 * 255.0), uint8(Foam * 255.0), 255, 255));
+								const double FoamAmt = Rv.rapid ? 0.6 + 0.4 * Mid : 0.0;
+								Water.Add(V.P, Nf, FVector2D(V.P.X / Ts, -V.P.Y / Ts), V.Flow * Speed, FColor(uint8(Mid * 0.45 * 255.0), uint8(FoamAmt * 255.0), 255, 255));
 							}
 							for (int32 k = 1; k + 1 < Tr.Num(); ++k) { Water.Tri(Base, Base + k, Base + k + 1); }
 						}

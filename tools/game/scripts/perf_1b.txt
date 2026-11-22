@@ -1,6 +1,9 @@
 # Frame rates for step 1b (docs/steps/1b section 11) at the window's size: 20 trains running on the smoke's line,
 # then a 108-tile track drag over the whole map with its ripple (perf.json). Run it packaged for honest numbers:
 #   tools/game/run.sh perf1b tools/game/scripts/perf_1b.txt --res 3440x1440 --packaged
+# the map of steps 1a and 1b: no towns or rivers (world-game, night of 2026-11-22)
+world towns 0
+world rivers 0
 seed 1
 play
 speed 0

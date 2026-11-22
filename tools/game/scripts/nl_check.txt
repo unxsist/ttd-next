@@ -1,6 +1,9 @@
 # Dutch everywhere: every control's tooltip, every tool's hint, refusals, toasts, the menu, Settings and the F8 note in
 # Dutch. Any text the table misses is logged as "untranslated (nl)"; the run's summary lists them.
 #   tools/game/run.sh nl tools/game/scripts/nl_check.txt
+# the map of steps 1a and 1b: no towns or rivers (world-game, night of 2026-11-22)
+world towns 0
+world rivers 0
 seed 1
 play
 screen settings

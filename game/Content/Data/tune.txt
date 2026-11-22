@@ -94,3 +94,19 @@ cover.fade_near_m = 3000
 cover.fade_far_m = 4500
 tree.wind_near_m = 4500
 tree.wind_far_m = 6000
+
+# world scenery (world-game, the notes of step night-world): the new map's options (0 or 1) and how the scenery is drawn
+world.towns = 1
+world.rivers = 1
+road.width_m = 6
+road.verge_m = 1.2
+road.lift_cm = 6
+river.bank_half = 0.45
+river.bed_half = 0.10
+river.depth_m = 1.6
+river.surface_m = 0.75
+river.flow = 0.06
+river.flow_rapid = 0.28
+river.foam_opacity = 0.55
+town.label_lift_m = 26
+town.livery_sets = 4

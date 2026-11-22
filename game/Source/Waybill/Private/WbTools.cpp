@@ -449,6 +449,13 @@ void FWbTools::UpdateHint()
 		bHintIsReason = !Hint.IsEmpty();
 		if (bHintIsReason) { return; }
 	}
+	// land adjusts: a piece left on a foundation says what kept the land from moving ("The road here keeps the land
+	// from moving.")
+	if (bHasPreview && Preview.ok && Preview.pieces_refused.empty() && !Preview.foundations_added.empty() && !Preview.text.empty())
+	{
+		Hint = UTF8_TO_TCHAR(Preview.text.c_str());
+		return;
+	}
 	// land adjusts: say what happens to the land
 	if (bHasPreview && Preview.ok && !Preview.points_moved.empty() && Tool != EWbTool::Raise && Tool != EWbTool::Lower)
 	{

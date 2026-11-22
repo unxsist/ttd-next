@@ -110,6 +110,8 @@ TEST(adjust_held_by_road_names_it) {
   CHECK(o.ok);
   CHECK(o.points_moved.empty());
   CHECK(sim.tile({6, 6}).foundation);
+  CHECK(o.reason == Reason::LandHeldRoad);  // the hint says why the land did not move
+  CHECK(o.pieces_refused.empty());
   Sim s2 = flat(16, 2);
   for (int y = 0; y <= 16; ++y)
     for (int x = 7; x <= 16; ++x) set_point(s2, x, y, 3);

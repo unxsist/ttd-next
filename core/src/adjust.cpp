@@ -279,6 +279,7 @@ Outcome adjust_build_track(const State& s, const BuildTrack& c, UndoEntry* e) {
   const std::vector<PieceAt> line = track_line(s, c.start, c.piece, c.end);
   Reason held = Reason::None;  // a corner piece the land could not be shaped for: why
   TileXY held_at;
+  Reason found_why = Reason::None;  // a piece left on a foundation: what held the land (the hint says it)
   for (const PieceAt& pa : line) {
     const Reason r = track_piece_check(s, pa.tile, pa.piece);
     if (r == Reason::NothingToBuild) continue;
@@ -307,8 +308,9 @@ Outcome adjust_build_track(const State& s, const BuildTrack& c, UndoEntry* e) {
         break;
       }
     } else if (!piece_on_ground(s, pa.tile, pa.piece)) {
-      // the low corner of each edge up to the edge; held: a foundation as before
-      sh.shape(raise_edges_targets(s, pa.tile, pa.piece));
+      // the low corner of each edge up to the edge; held: a foundation as before, and the plan says what held it
+      const Reason why = sh.shape(raise_edges_targets(s, pa.tile, pa.piece));
+      if (why != Reason::None && why != Reason::TrackWouldMove && found_why == Reason::None) found_why = why;
     }
     sh.hold_track(pa.tile, pa.piece);
   }
@@ -320,6 +322,9 @@ Outcome adjust_build_track(const State& s, const BuildTrack& c, UndoEntry* e) {
     if (held_at != o.pieces_refused.front().tile) o.tiles_refused.push_back(held_at);
   }
   if (o.ok) sh.finish(o, e);
+  // a drag that is built whole but leaves a foundation: the reason names what kept the land from moving (an ok
+  // outcome's reason is otherwise only set when the drag stopped)
+  if (o.ok && o.reason == Reason::None && !o.foundations_added.empty()) o.reason = found_why;
   return o;
 }
 

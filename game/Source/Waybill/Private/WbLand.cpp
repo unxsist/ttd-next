@@ -291,8 +291,19 @@ void AWbLand::BuildChunk(int32 Cx, int32 Cy)
 		U.Append({ FVector2D(0, 0), FVector2D(1, 0), FVector2D(1, 1), FVector2D(0, 1) });
 		Cl.Append({ Cw, Cw, Cw, Cw });
 		// Orient so (b - a) x (c - a) points against Out (Unreal's front face).
-		if (FVector::DotProduct(FVector::CrossProduct(B - A, C - A), N) < 0.0) { I.Append({ Base, Base + 1, Base + 2, Base, Base + 2, Base + 3 }); }
-		else { I.Append({ Base, Base + 2, Base + 1, Base, Base + 3, Base + 2 }); }
+		// land adjusts (day 2026-11-22): each triangle on its own. A wedge (a wall of no height at one end) has a zero-area
+		// triangle; deciding both from (B - A) x (C - A) wound the wedges whose zero end is at B backwards: his "black
+		// wedge" (2026-11-22) was a foundation wall seen from behind.
+		const FVector Q[4] = { A, B, Cb, Db };
+		auto Face = [&](int32 I0, int32 I1, int32 I2)
+		{
+			const FVector X = FVector::CrossProduct(Q[I1] - Q[I0], Q[I2] - Q[I0]);
+			if (X.SizeSquared() < 1e-6) { return; }   // the wedge's empty half
+			if (FVector::DotProduct(X, N) < 0.0) { I.Append({ Base + I0, Base + I1, Base + I2 }); }
+			else { I.Append({ Base + I0, Base + I2, Base + I1 }); }
+		};
+		Face(0, 1, 2);
+		Face(0, 2, 3);
 	};
 	// The grid (G): a thin band along a tile edge, a little above the drawn land.
 	const double GridW = FWbTune::Get().F(TEXT("grid.width_cm"), 9.0f);

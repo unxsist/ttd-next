@@ -237,6 +237,7 @@ namespace wbg
 		o.structure = t.structure;
 		o.station = t.kind == wb::TileKind::Station ? t.structure : 0;
 		o.depot = t.kind == wb::TileKind::Depot ? t.structure : 0;
+		if (t.kind == wb::TileKind::Works) { o.works = t.structure; o.trees = 0; }     // 2a: nothing grows through a works
 		// world
 		o.river = t.kind == wb::TileKind::River;
 		o.road = t.kind == wb::TileKind::Road || t.road.crossing;

@@ -55,6 +55,7 @@ namespace wbg
 		bool house = false;     // a house, church, town hall or square
 		u8 rocks = 0;           // rocks on the tile (0 none)
 		u32 town = 0;           // the town a road or house belongs to
+		u32 works = 0;          // 2a: a camp or works stands here (its id; also in structure)
 		u8 field = 0;           // fields (docs/rules/12-fields.md): a farm field's crop + 1 (0 none); see Core::field
 		/** Taken by scenery the plants keep off: a road, a house or a river (rocks keep their own patch). */
 		bool taken() const { return river || road || house; }

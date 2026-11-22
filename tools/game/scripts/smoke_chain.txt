@@ -1,0 +1,173 @@
+# The 2a smoke (the notes of step 2a-first-chain section 6): the first chain on a fresh world map with camps, played through
+# the game's own input where the tool exists (stations, track, the Works tool, the depot, the bridge, the signal
+# helper) and through action ids where the new interface is still being built (research_select_<n>,
+# order_full_load_<i>). The layout is found on the map as it is (`chain plan`, FWbChain::PlanLayout: every part asked
+# of the core first), so a map change moves it instead of breaking it.
+# A camp, a station by it, a sawmill placed and its station, a log train with a full-load order, timber rising in the
+# stock, a bridge refused for want of timber and then paid in timber, a second engine paid in timber, the Signalling
+# node selected and opened, signals placed by Suggest.
+#   tools/game/run.sh chain tools/game/scripts/smoke_chain.txt --res 3440x1440 [--packaged]
+world camps 1
+seed 7
+play
+speed 0
+expect sandbox off
+expect camps_min 6
+chain plan
+expect plan
+# at the start: Signalling selected, signals and long bridges locked, the basics free
+expect node 0 selected
+expect locked tool_signal
+expect locked tool_tunnel
+expect unlocked tool_station
+chain cam plan:camp -40 22
+wait 30
+jshot n2_chain_camp
+expect waiting camp 0 logs >= 1
+
+# station A by the camp (free: one of the basics)
+tool station
+xmouse plan:a0
+xpress
+xmouse plan:a1
+wait 4
+expect preview_ok
+expect cost free
+xrelease
+expect exec_ok
+expect stations 1
+# station B, and the track between
+xdrag plan:b0 plan:b1 20
+expect exec_ok
+expect stations 2
+tool track
+chain cam plan:mid -35 30
+wait 4
+xdrag plan:line0 plan:line1 30
+expect exec_ok
+
+# the sawmill: the Works tool's ghost and its reach, then placed (it settles in)
+action tool_works
+expect tool works
+chain cam plan:works -40 22
+wait 4
+xmouse plan:works
+wait 6
+expect preview_ok
+expect cost free
+jshot n2_chain_works_ghost
+xclick
+expect exec_ok
+expect works 1
+waitsec 0.8
+expect landings_min 1
+jshot n2_chain_works_placed
+
+# a bridge of four tiles costs timber: refused now, with what is missing
+tool bridge
+xmouse plan:bridge0
+xpress
+xmouse plan:bridge1
+wait 4
+expect preview_refused
+expect missing timber
+xrelease
+expect exec_refused
+expect bridges 0
+
+# the depot beside the line, an engine (free: the first) and three log wagons
+tool depot
+xmouse plan:depot
+wait 4
+expect preview_ok
+xclick
+expect exec_ok
+expect depots 1
+tool none
+cmd buy 1 0
+expect exec_ok
+expect trains 1
+cmd buy 1 5
+cmd buy 1 5
+cmd buy 1 5
+expect exec_ok
+# orders: load at A with full load, unload at B
+cmd order 1 station 1
+cmd order 1 station 2
+expect orders 1 2
+open train 1
+action order_full_load_0
+expect fullload 1 0 1
+close
+cmd start 1
+chain cam plan:a0 -35 16
+speed 4
+until load 1 20 120
+jshot n2_chain_loading
+until load 1 60 120
+expect load 1 logs >= 60
+expect news arrival
+waitsec 2
+chain cam plan:mid -35 14
+waitsec 3
+jshot n2_chain_loaded
+until unload 1 0 180
+chain cam plan:works -40 20
+until stock 1 20 120
+expect stock timber >= 20
+jshot n2_chain_sawmill_working
+expect news made
+jshot n2_chain_stock
+
+# the bridge again: now paid in timber
+until stock 1 25 240
+speed 0
+tool bridge
+chain cam plan:bridge0 -40 22
+wait 3
+xmouse plan:bridge0
+xpress
+xmouse plan:bridge1
+wait 4
+expect preview_ok
+expect cost timber = 20
+jshot n2_chain_bridge_cost
+xrelease
+expect exec_ok
+expect bridges 1
+tool none
+
+# a second engine, paid in timber, on the same orders: two trains under way (Signalling's second deed)
+speed 4
+until stock 1 35 300
+speed 0
+cmd buy 1 0
+expect exec_ok
+expect trains 2
+cmd buy 1 5
+cmd order 2 station 1
+cmd order 2 station 2
+cmd start 2
+speed 4
+until node 0 0 600
+expect node 0 open
+expect node_events_min 1
+expect news node
+expect unlocked tool_signal
+jshot n2_chain_node_open
+speed 0
+
+# the next node chosen; signals by the helper at station A's approach
+action research_select_1
+expect node 1 selected
+tool signal
+suggest on
+chain cam plan:a1 -35 16
+wait 3
+xmouse plan:a1+1,0
+wait 6
+xclick
+expect signals_min 1
+tool none
+jshot n2_chain_signals
+quit

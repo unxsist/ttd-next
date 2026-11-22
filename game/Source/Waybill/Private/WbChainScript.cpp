@@ -70,8 +70,8 @@ bool FWbChain::ScriptTile(const FString& Tok, FVector2D& Out) const
 bool FWbChain::PlanLayout(FString& OutWhy)
 {
 	// A small line beside a camp, found on the map as it is (every part asked of the core with test()): station A
-	// (one track, four long, W-E) within reach of the camp, track east to station B, a sawmill beside B, a depot under
-	// the line, and a free row for a bridge of four tiles. Deterministic: camps in id order, the first layout that fits.
+	// (one track, four long, W-E) within reach of the camp, track east to station B, a sawmill beside B, a depot beside
+	// the line, and a free row for a bridge of four tiles head to head. Deterministic: camps in id order, the first layout that fits.
 	Plan.Reset();
 	const wbg::Core& C = Game->Core();
 	auto Ok = [&C](const wbg::Cmd& X) { return C.test(X).ok; };
@@ -127,8 +127,8 @@ bool FWbChain::PlanLayout(FString& OutWhy)
 						{
 							for (int32 X = Xa; X <= Xb && Br.X < 0; ++X)
 							{
-								if (!FreeRect(X, Ry, X + 4, Ry) || Cf.Intersect(FIntRect(X, Ry, X + 5, Ry + 1))) { continue; }
-								wbg::Cmd Bc; Bc.kind = wbg::CmdKind::BuildBridge; Bc.x = X; Bc.y = Ry; Bc.x1 = X + 4; Bc.y1 = Ry;
+								if (!FreeRect(X, Ry, X + 3, Ry) || Cf.Intersect(FIntRect(X, Ry, X + 4, Ry + 1))) { continue; }
+								wbg::Cmd Bc; Bc.kind = wbg::CmdKind::BuildBridge; Bc.x = X; Bc.y = Ry; Bc.x1 = X + 3; Bc.y1 = Ry;     // four tiles head to head: open from the start
 								const wbg::Result Rb = C.test(Bc);
 								if (Rb.ok || !Rb.missing.empty()) { Br = FIntPoint(X, Ry); }
 							}
@@ -146,7 +146,7 @@ bool FWbChain::PlanLayout(FString& OutWhy)
 						// the depot: inside its tile, nearer the line (its doors face the nearest track)
 						Plan.Add(TEXT("depot"), FVector2D(Dx + 0.5, Dy + (Ws == 0 ? 0.8 : 0.2)));
 						Plan.Add(TEXT("mid"), FVector2D((Xa + Xb + 4) * 0.5, Y + 0.5));
-						if (Br.X >= 0) { Plan.Add(TEXT("bridge0"), FVector2D(Br.X + 0.5, Br.Y + 0.5)); Plan.Add(TEXT("bridge1"), FVector2D(Br.X + 4.5, Br.Y + 0.5)); }
+						if (Br.X >= 0) { Plan.Add(TEXT("bridge0"), FVector2D(Br.X + 0.5, Br.Y + 0.5)); Plan.Add(TEXT("bridge1"), FVector2D(Br.X + 3.5, Br.Y + 0.5)); }
 						UE_LOG(LogWb, Display, TEXT("LogWb: chain plan: camp %u at %d,%d; stations %d..%d and %d..%d on row %d; sawmill at %d,%d; depot %d,%d; bridge %d,%d"),
 							Camp.Id, Cf.Min.X, Cf.Min.Y, Xa, Xa + 3, Xb, Xb + 3, Y, Xb, Wy0, Dx, Dy, Br.X, Br.Y);
 						return true;

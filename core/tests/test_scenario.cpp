@@ -136,13 +136,17 @@ TEST(scenario_1b_seed_maps) {
     CHECK(ls.y >= 0);
     if (ls.y < 0) continue;
     const int y = ls.y;
+    // both stations first, then the track between them (land adjusts: a station built after the track meets land the
+    // track's ends already hold)
     const uint32_t a = sim.exec(BuildStation{{ls.x0, y}, {ls.x0 + 3, y}, Axis::X}).station;
-    CHECK(sim.exec(BuildTrack{{ls.x0 + 4, y}, Piece::WE, {ls.x1 - 4, y}}).ok);
     const uint32_t b = sim.exec(BuildStation{{ls.x1 - 3, y}, {ls.x1, y}, Axis::X}).station;
+    CHECK(sim.exec(BuildTrack{{ls.x0 + 4, y}, Piece::WE, {ls.x1 - 4, y}}).ok);
     const Outcome od = sim.exec(BuildDepot{{ls.x0 + 6, y + ls.depot_dy}, ls.depot_dy > 0 ? Edge::S : Edge::N});
     CHECK(a && b && od.ok);
     if (!od.ok) continue;
-    CHECK_EQ(int(od.pieces_added.size()), 2);
+    // both joining pieces on the site's flat front tile; with land adjusts a station's levelling may have tilted that
+    // tile (seed 2): then the depot joins the way the land allows
+    CHECK(int(od.pieces_added.size()) >= 1);
     const uint32_t d = od.depots_added.front().id;
     const uint32_t t = sim.exec(BuyVehicle{d, VehicleKind::TankEngine}).train;
     for (VehicleKind k : {VehicleKind::Coach, VehicleKind::Coach, VehicleKind::OpenWagon})

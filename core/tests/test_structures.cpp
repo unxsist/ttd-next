@@ -70,6 +70,7 @@ TEST(bridge_over_water_with_ramp_heads) {
 
 TEST(bridge_head_shapes) {
   Sim sim = channel();
+  no_adjust(sim);  // TTD's rule (land adjusts: test_adjust.cpp)
   // too short, not straight
   CHECK(sim.exec(BuildBridge{{10, 10}, {11, 10}}).reason == Reason::BridgeTooShort);
   CHECK(sim.exec(BuildBridge{{10, 10}, {12, 11}}).reason == Reason::BridgeNotStraight);
@@ -155,6 +156,7 @@ TEST(tunnel_through_a_ridge) {
 
 TEST(tunnel_refusals) {
   Sim sim = ridge();
+  no_adjust(sim);  // TTD's rule (land adjusts: test_adjust.cpp)
   // not an incline
   CHECK(sim.exec(BuildTunnel{{5, 20}}).reason == Reason::TunnelNotIncline);
   // uneven exit: make the far side a three-corner shape

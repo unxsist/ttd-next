@@ -14,6 +14,7 @@
 //   expect ok|refused [reason_key]     (checks the last command; a failed expect makes the exit code 1)
 //   expect hash HEX | expect trains N
 //   print   hash   trains   ppm file   save file   load file
+//   heights x0 y0 x1 y1   (land adjusts: the point heights in a box, north row first)
 //   sites   (places where a bridge over water, a tunnel and a flat 6 x 6 block work on this map)
 // world (night of 2026-11-22):
 //   world towns|rivers|fields 0|1   (options for the next `seed` line)    seed N [w h]   (a new map with the options)
@@ -677,6 +678,14 @@ int main(int argc, char** argv) {
           std::printf("tunnel %d %d   (to %d %d, %d tiles)\n", t.entrance.x, t.entrance.y, t.exit.x, t.exit.y, t.length);
         const wb::TileXY fb = wbsites::flat_block(sim, 6, 6);
         std::printf("flat 6x6 block from tile %d %d at level %d\n", fb.x, fb.y, fb.x >= 0 ? sim.point_height({fb.x, fb.y}) : -1);
+      } else if (op == "heights") {  // land adjusts: the point heights in a box, north row first
+        int x0 = 0, y0 = 0, x1 = 0, y1 = 0;
+        ss >> x0 >> y0 >> x1 >> y1;
+        for (int y = std::min(y1, sim.height()); y >= std::max(0, y0); --y) {
+          std::printf("  y %3d:", y);
+          for (int x = std::max(0, x0); x <= std::min(x1, sim.width()); ++x) std::printf(" %d", sim.point_height({x, y}));
+          std::printf("\n");
+        }
       } else if (op == "print") {
         print_map(sim);
       } else if (op == "hash") {

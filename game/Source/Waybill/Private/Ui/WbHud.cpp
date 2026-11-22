@@ -48,7 +48,7 @@ bool FWbHud::Mouse(int32 Kind, int32 Btn, const FVector2f& DevicePx)
 	MouseRef = DevicePx / FMath::Max(Scale, 0.01f);
 	if (bHidden || Btn != 0) { return WantsPointer(DevicePx); }
 	FName Under;
-	for (const FCtl& C : PrevCtls) { if (C.R.Contains(MouseRef)) { Under = C.Id; } }
+	for (const FCtl& C : PrevCtls) { if (C.R.Contains(MouseRef) && !C.bInert) { Under = C.Id; } }     // inert: hover only (a deed row stays the goal card's click)
 	if (Kind == 1)
 	{
 		if (!WantsPointer(DevicePx)) { return false; }
@@ -63,7 +63,7 @@ bool FWbHud::Mouse(int32 Kind, int32 Btn, const FVector2f& DevicePx)
 			const FName Id = Pressed;
 			Pressed = NAME_None;
 			bool bLocked = false;
-			for (const FCtl& C : PrevCtls) { if (C.Id == Id && C.R.Contains(MouseRef)) { bLocked = C.bLocked; } }
+			for (const FCtl& C : PrevCtls) { if (C.Id == Id && C.R.Contains(MouseRef) && !C.bInert) { bLocked = C.bLocked; } }
 			// 2a: a locked thing opens the research screen, where the node that opens it is
 			if (bLocked) { if (!Game->Chain().IsResearchOpen()) { Game->Action(TEXT("research_open")); } }
 			else { Game->Action(Id); }
@@ -361,9 +361,12 @@ void FWbHud::Paint(FSlateWindowElementList& Out, int32& Layer, const FVector2f& 
 		{
 			TownLabels(); Signs(); TrainMark(); SignalTags(); FloatTexts(Dt); Pointer();
 			// 2a: the corners, then the context panel and the research screen (ui-panels), then the bar over all
+			RecipeGood = -1;
+			Guide(); GuideMark();
 			StockStrip(Dt); NewsTray(); GoalCard();
 			Dock();
 			Bar();
+			Recipe();     // round 2: how a good is made, over the hovered chip or deed
 		}
 		else { SignRects.Reset(); SignHover = 0; }
 		if (Scr == EWbScreen::Menu) { Title(); }     // first-view: Ui/WbTitle.cpp

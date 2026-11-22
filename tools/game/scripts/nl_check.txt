@@ -1,5 +1,5 @@
-# Dutch everywhere: every control's tooltip, every tool's hint, refusals, toasts, the menu, Settings and the F8 note in
-# Dutch. Any text the table misses is logged as "untranslated (nl)"; the run's summary lists them.
+# Dutch everywhere: every control's name on hover, refusals, the short words over the bar, the menu, Settings and the F8
+# note in Dutch (2a: the new bar's ids). Any text the table misses is logged as "untranslated (nl)"; the run's summary lists them.
 #   tools/game/run.sh nl tools/game/scripts/nl_check.txt
 # the map of steps 1a and 1b: no towns or rivers (world-game, night of 2026-11-22)
 world towns 0
@@ -13,11 +13,16 @@ xclick
 screen none
 cam 47 21 -45 24
 wait 5
-xmouse ui:group_rail
+# 2a: the bar's buttons (names on hover)
+xmouse ui:tool_station
+waitsec 0.6
+xmouse ui:tool_works
 waitsec 0.6
 xmouse ui:group_land
 waitsec 0.6
 xmouse ui:trains
+waitsec 0.6
+xmouse ui:research_open
 waitsec 0.6
 xmouse ui:undo
 waitsec 0.6
@@ -26,10 +31,6 @@ waitsec 0.6
 xmouse ui:speed_1
 waitsec 0.6
 xmouse ui:speed_4
-waitsec 0.6
-xmouse ui:newmap
-waitsec 0.6
-xmouse ui:settings
 waitsec 0.6
 tool track
 wait 3
@@ -80,8 +81,6 @@ xmouse tile:47,22
 wait 5
 tool train
 wait 3
-xmouse ui:tool_train
-waitsec 0.6
 xmouse tile:45.6,20.5
 wait 5
 xclick

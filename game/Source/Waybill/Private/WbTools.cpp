@@ -99,19 +99,6 @@ FString FWbTools::CostText(const wbg::Result& R)
 	return Out;
 }
 
-FString FWbTools::Money(int64 Amount)
-{
-	const bool bNl = WbLanguage() == TEXT("nl");
-	FString Digits = FString::Printf(TEXT("%lld"), (long long)FMath::Abs(Amount));
-	FString Out;
-	for (int32 i = 0; i < Digits.Len(); ++i)
-	{
-		if (i > 0 && (Digits.Len() - i) % 3 == 0) { Out.AppendChar(bNl ? TEXT('.') : TEXT(',')); }
-		Out.AppendChar(Digits[i]);
-	}
-	return (Amount < 0 ? TEXT("−") : TEXT("")) + FString(bNl ? TEXT("£ ") : TEXT("£")) + Out;
-}
-
 uint8 FWbTools::NearestPiece(int32 X, int32 Y, double Fx, double Fy, bool bExisting) const
 {
 	const uint8 Mask = bExisting ? Game->Core().tile(X, Y).pieces : 0x3F;
@@ -450,7 +437,7 @@ void FWbTools::Show(const wbg::Cmd& C, const TArray<wbg::PieceRef>& ExtraRed)
 	else { Game->GetRail()->ShowPreview(Core, Core.preview_core(), Preview, ExtraRed); }
 	Tag.Reset();
 	if (!Preview.ok) { return; }
-	// land adjusts (docs/rules/13-land-adjusts.md): the price says what the land costs ("12 tiles · £1,450, of which land £310")
+	// land adjusts (docs/rules/13-land-adjusts.md): the cost says what the land costs too (in goods since 2a)
 	// 2a: no money: the tag says what it costs in goods, nothing when it is free (the basics)
 	const FString Cost = CostText(Preview);
 	const FString Price = Cost;     // empty: the " · " left at the end is taken off below

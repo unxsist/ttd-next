@@ -15,6 +15,7 @@
 //   expect hash HEX | expect trains N
 //   print   hash   trains   ppm file   save file   load file
 //   heights x0 y0 x1 y1   (land adjusts: the point heights in a box, north row first)
+//   look x0 y0 x1 y1      (land adjusts: kind, lowest corner and ^ sloped / f foundation per tile, north row first)
 //   sites   (places where a bridge over water, a tunnel and a flat 6 x 6 block work on this map)
 // world (night of 2026-11-22):
 //   world towns|rivers|fields 0|1   (options for the next `seed` line)    seed N [w h]   (a new map with the options)
@@ -27,7 +28,7 @@
 //   buy depot tank|tender|coach|open|van    sell train [last]    clone train [depot]
 //   start id   stop id   turn id   senddepot id
 //   order id add station|depot target [before]   order id remove idx   order id skip [to]   order id nonstop idx 0|1
-//   set stoponlyordered 0|1
+//   set stoponlyordered 0|1   set adjust 0|1 (land adjusts)
 //   expect status id key | expect stops id N | expect orders id N | expect stations N | expect cur id N
 //   expect depot id D (inside depot D; 0 on the map) | expect vehicles id N
 //   until id status_key maxticks   (ticks until the train's status key is reached; fails if not within maxticks)
@@ -505,6 +506,7 @@ int main(int argc, char** argv) {
         wb::Settings st = sim.settings();
         if (key == "allow90") st.allow_90 = v != 0;
         if (key == "stoponlyordered") st.stop_only_where_ordered = v != 0;
+        if (key == "adjust") st.adjust_land = v != 0;  // land adjusts
         run(wb::SetSettings{st});
       } else if (op == "station" || op == "unstation") {
         int ax, ay, bx, by;
@@ -684,6 +686,26 @@ int main(int argc, char** argv) {
         for (int y = std::min(y1, sim.height()); y >= std::max(0, y0); --y) {
           std::printf("  y %3d:", y);
           for (int x = std::max(0, x0); x <= std::min(x1, sim.width()); ++x) std::printf(" %d", sim.point_height({x, y}));
+          std::printf("\n");
+        }
+      } else if (op == "look") {  // land adjusts: what is on the tiles in a box (kind, lowest corner, f: foundation)
+        int x0 = 0, y0 = 0, x1 = 0, y1 = 0;
+        ss >> x0 >> y0 >> x1 >> y1;
+        std::printf("  x from %d:", x0);
+        for (int x = x0; x <= x1; ++x) std::printf(" %3d", x);
+        std::printf("\n");
+        for (int y = std::min(y1, sim.height() - 1); y >= std::max(0, y0); --y) {
+          std::printf("  y %3d:   ", y);
+          for (int x = std::max(0, x0); x <= std::min(x1, sim.width() - 1); ++x) {
+            const wb::TileInfo ti = sim.tile({x, y});
+            const char* k = ".~TBTSDrRH";
+            char c = k[std::min<int>(int(ti.kind), 9)];
+            if (ti.kind == wb::TileKind::Track) c = (ti.pieces & 3) ? '-' : '/';
+            if (ti.kind == wb::TileKind::TunnelMouth) c = 'M';
+            const char tail = ti.foundation ? 'f' : (sim.shape({x, y}).raised ? '^' : ' ');
+            if (ti.pieces) std::printf("  %02X%c", unsigned(ti.pieces), tail);  // track: the piece mask (bit = Piece)
+            else std::printf("  %c%X%c", c, sim.shape({x, y}).base & 15, tail);
+          }
           std::printf("\n");
         }
       } else if (op == "print") {

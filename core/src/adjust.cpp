@@ -327,7 +327,8 @@ Outcome adjust_build_track(const State& s, const BuildTrack& c, UndoEntry* e) {
 
 Outcome adjust_build_bridge(const State& s, const BuildBridge& c, UndoEntry* e) {
   const Outcome plain = plain_build_bridge(s, c, nullptr);
-  if (plain.ok || (plain.reason != Reason::BridgeHeadSlope && plain.reason != Reason::BridgeEndsDiffer))
+  if (plain.ok || (plain.reason != Reason::BridgeHeadSlope && plain.reason != Reason::BridgeEndsDiffer &&
+                   plain.reason != Reason::BridgeLandTooHigh))
     return e ? plain_build_bridge(s, c, e) : plain;
   TileXY a = c.a, b = c.b;
   const Axis axis = a.y == b.y ? Axis::X : Axis::Y;
@@ -341,11 +342,22 @@ Outcome adjust_build_bridge(const State& s, const BuildBridge& c, UndoEntry* e) 
   else if (ha > hb) choices = {{true, false}};
   else choices = {{false, true}};
   Shaper sh(s);
+  const int dx = axis == Axis::X ? 1 : 0, dy = 1 - dx;
   auto targets = [&](bool level_a, bool level_b) {
     std::vector<Target> v = edge_targets(a, outer_a, ha);
     append(v, edge_targets(a, opposite(outer_a), level_a ? ha - 1 : ha));
     append(v, edge_targets(b, outer_b, hb));
     append(v, edge_targets(b, opposite(outer_b), level_b ? hb - 1 : hb));
+    // land under the span that would touch the deck (a corner at the deck's height) is cut one level; higher land
+    // still refuses ("The land under the bridge is too high")
+    const int deck = level_a ? ha : ha + 1;
+    for (TileXY t{a.x + dx, a.y + dy}; t != b; t = {t.x + dx, t.y + dy})
+      for (int k = 0; k < 4; ++k) {
+        const PointXY p = corner_point(t, Corner(k));
+        bool head_point = false;
+        for (const Target& tg : v) head_point = head_point || tg.first == p;
+        if (!head_point && s.ph(p) == deck) v.push_back({p, deck - 1});
+      }
     return v;
   };
   int best = -1;

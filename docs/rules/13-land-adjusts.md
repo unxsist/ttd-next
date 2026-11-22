@@ -82,7 +82,10 @@ Let `Ha`, `Hb` be the heights of the two heads' outer edges (the edges that join
    - One level apart: the higher head becomes a level head, the lower one a ramp head, deck at the higher.
    A head is shaped by bringing its outer edge's corners to the outer height (raising the low one, so track ending
    there keeps its height) and its inner edge's corners to the outer height (ramp head) or one below (level head).
-3. Of the choices the ordinary rule then accepts (land under the span below the deck, nothing in the way), the one
+3. Land under the span that would touch the deck (a corner exactly at the deck's height) is cut one level, so a
+   bridge along the foot of a slope fits; land higher than that still refuses ("The land under the bridge is too
+   high"). The cut is part of the shaping (held land refuses it).
+4. Of the choices the ordinary rule then accepts (land under the span below the deck, nothing in the way), the one
    moving the least earth wins; a tie goes to level heads (the lower deck: in a ravine the bridge stays at the rims).
    So "A bridge end needs flat land or a slope down towards the bridge" is no longer reached by a head's shape alone.
 
@@ -109,3 +112,7 @@ is not shaped (it must be the mirrored incline, as before).
 - Bridge ties go to level heads (the plan: "level head when the land beyond is lower"); least earth decides first,
   which in practice is the same choice.
 - Tunnels shape only the entrance.
+- Bridges also cut the land that would just touch the deck (one level, under the span): a bridge by the river
+  (feedback 2026-11-22) runs along the foot of a slope whose upper corners stand at the deck's height.
+- Track that lay on its land is never put onto a new foundation by a later shaping (found by the 1b seed scenario:
+  a depot's levelling tilted the track tile in front of it).

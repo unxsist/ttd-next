@@ -261,38 +261,36 @@ bool FWbTools::SignalCommand(wbg::Cmd& C) const
 	const int32 Tx = HoverTile.X, Ty = HoverTile.Y;
 	if (bSuggest && !bRemove)
 	{
-		// the helper: the junction, station approach or loop under the pointer, placed as one undo step
+		// the helper: the junction, station approach, loop or line under the pointer, placed as one undo step
 		C.kind = wbg::CmdKind::PlaceSuggested; C.x = Tx; C.y = Ty;
 		return Core.tile(Tx, Ty).pieces != 0 || Core.tile(Tx, Ty).station != 0;
 	}
-	const bool bRem = bRemove || (bDragging && bCtrlDrag && (DragStart.X != Tx || DragStart.Y != Ty));
-	if (bDragging && (DragStart.X != Tx || DragStart.Y != Ty))
+	const bool bMoved = bDragging && (DragStart.X != Tx || DragStart.Y != Ty);
+	const bool bRem = bRemove || (bMoved && bCtrlDrag);
+	if (bMoved)
 	{
+		// the drag: a row along the line from the pressed piece, every N tiles (Ctrl+drag or Remove: takes them off)
 		if (DragPiece == 0xFF) { return false; }
 		C.kind = bRem ? wbg::CmdKind::RemoveSignals : wbg::CmdKind::BuildSignals;
 		C.x = DragStart.X; C.y = DragStart.Y; C.x1 = Tx; C.y1 = Ty; C.piece = DragPiece; C.dir = DragDir;
 		C.sig_kind = uint8(SignalKind); C.index = SignalEvery;
 		return true;
 	}
-	uint8 Piece = 0xFF, Dir = 0;
 	const FIntPoint At = bDragging ? DragStart : HoverTile;
-	if (bDragging) { Piece = DragPiece; Dir = DragDir; }
-	else if (!AWbSignals::PieceAndDir(Core, At.X, At.Y, HoverFrac.X, HoverFrac.Y, Piece, Dir)) { return false; }
-	if (Piece == 0xFF) { return false; }
-	bool bThere = false;
-	for (const wbg::SignalView& S : Core.signals_on(At.X, At.Y)) { if (S.piece == Piece) { bThere = true; } }
+	const int32 Fx = bDragging ? DragFx : FMath::Clamp(FMath::FloorToInt32(HoverFrac.X * 256.0), 0, 255);
+	const int32 Fy = bDragging ? DragFy : FMath::Clamp(FMath::FloorToInt32(HoverFrac.Y * 256.0), 0, 255);
 	if (bRem)
 	{
+		uint8 Piece = 0xFF, Facing = 1;
+		if (!Core.signal_piece_at(At.X, At.Y, Fx, Fy, Piece, Facing)) { return false; }
+		bool bThere = false;
+		for (const wbg::SignalAt& S : Core.signals_on(At.X, At.Y)) { bThere |= S.piece == Piece; }
 		if (!bThere) { return false; }
 		C.kind = wbg::CmdKind::RemoveSignal; C.x = At.X; C.y = At.Y; C.piece = Piece;
 		return true;
 	}
-	C.kind = wbg::CmdKind::BuildSignal; C.x = C.x1 = At.X; C.y = C.y1 = At.Y; C.piece = Piece; C.dir = Dir;
-	C.sig_kind = uint8(SignalKind);
-	// on a signal: a click steps its facing, Ctrl+click its kind (as TTD)
-	C.cycle = bThere;
-	C.flag = bThere && (bDragging ? bCtrlDrag : Game->bCtrlHeld);
-	return true;
+	// TTD's click: a new signal facing the pointer's side; on a signal the next facing; Ctrl+click the next kind
+	return Core.signal_click(At.X, At.Y, Fx, Fy, SignalKind, bDragging ? bCtrlDrag : Game->bCtrlHeld, C);
 }
 
 void FWbTools::ShowSignal(const wbg::Cmd& C)
@@ -300,33 +298,30 @@ void FWbTools::ShowSignal(const wbg::Cmd& C)
 	AWbSignals* Sg = Game->GetSignals();
 	if (!Sg) { return; }
 	wbg::Core& Core = Game->Core();
+	Sg->ClearGhost();
 	if (C.kind == wbg::CmdKind::PlaceSuggested)
 	{
 		// the ghost of what the helper would place, each signal with its reason
 		Suggestion = Core.suggest(C.x, C.y);
-		TArray<wbg::SignalView> Add;
-		Sg->ClearGhost();
+		int32 N = 0;
+		std::vector<wbg::SignalAt> Want, Gone;
+		for (const wbg::SuggestedSignal& S : Suggestion.signals) { if (!S.exists) { Want.push_back(S.signal); ++N; } }
+		for (const wbg::SignalAt& S : Suggestion.remove) { Gone.push_back(S); }
+		const wbg::Result R = Suggestion.known && N > 0 ? Core.preview(C) : wbg::Result();
+		Sg->ShowGhost(AWbSignals::ViewsOf(Core.preview_core(), Want), AWbSignals::ViewsOf(Core, Gone), true);
 		for (const wbg::SuggestedSignal& S : Suggestion.signals)
 		{
 			if (S.exists) { continue; }
-			wbg::SignalView V; V.x = S.x; V.y = S.y; V.piece = S.piece; V.kind = S.kind;
-			V.dir[S.dir & 1] = true; if (S.both) { V.dir[0] = V.dir[1] = true; }
-			Add.Add(V);
-		}
-		Sg->ShowGhost(Add, {}, Suggestion.known);
-		for (const wbg::SuggestedSignal& S : Suggestion.signals)
-		{
-			FTransform P;
-			if (!S.exists && AWbSignals::PostXf(Core, S.x, S.y, S.piece, S.dir & 1, P)) { Sg->Reasons.Add({ P.TransformPosition(FVector(0, 260, 820)), UTF8_TO_TCHAR(S.reason.c_str()) }); }
+			for (const wbg::SignalView& V : AWbSignals::ViewsOf(Core.preview_core(), { S.signal }))
+			{
+				if ((V.backward ? 2 : 1) & S.signal.facing) { Sg->Reasons.Add({ AWbSignals::ViewXf(V).TransformPosition(FVector(0, 260, 860)), UTF8_TO_TCHAR(S.reason.c_str()) }); }
+			}
 		}
 		for (const wbg::TileRef& T : Suggestion.area) { Sg->SuggestArea.Add(FIntPoint(T.x, T.y)); }
-		int32 N = 0;
-		for (const wbg::SuggestedSignal& S : Suggestion.signals) { N += S.exists ? 0 : 1; }
-		bPreviewOk = Suggestion.known && N > 0;
-		Preview = wbg::Result();
-		Preview.ok = bPreviewOk;
-		if (!Suggestion.known) { Preview.text = Suggestion.text.empty() ? "This layout is unusual: signal it by hand, the handbook shows how." : Suggestion.text; }
-		else if (N == 0) { Preview.text = "The signals here are already right."; }
+		bPreviewOk = Suggestion.known && N > 0 && R.ok;
+		Preview = R;
+		if (!Suggestion.known) { Preview.ok = false; Preview.text = Suggestion.text.empty() ? "This layout is unusual: signal it by hand, the handbook shows how." : Suggestion.text; }
+		else if (N == 0) { Preview.ok = false; Preview.text = "These signals are already in place."; }
 		Tag = bPreviewOk ? FString::Printf(TEXT("%d %s"), N, N == 1 ? TEXT("signal") : TEXT("signals")) : FString();
 		bHasPreview = true;
 		return;
@@ -334,16 +329,8 @@ void FWbTools::ShowSignal(const wbg::Cmd& C)
 	Preview = Core.preview(C);
 	bHasPreview = true;
 	bPreviewOk = Preview.ok;
-	TArray<wbg::SignalView> Add, Rem;
-	for (const wbg::SignalView& S : Preview.signals_added) { Add.Add(S); }
-	for (const wbg::SignalView& S : Preview.signals_changed) { Add.Add(S); }
-	for (const wbg::SignalView& S : Preview.signals_removed) { Rem.Add(S); }
-	if (!Preview.ok && Add.Num() == 0 && (C.kind == wbg::CmdKind::BuildSignal || C.kind == wbg::CmdKind::BuildSignals))
-	{
-		// refused: the signal it would have been, in red, so the reason has a place
-		wbg::SignalView V; V.x = C.x; V.y = C.y; V.piece = C.piece; V.kind = wbg::SignalKind(C.sig_kind); V.dir[C.dir & 1] = true;
-		Add.Add(V);
-	}
+	TArray<wbg::SignalView> Add = AWbSignals::ViewsOf(Core.preview_core(), Preview.signals_added);
+	const TArray<wbg::SignalView> Rem = AWbSignals::ViewsOf(Core, Preview.signals_removed);
 	Sg->ShowGhost(Add, Rem, Preview.ok);
 	Tag.Reset();
 	if (!Preview.ok) { return; }
@@ -353,8 +340,7 @@ void FWbTools::ShowSignal(const wbg::Cmd& C)
 	case wbg::CmdKind::BuildSignals: Tag = FString::Printf(TEXT("%d %s · every %d tiles"), N, N == 1 ? TEXT("signal") : TEXT("signals"), C.index); break;
 	case wbg::CmdKind::RemoveSignal: case wbg::CmdKind::RemoveSignals: Tag = FString::Printf(TEXT("Remove %d %s"), Nr, Nr == 1 ? TEXT("signal") : TEXT("signals")); break;
 	default:
-		if (Preview.signals_changed.size()) { Tag = WbT(AWbSignals::KindName(Preview.signals_changed[0].kind)); }
-		else if (N) { Tag = WbT(AWbSignals::KindName(Preview.signals_added[0].kind)); }
+		if (N) { const wbg::SignalAt& S = Preview.signals_added[0]; Tag = FString(AWbSignals::KindName(S.kind)) + (S.facing == 3 ? TEXT(" · both ways") : TEXT("")); }
 		break;
 	}
 	if (Preview.price.total() != 0) { Tag += TEXT(" · ") + Money(Preview.price.total()); }
@@ -513,7 +499,12 @@ void FWbTools::Press(bool bCtrl)
 	DragPoints.Reset();
 	DragPoints.Add(HoverPoint);
 	DragPiece = 0xFF;
-	if (Tool == EWbTool::Signal) { AWbSignals::PieceAndDir(Game->Core(), HoverTile.X, HoverTile.Y, HoverFrac.X, HoverFrac.Y, DragPiece, DragDir); }     // 1c
+	if (Tool == EWbTool::Signal)     // 1c: the drag's first piece and facing: the click's, or the signal's already there
+	{
+		wbg::Cmd Click;
+		if (Game->Core().signal_click(HoverTile.X, HoverTile.Y, DragFx, DragFy, SignalKind, false, Click)) { DragPiece = Click.piece; DragDir = Click.dir; }
+		for (const wbg::SignalAt& S : Game->Core().signals_on(HoverTile.X, HoverTile.Y)) { if (S.piece == DragPiece) { DragDir = S.facing; } }
+	}
 	bHaveLast = false;
 	Tick();
 }

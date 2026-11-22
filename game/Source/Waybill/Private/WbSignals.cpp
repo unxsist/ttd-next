@@ -261,6 +261,18 @@ bool AWbSignals::PostXf(const wbg::Core& C, int32 X, int32 Y, uint8 Piece, uint8
 	return true;
 }
 
+FTransform AWbSignals::ViewXf(const wbg::SignalView& V)
+{
+	// The core gives the post's foot on the right of its trains and the face's yaw (towards them). The art's pivot is on
+	// the track's centre line: the foot moved onto the piece's chord, the trains' way of travel as +X.
+	const FVector2D A = Mid[From[V.piece % 6]], B = Mid[To[V.piece % 6]];
+	const FVector2D O = FVector2D(V.x, V.y) + A, Dd = (B - A).GetSafeNormal();
+	const FVector2D Foot(V.px, V.py);
+	const FVector2D Pivot = O + Dd * FVector2D::DotProduct(Foot - O, Dd);
+	const double Travel = double(V.yaw_deg) + 180.0;
+	return FTransform(FRotator(0.0, Wb::YawFromMapDeg(Travel), 0.0), Wb::ToUE(Pivot.X, Pivot.Y, V.pz));
+}
+
 bool AWbSignals::PieceAndDir(const wbg::Core& C, int32 X, int32 Y, double Fx, double Fy, uint8& OutPiece, uint8& OutDir)
 {
 	const uint8 Mask = C.tile(X, Y).pieces;
@@ -285,23 +297,28 @@ bool AWbSignals::PieceAndDir(const wbg::Core& C, int32 X, int32 Y, double Fx, do
 void AWbSignals::ShowGhost(const TArray<wbg::SignalView>& Add, const TArray<wbg::SignalView>& Remove, bool bOk)
 {
 	ClearGhost();
-	const wbg::Core& C = Game->Core();
 	TMap<FName, TArray<FTransform>> Ok, Bad;
 	auto Put = [&](const wbg::SignalView& S, TMap<FName, TArray<FTransform>>& Into)
 	{
-		for (uint8 d = 0; d < 2; ++d)
-		{
-			if (!S.dir[d]) { continue; }
-			FTransform P;
-			if (!PostXf(C, S.x, S.y, S.piece, d, P)) { continue; }
-			Into.FindOrAdd(PostNames[uint8(S.kind) % 6]).Add(P);
-			Into.FindOrAdd(ArmName(uint8(S.kind))).Add(FTransform(FRotator(0, 0, 0), Spindle) * P);
-		}
+		const FTransform P = ViewXf(S);
+		Into.FindOrAdd(PostNames[uint8(S.kind) % 6]).Add(P);
+		Into.FindOrAdd(ArmName(uint8(S.kind))).Add(FTransform(FRotator(0, 0, 0), Spindle) * P);
 	};
 	for (const wbg::SignalView& S : Add) { Put(S, bOk ? Ok : Bad); }
 	for (const wbg::SignalView& S : Remove) { Put(S, Bad); }
 	for (auto& KV : Ok) { SetAll(Comp(FName(*(KV.Key.ToString() + TEXT("|ok"))), Ghosts, GhostOk.Get(), false), KV.Value); }
 	for (auto& KV : Bad) { SetAll(Comp(FName(*(KV.Key.ToString() + TEXT("|red"))), Ghosts, GhostRed.Get(), false), KV.Value); }
+}
+
+TArray<wbg::SignalView> AWbSignals::ViewsOf(const wbg::Core& C, const std::vector<wbg::SignalAt>& Which)
+{
+	TArray<wbg::SignalView> Out;
+	if (Which.empty()) { return Out; }
+	for (const wbg::SignalView& V : C.signal_views())
+	{
+		for (const wbg::SignalAt& W : Which) { if (W.x == V.x && W.y == V.y && W.piece == V.piece) { Out.Add(V); break; } }
+	}
+	return Out;
 }
 
 void AWbSignals::ClearGhost()
@@ -318,30 +335,25 @@ void AWbSignals::Refresh(bool bAnimateNew)
 	const wbg::Core& C = Game->Core();
 	TSet<uint64> Live;
 	DrawnSignals = 0;
-	for (const wbg::SignalView& S : C.signals())
+	for (const wbg::SignalView& S : C.signal_views())
 	{
 		++DrawnSignals;
-		for (uint8 d = 0; d < 2; ++d)
+		const uint64 K = HeadKey(S.x, S.y, S.piece, S.backward ? 1 : 0);
+		Live.Add(K);
+		FHead* H = Heads.Find(K);
+		if (!H)
 		{
-			if (!S.dir[d]) { continue; }
-			const uint64 K = HeadKey(S.x, S.y, S.piece, d);
-			Live.Add(K);
-			FHead* H = Heads.Find(K);
-			if (!H)
-			{
-				H = &Heads.Add(K);
-				H->bGreen = S.green[d];
-				H->Arm = H->bGreen ? 1.0f : 0.0f;
-				if (bAnimateNew) { H->Born = 0.0f; }
-			}
-			PostXf(C, S.x, S.y, S.piece, d, H->Post);
-			if (H->Kind != uint8(S.kind) && !bAnimateNew) { H->Kind = uint8(S.kind); }
-			H->Kind = uint8(S.kind);
-			if (H->bGreen != S.green[d])
-			{
-				H->bGreen = S.green[d];
-				if (!bFirst) { SignalSound(TEXT("arm"), H->Post.GetLocation()); }
-			}
+			H = &Heads.Add(K);
+			H->bGreen = S.green;
+			H->Arm = H->bGreen ? 1.0f : 0.0f;
+			if (bAnimateNew) { H->Born = 0.0f; }
+		}
+		H->Post = ViewXf(S);
+		H->Kind = uint8(S.kind);
+		if (H->bGreen != S.green)
+		{
+			H->bGreen = S.green;
+			if (!bFirst) { SignalSound(TEXT("arm"), H->Post.GetLocation()); }
 		}
 	}
 	for (auto It = Heads.CreateIterator(); It; ++It) { if (!Live.Contains(It.Key())) { It.RemoveCurrent(); } }
@@ -441,12 +453,9 @@ void AWbSignals::DrawWrecks(float Dt)
 		{
 			SeenWrecks.Add(W.id);
 			// the news line: where, which trains
-			FString Who;
-			for (int32 i = 0; i < int32(W.trains.size()); ++i) { Who += (i ? (i + 1 == int32(W.trains.size()) ? TEXT(" and ") : TEXT(", ")) : TEXT("")) + FString::Printf(TEXT("Train %u"), W.trains[i]); }
 			FNews Nw;
 			Nw.Wreck = W.id;
-			Nw.Text = W.trains.size() >= 2 ? FString::Printf(TEXT("%s ran into each other. Signals between them keep it from happening again."), *Who)
-				: FString::Printf(TEXT("%s crashed."), *Who);
+			Nw.Text = UTF8_TO_TCHAR(W.text.c_str());
 			Nw.At = Wb::ToUE(W.x + 0.5, W.y + 0.5, C.point(W.x, W.y));
 			Nw.Born = Clock;
 			News.Insert(Nw, 0);
@@ -454,15 +463,17 @@ void AWbSignals::DrawWrecks(float Dt)
 			UE_LOG(LogWb, Display, TEXT("LogWb: crash %u at %d,%d: %s"), W.id, W.x, W.y, *Nw.Text);
 		}
 		// the vehicles where they lie, knocked a little off the rails (drawing only); they sink and fade at the end
-		const float Left = W.life > 0 ? float(W.life - FMath::Min(W.age, W.life)) / float(W.life) : 1.0f;
+		const float Left = FMath::Clamp(float(W.clear_in) / FWbTune::Get().F(TEXT("crash.wreck_ticks"), 4400.0f), 0.0f, 1.0f);
 		const float Sink = FMath::Clamp((0.12f - Left) / 0.12f, 0.0f, 1.0f);
 		for (int32 i = 0; i < int32(W.vehicles.size()); ++i)
 		{
 			const wbg::Vehicle& V = W.vehicles[i];
 			const float H1 = Hash01(W.id, i), H2 = Hash01(W.id * 7 + 3, i), Side = (i % 2 ? 1.0f : -1.0f) * (H1 > 0.3f ? 1.0f : -1.0f);
-			const FRotator Rot(-V.pitch_deg + (H2 - 0.5f) * 8.0f, Wb::YawFromMapDeg(V.yaw_deg) + Side * (8.0f + 22.0f * H2), Side * (6.0f + 16.0f * H1));
+			// the core poses them off the rails (wreck_poses); a game-side tumble only when it gives none
+			const bool bPosed = V.roll_deg != 0.0f;
+			const FRotator Rot(-V.pitch_deg + (H2 - 0.5f) * 6.0f, Wb::YawFromMapDeg(V.yaw_deg) + (bPosed ? 0.0f : Side * (8.0f + 22.0f * H2)), bPosed ? V.roll_deg : Side * (6.0f + 16.0f * H1));
 			FVector P = Wb::ToUE(V.x, V.y, V.z) + FVector(0, 0, RailTop - 20.0 - Sink * 400.0);
-			P += Rot.RotateVector(FVector(0, Side * (60.0f + 90.0f * H1), 0));
+			if (!bPosed) { P += Rot.RotateVector(FVector(0, Side * (60.0f + 90.0f * H1), 0)); }
 			Xf.FindOrAdd(VehicleMesh(V.kind)).Add(FTransform(Rot, P));
 		}
 		// smoke while it is fresh
@@ -544,11 +555,13 @@ void AWbSignals::UpdateCards()
 	{
 		const FString Key = FString::Printf(TEXT("hint_%u"), H.id);
 		Live.Add(Key);
+		if (H.kind == 4) { continue; }     // a crash: its news card says it already
 		if (!HintsSeen.Contains(H.id)) { HintsSeen.Add(H.id); SignalSound(TEXT("hint"), Wb::ToUE(H.x + 0.5, H.y + 0.5, Core.point(H.x, H.y))); }
 		if (Dismissed.Contains(Key)) { continue; }
 		FWbCard C;
 		C.Key = Key; C.Icon = TEXT("hint");
-		C.Title = H.kind == 0 ? TEXT("Trains wait for each other") : H.kind == 1 ? TEXT("A train waits long") : TEXT("A train cannot find its way");
+		static const TCHAR* Titles[] = { TEXT("Trains wait for each other"), TEXT("A train waits long"), TEXT("A train cannot find its way"), TEXT("No safe place to stop"), TEXT("Crash"), TEXT("A train cannot leave its depot") };
+		C.Title = Titles[FMath::Min<int32>(H.kind, 5)];
 		C.Text = UTF8_TO_TCHAR(H.text.c_str());
 		C.bHasWorld = true; C.World = Wb::ToUE(H.x + 0.5, H.y + 0.5, Core.point(H.x, H.y)); C.Born = Born(Key);
 		C.Buttons.Add({ FName(*(TEXT("card_show_") + Key)), TEXT("Show") });

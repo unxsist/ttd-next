@@ -45,7 +45,11 @@ public:
 	/** A card's or the tool's control (card_show_*, card_fix_*, card_close_*, sig_kind_*, sig_suggest, sig_every). */
 	bool Action(const FString& Id);
 
-	/** Where a piece's signal stands for a direction: the post's transform (Unreal). False: no such piece. */
+	/** The post's transform (Unreal) of a signal as the core places it. */
+	static FTransform ViewXf(const wbg::SignalView& V);
+	/** The views of the given signals in a state (the preview's, for the ghost). */
+	static TArray<wbg::SignalView> ViewsOf(const wbg::Core& C, const std::vector<wbg::SignalAt>& Which);
+	/** Where a piece's signal stands for a direction (by the chord's middle; ghosts without a view). */
 	static bool PostXf(const wbg::Core& C, int32 X, int32 Y, uint8 Piece, uint8 Dir, FTransform& Out);
 	/** The tool's choice: the piece of a tile nearest a point in it (fractions 0..1) and the direction whose trains have
 	 *  that point on their right (where the post stands). */

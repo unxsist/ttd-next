@@ -984,7 +984,7 @@ void FWbDraw::Image(UTexture* Texture, const FWbRect& R, const FWbCol& Tint, con
 	Cmd.R = R; Cmd.C = Tint; Cmd.UV = UV; Cmd.Texture = Texture; Cmd.Radii = Radii; Cmd.P0 = bOpaque ? 1.0f : 0.0f;
 }
 
-void FWbDraw::Picture(FName Name, const FWbRect& R, const FWbCol& Tint, bool bDimmed)
+void FWbDraw::Picture(FName Name, const FWbRect& R, const FWbCol& Tint, bool bDimmed, bool bMirror)
 {
 	// art-icons
 	if (Tint.A <= 0.0f || R.W <= 0.0f || R.H <= 0.0f || !FWbUiPictures::Get().Has(Name)) { return; }
@@ -992,7 +992,7 @@ void FWbDraw::Picture(FName Name, const FWbRect& R, const FWbCol& Tint, bool bDi
 	float W = R.W, H = R.W / Asp;
 	if (H > R.H) { H = R.H; W = R.H * Asp; }
 	FCmd& Cmd = Add(EType::Picture);
-	Cmd.R = FWbRect(R.X + 0.5f * (R.W - W), R.Y + 0.5f * (R.H - H), W, H); Cmd.C = Tint; Cmd.Name = Name; Cmd.P0 = bDimmed ? 1.0f : 0.0f;
+	Cmd.R = FWbRect(R.X + 0.5f * (R.W - W), R.Y + 0.5f * (R.H - H), W, H); Cmd.C = Tint; Cmd.Name = Name; Cmd.P0 = bDimmed ? 1.0f : 0.0f; Cmd.P1 = bMirror ? 1.0f : 0.0f;
 }
 
 void FWbDraw::Lines(const TArray<FVector2f>& Points, const FWbCol& C, float Width)
@@ -1333,7 +1333,8 @@ void FWbDraw::Flush(FSlateWindowElementList& Out, int32& Layer, const FVector2f&
 			ImageBrush.DrawAs = ESlateBrushDrawType::Image;
 			ImageBrush.SetResourceObject(Pics.Texture());
 			ImageBrush.ImageSize = FVector2f(float(Pw), float(Ph));
-			ImageBrush.SetUVRegion(Slot.UV);
+			// ui-panels: a mirrored picture reads its slot right to left
+			ImageBrush.SetUVRegion(Cmd.P1 > 0.5f ? FBox2f(FVector2f(Slot.UV.Max.X, Slot.UV.Min.Y), FVector2f(Slot.UV.Min.X, Slot.UV.Max.Y)) : Slot.UV);
 			// Like Image: a picture's colours are sRGB already and pass through untouched; the tint multiplies.
 			FSlateDrawElement::MakeBox(Out, ++Layer, Geo(X0, Y0, X0 + Pw, Y0 + Ph), &ImageBrush, ESlateDrawEffect::None, FLinearColor(Cmd.C.R, Cmd.C.G, Cmd.C.B, Cmd.C.A * Xf.Alpha));
 			break;

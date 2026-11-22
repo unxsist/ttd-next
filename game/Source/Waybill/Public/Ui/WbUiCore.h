@@ -342,7 +342,7 @@ public:
 	/** art-icons: a colour picture of a model (pictures.bin), fitted inside R keeping its aspect, centred, and snapped
 	    to whole device pixels. Tint multiplies (white: as rendered; its alpha fades). bDimmed: greyed and lightened,
 	    for locked things (draw the padlock over it with Icon). A name not in the atlas draws nothing. */
-	void Picture(FName Name, const FWbRect& R, const FWbCol& Tint = FWbCol(1, 1, 1, 1), bool bDimmed = false);
+	void Picture(FName Name, const FWbRect& R, const FWbCol& Tint = FWbCol(1, 1, 1, 1), bool bDimmed = false, bool bMirror = false);     // bMirror (ui-panels): left and right swapped (a train running right)
 	/** art-icons: the picture's width over height; a train in a row is side_veh_* pictures at one height, each
 	    PictureAspect * H wide, laid edge to edge. */
 	static float PictureAspect(FName Name) { return FWbUiPictures::Get().Aspect(Name); }

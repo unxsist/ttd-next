@@ -51,3 +51,21 @@ nl: Trein {1}: {2}
 
 en: Stops made
 nl: Haltes gemaakt
+
+en: Log wagon
+nl: Stammenwagen
+
+en: Signalling
+nl: Seinen
+
+en: A stronger engine
+nl: Een sterkere loc
+
+en: Bridges and tunnels
+nl: Bruggen en tunnels
+
+en: Brick and stone
+nl: Baksteen en natuursteen
+
+en: The next age
+nl: Het volgende tijdperk

@@ -26,7 +26,9 @@ void FWbPanels::WorldChips()
 	const float Zoom = ZoomFade(Rig);
 	if (Zoom <= 0.02f) { return; }
 	const FWbTools& T = Game->Tools();
-	const bool bTool = T.GetTool() != EWbTool::None && T.GetTool() != EWbTool::Pick;
+	// placing a station or a works: the chips stay, they are what is being aimed at (playtest 2a, finding 3)
+	const bool bAiming = T.GetTool() == EWbTool::Station || T.GetTool() == EWbTool::Works;
+	const bool bTool = T.GetTool() != EWbTool::None && T.GetTool() != EWbTool::Pick && !bAiming;
 	const bool bDrag = T.IsDragging();
 	const float Lift = FWbTune::Get().F(TEXT("chips.lift_m"), 9.0f) * 100.0f;
 	const float Ht = 24.0f;
@@ -40,14 +42,22 @@ void FWbPanels::WorldChips()
 		// picture alone, so it is still found)
 		float Wd = 4.0f + PicW(S.Picture, Ht - 2.0f) + 4.0f;
 		for (const FWbGoodCount& G : S.Waiting) { Wd += ChipW(G.Picture, FString::FromInt(G.Count), Ht - 4.0f) + 3.0f; }
-		const FWbRect R(P.X - Wd * 0.5f, P.Y - Ht - 6.0f, Wd, Ht + 4.0f);
+		FWbRect R(P.X - Wd * 0.5f, P.Y - Ht - 6.0f, Wd, Ht + 4.0f);
+		// a station's sign beside it (a works by its station): the chip steps up above the sign
+		for (int32 Pass = 0; Pass < 2; ++Pass)
+		{
+			for (const FWbHud::FSign& Sg : H.SignRects)
+			{
+				if (R.X < Sg.R.R() + 4.0f && R.R() > Sg.R.X - 4.0f && R.Y < Sg.R.B() + 4.0f && R.B() > Sg.R.Y - 4.0f) { R.Y = Sg.R.Y - R.H - 6.0f; }
+			}
+		}
 		if (R.R() < 0 || R.X > H.W || R.B() < H.BarBottom || R.Y > H.H) { continue; }
 		bool bUnder = false;
 		for (const FWbRect& Pn : H.PrevPanes) { if (R.X < Pn.R() && R.R() > Pn.X && R.Y < Pn.B() && R.B() > Pn.Y) { bUnder = true; break; } }
 		if (bUnder) { continue; }
 		// out of the builder's way
 		float A = Zoom;
-		if (bDrag) { A *= 0.2f; }
+		if (bDrag && !bAiming) { A *= 0.2f; }
 		else if (bTool && R.Inset(-70.0f).Contains(H.MouseRef)) { A *= 0.25f; }
 		if (A <= 0.02f) { continue; }
 		D.PushXf(FVector2f(0, 0), 1.0f, FVector2f(0, 0), A);

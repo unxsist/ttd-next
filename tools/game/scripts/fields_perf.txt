@@ -1,0 +1,38 @@
+# night-fields frame rate (packaged, 3440 x 1440, no cap, Top): the same cameras on seed 1 with fields and without:
+# the hamlet Merrstad at 40 tiles, the village Barrek at 12, the whole map.
+#   UE_SLOT_EXCLUSIVE=1 tools/game/run.sh fields-perf tools/game/scripts/fields_perf.txt --res 3440x1440 --packaged
+world towns 1
+world rivers 1
+world fields 1
+seed 1
+play
+speed 1
+hud off
+fps free
+preset 3
+cam 37 80 -40 40
+waitsec 8
+perf on_hamlet40 8
+cam 80 92 -40 12
+waitsec 5
+perf on_village12 8
+cam 64 64 -45 128
+waitsec 5
+perf on_whole 8
+world fields 0
+seed 1
+play
+speed 1
+hud off
+fps free
+preset 3
+cam 37 80 -40 40
+waitsec 8
+perf off_hamlet40 8
+cam 80 92 -40 12
+waitsec 5
+perf off_village12 8
+cam 64 64 -45 128
+waitsec 5
+perf off_whole 8
+quit

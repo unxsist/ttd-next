@@ -161,6 +161,8 @@ void AWbSky::Tick(float Dt)
 	if (!Rig) { for (TActorIterator<AWbCameraRig> It(GetWorld()); It; ++It) { Rig = *It; break; } }
 	if (!Rig) { return; }
 	FWbTune& T = FWbTune::Get();
+	if (AppliedRevision == 0) { AppliedRevision = T.Revision; }
+	else if (T.Revision != AppliedRevision) { AppliedRevision = T.Revision; Apply(); }
 	const double Dist = Rig->GetView().Dist;
 	ApplyTiltShift(Dt);
 	if (FMath::Abs(Dist - LastDist) < LastDist * 0.005 && T.Revision == LastRevision) { return; }

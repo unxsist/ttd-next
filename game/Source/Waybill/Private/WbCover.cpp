@@ -9,6 +9,7 @@
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Engine/World.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "Materials/MaterialInterface.h"
 #include "Materials/MaterialParameterCollection.h"
 #include "Materials/MaterialParameterCollectionInstance.h"
 
@@ -101,7 +102,12 @@ void AWbCover::ApplyWind()
 void AWbCover::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
-	if (FWbTune::Get().Revision != TuneRevision) { ApplyWind(); }
+	if (FWbTune::Get().Revision != TuneRevision)
+	{
+		ApplyWind();
+		ApplyPlantTints();
+		for (int32 i = 0; i < TunedMids.Num(); ++i) { if (TunedMids[i]) { ApplyTuned(TunedMids[i], TunedPrefixes[i]); } }
+	}
 	// the Low preset drops the small plants first (grass, flowers, ferns, reeds, lilies); trees and bushes stay
 	const int32 Preset = Game ? Game->Settings().Preset : 2;
 	if (LastPreset >= 0 && (Preset == 0) != (LastPreset == 0) && W > 0) { RebuildAll(); }
@@ -125,26 +131,73 @@ float AWbCover::WoodAt(const UWbGame* InGame, int32 Px, int32 Py)
 	return Sum * 0.25f;
 }
 
-UMaterialInterface* AWbCover::LandMaterial(UObject* Outer, UMaterialInterface* Base)
+void AWbCover::OverridePlantMaterials(UInstancedStaticMeshComponent* Comp)
+{
+	const int32 N = Comp->GetNumMaterials();
+	for (int32 i = 0; i < N; ++i)
+	{
+		UMaterialInterface* M = Comp->GetMaterial(i);
+		if (!M || !M->GetName().StartsWith(TEXT("MI_fo2_"))) { continue; }
+		TObjectPtr<UMaterialInstanceDynamic>& Mid = PlantMids.FindOrAdd(M);
+		if (!Mid)
+		{
+			Mid = UMaterialInstanceDynamic::Create(M, this);
+			FLinearColor Tint;
+			if (M->GetVectorParameterValue(FHashedMaterialParameterInfo(TEXT("Tint")), Tint)) { BaseTints.Add(M, Tint); }
+			ApplyPlantTint(M, Mid);
+		}
+		Comp->SetMaterial(i, Mid);
+	}
+}
+
+void AWbCover::ApplyPlantTint(UMaterialInterface* Src, UMaterialInstanceDynamic* Mid)
+{
+	const FWbTune& T = FWbTune::Get();
+	const FString Slot = Src->GetName().RightChop(3);                 // fo2_leaf_oak
+	const bool bTree = Slot.StartsWith(TEXT("fo2_leaf")) || Slot.StartsWith(TEXT("fo2_needle"));
+	const bool bLow = Slot == TEXT("fo2_grass") || Slot == TEXT("fo2_fern") || Slot == TEXT("fo2_reed") || Slot == TEXT("fo2_lily");
+	if (const FLinearColor* Base = BaseTints.Find(Src))
+	{
+		const FLinearColor G = bTree ? T.C(TEXT("plant.grade"), FLinearColor::White) : bLow ? T.C(TEXT("plant.grade_grass"), FLinearColor::White) : FLinearColor::White;
+		Mid->SetVectorParameterValue(TEXT("Tint"), FLinearColor(Base->R * G.R, Base->G * G.G, Base->B * G.B, 1.0f));
+	}
+	ApplyTuned(Mid, FString(TEXT("plant.")) + Slot + TEXT("."));
+}
+
+void AWbCover::ApplyPlantTints()
+{
+	for (const auto& P : PlantMids) { if (P.Key && P.Value) { ApplyPlantTint(P.Key, P.Value); } }
+}
+
+UMaterialInterface* AWbCover::Tuned(UMaterialInterface* Base, const FString& Prefix)
 {
 	if (!Base) { return nullptr; }
+	UMaterialInstanceDynamic* Mid = UMaterialInstanceDynamic::Create(Base, this);
+	TunedMids.Add(Mid);
+	TunedPrefixes.Add(Prefix);
+	ApplyTuned(Mid, Prefix);
+	return Mid;
+}
+
+void AWbCover::ApplyTuned(UMaterialInstanceDynamic* Mid, const FString& Prefix)
+{
 	const FWbTune& T = FWbTune::Get();
-	static const TCHAR* Vectors[] = { TEXT("GrassTint"), TEXT("LongTint"), TEXT("PatchA"), TEXT("PatchB"), TEXT("WoodTint"), TEXT("ShoreTint"), TEXT("BankTint"), TEXT("SlopeTint") };
-	static const TCHAR* Scalars[] = { TEXT("Detail"), TEXT("Sheen"), TEXT("LongLo"), TEXT("LongHi"), TEXT("WoodAmount"), TEXT("ShoreLo"), TEXT("ShoreHi"), TEXT("ShoreRag"),
-		TEXT("TileTone"), TEXT("GrassMetres"), TEXT("BankAmount") };
-	UMaterialInstanceDynamic* Mid = nullptr;
-	auto Get = [&]() { if (!Mid) { Mid = UMaterialInstanceDynamic::Create(Base, Outer); } return Mid; };
-	for (const TCHAR* V : Vectors)
+	TArray<FMaterialParameterInfo> Infos;
+	TArray<FGuid> Ids;
+	Mid->GetAllVectorParameterInfo(Infos, Ids);
+	for (const FMaterialParameterInfo& I : Infos)
 	{
-		const FString Key = FString(TEXT("land.mat.")) + V;
-		if (T.Has(*Key)) { Get()->SetVectorParameterValue(V, T.C(*Key, FLinearColor::White)); }
+		const FString Key = Prefix + I.Name.ToString();
+		if (T.Has(*Key)) { Mid->SetVectorParameterValue(I.Name, T.C(*Key, FLinearColor::White)); }
 	}
-	for (const TCHAR* S : Scalars)
+	Infos.Reset();
+	Ids.Reset();
+	Mid->GetAllScalarParameterInfo(Infos, Ids);
+	for (const FMaterialParameterInfo& I : Infos)
 	{
-		const FString Key = FString(TEXT("land.mat.")) + S;
-		if (T.Has(*Key)) { Get()->SetScalarParameterValue(S, T.F(*Key, 0.0f)); }
+		const FString Key = Prefix + I.Name.ToString();
+		if (T.Has(*Key)) { Mid->SetScalarParameterValue(I.Name, T.F(*Key, 0.0f)); }
 	}
-	return Mid ? static_cast<UMaterialInterface*>(Mid) : Base;
 }
 
 void AWbCover::RebuildAll()
@@ -400,6 +453,7 @@ void AWbCover::RebuildBlock(int32 Bx, int32 By)
 			Comp = NewObject<UInstancedStaticMeshComponent>(this);
 			Comp->SetupAttachment(RootComponent);
 			Comp->SetStaticMesh(Assets.Mesh(Name));
+			OverridePlantMaterials(Comp);
 			Comp->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 			Comp->SetCastShadow(CastsShadow(M));
 			Comp->NumCustomDataFloats = 1;

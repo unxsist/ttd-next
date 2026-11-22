@@ -17,6 +17,7 @@
 
 class AWbLand;
 class UInstancedStaticMeshComponent;
+class UMaterialInstanceDynamic;
 class UMaterialInterface;
 class UMaterialParameterCollection;
 class UWbGame;
@@ -39,8 +40,9 @@ public:
 
 	/** How wooded the ground at grid point (Px, Py) is, 0..1 (the four tiles round it), for the land's wood floor. */
 	static float WoodAt(const UWbGame* Game, int32 Px, int32 Py);
-	/** The land material with the land.mat.* overrides of tune.txt (a dynamic instance), or the material itself. */
-	static UMaterialInterface* LandMaterial(UObject* Outer, UMaterialInterface* Base);
+	/** look-c: a dynamic instance of Base whose parameters tune.txt sets live, <Prefix><Parameter> = value (land.mat.GrassTint,
+	 *  water.mat.Deep, ...): every scalar and vector parameter of the material can be set this way; null stays null. */
+	UMaterialInterface* Tuned(UMaterialInterface* Base, const FString& Prefix);
 
 	static constexpr int32 Block = 32;
 
@@ -49,6 +51,18 @@ private:
 	UPROPERTY(Transient) TObjectPtr<AWbLand> Land;
 	UPROPERTY(Transient) TArray<TObjectPtr<UInstancedStaticMeshComponent>> Comps;   // per block and mesh
 	UPROPERTY(Transient) TObjectPtr<UMaterialParameterCollection> Wind;
+	/** look-c: the plants' materials as dynamic instances, one per material (MI_fo2_*), so tune.txt colours them live:
+	 *  plant.<slot>.<Param> sets a parameter of that slot (for example plant.fo2_leaf_oak.Tint), plant.grade multiplies
+	 *  the Tint of every leaf and needle, plant.grade_grass of the grass, ferns, reeds and lilies. */
+	UPROPERTY(Transient) TMap<TObjectPtr<UMaterialInterface>, TObjectPtr<UMaterialInstanceDynamic>> PlantMids;
+	TMap<TObjectPtr<UMaterialInterface>, FLinearColor> BaseTints;
+	void OverridePlantMaterials(UInstancedStaticMeshComponent* Comp);
+	void ApplyPlantTint(UMaterialInterface* Src, UMaterialInstanceDynamic* Mid);
+	void ApplyPlantTints();
+	/** The materials made by Tuned and their key prefixes. */
+	UPROPERTY(Transient) TArray<TObjectPtr<UMaterialInstanceDynamic>> TunedMids;
+	TArray<FString> TunedPrefixes;
+	static void ApplyTuned(UMaterialInstanceDynamic* Mid, const FString& Prefix);
 	int32 W = 0, H = 0, BlocksX = 0, BlocksY = 0;
 	uint32 TuneRevision = 0;
 	int32 LastPreset = -1;

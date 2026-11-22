@@ -193,6 +193,9 @@ def build_water(mpc):
     g.out(n, "", MP.MP_NORMAL)
     g.out(n, "Base", MP.MP_BASE_COLOR)
     g.out(n, "Rough", MP.MP_ROUGHNESS)
+    # look-c: part metal, so the water is mostly a mirror of the sky, the far bank's trees, the bridge and the trains
+    # (a plain dielectric reflects 3 % from the game camera's angle: the lit water body drowned every reflection)
+    g.out(g.scalar("Metallic", 0.0), "", MP.MP_METALLIC)
     return g.finish()
 
 

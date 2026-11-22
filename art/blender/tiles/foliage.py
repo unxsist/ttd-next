@@ -290,7 +290,7 @@ KINDS = {
     # volume the clumps keep away from (the gaps one looks into).
     "oak":      dict(H=10.5, th=0.26, tr=0.052, cc=0.60, cr=(0.52, 0.49, 0.30), rc=(0.16, 0.24), leaf=0.34, shape="broad", slot="fo2_leaf_oak", bark="fo2_bark", n=14, space=0.64, core=0.5),
     "lime":     dict(H=12.0, th=0.20, tr=0.036, cc=0.58, cr=(0.34, 0.34, 0.44), rc=(0.14, 0.20), leaf=0.28, shape="broad", slot="fo2_leaf_lime", bark="fo2_bark", n=24, space=0.6, core=0.62),
-    "birch":    dict(H=11.5, th=0.42, tr=0.024, cc=0.66, cr=(0.25, 0.24, 0.32), rc=(0.07, 0.11), leaf=0.21, shape="small", slot="fo2_leaf_birch", bark="fo2_bark_birch", n=17, space=1.05, core=0.75, leader=0.92),
+    "birch":    dict(H=11.5, th=0.40, tr=0.024, cc=0.64, cr=(0.25, 0.24, 0.36), rc=(0.05, 0.08), leaf=0.18, shape="small", slot="fo2_leaf_birch", bark="fo2_bark_birch", n=40, space=0.9, core=0.8, leader=0.92),
     "poplar":   dict(H=15.0, th=0.12, tr=0.026, cc=0.55, cr=(0.13, 0.13, 0.44), rc=(0.07, 0.10), leaf=0.22, shape="small", slot="fo2_leaf_poplar", bark="fo2_bark", n=30),
     "hawthorn": dict(H=5.2, th=0.22, tr=0.05, cc=0.56, cr=(0.48, 0.46, 0.40), rc=(0.16, 0.24), leaf=0.20, shape="small", slot="fo2_leaf_haw", bark="fo2_bark", n=20, blossom=0.34,
                      blossom_col=(1.0, 0.98, 0.94)),
@@ -787,8 +787,8 @@ def review(only=None):
 
 
 # flora-2: the game's leaf tints (sRGB, tune.txt flora.*) for the tree review, so shapes and colours are judged as in game
-REVIEW_TINTS = {"fo2_leaf_oak": (0.25, 0.34, 0.13), "fo2_leaf_lime": (0.42, 0.50, 0.18), "fo2_leaf_birch": (0.52, 0.58, 0.23),
-                "fo2_leaf_poplar": (0.31, 0.41, 0.19), "fo2_leaf_haw": (0.26, 0.35, 0.15), "fo2_leaf_fruit": (0.37, 0.46, 0.19),
+REVIEW_TINTS = {"fo2_leaf_oak": (0.22, 0.31, 0.13), "fo2_leaf_lime": (0.38, 0.45, 0.20), "fo2_leaf_birch": (0.46, 0.52, 0.26),
+                "fo2_leaf_poplar": (0.29, 0.38, 0.19), "fo2_leaf_haw": (0.26, 0.35, 0.15), "fo2_leaf_fruit": (0.34, 0.42, 0.19),
                 "fo2_needle": (0.13, 0.21, 0.16), "fo2_needle_pine": (0.23, 0.31, 0.17), "fo2_bark_birch": (0.86, 0.84, 0.79)}
 
 

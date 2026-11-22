@@ -1,8 +1,9 @@
 # flora-2 (plants, second round): the seed-1 sites as in art/unreal/look2a_shots.txt (track, bridge, two trains), Top
 # preset; stills at the first round's cameras at the closest zoom (12 tiles across: the target's camera) and the same
-# places at the normal zoom (40 tiles), the whole map; first in the build's own light, then (for judging form only, not
-# committed as light) a lower warmer sun; wind frames at the normal zoom.
-#   tools/game/run.sh flora2 art/unreal/flora2_shots.txt --res 3440x1440
+# places at the normal zoom (40 tiles), a parkland spot, the whole map; wind frames at the normal zoom. For judging form
+# in a lower, warmer sun (not committed as light) add -tune=<overlay> (sun.elevation, sun.color: the sky reads them at
+# start only).
+#   tools/game/run.sh flora2 art/unreal/flora2_shots.txt --res 3440x1440 [-tune=C:/ttd/captures/flora2-lowsun.txt]
 seed 1
 play
 speed 0
@@ -41,38 +42,35 @@ speed 1
 preset 3
 wait 60
 cam 47 21 -60 12
-waitsec 4
-jshot b_close
+waitsec 3
+jshot close
 cam 47 21 -60 40
 waitsec 3
-jshot b_close40
-console wb.Set sun.elevation 27
-console wb.Set sun.color 1.0 0.86 0.70
-wait 10
-cam 47 21 -60 12
-waitsec 3
-jshot l_close
-cam 47 21 -60 40
-waitsec 3
-jshot l_close40
+jshot close40
 cam 40 26 -60 12
 waitsec 3
-jshot l_meadow
+jshot meadow
 cam 40 26 -60 40
 waitsec 3
-jshot l_meadow40
+jshot meadow40
 cam 52 32 -60 12
 waitsec 3
-jshot l_wood
+jshot wood
 cam 50 30 -45 40
 waitsec 3
-jshot l_wood40
+jshot wood40
 cam 51 17.5 -60 12
 waitsec 3
-jshot l_shore
+jshot shore
+cam 33 27 -60 12
+waitsec 3
+jshot park
+cam 33 27 -60 40
+waitsec 3
+jshot park40
 cam 64 64 -45 128
-waitsec 4
-jshot l_wide
+waitsec 3
+jshot wide
 cam 47 21 -60 40
 waitsec 3
 jshot w_0

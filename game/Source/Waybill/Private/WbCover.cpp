@@ -101,7 +101,7 @@ namespace
 
 double AWbCover::FlowerAt(double X, double Y)
 {
-	return Smooth(0.52, 0.76, VNoise(X / 3.3 + 7.0, Y / 3.3, 37u) * 0.75 + VNoise(X / 1.3 + 2.0, Y / 1.3, 41u) * 0.25);
+	return Smooth(0.47, 0.72, VNoise(X / 3.3 + 7.0, Y / 3.3, 37u) * 0.75 + VNoise(X / 1.3 + 2.0, Y / 1.3, 41u) * 0.25);
 }
 
 double AWbCover::LongAt(double X, double Y)
@@ -229,6 +229,11 @@ void AWbCover::ApplyFlora()
 		const FString Hue = Key + TEXT(".hue"), Transmit = Key + TEXT(".transmit");
 		if (T.Has(*Hue)) { Mid->SetScalarParameterValue(TEXT("InstanceHue"), T.F(*Hue, 1.0f)); }
 		if (T.Has(*Transmit)) { Mid->SetScalarParameterValue(TEXT("TransmitAmount"), T.F(*Transmit, 0.8f)); }
+		// how much more the woody plants move when seen from further away (the material's FarSway; grass keeps its own)
+		if (T.Has(TEXT("tree.far_sway")) && !Key.Contains(TEXT("grass")) && !Key.Contains(TEXT("flower")))
+		{
+			Mid->SetScalarParameterValue(TEXT("FarSway"), T.F(TEXT("tree.far_sway"), 1.5f));
+		}
 	}
 }
 
@@ -340,17 +345,18 @@ void AWbCover::RebuildBlock(int32 Bx, int32 By)
 						Add(M, Mx, My, Rand01(Hash(R + 4)) * 2.0 * PI, 0.8 + 0.45 * Rand01(Hash(R + 5)), false, R, Land->GroundLevel(Mx, My) * Lu);
 					}
 				}
+				// lilies in groups in sheltered water by the bank (a tile with land on a side or a corner), not over open water
 				const double Lilyish = VNoise(X / 3.1 + 11.0, Y / 3.1, 61u);
-				bool bNear = Banks > 0;
-				for (int32 Dy = -2; Dy <= 2 && !bNear; ++Dy) { for (int32 Dx = -2; Dx <= 2; ++Dx) { if (!Wet(TileAt(X + Dx, Y + Dy))) { bNear = true; break; } } }
+				const bool bNear = Banks > 0 || LandAround > 0;
 				if (bNear)
 				{
-					const double PLily = (Lilyish > 0.58 ? 0.95 : 0.1) * Shore;
-					const int32 NLily = Rand01(Hash(Seed + 7u)) < PLily ? (Lilyish > 0.58 ? 1 + int32(Hash(Seed + 8u) % 3) : 1) : 0;
+					const bool bBay = Lilyish > 0.62;
+					const double PLily = (bBay ? 0.85 : 0.05) * Shore;
+					const int32 NLily = Rand01(Hash(Seed + 7u)) < PLily ? (bBay ? 1 + int32(Hash(Seed + 8u) % 2) : 1) : 0;
 					for (int32 k = 0; k < NLily; ++k)
 					{
 						const uint32 R = Hash(Seed + 9u + 13u * k);
-						Add(MLily + (k == 0 && Lilyish > 0.58 ? 1 : (R & 1)), X + 0.15 + 0.7 * Rand01(R), Y + 0.15 + 0.7 * Rand01(Hash(R + 1)), Rand01(Hash(R + 2)) * 2.0 * PI,
+						Add(MLily + (k == 0 && bBay ? 1 : (R & 1)), X + 0.15 + 0.7 * Rand01(R), Y + 0.15 + 0.7 * Rand01(Hash(R + 1)), Rand01(Hash(R + 2)) * 2.0 * PI,
 							0.8 + 0.5 * Rand01(Hash(R + 3)), false, R, AWbLand::WaterLevel() * Lu + 1.0);
 					}
 				}

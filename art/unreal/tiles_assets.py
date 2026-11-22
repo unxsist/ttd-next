@@ -215,14 +215,16 @@ LAND_CODE = (
     # soft patches of greens from far away; ragged edges
     " float big = F.n(m / 85.0) * 0.55 + F.n(m / 29.0 + 17.3) * 0.3 + F.n(m / 9.0 + 4.1) * 0.15;"
     " float rag = F.n(m / 3.1 + 9.9) * 0.7 + F.n(m / 0.9 + 3.3) * 0.3;"
-    " float rag2 = F.n(m / 2.3 + 21.7) * 0.6 + F.n(m / 0.7 + 8.1) * 0.4;"
+    " float rag2 = F.n(m / 8.0 + 21.7) * 0.45 + F.n(m / 2.3 + 5.1) * 0.35 + F.n(m / 0.7 + 8.1) * 0.2;"
+    " float ragL = F.n(m / 11.0 + 31.3) * 0.5 + F.n(m / 4.3 + 7.7) * 0.3 + F.n(m / 1.3 + 2.2) * 0.2;"
     # the wood floor: the game writes the wood's density into the blue of the land's vertex colour (0.3 + 0.7 x density)
     " float wood = saturate((VC.b - 0.3) / 0.7);"
     " wood = smoothstep(0.3, 0.75, wood + (rag - 0.5) * 0.55);"
     # flora-2: where the long grass and the flower drifts are comes from the game (WbCover.cpp, AWbCover::GroundCode):
     # red = flower drift, green = long grass, per tile corner, so the drifts seen from far and the plants seen close are
-    # in the same places; the material rags their edges
-    " float longg = smoothstep(LongLo, LongHi, VC.g + (rag - 0.5) * 0.35) * (1.0 - wood);"
+    # in the same places; the material rags their edges at three scales (the fields are per tile corner: without a
+    # strong rag their contours showed as tile-shaped diamonds from far away)
+    " float longg = smoothstep(LongLo, LongHi, VC.g + (ragL - 0.5) * LongRag) * (1.0 - wood);"
     " float fl = smoothstep(FlowerLo, FlowerHi, VC.r + (rag2 - 0.5) * FlowerRag) * (1.0 - wood);"
     # the meadow in two scales and turns, the long grass
     " float2 a = m / GrassMetres; float2 b = float2(a.x * 0.809 - a.y * 0.588, a.x * 0.588 + a.y * 0.809) * 0.43;"
@@ -232,7 +234,7 @@ LAND_CODE = (
     # flora-2: the meadow's structure that reads at the normal zoom: tussocks, clumps and swathes (a 24 m texture)
     " float2 ma = m / MacroMetres; float2 mb = float2(ma.x * 0.906 + ma.y * 0.423, -ma.x * 0.423 + ma.y * 0.906) * 0.61 + 0.37;"
     " float3 mc = 0.5 * (Texture2DSample(MTex, MTexSampler, ma).rgb + Texture2DSample(MTex, MTexSampler, mb).rgb) * MInv.rgb;"
-    " g *= lerp(1.0, mc, MacroAmount * (1.0 + 0.5 * longg));"
+    " g *= max(lerp(1.0, mc, MacroAmount * (1.0 + 0.4 * longg)), 0.25);"
     " g *= lerp(PatchA.rgb, PatchB.rgb, smoothstep(0.2, 0.8, big));"
     # flora-2: drifts of wildflowers (white, yellow, a little purple): a soft pale patch from far, flowers close up
     " float2 fa = m / FlowerMetres + 0.13; float2 fb = float2(fa.x * 0.643 - fa.y * 0.766, fa.x * 0.766 + fa.y * 0.643) * 0.71;"
@@ -299,10 +301,10 @@ def build_land_master(st, wind_fn=None):
         ("GrassTint", g.vector("GrassTint", (0.112, 0.152, 0.024))), ("LongTint", g.vector("LongTint", (0.138, 0.160, 0.028))),
         ("PatchA", g.vector("PatchA", (0.80, 0.94, 0.90))), ("PatchB", g.vector("PatchB", (1.10, 1.05, 0.86))),
         ("LongLo", g.scalar("LongLo", 0.22)), ("LongHi", g.scalar("LongHi", 0.62)), ("Sheen", g.scalar("Sheen", 0.34)),
-        ("MacroMetres", g.scalar("MacroMetres", 24.0)), ("MacroAmount", g.scalar("MacroAmount", 1.0)),
-        ("FlowerMetres", g.scalar("FlowerMetres", 7.0)), ("FlowerAmount", g.scalar("FlowerAmount", 0.85)),
-        ("FlowerLo", g.scalar("FlowerLo", 0.2)), ("FlowerHi", g.scalar("FlowerHi", 0.6)), ("FlowerRag", g.scalar("FlowerRag", 0.7)),
-        ("FlowerTint", g.vector("FlowerTint", (0.17, 0.18, 0.04))),
+        ("MacroMetres", g.scalar("MacroMetres", 24.0)), ("MacroAmount", g.scalar("MacroAmount", 1.9)), ("LongRag", g.scalar("LongRag", 0.9)),
+        ("FlowerMetres", g.scalar("FlowerMetres", 7.0)), ("FlowerAmount", g.scalar("FlowerAmount", 0.9)),
+        ("FlowerLo", g.scalar("FlowerLo", 0.2)), ("FlowerHi", g.scalar("FlowerHi", 0.55)), ("FlowerRag", g.scalar("FlowerRag", 0.9)),
+        ("FlowerTint", g.vector("FlowerTint", (0.25, 0.25, 0.085))),
         ("WoodTint", g.vector("WoodTint", (0.062, 0.090, 0.022))), ("WoodAmount", g.scalar("WoodAmount", 0.8)),
         ("BankTint", g.vector("BankTint", (0.13, 0.165, 0.052))), ("SlopeTint", g.vector("SlopeTint", (1.0, 0.96, 0.88))),
         ("ShoreTint", g.vector("ShoreTint", (0.34, 0.30, 0.22))), ("ShoreRag", g.scalar("ShoreRag", 110.0)),
@@ -340,6 +342,9 @@ FOLIAGE_WPO = (
     " float lp = UV1.x * 6.2832;"
     " float3 fd = float3(sin(lp * 3.1), cos(lp * 2.3), 0.6 * sin(lp * 5.7));"
     " o += fd * Flutter * WW.z * UV1.y * (0.3 + s) * sin(Tm * FlutterHz * (0.8 + 0.45 * UV1.x) + lp);"
+    # flora-2: the motion grows with the camera's distance (gentle close up, seen at the normal zoom where a metre is
+    # five pixels), then fades out far away as before
+    " o.xy *= 1.0 + FarSway * smoothstep(FarNear, FarFar, cd);"
     " o *= 1.0 - smoothstep(Cov.z, Cov.w, cd);"
     " float k = Shrink > 0.5 ? smoothstep(Cov.x, Cov.y, cd) : 0.0;"
     " o.z -= (h * 100.0 * Scale + 25.0) * k;"
@@ -387,7 +392,9 @@ def build_foliage_master(st, wind_fn, mpc):
                                  ("WW", g.mpc(mpc, "WindWave")), ("Cov", g.mpc(mpc, "Cover")),
                                  ("BendScale", g.scalar("BendScale", 0.45)), ("BendPow", g.scalar("BendPow", 2.0)),
                                  ("Flutter", g.scalar("Flutter", 4.0)), ("FlutterHz", g.scalar("FlutterHz", 7.0)),
-                                 ("Shrink", g.scalar("Shrink", 0.0)), ("Scale", g.scalar("ShrinkScale", 1.2))], description="Wind")
+                                 ("Shrink", g.scalar("Shrink", 0.0)), ("Scale", g.scalar("ShrinkScale", 1.2)),
+                                 ("FarSway", g.scalar("FarSway", 1.5)), ("FarNear", g.scalar("FarNear", 70000.0)), ("FarFar", g.scalar("FarFar", 220000.0))],
+                   description="Wind")
     MEL.connect_material_property(wpo, "", MP.MP_WORLD_POSITION_OFFSET)
     m.set_editor_property("max_world_position_offset_displacement", 320.0)      # flora-2: crowns sway up to ~1.5 m in gusts
     m.set_editor_property("used_with_nanite", True)
@@ -404,20 +411,20 @@ def build_foliage_master(st, wind_fn, mpc):
 # their branches); kinds differ by their height (the bend grows with its square) and their flutter.
 WOOD_BEND = 1.0
 FO2 = {
-    "fo2_leaf_oak": dict(tint=(0.25, 0.34, 0.13), tex=("tex_leaves", 3.0, 0.5), bend=WOOD_BEND, flutter=5.0),
-    "fo2_leaf_lime": dict(tint=(0.42, 0.50, 0.18), tex=("tex_leaves", 3.0, 0.5), bend=WOOD_BEND, flutter=5.0),
-    "fo2_leaf_birch": dict(tint=(0.52, 0.58, 0.23), tex=("tex_leaves", 2.5, 0.45), bend=WOOD_BEND, flutter=7.0),
-    "fo2_leaf_poplar": dict(tint=(0.31, 0.41, 0.19), tex=("tex_leaves", 2.5, 0.45), bend=WOOD_BEND, flutter=7.0),
-    "fo2_leaf_haw": dict(tint=(0.26, 0.35, 0.15), tex=("tex_leaves", 2.5, 0.45), bend=WOOD_BEND, flutter=4.0),
-    "fo2_leaf_fruit": dict(tint=(0.37, 0.46, 0.19), tex=("tex_leaves", 2.5, 0.45), bend=WOOD_BEND, flutter=4.0),
+    "fo2_leaf_oak": dict(tint=(0.22, 0.31, 0.13), tex=("tex_leaves", 3.0, 0.5), bend=WOOD_BEND, flutter=5.0, hue=0.6),
+    "fo2_leaf_lime": dict(tint=(0.38, 0.45, 0.20), tex=("tex_leaves", 3.0, 0.5), bend=WOOD_BEND, flutter=5.0, hue=0.6),
+    "fo2_leaf_birch": dict(tint=(0.46, 0.52, 0.26), tex=("tex_leaves", 2.5, 0.45), bend=WOOD_BEND, flutter=7.0, hue=0.6),
+    "fo2_leaf_poplar": dict(tint=(0.29, 0.38, 0.19), tex=("tex_leaves", 2.5, 0.45), bend=WOOD_BEND, flutter=7.0, hue=0.6),
+    "fo2_leaf_haw": dict(tint=(0.26, 0.35, 0.15), tex=("tex_leaves", 2.5, 0.45), bend=WOOD_BEND, flutter=4.0, hue=0.6),
+    "fo2_leaf_fruit": dict(tint=(0.34, 0.42, 0.19), tex=("tex_leaves", 2.5, 0.45), bend=WOOD_BEND, flutter=4.0, hue=0.6),
     "fo2_needle": dict(tint=(0.13, 0.21, 0.16), tex=("tex_needles", 2.0, 0.6), bend=WOOD_BEND, flutter=2.0, transmit=0.4),
     "fo2_needle_pine": dict(tint=(0.23, 0.31, 0.17), tex=("tex_needles", 2.0, 0.6), bend=WOOD_BEND, flutter=2.0, transmit=0.4),
     "fo2_blossom": dict(tint=(0.97, 0.94, 0.93), bend=WOOD_BEND, flutter=4.0, transmit=0.6, hue=0.2),
     "fo2_bark": dict(tint=(0.36, 0.30, 0.24), bend=WOOD_BEND, flutter=0.0, transmit=0.0, hue=0.2),
     "fo2_bark_birch": dict(tint=(0.86, 0.84, 0.79), bend=WOOD_BEND, flutter=0.0, transmit=0.0, hue=0.0),
     "fo2_bark_pine": dict(tint=(0.50, 0.36, 0.27), bend=WOOD_BEND, flutter=0.0, transmit=0.0, hue=0.2),
-    "fo2_grass": dict(tint=(0.43, 0.48, 0.19), bend=70.0, flutter=3.0, hz=4.5, shrink=True, transmit=0.9),
-    "fo2_flower": dict(tint=(1.0, 1.0, 1.0), bend=70.0, flutter=3.0, hz=4.5, shrink=True, transmit=0.5, hue=0.3),
+    "fo2_grass": dict(tint=(0.43, 0.48, 0.19), bend=70.0, flutter=3.0, hz=4.5, shrink=True, transmit=0.9, far=0.5),
+    "fo2_flower": dict(tint=(1.0, 1.0, 1.0), bend=70.0, flutter=3.0, hz=4.5, shrink=True, transmit=0.5, hue=0.3, far=0.5),
     "fo2_fern": dict(tint=(0.33, 0.42, 0.15), bend=10.0, flutter=3.0, hz=3.0, transmit=0.9),
     "fo2_reed": dict(tint=(0.44, 0.52, 0.24), bend=14.0, flutter=4.0, hz=3.0, transmit=0.8),
     "fo2_lily": dict(tint=(0.24, 0.38, 0.16), bend=0.0, flutter=1.5, hz=1.0, transmit=0.3),
@@ -428,6 +435,7 @@ def foliage_instance(slot, st):
     p = FO2[slot]
     mi = instance(f"MI_{slot}", load(f"{MATS}/M_TileFoliage"))
     scalars = {"BendScale": p.get("bend", 0.45), "Flutter": p.get("flutter", 4.0), "FlutterHz": p.get("hz", 7.0), "Shrink": 1.0 if p.get("shrink") else 0.0,
+               "FarSway": p.get("far", 1.5),
                "TransmitAmount": p.get("transmit", 0.8), "InstanceHue": p.get("hue", 1.0), "TexAmount": 0.0}
     vectors = {"Tint": lin(p["tint"])}
     textures = {}

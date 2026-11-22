@@ -95,6 +95,14 @@ jshot glint_150
 cam 80 51.5 -45 12
 waitsec 2
 jshot glint_ref
+preset 2
+cam 72 51 -30 24
+waitsec 5
+jshot terminus_high
+preset 3
+cam 72 51 -30 24
+waitsec 5
+jshot terminus_top
 cam 79 53 -35 30
 fps free
 wait 30

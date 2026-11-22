@@ -172,6 +172,8 @@ expect exec_ok
 speed 4
 until stops 1 1 90
 speed 1
+open train 1
+wait 4
 xmouse ui:train_follow
 xclick
 waitsec 2
@@ -233,8 +235,9 @@ jshot p127_loop_built
 
 # Suggest signals on the loop
 tool signal
-xmouse ui:sig_suggest
-xclick
+wait 6
+xkey U
+wait 4
 xmouse tile:58.5,37
 wait 10
 jshot p128_suggest_loop

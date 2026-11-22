@@ -375,7 +375,16 @@ void FWbTools::Show(const wbg::Cmd& C, const TArray<wbg::PieceRef>& ExtraRed)
 	// Pointing at track that is already there is not a mistake: nothing is shown.
 	const bool bQuiet = !bDragging && !Preview.ok && (Preview.key == "nothing_to_build" || Preview.key == "nothing_to_remove");
 	if (bQuiet) { Game->GetRail()->ClearPreview(); bHasPreview = false; Tag.Reset(); return; }
-	Game->GetRail()->ShowPreview(Core, Core.preview_core(), Preview, ExtraRed);
+	// playtest (2026-11-22): a refused bridge showed nothing on the map (its one red tile lay under a lake's water): draw
+	// the row it would span in red, as a refused track drag is drawn
+	if (C.kind == wbg::CmdKind::BuildBridge && !Preview.ok)
+	{
+		TArray<wbg::PieceRef> Row = ExtraRed;
+		const int32 Dx = FMath::Sign(C.x1 - C.x), Dy = FMath::Sign(C.y1 - C.y), N = FMath::Max(FMath::Abs(C.x1 - C.x), FMath::Abs(C.y1 - C.y));
+		for (int32 k = 0; k <= N && k <= 64; ++k) { wbg::PieceRef P; P.x = C.x + Dx * k; P.y = C.y + Dy * k; P.piece = Dx != 0 ? 0 : 1; Row.Add(P); }
+		Game->GetRail()->ShowPreview(Core, Core.preview_core(), Preview, Row);
+	}
+	else { Game->GetRail()->ShowPreview(Core, Core.preview_core(), Preview, ExtraRed); }
 	Tag.Reset();
 	if (!Preview.ok) { return; }
 	// land adjusts (docs/rules/13-land-adjusts.md): the price says what the land costs ("12 tiles · £1,450, of which land £310")
@@ -569,8 +578,12 @@ void FWbTools::UpdateHint()
 	if (bHasPreview && Preview.ok && Preview.pieces_refused.empty() && !Preview.foundations_added.empty() && !Preview.text.empty())
 	{
 		// held only by track already there: say it in words that fit a foundation (round 2)
+		// playtest (2026-11-22): any other reason said alone read as a refusal over a white ghost ("The water's edge keeps
+		// the land from moving."): say the foundation too
+		FString Why = UTF8_TO_TCHAR(Preview.text.c_str());
+		Why.RemoveFromEnd(TEXT("."));
 		Hint = Preview.key == "track_would_move" ? FString(TEXT("Track already here keeps the land from moving: the new piece gets a foundation."))
-			: FString(UTF8_TO_TCHAR(Preview.text.c_str()));
+			: Why + TEXT(": a foundation is built there instead.");
 		return;
 	}
 	// land adjusts: say what happens to the land

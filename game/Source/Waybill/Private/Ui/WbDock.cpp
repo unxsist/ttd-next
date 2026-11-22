@@ -272,6 +272,7 @@ void FWbPanels::Route(float X, float Y, float Wd, const wbg::TrainInfo& T, const
 	// the line runs between the first and last names; with two stops the names sit beside the dots (as the mock-up)
 	const float Ly = Y + 22.0f;
 	TArray<float> Dx;
+	float Lo = 0.0f, Hi = 0.0f;     // where the train's marker may stand (between the names, with two stops)
 	if (N == 2)
 	{
 		const float W0 = D.TextW(Name(0), Fn), W1 = D.TextW(Name(1), Fn);
@@ -279,11 +280,13 @@ void FWbPanels::Route(float X, float Y, float Wd, const wbg::TrainInfo& T, const
 		D.TextBox(X + 12.0f, Ly - 9.0f, 18.0f, Name(0), Fn, D.L.Ink);
 		D.TextBox(X + Wd - 12.0f - W1, Ly - 9.0f, 18.0f, Name(1), Fn, D.L.Ink);
 		D.Fill(FWbRect(X + 18.0f + W0, Ly - 0.5f, Wd - 36.0f - W0 - W1, 1.5f), D.L.Ink3, 0.5f);
+		Lo = X + 18.0f + W0 + 24.0f; Hi = X + Wd - 18.0f - W1 - 24.0f;
 	}
 	else
 	{
 		for (int32 i = 0; i < N; ++i) { Dx.Add(X + 4.0f + (Wd - 8.0f) * i / FMath::Max(1, N - 1)); }
 		D.Fill(FWbRect(Dx[0], Ly - 0.5f, Dx.Last() - Dx[0], 1.5f), D.L.Ink3, 0.5f);
+		Lo = Dx[0] + 17.0f; Hi = Dx.Last() - 17.0f;
 		for (int32 i = 0; i < N; ++i)
 		{
 			const float A = i == 0 ? 0.0f : i == N - 1 ? 1.0f : 0.5f;
@@ -306,7 +309,7 @@ void FWbPanels::Route(float X, float Y, float Wd, const wbg::TrainInfo& T, const
 		const double Da = FVector::Dist2D(P, A), Db = FVector::Dist2D(P, B);
 		Fr = float(Da / FMath::Max(1.0, Da + Db));
 	}
-	const float Mx = FMath::Lerp(Dx[From], Dx[To], Fr);
+	const float Mx = FMath::Clamp(FMath::Lerp(Dx[From], Dx[To], Fr), Lo, FMath::Max(Lo, Hi));
 	const bool bLeft = Dx[To] < Dx[From];
 	const float Ew = 34.0f, Eh = 19.0f;
 	Pic(T.vehicles.empty() ? FName(TEXT("side_veh_tank_engine")) : FName(*(TEXT("side_") + WbPic::Vehicle(T.vehicles[0]).ToString())), FWbRect(Mx - Ew * 0.5f, Ly - Eh - 2.0f, Ew, Eh));

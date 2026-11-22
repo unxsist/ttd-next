@@ -73,8 +73,10 @@ public:
 	/** 2a: what a command costs in goods ("60 timber"; "+60 timber" given back; empty when free). There is no money. */
 	static FString CostText(const wbg::Result& R);
 
-private:
+public:
+	/** playtest 2a: also used by a plain click on the world (UWbGame::ClickWorld), so it reads the tile under the click, not last frame's. */
 	void UpdateHover();
+private:
 	bool CommandNow(wbg::Cmd& Out, TArray<wbg::PieceRef>& ExtraRed) const;
 	void Show(const wbg::Cmd& Cmd, const TArray<wbg::PieceRef>& ExtraRed);
 	void ClearShown();

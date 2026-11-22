@@ -108,7 +108,7 @@ std::vector<uint8_t> save_state(const State& s) {
   w.u32(uint32_t(s.h));
   w.u64(s.seed);
   w.u64(s.tick);
-  w.u8(s.settings.allow_90 ? 1 : 0);
+  w.u8((s.settings.allow_90 ? 1 : 0) | (s.settings.adjust_land ? 0 : 2));  // bit 1: land adjusts off
   w.u8(s.settings.stop_only_where_ordered ? 1 : 0);
   for (uint64_t v : s.rng.s) w.u64(v);
   for (int8_t h : s.heights) w.u8(uint8_t(h));
@@ -242,7 +242,11 @@ bool load_state(State& s, const uint8_t* data, size_t size) {
   n.h = int(h);
   n.seed = r.u64();
   n.tick = r.u64();
-  n.settings.allow_90 = r.u8() != 0;
+  {
+    const uint32_t b = r.u8();
+    n.settings.allow_90 = (b & 1) != 0;
+    n.settings.adjust_land = (b & 2) == 0;  // land adjusts: saves from before read as on
+  }
   n.settings.stop_only_where_ordered = r.u8() != 0;
   for (uint64_t& v : n.rng.s) v = r.u64();
   n.heights.resize(size_t(w + 1) * size_t(h + 1));

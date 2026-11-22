@@ -79,8 +79,11 @@ contract with the game is `core/include/wb/signals.h`.
   until its tail leaves it.
 - **One-way path signal:** can never be passed from behind; to trains and the route finder its back is the end of the
   track (TTD the same). **Path signal** (two-way kind): can be passed from behind; the route finder adds a penalty.
-- A train that turns round, or leaves a depot, inside a block bordered by a path signal reserves its way first, as if
-  at a path signal; until it can, it waits.
+- **Our addition:** a train whose head is in a block bordered by a path signal moves only on track it has reserved.
+  Without a reservation (after turning round, after coming in past a block signal or a path signal's back, or on
+  unsignalled track that a path signal borders) it reserves from where it stands, as if at a path signal, and waits
+  until it can. TTD lets such a train run without a reservation, which is how mixed and half-signalled layouts crash
+  there; with this rule a half-signalled layout runs safely or waits, and says why.
 - After a long wait at a path signal the train keeps waiting (OpenTTD's default, as for block signals); the hint
   system speaks up instead (below).
 - Changing the track or the signals under a reservation drops the reservations that now run over missing track or
@@ -123,21 +126,32 @@ Worked out from the state when asked (nothing saved):
 ## The helper's suggestions (our comfort)
 
 `suggest_signals(tile)` looks at the track round the tile (about 64 tiles) and recognises one layout, then suggests
-TTD players' rule of thumb with path signals only:
+TTD players' rule of thumb with path signals only. A **junction tile** is plain track whose pieces touch or cross
+(not the parallel corner pair). A **junction area** is the junction tiles joined by track, with a single plain tile
+between two of them counted in (there is no room for a signal both sides could use). Its **legs** are the tracks
+leading out of it.
 
-- **Junction** (a branch, a merge, a crossing of lines): a path signal on every track leading into the junction area,
-  facing the trains entering, placed one piece outside it; none inside it; signals inside it are suggested for removal.
-  On a line used both ways (single track) a two-way exit is not possible with path signals, so the helper uses
-  path signals on both sides only where the track is double.
-- **Passing loop** on single track: a path signal at each end of the loop, facing the trains entering the single track
-  ahead (one per loop track), so a train waits in the loop until the single track is free.
-- **Terminus** (two to four platforms, one fan): a path signal on the line before the fan facing incoming trains, and
-  one at each platform's end facing out.
-- **Through station:** a path signal before the fan on each side facing in, and one at each platform end facing out.
-- **Line:** plain double track (two lines side by side, one each way): one-way path signals every 4 tiles in each
-  line's direction of travel (the direction its trains run, worked out from the junctions or stations at its ends).
-  A single line with no direction known: unusual.
-- Anything else: "This layout is unusual: signal it by hand, the handbook shows how."
+- **Junction** (a branch, a merge, a diamond crossing, a cluster of them): on every leg, a path signal on the first
+  tile within 8 tiles that can carry one, facing the trains coming in. None inside the area. A leg that leads to a
+  depot needs none (a depot is a safe place). A leg without room before a platform or another junction: unusual.
+- **Passing loop:** two junction areas of three legs each, two of which run to the other area (the loop's two tracks):
+  the junction rule at both ends. The signals on the loop tracks face the single track ahead (`LoopEntry`), the ones
+  on the single track face into the loop.
+- **Terminus and through station:** an exit path signal on the first tile past each platform end that leads on, if it
+  is plain track that can carry one, facing the trains leaving; an entry path signal on every leg of the platforms'
+  fan (the junction area within 8 tiles of the platform ends) that does not lead back to the station, facing in.
+  Without a fan, the entry goes on the second tile past the platform that can carry one. Open ends on opposite sides
+  make it a through station.
+- **Double line:** plain straight track with a parallel straight track beside it: one-way path signals every 4 tiles
+  on both, each in its direction of travel: the direction of a one-way signal already on that track, else right-hand
+  running (eastbound on the south track, northbound on the east track). This is a guess when nothing tells it.
+- Pointing at plain track up to 4 tiles from a junction area or a station gives that layout. A junction area whose legs
+  reach a platform within 8 tiles is that station's fan.
+- Anything else, including plain single track in the open (signals in the middle of single track do not help: trains
+  meet nose to nose between them): "This layout is unusual: signal it by hand, the handbook shows how."
+- Known limits: diagonal double lines are unusual; a junction right against a platform has no room for an exit
+  signal (trains still reserve from the platform, by the rule above); the helper does not judge whether a layout can
+  deadlock (single track with more trains than places to pass does, in TTD too).
 
 `PlaceSuggested{tile}` places exactly what `suggest_signals(tile)` shows as one undo step.
 

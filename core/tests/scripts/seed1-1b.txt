@@ -2,6 +2,7 @@
 # The 1b scenario on seed 1 (plan section 11; the place from `line`): two stations and the track between them, a
 # depot, an engine and three wagons bought, two orders, start; the train stops at both stations and returns; clone
 # it; send one to the depot and sell it; remove a station and see the order go; undo the builds.
+set crashes 0               # 1b's rules: two trains share this unsignalled line (1c's rules: seed1-1c.txt)
 line
 station 37 20 40 20 WE      # A: station 1 (a terminus at the west end)
 expect ok

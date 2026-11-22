@@ -107,6 +107,7 @@ Reason check_build_piece(const State& s, TileXY t, Piece p) {
   if (d.structure == Structure::Station) return has_piece(d.pieces, p) ? Reason::NothingToBuild : Reason::StationInWay;
   if (d.structure == Structure::Depot) return Reason::DepotInWay;
   if (has_piece(d.pieces, p)) return Reason::NothingToBuild;
+  if (signals_refuse_piece(s, t, p)) return Reason::SignalsInWay;  // 1c: TTD's "remove the signals first"
   if (s.is_water(t)) return Reason::OnWater;
   // world: a river or a house takes nothing; a road takes one straight piece across it (a level crossing)
   if (d.river & kRiverBit) return Reason::RiverHere;
@@ -408,6 +409,7 @@ Outcome plan_remove_track(const State& s, const RemoveTrack& c, UndoEntry* e) {
     TileData nd = d;
     nd.pieces = PieceMask(nd.pieces & ~piece_bit(pa.piece));
     o.pieces_removed.push_back(pa);
+    remove_signals_with_piece(s, pa.tile, pa.piece, e, o);  // 1c: its signals go with it
     if (d.road & kRoadSides) o.crossings_removed.push_back(pa);  // the plain road stays
     o.price.removal += kPricePieceRemove;
     add_tile_change(o, pa.tile);
@@ -832,6 +834,12 @@ Outcome plan_command(const State& s, const Command& cmd, UndoEntry* e) {
   if (auto* c = std::get_if<RemoveOrder>(&cmd)) return plan_remove_order(s, *c, e);
   if (auto* c = std::get_if<SkipOrder>(&cmd)) return plan_skip_order(s, *c, e);
   if (auto* c = std::get_if<SetOrderNonStop>(&cmd)) return plan_set_non_stop(s, *c, e);
+  // 1c: signals (signals.cpp, suggest.cpp)
+  if (auto* c = std::get_if<BuildSignal>(&cmd)) return plan_build_signal(s, *c, e);
+  if (auto* c = std::get_if<BuildSignals>(&cmd)) return plan_build_signals(s, *c, e);
+  if (auto* c = std::get_if<RemoveSignal>(&cmd)) return plan_remove_signal(s, *c, e);
+  if (auto* c = std::get_if<RemoveSignals>(&cmd)) return plan_remove_signals(s, *c, e);
+  if (auto* c = std::get_if<PlaceSuggested>(&cmd)) return plan_place_suggested(s, *c, e);
   if (std::get_if<SetSettings>(&cmd)) {
     Outcome o;
     o.ok = true;
@@ -854,7 +862,11 @@ bool is_undo_step(const Command& cmd) {
          std::holds_alternative<RemoveTunnel>(cmd) || std::holds_alternative<PlaceTrain>(cmd) ||
          std::holds_alternative<RemoveTrain>(cmd) || std::holds_alternative<BuildStation>(cmd) ||
          std::holds_alternative<RemoveStation>(cmd) || std::holds_alternative<BuildDepot>(cmd) ||
-         std::holds_alternative<RemoveDepot>(cmd);
+         std::holds_alternative<RemoveDepot>(cmd) ||
+         // 1c
+         std::holds_alternative<BuildSignal>(cmd) || std::holds_alternative<BuildSignals>(cmd) ||
+         std::holds_alternative<RemoveSignal>(cmd) || std::holds_alternative<RemoveSignals>(cmd) ||
+         std::holds_alternative<PlaceSuggested>(cmd);
 }
 
 // ---- applying (swap) ----
@@ -939,6 +951,9 @@ void apply_entry(State& s, UndoEntry& e) {
   if (e.next_tunnel) std::swap(s.next_tunnel, e.next_tunnel);
   if (e.next_train) std::swap(s.next_train, e.next_train);
   if (structures) s.rebuild_caches();
+  // 1c: signals, and the block graph after any change of track, structures or signals
+  if (!e.sigs.empty()) apply_sigs(s, e);
+  if (!e.tiles.empty() || !e.sigs.empty() || structures) s.sigc.built = false;
 }
 
 }  // namespace wb::detail

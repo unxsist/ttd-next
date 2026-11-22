@@ -103,6 +103,64 @@ struct Train {
   uint32_t travelled = 0;    // track units run (wraps), for wheels
   uint64_t route_net = 0;    // State::net_hash when it was last found lost (a lost train checks again when it changes)
                              // (saved, so a load mid-run goes on exactly as without it)
+  // ---- 1c signals (signals.cpp, reserve.cpp, crash.cpp); saved in the SIG1 block when not all default ----
+  int32_t res_at = 0, res_n = 0;  // ahead[res_at .. res_at + res_n) is reserved (a path signal's reservation)
+  uint64_t res_try = 0;           // the tick of its next reservation attempt (back-off after a failed one)
+  int32_t sig_wait = 0;           // ticks held at a signal (or in a depot it cannot leave)
+  uint8_t wait_kind = 0;          // TrainWaitKind while held
+  uint32_t wait_train = 0;        // the train it waits for (0: not known)
+  uint32_t wait_station = 0;      // wait_kind Platform: the station
+  Seg wait_seg;                   // the seg it waits to enter
+  int32_t wreck = 0;              // > 0: wrecked; ticks until it is cleared away
+  bool sig_default() const {
+    return !res_at && !res_n && !res_try && !sig_wait && !wait_kind && !wait_train && !wait_station &&
+           wait_seg == Seg{} && !wreck;
+  }
+};
+
+// ---- 1c signals: stored per piece (docs/rules/14-signals.md) ----
+struct SigData {
+  uint8_t kind = 0;  // SignalKind
+  uint8_t dirs = 0;  // bit 0: faces trains running the piece forward; bit 1: backward
+  friend bool operator==(const SigData& a, const SigData& b) { return a.kind == b.kind && a.dirs == b.dirs; }
+};
+inline uint32_t sig_key(uint32_t ti, uint8_t piece) { return ti * 8u + piece; }
+struct Crash {
+  uint32_t id = 0;
+  uint64_t tick = 0;
+  TileXY tile;
+  uint32_t a = 0, b = 0;   // the train that ran into, the train it hit
+  uint32_t town = 0;
+  uint64_t clear_tick = 0; // when both wrecks are cleared away
+};
+// Derived caches for signals (blocks.cpp): rebuilt from the saved state, never saved.
+struct SigDir {
+  uint32_t key = 0;     // ti * 16 + piece * 2 + dir (dir 1: faces trains running the piece backward)
+  uint8_t kind = 0;
+  uint32_t into = 0;    // the block it leads into
+  uint32_t outof = 0;   // the block it leads out of
+};
+struct HoldTile {
+  uint32_t ti = 0;
+  uint32_t occ[6] = {0, 0, 0, 0, 0, 0};  // the train standing on each piece (one of them)
+  uint32_t res[6] = {0, 0, 0, 0, 0, 0};  // the train that reserved each piece
+  uint8_t res_back = 0;                  // bit per piece: reserved for running it backward
+};
+struct SigCache {
+  bool built = false;                    // the block graph
+  std::vector<uint64_t> node_keys;       // sorted: ti * 16 + piece * 2 + side (side 0: the piece's from end)
+  std::vector<uint32_t> node_block;
+  uint32_t blocks = 0;
+  std::vector<uint8_t> block_pbs;        // bordered by a path signal
+  std::vector<std::vector<uint32_t>> block_exits;  // exit and combo signals leading out of the block (dirs index)
+  std::vector<SigDir> dirs;              // every signal direction, sorted by key
+  uint64_t occ_tick = ~0ull, occ_rev = ~0ull;  // occupancy built for this tick and revision
+  std::vector<HoldTile> hold;            // sorted by ti
+  std::vector<uint32_t> block_busy;      // trains standing in it plus reserved pieces in it
+  std::vector<uint32_t> block_train;     // the lowest train standing in it (0: none)
+  uint32_t gen = 1;                      // bumps whenever block_busy changes
+  std::vector<uint32_t> aspect_gen;      // per dirs entry
+  std::vector<uint8_t> aspect;
 };
 
 // Undo entries swap: applying one exchanges the stored values with the current ones, so the same entry undoes and
@@ -126,6 +184,8 @@ struct UndoEntry {
   std::vector<std::pair<uint32_t, OrderList>> orders;  // a train's whole order list (removing a station or depot)
   uint32_t next_station = 0, next_depot = 0;
   uint32_t depot_seq = 0;  // non-zero: the new value of State::depot_seq
+  // 1c: signals per piece (sig_key), swapped like tiles
+  std::vector<std::pair<uint32_t, std::optional<SigData>>> sigs;
   Outcome outcome;  // what the command did (for its description)
 };
 
@@ -149,6 +209,13 @@ struct State {
   // world: saved after the rest only when an option is on, so a map without options saves (and hashes) as before
   MapOptions opts;
   std::vector<Town> towns;        // sorted by id
+  // 1c signals: saved in a SIG1 block after the rest, only when any of it is not default (so 1b saves and hashes
+  // stay exactly as they were)
+  std::map<uint32_t, SigData> sigs;  // by sig_key
+  std::vector<Crash> crashes;        // wrecks still on the track, oldest first
+  uint32_t next_crash = 1;
+  uint8_t no_crashes = 0;            // tests and old scripts only (detail::set_crashes): trains pass through each
+                                     // other and leave depots freely, as in 1b
 
   // ---- not saved ----
   std::vector<UndoEntry> undo, redo;
@@ -165,6 +232,9 @@ struct State {
   uint64_t net_hash = 0;
   // route search statistics (not saved; for the cost test)
   uint64_t route_searches = 0, route_steps = 0, route_max_steps = 0;
+  // 1c: signal caches (blocks.cpp; derived, never saved) and a counter for the game's signal models
+  mutable SigCache sigc;
+  uint64_t sig_revision = 1;
 
   // ---- helpers ----
   int pw() const { return w + 1; }
@@ -270,6 +340,7 @@ struct Goal {
   uint8_t kind = 0;  // 0 none, 1 a station, 2 a depot, 3 any depot
   uint32_t id = 0;
   TileXY lo, hi;     // the destination's tiles' bounding box (kinds 1, 2)
+  uint32_t reserving = 0;  // 1c: searching for this train's reservation: track held by other trains costs more
 };
 Goal train_goal(const State& s, const Train& tr);
 struct RouteStart {
@@ -324,5 +395,78 @@ Outcome plan_remove_order(const State& s, const RemoveOrder& c, UndoEntry* e);
 Outcome plan_skip_order(const State& s, const SkipOrder& c, UndoEntry* e);
 Outcome plan_set_non_stop(const State& s, const SetOrderNonStop& c, UndoEntry* e);
 void apply_entry(State& s, UndoEntry& e);  // swap
+
+// ---- 1c signals (docs/rules/14-signals.md, 15-crashes.md) ----
+// signals.cpp
+Outcome plan_build_signal(const State& s, const BuildSignal& c, UndoEntry* e);
+Outcome plan_build_signals(const State& s, const BuildSignals& c, UndoEntry* e);
+Outcome plan_remove_signal(const State& s, const RemoveSignal& c, UndoEntry* e);
+Outcome plan_remove_signals(const State& s, const RemoveSignals& c, UndoEntry* e);
+Outcome plan_place_suggested(const State& s, const PlaceSuggested& c, UndoEntry* e);  // suggest.cpp
+bool pieces_conflict(Piece a, Piece b);  // touch or cross on one tile
+bool can_hold_signal_state(const State& s, TileXY tile, Piece piece);
+// A piece built or removed on a tile with signals: the signals it refuses or takes along (commands.cpp's track plans).
+bool signals_refuse_piece(const State& s, TileXY t, Piece p);
+void remove_signals_with_piece(const State& s, TileXY t, Piece p, UndoEntry* e, Outcome& o);
+void apply_sigs(State& s, UndoEntry& e);  // swap the entry's signals (apply_entry)
+uint64_t sig_net_contrib(uint32_t key, const SigData& d);
+const SigData* sig_on(const State& s, TileXY t, Piece p);
+// The signal a train meets entering seg g (facing it), or null; `kind` its kind.
+bool sig_facing(const State& s, const Seg& g, SignalKind& kind);
+// Is g the back of a one-way path signal (trains may never enter it)?
+bool sig_oneway_back(const State& s, const Seg& g);
+bool sig_twoway_path_back(const State& s, const Seg& g);
+int64_t sig_route_penalty(const State& s, const Seg& g, const Goal& goal);  // route.cpp's joint_penalty
+void drop_signal_backs(const State& s, std::vector<Seg>& opts);
+void save_signals(const State& s, std::vector<uint8_t>& out);
+bool load_signals(State& s, const uint8_t* p, size_t n, size_t& at);
+void set_crashes(Sim& sim, bool on);  // tests: off = 1b behaviour (no crashes, no depot block rule); saved
+// blocks.cpp
+void ensure_blocks(const State& s);
+void ensure_occupancy(const State& s);
+uint32_t block_of(const State& s, uint32_t ti, uint8_t piece, uint8_t side);  // ~0u: none
+uint32_t seg_block_in(const State& s, const Seg& g);   // the block the seg's far end is in (where it leads)
+bool block_busy(const State& s, uint32_t b);
+Aspect dir_aspect(const State& s, uint32_t dir_index);
+int32_t find_dir(const State& s, uint32_t ti, uint8_t piece, uint8_t dir);  // index into sigc.dirs, -1
+const HoldTile* hold_at(const State& s, uint32_t ti);
+void hold_occupy(const State& s, const Seg& g, uint32_t train);   // a train's head enters g (incremental)
+void hold_reserve(const State& s, const Seg& g, uint32_t train);
+// The train holding (standing on or reserving) g or a piece that touches or crosses it, other than `train` (0: free).
+uint32_t seg_held_by(const State& s, const Seg& g, uint32_t train, bool* reserved_only = nullptr);
+template <class F> void seg_pieces(const State& s, const Seg& g, F f);  // (ti, piece) of the pieces a seg stands on
+// reserve.cpp
+int64_t signal_gate(State& s, Train& tr);  // distance to where the signals hold it (-1: nothing holds it)
+bool depot_may_leave(State& s, Train& tr); // TTD's depot rule (leaves the train out when it may go)
+void signals_tick_end(State& s);           // crash.cpp: crashes, wrecks, and the caches for the views
+void train_reversed(Train& tr);            // reservation dropped
+void keep_reserved_ahead(Train& tr);       // cut ahead after the reserved part (instead of clearing it)
+
+template <class F> void seg_pieces(const State& s, const Seg& g, F f) {
+  if (g.worm == 1) {
+    const TileData& d = s.td({g.x, g.y});
+    Axis ax = Axis::X;
+    if (d.structure == Structure::BridgeHead) {
+      if (const Bridge* b = s.find_bridge(d.structure_id)) {
+        ax = b->axis;
+        f(s.ti(b->a), uint8_t(axis_piece(ax)));
+        f(s.ti(b->b), uint8_t(axis_piece(ax)));
+      }
+    } else if (d.structure == Structure::TunnelMouth) {
+      if (const Tunnel* t = s.find_tunnel(d.structure_id)) {
+        ax = t->axis;
+        f(s.ti(t->a), uint8_t(axis_piece(ax)));
+        f(s.ti(t->b), uint8_t(axis_piece(ax)));
+      }
+    }
+    return;
+  }
+  if (g.worm == 2) {
+    const TileData& d = s.td({g.x, g.y});
+    if (const Depot* dp = s.find_depot(d.structure_id)) f(s.ti(dp->tile), uint8_t(axis_piece(edge_axis(dp->exit))));
+    return;
+  }
+  f(s.ti({g.x, g.y}), g.piece);
+}
 
 }  // namespace wb::detail

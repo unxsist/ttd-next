@@ -329,3 +329,51 @@ are no passengers, no road vehicles, nothing ticks. No per-tick cost.
   tree in that hedge; hay tiles carry `stooks` or a `haystack`. Fields never change except when cleared:
   `changed_since` lists a cleared tile and its neighbours (whose boundaries may change with it).
 - Keep plants off field tiles. `fields_cleared` joins the preview's price like rocks.
+
+## 1c additions (signals, crashes, the helper, hints; 2026-11-22)
+
+The rules: `docs/rules/14-signals.md`, `15-crashes.md`. The header: `core/include/wb/signals.h` (in `wb.h`). Changes
+after its first publication are listed in the notes of step 1c.
+
+- **Commands** (all undo steps, `test` equals `exec`): `BuildSignal{tile, piece, kind, facing}` (place or change),
+  `BuildSignals{start, piece, end, kind, facing, every}` (the drag), `RemoveSignal{tile, piece}`,
+  `RemoveSignals{start, piece, end}`, `PlaceSuggested{tile}`. Outcome: `signals_added` (new or changed: their new kind
+  and facing), `signals_removed`, `Price::signals`. Removing track lists its signals in `signals_removed`; building
+  track that would touch a signal's piece is refused (`signals_in_way`).
+- **New reasons** (keys): `signal_not_here`, `signal_on_structure`, `no_signal`, `signals_in_way`,
+  `path_signal_one_way`, `signal_already_there`, `layout_unusual`, `nothing_to_signal`, `suggestion_in_place`,
+  `train_wrecked` (start, stop, turn or send a wreck to a depot).
+- **Saving:** a SIG1 block after the rest, only when there are signals, reservations, waits or crashes: 1b saves load
+  unchanged and maps without signals save and hash exactly as before.
+
+## For the game (1c)
+
+- **The signal tool.** On a click: `signal_click(sim, tile, fx, fy, kind, ctrl, cmd)` gives the command (a new signal
+  facing the trains for which the pointer is on their right; on an existing one the next facing; with Ctrl the next
+  kind); `test` it for the ghost and price, `exec` it on release. Hover: `signal_piece_at` and `can_hold_signal`
+  (with the reason) say whether the tile takes one. The drag: `test(BuildSignals{press, piece, pointer, kind, facing,
+  every})` on every pointer move; `signals_added` are the ghost (its count is the "count"), `exec` on release.
+  Remove tool and Ctrl+drag: `RemoveSignal` / `RemoveSignals` the same way.
+- **Drawing signals.** `present::signal_views(sim)` every frame (aspects change every tick; 0.06 ms with 200 signals
+  and 20 trains): per direction its kind, `aspect`, `two_way`, the post's place `x, y, z` (beside the track on the
+  right of the trains it faces) and `yaw_deg` (its face looks towards them). Rebuild the models when
+  `signals_revision(sim)` changes; the tiles are in `changed_since` as well.
+- **Reserved track.** While the signal tool is active or a train is selected: `reserved_pieces(sim)` (all) or
+  `train_reservation(sim, id)`: tile, piece, train, direction. A soft tint on those pieces. Every frame.
+- **Why a train waits.** `train_wait(sim, id)`: when `kind != None` show `train_wait_text` (or the language key
+  `train_wait_key(kind)` with `train`, `station`) instead of the status. `Crashed` for a wreck. `tile`/`piece` is the
+  signal (or depot) it waits at.
+- **Crashes.** `crashes(sim)`: one entry per crash while its wrecks lie on the track; a news line for each new `id`
+  (`crash_text`: "Train 3 and Train 5 crashed near Kellen."), "Show" goes to `tile`. A wrecked train keeps its
+  `train_views` (draw it with `present::wreck_poses(sim, id)` added: knocked off the rails a little, stable per
+  wreck); `train_wrecked(sim, id)`. After `kWreckTicks` (4,400, about 2.5 minutes) both trains are gone.
+- **Hints.** `hints(sim)` when the hint card is visible (say twice a second): kind, trains, `tile` (the marker),
+  `hint_text`; `id` is stable while the hint lasts. When `fix` is set, "[Show]" draws `suggest_signals(sim, fix_at)`
+  and "[Place them]" sends `PlaceSuggested{fix_at}`.
+- **The helper.** "Suggest signals": on hover over a new tile, `suggest_signals(sim, tile)` (bounded: about 64 tiles
+  round it): `layout`, `text()` (one sentence about the layout), `signals` (each with `why` and
+  `suggest_why_text`; `exists` ones are already there), `area` (outline it). `known == false`: show `text()` ("This
+  layout is unusual: signal it by hand, the handbook shows how."). A click: `exec(PlaceSuggested{tile})`, one undo step.
+- **The scripted player.** Headless lines: `signal`, `signals`, `unsignal`, `unsignals`, `suggest`, `placesuggested`,
+  `hints`, `waits`, `crashes`, `set crashes 0|1` (old scripts only), and `expect signals|crashes|wait|wrecked|hints|
+  suggest|reserved`. `core/tests/scripts/seed1-1c.txt` is the 1c scenario on seed 1.

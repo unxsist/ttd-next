@@ -19,6 +19,39 @@ namespace wb {
 
 class Sim;
 
+// ---- the numbers: one table for the whole slice (change them here; docs/rules/16 and 17 quote them) ----
+// Times are in ticks (30 a second at normal speed). Modelled pace on seed 1 (core/tests/scripts/chain-pace.txt):
+// see the notes of step 2a.
+
+// sources and works
+constexpr int32_t kCampTicksPerLog = 120;    // a camp cuts a log every 4 seconds (15 a minute)
+constexpr int32_t kCampPile = 60;            // its pile holds 60 logs (a new map starts with it full)
+constexpr int32_t kSawTicksPerTimber = 30;   // a sawmill saws a log into timber every second (60 a minute, when fed)
+constexpr int32_t kSawPile = 60;             // the timber shown in its yard
+// stations and wagons
+constexpr int kReach = 3;                    // a station reaches a works when a platform tile lies within 3 tiles of it
+constexpr int kStationWaitCap = 160;         // goods of one kind waiting at a station (more stays at the source)
+constexpr int32_t kWagonCapacity = 20;       // a log wagon's logs, an open wagon's timber
+constexpr int32_t kLoadStepTicks = 15;       // loading and unloading go in steps this far apart (half a second)
+constexpr int32_t kLoadPerStep = 5;          // each wagon moves up to this much a step
+// costs in timber (the basics are free)
+constexpr int64_t kFreeStationTiles = 8;     // a station's first eight platform tiles are free
+constexpr int64_t kCostStationTile = 5;      // timber per platform tile beyond the free ones
+constexpr int32_t kShortBridge = 4;          // bridges of up to 4 tiles head to head are open from the start
+constexpr int64_t kCostBridgeSpan = 20;      // timber per tile between a bridge's heads
+constexpr int64_t kCostTunnelTile = 40;      // timber per tunnel tile, mouths included
+constexpr int64_t kCostSignal = 5;           // timber per new signal (changing one is free)
+constexpr int64_t kCostTankEngine = 100;     // timber (free while the company has no engine)
+constexpr int64_t kCostTenderEngine = 200;   // timber
+// research deeds
+constexpr int64_t kDeedSignallingTimber = 120;   // Signalling: timber made ...
+constexpr int64_t kDeedSignallingTrains = 2;     // ... and trains under way
+constexpr int64_t kDeedEngineTimber = 400;       // A stronger engine: timber made ...
+constexpr int64_t kDeedEngineTowns = 2;          // ... and towns linked
+constexpr int64_t kDeedBridgesTimber = 900;      // Bridges and tunnels: timber made ...
+constexpr int64_t kDeedBridgesStations = 3;      // ... and stations
+constexpr int kTownLinkReach = 5;                // a town counts as linked through a station this close to its centre
+
 // ---- goods ----
 
 // Every good the game knows. Ids are stable and never reused; new goods are appended (dozens by the last age).
@@ -76,6 +109,19 @@ const WorksKindInfo& works_kind_info(WorksKind k);
 // The works the player can place now (the Works tool's tray), in kind order. Locked ones are left out.
 std::vector<WorksKind> placeable_works(const Sim& sim);
 
+// Why nothing happens at a place, for a small picture over it (2a, added). None: all is well, or busy.
+enum class Stall : uint8_t {
+  None = 0,
+  NoStation = 1,       // a source or works with no station in reach (a camp's pile fills and stays full)
+  PileFull = 2,        // a source whose pile is full though a station reaches it: no train takes the goods away
+  NoInput = 3,         // a works with nothing to work (a sawmill with no logs)
+  ReachesNothing = 4,  // a station that reaches no source or works
+  NothingFits = 5,     // a train standing at a station: goods wait here but none of its wagons takes them, or it
+                       // waits for a full load of goods that never come here
+  WaitsTurn = 6,       // a train standing at a station: goods it could take wait here, a train that came first takes them
+};
+const char* stall_key(Stall s);  // "stall_no_station", "stall_pile_full", ... ("" for None)
+
 struct WorksView {
   uint32_t id = 0;
   WorksKind kind = WorksKind::Camp;
@@ -90,6 +136,7 @@ struct WorksView {
   int64_t made = 0;        // units made since it stands (or since the map was made)
   std::vector<uint32_t> stations;  // stations that reach it, nearest first (ties: lower id)
   uint32_t sends_to = 0;   // a source: the station its goods go to (the nearest that reaches it), 0 when none
+  Stall stall = Stall::None;  // NoStation, PileFull (sources), NoInput (works)
 };
 std::vector<WorksView> works(const Sim& sim);  // by id
 bool works_view(const Sim& sim, uint32_t id, WorksView& out);
@@ -109,14 +156,13 @@ struct WorksAt {
 
 // ---- stations: reach and goods waiting ----
 
-constexpr int kReach = 3;             // a station reaches a works when a platform tile lies within 3 tiles of it
-constexpr int kStationWaitCap = 160;  // goods of one kind waiting at a station (more stays at the source)
 struct StationGoods {
   uint32_t station = 0;
   std::vector<GoodAmount> waiting;  // goods waiting to be loaded, only those above 0, in good order
   std::vector<uint32_t> reaches;    // works it reaches, by id
   std::vector<Good> gives;          // goods that come in here (a source it reaches sends them here)
   std::vector<Good> takes;          // goods it takes off trains (a works it reaches uses them)
+  Stall stall = Stall::None;        // ReachesNothing
 };
 StationGoods station_goods(const Sim& sim, uint32_t station);
 // For the station tool's ghost: the works a station on the rectangle a..b would reach (joining counts the station's
@@ -134,16 +180,17 @@ struct VehicleLoad {
   Good good = Good::Logs;
   int32_t amount = 0;
   int32_t capacity = 0;
+  uint32_t from = 0;  // the station its load was taken on at (it is never unloaded there); 0 when empty
 };
 struct TrainCargo {
   std::vector<VehicleLoad> vehicles;  // front to back, as TrainInfo::vehicles
   bool unloading = false;             // standing at a station, handing goods over now
   bool loading = false;               // standing at a station, taking goods on now
   bool waiting_full_load = false;     // standing for a full load with nothing to take yet
+  bool waiting_turn = false;          // standing while a train that came first takes the goods waiting here
+  Stall stall = Stall::None;          // NothingFits, WaitsTurn (only while standing at a station)
 };
 TrainCargo train_cargo(const Sim& sim, uint32_t train);
-constexpr int32_t kLoadStepTicks = 15;  // loading and unloading go in steps this far apart (half a second)
-constexpr int32_t kLoadPerStep = 5;     // each wagon moves up to this much a step
 
 // The full-load flag on a station order (Order::full_load): the train stays until every wagon that carries a good is
 // full. Not an undo step (as the other order commands).
@@ -167,7 +214,6 @@ enum class DeedKind : uint8_t {
   Stations = 3,       // `target` stations
 };
 const char* deed_key(DeedKind k);  // "deed_made", "deed_trains_running", "deed_towns_linked", "deed_stations"
-constexpr int kTownLinkReach = 5;
 struct DeedView {
   DeedKind kind = DeedKind::Made;
   Good good = Good::Timber;  // Made
@@ -220,14 +266,6 @@ struct SelectNode {
 // The cost of buying a vehicle now (the buy tray's chips; empty: free). The first engine is free while the company
 // has none.
 std::vector<GoodAmount> vehicle_cost(const Sim& sim, VehicleKind k);
-constexpr int64_t kFreeStationTiles = 8;   // a station's first eight platform tiles are free
-constexpr int32_t kShortBridge = 4;        // bridges of up to 4 tiles head to head are open from the start
-constexpr int64_t kCostBridgeSpan = 10;    // timber per tile between the heads
-constexpr int64_t kCostTunnelTile = 15;    // timber per tile, mouths included
-constexpr int64_t kCostSignal = 3;         // timber per new signal (changing one is free)
-constexpr int64_t kCostStationTile = 5;    // timber per platform tile beyond the free ones
-constexpr int64_t kCostTankEngine = 30;    // timber (free while the company has no engine)
-constexpr int64_t kCostTenderEngine = 60;  // timber
 
 // ---- works commands (undo steps) ----
 

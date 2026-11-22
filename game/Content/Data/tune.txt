@@ -107,6 +107,6 @@ river.depth_m = 1.6
 river.surface_m = 0.75
 river.flow = 0.06
 river.flow_rapid = 0.28
-river.foam_opacity = 0.55
+river.foam_opacity = 0.42
 town.label_lift_m = 26
 town.livery_sets = 4

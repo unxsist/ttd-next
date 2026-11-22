@@ -367,7 +367,7 @@ void AWbWorld::Init(UWbGame* InGame)
 	{
 		UMaterialInstanceDynamic* Foam = UMaterialInstanceDynamic::Create(A.GhostMaterial(), this);
 		Foam->SetVectorParameterValue(TEXT("Color"), FWbTune::Get().C(TEXT("river.foam_color"), FLinearColor(0.80f, 0.84f, 0.82f)));
-		Foam->SetScalarParameterValue(TEXT("Opacity"), FWbTune::Get().F(TEXT("river.foam_opacity"), 0.55f));
+		Foam->SetScalarParameterValue(TEXT("Opacity"), FWbTune::Get().F(TEXT("river.foam_opacity"), 0.42f));
 		FoamMat = Foam;
 	}
 	WaterMat = A.ArtMaterial(kRiverWater);
@@ -732,12 +732,13 @@ void AWbWorld::BuildChunk(int32 Cx, int32 Cy)
 					{
 						const int32 In = Rv.rapid ? (Rv.out ^ 1) : FootEdge;
 						const FVector2D From = EdgeMid[In], Along = (FVector2D(0.5, 0.5) - From) * 2.0, Side(-Along.Y, Along.X);
-						const int32 Count = Rv.rapid ? 16 : 9;
+						const int32 Count = Rv.rapid ? 22 : 10;
 						for (int32 k = 0; k < Count; ++k)
 						{
 							const uint32 R = Hash(X, Y, 1201u + k);
-							const double Lat = (Rand01(R) - 0.5) * 0.36, Wd = (0.02 + 0.035 * Rand01(R >> 4)) * (Rv.rapid ? 1.0 : 0.8);
-							const double T0 = Rv.rapid ? Rand01(R >> 8) * 0.75 : Rand01(R >> 8) * 0.15, Len = Rv.rapid ? 0.15 + 0.35 * Rand01(R >> 12) : 0.08 + 0.22 * Rand01(R >> 12);
+							// long thin streaks, pointed at both ends (white water combed out by the flow)
+							const double Lat = (Rand01(R) - 0.5) * 0.34, Wd = (0.008 + 0.016 * Rand01(R >> 4)) * (Rv.rapid ? 1.0 : 0.8);
+							const double T0 = Rv.rapid ? Rand01(R >> 8) * 0.6 : Rand01(R >> 8) * 0.12, Len = Rv.rapid ? 0.3 + 0.45 * Rand01(R >> 12) : 0.12 + 0.3 * Rand01(R >> 12);
 							const double T1 = FMath::Min(T0 + Len, 1.0);
 							const FVector2D P0 = From + Along * T0 + Side * Lat, P1 = From + Along * T1 + Side * Lat, Pm = (P0 + P1) * 0.5;
 							const FVector2D Pts[4] = { P0, Pm + Side * Wd, P1, Pm - Side * Wd };

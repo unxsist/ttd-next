@@ -1,0 +1,257 @@
+// Step 2a: the bar at the bottom centre (art/2d/ui2/look_light/ui2_light.png, the notes of step 2a-first-chain section 3).
+// One row of picture buttons without labels (track, station, depot, signals, bridge, tunnel, works, trains, land,
+// research, remove), a divider, undo and redo, pause, play, fast. A tool with kinds opens a tray of larger picture
+// tiles above its button (signal kinds and Suggest, works, raise and lower). Locked things are pale with a padlock and
+// open the research screen when clicked; hovering a button shows its name and key, nothing more. The button the
+// selected node's next deed needs breathes a soft teal glow (show, don't tell).
+#include "Ui/WbHud.h"
+#include "Ui/WbUiLang.h"
+#include "WbChain.h"
+#include "WbGame.h"
+#include "WbTools.h"
+
+namespace
+{
+	struct FBarButton
+	{
+		const TCHAR* Id;
+		const TCHAR* Picture;     // the game's own model (art-icons)
+		const TCHAR* Fallback;    // the icon set's symbol while the atlas lacks the picture
+		const TCHAR* Name;
+		const TCHAR* Key;
+	};
+
+	// The order of the mock-up.
+	const FBarButton GBar[] = {
+		{ TEXT("tool_track"), TEXT("pic_track"), TEXT("track"), TEXT("Track"), TEXT("T") },
+		{ TEXT("tool_station"), TEXT("pic_station"), TEXT("station"), TEXT("Station"), TEXT("P") },
+		{ TEXT("tool_depot"), TEXT("pic_depot"), TEXT("depot"), TEXT("Depot"), TEXT("O") },
+		{ TEXT("tool_signal"), TEXT("pic_signal"), TEXT("signals"), TEXT("Signals"), TEXT("I") },
+		{ TEXT("tool_bridge"), TEXT("pic_bridge"), TEXT("bridge"), TEXT("Bridge"), TEXT("B") },
+		{ TEXT("tool_tunnel"), TEXT("pic_tunnel"), TEXT("tunnel"), TEXT("Tunnel"), TEXT("N") },
+		{ TEXT("tool_works"), TEXT("pic_works"), TEXT("industry"), TEXT("Works"), TEXT("K") },
+		{ TEXT("trains"), TEXT("pic_trains"), TEXT("steam"), TEXT("Trains"), TEXT("L") },
+		{ TEXT("group_land"), TEXT("pic_land"), TEXT("raise_land"), TEXT("Land"), TEXT("R") },
+		{ TEXT("research_open"), TEXT("pic_research"), TEXT("diagram"), TEXT("Research"), TEXT("H") },
+		{ TEXT("tool_remove"), TEXT("pic_remove"), TEXT("close"), TEXT("Remove"), TEXT("X") },
+	};
+
+	/** 0..1, breathing slowly: the pulse on the button the next deed needs. */
+	float Breath(double Now) { return 0.35f + 0.65f * (0.5f + 0.5f * FMath::Sin(float(Now) * 2.0f * PI / 1.7f)); }
+}
+
+EWbLook FWbHud::Hit(FName Id, const FWbRect& R, bool bActive, bool bLocked)
+{
+	Ctls.Add({ Id, R, bLocked });
+	const bool bHover = R.Contains(MouseRef);
+	if (bLocked) { return EWbLook::Locked; }
+	if (bHover && Pressed == Id) { return EWbLook::Pressed; }
+	if (bActive) { return EWbLook::Active; }
+	return bHover ? EWbLook::Hover : EWbLook::Normal;
+}
+
+void FWbHud::Tip(FName Id, const FWbRect& R, const FString& Name, const FString& Key, FName LockPicture)
+{
+	if (!R.Contains(MouseRef) || Name.IsEmpty()) { return; }
+	if (HoverId != Id) { HoverId = Id; HoverSince = Now; }
+	HoverTip = FTip{ Name, Key, FString() };
+	HoverTip.Picture = LockPicture;
+	HoverRect = R;
+	bHoverTip = true;
+	bHoverAbove = true;
+}
+
+bool FWbHud::BarActive(const FString& Id) const
+{
+	FWbTools& T = Game->Tools();
+	const EWbTool Tool = T.GetTool();
+	const bool bRem = T.IsRemove();
+	if (Id == TEXT("tool_track")) { return Tool == EWbTool::Track && !bRem; }
+	if (Id == TEXT("tool_station")) { return Tool == EWbTool::Station; }
+	if (Id == TEXT("tool_depot")) { return Tool == EWbTool::Depot; }
+	if (Id == TEXT("tool_signal")) { return Tool == EWbTool::Signal; }
+	if (Id == TEXT("tool_bridge")) { return Tool == EWbTool::Bridge; }
+	if (Id == TEXT("tool_tunnel")) { return Tool == EWbTool::Tunnel; }
+	if (Id == TEXT("tool_works")) { return Tool == EWbTool::Works; }
+	if (Id == TEXT("trains")) { return Game->Panel == EWbPanel::TrainList || Tool == EWbTool::Train; }
+	if (Id == TEXT("group_land")) { return Tool == EWbTool::Raise || Tool == EWbTool::Lower; }
+	if (Id == TEXT("research_open")) { return Game->Chain().IsResearchOpen(); }
+	if (Id == TEXT("tool_remove")) { return bRem; }
+	return false;
+}
+
+void FWbHud::Bar()
+{
+	const FWbLook& L = D.L;
+	FWbChain& Ch = Game->Chain();
+	const int32 Nb = UE_ARRAY_COUNT(GBar);
+	const float Bw = L.BarBtn, Bh = L.BarBtn - 4.0f, Gap = L.BarGap, Pad = L.BarPad, Sp = L.BarSpeed;
+	const int32 Ns = 5;     // undo, redo | pause, play, fast
+	const float SpeedW = 14.0f + Ns * Sp + (Ns - 1) * 4.0f + 14.0f + 2.0f;     // two dividers
+	const float Total = Pad + Nb * Bw + (Nb - 1) * Gap + SpeedW + Pad;
+	const float Height = Bh + 2.0f * Pad;
+	const FWbRect R(FMath::RoundToFloat((W - Total) * 0.5f), FMath::RoundToFloat(H - L.BarBottom - Height), Total, Height);
+	D.Card(R);
+	Panes.Add(R);
+	BarRect = R;
+	TrayTop = R.Y;
+
+	// The pulse: the button the next deed needs (a tray tile's id pulses its bar button while the tray is shut).
+	FString PulseId = Ch.Pulse().IsNone() ? FString() : Ch.Pulse().ToString();
+	if (PulseId.StartsWith(TEXT("works_kind_"))) { PulseId = TEXT("tool_works"); }
+	if (PulseId == TEXT("tool_raise") || PulseId == TEXT("tool_lower")) { PulseId = TEXT("group_land"); }
+	if (PulseId == TEXT("tool_train")) { PulseId = TEXT("trains"); }
+	const float Bre = Breath(Now);
+
+	float X = R.X + Pad;
+	const float Y = R.Y + Pad;
+	BarButtons.Reset();
+	for (int32 i = 0; i < Nb; ++i)
+	{
+		const FBarButton& B = GBar[i];
+		const FWbRect Br(X, Y, Bw, Bh);
+		const FName Id(B.Id);
+		const FWbLock Lk = Ch.Lock(Id);
+		const bool bActive = BarActive(B.Id);
+		const EWbLook S = Hit(Id, Br, bActive, Lk.bLocked);
+		const float Pulse = !bActive && !Lk.bLocked && PulseId == B.Id ? Bre : 0.0f;
+		D.PictureButton(Br, FName(B.Picture), S, Pulse, FName(B.Fallback));
+		Tip(Id, Br, B.Name, B.Key, Lk.bLocked ? Lk.NodePicture : FName());
+		BarButtons.Add(Id, Br);
+		X += Bw + Gap;
+	}
+	X += 14.0f - Gap;
+	D.Divider(X - 7.0f, R.Y + 14.0f, R.H - 28.0f);
+	// undo and redo, then the clock
+	struct FSmall { const TCHAR* Id; const TCHAR* Icon; const TCHAR* Name; const TCHAR* Key; bool bOn; bool bEnabled; };
+	const int32 Spd = Game->GetSpeed();
+	const FSmall Sm[Ns] = {
+		{ TEXT("undo"), TEXT("undo"), TEXT("Undo"), TEXT("Ctrl+Z"), false, Game->Core().can_undo() },
+		{ TEXT("redo"), TEXT("redo"), TEXT("Redo"), TEXT("Ctrl+Y"), false, Game->Core().can_redo() },
+		{ TEXT("speed_0"), TEXT("pause"), TEXT("Pause"), TEXT("Space"), Spd == 0, true },
+		{ TEXT("speed_1"), TEXT("play"), TEXT("Normal speed"), TEXT("1"), Spd == 1, true },
+		{ TEXT("speed_4"), TEXT("fast"), TEXT("Fast"), TEXT("Tab"), Spd == 4, true },
+	};
+	const float Sy = R.Y + (R.H - Sp) * 0.5f;
+	for (int32 i = 0; i < Ns; ++i)
+	{
+		if (i == 2) { X += 14.0f - 4.0f; D.Divider(X - 7.0f, R.Y + 14.0f, R.H - 28.0f); }
+		const FWbRect Br(X, Sy, Sp, Sp);
+		const FName Id(Sm[i].Id);
+		Ctls.Add({ Id, Br, false });
+		const bool bHover = Br.Contains(MouseRef) && Sm[i].bEnabled;
+		const EWbLook S = !Sm[i].bEnabled ? EWbLook::Locked : bHover && Pressed == Id ? EWbLook::Pressed : bHover ? EWbLook::Hover : EWbLook::Normal;
+		D.Well(Br, S == EWbLook::Locked ? EWbLook::Normal : S);
+		const float Is = FMath::RoundToFloat(Sp * 0.56f);
+		const FWbCol Ink = !Sm[i].bEnabled ? L.Ink3.MulA(0.6f) : Sm[i].bOn ? L.Accent : L.Ink;
+		D.Icon(FName(Sm[i].Icon), Br.X + (Sp - Is) * 0.5f, Br.Y + (Sp - Is) * 0.5f, Is, Ink);
+		Tip(Id, Br, Sm[i].Name, Sm[i].Key);
+		X += Sp + 4.0f;
+	}
+	BarTray();
+	BarToast();
+}
+
+void FWbHud::BarTray()
+{
+	// The tray of the tool in use: larger picture tiles above its button.
+	const FWbLook& L = D.L;
+	FWbTools& T = Game->Tools();
+	FWbChain& Ch = Game->Chain();
+	const EWbTool Tool = T.GetTool();
+	struct FTile { FString Id; FName Picture; FName Fallback; FString Name; FString Key; bool bOn; FWbLock Lock; TArray<FWbChipPart> Cost; FString Number; };
+	TArray<FTile> Tiles;
+	FName Anchor;
+	if (Tool == EWbTool::Signal)
+	{
+		Anchor = TEXT("tool_signal");
+		const bool bSug = T.bSuggest;
+		const int32 K = int32(T.SignalKind);
+		struct FK { int32 Kind; const TCHAR* Pic; const TCHAR* Name; };
+		const FK Kinds[] = { { 4, TEXT("pic_sig_path"), TEXT("Path signal") }, { 5, TEXT("pic_sig_path_oneway"), TEXT("One-way path signal") }, { 0, TEXT("pic_sig_block"), TEXT("Block signal") },
+			{ 1, TEXT("pic_sig_entry"), TEXT("Entry pre-signal") }, { 2, TEXT("pic_sig_exit"), TEXT("Exit pre-signal") }, { 3, TEXT("pic_sig_combo"), TEXT("Combo pre-signal") } };
+		for (const FK& Kd : Kinds)
+		{
+			const FString Id = FString::Printf(TEXT("sig_kind_%d"), Kd.Kind);
+			Tiles.Add({ Id, FName(Kd.Pic), TEXT("signals"), Kd.Name, FString(), !bSug && K == Kd.Kind, Ch.Lock(FName(*Id)) });
+		}
+		Tiles.Add({ TEXT("sig_suggest"), TEXT("pic_suggest"), TEXT("hint"), TEXT("Suggest signals"), TEXT("U"), bSug, Ch.Lock(TEXT("sig_suggest")) });
+		FTile Every{ TEXT("sig_every"), NAME_None, TEXT("more"), TEXT("Spacing"), FString(), false, FWbLock() };
+		Every.Number = FString::FromInt(T.SignalEvery);
+		Tiles.Add(Every);
+	}
+	else if (Tool == EWbTool::Raise || Tool == EWbTool::Lower)
+	{
+		Anchor = TEXT("group_land");
+		Tiles.Add({ TEXT("tool_raise"), TEXT("pic_raise"), TEXT("raise_land"), TEXT("Raise land"), TEXT("R"), Tool == EWbTool::Raise, FWbLock() });
+		Tiles.Add({ TEXT("tool_lower"), TEXT("pic_lower"), TEXT("lower_land"), TEXT("Lower land"), TEXT("F"), Tool == EWbTool::Lower, FWbLock() });
+	}
+	else if (Tool == EWbTool::Works)
+	{
+		Anchor = TEXT("tool_works");
+		for (const FWbWorksKind& Kd : Ch.WorksKinds())
+		{
+			FWbLock Lk; Lk.bLocked = Kd.bLocked; Lk.Node = Kd.LockedBy;
+			for (const FWbNode& N : Ch.Nodes()) { if (N.Id == Kd.LockedBy) { Lk.NodePicture = N.Picture; } }
+			Tiles.Add({ FString::Printf(TEXT("works_kind_%d"), Kd.Index), Kd.Picture, TEXT("industry"), Kd.Name, FString(), Ch.GetWorksKind() == Kd.Index, Lk });
+		}
+		// the works a later node brings, shown locked so the tray visibly goes on
+		const FWbLock Brick = Ch.Lock(TEXT("good_bricks"));
+		if (Brick.bLocked) { Tiles.Add({ TEXT("research_open"), TEXT("pic_brickworks"), TEXT("industry"), TEXT("Brickworks"), FString(), false, Brick }); }
+	}
+	if (Anchor.IsNone() || Tiles.Num() == 0) { return; }
+	const FWbRect* Ab = BarButtons.Find(Anchor);
+	if (!Ab) { return; }
+	const bool bCost = false;     // no tile in this step costs anything to pick (a works costs nothing to place)
+	const float Tw = L.TileW, Th = bCost ? L.TileH : L.TileW, Pad = L.TrayGap, Gap = 6.0f;     // square tiles when nothing costs
+	const float Total = Pad + Tiles.Num() * Tw + (Tiles.Num() - 1) * Gap + Pad;
+	const float Cx = Ab->X + Ab->W * 0.5f;
+	const float X0 = FMath::Clamp(FMath::RoundToFloat(Cx - Total * 0.5f), 8.0f, W - Total - 8.0f);
+	const FWbRect R(X0, BarRect.Y - L.TrayGap - (Th + 2.0f * Pad), Total, Th + 2.0f * Pad);
+	D.Card(R, -1.0f, true);
+	Panes.Add(R);
+	TrayTop = R.Y;
+	float X = R.X + Pad;
+	for (const FTile& Tl : Tiles)
+	{
+		const FWbRect Tr(X, R.Y + Pad, Tw, Th);
+		const FName Id(*Tl.Id);
+		const EWbLook S = Hit(Id, Tr, Tl.bOn, Tl.Lock.bLocked);
+		if (!Tl.Number.IsEmpty())
+		{
+			// the drag's spacing: a number in a tile (every so many tiles), a click steps it
+			D.Well(Tr, S);
+			D.Icon(FName(TEXT("more")), Tr.X + (Tr.W - 18.0f) * 0.5f, Tr.Y + 14.0f, 18.0f, L.Ink3);
+			D.TextBox(Tr.X, Tr.Y + 26.0f, Tr.H - 34.0f, Tl.Number, L.Number(28.0f), L.Ink, Tr.W, 0.5f);
+		}
+		else
+		{
+			const float Pulse = Game->Chain().Pulse() == Id && !Tl.bOn ? Breath(Now) : 0.0f;
+			D.Tile(Tr, Tl.Picture, S, Tl.Cost, Pulse, Tl.Fallback);
+			// raise and lower are land blocks that look alike: their symbol in a corner tells them apart
+			if ((Tl.Id == TEXT("tool_raise") || Tl.Id == TEXT("tool_lower")) && FWbUiPictures::Get().Has(Tl.Picture))
+			{
+				const FWbRect Cr(Tr.R() - 30.0f, Tr.Y + 6.0f, 24.0f, 24.0f);
+				D.Fill(Cr, L.CardSolid.WithA(0.9f), 12.0f);
+				D.Stroke(Cr, L.Edge, 12.0f, 1.0f);
+				D.Icon(Tl.Fallback, Cr.X + 4.0f, Cr.Y + 4.0f, 16.0f, L.Ink);
+			}
+		}
+		Tip(Id, Tr, Tl.Name, Tl.Key, Tl.Lock.bLocked ? Tl.Lock.NodePicture : FName());
+		X += Tw + Gap;
+	}
+}
+
+void FWbHud::BarToast()
+{
+	// A short word over the bar for a moment (Undone, Saved, Sound off): the one place left for a word.
+	if (ToastLeft <= 0.0f || ToastText.IsEmpty()) { return; }
+	const FWbLook& L = D.L;
+	const FString Text = WbT(ToastText);
+	const float A = FMath::Clamp(ToastLeft / 0.3f, 0.0f, 1.0f);
+	const FWbFont Ft = L.Name(13.0f);
+	const float Tw = D.TextW(Text, Ft) + 28.0f;
+	const FWbRect R(FMath::RoundToFloat((W - Tw) * 0.5f), TrayTop - 10.0f - 30.0f, Tw, 30.0f);
+	D.Card(R, -1.0f, true, A);
+	D.TextBox(R.X, R.Y, R.H, Text, Ft, L.Ink.MulA(A), R.W, 0.5f);
+}

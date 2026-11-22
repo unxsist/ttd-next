@@ -1,0 +1,6 @@
+# fixes: the loading screen's length on a fresh start (the warm-up's log lines tell it), then a few seconds of the title
+# over the demo railway. Run packaged with -wbdemo as the first start was (the title over the demo), capped at 60 and not:
+#   tools/game/run.sh fix-warm60 tools/game/scripts/fix_warm.txt --res 3440x1440 --packaged -wbdemo -dpcvars=t.MaxFPS=60
+waitsec 4
+jshot warm_after
+quit

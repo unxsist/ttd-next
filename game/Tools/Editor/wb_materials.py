@@ -8,6 +8,9 @@ meshes draw with until (and beside) the art helper's materials under /Game/Tiles
   M_WbLit    stand-in meshes: vertex colour times Tint
   M_WbWater  calm water: one colour, smooth
   M_WbGhost  previews, the pointer's outline and markers: unlit, translucent, Color and Opacity
+  M_WbBand   fix-2a: the reserved path's band, a tint on the ballast: modulate (the scene times a colour, so the
+             ballast keeps its own light and stones), lerp(1, Color, Strength * vertex colour R); the game's ribbon
+             carries the soft edge in R (1 over the middle, 0 at the edges)
 """
 import os
 import sys
@@ -84,8 +87,19 @@ def ghost():
     return g.finish()
 
 
+def band():
+    g = Graph(WB, "M_WbBand", blend_mode=BM.BLEND_MODULATE, shading_model=SM.MSM_UNLIT)
+    col = g.vector("Color", (1.3, 1.08, 0.62))
+    k = g.scalar("Strength", 0.7)
+    vc = g.node(unreal.MaterialExpressionVertexColor)
+    c = g.custom("return lerp(float3(1, 1, 1), Color, saturate(Strength * VC));", [("Color", col), ("Strength", k), ("VC", vc, "R")], output_type=F3, description="Band")
+    g.out(c, "", MP.MP_EMISSIVE_COLOR)
+    return g.finish()
+
+
 land()
 lit()
 water()
 ghost()
+band()
 log("wb_materials: done")

@@ -9,6 +9,7 @@
 #include "Engine/Texture2D.h"
 #include "Fonts/CompositeFont.h"
 #include "Framework/Application/SlateApplication.h"
+#include "HAL/IConsoleManager.h"
 #include "Misc/Compression.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
@@ -133,6 +134,27 @@ bool FWbUiTheme::Load(FString& OutError)
 			FProbeStyle S;
 			S.Family = A[0]->AsString(); S.Weight = int32(A[1]->AsNumber()); S.Size = float(A[2]->AsNumber()); S.Spacing = float(A[3]->AsNumber());
 			ProbeStyleList.Add(S);
+		}
+	}
+	if (Root->TryGetObjectField(TEXT("look"), O))     // ui-shell: the look of step 2a
+	{
+		const TSharedPtr<FJsonObject>* Sub = nullptr;
+		if ((*O)->TryGetObjectField(TEXT("colors"), Sub)) { for (const auto& KV : (*Sub)->Values) { LookTokens.Colors.Add(FName(*KV.Key), WbJsonCol(KV.Value->AsArray())); } }
+		if ((*O)->TryGetObjectField(TEXT("px"), Sub)) { for (const auto& KV : (*Sub)->Values) { LookTokens.Px.Add(FName(*KV.Key), float(KV.Value->AsNumber())); } }
+		if ((*O)->TryGetObjectField(TEXT("shadows"), Sub))
+		{
+			for (const auto& KV : (*Sub)->Values)
+			{
+				TArray<FWbShadowLayer>& Layers = LookTokens.Shadows.Add(FName(*KV.Key));
+				for (const TSharedPtr<FJsonValue>& L : KV.Value->AsArray())
+				{
+					const TArray<TSharedPtr<FJsonValue>>& A = L->AsArray();
+					if (A.Num() < 4) { continue; }
+					FWbShadowLayer Layer;
+					Layer.X = float(A[0]->AsNumber()); Layer.Y = float(A[1]->AsNumber()); Layer.Blur = float(A[2]->AsNumber()); Layer.C = WbJsonCol(A[3]->AsArray());
+					Layers.Add(Layer);
+				}
+			}
 		}
 	}
 	if (!Themes.Contains(TEXT("dark")) || !Themes.Contains(TEXT("light")) || Lines.Num() != 14)
@@ -554,6 +576,270 @@ const TArray<uint8>* FWbUiImages::Raw(const FString& Name, int32& OutW, int32& O
 	return &E->Bgra;
 }
 
+// ------------------------------------------------------------------------------------------------ art-icons: model pictures
+// Owned by art-icons (n2-art-icons). pictures.bin, little endian:
+//   "WBPC" u32 version (1) u32 count, then per picture:
+//   u16 name length, name (ASCII), u16 W, u16 H, f32 metres (side pictures: vehicle metres across W; else 0),
+//   u32 compressed size, zlib(W*H RGBA, sRGB, straight alpha);
+//   then u32 alias count and per alias: u16 length, name, u16 length, picture (another name for the same picture).
+// Written by tools/pictures/pack.py. The masters are large (256 px square, side pictures 128 px tall); each is
+// area-filtered in premultiplied space to the exact device size it is drawn at, with a light sharpen.
+
+// wb.PicturesTest 1: every picture over the frame (bar size, tray size, dimmed, trains from side pictures), drawn by the
+// first draw list flushed each frame. A check of the whole path in the game; off by default.
+static TAutoConsoleVariable<int32> CVarWbPicturesTest(TEXT("wb.PicturesTest"), 0, TEXT("art-icons: 1 draws every interface picture over the frame (a check)."));
+
+static void WbPicturesTest(FWbDraw& D, float Scale)
+{
+	static uint64 LastFrame = 0;
+	if (CVarWbPicturesTest.GetValueOnGameThread() == 0 || LastFrame == GFrameCounter) { return; }
+	LastFrame = GFrameCounter;
+	const TArray<FName>& Names = FWbUiPictures::Get().Names();
+	const float Bar = 58.0f / 1.25f, Tray = 116.0f / 1.25f, Row = 40.0f / 1.25f;   // device 58, 116, 40 at 1440 lines
+	D.Fill(FWbRect(16, 16, 15 * (Bar + 6) + 20, 640), FWbCol::Hex(0xF4EFE4, 0.94f), 6.0f);
+	int32 i = 0;
+	for (const FName& N : Names)
+	{
+		if (N.ToString().StartsWith(TEXT("side_"))) { continue; }
+		D.Fill(FWbRect(26 + (i % 15) * (Bar + 6), 26 + (i / 15) * (Bar + 6), Bar, Bar), FWbCol::Hex(0xE9E2D3), 5.0f);
+		D.Picture(N, FWbRect(26 + (i % 15) * (Bar + 6), 26 + (i / 15) * (Bar + 6), Bar, Bar));
+		++i;
+	}
+	const float Y = 26 + 4 * (Bar + 6) + 8;
+	const TCHAR* Big[] = { TEXT("pic_sawmill"), TEXT("pic_camp"), TEXT("pic_veh_tank_engine"), TEXT("pic_brickworks"), TEXT("pic_ironworks") };
+	for (int32 k = 0; k < 5; ++k) { D.Picture(Big[k], FWbRect(26 + k * (Tray + 8), Y, Tray, Tray), FWbCol(1, 1, 1, 1), k >= 3); }
+	const TCHAR* Train[] = { TEXT("side_veh_tank_engine"), TEXT("side_veh_coach"), TEXT("side_veh_coach"), TEXT("side_veh_log_wagon_loaded"), TEXT("side_veh_open_wagon_loaded"), TEXT("side_veh_covered_van") };
+	float X = 26;
+	for (const TCHAR* T : Train) { const float W = Row * FWbDraw::PictureAspect(T); D.Picture(T, FWbRect(X, Y + Tray + 12, W, Row)); X += W; }
+	X = 26;
+	for (const TCHAR* T : Train) { const float W = 2 * Row * FWbDraw::PictureAspect(T); D.Picture(T, FWbRect(X, Y + Tray + Row + 20, W, 2 * Row)); X += W; }
+}
+
+FWbUiPictures& FWbUiPictures::Get()
+{
+	// Never destroyed: its texture must not be released after the object system has shut down.
+	static FWbUiPictures* Instance = new FWbUiPictures();
+	if (!Instance->bTried) { Instance->Load(); }
+	return *Instance;
+}
+
+bool FWbUiPictures::Load()
+{
+	bTried = true;
+	TArray<uint8> File;
+	const FString Path = FWbUiTheme::Dir() / TEXT("pictures.bin");
+	if (!FFileHelper::LoadFileToArray(File, *Path) || File.Num() < 12 || FMemory::Memcmp(File.GetData(), "WBPC", 4) != 0)
+	{
+		UE_LOG(LogWb, Warning, TEXT("LogWb: ui pictures: cannot read %s"), *Path);
+		return false;
+	}
+	uint32 Version = 0, Count = 0;
+	FMemory::Memcpy(&Version, File.GetData() + 4, 4);
+	FMemory::Memcpy(&Count, File.GetData() + 8, 4);
+	int64 At = 12;
+	auto Rd = [&](void* Dst, int64 N) { if (At + N > File.Num()) { return false; } FMemory::Memcpy(Dst, File.GetData() + At, N); At += N; return true; };
+	for (uint32 i = 0; i < Count; ++i)
+	{
+		uint16 Len = 0, W = 0, H = 0; float Metres = 0.0f; uint32 Z = 0;
+		if (!Rd(&Len, 2) || At + Len > File.Num()) { break; }
+		FString Name = FString::ConstructFromPtrSize(reinterpret_cast<const ANSICHAR*>(File.GetData() + At), Len);
+		At += Len;
+		if (!Rd(&W, 2) || !Rd(&H, 2) || !Rd(&Metres, 4) || !Rd(&Z, 4) || At + Z > File.Num() || W == 0 || H == 0) { break; }
+		FMaster M;
+		M.Name = FName(*Name); M.W = W; M.H = H; M.Metres = Metres;
+		M.Rgba.SetNumUninitialized(int32(W) * int32(H) * 4);
+		if (!FCompression::UncompressMemory(NAME_Zlib, M.Rgba.GetData(), M.Rgba.Num(), File.GetData() + At, Z))
+		{
+			UE_LOG(LogWb, Warning, TEXT("LogWb: ui pictures: pictures.bin is damaged at %s"), *Name);
+			break;
+		}
+		At += Z;
+		for (int32 p = 0; p < M.Rgba.Num(); p += 4)
+		{
+			const uint32 A = M.Rgba[p + 3];
+			for (int32 c = 0; c < 3; ++c) { M.Rgba[p + c] = uint8((uint32(M.Rgba[p + c]) * A + 127) / 255); }
+		}
+		Index.Add(M.Name, Masters.Num());
+		Order.Add(M.Name);
+		Masters.Add(MoveTemp(M));
+	}
+	uint32 NumAlias = 0;
+	if (Rd(&NumAlias, 4))
+	{
+		for (uint32 i = 0; i < NumAlias; ++i)
+		{
+			FString Pair[2];
+			bool bOk = true;
+			for (int32 k = 0; k < 2 && bOk; ++k)
+			{
+				uint16 Len = 0;
+				bOk = Rd(&Len, 2) && At + Len <= File.Num();
+				if (bOk) { Pair[k] = FString::ConstructFromPtrSize(reinterpret_cast<const ANSICHAR*>(File.GetData() + At), Len); At += Len; }
+			}
+			if (!bOk) { break; }
+			if (const int32* I = Index.Find(FName(*Pair[1]))) { Index.Add(FName(*Pair[0]), *I); }
+		}
+	}
+	bLoaded = Masters.Num() > 0;
+	UE_LOG(LogWb, Log, TEXT("LogWb: ui pictures: %d of %u loaded (format %u)"), Masters.Num(), Count, Version);
+	Reset();
+	return bLoaded;
+}
+
+void FWbUiPictures::Reset()
+{
+	Slots.Reset();
+	Pixels.SetNumZeroed(AtlasW * AtlasH * 4);
+	PenX = 1; PenY = 1; RowH = 0;
+	bDirty = true;
+}
+
+float FWbUiPictures::Aspect(FName Name) const
+{
+	const int32* I = Index.Find(Name);
+	return I ? float(Masters[*I].W) / float(Masters[*I].H) : 1.0f;
+}
+
+float FWbUiPictures::Metres(FName Name) const
+{
+	const int32* I = Index.Find(Name);
+	return I ? Masters[*I].Metres : 0.0f;
+}
+
+void FWbUiPictures::Raster(int32 Pic, int32 W, int32 H, int32 Variant, uint8* Out) const
+{
+	const FMaster& M = Masters[Pic];
+	// Area filter in premultiplied space: every destination pixel is the exact average of the master it covers.
+	TArray<float> Acc;
+	Acc.SetNumZeroed(W * H * 4);
+	const double Sx = double(M.W) / W, Sy = double(M.H) / H;
+	for (int32 y = 0; y < H; ++y)
+	{
+		const double Y0 = y * Sy, Y1 = (y + 1) * Sy;
+		for (int32 x = 0; x < W; ++x)
+		{
+			const double X0 = x * Sx, X1 = (x + 1) * Sx;
+			double Sum[4] = { 0, 0, 0, 0 };
+			for (int32 sy = int32(Y0); sy < M.H && sy < Y1; ++sy)
+			{
+				const double Wy = FMath::Min(Y1, double(sy + 1)) - FMath::Max(Y0, double(sy));
+				const uint8* Row = M.Rgba.GetData() + sy * M.W * 4;
+				for (int32 sx = int32(X0); sx < M.W && sx < X1; ++sx)
+				{
+					const double Wt = Wy * (FMath::Min(X1, double(sx + 1)) - FMath::Max(X0, double(sx)));
+					for (int32 c = 0; c < 4; ++c) { Sum[c] += Wt * Row[sx * 4 + c]; }
+				}
+			}
+			for (int32 c = 0; c < 4; ++c) { Acc[(y * W + x) * 4 + c] = float(Sum[c] / (Sx * Sy)); }
+		}
+	}
+	// A light unsharp mask when the master is much larger: small pictures keep a crisp silhouette.
+	const float K = (Sx >= 2.0 && Sy >= 2.0) ? 0.35f : 0.0f;
+	for (int32 y = 0; y < H; ++y)
+	{
+		for (int32 x = 0; x < W; ++x)
+		{
+			float P[4];
+			for (int32 c = 0; c < 4; ++c)
+			{
+				const float V = Acc[(y * W + x) * 4 + c];
+				float Blur = 0.0f, Wsum = 0.0f;
+				for (int32 dy = -1; dy <= 1; ++dy)
+				{
+					for (int32 dx = -1; dx <= 1; ++dx)
+					{
+						const int32 xx = FMath::Clamp(x + dx, 0, W - 1), yy = FMath::Clamp(y + dy, 0, H - 1);
+						const float Wt = (dx == 0 ? 2.0f : 1.0f) * (dy == 0 ? 2.0f : 1.0f);
+						Blur += Wt * Acc[(yy * W + xx) * 4 + c]; Wsum += Wt;
+					}
+				}
+				P[c] = V + K * (V - Blur / Wsum);
+			}
+			P[3] = FMath::Clamp(P[3], 0.0f, 255.0f);
+			for (int32 c = 0; c < 3; ++c) { P[c] = FMath::Clamp(P[c], 0.0f, P[3]); }
+			if (Variant == 1)
+			{
+				// Locked: grey, light and a little faded, so it reads as "not yet" on the ivory card.
+				const float L = 0.2126f * P[0] + 0.7152f * P[1] + 0.0722f * P[2];
+				const float G = L * 0.45f + P[3] * 0.50f;
+				P[0] = P[1] = P[2] = G;
+				for (int32 c = 0; c < 4; ++c) { P[c] *= 0.8f; }
+			}
+			uint8* D = Out + (y * W + x) * 4;
+			const float A = P[3];
+			const float Inv = A > 0.5f ? 255.0f / A : 0.0f;
+			D[0] = uint8(FMath::Clamp(FMath::RoundToInt(P[2] * Inv), 0, 255));
+			D[1] = uint8(FMath::Clamp(FMath::RoundToInt(P[1] * Inv), 0, 255));
+			D[2] = uint8(FMath::Clamp(FMath::RoundToInt(P[0] * Inv), 0, 255));
+			D[3] = uint8(FMath::Clamp(FMath::RoundToInt(A), 0, 255));
+		}
+	}
+}
+
+FWbUiPictures::FSlot FWbUiPictures::Request(FName Name, int32 W, int32 H, int32 Variant)
+{
+	const int32* I = Index.Find(Name);
+	if (!I || W < 2 || H < 2 || W > 1024 || H > 512) { return FSlot(); }
+	const uint64 Key = (uint64(*I) << 32) | (uint64(Variant & 0xF) << 28) | (uint64(W) << 14) | uint64(H);
+	if (const FSlot* S = Slots.Find(Key)) { return *S; }
+	if (PenX + W + 1 > AtlasW) { PenX = 1; PenY += RowH + 1; RowH = 0; }
+	if (PenY + H + 1 > AtlasH)
+	{
+		// Full (sizes changed many times, e.g. while the interface scale is dragged): start over.
+		UE_LOG(LogWb, Log, TEXT("LogWb: ui picture atlas is full; repacking"));
+		Reset();
+	}
+	TArray<uint8> Tmp;
+	Tmp.SetNumUninitialized(W * H * 4);
+	Raster(*I, W, H, Variant, Tmp.GetData());
+	for (int32 y = 0; y < H; ++y) { FMemory::Memcpy(Pixels.GetData() + ((PenY + y) * AtlasW + PenX) * 4, Tmp.GetData() + y * W * 4, W * 4); }
+	FSlot Slot;
+	Slot.W = W; Slot.H = H; Slot.bValid = true;
+	Slot.UV = FBox2f(FVector2f(float(PenX) / AtlasW, float(PenY) / AtlasH), FVector2f(float(PenX + W) / AtlasW, float(PenY + H) / AtlasH));
+	Slots.Add(Key, Slot);
+	PenX += W + 1;
+	RowH = FMath::Max(RowH, H);
+	bDirty = true;
+	return Slot;
+}
+
+void FWbUiPictures::Prewarm(float Scale, const TArray<float>& Heights)
+{
+	for (float Hr : Heights)
+	{
+		const int32 H = FMath::Max(2, FMath::RoundToInt(Hr * Scale));
+		for (int32 i = 0; i < Masters.Num(); ++i)
+		{
+			const int32 W = FMath::Max(2, FMath::RoundToInt(H * float(Masters[i].W) / float(Masters[i].H)));
+			Request(Masters[i].Name, W, H, 0);
+		}
+	}
+	Update();
+}
+
+void FWbUiPictures::Update()
+{
+	if (!bDirty || !bLoaded) { return; }
+	bDirty = false;
+	if (!Atlas.IsValid())
+	{
+		UTexture2D* T = UTexture2D::CreateTransient(AtlasW, AtlasH, PF_B8G8R8A8, TEXT("WbUiPictureAtlas"));
+		T->SRGB = true;
+		T->Filter = TF_Bilinear;
+		T->LODGroup = TEXTUREGROUP_UI;
+		T->NeverStream = true;
+		Atlas.Reset(T);
+	}
+	if (UTexture2D* T = Atlas.Get())
+	{
+		FTexture2DMipMap& Mip = T->GetPlatformData()->Mips[0];
+		void* Data = Mip.BulkData.Lock(LOCK_READ_WRITE);
+		FMemory::Memcpy(Data, Pixels.GetData(), Pixels.Num());
+		Mip.BulkData.Unlock();
+		T->UpdateResource();
+	}
+}
+
 // ------------------------------------------------------------------------------------------------ draw list
 
 void FWbDraw::Begin(float InScale, FWbUiFonts* InFonts, FWbUiIcons* InIcons, FWbUiGlyphs* InGlyphs)
@@ -619,6 +905,21 @@ void FWbDraw::Stroke(const FWbRect& R, const FWbCol& C, float Radius, float Widt
 void FWbDraw::Shadow(const FWbRect& R, const FWbShadowLayer& Layer, float Radius)
 {
 	if (!bShadows || Layer.C.A <= 0.0f) { return; }
+	if (Radius >= 0.45f * FMath::Min(R.W, R.H) && Layer.Blur > 0.0f)
+	{
+		// 2a ui-shell: a round shape (a round button, the tray's icons). The box shadow below is a blurred rectangle
+		// masked round inside, which leaves square corners round a circle; this is a stack of soft discs instead,
+		// each a little larger and fainter, summing to the layer's alpha at the middle.
+		const int32 N = FMath::Clamp(FMath::CeilToInt32(Layer.Blur * 0.75f), 3, 8);
+		const float A = 1.0f - FMath::Pow(1.0f - FMath::Min(Layer.C.A, 0.95f), 1.0f / float(N));
+		for (int32 i = 0; i < N; ++i)
+		{
+			const float E = FMath::Lerp(-0.35f * Layer.Blur, Layer.Blur, float(i) / float(N - 1));
+			const FWbRect Rr(R.X + Layer.X - E, R.Y + Layer.Y - E, R.W + 2.0f * E, R.H + 2.0f * E);
+			Fill(Rr, Layer.C.WithA(A), FMath::Max(0.0f, Radius + E));
+		}
+		return;
+	}
 	FCmd& Cmd = Add(EType::Shadow);
 	Cmd.R = R; Cmd.C = Layer.C; Cmd.P0 = Layer.X; Cmd.P1 = Layer.Y; Cmd.P2 = Layer.Blur;
 	Cmd.Radii = FVector4f(Radius, Radius, Radius, Radius);
@@ -681,6 +982,17 @@ void FWbDraw::Image(UTexture* Texture, const FWbRect& R, const FWbCol& Tint, con
 	if (!Texture || Tint.A <= 0.0f) { return; }
 	FCmd& Cmd = Add(EType::Image);
 	Cmd.R = R; Cmd.C = Tint; Cmd.UV = UV; Cmd.Texture = Texture; Cmd.Radii = Radii; Cmd.P0 = bOpaque ? 1.0f : 0.0f;
+}
+
+void FWbDraw::Picture(FName Name, const FWbRect& R, const FWbCol& Tint, bool bDimmed)
+{
+	// art-icons
+	if (Tint.A <= 0.0f || R.W <= 0.0f || R.H <= 0.0f || !FWbUiPictures::Get().Has(Name)) { return; }
+	const float Asp = FWbUiPictures::Get().Aspect(Name);
+	float W = R.W, H = R.W / Asp;
+	if (H > R.H) { H = R.H; W = R.H * Asp; }
+	FCmd& Cmd = Add(EType::Picture);
+	Cmd.R = FWbRect(R.X + 0.5f * (R.W - W), R.Y + 0.5f * (R.H - H), W, H); Cmd.C = Tint; Cmd.Name = Name; Cmd.P0 = bDimmed ? 1.0f : 0.0f;
 }
 
 void FWbDraw::Lines(const TArray<FVector2f>& Points, const FWbCol& C, float Width)
@@ -775,6 +1087,8 @@ void FWbDraw::Flush(FSlateWindowElementList& Out, int32& Layer, const FVector2f&
 		B.OutlineSettings.Width = Width;
 		B.OutlineSettings.Color = Outline ? FSlateColor(WbToLinear(Outline->MulA(Xf.Alpha))) : FSlateColor(FLinearColor::Transparent);
 	};
+	bool bPictures = false;   // art-icons: upload newly rasterised pictures after the list
+	WbPicturesTest(*this, S);  // art-icons: wb.PicturesTest
 	for (FCmd& Cmd : Cmds)
 	{
 		switch (Cmd.Type)
@@ -1004,6 +1318,26 @@ void FWbDraw::Flush(FSlateWindowElementList& Out, int32& Layer, const FVector2f&
 			FSlateDrawElement::MakeBox(Out, ++Layer, Geo(X0, Y0, X1, Y1), &ImageBrush, Cmd.P0 > 0.5f ? ESlateDrawEffect::IgnoreTextureAlpha : ESlateDrawEffect::None, FLinearColor(Cmd.C.R, Cmd.C.G, Cmd.C.B, Cmd.C.A * Xf.Alpha));
 			break;
 		}
+		case EType::Picture:
+		{
+			// art-icons: rasterised at its exact device size (Request, before the loop), drawn pixel for pixel.
+			const FVector2f A = Dev(Cmd.R.X, Cmd.R.Y), B = Dev(Cmd.R.R(), Cmd.R.B());
+			const float X0 = WbSnap(A.X), Y0 = WbSnap(A.Y);
+			const int32 Pw = FMath::Max(2, FMath::RoundToInt(B.X - A.X)), Ph = FMath::Max(2, FMath::RoundToInt(B.Y - A.Y));
+			FWbUiPictures& Pics = FWbUiPictures::Get();
+			const FWbUiPictures::FSlot Slot = Pics.Request(Cmd.Name, Pw, Ph, Cmd.P0 > 0.5f ? 1 : 0);
+			if (!Slot.bValid) { break; }
+			bPictures = true;
+			if (!Pics.Texture()) { Pics.Update(); }
+			if (!Pics.Texture()) { break; }
+			ImageBrush.DrawAs = ESlateBrushDrawType::Image;
+			ImageBrush.SetResourceObject(Pics.Texture());
+			ImageBrush.ImageSize = FVector2f(float(Pw), float(Ph));
+			ImageBrush.SetUVRegion(Slot.UV);
+			// Like Image: a picture's colours are sRGB already and pass through untouched; the tint multiplies.
+			FSlateDrawElement::MakeBox(Out, ++Layer, Geo(X0, Y0, X0 + Pw, Y0 + Ph), &ImageBrush, ESlateDrawEffect::None, FLinearColor(Cmd.C.R, Cmd.C.G, Cmd.C.B, Cmd.C.A * Xf.Alpha));
+			break;
+		}
 		case EType::Lines:
 		{
 			if (!LineSets.IsValidIndex(Cmd.Ref)) { break; }
@@ -1014,5 +1348,290 @@ void FWbDraw::Flush(FSlateWindowElementList& Out, int32& Layer, const FVector2f&
 			break;
 		}
 		}
+	}
+	if (bPictures) { FWbUiPictures::Get().Update(); }
+}
+
+// ------------------------------------------------------------------------------------------------ ui-shell: the look of step 2a
+
+void WbApplyLook(const FWbUiTheme& Theme, FWbLook& L)
+{
+	const FWbUiTheme::FLookData& T = Theme.LookData();
+	auto Col = [&](const TCHAR* Name, FWbCol& Out) { if (const FWbCol* C = T.Colors.Find(FName(Name))) { Out = *C; } };
+	auto Px = [&](const TCHAR* Name, float& Out) { if (const float* V = T.Px.Find(FName(Name))) { Out = *V; } };
+	auto Sh = [&](const TCHAR* Name, TArray<FWbShadowLayer>& Out) { if (const TArray<FWbShadowLayer>* V = T.Shadows.Find(FName(Name))) { if (V->Num() > 0) { Out = *V; } } };
+	Col(TEXT("card"), L.Card); Col(TEXT("card-solid"), L.CardSolid); Col(TEXT("edge"), L.Edge); Col(TEXT("edge-in"), L.EdgeIn);
+	Col(TEXT("well"), L.Well); Col(TEXT("well-edge"), L.WellEdge); Col(TEXT("well-hover"), L.WellHover); Col(TEXT("well-press"), L.WellPress);
+	Col(TEXT("well-active"), L.WellActive); Col(TEXT("ink"), L.Ink); Col(TEXT("ink-2"), L.Ink2); Col(TEXT("ink-3"), L.Ink3);
+	Col(TEXT("accent"), L.Accent); Col(TEXT("accent-wash"), L.AccentWash); Col(TEXT("neg"), L.Neg); Col(TEXT("locked"), L.Locked);
+	Col(TEXT("divider"), L.Divider); Col(TEXT("trough"), L.Trough); Col(TEXT("scrim"), L.Scrim);
+	Sh(TEXT("shadow"), L.Shadow); Sh(TEXT("shadow-lift"), L.ShadowLift); Sh(TEXT("shadow-tight"), L.ShadowTight); Sh(TEXT("pulse"), L.PulseGlow);
+	Px(TEXT("radius"), L.Radius); Px(TEXT("radius-well"), L.RadiusWell);
+	Px(TEXT("bar-btn"), L.BarBtn); Px(TEXT("bar-gap"), L.BarGap); Px(TEXT("bar-pad"), L.BarPad); Px(TEXT("bar-bottom"), L.BarBottom); Px(TEXT("bar-speed"), L.BarSpeed);
+	Px(TEXT("tile-w"), L.TileW); Px(TEXT("tile-h"), L.TileH); Px(TEXT("tile-pic"), L.TilePic); Px(TEXT("tray-gap"), L.TrayGap);
+	Px(TEXT("chip-h"), L.ChipH); Px(TEXT("chip-gap"), L.ChipGap); Px(TEXT("margin"), L.Margin);
+	Px(TEXT("round"), L.Round); Px(TEXT("round-gap"), L.RoundGap); Px(TEXT("round-small"), L.RoundSmall);
+	Px(TEXT("progress-h"), L.ProgressH);
+	Px(TEXT("fs-stock"), L.FsStock); Px(TEXT("fs-num"), L.FsNum); Px(TEXT("fs-name"), L.FsName); Px(TEXT("fs-title"), L.FsTitle); Px(TEXT("fs-key"), L.FsKey);
+}
+
+FString FWbDraw::Num(int64 V)
+{
+	const TCHAR Sep = WbLanguage() == TEXT("nl") ? TEXT('.') : TEXT(',');
+	const bool bNeg = V < 0;
+	FString Digits = FString::Printf(TEXT("%lld"), bNeg ? -V : V);
+	FString Out;
+	const int32 N = Digits.Len();
+	for (int32 i = 0; i < N; ++i)
+	{
+		if (i > 0 && (N - i) % 3 == 0) { Out.AppendChar(Sep); }     // "1,400" as the mock-up writes it
+		Out.AppendChar(Digits[i]);
+	}
+	return bNeg ? TEXT("-") + Out : Out;
+}
+
+void FWbDraw::Card(const FWbRect& R, float Radius, bool bLift, float Alpha)
+{
+	if (Alpha <= 0.0f || R.W <= 0.0f || R.H <= 0.0f) { return; }
+	const float Rd = Radius < 0.0f ? L.Radius : Radius;
+	for (FWbShadowLayer Layer : (bLift ? L.ShadowLift : L.Shadow)) { Layer.C = Layer.C.MulA(Alpha); Shadow(R, Layer, Rd); }
+	Fill(R, L.Card.MulA(Alpha), Rd);
+	Stroke(R, L.Edge.MulA(Alpha), Rd, 1.0f);
+	const float Px1 = 1.0f / FMath::Max(Scale, 0.01f);
+	Stroke(R.Inset(Px1), L.EdgeIn.MulA(Alpha), FMath::Max(0.0f, Rd - Px1), 1.0f);
+}
+
+void FWbDraw::Well(const FWbRect& R, EWbLook S, float Radius)
+{
+	const float Rd = Radius < 0.0f ? L.RadiusWell : Radius;
+	const float Px1 = 1.0f / FMath::Max(Scale, 0.01f);
+	const FWbCol Fc = S == EWbLook::Hover ? L.WellHover : S == EWbLook::Pressed ? L.WellPress : S == EWbLook::Active ? L.WellActive : S == EWbLook::Locked ? L.Well.MulA(0.55f) : L.Well;
+	// a small crafted tile on the card: a faint short shadow under it (the mock-up's wells), not under a pressed one
+	if (S != EWbLook::Pressed && S != EWbLook::Locked) { for (const FWbShadowLayer& Layer : L.ShadowTight) { Shadow(R, Layer.C.A > 0.0f ? FWbShadowLayer{ Layer.X, Layer.Y, Layer.Blur, Layer.C.MulA(0.7f) } : Layer, Rd); } }
+	Fill(R, Fc, Rd);
+	// slightly recessed: a soft darker line along the top inside, the edge all round
+	if (S != EWbLook::Hover) { Fill(FWbRect(R.X + Rd * 0.5f, R.Y + Px1, R.W - Rd, Px1), L.WellEdge.MulA(S == EWbLook::Pressed ? 1.4f : 0.8f)); }
+	Stroke(R, S == EWbLook::Hover ? L.WellEdge.MulA(1.5f) : S == EWbLook::Locked ? L.WellEdge.MulA(0.6f) : L.WellEdge, Rd, 1.0f);
+}
+
+void FWbDraw::PictureOr(FName Pic, FName FallbackIcon, const FWbRect& R, bool bDimmed, float Alpha)
+{
+	if (!Pic.IsNone() && FWbUiPictures::Get().Has(Pic)) { Picture(Pic, R, FWbCol(1.0f, 1.0f, 1.0f, Alpha), bDimmed); return; }
+	const FName Ic = !FallbackIcon.IsNone() ? FallbackIcon : Pic;
+	if (Ic.IsNone() || !Icons || !Icons->Has(Ic)) { return; }
+	const float S = FMath::RoundToFloat(FMath::Min(R.W, R.H) * 0.6f);
+	Icon(Ic, R.X + (R.W - S) * 0.5f, R.Y + (R.H - S) * 0.5f, S, (bDimmed ? L.Ink3 : L.Ink2).MulA(Alpha));
+}
+
+void FWbDraw::PictureButton(const FWbRect& R, FName Pic, EWbLook S, float Pulse, FName FallbackIcon)
+{
+	if (Pulse > 0.0f)
+	{
+		for (FWbShadowLayer Layer : L.PulseGlow) { Layer.C = Layer.C.MulA(Pulse); Shadow(R, Layer, L.RadiusWell); }
+		Stroke(R.Inset(-2.0f), L.Accent.MulA(0.25f + 0.55f * Pulse), L.RadiusWell + 2.0f, 1.5f, false);
+	}
+	Well(R, S);
+	const float In = FMath::Max(2.0f, FMath::RoundToFloat(R.W * 0.035f));     // the models fill their squares (art-icons)
+	PictureOr(Pic, FallbackIcon, R.Inset(In), S == EWbLook::Locked);
+	if (S == EWbLook::Locked)
+	{
+		// the picture greyed (art-icons' dimmed variant) stays readable; the padlock sits over its middle
+		if (!FWbUiPictures::Get().Has(Pic)) { Fill(R, L.Locked, L.RadiusWell); }
+		Padlock(R.X + R.W * 0.5f, R.Y + R.H * 0.55f, FMath::RoundToFloat(R.W * 0.24f));
+	}
+	if (S == EWbLook::Active) { Fill(FWbRect(R.X + 5.0f, R.B() - 3.0f, R.W - 10.0f, 3.0f), L.Accent, 1.5f); }
+}
+
+void FWbDraw::Tile(const FWbRect& R, FName Pic, EWbLook S, const TArray<FWbChipPart>& Cost, float Pulse, FName FallbackIcon)
+{
+	if (Pulse > 0.0f)
+	{
+		for (FWbShadowLayer Layer : L.PulseGlow) { Layer.C = Layer.C.MulA(Pulse); Shadow(R, Layer, L.RadiusWell); }
+		Stroke(R.Inset(-2.0f), L.Accent.MulA(0.25f + 0.55f * Pulse), L.RadiusWell + 2.0f, 1.5f, false);
+	}
+	Well(R, S);
+	const bool bCost = Cost.Num() > 0;
+	const float PicH = bCost ? FMath::Min(L.TilePic * R.H / L.TileH, R.H - 26.0f) : R.H;
+	const FWbRect Pr(R.X + 3.0f, R.Y + 3.0f, R.W - 6.0f, PicH - 5.0f);     // the pictures fill their squares (art-icons)
+	PictureOr(Pic, FallbackIcon, Pr, S == EWbLook::Locked);
+	if (bCost)
+	{
+		const float Px1 = 1.0f / FMath::Max(Scale, 0.01f);
+		Fill(FWbRect(R.X + 8.0f, R.Y + PicH, R.W - 16.0f, Px1), L.Divider);
+		const float Ch = FMath::Min(20.0f, R.B() - (R.Y + PicH) - 4.0f);
+		const float Cw = ChipsW(Ch, Cost, EWbChip::Flat);
+		Chips(R.X + (R.W - Cw) * 0.5f, R.Y + PicH + (R.B() - (R.Y + PicH) - Ch) * 0.5f, Ch, Cost, EWbChip::Flat, S == EWbLook::Locked ? 0.5f : 1.0f);
+	}
+	if (S == EWbLook::Locked)
+	{
+		if (!FWbUiPictures::Get().Has(Pic)) { Fill(R, L.Locked, L.RadiusWell); }
+		Padlock(Pr.X + Pr.W * 0.5f, Pr.Y + Pr.H * 0.55f, FMath::RoundToFloat(FMath::Min(Pr.W, Pr.H) * 0.22f));
+	}
+	if (S == EWbLook::Active) { Fill(FWbRect(R.X + 6.0f, R.B() - 3.0f, R.W - 12.0f, 3.0f), L.Accent, 1.5f); }
+}
+
+namespace
+{
+	struct FWbChipMetrics { float Pad, PadR, Pic, Gap, Font, Between; };
+	FWbChipMetrics WbChipMetrics(const FWbLook& L, float H, EWbChip Style)
+	{
+		switch (Style)
+		{
+		case EWbChip::Card: return { H * 0.2f, H * 0.3f, H * 0.74f, H * 0.14f, L.FsStock * H / FMath::Max(L.ChipH, 1.0f), L.ChipGap };
+		case EWbChip::Small: return { 6.0f, 8.0f, H, 3.0f, FMath::Clamp(H * 0.62f, 11.0f, 16.0f), 10.0f };
+		default: return { 0.0f, 0.0f, H, 3.0f, FMath::Clamp(H * 0.62f, 11.0f, 16.0f), 10.0f };
+		}
+	}
+}
+
+float FWbDraw::ChipsW(float H, const TArray<FWbChipPart>& Parts, EWbChip Style) const
+{
+	const FWbChipMetrics M = WbChipMetrics(L, H, Style);
+	const FWbFont F = L.Number(M.Font);
+	float W = 0.0f;
+	for (int32 i = 0; i < Parts.Num(); ++i)
+	{
+		const FWbChipPart& P = Parts[i];
+		if (i > 0) { W += M.Between; }
+		if (P.Text.IsEmpty()) { W += Style == EWbChip::Card ? H * 1.8f : M.Pic; continue; }     // the dimmed chip with a padlock
+		const float Tw = TextW(P.Text, F);
+		W += (Style == EWbChip::Card ? M.Pad + M.PadR : 0.0f) + (P.Picture.IsNone() ? 0.0f : M.Pic + M.Gap) + Tw;
+	}
+	if (Style == EWbChip::Small && Parts.Num() > 0) { W += M.Pad + M.PadR; }
+	return W;
+}
+
+float FWbDraw::Chips(float X, float Y, float H, const TArray<FWbChipPart>& Parts, EWbChip Style, float Alpha)
+{
+	const FWbChipMetrics M = WbChipMetrics(L, H, Style);
+	const FWbFont F = L.Number(M.Font);
+	const float X0 = X;
+	if (Style == EWbChip::Small && Parts.Num() > 0)
+	{
+		const float W = ChipsW(H, Parts, Style);
+		const FWbRect R(X, Y - 3.0f, W, H + 6.0f);
+		for (FWbShadowLayer Layer : L.Shadow) { Layer.C = Layer.C.MulA(Alpha); Shadow(R, Layer, 4.0f); }
+		Fill(R, L.CardSolid.MulA(Alpha), 4.0f);
+		Stroke(R, L.Edge.MulA(Alpha), 4.0f, 1.0f);
+		X += M.Pad;
+	}
+	for (int32 i = 0; i < Parts.Num(); ++i)
+	{
+		const FWbChipPart& P = Parts[i];
+		if (i > 0) { X += M.Between; }
+		if (P.Text.IsEmpty())
+		{
+			// the next good: a dimmed chip with a padlock and no number
+			const float W = Style == EWbChip::Card ? H * 1.8f : M.Pic;
+			const FWbRect R(X, Y, W, H);
+			if (Style == EWbChip::Card)
+			{
+				// pale and a little greyer than a chip in play (the mock-up's dimmed chip), still a card
+				for (FWbShadowLayer Layer : L.Shadow) { Layer.C = Layer.C.MulA(0.6f * Alpha); Shadow(R, Layer, L.Radius); }
+				Fill(R, L.Card.MulA(0.9f * Alpha), L.Radius);
+				Fill(R, FWbCol(L.Ink3.R, L.Ink3.G, L.Ink3.B, 0.16f * Alpha), L.Radius);
+				Stroke(R, L.Edge.MulA(0.8f * Alpha), L.Radius, 1.0f);
+			}
+			const float Ls = FMath::RoundToFloat(H * (Style == EWbChip::Card ? 0.5f : 0.7f));
+			Icon(FName(TEXT("lock")), R.X + (W - Ls) * 0.5f, R.Y + (H - Ls) * 0.5f, Ls, L.Ink2.MulA(0.8f * Alpha));
+			X += W;
+			continue;
+		}
+		const float Tw = TextW(P.Text, F);
+		const float W = (Style == EWbChip::Card ? M.Pad + M.PadR : 0.0f) + (P.Picture.IsNone() ? 0.0f : M.Pic + M.Gap) + Tw;
+		if (Style == EWbChip::Card) { Card(FWbRect(X, Y, W, H), -1.0f, false, Alpha); }
+		float Cx = X + (Style == EWbChip::Card ? M.Pad : 0.0f);
+		if (!P.Picture.IsNone())
+		{
+			PictureOr(P.Picture, NAME_None, FWbRect(Cx, Y + (H - M.Pic) * 0.5f, M.Pic, M.Pic), false, Alpha);
+			Cx += M.Pic + M.Gap;
+		}
+		TextBox(Cx, Y, H, P.Text, F, (P.bShort ? L.Neg : L.Ink).MulA(Alpha));
+		X += W;
+	}
+	return X - X0 + (Style == EWbChip::Small && Parts.Num() > 0 ? M.PadR : 0.0f);
+}
+
+void FWbDraw::RoundButton(const FWbRect& R, FName IconName, EWbLook S, const FWbCol* Ink)
+{
+	const float Rd = R.W * 0.5f;
+	// a short tight shadow (they sit inside a card; the card's own shadow made a grey halo round each)
+	for (const FWbShadowLayer& Layer : L.ShadowTight) { Shadow(R, Layer, Rd); }
+	Fill(R, S == EWbLook::Hover ? L.WellHover : L.CardSolid, Rd);
+	Stroke(R, L.Edge, Rd, 1.0f);
+	if (S == EWbLook::Hover) { Stroke(R, L.Edge.MulA(1.4f), Rd, 1.0f); }
+	else if (S == EWbLook::Pressed) { Fill(R.Inset(1.0f), L.WellPress, Rd - 1.0f); }
+	else if (S == EWbLook::Active) { Fill(R.Inset(1.0f), L.AccentWash, Rd - 1.0f); Stroke(R, L.Accent.MulA(0.7f), Rd, 1.5f, false); }
+	const float Is = FMath::RoundToFloat(R.W * 0.46f);
+	const FWbCol C = Ink ? *Ink : S == EWbLook::Active ? L.Accent : S == EWbLook::Locked ? L.Ink3 : L.Ink;
+	Icon(IconName, R.X + (R.W - Is) * 0.5f, R.Y + (R.H - Is) * 0.5f, Is, C);
+}
+
+void FWbDraw::RoundPicture(const FWbRect& R, FName Pic, EWbLook S, bool bNew, bool bAlert, float Alpha, FName FallbackIcon)
+{
+	const float Rd = R.W * 0.5f;
+	Card(R, Rd, S == EWbLook::Hover, Alpha);
+	if (S == EWbLook::Hover) { Fill(R.Inset(1.0f), L.WellHover.MulA(0.6f * Alpha), Rd - 1.0f); }
+	else if (S == EWbLook::Pressed) { Fill(R.Inset(1.0f), L.WellPress.MulA(Alpha), Rd - 1.0f); }
+	PictureOr(Pic, FallbackIcon, R.Inset(R.W * 0.17f), S == EWbLook::Locked, Alpha);
+	const float Dr = FMath::RoundToFloat(R.W * 0.12f);
+	const float Dx = R.R() - R.W * 0.13f, Dy = R.Y + R.W * 0.13f;
+	if (bAlert)
+	{
+		Fill(FWbRect(Dx - Dr - 1.5f, Dy - Dr - 1.5f, 2.0f * Dr + 3.0f, 2.0f * Dr + 3.0f), L.CardSolid.MulA(Alpha), Dr + 1.5f);
+		Fill(FWbRect(Dx - Dr, Dy - Dr, 2.0f * Dr, 2.0f * Dr), L.Neg.MulA(Alpha), Dr);
+		TextBox(Dx - Dr, Dy - Dr, 2.0f * Dr, TEXT("!"), FWbFont::W(700, FMath::RoundToFloat(Dr * 1.5f)), FWbCol(1.0f, 0.98f, 0.94f, Alpha), 2.0f * Dr, 0.5f);
+	}
+	else if (bNew) { NewDot(Dx, Dy, Dr, Alpha); }
+}
+
+void FWbDraw::Progress(const FWbRect& R, float T, float Alpha)
+{
+	const float Rd = R.H * 0.5f;
+	Fill(R, L.Trough.MulA(Alpha), Rd);
+	const float Tc = FMath::Clamp(T, 0.0f, 1.0f);
+	if (Tc > 0.0f) { Fill(FWbRect(R.X, R.Y, FMath::Max(R.H, R.W * Tc), R.H), L.Accent.MulA(Alpha), Rd); }
+}
+
+void FWbDraw::Padlock(float Cx, float Cy, float Size, float Alpha)
+{
+	const float D = Size * 1.5f;
+	Fill(FWbRect(Cx - D * 0.5f, Cy - D * 0.5f, D, D), L.CardSolid.MulA(0.9f * Alpha), D * 0.5f);
+	Stroke(FWbRect(Cx - D * 0.5f, Cy - D * 0.5f, D, D), L.Edge.MulA(0.7f * Alpha), D * 0.5f, 1.0f);
+	Icon(FName(TEXT("lock")), Cx - Size * 0.5f, Cy - Size * 0.5f, Size, L.Ink.MulA(0.85f * Alpha));
+}
+
+void FWbDraw::NewDot(float Cx, float Cy, float Radius, float Alpha)
+{
+	const float Ring = FMath::Max(1.5f, Radius * 0.25f);
+	Fill(FWbRect(Cx - Radius - Ring, Cy - Radius - Ring, 2.0f * (Radius + Ring), 2.0f * (Radius + Ring)), L.CardSolid.MulA(Alpha), Radius + Ring);
+	Fill(FWbRect(Cx - Radius, Cy - Radius, 2.0f * Radius, 2.0f * Radius), L.Accent.MulA(Alpha), Radius);
+}
+
+void FWbDraw::Divider(float X, float Y, float H)
+{
+	Fill(FWbRect(X, Y, 1.0f / FMath::Max(Scale, 0.01f), H), L.Divider);
+}
+
+void FWbDraw::NameTip(const FWbRect& Anchor, const FString& Name, const FString& Key, bool bAbove, float ScreenW, float ScreenH)
+{
+	if (Name.IsEmpty()) { return; }
+	const FWbFont Fn = L.Name(), Fk = L.Key();
+	const float Nw = TextW(Name, Fn);
+	const float Kw = Key.IsEmpty() ? 0.0f : FMath::Max(16.0f, TextW(Key, Fk) + 8.0f);
+	const float W = 10.0f + Nw + (Kw > 0.0f ? 8.0f + Kw : 0.0f) + 10.0f, H = 26.0f;
+	const float X = FMath::Clamp(Anchor.X + Anchor.W * 0.5f - W * 0.5f, 6.0f, ScreenW - W - 6.0f);
+	const float Y = bAbove ? FMath::Max(6.0f, Anchor.Y - H - 8.0f) : FMath::Min(ScreenH - H - 6.0f, Anchor.B() + 8.0f);
+	const FWbRect R(X, Y, W, H);
+	for (const FWbShadowLayer& Layer : L.ShadowLift) { Shadow(R, Layer, 5.0f); }
+	Fill(R, L.CardSolid, 5.0f);
+	Stroke(R, L.Edge, 5.0f, 1.0f);
+	TextBox(X + 10.0f, Y, H, Name, Fn, L.Ink);
+	if (Kw > 0.0f)
+	{
+		const FWbRect K(X + 10.0f + Nw + 8.0f, Y + 5.0f, Kw, H - 10.0f);
+		Fill(K, L.Trough, 3.0f);
+		Stroke(K, L.Edge.MulA(0.7f), 3.0f, 1.0f);
+		TextBox(K.X, K.Y, K.H, Key, Fk, L.Ink2, K.W, 0.5f);
 	}
 }

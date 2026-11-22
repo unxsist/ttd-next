@@ -50,6 +50,11 @@ public:
 	void Init(UWbGame* InGame);
 	void RebuildAll();
 	void Rebuild(const TArray<FIntPoint>& Tiles);
+	/** fix-2a: a build's scenery redraw is spread over the frames after it (each 16-tile chunk of towns, plots and
+	 *  fields cost 2 to 6 ms; a drag touches several: 10 to 13 ms in the frame that released it). Called every frame;
+	 *  at least one chunk a frame, more while under world.rebuild_budget_ms. */
+	void DrainRebuilds();
+	bool HasPendingRebuilds() const { return PendingWorld.Num() + PendingFields.Num() > 0; }
 
 	/** The map maker's options for the next new map: tune.txt world.towns / world.rivers (0 or 1, default 1), unless the
 	 *  scripted player set them (`world towns 0`: ForceTowns 0). */
@@ -96,6 +101,8 @@ public:
 	static bool IsPlot(const UWbGame* Game, int32 X, int32 Y);
 
 private:
+	TArray<int32> PendingWorld, PendingFields;     // fix-2a: chunks waiting for their redraw
+	uint64 QueuedFrame = 0;
 	void BuildChunk(int32 Cx, int32 Cy);
 	void Fill(TMap<FName, TObjectPtr<UInstancedStaticMeshComponent>>& Set, const TMap<FName, TArray<FTransform>>& Batches);
 	void ReadLabels();

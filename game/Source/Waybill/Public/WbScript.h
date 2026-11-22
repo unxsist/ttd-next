@@ -20,6 +20,7 @@
 //                          the camera meanwhile, build drags track over the view (a preview every frame)
 //   tour SECONDS           pans, zooms and turns the camera along a fixed path while time runs (for perf)
 //   1b: open train|depot|station ID | close          the dock (as a click would)
+//   2a: action ID          sends an action id as its control would (research_open, research_select_0, ...)
 //       cmd buy DEPOT KIND | order TRAIN station|depot ID | start TRAIN    straight to the core (perf setups)
 //       until status TRAIN KEY SECONDS | until stops TRAIN N SECONDS      waits (a failed wait is a failed check)
 //       expect stations N | depots N | orders TRAIN N | status TRAIN KEY | stops_min TRAIN N | panel NAME

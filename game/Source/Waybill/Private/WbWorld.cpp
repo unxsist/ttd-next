@@ -551,6 +551,7 @@ void AWbWorld::Init(UWbGame* InGame)
 
 void AWbWorld::RebuildAll()
 {
+	PendingWorld.Reset(); PendingFields.Reset();     // fix-2a: all of it is drawn now
 	W = Game->Core().width();
 	H = Game->Core().height();
 	ChunksX = (W + Chunk - 1) / Chunk;
@@ -583,8 +584,35 @@ void AWbWorld::Rebuild(const TArray<FIntPoint>& Tiles)
 			}
 		}
 	}
-	for (int32 C : Set) { BuildChunk(C % ChunksX, C / ChunksX); }
-	if (Fields) { Fields->Rebuild(Tiles); }     // night-fields
+	// fix-2a: queued, drawn over the next frames (DrainRebuilds); world.rebuild_deferred 0 draws them at once, as before
+	if (FWbTune::Get().F(TEXT("world.rebuild_deferred"), 1.0f) < 0.5f)
+	{
+		for (int32 C : Set) { BuildChunk(C % ChunksX, C / ChunksX); }
+		if (Fields) { Fields->Rebuild(Tiles); }     // night-fields
+		return;
+	}
+	for (int32 C : Set) { PendingWorld.AddUnique(C); }
+	if (Fields)
+	{
+		TSet<int32> F;
+		Fields->ChunksOf(Tiles, F);
+		for (int32 C : F) { PendingFields.AddUnique(C); }
+	}
+	QueuedFrame = GFrameCounter;
+}
+
+void AWbWorld::DrainRebuilds()
+{
+	if (!HasPendingRebuilds() || GFrameCounter <= QueuedFrame) { return; }     // never in the frame that built
+	const double Budget = FWbTune::Get().F(TEXT("world.rebuild_budget_ms"), 3.0f) / 1000.0;
+	const double T0 = FPlatformTime::Seconds();
+	int32 Done = 0;
+	while (HasPendingRebuilds() && (Done == 0 || FPlatformTime::Seconds() - T0 < Budget))
+	{
+		if (PendingWorld.Num()) { const int32 C = PendingWorld[0]; PendingWorld.RemoveAt(0); BuildChunk(C % ChunksX, C / ChunksX); }
+		else { const int32 C = PendingFields[0]; PendingFields.RemoveAt(0); if (Fields) { Fields->RebuildChunk(C); } }
+		++Done;
+	}
 }
 
 void AWbWorld::ReadLabels()

@@ -1,0 +1,30 @@
+# fixes: the frame rate with the demo railway's ten trains running (they never jam), the top preset at 3440 x 1440,
+# without and with the per-instance previous transforms; the junction at 30 tiles and the whole railway at 64.
+#   UE_SLOT_EXCLUSIVE=1 tools/game/run.sh fix-perfdemo tools/game/scripts/fix_perf_demo.txt --res 3440x1440 --packaged
+load demo.wbsave
+play
+preset 3
+speed 1
+cam 79 53 -135 30
+waitsec 4
+console wb.Set fix.motion_vectors 0
+waitsec 2
+perf off_30 12
+console wb.Set fix.motion_vectors 1
+waitsec 2
+perf on_30 12
+console wb.Set fix.motion_vectors 0
+waitsec 2
+perf off_30b 12
+console wb.Set fix.motion_vectors 1
+waitsec 2
+perf on_30b 12
+cam 84 66 -135 64
+waitsec 3
+console wb.Set fix.motion_vectors 0
+waitsec 2
+perf off_64 12
+console wb.Set fix.motion_vectors 1
+waitsec 2
+perf on_64 12
+quit

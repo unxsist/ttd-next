@@ -15,6 +15,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "WbMotion.h"
 #include "WbPeople.generated.h"
 
 class UInstancedStaticMeshComponent;
@@ -83,6 +84,7 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UWbGame> Game;
 	UPROPERTY(Transient) TObjectPtr<AWbCameraRig> Rig;
 	UPROPERTY(Transient) TArray<TObjectPtr<UInstancedStaticMeshComponent>> Ism;
+	TArray<FWbMotion> Motion;     // fix-2a: each component's last frame, for the motion vectors
 	TArray<FName> MeshNames;
 	TArray<FMover> Movers;
 	TArray<uint8> Road;               // per tile: links (bits 0..3), 16 town street, 32 crossing, 64 road

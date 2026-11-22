@@ -451,6 +451,7 @@ tree.near_built_scale = 0.6
 # first-view (night of 2026-11-22): the warm-up behind the loading screen (0 off), the title view's width in tiles,
 # the first view's ease in seconds
 warmup.on = 1
+warmup.budget_s = 8
 first.title_tiles = 28
 first.ease_s = 2.2
 
@@ -463,7 +464,14 @@ signal.grow_40 = 1.4
 signal.arm_spring = 140
 signal.arm_damp = 13
 signal.arm_clear_deg = 45
-signal.band_alpha = 0.42
+signal.band_tint = 1.35 1.12 0.62
+signal.band_strength = 0.85
+signal.band_inner = 0.55
+signal.band_alpha = 0.16
+signal.band_color = 1.0 0.78 0.36
+signal.band_z_m = 0.33
+signal.band_width_m = 2.9
+signal.band_layers = 3
 crash.smoke_rate = 7
 
 # day nature-look (2026-11-22, the notes of step day-nature-look). The land's relief reads as form, not as dark stains: its

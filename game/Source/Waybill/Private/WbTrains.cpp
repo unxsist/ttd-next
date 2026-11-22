@@ -178,8 +178,7 @@ void AWbTrains::Steam(float Dt, const TMap<uint32, FTransform>& Chimneys, const 
 		const float S = F.Size * (0.45f + Grow * FMath::Sqrt(t)) / 100.0f;
 		X.Add(FTransform(FRotator(0.0f, F.Size * 7.0f, 0.0f), F.P, FVector(S)));
 	}
-	if (Puffs->GetInstanceCount() != X.Num()) { Puffs->ClearInstances(); if (X.Num()) { Puffs->AddInstances(X, false, true, false); } }
-	else if (X.Num()) { Puffs->BatchUpdateInstancesTransforms(0, X, true, true, true); }
+	PuffMotion.Set(Puffs, X);     // fix-2a: motion vectors (by index: a puff's place in the list shifts only when one is spent)
 	for (int32 i = 0; i < PuffList.Num(); ++i)
 	{
 		const float t = PuffList[i].Age / PuffList[i].Life;
@@ -212,9 +211,24 @@ UInstancedStaticMeshComponent* AWbTrains::Comp(int32 Index)
 	return C;
 }
 
+void AWbTrains::KeyParts(uint64 VehicleKey)
+{
+	// fix-2a: every instance added since the last call belongs to this vehicle; its key is the vehicle's and its part's
+	// number within the vehicle on that component
+	for (int32 k = 0; k < XfKeys.Num(); ++k)
+	{
+		const int32 First = XfKeys[k].Num();
+		for (int32 i = First; i < Xf[k].Num(); ++i) { XfKeys[k].Add(VehicleKey * 256ull + uint64(i - First)); }
+	}
+}
+
 void AWbTrains::Draw(float Alpha)
 {
 	for (TArray<FTransform>& X : Xf) { X.Reset(); }
+	XfKeys.SetNum(UE_ARRAY_COUNT(Xf));
+	Motion.SetNum(UE_ARRAY_COUNT(Xf));
+	for (TArray<uint64>& K : XfKeys) { K.Reset(); }
+	uint64 PendingKey = 0;
 	Engines.Reset();
 	DoorVeh.Reset();
 	SteamBodies.Reset();
@@ -247,6 +261,9 @@ void AWbTrains::Draw(float Alpha)
 		}
 		for (int32 i = 0; i < int32(T.vehicles.size()); ++i)
 		{
+			// fix-2a: the instances added since the last vehicle began were that vehicle's
+			KeyParts(PendingKey);
+			PendingKey = uint64(T.id) * 4096ull + uint64(i);
 			const wbg::Vehicle& V = T.vehicles[i];
 			const FVector P = Wb::ToUE(V.x, V.y, V.z) + FVector(0, 0, Rail);
 			if (i == 0) { Engines.Add(T.id, P); }
@@ -328,6 +345,7 @@ void AWbTrains::Draw(float Alpha)
 			else { Wheels(WheelCoach, 47.5, { -2.2, 2.2 }); }
 		}
 	}
+	KeyParts(PendingKey);
 	for (auto It = LastEngine.CreateIterator(); It; ++It) { if (!Seen.Contains(It.Key())) { It.RemoveCurrent(); } }
 	// hero-3: for captures, `wb.Set train.cam_follow <train id>` keeps the camera's focus on that engine (0: off), the
 	// engine train.cam_ahead_m behind the middle of the view, so the train fills it, train.cam_tiles across
@@ -348,16 +366,8 @@ void AWbTrains::Draw(float Alpha)
 		const int32 Mesh = k / MaxLiveries;
 		if (Mesh <= Coach || Mesh == Tender || Mesh == Van || Mesh >= WagonTarp) { Drawn += Xf[k].Num(); }
 		if (!Kinds[k] && Xf[k].Num() == 0) { continue; }
-		UInstancedStaticMeshComponent* C = Comp(k);
-		if (C->GetInstanceCount() == Xf[k].Num())
-		{
-			if (Xf[k].Num() > 0) { C->BatchUpdateInstancesTransforms(0, Xf[k], true, true, true); }
-		}
-		else
-		{
-			C->ClearInstances();
-			if (Xf[k].Num() > 0) { C->AddInstances(Xf[k], false, true, false); }
-		}
+		// fix-2a: with last frame's transforms, by each part's key, so the upscaler sees them move (no smear)
+		Motion[k].Set(Comp(k), Xf[k], &XfKeys[k]);
 	}
 }
 
@@ -425,8 +435,6 @@ void AWbTrains::Doors(float Dt)
 	for (auto It = DoorState.CreateIterator(); It; ++It) { if (!Live.Contains(It.Key())) { It.RemoveCurrent(); } }
 	for (int32 k = 0; k < 2; ++k)
 	{
-		UInstancedStaticMeshComponent* C = DoorComp[k];
-		if (C->GetInstanceCount() == X[k].Num()) { if (X[k].Num()) { C->BatchUpdateInstancesTransforms(0, X[k], true, true, true); } }
-		else { C->ClearInstances(); if (X[k].Num()) { C->AddInstances(X[k], false, true, false); } }
+		DoorMotion[k].Set(DoorComp[k], X[k]);     // fix-2a: motion vectors for the swinging leaves
 	}
 }

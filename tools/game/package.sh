@@ -28,6 +28,9 @@ if [[ $build == 1 ]]; then
   "$repo/tools/game/make_demo.sh" --checkout "$proj" --label "$label-demo" || { echo "PACKAGE FAILED: the demo railway's save (tools/game/make_demo.sh) could not be made"; exit 1; }
   if [[ $art == 1 ]]; then
   TILES_PROJECT="$proj" "$repo/tools/buildpc/tiles-ue.sh" art/unreal/tiles_assets.py --masters --force | grep -E "TILES_IMPORT_OK|built M_|rror" || true
+  # the game's own plain materials under /Game/Wb (fix-2a: M_WbBand, the reserved path's tint, is new; the others are
+  # rebuilt the same)
+  "$repo/tools/buildpc/ue-editor-python.sh" --no-sync --no-build game/Tools/Editor/wb_materials.py | grep -E "wb_materials: done|rror" || true
   # the people, carts and farm animals (life-2): their own export folder, kept out of the tiles folder on purpose
   TILES_PROJECT="$proj" "$repo/tools/buildpc/tiles-ue.sh" art/unreal/life_assets.py --export=C:/ttd/export-life | grep -E "TILES_IMPORT_OK|rror" || true
   fi
@@ -42,11 +45,15 @@ fi
 # Which commit the package was made from: F8's debug.json reads it.
 "$repo/tools/buildpc/brun.sh" "Set-Content -Path '$stage\\Windows\\Waybill\\build-commit.txt' -Value '$commit' -Encoding ascii; 'build-commit: $commit'"
 # Every step's smoke runs on the package, each under its own label; one failure leaves the play folder as it is.
-for smoke in smoke_1a smoke_1b smoke_world smoke_adjust smoke_1c smoke_demo smoke_steps smoke_chain; do
+for smoke in smoke_1a smoke_1b smoke_world smoke_adjust smoke_1c smoke_demo smoke_chain; do     # 2a: smoke_steps left with First steps (ui-shell)
   extra=(); [[ $smoke == smoke_demo ]] && extra=(-wbdemo)     # the game loads the demo at start, as without a script
   "$here/run.sh" "$label-$smoke" "$here/scripts/$smoke.txt" --res 3440x1440 --packaged "${extra[@]}"
   out="$repo/art/out/game/$label-$smoke"
   if ! grep -q " 0 failed" "$out/expect.txt" 2>/dev/null; then echo "SMOKE FAILED ($smoke): the play folder is left as it is"; exit 1; fi
+  # fix-2a: no engine stand-in may be drawn in any smoke (sg_band and sg_lamp_back shipped as stand-ins on 2026-11-22:
+  # the smokes drew them, nothing looked). standins.txt lists every mesh the game drew without its art.
+  if [[ ! -f "$out/standins.txt" ]]; then echo "SMOKE FAILED ($smoke): no standins.txt came back: the play folder is left as it is"; exit 1; fi
+  if [[ -s "$out/standins.txt" ]]; then echo "SMOKE FAILED ($smoke): stand-ins drawn: $(tr '\n' ' ' < "$out/standins.txt"): the play folder is left as it is"; exit 1; fi
   echo "$smoke passed: $(tail -1 "$out/expect.txt")"
 done
 [[ $copy == 1 ]] || { echo "--no-copy: the package stays in $stage"; exit 0; }

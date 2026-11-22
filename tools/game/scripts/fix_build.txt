@@ -1,0 +1,94 @@
+# fixes (round 2): what releasing a build costs, frame by frame, on the start map: two plain track drags of 15 tiles,
+# a drag over rolling land (it shapes the land), a station, a bridge. Each build is logged as "build cost" (core,
+# sound, redraw by part); the frames after each release are in frames_build.csv under its phase.
+#   UE_SLOT_EXCLUSIVE=1 tools/game/run.sh fix-build tools/game/scripts/fix_build.txt --res 3440x1440 --packaged
+fps free
+speed 1
+phase start
+wait 30
+waitsec 2
+phase plain_a
+tool track
+cam 20 44.5 -40 20
+wait 10
+xdrag tile:12.5,44.5 tile:27.5,44.5 20
+waitsec 1.5
+phase plain_b
+xdrag tile:12.5,46.5 tile:27.5,46.5 20
+waitsec 1.5
+phase plain_c
+cam 20 48.5 -40 20
+wait 10
+xdrag tile:12.5,48.5 tile:27.5,48.5 20
+waitsec 1.5
+phase land_a
+cam 30 38 -40 24
+wait 10
+xdrag tile:30.5,30.5 tile:30.5,45.5 20
+waitsec 1.5
+phase land_b
+xdrag tile:33.5,30.5 tile:33.5,45.5 20
+waitsec 1.5
+phase station
+tool station
+cam 27.5 50 -40 24
+wait 10
+xdrag tile:26.5,51.5 tile:29.5,51.5 20
+waitsec 1.5
+phase station_b
+cam 27.5 52 -40 24
+wait 10
+xdrag tile:26.5,53.5 tile:29.5,53.5 20
+waitsec 1.5
+phase bridge
+tool bridge
+cam 64 73 -40 16
+wait 10
+xmouse tile:63.5,73.5
+xpress
+xmouse tile:64.5,73.5
+wait 3
+xmouse tile:65.5,73.5
+wait 6
+xrelease
+waitsec 1.5
+tool none
+phase end
+waitsec 1
+frames build
+# the same kinds of build again elsewhere, the scenery drawn at once (world.rebuild_deferred 0: as before round 2)
+console wb.Set world.rebuild_deferred 0
+tool track
+phase old_plain_a
+cam 20 56.5 -40 20
+wait 10
+xdrag tile:12.5,56.5 tile:27.5,56.5 20
+waitsec 1.5
+phase old_plain_b
+xdrag tile:12.5,58.5 tile:27.5,58.5 20
+waitsec 1.5
+phase old_land_a
+cam 36 38 -40 24
+wait 10
+xdrag tile:36.5,30.5 tile:36.5,45.5 20
+waitsec 1.5
+phase old_station
+tool station
+cam 27.5 56 -40 24
+wait 10
+xdrag tile:26.5,55.5 tile:29.5,55.5 20
+waitsec 1.5
+tool none
+phase old_end
+waitsec 1
+frames build_old
+console wb.Set world.rebuild_deferred 1
+# the build-settle animation, filmed (30 frames a second, a fixed step): do the pieces that drop in smear?
+phase settle_film
+tool track
+cam 20 50.5 -40 12
+wait 10
+xdrag tile:14.5,50.5 tile:25.5,50.5 12
+film settle 1.2 30 20 50.5 -40 12 20 50.5 -40 12
+waitsec 0.5
+quit

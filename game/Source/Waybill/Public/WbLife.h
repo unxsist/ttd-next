@@ -9,6 +9,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "WbMotion.h"
 #include "WbLife.generated.h"
 
 class UProceduralMeshComponent;
@@ -72,6 +73,7 @@ private:
 	UPROPERTY(Transient) TObjectPtr<AWbCameraRig> Rig;
 	UPROPERTY(Transient) TObjectPtr<AWbLand> Land;
 	UPROPERTY(Transient) TObjectPtr<UInstancedStaticMeshComponent> BirdMesh;
+	FWbMotion BirdMotion;     // fix-2a: last frame's transforms (motion vectors)
 	UPROPERTY(Transient) TObjectPtr<UProceduralMeshComponent> SmallMesh;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> SmallMat;
 	struct FLeaf { FVector P, V; float Age, Life, Spin, SpinRate; int32 Frame; };

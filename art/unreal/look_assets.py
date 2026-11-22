@@ -348,25 +348,6 @@ def import_life(bird):
     log(f"look-b: imported {dest}, {mesh.get_num_triangles(0)} tris")
 
 
-def railheads():
-    """hero: the railheads (their own slot, tk_railhead, from tiles_assets.py) a little brighter, all metal and a touch
-    smoother, so under the low sun they catch the light as two bright lines; not so smooth that they glitter."""
-    mi = unreal.load_asset(f"{MATS}/MI_tk_railhead")
-    if not mi:
-        log("hero: MI_tk_railhead missing")
-        return
-    tint = MEL.get_material_instance_vector_parameter_value(mi, "Tint")
-    # the palette's (0.70, 0.69, 0.67) is linear (0.448, 0.434, 0.406) after the import; x1.12, set outright so a second run
-    # does not brighten it again
-    k = 1.12
-    MEL.set_material_instance_vector_parameter_value(mi, "Tint", unreal.LinearColor(0.448 * k, 0.434 * k, 0.406 * k, 1.0))
-    MEL.set_material_instance_scalar_parameter_value(mi, "Metallic", 1.0)
-    MEL.set_material_instance_scalar_parameter_value(mi, "Roughness", 0.3)
-    MEL.update_material_instance(mi)
-    EAL.save_loaded_asset(mi)
-    log(f"hero: MI_tk_railhead tint {tint.r:.3f} -> {0.448 * k:.3f}, metallic 1, roughness 0.3")
-
-
 def main(args):
     mpc = wind_collection()
     textures = {}
@@ -393,7 +374,6 @@ def main(args):
     if "b_cloud_wisps" in textures:
         make_instance(sprite, MATS, "MI_LookWisp", scalars={"SoftCm": 4000.0, "Gain": 2.2, "Curve": 1.0, "Strength": 1.0, "Glow": 0.8},
                       vectors={"Tint": (0.95, 0.95, 0.96)}, textures={"Tex": textures["b_cloud_wisps"]})
-    railheads()
     import_life(build_bird())
     if "b_small_life" in textures:
         build_small_life(textures["b_small_life"])

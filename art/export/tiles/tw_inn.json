@@ -1,7 +1,7 @@
 {
  "id": "tw_inn",
  "glb": "tiles/tw_inn.glb",
- "tris": 5266,
+ "tris": 5288,
  "bounds_m": {
   "min": [
    -7.99,

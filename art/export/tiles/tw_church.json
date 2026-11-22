@@ -1,7 +1,7 @@
 {
  "id": "tw_church",
  "glb": "tiles/tw_church.glb",
- "tris": 3541,
+ "tris": 3553,
  "bounds_m": {
   "min": [
    -8.065,
@@ -9,7 +9,7 @@
    -0.1
   ],
   "max": [
-   8.15,
+   8.065,
    8.065,
    23.0
   ]

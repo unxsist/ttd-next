@@ -1,7 +1,7 @@
 {
  "id": "tw_terrace_b",
  "glb": "tiles/tw_terrace_b.glb",
- "tris": 7152,
+ "tris": 7132,
  "bounds_m": {
   "min": [
    -7.865,

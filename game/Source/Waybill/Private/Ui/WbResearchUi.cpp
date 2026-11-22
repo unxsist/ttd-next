@@ -40,6 +40,10 @@ void FWbPanels::Research()
 	const float CardH = FMath::Min(BarTop - 2 * 16.0f, HeadH + TreeH + Pad);
 	const FWbRect Cr((H.W - CardW) * 0.5f, FMath::Max(16.0f, (BarTop - CardH) * 0.5f), CardW, CardH);
 	D.Card(Cr, -1.0f, true);
+	// a solid, slightly deeper ground than a panel's card (the world does not show through a whole screen of it), so
+	// the node tiles stand off it
+	D.Fill(Cr.Inset(1.0f), D.L.CardSolid, D.L.Radius - 1.0f);
+	D.FillR(FWbRect(Cr.X + 1.0f, Cr.Y + HeadH - 8.0f, Cr.W - 2.0f, Cr.H - HeadH + 7.0f), D.L.WellPress.MulA(0.55f), FVector4f(0.0f, 0.0f, D.L.Radius - 1.0f, D.L.Radius - 1.0f));
 
 	// ---- the road of the ages ----
 	{

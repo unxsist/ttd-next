@@ -16,6 +16,7 @@ game/DerivedDataCache/
 game/Content/Generated/
 game/Content/Tiles/
 game/Content/Wb/
+game/Content/Sound/
 game/.vs/
 *.sln
 *.suo

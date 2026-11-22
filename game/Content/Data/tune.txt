@@ -94,3 +94,13 @@ cover.fade_near_m = 3000
 cover.fade_far_m = 4500
 tree.wind_near_m = 4500
 tree.wind_far_m = 6000
+
+# sound (night of 2026-11-22, game/Source/Waybill/Public/WbAudio.h): audio.on 0 turns it all off. Group levels (linear):
+# ambience, trains, building (the build taps, money), ui (clicks, refusals, undo). The player's volume and mute are
+# settings, applied on top.
+audio.on = 1
+audio.master = 1
+audio.ambience = 0.6
+audio.trains = 1
+audio.building = 0.6
+audio.ui = 0.3

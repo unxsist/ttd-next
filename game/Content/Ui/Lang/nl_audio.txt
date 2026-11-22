@@ -1,0 +1,16 @@
+# Dutch for the sound (night of 2026-11-22: the settings row, the mute key and its notes). Same format as nl.txt.
+
+en: Sound
+nl: Geluid
+
+en: Off
+nl: Uit
+
+en: Sound on or off
+nl: Geluid aan of uit
+
+en: Sound off
+nl: Geluid uit
+
+en: Sound on
+nl: Geluid aan

@@ -28,6 +28,12 @@ world cam village -40 24
 wait 40
 jshot life03_village_24
 
+world cam mouth -40 16
+wait 40
+jshot life04_mouth_16_a
+waitsec 1.5
+jshot life04_mouth_16_b
+
 # the crossing (as smoke_world.txt): track across the lane south of Feldark, a train over it
 hud on
 tool track

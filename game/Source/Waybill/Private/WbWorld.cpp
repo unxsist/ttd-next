@@ -48,7 +48,7 @@ namespace
 
 	FColor Enc(const FLinearColor& C, float A) { return FColor(uint8(FMath::Clamp(C.R, 0.f, 1.f) * 255.f + 0.5f), uint8(FMath::Clamp(C.G, 0.f, 1.f) * 255.f + 0.5f), uint8(FMath::Clamp(C.B, 0.f, 1.f) * 255.f + 0.5f), uint8(FMath::Clamp(A, 0.f, 1.f) * 255.f + 0.5f)); }
 	// The land's own colours as its material reads them (WbLand.cpp): grass, and the sand and mud of a bank.
-	const FLinearColor Grass(0.118f, 0.205f, 0.052f), Mud(0.30f, 0.25f, 0.16f), Sand(0.42f, 0.36f, 0.22f);
+	const FLinearColor Grass(0.118f, 0.205f, 0.052f), Mud(0.17f, 0.135f, 0.085f), Sand(0.30f, 0.26f, 0.17f);
 
 	// Edges: 0 W, 1 E, 2 S, 3 N; their middles on the tile (u, v) and the tile across each.
 	const FVector2D EdgeMid[4] = { FVector2D(0.0, 0.5), FVector2D(1.0, 0.5), FVector2D(0.5, 0.0), FVector2D(0.5, 1.0) };
@@ -363,6 +363,24 @@ void AWbWorld::Init(UWbGame* InGame)
 	RoadMat = A.ArtMaterial(TEXT("Road"));
 	RoadTownMat = A.ArtMaterial(TEXT("RoadTown"));
 	if (!RoadTownMat) { RoadTownMat = RoadMat; }
+	// The roads' colours from tune.txt over the art's instances (M_TileRoad's parameters): darker and warmer than the
+	// art's defaults, so a lane reads as rolled gravel and a street as setts, not as pale concrete beside the grass.
+	{
+		const FWbTune& Tune = FWbTune::Get();
+		auto Over = [&](UMaterialInterface* Base) -> UMaterialInterface*
+		{
+			if (!Base) { return nullptr; }
+			UMaterialInstanceDynamic* M = UMaterialInstanceDynamic::Create(Base, this);
+			M->SetVectorParameterValue(TEXT("Tint"), Tune.C(TEXT("road.gravel_tint"), FLinearColor(0.25f, 0.215f, 0.16f)));
+			M->SetVectorParameterValue(TEXT("SettsTint"), Tune.C(TEXT("road.setts_tint"), FLinearColor(0.165f, 0.155f, 0.14f)));
+			M->SetVectorParameterValue(TEXT("FlagsTint"), Tune.C(TEXT("road.flags_tint"), FLinearColor(0.30f, 0.28f, 0.245f)));
+			M->SetVectorParameterValue(TEXT("KerbTint"), Tune.C(TEXT("road.kerb_tint"), FLinearColor(0.40f, 0.385f, 0.35f)));
+			return M;
+		};
+		const bool bSame = RoadTownMat == RoadMat;
+		RoadMat = Over(RoadMat);
+		RoadTownMat = bSame ? RoadMat.Get() : Over(RoadTownMat);
+	}
 	PlainMat = A.LitMaterial();
 	{
 		UMaterialInstanceDynamic* Foam = UMaterialInstanceDynamic::Create(A.GhostMaterial(), this);
@@ -494,8 +512,8 @@ void AWbWorld::BuildChunk(int32 Cx, int32 Cy)
 	const double RoadLift = Tune.F(TEXT("road.lift_cm"), 6.0f);
 	// Rivers: banks from the tile's edge (BankHalf from the line) down to a bed DepthM deep; the water SurfaceM below
 	// the land, so its visible width is where the bank rises above it.
-	const double BankHalf = Tune.F(TEXT("river.bank_half"), 0.45f), BedHalf = Tune.F(TEXT("river.bed_half"), 0.10f);
-	const double DepthUU = Tune.F(TEXT("river.depth_m"), 1.6f) * 100.0, SurfaceUU = Tune.F(TEXT("river.surface_m"), 0.75f) * 100.0;
+	const double BankHalf = Tune.F(TEXT("river.bank_half"), 0.40f), BedHalf = Tune.F(TEXT("river.bed_half"), 0.18f);
+	const double DepthUU = Tune.F(TEXT("river.depth_m"), 2.0f) * 100.0, SurfaceUU = Tune.F(TEXT("river.surface_m"), 0.9f) * 100.0;
 	const double FlowFlat = Tune.F(TEXT("river.flow"), 0.06f), FlowRapid = Tune.F(TEXT("river.flow_rapid"), 0.28f);
 	const bool bArtRoad = RoadMat != nullptr;
 
@@ -702,9 +720,10 @@ void AWbWorld::BuildChunk(int32 Cx, int32 Cy)
 					{
 						const FSv& P = Pt[i][j];
 						// grass on top, mud then sand towards the bed (the land material's colours)
-						const double Wet = FMath::Clamp(P.Depth / FMath::Max(SurfaceUU, 1.0), 0.0, 1.0);
-						const FLinearColor Cl = Wet < 0.5 ? FMath::Lerp(Grass, Mud, float(Wet * 2.0)) : FMath::Lerp(Mud, Sand, float((Wet - 0.5) * 2.0));
-						Bank.Add(P.P, P.N, FVector2D(P.P.X / Ts, P.P.Y / Ts), FVector2D(0, 0), Enc(Cl, Wet < 0.3 ? 1.0f : 0.6f));
+						// a grass lip, then the bare earth of the bank face down to the water, darker and wetter towards it
+						const double Wet = FMath::Clamp(P.Depth / FMath::Max(SurfaceUU, 1.0), 0.0, 1.5);
+						const FLinearColor Cl = Wet < 0.25 ? FMath::Lerp(Grass, Mud, float(Wet * 4.0)) : Wet < 1.0 ? Mud * float(1.0 - 0.25 * (Wet - 0.25)) : Sand;
+						Bank.Add(P.P, P.N, FVector2D(P.P.X / Ts, P.P.Y / Ts), FVector2D(0, 0), Enc(Cl, Wet < 0.2 ? 1.0f : 0.6f));
 					}
 				}
 				for (int32 j = 0; j < G; ++j)
@@ -846,9 +865,9 @@ void AWbWorld::RiverReedSpots(const UWbGame* Game, int32 X, int32 Y, TArray<FVec
 	const wbg::RiverTile Rv = Core.river(X, Y);
 	const FStrip S = FStrip::Make(Rv.links, Rv.out, 0.14);
 	const FWbTune& Tune = FWbTune::Get();
-	const double BankHalf = Tune.F(TEXT("river.bank_half"), 0.45f), BedHalf = Tune.F(TEXT("river.bed_half"), 0.10f);
+	const double BankHalf = Tune.F(TEXT("river.bank_half"), 0.40f), BedHalf = Tune.F(TEXT("river.bed_half"), 0.18f);
 	// where the bank meets the water: the distance whose depth is the water's (solved on the smoothstep once)
-	const double DepthUU = Tune.F(TEXT("river.depth_m"), 1.6f) * 100.0, SurfaceUU = Tune.F(TEXT("river.surface_m"), 0.75f) * 100.0;
+	const double DepthUU = Tune.F(TEXT("river.depth_m"), 2.0f) * 100.0, SurfaceUU = Tune.F(TEXT("river.surface_m"), 0.9f) * 100.0;
 	double Edge = BankHalf;
 	for (double D = BedHalf; D <= BankHalf; D += 0.005) { if (DepthUU * (1.0 - FMath::SmoothStep(BedHalf, BankHalf, D)) <= SurfaceUU) { Edge = D; break; } }
 	int32 h[4];

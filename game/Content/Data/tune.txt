@@ -313,7 +313,8 @@ life.duck_scale = 2.6
 # (life.people_door_share of the doors on their side), mill on market squares (life.people_square each) and walk the
 # platforms (life.people_platform a tile; life.people_boarders a tile more come and go while a train stands there).
 # Carts and a rider (one a town plus one per life.carts_houses houses) keep life.carts_lane_m right of the road's middle
-# and wait at closed crossing gates. Cows and sheep graze on life.farm_share of the pastures. Everything fades out
+# and wait at closed crossing gates. Cows and sheep graze on life.farm_share of the pastures, a farm hand walks
+# life.farm_workers of the other fields. Everything fades out
 # between *_full_tiles and *_off_tiles across; drawn bigger towards life.people_far_tiles (life.people_far_size, carts and
 # animals life.carts_far_size) so the streets read at the normal zoom. 0 turns each off.
 life.people = 1
@@ -340,6 +341,7 @@ life.carts_full_tiles = 75
 life.carts_off_tiles = 115
 life.farm = 1
 life.farm_share = 0.7
+life.farm_workers = 0.35
 life.farm_scale = 1.25
 # plan, final balance: trees on tiles beside track, roads and buildings stay low (scale cap), so a closed wood
 # never hides what is built from the tilted camera

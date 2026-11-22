@@ -65,7 +65,7 @@ FIntVector4 AWbPeople::Counts() const
 	{
 		switch (Mv.Kind)
 		{
-		case EKind::Walker: case EKind::Square: ++C.X; break;
+		case EKind::Walker: case EKind::Square: case EKind::Field: ++C.X; break;
 		case EKind::Platform: ++C.Y; break;
 		case EKind::Cart: ++C.Z; break;
 		case EKind::Animal: ++C.W; break;
@@ -136,10 +136,11 @@ void AWbPeople::Scan()
 				else if (Tl.field)
 				{
 					const wbg::Field Fd = Core.field(X, Y);
-					if (Fd.field && Fd.crop == 5)
+					// pastures (5) for the herds; corn, ploughland and hay (0, 1, 3, 4) for a farm hand at work
+					if (Fd.field && Fd.crop != 2)
 					{
 						int32& Ix = Blocks.FindOrAdd(Fd.block, -1);
-						if (Ix < 0) { Ix = Pastures.Num(); Pastures.AddDefaulted(); }
+						if (Ix < 0) { Ix = Pastures.Num(); Pastures.AddDefaulted(); Pastures[Ix].bCrop = Fd.crop != 5; }
 						Pastures[Ix].Tiles.Add(FIntPoint(X, Y));
 					}
 				}
@@ -307,6 +308,27 @@ void AWbPeople::Populate(bool bPlatformsOnly)
 			{
 				const FPasture& Pa = Pastures[i];
 				uint32 H = Mix(uint32(Pa.Tiles[0].X) * 7919u + uint32(Pa.Tiles[0].Y), 0xC0A5u);
+				if (Pa.bCrop)
+				{
+					// now and then a farm hand walking the field
+					if (Rand(H) >= T.F(TEXT("life.farm_workers"), 0.35f)) { continue; }
+					FMover Mv;
+					Mv.Kind = EKind::Field;
+					Mv.Rng = Mix(H, 77u);
+					const int32 Hands[3] = { 1, 3, 7 };      // the flat cap, the shirt sleeves, the countrywoman
+					Mv.Mesh = Hands[int32(Rand(Mv.Rng) * 2.99f)];
+					if (!Avail(Mv.Mesh)) { continue; }
+					Mv.Scale = PersonScale(Mv.Mesh, Mv.Rng);
+					Mv.Speed = FMath::Lerp(75.0f, 95.0f, Rand(Mv.Rng));
+					Mv.Stride = 140.0f * Mv.Scale / PScale;
+					Mv.Home = i;
+					const FIntPoint Tl = Pa.Tiles[FMath::Min(Pa.Tiles.Num() - 1, int32(Rand(Mv.Rng) * Pa.Tiles.Num()))];
+					Mv.P = FVector2D(Tl.X + FMath::Lerp(0.2f, 0.8f, Rand(Mv.Rng)), Tl.Y + FMath::Lerp(0.2f, 0.8f, Rand(Mv.Rng)));
+					Mv.Mode = EMode::Idle; Mv.T = Rand(Mv.Rng) * 6.0f;
+					Mv.Yaw = Rand(Mv.Rng) * 360.0f; Mv.bYawSet = true;
+					Out.Add(Mv);
+					continue;
+				}
 				if (Rand(H) >= Share) { continue; }
 				const bool bCows = Rand(H) < 0.55f;
 				const int32 N = bCows ? FMath::Min(6, 2 + Pa.Tiles.Num() / 3) : FMath::Min(10, 4 + Pa.Tiles.Num() / 2);
@@ -626,13 +648,19 @@ void AWbPeople::StepWander(FMover& Mv, float Dt)
 		const FVector2D Mid = (Mv.P + Mv.B) * 0.5;
 		if (FVector2D::Distance(Mid, C) < 2.6f * M) { Mv.B = C + (Mv.P - C).GetRotated(Rand(Mv.Rng) < 0.5f ? 70.0f : -70.0f); }
 	}
-	else if (Mv.Kind == EKind::Animal && Pastures.IsValidIndex(Mv.Home))
+	else if ((Mv.Kind == EKind::Animal || Mv.Kind == EKind::Field) && Pastures.IsValidIndex(Mv.Home))
 	{
 		// a few metres to fresh grass, inside the pasture
 		const TArray<FIntPoint>& Tl = Pastures[Mv.Home].Tiles;
 		for (int32 k = 0; k < 6; ++k)
 		{
-			const FVector2D Q = Mv.P + FVector2D(Rand(Mv.Rng) - 0.5f, Rand(Mv.Rng) - 0.5f) * (12.0f * M);
+			FVector2D Q = Mv.P + FVector2D(Rand(Mv.Rng) - 0.5f, Rand(Mv.Rng) - 0.5f) * (12.0f * M);
+			if (Mv.Kind == EKind::Field)
+			{
+				// a farm hand goes along the rows, a good few metres at a time
+				const float Dd = FMath::Lerp(5.0f, 14.0f, Rand(Mv.Rng)) * M * (Rand(Mv.Rng) < 0.5f ? -1.0f : 1.0f);
+				Q = Mv.P + (Rand(Mv.Rng) < 0.5f ? FVector2D(Dd, 0.0) : FVector2D(0.0, Dd));
+			}
 			const FIntPoint Qt(FMath::FloorToInt(Q.X), FMath::FloorToInt(Q.Y));
 			const FVector2D In(Q.X - Qt.X, Q.Y - Qt.Y);
 			if (Tl.Contains(Qt) && In.X > 0.1 && In.X < 0.9 && In.Y > 0.1 && In.Y < 0.9) { Mv.B = Q; return; }
@@ -814,6 +842,7 @@ void AWbPeople::Tick(float Dt)
 			break;
 		case EKind::Square:
 		case EKind::Animal:
+		case EKind::Field:
 			StepWander(Mv, Dt);
 			if (Mv.Mode != EMode::Walk) { WalkTo = 0.0f; }
 			break;

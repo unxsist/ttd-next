@@ -36,7 +36,7 @@ public:
 	FIntVector4 Counts() const;
 
 private:
-	enum class EKind : uint8 { Walker, Cart, Platform, Square, Animal };
+	enum class EKind : uint8 { Walker, Cart, Platform, Square, Animal, Field };
 	enum class EMode : uint8 { Road, Wait, ToDoor, Inside, FromDoor, Walk, Idle, Hidden };
 	struct FMover
 	{
@@ -63,7 +63,7 @@ private:
 	};
 	struct FDoor { FVector2D Pos, Out; };
 	struct FLane { FVector2D A, B; float Z = 0.0f; uint32 Station = 0; int32 Row = 0; FVector2D Side; bool bTrain = false; };
-	struct FPasture { TArray<FIntPoint> Tiles; };
+	struct FPasture { TArray<FIntPoint> Tiles; bool bCrop = false; };
 
 	void Scan();
 	void Populate(bool bPlatformsOnly);

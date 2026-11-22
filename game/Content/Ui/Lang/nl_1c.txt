@@ -246,8 +246,8 @@ nl: Een padsein kijkt maar één kant op.
 en: That signal is already there.
 nl: Dat sein staat er al.
 
-en: This layout is unusual: signal it by hand, the handbook shows how.
-nl: Deze opzet is ongewoon: zet de seinen met de hand, het handboek laat zien hoe.
+en: This layout is unusual: signal it by hand.
+nl: Deze opzet is ongewoon: zet de seinen met de hand.
 
 en: There is no junction, station or line here to signal.
 nl: Hier is geen splitsing, station of lijn om seinen bij te zetten.

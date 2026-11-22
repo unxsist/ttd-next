@@ -1137,6 +1137,22 @@ def review(quick=False):
         C.render_still(os.path.join(out, name + ".jpg"), samples=48, label="art-works")
 
 
+def goods_review():
+    """The goods models alone on a light ground, from the game camera's angle, close (for judging the pictures)."""
+    import review as R
+    out = os.path.join(C.OUT, "works")
+    C.clear_scene()
+    _cache.clear()
+    R.ground(-1, -1, 2, 2, lambda a, b: 0)
+    names = ["gd_logs", "gd_timber", "gd_coal", "gd_iron", "gd_bricks"]
+    for i, k in enumerate(names):
+        put(k, -5.2 + i * 2.6, 0.0)
+    C.review_world(sun_el=38.0, sun_az=140.0)
+    lens = 36.0 / (2 * math.tan(math.radians(9.0)))
+    C.game_camera((0.0, 0.0, 0.5), 15.0, yaw=-30.0, lens=lens, res=(1720, 720))
+    C.render_still(os.path.join(out, "goods_models.jpg"), samples=64, label="art-works")
+
+
 if __name__ == "__main__":
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     only = next((a[5:] for a in argv if a.startswith("only=")), None)
@@ -1145,3 +1161,5 @@ if __name__ == "__main__":
         export_all(only)
     if "review" in argv:
         review(quick="quick" in argv)
+    if "goods" in argv:
+        goods_review()

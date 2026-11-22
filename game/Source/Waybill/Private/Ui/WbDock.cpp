@@ -433,7 +433,7 @@ void FWbPanels::Train(const FWbRect& R, float& Y)
 		const float Cy = Y + Rr;
 		Round(FName(TEXT("order_add")), Cx, Cy, Rr, TEXT("plus"), bPicking, true, bSel ? TEXT("Insert stop") : TEXT("Add stop"), TEXT("Ins"));
 		Cx += 2 * Rr + 8.0f;
-		Round(FName(O.empty() ? TEXT("off_skip") : TEXT("order_skip")), Cx, Cy, Rr, TEXT("next_hop"), false, !O.empty(), TEXT("Skip to the next order"));
+		Round(FName(O.empty() ? TEXT("off_skip") : TEXT("order_skip")), Cx, Cy, Rr, TEXT("fast"), false, !O.empty(), TEXT("Skip to the next order"));
 		Cx += 2 * Rr + 8.0f;
 		Round(FName(O.empty() ? TEXT("off_del") : TEXT("order_del")), Cx, Cy, Rr, TEXT("trash"), false, !O.empty(), TEXT("Delete order"), TEXT("Del"));
 		if (bPicking)

@@ -259,6 +259,14 @@ void FWbChain::Fill()
 			S.Stack = Out <= 0 ? (W.made > 0 ? 1 : 0) : FMath::Clamp(int32(1 + 4 * Out / FMath::Max(1, Cap)), 1, 4);
 		}
 		S.bServed = !W.stations.empty();
+		// ui-panels (2a round 3): the stall, what it makes and takes, its rate, where it sends
+		{
+			S.Stall = W.stall; S.SendsTo = W.sends_to;
+			const wbg::WorksKindInfo K = wbg::Core::works_kind(W.kind);
+			for (const wbg::GoodCount& G : K.makes) { S.Makes.Add(Count(G.good, G.count, 0)); }
+			for (const wbg::GoodCount& G : K.takes) { S.Takes.Add(Count(G.good, G.count, 0)); }
+			S.TicksPerUnit = K.ticks_per_unit;
+		}
 		S.bWorking = W.working;
 		S.Made = int32(W.made);
 		// a camp faces its open side (+X of the model, its loading bank) towards the station it sends to; without one,
@@ -296,6 +304,7 @@ void FWbChain::Fill()
 		const wbg::StationCargo G = C.station_goods(V.id);
 		for (const wbg::GoodCount& X : G.waiting) { S.Waiting.Add(Count(X.good, X.count, 160)); }
 		S.bServed = !G.reaches.empty();
+		S.Stall = G.stall;     // ui-panels (2a round 3)
 		for (uint32 R : G.reaches) { for (int32 J = 0; J < FirstStation; ++J) { if (SitesV[J].Id == R) { S.Linked.Add(J); } } }
 		SitesV.Add(S);
 	}
@@ -412,6 +421,7 @@ FWbTrainCargo FWbChain::TrainCargo(uint32 Train) const
 		Out.Vehicles.Add(X);
 	}
 	for (const auto& KV : Tot) { Out.Totals.Add(Count(KV.Key, KV.Value.X, KV.Value.Y)); }
+	Out.Stall = L.stall;     // ui-panels (2a round 3)
 	return Out;
 }
 

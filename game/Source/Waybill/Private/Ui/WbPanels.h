@@ -66,6 +66,18 @@ struct FWbPanels
 	/** The hover of a buy tile: the vehicle large with its facts, or (locked) the node that opens it with its deeds. */
 	void BuyCard(const wbg::VehicleModel& M, const struct FWbLock& Lk, const FWbRect& Tile, float Right);
 
+	// ---- round 3: why a place is idle (wb::Stall) as a small mark (Ui/WbWorldChips.cpp) ----
+	struct FMark { FName Pic, Sym; FString Line; bool bHollow = false; float WarmAfter = -1.0f; };
+	static FMark MarkFor(uint8 Stall);
+	/** Draws a mark (round badge) centred at Cx, Cy; Key: its place and stall (the warm tone after a while); TipId:
+	 *  its one short line on hover. False when the stall shows nothing. */
+	bool Mark(const FMark& M, float Cx, float Cy, float Size, uint64 Key, FName TipId);
+	void ForgetStall(uint64 Key);
+	/** A standing train's mark (nothing fits, waits its turn) centred at Cx, Cy; false when it has none. */
+	bool TrainStall(uint32 Train, float Cx, float Cy, float Size, FName TipId);
+	/** The card of a camp or a works (Ui/WbDock.cpp). */
+	void WorksCard(const FWbRect& R, float& Y);
+
 	// ---- the research tree (Ui/WbResearchUi.cpp) and the chips over the world (Ui/WbWorldChips.cpp) ----
 	void Research();
 	void WorldChips();

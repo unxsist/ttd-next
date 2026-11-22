@@ -287,10 +287,11 @@ namespace wbg
 		u32 id = 0; u8 kind = 0; i32 x = 0, y = 0; u8 w = 2, h = 2; bool rotated = false; i32 level = 0;
 		std::vector<GoodCount> input, output; bool working = false; i64 made = 0;
 		std::vector<u32> stations; u32 sends_to = 0;
+		u8 stall = 0;     // ui-panels (2a): wb::Stall, why nothing happens here (1 no station, 2 pile full, 3 no input)
 	};
-	struct StationCargo { u32 station = 0; std::vector<GoodCount> waiting; std::vector<u32> reaches; std::vector<u8> gives, takes; };
+	struct StationCargo { u32 station = 0; std::vector<GoodCount> waiting; std::vector<u32> reaches; std::vector<u8> gives, takes; u8 stall = 0; /* ui-panels: 4 reaches nothing */ };
 	struct VehicleLoad { VehicleKind kind = VehicleKind::TankEngine; bool carries = false; u8 good = 0; i32 amount = 0, capacity = 0; };
-	struct TrainLoad { std::vector<VehicleLoad> vehicles; bool unloading = false, loading = false, waiting_full_load = false; };
+	struct TrainLoad { std::vector<VehicleLoad> vehicles; bool unloading = false, loading = false, waiting_full_load = false; bool waiting_turn = false; u8 stall = 0; /* ui-panels: 5 nothing fits, 6 waits its turn */ };
 	/** kind: 0 made, 1 trains running, 2 towns linked, 3 stations, 4 trains owned. */
 	struct DeedInfo { u8 kind = 0; u8 good = 1; i64 target = 0, progress = 0; bool done = false; };
 	/** state: 0 later, 1 waiting (can be selected), 2 selected, 3 open. opens: wb::Unlock (0 signals, 1 tender engine,

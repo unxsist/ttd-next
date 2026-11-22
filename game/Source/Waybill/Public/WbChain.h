@@ -79,6 +79,12 @@ struct FWbSite
 	TArray<int32> Linked;
 	int32 Turn = 0;         // quarter turns of the model (camps face their open side away from the wood; a works as placed)
 	int32 Stack = 0;        // a works: its output stack as drawn, 0 (bearers) .. 4 (full)
+	// ---- ui-panels (2a round 3): why nothing happens here, and what the place makes or takes ----
+	uint8 Stall = 0;        // wb::Stall: 0 none, 1 no station in reach, 2 pile full (no train takes it), 3 no input,
+	                        // 4 (a station) reaches nothing
+	TArray<FWbGoodCount> Makes, Takes;  // per unit (Count) for a camp or works
+	int32 TicksPerUnit = 0; // one unit every this many ticks while it works (30 ticks a second)
+	uint32 SendsTo = 0;     // a camp: the station its goods go to
 };
 
 /** A kind of works the Works tool places (works_kind_<Index>). */
@@ -119,6 +125,7 @@ struct FWbTrainCargo
 	EWbCargoState State = EWbCargoState::Moving;
 	uint32 AtStation = 0;   // the station it loads or unloads at (0 none)
 	TArray<FWbGoodCount> Totals;        // per good: amount aboard and the capacity for it
+	uint8 Stall = 0;        // ui-panels (2a round 3): wb::Stall while standing: 5 nothing fits, 6 waits its turn
 };
 
 /** One order line's chain flags (the order itself, its station and non-stop are in the core's orders). */

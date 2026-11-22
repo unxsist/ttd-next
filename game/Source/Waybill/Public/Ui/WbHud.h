@@ -83,6 +83,7 @@ private:
 	bool BarActive(const FString& Id) const;
 	TMap<FName, FWbRect> BarButtons;
 	FWbRect BarRect;
+	float TrayTop = 0.0f;     // the top of the open tray (the bar's top when none)
 	// ---- 2a ui-shell: the stock strip, the icon tray, the goal card (Ui/WbTray.cpp) ----
 	void StockStrip(float Dt);
 	void NewsTray();

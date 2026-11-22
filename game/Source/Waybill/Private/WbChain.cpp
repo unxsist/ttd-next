@@ -219,6 +219,7 @@ void FWbChain::Fill()
 			W.Have = int32(D.progress); W.Need = int32(D.target); W.bDone = D.done;
 			W.Text = W.Kind == EWbDeedKind::Made ? FString(UTF8_TO_TCHAR(wbg::Core::good_key(D.good).c_str())) + TEXT(" made")
 				: W.Kind == EWbDeedKind::TrainsRunning ? FString(TEXT("trains under way")) : W.Kind == EWbDeedKind::TrainsOwned ? FString(TEXT("trains")) : W.Kind == EWbDeedKind::TownsLinked ? FString(TEXT("towns linked")) : FString(TEXT("stations"));
+			if (W.Text.Len()) { W.Text[0] = FChar::ToUpper(W.Text[0]); }     // playtest 2a: the hover is a name ("Trains", "Timber made"), not a lowercase word
 			Sum += W.Need > 0 ? FMath::Min(1.0f, float(W.Have) / float(W.Need)) : 1.0f;
 			N.Deeds.Add(W);
 		}

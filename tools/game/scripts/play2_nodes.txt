@@ -1,0 +1,224 @@
+# Playtest 2a, session 3: to the later nodes at Fast (the notes of step 2a-playtest), seed 7. Two log lines (two camps,
+# two sawmills) through the tools; Signalling opens; the tree: a node selected by a click, switched and back
+# (progress kept?); Bridges and tunnels chosen before the stronger engine (no town link in this run: "the player
+# chooses the order"); a long bridge and the tunnel tool after it. `expect tick` marks the game's time.
+#   tools/game/run.sh pt-nodes tools/game/scripts/play2_nodes.txt --res 3440x1440
+preset 3
+world camps 1
+seed 7
+play
+speed 0
+chain plan
+expect plan
+bail
+chain cam plan:mid -35 30
+wait 20
+tool station
+xdrag plan:a0 plan:a1 20
+xdrag plan:b0 plan:b1 20
+tool track
+xdrag plan:line0 plan:line1 30
+action tool_works
+xmouse plan:works
+wait 6
+xclick
+tool depot
+xmouse plan:depot
+wait 4
+xclick
+xkey Escape
+wait 4
+expect stations 2
+expect works 1
+expect depots 1
+xmouse plan:depot
+wait 4
+xclick
+wait 6
+xmouse ui:depot_new
+xclick
+wait 4
+xmouse ui:buy_0
+xclick
+wait 4
+xmouse ui:buy_5
+xclick
+wait 2
+xclick
+wait 2
+xclick
+wait 4
+xmouse ui:depot_open
+xclick
+wait 6
+xmouse ui:order_add
+xclick
+wait 4
+xmouse plan:a0+1,0
+wait 4
+xclick
+wait 4
+xmouse plan:b0+1,0
+wait 4
+xclick
+wait 4
+expect orders 1 2
+bail
+xmouse ui:order_full_load_0
+xclick
+wait 4
+xmouse ui:train_go
+xclick
+wait 4
+xkey Escape
+xkey Escape
+wait 4
+expect tick
+speed 4
+# the second line from another camp while the first runs
+chain plan 2
+expect plan 2
+bail
+chain cam plan:2mid -35 30
+wait 10
+tool station
+xdrag plan:2a0 plan:2a1 20
+xdrag plan:2b0 plan:2b1 20
+tool track
+xdrag plan:2line0 plan:2line1 30
+action tool_works
+xmouse plan:2works
+wait 6
+xclick
+tool depot
+xmouse plan:2depot
+wait 4
+xclick
+xkey Escape
+wait 4
+expect stations 4
+expect works 2
+expect depots 2
+jshot p3_01_second_line
+until stock 1 125 600
+expect tick
+speed 1
+xmouse plan:2depot
+wait 4
+xclick
+wait 6
+xmouse ui:depot_new
+xclick
+wait 4
+xmouse ui:buy_0
+wait 30
+jshot p3_02_engine_cost
+xclick
+wait 4
+xmouse ui:buy_5
+xclick
+wait 2
+xclick
+wait 2
+xclick
+wait 4
+expect trains 2
+xmouse ui:depot_open
+xclick
+wait 6
+xmouse ui:order_add
+xclick
+wait 4
+xmouse plan:2a0+1,0
+wait 4
+xclick
+wait 4
+xmouse plan:2b0+1,0
+wait 4
+xclick
+wait 4
+expect orders 2 2
+xmouse ui:order_full_load_0
+xclick
+wait 4
+xmouse ui:train_go
+xclick
+wait 4
+xkey Escape
+xkey Escape
+expect tick
+speed 4
+until node 0 0 600
+expect tick
+speed 1
+wait 4
+jshot p3_03_signalling_open
+wait 40
+jshot p3_04_signalling_open_later
+# the tree: which node is chosen now? choose Bridges and tunnels by a click, then the engine, then back
+xmouse ui:research_open
+xclick
+wait 20
+jshot p3_05_tree_after_signalling
+expect node 1 selected
+xmouse ui:research_select_2
+wait 30
+jshot p3_06_bridges_hover
+xclick
+wait 10
+expect node 2 selected
+jshot p3_07_bridges_selected
+xkey Escape
+speed 4
+waitsec 20
+speed 1
+expect deed 2 0 >= 1
+xmouse ui:research_open
+xclick
+wait 10
+jshot p3_08_bridges_progress
+xmouse ui:research_select_1
+xclick
+wait 10
+expect node 1 selected
+jshot p3_09_switched_to_engine
+xmouse ui:research_select_2
+xclick
+wait 10
+expect node 2 selected
+expect deed 2 0 >= 1
+jshot p3_10_back_to_bridges
+xkey Escape
+wait 4
+expect tick
+speed 4
+until node 2 0 900
+expect tick
+speed 1
+wait 4
+jshot p3_11_bridges_open
+wait 40
+jshot p3_12_bridges_open_later
+# a long bridge (eight tiles head to head) over the free row, and the tunnel tool's hover
+chain cam plan:bridge0 -40 26
+wait 10
+xmouse ui:tool_bridge
+xclick
+wait 4
+xmouse plan:bridge0
+xpress
+xmouse plan:bridge0+7,0
+wait 10
+jshot p3_13_long_bridge_preview
+xrelease
+wait 20
+jshot p3_14_long_bridge
+xkey Escape
+xmouse ui:tool_tunnel
+wait 30
+jshot p3_15_tunnel_hover
+xmouse ui:research_open
+xclick
+wait 20
+jshot p3_16_tree_end
+quit

@@ -160,16 +160,18 @@ audio.woods = 0.9
 # world scenery (world-game, the notes of step night-world): the new map's options (0 or 1) and how the scenery is drawn
 world.towns = 1
 world.rivers = 1
-# farm fields (night-fields, docs/rules/12-fields.md, WbFields.cpp): with towns, 0 or 1. field.<crop>: a tint over the
+# farm fields (night-fields, docs/rules/12-fields.md, WbFields.cpp): with towns, 0 or 1. field.saturation: the crop
+# textures' saturation (1: as painted); field.<crop>: a tint over the
 # art's crop texture (1 1 1: as painted), and the stand-in's colour multiplier without the art; field.texture_m: metres
 # one crop texture covers; field.block_jitter: brightness from block to block; field.lift_cm: the crop over the land
 world.fields = 1
-field.wheat = 1 1 1
-field.barley = 1 1 1
-field.green = 1 1 1
-field.ploughed = 1 1 1
-field.hay = 1 1 1
-field.pasture = 1 1 1
+field.wheat = 0.82 0.80 0.85
+field.barley = 0.80 0.80 0.90
+field.green = 0.40 0.72 0.55
+field.ploughed = 0.45 0.72 1.2
+field.hay = 0.78 0.82 0.78
+field.pasture = 0.75 0.90 0.80
+field.saturation = 0.8
 field.texture_m = 8
 field.block_jitter = 0.10
 field.lift_cm = 5

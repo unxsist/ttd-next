@@ -33,13 +33,13 @@ wait 30
 jshot fields_whole
 # a track across the wheat east of Merrstad
 tool track
-cam 40 79.5 -40 16
+cam 42 79.5 -40 16
 wait 10
-xmouse tile:36.5,79.5
+xmouse tile:38.5,79.5
 xpress
-xmouse tile:40.5,79.5
+xmouse tile:42.5,79.5
 wait 3
-xmouse tile:46.5,79.5
+xmouse tile:47.5,79.5
 wait 6
 jshot fields_track_preview
 xrelease

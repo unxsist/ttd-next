@@ -71,10 +71,11 @@ void AWbFields::Init(UWbGame* InGame)
 	{
 		UMaterialInterface* M = A.ArtMaterial(CropArt[c]);
 		const FLinearColor Tint = Tune.C(*FString::Printf(TEXT("field.%s"), CropKeys[c]), FLinearColor(-1, -1, -1, -1));
-		if (M && Tint.R >= 0.0f)
+		if (M)
 		{
 			UMaterialInstanceDynamic* D = UMaterialInstanceDynamic::Create(M, this);
-			D->SetVectorParameterValue(TEXT("Tint"), Tint);
+			if (Tint.R >= 0.0f) { D->SetVectorParameterValue(TEXT("Tint"), Tint); }
+			D->SetScalarParameterValue(TEXT("Sat"), Tune.F(TEXT("field.saturation"), 0.8f));
 			M = D;
 		}
 		CropMats[c] = M;
@@ -208,21 +209,26 @@ void AWbFields::BuildChunk(int32 Cx, int32 Cy)
 				S.C.Add(Col);
 				S.N.Add(FVector::UpVector);
 			}
-			// the fold as the land's; normals per triangle (flat facets as the land)
+			// the fold as the land's; smooth normals at the corners from the land round them (no tile-sized facets in a
+			// field's even colour)
 			const bool bSwNe = FieldSplitSwNe(h);
 			const int32 T0[3] = { 0, 1, bSwNe ? 3 : 2 }, T1[3] = { bSwNe ? 0 : 1, 3, 2 };
 			auto Face = [&](const int32 (&Tr)[3])
 			{
 				const FVector A = S.P[Base + Tr[0]], B = S.P[Base + Tr[1]], C = S.P[Base + Tr[2]];
-				FVector Nf = FVector::CrossProduct(B - A, C - A).GetSafeNormal();
 				// Unreal's front face: (b - a) x (c - a) points down for an up-facing surface
-				if (Nf.Z > 0.0) { S.I.Append({ Base + Tr[0], Base + Tr[2], Base + Tr[1] }); }
-				else { S.I.Append({ Base + Tr[0], Base + Tr[1], Base + Tr[2] }); Nf = -Nf; }
-				return Nf.Z < 0 ? -Nf : Nf;
+				if (FVector::CrossProduct(B - A, C - A).Z > 0.0) { S.I.Append({ Base + Tr[0], Base + Tr[2], Base + Tr[1] }); }
+				else { S.I.Append({ Base + Tr[0], Base + Tr[1], Base + Tr[2] }); }
 			};
-			const FVector N0 = Face(T0), N1 = Face(T1);
-			const FVector Navg = (N0 + N1).GetSafeNormal();
-			for (int32 k = 0; k < 4; ++k) { S.N[Base + k] = Navg; }
+			Face(T0);
+			Face(T1);
+			for (int32 k = 0; k < 4; ++k)
+			{
+				const int32 Px = X + (k & 1), Py = Y + (k >> 1);
+				const double Dx = (Core.point(Px + 1, Py) - Core.point(Px - 1, Py)) * L / (2.0 * Ts);
+				const double Dy = (Core.point(Px, Py + 1) - Core.point(Px, Py - 1)) * L / (2.0 * Ts);
+				S.N[Base + k] = FVector(-Dx, Dy, 1.0).GetSafeNormal();     // map y runs to Unreal -Y
+			}
 
 			// ---- the edges: a hedge, fence, wall or gate along each edge the core gives a boundary
 			static const int32 EC[4][2] = { { 0, 2 }, { 1, 3 }, { 0, 1 }, { 2, 3 } };   // the edge's corners (SW, SE, NW, NE), along +X or +Y

@@ -183,7 +183,7 @@ def build_field_master(mpc):
     white = unreal.load_asset("/Engine/EngineResources/WhiteSquareTexture")
     ins = [("P", wp), ("UV", uv), ("B", uv1), ("Tex", g.tex_object("Tex", white)), ("Tm", g.node(unreal.MaterialExpressionTime)),
            ("W", g.mpc(mpc, "Wind")), ("WW", g.mpc(mpc, "WindWave"))]
-    for name, val in (("Sheen", 0.5), ("Tone", 0.10), ("ToneMetres", 70.0), ("Detail", 1.0), ("RowDark", 0.0)):
+    for name, val in (("Sheen", 0.5), ("Tone", 0.10), ("ToneMetres", 70.0), ("Detail", 1.0), ("Sat", 0.8)):
         ins.append((name, g.scalar(name, val)))
     ins.append(("Tint", g.vector("Tint", (1.0, 1.0, 1.0))))
     code = (WIND_HEAD.replace("WbWindFn", "WbFieldFn") +
@@ -195,6 +195,7 @@ def build_field_master(mpc):
             " float2 m = P.xy / 100.0;"
             " float tone = F.n(m / ToneMetres + 3.7) * 0.6 + F.n(m / (ToneMetres * 0.31) + 9.1) * 0.4;"
             " float bright = (B.x > 0.0 ? B.x : 1.0) * (1.0 + Tone * (tone - 0.5) * 2.0);"
+            " t = lerp(dot(t, float3(0.2126, 0.7152, 0.0722)).xxx, t, Sat);"
             " return t * Tint.rgb * bright * (1.0 + Sheen * 0.35 * (g - 0.35));")
     base = g.custom(code, ins, description="Field")
     MEL.connect_material_property(base, "", MP.MP_BASE_COLOR)

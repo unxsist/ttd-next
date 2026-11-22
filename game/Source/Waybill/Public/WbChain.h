@@ -266,7 +266,8 @@ public:
 
 	// ---- show, don't tell ----
 	/** The bar button the selected node's next deed needs (a soft pulse on it): "tool_works", "tool_station",
-	 *  "tool_track", "tool_depot", "tool_train", "research_open", ... None when nothing needs doing. */
+	 *  "tool_track", "tool_depot", "research_open", ... or "open_depot_<id>" when a train is wanted and a depot stands
+	 *  (pulse that depot in the world: its panel buys trains). None when nothing needs doing. */
 	FName Pulse() const { return PulseV; }
 
 	// ---- news ----

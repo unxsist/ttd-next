@@ -266,6 +266,9 @@ bool FWbTools::CommandNow(wbg::Cmd& C, TArray<wbg::PieceRef>& ExtraRed) const
 			C.kind = wbg::CmdKind::RemoveWorks; C.x = Tx; C.y = Ty;
 			return true;
 		}
+		// right after a works is placed the pointer still rests on it: no red "a works is in the way" until it moves
+		if (HoverTile == QuietTile) { return false; }
+		QuietTile = FIntPoint(-1, -1);
 		const FIntRect R = WorksTiles();
 		C.kind = wbg::CmdKind::PlaceWorks; C.x = R.Min.X; C.y = R.Min.Y; C.dir = uint8(WorksTurn & 1);
 		C.target = Game->Chain().WorksKinds().IsValidIndex(Game->Chain().GetWorksKind()) ? Game->Chain().WorksKinds()[Game->Chain().GetWorksKind()].CoreKind : 1;
@@ -606,6 +609,7 @@ void FWbTools::Release()
 		LastExec = Game->Exec(C);
 		bLastExecOk = LastExec.ok;
 		++ExecCount;
+		if (LastExec.ok && C.kind == wbg::CmdKind::PlaceWorks) { QuietTile = HoverTile; }     // 2a (playtest finding 7)
 		if (!LastExec.ok) { UE_LOG(LogWb, Display, TEXT("LogWb: tool %s refused: %s"), Name(Tool), UTF8_TO_TCHAR(LastExec.text.c_str())); }
 		else if (!CostText(LastExec).IsEmpty()) { Game->Hud().AddFloat(TEXT("−") + CostText(LastExec), HitUE); }     // 2a: the goods it took
 		// A placed train or a single tunnel puts nothing more in hand; the tool stays, as TTD's do.

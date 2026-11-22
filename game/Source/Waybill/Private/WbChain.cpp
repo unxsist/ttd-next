@@ -367,12 +367,16 @@ void FWbChain::FillPulse()
 	if (!bWorksServed) { PulseV = TEXT("tool_station"); return; }
 	int32 Engines = 0;
 	for (const wbg::TrainInfo& T : C.train_infos()) { Engines += T.has_engine ? 1 : 0; }
-	if (C.depots().empty()) { PulseV = TEXT("tool_depot"); return; }
-	if (Engines == 0) { PulseV = TEXT("tool_depot"); return; }
+	// a train is bought in a depot's panel: once a depot stands, the depot itself is what to click (open_depot_<id>),
+	// not the Depot tool (playtest finding 4)
+	const std::vector<wbg::DepotView> Ds = C.depots();
+	if (Ds.empty()) { PulseV = TEXT("tool_depot"); return; }
+	const FName OpenDepot(*FString::Printf(TEXT("open_depot_%u"), Ds[0].id));
+	if (Engines == 0) { PulseV = OpenDepot; return; }
 	for (const FWbDeed& D : NodesV[SelectedV].Deeds)
 	{
 		if (D.bDone) { continue; }
-		if (D.Kind == EWbDeedKind::TrainsRunning || D.Kind == EWbDeedKind::TrainsOwned) { PulseV = TEXT("tool_depot"); return; }
+		if (D.Kind == EWbDeedKind::TrainsRunning || D.Kind == EWbDeedKind::TrainsOwned) { PulseV = OpenDepot; return; }
 		if (D.Kind == EWbDeedKind::Stations) { PulseV = TEXT("tool_station"); return; }
 		if (D.Kind == EWbDeedKind::TownsLinked) { PulseV = TEXT("tool_track"); return; }
 	}

@@ -20,7 +20,7 @@
 // (fo2_leaf_oak, fo2_leaf_lime, fo2_leaf_birch, fo2_leaf_poplar, fo2_leaf_haw, fo2_leaf_fruit, fo2_needle,
 // fo2_needle_pine, fo2_blossom, fo2_bark, fo2_bark_birch, fo2_bark_pine, fo2_grass, fo2_flower, fo2_fern, fo2_reed,
 // fo2_lily), flora.<slot>.hue (how far each plant's colour wanders, 1 = as made), flora.<slot>.transmit (light through
-// the leaves). The meadow's colours are land.mat.* (AWbCover::LandMaterial).
+// the leaves). The meadow's colours are land.mat.* (AWbCover::Tuned).
 #pragma once
 
 #include "CoreMinimal.h"
@@ -52,6 +52,9 @@ public:
 
 	/** How wooded the ground at grid point (Px, Py) is, 0..1 (the four tiles round it), for the land's wood floor. */
 	static float WoodAt(const UWbGame* Game, int32 Px, int32 Py);
+	/** look-c: a dynamic instance of Base whose parameters tune.txt sets live, <Prefix><Parameter> = value (land.mat.GrassTint,
+	 *  water.mat.Deep, ...): every scalar and vector parameter of the material can be set this way; null stays null. */
+	UMaterialInterface* Tuned(UMaterialInterface* Base, const FString& Prefix);
 	/** flora-2: the land's vertex colour at grid point (Px, Py) for the art's land material: red = flower drift, green =
 	 *  long grass, blue = the wood (0.3 + 0.7 x density, under 0.3 none), alpha = land (0.6 on the shore's sand; elsewhere
 	 *  0.55..1 = the flower drift's colour family). The plants
@@ -62,8 +65,6 @@ public:
 	static double LongAt(double X, double Y);
 	/** The flower drift's colour family there, 0..1 (under 0.45 white, then yellow, over 0.72 lilac). */
 	static double FlowerFamilyAt(double X, double Y);
-	/** The land material with the land.mat.* overrides of tune.txt (a dynamic instance), or the material itself. */
-	static UMaterialInterface* LandMaterial(UObject* Outer, UMaterialInterface* Base);
 
 	static constexpr int32 Block = 32;
 
@@ -77,6 +78,10 @@ private:
 	UPROPERTY(Transient) TArray<TObjectPtr<UInstancedStaticMeshComponent>> Comps;   // per block and mesh
 	UPROPERTY(Transient) TObjectPtr<UMaterialParameterCollection> Wind;
 	UPROPERTY(Transient) TMap<TObjectPtr<UMaterialInterface>, TObjectPtr<UMaterialInstanceDynamic>> Flora;   // slot material -> its tuned instance
+	/** The materials made by Tuned and their key prefixes. */
+	UPROPERTY(Transient) TArray<TObjectPtr<UMaterialInstanceDynamic>> TunedMids;
+	TArray<FString> TunedPrefixes;
+	static void ApplyTuned(UMaterialInstanceDynamic* Mid, const FString& Prefix);
 	int32 W = 0, H = 0, BlocksX = 0, BlocksY = 0;
 	uint32 TuneRevision = 0;
 	int32 LastPreset = -1;

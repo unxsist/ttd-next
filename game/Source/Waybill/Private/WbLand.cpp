@@ -70,12 +70,14 @@ void AWbLand::Init(UWbGame* InGame)
 	ArtWater = A.ArtMaterial(TEXT("Water"));
 	if (!ArtWater) { ArtWater = A.ArtMaterial(TEXT("TileWater")); }
 	ArtWall = A.ArtMaterial(TEXT("StoneWall"));
-	// look pass 2: the land's material with the land.mat.* tune overrides; trees and ground cover drawn by AWbCover
-	ArtLand = AWbCover::LandMaterial(this, ArtLand);
+	// look pass 2: trees and ground cover drawn by AWbCover; the land's and the water's materials with the land.mat.* and
+	// water.mat.* tune overrides (look-c: live)
 	FActorSpawnParameters Sp;
 	Sp.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 	Cover = GetWorld()->SpawnActor<AWbCover>(Sp);
 	Cover->Init(Game, this);
+	ArtLand = Cover->Tuned(ArtLand, TEXT("land.mat."));
+	ArtWater = Cover->Tuned(ArtWater, TEXT("water.mat."));
 	GArtWater = ArtWater != nullptr;
 	GridMid = UMaterialInstanceDynamic::Create(A.GhostMaterial(), this);
 	GridMid->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.02f, 0.03f, 0.02f));

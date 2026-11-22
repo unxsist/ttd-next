@@ -24,6 +24,8 @@
 //       expect stations N | depots N | orders TRAIN N | status TRAIN KEY | stops_min TRAIN N | panel NAME
 //       xdrag A B FRAMES perf NAME      measures frame times during the drag and its animation
 //       animstep SECONDS                every frame moves the build animation on by exactly that (0: real time)
+//   film NAME SECONDS FPS X0 Y0 YAW0 TILES0 X1 Y1 YAW1 TILES1    (look-c) a clip: the game on a fixed time step of 1/FPS,
+//                          a JPG every frame (<out>/film/NAME_0000.jpg ...), the camera eased from the first view to the second
 //   quit
 #pragma once
 
@@ -87,4 +89,8 @@ private:
 	int32 UntilN = 0;
 	double UntilEnd = 0.0;
 	bool UntilMet() const;
+	// film (look-c)
+	FString FilmName;
+	int32 FilmFrame = -1, FilmFrames = 0;
+	double FilmView[2][4] = {};
 };

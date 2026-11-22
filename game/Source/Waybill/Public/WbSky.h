@@ -41,4 +41,6 @@ public:
 	float TiltAmount = 0.0f;
 	void ApplyTiltShift(float Dt);
 	uint32 LastRevision = 0;
+	// look-c: the tune revision Apply() last saw (a live wb.Set re-applies the light, sky and grade)
+	uint32 AppliedRevision = 0;
 };

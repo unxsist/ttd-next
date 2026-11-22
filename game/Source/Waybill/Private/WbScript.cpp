@@ -235,6 +235,16 @@ bool FWbScript::Run(const FString& Raw)
 	else if (C == TEXT("speed")) { Game->SetSpeed(FCString::Atoi(*Arg)); }
 	else if (C == TEXT("undo")) { Game->Undo(); Wait = 2; }
 	else if (C == TEXT("redo")) { Game->Redo(); Wait = 2; }
+	else if (C == TEXT("film") && A.Num() >= 12)
+	{
+		FilmName = Arg;
+		const double Fps = FMath::Max(1.0, FCString::Atod(*A[3]));
+		FilmFrames = FMath::Max(1, int32(FCString::Atod(*A[2]) * Fps));
+		for (int32 k = 0; k < 8; ++k) { FilmView[k / 4][k % 4] = FCString::Atod(*A[4 + k]); }
+		FilmFrame = 0;
+		FApp::SetUseFixedTimeStep(true);
+		FApp::SetFixedDeltaTime(1.0 / Fps);
+	}
 	else if (C == TEXT("shot") || C == TEXT("jshot"))
 	{
 		PendingShot = Arg;
@@ -335,6 +345,32 @@ void FWbScript::Tick(float Dt)
 	++Frames;
 	for (auto It = Holds.CreateIterator(); It; ++It) { if (--It.Value() <= 0) { It.RemoveCurrent(); } }
 	if (!PerfName.IsEmpty()) { PerfFrame(); }
+	// film (look-c): one still a frame on the fixed time step, the camera eased along its path
+	if (FilmFrame >= 0 && !bShotPending)
+	{
+		if (FilmFrame >= FilmFrames)
+		{
+			FilmFrame = -1;
+			FApp::SetUseFixedTimeStep(false);
+			UE_LOG(LogWb, Display, TEXT("LogWb: film %s: %d frames"), *FilmName, FilmFrames);
+		}
+		else
+		{
+			if (AWbCameraRig* Rig = Game->GetRig())
+			{
+				const double U = FMath::SmoothStep(0.0, 1.0, double(FilmFrame) / FMath::Max(1, FilmFrames - 1));
+				auto L = [&](int32 k) { return FMath::Lerp(FilmView[0][k], FilmView[1][k], U); };
+				Rig->Place(FVector2D(L(0), L(1)), L(2), FMath::Exp(FMath::Lerp(FMath::Loge(FilmView[0][3]), FMath::Loge(FilmView[1][3]), U)));
+			}
+			PendingShot = FString::Printf(TEXT("%s_%04d"), *FilmName, FilmFrame);
+			bShotJpg = true;
+			bShotPending = true;
+			FScreenshotRequest::RequestScreenshot(true);
+			++FilmFrame;
+		}
+		return;
+	}
+	if (FilmFrame >= 0) { return; }
 	if (TourUntil > 0.0)
 	{
 		const double T = FPlatformTime::Seconds() - TourStart;
@@ -390,7 +426,7 @@ void FWbScript::Tick(float Dt)
 		LineNo = At + 1;
 		const FString L = Lines[At++];
 		if (!Run(L)) { return; }
-		if (Wait > 0 || WaitUntil > 0.0 || bShotPending || !PerfName.IsEmpty() || DragFrame >= 0 || TourUntil > 0.0 || !UntilWhat.IsEmpty()) { return; }
+		if (Wait > 0 || WaitUntil > 0.0 || bShotPending || !PerfName.IsEmpty() || DragFrame >= 0 || TourUntil > 0.0 || !UntilWhat.IsEmpty() || FilmFrame >= 0) { return; }
 	}
 	Finish();
 }
@@ -413,9 +449,10 @@ bool FWbScript::OnShot(int32 Width, int32 Height, const TArray<FColor>& Pixels)
 	TArray64<uint8> Data;
 	if (bShotJpg) { FImageUtils::CompressImage(Data, TEXT("jpg"), FImageView(Opaque.GetData(), Width, Height), 88); }
 	else { FImageUtils::PNGCompressImageArray(Width, Height, TArrayView64<const FColor>(Opaque.GetData(), Opaque.Num()), Data); }
-	const FString File = Wb::OutDir() / TEXT("ui") / (PendingShot + (bShotJpg ? TEXT(".jpg") : TEXT(".png")));
+	// a film's frames go to <out>/film (run.sh fetches <out>/ui only)
+	const FString File = Wb::OutDir() / (FilmFrame >= 0 ? TEXT("film") : TEXT("ui")) / (PendingShot + (bShotJpg ? TEXT(".jpg") : TEXT(".png")));
 	FFileHelper::SaveArrayToFile(Data, *File);
-	UE_LOG(LogWb, Display, TEXT("LogWb: still %s (%d x %d), animation clock %.3f s"), *File, Width, Height, AWbBuildFx::Clock);
+	if (FilmFrame < 0) { UE_LOG(LogWb, Display, TEXT("LogWb: still %s (%d x %d), animation clock %.3f s"), *File, Width, Height, AWbBuildFx::Clock); }
 	return true;
 }
 

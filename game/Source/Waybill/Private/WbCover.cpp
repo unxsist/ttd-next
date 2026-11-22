@@ -10,6 +10,7 @@
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Engine/World.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "Materials/MaterialInterface.h"
 #include "Materials/MaterialParameterCollection.h"
 #include "Materials/MaterialParameterCollectionInstance.h"
 
@@ -162,7 +163,12 @@ void AWbCover::ApplyWind()
 void AWbCover::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
-	if (FWbTune::Get().Revision != TuneRevision) { ApplyWind(); ApplyFlora(); }
+	if (FWbTune::Get().Revision != TuneRevision)
+	{
+		ApplyWind();
+		ApplyFlora();
+		for (int32 i = 0; i < TunedMids.Num(); ++i) { if (TunedMids[i]) { ApplyTuned(TunedMids[i], TunedPrefixes[i]); } }
+	}
 	// the Low preset drops the small plants first (grass, flowers, ferns, reeds, lilies); trees and bushes stay
 	const int32 Preset = Game ? Game->Settings().Preset : 2;
 	if (LastPreset >= 0 && (Preset == 0) != (LastPreset == 0) && W > 0) { RebuildAll(); }
@@ -186,28 +192,35 @@ float AWbCover::WoodAt(const UWbGame* InGame, int32 Px, int32 Py)
 	return Sum * 0.25f;
 }
 
-UMaterialInterface* AWbCover::LandMaterial(UObject* Outer, UMaterialInterface* Base)
+UMaterialInterface* AWbCover::Tuned(UMaterialInterface* Base, const FString& Prefix)
 {
 	if (!Base) { return nullptr; }
+	UMaterialInstanceDynamic* Mid = UMaterialInstanceDynamic::Create(Base, this);
+	TunedMids.Add(Mid);
+	TunedPrefixes.Add(Prefix);
+	ApplyTuned(Mid, Prefix);
+	return Mid;
+}
+
+void AWbCover::ApplyTuned(UMaterialInstanceDynamic* Mid, const FString& Prefix)
+{
 	const FWbTune& T = FWbTune::Get();
-	static const TCHAR* Vectors[] = { TEXT("GrassTint"), TEXT("LongTint"), TEXT("PatchA"), TEXT("PatchB"), TEXT("WoodTint"), TEXT("ShoreTint"), TEXT("BankTint"), TEXT("SlopeTint"),
-		TEXT("FlowerTint"), TEXT("FlowerLift") };
-	static const TCHAR* Scalars[] = { TEXT("Detail"), TEXT("Sheen"), TEXT("LongLo"), TEXT("LongHi"), TEXT("WoodAmount"), TEXT("ShoreLo"), TEXT("ShoreHi"), TEXT("ShoreRag"),
-		TEXT("TileTone"), TEXT("GrassMetres"), TEXT("BankAmount"), TEXT("MacroAmount"), TEXT("MacroMetres"), TEXT("FlowerAmount"), TEXT("FlowerLo"), TEXT("FlowerHi"),
-		TEXT("FlowerRag"), TEXT("FlowerMetres") };
-	UMaterialInstanceDynamic* Mid = nullptr;
-	auto Get = [&]() { if (!Mid) { Mid = UMaterialInstanceDynamic::Create(Base, Outer); } return Mid; };
-	for (const TCHAR* V : Vectors)
+	TArray<FMaterialParameterInfo> Infos;
+	TArray<FGuid> Ids;
+	Mid->GetAllVectorParameterInfo(Infos, Ids);
+	for (const FMaterialParameterInfo& I : Infos)
 	{
-		const FString Key = FString(TEXT("land.mat.")) + V;
-		if (T.Has(*Key)) { Get()->SetVectorParameterValue(V, T.C(*Key, FLinearColor::White)); }
+		const FString Key = Prefix + I.Name.ToString();
+		if (T.Has(*Key)) { Mid->SetVectorParameterValue(I.Name, T.C(*Key, FLinearColor::White)); }
 	}
-	for (const TCHAR* S : Scalars)
+	Infos.Reset();
+	Ids.Reset();
+	Mid->GetAllScalarParameterInfo(Infos, Ids);
+	for (const FMaterialParameterInfo& I : Infos)
 	{
-		const FString Key = FString(TEXT("land.mat.")) + S;
-		if (T.Has(*Key)) { Get()->SetScalarParameterValue(S, T.F(*Key, 0.0f)); }
+		const FString Key = Prefix + I.Name.ToString();
+		if (T.Has(*Key)) { Mid->SetScalarParameterValue(I.Name, T.F(*Key, 0.0f)); }
 	}
-	return Mid ? static_cast<UMaterialInterface*>(Mid) : Base;
 }
 
 UMaterialInterface* AWbCover::FloraMaterial(UMaterialInterface* Base)
@@ -229,14 +242,28 @@ void AWbCover::ApplyFlora()
 		if (!Mid || !It.Key) { continue; }
 		const FString Key = FString(TEXT("flora.")) + It.Key->GetName().Mid(3);     // MI_fo2_leaf_oak -> flora.fo2_leaf_oak
 		Mid->ClearParameterValues();
+		// look-c: the whole picture's grade on top of flora-2's colours: plant.grade multiplies every leaf and needle's
+		// Tint (linear), plant.grade_grass the grass, ferns, reeds and lilies; plant.transmit scales the light through the
+		// leaves and needles
+		const FString Slot = It.Key->GetName().Mid(3);
+		const bool bTree = Slot.StartsWith(TEXT("fo2_leaf")) || Slot.StartsWith(TEXT("fo2_needle"));
+		const bool bLow = Slot == TEXT("fo2_grass") || Slot == TEXT("fo2_fern") || Slot == TEXT("fo2_reed") || Slot == TEXT("fo2_lily");
+		const FLinearColor Grade = bTree ? T.C(TEXT("plant.grade"), FLinearColor::White) : bLow ? T.C(TEXT("plant.grade_grass"), FLinearColor::White) : FLinearColor::White;
+		FLinearColor Tint;
+		bool bTint = It.Key->GetVectorParameterValue(FHashedMaterialParameterInfo(TEXT("Tint")), Tint);
 		if (T.Has(*Key))
 		{
 			const FLinearColor C = T.C(*Key, FLinearColor::White);
-			Mid->SetVectorParameterValue(TEXT("Tint"), FLinearColor(SrgbToLinear(C.R), SrgbToLinear(C.G), SrgbToLinear(C.B), 1.0f));
+			Tint = FLinearColor(SrgbToLinear(C.R), SrgbToLinear(C.G), SrgbToLinear(C.B), 1.0f);
+			bTint = true;
 		}
+		if (bTint) { Mid->SetVectorParameterValue(TEXT("Tint"), FLinearColor(Tint.R * Grade.R, Tint.G * Grade.G, Tint.B * Grade.B, 1.0f)); }
 		const FString Hue = Key + TEXT(".hue"), Transmit = Key + TEXT(".transmit");
 		if (T.Has(*Hue)) { Mid->SetScalarParameterValue(TEXT("InstanceHue"), T.F(*Hue, 1.0f)); }
-		if (T.Has(*Transmit)) { Mid->SetScalarParameterValue(TEXT("TransmitAmount"), T.F(*Transmit, 0.8f)); }
+		float Tr = 0.8f;
+		const bool bTr = T.Has(*Transmit) ? (Tr = T.F(*Transmit, 0.8f), true) : It.Key->GetScalarParameterValue(FHashedMaterialParameterInfo(TEXT("TransmitAmount")), Tr);
+		if (bTr) { Mid->SetScalarParameterValue(TEXT("TransmitAmount"), Tr * (bTree ? T.F(TEXT("plant.transmit"), 1.0f) : 1.0f)); }
+		ApplyTuned(Mid, FString(TEXT("plant.")) + Slot + TEXT("."));
 		// how much more the woody plants move when seen from further away (the material's FarSway; grass keeps its own)
 		if (T.Has(TEXT("tree.far_sway")) && !Key.Contains(TEXT("grass")) && !Key.Contains(TEXT("flower")))
 		{

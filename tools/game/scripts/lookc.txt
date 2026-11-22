@@ -1,0 +1,57 @@
+# look-c (the whole picture): the seed-1 sites of the look pass, two trains with steam, Top preset; stills at the
+# cameras of the look-2 frames (close = the target's camera, bridge, shore, mid, whole map). Variants: put
+# "console wb.Set <key> <value>" lines before a still (tools/game/scripts/lookc_*.txt).
+# the map of steps 1a and 1b (no towns or rivers): the sites below are on it
+world towns 0
+world rivers 0
+seed 1
+play
+preset 3
+wait 60
+speed 0
+tool track
+xdrag tile:44.5,20.5 tile:46.5,20.5 30
+xmouse tile:47.25,20.75
+xpress
+xmouse tile:48.2,21.7
+wait 3
+xmouse tile:49.25,22.75
+wait 6
+xrelease
+tool bridge
+cam 107 19 -45 22
+wait 10
+xmouse tile:102.5,19.5
+xpress
+xmouse tile:108.5,19.5
+wait 3
+xmouse tile:113.5,19.5
+wait 6
+xrelease
+tool track
+xdrag tile:101.5,19.5 tile:95.5,19.5 30
+xdrag tile:114.5,19.5 tile:120.5,19.5 30
+tool train
+xmouse tile:97.6,19.5
+xclick
+xmouse tile:45.6,20.5
+xclick
+tool none
+xmouse 1720 720
+speed 1
+cam 47 21 -60 12
+waitsec 6
+jshot c_close
+cam 104 19 -45 14
+waitsec 3
+jshot c_bridge
+cam 109 24 -45 9
+waitsec 3
+jshot c_shore
+cam 64 40 -45 40
+waitsec 3
+jshot c_mid
+cam 64 64 -45 128
+waitsec 4
+jshot c_wide
+quit

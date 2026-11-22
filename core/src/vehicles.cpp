@@ -12,6 +12,7 @@ const std::vector<VehicleModel>& vehicle_models() {
       {VehicleKind::Coach, "vehicle_coach", "Four-wheel coach", false, 900, 0, 0, 16},
       {VehicleKind::TenderEngine, "vehicle_tender_engine", "Kestrel tender engine", true, 7800, 95, 750, 82},
       {VehicleKind::CoveredVan, "vehicle_covered_van", "Covered van", false, 700, 0, 0, 13},
+      {VehicleKind::LogWagon, "vehicle_log_wagon", "Log wagon", false, 650, 0, 0, 11},  // 2a
   };
   return models;
 }

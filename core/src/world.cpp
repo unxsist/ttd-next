@@ -960,6 +960,7 @@ void make_towns(State& s) {
 
 Reason world_in_way(const State& s, TileXY t) {
   const TileData& d = s.td(t);
+  if (d.structure == Structure::Works) return Reason::WorksInWay;  // 2a: a source or works holds its tiles
   if (d.river & kRiverBit) return Reason::RiverHere;
   if (d.house) return Reason::HouseHere;
   if (d.road & kRoadSides) return Reason::RoadInWay;

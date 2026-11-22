@@ -106,6 +106,7 @@ Reason check_build_piece(const State& s, TileXY t, Piece p) {
   if (d.structure == Structure::TunnelMouth) return has_piece(d.pieces, p) ? Reason::NothingToBuild : Reason::TunnelInWay;
   if (d.structure == Structure::Station) return has_piece(d.pieces, p) ? Reason::NothingToBuild : Reason::StationInWay;
   if (d.structure == Structure::Depot) return Reason::DepotInWay;
+  if (d.structure == Structure::Works) return Reason::WorksInWay;  // 2a
   if (has_piece(d.pieces, p)) return Reason::NothingToBuild;
   if (signals_refuse_piece(s, t, p)) return Reason::SignalsInWay;  // 1c: TTD's "remove the signals first"
   if (s.is_water(t)) return Reason::OnWater;
@@ -535,6 +536,7 @@ Outcome plan_build_bridge(const State& s, const BuildBridge& c, UndoEntry* e, bo
     if (d.structure == Structure::Station) return refused_at(Reason::StationInWay, t);
     if (d.structure == Structure::Depot) return refused_at(Reason::DepotInWay, t);
     if (d.house) return refused_at(Reason::HouseHere, t);  // world: houses are too tall (roads and rivers are fine)
+    if (d.structure == Structure::Works) return refused_at(Reason::WorksInWay, t);  // 2a: works are too tall
     const uint32_t i = s.ti(t);
     if ((axis == Axis::X ? s.over_x[i] : s.over_y[i]) != 0) return refused_at(Reason::BridgeCrossing, t);
     const uint32_t other = axis == Axis::X ? s.over_y[i] : s.over_x[i];
@@ -837,6 +839,9 @@ Outcome describe_entry(const UndoEntry& en, bool undoing) {
   o.pieces_refused.clear();
   o.points_refused.clear();
   o.price = Price{};
+  o.cost.clear();
+  o.missing.clear();
+  o.locked_by = 0;
   if (undoing) {
     std::swap(o.pieces_added, o.pieces_removed);
     std::swap(o.bridges_added, o.bridges_removed);
@@ -845,6 +850,7 @@ Outcome describe_entry(const UndoEntry& en, bool undoing) {
     std::swap(o.platforms_added, o.platforms_removed);
     std::swap(o.depots_added, o.depots_removed);
     std::swap(o.stations_added, o.stations_removed);
+    std::swap(o.works_added, o.works_removed);
     for (PointMove& m : o.points_moved) std::swap(m.from, m.to);
     o.trees_cleared.clear();
     o.foundations_added.clear();
@@ -865,7 +871,33 @@ Outcome plain_build_bridge(const State& s, const BuildBridge& c, UndoEntry* e, b
 }
 Outcome plain_build_tunnel(const State& s, const BuildTunnel& c, UndoEntry* e) { return plan_build_tunnel(s, c, e); }
 
+namespace {
+Outcome plan_command_inner(const State& s, const Command& cmd, UndoEntry* e);
+}  // namespace
+
 Outcome plan_command(const State& s, const Command& cmd, UndoEntry* e) {
+  Outcome o = plan_command_inner(s, cmd, e);
+  // 2a: the cost in goods and the research locks (chain.cpp)
+  const bool undoing = std::get_if<Undo>(&cmd) != nullptr;
+  if (undoing || std::get_if<Redo>(&cmd)) {
+    if (o.ok) {
+      const std::vector<UndoEntry>& stack = undoing ? s.undo : s.redo;
+      o.cost = stack.back().spend;  // on the undo stack: what it gives back (negative); on the redo stack: what it spends
+      for (const GoodAmount& a : o.cost)
+        if (a.amount > s.stock[size_t(a.good)]) o.missing.push_back({a.good, a.amount, s.stock[size_t(a.good)]});
+      if (!o.missing.empty()) {
+        o.ok = false;
+        o.reason = Reason::NotEnoughGoods;
+      }
+    }
+    return o;
+  }
+  chain_price(s, cmd, o, e);
+  return o;
+}
+
+namespace {
+Outcome plan_command_inner(const State& s, const Command& cmd, UndoEntry* e) {
   const bool adjust = s.settings.adjust_land;  // land adjusts (docs/rules/13-land-adjusts.md)
   if (auto* c = std::get_if<Terraform>(&cmd)) return plan_terraform(s, *c, e);
   if (auto* c = std::get_if<BuildTrack>(&cmd)) return adjust ? adjust_build_track(s, *c, e) : plan_build_track(s, *c, e);
@@ -897,7 +929,12 @@ Outcome plan_command(const State& s, const Command& cmd, UndoEntry* e) {
   if (auto* c = std::get_if<RemoveSignal>(&cmd)) return plan_remove_signal(s, *c, e);
   if (auto* c = std::get_if<RemoveSignals>(&cmd)) return plan_remove_signals(s, *c, e);
   if (auto* c = std::get_if<PlaceSuggested>(&cmd)) return plan_place_suggested(s, *c, e);
-  if (std::get_if<SetSettings>(&cmd)) {
+  // 2a: the first chain (chain.cpp)
+  if (auto* c = std::get_if<BuildWorks>(&cmd)) return adjust ? adjust_build_works(s, *c, e) : plan_build_works(s, *c, e);
+  if (auto* c = std::get_if<RemoveWorks>(&cmd)) return plan_remove_works(s, *c, e);
+  if (auto* c = std::get_if<SelectNode>(&cmd)) return plan_select_node(s, *c, e);
+  if (auto* c = std::get_if<SetOrderFullLoad>(&cmd)) return plan_set_full_load(s, *c, e);
+  if (std::get_if<SetSettings>(&cmd) || std::get_if<SetSandbox>(&cmd)) {
     Outcome o;
     o.ok = true;
     return o;
@@ -911,6 +948,7 @@ Outcome plan_command(const State& s, const Command& cmd, UndoEntry* e) {
   }
   return refused(Reason::BadCommand);
 }
+}  // namespace
 
 bool is_undo_step(const Command& cmd) {
   return std::holds_alternative<Terraform>(cmd) || std::holds_alternative<BuildTrack>(cmd) ||
@@ -923,7 +961,9 @@ bool is_undo_step(const Command& cmd) {
          // 1c
          std::holds_alternative<BuildSignal>(cmd) || std::holds_alternative<BuildSignals>(cmd) ||
          std::holds_alternative<RemoveSignal>(cmd) || std::holds_alternative<RemoveSignals>(cmd) ||
-         std::holds_alternative<PlaceSuggested>(cmd);
+         std::holds_alternative<PlaceSuggested>(cmd) ||
+         // 2a
+         std::holds_alternative<BuildWorks>(cmd) || std::holds_alternative<RemoveWorks>(cmd);
 }
 
 // ---- applying (swap) ----
@@ -1011,6 +1051,7 @@ void apply_entry(State& s, UndoEntry& e) {
   // 1c: signals, and the block graph after any change of track, structures or signals
   if (!e.sigs.empty()) apply_sigs(s, e);
   if (!e.tiles.empty() || !e.sigs.empty() || structures) s.sigc.built = false;
+  apply_chain(s, e);  // 2a: works, goods waiting at stations, the stock
 }
 
 }  // namespace wb::detail

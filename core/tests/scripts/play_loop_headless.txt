@@ -1,0 +1,21 @@
+# playtest round 3: session 1's line on seed 7 and a passing loop built as a player would (two parallel tracks joined
+# at both ends by diagonal pieces), then the helper's answer on it
+world towns 1
+world rivers 1
+world fields 1
+seed 7
+station 30 36 33 36 WE
+track 34 36 WE 36 36
+bridge 36 36 38 36
+track 39 36 WE 76 36
+station 77 36 80 36 WE
+depot 66 37 S
+track 55 36 NW 55 36
+track 55 37 SE 55 37
+track 56 37 WE 60 37
+track 61 37 SW 61 37
+track 61 36 NE 61 36
+look 53 35 63 38
+suggest 58 37
+suggest 58 36
+suggest 55 36

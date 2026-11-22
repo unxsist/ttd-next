@@ -548,7 +548,7 @@ void AWbWarmup::ForceShot(int32 Place)
 		const double Heading = FMath::RadiansToDegrees(FMath::Atan2(-TrainVel[Near].Y, TrainVel[Near].X));
 		S.Yaw = Heading + 125.0;
 		S.YawRate = -0.7;
-		S.Tiles = FWbTune::Get().F(TEXT("title.follow_tiles"), 22.0f);
+		S.Tiles = FWbTune::Get().F(TEXT("title.follow_tiles"), 18.0f);
 		S.Len = FWbTune::Get().F(TEXT("title.shot_s"), 13.0f) + 2.0;
 		FollowFocus = TrainPos[Near] + TrainVel[Near] * 1.2;
 	}
@@ -664,6 +664,8 @@ AWbWarmup::FTitleShot AWbWarmup::NextShot()
 		}
 		const int32 Seen = RecentPlaces.Find(p);
 		if (Seen != INDEX_NONE) { Score -= Seen == RecentPlaces.Num() - 1 ? 6.0 : 2.5; }
+		// what the camera has just shown (a follow that ended at this place) is not shown again at once
+		if (FVector2D::Distance(C, FVector2D(PoseLast.X, PoseLast.Y)) < Pl.Tiles * 0.4) { Score -= 2.0; }
 		if (Score > BestScore)
 		{
 			BestScore = Score;
@@ -699,11 +701,15 @@ AWbWarmup::FTitleShot AWbWarmup::NextShot()
 			Out.Train = TrainIds[i];
 			Out.Focus = TrainPos[i];
 			// seen from ahead and to the side, the train coming toward the camera across the view
+			// of the views from ahead and to the side, the one nearest the camera's turn now (a glide never whirls)
 			const double Heading = FMath::RadiansToDegrees(FMath::Atan2(-TrainVel[i].Y, TrainVel[i].X));
-			const double Sign = (ShotsMade % 2) ? 1.0 : -1.0;
-			Out.Yaw = Heading + Sign * 125.0;
-			Out.YawRate = -Sign * 0.7;
-			Out.Tiles = Tu.F(TEXT("title.follow_tiles"), 22.0f);
+			double Turn = 1e9;
+			for (const double Side : { 125.0, -125.0, 70.0, -70.0 })
+			{
+				const double Dy = FMath::Abs(FMath::FindDeltaAngleDegrees(PoseLast.Z, Heading + Side));
+				if (Dy < Turn) { Turn = Dy; Out.Yaw = Heading + Side; Out.YawRate = Side > 0.0 ? -0.7 : 0.7; }
+			}
+			Out.Tiles = Tu.F(TEXT("title.follow_tiles"), 18.0f);
 			Out.Len = ShotS + 2.0;
 		}
 	}

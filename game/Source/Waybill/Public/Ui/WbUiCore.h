@@ -103,6 +103,9 @@ public:
 	struct FProbeStyle { FString Family; int32 Weight = 400; float Size = 13; float Spacing = 0; };
 	const TArray<FProbeStyle>& ProbeStyles() const { return ProbeStyleList; }
 	static FString Dir();
+	/** ui-shell: the "look" block of tokens.json (colours, shadows, sizes by name), applied to a FWbLook by WbApplyLook. */
+	struct FLookData { TMap<FName, FWbCol> Colors; TMap<FName, TArray<FWbShadowLayer>> Shadows; TMap<FName, float> Px; };
+	const FLookData& LookData() const { return LookTokens; }
 
 private:
 	struct FThemeData { TMap<FName, FWbCol> Colors; TMap<FName, TArray<FWbShadowLayer>> Shadows; };
@@ -117,6 +120,7 @@ private:
 	TArray<FProbeStyle> ProbeStyleList;
 	FString ThemeName = TEXT("dark");
 	FWbPalette Palette;
+	FLookData LookTokens;
 };
 
 /** One shaped string at one device size: what Chromium would lay out (fractional advances), snapped glyph by glyph. */
@@ -206,6 +210,70 @@ private:
 WAYBILL_API FLinearColor WbToLinear(const FWbCol& C);
 WAYBILL_API extern int32 GWbUiGammaMode;     // 0: exact sRGB curve, 1: power 2.2 (matches Slate's output encode)
 
+// ---- ui-shell (n2-ui-shell): the look of step 2a, the light mock-up the player picked
+// (art/2d/ui2/look_light/ui2_light.png). Every panel is built from FWbDraw's Card, Chip, PictureButton, Tile,
+// RoundButton, RoundPicture and Progress below; nobody restyles on their own. Values come from tokens.json "look";
+// the defaults here are the same numbers, so a missing block still draws the right thing. ----
+
+/** The look's tokens: colours (CSS sRGB, straight alpha) and sizes in reference pixels. */
+struct FWbLook
+{
+	FWbCol Card = FWbCol::Hex(0xF7EEDB, 0.94f);          // warm ivory card, a little see-through
+	FWbCol CardSolid = FWbCol::Hex(0xF8F0E0, 0.985f);    // a card that must be read over anything (tips, the pointer)
+	FWbCol Edge = FWbCol::Hex(0x6E5638, 0.28f);          // the hair-thin darker edge (one device pixel)
+	FWbCol EdgeIn = FWbCol::Hex(0xFFFCF4, 0.55f);        // the light top edge inside a card
+	FWbCol Well = FWbCol::Hex(0xFCF7EC, 0.72f);          // a picture button's slightly recessed well
+	FWbCol WellEdge = FWbCol::Hex(0x6E5638, 0.2f);
+	FWbCol WellHover = FWbCol::Hex(0xFFFCF6);
+	FWbCol WellPress = FWbCol::Hex(0xE8DDC7);
+	FWbCol WellActive = FWbCol::Hex(0xFFFDF8);
+	FWbCol Ink = FWbCol::Hex(0x33261C);                  // charcoal brown: names, numbers
+	FWbCol Ink2 = FWbCol::Hex(0x685846);                 // second rank: symbols, small numbers
+	FWbCol Ink3 = FWbCol::Hex(0x968672);                 // dimmed, locked
+	FWbCol Accent = FWbCol::Hex(0x188C80);               // the one teal: active, progress, new
+	FWbCol AccentWash = FWbCol::Hex(0x188C80, 0.14f);
+	FWbCol Neg = FWbCol::Hex(0xB23E28);                  // not enough, a refusal
+	FWbCol Locked = FWbCol::Hex(0xEEE5D2, 0.5f);         // laid over a locked well: pale
+	FWbCol Divider = FWbCol::Hex(0x6E5638, 0.2f);
+	FWbCol Trough = FWbCol::Hex(0x6E5638, 0.13f);        // a progress bar's empty part
+	FWbCol Scrim = FWbCol::Hex(0x281E14, 0.28f);         // behind a screen over the game (Settings)
+	TArray<FWbShadowLayer> Shadow = { { 0.0f, 2.0f, 6.0f, FWbCol::Hex(0x3C2A14, 0.2f) }, { 0.0f, 1.0f, 2.0f, FWbCol::Hex(0x3C2A14, 0.12f) } };
+	TArray<FWbShadowLayer> ShadowLift = { { 0.0f, 5.0f, 14.0f, FWbCol::Hex(0x3C2A14, 0.24f) }, { 0.0f, 1.0f, 3.0f, FWbCol::Hex(0x3C2A14, 0.14f) } };
+	TArray<FWbShadowLayer> PulseGlow = { { 0.0f, 0.0f, 12.0f, FWbCol::Hex(0x188C80, 0.55f) } };
+	float Radius = 6.0f, RadiusWell = 4.0f;
+	float BarBtn = 56.0f, BarGap = 4.0f, BarPad = 6.0f, BarBottom = 16.0f, BarSpeed = 30.0f;
+	float TileW = 98.0f, TileH = 112.0f, TilePic = 76.0f, TrayGap = 6.0f;
+	float ChipH = 58.0f, ChipGap = 12.0f, Margin = 20.0f;
+	float Round = 76.0f, RoundGap = 9.0f, RoundSmall = 40.0f;
+	float ProgressH = 8.0f;
+	float FsStock = 23.0f, FsNum = 13.0f, FsName = 12.5f, FsTitle = 16.0f, FsKey = 10.5f;
+	/** The fonts: numbers are semi-bold (Inter), names medium. */
+	FWbFont Number(float Size) const { return FWbFont::W(600, Size); }
+	FWbFont Name(float Size = 0.0f) const { return FWbFont::W(500, Size > 0.0f ? Size : FsName); }
+	FWbFont Title() const { return FWbFont::W(600, FsTitle); }
+	FWbFont Key() const { return FWbFont::Tight(FsKey); }
+};
+
+/** The state a control is drawn in (FWbHud::Hit gives it from the pointer). */
+enum class EWbLook : uint8 { Normal, Hover, Pressed, Active, Locked };
+
+/** How a row of chips sits: on its own card (the stock strip), flat inside a card (a tile's cost), or as a small card
+ *  at the pointer (a build's cost). */
+enum class EWbChip : uint8 { Card, Flat, Small };
+
+/** One chip: a picture and a number. bShort: there is not enough of it (drawn in the refusal colour). */
+struct FWbChipPart
+{
+	FName Picture;
+	FString Text;
+	bool bShort = false;
+	FWbChipPart() = default;
+	FWbChipPart(FName InPicture, const FString& InText, bool bInShort = false) : Picture(InPicture), Text(InText), bShort(bInShort) {}
+};
+/** Fills a look from the theme's "look" block; names it lacks keep the defaults. */
+WAYBILL_API void WbApplyLook(const FWbUiTheme& Theme, FWbLook& Out);
+// ---- end ui-shell look ----
+
 /** The display list. Coordinates are reference pixels; Flush snaps to device pixels. */
 class WAYBILL_API FWbDraw
 {
@@ -245,11 +313,54 @@ public:
 	void FillHole(int32 Index);
 	void EndHole();
 
+	// ---- ui-shell: the look's pieces (see FWbLook). Pictures are the game's own models (Picture, art-icons); a
+	// name the atlas does not have falls back to the symbol of the same meaning (FallbackIcon), never to a drawing. ----
+	/** A card: the short soft shadow, the ivory fill, the hair-thin darker edge. Radius < 0: the look's. bLift: the
+	 *  higher shadow of a tray or a tip. Alpha fades the whole card. */
+	void Card(const FWbRect& R, float Radius = -1.0f, bool bLift = false, float Alpha = 1.0f);
+	/** A picture button's well alone (no picture), in a state. */
+	void Well(const FWbRect& R, EWbLook S, float Radius = -1.0f);
+	/** A square picture button: the well, the picture inset, the teal underline when active, pale with a padlock when
+	 *  locked, and a soft teal glow when Pulse > 0 (0..1, the caller breathes it). */
+	void PictureButton(const FWbRect& R, FName Picture, EWbLook S, float Pulse = 0.0f, FName FallbackIcon = NAME_None);
+	/** A tray tile: a larger picture over a row of cost chips (none: the picture fills the tile). */
+	void Tile(const FWbRect& R, FName Picture, EWbLook S, const TArray<FWbChipPart>& Cost = TArray<FWbChipPart>(), float Pulse = 0.0f, FName FallbackIcon = NAME_None);
+	/** A row of chips from (X, Y), H tall; returns the width it took. A part with no picture is a number alone; a part
+	 *  with no text is a dimmed chip with a padlock (the next good). */
+	float Chips(float X, float Y, float H, const TArray<FWbChipPart>& Parts, EWbChip Style, float Alpha = 1.0f);
+	float ChipsW(float H, const TArray<FWbChipPart>& Parts, EWbChip Style) const;
+	/** One chip (see Chips). */
+	float Chip(float X, float Y, float H, const FWbChipPart& Part, EWbChip Style, float Alpha = 1.0f) { return Chips(X, Y, H, { Part }, Style, Alpha); }
+	/** A round button with a symbol from the icon set (stop, turn, depot, eye, copy, pause...). Ink: the symbol's colour
+	 *  (default: the look's ink; active: teal). */
+	void RoundButton(const FWbRect& R, FName Icon, EWbLook S, const FWbCol* Ink = nullptr);
+	/** A round card holding a picture (the icon tray): bNew puts the teal dot at its top right, bAlert a small "!" on
+	 *  a red disc there instead (a crash, a train that cannot leave). */
+	void RoundPicture(const FWbRect& R, FName Picture, EWbLook S, bool bNew = false, bool bAlert = false, float Alpha = 1.0f, FName FallbackIcon = NAME_None);
+	/** A thin progress bar: the trough and the teal part (T 0..1). */
+	void Progress(const FWbRect& R, float T, float Alpha = 1.0f);
+	/** The padlock symbol at a centre, on a soft pale disc so it reads over a picture. */
+	void Padlock(float Cx, float Cy, float Size, float Alpha = 1.0f);
+	/** The teal "new" dot with an ivory ring. */
+	void NewDot(float Cx, float Cy, float Radius = 6.0f, float Alpha = 1.0f);
+	/** A thin vertical divider. */
+	void Divider(float X, float Y, float H);
+	/** The hover name: a small card with a name and its key letter, above (bAbove) or below Anchor, kept on screen
+	 *  (ScreenW, ScreenH in reference pixels). Nothing longer than a name and a key. */
+	void NameTip(const FWbRect& Anchor, const FString& Name, const FString& Key, bool bAbove, float ScreenW, float ScreenH);
+	/** A picture where the atlas has it, else the symbol of the same meaning in the look's second ink (pictures not in yet). */
+	void PictureOr(FName Picture, FName FallbackIcon, const FWbRect& R, bool bDimmed = false, float Alpha = 1.0f);
+	/** A count as text: thousands grouped as the language writes them ("1,400" / "1.400"). */
+	static FString Num(int64 V);
+
 	void Flush(FSlateWindowElementList& Out, int32& Layer, const FVector2f& WindowOrigin);
 	int32 NumCommands() const { return Cmds.Num(); }
 	float GetScale() const { return Scale; }
 	/** The CSS baseline of text of a size in a line box (Inter: ascent 0.969 em, descent 0.241 em, both rounded). */
 	static float Baseline(float Top, float LineH, float Size);
+
+	/** ui-shell: the look of step 2a (the HUD copies FWbUiTheme::Look() here at Init). */
+	FWbLook L;
 
 	bool bBlur = true;
 	bool bShadows = true;

@@ -135,6 +135,27 @@ bool FWbUiTheme::Load(FString& OutError)
 			ProbeStyleList.Add(S);
 		}
 	}
+	if (Root->TryGetObjectField(TEXT("look"), O))     // ui-shell: the look of step 2a
+	{
+		const TSharedPtr<FJsonObject>* Sub = nullptr;
+		if ((*O)->TryGetObjectField(TEXT("colors"), Sub)) { for (const auto& KV : (*Sub)->Values) { LookTokens.Colors.Add(FName(*KV.Key), WbJsonCol(KV.Value->AsArray())); } }
+		if ((*O)->TryGetObjectField(TEXT("px"), Sub)) { for (const auto& KV : (*Sub)->Values) { LookTokens.Px.Add(FName(*KV.Key), float(KV.Value->AsNumber())); } }
+		if ((*O)->TryGetObjectField(TEXT("shadows"), Sub))
+		{
+			for (const auto& KV : (*Sub)->Values)
+			{
+				TArray<FWbShadowLayer>& Layers = LookTokens.Shadows.Add(FName(*KV.Key));
+				for (const TSharedPtr<FJsonValue>& L : KV.Value->AsArray())
+				{
+					const TArray<TSharedPtr<FJsonValue>>& A = L->AsArray();
+					if (A.Num() < 4) { continue; }
+					FWbShadowLayer Layer;
+					Layer.X = float(A[0]->AsNumber()); Layer.Y = float(A[1]->AsNumber()); Layer.Blur = float(A[2]->AsNumber()); Layer.C = WbJsonCol(A[3]->AsArray());
+					Layers.Add(Layer);
+				}
+			}
+		}
+	}
 	if (!Themes.Contains(TEXT("dark")) || !Themes.Contains(TEXT("light")) || Lines.Num() != 14)
 	{
 		OutError = TEXT("tokens.json is incomplete (themes or line colours missing)");
@@ -1014,5 +1035,282 @@ void FWbDraw::Flush(FSlateWindowElementList& Out, int32& Layer, const FVector2f&
 			break;
 		}
 		}
+	}
+}
+
+// ------------------------------------------------------------------------------------------------ ui-shell: the look of step 2a
+
+void WbApplyLook(const FWbUiTheme& Theme, FWbLook& L)
+{
+	const FWbUiTheme::FLookData& T = Theme.LookData();
+	auto Col = [&](const TCHAR* Name, FWbCol& Out) { if (const FWbCol* C = T.Colors.Find(FName(Name))) { Out = *C; } };
+	auto Px = [&](const TCHAR* Name, float& Out) { if (const float* V = T.Px.Find(FName(Name))) { Out = *V; } };
+	auto Sh = [&](const TCHAR* Name, TArray<FWbShadowLayer>& Out) { if (const TArray<FWbShadowLayer>* V = T.Shadows.Find(FName(Name))) { if (V->Num() > 0) { Out = *V; } } };
+	Col(TEXT("card"), L.Card); Col(TEXT("card-solid"), L.CardSolid); Col(TEXT("edge"), L.Edge); Col(TEXT("edge-in"), L.EdgeIn);
+	Col(TEXT("well"), L.Well); Col(TEXT("well-edge"), L.WellEdge); Col(TEXT("well-hover"), L.WellHover); Col(TEXT("well-press"), L.WellPress);
+	Col(TEXT("well-active"), L.WellActive); Col(TEXT("ink"), L.Ink); Col(TEXT("ink-2"), L.Ink2); Col(TEXT("ink-3"), L.Ink3);
+	Col(TEXT("accent"), L.Accent); Col(TEXT("accent-wash"), L.AccentWash); Col(TEXT("neg"), L.Neg); Col(TEXT("locked"), L.Locked);
+	Col(TEXT("divider"), L.Divider); Col(TEXT("trough"), L.Trough); Col(TEXT("scrim"), L.Scrim);
+	Sh(TEXT("shadow"), L.Shadow); Sh(TEXT("shadow-lift"), L.ShadowLift); Sh(TEXT("pulse"), L.PulseGlow);
+	Px(TEXT("radius"), L.Radius); Px(TEXT("radius-well"), L.RadiusWell);
+	Px(TEXT("bar-btn"), L.BarBtn); Px(TEXT("bar-gap"), L.BarGap); Px(TEXT("bar-pad"), L.BarPad); Px(TEXT("bar-bottom"), L.BarBottom); Px(TEXT("bar-speed"), L.BarSpeed);
+	Px(TEXT("tile-w"), L.TileW); Px(TEXT("tile-h"), L.TileH); Px(TEXT("tile-pic"), L.TilePic); Px(TEXT("tray-gap"), L.TrayGap);
+	Px(TEXT("chip-h"), L.ChipH); Px(TEXT("chip-gap"), L.ChipGap); Px(TEXT("margin"), L.Margin);
+	Px(TEXT("round"), L.Round); Px(TEXT("round-gap"), L.RoundGap); Px(TEXT("round-small"), L.RoundSmall);
+	Px(TEXT("progress-h"), L.ProgressH);
+	Px(TEXT("fs-stock"), L.FsStock); Px(TEXT("fs-num"), L.FsNum); Px(TEXT("fs-name"), L.FsName); Px(TEXT("fs-title"), L.FsTitle); Px(TEXT("fs-key"), L.FsKey);
+}
+
+FString FWbDraw::Num(int64 V)
+{
+	const TCHAR Sep = WbLanguage() == TEXT("nl") ? TEXT('.') : TEXT(',');
+	const bool bNeg = V < 0;
+	FString Digits = FString::Printf(TEXT("%lld"), bNeg ? -V : V);
+	FString Out;
+	const int32 N = Digits.Len();
+	for (int32 i = 0; i < N; ++i)
+	{
+		if (i > 0 && (N - i) % 3 == 0) { Out.AppendChar(Sep); }     // "1,400" as the mock-up writes it
+		Out.AppendChar(Digits[i]);
+	}
+	return bNeg ? TEXT("-") + Out : Out;
+}
+
+void FWbDraw::Card(const FWbRect& R, float Radius, bool bLift, float Alpha)
+{
+	if (Alpha <= 0.0f || R.W <= 0.0f || R.H <= 0.0f) { return; }
+	const float Rd = Radius < 0.0f ? L.Radius : Radius;
+	for (FWbShadowLayer Layer : (bLift ? L.ShadowLift : L.Shadow)) { Layer.C = Layer.C.MulA(Alpha); Shadow(R, Layer, Rd); }
+	Fill(R, L.Card.MulA(Alpha), Rd);
+	Stroke(R, L.Edge.MulA(Alpha), Rd, 1.0f);
+	const float Px1 = 1.0f / FMath::Max(Scale, 0.01f);
+	Stroke(R.Inset(Px1), L.EdgeIn.MulA(Alpha), FMath::Max(0.0f, Rd - Px1), 1.0f);
+}
+
+void FWbDraw::Well(const FWbRect& R, EWbLook S, float Radius)
+{
+	const float Rd = Radius < 0.0f ? L.RadiusWell : Radius;
+	const float Px1 = 1.0f / FMath::Max(Scale, 0.01f);
+	const FWbCol Fc = S == EWbLook::Hover ? L.WellHover : S == EWbLook::Pressed ? L.WellPress : S == EWbLook::Active ? L.WellActive : S == EWbLook::Locked ? L.Well.MulA(0.55f) : L.Well;
+	Fill(R, Fc, Rd);
+	// slightly recessed: a soft darker line along the top inside, the edge all round
+	if (S != EWbLook::Hover) { Fill(FWbRect(R.X + Rd * 0.5f, R.Y + Px1, R.W - Rd, Px1), L.WellEdge.MulA(S == EWbLook::Pressed ? 1.4f : 0.8f)); }
+	Stroke(R, S == EWbLook::Hover ? L.WellEdge.MulA(1.5f) : S == EWbLook::Locked ? L.WellEdge.MulA(0.6f) : L.WellEdge, Rd, 1.0f);
+}
+
+void FWbDraw::PictureOr(FName Pic, FName FallbackIcon, const FWbRect& R, bool bDimmed, float Alpha)
+{
+	if (!Pic.IsNone() && FWbUiPictures::Get().Has(Pic)) { Picture(Pic, R, FWbCol(1.0f, 1.0f, 1.0f, Alpha), bDimmed); return; }
+	const FName Ic = !FallbackIcon.IsNone() ? FallbackIcon : Pic;
+	if (Ic.IsNone() || !Icons || !Icons->Has(Ic)) { return; }
+	const float S = FMath::RoundToFloat(FMath::Min(R.W, R.H) * 0.6f);
+	Icon(Ic, R.X + (R.W - S) * 0.5f, R.Y + (R.H - S) * 0.5f, S, (bDimmed ? L.Ink3 : L.Ink2).MulA(Alpha));
+}
+
+void FWbDraw::PictureButton(const FWbRect& R, FName Pic, EWbLook S, float Pulse, FName FallbackIcon)
+{
+	if (Pulse > 0.0f)
+	{
+		for (FWbShadowLayer Layer : L.PulseGlow) { Layer.C = Layer.C.MulA(Pulse); Shadow(R, Layer, L.RadiusWell); }
+		Stroke(R.Inset(-2.0f), L.Accent.MulA(0.25f + 0.55f * Pulse), L.RadiusWell + 2.0f, 1.5f, false);
+	}
+	Well(R, S);
+	const float In = FMath::RoundToFloat(R.W * 0.07f);
+	PictureOr(Pic, FallbackIcon, R.Inset(In), S == EWbLook::Locked);
+	if (S == EWbLook::Locked)
+	{
+		Fill(R, L.Locked, L.RadiusWell);
+		Padlock(R.X + R.W * 0.5f, R.Y + R.H * 0.5f, FMath::RoundToFloat(R.W * 0.3f));
+	}
+	if (S == EWbLook::Active) { Fill(FWbRect(R.X + 5.0f, R.B() - 3.0f, R.W - 10.0f, 3.0f), L.Accent, 1.5f); }
+}
+
+void FWbDraw::Tile(const FWbRect& R, FName Pic, EWbLook S, const TArray<FWbChipPart>& Cost, float Pulse, FName FallbackIcon)
+{
+	if (Pulse > 0.0f)
+	{
+		for (FWbShadowLayer Layer : L.PulseGlow) { Layer.C = Layer.C.MulA(Pulse); Shadow(R, Layer, L.RadiusWell); }
+		Stroke(R.Inset(-2.0f), L.Accent.MulA(0.25f + 0.55f * Pulse), L.RadiusWell + 2.0f, 1.5f, false);
+	}
+	Well(R, S);
+	const bool bCost = Cost.Num() > 0;
+	const float PicH = bCost ? FMath::Min(L.TilePic * R.H / L.TileH, R.H - 26.0f) : R.H;
+	const FWbRect Pr(R.X + 5.0f, R.Y + 4.0f, R.W - 10.0f, PicH - 6.0f);
+	PictureOr(Pic, FallbackIcon, Pr, S == EWbLook::Locked);
+	if (bCost)
+	{
+		const float Px1 = 1.0f / FMath::Max(Scale, 0.01f);
+		Fill(FWbRect(R.X + 8.0f, R.Y + PicH, R.W - 16.0f, Px1), L.Divider);
+		const float Ch = FMath::Min(20.0f, R.B() - (R.Y + PicH) - 4.0f);
+		const float Cw = ChipsW(Ch, Cost, EWbChip::Flat);
+		Chips(R.X + (R.W - Cw) * 0.5f, R.Y + PicH + (R.B() - (R.Y + PicH) - Ch) * 0.5f, Ch, Cost, EWbChip::Flat, S == EWbLook::Locked ? 0.5f : 1.0f);
+	}
+	if (S == EWbLook::Locked)
+	{
+		Fill(R, L.Locked, L.RadiusWell);
+		Padlock(Pr.X + Pr.W * 0.5f, Pr.Y + Pr.H * 0.55f, FMath::RoundToFloat(FMath::Min(Pr.W, Pr.H) * 0.26f));
+	}
+	if (S == EWbLook::Active) { Fill(FWbRect(R.X + 6.0f, R.B() - 3.0f, R.W - 12.0f, 3.0f), L.Accent, 1.5f); }
+}
+
+namespace
+{
+	struct FWbChipMetrics { float Pad, PadR, Pic, Gap, Font, Between; };
+	FWbChipMetrics WbChipMetrics(const FWbLook& L, float H, EWbChip Style)
+	{
+		switch (Style)
+		{
+		case EWbChip::Card: return { H * 0.2f, H * 0.3f, H * 0.74f, H * 0.14f, L.FsStock * H / FMath::Max(L.ChipH, 1.0f), L.ChipGap };
+		case EWbChip::Small: return { 6.0f, 8.0f, H, 3.0f, FMath::Clamp(H * 0.62f, 11.0f, 16.0f), 10.0f };
+		default: return { 0.0f, 0.0f, H, 3.0f, FMath::Clamp(H * 0.62f, 11.0f, 16.0f), 10.0f };
+		}
+	}
+}
+
+float FWbDraw::ChipsW(float H, const TArray<FWbChipPart>& Parts, EWbChip Style) const
+{
+	const FWbChipMetrics M = WbChipMetrics(L, H, Style);
+	const FWbFont F = L.Number(M.Font);
+	float W = 0.0f;
+	for (int32 i = 0; i < Parts.Num(); ++i)
+	{
+		const FWbChipPart& P = Parts[i];
+		if (i > 0) { W += M.Between; }
+		if (P.Text.IsEmpty()) { W += Style == EWbChip::Card ? H * 1.8f : M.Pic; continue; }     // the dimmed chip with a padlock
+		const float Tw = TextW(P.Text, F);
+		W += (Style == EWbChip::Card ? M.Pad + M.PadR : 0.0f) + (P.Picture.IsNone() ? 0.0f : M.Pic + M.Gap) + Tw;
+	}
+	if (Style == EWbChip::Small && Parts.Num() > 0) { W += M.Pad + M.PadR; }
+	return W;
+}
+
+float FWbDraw::Chips(float X, float Y, float H, const TArray<FWbChipPart>& Parts, EWbChip Style, float Alpha)
+{
+	const FWbChipMetrics M = WbChipMetrics(L, H, Style);
+	const FWbFont F = L.Number(M.Font);
+	const float X0 = X;
+	if (Style == EWbChip::Small && Parts.Num() > 0)
+	{
+		const float W = ChipsW(H, Parts, Style);
+		const FWbRect R(X, Y - 3.0f, W, H + 6.0f);
+		for (FWbShadowLayer Layer : L.Shadow) { Layer.C = Layer.C.MulA(Alpha); Shadow(R, Layer, 4.0f); }
+		Fill(R, L.CardSolid.MulA(Alpha), 4.0f);
+		Stroke(R, L.Edge.MulA(Alpha), 4.0f, 1.0f);
+		X += M.Pad;
+	}
+	for (int32 i = 0; i < Parts.Num(); ++i)
+	{
+		const FWbChipPart& P = Parts[i];
+		if (i > 0) { X += M.Between; }
+		if (P.Text.IsEmpty())
+		{
+			// the next good: a dimmed chip with a padlock and no number
+			const float W = Style == EWbChip::Card ? H * 1.8f : M.Pic;
+			const FWbRect R(X, Y, W, H);
+			if (Style == EWbChip::Card)
+			{
+				for (FWbShadowLayer Layer : L.Shadow) { Layer.C = Layer.C.MulA(0.5f * Alpha); Shadow(R, Layer, L.Radius); }
+				Fill(R, L.Card.MulA(0.72f * Alpha), L.Radius);
+				Fill(R, FWbCol(L.Ink3.R, L.Ink3.G, L.Ink3.B, 0.1f * Alpha), L.Radius);
+				Stroke(R, L.Edge.MulA(0.7f * Alpha), L.Radius, 1.0f);
+			}
+			const float Ls = FMath::RoundToFloat(H * (Style == EWbChip::Card ? 0.4f : 0.7f));
+			Icon(FName(TEXT("lock")), R.X + (W - Ls) * 0.5f, R.Y + (H - Ls) * 0.5f, Ls, L.Ink3.MulA(0.85f * Alpha));
+			X += W;
+			continue;
+		}
+		const float Tw = TextW(P.Text, F);
+		const float W = (Style == EWbChip::Card ? M.Pad + M.PadR : 0.0f) + (P.Picture.IsNone() ? 0.0f : M.Pic + M.Gap) + Tw;
+		if (Style == EWbChip::Card) { Card(FWbRect(X, Y, W, H), -1.0f, false, Alpha); }
+		float Cx = X + (Style == EWbChip::Card ? M.Pad : 0.0f);
+		if (!P.Picture.IsNone())
+		{
+			PictureOr(P.Picture, NAME_None, FWbRect(Cx, Y + (H - M.Pic) * 0.5f, M.Pic, M.Pic), false, Alpha);
+			Cx += M.Pic + M.Gap;
+		}
+		TextBox(Cx, Y, H, P.Text, F, (P.bShort ? L.Neg : L.Ink).MulA(Alpha));
+		X += W;
+	}
+	return X - X0 + (Style == EWbChip::Small && Parts.Num() > 0 ? M.PadR : 0.0f);
+}
+
+void FWbDraw::RoundButton(const FWbRect& R, FName IconName, EWbLook S, const FWbCol* Ink)
+{
+	const float Rd = R.W * 0.5f;
+	Card(R, Rd, S == EWbLook::Hover);
+	if (S == EWbLook::Hover) { Fill(R.Inset(1.0f), L.WellHover.MulA(0.7f), Rd - 1.0f); }
+	else if (S == EWbLook::Pressed) { Fill(R.Inset(1.0f), L.WellPress, Rd - 1.0f); }
+	else if (S == EWbLook::Active) { Fill(R.Inset(1.0f), L.AccentWash, Rd - 1.0f); Stroke(R, L.Accent.MulA(0.7f), Rd, 1.5f, false); }
+	const float Is = FMath::RoundToFloat(R.W * 0.46f);
+	const FWbCol C = Ink ? *Ink : S == EWbLook::Active ? L.Accent : S == EWbLook::Locked ? L.Ink3 : L.Ink;
+	Icon(IconName, R.X + (R.W - Is) * 0.5f, R.Y + (R.H - Is) * 0.5f, Is, C);
+}
+
+void FWbDraw::RoundPicture(const FWbRect& R, FName Pic, EWbLook S, bool bNew, bool bAlert, float Alpha, FName FallbackIcon)
+{
+	const float Rd = R.W * 0.5f;
+	Card(R, Rd, S == EWbLook::Hover, Alpha);
+	if (S == EWbLook::Hover) { Fill(R.Inset(1.0f), L.WellHover.MulA(0.6f * Alpha), Rd - 1.0f); }
+	else if (S == EWbLook::Pressed) { Fill(R.Inset(1.0f), L.WellPress.MulA(Alpha), Rd - 1.0f); }
+	PictureOr(Pic, FallbackIcon, R.Inset(R.W * 0.17f), S == EWbLook::Locked, Alpha);
+	const float Dr = FMath::RoundToFloat(R.W * 0.12f);
+	const float Dx = R.R() - R.W * 0.13f, Dy = R.Y + R.W * 0.13f;
+	if (bAlert)
+	{
+		Fill(FWbRect(Dx - Dr - 1.5f, Dy - Dr - 1.5f, 2.0f * Dr + 3.0f, 2.0f * Dr + 3.0f), L.CardSolid.MulA(Alpha), Dr + 1.5f);
+		Fill(FWbRect(Dx - Dr, Dy - Dr, 2.0f * Dr, 2.0f * Dr), L.Neg.MulA(Alpha), Dr);
+		TextBox(Dx - Dr, Dy - Dr, 2.0f * Dr, TEXT("!"), FWbFont::W(700, FMath::RoundToFloat(Dr * 1.5f)), FWbCol(1.0f, 0.98f, 0.94f, Alpha), 2.0f * Dr, 0.5f);
+	}
+	else if (bNew) { NewDot(Dx, Dy, Dr, Alpha); }
+}
+
+void FWbDraw::Progress(const FWbRect& R, float T, float Alpha)
+{
+	const float Rd = R.H * 0.5f;
+	Fill(R, L.Trough.MulA(Alpha), Rd);
+	const float Tc = FMath::Clamp(T, 0.0f, 1.0f);
+	if (Tc > 0.0f) { Fill(FWbRect(R.X, R.Y, FMath::Max(R.H, R.W * Tc), R.H), L.Accent.MulA(Alpha), Rd); }
+}
+
+void FWbDraw::Padlock(float Cx, float Cy, float Size, float Alpha)
+{
+	const float D = Size * 1.6f;
+	Fill(FWbRect(Cx - D * 0.5f, Cy - D * 0.5f, D, D), L.CardSolid.MulA(0.82f * Alpha), D * 0.5f);
+	Stroke(FWbRect(Cx - D * 0.5f, Cy - D * 0.5f, D, D), L.Edge.MulA(0.6f * Alpha), D * 0.5f, 1.0f);
+	Icon(FName(TEXT("lock")), Cx - Size * 0.5f, Cy - Size * 0.5f, Size, L.Ink2.MulA(Alpha));
+}
+
+void FWbDraw::NewDot(float Cx, float Cy, float Radius, float Alpha)
+{
+	const float Ring = FMath::Max(1.5f, Radius * 0.25f);
+	Fill(FWbRect(Cx - Radius - Ring, Cy - Radius - Ring, 2.0f * (Radius + Ring), 2.0f * (Radius + Ring)), L.CardSolid.MulA(Alpha), Radius + Ring);
+	Fill(FWbRect(Cx - Radius, Cy - Radius, 2.0f * Radius, 2.0f * Radius), L.Accent.MulA(Alpha), Radius);
+}
+
+void FWbDraw::Divider(float X, float Y, float H)
+{
+	Fill(FWbRect(X, Y, 1.0f / FMath::Max(Scale, 0.01f), H), L.Divider);
+}
+
+void FWbDraw::NameTip(const FWbRect& Anchor, const FString& Name, const FString& Key, bool bAbove, float ScreenW, float ScreenH)
+{
+	if (Name.IsEmpty()) { return; }
+	const FWbFont Fn = L.Name(), Fk = L.Key();
+	const float Nw = TextW(Name, Fn);
+	const float Kw = Key.IsEmpty() ? 0.0f : FMath::Max(16.0f, TextW(Key, Fk) + 8.0f);
+	const float W = 10.0f + Nw + (Kw > 0.0f ? 8.0f + Kw : 0.0f) + 10.0f, H = 26.0f;
+	const float X = FMath::Clamp(Anchor.X + Anchor.W * 0.5f - W * 0.5f, 6.0f, ScreenW - W - 6.0f);
+	const float Y = bAbove ? FMath::Max(6.0f, Anchor.Y - H - 8.0f) : FMath::Min(ScreenH - H - 6.0f, Anchor.B() + 8.0f);
+	const FWbRect R(X, Y, W, H);
+	for (const FWbShadowLayer& Layer : L.ShadowLift) { Shadow(R, Layer, 5.0f); }
+	Fill(R, L.CardSolid, 5.0f);
+	Stroke(R, L.Edge, 5.0f, 1.0f);
+	TextBox(X + 10.0f, Y, H, Name, Fn, L.Ink);
+	if (Kw > 0.0f)
+	{
+		const FWbRect K(X + 10.0f + Nw + 8.0f, Y + 5.0f, Kw, H - 10.0f);
+		Fill(K, L.Trough, 3.0f);
+		Stroke(K, L.Edge.MulA(0.7f), 3.0f, 1.0f);
+		TextBox(K.X, K.Y, K.H, Key, Fk, L.Ink2, K.W, 0.5f);
 	}
 }

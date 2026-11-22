@@ -12,6 +12,8 @@ API changes since first publication (additions only, nothing renamed):
   `Price::rocks` (now in `total()`), new `TileInfo` and `Outcome` fields, a `new_game` overload. The save format
   stays version 2: a world block is appended only when a map option is on, so a map without options saves and hashes
   exactly as before.
+- Since the world api commit (78f799c0): `present::RoadView::road_end` (the road ends in this tile: one link only).
+  The level crossing's reason when a second piece is laid on it is `road_in_way`.
 
 The core (`core/`, C++20, namespace `wb`) owns every bit of game state. The game draws what it reads and sends
 commands. No engine code, no floats in game state, no wall clock, no unordered containers, its own random generator
@@ -250,8 +252,9 @@ are no passengers, no road vehicles, nothing ticks. No per-tick cost.
 - `river_view(sim, tile)`: `ground[4]` and `surface[4]` (corners SW, SE, NW, NE; the surface is
   `kRiverSurfaceDrop` below the land), `out`, `in_mask`, `links` (edges the water continues through), `rapid`,
   `spring`, `mouth`, `flow_yaw_deg`.
-- `road_view(sim, tile)`: `links`, `dead_ends` (linked sides whose neighbour does not link back), `ground[4]`,
-  `z_mid`, `crossing` with `rail` and `crossing_yaw_deg`, `town` (a town street) or a lane, `town_id`, `variant`.
+- `road_view(sim, tile)`: `links`, `road_end` (one link only: the road stops in this tile's middle), `dead_ends`
+  (linked sides whose neighbour does not link back; the map maker never makes them), `ground[4]`, `z_mid`, `crossing`
+  with `rail` and `crossing_yaw_deg`, `town` (a town street) or a lane, `town_id`, `variant`.
 - `house_view(sim, tile)`: `kind`, `facing` and `yaw_deg` (the model's +X front turned to face its road), `x, y, z`
   (the tile's centre on the ground), `town`, `variant`, `zone`.
 - `rock_view(sim, tile)`: `count`, place, `yaw_deg`, `scale`, `variant` (which of `sc_rock_a..d`).
@@ -281,12 +284,15 @@ are no passengers, no road vehicles, nothing ticks. No per-tick cost.
 - **Rivers.** For each tile with `tile(t).kind == TileKind::River` draw `river_view`: the water surface through the
   four `surface` corners (a rapid's surface slopes with the land: white water), joined to its neighbours through
   `links`; banks on the other edges. At a `mouth` the link edge opens into the lake or sea (whose surface is level 0).
+  A mouth into a lake or the sea is always a slope down to the water (`rapid` is true there: the water's lip): draw
+  it calmer than a rapid upstream.
   `flow_yaw_deg` is the flow direction for the water material. Land tiles with `shore_river` are banks: give them the
   shore cover (reeds) as lake shores get it (`shore` is also true there).
 - **Rocks.** `tile(t).rocks > 0`: place `sc_rock_<a+variant>` at `rock_view`'s place, turned and scaled as it says.
   Rocks and trees never share a tile.
 - **Roads.** `kind == Road`, or `kind == Track` with `road.crossing`: draw `road_view` as a strip from the tile's
-  middle to each linked edge's middle on the land, rounded at `dead_ends` (the lanes into the country end that way),
+  middle to each linked edge's middle on the land, rounded off in the middle of a `road_end` tile (the lanes into
+  the country and some side streets end that way),
   `MI_RoadTown` when `town`, else `MI_Road`. A crossing: `rd_crossing` at the tile centre turned to
   `crossing_yaw_deg`, and the track from `track_parts` as on any tile. Street furniture by `variant`.
 - **Houses.** `kind == House`: `house_view` gives kind, variant, the place and the yaw. Keep trees and plants off

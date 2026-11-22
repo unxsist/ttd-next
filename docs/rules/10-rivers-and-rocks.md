@@ -23,20 +23,25 @@ checks), `core/src/commands.cpp` and `stations.cpp` (the refusals). Both come wi
 2. **Springs.** Candidates are land tiles at level 3 or higher (their lowest corner), at least 4 tiles inside the
    map's edge and at least 6 tiles from any water. The pass draws candidates with its own generator, in a fixed order,
    and keeps a spring at least 12 tiles from every spring and river tile already chosen.
-3. **The course.** From the spring the pass searches the cheapest way to water or to the map's edge. Entering a tile
-   costs a base amount, plus a lot for every level of its lowest corner (so the way keeps to valleys and goes down as
-   soon as it can), plus a little noise from a meander field (so the course winds), plus a small fee for turning
-   (so it runs in stretches rather than a staircase). The way may not pass beside another river except where it
-   joins it, may not touch water except at its mouth, and must reach the water straight (the last two tiles in one
-   line). A course ends at the first of: a lake or the sea, the outer ring of the map, or the flat side of an earlier
-   river (a tributary joins it there; it may not join against the flow or at a rapid). Search is limited to a window
-   round the spring; a spring with no way out, or a course shorter than 8 tiles, is dropped and another tried.
+3. **The course.** A river walks downhill from its spring the way water would find: a "way down" field gives every
+   land tile the cost of reaching a lake or the sea along low ground (climbing on the way is dear), and the walk heads
+   for the neighbour lowest in that field. Its heading does not jump there: it turns at most a little each half tile
+   and swings to and fro round the way down (each river its own swing of 40 to 68 degrees every 13 to 24 tiles,
+   quieter near the water), so the course meanders instead of running in straight lines. The line it draws is turned
+   into tiles joined by edges. The course may not touch itself (but for the tile before), may pass beside another
+   river only to flow into it, and must reach the water straight (the last two tiles in one line). It ends at the
+   first of: a lake or the sea, the outer ring of the map on low land (level 2 or less: as if it ran on to a sea
+   beyond the map), or the flat side of an earlier river (a tributary joins it there; never against the flow or at a
+   rapid). When the next step cannot be taken, the river may still end where it is, flowing into a river or straight
+   into the water beside it; otherwise the spring is dropped and another tried (up to 30 tries a river). A course
+   shorter than 8 tiles is dropped too.
 4. **The level along it.** Walking back from the mouth, each tile's highest allowed level is the lower of its own
    lowest corner and the next tile's level plus one (plus nothing when the tile turns). Walking forward from the
    spring, each tile takes the lower of that and the level before it. So the river drops one level at a time, only
    on straight stretches, and only where the land ahead is lower. The mouth into water drops to 0.
 5. **Shaping the land.** The river's corners are set to those levels (only ever lowered), and the land round it is
-   lowered as far as the one-level rule needs (as a dig would). Nothing is raised. Banks may therefore fall in steps
+   lowered as far as the one-level rule needs (as a dig would; this never reaches further than 15 tiles, since levels
+   stop at 15). Nothing is raised. A course that would move an earlier river's corner or make new water is dropped. Banks may therefore fall in steps
    towards a river that cuts through a rise. Trees on river tiles go. A river whose corners would disagree with an
    earlier river's is dropped.
 6. All of this uses the pass's own generator (seeded from the map seed), never the map maker's: the land, lakes and

@@ -35,6 +35,7 @@ namespace WbPic
 		case wbg::VehicleKind::TenderEngine: return TEXT("veh_tender_engine");
 		case wbg::VehicleKind::Coach: return TEXT("veh_coach");
 		case wbg::VehicleKind::CoveredVan: return TEXT("veh_covered_van");
+		case wbg::VehicleKind::LogWagon: return TEXT("veh_log_wagon");
 		default: return TEXT("veh_open_wagon");
 		}
 	}
@@ -217,7 +218,7 @@ float FWbPanels::Strip(float X, float Y, float Ht, const TArray<FName>& V, float
 	// the side pictures edge to edge at one height (one scale); a long train shrinks to fit, down to two thirds,
 	// then the rest is "+n"
 	const float Want = StripW(V, Ht);
-	const float S = Want > MaxW ? FMath::Max(0.66f, MaxW / Want) : 1.0f;
+	const float S = Want > MaxW ? FMath::Max(0.5f, MaxW / Want) : 1.0f;
 	const float Hs = Ht * S;
 	float Px = X;
 	for (int32 i = 0; i < V.Num(); ++i)
@@ -337,8 +338,8 @@ void FWbPanels::Train(const FWbRect& R, float& Y)
 	const float Sh = 40.0f;
 	{
 		const TArray<FName> Side = SidePics(T);
-		const float Sw = FMath::Min(StripW(Side, Sh), Wd - 24.0f);
-		Strip(X + (Wd - 24.0f - Sw) * 0.5f, Y, Sh, Side, Wd - 24.0f);
+		const float Room = Wd - 22.0f, Sw = FMath::Min(StripW(Side, Sh), Room);
+		Strip(X + (Room - Sw) * 0.5f, Y, Sh, Side, Room);
 	}
 	Y += Sh + 12.0f;
 	// the name, the state as a symbol (the reason on hover), the stops made
@@ -411,19 +412,20 @@ void FWbPanels::Train(const FWbRect& R, float& Y)
 			Fx -= 26.0f;
 			if (!bDepot)
 			{
-				auto Flag = [&](FName Id, FName Icon, bool bOn, const FString& Tip)
+				auto Flag = [&](FName Id, FName Icon, const FWbCol& Ink, const FString& TipName)
 				{
 					const FWbRect Fr(Fx, Y + (Rh - 22.0f) * 0.5f, 22.0f, 22.0f);
 					H.Ctls.Add({ Id, Fr });
 					const bool bHov = Fr.Contains(H.MouseRef);
 					if (bHov) { D.Fill(Fr, RowHover(), 4.0f); }
-					D.Icon(Icon, Fr.X + 3.0f, Fr.Y + 3.0f, 16.0f, bOn ? D.L.Accent : D.L.Ink3.MulA(bHov ? 1.0f : 0.55f));
-					if (bHov) { if (H.HoverId != Id) { H.HoverId = Id; H.HoverSince = H.Now; } H.HoverTip = { Tip, TEXT(""), TEXT("") }; H.HoverRect = Fr; H.bHoverTip = true; }
+					D.Icon(Icon, Fr.X + 3.0f, Fr.Y + 3.0f, 16.0f, bHov ? D.L.Ink : Ink);
+					Tip(Id, Fr, TipName, FString());
 					Fx -= 26.0f;
 				};
-				Flag(FName(*FString::Printf(TEXT("order_nonstop_%d"), i)), TEXT("one_way"), O[i].non_stop, TEXT("Non-stop"));
+				// non-stop is the usual: faint; stopping at every station on the way is the exception: plain
+				Flag(FName(*FString::Printf(TEXT("order_nonstop_%d"), i)), O[i].non_stop ? FName(TEXT("one_way")) : FName(TEXT("next_hop")), O[i].non_stop ? D.L.Ink3.MulA(0.5f) : D.L.Ink2, O[i].non_stop ? TEXT("Non-stop") : TEXT("Stops on the way"));
 				const FWbOrderFlags Fl = Game->Chain().OrderFlags(T.id, i);
-				if (Fl.bCanFullLoad) { Flag(FName(*FString::Printf(TEXT("order_full_load_%d"), i)), TEXT("cargo_waiting"), Fl.bFullLoad, TEXT("Full load")); }
+				if (Fl.bCanFullLoad) { Flag(FName(*FString::Printf(TEXT("order_full_load_%d"), i)), TEXT("cargo_waiting"), Fl.bFullLoad ? D.L.Accent : D.L.Ink3.MulA(0.5f), TEXT("Full load")); }
 			}
 			if (bCur) { D.Fill(FWbRect(X + 2.0f, Y + 7.0f, 2.5f, Rh - 14.0f), D.L.Accent, 1.0f); }
 			Y += Rh;

@@ -702,6 +702,9 @@ def lean_to(g, x0, x1, y0, y1, z_lo, z_hi, slope_to, slot="tw_slate", over=0.25,
     return zf
 
 
+CHIMNEYS = []          # pot tops of the model being built (for the game's chimney smoke), reset by export_all
+
+
 def chimney(g, x, y, z0, z1, w=0.75, d=0.55, slot="tw_brick", pots=2, rng=None, pot_axis="x"):
     """A stack from inside the roof up to z1 with an oversailing cap and terracotta pots."""
     box(g, x - w / 2, y - d / 2, z0, x + w / 2, y + d / 2, z1, slot)
@@ -713,6 +716,7 @@ def chimney(g, x, y, z0, z1, w=0.75, d=0.55, slot="tw_brick", pots=2, rng=None, 
         px, py = (x + f * (w - 0.1), y) if pot_axis == "x" else (x, y + f * (w - 0.1))
         h = float(rng.uniform(0.38, 0.6))
         z = z1 + 0.08
+        CHIMNEYS.append([round(px, 3), round(py, 3), round(z + h, 3)])
         g.lathe([(0.12, z), (0.1, z + h * 0.7), (0.125, z + h * 0.82), (0.11, z + h), (0.07, z + h)], "tw_pot", axis="z", center=(px, py, 0), n=8,
                 cap0=False, cap1=True, col=tone(rng, 0.08))
 
@@ -2216,7 +2220,12 @@ def export_all(only=None):
     for name, fn in PARTS.items():
         if only and not any(name.startswith(o) for o in only.split(",")):
             continue
-        out[name] = C.export_asset(fn().to_object(name), name, meta_for(name))
+        CHIMNEYS.clear()
+        g = fn()
+        meta = meta_for(name)
+        if CHIMNEYS:
+            meta["chimneys"] = list(CHIMNEYS)
+        out[name] = C.export_asset(g.to_object(name), name, meta)
     return out
 
 

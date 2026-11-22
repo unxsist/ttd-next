@@ -195,6 +195,8 @@ namespace wbg
 	struct Wreck { u32 id = 0; i32 x = 0, y = 0; std::vector<u32> trains; std::string text; std::vector<Vehicle> vehicles; i32 clear_in = 0; };
 
 	struct PointMove { i32 x = 0, y = 0; i32 from = 0, to = 0; };
+	/** 2a: a count of one good (0 logs, 1 timber, ...). */
+	struct GoodCount { u8 good = 0; i32 count = 0; };
 	struct PointRefusal { i32 x = 0, y = 0; i32 reason = 0; };
 	struct Price
 	{
@@ -231,6 +233,11 @@ namespace wbg
 		std::vector<TileRef> crossings_removed; // crossings whose track goes (the road stays)
 		// 1c
 		std::vector<SignalAt> signals_added, signals_removed;
+		// 2a: the chain (docs/rules/16-goods-and-stock.md, 17-research.md)
+		std::vector<GoodCount> cost;        // what it costs in goods (empty: free, a basic)
+		std::vector<GoodCount> missing;     // refused for want of goods: how many more of each are needed
+		i32 locked_node = -1;               // refused because this research node has not opened (-1 none)
+		u32 works = 0;                      // the works a PlaceWorks made
 	};
 
 	enum class CmdKind : u8
@@ -240,7 +247,11 @@ namespace wbg
 		BuildStation, RemoveStation, BuildDepot, RemoveDepot, RenameStation, BuyVehicle, SellVehicle, CloneTrain, StartStopTrain,
 		TurnRound, SendToDepot, AddOrder, RemoveOrder, SkipOrder, SetOrderNonStop,
 		// 1c
-		BuildSignal, BuildSignals, RemoveSignal, RemoveSignals, PlaceSuggested
+		BuildSignal, BuildSignals, RemoveSignal, RemoveSignals, PlaceSuggested,
+		// 2a: the chain. PlaceWorks: x, y the footprint's lowest corner tile, dir the quarter turns, target the works kind.
+		// RemoveWorks: x, y a tile of it. SetFullLoad: id the train, index the order line, flag on. SelectResearch: index
+		// the node. SetSandbox: flag on.
+		PlaceWorks, RemoveWorks, SetFullLoad, SelectResearch, SetSandbox
 	};
 	struct Cmd
 	{

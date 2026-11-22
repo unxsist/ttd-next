@@ -4,6 +4,7 @@
 #include "WbBuildFx.h"
 #include "WbCamera.h"
 #include "WbChain.h"     // 2a
+#include "WbChainDraw.h"     // 2a
 #include "WbCommon.h"
 #include "WbFeedback.h"
 #include "WbLand.h"
@@ -184,6 +185,8 @@ void UWbGame::OnWorldBeginPlay(UWorld& InWorld)
 	Rig = InWorld.SpawnActor<AWbCameraRig>(P);
 	Signals = InWorld.SpawnActor<AWbSignals>(P);     // 1c
 	Signals->Init(this);
+	ChainDraw = InWorld.SpawnActor<AWbChainDraw>(P);     // 2a
+	ChainDraw->Init(this);
 	Warmup = InWorld.SpawnActor<AWbWarmup>(P);     // first-view
 	Warmup->Init(this);
 	if (APlayerController* PC = InWorld.GetFirstPlayerController())
@@ -287,6 +290,7 @@ void UWbGame::NewMap(uint64 InSeed)
 	Fx->Reset();
 	if (Signals) { Signals->Reset(); }     // 1c
 	if (ChainPtr) { ChainPtr->Reset(); }     // 2a
+	if (ChainDraw) { ChainDraw->Reset(); }
 	Land->RebuildAll();
 	Rail->RebuildAll();
 	Scenery->RebuildAll();     // world-game
@@ -350,6 +354,7 @@ bool UWbGame::LoadGame(const FString& File)
 	Fx->Reset();
 	if (Signals) { Signals->Reset(); }
 	if (ChainPtr) { ChainPtr->Reset(); }     // 2a
+	if (ChainDraw) { ChainDraw->Reset(); }
 	Land->RebuildAll();
 	Rail->RebuildAll();
 	Scenery->RebuildAll();
@@ -374,6 +379,7 @@ namespace
 		case wbg::CmdKind::BuildBridge: case wbg::CmdKind::RemoveBridge: case wbg::CmdKind::BuildTunnel: case wbg::CmdKind::RemoveTunnel:
 		case wbg::CmdKind::PlaceTrain: case wbg::CmdKind::RemoveTrain:
 		case wbg::CmdKind::BuildSignal: case wbg::CmdKind::BuildSignals: case wbg::CmdKind::RemoveSignal: case wbg::CmdKind::RemoveSignals: case wbg::CmdKind::PlaceSuggested:     // 1c
+		case wbg::CmdKind::PlaceWorks: case wbg::CmdKind::RemoveWorks:     // 2a
 			return true;
 		default:
 			return false;
@@ -526,6 +532,7 @@ void UWbGame::Tick(float DeltaTime)
 	if (!FeedbackPtr->IsOpen()) { ToolsPtr->Tick(); }
 	StepClock(DeltaTime);
 	ChainPtr->Tick(DeltaTime);     // 2a: the chain's views, before the interface paints
+	ChainDraw->TickDraw(DeltaTime);
 	RefreshView(false);
 	Fx->TickFx(DeltaTime);
 	Trains->Draw(float(FMath::Clamp(TickDebt * 30.0, 0.0, 1.0)));

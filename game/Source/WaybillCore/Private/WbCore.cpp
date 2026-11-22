@@ -298,6 +298,12 @@ namespace wbg
 		/** 1c: a signal command while the core has no signals yet: refused plainly. */
 		bool NoSignals(const Cmd& c, Result& out)
 		{
+			if (u8(c.kind) >= u8(CmdKind::PlaceWorks))
+			{
+				// 2a: until the core's chain is in, its commands are refused plainly (never mapped to another command)
+				out = Result(); out.ok = false; out.text = "The chain is not in this build yet."; out.key = "no_chain";
+				return true;
+			}
 			if (u8(c.kind) < u8(CmdKind::BuildSignal) || Core::has_signals()) { return false; }
 			out = Result(); out.ok = false; out.text = "Signals are not in this build yet."; out.key = "no_signals";
 			return true;

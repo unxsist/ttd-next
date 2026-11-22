@@ -77,6 +77,8 @@ struct FWbSite
 	/** Who reaches whom: for a camp or works the stations that serve it; for a station the camps and works it reaches
 	 *  (as FWbSite indices into Sites(), -1 when not in the list). */
 	TArray<int32> Linked;
+	int32 Turn = 0;         // quarter turns of the model (camps face their open side away from the wood; a works as placed)
+	int32 Stack = 0;        // a works: its output stack as drawn, 0 (bearers) .. 4 (full)
 };
 
 /** A kind of works the Works tool places (works_kind_<Index>). */

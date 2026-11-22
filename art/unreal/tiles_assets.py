@@ -184,7 +184,7 @@ FIELD_LOOK = {
                  {"TintB": (0.80, 0.74, 0.70), "Tint2": (0.72, 0.62, 0.44), "EdgeTint": (0.85, 0.95, 0.6)}),
     "Hay": ({"Bump": 0.2, "LandAmp": 0.0, "LandTone": 0.0, "StripTone": 0.06},
             {"TintB": (1.0, 1.08, 0.82), "EdgeTint": (0.8, 1.0, 0.6)}),
-    "Pasture": ({"Bump": 0.08, "LandAmp": 0.0, "LandTone": 0.0, "StripTone": 0.03, "Head": 0.6, "ThinAmount": 0.1, "Tone": 0.16, "ToneMetres": 30.0},
+    "Pasture": ({"Bump": 0.08, "LandAmp": 0.0, "LandTone": 0.0, "StripTone": 0.03, "Head": 0.9, "ThinAmount": 0.1, "Tone": 0.16, "ToneMetres": 30.0},
                 {"TintB": (1.10, 1.04, 0.82)}),
 }
 
@@ -232,7 +232,7 @@ def build_field_master(mpc):
               ("W", g.mpc(mpc, "Wind")), ("WW", g.mpc(mpc, "WindWave"))]
     sc = {}
     for name, val in (("Sheen", 0.5), ("Tone", 0.16), ("ToneMetres", 45.0), ("Detail", 1.0), ("Sat", 0.8), ("TexMetres", 8.0),
-                      ("Head", 1.3), ("HeadRag", 0.7), ("Thin", 3.0), ("ThinAmount", 0.35), ("Poppy", 0.0), ("PoppyBand", 3.5),
+                      ("Head", 2.4), ("HeadRag", 0.9), ("Thin", 3.0), ("ThinAmount", 0.35), ("Poppy", 0.0), ("PoppyBand", 3.5),
                       ("StripM", 16.0), ("StripTone", 0.06), ("Split", 0.0), ("Harvest", 0.0), ("Var", 1.0),
                       ("Bump", 0.25), ("LandM", 7.0), ("LandAmp", 0.10), ("LandTone", 0.04)):
         sc[name] = g.scalar(name, val)

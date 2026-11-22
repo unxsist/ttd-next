@@ -119,43 +119,78 @@ expect bridges 1
 jshot p2_05_bridge_built
 xkey Escape
 
-# a second train: clone the first in the depot panel (an engine costs timber now)
+# a second train: bought in the depot's panel like the first (an engine costs timber now), the same orders
 speed 4
-until stock 1 130 600
+until stock 1 125 600
 expect tick
 speed 1
+xkey Escape
+xkey Escape
 chain cam plan:depot -40 22
 wait 6
 xmouse plan:depot
+wait 4
 xclick
 wait 8
 jshot p2_06_depot_panel
-xmouse ui:depot_clone
-wait 8
-jshot p2_07_clone_hover
+expect panel depot
+xmouse ui:depot_new
 xclick
-wait 8
-expect trains 2
-jshot p2_08_cloned
-xmouse ui:depot_go
-xclick
+wait 4
+xmouse ui:buy_0
 wait 30
-jshot p2_09_second_started
+jshot p2_07_engine_cost
+xclick
+wait 4
+xmouse ui:buy_5
+xclick
+wait 2
+xclick
+wait 2
+xclick
+wait 4
+expect trains 2
+xmouse ui:depot_open
+xclick
+wait 6
+xmouse ui:order_add
+xclick
+wait 4
+chain cam plan:mid -35 30
+wait 6
+xmouse plan:a0+1,0
+wait 4
+xclick
+wait 4
+xmouse plan:b0+1,0
+wait 4
+xclick
+wait 4
+expect orders 2 2
+xmouse ui:order_full_load_0
+xclick
+wait 4
+xmouse ui:train_go
+xclick
+wait 4
+jshot p2_08_second_started
+xkey Escape
 speed 4
-waitsec 6
+waitsec 8
 speed 1
-wait 10
+chain cam plan:depot -40 22
+wait 20
 jshot p2_10_held_in_depot
 xmouse ui:news_top
-wait 10
+wait 30
 jshot p2_11_news_hover
 xmouse ui:research_open
-wait 10
+wait 30
 jshot p2_12_goal_hover
 xmouse 1720 500
 # on to Signalling
 speed 4
-until node 0 0 900
+until node 0 0 600
 expect tick
 speed 1
 wait 4

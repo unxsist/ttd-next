@@ -233,7 +233,7 @@ FName FWbPanels::StateIcon(const wbg::TrainInfo& T, bool& bWarn) const
 	if (T.status == wbg::TrainStatus::NoWay || T.status == wbg::TrainStatus::NoWayDepot || T.lost) { bWarn = true; return TEXT("lost"); }
 	const bool bWaits = !T.stopped && !C.wait_text(T.id).empty();
 	if (T.depot) { return bWaits ? FName(TEXT("waiting")) : FName(TEXT("depot")); }
-	if (T.stopped) { return TEXT("pause"); }
+	if (T.stopped) { return TEXT("stop"); }
 	const FWbTrainCargo Cg = Game->Chain().TrainCargo(T.id);
 	if (Cg.State == EWbCargoState::WaitingFull) { return TEXT("waiting_hourglass"); }
 	if (Cg.State != EWbCargoState::Moving || T.status == wbg::TrainStatus::Standing) { return TEXT("transfer"); }
@@ -359,9 +359,9 @@ void FWbPanels::Train(const FWbRect& R, float& Y)
 	// the facts: speed, power, weight
 	{
 		const float G = 7.0f, Fw = (Wd - 2 * G) / 3.0f;
-		Fact(FWbRect(X, Y, Fw, 38.0f), FName(TEXT("frame_governor")), FString::FromInt(T.top_speed_kmh), TEXT("Top speed (km/h)"));
-		Fact(FWbRect(X + Fw + G, Y, Fw, 38.0f), TEXT("gradient"), FString::FromInt(T.power_kw), TEXT("Power (kW)"));
-		Fact(FWbRect(X + 2 * (Fw + G), Y, Fw, 38.0f), FName(TEXT("class_bulk")), FString::FromInt(T.weight_t), TEXT("Weight (t)"));
+		Fact(FWbRect(X, Y, Fw, 38.0f), FName(TEXT("speed")), FString::FromInt(T.top_speed_kmh), TEXT("Top speed (km/h)"));
+		Fact(FWbRect(X + Fw + G, Y, Fw, 38.0f), TEXT("flame"), FString::FromInt(T.power_kw), TEXT("Power (kW)"));
+		Fact(FWbRect(X + 2 * (Fw + G), Y, Fw, 38.0f), FName(TEXT("weight")), FString::FromInt(T.weight_t), TEXT("Weight (t)"));
 		Y += 38.0f + 8.0f;
 	}
 	// what it carries: a chip per good, amount and room; a symbol while it loads or unloads
@@ -415,10 +415,10 @@ void FWbPanels::Train(const FWbRect& R, float& Y)
 					Tip(Id, Fr, TipName, FString());
 					Fx -= 26.0f;
 				};
-				// non-stop is the usual: faint; stopping at every station on the way is the exception: plain
-				Flag(FName(*FString::Printf(TEXT("order_nonstop_%d"), i)), O[i].non_stop ? FName(TEXT("one_way")) : FName(TEXT("next_hop")), O[i].non_stop ? D.L.Ink3.MulA(0.5f) : D.L.Ink2, O[i].non_stop ? TEXT("Non-stop") : TEXT("Stops on the way"));
+				// on: plain ink; off: faint (full load, set by the player for a purpose, is teal when on)
+				Flag(FName(*FString::Printf(TEXT("order_nonstop_%d"), i)), FName(TEXT("non_stop")), O[i].non_stop ? D.L.Ink2 : D.L.Ink3.MulA(0.5f), TEXT("Non-stop"));
 				const FWbOrderFlags Fl = Game->Chain().OrderFlags(T.id, i);
-				if (Fl.bCanFullLoad) { Flag(FName(*FString::Printf(TEXT("order_full_load_%d"), i)), TEXT("cargo_waiting"), Fl.bFullLoad ? D.L.Accent : D.L.Ink3.MulA(0.5f), TEXT("Full load")); }
+				if (Fl.bCanFullLoad) { Flag(FName(*FString::Printf(TEXT("order_full_load_%d"), i)), TEXT("full_load"), Fl.bFullLoad ? D.L.Accent : D.L.Ink3.MulA(0.5f), TEXT("Full load")); }
 			}
 			if (bCur) { D.Fill(FWbRect(X + 2.0f, Y + 7.0f, 2.5f, Rh - 14.0f), D.L.Accent, 1.0f); }
 			Y += Rh;
@@ -453,7 +453,7 @@ void FWbPanels::Train(const FWbRect& R, float& Y)
 		const float Rr = D.L.RoundSmall * 0.5f, Step = (Wd - 2 * Rr) / 4.0f;
 		const float Cy = Y + Rr;
 		const FWbCol StopInk = D.L.Neg;
-		Round(FName(TEXT("train_go")), X + Rr, Cy, Rr, bStopped ? FName(TEXT("play")) : FName(TEXT("pause")), false, true, bStopped ? TEXT("Start") : TEXT("Stop"), TEXT("Enter"), bStopped ? nullptr : &StopInk);
+		Round(FName(TEXT("train_go")), X + Rr, Cy, Rr, bStopped ? FName(TEXT("play")) : FName(TEXT("stop")), false, true, bStopped ? TEXT("Start") : TEXT("Stop"), TEXT("Enter"), bStopped ? nullptr : &StopInk);
 		Round(FName(T.depot ? TEXT("off_turn") : TEXT("train_turn")), X + Rr + Step, Cy, Rr, TEXT("rotate"), false, !T.depot, TEXT("Turn round"));
 		Round(FName(T.depot ? TEXT("off_depot") : TEXT("train_depot")), X + Rr + 2 * Step, Cy, Rr, TEXT("depot"), T.status == wbg::TrainStatus::HeadingDepot, !T.depot, TEXT("Send to depot"));
 		Round(FName(T.depot ? TEXT("off_follow") : TEXT("train_follow")), X + Rr + 3 * Step, Cy, Rr, TEXT("eye"), Game->bFollow, !T.depot, TEXT("Follow"));
@@ -494,7 +494,7 @@ void FWbPanels::Depot(const FWbRect& R, float& Y)
 			if (T.has_engine)
 			{
 				bool bWarn = false;
-				const FName St = T.stopped ? FName(TEXT("pause")) : StateIcon(T, bWarn);
+				const FName St = T.stopped ? FName(TEXT("stop")) : StateIcon(T, bWarn);
 				D.Icon(St, X + Wd - 28.0f, Y + (Rh - 16.0f) * 0.5f, 16.0f, bWarn ? D.L.Neg : D.L.Ink2);
 			}
 			Y += Rh;

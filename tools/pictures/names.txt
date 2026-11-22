@@ -1,0 +1,96 @@
+# The picture atlas's names (the notes of step 2a-pictures). One per line: name shape group
+#   shape: sq   = square master 256 x 256, three-quarter view, filling its square
+#          side = side view master 256 x 144: 8 m of vehicle across 256 px (32 px a metre), rail top 8 px above the
+#                 bottom; every vehicle is 8 m over buffers, so a train is side pictures laid edge to edge
+#   group: the placeholder tint and the review sheet's row
+# tools
+pic_track            sq   tool
+pic_station          sq   tool
+pic_depot            sq   tool
+pic_signal           sq   tool
+pic_sig_block        sq   tool
+pic_sig_entry        sq   tool
+pic_sig_exit         sq   tool
+pic_sig_combo        sq   tool
+pic_sig_path         sq   tool
+pic_sig_path_oneway  sq   tool
+pic_bridge           sq   tool
+pic_tunnel           sq   tool
+pic_works            sq   tool
+pic_trains           sq   tool
+pic_land             sq   tool
+pic_raise            sq   tool
+pic_lower            sq   tool
+pic_remove           sq   tool
+# works and sources
+pic_sawmill          sq   works
+pic_camp             sq   works
+pic_brickworks       sq   works
+pic_ironworks        sq   works
+# vehicles, three-quarter
+pic_veh_tank_engine          sq   veh
+pic_veh_tender_engine        sq   veh
+pic_veh_coach                sq   veh
+pic_veh_open_wagon           sq   veh
+pic_veh_open_wagon_loaded    sq   veh
+pic_veh_covered_van          sq   veh
+pic_veh_log_wagon            sq   veh
+pic_veh_log_wagon_loaded     sq   veh
+# vehicles, from the side (one scale, one baseline)
+side_veh_tank_engine         side veh
+side_veh_tender_engine       side veh
+side_veh_coach               side veh
+side_veh_open_wagon          side veh
+side_veh_open_wagon_loaded   side veh
+side_veh_covered_van         side veh
+side_veh_log_wagon           side veh
+side_veh_log_wagon_loaded    side veh
+# goods
+good_logs            sq   good
+good_timber          sq   good
+good_coal            sq   good
+good_iron            sq   good
+# stations and towns (order rows, research deeds)
+pic_station_small    sq   place
+pic_town             sq   place
+pic_two_towns        sq   place
+pic_train_running    sq   place
+# research nodes
+node_signalling      sq   node
+node_engine          sq   node
+node_bridges         sq   node
+node_brick           sq   node
+node_next_age        sq   node
+good_bricks          sq   good
+# aliases: other names that draw the same picture (game-chain's WbChain.h names). "alias <name> <picture>"
+alias site_camp          pic_camp
+alias works_sawmill      pic_sawmill
+alias works_brickworks   pic_brickworks
+alias works_ironworks    pic_ironworks
+alias station            pic_station_small
+alias veh_tank_engine    pic_veh_tank_engine
+alias veh_tender_engine  pic_veh_tender_engine
+alias veh_coach          pic_veh_coach
+alias veh_open_wagon     pic_veh_open_wagon
+alias veh_covered_van    pic_veh_covered_van
+alias veh_log_wagon      pic_veh_log_wagon
+alias node_age2          node_next_age
+alias deed_trains        pic_train_running
+alias deed_towns         pic_two_towns
+alias deed_stations      pic_station
+alias tool_signal        pic_signal
+alias tool_track         pic_track
+alias tool_station       pic_station
+alias tool_depot         pic_depot
+alias tool_bridge        pic_bridge
+alias tool_tunnel        pic_tunnel
+alias tool_works         pic_works
+alias tool_train         pic_trains
+alias tool_land          pic_land
+alias sig_block          pic_sig_block
+alias sig_entry          pic_sig_entry
+alias sig_exit           pic_sig_exit
+alias sig_combo          pic_sig_combo
+alias sig_path           pic_sig_path
+alias sig_path_oneway    pic_sig_path_oneway
+alias bridge_long        pic_bridge

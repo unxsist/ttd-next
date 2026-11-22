@@ -554,6 +554,240 @@ const TArray<uint8>* FWbUiImages::Raw(const FString& Name, int32& OutW, int32& O
 	return &E->Bgra;
 }
 
+// ------------------------------------------------------------------------------------------------ art-icons: model pictures
+// Owned by art-icons (n2-art-icons). pictures.bin, little endian:
+//   "WBPC" u32 version (1) u32 count, then per picture:
+//   u16 name length, name (ASCII), u16 W, u16 H, f32 metres (side pictures: vehicle metres across W; else 0),
+//   u32 compressed size, zlib(W*H RGBA, sRGB, straight alpha);
+//   then u32 alias count and per alias: u16 length, name, u16 length, picture (another name for the same picture).
+// Written by tools/pictures/pack.py. The masters are large (256 px square, side pictures 128 px tall); each is
+// area-filtered in premultiplied space to the exact device size it is drawn at, with a light sharpen.
+
+FWbUiPictures& FWbUiPictures::Get()
+{
+	// Never destroyed: its texture must not be released after the object system has shut down.
+	static FWbUiPictures* Instance = new FWbUiPictures();
+	if (!Instance->bTried) { Instance->Load(); }
+	return *Instance;
+}
+
+bool FWbUiPictures::Load()
+{
+	bTried = true;
+	TArray<uint8> File;
+	const FString Path = FWbUiTheme::Dir() / TEXT("pictures.bin");
+	if (!FFileHelper::LoadFileToArray(File, *Path) || File.Num() < 12 || FMemory::Memcmp(File.GetData(), "WBPC", 4) != 0)
+	{
+		UE_LOG(LogWb, Warning, TEXT("LogWb: ui pictures: cannot read %s"), *Path);
+		return false;
+	}
+	uint32 Version = 0, Count = 0;
+	FMemory::Memcpy(&Version, File.GetData() + 4, 4);
+	FMemory::Memcpy(&Count, File.GetData() + 8, 4);
+	int64 At = 12;
+	auto Rd = [&](void* Dst, int64 N) { if (At + N > File.Num()) { return false; } FMemory::Memcpy(Dst, File.GetData() + At, N); At += N; return true; };
+	for (uint32 i = 0; i < Count; ++i)
+	{
+		uint16 Len = 0, W = 0, H = 0; float Metres = 0.0f; uint32 Z = 0;
+		if (!Rd(&Len, 2) || At + Len > File.Num()) { break; }
+		FString Name = FString::ConstructFromPtrSize(reinterpret_cast<const ANSICHAR*>(File.GetData() + At), Len);
+		At += Len;
+		if (!Rd(&W, 2) || !Rd(&H, 2) || !Rd(&Metres, 4) || !Rd(&Z, 4) || At + Z > File.Num() || W == 0 || H == 0) { break; }
+		FMaster M;
+		M.Name = FName(*Name); M.W = W; M.H = H; M.Metres = Metres;
+		M.Rgba.SetNumUninitialized(int32(W) * int32(H) * 4);
+		if (!FCompression::UncompressMemory(NAME_Zlib, M.Rgba.GetData(), M.Rgba.Num(), File.GetData() + At, Z))
+		{
+			UE_LOG(LogWb, Warning, TEXT("LogWb: ui pictures: pictures.bin is damaged at %s"), *Name);
+			break;
+		}
+		At += Z;
+		for (int32 p = 0; p < M.Rgba.Num(); p += 4)
+		{
+			const uint32 A = M.Rgba[p + 3];
+			for (int32 c = 0; c < 3; ++c) { M.Rgba[p + c] = uint8((uint32(M.Rgba[p + c]) * A + 127) / 255); }
+		}
+		Index.Add(M.Name, Masters.Num());
+		Order.Add(M.Name);
+		Masters.Add(MoveTemp(M));
+	}
+	uint32 NumAlias = 0;
+	if (Rd(&NumAlias, 4))
+	{
+		for (uint32 i = 0; i < NumAlias; ++i)
+		{
+			FString Pair[2];
+			bool bOk = true;
+			for (int32 k = 0; k < 2 && bOk; ++k)
+			{
+				uint16 Len = 0;
+				bOk = Rd(&Len, 2) && At + Len <= File.Num();
+				if (bOk) { Pair[k] = FString::ConstructFromPtrSize(reinterpret_cast<const ANSICHAR*>(File.GetData() + At), Len); At += Len; }
+			}
+			if (!bOk) { break; }
+			if (const int32* I = Index.Find(FName(*Pair[1]))) { Index.Add(FName(*Pair[0]), *I); }
+		}
+	}
+	bLoaded = Masters.Num() > 0;
+	UE_LOG(LogWb, Log, TEXT("LogWb: ui pictures: %d of %u loaded (format %u)"), Masters.Num(), Count, Version);
+	Reset();
+	return bLoaded;
+}
+
+void FWbUiPictures::Reset()
+{
+	Slots.Reset();
+	Pixels.SetNumZeroed(AtlasW * AtlasH * 4);
+	PenX = 1; PenY = 1; RowH = 0;
+	bDirty = true;
+}
+
+float FWbUiPictures::Aspect(FName Name) const
+{
+	const int32* I = Index.Find(Name);
+	return I ? float(Masters[*I].W) / float(Masters[*I].H) : 1.0f;
+}
+
+float FWbUiPictures::Metres(FName Name) const
+{
+	const int32* I = Index.Find(Name);
+	return I ? Masters[*I].Metres : 0.0f;
+}
+
+void FWbUiPictures::Raster(int32 Pic, int32 W, int32 H, int32 Variant, uint8* Out) const
+{
+	const FMaster& M = Masters[Pic];
+	// Area filter in premultiplied space: every destination pixel is the exact average of the master it covers.
+	TArray<float> Acc;
+	Acc.SetNumZeroed(W * H * 4);
+	const double Sx = double(M.W) / W, Sy = double(M.H) / H;
+	for (int32 y = 0; y < H; ++y)
+	{
+		const double Y0 = y * Sy, Y1 = (y + 1) * Sy;
+		for (int32 x = 0; x < W; ++x)
+		{
+			const double X0 = x * Sx, X1 = (x + 1) * Sx;
+			double Sum[4] = { 0, 0, 0, 0 };
+			for (int32 sy = int32(Y0); sy < M.H && sy < Y1; ++sy)
+			{
+				const double Wy = FMath::Min(Y1, double(sy + 1)) - FMath::Max(Y0, double(sy));
+				const uint8* Row = M.Rgba.GetData() + sy * M.W * 4;
+				for (int32 sx = int32(X0); sx < M.W && sx < X1; ++sx)
+				{
+					const double Wt = Wy * (FMath::Min(X1, double(sx + 1)) - FMath::Max(X0, double(sx)));
+					for (int32 c = 0; c < 4; ++c) { Sum[c] += Wt * Row[sx * 4 + c]; }
+				}
+			}
+			for (int32 c = 0; c < 4; ++c) { Acc[(y * W + x) * 4 + c] = float(Sum[c] / (Sx * Sy)); }
+		}
+	}
+	// A light unsharp mask when the master is much larger: small pictures keep a crisp silhouette.
+	const float K = (Sx >= 2.0 && Sy >= 2.0) ? 0.35f : 0.0f;
+	for (int32 y = 0; y < H; ++y)
+	{
+		for (int32 x = 0; x < W; ++x)
+		{
+			float P[4];
+			for (int32 c = 0; c < 4; ++c)
+			{
+				const float V = Acc[(y * W + x) * 4 + c];
+				float Blur = 0.0f, Wsum = 0.0f;
+				for (int32 dy = -1; dy <= 1; ++dy)
+				{
+					for (int32 dx = -1; dx <= 1; ++dx)
+					{
+						const int32 xx = FMath::Clamp(x + dx, 0, W - 1), yy = FMath::Clamp(y + dy, 0, H - 1);
+						const float Wt = (dx == 0 ? 2.0f : 1.0f) * (dy == 0 ? 2.0f : 1.0f);
+						Blur += Wt * Acc[(yy * W + xx) * 4 + c]; Wsum += Wt;
+					}
+				}
+				P[c] = V + K * (V - Blur / Wsum);
+			}
+			P[3] = FMath::Clamp(P[3], 0.0f, 255.0f);
+			for (int32 c = 0; c < 3; ++c) { P[c] = FMath::Clamp(P[c], 0.0f, P[3]); }
+			if (Variant == 1)
+			{
+				// Locked: grey, light and a little faded, so it reads as "not yet" on the ivory card.
+				const float L = 0.2126f * P[0] + 0.7152f * P[1] + 0.0722f * P[2];
+				const float G = L * 0.45f + P[3] * 0.50f;
+				P[0] = P[1] = P[2] = G;
+				for (int32 c = 0; c < 4; ++c) { P[c] *= 0.8f; }
+			}
+			uint8* D = Out + (y * W + x) * 4;
+			const float A = P[3];
+			const float Inv = A > 0.5f ? 255.0f / A : 0.0f;
+			D[0] = uint8(FMath::Clamp(FMath::RoundToInt(P[2] * Inv), 0, 255));
+			D[1] = uint8(FMath::Clamp(FMath::RoundToInt(P[1] * Inv), 0, 255));
+			D[2] = uint8(FMath::Clamp(FMath::RoundToInt(P[0] * Inv), 0, 255));
+			D[3] = uint8(FMath::Clamp(FMath::RoundToInt(A), 0, 255));
+		}
+	}
+}
+
+FWbUiPictures::FSlot FWbUiPictures::Request(FName Name, int32 W, int32 H, int32 Variant)
+{
+	const int32* I = Index.Find(Name);
+	if (!I || W < 2 || H < 2 || W > 1024 || H > 512) { return FSlot(); }
+	const uint64 Key = (uint64(*I) << 32) | (uint64(Variant & 0xF) << 28) | (uint64(W) << 14) | uint64(H);
+	if (const FSlot* S = Slots.Find(Key)) { return *S; }
+	if (PenX + W + 1 > AtlasW) { PenX = 1; PenY += RowH + 1; RowH = 0; }
+	if (PenY + H + 1 > AtlasH)
+	{
+		// Full (sizes changed many times, e.g. while the interface scale is dragged): start over.
+		UE_LOG(LogWb, Log, TEXT("LogWb: ui picture atlas is full; repacking"));
+		Reset();
+	}
+	TArray<uint8> Tmp;
+	Tmp.SetNumUninitialized(W * H * 4);
+	Raster(*I, W, H, Variant, Tmp.GetData());
+	for (int32 y = 0; y < H; ++y) { FMemory::Memcpy(Pixels.GetData() + ((PenY + y) * AtlasW + PenX) * 4, Tmp.GetData() + y * W * 4, W * 4); }
+	FSlot Slot;
+	Slot.W = W; Slot.H = H; Slot.bValid = true;
+	Slot.UV = FBox2f(FVector2f(float(PenX) / AtlasW, float(PenY) / AtlasH), FVector2f(float(PenX + W) / AtlasW, float(PenY + H) / AtlasH));
+	Slots.Add(Key, Slot);
+	PenX += W + 1;
+	RowH = FMath::Max(RowH, H);
+	bDirty = true;
+	return Slot;
+}
+
+void FWbUiPictures::Prewarm(float Scale, const TArray<float>& Heights)
+{
+	for (float Hr : Heights)
+	{
+		const int32 H = FMath::Max(2, FMath::RoundToInt(Hr * Scale));
+		for (int32 i = 0; i < Masters.Num(); ++i)
+		{
+			const int32 W = FMath::Max(2, FMath::RoundToInt(H * float(Masters[i].W) / float(Masters[i].H)));
+			Request(Masters[i].Name, W, H, 0);
+		}
+	}
+	Update();
+}
+
+void FWbUiPictures::Update()
+{
+	if (!bDirty || !bLoaded) { return; }
+	bDirty = false;
+	if (!Atlas.IsValid())
+	{
+		UTexture2D* T = UTexture2D::CreateTransient(AtlasW, AtlasH, PF_B8G8R8A8, TEXT("WbUiPictureAtlas"));
+		T->SRGB = true;
+		T->Filter = TF_Bilinear;
+		T->LODGroup = TEXTUREGROUP_UI;
+		T->NeverStream = true;
+		Atlas.Reset(T);
+	}
+	if (UTexture2D* T = Atlas.Get())
+	{
+		FTexture2DMipMap& Mip = T->GetPlatformData()->Mips[0];
+		void* Data = Mip.BulkData.Lock(LOCK_READ_WRITE);
+		FMemory::Memcpy(Data, Pixels.GetData(), Pixels.Num());
+		Mip.BulkData.Unlock();
+		T->UpdateResource();
+	}
+}
+
 // ------------------------------------------------------------------------------------------------ draw list
 
 void FWbDraw::Begin(float InScale, FWbUiFonts* InFonts, FWbUiIcons* InIcons, FWbUiGlyphs* InGlyphs)
@@ -683,6 +917,17 @@ void FWbDraw::Image(UTexture* Texture, const FWbRect& R, const FWbCol& Tint, con
 	Cmd.R = R; Cmd.C = Tint; Cmd.UV = UV; Cmd.Texture = Texture; Cmd.Radii = Radii; Cmd.P0 = bOpaque ? 1.0f : 0.0f;
 }
 
+void FWbDraw::Picture(FName Name, const FWbRect& R, const FWbCol& Tint, bool bDimmed)
+{
+	// art-icons
+	if (Tint.A <= 0.0f || R.W <= 0.0f || R.H <= 0.0f || !FWbUiPictures::Get().Has(Name)) { return; }
+	const float Asp = FWbUiPictures::Get().Aspect(Name);
+	float W = R.W, H = R.W / Asp;
+	if (H > R.H) { H = R.H; W = R.H * Asp; }
+	FCmd& Cmd = Add(EType::Picture);
+	Cmd.R = FWbRect(R.X + 0.5f * (R.W - W), R.Y + 0.5f * (R.H - H), W, H); Cmd.C = Tint; Cmd.Name = Name; Cmd.P0 = bDimmed ? 1.0f : 0.0f;
+}
+
 void FWbDraw::Lines(const TArray<FVector2f>& Points, const FWbCol& C, float Width)
 {
 	if (Points.Num() < 2 || C.A <= 0.0f) { return; }
@@ -775,6 +1020,7 @@ void FWbDraw::Flush(FSlateWindowElementList& Out, int32& Layer, const FVector2f&
 		B.OutlineSettings.Width = Width;
 		B.OutlineSettings.Color = Outline ? FSlateColor(WbToLinear(Outline->MulA(Xf.Alpha))) : FSlateColor(FLinearColor::Transparent);
 	};
+	bool bPictures = false;   // art-icons: upload newly rasterised pictures after the list
 	for (FCmd& Cmd : Cmds)
 	{
 		switch (Cmd.Type)
@@ -1004,6 +1250,26 @@ void FWbDraw::Flush(FSlateWindowElementList& Out, int32& Layer, const FVector2f&
 			FSlateDrawElement::MakeBox(Out, ++Layer, Geo(X0, Y0, X1, Y1), &ImageBrush, Cmd.P0 > 0.5f ? ESlateDrawEffect::IgnoreTextureAlpha : ESlateDrawEffect::None, FLinearColor(Cmd.C.R, Cmd.C.G, Cmd.C.B, Cmd.C.A * Xf.Alpha));
 			break;
 		}
+		case EType::Picture:
+		{
+			// art-icons: rasterised at its exact device size (Request, before the loop), drawn pixel for pixel.
+			const FVector2f A = Dev(Cmd.R.X, Cmd.R.Y), B = Dev(Cmd.R.R(), Cmd.R.B());
+			const float X0 = WbSnap(A.X), Y0 = WbSnap(A.Y);
+			const int32 Pw = FMath::Max(2, FMath::RoundToInt(B.X - A.X)), Ph = FMath::Max(2, FMath::RoundToInt(B.Y - A.Y));
+			FWbUiPictures& Pics = FWbUiPictures::Get();
+			const FWbUiPictures::FSlot Slot = Pics.Request(Cmd.Name, Pw, Ph, Cmd.P0 > 0.5f ? 1 : 0);
+			if (!Slot.bValid) { break; }
+			bPictures = true;
+			if (!Pics.Texture()) { Pics.Update(); }
+			if (!Pics.Texture()) { break; }
+			ImageBrush.DrawAs = ESlateBrushDrawType::Image;
+			ImageBrush.SetResourceObject(Pics.Texture());
+			ImageBrush.ImageSize = FVector2f(float(Pw), float(Ph));
+			ImageBrush.SetUVRegion(Slot.UV);
+			// Like Image: a picture's colours are sRGB already and pass through untouched; the tint multiplies.
+			FSlateDrawElement::MakeBox(Out, ++Layer, Geo(X0, Y0, X0 + Pw, Y0 + Ph), &ImageBrush, ESlateDrawEffect::None, FLinearColor(Cmd.C.R, Cmd.C.G, Cmd.C.B, Cmd.C.A * Xf.Alpha));
+			break;
+		}
 		case EType::Lines:
 		{
 			if (!LineSets.IsValidIndex(Cmd.Ref)) { break; }
@@ -1015,4 +1281,5 @@ void FWbDraw::Flush(FSlateWindowElementList& Out, int32& Layer, const FVector2f&
 		}
 		}
 	}
+	if (bPictures) { FWbUiPictures::Get().Update(); }
 }

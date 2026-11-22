@@ -1,0 +1,125 @@
+# Step 1c's layouts (the notes of step 1c-signals section 7), each signalled only by the helper's suggestions and run for
+# ten game minutes (18000 ticks) with no crash and no deadlock, then the same layout without signals crashes:
+# a passing loop with two trains, a terminus of three platforms at each end of a line with three trains.
+# Seed 1's plateau at level 2 (as smoke_1c). Frames every two and a half game minutes.
+#   tools/game/run.sh layouts1c tools/game/scripts/layouts_1c.txt --res 3440x1440 --packaged
+world towns 0
+world rivers 0
+
+# ---- 1. a passing loop, two trains
+seed 1
+play
+speed 0
+cmd station 41 31 43 31 0
+cmd station 58 31 60 31 0
+cmd track 44 31 0 57 31
+cmd track 49 31 4 49 31
+cmd track 49 32 3 49 32
+cmd track 50 32 0 54 32
+cmd track 55 32 2 55 32
+cmd track 55 31 5 55 31
+cmd depot 45 30 3
+cmd depot 56 30 3
+cmd suggest 52 31
+expect exec_ok
+cmd suggest 42 31
+cmd suggest 59 31
+expect signals_min 6
+cmd buy 1 0
+cmd buy 1 1
+cmd buy 2 0
+cmd buy 2 1
+cmd order 1 station 1
+cmd order 1 station 2
+cmd order 2 station 2
+cmd order 2 station 1
+cmd start 1
+cmd start 2
+cam 50.5 31.5 -30 24
+speed 4
+waitsec 37.5
+jshot l1_loop_t1
+waitsec 37.5
+jshot l1_loop_t2
+waitsec 37.5
+jshot l1_loop_t3
+waitsec 37.5
+jshot l1_loop_t4
+expect crashes 0
+expect stops_min 1 6
+expect stops_min 2 6
+expect hints 0
+# without its signals: the same two trains crash
+speed 0
+undo
+undo
+undo
+expect signals 0
+speed 4
+until crash 1 180
+expect crashes_min 1
+speed 0
+wait 4
+jshot l1_loop_crash
+
+# ---- 2. a terminus of three platforms at each end of a single line, three trains
+seed 1
+speed 0
+cmd station 57 30 60 32 0
+cmd track 56 30 0 56 30
+cmd track 56 31 0 56 31
+cmd track 56 32 0 56 32
+cmd track 55 32 3 55 32
+cmd track 55 30 5 55 30
+cmd track 45 31 0 55 31
+cmd track 55 31 4 55 31
+cmd track 55 31 2 55 31
+cmd station 41 30 44 32 0
+cmd track 45 30 0 45 30
+cmd track 45 32 0 45 32
+cmd track 46 32 2 46 32
+cmd track 46 30 4 46 30
+cmd track 46 31 5 46 31
+cmd track 46 31 3 46 31
+expect stations 2
+cmd suggest 58 31
+expect exec_ok
+cmd suggest 42 31
+expect exec_ok
+expect signals_min 8
+cmd train 59 30 0
+cmd train 59 31 0
+cmd train 59 32 0
+expect trains 3
+cmd order 1 station 2
+cmd order 1 station 1
+cmd order 2 station 2
+cmd order 2 station 1
+cmd order 3 station 2
+cmd order 3 station 1
+cam 50.5 31.5 -30 26
+speed 4
+waitsec 37.5
+jshot l2_terminus_t1
+waitsec 37.5
+jshot l2_terminus_t2
+waitsec 37.5
+jshot l2_terminus_t3
+waitsec 37.5
+jshot l2_terminus_t4
+expect crashes 0
+expect stops_min 1 2
+expect stops_min 2 2
+expect stops_min 3 2
+expect hints 0
+speed 0
+undo
+undo
+expect signals 0
+speed 4
+until crash 1 180
+expect crashes_min 1
+speed 0
+wait 4
+jshot l2_terminus_crash
+quit

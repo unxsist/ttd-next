@@ -67,7 +67,7 @@ TEXTURED.update({"tw_brick": ("tex_brick", 2.0, False, 1.0), "tw_brick_dark": ("
                  "tw_flags": ("tex_paving", 4.0, True, 0.7), "tw_hedge": ("tex_leaves", 2.0, True, 0.6), "tw_leaf": ("tex_leaves", 3.0, True, 0.45),
                  "rd_gravel": ("tex_road_gravel", 4.0, True, 1.0), "sc_rock": ("tex_stone", 3.0, True, 0.5),
                  "rv_road": ("tex_road_gravel", 4.0, True, 1.0), "rv_road_town": ("tex_setts", 2.0, True, 1.0)})
-LIVERIES.update({"tw_render": {"white": (0.93, 0.92, 0.88), "ochre": (0.86, 0.73, 0.50), "pink": (0.87, 0.72, 0.66), "sage": (0.75, 0.78, 0.67),
+LIVERIES.update({"tw_render": {"white": (0.87, 0.86, 0.81), "ochre": (0.84, 0.72, 0.51), "pink": (0.84, 0.72, 0.67), "sage": (0.75, 0.78, 0.67),
                                "grey": (0.77, 0.76, 0.73)},
                  "tw_brick": {"buff": (0.74, 0.63, 0.47), "dark": (0.42, 0.25, 0.20), "orange": (0.58, 0.35, 0.25)},
                  "tw_door": {"red": (0.50, 0.15, 0.12), "blue": (0.17, 0.24, 0.38), "black": (0.10, 0.10, 0.11), "brown": (0.38, 0.25, 0.17),
@@ -75,7 +75,7 @@ LIVERIES.update({"tw_render": {"white": (0.93, 0.92, 0.88), "ochre": (0.86, 0.73
                  "tw_shutter": {"blue": (0.36, 0.46, 0.54), "red": (0.50, 0.24, 0.18), "grey": (0.58, 0.60, 0.58), "brown": (0.40, 0.29, 0.20)},
                  "tw_awning": {"red": (0.62, 0.20, 0.17), "blue": (0.23, 0.33, 0.50), "brown": (0.52, 0.36, 0.22), "ochre": (0.76, 0.58, 0.26)},
                  "tw_rooftile": {"brown": (0.46, 0.29, 0.22), "orange": (0.64, 0.38, 0.27), "dark": (0.40, 0.25, 0.20)},
-                 "tw_slate": {"purple": (0.40, 0.37, 0.43), "green": (0.39, 0.44, 0.42), "dark": (0.28, 0.30, 0.33)}})
+                 "tw_slate": {"purple": (0.37, 0.35, 0.40), "green": (0.39, 0.44, 0.42), "dark": (0.28, 0.30, 0.33)}})
 
 
 def build_road_master(st):
@@ -97,18 +97,21 @@ def build_road_master(st):
         ins.append((key, g.tex_object(key, t)))
         ins.append((key[0] + "Inv", g.vector(key[0] + "InvMean", tuple(1.0 / max(c, 1e-3) for c in st[tex]))))
     for name, val in (("Town", 0.0), ("GravelMetres", 4.0), ("SettsMetres", 2.0), ("FlagsMetres", 3.0), ("KerbIn", 2.15), ("KerbOut", 2.4),
-                      ("RutAt", 0.85), ("RutWidth", 0.28), ("RutDark", 0.1), ("VergeFrom", 0.35), ("VergeTo", 0.85)):
+                      ("RutAt", 0.85), ("RutWidth", 0.28), ("RutDark", 0.12), ("VergeFrom", 0.35), ("VergeTo", 0.85),
+                      ("Contrast", 1.6)):
         ins.append((name, g.scalar(name, val)))
-    for name, col in (("Tint", (0.42, 0.38, 0.31)), ("SettsTint", (0.30, 0.29, 0.27)), ("FlagsTint", (0.42, 0.40, 0.35)), ("KerbTint", (0.55, 0.53, 0.48)),
-                      ("VergeTint", (0.20, 0.21, 0.10))):
+    # linear colours (about sRGB 0.55 0.51 0.44 gravel, 0.45 0.43 0.41 setts, 0.60 0.57 0.52 flags, 0.70 0.68 0.63 kerb, 0.40 0.42 0.22 verge)
+    for name, col in (("Tint", (0.26, 0.22, 0.16)), ("SettsTint", (0.17, 0.155, 0.14)), ("FlagsTint", (0.32, 0.29, 0.23)), ("KerbTint", (0.45, 0.42, 0.36)),
+                      ("VergeTint", (0.13, 0.15, 0.04))):
         ins.append((name, g.vector(name, col)))
     code = ("float2 w = P.xy / 100.0; float u = abs(UV.x);"
             " float2 r = float2(w.x * 0.809 - w.y * 0.588, w.x * 0.588 + w.y * 0.809);"
             " float3 gr = 0.5 * (Texture2DSample(GTex, GTexSampler, w / GravelMetres).rgb + Texture2DSample(GTex, GTexSampler, r / (GravelMetres * 2.7)).rgb) * GInv;"
+            " gr = max(0.0, 1.0 + (gr - 1.0) * Contrast);"
             " float rut = 1.0 - RutDark * exp(-pow((u - RutAt) / RutWidth, 2.0));"
             " float3 c = gr * Tint.rgb * rut;"
             " if (Town > 0.5) {"
-            "  float3 se = Texture2DSample(STex, STexSampler, w / SettsMetres).rgb * SInv * SettsTint.rgb;"
+            "  float3 se = max(0.0, 1.0 + (Texture2DSample(STex, STexSampler, w / SettsMetres).rgb * SInv - 1.0) * Contrast) * SettsTint.rgb;"
             "  float3 fl = Texture2DSample(FTex, FTexSampler, w / FlagsMetres).rgb * FInv * FlagsTint.rgb;"
             "  float gut = 1.0 - 0.35 * saturate(1.0 - abs(u - (KerbIn - 0.05)) / 0.05);"
             "  c = u < KerbIn ? se * gut : (u < KerbOut ? KerbTint.rgb * (0.94 + 0.06 * gr.r) : fl);"

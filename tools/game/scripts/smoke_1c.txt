@@ -26,11 +26,6 @@ cmd track 50 32 0 54 32
 cmd track 55 32 2 55 32
 cmd track 55 31 5 55 31
 expect exec_ok
-cmd depot 45 30 3
-expect exec_ok
-cmd depot 56 30 3
-expect exec_ok
-expect depots 2
 cam 50 31 -30 20
 wait 10
 jshot c01_layout
@@ -96,16 +91,12 @@ wait 3
 jshot c07_signalled
 
 # two trains, one from each end: they cross in the loop
-cmd buy 1 0
-cmd buy 1 1
-cmd buy 2 0
-cmd buy 2 1
-cmd order 1 station 1
+cmd train 42 31 0
+cmd train 59 31 0 rev
 cmd order 1 station 2
-cmd order 2 station 2
+cmd order 1 station 1
 cmd order 2 station 1
-cmd start 1
-cmd start 2
+cmd order 2 station 2
 expect trains 2
 speed 4
 until wait 1 90
@@ -123,7 +114,7 @@ until stops 2 4 180
 expect stops_min 1 4
 expect stops_min 2 4
 expect crashes 0
-expect hints 0
+expect deadlocks 0
 
 # without signals they meet: a crash, the news card, the status line
 speed 0

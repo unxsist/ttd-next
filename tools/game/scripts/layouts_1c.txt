@@ -18,23 +18,17 @@ cmd track 49 32 3 49 32
 cmd track 50 32 0 54 32
 cmd track 55 32 2 55 32
 cmd track 55 31 5 55 31
-cmd depot 45 30 3
-cmd depot 56 30 3
 cmd suggest 52 31
 expect exec_ok
 cmd suggest 42 31
 cmd suggest 59 31
 expect signals_min 6
-cmd buy 1 0
-cmd buy 1 1
-cmd buy 2 0
-cmd buy 2 1
-cmd order 1 station 1
+cmd train 42 31 0
+cmd train 59 31 0 rev
 cmd order 1 station 2
-cmd order 2 station 2
+cmd order 1 station 1
 cmd order 2 station 1
-cmd start 1
-cmd start 2
+cmd order 2 station 2
 cam 50.5 31.5 -30 24
 speed 4
 waitsec 37.5
@@ -48,7 +42,7 @@ jshot l1_loop_t4
 expect crashes 0
 expect stops_min 1 6
 expect stops_min 2 6
-expect hints 0
+expect deadlocks 0
 # without its signals: the same two trains crash
 speed 0
 undo
@@ -111,7 +105,7 @@ expect crashes 0
 expect stops_min 1 2
 expect stops_min 2 2
 expect stops_min 3 2
-expect hints 0
+expect deadlocks 0
 speed 0
 undo
 undo

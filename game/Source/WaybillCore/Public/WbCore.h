@@ -157,6 +157,9 @@ namespace wbg
 	/** size: 0 hamlet, 1 village, 2 small town. The label hangs at label_x/y/z (tiles, levels). */
 	struct Town { u32 id = 0; std::string name; i32 cx = 0, cy = 0; u8 size = 0; i32 houses = 0; i32 lo_x = 0, lo_y = 0, hi_x = 0, hi_y = 0; float label_x = 0, label_y = 0, label_z = 0; };
 
+	/** What a command would do or did (wb::Outcome, copied). */
+	struct TileRef { i32 x = 0, y = 0; };
+	struct PieceRef { i32 x = 0, y = 0; u8 piece = 0; i32 reason = 0; };
 	// ---- 1c: signals (the notes of step 1c-signals, docs/rules/14-signals.md) ----
 	/** The kinds, as TTD's: block, the three pre-signals, the path signal and the one-way path signal. */
 	enum class SignalKind : u8 { Block = 0, Entry = 1, Exit = 2, Combo = 3, Path = 4, PathOneWay = 5, Count = 6 };
@@ -185,9 +188,6 @@ namespace wbg
 	/** A crash and its wreck: where, which trains, its vehicles posed as they lie (the wreck is cleared when age reaches life). */
 	struct Wreck { u32 id = 0; i32 x = 0, y = 0; std::vector<u32> trains; std::vector<Vehicle> vehicles; u32 age = 0, life = 0; };
 
-	/** What a command would do or did (wb::Outcome, copied). */
-	struct TileRef { i32 x = 0, y = 0; };
-	struct PieceRef { i32 x = 0, y = 0; u8 piece = 0; i32 reason = 0; };
 	struct PointMove { i32 x = 0, y = 0; i32 from = 0, to = 0; };
 	struct PointRefusal { i32 x = 0, y = 0; i32 reason = 0; };
 	struct Price

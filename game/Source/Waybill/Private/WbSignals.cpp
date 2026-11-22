@@ -469,12 +469,12 @@ void AWbSignals::DrawWrecks(float Dt)
 		float& Debt = SmokeDebt.FindOrAdd(W.id);
 		const float Rate = Left > 0.35f ? FWbTune::Get().F(TEXT("crash.smoke_rate"), 7.0f) : 0.0f;
 		Debt += Rate * Dt;
-		const FVector Mid = Wb::ToUE(W.x + 0.5, W.y + 0.5, C.point(W.x, W.y)) + FVector(0, 0, 300.0);
+		const FVector Centre = Wb::ToUE(W.x + 0.5, W.y + 0.5, C.point(W.x, W.y)) + FVector(0, 0, 300.0);
 		while (Debt >= 1.0f && Puffs.Num() < 600)
 		{
 			Debt -= 1.0f;
 			FPuff P;
-			P.P = Mid + FVector(Rng.FRandRange(-500, 500), Rng.FRandRange(-500, 500), Rng.FRandRange(0, 200));
+			P.P = Centre + FVector(Rng.FRandRange(-500, 500), Rng.FRandRange(-500, 500), Rng.FRandRange(0, 200));
 			P.V = FVector(Rng.FRandRange(-40, 40) + 60.0f, Rng.FRandRange(-40, 40), Rng.FRandRange(160, 260));
 			P.Life = Rng.FRandRange(3.5f, 5.5f);
 			P.Size = Rng.FRandRange(260, 420);

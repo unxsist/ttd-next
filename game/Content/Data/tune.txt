@@ -318,8 +318,8 @@ life.duck_scale = 2.6
 # between *_full_tiles and *_off_tiles across; drawn bigger towards life.people_far_tiles (life.people_far_size, carts and
 # animals life.carts_far_size) so the streets read at the normal zoom. 0 turns each off.
 life.people = 1
-life.people_per_house = 1.0
-life.people_max_town = 60
+life.people_per_house = 2.5
+life.people_max_town = 150
 life.people_door_share = 0.3
 life.people_square = 4
 life.people_platform = 0.9

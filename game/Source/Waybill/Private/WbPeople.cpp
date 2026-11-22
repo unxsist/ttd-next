@@ -230,8 +230,8 @@ void AWbPeople::Populate(bool bPlatformsOnly)
 			Mv.S = Rand(Mv.Rng) * Len;
 			Mv.Mode = EMode::Road;
 		};
-		const float PerHouse = T.F(TEXT("life.people_per_house"), 1.0f);
-		const int32 MaxPer = int32(T.F(TEXT("life.people_max_town"), 60.0f));
+		const float PerHouse = T.F(TEXT("life.people_per_house"), 2.5f);
+		const int32 MaxPer = int32(T.F(TEXT("life.people_max_town"), 150.0f));
 		for (const wbg::Town& Tw : Core.towns())
 		{
 			const TArray<FIntPoint>* St = Streets.Find(Tw.id);
@@ -780,6 +780,10 @@ void AWbPeople::Tick(float Dt)
 		return;
 	}
 	Dt = FMath::Clamp(Dt, 0.0f, 0.1f);
+	// a switch or a count changed (wb.Set in the console): everyone placed again
+	const FString Sig = FString::Printf(TEXT("%g %g %g %g %g %g %g"), T.F(TEXT("life.people"), 1.0f), T.F(TEXT("life.carts"), 1.0f), T.F(TEXT("life.farm"), 1.0f),
+		T.F(TEXT("life.people_per_house"), 2.5f), T.F(TEXT("life.people_max_town"), 150.0f), T.F(TEXT("life.farm_share"), 0.7f), T.F(TEXT("life.carts_houses"), 22.0f));
+	if (Sig != Settings) { Settings = Sig; bScanned = false; }
 	Scan();
 	TrainClock -= Dt;
 	if (TrainClock <= 0.0f) { TrainClock = 0.5f; Trains(); }

@@ -93,6 +93,7 @@ private:
 	uint64 Revision = 0;
 	int32 MapW = -1, MapH = -1;
 	bool bScanned = false, bMeshes = false;
+	FString Settings;
 	float TrainClock = 0.0f;
 	double Clock = 0.0;
 	TArray<int32> InstCount;

@@ -20,7 +20,9 @@ struct FWbPanels
 	void Card(const FWbRect& R);
 	/** A picture of one of the game's own models (the art-icons atlas), fitted into R keeping its proportions. Alpha
 	 *  dims it (locked things). Returns the rectangle it took. */
-	FWbRect Pic(FName Name, const FWbRect& R, float Alpha = 1.0f, bool bAlignLeft = false, bool bDim = false);
+	FWbRect Pic(FName Name, const FWbRect& R, float Alpha = 1.0f, bool bAlignLeft = false, bool bDim = false, bool bMirror = false);
+	/** A symbol of the icon set at the mock-up's weight (the line a device pixel heavier). */
+	void BoldIcon(FName Icon, float X, float Y, float Size, const FWbCol& C);
 	/** The width a picture takes at a height. */
 	float PicW(FName Name, float Height) const;
 	/** A goods chip: the good's picture and a number. Returns its width. Height H. */
@@ -43,7 +45,7 @@ struct FWbPanels
 	/** A hover area with a tooltip and no action. */
 	bool Hint(const FWbRect& R, FName Key, const FString& Tip);
 	/** A train's vehicles, side pictures in a row, head first, fitted into the width. Returns the width used. */
-	float Strip(float X, float Y, float Ht, const TArray<FName>& V, float MaxW, float Alpha = 1.0f);
+	float Strip(float X, float Y, float Ht, const TArray<FName>& V, float MaxW, float Alpha = 1.0f, bool bMirror = false);
 	float StripW(const TArray<FName>& V, float Ht) const;
 	/** A train's side pictures, head first (loaded wagons with their load). */
 	TArray<FName> SidePics(const wbg::TrainInfo& T) const;
@@ -61,6 +63,8 @@ struct FWbPanels
 	void Station(const FWbRect& R, float& Y);
 	void List(const FWbRect& R, float& Y);
 	void Route(float X, float Y, float Wd, const wbg::TrainInfo& T, const std::vector<wbg::Order>& O);
+	/** The hover of a buy tile: the vehicle large with its facts, or (locked) the node that opens it with its deeds. */
+	void BuyCard(const wbg::VehicleModel& M, const struct FWbLock& Lk, const FWbRect& Tile, float Right);
 
 	// ---- the research tree (Ui/WbResearchUi.cpp) and the chips over the world (Ui/WbWorldChips.cpp) ----
 	void Research();

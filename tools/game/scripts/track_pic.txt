@@ -1,0 +1,24 @@
+# The handbook's track page, taken again (round 3): open meadow on seed 1, a straight line already laid and a diagonal
+# drag off its end in progress, so the track's ghost and the land's ghost (the land shaping itself) both read.
+#   tools/game/run.sh trackpic tools/game/scripts/track_pic.txt --res 3440x1440
+world towns 0
+world rivers 0
+seed 1
+play
+speed 0
+cmd track 50 34 0 56 34
+hud off
+cam 49 35.5 -30 16
+wait 30
+tool track
+xmouse tile:49.25,34.75
+xpress
+xmouse tile:47.2,36.7
+wait 3
+xmouse tile:45.25,38.75
+wait 12
+jshot hb_track
+xkey Escape
+tool none
+hud on
+quit

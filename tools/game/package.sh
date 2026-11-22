@@ -39,7 +39,7 @@ fi
 # Which commit the package was made from: F8's debug.json reads it.
 "$repo/tools/buildpc/brun.sh" "Set-Content -Path '$stage\\Windows\\Waybill\\build-commit.txt' -Value '$commit' -Encoding ascii; 'build-commit: $commit'"
 # Every step's smoke runs on the package, each under its own label; one failure leaves the play folder as it is.
-for smoke in smoke_1a smoke_1b smoke_world smoke_adjust smoke_1c smoke_demo; do
+for smoke in smoke_1a smoke_1b smoke_world smoke_adjust smoke_1c smoke_demo smoke_steps; do
   extra=(); [[ $smoke == smoke_demo ]] && extra=(-wbdemo)     # the game loads the demo at start, as without a script
   "$here/run.sh" "$label-$smoke" "$here/scripts/$smoke.txt" --res 3440x1440 --packaged "${extra[@]}"
   out="$repo/art/out/game/$label-$smoke"

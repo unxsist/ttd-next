@@ -279,3 +279,58 @@ nl: Treinen delen dit spoor
 
 en: Trains crash where they meet without signals. Suggest signals (U) places them for you.
 nl: Treinen botsen waar ze elkaar zonder seinen tegenkomen. Seinen voorstellen (U) zet ze voor je neer.
+
+# round 3: First steps, the first arrival
+en: First steps
+nl: Eerste stappen
+
+en: {1#} of {2#}
+nl: {1} van {2}
+
+en: How?
+nl: Hoe?
+
+en: Hide First steps for good
+nl: Eerste stappen voorgoed verbergen
+
+en: Show First steps again
+nl: Eerste stappen weer tonen
+
+en: Open
+nl: Openen
+
+en: More
+nl: Meer
+
+en: Fold
+nl: Inklappen
+
+en: Build a station beside a town.
+nl: Bouw een station naast een stad.
+
+en: Build a second station and join the two with track.
+nl: Bouw een tweede station en verbind de twee met spoor.
+
+en: Build a depot on the line.
+nl: Bouw een remise aan de lijn.
+
+en: Buy an engine and a few coaches or wagons in the depot.
+nl: Koop in de remise een locomotief en een paar rijtuigen of wagons.
+
+en: Give the train both stations as orders and start it. It is done when it reaches the far station.
+nl: Geef de trein beide stations als orders en start hem. Klaar als hij het verre station bereikt.
+
+en: Run a second train on the same line: build a passing loop and let Suggest signals (U) signal it.
+nl: Laat een tweede trein over dezelfde lijn rijden: bouw een passeerspoor en laat Seinen voorstellen (U) de seinen zetten.
+
+en: Cross a river or a lake with a bridge, or dig a tunnel, and run a train over or through it.
+nl: Steek een rivier of meer over met een brug, of graaf een tunnel, en laat er een trein over of door rijden.
+
+en: That is the whole of step 1. Cargo and money come next.
+nl: Dat is heel stap 1. Vracht en geld komen hierna.
+
+en: First arrival
+nl: Eerste aankomst
+
+en: The first train arrives at {1}.
+nl: De eerste trein komt aan in {1}.

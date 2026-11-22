@@ -10,18 +10,19 @@ speed 0
 cam 51.5 21 -30 18
 wait 30
 
-# ---- track: a drag in progress, its ghost
+# ---- track: a drag in progress, its ghost (the line is laid first; its dust settles before the shot)
 tool track
 xdrag tile:44.5,20.5 tile:59.5,20.5 20
 expect exec_ok
-xmouse tile:52.25,21.75
+wait 90
+xmouse tile:43.5,22.5
 xpress
-xmouse tile:53.2,22.7
+xmouse tile:48.5,22.5
 wait 3
-xmouse tile:55.25,24.75
+xmouse tile:54.5,22.5
 wait 8
 hud off
-cam 52 22 -30 16
+cam 50 21.5 -30 16
 wait 20
 jshot hb_track
 hud on

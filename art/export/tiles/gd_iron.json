@@ -1,7 +1,7 @@
 {
  "id": "gd_iron",
  "glb": "tiles/gd_iron.glb",
- "tris": 430,
+ "tris": 460,
  "bounds_m": {
   "min": [
    -0.8,
@@ -11,11 +11,12 @@
   "max": [
    0.8,
    0.8,
-   0.42
+   0.51
   ]
  },
  "slots": [
   "gd_plinth",
+  "wk_sticker",
   "gd_iron"
  ],
  "axes": "Blender: metres, +X along, +Y left, +Z up",

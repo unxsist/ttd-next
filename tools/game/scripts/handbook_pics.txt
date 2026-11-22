@@ -161,7 +161,7 @@ cmd order 1 station 1
 cmd order 2 station 1
 cmd order 2 station 2
 speed 4
-until wait 1 90
+until anywait 0 90
 speed 1
 waitsec 1
 speed 0

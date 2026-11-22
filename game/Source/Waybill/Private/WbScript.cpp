@@ -335,7 +335,7 @@ bool FWbScript::Run(const FString& Raw)
 		Game->Tools().LastExec = R; Game->Tools().bLastExecOk = R.ok;
 		if (!R.ok) { UE_LOG(LogWb, Warning, TEXT("LogWb: script cmd refused: %s"), UTF8_TO_TCHAR(R.text.c_str())); }
 	}
-	else if (C == TEXT("until") && A.Num() == 4 && (Arg == TEXT("crash") || Arg == TEXT("wait") || Arg == TEXT("go")))
+	else if (C == TEXT("until") && A.Num() == 4 && (Arg == TEXT("crash") || Arg == TEXT("wait") || Arg == TEXT("go") || Arg == TEXT("anywait")))
 	{
 		UntilWhat = Arg;
 		UntilTrain = uint32(FCString::Atoi(*A[2]));
@@ -500,6 +500,7 @@ bool FWbScript::UntilMet() const
 	if (UntilWhat == TEXT("crash")) { return Game->GetSignals() && Game->GetSignals()->CrashesSeen() >= int32(UntilTrain); }
 	if (UntilWhat == TEXT("wait")) { return !Game->Core().wait_text(UntilTrain).empty(); }
 	if (UntilWhat == TEXT("go")) { return Game->Core().wait_text(UntilTrain).empty(); }
+	if (UntilWhat == TEXT("anywait")) { for (const wbg::TrainInfo& T : Game->Core().train_infos()) { if (!Game->Core().wait_text(T.id).empty()) { return true; } } return false; }
 	const wbg::TrainInfo T = Game->Core().train(UntilTrain);
 	if (!T.id) { return false; }
 	if (UntilWhat == TEXT("stops")) { return int32(T.stops) >= UntilN; }

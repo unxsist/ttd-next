@@ -171,11 +171,13 @@ def leaf_cluster(m, c, nrm, size, slot, col, rng, phase, shape="broad", centre=N
     t, b = frame(nrm, rng.uniform(0, 2 * math.pi))
     n = unit(nrm)
     outline = []
+    # flora-2: fewer points per cluster (a cluster is 2-5 pixels across even at the closest zoom; the triangles are what
+    # the thick woods cost at the normal zoom)
     if shape == "broad":
-        # three leaves fanned out: a lobed outline of 9 points
-        for k in range(9):
-            a = 2 * math.pi * k / 9
-            lobe = 1.0 if k % 3 == 1 else (0.72 if k % 3 == 0 else 0.9)
+        # three leaves fanned out: a lobed outline of 6 points
+        for k in range(6):
+            a = 2 * math.pi * k / 6
+            lobe = 1.0 if k % 2 == 0 else 0.66
             outline.append((math.cos(a) * lobe, math.sin(a) * lobe * 0.85))
     elif shape == "small":
         for k in range(6):
@@ -184,11 +186,11 @@ def leaf_cluster(m, c, nrm, size, slot, col, rng, phase, shape="broad", centre=N
     elif shape == "long":
         outline = [(1.0, 0.0), (0.4, 0.22), (-0.3, 0.2), (-1.0, 0.0), (-0.3, -0.2), (0.4, -0.22)]
     elif shape == "needle":
-        outline = [(1.0, 0.0), (0.3, 0.35), (0.0, 0.18), (-0.5, 0.42), (-1.0, 0.0), (-0.5, -0.42), (0.0, -0.18), (0.3, -0.35)]
+        outline = [(1.0, 0.0), (0.3, 0.36), (-0.5, 0.42), (-1.0, 0.0), (-0.5, -0.42), (0.3, -0.36)]
     elif shape == "blossom":
-        for k in range(10):
-            a = 2 * math.pi * k / 10
-            outline.append((math.cos(a) * (1.0 if k % 2 == 0 else 0.74), math.sin(a) * (1.0 if k % 2 == 0 else 0.74)))
+        for k in range(8):
+            a = 2 * math.pi * k / 8
+            outline.append((math.cos(a) * (1.0 if k % 2 == 0 else 0.7), math.sin(a) * (1.0 if k % 2 == 0 else 0.7)))
     cup = 0.12 * size
     pts = [c - n * cup * 0.6]
     for x, y in outline:
@@ -290,7 +292,7 @@ KINDS = {
     # volume the clumps keep away from (the gaps one looks into).
     "oak":      dict(H=10.5, th=0.26, tr=0.052, cc=0.60, cr=(0.52, 0.49, 0.30), rc=(0.16, 0.24), leaf=0.34, shape="broad", slot="fo2_leaf_oak", bark="fo2_bark", n=14, space=0.64, core=0.5),
     "lime":     dict(H=12.0, th=0.20, tr=0.036, cc=0.58, cr=(0.34, 0.34, 0.44), rc=(0.14, 0.20), leaf=0.28, shape="broad", slot="fo2_leaf_lime", bark="fo2_bark", n=24, space=0.6, core=0.62),
-    "birch":    dict(H=11.5, th=0.40, tr=0.024, cc=0.64, cr=(0.25, 0.24, 0.36), rc=(0.05, 0.08), leaf=0.18, shape="small", slot="fo2_leaf_birch", bark="fo2_bark_birch", n=40, space=0.9, core=0.8, leader=0.92),
+    "birch":    dict(H=11.5, th=0.40, tr=0.024, cc=0.64, cr=(0.25, 0.24, 0.36), rc=(0.05, 0.08), leaf=0.18, shape="small", slot="fo2_leaf_birch", bark="fo2_bark_birch", n=32, space=0.9, core=0.8, leader=0.92),
     "poplar":   dict(H=15.0, th=0.12, tr=0.026, cc=0.55, cr=(0.13, 0.13, 0.44), rc=(0.07, 0.10), leaf=0.22, shape="small", slot="fo2_leaf_poplar", bark="fo2_bark", n=30),
     "hawthorn": dict(H=5.2, th=0.22, tr=0.05, cc=0.56, cr=(0.48, 0.46, 0.40), rc=(0.16, 0.24), leaf=0.20, shape="small", slot="fo2_leaf_haw", bark="fo2_bark", n=20, blossom=0.34,
                      blossom_col=(1.0, 0.98, 0.94)),

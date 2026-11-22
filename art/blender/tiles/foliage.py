@@ -343,7 +343,9 @@ def broadleaf(kind, var, seed, scale_override=None):
             start = np.array([top[0] * 0.9, top[1] * 0.9, p["th"] * H * rng.uniform(0.85, 1.05)])
             limb(m, start, c - unit(c - start) * rr * 0.5, p["tr"] * H * 0.42, p["tr"] * H * 0.16, p["bark"], (1, 1, 1), sides=5)
     for c, rr in centres:
-        clump(m, c, rr, p["slot"], rng, base_col, shade, density=1.15, leaf=p["leaf"] * (0.85 + 0.25 * S), shape=p["shape"], blossom=p.get("blossom", 0.0),
+        # flora-2: each clump a little lighter or darker than its neighbours, so the lumps of a crown separate
+        lump = rng.uniform(0.84, 1.12)
+        clump(m, c, rr, p["slot"], rng, base_col * lump, shade, density=1.15, leaf=p["leaf"] * (0.85 + 0.25 * S), shape=p["shape"], blossom=p.get("blossom", 0.0),
               blossom_col=p.get("blossom_col", (1.0, 1.0, 1.0)), core_dark=p.get("core", 0.7))
     return m, H
 

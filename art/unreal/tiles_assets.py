@@ -237,7 +237,11 @@ LAND_CODE = (
     " float2 fa = m / FlowerMetres + 0.13; float2 fb = float2(fa.x * 0.643 - fa.y * 0.766, fa.x * 0.766 + fa.y * 0.643) * 0.71;"
     # the drift's grass a little greener than the texture, its flowers lifted towards white (paler and less saturated
     # from far: a soft flowery haze; a tint towards yellow read as dry straw)
-    " float3 fc = max(Texture2DSample(FTex, FTexSampler, fa).rgb, Texture2DSample(FTex, FTexSampler, fb).rgb) * FInv.rgb * FlowerTint.rgb + FlowerLift.rgb;"
+    # each drift leans to one colour family, as real ones do (ox-eye daisies, buttercups, knapweed): white, yellow or a
+    # little lilac in the lift, so drifts differ from far
+    " float fh = F.n(m / 37.0 + 3.7);"
+    " float3 lift = FlowerLift.rgb * lerp(lerp(float3(1.0, 0.98, 0.92), float3(1.35, 1.05, 0.25), smoothstep(0.42, 0.62, fh)), float3(1.05, 0.72, 1.25), smoothstep(0.7, 0.85, fh));"
+    " float3 fc = max(Texture2DSample(FTex, FTexSampler, fa).rgb, Texture2DSample(FTex, FTexSampler, fb).rgb) * FInv.rgb * FlowerTint.rgb + lift;"
     " g = lerp(g, fc, fl * FlowerAmount);"
     # the meadow's 24 m structure over everything, the flower drifts too (without it they read as smooth mown lawn)
     " float2 ma = m / MacroMetres; float2 mb = float2(ma.x * 0.906 + ma.y * 0.423, -ma.x * 0.423 + ma.y * 0.906) * 0.61 + 0.37;"

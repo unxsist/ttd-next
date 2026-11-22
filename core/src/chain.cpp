@@ -553,6 +553,7 @@ TrainCargo train_cargo(const Sim& sim, uint32_t train) {
     v.amount = i < tr->load.size() ? tr->load[i] : 0;
     r.vehicles.push_back(v);
   }
+  if (tr->stand <= 0) return r;  // the flags say what it does standing at a station
   r.unloading = (tr->load_state & kLoadUnloading) != 0;
   r.loading = (tr->load_state & kLoadLoading) != 0;
   r.waiting_full_load = (tr->load_state & kLoadWaitFull) != 0;
@@ -782,7 +783,12 @@ uint32_t unlock_node(const State& s, Unlock u) {
 }  // namespace
 
 void chain_price(const State& s, const Command& cmd, Outcome& o, UndoEntry* e) {
-  if (s.sandbox || !o.ok) return;
+  if (!o.ok) return;
+  // a station that goes takes its waiting goods along (an undo brings them back)
+  if (e)
+    for (const Station& gone : o.stations_removed)
+      if (s.waiting.count(gone.id)) e->waiting.push_back({gone.id, std::vector<int32_t>{}});
+  if (s.sandbox) return;
   uint32_t lock = 0;
   std::vector<GoodAmount> cost;
   if (std::holds_alternative<BuildSignal>(cmd) || std::holds_alternative<BuildSignals>(cmd) ||
@@ -1088,7 +1094,8 @@ struct Rd {
   }
 };
 bool chain_default(const State& s) {
-  if (!s.sandbox || !s.works.empty() || !s.waiting.empty() || !s.nodes.empty() || s.selected) return false;
+  if (!s.sandbox || s.opts.camps || !s.works.empty() || !s.waiting.empty() || !s.nodes.empty() || s.selected)
+    return false;
   for (int64_t v : s.stock)
     if (v) return false;
   for (const Train& tr : s.trains) {
@@ -1106,7 +1113,7 @@ void save_chain(const State& s, std::vector<uint8_t>& b) {
   w8(b, 'H');
   w8(b, 'N');
   w8(b, '1');
-  w8(b, s.sandbox ? 1 : 0);
+  w8(b, (s.sandbox ? 1u : 0u) | (s.opts.camps ? 2u : 0u));  // bit 1: the map was made with camps
   w32(b, uint32_t(kGoodCount));
   for (int64_t v : s.stock) w64(b, uint64_t(v));
   w32(b, uint32_t(s.works.size()));
@@ -1168,7 +1175,9 @@ void save_chain(const State& s, std::vector<uint8_t>& b) {
 bool load_chain(State& s, const uint8_t* p, size_t n, size_t& at) {
   Rd r{p, n, at};
   if (r.u8() != 'C' || r.u8() != 'H' || r.u8() != 'N' || r.u8() != '1') return false;
-  s.sandbox = r.u8() != 0;
+  const uint32_t flags = r.u8();
+  s.sandbox = (flags & 1) != 0;
+  s.opts.camps = (flags & 2) != 0;
   const uint32_t ng = r.u32();
   if (r.bad || ng > 256) return false;
   s.stock.assign(size_t(kGoodCount), 0);

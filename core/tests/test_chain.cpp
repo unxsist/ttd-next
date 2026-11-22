@@ -669,3 +669,27 @@ TEST(chain_old_scripts_unchanged_in_sandbox) {
   CHECK(std::search(bytes.begin(), bytes.end(), "CHN1", "CHN1" + 4) == bytes.end());
   CHECK_EQ(stock(sim, Good::Logs) + stock(sim, Good::Timber), 0);
 }
+
+TEST(chain_station_goods_go_with_it_and_undo) {
+  Sim sim = flat(40, 2);
+  place_camp(sim, {10, 10});
+  const uint32_t st = sim.exec(BuildStation{{12, 6}, {12, 9}, Axis::Y}).station;
+  for (int i = 0; i < kLoadStepTicks; ++i) sim.step();
+  CHECK_EQ(waiting(sim, st, Good::Logs), 80);
+  const uint64_t h = sim.state_hash();
+  CHECK(sim.exec(RemoveStation{{12, 6}, {12, 9}}).ok);
+  CHECK(sim.station(st) == nullptr);
+  CHECK(raw(sim).waiting.count(st) == 0);
+  CHECK(sim.exec(Undo{}).ok);
+  CHECK_EQ(waiting(sim, st, Good::Logs), 80);
+  CHECK_EQ(sim.state_hash(), h);
+  // a camp map keeps its option through a save
+  MapOptions o;
+  o.camps = true;
+  Sim c;
+  c.new_game(3, 64, 64, o);
+  Sim d;
+  CHECK(d.load(c.save()));
+  CHECK(d.map_options().camps);
+  CHECK_EQ(d.state_hash(), c.state_hash());
+}

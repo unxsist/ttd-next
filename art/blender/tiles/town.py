@@ -2075,6 +2075,18 @@ def cart(g, x, y, yaw, rng, hay=False):
         ico(g, p + UP * 0.2, 1.0, "tw_hay", squash=0.55, rng=rng, jitter=0.1, sub=1)
 
 
+def rd_milestone():
+    """A milestone at the lane's edge (day 2026-11-22): a dressed stone with a rounded head and a pale painted face
+    towards the road (+X), 0.75 m high; pivot at its base."""
+    g = C.Geo()
+    box(g, -0.14, -0.22, 0.0, 0.14, 0.22, 0.55, "tw_stone")
+    g.lathe([(0.22, 0.0), (0.2, 0.08), (0.12, 0.16), (0.0, 0.2)], "tw_stone", axis="x", center=(0.0, 0.0, 0.55), n=10, cap0=False, cap1=False, smooth=False)
+    box(g, 0.14, -0.17, 0.12, 0.16, 0.17, 0.5, "tw_dressing")
+    for z in (0.22, 0.32, 0.42):
+        box(g, 0.16, -0.1, z, 0.165, 0.1, z + 0.035, "tw_iron")
+    return g
+
+
 def rd_cart():
     g = C.Geo()
     cart(g, 0.0, 0.0, 0.0, np.random.default_rng(191), hay=True)
@@ -2455,7 +2467,7 @@ PARTS = {
     "tw_church": church, "tw_townhall": townhall, "tw_square": square,
     "tw_plot_gardens_a": plot_gardens_a, "tw_plot_gardens_b": plot_gardens_b, "tw_plot_allot": plot_allot, "tw_plot_orchard": plot_orchard,
     "tw_plot_yard": plot_yard, "tw_green": plot_green,
-    "rd_crossing": crossing, "rd_crossing_gate_l": lambda: crossing_gate(-1), "rd_crossing_gate_r": lambda: crossing_gate(1), "rd_lamp": rd_lamp, "rd_signpost": rd_signpost, "rd_trough": rd_trough, "rd_cart": rd_cart,
+    "rd_crossing": crossing, "rd_crossing_gate_l": lambda: crossing_gate(-1), "rd_crossing_gate_r": lambda: crossing_gate(1), "rd_lamp": rd_lamp, "rd_signpost": rd_signpost, "rd_trough": rd_trough, "rd_cart": rd_cart, "rd_milestone": rd_milestone,
     "sc_rock_a": lambda: sc_rock("a"), "sc_rock_b": lambda: sc_rock("b"), "sc_rock_c": lambda: sc_rock("c"), "sc_rock_d": lambda: sc_rock("d"),
 }
 

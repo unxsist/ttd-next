@@ -657,6 +657,7 @@ bool UWbGame::OnKey(const FKey& Key, bool bDown, bool bCtrl, bool bShift, bool b
 		if (Screen == EWbScreen::Settings) { SetScreen(ScreenBack); }
 		else if (Screen == EWbScreen::Menu) { if (bInGame) { SetScreen(EWbScreen::None); } }
 		else if (ToolsPtr->IsDragging() || ToolsPtr->GetTool() != EWbTool::None) { ToolsPtr->Cancel(); }
+		else if (ChainPtr && ChainPtr->IsResearchOpen()) { Action(TEXT("research_close")); }     // 2a ui-panels: the tree first
 		else if (Panel != EWbPanel::None) { ClosePanel(); }
 		else if (HudPtr->IsBookOpen()) { HudPtr->CloseBook(); }     // 1c
 		else { SetScreen(EWbScreen::Menu); }
@@ -909,6 +910,16 @@ void UWbGame::Action(FName Id)
 			PanelExec(C);
 		}
 		else { HudPtr->Toast(TEXT("Pick an order line first."), 1.8f); }
+	}
+	else if (S.StartsWith(TEXT("order_nonstop_")))     // 2a ui-panels: the flag on an order row, toggled in place
+	{
+		const std::vector<wbg::Order> O = CoreSim->orders(PanelId);
+		const int32 I = FCString::Atoi(*S.RightChop(14));
+		if (Panel == EWbPanel::Train && I >= 0 && I < int32(O.size()) && O[I].kind == wbg::OrderKind::Station)
+		{
+			wbg::Cmd C; C.kind = wbg::CmdKind::SetOrderNonStop; C.id = PanelId; C.index = I; C.flag = !O[I].non_stop;
+			PanelExec(C);
+		}
 	}
 	else if (S.StartsWith(TEXT("order_sel_"))) { const int32 I = FCString::Atoi(*S.RightChop(10)); SelOrder = SelOrder == I ? -1 : I; }
 	else if (S == TEXT("station_rename")) { bRenaming = true; RenameText = StationName(PanelId); if (Root.IsValid()) { FSlateApplication::Get().SetKeyboardFocus(Root); } }

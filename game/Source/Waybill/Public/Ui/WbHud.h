@@ -111,19 +111,6 @@ private:
 	void Signs();
 	void TownLabels();      // world-game: the towns' names over the map (Ui/WbTownLabels.cpp)
 	void TrainMark();
-	float DockHeader(const FWbRect& R, FName Icon, const FString& Title, const FString& Sub, const FWbCol& SubInk);
-	float DockSection(float X, float Y, float Wd, const FString& Label, const FString& Right = FString());
-	bool DockRow(FName Id, const FWbRect& R, bool bSel, bool bMark);
-	using FDockButton = TTuple<FName, FName, FString, bool, FTip>;
-	/** One row of buttons; Cols (from DockColumns) gives every button's width, so rows on top of each other line up. */
-	void DockButtons(float X, float& Y, float Wd, const TArray<FDockButton>& Bs, const TArray<float>* Cols = nullptr, bool bColIcons = false);
-	/** Shared column widths for rows of the same count, each column as wide as its longest label needs. */
-	TArray<float> DockColumns(float Wd, const TArray<TArray<FDockButton>>& Rows, bool& bOutIcons) const;
-	void DockTrain(const FWbRect& R, float& Y);
-	void DockDepot(const FWbRect& R, float& Y);
-	void DockStation(const FWbRect& R, float& Y);
-	void DockList(const FWbRect& R, float& Y);
-	void VehicleStrip(float X, float Y, const std::vector<wbg::VehicleKind>& V, float MaxW);
 	struct FSign { uint32 Id; FWbRect R; };
 	TArray<FSign> SignRects;
 	uint32 SignHover = 0;
@@ -152,4 +139,7 @@ private:
 	float BookTop = 0.0f;
 	TMap<FString, TStrongObjectPtr<UTexture2D>> BookPics;
 	float BarBottom = 0.0f;
+	// ---- ui-panels (2a): the context panel, the research tree and the world chips are drawn by FWbPanels (Ui/WbPanels.h:
+	// Ui/WbDock.cpp, Ui/WbResearchUi.cpp, Ui/WbWorldChips.cpp), a view onto the HUD made where it draws ----
+	friend struct FWbPanels;
 };

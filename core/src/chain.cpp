@@ -53,7 +53,7 @@ const std::vector<NodeDef>& node_defs() {
   static const std::vector<NodeDef> n = {
       {kNodeSignalling, "node_signalling", "Signalling", false, 0, 0, {}, {Unlock::Signals},
        {{DeedKind::Made, Good::Timber, kDeedSignallingTimber},
-        {DeedKind::TrainsRunning, Good::Timber, kDeedSignallingTrains}}},
+        {DeedKind::TrainsOwned, Good::Timber, kDeedSignallingTrains}}},
       {kNodeStrongerEngine, "node_stronger_engine", "A stronger engine", false, 0, 1, {}, {Unlock::TenderEngine},
        {{DeedKind::Made, Good::Timber, kDeedEngineTimber}, {DeedKind::TownsLinked, Good::Timber, kDeedEngineTowns}}},
       {kNodeBridgesTunnels, "node_bridges_tunnels", "Bridges and tunnels", false, 0, 2, {},
@@ -195,6 +195,14 @@ bool company_has_engine(const State& s) {
 
 // ---- research conditions ----
 
+// Trains the company owns: an engine at the front and at least one wagon, in a depot or out, not wrecked.
+int64_t trains_owned(const State& s) {
+  int64_t n = 0;
+  for (const Train& tr : s.trains)
+    if (tr.vehicles.size() >= 2 && is_engine(VehicleKind(tr.vehicles[0])) && !tr.wreck) ++n;
+  return n;
+}
+
 int64_t trains_running(const State& s) {
   int64_t n = 0;
   for (const Train& tr : s.trains)
@@ -288,6 +296,7 @@ int64_t deed_now(const State& s, const DeedDef& d, const NodeData* nd, size_t i)
     case DeedKind::TrainsRunning: return trains_running(s);
     case DeedKind::TownsLinked: return towns_linked(s);
     case DeedKind::Stations: return int64_t(s.stations.size());
+    case DeedKind::TrainsOwned: return trains_owned(s);
   }
   return 0;
 }
@@ -612,6 +621,7 @@ const char* deed_key(DeedKind k) {
     case DeedKind::TrainsRunning: return "deed_trains_running";
     case DeedKind::TownsLinked: return "deed_towns_linked";
     case DeedKind::Stations: return "deed_stations";
+    case DeedKind::TrainsOwned: return "deed_trains_owned";
   }
   return "";
 }
@@ -733,7 +743,7 @@ void chain_tick(State& s) {
     research_tick(s);
     // the live deeds (trains under way, towns linked, stations) for the game's redraw: not game state
     const uint64_t sig = hash64(uint64_t(trains_running(s)) ^ (uint64_t(towns_linked(s)) << 20) ^
-                                (uint64_t(s.stations.size()) << 40));
+                                (uint64_t(s.stations.size()) << 40) ^ (uint64_t(trains_owned(s)) << 52));
     if (sig != s.deed_sig) {
       s.deed_sig = sig;
       ++s.research_rev;

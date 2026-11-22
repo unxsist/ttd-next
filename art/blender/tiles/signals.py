@@ -6,7 +6,7 @@ direction of travel of the trains the signal governs; the post stands on their r
 (`sg_block_arm`, `sg_path_arm`): the origin on the spindle, which is at SPINDLE in the post frame; the blade reaches
 outward (-Y), the spectacle is on the short inner end (+Y). Danger: as exported; clear: the free end up 45 degrees.
 
-Told apart at 40 tiles: block = cream post, red arm; path = lattice post (dark green foot, cream head), white arm with a round end;
+Told apart at 40 tiles: block = cream post, red arm; path = a wide cream lattice post on a dark green foot, white arm with a round end;
 entry = a yellow disc and band, exit = a blue board and band, combo = both; one-way = a red arrow vane (white outline) on top.
 Usage: bl.sh <label> art/blender/tiles/signals.py [export] [review] [export=<folder>]
 """
@@ -255,7 +255,7 @@ def lattice_post(oneway=False):
     g.box((0, PY, 0.20), (0.62, 0.62, 0.05), "sg_iron")
     hw = lambda z: (w0 + (w1 - w0) * (z - z0) / (z1 - z0)) / 2
     corners = ((-1, -1), (1, -1), (1, 1), (-1, 1))
-    ZW = 4.95                       # above the lamp platform the lattice is painted cream: a bright head that reads from far
+    ZW = 1.20                       # above its foot the lattice is painted cream: a wide bright post that reads from far (dark green it vanished into the grass)
     col = lambda z: "sg_green" if z < ZW else "sg_cream"
     for sx, sy in corners:
         pm = (sx * hw(ZW), PY + sy * hw(ZW), ZW)

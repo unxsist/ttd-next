@@ -24,7 +24,7 @@ RAIL_HALF = 0.795      # wheel tread centre from the track centre
 # art-rail (day 2026-11-22): the closest zoom. A deep engine green instead of lime (the warm grade pushed it yellow),
 # lining as a black band with a gold line in it (vh_lining), polished brass boiler bands, coal that glints.
 C.PALETTE.update({"eng_paint": ((0.15, 0.31, 0.19), 0.38, 0.0), "vh_lining": ((0.86, 0.66, 0.30), 0.35, 0.4),
-                  "vh_coal": ((0.07, 0.07, 0.075), 0.32, 0.0)})
+                  "vh_coal": ((0.07, 0.07, 0.075), 0.32, 0.0), "vh_rod": ((0.66, 0.66, 0.64), 0.28, 1.0)})
 C.PALETTE.update({"van_paint": ((0.47, 0.25, 0.18), 0.8, 0.0), "vh_roof": ((0.58, 0.58, 0.55), 0.9, 0.0),
                   "vh_brass": ((0.76, 0.58, 0.27), 0.22, 0.95), "vh_copper": ((0.70, 0.38, 0.22), 0.28, 0.95)})
 
@@ -144,6 +144,31 @@ def coupling_rod(crank_xs, pin_r=0.06):
     return g
 
 
+CON_ROD_L = 1.70        # art-rail: the tank engine's connecting rod, crank pin (middle axle) to crosshead
+CYL_Z = 0.82            # the cylinders' axis above the rail top
+
+
+def con_rod():
+    """The connecting rod, origin on the big end (the crank pin), along +X to the small end at CON_ROD_L; polished."""
+    g = C.Geo()
+    L = CON_ROD_L
+    ring = lambda x, h: [np.array([x, -0.025, -h]), np.array([x, 0.025, -h]), np.array([x, 0.025, h]), np.array([x, -0.025, h])]
+    g.prism(ring(0.08, 0.055), ring(L - 0.06, 0.035), "vh_rod")
+    g.cylinder((0, -0.035, 0), (0, 0.035, 0), 0.1, "vh_rod", n=14)
+    g.cylinder((L, -0.03, 0), (L, 0.03, 0), 0.065, "vh_rod", n=12)
+    g.cylinder((0, 0.035, 0), (0, 0.06, 0), 0.05, "vh_brass", n=10)
+    return g
+
+
+def crosshead():
+    """The crosshead between the slide bars with the piston rod into the cylinder; origin on the crosshead pin."""
+    g = C.Geo()
+    g.box((0.0, 0.0, 0.0), (0.26, 0.13, 0.16), "vh_iron")
+    g.cylinder((0, -0.08, 0), (0, 0.08, 0), 0.04, "vh_rod", n=10)
+    g.cylinder((0.13, 0, 0), (1.05, 0, 0), 0.035, "vh_rod", n=10)
+    return g
+
+
 # ------------------------------------------------------------------ the tank engine
 
 ENGINE_AXLES = [-1.55, 0.0, 1.55]
@@ -244,8 +269,7 @@ def tank_engine():
                 P, axis="x", center=(0, y, 0.82), n=20, cap1=False)
         g.box((1.85, y, 0.92), (0.9, 0.05, 0.04), "vh_iron")
         g.box((1.85, y, 0.72), (0.9, 0.05, 0.04), "vh_iron")
-        g.cylinder((1.5, y, 0.82), (2.25, y, 0.82), 0.035, "vh_iron", n=8)
-    return g
+    return g        # art-rail: the piston rods move with the crossheads (veh_crosshead, veh_con_rod)
 
 
 def coal_heap(g, x0, x1, y0, y1, z0, h, seed=1, nx=24, ny=10):
@@ -674,6 +698,9 @@ def export_all(only=None):
                        ("veh_wheelset_small", wheelset(WAGON_WHEEL_R, 8, "vh_iron"), WAGON_WHEEL_R),
                        ("veh_wheelset_coach", wheelset(COACH_WHEEL_R, 10, "vh_wood"), COACH_WHEEL_R)):
         C.export_asset(g.to_object(name), name, {"origin": "on the axle, the axle along Y; turn about Y", "wheel_radius": r})
+    C.export_asset(con_rod().to_object("veh_con_rod"), "veh_con_rod",
+                   {"origin": "the big end on the crank pin; along +X to the small end", "length_m": CON_ROD_L, "cylinder_z_m": CYL_Z})
+    C.export_asset(crosshead().to_object("veh_crosshead"), "veh_crosshead", {"origin": "the crosshead pin; the piston rod runs +X"})
     C.export_asset(coupling_rod([a for a in ENGINE_AXLES]).to_object("veh_tank_rod"), "veh_tank_rod",
                    {"origin": "on the middle crank pin; place at (crank x + R cos(phase), side y, R + R sin(phase)) in the engine's frame, no rotation"})
 

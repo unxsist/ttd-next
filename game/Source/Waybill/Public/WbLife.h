@@ -40,7 +40,7 @@ public:
 	struct FSprite { FVector P; float Size; float Spin; float Alpha; int32 Frame; FLinearColor Color; };
 
 private:
-	struct FPuff { FVector P, V; float Age, Life, Size, Grow, Spin, SpinRate; int32 Frame; };
+	struct FPuff { FVector P, V; float Age, Life, Size, Grow, Spin, SpinRate; int32 Frame; float Col = 0.0f; };   // Col (art-rail): seconds it rises as a column
 	struct FEngine { float Run = 0.0f; float Idle = 0.0f; };
 
 	bool View(FVector& Eye, FVector& Fwd, FVector& Right, FVector& Up) const;

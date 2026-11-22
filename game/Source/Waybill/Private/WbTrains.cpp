@@ -18,9 +18,10 @@ namespace
 {
 	// the notes of step 1a-assets and 1b-assets.md: the bodies carry no wheels; wheelsets sit on their axles at their radius
 	// above the rail top and turn by distance / radius; the engines have two coupling rods on their crank pins.
-	enum EMesh { Engine, Wagon, Coach, WheelEngine, WheelSmall, WheelCoach, Rod, Tender, Van, NumMeshes };
+	enum EMesh { Engine, Wagon, Coach, WheelEngine, WheelSmall, WheelCoach, Rod, Tender, Van, ConRod, Crosshead, NumMeshes };
 	const TCHAR* const Names[NumMeshes] = { TEXT("veh_tank_engine"), TEXT("veh_wagon_coal"), TEXT("veh_coach"), TEXT("veh_wheelset_engine"),
-		TEXT("veh_wheelset_small"), TEXT("veh_wheelset_coach"), TEXT("veh_tank_rod"), TEXT("veh_tender_engine"), TEXT("veh_covered_van") };
+		TEXT("veh_wheelset_small"), TEXT("veh_wheelset_coach"), TEXT("veh_tank_rod"), TEXT("veh_tender_engine"), TEXT("veh_covered_van"),
+		TEXT("veh_con_rod"), TEXT("veh_crosshead") };
 
 	// Liveries (1a-assets.md "Liveries", 1b-assets.md van_paint): livery 0 is the mesh's own colours; the others swap
 	// painted slots for MI_<slot>__<livery>. Up to two slots a livery.
@@ -202,6 +203,7 @@ void AWbTrains::Draw(float Alpha)
 {
 	for (TArray<FTransform>& X : Xf) { X.Reset(); }
 	Engines.Reset();
+	DoorVeh.Reset();
 	const double Rail = AWbRail::RailTopUU();
 	TSet<uint32> Seen;
 	TMap<uint32, FTransform> Chimneys;
@@ -233,6 +235,7 @@ void AWbTrains::Draw(float Alpha)
 				if (!T.depot || Along < HideM) { continue; }   // behind the depot's doors
 			}
 			const FTransform Body(FRotator(V.pitch_deg, Wb::YawFromMapDeg(V.yaw_deg), 0.0), P);
+			DoorVeh.Add(FVector(V.x, V.y, V.yaw_deg));
 			const int32 K = V.kind == wbg::VehicleKind::TankEngine ? Engine : V.kind == wbg::VehicleKind::OpenWagon ? Wagon : V.kind == wbg::VehicleKind::TenderEngine ? Tender
 				: V.kind == wbg::VehicleKind::CoveredVan ? Van : Coach;
 			Xf[K * MaxLiveries + LiveryOf(K, T.id, i)].Add(Body);
@@ -256,7 +259,26 @@ void AWbTrains::Draw(float Alpha)
 				Xf[Rod * MaxLiveries].Add(FTransform(FRotator::ZeroRotator, FVector(MiddleAxleCm + R * FMath::Sin(HALF_PI + T0), -100.0, Rr + R * FMath::Cos(HALF_PI + T0))) * Body);
 				Xf[Rod * MaxLiveries].Add(FTransform(FRotator(0.0, 180.0, 0.0), FVector(MiddleAxleCm + R * FMath::Sin(T0), 100.0, Rr + R * FMath::Cos(T0))) * Body);
 			};
-			if (K == Engine) { Wheels(WheelEngine, 65.0, { -1.55, 0.0, 1.55 }); Rods(0.0); }
+			if (K == Engine)
+			{
+				Wheels(WheelEngine, 65.0, { -1.55, 0.0, 1.55 });
+				Rods(0.0);
+				// art-rail: the connecting rods from the middle crank pins to the crossheads, which slide in their bars
+				// and push the piston rods (veh_con_rod 170 cm, the cylinders' axis 82 cm above the rail top)
+				if (FWbTune::Get().F(TEXT("train.con_rods"), 1.0f) > 0.5f)
+				{
+					const double T0 = Run / 65.0, R = 28.0, Rr = 65.0, L = 170.0, Zc = 82.0;
+					for (int32 Side = 0; Side < 2; ++Side)
+					{
+						const double A = Side == 0 ? HALF_PI + T0 : T0, Y = Side == 0 ? -112.0 : 112.0;
+						const double Px = R * FMath::Sin(A), Pz = Rr + R * FMath::Cos(A);
+						const double Xc = Px + FMath::Sqrt(FMath::Max(0.0, L * L - (Zc - Pz) * (Zc - Pz)));
+						const double Pitch = FMath::RadiansToDegrees(FMath::Atan2(Zc - Pz, Xc - Px));
+						Xf[ConRod * MaxLiveries].Add(FTransform(FRotator(Pitch, 0.0, 0.0), FVector(Px, Y, Pz)) * Body);
+						Xf[Crosshead * MaxLiveries].Add(FTransform(FRotator::ZeroRotator, FVector(Xc, Y * 0.985, Zc)) * Body);
+					}
+				}
+			}
 			else if (K == Tender)
 			{
 				// veh_tender_engine's sidecar: coupled wheels at 2.25, 0.70, -0.85, tender wheels at -2.2, -3.25; its rods
@@ -271,6 +293,7 @@ void AWbTrains::Draw(float Alpha)
 	}
 	for (auto It = LastEngine.CreateIterator(); It; ++It) { if (!Seen.Contains(It.Key())) { It.RemoveCurrent(); } }
 	Steam(Dt, Chimneys, Speeds);
+	Doors(Dt);
 	Drawn = 0;
 	for (int32 k = 0; k < NumMeshes * MaxLiveries; ++k)
 	{
@@ -294,4 +317,68 @@ bool AWbTrains::EnginePos(uint32 Id, FVector& Out) const
 {
 	if (const FVector* P = Engines.Find(Id)) { Out = *P; return true; }
 	return false;
+}
+
+void AWbTrains::Doors(float Dt)
+{
+	// art-rail (day 2026-11-22): the depot's two door leaves (depot_door_l, _r from art/blender/tiles/station.py
+	// depot_door, origin on the hinge) stand shut and swing open while a vehicle on the depot's road is near
+	// its doorway, heading along it; a train parked inside (not drawn) keeps them shut. Drawing only.
+	const FWbTune& T = FWbTune::Get();
+	if (T.F(TEXT("depot.doors"), 1.0f) < 0.5f) { return; }
+	const double ReachT = T.F(TEXT("depot.door_reach_t"), 1.6f), Swing = T.F(TEXT("depot.door_s"), 1.4f), Hold = T.F(TEXT("depot.door_hold_s"), 1.2f);
+	const double OpenDeg = T.F(TEXT("depot.door_open_deg"), 135.0f);
+	if (!DoorComp[0])
+	{
+		for (int32 k = 0; k < 2; ++k)
+		{
+			UInstancedStaticMeshComponent* C = NewObject<UInstancedStaticMeshComponent>(this);
+			C->SetupAttachment(RootComponent);
+			C->SetStaticMesh(WbStandIns::Mesh(Game, k == 0 ? TEXT("depot_door_l") : TEXT("depot_door_r")));
+			C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			C->SetCastShadow(true);
+			C->SetMobility(EComponentMobility::Movable);
+			C->RegisterComponent();
+			DoorComp[k] = C;
+		}
+	}
+	TArray<FTransform> X[2];
+	TSet<uint32> Live;
+	for (const wbg::DepotView& Dv : Game->Core().depots())
+	{
+		Live.Add(Dv.id);
+		const FVector2D C(Dv.x + 0.5, Dv.y + 0.5);
+		const FVector2D Out(FMath::Cos(FMath::DegreesToRadians(Dv.yaw_deg)), FMath::Sin(FMath::DegreesToRadians(Dv.yaw_deg)));
+		bool bNear = false;
+		for (const FVector& V : DoorVeh)
+		{
+			const FVector2D D = FVector2D(V.X, V.Y) - C;
+			const double Along = FVector2D::DotProduct(D, Out), Across = FMath::Abs(D.X * Out.Y - D.Y * Out.X);
+			const double Align = FMath::Abs(FMath::Cos(FMath::DegreesToRadians(V.Z - Dv.yaw_deg)));
+			if (Along > -0.5 && Along < ReachT && Across < 0.35 && Align > 0.6) { bNear = true; break; }
+		}
+		FWbDoor& St = DoorState.FindOrAdd(Dv.id);
+		St.Since = bNear ? 0.0f : St.Since + Dt;
+		const float Target = (bNear || St.Since < Hold) && St.Seen ? 1.0f : 0.0f;
+		St.Open = FMath::FInterpConstantTo(St.Open, Target, Dt, 1.0f / FMath::Max(0.1f, float(Swing)));
+		St.Grow = St.Seen ? FMath::Min(1.0f, St.Grow + Dt / 0.5f) : 0.0f;     // a new depot's doors grow in with it, no pop
+		St.Seen = true;
+		// eased in and out
+		const float E = FMath::InterpEaseInOut(0.0f, 1.0f, St.Open, 2.0f);
+		const FTransform Shed(FRotator(0.0, Wb::YawFromMapDeg(Dv.yaw_deg), 0.0), Wb::ToUE(Dv.x + 0.5, Dv.y + 0.5, Dv.z));
+		const float G = FMath::InterpEaseOut(0.0f, 1.0f, St.Grow, 2.0f);
+		for (int32 k = 0; k < 2; ++k)
+		{
+			const double S = k == 0 ? 1.0 : -1.0;     // _l stands at Blender +Y (Unreal -Y) and opens to yaw -135
+			const FTransform Leaf(FRotator(0.0, -S * OpenDeg * E, 0.0), FVector(612.0, -S * 200.0, 0.0), FVector(1.0, 1.0, FMath::Max(0.01f, G)));
+			X[k].Add(Leaf * Shed);
+		}
+	}
+	for (auto It = DoorState.CreateIterator(); It; ++It) { if (!Live.Contains(It.Key())) { It.RemoveCurrent(); } }
+	for (int32 k = 0; k < 2; ++k)
+	{
+		UInstancedStaticMeshComponent* C = DoorComp[k];
+		if (C->GetInstanceCount() == X[k].Num()) { if (X[k].Num()) { C->BatchUpdateInstancesTransforms(0, X[k], true, true, true); } }
+		else { C->ClearInstances(); if (X[k].Num()) { C->AddInstances(X[k], false, true, false); } }
+	}
 }

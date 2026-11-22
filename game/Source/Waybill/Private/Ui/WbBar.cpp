@@ -141,8 +141,8 @@ void FWbHud::Bar()
 		const bool bHover = Br.Contains(MouseRef) && Sm[i].bEnabled;
 		const EWbLook S = !Sm[i].bEnabled ? EWbLook::Locked : bHover && Pressed == Id ? EWbLook::Pressed : bHover ? EWbLook::Hover : EWbLook::Normal;
 		D.Well(Br, S == EWbLook::Locked ? EWbLook::Normal : S);
-		const float Is = FMath::RoundToFloat(Sp * 0.5f);
-		const FWbCol Ink = !Sm[i].bEnabled ? L.Ink3.MulA(0.6f) : Sm[i].bOn ? L.Accent : L.Ink2;
+		const float Is = FMath::RoundToFloat(Sp * 0.56f);
+		const FWbCol Ink = !Sm[i].bEnabled ? L.Ink3.MulA(0.6f) : Sm[i].bOn ? L.Accent : L.Ink;
 		D.Icon(FName(Sm[i].Icon), Br.X + (Sp - Is) * 0.5f, Br.Y + (Sp - Is) * 0.5f, Is, Ink);
 		Tip(Id, Br, Sm[i].Name, Sm[i].Key);
 		X += Sp + 4.0f;

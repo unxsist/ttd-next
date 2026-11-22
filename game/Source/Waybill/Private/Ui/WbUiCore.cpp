@@ -1386,8 +1386,9 @@ void FWbDraw::PictureButton(const FWbRect& R, FName Pic, EWbLook S, float Pulse,
 	PictureOr(Pic, FallbackIcon, R.Inset(In), S == EWbLook::Locked);
 	if (S == EWbLook::Locked)
 	{
-		Fill(R, L.Locked, L.RadiusWell);
-		Padlock(R.X + R.W * 0.5f, R.Y + R.H * 0.5f, FMath::RoundToFloat(R.W * 0.3f));
+		// the picture greyed (art-icons' dimmed variant) stays readable; the padlock sits over its middle
+		if (!FWbUiPictures::Get().Has(Pic)) { Fill(R, L.Locked, L.RadiusWell); }
+		Padlock(R.X + R.W * 0.5f, R.Y + R.H * 0.55f, FMath::RoundToFloat(R.W * 0.24f));
 	}
 	if (S == EWbLook::Active) { Fill(FWbRect(R.X + 5.0f, R.B() - 3.0f, R.W - 10.0f, 3.0f), L.Accent, 1.5f); }
 }
@@ -1414,8 +1415,8 @@ void FWbDraw::Tile(const FWbRect& R, FName Pic, EWbLook S, const TArray<FWbChipP
 	}
 	if (S == EWbLook::Locked)
 	{
-		Fill(R, L.Locked, L.RadiusWell);
-		Padlock(Pr.X + Pr.W * 0.5f, Pr.Y + Pr.H * 0.55f, FMath::RoundToFloat(FMath::Min(Pr.W, Pr.H) * 0.26f));
+		if (!FWbUiPictures::Get().Has(Pic)) { Fill(R, L.Locked, L.RadiusWell); }
+		Padlock(Pr.X + Pr.W * 0.5f, Pr.Y + Pr.H * 0.55f, FMath::RoundToFloat(FMath::Min(Pr.W, Pr.H) * 0.22f));
 	}
 	if (S == EWbLook::Active) { Fill(FWbRect(R.X + 6.0f, R.B() - 3.0f, R.W - 12.0f, 3.0f), L.Accent, 1.5f); }
 }
@@ -1482,8 +1483,8 @@ float FWbDraw::Chips(float X, float Y, float H, const TArray<FWbChipPart>& Parts
 				Fill(R, FWbCol(L.Ink3.R, L.Ink3.G, L.Ink3.B, 0.16f * Alpha), L.Radius);
 				Stroke(R, L.Edge.MulA(0.8f * Alpha), L.Radius, 1.0f);
 			}
-			const float Ls = FMath::RoundToFloat(H * (Style == EWbChip::Card ? 0.42f : 0.7f));
-			Icon(FName(TEXT("lock")), R.X + (W - Ls) * 0.5f, R.Y + (H - Ls) * 0.5f, Ls, L.Ink3.MulA(Alpha));
+			const float Ls = FMath::RoundToFloat(H * (Style == EWbChip::Card ? 0.5f : 0.7f));
+			Icon(FName(TEXT("lock")), R.X + (W - Ls) * 0.5f, R.Y + (H - Ls) * 0.5f, Ls, L.Ink2.MulA(0.8f * Alpha));
 			X += W;
 			continue;
 		}
@@ -1542,10 +1543,10 @@ void FWbDraw::Progress(const FWbRect& R, float T, float Alpha)
 
 void FWbDraw::Padlock(float Cx, float Cy, float Size, float Alpha)
 {
-	const float D = Size * 1.6f;
-	Fill(FWbRect(Cx - D * 0.5f, Cy - D * 0.5f, D, D), L.CardSolid.MulA(0.82f * Alpha), D * 0.5f);
-	Stroke(FWbRect(Cx - D * 0.5f, Cy - D * 0.5f, D, D), L.Edge.MulA(0.6f * Alpha), D * 0.5f, 1.0f);
-	Icon(FName(TEXT("lock")), Cx - Size * 0.5f, Cy - Size * 0.5f, Size, L.Ink2.MulA(Alpha));
+	const float D = Size * 1.5f;
+	Fill(FWbRect(Cx - D * 0.5f, Cy - D * 0.5f, D, D), L.CardSolid.MulA(0.9f * Alpha), D * 0.5f);
+	Stroke(FWbRect(Cx - D * 0.5f, Cy - D * 0.5f, D, D), L.Edge.MulA(0.7f * Alpha), D * 0.5f, 1.0f);
+	Icon(FName(TEXT("lock")), Cx - Size * 0.5f, Cy - Size * 0.5f, Size, L.Ink.MulA(0.85f * Alpha));
 }
 
 void FWbDraw::NewDot(float Cx, float Cy, float Radius, float Alpha)

@@ -7,6 +7,8 @@
 #include "Ui/WbHud.h"
 
 #include "AudioDevice.h"
+#include "Camera/PlayerCameraManager.h"
+#include "GameFramework/PlayerController.h"
 #include "Components/AudioComponent.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
@@ -77,6 +79,9 @@ void UWbAudio::OnWorldBeginPlay(UWorld& InWorld)
 	bHaveDevice = Dev != nullptr && GEngine && GEngine->UseSound();
 	UE_LOG(LogWb, Display, TEXT("LogWb: audio %s"), !bOn ? TEXT("off (audio.on 0)") : bHaveDevice ? TEXT("on") : TEXT("off: no audio device (-nosound)"));
 	if (!bOn || !bHaveDevice) { return; }
+
+	// Presentation only (never game state): a new session hears its birds at other times; a recording stays repeatable.
+	if (!FCString::Strifind(FCommandLine::Get(), TEXT("wbaudiorec="))) { Rng.Initialize(int32(FPlatformTime::Cycles())); }
 
 	Spatial = NewObject<USoundAttenuation>(this);
 	// Panned by where it is (left or right of the view) but never quieter with distance: the game sets every level
@@ -193,7 +198,7 @@ USoundWave* UWbAudio::Wave(const FString& Name, bool bProbe)
 USoundWave* UWbAudio::Pick(const FString& Name)
 {
 	int32 N = 0;
-	while (N < 9 && Wave(FString::Printf(TEXT("%s_%02d"), *Name, N + 1), true)) { ++N; }
+	while (N < 12 && Wave(FString::Printf(TEXT("%s_%02d"), *Name, N + 1), true)) { ++N; }
 	if (N == 0) { return Wave(Name); }
 	int32& Last = LastPick.FindOrAdd(Name, -1);
 	int32 K = Rng.RandRange(0, N - 1);
@@ -205,7 +210,7 @@ USoundWave* UWbAudio::Pick(const FString& Name)
 float UWbAudio::GroupGain(const TCHAR* Group) const
 {
 	const FWbTune& T = FWbTune::Get();
-	if (FCString::Strcmp(Group, TEXT("ambience")) == 0) { return T.F(TEXT("audio.ambience"), 1.1f); }
+	if (FCString::Strcmp(Group, TEXT("ambience")) == 0 || FCString::Strcmp(Group, TEXT("birds")) == 0) { return T.F(TEXT("audio.ambience"), 1.1f); }
 	if (FCString::Strcmp(Group, TEXT("trains")) == 0) { return T.F(TEXT("audio.trains"), 1.0f); }
 	if (FCString::Strcmp(Group, TEXT("building")) == 0) { return T.F(TEXT("audio.building"), 1.3f); }
 	return T.F(TEXT("audio.ui"), 0.45f);
@@ -329,6 +334,121 @@ bool UWbAudio::OnAction(UWbGame* G, FName Id)
 	return false;
 }
 
+// ------------------------------------------------------------------------------------------------ step 1c: signals
+
+float UWbAudio::ViewGain(const FVector& At) const
+{
+	if (!Game.IsValid() || !Game->GetRig()) { return 0.0f; }
+	const FWbTune& T = FWbTune::Get();
+	const AWbCameraRig* Rig = Game->GetRig();
+	const FVector F = Wb::ToMap(Rig->GetView().Focus), M = Wb::ToMap(At);
+	const float Zoom = float(Rig->TilesAcross());
+	const float ZoomGain = FMath::Min(1.0f, FMath::Pow(T.F(TEXT("audio.train_near_tiles"), 14.0f) / FMath::Max(Zoom, 1.0f), T.F(TEXT("audio.train_zoom_exp"), 0.7f)));
+	const float Radius = FMath::Max(6.0f, Zoom * T.F(TEXT("audio.train_radius"), 0.3f));
+	const float D = FVector2f(M.X - F.X, M.Y - F.Y).Size();
+	return ZoomGain / (1.0f + FMath::Square(D / Radius));
+}
+
+bool UWbAudio::Due(const FString& Key, double Gap)
+{
+	double& Last = LastPlayed.FindOrAdd(Key, -1000.0);
+	if (Now - Last < Gap) { return false; }
+	Last = Now;
+	return true;
+}
+
+void UWbAudio::OnSignalArm(const FVector& At, bool bClear)
+{
+	UWbAudio* A = GAudio;
+	if (!A || !A->bOn || !A->bHaveDevice || !A->Game.IsValid()) { return; }
+	// A signal is small: heard only zoomed in and near the view's middle; a train passing a row of them is a few clunks.
+	const float G = A->ViewGain(At);
+	if (G < FWbTune::Get().F(TEXT("audio.signal_min_gain"), 0.08f) || !A->Due(TEXT("signal/arm"), 0.12)) { return; }
+	A->Play(bClear ? TEXT("signal/arm_01") : TEXT("signal/arm_02"), FWbTune::Get().F(TEXT("audio.signals"), 0.6f) * G * A->Rng.FRandRange(0.85f, 1.0f),
+		A->Rng.FRandRange(0.94f, 1.06f), &At, TEXT("trains"));
+}
+
+void UWbAudio::OnTrainStart(uint32 TrainId, const FVector& At)
+{
+	UWbAudio* A = GAudio;
+	if (!A || !A->bOn || !A->bHaveDevice || !A->Game.IsValid()) { return; }
+	FEar& E = A->Ears.FindOrAdd(TrainId);
+	// once per train per 4 s, and not on top of the leaving-a-platform whistle
+	if (A->Now - E.TootAt < 4.0 || A->Now - E.WhistleAt < 1.5) { return; }
+	const float G = A->ViewGain(At);
+	if (G < FWbTune::Get().F(TEXT("audio.train_min_gain"), 0.03f)) { return; }
+	E.TootAt = A->Now;
+	A->Play(TEXT("train/start_toot"), FWbTune::Get().F(TEXT("audio.start_toot"), 0.45f) * G, A->Rng.FRandRange(0.96f, 1.04f), &At, TEXT("trains"));
+}
+
+void UWbAudio::OnCrash(const FVector& At)
+{
+	UWbAudio* A = GAudio;
+	if (!A || !A->bOn || !A->bHaveDevice || !A->Game.IsValid()) { return; }
+	if (!A->Due(TEXT("train/crash"), 1.5)) { return; }
+	// heard at every zoom and from anywhere on the map (quieter far out): the player must know
+	const float G = FMath::Max(FWbTune::Get().F(TEXT("audio.crash_floor"), 0.3f), A->ViewGain(At));
+	A->Play(TEXT("train/crash_01"), FWbTune::Get().F(TEXT("audio.crash"), 1.0f) * G, A->Rng.FRandRange(0.97f, 1.02f), &At, TEXT("trains"));
+}
+
+void UWbAudio::OnHint()
+{
+	UWbAudio* A = GAudio;
+	if (!A || !A->bOn || !A->bHaveDevice || !A->Due(TEXT("ui/hint"), 3.0)) { return; }
+	A->Play(TEXT("ui/hint_01"), FWbTune::Get().F(TEXT("audio.hint"), 0.7f), 1.0f, nullptr, TEXT("ui"));
+}
+
+// ------------------------------------------------------------------------------------------------ birds
+
+void UWbAudio::TickBirds(float Dt)
+{
+	const FWbTune& T = FWbTune::Get();
+	const float Every = FMath::Max(5.0f, T.F(TEXT("audio.bird_every_s"), 40.0f));
+	// The pause before the next call: never shorter than half the mean, now and then much longer (uneven).
+	auto NextGap = [&]() { return double(Every) * (0.5 + 0.5 * -FMath::Loge(FMath::Max(Rng.FRand(), 0.02f))); };
+	if (BirdAt < 0.0) { BirdAt = Now + NextGap() * 0.6; return; }
+	if (Now < BirdAt) { return; }
+	const float Level = T.F(TEXT("audio.birds"), 0.055f);
+	const float Zoom = float(Game->GetRig()->TilesAcross());
+	// Land birds over land, zoomed in: the share of the view that is wood or open land (Open also counts towns and
+	// track: close enough), fading out from audio.bird_near_tiles to audio.bird_far_tiles across.
+	const float Land = FMath::Clamp(Wood + Open, 0.0f, 1.0f);
+	const float ZoomG = FMath::GetMappedRangeValueClamped(FVector2f(T.F(TEXT("audio.bird_near_tiles"), 30.0f), T.F(TEXT("audio.bird_far_tiles"), 75.0f)), FVector2f(1.0f, 0.0f), Zoom);
+	if (Level <= 0.0f || Now < BirdBusy || Land < 0.3f || ZoomG <= 0.05f)
+	{
+		BirdAt = Now + 3.0 + Rng.FRand() * 4.0;   // not here, not now: look again in a few seconds
+		return;
+	}
+	// a wood bird where the view holds woods, else a field bird
+	const bool bWood = Rng.FRand() < FMath::Clamp(Wood * 1.6f, 0.0f, 0.9f);
+	const FString Group = bWood ? TEXT("bird/wood") : TEXT("bird/field");
+	USoundWave* W = nullptr;
+	for (int32 Try = 0; Try < 3 && (!W || W->GetName() == LastBird); ++Try) { W = Pick(Group); }
+	BirdAt = Now + NextGap();
+	if (!W) { return; }
+	LastBird = W->GetName();
+	BirdBusy = Now + W->Duration + 2.0;
+	// to the left or the right of the view, at a random angle (the listener is the camera)
+	FVector At = FVector::ZeroVector;
+	bool bAt = false;
+	if (APlayerController* PC = GetWorld()->GetFirstPlayerController())
+	{
+		if (PC->PlayerCameraManager)
+		{
+			const FRotator R = PC->PlayerCameraManager->GetCameraRotation();
+			const float Side = Rng.FRand() < 0.5f ? -1.0f : 1.0f;
+			At = PC->PlayerCameraManager->GetCameraLocation() + R.Vector() * 1000.0f + FRotationMatrix(R).GetUnitAxis(EAxis::Y) * Side * Rng.FRandRange(500.0f, 1600.0f);
+			bAt = true;
+		}
+	}
+	const float Place = FMath::Lerp(0.5f, 1.0f, Land) * ZoomG;
+	const float V = Level * Place * Rng.FRandRange(0.6f, 1.0f) * GroupGain(TEXT("birds"));
+	if (V <= 0.0005f || !bOn || !bHaveDevice) { return; }
+	if (bAt) { UGameplayStatics::PlaySoundAtLocation(GetWorld(), W, At, V, Rng.FRandRange(0.97f, 1.03f), 0.0f, Spatial); }
+	else { UGameplayStatics::PlaySound2D(GetWorld(), W, V, Rng.FRandRange(0.97f, 1.03f)); }
+	Log(W->GetName(), V, TEXT("birds"));
+}
+
 // ------------------------------------------------------------------------------------------------ every frame
 
 void UWbAudio::Tick(float DeltaTime)
@@ -346,6 +466,7 @@ void UWbAudio::Tick(float DeltaTime)
 	}
 	if (Tap.IsValid() && TapUntil > 0.0 && FPlatformTime::Seconds() >= TapUntil) { StopTap(); }
 	TickBeds(Dt);
+	TickBirds(Dt);
 	TickTrains(Dt);
 }
 
@@ -453,9 +574,18 @@ void UWbAudio::TickTrains(float Dt)
 		if (E.bKnown && bAudible && bEngine)
 		{
 			// leaving a station: the engine's whistle
-			if (E.bStanding && !bStanding) { Play(TEXT("train/steam_whistle"), 0.5f * E.Gain, Rng.FRandRange(0.97f, 1.03f), &E.Pos, TEXT("trains")); E.bBraked = false; }
 			// braking into a platform: a soft squeal, once
 			const wbg::Tile Ht = C.tile(FMath::Clamp(Tr.head_x, 0, C.width() - 1), FMath::Clamp(Tr.head_y, 0, C.height() - 1));
+			// (a start from a signal away from a platform gets OnTrainStart's short toot instead, called by the signals)
+			if (E.bStanding && !bStanding)
+			{
+				if (Ht.station && Now - E.TootAt > 1.5)
+				{
+					Play(TEXT("train/steam_whistle"), 0.5f * E.Gain, Rng.FRandRange(0.97f, 1.03f), &E.Pos, TEXT("trains"));
+					E.WhistleAt = Now;
+				}
+				E.bBraked = false;
+			}
 			if (!E.bBraked && !bStanding && Ht.station && Speed > 0.15f && Speed < E.LastSpeed - 0.002f && Info.status == wbg::TrainStatus::Heading && Info.status_station == Ht.station)
 			{
 				Play(TEXT("train/brake_01"), 0.45f * E.Gain, Rng.FRandRange(0.95f, 1.05f), &E.Pos, TEXT("trains"));

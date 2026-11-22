@@ -19,6 +19,7 @@ class FWbScript;
 class FWbFeedback;
 class FWbAssets;
 class FWbDraw;
+class FWbChain;     // 2a: the first chain (WbChain.h)
 class AWbSky;
 class AWbBuildFx;
 class AWbWorld;
@@ -100,6 +101,9 @@ public:
 	void SaveSettings() const;
 	FWbScript* GetScript() const { return ScriptPtr; }
 	FWbFeedback& Feedback() { return *FeedbackPtr; }
+	/** 2a: the chain's views and actions for the interface (WbChain.h). */
+	FWbChain& Chain() { return *ChainPtr; }
+	const FWbChain& Chain() const { return *ChainPtr; }
 
 	/** The pointer on the viewport in device pixels (real mouse or the script's), and whether it is on the viewport. */
 	FVector2f Pointer = FVector2f(-1000.0f, -1000.0f);
@@ -170,6 +174,7 @@ private:
 	FWbAssets* AssetsPtr = nullptr;
 	FWbScript* ScriptPtr = nullptr;
 	FWbFeedback* FeedbackPtr = nullptr;
+	FWbChain* ChainPtr = nullptr;     // 2a
 	FWbSettings Set;
 
 	UPROPERTY(Transient) TObjectPtr<AWbLand> Land;

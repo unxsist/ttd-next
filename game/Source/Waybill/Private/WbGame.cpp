@@ -3,6 +3,7 @@
 #include "WbAudio.h"
 #include "WbBuildFx.h"
 #include "WbCamera.h"
+#include "WbChain.h"     // 2a
 #include "WbCommon.h"
 #include "WbFeedback.h"
 #include "WbLand.h"
@@ -161,6 +162,7 @@ void UWbGame::OnWorldBeginPlay(UWorld& InWorld)
 	CoreSim = new wbg::Core();
 	ToolsPtr = new FWbTools(this);
 	FeedbackPtr = new FWbFeedback(this);
+	ChainPtr = new FWbChain(this);     // 2a
 	HudPtr = new FWbHud(this);
 	FString Error;
 	if (!HudPtr->Init(Error)) { UE_LOG(LogWb, Error, TEXT("LogWb: the interface could not start: %s"), *Error); }
@@ -260,6 +262,7 @@ void UWbGame::Deinitialize()
 	UGameViewportClient::OnScreenshotCaptured().Remove(ShotHandle);
 	delete ScriptPtr; ScriptPtr = nullptr;
 	delete FeedbackPtr; FeedbackPtr = nullptr;
+	delete ChainPtr; ChainPtr = nullptr;     // 2a
 	delete HudPtr; HudPtr = nullptr;
 	delete ToolsPtr; ToolsPtr = nullptr;
 	delete CoreSim; CoreSim = nullptr;
@@ -283,6 +286,7 @@ void UWbGame::NewMap(uint64 InSeed)
 	const double T1 = FPlatformTime::Seconds();
 	Fx->Reset();
 	if (Signals) { Signals->Reset(); }     // 1c
+	if (ChainPtr) { ChainPtr->Reset(); }     // 2a
 	Land->RebuildAll();
 	Rail->RebuildAll();
 	Scenery->RebuildAll();     // world-game
@@ -345,6 +349,7 @@ bool UWbGame::LoadGame(const FString& File)
 	bDemo = FPaths::GetCleanFilename(Path) == TEXT("demo.wbsave");     // title-demo
 	Fx->Reset();
 	if (Signals) { Signals->Reset(); }
+	if (ChainPtr) { ChainPtr->Reset(); }     // 2a
 	Land->RebuildAll();
 	Rail->RebuildAll();
 	Scenery->RebuildAll();
@@ -520,6 +525,7 @@ void UWbGame::Tick(float DeltaTime)
 	Rig->TickRig(DeltaTime, ViewSize, [this](double X, double Y) { return Land->SurfaceLevel(X / Wb::TileUU, -Y / Wb::TileUU) * Wb::LevelUU; });
 	if (!FeedbackPtr->IsOpen()) { ToolsPtr->Tick(); }
 	StepClock(DeltaTime);
+	ChainPtr->Tick(DeltaTime);     // 2a: the chain's views, before the interface paints
 	RefreshView(false);
 	Fx->TickFx(DeltaTime);
 	Trains->Draw(float(FMath::Clamp(TickDebt * 30.0, 0.0, 1.0)));
@@ -819,6 +825,7 @@ void UWbGame::Action(FName Id)
 {
 	if (UWbAudio::OnAction(this, Id)) { return; }
 	const FString S = Id.ToString();
+	if (ChainPtr && ChainPtr->Action(S)) { return; }     // 2a: works, research, full load, news, sandbox
 	FWbTools& T = *ToolsPtr;
 	auto Pick = [&](EWbTool Tool) { T.SetTool(T.GetTool() == Tool && !T.IsRemove() ? EWbTool::None : Tool); };
 	if (S.StartsWith(TEXT("hb_example_"))) { ShowExample(FCString::Atoi(*S.RightChop(11))); return; }     // title-demo

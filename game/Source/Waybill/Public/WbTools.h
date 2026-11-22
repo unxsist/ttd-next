@@ -8,7 +8,7 @@
 
 class UWbGame;
 
-enum class EWbTool : uint8 { None, Track, Bridge, Tunnel, Raise, Lower, Train, Station, Depot, Pick, Signal };
+enum class EWbTool : uint8 { None, Track, Bridge, Tunnel, Raise, Lower, Train, Station, Depot, Pick, Signal, Works /* 2a */ };
 
 class WAYBILL_API FWbTools
 {

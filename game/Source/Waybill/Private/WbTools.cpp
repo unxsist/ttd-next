@@ -37,13 +37,14 @@ const TCHAR* FWbTools::Name(EWbTool T)
 	case EWbTool::Depot: return TEXT("depot");
 	case EWbTool::Pick: return TEXT("pick");
 	case EWbTool::Signal: return TEXT("signal");
+	case EWbTool::Works: return TEXT("works");     // 2a
 	default: return TEXT("none");
 	}
 }
 
 EWbTool FWbTools::FromName(const FString& S)
 {
-	for (EWbTool T : { EWbTool::Track, EWbTool::Bridge, EWbTool::Tunnel, EWbTool::Raise, EWbTool::Lower, EWbTool::Train, EWbTool::Station, EWbTool::Depot, EWbTool::Pick, EWbTool::Signal })
+	for (EWbTool T : { EWbTool::Track, EWbTool::Bridge, EWbTool::Tunnel, EWbTool::Raise, EWbTool::Lower, EWbTool::Train, EWbTool::Station, EWbTool::Depot, EWbTool::Pick, EWbTool::Signal, EWbTool::Works })
 	{
 		if (S == Name(T)) { return T; }
 	}

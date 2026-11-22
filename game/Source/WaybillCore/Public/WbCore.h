@@ -55,6 +55,7 @@ namespace wbg
 		bool house = false;     // a house, church, town hall or square
 		u8 rocks = 0;           // rocks on the tile (0 none)
 		u32 town = 0;           // the town a road or house belongs to
+		u8 field = 0;           // fields (docs/rules/12-fields.md): a farm field's crop + 1 (0 none); see Core::field
 		/** Taken by scenery the plants keep off: a road, a house or a river (rocks keep their own patch). */
 		bool taken() const { return river || road || house; }
 	};
@@ -148,6 +149,10 @@ namespace wbg
 	};
 	enum class HouseKind : u8 { Cottage = 0, Terrace = 1, Shop = 2, Inn = 3, Farm = 4, Church = 5, TownHall = 6, Square = 7, Count = 8 };
 	struct House { i32 x = 0, y = 0; HouseKind kind = HouseKind::Cottage; u8 facing = 1; float yaw_deg = 0, z = 0; u32 town = 0; u32 variant = 0; u8 zone = 0; };
+	/** fields (docs/rules/12-fields.md): a farm field on a land tile. crop: 0 wheat, 1 barley, 2 green, 3 ploughed, 4 hay,
+	 *  5 pasture. edge[e] by edge (0 W, 1 E, 2 S, 3 N): 0 none, 1 hedge, 2 fence, 3 wall, 4 gate (each shared edge is given
+	 *  to one tile only). */
+	struct Field { bool field = false; u8 crop = 0; bool rows_y = false; u32 block = 0; u8 variant = 0; u8 edge[4] = { 0, 0, 0, 0 }; u8 edge_tree = 0; u8 stooks = 0; bool haystack = false; };
 	struct Rocks { i32 x = 0, y = 0; i32 count = 0; float px = 0, py = 0, z = 0, yaw_deg = 0, scale = 1; u8 variant = 0; };
 	/** size: 0 hamlet, 1 village, 2 small town. The label hangs at label_x/y/z (tiles, levels). */
 	struct Town { u32 id = 0; std::string name; i32 cx = 0, cy = 0; u8 size = 0; i32 houses = 0; i32 lo_x = 0, lo_y = 0, hi_x = 0, hi_y = 0; float label_x = 0, label_y = 0, label_z = 0; };
@@ -161,7 +166,8 @@ namespace wbg
 	{
 		i64 track = 0, foundation = 0, trees = 0, land = 0, bridge = 0, tunnel = 0, removal = 0, station = 0, depot = 0, vehicles = 0;
 		i64 rocks = 0;      // world: clearing rocks
-		i64 total() const { return track + foundation + trees + land + bridge + tunnel + removal + station + depot + vehicles + rocks; }
+		i64 fields = 0;     // fields: clearing farm fields
+		i64 total() const { return track + foundation + trees + land + bridge + tunnel + removal + station + depot + vehicles + rocks + fields; }
 	};
 	struct Result
 	{
@@ -185,6 +191,7 @@ namespace wbg
 		u32 train = 0;      // the train a vehicle command made or changed
 		// world
 		std::vector<TileRef> rocks_cleared;     // rock tiles a build clears (drawn away in the preview)
+		std::vector<TileRef> fields_cleared;    // fields: field tiles a build or a land change clears
 		std::vector<TileRef> crossings_added;   // road tiles a track drag turns into level crossings
 		std::vector<TileRef> crossings_removed; // crossings whose track goes (the road stays)
 	};
@@ -301,6 +308,10 @@ namespace wbg
 		RoadTile road(i32 x, i32 y) const;
 		House house(i32 x, i32 y) const;
 		Rocks rocks(i32 x, i32 y) const;
+		/** fields: farm fields with towns (tune.txt world.fields), for the next new_game (kept in the save). */
+		void set_world_fields(bool fields);
+		bool world_fields() const;
+		Field field(i32 x, i32 y) const;
 		/** world-game, drawing tests only: a made-up town, river and rocks laid over the current map (never in the game
 		 *  state, the hash or the rules), until the core's map maker lays out its own. Off by default. */
 		void debug_fake_world(bool on);

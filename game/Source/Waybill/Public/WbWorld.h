@@ -28,6 +28,7 @@ class UProceduralMeshComponent;
 class UMaterialInterface;
 class UStaticMesh;
 class UWbGame;
+class AWbFields;
 
 /** A town's name label as the interface draws it. */
 struct FWbTownLabel
@@ -55,6 +56,7 @@ public:
 	static void ApplyOptions(wbg::Core& Core);
 	static int32 ForceTowns;
 	static int32 ForceRivers;
+	static int32 ForceFields;
 	static int32 ForceFake;
 	/** The scripted player's `expect world ...` checks; returns false when the word is not one of them. */
 	static bool ScriptExpect(UWbGame* Game, const TArray<FString>& A, bool& bOk, FString& Found);
@@ -62,6 +64,9 @@ public:
 	 *  flat ground with room for track across it), river_bridge (a river tile with flat land either side across it),
 	 *  town (the largest town's middle). Second and later finds: site:<what>/<n>. */
 	static bool ScriptSite(UWbGame* Game, const FString& What, FVector2D& Out);
+
+	/** night-fields: the farm fields (WbFields.h), spawned, built and rebuilt with the rest of the world. */
+	AWbFields* GetFields() const { return Fields; }
 
 	/** The towns' labels (read again on every full rebuild; towns never change). */
 	const TArray<FWbTownLabel>& TownLabels() const { return Labels; }
@@ -88,6 +93,7 @@ private:
 	void ApplyLivery(UInstancedStaticMeshComponent* Comp, UStaticMesh* M, int32 Set);
 
 	UPROPERTY(Transient) TObjectPtr<UWbGame> Game;
+	UPROPERTY(Transient) TObjectPtr<AWbFields> Fields;   // night-fields
 	UPROPERTY(Transient) TArray<TObjectPtr<UProceduralMeshComponent>> Chunks;
 	UPROPERTY(Transient) TArray<TObjectPtr<UInstancedStaticMeshComponent>> AllComponents;   // keeps them alive
 	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> RoadMat;

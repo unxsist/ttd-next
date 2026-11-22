@@ -1,5 +1,6 @@
 #include "WbWorld.h"
 #include "WbAssets.h"
+#include "WbFields.h"     // night-fields
 #include "WbCommon.h"
 #include "WbGame.h"
 #include "WbLand.h"
@@ -359,6 +360,13 @@ AWbWorld::AWbWorld()
 void AWbWorld::Init(UWbGame* InGame)
 {
 	Game = InGame;
+	// night-fields: the farm fields are their own actor, built and rebuilt with the world
+	if (!Fields && GetWorld())
+	{
+		FActorSpawnParameters Sp;
+		Fields = GetWorld()->SpawnActor<AWbFields>(Sp);
+		if (Fields) { Fields->Init(InGame); }
+	}
 	FWbAssets& A = Game->Assets();
 	RoadMat = A.ArtMaterial(TEXT("Road"));
 	RoadTownMat = A.ArtMaterial(TEXT("RoadTown"));
@@ -413,6 +421,7 @@ void AWbWorld::RebuildAll()
 	for (int32 Cy = 0; Cy < ChunksY; ++Cy) { for (int32 Cx = 0; Cx < ChunksX; ++Cx) { BuildChunk(Cx, Cy); } }
 	ReadLabels();
 	UE_LOG(LogWb, Display, TEXT("LogWb: world drawn in %.1f ms: %d towns"), (FPlatformTime::Seconds() - T0) * 1000.0, Labels.Num());
+	if (Fields) { Fields->RebuildAll(); }     // night-fields
 }
 
 void AWbWorld::Rebuild(const TArray<FIntPoint>& Tiles)
@@ -424,6 +433,7 @@ void AWbWorld::Rebuild(const TArray<FIntPoint>& Tiles)
 		Set.Add((T.Y / Chunk) * ChunksX + T.X / Chunk);
 	}
 	for (int32 C : Set) { BuildChunk(C % ChunksX, C / ChunksX); }
+	if (Fields) { Fields->Rebuild(Tiles); }     // night-fields
 }
 
 void AWbWorld::ReadLabels()
@@ -913,6 +923,7 @@ void AWbWorld::RiverReedSpots(const UWbGame* Game, int32 X, int32 Y, TArray<FVec
 
 int32 AWbWorld::ForceTowns = -1;
 int32 AWbWorld::ForceRivers = -1;
+int32 AWbWorld::ForceFields = -1;
 
 void AWbWorld::ApplyOptions(wbg::Core& Core)
 {
@@ -920,6 +931,8 @@ void AWbWorld::ApplyOptions(wbg::Core& Core)
 	const bool bTowns = ForceTowns >= 0 ? ForceTowns != 0 : Tune.F(TEXT("world.towns"), 1.0f) > 0.5f;
 	const bool bRivers = ForceRivers >= 0 ? ForceRivers != 0 : Tune.F(TEXT("world.rivers"), 1.0f) > 0.5f;
 	Core.set_world_options(bTowns, bRivers);
+	// fields (night-fields, docs/rules/12-fields.md): farm fields with towns; tune.txt world.fields, the script's `world fields`
+	Core.set_world_fields(ForceFields >= 0 ? ForceFields != 0 : Tune.F(TEXT("world.fields"), 1.0f) > 0.5f);
 	// drawing tests only (no game state): -wbfakeworld or the script's `world fake 1`
 	if (ForceFake < 0) { ForceFake = FParse::Param(FCommandLine::Get(), TEXT("wbfakeworld")) ? 1 : 0; }
 	Core.debug_fake_world(ForceFake > 0);

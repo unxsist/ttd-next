@@ -39,4 +39,6 @@ private:
 	int32 AtlasW = 2048, AtlasH = 1024, PenX = 1, PenY = 1, RowH = 0;
 	TStrongObjectPtr<UTexture2D> Atlas;
 	bool bReady = false, bDirty = false, bFull = false;
+	bool bNeedFull = true;                       // first-view: the whole atlas goes up once, then only new rows
+	int32 DirtyY0 = MAX_int32, DirtyY1 = -1;
 };

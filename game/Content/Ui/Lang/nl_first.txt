@@ -1,0 +1,31 @@
+# Dutch for the loading screen (first-view, night of 2026-11-22). Same format as nl.txt.
+
+en: Making the map
+nl: De kaart wordt gemaakt
+
+en: Shaping the land
+nl: Het land krijgt vorm
+
+en: Planting the woods
+nl: De bossen worden geplant
+
+en: Building the towns
+nl: De dorpen worden gebouwd
+
+en: Laying the track
+nl: Het spoor wordt gelegd
+
+en: Firing up the engines
+nl: De locomotieven worden opgestookt
+
+en: Filling the rivers
+nl: De rivieren lopen vol
+
+en: Waking the countryside
+nl: Het platteland wordt wakker
+
+en: Preparing the view
+nl: Het beeld wordt klaargemaakt
+
+en: Lighting the sky
+nl: De lucht wordt belicht

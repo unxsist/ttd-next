@@ -7,6 +7,7 @@
 #include "WbFeedback.h"
 #include "WbLand.h"
 #include "WbWorld.h"     // world-game: rivers, rocks, roads, houses, town names
+#include "WbWarmup.h"    // first-view: loading screen, warm-up, first view
 #include "WbRail.h"
 #include "WbScript.h"
 #include "WbSky.h"
@@ -177,6 +178,8 @@ void UWbGame::OnWorldBeginPlay(UWorld& InWorld)
 	Fx = InWorld.SpawnActor<AWbBuildFx>(P);
 	Fx->Init(this);
 	Rig = InWorld.SpawnActor<AWbCameraRig>(P);
+	Warmup = InWorld.SpawnActor<AWbWarmup>(P);     // first-view
+	Warmup->Init(this);
 	if (APlayerController* PC = InWorld.GetFirstPlayerController())
 	{
 		PC->SetViewTarget(Rig);
@@ -230,6 +233,8 @@ void UWbGame::OnWorldBeginPlay(UWorld& InWorld)
 	}
 	else if (FParse::Param(Cmd, TEXT("wbplay")) || bLoaded) { bInGame = true; Screen = EWbScreen::None; }
 	ApplySettings();
+	// first-view: the loading screen while every mesh and material is drawn once (WbWarmup.h); -nowarmup: none
+	if (AWbWarmup::Enabled()) { Warmup->Begin(); } else { Warmup->SkipToControl(); }
 	bStarted = true;
 	UE_LOG(LogWb, Display, TEXT("LogWb: game ready in %.0f ms (seed %llu, %d x %d)"), (FPlatformTime::Seconds() - T0) * 1000.0, (unsigned long long)Seed, CoreSim->width(), CoreSim->height());
 }
@@ -454,8 +459,9 @@ void UWbGame::Tick(float DeltaTime)
 		if (Vp.X > 0 && Vp.Y > 0) { ViewSize = FVector2f(Vp.X, Vp.Y); }
 	}
 	FeedbackPtr->Tick();
-	if (ScriptPtr) { ScriptPtr->Tick(DeltaTime); }
-	TickKeys(DeltaTime);
+	const bool bLoading = Warmup->TickWarm(DeltaTime);     // first-view: the script and the keys wait for the loading screen
+	if (ScriptPtr && !bLoading) { ScriptPtr->Tick(DeltaTime); }
+	if (!bLoading) { TickKeys(DeltaTime); }
 	if (Screen == EWbScreen::Menu && !bInGame) { Rig->Target().Yaw += DeltaTime * 1.5; }
 	Rig->TickRig(DeltaTime, ViewSize, [this](double X, double Y) { return Land->SurfaceLevel(X / Wb::TileUU, -Y / Wb::TileUU) * Wb::LevelUU; });
 	if (!FeedbackPtr->IsOpen()) { ToolsPtr->Tick(); }
@@ -505,6 +511,8 @@ void UWbGame::OnScreenshot(int32 Width, int32 Height, const TArray<FColor>& Pixe
 bool UWbGame::OnMouse(int32 Kind, int32 Button, const FVector2f& Px, bool bCtrl, bool bShift)
 {
 	if (!bStarted) { return false; }
+	if (Warmup->IsBusy()) { return true; }     // first-view
+	if (Kind == 1) { Warmup->CancelEase(); }
 	Pointer = Px;
 	bPointerIn = true;
 	bCtrlHeld = bCtrl;
@@ -545,7 +553,8 @@ bool UWbGame::OnMouse(int32 Kind, int32 Button, const FVector2f& Px, bool bCtrl,
 
 bool UWbGame::OnWheel(float Delta, const FVector2f& Px)
 {
-	if (!bStarted || FeedbackPtr->IsOpen()) { return true; }
+	if (!bStarted || FeedbackPtr->IsOpen() || Warmup->IsBusy()) { return true; }     // first-view
+	Warmup->CancelEase();
 	Pointer = Px;
 	if (Screen != EWbScreen::None) { return true; }
 	if (HudPtr->WantsPointer(Px)) { HudPtr->Wheel(Delta); return true; }
@@ -566,6 +575,8 @@ bool UWbGame::OnChar(TCHAR Char)
 bool UWbGame::OnKey(const FKey& Key, bool bDown, bool bCtrl, bool bShift, bool bAlt, bool bRepeat)
 {
 	if (!bStarted) { return false; }
+	if (Warmup->IsBusy()) { return true; }     // first-view: no input under the loading screen; a key ends the ease
+	if (bDown) { Warmup->CancelEase(); }
 	bCtrlHeld = bCtrl;
 	bShiftHeld = bShift;
 	if (!bDown) { Held.Remove(Key); return false; }
@@ -592,6 +603,7 @@ bool UWbGame::OnKey(const FKey& Key, bool bDown, bool bCtrl, bool bShift, bool b
 	if (bCtrl && Key == EKeys::Z) { if (bShift) { Redo(); } else { Undo(); } return true; }
 	if (bCtrl && Key == EKeys::Y) { Redo(); return true; }
 	if (bCtrl && Key == EKeys::N) { Action(TEXT("newmap")); return true; }
+	if (Key == EKeys::Enter && Screen == EWbScreen::Menu) { Action(TEXT("menu_continue")); return true; }     // first-view: Enter plays
 	if (Key == EKeys::F10) { SetScreen(Screen == EWbScreen::Settings ? ScreenBack : EWbScreen::Settings); return true; }
 	if (Screen != EWbScreen::None) { return true; }
 	if (bCtrl || bAlt) { return false; }
@@ -830,6 +842,11 @@ void UWbGame::Action(FName Id)
 	else if (S == TEXT("speed_0")) { SetSpeed(0); }
 	else if (S == TEXT("speed_1")) { SetSpeed(1); }
 	else if (S == TEXT("speed_4")) { SetSpeed(4); }
+	else if ((S == TEXT("newmap") || S == TEXT("menu_newmap")) && !ScriptPtr && AWbWarmup::Enabled())
+	{
+		// first-view: the new map is made behind the loading screen, then the camera eases in
+		Warmup->Begin(uint64(FDateTime::UtcNow().GetTicks() % 1000000007ull), true);
+	}
 	else if (S == TEXT("newmap") || S == TEXT("menu_newmap"))
 	{
 		// A new seed each time: the clock picks it (the core's own generator then makes the map from it).
@@ -837,7 +854,12 @@ void UWbGame::Action(FName Id)
 		EnterGame();
 	}
 	else if (S == TEXT("settings") || S == TEXT("menu_settings")) { SetScreen(Screen == EWbScreen::Settings ? ScreenBack : EWbScreen::Settings); }
-	else if (S == TEXT("menu_continue")) { EnterGame(); }
+	else if (S == TEXT("menu_continue"))
+	{
+		const bool bFirst = !bInGame;
+		EnterGame();
+		if (bFirst && !ScriptPtr) { Warmup->StartEase(); }     // first-view: from the title's wide view down to the game's
+	}
 	else if (S == TEXT("menu_quit")) { FPlatformMisc::RequestExit(false); }
 	else if (S == TEXT("set_close")) { SetScreen(ScreenBack); }
 	else if (S.StartsWith(TEXT("set_preset_"))) { Set.Preset = FCString::Atoi(*S.RightChop(11)); ApplySettings(); SaveSettings(); }

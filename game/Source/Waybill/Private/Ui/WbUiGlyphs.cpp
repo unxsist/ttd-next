@@ -70,6 +70,7 @@ void FWbUiGlyphs::Reset()
 	PenX = 1; PenY = 1; RowH = 0;
 	bDirty = true;
 	bFull = false;
+	bNeedFull = true;
 }
 
 FWbUiGlyphs::FGlyph FWbUiGlyphs::Get(EWbFace Face, float DevicePx, uint32 GlyphIndex, int32 Quarter)
@@ -111,6 +112,8 @@ FWbUiGlyphs::FGlyph FWbUiGlyphs::Get(EWbFace Face, float DevicePx, uint32 GlyphI
 		PenX += W + 1;
 		RowH = FMath::Max(RowH, H);
 		bDirty = true;
+		DirtyY0 = FMath::Min(DirtyY0, PenY);
+		DirtyY1 = FMath::Max(DirtyY1, PenY + H);
 	}
 #endif
 	return Slots.Add(Key, Out);
@@ -129,12 +132,27 @@ void FWbUiGlyphs::Upload()
 		T->NeverStream = true;
 		Atlas.Reset(T);
 	}
-	if (UTexture2D* T = Atlas.Get())
+	// first-view (night of 2026-11-22): the whole atlas (8 MB) only when it is made or reset; afterwards only the rows
+	// new glyphs went into. Re-making the texture for every new glyph cost a 20-30 ms frame each time new text came
+	// into sight (a town's name, a price, a station's sign): measured with tools/game/scripts/perf_first.txt.
+	UTexture2D* T = Atlas.Get();
+	if (T && (bNeedFull || !T->GetResource()))
 	{
 		FTexture2DMipMap& Mip = T->GetPlatformData()->Mips[0];
 		void* Data = Mip.BulkData.Lock(LOCK_READ_WRITE);
 		FMemory::Memcpy(Data, Pixels.GetData(), Pixels.Num());
 		Mip.BulkData.Unlock();
 		T->UpdateResource();
+		bNeedFull = false;
 	}
+	else if (T && DirtyY1 > DirtyY0)
+	{
+		const int32 Y0 = FMath::Clamp(DirtyY0, 0, AtlasH - 1), Rows = FMath::Clamp(DirtyY1, Y0 + 1, AtlasH) - Y0;
+		uint8* Copy = static_cast<uint8*>(FMemory::Malloc(SIZE_T(AtlasW) * Rows * 4));
+		FMemory::Memcpy(Copy, Pixels.GetData() + SIZE_T(Y0) * AtlasW * 4, SIZE_T(AtlasW) * Rows * 4);
+		FUpdateTextureRegion2D* Region = new FUpdateTextureRegion2D(0, Y0, 0, 0, AtlasW, Rows);
+		T->UpdateTextureRegions(0, 1, Region, uint32(AtlasW * 4), 4, Copy, [](uint8* Src, const FUpdateTextureRegion2D* R) { FMemory::Free(Src); delete R; });
+	}
+	DirtyY0 = MAX_int32;
+	DirtyY1 = -1;
 }

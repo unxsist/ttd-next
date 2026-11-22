@@ -51,6 +51,9 @@ public:
 	UMaterialInterface* GhostMaterial() const { return Ghost.Get(); }
 	/** The art's material for a name under /Game/Tiles (M_ or MI_ prefix allowed), else null. */
 	UMaterialInterface* ArtMaterial(FName Name) const;
+	/** first-view: every art mesh and material by name (the warm-up draws them all once, WbWarmup.cpp). */
+	const TMap<FName, FSoftObjectPath>& ArtMeshPaths() const { return ArtMeshes; }
+	const TMap<FName, FSoftObjectPath>& ArtMaterialPaths() const { return ArtMaterials; }
 
 private:
 	UStaticMesh* FindArt(FName Name) const;

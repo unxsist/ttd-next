@@ -403,3 +403,211 @@ TEST(twenty_trains_with_one_way_path_signals) {
   while (replay.tick() < sim.tick()) replay.step();
   CHECK(replay.state_hash() == sim.state_hash());
 }
+
+// ---- the helper's suggestions on the classic layouts ----
+
+namespace {
+Outcome place_suggested(Sim& sim, int x, int y) {
+  const PlaceSuggested c{{x, y}};
+  const Outcome t = sim.test(c);
+  const Outcome o = sim.exec(c);
+  CHECK(t.ok == o.ok && t.reason == o.reason && t.signals_added.size() == o.signals_added.size());
+  return o;
+}
+int new_signals(const Suggestion& sg) {
+  int n = 0;
+  for (const SuggestedSignal& x : sg.signals) n += x.exists ? 0 : 1;
+  return n;
+}
+}  // namespace
+
+TEST(helper_passing_loop) {
+  Loop l;
+  Sim& sim = l.sim;
+  const Suggestion sg = suggest_signals(sim, {21, 10});
+  CHECK(sg.layout == Layout::PassingLoop);
+  CHECK(sg.known);
+  CHECK_EQ(int(sg.signals.size()), 6);  // three legs at each end, each facing into its junction
+  int loop_why = 0;
+  for (const SuggestedSignal& x : sg.signals) {
+    CHECK(x.signal.kind == SignalKind::Path);
+    loop_why += x.why == SuggestWhy::LoopEntry ? 1 : 0;
+  }
+  CHECK_EQ(loop_why, 4);
+  // the same from the junction tile and from the loop track
+  CHECK(suggest_signals(sim, {18, 10}).layout == Layout::PassingLoop);
+  CHECK(suggest_signals(sim, {21, 9}).layout == Layout::PassingLoop);
+  const Outcome o = place_suggested(sim, 21, 10);
+  CHECK(o.ok);
+  CHECK_EQ(int(o.signals_added.size()), 6);
+  CHECK(sim.test(PlaceSuggested{{21, 10}}).reason == Reason::SuggestionInPlace);
+  CHECK_EQ(new_signals(suggest_signals(sim, {21, 10})), 0);
+  // one undo step
+  CHECK(sim.undo().ok);
+  CHECK_EQ(int(signals(sim).size()), 0);
+  CHECK(sim.redo().ok);
+  // two trains, ten minutes, no crash
+  const auto [t1, t2] = l.two_trains();
+  for (int i = 0; i < 18000; ++i) sim.step();
+  CHECK_EQ(crashes_so_far(sim), 0u);
+  CHECK(sim.train(t1).stops >= 4);
+  CHECK(sim.train(t2).stops >= 4);
+  for (const Hint& h : hints(sim)) CHECK(h.kind != HintKind::Deadlock);
+}
+
+TEST(helper_crossing_and_branch) {
+  Sim sim = flat(40, 2);
+  // a diamond crossing at (20, 20): a west-east line and a south-north line
+  CHECK(build(sim, 5, 20, Piece::WE, 35, 20).ok);
+  CHECK(build(sim, 20, 5, Piece::SN, 20, 35).ok);
+  Suggestion sg = suggest_signals(sim, {20, 20});
+  CHECK(sg.layout == Layout::Junction);
+  CHECK(sg.known);
+  CHECK_EQ(int(sg.signals.size()), 4);
+  for (const SuggestedSignal& x : sg.signals) {
+    // one tile out, facing the crossing
+    const int dx = x.signal.tile.x - 20, dy = x.signal.tile.y - 20;
+    CHECK(std::abs(dx) + std::abs(dy) == 1);
+    if (dx == -1) CHECK(x.signal.facing == SignalFacing::Forward);
+    if (dx == 1) CHECK(x.signal.facing == SignalFacing::Backward);
+    if (dy == -1) CHECK(x.signal.facing == SignalFacing::Forward);
+    if (dy == 1) CHECK(x.signal.facing == SignalFacing::Backward);
+  }
+  // near the crossing on plain track: the same suggestion
+  CHECK(suggest_signals(sim, {17, 20}).layout == Layout::Junction);
+  // one train on each line, roaming back and forth: without signals they meet at the crossing sooner or later
+  {
+    Sim bare = sim;
+    place(bare, 8, 20, Piece::WE, false);
+    place(bare, 20, 30, Piece::SN, true);
+    CHECK(run_until(bare, 18000, [&] { return crashes_so_far(bare) > 0; }));
+  }
+  CHECK(place_suggested(sim, 20, 20).ok);
+  place(sim, 8, 20, Piece::WE, false);
+  place(sim, 20, 30, Piece::SN, true);
+  for (int i = 0; i < 18000; ++i) sim.step();
+  CHECK_EQ(crashes_so_far(sim), 0u);
+  // a branch: a junction of three legs
+  Sim br = flat(40, 2);
+  CHECK(build(br, 5, 10, Piece::WE, 35, 10).ok);
+  CHECK(build(br, 20, 10, Piece::NW, 20, 10).ok);
+  CHECK(build(br, 20, 11, Piece::SN, 20, 30).ok);
+  sg = suggest_signals(br, {20, 10});
+  CHECK(sg.layout == Layout::Junction && sg.known);
+  CHECK_EQ(int(sg.signals.size()), 3);
+}
+
+TEST(helper_terminus_with_three_trains) {
+  // a terminus T of three platforms (rows 9..11, x 30..33) whose fan joins at (28, 10) and a single line west to a
+  // terminus S of three platforms (rows 9..11, x 3..6) whose fan joins at (8, 10). (With one platform at S, three
+  // trains on the single line deadlock, in TTD too: a train waiting to enter S blocks the one leaving it.)
+  Sim sim = flat(48, 2);
+  const uint32_t tst = sim.exec(BuildStation{{30, 9}, {33, 11}, Axis::X}).station;
+  CHECK(tst != 0);
+  CHECK(build(sim, 29, 9, Piece::WE, 29, 9).ok);
+  CHECK(build(sim, 29, 10, Piece::WE, 29, 10).ok);
+  CHECK(build(sim, 29, 11, Piece::WE, 29, 11).ok);
+  CHECK(build(sim, 28, 11, Piece::SE, 28, 11).ok);
+  CHECK(build(sim, 28, 9, Piece::NE, 28, 9).ok);
+  CHECK(build(sim, 7, 10, Piece::WE, 28, 10).ok);
+  CHECK(build(sim, 28, 10, Piece::NW, 28, 10).ok);
+  CHECK(build(sim, 28, 10, Piece::SW, 28, 10).ok);
+  const uint32_t sst = sim.exec(BuildStation{{3, 9}, {6, 11}, Axis::X}).station;
+  CHECK(sst != 0);
+  CHECK(build(sim, 7, 9, Piece::WE, 7, 9).ok);
+  CHECK(build(sim, 7, 11, Piece::WE, 7, 11).ok);
+  CHECK(build(sim, 8, 11, Piece::SW, 8, 11).ok);
+  CHECK(build(sim, 8, 9, Piece::NW, 8, 9).ok);
+  CHECK(build(sim, 8, 10, Piece::NE, 8, 10).ok);
+  CHECK(build(sim, 8, 10, Piece::SE, 8, 10).ok);
+  Suggestion sg = suggest_signals(sim, {31, 10});
+  CHECK(sg.layout == Layout::Terminus);
+  CHECK(sg.known);
+  int exits = 0, entries = 0;
+  for (const SuggestedSignal& x : sg.signals) {
+    exits += x.why == SuggestWhy::PlatformExit ? 1 : 0;
+    entries += x.why == SuggestWhy::StationEntry ? 1 : 0;
+  }
+  CHECK_EQ(exits, 3);
+  CHECK_EQ(entries, 1);
+  // the fan's junction gives the station's layout too
+  CHECK(suggest_signals(sim, {28, 10}).layout == Layout::Terminus);
+  CHECK(place_suggested(sim, 28, 10).ok);
+  sg = suggest_signals(sim, {4, 10});
+  CHECK(sg.layout == Layout::Terminus && sg.known);
+  CHECK(place_suggested(sim, 4, 10).ok);
+  // three trains between S and T, ten minutes
+  std::vector<uint32_t> ts;
+  ts.push_back(place(sim, 32, 9, Piece::WE, false));
+  ts.push_back(place(sim, 32, 10, Piece::WE, false));
+  ts.push_back(place(sim, 32, 11, Piece::WE, false));
+  for (uint32_t t : ts) {
+    CHECK(sim.exec(AddOrder{t, -1, OrderKind::Station, sst}).ok);
+    CHECK(sim.exec(AddOrder{t, -1, OrderKind::Station, tst}).ok);
+  }
+  for (int i = 0; i < 18000; ++i) sim.step();
+  CHECK_EQ(crashes_so_far(sim), 0u);
+  uint32_t stops = 0;
+  for (uint32_t t : ts) stops += sim.train(t).stops;
+  CHECK(stops >= 6);
+  for (const Hint& h : hints(sim)) CHECK(h.kind != HintKind::Deadlock);
+}
+
+TEST(helper_double_line_and_unusual) {
+  Sim sim = flat(48, 2);
+  CHECK(build(sim, 5, 10, Piece::WE, 40, 10).ok);
+  CHECK(build(sim, 5, 11, Piece::WE, 40, 11).ok);
+  Suggestion sg = suggest_signals(sim, {20, 10});
+  CHECK(sg.layout == Layout::Line && sg.known);
+  int east = 0, west = 0;
+  for (const SuggestedSignal& x : sg.signals) {
+    CHECK(x.signal.kind == SignalKind::PathOneWay);
+    if (x.signal.tile.y == 10) east += x.signal.facing == SignalFacing::Forward ? 1 : 0;  // south track: eastbound
+    if (x.signal.tile.y == 11) west += x.signal.facing == SignalFacing::Backward ? 1 : 0;
+  }
+  CHECK(east >= 7 && west >= 7);
+  // a one-way signal already on the line tells the helper the way
+  CHECK(sig(sim, 30, 10, Piece::WE, SignalKind::PathOneWay, SignalFacing::Backward).ok);
+  sg = suggest_signals(sim, {20, 10});
+  for (const SuggestedSignal& x : sg.signals)
+    if (x.signal.tile.y == 10) CHECK(x.signal.facing == SignalFacing::Backward);
+  // a single line in the open: unusual (signals in the middle of single track do not help)
+  Sim one = flat(48, 2);
+  CHECK(build(one, 5, 10, Piece::WE, 40, 10).ok);
+  sg = suggest_signals(one, {20, 10});
+  CHECK(sg.layout == Layout::Unusual && !sg.known);
+  CHECK(one.test(PlaceSuggested{{20, 10}}).reason == Reason::LayoutUnusual);
+  CHECK(one.test(PlaceSuggested{{20, 30}}).reason == Reason::NothingToSignal);
+}
+
+TEST(deadlock_on_single_track_is_detected) {
+  // a branch on single track with path signals only at the junction: a train from the west to the north and one
+  // from the north to the west meet at the junction and wait for each other for ever (TTD the same)
+  Sim sim = flat(48, 2);
+  const uint32_t a = sim.exec(BuildStation{{3, 10}, {6, 10}, Axis::X}).station;
+  CHECK(build(sim, 7, 10, Piece::WE, 35, 10).ok);
+  CHECK(build(sim, 20, 10, Piece::NW, 20, 10).ok);
+  CHECK(build(sim, 20, 11, Piece::SN, 20, 36).ok);
+  const uint32_t c = sim.exec(BuildStation{{20, 37}, {20, 40}, Axis::Y}).station;
+  CHECK(a && c);
+  CHECK(place_suggested(sim, 20, 10).ok);
+  const uint32_t t1 = place(sim, 12, 10, Piece::WE, false);  // heading east, for C
+  const uint32_t t2 = place(sim, 20, 25, Piece::SN, true);   // heading south, for A
+  CHECK(sim.exec(AddOrder{t1, -1, OrderKind::Station, c}).ok);
+  CHECK(sim.exec(AddOrder{t2, -1, OrderKind::Station, a}).ok);
+  bool dead = false;
+  for (int i = 0; i < 3000 && !dead; ++i) {
+    sim.step();
+    for (const Hint& h : hints(sim))
+      if (h.kind == HintKind::Deadlock) {
+        dead = true;
+        CHECK_EQ(int(h.trains.size()), 2);
+        CHECK(hint_text(sim, h).find("Train 1 and Train 2 wait for each other") == 0);
+      }
+  }
+  CHECK(dead);
+  CHECK_EQ(crashes_so_far(sim), 0u);
+  CHECK(train_wait(sim, t1).train == t2);
+  CHECK(train_wait(sim, t2).train == t1);
+  CHECK(train_wait(sim, t1).kind == TrainWaitKind::Junction || train_wait(sim, t1).kind == TrainWaitKind::TrainAhead);
+}

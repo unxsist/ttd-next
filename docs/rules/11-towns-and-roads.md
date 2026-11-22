@@ -49,7 +49,10 @@ no opinion of the player. They are in the save and the state hash.
      farmhouses.
    - **Landmarks** (TTD's church, town hall and square): a village gets a church near its centre; a town gets a church,
      a town hall facing the main street at the centre, and a market square beside the town hall. At most one of each.
-5. Trees and rocks on a town's tiles go; nothing else changes. No land is shaped for a town (TTD founds towns on the
+5. **Tidying.** A street end with no house facing it is taken up again, end by end, and its land given back as it
+   was (lanes stay: they lead somewhere). TTD towns keep such stubs while they grow; ours never grow, so a stub would
+   only look unfinished.
+6. Trees and rocks on a town's tiles go; nothing else changes. No land is shaped for a town (TTD founds towns on the
    land as it is). Own generator, as for rivers: everything away from a town is exactly as without the option.
 
 ## Names

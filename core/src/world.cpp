@@ -762,6 +762,37 @@ struct TownPass {
     }
   }
 
+  // Street ends with no house along them are taken up again (lanes stay): a street is there for its houses. The land
+  // goes back to what it was.
+  void trim_stubs() {
+    for (bool changed = true; changed;) {
+      changed = false;
+      for (const auto& p : saved) {
+        const uint32_t i = p.first;
+        const TileData& d = s.tiles[i];
+        const uint8_t sides = d.road & kRoadSides;
+        if (!sides || (sides & (sides - 1)) || (d.road & kRoadLane) || TileXY(s.txy(i)) == centre) continue;
+        const TileXY t = s.txy(i);
+        bool used = false;
+        for (int e = 0; e < 4 && !used; ++e) {
+          const TileXY n = across(t, Edge(e));
+          if (!s.in_map(n)) continue;
+          const TileData& dn = s.td(n);
+          used = dn.house && dn.town == id && Edge(dn.house_info & 3) == opposite(Edge(e));
+        }
+        if (used) continue;
+        Edge side = Edge::W;
+        for (int e = 0; e < 4; ++e)
+          if (sides & (1u << e)) side = Edge(e);
+        TileData& dn = s.td(across(t, side));
+        dn.road = uint8_t(dn.road & ~ebit(opposite(side)));
+        s.tiles[i] = p.second;  // as it was before the town
+        main_street[i] = 0;
+        changed = true;
+      }
+    }
+  }
+
   std::string town_name(uint32_t tid) const {
     for (uint64_t k = 0; k < 4096; ++k) {
       const uint64_t h = hash64(s.seed * 0xbf58476d1ce4e5b9ull + uint64_t(tid) * 0x94d049bb133111ebull + k);
@@ -847,6 +878,7 @@ struct TownPass {
         }
         lay_lanes(tp);
         build_houses(tp);
+        trim_stubs();
         int houses = 0;
         for (const auto& p : saved) houses += s.tiles[p.first].house ? 1 : 0;
         if (houses < (tp.size == TownSize::Hamlet ? 4 : tp.houses * 2 / 3)) {
@@ -860,6 +892,7 @@ struct TownPass {
         tw.houses = uint32_t(houses);
         tw.lo = tw.hi = c;
         for (const auto& p : saved) {
+          if (s.tiles[p.first].town != id) continue;
           const TileXY t = s.txy(p.first);
           tw.lo = {std::min(tw.lo.x, t.x), std::min(tw.lo.y, t.y)};
           tw.hi = {std::max(tw.hi.x, t.x), std::max(tw.hi.y, t.y)};

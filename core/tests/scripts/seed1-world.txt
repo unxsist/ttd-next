@@ -12,7 +12,7 @@ expect towns 0
 world towns 1
 world rivers 1
 seed 1
-expect hash 75a5cb22da5dbedf
+expect hash 3911a8d6315a2718
 expect towns 5
 expect rivers 90
 towns
@@ -58,4 +58,4 @@ undo
 undo
 undo
 undo
-expect hash 75a5cb22da5dbedf
+expect hash 3911a8d6315a2718

@@ -35,7 +35,9 @@ Fields and rocks never hold the land. Trees on every tile with a moved corner ar
 stops being a field, as for raise and lower.
 
 When a shaping is refused, the thing is built as before: on a foundation where a foundation can carry it, otherwise
-refused, and then with the reason of the land that would not move.
+refused, and then with the reason of the land that would not move. A track drag that is built whole but leaves a
+foundation carries the reason of what held the land in its (ok) outcome, so the hint can say it ("The road here keeps
+the land from moving."). Track holding the land is not named there (it is the ordinary case of joining track).
 
 ## Track (each piece of a drag, in order)
 

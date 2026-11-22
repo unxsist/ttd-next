@@ -108,7 +108,7 @@ bool AWbLife::View(FVector& Eye, FVector& Fwd, FVector& Right, FVector& Up) cons
 }
 
 void AWbLife::Build(UProceduralMeshComponent* C, UMaterialInterface* M, TArray<FSprite>& S, const FVector& Eye, const FVector& Right, const FVector& Up, int32 Grid,
-	TFunctionRef<float(const FVector&)> VertexFade)
+	TFunctionRef<float(const FVector&)> VertexFade, float Round)
 {
 	if (S.Num() == 0) { C->ClearAllMeshSections(); return; }
 	S.Sort([&Eye](const FSprite& A, const FSprite& B) { return FVector::DistSquared(A.P, Eye) > FVector::DistSquared(B.P, Eye); });
@@ -121,6 +121,7 @@ void AWbLife::Build(UProceduralMeshComponent* C, UMaterialInterface* M, TArray<F
 		const FVector R = (Right * Cs + Up * Sn) * (Sp.Size * 0.5f), U = (Up * Cs - Right * Sn) * (Sp.Size * 0.5f);
 		const float U0 = (Sp.Frame % 2) * 0.5f, V0 = (Sp.Frame / 2 % 2) * 0.5f;
 		const int32 Base = Pos.Num();
+		const FVector Rn = R.GetSafeNormal(), Un = U.GetSafeNormal(), Toward = FVector::CrossProduct(Right, Up).GetSafeNormal() * -1.0f;
 		for (int32 j = 0; j <= Grid; ++j)
 		{
 			for (int32 i = 0; i <= Grid; ++i)
@@ -128,8 +129,8 @@ void AWbLife::Build(UProceduralMeshComponent* C, UMaterialInterface* M, TArray<F
 				const float a = float(i) / Grid, b = float(j) / Grid;
 				const FVector P = Sp.P + R * (2.0f * a - 1.0f) - U * (2.0f * b - 1.0f);
 				Pos.Add(P);
-				// lit from above like a cloud, whatever side the camera sees
-				Nrm.Add(FVector::UpVector);
+				// lit from above like a cloud, whatever side the camera sees; or (Round) like a ball, its rim turned away from the eye
+				Nrm.Add(Round > 0.0f ? (Rn * ((2.0f * a - 1.0f) * Round) - Un * ((2.0f * b - 1.0f) * Round) + Toward).GetSafeNormal() : FVector::UpVector);
 				Uv.Add(FVector2D(U0 + 0.5f * a, V0 + 0.5f * b));
 				const float Fade = Grid > 1 ? VertexFade(P) : 1.0f;
 				FLinearColor Cl = Sp.Color;
@@ -181,13 +182,17 @@ bool AWbLife::Steam(float Dt, const TMap<uint32, FTransform>& Chimneys, const TM
 	const float Grow = T.F(TEXT("steam.grow"), 4.2f), Alpha = T.F(TEXT("steam.alpha"), 0.8f), Inherit = T.F(TEXT("steam.inherit"), 0.15f);
 	const float Drag = T.F(TEXT("steam.drag"), 1.1f), Buoy = T.F(TEXT("steam.buoy_cms"), 45.0f), IdleHz = T.F(TEXT("steam.idle_hz"), 1.4f);
 	const float Gust = FMath::Clamp(T.F(TEXT("wind.gust"), 0.5f), 0.0f, 1.0f);
+	// hero: puffs a chuff (overlapping, so they merge into billows), how far apart they start, and their light
+	const int32 MaxPuffs = FMath::Clamp(int32(T.F(TEXT("steam.max"), 900.0f)), 50, 4000);
+	const int32 PerChuff = FMath::Clamp(int32(T.F(TEXT("steam.per_chuff"), 2.0f)), 1, 6);
+	const float Spread = T.F(TEXT("steam.spread_cm"), 8.0f), Tone = T.F(TEXT("steam.tone"), 1.0f), Round = T.F(TEXT("steam.round"), 0.0f);
 	const FVector Wind = WindVelocity(T.F(TEXT("steam.wind"), 1.0f)) * (1.0f + Gust * 0.45f * FMath::Sin(Clock * 0.71) * FMath::Sin(Clock * 0.23 + 1.0));
 	auto Spawn = [&](const FTransform& C, float Speed, float Vigour, bool bChuff)
 	{
-		if (Puffs.Num() >= 900) { return; }
+		if (Puffs.Num() >= MaxPuffs) { return; }
 		FPuff F;
 		const FVector Fwd = C.GetRotation().GetForwardVector();
-		F.P = C.GetLocation() + FVector(Rng.FRandRange(-8.f, 8.f), Rng.FRandRange(-8.f, 8.f), 0.0f);
+		F.P = C.GetLocation() + FVector(Rng.FRandRange(-Spread, Spread), Rng.FRandRange(-Spread, Spread), Rng.FRandRange(0.0f, Spread));
 		F.V = FVector(Rng.FRandRange(-30.f, 30.f), Rng.FRandRange(-30.f, 30.f), Rise * Rng.FRandRange(0.8f, 1.15f) * (bChuff ? 0.75f + 0.5f * Vigour : 0.45f)) + Fwd * Speed * Inherit;
 		F.Age = 0.0f;
 		F.Life = Life * Rng.FRandRange(0.8f, 1.2f) * (bChuff ? 1.0f : 0.7f);
@@ -198,8 +203,13 @@ bool AWbLife::Steam(float Dt, const TMap<uint32, FTransform>& Chimneys, const TM
 		F.Frame = Rng.RandRange(0, 3);
 		Puffs.Add(F);
 	};
+	// hero: the puffs go to the engines in and near the view (far off, unseen, an engine makes none: with 20 trains the
+	// cap went to engines nobody saw); at the whole-map zoom everything is near
+	const double NearCm = Rig ? Rig->TilesAcross() * Wb::TileUU * T.F(TEXT("steam.near"), 1.3f) : 1e12;
+	const FVector Focus = Rig ? FVector(Rig->GetView().Focus) : FVector::ZeroVector;
 	for (const TPair<uint32, FTransform>& C : Chimneys)
 	{
+		if (FVector::Dist2D(C.Value.GetLocation(), Focus) > NearCm) { Engines.Remove(C.Key); continue; }
 		FEngine& E = Engines.FindOrAdd(C.Key);
 		const float Speed = Speeds.FindRef(C.Key);
 		const float Vigour = FMath::Clamp(Speed / FullSpeed, 0.0f, 1.0f);
@@ -208,7 +218,7 @@ bool AWbLife::Steam(float Dt, const TMap<uint32, FTransform>& Chimneys, const TM
 			// a chuff every so many metres run: the beat follows the wheels
 			E.Run += Speed * Dt;
 			int32 Guard = 0;
-			while (E.Run >= ChuffCm && Guard++ < 3) { E.Run -= ChuffCm; Spawn(C.Value, Speed, Vigour, true); Spawn(C.Value, Speed, Vigour, true); }
+			while (E.Run >= ChuffCm && Guard++ < 3) { E.Run -= ChuffCm; for (int32 k = 0; k < PerChuff; ++k) { Spawn(C.Value, Speed, Vigour, true); } }
 			E.Run = FMath::Min(E.Run, ChuffCm);
 			E.Idle = 0.0f;
 		}
@@ -243,7 +253,7 @@ bool AWbLife::Steam(float Dt, const TMap<uint32, FTransform>& Chimneys, const TM
 		const float R = F.Size * (0.5f + F.Grow * FMath::Sqrt(t));
 		const float A = Alpha * Smooth(0.0f, 0.05f, t) * FMath::Pow(1.0f - t, 1.5f);
 		// the sheet's puffs fill about 0.62 of their frame
-		FSprite Sp{ F.P, 2.0f * R / 0.62f, F.Spin, A, F.Frame, FLinearColor(1.0f, 1.0f, 1.0f) };
+		FSprite Sp{ F.P, 2.0f * R / 0.62f, F.Spin, A, F.Frame, FLinearColor(Tone, Tone, Tone) };
 		S.Add(Sp);
 		if (ShadowMat && ShadowK > 0.0f && Sun.Z < -0.05f)
 		{
@@ -255,7 +265,7 @@ bool AWbLife::Steam(float Dt, const TMap<uint32, FTransform>& Chimneys, const TM
 			Sh.Add(FSprite{ FVector(Q.X, Q.Y, G + 12.0), Sp.Size * 0.95f, F.Spin, A * ShadowK, F.Frame, FLinearColor::White });
 		}
 	}
-	Build(SteamMesh, SteamMat, S, Eye, Right, Up, 1, [](const FVector&) { return 1.0f; });
+	Build(SteamMesh, SteamMat, S, Eye, Right, Up, Round > 0.0f ? 2 : 1, [](const FVector&) { return 1.0f; }, Round);
 	BuildFlat(ShadowMesh, ShadowMat, Sh);
 	return true;
 }

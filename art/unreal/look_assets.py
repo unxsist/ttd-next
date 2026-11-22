@@ -223,7 +223,30 @@ def build_sprite(default_tex):
     g.out(op, "", MP.MP_OPACITY)
     base = g.custom("return V.rgb * Tint.rgb;", [("V", vc), ("Tint", g.vector("Tint", (0.9, 0.9, 0.92)))], description="Base")
     g.out(base, "", MP.MP_BASE_COLOR)
-    em = g.custom("return V.rgb * Tint.rgb * Glow;", [("V", vc), ("Tint", g.vector("Tint", (0.9, 0.9, 0.92))), ("Glow", g.scalar("Glow", 0.0))], description="Glow")
+    # hero (the steam as a volume): the game bends the quads' normals out towards the rim like a ball's (steam.round), so
+    # the real sun lights one side and leaves the other in shade; the sheet's own lumps bump that normal (Bump, in cm of
+    # height for the sheet's full brightness; screen-derivative bump, no tangents needed); the glow, the light the shaded
+    # side keeps, is a sky above and a dimmer ground below (AmbHigh, AmbLow). Bump 0 and both ambients 1: the old sprite.
+    m.set_editor_property("tangent_space_normal", False)
+    vn = g.node(unreal.MaterialExpressionVertexNormalWS)
+    wp = g.node(unreal.MaterialExpressionWorldPosition)
+    try:
+        wp.set_editor_property("world_position_shader_offset", unreal.WorldPositionIncludedOffsets.WPT_CAMERA_RELATIVE)
+    except Exception as e:  # noqa: BLE001
+        log(f"hero: camera-relative world position not set ({e})")
+    nrm = g.custom("""float3 n = normalize(N);
+if (Bump <= 0.0) return n;
+float3 dpx = ddx(P), dpy = ddy(P);
+float hx = ddx(H) * Bump, hy = ddy(H) * Bump;
+float3 r1 = cross(dpy, n), r2 = cross(n, dpx);
+float det = dot(dpx, r1);
+float3 gr = sign(det) * (hx * r1 + hy * r2);
+return normalize(abs(det) * n - gr);""",
+                   [("N", vn), ("P", wp), ("H", tex, "R"), ("Bump", g.scalar("Bump", 0.0))], description="Normal")
+    g.out(nrm, "", MP.MP_NORMAL)
+    em = g.custom("return V.rgb * Tint.rgb * Glow * lerp(AmbLow.rgb, AmbHigh.rgb, saturate(0.5 + 0.5 * normalize(N).z));",
+                  [("V", vc), ("Tint", g.vector("Tint", (0.9, 0.9, 0.92))), ("Glow", g.scalar("Glow", 0.0)), ("N", vn),
+                   ("AmbHigh", g.vector("AmbHigh", (1.0, 1.0, 1.0))), ("AmbLow", g.vector("AmbLow", (1.0, 1.0, 1.0)))], description="Glow")
     g.out(em, "", MP.MP_EMISSIVE_COLOR)
     return g.finish()
 
@@ -343,8 +366,10 @@ def main(args):
     sprite = build_sprite(sheet)
     shadow = build_sprite_shadow(sheet)
     if "b_steam_puffs" in textures:
-        make_instance(sprite, MATS, "MI_LookSteam", scalars={"SoftCm": 120.0, "Gain": 1.5, "Strength": 1.0, "Glow": 0.3},
-                      vectors={"Tint": (0.92, 0.92, 0.94)}, textures={"Tex": textures["b_steam_puffs"]})
+        # hero: grey-white, never paper white; a soft rim (Curve) so overlapping puffs merge into billows
+        make_instance(sprite, MATS, "MI_LookSteam", scalars={"SoftCm": 120.0, "Gain": 1.35, "Curve": 1.25, "Strength": 1.0, "Glow": 0.32, "Bump": 45.0},
+                      vectors={"Tint": (0.86, 0.86, 0.88), "AmbHigh": (0.92, 0.97, 1.08), "AmbLow": (0.5, 0.52, 0.56)},
+                      textures={"Tex": textures["b_steam_puffs"]})
         make_instance(shadow, MATS, "MI_LookSteamShadow", scalars={"SoftCm": 150.0, "Strength": 1.0}, textures={"Tex": textures["b_steam_puffs"]})
     if "b_cloud_wisps" in textures:
         make_instance(sprite, MATS, "MI_LookWisp", scalars={"SoftCm": 4000.0, "Gain": 2.2, "Curve": 1.0, "Strength": 1.0, "Glow": 0.8},

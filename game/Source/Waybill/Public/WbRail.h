@@ -89,6 +89,7 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> GhostMid;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> RedMid;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> LandGhostMid;
+	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> LandCutMid;   // land adjusts: the preview's cut (the fill is LandGhostMid)
 	int32 W = 0, H = 0, ChunksX = 0, ChunksY = 0;
 	static constexpr int32 Chunk = 16;
 	TMap<FIntPoint, uint8> HiddenBits;

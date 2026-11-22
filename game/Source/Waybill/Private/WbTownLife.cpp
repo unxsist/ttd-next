@@ -27,6 +27,8 @@ namespace
 		{ TEXT("tw_cottage_a"), 2, { { 3.0f, 2.7f, 6.99f }, { 2.0f, -3.2f, 6.5f } } },
 		{ TEXT("tw_cottage_b"), 2, { { 3.25f, -4.0f, 7.01f }, { 3.25f, 4.0f, 7.1f } } },
 		{ TEXT("tw_cottage_c"), 2, { { 2.95f, -4.85f, 6.16f }, { -1.2f, 3.4f, 6.57f } } },
+		{ TEXT("tw_cottage_d"), 1, { { 2.2f, -1.2f, 7.57f } } },                                  // town-look (day 2026-11-22)
+		{ TEXT("tw_villa"), 2, { { 2.45f, -4.1f, 9.44f }, { 2.45f, 4.1f, 9.42f } } },             // town-look
 		{ TEXT("tw_farm_a"), 2, { { 3.45f, -6.85f, 8.45f }, { 3.45f, -0.95f, 8.38f } } },
 		{ TEXT("tw_farm_b"), 1, { { 3.25f, 1.3f, 9.06f } } },
 		{ TEXT("tw_inn"), 2, { { 2.75f, -4.6f, 10.01f }, { 2.75f, 1.0f, 10.02f } } },

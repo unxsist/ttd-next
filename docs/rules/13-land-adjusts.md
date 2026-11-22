@@ -26,10 +26,18 @@ names it:
 | a point at level 0 before or after (the water's edge) | `LandHeldWater` "The water's edge keeps the land from moving." |
 | a tile whose track would change an end height (existing track, or track this command lays) | `TrackWouldMove` |
 | a bridge head, tunnel mouth, platform or depot | `BridgeInWay`, `TunnelInWay`, `StationInWay`, `DepotInWay` |
-| a river, a house, a road | `LandHeldRiver`, `LandHeldHouse`, `LandHeldRoad` ("The road here keeps the land from moving.") |
+| a river, a house | `LandHeldRiver`, `LandHeldHouse` |
+| a road, only where the move would break its own rule (below) | `LandHeldRoad` ("The road here keeps the land from moving.") |
 | a tile under a bridge whose highest corner would reach the deck; a tile over a tunnel cut to its level | `UnderBridge`, `DigIntoTunnel` |
 | a tile with a train on it | `TrainInWay` |
 | a point that would end more than 2 levels from where it was before the command | `TooSteepToShape` "The hill is too steep here: use a straight ramp, a tunnel, or shape the land first." |
+
+**Roads move with the land** (round 2, 2026-11-22). A road tile follows `11-towns-and-roads.md`: a straight road lies
+flat or on a plain slope rising along it, a bend, a junction or a dead end lies flat. When a shaping moves a corner of
+a road tile, the road's land comes along: for a straight road the other corner of the same end edge goes to the same
+level, for any other road all four corners do (then the one-level rule again, a few passes). A road tile that is
+still not allowed after that holds the land (`LandHeldRoad`); so does a level crossing (its track holds it). The road
+is drawn on its new land. Rivers and houses always hold.
 
 Fields and rocks never hold the land. Trees on every tile with a moved corner are cleared for their fee, a field there
 stops being a field, as for raise and lower.
@@ -37,7 +45,8 @@ stops being a field, as for raise and lower.
 When a shaping is refused, the thing is built as before: on a foundation where a foundation can carry it, otherwise
 refused, and then with the reason of the land that would not move. A track drag that is built whole but leaves a
 foundation carries the reason of what held the land in its (ok) outcome, so the hint can say it ("The road here keeps
-the land from moving."). Track holding the land is not named there (it is the ordinary case of joining track).
+the land from moving."). Held only by track (`TrackWouldMove`), the game says it in its own words ("Track already
+here keeps the land from moving: the new piece gets a foundation.").
 
 ## Track (each piece of a drag, in order)
 
@@ -52,10 +61,13 @@ straight piece W->E, edge heights 3 and 2          corner piece S->W, both edges
 ```
 
 1. **On its ground already** (each edge's two corners level): nothing moves.
-2. **A straight piece**: the low corner of each edge comes up to that edge's height. The tile becomes flat or a plain
-   incline along the piece.
+2. **A straight piece**: each edge whose two corners differ is raised (its low corner up to the edge's height) or cut
+   (its high corner down). Tried in this order: both raised, one cut, both cut; the way that moves the least earth
+   wins, a tie goes to the earlier. The tile becomes flat or a plain incline along the piece. (Round 2: the first
+   round only raised, so a raise held by a road left a foundation where a cut would have worked.)
 3. **A corner piece with both edges at one height H**: its three corners (the shared one and the far corner of each
-   edge) come to H; only raising. The fourth corner stays.
+   edge) come to H, or (round 2) all down to the lowest of the three; least earth, a tie goes to raising. The fourth
+   corner stays.
 4. **A corner piece whose edges differ** (it was "The land slopes the wrong way here"): its three corners all go to one
    height, either the higher edge's (the lower edge is raised) or the lower edge's (the higher edge is cut down). An
    edge that track already ends on, or that this drag came in through, is held by that track, so only the other
@@ -94,8 +106,9 @@ Let `Ha`, `Hb` be the heights of the two heads' outer edges (the edges that join
 ## Tunnels
 
 The entrance tile is shaped into a plain incline (one side one level up) when that moves at most two points; of the
-four directions and the levels that work, least earth wins, then the shorter tunnel, then W, E, S, N. The far mouth
-is not shaped (it must be the mirrored incline, as before).
+four directions and the levels that work, least earth wins, then the shorter tunnel, then W, E, S, N. Round 2: where
+the tunnel would come out on uneven land, that far mouth is shaped into the mirrored incline the same way (at most two
+corner moves); the earth of both mouths counts.
 
 ## Price, preview, undo
 
@@ -113,8 +126,18 @@ is not shaped (it must be the mirrored incline, as before).
 - The two-level cap counts every moved point, including the ones dragged along.
 - Bridge ties go to level heads (the plan: "level head when the land beyond is lower"); least earth decides first,
   which in practice is the same choice.
-- Tunnels shape only the entrance.
+- Tunnels shaped only the entrance in round 1; round 2 shapes the far mouth too.
 - Bridges also cut the land that would just touch the deck (one level, under the span): a bridge by the river
   (feedback 2026-11-22) runs along the foot of a slope whose upper corners stand at the deck's height.
 - Track that lay on its land is never put onto a new foundation by a later shaping (found by the 1b seed scenario:
   a depot's levelling tilted the track tile in front of it).
+
+## Status
+
+- Round 1 (merged 8af48415): everything above except what is marked round 2.
+- Round 2 (2026-11-22, branch `day-adjust`): the cut for straight and level corner pieces, roads that move with the
+  land within their own rule, the tunnel's far mouth, the preview's land in earth tones, the hint for a piece held by
+  track. Core: full core test on the build PC 100%, `core/tests/scripts/replay-2026-11-22.txt` (Barrek's track end now lies
+  on land). Game: one batch run (`tools/game/scripts/adjust_batch.txt`, smoke_adjust and the three step smokes,
+  128 checks, 0 failed). The darker cut tone (`ghost.cut`, `ghost.cut_opacity`) came after that run: compiled, not
+  yet seen in a frame.

@@ -118,9 +118,17 @@ open depot 1
 action depot_new
 waitsec 2
 jshot n2c_panel_depot
+xmouse ui:buy_5
+waitsec 1.5
+jshot n2c_panel_depot_buy_hover
 xmouse ui:buy_3
 waitsec 1.5
 jshot n2c_panel_depot_locked_hover
+# a click on the locked tile opens the tree with its node lit
+xclick
+wait 6
+jshot n2c_panel_research_focus
+action research_close
 xmouse 4 720
 close
 action research_open
@@ -153,6 +161,55 @@ xmouse plan:camp
 waitsec 2
 jshot n2c_panel_chips_tool
 tool none
+# the chips while zooming out: 20, 40, 60, 75, 90, 110 tiles across
+chain cam plan:camp -40 20
+waitsec 2
+jshot n2c_zoom_020
+chain cam plan:camp -40 40
+waitsec 2
+jshot n2c_zoom_040
+chain cam plan:camp -40 60
+waitsec 2
+jshot n2c_zoom_060
+chain cam plan:camp -40 75
+waitsec 2
+jshot n2c_zoom_075
+chain cam plan:camp -40 90
+waitsec 2
+jshot n2c_zoom_090
+chain cam plan:camp -40 110
+waitsec 2
+jshot n2c_zoom_110
+# the train on its way back and forth (the strip and the route's engine face the way it runs)
+chain cam plan:mid -35 24
+speed 4
+until unload 1 0 240
+speed 1
+open train 1
+waitsec 1
+jshot n2c_panel_train_unloading
+speed 4
+until load 1 10 240
+speed 1
+waitsec 1
+jshot n2c_panel_train_back
+# Dutch on screen
+lang nl
+open train 1
+waitsec 2
+jshot n2c_nl_train
+open depot 1
+action depot_new
+xmouse ui:buy_5
+waitsec 1.5
+jshot n2c_nl_depot
+xmouse 4 720
+close
+action research_open
+waitsec 2
+jshot n2c_nl_research
+action research_close
+lang en
 open trains 0
 waitsec 2
 jshot n2c_panel_list

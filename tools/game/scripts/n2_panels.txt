@@ -42,6 +42,24 @@ expect panel trains
 waitsec 2
 jshot n2_panel_list
 close
+# fifteen trains: five clones of train 1 in its depot, then the list
+action sandbox_on
+open train 1
+action train_clone
+action train_clone
+action train_clone
+action train_clone
+action train_clone
+action sandbox_off
+expect trains 15
+open trains 0
+waitsec 2
+jshot n2_panel_list15
+xmouse ui:open_train_15
+waitsec 1.5
+jshot n2_panel_list15_hover
+xmouse 4 720
+close
 # the research tree, then a node selected
 action research_open
 waitsec 2

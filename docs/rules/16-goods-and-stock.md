@@ -192,3 +192,10 @@ train its wagons' loads, its loading state and its orders' full-load flags. Even
 
 Not saved; each with a growing sequence number: the first time a good is loaded or unloaded at a station, a works'
 first unit (the first timber), a node opened. The last 64 are kept.
+
+## What the stock strip shows 
+
+The strip at the top left shows the goods that can be spent. In step 2a everything is paid in timber, so the strip shows
+timber and the dimmed chip of the next good. Logs still count in the stock when loaded (the rule above, kept for coal as
+fuel later), but a raw good that pays for nothing is not listed: its chip only ever grew and read as money that cannot
+be spent. Where logs are is shown on the map: the chips over camps, stations and sawmills.

@@ -102,7 +102,8 @@ void FWbChain::Reset()
 int64 FWbChain::StockOf(int32 Good) const
 {
 	for (const FWbStockChip& C : StockV) { if (C.Good == Good && !C.bLocked) { return C.Count; } }
-	return 0;
+	// a good the strip does not show (logs: counted, never spent) is still in the core's stock
+	return Game && Good >= 0 && Good < 256 ? int64(Game->Core().stock(uint8(Good))) : 0;
 }
 
 const FWbSite* FWbChain::Site(EWbSiteKind Kind, uint32 Id) const
@@ -162,8 +163,15 @@ void FWbChain::Fill()
 		SeenStockRev = C.stock_revision();
 		TArray<FWbStockChip> Old = StockV;
 		StockV.Reset();
+		// The strip shows what can be spent. In 2a everything is paid in timber; logs count in the core's stock when
+		// loaded but pay for nothing, so their chip only ever grew (the playtest's finding 11: "money that cannot be
+		// spent"). Where logs are is shown on the map's chips. chain.strip_unspent 1 shows every good in play again.
+		const bool bShowUnspent = FWbTune::Get().F(TEXT("chain.strip_unspent"), 0.0f) > 0.5f;
 		for (uint8 G : InPlay)
 		{
+			bool bRawGood = false;
+			for (const FWbGood& Gd : GoodsV) { if (Gd.Index == int32(G)) { bRawGood = Gd.bRaw; } }
+			if (!bShowUnspent && bRawGood) { continue; }     // when a raw good pays for something (coal as fuel), list it here
 			FWbStockChip S; S.Good = G; S.Picture = GoodPicture(G); S.Count = C.stock(G);
 			for (const FWbStockChip& O : Old)
 			{

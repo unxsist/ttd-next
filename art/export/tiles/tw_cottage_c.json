@@ -1,7 +1,7 @@
 {
  "id": "tw_cottage_c",
  "glb": "tiles/tw_cottage_c.glb",
- "tris": 3840,
+ "tris": 4000,
  "bounds_m": {
   "min": [
    -7.9825,
@@ -38,7 +38,6 @@
   "tw_water",
   "tw_rooftile",
   "tw_soil",
-  "tw_veg_blue",
   "tw_bark",
   "tw_leaf",
   "tw_apple",

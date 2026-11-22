@@ -165,6 +165,44 @@ def rpoly(g, pts, slot, col=(1, 1, 1), want=UP):
     g.poly(pts, slot, col=col, uvs=plane_uv(pts))
 
 
+def clip_z(pts, z0, z1):
+    """The part of a planar polygon between heights z0 and z1 (Sutherland-Hodgman on two planes)."""
+    def clip(poly, keep, zc):
+        out = []
+        for i in range(len(poly)):
+            a, b = poly[i], poly[(i + 1) % len(poly)]
+            ka, kb = keep(a[2]), keep(b[2])
+            if ka:
+                out.append(a)
+            if ka != kb and abs(b[2] - a[2]) > 1e-9:
+                t = (zc - a[2]) / (b[2] - a[2])
+                out.append(a + (b - a) * t)
+        return out
+    poly = [np.asarray(p, float) for p in pts]
+    poly = clip(poly, lambda z: z >= z0, z0) if poly else poly
+    poly = clip(poly, lambda z: z <= z1, z1) if poly else poly
+    return poly
+
+
+def roof_face(g, pts, slot, col, rng, course=0.9):
+    """A roof slope in bands of slightly different tone (courses weathered evenly, never dirty); the lowest band a shade
+    darker, as the eaves course reads from above."""
+    pts = dedupe(pts)
+    if slot == "tw_thatch" or len(pts) < 3:
+        rpoly(g, pts, slot, col=col)
+        return
+    zs = [p[2] for p in pts]
+    z0, z1 = min(zs), max(zs)
+    n = max(1, int(round((z1 - z0) / course)))
+    for i in range(n):
+        a, b = z0 + (z1 - z0) * i / n, z0 + (z1 - z0) * (i + 1) / n
+        part = clip_z(pts, a - (1e-6 if i == 0 else 0), b + (1e-6 if i == n - 1 else 0))
+        if len(part) < 3:
+            continue
+        t = float(rng.uniform(0.95, 1.05)) * (0.9 if i == 0 else 1.0)
+        rpoly(g, part, slot, col=(col[0] * t, col[1] * t, col[2] * t))
+
+
 def tone(rng, a=0.06):
     t = float(rng.uniform(1 - a, 1 + a))
     return (t, t, t)
@@ -526,7 +564,7 @@ def roof(g, X0, X1, Y0, Y1, ze, pitch, axis="x", ends=("gable", "gable"), over=0
     edges = {}
     for pts, col in faces:
         pts = dedupe(pts)
-        rpoly(r, pts, slot, col=col)
+        roof_face(r, pts, slot, col, rng)
         for i in range(len(pts)):
             a, b = tuple(np.round(pts[i], 4)), tuple(np.round(pts[(i + 1) % len(pts)], 4))
             key = (min(a, b), max(a, b))
@@ -1591,7 +1629,7 @@ def church():
     low_wall(g, (-7.8, -7.8), (7.6, -7.8), h=0.9, t=0.45, slot="tw_stone", coping="tw_stone")
     low_wall(g, (-7.8, 7.8), (7.6, 7.8), h=0.9, t=0.45, slot="tw_stone", coping="tw_stone")
     low_wall(g, (-7.8, -7.6), (-7.8, 7.6), h=0.9, t=0.45, slot="tw_stone", coping="tw_stone")
-    lych_gate(g, 6.95, 0.0)
+    lych_gate(g, 6.6, 0.0)
     path(g, tx1, -0.75, 7.6, 0.75, "tw_flags")
     path(g, -2.2, -7.4, -1.4, -5.0, "tw_path")
     path(g, -2.2, -7.4, 7.0, -6.6, "tw_path")

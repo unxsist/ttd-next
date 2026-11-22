@@ -1,7 +1,7 @@
 {
  "id": "tw_townhall",
  "glb": "tiles/tw_townhall.glb",
- "tris": 10139,
+ "tris": 10155,
  "bounds_m": {
   "min": [
    -8.0825,

@@ -246,7 +246,7 @@ void AWbPeople::Populate(bool bPlatformsOnly)
 					Mv.Scale = PersonScale(Mv.Mesh, Mv.Rng);
 					Mv.Speed = FMath::Lerp(110.0f, 145.0f, Rand(Mv.Rng));
 					Mv.Stride = 150.0f * Mv.Scale / PScale;
-					Mv.Lane = FMath::Lerp(2.75f, 3.3f, Rand(Mv.Rng));
+					Mv.Lane = FMath::Lerp(2.35f, 2.75f, Rand(Mv.Rng));
 					PlaceOnRoad(Mv, *St);
 					// some start inside a house and come out later
 					if (Rand(Mv.Rng) < 0.15f) { Mv.Mode = EMode::Inside; Mv.T = Rand(Mv.Rng) * 20.0f; Mv.Fade = 0.0f; Mv.FadeTo = 0.0f; Mv.Door = FIntPoint(-1, -1); }
@@ -337,7 +337,7 @@ void AWbPeople::Populate(bool bPlatformsOnly)
 		{
 			const FLane& L = Lanes[i];
 			const float Len = float(FVector2D::Distance(L.A, L.B));
-			const int32 N = int32(T.F(TEXT("life.people_platform"), 0.6f) * Len + 0.5f);
+			const int32 N = int32(T.F(TEXT("life.people_platform"), 0.9f) * Len + 0.5f);
 			const int32 NB = int32(T.F(TEXT("life.people_boarders"), 1.5f) * Len + 1.0f);
 			for (int32 k = 0; k < N + NB; ++k)
 			{
@@ -553,7 +553,7 @@ void AWbPeople::StepPlatform(FMover& Mv, float Dt)
 	{
 	case EMode::Hidden:
 		Mv.FadeTo = 0.0f;
-		if (Mv.bBoarder && L.bTrain && Mv.Fade < 0.01f && Rand(Mv.Rng) < Dt * 0.25f)
+		if (Mv.bBoarder && L.bTrain && Mv.Fade < 0.01f && Rand(Mv.Rng) < Dt * 0.5f)
 		{
 			// one gets on (comes along the platform to the train) or off (from the train along the platform)
 			const FVector2D Q = FMath::Lerp(L.A, L.B, double(FMath::Lerp(0.1f, 0.9f, Rand(Mv.Rng))));

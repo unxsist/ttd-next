@@ -131,4 +131,19 @@ console wb.Set life.farm 1
 waitsec 3
 jshot l2_08_stress40
 perf l2_stress 6
+console wb.Set life.people_per_house 1.0
+console wb.Set life.people_max_town 60
+console wb.Set life.people 0
+waitsec 1
+console wb.Set life.people 1
+
+# one look at High
+preset 2
+world cam town -35 12
+wait 40
+jshot l2_11_high12
+world cam town -35 40
+wait 40
+jshot l2_11_high40
+perf l2_high_on 6
 quit

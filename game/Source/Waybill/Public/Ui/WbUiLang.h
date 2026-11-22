@@ -20,5 +20,8 @@ WAYBILL_API FString WbT(const FString& English);
 WAYBILL_API FString WbT(const TCHAR* English);
 /** The draw layer's lookup: true and Out set when S translates; false (Out untouched) in English or for a miss. */
 WAYBILL_API bool WbTrDraw(const FString& S, FString& Out);
+/** 1c: while true the draw layer draws texts as given (the lines of a paragraph that was translated whole and then
+ *  wrapped: a line on its own is not in the table). Set it only around such lines (FWbHud::Para). */
+WAYBILL_API extern bool GWbRawText;
 /** The languages there are, as their own names say them ("English", "Nederlands"), with their codes. */
 WAYBILL_API const TArray<TPair<FString, FString>>& WbLanguages();

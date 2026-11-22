@@ -1,0 +1,25 @@
+{
+ "id": "wk_sawmill_logs_2",
+ "glb": "tiles/wk_sawmill_logs_2.glb",
+ "tris": 1594,
+ "bounds_m": {
+  "min": [
+   -23.0,
+   -11.7963,
+   0.0
+  ],
+  "max": [
+   -10.8912,
+   -3.4751,
+   1.2921
+  ]
+ },
+ "slots": [
+  "wk_sticker",
+  "wk_bark",
+  "wk_logend"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "as wk_sawmill (in place)",
+ "level": 2
+}

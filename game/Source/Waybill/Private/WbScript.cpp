@@ -321,6 +321,7 @@ bool FWbScript::Run(const FString& Raw)
 		Wait = 2;
 	}
 	else if (C == TEXT("close")) { Game->ClosePanel(); }
+	else if (C == TEXT("action") && !Arg.IsEmpty()) { Game->Action(FName(*Arg)); Wait = 2; }     // 2a ui-panels: an action id as a click would send it
 	else if (C == TEXT("cmd") && Arg == TEXT("clearsignals"))
 	{
 		// 1c: every signal taken off (straight to the core, one command each)

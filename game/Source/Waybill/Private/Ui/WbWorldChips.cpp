@@ -29,7 +29,7 @@ void FWbPanels::WorldChips()
 	const bool bTool = T.GetTool() != EWbTool::None && T.GetTool() != EWbTool::Pick;
 	const bool bDrag = T.IsDragging();
 	const float Lift = FWbTune::Get().F(TEXT("chips.lift_m"), 9.0f) * 100.0f;
-	const float Ht = 20.0f;
+	const float Ht = 24.0f;
 	for (const FWbSite& S : Game->Chain().Sites())
 	{
 		if (S.Kind == EWbSiteKind::Station) { continue; }     // on the station's sign

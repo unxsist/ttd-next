@@ -339,7 +339,13 @@ FName AWbWorld::HouseMesh(wbg::HouseKind Kind, uint32 Variant)
 	static const TCHAR* const Abc[3] = { TEXT("a"), TEXT("b"), TEXT("c") };
 	switch (Kind)
 	{
-	case wbg::HouseKind::Cottage: return FName(*FString::Printf(TEXT("tw_cottage_%s"), Abc[Variant % 3]));
+	case wbg::HouseKind::Cottage:
+	{
+		// town-look (day 2026-11-22): five cottages (a timber-framed one and a detached villa added) where the art has them
+		static const TCHAR* const Cottages[5] = { TEXT("tw_cottage_a"), TEXT("tw_cottage_b"), TEXT("tw_cottage_c"), TEXT("tw_cottage_d"), TEXT("tw_villa") };
+		const bool bFive = FWbTune::Get().F(TEXT("town.more_houses"), 1.0f) >= 0.5f;
+		return FName(Cottages[bFive ? Variant % 5 : Variant % 3]);
+	}
 	case wbg::HouseKind::Terrace: return FName(*FString::Printf(TEXT("tw_terrace_%s"), Abc[Variant % 3]));
 	case wbg::HouseKind::Shop: return FName(*FString::Printf(TEXT("tw_shop_%s"), Abc[Variant % 2]));
 	case wbg::HouseKind::Inn: return FName(TEXT("tw_inn"));
@@ -348,6 +354,114 @@ FName AWbWorld::HouseMesh(wbg::HouseKind Kind, uint32 Variant)
 	case wbg::HouseKind::TownHall: return FName(TEXT("tw_townhall"));
 	default: return FName(TEXT("tw_square"));
 	}
+}
+
+// -------------------------------------------------------------------------------------------------------- the town's fabric
+
+namespace
+{
+	/** A tile a plot may lie on: free of everything built or laid out, not rocks, not a field, flat. */
+	bool PlotFree(const wbg::Core& C, int32 X, int32 Y)
+	{
+		if (X < 1 || Y < 1 || X >= int32(C.width()) - 1 || Y >= int32(C.height()) - 1) { return false; }
+		const wbg::Tile T = C.tile(X, Y);
+		if (T.pieces || T.water || T.shore || T.bridge_head || T.tunnel_mouth || T.foundation || T.under_bridge || T.structure || T.station || T.depot
+			|| T.river_bank || T.taken() || T.rocks || T.field) { return false; }
+		const int32 H0 = C.point(X, Y);
+		return H0 > 0 && C.point(X + 1, Y) == H0 && C.point(X, Y + 1) == H0 && C.point(X + 1, Y + 1) == H0;
+	}
+	int32 Cheb(int32 Ax, int32 Ay, int32 Bx, int32 By) { return FMath::Max(FMath::Abs(Ax - Bx), FMath::Abs(Ay - By)); }
+	/** The edge (0 W, 1 E, 2 S, 3 N) towards a road of this town, or -1. */
+	int32 RoadEdge(const wbg::Core& C, int32 X, int32 Y, uint32 Town, uint32 H)
+	{
+		for (int32 k = 0; k < 4; ++k)
+		{
+			const int32 e = int32((k + H) & 3);
+			const wbg::Tile N = C.tile(X + EdgeStep[e].X, Y + EdgeStep[e].Y);
+			if (N.road && (Town == 0 || N.town == Town)) { return e; }
+		}
+		return -1;
+	}
+}
+
+uint8 AWbWorld::PlotKind(const wbg::Core& C, int32 X, int32 Y, double* OutYawDeg)
+{
+	if (!PlotFree(C, X, Y)) { return 0; }
+	// the town it belongs to: the nearest house within two tiles (plots stay among houses: none along a lane beyond them)
+	uint32 TownId = 0;
+	int32 Nh4 = 0, Nh8 = 0, Nr4 = 0, HouseEdge = -1, Near = 99;
+	for (int32 dy = -2; dy <= 2; ++dy)
+	{
+		for (int32 dx = -2; dx <= 2; ++dx)
+		{
+			if (!dx && !dy) { continue; }
+			const int32 Nx = X + dx, Ny = Y + dy;
+			if (Nx < 0 || Ny < 0 || Nx >= int32(C.width()) || Ny >= int32(C.height())) { continue; }
+			const wbg::Tile N = C.tile(Nx, Ny);
+			const int32 D = FMath::Max(FMath::Abs(dx), FMath::Abs(dy));
+			const bool bEdge = D == 1 && (dx == 0 || dy == 0);
+			if (N.house)
+			{
+				if (D < Near) { Near = D; TownId = N.town; }
+				if (D == 1) { ++Nh8; }
+				if (bEdge) { ++Nh4; if (HouseEdge < 0) { HouseEdge = dx < 0 ? 0 : dx > 0 ? 1 : dy < 0 ? 2 : 3; } }
+			}
+			if (N.road && bEdge && N.town) { ++Nr4; }
+		}
+	}
+	if (!TownId) { return 0; }
+	const std::vector<wbg::Town> Towns = C.towns();
+	const wbg::Town* Tw = nullptr;
+	for (const wbg::Town& T : Towns) { if (T.id == TownId) { Tw = &T; break; } }
+	if (!Tw) { return 0; }
+	static const int32 Reach[3] = { 3, 5, 8 };
+	const int32 Rch = Reach[FMath::Clamp<int32>(Tw->size, 0, 2)];
+	const uint32 Hp = Hash(X, Y, 911u);
+	// the green: the free tile on one of the town's streets nearest its centre, within the town's reach (its hash
+	// breaks ties); a town with no such tile has none
+	uint8 Kind = 0;
+	int32 Face = -1;
+	if (Nr4 > 0 && Cheb(X, Y, Tw->cx, Tw->cy) <= Rch)
+	{
+		int64 Best = TNumericLimits<int64>::Max();
+		FIntPoint At(-1, -1);
+		for (int32 Ty = Tw->cy - Rch; Ty <= Tw->cy + Rch; ++Ty)
+		{
+			for (int32 Tx = Tw->cx - Rch; Tx <= Tw->cx + Rch; ++Tx)
+			{
+				if (!PlotFree(C, Tx, Ty) || RoadEdge(C, Tx, Ty, TownId, 0) < 0) { continue; }
+				const int64 Score = int64(Cheb(Tx, Ty, Tw->cx, Tw->cy)) * 4096 + (Hash(Tx, Ty, 913u) & 4095);
+				if (Score < Best) { Best = Score; At = FIntPoint(Tx, Ty); }
+			}
+		}
+		if (At == FIntPoint(X, Y)) { Kind = 6; Face = RoadEdge(C, X, Y, TownId, Hp); }
+	}
+	if (!Kind)
+	{
+		const bool bNear = Cheb(X, Y, Tw->cx, Tw->cy) <= Rch * 2 / 5 + 1;
+		const uint32 R = (Hp >> 8) % 100;
+		// a yard only in a town's middle, now and then, never two side by side (a chequer of tiles)
+		const bool bYard = bNear && Tw->size == 2 && R < 18 && ((X ^ Y) & 1) == 0;
+		if (Nh4 > 0)
+		{
+			Kind = uint8(bYard ? 5 : R < 45 ? 1 : R < 70 ? 2 : R < 85 ? 3 : 4);
+			Face = HouseEdge;
+		}
+		else if (Nr4 > 0)
+		{
+			Kind = uint8(bYard ? 5 : R < 35 ? 4 : R < 65 ? 2 : R < 85 ? 7 : 3);
+			Face = RoadEdge(C, X, Y, TownId, Hp);
+		}
+		else { Kind = uint8(R < 30 ? 3 : R < 60 ? 4 : R < 85 ? 7 : 2); Face = int32(Hp & 3); }
+	}
+	if (OutYawDeg) { *OutYawDeg = EdgeYaw(Face < 0 ? int32(Hp & 3) : Face); }
+	return Kind;
+}
+
+bool AWbWorld::IsPlot(const UWbGame* Game, int32 X, int32 Y)
+{
+	if (!Game || FWbTune::Get().F(TEXT("town.plots"), 1.0f) < 0.5f) { return false; }
+	return PlotKind(Game->Core(), X, Y) != 0;
 }
 
 // -------------------------------------------------------------------------------------------------------- the actor
@@ -434,6 +548,15 @@ void AWbWorld::Rebuild(const TArray<FIntPoint>& Tiles)
 	{
 		if (T.X < 0 || T.Y < 0 || T.X >= W || T.Y >= H) { continue; }
 		Set.Add((T.Y / Chunk) * ChunksX + T.X / Chunk);
+		// town-look: a tile in or beside a town changes which tiles carry plots (and where its green is): its chunks
+		for (const FWbTownLabel& L : Labels)
+		{
+			if (T.X < L.Lo.X - 2 || T.Y < L.Lo.Y - 2 || T.X > L.Hi.X + 2 || T.Y > L.Hi.Y + 2) { continue; }
+			for (int32 Cy = FMath::Max(0, (L.Lo.Y - 2) / Chunk); Cy <= FMath::Min(ChunksY - 1, (L.Hi.Y + 2) / Chunk); ++Cy)
+			{
+				for (int32 Cx = FMath::Max(0, (L.Lo.X - 2) / Chunk); Cx <= FMath::Min(ChunksX - 1, (L.Hi.X + 2) / Chunk); ++Cx) { Set.Add(Cy * ChunksX + Cx); }
+			}
+		}
 	}
 	for (int32 C : Set) { BuildChunk(C % ChunksX, C / ChunksX); }
 	if (Fields) { Fields->Rebuild(Tiles); }     // night-fields
@@ -466,7 +589,8 @@ void AWbWorld::ApplyLivery(UInstancedStaticMeshComponent* Comp, UStaticMesh* M, 
 		{ TEXT("tw_door"), { TEXT("red"), TEXT("blue"), TEXT("black"), TEXT("brown"), TEXT("cream") } },
 		{ TEXT("tw_shutter"), { TEXT("blue"), TEXT("red"), TEXT("grey"), TEXT("brown") } },
 		{ TEXT("tw_awning"), { TEXT("red"), TEXT("blue"), TEXT("brown"), TEXT("ochre") } },
-		{ TEXT("tw_rooftile"), { TEXT("brown"), TEXT("orange"), TEXT("dark") } },
+		// town-look: "slate" (a clay-roofed model under slate, twice: more grey roofs, as the target) where the art has it
+		{ TEXT("tw_rooftile"), { TEXT("brown"), TEXT("orange"), TEXT("dark"), TEXT("slate"), TEXT("slate") } },
 		{ TEXT("tw_slate"), { TEXT("purple"), TEXT("green"), TEXT("dark") } },
 	};
 	const TArray<FStaticMaterial>& Mats = M->GetStaticMaterials();
@@ -531,6 +655,8 @@ void AWbWorld::BuildChunk(int32 Cx, int32 Cy)
 	const double DepthUU = Tune.F(TEXT("river.depth_m"), 2.0f) * 100.0, SurfaceUU = Tune.F(TEXT("river.surface_m"), 0.9f) * 100.0;
 	const double FlowFlat = Tune.F(TEXT("river.flow"), 0.06f), FlowRapid = Tune.F(TEXT("river.flow_rapid"), 0.28f);
 	const bool bArtRoad = RoadMat != nullptr;
+	const bool bPlots = Tune.F(TEXT("town.plots"), 1.0f) >= 0.5f;                    // town-look
+	const double RoadTrees = Tune.F(TEXT("road.trees"), 0.35f), Milestones = Tune.F(TEXT("road.milestones"), 0.12f);
 
 	FSec Road[2], Bank, Water, Foam, Earth;
 	TMap<FName, TArray<FTransform>> Inst;
@@ -540,6 +666,29 @@ void AWbWorld::BuildChunk(int32 Cx, int32 Cy)
 		for (int32 X = X0; X < X1; ++X)
 		{
 			const wbg::Tile T = Core.tile(X, Y);
+			// ---- town-look: the town's fabric on free tiles (gardens, allotments, an orchard, a yard, the green and its oak)
+			if (bPlots && !T.river && !T.road && !T.house && !T.rocks)
+			{
+				double FaceDeg = 0.0;
+				const uint8 Pk = PlotKind(Core, X, Y, &FaceDeg);
+				if (Pk)
+				{
+					static const TCHAR* const PlotNames[8] = { nullptr, TEXT("tw_plot_gardens_a"), TEXT("tw_plot_gardens_b"), TEXT("tw_plot_allot"),
+						TEXT("tw_plot_orchard"), TEXT("tw_plot_yard"), TEXT("tw_green"), TEXT("tw_plot_paddock") };
+					const uint32 Ph = Hash(X, Y, 917u);
+					const double Mirror = (Ph & 1) ? -1.0 : 1.0;
+					const FTransform Xf(FRotator(0, Wb::YawFromMapDeg(FaceDeg), 0), Wb::ToUE(X + 0.5, Y + 0.5, double(Core.point(X, Y))), FVector(1.0, Mirror, 1.0));
+					if (Game->Assets().HasArt(PlotNames[Pk])) { Inst.FindOrAdd(PlotNames[Pk]).Add(Xf); }
+					if (Pk == 6)
+					{
+						// the green's big old tree (flora-3's oak), where the model's benches ring it: Blender (-2.5, 2.0)
+						const FVector At = Xf.TransformPosition(FVector(-250.0, -200.0, 0.0));
+						const double GreenS = Tune.F(TEXT("town.green_tree_scale"), 1.15f);
+						Inst.FindOrAdd(TEXT("tree2_oak_a")).Add(FTransform(FRotator(0, Rand01(Ph >> 4) * 360.0, 0), At, FVector(GreenS)));
+					}
+				}
+				continue;
+			}
 			if (!T.river && !T.road && !T.house && !T.rocks) { continue; }
 			int32 h[4];
 			if (Land) { Land->DrawnCorners(X, Y, h); }
@@ -674,6 +823,33 @@ void AWbWorld::BuildChunk(int32 Cx, int32 Cy)
 						Inst.FindOrAdd(Name).Add(FTransform(FRotator(0, Yaw, 0), FVector((X + U) * Ts, -(Y + V) * Ts, Ground(U, V))));
 					};
 					const double Yaw = bAlongX ? (Side > 0 ? 90.0 : -90.0) : (Side > 0 ? 180.0 : 0.0);
+					if (!Rd.town_street)
+					{
+						// town-look: a milestone now and then, and trees along the lane (a small lime or poplar on one side, kept
+						// clear of anything built across that side)
+						if (Rand01(Th >> 3) < Milestones)
+						{
+							const double MapYaw = bAlongX ? (Side > 0 ? 270.0 : 90.0) : (Side > 0 ? 180.0 : 0.0);
+							Put(TEXT("rd_milestone"), 0.3 + 0.4 * Rand01(Th >> 11), Wb::YawFromMapDeg(MapYaw));
+						}
+						if (Rand01(Th >> 13) < RoadTrees)
+						{
+							const double Ts2 = (Th >> 21) & 1 ? 1.0 : -1.0;
+							const int32 Nx = X + (bAlongX ? 0 : int32(Ts2)), Ny = Y + (bAlongX ? int32(Ts2) : 0);
+							const wbg::Tile Nt = Core.tile(FMath::Clamp(Nx, 0, W - 1), FMath::Clamp(Ny, 0, H - 1));
+							if (!Nt.pieces && !Nt.station && !Nt.depot && !Nt.house && !Nt.road && !Nt.water && !Nt.river)
+							{
+								const double Off2 = 0.5 + (RoadHalf + Verge + 0.07) * Ts2, Along = 0.2 + 0.6 * Rand01(Th >> 23);
+								const double U = bAlongX ? Along : Off2, V = bAlongX ? Off2 : Along;
+								const TCHAR* Tn = ((Th >> 27) & 3) == 0 ? TEXT("tree2_lime_c") : TEXT("tree2_poplar_c");
+								if (Game->Assets().HasArt(Tn))
+								{
+									Inst.FindOrAdd(Tn).Add(FTransform(FRotator(0, Rand01(Th >> 5) * 360.0, 0), FVector((X + U) * Ts, -(Y + V) * Ts, Ground(U, V) - 5.0),
+										FVector(0.8 + 0.2 * Rand01(Th >> 9))));
+								}
+							}
+						}
+					}
 					if (Rd.town_street)
 					{
 						if ((X + Y) % 2 == 0) { Put(TEXT("rd_lamp"), 0.5, Yaw); }

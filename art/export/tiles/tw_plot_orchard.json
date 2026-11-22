@@ -1,0 +1,33 @@
+{
+ "id": "tw_plot_orchard",
+ "glb": "tiles/tw_plot_orchard.glb",
+ "tris": 2500,
+ "bounds_m": {
+  "min": [
+   -7.9825,
+   -7.9825,
+   -0.085
+  ],
+  "max": [
+   7.8,
+   7.565,
+   4.6677
+  ]
+ },
+ "slots": [
+  "tw_hedge",
+  "tw_wood",
+  "tw_bark",
+  "tw_leaf",
+  "tw_blossom",
+  "tw_apple",
+  "tw_board",
+  "tw_lead",
+  "tw_cloth_r",
+  "tw_cloth",
+  "tw_fence",
+  "tw_path"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "the tile's centre on the ground; front (door, shopfront) towards +X (the road)"
+}

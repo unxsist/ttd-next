@@ -1,0 +1,32 @@
+{
+ "id": "tw_green",
+ "glb": "tiles/tw_green.glb",
+ "tris": 934,
+ "bounds_m": {
+  "min": [
+   -8.1,
+   -8.0189,
+   -0.2595
+  ],
+  "max": [
+   8.1,
+   8.0,
+   3.9
+  ]
+ },
+ "slots": [
+  "tw_path",
+  "tw_flags",
+  "tw_iron",
+  "tw_stone",
+  "tw_wood",
+  "tw_water",
+  "tw_veg",
+  "tw_trim",
+  "tw_lamp_glass",
+  "tw_board",
+  "tw_hedge"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "the tile's centre on the ground; front (door, shopfront) towards +X (the road)"
+}

@@ -249,6 +249,15 @@ river.flow_rapid = 0.28
 river.foam_opacity = 0.42
 town.label_lift_m = 26
 town.livery_sets = 4
+# town-look (day 2026-11-22, the notes of step day-2026-11-22): the town's fabric on its free tiles (gardens, allotments, an
+# orchard, a yard, the green: 0 off), the green's oak (x flora-3's tree2_oak_a); along lanes, the share of straight tiles
+# with a roadside tree (0 off) and with a milestone (0 off)
+town.plots = 1
+town.green_tree_scale = 1.15
+road.trees = 0.35
+road.milestones = 0.12
+# town-look: five cottage models (adds tw_cottage_d, tw_villa; 0: the three of the night)
+town.more_houses = 1
 river.earth_from_m = 0.12
 rocks.scale = 1.15
 

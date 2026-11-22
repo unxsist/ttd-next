@@ -85,6 +85,14 @@ public:
 	static UStaticMesh* PartMesh(UWbGame* Game, FName Name);
 	/** The mesh name of a house (kind, variant). */
 	static FName HouseMesh(wbg::HouseKind Kind, uint32 Variant);
+	/** town-look (day 2026-11-22): the town's fabric. A free flat tile inside a town (behind or between houses, a gap on
+	 *  a street) carries a drawn plot: 0 none, 1 back gardens, 2 a large garden, 3 allotments, 4 an orchard, 5 a yard,
+	 *  6 the green (one a town, the free tile on a street nearest its centre, within its reach), 7 a paddock; only within
+	 *  two tiles of a house. Drawing only, from the core's tiles and the
+	 *  tile's hash; OutYaw: the map yaw its front (+X) faces (a road, or the house it backs onto). */
+	static uint8 PlotKind(const wbg::Core& Core, int32 X, int32 Y, double* OutYawDeg = nullptr);
+	/** For the plants (WbCover): a plot is drawn here (tune town.plots), so nothing grows on the tile. */
+	static bool IsPlot(const UWbGame* Game, int32 X, int32 Y);
 
 private:
 	void BuildChunk(int32 Cx, int32 Cy);

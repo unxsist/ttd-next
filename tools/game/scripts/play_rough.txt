@@ -8,7 +8,7 @@ world rivers 1
 world fields 1
 seed 36
 play
-speed 1
+speed 0
 wait 20
 mark hash start
 cam 60 50 -30 36

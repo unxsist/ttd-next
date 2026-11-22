@@ -1,0 +1,175 @@
+# flora-2: motion evidence. A slow zoom from the closest (12 tiles) to the whole map over the thickest woods and a pan at
+# the normal zoom, shot frame by frame (no pop); then wind frames in a wood at the normal zoom and on a meadow close up.
+#   tools/game/run.sh flora2m art/unreal/flora2_motion.txt --res 3440x1440
+seed 1
+play
+speed 0
+tool track
+xdrag tile:44.5,20.5 tile:46.5,20.5 30
+xmouse tile:47.25,20.75
+xpress
+xmouse tile:48.2,21.7
+wait 3
+xmouse tile:49.25,22.75
+wait 6
+xrelease
+cam 107 19 -45 22
+wait 10
+tool bridge
+xmouse tile:102.5,19.5
+xpress
+xmouse tile:108.5,19.5
+wait 3
+xmouse tile:113.5,19.5
+wait 6
+xrelease
+tool track
+xdrag tile:101.5,19.5 tile:95.5,19.5 30
+xdrag tile:114.5,19.5 tile:120.5,19.5 30
+tool train
+cam 104 19 -45 22
+wait 10
+xmouse tile:97.6,19.5
+wait 4
+xclick
+xmouse tile:45.6,20.5
+xclick
+tool none
+speed 1
+preset 3
+wait 60
+cam 50 30 -45 12.0
+wait 12
+jshot z_00
+cam 50 30 -45 13.6
+wait 12
+jshot z_01
+cam 50 30 -45 15.3
+wait 12
+jshot z_02
+cam 50 30 -45 17.3
+wait 12
+jshot z_03
+cam 50 30 -45 19.6
+wait 12
+jshot z_04
+cam 50 30 -45 22.1
+wait 12
+jshot z_05
+cam 50 30 -45 25.0
+wait 12
+jshot z_06
+cam 50 30 -45 28.2
+wait 12
+jshot z_07
+cam 50 30 -45 31.9
+wait 12
+jshot z_08
+cam 50 30 -45 36.0
+wait 12
+jshot z_09
+cam 50 30 -45 40.7
+wait 12
+jshot z_10
+cam 50 30 -45 46.0
+wait 12
+jshot z_11
+cam 50 30 -45 52.0
+wait 12
+jshot z_12
+cam 50 30 -45 58.8
+wait 12
+jshot z_13
+cam 50 30 -45 66.4
+wait 12
+jshot z_14
+cam 50 30 -45 75.1
+wait 12
+jshot z_15
+cam 50 30 -45 84.8
+wait 12
+jshot z_16
+cam 50 30 -45 95.8
+wait 12
+jshot z_17
+cam 50 30 -45 108.3
+wait 12
+jshot z_18
+cam 50 30 -45 122.4
+wait 12
+jshot z_19
+cam 38.0 22.0 -45 40
+wait 10
+jshot p_00
+cam 40.5 23.0 -45 40
+wait 10
+jshot p_01
+cam 43.0 24.0 -45 40
+wait 10
+jshot p_02
+cam 45.5 25.0 -45 40
+wait 10
+jshot p_03
+cam 48.0 26.0 -45 40
+wait 10
+jshot p_04
+cam 50.5 27.0 -45 40
+wait 10
+jshot p_05
+cam 53.0 28.0 -45 40
+wait 10
+jshot p_06
+cam 55.5 29.0 -45 40
+wait 10
+jshot p_07
+cam 58.0 30.0 -45 40
+wait 10
+jshot p_08
+cam 60.5 31.0 -45 40
+wait 10
+jshot p_09
+cam 50 30 -45 40
+waitsec 3
+jshot wa_00
+waitsec 0.25
+jshot wa_01
+waitsec 0.25
+jshot wa_02
+waitsec 0.25
+jshot wa_03
+waitsec 0.25
+jshot wa_04
+waitsec 0.25
+jshot wa_05
+waitsec 0.25
+jshot wa_06
+waitsec 0.25
+jshot wa_07
+waitsec 0.25
+jshot wa_08
+waitsec 0.25
+jshot wa_09
+waitsec 0.25
+jshot wa_10
+waitsec 0.25
+jshot wa_11
+waitsec 0.25
+cam 40 26 -60 14
+waitsec 3
+jshot wm_00
+waitsec 0.25
+jshot wm_01
+waitsec 0.25
+jshot wm_02
+waitsec 0.25
+jshot wm_03
+waitsec 0.25
+jshot wm_04
+waitsec 0.25
+jshot wm_05
+waitsec 0.25
+jshot wm_06
+waitsec 0.25
+jshot wm_07
+waitsec 0.25
+quit

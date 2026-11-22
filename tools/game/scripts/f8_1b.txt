@@ -1,5 +1,8 @@
 # F8 in the packaged build with a train's panel open (docs/steps/1b section 7): the note carries the panel and the
 # selected train. Also a still of Settings with the keys. The note lands in the game's Saved/Feedback.
+# the map of steps 1a and 1b: no towns or rivers (world-game, night of 2026-11-22)
+world towns 0
+world rivers 0
 seed 1
 play
 screen settings

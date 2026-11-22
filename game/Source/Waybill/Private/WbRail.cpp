@@ -5,6 +5,7 @@
 #include "WbGame.h"
 #include "WbLand.h"
 #include "WbTune.h"
+#include "WbWorld.h"     // world-game: level crossings in the preview
 
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
@@ -409,7 +410,7 @@ void AWbRail::HideTrees(const TSet<FIntPoint>& Tiles)
 			UInstancedStaticMeshComponent* C = *It;
 			if (!IsValid(C) || C->GetWorld() != GetWorld() || C->GetOwner() == this || !C->GetStaticMesh()) { continue; }
 			const FString N = C->GetStaticMesh()->GetName();
-			if (!N.Contains(TEXT("tree")) && !N.Contains(TEXT("bush"))) { continue; }
+			if (!N.Contains(TEXT("tree")) && !N.Contains(TEXT("bush")) && !N.Contains(TEXT("rock"))) { continue; }     // rock: world-game
 			if (!C->Bounds.GetBox().Intersect(Box)) { continue; }
 			for (int32 i = 0; i < C->GetInstanceCount(); ++i)
 			{
@@ -437,6 +438,7 @@ void AWbRail::ShowPreview(const wbg::Core& Real, const wbg::Core& Ghost, const w
 	for (const auto& KV : Added) { AddTileParts(Ghost, KV.Key.X, KV.Key.Y, KV.Value, G); }
 	for (const wbg::Bridge& B : R.bridges_added) { AddBridge(Ghost, Ghost.bridge_view(B.id), G); }
 	for (const wbg::Tunnel& T : R.tunnels_added) { AddTunnel(Ghost.tunnel_view(T.id), G); }
+	AWbWorld::AddPreview(Ghost, R, G);     // world-game: a track over a road shows its level crossing
 	if (R.trains_added.size() > 0)
 	{
 		for (const wbg::Train& T : Ghost.trains())
@@ -539,5 +541,6 @@ void AWbRail::ShowPreview(const wbg::Core& Real, const wbg::Core& Ghost, const w
 	// The trees it would clear make way at once, so the ghost reads clearly over a wood.
 	TSet<FIntPoint> Cleared;
 	for (const wbg::TileRef& T : R.trees_cleared) { Cleared.Add(FIntPoint(T.x, T.y)); }
+	for (const wbg::TileRef& T : R.rocks_cleared) { Cleared.Add(FIntPoint(T.x, T.y)); }     // world-game
 	HideTrees(Cleared);
 }

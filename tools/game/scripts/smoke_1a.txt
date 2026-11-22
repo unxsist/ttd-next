@@ -2,6 +2,9 @@
 # (core/tests/scripts/seed1-1a.txt): raise and lower, a track drag with a bend, a bridge over water, a tunnel, trains
 # dropped and seen moving, then everything undone, one step at a time. Stills under <out>/ui.
 #   tools/game/run.sh smoke tools/game/scripts/smoke_1a.txt --res 3440x1440 [--packaged]
+# the map of steps 1a and 1b: no towns or rivers (world-game, night of 2026-11-22)
+world towns 0
+world rivers 0
 seed 1
 play
 speed 0

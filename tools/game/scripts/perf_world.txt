@@ -1,0 +1,63 @@
+# world-game: the frame rate with towns and rivers in view at the Top preset, beside the same cameras on the same seed
+# without them (both off: the same land), twice each (A B A B) so a busy GPU shows. Packaged, 3440x1440:
+#   tools/game/run.sh perfworld tools/game/scripts/perf_world.txt --res 3440x1440 --packaged
+world towns 1
+world rivers 1
+seed 1
+play
+speed 1
+fps free
+preset 3
+cam 22 44 -40 40
+waitsec 8
+perf on1_town 6
+cam 63 80 -40 40
+waitsec 4
+perf on1_river 6
+cam 64 64 -45 128
+waitsec 4
+perf on1_whole 6
+jshot pw_on_town_end
+world towns 0
+world rivers 0
+seed 1
+fps free
+preset 3
+cam 22 44 -40 40
+waitsec 8
+perf off1_town 6
+cam 63 80 -40 40
+waitsec 4
+perf off1_river 6
+cam 64 64 -45 128
+waitsec 4
+perf off1_whole 6
+world towns 1
+world rivers 1
+seed 1
+fps free
+preset 3
+cam 22 44 -40 40
+waitsec 8
+perf on2_town 6
+cam 63 80 -40 40
+waitsec 4
+perf on2_river 6
+cam 64 64 -45 128
+waitsec 4
+perf on2_whole 6
+world towns 0
+world rivers 0
+seed 1
+fps free
+preset 3
+cam 22 44 -40 40
+waitsec 8
+perf off2_town 6
+cam 63 80 -40 40
+waitsec 4
+perf off2_river 6
+cam 64 64 -45 128
+waitsec 4
+perf off2_whole 6
+quit

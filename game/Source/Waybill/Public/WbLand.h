@@ -44,6 +44,8 @@ public:
 	static double WaterLevel();
 
 	int32 MapW() const { return W; }
+	/** world-game: the land's material (river banks are drawn in it). */
+	UMaterialInterface* GroundMaterial() const;
 	int32 MapH() const { return H; }
 
 private:

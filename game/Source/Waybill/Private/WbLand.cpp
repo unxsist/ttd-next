@@ -323,7 +323,10 @@ void AWbLand::BuildChunk(int32 Cx, int32 Cy)
 			auto CornerCol = [&](int32 Lv, int32 Px, int32 Py)
 			{
 				// Sand where the land meets the water (level 0 at the shore), grass elsewhere; slopes a little drier.
-				if (Lv == 0 && (T.shore || T.water)) { return Enc(Sand, 0.6f); }
+				const bool bSand = Lv == 0 && (T.shore || T.water);
+				// flora-2: the art's land material reads the flower drifts, the long grass and the wood from the colour
+				if (ArtLand) { return AWbCover::GroundCode(Game, Px, Py, bSand); }
+				if (bSand) { return Enc(Sand, 0.6f); }
 				// look pass 2: the wood's density in the blue (0.3 + 0.7 x density) for the art's wood floor
 				FLinearColor G = bFlat ? Grass : GrassSlope;
 				const float Wood = AWbCover::WoodAt(Game, Px, Py);
@@ -339,8 +342,8 @@ void AWbLand::BuildChunk(int32 Cx, int32 Cy)
 				if (X == W - 1) { GridLine(Wz(Se), Wz(Ne)); }
 				if (Y == H - 1) { GridLine(Wz(Nw), Wz(Ne)); }
 			}
-			// The kit's tunnel mouth tile brings its own ground.
-			if (T.tunnel_mouth) { continue; }
+			// The kit's tunnel mouth tile brings its own ground; world-game: a river tile's channel is drawn by AWbWorld.
+			if (T.tunnel_mouth || T.river) { continue; }
 			if (SplitSwNe(h)) { Tri(Sw, Se, Ne, C0, C1, C3); Tri(Sw, Ne, Nw, C0, C3, C2); }
 			else { Tri(Sw, Se, Nw, C0, C1, C2); Tri(Se, Ne, Nw, C1, C3, C2); }
 			// Walls on the four edges where this tile stands above its neighbour (or the map's edge).
@@ -441,6 +444,9 @@ void AWbLand::BuildChunk(int32 Cx, int32 Cy)
 	}
 	else { Comp->ClearMeshSection(3); }
 }
+
+// world-game: the material river banks are drawn in (the same as the land's)
+UMaterialInterface* AWbLand::GroundMaterial() const { return ArtLand ? ArtLand.Get() : static_cast<UMaterialInterface*>(LandMid.Get()); }
 
 void AWbLand::BuildTrees(int32 Bx, int32 By)
 {

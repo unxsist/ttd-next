@@ -3,6 +3,9 @@
 # three wagons bought in the depot's panel, two orders picked on the map, start; the train stops at both stations and
 # returns; clone it; send one to the depot and sell it; remove a station and see the order go; undo the builds.
 #   tools/game/run.sh smoke1b tools/game/scripts/smoke_1b.txt --res 3440x1440 [--packaged]
+# the map of steps 1a and 1b: no towns or rivers (world-game, night of 2026-11-22)
+world towns 0
+world rivers 0
 seed 1
 play
 speed 0

@@ -135,12 +135,12 @@ steam.column_hz = 7
 # the chimney top). A start after steam.start_after_s standing: steam.start_m of beats twice as often, steam.start_k
 # stronger, and the cylinder cocks blowing low at both sides for steam.cocks_m (steam.cocks_*).
 steam.beats = 1
-steam.beat_puffs = 3
+steam.beat_puffs = 4
 steam.beat_rise_cms = 900
 steam.beat_kz = 2.2
 steam.beat_buoy_cms = 110
 steam.beat_size_cm = 80
-steam.beat_grow = 3.8
+steam.beat_grow = 4.2
 steam.beat_life = 4.6
 steam.beat_alpha = 0.58
 steam.beat_drag = 1.6

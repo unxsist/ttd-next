@@ -22,6 +22,7 @@ if [[ $build == 1 ]]; then
   "$repo/tools/buildpc/ue-sync.sh"
   TILES_PROJECT="$proj" "$repo/tools/buildpc/tiles-ue.sh" art/unreal/tiles_assets.py --masters --force | grep -E "TILES_IMPORT_OK|built M_|rror" || true
   TILES_PROJECT="$proj" "$repo/tools/buildpc/tiles-ue.sh" art/unreal/steam_fx.py | grep -E "OK|rror" || true
+  TILES_PROJECT="$proj" "$repo/tools/buildpc/tiles-ue.sh" art/unreal/audio_assets.py | grep -E "AUDIO_IMPORT_OK|rror" || true   # the sounds, from the build PC's C:/ttd/audio/wav (tools/audio/stage.sh)
   "$repo/tools/buildpc/ue-build.sh" --no-sync --game
   "$repo/tools/buildpc/ue-package.sh" --no-sync --no-shortcut
 fi

@@ -68,23 +68,30 @@ expect bridges 1
 wait 90
 jshot p107_bridge_built
 
-# the rest of the line to Ardir, one long drag from the station's end over the bridge and whatever is there
+# the rest of the line to Ardir from the far bank, in two drags as a player would at this zoom
 tool track
-cam 56 36 -30 50
+cam 50 36 -30 40
 wait 20
 xmouse tile:39.5,36.5
 xpress
-xmouse tile:56.5,36.5
+xmouse tile:50.5,36.5
 wait 3
-xmouse tile:76.5,36.5
+xmouse tile:60.5,36.5
 wait 8
 jshot p108_long_preview
 xrelease
 wait 2
 expect exec_ok
-expect anypiece 76 36
-wait 90
+expect anypiece 60 36
+wait 60
 jshot p109_long_built
+cam 68 36 -30 40
+wait 20
+xdrag tile:60.5,36.5 tile:76.5,36.5 30
+wait 2
+expect exec_ok
+expect anypiece 76 36
+wait 60
 
 # the station at Ardir
 tool station

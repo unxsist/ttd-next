@@ -106,8 +106,9 @@ Let `Ha`, `Hb` be the heights of the two heads' outer edges (the edges that join
 ## Tunnels
 
 The entrance tile is shaped into a plain incline (one side one level up) when that moves at most two points; of the
-four directions and the levels that work, least earth wins, then the shorter tunnel, then W, E, S, N. The far mouth
-is not shaped (it must be the mirrored incline, as before).
+four directions and the levels that work, least earth wins, then the shorter tunnel, then W, E, S, N. Round 2: where
+the tunnel would come out on uneven land, that far mouth is shaped into the mirrored incline the same way (at most two
+corner moves); the earth of both mouths counts.
 
 ## Price, preview, undo
 
@@ -125,7 +126,7 @@ is not shaped (it must be the mirrored incline, as before).
 - The two-level cap counts every moved point, including the ones dragged along.
 - Bridge ties go to level heads (the plan: "level head when the land beyond is lower"); least earth decides first,
   which in practice is the same choice.
-- Tunnels shape only the entrance.
+- Tunnels shaped only the entrance in round 1; round 2 shapes the far mouth too.
 - Bridges also cut the land that would just touch the deck (one level, under the span): a bridge by the river
   (feedback 2026-11-22) runs along the foot of a slope whose upper corners stand at the deck's height.
 - Track that lay on its land is never put onto a new foundation by a later shaping (found by the 1b seed scenario:

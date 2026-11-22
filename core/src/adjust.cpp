@@ -524,49 +524,79 @@ Outcome adjust_build_bridge(const State& s, const BuildBridge& c, UndoEntry* e) 
 
 Outcome adjust_build_tunnel(const State& s, const BuildTunnel& c, UndoEntry* e) {
   const Outcome plain = plain_build_tunnel(s, c, nullptr);
-  if (plain.ok || plain.reason != Reason::TunnelNotIncline || !s.in_inner(c.tile)) return e ? plain_build_tunnel(s, c, e) : plain;
+  if (plain.ok || (plain.reason != Reason::TunnelNotIncline && plain.reason != Reason::TunnelUnevenExit) || !s.in_inner(c.tile))
+    return e ? plain_build_tunnel(s, c, e) : plain;
   const TileXY t = c.tile;
   Shaper sh(s);
-  struct Pick {
+  // the entrance: shaped into a plain incline (each direction and level with at most two corner moves), or as it is
+  struct Way {
     Edge into;
     int level;
-    int64_t earth;
-    int len;
+    std::vector<Target> v;
   };
-  bool have = false;
-  Pick best{};
-  int lo = 99, hi = 0;
-  for (int k = 0; k < 4; ++k) {
-    lo = std::min(lo, s.ch(t, Corner(k)));
-    hi = std::max(hi, s.ch(t, Corner(k)));
+  std::vector<Way> entrances;
+  if (plain.reason == Reason::TunnelUnevenExit) {
+    const TileShape sh0 = shape_of(s, t);
+    Edge into = Edge::W;
+    if (sh0.raised == ((1 << 1) | (1 << 3))) into = Edge::E;
+    else if (sh0.raised == ((1 << 0) | (1 << 1))) into = Edge::S;
+    else if (sh0.raised == ((1 << 2) | (1 << 3))) into = Edge::N;
+    entrances.push_back({into, sh0.base, {}});
+  } else {
+    int lo = 99, hi = 0;
+    for (int k = 0; k < 4; ++k) {
+      lo = std::min(lo, s.ch(t, Corner(k)));
+      hi = std::max(hi, s.ch(t, Corner(k)));
+    }
+    for (Edge into : {Edge::W, Edge::E, Edge::S, Edge::N})
+      for (int level = std::max(1, lo - 1); level <= hi; ++level) {
+        std::vector<Target> v = edge_targets(t, opposite(into), level);
+        append(v, edge_targets(t, into, level + 1));
+        int corners = 0;
+        for (const Target& tg : v) corners += s.ph(tg.first) != tg.second ? 1 : 0;
+        if (corners <= 2) entrances.push_back({into, level, v});
+      }
   }
-  for (Edge into : {Edge::W, Edge::E, Edge::S, Edge::N}) {
-    for (int level = std::max(1, lo - 1); level <= hi; ++level) {
-      std::vector<Target> v = edge_targets(t, opposite(into), level);
-      append(v, edge_targets(t, into, level + 1));
-      int corners = 0;
-      for (const Target& tg : v) corners += s.ph(tg.first) != tg.second ? 1 : 0;
-      if (corners > 2) continue;
-      const size_t m = sh.mark();
-      int64_t earth = 0;
-      if (sh.shape(v, &earth) == Reason::None) {
-        const Outcome o = plain_build_tunnel(s, c, nullptr);
-        if (o.ok && !o.tunnels_added.empty()) {
-          const Tunnel& tu = o.tunnels_added.front();
-          const int len = tu.axis == Axis::X ? tu.b.x - tu.a.x : tu.b.y - tu.a.y;
-          if (!have || earth < best.earth || (earth == best.earth && len < best.len)) best = {into, level, earth, len}, have = true;
+  // the far mouth (round 2): where the tunnel comes out on uneven land, shaped into the mirrored incline the same way
+  auto exit_targets = [&](const Outcome& o, const Way& w, std::vector<Target>& v) {
+    if (o.ok || o.reason != Reason::TunnelUnevenExit || o.tiles_refused.empty()) return false;
+    const TileXY x = o.tiles_refused.front();
+    v = edge_targets(x, w.into, w.level);
+    append(v, edge_targets(x, opposite(w.into), w.level + 1));
+    int corners = 0;
+    for (const Target& tg : v) corners += s.ph(tg.first) != tg.second ? 1 : 0;
+    return corners <= 2;
+  };
+  int best = -1;
+  int64_t best_earth = 0;
+  int best_len = 0;
+  std::vector<Target> best_exit;
+  for (size_t i = 0; i < entrances.size(); ++i) {
+    const Way& w = entrances[i];
+    const size_t m = sh.mark();
+    int64_t earth = 0, earth2 = 0;
+    std::vector<Target> ex;
+    if (sh.shape(w.v, &earth) == Reason::None) {
+      Outcome o = plain_build_tunnel(s, c, nullptr);
+      if (exit_targets(o, w, ex) && sh.shape(ex, &earth2) == Reason::None) o = plain_build_tunnel(s, c, nullptr);
+      else if (!o.ok) ex.clear();
+      if (o.ok && !o.tunnels_added.empty()) {
+        const Tunnel& tu = o.tunnels_added.front();
+        const int len = tu.axis == Axis::X ? tu.b.x - tu.a.x : tu.b.y - tu.a.y;
+        const int64_t total = earth + earth2;
+        if (best < 0 || total < best_earth || (total == best_earth && len < best_len)) {
+          best = int(i), best_earth = total, best_len = len, best_exit = ex;
         }
       }
-      sh.rollback(m);
     }
+    sh.rollback(m);
   }
-  if (!have) {
+  if (best < 0) {
     sh.rollback(0);
     return e ? plain_build_tunnel(s, c, e) : plain;
   }
-  std::vector<Target> v = edge_targets(t, opposite(best.into), best.level);
-  append(v, edge_targets(t, best.into, best.level + 1));
-  sh.shape(v);
+  sh.shape(entrances[size_t(best)].v);
+  if (!best_exit.empty()) sh.shape(best_exit);
   Outcome o = plain_build_tunnel(s, c, e);
   if (o.ok) sh.finish(o, e);
   return o;

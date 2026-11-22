@@ -292,6 +292,26 @@ TEST(adjust_tunnel_entrance_shaped) {
   CHECK(o.ok);
 }
 
+TEST(adjust_tunnel_far_mouth_shaped) {
+  // the ridge's far side has one corner out of line: the far mouth is shaped into the mirrored incline
+  Sim sim = flat(40, 2);
+  for (int y = 0; y <= 40; ++y) {
+    const int prof[] = {2, 3, 4, 5, 5, 5, 5, 4, 3, 2};
+    for (int i = 0; i < 10; ++i) set_point(sim, 10 + i, y, prof[i]);
+  }
+  set_point(sim, 18, 10, 2);  // tile (18,10), the far mouth of a tunnel from (10,10) at level 2: SW corner down
+  set_point(sim, 17, 10, 3);
+  set_point(sim, 16, 10, 4);
+  CHECK(one_level_rule(sim));
+  Sim old = sim;
+  no_adjust(old);
+  CHECK(old.exec(BuildTunnel{{10, 10}}).reason == Reason::TunnelUnevenExit);
+  Outcome o;
+  exec_undo_redo(sim, BuildTunnel{{10, 10}}, &o);
+  CHECK(o.ok);
+  CHECK(!o.points_moved.empty());
+}
+
 TEST(adjust_setting_saved) {
   Sim sim = flat(16, 2);
   CHECK(sim.settings().adjust_land);

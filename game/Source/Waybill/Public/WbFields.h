@@ -32,6 +32,9 @@ public:
 	void Init(UWbGame* InGame);
 	void RebuildAll();
 	void Rebuild(const TArray<FIntPoint>& Tiles);
+	/** fix-2a: the chunks a change of these tiles redraws, and one chunk's redraw (the world spreads them over frames). */
+	void ChunksOf(const TArray<FIntPoint>& Tiles, TSet<int32>& Out) const;
+	void RebuildChunk(int32 C);
 	/** Field tiles drawn (for the log and the scripted player's checks). */
 	int32 NumFieldTiles() const { return Count; }
 

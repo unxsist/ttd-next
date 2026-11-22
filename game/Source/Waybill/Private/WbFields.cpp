@@ -111,6 +111,31 @@ void AWbFields::RebuildAll()
 	UE_LOG(LogWb, Display, TEXT("LogWb: fields drawn in %.1f ms: %d field tiles"), (FPlatformTime::Seconds() - T0) * 1000.0, Count);
 }
 
+void AWbFields::RebuildChunk(int32 C)
+{
+	if (ChunksX == 0 || C < 0 || C >= ChunksX * ChunksY) { return; }
+	BuildChunk(C % ChunksX, C / ChunksX);
+	Count = 0;
+	for (int32 N : ChunkCount) { Count += N; }
+}
+
+void AWbFields::ChunksOf(const TArray<FIntPoint>& Tiles, TSet<int32>& Set) const
+{
+	if (ChunksX == 0) { return; }
+	for (const FIntPoint& T : Tiles)
+	{
+		for (int32 Dy = -1; Dy <= 1; ++Dy)
+		{
+			for (int32 Dx = -1; Dx <= 1; ++Dx)
+			{
+				const int32 X = T.X + Dx, Y = T.Y + Dy;
+				if (X < 0 || Y < 0 || X >= W || Y >= H) { continue; }
+				Set.Add((Y / Chunk) * ChunksX + X / Chunk);
+			}
+		}
+	}
+}
+
 void AWbFields::Rebuild(const TArray<FIntPoint>& Tiles)
 {
 	if (ChunksX == 0) { return; }

@@ -9,6 +9,7 @@
 #include "Engine/Texture2D.h"
 #include "Fonts/CompositeFont.h"
 #include "Framework/Application/SlateApplication.h"
+#include "HAL/IConsoleManager.h"
 #include "Misc/Compression.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
@@ -563,6 +564,36 @@ const TArray<uint8>* FWbUiImages::Raw(const FString& Name, int32& OutW, int32& O
 // Written by tools/pictures/pack.py. The masters are large (256 px square, side pictures 128 px tall); each is
 // area-filtered in premultiplied space to the exact device size it is drawn at, with a light sharpen.
 
+// wb.PicturesTest 1: every picture over the frame (bar size, tray size, dimmed, trains from side pictures), drawn by the
+// first draw list flushed each frame. A check of the whole path in the game; off by default.
+static TAutoConsoleVariable<int32> CVarWbPicturesTest(TEXT("wb.PicturesTest"), 0, TEXT("art-icons: 1 draws every interface picture over the frame (a check)."));
+
+static void WbPicturesTest(FWbDraw& D, float Scale)
+{
+	static uint64 LastFrame = 0;
+	if (CVarWbPicturesTest.GetValueOnGameThread() == 0 || LastFrame == GFrameCounter) { return; }
+	LastFrame = GFrameCounter;
+	const TArray<FName>& Names = FWbUiPictures::Get().Names();
+	const float Bar = 58.0f / 1.25f, Tray = 116.0f / 1.25f, Row = 40.0f / 1.25f;   // device 58, 116, 40 at 1440 lines
+	D.Fill(FWbRect(16, 16, 15 * (Bar + 6) + 20, 640), FWbCol::Hex(0xF4EFE4, 0.94f), 6.0f);
+	int32 i = 0;
+	for (const FName& N : Names)
+	{
+		if (N.ToString().StartsWith(TEXT("side_"))) { continue; }
+		D.Fill(FWbRect(26 + (i % 15) * (Bar + 6), 26 + (i / 15) * (Bar + 6), Bar, Bar), FWbCol::Hex(0xE9E2D3), 5.0f);
+		D.Picture(N, FWbRect(26 + (i % 15) * (Bar + 6), 26 + (i / 15) * (Bar + 6), Bar, Bar));
+		++i;
+	}
+	const float Y = 26 + 4 * (Bar + 6) + 8;
+	const TCHAR* Big[] = { TEXT("pic_sawmill"), TEXT("pic_camp"), TEXT("pic_veh_tank_engine"), TEXT("pic_brickworks"), TEXT("pic_ironworks") };
+	for (int32 k = 0; k < 5; ++k) { D.Picture(Big[k], FWbRect(26 + k * (Tray + 8), Y, Tray, Tray), FWbCol(1, 1, 1, 1), k >= 3); }
+	const TCHAR* Train[] = { TEXT("side_veh_tank_engine"), TEXT("side_veh_coach"), TEXT("side_veh_coach"), TEXT("side_veh_log_wagon_loaded"), TEXT("side_veh_open_wagon_loaded"), TEXT("side_veh_covered_van") };
+	float X = 26;
+	for (const TCHAR* T : Train) { const float W = Row * FWbDraw::PictureAspect(T); D.Picture(T, FWbRect(X, Y + Tray + 12, W, Row)); X += W; }
+	X = 26;
+	for (const TCHAR* T : Train) { const float W = 2 * Row * FWbDraw::PictureAspect(T); D.Picture(T, FWbRect(X, Y + Tray + Row + 20, W, 2 * Row)); X += W; }
+}
+
 FWbUiPictures& FWbUiPictures::Get()
 {
 	// Never destroyed: its texture must not be released after the object system has shut down.
@@ -1021,6 +1052,7 @@ void FWbDraw::Flush(FSlateWindowElementList& Out, int32& Layer, const FVector2f&
 		B.OutlineSettings.Color = Outline ? FSlateColor(WbToLinear(Outline->MulA(Xf.Alpha))) : FSlateColor(FLinearColor::Transparent);
 	};
 	bool bPictures = false;   // art-icons: upload newly rasterised pictures after the list
+	WbPicturesTest(*this, S);  // art-icons: wb.PicturesTest
 	for (FCmd& Cmd : Cmds)
 	{
 		switch (Cmd.Type)

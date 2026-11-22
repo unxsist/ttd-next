@@ -13,6 +13,7 @@
 
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
+#include "ProceduralMeshComponent.h"
 #include "Materials/MaterialInstanceDynamic.h"
 
 namespace
@@ -183,8 +184,8 @@ UInstancedStaticMeshComponent* AWbSignals::Comp(FName Key, TMap<FName, TObjectPt
 void AWbSignals::SetAll(UInstancedStaticMeshComponent* C, const TArray<FTransform>& Xf)
 {
 	if (!C) { return; }
-	if (C->GetInstanceCount() != Xf.Num()) { C->ClearInstances(); if (Xf.Num()) { C->AddInstances(Xf, false, true, false); } }
-	else if (Xf.Num()) { C->BatchUpdateInstancesTransforms(0, Xf, true, true, true); }
+	// fix-2a: with last frame's transforms, so a moving arm, a tumbling wreck or a rising puff has motion vectors
+	MotionOf.FindOrAdd(C).Set(C, Xf);
 }
 
 void AWbSignals::Init(UWbGame* InGame)
@@ -201,7 +202,7 @@ void AWbSignals::Init(UWbGame* InGame)
 		LampRed = Make(T.C(TEXT("signal.lamp_red"), FLinearColor(1.0f, 0.05f, 0.02f)) * Glow, 1.0f);
 		LampGreen = Make(T.C(TEXT("signal.lamp_green"), FLinearColor(0.06f, 0.85f, 0.22f)) * Glow, 1.0f);
 	}
-	Band = Comp(TEXT("sg_band"), Main, BandMid.Get(), false);
+	// fix-2a: the band is a ribbon of its own (DrawBand), no longer a mesh
 	// crash smoke: the steam puff, dark (M_TileSteam: Tint, alpha in custom data 0)
 	UStaticMesh* PuffMesh = Game->Assets().Mesh(TEXT("fx_steam_puff"));
 	Smoke = NewObject<UInstancedStaticMeshComponent>(this);
@@ -500,33 +501,136 @@ void AWbSignals::DrawHeads(float Dt)
 
 void AWbSignals::DrawBand()
 {
-	// The reserved paths, a soft band on the ballast: while the signal tool is in hand (all of them), or for the
+	// The reserved paths, a soft tint on the ballast: while the signal tool is in hand (all of them), or for the
 	// train whose panel is open (its own).
+	// fix-2a (play note 2026-11-22): it was a white box a metre long per
+	// track part, drawn as an engine stand-in (sg_band): a pale strip over the sleepers with gaps and double-bright
+	// overlaps at every bend and junction. Now one ribbon along the reserved pieces' centre lines, mitred where two
+	// parts meet (continuous through bends and junctions), lying on the ballast under the sleepers' tops so the
+	// sleepers and rails stand over it, with a soft edge: nested ribbons, each faint, the middle the strongest.
 	const FWbTools& Tools = Game->Tools();
 	const bool bAll = Tools.GetTool() == EWbTool::Signal;
 	const uint32 Only = Game->Panel == EWbPanel::Train ? Game->PanelId : 0;
-	TArray<FTransform> Xf;
-	if (bAll || Only)
+	const FWbTune& T = FWbTune::Get();
+	const wbg::Core& C = Game->Core();
+	// The band's own material (M_WbBand, wb_materials.py): the scene times a warm colour, so the ballast keeps its own
+	// light and stones and nothing glows; without it, the ghost material in faint nested layers.
+	if (!bBandTried)
 	{
-		const wbg::Core& C = Game->Core();
-		const double Lift = AWbRail::RailTopUU() - 6.0;
-		std::vector<wbg::Part> Parts;
-		for (const wbg::ReservedPiece& R : C.reserved())
+		bBandTried = true;
+		if (UMaterialInterface* M = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Wb/M_WbBand.M_WbBand"), nullptr, LOAD_NoWarn | LOAD_Quiet)) { BandTint = UMaterialInstanceDynamic::Create(M, this); }
+		UE_LOG(LogWb, Display, TEXT("LogWb: reserved-path band drawn with %s"), BandTint ? TEXT("M_WbBand (a tint)") : TEXT("the ghost material (M_WbBand missing: run wb_materials.py)"));
+	}
+	if (BandTint)
+	{
+		const FLinearColor Col = T.C(TEXT("signal.band_tint"), FLinearColor(1.35f, 1.12f, 0.62f));
+		const float Op = T.F(TEXT("signal.band_strength"), 0.85f);
+		if (!Col.Equals(BandCol) || Op != BandOp) { BandCol = Col; BandOp = Op; BandTint->SetVectorParameterValue(TEXT("Color"), Col); BandTint->SetScalarParameterValue(TEXT("Strength"), Op); }
+	}
+	else if (BandMid)
+	{
+		const FLinearColor Col = T.C(TEXT("signal.band_color"), FLinearColor(1.0f, 0.78f, 0.36f));
+		const float Op = T.F(TEXT("signal.band_alpha"), 0.16f);
+		if (!Col.Equals(BandCol) || Op != BandOp) { BandCol = Col; BandOp = Op; BandMid->SetVectorParameterValue(TEXT("Color"), Col); BandMid->SetScalarParameterValue(TEXT("Opacity"), Op); }
+	}
+	// rebuilt only when the reserved pieces (or the band's tune) change
+	std::vector<wbg::ReservedPiece> Res;
+	if (bAll || Only) { for (const wbg::ReservedPiece& R : C.reserved()) { if (bAll || R.train == Only) { Res.push_back(R); } } }
+	const float Z = T.F(TEXT("signal.band_z_m"), 0.33f), W0 = T.F(TEXT("signal.band_width_m"), 2.9f);
+	const int32 NumLayers = BandTint ? 1 : FMath::Clamp(int32(T.F(TEXT("signal.band_layers"), 3.0f)), 1, 6);
+	const float Inner = FMath::Clamp(T.F(TEXT("signal.band_inner"), 0.55f), 0.05f, 0.95f);     // the full-strength middle, of the width
+	uint32 H = HashCombine(GetTypeHash(Z), HashCombine(GetTypeHash(W0), GetTypeHash(NumLayers * 1000 + int32(Inner * 100.0f))));
+	for (const wbg::ReservedPiece& R : Res) { H = HashCombine(H, HashCombine(GetTypeHash(R.x * 4096 + R.y), GetTypeHash(uint32(R.piece) * 65536u + R.train))); }
+	if (!BandMesh)
+	{
+		BandMesh = NewObject<UProceduralMeshComponent>(this);
+		BandMesh->SetupAttachment(RootComponent);
+		BandMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		BandMesh->SetCastShadow(false);
+		BandMesh->bUseAsyncCooking = true;
+		BandMesh->SetTranslucentSortPriority(5);
+		BandMesh->RegisterComponent();
+		BandHash = ~H;
+	}
+	if (H == BandHash) { return; }
+	BandHash = H;
+	BandMesh->ClearAllMeshSections();
+	if (Res.empty()) { return; }
+	// the parts' centre lines, on the ballast
+	struct FSeg { FVector A, B; };
+	TArray<FSeg> Segs;
+	const double Lift = Z * Wb::CmPerM;
+	std::vector<wbg::Part> Parts;
+	for (const wbg::ReservedPiece& R : Res)
+	{
+		Parts.clear();
+		C.tile_parts(R.x, R.y, Parts);
+		for (const wbg::Part& P : Parts)
 		{
-			if (!bAll && R.train != Only) { continue; }
-			Parts.clear();
-			C.tile_parts(R.x, R.y, Parts);
-			for (const wbg::Part& P : Parts)
+			if (P.piece != R.piece || P.length <= 0.0f) { continue; }
+			const double Ya = FMath::DegreesToRadians(double(P.yaw_deg));
+			const FVector2D S(P.x, P.y), E = S + FVector2D(FMath::Cos(Ya), FMath::Sin(Ya)) * P.length;
+			Segs.Add({ Wb::ToUE(S.X, S.Y, P.z0) + FVector(0, 0, Lift), Wb::ToUE(E.X, E.Y, P.z1) + FVector(0, 0, Lift) });
+		}
+	}
+	// where two segment ends meet (and only two): a mitre; elsewhere a square end
+	auto KeyOf = [](const FVector& P) { return (int64(FMath::RoundToInt64(P.X / 10.0)) << 32) ^ int64(FMath::RoundToInt64(P.Y / 10.0) & 0xffffffff); };
+	TMap<int64, TArray<int32, TInlineAllocator<4>>> Ends;     // end id: segment * 2 + (0 at A, 1 at B)
+	for (int32 i = 0; i < Segs.Num(); ++i) { Ends.FindOrAdd(KeyOf(Segs[i].A)).Add(i * 2); Ends.FindOrAdd(KeyOf(Segs[i].B)).Add(i * 2 + 1); }
+	auto Dir2 = [](const FVector& P0, const FVector& P1) { return FVector2D(P1.X - P0.X, P1.Y - P0.Y).GetSafeNormal(); };
+	// the cross direction at an end, pointing to the segment's left (A to B), scaled so the ribbon keeps its width
+	auto Cross = [&](int32 i, bool bAtB) -> FVector2D
+	{
+		const FSeg& S = Segs[i];
+		const FVector2D D = Dir2(S.A, S.B);
+		const FVector2D Left(-D.Y, D.X);
+		const TArray<int32, TInlineAllocator<4>>& Here = Ends.FindChecked(KeyOf(bAtB ? S.B : S.A));
+		if (Here.Num() != 2) { return Left; }
+		const int32 Other = Here[0] == i * 2 + (bAtB ? 1 : 0) ? Here[1] : Here[0];
+		const FSeg& O = Segs[Other / 2];
+		const FVector E = bAtB ? S.B : S.A;
+		const FVector2D Away = Dir2(E, (Other & 1) ? O.A : O.B);     // the other segment, leaving this point
+		const FVector2D In = bAtB ? D : -D;                           // this segment, arriving at this point
+		const FVector2D Tan = (In + Away).GetSafeNormal();
+		if (Tan.IsNearlyZero() || FVector2D::DotProduct(In, Away) < -0.2) { return Left; }     // a sharp turn back: square
+		FVector2D Cx(-Tan.Y, Tan.X);
+		const double Dot = FVector2D::DotProduct(Cx, Left);
+		if (Dot < 0.0) { Cx = -Cx; }
+		return Cx / FMath::Max(0.6, FMath::Abs(Dot));
+	};
+	TArray<FVector> V; TArray<int32> I; TArray<FVector> N; TArray<FVector2D> Uv; TArray<FLinearColor> Col;
+	// rows across the ribbon, from its left edge to its right: where each lies (of the half width) and its strength (R)
+	struct FRow { double At; float R; };
+	TArray<FRow> Rows;
+	if (BandTint) { Rows = { { 1.0, 0.0f }, { Inner, 1.0f }, { -Inner, 1.0f }, { -1.0, 0.0f } }; }
+	else { Rows = { { 1.0, 1.0f }, { -1.0, 1.0f } }; }
+	V.Reserve(Segs.Num() * Rows.Num() * 2 * NumLayers);
+	for (int32 l = 0; l < NumLayers; ++l)
+	{
+		// the ghost's fallback: the outer layer full width, each inner one narrower (a soft edge from faint layers)
+		const double Half = W0 * Wb::CmPerM * 0.5 * (1.0 - 0.55 * double(l) / FMath::Max(1, NumLayers));
+		const FVector Up(0, 0, 0.4 * l);     // no fighting between the layers
+		for (int32 i = 0; i < Segs.Num(); ++i)
+		{
+			const FVector2D Ca = Cross(i, false) * Half, Cb = Cross(i, true) * Half;
+			const int32 B0 = V.Num();
+			for (const FRow& Rw : Rows)
 			{
-				if (P.piece != R.piece) { continue; }
-				const double Ya = FMath::DegreesToRadians(double(P.yaw_deg));
-				const FVector2D S(P.x, P.y), Mm = S + FVector2D(FMath::Cos(Ya), FMath::Sin(Ya)) * P.length * 0.5;
-				const FVector At = Wb::ToUE(Mm.X, Mm.Y, (P.z0 + P.z1) * 0.5) + FVector(0, 0, Lift);
-				Xf.Add(FTransform(FRotator(-P.pitch_deg, Wb::YawFromMapDeg(P.yaw_deg), 0.0), At, FVector(P.length * Wb::TileUU / 100.0 + 0.3, 1.0, 1.0)));
+				V.Add(Segs[i].A + FVector(Ca.X, Ca.Y, 0) * Rw.At + Up); Col.Add(FLinearColor(Rw.R, Rw.R, Rw.R, 1.0f));
+				V.Add(Segs[i].B + FVector(Cb.X, Cb.Y, 0) * Rw.At + Up); Col.Add(FLinearColor(Rw.R, Rw.R, Rw.R, 1.0f));
+			}
+			for (int32 r = 0; r + 1 < Rows.Num(); ++r)
+			{
+				const int32 A0 = B0 + r * 2, A1 = A0 + 1, C0 = A0 + 2, C1 = A0 + 3;
+				// both windings: seen from above whatever the segment's direction
+				I.Append({ A0, A1, C0, C0, A1, C1, A0, C0, A1, C0, C1, A1 });
 			}
 		}
 	}
-	SetAll(Band, Xf);
+	N.Init(FVector::UpVector, V.Num());
+	Uv.Init(FVector2D::ZeroVector, V.Num());
+	BandMesh->CreateMeshSection_LinearColor(0, V, I, N, Uv, Col, TArray<FProcMeshTangent>(), false);
+	if (BandTint || BandMid) { BandMesh->SetMaterial(0, BandTint ? BandTint.Get() : BandMid.Get()); }
 }
 
 void AWbSignals::DrawWrecks(float Dt)

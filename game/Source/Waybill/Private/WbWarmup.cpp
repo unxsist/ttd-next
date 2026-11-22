@@ -328,8 +328,10 @@ bool AWbWarmup::TickWarm(float Dt)
 				P->SetupAttachment(RootComponent);
 				P->RegisterComponent();
 				const FWbAssets& A = Game->Assets();
-				UMaterialInterface* Mats[] = { A.LandMaterial(), A.WaterMaterial(), A.LitMaterial(), GhostMid.Get() };
-				for (int32 i = 0; i < 4; ++i)
+				// fix-2a: and the reserved path's band (M_WbBand), first drawn when a train is selected
+				UMaterialInterface* Band = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Wb/M_WbBand.M_WbBand"), nullptr, LOAD_NoWarn | LOAD_Quiet);
+				UMaterialInterface* Mats[] = { A.LandMaterial(), A.WaterMaterial(), A.LitMaterial(), GhostMid.Get(), Band };
+				for (int32 i = 0; i < 5; ++i)
 				{
 					const FVector O = Wb::ToUE(Best.X - 4.0 + i * 2.0, Best.Y + 6.0, Game->GetLand()->SurfaceLevel(Best.X, Best.Y) + 0.2);
 					TArray<FVector> V = { O, O + FVector(Wb::TileUU, 0, 0), O + FVector(Wb::TileUU, -Wb::TileUU, 0), O + FVector(0, -Wb::TileUU, 0) };

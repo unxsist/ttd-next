@@ -586,7 +586,7 @@ void FWbTools::UpdateHint()
 		FString Why = UTF8_TO_TCHAR(Preview.text.c_str());
 		Why.RemoveFromEnd(TEXT("."));
 		Hint = Preview.key == "track_would_move" ? FString(TEXT("Track already here keeps the land from moving: the new piece gets a foundation."))
-			: Why + TEXT(": a foundation is built there instead.");
+			: Why + (Tool == EWbTool::Bridge ? TEXT(": the bridge end stands on a foundation.") : TEXT(": a foundation is built there instead."));
 		return;
 	}
 	// land adjusts: say what happens to the land

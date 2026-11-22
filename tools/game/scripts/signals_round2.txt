@@ -1,0 +1,172 @@
+# signals-game round 2 (one game-slot turn): the "no signals" hint; lamps red and green side by side at 12, 24, 40 and
+# 70 tiles beside a train; a row along a line; the puff when a signal is placed; the handbook in Dutch, every page; the
+# track page's picture again; a train held at a red signal with its reason (the demo railway); the demo's busiest
+# corner at 30, 40 and 70 tiles; F8 with the signal tool in hand and with the handbook open.
+#   tools/game/run.sh r2 tools/game/scripts/signals_round2.txt --res 3440x1440
+world towns 0
+world rivers 0
+seed 1
+play
+speed 0
+# ---- the one hint: two trains on track and no signal anywhere
+cmd track 36 31 0 63 31
+cmd train 40 31 0
+cmd train 59 31 0 rev
+speed 1
+waitsec 2
+speed 0
+cam 50 31.5 -30 26
+wait 8
+expect cards_min 1
+jshot r00_nosignal_hint
+
+# ---- lamps: pairs red and green on row 33, a row of path signals and a train on row 35
+seed 1
+speed 0
+cmd track 36 33 0 63 33
+cmd track 36 35 0 63 35
+fakesig 44 33 0 4 fwd red
+fakesig 45 33 0 4 fwd green
+fakesig 48 33 0 0 fwd red
+fakesig 49 33 0 0 fwd green
+fakesig 52 33 0 5 fwd red
+fakesig 53 33 0 5 fwd green
+cmd signals 37 35 63 35 0 1 4 3
+cmd train 41 35 0
+expect signals_min 6
+speed 1
+cam 48.5 33.5 -30 12
+waitsec 1.5
+jshot r10_lamps_12
+cam 48.5 33.5 -30 24
+waitsec 1
+jshot r11_lamps_24
+cam 48.5 33.5 -30 40
+waitsec 1
+jshot r12_lamps_40
+cam 48.5 33.5 -30 70
+waitsec 1
+jshot r13_lamps_70
+hud off
+cam 48.5 33.5 -30 40
+waitsec 0.5
+jshot r14_lamps_40_clean
+hud on
+fakesig clear
+
+# ---- the puff when a signal is placed
+cmd track 36 29 0 63 29
+cam 50.5 29.5 -30 12
+waitsec 0.5
+tool signal
+sigkind 4
+xmouse tile:50.5,29.3
+wait 4
+xclick
+expect exec_ok
+jshot r20_puff_0
+waitsec 0.08
+jshot r21_puff_1
+waitsec 0.12
+jshot r22_puff_2
+waitsec 0.2
+jshot r23_puff_3
+# F8 with the signal tool in hand: a note is saved, the game goes on
+xkey F8
+waitsec 1
+xtype note_with_the_signal_tool
+xkey Enter
+waitsec 2
+expect tool signal
+jshot r24_after_f8_tool
+tool none
+
+# ---- the handbook in Dutch, every page
+lang nl
+cam 50 32 -30 30
+handbook contents
+jshot r30_nl_contents
+handbook track
+jshot r31_nl_track
+handbook land
+jshot r32_nl_land
+handbook stations
+jshot r33_nl_stations
+handbook trains
+jshot r34_nl_trains
+handbook signals
+jshot r35_nl_signals
+handbook which
+jshot r36_nl_which
+handbook path
+jshot r37_nl_path
+handbook oneway
+jshot r38_nl_oneway
+handbook block
+jshot r39_nl_block
+handbook entry
+jshot r40_nl_entry
+handbook exit
+jshot r41_nl_exit
+handbook combo
+jshot r42_nl_combo
+handbook crashes
+jshot r43_nl_crashes
+handbook stuck
+jshot r44_nl_stuck
+tool signal
+xmouse tile:50.5,33.3
+wait 4
+jshot r45_nl_tool
+tool none
+# F8 with the handbook open
+handbook which
+xkey F8
+waitsec 1
+xtype note_with_the_handbook_open
+xkey Enter
+waitsec 2
+expect handbook which
+jshot r46_after_f8_book
+handbook off
+lang en
+
+# ---- the track page's picture again: a drag in progress on flat land, its ghost
+seed 1
+speed 0
+tool track
+xmouse tile:42.5,31.5
+xpress
+xmouse tile:47.5,31.5
+wait 3
+xmouse tile:55.5,31.5
+wait 10
+hud off
+cam 49 31.5 -30 16
+wait 20
+jshot hb_track
+hud on
+xkey Escape
+tool none
+
+# ---- the demo railway: a train held at a red signal with its reason; the busiest corner at 30, 40, 70 tiles
+load demo.wbsave
+speed 1
+cam 79 53 -60 30
+waitsec 2
+jshot r50_demo_30
+cam 79 53 -60 40
+waitsec 1
+jshot r51_demo_40
+cam 79 53 -60 70
+waitsec 1
+jshot r52_demo_70
+until anywait 0 60
+open waiting
+xmouse ui:train_follow
+xclick
+cam 79 53 -60 14
+waitsec 1.5
+speed 0
+jshot r53_train_waits
+quit

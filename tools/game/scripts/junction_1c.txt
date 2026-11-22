@@ -1,0 +1,71 @@
+# Step 1c's third layout (the notes of step 1c-signals section 7): a double-track junction with four trains, signalled
+# only by the helper (the junction, three termini with a crossover each, the double lines), ten game minutes with no
+# crash and no deadlock. Seed 1, sites checked headless (signals-game, 2026-11-22: 12 stops a train, no hint).
+#   tools/game/run.sh junction1c tools/game/scripts/junction_1c.txt --res 3440x1440 [--packaged]
+world towns 0
+world rivers 0
+seed 1
+play
+speed 0
+cmd track 34 33 0 75 33
+cmd track 34 34 0 75 34
+cmd track 54 33 1 54 24
+cmd track 55 34 2 55 34
+cmd track 55 33 1 55 24
+cmd track 54 33 2 54 33
+cmd track 54 34 3 54 34
+cmd track 55 33 3 55 33
+cmd station 30 33 33 34 0
+cmd station 76 33 79 34 0
+cmd station 54 20 55 23 1
+cmd track 35 34 2 35 34
+cmd track 35 33 5 35 33
+cmd track 74 33 5 74 33
+cmd track 74 34 2 74 34
+cmd track 54 25 3 54 25
+cmd track 55 25 4 55 25
+expect stations 3
+# the helper only: the junction, the branch's terminus, the two others, the double lines
+cmd suggest 54 33
+expect exec_ok
+cmd suggest 54 29
+cmd suggest 31 33
+cmd suggest 77 33
+cmd suggest 45 33
+cmd suggest 65 33
+expect signals_min 20
+cmd train 31 33 0
+cmd train 31 34 0
+cmd train 78 33 0 rev
+cmd train 78 34 0 rev
+expect trains 4
+cmd order 1 station 2
+cmd order 1 station 1
+cmd order 2 station 3
+cmd order 2 station 1
+cmd order 3 station 3
+cmd order 3 station 2
+cmd order 4 station 1
+cmd order 4 station 2
+cam 54.5 30 -30 30
+speed 4
+waitsec 37.5
+jshot j1_junction_t1
+waitsec 37.5
+jshot j1_junction_t2
+speed 1
+cam 54.5 32 -30 16
+waitsec 1.5
+jshot j1_junction_close
+speed 4
+waitsec 36
+jshot j1_junction_t3
+waitsec 37.5
+jshot j1_junction_t4
+expect crashes 0
+expect deadlocks 0
+expect stops_min 1 6
+expect stops_min 2 6
+expect stops_min 3 6
+expect stops_min 4 6
+quit

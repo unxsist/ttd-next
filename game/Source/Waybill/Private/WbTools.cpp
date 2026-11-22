@@ -130,7 +130,10 @@ bool FWbTools::CommandNow(wbg::Cmd& C, TArray<wbg::PieceRef>& ExtraRed) const
 	{
 		const bool bRem = bRemove || (bDragging ? bCtrlDrag : Game->bCtrlHeld);
 		C.kind = bRem ? wbg::CmdKind::RemoveTrack : wbg::CmdKind::BuildTrack;
-		if (bDragging)
+		// playtest (2026-11-22): a removing click (Ctrl+click, or a click with Remove) is a drag that never left its tile;
+		// it took the piece from the drag's rule and missed the piece under the pointer ("There is no track to remove
+		// here." on a tile with track). Removing on the pressed tile picks the nearest piece, as hovering does.
+		if (bDragging && !(bRem && Tx == DragStart.X && Ty == DragStart.Y))
 		{
 			C.x = DragStart.X; C.y = DragStart.Y; C.x1 = Tx; C.y1 = Ty;
 			C.piece = Core.drag_piece(DragStart.X, DragStart.Y, DragFx, DragFy, Tx, Ty);

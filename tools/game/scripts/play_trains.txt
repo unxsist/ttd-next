@@ -17,6 +17,31 @@ xdrag tile:58.5,31.5 tile:60.5,31.5 20
 expect stations 2
 tool track
 xdrag tile:44.5,31.5 tile:57.5,31.5 30
+tool track
+# a single track tile removed by Ctrl+click and by a click with Remove, each put back by undo
+xmouse tile:52.5,31.5
+wait 3
+xpress ctrl
+wait 3
+xrelease
+wait 3
+expect exec_ok
+expect nopiece 52 31 0
+undo
+wait 3
+expect anypiece 52 31
+remove on
+xmouse tile:53.4,31.6
+wait 3
+xclick
+wait 3
+expect exec_ok
+expect nopiece 53 31 0
+undo
+remove off
+wait 3
+tool none
+
 tool depot
 xmouse tile:46.5,32.3
 wait 3

@@ -317,6 +317,7 @@ bool FWbScript::Run(const FString& Raw)
 		// 4 NW 5 NE; axis 0 W-E, 1 S-N; exit 0 W 1 E 2 S 3 N)
 		else if (Arg == TEXT("track") && A.Num() > 6) { X.kind = wbg::CmdKind::BuildTrack; X.x = FCString::Atoi(*A[2]); X.y = FCString::Atoi(*A[3]); X.piece = uint8(FCString::Atoi(*A[4])); X.x1 = FCString::Atoi(*A[5]); X.y1 = FCString::Atoi(*A[6]); X.id = 0; }
 		else if (Arg == TEXT("station") && A.Num() > 6) { X.kind = wbg::CmdKind::BuildStation; X.x = FCString::Atoi(*A[2]); X.y = FCString::Atoi(*A[3]); X.x1 = FCString::Atoi(*A[4]); X.y1 = FCString::Atoi(*A[5]); X.dir = uint8(FCString::Atoi(*A[6])); X.id = 0; }
+		else if (Arg == TEXT("train") && A.Num() > 4) { X.kind = wbg::CmdKind::PlaceTrain; X.x = FCString::Atoi(*A[2]); X.y = FCString::Atoi(*A[3]); X.piece = uint8(FCString::Atoi(*A[4])); X.reverse = A.Num() > 5 && A[5] == TEXT("rev"); X.id = 0; }
 		else if (Arg == TEXT("depot") && A.Num() > 4) { X.kind = wbg::CmdKind::BuildDepot; X.x = FCString::Atoi(*A[2]); X.y = FCString::Atoi(*A[3]); X.dir = uint8(FCString::Atoi(*A[4])); X.id = 0; }
 		// 1c: cmd signal X Y PIECE DIR KIND (DIR 0 along, 1 against, 2 both) | cmd signals X Y X1 Y1 PIECE DIR KIND EVERY | cmd suggest X Y
 		else if (Arg == TEXT("signal") && A.Num() > 7) { X.kind = wbg::CmdKind::BuildSignal; X.x = X.x1 = FCString::Atoi(*A[2]); X.y = X.y1 = FCString::Atoi(*A[3]); X.piece = uint8(FCString::Atoi(*A[4])); X.dir = uint8(FCString::Atoi(*A[5])); X.sig_kind = uint8(FCString::Atoi(*A[6])); X.id = 0; }

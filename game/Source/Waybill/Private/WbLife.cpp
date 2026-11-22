@@ -315,7 +315,7 @@ bool AWbLife::Steam(float Dt, const TMap<uint32, FTransform>& Chimneys, const TM
 				for (int32 k = 0; k < BeatPuffs + (St > 0.3f ? 1 : 0); ++k)
 				{
 					// the chimney's frame turns with the body; up is world up as the body barely pitches
-					Puff(0, C.Value, Jit(Spread) + FVector(0, 0, Rng.FRandRange(0.0f, Spread)), FVector(Rng.FRandRange(-40.f, 40.f), Rng.FRandRange(-40.f, 40.f), Up * Rng.FRandRange(0.85f, 1.15f)),
+					Puff(0, C.Value, Jit(Spread) + FVector(0, 0, Rng.FRandRange(0.0f, Spread)), FVector(Rng.FRandRange(-90.f, 90.f), Rng.FRandRange(-90.f, 90.f), Up * Rng.FRandRange(0.8f, 1.2f)),
 						Fwd * Speed * Inherit, BeatSize * K, BeatGrow, BeatLife * (0.8f + 0.4f * K - 0.2f), BeatAlpha * FMath::Min(K, 1.25f), BeatDrag, 1.0f, BeatBuoy, BeatKz, BeatFade);
 				}
 			}

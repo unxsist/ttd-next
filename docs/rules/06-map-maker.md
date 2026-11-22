@@ -19,3 +19,15 @@ map on every machine.
    elsewhere about one tile in twelve has a lone tree or two. Up to four trees a tile. No trees on water; conifers on
    higher land, the three broadleaf kinds mixed below. Nothing before this step changed: the same seed gives the same
    land and water as in 1a.
+
+## The world passes (night of 2026-11-22)
+
+With the map options on, two passes run after the trees, each with its own generator seeded from the map seed (the
+map maker's own generator is never drawn from again, so its last state, which is saved, is the same):
+
+7. **Rivers and rocks** (option `rivers`): `docs/rules/10-rivers-and-rocks.md`. Rivers lower the land along their
+   course a little; nothing else moves.
+8. **Towns** (option `towns`): `docs/rules/11-towns-and-roads.md`. Towns take tiles as they are.
+
+With both options off neither pass runs and the save holds no world block: every seed gives exactly the map and the
+state hash it gave before (pinned by `world_options_off_give_todays_maps` in `core/tests/test_world.cpp`).

@@ -159,4 +159,88 @@ TunnelView tunnel_view(const Sim& sim, const Tunnel& t);
 enum class Fold : uint8_t { SW_NE, SE_NW };
 Fold land_fold(const Sim& sim, TileXY tile);
 
+// ---- world (night of 2026-11-22): rivers, rocks, roads, houses, towns ----
+
+// Corner order everywhere below: SW, SE, NW, NE (as wb::Corner).
+
+// A river tile. `ground` is the land at the four corners (the river bed's banks meet the land there); `surface` is the
+// water surface at the four corners (kRiverSurfaceDrop below the ground: flat tiles hold still water, a rapid's
+// surface slopes with it). `links` are the edges the water continues through: out, every in, and at a mouth the edge
+// into the lake, sea or off the map. Draw the bank on the other edges.
+constexpr float kRiverSurfaceDrop = 0.08f;  // levels (0.4 m) below the land at the corners
+struct RiverView {
+  TileXY tile;
+  bool valid = false;       // false: not a river tile
+  float ground[4] = {0, 0, 0, 0};
+  float surface[4] = {0, 0, 0, 0};
+  Edge out = Edge::E;
+  uint8_t in_mask = 0;      // bit (1 << Edge)
+  uint8_t links = 0;        // bit (1 << Edge): in_mask | out
+  bool rapid = false;       // white water: the tile slopes down towards `out`
+  bool spring = false, mouth = false;
+  float flow_yaw_deg = 0;   // the way the water flows (towards `out`)
+};
+RiverView river_view(const Sim& sim, TileXY tile);
+
+// A road tile (or the road of a level crossing). The strip runs from the tile's middle to the middle of each linked
+// edge, on the land (ground at the corners; a road lies only on flat tiles and plain slopes along it). `links` are the
+// sides with road; a link whose neighbour has no road towards this tile is a dead end (`dead_ends`).
+struct RoadView {
+  TileXY tile;
+  bool valid = false;
+  uint8_t links = 0;        // bit (1 << Edge)
+  uint8_t dead_ends = 0;    // bit (1 << Edge): linked, but the road stops at the edge (round it off)
+  float ground[4] = {0, 0, 0, 0};
+  float z_mid = 0;          // the road's height at the tile's middle
+  bool crossing = false;    // a level crossing: draw rd_crossing (rail along `rail`), track from track_parts as usual
+  Piece rail = Piece::WE;
+  float crossing_yaw_deg = 0;  // the rail's yaw (rd_crossing's +X)
+  bool town = false;        // a town street (MI_RoadTown); else a lane or country road (MI_Road)
+  uint32_t town_id = 0;
+  uint8_t variant = 0;      // stable per tile: street furniture by hash
+  // Added after the first publication: the road ends in this tile (one link only): stop the strip at the tile's
+  // middle and round it off there (the end of a lane or a side street).
+  bool road_end = false;
+};
+RoadView road_view(const Sim& sim, TileXY tile);
+
+// A house: the model's pivot at the tile's centre on the ground, its front towards the road (`facing`): yaw turns the
+// model's +X (its front) to face that edge.
+struct HouseView {
+  TileXY tile;
+  bool valid = false;
+  HouseKind kind = HouseKind::Cottage;
+  Edge facing = Edge::E;
+  float yaw_deg = 0;
+  float x = 0, y = 0, z = 0;  // the tile's centre on the ground (z: the tile's level; houses stand on flat tiles)
+  uint32_t town = 0;
+  uint8_t variant = 0;
+  uint8_t zone = 0;           // 0 the centre .. 3 the edge
+};
+HouseView house_view(const Sim& sim, TileXY tile);
+
+// Rocks on a tile: count 1..3 (0: none) and a stable turn and scale from the tile.
+struct RockView {
+  TileXY tile;
+  int count = 0;
+  float x = 0, y = 0, z = 0;  // the tile's centre on the ground (the mean of its corners)
+  float yaw_deg = 0;
+  float scale = 1;            // 0.8 .. 1.2
+  uint8_t variant = 0;        // picks sc_rock_a..d
+};
+RockView rock_view(const Sim& sim, TileXY tile);
+
+// A town and where its name label goes: over its centre, at the ground there (lift it by the label's own offset).
+struct TownView {
+  uint32_t id = 0;
+  std::string name;
+  TownSize size = TownSize::Hamlet;
+  TileXY centre;
+  TileXY lo, hi;              // bounding box (inclusive)
+  uint32_t houses = 0;
+  float label_x = 0, label_y = 0, label_z = 0;
+};
+TownView town_view(const Sim& sim, uint32_t id);
+std::vector<TownView> town_views(const Sim& sim);
+
 }  // namespace wb::present

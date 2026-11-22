@@ -1,7 +1,7 @@
 {
  "id": "depot_shed",
  "glb": "tiles/depot_shed.glb",
- "tris": 5382,
+ "tris": 4966,
  "bounds_m": {
   "min": [
    -7.9,
@@ -29,12 +29,11 @@
   "st_paint_cream",
   "st_ridge",
   "st_rooflight",
-  "dp_door",
   "dp_ash",
   "st_paint_green",
   "vh_coal",
   "st_lamp_glass"
  ],
  "axes": "Blender: metres, +X along, +Y left, +Z up",
- "origin": "the tile's centre on the floor (formation); doors to +X"
+ "origin": "the tile's centre on the floor (formation); doors to +X; the doors are depot_door_l/_r"
 }

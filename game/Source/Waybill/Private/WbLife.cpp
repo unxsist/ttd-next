@@ -190,6 +190,11 @@ bool AWbLife::Steam(float Dt, const TMap<uint32, FTransform>& Chimneys, const TM
 	const int32 PerChuff = FMath::Clamp(int32(T.F(TEXT("steam.per_chuff"), 2.0f)), 1, 6);
 	const float Spread = T.F(TEXT("steam.spread_cm"), 8.0f), Tone = T.F(TEXT("steam.tone"), 1.0f), Round = T.F(TEXT("steam.round"), 0.0f);
 	const FVector Wind = WindVelocity(T.F(TEXT("steam.wind"), 1.0f)) * (1.0f + Gust * 0.45f * FMath::Sin(Clock * 0.71) * FMath::Sin(Clock * 0.23 + 1.0));
+	// art-rail: a standing engine's steam rises as a column (steam.column_s seconds of strong lift and little wind, then
+	// it bends over downwind and spreads), instead of lying as a haze; 0 turns it off
+	const float ColS = T.F(TEXT("steam.column_s"), 0.0f), ColRise = T.F(TEXT("steam.column_rise_cm"), 360.0f);
+	const float ColBuoy = T.F(TEXT("steam.column_buoy_cms"), 260.0f), ColWind = T.F(TEXT("steam.column_wind"), 0.12f);
+	const float ColSize = T.F(TEXT("steam.column_size"), 0.5f), ColHz = T.F(TEXT("steam.column_hz"), 6.0f), ColGrow = T.F(TEXT("steam.column_grow"), 0.45f);
 	auto Spawn = [&](const FTransform& C, float Speed, float Vigour, bool bChuff)
 	{
 		if (Puffs.Num() >= MaxPuffs) { return; }
@@ -207,6 +212,16 @@ bool AWbLife::Steam(float Dt, const TMap<uint32, FTransform>& Chimneys, const TM
 		F.Spin = Rng.FRandRange(0.0f, 2.0f * PI);
 		F.SpinRate = Rng.FRandRange(-0.35f, 0.35f);
 		F.Frame = Rng.RandRange(0, 3);
+		F.Col = 0.0f;
+		if (!bChuff && ColS > 0.0f)
+		{
+			F.P = C.GetLocation() + FVector(Rng.FRandRange(-Spread, Spread) * 0.5f, Rng.FRandRange(-Spread, Spread) * 0.5f, 0.0f);
+			F.V = FVector(Rng.FRandRange(-10.f, 10.f), Rng.FRandRange(-10.f, 10.f), ColRise * Rng.FRandRange(0.85f, 1.15f));
+			F.Life = Life * Rng.FRandRange(0.85f, 1.15f);
+			F.Size = Size * ColSize * Rng.FRandRange(0.85f, 1.15f);
+			F.Col = ColS * Rng.FRandRange(0.8f, 1.2f);
+			F.Grow = Grow * ColGrow * Rng.FRandRange(0.85f, 1.15f);      // narrow while it rises, a soft head at the top
+		}
 		Puffs.Add(F);
 	};
 	// hero: the puffs go to the engines in and near the view (far off, unseen, an engine makes none: with 20 trains the
@@ -230,7 +245,7 @@ bool AWbLife::Steam(float Dt, const TMap<uint32, FTransform>& Chimneys, const TM
 		}
 		else
 		{
-			E.Idle += Dt * IdleHz;
+			E.Idle += Dt * (ColS > 0.0f ? ColHz : IdleHz);
 			while (E.Idle >= 1.0f) { E.Idle -= 1.0f; Spawn(C.Value, 0.0f, 0.0f, false); }
 		}
 	}
@@ -241,9 +256,12 @@ bool AWbLife::Steam(float Dt, const TMap<uint32, FTransform>& Chimneys, const TM
 		FPuff& F = Puffs[i];
 		F.Age += Dt;
 		if (F.Age >= F.Life) { Puffs.RemoveAtSwap(i, 1, EAllowShrinking::No); continue; }
-		F.V.X += (Wind.X - F.V.X) * Kh;
-		F.V.Y += (Wind.Y - F.V.Y) * Kh;
-		F.V.Z += (Buoy - F.V.Z) * Kz;
+		// a column puff: little wind and a strong lift while young, easing into the plain drift
+		const float Cu = F.Col > 0.0f ? FMath::Clamp(F.Age / F.Col, 0.0f, 1.0f) : 1.0f;
+		const float Wk = FMath::Lerp(ColWind, 1.0f, Cu * Cu);
+		F.V.X += (Wind.X - F.V.X) * Kh * Wk;
+		F.V.Y += (Wind.Y - F.V.Y) * Kh * Wk;
+		F.V.Z += (FMath::Lerp(ColBuoy, Buoy, Cu) - F.V.Z) * Kz;
 		F.P += F.V * Dt;
 		F.Spin += F.SpinRate * Dt;
 	}

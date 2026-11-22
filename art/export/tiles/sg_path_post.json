@@ -1,0 +1,28 @@
+{
+ "id": "sg_path_post",
+ "glb": "tiles/sg_path_post.glb",
+ "tris": 1928,
+ "bounds_m": {
+  "min": [
+   -0.475,
+   -3.075,
+   -0.6
+  ],
+  "max": [
+   0.532,
+   -1.96,
+   7.64
+  ]
+ },
+ "slots": [
+  "sg_stone",
+  "sg_iron",
+  "sg_green",
+  "sg_cream",
+  "sg_black",
+  "sg_gilt",
+  "sg_lens"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "post frame: track centre line on the formation, +X the direction of travel governed; post at y = -2.60"
+}

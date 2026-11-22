@@ -1016,7 +1016,40 @@ def wall_with_arch(g, x, y0, y1, z0, z1, ay0, ay1, spring, rise, sx, slot="st_br
     return head
 
 
-def depot():
+DOOR_HINGE_X, DOOR_HINGE_Y = 6.12, 2.0      # art-rail: the doors' hinges (x1 + 0.12, +-2.0); depot_door_l at +Y, _r at -Y
+
+
+def door_leaf(s, rng):
+    """One planked door leaf in its own frame (art-rail, day 2026-11-22): origin on the hinge, local x along the leaf,
+    the cream face (inside when shut) on the side ci of local y."""
+    ci = -1.0 if s > 0 else 1.0
+    lf = C.Geo()
+    for k in range(10):
+        lf.box((0.1 + k * 0.193, 0.0, 2.15), (0.181, 0.07, 4.3), "dp_door", col=tone(rng, 0.9, 1.05), bottom=False)
+    lf.box((0.97, ci * 0.04, 2.15), (1.86, 0.012, 4.15), "st_paint_cream")
+    for zz in (0.5, 2.15, 3.8):
+        lf.box((0.97, -ci * 0.06, zz), (1.86, 0.04, 0.14), "dp_door", col=(0.8, 0.8, 0.8))
+    for (za, zb_) in ((0.5, 2.15), (2.15, 3.8)):
+        bar(lf, (0.12, -ci * 0.06, za), (1.82, -ci * 0.06, zb_), 0.04, 0.12, "dp_door", col=(0.8, 0.8, 0.8))
+    for zz in (0.8, 3.5):
+        lf.box((0.5, -ci * 0.085, zz), (1.0, 0.02, 0.06), "st_iron")
+    lf.box((0.0, 0.0, 2.15), (0.08, 0.08, 4.3), "st_iron")
+    return lf
+
+
+def depot_door(s):
+    """depot_door_l (s +1) or _r (s -1): the leaf SHUT across the doorway, its origin on its hinge. The game turns it
+    about Z to open it: +135 degrees in Blender for _l (Unreal yaw -135), -135 for _r (Unreal yaw +135)."""
+    rng = np.random.default_rng(31 + (s > 0))
+    lf = door_leaf(s, rng)
+    d = np.array([0.0, -s, 0.0])
+    yv = np.array([1.0, 0.0, 0.0]) if s > 0 else np.array([-1.0, 0.0, 0.0])
+    g = C.Geo()
+    g.extend(lf, xf=lambda q: q[0] * d + q[1] * yv + np.array([0, 0, q[2]]))
+    return g
+
+
+def depot(doors=True):
     """An engine shed of one road, about 1900: x -7..7, y -4..4, doors at +X; brick with pilasters and arched
     windows, a slate roof with roof lights and a smoke vent, open planked doors, rails and a pit inside; a water crane,
     a coal stage and a lamp in the yard; a cinder yard over the tile."""
@@ -1157,7 +1190,10 @@ def depot():
     # the doors: two planked leaves standing open at 45 degrees to the front wall, planked and braced outside (red),
     # painted cream inside (the side that now faces the line), with strap hinges
     c45 = math.sqrt(0.5)
-    for s in (-1, 1):
+    if not doors:                    # keep the random sequence of the rest of the shed as it was
+        for _ in range(20):
+            tone(rng, 0.9, 1.05)
+    for s in ((-1, 1) if doors else ()):
         hinge = np.array([x1 + 0.12, s * 2.0, 0.0])
         d = np.array([c45, s * c45, 0.0])
         n_in = np.array([c45, -s * c45, 0.0])            # the face that was inside when shut
@@ -1269,8 +1305,14 @@ def export_all(only=None):
                 continue
             out[name] = C.export_asset(build(name).to_object(name), name, meta)
     if not only or "depot_shed".startswith(only):
-        out["depot_shed"] = C.export_asset(depot().to_object("depot_shed"), "depot_shed",
-                                           {"origin": "the tile's centre on the floor (formation); doors to +X"})
+        # art-rail (day 2026-11-22): the shed without its doors; the doors are their own meshes the game swings open
+        out["depot_shed"] = C.export_asset(depot(doors=False).to_object("depot_shed"), "depot_shed",
+                                           {"origin": "the tile's centre on the floor (formation); doors to +X; the doors are depot_door_l/_r"})
+        for side, s in (("l", 1), ("r", -1)):
+            out[f"depot_door_{side}"] = C.export_asset(depot_door(s).to_object(f"depot_door_{side}"), f"depot_door_{side}",
+                                                       {"origin": "on the door's hinge; shut across the doorway",
+                                                        "hinge_in_shed_m": [DOOR_HINGE_X, s * DOOR_HINGE_Y, 0.0],
+                                                        "open": "turn about Z: Blender %+d degrees, Unreal yaw %+d" % (135 * s, -135 * s)})
     return out
 
 
@@ -1433,6 +1475,9 @@ def review(which=("all",)):
 
 if __name__ == "__main__":
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+    for a in argv:
+        if a.startswith("export="):        # a folder of one's own (C:/ttd/export is read by every checkout's import)
+            C.EXPORT = os.path.join(a.split("=", 1)[1], "tiles")
     only = next((a[5:] for a in argv if a.startswith("only=")), None)
     C.clear_scene()
     if not argv or "export" in argv:

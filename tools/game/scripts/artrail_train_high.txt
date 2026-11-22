@@ -1,0 +1,69 @@
+# art-rail: a short look on the High preset beside Top (standing column, running goods train)
+world towns 0
+world rivers 0
+seed 1
+play
+preset 2
+speed 0
+cam 51.5 21 -30 26
+wait 30
+tool station
+xdrag tile:44.5,20.5 tile:47.5,20.5 20
+expect exec_ok
+xdrag tile:56.5,20.5 tile:59.5,20.5 20
+expect exec_ok
+tool track
+xdrag tile:48.5,20.5 tile:55.5,20.5 20
+expect exec_ok
+tool depot
+xmouse tile:50.5,21.3
+wait 4
+xclick
+expect exec_ok
+tool none
+cmd buy 1 0
+cmd buy 1 2
+cmd buy 1 2
+cmd buy 1 2
+cmd order 1 station 1
+cmd order 1 station 2
+cmd buy 1 3
+cmd buy 1 4
+cmd buy 1 1
+cmd buy 1 4
+cmd order 2 station 2
+cmd order 2 station 1
+xmouse 4 720
+cam 50.6 21.2 -60 12
+speed 1
+wait 20
+cmd start 1
+waitsec 1.2
+waitsec 1.2
+waitsec 2.5
+cam 52 20.6 -45 12
+waitsec 1.0
+jshot run_0
+waitsec 0.5
+until status 1 train_standing 90
+cam 46.2 20.7 -45 12
+waitsec 4
+jshot stand_0
+waitsec 1.5
+jshot stand_1
+cam 46.2 20.7 -135 12
+waitsec 1
+jshot stand_turned
+cmd start 2
+cam 50.6 21.2 -60 12
+waitsec 2.0
+waitsec 2.0
+cam 53 20.6 -20 12
+waitsec 3
+jshot run2_0
+waitsec 0.4
+cam 52 20.5 -100 12
+waitsec 1
+cam 51.5 21 -30 40
+waitsec 1
+quit

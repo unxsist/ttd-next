@@ -6,8 +6,8 @@ direction of travel of the trains the signal governs; the post stands on their r
 (`sg_block_arm`, `sg_path_arm`): the origin on the spindle, which is at SPINDLE in the post frame; the blade reaches
 outward (-Y), the spectacle is on the short inner end (+Y). Danger: as exported; clear: the free end up 45 degrees.
 
-Told apart at 40 tiles: block = cream post, red arm; path = dark green lattice post, white arm with a round end;
-entry = a yellow disc and band, exit = a blue board and band, combo = both; one-way = a white arrow vane on top.
+Told apart at 40 tiles: block = cream post, red arm; path = a wide cream lattice post on a dark green foot, white arm with a round end;
+entry = a yellow disc and band, exit = a blue board and band, combo = both; one-way = a red arrow vane (white outline) on top.
 Usage: bl.sh <label> art/blender/tiles/signals.py [export] [review] [export=<folder>]
 """
 import math
@@ -117,15 +117,15 @@ def arm(kind):
     t = 0.022
     if kind == "block":
         hh = lambda y: 0.20 + 0.05 * (-y - 0.15) / 2.0
-        segs = [(-0.15, -1.52, "sg_red", "sg_white"), (-1.52, -1.80, "sg_white", "sg_black"), (-1.80, -2.15, "sg_red", "sg_white")]
+        segs = [(-0.15, -1.52, "sg_red", "sg_red_back"), (-1.52, -1.80, "sg_white", "sg_black"), (-1.80, -2.15, "sg_red", "sg_red_back")]
         blade(g, segs, hh, t, "sg_black")
         # a thin dark border along the front's top and bottom edges
         for s in (1, -1):
             g.box((-t - 0.004, -1.15, s * (hh(-1.15) - 0.018)), (0.008, 2.0, 0.036), "sg_black")
     else:
         hh = lambda y: 0.21 + 0.05 * (-y - 0.15) / 2.1
-        segs = [(-0.15, -1.40, "sg_white", "sg_black"), (-1.40, -1.66, "sg_black", "sg_white"), (-1.66, -1.98, "sg_white", "sg_black"),
-                (-1.98, -2.25, "sg_white", "sg_black")]
+        segs = [(-0.15, -1.40, "sg_white", "sg_white"), (-1.40, -1.66, "sg_black", "sg_black"), (-1.66, -1.98, "sg_white", "sg_white"),
+                (-1.98, -2.25, "sg_white", "sg_white")]
         blade(g, segs, hh, t, "sg_black", round_end=True)
         for s in (1, -1):
             g.box((-t - 0.004, -1.07, s * (hh(-1.07) - 0.018)), (0.008, 1.84, 0.036), "sg_black")
@@ -148,6 +148,7 @@ def arm(kind):
 
 
 C.PALETTE["sg_green_glass"] = ((0.20, 0.70, 0.45), 0.15, 0.0)
+C.PALETTE["sg_red_back"] = ((0.50, 0.09, 0.07), 0.6, 0.0)     # the back of the block arm: a duller red, so a block signal never reads as a path signal from behind
 
 
 # ------------------------------------------------------------------ the posts
@@ -254,8 +255,12 @@ def lattice_post(oneway=False):
     g.box((0, PY, 0.20), (0.62, 0.62, 0.05), "sg_iron")
     hw = lambda z: (w0 + (w1 - w0) * (z - z0) / (z1 - z0)) / 2
     corners = ((-1, -1), (1, -1), (1, 1), (-1, 1))
+    ZW = 1.20                       # above its foot the lattice is painted cream: a wide bright post that reads from far (dark green it vanished into the grass)
+    col = lambda z: "sg_green" if z < ZW else "sg_cream"
     for sx, sy in corners:
-        rod(g, (sx * hw(z0), PY + sy * hw(z0), z0), (sx * hw(z1), PY + sy * hw(z1), z1), 0.032, "sg_green")
+        pm = (sx * hw(ZW), PY + sy * hw(ZW), ZW)
+        rod(g, (sx * hw(z0), PY + sy * hw(z0), z0), pm, 0.032, "sg_green")
+        rod(g, pm, (sx * hw(z1), PY + sy * hw(z1), z1), 0.034, "sg_cream")
     # lattice on the four faces, battens every few panels
     n = 14
     zs = [z0 + (z1 - z0) * k / n for k in range(n + 1)]
@@ -265,15 +270,17 @@ def lattice_post(oneway=False):
             za, zb = zs[k], zs[k + 1]
             pa = np.array([ax * hw(za), PY + ay * hw(za), za]) if k % 2 == 0 else np.array([bx * hw(za), PY + by * hw(za), za])
             pb = np.array([bx * hw(zb), PY + by * hw(zb), zb]) if k % 2 == 0 else np.array([ax * hw(zb), PY + ay * hw(zb), zb])
-            rod(g, pa, pb, 0.014, "sg_green")
+            rod(g, pa, pb, 0.016, col((za + zb) / 2))
             if k % 4 == 0:
-                rod(g, (ax * hw(za), PY + ay * hw(za), za), (bx * hw(za), PY + by * hw(za), za), 0.02, "sg_green")
+                rod(g, (ax * hw(za), PY + ay * hw(za), za), (bx * hw(za), PY + by * hw(za), za), 0.02, col(za))
     # cap plate, a cornice and a gilt finial
-    g.box((0, PY, z1 + 0.03), (0.40, 0.40, 0.06), "sg_green")
-    g.box((0, PY, z1 + 0.10), (0.30, 0.30, 0.08), "sg_green")
+    g.box((0, PY, z1 + 0.03), (0.40, 0.40, 0.06), "sg_black")
+    g.box((0, PY, z1 + 0.10), (0.30, 0.30, 0.08), "sg_black")
+    # a cream panel inside the head of the lattice, so the head reads as one bright block from far
+    g.box((0, PY, (ZW + z1) / 2 + 0.15), (0.22, 0.22, z1 - ZW - 0.3), "sg_cream")
     finial(g, z1 + 0.14, "sg_gilt", tall=True)
     # a solid shaft behind the spindle so the bearing has something to sit on
-    g.box((0, PY, SPINDLE[2]), (0.30, 0.30, 0.5), "sg_green")
+    g.box((0, PY, SPINDLE[2]), (0.30, 0.30, 0.5), "sg_cream")
     lamp(g)
     balance_lever(g, x=-0.27)
     ladder(g, 0.2, 5.0, x=0.42)
@@ -305,10 +312,10 @@ def prism_flat(g, outline, z0, z1, top, side):
 
 def arrow_vane(g, z):
     """One way: a white arrow lying flat over the finial, pointing +X, with a black outline under it."""
-    for dz, grow, slot in ((0.0, 0.05, "sg_black"), (0.045, 0.0, "sg_white")):
-        shaft = [(-0.80 - grow, -0.11 - grow), (0.25, -0.11 - grow), (0.25, 0.11 + grow), (-0.80 - grow, 0.11 + grow)]
-        head = [(0.22, -0.36 - grow), (0.80 + grow * 1.6, 0.0), (0.22, 0.36 + grow)]
-        tail = [(-0.80 - grow, -0.24 - grow), (-0.55 + grow, -0.24 - grow), (-0.55 + grow, 0.24 + grow), (-0.80 - grow, 0.24 + grow)]
+    for dz, grow, slot in ((0.0, 0.07, "sg_white"), (0.045, 0.0, "sg_red")):
+        shaft = [(-0.95 - grow, -0.15 - grow), (0.30, -0.15 - grow), (0.30, 0.15 + grow), (-0.95 - grow, 0.15 + grow)]
+        head = [(0.25, -0.48 - grow), (1.00 + grow * 1.6, 0.0), (0.25, 0.48 + grow)]
+        tail = [(-0.95 - grow, -0.30 - grow), (-0.66 + grow, -0.30 - grow), (-0.66 + grow, 0.30 + grow), (-0.95 - grow, 0.30 + grow)]
         for o in (shaft, head, tail):
             prism_flat(g, [(x, PY + y) for x, y in o], z + dz, z + dz + 0.045, slot, "sg_black")
     rod(g, (0, PY, z - 0.25), (0, PY, z), 0.03, "sg_gilt", n=8)
@@ -322,8 +329,8 @@ def arrow_board(g, z):
     g.box((bx, by, z), (0.80, 0.035, 0.38), "sg_black")
     for s in (1, -1):
         yy = by + s * 0.02
-        face_out(g, [(-0.30, yy, z - 0.05), (0.12, yy, z - 0.05), (0.12, yy, z + 0.05), (-0.30, yy, z + 0.05)], "sg_white", (0, s, 0))
-        face_out(g, [(0.10, yy, z - 0.14), (0.32, yy, z), (0.10, yy, z + 0.14)], "sg_white", (0, s, 0))
+        face_out(g, [(-0.30, yy, z - 0.05), (0.12, yy, z - 0.05), (0.12, yy, z + 0.05), (-0.30, yy, z + 0.05)], "sg_red", (0, s, 0))
+        face_out(g, [(0.10, yy, z - 0.14), (0.32, yy, z), (0.10, yy, z + 0.14)], "sg_red", (0, s, 0))
     g.box((0.0, PY - 0.24, z), (0.1, 0.16, 0.08), "sg_iron")
 
 

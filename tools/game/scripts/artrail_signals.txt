@@ -1,0 +1,38 @@
+# art-rail (day 2026-11-22): the six signal models beside the showcase line, at 12 and 40 tiles, in two yaws.
+# Needs the review hook (tune train.sigtest 1, not merged). Run:
+#   tools/game/run.sh artrail-sig tools/game/scripts/artrail_signals.txt --res 3440x1440 -tune=<file with train.sigtest 1>
+world towns 0
+world rivers 0
+seed 1
+play
+preset 3
+speed 0
+cam 51.5 21 -30 26
+wait 30
+tool station
+xdrag tile:44.5,20.5 tile:47.5,20.5 20
+expect exec_ok
+xdrag tile:56.5,20.5 tile:59.5,20.5 20
+expect exec_ok
+tool track
+xdrag tile:48.5,20.5 tile:55.5,20.5 20
+expect exec_ok
+tool none
+xmouse 4 720
+speed 1
+cam 51.5 20.5 -30 12
+waitsec 3
+jshot sig_12
+cam 51.5 20.5 -120 12
+waitsec 2
+jshot sig_12_turned
+cam 51.5 20.5 -30 40
+waitsec 2
+jshot sig_40
+cam 51.5 20.5 -75 40
+waitsec 2
+jshot sig_40_turned
+cam 50.5 20.3 -30 5
+waitsec 2
+jshot sig_5
+quit

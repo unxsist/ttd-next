@@ -1,0 +1,28 @@
+{
+ "id": "sg_exit_post",
+ "glb": "tiles/sg_exit_post.glb",
+ "tris": 916,
+ "bounds_m": {
+  "min": [
+   -0.4,
+   -3.06,
+   -0.6
+  ],
+  "max": [
+   0.4,
+   -1.99,
+   6.97
+  ]
+ },
+ "slots": [
+  "sg_stone",
+  "sg_black",
+  "sg_cream",
+  "sg_blue",
+  "sg_lens",
+  "sg_iron",
+  "sg_white"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "post frame: track centre line on the formation, +X the direction of travel governed; post at y = -2.60"
+}

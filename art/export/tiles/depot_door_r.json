@@ -1,0 +1,30 @@
+{
+ "id": "depot_door_r",
+ "glb": "tiles/depot_door_r.glb",
+ "tris": 208,
+ "bounds_m": {
+  "min": [
+   -0.046,
+   -0.04,
+   0.0
+  ],
+  "max": [
+   0.095,
+   1.9275,
+   4.3
+  ]
+ },
+ "slots": [
+  "dp_door",
+  "st_paint_cream",
+  "st_iron"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "on the door's hinge; shut across the doorway",
+ "hinge_in_shed_m": [
+  6.12,
+  -2.0,
+  0.0
+ ],
+ "open": "turn about Z: Blender -135 degrees, Unreal yaw +135"
+}

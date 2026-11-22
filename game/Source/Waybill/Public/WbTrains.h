@@ -32,7 +32,7 @@ private:
 	/** The instanced component of a mesh and livery (index mesh * 4 + livery), made when first needed. */
 	UInstancedStaticMeshComponent* Comp(int32 Index);
 	UPROPERTY(Transient) TArray<TObjectPtr<UInstancedStaticMeshComponent>> Kinds;
-	TArray<FTransform> Xf[9 * 4];
+	TArray<FTransform> Xf[11 * 4];
 	TMap<uint32, FVector> Engines;
 	int32 Drawn = 0;
 
@@ -47,4 +47,11 @@ private:
 	// The Niagara steam (/Game/Tiles/Fx/NS_Steam, built by wb.steamfx): one component per engine; puffs when it is missing.
 	UPROPERTY(Transient) TObjectPtr<UNiagaraSystem> SteamSystem;
 	UPROPERTY(Transient) TMap<uint32, TObjectPtr<UNiagaraComponent>> SteamFx;
+
+	// art-rail: depot doors that open for a train (WbTrains.cpp Doors)
+	struct FWbDoor { float Open = 0.0f, Since = 1000.0f, Grow = 0.0f; bool Seen = false; };
+	void Doors(float Dt);
+	UPROPERTY(Transient) TObjectPtr<UInstancedStaticMeshComponent> DoorComp[2];
+	TMap<uint32, FWbDoor> DoorState;
+	TArray<FVector> DoorVeh;     // drawn vehicles this frame: map x, y and yaw (degrees)
 };

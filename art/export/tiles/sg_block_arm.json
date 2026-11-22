@@ -1,0 +1,33 @@
+{
+ "id": "sg_block_arm",
+ "glb": "tiles/sg_block_arm.glb",
+ "tris": 820,
+ "bounds_m": {
+  "min": [
+   -0.07,
+   -2.15,
+   -0.25
+  ],
+  "max": [
+   0.05,
+   0.615,
+   0.4832
+  ]
+ },
+ "slots": [
+  "sg_red",
+  "sg_red_back",
+  "sg_black",
+  "sg_white",
+  "sg_iron",
+  "sg_green_glass"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "the spindle; place at the post's transform + spindle_in_post_frame",
+ "spindle_in_post_frame": [
+  -0.26,
+  -2.6,
+  5.6
+ ],
+ "clear": "free end (-Y) up 45 degrees: Blender rotation -45 about X; Unreal FRotator(0, 0, -45)"
+}

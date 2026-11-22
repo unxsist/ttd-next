@@ -15,6 +15,9 @@ namespace
 	const TCHAR* Roman[] = { TEXT("I"), TEXT("II"), TEXT("III"), TEXT("IV"), TEXT("V"), TEXT("VI") };
 }
 
+// The tree scrolls sideways with the wheel once the ages run wider than the card (one HUD: a file-level value).
+float GWbResearchScroll = 0.0f;
+
 void FWbPanels::Research()
 {
 	const FWbChain& Ch = Game->Chain();
@@ -51,7 +54,9 @@ void FWbPanels::Research()
 		Round(FName(TEXT("research_close")), Cr.R() - 28.0f, Hy + 13.0f, 14.0f, TEXT("close"), false, true, TEXT("Close"), TEXT("Esc"));
 	}
 	// the nodes, joined by lines from the ones before them
-	const float Ox = Cr.X + FMath::Max(56.0f, (Cr.W - TreeW) * 0.5f), Oy = Cr.Y + 64.0f + FMath::Max(0.0f, (Cr.H - 64.0f - 40.0f - TreeH) * 0.5f);
+	const float Room = Cr.W - 2 * 56.0f;
+	GWbResearchScroll = FMath::Clamp(GWbResearchScroll, 0.0f, FMath::Max(0.0f, TreeW - Room));
+	const float Ox = Cr.X + FMath::Max(56.0f, (Cr.W - TreeW) * 0.5f) - GWbResearchScroll, Oy = Cr.Y + 64.0f + FMath::Max(0.0f, (Cr.H - 64.0f - 40.0f - TreeH) * 0.5f);
 	auto NodeRect = [&](const FWbNode& N) { return FWbRect(Ox + N.Cell.X * (NodeW + ColGap), Oy + N.Cell.Y * (NodeH + RowGap), NodeW, NodeH); };
 	D.PushClip(Cr.Inset(2.0f));
 	for (const FWbNode& N : Nodes)

@@ -116,8 +116,8 @@ float FWbPanels::Chip(float X, float Y, float Ht, FName Picture, const FString& 
 
 void FWbPanels::Fact(const FWbRect& R, FName Icon, const FString& Num, const FString& Tip)
 {
-	D.Fill(R, D.L.Well, 5.0f);
-	D.Stroke(R, D.L.Edge, 5.0f);
+	D.Fill(R, D.L.Well, D.L.RadiusWell);
+	D.Stroke(R, D.L.Edge, D.L.RadiusWell);
 	const FWbFont Ft = D.L.Number(16.5f);
 	const float Is = 19.0f, Tw = D.TextW(Num, Ft), X = R.X + (R.W - Is - 7.0f - Tw) * 0.5f;
 	D.Icon(Icon, X, R.Y + (R.H - Is) * 0.5f, Is, D.L.Ink2);
@@ -164,8 +164,8 @@ void FWbPanels::Progress(const FWbRect& R, float T)
 bool FWbPanels::Row(FName Id, const FWbRect& R, bool bSel, const FString& TipName)
 {
 	const EWbLook S = H.Hit(Id, R, bSel, false);
-	if (bSel) { D.Fill(R, D.L.AccentWash, 5.0f); }
-	else if (S == EWbLook::Hover || S == EWbLook::Pressed) { D.Fill(R, S == EWbLook::Pressed ? RowPress() : RowHover(), 5.0f); }
+	if (bSel) { D.Fill(R, D.L.AccentWash, D.L.RadiusWell); }
+	else if (S == EWbLook::Hover || S == EWbLook::Pressed) { D.Fill(R, S == EWbLook::Pressed ? RowPress() : RowHover(), D.L.RadiusWell); }
 	H.Tip(Id, R, TipName, FString());
 	return S == EWbLook::Hover || S == EWbLook::Pressed;
 }
@@ -233,7 +233,7 @@ FName FWbPanels::StateIcon(const wbg::TrainInfo& T, bool& bWarn) const
 	if (T.status == wbg::TrainStatus::NoWay || T.status == wbg::TrainStatus::NoWayDepot || T.lost) { bWarn = true; return TEXT("lost"); }
 	const bool bWaits = !T.stopped && !C.wait_text(T.id).empty();
 	if (T.depot) { return bWaits ? FName(TEXT("waiting")) : FName(TEXT("depot")); }
-	if (T.stopped) { return TEXT("pause"); }
+	if (T.stopped) { return TEXT("stop"); }
 	const FWbTrainCargo Cg = Game->Chain().TrainCargo(T.id);
 	if (Cg.State == EWbCargoState::WaitingFull) { return TEXT("waiting_hourglass"); }
 	if (Cg.State != EWbCargoState::Moving || T.status == wbg::TrainStatus::Standing) { return TEXT("transfer"); }
@@ -272,6 +272,7 @@ void FWbPanels::Route(float X, float Y, float Wd, const wbg::TrainInfo& T, const
 	// the line runs between the first and last names; with two stops the names sit beside the dots (as the mock-up)
 	const float Ly = Y + 22.0f;
 	TArray<float> Dx;
+	float Lo = 0.0f, Hi = 0.0f;     // where the train's marker may stand (between the names, with two stops)
 	if (N == 2)
 	{
 		const float W0 = D.TextW(Name(0), Fn), W1 = D.TextW(Name(1), Fn);
@@ -279,11 +280,13 @@ void FWbPanels::Route(float X, float Y, float Wd, const wbg::TrainInfo& T, const
 		D.TextBox(X + 12.0f, Ly - 9.0f, 18.0f, Name(0), Fn, D.L.Ink);
 		D.TextBox(X + Wd - 12.0f - W1, Ly - 9.0f, 18.0f, Name(1), Fn, D.L.Ink);
 		D.Fill(FWbRect(X + 18.0f + W0, Ly - 0.5f, Wd - 36.0f - W0 - W1, 1.5f), D.L.Ink3, 0.5f);
+		Lo = X + 18.0f + W0 + 24.0f; Hi = X + Wd - 18.0f - W1 - 24.0f;
 	}
 	else
 	{
 		for (int32 i = 0; i < N; ++i) { Dx.Add(X + 4.0f + (Wd - 8.0f) * i / FMath::Max(1, N - 1)); }
 		D.Fill(FWbRect(Dx[0], Ly - 0.5f, Dx.Last() - Dx[0], 1.5f), D.L.Ink3, 0.5f);
+		Lo = Dx[0] + 17.0f; Hi = Dx.Last() - 17.0f;
 		for (int32 i = 0; i < N; ++i)
 		{
 			const float A = i == 0 ? 0.0f : i == N - 1 ? 1.0f : 0.5f;
@@ -306,7 +309,7 @@ void FWbPanels::Route(float X, float Y, float Wd, const wbg::TrainInfo& T, const
 		const double Da = FVector::Dist2D(P, A), Db = FVector::Dist2D(P, B);
 		Fr = float(Da / FMath::Max(1.0, Da + Db));
 	}
-	const float Mx = FMath::Lerp(Dx[From], Dx[To], Fr);
+	const float Mx = FMath::Clamp(FMath::Lerp(Dx[From], Dx[To], Fr), Lo, FMath::Max(Lo, Hi));
 	const bool bLeft = Dx[To] < Dx[From];
 	const float Ew = 34.0f, Eh = 19.0f;
 	Pic(T.vehicles.empty() ? FName(TEXT("side_veh_tank_engine")) : FName(*(TEXT("side_") + WbPic::Vehicle(T.vehicles[0]).ToString())), FWbRect(Mx - Ew * 0.5f, Ly - Eh - 2.0f, Ew, Eh));
@@ -356,9 +359,9 @@ void FWbPanels::Train(const FWbRect& R, float& Y)
 	// the facts: speed, power, weight
 	{
 		const float G = 7.0f, Fw = (Wd - 2 * G) / 3.0f;
-		Fact(FWbRect(X, Y, Fw, 38.0f), FName(TEXT("frame_governor")), FString::FromInt(T.top_speed_kmh), TEXT("Top speed (km/h)"));
-		Fact(FWbRect(X + Fw + G, Y, Fw, 38.0f), TEXT("gradient"), FString::FromInt(T.power_kw), TEXT("Power (kW)"));
-		Fact(FWbRect(X + 2 * (Fw + G), Y, Fw, 38.0f), FName(TEXT("class_bulk")), FString::FromInt(T.weight_t), TEXT("Weight (t)"));
+		Fact(FWbRect(X, Y, Fw, 38.0f), FName(TEXT("speed")), FString::FromInt(T.top_speed_kmh), TEXT("Top speed (km/h)"));
+		Fact(FWbRect(X + Fw + G, Y, Fw, 38.0f), TEXT("flame"), FString::FromInt(T.power_kw), TEXT("Power (kW)"));
+		Fact(FWbRect(X + 2 * (Fw + G), Y, Fw, 38.0f), FName(TEXT("weight")), FString::FromInt(T.weight_t), TEXT("Weight (t)"));
 		Y += 38.0f + 8.0f;
 	}
 	// what it carries: a chip per good, amount and room; a symbol while it loads or unloads
@@ -384,8 +387,8 @@ void FWbPanels::Train(const FWbRect& R, float& Y)
 	{
 		const float Rh = 40.0f;
 		const FWbRect Box(X, Y, Wd, Rh * O.size() + 4.0f);
-		D.Fill(Box, D.L.Well, 6.0f);
-		D.Stroke(Box, D.L.Edge, 6.0f);
+		D.Fill(Box, D.L.Well, D.L.Radius);
+		D.Stroke(Box, D.L.Edge, D.L.Radius);
 		Y += 2.0f;
 		for (int32 i = 0; i < int32(O.size()); ++i)
 		{
@@ -394,7 +397,7 @@ void FWbPanels::Train(const FWbRect& R, float& Y)
 			const FWbRect Rr(X + 2.0f, Y, Wd - 4.0f, Rh);
 			Row(FName(*FString::Printf(TEXT("order_sel_%d"), i)), Rr, Game->SelOrder == i);
 			if (i > 0) { D.Fill(FWbRect(X + 8.0f, Y, Wd - 16.0f, 1.0f), D.L.Edge); }
-			Pic(bDepot ? WbPic::Depot() : WbPic::Station(), FWbRect(X + 8.0f, Y + 3.0f, 56.0f, Rh - 6.0f));
+			Pic(bDepot ? WbPic::Depot() : WbPic::Station(), FWbRect(X + 6.0f, Y + Rh * 0.5f - 29.0f, 58.0f, 58.0f));
 			D.TextBox(X + 72.0f, Y, Rh, bDepot ? FString(TEXT("Depot")) : Game->StationName(O[i].target), F(600, 13.5f), D.L.Ink);
 			// the flags, right to left: where it heads now, non-stop, full load
 			float Fx = X + Wd - 26.0f;
@@ -412,10 +415,10 @@ void FWbPanels::Train(const FWbRect& R, float& Y)
 					Tip(Id, Fr, TipName, FString());
 					Fx -= 26.0f;
 				};
-				// non-stop is the usual: faint; stopping at every station on the way is the exception: plain
-				Flag(FName(*FString::Printf(TEXT("order_nonstop_%d"), i)), O[i].non_stop ? FName(TEXT("one_way")) : FName(TEXT("next_hop")), O[i].non_stop ? D.L.Ink3.MulA(0.5f) : D.L.Ink2, O[i].non_stop ? TEXT("Non-stop") : TEXT("Stops on the way"));
+				// on: plain ink; off: faint (full load, set by the player for a purpose, is teal when on)
+				Flag(FName(*FString::Printf(TEXT("order_nonstop_%d"), i)), FName(TEXT("non_stop")), O[i].non_stop ? D.L.Ink2 : D.L.Ink3.MulA(0.5f), TEXT("Non-stop"));
 				const FWbOrderFlags Fl = Game->Chain().OrderFlags(T.id, i);
-				if (Fl.bCanFullLoad) { Flag(FName(*FString::Printf(TEXT("order_full_load_%d"), i)), TEXT("cargo_waiting"), Fl.bFullLoad ? D.L.Accent : D.L.Ink3.MulA(0.5f), TEXT("Full load")); }
+				if (Fl.bCanFullLoad) { Flag(FName(*FString::Printf(TEXT("order_full_load_%d"), i)), TEXT("full_load"), Fl.bFullLoad ? D.L.Accent : D.L.Ink3.MulA(0.5f), TEXT("Full load")); }
 			}
 			if (bCur) { D.Fill(FWbRect(X + 2.0f, Y + 7.0f, 2.5f, Rh - 14.0f), D.L.Accent, 1.0f); }
 			Y += Rh;
@@ -450,7 +453,7 @@ void FWbPanels::Train(const FWbRect& R, float& Y)
 		const float Rr = D.L.RoundSmall * 0.5f, Step = (Wd - 2 * Rr) / 4.0f;
 		const float Cy = Y + Rr;
 		const FWbCol StopInk = D.L.Neg;
-		Round(FName(TEXT("train_go")), X + Rr, Cy, Rr, bStopped ? FName(TEXT("play")) : FName(TEXT("pause")), false, true, bStopped ? TEXT("Start") : TEXT("Stop"), TEXT("Enter"), bStopped ? nullptr : &StopInk);
+		Round(FName(TEXT("train_go")), X + Rr, Cy, Rr, bStopped ? FName(TEXT("play")) : FName(TEXT("stop")), false, true, bStopped ? TEXT("Start") : TEXT("Stop"), TEXT("Enter"), bStopped ? nullptr : &StopInk);
 		Round(FName(T.depot ? TEXT("off_turn") : TEXT("train_turn")), X + Rr + Step, Cy, Rr, TEXT("rotate"), false, !T.depot, TEXT("Turn round"));
 		Round(FName(T.depot ? TEXT("off_depot") : TEXT("train_depot")), X + Rr + 2 * Step, Cy, Rr, TEXT("depot"), T.status == wbg::TrainStatus::HeadingDepot, !T.depot, TEXT("Send to depot"));
 		Round(FName(T.depot ? TEXT("off_follow") : TEXT("train_follow")), X + Rr + 3 * Step, Cy, Rr, TEXT("eye"), Game->bFollow, !T.depot, TEXT("Follow"));
@@ -469,7 +472,7 @@ void FWbPanels::Depot(const FWbRect& R, float& Y)
 	Header(R, Y + 8.0f);
 	Y += 10.0f;
 	// the depot's picture and its number, the trains inside as a count
-	Pic(WbPic::Depot(), FWbRect(X, Y, 50.0f, 32.0f), 1.0f, true);
+	Pic(WbPic::Depot(), FWbRect(X - 4.0f, Y + 16.0f - 30.0f, 60.0f, 60.0f), 1.0f, true);
 	D.TextBox(X + 60.0f, Y + 4.0f, 24.0f, FString::Printf(TEXT("Depot %u"), Dv.id), F(700, 18.0f), D.L.Ink);
 	Y += 32.0f + 10.0f;
 	uint32 Sel = 0;
@@ -479,8 +482,8 @@ void FWbPanels::Depot(const FWbRect& R, float& Y)
 	{
 		const float Rh = 36.0f;
 		const FWbRect Box(X, Y, Wd, Rh * In.size() + 4.0f);
-		D.Fill(Box, D.L.Well, 6.0f);
-		D.Stroke(Box, D.L.Edge, 6.0f);
+		D.Fill(Box, D.L.Well, D.L.Radius);
+		D.Stroke(Box, D.L.Edge, D.L.Radius);
 		Y += 2.0f;
 		for (uint32 Id : In)
 		{
@@ -491,18 +494,12 @@ void FWbPanels::Depot(const FWbRect& R, float& Y)
 			if (T.has_engine)
 			{
 				bool bWarn = false;
-				const FName St = T.stopped ? FName(TEXT("pause")) : StateIcon(T, bWarn);
+				const FName St = T.stopped ? FName(TEXT("stop")) : StateIcon(T, bWarn);
 				D.Icon(St, X + Wd - 28.0f, Y + (Rh - 16.0f) * 0.5f, 16.0f, bWarn ? D.L.Neg : D.L.Ink2);
 			}
 			Y += Rh;
 		}
 		Y += 2.0f + 8.0f;
-	}
-	else
-	{
-		// empty: a faint engine picture where the trains will stand
-		Pic(TEXT("side_veh_tank_engine"), FWbRect(X, Y, Wd, 30.0f), 0.25f, false, true);
-		Y += 30.0f + 8.0f;
 	}
 	// the round buttons: buy (opens the tray), start, the train's panel, sell, sell the last wagon, clone
 	{
@@ -559,7 +556,7 @@ void FWbPanels::Station(const FWbRect& R, float& Y)
 	Header(R, Y + 8.0f);
 	Y += 10.0f;
 	// the station's picture and its name (a click on the pencil renames it)
-	Pic(WbPic::Station(), FWbRect(X, Y, 50.0f, 32.0f), 1.0f, true);
+	Pic(WbPic::Station(), FWbRect(X - 4.0f, Y + 16.0f - 30.0f, 60.0f, 60.0f), 1.0f, true);
 	if (Game->bRenaming)
 	{
 		const FWbRect Wr(X + 58.0f, Y + 4.0f, Wd - 58.0f - 84.0f, 24.0f);
@@ -613,9 +610,9 @@ void FWbPanels::Station(const FWbRect& R, float& Y)
 			if (!All.IsValidIndex(L)) { continue; }
 			const FWbSite& S = All[L];
 			const FWbRect Tr(Cx, Y, 64.0f, 36.0f);
-			D.Fill(Tr, D.L.Well, 5.0f);
-			D.Stroke(Tr, D.L.Edge, 5.0f);
-			Pic(S.Picture, Tr.Inset(3.0f));
+			D.Fill(Tr, D.L.Well, D.L.RadiusWell);
+			D.Stroke(Tr, D.L.Edge, D.L.RadiusWell);
+			Pic(S.Picture, FWbRect(Tr.X + 4.0f, Tr.Y + Tr.H * 0.5f - 28.0f, Tr.W - 8.0f, 56.0f));
 			Hint(Tr, FName(*FString::Printf(TEXT("st_site_%d"), L)), S.Name);
 			Cx += 70.0f;
 			if (Cx + 64.0f > X + Wd) { break; }
@@ -710,8 +707,11 @@ void FWbHud::Dock()
 	FWbPanels(*this).Dock();
 }
 
+extern float GWbResearchScroll;     // Ui/WbResearchUi.cpp
+
 void FWbHud::Wheel(float Delta)
 {
+	if (Game->Chain().IsResearchOpen()) { GWbResearchScroll -= Delta * 120.0f; return; }
 	if (Game->Panel == EWbPanel::TrainList) { ListScroll -= FMath::RoundToInt32(Delta * 3.0f); }
 }
 
@@ -815,7 +815,12 @@ void FWbHud::TrainMark()
 	const bool bWaits = !Game->Core().wait_text(Game->PanelId).empty();
 	const bool bWreck = Game->Core().train_wrecked(Game->PanelId);
 	const float Tw = D.TextW(Name, Ft) + 14.0f + (bWaits ? 18.0f : 0.0f);
-	const FWbRect R(S.X - Tw * 0.5f, S.Y - 26.0f, Tw, 18.0f);
+	FWbRect R(S.X - Tw * 0.5f, S.Y - 26.0f, Tw, 18.0f);
+	// standing at a station its mark would cover the station's sign: it goes above the sign
+	for (const FSign& Sg : SignRects)
+	{
+		if (R.X < Sg.R.R() && R.R() > Sg.R.X && R.Y < Sg.R.B() && R.B() > Sg.R.Y) { R.Y = Sg.R.Y - R.H - 6.0f; }
+	}
 	D.Shadow(R, FWbShadowLayer{ 0.0f, 1.0f, 4.0f, FWbCol(0, 0, 0, 0.25f) }, 4.0f);
 	D.Fill(R, D.L.Accent, 4.0f);
 	D.TextBox(R.X + 7.0f, R.Y, R.H, Name, Ft, FWbCol(1, 1, 1, 1));

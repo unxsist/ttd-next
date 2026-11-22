@@ -1,0 +1,64 @@
+# The day's final look and frame rate on the packaged build (2026-11-22): the demo railway (seed 36, ten trains, 37
+# signals), Top preset, 3440 x 1440, no cap. Run with -wbdemo so the game opens on the demo as it does for the player:
+#   UE_SLOT_EXCLUSIVE=1 UE_GAME_DIR=C:/Games/WaybillStage tools/game/run.sh dayfinal tools/game/scripts/day_final.txt --res 3440x1440 --packaged -wbdemo
+title
+wait 30
+expect screen menu
+expect trains 10
+jshot f00_title
+xmouse ui:menu_explore
+xclick
+wait 10
+expect screen none
+fps free
+preset 3
+speed 1
+xmouse 4 720
+# the busiest corner: Norria's throat and the junction
+cam 79 53 -45 24
+waitsec 6
+jshot f01_junction_24
+perf top_junction24 6
+cam 79 53 -45 40
+waitsec 4
+jshot f02_junction_40
+perf top_junction40 8
+# the terminus, close
+cam 72 51 -40 14
+waitsec 4
+jshot f03_terminus_14
+perf top_terminus14 6
+# the lake bridge
+cam 60 65 -45 20
+waitsec 4
+jshot f04_bridge_20
+perf top_bridge20 6
+# Norria, the town
+cam 56 50 -35 14
+waitsec 4
+jshot f05_town_14
+perf top_town14 6
+cam 56 50 -35 40
+waitsec 4
+jshot f06_town_40
+perf top_town40 6
+# the passing loop and the through station
+cam 60.5 81 -45 16
+waitsec 4
+jshot f07_loop_16
+cam 89.5 61.5 -45 18
+waitsec 4
+jshot f08_lindir_18
+# the whole map and a tour
+cam 64 64 -45 128
+waitsec 4
+jshot f09_whole
+perf top_whole 6
+cam 80 56 -45 60
+waitsec 4
+perf top_tour 15 tour
+# a 20-second clip at 60 fps: from the junction along the throat into the terminus
+cam 83 54 -40 18
+waitsec 3
+film clip_junction 20 60 83 54 -40 18 73 51 -52 14
+quit

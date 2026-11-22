@@ -521,7 +521,8 @@ TEST(world_present_views) {
   const present::RoadView jv = present::road_view(sim, {10, 10});
   CHECK(jv.valid && jv.links == (1 | 2 | 8) && jv.dead_ends == 0 && jv.town && jv.town_id == 1);
   const present::RoadView ev = present::road_view(sim, {10, 13});
-  CHECK(ev.valid && ev.links == 4 && ev.dead_ends == 0);
+  CHECK(ev.valid && ev.links == 4 && ev.dead_ends == 0 && ev.road_end);
+  CHECK(!jv.road_end);
   const present::HouseView hv = present::house_view(sim, {8, 11});
   CHECK(hv.valid && hv.kind == HouseKind::Cottage && hv.facing == Edge::S && hv.yaw_deg == 270.0f && hv.z == 2.0f);
   const std::vector<present::TownView> tv = present::town_views(sim);

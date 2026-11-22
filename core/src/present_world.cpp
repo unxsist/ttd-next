@@ -74,6 +74,7 @@ RoadView road_view(const Sim& sim, TileXY tile) {
   v.town = d.town != 0 && !(d.road & kRoadLane);
   v.town_id = d.town;
   v.variant = uint8_t(hash64(uint64_t(s.seed) * 31 + s.ti(tile)) & 255);
+  v.road_end = !(sides & (sides - 1));
   return v;
 }
 

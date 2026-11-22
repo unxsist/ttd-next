@@ -198,6 +198,9 @@ struct RoadView {
   bool town = false;        // a town street (MI_RoadTown); else a lane or country road (MI_Road)
   uint32_t town_id = 0;
   uint8_t variant = 0;      // stable per tile: street furniture by hash
+  // Added after the first publication: the road ends in this tile (one link only): stop the strip at the tile's
+  // middle and round it off there (the end of a lane or a side street).
+  bool road_end = false;
 };
 RoadView road_view(const Sim& sim, TileXY tile);
 

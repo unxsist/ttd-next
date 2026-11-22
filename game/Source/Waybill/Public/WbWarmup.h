@@ -26,6 +26,7 @@ class UProceduralMeshComponent;
 class UNiagaraComponent;
 class UPrimitiveComponent;
 class UMaterialInterface;
+class UTexture2D;
 
 UCLASS()
 class WAYBILL_API AWbWarmup : public AActor
@@ -64,6 +65,8 @@ public:
 	/** Scripts: the loading screen held still at a progress with a line, for a picture (`loading 0.6 Planting_the_woods`, `loading off`). */
 	void HoldStill(bool bOn, float P = 0.0f, const FString& Line = FString()) { bStill = bOn; if (bOn) { Shown = P; StatusText = Line; } else { Fade = 0.0f; } }
 	float ShownProgress() const { return Shown; }
+	/** The picture behind the loading screen (Content/Ui/loading.jpg, our own target picture), loaded once. */
+	UTexture2D* Picture();
 	const FString& StatusLine() const { return StatusText; }
 
 	// ---- the frame log ----
@@ -97,6 +100,8 @@ private:
 
 	UPROPERTY(Transient) TArray<TObjectPtr<UPrimitiveComponent>> Warm;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> GhostMid;
+	UPROPERTY(Transient) TObjectPtr<UTexture2D> PictureTex;
+	bool bPictureTried = false;
 
 	FVector2D Best = FVector2D(64, 64);
 	double BestYawDeg = -45.0;

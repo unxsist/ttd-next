@@ -4,6 +4,7 @@
 #include "Ui/WbHud.h"
 #include "WbGame.h"
 #include "WbWarmup.h"
+#include "Engine/Texture2D.h"
 
 namespace
 {
@@ -64,12 +65,25 @@ void FWbHud::Loading()
 	const float A = Wu->LoadingAlpha();
 	Panes.Add(FWbRect(0, 0, W, H));
 	D.Fill(FWbRect(0, 0, W, H), Paper.MulA(A));
+	// Our own target picture, softly behind (cover-fit, a light veil), and a calm band of paper across the middle.
 	const float Cy = H * 0.44f;
+	if (UTexture2D* Pic = Wu->Picture())
+	{
+		const float Pa = float(Pic->GetSizeX()) / FMath::Max(1, Pic->GetSizeY()), Sa = W / FMath::Max(1.0f, H);
+		FBox2f Uv(FVector2f(0, 0), FVector2f(1, 1));
+		if (Sa > Pa) { const float V = Pa / Sa; Uv = FBox2f(FVector2f(0, 0.5f - V * 0.5f), FVector2f(1, 0.5f + V * 0.5f)); }
+		else { const float U = Sa / Pa; Uv = FBox2f(FVector2f(0.5f - U * 0.5f, 0), FVector2f(0.5f + U * 0.5f, 1)); }
+		D.Image(Pic, FWbRect(0, 0, W, H), FWbCol(1, 1, 1, A), Uv, FVector4f(0, 0, 0, 0), true);
+		D.Fill(FWbRect(0, 0, W, H), Paper.MulA(0.30f * A));
+		D.Fill(FWbRect(0, Cy - 92.0f, W, 172.0f), Paper.MulA(0.86f * A));
+		D.Fill(FWbRect(0, Cy - 92.0f, W, 1.0f), Rule.MulA(A));
+		D.Fill(FWbRect(0, Cy + 80.0f, W, 1.0f), Rule.MulA(A));
+	}
 	D.TextBox(0.0f, Cy - 58.0f, 46.0f, TEXT("Freightbound"), FWbFont::W(600, 34.0f, -0.01f), Ink1.MulA(A), W, 0.5f);
 	const float Lw = 320.0f;
 	const FWbRect Line((W - Lw) * 0.5f, Cy + 8.0f, Lw, 2.0f);
 	D.Fill(Line, Rule.MulA(A), 1.0f);
 	D.Fill(FWbRect(Line.X, Line.Y, Lw * FMath::Clamp(Wu->ShownProgress(), 0.0f, 1.0f), Line.H), Teal.MulA(A), 1.0f);
 	D.TextBox(0.0f, Cy + 22.0f, 18.0f, Wu->StatusLine(), FWbFont::W(500, 12.0f), Ink2.MulA(A), W, 0.5f);
-	D.TextBox(0.0f, H - 44.0f, 16.0f, StepLine, FWbFont::W(400, 10.5f), Ink3.MulA(A), W, 0.5f);
+	D.TextBox(0.0f, Cy + 52.0f, 16.0f, StepLine, FWbFont::W(400, 10.5f), Ink3.MulA(A), W, 0.5f);
 }

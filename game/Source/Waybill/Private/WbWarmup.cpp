@@ -12,6 +12,8 @@
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "HAL/FileManager.h"
+#include "ImageUtils.h"
+#include "Engine/Texture2D.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Misc/App.h"
 #include "Misc/CommandLine.h"
@@ -58,6 +60,17 @@ void AWbWarmup::Init(UWbGame* InGame)
 		M->SetScalarParameterValue(TEXT("Opacity"), 0.6f);
 		GhostMid = M;
 	}
+}
+
+UTexture2D* AWbWarmup::Picture()
+{
+	if (!bPictureTried)
+	{
+		bPictureTried = true;
+		PictureTex = FImageUtils::ImportFileAsTexture2D(FWbUiTheme::Dir() / TEXT("loading.jpg"));
+		UE_LOG(LogWb, Display, TEXT("LogWb: loading picture: %s"), PictureTex ? TEXT("ok") : TEXT("missing"));
+	}
+	return PictureTex;
 }
 
 // ------------------------------------------------------------------------------------------------ the best place

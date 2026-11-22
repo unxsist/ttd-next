@@ -1,0 +1,54 @@
+{
+ "id": "wk_camp",
+ "glb": "tiles/wk_camp.glb",
+ "tris": 9776,
+ "bounds_m": {
+  "min": [
+   -15.6115,
+   -16.0,
+   -0.3
+  ],
+  "max": [
+   15.7,
+   16.0,
+   4.0918
+  ]
+ },
+ "slots": [
+  "wk_ground",
+  "tw_timber",
+  "tw_board",
+  "wk_sticker",
+  "tw_wood",
+  "wk_iron",
+  "wk_bark",
+  "wk_logend",
+  "wk_felt",
+  "tw_door",
+  "tw_trim",
+  "tw_glass",
+  "wk_steel",
+  "tw_stone",
+  "wk_engine",
+  "vh_brass",
+  "vh_copper",
+  "wk_belt",
+  "wk_plank",
+  "wk_sawdust",
+  "tw_iron"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "the centre of the 2 x 2 footprint on the ground; +X the open side (the loading bank)",
+ "smoke": [
+  [
+   -9.5,
+   8.0,
+   4.022
+  ],
+  [
+   0.05,
+   0.6,
+   3.12
+  ]
+ ]
+}

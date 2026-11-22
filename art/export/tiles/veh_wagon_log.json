@@ -1,0 +1,33 @@
+{
+ "id": "veh_wagon_log",
+ "glb": "tiles/veh_wagon_log.glb",
+ "tris": 1348,
+ "bounds_m": {
+  "min": [
+   -4.0,
+   -1.24,
+   0.31
+  ],
+  "max": [
+   4.0,
+   1.24,
+   2.2
+  ]
+ },
+ "slots": [
+  "wagon_paint",
+  "vh_iron",
+  "vh_buffer",
+  "vh_wood",
+  "vh_cream"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "axles_x": [
+  -1.9,
+  1.9
+ ],
+ "wheel_radius": 0.46,
+ "wheelset": "veh_wheelset_small",
+ "origin": "the middle of the vehicle on the rail top (0.535 m above the formation); +X front",
+ "length_over_buffers_m": 8.0
+}

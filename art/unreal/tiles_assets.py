@@ -57,11 +57,11 @@ TEXTURED.update({"st_plat_body": ("tex_plat_pavior", 4.0, True, 1.0), "st_paving
 LIVERIES.update({"van_paint": {"grey": (0.50, 0.50, 0.48), "brown": (0.33, 0.25, 0.19)}})
 # World scenery (world-art helper, the notes of step night-world section 7): the town kit and street furniture under
 # /Game/Tiles/Town, rocks under /Game/Tiles/Scenery, the review-only road strip under /Game/Tiles/Review; the house
-# liveries; the road master M_TileRoad with MI_Road (country) and MI_RoadTown (setts, kerb, pavement). Kept in this one
+# liveries (roof textures above 1.0: a little more contrast than the photo-flat textures give from above); the road master M_TileRoad with MI_Road (country) and MI_RoadTown (setts, kerb, pavement). Kept in this one
 # block (build_world_art is called once from main).
 GROUPS[:0] = [("tw_", "Town"), ("rd_", "Town"), ("sc_", "Scenery"), ("rv_", "Review")]
-TEXTURED.update({"tw_brick": ("tex_brick", 2.0, False, 1.0), "tw_brick_dark": ("tex_brick", 2.0, False, 0.8), "tw_slate": ("tex_slate", 2.0, False, 1.0),
-                 "tw_rooftile": ("tex_rooftile", 2.0, False, 1.0), "tw_thatch": ("tex_thatch", 2.0, False, 1.0), "tw_thatch_ridge": ("tex_thatch", 1.5, False, 0.8),
+TEXTURED.update({"tw_brick": ("tex_brick", 2.0, False, 1.0), "tw_brick_dark": ("tex_brick", 2.0, False, 0.8), "tw_slate": ("tex_slate", 2.0, False, 1.35),
+                 "tw_rooftile": ("tex_rooftile", 2.0, False, 1.25), "tw_thatch": ("tex_thatch", 2.0, False, 1.2), "tw_thatch_ridge": ("tex_thatch", 1.5, False, 0.8),
                  "tw_render": ("tex_render", 2.0, False, 0.7), "tw_stone": ("tex_stone", 3.0, False, 1.0), "tw_ashlar": ("tex_stone", 4.0, False, 0.45),
                  "tw_board": ("tex_weatherboard", 2.0, False, 1.0), "tw_setts": ("tex_setts", 2.0, True, 1.0), "tw_path": ("tex_road_gravel", 3.0, True, 1.0),
                  "tw_flags": ("tex_paving", 4.0, True, 0.7), "tw_hedge": ("tex_leaves", 2.0, True, 0.6), "tw_leaf": ("tex_leaves", 3.0, True, 0.45),

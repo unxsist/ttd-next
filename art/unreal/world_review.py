@@ -42,7 +42,8 @@ T = 1600.0
 # shots: name, target (tiles x, y in Blender's axes), tiles across, yaw of the view (degrees, Blender's game_camera sense)
 SHOTS = [("world_ue_centre_12", (5.5, 8.5), 12, -30.0), ("world_ue_village_12", (10.5, 10.5), 12, -30.0), ("world_ue_hamlet_12", (4.5, 3.5), 12, -30.0),
          ("world_ue_town_30", (8.0, 7.0), 30, -30.0), ("world_ue_town_60", (8.0, 7.0), 60, -30.0), ("world_ue_church_5", (5.5, 7.5), 5, -30.0),
-         ("world_ue_street_5", (2.0, 8.5), 5, -60.0), ("world_ue_crossing_4", (4.5, 3.5), 4, -30.0), ("world_ue_centre_back_12", (5.5, 8.5), 12, 150.0)]
+         ("world_ue_street_5", (2.0, 8.5), 5, -60.0), ("world_ue_crossing_4", (4.5, 3.5), 4, -30.0), ("world_ue_centre_back_12", (5.5, 8.5), 12, 150.0),
+         ("world_ue_townhall_3", (6.5, 9.2), 3, -30.0), ("world_ue_cottages_3", (3.5, 12.0), 3, 60.0)]
 Z0 = 500.0          # the review stands one level up: the land material paints shore sand near level 0
 
 

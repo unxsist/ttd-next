@@ -287,6 +287,35 @@ def load(asset):
     return LIB[asset]
 
 
+def trimmed(me, mw, keep, floor, drop=(), thin=None, ceil=None):
+    """A copy of the mesh without the faces outside keep (asset frame), inside any drop box, or wholly under floor."""
+    import bmesh
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    gone = []
+    for f in bm.faces:
+        ps = [mw @ v.co for v in f.verts]
+        c = sum(ps, Vector()) / len(ps)
+        if keep is not None and not (keep[0] <= c.x <= keep[1] and keep[2] <= c.y <= keep[3]):
+            gone.append(f)
+        elif floor is not None and max(p.z for p in ps) < floor:
+            gone.append(f)
+        elif ceil is not None and min(p.z for p in ps) > ceil:
+            gone.append(f)
+        elif any(d[0] <= c.x <= d[1] and d[2] <= c.y <= d[3] for d in drop):
+            gone.append(f)
+        elif thin and len(ps) >= 3:
+            # wires and stays reaching in from a part that was cut away: long faces narrower than `thin`
+            ln = max((ps[i] - ps[i - 1]).length for i in range(len(ps)))
+            if ln > 2.0 and f.calc_area() / ln < thin:
+                gone.append(f)
+    bmesh.ops.delete(bm, geom=gone, context="FACES")
+    out = me.copy()
+    bm.to_mesh(out)
+    bm.free()
+    return out
+
+
 class Pic:
     """One picture: parts placed in metres in the asset frame (Blender: +X along, +Y left, +Z up)."""
 
@@ -295,7 +324,10 @@ class Pic:
         self.objs = []
         self.missing = []
 
-    def put(self, asset, x=0.0, y=0.0, z=0.0, yaw=0.0, roll=0.0, mirror_x=False):
+    def put(self, asset, x=0.0, y=0.0, z=0.0, yaw=0.0, roll=0.0, mirror_x=False, keep=None, floor=None, drop=(), thin=None, ceil=None):
+        """keep: (x0, x1, y0, y1) in the asset's own frame: faces whose middle lies outside are left out (a picture is a
+        sign, not a map: the part that says what the thing is). floor: faces lying wholly below this height are left
+        out (the yard, the pond, the trodden ground), so the thing stands on the shadow alone."""
         parts = load(asset)
         if parts is None:
             self.missing.append(asset)
@@ -304,6 +336,8 @@ class Pic:
         if mirror_x:
             M = M @ Matrix.Scale(-1, 4, (1, 0, 0))
         for me, mw in parts:
+            if keep is not None or floor is not None or drop or thin or ceil:
+                me = trimmed(me, mw, keep, floor, drop, thin, ceil)
             o = bpy.data.objects.new(asset, me)
             o.matrix_world = M @ mw
             self.st["things"].objects.link(o)
@@ -360,7 +394,8 @@ def verts_world(objs):
     return np.concatenate(pts) if pts else np.zeros((0, 3))
 
 
-def shoot(pic, name, view="q", az=-38.0, el=32.0, margin=0.06, w=None, h=None, side_m=None, key_az=-70.0, key_el=38.0, fit_zmin=None):
+def shoot(pic, name, view="q", az=-38.0, el=32.0, margin=0.06, w=None, h=None, side_m=None, key_az=-70.0, key_el=38.0, fit_zmin=None,
+          sky=0.55, key=3.6, top=False):
     """Frame and render. view 'q': three-quarter, the thing filling the square (az from +Y toward +X, degrees);
     'side': straight from +Y (the vehicle's front, +X, to the left), at the shared side scale."""
     st = pic.st
@@ -379,6 +414,10 @@ def shoot(pic, name, view="q", az=-38.0, el=32.0, margin=0.06, w=None, h=None, s
     st["catch"].objects.link(pl)
     pl.is_shadow_catcher = True
     cam = st["cam"]
+    sc.world.node_tree.nodes["Background"].inputs[1].default_value = sky   # less fill: deeper shade, more contrast
+    st["key"].data.energy = key
+    if top:
+        az, el = 0.0, 89.9
     if view == "side":
         az, el = 0.0, 7.0        # a touch from above: the roofs close up and their tops show; the rail plane stays the baseline
     a, e = math.radians(az), math.radians(el)
@@ -446,15 +485,16 @@ def r_track(p):
 
 @recipe("pic_station")
 def r_station(p):
+    """The canopy and the building on one platform, the track in front."""
     for x in (-8, 0):
         p.put("track_core_straight", x)
     p.put("st_plat_half_l", 0)
     p.put("st_plat_half_l", 0, mirror_x=True)
-    p.put("st_canopy_l", 0)
+    p.put("st_building_l", 0)
+    p.put("st_canopy_l", 0, keep=(-8.0, 8.0, -9.0, 9.0))
     p.put("st_canopy_l", 0, mirror_x=True)
-    p.put("st_bench_l", 0)
     p.put("st_lamp_l", 0)
-    return {"az": -42, "el": 34}
+    return {"az": 148, "el": 22, "sky": 0.4, "key": 4.0, "margin": 0.03}
 
 
 @recipe("pic_station_small")
@@ -469,12 +509,13 @@ def r_station_small(p):
 
 @recipe("pic_depot")
 def r_depot(p):
-    p.put("depot_shed")
+    """The shed's front with its doors, the track running in."""
+    p.put("depot_shed", floor=0.15)
     h = sidecar("depot_door_l").get("hinge_in_shed_m", [6.12, 2.0, 0.0])
     p.put("depot_door_l", h[0], h[1], h[2])
     p.put("depot_door_r", h[0], -h[1], h[2])
-    p.put("track_core_straight", 6.0)
-    return {"az": 135 + 10, "el": 32}
+    p.put("track_core_straight", 6.0, keep=(0.0, 6.0, -3.0, 3.0))
+    return {"az": 62, "el": 18, "sky": 0.4, "key": 4.0, "margin": 0.03}
 
 
 def sig(kind, head=False):
@@ -521,16 +562,34 @@ def works_or_standin(p, asset, standin, extra=()):
         p.missing.append(f"{asset} (stand-in {standin})")
 
 
+# Works: a picture is a sign, not a map : the thing that says what it is, closer, from a
+# lower three-quarter angle, the yard cut away, with the engines' contrast (less sky fill, a stronger warm key).
+WORKS_LOOK = {"sky": 0.32, "key": 4.4, "margin": 0.03}
+
+
 @recipe("pic_sawmill", "pic_works", "pic_brickworks", "pic_ironworks", "node_brick")
 def r_sawmill(p):
-    works_or_standin(p, "wk_sawmill", "tw_farm_b", ("wk_sawmill_logs_4", "wk_sawmill_timber_4"))
-    return {"az": -32, "el": 24}
+    if find("wk_sawmill"):
+        # the saw shed with its boiler house and chimney, and the log deck at its intake; not the timber yard, the
+        # pond's water, the office or the bank's far ends
+        p.put("wk_sawmill", keep=(-12.0, 16.5, -10.3, 12.0), floor=0.18, drop=((-24.0, -8.5, -1.0, 16.0),))
+        if find("wk_sawmill_logs_4"):
+            p.put("wk_sawmill_logs_4", 4.0, 0, 0, keep=(-19.5, -9.0, -15.0, -2.0), floor=0.05)
+    else:
+        works_or_standin(p, "wk_sawmill", "tw_farm_b")
+    return {"az": 128, "el": 22, **WORKS_LOOK}
 
 
 @recipe("pic_camp")
 def r_camp(p):
-    works_or_standin(p, "wk_camp", "tw_farm_a", ("wk_camp_logs_4",))
-    return {"az": -32, "el": 24}
+    if find("wk_camp"):
+        # the hut and one big log stack (with the winch between them); not the trodden patch or the loading bank
+        p.put("wk_camp", keep=(-12.5, 11.0, 0.6, 13.0), floor=0.12, thin=0.09, ceil=5.5)
+        if find("wk_camp_logs_4"):
+            p.put("wk_camp_logs_4", keep=(-12.5, 11.5, 0.6, 13.0), floor=0.05, thin=0.09)
+    else:
+        works_or_standin(p, "wk_camp", "tw_farm_a")
+    return {"az": -62, "el": 24, **WORKS_LOOK}
 
 
 @recipe("pic_trains", "pic_veh_tank_engine")
@@ -646,22 +705,26 @@ def r_next(p):
     return {"az": -40, "el": 30}
 
 
-def land_block(p, raised=(0, 0, 0, 0), size=16.0, depth=4.0):
-    """A tile of the game's land as a block: grass on top, earth sides (scripted here; the land is not a mesh asset)."""
-    s = size / 2
-    lv = 3.0   # metres a level, as the land's steps read
-    zs = [r * lv for r in raised]          # corners: (-,-) (+,-) (+,+) (-,+)
-    v = [(-s, -s, zs[0]), (s, -s, zs[1]), (s, s, zs[2]), (-s, s, zs[3]),
-         (-s, -s, -depth), (s, -s, -depth), (s, s, -depth), (-s, s, -depth)]
-    f = [(0, 1, 2), (0, 2, 3), (4, 7, 6, 5), (0, 4, 5, 1), (1, 5, 6, 2), (2, 6, 7, 3), (3, 7, 4, 0)]
-    me = bpy.data.meshes.new("land")
-    me.from_pydata(v, [], f)
-    grass = bpy.data.materials.get("pic_grass") or bpy.data.materials.new("pic_grass")
-    grass.use_nodes = True
-    pb = grass.node_tree.nodes["Principled BSDF"]
+def mat(name, rgb, rough=0.9, metal=0.0):
+    m = bpy.data.materials.get(name)
+    if m is None:
+        m = bpy.data.materials.new(name)
+        m.use_nodes = True
+        pb = m.node_tree.nodes["Principled BSDF"]
+        pb.inputs["Base Color"].default_value = (*lin(rgb), 1)
+        pb.inputs["Roughness"].default_value = rough
+        pb.inputs["Metallic"].default_value = metal
+    return m
+
+
+def grass_mat():
+    m = bpy.data.materials.get("pic_grass")
+    if m is not None:
+        return m
+    m = mat("pic_grass", (0.40, 0.55, 0.20), 0.95)
     img = tex_image("tex_grass")
-    if img is not None and not grass.get("_tex"):
-        nt = grass.node_tree
+    if img is not None:
+        nt = m.node_tree
         tc = nt.nodes.new("ShaderNodeTexCoord")
         mp = nt.nodes.new("ShaderNodeMapping")
         mp.inputs["Scale"].default_value = (1 / 6.0,) * 3
@@ -669,40 +732,157 @@ def land_block(p, raised=(0, 0, 0, 0), size=16.0, depth=4.0):
         im.image = img
         nt.links.new(tc.outputs["Object"], mp.inputs[0])
         nt.links.new(mp.outputs[0], im.inputs[0])
-        nt.links.new(im.outputs["Color"], pb.inputs["Base Color"])
-        grass["_tex"] = 1
-    elif img is None:
-        pb.inputs["Base Color"].default_value = (*lin((0.36, 0.50, 0.18)), 1)
-    pb.inputs["Roughness"].default_value = 0.95
-    earth = bpy.data.materials.get("pic_earth") or bpy.data.materials.new("pic_earth")
-    earth.use_nodes = True
-    earth.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (*lin((0.42, 0.31, 0.21)), 1)
-    earth.node_tree.nodes["Principled BSDF"].inputs["Roughness"].default_value = 0.95
-    me.materials.append(grass)
-    me.materials.append(earth)
-    for i, poly in enumerate(me.polygons):
-        poly.material_index = 0 if i < 2 else 1
-    o = bpy.data.objects.new("land", me)
+        nt.links.new(im.outputs["Color"], nt.nodes["Principled BSDF"].inputs["Base Color"])
+    return m
+
+
+def link(p, me, name="land"):
+    o = bpy.data.objects.new(name, me)
     p.st["things"].objects.link(o)
     p.objs.append(o)
+    return o
+
+
+def land_grid(p, h, n=2, size=16.0, depth=4.0, lv=3.0):
+    """A block of n x n land tiles, TTD's stepped land: corner heights h(i, j) in levels on an (n+1) x (n+1) grid,
+    grass on top, earth on the sides (the land is not a mesh asset; its colours are the game's grass and earth)."""
+    import bmesh
+    bm = bmesh.new()
+    s = n * size / 2
+    V = {}
+    for i in range(n + 1):
+        for j in range(n + 1):
+            V[i, j] = bm.verts.new((-s + i * size, -s + j * size, h(i, j) * lv))
+    top = []
+    for i in range(n):
+        for j in range(n):
+            a, b, c, d = V[i, j], V[i + 1, j], V[i + 1, j + 1], V[i, j + 1]
+            # split each tile along the diagonal that keeps the raised corner a ridge (as the game's tiles)
+            if abs(h(i, j) - h(i + 1, j + 1)) >= abs(h(i + 1, j) - h(i, j + 1)):
+                top += [bm.faces.new((a, b, d)), bm.faces.new((b, c, d))]
+            else:
+                top += [bm.faces.new((a, b, c)), bm.faces.new((a, c, d))]
+    ring = [V[i, 0] for i in range(n + 1)] + [V[n, j] for j in range(1, n + 1)] + [V[i, n] for i in range(n - 1, -1, -1)] + [V[0, j] for j in range(n - 1, 0, -1)]
+    low = [bm.verts.new((v.co.x, v.co.y, -depth)) for v in ring]
+    sides = []
+    for k in range(len(ring)):
+        a, b = ring[k], ring[(k + 1) % len(ring)]
+        sides.append(bm.faces.new((b, a, low[k], low[(k + 1) % len(ring)])))
+    bm.faces.new(list(reversed(low)))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    me = bpy.data.meshes.new("land")
+    bm.to_mesh(me)
+    bm.free()
+    me.materials.append(grass_mat())
+    me.materials.append(mat("pic_earth", (0.45, 0.32, 0.20)))
+    for poly in me.polygons:
+        poly.material_index = 0 if poly.normal.z > 0.2 and poly.center.z > -depth + 0.1 else 1
+    link(p, me)
+
+
+def mound_and_shovel(p):
+    """The land tool: a heap of fresh earth on the grass with a spade standing in it."""
+    import bmesh
+    bm = bmesh.new()
+    bmesh.ops.create_uvsphere(bm, u_segments=28, v_segments=14, radius=1.0)
+    for v in bm.verts:
+        v.co.x *= 6.5
+        v.co.y *= 5.5
+        v.co.z = max(v.co.z, 0.0) * 4.2 - 0.3
+        r = (v.co.x / 6.5) ** 2 + (v.co.y / 5.5) ** 2
+        v.co.z += 0.25 * math.sin(v.co.x * 1.7) * math.cos(v.co.y * 1.3) * (1 - min(r, 1))   # a lumpy heap
+    me = bpy.data.meshes.new("mound")
+    bm.to_mesh(me)
+    bm.free()
+    me.materials.append(mat("pic_soil", (0.40, 0.27, 0.16), 0.95))
+    for poly in me.polygons:
+        poly.use_smooth = True
+    o = link(p, me, "mound")
+    o.location = (-1.0, 0.5, 0.0)
+    # the spade: an ash handle with a grip and a steel blade, pushed into the heap at a slant
+    bm = bmesh.new()
+    bmesh.ops.create_cone(bm, cap_ends=True, segments=12, radius1=0.32, radius2=0.32, depth=7.0)
+    bmesh.ops.translate(bm, verts=bm.verts[:], vec=(0, 0, 3.5))
+    h = bpy.data.meshes.new("handle")
+    bm.to_mesh(h)
+    bm.free()
+    h.materials.append(mat("pic_ash", (0.72, 0.55, 0.33), 0.6))
+    bm = bmesh.new()
+    bmesh.ops.create_cube(bm, size=1.0)
+    bmesh.ops.scale(bm, verts=bm.verts[:], vec=(2.2, 0.2, 2.6))
+    bmesh.ops.translate(bm, verts=bm.verts[:], vec=(0, 0, -0.9))
+    bl = bpy.data.meshes.new("blade")
+    bm.to_mesh(bl)
+    bm.free()
+    bl.materials.append(mat("pic_steel", (0.55, 0.56, 0.58), 0.35, 0.8))
+    bm = bmesh.new()
+    bmesh.ops.create_cube(bm, size=1.0)
+    bmesh.ops.scale(bm, verts=bm.verts[:], vec=(1.6, 0.5, 0.5))
+    bmesh.ops.translate(bm, verts=bm.verts[:], vec=(0, 0, 7.1))
+    gr = bpy.data.meshes.new("grip")
+    bm.to_mesh(gr)
+    bm.free()
+    gr.materials.append(mat("pic_ash", (0.72, 0.55, 0.33), 0.6))
+    for me2, nm in ((h, "handle"), (bl, "blade"), (gr, "grip")):
+        o = link(p, me2, nm)
+        o.location = (3.2, 1.6, 2.4)
+        o.rotation_euler = (math.radians(-10), math.radians(26), math.radians(-30))
 
 
 @recipe("pic_land")
 def r_land(p):
-    land_block(p, (0, 0, 1, 1))
-    return {"az": -40, "el": 34}
+    land_grid(p, lambda i, j: 0, n=1, size=18.0, depth=2.0)
+    mound_and_shovel(p)
+    return {"az": -36, "el": 28, "sky": 0.4, "key": 4.0, "margin": 0.03}
 
 
 @recipe("pic_raise")
 def r_raise(p):
-    land_block(p, (0, 0, 1, 0))
-    return {"az": -40, "el": 34}
+    # one corner pulled up two levels: a steep rise, its sunlit face against the shaded one
+    land_grid(p, lambda i, j: 2 if (i, j) == (1, 1) else 0, n=2, depth=3.0)
+    return {"az": -36, "el": 30, "sky": 0.35, "key": 4.4, "key_az": -100, "key_el": 30, "margin": 0.03}
 
 
 @recipe("pic_lower")
 def r_lower(p):
-    land_block(p, (1, 1, 0, 1))
-    return {"az": -40, "el": 34}
+    # one corner pushed down two levels: a pit in the land
+    land_grid(p, lambda i, j: -2 if (i, j) == (1, 1) else 0, n=2, depth=9.0)
+    return {"az": -36, "el": 40, "sky": 0.35, "key": 4.4, "key_az": -100, "key_el": 34, "margin": 0.03}
+
+
+@recipe("dbg_top_sawmill")
+def r_dbg_saw(p):
+    p.put("wk_sawmill")
+    p.put("wk_sawmill_logs_4")
+    p.put("wk_sawmill_timber_4")
+    return {"top": True, "margin": 0.0}
+
+
+@recipe("dbg_top_camp")
+def r_dbg_camp(p):
+    p.put("wk_camp")
+    p.put("wk_camp_logs_4")
+    return {"top": True, "margin": 0.0}
+
+
+@recipe("dbg_q_camp")
+def r_dbg_qcamp(p):
+    p.put("wk_camp")
+    p.put("wk_camp_logs_4")
+    return {"az": -36, "el": 40, "margin": 0.0}
+
+
+@recipe("dbg_q_sawmill")
+def r_dbg_qsaw(p):
+    p.put("wk_sawmill")
+    p.put("wk_sawmill_logs_4")
+    return {"az": 140, "el": 40, "margin": 0.0}
+
+
+@recipe("dbg_top_depot")
+def r_dbg_depot(p):
+    p.put("depot_shed")
+    return {"top": True, "margin": 0.0}
 
 
 # ------------------------------------------------------------------ main
@@ -712,7 +892,7 @@ def main():
     reset()
     st = stage()
     done, skipped, standins = [], [], {}
-    jobs = [(n, *SQ[n]) for n in SQ if not ONLY or n in ONLY]
+    jobs = [(n, *SQ[n]) for n in SQ if (not ONLY and not n.startswith("dbg_")) or n in ONLY]
     side = [k for k in VEH if not ONLY or f"side_veh_{k}" in ONLY]
     with gpulock.turn(label="art-icons pictures"):
         for name, fn, kw in jobs:

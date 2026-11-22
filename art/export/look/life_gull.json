@@ -1,0 +1,24 @@
+{
+ "id": "life_gull",
+ "glb": "tiles/life_gull.glb",
+ "tris": 131,
+ "bounds_m": {
+  "min": [
+   -0.32,
+   -0.58,
+   -0.055
+  ],
+  "max": [
+   0.26,
+   0.58,
+   0.055
+  ]
+ },
+ "slots": [
+  "lf_bird"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "the body's middle",
+ "span_m": 1.16,
+ "material": "M_LookBird (flaps by world position offset)"
+}

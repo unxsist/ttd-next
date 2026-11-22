@@ -25,6 +25,8 @@ public:
 	AWbSky();
 	/** Reads the tune values again (cheap; called when tune.txt changes and at start). */
 	void Apply();
+	/** Per frame (look-b): the haze and the tilt-shift follow the zoom; the life in the air (AWbLife) is started here. */
+	virtual void Tick(float Dt) override;
 
 	UPROPERTY() TObjectPtr<UDirectionalLightComponent> Sun;
 	UPROPERTY() TObjectPtr<USkyLightComponent> SkyLight;
@@ -34,4 +36,9 @@ public:
 	UPROPERTY() TObjectPtr<UVolumetricCloudComponent> Cloud;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> CloudMid;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> ShadowMid;
+	UPROPERTY(Transient) TObjectPtr<class AWbCameraRig> Rig;
+	double LastDist = -1.0;
+	float TiltAmount = 0.0f;
+	void ApplyTiltShift(float Dt);
+	uint32 LastRevision = 0;
 };

@@ -3,6 +3,8 @@
 #include "WbCommon.h"
 #include "WbStandIns.h"
 #include "WbGame.h"
+#include "WbLand.h"
+#include "WbLife.h"
 #include "WbRail.h"
 
 #include "WbTune.h"
@@ -97,6 +99,9 @@ void AWbTrains::Init(UWbGame* InGame)
 
 void AWbTrains::Steam(float Dt, const TMap<uint32, FTransform>& Chimneys, const TMap<uint32, float>& Speeds)
 {
+	// look-b: steam as sunlit puffs left behind in the world, trailing downwind, with soft shadows (WbLife.cpp)
+	AWbLife* AirLife = AWbLife::Get(GetWorld());
+	if (AirLife && AirLife->Steam(Dt, Chimneys, Speeds, [this](double X, double Y) { return Game->GetLand()->SurfaceLevel(X / Wb::TileUU, -Y / Wb::TileUU) * Wb::LevelUU; })) { return; }
 	if (SteamSystem)
 	{
 		for (const TPair<uint32, FTransform>& C : Chimneys)

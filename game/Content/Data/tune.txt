@@ -8,50 +8,99 @@ cam.min_tiles = 12
 cam.start_tiles = 40
 cam.ease = 16
 
-# light (art helper): a soft late-morning sun, the sky's own light, high clouds whose shadows drift over the map
-sun.elevation = 46
-sun.yaw = -10
+# light (look-b, look pass 2): a warm sun lower in the sky from behind the default view's right shoulder, so trees
+# throw long soft shadows and catch light on their rims; the sky's light fills the shade (Lumen bounce at Top); a warm
+# haze thickens towards the far edge of the view at every zoom (fog.haze); clouds drift with the one wind (wind.*)
+sun.elevation = 32
+sun.yaw = 205
 sun.lux = 10
-sun.angle = 2.2
-sun.color = 1.0 0.93 0.82
-sky.intensity = 1.4
-exposure.bias = -0.2
+sun.angle = 3.5
+sun.color = 1.0 0.86 0.70
+sun.contact = 0.03
+sky.intensity = 1.55
+sky.leak = 0.05
+exposure.bias = 0.2
 cloud.enabled = 1
 cloud.coverage = -0.1
-cloud.density = 0.008
+cloud.density = 0.004
+cloud.bottom_occlusion = 0.1
+cloud.in_capture = 0
+cloud.ground_albedo = 0.45 0.5 0.35
 cloud.scale = 256
 cloud.bottom_km = 7
 cloud.height_km = 3
-cloud.shadow = 0.32
+cloud.shadow = 0.3
 cloud.shadows = 1
 cloud.shadow_scale_m = 220
 cloud.shadow_coverage = 0.38
-cloud.shadow_softness = 0.12
-cloud.shadow_wind = 1.0 0.4 0
-cloud.wind = 1.0 0.4 0.5
+cloud.shadow_softness = 0.14
+cloud.shadow_speed = 1
 cloud.wind_speed = 0.5
+# thin wisps of low cloud between the camera and the land when zoomed out (WbLife.cpp)
+cloud.wisps = 1
+cloud.wisp_alpha = 0.4
+cloud.wisp_from_tiles = 45
+cloud.wisp_full_tiles = 100
+cloud.wisp_count = 150
+cloud.wisp_box_km = 6
+cloud.wisp_size_lo_m = 300
+cloud.wisp_size_hi_m = 700
+fog.haze = 0.12
+fog.haze_start = 0.93
+fog.falloff = 0.0005
+fog.color = 0.95 0.88 0.72
+fog.sun_color = 0.45 0.34 0.2
+fog.sun_exponent = 8
 fog.density = 0.00012
 fog.start = 200000
 sky.aerial_scale = 0.15
 sky.fog_contribution = 0.3
 post.ao = 0.45
-post.contrast = 1.0
-post.saturation = 1.04
+post.contrast = 1.05
+post.saturation = 1.1
 post.vignette = 0.12
-post.bloom = 0.12
+post.bloom = 0.15
+post.local_shadows = 0.85
+post.local_highlights = 0.9
+post.gain = 1.0 0.99 0.96
+# the model-photograph camera: the top and bottom edge softly out of focus when zoomed in, eased away while the pointer
+# is near either edge (WbSky.cpp); High and Top only (WbSettings.cpp)
+dof.tiltshift = 1
+dof.sensor_mm = 2000
+dof.fstop = 5
 # the land's light softened over its facets (0 hard, 1 round)
 land.smooth = 0.25
 # foundation walls lean back by this part of their height
 wall.batter = 0.35
-# steam from the chimney (drawing only)
+# steam from the chimney (look-b, WbLife.cpp): a chuff every steam.chuff_m run, left behind in the world, carried
+# downwind and growing; a gentle simmer standing still; a soft shadow on the ground. steam.sprites = 0: the old puffs.
+steam.sprites = 1
+steam.chuff_m = 2.4
+steam.full_cms = 1400
+steam.rise_cm = 520
+steam.life = 6.0
+steam.size_cm = 75
+steam.grow = 4.6
+steam.alpha = 0.85
+steam.inherit = 0.15
+steam.drag = 1.1
+steam.buoy_cms = 45
+steam.idle_hz = 1.4
+steam.shadow = 0.4
 steam.rate_idle = 3
 steam.rate_run = 16
-steam.life = 2.6
-steam.rise_cm = 260
-steam.size_cm = 42
-steam.grow = 4.2
-steam.alpha = 0.6
 steam.wind_cm = 60 25 0
+# small life (WbLife.cpp): now and then a flock of gulls crosses the view, with real shadows
+life.birds = 1
+life.bird_every_s = 35
+life.bird_scale = 2.2
+life.bird_max_tiles = 70
+# butterflies round their spots and leaves on the gusts, only when zoomed in (faded in between 22 and 14 tiles across)
+life.small = 1
+life.butterflies = 0.3
+life.butterfly_m = 1.8
+life.leaf_m = 0.9
+life.leaf_rate = 6
 
 # water surface above level 0, in levels
 water.level = 0.08

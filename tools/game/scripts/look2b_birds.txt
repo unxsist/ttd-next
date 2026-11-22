@@ -1,0 +1,28 @@
+# look-b: gulls crossing the close view (with life.bird_every_s small), a frame every two seconds
+seed 1
+play
+preset 3
+wait 30
+cam 47 21 -45 14
+xmouse 1720 720
+waitsec 2
+jshot g_0
+waitsec 2
+jshot g_1
+waitsec 2
+jshot g_2
+waitsec 2
+jshot g_3
+waitsec 2
+jshot g_4
+waitsec 2
+jshot g_5
+waitsec 2
+jshot g_6
+waitsec 2
+jshot g_7
+waitsec 2
+jshot g_8
+waitsec 2
+jshot g_9
+quit

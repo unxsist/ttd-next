@@ -90,6 +90,8 @@ void WbGraphics::ApplyPreset(int32 Preset)
 	// reflections (the water's) at Top.
 	CVar(TEXT("r.VolumetricCloud"), Preset >= 1 ? TEXT("1") : TEXT("0"));
 	CVar(TEXT("r.Lumen.Reflections.Allow"), TEXT("1"));
+	// look-b: the model-photograph tilt-shift (depth of field, WbSky) from High; Medium and Low keep everything sharp
+	CVar(TEXT("r.DepthOfFieldQuality"), Preset >= 2 ? TEXT("2") : TEXT("0"));
 	// Look overrides from tune.txt (cvar.<name> = value) win over the preset.
 	FWbTune::Get().ForEachPrefixedText(TEXT("cvar."), [](const FString& Name, const FString& Text) { CVar(*Name, *Text); });
 	UE_LOG(LogWb, Display, TEXT("LogWb: graphics preset %s"), PresetName(Preset));

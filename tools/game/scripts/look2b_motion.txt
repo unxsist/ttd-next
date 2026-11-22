@@ -1,0 +1,64 @@
+# look-b in motion: steam, water, birds at the close view (a row of frames half a second apart), then a slow zoom out
+# to the whole map and back in (no pop; the wisps fade in and out), the wisps drifting at the widest zoom.
+seed 1
+play
+preset 3
+wait 60
+speed 0
+tool track
+xdrag tile:101.5,24.5 tile:94.5,24.5 30
+tool train
+xmouse tile:97.6,24.5
+xclick
+tool none
+speed 1
+cam 100 25 -45 12
+waitsec 3
+jshot m_a0
+waitsec 0.5
+jshot m_a1
+waitsec 0.5
+jshot m_a2
+waitsec 0.5
+jshot m_a3
+waitsec 0.5
+jshot m_a4
+waitsec 0.5
+jshot m_a5
+waitsec 2
+jshot m_a6
+waitsec 2
+jshot m_a7
+xmouse 1720 720
+xwheel -3
+waitsec 1
+jshot m_z1
+xwheel -3
+waitsec 1
+jshot m_z2
+xwheel -3
+waitsec 1
+jshot m_z3
+xwheel -3
+waitsec 1
+jshot m_z4
+xwheel -3
+waitsec 1
+jshot m_z5
+xwheel -3
+waitsec 1
+jshot m_z6
+xwheel -3
+waitsec 1.5
+jshot m_z7
+waitsec 3
+jshot m_w1
+waitsec 3
+jshot m_w2
+xwheel 6
+waitsec 1.5
+jshot m_z8
+xwheel 6
+waitsec 1.5
+jshot m_z9
+quit

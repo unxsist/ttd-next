@@ -1,0 +1,17 @@
+# look-b: the lake shore (water, glints, foam, the bed) and the bridge lake, Top preset
+seed 1
+play
+preset 3
+wait 40
+cam 113 15 -45 10
+waitsec 4
+jshot w_shore
+waitsec 0.5
+jshot w_shore_b
+cam 104 19 -45 14
+waitsec 3
+jshot w_bridge
+cam 64 40 -45 40
+waitsec 3
+jshot w_mid
+quit

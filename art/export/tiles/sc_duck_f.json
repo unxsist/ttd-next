@@ -1,0 +1,24 @@
+{
+ "id": "sc_duck_f",
+ "glb": "tiles/sc_duck_f.glb",
+ "tris": 208,
+ "bounds_m": {
+  "min": [
+   -0.33,
+   -0.13,
+   -0.0008
+  ],
+  "max": [
+   0.37,
+   0.13,
+   0.3199
+  ]
+ },
+ "slots": [
+  "sc_bird"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "the waterline under the body's middle; head to +X",
+ "material": "sc_bird: vertex colour",
+ "length_m": 0.7
+}

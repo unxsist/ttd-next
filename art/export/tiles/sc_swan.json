@@ -1,0 +1,24 @@
+{
+ "id": "sc_swan",
+ "glb": "tiles/sc_swan.glb",
+ "tris": 300,
+ "bounds_m": {
+  "min": [
+   -0.78,
+   -0.27,
+   -0.0412
+  ],
+  "max": [
+   0.88,
+   0.27,
+   0.9795
+  ]
+ },
+ "slots": [
+  "sc_bird"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "the waterline under the body's middle; head to +X",
+ "material": "sc_bird: vertex colour",
+ "length_m": 1.66
+}

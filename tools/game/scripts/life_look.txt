@@ -1,0 +1,99 @@
+# night-life (WbTownLife.cpp): the towns' small life from the game camera on seed 1 with towns and rivers on: chimney
+# smoke over Feldark at the normal zoom (40 tiles) and the closest (12), in rows of frames; a level crossing whose
+# gates close for a train and open after it; the smoke's cost at the town view (Top preset, A B A B).
+#   tools/game/run.sh life-look tools/game/scripts/life_look.txt --res 3440x1440 [--packaged]
+world towns 1
+world rivers 1
+seed 1
+play
+speed 1
+hud off
+world cam town -35 40
+wait 60
+jshot life01_town_40_a
+waitsec 1.0
+jshot life01_town_40_b
+waitsec 1.0
+jshot life01_town_40_c
+world cam town -35 12
+wait 40
+jshot life02_town_12_a
+waitsec 0.7
+jshot life02_town_12_b
+waitsec 0.7
+jshot life02_town_12_c
+waitsec 0.7
+jshot life02_town_12_d
+world cam village -40 24
+wait 40
+jshot life03_village_24
+
+# the crossing (as smoke_world.txt): track across the lane south of Feldark, a train over it
+hud on
+tool track
+cam 21 38.5 -40 14
+wait 10
+xmouse tile:18.5,38.5
+xpress
+xmouse tile:21.5,38.5
+wait 3
+xmouse tile:24.5,38.5
+wait 6
+jshot life10_crossing_preview
+xrelease
+expect exec_ok
+expect world crossings_min 1
+tool none
+hud off
+wait 40
+jshot life11_crossing_open
+hud on
+tool train
+xmouse tile:19.6,38.5
+wait 4
+xclick
+expect exec_ok
+tool none
+hud off
+waitsec 0.5
+jshot life12_gates_a
+waitsec 0.5
+jshot life12_gates_b
+waitsec 0.5
+jshot life12_gates_c
+waitsec 0.5
+jshot life12_gates_d
+waitsec 0.8
+jshot life12_gates_e
+waitsec 0.8
+jshot life12_gates_f
+waitsec 1.0
+jshot life12_gates_g
+waitsec 1.0
+jshot life12_gates_h
+waitsec 1.5
+jshot life12_gates_i
+waitsec 1.5
+jshot life12_gates_j
+waitsec 2.0
+jshot life12_gates_k
+waitsec 3.0
+jshot life12_gates_l
+
+# the cost: the town at 40 tiles, Top preset, smoke on and off twice
+fps free
+preset 3
+world cam town -35 40
+waitsec 8
+perf smoke_on1 6
+console wb.Set life.smoke 0
+waitsec 2
+perf smoke_off1 6
+console wb.Set life.smoke 1
+waitsec 3
+perf smoke_on2 6
+console wb.Set life.smoke 0
+waitsec 2
+perf smoke_off2 6
+console wb.Set life.smoke 1
+quit

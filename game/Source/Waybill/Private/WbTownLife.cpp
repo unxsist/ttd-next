@@ -3,6 +3,7 @@
 #include "WbCamera.h"
 #include "WbCommon.h"
 #include "WbGame.h"
+#include "WbLand.h"
 #include "WbLife.h"
 #include "WbTune.h"
 #include "WbWorld.h"
@@ -178,7 +179,13 @@ void AWbTownLife::Scan()
 				}
 			}
 		}
-		UE_LOG(LogWb, Display, TEXT("LogWb: town life: %d chimneys smoke, %d level crossings"), Sources.Num(), Crossings.Num());
+		ScanWater();
+		for (int32 i = 0; i < FMath::Min(Spots.Num(), 12); ++i)
+		{
+			const FVector M = Wb::ToMap(Spots[i].Centre);
+			UE_LOG(LogWb, Display, TEXT("LogWb: town life: water birds at tile %.1f %.1f (%s x%d)"), M.X, M.Y, Spots[i].Kind == 0 ? TEXT("swans") : Spots[i].Axis.IsZero() ? TEXT("mallards") : TEXT("mallards on the river"), Spots[i].Count);
+		}
+		UE_LOG(LogWb, Display, TEXT("LogWb: town life: %d chimneys smoke, %d level crossings, %d water-bird spots"), Sources.Num(), Crossings.Num(), Spots.Num());
 	}
 	else
 	{
@@ -414,6 +421,216 @@ void AWbTownLife::Gates(float Dt)
 	}
 }
 
+// ------------------------------------------------------------------------------------------------------ water birds
+
+void AWbTownLife::ScanWater()
+{
+	Spots.Reset();
+	const wbg::Core& Core = Game->Core();
+	const FWbTune& T = FWbTune::Get();
+	const int32 W = MapW, H = MapH;
+	// 1 open water, 2 water by or under a bridge, 4 a calm river tile, 8 land
+	TArray<uint8> F; F.Init(8, W * H);
+	TArray<uint8> Links; Links.Init(0, W * H);
+	for (int32 Y = 0; Y < H; ++Y)
+	{
+		for (int32 X = 0; X < W; ++X)
+		{
+			const wbg::Tile Tl = Core.tile(X, Y);
+			uint8& V = F[Y * W + X];
+			if (Tl.water) { V = (Tl.under_bridge || Tl.bridge_head || Tl.pieces) ? 2 : 1; }
+			else if (Tl.river && !Tl.under_bridge && !Tl.pieces)
+			{
+				const wbg::RiverTile Rv = Core.river(X, Y);
+				if (!Rv.rapid && !Rv.spring && !Rv.mouth) { V = 4; Links[Y * W + X] = Rv.links; }
+			}
+		}
+	}
+	auto At = [&](int32 X, int32 Y) -> uint8 { return (X < 0 || Y < 0 || X >= W || Y >= H) ? 8 : F[Y * W + X]; };
+	const float Share = T.F(TEXT("life.waterbird_share"), 0.45f);
+	// lakes: each body of water (4-neighbours) by its hash
+	TArray<int32> Body; Body.Init(-1, W * H);
+	TArray<int32> Stack;
+	int32 NBodies = 0;
+	for (int32 i0 = 0; i0 < W * H; ++i0)
+	{
+		if (F[i0] > 2 || Body[i0] >= 0) { continue; }
+		TArray<int32> Tiles;
+		Stack.Reset(); Stack.Add(i0); Body[i0] = NBodies;
+		while (Stack.Num())
+		{
+			const int32 i = Stack.Pop();
+			Tiles.Add(i);
+			const int32 X = i % W, Y = i / W;
+			const int32 Nb[4] = { X > 0 ? i - 1 : -1, X < W - 1 ? i + 1 : -1, Y > 0 ? i - W : -1, Y < H - 1 ? i + W : -1 };
+			for (int32 n : Nb) { if (n >= 0 && F[n] <= 2 && Body[n] < 0) { Body[n] = NBodies; Stack.Add(n); } }
+		}
+		const uint32 Hb = Mix(uint32(i0), 0xB1D5u);
+		++NBodies;
+		if (Tiles.Num() < 9 || U01(Hb) >= Share) { continue; }
+		// open water near the bank: the 3 x 3 round it open water, no bridge within two tiles, land within two
+		TArray<int32> Cand;
+		for (int32 i : Tiles)
+		{
+			const int32 X = i % W, Y = i / W;
+			bool bOk = true, bLand = false;
+			for (int32 dy = -2; dy <= 2 && bOk; ++dy)
+			{
+				for (int32 dx = -2; dx <= 2; ++dx)
+				{
+					const uint8 V = At(X + dx, Y + dy);
+					if (V == 2) { bOk = false; break; }
+					if (FMath::Abs(dx) <= 1 && FMath::Abs(dy) <= 1 && V != 1) { bOk = false; break; }
+					bLand |= V >= 4;
+				}
+			}
+			if (bOk && bLand) { Cand.Add(i); }
+		}
+		const int32 Want = FMath::Min(3, 1 + Tiles.Num() / 400);
+		for (int32 k = 0; k < Want && Cand.Num() > 0; ++k)
+		{
+			const uint32 Hk = Mix(Hb, uint32(k) + 3u);
+			const int32 i = Cand[int32(Hk % uint32(Cand.Num()))];
+			const int32 X = i % W, Y = i / W;
+			if (Spots.ContainsByPredicate([&](const FFlockSpot& S) { return FVector::Dist2D(S.Centre, Wb::ToUE(X + 0.5, Y + 0.5, 0)) < 5.0 * Wb::TileUU; })) { continue; }
+			FFlockSpot S;
+			S.Centre = Wb::ToUE(X + 0.5, Y + 0.5, AWbLand::WaterLevel());
+			S.Kind = U01(Hk >> 3) < 0.45f ? 0 : 1;     // 0 swans, 1 mallards
+			S.Count = S.Kind == 0 ? 2 : 2 + int32((Hk >> 9) % 3u);
+			S.Rx = float(Wb::TileUU) * FMath::Lerp(0.45f, 0.8f, U01(Hk >> 12));
+			S.Ry = float(Wb::TileUU) * FMath::Lerp(0.3f, 0.55f, U01(Hk >> 15));
+			S.Turn = U01(Hk >> 18) * 2.0f * PI;
+			S.Seed = int32(Hk & 0x7FFFFFFF);
+			Spots.Add(S);
+		}
+	}
+	// rivers: a few calm straight reaches (the tile and both neighbours along it calm river) get a pair of mallards
+	const float RiverShare = T.F(TEXT("life.waterbird_river_share"), 0.05f);
+	const double Surface = T.F(TEXT("river.surface_m"), 0.9f) * 100.0;
+	for (int32 Y = 0; Y < H; ++Y)
+	{
+		for (int32 X = 0; X < W; ++X)
+		{
+			if (F[Y * W + X] != 4) { continue; }
+			const uint8 L = Links[Y * W + X];
+			const bool bAlongX = L == 3, bAlongY = L == 12;
+			if (!bAlongX && !bAlongY) { continue; }
+			const int32 Dx = bAlongX ? 1 : 0, Dy = bAlongY ? 1 : 0;
+			if (At(X - Dx, Y - Dy) != 4 || At(X + Dx, Y + Dy) != 4) { continue; }
+			const uint32 Hr = Mix(uint32(Y * W + X), 0xD0C5u);
+			if (U01(Hr) >= RiverShare) { continue; }
+			const FVector C = Wb::ToUE(X + 0.5, Y + 0.5, 0);
+			if (Spots.ContainsByPredicate([&](const FFlockSpot& S) { return FVector::Dist2D(S.Centre, C) < 6.0 * Wb::TileUU; })) { continue; }
+			FFlockSpot S;
+			S.Centre = FVector(C.X, C.Y, Game->GetLand()->SurfaceLevel(X + 0.5, Y + 0.5) * Wb::LevelUU - Surface);
+			S.Axis = bAlongX ? FVector2D(1, 0) : FVector2D(0, 1);
+			S.Kind = 1;
+			S.Count = 2;
+			S.Rx = float(Wb::TileUU) * 0.9f;
+			S.Ry = 60.0f;
+			S.Seed = int32(Hr & 0x7FFFFFFF);
+			Spots.Add(S);
+		}
+	}
+}
+
+void AWbTownLife::WaterBirds(float Dt)
+{
+	const FWbTune& T = FWbTune::Get();
+	const bool bOn = T.F(TEXT("life.waterbirds"), 1.0f) > 0.5f;
+	if (!bBirdsTried && bOn)
+	{
+		bBirdsTried = true;
+		static const TCHAR* const Names[3] = { TEXT("sc_swan"), TEXT("sc_duck_m"), TEXT("sc_duck_f") };
+		for (const TCHAR* N : Names) { if (!Game->Assets().HasArt(N)) { UE_LOG(LogWb, Display, TEXT("LogWb: town life: no water birds (%s missing)"), N); return; } }
+		for (const TCHAR* N : Names) { Birds.Add(NewIsm(this, Game->Assets().Mesh(N))); }
+		UProceduralMeshComponent* C = NewObject<UProceduralMeshComponent>(this);
+		C->SetupAttachment(RootComponent);
+		C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		C->SetCastShadow(false);
+		C->bUseAsyncCooking = false;
+		C->SetMobility(EComponentMobility::Movable);
+		C->RegisterComponent();
+		WakeMesh = C;
+	}
+	if (Birds.Num() < 3 || !Rig) { return; }
+	const FWbView& V = Rig->GetView();
+	const float Tiles = float(Rig->TilesAcross());
+	// they grow in from nothing while still tiny as the view comes down (no pop), and are gone at the wide zooms
+	const float Grow = bOn ? 1.0f - FMath::SmoothStep(T.F(TEXT("life.waterbird_full_tiles"), 60.0f), T.F(TEXT("life.waterbird_off_tiles"), 85.0f), Tiles) : 0.0f;
+	const double Reach = Tiles * Wb::TileUU * 1.0 + 4000.0;
+	const float Speed = T.F(TEXT("life.waterbird_cms"), 35.0f);
+	const float SwanScale = T.F(TEXT("life.swan_scale"), 1.6f), DuckScale = T.F(TEXT("life.duck_scale"), 1.8f);
+	TArray<FTransform> X[3];
+	struct FWake { FVector P; float Size, Spin, A; };
+	TArray<FWake> Wk;
+	for (const FFlockSpot& S : Spots)
+	{
+		if (Grow < 0.01f || FVector::Dist2D(S.Centre, V.Focus) > Reach) { continue; }
+		for (int32 b = 0; b < S.Count; ++b)
+		{
+			FRandomStream R(S.Seed + b * 977);
+			// each bird a little behind the one before it on the same path, with its own small wander
+			const bool bRiver = !S.Axis.IsZero();
+			const float Len = bRiver ? S.Rx * 4.0f : 2.0f * PI * FMath::Sqrt(0.5f * (S.Rx * S.Rx + S.Ry * S.Ry));
+			const double Phase = (Clock * Speed - b * (S.Kind == 0 ? 420.0 : 160.0) - R.FRandRange(0.0f, 60.0f)) / Len + (S.Seed % 1000) * 0.001;
+			auto Pos = [&](double Ph) -> FVector2D
+			{
+				const double A = 2.0 * PI * Ph;
+				if (bRiver)
+				{
+					// up and down the reach, turning round at each end in a small arc
+					const double U = FMath::Sin(A), Side = FMath::Cos(A);
+					return FVector2D(S.Centre.X, S.Centre.Y) + FVector2D(S.Axis.X, -S.Axis.Y) * (S.Rx * U) + FVector2D(S.Axis.Y, S.Axis.X) * (S.Ry * Side + 25.0 * FMath::Sin(A * 3.0 + b));
+				}
+				const FVector2D E(S.Rx * FMath::Cos(A) + 60.0 * FMath::Sin(A * 3.0 + b), S.Ry * FMath::Sin(A) + 50.0 * FMath::Cos(A * 2.0 + b));
+				const double Cs = FMath::Cos(S.Turn), Sn = FMath::Sin(S.Turn);
+				return FVector2D(S.Centre.X, S.Centre.Y) + FVector2D(E.X * Cs - E.Y * Sn, E.X * Sn + E.Y * Cs);
+			};
+			const FVector2D P = Pos(Phase), Ahead = Pos(Phase + 0.004);
+			const FVector2D D = (Ahead - P).GetSafeNormal();
+			const float Yaw = FMath::RadiansToDegrees(FMath::Atan2(D.Y, D.X));
+			const int32 Mesh = S.Kind == 0 ? 0 : ((b & 1) ? 2 : 1);
+			const float Sc = (S.Kind == 0 ? SwanScale : DuckScale) * Grow;
+			// a slow bob on the water
+			const float Bob = 1.5f * FMath::Sin(float(Clock) * 1.3f + b * 2.1f);
+			X[Mesh].Add(FTransform(FRotator(0.6f * FMath::Sin(float(Clock) * 0.9f + b), Yaw, 0.0f), FVector(P.X, P.Y, S.Centre.Z + Bob), FVector(Sc)));
+			// the wake: a few faint flat puffs along the path behind, spreading and fading
+			const float Body = (S.Kind == 0 ? 160.0f * SwanScale : 65.0f * DuckScale);
+			for (int32 k = 1; k <= 4; ++k)
+			{
+				const FVector2D Q = Pos(Phase - k * Body * 0.55f / Len);
+				Wk.Add(FWake{ FVector(Q.X, Q.Y, S.Centre.Z + 30.0), Body * (0.55f + 0.32f * k), float(FMath::Atan2(D.Y, D.X)) + k * 0.7f, Grow * T.F(TEXT("life.waterbird_wake"), 0.22f) * (1.0f - k / 5.0f) });
+			}
+		}
+	}
+	for (int32 m = 0; m < 3; ++m)
+	{
+		UInstancedStaticMeshComponent* C = Birds[m];
+		if (C->GetInstanceCount() != X[m].Num()) { C->ClearInstances(); if (X[m].Num()) { C->AddInstances(X[m], false, true, false); } }
+		else if (X[m].Num()) { C->BatchUpdateInstancesTransforms(0, X[m], true, true, true); }
+	}
+	if (!WakeMesh) { return; }
+	if (Wk.Num() == 0 || !SmokeMat) { if (WakeMesh->GetNumSections() > 0) { WakeMesh->ClearAllMeshSections(); } return; }
+	TArray<FVector> Pos; TArray<FVector> Nrm; TArray<FVector2D> Uv; TArray<FColor> Col; TArray<int32> Idx; TArray<FProcMeshTangent> Tan;
+	for (int32 i = 0; i < Wk.Num(); ++i)
+	{
+		const FWake& Wv = Wk[i];
+		const float Cs = FMath::Cos(Wv.Spin), Sn = FMath::Sin(Wv.Spin);
+		const FVector R = FVector(Cs, Sn, 0.0f) * (Wv.Size * 0.5f), U = FVector(-Sn, Cs, 0.0f) * (Wv.Size * 0.5f);
+		const float U0 = (i % 2) * 0.5f, V0 = (i / 2 % 2) * 0.5f;
+		const int32 B = Pos.Num();
+		Pos.Append({ Wv.P - R - U, Wv.P + R - U, Wv.P + R + U, Wv.P - R + U });
+		Nrm.Append({ FVector::UpVector, FVector::UpVector, FVector::UpVector, FVector::UpVector });
+		Uv.Append({ FVector2D(U0, V0), FVector2D(U0 + 0.5f, V0), FVector2D(U0 + 0.5f, V0 + 0.5f), FVector2D(U0, V0 + 0.5f) });
+		const FColor Cl = FLinearColor(0.9f, 0.93f, 0.95f, FMath::Clamp(Wv.A, 0.0f, 1.0f)).ToFColor(false);
+		Col.Append({ Cl, Cl, Cl, Cl });
+		Idx.Append({ B, B + 2, B + 1, B, B + 3, B + 2 });
+	}
+	WakeMesh->CreateMeshSection(0, Pos, Idx, Nrm, Uv, Col, Tan, false);
+	WakeMesh->SetMaterial(0, SmokeMat);
+}
+
 void AWbTownLife::Tick(float Dt)
 {
 	Super::Tick(Dt);
@@ -425,4 +642,5 @@ void AWbTownLife::Tick(float Dt)
 	Scan();
 	Smoke(Dt);
 	Gates(Dt);
+	WaterBirds(Dt);
 }

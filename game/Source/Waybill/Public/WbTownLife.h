@@ -9,6 +9,9 @@
 // WbTownLife.cpp). Only chimneys round the view smoke; one coming into view starts with a whole plume (no pop).
 // Gates: rd_crossing_gate_l / _r (art/blender/tiles/town.py), four a crossing at their hinges, instanced; the crossing
 // itself is drawn by AWbWorld.
+// Water birds: a pair of swans or a few mallards on some lakes and river reaches (by a hash of the water body), gliding
+// slow loops on open water near the bank (every tile of a loop's 3 x 3 is water, none under a bridge), or up and down a
+// calm river reach; sc_swan, sc_duck_m, sc_duck_f (art/blender/tiles/waterbirds.py), a faint wake of flat puffs.
 #pragma once
 
 #include "CoreMinimal.h"
@@ -38,6 +41,8 @@ public:
 private:
 	struct FSource { FVector P = FVector::ZeroVector; float Rate = 1.0f; float Strength = 1.0f; int32 Seed = 0; bool bActive = false; float Debt = 0.0f; };
 	struct FPuff { FVector P, V; float Age, Life, Size, Spin, SpinRate, Wob; int32 Frame; int32 Src; };
+	/** A water bird's home: a loop round Centre (Unreal), or a river reach (Axis set, Radius along it). */
+	struct FFlockSpot { FVector Centre = FVector::ZeroVector; FVector2D Axis = FVector2D::ZeroVector; float Rx = 0, Ry = 0, Turn = 0; int32 Kind = 0; int32 Count = 1; int32 Seed = 0; };
 	struct FCrossing { FIntPoint Tile; FTransform X; FVector2D C, Axis; float Pos = 0.0f; bool bClosed = false; float Hold = 0.0f; bool bMoved = true; };
 
 	void Scan();
@@ -45,6 +50,8 @@ private:
 	void Gates(float Dt);
 	void StepPuffs(TArray<FPuff>& List, float Dt, const FVector& Wind);
 	void Spawn(int32 Src, float Age);
+	void ScanWater();
+	void WaterBirds(float Dt);
 
 	UPROPERTY(Transient) TObjectPtr<UWbGame> Game;
 	UPROPERTY(Transient) TObjectPtr<AWbCameraRig> Rig;
@@ -52,6 +59,10 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> SmokeMat;
 	UPROPERTY(Transient) TObjectPtr<UInstancedStaticMeshComponent> GateL;
 	UPROPERTY(Transient) TObjectPtr<UInstancedStaticMeshComponent> GateR;
+	UPROPERTY(Transient) TArray<TObjectPtr<UInstancedStaticMeshComponent>> Birds;    // sc_swan, sc_duck_m, sc_duck_f
+	UPROPERTY(Transient) TObjectPtr<UProceduralMeshComponent> WakeMesh;
+	TArray<FFlockSpot> Spots;
+	bool bBirdsTried = false;
 
 	TArray<FSource> Sources;
 	TArray<FPuff> Puffs;

@@ -27,7 +27,7 @@ void FWbHud::Title()
 	Panes.Add(FWbRect(0, 0, W, H));
 	const float Cw = FMath::Clamp(W * 0.22f, 340.0f, 420.0f);
 	const FWbRect Col(0.0f, 0.0f, Cw, H);
-	D.Blur(Col, 24.0f, 12.0f);
+	D.Blur(Col, 0.0f, 14.0f);
 	D.Fill(Col, PaneT);
 	D.Fill(FWbRect(Col.R() - 1.0f, 0.0f, 1.0f, H), Rule);
 	const float X = 48.0f, Iw = Cw - 2.0f * X + 16.0f;

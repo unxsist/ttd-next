@@ -1,0 +1,227 @@
+# Playtest 2a, session 2: the loop to the first node (the notes of step 2a-playtest). Session 1's line is laid again
+# quickly through the tools (the same input path), then: a short bridge refused and paid in timber, a second train
+# cloned in the depot and held there, Signalling opening, a second platform and Suggest, both trains running.
+#   tools/game/run.sh pt-loop tools/game/scripts/play2_loop.txt --res 3440x1440
+preset 3
+world camps 1
+seed 7
+play
+speed 0
+chain plan
+expect plan
+bail
+chain cam plan:mid -35 30
+wait 20
+tool station
+xdrag plan:a0 plan:a1 20
+expect exec_ok
+xdrag plan:b0 plan:b1 20
+expect exec_ok
+tool track
+xdrag plan:line0 plan:line1 30
+expect exec_ok
+action tool_works
+xmouse plan:works
+wait 6
+xclick
+expect exec_ok
+tool depot
+xmouse plan:depot
+wait 4
+xclick
+expect exec_ok
+xkey Escape
+wait 4
+xmouse plan:depot
+xclick
+wait 6
+xmouse ui:depot_new
+xclick
+wait 4
+xmouse ui:buy_0
+xclick
+wait 4
+xmouse ui:buy_5
+xclick
+wait 2
+xclick
+wait 2
+xclick
+wait 4
+xmouse ui:depot_open
+xclick
+wait 6
+xmouse ui:order_add
+xclick
+wait 4
+xmouse plan:a0+1,0
+xclick
+wait 4
+xmouse plan:b0+1,0
+xclick
+wait 4
+expect orders 1 2
+xmouse ui:order_full_load_0
+xclick
+wait 4
+xmouse ui:train_go
+xclick
+wait 4
+xkey Escape
+wait 4
+# the clock starts here: the first train runs
+expect tick
+speed 4
+until stock 1 10 300
+expect tick
+speed 1
+
+# a short bridge (4 tiles) with too little timber: the cost at the pointer, the refusal
+chain cam plan:bridge0 -40 22
+wait 10
+xmouse ui:tool_bridge
+wait 8
+jshot p2_01_bridge_hover
+xclick
+wait 4
+xmouse plan:bridge0
+xpress
+xmouse plan:bridge1
+wait 10
+jshot p2_02_bridge_short
+xrelease
+wait 6
+expect bridges 0
+jshot p2_03_bridge_refused_after
+xkey Escape
+# wait for timber, then the bridge again
+speed 4
+until stock 1 70 400
+expect tick
+speed 1
+xmouse ui:tool_bridge
+xclick
+wait 4
+xmouse plan:bridge0
+xpress
+xmouse plan:bridge1
+wait 10
+jshot p2_04_bridge_affordable
+xrelease
+wait 20
+expect bridges 1
+jshot p2_05_bridge_built
+xkey Escape
+
+# a second train: clone the first in the depot panel (an engine costs timber now)
+speed 4
+until stock 1 130 600
+expect tick
+speed 1
+chain cam plan:depot -40 22
+wait 6
+xmouse plan:depot
+xclick
+wait 8
+jshot p2_06_depot_panel
+xmouse ui:depot_clone
+wait 8
+jshot p2_07_clone_hover
+xclick
+wait 8
+expect trains 2
+jshot p2_08_cloned
+xmouse ui:depot_go
+xclick
+wait 30
+jshot p2_09_second_started
+speed 4
+waitsec 6
+speed 1
+wait 10
+jshot p2_10_held_in_depot
+xmouse ui:news_top
+wait 10
+jshot p2_11_news_hover
+xmouse ui:research_open
+wait 10
+jshot p2_12_goal_hover
+xmouse 1720 500
+# on to Signalling
+speed 4
+until node 0 0 900
+expect tick
+speed 1
+wait 4
+jshot p2_13_node_open
+wait 30
+jshot p2_14_node_open_1s
+xmouse ui:news_top
+wait 10
+jshot p2_15_node_news_hover
+xmouse ui:tool_signal
+wait 8
+jshot p2_16_signal_unlocked_hover
+xclick
+wait 8
+jshot p2_17_signal_tray
+# a second platform beside station A (one side or the other), joined to the line
+xkey Escape
+xmouse ui:tool_station
+xclick
+chain cam plan:a1 -35 18
+wait 6
+xmouse plan:a0+0,-1
+xpress
+xmouse plan:a1+0,-1
+wait 8
+jshot p2_18_platform2_preview_n
+xrelease
+wait 6
+xmouse plan:a0+0,1
+xpress
+xmouse plan:a1+0,1
+wait 8
+jshot p2_19_platform2_preview_s
+xrelease
+wait 10
+jshot p2_20_platform2
+xmouse ui:tool_track
+xclick
+xdrag plan:a1+1,-1 plan:a1+2,0 12
+wait 6
+xdrag plan:a1+1,1 plan:a1+2,0 12
+wait 10
+jshot p2_21_platform2_joined
+# Suggest: the signal tool's helper over the station's throat
+xmouse ui:tool_signal
+xclick
+wait 6
+xmouse ui:sig_suggest
+wait 6
+jshot p2_22_suggest_hover
+xclick
+wait 4
+xmouse plan:a1+1,0
+wait 10
+jshot p2_23_suggest_ghost
+xclick
+wait 10
+jshot p2_24_suggest_placed
+expect signals_min 1
+xkey Escape
+# both trains running? the train list
+xmouse ui:trains
+xclick
+wait 10
+jshot p2_25_train_list
+speed 4
+waitsec 20
+speed 1
+chain cam plan:mid -35 30
+wait 10
+jshot p2_26_both_running
+xkey L
+wait 8
+jshot p2_27_list_later
+quit

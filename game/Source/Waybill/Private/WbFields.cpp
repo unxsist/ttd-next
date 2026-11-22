@@ -263,9 +263,27 @@ void AWbFields::BuildChunk(int32 Cx, int32 Cy)
 
 			// ---- the edges: a hedge, fence, wall or gate along each edge the core gives a boundary
 			static const int32 EC[4][2] = { { 0, 2 }, { 1, 3 }, { 0, 1 }, { 2, 3 } };   // the edge's corners (SW, SE, NW, NE), along +X or +Y
+			// day nature-look: where a field was cleared beside it (track laid, land shaped) the core draws no boundary; a
+			// hedge closes the gap along track and along plain land left by a cleared field (drawn only, field.gap_hedges)
+			uint8 EdgeKind[4] = { F.edge[0], F.edge[1], F.edge[2], F.edge[3] };
+			if (Tune.F(TEXT("field.gap_hedges"), 1.0f) > 0.5f)
+			{
+				static const FIntPoint Nb2[4] = { FIntPoint(-1, 0), FIntPoint(1, 0), FIntPoint(0, -1), FIntPoint(0, 1) };
+				for (int32 e = 0; e < 4; ++e)
+				{
+					if (EdgeKind[e] != 0 || !(Mask & (1 << e))) { continue; }
+					const int32 Nx = X + Nb2[e].X, Ny = Y + Nb2[e].Y;
+					if (Nx < 0 || Ny < 0 || Nx >= W || Ny >= H) { continue; }
+					const wbg::Tile Tn = Core.tile(Nx, Ny);
+					const bool bTrack = Tn.pieces != 0 && !Tn.road && !Tn.bridge_head && !Tn.tunnel_mouth && Tn.station == 0 && Tn.depot == 0;
+					const bool bPlain = Tn.pieces == 0 && !Tn.water && !Tn.taken() && Tn.structure == 0 && Tn.station == 0 && Tn.depot == 0 && Tn.rocks == 0
+						&& Tn.trees == 0 && Tn.field == 0 && !Tn.under_bridge;
+					if (bTrack || bPlain) { EdgeKind[e] = 1; }
+				}
+			}
 			for (int32 e = 0; e < 4; ++e)
 			{
-				if (F.edge[e] == 0 || F.edge[e] > 4) { continue; }
+				if (EdgeKind[e] == 0 || EdgeKind[e] > 4) { continue; }
 				const bool bAlongY = e < 2;
 				const double Ha = h[EC[e][0]] * L, Hb = h[EC[e][1]] * L;
 				const double Mu = e == 0 ? 0.0 : e == 1 ? 1.0 : 0.5, Mv = e == 2 ? 0.0 : e == 3 ? 1.0 : 0.5;
@@ -276,9 +294,9 @@ void AWbFields::BuildChunk(int32 Cx, int32 Cy)
 				// flipped end for end now and then (no two runs alike); a flipped run's slope flips with it
 				const bool bFlip = (Eh >> 3) & 1;
 				// day nature-look: a grown hedge is not one height: each run its own height and width (walls and fences as made)
-				const bool bHedge = F.edge[e] == 1;
+				const bool bHedge = EdgeKind[e] == 1;
 				const FVector Grow = bHedge ? FVector(1.0, 0.85 + 0.4 * FieldRand01(Eh >> 21), 0.7 + 0.65 * FieldRand01(Eh >> 25)) : FVector(1.0);
-				Inst.FindOrAdd(EdgeArt[F.edge[e]]).Add(FTransform(FRotator(bFlip ? -Pitch : Pitch, Yaw + (bFlip ? 180.0 : 0.0), 0), Mid, Grow));
+				Inst.FindOrAdd(EdgeArt[EdgeKind[e]]).Add(FTransform(FRotator(bFlip ? -Pitch : Pitch, Yaw + (bFlip ? 180.0 : 0.0), 0), Mid, Grow));
 				// day nature-look: more hedgerow trees (drawn only): one hedge run in four without the core's tree gets one
 				const bool bExtraTree = F.edge[e] == 1 && !(F.edge_tree & (1 << e)) && (Eh >> 27) % 4u == 0u && Tune.F(TEXT("field.hedge_trees"), 1.0f) > 0.5f;
 				if ((F.edge_tree & (1 << e)) || bExtraTree)

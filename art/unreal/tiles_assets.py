@@ -238,7 +238,7 @@ def build_field_master(mpc):
         sc[name] = g.scalar(name, val)
     vc = {}
     for name, col in (("Tint", (1.0, 1.0, 1.0)), ("TintB", (1.0, 1.0, 1.0)), ("Tint2", (1.0, 1.0, 1.0)), ("EdgeTint", (0.75, 0.95, 0.55)),
-                      ("PoppyCol", (0.55, 0.03, 0.02))):
+                      ("PoppyCol", (0.55, 0.03, 0.02)), ("HeadCol", (0.10, 0.15, 0.035))):
         vc[name] = g.vector(name, col)
     def pick(*names):
         return [(n, sc[n]) if n in sc else (n, vc[n]) for n in names]
@@ -276,10 +276,13 @@ def build_field_master(mpc):
             " float pf = step(1.0 - Poppy * pb, sp) * saturate(Poppy * 4.0) * (1.0 - smoothstep(0.12, 0.2, pr));"
             " float pfar = saturate((0.35 / max(px, 1e-3) - 0.5));"
             " c = lerp(c, PoppyCol.rgb, lerp(Poppy * pb * 0.18, pf, pfar));"
+            # the headland where the mask does not cut (and the clip's own edge): a grass margin
+            " float lum = dot(t1, float3(0.2126, 0.7152, 0.0722));"
+            " c = lerp(c, HeadCol.rgb * (0.75 + 0.5 * F.n(m / 1.3 + 4.2)) * (0.8 + 0.4 * lum), 1.0 - smoothstep(-0.05, 0.05, dd));"
             " return c;")
     base = g.custom(code, common + [("Tex", tex), ("Tex2", tex2)] + pick("Sheen", "Tone", "ToneMetres", "Detail", "Sat", "TexMetres", "Head", "HeadRag",
                     "Thin", "ThinAmount", "Poppy", "PoppyBand", "StripM", "StripTone", "Split", "Harvest", "Var", "LandM", "LandTone", "Tint", "TintB", "Tint2",
-                    "EdgeTint", "PoppyCol"), description="Field")
+                    "EdgeTint", "PoppyCol", "HeadCol"), description="Field")
     MEL.connect_material_property(base, "", MP.MP_BASE_COLOR)
     # the normal, in world space: the texture's rows as a height (its luminance), the broad lands across the rows
     ncode = (field_fn() + strip +
@@ -297,11 +300,13 @@ def build_field_master(mpc):
     MEL.connect_material_property(nrm, "", MP.MP_NORMAL)
     ocode = field_fn() + " return dd > 0.0 ? 1.0 : 0.0;"
     op = g.custom(ocode, common + pick("Head", "HeadRag"), output_type=unreal.CustomMaterialOutputType.CMOT_FLOAT1, description="FieldHeadland")
-    MEL.connect_material_property(op, "", MP.MP_OPACITY_MASK)
+    ok_mask = MEL.connect_material_property(op, "", MP.MP_OPACITY_MASK)
     MEL.connect_material_property(g.scalar("Roughness", 0.92), "", MP.MP_ROUGHNESS)
     MEL.connect_material_property(g.scalar("Specular", 0.3), "", MP.MP_SPECULAR)
     MEL.recompile_material(m)
     EAL.save_loaded_asset(m)
+    log(f"M_TileField: blend {m.get_editor_property('blend_mode')}, tangent-space normal {m.get_editor_property('tangent_space_normal')}, "
+        f"mask linked {ok_mask}, mask node {MEL.get_material_property_input_node(m, MP.MP_OPACITY_MASK)}")
 
 
 def build_field_art(mpc):

@@ -424,6 +424,7 @@ void AWbLand::BuildChunk(int32 Cx, int32 Cy)
 				const FColor Cc = bCapStone ? WallCol : TopCol[k];
 				const int32 Base = P.Num();
 				P.Append({ Top, F0, F1 });
+				if (!bCapStone) { Uv1.Append({ FVector2D::ZeroVector, FVector2D::ZeroVector, FVector2D::ZeroVector }); }   // day nature-look
 				Nn.Append({ N, N, N });
 				U.Append({ FVector2D(0.5, 0), FVector2D(0, 1), FVector2D(1, 1) });
 				Cl.Append({ Cc, Cc, Cc });

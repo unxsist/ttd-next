@@ -398,7 +398,8 @@ Suggestion station(const Ctx& c, uint32_t st) {
         walk(s, out_legs[i], kReach, [&](const Seg& g) {
           if (g.worm || dir) return dir != 0;
           if (const SigData* d = sig_on(s, {g.x, g.y}, Piece(g.piece)))
-            if (d->dirs != 3 && is_straight(Piece(g.piece))) dir = d->dirs == 1 ? 1 : -1;
+            if (d->dirs != 3 && is_straight(Piece(g.piece)) && SignalKind(d->kind) != SignalKind::Path)
+              dir = d->dirs == 1 ? 1 : -1;
           return dir != 0;
         });
         if (!dir) dir = le.along_x ? (le.row == low ? 1 : -1) : (le.row == low ? -1 : 1);
@@ -541,17 +542,30 @@ Suggestion double_line(const Ctx& c, TileXY t, Piece p) {
     b.sg.layout = Layout::Unusual;
     return b.sg;
   }
-  for (TileXY track : {t, other}) {
-    // which way trains run on it: a one-way signal already on it says; else keep to the right
-    int dir = 0;  // +1 forward, -1 backward
-    for (int k = -kReach; k <= kReach && !dir; ++k) {
-      const TileXY q = along_x ? TileXY{track.x + k, track.y} : TileXY{track.x, track.y + k};
-      if (!plain_track(s, q) || !has_piece(s.td(q).pieces, p)) continue;
-      if (const SigData* d = sig_on(s, q, p))
-        if (d->dirs != 3) dir = d->dirs == 1 ? 1 : -1;
-    }
+  // which way trains run on each: a one-way signal already on it says (a one-way path signal, or a block signal facing
+  // one way; a two-way path signal faces into a junction or station either way and says nothing); the other track of
+  // a double line runs the other way; with nothing to go by, keep to the right
+  int dirs_of[2] = {0, 0};
+  const TileXY tracks[2] = {t, other};
+  for (int i = 0; i < 2; ++i) {
+    const TileXY track = tracks[i];
+    // the nearest one-way signal along the line, either way
+    for (int k = 0; k <= kReach && !dirs_of[i]; ++k)
+      for (int sgn : {-1, 1}) {
+        if (dirs_of[i] || (k == 0 && sgn > 0)) continue;
+        const TileXY q = along_x ? TileXY{track.x + sgn * k, track.y} : TileXY{track.x, track.y + sgn * k};
+        if (!plain_track(s, q) || !has_piece(s.td(q).pieces, p)) continue;
+        if (const SigData* d = sig_on(s, q, p))
+          if (d->dirs != 3 && SignalKind(d->kind) != SignalKind::Path) dirs_of[i] = d->dirs == 1 ? 1 : -1;
+      }
+  }
+  if (!dirs_of[0] && dirs_of[1]) dirs_of[0] = -dirs_of[1];
+  if (!dirs_of[1] && dirs_of[0]) dirs_of[1] = -dirs_of[0];
+  for (int i = 0; i < 2; ++i) {
+    const TileXY track = tracks[i];
+    int dir = dirs_of[i];  // +1 forward, -1 backward
     if (!dir) {
-      const bool low = along_x ? track.y < (track == t ? other.y : t.y) : track.x < (track == t ? other.x : t.x);
+      const bool low = along_x ? track.y < tracks[1 - i].y : track.x < tracks[1 - i].x;
       // right-hand running: eastbound on the south track, northbound on the east track
       dir = along_x ? (low ? 1 : -1) : (low ? -1 : 1);
     }

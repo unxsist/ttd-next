@@ -346,7 +346,7 @@ after its first publication are listed in the notes of step 1c.
 - **New reasons** (keys): `signal_not_here`, `signal_on_structure`, `no_signal`, `signals_in_way`,
   `path_signal_one_way`, `signal_already_there`, `layout_unusual`, `nothing_to_signal`, `suggestion_in_place`,
   `train_wrecked` (start, stop, turn or send a wreck to a depot).
-- **Saving:** a SIG1 block after the rest, only when there are signals, reservations, waits or crashes: 1b saves load
+- **Saving:** a SIG2 block (SIG1 earlier on 2026-11-22, still read) after the rest, only when there are signals, reservations, waits or crashes: 1b saves load
   unchanged and maps without signals save and hash exactly as before.
 
 ## For the game (1c)

@@ -112,9 +112,10 @@ struct Train {
   uint32_t wait_station = 0;      // wait_kind Platform: the station
   Seg wait_seg;                   // the seg it waits to enter
   int32_t wreck = 0;              // > 0: wrecked; ticks until it is cleared away
+  uint64_t wait_train_since = 0;  // the tick wait_train last changed (a deadlock is a cycle that stays put)
   bool sig_default() const {
     return !res_at && !res_n && !res_try && !sig_wait && !wait_kind && !wait_train && !wait_station &&
-           wait_seg == Seg{} && !wreck;
+           wait_seg == Seg{} && !wreck && !wait_train_since;
   }
 };
 

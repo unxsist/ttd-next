@@ -120,7 +120,8 @@ with all exits red; behind a wreck; crashed; in a depot that it cannot leave.
 
 Worked out from the state when asked (nothing saved):
 
-- **Deadlock:** two or more trains each waiting for the next (a cycle in "waits for"). The place is the first
+- **Deadlock:** two or more trains each waiting for the next (a cycle in "waits for") for 20 seconds (600 ticks:
+  shorter mutual waits clear by themselves and are no deadlock). The place is the first
   train's signal; the fix, when the helper knows the layout there, is its suggestion.
 - **Long wait:** a train waiting at a signal for over 1,800 ticks (a minute), not in a deadlock.
 - **No route:** a train that is lost (`TrainInfo::lost`).

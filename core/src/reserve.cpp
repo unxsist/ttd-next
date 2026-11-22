@@ -40,6 +40,7 @@ bool wrecked(const State& s, uint32_t id) {
 }
 
 void set_wait(const State& s, Train& tr, TrainWaitKind k, uint32_t other, const Seg& at) {
+  if (other != tr.wait_train) tr.wait_train_since = s.tick;
   tr.wait_kind = uint8_t(k);
   tr.wait_train = other;
   tr.wait_station = 0;
@@ -292,6 +293,7 @@ int64_t signal_gate(State& s, Train& tr) {
     tr.sig_wait = 0;
     tr.wait_kind = 0;
     tr.wait_train = 0;
+    tr.wait_train_since = 0;
     tr.wait_station = 0;
     tr.wait_seg = Seg{};
   }

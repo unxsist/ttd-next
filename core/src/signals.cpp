@@ -650,7 +650,7 @@ void save_signals(const State& s, std::vector<uint8_t>& out) {
   w.u8('S');
   w.u8('I');
   w.u8('G');
-  w.u8('1');
+  w.u8('2');  // SIG2: SIG1 plus each train's wait_train_since
   w.u8(s.no_crashes);
   w.u32(s.next_crash);
   w.u32(uint32_t(s.sigs.size()));
@@ -683,12 +683,15 @@ void save_signals(const State& s, std::vector<uint8_t>& out) {
     w.u32(tr.wait_station);
     w.seg(tr.wait_seg);
     w.u32(uint32_t(tr.wreck));
+    w.u64(tr.wait_train_since);
   }
 }
 
 bool load_signals(State& s, const uint8_t* p, size_t n, size_t& at) {
   R r{p, n, at};
-  if (r.u8() != 'S' || r.u8() != 'I' || r.u8() != 'G' || r.u8() != '1') return false;
+  if (r.u8() != 'S' || r.u8() != 'I' || r.u8() != 'G') return false;
+  const uint32_t ver = r.u8();
+  if (ver != '1' && ver != '2') return false;
   s.no_crashes = uint8_t(r.u8() ? 1 : 0);
   s.next_crash = r.u32();
   const uint32_t ns = r.u32();
@@ -731,6 +734,7 @@ bool load_signals(State& s, const uint8_t* p, size_t n, size_t& at) {
     tr->wait_station = r.u32();
     tr->wait_seg = r.seg();
     tr->wreck = int32_t(r.u32());
+    if (ver == '2') tr->wait_train_since = r.u64();
     if (tr->res_at < 0 || tr->res_n < 0 || size_t(tr->res_at + tr->res_n) > tr->ahead.size() || tr->wreck < 0)
       return false;
   }

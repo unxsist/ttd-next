@@ -133,7 +133,22 @@ float3 bed = lerp(1.0, Texture2DSample(BedTex, BedTexSampler, buv).rgb * BedInv,
 float2 cq = q / 140.0;
 float cz = abs(W.vnoise(cq + float2(Tm * 0.11, Tm * 0.07)) - W.vnoise(cq * 1.37 + float2(5.0 - Tm * 0.09, 2.0 + Tm * 0.12)));
 float caustic = pow(saturate(1.0 - cz * 3.0), 4.0) * saturate(30.0 / px);
-float bedVis = max(sh * sh * BedAmount, 1.0 - smoothstep(4.0, 36.0, depth));
+// day water: a shore that wanders. Wet sand and pebbles reach out into the water in bays and spits a few metres
+// across (noise), so the waterline no longer runs along the tile grid; the shallows and the foam line follow it.
+// Lakes (vertex A 1) by how far the land is (R: their floor is level, so the depth says little); rivers (A 0) by the
+// real depth over their bed (G). LakeSand / RiverSand 0: the grid's line as before.
+float isRiver = 1.0 - step(0.5, VC.a);
+float shN = W.vnoise(q / (ShoreScale * 100.0) + 2.7) * 0.6 + W.vnoise(q / (ShoreScale * 41.0) + 8.1) * 0.3 + W.vnoise(q / (ShoreScale * 13.0) + 1.9) * 0.1;
+float shK = smoothstep(0.32, 0.72, shN);
+float xL = open - (LakeSand * shK - 0.015);
+float eL = max(0.004, px * 0.00004);
+float sandL = (1.0 - smoothstep(-eL, eL, xL)) * step(0.001, LakeSand) * (1.0 - isRiver);
+float dS = depth - RiverSand * shK * isRiver;
+float eR = max(2.0, px * 0.04);
+float sandR = (1.0 - smoothstep(-eR, eR, dS)) * step(0.001, RiverSand) * isRiver;
+float sand = max(sandL, sandR);
+float wetD = lerp(saturate(-xL / 0.05) * 18.0, -dS, isRiver);
+float bedVis = max(max(sh * sh * BedAmount, 1.0 - smoothstep(4.0, 36.0, dS)), (1.0 - smoothstep(0.0, 0.06, xL)) * 0.8 * step(0.001, LakeSand) * (1.0 - isRiver));
 float3 body = lerp(Shallow.rgb, Deep.rgb, smoothstep(0.05, 1.0, open));
 float3 col = lerp(body, bed * BedWater.rgb * (1.0 + caustic * Caustics * sh), saturate(bedVis));
 // soft reflections of the drifting clouds whose shadows cross the land (the same field as M_TileCloudShadow)
@@ -143,11 +158,34 @@ float cn = 0.0, ca = 0.55, cf = 1.0;
 float cloud = smoothstep(1.0 - CloudCover - 0.18, 1.0 - CloudCover + 0.18, cn);
 col = lerp(col, CloudColor.rgb, cloud * CloudRefl * (1.0 - 0.6 * saturate(bedVis)));
 // the foam line: where the water meets the bank, broken and lapping
-float band = smoothstep(-6.0, 4.0, depth) * (1.0 - smoothstep(4.0, FoamWidth, depth));
+float band = max(smoothstep(-6.0, 4.0, dS) * (1.0 - smoothstep(4.0, FoamWidth, dS)), (1.0 - smoothstep(0.0, 0.03, xL)) * smoothstep(-0.006, 0.0, xL) * step(0.001, LakeSand) * (1.0 - isRiver));
 float fn = W.vnoise(q / 55.0 + float2(Tm * 0.13, -Tm * 0.09)) * 0.65 + W.vnoise(q / 21.0 - float2(Tm * 0.21, Tm * 0.05)) * 0.35;
 float lap = 0.5 + 0.5 * sin(Tm * 0.9 + (q.x * 0.0021 + q.y * 0.0017));
 float foam = band * smoothstep(0.35, 0.85, fn * 0.8 + lap * 0.3) * Foam * saturate(20.0 / px + 0.35);
 Base = lerp(col, lerp(bed * 1.6, FoamColor.rgb, 0.6), saturate(foam));
+// day water: white water down a rapid and spreading at its foot (the game's vertex B: 1 - how white; Way (UV1): the
+// way down in world axes). Streaks combed out along the flow that run downstream, lumps that boil in place; far away
+// they settle into a pale haze instead of flickering.
+float rw = saturate(1.0 - VC.b) * RapidWhite;
+float white = 0.0;
+if (rw > 0.002)
+{
+    float2 fd = Way; float fl = length(fd); fd = fl > 1e-3 ? fd / fl : wd;
+    float2 fp = float2(-fd.y, fd.x);
+    float al = dot(q, fd), ac = dot(q, fp);
+    float sp = RapidSpeed * max(fl, 0.3);
+    float s1 = W.vnoise(float2(ac / RapidAcross, (al - Tm * sp) / RapidAlong));
+    float s2 = W.vnoise(float2(ac / (RapidAcross * 0.5) + 7.1, (al - Tm * sp * 1.35) / (RapidAlong * 0.45) + 3.3));
+    float s3 = W.vnoise(q / 38.0 + float2(Tm * 0.9, -Tm * 0.6));
+    float wz = s1 * 0.5 + s2 * 0.3 + s3 * 0.2;
+    white = smoothstep(0.66 - 0.45 * rw, 0.80 - 0.4 * rw, wz) * saturate(rw * 1.6);
+    white = saturate(white + rw * RapidBase);
+    white = lerp(white, saturate(rw * 0.75), saturate(px / 70.0));
+    n = normalize(lerp(n, normalize(float3((s2 - 0.5) * 0.8, (s3 - 0.5) * 0.8, 1.0)), white));
+}
+float3 sandC = bed * ShoreTint.rgb * lerp(ShoreWet, 1.0, smoothstep(0.0, 18.0, wetD));
+Base = lerp(Base, sandC, sand);
+Base = lerp(Base, RapidColor.rgb, white);
 // sun glints: ripples that tip towards a half vector pulled up towards the zenith sparkle (the true mirror image of the
 // sun is rarely in view from the game camera); only on open, sunlit-side water, never on foam
 float3 ls = normalize(L); ls = ls.z < 0.0 ? -ls : ls;            // towards the sun, whichever way the node gives it
@@ -156,6 +194,12 @@ float gl = pow(saturate(dot(n, hv)), GlintSharp) * GlintAmount * saturate(ls.z *
 Glint = gl * GlintColor.rgb;
 Rough = min(Roughness * lerp(0.5, 1.0, calm) + lost * LostRough, MaxRough) + foam * 0.5;
 Spec = lerp(SpecBank, Specular, smoothstep(0.0, 0.45, open)) * (1.0 - saturate(foam));
+Glint *= (1.0 - white) * (1.0 - sand);
+Glint += RapidColor.rgb * white * RapidGlow;
+Rough = lerp(lerp(Rough, 0.85, sand), 0.7, white);
+Spec = lerp(lerp(Spec, 0.3, sand), 0.35, white);
+Metal = Metallic * (1.0 - white) * (1.0 - sand);
+n = normalize(lerp(n, float3(0, 0, 1), sand * 0.7));
 return n;
 """
 
@@ -187,7 +231,16 @@ def build_water(mpc):
     inputs += [("L", sun), ("V", cam), ("GlintLift", g.scalar("GlintLift", 2.9)), ("GlintSharp", g.scalar("GlintSharp", 1000.0)),
                ("GlintAmount", g.scalar("GlintAmount", 14.0)), ("GlintColor", g.vector("GlintColor", (1.0, 0.85, 0.6)))]
     inputs += [("Sheltered", g.scalar("Sheltered", 0.35)), ("SpecBank", g.scalar("SpecBank", 0.45)), ("Specular", g.scalar("Specular", 0.18))]
-    n = g.custom(WATER_CODE, inputs, output_type=F3, description="Water", outputs=[("Base", F3), ("Rough", F1), ("Glint", F3), ("Spec", F1)])
+    # day water: the rapid's white water (Way: UV1, the way down) and the wandering shore; Metallic through the code
+    way = g.node(unreal.MaterialExpressionTextureCoordinate, coordinate_index=1)
+    inputs += [("Way", way), ("RapidWhite", g.scalar("RapidWhite", 1.0)), ("RapidSpeed", g.scalar("RapidSpeed", 320.0)),
+               ("RapidAlong", g.scalar("RapidAlong", 240.0)), ("RapidAcross", g.scalar("RapidAcross", 40.0)),
+               ("RapidBase", g.scalar("RapidBase", 0.25)), ("RapidGlow", g.scalar("RapidGlow", 0.0)),
+               ("RapidColor", g.vector("RapidColor", (0.78, 0.81, 0.80))),
+               ("LakeSand", g.scalar("LakeSand", 0.11)), ("RiverSand", g.scalar("RiverSand", 35.0)), ("ShoreScale", g.scalar("ShoreScale", 9.0)),
+               ("ShoreTint", g.vector("ShoreTint", (1.25, 1.2, 1.1))), ("ShoreWet", g.scalar("ShoreWet", 0.62)),
+               ("Metallic", g.scalar("Metallic", 0.0))]
+    n = g.custom(WATER_CODE, inputs, output_type=F3, description="Water", outputs=[("Base", F3), ("Rough", F1), ("Glint", F3), ("Spec", F1), ("Metal", F1)])
     g.out(n, "Glint", MP.MP_EMISSIVE_COLOR)
     g.out(n, "Spec", MP.MP_SPECULAR)
     g.out(n, "", MP.MP_NORMAL)
@@ -195,7 +248,7 @@ def build_water(mpc):
     g.out(n, "Rough", MP.MP_ROUGHNESS)
     # look-c: part metal, so the water is mostly a mirror of the sky, the far bank's trees, the bridge and the trains
     # (a plain dielectric reflects 3 % from the game camera's angle: the lit water body drowned every reflection)
-    g.out(g.scalar("Metallic", 0.0), "", MP.MP_METALLIC)
+    g.out(n, "Metal", MP.MP_METALLIC)
     return g.finish()
 
 

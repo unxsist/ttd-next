@@ -456,3 +456,29 @@ river.rapid_level_light = 0.85
 river.foam_opaque = 1
 field.fill_holes = 1
 field.hole_m = 5.5
+
+# ---- day water (2026-11-22): every new part has its switch; drawing only, no rule changes
+# rapids: the white water drawn by the water's material, moving down the rapid and spreading at its foot (river.rapid_white
+# 0 off; river.rapid_white_foot: how far down the tile below it spreads). The brown diamonds were the water reading the
+# old foam amount in vertex G as a bed a few cm down; G is now the bed's level (river.water_depth 0: no bed, as deep water).
+# The night's static streaks only with river.foam_quads 1.
+river.rapid_white = 1
+river.rapid_white_foot = 0.55
+river.water_depth = 1
+river.foam_quads = 0
+# the white water's look (M_LookWater): RapidWhite 0 off, speed cm/s, streak length and width cm, the haze under the
+# streaks, its colour, a little self-glow
+water.mat.RapidWhite = 1
+water.mat.RapidSpeed = 320
+water.mat.RapidAlong = 240
+water.mat.RapidAcross = 40
+water.mat.RapidBase = 0.25
+water.mat.RapidColor = 0.78 0.81 0.80
+# shores that wander: wet sand and pebbles reaching into a lake in bays and spits (LakeSand: how far, in the water's
+# openness, 0 off), into a river down to RiverSand cm of depth (0 off), over noise ShoreScale metres across
+water.mat.LakeSand = 0.11
+water.mat.RiverSand = 35
+water.mat.ShoreScale = 9
+# rivers: the meadow comes down to the water in patches (0 off); bushes on the bank's lip (the chance of each of three)
+river.meadow = 1
+river.bank_bushes = 0.3

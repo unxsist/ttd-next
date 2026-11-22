@@ -350,7 +350,7 @@ void works_tick(State& s) {
           w.out[i] = std::min<int32_t>(k.pile_cap, w.out[i] + int32_t(k.makes[i].amount));
           if (!k.source) credit(s, k.makes[i].good, k.makes[i].amount);  // made goods count at once
         }
-        if (!w.made) {
+        if (!w.made && !k.source) {  // a works' first unit (the first timber); a camp's first log is no news
           ChainEvent ev;
           ev.kind = ChainEventKind::FirstMade;
           ev.good = k.makes.empty() ? Good::Logs : k.makes[0].good;

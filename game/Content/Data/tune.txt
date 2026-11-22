@@ -109,8 +109,9 @@ steam.spread_cm = 18
 steam.fill = 1
 # art-rail (day 2026-11-22): a standing engine's steam rises as a column for steam.column_s seconds (0: the old haze),
 # lifted at steam.column_buoy_cms with steam.column_wind of the wind, starting at steam.column_size of a puff's size and
-# growing at steam.column_grow of a puff's rate, so it stays narrow while it rises
-steam.column_s = 2.6
+# growing at steam.column_grow of a puff's rate, so it stays narrow while it rises. Off (0) for now: at 2.6 it read as a
+# thinner wisp, not yet a column (docs/steps/frames/day_artrail_steam_standing.jpg); the values below are the try
+steam.column_s = 0
 steam.column_rise_cm = 380
 steam.column_buoy_cms = 300
 steam.column_wind = 0.06

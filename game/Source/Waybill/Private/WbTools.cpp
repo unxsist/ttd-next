@@ -453,7 +453,9 @@ void FWbTools::UpdateHint()
 	// from moving.")
 	if (bHasPreview && Preview.ok && Preview.pieces_refused.empty() && !Preview.foundations_added.empty() && !Preview.text.empty())
 	{
-		Hint = UTF8_TO_TCHAR(Preview.text.c_str());
+		// held only by track already there: say it in words that fit a foundation (round 2)
+		Hint = Preview.key == "track_would_move" ? FString(TEXT("Track already here keeps the land from moving: the new piece gets a foundation."))
+			: FString(UTF8_TO_TCHAR(Preview.text.c_str()));
 		return;
 	}
 	// land adjusts: say what happens to the land

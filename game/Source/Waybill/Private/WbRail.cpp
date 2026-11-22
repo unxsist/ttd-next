@@ -90,10 +90,16 @@ void AWbRail::Init(UWbGame* InGame)
 	RedMid = UMaterialInstanceDynamic::Create(Ghost, this);
 	RedMid->SetVectorParameterValue(TEXT("Color"), FWbTune::Get().C(TEXT("ghost.refused"), FLinearColor(1.0f, 0.16f, 0.10f)));
 	RedMid->SetScalarParameterValue(TEXT("Opacity"), 0.66f);
+	// land adjusts (round 2): the land a build or the land tool would make reads as land, not as white paper: a fill in
+	// a light earth tone, a cut a little darker, a thin clear edge round them (ghost.fill, ghost.cut, ghost.land_opacity)
 	LandGhostMid = UMaterialInstanceDynamic::Create(Ghost, this);
-	LandGhostMid->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.95f, 1.0f, 1.0f));
-	LandGhostMid->SetScalarParameterValue(TEXT("Opacity"), 0.30f);
+	LandGhostMid->SetVectorParameterValue(TEXT("Color"), FWbTune::Get().C(TEXT("ghost.fill"), FLinearColor(0.62f, 0.50f, 0.32f)));
+	LandGhostMid->SetScalarParameterValue(TEXT("Opacity"), FWbTune::Get().F(TEXT("ghost.land_opacity"), 0.55f));
+	LandCutMid = UMaterialInstanceDynamic::Create(Ghost, this);
+	LandCutMid->SetVectorParameterValue(TEXT("Color"), FWbTune::Get().C(TEXT("ghost.cut"), FLinearColor(0.30f, 0.21f, 0.12f)));
+	LandCutMid->SetScalarParameterValue(TEXT("Opacity"), FWbTune::Get().F(TEXT("ghost.land_opacity"), 0.55f));
 	GhostLand = NewObject<UProceduralMeshComponent>(this);
+	GhostLand->TranslucencySortPriority = -1;   // under the track's ghost
 	GhostLand->SetupAttachment(RootComponent);
 	GhostLand->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	GhostLand->SetCastShadow(false);
@@ -497,10 +503,35 @@ void AWbRail::ShowPreview(const wbg::Core& Real, const wbg::Core& Ghost, const w
 	}
 	for (const wbg::PieceRef& P : R.pieces_refused) { AddPlainPiece(Real, P.x, P.y, P.piece, Red); }
 	for (const wbg::PieceRef& P : ExtraRed) { AddPlainPiece(Real, P.x, P.y, P.piece, Red); }
+	// land adjusts (round 2): in a cut the new track lies below the land as it is now; lift its ghost onto the land so it
+	// shows on top of the cut's ghost (bilinear in the cut's depth)
+	if (R.points_moved.size() > 0)
+	{
+		TSet<FIntPoint> Moved;
+		for (const wbg::PointMove& P : R.points_moved) { for (int32 dy = -1; dy <= 0; ++dy) { for (int32 dx = -1; dx <= 0; ++dx) { Moved.Add(FIntPoint(P.x + dx, P.y + dy)); } } }
+		for (auto& KV : G)
+		{
+			for (FTransform& X : KV.Value)
+			{
+				const FVector M = Wb::ToMap(X.GetLocation());
+				const FIntPoint T(FMath::FloorToInt32(M.X), FMath::FloorToInt32(M.Y));
+				if (!Moved.Contains(T) || T.X < 0 || T.Y < 0 || T.X >= W || T.Y >= H) { continue; }
+				const double U = FMath::Clamp(M.X - T.X, 0.0, 1.0), V = FMath::Clamp(M.Y - T.Y, 0.0, 1.0);
+				double D[4];
+				const FIntPoint Pt[4] = { T, T + FIntPoint(1, 0), T + FIntPoint(0, 1), T + FIntPoint(1, 1) };
+				for (int32 k = 0; k < 4; ++k) { D[k] = FMath::Max(0, Real.point(Pt[k].X, Pt[k].Y) - Ghost.point(Pt[k].X, Pt[k].Y)); }
+				const double Depth = FMath::Lerp(FMath::Lerp(D[0], D[1], U), FMath::Lerp(D[2], D[3], U), V);
+				if (Depth > 0.0) { X.AddToTranslation(FVector(0, 0, Depth * Wb::LevelUU + 15.0)); }
+			}
+		}
+	}
 	Fill(GhostSet, G, GhostMid, false);
 	Fill(RedSet, Red, RedMid, false);
 
 	// Land: the surface it would make over the tiles that change, a little above the land.
+	// land adjusts (round 2): drawn at the higher of the land now and the land to be, so a cut shows on the hill it cuts
+	// and a fill on the land it raises; each triangle a fill (light earth) or a cut (darker), a thin clear edge round the
+	// tiles that change, and the track's own ghost lifted onto a cut so it stays on top.
 	GhostLand->ClearAllMeshSections();
 	if (R.points_moved.size() > 0 || R.points_refused.size() > 0 || R.tiles_refused.size() > 0)
 	{
@@ -509,34 +540,72 @@ void AWbRail::ShowPreview(const wbg::Core& Real, const wbg::Core& Ghost, const w
 		TSet<FIntPoint> RedTiles;
 		for (const wbg::PointRefusal& P : R.points_refused) { for (int32 dy = -1; dy <= 0; ++dy) { for (int32 dx = -1; dx <= 0; ++dx) { RedTiles.Add(FIntPoint(P.x + dx, P.y + dy)); } } }
 		for (const wbg::TileRef& T : R.tiles_refused) { RedTiles.Add(FIntPoint(T.x, T.y)); }
-		auto Surface = [&](const TSet<FIntPoint>& Set, const wbg::Core& C, int32 Section, UMaterialInterface* Mat)
+		struct FSurf { TArray<FVector> Pos; TArray<int32> Idx; TArray<FVector> Nrm; TArray<FVector2D> Uv; TArray<FColor> Col; };
+		FSurf FillS, CutS, EdgeS, RedS;
+		TArray<FProcMeshTangent> Tan;
+		auto Tri = [](FSurf& S, const FVector& A, FVector B, FVector Cc)
 		{
-			TArray<FVector> Pos; TArray<int32> Idx; TArray<FVector> Nrm; TArray<FVector2D> Uv; TArray<FColor> Col; TArray<FProcMeshTangent> Tan;
-			for (const FIntPoint& T : Set)
-			{
-				if (T.X < 0 || T.Y < 0 || T.X >= W || T.Y >= H) { continue; }
-				const int32 h[4] = { C.point(T.X, T.Y), C.point(T.X + 1, T.Y), C.point(T.X, T.Y + 1), C.point(T.X + 1, T.Y + 1) };
-				const double Lift = 30.0;
-				const FVector Sw = Wb::ToUE(T.X, T.Y, h[0]) + FVector(0, 0, Lift), Se = Wb::ToUE(T.X + 1, T.Y, h[1]) + FVector(0, 0, Lift);
-				const FVector Nw = Wb::ToUE(T.X, T.Y + 1, h[2]) + FVector(0, 0, Lift), Ne = Wb::ToUE(T.X + 1, T.Y + 1, h[3]) + FVector(0, 0, Lift);
-				const bool bSwNe = [&]() { const int32 A = FMath::Abs(h[0] - h[3]), B = FMath::Abs(h[1] - h[2]); return A != B ? A < B : h[0] + h[3] >= h[1] + h[2]; }();
-				auto Tri = [&](const FVector& A, FVector B, FVector Cc)
-				{
-					if (FVector::CrossProduct(B - A, Cc - A).Z > 0.0) { Swap(B, Cc); }
-					const int32 Base = Pos.Num();
-					Pos.Append({ A, B, Cc });
-					const FVector N = -FVector::CrossProduct(B - A, Cc - A).GetSafeNormal();
-					Nrm.Append({ N, N, N });
-					Uv.Append({ FVector2D(0, 0), FVector2D(1, 0), FVector2D(0, 1) });
-					Col.Append({ FColor::White, FColor::White, FColor::White });
-					Idx.Append({ Base, Base + 1, Base + 2 });
-				};
-				if (bSwNe) { Tri(Sw, Se, Ne); Tri(Sw, Ne, Nw); } else { Tri(Sw, Se, Nw); Tri(Se, Ne, Nw); }
-			}
-			if (Idx.Num() > 0) { GhostLand->CreateMeshSection(Section, Pos, Idx, Nrm, Uv, Col, Tan, false); GhostLand->SetMaterial(Section, Mat); }
+			if (FVector::CrossProduct(B - A, Cc - A).Z > 0.0) { Swap(B, Cc); }
+			const int32 Base = S.Pos.Num();
+			S.Pos.Append({ A, B, Cc });
+			const FVector N = -FVector::CrossProduct(B - A, Cc - A).GetSafeNormal();
+			S.Nrm.Append({ N, N, N });
+			S.Uv.Append({ FVector2D(0, 0), FVector2D(1, 0), FVector2D(0, 1) });
+			S.Col.Append({ FColor::White, FColor::White, FColor::White });
+			S.Idx.Append({ Base, Base + 1, Base + 2 });
 		};
-		Surface(Tiles, Ghost, 0, LandGhostMid);
-		Surface(RedTiles, Real, 1, RedMid);
+		const double Lift = FWbTune::Get().F(TEXT("ghost.land_lift_cm"), 12.0f);
+		auto Corners = [&](const wbg::Core& C, const FIntPoint& T, int32 Out[4]) { Out[0] = C.point(T.X, T.Y); Out[1] = C.point(T.X + 1, T.Y); Out[2] = C.point(T.X, T.Y + 1); Out[3] = C.point(T.X + 1, T.Y + 1); };
+		auto Fold = [](const int32 h[4]) { const int32 A = FMath::Abs(h[0] - h[3]), B = FMath::Abs(h[1] - h[2]); return A != B ? A < B : h[0] + h[3] >= h[1] + h[2]; };
+		for (const FIntPoint& T : Tiles)
+		{
+			if (T.X < 0 || T.Y < 0 || T.X >= W || T.Y >= H) { continue; }
+			int32 Old[4], New[4], Top[4], Dz[4];
+			Corners(Real, T, Old);
+			Corners(Ghost, T, New);
+			for (int32 k = 0; k < 4; ++k) { Top[k] = FMath::Max(Old[k], New[k]); Dz[k] = New[k] - Old[k]; }
+			const FVector P[4] = { Wb::ToUE(T.X, T.Y, Top[0]) + FVector(0, 0, Lift), Wb::ToUE(T.X + 1, T.Y, Top[1]) + FVector(0, 0, Lift),
+				Wb::ToUE(T.X, T.Y + 1, Top[2]) + FVector(0, 0, Lift), Wb::ToUE(T.X + 1, T.Y + 1, Top[3]) + FVector(0, 0, Lift) };
+			auto Put = [&](int32 a, int32 b, int32 c)
+			{
+				const int32 Sum = Dz[a] + Dz[b] + Dz[c];
+				if (Sum == 0 && Dz[a] == 0 && Dz[b] == 0 && Dz[c] == 0) { return; }   // this half does not change
+				Tri(Sum >= 0 ? FillS : CutS, P[a], P[b], P[c]);
+			};
+			if (Fold(Top)) { Put(0, 1, 3); Put(0, 3, 2); } else { Put(0, 1, 2); Put(1, 3, 2); }
+			// the edge: a thin band along each side whose neighbour does not change
+			static const int32 Side[4][2] = { { 0, 2 }, { 1, 3 }, { 0, 1 }, { 2, 3 } };   // W, E, S, N
+			static const FIntPoint Across[4] = { FIntPoint(-1, 0), FIntPoint(1, 0), FIntPoint(0, -1), FIntPoint(0, 1) };
+			const double Half = FWbTune::Get().F(TEXT("ghost.land_edge_cm"), 7.0f);
+			for (int32 e = 0; e < 4; ++e)
+			{
+				if (Tiles.Contains(T + Across[e])) { continue; }
+				const FVector A = P[Side[e][0]] + FVector(0, 0, 3.0), B = P[Side[e][1]] + FVector(0, 0, 3.0);
+				const FVector S = FVector::CrossProduct((B - A).GetSafeNormal(), FVector::UpVector).GetSafeNormal() * Half;
+				Tri(EdgeS, A - S, B - S, B + S);
+				Tri(EdgeS, A - S, B + S, A + S);
+			}
+		}
+		// refused corners and tiles, red on the land as it is
+		for (const FIntPoint& T : RedTiles)
+		{
+			if (T.X < 0 || T.Y < 0 || T.X >= W || T.Y >= H) { continue; }
+			int32 h[4];
+			Corners(Real, T, h);
+			const FVector P[4] = { Wb::ToUE(T.X, T.Y, h[0]) + FVector(0, 0, 30.0), Wb::ToUE(T.X + 1, T.Y, h[1]) + FVector(0, 0, 30.0),
+				Wb::ToUE(T.X, T.Y + 1, h[2]) + FVector(0, 0, 30.0), Wb::ToUE(T.X + 1, T.Y + 1, h[3]) + FVector(0, 0, 30.0) };
+			if (Fold(h)) { Tri(RedS, P[0], P[1], P[3]); Tri(RedS, P[0], P[3], P[2]); } else { Tri(RedS, P[0], P[1], P[2]); Tri(RedS, P[1], P[3], P[2]); }
+		}
+		auto Emit = [&](FSurf& S, int32 Section, UMaterialInterface* Mat)
+		{
+			if (S.Idx.Num() == 0) { return; }
+			GhostLand->CreateMeshSection(Section, S.Pos, S.Idx, S.Nrm, S.Uv, S.Col, Tan, false);
+			GhostLand->SetMaterial(Section, Mat);
+		};
+		Emit(FillS, 0, LandGhostMid);
+		Emit(RedS, 1, RedMid);
+		Emit(CutS, 2, LandCutMid);
+		Emit(EdgeS, 3, GhostMid);
 	}
 	// The trees it would clear make way at once, so the ghost reads clearly over a wood.
 	TSet<FIntPoint> Cleared;

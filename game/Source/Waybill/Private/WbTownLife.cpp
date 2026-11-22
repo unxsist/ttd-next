@@ -576,7 +576,7 @@ void AWbTownLife::WaterBirds(float Dt)
 			// each bird a little behind the one before it on the same path, with its own small wander
 			const bool bRiver = !S.Axis.IsZero();
 			const float Len = bRiver ? S.Rx * 4.0f : 2.0f * PI * FMath::Sqrt(0.5f * (S.Rx * S.Rx + S.Ry * S.Ry));
-			const double Phase = (Clock * Speed - b * (S.Kind == 0 ? 420.0 : 160.0) - R.FRandRange(0.0f, 60.0f)) / Len + (S.Seed % 1000) * 0.001;
+			const double Phase = (Clock * Speed - b * (S.Kind == 0 ? 450.0 : 320.0) - R.FRandRange(0.0f, 60.0f)) / Len + (S.Seed % 1000) * 0.001;
 			auto Pos = [&](double Ph) -> FVector2D
 			{
 				const double A = 2.0 * PI * Ph;

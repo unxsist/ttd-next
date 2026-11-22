@@ -51,7 +51,11 @@ def placeholder(shape, group):
 
 def load_png(path, shape):
     w, h = SIZES[shape]
-    raw = subprocess.run(["magick", path, "-alpha", "on", "-depth", "8", "-resize", f"{w}x{h}!", "RGBA:-"],
+    # A little more contrast and colour than the render (small pictures read by their silhouette and their colours):
+    # an S-curve and +12 % saturation on the colour only; the alpha is untouched.
+    raw = subprocess.run(["magick", path, "-alpha", "on", "-resize", f"{w}x{h}!",
+                          "-channel", "RGB", "-sigmoidal-contrast", "3.2x45%", "-modulate", "100,112,100", "+channel",
+                          "-depth", "8", "RGBA:-"],
                          check=True, capture_output=True).stdout
     assert len(raw) == w * h * 4, path
     return w, h, raw

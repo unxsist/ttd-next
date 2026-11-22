@@ -1,0 +1,216 @@
+# Playtest 2a, session 5: things that go wrong on purpose (the notes of step 2a-playtest), seed 1. Does the screen say
+# what is wrong, with a picture over the place, without a sentence?
+#   tools/game/run.sh pt-wrong tools/game/scripts/play2_wrong.txt --res 3440x1440
+preset 3
+world camps 1
+seed 1
+play
+speed 0
+chain plan
+expect plan
+bail
+# a sawmill with no logs and no station: placed alone
+action tool_works
+chain cam plan:works -40 22
+wait 6
+xmouse plan:works
+wait 6
+xclick
+expect exec_ok
+xkey Escape
+speed 1
+waitsec 3
+jshot p5_01_sawmill_alone
+xmouse plan:works
+wait 10
+jshot p5_02_sawmill_alone_hover
+xclick
+wait 10
+jshot p5_03_sawmill_alone_click
+xkey Escape
+# a station that reaches nothing: two tiles above the middle of the line
+xmouse ui:tool_station
+xclick
+chain cam plan:mid -40 22
+wait 6
+xmouse plan:mid+0,-4
+xpress
+xmouse plan:mid+3,-4
+wait 8
+jshot p5_04_station_nothing_preview
+xrelease
+wait 20
+jshot p5_05_station_nothing
+xkey Escape
+xmouse plan:mid+1,-4
+xclick
+wait 10
+jshot p5_06_station_nothing_panel
+xkey Escape
+# the camp's own station, a line to the sawmill's station, but a train of coaches (fits nothing that waits)
+tool station
+xdrag plan:a0 plan:a1 20
+expect exec_ok
+xdrag plan:b0 plan:b1 20
+expect exec_ok
+tool track
+xdrag plan:line0 plan:line1 30
+expect exec_ok
+tool depot
+xmouse plan:depot
+wait 4
+xclick
+expect exec_ok
+xkey Escape
+chain cam plan:a0 -40 18
+speed 1
+waitsec 4
+jshot p5_07_camp_station_no_train
+xmouse plan:depot
+xclick
+wait 6
+xmouse ui:depot_new
+xclick
+wait 4
+xmouse ui:buy_0
+xclick
+wait 4
+xmouse ui:buy_2
+xclick
+wait 2
+xclick
+wait 4
+xmouse ui:depot_open
+xclick
+wait 6
+xmouse ui:order_add
+xclick
+wait 4
+xmouse plan:a0+1,0
+xclick
+wait 4
+xmouse plan:b0+1,0
+xclick
+wait 4
+xmouse ui:order_full_load_0
+wait 6
+jshot p5_08_coaches_fullload_flag
+xclick
+wait 4
+xmouse ui:train_go
+xclick
+wait 4
+speed 4
+waitsec 15
+speed 1
+chain cam plan:a0 -40 18
+wait 20
+jshot p5_09_coaches_at_camp
+xmouse ui:news_top
+wait 10
+jshot p5_10_coaches_news
+# the train panel: what does it say?
+xkey L
+wait 8
+jshot p5_11_list
+xkey Escape
+# send it to the depot and sell it; then a log train, loaded, sold with its load
+xmouse train:1
+xclick
+wait 8
+jshot p5_12_coach_train_panel
+xmouse ui:train_depot
+xclick
+speed 4
+until status 1 train_in_depot 120
+speed 1
+chain cam plan:depot -40 18
+xmouse plan:depot
+xclick
+wait 8
+xmouse ui:depot_sell
+xclick
+wait 8
+expect trains 0
+xmouse ui:depot_new
+xclick
+wait 4
+xmouse ui:buy_0
+wait 6
+jshot p5_13_engine_cost_after_sell
+xclick
+wait 4
+expect trains 1
+xmouse ui:buy_5
+xclick
+wait 2
+xclick
+wait 4
+xmouse ui:depot_open
+xclick
+wait 6
+xmouse ui:order_add
+xclick
+wait 4
+xmouse plan:a0+1,0
+xclick
+wait 4
+xmouse plan:b0+1,0
+xclick
+wait 4
+xmouse ui:train_go
+xclick
+speed 4
+until load 1 20 120
+speed 1
+xmouse ui:train_depot
+xclick
+speed 4
+until status 1 train_in_depot 120
+speed 1
+expect load 1 logs >= 1
+chain cam plan:depot -40 18
+xmouse plan:depot
+xclick
+wait 8
+xmouse ui:depot_sell
+wait 6
+jshot p5_14_sell_loaded_hover
+xclick
+wait 8
+jshot p5_15_sold_loaded
+expect stock logs >= 0
+# remove the station with goods waiting (A, by the camp)
+chain cam plan:a0 -40 18
+waitsec 3
+jshot p5_16_station_goods_before_remove
+xmouse ui:tool_remove
+xclick
+xmouse plan:a0+1,0
+wait 8
+jshot p5_17_remove_station_hover
+xclick
+wait 10
+jshot p5_18_station_removed
+expect stations 2
+# undo it: the goods come back?
+xkey Z ctrl
+wait 10
+jshot p5_19_station_undone
+expect stations 3
+# remove the sawmill (with what is inside)
+chain cam plan:works -40 18
+xmouse ui:tool_remove
+xclick
+xmouse plan:works
+wait 8
+jshot p5_20_remove_sawmill_hover
+xclick
+wait 10
+jshot p5_21_sawmill_removed
+expect works 0
+xkey Z ctrl
+wait 10
+expect works 1
+# spend the stock to zero: bridges, then one more (the refusal)
+quit

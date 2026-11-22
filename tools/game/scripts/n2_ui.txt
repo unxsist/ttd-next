@@ -7,8 +7,11 @@ world camps 1
 seed 7
 play
 speed 0
+expect sandbox off
+expect camps_min 6
 chain plan
 expect plan
+expect node 0 selected
 chain cam plan:camp -40 22
 wait 40
 xmouse ui:tool_works

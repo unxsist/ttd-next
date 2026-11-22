@@ -234,6 +234,22 @@ struct RiverPass {
     return 1;
   }
 
+  // A step, or when it cannot be taken, a way to end here: into a river beside the last tile, or straight into water.
+  int step_or_end(Course& c, TileXY u) {
+    const int k = step_into(c, u);
+    if (k != 0) return k;
+    const TileXY t = c.tiles.back();
+    for (int e = 0; e < 4; ++e) {
+      const TileXY n = across(t, Edge(e));
+      if (s.in_map(n) && s.is_river(n) && step_into(c, n) == 2) return 2;
+    }
+    for (int e = 0; e < 4; ++e) {
+      const TileXY n = across(t, Edge(e));
+      if (s.in_map(n) && !s.is_water(n) && !s.is_river(n) && min_corner_of(s, n) == 0 && step_into(c, n) == 2) return 2;
+    }
+    return 0;
+  }
+
   bool walk_course(TileXY spring, Course& c) {
     if (own.empty()) {
       own.assign(size_t(s.w) * s.h, 0);
@@ -269,11 +285,11 @@ struct RiverPass {
         const int64_t fx = px - int64_t(u.x) * 1024, fy = py - int64_t(u.y) * 1024;  // inside u
         const int64_t ex = u.x > t.x ? fx : 1024 - fx, ey = u.y > t.y ? fy : 1024 - fy;  // how far past each line
         const TileXY mid = ex > ey ? TileXY{u.x, t.y} : TileXY{t.x, u.y};
-        const int k = step_into(c, mid);
+        const int k = step_or_end(c, mid);
         if (k == 0) return false;
         if (k == 2) return true;
       }
-      const int k = step_into(c, u);
+      const int k = step_or_end(c, u);
       if (k == 0) return false;
       if (k == 2) return true;
     }
@@ -326,32 +342,56 @@ struct RiverPass {
       want[pi] = l;
     }
     // an earlier river's corners must not move
-    std::vector<int8_t> before = s.heights;
-    for (const auto& [pi, l] : want) s.heights[pi] = int8_t(l);
-    relax_points(s.heights, s.pw(), s.h + 1);
+    // Lowering spreads at most 15 tiles (levels stop at 15), so the work is done in a window round the course: the
+    // points of the window are kept, changed, and checked there.
+    int x0 = s.w, y0 = s.h, x1 = 0, y1 = 0;
+    for (const TileXY& t : c.tiles) {
+      x0 = std::min(x0, int(t.x));
+      y0 = std::min(y0, int(t.y));
+      x1 = std::max(x1, int(t.x) + 1);
+      y1 = std::max(y1, int(t.y) + 1);
+    }
+    x0 = std::max(0, x0 - 17);
+    y0 = std::max(0, y0 - 17);
+    x1 = std::min(s.w, x1 + 17);
+    y1 = std::min(s.h, y1 + 17);
+    const int bw = x1 - x0 + 1, bh = y1 - y0 + 1;  // points
+    std::vector<int8_t> box(size_t(bw) * bh), before(size_t(bw) * bh);
+    for (int y = 0; y < bh; ++y)
+      for (int x = 0; x < bw; ++x) before[size_t(y) * bw + x] = s.heights[s.pi({x0 + x, y0 + y})];
+    box = before;
+    for (const auto& [pi, l] : want) {
+      const PointXY p = s.pxy(pi);
+      box[size_t(p.y - y0) * bw + (p.x - x0)] = int8_t(l);
+    }
+    relax_points(box, bw, bh);
+    auto bh_at = [&](const std::vector<int8_t>& v, PointXY p) { return int(v[size_t(p.y - y0) * bw + (p.x - x0)]); };
     bool ok = true;
-    for (uint32_t i = 0; i < uint32_t(s.tiles.size()) && ok; ++i) {
-      if (!(s.tiles[i].river & kRiverBit)) continue;
-      const TileXY t = s.txy(i);
-      for (int k = 0; k < 4; ++k)
-        if (s.heights[s.pi(corner_point(t, Corner(k)))] != before[s.pi(corner_point(t, Corner(k)))]) ok = false;
-    }
-    // the course's own corners must be as wanted, and no new water may appear (a lake would cut the river)
-    for (const auto& [pi, l] : want)
-      if (s.heights[pi] != l) ok = false;
-    if (ok)
-      for (int y = 0; y < s.h && ok; ++y)
-        for (int x = 0; x < s.w && ok; ++x) {
-          const TileXY t{x, y};
-          if (!s.is_water(t)) continue;
-          bool was = true;
-          for (int k = 0; k < 4; ++k) was = was && before[s.pi(corner_point(t, Corner(k)))] == 0;
-          if (!was) ok = false;
+    // the window's rim does not move (nothing reaches it)
+    for (int y = 0; y < bh && ok; ++y)
+      for (int x = 0; x < bw && ok; ++x)
+        if ((x == 0 || y == 0 || x == bw - 1 || y == bh - 1) && box[size_t(y) * bw + x] != before[size_t(y) * bw + x] &&
+            !want.count(s.pi({x0 + x, y0 + y})))
+          ok = false;
+    // an earlier river's corners must not move; the course's own corners are as wanted; no new water appears
+    for (int y = y0; y < y1 && ok; ++y)
+      for (int x = x0; x < x1 && ok; ++x) {
+        const TileXY t{x, y};
+        bool moved = false, all0 = true, was0 = true;
+        for (int k = 0; k < 4; ++k) {
+          const PointXY p = corner_point(t, Corner(k));
+          moved = moved || bh_at(box, p) != bh_at(before, p);
+          all0 = all0 && bh_at(box, p) == 0;
+          was0 = was0 && bh_at(before, p) == 0;
         }
-    if (!ok) {
-      s.heights = std::move(before);
-      return false;
-    }
+        if (moved && s.is_river(t)) ok = false;
+        if (all0 && !was0) ok = false;
+      }
+    for (const auto& [pi, l] : want)
+      if (bh_at(box, s.pxy(pi)) != l) ok = false;
+    if (!ok) return false;
+    for (int y = 0; y < bh; ++y)
+      for (int x = 0; x < bw; ++x) s.heights[s.pi({x0 + x, y0 + y})] = box[size_t(y) * bw + x];
     // the tiles
     for (size_t i = 0; i < m; ++i) {
       TileData& d = s.td(c.tiles[i]);
@@ -408,7 +448,7 @@ struct RiverPass {
     make_down_field();
     std::vector<TileXY> springs;
     int made = 0;
-    for (int attempt = 0; attempt < want * 10 && made < want; ++attempt) {
+    for (int attempt = 0; attempt < want * 30 && made < want; ++attempt) {
       // two draws, the higher one (springs on high ground)
       uint32_t a = cand[rng.below(uint32_t(cand.size()))], b = cand[rng.below(uint32_t(cand.size()))];
       if (min_corner_of(s, s.txy(b)) > min_corner_of(s, s.txy(a))) a = b;

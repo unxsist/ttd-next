@@ -15,13 +15,13 @@ cam 30 36 -30 30
 wait 30
 jshot p100_pellum
 
-# a station east of Pellum, dragged along the line
+# a station east of Pellum, dragged along the line (x 30-33)
 tool station
-xmouse tile:32.5,36.5
+xmouse tile:30.5,36.5
 xpress
-xmouse tile:34.5,36.5
+xmouse tile:32.5,36.5
 wait 3
-xmouse tile:35.5,36.5
+xmouse tile:33.5,36.5
 wait 6
 jshot p101_station_preview
 xrelease
@@ -31,9 +31,9 @@ expect stations 1
 wait 90
 jshot p102_station_built
 
-# the track east, straight through: across the river (the track tool on water)
+# the track east, straight through: across the river at x 37 (the track tool builds up to the water)
 tool track
-xmouse tile:36.5,36.5
+xmouse tile:34.5,36.5
 xpress
 xmouse tile:44.5,36.5
 wait 3
@@ -43,33 +43,46 @@ jshot p103_track_over_river_preview
 xrelease
 wait 2
 expect exec_ok
+expect anypiece 36 36
 wait 60
-jshot p104_track_over_river_result
-cam 41 36 -30 18
+cam 38 36 -30 14
 wait 20
 jshot p105_river_close
 
-# the bridge tool over the river
+# the bridge from the track's end over the river, as a player would press it (on the last track tile)
 tool bridge
-xmouse tile:37.5,36.5
+xmouse tile:36.5,36.5
 xpress
-xmouse tile:40.5,36.5
+xmouse tile:37.5,36.5
 wait 3
-xmouse tile:44.5,36.5
+xmouse tile:38.5,36.5
 wait 8
-jshot p106_bridge_preview
+jshot p106_bridge_from_track_preview
 xrelease
 wait 2
-expect exec_ok
+expect bridges 1
+wait 30
+jshot p106b_bridge_from_track_result
+# if refused: from the bank beside the water (x 36 cleared by Ctrl+drag), else this is a second try that changes nothing
+tool track
+xdrag tile:36.5,36.5 tile:36.5,36.5 10 ctrl
+tool bridge
+xmouse tile:36.5,36.5
+xpress
+xmouse tile:38.5,36.5
+wait 8
+jshot p106c_bridge_bank_preview
+xrelease
+wait 2
 expect bridges 1
 wait 90
 jshot p107_bridge_built
 
-# the rest of the line to Ardir, one long drag over whatever is there (track again from the station end)
+# the rest of the line to Ardir, one long drag from the station's end over the bridge and whatever is there
 tool track
-cam 58 36 -30 50
+cam 56 36 -30 50
 wait 20
-xmouse tile:36.5,36.5
+xmouse tile:34.5,36.5
 xpress
 xmouse tile:56.5,36.5
 wait 3
@@ -79,6 +92,7 @@ jshot p108_long_preview
 xrelease
 wait 2
 expect exec_ok
+expect anypiece 76 36
 wait 90
 jshot p109_long_built
 
@@ -126,11 +140,11 @@ jshot p114_buy_list
 xmouse ui:buy_0
 xclick
 expect trains 1
-xmouse ui:buy_1
+xmouse ui:buy_2
 xclick
-xmouse ui:buy_1
+xmouse ui:buy_2
 xclick
-xmouse ui:buy_1
+xmouse ui:buy_2
 xclick
 wait 6
 jshot p115_bought
@@ -141,7 +155,7 @@ xmouse ui:order_add
 xclick
 cam 56 36 -30 56
 wait 10
-xmouse tile:33.5,36.5
+xmouse tile:31.5,36.5
 wait 3
 jshot p116_pick_hover
 xclick

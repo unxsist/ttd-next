@@ -33,9 +33,9 @@ xclick
 wait 4
 xmouse ui:buy_0
 xclick
-xmouse ui:buy_1
+xmouse ui:buy_2
 xclick
-xmouse ui:buy_1
+xmouse ui:buy_2
 xclick
 wait 4
 jshot p300_depot

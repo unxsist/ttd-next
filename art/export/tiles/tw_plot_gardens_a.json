@@ -1,0 +1,44 @@
+{
+ "id": "tw_plot_gardens_a",
+ "glb": "tiles/tw_plot_gardens_a.glb",
+ "tris": 4752,
+ "bounds_m": {
+  "min": [
+   -7.9825,
+   -7.4,
+   -0.085
+  ],
+  "max": [
+   7.75,
+   7.4,
+   3.4222
+  ]
+ },
+ "slots": [
+  "tw_fence",
+  "tw_hedge",
+  "tw_path",
+  "tw_soil",
+  "tw_veg",
+  "tw_wood",
+  "tw_veg_blue",
+  "tw_flower_r",
+  "tw_flower_y",
+  "tw_flower_p",
+  "tw_flower_w",
+  "tw_bark",
+  "tw_leaf",
+  "tw_apple",
+  "tw_blossom",
+  "tw_board",
+  "tw_door",
+  "tw_lead",
+  "tw_glasshouse",
+  "tw_iron",
+  "tw_cloth",
+  "tw_cloth_b",
+  "tw_cloth_r"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "the tile's centre on the ground; front (door, shopfront) towards +X (the road)"
+}

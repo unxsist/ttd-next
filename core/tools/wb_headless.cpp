@@ -618,6 +618,13 @@ int main(int argc, char** argv) {
         else if (what == "stations") good = int(sim.stations().size()) == std::atoi(arg.c_str());
         else if (what == "towns") good = int(sim.towns().size()) == std::atoi(arg.c_str());
         else if (what == "crossing") good = last.ok && !last.crossings_added.empty();
+        else if (what == "foundation") {  // land adjusts: expect foundation x y 0|1
+          int fx = 0, fy = 0, fv = 0;
+          std::istringstream as(arg);
+          as >> fx;
+          ss >> fy >> fv;
+          good = sim.tile({fx, fy}).foundation == (fv != 0);
+        }
         else if (what == "fields") {
           int n = 0;
           for (int y = 0; y < sim.height(); ++y)

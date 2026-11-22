@@ -99,27 +99,61 @@ TEST(adjust_corner_piece_keeps_the_track_end) {
   CHECK(one_level_rule(sim));
 }
 
-TEST(adjust_held_by_road_names_it) {
-  // a road on the neighbouring tile holds the corner: a straight piece keeps its foundation; a corner piece is refused
-  // with the road named
+TEST(adjust_held_by_houses_names_it) {
+  // houses on both sides hold the land: a straight piece keeps its foundation and the plan names the houses; a corner
+  // piece whose edges differ is refused with them named
   Sim sim = flat(16, 2);
   set_tile(sim, {6, 6}, 2, 2, 3, 2);
-  raw(sim).td({5, 6}).road = uint8_t(1u << uint8_t(Edge::S)) | uint8_t(1u << uint8_t(Edge::N));
-  raw(sim).td({5, 5}).road = uint8_t(1u << uint8_t(Edge::S)) | uint8_t(1u << uint8_t(Edge::N));
+  for (int y = 4; y <= 8; ++y) raw(sim).td({5, y}).house = 1;
   Outcome o = build(sim, 6, 6, Piece::WE, 6, 6);
   CHECK(o.ok);
   CHECK(o.points_moved.empty());
   CHECK(sim.tile({6, 6}).foundation);
-  CHECK(o.reason == Reason::LandHeldRoad);  // the hint says why the land did not move
+  CHECK(o.reason == Reason::LandHeldHouse);  // the hint says why the land did not move
   CHECK(o.pieces_refused.empty());
   Sim s2 = flat(16, 2);
   for (int y = 0; y <= 16; ++y)
     for (int x = 7; x <= 16; ++x) set_point(s2, x, y, 3);
-  for (int y = 4; y <= 8; ++y) raw(s2).td({5, y}).road = uint8_t(1u << uint8_t(Edge::S)) | uint8_t(1u << uint8_t(Edge::N));
-  for (int y = 4; y <= 8; ++y) raw(s2).td({7, y}).road = uint8_t(1u << uint8_t(Edge::S)) | uint8_t(1u << uint8_t(Edge::N));
+  for (int y = 4; y <= 8; ++y) raw(s2).td({5, y}).house = 1;
+  for (int y = 4; y <= 8; ++y) raw(s2).td({7, y}).house = 1;
   const Outcome r = build(s2, 6, 6, Piece::SW, 6, 6);
   CHECK(!r.ok);
-  CHECK(r.reason == Reason::LandHeldRoad);
+  CHECK(r.reason == Reason::LandHeldHouse);
+}
+
+TEST(adjust_straight_piece_cut_when_the_raise_is_held) {
+  // houses south of the tile hold its south corners: the high corner is cut instead, the piece lies on its land
+  Sim sim = flat(16, 2);
+  set_tile(sim, {6, 6}, 2, 2, 3, 2);  // NW up
+  for (int x = 4; x <= 8; ++x) raw(sim).td({x, 5}).house = 1;
+  Outcome o;
+  exec_undo_redo(sim, BuildTrack{{6, 6}, Piece::WE, {6, 6}}, &o);
+  CHECK(o.ok);
+  CHECK(!sim.tile({6, 6}).foundation);
+  CHECK_EQ(sim.point_height({6, 7}), 2);  // cut
+  CHECK(o.reason == Reason::None);
+}
+
+TEST(adjust_roads_follow_their_rule) {
+  // straight S-N roads either side of the tile: the land moves under them and they stay straight roads on flat land or
+  // on a plain slope along them
+  Sim sim = flat(16, 2);
+  for (int y = 0; y <= 16; ++y)
+    for (int x = 7; x <= 16; ++x) set_point(sim, x, y, 3);
+  const uint8_t sn = uint8_t(1u << uint8_t(Edge::S)) | uint8_t(1u << uint8_t(Edge::N));
+  for (int y = 3; y <= 9; ++y) raw(sim).td({5, y}).road = sn;
+  for (int y = 3; y <= 9; ++y) raw(sim).td({8, y}).road = sn;
+  Outcome o;
+  exec_undo_redo(sim, BuildTrack{{6, 6}, Piece::SW, {6, 6}}, &o);
+  CHECK(o.ok);
+  CHECK(!sim.tile({6, 6}).foundation);
+  for (int y = 3; y <= 9; ++y)
+    for (int x : {5, 8}) {
+      const TileXY t{x, y};
+      const int sw = sim.corner_height(t, Corner::SW), se = sim.corner_height(t, Corner::SE);
+      const int nw = sim.corner_height(t, Corner::NW), ne = sim.corner_height(t, Corner::NE);
+      CHECK(sw == se && nw == ne);  // flat or a plain slope along the road
+    }
 }
 
 TEST(adjust_diagonal_up_a_steep_hill_stops) {
@@ -256,6 +290,26 @@ TEST(adjust_tunnel_entrance_shaped) {
   Outcome o;
   exec_undo_redo(sim, BuildTunnel{{10, 10}}, &o);
   CHECK(o.ok);
+}
+
+TEST(adjust_tunnel_far_mouth_shaped) {
+  // the ridge's far side has one corner out of line: the far mouth is shaped into the mirrored incline
+  Sim sim = flat(40, 2);
+  for (int y = 0; y <= 40; ++y) {
+    const int prof[] = {2, 3, 4, 5, 5, 5, 5, 4, 3, 2};
+    for (int i = 0; i < 10; ++i) set_point(sim, 10 + i, y, prof[i]);
+  }
+  set_point(sim, 18, 10, 2);  // tile (18,10), the far mouth of a tunnel from (10,10) at level 2: SW corner down
+  set_point(sim, 17, 10, 3);
+  set_point(sim, 16, 10, 4);
+  CHECK(one_level_rule(sim));
+  Sim old = sim;
+  no_adjust(old);
+  CHECK(old.exec(BuildTunnel{{10, 10}}).reason == Reason::TunnelUnevenExit);
+  Outcome o;
+  exec_undo_redo(sim, BuildTunnel{{10, 10}}, &o);
+  CHECK(o.ok);
+  CHECK(!o.points_moved.empty());
 }
 
 TEST(adjust_setting_saved) {

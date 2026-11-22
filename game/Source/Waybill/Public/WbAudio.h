@@ -1,15 +1,17 @@
 // The sound of the game (night of 2026-11-22): the land as the camera sees it, the steam trains, the building, the
 // interface. Presentation only: it reads the core and the camera, never changes them.
 //
-//   ambience   four stereo beds (meadow, woods, lake shore, brook) and high air, mixed by what the view holds (how much
-//              wood and water) and by the zoom (close: the place; far: mostly air), cross-fading slowly; the game's
-//              wind gusts lift the breeze a little.
-//   trains     the nearest few engines (audio.train_voices) by what the camera hears: exhaust beats at a rate that
-//              follows the speed, a hiss while standing, rail joints, a soft brake squeal into a platform, a whistle on
-//              leaving a station, the guard's whistle when started. Louder near the view's middle and zoomed in.
-//   building   one short sound per piece as the build animation lands it (AWbBuildFx::Sound), rate-limited and varied
-//              in pitch so a ripple is a run of taps; a soft low tick for a refusal; money for buying and selling.
-//   interface  one very soft tick per control used; nothing on hover.
+// ambience four stereo beds (meadow, woods, lake shore, brook) and high air, mixed by what the view holds (how much
+// wood and water) and by the zoom (close: the place; far: mostly air), cross-fading slowly; the game's wind gusts
+// lift the breeze a little. One now and then, with long uneven pauses (audio.bird_every_s), quiet, left or right of
+// the view, a field bird or a wood bird by what the view holds, only zoomed in over land; never two at once, never
+// the same call twice running. trains the nearest few engines (audio.train_voices) by what the camera hears: exhaust
+// beats at a rate that follows the speed, a hiss while standing, rail joints, a soft brake squeal into a platform, a
+// whistle on leaving a station, the guard's whistle when started. Louder near the view's middle and zoomed in.
+// signals step 1c (the notes of step 1c-sound): an arm moving, a short toot when a train starts from a signal, a
+// crash, the hint card's chime; called by the signals' owners. building one short sound per piece as the build
+// animation lands it (AWbBuildFx::Sound), rate-limited and varied in pitch so a ripple is a run of taps; a soft low
+// tick for a refusal; money for buying and selling. interface one very soft tick per control used; nothing on hover.
 //
 // The sounds are SoundWaves under /Game/Sound (art/unreal/audio_assets.py imports them; tools/audio/ makes them). Missing
 // ones are skipped. Tune keys audio.* (game/Content/Data/tune.txt); audio.on 0 turns it all off. The player's volume
@@ -53,6 +55,16 @@ public:
 	/** UWbGame::Action: a control was used. True when it was the sound's own (mute, volume): nothing else to do. */
 	static bool OnAction(UWbGame* Game, FName Id);
 
+	// ---- step 1c (the notes of step 1c-sound): call for every event, each sets its own level and rate-limits itself ----
+	/** A signal's arm (or lamp) changed aspect; bClear: to clear (off), else to danger. At: the signal, Unreal units. */
+	static void OnSignalArm(const FVector& At, bool bClear);
+	/** A train that stood waiting at a signal (or for a path) starts again. At: its engine, Unreal units. */
+	static void OnTrainStart(uint32 TrainId, const FVector& At);
+	/** Trains crashed (once per crash). At: where they met, Unreal units. */
+	static void OnCrash(const FVector& At);
+	/** A hint card appeared (not on an update of the same hint). */
+	static void OnHint();
+
 	/** The player's volume and mute changed (or the settings were loaded). */
 	void ApplyVolume();
 
@@ -61,6 +73,7 @@ private:
 	{
 		float LastTrav = -1.0f, Phase = 0.0f, JointAcc = 0.0f, LastSpeed = 0.0f, Gain = 0.0f;
 		bool bStanding = false, bBraked = false, bKnown = false, bInDepot = false, bEngine = false;
+		double WhistleAt = -100.0, TootAt = -100.0;
 		int32 Beat = 0;
 		FVector Pos = FVector::ZeroVector;
 	};
@@ -73,6 +86,11 @@ private:
 	float GroupGain(const TCHAR* Group) const;
 	void TickBeds(float Dt);
 	void TickTrains(float Dt);
+	void TickBirds(float Dt);
+	/** How much of a sound at At the view hears (0..1): by the zoom and the distance to the view's middle, as trains. */
+	float ViewGain(const FVector& At) const;
+	/** True (and remembered) when Key last played at least Gap seconds ago. */
+	bool Due(const FString& Key, double Gap);
 	void Survey();
 	void Log(const FString& What, float Vol, const TCHAR* Group);
 	void StopTap();
@@ -95,6 +113,8 @@ private:
 	float Wood = 0.0f, Water = 0.0f, Brook = 0.0f, Open = 1.0f;
 	FRandomStream Rng{ 1899 };
 	float Quiet = 1.0f;
+	double BirdAt = -1.0, BirdBusy = 0.0;
+	FString LastBird;
 
 	// the recording (-wbaudiorec=)
 	TSharedPtr<FWbAudioTap, ESPMode::ThreadSafe> Tap;

@@ -1,0 +1,33 @@
+{
+ "id": "tw_plot_paddock",
+ "glb": "tiles/tw_plot_paddock.glb",
+ "tris": 1294,
+ "bounds_m": {
+  "min": [
+   -7.9825,
+   -7.5933,
+   -0.085
+  ],
+  "max": [
+   7.85,
+   7.465,
+   4.8539
+  ]
+ },
+ "slots": [
+  "tw_wood",
+  "tw_hedge",
+  "tw_board",
+  "tw_lead",
+  "tw_stone",
+  "tw_water",
+  "tw_hay",
+  "tw_thatch",
+  "tw_bark",
+  "tw_leaf",
+  "tw_apple",
+  "tw_path"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "the tile's centre on the ground; front (door, shopfront) towards +X (the road)"
+}

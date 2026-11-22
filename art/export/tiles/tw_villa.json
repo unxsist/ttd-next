@@ -1,0 +1,78 @@
+{
+ "id": "tw_villa",
+ "glb": "tiles/tw_villa.glb",
+ "tris": 6481,
+ "bounds_m": {
+  "min": [
+   -7.9825,
+   -7.9825,
+   -0.1194
+  ],
+  "max": [
+   7.95,
+   7.655,
+   9.4382
+  ]
+ },
+ "slots": [
+  "tw_render",
+  "tw_dressing",
+  "tw_door",
+  "tw_gold",
+  "tw_glass",
+  "tw_trim",
+  "tw_slate",
+  "tw_shutter",
+  "tw_iron",
+  "tw_ridge_slate",
+  "tw_brick",
+  "tw_pot",
+  "tw_path",
+  "tw_hedge",
+  "tw_fence",
+  "tw_flower_p",
+  "tw_soil",
+  "tw_veg",
+  "tw_flower_r",
+  "tw_flower_y",
+  "tw_flower_w",
+  "tw_bark",
+  "tw_leaf",
+  "tw_apple",
+  "tw_wood"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "the tile's centre on the ground; front (door, shopfront) towards +X (the road)",
+ "chimneys": [
+  [
+   2.15,
+   -4.1,
+   9.339
+  ],
+  [
+   2.45,
+   -4.1,
+   9.302
+  ],
+  [
+   2.75,
+   -4.1,
+   9.438
+  ],
+  [
+   2.15,
+   4.1,
+   9.353
+  ],
+  [
+   2.45,
+   4.1,
+   9.412
+  ],
+  [
+   2.75,
+   4.1,
+   9.415
+  ]
+ ]
+}

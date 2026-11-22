@@ -49,4 +49,9 @@ jshot f3_mid40
 cam 64 40 -45 40
 waitsec 6
 perf top_woods40_b 8
+# the no-pop check: a zoom from 12 tiles to the whole map about a fixed centre, one frame a step (20 a second, 6 s)
+cam 64 40 -45 12
+waitsec 3
+film f3zoom 6 20 64 40 -45 12 64 40 -45 128
+waitsec 2
 quit

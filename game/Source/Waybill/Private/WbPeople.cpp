@@ -9,6 +9,7 @@
 
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "EngineUtils.h"
 
 namespace
@@ -762,6 +763,11 @@ void AWbPeople::Tick(float Dt)
 				C->NumCustomDataFloats = 4;
 				C->bAffectDistanceFieldLighting = false;
 				C->RegisterComponent();
+				if (m < NPeople)
+				{
+					// the clothes of 1900 are dark: lifted a little so people read against the road at the normal zoom
+					if (UMaterialInstanceDynamic* Mid = C->CreateDynamicMaterialInstance(0)) { Mid->SetScalarParameterValue(TEXT("VcPow"), T.F(TEXT("life.people_vcpow"), 0.8f)); }
+				}
 				++Have;
 			}
 			Ism.Add(C);

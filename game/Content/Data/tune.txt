@@ -329,6 +329,7 @@ life.people_near_tiles = 14
 life.people_far_tiles = 45
 life.people_far_size = 1.7
 life.people_fade_s = 0.8
+life.people_vcpow = 0.8
 life.people_shadows = 1
 life.people_full_tiles = 60
 life.people_off_tiles = 95

@@ -1,0 +1,65 @@
+# Playtest 2a session 5, the rules side: things that go wrong on purpose, headless on seed 1 (chain-first's log line).
+# tools/buildpc/core-run.sh --label playtest headless --seed 1 --towns 1 --rivers 1 --fields 1 --camps 1 --script core/tests/scripts/play2_wrong_headless.txt
+expect sandbox 0
+station 61 88 64 88 WE
+track 65 88 WE 82 88
+station 83 88 86 88 WE
+works 82 89 sawmill
+depot 67 89 S
+tick 1
+buy 1 tank
+buy 1 log
+buy 1 log
+buy 1 log
+order 1 add station 1
+order 1 fullload 0 1
+order 1 add station 2
+start 1
+untilstock timber 30 6000
+works
+stock
+hash
+# remove the sawmill with logs inside, then undo
+unworks 82 89
+works
+stock
+undo
+expect ok
+works
+stock
+hash
+# remove the camp's station with logs waiting, then undo
+untilload 1 20 3000
+goods
+unstation 61 88 64 88
+goods
+stock
+undo
+expect ok
+goods
+hash
+# a train sold (removed) with its load
+untilload 1 40 3000
+stock
+untrain 1
+stock
+undo
+stock
+hash
+# spend the stock towards zero: short bridges one after another until one is refused
+untilstock timber 120 12000
+stock
+bridge 62 72 65 72
+stock
+bridge 62 74 65 74
+stock
+bridge 62 76 65 76
+stock
+bridge 62 78 65 78
+stock
+bridge 62 80 65 80
+stock
+expect stock timber 0
+undo
+undo
+stock

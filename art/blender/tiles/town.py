@@ -1122,6 +1122,99 @@ def cottage_c():
     return g
 
 
+def cottage_d():
+    """(day 2026-11-22, town-look: more variety) A long timber-framed cottage with brick infill under a hipped clay roof
+    with a catslide to the back, a big brick stack, a gabled porch; a front hedge with a gate, a brick path, borders, a
+    vegetable plot, a well, a fruit tree and a woodpile."""
+    g = C.Geo()
+    rng = np.random.default_rng(104)
+    x0, x1, y0, y1, ze = 0.8, FRONT, -5.0, 4.6, 3.1
+    ws = walls(g, x0, x1, y0, y1, 0, ze, "tw_brick")
+    bands(ws, ("+x", "-x", "+y", "-y"), 0, 0.4, "tw_brick_dark", d=0.03)
+    for side in ("+x", "-x", "+y", "-y"):
+        w = ws[side]
+        timber_frame(w, 0.0, w.L, 0.4, ze, posts=[0.1 + 0.62 * i for i in range(int(w.L / 0.62) + 1)], rails=[0.45, 1.55, ze - 0.1],
+                     skip=((w.L / 2 - 0.7, w.L / 2 + 0.7), (1.4, 2.8), (w.L - 2.8, w.L - 1.4)) if side == "+x" else ((w.L / 2 - 0.6, w.L / 2 + 0.6),),
+                     braces=side != "+x")
+    f = ws["+x"]
+    door(f, f.L / 2, dw=0.95, dh=2.0, fan=False, hood="gable")
+    for s_ in (2.1, f.L - 2.1):
+        window(f, s_, 0.9, 1.3, 1.1, panes=(4, 2), head=None, flowers=("tw_flower_r", "tw_flower_p"), rng=rng)
+    for side in ("+y", "-y", "-x"):
+        window(ws[side], ws[side].L / 2, 0.95, 0.9, 1.0, panes=(2, 2), head=None)
+    z = roof(g, x0, x1, y0, y1, ze, 50, axis="y", ends=("hip", "hip"), over=0.4, og=0.35, slot="tw_rooftile", ridge="tw_ridge",
+             dormers=[(0.0, -1, 1.2)], dormer_slot="tw_render", rng=rng)
+    chimney(g, 2.2, -1.2, ze + 0.6, z.ridge + 1.0, w=1.2, d=0.8, pots=3)
+    # a catslide lean-to at the back
+    lean_to(g, -1.6, x0, -3.0, 2.6, 2.2, ze + 0.2, "-x", "tw_rooftile", over=0.25)
+    walls(g, -1.6, x0, -3.0, 2.6, 0, 2.2, "tw_board", skip=("+x",))
+    # garden
+    hedge(g, (7.6, -7.4), (7.6, -1.0), rng=rng)
+    hedge(g, (7.6, 1.0), (7.6, 7.4), rng=rng)
+    path(g, x1 + 0.3, -0.55, 7.95, 0.55, "tw_brick_dark")
+    hedge(g, (-7.6, -7.6), (7.2, -7.6), rng=rng, h=1.3)
+    paling(g, (-7.4, 7.6), (7.2, 7.6), h=1.0)
+    flower_border(g, x1 + 0.3, -4.6, x1 + 0.9, -1.0, rng)
+    flower_border(g, x1 + 0.3, 1.0, x1 + 0.9, 4.2, rng)
+    veg_bed(g, -6.8, -6.8, -2.4, -3.6, rng, along="x")
+    veg_bed(g, -6.8, 3.6, -3.0, 6.8, rng)
+    well(g, -4.6, 0.8)
+    fruit_tree(g, 6.4, 5.6, 0.9, rng, blossom=True)
+    fruit_tree(g, -2.6, 5.8, 1.0, rng)
+    woodpile(g, -1.0, -5.6, 0.0, rng, 2.0)
+    return g
+
+
+def villa():
+    """(day 2026-11-22, town-look) A detached double-fronted villa: rendered, two storeys under a hipped slate roof with
+    stacks at both ends, a portico, two canted bays, a front garden with a dwarf wall and railings, a gravel path round a
+    lawn bed, shrubs, a coach house at the back."""
+    g = C.Geo()
+    rng = np.random.default_rng(105)
+    x0, x1, y0, y1, ze = -0.6, FRONT, -4.6, 4.6, 6.0
+    ws = walls(g, x0, x1, y0, y1, 0, ze, "tw_render")
+    bands(ws, ("+x", "-x", "+y", "-y"), 0, 0.5, "tw_dressing", d=0.04)
+    bands(ws, ("+x", "+y", "-y"), 3.0, 3.18, "tw_dressing", d=0.04)
+    quoins(ws["+x"], 0, ze, at_end=True)
+    quoins(ws["+x"], 0, ze, at_end=False)
+    f = ws["+x"]
+    door(f, f.L / 2, dw=1.1, dh=2.3, fan=True, hood="portico")
+    for s_ in (2.0, f.L - 2.0):
+        bay_window(g, f, s_, 0.0, 2.2, 2.6, "tw_slate")
+        window(f, s_, 3.6, 1.1, 1.6, panes=(2, 3), head="lintel", surround=True)
+    window(f, f.L / 2, 3.6, 0.9, 1.4, panes=(2, 2), head="lintel", surround=True)
+    for side in ("+y", "-y"):
+        for s_ in (1.8, ws[side].L - 1.8):
+            window(ws[side], s_, 0.9, 1.0, 1.5, panes=(2, 3), head="lintel", shutters=True)
+            window(ws[side], s_, 3.6, 1.0, 1.4, panes=(2, 3), head="lintel", shutters=True)
+    for s_ in (2.0, ws["-x"].L - 2.0):
+        window(ws["-x"], s_, 0.9, 1.0, 1.4, panes=(2, 3))
+        window(ws["-x"], s_, 3.6, 1.0, 1.3, panes=(2, 3))
+    z = roof(g, x0, x1, y0, y1, ze, 30, axis="y", ends=("hip", "hip"), over=0.5, og=0.45, slot="tw_slate", ridge="tw_ridge_slate", rng=rng)
+    for yy in (y0 + 0.5, y1 - 0.5):
+        chimney(g, (x0 + x1) / 2, yy, ze - 0.5, z.ridge + 1.0, w=1.0, d=0.6, pots=3, slot="tw_brick")
+    # coach house at the back
+    cw = walls(g, -7.2, -3.4, 1.6, 7.2, 0, 3.4, "tw_brick")
+    cw["+x"].rect(1.6, 0, 4.0, 2.6, 0, 0.05, "tw_door")
+    roof(g, -7.2, -3.4, 1.6, 7.2, 3.4, 40, axis="y", ends=("gable", "gable"), over=0.3, og=0.25, slot="tw_slate", ridge="tw_ridge_slate",
+         gable_slot="tw_brick", rng=rng)
+    ground_slab(g, -3.4, 2.0, x0, 6.6, 0.04, "tw_path")
+    # front garden: dwarf wall and railings, a gravel path round a bed, shrubs
+    railings(g, (7.6, -7.6), (7.6, 7.6), gaps=((6.9, 8.7),))
+    hedge(g, (-7.6, -7.6), (7.2, -7.6), rng=rng, h=1.6)
+    hedge(g, (-7.6, -7.2), (-7.6, 7.2), rng=rng, h=1.6)
+    paling(g, (-3.0, 7.6), (7.2, 7.6), h=1.1)
+    path(g, x1 + 0.6, -0.7, 7.95, 0.7, "tw_path")
+    path(g, x1 + 0.2, -4.4, x1 + 1.0, 4.4, "tw_path")
+    for (sx, sy, r) in ((6.8, -5.8, 0.75), (6.6, 5.9, 0.7), (6.9, -3.0, 0.5), (6.8, 3.2, 0.55)):
+        shrub(g, sx, sy, r, rng, flowers="tw_flower_p" if r > 0.6 else None)
+    flower_border(g, x1 + 1.3, -4.0, x1 + 1.7, -1.2, rng)
+    flower_border(g, x1 + 1.3, 1.2, x1 + 1.7, 4.0, rng)
+    fruit_tree(g, -2.4, -6.0, 1.15, rng)
+    bench(g, -1.8, -3.0, 0.0)
+    return g
+
+
 def terrace_block(g, rng, ze, floors, wall, roof_slot, pitch, houses, bay=False, hood="flat", dormer=False, depth=5.6,
                   render_trim=False, arch=True, gable_bays=False):
     """A terrace across the whole tile (y -8 .. 8): `houses` fronts, each with a door and windows on every floor;
@@ -2461,7 +2554,7 @@ def plot_green():
 # ------------------------------------------------------------------ export and review
 
 PARTS = {
-    "tw_cottage_a": cottage_a, "tw_cottage_b": cottage_b, "tw_cottage_c": cottage_c,
+    "tw_cottage_a": cottage_a, "tw_cottage_b": cottage_b, "tw_cottage_c": cottage_c, "tw_cottage_d": cottage_d, "tw_villa": villa,
     "tw_terrace_a": terrace_a, "tw_terrace_b": terrace_b, "tw_terrace_c": terrace_c,
     "tw_shop_a": shop_a, "tw_shop_b": shop_b, "tw_inn": inn, "tw_farm_a": farm_a, "tw_farm_b": farm_b,
     "tw_church": church, "tw_townhall": townhall, "tw_square": square,

@@ -339,7 +339,13 @@ FName AWbWorld::HouseMesh(wbg::HouseKind Kind, uint32 Variant)
 	static const TCHAR* const Abc[3] = { TEXT("a"), TEXT("b"), TEXT("c") };
 	switch (Kind)
 	{
-	case wbg::HouseKind::Cottage: return FName(*FString::Printf(TEXT("tw_cottage_%s"), Abc[Variant % 3]));
+	case wbg::HouseKind::Cottage:
+	{
+		// town-look (day 2026-11-22): five cottages (a timber-framed one and a detached villa added) where the art has them
+		static const TCHAR* const Cottages[5] = { TEXT("tw_cottage_a"), TEXT("tw_cottage_b"), TEXT("tw_cottage_c"), TEXT("tw_cottage_d"), TEXT("tw_villa") };
+		const bool bFive = FWbTune::Get().F(TEXT("town.more_houses"), 1.0f) >= 0.5f;
+		return FName(Cottages[bFive ? Variant % 5 : Variant % 3]);
+	}
 	case wbg::HouseKind::Terrace: return FName(*FString::Printf(TEXT("tw_terrace_%s"), Abc[Variant % 3]));
 	case wbg::HouseKind::Shop: return FName(*FString::Printf(TEXT("tw_shop_%s"), Abc[Variant % 2]));
 	case wbg::HouseKind::Inn: return FName(TEXT("tw_inn"));

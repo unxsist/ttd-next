@@ -1,5 +1,5 @@
 # playtest: the towns and the land of seeds 1, 7 and 36 with the world on, as the scripted player's "seed N" makes them
-# tools/buildpc/core-run.sh --label playtest headless --script tools/game/scripts/play_sites_headless.txt
+# tools/buildpc/core-run.sh --label playtest headless --script core/tests/scripts/play_sites_headless.txt
 world towns 1
 world rivers 1
 world fields 1

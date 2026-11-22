@@ -5,6 +5,7 @@
 #include "WbCommon.h"
 #include "WbFeedback.h"
 #include "WbLand.h"
+#include "WbWorld.h"     // world-game: rivers, rocks, roads, houses, town names
 #include "WbRail.h"
 #include "WbScript.h"
 #include "WbSky.h"
@@ -168,6 +169,8 @@ void UWbGame::OnWorldBeginPlay(UWorld& InWorld)
 	Land->Init(this);
 	Rail = InWorld.SpawnActor<AWbRail>(P);
 	Rail->Init(this);
+	Scenery = InWorld.SpawnActor<AWbWorld>(P);     // world-game
+	Scenery->Init(this);
 	Trains = InWorld.SpawnActor<AWbTrains>(P);
 	Trains->Init(this);
 	Fx = InWorld.SpawnActor<AWbBuildFx>(P);
@@ -203,6 +206,7 @@ void UWbGame::OnWorldBeginPlay(UWorld& InWorld)
 		Seed = 0;
 		Land->RebuildAll();
 		Rail->RebuildAll();
+		Scenery->RebuildAll();     // world-game
 		Fx->Reset();
 		Rig->SetMap(CoreSim->width(), CoreSim->height());
 		Rig->Place(FVector2D(CoreSim->width() * 0.5, CoreSim->height() * 0.5), -45.0, 40.0);
@@ -252,12 +256,14 @@ void UWbGame::NewMap(uint64 InSeed)
 {
 	Seed = InSeed;
 	const double T0 = FPlatformTime::Seconds();
+	AWbWorld::ApplyOptions(*CoreSim);     // world-game: towns and rivers on or off (tune.txt world.*, the script's `world`)
 	CoreSim->new_game(Seed, 128, 128);
 	CoreSim->set_allow_90(Set.bAllow90);
 	const double T1 = FPlatformTime::Seconds();
 	Fx->Reset();
 	Land->RebuildAll();
 	Rail->RebuildAll();
+	Scenery->RebuildAll();     // world-game
 	UndoOrigins.Reset();
 	RedoOrigins.Reset();
 	Rig->SetMap(CoreSim->width(), CoreSim->height());
@@ -363,7 +369,7 @@ void UWbGame::RefreshView(bool bAll)
 	if (!bAll && Rev == SeenRevision) { return; }
 	const double T0 = FPlatformTime::Seconds();
 	const wbg::Changes C = CoreSim->changed_since(SeenRevision);
-	if (bAll || C.all) { Fx->Reset(); Land->RebuildAll(); Rail->RebuildAll(); }
+	if (bAll || C.all) { Fx->Reset(); Land->RebuildAll(); Rail->RebuildAll(); Scenery->RebuildAll(); }
 	else
 	{
 		TArray<FIntPoint> Tiles;
@@ -374,6 +380,7 @@ void UWbGame::RefreshView(bool bAll)
 		Land->Rebuild(Tiles);
 		Rail->Rebuild(Tiles);
 		Rail->RebuildStructures();
+		Scenery->Rebuild(Tiles);     // world-game
 	}
 	SeenRevision = Rev;
 	UE_LOG(LogWb, Verbose, TEXT("LogWb: redrawn %d tiles in %.2f ms"), int32(C.tiles.size()), (FPlatformTime::Seconds() - T0) * 1000.0);

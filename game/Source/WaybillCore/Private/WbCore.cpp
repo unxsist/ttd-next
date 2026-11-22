@@ -12,6 +12,7 @@ namespace wbg
 	{
 		wb::Sim sim;
 		std::unique_ptr<Core> ghost;   // the preview's state (a copy of sim with the previewed command applied)
+		bool world_towns = true, world_rivers = true;   // world: the map maker's options for the next new_game
 	};
 
 	namespace
@@ -392,4 +393,13 @@ namespace wbg
 		for (u32 id : impl->sim.trains_on_tile(T(x, y))) { s += (first ? "" : ",") + std::to_string(id); first = false; }
 		return s + "]}";
 	}
+
+	// ---- world: rivers, rocks and small towns (world-game; filled from the core's world API) ----
+	void Core::set_world_options(bool towns, bool rivers) { impl->world_towns = towns; impl->world_rivers = rivers; }
+	bool Core::world_towns() const { return impl->world_towns; }
+	bool Core::world_rivers() const { return impl->world_rivers; }
+	RiverTile Core::river(i32 x, i32 y) const { RiverTile o; o.x = x; o.y = y; return o; }
+	RoadTile Core::road(i32 x, i32 y) const { RoadTile o; o.x = x; o.y = y; return o; }
+	House Core::house(i32 x, i32 y) const { House o; o.x = x; o.y = y; return o; }
+	std::vector<Town> Core::towns() const { return {}; }
 }

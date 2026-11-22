@@ -1,0 +1,978 @@
+#include "WbWorld.h"
+#include "WbAssets.h"
+#include "WbCommon.h"
+#include "WbGame.h"
+#include "WbLand.h"
+#include "WbTune.h"
+
+#include "Components/InstancedStaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
+#include "ProceduralMeshComponent.h"
+#include "UObject/StrongObjectPtr.h"
+
+namespace
+{
+	// ---------------------------------------------------------------------------------------------------- the land
+
+	/** As WbLand: the diagonal a tile's two triangles fold along (true: SW-NE). h: SW, SE, NW, NE. */
+	bool SplitSwNe(const int32 h[4])
+	{
+		const int32 A = FMath::Abs(h[0] - h[3]), B = FMath::Abs(h[1] - h[2]);
+		if (A != B) { return A < B; }
+		return h[0] + h[3] >= h[1] + h[2];
+	}
+
+	/** As WbLand: the height on a tile at (u, v) in 0..1 from its corners, on its two flat triangles. */
+	double TileHeight(const int32 h[4], double u, double v)
+	{
+		if (SplitSwNe(h))
+		{
+			if (u >= v) { return h[0] + (h[1] - h[0]) * u + (h[3] - h[1]) * v; }
+			return h[0] + (h[3] - h[2]) * u + (h[2] - h[0]) * v;
+		}
+		if (u + v <= 1.0) { return h[0] + (h[1] - h[0]) * u + (h[2] - h[0]) * v; }
+		return h[3] + (h[3] - h[2]) * (u - 1.0) + (h[3] - h[1]) * (v - 1.0);
+	}
+
+	/** A stable hash of a tile and a few numbers (drawing only). */
+	uint32 Hash(int32 X, int32 Y, uint32 A = 0)
+	{
+		uint32 H = uint32(X) * 0x8DA6B343u ^ uint32(Y) * 0xD8163841u ^ A * 0xCB1AB31Fu;
+		H ^= H >> 15; H *= 0x2C1B3C6Du; H ^= H >> 12; H *= 0x297A2D39u; H ^= H >> 15;
+		return H;
+	}
+	double Rand01(uint32 H) { return (H & 0xFFFFFF) / double(0xFFFFFF); }
+
+	FColor Enc(const FLinearColor& C, float A) { return FColor(uint8(FMath::Clamp(C.R, 0.f, 1.f) * 255.f + 0.5f), uint8(FMath::Clamp(C.G, 0.f, 1.f) * 255.f + 0.5f), uint8(FMath::Clamp(C.B, 0.f, 1.f) * 255.f + 0.5f), uint8(FMath::Clamp(A, 0.f, 1.f) * 255.f + 0.5f)); }
+	// The land's own colours as its material reads them (WbLand.cpp): grass, and the sand and mud of a bank.
+	const FLinearColor Grass(0.118f, 0.205f, 0.052f), Mud(0.30f, 0.25f, 0.16f), Sand(0.42f, 0.36f, 0.22f);
+
+	// Edges: 0 W, 1 E, 2 S, 3 N; their middles on the tile (u, v) and the tile across each.
+	const FVector2D EdgeMid[4] = { FVector2D(0.0, 0.5), FVector2D(1.0, 0.5), FVector2D(0.5, 0.0), FVector2D(0.5, 1.0) };
+	const FIntPoint EdgeStep[4] = { FIntPoint(-1, 0), FIntPoint(1, 0), FIntPoint(0, -1), FIntPoint(0, 1) };
+	int32 Opposite(int32 E) { return E ^ 1; }
+	/** The map yaw (degrees counter-clockwise from east) of something facing out through edge E. */
+	double EdgeYaw(int32 E) { static const double Y[4] = { 180.0, 0.0, 270.0, 90.0 }; return Y[E & 3]; }
+
+	// ---------------------------------------------------------------------------------------------------- the strip
+
+	/** A strip's centre line on one tile, in tile coordinates (u east, v north, 0..1): straight arms from the middle to
+	 *  linked edges, or one quarter circle round a bend; arms meet with rounded inner corners (a smooth union). Lines
+	 *  run along the flow (from where water comes in to where it leaves); roads do not care. */
+	struct FStrip
+	{
+		int32 NumSeg = 0;
+		FVector2D A[4], B[4];
+		bool bArc = false;
+		FVector2D ArcC;         // the corner the bend turns round
+		double ArcSign = 1.0;   // tangent = sign x the left normal of (p - C)
+		double Fillet = 0.12;
+
+		static double SegDist(const FVector2D& P, const FVector2D& A, const FVector2D& B)
+		{
+			const FVector2D Ab = B - A;
+			const double T = FMath::Clamp(FVector2D::DotProduct(P - A, Ab) / FMath::Max(Ab.SizeSquared(), 1e-12), 0.0, 1.0);
+			return FVector2D::Distance(P, A + Ab * T);
+		}
+
+		/** Distance (tiles) from P to the centre line, and the line's direction there (the flow). */
+		double Dist(const FVector2D& P, FVector2D& OutDir) const
+		{
+			if (bArc)
+			{
+				const FVector2D R = P - ArcC;
+				const double L = R.Size();
+				OutDir = FVector2D(-R.Y, R.X) / FMath::Max(L, 1e-9) * ArcSign;
+				return FMath::Abs(L - 0.5);
+			}
+			double Best = 1e9, Smooth = 1e9;
+			for (int32 i = 0; i < NumSeg; ++i)
+			{
+				const double D = SegDist(P, A[i], B[i]);
+				if (D < Best) { Best = D; OutDir = (B[i] - A[i]).GetSafeNormal(); }
+				// polynomial smooth minimum: rounds the inner corners where arms meet
+				if (Smooth > 1e8) { Smooth = D; }
+				else
+				{
+					const double K = Fillet, Hh = FMath::Max(K - FMath::Abs(Smooth - D), 0.0) / K;
+					Smooth = FMath::Min(Smooth, D) - Hh * Hh * K * 0.25;
+				}
+			}
+			if (NumSeg == 0) { OutDir = FVector2D(1, 0); return FVector2D::Distance(P, FVector2D(0.5, 0.5)); }
+			return FMath::Max(Smooth, 0.0);
+		}
+
+		/** Links: bit per edge. Out: the edge the flow leaves by (or 0xFF). */
+		static FStrip Make(uint8 Links, uint8 Out, double InFillet)
+		{
+			FStrip S;
+			S.Fillet = InFillet;
+			const FVector2D C(0.5, 0.5);
+			int32 E[4], N = 0;
+			for (int32 e = 0; e < 4; ++e) { if (Links & (1 << e)) { E[N++] = e; } }
+			if (N == 2 && E[1] == Opposite(E[0]))
+			{
+				const int32 From = (Out == E[0]) ? E[1] : E[0], To = Opposite(From);
+				S.NumSeg = 1; S.A[0] = EdgeMid[From]; S.B[0] = EdgeMid[To];
+				return S;
+			}
+			if (N == 2)
+			{
+				// a bend: the quarter circle of radius 1/2 round the corner the two edges share
+				S.bArc = true;
+				const FVector2D M0 = EdgeMid[E[0]], M1 = EdgeMid[E[1]];
+				S.ArcC = FVector2D((E[0] <= 1 ? M0.X : M1.X), (E[0] >= 2 ? M0.Y : M1.Y));
+				const int32 From = (Out == E[0]) ? E[1] : E[0];
+				const FVector2D R = EdgeMid[From] - S.ArcC, T(-R.Y, R.X);
+				S.ArcSign = FVector2D::DotProduct(T, C - EdgeMid[From]) >= 0.0 ? 1.0 : -1.0;
+				return S;
+			}
+			for (int32 i = 0; i < N; ++i)
+			{
+				// arms: into the middle, or out of it along the flow
+				if (E[i] == Out) { S.A[S.NumSeg] = C; S.B[S.NumSeg] = EdgeMid[E[i]]; }
+				else { S.A[S.NumSeg] = EdgeMid[E[i]]; S.B[S.NumSeg] = C; }
+				++S.NumSeg;
+			}
+			if (N == 1 && Out == 0xFF) { S.A[0] = EdgeMid[E[0]]; S.B[0] = C; }
+			return S;
+		}
+	};
+
+	/** A point of the tile's grid with what the strip needs. */
+	struct FSv
+	{
+		FVector P;              // Unreal units
+		FVector N;
+		double D = 0.0;         // distance to the centre line, tiles
+		FVector2D Flow;         // map axes
+		double Depth = 0.0;     // rivers: how far the bank is below the land here (Unreal units)
+		static FSv Lerp(const FSv& A, const FSv& B, double T)
+		{
+			FSv O;
+			O.P = FMath::Lerp(A.P, B.P, T); O.N = FMath::Lerp(A.N, B.N, T).GetSafeNormal(); O.D = FMath::Lerp(A.D, B.D, T);
+			O.Flow = FMath::Lerp(A.Flow, B.Flow, T); O.Depth = FMath::Lerp(A.Depth, B.Depth, T);
+			return O;
+		}
+	};
+
+	/** Keeps the part of a convex polygon where Sign * (D - Cut) <= 0. */
+	void ClipD(TArray<FSv>& Poly, double Cut, double Sign)
+	{
+		if (Poly.Num() == 0) { return; }
+		TArray<FSv> Out;
+		for (int32 i = 0; i < Poly.Num(); ++i)
+		{
+			const FSv& A = Poly[i];
+			const FSv& B = Poly[(i + 1) % Poly.Num()];
+			const double Fa = Sign * (A.D - Cut), Fb = Sign * (B.D - Cut);
+			if (Fa <= 0.0) { Out.Add(A); }
+			if ((Fa < 0.0 && Fb > 0.0) || (Fa > 0.0 && Fb < 0.0)) { Out.Add(FSv::Lerp(A, B, Fa / (Fa - Fb))); }
+		}
+		Poly = MoveTemp(Out);
+	}
+
+	/** One procedural mesh section's arrays. */
+	struct FSec
+	{
+		TArray<FVector> P, N;
+		TArray<FVector2D> Uv0, Uv1;
+		TArray<FColor> C;
+		TArray<int32> I;
+		/** A triangle facing up (Unreal's front face: (b - a) x (c - a) points down for an up-facing surface). */
+		void Tri(int32 A, int32 B, int32 Cc)
+		{
+			if (FVector::CrossProduct(P[B] - P[A], P[Cc] - P[A]).Z > 0.0) { I.Append({ A, Cc, B }); }
+			else { I.Append({ A, B, Cc }); }
+		}
+		int32 Add(const FVector& Pos, const FVector& Nrm, const FVector2D& U0, const FVector2D& U1, const FColor& Col)
+		{
+			P.Add(Pos); N.Add(Nrm); Uv0.Add(U0); Uv1.Add(U1); C.Add(Col);
+			return P.Num() - 1;
+		}
+	};
+
+	// ---------------------------------------------------------------------------------------------------- stand-ins
+
+	TMap<FName, TStrongObjectPtr<UStaticMesh>> GMine;
+
+	const FColor Brick(150, 86, 64), Render(214, 202, 176), Plaster(226, 216, 194), Ochre(204, 170, 112), TileRoof(150, 72, 54), Slate(78, 82, 92),
+		Thatch(170, 142, 92), Garden(78, 110, 52), Hedge(52, 82, 40), Paving(168, 160, 146), Stone(150, 146, 138), Wood(120, 92, 66), White(236, 234, 228), Red(170, 40, 34);
+
+	/** A gabled house (Blender axes, metres, front towards +X): Depth along X, Width along Y, walls to Hw, the ridge
+	 *  Hr above them along Y; its front FrontX. */
+	void House(FWbKit& K, float FrontX, float Depth, float Width, float Hw, float Hr, const FColor& Wall, const FColor& Roof, float Y0 = 0.0f)
+	{
+		const float X1 = FrontX, X0 = FrontX - Depth, Xc = (X0 + X1) * 0.5f, Ov = 0.4f;
+		K.Box(FVector3f(Xc, Y0, Hw * 0.5f), FVector3f(Depth, Width, Hw), Wall);
+		const float W2 = Width * 0.5f + 0.2f, A = X1 + Ov, B = X0 - Ov, Z = Hw - 0.1f, R = Hw + Hr;
+		K.Quad(FVector3f(A, Y0 - W2, Z), FVector3f(A, Y0 + W2, Z), FVector3f(Xc, Y0 + W2, R), FVector3f(Xc, Y0 - W2, R), Roof);
+		K.Quad(FVector3f(B, Y0 + W2, Z), FVector3f(B, Y0 - W2, Z), FVector3f(Xc, Y0 - W2, R), FVector3f(Xc, Y0 + W2, R), Roof);
+		K.Tri(FVector3f(X1, Y0 + Width * 0.5f, Hw), FVector3f(X0, Y0 + Width * 0.5f, Hw), FVector3f(Xc, Y0 + Width * 0.5f, R - 0.3f), Wall);
+		K.Tri(FVector3f(X0, Y0 - Width * 0.5f, Hw), FVector3f(X1, Y0 - Width * 0.5f, Hw), FVector3f(Xc, Y0 - Width * 0.5f, R - 0.3f), Wall);
+		// a door and windows on the front, a chimney
+		K.Box(FVector3f(X1 + 0.03f, Y0, 1.1f), FVector3f(0.08f, 1.1f, 2.2f), FColor(70, 52, 40));
+		for (float Yw : { -Width * 0.3f, Width * 0.3f }) { K.Box(FVector3f(X1 + 0.03f, Y0 + Yw, Hw * 0.55f), FVector3f(0.08f, 1.0f, 1.2f), FColor(52, 58, 66)); }
+		K.Box(FVector3f(Xc - Depth * 0.15f, Y0 + Width * 0.3f, R - 0.2f), FVector3f(0.7f, 0.7f, 1.8f), Brick);
+	}
+}
+
+UStaticMesh* AWbWorld::PartMesh(UWbGame* Game, FName Name)
+{
+	FWbAssets& A = Game->Assets();
+	if (A.HasArt(Name)) { return A.Mesh(Name); }
+	if (const TStrongObjectPtr<UStaticMesh>* Found = GMine.Find(Name)) { return Found->Get(); }
+	const FString N = Name.ToString().ToLower();
+	// street furniture without art: not drawn (as the station's furniture)
+	if (N.StartsWith(TEXT("rd_")) && N != TEXT("rd_crossing")) { return nullptr; }
+	A.Mesh(Name);     // counts it as a stand-in (standins.txt)
+	FWbKit K;
+	const uint32 Hv = GetTypeHash(N);
+	auto Lawn = [&](float Front) { K.Box(FVector3f(0, 0, 0.04f), FVector3f(15.0f, 15.0f, 0.08f), Garden); K.Box(FVector3f(Front, 0, 0.5f), FVector3f(0.5f, 15.0f, 1.0f), Hedge); };
+	if (N.StartsWith(TEXT("tw_cottage")))
+	{
+		Lawn(7.4f);
+		const FColor Wl = N.EndsWith(TEXT("_a")) ? Render : N.EndsWith(TEXT("_b")) ? Brick : Ochre;
+		House(K, 5.5f, 6.0f, 8.0f, 3.2f, 3.4f, Wl, N.EndsWith(TEXT("_c")) ? Thatch : TileRoof);
+	}
+	else if (N.StartsWith(TEXT("tw_terrace")))
+	{
+		const FColor Wl = N.EndsWith(TEXT("_a")) ? Brick : N.EndsWith(TEXT("_b")) ? Plaster : FColor(176, 110, 84);
+		House(K, 5.5f, 9.0f, 15.6f, N.EndsWith(TEXT("_c")) ? 9.0f : 6.6f, 3.2f, Wl, N.EndsWith(TEXT("_b")) ? TileRoof : Slate);
+		K.Box(FVector3f(-6.0f, 0, 0.04f), FVector3f(4.0f, 15.0f, 0.08f), Garden);
+	}
+	else if (N.StartsWith(TEXT("tw_shop")))
+	{
+		House(K, 5.5f, 9.0f, 11.0f, 6.8f, 3.2f, N.EndsWith(TEXT("_a")) ? Render : Brick, Slate);
+		K.Box(FVector3f(6.3f, 0, 2.9f), FVector3f(1.6f, 9.0f, 0.15f), N.EndsWith(TEXT("_a")) ? FColor(46, 96, 70) : FColor(150, 52, 44));
+	}
+	else if (N.StartsWith(TEXT("tw_inn")))
+	{
+		House(K, 5.5f, 10.0f, 13.0f, 7.0f, 3.8f, Plaster, TileRoof);
+		K.Box(FVector3f(-6.5f, 0, 0.04f), FVector3f(3.0f, 15.0f, 0.08f), Paving);
+		K.Box(FVector3f(6.4f, 5.0f, 3.2f), FVector3f(0.1f, 1.2f, 0.9f), FColor(90, 60, 40));
+	}
+	else if (N.StartsWith(TEXT("tw_farm")))
+	{
+		Lawn(7.4f);
+		House(K, 5.5f, 7.0f, 9.0f, 5.0f, 3.6f, N.EndsWith(TEXT("_a")) ? Render : Brick, TileRoof, 2.5f);
+		House(K, -2.0f, 6.0f, 10.0f, 4.2f, 3.0f, Wood, Slate, -2.5f);
+	}
+	else if (N.StartsWith(TEXT("tw_church")))
+	{
+		K.Box(FVector3f(0, 0, 0.04f), FVector3f(15.0f, 15.0f, 0.08f), Garden);
+		House(K, 1.5f, 12.0f, 7.0f, 7.0f, 4.5f, Stone, Slate);
+		K.Box(FVector3f(3.5f, 0, 8.5f), FVector3f(4.0f, 4.0f, 17.0f), Stone);
+		K.Cone(FVector3f(3.5f, 0, 17.0f), 2.6f, 6.0f, 4, Slate);
+	}
+	else if (N.StartsWith(TEXT("tw_townhall")))
+	{
+		K.Box(FVector3f(0, 0, 0.04f), FVector3f(15.0f, 15.0f, 0.08f), Paving);
+		House(K, 5.0f, 10.0f, 13.0f, 9.0f, 3.5f, Ochre, Slate);
+		K.Box(FVector3f(0, 0, 13.5f), FVector3f(2.2f, 2.2f, 3.0f), White);
+		K.Cone(FVector3f(0, 0, 15.0f), 1.6f, 2.5f, 4, Slate);
+	}
+	else if (N.StartsWith(TEXT("tw_square")))
+	{
+		K.Box(FVector3f(0, 0, 0.06f), FVector3f(15.6f, 15.6f, 0.12f), Paving);
+		K.Prism(FVector3f(0, 0, 0), 1.8f, 0.6f, 10, Stone);
+		K.Prism(FVector3f(0, 0, 0.6f), 0.3f, 2.2f, 6, Stone);
+		for (const FVector3f& T : { FVector3f(5.5f, 5.5f, 0), FVector3f(-5.5f, 5.5f, 0), FVector3f(5.5f, -5.5f, 0), FVector3f(-5.5f, -5.5f, 0) })
+		{
+			K.Prism(T, 0.12f, 2.0f, 5, Wood);
+			K.Blob(T + FVector3f(0, 0, 3.0f), FVector3f(1.5f, 1.5f, 1.4f), FColor(70, 104, 56));
+		}
+	}
+	else if (N.StartsWith(TEXT("sc_rock")))
+	{
+		// boulders and stones within a 12 m circle
+		const int32 Count = 3 + Hv % 3;
+		for (int32 i = 0; i < Count; ++i)
+		{
+			const uint32 R = Hash(int32(Hv & 0xFFFF), i, 7u);
+			const float Ang = float(Rand01(R)) * 2.0f * PI, Dist = i == 0 ? 0.0f : 1.5f + 3.0f * float(Rand01(R >> 3));
+			const float S = (i == 0 ? 2.4f : 0.8f + 1.2f * float(Rand01(R >> 7)));
+			const uint8 G = uint8(128 + (R >> 11) % 40);
+			K.Blob(FVector3f(FMath::Cos(Ang) * Dist, FMath::Sin(Ang) * Dist, S * 0.25f), FVector3f(S * 1.1f, S * 0.9f, S * 0.75f), FColor(G, G - 4, G - 12));
+		}
+	}
+	else if (N == TEXT("rd_crossing"))
+	{
+		// planks over the rails (rail along X) across 6 m of road; white posts with a red and white bar at the road's edges
+		K.Box(FVector3f(0, 0, 0.47f), FVector3f(6.0f, 3.6f, 0.12f), Wood);
+		for (float Sx : { -1.0f, 1.0f })
+		{
+			for (float Sy : { -1.0f, 1.0f })
+			{
+				K.Box(FVector3f(Sx * 3.4f, Sy * 3.2f, 0.7f), FVector3f(0.2f, 0.2f, 1.4f), White);
+			}
+			K.Box(FVector3f(Sx * 3.4f, 0, 1.25f), FVector3f(0.12f, 6.2f, 0.12f), Red);
+		}
+	}
+	else { return A.Mesh(Name); }
+	UStaticMesh* M = K.Build(GetTransientPackage(), A.LitMaterial());
+	// named as the art would be, so the preview finds rocks by name (AWbRail::HideTrees)
+	M->Rename(*MakeUniqueObjectName(GetTransientPackage(), UStaticMesh::StaticClass(), FName(*(TEXT("SMW_") + N))).ToString(), nullptr, REN_DontCreateRedirectors | REN_NonTransactional);
+	GMine.Add(Name, TStrongObjectPtr<UStaticMesh>(M));
+	return M;
+}
+
+FName AWbWorld::HouseMesh(wbg::HouseKind Kind, uint32 Variant)
+{
+	static const TCHAR* const Abc[3] = { TEXT("a"), TEXT("b"), TEXT("c") };
+	switch (Kind)
+	{
+	case wbg::HouseKind::Cottage: return FName(*FString::Printf(TEXT("tw_cottage_%s"), Abc[Variant % 3]));
+	case wbg::HouseKind::Terrace: return FName(*FString::Printf(TEXT("tw_terrace_%s"), Abc[Variant % 3]));
+	case wbg::HouseKind::Shop: return FName(*FString::Printf(TEXT("tw_shop_%s"), Abc[Variant % 2]));
+	case wbg::HouseKind::Inn: return FName(TEXT("tw_inn"));
+	case wbg::HouseKind::Farm: return FName(*FString::Printf(TEXT("tw_farm_%s"), Abc[Variant % 2]));
+	case wbg::HouseKind::Church: return FName(TEXT("tw_church"));
+	case wbg::HouseKind::TownHall: return FName(TEXT("tw_townhall"));
+	default: return FName(TEXT("tw_square"));
+	}
+}
+
+// -------------------------------------------------------------------------------------------------------- the actor
+
+AWbWorld::AWbWorld()
+{
+	PrimaryActorTick.bCanEverTick = false;
+	RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
+}
+
+void AWbWorld::Init(UWbGame* InGame)
+{
+	Game = InGame;
+	FWbAssets& A = Game->Assets();
+	RoadMat = A.ArtMaterial(TEXT("Road"));
+	RoadTownMat = A.ArtMaterial(TEXT("RoadTown"));
+	if (!RoadTownMat) { RoadTownMat = RoadMat; }
+	PlainMat = A.LitMaterial();
+	WaterMat = A.ArtMaterial(kRiverWater);
+	if (!WaterMat) { WaterMat = A.ArtMaterial(TEXT("TileWater")); }
+	if (!WaterMat) { WaterMat = A.WaterMaterial(); }
+	GroundMat = Game->GetLand() ? Game->GetLand()->GroundMaterial() : nullptr;
+	if (!GroundMat) { GroundMat = A.LandMaterial(); }
+	UE_LOG(LogWb, Display, TEXT("LogWb: world drawn with road %s, town road %s, river water %s"), RoadMat ? *RoadMat->GetName() : TEXT("(stand-in)"),
+		RoadTownMat ? *RoadTownMat->GetName() : TEXT("(stand-in)"), WaterMat ? *WaterMat->GetName() : TEXT("(none)"));
+}
+
+void AWbWorld::RebuildAll()
+{
+	W = Game->Core().width();
+	H = Game->Core().height();
+	ChunksX = (W + Chunk - 1) / Chunk;
+	ChunksY = (H + Chunk - 1) / Chunk;
+	for (UProceduralMeshComponent* C : Chunks) { if (C) { C->ClearAllMeshSections(); } }
+	Chunks.SetNum(ChunksX * ChunksY);
+	for (auto& Set : ChunkSets) { for (auto& KV : Set) { if (KV.Value) { KV.Value->ClearInstances(); } } }
+	ChunkSets.SetNum(ChunksX * ChunksY);
+	const double T0 = FPlatformTime::Seconds();
+	for (int32 Cy = 0; Cy < ChunksY; ++Cy) { for (int32 Cx = 0; Cx < ChunksX; ++Cx) { BuildChunk(Cx, Cy); } }
+	ReadLabels();
+	UE_LOG(LogWb, Display, TEXT("LogWb: world drawn in %.1f ms: %d towns"), (FPlatformTime::Seconds() - T0) * 1000.0, Labels.Num());
+}
+
+void AWbWorld::Rebuild(const TArray<FIntPoint>& Tiles)
+{
+	TSet<int32> Set;
+	for (const FIntPoint& T : Tiles)
+	{
+		if (T.X < 0 || T.Y < 0 || T.X >= W || T.Y >= H) { continue; }
+		Set.Add((T.Y / Chunk) * ChunksX + T.X / Chunk);
+	}
+	for (int32 C : Set) { BuildChunk(C % ChunksX, C / ChunksX); }
+}
+
+void AWbWorld::ReadLabels()
+{
+	Labels.Reset();
+	for (const wbg::Town& T : Game->Core().towns())
+	{
+		FWbTownLabel L;
+		L.Id = T.id;
+		L.Name = UTF8_TO_TCHAR(T.name.c_str());
+		L.World = Wb::ToUE(T.label_x, T.label_y, T.label_z);
+		L.Size = T.size;
+		L.Lo = L.Hi = FIntPoint(T.cx, T.cy);
+		Labels.Add(L);
+	}
+	// each town's bounds from its houses and roads (the label fades while a tool points inside them)
+	if (Labels.Num() == 0) { return; }
+	for (int32 Y = 0; Y < H; ++Y)
+	{
+		for (int32 X = 0; X < W; ++X)
+		{
+			const wbg::Tile T = Game->Core().tile(X, Y);
+			if (!T.town) { continue; }
+			for (FWbTownLabel& L : Labels)
+			{
+				if (L.Id != T.town) { continue; }
+				L.Lo = FIntPoint(FMath::Min(L.Lo.X, X), FMath::Min(L.Lo.Y, Y));
+				L.Hi = FIntPoint(FMath::Max(L.Hi.X, X), FMath::Max(L.Hi.Y, Y));
+			}
+		}
+	}
+}
+
+void AWbWorld::Fill(TMap<FName, TObjectPtr<UInstancedStaticMeshComponent>>& Set, const TMap<FName, TArray<FTransform>>& Batches)
+{
+	for (auto& KV : Set) { if (KV.Value) { KV.Value->ClearInstances(); } }
+	for (const auto& KV : Batches)
+	{
+		TObjectPtr<UInstancedStaticMeshComponent>& Comp = Set.FindOrAdd(KV.Key);
+		if (!Comp)
+		{
+			UStaticMesh* M = PartMesh(Game, KV.Key);
+			if (!M) { continue; }
+			Comp = NewObject<UInstancedStaticMeshComponent>(this);
+			Comp->SetupAttachment(RootComponent);
+			Comp->SetStaticMesh(M);
+			Comp->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			Comp->SetCastShadow(true);
+			Comp->RegisterComponent();
+			AllComponents.Add(Comp);
+		}
+		Comp->AddInstances(KV.Value, false, false, false);
+	}
+}
+
+void AWbWorld::BuildChunk(int32 Cx, int32 Cy)
+{
+	const wbg::Core& Core = Game->Core();
+	AWbLand* Land = Game->GetLand();
+	const FWbTune& Tune = FWbTune::Get();
+	const double Ts = Wb::TileUU, L = Wb::LevelUU;
+	constexpr int32 G = 16;     // grid cells per tile side (1 m)
+
+	// Roads: 6 m wide, a verge of 1.5 m that fades into the grass.
+	const double RoadHalf = Tune.F(TEXT("road.width_m"), 6.0f) * 0.5 / 16.0, Verge = Tune.F(TEXT("road.verge_m"), 1.6f) / 16.0;
+	const double RoadLift = Tune.F(TEXT("road.lift_cm"), 6.0f);
+	// Rivers: banks from the tile's edge (BankHalf from the line) down to a bed DepthM deep; the water SurfaceM below
+	// the land, so its visible width is where the bank rises above it.
+	const double BankHalf = Tune.F(TEXT("river.bank_half"), 0.45f), BedHalf = Tune.F(TEXT("river.bed_half"), 0.10f);
+	const double DepthUU = Tune.F(TEXT("river.depth_m"), 1.6f) * 100.0, SurfaceUU = Tune.F(TEXT("river.surface_m"), 0.75f) * 100.0;
+	const double FlowFlat = Tune.F(TEXT("river.flow"), 0.06f), FlowRapid = Tune.F(TEXT("river.flow_rapid"), 0.28f);
+	const bool bArtRoad = RoadMat != nullptr;
+
+	FSec Road[2], Bank, Water;
+	TMap<FName, TArray<FTransform>> Inst;
+	const int32 X0 = Cx * Chunk, Y0 = Cy * Chunk, X1 = FMath::Min(X0 + Chunk, W), Y1 = FMath::Min(Y0 + Chunk, H);
+	for (int32 Y = Y0; Y < Y1; ++Y)
+	{
+		for (int32 X = X0; X < X1; ++X)
+		{
+			const wbg::Tile T = Core.tile(X, Y);
+			if (!T.river && !T.road && !T.house && !T.rocks) { continue; }
+			int32 h[4];
+			if (Land) { Land->DrawnCorners(X, Y, h); }
+			else { h[0] = Core.point(X, Y); h[1] = Core.point(X + 1, Y); h[2] = Core.point(X, Y + 1); h[3] = Core.point(X + 1, Y + 1); }
+			const bool bSwNe = SplitSwNe(h);
+			auto Ground = [&](double U, double V) { return TileHeight(h, U, V) * L; };
+
+			// ---- houses and squares: the art's model facing its road
+			if (T.house)
+			{
+				const wbg::House Hs = Core.house(X, Y);
+				const FName M = HouseMesh(Hs.kind, Hs.variant);
+				const double Z = FMath::Min(FMath::Min(h[0], h[1]), FMath::Min(h[2], h[3])) * L;
+				Inst.FindOrAdd(M).Add(FTransform(FRotator(0, Wb::YawFromMapDeg(EdgeYaw(Hs.facing)), 0), FVector((X + 0.5) * Ts, -(Y + 0.5) * Ts, Z)));
+			}
+
+			// ---- rocks: a cluster by the tile's hash
+			if (T.rocks && !T.house && !T.road && !T.river)
+			{
+				static const TCHAR* const Rocks[4] = { TEXT("sc_rock_a"), TEXT("sc_rock_b"), TEXT("sc_rock_c"), TEXT("sc_rock_d") };
+				const int32 Count = FMath::Clamp<int32>(T.rocks, 1, 2);
+				for (int32 k = 0; k < Count; ++k)
+				{
+					const uint32 R = Hash(X, Y, 501u + k);
+					const double U = Count == 1 ? 0.4 + 0.2 * Rand01(R >> 2) : (k == 0 ? 0.3 : 0.68) + 0.08 * Rand01(R >> 2);
+					const double V = Count == 1 ? 0.4 + 0.2 * Rand01(R >> 9) : (k == 0 ? 0.32 : 0.66) + 0.08 * Rand01(R >> 9);
+					const double S = (Count == 1 ? 0.85 : 0.65) + 0.35 * Rand01(R >> 17);
+					Inst.FindOrAdd(Rocks[R % 4]).Add(FTransform(FRotator(0, Rand01(R >> 5) * 360.0, 0), FVector((X + U) * Ts, -(Y + V) * Ts, Ground(U, V) - 10.0), FVector(S)));
+				}
+			}
+
+			// ---- roads
+			if (T.road)
+			{
+				const wbg::RoadTile Rd = Core.road(X, Y);
+				const FStrip S = FStrip::Make(Rd.links, 0xFF, 0.16);
+				FSec& Sec = Road[Rd.town ? 1 : 0];
+				const uint32 Th = Hash(X, Y, 77u);
+				// the grid, laid on the land
+				FSv Pt[G + 1][G + 1];
+				for (int32 j = 0; j <= G; ++j)
+				{
+					for (int32 i = 0; i <= G; ++i)
+					{
+						const double U = double(i) / G, V = double(j) / G;
+						FSv& P = Pt[i][j];
+						P.D = S.Dist(FVector2D(U, V), P.Flow);
+						P.P = FVector((X + U) * Ts, -(Y + V) * Ts, Ground(U, V) + RoadLift);
+						const double Dx = (Ground(FMath::Min(U + 0.03, 1.0), V) - Ground(FMath::Max(U - 0.03, 0.0), V)) / ((FMath::Min(U + 0.03, 1.0) - FMath::Max(U - 0.03, 0.0)) * Ts);
+						const double Dy = (Ground(U, FMath::Min(V + 0.03, 1.0)) - Ground(U, FMath::Max(V - 0.03, 0.0))) / ((FMath::Min(V + 0.03, 1.0) - FMath::Max(V - 0.03, 0.0)) * Ts);
+						P.N = FVector(-Dx, Dy, 1.0).GetSafeNormal();
+					}
+				}
+				const double Outer = bArtRoad ? RoadHalf + Verge : RoadHalf;
+				const FColor Plain = Rd.town ? FColor(126, 122, 116) : FColor(150, 136, 110);
+				auto Emit = [&](TArray<FSv>& Poly)
+				{
+					if (Poly.Num() < 3) { return; }
+					int32 Base = -1;
+					for (int32 k = 0; k < Poly.Num(); ++k)
+					{
+						const FSv& V = Poly[k];
+						const double Dm = V.D * 16.0;
+						FColor Col = Plain;
+						if (bArtRoad)
+						{
+							// R: across the strip (0 middle, 1 the verge's outer edge); G: the tile's own number; B: town; A: the
+							// verge's fade (1 on the road)
+							const double Across = FMath::Clamp(V.D / Outer, 0.0, 1.0);
+							const double Fade = 1.0 - FMath::SmoothStep(RoadHalf, Outer, V.D);
+							Col = FColor(uint8(Across * 255.0 + 0.5), uint8(Th & 255), Rd.town ? 255 : 0, uint8(Fade * 255.0 + 0.5));
+						}
+						const int32 Ix = Sec.Add(V.P + FVector(0, 0, V.D > RoadHalf ? -2.0 : 0.0), V.N, FVector2D(V.P.X / 100.0, V.P.Y / 100.0), FVector2D(Dm, 0.0), Col);
+						if (k == 0) { Base = Ix; }
+					}
+					for (int32 k = 1; k + 1 < Poly.Num(); ++k) { Sec.Tri(Base, Base + k, Base + k + 1); }
+				};
+				for (int32 j = 0; j < G; ++j)
+				{
+					for (int32 i = 0; i < G; ++i)
+					{
+						const FSv &A = Pt[i][j], &B = Pt[i + 1][j], &C = Pt[i][j + 1], &D = Pt[i + 1][j + 1];
+						if (A.D > Outer && B.D > Outer && C.D > Outer && D.D > Outer) { continue; }
+						TArray<FSv> Tris[2];
+						if (bSwNe) { Tris[0] = { A, B, D }; Tris[1] = { A, D, C }; }
+						else { Tris[0] = { A, B, C }; Tris[1] = { B, D, C }; }
+						for (TArray<FSv>& Tr : Tris)
+						{
+							if (bArtRoad)
+							{
+								// the road and its verge as two pieces, so the road's edge is a clean line
+								TArray<FSv> In = Tr, Out = Tr;
+								ClipD(In, RoadHalf, 1.0);
+								Emit(In);
+								ClipD(Out, RoadHalf, -1.0);
+								ClipD(Out, Outer, 1.0);
+								Emit(Out);
+							}
+							else { ClipD(Tr, RoadHalf, 1.0); Emit(Tr); }
+						}
+					}
+				}
+				// a level crossing: the art's planks and gates, rail along X
+				if (Rd.crossing)
+				{
+					const double Z = FMath::Max(FMath::Max(h[0], h[1]), FMath::Max(h[2], h[3])) * L;
+					Inst.FindOrAdd(TEXT("rd_crossing")).Add(FTransform(FRotator(0, Rd.rail_axis == 0 ? 0.0 : -90.0, 0), FVector((X + 0.5) * Ts, -(Y + 0.5) * Ts, Z)));
+				}
+				// street furniture along town streets and at country junctions (drawn only when the art is there)
+				int32 NL = 0;
+				for (int32 e = 0; e < 4; ++e) { NL += (Rd.links >> e) & 1; }
+				const bool bStraight = (Rd.links == 3 || Rd.links == 12);
+				if (bStraight && !Rd.crossing)
+				{
+					const bool bAlongX = Rd.links == 3;
+					const double Side = (Th & 1) ? 1.0 : -1.0, Off = (RoadHalf + 0.06) * Side;
+					auto Put = [&](const TCHAR* Name, double Along, double Yaw)
+					{
+						const double U = bAlongX ? Along : 0.5 + Off, V = bAlongX ? 0.5 + Off : Along;
+						Inst.FindOrAdd(Name).Add(FTransform(FRotator(0, Yaw, 0), FVector((X + U) * Ts, -(Y + V) * Ts, Ground(U, V))));
+					};
+					const double Yaw = bAlongX ? (Side > 0 ? 90.0 : -90.0) : (Side > 0 ? 180.0 : 0.0);
+					if (Rd.town)
+					{
+						if ((X + Y) % 2 == 0) { Put(TEXT("rd_lamp"), 0.5, Yaw); }
+						else if ((Th >> 8) % 7 == 0) { Put(TEXT("rd_cart"), 0.35 + 0.3 * Rand01(Th >> 12), Yaw); }
+						else if ((Th >> 8) % 7 == 1) { Put(TEXT("rd_trough"), 0.3 + 0.4 * Rand01(Th >> 12), Yaw); }
+					}
+				}
+				else if (!Rd.town && NL >= 3)
+				{
+					const double U = 0.5 + RoadHalf + 0.08, V = 0.5 + RoadHalf + 0.08;
+					Inst.FindOrAdd(TEXT("rd_signpost")).Add(FTransform(FRotator(0, -45.0, 0), FVector((X + U) * Ts, -(Y + V) * Ts, Ground(U, V))));
+				}
+			}
+
+			// ---- rivers: the channel (banks and bed) and the water
+			if (T.river)
+			{
+				const wbg::RiverTile Rv = Core.river(X, Y);
+				const FStrip S = FStrip::Make(Rv.links, Rv.out, 0.14);
+				const bool bLake = h[0] == 0 && h[1] == 0 && h[2] == 0 && h[3] == 0;
+				const double LakeZ = AWbLand::WaterLevel() * L;
+				// The channel rises to the land where it meets a lake or the map's edge (no hole beside the lake's floor
+				// or the edge's wall).
+				bool bOpen[4];
+				for (int32 e = 0; e < 4; ++e)
+				{
+					const int32 Nx = X + EdgeStep[e].X, Ny = Y + EdgeStep[e].Y;
+					const bool bOutside = Nx < 0 || Ny < 0 || Nx >= W || Ny >= H;
+					bOpen[e] = (Rv.links & (1 << e)) && (bOutside || Core.tile(Nx, Ny).water);
+				}
+				FSv Pt[G + 1][G + 1];
+				for (int32 j = 0; j <= G; ++j)
+				{
+					for (int32 i = 0; i <= G; ++i)
+					{
+						const double U = double(i) / G, V = double(j) / G;
+						FSv& P = Pt[i][j];
+						P.D = S.Dist(FVector2D(U, V), P.Flow);
+						double Ease = 1.0;
+						const double ToEdge[4] = { U, 1.0 - U, V, 1.0 - V };
+						for (int32 e = 0; e < 4; ++e) { if (bOpen[e]) { Ease = FMath::Min(Ease, FMath::SmoothStep(0.0, 0.4, ToEdge[e])); } }
+						P.Depth = DepthUU * (1.0 - FMath::SmoothStep(BedHalf, BankHalf, P.D)) * Ease;
+						P.P = FVector((X + U) * Ts, -(Y + V) * Ts, Ground(U, V) - P.Depth);
+					}
+				}
+				// normals of the banks from the grid
+				for (int32 j = 0; j <= G; ++j)
+				{
+					for (int32 i = 0; i <= G; ++i)
+					{
+						const FSv& Xa = Pt[FMath::Max(i - 1, 0)][j]; const FSv& Xb = Pt[FMath::Min(i + 1, G)][j];
+						const FSv& Ya = Pt[i][FMath::Max(j - 1, 0)]; const FSv& Yb = Pt[i][FMath::Min(j + 1, G)];
+						FVector N = FVector::CrossProduct(Xb.P - Xa.P, Yb.P - Ya.P).GetSafeNormal();
+						if (N.Z < 0.0) { N = -N; }
+						Pt[i][j].N = N;
+					}
+				}
+				const int32 BankBase = Bank.P.Num();
+				for (int32 j = 0; j <= G; ++j)
+				{
+					for (int32 i = 0; i <= G; ++i)
+					{
+						const FSv& P = Pt[i][j];
+						// grass on top, mud then sand towards the bed (the land material's colours)
+						const double Wet = FMath::Clamp(P.Depth / FMath::Max(SurfaceUU, 1.0), 0.0, 1.0);
+						const FLinearColor Cl = Wet < 0.5 ? FMath::Lerp(Grass, Mud, float(Wet * 2.0)) : FMath::Lerp(Mud, Sand, float((Wet - 0.5) * 2.0));
+						Bank.Add(P.P, P.N, FVector2D(P.P.X / Ts, P.P.Y / Ts), FVector2D(0, 0), Enc(Cl, Wet < 0.3 ? 1.0f : 0.6f));
+					}
+				}
+				for (int32 j = 0; j < G; ++j)
+				{
+					for (int32 i = 0; i < G; ++i)
+					{
+						const int32 A = BankBase + j * (G + 1) + i, B = A + 1, C = A + (G + 1), D = C + 1;
+						if (bSwNe) { Bank.Tri(A, B, D); Bank.Tri(A, D, C); } else { Bank.Tri(A, B, C); Bank.Tri(B, D, C); }
+					}
+				}
+				// the water: a surface over the channel, SurfaceUU under the land (at the lake's level where it joins
+				// one), sloping with a rapid
+				auto SurfaceZ = [&](double U, double V) { return bLake ? LakeZ : Ground(U, V) - SurfaceUU; };
+				const double Speed = Rv.rapid ? FlowRapid : FlowFlat;
+				for (int32 j = 0; j < G; ++j)
+				{
+					for (int32 i = 0; i < G; ++i)
+					{
+						FSv Q[4] = { Pt[i][j], Pt[i + 1][j], Pt[i][j + 1], Pt[i + 1][j + 1] };
+						if (Q[0].D > BankHalf && Q[1].D > BankHalf && Q[2].D > BankHalf && Q[3].D > BankHalf) { continue; }
+						for (int32 k = 0; k < 4; ++k)
+						{
+							const double U = double(i + (k & 1)) / G, V = double(j + (k >> 1)) / G;
+							Q[k].P.Z = SurfaceZ(U, V);
+						}
+						TArray<FSv> Tris[2];
+						if (bSwNe) { Tris[0] = { Q[0], Q[1], Q[3] }; Tris[1] = { Q[0], Q[3], Q[2] }; }
+						else { Tris[0] = { Q[0], Q[1], Q[2] }; Tris[1] = { Q[1], Q[3], Q[2] }; }
+						for (TArray<FSv>& Tr : Tris)
+						{
+							ClipD(Tr, BankHalf, 1.0);
+							if (Tr.Num() < 3) { continue; }
+							const FVector Nf = [&]() { FVector N = FVector::CrossProduct(Tr[1].P - Tr[0].P, Tr[2].P - Tr[0].P).GetSafeNormal(); return N.Z < 0 ? -N : N; }();
+							const int32 Base = Water.P.Num();
+							for (const FSv& V : Tr)
+							{
+								// R: how far from the bank (the deeper colour in the middle); G: white water on a rapid
+								const double Mid = FMath::Clamp(1.0 - V.D / BankHalf, 0.0, 1.0);
+								const double Foam = Rv.rapid ? 0.6 + 0.4 * Mid : 0.0;
+								Water.Add(V.P, Nf, FVector2D(V.P.X / Ts, -V.P.Y / Ts), V.Flow * Speed, FColor(uint8(Mid * 0.45 * 255.0), uint8(Foam * 255.0), 255, 255));
+							}
+							for (int32 k = 1; k + 1 < Tr.Num(); ++k) { Water.Tri(Base, Base + k, Base + k + 1); }
+						}
+					}
+				}
+			}
+		}
+	}
+
+	TObjectPtr<UProceduralMeshComponent>& Comp = Chunks[Cy * ChunksX + Cx];
+	const bool bAny = Road[0].I.Num() || Road[1].I.Num() || Bank.I.Num() || Water.I.Num();
+	if (!Comp && bAny)
+	{
+		Comp = NewObject<UProceduralMeshComponent>(this);
+		Comp->SetupAttachment(RootComponent);
+		Comp->bUseAsyncCooking = false;
+		Comp->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Comp->SetCastShadow(true);
+		Comp->RegisterComponent();
+	}
+	if (Comp)
+	{
+		const TArray<FVector2D> None;
+		const TArray<FProcMeshTangent> NoTan;
+		auto Put = [&](int32 Index, FSec& S, UMaterialInterface* M, bool bShadow)
+		{
+			if (S.I.Num() == 0) { Comp->ClearMeshSection(Index); return; }
+			Comp->CreateMeshSection(Index, S.P, S.I, S.N, S.Uv0, S.Uv1, None, None, S.C, NoTan, false);
+			Comp->SetMaterial(Index, M);
+		};
+		Put(0, Road[0], RoadMat ? RoadMat.Get() : PlainMat.Get(), false);
+		Put(1, Road[1], RoadTownMat ? RoadTownMat.Get() : PlainMat.Get(), false);
+		Put(2, Bank, GroundMat.Get(), true);
+		Put(3, Water, WaterMat.Get(), false);
+	}
+	Fill(ChunkSets[Cy * ChunksX + Cx], Inst);
+}
+
+// -------------------------------------------------------------------------------------------------------- hand-offs
+
+void AWbWorld::AddPreview(const wbg::Core& Ghost, const wbg::Result& R, TMap<FName, TArray<FTransform>>& Out)
+{
+	TSet<FIntPoint> Seen;
+	auto Add = [&](int32 X, int32 Y)
+	{
+		if (Seen.Contains(FIntPoint(X, Y))) { return; }
+		const wbg::Tile T = Ghost.tile(X, Y);
+		if (!T.road) { return; }
+		const wbg::RoadTile Rd = Ghost.road(X, Y);
+		if (!Rd.crossing) { return; }
+		Seen.Add(FIntPoint(X, Y));
+		const int32 Z = FMath::Max(FMath::Max(Ghost.point(X, Y), Ghost.point(X + 1, Y)), FMath::Max(Ghost.point(X, Y + 1), Ghost.point(X + 1, Y + 1)));
+		Out.FindOrAdd(TEXT("rd_crossing")).Add(FTransform(FRotator(0, Rd.rail_axis == 0 ? 0.0 : -90.0, 0), Wb::ToUE(X + 0.5, Y + 0.5, Z)));
+	};
+	for (const wbg::TileRef& T : R.crossings_added) { Add(T.x, T.y); }
+	for (const wbg::PieceRef& P : R.pieces_added) { Add(P.x, P.y); }
+}
+
+void AWbWorld::RiverReedSpots(const UWbGame* Game, int32 X, int32 Y, TArray<FVector>& Out)
+{
+	const wbg::Core& Core = Game->Core();
+	const wbg::Tile T = Core.tile(X, Y);
+	if (!T.river || !Game->GetLand()) { return; }
+	const wbg::RiverTile Rv = Core.river(X, Y);
+	const FStrip S = FStrip::Make(Rv.links, Rv.out, 0.14);
+	const FWbTune& Tune = FWbTune::Get();
+	const double BankHalf = Tune.F(TEXT("river.bank_half"), 0.45f), BedHalf = Tune.F(TEXT("river.bed_half"), 0.10f);
+	// where the bank meets the water: the distance whose depth is the water's (solved on the smoothstep once)
+	const double DepthUU = Tune.F(TEXT("river.depth_m"), 1.6f) * 100.0, SurfaceUU = Tune.F(TEXT("river.surface_m"), 0.75f) * 100.0;
+	double Edge = BankHalf;
+	for (double D = BedHalf; D <= BankHalf; D += 0.005) { if (DepthUU * (1.0 - FMath::SmoothStep(BedHalf, BankHalf, D)) <= SurfaceUU) { Edge = D; break; } }
+	int32 h[4];
+	Game->GetLand()->DrawnCorners(X, Y, h);
+	for (int32 k = 0; k < 24 && Out.Num() < 6; ++k)
+	{
+		const uint32 R = Hash(X, Y, 900u + k);
+		const FVector2D P(0.05 + 0.9 * Rand01(R), 0.05 + 0.9 * Rand01(R >> 5));
+		FVector2D Dir;
+		const double D = S.Dist(P, Dir);
+		if (FMath::Abs(D - Edge) > 0.06) { continue; }
+		const double Z = TileHeight(h, P.X, P.Y) * Wb::LevelUU - DepthUU * (1.0 - FMath::SmoothStep(BedHalf, BankHalf, D));
+		Out.Add(FVector(X + P.X, Y + P.Y, Z));
+	}
+}
+
+// -------------------------------------------------------------------------------------------------------- options and the scripted player
+
+int32 AWbWorld::ForceTowns = -1;
+int32 AWbWorld::ForceRivers = -1;
+
+void AWbWorld::ApplyOptions(wbg::Core& Core)
+{
+	const FWbTune& Tune = FWbTune::Get();
+	const bool bTowns = ForceTowns >= 0 ? ForceTowns != 0 : Tune.F(TEXT("world.towns"), 1.0f) > 0.5f;
+	const bool bRivers = ForceRivers >= 0 ? ForceRivers != 0 : Tune.F(TEXT("world.rivers"), 1.0f) > 0.5f;
+	Core.set_world_options(bTowns, bRivers);
+}
+
+namespace
+{
+	bool Flat(const wbg::Core& C, int32 X, int32 Y, int32& OutH)
+	{
+		if (X < 0 || Y < 0 || X >= C.width() || Y >= C.height()) { return false; }
+		const int32 A = C.point(X, Y);
+		OutH = A;
+		return A == C.point(X + 1, Y) && A == C.point(X, Y + 1) && A == C.point(X + 1, Y + 1);
+	}
+	/** Free land for track or a station: in the map, dry, nothing built, no scenery. */
+	bool FreeLand(const wbg::Core& C, int32 X, int32 Y)
+	{
+		if (X < 0 || Y < 0 || X >= C.width() || Y >= C.height()) { return false; }
+		const wbg::Tile T = C.tile(X, Y);
+		return !T.water && !T.shore && !T.taken() && T.rocks == 0 && T.pieces == 0 && !T.bridge_head && !T.tunnel_mouth && !T.station && !T.depot && !T.under_bridge;
+	}
+}
+
+bool AWbWorld::ScriptSite(UWbGame* Game, const FString& InWhat, FVector2D& Out)
+{
+	const wbg::Core& C = Game->Core();
+	FString What = InWhat;
+	int32 Nth = 0;
+	FString Num;
+	if (What.Split(TEXT("/"), &What, &Num)) { Nth = FCString::Atoi(*Num); }
+	const bool bA = What.EndsWith(TEXT("_a")), bB = What.EndsWith(TEXT("_b"));
+	if (bA || bB) { What.LeftChopInline(2); }
+	const int32 Wd = C.width(), Ht = C.height();
+	int32 Found = 0;
+	// the largest town (by houses) first: its middle
+	const std::vector<wbg::Town> Towns = C.towns();
+	const wbg::Town* Big = nullptr;
+	for (const wbg::Town& T : Towns) { if (!Big || T.houses > Big->houses) { Big = &T; } }
+	if (What == TEXT("town"))
+	{
+		if (!Big) { return false; }
+		Out = FVector2D(Big->cx + 0.5, Big->cy + 0.5);
+		return true;
+	}
+	for (int32 Y = 2; Y < Ht - 2; ++Y)
+	{
+		for (int32 X = 2; X < Wd - 2; ++X)
+		{
+			const wbg::Tile T = C.tile(X, Y);
+			int32 Hc = 0;
+			if (What == TEXT("house"))
+			{
+				// a house with free flat land on the side away from its road (track would run into it)
+				if (!T.house) { continue; }
+				const wbg::House Hs = C.house(X, Y);
+				const int32 Back = Hs.facing ^ 1;
+				const int32 Bx = X + EdgeStep[Back].X, By = Y + EdgeStep[Back].Y;
+				int32 Hb = 0;
+				if (!FreeLand(C, Bx, By) || !Flat(C, Bx, By, Hb) || !Flat(C, X, Y, Hc) || Hb != Hc) { continue; }
+				if (Found++ < Nth) { continue; }
+				Out = bB ? FVector2D(X + 0.5, Y + 0.5) : FVector2D(Bx + 0.5, By + 0.5);
+				return true;
+			}
+			if (What == TEXT("road_cross") || What == TEXT("river_bridge"))
+			{
+				const bool bRoad = What == TEXT("road_cross");
+				if (bRoad ? !T.road : !T.river) { continue; }
+				uint8 Links = 0;
+				if (bRoad) { const wbg::RoadTile Rd = C.road(X, Y); if (Rd.crossing || Rd.town) { continue; } Links = Rd.links; }
+				else { const wbg::RiverTile Rv = C.river(X, Y); if (Rv.rapid) { continue; } Links = Rv.links; }
+				if (Links != 3 && Links != 12) { continue; }
+				if (bRoad && !Flat(C, X, Y, Hc)) { continue; }
+				// across it: two free flat tiles each side at one height (track) or one each side (bridge heads)
+				const FIntPoint Across = Links == 3 ? FIntPoint(0, 1) : FIntPoint(1, 0);
+				const int32 Reach = bRoad ? 2 : 1;
+				int32 H0 = -1;
+				bool bOk = true;
+				for (int32 S = -Reach; S <= Reach && bOk; ++S)
+				{
+					if (S == 0) { continue; }
+					int32 Hs = 0;
+					const int32 Tx = X + Across.X * S, Ty = Y + Across.Y * S;
+					bOk = FreeLand(C, Tx, Ty) && Flat(C, Tx, Ty, Hs) && (H0 < 0 || Hs == H0) && (!bRoad || Hs == Hc);
+					H0 = Hs;
+				}
+				if (!bOk) { continue; }
+				if (Found++ < Nth) { continue; }
+				const int32 S = bA ? -Reach : bB ? Reach : 0;
+				Out = FVector2D(X + Across.X * S + 0.5, Y + Across.Y * S + 0.5);
+				return true;
+			}
+			if (What == TEXT("town_station"))
+			{
+				// three free flat tiles in a W-E row at one height, as near the largest town's middle as can be
+				continue;
+			}
+		}
+	}
+	if (What == TEXT("town_station") && Big)
+	{
+		double Best = 1e9;
+		FIntPoint At(-1, -1);
+		for (int32 Y = FMath::Max(1, Big->cy - 14); Y < FMath::Min(Ht - 1, Big->cy + 14); ++Y)
+		{
+			for (int32 X = FMath::Max(1, Big->cx - 14); X < FMath::Min(Wd - 4, Big->cx + 14); ++X)
+			{
+				int32 H0 = 0, H1 = 0, H2 = 0;
+				if (!FreeLand(C, X, Y) || !FreeLand(C, X + 1, Y) || !FreeLand(C, X + 2, Y)) { continue; }
+				if (!Flat(C, X, Y, H0) || !Flat(C, X + 1, Y, H1) || !Flat(C, X + 2, Y, H2) || H0 != H1 || H1 != H2) { continue; }
+				const double D = FVector2D(X + 1 - Big->cx, Y - Big->cy).Size();
+				if (D < 3.0 || D >= Best) { continue; }
+				Best = D; At = FIntPoint(X, Y);
+			}
+		}
+		if (At.X < 0) { return false; }
+		Out = FVector2D(At.X + (bB ? 2.5 : 0.5), At.Y + 0.5);
+		return true;
+	}
+	return false;
+}
+
+bool AWbWorld::ScriptExpect(UWbGame* Game, const TArray<FString>& A, bool& bOk, FString& Found)
+{
+	// expect world <what> [args]
+	if (A.Num() < 3 || A[1] != TEXT("world")) { return false; }
+	const wbg::Core& C = Game->Core();
+	const FString W = A[2];
+	auto I = [&](int32 k) { return A.Num() > k ? FCString::Atoi(*A[k]) : 0; };
+	if (W == TEXT("towns_min")) { const int32 N = int32(C.towns().size()); bOk = N >= I(3); Found = FString::FromInt(N); return true; }
+	if (W == TEXT("towns")) { const int32 N = int32(C.towns().size()); bOk = N == I(3); Found = FString::FromInt(N); return true; }
+	if (W == TEXT("rivers_min") || W == TEXT("rivers") || W == TEXT("roads_min") || W == TEXT("houses_min"))
+	{
+		int32 N = 0;
+		for (int32 Y = 0; Y < C.height(); ++Y)
+		{
+			for (int32 X = 0; X < C.width(); ++X)
+			{
+				const wbg::Tile T = C.tile(X, Y);
+				N += W.StartsWith(TEXT("river")) ? T.river : W.StartsWith(TEXT("road")) ? T.road : T.house;
+			}
+		}
+		bOk = W == TEXT("rivers") ? N == I(3) : N >= I(3);
+		Found = FString::FromInt(N);
+		return true;
+	}
+	if (W == TEXT("reason"))
+	{
+		// the last preview's or command's reason key
+		const FWbTools& T = Game->Tools();
+		const FString Key = UTF8_TO_TCHAR((T.bHasPreview ? T.Preview.key : T.LastExec.key).c_str());
+		bOk = Key == (A.Num() > 3 ? A[3] : FString());
+		Found = Key + TEXT(": ") + UTF8_TO_TCHAR((T.bHasPreview ? T.Preview.text : T.LastExec.text).c_str());
+		return true;
+	}
+	if (W == TEXT("crossings_min"))
+	{
+		int32 N = 0;
+		for (int32 Y = 0; Y < C.height(); ++Y) { for (int32 X = 0; X < C.width(); ++X) { if (C.tile(X, Y).road && C.road(X, Y).crossing) { ++N; } } }
+		bOk = N >= I(3);
+		Found = FString::FromInt(N);
+		return true;
+	}
+	if (W == TEXT("bridges_min")) { const int32 N = int32(C.bridges().size()); bOk = N >= I(3); Found = FString::FromInt(N); return true; }
+	if (W == TEXT("station_named_after_town"))
+	{
+		// the newest station's name begins with a town's name
+		const std::vector<wbg::Station> St = C.stations();
+		Found = St.empty() ? FString(TEXT("no station")) : FString(UTF8_TO_TCHAR(St.back().name.c_str()));
+		bOk = false;
+		for (const wbg::Town& T : C.towns()) { if (!St.empty() && Found.StartsWith(UTF8_TO_TCHAR(T.name.c_str()))) { bOk = true; } }
+		return true;
+	}
+	if (W == TEXT("standins"))
+	{
+		// how many world parts are still drawn as stand-ins (logged; always ok)
+		int32 N = 0;
+		FString List;
+		for (const FName& Nm : Game->Assets().StandInNames())
+		{
+			const FString S = Nm.ToString();
+			if (S.StartsWith(TEXT("tw_")) || S.StartsWith(TEXT("sc_")) || S.StartsWith(TEXT("rd_"))) { ++N; List += S + TEXT(" "); }
+		}
+		bOk = true;
+		Found = FString::Printf(TEXT("%d: %s"), N, *List);
+		return true;
+	}
+	bOk = false;
+	Found = TEXT("unknown world check");
+	return true;
+}

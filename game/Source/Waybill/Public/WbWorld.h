@@ -1,0 +1,99 @@
+// The world's scenery (the notes of step night-world section 6): rivers, rocks, roads, houses and the towns' names, drawn
+// from what the core lays out (wbg::Core::river/road/house/towns, rocks on wbg::Tile). Nothing here is game state.
+//
+// Roads and river channels are one kind of shape: a "strip" whose centre line runs through the tile's linked edges
+// (straight across, a quarter circle round a bend, arms joined with rounded inner corners at a T or a cross, a round
+// end at a dead end). Each tile is a 16 x 16 grid of 1 m cells laid on the land exactly (same fold as the land's
+// two triangles); every grid point knows its distance to the centre line, and the triangles are cut where that
+// distance crosses the road's or the bank's edge, so curves are smooth and edges crisp without a special material.
+//
+// Roads: one strip a road tile, lifted a few centimetres over the land, in the art's MI_Road (country) or MI_RoadTown
+// (town); the verge beyond the road's edge fades out by vertex alpha. Without the art's material the road is drawn in
+// the plain lit material and has no verge.
+// Rivers: the land is not drawn on a river tile (WbLand skips it); this draws the channel instead: banks that leave the
+// tile's edges at the land's own heights and slope down to a bed, in the land's material, and a water surface below
+// the bank's top in the water material (kRiverWater, the lakes' material), with flow in UV1 and depth and foam in the
+// vertex colour.
+// Houses, rocks, crossings and street furniture: instanced meshes by the art's names (section 7 of the plan); plain
+// stand-ins (a box with a pitched roof, grey boulders, a planked crossing) until the art is imported.
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Actor.h"
+#include "WbCore.h"
+#include "WbWorld.generated.h"
+
+class UInstancedStaticMeshComponent;
+class UProceduralMeshComponent;
+class UMaterialInterface;
+class UStaticMesh;
+class UWbGame;
+
+/** A town's name label as the interface draws it. */
+struct FWbTownLabel
+{
+	uint32 Id = 0;
+	FString Name;
+	FVector World = FVector::ZeroVector;    // Unreal units, where the label hangs
+	int32 Size = 0;                         // 0 hamlet, 1 village, 2 small town
+	FIntPoint Lo = FIntPoint(0, 0), Hi = FIntPoint(0, 0);   // the town's tiles' bounds
+};
+
+UCLASS()
+class WAYBILL_API AWbWorld : public AActor
+{
+	GENERATED_BODY()
+
+public:
+	AWbWorld();
+	void Init(UWbGame* InGame);
+	void RebuildAll();
+	void Rebuild(const TArray<FIntPoint>& Tiles);
+
+	/** The map maker's options for the next new map: tune.txt world.towns / world.rivers (0 or 1, default 1), unless the
+	 *  scripted player set them (`world towns 0`: ForceTowns 0). */
+	static void ApplyOptions(wbg::Core& Core);
+	static int32 ForceTowns, ForceRivers;
+	/** The scripted player's `expect world ...` checks; returns false when the word is not one of them. */
+	static bool ScriptExpect(UWbGame* Game, const TArray<FString>& A, bool& bOk, FString& Found);
+	/** The scripted player's places `site:<what>` (a tile's middle in map tiles): house, road_cross (a straight road on
+	 *  flat ground with room for track across it), river_bridge (a river tile with flat land either side across it),
+	 *  town (the largest town's middle). Second and later finds: site:<what>/<n>. */
+	static bool ScriptSite(UWbGame* Game, const FString& What, FVector2D& Out);
+
+	/** The towns' labels (read again on every full rebuild; towns never change). */
+	const TArray<FWbTownLabel>& TownLabels() const { return Labels; }
+
+	/** The track preview: level crossings (rd_crossing) on the road tiles a drag would cross, added to the ghost. */
+	static void AddPreview(const wbg::Core& Ghost, const wbg::Result& R, TMap<FName, TArray<FTransform>>& Out);
+
+	/** For the plants (WbCover): spots on a river tile's banks at the water's edge where reeds may stand (map x, y in
+	 *  tiles, z in Unreal units). Empty for any other tile. */
+	static void RiverReedSpots(const UWbGame* Game, int32 X, int32 Y, TArray<FVector>& Out);
+	/** The water material of rivers, by the art's name (the lakes' material). */
+	static constexpr const TCHAR* kRiverWater = TEXT("Water");
+
+	/** The mesh for a world part: the art's, or a stand-in built here (houses, rocks, the crossing); null for street
+	 *  furniture without art. */
+	static UStaticMesh* PartMesh(UWbGame* Game, FName Name);
+	/** The mesh name of a house (kind, variant). */
+	static FName HouseMesh(wbg::HouseKind Kind, uint32 Variant);
+
+private:
+	void BuildChunk(int32 Cx, int32 Cy);
+	void Fill(TMap<FName, TObjectPtr<UInstancedStaticMeshComponent>>& Set, const TMap<FName, TArray<FTransform>>& Batches);
+	void ReadLabels();
+
+	UPROPERTY(Transient) TObjectPtr<UWbGame> Game;
+	UPROPERTY(Transient) TArray<TObjectPtr<UProceduralMeshComponent>> Chunks;
+	UPROPERTY(Transient) TArray<TObjectPtr<UInstancedStaticMeshComponent>> AllComponents;   // keeps them alive
+	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> RoadMat;
+	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> RoadTownMat;
+	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> GroundMat;
+	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> WaterMat;
+	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> PlainMat;
+	TArray<TMap<FName, TObjectPtr<UInstancedStaticMeshComponent>>> ChunkSets;
+	TArray<FWbTownLabel> Labels;
+	int32 W = 0, H = 0, ChunksX = 0, ChunksY = 0;
+	static constexpr int32 Chunk = 16;
+};

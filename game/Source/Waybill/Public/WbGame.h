@@ -21,6 +21,7 @@ class FWbAssets;
 class FWbDraw;
 class AWbSky;
 class AWbBuildFx;
+class AWbWorld;
 class IInputProcessor;
 class SWidget;
 class FSlateWindowElementList;
@@ -75,6 +76,8 @@ public:
 	AWbTrains* GetTrains() const { return Trains; }
 	AWbCameraRig* GetRig() const { return Rig; }
 	AWbBuildFx* GetFx() const { return Fx; }
+	/** world-game: rivers, rocks, roads, houses and town names (WbWorld.h). */
+	AWbWorld* GetScenery() const { return Scenery; }
 	FWbTools& Tools() { return *ToolsPtr; }
 	FWbHud& Hud() { return *HudPtr; }
 	FWbAssets& Assets() { return *AssetsPtr; }
@@ -161,6 +164,7 @@ private:
 	UPROPERTY(Transient) TObjectPtr<AWbCameraRig> Rig;
 	UPROPERTY(Transient) TObjectPtr<AWbSky> Sky;
 	UPROPERTY(Transient) TObjectPtr<AWbBuildFx> Fx;
+	UPROPERTY(Transient) TObjectPtr<AWbWorld> Scenery;     // world-game
 	/** Where each undo step's build began (the build animation's ripple runs back from there on undo). */
 	TArray<FVector2D> UndoOrigins, RedoOrigins;
 

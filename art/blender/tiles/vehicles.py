@@ -21,6 +21,10 @@ import common as C  # noqa: E402
 
 RAIL_HALF = 0.795      # wheel tread centre from the track centre
 # 1b: the covered van's own painted slot (red-brown by default; art/unreal/tiles_assets.py makes __grey and __brown)
+# art-rail (day 2026-11-22): the closest zoom. A deep engine green instead of lime (the warm grade pushed it yellow),
+# lining as a black band with a gold line in it (vh_lining), polished brass boiler bands, coal that glints.
+C.PALETTE.update({"eng_paint": ((0.15, 0.31, 0.19), 0.38, 0.0), "vh_lining": ((0.86, 0.66, 0.30), 0.35, 0.4),
+                  "vh_coal": ((0.07, 0.07, 0.075), 0.32, 0.0)})
 C.PALETTE.update({"van_paint": ((0.47, 0.25, 0.18), 0.8, 0.0), "vh_roof": ((0.58, 0.58, 0.55), 0.9, 0.0),
                   "vh_brass": ((0.76, 0.58, 0.27), 0.22, 0.95), "vh_copper": ((0.70, 0.38, 0.22), 0.28, 0.95)})
 
@@ -77,6 +81,12 @@ def frame_rect(g, x0, x1, z0, z1, y, slot, w=0.035, proud=0.012, side=1, col=(1,
     g.box(((x0 + x1) / 2, yy, z0 + w / 2), (x1 - x0, proud, w), slot, col=col)
     g.box((x0 + w / 2, yy, (z0 + z1) / 2), (w, proud, z1 - z0), slot, col=col)
     g.box((x1 - w / 2, yy, (z0 + z1) / 2), (w, proud, z1 - z0), slot, col=col)
+
+
+def lining(g, x0, x1, z0, z1, y, side=1):
+    """An engine's panel lining: a black band 7 cm wide with a gold line 3 cm wide inside it, standing a little proud."""
+    frame_rect(g, x0, x1, z0, z1, y, "vh_black", w=0.075, proud=0.006, side=side)
+    frame_rect(g, x0 + 0.022, x1 - 0.022, z0 + 0.022, z1 - 0.022, y, "vh_lining", w=0.03, proud=0.010, side=side)
 
 
 # ------------------------------------------------------------------ wheelsets
@@ -168,7 +178,7 @@ def tank_engine():
     # boiler with bands, handrails
     g.lathe([(0.70, -0.85), (0.70, 2.3)], P, axis="x", center=(0, 0, bz), n=32, cap0=False, cap1=False)
     for x in (-0.2, 0.9, 2.25):
-        g.lathe([(0.712, x - 0.02), (0.712, x + 0.02)], "vh_black", axis="x", center=(0, 0, bz), n=32, cap0=False, cap1=False)
+        g.lathe([(0.714, x - 0.035), (0.714, x + 0.035)], "vh_brass", axis="x", center=(0, 0, bz), n=32, cap0=False, cap1=False)
     for y in (-0.66, 0.66):
         g.cylinder((-0.8, y, bz + 0.42), (3.0, y, bz + 0.42), 0.015, "vh_brass", n=6)
         for x in (0.2, 1.4, 2.6):
@@ -194,7 +204,7 @@ def tank_engine():
         yc = s * 1.0
         g.box((0.68, yc, (zf + 2.56) / 2), (2.96, 0.56, 2.56 - zf), P)
         g.box((0.68, yc, 2.575), (2.98, 0.58, 0.03), "vh_black")
-        frame_rect(g, -0.68, 2.04, zf + 0.1, 2.44, s * 1.28, "vh_green_line", w=0.025, proud=0.006, side=s)
+        lining(g, -0.68, 2.04, zf + 0.1, 2.44, s * 1.28, side=s)
         # sandbox filler and tank filler
         g.cylinder((1.9, yc, 2.59), (1.9, yc, 2.66), 0.11, "vh_black", n=12)
         g.box((0.68, yc + s * 0.283, 1.95), (0.5, 0.012, 0.24), "vh_brass")       # number plate
@@ -213,7 +223,7 @@ def tank_engine():
         g.box((cx1 - 0.18, y, (2.35 + 3.4) / 2), (0.36, 0.05, 3.4 - 2.35), P)              # front pillar
         g.box((cx0 + 0.15, y, (2.35 + 3.4) / 2), (0.30, 0.05, 3.4 - 2.35), P)              # rear pillar
         g.box(((cx0 + cx1) / 2, y + s * 0.03, 2.36), (cx1 - cx0 - 0.6, 0.02, 0.05), "vh_wood")  # cab-side beading
-        frame_rect(g, cx0 + 0.08, cx1 - 0.08, zf + 0.1, 2.25, y, "vh_green_line", w=0.025, proud=0.006, side=s)
+        lining(g, cx0 + 0.08, cx1 - 0.08, zf + 0.1, 2.25, y, side=s)
         g.cylinder((cx1 - 0.42, y + s * 0.04, zf + 0.15), (cx1 - 0.42, y + s * 0.04, 2.6), 0.015, "vh_brass", n=6)   # grab rail
         g.box((cx1 - 0.6, s * 1.22, 0.95), (0.35, 0.18, 0.03), "vh_black")                  # steps
         g.box((cx1 - 0.6, s * 1.22, 0.62), (0.35, 0.18, 0.03), "vh_black")
@@ -225,7 +235,7 @@ def tank_engine():
     g.box((-3.1, 0, (zf + 2.5) / 2), (1.2, 2.45, 2.5 - zf), P)
     g.box((-3.1, 0, 2.515), (1.22, 2.47, 0.03), "vh_black")
     for s in (-1, 1):
-        frame_rect(g, -3.62, -2.58, zf + 0.1, 2.4, s * 1.225, "vh_green_line", w=0.025, proud=0.006, side=s)
+        lining(g, -3.62, -2.58, zf + 0.1, 2.4, s * 1.225, side=s)
     coal_heap(g, -3.62, -2.55, -1.12, 1.12, 2.5, 0.28, seed=3, nx=12, ny=11)
     # outside cylinders, slide bars, piston rods
     for s in (-1, 1):
@@ -470,7 +480,7 @@ def tender_engine():
     # boiler with bands, handrails on knobs
     g.lathe([(br, -0.15), (br, 2.6)], P, axis="x", center=(0, 0, bz), n=32, cap0=False, cap1=False)
     for x in (0.25, 1.05, 1.85, 2.58):
-        g.lathe([(br + 0.012, x - 0.02), (br + 0.012, x + 0.02)], "vh_brass" if x == 2.58 else "vh_black", axis="x", center=(0, 0, bz), n=32, cap0=False, cap1=False)
+        g.lathe([(br + 0.014, x - 0.035), (br + 0.014, x + 0.035)], "vh_brass", axis="x", center=(0, 0, bz), n=32, cap0=False, cap1=False)
     for y in (-0.7, 0.7):
         g.cylinder((-0.1, y, bz + 0.38), (3.25, y, bz + 0.38), 0.016, "vh_brass", n=6)
         for x in (0.3, 1.4, 2.4, 3.15):
@@ -500,7 +510,7 @@ def tender_engine():
         g.box((cx1 - 0.15, y, (2.3 + zt) / 2), (0.3, 0.05, zt - 2.3), P)
         g.box((cx0 + 0.08, y, (2.3 + zt) / 2), (0.16, 0.05, zt - 2.3), P)
         g.box(((cx0 + cx1) / 2, y + s * 0.03, 2.31), (cx1 - cx0, 0.03, 0.05), "vh_wood")
-        frame_rect(g, cx0 + 0.06, cx1 - 0.06, zf + 0.08, 2.2, y, "vh_green_line", w=0.022, proud=0.006, side=s)
+        lining(g, cx0 + 0.06, cx1 - 0.06, zf + 0.08, 2.2, y, side=s)
         g.cylinder((cx0 + 0.25, y + s * 0.04, zf + 0.1), (cx0 + 0.25, y + s * 0.04, 2.55), 0.016, "vh_brass", n=6)
         g.box(((cx0 + cx1) / 2 + 0.05, y + s * 0.03, 1.85), (0.46, 0.012, 0.22), "vh_brass")              # number plate
         g.box(((cx0 + cx1) / 2 + 0.05, y + s * 0.037, 1.85), (0.38, 0.004, 0.14), "vh_red")
@@ -531,7 +541,7 @@ def tender_engine():
         b = [(tx0, s * 1.13, zt1), (tx1, s * 1.13, zt1), (tx1, s * 1.25, zt1 + 0.22), (tx0, s * 1.25, zt1 + 0.22)]
         g.poly(b if s > 0 else b[::-1], "vh_black")
         g.cylinder((tx0, s * 1.27, zt1 + 0.22), (tx1, s * 1.27, zt1 + 0.22), 0.02, "vh_black", n=6)
-        frame_rect(g, tx0 + 0.1, tx1 - 0.1, zt0 + 0.1, zt1 - 0.1, s * 1.15, "vh_green_line", w=0.022, proud=0.006, side=s)
+        lining(g, tx0 + 0.1, tx1 - 0.1, zt0 + 0.1, zt1 - 0.1, s * 1.15, side=s)
         g.cylinder((tx0 + 0.06, s * 1.19, zt0 + 0.1), (tx0 + 0.06, s * 1.19, zt1 + 0.1), 0.016, "vh_brass", n=6)
         g.cylinder((tx1 - 0.06, s * 1.19, zt0 + 0.1), (tx1 - 0.06, s * 1.19, zt1 + 0.1), 0.016, "vh_brass", n=6)
         g.box((tx0 + 0.2, s * 1.18, 0.95), (0.3, 0.16, 0.03), "vh_black")

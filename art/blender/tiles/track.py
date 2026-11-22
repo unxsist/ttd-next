@@ -45,9 +45,13 @@ SLEEPER_LEN, SLEEPER_W, SLEEPER_STEP = 2.8, 0.24, 0.68
 BALLAST = [(-2.12, -0.06), (-2.04, 0.03), (-1.64, 0.265), (-1.53, BALLAST_TOP), (-0.9, BALLAST_TOP + 0.005), (0.0, BALLAST_TOP + 0.01),
            (0.9, BALLAST_TOP + 0.005), (1.53, BALLAST_TOP), (1.64, 0.265), (2.04, 0.03), (2.12, -0.06)]
 # rail section from the left foot round over the head (u across, v up from the plate), open at the foot's underside
-RAIL = [(-0.068, 0.0), (-0.068, 0.016), (-0.02, 0.03), (-0.0155, 0.108), (-0.036, 0.117), (-0.037, RAIL_H - 0.006),
-        (-0.031, RAIL_H), (0.031, RAIL_H), (0.037, RAIL_H - 0.006), (0.036, 0.117), (0.0155, 0.108), (0.02, 0.03), (0.068, 0.016), (0.068, 0.0)]
-RAIL_HEAD_EDGES = {5, 6, 7}                    # segments of RAIL drawn with the polished head
+# art-rail (day 2026-11-22): the head is crowned (a shallow arc, smooth shaded) so some part of it always faces the
+# light between sun and camera: a glint runs along the rails instead of a flat grey line
+RAIL = [(-0.068, 0.0), (-0.068, 0.016), (-0.02, 0.03), (-0.0155, 0.108), (-0.036, 0.117),
+        (-0.037, RAIL_H - 0.011), (-0.031, RAIL_H - 0.004), (-0.018, RAIL_H - 0.001), (0.0, RAIL_H), (0.018, RAIL_H - 0.001),
+        (0.031, RAIL_H - 0.004), (0.037, RAIL_H - 0.011),
+        (0.036, 0.117), (0.0155, 0.108), (0.02, 0.03), (0.068, 0.016), (0.068, 0.0)]
+RAIL_HEAD_EDGES = {5, 6, 7, 8, 9, 10}          # segments of RAIL drawn with the polished head (smooth shaded)
 
 # small offsets so overlapping half joints at a junction do not flicker: the straight one wins
 SINK = {"h0": 0.0, "h45_l": 0.004, "h45_r": 0.008, "h90_l": 0.012, "h90_r": 0.016, "core": 0.0}
@@ -99,7 +103,8 @@ def sweep(g, path, section, slot, closed=False, slot_of=None, sink=0.0, u0=0.0):
             a0, a1, b0, b1 = rows[i][k], rows[i][k2], rows[i + 1][k], rows[i + 1][k2]
             seg = math.dist(section[k], section[k2])
             uvs = [(0.0, ss[i]), (0.0, ss[i + 1]), (seg, ss[i + 1]), (seg, ss[i])]
-            g.face([a0, b0, b1, a1], slot_of(k) if slot_of else slot, uvs=uvs, smooth=False)
+            sl = slot_of(k) if slot_of else slot
+            g.face([a0, b0, b1, a1], sl, uvs=uvs, smooth=sl == "tk_railhead")
 
 
 def part(kind, rise=0.0, seed=1):
@@ -239,6 +244,9 @@ def export_all():
 
 if __name__ == "__main__":
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+    for a in argv:
+        if a.startswith("export="):        # a folder of one's own (C:/ttd/export is read by every checkout's import)
+            C.EXPORT = os.path.join(a.split("=", 1)[1], "tiles")
     C.clear_scene()
     if not argv or "export" in argv:
         export_all()

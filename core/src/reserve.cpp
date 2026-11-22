@@ -11,6 +11,8 @@ namespace {
 constexpr int32_t U = kTrackUnit;
 constexpr int64_t kMaxReserve = int64_t(256) * U;  // no safe place within this: the reservation fails
 constexpr uint64_t kBackoff = 20;                   // ticks between tries (TTD's path back-off)
+constexpr int32_t kPatient = 600;                   // after 20 s of waiting a train tries every tick (ours: so it is
+                                                    // not passed over again and again by trains that come later)
 constexpr uint32_t kNone = ~0u;
 
 bool is_station_of(const State& s, const Seg& g, uint32_t st) {
@@ -170,7 +172,7 @@ bool timed_reserve(State& s, Train& tr, size_t from, const Seg& at) {
     tr.res_try = 0;
     return true;
   }
-  tr.res_try = s.tick + kBackoff;
+  tr.res_try = s.tick + (tr.sig_wait >= kPatient ? 1 : kBackoff);
   if (t == Try::NoSafePlace) set_wait(s, tr, TrainWaitKind::NoSafePlace, 0, at);
   else if (t == Try::Red) set_wait(s, tr, TrainWaitKind::Signal, 0, at);
   else blocked_by(s, tr, blocked, by, at);
@@ -330,7 +332,7 @@ bool depot_may_leave(State& s, Train& tr) {
       hold_occupy(s, tr.path.back(), tr.id);
       return true;
     }
-    tr.res_try = s.tick + kBackoff;
+    tr.res_try = s.tick + (tr.sig_wait >= kPatient ? 1 : kBackoff);
     ++tr.sig_wait;
     set_wait(s, tr, TrainWaitKind::Depot, by, at);
     return false;

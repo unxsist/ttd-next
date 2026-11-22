@@ -66,7 +66,9 @@ contract with the game is `core/include/wb/signals.h`.
   path signal facing it asks for a path: the route finder (below) chooses the way, and the train reserves it piece by
   piece from the signal's piece to the next **safe place to stop**. If every piece is free, they are all reserved, the
   signal shows green for that train, and back to red once the train is past. If not, nothing is reserved, the train
-  stops at the signal and asks again every 20 ticks (TTD's path back-off).
+  stops at the signal and asks again every 20 ticks (TTD's path back-off). A train that has waited 20 seconds asks every tick (ours:
+  TTD's fixed order lets a train be passed over again and again by trains that come later; this keeps the longest
+  wait at a busy terminus under two minutes).
 - **A piece can be reserved** when no other train stands on it or on a piece that touches or crosses it on the same
   tile, and none of those pieces is reserved by another train. A bridge or tunnel inside is reserved as a whole.
 - **Safe places to stop** (TTD's): in front of the next signal facing the train when the way into it is the only way

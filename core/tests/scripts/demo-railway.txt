@@ -223,12 +223,17 @@ start 9
 start 10
 
 # ---- proof (tools/game/make_demo.sh cuts the script here) ----
-# one game hour (108,000 ticks): no crash, no deadlock, no train without a route, every train round several times
+# the start: ten trains leave two depots one after another (the last waits a couple of minutes in its depot)
+watch 7200
+expect watch crashes 0
+expect watch deadlocks 0
+# one game hour (108,000 ticks): no crash, no deadlock, no train without a route, no train waiting more than two
+# minutes at a signal or a platform, every train round many times
 watch 108000
 expect watch crashes 0
 expect watch deadlocks 0
 expect watch lost 0
-expect watch maxwait 7200
-expect watch minstops 10
+expect watch maxwait 3600
+expect watch minstops 20
 waits
 hints

@@ -131,3 +131,12 @@ corner moves); the earth of both mouths counts.
   (feedback 2026-11-22) runs along the foot of a slope whose upper corners stand at the deck's height.
 - Track that lay on its land is never put onto a new foundation by a later shaping (found by the 1b seed scenario:
   a depot's levelling tilted the track tile in front of it).
+
+## Status
+
+- Round 1 (merged 8af48415): everything above except what is marked round 2.
+- Round 2 (2026-11-22, branch `day-adjust`): the cut for straight and level corner pieces, roads that move with the
+  land within their own rule, the tunnel's far mouth: the core is tested and committed (full core test on the build PC 100%,
+  `core/tests/scripts/replay-2026-11-22.txt`: Barrek's track end now lies on land). The game side (the preview's land
+  in earth tones, the hint for a piece held by track) compiles; its in-game check runs as one batch
+  (`tools/game/scripts/adjust_batch.txt`: smoke_adjust and the three step smokes) when the game slot comes.

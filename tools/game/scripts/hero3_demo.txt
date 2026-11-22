@@ -1,0 +1,66 @@
+# hero-3 (day 2026-11-22): the demo railway (the notes of step demo-railway), ten trains: the terminus and the busiest corner
+# with the steam before (steam.beats 0) and after (1), trains close up at 12 tiles, a frame-rate comparison. Editor run:
+#   UE_SLOT_SHARE=1 tools/game/run.sh hero3-demo tools/game/scripts/hero3_demo.txt --res 3440x1440 -load=C:/dev/ttd-next-art-rail/game/Content/Data/demo.wbsave
+play
+preset 3
+speed 1
+xmouse 4 720
+cam 72 51 -30 24
+wait 60
+console wb.Set steam.beats 0
+console wb.Set steam.clear 0
+waitsec 6
+jshot terminus_before
+cam 79 53 -35 30
+waitsec 4
+jshot corner_before
+console wb.Set steam.beats 1
+console wb.Set steam.clear 1
+cam 72 51 -30 24
+waitsec 6
+jshot terminus_after
+waitsec 3
+jshot terminus_after_b
+cam 79 53 -35 30
+waitsec 4
+jshot corner_after
+cam 72 51.5 -30 12
+waitsec 3
+jshot terminus12_a
+waitsec 4
+jshot terminus12_b
+cam 81 51.5 -60 12
+waitsec 3
+jshot throat12_a
+waitsec 3
+jshot throat12_b
+cam 89.5 61.5 -40 12
+waitsec 3
+jshot lindir12_a
+waitsec 5
+jshot lindir12_b
+cam 60 65 -60 14
+waitsec 3
+jshot bridge14
+cam 79 53 -35 30
+fps free
+wait 30
+console wb.Set steam.beats 0
+console wb.Set steam.clear 0
+waitsec 4
+perf corner_before 8
+console wb.Set steam.beats 1
+console wb.Set steam.clear 1
+waitsec 4
+perf corner_after 8
+cam 72 51.5 -30 12
+waitsec 2
+console wb.Set steam.beats 0
+console wb.Set steam.clear 0
+waitsec 4
+perf close_before 8
+console wb.Set steam.beats 1
+console wb.Set steam.clear 1
+waitsec 4
+perf close_after 8
+quit

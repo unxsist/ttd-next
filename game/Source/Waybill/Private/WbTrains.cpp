@@ -102,7 +102,7 @@ void AWbTrains::Steam(float Dt, const TMap<uint32, FTransform>& Chimneys, const 
 {
 	// look-b: steam as sunlit puffs left behind in the world, trailing downwind, with soft shadows (WbLife.cpp)
 	AWbLife* AirLife = AWbLife::Get(GetWorld());
-	if (AirLife && AirLife->Steam(Dt, Chimneys, Speeds, [this](double X, double Y) { return Game->GetLand()->SurfaceLevel(X / Wb::TileUU, -Y / Wb::TileUU) * Wb::LevelUU; })) { return; }
+	if (AirLife && AirLife->Steam(Dt, Chimneys, Speeds, [this](double X, double Y) { return Game->GetLand()->SurfaceLevel(X / Wb::TileUU, -Y / Wb::TileUU) * Wb::LevelUU; }, &SteamBodies)) { return; }
 	if (SteamSystem)
 	{
 		for (const TPair<uint32, FTransform>& C : Chimneys)
@@ -204,6 +204,7 @@ void AWbTrains::Draw(float Alpha)
 	for (TArray<FTransform>& X : Xf) { X.Reset(); }
 	Engines.Reset();
 	DoorVeh.Reset();
+	SteamBodies.Reset();
 	const double Rail = AWbRail::RailTopUU();
 	TSet<uint32> Seen;
 	TMap<uint32, FTransform> Chimneys;
@@ -239,6 +240,9 @@ void AWbTrains::Draw(float Alpha)
 			const int32 K = V.kind == wbg::VehicleKind::TankEngine ? Engine : V.kind == wbg::VehicleKind::OpenWagon ? Wagon : V.kind == wbg::VehicleKind::TenderEngine ? Tender
 				: V.kind == wbg::VehicleKind::CoveredVan ? Van : Coach;
 			Xf[K * MaxLiveries + LiveryOf(K, T.id, i)].Add(Body);
+			// hero-3: the body as the steam's clear view sees it: its middle at half height, half its length along it
+			SteamBodies.Add(Body.TransformPosition(FVector(0.0, 0.0, 190.0)));
+			SteamBodies.Add(Body.GetRotation().GetForwardVector() * (K == Engine || K == Tender ? 430.0 : 380.0));
 			if (K == Engine || K == Tender)
 			{
 				// the chimney top: veh_tank_engine 2.72 m ahead of the middle, 3.92 m above the rail top; veh_tender_engine 3.0 m, 3.96 m

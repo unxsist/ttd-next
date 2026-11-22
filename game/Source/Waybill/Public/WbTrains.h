@@ -54,4 +54,5 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UInstancedStaticMeshComponent> DoorComp[2];
 	TMap<uint32, FWbDoor> DoorState;
 	TArray<FVector> DoorVeh;     // drawn vehicles this frame: map x, y and yaw (degrees)
+	TArray<FVector> SteamBodies; // hero-3: drawn vehicles as pairs (middle at half height, half length along it), for steam.clear
 };

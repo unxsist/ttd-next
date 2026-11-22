@@ -174,7 +174,8 @@ void AWbLife::BuildFlat(UProceduralMeshComponent* C, UMaterialInterface* M, cons
 	C->SetMaterial(0, M);
 }
 
-bool AWbLife::Steam(float Dt, const TMap<uint32, FTransform>& Chimneys, const TMap<uint32, float>& Speeds, TFunctionRef<double(double, double)> GroundZ)
+bool AWbLife::Steam(float Dt, const TMap<uint32, FTransform>& Chimneys, const TMap<uint32, float>& Speeds, TFunctionRef<double(double, double)> GroundZ,
+	const TArray<FVector>* Bodies)
 {
 	if (!SteamMat || FWbTune::Get().F(TEXT("steam.sprites"), 1.0f) < 0.5f) { return false; }
 	const FWbTune& T = FWbTune::Get();
@@ -195,6 +196,27 @@ bool AWbLife::Steam(float Dt, const TMap<uint32, FTransform>& Chimneys, const TM
 	const float ColS = T.F(TEXT("steam.column_s"), 0.0f), ColRise = T.F(TEXT("steam.column_rise_cm"), 360.0f);
 	const float ColBuoy = T.F(TEXT("steam.column_buoy_cms"), 260.0f), ColWind = T.F(TEXT("steam.column_wind"), 0.12f);
 	const float ColSize = T.F(TEXT("steam.column_size"), 0.5f), ColHz = T.F(TEXT("steam.column_hz"), 6.0f), ColGrow = T.F(TEXT("steam.column_grow"), 0.45f);
+
+	// hero-3 (steam.beats 1): the plume in beats that shoot up out of the chimney, high above the roofs within a coach
+	// length, then trail and thin downwind; a standing engine breathes a lazy column the wind bends and a wisp at its
+	// safety valve; a start gives a few strong beats and steam from the cylinder cocks low at both sides
+	const bool bBeats = T.F(TEXT("steam.beats"), 0.0f) > 0.5f;
+	const int32 BeatPuffs = FMath::Clamp(int32(T.F(TEXT("steam.beat_puffs"), 2.0f)), 1, 6);
+	const float BeatRise = T.F(TEXT("steam.beat_rise_cms"), 900.0f), BeatKz = T.F(TEXT("steam.beat_kz"), 2.2f), BeatBuoy = T.F(TEXT("steam.beat_buoy_cms"), 110.0f);
+	const float BeatSize = T.F(TEXT("steam.beat_size_cm"), 70.0f), BeatGrow = T.F(TEXT("steam.beat_grow"), 2.6f), BeatLife = T.F(TEXT("steam.beat_life"), 3.4f);
+	const float BeatAlpha = T.F(TEXT("steam.beat_alpha"), 0.55f), BeatDrag = T.F(TEXT("steam.beat_drag"), 1.6f), BeatFade = T.F(TEXT("steam.beat_fade"), 2.0f);
+	const float StandHz = T.F(TEXT("steam.stand_hz"), 5.0f), StandRise = T.F(TEXT("steam.stand_rise_cms"), 160.0f), StandWind = T.F(TEXT("steam.stand_wind"), 0.35f);
+	const float StandSize = T.F(TEXT("steam.stand_size_cm"), 45.0f), StandGrow = T.F(TEXT("steam.stand_grow"), 2.4f), StandLife = T.F(TEXT("steam.stand_life"), 6.0f);
+	const float StandAlpha = T.F(TEXT("steam.stand_alpha"), 0.42f);
+	const float ValveHz = T.F(TEXT("steam.valve_hz"), 12.0f), ValveAlpha = T.F(TEXT("steam.valve_alpha"), 0.35f);
+	auto Vec = [&T](const TCHAR* K, const FVector& D) { const FLinearColor V = T.C(K, FLinearColor(D.X, D.Y, D.Z)); return FVector(V.R, V.G, V.B); };
+	const FVector ValveAt = Vec(TEXT("steam.valve_at_cm"), FVector(-325.0f, 0.0f, -70.0f));
+	const float StartM = T.F(TEXT("steam.start_m"), 16.0f) * 100.0f, StartK = T.F(TEXT("steam.start_k"), 1.4f), StartStood = T.F(TEXT("steam.start_after_s"), 1.0f);
+	const float CocksM = T.F(TEXT("steam.cocks_m"), 9.0f) * 100.0f, CocksHz = T.F(TEXT("steam.cocks_hz"), 22.0f), CocksAlpha = T.F(TEXT("steam.cocks_alpha"), 0.45f);
+	const FVector CocksAt = Vec(TEXT("steam.cocks_at_cm"), FVector(-40.0f, 115.0f, -315.0f));
+	const float Clear = T.F(TEXT("steam.clear"), 0.0f), ClearCm = T.F(TEXT("steam.clear_cm"), 170.0f), ClearMin = T.F(TEXT("steam.clear_min"), 0.22f);
+	const float ClearFrom = T.F(TEXT("steam.clear_from_cm"), 45.0f), ClearColumn = T.F(TEXT("steam.clear_column"), 0.35f);
+
 	auto Spawn = [&](const FTransform& C, float Speed, float Vigour, bool bChuff)
 	{
 		if (Puffs.Num() >= MaxPuffs) { return; }
@@ -213,6 +235,7 @@ bool AWbLife::Steam(float Dt, const TMap<uint32, FTransform>& Chimneys, const TM
 		F.SpinRate = Rng.FRandRange(-0.35f, 0.35f);
 		F.Frame = Rng.RandRange(0, 3);
 		F.Col = 0.0f;
+		F.Drag = Drag; F.Buoy = Buoy;
 		if (!bChuff && ColS > 0.0f)
 		{
 			F.P = C.GetLocation() + FVector(Rng.FRandRange(-Spread, Spread) * 0.5f, Rng.FRandRange(-Spread, Spread) * 0.5f, 0.0f);
@@ -224,6 +247,26 @@ bool AWbLife::Steam(float Dt, const TMap<uint32, FTransform>& Chimneys, const TM
 		}
 		Puffs.Add(F);
 	};
+	// hero-3: one puff of the new kinds. At is the chimney's frame (the body's turn, the chimney top's place); Off a place
+	// in that frame; Vel the start velocity in it plus the world velocity Carry
+	auto Puff = [&](uint8 Kind, const FTransform& C, const FVector& Off, const FVector& Vel, const FVector& Carry, float Sz, float Gr, float Lf, float Al,
+		float Dr, float Wk, float By, float Kz, float Fade)
+	{
+		if (Puffs.Num() >= MaxPuffs) { return; }
+		FPuff F;
+		F.P = C.TransformPosition(Off);
+		F.V = C.GetRotation().RotateVector(Vel) + Carry;
+		F.Age = 0.0f;
+		F.Life = Lf * Rng.FRandRange(0.85f, 1.15f);
+		F.Size = Sz * Rng.FRandRange(0.85f, 1.15f);
+		F.Grow = Gr * Rng.FRandRange(0.85f, 1.15f);
+		F.Spin = Rng.FRandRange(0.0f, 2.0f * PI);
+		F.SpinRate = Rng.FRandRange(-0.35f, 0.35f);
+		F.Frame = Rng.RandRange(0, 3);
+		F.Drag = Dr; F.WindK = Wk; F.Buoy = By; F.Kz = Kz; F.AlphaK = Al; F.FadePow = Fade; F.Kind = Kind;
+		Puffs.Add(F);
+	};
+	auto Jit = [&](float A) { return FVector(Rng.FRandRange(-A, A), Rng.FRandRange(-A, A), Rng.FRandRange(-A, A)); };
 	// hero: the puffs go to the engines in and near the view (far off, unseen, an engine makes none: with 20 trains the
 	// cap went to engines nobody saw); at the whole-map zoom everything is near
 	const double NearCm = Rig ? Rig->TilesAcross() * Wb::TileUU * T.F(TEXT("steam.near"), 1.3f) : 1e12;
@@ -234,34 +277,115 @@ bool AWbLife::Steam(float Dt, const TMap<uint32, FTransform>& Chimneys, const TM
 		FEngine& E = Engines.FindOrAdd(C.Key);
 		const float Speed = Speeds.FindRef(C.Key);
 		const float Vigour = FMath::Clamp(Speed / FullSpeed, 0.0f, 1.0f);
+		const FVector Fwd = C.Value.GetRotation().GetForwardVector();
+		if (!bBeats)
+		{
+			if (Speed > 40.0f)
+			{
+				// a chuff every so many metres run: the beat follows the wheels
+				E.Run += Speed * Dt;
+				int32 Guard = 0;
+				while (E.Run >= ChuffCm && Guard++ < 3) { E.Run -= ChuffCm; for (int32 k = 0; k < PerChuff; ++k) { Spawn(C.Value, Speed, Vigour, true); } }
+				E.Run = FMath::Min(E.Run, ChuffCm);
+				E.Idle = 0.0f;
+			}
+			else
+			{
+				E.Idle += Dt * (ColS > 0.0f ? ColHz : IdleHz);
+				while (E.Idle >= 1.0f) { E.Idle -= 1.0f; Spawn(C.Value, 0.0f, 0.0f, false); }
+			}
+			continue;
+		}
 		if (Speed > 40.0f)
 		{
-			// a chuff every so many metres run: the beat follows the wheels
+			// pulling away after a stand: the first metres beat stronger and twice as often (the regulator wide open at
+			// low speed), and the cylinder cocks blow steam low at both sides
+			if (E.Stood >= StartStood) { E.StartRun = 0.0f; }
+			E.Stood = 0.0f;
+			E.StartRun += Speed * Dt;
+			const float St = E.StartRun < StartM ? 1.0f - E.StartRun / StartM : 0.0f;     // 1 at the start, 0 after start_m
+			const float Beat = ChuffCm * (St > 0.0f ? 0.5f : 1.0f);
 			E.Run += Speed * Dt;
 			int32 Guard = 0;
-			while (E.Run >= ChuffCm && Guard++ < 3) { E.Run -= ChuffCm; for (int32 k = 0; k < PerChuff; ++k) { Spawn(C.Value, Speed, Vigour, true); } }
-			E.Run = FMath::Min(E.Run, ChuffCm);
-			E.Idle = 0.0f;
+			while (E.Run >= Beat && Guard++ < 3)
+			{
+				E.Run -= Beat;
+				const float K = 1.0f + (StartK - 1.0f) * St;
+				const float Up = BeatRise * (0.7f + 0.3f * Vigour + 0.4f * St);
+				for (int32 k = 0; k < BeatPuffs + (St > 0.3f ? 1 : 0); ++k)
+				{
+					// the chimney's frame turns with the body; up is world up as the body barely pitches
+					Puff(0, C.Value, Jit(Spread) + FVector(0, 0, Rng.FRandRange(0.0f, Spread)), FVector(Rng.FRandRange(-40.f, 40.f), Rng.FRandRange(-40.f, 40.f), Up * Rng.FRandRange(0.85f, 1.15f)),
+						Fwd * Speed * Inherit, BeatSize * K, BeatGrow, BeatLife * (0.8f + 0.4f * K - 0.2f), BeatAlpha * FMath::Min(K, 1.25f), BeatDrag, 1.0f, BeatBuoy, BeatKz, BeatFade);
+				}
+			}
+			E.Run = FMath::Min(E.Run, Beat);
+			if (E.StartRun < CocksM)
+			{
+				const float Cs = 1.0f - E.StartRun / CocksM;
+				E.Cocks += Dt * CocksHz;
+				while (E.Cocks >= 1.0f)
+				{
+					E.Cocks -= 1.0f;
+					for (int32 Side = -1; Side <= 1; Side += 2)
+					{
+						const FVector At(CocksAt.X, CocksAt.Y * Side, CocksAt.Z);
+						// shot out sideways and a little ahead, held low (little lift), quickly slowed by the air
+						Puff(3, C.Value, At + Jit(6.0f), FVector(Rng.FRandRange(60.f, 160.f), Side * Rng.FRandRange(260.f, 420.f), Rng.FRandRange(10.f, 60.f)), FVector::ZeroVector,
+							22.0f, 3.6f, 0.9f + 0.5f * Cs, CocksAlpha * (0.35f + 0.65f * Cs), 3.2f, 0.4f, 35.0f, 1.5f, 1.4f);
+					}
+				}
+			}
+			E.Idle = 0.0f; E.Valve = 0.0f;
 		}
 		else
 		{
-			E.Idle += Dt * (ColS > 0.0f ? ColHz : IdleHz);
-			while (E.Idle >= 1.0f) { E.Idle -= 1.0f; Spawn(C.Value, 0.0f, 0.0f, false); }
+			E.Stood += Dt;
+			E.StartRun = 1e9f; E.Cocks = 0.0f; E.Run = 0.0f;
+			// breathing: a lazy column the wind bends over as it rises
+			E.Idle += Dt * StandHz;
+			while (E.Idle >= 1.0f)
+			{
+				E.Idle -= 1.0f;
+				Puff(1, C.Value, Jit(5.0f) * FVector(1, 1, 0), FVector(Rng.FRandRange(-12.f, 12.f), Rng.FRandRange(-12.f, 12.f), StandRise * Rng.FRandRange(0.85f, 1.15f)), FVector::ZeroVector,
+					StandSize, StandGrow, StandLife, StandAlpha, 0.55f, StandWind, StandRise * 0.75f, 0.6f, 1.4f);
+			}
+			// and a thin hiss at the safety valve, now stronger, now weaker
+			const float Lift = 0.55f + 0.45f * FMath::Sin(Clock * 0.9 + C.Key * 1.7) * FMath::Sin(Clock * 0.37 + C.Key);
+			E.Valve += Dt * ValveHz * Lift;
+			while (E.Valve >= 1.0f)
+			{
+				E.Valve -= 1.0f;
+				Puff(2, C.Value, ValveAt + Jit(4.0f) * FVector(1, 1, 0), FVector(Rng.FRandRange(-20.f, 20.f), Rng.FRandRange(-20.f, 20.f), Rng.FRandRange(380.f, 520.f)), FVector::ZeroVector,
+					16.0f, 3.0f, 1.3f, ValveAlpha, 1.4f, 0.7f, 90.0f, 2.5f, 1.6f);
+			}
 		}
 	}
 	for (auto It = Engines.CreateIterator(); It; ++It) { if (!Chimneys.Contains(It.Key())) { It.RemoveCurrent(); } }
-	const float Kh = 1.0f - FMath::Exp(-Drag * Dt), Kz = 1.0f - FMath::Exp(-1.6f * Dt);
+	const float Kh0 = 1.0f - FMath::Exp(-Drag * Dt), Kz0 = 1.0f - FMath::Exp(-1.6f * Dt);
 	for (int32 i = Puffs.Num() - 1; i >= 0; --i)
 	{
 		FPuff& F = Puffs[i];
 		F.Age += Dt;
 		if (F.Age >= F.Life) { Puffs.RemoveAtSwap(i, 1, EAllowShrinking::No); continue; }
-		// a column puff: little wind and a strong lift while young, easing into the plain drift
-		const float Cu = F.Col > 0.0f ? FMath::Clamp(F.Age / F.Col, 0.0f, 1.0f) : 1.0f;
-		const float Wk = FMath::Lerp(ColWind, 1.0f, Cu * Cu);
-		F.V.X += (Wind.X - F.V.X) * Kh * Wk;
-		F.V.Y += (Wind.Y - F.V.Y) * Kh * Wk;
-		F.V.Z += (FMath::Lerp(ColBuoy, Buoy, Cu) - F.V.Z) * Kz;
+		if (F.Kind == 0 && !bBeats)
+		{
+			// a column puff: little wind and a strong lift while young, easing into the plain drift
+			const float Cu = F.Col > 0.0f ? FMath::Clamp(F.Age / F.Col, 0.0f, 1.0f) : 1.0f;
+			const float Wk = FMath::Lerp(ColWind, 1.0f, Cu * Cu);
+			F.V.X += (Wind.X - F.V.X) * Kh0 * Wk;
+			F.V.Y += (Wind.Y - F.V.Y) * Kh0 * Wk;
+			F.V.Z += (FMath::Lerp(ColBuoy, Buoy, Cu) - F.V.Z) * Kz0;
+		}
+		else
+		{
+			// hero-3: each puff in its own air; the higher a column puff has risen, the more of the wind it takes
+			const float Kh = 1.0f - FMath::Exp(-F.Drag * Dt), Kz = 1.0f - FMath::Exp(-F.Kz * Dt);
+			const float Wk = F.Kind == 1 ? FMath::Min(1.0f, F.WindK + F.Age * 0.12f) : F.WindK;
+			F.V.X += (Wind.X * Wk - F.V.X) * Kh;
+			F.V.Y += (Wind.Y * Wk - F.V.Y) * Kh;
+			F.V.Z += (F.Buoy - F.V.Z) * Kz;
+		}
 		F.P += F.V * Dt;
 		F.Spin += F.SpinRate * Dt;
 	}
@@ -271,22 +395,49 @@ bool AWbLife::Steam(float Dt, const TMap<uint32, FTransform>& Chimneys, const TM
 	S.Reserve(Puffs.Num());
 	const FVector Sun = SunTravel();
 	const float ShadowK = T.F(TEXT("steam.shadow"), 0.4f);
+	const bool bClear = Clear > 0.0f && Bodies && Bodies->Num() >= 2;
 	for (const FPuff& F : Puffs)
 	{
 		const float t = F.Age / F.Life;
 		const float R = F.Size * (0.5f + F.Grow * FMath::Sqrt(t));
-		const float A = Alpha * Smooth(0.0f, 0.05f, t) * FMath::Pow(1.0f - t, 1.5f);
+		const bool bOld = F.Kind == 0 && !bBeats;
+		// the new kinds show at once at their mouth (a beat leaving the chimney), the old ones fade in
+		float A = (bOld ? Alpha : F.AlphaK) * Smooth(0.0f, bOld ? 0.05f : 0.012f, t) * FMath::Pow(1.0f - t, bOld ? 1.5f : F.FadePow);
+		// hero-3: steam between the eye and a vehicle thins out over it, so the train stays in view at every camera
+		// turn and wind; the cocks' low steam beside the wheels stays as it is
+		// (a beat thins once it has grown past the chimney's own size; the narrow column only a little; the valve and cocks not)
+		const float ClearK = bClear && !bOld ? (F.Kind == 0 ? Smooth(ClearFrom, ClearFrom * 2.8f, R) : F.Kind == 1 ? ClearColumn : 0.0f) : 0.0f;
+		if (ClearK > 0.0f)
+		{
+			float Best = 1e9f;
+			const FVector Dir = (F.P - Eye).GetSafeNormal();
+			for (int32 b = 0; b + 1 < Bodies->Num(); b += 2)
+			{
+				const FVector& M = (*Bodies)[b];
+				const FVector& H = (*Bodies)[b + 1];
+				if (FMath::Abs(M.X - F.P.X) > 3000.0f || FMath::Abs(M.Y - F.P.Y) > 3000.0f) { continue; }
+				// where the sight line through the puff passes the vehicle's height
+				FVector Q = F.P;
+				if (Dir.Z < -0.05f && F.P.Z > M.Z) { Q = F.P + Dir * ((M.Z - F.P.Z) / Dir.Z); }
+				const FVector2D D(Q.X - M.X, Q.Y - M.Y), Ax(H.X, H.Y);
+				const float L2 = FMath::Max(1.0f, float(Ax.SizeSquared()));
+				const float u = FMath::Clamp(float(FVector2D::DotProduct(D, Ax)) / L2, -1.0f, 1.0f);
+				Best = FMath::Min(Best, float((D - Ax * u).Size()));
+			}
+			const float Near = ClearCm + R * 0.5f;
+			A *= FMath::Lerp(1.0f - Clear * ClearK * (1.0f - ClearMin), 1.0f, Smooth(Near * 0.55f, Near * 1.5f, Best));
+		}
 		// the sheet's puffs fill about 0.62 of their frame
 		FSprite Sp{ F.P, 2.0f * R / 0.62f, F.Spin, A, F.Frame, FLinearColor(Tone, Tone, Tone) };
 		S.Add(Sp);
-		if (ShadowMat && ShadowK > 0.0f && Sun.Z < -0.05f)
+		if (ShadowMat && ShadowK > 0.0f && Sun.Z < -0.05f && F.Kind != 2 && F.Kind != 3)
 		{
 			// where the sun's ray through the puff meets the ground (twice, for slopes)
 			double G = GroundZ(F.P.X, F.P.Y);
 			FVector Q = F.P + Sun * ((F.P.Z - G) / -Sun.Z);
 			G = GroundZ(Q.X, Q.Y);
 			Q = F.P + Sun * ((F.P.Z - G) / -Sun.Z);
-			Sh.Add(FSprite{ FVector(Q.X, Q.Y, G + 12.0), Sp.Size * 0.95f, F.Spin, A * ShadowK, F.Frame, FLinearColor::White });
+			Sh.Add(FSprite{ FVector(Q.X, Q.Y, G + 12.0), Sp.Size * 0.95f, F.Spin, (bOld ? Alpha : F.AlphaK) * Smooth(0.0f, 0.05f, t) * FMath::Pow(1.0f - t, 1.5f) * ShadowK, F.Frame, FLinearColor::White });
 		}
 	}
 	Build(SteamMesh, SteamMat, S, Eye, Right, Up, Round > 0.0f ? 2 : 1, [](const FVector&) { return 1.0f; }, Round);

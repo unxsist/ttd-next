@@ -178,6 +178,13 @@ void AWbCameraRig::TickRig(float Dt, const FVector2f& InViewSize, TFunctionRef<d
 	if (FMath::Abs(LogTgt - LogCur) < 1e-4) { Cur.Dist = Tgt.Dist; }
 	Cur.Yaw += (Tgt.Yaw - Cur.Yaw) * A;
 	if (FMath::Abs(Tgt.Yaw - Cur.Yaw) < 0.01) { Cur.Yaw = Tgt.Yaw; }
+	// playtest (2026-11-22): Follow and a card's Show set only the focus to go to; nothing moved the view there. Every
+	// other move keeps the two equal, so this only glides for those two.
+	if (!bGrab && !bAnchor)
+	{
+		Cur.Focus.X += (Tgt.Focus.X - Cur.Focus.X) * A;
+		Cur.Focus.Y += (Tgt.Focus.Y - Cur.Focus.Y) * A;
+	}
 	if (bAnchor)
 	{
 		FVector G;

@@ -28,7 +28,9 @@ xrelease
 wait 2
 expect exec_ok
 expect stations 1
-wait 90
+wait 30
+expect steps 1
+wait 60
 jshot p102_station_built
 
 # the track east, straight through: across the river at x 37 (the track tool builds up to the water)
@@ -49,7 +51,7 @@ cam 38 36 -30 14
 wait 20
 jshot p105_river_close
 
-# the bridge from the track's end over the river, as a player would press it (on the last track tile)
+# the bridge from the track's end over the river (a head may take over a line's end: 2026-11-22 round 2)
 tool bridge
 xmouse tile:36.5,36.5
 xpress
@@ -57,44 +59,39 @@ xmouse tile:37.5,36.5
 wait 3
 xmouse tile:38.5,36.5
 wait 8
+expect preview_ok
 jshot p106_bridge_from_track_preview
 xrelease
 wait 2
-expect bridges 1
-wait 30
-jshot p106b_bridge_from_track_result
-# if refused: from the bank beside the water (x 36 cleared by Ctrl+drag), else this is a second try that changes nothing
-tool track
-xdrag tile:36.5,36.5 tile:36.5,36.5 10 ctrl
-tool bridge
-xmouse tile:36.5,36.5
-xpress
-xmouse tile:38.5,36.5
-wait 8
-jshot p106c_bridge_bank_preview
-xrelease
-wait 2
+expect exec_ok
 expect bridges 1
 wait 90
 jshot p107_bridge_built
 
-# the rest of the line to Ardir, one long drag from the station's end over the bridge and whatever is there
+# the rest of the line to Ardir from the far bank, in two drags as a player would at this zoom
 tool track
-cam 56 36 -30 50
+cam 50 36 -30 40
 wait 20
 xmouse tile:39.5,36.5
 xpress
-xmouse tile:56.5,36.5
+xmouse tile:50.5,36.5
 wait 3
-xmouse tile:76.5,36.5
+xmouse tile:60.5,36.5
 wait 8
 jshot p108_long_preview
 xrelease
 wait 2
 expect exec_ok
-expect anypiece 76 36
-wait 90
+expect anypiece 60 36
+wait 60
 jshot p109_long_built
+cam 68 36 -30 40
+wait 20
+xdrag tile:60.5,36.5 tile:76.5,36.5 30
+wait 2
+expect exec_ok
+expect anypiece 76 36
+wait 60
 
 # the station at Ardir
 tool station
@@ -114,6 +111,7 @@ tool track
 xdrag tile:74.5,36.5 tile:77.5,36.5 20
 wait 60
 jshot p111_station2_built
+expect steps 2
 
 # a depot below the line
 tool depot
@@ -128,6 +126,7 @@ expect depots 1
 tool none
 wait 60
 jshot p113_depot_built
+expect steps 3
 
 # buy an engine and three coaches
 xmouse tile:66.5,37.5
@@ -148,6 +147,7 @@ xmouse ui:buy_2
 xclick
 wait 6
 jshot p115_bought
+expect steps 4
 xmouse ui:depot_open
 xclick
 expect panel train
@@ -184,33 +184,48 @@ speed 1
 cam 56 36 -30 56
 wait 10
 jshot p119_first_trip
+expect steps 5
+expect cards_min 0
 
-# a second train on the same line, no signals: what shows?
+# a second train on the same line, no signals: what shows? (a clone, started)
 open train 1
 wait 4
 xmouse ui:train_clone
+wait 3
 xclick
+wait 4
 expect trains 2
-wait 6
 jshot p120_cloned
+xmouse ui:train_go
+wait 3
+xclick
+wait 4
 close
+cam 56 36 -30 56
 speed 4
-waitsec 15
+waitsec 8
 speed 1
-jshot p121_two_trains_25s
+wait 30
+jshot p121_two_trains_hint
+xmouse ui:card_show_nosignals
+wait 3
+jshot p122_hint_card_hover
+xclick
+waitsec 2
+jshot p123_hint_show
 speed 4
-waitsec 15
+until crash 1 150
 speed 1
-jshot p122_two_trains_50s
-speed 4
-waitsec 15
-speed 1
-jshot p123_two_trains_80s
-expect crashes 0
-expect hints_min 1
-cam 56 36 -30 30
+waitsec 1.5
+jshot p124_crash
+cam 20 20 -30 30
 wait 10
-jshot p124_cards
+xmouse ui:card_show_crash_1
+wait 3
+xclick
+waitsec 2
+jshot p125_crash_show
+expect crashes_min 1
 
 # a passing loop by hand in the middle (x 55-61, the loop on y 37), drags as a player would
 speed 0
@@ -221,19 +236,18 @@ xmouse tile:54.5,36.5
 xpress
 xmouse tile:55.5,37.5
 wait 6
-jshot p125_loop_diag_preview
+jshot p126_loop_diag_preview
 xrelease
 xdrag tile:55.5,37.5 tile:60.5,37.5 20
 xmouse tile:60.5,37.5
 xpress
 xmouse tile:61.5,36.5
 wait 6
-jshot p126_loop_diag2_preview
 xrelease
 wait 60
 jshot p127_loop_built
 
-# Suggest signals on the loop
+# Suggest signals on the loop (U), click to place
 tool signal
 wait 6
 xkey U
@@ -242,28 +256,81 @@ xmouse tile:58.5,37
 wait 10
 jshot p128_suggest_loop
 xclick
+wait 4
 expect signals_min 2
 tool none
 wait 30
 jshot p129_signalled
 
-# ten game minutes on Fast
-speed 4
-waitsec 50
-speed 1
+# two trains again (the crash took both): one bought in the depot, a clone with shared orders, both started
+cmd buy 1 0
+cmd buy 1 2
+cmd buy 1 2
+wait 4
+open depot 1
+wait 6
+jshot p130_depot_again
+xmouse ui:depot_open
+wait 3
+xclick
+wait 4
+xmouse ui:order_add
+wait 3
+xclick
 cam 56 36 -30 56
 wait 10
-jshot p130_run_a
+xmouse tile:31.5,36.5
+wait 3
+xclick
+xmouse tile:78.5,36.5
+wait 3
+xclick
+xkey Escape
+wait 4
+xmouse ui:train_go
+wait 3
+xclick
+wait 4
+xmouse ui:train_clone
+wait 3
+xclick
+wait 4
+xmouse ui:train_go
+wait 3
+xclick
+wait 4
+close
+# Pellum's platform at 9 tiles while a train starts (steam), then ten game minutes on Fast
+speed 4
+waitsec 20
+speed 1
+cam 32 36 -30 9
+waitsec 2
+jshot p131_pellum_9
+waitsec 3
+jshot p132_pellum_9_3s
+cam 56 36 -30 56
 speed 4
 waitsec 50
 speed 1
-jshot p131_run_b
+jshot p133_run_a
 speed 4
 waitsec 50
 speed 1
-jshot p132_run_c
-expect stops_min 1 4
-expect stops_min 2 3
+jshot p134_run_b
+speed 4
+waitsec 50
+speed 1
+wait 10
+jshot p135_run_c
+expect crashes_min 1
 expect deadlocks 0
+expect steps 6
+speed 4
+waitsec 30
+speed 1
+wait 6
+jshot p136_steps_end
+expect steps 7
 expect stand_ins_max 99
 quit

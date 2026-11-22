@@ -453,7 +453,7 @@ void AWbWorld::BuildChunk(int32 Cx, int32 Cy)
 	constexpr int32 G = 16;     // grid cells per tile side (1 m)
 
 	// Roads: 6 m wide, a verge of 1.5 m that fades into the grass.
-	const double RoadHalf = Tune.F(TEXT("road.width_m"), 6.0f) * 0.5 / 16.0, Verge = Tune.F(TEXT("road.verge_m"), 1.6f) / 16.0;
+	const double RoadHalf = Tune.F(TEXT("road.width_m"), 6.0f) * 0.5 / 16.0, Verge = Tune.F(TEXT("road.verge_m"), 1.2f) / 16.0;
 	const double RoadLift = Tune.F(TEXT("road.lift_cm"), 6.0f);
 	// Rivers: banks from the tile's edge (BankHalf from the line) down to a bed DepthM deep; the water SurfaceM below
 	// the land, so its visible width is where the bank rises above it.
@@ -545,7 +545,9 @@ void AWbWorld::BuildChunk(int32 Cx, int32 Cy)
 							const double Fade = 1.0 - FMath::SmoothStep(RoadHalf, Outer, V.D);
 							Col = FColor(uint8(Across * 255.0 + 0.5), uint8(Th & 255), Rd.town_street ? 255 : 0, uint8(Fade * 255.0 + 0.5));
 						}
-						const int32 Ix = Sec.Add(V.P + FVector(0, 0, V.D > RoadHalf ? -2.0 : 0.0), V.N, FVector2D(V.P.X / 100.0, V.P.Y / 100.0), FVector2D(Dm, 0.0), Col);
+						// UV0.x: the distance across from the centre line in metres (M_TileRoad's wheel tracks, kerbs and pavements);
+						// UV1: the world position in metres
+						const int32 Ix = Sec.Add(V.P + FVector(0, 0, V.D > RoadHalf ? -2.0 : 0.0), V.N, FVector2D(Dm, 0.0), FVector2D(V.P.X / 100.0, V.P.Y / 100.0), Col);
 						if (k == 0) { Base = Ix; }
 					}
 					for (int32 k = 1; k + 1 < Poly.Num(); ++k) { Sec.Tri(Base, Base + k, Base + k + 1); }

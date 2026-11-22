@@ -367,6 +367,7 @@ bool FWbScript::Run(const FString& Raw)
 		else if (Arg == TEXT("clear")) { Game->GetSignals()->ClearFake(); }
 		else if (A.Num() > 6) { Game->GetSignals()->AddFake(FCString::Atoi(*A[1]), FCString::Atoi(*A[2]), uint8(FCString::Atoi(*A[3])), uint8(FCString::Atoi(*A[4])), A[5] == TEXT("back"), A[6] == TEXT("green")); }
 	}
+	else if (C == TEXT("lang")) { Game->Settings().Language = Arg; Game->ApplySettings(); Wait = 3; }     // 1c: the language straight away (en, nl)
 	else if (C == TEXT("sigkind")) { Game->Tools().SignalAction(TEXT("sig_kind_") + Arg); }
 	else if (C == TEXT("suggest")) { if (Game->Tools().GetTool() != EWbTool::Signal) { Game->Tools().SetTool(EWbTool::Signal); } Game->Tools().bSuggest = Arg != TEXT("off"); Game->Tools().Invalidate(); }
 	else if (C == TEXT("handbook")) { if (Arg == TEXT("off")) { Game->Hud().CloseBook(); } else { Game->Hud().OpenBook(Arg == TEXT("contents") ? FString() : Arg); } Wait = 3; }

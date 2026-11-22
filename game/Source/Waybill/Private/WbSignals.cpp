@@ -136,6 +136,11 @@ UStaticMesh* AWbSignals::MeshFor(FName Name)
 		K.Box(FVector3f(-0.24f, -2.15f, 5.6f), FVector3f(0.12f, 0.24f, 0.24f), FColor::White);
 		Mat = A.GhostMaterial();
 	}
+	else if (N == TEXT("sg_lamp_back"))
+	{
+		// a dark disc behind the glass, so the lamp stands off the grass at every zoom (ours, drawn with the lamp)
+		K.Prism(FVector3f(-0.17f, -2.15f, 5.6f), 0.21f, 0.07f, 14, FColor(14, 14, 16), true);
+	}
 	else if (N == TEXT("sg_band"))
 	{
 		// the reserved path's soft band: one metre along, the ballast's width
@@ -150,8 +155,8 @@ UStaticMesh* AWbSignals::MeshFor(FName Name)
 
 UMaterialInterface* AWbSignals::LampMaterial(bool bGreen)
 {
-	// the art's glowing glass when it is there (MI_sg_lamp_red / _green), else a bright ghost colour
-	if (UMaterialInterface* M = Game->Assets().ArtMaterial(bGreen ? TEXT("MI_sg_lamp_green") : TEXT("MI_sg_lamp_red"))) { return M; }
+	// Our own glow, not the art's: the art's glass (Glow 14) burnt out to white at a distance, showing neither red nor
+	// green. An unlit colour of modest intensity keeps its hue through the tone mapping (signal.lamp_glow).
 	return bGreen ? LampGreen.Get() : LampRed.Get();
 }
 
@@ -192,9 +197,9 @@ void AWbSignals::Init(UWbGame* InGame)
 		GhostOk = Make(FLinearColor(0.8f, 0.96f, 1.0f), 0.6f);
 		GhostRed = Make(FLinearColor(1.0f, 0.25f, 0.18f), 0.55f);
 		BandMid = Make(T.C(TEXT("signal.band_color"), FLinearColor(1.0f, 0.86f, 0.5f)), T.F(TEXT("signal.band_alpha"), 0.42f));
-		const float Glow = T.F(TEXT("signal.lamp_glow"), 6.0f);
-		LampRed = Make(FLinearColor(1.0f, 0.1f, 0.05f) * Glow, 1.0f);
-		LampGreen = Make(FLinearColor(0.15f, 1.0f, 0.45f) * Glow, 1.0f);
+		const float Glow = T.F(TEXT("signal.lamp_glow"), 1.5f);
+		LampRed = Make(T.C(TEXT("signal.lamp_red"), FLinearColor(1.0f, 0.05f, 0.02f)) * Glow, 1.0f);
+		LampGreen = Make(T.C(TEXT("signal.lamp_green"), FLinearColor(0.06f, 0.85f, 0.22f)) * Glow, 1.0f);
 	}
 	Band = Comp(TEXT("sg_band"), Main, BandMid.Get(), false);
 	// crash smoke: the steam puff, dark (M_TileSteam: Tint, alpha in custom data 0)
@@ -213,12 +218,53 @@ void AWbSignals::Init(UWbGame* InGame)
 		Smoke->SetMaterial(0, SmokeMid);
 	}
 	Smoke->RegisterComponent();
+	// the placing puff: the steam puff in the build animation's dust colour
+	Dust = NewObject<UInstancedStaticMeshComponent>(this);
+	Dust->SetupAttachment(RootComponent);
+	Dust->SetStaticMesh(PuffMesh);
+	Dust->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Dust->SetCastShadow(false);
+	Dust->SetMobility(EComponentMobility::Movable);
+	Dust->NumCustomDataFloats = 1;
+	if (PuffMesh && PuffMesh->GetMaterial(0))
+	{
+		DustMid = UMaterialInstanceDynamic::Create(PuffMesh->GetMaterial(0), this);
+		DustMid->SetVectorParameterValue(TEXT("Tint"), FWbTune::Get().C(TEXT("anim.dust_tint"), FLinearColor(0.62f, 0.55f, 0.44f)));
+		Dust->SetMaterial(0, DustMid);
+	}
+	Dust->RegisterComponent();
+}
+
+void AWbSignals::DrawDust(float Dt)
+{
+	TArray<FTransform> X;
+	TArray<float> A;
+	for (int32 i = DustPuffs.Num() - 1; i >= 0; --i)
+	{
+		FPuff& P = DustPuffs[i];
+		P.Age += Dt;
+		if (P.Age >= P.Life) { DustPuffs.RemoveAtSwap(i, 1, EAllowShrinking::No); continue; }
+		P.V *= FMath::Exp(-5.0f * Dt);
+		P.P += P.V * Dt;
+	}
+	for (const FPuff& P : DustPuffs)
+	{
+		const float T = P.Age / P.Life;
+		const float S = P.Size / 100.0f * (0.7f + 0.8f * FMath::Sqrt(T));
+		X.Add(FTransform(FRotator(0, P.Size, 0), P.P, FVector(S, S, S * 0.6f)));
+		A.Add(0.9f * FMath::SmoothStep(0.0f, 0.08f, T) * FMath::Pow(1.0f - T, 1.2f));
+	}
+	SetAll(Dust, X);
+	for (int32 i = 0; i < A.Num(); ++i) { Dust->SetCustomDataValue(i, 0, A[i], i == A.Num() - 1); }
 }
 
 void AWbSignals::Reset()
 {
 	Heads.Reset();
 	Puffs.Reset();
+	DustPuffs.Reset();
+	bNoSignalHintDone = bNoSignalHintShown = false;
+	bCardsDirty = true;
 	SeenWrecks.Reset();
 	News.Reset();
 	Dismissed.Reset();
@@ -363,7 +409,23 @@ void AWbSignals::Refresh(bool bAnimateNew)
 			H = &Heads.Add(K);
 			H->bGreen = S.green;
 			H->Arm = H->bGreen ? 1.0f : 0.0f;
-			if (bAnimateNew) { H->Born = 0.0f; }
+			if (bAnimateNew)
+			{
+				H->Born = 0.0f;
+				// a small puff of dust at the post's foot, as everything the player builds
+				const FTransform Foot = ViewXf(S);
+				const FVector At = Foot.TransformPosition(FVector(0, 260, 0));
+				for (int32 k = 0; k < 6 && DustPuffs.Num() < 400; ++k)
+				{
+					FPuff P;
+					const float Ang = Rng.FRandRange(0.0f, 2.0f * PI);
+					P.P = At + FVector(FMath::Cos(Ang), FMath::Sin(Ang), 0.0f) * Rng.FRandRange(30.0f, 120.0f) + FVector(0, 0, 30.0f);
+					P.V = FVector(FMath::Cos(Ang), FMath::Sin(Ang), 0.0f) * Rng.FRandRange(120.0f, 260.0f) + FVector(0, 0, Rng.FRandRange(40.0f, 120.0f));
+					P.Life = Rng.FRandRange(0.5f, 0.8f);
+					P.Size = Rng.FRandRange(160.0f, 240.0f);
+					DustPuffs.Add(P);
+				}
+			}
 		}
 		H->Post = ViewXf(S);
 		H->Kind = uint8(S.kind);
@@ -386,12 +448,15 @@ void AWbSignals::DrawHeads(float Dt)
 	float LampScale = 1.0f, Grow = 1.0f;
 	if (const AWbCameraRig* Rig = Game->GetRig())
 	{
-		Grow = FMath::GetMappedRangeValueClamped(FVector2f(16.0f, 44.0f), FVector2f(1.0f, T.F(TEXT("signal.grow_40"), 1.4f)), float(Rig->TilesAcross()));
+		// 1 up to 16 tiles across, signal.grow_40 at 40, signal.grow_70 at 70 and beyond, linear between
+		const float Tiles = float(Rig->TilesAcross());
+		const float G40 = T.F(TEXT("signal.grow_40"), 1.8f), G70 = T.F(TEXT("signal.grow_70"), 2.4f);
+		Grow = Tiles <= 40.0f ? FMath::GetMappedRangeValueClamped(FVector2f(16.0f, 40.0f), FVector2f(1.0f, G40), Tiles) : FMath::GetMappedRangeValueClamped(FVector2f(40.0f, 70.0f), FVector2f(G40, G70), Tiles);
 		const double PxPerCm = Game->ViewSize.X / FMath::Max(1.0, Rig->TilesAcross() * Wb::TileUU) * Grow;
-		LampScale = FMath::Clamp(float(T.F(TEXT("signal.lamp_px"), 10.0f) / (24.0 * PxPerCm)), 1.0f, T.F(TEXT("signal.lamp_max"), 10.0f));
+		LampScale = FMath::Clamp(float(T.F(TEXT("signal.lamp_px"), 16.0f) / (24.0 * PxPerCm)), 1.0f, T.F(TEXT("signal.lamp_max"), 9.0f));
 	}
 	TMap<FName, TArray<FTransform>> Xf;
-	TArray<FTransform> Red, Green;
+	TArray<FTransform> Red, Green, Back;
 	for (auto& KV : Heads)
 	{
 		FHead& H = KV.Value;
@@ -418,6 +483,7 @@ void AWbSignals::DrawHeads(float Dt)
 		Xf.FindOrAdd(ArmName(H.Kind)).Add(FTransform(FRotator(0, 0, -ClearDeg * H.Arm), Spindle) * Post);
 		const FTransform Lamp = FTransform(-LampC) * FTransform(FRotator::ZeroRotator, LampC, FVector(LampScale)) * Post;
 		(H.bGreen ? Green : Red).Add(Lamp);
+		Back.Add(FTransform(-LampC) * FTransform(FRotator::ZeroRotator, LampC, FVector(LampScale * 1.12f)) * Post);
 	}
 	for (const TCHAR* N : PostNames) { Xf.FindOrAdd(N); }
 	Xf.FindOrAdd(TEXT("sg_block_arm"));
@@ -425,6 +491,7 @@ void AWbSignals::DrawHeads(float Dt)
 	for (auto& KV : Xf) { SetAll(Comp(KV.Key, Main, nullptr, true), KV.Value); }
 	SetAll(Comp(TEXT("sg_lamp_red"), Main, LampMaterial(false), false), Red);
 	SetAll(Comp(TEXT("sg_lamp_green"), Main, LampMaterial(true), false), Green);
+	SetAll(Comp(TEXT("sg_lamp_back"), Main, nullptr, false), Back);
 }
 
 void AWbSignals::DrawBand()
@@ -567,8 +634,38 @@ void AWbSignals::UpdateCards()
 		C.Buttons.Add({ FName(*(TEXT("card_book_") + Key)), TEXT("Handbook") });
 		Cards.Add(C);
 	}
-	// hints when trains block each other: as long as the core says so
 	const wbg::Core& Core = Game->Core();
+	// The one hint at the right moment: two or more trains out on track and not one signal anywhere. Once per game;
+	// never again once a signal has been placed (or the card closed).
+	if (!bNoSignalHintDone)
+	{
+		if (!Core.signals().empty()) { bNoSignalHintDone = true; }
+		else
+		{
+			int32 Out = 0;
+			uint32 First = 0;
+			for (const wbg::TrainInfo& T : Core.train_infos()) { if (T.has_engine && !T.depot && !Core.train_wrecked(T.id)) { ++Out; if (!First) { First = T.id; } } }
+			if (Out >= 2 || bNoSignalHintShown)
+			{
+				const FString Key = TEXT("nosignals");
+				if (Dismissed.Contains(Key)) { bNoSignalHintDone = true; }
+				else
+				{
+					if (!bNoSignalHintShown) { bNoSignalHintShown = true; UWbAudio::OnHint(); }
+					FWbCard Cd;
+					Cd.Key = Key; Cd.Icon = TEXT("signals"); Cd.Title = TEXT("Trains share this track");
+					Cd.Text = TEXT("Trains crash where they meet without signals. Suggest signals (U) places them for you.");
+					FVector At;
+					if (First && Game->GetTrains() && Game->GetTrains()->EnginePos(First, At)) { Cd.bHasWorld = true; Cd.World = At; }
+					Cd.Born = Born(Key);
+					if (Cd.bHasWorld) { Cd.Buttons.Add({ FName(TEXT("card_show_nosignals")), TEXT("Show") }); }
+					Cd.Buttons.Add({ FName(TEXT("card_which_nosignals")), TEXT("Handbook") });
+					Cards.Add(Cd);
+				}
+			}
+		}
+	}
+	// hints when trains block each other: as long as the core says so
 	TSet<FString> Live;
 	for (const wbg::Hint& H : Core.hints())
 	{
@@ -618,6 +715,7 @@ void AWbSignals::TickSignals(float Dt)
 	DrawHeads(Dt);
 	DrawBand();
 	DrawWrecks(Dt);
+	DrawDust(Dt);
 	// the cards: hints are worked out by the core when asked, so once a tick (or after a card's button), not every frame
 	if (C.tick() != CardsTick || C.revision() != CardsRevision || bCardsDirty || News.Num())
 	{
@@ -649,6 +747,7 @@ bool AWbSignals::Action(const FString& Id)
 		if (Where(KeyOf(TEXT("card_show_")), At) && Game->GetRig()) { Game->GetRig()->Target().Focus.X = At.X; Game->GetRig()->Target().Focus.Y = At.Y; Game->bFollow = false; }
 		return true;
 	}
+	if (Id.StartsWith(TEXT("card_which_"))) { Game->Hud().OpenBook(TEXT("which")); return true; }
 	if (Id.StartsWith(TEXT("card_book_"))) { Game->Hud().OpenBook(TEXT("crashes")); return true; }
 	if (Id.StartsWith(TEXT("card_fix_")))
 	{

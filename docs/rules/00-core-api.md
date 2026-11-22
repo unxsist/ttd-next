@@ -309,3 +309,23 @@ are no passengers, no road vehicles, nothing ticks. No per-tick cost.
 - **Places for the scripted player.** The headless script line `worldsites` lists, on the current map, a bridge over
   a river, a straight road tile to cross (with its piece), a house tile and a river tile to refuse on, and a station
   place by a town. `core/tests/scripts/seed1-world.txt` is the world scenario on seed 1 with both options on.
+
+## Fields additions (night of 2026-11-22, `docs/rules/12-fields.md`)
+
+- `MapOptions::fields` (default off; only with `towns`: without towns it is dropped at new game). Off: the map,
+  the save (`WLD1`) and the hash are exactly as before; on: the save's world block is `WLD2` with each tile's field.
+- `TileInfo::field` (`FieldInfo`): `field`, `crop` (`FieldCrop`: Wheat, Barley, Green, Ploughed, Hay, Pasture;
+  `field_crop_key`), `rows_y`, `block`, `variant`, `edge[4]` (`FieldEdge`: None, Hedge, Fence, Wall, Gate, by
+  `Edge`), `edge_tree` (bit per edge), `stooks` (0..3) and `haystack` on hay.
+- `Price::fields` and `Outcome::fields_cleared`: the fields a build or a land change clears (20 a tile,
+  `detail::kPriceField`). Nothing is ever refused because of a field.
+
+### For the game (fields)
+
+- New game: `MapOptions{towns, rivers, fields}` with `world.fields` from tune.txt; the scripted player's
+  `world fields 0|1`.
+- Field tiles are land tiles (`kind` stays `Land`): draw the crop as the land's surface on them, rows along X or Y
+  by `rows_y`; on each edge with a boundary place it along the tile edge (a gate faces its road); `edge_tree` puts a
+  tree in that hedge; hay tiles carry `stooks` or a `haystack`. Fields never change except when cleared:
+  `changed_since` lists a cleared tile and its neighbours (whose boundaries may change with it).
+- Keep plants off field tiles. `fields_cleared` joins the preview's price like rocks.

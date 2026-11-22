@@ -189,11 +189,13 @@ std::vector<uint8_t> save_state(const State& s) {
   w.u32(s.depot_seq);
   // world: only when an option is on (a map without options saves exactly as before)
   if (s.opts.towns || s.opts.rivers) {
+    // fields: 'WLD2' with the fields option and each tile's field (a map without fields saves 'WLD1' as before)
+    const bool f = s.opts.fields;
     w.u8('W');
     w.u8('L');
     w.u8('D');
-    w.u8('1');
-    w.u8((s.opts.towns ? 1u : 0u) | (s.opts.rivers ? 2u : 0u));
+    w.u8(f ? '2' : '1');
+    w.u8((s.opts.towns ? 1u : 0u) | (s.opts.rivers ? 2u : 0u) | (f ? 4u : 0u));
     uint32_t n = 0;
     for (const TileData& d : s.tiles) n += d.world_empty() ? 0u : 1u;
     w.u32(n);
@@ -208,6 +210,10 @@ std::vector<uint8_t> save_state(const State& s) {
       w.u8(d.house_info);
       w.u8(d.variant);
       w.u32(d.town);
+      if (f) {
+        w.u8(d.field);
+        w.u32(d.field_block);
+      }
     }
     w.u32(uint32_t(s.towns.size()));
     for (const Town& tw : s.towns) {
@@ -361,11 +367,14 @@ bool load_state(State& s, const uint8_t* data, size_t size) {
   n.depot_seq = r.u32();
   if (r.bad) return false;
   if (r.at != r.n) {  // world
-    if (r.u8() != 'W' || r.u8() != 'L' || r.u8() != 'D' || r.u8() != '1') return false;
+    if (r.u8() != 'W' || r.u8() != 'L' || r.u8() != 'D') return false;
+    const uint32_t ver = r.u8();
+    if (ver != '1' && ver != '2') return false;
     const uint32_t o = r.u8();
     n.opts.towns = (o & 1) != 0;
     n.opts.rivers = (o & 2) != 0;
-    if (!(o & 3) || (o & ~3u)) return false;
+    n.opts.fields = (o & 4) != 0;
+    if (!(o & 3) || (o & ~7u) || n.opts.fields != (ver == '2')) return false;
     const uint32_t cnt = r.u32();
     if (r.bad || cnt > w * h) return false;
     for (uint32_t k = 0; k < cnt && !r.bad; ++k) {
@@ -381,6 +390,13 @@ bool load_state(State& s, const uint8_t* data, size_t size) {
       const uint32_t town = r.u32();
       if (town > 0xffff || d.rocks > 3 || d.house > kHouseKindCount || (d.road & 0xe0)) return false;
       d.town = uint16_t(town);
+      if (n.opts.fields) {
+        d.field = uint8_t(r.u8());
+        const uint32_t blk = r.u32();
+        if (blk > 0xffff || (d.field & 0x80) || (d.field & kFieldCrop) > kFieldCropCount || (!d.field) != (!blk))
+          return false;
+        d.field_block = uint16_t(blk);
+      }
     }
     const uint32_t ntw = r.u32();
     if (r.bad || ntw > w * h) return false;

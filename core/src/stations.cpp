@@ -180,6 +180,7 @@ Outcome plan_build_station(const State& s, const BuildStation& c, UndoEntry* e) 
         o.rocks_cleared.push_back(t);
         o.price.rocks += kPriceRocks;
       }
+      clear_field(s, t, nd, o);  // fields (docs/rules/12-fields.md)
       o.platforms_added.push_back({t, piece});
       o.price.station += kPriceStation;
       if (!d.pieces) o.pieces_added.push_back({t, piece});
@@ -312,6 +313,7 @@ Outcome plan_build_depot(const State& s, const BuildDepot& c, UndoEntry* e) {
     o.rocks_cleared.push_back(t);
     o.price.rocks += kPriceRocks;
   }
+  clear_field(s, t, nd, o);  // fields (nd is a fresh tile: only the fee and the outcome)
   add_tile_change(o, t);
   if (e) e->tiles.push_back({s.ti(t), nd});
   // the joining pieces on the tile in front of the exit (never on a level crossing: it takes one piece only)

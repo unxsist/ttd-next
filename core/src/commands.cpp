@@ -321,15 +321,16 @@ Outcome plan_terraform(const State& s, const Terraform& c, UndoEntry* e) {
     const TileXY t = s.txy(ti);
     o.tiles_changed.push_back(t);
     const TileData& d = s.tiles[ti];
-    if (d.trees) {
-      o.trees_cleared.push_back(t);
-      o.price.trees += kPriceTree * d.trees;
-      if (e) {
-        TileData nd = d;
+    if (d.trees || d.field) {
+      TileData nd = d;
+      if (d.trees) {
+        o.trees_cleared.push_back(t);
+        o.price.trees += kPriceTree * d.trees;
         nd.trees = 0;
         nd.tree_kind = 0;
-        e->tiles.push_back({ti, nd});
       }
+      clear_field(s, t, nd, o);  // fields: moving the land clears the field (as TTD)
+      if (e) e->tiles.push_back({ti, nd});
     }
   }
   return o;
@@ -367,6 +368,7 @@ Outcome plan_build_track(const State& s, const BuildTrack& c, UndoEntry* e) {
       o.price.rocks += kPriceRocks;
       nd.rocks = 0;
     }
+    clear_field(s, pa.tile, nd, o);  // fields: the farm field goes (docs/rules/12-fields.md)
     if (!(d.pieces && tile_needs_foundation(s, pa.tile, d.pieces)) && tile_needs_foundation(s, pa.tile, nd.pieces)) {
       o.price.foundation += kPriceFoundation;
       o.foundations_added.push_back(pa.tile);
@@ -518,6 +520,10 @@ Outcome plan_build_bridge(const State& s, const BuildBridge& c, UndoEntry* e) {
       o.rocks_cleared.push_back(h);
       o.price.rocks += kPriceRocks;
     }
+    {
+      TileData gone;
+      clear_field(s, h, gone, o);  // fields
+    }
     add_tile_change(o, h);
     o.pieces_added.push_back({h, axis_piece(axis)});
     if (e) {
@@ -649,6 +655,10 @@ Outcome plan_build_tunnel(const State& s, const BuildTunnel& c, UndoEntry* e) {
     if (d.rocks) {
       o.rocks_cleared.push_back(m);
       o.price.rocks += kPriceRocks;
+    }
+    {
+      TileData gone;
+      clear_field(s, m, gone, o);  // fields
     }
     o.pieces_added.push_back({m, axis_piece(tu.axis)});
     if (e) {

@@ -30,7 +30,31 @@ constexpr int kTownNameReach = 16;    // world: a station this close to a town c
 struct MapOptions {
   bool towns = false;   // towns with roads and houses
   bool rivers = false;  // rivers, and rocks on high ground
-  friend bool operator==(const MapOptions& a, const MapOptions& b) { return a.towns == b.towns && a.rivers == b.rivers; }
+  // fields (docs/rules/12-fields.md): farm fields round towns and farms, only with towns on. Off: the map, save and
+  // hash are exactly as without it. The game reads world.fields from tune.txt.
+  bool fields = false;
+  friend bool operator==(const MapOptions& a, const MapOptions& b) {
+    return a.towns == b.towns && a.rivers == b.rivers && a.fields == b.fields;
+  }
+};
+
+// fields (docs/rules/12-fields.md): a farm field on a tile, scenery like rocks. Building over it clears it for a fee.
+enum class FieldCrop : uint8_t { Wheat = 0, Barley = 1, Green = 2, Ploughed = 3, Hay = 4, Pasture = 5 };
+constexpr int kFieldCropCount = 6;
+const char* field_crop_key(FieldCrop c);  // "wheat", "barley", "green", "ploughed", "hay", "pasture"
+// What stands on an edge of a field tile. Each edge between two blocks is given to one tile only (the one on its W or
+// S side owns its E or N edge); inside a block, and towards water, rivers, track, structures and houses: nothing.
+enum class FieldEdge : uint8_t { None = 0, Hedge = 1, Fence = 2, Wall = 3, Gate = 4 };
+struct FieldInfo {
+  bool field = false;
+  FieldCrop crop = FieldCrop::Wheat;
+  bool rows_y = false;          // the rows run along Y (else along X)
+  uint32_t block = 0;           // the block it belongs to (the same for all its tiles)
+  uint8_t variant = 0;          // stable 0..255 from the tile
+  FieldEdge edge[4] = {FieldEdge::None, FieldEdge::None, FieldEdge::None, FieldEdge::None};  // by Edge
+  uint8_t edge_tree = 0;        // bit (1 << Edge): a hedgerow tree on that edge's hedge
+  uint8_t stooks = 0;           // hay: 0..3 stooks on the tile
+  bool haystack = false;        // hay: a haystack instead
 };
 
 // world: a river tile. The river runs in through `in_mask` (none at a spring; two or more where rivers join) and out
@@ -87,6 +111,7 @@ struct TileInfo {
   uint8_t rocks = 0;         // 0..3: rocks lying on the tile (a decoration; building clears them for a fee)
   RoadInfo road;             // kind Road, or a level crossing on a Track tile
   HouseInfo house;           // kind House
+  FieldInfo field;           // fields: a farm field on this (land) tile
 };
 
 // 1b: what a train is doing, as a key plus its arguments; the game makes the sentence (train_status_text gives the

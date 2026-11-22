@@ -1,0 +1,10 @@
+# Field layout pictures on three seeds (docs/rules/12-fields.md): core-run.sh --pull core/out/fN.ppm headless --script core/tests/scripts/look-fields.txt
+world towns 1
+world rivers 1
+world fields 1
+seed 1
+ppm core/out/f1.ppm
+seed 2
+ppm core/out/f2.ppm
+seed 3
+ppm core/out/f3.ppm

@@ -244,8 +244,9 @@ struct Price {
   int64_t depot = 0;       // 1b
   int64_t vehicles = 0;    // 1b: bought (positive) or sold (negative)
   int64_t rocks = 0;       // world: rocks cleared from the tiles built on
+  int64_t fields = 0;      // fields: farm fields cleared from the tiles built on or whose land moved
   int64_t total() const {
-    return track + foundation + trees + land + bridge + tunnel + removal + station + depot + vehicles + rocks;
+    return track + foundation + trees + land + bridge + tunnel + removal + station + depot + vehicles + rocks + fields;
   }
 };
 
@@ -329,6 +330,7 @@ struct Outcome {
   uint32_t train = 0;                        // the train a vehicle command made or changed (BuyVehicle, Clone, Sell)
   // world
   std::vector<TileXY> rocks_cleared;         // tiles whose rocks go (Price::rocks)
+  std::vector<TileXY> fields_cleared;        // tiles whose farm field goes (Price::fields)
   std::vector<PieceAt> crossings_added;      // track pieces that make a level crossing with a road (also in pieces_added)
   std::vector<PieceAt> crossings_removed;    // track taken off a road: the plain road comes back (also in pieces_removed)
   const char* text() const { return reason_text(reason); }

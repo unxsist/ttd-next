@@ -30,8 +30,10 @@ void Sim::new_game(uint64_t seed, int w, int h, const MapOptions& options) {
   State fresh;
   make_map(fresh, seed, w, h);
   fresh.opts = options;
+  if (!options.towns) fresh.opts.fields = false;  // fields come with towns (docs/rules/12-fields.md)
   if (options.rivers) make_rivers_and_rocks(fresh);
   if (options.towns) make_towns(fresh);
+  if (options.towns && options.fields) make_fields(fresh);  // the very last pass (docs/rules/12-fields.md)
   fresh.revision = s_ ? s_->revision + 1 : 1;
   fresh.change_log_floor = fresh.revision;  // everything changed
   *s_ = std::move(fresh);
@@ -187,6 +189,7 @@ TileInfo Sim::tile(TileXY t) const {
       r.road.rail = has_piece(d.pieces, Piece::WE) ? Piece::WE : Piece::SN;
     }
   }
+  if (d.field) r.field = field_info_of(s, t);
   if (d.house) {
     r.house.house = true;
     r.house.kind = HouseKind(d.house - 1);

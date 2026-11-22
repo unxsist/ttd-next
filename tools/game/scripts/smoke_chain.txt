@@ -192,6 +192,8 @@ expect node 0 open
 expect node_events_min 1
 expect news node
 expect unlocked tool_signal
+speed 1
+waitsec 0.7
 jshot n2_chain_node_open
 speed 0
 

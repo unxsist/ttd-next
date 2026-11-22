@@ -20,94 +20,139 @@ xdrag tile:44.5,31.5 tile:57.5,31.5 30
 tool depot
 xmouse tile:46.5,32.3
 wait 3
+wait 3
 xclick
+wait 4
 expect depots 1
 tool none
 wait 30
 
 # the depot: buy, orders: add three, select the last, delete it
 xmouse tile:46.5,32.5
-xclick
-xmouse ui:depot_new
+wait 3
 xclick
 wait 4
+xmouse ui:depot_new
+wait 3
+xclick
+wait 4
+wait 4
 xmouse ui:buy_0
+wait 3
 xclick
+wait 4
 xmouse ui:buy_2
+wait 3
 xclick
+wait 4
 xmouse ui:buy_2
+wait 3
 xclick
+wait 4
 wait 4
 jshot p300_depot
 xmouse ui:depot_open
+wait 3
 xclick
+wait 4
 xmouse ui:order_add
+wait 3
 xclick
+wait 4
 xmouse tile:42.5,31.5
+wait 3
 xclick
+wait 4
 xmouse tile:59.5,31.5
+wait 3
 xclick
+wait 4
 xmouse tile:46.5,32.5
+wait 3
 wait 3
 jshot p301_pick_depot_hover
 xclick
+wait 4
 xkey Escape
 expect orders 1 3
 wait 4
 jshot p302_orders_3
 xmouse ui:order_sel_2
+wait 3
 xclick
+wait 4
 wait 3
 jshot p303_order_selected
 xkey Delete
+wait 4
 expect orders 1 2
 wait 4
 jshot p304_order_deleted
 # start, stop, start
 xmouse ui:train_go
+wait 3
 xclick
+wait 4
 speed 4
 waitsec 3
 speed 1
 jshot p305_running_panel
 xmouse ui:train_go
+wait 3
 xclick
+wait 4
 wait 30
 jshot p306_stopped_panel
 expect status 1 train_stopped
 xmouse ui:train_go
+wait 3
 xclick
+wait 4
 xmouse ui:train_follow
+wait 3
 xclick
+wait 4
 waitsec 3
 jshot p307_follow
 # the train list
 xkey L
+wait 4
 wait 6
 jshot p308_train_list
 xkey L
+wait 4
 # clone (from the train panel), send the first to the depot, sell it there
 open train 1
+wait 4
 wait 3
 xmouse ui:train_clone
+wait 3
 xclick
+wait 4
 expect trains 2
 wait 4
 jshot p309_cloned_panel
 open train 1
+wait 4
 xmouse ui:train_depot
+wait 3
 xclick
+wait 4
 speed 4
 until status 1 train_in_depot 90
 speed 1
 wait 6
 jshot p310_in_depot
 xmouse tile:46.5,32.5
+wait 3
 xclick
+wait 4
 wait 4
 jshot p311_depot_with_train
 xmouse ui:depot_sell
+wait 3
 xclick
+wait 4
 wait 4
 jshot p312_sold
 expect trains 1
@@ -119,35 +164,58 @@ cam 50 31 -30 14
 wait 10
 jshot p313_signal_strip
 xmouse ui:sig_kind_0
+wait 3
 xclick
+wait 4
 xmouse tile:48.5,31.3
+wait 3
 wait 4
 jshot p314_sig_preview_k0
 xclick
+wait 4
 xmouse ui:sig_kind_1
+wait 3
 xclick
+wait 4
 xmouse tile:50.5,31.3
+wait 3
 xclick
+wait 4
 xmouse ui:sig_kind_2
+wait 3
 xclick
+wait 4
 xmouse tile:52.5,31.3
+wait 3
 xclick
+wait 4
 xmouse ui:sig_kind_3
+wait 3
 xclick
+wait 4
 xmouse tile:54.5,31.3
+wait 3
 xclick
+wait 4
 xmouse ui:sig_kind_5
+wait 3
 xclick
+wait 4
 xmouse tile:56.5,31.3
+wait 3
 xclick
+wait 4
 wait 10
 jshot p315_kinds
 expect signals 5
 xmouse tile:48.5,31.3
+wait 3
 xclick
+wait 4
 wait 4
 jshot p316_turned
 xclick ctrl
+wait 4
 wait 4
 jshot p317_changed
 # removal with Ctrl+drag over the row
@@ -157,7 +225,9 @@ expect signals 0
 jshot p318_removed_ctrl_drag
 # a row by drag
 xmouse ui:sig_kind_4
+wait 3
 xclick
+wait 4
 xdrag tile:45.5,31.3 tile:56.5,31.3 20
 wait 6
 jshot p319_row
@@ -166,8 +236,11 @@ tool none
 # a train held at a red signal: a second train started toward the first
 speed 1
 open train 2
+wait 4
 xmouse ui:train_clone
+wait 3
 xclick
+wait 4
 speed 4
 waitsec 15
 speed 1
@@ -175,9 +248,11 @@ cam 50 31 -30 24
 wait 6
 jshot p320_two_trains
 xkey L
+wait 4
 wait 6
 jshot p321_list_two
 xkey L
+wait 4
 speed 4
 waitsec 30
 speed 1
@@ -189,9 +264,11 @@ expect crashes 0
 tool signal
 xkey U
 xmouse tile:44.5,31.5
+wait 3
 wait 10
 jshot p323_suggest_throat
 xmouse tile:51.5,31.5
+wait 3
 wait 10
 jshot p324_suggest_line
 xkey Escape
@@ -207,8 +284,10 @@ waitsec 1.5
 jshot p325_crash
 xmouse ui:card_show_crash_1
 wait 3
+wait 3
 jshot p326_card_hover
 xclick
+wait 4
 waitsec 2
 jshot p327_card_show
 expect stand_ins_max 99

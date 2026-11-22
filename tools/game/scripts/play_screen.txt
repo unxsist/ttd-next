@@ -8,7 +8,9 @@ title
 wait 120
 jshot p500_title
 xmouse ui:menu_explore
+wait 3
 xclick
+wait 4
 waitsec 3
 jshot p501_explore
 expect screen none
@@ -17,20 +19,28 @@ xkey F1
 wait 10
 jshot p502_handbook
 expect handbook
-xmouse ui:hb_next
+xmouse ui:hb_page_track
+wait 3
 xclick
+wait 4
 wait 6
 jshot p503_hb_2
 xmouse ui:hb_next
+wait 3
 xclick
+wait 4
 wait 6
 jshot p504_hb_3
-xmouse ui:hb_next
+xmouse ui:hb_page_signals
+wait 3
 xclick
+wait 4
 wait 6
 jshot p505_hb_4
 xmouse ui:hb_example_0
+wait 3
 xclick
+wait 4
 waitsec 3
 jshot p506_hb_example
 xkey F1
@@ -45,24 +55,34 @@ wait 10
 jshot p508_f8_saved
 # speeds by the bar
 xmouse ui:speed_0
+wait 3
 xclick
+wait 4
 wait 6
 jshot p509_paused
 xmouse ui:speed_4
+wait 3
 xclick
+wait 4
 waitsec 3
 xmouse ui:speed_1
+wait 3
 xclick
+wait 4
 # Settings: Dutch and back, land adjust off and on, the presets
 xkey F10
 wait 10
 jshot p510_settings
 xmouse ui:set_lang_nl
+wait 3
 xclick
+wait 4
 wait 10
 jshot p511_settings_nl
 xmouse ui:set_close
+wait 3
 xclick
+wait 4
 wait 6
 jshot p512_game_nl
 xkey F1
@@ -72,18 +92,28 @@ xkey F1
 xkey F10
 wait 10
 xmouse ui:set_adjust_off
+wait 3
 xclick
+wait 4
 xmouse ui:set_preset_1
+wait 3
 xclick
+wait 4
 wait 30
 jshot p514_settings_medium
 xmouse ui:set_preset_3
+wait 3
 xclick
+wait 4
 wait 30
 xmouse ui:set_lang_en
+wait 3
 xclick
+wait 4
 xmouse ui:set_close
+wait 3
 xclick
+wait 4
 wait 10
 # a branch from the demo's passing loop with land adjust off: a hillside drag
 tool track
@@ -91,10 +121,13 @@ cam 61 81 -30 30
 wait 20
 jshot p515_loop_area
 xmouse tile:62.5,83.5
+wait 3
 xpress
 xmouse tile:62.5,90.5
 wait 3
+wait 3
 xmouse tile:62.5,96.5
+wait 3
 wait 8
 jshot p516_branch_adjust_off_preview
 xrelease
@@ -105,15 +138,22 @@ undo
 xkey F10
 wait 6
 xmouse ui:set_adjust_on
+wait 3
 xclick
+wait 4
 xmouse ui:set_close
+wait 3
 xclick
+wait 4
 tool track
 xmouse tile:62.5,83.5
+wait 3
 xpress
 xmouse tile:62.5,90.5
 wait 3
+wait 3
 xmouse tile:62.5,96.5
+wait 3
 wait 8
 jshot p518_branch_preview
 xrelease
@@ -132,7 +172,9 @@ xkey Enter
 wait 10
 jshot p521_menu_f8
 xmouse ui:menu_newmap
+wait 3
 xclick
+wait 4
 waitsec 5
 jshot p522_newmap
 expect trains 0

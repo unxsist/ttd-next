@@ -394,8 +394,8 @@ void UWbAudio::TickBeds(float Dt)
 	const float Gust = 1.0f + T.F(TEXT("wind.gust"), 0.5f) * T.F(TEXT("audio.gust"), 0.5f) * G;
 	float Target[NumBeds];
 	Target[Meadow] = Place * FMath::Clamp(Open * 1.2f, 0.0f, 1.0f) * T.F(TEXT("audio.meadow"), 1.0f) * FMath::Sqrt(Gust);
-	Target[Woods] = Place * FMath::Clamp(Wood * 1.8f, 0.0f, 1.0f) * T.F(TEXT("audio.woods"), 1.0f);
-	Target[Lake] = Place * Water * T.F(TEXT("audio.lake"), 0.6f);
+	Target[Woods] = Place * FMath::Clamp(Wood * 1.8f, 0.0f, 1.0f) * T.F(TEXT("audio.woods"), 0.8f);
+	Target[Lake] = Place * Water * T.F(TEXT("audio.lake"), 0.35f);
 	Target[BrookBed] = Place * Brook * T.F(TEXT("audio.brook"), 0.8f);
 	Target[Air] = FMath::Lerp(T.F(TEXT("audio.air_near"), 0.2f), 1.0f, Far) * T.F(TEXT("audio.air"), 1.0f) * Gust;
 	const float Tau = T.F(TEXT("audio.fade_s"), 2.5f), Amb = GroupGain(TEXT("ambience"));

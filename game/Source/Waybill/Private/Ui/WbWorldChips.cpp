@@ -26,7 +26,9 @@ void FWbPanels::WorldChips()
 	const float Zoom = ZoomFade(Rig);
 	if (Zoom <= 0.02f) { return; }
 	const FWbTools& T = Game->Tools();
-	const bool bTool = T.GetTool() != EWbTool::None && T.GetTool() != EWbTool::Pick;
+	// placing a station or a works: the chips stay, they are what is being aimed at (playtest 2a, finding 3)
+	const bool bAiming = T.GetTool() == EWbTool::Station || T.GetTool() == EWbTool::Works;
+	const bool bTool = T.GetTool() != EWbTool::None && T.GetTool() != EWbTool::Pick && !bAiming;
 	const bool bDrag = T.IsDragging();
 	const float Lift = FWbTune::Get().F(TEXT("chips.lift_m"), 9.0f) * 100.0f;
 	const float Ht = 24.0f;
@@ -55,7 +57,7 @@ void FWbPanels::WorldChips()
 		if (bUnder) { continue; }
 		// out of the builder's way
 		float A = Zoom;
-		if (bDrag) { A *= 0.2f; }
+		if (bDrag && !bAiming) { A *= 0.2f; }
 		else if (bTool && R.Inset(-70.0f).Contains(H.MouseRef)) { A *= 0.25f; }
 		if (A <= 0.02f) { continue; }
 		D.PushXf(FVector2f(0, 0), 1.0f, FVector2f(0, 0), A);

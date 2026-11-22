@@ -537,6 +537,14 @@ void FWbPanels::Depot(const FWbRect& R, float& Y)
 		const bool bHave = Sel != 0;
 		const wbg::TrainInfo S = bHave ? C.train(Sel) : wbg::TrainInfo();
 		const float Rr = D.L.RoundSmall * 0.5f, Step = (Wd - 2 * Rr) / 5.0f, Cy = Y + Rr;
+		// no train anywhere yet and the tray shut: the "+" pulses (playtest 2a, finding 6)
+		bool bAnyTrain = false;
+		for (const wbg::TrainInfo& Ti : C.train_infos()) { bAnyTrain |= Ti.has_engine; }
+		if (!bAnyTrain && !Game->bBuyList)
+		{
+			const float A = 0.5f + 0.5f * FMath::Sin(float(H.Now) * 4.0f);
+			for (const FWbShadowLayer& L : D.L.PulseGlow) { FWbShadowLayer G = L; G.C = G.C.MulA(A); D.Shadow(FWbRect(X, Cy - Rr, 2 * Rr, 2 * Rr), G, Rr); }
+		}
 		Round(FName(TEXT("depot_new")), X + Rr, Cy, Rr, TEXT("plus"), Game->bBuyList, true, TEXT("New vehicle"));
 		Round(FName(bHave && S.has_engine ? TEXT("depot_go") : TEXT("off_go")), X + Rr + Step, Cy, Rr, TEXT("play"), false, bHave && S.has_engine, TEXT("Start"));
 		Round(FName(bHave && S.has_engine ? TEXT("depot_open") : TEXT("off_open")), X + Rr + 2 * Step, Cy, Rr, TEXT("lines"), false, bHave && S.has_engine, TEXT("Orders"));
@@ -570,6 +578,14 @@ void FWbPanels::Depot(const FWbRect& R, float& Y)
 		const FWbRect Tr(Tx, RowY, Tw, Th);
 		// the hover is a card of pictures (BuyCard), not a line of words
 		if (Tile(Id, Tr, FName(*(TEXT("pic_") + WbPic::Vehicle(M.kind).ToString())), false, Lk.bLocked, FString(), Parts)) { HoverM = &M; HoverLk = Lk; HoverR = Tr; }
+		{
+			// what a wagon carries, as the good's picture in the tile's corner (playtest 2a, finding 5)
+			uint8 Good = 0; int32 Capacity = 0;
+			if (wbg::Core::vehicle_carries(M.kind, Good, Capacity) && Capacity > 0)
+			{
+				if (const FWbGood* Gd = Game->Chain().Good(Good)) { Pic(Gd->Picture, FWbRect(Tr.X + 6.0f, Tr.Y + 6.0f, 26.0f, 26.0f), 1.0f, true, Lk.bLocked); }
+			}
+		}
 		++i;
 	}
 	Y = RowY + Th + 4.0f;

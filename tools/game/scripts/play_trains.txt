@@ -88,6 +88,14 @@ wait 4
 expect orders 1 2
 wait 4
 jshot p304_order_deleted
+# Delete again with nothing selected: no Remove tool
+xkey Escape
+wait 2
+open train 1
+wait 4
+xkey Delete
+wait 4
+expect tool none
 # start, stop, start
 xmouse ui:train_go
 wait 3

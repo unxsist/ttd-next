@@ -1,0 +1,73 @@
+# playtest session 6 (the notes of step day-playtest): things that show in motion, on the demo railway (Explore): people
+# and carts, platforms with trains, steam through roofs and bridges, plants on track, fields at new track, zooming in
+# and out at a station and the junction (pop-in), Fast for a while.
+#   tools/game/run.sh play6 tools/game/scripts/play_motion.txt --res 3440x1440
+preset 3
+load demo.wbsave
+play
+speed 1
+waitsec 3
+# Norria's terminus from close, then out
+cam 73 51.5 -30 10
+waitsec 2
+jshot p600_terminus_10
+cam 73 51.5 -30 22
+waitsec 1
+jshot p601_terminus_22
+cam 73 51.5 -30 45
+waitsec 1
+jshot p602_terminus_45
+cam 73 51.5 -30 90
+waitsec 1
+jshot p603_terminus_90
+cam 73 51.5 -30 10
+wait 2
+jshot p604_terminus_back_10_now
+waitsec 1
+jshot p605_terminus_back_10_1s
+# the junction and the through station, close
+cam 79 53 -30 12
+waitsec 2
+jshot p606_junction_12
+cam 89.5 62 -30 12
+waitsec 2
+jshot p607_through_12
+# Lindir's streets (people, carts)
+cam 88 71 -30 12
+waitsec 2
+jshot p608_lindir_12
+waitsec 4
+jshot p609_lindir_12_later
+# the lake bridge
+titleshot -1
+wait 2
+play
+cam 61 81 -30 14
+waitsec 2
+jshot p610_loop_14
+# a branch from the through station's side over fields, and how fields, plots and plants meet the new track
+tool track
+cam 93 66 -30 20
+waitsec 1
+jshot p611_fields_before
+xdrag tile:92.5,64.5 tile:100.5,64.5 20
+wait 90
+jshot p612_fields_after_track
+tool station
+xdrag tile:101.5,64.5 tile:103.5,64.5 20
+wait 90
+jshot p613_fields_after_station
+tool none
+# Fast for a while, then look again at the terminus and the junction
+speed 4
+waitsec 30
+speed 1
+cam 73 51.5 -30 14
+waitsec 1
+jshot p614_terminus_after_fast
+cam 79 53 -30 30
+waitsec 1
+jshot p615_junction_after_fast
+expect crashes 0
+expect deadlocks 0
+quit

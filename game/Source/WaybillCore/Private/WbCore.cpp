@@ -13,6 +13,7 @@ namespace wbg
 		wb::Sim sim;
 		std::unique_ptr<Core> ghost;   // the preview's state (a copy of sim with the previewed command applied)
 		bool world_towns = true, world_rivers = true;   // world: the map maker's options for the next new_game
+		bool world_fields = true;                       // fields: with towns
 		// world-game's drawing test (debug_fake_world): per tile kind 0 none, 1 river, 2 road, 3 house
 		struct Fake { u8 kind = 0, links = 0, out = 0xFF, facing = 1, hkind = 0, variant = 0, rocks = 0; bool rapid = false; u32 town = 0; };
 		std::vector<Fake> fake;
@@ -110,6 +111,8 @@ namespace wbg
 			r.train = c.train;
 			// world
 			r.price.rocks = c.price.rocks;
+			r.price.fields = c.price.fields;
+			for (const wb::TileXY& t : c.fields_cleared) { r.fields_cleared.push_back(TileRef{ t.x, t.y }); }
 			for (const wb::TileXY& t : c.rocks_cleared) { r.rocks_cleared.push_back(TileRef{ t.x, t.y }); }
 			for (const wb::PieceAt& p : c.crossings_added) { r.crossings_added.push_back(TileRef{ p.tile.x, p.tile.y }); }
 			for (const wb::PieceAt& p : c.crossings_removed) { r.crossings_removed.push_back(TileRef{ p.tile.x, p.tile.y }); }
@@ -166,6 +169,7 @@ namespace wbg
 		wb::MapOptions mo;
 		mo.towns = impl->world_towns;
 		mo.rivers = impl->world_rivers;
+		mo.fields = impl->world_fields;
 		impl->sim.new_game(seed, w, h, mo);
 		if (impl->fake_on) { debug_fake_world(true); }
 	}
@@ -209,10 +213,11 @@ namespace wbg
 		o.road = t.kind == wb::TileKind::Road || t.road.crossing;
 		o.house = t.kind == wb::TileKind::House;
 		o.rocks = t.rocks;
+		o.field = t.field.field ? u8(u8(t.field.crop) + 1) : 0;
 		o.town = o.house ? t.house.town : o.road ? t.road.town : 0;
 		if (const Impl::Fake* f = impl->fk(x, y))
 		{
-			if (f->kind) { o.river = f->kind == 1; o.road = f->kind == 2; o.house = f->kind == 3; o.trees = 0; o.town = f->town; }
+			if (f->kind) { o.river = f->kind == 1; o.road = f->kind == 2; o.house = f->kind == 3; o.trees = 0; o.town = f->town; o.field = 0; }
 			if (f->rocks) { o.rocks = f->rocks; o.trees = 0; }
 		}
 		return o;
@@ -484,6 +489,20 @@ namespace wbg
 		const wb::present::HouseView v = wb::present::house_view(impl->sim, T(x, y));
 		if (!v.valid) { return o; }
 		o.kind = HouseKind(u8(v.kind)); o.facing = u8(v.facing); o.yaw_deg = v.yaw_deg; o.z = v.z; o.town = v.town; o.variant = v.variant; o.zone = v.zone;
+		return o;
+	}
+	void Core::set_world_fields(bool fields) { impl->world_fields = fields; }
+	bool Core::world_fields() const { return impl->sim.map_options().fields; }
+	Field Core::field(i32 x, i32 y) const
+	{
+		Field o;
+		if (!impl->sim.in_map(T(x, y))) { return o; }
+		if (const Impl::Fake* f = impl->fk(x, y)) { if (f->kind) { return o; } }
+		const wb::FieldInfo v = impl->sim.tile(T(x, y)).field;
+		if (!v.field) { return o; }
+		o.field = true; o.crop = u8(v.crop); o.rows_y = v.rows_y; o.block = v.block; o.variant = v.variant;
+		for (int e = 0; e < 4; ++e) { o.edge[e] = u8(v.edge[e]); }
+		o.edge_tree = v.edge_tree; o.stooks = v.stooks; o.haystack = v.haystack;
 		return o;
 	}
 	Rocks Core::rocks(i32 x, i32 y) const

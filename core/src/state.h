@@ -37,17 +37,26 @@ struct TileData {
   uint8_t house_info = 0;  // facing edge (bits 0-1) | zone (bits 2-3)
   uint8_t variant = 0;     // a house's or road's stable variant
   uint16_t town = 0;       // the town of a house or road tile
-  bool world_empty() const { return !river && !rocks && !road && !house && !house_info && !variant && !town; }
+  // fields (docs/rules/12-fields.md): crop + 1 (bits 0-2; 0: none) | kFieldRowsY | gate edge (bits 4-5) | kFieldGate
+  uint8_t field = 0;
+  uint16_t field_block = 0;
+  bool world_empty() const {
+    return !river && !rocks && !road && !house && !house_info && !variant && !town && !field && !field_block;
+  }
   friend bool operator==(const TileData& a, const TileData& b) {
     return a.pieces == b.pieces && a.trees == b.trees && a.tree_kind == b.tree_kind && a.structure == b.structure &&
            a.structure_id == b.structure_id && a.river == b.river && a.rocks == b.rocks && a.road == b.road &&
-           a.house == b.house && a.house_info == b.house_info && a.variant == b.variant && a.town == b.town;
+           a.house == b.house && a.house_info == b.house_info && a.variant == b.variant && a.town == b.town &&
+           a.field == b.field && a.field_block == b.field_block;
   }
 };
 constexpr uint8_t kRiverBit = 0x80;
 constexpr uint8_t kRiverMouth = 0x40;
 constexpr uint8_t kRoadLane = 0x10;
 constexpr uint8_t kRoadSides = 0x0f;
+constexpr uint8_t kFieldCrop = 0x07;
+constexpr uint8_t kFieldRowsY = 0x08;
+constexpr uint8_t kFieldGate = 0x40;
 inline Edge river_out(uint8_t r) { return Edge(r & 3); }
 inline uint8_t river_in(uint8_t r) { return uint8_t((r >> 2) & 15); }
 
@@ -227,6 +236,13 @@ void make_map(State& s, uint64_t seed, int w, int h);
 // touch s.rng, so the land and woods stay as make_map left them except along a river and on a town's ground.
 void make_rivers_and_rocks(State& s);
 void make_towns(State& s);
+// fields (fields.cpp, docs/rules/12-fields.md): the very last pass, its own generator; only with towns and fields on.
+void make_fields(State& s);
+// Clear a field from tile t (built on, or its land moved): fee and outcome; nd is the tile's new data.
+constexpr int64_t kPriceField = 20;
+void clear_field(const State& s, TileXY t, TileData& nd, Outcome& o);
+// What the game draws on a field tile: crop, rows, edges, stooks (present_world.cpp's rules, here for TileInfo).
+FieldInfo field_info_of(const State& s, TileXY t);
 // world rules shared by the commands (world.cpp)
 // What on this tile stops building (track, station, depot, bridge head, tunnel mouth): a river, a house, a road
 // (Reason::None if nothing). Rocks do not stop anything: they are cleared for kPriceRocks.

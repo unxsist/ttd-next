@@ -1,0 +1,22 @@
+{
+ "id": "fd_wall",
+ "glb": "tiles/fd_wall.glb",
+ "tris": 1012,
+ "bounds_m": {
+  "min": [
+   -8.0,
+   -0.31,
+   0.0
+  ],
+  "max": [
+   8.0,
+   0.31,
+   1.2368
+  ]
+ },
+ "slots": [
+  "tw_stone"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "the edge's middle on the ground, the run along +X from -8 to 8"
+}

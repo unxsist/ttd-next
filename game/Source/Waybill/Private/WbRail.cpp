@@ -410,7 +410,7 @@ void AWbRail::HideTrees(const TSet<FIntPoint>& Tiles)
 			UInstancedStaticMeshComponent* C = *It;
 			if (!IsValid(C) || C->GetWorld() != GetWorld() || C->GetOwner() == this || !C->GetStaticMesh()) { continue; }
 			const FString N = C->GetStaticMesh()->GetName();
-			if (!N.Contains(TEXT("tree")) && !N.Contains(TEXT("bush")) && !N.Contains(TEXT("rock"))) { continue; }     // rock: world-game
+			if (!N.Contains(TEXT("tree")) && !N.Contains(TEXT("bush")) && !N.Contains(TEXT("rock")) && !N.Contains(TEXT("stook")) && !N.Contains(TEXT("haystack"))) { continue; }     // rock: world-game; stook, haystack: night-fields
 			if (!C->Bounds.GetBox().Intersect(Box)) { continue; }
 			for (int32 i = 0; i < C->GetInstanceCount(); ++i)
 			{
@@ -542,5 +542,6 @@ void AWbRail::ShowPreview(const wbg::Core& Real, const wbg::Core& Ghost, const w
 	TSet<FIntPoint> Cleared;
 	for (const wbg::TileRef& T : R.trees_cleared) { Cleared.Add(FIntPoint(T.x, T.y)); }
 	for (const wbg::TileRef& T : R.rocks_cleared) { Cleared.Add(FIntPoint(T.x, T.y)); }     // world-game
+	for (const wbg::TileRef& T : R.fields_cleared) { Cleared.Add(FIntPoint(T.x, T.y)); }    // night-fields
 	HideTrees(Cleared);
 }

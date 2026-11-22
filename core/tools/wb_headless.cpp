@@ -16,9 +16,10 @@
 //   print   hash   trains   ppm file   save file   load file
 //   sites   (places where a bridge over water, a tunnel and a flat 6 x 6 block work on this map)
 // world (night of 2026-11-22):
-//   world towns|rivers 0|1   (options for the next `seed` line)    seed N [w h]   (a new map with the options)
+//   world towns|rivers|fields 0|1   (options for the next `seed` line)    seed N [w h]   (a new map with the options)
 //   towns   (lists the towns)    worldsites   (a river bridge, a road to cross, a house, a river tile, a town station)
 //   expect towns N | expect rivers N (river tiles at least N) | expect name station_id text...
+//   expect fields N (field tiles, exactly) | expect field x y crop|none | expect fieldscleared N (last command)
 //   expect crossing (the last command made a level crossing) | expect kind x y land|water|track|river|road|house|...
 // 1b:
 //   station ax ay bx by WE|SN    unstation ax ay bx by    depot x y W|E|S|N    undepot x y    rename id name...
@@ -138,6 +139,24 @@ void write_ppm(const wb::Sim& sim, const std::string& path) {
           }
           if (ti.trees && ((px * 7 + py * 3 + tx + ty) % (6 - ti.trees)) == 0) { r = 34; g = 70; b = 30; }
           if (ti.rocks && ((px * 5 + py * 11 + tx * 3 + ty) % (7 - ti.rocks)) == 0) { r = 150; g = 146; b = 138; }
+          if (ti.field.field) {  // fields: the crop's colour, rows along the block's axis, the boundaries
+            static const int kc[6][3] = {{214, 178, 82}, {222, 204, 140}, {92, 140, 60}, {128, 92, 64}, {176, 180, 104}, {104, 160, 72}};
+            const int* c = kc[int(ti.field.crop)];
+            const int row = ti.field.rows_y ? px : py;
+            const int dk = (row & 1) && ti.field.crop != wb::FieldCrop::Pasture ? 14 : 0;
+            r = c[0] - dk; g = c[1] - dk; b = c[2] - dk;
+            const int ex[4] = {px == 0, px == S - 1, py == 0, py == S - 1};
+            for (int e = 0; e < 4; ++e) {
+              if (!ex[e]) continue;
+              switch (ti.field.edge[e]) {
+                case wb::FieldEdge::Hedge: r = 40; g = 82; b = 36; break;
+                case wb::FieldEdge::Fence: r = 120; g = 96; b = 70; break;
+                case wb::FieldEdge::Wall: r = 160; g = 156; b = 146; break;
+                case wb::FieldEdge::Gate: r = 240; g = 240; b = 230; break;
+                default: break;
+              }
+            }
+          }
           if (ti.kind == wb::TileKind::River) {
             // the water strip: the middle half of the tile, joined through the linked edges
             const wb::present::RiverView rv = wb::present::river_view(sim, {tx, ty});
@@ -342,6 +361,7 @@ void print_outcome(const char* what, const wb::Outcome& o) {
   if (!o.crossings_added.empty()) std::printf(" +%zu level crossing", o.crossings_added.size());
   if (!o.crossings_removed.empty()) std::printf(" -%zu level crossing", o.crossings_removed.size());
   if (!o.rocks_cleared.empty()) std::printf(" %zu tiles of rocks", o.rocks_cleared.size());
+  if (!o.fields_cleared.empty()) std::printf(" %zu tiles of field", o.fields_cleared.size());
   if (!o.tiles_refused.empty()) std::printf(" %zu tiles refused, first (%d,%d)", o.tiles_refused.size(), o.tiles_refused[0].x, o.tiles_refused[0].y);
   std::printf("\n");
 }
@@ -349,7 +369,7 @@ void print_outcome(const char* what, const wb::Outcome& o) {
 }  // namespace
 
 void describe_map(const wb::Sim& sim, unsigned long long seed, long long make_ms) {
-  int water = 0, trees = 0, top = 0, river = 0, rocks = 0, roads = 0, houses = 0, springs = 0, rapids = 0;
+  int water = 0, trees = 0, top = 0, river = 0, rocks = 0, roads = 0, houses = 0, springs = 0, rapids = 0, fields = 0;
   for (int y = 0; y < sim.height(); ++y)
     for (int x = 0; x < sim.width(); ++x) {
       const wb::TileInfo ti = sim.tile({x, y});
@@ -362,6 +382,7 @@ void describe_map(const wb::Sim& sim, unsigned long long seed, long long make_ms
       rocks += ti.rocks > 0;
       roads += ti.road.sides != 0;
       houses += ti.house.house;
+      fields += ti.field.field;
     }
   std::printf("map seed %llu %dx%d: water %d%%, tiles with trees %d%%, highest level %d, hash %016llx\n", seed,
               sim.width(), sim.height(), water * 100 / (sim.width() * sim.height()),
@@ -371,6 +392,7 @@ void describe_map(const wb::Sim& sim, unsigned long long seed, long long make_ms
     std::printf("world: %d rivers (%d river tiles, %d rapids), %d rock tiles, %zu towns, %d road tiles, %d houses; "
                 "made in %lld ms\n",
                 springs, river, rapids, rocks, sim.towns().size(), roads, houses, make_ms);
+  if (o.fields) std::printf("fields: %d field tiles\n", fields);
 }
 
 int main(int argc, char** argv) {
@@ -593,6 +615,23 @@ int main(int argc, char** argv) {
         else if (what == "stations") good = int(sim.stations().size()) == std::atoi(arg.c_str());
         else if (what == "towns") good = int(sim.towns().size()) == std::atoi(arg.c_str());
         else if (what == "crossing") good = last.ok && !last.crossings_added.empty();
+        else if (what == "fields") {
+          int n = 0;
+          for (int y = 0; y < sim.height(); ++y)
+            for (int x = 0; x < sim.width(); ++x) n += sim.tile({x, y}).field.field;
+          good = n == std::atoi(arg.c_str());
+          if (!good) std::printf("  (%d field tiles)\n", n);
+        } else if (what == "field") {
+          int fx = std::atoi(arg.c_str()), fy = 0;
+          std::string crop;
+          ss >> fy >> crop;
+          const wb::FieldInfo fi = sim.tile({fx, fy}).field;
+          good = crop == (fi.field ? wb::field_crop_key(fi.crop) : "none");
+          if (!good) std::printf("  (field %s)\n", fi.field ? wb::field_crop_key(fi.crop) : "none");
+        } else if (what == "fieldscleared") {
+          good = int(last.fields_cleared.size()) == std::atoi(arg.c_str());
+          if (!good) std::printf("  (%zu fields cleared)\n", last.fields_cleared.size());
+        }
         else if (what == "rivers") {
           int n = 0;
           for (int y = 0; y < sim.height(); ++y)
@@ -659,7 +698,8 @@ int main(int argc, char** argv) {
         ss >> what >> v;
         if (what == "towns") opts.towns = v != 0;
         else if (what == "rivers") opts.rivers = v != 0;
-        else { std::printf("line %d: world towns|rivers 0|1\n", lineno); ++failed; }
+        else if (what == "fields") opts.fields = v != 0;
+        else { std::printf("line %d: world towns|rivers|fields 0|1\n", lineno); ++failed; }
       } else if (op == "seed") {
         unsigned long long sd = 1;
         int nw = 0, nh = 0;

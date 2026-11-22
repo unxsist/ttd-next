@@ -1,0 +1,24 @@
+{
+ "id": "fd_hedge",
+ "glb": "tiles/fd_hedge.glb",
+ "tris": 2496,
+ "bounds_m": {
+  "min": [
+   -8.6916,
+   -0.9739,
+   -0.3031
+  ],
+  "max": [
+   8.6434,
+   0.8924,
+   2.2088
+  ]
+ },
+ "slots": [
+  "fd_hedge_dark",
+  "fd_hedge",
+  "tw_flower_w"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "the edge's middle on the ground, the run along +X from -8 to 8"
+}

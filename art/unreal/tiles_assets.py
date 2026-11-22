@@ -161,6 +161,60 @@ MP = unreal.MaterialProperty
 SS = unreal.MaterialSamplerType
 
 
+# Farm fields (night-fields, docs/rules/12-fields.md, game/Source/Waybill/Private/WbFields.cpp). Kept in this one block
+# (build_field_art is called once from main). The field kit (fd_hedge, fd_fence, fd_wall, fd_gate, fd_stook,
+# fd_haystack, fd_hedge_tree from art/blender/tiles/fields.py) under /Game/Tiles/Fields; the crop master M_TileField
+# with MI_Field_<Crop>: the game draws each field tile as two triangles on the land, UV0 the position in texture
+# repeats turned so the texture's V runs along the block's rows, UV1.x the block's brightness (1: as painted), UV1.y
+# the block's number. The crop texture at two scales hides its repeat; a slow large-scale tone; the wind's
+# gusts pass over the standing crops as a soft sheen (MPC_Wind, read only).
+GROUPS[:0] = [("fd_", "Fields")]
+TEXTURED.update({"fd_hedge": ("tex_leaves", 2.0, True, 0.65), "fd_hedge_dark": ("tex_leaves", 2.0, True, 0.5)})
+FIELD_CROPS = {"Wheat": ("tex_field_wheat", 0.85), "Barley": ("tex_field_barley", 0.8), "Green": ("tex_field_green", 0.15),
+               "Ploughed": ("tex_field_ploughed", 0.0), "Hay": ("tex_field_hay", 0.3), "Pasture": ("tex_field_pasture", 0.35)}
+
+
+def build_field_master(mpc):
+    g = Graph(MATS, "M_TileField")
+    m = g.mat
+    wp = g.node(unreal.MaterialExpressionWorldPosition)
+    uv = g.node(unreal.MaterialExpressionTextureCoordinate)
+    uv1 = g.node(unreal.MaterialExpressionTextureCoordinate, coordinate_index=1)
+    white = unreal.load_asset("/Engine/EngineResources/WhiteSquareTexture")
+    ins = [("P", wp), ("UV", uv), ("B", uv1), ("Tex", g.tex_object("Tex", white)), ("Tm", g.node(unreal.MaterialExpressionTime)),
+           ("W", g.mpc(mpc, "Wind")), ("WW", g.mpc(mpc, "WindWave"))]
+    for name, val in (("Sheen", 0.5), ("Tone", 0.10), ("ToneMetres", 70.0), ("Detail", 1.0), ("Sat", 0.8)):
+        ins.append((name, g.scalar(name, val)))
+    ins.append(("Tint", g.vector("Tint", (1.0, 1.0, 1.0))))
+    code = (WIND_HEAD.replace("WbWindFn", "WbFieldFn") +
+            " float2 a = UV; float2 b = UV * 0.37 + float2(0.21, 0.63);"
+            " float3 t1 = Texture2DSample(Tex, TexSampler, a).rgb; float3 t2 = Texture2DSample(Tex, TexSampler, b).rgb;"
+            " float3 t = lerp(t1, 0.6 * t1 + 0.4 * t2, 0.5);"
+            " float3 mean = 0.5 * (t1 + t2);"
+            " t = lerp(mean, t, Detail);"
+            " float2 m = P.xy / 100.0;"
+            " float tone = F.n(m / ToneMetres + 3.7) * 0.6 + F.n(m / (ToneMetres * 0.31) + 9.1) * 0.4;"
+            " float bright = (B.x > 0.0 ? B.x : 1.0) * (1.0 + Tone * (tone - 0.5) * 2.0);"
+            " t = lerp(dot(t, float3(0.2126, 0.7152, 0.0722)).xxx, t, Sat);"
+            " return t * Tint.rgb * bright * (1.0 + Sheen * 0.35 * (g - 0.35));")
+    base = g.custom(code, ins, description="Field")
+    MEL.connect_material_property(base, "", MP.MP_BASE_COLOR)
+    MEL.connect_material_property(g.scalar("Roughness", 0.92), "", MP.MP_ROUGHNESS)
+    MEL.connect_material_property(g.scalar("Specular", 0.3), "", MP.MP_SPECULAR)
+    MEL.recompile_material(m)
+    EAL.save_loaded_asset(m)
+
+
+def build_field_art(mpc):
+    build_field_master(mpc)
+    log("built M_TileField")
+    parent = load(f"{MATS}/M_TileField")
+    for crop, (tex, sheen) in FIELD_CROPS.items():
+        t = load(f"{TEXS}/T_{tex}")
+        log(f"MI_Field_{crop}: {t.get_path_name() if t else 'MISSING T_' + tex}")
+        set_params(instance(f"MI_Field_{crop}", parent), {"Sheen": sheen}, {}, {"Tex": t} if t else {})
+
+
 def group_of(asset_id):
     for prefix, g in GROUPS:
         if asset_id.startswith(prefix):
@@ -839,6 +893,7 @@ def main(args):
         build_steam_master()
         log("built M_TileSteam")
     build_world_art(st, want("road"))     # world scenery: the road master and its two instances
+    build_field_art(mpc)                  # night-fields: the crop master and its six instances
     instance("MI_Water", load(f"{MATS}/M_TileWater"))
     wall = instance("MI_StoneWall", load(f"{MATS}/M_TileAsset"))
     set_params(wall, {"Roughness": 0.9, "TexMetres": 4.0, "TexAmount": 1.0}, {"Tint": (0.47, 0.42, 0.34), "TexInvMean": tuple(1.0 / c for c in st["tex_stone"])},

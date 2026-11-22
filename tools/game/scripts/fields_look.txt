@@ -1,0 +1,63 @@
+# night-fields: the farm fields from the game camera on seed 1 (towns, rivers and fields on): the hamlet Merrstad
+# (35,80), the villages Barrek (80,94) and Kellholm (112,86), the town Feldark at 12, 40 tiles and the whole map; a
+# track drawn across the wheat east of Merrstad (preview, then built); then the frame rate at the hamlet at 40 tiles
+# with fields and on the same map without them.
+#   tools/game/run.sh fields-look tools/game/scripts/fields_look.txt --res 3440x1440 [--packaged]
+world towns 1
+world rivers 1
+world fields 1
+seed 1
+play
+speed 1
+hud off
+cam 37 80 -40 12
+wait 40
+jshot fields_hamlet_12
+cam 37 80 -40 40
+wait 30
+jshot fields_hamlet_40
+cam 80 92 -40 12
+wait 30
+jshot fields_village_12
+cam 80 92 -40 40
+wait 30
+jshot fields_village_40
+cam 110 84 -40 40
+wait 30
+jshot fields_village2_40
+cam 21 46 -40 40
+wait 30
+jshot fields_town_40
+cam 64 64 -45 128
+wait 30
+jshot fields_whole
+# a track across the wheat east of Merrstad
+tool track
+cam 42 79.5 -40 16
+wait 10
+xmouse tile:38.5,79.5
+xpress
+xmouse tile:42.5,79.5
+wait 3
+xmouse tile:47.5,79.5
+wait 6
+jshot fields_track_preview
+xrelease
+wait 40
+jshot fields_track_built
+tool none
+fps free
+cam 37 80 -40 40
+waitsec 6
+perf fields_on 8
+world fields 0
+seed 1
+play
+speed 1
+hud off
+fps free
+cam 37 80 -40 40
+waitsec 8
+perf fields_off 8
+jshot fields_off_hamlet_40
+quit

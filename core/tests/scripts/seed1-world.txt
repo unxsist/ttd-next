@@ -59,3 +59,23 @@ undo
 undo
 undo
 expect hash 3911a8d6315a2718
+# fields (docs/rules/12-fields.md): the last pass; towns, rivers and the places above stay where they are
+world fields 1
+seed 1
+expect towns 5
+expect kind 18 41 house
+expect kind 64 73 river
+expect kind 21 38 road
+expect hash 4c6337b4c871eafd
+expect fields 1019
+# the game's smoke_world places work as before (a field under a site is cleared by what is built)
+track 18 41 WE 18 41
+expect refused house_here
+track 21 38 WE 21 38
+expect crossing
+station 26 51 29 51 WE
+expect ok
+expect name 1 Feldark
+undo
+undo
+expect hash 4c6337b4c871eafd

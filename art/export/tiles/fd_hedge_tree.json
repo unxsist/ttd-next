@@ -1,0 +1,23 @@
+{
+ "id": "fd_hedge_tree",
+ "glb": "tiles/fd_hedge_tree.glb",
+ "tris": 872,
+ "bounds_m": {
+  "min": [
+   -3.4058,
+   -3.2638,
+   0.0
+  ],
+  "max": [
+   3.7153,
+   3.885,
+   8.808
+  ]
+ },
+ "slots": [
+  "tw_bark",
+  "tw_leaf"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "its base on the ground"
+}

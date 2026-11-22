@@ -1,0 +1,15 @@
+# 2a: the first view after a new map on a world with camps (the camp nearest the largest town in view, its chip at
+# the first view's zoom). Frames only.
+#   tools/game/run.sh firstview tools/game/scripts/chain_firstview.txt --res 3440x1440
+world camps 1
+seed 1
+play
+speed 1
+firstview
+waitsec 5
+jshot n2_chain_first_view
+seed 3
+firstview
+waitsec 5
+jshot n2_chain_first_view_seed3
+quit

@@ -116,8 +116,8 @@ float FWbPanels::Chip(float X, float Y, float Ht, FName Picture, const FString& 
 
 void FWbPanels::Fact(const FWbRect& R, FName Icon, const FString& Num, const FString& Tip)
 {
-	D.Fill(R, D.L.Well, 5.0f);
-	D.Stroke(R, D.L.Edge, 5.0f);
+	D.Fill(R, D.L.Well, D.L.RadiusWell);
+	D.Stroke(R, D.L.Edge, D.L.RadiusWell);
 	const FWbFont Ft = D.L.Number(16.5f);
 	const float Is = 19.0f, Tw = D.TextW(Num, Ft), X = R.X + (R.W - Is - 7.0f - Tw) * 0.5f;
 	D.Icon(Icon, X, R.Y + (R.H - Is) * 0.5f, Is, D.L.Ink2);
@@ -164,8 +164,8 @@ void FWbPanels::Progress(const FWbRect& R, float T)
 bool FWbPanels::Row(FName Id, const FWbRect& R, bool bSel, const FString& TipName)
 {
 	const EWbLook S = H.Hit(Id, R, bSel, false);
-	if (bSel) { D.Fill(R, D.L.AccentWash, 5.0f); }
-	else if (S == EWbLook::Hover || S == EWbLook::Pressed) { D.Fill(R, S == EWbLook::Pressed ? RowPress() : RowHover(), 5.0f); }
+	if (bSel) { D.Fill(R, D.L.AccentWash, D.L.RadiusWell); }
+	else if (S == EWbLook::Hover || S == EWbLook::Pressed) { D.Fill(R, S == EWbLook::Pressed ? RowPress() : RowHover(), D.L.RadiusWell); }
 	H.Tip(Id, R, TipName, FString());
 	return S == EWbLook::Hover || S == EWbLook::Pressed;
 }
@@ -387,8 +387,8 @@ void FWbPanels::Train(const FWbRect& R, float& Y)
 	{
 		const float Rh = 40.0f;
 		const FWbRect Box(X, Y, Wd, Rh * O.size() + 4.0f);
-		D.Fill(Box, D.L.Well, 6.0f);
-		D.Stroke(Box, D.L.Edge, 6.0f);
+		D.Fill(Box, D.L.Well, D.L.Radius);
+		D.Stroke(Box, D.L.Edge, D.L.Radius);
 		Y += 2.0f;
 		for (int32 i = 0; i < int32(O.size()); ++i)
 		{
@@ -482,8 +482,8 @@ void FWbPanels::Depot(const FWbRect& R, float& Y)
 	{
 		const float Rh = 36.0f;
 		const FWbRect Box(X, Y, Wd, Rh * In.size() + 4.0f);
-		D.Fill(Box, D.L.Well, 6.0f);
-		D.Stroke(Box, D.L.Edge, 6.0f);
+		D.Fill(Box, D.L.Well, D.L.Radius);
+		D.Stroke(Box, D.L.Edge, D.L.Radius);
 		Y += 2.0f;
 		for (uint32 Id : In)
 		{
@@ -500,12 +500,6 @@ void FWbPanels::Depot(const FWbRect& R, float& Y)
 			Y += Rh;
 		}
 		Y += 2.0f + 8.0f;
-	}
-	else
-	{
-		// empty: a faint engine picture where the trains will stand
-		Pic(TEXT("side_veh_tank_engine"), FWbRect(X, Y, Wd, 30.0f), 0.25f, false, true);
-		Y += 30.0f + 8.0f;
 	}
 	// the round buttons: buy (opens the tray), start, the train's panel, sell, sell the last wagon, clone
 	{
@@ -616,8 +610,8 @@ void FWbPanels::Station(const FWbRect& R, float& Y)
 			if (!All.IsValidIndex(L)) { continue; }
 			const FWbSite& S = All[L];
 			const FWbRect Tr(Cx, Y, 64.0f, 36.0f);
-			D.Fill(Tr, D.L.Well, 5.0f);
-			D.Stroke(Tr, D.L.Edge, 5.0f);
+			D.Fill(Tr, D.L.Well, D.L.RadiusWell);
+			D.Stroke(Tr, D.L.Edge, D.L.RadiusWell);
 			Pic(S.Picture, FWbRect(Tr.X + 4.0f, Tr.Y + Tr.H * 0.5f - 28.0f, Tr.W - 8.0f, 56.0f));
 			Hint(Tr, FName(*FString::Printf(TEXT("st_site_%d"), L)), S.Name);
 			Cx += 70.0f;

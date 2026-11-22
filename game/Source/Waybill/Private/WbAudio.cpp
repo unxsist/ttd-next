@@ -250,9 +250,9 @@ void UWbAudio::Build(uint8 Event, const FVector& At)
 	default: return;
 	}
 	double& Last = A->LastPlayed.FindOrAdd(Name, -10.0);
-	const double Now = FPlatformTime::Seconds();
-	if (Now - Last < Gap) { return; }
-	Last = Now;
+	const double Wall = FPlatformTime::Seconds();
+	if (Wall - Last < Gap) { return; }
+	Last = Wall;
 	// Further out the taps are softer (they never vanish: the player made them).
 	const float Zoom = A->Game->GetRig() ? float(A->Game->GetRig()->TilesAcross()) : 40.0f;
 	Vol *= FMath::GetMappedRangeValueClamped(FVector2f(20.0f, 120.0f), FVector2f(1.0f, 0.6f), Zoom) * A->Rng.FRandRange(0.8f, 1.0f);

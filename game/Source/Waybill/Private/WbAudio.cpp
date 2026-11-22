@@ -168,7 +168,7 @@ void UWbAudio::Deinitialize()
 void UWbAudio::ApplyVolume()
 {
 	if (!bOn || !bHaveDevice) { return; }
-	float Player = 0.8f;
+	float Player = 1.0f;
 	bool bMuted = false;
 	if (UWbGame* G = Game.Get()) { Player = G->Settings().VolumePct / 100.0f; bMuted = G->Settings().bMuted; }
 	// A setting's 0..1 is squared: half way is about -12 dB, as the ear hears it.
@@ -324,7 +324,7 @@ bool UWbAudio::OnAction(UWbGame* G, FName Id)
 	if (A && !S.StartsWith(TEXT("buy_")) && !S.StartsWith(TEXT("depot_sell")) && !S.EndsWith(TEXT("_go")) && !S.EndsWith(TEXT("_clone"))
 		&& S != TEXT("undo") && S != TEXT("redo"))
 	{
-		A->Play(TEXT("uigen/click_02"), 1.0f, A->Rng.FRandRange(0.97f, 1.03f), nullptr, TEXT("ui"));
+		A->Play(TEXT("uigen/click_02"), FWbTune::Get().F(TEXT("audio.click"), 0.6f), A->Rng.FRandRange(0.97f, 1.03f), nullptr, TEXT("ui"));
 	}
 	return false;
 }

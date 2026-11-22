@@ -9,9 +9,25 @@
 #include "Ui/WbUiCore.h"
 #include "Ui/WbUiGlyphs.h"
 #include "WbCore.h"
+#include "UObject/StrongObjectPtr.h"
 
 class UWbGame;
 class FSlateWindowElementList;
+class UTexture2D;
+
+/** 1c: a calm card at the bottom left (the notes of step 1c-signals section 4): a hint when trains block each other, a
+ *  news line (a crash). Never a pop-up that stops play: it sits there until it is no longer true or is closed. */
+struct FWbCard
+{
+	FString Key;                 // stable while the same thing is meant ("hint_3", "crash_12")
+	FName Icon;
+	FString Title, Text;         // English (translated whole at the draw layer)
+	bool bWarn = false;
+	bool bHasWorld = false;      // a place in the world: "Show" goes there, a marker stands there
+	FVector World = FVector::ZeroVector;
+	TArray<TPair<FName, FString>> Buttons;     // action id, label
+	double Born = 0.0;
+};
 
 class WAYBILL_API FWbHud
 {
@@ -46,12 +62,24 @@ public:
 	void Wheel(float Delta);
 	void AddFloat(const FString& Text, const FVector& World) { Floats.Add({ Text, World, 0.0f }); if (Floats.Num() > 12) { Floats.RemoveAt(0); } }
 
+	// ---- 1c: the handbook (F1) and the cards (Ui/WbHandbook.cpp) ----
+	bool IsBookOpen() const { return bBook; }
+	/** Opens the handbook at a page id ("" the contents). */
+	void OpenBook(const FString& Page);
+	void CloseBook() { bBook = false; }
+	/** A handbook control: handbook (F1, toggles), hb_close, hb_contents, hb_prev, hb_next, hb_page_<id>. */
+	void BookAction(const FString& Id);
+	FString BookPageId() const { return Pages.IsValidIndex(BookAt) ? Pages[BookAt].Id : FString(); }
+	/** The cards shown at the bottom left; the game fills them every frame (newest first). */
+	TArray<FWbCard> Cards;
+
 private:
 	struct FCtl { FName Id; FWbRect R; };
 	struct FTip { FString Title, Key, Text; };
 	bool Button(FName Id, const FWbRect& R, FName Icon, const FString& Label, bool bOn, bool bEnabled, const FTip& Tip, bool bLabelBelow);
 	void Bar();
 	void Strip();
+	void SignalStrip(float Top);     // 1c
 	void Pointer();
 	void HintLine();
 	void Title();      // first-view: the title screen and the loading screen (Ui/WbTitle.cpp)
@@ -106,5 +134,20 @@ private:
 	void FloatTexts(float Dt);
 	FString ToastText;
 	float ToastLeft = 0.0f;
+	// 1c
+	void Handbook();
+	void CardsDraw();
+	void CardMarkers();
+	void SignalTags();      // the helper's reasons at its ghost signals, the suggestion's area
+	void LoadBook();
+	/** A paragraph translated whole, then wrapped to Wd; returns the y under it. */
+	float Para(float X, float Y, float Wd, const FString& English, const FWbFont& Ft, const FWbCol& C, float LineH);
+	struct FBookPage { FString Id, Title, Pic, Section; TArray<FString> Paras; };
+	TArray<FBookPage> Pages;
+	bool bBookLoaded = false;
+	bool bBook = false;
+	int32 BookAt = -1;          // -1 the contents
+	float BookTop = 0.0f;
+	TMap<FString, TStrongObjectPtr<UTexture2D>> BookPics;
 	float BarBottom = 0.0f;
 };

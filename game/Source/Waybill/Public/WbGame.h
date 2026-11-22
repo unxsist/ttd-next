@@ -23,6 +23,7 @@ class AWbSky;
 class AWbBuildFx;
 class AWbWorld;
 class AWbWarmup;     // first-view
+class AWbSignals;     // 1c
 class IInputProcessor;
 class SWidget;
 class FSlateWindowElementList;
@@ -55,6 +56,8 @@ public:
 	const wbg::Core& Core() const { return *CoreSim; }
 	/** A new map from a seed (128 x 128 in 1a). The view is rebuilt, the camera goes to the middle. */
 	void NewMap(uint64 Seed);
+	/** 1c (scripts): a saved game from a file (a bare name is looked for in Content/Data); false when refused. */
+	bool LoadGame(const FString& File);
 	uint64 GetSeed() const { return Seed; }
 	/** Sends a command: runs it in the core, redraws what changed. Returns the outcome. */
 	wbg::Result Exec(const wbg::Cmd& Cmd);
@@ -81,6 +84,7 @@ public:
 	/** world-game: rivers, rocks, roads, houses and town names (WbWorld.h). */
 	AWbWorld* GetScenery() const { return Scenery; }
 	AWbWarmup* GetWarmup() const { return Warmup; }     // first-view: loading screen, warm-up, first view (WbWarmup.h)
+	AWbSignals* GetSignals() const { return Signals; }     // 1c: signals, reserved paths, wrecks, cards (WbSignals.h)
 	FWbTools& Tools() { return *ToolsPtr; }
 	FWbHud& Hud() { return *HudPtr; }
 	FWbAssets& Assets() { return *AssetsPtr; }
@@ -169,6 +173,7 @@ private:
 	UPROPERTY(Transient) TObjectPtr<AWbBuildFx> Fx;
 	UPROPERTY(Transient) TObjectPtr<AWbWorld> Scenery;     // world-game
 	UPROPERTY(Transient) TObjectPtr<AWbWarmup> Warmup;     // first-view
+	UPROPERTY(Transient) TObjectPtr<AWbSignals> Signals;     // 1c
 	/** Where each undo step's build began (the build animation's ripple runs back from there on undo). */
 	TArray<FVector2D> UndoOrigins, RedoOrigins;
 

@@ -8,6 +8,7 @@
 #include "WbLand.h"
 #include "WbWorld.h"     // world-game: rivers, rocks, roads, houses, town names
 #include "WbWarmup.h"    // first-view: loading screen, warm-up, first view
+#include "WbSignals.h"    // 1c
 #include "WbRail.h"
 #include "WbScript.h"
 #include "WbSky.h"
@@ -27,6 +28,7 @@
 #include "Misc/App.h"
 #include "Misc/CommandLine.h"
 #include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
 #include "UnrealClient.h"
 #include "Widgets/SLeafWidget.h"
 
@@ -178,6 +180,8 @@ void UWbGame::OnWorldBeginPlay(UWorld& InWorld)
 	Fx = InWorld.SpawnActor<AWbBuildFx>(P);
 	Fx->Init(this);
 	Rig = InWorld.SpawnActor<AWbCameraRig>(P);
+	Signals = InWorld.SpawnActor<AWbSignals>(P);     // 1c
+	Signals->Init(this);
 	Warmup = InWorld.SpawnActor<AWbWarmup>(P);     // first-view
 	Warmup->Init(this);
 	if (APlayerController* PC = InWorld.GetFirstPlayerController())
@@ -212,6 +216,7 @@ void UWbGame::OnWorldBeginPlay(UWorld& InWorld)
 		Rail->RebuildAll();
 		Scenery->RebuildAll();     // world-game
 		Fx->Reset();
+		Signals->Reset();     // 1c
 		Rig->SetMap(CoreSim->width(), CoreSim->height());
 		Rig->Place(FVector2D(CoreSim->width() * 0.5, CoreSim->height() * 0.5), -45.0, 40.0);
 		SeenRevision = CoreSim->revision();
@@ -268,6 +273,7 @@ void UWbGame::NewMap(uint64 InSeed)
 	CoreSim->set_adjust_land(Set.bAdjustLand);     // land adjusts
 	const double T1 = FPlatformTime::Seconds();
 	Fx->Reset();
+	if (Signals) { Signals->Reset(); }     // 1c
 	Land->RebuildAll();
 	Rail->RebuildAll();
 	Scenery->RebuildAll();     // world-game
@@ -308,6 +314,29 @@ void UWbGame::NewMap(uint64 InSeed)
 	UE_LOG(LogWb, Display, TEXT("LogWb: new map, seed %llu: made in %.0f ms, drawn in %.0f ms"), (unsigned long long)Seed, (T1 - T0) * 1000.0, (FPlatformTime::Seconds() - T1) * 1000.0);
 }
 
+bool UWbGame::LoadGame(const FString& File)
+{
+	const FString Path = FPaths::IsRelative(File) && !File.Contains(TEXT("/")) && !File.Contains(TEXT("\\")) ? Wb::DataDir() / File : File;
+	TArray<uint8> Bytes;
+	if (!FFileHelper::LoadFileToArray(Bytes, *Path)) { UE_LOG(LogWb, Warning, TEXT("LogWb: load %s: no such file"), *Path); return false; }
+	std::vector<uint8> V(Bytes.GetData(), Bytes.GetData() + Bytes.Num());
+	if (!CoreSim->load(V)) { UE_LOG(LogWb, Warning, TEXT("LogWb: load %s: refused"), *Path); return false; }
+	Seed = 0;
+	Fx->Reset();
+	if (Signals) { Signals->Reset(); }
+	Land->RebuildAll();
+	Rail->RebuildAll();
+	Scenery->RebuildAll();
+	UndoOrigins.Reset();
+	RedoOrigins.Reset();
+	Rig->SetMap(CoreSim->width(), CoreSim->height());
+	SeenRevision = CoreSim->revision();
+	ToolsPtr->Invalidate();
+	TickDebt = 0.0;
+	UE_LOG(LogWb, Display, TEXT("LogWb: loaded %s"), *Path);
+	return true;
+}
+
 namespace
 {
 	/** Building commands are undo steps; vehicles, orders and settings are not (docs/steps/1b section 6). */
@@ -318,6 +347,7 @@ namespace
 		case wbg::CmdKind::Raise: case wbg::CmdKind::Lower: case wbg::CmdKind::BuildTrack: case wbg::CmdKind::RemoveTrack:
 		case wbg::CmdKind::BuildBridge: case wbg::CmdKind::RemoveBridge: case wbg::CmdKind::BuildTunnel: case wbg::CmdKind::RemoveTunnel:
 		case wbg::CmdKind::PlaceTrain: case wbg::CmdKind::RemoveTrain:
+		case wbg::CmdKind::BuildSignal: case wbg::CmdKind::BuildSignals: case wbg::CmdKind::RemoveSignal: case wbg::CmdKind::RemoveSignals: case wbg::CmdKind::PlaceSuggested:     // 1c
 			return true;
 		default:
 			return false;
@@ -471,6 +501,7 @@ void UWbGame::Tick(float DeltaTime)
 	RefreshView(false);
 	Fx->TickFx(DeltaTime);
 	Trains->Draw(float(FMath::Clamp(TickDebt * 30.0, 0.0, 1.0)));
+	Signals->TickSignals(DeltaTime);     // 1c
 	// The dock's subject may be gone (a sold train, a removed station or depot): it closes.
 	if (Panel == EWbPanel::Train && !CoreSim->train(PanelId).id) { ClosePanel(); }
 	else if (Panel == EWbPanel::Depot && !CoreSim->depot_view(PanelId).id) { ClosePanel(); }
@@ -599,6 +630,7 @@ bool UWbGame::OnKey(const FKey& Key, bool bDown, bool bCtrl, bool bShift, bool b
 		else if (Screen == EWbScreen::Menu) { if (bInGame) { SetScreen(EWbScreen::None); } }
 		else if (ToolsPtr->IsDragging() || ToolsPtr->GetTool() != EWbTool::None) { ToolsPtr->Cancel(); }
 		else if (Panel != EWbPanel::None) { ClosePanel(); }
+		else if (HudPtr->IsBookOpen()) { HudPtr->CloseBook(); }     // 1c
 		else { SetScreen(EWbScreen::Menu); }
 		return true;
 	}
@@ -607,6 +639,7 @@ bool UWbGame::OnKey(const FKey& Key, bool bDown, bool bCtrl, bool bShift, bool b
 	if (bCtrl && Key == EKeys::N) { Action(TEXT("newmap")); return true; }
 	if (Key == EKeys::Enter && Screen == EWbScreen::Menu) { Action(TEXT("menu_continue")); return true; }     // first-view: Enter plays
 	if (Key == EKeys::F10) { SetScreen(Screen == EWbScreen::Settings ? ScreenBack : EWbScreen::Settings); return true; }
+	if (Key == EKeys::F1 && Screen == EWbScreen::None) { Action(TEXT("handbook")); return true; }     // 1c: the handbook
 	if (Screen != EWbScreen::None) { return true; }
 	if (bCtrl || bAlt) { return false; }
 	if (Key == EKeys::T) { Action(TEXT("tool_track")); }
@@ -620,6 +653,8 @@ bool UWbGame::OnKey(const FKey& Key, bool bDown, bool bCtrl, bool bShift, bool b
 	else if (Key == EKeys::L) { Action(TEXT("trains")); }
 	else if (Key == EKeys::Insert && Panel == EWbPanel::Train) { Action(TEXT("order_add")); }
 	else if (Key == EKeys::Enter && Panel == EWbPanel::Train) { Action(TEXT("train_go")); }
+	else if (Key == EKeys::I) { Action(TEXT("tool_signal")); }     // 1c
+	else if (Key == EKeys::U) { Action(TEXT("sig_suggest")); }     // 1c
 	else if (Key == EKeys::R) { Action(TEXT("tool_raise")); }
 	else if (Key == EKeys::F) { Action(TEXT("tool_lower")); }
 	else if (Key == EKeys::V) { Action(TEXT("tool_train")); }
@@ -702,6 +737,12 @@ FString UWbGame::StationName(uint32 Id) const
 
 FString UWbGame::TrainStatusText(const wbg::TrainInfo& T) const
 {
+	// 1c: a train that waits at a signal says what it waits for ("Waiting for Train 4 to clear the junction"), a wreck "Crashed"
+	if (T.id && T.depot == 0 && !T.stopped)
+	{
+		const FString W = UTF8_TO_TCHAR(CoreSim->wait_text(T.id).c_str());
+		if (!W.IsEmpty()) { return W; }
+	}
 	switch (T.status)
 	{
 	case wbg::TrainStatus::Heading: return FString::Printf(TEXT("Heading for %s"), *StationName(T.status_station));
@@ -753,7 +794,9 @@ void UWbGame::Action(FName Id)
 	const FString S = Id.ToString();
 	FWbTools& T = *ToolsPtr;
 	auto Pick = [&](EWbTool Tool) { T.SetTool(T.GetTool() == Tool && !T.IsRemove() ? EWbTool::None : Tool); };
-	if (S == TEXT("group_rail")) { T.SetTool(FWbTools::GroupOf(T.GetTool()) == 0 && T.GetTool() != EWbTool::None ? EWbTool::None : EWbTool::Track); }
+	if (S.StartsWith(TEXT("handbook")) || S.StartsWith(TEXT("hb_"))) { HudPtr->BookAction(S); return; }     // 1c: the handbook
+	if (S.StartsWith(TEXT("card_")) || S.StartsWith(TEXT("sig_"))) { if (Signals && Signals->Action(S)) { return; } }     // 1c: signal tool, cards
+		if (S == TEXT("group_rail")) { T.SetTool(FWbTools::GroupOf(T.GetTool()) == 0 && T.GetTool() != EWbTool::None ? EWbTool::None : EWbTool::Track); }
 	else if (S == TEXT("group_land")) { T.SetTool(FWbTools::GroupOf(T.GetTool()) == 1 ? EWbTool::None : EWbTool::Raise); }
 	else if (S == TEXT("group_train")) { T.SetTool(T.GetTool() == EWbTool::Train ? EWbTool::None : EWbTool::Train); }
 	else if (S == TEXT("tool_track")) { if (T.IsRemove()) { T.SetRemove(false); } Pick(EWbTool::Track); }
@@ -765,6 +808,7 @@ void UWbGame::Action(FName Id)
 	else if (S == TEXT("tool_train")) { if (T.IsRemove() && T.GetTool() == EWbTool::Train) { T.SetRemove(false); } else { Pick(EWbTool::Train); } }
 	else if (S == TEXT("tool_station")) { const bool bRem = T.IsRemove(); T.SetTool(T.GetTool() == EWbTool::Station && !bRem ? EWbTool::None : EWbTool::Station); T.SetRemove(bRem && T.GetTool() == EWbTool::Station); }
 	else if (S == TEXT("tool_depot")) { const bool bRem = T.IsRemove(); T.SetTool(T.GetTool() == EWbTool::Depot && !bRem ? EWbTool::None : EWbTool::Depot); T.SetRemove(bRem && T.GetTool() == EWbTool::Depot); }
+	else if (S == TEXT("tool_signal")) { const bool bRem = T.IsRemove(); T.SetTool(T.GetTool() == EWbTool::Signal && !bRem ? EWbTool::None : EWbTool::Signal); T.SetRemove(bRem && T.GetTool() == EWbTool::Signal); if (T.GetTool() == EWbTool::Signal && !bRem) { T.bSuggest = false; } }     // 1c
 	else if (S == TEXT("tool_turn")) { T.Turn(); }
 	else if (S == TEXT("trains")) { if (Panel == EWbPanel::TrainList) { ClosePanel(); } else { OpenPanel(EWbPanel::TrainList, 0); } }
 	else if (S == TEXT("dock_close")) { ClosePanel(); }

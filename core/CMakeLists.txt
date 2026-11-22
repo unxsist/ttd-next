@@ -35,3 +35,8 @@ add_test(NAME wb_tests COMMAND wb_tests)
 add_test(NAME seed1_1a COMMAND wb_headless --seed 1 --script ${CMAKE_CURRENT_SOURCE_DIR}/tests/scripts/seed1-1a.txt)
 add_test(NAME seed1_1b COMMAND wb_headless --seed 1 --script ${CMAKE_CURRENT_SOURCE_DIR}/tests/scripts/seed1-1b.txt)
 add_test(NAME seed1_world COMMAND wb_headless --seed 1 --script ${CMAKE_CURRENT_SOURCE_DIR}/tests/scripts/seed1-world.txt)
+# 1c (signals-core): signals, the drag, a crash, the helper on a passing loop, ten minutes of two trains
+add_test(NAME seed1_1c COMMAND wb_headless --seed 1 --script ${CMAKE_CURRENT_SOURCE_DIR}/tests/scripts/seed1-1c.txt)
+# the demo railway (the notes of step demo-railway): built, signalled by the helper, ten trains, one game hour with no crash,
+# no deadlock, no lost train (3 s)
+add_test(NAME demo_railway COMMAND wb_headless --script ${CMAKE_CURRENT_SOURCE_DIR}/tests/scripts/demo-railway.txt)

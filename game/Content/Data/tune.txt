@@ -386,3 +386,15 @@ tree.near_built_scale = 0.6
 warmup.on = 1
 first.title_tiles = 28
 first.ease_s = 2.2
+
+# step 1c (signals-game): the signals as drawn. Lamps keep at least lamp_px pixels on screen (up to lamp_max times
+# their size); the whole signal grows to grow_40 times its size at 40 tiles across; the arm's spring; the reserved
+# path's band; crash smoke.
+signal.lamp_px = 10
+signal.lamp_max = 10
+signal.grow_40 = 1.4
+signal.arm_spring = 140
+signal.arm_damp = 13
+signal.arm_clear_deg = 45
+signal.band_alpha = 0.42
+crash.smoke_rate = 7

@@ -1,0 +1,59 @@
+# Step 1c's frame rate (the notes of step 1c-signals section 7): twenty-one trains and about two hundred signals in view on
+# the top preset at 3440 x 1440: seven parallel lines on seed 1's plateau, a two-way block signal on every tile.
+#   tools/game/run.sh perf1c tools/game/scripts/perf_1c.txt --res 3440x1440 --packaged
+world towns 0
+world rivers 0
+seed 1
+play
+speed 0
+preset 3
+cmd track 36 28 0 63 28
+cmd track 36 29 0 63 29
+cmd track 36 30 0 63 30
+cmd track 36 31 0 63 31
+cmd track 36 32 0 63 32
+cmd track 36 33 0 63 33
+cmd track 36 34 0 63 34
+cmd signals 36 28 63 28 0 3 0 1
+cmd signals 36 29 63 29 0 3 0 1
+cmd signals 36 30 63 30 0 3 0 1
+cmd signals 36 31 63 31 0 3 0 1
+cmd signals 36 32 63 32 0 3 0 1
+cmd signals 36 33 63 33 0 3 0 1
+cmd signals 36 34 63 34 0 3 0 1
+expect signals_min 180
+cmd train 40 28 0
+cmd train 50 28 0 rev
+cmd train 60 28 0
+cmd train 40 29 0 rev
+cmd train 50 29 0
+cmd train 60 29 0 rev
+cmd train 40 30 0
+cmd train 50 30 0 rev
+cmd train 60 30 0
+cmd train 40 31 0 rev
+cmd train 50 31 0
+cmd train 60 31 0 rev
+cmd train 40 32 0
+cmd train 50 32 0 rev
+cmd train 60 32 0
+cmd train 40 33 0 rev
+cmd train 50 33 0
+cmd train 60 33 0 rev
+cmd train 40 34 0
+cmd train 50 34 0 rev
+cmd train 60 34 0
+expect trains 21
+speed 1
+cam 50 31 -30 40
+waitsec 3
+jshot p00_view
+perf top40 20
+cam 50 31 -30 24
+waitsec 2
+jshot p01_view24
+perf top24 15
+cam 50 31 -75 40
+perf top40_turned 15
+expect stand_ins_max 99
+quit

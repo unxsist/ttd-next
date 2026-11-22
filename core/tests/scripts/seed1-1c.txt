@@ -1,0 +1,78 @@
+# wb_headless --seed 1 --script core/tests/scripts/seed1-1c.txt
+# Step 1c on seed 1, at the 1b place (`line`: stations on row 20 at x 37..40 and 57..60, track 41..56, a depot at
+# 43 21 exit S): signals placed, changed, dragged, removed and undone; two trains placed nose to nose crash; the line
+# signalled by the helper with a passing loop, two trains run ten minutes without a crash; the depot rule.
+line
+station 37 20 40 20 WE
+expect ok
+track 41 20 WE 56 20
+expect ok
+station 57 20 60 20 WE
+expect ok
+# placing: plain track yes, a platform no
+signal 48 20 WE path fwd
+expect ok
+signal 38 20 WE path fwd
+expect refused signal_on_structure
+signal 48 20 WE path both
+expect refused path_signal_one_way
+signal 48 20 WE block both
+expect ok
+expect signals 1
+undo
+undo
+expect signals 0
+# the drag, and the remove drag
+signals 41 20 WE 56 20 oneway fwd 4
+expect ok
+expect signals 4
+unsignals 41 20 WE 56 20
+expect ok
+expect signals 0
+# two trains nose to nose on unsignalled track crash
+train 44 20 WE
+train 53 20 WE rev
+tick 600
+expect crashes 1
+expect wrecked 1 1
+expect wait 2 train_crashed
+crashes
+hints
+expect hints hint_crash 1
+tick 4400
+expect trains 0
+# a passing loop south of the line (x 46..52 on row 19) and the helper's signals
+track 46 20 SW 46 20
+expect ok
+track 46 19 NE 46 19
+expect ok
+track 47 19 WE 51 19
+expect ok
+track 52 19 NW 52 19
+expect ok
+track 52 20 SE 52 20
+expect ok
+suggest 49 20
+expect suggest 49 20 layout_passing_loop 6
+placesuggested 49 20
+expect ok
+expect signals 6
+suggest 38 20
+placesuggested 38 20
+expect ok
+placesuggested 58 20
+expect ok
+train 39 20 WE
+order 1 add station 2
+order 1 add station 1
+train 58 20 WE rev
+order 2 add station 1
+order 2 add station 2
+waits
+tick 18000
+status
+waits
+hints
+expect crashes 1
+expect hints hint_deadlock 0
+hash

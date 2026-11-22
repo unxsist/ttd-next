@@ -1,0 +1,23 @@
+# seed 1 sites for smoke_1c (tools/game/scripts/smoke_1c.txt), checked headless:
+# tools/buildpc/core-run.sh headless --seed 1 --size 128 --towns 0 --rivers 0 --script tools/game/scripts/layouts_1c_headless.txt
+# A single line on the flat plateau at level 2 (x 41..63, y 31), a station at each end, a passing loop in the middle
+# (y 32, x 50..54), a depot by each station.
+station 41 31 43 31 WE
+station 58 31 60 31 WE
+track 44 31 WE 57 31
+track 49 31 NW 49 31
+track 49 32 SE 49 32
+track 50 32 WE 54 32
+track 55 32 SW 55 32
+track 55 31 NE 55 31
+depot 45 30 N
+depot 56 30 N
+buy 1 tank
+buy 1 open
+buy 2 tank
+buy 2 open
+order 1 add station 1
+order 1 add station 2
+order 2 add station 2
+order 2 add station 1
+print

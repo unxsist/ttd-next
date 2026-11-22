@@ -42,6 +42,7 @@ void Sim::new_game(uint64_t seed, int w, int h, const MapOptions& options) {
 
 void Sim::step() {
   step_trains(*s_);
+  signals_tick_end(*s_);  // 1c: crashes, wrecks, the caches the views read (crash.cpp)
   ++s_->tick;
 }
 
@@ -436,6 +437,9 @@ void State::rebuild_caches() {
     if (tiles[i].structure == Structure::Station) station_tiles[tiles[i].structure_id].push_back(i);
     net_hash ^= net_contrib(i, tiles[i]);
   }
+  // 1c: signals are part of the network (one-way path signals change the ways); the block graph is rebuilt
+  for (const auto& [key, sd] : sigs) net_hash ^= sig_net_contrib(key, sd);
+  sigc.built = false;
 }
 
 void State::mark_tile(uint32_t i) {

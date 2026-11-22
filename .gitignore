@@ -35,3 +35,6 @@ content/maps/Region.wbsave
 
 # Step 1a art: imported tile assets are generated (art/unreal/tiles_assets.py), never committed
 game/Content/Tiles/
+
+# the demo railway's save (tools/game/make_demo.sh): generated, never committed
+game/Content/Data/demo.wbsave

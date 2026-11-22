@@ -173,10 +173,13 @@ void refresh_ahead(State& s, Train& tr) {
   for (; keep < tr.ahead.size(); ++keep) {
     opts.clear();
     next_segs(s, *prev, opts);
+    drop_signal_backs(s, opts);  // 1c: never into the back of a one-way path signal
     if (std::find(opts.begin(), opts.end(), tr.ahead[keep]) == opts.end()) break;
     prev = &tr.ahead[keep];
   }
   tr.ahead.resize(keep);
+  if (size_t(tr.res_at + tr.res_n) > keep) tr.res_n = std::max(0, int32_t(keep) - tr.res_at);  // 1c
+  if (tr.res_n == 0) tr.res_at = 0;
   tr.dead_end = 0;
   int64_t len = int64_t(seg_len(tr.path.back())) - tr.head_off;
   for (const Seg& g : tr.ahead) len += seg_len(g);
@@ -184,6 +187,7 @@ void refresh_ahead(State& s, Train& tr) {
     opts.clear();
     const Seg last = tr.ahead.empty() ? tr.path.back() : tr.ahead.back();
     next_segs(s, last, opts);
+    drop_signal_backs(s, opts);  // 1c
     if (opts.empty()) {
       tr.dead_end = 1;
       break;
@@ -263,6 +267,7 @@ void absorb_into_depot(State& s, Train& tr, uint32_t depot) {
   tr.depot = depot;
   tr.depot_seq = ++s.depot_seq;
   tr.lost = 0;
+  train_reversed(tr);  // 1c: no reservation inside a depot
   if (tr.send_depot == depot) {
     tr.send_depot = 0;
     tr.stopped = 1;
@@ -292,9 +297,11 @@ void depart(State& s, Train& tr) {
 }
 
 void step_one(State& s, Train& tr) {
+  if (tr.wreck) return;  // 1c: a wreck stays where it is (crash.cpp clears it away)
   if (tr.depot) {
     if (!tr.stopped && !tr.vehicles.empty() && is_engine(VehicleKind(tr.vehicles[0]))) {
-      leave_depot(s, tr);
+      if (!depot_may_leave(s, tr)) return;  // 1c: TTD's depot rule (reserve.cpp); it may have left already
+      if (tr.depot) leave_depot(s, tr);
       s.route_steps += check_route(s, tr, false);
     }
     return;
@@ -322,14 +329,22 @@ void step_one(State& s, Train& tr) {
   refresh_ahead(s, tr);
   uint32_t st = 0;
   const int64_t stop_dist = station_stop(s, tr, st);
-  int32_t lim = speed_limit(s, tr, dy, stop_dist);
+  // 1c: where the signals hold it (reserve.cpp); the nearer of that and the station stop limits the speed
+  const int64_t sig_dist = tr.stopped ? -1 : signal_gate(s, tr);
+  const bool sig_first = sig_dist >= 0 && (stop_dist < 0 || sig_dist < stop_dist);
+  int32_t lim = speed_limit(s, tr, dy, sig_first ? sig_dist : stop_dist);
   if (tr.stopped || dy.top == 0) lim = 0;
   if (tr.speed < lim) tr.speed = std::min(lim, tr.speed + dy.accel);
   else tr.speed = std::max(lim, tr.speed - kBrake);
-  if (tr.speed == 0 && !(stop_dist == 0 && !tr.stopped)) return;
+  if (tr.speed == 0 && !(stop_dist == 0 && !tr.stopped && !sig_first)) return;
   int64_t move = tr.speed;
   bool arrive = false;
-  if (stop_dist >= 0 && move >= stop_dist && !tr.stopped) {
+  bool held = false;
+  if (sig_first && move >= sig_dist) {  // 1c: never past a signal that holds it (TTD stops dead at the signal)
+    move = sig_dist;
+    tr.speed = 0;
+    held = true;
+  } else if (stop_dist >= 0 && move >= stop_dist && !tr.stopped) {
     move = stop_dist;
     arrive = true;
   }
@@ -337,6 +352,7 @@ void step_one(State& s, Train& tr) {
   tr.head_off += int32_t(move);
   while (tr.head_off >= seg_len(tr.path.back())) {
     if (arrive && tr.head_off == seg_len(tr.path.back())) break;  // stands at the platform's end
+    if (held && tr.head_off == seg_len(tr.path.back())) break;    // 1c: stands in front of the signal's piece
     if (tr.ahead.empty()) {
       tr.head_off = seg_len(tr.path.back());
       if (tr.dead_end && !arrive) {
@@ -348,6 +364,10 @@ void step_one(State& s, Train& tr) {
     tr.head_off -= seg_len(tr.path.back());
     tr.path.push_back(tr.ahead.front());
     tr.ahead.erase(tr.ahead.begin());
+    // 1c: the reservation moves along; the new seg is held at once (block signals see it this tick)
+    if (tr.res_at > 0) --tr.res_at;
+    else if (tr.res_n > 0) --tr.res_n;
+    hold_occupy(s, tr.path.back(), tr.id);
   }
   if (arrive) arrive_at_station(tr, st);
   // driven fully into a depot?
@@ -390,6 +410,7 @@ void reverse_train(const State& s, Train& tr) {
   tr.dead_end = 0;
   tr.speed = 0;
   tr.wait = 0;
+  train_reversed(tr);  // 1c: its reservation was the other way
 }
 
 bool tail_start(const State& s, const Train& tr, Seg& out) {
@@ -406,7 +427,7 @@ bool tail_start(const State& s, const Train& tr, Seg& out) {
 }
 
 uint64_t check_route(const State& s, Train& tr, bool allow_reverse) {
-  tr.ahead.clear();
+  keep_reserved_ahead(tr);  // 1c: a reserved way stays reserved (was: tr.ahead.clear())
   tr.dead_end = 0;
   const Goal goal = train_goal(s, tr);
   if (goal.kind == 0 || tr.path.empty()) {
@@ -452,6 +473,7 @@ void leave_depot(const State& s, Train& tr) {
   tr.path = {inside, out};
   tr.head_off = seg_len(out);  // the head at the doors, the train inside
   tr.ahead.clear();
+  train_reversed(tr);  // 1c
   tr.dead_end = 0;
   tr.speed = 0;
   tr.wait = 0;

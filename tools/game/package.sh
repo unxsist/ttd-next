@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The step 1a package: syncs the build PC's checkout, imports the art (masters rebuilt), builds the editor and game targets, packages into a staging folder on the build PC, runs the steps' smokes (1a, 1b, world, 1c)
+# The step 1a package: syncs the build PC's checkout, makes the demo railway's save (tools/game/make_demo.sh), imports the art (masters rebuilt), builds the editor and game targets, packages into a staging folder on the build PC, runs the steps' smokes (1a, 1b, world, adjust, 1c, the demo title)
 # on that package (3440 x 1440), and when the smoke passes and no Waybill.exe runs from the play folder, copies the
 # package into C:\Games\WaybillTest (the player's play folder). Results of the smoke: art/out/game/<label>/.
 #
@@ -20,6 +20,10 @@ if [[ $build == 1 ]]; then
   # older masters kept them otherwise (the first 1a packages had the old water and land materials).
   proj="${UE_BEAST_DIR:-C:/dev/ttd-next}"
   "$repo/tools/buildpc/ue-sync.sh"
+  # The demo railway behind the title (the notes of step demo-railway): made by this checkout's core and put into the
+  # checkout's game/Content/Data, staged into the package like tune.txt. No save, no package: the title would fall
+  # back to an empty new map without a word.
+  "$repo/tools/game/make_demo.sh" --checkout "$proj" --label "$label-demo" || { echo "PACKAGE FAILED: the demo railway's save (tools/game/make_demo.sh) could not be made"; exit 1; }
   TILES_PROJECT="$proj" "$repo/tools/buildpc/tiles-ue.sh" art/unreal/tiles_assets.py --masters --force | grep -E "TILES_IMPORT_OK|built M_|rror" || true
   TILES_PROJECT="$proj" "$repo/tools/buildpc/tiles-ue.sh" art/unreal/steam_fx.py | grep -E "OK|rror" || true
   TILES_PROJECT="$proj" "$repo/tools/buildpc/tiles-ue.sh" art/unreal/look_assets.py | grep -E "LOOK_ASSETS_OK|MISSING|rror" || true
@@ -30,8 +34,9 @@ fi
 # Which commit the package was made from: F8's debug.json reads it.
 "$repo/tools/buildpc/brun.sh" "Set-Content -Path '$stage\\Windows\\Waybill\\build-commit.txt' -Value '$commit' -Encoding ascii; 'build-commit: $commit'"
 # Every step's smoke runs on the package, each under its own label; one failure leaves the play folder as it is.
-for smoke in smoke_1a smoke_1b smoke_world smoke_adjust smoke_1c; do
-  "$here/run.sh" "$label-$smoke" "$here/scripts/$smoke.txt" --res 3440x1440 --packaged
+for smoke in smoke_1a smoke_1b smoke_world smoke_adjust smoke_1c smoke_demo; do
+  extra=(); [[ $smoke == smoke_demo ]] && extra=(-wbdemo)     # the game loads the demo at start, as without a script
+  "$here/run.sh" "$label-$smoke" "$here/scripts/$smoke.txt" --res 3440x1440 --packaged "${extra[@]}"
   out="$repo/art/out/game/$label-$smoke"
   if ! grep -q " 0 failed" "$out/expect.txt" 2>/dev/null; then echo "SMOKE FAILED ($smoke): the play folder is left as it is"; exit 1; fi
   echo "$smoke passed: $(tail -1 "$out/expect.txt")"

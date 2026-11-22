@@ -18,13 +18,17 @@ namespace
 	const FWbCol Press = FWbCol(0.0f, 0.0f, 0.0f, 0.11f);
 	const FWbCol Teal = FWbCol::Hex(0x1E6E6A);
 
-	const TCHAR* StepLine = TEXT("Working title · step 1b: stations and trains");
+	const TCHAR* StepLine = TEXT("Working title · step 1c: signals");
 }
 
 void FWbHud::Title()
 {
 	// A slim column on the left over the live world: the name, a short rule, the choices with their keys.
 	Panes.Add(FWbRect(0, 0, W, H));
+	// title-demo: the soft fade between two far places of the demo railway (paper over the world, under the column)
+	AWbWarmup* Wu = Game->GetWarmup();
+	const bool bDemo = Game->IsDemo() && !Game->InGame();
+	if (Wu && Wu->TitleFade() > 0.001f) { D.Fill(FWbRect(0, 0, W, H), Paper.MulA(Wu->TitleFade())); }
 	const float Cw = FMath::Clamp(W * 0.22f, 340.0f, 420.0f);
 	const FWbRect Col(0.0f, 0.0f, Cw, H);
 	D.Blur(Col, 0.0f, 14.0f);
@@ -41,10 +45,13 @@ void FWbHud::Title()
 	struct FB { const TCHAR* Id; const TCHAR* Label; const TCHAR* Key; };
 	const FB Bs[] = { { TEXT("menu_continue"), Game->InGame() ? TEXT("Continue") : TEXT("Play"), Game->InGame() ? TEXT("Esc") : TEXT("Enter") }, { TEXT("menu_newmap"), TEXT("New map"), TEXT("Ctrl+N") },
 		{ TEXT("menu_settings"), TEXT("Settings"), TEXT("F10") }, { TEXT("menu_quit"), TEXT("Quit"), TEXT("") } };
+	// title-demo: over the demo railway, a new map stays the first choice; the railway behind can be explored
+	const FB Bd[] = { { TEXT("menu_newmap"), TEXT("New map"), TEXT("Enter") }, { TEXT("menu_explore"), TEXT("Explore this railway"), TEXT("E") },
+		{ TEXT("menu_settings"), TEXT("Settings"), TEXT("F10") }, { TEXT("menu_quit"), TEXT("Quit"), TEXT("") } };
 	const int32 Nb = UE_ARRAY_COUNT(Bs);
 	for (int32 i = 0; i < Nb; ++i)
 	{
-		const FB& B = Bs[i];
+		const FB& B = bDemo ? Bd[i] : Bs[i];
 		if (i == 3) { Y += 10.0f; D.Fill(FWbRect(X, Y - 6.0f, Iw - 16.0f, 1.0f), Rule); }
 		const FWbRect Br(X - 12.0f, Y, Iw, 38.0f);
 		Ctls.Add({ FName(B.Id), Br });
@@ -55,6 +62,18 @@ void FWbHud::Title()
 		D.TextBox(Br.X + 12.0f, Br.Y, Br.H, B.Label, FWbFont::W(bFirst ? 600 : 500, 15.0f), bFirst ? Teal : Ink1);
 		if (*B.Key) { D.TextBox(Br.X, Br.Y, Br.H, B.Key, FWbFont::Tight(11.0f), Ink3, Br.W - 12.0f, 1.0f); }
 		Y += 40.0f;
+	}
+	// title-demo: what is behind, in one quiet line at the column's foot
+	if (bDemo && Wu)
+	{
+		const FString Cap = Wu->TitleCaption();
+		if (!Cap.IsEmpty())
+		{
+			const float Cy = H - 72.0f;
+			D.Fill(FWbRect(X, Cy - 10.0f, 18.0f, 1.0f), Rule);
+			D.TextBox(X, Cy, 16.0f, TEXT("The railway behind"), FWbFont::W(500, 10.5f), Ink3);
+			D.TextBox(X, Cy + 18.0f, 18.0f, Cap, FWbFont::W(500, 12.5f), Ink2);
+		}
 	}
 }
 

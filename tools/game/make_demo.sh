@@ -47,9 +47,12 @@ args=(--label "$label")
 out=$("$repo/tools/buildpc/core-run.sh" "${args[@]}" headless --script "$tmp" 2>&1) || { echo "$out" | tail -20; echo "make_demo: the headless run FAILED"; exit 1; }
 echo "$out" | grep -E "^watch|^saved|^hash|FAILED" || true
 if echo "$out" | grep -q "FAILED"; then echo "make_demo: an expectation FAILED; nothing copied"; exit 1; fi
-"$repo/tools/buildpc/brun.sh" "
+copied=$("$repo/tools/buildpc/brun.sh" "
   \$d = '$checkout/game/Content/Data'
   if (-not (Test-Path \$d)) { 'make_demo: no ' + \$d; exit 1 }
   Copy-Item '$ws/core/out/demo.wbsave' (Join-Path \$d 'demo.wbsave') -Force
   'make_demo: ' + (Get-Item (Join-Path \$d 'demo.wbsave')).Length + ' bytes in ' + \$d
-" 2>&1 | grep -v -i "post-quantum\|store now\|server may need"
+" 2>&1 | grep -v -i "post-quantum\|store now\|server may need" || true)
+echo "$copied"
+# Loudly: package.sh stops when the save did not land in the checkout.
+echo "$copied" | grep -q "^make_demo: [0-9]* bytes in" || { echo "make_demo: the save was NOT copied into $checkout"; exit 1; }

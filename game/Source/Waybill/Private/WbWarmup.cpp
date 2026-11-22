@@ -27,6 +27,22 @@
 
 namespace
 {
+	/** The demo railway's best places (the notes of step demo-railway, "Camera places"; tiles x y, the view's yaw, tiles
+	 *  across). The first is the title's first view. Caption: a short line under the title (English; nl_title.txt). */
+	struct FDemoPlace { const TCHAR* Caption; double X, Y, Yaw, Tiles; };
+	const FDemoPlace DemoPlaces[] = {
+		{ TEXT("The junction"), 79.0, 53.0, -135.0, 30.0 },
+		{ TEXT("The terminus"), 73.0, 51.5, -160.0, 24.0 },
+		{ TEXT("The lake bridge"), 60.5, 65.0, 180.0, 30.0 },
+		{ TEXT("The passing loop"), 61.0, 81.0, -165.0, 22.0 },
+		{ TEXT("The through station"), 89.5, 62.0, -90.0, 24.0 },
+		{ TEXT("The other terminus"), 111.5, 71.0, -45.0, 24.0 },
+	};
+	const int32 NumDemoPlaces = UE_ARRAY_COUNT(DemoPlaces);
+	const int32 BridgePlace = 2;
+
+	double Smooth(double A) { A = FMath::Clamp(A, 0.0, 1.0); return A * A * (3.0 - 2.0 * A); }
+
 	/** What the loading line says while a mesh of this name is being prepared. */
 	const TCHAR* StatusFor(const FString& N)
 	{
@@ -88,6 +104,13 @@ void AWbWarmup::FindBestPlace()
 		Best = FVector2D(F.X / Wb::TileUU, -F.Y / Wb::TileUU);
 	}
 	BestYawDeg = -45.0;
+	// The demo railway: its busiest corner (Norria's throat and the junction), seen from the south-east.
+	if (Game->IsDemo())
+	{
+		Best = FVector2D(DemoPlaces[0].X, DemoPlaces[0].Y);
+		BestYawDeg = DemoPlaces[0].Yaw;
+		return;
+	}
 	const std::vector<wbg::Town> Towns = C.towns();
 	const wbg::Town* Big = nullptr;
 	for (const wbg::Town& T : Towns) { if (!Big || T.houses > Big->houses) { Big = &T; } }
@@ -128,6 +151,7 @@ void AWbWarmup::FindBestPlace()
 
 void AWbWarmup::PlaceTitle()
 {
+	if (Game->IsDemo()) { BeginTitle(); return; }     // title-demo: the director over the demo railway
 	if (AWbCameraRig* Rig = Game->GetRig()) { Rig->Place(Best, BestYawDeg + 25.0, FWbTune::Get().F(TEXT("first.title_tiles"), 28.0f)); }
 }
 
@@ -341,6 +365,17 @@ bool AWbWarmup::TickWarm(float Dt)
 				TourViews.Add(FVector4(Best.X, Best.Y, -45.0 + 90.0 * q, 24.0));
 				TourViews.Add(FVector4(Mw * 0.5, Mh * 0.5, -45.0 + 90.0 * q, 128.0));
 			}
+			// title-demo: the title's places over the demo railway, the way the director sees them (orbits turn up to
+			// about 20 degrees; a follow looks any way), so their first sight is paid here
+			if (Game->IsDemo())
+			{
+				for (const FDemoPlace& P : DemoPlaces)
+				{
+					TourViews.Add(FVector4(P.X, P.Y, P.Yaw, P.Tiles * 1.06));
+					TourViews.Add(FVector4(P.X, P.Y, P.Yaw + 120.0, 22.0));
+					TourViews.Add(FVector4(P.X, P.Y, P.Yaw - 120.0, 22.0));
+				}
+			}
 			// where the player starts: the first view and the title's
 			TourViews.Add(FVector4(Best.X, Best.Y, BestYawDeg, 80.0));
 			TourViews.Add(FVector4(Best.X, Best.Y, BestYawDeg, 40.0));
@@ -436,4 +471,300 @@ void AWbWarmup::WriteFrames(const FString& Name)
 	FFileHelper::SaveStringToFile(Csv, *(Wb::OutDir() / TEXT("ui") / FString::Printf(TEXT("frames_%s.csv"), *Name)));
 	FFileHelper::SaveStringToFile(Line + TEXT("\n"), *(Wb::OutDir() / TEXT("ui") / TEXT("frames.txt")), FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM, &IFileManager::Get(), FILEWRITE_Append);
 	Frames.Reset();
+}
+
+// ------------------------------------------------------------------------------------------------ the title over the demo railway
+
+void AWbWarmup::BeginTitle()
+{
+	bTitle = true;
+	TitleStage = ETitle::Run;
+	TitleFadeA = 0.0f;
+	ShotsMade = 1;
+	RecentPlaces.Reset();
+	RecentTrains.Reset();
+	TrainIds.Reset(); TrainPos.Reset(); TrainVel.Reset();
+	SampleT = 0.0;
+	// The first view: the busiest corner, a little longer than the others.
+	const FDemoPlace& P = DemoPlaces[0];
+	Shot = FTitleShot();
+	Shot.Place = 0;
+	Shot.Focus = FVector2D(P.X, P.Y);
+	Shot.Yaw = P.Yaw - 8.0;
+	Shot.YawRate = FWbTune::Get().F(TEXT("title.orbit_deg_s"), 1.1f);
+	Shot.Tiles = P.Tiles;
+	Shot.Len = FWbTune::Get().F(TEXT("title.shot_s"), 13.0f) + 4.0;
+	RecentPlaces.Add(0);
+	ShotT = StageT = 0.0;
+	StageFramesT = 0;
+	PoseLast = TitlePose(Shot, 0.0);
+	SampleTrains(0.0f);
+	UE_LOG(LogWb, Display, TEXT("LogWb: title: over the demo railway, %d trains"), TrainIds.Num());
+}
+
+void AWbWarmup::EndTitle()
+{
+	bTitle = false;
+	TitleFadeA = 0.0f;
+}
+
+void AWbWarmup::ForceShot(int32 Place)
+{
+	if (!bTitle) { BeginTitle(); }
+	SampleTrains(1.0f);
+	FTitleShot S;
+	if (Place >= 0 && Place < NumDemoPlaces)
+	{
+		const FDemoPlace& P = DemoPlaces[Place];
+		S.Place = Place;
+		S.Focus = FVector2D(P.X, P.Y);
+		S.Yaw = P.Yaw - 8.0;
+		S.YawRate = FWbTune::Get().F(TEXT("title.orbit_deg_s"), 1.1f);
+		S.Tiles = P.Tiles;
+		S.Len = FWbTune::Get().F(TEXT("title.shot_s"), 13.0f);
+	}
+	else
+	{
+		// the train nearest the lake bridge, seen from ahead and to the side
+		int32 Near = INDEX_NONE;
+		double BestD = 1e9;
+		for (int32 i = 0; i < TrainIds.Num(); ++i)
+		{
+			const double D = FVector2D::Distance(TrainPos[i], FVector2D(DemoPlaces[BridgePlace].X, DemoPlaces[BridgePlace].Y));
+			if (D < BestD) { BestD = D; Near = i; }
+		}
+		if (Near == INDEX_NONE) { return; }
+		S.Place = -1;
+		S.Train = TrainIds[Near];
+		S.Focus = TrainPos[Near];
+		const double Heading = FMath::RadiansToDegrees(FMath::Atan2(-TrainVel[Near].Y, TrainVel[Near].X));
+		S.Yaw = Heading + 125.0;
+		S.YawRate = -0.7;
+		S.Tiles = FWbTune::Get().F(TEXT("title.follow_tiles"), 22.0f);
+		S.Len = FWbTune::Get().F(TEXT("title.shot_s"), 13.0f) + 2.0;
+		FollowFocus = TrainPos[Near] + TrainVel[Near] * 1.2;
+	}
+	Shot = S;
+	ShotT = StageT = 0.0;
+	StillT = 0.0;
+	StageFramesT = 0;
+	TitleStage = ETitle::Run;
+	TitleFadeA = 0.0f;
+}
+
+const TCHAR* AWbWarmup::TitleCaption() const
+{
+	if (!bTitle) { return TEXT(""); }
+	return Shot.Place >= 0 && Shot.Place < NumDemoPlaces ? DemoPlaces[Shot.Place].Caption : TEXT("Following a train");
+}
+
+void AWbWarmup::SampleTrains(float Dt)
+{
+	// The head of every train out on the line, and its velocity (tiles a second, from the last samples), four times a
+	// second: what a shot is chosen by and what a follow tracks.
+	SampleT -= Dt;
+	if (SampleT > 0.0 && TrainIds.Num()) { return; }
+	const double NowS = FPlatformTime::Seconds();
+	const double Step = NowS - SampledAt;
+	if (Step < 0.05 && TrainIds.Num()) { return; }     // asked twice in a frame (a shot's choice): the last sample stands
+	SampleT = 0.25;
+	SampledAt = NowS;
+	TArray<uint32> Ids; TArray<FVector2D> Pos, Vel;
+	for (const wbg::Train& Tr : Game->Core().trains(0.0f))
+	{
+		if (Tr.depot || Tr.vehicles.empty() || Tr.vehicles[0].in_depot) { continue; }
+		const FVector2D P(Tr.vehicles[0].x, Tr.vehicles[0].y);
+		FVector2D V(0, 0);
+		const int32 Was = TrainIds.IndexOfByKey(Tr.id);
+		if (Was != INDEX_NONE && Step > 0.0)
+		{
+			const FVector2D Vn = (P - TrainPos[Was]) / Step;
+			V = Vn.Size() > 20.0 || Step > 1.0 ? TrainVel[Was] : FMath::Lerp(TrainVel[Was], Vn, 0.5);     // a turn at a buffer jumps the head
+		}
+		Ids.Add(Tr.id); Pos.Add(P); Vel.Add(V);
+	}
+	TrainIds = MoveTemp(Ids); TrainPos = MoveTemp(Pos); TrainVel = MoveTemp(Vel);
+}
+
+FVector4 AWbWarmup::TitlePose(const FTitleShot& S, double T) const
+{
+	const double A = FMath::Clamp(T / FMath::Max(S.Len, 1.0), 0.0, 1.2);
+	const double Yaw = S.Yaw + S.YawRate * T;
+	if (S.Place < 0) { return FVector4(FollowFocus.X, FollowFocus.Y, Yaw, S.Tiles); }
+	// an orbit: turning slowly, drifting a little, coming a touch closer
+	const FVector2D F = S.Focus + S.Drift * A;
+	return FVector4(F.X, F.Y, Yaw, S.Tiles * (1.06 - 0.08 * Smooth(A)));
+}
+
+AWbWarmup::FTitleShot AWbWarmup::NextShot()
+{
+	SampleTrains(1.0f);
+	const FWbTune& Tu = FWbTune::Get();
+	const double ShotS = Tu.F(TEXT("title.shot_s"), 13.0f);
+	const bool bLastFollow = Shot.Place < 0;
+	FVector2D Bridge(DemoPlaces[BridgePlace].X, DemoPlaces[BridgePlace].Y);
+	// The longest bridge's middle, should the demo change.
+	{
+		int32 Longest = 0;
+		for (const wbg::Bridge& B : Game->Core().bridges())
+		{
+			const int32 L = FMath::Abs(B.bx - B.ax) + FMath::Abs(B.by - B.ay);
+			if (L > Longest) { Longest = L; Bridge = FVector2D((B.ax + B.bx) * 0.5 + 0.5, (B.ay + B.by) * 0.5 + 0.5); }
+		}
+	}
+	auto Moving = [&](int32 i) { return TrainVel[i].Size() > 0.3; };
+	double BestScore = -1e9;
+	FTitleShot Out;
+	// A place: the trains in its view, and those on their way into it.
+	for (int32 p = 0; p < NumDemoPlaces; ++p)
+	{
+		const FDemoPlace& Pl = DemoPlaces[p];
+		const FVector2D C = p == BridgePlace ? Bridge : FVector2D(Pl.X, Pl.Y);
+		double Score = p == 0 ? 0.3 : 0.0;
+		for (int32 i = 0; i < TrainIds.Num(); ++i)
+		{
+			const FVector2D D = C - TrainPos[i];
+			const double Dist = D.Size();
+			if (Dist < Pl.Tiles * 0.38) { Score += Moving(i) ? 1.0 : 0.35; }
+			else if (Dist < Pl.Tiles * 0.95 && Moving(i) && FVector2D::DotProduct(TrainVel[i], D) > 0.0) { Score += 0.6; }
+		}
+		const int32 Seen = RecentPlaces.Find(p);
+		if (Seen != INDEX_NONE) { Score -= Seen == RecentPlaces.Num() - 1 ? 6.0 : 2.5; }
+		if (Score > BestScore)
+		{
+			BestScore = Score;
+			Out = FTitleShot();
+			Out.Place = p;
+			Out.Focus = C;
+			const double Sign = (ShotsMade % 2) ? 1.0 : -1.0;
+			Out.Yaw = Pl.Yaw - Sign * 10.0;
+			Out.YawRate = Sign * Tu.F(TEXT("title.orbit_deg_s"), 1.1f);
+			// drift a tile and a half along the view's side
+			const double R = FMath::DegreesToRadians(Out.Yaw + 90.0);
+			Out.Drift = FVector2D(FMath::Cos(R), -FMath::Sin(R)) * 1.5 * Sign;
+			Out.Tiles = Pl.Tiles;
+			Out.Len = ShotS;
+		}
+	}
+	// A train to ride along with: any one under way; one about to cross the lake bridge above all.
+	for (int32 i = 0; i < TrainIds.Num(); ++i)
+	{
+		if (!Moving(i)) { continue; }
+		double Score = 1.0;
+		const FVector2D ToBridge = Bridge - TrainPos[i];
+		if (ToBridge.Size() < 18.0 && FVector2D::DotProduct(TrainVel[i], ToBridge) > 0.0) { Score += 2.2; }
+		for (int32 j = 0; j < TrainIds.Num(); ++j) { if (j != i && FVector2D::Distance(TrainPos[i], TrainPos[j]) < 10.0) { Score += 0.25; } }
+		if (bLastFollow) { Score -= 0.8; }
+		const int32 Seen = RecentTrains.Find(TrainIds[i]);
+		if (Seen != INDEX_NONE) { Score -= 2.5; }
+		if (Score > BestScore)
+		{
+			BestScore = Score;
+			Out = FTitleShot();
+			Out.Place = -1;
+			Out.Train = TrainIds[i];
+			Out.Focus = TrainPos[i];
+			// seen from ahead and to the side, the train coming toward the camera across the view
+			const double Heading = FMath::RadiansToDegrees(FMath::Atan2(-TrainVel[i].Y, TrainVel[i].X));
+			const double Sign = (ShotsMade % 2) ? 1.0 : -1.0;
+			Out.Yaw = Heading + Sign * 125.0;
+			Out.YawRate = -Sign * 0.7;
+			Out.Tiles = Tu.F(TEXT("title.follow_tiles"), 22.0f);
+			Out.Len = ShotS + 2.0;
+		}
+	}
+	if (Out.Place >= 0) { RecentPlaces.Add(Out.Place); if (RecentPlaces.Num() > 3) { RecentPlaces.RemoveAt(0); } }
+	else { RecentTrains.Add(Out.Train); if (RecentTrains.Num() > 3) { RecentTrains.RemoveAt(0); } }
+	++ShotsMade;
+	UE_LOG(LogWb, Display, TEXT("LogWb: title: next shot %s (train %u), score %.1f"), Out.Place >= 0 ? DemoPlaces[Out.Place].Caption : TEXT("follow"), Out.Train, BestScore);
+	return Out;
+}
+
+void AWbWarmup::TickTitle(float Dt, bool bCanFade)
+{
+	if (!bTitle) { return; }
+	AWbCameraRig* Rig = Game->GetRig();
+	if (!Rig) { return; }
+	SampleTrains(Dt);
+	Dt = FMath::Clamp(Dt, 0.0f, 0.1f);
+	ShotT += Dt; StageT += Dt; ++StageFramesT;
+	auto ToStage = [&](ETitle S) { TitleStage = S; StageT = 0.0; StageFramesT = 0; };
+	auto Start = [&](const FTitleShot& S)
+	{
+		Shot = S;
+		ShotT = 0.0;
+		StillT = 0.0;
+		if (S.Place < 0)
+		{
+			const int32 i = TrainIds.IndexOfByKey(S.Train);
+			FollowFocus = i != INDEX_NONE ? TrainPos[i] + TrainVel[i] * 1.2 : S.Focus;
+		}
+	};
+	// a follow: the focus eases after the train's head and a little ahead of it
+	if (Shot.Place < 0)
+	{
+		const int32 i = TrainIds.IndexOfByKey(Shot.Train);
+		if (i != INDEX_NONE)
+		{
+			const double Rate = 1.0;
+			const FVector2D Target = TrainPos[i] + TrainVel[i] * (1.0 / Rate) + TrainVel[i].GetSafeNormal() * 1.5;
+			FollowFocus += (Target - FollowFocus) * (1.0 - FMath::Exp(-Rate * Dt));
+			StillT = TrainVel[i].Size() < 0.2 ? StillT + Dt : 0.0;
+		}
+		else { StillT += Dt; }
+	}
+	const double FadeOutS = 0.7, HoldS = 0.45, FadeInS = 1.1;
+	FVector4 Pose = TitlePose(Shot, ShotT);
+	switch (TitleStage)
+	{
+	case ETitle::Run:
+	{
+		TitleFadeA = 0.0f;
+		const bool bOver = ShotT >= Shot.Len || (Shot.Place < 0 && StillT > 4.0 && ShotT > 7.0);
+		if (!bOver) { break; }
+		const FTitleShot N = NextShot();
+		const FVector4 To = TitlePose(N, 0.0);
+		const double D = FVector2D::Distance(FVector2D(Pose.X, Pose.Y), N.Place < 0 ? N.Focus : FVector2D(To.X, To.Y));
+		if (D < FWbTune::Get().F(TEXT("title.glide_tiles"), 26.0f))
+		{
+			PoseFrom = Pose;
+			GlideLen = FMath::Clamp(2.8 + D * 0.12, 2.8, 5.5);
+			Start(N);
+			ToStage(ETitle::Glide);
+			Pose = PoseFrom;
+		}
+		else if (bCanFade) { Pending = N; ToStage(ETitle::FadeOut); }
+		else { Shot.Len += 4.0; ShotsMade--; }     // Settings is up: no fade under it; this shot goes on
+		break;
+	}
+	case ETitle::Glide:
+	{
+		const FVector4 To = TitlePose(Shot, ShotT);
+		const double A = Smooth(StageT / GlideLen);
+		const double Yaw = PoseFrom.Z + FMath::FindDeltaAngleDegrees(PoseFrom.Z, To.Z) * A;
+		const double Arc = 1.0 + 0.12 * FMath::Sin(PI * A);     // a little wider halfway: the glide reads as a move, not a slide
+		Pose = FVector4(FMath::Lerp(PoseFrom.X, To.X, A), FMath::Lerp(PoseFrom.Y, To.Y, A), Yaw, FMath::Lerp(PoseFrom.W, To.W, A) * Arc);
+		if (StageT >= GlideLen) { ToStage(ETitle::Run); }
+		break;
+	}
+	case ETitle::FadeOut:
+		TitleFadeA = float(Smooth(StageT / FadeOutS));
+		if (StageT >= FadeOutS) { TitleFadeA = 1.0f; Start(Pending); Pose = TitlePose(Shot, 0.0); ToStage(ETitle::Hold); }
+		break;
+	case ETitle::Hold:
+		// behind the paper until the new view's frames are drawn and quick (nothing new appears in sight)
+		TitleFadeA = 1.0f;
+		if (StageT >= HoldS && StageFramesT >= 12) { ToStage(ETitle::FadeIn); }
+		break;
+	case ETitle::FadeIn:
+		TitleFadeA = float(1.0 - Smooth(StageT / FadeInS));
+		if (StageT >= FadeInS) { TitleFadeA = 0.0f; ToStage(ETitle::Run); }
+		break;
+	}
+	PoseLast = Pose;
+	// The title's column covers the left of the screen: the subject sits right of the middle, in the open part.
+	const double R = FMath::DegreesToRadians(Pose.Z + 90.0);
+	const FVector2D Right(FMath::Cos(R), -FMath::Sin(R));
+	const FVector2D F = FVector2D(Pose.X, Pose.Y) - Right * Pose.W * FWbTune::Get().F(TEXT("title.offset"), 0.08f);
+	Rig->Place(F, Pose.Z, Pose.W);
 }

@@ -58,6 +58,9 @@ public:
 	void NewMap(uint64 Seed);
 	/** 1c (scripts): a saved game from a file (a bare name is looked for in Content/Data); false when refused. */
 	bool LoadGame(const FString& File);
+	/** title-demo: the demo railway (Content/Data/demo.wbsave, tools/game/make_demo.sh) is the loaded game and the
+	 *  title runs over it; "Explore this railway" plays on it, "New map" leaves it. */
+	bool IsDemo() const { return bDemo; }
 	uint64 GetSeed() const { return Seed; }
 	/** Sends a command: runs it in the core, redraws what changed. Returns the outcome. */
 	wbg::Result Exec(const wbg::Cmd& Cmd);
@@ -189,6 +192,7 @@ private:
 	EWbScreen Screen = EWbScreen::Menu;
 	EWbScreen ScreenBack = EWbScreen::None;
 	bool bInGame = false;
+	bool bDemo = false;     // title-demo
 	bool bStarted = false;
 	TSet<FKey> Held;
 	// buttons held on the world (camera drags)

@@ -197,7 +197,7 @@ void UWbGame::OnWorldBeginPlay(UWorld& InWorld)
 	// The map: a saved state (-load=, F8's game.wbsave) or a seed (-seed=, else the start map).
 	FString LoadFile;
 	uint64 StartSeed = 1;
-	FParse::Value(Cmd, TEXT("seed="), StartSeed);
+	const bool bSeedGiven = FParse::Value(Cmd, TEXT("seed="), StartSeed);
 	bool bLoaded = false;
 	if (FParse::Value(Cmd, TEXT("load="), LoadFile))
 	{
@@ -220,6 +220,13 @@ void UWbGame::OnWorldBeginPlay(UWorld& InWorld)
 		Rig->SetMap(CoreSim->width(), CoreSim->height());
 		Rig->Place(FVector2D(CoreSim->width() * 0.5, CoreSim->height() * 0.5), -45.0, 40.0);
 		SeenRevision = CoreSim->revision();
+	}
+	// title-demo: with no -load= and no -seed=, the title runs over the demo railway (a script run only with -wbdemo,
+	// so the fixed-seed scripts keep their start map); missing or refused: a new map as before.
+	else if (!bSeedGiven && (!FCString::Strifind(Cmd, TEXT("wbscript=")) || FParse::Param(Cmd, TEXT("wbdemo"))) && LoadGame(TEXT("demo.wbsave")))
+	{
+		Rig->Place(FVector2D(CoreSim->width() * 0.5, CoreSim->height() * 0.5), -45.0, 40.0);
+		UE_LOG(LogWb, Display, TEXT("LogWb: title over the demo railway: %d trains"), CoreSim->train_count());
 	}
 	else { NewMap(StartSeed); }
 
@@ -266,6 +273,8 @@ void UWbGame::Deinitialize()
 void UWbGame::NewMap(uint64 InSeed)
 {
 	Seed = InSeed;
+	bDemo = false;     // title-demo
+	if (Warmup) { Warmup->EndTitle(); }
 	const double T0 = FPlatformTime::Seconds();
 	AWbWorld::ApplyOptions(*CoreSim);     // world-game: towns and rivers on or off (tune.txt world.*, the script's `world`)
 	CoreSim->new_game(Seed, 128, 128);
@@ -322,6 +331,7 @@ bool UWbGame::LoadGame(const FString& File)
 	std::vector<uint8> V(Bytes.GetData(), Bytes.GetData() + Bytes.Num());
 	if (!CoreSim->load(V)) { UE_LOG(LogWb, Warning, TEXT("LogWb: load %s: refused"), *Path); return false; }
 	Seed = 0;
+	bDemo = FPaths::GetCleanFilename(Path) == TEXT("demo.wbsave");     // title-demo
 	Fx->Reset();
 	if (Signals) { Signals->Reset(); }
 	Land->RebuildAll();
@@ -494,7 +504,8 @@ void UWbGame::Tick(float DeltaTime)
 	const bool bLoading = Warmup->TickWarm(DeltaTime);     // first-view: the script and the keys wait for the loading screen
 	if (ScriptPtr && !bLoading) { ScriptPtr->Tick(DeltaTime); }
 	if (!bLoading) { TickKeys(DeltaTime); }
-	if (Screen == EWbScreen::Menu && !bInGame) { Rig->Target().Yaw += DeltaTime * 1.5; }
+	if (!bInGame && bDemo) { if (!bLoading) { Warmup->TickTitle(DeltaTime, Screen == EWbScreen::Menu); } }     // title-demo: the director
+	else if (Screen == EWbScreen::Menu && !bInGame) { Rig->Target().Yaw += DeltaTime * 1.5; }
 	Rig->TickRig(DeltaTime, ViewSize, [this](double X, double Y) { return Land->SurfaceLevel(X / Wb::TileUU, -Y / Wb::TileUU) * Wb::LevelUU; });
 	if (!FeedbackPtr->IsOpen()) { ToolsPtr->Tick(); }
 	StepClock(DeltaTime);
@@ -637,7 +648,8 @@ bool UWbGame::OnKey(const FKey& Key, bool bDown, bool bCtrl, bool bShift, bool b
 	if (bCtrl && Key == EKeys::Z) { if (bShift) { Redo(); } else { Undo(); } return true; }
 	if (bCtrl && Key == EKeys::Y) { Redo(); return true; }
 	if (bCtrl && Key == EKeys::N) { Action(TEXT("newmap")); return true; }
-	if (Key == EKeys::Enter && Screen == EWbScreen::Menu) { Action(TEXT("menu_continue")); return true; }     // first-view: Enter plays
+	if (Key == EKeys::Enter && Screen == EWbScreen::Menu) { Action(bDemo && !bInGame ? TEXT("menu_newmap") : TEXT("menu_continue")); return true; }     // first-view: Enter plays (title-demo: over the demo, a new map)
+	if (Key == EKeys::E && Screen == EWbScreen::Menu && bDemo && !bInGame) { Action(TEXT("menu_explore")); return true; }     // title-demo
 	if (Key == EKeys::F10) { SetScreen(Screen == EWbScreen::Settings ? ScreenBack : EWbScreen::Settings); return true; }
 	if (Key == EKeys::F1 && Screen == EWbScreen::None) { Action(TEXT("handbook")); return true; }     // 1c: the handbook
 	if (Screen != EWbScreen::None) { return true; }
@@ -905,6 +917,14 @@ void UWbGame::Action(FName Id)
 		const bool bFirst = !bInGame;
 		EnterGame();
 		if (bFirst && !ScriptPtr) { Warmup->StartEase(); }     // first-view: from the title's wide view down to the game's
+	}
+	else if (S == TEXT("menu_explore") && bDemo)
+	{
+		// title-demo: the demo railway goes on as a normal game; the camera eases down from the title's view
+		const bool bFirst = !bInGame;
+		Warmup->EndTitle();
+		EnterGame();
+		if (bFirst && !ScriptPtr) { Warmup->StartEase(); }
 	}
 	else if (S == TEXT("menu_quit")) { FPlatformMisc::RequestExit(false); }
 	else if (S == TEXT("set_close")) { SetScreen(ScreenBack); }

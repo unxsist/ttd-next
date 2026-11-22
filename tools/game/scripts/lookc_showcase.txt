@@ -57,7 +57,7 @@ jshot hero_station
 cam 106 19 -45 13
 waitsec 3
 jshot hero_bridge
-cam 52 26 -60 10
+cam 49.5 16.5 -60 9
 waitsec 3
 jshot hero_shore
 cam 40 31 -45 13

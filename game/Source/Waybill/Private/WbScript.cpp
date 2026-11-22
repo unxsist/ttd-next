@@ -404,7 +404,7 @@ void FWbScript::Tick(float Dt)
 		LineNo = At + 1;
 		const FString L = Lines[At++];
 		if (!Run(L)) { return; }
-		if (Wait > 0 || WaitUntil > 0.0 || bShotPending || !PerfName.IsEmpty() || DragFrame >= 0 || TourUntil > 0.0 || !UntilWhat.IsEmpty()) { return; }
+		if (Wait > 0 || WaitUntil > 0.0 || bShotPending || !PerfName.IsEmpty() || DragFrame >= 0 || TourUntil > 0.0 || !UntilWhat.IsEmpty() || FilmFrame >= 0) { return; }
 	}
 	Finish();
 }

@@ -192,6 +192,8 @@ enum class HintKind : uint8_t {
   NoSafePlace = 3,  // hint_no_safe_place: "Train 3 has no safe place to stop beyond this signal: add a signal further on."
   Crash = 4,        // hint_crash: "Train 3 and Train 5 crashed here: trains that meet on track without signals crash."
   DepotBlocked = 5, // hint_depot: "Train 3 cannot leave the depot while another train is on this stretch of track."
+                    // (2a: while signals are locked, "Train 3 waits in the depot: the line is in use. Signalling lets
+                    // trains share a line.", with Hint::locked_by)
 };
 struct Hint {
   uint32_t id = 0;        // stable while the hint lasts (remember which ones were shown)

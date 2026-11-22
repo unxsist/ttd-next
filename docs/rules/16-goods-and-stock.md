@@ -149,23 +149,30 @@ as without it):
 
 ## The pace (modelled, `core/tests/scripts/chain-pace.txt`, a ctest)
 
-Seed 1 with the world and camps, normal speed, minutes after the first log train starts. One three-wagon train on the
-first camp (full load); a second camp and train as soon as a second engine can be paid, after a minute and a half of
-building; after Signalling two minutes for signals and the town link, a minute and a half more, then the third camp
-and train.
+Seed 1 with the world and camps, normal speed, minutes after the first log train starts, played the natural way (the
+plan's model): one camp and one three-wagon full-load train; when a second engine can be paid, half
+a minute later a second train on the same line (it waits in its depot: the line is in use; Signalling counts it);
+when Signalling opens, a minute and a half to add a second platform at each end and place signals by Suggest, and both
+trains share the line; two minutes more for the town link; a minute and a half more for a second camp joined to the
+same sawmill on its own line (signalled by Suggest); after A stronger engine, a minute and a half for a third camp
+with a sawmill of its own.
 
 | What | Minutes |
 |---|---|
 | The first timber | 0.7 |
 | A short river bridge (60 timber) can be paid | 1.3 |
-| A second engine (120 timber) can be paid | 4.1 |
-| Signalling opens | 9.5 |
-| A stronger engine opens | 24.2 |
-| Bridges and tunnels opens | 43.6 (about 2,000 timber in hand: a long bridge of ten tiles costs 800, a six-tile tunnel 720) |
+| A second engine (120 timber, about two round trips) can be paid | 4.1 |
+| The second train bought and waiting in its depot | 4.6 |
+| Signalling opens | 10.1 |
+| Both trains share the signalled line | 11.6 |
+| The second camp's train starts | 15.1 |
+| A stronger engine opens | 25.3 |
+| The third camp's train starts | 26.8 |
+| Bridges and tunnels opens | 45.7 (about 1,500 timber in hand: a long bridge of ten tiles costs 800, a six-tile tunnel 720) |
 
-With the first camp alone (`chain-first.txt`) the nodes open at about 13, 55 and 115 minutes: the later nodes come
-within the hour only when the player joins more camps. The test holds each time in a window (8-12, 21-29, 39-51
-minutes), so a change of the numbers that breaks the pace shows at once.
+The test holds each time in a window (a short bridge within 4 minutes, the second engine 2 to 7, Signalling 9 to 11.5,
+A stronger engine 21 to 29, Bridges and tunnels 39 to 51), so a change of the numbers that breaks the pace shows at
+once.
 
 ## Sandbox
 

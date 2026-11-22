@@ -218,8 +218,8 @@ std::string hint_text(const Sim& sim, const Hint& h) {
       t = names + " crashed here: trains that meet on track without signals crash.";
       break;
     case HintKind::DepotBlocked:
-      t = names + " cannot leave the depot while another train is on this stretch of track.";
-      t += h.locked_by ? " Give it a line of its own: signals come with Signalling." : " Signals let it go.";
+      if (h.locked_by) t = names + " waits in the depot: the line is in use. Signalling lets trains share a line.";
+      else t = names + " cannot leave the depot while another train is on this stretch of track. Signals let it go.";
       break;
   }
   return t;

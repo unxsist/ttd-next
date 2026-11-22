@@ -213,4 +213,82 @@ inline LinkSite link_site(const wb::Sim& sim, int max_apart = 48) {
   return r;
 }
 
+// A second camp fed to an existing works by an L of track: station A (WE, 4 tiles) reaching the camp, track along x
+// towards the works, a corner, track along y into station B (SN, 4 tiles) reaching the works. A depot beside the x leg.
+inline LinkSite feed_site(const wb::Sim& sim, uint32_t camp, uint32_t works) {
+  LinkSite r;
+  wb::WorksView c, w;
+  if (!wb::works_view(sim, camp, c) || !wb::works_view(sim, works, w)) return r;
+  const int cx = c.tile.x + c.w / 2, cy = c.tile.y + c.h / 2, wx = w.tile.x + w.w / 2, wy = w.tile.y + w.h / 2;
+  const int R = wb::kReach + 3;
+  auto reaches = [](const wb::Sim& s, wb::TileXY st, uint32_t id) {
+    for (uint32_t x : wb::station_goods(s, s.station_at(st)).reaches)
+      if (x == id) return true;
+    return false;
+  };
+  for (int sx : {1, -1})
+    for (int sy : {1, -1})
+      for (int ay = cy - R; ay <= cy + R; ++ay)
+        for (int ax = cx - R; ax <= cx + R; ++ax) {
+          const int a0 = std::min(ax, ax + 3 * sx), a1 = std::max(ax, ax + 3 * sx);
+          wb::Sim s = sim;
+          if (!s.exec(wb::BuildStation{{a0, ay}, {a1, ay}, wb::Axis::X}).ok || !reaches(s, {a0, ay}, camp)) continue;
+          const int tx0 = (sx > 0 ? a1 : a0) + sx;
+          for (int bx = wx - R; bx <= wx + R; ++bx) {
+            if ((bx - tx0) * sx < 2) continue;
+            const wb::Outcome tx = s.test(wb::BuildTrack{{tx0, ay}, wb::Piece::WE, {bx - sx, ay}});
+            if (!tx.ok || int(tx.pieces_added.size()) != std::abs(bx - sx - tx0) + 1) continue;
+            for (int by = wy - R; by <= wy + R; ++by) {
+              const int b0 = std::min(by, by - 3 * sy), b1 = std::max(by, by - 3 * sy);
+              const int near_end = sy > 0 ? b0 : b1;
+              const int ty1 = near_end - sy;
+              if ((ty1 - ay) * sy < 1) continue;
+              wb::Sim t = s;
+              const wb::Outcome lx = t.exec(wb::BuildTrack{{tx0, ay}, wb::Piece::WE, {bx - sx, ay}});
+              if (!lx.ok || int(lx.pieces_added.size()) != std::abs(bx - sx - tx0) + 1) continue;
+              const wb::Piece cp =
+                  sx > 0 ? (sy > 0 ? wb::Piece::NW : wb::Piece::SW) : (sy > 0 ? wb::Piece::NE : wb::Piece::SE);
+              const wb::Outcome lc = t.exec(wb::BuildTrack{{bx, ay}, cp, {bx, ay}});
+              if (!lc.ok || lc.pieces_added.size() != 1) continue;
+              const wb::Outcome ly = t.exec(wb::BuildTrack{{bx, ay + sy}, wb::Piece::SN, {bx, ty1}});
+              if (!ly.ok || int(ly.pieces_added.size()) != std::abs(ty1 - ay)) continue;
+              if (!t.exec(wb::BuildStation{{bx, b0}, {bx, b1}, wb::Axis::Y}).ok || !reaches(t, {bx, b0}, works)) continue;
+              if (reaches(t, {bx, b0}, camp) || reaches(t, {a0, ay}, works)) continue;
+              bool dep = false;
+              wb::TileXY dp;
+              for (int k = 1; k < std::abs(bx - tx0) && !dep; ++k)
+                for (int dy : {1, -1}) {
+                  wb::Sim d = t;
+                  const wb::TileXY dt{tx0 + sx * k, ay + dy};
+                  if (!d.exec(wb::BuildDepot{dt, dy > 0 ? wb::Edge::S : wb::Edge::N}).ok) continue;
+                  dep = true, dp = dt;
+                  break;
+                }
+              if (!dep) continue;
+              char buf[160];
+              r.found = true;
+              r.station_a = {a0, ay};
+              r.station_b = {bx, b0};
+              r.depot = dp;
+              std::snprintf(buf, sizeof buf, "station %d %d %d %d WE", a0, ay, a1, ay);
+              r.lines.push_back(buf);
+              std::snprintf(buf, sizeof buf, "track %d %d WE %d %d", tx0, ay, bx - sx, ay);
+              r.lines.push_back(buf);
+              std::snprintf(buf, sizeof buf, "track %d %d %s %d %d", bx, ay, piece_name(cp), bx, ay);
+              r.lines.push_back(buf);
+              if (ty1 != ay) {
+                std::snprintf(buf, sizeof buf, "track %d %d SN %d %d", bx, ay + sy, bx, ty1);
+                r.lines.push_back(buf);
+              }
+              std::snprintf(buf, sizeof buf, "station %d %d %d %d SN", bx, b0, bx, b1);
+              r.lines.push_back(buf);
+              std::snprintf(buf, sizeof buf, "depot %d %d %s", dp.x, dp.y, dp.y > ay ? "S" : "N");
+              r.lines.push_back(buf);
+              return r;
+            }
+          }
+        }
+  return r;
+}
+
 }  // namespace wbsites

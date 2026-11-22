@@ -1,0 +1,41 @@
+# life-2: frames only (no frame rates; may share the GPU): the town at the default number of people, Top preset, at
+# 12 and 40 tiles in rows of frames, the square close, and one look at High.
+#   UE_SLOT_SHARE=1 tools/game/run.sh life2-f tools/game/scripts/life2_frames.txt --res 3440x1440
+world towns 1
+world rivers 1
+seed 1
+play
+speed 1
+hud off
+preset 3
+world cam town -35 40
+wait 60
+jshot f_town40_a
+waitsec 0.5
+jshot f_town40_b
+world cam town -35 12
+wait 40
+jshot f_town12_a
+waitsec 0.25
+jshot f_town12_b
+waitsec 0.25
+jshot f_town12_c
+waitsec 0.25
+jshot f_town12_d
+cam 22.5 45.5 -35 12
+wait 30
+jshot f_square12_a
+waitsec 0.2
+jshot f_square12_b
+waitsec 0.2
+jshot f_square12_c
+waitsec 0.2
+jshot f_square12_d
+world cam village -40 14
+wait 40
+jshot f_village14
+preset 2
+world cam town -35 12
+wait 40
+jshot f_high12
+quit

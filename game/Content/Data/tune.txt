@@ -86,7 +86,7 @@ steam.rise_cm = 520
 steam.life = 7
 steam.size_cm = 110
 steam.grow = 4.6
-steam.alpha = 1.0
+steam.alpha = 0.8
 steam.inherit = 0.15
 steam.drag = 1.1
 steam.buoy_cms = 40
@@ -99,7 +99,7 @@ steam.wind = 1.5
 # hero (the steam as a volume): each puff lit like a ball by the sun (steam.round 0: the flat old puffs), its grey-white
 # (steam.tone), several overlapping puffs a chuff (steam.per_chuff) a little apart (steam.spread_cm) so they merge into billows
 steam.round = 0.9
-steam.tone = 0.9
+steam.tone = 0.85
 steam.per_chuff = 3
 steam.spread_cm = 18
 # at speed the chuff's puffs spread back over the run since the last one (0: separate beats at every speed)

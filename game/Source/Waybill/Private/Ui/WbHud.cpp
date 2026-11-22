@@ -32,6 +32,7 @@ bool FWbHud::Init(FString& OutError)
 {
 	if (!Theme.Load(OutError)) { return false; }
 	Theme.SetTheme(TEXT("light"));
+	WbApplyLook(Theme, D.L);     // 2a: the look of the light mock-up (tokens.json "look")
 	Fonts.Init();
 	if (!Icons.Load(Theme, OutError)) { return false; }
 	if (!Images.Load(Theme, OutError)) { return false; }

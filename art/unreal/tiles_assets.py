@@ -90,7 +90,7 @@ def build_road_master(st):
     wp = g.node(unreal.MaterialExpressionWorldPosition)
     uv = g.node(unreal.MaterialExpressionTextureCoordinate)
     vc = g.node(unreal.MaterialExpressionVertexColor)
-    ins = [("P", wp), ("UV", uv), ("VC", vc)]
+    ins = [("P", wp), ("UV", uv), ("VA", vc, "A")]          # the alpha pin: the default pin is RGB only
     for key, tex in (("GTex", "tex_road_gravel"), ("STex", "tex_setts"), ("FTex", "tex_paving")):
         t = load(f"{TEXS}/T_{tex}")
         log(f"M_TileRoad {key}: {t.get_path_name() if t else 'MISSING T_' + tex}")
@@ -114,10 +114,10 @@ def build_road_master(st):
             "  c = u < KerbIn ? se * gut : (u < KerbOut ? KerbTint.rgb * (0.94 + 0.06 * gr.r) : fl);"
             " }"
             " float3 verge = VergeTint.rgb * lerp(float3(1, 1, 1), gr, 0.5);"
-            " return lerp(verge, c, smoothstep(VergeFrom, VergeTo, VC.a));")
+            " return lerp(verge, c, smoothstep(VergeFrom, VergeTo, VA));")
     base = g.custom(code, ins, description="Road")
     MEL.connect_material_property(base, "", MP.MP_BASE_COLOR)
-    a = g.custom("return saturate(VC.a * 1.6);", [("VC", vc)], output_type=unreal.CustomMaterialOutputType.CMOT_FLOAT1, description="Edge")
+    a = g.custom("return saturate(VA * 1.6);", [("VA", vc, "A")], output_type=unreal.CustomMaterialOutputType.CMOT_FLOAT1, description="Edge")
     fn = unreal.load_asset("/Engine/Functions/Engine_MaterialFunctions02/Utility/DitherTemporalAA")
     if fn is not None:
         dither = g.node(unreal.MaterialExpressionMaterialFunctionCall)

@@ -19,6 +19,21 @@ OUT = os.path.join(os.path.dirname(os.path.dirname(HERE)), "captures")
 TUNE = os.path.join(HERE, "tune_game.txt")          # a copy of game/Content/Data/tune.txt, uploaded beside this script
 GROUPS = [("tw_", "Town"), ("rd_", "Town"), ("sc_", "Scenery"), ("rv_", "Review"), ("st_", "Station"), ("depot_", "Station"), ("track_", "Track"),
           ("veh_", "Vehicles"), ("tree_", "Trees")]
+# the liveries of art/unreal/tiles_assets.py LIVERIES (world scenery), chosen per house by a hash of its tile as the game is
+# asked to; None is the slot's default
+LIV = {"tw_render": [None, "white", "ochre", "pink", "sage", "grey"], "tw_brick": [None, None, "buff", "dark", "orange"],
+       "tw_door": [None, "red", "blue", "black", "brown", "cream"], "tw_shutter": [None, "blue", "red", "grey", "brown"],
+       "tw_awning": [None, "red", "blue", "brown", "ochre"], "tw_rooftile": [None, "brown", "orange", "dark"],
+       "tw_slate": [None, None, "purple", "green", "dark"]}
+
+
+def hsh(*a):
+    h = 2166136261
+    for v in a:
+        h = ((h ^ (int(v) & 0xFFFFFFFF)) * 16777619) & 0xFFFFFFFF
+    return h
+
+
 ROAD_MI = {"rv_road": "/Game/Tiles/Materials/MI_Road", "rv_road_town": "/Game/Tiles/Materials/MI_RoadTown"}
 RES = (3440, 1440)
 FOV = 18.0
@@ -153,6 +168,17 @@ def build_level():
             continue
         a = spawn(unreal.StaticMeshActor, (x * 100.0, -y * 100.0, Z0 + z * 100.0), (0.0, 0.0, -math.degrees(yaw)))
         a.static_mesh_component.set_static_mesh(m)
+        if name.startswith("tw_") and name != "tw_square":
+            v = hsh(int(x // 16), int(y // 16), 77)
+            if (v >> 20) % 2 and name not in ("tw_church", "tw_townhall"):
+                a.set_actor_scale3d(unreal.Vector(1.0, -1.0, 1.0))       # mirrored across its own X axis
+            for i, sl in enumerate(m.get_editor_property("static_materials")):
+                slot = str(sl.get_editor_property("material_slot_name"))
+                if slot in LIV:
+                    lv = LIV[slot][(v >> (3 * (list(LIV).index(slot) + 1))) % len(LIV[slot])]
+                    mi = unreal.load_asset(f"/Game/Tiles/Materials/MI_{slot}__{lv}") if lv else None
+                    if mi:
+                        a.static_mesh_component.set_material(i, mi)
         if name.startswith("rv_"):
             for i, sl in enumerate(m.get_editor_property("static_materials")):
                 mi = ROAD_MI.get(str(sl.get_editor_property("material_slot_name")))

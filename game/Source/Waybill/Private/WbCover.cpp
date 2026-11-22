@@ -28,16 +28,36 @@ namespace
 		return FMath::Lerp(FMath::Lerp(C(X0, Y0), C(X0 + 1, Y0), U), FMath::Lerp(C(X0, Y0 + 1), C(X0 + 1, Y0 + 1), U), V);
 	}
 
+	/** flora-2, the one place that says nothing grows on a tile and crowns keep off it. The world's roads, houses and
+	 *  rocks join here. */
+	bool Built(const wbg::Tile& T)
+	{
+		return T.pieces != 0 || T.foundation || T.bridge_head || T.tunnel_mouth || T.structure != 0 || T.station != 0 || T.depot != 0;
+	}
+	/** flora-2, the one place that says a tile is water: reeds along its banks, lilies and stones on it. The world's
+	 *  rivers join here (and their banks are then shore: the land tiles next to a Wet one). */
+	bool Wet(const wbg::Tile& T) { return T.water; }
+
+	double Smooth(double A, double B, double X) { const double T = FMath::Clamp((X - A) / (B - A), 0.0, 1.0); return T * T * (3.0 - 2.0 * T); }
+	float SrgbToLinear(float C) { return C <= 0.04045f ? C / 12.92f : FMath::Pow((C + 0.055f) / 1.055f, 2.4f); }
+
 	// The meshes (art/blender/tiles/foliage.py). Trees: kind x 3 variants (a large, b middle, c small); then the cover.
 	enum : int32
 	{
 		KOak = 0, KLime, KBirch, KPoplar, KHawthorn, KFruit, KSpruce, KPine, NumTreeKinds,
 		MGrass = NumTreeKinds * 3, MFlowers = MGrass + 3, MFern = MFlowers + 3, MBush = MFern + 2, MSapling = MBush + 3,
-		MReeds = MSapling + 3, MRushes = MReeds + 2, MLily = MRushes + 2, NumMeshes = MLily + 2
+		MReeds = MSapling + 3, MRushes = MReeds + 2, MLily = MRushes + 2,
+		// flora-2: small things
+		MRock = MLily + 2, MStones = MRock + 3, MLog = MStones + 1, MStump = MLog + 2, MMole = MStump + 2, MBramble = MMole + 1,
+		NumMeshes = MBramble + 2
 	};
 	const TCHAR* const TreeKindNames[NumTreeKinds] = { TEXT("oak"), TEXT("lime"), TEXT("birch"), TEXT("poplar"), TEXT("hawthorn"), TEXT("fruit"), TEXT("spruce"), TEXT("pine") };
 	// When the look-2 trees are not imported: the 1a tree drawn instead (large for a and b, small for c).
 	const TCHAR* const TreeKinds1a[NumTreeKinds] = { TEXT("oak"), TEXT("lime"), TEXT("birch"), TEXT("lime"), TEXT("oak"), TEXT("oak"), TEXT("spruce"), TEXT("spruce") };
+	// The crowns' reach (m, at scale 1) of each kind's a, b and c (the art's measured half-widths, a little inside them):
+	// how far a tree must stand from a track or a building so its crown keeps off it.
+	const double CrownM[NumTreeKinds][3] = { { 5.8, 4.2, 3.8 }, { 4.4, 4.0, 2.8 }, { 2.9, 2.1, 1.8 }, { 2.2, 1.8, 1.5 }, { 2.8, 2.0, 1.7 },
+		{ 3.1, 2.4, 2.1 }, { 3.0, 2.5, 2.0 }, { 3.1, 2.6, 2.1 } };
 
 	FName MeshName(int32 M)
 	{
@@ -45,17 +65,30 @@ namespace
 		struct FRange { int32 First, Count; const TCHAR* Name; };
 		static const FRange Ranges[] = { { MGrass, 3, TEXT("cover_grass") }, { MFlowers, 3, TEXT("cover_flowers") }, { MFern, 2, TEXT("cover_fern") },
 			{ MBush, 3, TEXT("cover_bush") }, { MSapling, 3, TEXT("cover_sapling") }, { MReeds, 2, TEXT("shore_reeds") }, { MRushes, 2, TEXT("shore_rushes") },
-			{ MLily, 2, TEXT("shore_lily") } };
+			{ MLily, 2, TEXT("shore_lily") }, { MRock, 3, TEXT("cover_rock") }, { MLog, 2, TEXT("cover_log") }, { MStump, 2, TEXT("cover_stump") },
+			{ MMole, 1, TEXT("cover_molehills") }, { MBramble, 2, TEXT("cover_bramble") } };
+		if (M == MStones) { return FName(TEXT("cover_rock_stones")); }
 		for (const FRange& R : Ranges) { if (M >= R.First && M < R.First + R.Count) { return FName(*FString::Printf(TEXT("%s_%c"), R.Name, TCHAR('a' + M - R.First))); } }
 		return NAME_None;
 	}
-	bool CastsShadow(int32 M) { return M < MGrass || (M >= MFern && M < MReeds); }
+	bool CastsShadow(int32 M) { return M < MGrass || (M >= MFern && M < MReeds) || (M >= MRock && M < MStones) || (M >= MLog && M < MMole) || M >= MBramble; }
 	bool Sinks(int32 M) { return M >= MGrass && M < MFern; }
 
-	/** Which look-2 tree for the core's kind (0..2 broadleaf, 3 conifer) and a hash; lone trees may be fruit trees. */
-	int32 TreeKindFor(int32 CoreKind, uint32 R, bool bLone)
+	/** Which look-2 tree for the core's kind (0..2 broadleaf, 3 conifer) and a hash; lone trees may be fruit trees, closed
+	 *  woods are mostly broad oaks and limes (their crowns close the canopy). */
+	int32 TreeKindFor(int32 CoreKind, uint32 R, bool bLone, bool bDense)
 	{
 		const double U = Rand01(R);
+		if (bDense)
+		{
+			switch (CoreKind)
+			{
+			case 0: return U < 0.55 ? KOak : U < 0.86 ? KLime : KBirch;
+			case 1: return U < 0.50 ? KLime : U < 0.80 ? KOak : KBirch;
+			case 2: return U < 0.42 ? KBirch : U < 0.68 ? KOak : U < 0.90 ? KLime : KPoplar;
+			default: return U < 0.8 ? KSpruce : KPine;
+			}
+		}
 		switch (CoreKind)
 		{
 		case 0: return bLone && U < 0.12 ? KFruit : U < 0.48 ? KOak : U < 0.70 ? KLime : U < 0.84 ? KHawthorn : KBirch;
@@ -64,6 +97,25 @@ namespace
 		default: return U < 0.7 ? KSpruce : KPine;
 		}
 	}
+}
+
+double AWbCover::FlowerAt(double X, double Y)
+{
+	return Smooth(0.52, 0.76, VNoise(X / 3.3 + 7.0, Y / 3.3, 37u) * 0.75 + VNoise(X / 1.3 + 2.0, Y / 1.3, 41u) * 0.25);
+}
+
+double AWbCover::LongAt(double X, double Y)
+{
+	return Smooth(0.42, 0.70, VNoise(X / 4.5, Y / 4.5, 11u) * 0.7 + VNoise(X / 1.7, Y / 1.7, 23u) * 0.3);
+}
+
+FColor AWbCover::GroundCode(const UWbGame* InGame, int32 Px, int32 Py, bool bSand)
+{
+	const float Wood = WoodAt(InGame, Px, Py);
+	const double Open = 1.0 - FMath::Min(1.0, Wood * 2.0);
+	const double Fl = bSand ? 0.0 : FlowerAt(Px, Py) * Open, Lg = bSand ? 0.0 : LongAt(Px, Py) * Open;
+	const double B = Wood > 0.02f ? 0.3 + 0.7 * Wood : 0.1;
+	return FColor(uint8(Fl * 255.0 + 0.5), uint8(Lg * 255.0 + 0.5), uint8(B * 255.0 + 0.5), bSand ? 153 : 255);
 }
 
 AWbCover::AWbCover()
@@ -93,7 +145,8 @@ void AWbCover::ApplyWind()
 	if (!I) { return; }
 	const double Yaw = FMath::DegreesToRadians(T.F(TEXT("wind.dir"), 25.0f));
 	I->SetVectorParameterValue(TEXT("Wind"), FLinearColor(float(FMath::Cos(Yaw)), float(FMath::Sin(Yaw)), T.F(TEXT("wind.speed"), 0.45f), T.F(TEXT("wind.gust"), 0.5f)));
-	I->SetVectorParameterValue(TEXT("WindWave"), FLinearColor(T.F(TEXT("wind.gust_m"), 55.0f), T.F(TEXT("wind.gust_mps"), 9.0f), T.F(TEXT("wind.flutter"), 1.0f), 0.0f));
+	I->SetVectorParameterValue(TEXT("WindWave"), FLinearColor(T.F(TEXT("wind.gust_m"), 55.0f), T.F(TEXT("wind.gust_mps"), 9.0f), T.F(TEXT("wind.flutter"), 1.0f),
+		T.F(TEXT("tree.sway"), 1.0f)));
 	I->SetVectorParameterValue(TEXT("Cover"), FLinearColor(T.F(TEXT("cover.fade_near_m"), 3000.0f) * 100.0f, T.F(TEXT("cover.fade_far_m"), 4500.0f) * 100.0f,
 		T.F(TEXT("tree.wind_near_m"), 4500.0f) * 100.0f, T.F(TEXT("tree.wind_far_m"), 6000.0f) * 100.0f));
 }
@@ -101,7 +154,7 @@ void AWbCover::ApplyWind()
 void AWbCover::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
-	if (FWbTune::Get().Revision != TuneRevision) { ApplyWind(); }
+	if (FWbTune::Get().Revision != TuneRevision) { ApplyWind(); ApplyFlora(); }
 	// the Low preset drops the small plants first (grass, flowers, ferns, reeds, lilies); trees and bushes stay
 	const int32 Preset = Game ? Game->Settings().Preset : 2;
 	if (LastPreset >= 0 && (Preset == 0) != (LastPreset == 0) && W > 0) { RebuildAll(); }
@@ -129,9 +182,11 @@ UMaterialInterface* AWbCover::LandMaterial(UObject* Outer, UMaterialInterface* B
 {
 	if (!Base) { return nullptr; }
 	const FWbTune& T = FWbTune::Get();
-	static const TCHAR* Vectors[] = { TEXT("GrassTint"), TEXT("LongTint"), TEXT("PatchA"), TEXT("PatchB"), TEXT("WoodTint"), TEXT("ShoreTint"), TEXT("BankTint"), TEXT("SlopeTint") };
+	static const TCHAR* Vectors[] = { TEXT("GrassTint"), TEXT("LongTint"), TEXT("PatchA"), TEXT("PatchB"), TEXT("WoodTint"), TEXT("ShoreTint"), TEXT("BankTint"), TEXT("SlopeTint"),
+		TEXT("FlowerTint") };
 	static const TCHAR* Scalars[] = { TEXT("Detail"), TEXT("Sheen"), TEXT("LongLo"), TEXT("LongHi"), TEXT("WoodAmount"), TEXT("ShoreLo"), TEXT("ShoreHi"), TEXT("ShoreRag"),
-		TEXT("TileTone"), TEXT("GrassMetres"), TEXT("BankAmount") };
+		TEXT("TileTone"), TEXT("GrassMetres"), TEXT("BankAmount"), TEXT("MacroAmount"), TEXT("MacroMetres"), TEXT("FlowerAmount"), TEXT("FlowerLo"), TEXT("FlowerHi"),
+		TEXT("FlowerRag"), TEXT("FlowerMetres") };
 	UMaterialInstanceDynamic* Mid = nullptr;
 	auto Get = [&]() { if (!Mid) { Mid = UMaterialInstanceDynamic::Create(Base, Outer); } return Mid; };
 	for (const TCHAR* V : Vectors)
@@ -145,6 +200,36 @@ UMaterialInterface* AWbCover::LandMaterial(UObject* Outer, UMaterialInterface* B
 		if (T.Has(*Key)) { Get()->SetScalarParameterValue(S, T.F(*Key, 0.0f)); }
 	}
 	return Mid ? static_cast<UMaterialInterface*>(Mid) : Base;
+}
+
+UMaterialInterface* AWbCover::FloraMaterial(UMaterialInterface* Base)
+{
+	if (!Base || !Base->GetName().StartsWith(TEXT("MI_fo2_"))) { return Base; }
+	if (const TObjectPtr<UMaterialInstanceDynamic>* Found = Flora.Find(Base)) { return Found->Get(); }
+	UMaterialInstanceDynamic* Mid = UMaterialInstanceDynamic::Create(Base, this);
+	Flora.Add(Base, Mid);
+	ApplyFlora();
+	return Mid;
+}
+
+void AWbCover::ApplyFlora()
+{
+	const FWbTune& T = FWbTune::Get();
+	for (const auto& It : Flora)
+	{
+		UMaterialInstanceDynamic* Mid = It.Value.Get();
+		if (!Mid || !It.Key) { continue; }
+		const FString Key = FString(TEXT("flora.")) + It.Key->GetName().Mid(3);     // MI_fo2_leaf_oak -> flora.fo2_leaf_oak
+		Mid->ClearParameterValues();
+		if (T.Has(*Key))
+		{
+			const FLinearColor C = T.C(*Key, FLinearColor::White);
+			Mid->SetVectorParameterValue(TEXT("Tint"), FLinearColor(SrgbToLinear(C.R), SrgbToLinear(C.G), SrgbToLinear(C.B), 1.0f));
+		}
+		const FString Hue = Key + TEXT(".hue"), Transmit = Key + TEXT(".transmit");
+		if (T.Has(*Hue)) { Mid->SetScalarParameterValue(TEXT("InstanceHue"), T.F(*Hue, 1.0f)); }
+		if (T.Has(*Transmit)) { Mid->SetScalarParameterValue(TEXT("TransmitAmount"), T.F(*Transmit, 0.8f)); }
+	}
 }
 
 void AWbCover::RebuildAll()
@@ -174,6 +259,8 @@ void AWbCover::RebuildBlock(int32 Bx, int32 By)
 	const double Ts = Wb::TileUU, Lu = Wb::LevelUU;
 	const bool bLow = Game->Settings().Preset == 0;
 	const float Lush = bLow ? 0.0f : Tune.F(TEXT("cover.grass"), 1.0f), Undergrowth = Tune.F(TEXT("cover.undergrowth"), 1.0f), Shore = bLow ? 0.0f : Tune.F(TEXT("cover.shore"), 1.0f);
+	// flora-2: small things (boulders, logs, stumps, molehills, brambles), the wood's canopy, the lone old trees
+	const float Small = Tune.F(TEXT("cover.small"), 1.0f), Canopy = Tune.F(TEXT("tree.canopy"), 1.0f), OldTrees = Tune.F(TEXT("tree.old"), 1.0f);
 
 	auto TileAt = [&](int32 X, int32 Y)
 	{
@@ -197,6 +284,7 @@ void AWbCover::RebuildBlock(int32 Bx, int32 By)
 		Xf[M].Add(FTransform(Q, FVector(Mx * Ts, -My * Ts, Z), FVector(S)));
 		Hue[M].Add(float(Rand01(Hash(R + 31u)) * 2.0 - 1.0));
 	};
+	auto Turn = [](uint32 R) { return Rand01(Hash(R + 1)) * 2.0 * PI; };
 
 	const int32 X0 = Bx * Block, Y0 = By * Block, X1 = FMath::Min(X0 + Block, W), Y1 = FMath::Min(Y0 + Block, H);
 	for (int32 Y = Y0; Y < Y1; ++Y)
@@ -205,7 +293,8 @@ void AWbCover::RebuildBlock(int32 Bx, int32 By)
 		{
 			const wbg::Tile T = Core.tile(X, Y);
 			const uint32 Seed = Hash(uint32(X) * 73856093u ^ uint32(Y) * 19349663u);
-			int32 LandAround = 0, TreesAround = 0;
+			int32 LandAround = 0, TreesAround = 0, NumBuilt = 0;
+			FIntPoint BuiltN[8];             // the built neighbours: crowns keep off them
 			bool bNearBuilt = false;        // track, a foundation or a structure next door: keep the cover off its edge
 			FVector2D TowardWood(0, 0);
 			for (int32 Dy = -1; Dy <= 1; ++Dy)
@@ -214,70 +303,138 @@ void AWbCover::RebuildBlock(int32 Bx, int32 By)
 				{
 					if (Dx == 0 && Dy == 0) { continue; }
 					const wbg::Tile N = TileAt(X + Dx, Y + Dy);
-					if (!N.water) { ++LandAround; }
-					if (N.pieces != 0 || N.foundation || N.bridge_head || N.tunnel_mouth || N.structure != 0) { bNearBuilt = true; }
-					if (N.trees > 0 && !N.water) { TreesAround += N.trees; TowardWood += FVector2D(Dx, Dy) * N.trees; }
+					if (!Wet(N)) { ++LandAround; }
+					if (Built(N)) { bNearBuilt = true; BuiltN[NumBuilt++] = FIntPoint(Dx, Dy); }
+					if (N.trees > 0 && !Wet(N)) { TreesAround += N.trees; TowardWood += FVector2D(Dx, Dy) * N.trees; }
 				}
 			}
-			if (T.water)
+			if (Wet(T))
 			{
-				// Reeds in the shallows along a bank; lilies a little further out.
 				if (Shore <= 0.0f) { continue; }
+				// Reeds in the shallows along a bank, in beds where the bank is reedy (a soft field along the shores) and as a
+				// few stems elsewhere; lilies in groups a little further out; now and then stones breaking the surface.
+				const double Reedy = VNoise(X / 2.6 + 3.3, Y / 2.6, 53u);
 				static const FIntPoint Sides[4] = { FIntPoint(-1, 0), FIntPoint(1, 0), FIntPoint(0, -1), FIntPoint(0, 1) };
+				int32 Banks = 0;
 				for (int32 s = 0; s < 4; ++s)
 				{
 					const wbg::Tile N = TileAt(X + Sides[s].X, Y + Sides[s].Y);
-					if (N.water || N.pieces || N.bridge_head) { continue; }
-					const uint32 R = Hash(Seed + 101u * (s + 1));
-					if (Rand01(R) > 0.8 * Shore) { continue; }
-					const double Along = 0.15 + 0.7 * Rand01(Hash(R + 1)), In = 0.06 + 0.16 * Rand01(Hash(R + 2));
-					double Mx = X + 0.5, My = Y + 0.5;
-					if (Sides[s].X != 0) { Mx = Sides[s].X < 0 ? X + In : X + 1 - In; My = Y + Along; }
-					else { My = Sides[s].Y < 0 ? Y + In : Y + 1 - In; Mx = X + Along; }
-					const int32 M = Rand01(Hash(R + 3)) < 0.6 ? MReeds + (R >> 4) % 2 : MRushes + (R >> 5) % 2;
-					Add(M, Mx, My, Rand01(Hash(R + 4)) * 2.0 * PI, 0.8 + 0.4 * Rand01(Hash(R + 5)), false, R, Land->GroundLevel(Mx, My) * Lu);
-				}
-				if (Rand01(Hash(Seed + 7u)) < (LandAround == 0 ? 0.3 : 0.22) * Shore)
-				{
-					bool bNear = false;
-					for (int32 Dy = -2; Dy <= 2 && !bNear; ++Dy) { for (int32 Dx = -2; Dx <= 2; ++Dx) { if (!TileAt(X + Dx, Y + Dy).water) { bNear = true; break; } } }
-					if (bNear)
+					if (Wet(N) || Built(N)) { continue; }
+					++Banks;
+					const uint32 Rs = Hash(Seed + 101u * (s + 1));
+					const bool bBed = Reedy > 0.52;
+					const int32 N0 = bBed ? 3 + int32(Rs % 3) : (Rand01(Rs) < 0.55 ? 1 : 0);
+					const int32 Num = int32(N0 * Shore + 0.5f);
+					const double BedAt = 0.2 + 0.6 * Rand01(Hash(Rs + 9));
+					for (int32 k = 0; k < Num; ++k)
 					{
-						const uint32 R = Hash(Seed + 9u);
-						Add(MLily + (R & 1), X + 0.2 + 0.6 * Rand01(R), Y + 0.2 + 0.6 * Rand01(Hash(R + 1)), Rand01(Hash(R + 2)) * 2.0 * PI, 0.8 + 0.5 * Rand01(Hash(R + 3)),
-							false, R, AWbLand::WaterLevel() * Lu + 1.0);
+						const uint32 R = Hash(Rs + 37u * (k + 1));
+						const double Along = bBed ? FMath::Clamp(BedAt + (Rand01(Hash(R + 1)) - 0.5) * 0.55, 0.06, 0.94) : 0.12 + 0.76 * Rand01(Hash(R + 1));
+						const double In = bBed ? 0.05 + 0.26 * Rand01(Hash(R + 2)) : 0.05 + 0.14 * Rand01(Hash(R + 2));
+						double Mx = X + 0.5, My = Y + 0.5;
+						if (Sides[s].X != 0) { Mx = Sides[s].X < 0 ? X + In : X + 1 - In; My = Y + Along; }
+						else { My = Sides[s].Y < 0 ? Y + In : Y + 1 - In; Mx = X + Along; }
+						const double Pick = Rand01(Hash(R + 3));
+						const int32 M = bBed ? (k == 0 || Pick < 0.45 ? MReeds + 1 : Pick < 0.8 ? MReeds : MRushes + (R >> 5) % 2)
+							: (Pick < 0.5 ? MReeds + (R >> 4) % 2 : MRushes + (R >> 5) % 2);
+						Add(M, Mx, My, Rand01(Hash(R + 4)) * 2.0 * PI, 0.8 + 0.45 * Rand01(Hash(R + 5)), false, R, Land->GroundLevel(Mx, My) * Lu);
 					}
+				}
+				const double Lilyish = VNoise(X / 3.1 + 11.0, Y / 3.1, 61u);
+				bool bNear = Banks > 0;
+				for (int32 Dy = -2; Dy <= 2 && !bNear; ++Dy) { for (int32 Dx = -2; Dx <= 2; ++Dx) { if (!Wet(TileAt(X + Dx, Y + Dy))) { bNear = true; break; } } }
+				if (bNear)
+				{
+					const double PLily = (Lilyish > 0.58 ? 0.95 : 0.1) * Shore;
+					const int32 NLily = Rand01(Hash(Seed + 7u)) < PLily ? (Lilyish > 0.58 ? 1 + int32(Hash(Seed + 8u) % 3) : 1) : 0;
+					for (int32 k = 0; k < NLily; ++k)
+					{
+						const uint32 R = Hash(Seed + 9u + 13u * k);
+						Add(MLily + (k == 0 && Lilyish > 0.58 ? 1 : (R & 1)), X + 0.15 + 0.7 * Rand01(R), Y + 0.15 + 0.7 * Rand01(Hash(R + 1)), Rand01(Hash(R + 2)) * 2.0 * PI,
+							0.8 + 0.5 * Rand01(Hash(R + 3)), false, R, AWbLand::WaterLevel() * Lu + 1.0);
+					}
+				}
+				if (Banks > 0 && Small > 0.0f && Rand01(Hash(Seed + 1701u)) < 0.12 * Small)
+				{
+					// stones in the shallows: their tops just out of the water
+					const uint32 R = Hash(Seed + 1703u);
+					const double Mx = X + 0.15 + 0.7 * Rand01(R), My = Y + 0.15 + 0.7 * Rand01(Hash(R + 1));
+					Add(Rand01(Hash(R + 2)) < 0.5 ? MStones : MRock + 2, Mx, My, Turn(R), 1.1 + 0.5 * Rand01(Hash(R + 3)), false, R, AWbLand::WaterLevel() * Lu - 14.0);
 				}
 				continue;
 			}
-			if (T.pieces != 0 || T.foundation || T.bridge_head || T.tunnel_mouth || T.structure != 0) { continue; }
+			if (Built(T)) { continue; }
 
-			// The trees the core counts: the same spots as 1a (scattered from the tile's number, room between them).
-			FVector2D Spots[24];
-			double SpotR[24];
+			// The trees the core counts. One or two: scattered from the tile's number, room between them (as 1a). Three or
+			// four: a closed wood, the trees spread over the tile's four quarters and grown to old trees, so their crowns
+			// meet. A lone tree in open land is now and then a big old one. Every crown keeps off a built neighbour.
+			FVector2D Spots[28];
+			double SpotR[28];
 			int32 NumSpots = 0;
-			for (int32 k = 0; k < FMath::Min<int32>(T.trees, 4); ++k)
+			const int32 NTrees = FMath::Min<int32>(T.trees, 4);
+			const bool bDense = NTrees >= 3 && Canopy > 0.0f;
+			const bool bLone = NTrees == 1 && TreesAround == 0;
+			const int32 SkipCell = NTrees == 3 ? int32(Seed % 4) : -1;
+			for (int32 k = 0, Cell = 0; k < NTrees; ++k, ++Cell)
 			{
 				const uint32 R = Hash(Seed + k * 977u);
 				FVector2D Spot(0.5, 0.5);
-				for (int32 Try = 0; Try < 8; ++Try)
+				if (bDense)
 				{
-					const uint32 Q = Hash(R + Try * 7919u);
-					Spot = FVector2D(0.06 + (Q & 1023) / 1023.0 * 0.88, 0.06 + ((Q >> 10) & 1023) / 1023.0 * 0.88);
-					bool bFree = true;
-					for (int32 j = 0; j < NumSpots; ++j) { if (FVector2D::Distance(Spot, Spots[j]) < 0.3) { bFree = false; break; } }
-					if (bFree) { break; }
+					if (Cell == SkipCell) { ++Cell; }
+					const int32 Cx = Cell % 2, Cy = Cell / 2;
+					Spot = FVector2D(0.27 + 0.46 * Cx + (Rand01(Hash(R + 5)) - 0.5) * 0.2, 0.27 + 0.46 * Cy + (Rand01(Hash(R + 6)) - 0.5) * 0.2);
+					if (NTrees == 3 && ((Cell == 0 && SkipCell == 1) || (Cell == 2 && SkipCell == 3))) { Spot.X += 0.16; }      // fill the empty quarter
+					if (NTrees == 3 && ((Cell == 1 && SkipCell == 0) || (Cell == 3 && SkipCell == 2))) { Spot.X -= 0.16; }
+				}
+				else
+				{
+					for (int32 Try = 0; Try < 8; ++Try)
+					{
+						const uint32 Q = Hash(R + Try * 7919u);
+						Spot = FVector2D(0.06 + (Q & 1023) / 1023.0 * 0.88, 0.06 + ((Q >> 10) & 1023) / 1023.0 * 0.88);
+						bool bFree = true;
+						for (int32 j = 0; j < NumSpots; ++j) { if (FVector2D::Distance(Spot, Spots[j]) < 0.3) { bFree = false; break; } }
+						if (bFree) { break; }
+					}
 				}
 				int32 CoreKind = FMath::Clamp<int32>(T.tree_kind, 0, 3);
 				const uint32 Mix = (R >> 24) & 15;
 				if (CoreKind < 3 && Mix < 5) { CoreKind = (CoreKind + 1 + (Mix & 1)) % 3; }
 				else if (CoreKind == 3 && Mix < 2) { CoreKind = 2; }
 				else if (CoreKind < 3 && Mix == 15) { CoreKind = 3; }
-				const int32 Kind = TreeKindFor(CoreKind, Hash(R + 17u), T.trees == 1 && TreesAround == 0);
+				const bool bOld = bLone && Rand01(Hash(R + 23u)) < 0.6 * OldTrees;
+				int32 Kind = TreeKindFor(CoreKind, Hash(R + 17u), bLone, bDense);
+				if (bOld && Kind != KFruit && Kind != KSpruce && Kind != KPine) { Kind = Rand01(Hash(R + 29u)) < 0.65 ? KOak : KLime; }
 				const uint32 Vr = (R >> 16) & 7;
-				const int32 Variant = Vr > 3 ? 0 : (Vr > 1 ? 1 : 2);
-				const float S = 0.72f + ((R >> 20) & 255) / 255.0f * 0.3f;      // as 1a: a little small on their tiles
-				int32 M = Kind * 3 + Variant;
+				int32 Variant = Vr > 3 ? 0 : (Vr > 1 ? 1 : 2);
+				const double U = ((R >> 20) & 255) / 255.0;
+				double S = 0.64 + 0.42 * U;                                  // young to grown: a little small on their tiles
+				if (bDense) { Variant = Vr > 2 ? 0 : 1; S = (0.96 + 0.28 * U) * (0.8 + 0.2 * Canopy); }
+				if (bOld) { Variant = 0; S = 1.12 + 0.3 * U; }
+				// keep the crown off built neighbours (track corridors stay open): move the tree away, then shrink it to fit
+				const double R0 = CrownM[Kind][Variant] * S / 16.0;
+				double Rc = R0;
+				for (int32 It = 0; It < 3 && NumBuilt > 0; ++It)
+				{
+					for (int32 b = 0; b < NumBuilt; ++b)
+					{
+						const FVector2D Lo(BuiltN[b].X, BuiltN[b].Y);
+						const FVector2D Qn(FMath::Clamp(Spot.X, Lo.X, Lo.X + 1.0), FMath::Clamp(Spot.Y, Lo.Y, Lo.Y + 1.0));
+						const FVector2D D = Spot - Qn;
+						const double L = D.Size(), Need = Rc + 0.04;
+						if (L < Need && L > 1e-6) { Spot += D / L * (Need - L); }
+					}
+					Spot = FVector2D(FMath::Clamp(Spot.X, 0.08, 0.92), FMath::Clamp(Spot.Y, 0.08, 0.92));
+				}
+				for (int32 b = 0; b < NumBuilt; ++b)
+				{
+					const FVector2D Lo(BuiltN[b].X, BuiltN[b].Y);
+					const FVector2D Qn(FMath::Clamp(Spot.X, Lo.X, Lo.X + 1.0), FMath::Clamp(Spot.Y, Lo.Y, Lo.Y + 1.0));
+					Rc = FMath::Min(Rc, FMath::Max(0.05, FVector2D::Distance(Spot, Qn) - 0.04));
+				}
+				if (Rc < R0) { S *= Rc / R0; }
+				const int32 M = Kind * 3 + Variant;
 				const double Yaw = FMath::DegreesToRadians(double((R >> 4) % 360));
 				Add(M, X + Spot.X, Y + Spot.Y, Yaw, S, false, R);      // without the look-2 trees: the 1a tree of that kind (below)
 				Spots[NumSpots] = Spot;
@@ -286,7 +443,7 @@ void AWbCover::RebuildBlock(int32 Bx, int32 By)
 			auto Free = [&](uint32 R, double Radius, double Margin, FVector2D Bias, FVector2D& Out, double Pull = 0.0, FVector2D Centre = FVector2D(0.5, 0.5))
 			{
 				if (bNearBuilt) { Margin = FMath::Max(Margin, Radius + 0.17); }
-				for (int32 Try = 0; Try < 10 && NumSpots < 24; ++Try)
+				for (int32 Try = 0; Try < 10 && NumSpots < 28; ++Try)
 				{
 					const uint32 Q = Hash(R + Try * 6151u);
 					FVector2D P(Margin + Rand01(Q) * (1.0 - 2.0 * Margin), Margin + Rand01(Hash(Q + 1)) * (1.0 - 2.0 * Margin));
@@ -302,11 +459,18 @@ void AWbCover::RebuildBlock(int32 Bx, int32 By)
 				}
 				return false;
 			};
-			// Ground cover: undergrowth in and at the edge of woods; grass and flowers on the meadows.
-			const double Lushness = VNoise(X / 4.5, Y / 4.5, 11u) * 0.7 + VNoise(X / 1.7, Y / 1.7, 23u) * 0.3;
-			const double Flowery = VNoise(X / 3.3 + 7.0, Y / 3.3, 37u);
 			auto Count = [&](double N, uint32 R) { return int32(FMath::Max(0.0, N + Rand01(R))); };
 			FVector2D P;
+			// a closed wood: a young tree in the middle, under the old crowns, so no hole stays in the canopy
+			if (bDense && !bNearBuilt && Rand01(Hash(Seed + 1501u)) < 0.75 * Canopy)
+			{
+				const uint32 R = Hash(Seed + 1503u);
+				const FVector2D C(0.5, 0.5);
+				Spots[NumSpots] = C;
+				SpotR[NumSpots++] = 0.1;
+				Add(MSapling + (R % 3), X + C.X + (Rand01(Hash(R + 3)) - 0.5) * 0.12, Y + C.Y + (Rand01(Hash(R + 4)) - 0.5) * 0.12, Turn(R), 1.35 + 0.5 * Rand01(Hash(R + 2)), false, R);
+			}
+			// Ground cover: undergrowth in and at the edge of woods; grass and flowers on the meadows.
 			if (T.trees > 0)
 			{
 				const double Dense = Undergrowth * (0.6 + 0.25 * T.trees);
@@ -353,23 +517,46 @@ void AWbCover::RebuildBlock(int32 Bx, int32 By)
 				const uint32 R = Hash(Seed + 809u);
 				if (Free(R, 0.07, 0.1, FVector2D(0, 0), P)) { Add(MBush + (R % 3), X + P.X, Y + P.Y, Rand01(Hash(R + 1)) * 2.0 * PI, 0.8 + 0.4 * Rand01(Hash(R + 2)), false, R); }
 			}
-			// patches of long grass and wildflowers: many where the meadow is lush, few in woods, none on the sand
-			const double NPatch = Lush * (T.trees > 0 ? 0.8 : 1.2 + 10.0 * Lushness * Lushness);
+			// flora-2, small things that reward a close look (drawn only): in woods a fallen log, a stump, a boulder; at a
+			// wood's edge brambles, a stump; in open land now and then a boulder, molehills, a bramble patch
+			if (Small > 0.0f)
+			{
+				const uint32 R = Hash(Seed + 1601u);
+				const double U = Rand01(R);
+				const double Sz = 0.8 + 0.45 * Rand01(Hash(R + 2));
+				int32 M = -1;
+				double Rad = 0.08;
+				bool bAlign = true;
+				const int32 Two = int32((R >> 3) & 1), Three = int32((R >> 3) % 3);
+				if (T.trees >= 2) { M = U < 0.16 * Small ? MLog + Two : U < 0.30 * Small ? MStump + Two : U < 0.37 * Small ? MRock + Three : -1; Rad = 0.12; }
+				else if (T.trees == 1 || TreesAround > 0) { M = U < 0.09 * Small ? MBramble + Two : U < 0.15 * Small ? MStump + Two : U < 0.19 * Small ? MRock + Three : -1; }
+				else if (!bNearBuilt) { M = U < 0.035 * Small ? MRock + Three : (U < 0.065 * Small && !bLow) ? int32(MMole) : U < 0.08 * Small ? MBramble + Two : -1; }
+				if (M >= MStump && M < MMole) { bAlign = false; }
+				if (M >= MBramble) { bAlign = false; }
+				if (M >= 0 && Free(Hash(R + 7), Rad, 0.12, FVector2D(0, 0), P)) { Add(M, X + P.X, Y + P.Y, Turn(R), Sz, bAlign, R); }
+			}
+			// patches of long grass and wildflowers where the land's long grass and flower drifts are (the same fields as the
+			// ground's colour: AWbCover::GroundCode), few in woods, none on the sand
+			const double LgT = LongAt(X + 0.5, Y + 0.5), FlT = FlowerAt(X + 0.5, Y + 0.5);
+			const double NPatch = Lush * (T.trees > 0 ? 0.8 : 1.0 + 8.0 * FMath::Max(LgT, FlT));
 			for (int32 k = 0, n = Count(NPatch, Seed >> 11); k < n; ++k)
 			{
 				const uint32 R = Hash(Seed + 907u * (k + 1));
 				// patches gather round a spot of the tile (swathes of long grass, a corner of flowers), not spread evenly
 				const FVector2D Centre(0.2 + 0.6 * Rand01(Hash(Seed + 1301u)), 0.2 + 0.6 * Rand01(Hash(Seed + 1303u)));
-				if (!Free(R, 0.07, 0.1, FVector2D(0, 0), P, 0.45, Centre)) { continue; }
+				if (!Free(R, 0.07, 0.1, FVector2D(0, 0), P, 0.35, Centre)) { continue; }
 				if (Land->GroundLevel(X + P.X, Y + P.Y) * Lu < 150.0) { continue; }      // the shore's sand strip stays bare
-				const bool bFlowers = Rand01(Hash(R + 3)) < 0.15 + 0.7 * Flowery * Flowery;
-				Add((bFlowers ? MFlowers : MGrass) + (R % 3), X + P.X, Y + P.Y, Rand01(Hash(R + 1)) * 2.0 * PI, 0.7 + 0.8 * Rand01(Hash(R + 2)), true, R);
+				const double Fl = FlowerAt(X + P.X, Y + P.Y), Lg = LongAt(X + P.X, Y + P.Y);
+				const bool bFlowers = Rand01(Hash(R + 3)) < 0.06 + 0.9 * Fl;
+				if (!bFlowers && Rand01(Hash(R + 4)) > 0.3 + 0.7 * Lg) { continue; }
+				Add((bFlowers ? MFlowers : MGrass) + (R % 3), X + P.X, Y + P.Y, Rand01(Hash(R + 1)) * 2.0 * PI, 0.75 + 0.8 * Rand01(Hash(R + 2)), true, R);
 			}
-			// reeds and rushes where a shore tile dips to the water
+			// reeds and rushes where a shore tile dips to the water, stones on its sand now and then
 			if (T.shore && Shore > 0.0f)
 			{
 				int32 Placed = 0;
-				for (int32 k = 0; k < 16 && Placed < 5; ++k)
+				const int32 Want = VNoise(X / 2.6 + 3.3, Y / 2.6, 53u) > 0.52 ? 8 : 4;
+				for (int32 k = 0; k < 20 && Placed < Want; ++k)
 				{
 					const uint32 R = Hash(Seed + 1009u * (k + 1));
 					const double U = 0.08 + 0.84 * Rand01(R), V = 0.08 + 0.84 * Rand01(Hash(R + 1));
@@ -378,6 +565,12 @@ void AWbCover::RebuildBlock(int32 Bx, int32 By)
 					const int32 M = Rand01(Hash(R + 3)) < 0.6 ? MReeds + (R >> 4) % 2 : MRushes + (R >> 5) % 2;
 					Add(M, X + U, Y + V, Rand01(Hash(R + 4)) * 2.0 * PI, 0.8 + 0.4 * Rand01(Hash(R + 5)), false, R, Lv * Lu);
 					++Placed;
+				}
+				if (Small > 0.0f && Rand01(Hash(Seed + 1801u)) < 0.15 * Small)
+				{
+					const uint32 R = Hash(Seed + 1803u);
+					const double U = 0.15 + 0.7 * Rand01(R), V = 0.15 + 0.7 * Rand01(Hash(R + 1));
+					if (Land->GroundLevel(X + U, Y + V) < 0.3) { Add(MStones, X + U, Y + V, Turn(R), 1.2 + 0.6 * Rand01(Hash(R + 2)), true, R); }
 				}
 			}
 		}
@@ -400,6 +593,13 @@ void AWbCover::RebuildBlock(int32 Bx, int32 By)
 			Comp = NewObject<UInstancedStaticMeshComponent>(this);
 			Comp->SetupAttachment(RootComponent);
 			Comp->SetStaticMesh(Assets.Mesh(Name));
+			// flora-2: the plant materials with their flora.* tune overrides (shared dynamic instances)
+			for (int32 i = 0; i < Comp->GetNumMaterials(); ++i)
+			{
+				UMaterialInterface* Mi = Comp->GetMaterial(i);
+				UMaterialInterface* Fm = FloraMaterial(Mi);
+				if (Fm != Mi) { Comp->SetMaterial(i, Fm); }
+			}
 			Comp->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 			Comp->SetCastShadow(CastsShadow(M));
 			Comp->NumCustomDataFloats = 1;

@@ -94,3 +94,25 @@ cover.fade_near_m = 3000
 cover.fade_far_m = 4500
 tree.wind_near_m = 4500
 tree.wind_far_m = 6000
+# flora-2 (plants, second round): each plant's own sway (0 = only the gusts), small things (boulders, logs, stumps,
+# molehills, brambles, stones in the shallows), how closed a wood of 3-4 trees a tile grows (its trees' size and a young
+# tree under them), how often a lone tree in open land is a big old one
+tree.sway = 1
+cover.small = 1
+tree.canopy = 1
+tree.old = 1
+# flora-2: the plants' colours (sRGB tints of the plant material slots; the balance is done here). Deep cool green
+# (spruce, oak, hawthorn) to warm yellow-green (lime, birch); .hue = how far each plant's colour wanders (1 = as made)
+flora.fo2_leaf_oak = 0.25 0.34 0.13
+flora.fo2_leaf_lime = 0.42 0.50 0.18
+flora.fo2_leaf_birch = 0.52 0.58 0.23
+flora.fo2_leaf_poplar = 0.31 0.41 0.19
+flora.fo2_leaf_haw = 0.26 0.35 0.15
+flora.fo2_leaf_fruit = 0.37 0.46 0.19
+flora.fo2_needle = 0.13 0.21 0.16
+flora.fo2_needle_pine = 0.23 0.31 0.17
+flora.fo2_blossom = 0.97 0.94 0.93
+flora.fo2_bark_birch = 0.86 0.84 0.79
+flora.fo2_grass = 0.43 0.48 0.19
+flora.fo2_fern = 0.33 0.42 0.15
+flora.fo2_reed = 0.44 0.52 0.24

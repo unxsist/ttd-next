@@ -6,6 +6,7 @@
 world towns 0
 world rivers 0
 seed 1
+sandbox on
 play
 speed 0
 mark hash start

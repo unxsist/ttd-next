@@ -49,8 +49,37 @@ def placeholder(shape, group):
     return w, h, bytes(px)
 
 
+# A symbol from the one-colour icon set (icons.bin) in a picture's corner, where a model alone cannot say it (the
+# plan, 2026-11-22: raise and lower told apart at a glance). Charcoal ink on a soft ivory halo.
+OVERLAY = {"pic_raise": "raise_land", "pic_lower": "lower_land"}
+INK, HALO = "#3a2f26", "#f4efe4"
+
+
+def icon_mask(name, out):
+    import json
+    names = json.load(open(os.path.join(REPO, "game", "Content", "Ui", "tokens.json")))["icons"]["names"]
+    b = open(os.path.join(REPO, "game", "Content", "Ui", "icons.bin"), "rb").read()
+    n, c, _ = struct.unpack("<III", b[4:16])
+    px = zlib.decompress(b[16:])
+    i = names.index(name)
+    open(out, "wb").write(b"P5 %d %d 255\n" % (c, c) + px[i * c * c:(i + 1) * c * c])
+
+
 def load_png(path, shape):
     w, h = SIZES[shape]
+    name = os.path.splitext(os.path.basename(path))[0]
+    if name in OVERLAY:
+        import tempfile
+        tmp = tempfile.mkdtemp()
+        m = os.path.join(tmp, "m.pgm")
+        icon_mask(OVERLAY[name], m)
+        s = w * 40 // 100
+        out = os.path.join(tmp, "o.png")
+        subprocess.run(["magick", path, "-resize", f"{w}x{h}!",
+                        "(", m, "-resize", f"{s}x{s}", "-morphology", "dilate", "disk:5", "-blur", "0x2", "-background", HALO, "-alpha", "shape", ")",
+                        "-geometry", "+6+4", "-composite",
+                        "(", m, "-resize", f"{s}x{s}", "-background", INK, "-alpha", "shape", ")", "-geometry", "+6+4", "-composite", out], check=True)
+        path = out
     # A little more contrast and colour than the render (small pictures read by their silhouette and their colours):
     # an S-curve and +12 % saturation on the colour only; the alpha is untouched.
     raw = subprocess.run(["magick", path, "-alpha", "on", "-resize", f"{w}x{h}!",

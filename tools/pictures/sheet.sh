@@ -1,17 +1,17 @@
 #!/usr/bin/env bash
 # Review sheets of the picture atlas at real size (art-icons, the notes of step 2a-pictures):
-#   tools/pictures/sheet.sh [pics dir]   (default art/out/art-icons/pics)
+#   tools/pictures/sheet.sh              (reads what ships: game/Content/Ui/pictures.bin, through unpack.py)
 # 1. docs/steps/frames/n2_pictures_sheet.jpg: every picture on the light card, at the bar's 58 px and the tray's
 #    116 px, the vehicles as trains from their side pictures, a locked (dimmed) row.
 # 2. docs/steps/frames/n2_pictures_on_frame.jpg: the pictures on a real game frame (the mock-up's own background,
 #    art/2d/ui2/look_light/ref_world.png, 2580 x 1080) at the mock-up's places and sizes, over the mock-up for comparison.
-# Each picture is scaled as the game does it (FWbUiPictures::Raster: the 256 master, an area filter to the exact
+# Each picture is scaled as the game does it (FWbUiPictures::Raster: the atlas's master, an area filter to the exact
 # size, a light unsharp mask; the dimmed variant greyed and lightened). The cards and buttons here are plain
 # rectangles standing in for the interface's engine styling; only the pictures are the point. ImageMagick only.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
-src="${1:-art/out/art-icons/pics}"
 tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
+src="$tmp/atlas"; python3 tools/pictures/unpack.py "$src" >/dev/null
 font="game/Content/Ui/Fonts/Inter-Medium.ttf"
 card='#f4efe4'; btn='#e9e2d3'; ink='#3a2f26'
 
@@ -20,7 +20,7 @@ pic() {
   local n="$1" h="$2" dim="${3:-}" out="$tmp/$1_$2${3:+_d}.png" f="$src/$1.png" w
   [[ -f "$out" ]] && { echo "$out"; return; }
   if [[ ! -f "$f" ]]; then magick -size "${h}x${h}" xc:'#c9b9a0' -alpha set -channel A -evaluate set 70% +channel "$out"; echo "$out"; return; fi
-  local look=(-channel RGB -sigmoidal-contrast 3.2x45% -modulate 100,112,100 +channel)   # as tools/pictures/pack.py
+  local look=()   # the atlas's masters already carry pack.py's look
   if [[ "$n" == side_* ]]; then w=$(( h * 256 / 144 )); magick "$f" -resize 256x144! "${look[@]}" "$tmp/m.png"; else w=$h; magick "$f" -resize 256x256! "${look[@]}" "$tmp/m.png"; fi
   magick "$tmp/m.png" -filter box -resize "${w}x${h}!" -unsharp 0x0.8+0.35+0 "$out"
   if [[ -n "$dim" ]]; then

@@ -479,6 +479,7 @@ water.mat.RapidColor = 0.78 0.81 0.80
 water.mat.LakeSand = 0.11
 water.mat.RiverSand = 35
 water.mat.ShoreScale = 9
-# rivers: the meadow comes down to the water in patches (0 off); bushes on the bank's lip (the chance of each of three)
-river.meadow = 1
-river.bank_bushes = 0.3
+# rivers: the meadow comes down to the water in patches (1 on); bushes on the bank's lip (the chance of each of three,
+# 0.3 tried). Both off: in the day's frames they made no clear difference yet (the notes of step day-water)
+river.meadow = 0
+river.bank_bushes = 0

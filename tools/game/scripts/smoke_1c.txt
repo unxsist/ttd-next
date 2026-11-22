@@ -7,6 +7,7 @@
 world towns 0
 world rivers 0
 seed 1
+sandbox on
 play
 speed 0
 cam 50 31 -30 24
@@ -149,6 +150,7 @@ xkey F1
 # a depot whose doors join the line at 46 makes 46 a junction: a row from 45 passes it as TTD's drag does (signals
 # at 45, 49 and 53, none on the junction tile 46; the core's walk went on over junctions from 2026-11-22)
 seed 1
+sandbox on
 speed 0
 cmd track 44 31 0 57 31
 cam 50.5 31.5 -30 20

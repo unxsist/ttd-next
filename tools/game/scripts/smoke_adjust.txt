@@ -9,6 +9,7 @@ world towns 1
 world rivers 1
 world fields 1
 seed 1
+sandbox on
 play
 speed 1
 wait 20

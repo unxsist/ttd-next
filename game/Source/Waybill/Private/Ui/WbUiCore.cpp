@@ -1419,7 +1419,7 @@ void FWbDraw::PictureOr(FName Pic, FName FallbackIcon, const FWbRect& R, bool bD
 	if (!Pic.IsNone() && FWbUiPictures::Get().Has(Pic))
 	{
 		// dimmed (locked): art-icons' grey variant, brought down a little so the thing stays recognisable
-		Picture(Pic, R, bDimmed ? FWbCol(0.8f, 0.8f, 0.8f, Alpha) : FWbCol(1.0f, 1.0f, 1.0f, Alpha), bDimmed);
+		Picture(Pic, R, bDimmed ? FWbCol(0.64f, 0.64f, 0.64f, Alpha) : FWbCol(1.0f, 1.0f, 1.0f, Alpha), bDimmed);
 		return;
 	}
 	const FName Ic = !FallbackIcon.IsNone() ? FallbackIcon : Pic;

@@ -98,6 +98,7 @@ private:
 	FName GuidePulse;
 	bool bGuideMark = false;
 	FVector GuideMarkAt = FVector::ZeroVector;
+	FIntRect GuideMarkTiles;      // the marked footprint (the ring goes round it)
 	bool bChainDone = false;
 	uint64 GuideSeed = ~0ull;
 	uint64 TrackRevision = ~0ull;

@@ -191,7 +191,7 @@ void FWbHud::Guide()
 	AWbCameraRig* Rig = Game->GetRig();
 	AWbLand* Land = Game->GetLand();
 	auto Ground = [&](const FIntRect& T) { const double Cx = (T.Min.X + T.Max.X) * 0.5, Cy = (T.Min.Y + T.Max.Y) * 0.5; return Wb::ToUE(Cx, Cy, Land ? Land->SurfaceLevel(Cx, Cy) : 0.0); };
-	auto Mark = [&](const FIntRect& T) { GuideMarkAt = Ground(T); bGuideMark = true; };
+	auto Mark = [&](const FIntRect& T) { GuideMarkAt = Ground(T); GuideMarkTiles = T; bGuideMark = true; };
 	// the camp nearest the middle of the screen
 	const FWbSite* Camp = nullptr; float Best = 1e30f;
 	bool bCampServed = false, bWorks = false, bWorksServed = false;
@@ -228,6 +228,7 @@ void FWbHud::Guide()
 		// the depot: a click on it opens its panel, where the train is bought
 		const auto& Dp = Depots[0];
 		GuideMarkAt = Wb::ToUE(Dp.x + 0.5, Dp.y + 0.5, Dp.z);
+		GuideMarkTiles = FIntRect(Dp.x, Dp.y, Dp.x + 1, Dp.y + 1);
 		bGuideMark = Game->Panel != EWbPanel::Depot;
 	}
 }
@@ -240,12 +241,23 @@ void FWbHud::GuideMark()
 	P /= Scale;
 	const FWbLook& L = D.L;
 	const float B = 0.5f + 0.5f * FMath::Sin(float(Now) * 2.0f * PI / 1.7f);
-	const float Rr = 30.0f + 6.0f * B;
-	const FWbRect Ring(P.X - Rr, P.Y - Rr * 0.6f, 2.0f * Rr, 1.2f * Rr);     // lying on the ground, seen from above
-	D.Stroke(Ring.Inset(-1.5f), FWbCol(1.0f, 1.0f, 1.0f, 0.35f + 0.25f * B), Ring.H * 0.5f, 4.0f, false);
-	D.Stroke(Ring, L.Accent.WithA(0.65f + 0.35f * B), Ring.H * 0.5f, 2.5f, false);
+	// round the footprint: its four corners on the ground, projected, and a little room
+	FVector2f Lo(P), Hi(P);
+	const double Z = GuideMarkAt.Z;
+	const FIntRect& T = GuideMarkTiles;
+	for (const FIntPoint& Cn : { T.Min, FIntPoint(T.Max.X, T.Min.Y), T.Max, FIntPoint(T.Min.X, T.Max.Y) })
+	{
+		FVector2f Q;
+		FVector At = Wb::ToUE(Cn.X, Cn.Y, 0.0); At.Z = Z;
+		if (Game->GetRig()->Project(At, Q)) { Q /= Scale; Lo = FVector2f(FMath::Min(Lo.X, Q.X), FMath::Min(Lo.Y, Q.Y)); Hi = FVector2f(FMath::Max(Hi.X, Q.X), FMath::Max(Hi.Y, Q.Y)); }
+	}
+	const float Grow = 12.0f + 5.0f * B;
+	const FWbRect Ring(Lo.X - Grow, Lo.Y - Grow * 0.6f, Hi.X - Lo.X + 2.0f * Grow, Hi.Y - Lo.Y + 1.2f * Grow);     // lying on the ground
+	const float Rr = Ring.H * 0.5f;
+	D.Stroke(Ring.Inset(-1.5f), FWbCol(1.0f, 1.0f, 1.0f, 0.35f + 0.25f * B), Rr, 4.0f, false);
+	D.Stroke(Ring, L.Accent.WithA(0.65f + 0.35f * B), Rr, 2.5f, false);
 	// a chevron over it, bobbing gently
-	const float Cs = 26.0f, Cy = P.Y - Rr * 0.6f - 34.0f - 6.0f * B;
+	const float Cs = 26.0f, Cy = Ring.Y - 40.0f - 6.0f * B;
 	const FWbRect Disc(P.X - 17.0f, Cy - 4.0f, 34.0f, 34.0f);
 	for (const FWbShadowLayer& Sh : L.ShadowTight) { D.Shadow(Disc, Sh, 17.0f); }
 	D.Fill(Disc, L.CardSolid, 17.0f);

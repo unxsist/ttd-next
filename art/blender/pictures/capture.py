@@ -178,7 +178,9 @@ def tex_image(name):
     return TEX_IMG[name]
 
 
-ICON_LIFT = {"eng_paint": 2.2, "vh_black": 1.6, "tk_ballast": 0.62, "st_stone": 0.8}
+ICON_LIFT = {"eng_paint": 2.2, "vh_black": 1.6, "tk_ballast": (0.80, 0.62, 0.45), "st_stone": 0.8,
+             # the track and bridge as signs: bright rail heads, dark sleepers, warm ballast; lighter girders
+             "tk_railhead": 2.0, "tk_sleeper": 0.55, "br_steel": 1.15, "br_steel_dark": 1.15}
 
 
 def glb_factors(path):
@@ -211,7 +213,9 @@ def game_material(mat, factors):
     if slot in ICON_LIFT:
         # a 58 px sign needs clear local colour: the engines' deep green reads as black at that size (the
         # plan: "the engine a clear green"); pictures only, the game's livery is unchanged
-        tint = [min(1.0, c * ICON_LIFT[slot]) for c in tint]
+        k = ICON_LIFT[slot]
+        k = k if isinstance(k, tuple) else (k, k, k)
+        tint = [min(1.0, c * f) for c, f in zip(tint, k)]
     if slot in T["LEAF_TINT"]:
         tint = list(lin(T["LEAF_TINT"][slot]))
     for n in list(nt.nodes):
@@ -497,14 +501,43 @@ def recipe(*names, **kw):
 # tools
 @recipe("pic_track")
 def r_track(p):
-    p.put("track_core_straight", -6)
-    p.put("track_h0", 2)
-    return {"az": -40, "el": 48}
+    """One bold piece: closer and steeper, so rails and sleepers separate at 58 px."""
+    p.put("track_core_straight", -4)
+    p.put("track_h0", 4)
+    return {"az": -32, "el": 64, "margin": 0.02}
+
+
+@recipe("dbg_station_canopy")
+def r_station(p):
+    """Tried 2026-11-22 for pic_station: a platform with its canopy and lamps, the track alongside (the mock-up's
+    idea). At 58 px the kit's thin cast-iron posts vanish and the roof floats; the building version reads better."""
+    for x in (-8, 0):
+        p.put("track_core_straight", x)
+    p.put("st_plat_half_l", 0)
+    p.put("st_plat_half_l", 0, mirror_x=True)
+    p.put("st_canopy_l", 0)
+    p.put("st_canopy_l", 0, mirror_x=True)
+    p.put("st_lamp_l", 0)
+    p.put("st_lamp_l", 0, mirror_x=True)
+    p.put("st_bench_l", 0)
+    return {"az": 152, "el": 19, "margin": 0.02}
+
+
+@recipe("dbg_station_short")
+def r_station_short(p):
+    """One 8 m platform with its canopy, lamp and bench, the rails in front: short and chunky like the mock-up's."""
+    p.put("track_core_straight", 0)
+    p.put("st_plat_half_l", 0)
+    p.put("st_canopy_l", 0)
+    p.put("st_lamp_l", 0)
+    p.put("st_bench_l", 0)
+    return {"az": 158, "el": 18, "margin": 0.02}
 
 
 @recipe("pic_station")
-def r_station(p):
-    """The canopy and the building on one platform, the track in front."""
+def r_station_b(p):
+    """The station: the building with its canopy on the platform, the track in front. Compared at 58 px with a
+    platform and canopy alone (dbg_station_canopy, dbg_station_short), this reads as "station" best."""
     for x in (-8, 0):
         p.put("track_core_straight", x)
     p.put("st_plat_half_l", 0)
@@ -563,18 +596,27 @@ SQ["node_signalling"] = (sig("path"), {})
 
 @recipe("pic_bridge", "node_bridges")
 def r_bridge(p):
+    """A bridge as a bridge: one girder span on a pier at each end, air and water under it, seen low and side-on so
+    the opening under the deck is the picture."""
     p.put("bridge_deck", -8, 0, 5)
     for x in (-8, 8):
-        p.put("bridge_pier", x, 0, 0)
-    return {"az": -52, "el": 26}
+        p.put("bridge_pier", x, 0, 0, keep=(-5, 5, -6, 6), floor=-0.05)
+    water(p, -9.5, 9.5, -5.0, 5.0, -1.7)
+    return {"az": -26, "el": 16, "margin": 0.02}
 
 
 @recipe("pic_tunnel")
 def r_tunnel(p):
+    """The portal at a three-quarter: the stone arch and its dark mouth, the track running in, a grassed hill rising
+    behind and over it."""
+    # the model is a cutting between wing walls with the arch at its far end (about 14 m in) and its own land
+    # rising over the bore; the hill sits behind the arch, so it rises over it without hiding it
     p.put("tunnel_portal")
-    for x in (-16, -8):
-        p.put("track_core_straight", x)
-    return {"az": -120, "el": 30}
+    for x in (-8, 0, 8):
+        p.put("track_core_straight", x, keep=(0.0, 6.6, -3.0, 3.0) if x == 8 else None)
+    hill(p, x=33.0, rx=15.0, ry=11.0, h=12.0, rgb=(0.27, 0.42, 0.13))
+    mouth(p, 15.2, 3.0, 5.3)
+    return {"az": -104, "el": 20, "margin": 0.02}
 
 
 def works_or_standin(p, asset, standin, extra=()):
@@ -591,6 +633,52 @@ def works_or_standin(p, asset, standin, extra=()):
 # Works: a picture is a sign, not a map : the thing that says what it is, closer, from a
 # lower three-quarter angle, the yard cut away, with the engines' contrast (less sky fill, a stronger warm key).
 WORKS_LOOK = {"margin": 0.04}
+
+
+def water(p, x0, x1, y0, y1, z):
+    """A strip of water under a bridge: the game's water colour, glossy (scripted here; the game's water is a shader)."""
+    import bmesh
+    bm = bmesh.new()
+    bmesh.ops.create_cube(bm, size=1.0)
+    bmesh.ops.scale(bm, verts=bm.verts[:], vec=(x1 - x0, y1 - y0, 0.3))
+    bmesh.ops.translate(bm, verts=bm.verts[:], vec=((x0 + x1) / 2, (y0 + y1) / 2, z - 0.15))
+    me = bpy.data.meshes.new("water")
+    bm.to_mesh(me)
+    bm.free()
+    me.materials.append(mat("pic_water", (0.30, 0.47, 0.52), 0.08))
+    link(p, me, "water")
+
+
+def mouth(p, x, half_w, h):
+    """The tunnel's dark: a black wall just inside the arch, so the mouth reads dark (the bore is open in the model)."""
+    import bmesh
+    bm = bmesh.new()
+    bmesh.ops.create_cube(bm, size=1.0)
+    bmesh.ops.scale(bm, verts=bm.verts[:], vec=(0.4, 2 * half_w, h))
+    bmesh.ops.translate(bm, verts=bm.verts[:], vec=(x, 0.0, h / 2))
+    me = bpy.data.meshes.new("mouth")
+    bm.to_mesh(me)
+    bm.free()
+    me.materials.append(mat("pic_dark", (0.03, 0.03, 0.035), 0.9))
+    link(p, me, "mouth")
+
+
+def hill(p, x, rx, ry, h, rgb=None):
+    """A grassed hill over a tunnel portal, rising behind it (scripted; the land is not a mesh asset)."""
+    import bmesh
+    bm = bmesh.new()
+    bmesh.ops.create_uvsphere(bm, u_segments=32, v_segments=16, radius=1.0)
+    for v in bm.verts:
+        v.co.x = v.co.x * rx + x
+        v.co.y *= ry
+        v.co.z = max(v.co.z, 0.0) * h - 0.2
+    me = bpy.data.meshes.new("hill")
+    bm.to_mesh(me)
+    bm.free()
+    me.materials.append(mat("pic_hill", rgb, 0.95) if rgb else grass_mat())
+    for poly in me.polygons:
+        poly.use_smooth = True
+    link(p, me, "hill")
 
 
 def ground_patch(p, x0, x1, y0, y1, rgb=(0.66, 0.55, 0.40), r=2.5, t=0.35):

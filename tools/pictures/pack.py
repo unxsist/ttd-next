@@ -65,12 +65,29 @@ def icon_mask(name, out):
     open(out, "wb").write(b"P5 %d %d 255\n" % (c, c) + px[i * c * c:(i + 1) * c * c])
 
 
+FILL = 250   # a square picture's longer side after the crop: it fills its square (256), 3 px of air each side
+
+
+def fill_square(path, w, tmp):
+    """Crops a square picture to its opaque bounds (alpha over 6 %, so the faintest shadow halo does not count) and
+    scales it so its longer side fills the square, centred. The plan: ours sat at about 70 % of the well
+    beside the mock-up's. Side pictures are never cropped: they keep one scale and one baseline."""
+    box = subprocess.run(["magick", path, "-alpha", "extract", "-threshold", "6%", "-format", "%@", "info:"],
+                         check=True, capture_output=True, text=True).stdout.strip()
+    out = os.path.join(tmp, "f.png")
+    subprocess.run(["magick", path, "-crop", box, "+repage", "-resize", f"{FILL}x{FILL}", "-background", "none",
+                    "-gravity", "center", "-extent", f"{w}x{w}", out], check=True)
+    return out
+
+
 def load_png(path, shape):
+    import tempfile
     w, h = SIZES[shape]
     name = os.path.splitext(os.path.basename(path))[0]
+    tmp = tempfile.mkdtemp()
+    if shape == "sq":
+        path = fill_square(path, w, tmp)
     if name in OVERLAY:
-        import tempfile
-        tmp = tempfile.mkdtemp()
         m = os.path.join(tmp, "m.pgm")
         icon_mask(OVERLAY[name], m)
         s = w * 40 // 100

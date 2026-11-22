@@ -143,5 +143,57 @@ expect handbook which
 wait 6
 jshot c13_handbook_which
 xkey F1
+
+# ---- rows by drag through the real input (playtest finding 10), on a fresh line of seed 1's plateau (no depot):
+# a first row, removed by Ctrl+drag, the same row again, a row the other way, a row over a line with one signal; then
+# a depot whose doors join the line at 46 makes 46 a junction: a row from 45 stops there (the core's walk stops at a
+# junction), a row from 47 does not
+seed 1
+speed 0
+cmd track 44 31 0 57 31
+cam 50.5 31.5 -30 20
+wait 10
+tool signal
+sigkind 4
+xdrag tile:45.5,31.3 tile:56.5,31.3 20
+expect exec_ok
+expect signals 3
+xdrag tile:45.5,31.3 tile:56.5,31.3 20 ctrl
+expect exec_ok
+expect signals 0
+xdrag tile:45.5,31.3 tile:56.5,31.3 20
+expect exec_ok
+expect signals 3
+jshot c14_row_again
+xdrag tile:45.5,31.3 tile:56.5,31.3 20 ctrl
+expect signals 0
+xdrag tile:56.5,31.7 tile:45.5,31.7 20
+expect exec_ok
+expect signals 3
+jshot c15_row_back
+xdrag tile:56.5,31.7 tile:45.5,31.7 20 ctrl
+expect signals 0
+xmouse tile:51.5,31.3
+wait 3
+xclick
+expect signals 1
+xdrag tile:45.5,31.3 tile:56.5,31.3 20
+expect exec_ok
+expect signals_min 3
+jshot c16_row_over_one
+xdrag tile:45.5,31.3 tile:56.5,31.3 20 ctrl
+expect signals 0
+tool depot
+xmouse tile:46.5,32.3
+wait 4
+xclick
+expect depots 1
+tool signal
+xdrag tile:45.5,31.3 tile:56.5,31.3 20
+expect signals 1
+jshot c17_row_stops_at_depot_junction
+xdrag tile:47.5,31.3 tile:56.5,31.3 20
+expect signals_min 3
+tool none
 expect stand_ins_max 99
 quit

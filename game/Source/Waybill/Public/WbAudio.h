@@ -65,7 +65,8 @@ private:
 		FVector Pos = FVector::ZeroVector;
 	};
 
-	USoundWave* Wave(const FString& Name);
+	/** A sound by name, cached (null when missing; bProbe: missing is expected, say nothing). */
+	USoundWave* Wave(const FString& Name, bool bProbe = false);
 	/** One of a group name_01, name_02 ... (never the same twice running), or the name itself. */
 	USoundWave* Pick(const FString& Name);
 	void Play(const FString& Name, float Vol, float Pitch, const FVector* At, const TCHAR* Group);

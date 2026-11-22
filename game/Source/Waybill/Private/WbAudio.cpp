@@ -179,21 +179,21 @@ void UWbAudio::ApplyVolume()
 
 // ------------------------------------------------------------------------------------------------ sounds
 
-USoundWave* UWbAudio::Wave(const FString& Name)
+USoundWave* UWbAudio::Wave(const FString& Name, bool bProbe)
 {
 	if (TObjectPtr<USoundWave>* Found = Waves.Find(Name)) { return *Found; }
 	const FString Leaf = FPaths::GetCleanFilename(Name);
 	USoundWave* W = LoadObject<USoundWave>(nullptr, *FString::Printf(TEXT("/Game/Sound/%s.%s"), *Name, *Leaf), nullptr, LOAD_NoWarn | LOAD_Quiet);
 	if (W && Name.EndsWith(TEXT("_loop"))) { W->VirtualizationMode = EVirtualizationMode::PlayWhenSilent; }
 	Waves.Add(Name, W);
-	if (!W) { UE_LOG(LogWb, Display, TEXT("LogWb: audio: no sound %s"), *Name); }
+	if (!W && !bProbe) { UE_LOG(LogWb, Display, TEXT("LogWb: audio: no sound %s"), *Name); }
 	return W;
 }
 
 USoundWave* UWbAudio::Pick(const FString& Name)
 {
 	int32 N = 0;
-	while (N < 9 && Wave(FString::Printf(TEXT("%s_%02d"), *Name, N + 1))) { ++N; }
+	while (N < 9 && Wave(FString::Printf(TEXT("%s_%02d"), *Name, N + 1), true)) { ++N; }
 	if (N == 0) { return Wave(Name); }
 	int32& Last = LastPick.FindOrAdd(Name, -1);
 	int32 K = Rng.RandRange(0, N - 1);

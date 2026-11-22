@@ -7,38 +7,56 @@ Code: `core/src/chain.cpp`; the contract is `core/include/wb/chain.h`.
 - A node has an id, a key (its picture and name), a place in the tree (column, row, and the nodes its lines come
   from), what it **opens**, and two or three **deeds**.
 - States: **later** (shown locked; comes in a later step, cannot be selected), **waiting**, **selected**, **open**.
-- **One node is selected at a time.** A new game selects the first (Signalling) so the goal card always has a goal.
-  `SelectNode{node}` picks another waiting node, or none (0); not an undo step, logged. Refused: no such node
-  (`NoSuchNode`), a later one (`NodeLater`), an open one (`NodeOpen`).
+- **One node is selected at a time: the one the goal card shows.** A new game selects the first (Signalling) so the
+  goal card always has a goal. `SelectNode{node}` picks another waiting node, or none (0); not an undo step, logged.
+  Refused: no such node (`NoSuchNode`), a later one (`NodeLater`), an open one (`NodeOpen`). Selecting does not gate
+  any counting (changed, below).
 - In 2a the three nodes need nothing before them: any order. The lines in the tree only lead on to the later nodes.
 
 ## Deeds
 
 | Kind | Done when | How it counts |
 |---|---|---|
-| Made | `target` of a good made (a raw good: loaded onto trains) | Counted only while the node is selected. Switching away keeps the count; coming back goes on from it. (Sharpened: the plan said "from the moment the node is selected"; keeping the count when switching makes trying another node free) |
+| Made | `target` of a good made since the game began (a raw good: loaded onto trains) | One total per good for the whole game, read by every node at once, selected or not; spending does not lower it (it is what was made, not what is in the stock) |
 | Trains running | `target` trains under way at once | An engine at its front, out of the depot, not stopped by the player, not wrecked (not used by a 2a node) |
 | Trains owned | `target` trains the company owns | An engine at its front and at least one wagon, not wrecked; in a depot or out, held or not |
 | Towns linked | `target` towns joined by track | A town counts when a station has a platform tile within 5 tiles of its centre; towns count together when their stations lie on one connected piece of track (bridges and tunnels join their ends; crossing pieces on one tile do not join). Never asks for more towns than the map has |
 | Stations | `target` stations | All stations of the company |
 
-The conditions (all but Made) must hold at the same moment. The selected node is checked every half second; when all
-its deeds are done it **opens at once**: its things become buildable, an event is sent, and the next waiting node in
-tree order is selected (the player may change it).
+The conditions (all but Made) must hold at the same moment. Every node that is not open is checked every half second;
+when all its deeds are done it **opens at once, selected or not**: its things become buildable and an event is sent.
+When the node that opens is the selected one, the next waiting node in tree order is selected (the player may change
+it); otherwise the selection stays.
+
+**Milestones count what you have done** (the change, from the playtest's findings 12 and 16):
+until then a Made deed counted only what was made while its node was selected, so a player with 1,300 timber in the
+stock read "118 / 1,200" on the card and waited 27 minutes for the last node. Now a Made deed is the total made since
+the game began, the amounts are totals, and the card's number never contradicts the stock's history.
 
 ## The nodes of 2a
 
 | Node | Opens | Deeds |
 |---|---|---|
-| Signalling | the signal tool: all six kinds, the drag and Suggest | 240 timber made; two trains (owned) |
-| A stronger engine | the tender engine | 500 timber made; two towns linked |
-| Bridges and tunnels | bridges longer than four tiles head to head; tunnels | 1,200 timber made; three stations |
+| Signalling | the signal tool: all six kinds, the drag and Suggest | 240 timber made in all; two trains (owned) |
+| A stronger engine | the tender engine | 700 timber made in all; two towns linked |
+| Bridges and tunnels | bridges longer than four tiles head to head; tunnels | 1,550 timber made in all; three stations |
 | Brick and stone (later) | shown locked | |
 | The next age (later) | shown locked | |
 
-The amounts are in the table at the top of `chain.h`, set for an hour's pace by a model of the natural play
-(`core/tests/scripts/chain-pace.txt`; `16-goods-and-stock.md`, "The pace"): Signalling about 10 minutes after the first
-log train starts, A stronger engine about 25, Bridges and tunnels about 45.
+The amounts are totals, in the table at the top of `chain.h`, set by a model of the natural play
+(`core/tests/scripts/chain-pace.txt`; `16-goods-and-stock.md`, "The pace"): Signalling at 10.1 minutes after the first
+log train starts, A stronger engine at 24.8, Bridges and tunnels at 39.3.
+
+**More camps is how research speeds up:** each camp joined adds 20 logs a minute, and a line to one costs nothing but
+free basics (track, two small stations, a depot, wagons, a sawmill) and an engine (120 timber, affordable at about
+minute 4).
+
+**The order of the second and third node is the player's**, by what the player does: A stronger engine needs two towns
+linked, Bridges and tunnels three stations. The totals are 850 apart (about 15 minutes of two or three camps) so that
+the two open apart: a player who links two towns gets the stronger engine first (at 700); one who has not linked two
+towns by the time 1,550 is made gets bridges and tunnels first. Closer totals would open both at once in the natural
+play, because both other deeds hold from about minute 15 (the town link and the second camp's stations), and the
+last half of the hour would have nothing left to open.
 
 **Problem, research, solution**. Signalling's second deed is "two trains", not
 "two trains under way": the natural move after the first train is a second train on the same line, and that train is
@@ -48,7 +66,7 @@ deed; its hint ("Train 2 waits in the depot: the line is in use. Signalling lets
 Suggest signals a second platform at each end, and both trains share the line. (Before: "two trains under way", which
 a held train could not meet, so the only way out was a second, separate line that nobody would guess.)
 
-With one camp alone (20 logs a minute; `chain-first.txt`) the nodes open at about 10, 37 and 97 minutes: the later
+With one camp alone (20 logs a minute; `chain-first.txt`) the nodes open at about 10, 34 and 76 minutes: the later
 nodes come within the hour only when the player joins a second and a third camp.
 
 ## Locks
@@ -64,5 +82,6 @@ nodes come within the hour only when the player joins a second and a third camp.
 
 ## Saving
 
-Each node's state, its Made counts and the tick it opened, and the selected node, in the `CHN1` block
-(`16-goods-and-stock.md`).
+Each node's state and the tick it opened, the selected node, and the totals made since the game began, in the `CHN3`
+block (`16-goods-and-stock.md`). An older block (CHN1, CHN2) loads with the totals taken from the stock for raw goods
+(they are never spent) and from what the works have made for made goods.

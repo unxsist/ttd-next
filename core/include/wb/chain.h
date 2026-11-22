@@ -45,11 +45,11 @@ constexpr int64_t kCostSignal = 5;           // timber per new signal (changing 
 constexpr int64_t kCostTankEngine = 120;     // timber (free while the company has no engine)
 constexpr int64_t kCostTenderEngine = 300;   // timber
 // research deeds
-constexpr int64_t kDeedSignallingTimber = 240;   // Signalling: timber made ...
+constexpr int64_t kDeedSignallingTimber = 240;   // Signalling: timber made since the game began ...
 constexpr int64_t kDeedSignallingTrains = 2;     // ... and trains owned (DeedKind::TrainsOwned)
-constexpr int64_t kDeedEngineTimber = 500;       // A stronger engine: timber made ...
+constexpr int64_t kDeedEngineTimber = 700;       // A stronger engine: timber made since the game began ...
 constexpr int64_t kDeedEngineTowns = 2;          // ... and towns linked
-constexpr int64_t kDeedBridgesTimber = 1200;     // Bridges and tunnels: timber made ...
+constexpr int64_t kDeedBridgesTimber = 1550;     // Bridges and tunnels: timber made since the game began ...
 constexpr int64_t kDeedBridgesStations = 3;      // ... and stations
 constexpr int kTownLinkReach = 5;                // a town counts as linked through a station this close to its centre
 
@@ -209,7 +209,8 @@ constexpr int kUnlockCount = 4;
 const char* unlock_key(Unlock u);  // "signals", "tender_engine", "long_bridges", "tunnels"
 
 enum class DeedKind : uint8_t {
-  Made = 0,           // `target` of `good` made (or, for a raw good, loaded) since the node was first selected
+  Made = 0,           // `target` of `good` made (a raw good: loaded) since the game began, for every node at once
+                      // (23:45: selecting a node no longer gates counting; it only picks the goal card's node)
   TrainsRunning = 1,  // `target` trains under way at once (an engine, out of the depot, not stopped, not wrecked)
   TownsLinked = 2,    // `target` towns joined by track (a station within kTownLinkReach of each town's centre)
   Stations = 3,       // `target` stations
@@ -221,13 +222,14 @@ struct DeedView {
   DeedKind kind = DeedKind::Made;
   Good good = Good::Timber;  // Made
   int64_t target = 0;
-  int64_t progress = 0;      // 0..target (Made: counted so far; the others: how many hold now)
-  bool done = false;         // Made: reached; the others: hold now (all must hold at once for the node to open)
+  int64_t progress = 0;      // 0..target (Made: made since the game began; the others: how many hold now)
+  bool done = false;         // Made: reached; the others: hold now (all must hold at once for the node to open,
+                             // selected or not)
 };
 enum class NodeState : uint8_t {
   Later = 0,      // shown locked: comes in a later step, cannot be selected
   Waiting = 1,    // can be selected
-  Selected = 2,   // the one being worked on (its deeds count)
+  Selected = 2,   // the one the goal card shows (every node's deeds count, selected or not)
   Open = 3,       // done: what it opens is buildable
 };
 struct NodeView {
@@ -256,7 +258,8 @@ uint32_t vehicle_locked_by(const Sim& sim, VehicleKind k);
 // Bumped whenever a node's state or a deed's progress changes (the live deeds are looked at twice a second).
 uint64_t research_revision(const Sim& sim);
 
-// Select the node to work on (0: none). Not an undo step. Refused for a Later or Open node.
+// Select the node the goal card shows (0: none). Not an undo step. Refused for a Later or Open node. Every node opens
+// the moment all its deeds hold, selected or not; when the selected node opens, the next waiting one is selected.
 struct SelectNode {
   uint32_t node = 0;
 };

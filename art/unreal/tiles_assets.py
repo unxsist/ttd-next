@@ -37,7 +37,7 @@ TEX_SRC2 = os.path.join(ART, "2d", "look2")         # look pass 2 (part A): the 
 STATE = os.path.join(PROJECT_DIR, "Saved", "tiles_import_state.json")
 REV = "7"           # bump when meshes or instances are built differently
 GROUPS = [("fx_", "Fx"), ("track_", "Track"), ("bridge_", "Bridge"), ("tunnel_", "Bridge"), ("veh_", "Vehicles"), ("tree_", "Trees"), ("tree2_", "Trees"),
-          ("cover_", "Cover"), ("shore_", "Cover")]
+          ("cover_", "Cover"), ("shore_", "Cover"), ("wk_", "Works"), ("gd_", "Goods")]
 # slot -> (texture, metres a repeat, world projected, amount)
 TEXTURED = {"tk_ballast": ("tex_ballast", 2.0, True, 1.0),
             "st_stone": ("tex_stone", 4.0, False, 1.0), "st_stone_dark": ("tex_stone", 4.0, False, 0.7),
@@ -192,6 +192,8 @@ def livery_tex(slot, st):
 
 # flora-2: the small things' rocks (art/blender/tiles/foliage.py, cover_rock_*)
 TEXTURED.update({"dc_rock": ("tex_stone", 1.6, True, 0.8)})
+# step 2a (art-works): the works' trodden yards (world projected, so neighbouring parts meet) and the huts' boarded roofs
+TEXTURED.update({"wk_ground": ("tex_road_gravel", 3.0, True, 0.6), "wk_felt": ("tex_weatherboard", 1.5, False, 0.8)})
 MP = unreal.MaterialProperty
 SS = unreal.MaterialSamplerType
 

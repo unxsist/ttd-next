@@ -59,10 +59,13 @@ AWbChainDraw::AWbChainDraw()
 UStaticMesh* AWbChainDraw::PartMesh(UWbGame* Game, FName Name)
 {
 	FWbAssets& A = Game->Assets();
-	UStaticMesh* Art = A.Mesh(Name);
-	if (!A.IsStandIn(Name)) { return Art; }
-	if (const TStrongObjectPtr<UStaticMesh>* Found = GChainMeshes.Find(Name)) { return Found->Get(); }
 	const FString N = Name.ToString().ToLower();
+	// chain_reach and chain_ring are the game's own shapes (a tint and a ring of light), never art: not asked of the
+	// assets, so they are not counted as stand-ins
+	const bool bOwn = N.StartsWith(TEXT("chain_"));
+	UStaticMesh* Art = bOwn ? nullptr : A.Mesh(Name);
+	if (!bOwn && !A.IsStandIn(Name)) { return Art; }
+	if (const TStrongObjectPtr<UStaticMesh>* Found = GChainMeshes.Find(Name)) { return Found->Get(); }
 	FWbKit K;
 	auto Level = [&N]() { return FCString::Atoi(*N.Right(1)); };
 	if (N == TEXT("wk_camp"))
@@ -290,28 +293,46 @@ void AWbChainDraw::TickDraw(float Dt)
 		TArray<TPair<int32, int32>> Left;     // good, levels to place
 		for (const FWbGoodCount& G : S.Waiting) { if (G.Count > 0) { Left.Add({ G.Good, FMath::CeilToInt(G.Count / PerLevel) }); } }
 		if (Left.Num() == 0) { continue; }
+		// the free halves, those under no canopy first (a canopy hides what lies under it at the game camera)
+		struct FHalf { FTransform Xf; bool bLeft = true; int32 Score = 0; };
+		TArray<FHalf> Halves;
 		const wbg::StationView V = C.station_view(S.Id);
 		for (const wbg::PlatformView& Pv : V.tiles)
 		{
-			if (Good >= Left.Num()) { break; }
 			const double Axis = Pv.axis == 0 ? 0.0 : 90.0;
 			const bool bLeftIsHi = Pv.axis == 0;
 			const bool bBuilding = Pv.row == 0 && Pv.pos == (Pv.length - 1) / 2;
-			for (int32 Front = 0; Front < 2 && Good < Left.Num(); ++Front)
+			int32 CanopyLen = Pv.length >= 3 ? FMath::Max(1, Pv.length / 3) : 0;
+			if (CanopyLen > 0 && ((Pv.length - CanopyLen) % 2) != 0) { ++CanopyLen; }
+			const int32 CanopyFrom = (Pv.length - CanopyLen) / 2;
+			const bool bCanopy = !Pv.end_back && !Pv.end_front && CanopyLen > 0 && Pv.pos >= CanopyFrom && Pv.pos < CanopyFrom + CanopyLen;
+			for (int32 Front = 0; Front < 2; ++Front)
 			{
-				const bool bEnd = Front ? Pv.end_front : Pv.end_back;
-				if (bEnd) { continue; }
-				for (int32 L = 0; L < 2 && Good < Left.Num(); ++L)
+				if (Front ? Pv.end_front : Pv.end_back) { continue; }
+				for (int32 L = 0; L < 2; ++L)
 				{
 					const bool bHi = L ? bLeftIsHi : !bLeftIsHi;
 					if (bBuilding && !bHi) { continue; }
 					const uint32 M = (PlatHash(Pv.x, Pv.y, uint32(Front), uint32(bHi)) >> 3) % 10;
 					if (M < 8) { continue; }     // a bench, flowers, a shelter ... stands there
+					FHalf H;
+					H.Xf = FTransform(FRotator(0.0, Wb::YawFromMapDeg(Front ? Axis : Axis + 180.0), 0.0), Wb::ToUE(Pv.x + 0.5, Pv.y + 0.5, Pv.z));
+					H.bLeft = Front == L; H.Score = (bCanopy ? 10 : 0) + Pv.pos;
+					Halves.Add(H);
+				}
+			}
+		}
+		Halves.StableSort([](const FHalf& A, const FHalf& B) { return A.Score < B.Score; });
+		for (const FHalf& H : Halves)
+		{
+			if (Good >= Left.Num()) { break; }
+			{
+				{
 					const int32 Lv = FMath::Min(3, Left[Good].Value);
 					Left[Good].Value -= Lv;
 					const TCHAR* GoodName = Left[Good].Key == 0 ? TEXT("logs") : TEXT("timber");
-					const TCHAR* Side = Front == L ? TEXT("l") : TEXT("r");
-					const FTransform X(FRotator(0.0, Wb::YawFromMapDeg(Front ? Axis : Axis + 180.0), 0.0), Wb::ToUE(Pv.x + 0.5, Pv.y + 0.5, Pv.z));
+					const TCHAR* Side = H.bLeft ? TEXT("l") : TEXT("r");
+					const FTransform& X = H.Xf;
 					B.FindOrAdd(FName(*FString::Printf(TEXT("st_goods_%s_%d_%s"), GoodName, Lv, Side))).Add(X);
 					if (Left[Good].Value <= 0) { ++Good; }
 				}
@@ -368,7 +389,11 @@ void AWbChainDraw::NodeEvent(float Dt)
 		EventComp->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		EventComp->SetCastShadow(false);
 		EventComp->bDisallowNanite = true;
-		EventComp->SetMaterial(0, ReachMid);
+		// a warm ring of light, brighter than the reach's tint
+		UMaterialInstanceDynamic* Ring = UMaterialInstanceDynamic::Create(Game->Assets().GhostMaterial(), this);
+		Ring->SetVectorParameterValue(TEXT("Color"), FWbTune::Get().C(TEXT("chain.event_color"), FLinearColor(1.0f, 0.86f, 0.45f)));
+		Ring->SetScalarParameterValue(TEXT("Opacity"), FWbTune::Get().F(TEXT("chain.event_opacity"), 0.55f));
+		EventComp->SetMaterial(0, Ring);
 		EventComp->SetMobility(EComponentMobility::Movable);
 		EventComp->RegisterComponent();
 	}

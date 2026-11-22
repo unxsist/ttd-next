@@ -203,13 +203,13 @@ void FWbChain::Fill()
 		for (const wbg::DeedInfo& D : X.deeds)
 		{
 			FWbDeed W;
-			W.Kind = D.kind == 0 ? EWbDeedKind::Made : D.kind == 1 ? EWbDeedKind::TrainsRunning : D.kind == 2 ? EWbDeedKind::TownsLinked : EWbDeedKind::Stations;
+			W.Kind = D.kind == 0 ? EWbDeedKind::Made : D.kind == 1 ? EWbDeedKind::TrainsRunning : D.kind == 2 ? EWbDeedKind::TownsLinked : D.kind == 4 ? EWbDeedKind::TrainsOwned : EWbDeedKind::Stations;
 			W.Good = W.Kind == EWbDeedKind::Made ? D.good : -1;
-			W.Picture = W.Kind == EWbDeedKind::Made ? GoodPicture(D.good) : W.Kind == EWbDeedKind::TrainsRunning ? FName(TEXT("deed_trains"))
+			W.Picture = W.Kind == EWbDeedKind::Made ? GoodPicture(D.good) : W.Kind == EWbDeedKind::TrainsRunning || W.Kind == EWbDeedKind::TrainsOwned ? FName(TEXT("deed_trains"))
 				: W.Kind == EWbDeedKind::TownsLinked ? FName(TEXT("deed_towns")) : FName(TEXT("deed_stations"));
 			W.Have = int32(D.progress); W.Need = int32(D.target); W.bDone = D.done;
 			W.Text = W.Kind == EWbDeedKind::Made ? FString(UTF8_TO_TCHAR(wbg::Core::good_key(D.good).c_str())) + TEXT(" made")
-				: W.Kind == EWbDeedKind::TrainsRunning ? FString(TEXT("trains under way")) : W.Kind == EWbDeedKind::TownsLinked ? FString(TEXT("towns linked")) : FString(TEXT("stations"));
+				: W.Kind == EWbDeedKind::TrainsRunning ? FString(TEXT("trains under way")) : W.Kind == EWbDeedKind::TrainsOwned ? FString(TEXT("trains")) : W.Kind == EWbDeedKind::TownsLinked ? FString(TEXT("towns linked")) : FString(TEXT("stations"));
 			Sum += W.Need > 0 ? FMath::Min(1.0f, float(W.Have) / float(W.Need)) : 1.0f;
 			N.Deeds.Add(W);
 		}
@@ -331,9 +331,12 @@ void FWbChain::Fill()
 		HintsSeen.Add(H.id);
 		if (!bFilled) { continue; }
 		const uint32 Tr = H.trains.size() ? H.trains[0] : 0;
+		// while signals are locked the fix is the node that opens them: its picture on the icon
+		FName NodePic;
+		for (const FWbNode& N : NodesV) { if (H.locked_by && N.CoreId == H.locked_by) { NodePic = N.Picture; } }
 		if (H.kind == 4) { PostNews(EWbNewsKind::Crash, TEXT("news_crash"), UTF8_TO_TCHAR(H.text.c_str()), FIntPoint(H.x, H.y), Tr); }
 		else if (H.kind == 1 || H.kind == 0 || H.kind == 3) { PostNews(EWbNewsKind::TrainWaits, TEXT("veh_tank_engine"), UTF8_TO_TCHAR(H.text.c_str()), FIntPoint(H.x, H.y), Tr); }
-		else if (H.kind == 5) { PostNews(EWbNewsKind::DepotBlocked, TEXT("depot"), UTF8_TO_TCHAR(H.text.c_str()), FIntPoint(H.x, H.y), Tr); }
+		else if (H.kind == 5) { PostNews(EWbNewsKind::DepotBlocked, NodePic.IsNone() ? FName(TEXT("depot")) : NodePic, UTF8_TO_TCHAR(H.text.c_str()), FIntPoint(H.x, H.y), Tr); }
 	}
 	bFilled = true;
 	FillPulse();
@@ -362,7 +365,7 @@ void FWbChain::FillPulse()
 	for (const FWbDeed& D : NodesV[SelectedV].Deeds)
 	{
 		if (D.bDone) { continue; }
-		if (D.Kind == EWbDeedKind::TrainsRunning) { PulseV = TEXT("tool_depot"); return; }
+		if (D.Kind == EWbDeedKind::TrainsRunning || D.Kind == EWbDeedKind::TrainsOwned) { PulseV = TEXT("tool_depot"); return; }
 		if (D.Kind == EWbDeedKind::Stations) { PulseV = TEXT("tool_station"); return; }
 		if (D.Kind == EWbDeedKind::TownsLinked) { PulseV = TEXT("tool_track"); return; }
 	}

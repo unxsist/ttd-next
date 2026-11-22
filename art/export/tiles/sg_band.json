@@ -1,0 +1,23 @@
+{
+ "id": "sg_band",
+ "glb": "tiles/sg_band.glb",
+ "tris": 14,
+ "bounds_m": {
+  "min": [
+   -0.5,
+   -1.35,
+   0.0
+  ],
+  "max": [
+   0.5,
+   1.35,
+   0.0
+  ]
+ },
+ "slots": [
+  "wk_band"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "centred on the track's centre line; the game scales it along X to the piece's length and lifts it to the rail top",
+ "fade": "vertex colour: RGB and alpha both carry the fade (1 over the middle 1.5 m, 0 at the edges at +-1.35 m)"
+}

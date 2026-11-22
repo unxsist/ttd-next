@@ -237,6 +237,7 @@ namespace wbg
 		o.structure = t.structure;
 		o.station = t.kind == wb::TileKind::Station ? t.structure : 0;
 		o.depot = t.kind == wb::TileKind::Depot ? t.structure : 0;
+		if (t.kind == wb::TileKind::Works) { o.works = t.structure; o.trees = 0; }     // 2a: nothing grows through a works
 		// world
 		o.river = t.kind == wb::TileKind::River;
 		o.road = t.kind == wb::TileKind::Road || t.road.crossing;
@@ -530,7 +531,7 @@ namespace wbg
 		{
 			Hint w;
 			w.id = h.id; w.kind = u8(h.kind); w.text = wb::hint_text(impl->sim, h); w.x = h.tile.x; w.y = h.tile.y;
-			w.trains = h.trains; w.has_fix = h.fix; w.fix_x = h.fix_at.x; w.fix_y = h.fix_at.y;
+			w.trains = h.trains; w.has_fix = h.fix; w.fix_x = h.fix_at.x; w.fix_y = h.fix_at.y; w.locked_by = h.locked_by;     // 2a
 			o.push_back(std::move(w));
 		}
 		return o;

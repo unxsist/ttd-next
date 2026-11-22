@@ -1,0 +1,20 @@
+world towns 1
+world rivers 1
+world fields 1
+seed 1
+play
+speed 1
+wait 20
+tool track
+cam 78.75 85.59 585.0 17.8
+wait 10
+xmouse tile:79.15,86.15
+wait 3
+xclick
+wait 2
+expect exec_ok
+expect foundation 79 86 1
+xmouse tile:76.5,82.5
+wait 40
+jshot barrek
+quit

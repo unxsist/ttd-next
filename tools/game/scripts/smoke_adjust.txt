@@ -1,0 +1,121 @@
+# Land adjusts (docs/rules/13-land-adjusts.md, the notes of step land-adjusts section 4), played through the game's own
+# input on seed 1 with the world on, at the places and from the cameras of the F8 notes of 2026-11-22
+# (the working notes): the diagonal by Merrstad is built on shaped land, the bridge by the river is built
+# from both ends, the straight line east of Kellholm lies on its land, the corner by Barrek's road keeps a
+# foundation (the road holds the land) drawn as a bank; a station on a slope is levelled. The core's replay of the saves:
+# core/tests/scripts/replay-2026-11-22.txt.
+#   tools/game/run.sh adjust tools/game/scripts/smoke_adjust.txt --res 3440x1440 [--packaged]
+world towns 1
+world rivers 1
+world fields 1
+seed 1
+play
+speed 1
+wait 20
+
+# 1.: the diagonal across the hillside east of Merrstad
+tool track
+cam 46.08 83.75 585.0 39.5
+wait 20
+jshot adj01_merrstad_before
+xmouse tile:37.75,78.25
+xpress
+xmouse tile:41.5,82.5
+wait 3
+xmouse tile:44.5,85.5
+wait 8
+expect preview_ok
+expect preview_land
+jshot adj02_merrstad_preview
+xrelease
+wait 2
+expect exec_ok
+expect land_moved
+expect anypiece 44 85
+expect foundation 40 81 0
+animstep 0.02
+jshot adj03_settle_0
+wait 1
+jshot adj03_settle_1
+wait 1
+jshot adj03_settle_2
+wait 1
+jshot adj03_settle_3
+wait 2
+jshot adj03_settle_5
+animstep 0
+wait 180
+jshot adj04_merrstad_after
+
+# 2.:
+# from the east bank by the river to the west bank, then the other way round
+tool bridge
+cam 59.45 92.14 585.0 39.5
+wait 20
+jshot adj05_bridge_before
+xmouse tile:65.5,92.5
+xpress
+xmouse tile:61.5,92.5
+wait 3
+xmouse tile:57.5,92.5
+wait 8
+expect preview_ok
+jshot adj06_bridge_preview
+xrelease
+wait 2
+expect exec_ok
+expect bridges 1
+wait 180
+jshot adj07_bridge_after
+xkey Z ctrl
+wait 10
+expect bridges 0
+xdrag tile:57.5,92.5 tile:65.5,92.5 20
+wait 2
+expect exec_ok
+expect bridges 1
+
+# 3.: the straight line east of Kellholm now
+# lies on its land (no foundation, no wedge)
+tool track
+cam 93.45 79.62 422.0 32.4
+wait 20
+xdrag tile:86.5,81.5 tile:108.5,81.5 30
+wait 2
+expect exec_ok
+expect foundation 90 81 0
+expect foundation 91 81 0
+expect foundation 99 81 0
+wait 180
+jshot adj08_kellholm_after
+cam 105.82 80.65 450.0 39.5
+wait 20
+jshot adj09_kellholm_wide_after
+
+# 4.: the corner by Barrek's road. The road holds the corner
+# (land never moves under a road), so this one keeps its foundation: drawn as a grassy bank
+cam 78.75 85.59 585.0 17.8
+wait 20
+xmouse tile:79.15,86.15
+wait 3
+xclick
+wait 2
+expect exec_ok
+expect foundation 79 86 1
+wait 180
+jshot adj10_barrek_bank
+
+# 5. a station of two tracks on the slope south of Merrstad's hill: levelled to one height, no foundations
+tool station
+cam 43.5 87.5 585.0 20.0
+wait 20
+xdrag tile:40.5,88.5 tile:43.5,89.5 20
+wait 2
+expect exec_ok
+expect land_moved
+expect stations 1
+expect foundation 40 88 0
+expect foundation 43 89 0
+wait 180
+jshot adj11_station_levelled
+quit

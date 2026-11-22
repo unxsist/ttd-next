@@ -47,6 +47,7 @@ TEST(station_build_and_name) {
 
 TEST(station_ground_rules) {
   Sim sim = flat(32, 2);
+  no_adjust(sim);  // TTD's rule (land adjusts: test_adjust.cpp)
   // a slope rising along the direction: refused
   set_tile(sim, {10, 10}, 2, 3, 2, 3);  // E side up
   set_point(sim, 11, 9, 3);

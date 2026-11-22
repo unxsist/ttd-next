@@ -34,6 +34,7 @@ void FWbSettings::Load()
 	if (J->TryGetNumberField(TEXT("preset"), V)) { Preset = FMath::Clamp(V, 0, 3); }
 	J->TryGetStringField(TEXT("language"), Language);
 	J->TryGetBoolField(TEXT("allow_90"), bAllow90);
+	J->TryGetBoolField(TEXT("adjust_land"), bAdjustLand);
 	if (J->TryGetNumberField(TEXT("ui_scale_pct"), V)) { UiScalePct = FMath::Clamp(V, 90, 140); }
 	if (J->TryGetNumberField(TEXT("volume_pct"), V)) { VolumePct = FMath::Clamp(V, 0, 100); }
 	J->TryGetBoolField(TEXT("muted"), bMuted);
@@ -45,6 +46,7 @@ void FWbSettings::Save() const
 	J->SetNumberField(TEXT("preset"), Preset);
 	J->SetStringField(TEXT("language"), Language);
 	J->SetBoolField(TEXT("allow_90"), bAllow90);
+	J->SetBoolField(TEXT("adjust_land"), bAdjustLand);
 	J->SetNumberField(TEXT("ui_scale_pct"), UiScalePct);
 	J->SetNumberField(TEXT("volume_pct"), VolumePct);
 	J->SetBoolField(TEXT("muted"), bMuted);

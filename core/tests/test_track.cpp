@@ -18,6 +18,7 @@ TEST(track_edge_rule_on_all_shapes) {
           const int c[4] = {3 + sw, 3 + se, 3 + nw, 3 + ne};  // SW SE NW NE
           for (int p = 0; p < kPieceCount; ++p) {
             Sim sim = flat(16, 3);
+            no_adjust(sim);  // TTD's rule: foundations and refusals (land adjusts: test_adjust.cpp)
             const TileXY t{6, 6};
             // the neighbours follow so the one-level rule holds round the tile: set the ring of points too
             set_tile(sim, t, c[0], c[1], c[2], c[3]);

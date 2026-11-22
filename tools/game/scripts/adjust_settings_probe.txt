@@ -1,0 +1,16 @@
+# land adjusts: the Settings screen with its new row (Land under track), in English and Dutch
+seed 1
+play
+wait 20
+screen settings
+wait 10
+jshot adjust_settings_en
+xmouse ui:set_lang_nl
+xclick
+wait 10
+jshot adjust_settings_nl
+xmouse ui:set_lang_en
+xclick
+wait 5
+screen none
+quit

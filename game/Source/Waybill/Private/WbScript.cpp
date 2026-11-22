@@ -96,6 +96,10 @@ void FWbScript::Expect(const TArray<FString>& A)
 		const bool bHas = (C.tile(I(2), I(3)).pieces & (1 << I(4))) != 0;
 		Check(W == TEXT("piece") ? bHas : !bHas, Line, FString::Printf(TEXT("pieces mask %d"), int32(C.tile(I(2), I(3)).pieces)));
 	}
+	// land adjusts (docs/rules/13-land-adjusts.md): the last build moved land; a tile stands on a foundation or not
+	else if (W == TEXT("land_moved")) { Check(T.bLastExecOk && T.LastExec.points_moved.size() > 0, Line, FString::Printf(TEXT("%d points moved"), int32(T.LastExec.points_moved.size()))); }
+	else if (W == TEXT("foundation")) { const bool bF = C.tile(I(2), I(3)).foundation; Check(bF == (I(4) != 0), Line, bF ? TEXT("foundation") : TEXT("on the land")); }
+	else if (W == TEXT("preview_land")) { Check(T.bHasPreview && T.bPreviewOk && T.Preview.price.land > 0, Line, FString::Printf(TEXT("land part %lld"), (long long)(T.bHasPreview ? T.Preview.price.land : 0))); }
 	else if (W == TEXT("anypiece")) { Check(C.tile(I(2), I(3)).pieces != 0, Line, FString::Printf(TEXT("pieces mask %d"), int32(C.tile(I(2), I(3)).pieces))); }
 	else if (W == TEXT("point")) { Check(C.point(I(2), I(3)) == I(4), Line, FString::FromInt(C.point(I(2), I(3)))); }
 	else if (W == TEXT("train_moved"))

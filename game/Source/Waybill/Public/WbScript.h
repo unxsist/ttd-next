@@ -15,6 +15,7 @@
 //   expect WHAT [ARGS]     a check, written to <out>/ui/expect.txt:
 //       exec_ok | exec_refused | hash NAME | hash_not NAME | trains N | bridges N | tunnels N | piece X Y P
 //       nopiece X Y P | point X Y H | train_moved | can_undo | tool NAME | screen NAME | stand_ins_max N
+//       land adjusts: land_moved (the last build moved land) | foundation X Y 0|1 | preview_land (the preview's price has a land part)
 //   perf NAME SECONDS [tour|build]   frame, game, render and GPU times over that time -> <out>/ui/perf.json; tour moves
 //                          the camera meanwhile, build drags track over the view (a preview every frame)
 //   tour SECONDS           pans, zooms and turns the camera along a fixed path while time runs (for perf)

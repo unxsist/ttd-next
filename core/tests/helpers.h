@@ -47,4 +47,11 @@ inline wb::Outcome build(wb::Sim& sim, int x, int y, wb::Piece p, int ex, int ey
 
 inline const char* key(const wb::Outcome& o) { return wb::reason_key(o.reason); }
 
+// Land adjusts off (docs/rules/13-land-adjusts.md): TTD's foundations and refusals, for the tests of those rules.
+inline void no_adjust(wb::Sim& sim) {
+  wb::Settings st = sim.settings();
+  st.adjust_land = false;
+  sim.exec(wb::SetSettings{st});
+}
+
 }  // namespace wbt

@@ -49,12 +49,12 @@ cloud.wisp_count = 150
 cloud.wisp_box_km = 6
 cloud.wisp_size_lo_m = 300
 cloud.wisp_size_hi_m = 700
-fog.haze = 0.15
+fog.haze = 0.22
 fog.haze_wide = 0.32
 fog.haze_start = 0.93
 fog.falloff = 0.0005
 fog.color = 0.92 0.86 0.74
-fog.sun_color = 1.0 0.7 0.35
+fog.sun_color = 1.4 0.95 0.5
 fog.sun_exponent = 3
 fog.density = 0.00012
 fog.start = 200000
@@ -63,7 +63,8 @@ sky.fog_contribution = 0.3
 post.ao = 0.45
 post.contrast = 1.15
 post.vignette = 0.3
-post.bloom = 0.3
+post.bloom = 0.5
+post.bloom_size = 1.6
 post.local_shadows = 0.85
 post.local_highlights = 0.9
 post.gain = 1.0 0.99 0.96
@@ -71,7 +72,7 @@ post.gain = 1.0 0.99 0.96
 # is near either edge (WbSky.cpp); High and Top only (WbSettings.cpp)
 dof.tiltshift = 1
 dof.sensor_mm = 2000
-dof.fstop = 3.5
+dof.fstop = 2.5
 # the land's light softened over its facets (0 hard, 1 round)
 land.smooth = 0.25
 # foundation walls lean back by this part of their height

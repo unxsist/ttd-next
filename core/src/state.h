@@ -297,6 +297,7 @@ struct State {
   uint64_t stock_rev = 1, works_rev = 1, research_rev = 1;
   mutable uint64_t link_net = ~0ull, link_stations = ~0ull;
   mutable int64_t link_count = 0;
+  uint64_t deed_sig = 0;             // the live deeds' values at the last check (research_rev bumps on a change)
   std::vector<ChainEvent> events;    // the last 64 (not saved)
   uint64_t event_seq = 0;
 

@@ -73,6 +73,11 @@ wait 2
 jshot t22_tender_run_b
 wait 2
 jshot t22_tender_run_c
+# 1c: a train leaves its depot only when the line outside is free (TTD's depot rule): train 1 goes in first
+cmd senddepot 1
+speed 4
+until status 1 train_in_depot 60
+speed 1
 cmd start 2
 until status 2 train_standing 120
 cam 54.9 31.5 60 5

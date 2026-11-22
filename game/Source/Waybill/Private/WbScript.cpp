@@ -313,6 +313,8 @@ bool FWbScript::Run(const FString& Raw)
 		if (Arg == TEXT("buy") && A.Num() > 3) { X.kind = wbg::CmdKind::BuyVehicle; X.target = uint32(FCString::Atoi(*A[3])); }
 		else if (Arg == TEXT("order") && A.Num() > 4) { X.kind = wbg::CmdKind::AddOrder; X.flag = A[3] == TEXT("depot"); X.target = uint32(FCString::Atoi(*A[4])); }
 		else if (Arg == TEXT("start")) { X.kind = wbg::CmdKind::StartStopTrain; X.flag = false; }
+		else if (Arg == TEXT("stop")) { X.kind = wbg::CmdKind::StartStopTrain; X.flag = true; }
+		else if (Arg == TEXT("senddepot")) { X.kind = wbg::CmdKind::SendToDepot; }
 		// 1c setups: cmd track X Y PIECE X1 Y1 | cmd station X Y X1 Y1 AXIS | cmd depot X Y EXIT (pieces 0 WE 1 SN 2 SW 3 SE
 		// 4 NW 5 NE; axis 0 W-E, 1 S-N; exit 0 W 1 E 2 S 3 N)
 		else if (Arg == TEXT("track") && A.Num() > 6) { X.kind = wbg::CmdKind::BuildTrack; X.x = FCString::Atoi(*A[2]); X.y = FCString::Atoi(*A[3]); X.piece = uint8(FCString::Atoi(*A[4])); X.x1 = FCString::Atoi(*A[5]); X.y1 = FCString::Atoi(*A[6]); X.id = 0; }

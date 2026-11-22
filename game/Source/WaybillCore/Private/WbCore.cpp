@@ -9,7 +9,7 @@
 // 1c: 1 once the core's signals are implemented (core/src/signals.cpp and friends, branch day-signals-core); until then
 // the signal functions answer "none" and signal commands are refused plainly.
 #ifndef WBG_SIGNALS_IMPL
-#define WBG_SIGNALS_IMPL 0
+#define WBG_SIGNALS_IMPL 1
 #endif
 
 namespace wbg

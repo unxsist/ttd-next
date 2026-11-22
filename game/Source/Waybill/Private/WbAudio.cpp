@@ -7,6 +7,7 @@
 #include "Ui/WbHud.h"
 
 #include "AudioDevice.h"
+#include "AssetRegistry/AssetRegistryModule.h"
 #include "Camera/PlayerCameraManager.h"
 #include "GameFramework/PlayerController.h"
 #include "Components/AudioComponent.h"
@@ -82,6 +83,29 @@ void UWbAudio::OnWorldBeginPlay(UWorld& InWorld)
 
 	// Presentation only (never game state): a new session hears its birds at other times; a recording stays repeatable.
 	if (!FCString::Strifind(FCommandLine::Get(), TEXT("wbaudiorec="))) { Rng.Initialize(int32(FPlatformTime::Cycles())); }
+
+	// fix-2a (the hitches, 2026-11-22): every sound was loaded the first time it played, on the game thread
+	// (FlushAsyncLoading in the log at the first arrival, a build, a click), and every missing variant of a name was
+	// tried the same way. Now the sounds the package holds are listed once from the asset registry and all loaded here,
+	// before the loading screen; a name not in the list is never looked for.
+	{
+		const double T0 = FPlatformTime::Seconds();
+		TArray<FAssetData> Found;
+		IAssetRegistry& Reg = FModuleManager::LoadModuleChecked<FAssetRegistryModule>(TEXT("AssetRegistry")).Get();
+		if (!FPlatformProperties::RequiresCookedData()) { Reg.ScanPathsSynchronous({ TEXT("/Game/Sound") }, false); }
+		Reg.GetAssetsByPath(FName(TEXT("/Game/Sound")), Found, true);
+		for (const FAssetData& A : Found)
+		{
+			if (A.AssetClassPath.GetAssetName() != TEXT("SoundWave")) { continue; }
+			FString Name = A.PackageName.ToString();
+			if (!Name.RemoveFromStart(TEXT("/Game/Sound/"))) { continue; }
+			KnownSounds.Add(Name);
+		}
+		bKnowSounds = KnownSounds.Num() > 0;
+		int32 Loaded = 0;
+		for (const FString& N : KnownSounds) { Loaded += Wave(N, true) ? 1 : 0; }
+		UE_LOG(LogWb, Display, TEXT("LogWb: audio: %d sounds loaded at start in %.0f ms"), Loaded, (FPlatformTime::Seconds() - T0) * 1000.0);
+	}
 
 	Spatial = NewObject<USoundAttenuation>(this);
 	// Panned by where it is (left or right of the view) but never quieter with distance: the game sets every level
@@ -187,6 +211,12 @@ void UWbAudio::ApplyVolume()
 USoundWave* UWbAudio::Wave(const FString& Name, bool bProbe)
 {
 	if (TObjectPtr<USoundWave>* Found = Waves.Find(Name)) { return *Found; }
+	if (bKnowSounds && !KnownSounds.Contains(Name))     // fix-2a: not in the package; never a load on the game thread
+	{
+		Waves.Add(Name, nullptr);
+		if (!bProbe) { UE_LOG(LogWb, Display, TEXT("LogWb: audio: no sound %s"), *Name); }
+		return nullptr;
+	}
 	const FString Leaf = FPaths::GetCleanFilename(Name);
 	USoundWave* W = LoadObject<USoundWave>(nullptr, *FString::Printf(TEXT("/Game/Sound/%s.%s"), *Name, *Leaf), nullptr, LOAD_NoWarn | LOAD_Quiet);
 	if (W && Name.EndsWith(TEXT("_loop"))) { W->VirtualizationMode = EVirtualizationMode::PlayWhenSilent; }

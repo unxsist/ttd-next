@@ -1,0 +1,40 @@
+# fixes: moving trains with and without per-instance previous transforms (fix.motion_vectors 0|1) on the demo railway,
+# whose trains keep running: a follow at 12 and 22 tiles (the same engine in the middle), and a still camera over the
+# junction with a short film each way. tools/game/run.sh fix-motion tools/game/scripts/fix_motion.txt --res 3440x1440 [--packaged]
+load demo.wbsave
+play
+preset 3
+speed 1
+waitsec 3
+console wb.Set train.cam_ahead_m 0
+console wb.Set train.cam_tiles 12
+console wb.Set train.cam_follow 3
+waitsec 2
+console wb.Set fix.motion_vectors 0
+waitsec 1
+jshot mv_off_f12
+console wb.Set fix.motion_vectors 1
+waitsec 1
+jshot mv_on_f12
+console wb.Set train.cam_tiles 22
+console wb.Set fix.motion_vectors 0
+waitsec 1
+jshot mv_off_f22
+console wb.Set fix.motion_vectors 1
+waitsec 1
+jshot mv_on_f22
+console wb.Set train.cam_follow 5
+console wb.Set train.cam_tiles 12
+waitsec 2
+console wb.Set fix.motion_vectors 0
+waitsec 1
+jshot mv_off_g12
+console wb.Set fix.motion_vectors 1
+waitsec 1
+jshot mv_on_g12
+console wb.Set train.cam_follow 0
+console wb.Set fix.motion_vectors 0
+film mv_off 3 30 79 53 -135 22 79 53 -135 22
+console wb.Set fix.motion_vectors 1
+film mv_on 3 30 79 53 -135 22 79 53 -135 22
+quit

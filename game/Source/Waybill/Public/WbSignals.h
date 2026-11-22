@@ -11,6 +11,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "WbMotion.h"
 #include "UObject/StrongObjectPtr.h"
 #include "WbCore.h"
 #include "WbSignals.generated.h"
@@ -70,13 +71,19 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UWbGame> Game;
 	UInstancedStaticMeshComponent* Comp(FName Mesh, TMap<FName, TObjectPtr<UInstancedStaticMeshComponent>>& Set, UMaterialInterface* Override, bool bShadow, int32 CustomFloats = 0);
 	UStaticMesh* MeshFor(FName Name);
-	static void SetAll(UInstancedStaticMeshComponent* C, const TArray<FTransform>& Xf);
+	void SetAll(UInstancedStaticMeshComponent* C, const TArray<FTransform>& Xf);
+	TMap<const UInstancedStaticMeshComponent*, FWbMotion> MotionOf;     // fix-2a: each component's last frame (motion vectors)
 	UMaterialInterface* LampMaterial(bool bGreen);
 
 	UPROPERTY(Transient) TMap<FName, TObjectPtr<UInstancedStaticMeshComponent>> Main;
 	UPROPERTY(Transient) TMap<FName, TObjectPtr<UInstancedStaticMeshComponent>> Ghosts;
 	UPROPERTY(Transient) TMap<FName, TObjectPtr<UInstancedStaticMeshComponent>> Wrecks;
-	UPROPERTY(Transient) TObjectPtr<UInstancedStaticMeshComponent> Band;      // the reserved paths
+	UPROPERTY(Transient) TObjectPtr<class UProceduralMeshComponent> BandMesh;     // fix-2a: the reserved paths, one ribbon
+	uint32 BandHash = 0;
+	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> BandTint;     // fix-2a: M_WbBand, when built
+	bool bBandTried = false;
+	FLinearColor BandCol = FLinearColor::Black;
+	float BandOp = -1.0f;
 	UPROPERTY(Transient) TObjectPtr<UInstancedStaticMeshComponent> Smoke;     // crash smoke (the steam puff, dark)
 	UPROPERTY(Transient) TObjectPtr<UInstancedStaticMeshComponent> Dust;      // the puff when a signal is placed
 	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> DustMid;

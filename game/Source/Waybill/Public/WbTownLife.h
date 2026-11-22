@@ -16,6 +16,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "WbMotion.h"
 #include "WbTownLife.generated.h"
 
 class UProceduralMeshComponent;
@@ -67,6 +68,7 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UInstancedStaticMeshComponent> GateL;
 	UPROPERTY(Transient) TObjectPtr<UInstancedStaticMeshComponent> GateR;
 	UPROPERTY(Transient) TArray<TObjectPtr<UInstancedStaticMeshComponent>> Birds;    // sc_swan, sc_duck_m, sc_duck_f
+	FWbMotion GateMotion[2], BirdMotion[3];     // fix-2a: last frame's transforms (motion vectors)
 	UPROPERTY(Transient) TObjectPtr<UProceduralMeshComponent> WakeMesh;
 	TArray<FFlockSpot> Spots;
 	bool bBirdsTried = false;

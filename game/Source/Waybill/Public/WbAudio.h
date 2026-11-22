@@ -96,6 +96,8 @@ private:
 	void StopTap();
 
 	UPROPERTY(Transient) TMap<FString, TObjectPtr<USoundWave>> Waves;
+	TSet<FString> KnownSounds;     // fix-2a: the sounds in the package (asset registry), all loaded at start
+	bool bKnowSounds = false;
 	UPROPERTY(Transient) TObjectPtr<USoundAttenuation> Spatial;
 	UPROPERTY(Transient) TArray<TObjectPtr<UAudioComponent>> BedComps;
 	UPROPERTY(Transient) TArray<TObjectPtr<UAudioComponent>> Hiss;

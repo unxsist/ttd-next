@@ -1,0 +1,129 @@
+# Step 2a: the pace of the first chain at normal speed, played the natural way by someone who builds at a person's
+# pace :
+#   wb_headless --seed 1 --towns 1 --rivers 1 --fields 1 --camps 1 --script core/tests/scripts/chain-pace.txt
+# One camp and one three-wagon log train. When a second engine can be paid, a second train on the same line: it waits
+# in its depot (the line is in use), but it counts for Signalling ("two trains"). When Signalling opens: a second
+# platform at each end and signals by Suggest, and both trains share the line. Then the town link, and a second camp
+# joined to the same sawmill on its own signalled line; a third camp after A stronger engine. A minute or two of
+# building between steps. Times are minutes after the first train starts (`mark`). Targets: Signalling 9 to 11,
+# A stronger engine about 25, Bridges and tunnels about 45; a short bridge within about 3 minutes of the first
+# delivery; the second engine about two round trips in. The numbers are the table at the top of
+# core/include/wb/chain.h. Coordinates from `chainsite`, `feedsite` and `linksite` on this map.
+# ---- the first line (camp 1 at 66 91), built before the clock starts ----
+station 61 88 64 88 WE
+track 65 88 WE 82 88
+station 83 88 86 88 WE
+works 82 89 sawmill
+depot 67 89 S
+buy 1 tank
+buy 1 log
+buy 1 log
+buy 1 log
+order 1 add station 1
+order 1 fullload 0 1
+order 1 add station 2
+start 1
+mark
+untilstock timber 1 6000
+clock the first timber
+# a short river bridge (two tiles between its heads)
+untilstock timber 60 9000
+clock a short bridge can be paid
+expect since 0 4
+untilstock timber 120 18000
+clock a second engine can be paid
+expect since 2 7
+# ---- half a minute, then a second train on the same line: it waits in the depot, Signalling counts it ----
+tick 900
+buy 1 tank
+expect ok
+buy 1 log
+buy 1 log
+buy 1 log
+order 2 add station 1
+order 2 fullload 0 1
+order 2 add station 2
+start 2
+clock the second train is bought
+tick 600
+hints
+expect depot 2 1
+untilnode 1 40000
+clock Signalling opens
+expect since 9 11.5
+# ---- a minute and a half: a second platform at each end, signals by Suggest; both trains share the line ----
+tick 2700
+station 61 87 64 87 WE
+track 65 87 WE 65 87
+track 66 87 NW 66 87
+track 66 88 SE 66 88
+station 83 87 86 87 WE
+track 82 87 NE 82 87
+track 82 88 SW 82 88
+untilstock timber 25 6000
+placesuggested 64 88
+expect ok
+placesuggested 83 88
+expect ok
+clock both trains share the line
+until 2 train_heading 6000
+# ---- two minutes, then the town link (towns 2 and 3) ----
+tick 3600
+station 85 90 88 90 WE
+track 89 90 WE 106 90
+track 107 90 SW 107 90
+track 107 89 SN 107 85
+station 107 81 107 84 SN
+expect ok
+depot 91 91 S
+clock the town link is built
+# ---- a minute and a half, then the second camp (camp 3 at 83 79) joined to the same sawmill ----
+tick 2700
+station 82 76 85 76 WE
+track 81 76 WE 80 76
+track 79 76 NE 79 76
+track 79 77 SN 79 82
+station 79 83 79 86 SN
+expect ok
+depot 80 77 S
+untilstock timber 120 18000
+buy 3 tank
+expect ok
+buy 3 log
+buy 3 log
+buy 3 log
+order 3 add station 5
+order 3 fullload 0 1
+order 3 add station 6
+start 3
+untilstock timber 10 6000
+placesuggested 82 76
+clock the second camp's train starts
+untilnode 2 90000
+clock A stronger engine opens
+expect since 21 29
+# ---- a minute and a half, then the third camp (camp 6 at 122 71) with a sawmill of its own ----
+tick 2700
+station 116 68 119 68 WE
+track 115 68 WE 102 68
+station 98 68 101 68 WE
+works 97 69 sawmill
+depot 113 69 S
+untilstock timber 120 18000
+buy 4 tank
+expect ok
+buy 4 log
+buy 4 log
+buy 4 log
+order 4 add station 7
+order 4 fullload 0 1
+order 4 add station 8
+start 4
+clock the third camp's train starts
+untilnode 3 120000
+clock Bridges and tunnels opens
+expect since 39 51
+research
+works
+stock
+status

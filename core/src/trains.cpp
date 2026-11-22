@@ -277,18 +277,21 @@ void absorb_into_depot(State& s, Train& tr, uint32_t depot) {
   }
 }
 
-void arrive_at_station(Train& tr, uint32_t st) {
+void arrive_at_station(State& s, Train& tr, uint32_t st) {
   tr.speed = 0;
   tr.stand = kStationTicks;
   tr.at_station = st;
   tr.last_station = st;
   ++tr.stops;
+  train_arrived(s, tr);  // 2a: loading starts (chain.cpp)
 }
 
 void depart(State& s, Train& tr) {
   const uint32_t st = tr.at_station;
   tr.at_station = 0;
   tr.stand = 0;
+  tr.load_state = 0;
+  tr.arrived = 0;
   if (!tr.orders.empty()) {
     const Order& o = tr.orders[size_t(tr.cur)];
     if (o.kind == OrderKind::Station && o.target == st) advance_order(tr);
@@ -322,7 +325,10 @@ void step_one(State& s, Train& tr) {
   }
   if (tr.stand > 0) {
     if (tr.stopped) return;
-    if (--tr.stand == 0) depart(s, tr);
+    // 2a: it stands at least kStationTicks, and on while goods move or it waits for a full load (chain.cpp)
+    const bool busy = station_work(s, tr);
+    if (tr.stand > 1 || !busy)
+      if (--tr.stand == 0) depart(s, tr);
     return;
   }
   const Dyn dy = dynamics(tr);
@@ -369,7 +375,7 @@ void step_one(State& s, Train& tr) {
     else if (tr.res_n > 0) --tr.res_n;
     hold_occupy(s, tr.path.back(), tr.id);
   }
-  if (arrive) arrive_at_station(tr, st);
+  if (arrive) arrive_at_station(s, tr, st);
   // driven fully into a depot?
   const Seg& h = tr.path.back();
   if (h.worm == 2 && h.rev == 0 && int64_t(tr.head_off) + U >= train_len(tr)) {

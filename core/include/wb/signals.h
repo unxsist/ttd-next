@@ -192,6 +192,8 @@ enum class HintKind : uint8_t {
   NoSafePlace = 3,  // hint_no_safe_place: "Train 3 has no safe place to stop beyond this signal: add a signal further on."
   Crash = 4,        // hint_crash: "Train 3 and Train 5 crashed here: trains that meet on track without signals crash."
   DepotBlocked = 5, // hint_depot: "Train 3 cannot leave the depot while another train is on this stretch of track."
+                    // (2a: while signals are locked, "Train 3 waits in the depot: the line is in use. Signalling lets
+                    // trains share a line.", with Hint::locked_by)
 };
 struct Hint {
   uint32_t id = 0;        // stable while the hint lasts (remember which ones were shown)
@@ -202,6 +204,9 @@ struct Hint {
   bool fix = false;       // the helper knows a fix: suggest_signals(sim, fix_at) shows it,
   TileXY fix_at;          // PlaceSuggested{fix_at} places it ("[Show] [Place them]")
   uint64_t since = 0;     // the tick it began
+  // 2a: the research node that opens signals while it is still shut, on hints whose cure is signals (Deadlock,
+  // DepotBlocked, Crash): show that node's picture, not the signal tool. 0 when signals are open (and in sandbox).
+  uint32_t locked_by = 0;
 };
 std::vector<Hint> hints(const Sim& sim);  // by kind, then id
 const char* hint_key(HintKind k);

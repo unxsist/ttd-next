@@ -40,3 +40,8 @@ add_test(NAME seed1_1c COMMAND wb_headless --seed 1 --script ${CMAKE_CURRENT_SOU
 # the demo railway (the notes of step demo-railway): built, signalled by the helper, ten trains, one game hour with no crash,
 # no deadlock, no lost train (3 s)
 add_test(NAME demo_railway COMMAND wb_headless --script ${CMAKE_CURRENT_SOURCE_DIR}/tests/scripts/demo-railway.txt)
+# 2a (core-chain): the first chain on a fresh world map: a camp, stations, a sawmill, a log train with a full load,
+# timber in the stock, a bridge paid in timber, a town link, the three research nodes opened
+add_test(NAME chain_first COMMAND wb_headless --seed 1 --towns 1 --rivers 1 --fields 1 --camps 1 --script ${CMAKE_CURRENT_SOURCE_DIR}/tests/scripts/chain-first.txt)
+# 2a: the pace at normal speed (three camps joined one after another; the nodes at about 10, 25 and 45 minutes)
+add_test(NAME chain_pace COMMAND wb_headless --seed 1 --towns 1 --rivers 1 --fields 1 --camps 1 --script ${CMAKE_CURRENT_SOURCE_DIR}/tests/scripts/chain-pace.txt)

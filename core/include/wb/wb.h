@@ -1,5 +1,6 @@
 // The whole public core: types, commands, the simulation, and wb::present.
 #pragma once
+#include "wb/chain.h"
 #include "wb/commands.h"
 #include "wb/present.h"
 #include "wb/signals.h"

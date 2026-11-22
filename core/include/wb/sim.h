@@ -33,8 +33,12 @@ struct MapOptions {
   // fields (docs/rules/12-fields.md): farm fields round towns and farms, only with towns on. Off: the map, save and
   // hash are exactly as without it. The game reads world.fields from tune.txt.
   bool fields = false;
+  // 2a (chain.h, docs/rules/16-goods-and-stock.md): woodcutters' camps at the edges of woods, and the map starts as a
+  // game (sandbox off: research locks, costs in goods). Off: no camps and a sandbox, the map and hash exactly as
+  // without it. The game reads world.camps from tune.txt.
+  bool camps = false;
   friend bool operator==(const MapOptions& a, const MapOptions& b) {
-    return a.towns == b.towns && a.rivers == b.rivers && a.fields == b.fields;
+    return a.towns == b.towns && a.rivers == b.rivers && a.fields == b.fields && a.camps == b.camps;
   }
 };
 

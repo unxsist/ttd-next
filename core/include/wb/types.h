@@ -92,6 +92,8 @@ enum class TileKind : uint8_t {
   River = 7,        // a river tile: flat, or a plain slope down the flow (a rapid)
   Road = 8,         // a road tile (no track on it)
   House = 9,        // a house of a town (one tile); church, town hall and the market square are houses too
+  // 2a (chain.h): a tile of a source or works; TileInfo::structure holds the works id
+  Works = 10,
 };
 
 // world: what a house is. The game maps a kind and the tile's variant number to a model.
@@ -111,8 +113,9 @@ constexpr int kHouseKindCount = 8;
 enum class TownSize : uint8_t { Hamlet = 0, Village = 1, Town = 2 };
 
 // The vehicles one can buy (1b). Engines first in a train; wagons behind (docs/rules/08-depots-and-vehicles.md).
-enum class VehicleKind : uint8_t { TankEngine = 0, OpenWagon = 1, Coach = 2, TenderEngine = 3, CoveredVan = 4 };
-constexpr int kVehicleKindCount = 5;
+// 2a: LogWagon (carries logs; chain.h's vehicle_carries says what each wagon holds).
+enum class VehicleKind : uint8_t { TankEngine = 0, OpenWagon = 1, Coach = 2, TenderEngine = 3, CoveredVan = 4, LogWagon = 5 };
+constexpr int kVehicleKindCount = 6;
 constexpr bool is_engine(VehicleKind k) { return k == VehicleKind::TankEngine || k == VehicleKind::TenderEngine; }
 // The edge a heading leaves through for the four axis headings (E, N, W, S).
 constexpr Axis edge_axis(Edge e) { return (e == Edge::W || e == Edge::E) ? Axis::X : Axis::Y; }

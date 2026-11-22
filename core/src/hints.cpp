@@ -3,6 +3,7 @@
 #include <algorithm>
 
 #include "state.h"
+#include "wb/chain.h"
 #include "wb/signals.h"
 
 namespace wb {
@@ -179,6 +180,10 @@ std::vector<Hint> hints(const Sim& sim) {
     h.id = uint32_t(hint_id(h.kind, h.trains, c.id));
     out.push_back(h);
   }
+  // 2a: while signals are locked, the hints whose cure is signals name the node that opens them
+  if (const uint32_t lock = locked_by(sim, Unlock::Signals))
+    for (Hint& h : out)
+      if (h.kind == HintKind::Deadlock || h.kind == HintKind::DepotBlocked || h.kind == HintKind::Crash) h.locked_by = lock;
   std::stable_sort(out.begin(), out.end(), [](const Hint& a, const Hint& b) {
     if (a.kind != b.kind) return uint8_t(a.kind) < uint8_t(b.kind);
     return a.id < b.id;
@@ -213,7 +218,8 @@ std::string hint_text(const Sim& sim, const Hint& h) {
       t = names + " crashed here: trains that meet on track without signals crash.";
       break;
     case HintKind::DepotBlocked:
-      t = names + " cannot leave the depot while another train is on this stretch of track. Signals let it go.";
+      if (h.locked_by) t = names + " waits in the depot: the line is in use. Signalling lets trains share a line.";
+      else t = names + " cannot leave the depot while another train is on this stretch of track. Signals let it go.";
       break;
   }
   return t;

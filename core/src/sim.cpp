@@ -34,6 +34,13 @@ void Sim::new_game(uint64_t seed, int w, int h, const MapOptions& options) {
   if (options.rivers) make_rivers_and_rocks(fresh);
   if (options.towns) make_towns(fresh);
   if (options.towns && options.fields) make_fields(fresh);  // the very last pass (docs/rules/12-fields.md)
+  // 2a: woodcutters' camps after everything else, and a game instead of a sandbox (chain.cpp, mapchain.cpp)
+  if (options.camps) {
+    fresh.rebuild_caches();
+    make_camps(fresh);
+    fresh.sandbox = false;
+    init_research(fresh);
+  }
   fresh.revision = s_ ? s_->revision + 1 : 1;
   fresh.change_log_floor = fresh.revision;  // everything changed
   *s_ = std::move(fresh);
@@ -43,6 +50,7 @@ void Sim::new_game(uint64_t seed, int w, int h, const MapOptions& options) {
 void Sim::step() {
   step_trains(*s_);
   signals_tick_end(*s_);  // 1c: crashes, wrecks, the caches the views read (crash.cpp)
+  chain_tick(*s_);        // 2a: sources and works, research (chain.cpp)
   ++s_->tick;
 }
 
@@ -62,6 +70,20 @@ Outcome Sim::exec(const Command& cmd) {
     from.pop_back();
     apply_entry(s, e);
     to.push_back(std::move(e));
+    s.log.push_back({s.tick, cmd});
+    return o;
+  }
+  if (auto* sn = std::get_if<SelectNode>(&cmd)) {  // 2a: not undo steps, no entry
+    Outcome o = plan_command(s, cmd, nullptr);
+    if (!o.ok) return o;
+    exec_select_node(s, sn->node);
+    s.log.push_back({s.tick, cmd});
+    return o;
+  }
+  if (auto* sb = std::get_if<SetSandbox>(&cmd)) {
+    Outcome o;
+    o.ok = true;
+    exec_set_sandbox(s, sb->on);
     s.log.push_back({s.tick, cmd});
     return o;
   }
@@ -144,6 +166,7 @@ TileInfo Sim::tile(TileXY t) const {
   else if (d.structure == Structure::TunnelMouth) r.kind = TileKind::TunnelMouth;
   else if (d.structure == Structure::Station) r.kind = TileKind::Station;
   else if (d.structure == Structure::Depot) r.kind = TileKind::Depot;
+  else if (d.structure == Structure::Works) r.kind = TileKind::Works;  // 2a
   else if (d.pieces) r.kind = TileKind::Track;
   else if (d.house) r.kind = TileKind::House;
   else if (d.road & kRoadSides) r.kind = TileKind::Road;

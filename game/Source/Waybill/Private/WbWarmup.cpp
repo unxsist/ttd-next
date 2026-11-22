@@ -1,5 +1,6 @@
 // The first sixty seconds: the warm-up behind the loading screen, the first view, the frame log (see WbWarmup.h).
 #include "WbWarmup.h"
+#include "WbChain.h"     // 2a: FrameCamp
 #include "WbAssets.h"
 #include "WbCamera.h"
 #include "WbCommon.h"
@@ -114,7 +115,7 @@ void AWbWarmup::FindBestPlace()
 	const std::vector<wbg::Town> Towns = C.towns();
 	const wbg::Town* Big = nullptr;
 	for (const wbg::Town& T : Towns) { if (!Big || T.houses > Big->houses) { Big = &T; } }
-	if (!Big) { return; }
+	if (!Big) { FWbChain::FrameCamp(Game, Best, Best); return; }     // 2a: a camp in the first view
 	// The largest town, moved a little toward the water or woods next to it, so the view holds both; the camera
 	// turned so the water or woods lie beyond the town (seen across it).
 	const FVector2D Town(Big->cx + 0.5, Big->cy + 0.5);
@@ -144,6 +145,7 @@ void AWbWarmup::FindBestPlace()
 			BestYawDeg = FMath::RoundToDouble(Yaw / 15.0) * 15.0;
 		}
 	}
+	FWbChain::FrameCamp(Game, Town, Best);     // 2a: the camp nearest the town in the first view, with the town when both fit
 	Best.X = FMath::Clamp(Best.X, 10.0, Mw - 10.0);
 	Best.Y = FMath::Clamp(Best.Y, 10.0, Mh - 10.0);
 	UE_LOG(LogWb, Display, TEXT("LogWb: first view: %s (%d houses) at %.1f,%.1f, yaw %.0f"), UTF8_TO_TCHAR(Big->name.c_str()), Big->houses, Best.X, Best.Y, BestYawDeg);

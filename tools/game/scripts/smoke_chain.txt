@@ -34,7 +34,11 @@ xmouse plan:a1
 wait 4
 expect preview_ok
 expect cost free
+expect reach
+expect default_materials_max 0
+jshot n2_chain_reach_station
 xrelease
+expect reach off
 expect exec_ok
 expect stations 1
 # station B, and the track between
@@ -56,6 +60,8 @@ xmouse plan:works
 wait 6
 expect preview_ok
 expect cost free
+expect reach
+expect default_materials_max 0
 jshot n2_chain_works_ghost
 xclick
 expect exec_ok
@@ -209,5 +215,7 @@ wait 6
 xclick
 expect signals_min 1
 tool none
+expect reach off
+expect default_materials_max 0
 jshot n2_chain_signals
 quit

@@ -403,7 +403,7 @@ void FWbTools::ClearShown()
 	Preview = wbg::Result();
 	Tag.Reset();
 	if (AWbRail* Rail = Game->GetRail()) { Rail->ClearPreview(); }
-	if (AWbChainDraw* Cd = Game->GetChainDraw()) { Cd->ShowGhost(false); }     // 2a
+	if (AWbChainDraw* Cd = Game->GetChainDraw()) { Cd->ShowGhost(false); Cd->ShowReach(false); }     // 2a
 }
 
 FIntRect FWbTools::WorksTiles() const
@@ -448,6 +448,12 @@ void FWbTools::Show(const wbg::Cmd& C, const TArray<wbg::PieceRef>& ExtraRed)
 		Game->GetRail()->ShowPreview(Core, Core.preview_core(), Preview, Row);
 	}
 	else { Game->GetRail()->ShowPreview(Core, Core.preview_core(), Preview, ExtraRed); }
+	// 2a: a station being placed shows its reach (the camps and works it would serve lie inside the outline)
+	if (AWbChainDraw* Cd = Game->GetChainDraw())
+	{
+		if (C.kind == wbg::CmdKind::BuildStation && Preview.ok) { Cd->ShowReach(true, FIntRect(FMath::Min(C.x, C.x1), FMath::Min(C.y, C.y1), FMath::Max(C.x, C.x1) + 1, FMath::Max(C.y, C.y1) + 1)); }
+		else { Cd->ShowReach(false); }
+	}
 	Tag.Reset();
 	if (!Preview.ok) { return; }
 	// land adjusts (docs/rules/13-land-adjusts.md): the price says what the land costs ("12 tiles · £1,450, of which land £310")

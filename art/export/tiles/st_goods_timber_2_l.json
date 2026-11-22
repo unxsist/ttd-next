@@ -1,0 +1,23 @@
+{
+ "id": "st_goods_timber_2_l",
+ "glb": "tiles/st_goods_timber_2_l.glb",
+ "tris": 1170,
+ "bounds_m": {
+  "min": [
+   0.4,
+   3.8,
+   0.95
+  ],
+  "max": [
+   4.3,
+   5.4,
+   2.28
+  ]
+ },
+ "slots": [
+  "wk_sticker",
+  "wk_plank"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "the platform tile's centre on the formation, +X along the station; authored on the front-left half (_r mirrored)"
+}

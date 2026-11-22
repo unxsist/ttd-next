@@ -1,0 +1,24 @@
+{
+ "id": "veh_load_timber",
+ "glb": "tiles/veh_load_timber.glb",
+ "tris": 896,
+ "bounds_m": {
+  "min": [
+   -3.3794,
+   -1.22,
+   1.04
+  ],
+  "max": [
+   3.4061,
+   1.22,
+   2.645
+  ]
+ },
+ "slots": [
+  "vh_timber",
+  "vh_wood",
+  "vh_iron"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "as veh_wagon_empty (the middle of the vehicle on the rail top); draw at the open wagon's transform"
+}

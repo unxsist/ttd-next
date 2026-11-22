@@ -1,0 +1,24 @@
+{
+ "id": "st_goods_logs_3_l",
+ "glb": "tiles/st_goods_logs_3_l.glb",
+ "tris": 1040,
+ "bounds_m": {
+  "min": [
+   0.2899,
+   2.8,
+   0.95
+  ],
+  "max": [
+   4.4218,
+   6.7,
+   2.8055
+  ]
+ },
+ "slots": [
+  "wk_sticker",
+  "wk_bark",
+  "wk_logend"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "the platform tile's centre on the formation, +X along the station; authored on the front-left half (_r mirrored)"
+}

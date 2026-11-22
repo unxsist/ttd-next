@@ -1,0 +1,62 @@
+{
+ "id": "wk_sawmill",
+ "glb": "tiles/wk_sawmill.glb",
+ "tris": 11506,
+ "bounds_m": {
+  "min": [
+   -23.5353,
+   -15.76,
+   -0.4
+  ],
+  "max": [
+   23.6891,
+   15.655,
+   17.0
+  ]
+ },
+ "slots": [
+  "wk_ground",
+  "tw_stone",
+  "tw_dressing",
+  "rd_plank",
+  "tw_timber",
+  "wk_iron",
+  "vh_sack",
+  "wk_water",
+  "wk_bark",
+  "wk_logend",
+  "tw_board",
+  "tw_slate",
+  "tw_iron",
+  "tw_ridge_slate",
+  "wk_engine",
+  "wk_steel",
+  "wk_sticker",
+  "wk_plank",
+  "tw_wood",
+  "wk_belt",
+  "tw_brick",
+  "tw_door",
+  "tw_gold",
+  "tw_glass",
+  "tw_trim",
+  "tw_brick_dark",
+  "wk_lamp_case",
+  "vh_coal",
+  "tw_rooftile",
+  "tw_ridge",
+  "tw_pot",
+  "wk_sawdust",
+  "tw_fence"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "the centre of the 3 x 2 footprint on the ground; logs in at -X, timber out at +X, the loading bank along -Y",
+ "smoke": [
+  [
+   13.0,
+   6.0,
+   17.0
+  ]
+ ],
+ "smoke_name": "wk_sawmill.smoke"
+}

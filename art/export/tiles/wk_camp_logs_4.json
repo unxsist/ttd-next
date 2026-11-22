@@ -1,0 +1,25 @@
+{
+ "id": "wk_camp_logs_4",
+ "glb": "tiles/wk_camp_logs_4.glb",
+ "tris": 8832,
+ "bounds_m": {
+  "min": [
+   3.2,
+   -10.7335,
+   0.0
+  ],
+  "max": [
+   11.425,
+   9.7027,
+   3.3088
+  ]
+ },
+ "slots": [
+  "wk_sticker",
+  "wk_bark",
+  "wk_logend"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "as wk_camp (in place)",
+ "level": 4
+}

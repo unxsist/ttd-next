@@ -1,0 +1,23 @@
+{
+ "id": "gd_coal",
+ "glb": "tiles/gd_coal.glb",
+ "tris": 1600,
+ "bounds_m": {
+  "min": [
+   -0.8,
+   -0.8,
+   0.0
+  ],
+  "max": [
+   0.8,
+   0.8,
+   0.6078
+  ]
+ },
+ "slots": [
+  "gd_plinth",
+  "gd_coal"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "the centre of the round plinth, underneath; the goods on it inside x and y -0.8 .. 0.8"
+}

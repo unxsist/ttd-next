@@ -269,8 +269,11 @@ FString WbT(const FString& English)
 
 FString WbT(const TCHAR* English) { return WbT(FString(English)); }
 
+bool GWbRawText = false;
+
 bool WbTrDraw(const FString& S, FString& Out)
 {
+	if (GWbRawText) { return false; }
 	if (GTable.Code == TEXT("en") || S.IsEmpty() || !IsInGameThread()) { return false; }
 	if (const FString* Known = GDrawCache.Find(S))
 	{

@@ -1,0 +1,43 @@
+{
+ "id": "tw_plot_yard",
+ "glb": "tiles/tw_plot_yard.glb",
+ "tris": 2818,
+ "bounds_m": {
+  "min": [
+   -7.815,
+   -7.6,
+   -0.1
+  ],
+  "max": [
+   7.6,
+   7.9825,
+   4.0309
+  ]
+ },
+ "slots": [
+  "tw_setts",
+  "tw_path",
+  "tw_brick",
+  "tw_dressing",
+  "tw_hedge",
+  "tw_board",
+  "tw_door",
+  "tw_slate",
+  "tw_wood",
+  "tw_iron",
+  "tw_hay",
+  "tw_stone",
+  "tw_water",
+  "tw_bark",
+  "tw_leaf",
+  "tw_apple",
+  "tw_blossom",
+  "tw_soil",
+  "tw_veg",
+  "tw_cloth",
+  "tw_cloth_b",
+  "tw_cloth_r"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "the tile's centre on the ground; front (door, shopfront) towards +X (the road)"
+}

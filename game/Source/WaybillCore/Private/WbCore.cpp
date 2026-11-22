@@ -6,6 +6,12 @@
 
 #include "wb/wb.h"
 
+// 1c: 1 once the core's signals are implemented (core/src/signals.cpp and friends, branch day-signals-core); until then
+// the signal functions answer "none" and signal commands are refused plainly.
+#ifndef WBG_SIGNALS_IMPL
+#define WBG_SIGNALS_IMPL 1
+#endif
+
 namespace wbg
 {
 	struct Core::Impl
@@ -112,6 +118,9 @@ namespace wbg
 			// world
 			r.price.rocks = c.price.rocks;
 			r.price.fields = c.price.fields;
+			r.price.signals = c.price.signals;     // 1c
+			for (const wb::SignalAt& a : c.signals_added) { r.signals_added.push_back(SignalAt{ a.tile.x, a.tile.y, u8(a.piece), SignalKind(u8(a.kind)), u8(a.facing) }); }
+			for (const wb::SignalAt& a : c.signals_removed) { r.signals_removed.push_back(SignalAt{ a.tile.x, a.tile.y, u8(a.piece), SignalKind(u8(a.kind)), u8(a.facing) }); }
 			for (const wb::TileXY& t : c.fields_cleared) { r.fields_cleared.push_back(TileRef{ t.x, t.y }); }
 			for (const wb::TileXY& t : c.rocks_cleared) { r.rocks_cleared.push_back(TileRef{ t.x, t.y }); }
 			for (const wb::PieceAt& p : c.crossings_added) { r.crossings_added.push_back(TileRef{ p.tile.x, p.tile.y }); }
@@ -155,6 +164,12 @@ namespace wbg
 			case CmdKind::RemoveOrder: return wb::RemoveOrder{ c.id, c.index };
 			case CmdKind::SkipOrder: return wb::SkipOrder{ c.id, c.index };
 			case CmdKind::SetOrderNonStop: return wb::SetOrderNonStop{ c.id, c.index, c.flag };
+			// 1c
+			case CmdKind::BuildSignal: return wb::BuildSignal{ T(c.x, c.y), wb::Piece(c.piece), wb::SignalKind(c.sig_kind), wb::SignalFacing(c.dir & 3 ? c.dir & 3 : 1) };
+			case CmdKind::BuildSignals: return wb::BuildSignals{ T(c.x, c.y), wb::Piece(c.piece), T(c.x1, c.y1), wb::SignalKind(c.sig_kind), wb::SignalFacing(c.dir & 3 ? c.dir & 3 : 1), c.index > 0 ? c.index : 4 };
+			case CmdKind::RemoveSignal: return wb::RemoveSignal{ T(c.x, c.y), wb::Piece(c.piece) };
+			case CmdKind::RemoveSignals: return wb::RemoveSignals{ T(c.x, c.y), wb::Piece(c.piece), T(c.x1, c.y1) };
+			case CmdKind::PlaceSuggested: return wb::PlaceSuggested{ T(c.x, c.y) };
 			}
 			return wb::Undo{};
 		}
@@ -278,11 +293,24 @@ namespace wbg
 
 	std::vector<u32> Core::trains_on_tile(i32 x, i32 y) const { return impl->sim.trains_on_tile(T(x, y)); }
 
-	Result Core::test(const Cmd& cmd) const { return Copy(impl->sim.test(ToCommand(cmd))); }
+	namespace
+	{
+		/** 1c: a signal command while the core has no signals yet: refused plainly. */
+		bool NoSignals(const Cmd& c, Result& out)
+		{
+			if (u8(c.kind) < u8(CmdKind::BuildSignal) || Core::has_signals()) { return false; }
+			out = Result(); out.ok = false; out.text = "Signals are not in this build yet."; out.key = "no_signals";
+			return true;
+		}
+	}
+
+	Result Core::test(const Cmd& cmd) const { Result r; if (NoSignals(cmd, r)) { return r; } return Copy(impl->sim.test(ToCommand(cmd))); }
 	Result Core::preview(const Cmd& cmd)
 	{
 		if (!impl->ghost) { impl->ghost.reset(new Core()); }
 		impl->ghost->impl->sim = impl->sim;
+		Result r;
+		if (NoSignals(cmd, r)) { return r; }
 		return Copy(impl->ghost->impl->sim.exec(ToCommand(cmd)));
 	}
 	const Core& Core::preview_core() const
@@ -290,7 +318,7 @@ namespace wbg
 		if (!impl->ghost) { const_cast<Core*>(this)->impl->ghost.reset(new Core()); }
 		return *impl->ghost;
 	}
-	Result Core::exec(const Cmd& cmd) { return Copy(impl->sim.exec(ToCommand(cmd))); }
+	Result Core::exec(const Cmd& cmd) { Result r; if (NoSignals(cmd, r)) { return r; } return Copy(impl->sim.exec(ToCommand(cmd))); }
 	Result Core::undo() { return Copy(impl->sim.undo()); }
 	Result Core::redo() { return Copy(impl->sim.redo()); }
 	bool Core::can_undo() const { return impl->sim.can_undo(); }
@@ -317,6 +345,9 @@ namespace wbg
 		std::vector<Train> o;
 		for (const wb::present::TrainView& v : wb::present::train_views(impl->sim, alpha))
 		{
+#if WBG_SIGNALS_IMPL
+			if (wb::train_wrecked(impl->sim, v.id)) { continue; }     // 1c: wrecks are drawn as wrecks (wrecks())
+#endif
 			Train t;
 			t.id = v.id;
 			t.speed_tiles_per_s = v.speed_tiles_per_s;
@@ -422,6 +453,119 @@ namespace wbg
 		impl->sim.exec(wb::SetSettings{ s });
 	}
 	bool Core::stop_only_where_ordered() const { return impl->sim.settings().stop_only_where_ordered; }
+
+	// ---- 1c: signals ----
+#if WBG_SIGNALS_IMPL
+	namespace
+	{
+		SignalAt CopySig(const wb::SignalAt& a) { return SignalAt{ a.tile.x, a.tile.y, u8(a.piece), SignalKind(u8(a.kind)), u8(a.facing) }; }
+	}
+	bool Core::has_signals() { return true; }
+	std::vector<SignalView> Core::signal_views() const
+	{
+		std::vector<SignalView> o;
+		for (const wb::present::SignalView& v : wb::present::signal_views(impl->sim))
+		{
+			SignalView w;
+			w.x = v.tile.x; w.y = v.tile.y; w.piece = u8(v.piece); w.kind = SignalKind(u8(v.kind));
+			w.backward = v.backward; w.two_way = v.two_way; w.green = v.aspect == wb::Aspect::Green; w.train = v.train;
+			w.px = v.x; w.py = v.y; w.pz = v.z; w.yaw_deg = v.yaw_deg;
+			o.push_back(w);
+		}
+		return o;
+	}
+	std::vector<SignalAt> Core::signals() const { std::vector<SignalAt> o; for (const wb::SignalAt& a : wb::signals(impl->sim)) { o.push_back(CopySig(a)); } return o; }
+	std::vector<SignalAt> Core::signals_on(i32 x, i32 y) const { std::vector<SignalAt> o; for (const wb::SignalAt& a : wb::signals_on_tile(impl->sim, T(x, y))) { o.push_back(CopySig(a)); } return o; }
+	bool Core::signal_click(i32 x, i32 y, i32 fx, i32 fy, SignalKind kind, bool ctrl, Cmd& out) const
+	{
+		wb::BuildSignal b;
+		if (!wb::signal_click(impl->sim, T(x, y), fx, fy, wb::SignalKind(u8(kind)), ctrl, b)) { return false; }
+		out = Cmd();
+		out.kind = CmdKind::BuildSignal; out.x = out.x1 = b.tile.x; out.y = out.y1 = b.tile.y; out.piece = u8(b.piece);
+		out.sig_kind = u8(b.kind); out.dir = u8(b.facing);
+		return true;
+	}
+	bool Core::signal_piece_at(i32 x, i32 y, i32 fx, i32 fy, u8& piece, u8& facing) const
+	{
+		wb::Piece p;
+		if (!wb::signal_piece_at(impl->sim, T(x, y), fx, fy, p)) { return false; }
+		piece = u8(p);
+		facing = u8(wb::signal_facing_at(p, fx, fy));
+		return true;
+	}
+	std::vector<ReservedPiece> Core::reserved() const
+	{
+		std::vector<ReservedPiece> o;
+		for (const wb::ReservedPiece& r : wb::reserved_pieces(impl->sim)) { o.push_back(ReservedPiece{ r.tile.x, r.tile.y, u8(r.piece), r.train, r.backward }); }
+		return o;
+	}
+	Suggestion Core::suggest(i32 x, i32 y) const
+	{
+		const wb::Suggestion g = wb::suggest_signals(impl->sim, T(x, y));
+		Suggestion o;
+		o.layout = u8(g.layout); o.known = g.known; o.text = g.text() ? g.text() : "";
+		for (const wb::SuggestedSignal& s : g.signals) { o.signals.push_back(SuggestedSignal{ CopySig(s.signal), u8(s.why), wb::suggest_why_text(s.why), s.exists }); }
+		for (const wb::SignalAt& a : g.remove) { o.remove.push_back(CopySig(a)); }
+		for (const wb::TileXY& t : g.area) { o.area.push_back(TileRef{ t.x, t.y }); }
+		return o;
+	}
+	std::vector<Hint> Core::hints() const
+	{
+		std::vector<Hint> o;
+		for (const wb::Hint& h : wb::hints(impl->sim))
+		{
+			Hint w;
+			w.id = h.id; w.kind = u8(h.kind); w.text = wb::hint_text(impl->sim, h); w.x = h.tile.x; w.y = h.tile.y;
+			w.trains = h.trains; w.has_fix = h.fix; w.fix_x = h.fix_at.x; w.fix_y = h.fix_at.y;
+			o.push_back(std::move(w));
+		}
+		return o;
+	}
+	std::vector<Wreck> Core::wrecks() const
+	{
+		std::vector<Wreck> o;
+		const std::vector<wb::present::TrainView> views = wb::present::train_views(impl->sim, 0.0f);
+		for (const wb::CrashInfo& c : wb::crashes(impl->sim))
+		{
+			Wreck w;
+			w.id = c.id; w.x = c.tile.x; w.y = c.tile.y; w.text = wb::crash_text(impl->sim, c); w.clear_in = c.clear_in;
+			for (u32 id : { c.train_a, c.train_b })
+			{
+				if (!id) { continue; }
+				w.trains.push_back(id);
+				const std::vector<wb::present::WreckPose> poses = wb::present::wreck_poses(impl->sim, id);
+				for (const wb::present::TrainView& v : views)
+				{
+					if (v.id != id) { continue; }
+					for (size_t i = 0; i < v.vehicles.size(); ++i)
+					{
+						const wb::present::VehiclePose& p = v.vehicles[i];
+						Vehicle vv{ VehicleKind(u8(p.kind)), p.x, p.y, p.z, p.yaw_deg, p.pitch_deg, p.in_depot, p.travelled };
+						if (i < poses.size()) { vv.x += poses[i].dx; vv.y += poses[i].dy; vv.yaw_deg += poses[i].yaw_deg; vv.roll_deg = poses[i].roll_deg; }
+						w.vehicles.push_back(vv);
+					}
+				}
+			}
+			o.push_back(std::move(w));
+		}
+		return o;
+	}
+	bool Core::train_wrecked(u32 train) const { return wb::train_wrecked(impl->sim, train); }
+	std::string Core::wait_text(u32 train) const { return wb::train_wait_text(impl->sim, train); }
+#else
+	bool Core::has_signals() { return false; }
+	std::vector<SignalView> Core::signal_views() const { return {}; }
+	std::vector<SignalAt> Core::signals() const { return {}; }
+	std::vector<SignalAt> Core::signals_on(i32, i32) const { return {}; }
+	bool Core::signal_click(i32, i32, i32, i32, SignalKind, bool, Cmd&) const { return false; }
+	bool Core::signal_piece_at(i32, i32, i32, i32, u8&, u8&) const { return false; }
+	std::vector<ReservedPiece> Core::reserved() const { return {}; }
+	Suggestion Core::suggest(i32, i32) const { return {}; }
+	std::vector<Hint> Core::hints() const { return {}; }
+	std::vector<Wreck> Core::wrecks() const { return {}; }
+	bool Core::train_wrecked(u32) const { return false; }
+	std::string Core::wait_text(u32) const { return {}; }
+#endif
 
 	std::string Core::describe(i32 x, i32 y) const
 	{

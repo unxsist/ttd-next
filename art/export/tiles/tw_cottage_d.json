@@ -1,0 +1,68 @@
+{
+ "id": "tw_cottage_d",
+ "glb": "tiles/tw_cottage_d.glb",
+ "tris": 5638,
+ "bounds_m": {
+  "min": [
+   -7.6,
+   -7.9825,
+   -0.085
+  ],
+  "max": [
+   7.9825,
+   7.655,
+   7.5733
+  ]
+ },
+ "slots": [
+  "tw_brick",
+  "tw_brick_dark",
+  "tw_timber",
+  "tw_door",
+  "tw_gold",
+  "tw_trim",
+  "tw_dressing",
+  "tw_rooftile",
+  "tw_board",
+  "tw_glass",
+  "tw_wood",
+  "tw_veg",
+  "tw_flower_p",
+  "tw_flower_r",
+  "tw_iron",
+  "tw_ridge",
+  "tw_render",
+  "tw_pot",
+  "tw_hedge",
+  "tw_fence",
+  "tw_soil",
+  "tw_flower_y",
+  "tw_flower_w",
+  "tw_veg_blue",
+  "tw_stone",
+  "tw_water",
+  "tw_bark",
+  "tw_leaf",
+  "tw_blossom",
+  "tw_apple"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "the tile's centre on the ground; front (door, shopfront) towards +X (the road)",
+ "chimneys": [
+  [
+   1.833,
+   -1.2,
+   7.524
+  ],
+  [
+   2.2,
+   -1.2,
+   7.463
+  ],
+  [
+   2.567,
+   -1.2,
+   7.573
+  ]
+ ]
+}

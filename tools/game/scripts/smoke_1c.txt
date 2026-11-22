@@ -1,0 +1,147 @@
+# The 1c smoke (the notes of step 1c-signals sections 4 and 7), on seed 1's flat plateau (sites checked headless in
+# tools/game/scripts/layouts_1c_headless.txt): a single line between two stations with a passing loop in the middle.
+# The signal tool by hand (a click, its facing, Ctrl+click for the kind, remove, a drag, undo), the helper's
+# suggestions signal the loop, two trains cross there with no crash; then without signals they meet and crash, the
+# news card says so; the handbook opens with F1.
+#   tools/game/run.sh smoke1c tools/game/scripts/smoke_1c.txt --res 3440x1440 [--packaged]
+world towns 0
+world rivers 0
+seed 1
+play
+speed 0
+cam 50 31 -30 24
+wait 30
+jshot c00_start
+
+# the layout (straight to the core: the tools of 1a and 1b have their own smokes)
+cmd station 41 31 43 31 0
+expect exec_ok
+cmd station 58 31 60 31 0
+expect exec_ok
+cmd track 44 31 0 57 31
+expect exec_ok
+cmd track 49 31 4 49 31
+cmd track 49 32 3 49 32
+cmd track 50 32 0 54 32
+cmd track 55 32 2 55 32
+cmd track 55 31 5 55 31
+expect exec_ok
+cam 50 31 -30 20
+wait 10
+jshot c01_layout
+
+# the signal tool: a click beside the line places a path signal for the trains on that side
+tool signal
+expect tool signal
+xmouse tile:52.5,31.3
+wait 4
+expect preview_ok
+jshot c02_signal_preview
+xclick
+expect exec_ok
+expect signals 1
+expect signal_at 52 31 4
+# a click on it turns it round, Ctrl+click steps the kind (path -> one-way path)
+xclick
+expect exec_ok
+expect signals 1
+xclick ctrl
+expect exec_ok
+expect signal_at 52 31 5
+wait 6
+jshot c03_signal_oneway
+# remove it
+remove on
+xmouse tile:52.5,31.3
+wait 3
+xclick
+expect exec_ok
+expect signals 0
+remove off
+# a drag places a row every 4 tiles; undo takes the row away in one step
+sigkind 0
+xdrag tile:50.5,31.3 tile:54.5,31.3 20
+expect exec_ok
+expect signals_min 2
+wait 6
+jshot c04_signal_row
+undo
+expect signals 0
+sigkind 4
+
+# the helper: point at the loop, see its suggestion and its reasons, click to place them
+suggest on
+xmouse tile:52.5,31.5
+wait 8
+expect suggest_known
+jshot c05_suggest_loop
+xclick
+expect exec_ok
+expect signals_min 2
+xmouse tile:42.5,31.5
+wait 8
+jshot c06_suggest_station
+xclick
+xmouse tile:59.5,31.5
+wait 8
+xclick
+suggest off
+tool none
+wait 3
+jshot c07_signalled
+
+# two trains, one from each end: they cross in the loop
+cmd train 42 31 0
+cmd train 59 31 0 rev
+cmd order 1 station 2
+cmd order 1 station 1
+cmd order 2 station 1
+cmd order 2 station 2
+expect trains 2
+speed 4
+until anywait 0 90
+speed 1
+cam 52 31.5 -30 16
+waitsec 0.8
+jshot c08_train_waits
+open train 1
+wait 6
+jshot c09_train_status
+close
+speed 4
+until stops 1 4 180
+until stops 2 4 180
+expect stops_min 1 4
+expect stops_min 2 4
+expect crashes 0
+expect deadlocks 0
+
+# without signals they meet: a crash, the news card, the status line
+speed 0
+cmd clearsignals
+expect signals 0
+speed 4
+until crash 1 180
+expect crashes_min 1
+expect cards_min 1
+speed 1
+waitsec 1.5
+jshot c10_crash
+speed 4
+waitsec 4
+speed 0
+jshot c11_wreck_smoke
+
+# the handbook
+xkey F1
+expect handbook
+wait 6
+jshot c12_handbook
+xmouse ui:hb_page_which
+xclick
+expect handbook which
+wait 6
+jshot c13_handbook_which
+xkey F1
+expect stand_ins_max 99
+quit

@@ -80,6 +80,14 @@ wall.batter = 0.35
 # land adjusts (day 2026-11-22): a foundation that remains is a grassy bank in the land's material (0: the stone wall)
 found.bank = 1
 found.bank_batter = 0.9
+# land adjusts round 2: the preview's land, a fill in light earth, a cut darker, a thin edge (ghost.land_edge_cm half width)
+ghost.fill = 0.62 0.5 0.32
+# (measured in the first round-2 frame: a cut at 0.3 0.21 0.12 and 0.55 read as light as the fill; the ghost is unlit)
+ghost.cut = 0.06 0.04 0.02
+ghost.cut_opacity = 0.72
+ghost.land_opacity = 0.55
+ghost.land_lift_cm = 12
+ghost.land_edge_cm = 7
 # steam from the chimney (look-b, WbLife.cpp): a chuff every steam.chuff_m run, left behind in the world, carried
 # downwind and growing; a gentle simmer standing still; a soft shadow on the ground. steam.sprites = 0: the old puffs.
 steam.sprites = 1
@@ -210,10 +218,26 @@ audio.building = 1.3
 audio.ui = 0.45
 # the beds' weights (what the view holds sets each; these scale them). The beds are levelled by loudness (-27 LUFS).
 audio.lake = 0.6
-# The meadow and woods beds are birdsong loops, so both come down about 8 dB (meadow was 1.0, woods 0.9) and the wind
-# carries the ambience
-audio.meadow = 0.4
-audio.woods = 0.36
+# The meadow and woods beds were birdsong loops; they are now wind in grass and leaves only (sound-2). Measured in the
+# game's mix at 26 tiles: at 0.9 / 0.85 the beds were -32 LUFS against -29 for a train run at 20 tiles (only 3 LU
+# apart: wind masks the trains), so they sit about 3.6 dB lower, the trains clearly in front
+audio.meadow = 0.6
+audio.woods = 0.55
+# birds: rare single calls over the beds, one at a time, never the same twice running, left or right of the view.
+# audio.birds: their level (0 turns them off; each call 5 to 9 LU under the beds); audio.bird_every_s: the mean pause (seconds, uneven: never under half
+# of it, now and then much longer); heard fully up to audio.bird_near_tiles across, gone by audio.bird_far_tiles
+audio.birds = 0.055
+audio.bird_every_s = 40
+audio.bird_near_tiles = 30
+audio.bird_far_tiles = 75
+# step 1c (the notes of step 1c-sound): a signal's arm (heard only above audio.signal_min_gain: zoomed in, near the view's
+# middle), the toot of a train starting from a signal, a crash (never under audio.crash_floor, at any zoom), the hint
+audio.signals = 0.6
+audio.signal_min_gain = 0.08
+audio.start_toot = 0.45
+audio.crash = 1.0
+audio.crash_floor = 0.3
+audio.hint = 0.7
 
 # world scenery (world-game, the notes of step night-world): the new map's options (0 or 1) and how the scenery is drawn
 world.towns = 1
@@ -245,6 +269,15 @@ river.flow_rapid = 0.28
 river.foam_opacity = 0.42
 town.label_lift_m = 26
 town.livery_sets = 4
+# town-look (day 2026-11-22, the notes of step day-2026-11-22): the town's fabric on its free tiles (gardens, allotments, an
+# orchard, a yard, the green: 0 off), the green's oak (x flora-3's tree2_oak_a); along lanes, the share of straight tiles
+# with a roadside tree (0 off) and with a milestone (0 off)
+town.plots = 1
+town.green_tree_scale = 1.15
+road.trees = 0.35
+road.milestones = 0.12
+# town-look: five cottage models (adds tw_cottage_d, tw_villa; 0: the three of the night)
+town.more_houses = 1
 river.earth_from_m = 0.12
 rocks.scale = 1.15
 
@@ -318,6 +351,43 @@ life.waterbird_full_tiles = 60
 life.waterbird_off_tiles = 85
 life.swan_scale = 1.8
 life.duck_scale = 2.6
+
+# life-2 (WbPeople.cpp, art/blender/tiles/life.py, art/unreal/life_assets.py): for show only. People of about 1900 walk
+# the town streets' pavements (life.people_per_house a house, at most life.people_max_town a town), call at doors
+# (life.people_door_share of the doors on their side), mill on market squares (life.people_square each) and walk the
+# platforms (life.people_platform a tile; life.people_boarders a tile more come and go while a train stands there).
+# Carts and a rider (one a town plus one per life.carts_houses houses) keep life.carts_lane_m right of the road's middle
+# and wait at closed crossing gates. Cows and sheep graze on life.farm_share of the pastures, a farm hand walks
+# life.farm_workers of the other fields. Everything fades out
+# between *_full_tiles and *_off_tiles across; drawn bigger towards life.people_far_tiles (life.people_far_size, carts and
+# animals life.carts_far_size) so the streets read at the normal zoom. 0 turns each off.
+life.people = 1
+life.people_per_house = 2.5
+life.people_max_town = 150
+life.people_door_share = 0.3
+life.people_square = 4
+life.people_platform = 0.9
+life.people_boarders = 1.5
+life.people_scale = 1.3
+life.people_near_tiles = 14
+life.people_far_tiles = 45
+life.people_far_size = 1.7
+life.people_fade_s = 0.8
+life.people_vcpow = 0.8
+life.people_shadows = 1
+life.people_full_tiles = 60
+life.people_off_tiles = 95
+life.carts = 1
+life.carts_houses = 22
+life.carts_lane_m = 1.45
+life.carts_scale = 1.15
+life.carts_far_size = 1.35
+life.carts_full_tiles = 75
+life.carts_off_tiles = 115
+life.farm = 1
+life.farm_share = 0.7
+life.farm_workers = 0.35
+life.farm_scale = 1.25
 # plan, final balance: trees on tiles beside track, roads and buildings stay low (scale cap), so a closed wood
 # never hides what is built from the tilted camera
 tree.near_built_scale = 0.6
@@ -327,3 +397,15 @@ tree.near_built_scale = 0.6
 warmup.on = 1
 first.title_tiles = 28
 first.ease_s = 2.2
+
+# step 1c (signals-game): the signals as drawn. Lamps keep at least lamp_px pixels on screen (up to lamp_max times
+# their size); the whole signal grows to grow_40 times its size at 40 tiles across; the arm's spring; the reserved
+# path's band; crash smoke.
+signal.lamp_px = 10
+signal.lamp_max = 10
+signal.grow_40 = 1.4
+signal.arm_spring = 140
+signal.arm_damp = 13
+signal.arm_clear_deg = 45
+signal.band_alpha = 0.42
+crash.smoke_rate = 7

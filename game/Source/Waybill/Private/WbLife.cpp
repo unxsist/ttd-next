@@ -4,6 +4,7 @@
 #include "WbLand.h"
 #include "WbTune.h"
 #include "WbTownLife.h"     // night-life
+#include "WbPeople.h"       // life-2
 
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
@@ -85,6 +86,7 @@ AWbLife* AWbLife::Get(UWorld* World)
 		L->SmallMat ? TEXT("on") : TEXT("missing (M_LookSmallLife)"));
 	GLife = L;
 	AWbTownLife::Get(World);     // night-life: the towns' chimney smoke and crossing gates (WbTownLife.cpp)
+	AWbPeople::Get(World);       // life-2: people, carts and farm animals (WbPeople.cpp)
 	return L;
 }
 

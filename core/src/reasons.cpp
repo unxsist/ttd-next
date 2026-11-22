@@ -79,6 +79,17 @@ constexpr ReasonRow kReasons[] = {
     {"land_held_house", "A house here keeps the land from moving."},
     {"land_held_road", "The road here keeps the land from moving."},
     {"too_steep_to_shape", "The hill is too steep here: use a straight ramp, a tunnel, or shape the land first."},
+    // 1c: signals
+    {"signal_not_here", "A signal can only stand on plain track, not on a junction or crossing."},
+    {"signal_on_structure", "A signal cannot stand on a station, depot, bridge end, tunnel mouth or level crossing."},
+    {"no_signal", "There is no signal here."},
+    {"signals_in_way", "Remove the signals here first."},
+    {"path_signal_one_way", "A path signal faces one way only."},
+    {"signal_already_there", "That signal is already there."},
+    {"layout_unusual", "This layout is unusual: signal it by hand, the handbook shows how."},
+    {"nothing_to_signal", "There is no junction, station or line here to signal."},
+    {"suggestion_in_place", "These signals are already in place."},
+    {"train_wrecked", "This train is wrecked: it will be cleared away."},
 };
 static_assert(sizeof(kReasons) / sizeof(kReasons[0]) == size_t(Reason::Count), "one row per reason");
 }  // namespace

@@ -422,7 +422,7 @@ void AWbCover::RebuildBlock(int32 Bx, int32 By)
 					Add(M, Spots[k].X, Spots[k].Y, Rand01(Hash(R + 4)) * 2.0 * PI, 0.75 + 0.4 * Rand01(Hash(R + 5)), false, R, Spots[k].Z);
 				}
 			}
-			if (Built(T)) { continue; }
+			if (Built(T) || AWbWorld::IsPlot(Game, X, Y)) { continue; }     // town-look: the town's drawn plots (gardens, the green)
 
 			// The trees the core counts. One or two: scattered from the tile's number, room between them (as 1a). Three or
 			// four: a closed wood, the trees spread over the tile's four quarters and grown to old trees, so their crowns

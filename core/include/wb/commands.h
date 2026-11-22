@@ -6,6 +6,7 @@
 #include <variant>
 #include <vector>
 
+#include "wb/signals.h"  // 1c: signal kinds and the signal commands
 #include "wb/types.h"
 
 namespace wb {
@@ -155,7 +156,9 @@ struct SetOrderNonStop {
 using Command = std::variant<Terraform, BuildTrack, RemoveTrack, BuildBridge, RemoveBridge, BuildTunnel, RemoveTunnel,
                              PlaceTrain, RemoveTrain, SetSettings, Undo, Redo, BuildStation, RemoveStation, BuildDepot,
                              RemoveDepot, RenameStation, BuyVehicle, SellVehicle, CloneTrain, StartStopTrain, TurnRound,
-                             SendToDepot, AddOrder, RemoveOrder, SkipOrder, SetOrderNonStop>;
+                             SendToDepot, AddOrder, RemoveOrder, SkipOrder, SetOrderNonStop,
+                             // 1c (signals.h): undo steps
+                             BuildSignal, BuildSignals, RemoveSignal, RemoveSignals, PlaceSuggested>;
 
 // ---- reasons ----
 
@@ -232,6 +235,17 @@ enum class Reason : uint8_t {
   LandHeldHouse,      // "A house here keeps the land from moving."
   LandHeldRoad,       // "The road here keeps the land from moving."
   TooSteepToShape,    // "The hill is too steep here: use a straight ramp, a tunnel, or shape the land first."
+  // 1c: signals (docs/rules/14-signals.md)
+  SignalNotHere,      // "A signal can only stand on plain track, not on a junction or crossing."
+  SignalOnStructure,  // "A signal cannot stand on a station, depot, bridge end, tunnel mouth or level crossing."
+  NoSignal,           // "There is no signal here."
+  SignalsInWay,       // "Remove the signals here first."
+  PathSignalOneWay,   // "A path signal faces one way only."
+  SignalAlreadyThere, // "That signal is already there."
+  LayoutUnusual,      // "This layout is unusual: signal it by hand, the handbook shows how."
+  NothingToSignal,    // "There is no junction, station or line here to signal."
+  SuggestionInPlace,  // "These signals are already in place."
+  TrainWrecked,       // "This train is wrecked: it will be cleared away."
   Count
 };
 // One English sentence per reason; the game translates the whole sentence.
@@ -254,8 +268,10 @@ struct Price {
   int64_t vehicles = 0;    // 1b: bought (positive) or sold (negative)
   int64_t rocks = 0;       // world: rocks cleared from the tiles built on
   int64_t fields = 0;      // fields: farm fields cleared from the tiles built on or whose land moved
+  int64_t signals = 0;     // 1c: signals built (removing them is a refund in `removal`)
   int64_t total() const {
-    return track + foundation + trees + land + bridge + tunnel + removal + station + depot + vehicles + rocks + fields;
+    return track + foundation + trees + land + bridge + tunnel + removal + station + depot + vehicles + rocks + fields +
+           signals;
   }
 };
 
@@ -342,6 +358,8 @@ struct Outcome {
   std::vector<TileXY> fields_cleared;        // tiles whose farm field goes (Price::fields)
   std::vector<PieceAt> crossings_added;      // track pieces that make a level crossing with a road (also in pieces_added)
   std::vector<PieceAt> crossings_removed;    // track taken off a road: the plain road comes back (also in pieces_removed)
+  // 1c: signals built or changed (their new kind and facing), and taken away (also when the track under them goes)
+  std::vector<SignalAt> signals_added, signals_removed;
   const char* text() const { return reason_text(reason); }
 };
 

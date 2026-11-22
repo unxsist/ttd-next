@@ -174,7 +174,7 @@ void FWbHud::DockTrain(const FWbRect& R, float& Y)
 	wbg::Core& C = Game->Core();
 	const wbg::TrainInfo T = C.train(Game->PanelId);
 	if (!T.id) { return; }
-	const bool bTrouble = T.status == wbg::TrainStatus::NoWay || T.status == wbg::TrainStatus::NoWayDepot;
+	const bool bTrouble = T.status == wbg::TrainStatus::NoWay || T.status == wbg::TrainStatus::NoWayDepot || Game->Core().train_wrecked(T.id);     // 1c: a wreck
 	Y = DockHeader(FWbRect(R.X, Y, R.W, 0), TEXT("steam"), TrainName(T.id), Game->TrainStatusText(T), bTrouble ? Warn : Text2);
 	const float X = R.X + Pad, Wd = R.W - 2 * Pad;
 	// the vehicles and the numbers
@@ -352,7 +352,7 @@ void FWbHud::DockList(const FWbRect& R, float& Y)
 	{
 		const wbg::TrainInfo& T = *Trains[i];
 		const FWbRect Rr(X - 4.0f, Y, Wd + 8.0f, RowH);
-		const bool bTrouble = T.status == wbg::TrainStatus::NoWay || T.status == wbg::TrainStatus::NoWayDepot;
+		const bool bTrouble = T.status == wbg::TrainStatus::NoWay || T.status == wbg::TrainStatus::NoWayDepot || Game->Core().train_wrecked(T.id);     // 1c: a wreck
 		DockRow(FName(*FString::Printf(TEXT("open_train_%u"), T.id)), Rr, false, false);
 		D.TextBox(X + 4.0f, Y, RowH, TrainName(T.id), F(600, 11.5f), Text1);
 		D.TextBox(X + 64.0f, Y, RowH, Game->TrainStatusText(T), F(500, 11.0f), bTrouble ? Warn : Text2);

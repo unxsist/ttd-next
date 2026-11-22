@@ -1,0 +1,149 @@
+# life-2 (WbPeople.cpp): people, carts and animals from the game camera on seed 1 with towns and rivers on: the town at
+# the normal zoom (40 tiles) and the closest (12) in rows of frames; a line with a level crossing and two stations, a
+# train standing at a platform; the cost at the town view (Top preset, A B A B), then a stress with many more people.
+#   tools/game/run.sh life2 tools/game/scripts/life2_look.txt --res 3440x1440 [--packaged]
+world towns 1
+world rivers 1
+seed 1
+play
+speed 1
+hud off
+preset 3
+world cam town -35 40
+wait 60
+jshot l2_01_town40_a
+waitsec 0.5
+jshot l2_01_town40_b
+waitsec 0.5
+jshot l2_01_town40_c
+world cam town -35 12
+wait 40
+jshot l2_02_town12_a
+waitsec 0.25
+jshot l2_02_town12_b
+waitsec 0.25
+jshot l2_02_town12_c
+waitsec 0.25
+jshot l2_02_town12_d
+waitsec 0.25
+jshot l2_02_town12_e
+waitsec 0.25
+jshot l2_02_town12_f
+world cam town 60 18
+wait 40
+jshot l2_03_town18_a
+waitsec 1.0
+jshot l2_03_town18_b
+cam 22.5 45.5 -35 12
+wait 30
+jshot l2_09_square12_a
+waitsec 0.2
+jshot l2_09_square12_b
+waitsec 0.2
+jshot l2_09_square12_c
+waitsec 0.2
+jshot l2_09_square12_d
+cam 6.5 43.5 -40 12
+wait 30
+jshot l2_10_pasture12_a
+waitsec 1.0
+jshot l2_10_pasture12_b
+world cam village -40 14
+wait 40
+jshot l2_04_village14_a
+waitsec 0.5
+jshot l2_04_village14_b
+
+# a line through the crossing (as life_look.txt), two stations at its ends, a train between them
+hud on
+tool track
+cam 21 38.5 -40 30
+wait 10
+xdrag tile:12.5,38.5 tile:26.5,38.5 20
+expect exec_ok
+tool station
+xdrag tile:27.5,38.5 tile:30.5,38.5 20
+expect exec_ok
+xdrag tile:8.5,38.5 tile:11.5,38.5 20
+expect exec_ok
+tool depot
+xmouse tile:15.5,39.3
+wait 4
+xclick
+expect exec_ok
+tool none
+cmd buy 1 0
+cmd buy 1 2
+cmd buy 1 2
+cmd order 1 station 1
+cmd order 1 station 2
+cmd start 1
+xmouse 4 720
+hud off
+cam 21 38.5 -40 14
+waitsec 3
+jshot l2_05_cross_a
+waitsec 1.0
+jshot l2_05_cross_b
+waitsec 1.0
+jshot l2_05_cross_c
+waitsec 1.0
+jshot l2_05_cross_d
+until status 1 train_standing 120
+cam 29 38.5 -40 12
+waitsec 3
+jshot l2_06_station12_a
+waitsec 0.5
+jshot l2_06_station12_b
+waitsec 0.5
+jshot l2_06_station12_c
+waitsec 0.5
+jshot l2_06_station12_d
+cam 29 38.5 -40 40
+waitsec 1
+jshot l2_07_station40
+
+# the cost: the town at 40 tiles, Top preset, the life on and off twice; then many more people
+fps free
+world cam town -35 40
+waitsec 8
+perf l2_on1 6
+console wb.Set life.people 0
+console wb.Set life.carts 0
+console wb.Set life.farm 0
+waitsec 2
+perf l2_off1 6
+console wb.Set life.people 1
+console wb.Set life.carts 1
+console wb.Set life.farm 1
+waitsec 3
+perf l2_on2 6
+console wb.Set life.people 0
+console wb.Set life.carts 0
+console wb.Set life.farm 0
+waitsec 2
+perf l2_off2 6
+console wb.Set life.people_per_house 6
+console wb.Set life.people_max_town 400
+console wb.Set life.people 1
+console wb.Set life.carts 1
+console wb.Set life.farm 1
+waitsec 3
+jshot l2_08_stress40
+perf l2_stress 6
+console wb.Set life.people_per_house 1.0
+console wb.Set life.people_max_town 60
+console wb.Set life.people 0
+waitsec 1
+console wb.Set life.people 1
+
+# one look at High
+preset 2
+world cam town -35 12
+wait 40
+jshot l2_11_high12
+world cam town -35 40
+wait 40
+jshot l2_11_high40
+perf l2_high_on 6
+quit

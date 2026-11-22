@@ -1,0 +1,158 @@
+# The handbook (F1), English and Dutch (the notes of step 1c-signals section 2). It is also a language file: the en:/nl:
+# pairs are loaded into the Dutch table like every Ui/Lang/nl*.txt, and the handbook draws the English through it.
+# "section" starts a group of the contents, its first pair is the group's name; "page <id>" starts a page, its first
+# pair is the title; "pic: <name>" is game/Content/Ui/Handbook/<name>.jpg, a still from the game camera made by
+# tools/game/scripts/handbook_pics.txt (never drawn in code). The pairs after it are paragraphs, in order; a text
+# starting "- " is a point of a list. Short and concrete, no jargon: the reader loves TTD but is not a gamer.
+
+section
+en: Building
+nl: Bouwen
+
+page track
+en: Building track
+nl: Spoor leggen
+pic: hb_track
+en: Pick Track (T) and drag over the map. Where you press inside the first tile picks the first piece: near an edge the track runs along it, near a corner it bends.
+nl: Kies Spoor (T) en sleep over de kaart. Waar je in de eerste tegel drukt, bepaalt het eerste stuk: bij een rand loopt het spoor langs die rand, bij een hoek buigt het af.
+en: Before you let go, the ghost shows exactly what will be built and the tag at the pointer says what it costs. Red means it cannot be built there, and the line at the bottom says why.
+nl: Voor je loslaat, laat de schim precies zien wat er gebouwd wordt en het label bij de muis zegt wat het kost. Rood betekent dat het daar niet kan; de regel onderaan zegt waarom.
+en: Ctrl+drag removes track. Ctrl+Z takes back the last change, as often as you like.
+nl: Ctrl+slepen haalt spoor weg. Ctrl+Z draait de laatste wijziging terug, zo vaak als je wilt.
+en: Bridge (B): drag from one end to the other along a row. Tunnel (N): point at a plain slope and click; the tunnel runs straight into the hill.
+nl: Brug (B): sleep van het ene eind naar het andere, langs een rij. Tunnel (N): wijs een gewone helling aan en klik; de tunnel loopt recht de heuvel in.
+
+page land
+en: Land
+nl: Land
+pic: hb_land
+en: Raise (R) and Lower (F) move one corner of a tile one level. Drag to move a whole area. Land at the lowest level is water.
+nl: Ophogen (R) en Verlagen (F) verplaatsen één hoek van een tegel één niveau. Sleep om een heel gebied te verplaatsen. Land op het laagste niveau is water.
+en: The land adjusts to what you build: where track, a station or a depot needs flatter ground, the land is raised or lowered under it. The preview shows the new shape and the price includes it.
+nl: Het land past zich aan wat je bouwt aan: waar spoor, een station of een remise vlakkere grond nodig heeft, wordt het land eronder opgehoogd of verlaagd. De schim laat de nieuwe vorm zien en de prijs telt het mee.
+en: Where the land cannot move (a road, a house, a river, other track), the track gets a foundation instead, or the line at the bottom says what is in the way.
+nl: Waar het land niet kan bewegen (een weg, een huis, een rivier, ander spoor), krijgt het spoor een fundering, of de regel onderaan zegt wat in de weg zit.
+
+page stations
+en: Stations
+nl: Stations
+pic: hb_stations
+en: Pick Station (P) and drag a rectangle: its width is the number of tracks, its length the length of the platforms. Z turns the platforms.
+nl: Kies Station (P) en sleep een rechthoek: de breedte is het aantal sporen, de lengte de lengte van de perrons. Z draait de perrons.
+en: Build next to a station to make it bigger. Connect the platform ends with track.
+nl: Bouw naast een station om het groter te maken. Sluit de perroneinden aan met spoor.
+en: Depot (O): click a tile next to the line. The doors face the nearest track; Z turns them. Trains are bought in a depot.
+nl: Remise (O): klik een tegel naast de lijn. De deuren wijzen naar het dichtstbijzijnde spoor; Z draait ze. Treinen koop je in een remise.
+
+page trains
+en: Trains and orders
+nl: Treinen en orders
+pic: hb_trains
+en: Click a depot, press New vehicle and buy an engine. Wagons you buy next join it.
+nl: Klik een remise, druk op Nieuw voertuig en koop een locomotief. Wagons die je daarna koopt, komen erachter.
+en: Orders tell a train where to go. Press Add stop, then click the stations one after another; Esc ends. The train runs the list round and round.
+nl: Orders vertellen een trein waar hij heen moet. Druk op Stop toevoegen en klik dan de stations een voor een aan; Esc stopt. De trein rijdt de lijst steeds rond.
+en: Press Start. The line under the train's name always says what it is doing, and why when it stands still.
+nl: Druk op Start. De regel onder de naam van de trein zegt altijd wat hij doet, en waarom als hij stilstaat.
+en: Clone makes a copy with the same orders. Two trains on one line need signals, or they will meet.
+nl: Klonen maakt een kopie met dezelfde orders. Twee treinen op één lijn hebben seinen nodig, anders komen ze elkaar tegen.
+
+section
+en: Signals
+nl: Seinen
+
+page signals
+en: Signals
+nl: Seinen
+pic: hb_signals
+en: Signals let several trains share track safely. They cut the line into blocks: a train enters a block only when no other train is in it.
+nl: Seinen laten meerdere treinen veilig hetzelfde spoor gebruiken. Ze verdelen de lijn in blokken: een trein rijdt een blok alleen in als er geen andere trein in staat.
+en: Pick Signals (I). Click beside the track: the signal stands on the side you clicked and faces the trains coming towards it on that side. Click it again to change its direction. Ctrl+click changes its kind.
+nl: Kies Seinen (I). Klik naast het spoor: het sein komt aan de kant waar je klikt en kijkt naar de treinen die daar naartoe rijden. Klik nog eens om de richting te wisselen. Ctrl+klik wisselt de soort.
+en: Drag along a line to put a signal every few tiles. Remove (X) or Ctrl+drag takes signals away.
+nl: Sleep langs een lijn om om de paar tegels een sein te zetten. Weghalen (X) of Ctrl+slepen haalt seinen weg.
+en: An arm up and a green lamp: the way is free. An arm level and a red lamp: stop.
+nl: Arm omhoog en een groene lamp: de weg is vrij. Arm horizontaal en een rode lamp: stoppen.
+
+page which
+en: Which signal do I use?
+nl: Welk sein gebruik ik?
+pic: hb_which
+en: Use path signals. They are the easiest and they work almost everywhere.
+nl: Gebruik padseinen. Die zijn het makkelijkst en werken bijna overal.
+en: - A path signal on every track that leads into a junction, facing the trains that come in. None inside the junction.
+nl: - Een padsein op elk spoor dat een splitsing in loopt, naar de binnenkomende treinen gekeerd. Geen in de splitsing zelf.
+en: - Before a station, one before the tracks fan out to the platforms, and one at the end of each platform facing out.
+nl: - Voor een station: een voordat de sporen naar de perrons uitwaaieren, en een aan het eind van elk perron, naar buiten gekeerd.
+en: - On a double line, one-way path signals every few tiles in the direction of travel. More signals, more trains.
+nl: - Op dubbel spoor: eenrichtingspadseinen om de paar tegels, in de rijrichting. Meer seinen, meer treinen.
+en: Not sure? Choose Suggest (U) in the signal tool and point at the junction. The ghost shows what to place and why. Click to place them all.
+nl: Twijfel je? Kies Voorstellen (U) in het seingereedschap en wijs de splitsing aan. De schim laat zien wat je moet plaatsen en waarom. Klik om ze allemaal te plaatsen.
+
+page path
+en: Path signal
+nl: Padsein
+pic: hb_path
+en: A path signal lets a train through when its own way to the next signal is free, and keeps that way for it. Two trains can pass through one junction at once when their ways do not cross.
+nl: Een padsein laat een trein door als zijn eigen weg naar het volgende sein vrij is, en houdt die weg voor hem vast. Twee treinen kunnen tegelijk door een splitsing als hun wegen elkaar niet kruisen.
+en: Trains may pass it from behind. The kept way shows as a light band on the track while the signal tool is in your hand or a train is picked.
+nl: Treinen mogen er van achteren langs. De vastgehouden weg is te zien als een lichte band op het spoor zolang je het seingereedschap vasthoudt of een trein hebt gekozen.
+
+page oneway
+en: One-way path signal
+nl: Eenrichtingspadsein
+pic: hb_oneway
+en: A path signal that trains can never pass from behind. Use it on lines where trains always run one way, such as each track of a double line.
+nl: Een padsein waar treinen nooit van achteren langs kunnen. Gebruik het op lijnen waar treinen altijd één kant op rijden, zoals elk spoor van dubbel spoor.
+
+page block
+en: Block signal
+nl: Bloksein
+pic: hb_block
+en: The simplest signal: red while a train is in the block behind it, up to the next signal. Good on a plain line without junctions.
+nl: Het eenvoudigste sein: rood zolang er een trein in het blok erachter staat, tot aan het volgende sein. Goed op een gewone lijn zonder splitsingen.
+
+page entry
+en: Entry pre-signal
+nl: Ingangsvoorsein
+pic: hb_entry
+en: Green only when at least one exit signal behind it is green. Put it before a station with exit signals at the platforms: a train waits outside until a platform is free.
+nl: Alleen groen als minstens één uitgangssein erachter groen is. Zet het voor een station met uitgangsseinen bij de perrons: een trein wacht buiten tot er een perron vrij is.
+
+page exit
+en: Exit pre-signal
+nl: Uitgangsvoorsein
+pic: hb_exit
+en: Works like a block signal, and tells the entry signal before it whether its way out is free. Put one at the end of each platform.
+nl: Werkt als een bloksein, en vertelt het ingangssein ervoor of zijn uitgang vrij is. Zet er een aan het eind van elk perron.
+
+page combo
+en: Combo pre-signal
+nl: Combivoorsein
+pic: hb_combo
+en: An entry and an exit signal in one: it listens to the exit signals behind it and tells the entry signal before it. Use it between an entry signal and exit signals when a station has two fans.
+nl: Een ingangs- en een uitgangssein in één: het luistert naar de uitgangsseinen erachter en vertelt het ingangssein ervoor. Gebruik het tussen een ingangssein en uitgangsseinen als een station twee waaiers heeft.
+en: Path signals do all of this by themselves. Pre-signals are here for those who like the old way.
+nl: Padseinen doen dit allemaal vanzelf. Voorseinen zijn er voor wie de oude manier fijn vindt.
+
+section
+en: When things go wrong
+nl: Als het misgaat
+
+page crashes
+en: Crashes
+nl: Botsingen
+pic: hb_crash
+en: Two trains on track without signals between them run on until they meet. Both are wrecked; the wreck blocks the track for a while and is then cleared away.
+nl: Twee treinen op spoor zonder seinen ertussen rijden door tot ze elkaar raken. Beide zijn verloren; het wrak blokkeert het spoor een tijdje en wordt dan opgeruimd.
+en: A note at the bottom left says where. Press Show to go there. Put signals between the trains so it does not happen again.
+nl: Een bericht linksonder zegt waar. Druk op Tonen om erheen te gaan. Zet seinen tussen de treinen zodat het niet opnieuw gebeurt.
+
+page stuck
+en: Trains that wait
+nl: Treinen die wachten
+pic: hb_stuck
+en: A train at a red signal waits until its way is free. The line under its name says what it waits for.
+nl: Een trein bij een rood sein wacht tot zijn weg vrij is. De regel onder zijn naam zegt waarop hij wacht.
+en: When trains wait for each other and none can go on, a card at the bottom left says so, shows the place and, where it can, the signals that would fix it. Nothing stops the game.
+nl: Als treinen op elkaar wachten en geen verder kan, zegt een kaartje linksonder dat, wijst de plek aan en laat waar het kan de seinen zien die het oplossen. Het spel gaat gewoon door.

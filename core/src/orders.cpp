@@ -144,6 +144,7 @@ Outcome plan_clone_train(const State& s, const CloneTrain& c, UndoEntry* e) {
 Outcome plan_start_stop(const State& s, const StartStopTrain& c, UndoEntry* e) {
   const Train* tr = s.find_train(c.train);
   if (!tr) return refused(Reason::NoTrain);
+  if (tr->wreck) return refused(Reason::TrainWrecked);  // 1c
   if (!c.stop && !has_engine(*tr)) return refused(Reason::NoEngine);
   Train n = *tr;
   n.stopped = c.stop ? 1 : 0;
@@ -154,6 +155,7 @@ Outcome plan_start_stop(const State& s, const StartStopTrain& c, UndoEntry* e) {
 Outcome plan_turn_round(const State& s, const TurnRound& c, UndoEntry* e) {
   const Train* tr = s.find_train(c.train);
   if (!tr) return refused(Reason::NoTrain);
+  if (tr->wreck) return refused(Reason::TrainWrecked);  // 1c
   if (tr->depot || tr->path.empty()) return refused(Reason::InDepot);
   for (const Seg& g : tr->path)
     if (g.worm == 2 || (!g.worm && s.td({g.x, g.y}).structure == Structure::Depot)) return refused(Reason::InDepot);
@@ -167,6 +169,7 @@ Outcome plan_turn_round(const State& s, const TurnRound& c, UndoEntry* e) {
 Outcome plan_send_to_depot(const State& s, const SendToDepot& c, UndoEntry* e) {
   const Train* tr = s.find_train(c.train);
   if (!tr) return refused(Reason::NoTrain);
+  if (tr->wreck) return refused(Reason::TrainWrecked);  // 1c
   if (tr->depot) return refused(Reason::InDepot);
   Train n = *tr;
   if (n.send_depot) {  // cancel
@@ -188,7 +191,7 @@ Outcome plan_send_to_depot(const State& s, const SendToDepot& c, UndoEntry* e) {
   if (behind) reverse_train(s, n);
   n.send_depot = turn.found ? turn.depot : behind ? bwd.depot : fwd.depot;
   n.lost = 0;
-  n.ahead.clear();
+  keep_reserved_ahead(n);  // 1c: a reserved way stays reserved (was: n.ahead.clear())
   n.dead_end = 0;
   if (n.stand > 0) {  // leaves the station at once
     n.stand = 0;

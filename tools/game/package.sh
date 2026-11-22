@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The step 1a package: syncs the build PC's checkout, imports the art (masters rebuilt), builds the editor and game targets, packages into a staging folder on the build PC, runs the steps' smokes (1a, 1b, world)
+# The step 1a package: syncs the build PC's checkout, imports the art (masters rebuilt), builds the editor and game targets, packages into a staging folder on the build PC, runs the steps' smokes (1a, 1b, world, 1c)
 # on that package (3440 x 1440), and when the smoke passes and no Waybill.exe runs from the play folder, copies the
 # package into C:\Games\WaybillTest (the player's play folder). Results of the smoke: art/out/game/<label>/.
 #
@@ -7,9 +7,10 @@
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 repo="$(cd "$here/../.." && pwd)"
-build=1; copy=1; label=r1a-package
+build=1; copy=1; label=r1a-package; fx=1
 while [[ $# -gt 0 ]]; do
-  case "$1" in --no-build) build=0 ;; --no-copy) copy=0 ;; --label) label="$2"; shift ;; *) echo "unknown option $1"; exit 2 ;; esac; shift
+  # --tiles-only: skip the steam, look and audio imports (nothing of theirs changed since this checkout's last package)
+  case "$1" in --no-build) build=0 ;; --no-copy) copy=0 ;; --tiles-only) fx=0 ;; --label) label="$2"; shift ;; *) echo "unknown option $1"; exit 2 ;; esac; shift
 done
 export UE_SLOT_LABEL="${UE_SLOT_LABEL:-$label}"
 export UE_GAME_DIR=C:/Games/WaybillStage
@@ -21,16 +22,20 @@ if [[ $build == 1 ]]; then
   proj="${UE_BEAST_DIR:-C:/dev/ttd-next}"
   "$repo/tools/buildpc/ue-sync.sh"
   TILES_PROJECT="$proj" "$repo/tools/buildpc/tiles-ue.sh" art/unreal/tiles_assets.py --masters --force | grep -E "TILES_IMPORT_OK|built M_|rror" || true
+  # the people, carts and farm animals (life-2): their own export folder, kept out of the tiles folder on purpose
+  TILES_PROJECT="$proj" "$repo/tools/buildpc/tiles-ue.sh" art/unreal/life_assets.py --export=C:/ttd/export-life | grep -E "TILES_IMPORT_OK|rror" || true
+  if [[ $fx == 1 ]]; then
   TILES_PROJECT="$proj" "$repo/tools/buildpc/tiles-ue.sh" art/unreal/steam_fx.py | grep -E "OK|rror" || true
   TILES_PROJECT="$proj" "$repo/tools/buildpc/tiles-ue.sh" art/unreal/look_assets.py | grep -E "LOOK_ASSETS_OK|MISSING|rror" || true
   TILES_PROJECT="$proj" "$repo/tools/buildpc/tiles-ue.sh" art/unreal/audio_assets.py | grep -E "AUDIO_IMPORT_OK|rror" || true   # the sounds, from the build PC's C:/ttd/audio/wav (tools/audio/stage.sh)
+  fi
   "$repo/tools/buildpc/ue-build.sh" --no-sync --game
   "$repo/tools/buildpc/ue-package.sh" --no-sync --no-shortcut
 fi
 # Which commit the package was made from: F8's debug.json reads it.
 "$repo/tools/buildpc/brun.sh" "Set-Content -Path '$stage\\Windows\\Waybill\\build-commit.txt' -Value '$commit' -Encoding ascii; 'build-commit: $commit'"
 # Every step's smoke runs on the package, each under its own label; one failure leaves the play folder as it is.
-for smoke in smoke_1a smoke_1b smoke_world smoke_adjust; do
+for smoke in smoke_1a smoke_1b smoke_world smoke_adjust smoke_1c; do
   "$here/run.sh" "$label-$smoke" "$here/scripts/$smoke.txt" --res 3440x1440 --packaged
   out="$repo/art/out/game/$label-$smoke"
   if ! grep -q " 0 failed" "$out/expect.txt" 2>/dev/null; then echo "SMOKE FAILED ($smoke): the play folder is left as it is"; exit 1; fi

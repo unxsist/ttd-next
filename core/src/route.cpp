@@ -135,6 +135,7 @@ int64_t joint_penalty(const State& s, const Seg& a, const Seg& b, const Goal& go
     const TileData& d = s.td({b.x, b.y});
     if (d.structure == Structure::Station && !(goal.kind == 1 && d.structure_id == goal.id)) p += kPenPlatform;
   }
+  p += sig_route_penalty(s, b, goal);  // 1c: signals (signals.cpp)
   return p;
 }
 
@@ -181,6 +182,7 @@ RouteResult route_search(const State& s, const std::vector<RouteStart>& starts, 
     for (int k = 0;; ++k) {
       opts.clear();
       next_segs(s, cur, opts);
+      drop_signal_backs(s, opts);  // 1c: never into the back of a one-way path signal
       ++res.steps;
       if (opts.size() != 1) break;
       const Seg nx = opts.front();

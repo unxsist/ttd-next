@@ -33,6 +33,13 @@
 //   expect depot id D (inside depot D; 0 on the map) | expect vehicles id N
 //   until id status_key maxticks   (ticks until the train's status key is reached; fails if not within maxticks)
 //   status   (every train: its status in plain words)   line   (sites1b: a place for two stations and a line)
+// 1c (signals, docs/rules/14-signals.md):
+//   signal x y PIECE KIND FACING     (KIND: block entry exit combo path oneway; FACING: fwd back both)
+//   signals x y PIECE ex ey KIND FACING [every]   (the drag)    unsignal x y PIECE    unsignals x y PIECE ex ey
+//   suggest x y   (prints the helper's suggestion)    placesuggested x y    hints    waits    crashes
+//   set crashes 0|1   (0: 1b behaviour for old scripts: no crashes, no depot block rule)
+//   expect signals N | expect crashes N (crashes so far) | expect wait id key|none | expect wrecked id 0|1
+//   expect hints kind_key N | expect suggest x y layout_key N (N signals not yet there) | expect reserved id N
 // Every command prints one line: what it did (ok or the reason) and the price.
 #include <algorithm>
 #include <chrono>
@@ -43,11 +50,13 @@
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <map>
 #include <sstream>
 #include <string>
 #include <vector>
 
 #include "sites.h"
+#include "state.h"  // 1c: detail::set_crashes
 #include "wb/wb.h"
 
 namespace {
@@ -437,6 +446,13 @@ int main(int argc, char** argv) {
     }
     std::string ln;
     wb::Outcome last;
+    struct WatchStats {
+      int32_t max_wait = 0;
+      uint32_t max_wait_train = 0;
+      uint64_t max_wait_tick = 0;
+      wb::TileXY max_wait_tile;
+      uint32_t deadlocks = 0, crashes = 0, lost = 0, least_stops = 0;
+    } watch;
     int lineno = 0;
     while (std::getline(in, ln)) {
       ++lineno;
@@ -507,7 +523,113 @@ int main(int argc, char** argv) {
         if (key == "allow90") st.allow_90 = v != 0;
         if (key == "stoponlyordered") st.stop_only_where_ordered = v != 0;
         if (key == "adjust") st.adjust_land = v != 0;  // land adjusts
+        if (key == "crashes") {  // 1c: not a game setting (tests and old scripts only)
+          wb::detail::set_crashes(sim, v != 0);
+          std::printf("set crashes %d\n", v);
+          continue;
+        }
         run(wb::SetSettings{st});
+      } else if (op == "signal" || op == "signals" || op == "unsignal" || op == "unsignals") {
+        // 1c
+        int x, y, ex = 0, ey = 0, every = 4;
+        std::string ks, fs;
+        ss >> x >> y >> ps;
+        if (op == "signals" || op == "unsignals") ss >> ex >> ey;
+        if (op == "signal" || op == "signals") ss >> ks >> fs;
+        if (op == "signals") ss >> every;
+        if (!parse_piece(ps, pc)) { std::printf("line %d: bad piece %s\n", lineno, ps.c_str()); ++failed; continue; }
+        static const char* kinds[6] = {"block", "entry", "exit", "combo", "path", "oneway"};
+        wb::SignalKind k = wb::SignalKind::Path;
+        for (int i = 0; i < 6; ++i)
+          if (ks == kinds[i]) k = wb::SignalKind(i);
+        const wb::SignalFacing f = fs == "back" ? wb::SignalFacing::Backward : fs == "both" ? wb::SignalFacing::Both
+                                                                                              : wb::SignalFacing::Forward;
+        if (op == "signal") run(wb::BuildSignal{{x, y}, pc, k, f});
+        else if (op == "signals") run(wb::BuildSignals{{x, y}, pc, {ex, ey}, k, f, every});
+        else if (op == "unsignal") run(wb::RemoveSignal{{x, y}, pc});
+        else run(wb::RemoveSignals{{x, y}, pc, {ex, ey}});
+        if (op == "signals")
+          for (const wb::SignalAt& a : last.signals_added)
+            std::printf("  signal %d %d %s %s %d\n", a.tile.x, a.tile.y, wb::signal_kind_key(a.kind),
+                        ps.c_str(), int(a.facing));
+      } else if (op == "suggest" || op == "placesuggested") {
+        int x, y;
+        ss >> x >> y;
+        if (op == "placesuggested") {
+          run(wb::PlaceSuggested{{x, y}});
+          continue;
+        }
+        const wb::Suggestion sg = wb::suggest_signals(sim, {x, y});
+        std::printf("suggest %d %d: %s (%s)\n", x, y, wb::layout_key(sg.layout), sg.text());
+        static const char* pn[6] = {"WE", "SN", "SW", "SE", "NW", "NE"};
+        for (const wb::SuggestedSignal& g : sg.signals)
+          std::printf("  %s %d %d %s %s%s: %s\n", wb::signal_kind_key(g.signal.kind), g.signal.tile.x, g.signal.tile.y,
+                      pn[uint8_t(g.signal.piece)], g.signal.facing == wb::SignalFacing::Backward ? "back" : "fwd",
+                      g.exists ? " (there)" : "", wb::suggest_why_text(g.why));
+        for (const wb::SignalAt& r : sg.remove)
+          std::printf("  remove %d %d %s\n", r.tile.x, r.tile.y, pn[uint8_t(r.piece)]);
+      } else if (op == "watch") {
+        // 1c: run N ticks and watch the railway: the longest a train stood at a signal or in a depot, deadlocks, lost
+        // trains, crashes, stops (the demo railway's proof)
+        long long n = 0;
+        ss >> n;
+        const uint32_t crashes0 = sim.state().next_crash;
+        std::map<uint32_t, uint32_t> stops0;
+        for (const wb::TrainInfo& ti : sim.trains()) stops0[ti.id] = ti.stops;
+        watch = WatchStats{};
+        for (long long k = 0; k < n; ++k) {
+          sim.step();
+          for (const wb::detail::Train& tr : sim.state().trains) {
+            if (tr.sig_wait > watch.max_wait) {
+              watch.max_wait = tr.sig_wait;
+              watch.max_wait_train = tr.id;
+              watch.max_wait_tick = sim.tick();
+              watch.max_wait_tile = {tr.wait_seg.x, tr.wait_seg.y};
+            }
+            if (tr.lost && !watch.lost) {
+              watch.lost = tr.id;
+              std::printf("  watch: train %u lost at tick %llu\n", tr.id, (unsigned long long)sim.tick());
+            }
+          }
+          if (k % 30 == 0)
+            for (const wb::Hint& hn : wb::hints(sim))
+              if (hn.kind == wb::HintKind::Deadlock && !watch.deadlocks++)
+                std::printf("  watch: deadlock at tick %llu: %s\n", (unsigned long long)sim.tick(), wb::hint_text(sim, hn).c_str());
+        }
+        watch.crashes = sim.state().next_crash - crashes0;
+        uint32_t least = ~0u;
+        for (const wb::TrainInfo& ti : sim.trains()) {
+          const uint32_t d = ti.stops - stops0[ti.id];
+          least = std::min(least, d);
+          std::printf("  watch: train %u: %u stops (%s)\n", ti.id, d, sim.train_status_text(ti.id).c_str());
+        }
+        watch.least_stops = least == ~0u ? 0 : least;
+        std::printf("watch %lld ticks: longest wait %d ticks (train %u at %d %d, tick %llu), %u deadlock checks hit, "
+                    "%u crashes, lost %u, fewest stops %u\n",
+                    n, watch.max_wait, watch.max_wait_train, watch.max_wait_tile.x, watch.max_wait_tile.y,
+                    (unsigned long long)watch.max_wait_tick, watch.deadlocks, watch.crashes, watch.lost, watch.least_stops);
+      } else if (op == "sigs") {  // 1c: the signals in a box (x0 y0 x1 y1)
+        int x0 = 0, y0 = 0, x1 = 0, y1 = 0;
+        ss >> x0 >> y0 >> x1 >> y1;
+        static const char* pn[6] = {"WE", "SN", "SW", "SE", "NW", "NE"};
+        static const char* fn[4] = {"?", "fwd", "back", "both"};
+        for (const wb::SignalAt& a : wb::signals(sim))
+          if (a.tile.x >= x0 && a.tile.x <= x1 && a.tile.y >= y0 && a.tile.y <= y1)
+            std::printf("  sig %d %d %s %s %s\n", a.tile.x, a.tile.y, pn[uint8_t(a.piece)], wb::signal_kind_key(a.kind),
+                        fn[uint8_t(a.facing) & 3]);
+      } else if (op == "hints") {
+        for (const wb::Hint& hn : wb::hints(sim))
+          std::printf("hint %s at %d %d: %s%s\n", wb::hint_key(hn.kind), hn.tile.x, hn.tile.y,
+                      wb::hint_text(sim, hn).c_str(), hn.fix ? " [fix]" : "");
+      } else if (op == "waits") {
+        for (const wb::TrainInfo& ti : sim.trains()) {
+          const std::string wt = wb::train_wait_text(sim, ti.id);
+          std::printf("train %u: %s\n", ti.id, wt.empty() ? sim.train_status_text(ti.id).c_str() : wt.c_str());
+        }
+      } else if (op == "crashes") {
+        for (const wb::CrashInfo& c : wb::crashes(sim))
+          std::printf("crash %u at %d %d: %s (cleared in %d ticks)\n", c.id, c.tile.x, c.tile.y,
+                      wb::crash_text(sim, c).c_str(), c.clear_in);
       } else if (op == "station" || op == "unstation") {
         int ax, ay, bx, by;
         std::string ax_s;
@@ -618,6 +740,62 @@ int main(int argc, char** argv) {
         else if (what == "stations") good = int(sim.stations().size()) == std::atoi(arg.c_str());
         else if (what == "towns") good = int(sim.towns().size()) == std::atoi(arg.c_str());
         else if (what == "crossing") good = last.ok && !last.crossings_added.empty();
+        else if (what == "foundation") {  // land adjusts: expect foundation x y 0|1
+          int fx = 0, fy = 0, fv = 0;
+          std::istringstream as(arg);
+          as >> fx;
+          ss >> fy >> fv;
+          good = sim.tile({fx, fy}).foundation == (fv != 0);
+        }
+        // the last `watch`: expect watch maxwait N | deadlocks N | crashes N | lost N | minstops N
+        else if (what == "watch") {
+          std::string arg2;
+          ss >> arg2;
+          const long long v = std::atoll(arg2.c_str());
+          if (arg == "maxwait") good = watch.max_wait <= v;
+          else if (arg == "deadlocks") good = watch.deadlocks <= v;
+          else if (arg == "crashes") good = watch.crashes <= v;
+          else if (arg == "lost") good = (watch.lost != 0) == (v != 0);
+          else if (arg == "minstops") good = watch.least_stops >= v;
+          else good = false;
+        }
+        // 1c
+        else if (what == "signals") {
+          good = int(wb::signals(sim).size()) == std::atoi(arg.c_str());
+          if (!good) std::printf("  (%zu signals)\n", wb::signals(sim).size());
+        } else if (what == "crashes") {
+          good = int(sim.state().next_crash) - 1 == std::atoi(arg.c_str());
+          if (!good) std::printf("  (%u crashes)\n", sim.state().next_crash - 1);
+        } else if (what == "wait" || what == "wrecked" || what == "reserved") {
+          std::string arg2;
+          ss >> arg2;
+          const unsigned id = unsigned(std::atoi(arg.c_str()));
+          if (what == "wait") {
+            const wb::TrainWait tw = wb::train_wait(sim, id);
+            good = arg2 == (tw.kind == wb::TrainWaitKind::None ? "none" : wb::train_wait_key(tw.kind));
+            if (!good) std::printf("  (train %u: %s)\n", id, wb::train_wait_text(sim, id).c_str());
+          } else if (what == "wrecked") {
+            good = wb::train_wrecked(sim, id) == (std::atoi(arg2.c_str()) != 0);
+          } else {
+            good = int(wb::train_reservation(sim, id).size()) == std::atoi(arg2.c_str());
+            if (!good) std::printf("  (%zu reserved)\n", wb::train_reservation(sim, id).size());
+          }
+        } else if (what == "hints") {
+          std::string arg2;
+          ss >> arg2;
+          int n = 0;
+          for (const wb::Hint& hn : wb::hints(sim)) n += arg == wb::hint_key(hn.kind) ? 1 : 0;
+          good = n == std::atoi(arg2.c_str());
+          if (!good) std::printf("  (%d %s hints)\n", n, arg.c_str());
+        } else if (what == "suggest") {
+          std::string ys, lk, ns;
+          ss >> ys >> lk >> ns;
+          const wb::Suggestion sg = wb::suggest_signals(sim, {std::atoi(arg.c_str()), std::atoi(ys.c_str())});
+          int n = 0;
+          for (const wb::SuggestedSignal& g : sg.signals) n += g.exists ? 0 : 1;
+          good = lk == wb::layout_key(sg.layout) && n == std::atoi(ns.c_str());
+          if (!good) std::printf("  (suggestion %s with %d new signals)\n", wb::layout_key(sg.layout), n);
+        }
         else if (what == "fields") {
           int n = 0;
           for (int y = 0; y < sim.height(); ++y)
@@ -759,7 +937,13 @@ int main(int argc, char** argv) {
         const std::vector<uint8_t> b = sim.save();
         std::ofstream o(f, std::ios::binary);
         o.write(reinterpret_cast<const char*>(b.data()), std::streamsize(b.size()));
-        std::printf("saved %zu bytes\n", b.size());
+        o.close();
+        if (!o) {  // 1c: say so (a missing folder used to pass silently)
+          std::printf("line %d: save %s FAILED\n", lineno, f.c_str());
+          ++failed;
+        } else {
+          std::printf("saved %zu bytes\n", b.size());
+        }
       } else if (op == "load") {
         std::string f;
         ss >> f;

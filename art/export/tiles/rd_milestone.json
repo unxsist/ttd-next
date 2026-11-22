@@ -1,0 +1,24 @@
+{
+ "id": "rd_milestone",
+ "glb": "tiles/rd_milestone.glb",
+ "tris": 110,
+ "bounds_m": {
+  "min": [
+   -0.14,
+   -0.22,
+   0.0
+  ],
+  "max": [
+   0.2,
+   0.22,
+   0.7592
+  ]
+ },
+ "slots": [
+  "tw_stone",
+  "tw_dressing",
+  "tw_iron"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "the base on the ground"
+}

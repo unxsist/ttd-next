@@ -1,0 +1,274 @@
+# Dutch for step 1c (signals, hints, crashes, the handbook panel). Same format as nl.txt. The handbook's pages are in
+# nl_handbook.txt.
+
+en: Signals
+nl: Seinen
+
+en: Click beside the track to place a signal; drag to place a row.
+nl: Klik naast het spoor om een sein te zetten; sleep om een rij te zetten.
+
+en: Path
+nl: Pad
+
+en: One-way path
+nl: Pad, één richting
+
+en: Block
+nl: Blok
+
+en: Entry
+nl: Ingang
+
+en: Exit
+nl: Uitgang
+
+en: Combo
+nl: Combi
+
+en: Suggest
+nl: Voorstellen
+
+en: Every {1#} tiles
+nl: Om de {1} tegels
+
+en: Which signal?
+nl: Welk sein?
+
+en: Path signal
+nl: Padsein
+
+en: One-way path signal
+nl: Eenrichtingspadsein
+
+en: Block signal
+nl: Bloksein
+
+en: Entry pre-signal
+nl: Ingangsvoorsein
+
+en: Exit pre-signal
+nl: Uitgangsvoorsein
+
+en: Combo pre-signal
+nl: Combivoorsein
+
+en: The one to use: lets a train through when its own way is free.
+nl: Deze gebruik je: laat een trein door als zijn eigen weg vrij is.
+
+en: A path signal trains can never pass from behind. For double lines.
+nl: Een padsein waar treinen nooit van achteren langs kunnen. Voor dubbel spoor.
+
+en: Red while a train is in the block behind it.
+nl: Rood zolang er een trein in het blok erachter staat.
+
+en: Green only when an exit signal behind it is green.
+nl: Alleen groen als een uitgangssein erachter groen is.
+
+en: At a platform's end: tells the entry signal whether this way out is free.
+nl: Aan het eind van een perron: vertelt het ingangssein of deze uitgang vrij is.
+
+en: An entry and an exit signal in one.
+nl: Een ingangs- en een uitgangssein in één.
+
+en: Suggest signals
+nl: Seinen voorstellen
+
+en: Point at a junction: the helper shows what to place and why. Click places them.
+nl: Wijs een splitsing aan: de helper laat zien wat je plaatst en waarom. Klik om ze te plaatsen.
+
+en: Spacing
+nl: Afstand
+
+en: A drag places a signal every so many tiles. Click to change.
+nl: Slepen zet om de zoveel tegels een sein. Klik om te wijzigen.
+
+en: Which signal do I use?
+nl: Welk sein gebruik ik?
+
+en: The handbook's page on signals.
+nl: De pagina over seinen in het handboek.
+
+en: Handbook
+nl: Handboek
+
+en: Short pages on building, trains and signals.
+nl: Korte pagina's over bouwen, treinen en seinen.
+
+en: Short pages with a picture each. F1 opens and closes the handbook.
+nl: Korte pagina's met elk een plaatje. F1 opent en sluit het handboek.
+
+en: Back
+nl: Terug
+
+en: Contents
+nl: Inhoud
+
+en: Next
+nl: Volgende
+
+en: Close
+nl: Sluiten
+
+en: Suggest signals
+nl: Seinen voorstellen
+
+en: Handbook
+nl: Handboek
+
+en: Point at a junction, a station's approach or a passing loop: the helper shows the signals it would place. Click places them.
+nl: Wijs een splitsing, de aanloop van een station of een passeerspoor aan: de helper laat de seinen zien die hij zou plaatsen. Klik om ze te plaatsen.
+
+en: Click beside the track: the signal is for trains on that side. Click it again to turn it, Ctrl+click changes its kind. Drag to place a row.
+nl: Klik naast het spoor: het sein is voor treinen aan die kant. Klik nog eens om het te draaien, Ctrl+klik wisselt de soort. Sleep om een rij te zetten.
+
+en: Click a signal to remove it, or drag along the line.
+nl: Klik op een sein om het weg te halen, of sleep langs de lijn.
+
+en: {1#} signals · every {2#} tiles
+nl: {1} seinen · om de {2} tegels
+
+en: {1#} signal · every {2#} tiles
+nl: {1} sein · om de {2} tegels
+
+en: Remove {1#} signals
+nl: {1} seinen weghalen
+
+en: Remove {1#} signal
+nl: {1} sein weghalen
+
+en: {1#} signals
+nl: {1} seinen
+
+en: {1#} signal
+nl: {1} sein
+
+en: {1} · both ways
+nl: {1} · beide richtingen
+
+en: Signals placed
+nl: Seinen geplaatst
+
+en: Signals are not in this build yet.
+nl: Seinen zitten nog niet in deze versie.
+
+# the cards
+en: Crash
+nl: Botsing
+
+en: Show
+nl: Tonen
+
+en: Place them
+nl: Plaatsen
+
+en: Trains wait for each other
+nl: Treinen wachten op elkaar
+
+en: A train waits long
+nl: Een trein wacht lang
+
+en: A train cannot find its way
+nl: Een trein vindt de weg niet
+
+en: No safe place to stop
+nl: Geen veilige plek om te stoppen
+
+en: A train cannot leave its depot
+nl: Een trein kan de remise niet uit
+
+# the core's sentences (docs/rules/14-signals.md, core/include/wb/signals.h)
+en: Crashed
+nl: Verongelukt
+
+en: Waiting at a signal
+nl: Wacht bij een sein
+
+en: Waiting for Train {1#} to clear the line ahead
+nl: Wacht tot trein {1} de lijn vrijmaakt
+
+en: Waiting for Train {1#} to clear the junction
+nl: Wacht tot trein {1} de splitsing vrijmaakt
+
+en: Waiting for a free platform at {1}
+nl: Wacht op een vrij perron in {1}
+
+en: Waiting for a way out to clear
+nl: Wacht tot een uitgang vrij is
+
+en: Waiting: there is no safe place to stop beyond this signal
+nl: Wacht: er is achter dit sein geen veilige plek om te stoppen
+
+en: Waiting for the wreck ahead to be cleared
+nl: Wacht tot het wrak verderop is opgeruimd
+
+en: Waiting in the depot for the line to clear
+nl: Wacht in de remise tot de lijn vrij is
+
+en: Train {1#} and Train {2#} crashed near {3}.
+nl: Trein {1} en trein {2} zijn bij {3} op elkaar gebotst.
+
+en: Train {1#} and Train {2#} crashed.
+nl: Trein {1} en trein {2} zijn op elkaar gebotst.
+
+en: Train {1#} and Train {2#} wait for each other at this junction.
+nl: Trein {1} en trein {2} wachten bij deze splitsing op elkaar.
+
+en: Train {1#} has waited a long time at this signal.
+nl: Trein {1} wacht al lang bij dit sein.
+
+en: Train {1#} cannot find a way to {2}.
+nl: Trein {1} vindt geen weg naar {2}.
+
+en: Train {1#} has no safe place to stop beyond this signal: add a signal further on.
+nl: Trein {1} heeft achter dit sein geen veilige plek om te stoppen: zet verderop nog een sein.
+
+en: Train {1#} and Train {2#} crashed here: trains that meet on track without signals crash.
+nl: Trein {1} en trein {2} zijn hier gebotst: treinen die elkaar op spoor zonder seinen tegenkomen, botsen.
+
+en: Train {1#} cannot leave the depot while another train is on this stretch of track.
+nl: Trein {1} kan de remise niet uit zolang er een andere trein op dit stuk spoor staat.
+
+en: A signal can only stand on plain track, not on a junction or crossing.
+nl: Een sein kan alleen op gewoon spoor staan, niet op een splitsing of kruising.
+
+en: A signal cannot stand on a station, depot, bridge end, tunnel mouth or level crossing.
+nl: Een sein kan niet op een station, remise, bruggenhoofd, tunnelmond of overweg staan.
+
+en: There is no signal here.
+nl: Hier staat geen sein.
+
+en: Remove the signals here first.
+nl: Haal eerst de seinen hier weg.
+
+en: A path signal faces one way only.
+nl: Een padsein kijkt maar één kant op.
+
+en: That signal is already there.
+nl: Dat sein staat er al.
+
+en: This layout is unusual: signal it by hand, the handbook shows how.
+nl: Deze opzet is ongewoon: zet de seinen met de hand, het handboek laat zien hoe.
+
+en: There is no junction, station or line here to signal.
+nl: Hier is geen splitsing, station of lijn om seinen bij te zetten.
+
+en: These signals are already in place.
+nl: Deze seinen staan er al.
+
+en: This train is wrecked: it will be cleared away.
+nl: Deze trein is verongelukt: hij wordt opgeruimd.
+
+en: Trains wait here until their way through the junction is free.
+nl: Treinen wachten hier tot hun weg door de splitsing vrij is.
+
+en: Trains wait here until a platform is free.
+nl: Treinen wachten hier tot er een perron vrij is.
+
+en: A train waits here at its platform until its way out is free.
+nl: Een trein wacht hier bij zijn perron tot zijn uitgang vrij is.
+
+en: A train waits here until the single track ahead is free.
+nl: Een trein wacht hier tot het enkele spoor verderop vrij is.
+
+en: Splits the line into blocks so trains can follow each other.
+nl: Deelt de lijn in blokken, zodat treinen elkaar kunnen volgen.

@@ -1,0 +1,54 @@
+# Step 1c's last checks in the package: the handbook with its pictures (English and Dutch), the demo railway's frame
+# rate at the busiest corner on the top preset (ten trains), the signal tool on it, F8 still opens.
+#   tools/game/run.sh final1c tools/game/scripts/final_1c.txt --res 3440x1440 --packaged
+load demo.wbsave
+play
+preset 3
+speed 1
+cam 79 53 -60 40
+waitsec 3
+jshot f00_demo_40
+perf demo40 15
+cam 79 53 -60 24
+waitsec 1
+perf demo24 10
+cam 79 53 -60 30
+xkey F1
+wait 6
+expect handbook
+jshot f01_handbook_contents
+xmouse ui:hb_page_which
+xclick
+wait 6
+expect handbook which
+jshot f02_handbook_which
+xmouse ui:hb_next
+xclick
+wait 6
+jshot f03_handbook_path
+handbook crashes
+wait 6
+jshot f04_handbook_crashes
+screen settings
+xmouse ui:set_lang_nl
+xclick
+screen none
+handbook which
+wait 6
+jshot f05_handbook_which_nl
+handbook off
+tool signal
+xmouse tile:80.5,51.3
+wait 6
+jshot f06_tool_nl
+screen settings
+xmouse ui:set_lang_en
+xclick
+screen none
+tool none
+xkey F8
+wait 10
+jshot f07_f8
+xkey Escape
+expect stand_ins_max 99
+quit

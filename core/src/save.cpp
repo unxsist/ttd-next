@@ -226,6 +226,7 @@ std::vector<uint8_t> save_state(const State& s) {
       put_tile(w, tw.hi);
     }
   }
+  save_signals(s, w.b);  // 1c: the SIG1 block, only when there is anything (signals.cpp)
   return std::move(w.b);
 }
 
@@ -370,7 +371,7 @@ bool load_state(State& s, const uint8_t* data, size_t size) {
   n.next_depot = r.u32();
   n.depot_seq = r.u32();
   if (r.bad) return false;
-  if (r.at != r.n) {  // world
+  if (r.at != r.n && data[r.at] == 'W') {  // world
     if (r.u8() != 'W' || r.u8() != 'L' || r.u8() != 'D') return false;
     const uint32_t ver = r.u8();
     if (ver != '1' && ver != '2') return false;
@@ -417,6 +418,7 @@ bool load_state(State& s, const uint8_t* data, size_t size) {
       n.towns.push_back(std::move(tw));
     }
   }
+  if (!r.bad && r.at != r.n && data[r.at] == 'S' && !load_signals(n, data, size, r.at)) return false;  // 1c
   if (r.bad || r.at != r.n) return false;
   s = std::move(n);
   return true;

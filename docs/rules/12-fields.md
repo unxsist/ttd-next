@@ -54,4 +54,5 @@ anything, it never grows or is harvested, and building over it simply clears it 
   side owns its E or N edge); its kind is picked from both block numbers, so the same edge always looks the same. An
   outer edge takes a kind per block and side (a hedge seven times in ten, a fence, a wall; a pasture is fenced more
   often). Along a road the block's side keeps its boundary, with the gate in it. There is no boundary where a field
-  meets a river, water, track, a structure, a house, or the map's edge; nor inside a block.
+  meets a river, water, track, a structure, a house, or the map's edge; nor inside a block; nor round a tile the
+  block went round (a rock or a wood tile with the block on three or four sides: the crop simply runs round it).

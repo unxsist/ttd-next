@@ -76,6 +76,14 @@ void check_fields(const Sim& sim, int& field_tiles, int& blocks_out) {
         const detail::TileData& dn = s.td(n);
         if (dn.field && dn.field_block == d.field_block) CHECK(k == FieldEdge::None);
         if (dn.river || dn.house || dn.pieces || s.is_water(n)) CHECK(k == FieldEdge::None);
+        if (!dn.field) {
+          int same = 0;
+          for (int f = 0; f < 4; ++f) {
+            const TileXY m = across(n, Edge(f));
+            same += sim.in_map(m) && s.td(m).field && s.td(m).field_block == d.field_block;
+          }
+          if (same >= 3) CHECK(k == FieldEdge::None);  // no hedge round a hole inside a block
+        }
         if (dn.field && dn.field_block != d.field_block) {
           // exactly one of the two tiles draws the shared edge
           const FieldEdge other = sim.tile(n).field.edge[int(opposite(Edge(e)))];

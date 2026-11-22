@@ -209,6 +209,16 @@ FieldEdge pick_edge(uint64_t h, bool pasture) {
   return r < 70 ? FieldEdge::Hedge : r < 88 ? FieldEdge::Fence : FieldEdge::Wall;
 }
 
+// A tile that is not field but has the block on three or four of its sides (a rock or a tree the block went round).
+bool hole_in_block(const State& s, TileXY n, uint32_t block) {
+  int k = 0;
+  for (int e = 0; e < 4; ++e) {
+    const TileXY m = across(n, Edge(e));
+    if (s.in_map(m) && s.td(m).field && s.td(m).field_block == block) ++k;
+  }
+  return k >= 3;
+}
+
 }  // namespace
 
 void make_fields(State& s) {
@@ -252,6 +262,8 @@ FieldInfo field_info_of(const State& s, TileXY t) {
         }
       } else if (s.is_water(n) || (dn.river & kRiverBit) || dn.pieces || dn.structure != Structure::None || dn.house) {
         k = FieldEdge::None;
+      } else if (hole_in_block(s, n, d.field_block)) {
+        k = FieldEdge::None;  // a rock or a tree left inside the block: the crop runs round it, no hedge round a hole
       } else {
         // an outer side: one kind per block and side; the gate where the block meets its road
         const bool pasture = f.crop == FieldCrop::Pasture;

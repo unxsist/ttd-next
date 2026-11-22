@@ -270,6 +270,17 @@ public:
 	// ---- news ----
 	const TArray<FWbNews>& News() const { return NewsV; }
 
+	// ---- the scripted player (WbScript.cpp hands these over; docs in WbScript.h) ----
+	/** A chain command line (sandbox, action, works, research, fullload, chain plan|cam); false when not one. */
+	bool ScriptRun(const TArray<FString>& A, FString& OutError);
+	/** An `expect` of the chain; false when the word is not one of them. */
+	bool ScriptExpect(const TArray<FString>& A, bool& bOk, FString& Found) const;
+	/** A place token: camp:<n>, works:<n>, plan:<name> (map tiles, the tile's middle). */
+	bool ScriptTile(const FString& Tok, FVector2D& Out) const;
+	/** `until <what> A N SECONDS` of the chain: stock GOOD N, load TRAIN N, waiting STATION N, node NODE 0, made 0 N;
+	 *  false when the word is not one of them. */
+	bool ScriptUntil(const FString& What, uint32 A, int32 N, bool& bMet) const;
+
 private:
 	void Fill();            // the views from the core (or the stand-ins)
 	void FillStandIn();
@@ -290,6 +301,9 @@ private:
 	TArray<FWbNews> NewsV;
 	FWbCost PreviewCostV;
 	FName PulseV;
-	TSet<FIntPoint> FullLoadStandIn;     // (train, order) with full load, until the core holds it
+	TSet<FIntPoint> FullLoadStandIn;
+	TMap<FString, FVector2D> Plan;     // the script's planned layout (chain plan)
+	bool PlanLayout(FString& OutWhy);
+     // (train, order) with full load, until the core holds it
 	friend class FWbChainImpl;
 };

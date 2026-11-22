@@ -192,7 +192,7 @@ bool AWbLife::Steam(float Dt, const TMap<uint32, FTransform>& Chimneys, const TM
 	// it bends over downwind and spreads), instead of lying as a haze; 0 turns it off
 	const float ColS = T.F(TEXT("steam.column_s"), 0.0f), ColRise = T.F(TEXT("steam.column_rise_cm"), 360.0f);
 	const float ColBuoy = T.F(TEXT("steam.column_buoy_cms"), 260.0f), ColWind = T.F(TEXT("steam.column_wind"), 0.12f);
-	const float ColSize = T.F(TEXT("steam.column_size"), 0.5f), ColHz = T.F(TEXT("steam.column_hz"), 6.0f);
+	const float ColSize = T.F(TEXT("steam.column_size"), 0.5f), ColHz = T.F(TEXT("steam.column_hz"), 6.0f), ColGrow = T.F(TEXT("steam.column_grow"), 0.45f);
 	auto Spawn = [&](const FTransform& C, float Speed, float Vigour, bool bChuff)
 	{
 		if (Puffs.Num() >= MaxPuffs) { return; }
@@ -218,6 +218,7 @@ bool AWbLife::Steam(float Dt, const TMap<uint32, FTransform>& Chimneys, const TM
 			F.Life = Life * Rng.FRandRange(0.85f, 1.15f);
 			F.Size = Size * ColSize * Rng.FRandRange(0.85f, 1.15f);
 			F.Col = ColS * Rng.FRandRange(0.8f, 1.2f);
+			F.Grow = Grow * ColGrow * Rng.FRandRange(0.85f, 1.15f);      // narrow while it rises, a soft head at the top
 		}
 		Puffs.Add(F);
 	};

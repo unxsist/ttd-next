@@ -108,13 +108,15 @@ steam.spread_cm = 18
 # at speed the chuff's puffs spread back over the run since the last one (0: separate beats at every speed)
 steam.fill = 1
 # art-rail (day 2026-11-22): a standing engine's steam rises as a column for steam.column_s seconds (0: the old haze),
-# lifted at steam.column_buoy_cms with steam.column_wind of the wind, starting at steam.column_size of a puff's size
-steam.column_s = 1.8
-steam.column_rise_cm = 360
-steam.column_buoy_cms = 260
-steam.column_wind = 0.12
-steam.column_size = 0.5
-steam.column_hz = 6
+# lifted at steam.column_buoy_cms with steam.column_wind of the wind, starting at steam.column_size of a puff's size and
+# growing at steam.column_grow of a puff's rate, so it stays narrow while it rises
+steam.column_s = 2.6
+steam.column_rise_cm = 380
+steam.column_buoy_cms = 300
+steam.column_wind = 0.06
+steam.column_size = 0.45
+steam.column_grow = 0.45
+steam.column_hz = 7
 # small life (WbLife.cpp): now and then a flock of gulls crosses the view, with real shadows
 life.birds = 1
 life.bird_every_s = 35

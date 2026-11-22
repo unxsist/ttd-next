@@ -1,0 +1,41 @@
+{
+ "id": "tw_shop_a",
+ "glb": "tiles/tw_shop_a.glb",
+ "tris": 3446,
+ "bounds_m": {
+  "min": [
+   -7.965,
+   -8.11,
+   -0.1
+  ],
+  "max": [
+   7.95,
+   8.11,
+   10.578
+  ]
+ },
+ "slots": [
+  "tw_brick",
+  "tw_dressing",
+  "tw_brick_dark",
+  "tw_door",
+  "tw_trim",
+  "tw_glass_lit",
+  "tw_awning_w",
+  "tw_glass",
+  "tw_gold",
+  "tw_awning",
+  "tw_iron",
+  "tw_wood",
+  "tw_veg",
+  "tw_flower_p",
+  "tw_flower_r",
+  "tw_slate",
+  "tw_ridge_slate",
+  "tw_pot",
+  "tw_setts",
+  "tw_flags"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "the tile's centre on the ground; front (door, shopfront) towards +X (the road)"
+}

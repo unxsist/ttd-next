@@ -1,0 +1,23 @@
+{
+ "id": "rv_world_roads",
+ "glb": "tiles/rv_world_roads.glb",
+ "tris": 250,
+ "bounds_m": {
+  "min": [
+   5.0,
+   5.0,
+   0.03
+  ],
+  "max": [
+   283.0,
+   219.0,
+   0.031
+  ]
+ },
+ "slots": [
+  "rv_road_town",
+  "rv_road"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "world: the review town's road strips (stand-in)"
+}

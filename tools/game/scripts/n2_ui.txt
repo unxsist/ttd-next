@@ -4,13 +4,14 @@
 # the icon tray with news and its hover, the goal card, the title over the demo railway, Settings.
 #   tools/game/run.sh n2ui tools/game/scripts/n2_ui.txt --res 3440x1440
 world camps 1
-seed 7
+seed 1
 play
 speed 0
 expect sandbox off
 expect camps_min 6
 chain plan
 expect plan
+bail
 expect node 0 selected
 chain cam plan:camp -40 22
 wait 40
@@ -78,7 +79,9 @@ cmd buy 1 5
 cmd buy 1 5
 cmd order 1 station 1
 cmd order 1 station 2
+open train 1
 action order_full_load_0
+close
 cmd start 1
 chain cam plan:a0 -38 20
 speed 4

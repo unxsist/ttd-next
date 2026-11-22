@@ -8,7 +8,7 @@ en: A house stands here.
 nl: Hier staat een huis.
 
 en: A road is in the way.
-nl: Er ligt een weg in de weg.
+nl: Daar ligt een weg.
 
 en: Towns cannot be cleared yet.
 nl: Steden en dorpen kun je nog niet slopen.

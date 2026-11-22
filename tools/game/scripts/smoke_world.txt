@@ -120,6 +120,38 @@ tool none
 wait 30
 jshot ww11_station_named
 
+# stills (docs/steps/frames/world_*.jpg): the small town at 12, the villages and a hamlet at 40, the river from its
+# spring to the lake with its rapids, the whole map
+hud off
+world cam town -35 12
+wait 30
+jshot ww20_town_12
+world cam village -40 40
+wait 30
+jshot ww21_village_40
+world cam village/1 -40 24
+wait 30
+jshot ww22_village2_24
+world cam hamlet -40 24
+wait 30
+jshot ww23_hamlet_24
+world cam spring -40 24
+wait 30
+jshot ww24_river_spring_24
+world cam rapid -50 14
+wait 30
+jshot ww25_river_rapid_14
+world cam rapid/4 -40 40
+wait 30
+jshot ww26_river_40
+world cam mouth -40 24
+wait 30
+jshot ww27_river_mouth_24
+world cam rocks/40 -40 16
+wait 30
+jshot ww28_rocks_16
+hud on
+
 # the whole map, and what is still a stand-in
 cam 64 64 -45 128
 wait 40

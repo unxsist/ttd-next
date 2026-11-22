@@ -918,15 +918,28 @@ bool AWbWorld::ScriptSite(UWbGame* Game, const FString& InWhat, FVector2D& Out)
 		Out = FVector2D(Big->cx + 0.5, Big->cy + 0.5);
 		return true;
 	}
+	// town/<n>: the n-th town by id; hamlet, village: the first of that size (hamlet/1 the second)
+	if (What == TEXT("hamlet") || What == TEXT("village") || What.StartsWith(TEXT("townid")))
+	{
+		int32 Seen = 0;
+		for (const wbg::Town& T : Towns)
+		{
+			const bool bMatch = What == TEXT("hamlet") ? T.size == 0 : What == TEXT("village") ? T.size == 1 : int32(T.id) == FCString::Atoi(*What.Mid(6));
+			if (!bMatch || Seen++ < Nth) { continue; }
+			Out = FVector2D(T.cx + 0.5, T.cy + 0.5);
+			return true;
+		}
+		return false;
+	}
 	for (int32 Y = 2; Y < Ht - 2; ++Y)
 	{
 		for (int32 X = 2; X < Wd - 2; ++X)
 		{
 			const wbg::Tile T = C.tile(X, Y);
 			int32 Hc = 0;
-			if (What == TEXT("river") || What == TEXT("rapid") || What == TEXT("rocks") || What == TEXT("mouth"))
+			if (What == TEXT("river") || What == TEXT("rapid") || What == TEXT("rocks") || What == TEXT("mouth") || What == TEXT("spring"))
 			{
-				const bool bHit = What == TEXT("rocks") ? T.rocks > 0 : T.river && (What == TEXT("river") || (What == TEXT("rapid") ? C.river(X, Y).rapid : C.river(X, Y).mouth));
+				const bool bHit = What == TEXT("rocks") ? T.rocks > 0 : T.river && (What == TEXT("river") || (What == TEXT("rapid") ? C.river(X, Y).rapid : What == TEXT("spring") ? C.river(X, Y).spring : C.river(X, Y).mouth));
 				if (!bHit || Found++ < Nth) { continue; }
 				Out = FVector2D(X + 0.5, Y + 0.5);
 				return true;

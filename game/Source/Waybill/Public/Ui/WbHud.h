@@ -54,7 +54,8 @@ private:
 	void Strip();
 	void Pointer();
 	void HintLine();
-	void Menu();
+	void Title();      // first-view: the title screen and the loading screen (Ui/WbTitle.cpp)
+	void Loading();
 	void Settings();
 	void Tooltip();
 	void Panel(const FWbRect& R, float Radius = 0.0f);

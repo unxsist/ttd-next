@@ -1,4 +1,5 @@
 #include "WbScript.h"
+#include "WbWarmup.h"     // first-view
 #include "WbAssets.h"
 #include "WbBuildFx.h"
 #include "WbCamera.h"
@@ -173,9 +174,16 @@ bool FWbScript::Run(const FString& Raw)
 	else if (C == TEXT("remove")) { Game->Tools().SetRemove(Arg == TEXT("on")); }
 	else if (C == TEXT("cam") && A.Num() >= 5 && Game->GetRig())
 	{
+		if (Game->GetWarmup()) { Game->GetWarmup()->CancelEase(); }     // first-view: `cam` wins at once
 		Game->GetRig()->Place(FVector2D(FCString::Atod(*A[1]), FCString::Atod(*A[2])), FCString::Atod(*A[3]), FCString::Atod(*A[4]));
 		Wait = 2;
 	}
+	// first-view (WbWarmup.h): the frame log's phase name, its summary, the first view's ease
+	else if (C == TEXT("phase") && Game->GetWarmup()) { Game->GetWarmup()->SetPhase(Arg); }
+	else if (C == TEXT("frames") && Game->GetWarmup()) { Game->GetWarmup()->WriteFrames(Arg); }
+	else if (C == TEXT("loading") && Game->GetWarmup()) { Game->GetWarmup()->HoldStill(Arg != TEXT("off"), FCString::Atof(*Arg), A.Num() > 2 ? A[2].Replace(TEXT("_"), TEXT(" ")) : FString()); }
+	else if (C == TEXT("title") && Game->GetWarmup()) { Game->GetWarmup()->FindBestPlace(); Game->GetWarmup()->PlaceTitle(); }
+	else if (C == TEXT("firstview") && Game->GetWarmup()) { Game->GetWarmup()->BeginFirstView(); }
 	else if (C == TEXT("xmouse"))
 	{
 		FVector2f P;

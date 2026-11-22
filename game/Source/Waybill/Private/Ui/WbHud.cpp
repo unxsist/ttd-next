@@ -1,4 +1,5 @@
 #include "Ui/WbHud.h"
+#include "WbWarmup.h"     // first-view
 #include "Ui/WbUiLang.h"
 #include "WbCamera.h"
 #include "WbCommon.h"
@@ -334,32 +335,6 @@ void FWbHud::HintLine()
 	D.TextBox(X, R.Y, Hh, Text, Ft, bWarn ? Warn : Text1);
 }
 
-void FWbHud::Menu()
-{
-	D.Fill(FWbRect(0, 0, W, H), FWbCol(0.08f, 0.09f, 0.10f, 0.22f));
-	Panes.Add(FWbRect(0, 0, W, H));
-	const float Pw = 260.0f, Ph = 236.0f;
-	const FWbRect R((W - Pw) * 0.5f, (H - Ph) * 0.5f, Pw, Ph);
-	D.Shadow(R, FWbShadowLayer{ 0.0f, 8.0f, 30.0f, FWbCol(0, 0, 0, 0.28f) }, 6.0f);
-	D.Fill(R, PaneSolid, 6.0f);
-	D.TextBox(R.X + 20.0f, R.Y + 16.0f, 22.0f, TEXT("Freightbound"), F(700, 17.0f), Text1);
-	D.TextBox(R.X + 20.0f, R.Y + 38.0f, 16.0f, TEXT("Working title · step 1b: stations and trains"), F(400, 10.5f), Text3);
-	struct FB { const TCHAR* Id; const TCHAR* Label; const TCHAR* Key; };
-	const FB Bs[] = { { TEXT("menu_continue"), Game->InGame() ? TEXT("Continue") : TEXT("Play"), TEXT("Esc") }, { TEXT("menu_newmap"), TEXT("New map"), TEXT("Ctrl+N") },
-		{ TEXT("menu_settings"), TEXT("Settings"), TEXT("F10") }, { TEXT("menu_quit"), TEXT("Quit"), TEXT("") } };
-	float Y = R.Y + 66.0f;
-	for (const FB& B : Bs)
-	{
-		const FWbRect Br(R.X + 12.0f, Y, Pw - 24.0f, 34.0f);
-		Ctls.Add({ FName(B.Id), Br });
-		const bool bHover = Br.Contains(MouseRef);
-		D.Fill(Br, bHover ? (Pressed == FName(B.Id) ? PressC : HoverC) : FWbCol(0, 0, 0, 0), 4.0f);
-		D.TextBox(Br.X + 10.0f, Br.Y, Br.H, B.Label, F(600, 13.0f), FName(B.Id) == FName(TEXT("menu_continue")) ? Accent : Text1);
-		if (*B.Key) { D.TextBox(Br.X, Br.Y, Br.H, B.Key, FWbFont::Tight(10.5f), Text3, Br.W - 10.0f, 1.0f); }
-		Y += 38.0f;
-	}
-}
-
 void FWbHud::Settings()
 {
 	D.Fill(FWbRect(0, 0, W, H), FWbCol(0.08f, 0.09f, 0.10f, 0.22f));
@@ -445,18 +420,20 @@ void FWbHud::Paint(FSlateWindowElementList& Out, int32& Layer, const FVector2f& 
 	PrevCtls = MoveTemp(Ctls); Ctls.Reset();
 	PrevPanes = MoveTemp(Panes); Panes.Reset();
 	bHoverTip = false;
-	if (!bHidden && !bClean)
+	const bool bLoading = Game->GetWarmup() && Game->GetWarmup()->IsBusy();     // first-view: the loading screen covers all
+	if (!bHidden && !bClean && !bLoading)
 	{
 		const EWbScreen Scr = Game->GetScreen();
 		if (Scr == EWbScreen::None) { TownLabels(); Signs(); TrainMark(); FloatTexts(Dt); Pointer(); }     // TownLabels: world-game
 		else { SignRects.Reset(); SignHover = 0; }
-		Bar();
+		if (Scr != EWbScreen::Menu || Game->InGame()) { Bar(); }     // first-view: the title screen has no bar
 		if (Scr == EWbScreen::None) { Strip(); Dock(); HintLine(); }
-		if (Scr == EWbScreen::Menu) { Menu(); }
+		if (Scr == EWbScreen::Menu) { Title(); }     // first-view: Ui/WbTitle.cpp
 		if (Scr == EWbScreen::Settings) { Settings(); }
 		if (!bHoverTip) { HoverId = NAME_None; }
 		Tooltip();
 	}
+	Loading();     // first-view: the loading screen and its fade (Ui/WbTitle.cpp)
 	Game->PaintOverlay(D);
 	D.Flush(Out, Layer, Origin);
 	Glyphs.Upload();

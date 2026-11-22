@@ -1,0 +1,36 @@
+# first-view (night of 2026-11-22): stills of the first minute at 3440x1440: the loading screen is not scriptable (the
+# script starts after it), so: the title screen over the drifting world, in English and Dutch, the first view's ease,
+# the settled first view.
+#   tools/game/run.sh first-look tools/game/scripts/first_look.txt --res 3440x1440 --packaged
+loading 0.58 Planting_the_woods
+wait 10
+jshot first_loading_en
+loading off
+title
+screen menu
+waitsec 3
+jshot first_title_en
+xmouse ui:menu_newmap
+wait 10
+jshot first_title_hover
+screen settings
+xmouse ui:set_lang_nl
+xclick
+screen menu
+waitsec 2
+jshot first_title_nl
+loading 0.86 Lighting_the_sky
+wait 10
+jshot first_loading_nl
+loading off
+screen settings
+xmouse ui:set_lang_en
+xclick
+screen none
+hud on
+firstview
+wait 20
+jshot first_ease_a
+waitsec 2.5
+jshot first_view
+quit

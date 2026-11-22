@@ -22,6 +22,7 @@ class FWbDraw;
 class AWbSky;
 class AWbBuildFx;
 class AWbWorld;
+class AWbWarmup;     // first-view
 class IInputProcessor;
 class SWidget;
 class FSlateWindowElementList;
@@ -78,6 +79,7 @@ public:
 	AWbBuildFx* GetFx() const { return Fx; }
 	/** world-game: rivers, rocks, roads, houses and town names (WbWorld.h). */
 	AWbWorld* GetScenery() const { return Scenery; }
+	AWbWarmup* GetWarmup() const { return Warmup; }     // first-view: loading screen, warm-up, first view (WbWarmup.h)
 	FWbTools& Tools() { return *ToolsPtr; }
 	FWbHud& Hud() { return *HudPtr; }
 	FWbAssets& Assets() { return *AssetsPtr; }
@@ -165,6 +167,7 @@ private:
 	UPROPERTY(Transient) TObjectPtr<AWbSky> Sky;
 	UPROPERTY(Transient) TObjectPtr<AWbBuildFx> Fx;
 	UPROPERTY(Transient) TObjectPtr<AWbWorld> Scenery;     // world-game
+	UPROPERTY(Transient) TObjectPtr<AWbWarmup> Warmup;     // first-view
 	/** Where each undo step's build began (the build animation's ripple runs back from there on undo). */
 	TArray<FVector2D> UndoOrigins, RedoOrigins;
 

@@ -1,0 +1,98 @@
+# first-view (night of 2026-11-22): the first minute after control, frame by frame, in a fresh process. Run it on the
+# packaged build, the first run after a new package first (tools/game/run.sh <label> perf_first.txt --res 3440x1440
+# --packaged [-nowarmup]). The start map (seed 1, towns and rivers on), no re-seed: a town close, the river, the lane,
+# the woods and the lake, the whole map; then a level crossing, a train over it, a bridge over the river, a station by
+# the town, a tunnel and a depot. Writes frames_first.csv and a summary line (frames.txt, the log).
+fps free
+speed 1
+phase start
+wait 30
+phase town_12
+world cam town -35 12
+waitsec 1.5
+phase village_40
+world cam village -40 40
+waitsec 1.5
+phase lane_16
+cam 23 37 -40 16
+waitsec 1.5
+phase river_12
+world cam river/30 -40 12
+waitsec 1.5
+phase rapid_14
+world cam rapid -50 14
+waitsec 1.5
+phase mouth_24
+world cam mouth -40 24
+waitsec 1.5
+phase rocks_16
+world cam rocks/40 -40 16
+waitsec 1.5
+phase hamlet_24
+world cam hamlet -40 24
+waitsec 1.5
+phase whole_128
+cam 64 64 -45 128
+waitsec 1.5
+phase tour
+tour 6
+waitsec 6.5
+phase crossing
+tool track
+cam 21 38.5 -40 16
+wait 10
+xmouse tile:18.5,38.5
+xpress
+xmouse tile:21.5,38.5
+wait 3
+xmouse tile:24.5,38.5
+wait 6
+xrelease
+waitsec 1.5
+phase depot
+tool depot
+xmouse tile:23.5,39.3
+wait 6
+xclick
+waitsec 1.0
+phase train
+tool train
+xmouse tile:19.6,38.5
+wait 4
+xclick
+tool none
+waitsec 4
+phase bridge
+tool bridge
+cam 64 73 -40 16
+wait 10
+xmouse tile:63.5,73.5
+xpress
+xmouse tile:64.5,73.5
+wait 3
+xmouse tile:65.5,73.5
+wait 6
+xrelease
+waitsec 1.5
+phase station
+tool station
+cam 27.5 50 -40 24
+wait 10
+xdrag tile:26.5,51.5 tile:29.5,51.5 20
+tool none
+waitsec 1.5
+phase tunnel
+cam 71 31 -45 20
+wait 10
+tool tunnel
+xmouse tile:70.5,31.5
+wait 6
+xclick
+tool none
+waitsec 1.5
+phase follow_train
+cam 21 38.5 -40 12
+waitsec 3
+frames first
+jshot pf_end
+quit

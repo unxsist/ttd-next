@@ -22,6 +22,8 @@ if [[ $build == 1 ]]; then
   proj="${UE_BEAST_DIR:-C:/dev/ttd-next}"
   "$repo/tools/buildpc/ue-sync.sh"
   TILES_PROJECT="$proj" "$repo/tools/buildpc/tiles-ue.sh" art/unreal/tiles_assets.py --masters --force | grep -E "TILES_IMPORT_OK|built M_|rror" || true
+  # the people, carts and farm animals (life-2): their own export folder, kept out of the tiles folder on purpose
+  TILES_PROJECT="$proj" "$repo/tools/buildpc/tiles-ue.sh" art/unreal/life_assets.py --export=C:/ttd/export-life | grep -E "TILES_IMPORT_OK|rror" || true
   if [[ $fx == 1 ]]; then
   TILES_PROJECT="$proj" "$repo/tools/buildpc/tiles-ue.sh" art/unreal/steam_fx.py | grep -E "OK|rror" || true
   TILES_PROJECT="$proj" "$repo/tools/buildpc/tiles-ue.sh" art/unreal/look_assets.py | grep -E "LOOK_ASSETS_OK|MISSING|rror" || true

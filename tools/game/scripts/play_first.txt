@@ -195,15 +195,15 @@ wait 6
 jshot p120_cloned
 close
 speed 4
-waitsec 25
+waitsec 15
 speed 1
 jshot p121_two_trains_25s
 speed 4
-waitsec 25
+waitsec 15
 speed 1
 jshot p122_two_trains_50s
 speed 4
-waitsec 30
+waitsec 15
 speed 1
 jshot p123_two_trains_80s
 expect crashes 0

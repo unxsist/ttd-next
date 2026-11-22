@@ -6,6 +6,7 @@
 #include "WbGame.h"
 #include "WbLand.h"
 #include "WbTools.h"
+#include "WbTune.h"
 
 #include <algorithm>
 

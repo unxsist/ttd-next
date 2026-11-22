@@ -37,6 +37,13 @@ public:
 
 	/** For the track preview: the four gates of a crossing (its transform as AWbWorld draws rd_crossing), open. */
 	static void AddGates(const FTransform& Crossing, TMap<FName, TArray<FTransform>>& Out);
+	/** life-2 (WbPeople.cpp): false while a level crossing's gates on this tile are closed or swinging (people and
+	 *  carts wait); true on any other tile. */
+	bool GatesOpen(FIntPoint Tile) const
+	{
+		for (const FCrossing& C : Crossings) { if (C.Tile == Tile) { return !C.bClosed && C.Pos <= 0.0f; } }
+		return true;
+	}
 
 private:
 	struct FSource { FVector P = FVector::ZeroVector; float Rate = 1.0f; float Strength = 1.0f; int32 Seed = 0; bool bActive = false; float Debt = 0.0f; };

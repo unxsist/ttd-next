@@ -301,6 +301,40 @@ life.waterbird_full_tiles = 60
 life.waterbird_off_tiles = 85
 life.swan_scale = 1.8
 life.duck_scale = 2.6
+
+# life-2 (WbPeople.cpp, art/blender/tiles/life.py, art/unreal/life_assets.py): for show only. People of about 1900 walk
+# the town streets' pavements (life.people_per_house a house, at most life.people_max_town a town), call at doors
+# (life.people_door_share of the doors on their side), mill on market squares (life.people_square each) and walk the
+# platforms (life.people_platform a tile; life.people_boarders a tile more come and go while a train stands there).
+# Carts and a rider (one a town plus one per life.carts_houses houses) keep life.carts_lane_m right of the road's middle
+# and wait at closed crossing gates. Cows and sheep graze on life.farm_share of the pastures. Everything fades out
+# between *_full_tiles and *_off_tiles across; drawn bigger towards life.people_far_tiles (life.people_far_size, carts and
+# animals life.carts_far_size) so the streets read at the normal zoom. 0 turns each off.
+life.people = 1
+life.people_per_house = 1.0
+life.people_max_town = 60
+life.people_door_share = 0.3
+life.people_square = 4
+life.people_platform = 0.6
+life.people_boarders = 1.5
+life.people_scale = 1.3
+life.people_near_tiles = 14
+life.people_far_tiles = 45
+life.people_far_size = 1.7
+life.people_fade_s = 0.8
+life.people_shadows = 1
+life.people_full_tiles = 60
+life.people_off_tiles = 95
+life.carts = 1
+life.carts_houses = 22
+life.carts_lane_m = 1.45
+life.carts_scale = 1.15
+life.carts_far_size = 1.35
+life.carts_full_tiles = 75
+life.carts_off_tiles = 115
+life.farm = 1
+life.farm_share = 0.7
+life.farm_scale = 1.25
 # plan, final balance: trees on tiles beside track, roads and buildings stay low (scale cap), so a closed wood
 # never hides what is built from the tilted camera
 tree.near_built_scale = 0.6

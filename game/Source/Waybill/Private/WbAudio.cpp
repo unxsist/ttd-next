@@ -13,6 +13,7 @@
 #include "HAL/FileManager.h"
 #include "ISubmixBufferListener.h"
 #include "Kismet/GameplayStatics.h"
+#include "Misc/App.h"
 #include "Misc/CommandLine.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
@@ -125,6 +126,8 @@ void UWbAudio::OnWorldBeginPlay(UWorld& InWorld)
 	{
 		float Secs = 0.0f;
 		FParse::Value(Cmd, TEXT("wbaudiorecs="), Secs);
+		// A run from a script has no window focus: Unreal would play it at the unfocused volume (none).
+		FApp::SetUnfocusedVolumeMultiplier(1.0f);
 		Tap = MakeShared<FWbAudioTap, ESPMode::ThreadSafe>();
 		Dev->RegisterSubmixBufferListener(Tap.ToSharedRef(), Dev->GetMainSubmixObject());
 		TapStart = FPlatformTime::Seconds();
@@ -204,8 +207,8 @@ float UWbAudio::GroupGain(const TCHAR* Group) const
 	const FWbTune& T = FWbTune::Get();
 	if (FCString::Strcmp(Group, TEXT("ambience")) == 0) { return T.F(TEXT("audio.ambience"), 0.6f); }
 	if (FCString::Strcmp(Group, TEXT("trains")) == 0) { return T.F(TEXT("audio.trains"), 1.0f); }
-	if (FCString::Strcmp(Group, TEXT("building")) == 0) { return T.F(TEXT("audio.building"), 0.6f); }
-	return T.F(TEXT("audio.ui"), 0.3f);
+	if (FCString::Strcmp(Group, TEXT("building")) == 0) { return T.F(TEXT("audio.building"), 1.3f); }
+	return T.F(TEXT("audio.ui"), 0.45f);
 }
 
 void UWbAudio::Log(const FString& What, float Vol, const TCHAR* Group)
@@ -372,7 +375,7 @@ void UWbAudio::Survey()
 	const float Wet = float(Wt) / N, Shore = float(Sh) / N;
 	// A narrow water (a stream, a pond's edge) has much shore for its water: a brook; a wide one laps.
 	const float Narrow = FMath::Clamp(Shore / FMath::Max(Wet, 0.01f) - 0.6f, 0.0f, 1.0f);
-	Water = FMath::Clamp((Wet + Shore * 0.5f) * 3.0f, 0.0f, 1.0f) * (1.0f - Narrow * 0.6f);
+	Water = FMath::Clamp((Wet + Shore * 0.5f) * FWbTune::Get().F(TEXT("audio.water_mul"), 2.0f), 0.0f, 1.0f) * (1.0f - Narrow * 0.6f);
 	Brook = FMath::Clamp((Wet + Shore) * 4.0f, 0.0f, 1.0f) * Narrow;
 	Open = FMath::Clamp(1.0f - Wood - Wet, 0.0f, 1.0f);
 }
@@ -392,7 +395,7 @@ void UWbAudio::TickBeds(float Dt)
 	float Target[NumBeds];
 	Target[Meadow] = Place * FMath::Clamp(Open * 1.2f, 0.0f, 1.0f) * T.F(TEXT("audio.meadow"), 1.0f) * FMath::Sqrt(Gust);
 	Target[Woods] = Place * FMath::Clamp(Wood * 1.8f, 0.0f, 1.0f) * T.F(TEXT("audio.woods"), 1.0f);
-	Target[Lake] = Place * Water * T.F(TEXT("audio.lake"), 0.9f);
+	Target[Lake] = Place * Water * T.F(TEXT("audio.lake"), 0.6f);
 	Target[BrookBed] = Place * Brook * T.F(TEXT("audio.brook"), 0.8f);
 	Target[Air] = FMath::Lerp(T.F(TEXT("audio.air_near"), 0.2f), 1.0f, Far) * T.F(TEXT("audio.air"), 1.0f) * Gust;
 	const float Tau = T.F(TEXT("audio.fade_s"), 2.5f), Amb = GroupGain(TEXT("ambience"));
@@ -475,7 +478,7 @@ void UWbAudio::TickTrains(float Dt)
 		}
 		// the wheels over the rail joints
 		E.JointAcc += Moved;
-		const float JointTiles = T.F(TEXT("audio.joint_tiles"), 1.0f);
+		const float JointTiles = T.F(TEXT("audio.joint_tiles"), 0.75f);
 		if (E.JointAcc >= JointTiles)
 		{
 			E.JointAcc = FMath::Fmod(E.JointAcc, JointTiles);

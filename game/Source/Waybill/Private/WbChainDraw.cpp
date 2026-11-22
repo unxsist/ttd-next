@@ -153,7 +153,7 @@ void AWbChainDraw::Init(UWbGame* InGame)
 	// the reach: a faint teal wash and a thin teal outline (the interface's accent), in the ghost's style
 	ReachMid = UMaterialInstanceDynamic::Create(G, this);
 	ReachMid->SetVectorParameterValue(TEXT("Color"), FWbTune::Get().C(TEXT("chain.reach_color"), FLinearColor(0.30f, 0.78f, 0.74f)));
-	ReachMid->SetScalarParameterValue(TEXT("Opacity"), FWbTune::Get().F(TEXT("chain.reach_opacity"), 0.10f));
+	ReachMid->SetScalarParameterValue(TEXT("Opacity"), FWbTune::Get().F(TEXT("chain.reach_opacity"), 0.07f));
 	ReachLineMid = UMaterialInstanceDynamic::Create(G, this);
 	ReachLineMid->SetVectorParameterValue(TEXT("Color"), FWbTune::Get().C(TEXT("chain.reach_line_color"), FLinearColor(0.36f, 0.86f, 0.80f)));
 	ReachLineMid->SetScalarParameterValue(TEXT("Opacity"), FWbTune::Get().F(TEXT("chain.reach_line_opacity"), 0.75f));

@@ -313,8 +313,11 @@ bool FWbChain::ScriptExpect(const TArray<FString>& A, bool& bOk, FString& Found)
 				if (const UInstancedStaticMeshComponent* Ism = Cast<UInstancedStaticMeshComponent>(P)) { if (Ism->GetInstanceCount() == 0) { continue; } }
 				else if (const UProceduralMeshComponent* Pm = Cast<UProceduralMeshComponent>(P)) { if (Pm->GetNumSections() == 0) { continue; } }
 				else if (!Cast<UStaticMeshComponent>(P)) { continue; }
+				const UProceduralMeshComponent* Pm = Cast<UProceduralMeshComponent>(P);
 				for (int32 i = 0; i < P->GetNumMaterials(); ++i)
 				{
+					// a procedural mesh's empty or hidden section draws nothing, whatever its material
+					if (Pm) { const FProcMeshSection* Sec = const_cast<UProceduralMeshComponent*>(Pm)->GetProcMeshSection(i); if (!Sec || !Sec->bSectionVisible || Sec->ProcVertexBuffer.Num() == 0) { continue; } }
 					const UMaterialInterface* M = P->GetMaterial(i);
 					if (M && M->GetMaterial() != Def) { continue; }
 					++Bad;
@@ -380,15 +383,17 @@ bool FWbChain::FrameCamp(const UWbGame* Game, const FVector2D& Near, FVector2D& 
 	{
 		if (W.kind != 0) { continue; }
 		const FVector2D P(W.x + W.w * 0.5, W.y + W.h * 0.5);
-		const double D = FVector2D::DistSquared(P, Near);
+		// a camp near the map's edge would put the edge in the first view: those only when there is no other
+		const double Edge = FMath::Min(FMath::Min(P.X, C.width() - P.X), FMath::Min(P.Y, C.height() - P.Y));
+		const double D = FVector2D::DistSquared(P, Near) + (Edge < 16.0 ? 1e6 : 0.0);
 		if (D < BestD) { BestD = D; Camp = P; }
 	}
 	if (BestD > 1e17) { return false; }
 	const FVector2D D = Camp - Near;
-	const double Share = FWbTune::Get().F(TEXT("first.camp_share_tiles"), 20.0f);
+	const double Share = FWbTune::Get().F(TEXT("first.camp_share_tiles"), 24.0f);
 	InOutBest = D.Size() <= Share ? Near + D * 0.5 : Camp - D.GetSafeNormal() * FMath::Min(6.0, D.Size() * 0.25);
-	InOutBest.X = FMath::Clamp(InOutBest.X, 10.0, C.width() - 10.0);
-	InOutBest.Y = FMath::Clamp(InOutBest.Y, 10.0, C.height() - 10.0);
+	InOutBest.X = FMath::Clamp(InOutBest.X, 16.0, C.width() - 16.0);
+	InOutBest.Y = FMath::Clamp(InOutBest.Y, 16.0, C.height() - 16.0);
 	UE_LOG(LogWb, Display, TEXT("LogWb: first view: the camp at %.0f,%.0f, %.0f tiles from the town"), Camp.X, Camp.Y, D.Size());
 	return true;
 }

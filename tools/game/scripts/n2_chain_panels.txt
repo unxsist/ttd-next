@@ -101,6 +101,16 @@ action train_follow
 waitsec 3
 jshot n2c_panel_train_loading
 action train_follow
+# the flags on an order row, clicked with the pointer: full load on the second line on and off again
+xmouse ui:order_full_load_1
+xclick
+wait 2
+expect fullload 1 1 1
+xmouse ui:order_full_load_1
+xclick
+wait 2
+expect fullload 1 1 0
+xmouse 4 720
 open station 1
 waitsec 2
 jshot n2c_panel_station
@@ -116,7 +126,21 @@ close
 action research_open
 waitsec 2
 jshot n2c_panel_research
-action research_close
+# a node picked with the pointer, then Esc closes the tree
+xmouse ui:research_select_1
+xclick
+wait 2
+expect node 1 selected
+jshot n2c_panel_research_sel
+xmouse ui:research_select_0
+xclick
+wait 2
+expect node 0 selected
+xmouse 4 720
+xkey Escape
+wait 2
+# Esc closed the tree, not the game: still in play (the menu would be screen menu)
+expect screen none
 chain cam plan:camp -40 12
 waitsec 3
 jshot n2c_panel_chips12

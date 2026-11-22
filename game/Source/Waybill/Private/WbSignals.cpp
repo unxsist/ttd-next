@@ -155,19 +155,23 @@ UMaterialInterface* AWbSignals::LampMaterial(bool bGreen)
 	return bGreen ? LampGreen.Get() : LampRed.Get();
 }
 
-UInstancedStaticMeshComponent* AWbSignals::Comp(FName Mesh, TMap<FName, TObjectPtr<UInstancedStaticMeshComponent>>& Set, UMaterialInterface* Override, bool bShadow, int32 CustomFloats)
+UInstancedStaticMeshComponent* AWbSignals::Comp(FName Key, TMap<FName, TObjectPtr<UInstancedStaticMeshComponent>>& Set, UMaterialInterface* Override, bool bShadow, int32 CustomFloats)
 {
-	if (TObjectPtr<UInstancedStaticMeshComponent>* Found = Set.Find(Mesh)) { return Found->Get(); }
+	if (TObjectPtr<UInstancedStaticMeshComponent>* Found = Set.Find(Key)) { return Found->Get(); }
+	// the key is the mesh's name, or "<mesh>|<variant>" (the ghost's ok and red sets)
+	const FString KeyS = Key.ToString();
+	int32 Bar = INDEX_NONE;
+	const FString MeshName = KeyS.FindChar(TEXT('|'), Bar) ? KeyS.Left(Bar) : KeyS;
 	UInstancedStaticMeshComponent* C = NewObject<UInstancedStaticMeshComponent>(this);
 	C->SetupAttachment(RootComponent);
-	C->SetStaticMesh(MeshFor(Mesh));
+	C->SetStaticMesh(MeshFor(FName(*MeshName)));
 	C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	C->SetCastShadow(bShadow);
 	C->SetMobility(EComponentMobility::Movable);
 	C->NumCustomDataFloats = CustomFloats;
 	if (Override) { const int32 N = FMath::Max(1, C->GetNumMaterials()); for (int32 i = 0; i < N; ++i) { C->SetMaterial(i, Override); } }
 	C->RegisterComponent();
-	Set.Add(Mesh, C);
+	Set.Add(Key, C);
 	return C;
 }
 

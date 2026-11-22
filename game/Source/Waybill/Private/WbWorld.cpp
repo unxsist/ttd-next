@@ -553,10 +553,10 @@ void AWbWorld::BuildChunk(int32 Cx, int32 Cy)
 				static const TCHAR* const RockNames[4] = { TEXT("sc_rock_a"), TEXT("sc_rock_b"), TEXT("sc_rock_c"), TEXT("sc_rock_d") };
 				const wbg::Rocks Rk = Core.rocks(X, Y);
 				// the core's cluster at its place, turn and scale; a second and third smaller one by the tile's hash
-				// TTD's rocky tile reads at a glance: the art's cluster fills most of the tile; more rocks on the tile (the
-				// core's count) add smaller clusters round it
-				const double RockScale = FWbTune::Get().F(TEXT("rocks.scale"), 1.0f);
-				for (int32 k = 0; k < FMath::Clamp<int32>(Rk.count, 1, 3); ++k)
+				// TTD's rocky tile reads at a glance: the core's cluster a little larger (the art's is about 10 m), and one
+				// or two smaller ones round it
+				const double RockScale = FWbTune::Get().F(TEXT("rocks.scale"), 1.15f);
+				for (int32 k = 0; k < FMath::Clamp<int32>(Rk.count + 1, 2, 3); ++k)
 				{
 					const uint32 R = Hash(X, Y, 501u + k);
 					const double Ang = Rand01(R) * 2.0 * PI;

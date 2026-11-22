@@ -111,4 +111,4 @@ river.foam_opacity = 0.42
 town.label_lift_m = 26
 town.livery_sets = 4
 river.earth_from_m = 0.12
-rocks.scale = 1.0
+rocks.scale = 1.15

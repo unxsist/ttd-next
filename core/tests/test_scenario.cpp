@@ -168,6 +168,7 @@ TEST(scenario_1b_seed_maps) {
       CHECK_EQ(visits[1], b);
       CHECK_EQ(visits[2], a);
     }
+    detail::set_crashes(sim, false);  // 1c: two trains on one unsignalled line (1b's rules)
     const uint32_t c = sim.exec(CloneTrain{t, d}).train;
     CHECK(c != 0);
     CHECK(sim.orders(c) == sim.orders(t));

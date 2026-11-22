@@ -285,6 +285,7 @@ TEST(non_stop_off_stops_on_the_way) {
   CHECK(sim.train(t).head_tile == (TileXY{16, 10}));
   CHECK(run_until(sim, 3000, [&] { return status(sim, t) == TrainStatus::Standing && sim.train_status(t).station == l.b; }));
   // non-stop on: it runs through
+  detail::set_crashes(sim, false);  // 1c: a second train on the unsignalled line (1b's rules)
   const uint32_t t2 = l.buy_train(1);
   CHECK(sim.exec(AddOrder{t2, -1, OrderKind::Station, l.b}).ok);
   CHECK(sim.exec(SetOrderNonStop{t2, 0, true}).ok);
@@ -380,6 +381,7 @@ TEST(route_cost_250_trains) {
     CHECK(sim.exec(AddOrder{t, -1, OrderKind::Station, east[size_t((k + 5 + i / kLines) % kLines)]}).ok);
   }
   CHECK_EQ(int(sim.trains().size()), kMaxTrains);
+  detail::set_crashes(sim, false);  // 1c: ten trains a line, no signals: this measures 1b's route finding
   detail::State& s = raw(sim);
   s.route_searches = s.route_steps = s.route_max_steps = 0;
   constexpr int kTicks = 18000;  // ten minutes of play

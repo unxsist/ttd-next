@@ -7,9 +7,10 @@
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 repo="$(cd "$here/../.." && pwd)"
-build=1; copy=1; label=r1a-package
+build=1; copy=1; label=r1a-package; fx=1
 while [[ $# -gt 0 ]]; do
-  case "$1" in --no-build) build=0 ;; --no-copy) copy=0 ;; --label) label="$2"; shift ;; *) echo "unknown option $1"; exit 2 ;; esac; shift
+  # --tiles-only: skip the steam, look and audio imports (nothing of theirs changed since this checkout's last package)
+  case "$1" in --no-build) build=0 ;; --no-copy) copy=0 ;; --tiles-only) fx=0 ;; --label) label="$2"; shift ;; *) echo "unknown option $1"; exit 2 ;; esac; shift
 done
 export UE_SLOT_LABEL="${UE_SLOT_LABEL:-$label}"
 export UE_GAME_DIR=C:/Games/WaybillStage
@@ -21,9 +22,11 @@ if [[ $build == 1 ]]; then
   proj="${UE_BEAST_DIR:-C:/dev/ttd-next}"
   "$repo/tools/buildpc/ue-sync.sh"
   TILES_PROJECT="$proj" "$repo/tools/buildpc/tiles-ue.sh" art/unreal/tiles_assets.py --masters --force | grep -E "TILES_IMPORT_OK|built M_|rror" || true
+  if [[ $fx == 1 ]]; then
   TILES_PROJECT="$proj" "$repo/tools/buildpc/tiles-ue.sh" art/unreal/steam_fx.py | grep -E "OK|rror" || true
   TILES_PROJECT="$proj" "$repo/tools/buildpc/tiles-ue.sh" art/unreal/look_assets.py | grep -E "LOOK_ASSETS_OK|MISSING|rror" || true
   TILES_PROJECT="$proj" "$repo/tools/buildpc/tiles-ue.sh" art/unreal/audio_assets.py | grep -E "AUDIO_IMPORT_OK|rror" || true   # the sounds, from the build PC's C:/ttd/audio/wav (tools/audio/stage.sh)
+  fi
   "$repo/tools/buildpc/ue-build.sh" --no-sync --game
   "$repo/tools/buildpc/ue-package.sh" --no-sync --no-shortcut
 fi

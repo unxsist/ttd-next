@@ -54,6 +54,22 @@ cam 50 30 -45 40
 waitsec 10
 perf top_woods_mid_nocanopy 8
 console wb.Set tree.canopy 1
+console wb.Set tree.canopy_lean 0
+seed 1
+play
+preset 3
+cam 50 30 -45 40
+waitsec 10
+perf top_woods_mid_canopy_large 8
+console wb.Set tree.canopy_young 1
+seed 1
+play
+preset 3
+cam 50 30 -45 40
+waitsec 10
+perf top_woods_mid_canopy_large_young 8
+console wb.Set tree.canopy_lean 1
+console wb.Set tree.canopy_young 0
 console wb.Set cover.small 0
 seed 1
 play

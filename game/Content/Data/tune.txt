@@ -96,12 +96,15 @@ tree.wind_near_m = 4500
 tree.wind_far_m = 6000
 # flora-2 (plants, second round): each plant's own sway (0 = only the gusts), how much more trees move seen from far
 # (+1.5 = 2.5 x at the normal zoom, so the wind is seen where a metre is five pixels), small things (boulders, logs, stumps,
-# molehills, brambles, stones in the shallows), how closed a wood of 3-4 trees a tile grows (its trees' size and a young
-# tree under them), how often a lone tree in open land is a big old one
+# molehills, brambles, stones in the shallows), how closed a wood of 3-4 trees a tile grows (its trees' size), its trees
+# as the small variant grown to the large one's reach (lean: about half the triangles), a young tree under the old crowns
+# (young: costs frame time, hardly seen), how often a lone tree in open land is a big old one
 tree.sway = 1
 tree.far_sway = 1.5
 cover.small = 1
 tree.canopy = 1
+tree.canopy_lean = 1
+tree.canopy_young = 0
 tree.old = 1
 # flora-2: the plants' colours (sRGB tints of the plant material slots; the balance is done here). Deep cool green
 # (spruce, oak, hawthorn) to warm yellow-green (lime, birch); .hue = how far each plant's colour wanders (1 = as made)

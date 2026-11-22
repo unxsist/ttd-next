@@ -273,6 +273,9 @@ void AWbCover::RebuildBlock(int32 Bx, int32 By)
 	const float Lush = bLow ? 0.0f : Tune.F(TEXT("cover.grass"), 1.0f), Undergrowth = Tune.F(TEXT("cover.undergrowth"), 1.0f), Shore = bLow ? 0.0f : Tune.F(TEXT("cover.shore"), 1.0f);
 	// flora-2: small things (boulders, logs, stumps, molehills, brambles), the wood's canopy, the lone old trees
 	const float Small = Tune.F(TEXT("cover.small"), 1.0f), Canopy = Tune.F(TEXT("tree.canopy"), 1.0f), OldTrees = Tune.F(TEXT("tree.old"), 1.0f);
+	// the closed wood's cost (2 ms at the thickest woods with the large variants): lean = the small variant grown to the
+	// large one's reach (about half the triangles, the same crown cover); young = a young tree under the old crowns
+	const bool bCanopyLean = Tune.F(TEXT("tree.canopy_lean"), 1.0f) > 0.5f, bCanopyYoung = Tune.F(TEXT("tree.canopy_young"), 0.0f) > 0.5f;
 
 	auto TileAt = [&](int32 X, int32 Y)
 	{
@@ -423,7 +426,12 @@ void AWbCover::RebuildBlock(int32 Bx, int32 By)
 				int32 Variant = Vr > 3 ? 0 : (Vr > 1 ? 1 : 2);
 				const double U = ((R >> 20) & 255) / 255.0;
 				double S = 0.64 + 0.42 * U;                                  // young to grown: a little small on their tiles
-				if (bDense) { Variant = Vr > 2 ? 0 : 1; S = (0.96 + 0.28 * U) * (0.8 + 0.2 * Canopy); }
+				if (bDense)
+				{
+					Variant = Vr > 2 ? 0 : 1;
+					S = (0.96 + 0.28 * U) * (0.8 + 0.2 * Canopy);
+					if (bCanopyLean) { S *= CrownM[Kind][Variant] / CrownM[Kind][2] * 0.95; Variant = 2; }
+				}
 				if (bOld) { Variant = 0; S = 1.12 + 0.3 * U; }
 				// keep the crown off built neighbours (track corridors stay open): move the tree away, then shrink it to fit
 				const double R0 = CrownM[Kind][Variant] * S / 16.0;
@@ -475,7 +483,7 @@ void AWbCover::RebuildBlock(int32 Bx, int32 By)
 			auto Count = [&](double N, uint32 R) { return int32(FMath::Max(0.0, N + Rand01(R))); };
 			FVector2D P;
 			// a closed wood: a young tree in the middle, under the old crowns, so no hole stays in the canopy
-			if (bDense && !bNearBuilt && Rand01(Hash(Seed + 1501u)) < 0.75 * Canopy)
+			if (bDense && bCanopyYoung && !bNearBuilt && Rand01(Hash(Seed + 1501u)) < 0.75 * Canopy)
 			{
 				const uint32 R = Hash(Seed + 1503u);
 				const FVector2D C(0.5, 0.5);

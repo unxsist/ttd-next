@@ -124,7 +124,8 @@ as without it):
      ours is the simpler per-stop form).
   3. The train leaves when a step moves nothing, unless its order for this station has the **full-load** flag and a
      wagon that carries a good is not full: then it waits (TTD's "full load of everything").
-- Two trains loading at one station take turns step by step in train number order (no reservation as yet).
+- Two trains loading at one station share what waits, each on its own half-second beat (the beat is set by the tick
+  and the train's number); there is no reservation for the first to arrive as yet.
 - `SetOrderFullLoad{train, index, on}` sets the flag on a station order (`NotAStationOrder` for a depot order). It is
   not an undo step, as the other order commands. A train with no orders, or stopping on the way at a station that is
   not its order's, loads and unloads but never waits for a full load.

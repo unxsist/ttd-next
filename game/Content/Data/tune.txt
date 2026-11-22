@@ -77,6 +77,9 @@ dof.fstop = 2.5
 land.smooth = 0.25
 # foundation walls lean back by this part of their height
 wall.batter = 0.35
+# land adjusts (day 2026-11-22): a foundation that remains is a grassy bank in the land's material (0: the stone wall)
+found.bank = 1
+found.bank_batter = 0.9
 # steam from the chimney (look-b, WbLife.cpp): a chuff every steam.chuff_m run, left behind in the world, carried
 # downwind and growing; a gentle simmer standing still; a soft shadow on the ground. steam.sprites = 0: the old puffs.
 steam.sprites = 1
@@ -196,7 +199,10 @@ audio.building = 1.3
 audio.ui = 0.45
 # the beds' weights (what the view holds sets each; these scale them). The beds are levelled by loudness (-27 LUFS).
 audio.lake = 0.6
-audio.woods = 0.9
+# The meadow and woods beds are birdsong loops, so both come down about 8 dB (meadow was 1.0, woods 0.9) and the wind
+# carries the ambience
+audio.meadow = 0.4
+audio.woods = 0.36
 
 # world scenery (world-game, the notes of step night-world): the new map's options (0 or 1) and how the scenery is drawn
 world.towns = 1

@@ -1,0 +1,120 @@
+# Land adjusts to what is built (day run 2026-11-22)
+
+TTD puts a foundation under track on awkward land or refuses; here **the land shapes itself under what is built**, by
+the raise and lower rule of `01-land.md`. It is our fifth comfort (the notes of step land-adjusts). Code:
+`core/src/adjust.cpp`. The setting `adjust_land` (on by default) turns it off: then everything is as in `02-track.md`,
+`04-bridges-and-tunnels.md`, `07-stations.md` and `08-depots-and-vehicles.md`.
+
+## The one idea
+
+Every building rule stays exactly as it is. Before a command is planned, the land under it is shaped so the thing
+lies on its natural ground; then the ordinary rule is planned on the shaped land. The heights the track runs at are
+the heights it would have run at on a foundation (an edge's height is still the higher of its two corners): the land
+comes up to meet the track, so a drag joins existing track just as before.
+
+Shaping a point to a level moves it there and drags its neighbours along by the one-level rule, up or down, outward
+as far as needed (the pyramid of `01-land.md`). Earth is the sum over all moved points of the levels moved.
+
+## What holds the land (a point that cannot move)
+
+A shaping is refused as a whole when any point it moves, or any tile with a moved corner, is one of these; the reason
+names it:
+
+| What | Reason |
+|---|---|
+| the outer two rings of points (the map's edge) | `MapEdge` |
+| a point at level 0 before or after (the water's edge) | `LandHeldWater` "The water's edge keeps the land from moving." |
+| a tile whose track would change an end height (existing track, or track this command lays) | `TrackWouldMove` |
+| a bridge head, tunnel mouth, platform or depot | `BridgeInWay`, `TunnelInWay`, `StationInWay`, `DepotInWay` |
+| a river, a house, a road | `LandHeldRiver`, `LandHeldHouse`, `LandHeldRoad` ("The road here keeps the land from moving.") |
+| a tile under a bridge whose highest corner would reach the deck; a tile over a tunnel cut to its level | `UnderBridge`, `DigIntoTunnel` |
+| a tile with a train on it | `TrainInWay` |
+| a point that would end more than 2 levels from where it was before the command | `TooSteepToShape` "The hill is too steep here: use a straight ramp, a tunnel, or shape the land first." |
+
+Fields and rocks never hold the land. Trees on every tile with a moved corner are cleared for their fee, a field there
+stops being a field, as for raise and lower.
+
+When a shaping is refused, the thing is built as before: on a foundation where a foundation can carry it, otherwise
+refused, and then with the reason of the land that would not move. A track drag that is built whole but leaves a
+foundation carries the reason of what held the land in its (ok) outcome, so the hint can say it ("The road here keeps
+the land from moving."). Track holding the land is not named there (it is the ordinary case of joining track).
+
+## Track (each piece of a drag, in order)
+
+Edge heights: `hA`, `hB` at the piece's two edges, on the land as already shaped by the earlier pieces of this drag.
+
+```
+straight piece W->E, edge heights 3 and 2          corner piece S->W, both edges at 3
+  NW 3 ---- NE 2        NW 3 ---- NE 2              NW 2 ---- NE 2        NW 3 ---- NE 2
+   |  ====   |    ->     |  ====   |                 |=\       |    ->     |=\       |
+  SW 2 ---- SE 2        SW 3 ---- SE 2              SW 3 ---- SE 3        SW 3 ---- SE 3
+  (one corner up)       (a plain incline)           the three corners of the piece come to 3
+```
+
+1. **On its ground already** (each edge's two corners level): nothing moves.
+2. **A straight piece**: the low corner of each edge comes up to that edge's height. The tile becomes flat or a plain
+   incline along the piece.
+3. **A corner piece with both edges at one height H**: its three corners (the shared one and the far corner of each
+   edge) come to H; only raising. The fourth corner stays.
+4. **A corner piece whose edges differ** (it was "The land slopes the wrong way here"): its three corners all go to one
+   height, either the higher edge's (the lower edge is raised) or the lower edge's (the higher edge is cut down). An
+   edge that track already ends on, or that this drag came in through, is held by that track, so only the other
+   choice works there; with both free the one that moves less earth wins, a tie goes to raising. Neither works: the
+   piece is refused with the reason of the raise (or of the cut when the raise was only held by track), and a drag
+   stops there as before.
+5. A diagonal drag up a hillside cuts and fills a little more on each tile; once a point would move more than two
+   levels the drag stops there with `TooSteepToShape`.
+
+## Stations and depots
+
+The footprint (the rectangle; a depot's one tile) is levelled to one height H: every corner point of it goes to H.
+H is tried from the lowest to the highest corner of the footprint; of those that are not held and that the ordinary
+rule then accepts, the one moving the least earth wins, a tie goes to the higher. A depot also prefers the H that keeps
+the most of its joining pieces in front. New platforms beside a station share its points and those cannot move, so
+they come out at its height. No H works: as before (foundations, or the refusal).
+
+## Bridges
+
+Let `Ha`, `Hb` be the heights of the two heads' outer edges (the edges that join the track beyond).
+
+1. Heads that already fit (flat, or the incline falling towards the span, same deck): built as before, nothing moves.
+2. Otherwise, the outer edges must be at the same height, or one level apart: `BridgeEndsDiffer` if not.
+   - Same height H: either both heads become the incline falling towards the span (a level head, deck H) or both
+     become flat at H (a ramp head, deck H + 1).
+   - One level apart: the higher head becomes a level head, the lower one a ramp head, deck at the higher.
+   A head is shaped by bringing its outer edge's corners to the outer height (raising the low one, so track ending
+   there keeps its height) and its inner edge's corners to the outer height (ramp head) or one below (level head).
+3. Land under the span that would touch the deck (a corner exactly at the deck's height) is cut one level, so a
+   bridge along the foot of a slope fits; land higher than that still refuses ("The land under the bridge is too
+   high"). The cut is part of the shaping (held land refuses it).
+4. Of the choices the ordinary rule then accepts (land under the span below the deck, nothing in the way), the one
+   moving the least earth wins; a tie goes to level heads (the lower deck: in a ravine the bridge stays at the rims).
+   So "A bridge end needs flat land or a slope down towards the bridge" is no longer reached by a head's shape alone.
+
+## Tunnels
+
+The entrance tile is shaped into a plain incline (one side one level up) when that moves at most two points; of the
+four directions and the levels that work, least earth wins, then the shorter tunnel, then W, E, S, N. The far mouth
+is not shaped (it must be the mirrored incline, as before).
+
+## Price, preview, undo
+
+- The land's part: the fee per point and level moved (as raise and lower), plus the trees cleared; shown as its own
+  part of the price (`Price::land`) and in `Outcome::points_moved`, so the preview draws the land as it will lie.
+- One command is one undo step: undo puts the land back too. Removing the track later leaves the land as it is.
+- `test(cmd)` equals `exec(cmd)`: the shaping is part of the plan.
+- The setting is saved in the settings byte (bit 1 set = off), so saves from before read as on.
+
+## Changed from the plan's outline
+
+- Corner pieces with equal edges and straight pieces only ever raise (as the plan); a corner piece with unequal edges
+  tries raise and cut and takes the held-ness from the track itself (no separate "fixed edge" bookkeeping: a cut that
+  would move track is simply held). Same result, one rule.
+- The two-level cap counts every moved point, including the ones dragged along.
+- Bridge ties go to level heads (the plan: "level head when the land beyond is lower"); least earth decides first,
+  which in practice is the same choice.
+- Tunnels shape only the entrance.
+- Bridges also cut the land that would just touch the deck (one level, under the span): a bridge by the river
+  (feedback 2026-11-22) runs along the foot of a slope whose upper corners stand at the deck's height.
+- Track that lay on its land is never put onto a new foundation by a later shaping (found by the 1b seed scenario:
+  a depot's levelling tilted the track tile in front of it).

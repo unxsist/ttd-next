@@ -265,6 +265,7 @@ void UWbGame::NewMap(uint64 InSeed)
 	AWbWorld::ApplyOptions(*CoreSim);     // world-game: towns and rivers on or off (tune.txt world.*, the script's `world`)
 	CoreSim->new_game(Seed, 128, 128);
 	CoreSim->set_allow_90(Set.bAllow90);
+	CoreSim->set_adjust_land(Set.bAdjustLand);     // land adjusts
 	const double T1 = FPlatformTime::Seconds();
 	Fx->Reset();
 	Land->RebuildAll();
@@ -419,6 +420,7 @@ void UWbGame::ApplySettings()
 	WbGraphics::ApplyPreset(Set.Preset);
 	HudPtr->SetUserScale(Set.UiScalePct);
 	if (CoreSim->allow_90() != Set.bAllow90) { CoreSim->set_allow_90(Set.bAllow90); }
+	if (CoreSim->adjust_land() != Set.bAdjustLand) { CoreSim->set_adjust_land(Set.bAdjustLand); }     // land adjusts
 }
 
 void UWbGame::SaveSettings() const { Set.Save(); }
@@ -865,6 +867,7 @@ void UWbGame::Action(FName Id)
 	else if (S.StartsWith(TEXT("set_preset_"))) { Set.Preset = FCString::Atoi(*S.RightChop(11)); ApplySettings(); SaveSettings(); }
 	else if (S == TEXT("set_lang_en") || S == TEXT("set_lang_nl")) { Set.Language = S.Right(2); ApplySettings(); SaveSettings(); }
 	else if (S == TEXT("set_90_on") || S == TEXT("set_90_off")) { Set.bAllow90 = S == TEXT("set_90_on"); ApplySettings(); SaveSettings(); }
+	else if (S == TEXT("set_adjust_on") || S == TEXT("set_adjust_off")) { Set.bAdjustLand = S == TEXT("set_adjust_on"); ApplySettings(); SaveSettings(); }     // land adjusts
 	else if (S.StartsWith(TEXT("set_scale_"))) { Set.UiScalePct = FCString::Atoi(*S.RightChop(10)); ApplySettings(); SaveSettings(); }
 	else { UE_LOG(LogWb, Warning, TEXT("LogWb: no action %s"), *S); }
 }

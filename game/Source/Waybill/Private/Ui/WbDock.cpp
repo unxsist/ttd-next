@@ -34,10 +34,12 @@ namespace
 	{
 		switch (K)
 		{
-		case wbg::VehicleKind::TankEngine: case wbg::VehicleKind::TenderEngine: return TEXT("steam");
+		// a train is listed head first, left to right, so the engine looks left, away from its wagons ("steam_l" is the
+		// mirrored master, made when the icons load)
+		case wbg::VehicleKind::TankEngine: case wbg::VehicleKind::TenderEngine: return TEXT("steam_l");
 		case wbg::VehicleKind::Coach: return TEXT("coach");
-		case wbg::VehicleKind::CoveredVan: return TEXT("van");
-		default: return TEXT("wagon");
+		case wbg::VehicleKind::CoveredVan: return TEXT("wagon");     // the boxed goods wagon ("van" is a road van)
+		default: return TEXT("wagon_s");                             // the open wagon
 		}
 	}
 

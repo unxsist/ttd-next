@@ -557,7 +557,7 @@ void AWbWorld::BuildChunk(int32 Cx, int32 Cy)
 	// day nature-look: gravel bars (how much they lift the bank's foot), the deeper colour in the middle, rocks in a rapid
 	const double BarLift = Tune.F(TEXT("river.bar_lift"), 0.35f), DeepMid = Tune.F(TEXT("river.deep"), 0.45f);
 	const int32 RapidRocks = int32(Tune.F(TEXT("river.rapid_rocks"), 6.0f));
-	const double RockScale = Tune.F(TEXT("river.rock_scale"), 1.3f), RockSink = Tune.F(TEXT("river.rock_sink_cm"), 12.0f);
+	const double RvRockScale = Tune.F(TEXT("river.rock_scale"), 1.3f), RockSink = Tune.F(TEXT("river.rock_sink_cm"), 12.0f);
 	const bool bArtRoad = RoadMat != nullptr;
 
 	FSec Road[2], Bank, Water, Foam, Earth;
@@ -868,7 +868,7 @@ void AWbWorld::BuildChunk(int32 Cx, int32 Cy)
 						FVector2D Dir;
 						const double D = RiverWarp(S.Dist(FVector2D(U, V), Dir), X + U, Y + V);
 						if (D > BankHalf * 0.75) { continue; }
-						const double Sc = RockScale * (0.7 + 0.7 * Rand01(R >> 12));
+						const double Sc = RvRockScale * (0.7 + 0.7 * Rand01(R >> 12));
 						Inst.FindOrAdd(Boulders[(R >> 18) % 3]).Add(FTransform(FRotator(0, Rand01(R >> 9) * 360.0, 0),
 							FVector((X + U) * Ts, -(Y + V) * Ts, SurfaceZ(U, V) - RockSink * Sc), FVector(Sc)));
 						++Placed;

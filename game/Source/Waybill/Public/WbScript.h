@@ -39,6 +39,7 @@
 //              plan | standin on|off | pulse ID          (GOOD: logs, timber or its index; OP: = >= <= > <)
 //       until stock GOOD_INDEX N SEC | until load TRAIN N SEC | until unload TRAIN 0 SEC | until waiting STATION N SEC
 //             until node N 0 SEC | until camplogs N_TH COUNT SEC
+//   bail                   (2a) stop here when a check has failed (no long waits after a broken setup)
 //   quit
 #pragma once
 

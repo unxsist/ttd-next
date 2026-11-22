@@ -8,13 +8,14 @@
 # node selected and opened, signals placed by Suggest.
 #   tools/game/run.sh chain tools/game/scripts/smoke_chain.txt --res 3440x1440 [--packaged]
 world camps 1
-seed 7
+seed 1
 play
 speed 0
 expect sandbox off
 expect camps_min 6
 chain plan
 expect plan
+bail
 # at the start: Signalling selected, signals and long bridges locked, the basics free
 expect node 0 selected
 expect locked tool_signal
@@ -95,6 +96,7 @@ expect exec_ok
 cmd order 1 station 1
 cmd order 1 station 2
 expect orders 1 2
+bail
 open train 1
 action order_full_load_0
 expect fullload 1 0 1
@@ -106,6 +108,7 @@ until load 1 20 120
 jshot n2_chain_loading
 until load 1 60 120
 expect load 1 logs >= 60
+bail
 expect news arrival
 waitsec 2
 chain cam plan:mid -35 14

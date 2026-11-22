@@ -111,6 +111,7 @@ private:
 	TSet<FString> Dismissed;
 	TMap<FString, double> CardBorn;
 	TSet<uint32> HintsSeen;
+	TMap<uint32, bool> Waiting;     // trains waiting at a signal last tick (their start gives a whistle)
 	double Clock = 0.0;
 	FRandomStream Rng{ 1902 };
 };

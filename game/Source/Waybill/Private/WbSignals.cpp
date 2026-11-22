@@ -1,5 +1,7 @@
 #include "WbSignals.h"
 #include "WbAssets.h"
+#include "WbAudio.h"
+#include "WbTrains.h"
 #include "WbCamera.h"
 #include "WbCommon.h"
 #include "WbGame.h"
@@ -49,11 +51,7 @@ namespace
 	/** A small hash for the wreck's tumble (drawing only). */
 	float Hash01(uint32 A, uint32 B) { uint32 H = A * 2654435761u ^ (B + 0x9E3779B9u) * 2246822519u; H ^= H >> 15; H *= 2246822519u; H ^= H >> 13; return float(H & 0xFFFF) / 65535.0f; }
 
-	/** The sound of an event (sound-2's functions hook in here; the notes of step 1c-sound). */
-	void SignalSound(const TCHAR* Event, const FVector& At)
-	{
-		UE_LOG(LogWb, Verbose, TEXT("LogWb: signal sound %s at %s"), Event, *At.ToString());
-	}
+
 }
 
 AWbSignals::AWbSignals()
@@ -353,7 +351,7 @@ void AWbSignals::Refresh(bool bAnimateNew)
 		if (H->bGreen != S.green)
 		{
 			H->bGreen = S.green;
-			if (!bFirst) { SignalSound(TEXT("arm"), H->Post.GetLocation()); }
+			if (!bFirst) { UWbAudio::OnSignalArm(H->Post.TransformPosition(Spindle), S.green); }     // sound-2 (the notes of step 1c-sound)
 		}
 	}
 	for (auto It = Heads.CreateIterator(); It; ++It) { if (!Live.Contains(It.Key())) { It.RemoveCurrent(); } }
@@ -459,7 +457,7 @@ void AWbSignals::DrawWrecks(float Dt)
 			Nw.At = Wb::ToUE(W.x + 0.5, W.y + 0.5, C.point(W.x, W.y));
 			Nw.Born = Clock;
 			News.Insert(Nw, 0);
-			SignalSound(TEXT("crash"), Nw.At);
+			UWbAudio::OnCrash(Nw.At);
 			UE_LOG(LogWb, Display, TEXT("LogWb: crash %u at %d,%d: %s"), W.id, W.x, W.y, *Nw.Text);
 		}
 		// the vehicles where they lie, knocked a little off the rails (drawing only); they sink and fade at the end
@@ -556,7 +554,7 @@ void AWbSignals::UpdateCards()
 		const FString Key = FString::Printf(TEXT("hint_%u"), H.id);
 		Live.Add(Key);
 		if (H.kind == 4) { continue; }     // a crash: its news card says it already
-		if (!HintsSeen.Contains(H.id)) { HintsSeen.Add(H.id); SignalSound(TEXT("hint"), Wb::ToUE(H.x + 0.5, H.y + 0.5, Core.point(H.x, H.y))); }
+		if (!HintsSeen.Contains(H.id)) { HintsSeen.Add(H.id); UWbAudio::OnHint(); }
 		if (Dismissed.Contains(Key)) { continue; }
 		FWbCard C;
 		C.Key = Key; C.Icon = TEXT("hint");
@@ -578,6 +576,19 @@ void AWbSignals::TickSignals(float Dt)
 	if (C.revision() != SeenRevision || C.tick() != SeenTick)
 	{
 		Refresh(!bFirst && C.revision() != SeenRevision);
+		// a train that waited at a signal and moves again gives a short whistle (sound-2)
+		for (const wbg::TrainInfo& T : C.train_infos())
+		{
+			if (!T.has_engine) { continue; }
+			const bool bWait = !C.wait_text(T.id).empty();
+			bool& Was = Waiting.FindOrAdd(T.id);
+			if (Was && !bWait && !bFirst)
+			{
+				FVector At;
+				if (Game->GetTrains() && Game->GetTrains()->EnginePos(T.id, At)) { UWbAudio::OnTrainStart(T.id, At); }
+			}
+			Was = bWait;
+		}
 		SeenRevision = C.revision();
 		SeenTick = C.tick();
 		bFirst = false;

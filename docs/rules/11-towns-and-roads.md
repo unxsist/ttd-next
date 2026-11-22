@@ -34,19 +34,20 @@ no opinion of the player. They are in the save and the state hash.
    lay the same shape in one go:
    - The **main street** runs through the centre along the axis with more buildable land, as far as the town's reach
      each way (hamlet 3, village 5, town 8 tiles), stopping early at anything a road cannot take.
-   - **Side streets** leave the main street at right angles every 3 or 4 tiles (both sides where the land allows), as
-     long as 2 to 5 tiles (longer near the centre). In a town, a **back street** runs parallel to the main street, 3 to 4
+   - **Side streets** leave the main street at right angles every 3 or 4 tiles (a crossroads at the centre of a
+     village or town; on each side with a chance of 85 in 100, 45 in a hamlet), 2 to 6 tiles long (longer near the
+     centre). In a town, a **back street** runs parallel to the main street, 3 to 4
      tiles out on each side, joining the side streets' ends: the blocks between hold the houses.
    - A road tile is only added where the tile can take it (see "What a town is"); a junction or bend needs flat land.
    - **Lanes:** one or two of the street ends (a village or town; a hamlet sometimes) go on as a lane out into the
      country, 4 to 9 tiles, and stop. A lane is drawn plainer than a street. A farmhouse may stand at its end.
-4. **Houses.** Every free flat tile beside a road (by an edge, not a lane's first tiles) is a plot. Plots are taken
-   nearest the centre first, with a little noise, until the town's house count is reached; towards the edge a plot is
+4. **Houses.** Every free flat tile beside a road (by an edge) is a plot; plots along a lane come last. Plots are
+   taken nearest the centre first, with a little noise, until the town's house count is reached; towards the edge a plot is
    skipped now and then, so the town is dense in the middle and loose at the edge. A house faces the road it is next to
    (the main street before a side street, the nearer road to the centre when it has two).
    - **Kinds by zone** (the zone is how far out it is, against the town's reach): in the centre terraced houses and
      shops (one inn in a village or town); further out terraced houses and cottages; at the edge cottages and
-     farmhouses.
+     farmhouses. A hamlet has cottages and farmhouses only; along a lane stand cottages and farmhouses.
    - **Landmarks** (TTD's church, town hall and square): a village gets a church near its centre; a town gets a church,
      a town hall facing the main street at the centre, and a market square beside the town hall. At most one of each.
 5. **Tidying.** A street end with no house facing it is taken up again, end by end, and its land given back as it

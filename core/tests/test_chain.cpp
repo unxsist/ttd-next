@@ -501,34 +501,44 @@ TEST(chain_research_select_count_open) {
   CHECK_EQ(selected_node(sim), kNodeSignalling);
   CHECK(sim.test(SelectNode{kNodeBrickStone}).reason == Reason::NodeLater);
   CHECK(sim.test(SelectNode{99}).reason == Reason::NoSuchNode);
-  // select node 3: Made counts only while selected
+  // selecting only picks the goal card's node
   CHECK(sim.exec(SelectNode{kNodeBridgesTunnels}).ok);
   CHECK(node(sim, kNodeSignalling).state == NodeState::Waiting);
   CHECK(node(sim, kNodeBridgesTunnels).state == NodeState::Selected);
-  const uint32_t t = c.log_train(4, true);
+  // Made deeds count everything made since the game began, for every node at once
+  const uint32_t t = c.log_train(3, true);
   CHECK(run_until(sim, 12000, [&] { return stock(sim, Good::Timber) >= 30; }));
-  const int64_t counted3 = node(sim, kNodeBridgesTunnels).deeds[0].progress;
-  CHECK(counted3 >= 30);
-  CHECK_EQ(node(sim, kNodeSignalling).deeds[0].progress, 0);
-  // switch to node 1: node 3 keeps its count, node 1 counts from now
+  const int64_t made = stock(sim, Good::Timber);
+  CHECK_EQ(node(sim, kNodeSignalling).deeds[0].progress, made);
+  CHECK_EQ(node(sim, kNodeStrongerEngine).deeds[0].progress, made);
+  CHECK_EQ(node(sim, kNodeBridgesTunnels).deeds[0].progress, made);
+  // switching changes no count; with nothing selected counting goes on
   CHECK(sim.exec(SelectNode{kNodeSignalling}).ok);
-  CHECK(run_until(sim, 90000, [&] { return node(sim, kNodeSignalling).deeds[0].progress >= kDeedSignallingTimber; }));
-  CHECK_EQ(node(sim, kNodeBridgesTunnels).deeds[0].progress, counted3);
-  // node 1 needs two trains owned: it waits
-  CHECK(node(sim, kNodeSignalling).state == NodeState::Selected);
+  CHECK_EQ(node(sim, kNodeSignalling).deeds[0].progress, made);
+  CHECK(sim.exec(SelectNode{0}).ok);
+  CHECK_EQ(selected_node(sim), 0u);
+  for (int i = 0; i < 3000; ++i) sim.step();
+  CHECK(node(sim, kNodeSignalling).deeds[0].progress > made);
+  // spending does not take timber off the count: it is what was made
+  set_stock(sim, Good::Timber, 0);
+  CHECK(node(sim, kNodeSignalling).deeds[0].progress > made);
+  // Signalling with its timber still waits for two trains (not selected; nothing is)
+  raw(sim).made[size_t(Good::Timber)] = kDeedSignallingTimber;
+  for (int i = 0; i < 30; ++i) sim.step();
+  CHECK(node(sim, kNodeSignalling).state == NodeState::Waiting);
   CHECK(sim.test(BuildSignal{{15, 10}, Piece::WE, SignalKind::Path, SignalFacing::Forward}).reason == Reason::Locked);
-  // a second train bought opens it, even standing stopped in its depot (an engine alone is no train yet); the next
-  // waiting node in tree order is selected
-  CHECK(run_until(sim, 30000, [&] { return stock(sim, Good::Timber) >= kCostTankEngine; }));
+  // a second train bought opens it, even standing stopped in its depot (an engine alone is no train yet), though it
+  // is not selected; the selection stays as it is
+  set_stock(sim, Good::Timber, 1000);
   const uint32_t t2 = sim.exec(BuyVehicle{c.depot, VehicleKind::TankEngine}).train;
   CHECK(t2 != 0);
   for (int i = 0; i < 40; ++i) sim.step();
-  CHECK(node(sim, kNodeSignalling).state == NodeState::Selected);
+  CHECK(node(sim, kNodeSignalling).state == NodeState::Waiting);
   CHECK(sim.exec(BuyVehicle{c.depot, VehicleKind::LogWagon}).train == t2);
   CHECK(sim.train(t2).depot != 0 && sim.train(t2).stopped);
   CHECK(run_until(sim, 200, [&] { return node(sim, kNodeSignalling).state == NodeState::Open; }));
   CHECK(node(sim, kNodeSignalling).opened_tick > 0);
-  CHECK_EQ(selected_node(sim), kNodeStrongerEngine);
+  CHECK_EQ(selected_node(sim), 0u);
   CHECK(sim.test(SelectNode{kNodeSignalling}).reason == Reason::NodeOpen);
   CHECK(locked_by(sim, Unlock::Signals) == 0);
   bool opened_event = false;
@@ -538,13 +548,15 @@ TEST(chain_research_select_count_open) {
   (void)t;
   // node 2 asks for two towns, the map has none: it asks for none
   CHECK_EQ(node(sim, kNodeStrongerEngine).deeds[1].target, 0);
-  // stations: node 3 needs three; the line has two
+  // node 3 selected: three stations and its timber open it, the selection moves on (node 2, opened in the same
+  // check before it, leaves nothing waiting)
   CHECK(sim.exec(SelectNode{kNodeBridgesTunnels}).ok);
   CHECK(!node(sim, kNodeBridgesTunnels).deeds[1].done);
   CHECK(sim.exec(BuildStation{{30, 30}, {30, 33}, Axis::Y}).ok);
   CHECK(node(sim, kNodeBridgesTunnels).deeds[1].done);
-  // deselect: nothing counts
-  CHECK(sim.exec(SelectNode{0}).ok);
+  raw(sim).made[size_t(Good::Timber)] = kDeedBridgesTimber;
+  CHECK(run_until(sim, 40, [&] { return node(sim, kNodeBridgesTunnels).state == NodeState::Open; }));
+  CHECK(node(sim, kNodeStrongerEngine).state == NodeState::Open);
   CHECK_EQ(selected_node(sim), 0u);
 }
 
@@ -858,4 +870,25 @@ TEST(chain_depot_hint_while_signals_are_locked) {
       CHECK(h.locked_by == 0);
       CHECK(hint_text(sim, h).find("Signals let it go") != std::string::npos);
     }
+}
+
+TEST(chain_older_block_loads_with_made_totals) {
+  // a save from earlier (CHN2: no made totals) loads; the totals come from the stock (logs are never spent) and
+  // from what the works have made (timber)
+  Chain c;
+  Sim& sim = c.sim;
+  c.log_train(3, true);
+  CHECK(run_until(sim, 12000, [&] { return stock(sim, Good::Timber) >= 30; }));
+  set_stock(sim, Good::Timber, stock(sim, Good::Timber) - 10);  // something was spent
+  std::vector<uint8_t> b = sim.save();
+  const std::string tag = "CHN3";
+  auto it = std::search(b.begin(), b.end(), tag.begin(), tag.end());
+  CHECK(it != b.end());
+  if (it == b.end()) return;
+  it[3] = '2';
+  b.resize(b.size() - (4 + 8 * size_t(kGoodCount)));  // the made totals at the block's end (the last block)
+  Sim old;
+  CHECK(old.load(b));
+  CHECK_EQ(node(old, kNodeSignalling).deeds[0].progress, node(sim, kNodeSignalling).deeds[0].progress);
+  CHECK_EQ(stock(old, Good::Logs), stock(sim, Good::Logs));
 }

@@ -201,7 +201,7 @@ struct WorksData {
 };
 struct NodeData {
   uint8_t state = 0;              // NodeState
-  std::vector<int64_t> counted;   // per deed: Made deeds' count so far
+  std::vector<int64_t> counted;   // per deed: unused (Made deeds read State::made); kept in the save layout
   uint64_t opened_tick = 0;
   friend bool operator==(const NodeData& a, const NodeData& b) {
     return a.state == b.state && a.counted == b.counted && a.opened_tick == b.opened_tick;
@@ -271,6 +271,8 @@ struct State {
   // exactly as before). A map without the camps option, and every older save, is a sandbox.
   bool sandbox = true;
   std::vector<int64_t> stock = std::vector<int64_t>(kGoodCount, 0);
+  // made since the game began, per good (a raw good: loaded onto trains); the research deeds count it (change)
+  std::vector<int64_t> made = std::vector<int64_t>(kGoodCount, 0);
   std::vector<WorksData> works;      // sorted by id
   uint32_t next_works = 1;
   std::map<uint32_t, std::vector<int32_t>> waiting;  // station id -> per good waiting (kGoodCount), then one more

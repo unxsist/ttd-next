@@ -274,7 +274,8 @@ void AWbLand::BuildChunk(int32 Cx, int32 Cy)
 	};
 	// A wall quad: top edge A-B, bottom edge D-C (D under A, C under B), facing Out (horizontal). Retaining walls go
 	// to the walls section (the art's stone); the map's edge to the land (the art's land shows its bank there).
-	auto Wall = [&](const FVector& A, const FVector& B, const FVector& C, const FVector& D, const FVector& Out, const FColor& Cw, bool bStone, double BankBatter = 0.0)
+	auto Wall = [&](const FVector& A, const FVector& B, const FVector& C, const FVector& D, const FVector& Out, const FColor& Cw, bool bStone, double BankBatter = 0.0,
+		FVector* FootA = nullptr, FVector* FootB = nullptr)
 	{
 		TArray<FVector>& P = bStone ? XPos : Pos; TArray<FVector>& Nn = bStone ? XNrm : Nrm; TArray<FVector2D>& U = bStone ? XUv : Uv;
 		TArray<FColor>& Cl = bStone ? XCol : Col; TArray<int32>& I = bStone ? XIdx : Idx;
@@ -285,6 +286,8 @@ void AWbLand::BuildChunk(int32 Cx, int32 Cy)
 		const double Batter = bStone ? FWbTune::Get().F(TEXT("wall.batter"), 0.35f) : BankBatter;
 		const FVector O = Out.GetSafeNormal();
 		const FVector Cb = C + O * Batter * FMath::Max(0.0, B.Z - C.Z), Db = D + O * Batter * FMath::Max(0.0, A.Z - D.Z);
+		if (FootA) { *FootA = Db; }
+		if (FootB) { *FootB = Cb; }
 		P.Append({ A, B, Cb, Db });
 		const FVector N = (O + FVector::UpVector * Batter).GetSafeNormal();
 		Nn.Append({ N, N, N, N });
@@ -367,6 +370,12 @@ void AWbLand::BuildChunk(int32 Cx, int32 Cy)
 				{ 2, 3, FIntPoint(X, Y + 1), 0, 1, FVector(0, -1, 0) },   // N
 			};
 			const FVector Cs[4] = { Sw, Se, Nw, Ne };
+			// land adjusts: where two battered walls meet at a raised corner their feet part and left a hole down to the
+			// sky below the land (the black kite at Barrek, 2026-11-22): the feet at each corner, for a cap
+			FVector Feet[4][2];
+			int32 NFeet[4] = { 0, 0, 0, 0 };
+			bool bCapStone = false;
+			const FColor TopCol[4] = { C0, C1, C2, C3 };
 			for (const FEdge& E : Edges)
 			{
 				const bool bOutside = E.N.X < 0 || E.N.Y < 0 || E.N.X >= W || E.N.Y >= H;
@@ -379,9 +388,34 @@ void AWbLand::BuildChunk(int32 Cx, int32 Cy)
 				// land adjusts: a foundation's side is a neat grassy bank in the land's material, lit like the land (it was a
 				// stone wall that read as a black wedge with a bare tan face); found.bank 0 brings the stone wall back
 				const bool bBank = !bOutside && ArtLand && FWbTune::Get().F(TEXT("found.bank"), 1.0f) > 0.5f;
-				const FColor TopCol[4] = { C0, C1, C2, C3 };
-				if (bBank) { Wall(A, B, C, D, E.Out, TopCol[E.A], false, FWbTune::Get().F(TEXT("found.bank_batter"), 0.9f)); }
-				else { Wall(A, B, C, D, E.Out, bOutside ? EdgeCol : WallCol, !bOutside || !ArtLand); }
+				FVector Fa, Fb;
+				if (bBank) { Wall(A, B, C, D, E.Out, TopCol[E.A], false, FWbTune::Get().F(TEXT("found.bank_batter"), 0.9f), &Fa, &Fb); }
+				else { Wall(A, B, C, D, E.Out, bOutside ? EdgeCol : WallCol, !bOutside || !ArtLand, 0.0, &Fa, &Fb); }
+				if (bOutside) { continue; }
+				bCapStone = !bBank;
+				if (A.Z > D.Z + 1.0 && NFeet[E.A] < 2) { Feet[E.A][NFeet[E.A]++] = Fa; }
+				if (B.Z > C.Z + 1.0 && NFeet[E.B] < 2) { Feet[E.B][NFeet[E.B]++] = Fb; }
+			}
+			// the caps: a triangle from the raised corner down to the two feet, sloping outward like the walls
+			for (int32 k = 0; k < 4; ++k)
+			{
+				if (NFeet[k] != 2) { continue; }
+				const FVector Top = Cs[k], F0 = Feet[k][0], F1 = Feet[k][1];
+				const FVector Xc = FVector::CrossProduct(F0 - Top, F1 - Top);
+				if (Xc.SizeSquared() < 1e-3) { continue; }   // plumb walls meet: no gap
+				FVector Hd = (F0 + F1) * 0.5 - Top;
+				Hd.Z = 0.0;
+				const FVector N = (Hd.GetSafeNormal() + FVector::UpVector * 0.6).GetSafeNormal();
+				TArray<FVector>& P = bCapStone ? XPos : Pos; TArray<FVector>& Nn = bCapStone ? XNrm : Nrm; TArray<FVector2D>& U = bCapStone ? XUv : Uv;
+				TArray<FColor>& Cl = bCapStone ? XCol : Col; TArray<int32>& I = bCapStone ? XIdx : Idx;
+				const FColor Cc = bCapStone ? WallCol : TopCol[k];
+				const int32 Base = P.Num();
+				P.Append({ Top, F0, F1 });
+				Nn.Append({ N, N, N });
+				U.Append({ FVector2D(0.5, 0), FVector2D(0, 1), FVector2D(1, 1) });
+				Cl.Append({ Cc, Cc, Cc });
+				if (FVector::DotProduct(Xc, N) < 0.0) { I.Append({ Base, Base + 1, Base + 2 }); }
+				else { I.Append({ Base, Base + 2, Base + 1 }); }
 			}
 			// Water over water and shore tiles.
 			if (T.water || T.shore)

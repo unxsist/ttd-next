@@ -1485,7 +1485,7 @@ def farm_b():
     w_ws = walls(g, wx0, wx1, wy0, wy1, 0, 3.6, "tw_brick", skip=("+x",))
     window(w_ws["-y"], 2.0, 0.9, 0.9, 1.0, head="arch")
     w_ws["-x"].rect(1.5, 0, 2.5, 2.0, 0, 0.04, "tw_door")
-    roof(g, wx0, wx1 + 0.6, wy0, wy1, 3.6, 48, axis="x", ends=("gable", "flush"), over=0.3, og=0.25, slot="tw_rooftile", ridge="tw_ridge",
+    roof(g, wx0, wx1 + 1.6, wy0, wy1, 3.6, 48, axis="x", ends=("gable", "flush"), over=0.3, og=0.25, slot="tw_rooftile", ridge="tw_ridge",
          gable_slot="tw_brick", rng=rng)
     # open cart shed on posts at the back, a pig sty, a hen house
     for xx in (-7.2, -4.6, -2.0):

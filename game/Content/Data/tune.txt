@@ -451,6 +451,7 @@ tree.near_built_scale = 0.6
 # first-view (night of 2026-11-22): the warm-up behind the loading screen (0 off), the title view's width in tiles,
 # the first view's ease in seconds
 warmup.on = 1
+warmup.budget_s = 8
 first.title_tiles = 28
 first.ease_s = 2.2
 

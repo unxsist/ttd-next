@@ -188,6 +188,9 @@ void AWbWarmup::Begin(uint64 NewSeed, bool bThenPlay)
 	StageFrames = 0;
 	StartedAt = StageAt = FPlatformTime::Seconds();
 	Progress = Shown = 0.0f;
+	// fix-2a: the whole loading screen in a time box. The first start (2026-11-22, on screen with vsync at 60 Hz)
+	// took 79.7 s: every one of the tour's 40 views ran to its 120-frame limit, as a capped frame never counted as quick.
+	Budget = FMath::Clamp(double(FWbTune::Get().F(TEXT("warmup.budget_s"), 8.0f)), 2.0, 60.0);
 	Fade = 1.0f;
 	EaseT = -1.0f;
 	bControl = false;
@@ -349,8 +352,10 @@ bool AWbWarmup::TickWarm(float Dt)
 		// Everything drawn at least a few frames, and the engine's precache queue empty.
 		const int32 Left = Pending();
 		Status(TEXT("Preparing the view"));
-		Progress = FMath::Max(Progress, 0.70f + 0.12f * FMath::Clamp(float(Now - StageAt) / 6.0f, 0.0f, 1.0f));
-		if ((StageFrames >= 6 && Left == 0) || Now - StageAt > 45.0)
+		// fix-2a: the engine's queue is given at most until 45 % of the time box is spent (the tour needs the rest)
+		const double SettleFor = FMath::Max(0.5, Budget * 0.45 - (StageAt - StartedAt));
+		Progress = FMath::Max(Progress, 0.70f + 0.12f * FMath::Clamp(float((Now - StageAt) / SettleFor), 0.0f, 1.0f));
+		if ((StageFrames >= 6 && Left == 0) || (StageFrames >= 3 && Now - StageAt > SettleFor))
 		{
 			UE_LOG(LogWb, Display, TEXT("LogWb: warm-up: %d meshes drawn, precache settled in %.1f s (%d left)"), ToSpawn.Num(), Now - StageAt, Left);
 			if (ToSpawn.Num()) { bWarmedOnce = true; }
@@ -359,11 +364,17 @@ bool AWbWarmup::TickWarm(float Dt)
 			TourViews.Reset();
 			const wbg::Core& C = Game->Core();
 			const double Mw = C.width(), Mh = C.height();
+			// fix-2a: the most important views first, as the time box may end the tour before its last view. First
+			// where the player starts (the first view and the title's), then the title's places over the demo railway
+			// as the director first shows them, then the towns, then close-to-whole-map looks, the quarters, and the
+			// demo places from other sides.
+			TourViews.Add(FVector4(Best.X, Best.Y, BestYawDeg, 40.0));
+			TourViews.Add(FVector4(Best.X, Best.Y, BestYawDeg + 25.0, 28.0));
 			TourViews.Add(FVector4(Best.X, Best.Y, BestYawDeg, 12.0));
+			TourViews.Add(FVector4(Best.X, Best.Y, BestYawDeg, 80.0));
+			if (Game->IsDemo()) { for (const FDemoPlace& P : DemoPlaces) { TourViews.Add(FVector4(P.X, P.Y, P.Yaw, P.Tiles * 1.06)); } }
 			TourViews.Add(FVector4(Best.X, Best.Y, BestYawDeg + 90.0, 24.0));
-			for (const wbg::Town& T : C.towns()) { if (TourViews.Num() < 9) { TourViews.Add(FVector4(T.cx + 0.5, T.cy + 0.5, -45.0, 20.0)); } }
-			// the map's quarters from halfway out, then the whole map from the four sides
-			for (int32 q = 0; q < 4; ++q) { TourViews.Add(FVector4(Mw * (q % 2 ? 0.72 : 0.28), Mh * (q / 2 ? 0.72 : 0.28), -45.0 + 90.0 * q, 64.0)); }
+			for (const wbg::Town& T : C.towns()) { if (TourViews.Num() < 20) { TourViews.Add(FVector4(T.cx + 0.5, T.cy + 0.5, -45.0, 20.0)); } }
 			// close, then out to the whole map, as a player zooms out (the first whole-map look after a close one cost
 			// 20-38 ms frames when only the whole map was toured)
 			for (int32 q = 0; q < 4; ++q)
@@ -371,21 +382,16 @@ bool AWbWarmup::TickWarm(float Dt)
 				TourViews.Add(FVector4(Best.X, Best.Y, -45.0 + 90.0 * q, 24.0));
 				TourViews.Add(FVector4(Mw * 0.5, Mh * 0.5, -45.0 + 90.0 * q, 128.0));
 			}
-			// title-demo: the title's places over the demo railway, the way the director sees them (orbits turn up to
-			// about 20 degrees; a follow looks any way), so their first sight is paid here
+			for (int32 q = 0; q < 4; ++q) { TourViews.Add(FVector4(Mw * (q % 2 ? 0.72 : 0.28), Mh * (q / 2 ? 0.72 : 0.28), -45.0 + 90.0 * q, 64.0)); }
+			// title-demo: the title's places from the sides a follow or an orbit may turn to
 			if (Game->IsDemo())
 			{
 				for (const FDemoPlace& P : DemoPlaces)
 				{
-					TourViews.Add(FVector4(P.X, P.Y, P.Yaw, P.Tiles * 1.06));
 					TourViews.Add(FVector4(P.X, P.Y, P.Yaw + 120.0, 22.0));
 					TourViews.Add(FVector4(P.X, P.Y, P.Yaw - 120.0, 22.0));
 				}
 			}
-			// where the player starts: the first view and the title's
-			TourViews.Add(FVector4(Best.X, Best.Y, BestYawDeg, 80.0));
-			TourViews.Add(FVector4(Best.X, Best.Y, BestYawDeg, 40.0));
-			TourViews.Add(FVector4(Best.X, Best.Y, BestYawDeg + 25.0, 28.0));
 			TourAt = 0;
 			Next(EStage::Tour);
 		}
@@ -396,9 +402,14 @@ bool AWbWarmup::TickWarm(float Dt)
 		Status(TEXT("Lighting the sky"));
 		// Each view stays until its frames are quick again: what a place costs the first time it is seen (measured:
 		// render-thread frames of 20-40 ms on the first look at the whole map, none on the second) is paid here.
-		// At least 8 frames, then 4 quick ones in a row, at most 90 frames a view.
-		if (StageFrames == 1) { TourAt = 0; ViewFrames = 0; QuickRun = 0; TourMinMs = 1000.0f; }
-		if (TourAt < TourViews.Num())
+		// fix-2a: "quick" is measured against the tour's typical frame (its 30th percentile), not its quickest: on a
+		// screen with vsync one short frame made the quickest a few ms, no 16.7 ms frame counted as quick, and every
+		// view ran to its limit. A view: at least 6 frames (16 for a wide one), then 3 quick ones in a row, at most 45.
+		// The tour ends early when the time box is spent; the views are ordered by importance.
+		if (StageFrames == 1) { TourAt = 0; ViewFrames = 0; QuickRun = 0; TourMinMs = 1000.0f; TourMs.Reset(); TourTimeouts = 0; }
+		const double TourEnd = Budget - 0.35;     // the final frames and the fade
+		const bool bOutOfTime = Now - StartedAt > TourEnd;
+		if (TourAt < TourViews.Num() && !bOutOfTime)
 		{
 			if (ViewFrames == 0)
 			{
@@ -407,17 +418,33 @@ bool AWbWarmup::TickWarm(float Dt)
 				QuickRun = 0;
 			}
 			++ViewFrames;
-			// quick: near the quickest frame of the tour so far (a capped or slower machine has its own pace)
 			const float Ms = Dt * 1000.0f;
 			TourMinMs = FMath::Min(TourMinMs, Ms);
-			QuickRun = ViewFrames > 2 && Ms < FMath::Max(13.0f, TourMinMs * 1.35f + 2.0f) ? QuickRun + 1 : 0;
-			const int32 MinFrames = TourViews[TourAt].W >= 60.0 ? 30 : 8;     // wide views longer: more comes into sight
-			if ((ViewFrames >= MinFrames && QuickRun >= 4) || ViewFrames >= 120) { ++TourAt; ViewFrames = 0; }
+			TourMs.Add(Ms);
+			float Typical = Ms;
+			if (TourMs.Num() >= 4)
+			{
+				const int32 From = FMath::Max(0, TourMs.Num() - 90);
+				TArray<float> Recent(TourMs.GetData() + From, TourMs.Num() - From);
+				Recent.Sort();
+				Typical = Recent[Recent.Num() * 3 / 10];
+			}
+			QuickRun = ViewFrames > 2 && Ms < FMath::Max(13.0f, Typical * 1.35f + 2.0f) ? QuickRun + 1 : 0;
+			const int32 MinFrames = TourViews[TourAt].W >= 60.0 ? 16 : 6;     // wide views longer: more comes into sight
+			const bool bLimit = ViewFrames >= 45;
+			if ((ViewFrames >= MinFrames && QuickRun >= 3) || bLimit) { TourTimeouts += (bLimit && QuickRun < 3) ? 1 : 0; ++TourAt; ViewFrames = 0; }
 		}
-		Progress = 0.82f + 0.15f * FMath::Clamp(float(TourAt) / FMath::Max(1, TourViews.Num()), 0.0f, 1.0f);
-		if (TourAt >= TourViews.Num() && (Pending() == 0 || Now - StageAt > 30.0))
+		// honest progress: the views done, or the time box spent, whichever is further
+		const float ByViews = float(TourAt) / FMath::Max(1, TourViews.Num());
+		const float ByTime = float(FMath::Clamp((Now - StageAt) / FMath::Max(0.3, TourEnd - (StageAt - StartedAt)), 0.0, 1.0));
+		Progress = FMath::Max(Progress, 0.82f + 0.15f * FMath::Clamp(FMath::Max(ByViews, ByTime), 0.0f, 1.0f));
+		if ((TourAt >= TourViews.Num() && Pending() == 0) || bOutOfTime)
 		{
-			UE_LOG(LogWb, Display, TEXT("LogWb: warm-up: %d views toured in %.1f s"), TourViews.Num(), Now - StageAt);
+			TArray<float> Sorted = TourMs;
+			Sorted.Sort();
+			UE_LOG(LogWb, Display, TEXT("LogWb: warm-up: %d of %d views toured in %.1f s (%d frames, typical %.1f ms, quickest %.1f ms, %d at their limit, %d PSOs pending)%s"),
+				FMath::Min(TourAt, TourViews.Num()), TourViews.Num(), Now - StageAt, TourMs.Num(), Sorted.Num() ? Sorted[Sorted.Num() * 3 / 10] : 0.0f, TourMinMs, TourTimeouts, Pending(),
+				bOutOfTime ? TEXT(", time box reached") : TEXT(""));
 			Next(EStage::Final);
 		}
 		break;

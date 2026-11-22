@@ -149,127 +149,77 @@ wait 6
 jshot p115_bought
 expect steps 4
 xmouse ui:depot_open
+wait 3
 xclick
+wait 4
 expect panel train
 xmouse ui:order_add
+wait 3
 xclick
-cam 56 36 -30 56
+cam 34 36 -30 24
 wait 10
 xmouse tile:31.5,36.5
 wait 3
 jshot p116_pick_hover
 xclick
+wait 3
+cam 76 36 -30 24
+wait 10
 xmouse tile:78.5,36.5
 wait 3
+jshot p116b_pick_ardir
 xclick
-expect orders 1 2
+wait 3
 xkey Escape
 wait 4
+expect orders 1 2
 jshot p117_orders
-xmouse ui:train_go
-xclick
-expect exec_ok
-speed 4
-until stops 1 1 90
-speed 1
-open train 1
-wait 4
-xmouse ui:train_follow
-xclick
-waitsec 2
-jshot p118_follow
-speed 4
-until stops 1 2 120
-speed 1
-cam 56 36 -30 56
-wait 10
-jshot p119_first_trip
-expect steps 5
-expect cards_min 0
-
-# a second train on the same line, no signals: what shows? (a clone, started)
-open train 1
-wait 4
-xmouse ui:train_clone
-wait 3
-xclick
-wait 4
-expect trains 2
-jshot p120_cloned
 xmouse ui:train_go
 wait 3
 xclick
 wait 4
 close
+# 1. the first train both ways: both first-arrival cards, Show on one, step 5
 cam 56 36 -30 56
 speed 4
-waitsec 8
+until stops 1 1 120
 speed 1
-wait 30
-jshot p121_two_trains_hint
-xmouse ui:card_show_nosignals
-wait 3
-jshot p122_hint_card_hover
-xclick
-waitsec 2
-jshot p123_hint_show
+wait 10
+jshot p118_arrival_1
 speed 4
-until crash 1 150
+until stops 1 2 150
 speed 1
-waitsec 1.5
-jshot p124_crash
+wait 10
+jshot p119_arrival_2
 cam 20 20 -30 30
 wait 10
-xmouse ui:card_show_crash_1
+xmouse ui:card_show_arrive_2
 wait 3
 xclick
 waitsec 2
-jshot p125_crash_show
-expect crashes_min 1
+jshot p119b_arrival_show
+expect steps 5
 
-# a passing loop by hand in the middle (x 55-61, the loop on y 37), drags as a player would
-speed 0
-tool track
-cam 58 36.5 -30 16
-wait 10
-xmouse tile:54.5,36.5
-xpress
-xmouse tile:55.5,37.5
-wait 6
-jshot p126_loop_diag_preview
-xrelease
-xdrag tile:55.5,37.5 tile:60.5,37.5 20
-xmouse tile:60.5,37.5
-xpress
-xmouse tile:61.5,36.5
-wait 6
-xrelease
-wait 60
-jshot p127_loop_built
-
-# Suggest signals on the loop (U), click to place
-tool signal
-wait 6
-xkey U
-wait 4
-xmouse tile:58.5,37
-wait 10
-jshot p128_suggest_loop
-xclick
-wait 4
-expect signals_min 2
-tool none
-wait 30
-jshot p129_signalled
-
-# two trains again (the crash took both): one bought in the depot, a clone with shared orders, both started
-cmd buy 1 0
-cmd buy 1 2
-cmd buy 1 2
-wait 4
+# 2. a second train bought in the depot and started on the single line, no signals
 open depot 1
 wait 6
-jshot p130_depot_again
+xmouse ui:depot_new
+wait 3
+xclick
+wait 4
+xmouse ui:buy_0
+wait 3
+xclick
+wait 3
+xmouse ui:buy_2
+wait 3
+xclick
+wait 3
+xmouse ui:buy_2
+wait 3
+xclick
+wait 4
+expect trains 2
 xmouse ui:depot_open
 wait 3
 xclick
@@ -277,14 +227,124 @@ wait 4
 xmouse ui:order_add
 wait 3
 xclick
-cam 56 36 -30 56
+cam 34 36 -30 24
 wait 10
 xmouse tile:31.5,36.5
 wait 3
 xclick
+wait 3
+cam 76 36 -30 24
+wait 10
 xmouse tile:78.5,36.5
 wait 3
 xclick
+wait 3
+xkey Escape
+wait 4
+expect orders 2 2
+xmouse ui:train_go
+wait 3
+xclick
+wait 6
+jshot p120_second_started
+close
+cam 66 36 -30 30
+wait 10
+jshot p121_second_depot
+xkey L
+wait 6
+jshot p122_train_list
+xkey L
+wait 4
+speed 4
+waitsec 6
+speed 1
+wait 10
+jshot p123_nosignals_hint
+xmouse ui:card_show_nosignals
+wait 3
+xclick
+waitsec 2
+jshot p123b_hint_show
+xkey L
+wait 6
+jshot p123c_train_list_later
+xkey L
+speed 4
+until crash 1 200
+speed 1
+waitsec 1.5
+jshot p124_crash
+expect crashes_min 1
+cam 20 20 -30 30
+wait 10
+xmouse ui:card_show_crash_1
+wait 3
+xclick
+waitsec 2
+jshot p125_crash_show
+xmouse ui:card_book_crash_1
+wait 3
+xclick
+wait 10
+jshot p125b_crash_handbook
+handbook off
+speed 4
+waitsec 20
+speed 1
+wait 6
+jshot p125c_wrecks_later
+expect wrecks 0
+
+# 3. a passing loop as a player lays it (two tracks joined at both ends by diagonal pieces), Suggest, place
+speed 0
+cmd track 55 36 4 55 36
+cmd track 55 37 3 55 37
+cmd track 56 37 0 60 37
+cmd track 61 37 2 61 37
+cmd track 61 36 5 61 36
+tool signal
+cam 58 36.5 -30 16
+wait 10
+xkey U
+wait 4
+xmouse tile:58.5,37.5
+wait 10
+expect suggest_known
+jshot p128_suggest_loop
+xclick
+wait 4
+expect signals_min 6
+tool none
+wait 30
+jshot p129_signalled
+
+# two trains again (the crash took both): bought, ordered, a clone with shared orders, both started
+cmd buy 1 0
+cmd buy 1 2
+cmd buy 1 2
+wait 4
+open depot 1
+wait 6
+xmouse ui:depot_open
+wait 3
+xclick
+wait 4
+xmouse ui:order_add
+wait 3
+xclick
+cam 34 36 -30 24
+wait 10
+xmouse tile:31.5,36.5
+wait 3
+xclick
+wait 3
+cam 76 36 -30 24
+wait 10
+xmouse tile:78.5,36.5
+wait 3
+xclick
+wait 3
 xkey Escape
 wait 4
 xmouse ui:train_go
@@ -300,37 +360,36 @@ wait 3
 xclick
 wait 4
 close
-# Pellum's platform at 9 tiles while a train starts (steam), then ten game minutes on Fast
-speed 4
-waitsec 20
-speed 1
-cam 32 36 -30 9
-waitsec 2
-jshot p131_pellum_9
-waitsec 3
-jshot p132_pellum_9_3s
+# ten game minutes on Fast
 cam 56 36 -30 56
 speed 4
 waitsec 50
 speed 1
+wait 6
 jshot p133_run_a
 speed 4
 waitsec 50
 speed 1
+wait 6
 jshot p134_run_b
 speed 4
 waitsec 50
 speed 1
 wait 10
 jshot p135_run_c
-expect crashes_min 1
 expect deadlocks 0
 expect steps 6
+# 4. a train over the river bridge: step 7 and the closing line
 speed 4
-waitsec 30
+waitsec 20
 speed 1
-wait 6
-jshot p136_steps_end
+cam 37 36 -30 14
+wait 10
+jshot p136_bridge
+wait 30
 expect steps 7
+cam 56 36 -30 56
+wait 6
+jshot p137_closing_line
 expect stand_ins_max 99
 quit

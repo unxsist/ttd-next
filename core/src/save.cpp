@@ -1,5 +1,6 @@
 // save() / load(): the game state as little-endian bytes. Format "WBS1", version 2 (1b: stations, depots, vehicles,
 // orders). No undo history. Version 1 (1a) saves are not read.
+#include <algorithm>
 #include <cstring>
 #include <string>
 
@@ -186,6 +187,39 @@ std::vector<uint8_t> save_state(const State& s) {
   w.u32(s.next_station);
   w.u32(s.next_depot);
   w.u32(s.depot_seq);
+  // world: only when an option is on (a map without options saves exactly as before)
+  if (s.opts.towns || s.opts.rivers) {
+    w.u8('W');
+    w.u8('L');
+    w.u8('D');
+    w.u8('1');
+    w.u8((s.opts.towns ? 1u : 0u) | (s.opts.rivers ? 2u : 0u));
+    uint32_t n = 0;
+    for (const TileData& d : s.tiles) n += d.world_empty() ? 0u : 1u;
+    w.u32(n);
+    for (uint32_t i = 0; i < uint32_t(s.tiles.size()); ++i) {
+      const TileData& d = s.tiles[i];
+      if (d.world_empty()) continue;
+      w.u32(i);
+      w.u8(d.river);
+      w.u8(d.rocks);
+      w.u8(d.road);
+      w.u8(d.house);
+      w.u8(d.house_info);
+      w.u8(d.variant);
+      w.u32(d.town);
+    }
+    w.u32(uint32_t(s.towns.size()));
+    for (const Town& tw : s.towns) {
+      w.u32(tw.id);
+      put_str(w, tw.name);
+      put_tile(w, tw.centre);
+      w.u8(uint8_t(tw.size));
+      w.u32(tw.houses);
+      put_tile(w, tw.lo);
+      put_tile(w, tw.hi);
+    }
+  }
   return std::move(w.b);
 }
 
@@ -325,6 +359,44 @@ bool load_state(State& s, const uint8_t* data, size_t size) {
   n.next_station = r.u32();
   n.next_depot = r.u32();
   n.depot_seq = r.u32();
+  if (r.bad) return false;
+  if (r.at != r.n) {  // world
+    if (r.u8() != 'W' || r.u8() != 'L' || r.u8() != 'D' || r.u8() != '1') return false;
+    const uint32_t o = r.u8();
+    n.opts.towns = (o & 1) != 0;
+    n.opts.rivers = (o & 2) != 0;
+    if (!(o & 3) || (o & ~3u)) return false;
+    const uint32_t cnt = r.u32();
+    if (r.bad || cnt > w * h) return false;
+    for (uint32_t k = 0; k < cnt && !r.bad; ++k) {
+      const uint32_t i = r.u32();
+      if (i >= w * h) return false;
+      TileData& d = n.tiles[i];
+      d.river = uint8_t(r.u8());
+      d.rocks = uint8_t(r.u8());
+      d.road = uint8_t(r.u8());
+      d.house = uint8_t(r.u8());
+      d.house_info = uint8_t(r.u8());
+      d.variant = uint8_t(r.u8());
+      const uint32_t town = r.u32();
+      if (town > 0xffff || d.rocks > 3 || d.house > kHouseKindCount || (d.road & 0xe0)) return false;
+      d.town = uint16_t(town);
+    }
+    const uint32_t ntw = r.u32();
+    if (r.bad || ntw > w * h) return false;
+    for (uint32_t k = 0; k < ntw && !r.bad; ++k) {
+      Town tw;
+      tw.id = r.u32();
+      tw.name = get_str(r);
+      tw.centre = get_tile(r);
+      tw.size = TownSize(std::min<uint32_t>(r.u8(), 2));
+      tw.houses = r.u32();
+      tw.lo = get_tile(r);
+      tw.hi = get_tile(r);
+      if (!n.in_map(tw.centre) || !n.in_map(tw.lo) || !n.in_map(tw.hi)) return false;
+      n.towns.push_back(std::move(tw));
+    }
+  }
   if (r.bad || r.at != r.n) return false;
   s = std::move(n);
   return true;

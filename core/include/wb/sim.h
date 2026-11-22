@@ -22,6 +22,54 @@ constexpr int kMaxOrders = 64;
 constexpr int kStationNameMax = 32;  // bytes of UTF-8
 constexpr int kMaxBridgeLength = 64;  // head to head, in tiles
 constexpr int kMaxTunnelLength = 40;  // mouth to mouth, in tiles
+constexpr int kTownNameReach = 16;    // world: a station this close to a town centre is named after the town
+
+// world (night of 2026-11-22): the map maker's options, chosen at new game and kept in the save. With both off a seed
+// gives exactly the map (and state hash) it gave before; with them on, rivers, rocks and towns are laid over that same
+// land. The core's default is off; the game's new-game options default to on (game/Content/Data/tune.txt).
+struct MapOptions {
+  bool towns = false;   // towns with roads and houses
+  bool rivers = false;  // rivers, and rocks on high ground
+  friend bool operator==(const MapOptions& a, const MapOptions& b) { return a.towns == b.towns && a.rivers == b.rivers; }
+};
+
+// world: a river tile. The river runs in through `in_mask` (none at a spring; two or more where rivers join) and out
+// through `out`. A rapid is a plain slope falling towards `out`; otherwise the tile is flat. At its mouth the river
+// runs out into a lake or the sea (the tile across `out` is water) or off the map's edge.
+struct RiverInfo {
+  bool river = false;
+  Edge out = Edge::E;
+  uint8_t in_mask = 0;   // bit (1 << Edge) per edge a river comes in through
+  bool rapid = false;    // the tile slopes down towards `out`
+  bool spring = false;   // no river comes in: it starts here
+  bool mouth = false;    // it runs out into water or off the map here
+};
+// world: a road tile, or the road of a level crossing (TileInfo::kind Track with road.crossing).
+struct RoadInfo {
+  uint8_t sides = 0;      // bit (1 << Edge) per side the road runs to (0: no road)
+  bool crossing = false;  // a level crossing: one straight track piece (`rail`) across a straight road
+  Piece rail = Piece::WE;
+  uint32_t town = 0;      // the town it belongs to (0: none)
+  bool lane = false;      // a lane out into the country (drawn plainer than a town street)
+};
+// world: a house. It faces its road (`facing` is the edge it fronts on).
+struct HouseInfo {
+  bool house = false;
+  HouseKind kind = HouseKind::Cottage;
+  Edge facing = Edge::E;
+  uint32_t town = 0;
+  uint8_t variant = 0;    // stable 0..255 (from the map seed and the tile): picks a model and its colours
+  uint8_t zone = 0;       // 0 the centre .. 3 the edge of its town (denser and taller towards 0)
+};
+// world: a town. Towns do not grow or change (yet).
+struct Town {
+  uint32_t id = 0;
+  std::string name;
+  TileXY centre;
+  TownSize size = TownSize::Hamlet;
+  uint32_t houses = 0;    // house tiles (the square counts)
+  TileXY lo, hi;          // bounding box of its roads and houses (inclusive)
+};
 
 struct TileInfo {
   TileKind kind = TileKind::Land;
@@ -33,6 +81,12 @@ struct TileInfo {
   uint32_t structure = 0;   // bridge id (BridgeHead), tunnel id (TunnelMouth), station id (Station), depot id (Depot)
   uint32_t bridge_over[2] = {0, 0};  // id of a bridge passing over this tile along X and along Y (0: none)
   bool tunnel_under = false;          // a tunnel passes under this tile (not counting its mouths)
+  // world (night of 2026-11-22). `shore` is also true for land beside a river (shore_river says so).
+  bool shore_river = false;  // land with a river tile among its eight neighbours (banks, reeds)
+  RiverInfo river;           // kind River
+  uint8_t rocks = 0;         // 0..3: rocks lying on the tile (a decoration; building clears them for a fee)
+  RoadInfo road;             // kind Road, or a level crossing on a Track tile
+  HouseInfo house;           // kind House
 };
 
 // 1b: what a train is doing, as a key plus its arguments; the game makes the sentence (train_status_text gives the
@@ -116,8 +170,11 @@ class Sim {
   Sim(Sim&& other) noexcept;
   Sim& operator=(Sim&& other) noexcept;
 
-  // A new map from a seed (the map maker). w, h in kMinMapSide..kMaxMapSide.
+  // A new map from a seed (the map maker). w, h in kMinMapSide..kMaxMapSide. Without options: no rivers, rocks or
+  // towns (the map of steps 1a and 1b).
   void new_game(uint64_t seed, int w, int h);
+  // world: the same land, with rivers and rocks and/or towns laid over it.
+  void new_game(uint64_t seed, int w, int h, const MapOptions& options);
   // One tick.
   void step();
   uint64_t tick() const;
@@ -169,6 +226,16 @@ class Sim {
   TrainStatusInfo train_status(uint32_t train) const;
   std::string train_status_text(uint32_t train) const;  // the English sentence
   std::vector<uint32_t> trains_calling_at(uint32_t station) const;  // trains with an order for it, by id
+
+  // ---- world (night of 2026-11-22) ----
+  const MapOptions& map_options() const;
+  const std::vector<Town>& towns() const;        // by id
+  const Town* town(uint32_t id) const;
+  std::vector<TileXY> town_tiles(uint32_t id) const;  // its road and house tiles, row by row (y, then x)
+  uint32_t town_at(TileXY t) const;              // the town of a road or house tile, else 0
+  // The town a station built on `t` is named after: the nearest town centre within kTownNameReach tiles (the larger
+  // of the x and y distances; ties: the lower id), else 0.
+  uint32_t nearest_town(TileXY t) const;
 
   // Bumped on every change of tiles, points or structures. changed_since lists the tiles to redraw (the changed
   // tiles and their neighbours, since joints and shores depend on neighbours).

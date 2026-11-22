@@ -7,6 +7,11 @@ API changes since first publication (additions only, nothing renamed):
   `wb::VehicleKind` with the same first three values; the save format is version 2 (1a saves no longer load).
 - Since the 1b publication (5b6e0cfc): no change to any declaration. Bodies filled in; `TrainView::depot` is also set
   while a train is about to drive into a depot (open the doors early).
+- 2026-11-22 (night, world-core): everything under "World additions" below (rivers, rocks, towns, roads, houses,
+  level crossings, station names after towns). Additions only: new `TileKind` values, new `Reason` values at the end,
+  `Price::rocks` (now in `total()`), new `TileInfo` and `Outcome` fields, a `new_game` overload. The save format
+  stays version 2: a world block is appended only when a map option is on, so a map without options saves and hashes
+  exactly as before.
 
 The core (`core/`, C++20, namespace `wb`) owns every bit of game state. The game draws what it reads and sends
 commands. No engine code, no floats in game state, no wall clock, no unordered containers, its own random generator
@@ -204,3 +209,97 @@ Not undo steps (they never touch the undo or redo lists): `RenameStation{station
 `order id skip [to]`, `order id nonstop idx 0|1`, `set stoponlyordered 0|1`, `until id status_key maxticks`,
 `status`, `line`; checks `expect status id key`, `expect stops id N`, `expect orders id N`, `expect cur id N`,
 `expect depot id D`, `expect vehicles id N`, `expect stations N`.
+
+## World additions (night of 2026-11-22: rivers, rocks, towns)
+
+The rules: `docs/rules/10-rivers-and-rocks.md`, `11-towns-and-roads.md`. All of it is scenery: towns do not grow, there
+are no passengers, no road vehicles, nothing ticks. No per-tick cost.
+
+### Map options (`sim.h`)
+
+- `MapOptions { towns, rivers }` (`rivers` brings rocks too). `new_game(seed, w, h, options)`; the old
+  `new_game(seed, w, h)` is both off. `map_options()` reads them back; they are kept in the save.
+- **Seed stability.** Both off: every seed gives exactly the map and `state_hash()` it gave before (the fixed-seed
+  scripts keep passing). On: the same land and woods, with rivers (and the land shaped a little along them), rocks
+  and towns laid over in later passes that use their own generators.
+
+### Types
+
+- `TileKind::River`, `TileKind::Road`, `TileKind::House`. A level crossing is a `TileKind::Track` tile with
+  `TileInfo::road.crossing` set.
+- `HouseKind` { Cottage, Terrace, Shop, Inn, Farmhouse, Church, TownHall, Square }, `TownSize` { Hamlet, Village,
+  Town }.
+- `TileInfo` additions: `river` (`RiverInfo`: `river`, `out`, `in_mask`, `rapid`, `spring`, `mouth`), `rocks` (0..3),
+  `road` (`RoadInfo`: `sides` mask, `crossing`, `rail`, `town`, `lane`), `house` (`HouseInfo`: `house`, `kind`,
+  `facing`, `town`, `variant`, `zone`), `shore_river` (land beside a river; `shore` is then true too).
+- `Town` { id, name, centre, size, houses, lo, hi }.
+- `Price::rocks`; `Outcome::rocks_cleared` (tiles), `crossings_added` / `crossings_removed` (track pieces that make or
+  unmake a level crossing; they are in `pieces_added` / `pieces_removed` as well).
+- New reasons (keys): `river_here` ("A river runs here."), `house_here` ("A house stands here."), `road_in_way`
+  ("A road is in the way."), `towns_not_clearable` ("Towns cannot be cleared yet."), `crossing_shape` ("Track can
+  cross a road only straight across a straight road, on flat land.").
+
+### Reading (`sim.h`)
+
+- `towns()` (by id), `town(id)`, `town_tiles(id)` (its road and house tiles), `town_at(tile)` (the town of a road or
+  house tile), `nearest_town(tile)` (the town a station there is named after, 0 if none within `kTownNameReach`).
+- Rivers, rocks, roads and houses are read per tile with `tile(t)`.
+
+### Present (`present.h`)
+
+- `river_view(sim, tile)`: `ground[4]` and `surface[4]` (corners SW, SE, NW, NE; the surface is
+  `kRiverSurfaceDrop` below the land), `out`, `in_mask`, `links` (edges the water continues through), `rapid`,
+  `spring`, `mouth`, `flow_yaw_deg`.
+- `road_view(sim, tile)`: `links`, `dead_ends` (linked sides whose neighbour does not link back), `ground[4]`,
+  `z_mid`, `crossing` with `rail` and `crossing_yaw_deg`, `town` (a town street) or a lane, `town_id`, `variant`.
+- `house_view(sim, tile)`: `kind`, `facing` and `yaw_deg` (the model's +X front turned to face its road), `x, y, z`
+  (the tile's centre on the ground), `town`, `variant`, `zone`.
+- `rock_view(sim, tile)`: `count`, place, `yaw_deg`, `scale`, `variant` (which of `sc_rock_a..d`).
+- `town_view(sim, id)` / `town_views(sim)`: name, size, centre, bounding box, houses, and the label's place
+  `label_x/y/z` (over the centre at the highest corner of the centre tile).
+
+### Rules in short
+
+- Rivers: track, stations, depots, bridge heads and tunnel mouths cannot go on a river tile, and its corners cannot be
+  raised or lowered (`river_here`). A bridge spans a river like any water. Rivers cannot be removed.
+- Rocks: building on a rock tile clears the rocks for `kPriceRocks` (60) a tile, shown in `Price::rocks` and
+  `rocks_cleared`. Raising and lowering leave them.
+- Houses: nothing can be built on them (`house_here`), the land under them cannot be raised or lowered, and bridges
+  cannot pass over them.
+- Roads: nothing but a level crossing can be built on them (`road_in_way`); their land cannot be raised or lowered.
+  A bridge may pass over a road (as in TTD; see `11-towns-and-roads.md`). A bridge head cannot stand on one.
+- Level crossing: a straight track piece across a straight road (road W-E with track S-N or the other way) on a flat
+  tile, the tile holding nothing else. Otherwise `crossing_shape` (a bend, the wrong direction, a slope, a junction
+  of roads) or `road_in_way` (a second piece on a crossing). Removing the track leaves the road.
+- Removing: a remove drag over a road or house with no track says `towns_not_clearable`.
+
+## For the game (world)
+
+- **New game.** Read `world.towns` and `world.rivers` from tune.txt and call
+  `new_game(seed, w, h, MapOptions{towns, rivers})`. The scripted player's `world towns 0|1` / `world rivers 0|1` set
+  the options for the next `seed`.
+- **Rivers.** For each tile with `tile(t).kind == TileKind::River` draw `river_view`: the water surface through the
+  four `surface` corners (a rapid's surface slopes with the land: white water), joined to its neighbours through
+  `links`; banks on the other edges. At a `mouth` the link edge opens into the lake or sea (whose surface is level 0).
+  `flow_yaw_deg` is the flow direction for the water material. Land tiles with `shore_river` are banks: give them the
+  shore cover (reeds) as lake shores get it (`shore` is also true there).
+- **Rocks.** `tile(t).rocks > 0`: place `sc_rock_<a+variant>` at `rock_view`'s place, turned and scaled as it says.
+  Rocks and trees never share a tile.
+- **Roads.** `kind == Road`, or `kind == Track` with `road.crossing`: draw `road_view` as a strip from the tile's
+  middle to each linked edge's middle on the land, rounded at `dead_ends` (the lanes into the country end that way),
+  `MI_RoadTown` when `town`, else `MI_Road`. A crossing: `rd_crossing` at the tile centre turned to
+  `crossing_yaw_deg`, and the track from `track_parts` as on any tile. Street furniture by `variant`.
+- **Houses.** `kind == House`: `house_view` gives kind, variant, the place and the yaw. Keep trees and plants off
+  house and road tiles (the core never puts trees on them).
+- **Town names.** `town_views(sim)`: one label per town at `label_x/y/z`, the name as is in both languages. Towns
+  never change, so build the labels once per new game or load (`changed_since` gives `all` then).
+- **Previews.** The track tool's `test` refuses a house or a river with the reason on the first refused piece
+  (`pieces_refused`, as before); a straight piece across a straight road is allowed and listed in `crossings_added`
+  (draw the crossing part in the ghost); `price.rocks` joins the price. Stations, depots, bridges and tunnels mark
+  the problem tile in `tiles_refused` with `house_here`, `road_in_way` or `river_here`. Terraform names the refused
+  points in `points_refused`.
+- **Station names.** A new station within `kTownNameReach` tiles of a town centre is named after it
+  (`stations_added[0].name` in the preview, as before): "Kellen", then "Kellen North", "Kellen Halt" and so on.
+- **Places for the scripted player.** The headless script line `worldsites` lists, on the current map, a bridge over
+  a river, a straight road tile to cross (with its piece), a house tile and a river tile to refuse on, and a station
+  place by a town. `core/tests/scripts/seed1-world.txt` is the world scenario on seed 1 with both options on.

@@ -62,17 +62,15 @@ tool signal
 sigkind 4
 xmouse tile:50.5,29.3
 wait 4
-animstep 0.05
 xclick
 expect exec_ok
 jshot r20_puff_0
-wait 1
+waitsec 0.08
 jshot r21_puff_1
-wait 1
+waitsec 0.12
 jshot r22_puff_2
-wait 2
+waitsec 0.2
 jshot r23_puff_3
-animstep 0
 # F8 with the signal tool in hand: a note is saved, the game goes on
 xkey F8
 waitsec 1

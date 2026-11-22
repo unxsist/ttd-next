@@ -1,8 +1,8 @@
 # Land adjusts (docs/rules/13-land-adjusts.md, the notes of step land-adjusts section 4), played through the game's own
 # input on seed 1 with the world on, at the places and from the cameras of the F8 notes of 2026-11-22
 # (the working notes): the diagonal by Merrstad is built on shaped land, the bridge by the river is built
-# from both ends, the straight line east of Kellholm lies on its land, the corner by Barrek's road keeps a
-# foundation (the road holds the land) drawn as a bank; a station on a slope is levelled. The core's replay of the saves:
+# from both ends, the straight line east of Kellholm lies on its land, the corner by Barrek's road ends on
+# land; a station on a slope is levelled. The core's replay of the saves:
 # core/tests/scripts/replay-2026-11-22.txt.
 #   tools/game/run.sh adjust tools/game/scripts/smoke_adjust.txt --res 3440x1440 [--packaged]
 world towns 1
@@ -92,18 +92,22 @@ cam 105.82 80.65 450.0 39.5
 wait 20
 jshot adj09_kellholm_wide_after
 
-# 4.: the corner by Barrek's road. The road holds the corner
-# (land never moves under a road), so this one keeps its foundation: drawn as a grassy bank
+# 4.: the corner by Barrek's road ends on land (round 2: a cut
+# is tried when the raise is held, and a road moves with the land where its own rule allows)
 cam 78.75 85.59 585.0 17.8
 wait 20
 xmouse tile:79.15,86.15
 wait 3
+expect preview_ok
+expect preview_land
+jshot adj10_barrek_preview
 xclick
 wait 2
 expect exec_ok
-expect foundation 79 86 1
+expect land_moved
+expect foundation 79 86 0
 wait 180
-jshot adj10_barrek_bank
+jshot adj10_barrek_after
 
 # 5. a station of two tracks on the slope south of Merrstad's hill: levelled to one height, no foundations
 tool station

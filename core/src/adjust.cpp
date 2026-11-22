@@ -58,6 +58,15 @@ void add_change(Outcome& o, TileXY t) {
 }
 bool listed(const std::vector<TileXY>& v, TileXY t) { return std::find(v.begin(), v.end(), t) != v.end(); }
 
+// Is a road with these sides allowed on a tile with these corners (SW, SE, NW, NE)? Flat always; a straight road also on
+// a plain slope rising along it (docs/rules/11-towns-and-roads.md).
+bool road_ok(uint8_t sides, const int c[4]) {
+  if (c[0] == c[1] && c[1] == c[2] && c[2] == c[3]) return true;
+  if (sides == ((1u << uint8_t(Edge::W)) | (1u << uint8_t(Edge::E)))) return c[0] == c[2] && c[1] == c[3];
+  if (sides == ((1u << uint8_t(Edge::S)) | (1u << uint8_t(Edge::N)))) return c[0] == c[1] && c[2] == c[3];
+  return false;
+}
+
 // The land as shaped so far inside one command.
 class Shaper {
  public:
@@ -90,21 +99,66 @@ class Shaper {
         queue.push_back(i);
       }
     }
-    for (size_t qi = 0; qi < queue.size(); ++qi) {
-      if (queue.size() > kShapeMaxPoints) return Reason::TooSteepToShape;
-      const PointXY q = s.pxy(queue[qi]);
-      const int hq = h(queue[qi]);
-      const PointXY nb[4] = {{q.x - 1, q.y}, {q.x + 1, q.y}, {q.x, q.y - 1}, {q.x, q.y + 1}};
-      for (const PointXY& r : nb) {
-        if (r.x < 0 || r.y < 0 || r.x > s.w || r.y > s.h) continue;
-        const uint32_t ri = s.pi(r);
-        const int hr = h(ri);
-        const int want = std::clamp(hr, hq - 1, hq + 1);
-        if (want == hr) continue;
-        if (fixed.count(ri)) return Reason::TooSteepToShape;  // two targets pull one point apart
-        trial[ri] = int8_t(want);
-        queue.push_back(ri);
+    // the one-level rule, outward from the points in the queue
+    size_t qi = 0;
+    auto propagate = [&]() -> Reason {
+      for (; qi < queue.size(); ++qi) {
+        if (queue.size() > kShapeMaxPoints) return Reason::TooSteepToShape;
+        const PointXY q = s.pxy(queue[qi]);
+        const int hq = h(queue[qi]);
+        const PointXY nb[4] = {{q.x - 1, q.y}, {q.x + 1, q.y}, {q.x, q.y - 1}, {q.x, q.y + 1}};
+        for (const PointXY& r : nb) {
+          if (r.x < 0 || r.y < 0 || r.x > s.w || r.y > s.h) continue;
+          const uint32_t ri = s.pi(r);
+          const int hr = h(ri);
+          const int want = std::clamp(hr, hq - 1, hq + 1);
+          if (want == hr) continue;
+          if (fixed.count(ri)) return Reason::TooSteepToShape;  // two targets pull one point apart
+          trial[ri] = int8_t(want);
+          queue.push_back(ri);
+        }
       }
+      return Reason::None;
+    };
+    if (Reason r = propagate(); r != Reason::None) return r;
+    // roads (round 2): a road tile whose land moves keeps to its own rule (a straight road flat or on a plain slope
+    // along it, anything else flat) by bringing the rest of its land along; a few passes, then what is still wrong holds
+    for (int pass = 0; pass < 6; ++pass) {
+      bool more = false, stuck = false;
+      for (uint32_t ti : touched_tiles(trial)) {
+        const TileData& d = s.tiles[ti];
+        if (!(d.road & kRoadSides) || d.pieces) continue;  // a level crossing: its track holds it
+        const TileXY t = s.txy(ti);
+        int c[4];
+        for (int k = 0; k < 4; ++k) c[k] = h(s.pi(corner_point(t, Corner(k))));
+        if (road_ok(d.road & kRoadSides, c)) continue;
+        // the corners to bring level: the road's two end edges, or the whole tile
+        const uint8_t sides = d.road & kRoadSides;
+        std::vector<std::vector<Corner>> groups;
+        if (sides == ((1u << uint8_t(Edge::W)) | (1u << uint8_t(Edge::E)))) groups = {{Corner::SW, Corner::NW}, {Corner::SE, Corner::NE}};
+        else if (sides == ((1u << uint8_t(Edge::S)) | (1u << uint8_t(Edge::N)))) groups = {{Corner::SW, Corner::SE}, {Corner::NW, Corner::NE}};
+        else groups = {{Corner::SW, Corner::SE, Corner::NW, Corner::NE}};
+        for (const std::vector<Corner>& g : groups) {
+          int lvl = -1;  // the level the moved corners of this group came to
+          for (Corner k : g) {
+            const uint32_t pi = s.pi(corner_point(t, k));
+            if (h(pi) == s.heights[pi]) continue;
+            if (lvl >= 0 && lvl != h(pi)) stuck = true;
+            lvl = h(pi);
+          }
+          if (lvl < 0 || stuck) continue;
+          for (Corner k : g) {
+            const uint32_t pi = s.pi(corner_point(t, k));
+            if (h(pi) == lvl) continue;
+            if (fixed.count(pi)) { stuck = true; continue; }
+            trial[pi] = int8_t(lvl);
+            queue.push_back(pi);
+            more = true;
+          }
+        }
+      }
+      if (stuck || !more) break;
+      if (Reason r = propagate(); r != Reason::None) return r;
     }
     for (auto it = trial.begin(); it != trial.end();) {
       if (it->second == s.heights[it->first]) it = trial.erase(it);
@@ -143,7 +197,16 @@ class Shaper {
       if (d.structure == Structure::TunnelMouth) return at(t), Reason::TunnelInWay;
       if (d.structure == Structure::Station) return at(t), Reason::StationInWay;
       if (d.structure == Structure::Depot) return at(t), Reason::DepotInWay;
-      if (Reason wr = world_in_way(s, t); wr != Reason::None) return at(t), land_held_by_world(wr);
+      if (Reason wr = world_in_way(s, t); wr != Reason::None) {
+        // a road (round 2) holds only where the move breaks its own rule; rivers and houses hold always
+        bool road_moves = false;
+        if (wr == Reason::RoadInWay && !d.pieces) {
+          int c[4];
+          for (int k = 0; k < 4; ++k) c[k] = corner_h(t, Corner(k));
+          road_moves = road_ok(d.road & kRoadSides, c);
+        }
+        if (!road_moves) return at(t), land_held_by_world(wr);
+      }
       PieceMask pieces = d.pieces;
       if (auto pl = planned_.find(ti); pl != planned_.end()) pieces = PieceMask(pieces | pl->second);
       for (int pc = 0; pc < kPieceCount && pieces; ++pc) {
@@ -174,6 +237,24 @@ class Shaper {
     }
     if (earth) *earth = moved;
     return Reason::None;
+  }
+
+  // The tiles with a corner among the trial's changed points (sorted, once each).
+  std::vector<uint32_t> touched_tiles(const std::map<uint32_t, int8_t>& trial) const {
+    const State& s = s_;
+    std::vector<uint32_t> tiles;
+    for (const auto& [pi, nv] : trial) {
+      if (nv == s.heights[pi]) continue;
+      const PointXY q = s.pxy(pi);
+      for (int dy = -1; dy <= 0; ++dy)
+        for (int dx = -1; dx <= 0; ++dx) {
+          const TileXY t{q.x + dx, q.y + dy};
+          if (s.in_map(t)) tiles.push_back(s.ti(t));
+        }
+    }
+    std::sort(tiles.begin(), tiles.end());
+    tiles.erase(std::unique(tiles.begin(), tiles.end()), tiles.end());
+    return tiles;
   }
 
   // Track this command lays: its ends hold the land like track already there.
@@ -256,17 +337,46 @@ std::vector<Target> corner_piece_targets(TileXY t, Piece p, int level) {
   return v;
 }
 
-// Raise only: each edge's low corner up to that edge's height.
-std::vector<Target> raise_edges_targets(const State& s, TileXY t, Piece p) {
-  std::vector<Target> v;
-  for (Edge ed : {piece_from(p), piece_to(p)}) {
-    const int he = s.eh(t, ed);
-    for (int i = 0; i < 2; ++i) {
-      const Corner c = edge_corner(ed, i);
-      if (s.ch(t, c) < he) v.push_back({corner_point(t, c), he});
+
+
+// The ways the land can be shaped so a piece lies on it, raising first.
+// A straight piece: each edge whose two corners differ is either raised (its low corner up) or cut (its high corner
+// down); all raised, then one cut, then both cut. A corner piece: its three corners to one height, the higher edge's
+// (or, with both edges level, the edges' height) first, then the lower: the lower edge's, or the lowest of the three.
+std::vector<std::vector<Target>> piece_ways(const State& s, TileXY t, Piece p) {
+  std::vector<std::vector<Target>> ways;
+  if (is_straight(p)) {
+    struct EdgeWay {
+      bool uneven;
+      int lo, hi;
+      Edge e;
+    };
+    EdgeWay ew[2];
+    const Edge es[2] = {piece_from(p), piece_to(p)};
+    for (int k = 0; k < 2; ++k) {
+      const int a = s.ch(t, edge_corner(es[k], 0)), b = s.ch(t, edge_corner(es[k], 1));
+      ew[k] = {a != b, std::min(a, b), std::max(a, b), es[k]};
     }
+    // combinations in order: up-up, up-down, down-up, down-down (an even edge has only one way: as it is)
+    for (int combo = 0; combo < 4; ++combo) {
+      const bool down0 = (combo & 2) != 0, down1 = (combo & 1) != 0;
+      if ((down0 && !ew[0].uneven) || (down1 && !ew[1].uneven)) continue;
+      std::vector<Target> v;
+      if (ew[0].uneven) append(v, edge_targets(t, ew[0].e, down0 ? ew[0].lo : ew[0].hi));
+      if (ew[1].uneven) append(v, edge_targets(t, ew[1].e, down1 ? ew[1].lo : ew[1].hi));
+      ways.push_back(std::move(v));
+    }
+    // up-down before down-up only by order; both one cut
+    return ways;
   }
-  return v;
+  const int ha = s.eh(t, piece_from(p)), hb = s.eh(t, piece_to(p));
+  int low = std::min(ha, hb);
+  if (ha == hb) {
+    for (const Target& tg : corner_piece_targets(t, p, ha)) low = std::min(low, s.ph(tg.first));
+  }
+  ways.push_back(corner_piece_targets(t, p, std::max(ha, hb)));
+  if (low != std::max(ha, hb)) ways.push_back(corner_piece_targets(t, p, low));
+  return ways;
 }
 
 }  // namespace
@@ -284,34 +394,45 @@ Outcome adjust_build_track(const State& s, const BuildTrack& c, UndoEntry* e) {
     const Reason r = track_piece_check(s, pa.tile, pa.piece);
     if (r == Reason::NothingToBuild) continue;
     if (r != Reason::None && r != Reason::WrongSlope) break;  // the ordinary rule stops the drag here
-    if (r == Reason::WrongSlope) {
-      // a corner piece whose edges differ: all three of its corners to the higher edge, or to the lower
-      const int ha = s.eh(pa.tile, piece_from(pa.piece)), hb = s.eh(pa.tile, piece_to(pa.piece));
-      const int up = std::max(ha, hb), down = std::min(ha, hb);
+    if (r == Reason::None && piece_on_ground(s, pa.tile, pa.piece)) {
+      sh.hold_track(pa.tile, pa.piece);
+      continue;
+    }
+    // the ways the land can lie under this piece, raising first (docs/rules/13-land-adjusts.md, round 2: a cut is
+    // tried too): the one that moves the least earth wins, a tie goes to the earlier (more raising)
+    const std::vector<std::vector<Target>> ways = piece_ways(s, pa.tile, pa.piece);
+    int best = -1;
+    int64_t best_earth = 0;
+    std::vector<Reason> why(ways.size(), Reason::None);
+    std::vector<TileXY> where(ways.size(), pa.tile);
+    for (size_t i = 0; i < ways.size(); ++i) {
       const size_t m = sh.mark();
-      int64_t earth_up = 0, earth_down = 0;
-      TileXY w_up = pa.tile, w_down = pa.tile;
-      const Reason r_up = sh.shape(corner_piece_targets(pa.tile, pa.piece, up), &earth_up, &w_up);
+      int64_t earth = 0;
+      why[i] = sh.shape(ways[i], &earth, &where[i]);
       sh.rollback(m);
-      const Reason r_down = sh.shape(corner_piece_targets(pa.tile, pa.piece, down), &earth_down, &w_down);
-      sh.rollback(m);
-      if (r_up == Reason::None && (r_down != Reason::None || earth_up <= earth_down)) {
-        sh.shape(corner_piece_targets(pa.tile, pa.piece, up));
-      } else if (r_down == Reason::None) {
-        sh.shape(corner_piece_targets(pa.tile, pa.piece, down));
-      } else {
-        // both held: name the thing in the way (a cut held only by track says less than what held the raise)
-        if (r_up == Reason::TrackWouldMove && r_down == Reason::TrackWouldMove) held = Reason::WrongSlope;
-        else if (r_up == Reason::TrackWouldMove) held = r_down, held_at = w_down;
-        else held = r_up, held_at = w_up;
-        if (held == Reason::WrongSlope) held_at = pa.tile;
+      if (why[i] == Reason::None && (best < 0 || earth < best_earth)) best = int(i), best_earth = earth;
+    }
+    if (best >= 0) {
+      sh.shape(ways[size_t(best)]);
+      sh.hold_track(pa.tile, pa.piece);
+      continue;
+    }
+    // nothing works: name the thing in the way (being held only by track says less than what else held it)
+    Reason name = Reason::None;
+    TileXY name_at = pa.tile;
+    for (size_t i = 0; i < ways.size(); ++i)
+      if (why[i] != Reason::TrackWouldMove) {
+        name = why[i], name_at = where[i];
         break;
       }
-    } else if (!piece_on_ground(s, pa.tile, pa.piece)) {
-      // the low corner of each edge up to the edge; held: a foundation as before, and the plan says what held it
-      const Reason why = sh.shape(raise_edges_targets(s, pa.tile, pa.piece));
-      if (why != Reason::None && why != Reason::TrackWouldMove && found_why == Reason::None) found_why = why;
+    if (r == Reason::WrongSlope) {
+      // a corner piece whose edges differ cannot lie on a foundation: refused
+      held = name == Reason::None ? Reason::WrongSlope : name;
+      held_at = name == Reason::None ? pa.tile : name_at;
+      break;
     }
+    // a foundation as before; the plan says what held the land (track too: the hint says it in its own words)
+    if (found_why == Reason::None) found_why = name == Reason::None ? Reason::TrackWouldMove : name;
     sh.hold_track(pa.tile, pa.piece);
   }
   Outcome o = plain_build_track(s, c, e);
@@ -403,49 +524,79 @@ Outcome adjust_build_bridge(const State& s, const BuildBridge& c, UndoEntry* e) 
 
 Outcome adjust_build_tunnel(const State& s, const BuildTunnel& c, UndoEntry* e) {
   const Outcome plain = plain_build_tunnel(s, c, nullptr);
-  if (plain.ok || plain.reason != Reason::TunnelNotIncline || !s.in_inner(c.tile)) return e ? plain_build_tunnel(s, c, e) : plain;
+  if (plain.ok || (plain.reason != Reason::TunnelNotIncline && plain.reason != Reason::TunnelUnevenExit) || !s.in_inner(c.tile))
+    return e ? plain_build_tunnel(s, c, e) : plain;
   const TileXY t = c.tile;
   Shaper sh(s);
-  struct Pick {
+  // the entrance: shaped into a plain incline (each direction and level with at most two corner moves), or as it is
+  struct Way {
     Edge into;
     int level;
-    int64_t earth;
-    int len;
+    std::vector<Target> v;
   };
-  bool have = false;
-  Pick best{};
-  int lo = 99, hi = 0;
-  for (int k = 0; k < 4; ++k) {
-    lo = std::min(lo, s.ch(t, Corner(k)));
-    hi = std::max(hi, s.ch(t, Corner(k)));
+  std::vector<Way> entrances;
+  if (plain.reason == Reason::TunnelUnevenExit) {
+    const TileShape sh0 = shape_of(s, t);
+    Edge into = Edge::W;
+    if (sh0.raised == ((1 << 1) | (1 << 3))) into = Edge::E;
+    else if (sh0.raised == ((1 << 0) | (1 << 1))) into = Edge::S;
+    else if (sh0.raised == ((1 << 2) | (1 << 3))) into = Edge::N;
+    entrances.push_back({into, sh0.base, {}});
+  } else {
+    int lo = 99, hi = 0;
+    for (int k = 0; k < 4; ++k) {
+      lo = std::min(lo, s.ch(t, Corner(k)));
+      hi = std::max(hi, s.ch(t, Corner(k)));
+    }
+    for (Edge into : {Edge::W, Edge::E, Edge::S, Edge::N})
+      for (int level = std::max(1, lo - 1); level <= hi; ++level) {
+        std::vector<Target> v = edge_targets(t, opposite(into), level);
+        append(v, edge_targets(t, into, level + 1));
+        int corners = 0;
+        for (const Target& tg : v) corners += s.ph(tg.first) != tg.second ? 1 : 0;
+        if (corners <= 2) entrances.push_back({into, level, v});
+      }
   }
-  for (Edge into : {Edge::W, Edge::E, Edge::S, Edge::N}) {
-    for (int level = std::max(1, lo - 1); level <= hi; ++level) {
-      std::vector<Target> v = edge_targets(t, opposite(into), level);
-      append(v, edge_targets(t, into, level + 1));
-      int corners = 0;
-      for (const Target& tg : v) corners += s.ph(tg.first) != tg.second ? 1 : 0;
-      if (corners > 2) continue;
-      const size_t m = sh.mark();
-      int64_t earth = 0;
-      if (sh.shape(v, &earth) == Reason::None) {
-        const Outcome o = plain_build_tunnel(s, c, nullptr);
-        if (o.ok && !o.tunnels_added.empty()) {
-          const Tunnel& tu = o.tunnels_added.front();
-          const int len = tu.axis == Axis::X ? tu.b.x - tu.a.x : tu.b.y - tu.a.y;
-          if (!have || earth < best.earth || (earth == best.earth && len < best.len)) best = {into, level, earth, len}, have = true;
+  // the far mouth (round 2): where the tunnel comes out on uneven land, shaped into the mirrored incline the same way
+  auto exit_targets = [&](const Outcome& o, const Way& w, std::vector<Target>& v) {
+    if (o.ok || o.reason != Reason::TunnelUnevenExit || o.tiles_refused.empty()) return false;
+    const TileXY x = o.tiles_refused.front();
+    v = edge_targets(x, w.into, w.level);
+    append(v, edge_targets(x, opposite(w.into), w.level + 1));
+    int corners = 0;
+    for (const Target& tg : v) corners += s.ph(tg.first) != tg.second ? 1 : 0;
+    return corners <= 2;
+  };
+  int best = -1;
+  int64_t best_earth = 0;
+  int best_len = 0;
+  std::vector<Target> best_exit;
+  for (size_t i = 0; i < entrances.size(); ++i) {
+    const Way& w = entrances[i];
+    const size_t m = sh.mark();
+    int64_t earth = 0, earth2 = 0;
+    std::vector<Target> ex;
+    if (sh.shape(w.v, &earth) == Reason::None) {
+      Outcome o = plain_build_tunnel(s, c, nullptr);
+      if (exit_targets(o, w, ex) && sh.shape(ex, &earth2) == Reason::None) o = plain_build_tunnel(s, c, nullptr);
+      else if (!o.ok) ex.clear();
+      if (o.ok && !o.tunnels_added.empty()) {
+        const Tunnel& tu = o.tunnels_added.front();
+        const int len = tu.axis == Axis::X ? tu.b.x - tu.a.x : tu.b.y - tu.a.y;
+        const int64_t total = earth + earth2;
+        if (best < 0 || total < best_earth || (total == best_earth && len < best_len)) {
+          best = int(i), best_earth = total, best_len = len, best_exit = ex;
         }
       }
-      sh.rollback(m);
     }
+    sh.rollback(m);
   }
-  if (!have) {
+  if (best < 0) {
     sh.rollback(0);
     return e ? plain_build_tunnel(s, c, e) : plain;
   }
-  std::vector<Target> v = edge_targets(t, opposite(best.into), best.level);
-  append(v, edge_targets(t, best.into, best.level + 1));
-  sh.shape(v);
+  sh.shape(entrances[size_t(best)].v);
+  if (!best_exit.empty()) sh.shape(best_exit);
   Outcome o = plain_build_tunnel(s, c, e);
   if (o.ok) sh.finish(o, e);
   return o;

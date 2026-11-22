@@ -162,6 +162,7 @@ TEST(tunnel_refusals) {
   CHECK(sim.exec(BuildTunnel{{5, 20}}).reason == Reason::TunnelNotIncline);
   // uneven exit: make the far side a three-corner shape
   Sim s2 = ridge();
+  no_adjust(s2);  // land adjusts would shape the far mouth (test_adjust.cpp)
   set_point(s2, 19, 21, 3);
   CHECK(one_level_rule(s2));
   const Outcome uneven = s2.exec(BuildTunnel{{10, 20}});

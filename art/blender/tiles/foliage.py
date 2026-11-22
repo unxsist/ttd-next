@@ -352,6 +352,268 @@ def broadleaf(kind, var, seed, scale_override=None):
     return m, H
 
 
+# ------------------------------------------------------------------ flora-3: crowns of a few big masses
+
+def spray(m, base, nrm, axis, length, nleaves, slot, col, rng, phase, lobe_c, bend=0.6, spread=1.25, droop=0.0, bright_tip=0.08, width=(0.2, 0.26)):
+    """flora-3: a spray of pointed leaves fanned out from one point (a twig's end): each leaf a folded diamond of two
+    triangles (the fold catches light on one half and shade on the other, so leaves read one by one up close). nrm: the
+    surface's outward facing, axis: where the spray points (along the surface and a little out). Normals are bent
+    towards the lobe's centre-out direction so a mass is lit as one soft volume."""
+    n = unit(nrm)
+    a0 = unit(axis - n * float(np.dot(axis, n)))
+    side0 = np.cross(n, a0)
+    base = np.asarray(base, float)
+    for k in range(nleaves):
+        u = (k / max(nleaves - 1, 1)) - 0.5 if nleaves > 1 else 0.0
+        ang = u * spread + rng.uniform(-0.15, 0.15)
+        d = unit(a0 * math.cos(ang) + side0 * math.sin(ang) + n * rng.uniform(0.05, 0.3) + np.array([0, 0, -droop]))
+        s = unit(np.cross(n, d))
+        L = length * rng.uniform(0.5, 0.68) * (1.0 - 0.25 * abs(u))
+        p0 = base + d * length * 0.08
+        tip = p0 + d * L
+        mid = p0 + d * L * 0.42
+        w = L * rng.uniform(*width)
+        fold = n * L * 0.09
+        left, right = mid + s * w - fold, mid - s * w - fold
+        q = [unit((1 - bend) * n + bend * unit(p - lobe_c)) for p in (p0, left, tip, right)]
+        c = np.asarray(col, float) * rng.uniform(0.93, 1.07) * (1.0 + bright_tip * (abs(u) * 2))
+        # wound so the face points along nrm (a two-sided material flips the normal on a face seen from behind)
+        m.add([p0, tip, left], slot, c, (phase, 1.0), [q[0], q[2], q[1]])
+        m.add([p0, right, tip], slot, c * 0.94, (phase, 1.0), [q[0], q[3], q[2]])
+
+
+# Per kind: how the crown is laid out in masses. ring/top: masses round the edge and over the middle; mr: a mass's radius
+# (x the crown's x radius); lobes: sub-lobes per mass; spray: spray length (m at scale 1); per_m2: sprays a square metre
+# of lobe surface; under: share of the underside kept (an open underside shows the limbs and reads dark).
+MASSES = {
+    "oak": dict(ring=(5, 5, 4), top=(3, 2, 2), ring_r=0.64, ring_z=(-0.3, 0.05), top_z=(0.3, 0.55), mr=0.41, lobes=3, spray=0.85, leaves=6,
+                per_m2=4.0, under=0.5, core=0.75, limb_r=0.5, core_r=0.66, depth=(0.66, 1.04), dens=(1.0, 0.86, 1.0)),
+    # the lime: a tall rounded dome of many masses in two tiers, denser and calmer than the oak
+    "lime": dict(ring=(6, 6, 5), top=(4, 3, 3), ring_r=0.62, ring_z=(-0.5, -0.05), top_z=(0.15, 0.55), mr=0.5, lobes=3, spray=0.85, leaves=6,
+                 per_m2=5.6, under=0.5, core=0.75, limb_r=0.45, core_r=0.62, depth=(0.64, 1.04)),
+    # the birch: airy, small masses hanging off thin limbs up a white leader, every spray drooping
+    "birch": dict(ring=(6, 5, 4), top=(3, 3, 2), ring_r=0.62, ring_z=(-0.55, 0.25), top_z=(0.35, 0.75), mr=0.5, lobes=3, spray=0.62, leaves=5,
+                  per_m2=6.5, under=0.8, core=0.72, limb_r=0.3, core_r=0.5, depth=(0.55, 1.06), droop=0.5),
+    # the poplar: a flame, masses stacked up a column and tapering to a point, its sprays pointing up
+    # hawthorn and fruit: small round crowns in blossom (white, pink): bunches of flowers in place of some sprays
+    "hawthorn": dict(ring=(5, 4, 4), top=(2, 2, 1), ring_r=0.6, ring_z=(-0.35, 0.05), top_z=(0.25, 0.5), mr=0.44, lobes=3, spray=0.5, leaves=5,
+                     per_m2=6.0, under=0.5, core=0.45, limb_r=0.5, core_r=0.5, depth=(0.62, 1.04)),
+    "fruit": dict(ring=(5, 5, 4), top=(2, 2, 1), ring_r=0.64, ring_z=(-0.3, 0.05), top_z=(0.25, 0.5), mr=0.42, lobes=3, spray=0.52, leaves=5,
+                  per_m2=6.0, under=0.5, core=0.45, limb_r=0.5, core_r=0.5, depth=(0.62, 1.04)),
+    "poplar": dict(column=(9, 8, 7), mr=1.15, lobes=3, spray=0.7, leaves=5, per_m2=7.0, under=0.6, core=0.72, limb_r=0.35, core_r=0.55,
+                   depth=(0.6, 1.05), up=0.7, ring=(0, 0, 0), top=(0, 0, 0)),
+}
+
+
+def massed(kind, var, seed):
+    """flora-3: a broadleaf crown of a few large masses with gaps between them and the main limbs showing through; each
+    mass a few lobes, each lobe a dark core under a coat of leaf sprays (dense and calm on top, open and drooping
+    underneath, the leaves breaking the silhouette)."""
+    p, q = KINDS[kind], MASSES[kind]
+    vi = "abc".index(var)
+    rng = np.random.default_rng(seed)
+    S = VARIANTS[var] * rng.uniform(0.95, 1.05)
+    H = p["H"] * S
+    m = Mesh()
+    cr = np.array(p["cr"]) * H
+    cc = np.array([0, 0, p["cc"] * H])
+    tr = p["tr"] * H * (1.25 if kind in ("oak", "hawthorn", "fruit") else 1.0)
+    top = trunk(m, H, tr, p["th"] * H, p["bark"], rng, marks=kind == "birch")
+    if p.get("leader"):
+        # the birch's white leader runs up through its airy crown
+        limb(m, top, np.array([top[0] * 1.1, top[1] * 1.1, p["leader"] * H]), tr * 0.62, tr * 0.25, p["bark"], (1, 1, 1), sides=6)
+    # the masses
+    masses = []
+    nr, nt = q["ring"][vi], q["top"][vi]
+    a0 = rng.uniform(0, 2 * math.pi)
+    for k in range(nr):
+        a = a0 + 2 * math.pi * (k + rng.uniform(-0.18, 0.18)) / nr
+        rad = q["ring_r"] * rng.uniform(0.9, 1.08)
+        c = cc + np.array([math.cos(a) * cr[0] * rad, math.sin(a) * cr[1] * rad, rng.uniform(*q["ring_z"]) * cr[2]])
+        masses.append((c, q["mr"] * cr[0] * rng.uniform(0.88, 1.1)))
+    if q.get("column"):
+        nc = q["column"][vi]
+        for k in range(nc):
+            f = k / (nc - 1)
+            a = a0 + k * 2.4
+            off = rng.uniform(0.05, 0.3) * (1.0 - 0.6 * f)
+            c = cc + np.array([math.cos(a) * cr[0] * off, math.sin(a) * cr[1] * off, (-0.82 + 1.6 * f) * cr[2]])
+            prof = 0.7 + f / 0.3 * 0.3 if f < 0.3 else 1.0 - (f - 0.3) / 0.7 * 0.72        # a flame: widest a third up
+            masses.append((c, q["mr"] * cr[0] * prof * rng.uniform(0.9, 1.1)))
+    for k in range(nt):
+        a = a0 + math.pi / max(nr, 1) + 2 * math.pi * k / max(nt, 1) + rng.uniform(-0.4, 0.4)
+        rad = rng.uniform(0.0, 0.28) if nt > 1 else rng.uniform(0.0, 0.12)
+        c = cc + np.array([math.cos(a) * cr[0] * rad, math.sin(a) * cr[1] * rad, rng.uniform(*q["top_z"]) * cr[2]])
+        masses.append((c, q["mr"] * cr[0] * rng.uniform(0.95, 1.12)))
+    # lobes: a mass is a few overlapping balls (a cumulus, not a sphere)
+    lobes = []          # (centre, radius, mass index)
+    for i, (c, R) in enumerate(masses):
+        lobes.append((c, R * 0.78, i))
+        outw = unit(np.array([c[0], c[1], 0.0]) + np.array([0, 0, 0.6 * R]))
+        for _ in range(q["lobes"] - 1):
+            d = unit(outw * 0.6 + rng.normal(size=3) * 0.7 + np.array([0, 0, 0.25]))
+            lobes.append((c + d * R * rng.uniform(0.45, 0.6), R * rng.uniform(0.52, 0.66), i))
+    # the limbs: the trunk forks into heavy limbs that run up and out to every mass (they show in the gaps and under
+    # the crown), each ending in two or three twigs into its lobes
+    fork = np.array([top[0], top[1], p["th"] * H])
+    for i, (c, R) in enumerate(masses):
+        out = np.array([c[0], c[1], 0.0])
+        knee = fork + out * 0.45 + np.array([0, 0, (c[2] - fork[2]) * 0.45])
+        r0 = tr * q["limb_r"] * (1.15 if c[2] < cc[2] + 0.2 * cr[2] else 0.85)
+        limb(m, fork - np.array([0, 0, 0.3]), knee, r0, r0 * 0.68, p["bark"], (1, 1, 1), sides=6)
+        end = c - unit(c - knee) * R * 0.3
+        limb(m, knee, end, r0 * 0.68, r0 * 0.36, p["bark"], (1, 1, 1), sides=5)
+        for lc, lr, li in lobes:
+            if li == i and np.linalg.norm(lc - c) > 1e-6:
+                limb(m, end, lc - unit(lc - end) * lr * 0.35, r0 * 0.3, r0 * 0.12, p["bark"], (1, 1, 1), sides=4)
+    z0, z1 = cc[2] - cr[2], cc[2] + cr[2] * 1.2
+
+    def shade(pt, dl):
+        t = np.clip((pt[2] - z0) / (z1 - z0), 0, 1)
+        out = np.clip(np.linalg.norm((pt - cc)[:2] / cr[:2]), 0, 1.3)
+        # lit tops (they reach the vertex colour's ceiling, as flora-2's did), deep shade underneath and inside
+        return (0.40 + 0.78 * t ** 1.2) * (0.60 + 0.52 * np.clip(dl[2], -0.7, 1.0)) * (0.84 + 0.26 * out)
+
+    def inside(pt, skip):
+        for j, (lc, lr, _) in enumerate(lobes):
+            if j != skip and np.linalg.norm(pt - lc) < lr * 0.86:
+                return True
+        return False
+    leaf_len = q["spray"] * (0.8 + 0.25 * S)
+    lift = q.get("lift", 1.16)        # the open crowns show more of their shaded inside: lifted to today's mean brightness
+    mass_b = rng.uniform(0.84, 1.12, len(masses))      # each mass a little lighter or darker: the masses separate
+    for j, (lc, lr, mi) in enumerate(lobes):
+        # the core: what one sees between the sprays (the shade inside the crown); not too dark, since far away Nanite
+        # thins the sprays and the cores carry the crown's tone
+        sv, sf = SPHERES[1]
+        lump = 1.0 + 0.15 * np.sin(sv[:, 0] * 3.1 + rng.uniform(0, 6)) * np.sin(sv[:, 1] * 2.7 + rng.uniform(0, 6))
+        cv = lc + sv * (lr * q["core_r"]) * lump[:, None] * np.array([1.0, 1.0, 0.85])
+        cols = [tuple(np.ones(3) * shade(cv[fc].mean(0), unit(cv[fc].mean(0) - lc)) * q["core"] * lift) for fc in sf]
+        m.tri_mesh(cv, sf, p["slot"], cols, (rng.uniform(0, 1), 0.15), [unit(v - lc) for v in cv])
+        # the sprays
+        lump_b = mass_b[mi] * rng.uniform(0.95, 1.05)
+        count = int(4 * math.pi * lr * lr * q["per_m2"] * q.get("dens", (1.0, 1.0, 1.0))[vi])
+        for _ in range(count):
+            d = unit(rng.normal(size=3))
+            if d[2] < -0.15 and rng.uniform() > q["under"]:
+                continue
+            pt = lc + d * lr * rng.uniform(*q["depth"]) * np.array([1.0, 1.0, 0.9])
+            if inside(pt, j):
+                continue        # hidden inside the next lobe: not drawn at all
+            facing = unit(d + rng.normal(size=3) * 0.25 + np.array([0, 0, 0.2]))
+            tang = unit(np.cross(d, unit(rng.normal(size=3))))
+            axis = unit(tang + d * rng.uniform(0.35, 0.8) + np.array([0, 0, q.get("up", 0.0)]))
+            droop = 0.55 if d[2] < -0.1 else (0.25 if d[2] < 0.3 else 0.0)
+            droop = max(droop, q.get("droop", 0.0) * (0.6 + 0.4 * rng.uniform()))
+            col = np.ones(3) * shade(pt, d) * lump_b * lift
+            hue = rng.uniform(-1, 1)
+            col = col * np.array([1.0 + 0.06 * hue, 1.0, 1.0 - 0.08 * hue])
+            if p.get("blossom", 0.0) > 0 and d[2] > -0.3 and rng.uniform() < p["blossom"]:
+                bc = np.array(p.get("blossom_col", (1.0, 1.0, 1.0))) * min(1.0, 0.72 + 0.3 * shade(pt, d))
+                for _ in range(3):
+                    leaf_cluster(m, pt + rng.normal(size=3) * leaf_len * 0.22 + d * 0.06, unit(facing + rng.normal(size=3) * 0.3), leaf_len * rng.uniform(0.2, 0.28),
+                                 "fo2_blossom", bc, rng, rng.uniform(0, 1), shape="blossom", centre=lc)
+                continue
+            spray(m, pt, facing, axis, leaf_len * rng.uniform(0.85, 1.15), q["leaves"], p["slot"], col, rng, rng.uniform(0, 1), lc, droop=droop)
+    return m, H
+
+
+# today's reach and height per tree (flora-2's measured meshes): a new crown is fitted to them so the game's placing
+# (WbCover.cpp CrownM, the scale beside track) stays exactly as it was
+FIT = {"oak": ((6.92, 10.53), (5.30, 8.14), (4.53, 6.65)), "lime": ((5.12, 11.74), (4.72, 10.37), (3.55, 8.14)),
+       "birch": ((3.10, 10.96), (2.59, 8.93), (1.91, 7.03)), "poplar": ((2.80, 14.27), (2.69, 11.24), (2.22, 9.38)),
+       "hawthorn": ((3.19, 5.45), (2.46, 4.37), (1.97, 3.45)), "fruit": ((3.61, 6.20), (2.93, 5.40), (2.37, 3.98)), "spruce": ((3.84, 12.03), (2.95, 9.66), (2.32, 7.58)),
+       "pine": ((3.62, 13.14), (3.14, 10.84), (2.40, 8.62))}
+# the kinds whose new crowns are in; the others keep flora-2's builder (spruce3 and pine3 were made and tried in the game
+# but read merely different, not better; hawthorn and fruit came out smaller and lumpier than flora-2's)
+FLORA3 = ("oak", "lime", "birch", "poplar")
+
+
+def fitted(build, kind, var, seed):
+    m, H = build(kind, var, seed)
+    v = np.array(m.v)
+    R0, H0 = FIT[kind]["abc".index(var)]
+    sxy = R0 / max(np.sqrt((v[:, :2] ** 2).sum(1)).max(), 1e-6)
+    sz = H0 / max(v[:, 2].max(), 1e-6)
+    print(f"flora3 fit {kind}_{var}: xy x{sxy:.3f} z x{sz:.3f}")
+    m.v = [(x * sxy, y * sxy, z * sz) for x, y, z in m.v]
+    return m, H
+
+
+def spruce3(var, seed):
+    """flora-3: the spruce in real whorls: a narrow dark core, tiers of branches with clear gaps between them, each
+    branch a row of flat needle sprays that droop along it and turn up at the tip; tier tops lit, undersides dark."""
+    rng = np.random.default_rng(seed)
+    S = VARIANTS[var] * rng.uniform(0.95, 1.05)
+    m = Mesh()
+    H = 12.0 * S
+    trunk(m, H, 0.025 * H, 0.95 * H, "fo2_bark", rng, lean=0.01)
+    slot = "fo2_needle"
+    sides, z_base, r_base = 8, 0.11 * H, 0.27 * H
+    tip = (0, 0, H * 0.985)
+    ring = [(math.cos(2 * math.pi * k / sides) * r_base * 0.45, math.sin(2 * math.pi * k / sides) * r_base * 0.45, z_base + 0.4) for k in range(sides)]
+    for k in range(sides):
+        a, b = ring[k], ring[(k + 1) % sides]
+        nn = [unit((a[0], a[1], r_base * 0.3)), unit((b[0], b[1], r_base * 0.3)), (0, 0, 1)]
+        m.add([a, b, tip], slot, (0.16, 0.18, 0.17), (0.0, 0.05), nn)
+    tiers = int(9 + 3 * S)
+    for t in range(tiers):
+        f = t / (tiers - 1)
+        z = z_base + (H * 0.93 - z_base) * f ** 0.85
+        reach = r_base * (1.0 - f) ** 0.95 + 0.35 * S
+        nb = max(5, int(11 * (1.0 - f * 0.5)))
+        for k in range(nb):
+            a = 2 * math.pi * (k + rng.uniform(-0.25, 0.25)) / nb + t * 0.7
+            d = np.array([math.cos(a), math.sin(a), 0.0])
+            side = np.cross([0, 0, 1.0], d)
+            L = reach * rng.uniform(0.82, 1.05)
+            nsp = max(3, int(L / 0.42) + 1)
+            for sidx in range(nsp):
+                u = (sidx + 0.6) / nsp
+                # the branch dips along its length and its tip turns back up
+                p = np.array([0, 0, z]) + d * L * u + np.array([0, 0, -0.42 * L * u * u + 0.55 * max(0.0, u - 0.8) * L * 0.4])
+                up = 1.0 if u < 0.85 else 1.6
+                ax = unit(d + np.array([0, 0, -0.45 * u + (0.5 if u > 0.85 else 0.0)]))
+                shade_v = (0.42 + 0.5 * f ** 0.8) * (0.5 + 0.62 * u) * rng.uniform(0.9, 1.1)
+                spray(m, p, unit(np.array([0, 0, up]) + side * rng.uniform(-0.3, 0.3)), ax, 1.2 * (0.8 + 0.3 * S) * (1.1 - 0.3 * u), 6, slot,
+                      np.ones(3) * min(shade_v, 1.0), rng, rng.uniform(0, 1), np.array([0, 0, z - 0.4 * L]), bend=0.45, spread=2.2, droop=0.35 * u,
+                      bright_tip=0.12, width=(0.1, 0.14))
+    return m, H
+
+
+def pine3(var, seed):
+    """flora-3: the pine: a tall bare trunk, limbs out to a few flat pads of needle sprays with gaps between them; each
+    pad a dark flat core, its sprays radiating out and a little up (lit tops, dark undersides)."""
+    rng = np.random.default_rng(seed)
+    S = VARIANTS[var] * rng.uniform(0.95, 1.05)
+    m = Mesh()
+    H = 13.0 * S
+    top = trunk(m, H, 0.024 * H, 0.74 * H, "fo2_bark_pine", rng, lean=0.04)
+    slot = "fo2_needle_pine"
+    npad = int(7 * (0.7 + 0.3 * S)) + 1
+    pads = []
+    a0 = rng.uniform(0, 2 * math.pi)
+    for k in range(npad):
+        a = a0 + 2.4 * k
+        rad = (0.06 + 0.13 * rng.uniform(0.3, 1.0)) * H if k else 0.02 * H
+        z = (0.97 - 0.2 * (k / npad) - rng.uniform(0, 0.06)) * H if k else 0.95 * H
+        pads.append((np.array([top[0] + math.cos(a) * rad, top[1] + math.sin(a) * rad, z]), rng.uniform(0.1, 0.135) * H))
+    for c, pr in pads:
+        limb(m, np.array([top[0], top[1], min(c[2] - 0.1 * H, top[2])]), c - np.array([0, 0, 0.2]), 0.011 * H, 0.004 * H, "fo2_bark_pine", (1, 1, 1), sides=5)
+        sv, sf = SPHERES[1]
+        cv = c + sv * np.array([pr * 0.42, pr * 0.42, pr * 0.14]) - np.array([0, 0, 0.3])
+        m.tri_mesh(cv, sf, slot, [(0.3, 0.3, 0.3)] * len(sf), (rng.uniform(0, 1), 0.1), [unit((v - c) * [1, 1, 3]) for v in cv])
+        for ring, nsp, rr, up in ((0, 12, 0.85, 0.1), (1, 8, 0.5, 0.35), (2, 4, 0.12, 0.8)):
+            for k in range(nsp):
+                a = 2 * math.pi * (k + rng.uniform(-0.3, 0.3)) / nsp + ring
+                d = np.array([math.cos(a), math.sin(a), 0.0])
+                pt = c + d * pr * rr * rng.uniform(0.8, 1.05) + np.array([0, 0, 0.14 * ring])
+                sh = (0.6 + 0.2 * ring + 0.2 * (c[2] / H - 0.75)) * rng.uniform(0.9, 1.1)
+                spray(m, pt, unit(np.array([0, 0, 1.0]) + d * 0.3), unit(d + np.array([0, 0, up])), pr * 0.75, 6, slot, np.ones(3) * min(sh, 1.0), rng, rng.uniform(0, 1),
+                      c - np.array([0, 0, pr * 0.5]), bend=0.5, spread=1.6, droop=0.1, bright_tip=0.1, width=(0.1, 0.14))
+    return m, H
+
+
 def conifer(kind, var, seed):
     """Spruce: tiers of drooping branch sprays round a dark cone. Pine: a tall bare trunk and a few flat needle clumps."""
     rng = np.random.default_rng(seed)
@@ -717,10 +979,16 @@ def all_assets():
     out = {}
     for ki, kind in enumerate(KINDS):
         for vi, var in enumerate(VARIANTS):
-            out[f"tree2_{kind}_{var}"] = (lambda k=kind, v=var, s=1000 + ki * 10 + vi: broadleaf(k, v, s)[0])
+            if kind in FLORA3:          # flora-3: crowns of a few big masses, fitted to the old reach and height
+                out[f"tree2_{kind}_{var}"] = (lambda k=kind, v=var, s=1000 + ki * 10 + vi: fitted(massed, k, v, s)[0])
+            else:
+                out[f"tree2_{kind}_{var}"] = (lambda k=kind, v=var, s=1000 + ki * 10 + vi: broadleaf(k, v, s)[0])
     for ki, kind in enumerate(("spruce", "pine")):
         for vi, var in enumerate(VARIANTS):
-            out[f"tree2_{kind}_{var}"] = (lambda k=kind, v=var, s=1200 + ki * 10 + vi: conifer(k, v, s)[0])
+            if kind in FLORA3:          # flora-3: whorls of needle sprays (spruce), pads on limbs (pine)
+                out[f"tree2_{kind}_{var}"] = (lambda k=kind, v=var, s=1200 + ki * 10 + vi: fitted(lambda kk, vv, sd: (spruce3 if kk == "spruce" else pine3)(vv, sd), k, v, s)[0])
+            else:
+                out[f"tree2_{kind}_{var}"] = (lambda k=kind, v=var, s=1200 + ki * 10 + vi: conifer(k, v, s)[0])
     for vi, var in enumerate("abc"):
         out[f"cover_grass_{var}"] = (lambda s=2000 + vi: grass_patch(s))
         out[f"cover_flowers_{var}"] = (lambda s=2100 + vi, v=var: grass_patch(s, flowers=True, mix=FLOWER_MIX[v]))
@@ -855,9 +1123,62 @@ def review_trees():
     C.render_still(os.path.join(out, "trees_wood12.jpg"), samples=48, label="flora2")
 
 
+def review_flora3(kind="oak"):
+    """flora-3: today's crowns (left, flora-2's builder) beside the new ones (right): a, b, c in a row from the game
+    camera at 5 tiles across, and two small groves at 12 tiles across, in the game's leaf tints."""
+    C.clear_scene()
+    for k, v in REVIEW_TINTS.items():
+        C.PALETTE[k] = (v, C.PALETTE[k][1], C.PALETTE[k][2])
+    C.ground_grid(-8, -6, 16, 12).to_object("ground")
+    rng = np.random.default_rng(3)
+    ki = list(KINDS).index(kind) if kind in KINDS else 0
+    meshes = {}
+
+    def get(which, var):
+        key = (which, var)
+        if key not in meshes:
+            if kind in ("spruce", "pine"):
+                s = 1200 + ("spruce", "pine").index(kind) * 10 + "abc".index(var)
+                mm = conifer(kind, var, s)[0] if which == "old" else fitted(lambda k, v, sd: (spruce3 if k == "spruce" else pine3)(v, sd), kind, var, s)[0]
+            else:
+                s = 1000 + ki * 10 + "abc".index(var)
+                mm = broadleaf(kind, var, s)[0] if which == "old" else fitted(massed, kind, var, s)[0]
+            o = mm.to_object(f"_{which}_{var}")
+            o.hide_render = True
+            meshes[key] = o.data
+            print(f"flora3 review {which} {kind}_{var}: {mm.tris()} tris")
+        return meshes[key]
+
+    def place(which, var, x, y, s=1.0, rot=None):
+        ob = bpy.data.objects.new(f"{which}_{var}", get(which, var))
+        ob.location = (x, y, 0)
+        ob.rotation_euler = (0, 0, rng.uniform(0, 6.28) if rot is None else rot)
+        ob.scale = (s, s, s)
+        bpy.context.scene.collection.objects.link(ob)
+    for i, var in enumerate("abc"):
+        place("old", var, -40 + i * 13.0, 0.0, rot=0.4)
+        place("new", var, 6 + i * 13.0, 0.0, rot=0.4)
+    T = C.TILE
+    for gi, which in enumerate(("old", "new")):
+        for ty in range(3):
+            for tx in range(3):
+                for _ in range(int(rng.integers(1, 3))):
+                    x = (tx - 3.5 + gi * 4 + rng.uniform(0.15, 0.85)) * T
+                    y = (ty + 1.5 + rng.uniform(0.15, 0.85)) * T
+                    place(which, "abc"[int(rng.integers(0, 3))], x, y, rng.uniform(0.7, 1.1))
+    C.review_world(sun_el=26.0, sun_az=150.0)
+    out = os.path.join(C.OUT, "foliage")
+    C.game_camera((0, -1, 3), 5.5 * T, yaw=-30.0)
+    C.render_still(os.path.join(out, f"flora3_{kind}_row.jpg"), samples=40, label="flora3")
+    C.game_camera((0.5 * T, 3.0 * T, 3), 10.0 * T, yaw=-30.0)
+    C.render_still(os.path.join(out, f"flora3_{kind}_grove.jpg"), samples=40, label="flora3")
+
+
 if __name__ == "__main__":
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     only = [a.split("=", 1)[1] for a in argv if a.startswith("only=")] or None
+    if "flora2" in argv:            # flora-3: export flora-2's crowns (the before of a comparison)
+        FLORA3 = ()
     for a in argv:
         if a.startswith("export="):        # flora-2: a folder of one's own (C:/ttd/export is read by every checkout's import)
             C.EXPORT = os.path.join(a.split("=", 1)[1], "tiles")
@@ -868,5 +1189,8 @@ if __name__ == "__main__":
         review(only)
     if "trees" in argv:
         review_trees()
+    for a in argv:
+        if a.startswith("flora3="):
+            review_flora3(a.split("=", 1)[1])
     import time
     print("FOLIAGE_DONE", time.strftime("%H:%M:%S"))

@@ -1,0 +1,140 @@
+# The title over the demo railway (title-demo, day of 2026-11-22): stills at 3440x1440 of the title over each place, a
+# row of frames from the free-running director (glides and fades), Dutch once, then "Explore this railway".
+#   tools/game/run.sh title-look tools/game/scripts/title_look.txt --res 3440x1440 -wbdemo
+hud on
+title
+wait 60
+jshot t00_junction
+waitsec 5
+jshot t01_junction_5s
+titleshot 1
+wait 60
+jshot t02_terminus
+titleshot 2
+wait 60
+jshot t03_bridge
+titleshot -1
+waitsec 2
+jshot t04_follow
+waitsec 4
+jshot t05_follow_4s
+titleshot 3
+wait 60
+jshot t06_loop
+titleshot 4
+wait 60
+jshot t07_through
+titleshot 5
+wait 60
+jshot t08_other
+# the director on its own, from the first view: a frame every 1.5 s for 54 s (a glide or a fade at each shot's end)
+titleshot 0
+log row
+jshot g00
+waitsec 1.5
+jshot g01
+waitsec 1.5
+jshot g02
+waitsec 1.5
+jshot g03
+waitsec 1.5
+jshot g04
+waitsec 1.5
+jshot g05
+waitsec 1.5
+jshot g06
+waitsec 1.5
+jshot g07
+waitsec 1.5
+jshot g08
+waitsec 1.5
+jshot g09
+waitsec 1.5
+jshot g10
+waitsec 1.5
+jshot g11
+waitsec 1.5
+jshot g12
+waitsec 1.5
+jshot g13
+waitsec 1.5
+jshot g14
+waitsec 1.5
+jshot g15
+waitsec 1.5
+jshot g16
+waitsec 1.5
+jshot g17
+waitsec 1.5
+jshot g18
+waitsec 1.5
+jshot g19
+waitsec 1.5
+jshot g20
+waitsec 1.5
+jshot g21
+waitsec 1.5
+jshot g22
+waitsec 1.5
+jshot g23
+waitsec 1.5
+jshot g24
+waitsec 1.5
+jshot g25
+waitsec 1.5
+jshot g26
+waitsec 1.5
+jshot g27
+waitsec 1.5
+jshot g28
+waitsec 1.5
+jshot g29
+waitsec 1.5
+jshot g30
+waitsec 1.5
+jshot g31
+waitsec 1.5
+jshot g32
+waitsec 1.5
+jshot g33
+waitsec 1.5
+jshot g34
+waitsec 1.5
+jshot g35
+# Dutch once
+screen settings
+wait 5
+xmouse ui:set_lang_nl
+xclick
+title
+titleshot 1
+wait 40
+jshot t10_nl
+screen settings
+wait 5
+xmouse ui:set_lang_en
+xclick
+title
+titleshot 0
+wait 30
+xmouse ui:menu_explore
+jshot t11_hover_explore
+xclick
+waitsec 3
+jshot t12_explore
+# the handbook's example (task 5): on the demo, the camera goes to the matching place
+handbook which
+wait 10
+jshot t13_handbook_which
+xmouse ui:hb_example_1
+xclick
+wait 30
+jshot t14_example_terminus
+handbook stuck
+wait 5
+xmouse ui:hb_example_3
+xclick
+wait 30
+jshot t15_example_loop
+handbook off
+quit

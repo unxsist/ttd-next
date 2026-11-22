@@ -216,6 +216,7 @@ void FWbHud::Handbook()
 			}
 			else { Y = Para(X, Y, Wd, Pa, F(400, 12.0f), Text1, 18.0f) + 7.0f; }
 		}
+		Y = BookExample(X, Y, Wd, P.Id);     // title-demo: the demo railway at the matching place (Ui/WbTitle.cpp)
 		Y += 4.0f;
 		const float Bw = (Wd - 8.0f) / 3.0f;
 		SmallButton(TEXT("hb_prev"), FWbRect(X, Y, Bw, 24.0f), FName(), TEXT("Back"), nullptr);

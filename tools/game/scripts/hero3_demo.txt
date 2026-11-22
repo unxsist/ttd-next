@@ -1,90 +1,136 @@
-# hero-3 (day 2026-11-22): the demo railway (the notes of step demo-railway), ten trains: the terminus and the busiest corner
-# with the steam before (steam.beats 0) and after (1), trains close up at 12 tiles, a frame-rate comparison. Editor run:
-#   UE_SLOT_SHARE=1 tools/game/run.sh hero3-demo tools/game/scripts/hero3_demo.txt --res 3440x1440 -load=C:/dev/ttd-next-art-rail/game/Content/Data/demo.wbsave
+# hero-3 (day 2026-11-22): the demo railway (the notes of step demo-railway), ten trains, fixed cameras (the follow camera
+# needs a newer build than this run's): before (steam.beats 0) and after (1) pairs at the terminus, the throat and the
+# junction at 12 tiles, the wind at 0, 90, 180 and 270, the High preset once, the frame rate before and after. Editor run:
+#   UE_SLOT_SHARE=1 tools/game/run.sh hero3-demo2 tools/game/scripts/hero3_demo.txt --res 3440x1440 -load=<demo.wbsave>
 play
 preset 3
 speed 1
 xmouse 4 720
+console wb.Set wind.gust 0
+console wb.Set wind.dir 0
 cam 72 51 -30 24
 wait 60
 console wb.Set steam.beats 0
 console wb.Set steam.clear 0
-waitsec 6
-jshot terminus_before
-cam 79 53 -35 30
-waitsec 4
-jshot corner_before
+waitsec 5
+jshot terminus24_before
 console wb.Set steam.beats 1
 console wb.Set steam.clear 1
-cam 72 51 -30 24
 waitsec 6
-jshot terminus_after
-waitsec 3
-jshot terminus_after_b
-cam 79 53 -35 30
-waitsec 4
-jshot corner_after
+jshot terminus24_after
 cam 72 51.5 -30 12
-waitsec 3
-jshot terminus12_a
-waitsec 4
-jshot terminus12_b
-cam 81 51.5 -60 12
-waitsec 3
-jshot throat12_a
-waitsec 3
-jshot throat12_b
-cam 89.5 61.5 -40 12
-waitsec 3
-jshot lindir12_a
+console wb.Set steam.beats 0
+console wb.Set steam.clear 0
 waitsec 5
-jshot lindir12_b
-cam 60 65 -60 14
-waitsec 3
-jshot bridge14
-# every train at 12 tiles, the camera on its engine (liveries, loads)
-console wb.Set train.cam_ahead_m 14
-console wb.Set train.cam_follow 1
-cam 72 51 -45 12
-waitsec 3
-jshot train01
-console wb.Set train.cam_follow 2
-cam 72 51 -45 12
-waitsec 3
-jshot train02
-console wb.Set train.cam_follow 3
-cam 72 51 -45 12
-waitsec 3
-jshot train03
-console wb.Set train.cam_follow 4
-cam 72 51 -45 12
-waitsec 3
-jshot train04
-console wb.Set train.cam_follow 5
-cam 72 51 -45 12
-waitsec 3
-jshot train05
-console wb.Set train.cam_follow 6
-cam 72 51 -45 12
-waitsec 3
-jshot train06
-console wb.Set train.cam_follow 7
-cam 72 51 -45 12
-waitsec 3
-jshot train07
-console wb.Set train.cam_follow 8
-cam 72 51 -45 12
-waitsec 3
-jshot train08
-console wb.Set train.cam_follow 9
-cam 72 51 -45 12
-waitsec 3
-jshot train09
-console wb.Set train.cam_follow 10
-cam 72 51 -45 12
-waitsec 3
-jshot train10
-console wb.Set train.cam_follow 0
+jshot terminus12_0_before
+console wb.Set steam.beats 1
+console wb.Set steam.clear 1
+waitsec 6
+jshot terminus12_0_after
+console wb.Set steam.beats 0
+console wb.Set steam.clear 0
+waitsec 5
+jshot terminus12_1_before
+console wb.Set steam.beats 1
+console wb.Set steam.clear 1
+waitsec 6
+jshot terminus12_1_after
+console wb.Set steam.beats 0
+console wb.Set steam.clear 0
+waitsec 5
+jshot terminus12_2_before
+console wb.Set steam.beats 1
+console wb.Set steam.clear 1
+waitsec 6
+jshot terminus12_2_after
+cam 79 52.5 -60 12
+console wb.Set steam.beats 0
+console wb.Set steam.clear 0
+waitsec 5
+jshot throat12_0_before
+console wb.Set steam.beats 1
+console wb.Set steam.clear 1
+waitsec 6
+jshot throat12_0_after
+console wb.Set steam.beats 0
+console wb.Set steam.clear 0
+waitsec 5
+jshot throat12_1_before
+console wb.Set steam.beats 1
+console wb.Set steam.clear 1
+waitsec 6
+jshot throat12_1_after
+console wb.Set steam.beats 0
+console wb.Set steam.clear 0
+waitsec 5
+jshot throat12_2_before
+console wb.Set steam.beats 1
+console wb.Set steam.clear 1
+waitsec 6
+jshot throat12_2_after
+console wb.Set wind.dir 90
+console wb.Set steam.beats 0
+console wb.Set steam.clear 0
+waitsec 5
+jshot throat12_w90_before
+console wb.Set steam.beats 1
+console wb.Set steam.clear 1
+waitsec 6
+jshot throat12_w90_after
+console wb.Set wind.dir 180
+console wb.Set steam.beats 0
+console wb.Set steam.clear 0
+waitsec 5
+jshot throat12_w180_before
+console wb.Set steam.beats 1
+console wb.Set steam.clear 1
+waitsec 6
+jshot throat12_w180_after
+console wb.Set wind.dir 270
+console wb.Set steam.beats 0
+console wb.Set steam.clear 0
+waitsec 5
+jshot throat12_w270_before
+console wb.Set steam.beats 1
+console wb.Set steam.clear 1
+waitsec 6
+jshot throat12_w270_after
+console wb.Set wind.dir 0
+cam 89.5 61.5 -40 12
+console wb.Set steam.beats 0
+console wb.Set steam.clear 0
+waitsec 5
+jshot lindir12_0_before
+console wb.Set steam.beats 1
+console wb.Set steam.clear 1
+waitsec 6
+jshot lindir12_0_after
+console wb.Set steam.beats 0
+console wb.Set steam.clear 0
+waitsec 5
+jshot lindir12_1_before
+console wb.Set steam.beats 1
+console wb.Set steam.clear 1
+waitsec 6
+jshot lindir12_1_after
+cam 79 53 -35 30
+console wb.Set steam.beats 0
+console wb.Set steam.clear 0
+waitsec 5
+jshot corner30_before
+console wb.Set steam.beats 1
+console wb.Set steam.clear 1
+waitsec 6
+jshot corner30_after
+cam 79 53 -35 40
+console wb.Set steam.beats 0
+console wb.Set steam.clear 0
+waitsec 5
+jshot corner40_before
+console wb.Set steam.beats 1
+console wb.Set steam.clear 1
+waitsec 6
+jshot corner40_after
 # the rails with the sun ahead (sun.yaw -10: the camera looking along yaw 170)
 cam 80 51.5 170 12
 waitsec 2
@@ -92,26 +138,38 @@ jshot glint_170
 cam 80 51.5 150 12
 waitsec 2
 jshot glint_150
-cam 80 51.5 -45 12
-waitsec 2
-jshot glint_ref
 preset 2
 cam 72 51 -30 24
 waitsec 5
 jshot terminus_high
 preset 3
-cam 72 51 -30 24
-waitsec 5
-jshot terminus_top
 cam 79 53 -35 30
 fps free
 wait 30
 console wb.Set steam.beats 0
 console wb.Set steam.clear 0
 waitsec 4
-perf corner_before 8
+perf corner_before 6
 console wb.Set steam.beats 1
 console wb.Set steam.clear 1
 waitsec 4
-perf corner_after 8
+perf corner_after 6
+console wb.Set steam.beats 0
+console wb.Set steam.clear 0
+waitsec 4
+perf corner_before2 6
+console wb.Set steam.beats 1
+console wb.Set steam.clear 1
+waitsec 4
+perf corner_after2 6
+cam 72 51.5 -30 12
+wait 30
+console wb.Set steam.beats 0
+console wb.Set steam.clear 0
+waitsec 4
+perf close_before 6
+console wb.Set steam.beats 1
+console wb.Set steam.clear 1
+waitsec 4
+perf close_after 6
 quit

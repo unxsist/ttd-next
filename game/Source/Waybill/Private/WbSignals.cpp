@@ -618,7 +618,12 @@ void AWbSignals::TickSignals(float Dt)
 	DrawHeads(Dt);
 	DrawBand();
 	DrawWrecks(Dt);
-	UpdateCards();
+	// the cards: hints are worked out by the core when asked, so once a tick (or after a card's button), not every frame
+	if (C.tick() != CardsTick || C.revision() != CardsRevision || bCardsDirty || News.Num())
+	{
+		CardsTick = C.tick(); CardsRevision = C.revision(); bCardsDirty = false;
+		UpdateCards();
+	}
 }
 
 FString AWbSignals::WaitText(uint32 Train) const
@@ -637,7 +642,7 @@ bool AWbSignals::Action(const FString& Id)
 		for (const FWbCard& Cd : Game->Hud().Cards) { if (Cd.Key == Key && Cd.bHasWorld) { Out = Cd.World; return true; } }
 		return false;
 	};
-	if (Id.StartsWith(TEXT("card_close_"))) { Dismissed.Add(KeyOf(TEXT("card_close_"))); return true; }
+	if (Id.StartsWith(TEXT("card_close_"))) { Dismissed.Add(KeyOf(TEXT("card_close_"))); bCardsDirty = true; return true; }
 	if (Id.StartsWith(TEXT("card_show_")))
 	{
 		FVector At;

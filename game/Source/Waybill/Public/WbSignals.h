@@ -119,5 +119,7 @@ private:
 	TSet<uint32> HintsSeen;
 	TMap<uint32, bool> Waiting;     // trains waiting at a signal last tick (their start gives a whistle)
 	double Clock = 0.0;
+	uint64 CardsTick = ~0ull, CardsRevision = ~0ull;
+	bool bCardsDirty = true;
 	FRandomStream Rng{ 1902 };
 };

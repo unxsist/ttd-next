@@ -97,7 +97,7 @@ def stage():
     sc.render.film_transparent = True
     sc.render.resolution_percentage = 100
     sc.view_settings.view_transform = "Khronos PBR Neutral"
-    sc.view_settings.exposure = 0.0
+    sc.view_settings.exposure = 0.15      # bright, as the mock-up's pictures (with the fill and the packer's lift)
     compat.set_image_format(sc.render.image_settings, "PNG", "RGBA", "8")
     sc.render.filter_size = 1.2
     w = bpy.data.worlds.new("pic_sky")
@@ -124,13 +124,22 @@ def stage():
     sh_d.angle = math.radians(18.0)
     sh = bpy.data.objects.new("pic_under", sh_d)
     sc.collection.objects.link(sh)
+    # the fill: an icon is a sign, not a scene : a second sun from the
+    # camera's other side, no shadows, so the shade sides stay at about half the lit side, never near black
+    fill_d = bpy.data.lights.new("pic_fill", "SUN")
+    fill_d.energy = 2.2
+    fill_d.color = (0.96, 0.97, 1.0)
+    fill_d.use_shadow = False
+    fill = bpy.data.objects.new("pic_fill", fill_d)
+    sc.collection.objects.link(fill)
     things = bpy.data.collections.new("things")
     sc.collection.children.link(things)
     catch = bpy.data.collections.new("catcher")
     sc.collection.children.link(catch)
     key.light_linking.receiver_collection = things
+    fill.light_linking.receiver_collection = things
     sh.light_linking.receiver_collection = catch
-    return {"cam": cam, "key": key, "under": sh, "things": things, "catch": catch}
+    return {"cam": cam, "key": key, "fill": fill, "under": sh, "things": things, "catch": catch}
 
 
 # ------------------------------------------------------------------ meshes
@@ -169,6 +178,9 @@ def tex_image(name):
     return TEX_IMG[name]
 
 
+ICON_LIFT = {"eng_paint": 2.2, "vh_black": 1.6, "tk_ballast": 0.62, "st_stone": 0.8}
+
+
 def glb_factors(path):
     """The glb's material factors by slot name, as the Unreal importer reads them (read_glb_factors)."""
     import struct
@@ -196,6 +208,10 @@ def game_material(mat, factors):
     f = T["SLOT_FACTORS"].get(slot)
     if f:
         tint, rough, metal = f["tint"][:3], f["rough"], f["metal"]
+    if slot in ICON_LIFT:
+        # a 58 px sign needs clear local colour: the engines' deep green reads as black at that size (the
+        # plan: "the engine a clear green"); pictures only, the game's livery is unchanged
+        tint = [min(1.0, c * ICON_LIFT[slot]) for c in tint]
     if slot in T["LEAF_TINT"]:
         tint = list(lin(T["LEAF_TINT"][slot]))
     for n in list(nt.nodes):
@@ -394,8 +410,8 @@ def verts_world(objs):
     return np.concatenate(pts) if pts else np.zeros((0, 3))
 
 
-def shoot(pic, name, view="q", az=-38.0, el=32.0, margin=0.06, w=None, h=None, side_m=None, key_az=-70.0, key_el=38.0, fit_zmin=None,
-          sky=0.55, key=3.6, top=False):
+def shoot(pic, name, view="q", az=-38.0, el=32.0, margin=0.05, w=None, h=None, side_m=None, key_az=-45.0, key_el=56.0, fit_zmin=None,
+          sky=1.0, key=4.2, top=False):
     """Frame and render. view 'q': three-quarter, the thing filling the square (az from +Y toward +X, degrees);
     'side': straight from +Y (the vehicle's front, +X, to the left), at the shared side scale."""
     st = pic.st
@@ -454,6 +470,9 @@ def shoot(pic, name, view="q", az=-38.0, el=32.0, margin=0.06, w=None, h=None, s
     ke = math.radians(key_el)
     kd = Vector((math.sin(ka) * math.cos(ke), math.cos(ka) * math.cos(ke), math.sin(ke)))
     st["key"].rotation_euler = (-kd).to_track_quat("-Z", "Y").to_euler()
+    fa = math.radians(az + 70.0)           # the fill: from the camera's other side, lower
+    fd = Vector((math.sin(fa) * math.cos(math.radians(25)), math.cos(fa) * math.cos(math.radians(25)), math.sin(math.radians(25))))
+    st["fill"].rotation_euler = (-fd).to_track_quat("-Z", "Y").to_euler()
     ud = Vector((math.sin(ka) * 0.25, math.cos(ka) * 0.25, 1.0)).normalized()
     st["under"].rotation_euler = (-ud).to_track_quat("-Z", "Y").to_euler()
     sc.render.filepath = os.path.join(OUT, name + ".png")
@@ -494,7 +513,7 @@ def r_station(p):
     p.put("st_canopy_l", 0, keep=(-8.0, 8.0, -9.0, 9.0))
     p.put("st_canopy_l", 0, mirror_x=True)
     p.put("st_lamp_l", 0)
-    return {"az": 148, "el": 22, "sky": 0.4, "key": 4.0, "margin": 0.03}
+    return {"az": 148, "el": 22, "margin": 0.03}
 
 
 @recipe("pic_station_small")
@@ -515,7 +534,7 @@ def r_depot(p):
     p.put("depot_door_l", h[0], h[1], h[2])
     p.put("depot_door_r", h[0], -h[1], h[2])
     p.put("track_core_straight", 6.0, keep=(0.0, 6.0, -3.0, 3.0))
-    return {"az": 62, "el": 18, "sky": 0.4, "key": 4.0, "margin": 0.03}
+    return {"az": 62, "el": 18, "margin": 0.03}
 
 
 def sig(kind, head=False):
@@ -531,7 +550,14 @@ def sig(kind, head=False):
 
 for _k in ("block", "entry", "exit", "combo", "path", "path_oneway"):
     SQ[f"pic_sig_{_k}"] = (sig(_k, head=True), {})
-SQ["pic_signal"] = (sig("block"), {})
+def sig_tool(p):
+    """The signal tool's button: the block signal framed on its upper part (arm, lamp and a length of post), so it is
+    as bold as the kinds yet still reads as a post."""
+    p.signal("block")
+    return {"az": -26, "el": 16, "margin": 0.03, "fit_zmin": 2.2}
+
+
+SQ["pic_signal"] = (sig_tool, {})
 SQ["node_signalling"] = (sig("path"), {})
 
 
@@ -564,7 +590,24 @@ def works_or_standin(p, asset, standin, extra=()):
 
 # Works: a picture is a sign, not a map : the thing that says what it is, closer, from a
 # lower three-quarter angle, the yard cut away, with the engines' contrast (less sky fill, a stronger warm key).
-WORKS_LOOK = {"sky": 0.32, "key": 4.4, "margin": 0.03}
+WORKS_LOOK = {"margin": 0.04}
+
+
+def ground_patch(p, x0, x1, y0, y1, rgb=(0.66, 0.55, 0.40), r=2.5, t=0.35):
+    """A small rounded patch of yard earth under a works, as the mock-up's pictures stand on a bit of ground: it gives
+    the thing weight and fills the square (the game's own yard is cut away: it is too big for a sign)."""
+    import bmesh
+    bm = bmesh.new()
+    bmesh.ops.create_cube(bm, size=1.0)
+    bmesh.ops.scale(bm, verts=bm.verts[:], vec=(x1 - x0, y1 - y0, t))
+    bmesh.ops.translate(bm, verts=bm.verts[:], vec=((x0 + x1) / 2, (y0 + y1) / 2, -t / 2 + 0.02))
+    vert_edges = [e for e in bm.edges if abs(e.verts[0].co.z - e.verts[1].co.z) > t * 0.5]
+    bmesh.ops.bevel(bm, geom=vert_edges, offset=r, segments=6, affect="EDGES")
+    me = bpy.data.meshes.new("patch")
+    bm.to_mesh(me)
+    bm.free()
+    me.materials.append(mat("pic_yard", rgb, 0.95))
+    link(p, me, "patch")
 
 
 @recipe("pic_sawmill", "pic_works", "pic_brickworks", "pic_ironworks", "node_brick")
@@ -575,9 +618,10 @@ def r_sawmill(p):
         p.put("wk_sawmill", keep=(-12.0, 16.5, -10.3, 12.0), floor=0.18, drop=((-24.0, -8.5, -1.0, 16.0),))
         if find("wk_sawmill_logs_4"):
             p.put("wk_sawmill_logs_4", 4.0, 0, 0, keep=(-19.5, -9.0, -15.0, -2.0), floor=0.05)
+        ground_patch(p, -16.5, 17.5, -12.0, 10.5)
     else:
         works_or_standin(p, "wk_sawmill", "tw_farm_b")
-    return {"az": 128, "el": 22, **WORKS_LOOK}
+    return {"az": 112, "el": 24, **WORKS_LOOK}
 
 
 @recipe("pic_camp")
@@ -587,32 +631,43 @@ def r_camp(p):
         p.put("wk_camp", keep=(-12.5, 11.0, 0.6, 13.0), floor=0.12, thin=0.09, ceil=5.5)
         if find("wk_camp_logs_4"):
             p.put("wk_camp_logs_4", keep=(-12.5, 11.5, 0.6, 13.0), floor=0.05, thin=0.09)
+        ground_patch(p, -13.0, 12.5, -0.5, 13.5)
     else:
         works_or_standin(p, "wk_camp", "tw_farm_a")
     return {"az": -62, "el": 24, **WORKS_LOOK}
 
 
+def rails(p, x0=-5.0, x1=5.0):
+    """A short piece of track under a vehicle (the mock-up's engine stands on rails): a base and a direction."""
+    p.put("track_core_straight", -4.0, keep=(x0 + 4.0, x1 + 4.0, -3.0, 3.0))
+    p.put("track_core_straight", 4.0, keep=(x0 - 4.0, x1 - 4.0, -3.0, 3.0))
+
+
 @recipe("pic_trains", "pic_veh_tank_engine")
 def r_tank(p):
     p.vehicle("veh_tank_engine")
+    rails(p)
     return {"az": 180 - 40, "el": 26}
 
 
 @recipe("pic_veh_tender_engine", "node_engine")
 def r_tender(p):
     p.vehicle("veh_tender_engine")
+    rails(p)
     return {"az": 180 - 40, "el": 26}
 
 
 @recipe("pic_veh_coach")
 def r_coach(p):
     p.vehicle("veh_coach")
+    rails(p)
     return {"az": 180 - 40, "el": 26}
 
 
 @recipe("pic_veh_covered_van")
 def r_van(p):
     p.vehicle("veh_covered_van")
+    rails(p)
     return {"az": 180 - 40, "el": 26}
 
 
@@ -625,6 +680,7 @@ def wagon(body, load_mesh=None, standin=None):
         else:
             p.vehicle(standin)
             p.missing.append(f"{body} (stand-in {standin})")
+        rails(p)
         return {"az": 180 - 40, "el": 30}
     return f
 
@@ -665,13 +721,15 @@ def r_town(p):
 
 @recipe("pic_two_towns")
 def r_two(p):
-    p.put("tw_cottage_a", -16, 0, 0, 0)
-    p.put("tw_cottage_c", -16, 16, 0, 0)
-    p.put("tw_terrace_b", 16, 0, 0, 180)
-    p.put("tw_cottage_d", 16, -16, 0, 180)
-    p.put("track_core_straight", -8)
-    p.put("track_core_straight", 0)
-    return {"az": -12, "el": 44}
+    """Two towns joined: two compact house groups, one at each end, and one straight line of track between them,
+    seen from the line's side and fairly high so the line reads."""
+    p.put("tw_cottage_a", -26, -8, 0, 90)
+    p.put("tw_terrace_b", -26, 8, 0, 90)
+    p.put("tw_cottage_c", 26, -8, 0, -90)
+    p.put("tw_cottage_d", 26, 8, 0, -90)
+    for x in (-16, -8, 0, 8):
+        p.put("track_core_straight", x)
+    return {"az": -8, "el": 52, "margin": 0.03}
 
 
 @recipe("pic_train_running")
@@ -833,21 +891,21 @@ def mound_and_shovel(p):
 def r_land(p):
     land_grid(p, lambda i, j: 0, n=1, size=18.0, depth=2.0)
     mound_and_shovel(p)
-    return {"az": -36, "el": 28, "sky": 0.4, "key": 4.0, "margin": 0.03}
+    return {"az": -36, "el": 28, "margin": 0.03}
 
 
 @recipe("pic_raise")
 def r_raise(p):
     # one corner pulled up two levels: a steep rise, its sunlit face against the shaded one
     land_grid(p, lambda i, j: 2 if (i, j) == (1, 1) else 0, n=2, depth=3.0)
-    return {"az": -36, "el": 30, "sky": 0.35, "key": 4.4, "key_az": -100, "key_el": 30, "margin": 0.03}
+    return {"az": -36, "el": 30, "margin": 0.03}
 
 
 @recipe("pic_lower")
 def r_lower(p):
     # one corner pushed down two levels: a pit in the land
     land_grid(p, lambda i, j: -2 if (i, j) == (1, 1) else 0, n=2, depth=9.0)
-    return {"az": -36, "el": 40, "sky": 0.35, "key": 4.4, "key_az": -100, "key_el": 34, "margin": 0.03}
+    return {"az": -36, "el": 40, "margin": 0.03}
 
 
 @recipe("dbg_top_sawmill")

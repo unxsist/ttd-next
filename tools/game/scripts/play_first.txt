@@ -1,0 +1,252 @@
+# playtest session 1 (the notes of step day-playtest): a first railway on seed 7 with the world on, by hand. Pellum (25,38)
+# to Ardir (86,38) along y 36, across the river at x ~40 and the fields east. Stations, track, the bridge where the
+# track tool stops at water, a depot, a train bought and ordered, a clone on the same line without signals, a passing
+# loop, Suggest, ten game minutes on Fast. Every expect is an observation, not a gate.
+#   tools/game/run.sh play1 tools/game/scripts/play_first.txt --res 3440x1440
+preset 3
+world towns 1
+world rivers 1
+world fields 1
+seed 7
+play
+speed 1
+wait 20
+cam 30 36 -30 30
+wait 30
+jshot p100_pellum
+
+# a station east of Pellum, dragged along the line
+tool station
+xmouse tile:32.5,36.5
+xpress
+xmouse tile:34.5,36.5
+wait 3
+xmouse tile:35.5,36.5
+wait 6
+jshot p101_station_preview
+xrelease
+wait 2
+expect exec_ok
+expect stations 1
+wait 90
+jshot p102_station_built
+
+# the track east, straight through: across the river (the track tool on water)
+tool track
+xmouse tile:36.5,36.5
+xpress
+xmouse tile:44.5,36.5
+wait 3
+xmouse tile:52.5,36.5
+wait 8
+jshot p103_track_over_river_preview
+xrelease
+wait 2
+expect exec_ok
+wait 60
+jshot p104_track_over_river_result
+cam 41 36 -30 18
+wait 20
+jshot p105_river_close
+
+# the bridge tool over the river
+tool bridge
+xmouse tile:37.5,36.5
+xpress
+xmouse tile:40.5,36.5
+wait 3
+xmouse tile:44.5,36.5
+wait 8
+jshot p106_bridge_preview
+xrelease
+wait 2
+expect exec_ok
+expect bridges 1
+wait 90
+jshot p107_bridge_built
+
+# the rest of the line to Ardir, one long drag over whatever is there (track again from the station end)
+tool track
+cam 58 36 -30 50
+wait 20
+xmouse tile:36.5,36.5
+xpress
+xmouse tile:56.5,36.5
+wait 3
+xmouse tile:76.5,36.5
+wait 8
+jshot p108_long_preview
+xrelease
+wait 2
+expect exec_ok
+wait 90
+jshot p109_long_built
+
+# the station at Ardir
+tool station
+cam 78 36 -30 24
+wait 20
+xmouse tile:77.5,36.5
+xpress
+xmouse tile:80.5,36.5
+wait 6
+jshot p110_station2_preview
+xrelease
+wait 2
+expect exec_ok
+expect stations 2
+# the gap between the line and the station, if any
+tool track
+xdrag tile:74.5,36.5 tile:77.5,36.5 20
+wait 60
+jshot p111_station2_built
+
+# a depot below the line
+tool depot
+cam 66 36 -30 20
+wait 10
+xmouse tile:66.5,37.3
+wait 6
+jshot p112_depot_preview
+xclick
+expect exec_ok
+expect depots 1
+tool none
+wait 60
+jshot p113_depot_built
+
+# buy an engine and three coaches
+xmouse tile:66.5,37.5
+xclick
+expect panel depot
+xmouse ui:depot_new
+xclick
+wait 6
+jshot p114_buy_list
+xmouse ui:buy_0
+xclick
+expect trains 1
+xmouse ui:buy_1
+xclick
+xmouse ui:buy_1
+xclick
+xmouse ui:buy_1
+xclick
+wait 6
+jshot p115_bought
+xmouse ui:depot_open
+xclick
+expect panel train
+xmouse ui:order_add
+xclick
+cam 56 36 -30 56
+wait 10
+xmouse tile:33.5,36.5
+wait 3
+jshot p116_pick_hover
+xclick
+xmouse tile:78.5,36.5
+wait 3
+xclick
+expect orders 1 2
+xkey Escape
+wait 4
+jshot p117_orders
+xmouse ui:train_go
+xclick
+expect exec_ok
+speed 4
+until stops 1 1 90
+speed 1
+xmouse ui:train_follow
+xclick
+waitsec 2
+jshot p118_follow
+speed 4
+until stops 1 2 120
+speed 1
+cam 56 36 -30 56
+wait 10
+jshot p119_first_trip
+
+# a second train on the same line, no signals: what shows?
+open train 1
+wait 4
+xmouse ui:train_clone
+xclick
+expect trains 2
+wait 6
+jshot p120_cloned
+close
+speed 4
+waitsec 25
+speed 1
+jshot p121_two_trains_25s
+speed 4
+waitsec 25
+speed 1
+jshot p122_two_trains_50s
+speed 4
+waitsec 30
+speed 1
+jshot p123_two_trains_80s
+expect crashes 0
+expect hints_min 1
+cam 56 36 -30 30
+wait 10
+jshot p124_cards
+
+# a passing loop by hand in the middle (x 55-61, the loop on y 37), drags as a player would
+speed 0
+tool track
+cam 58 36.5 -30 16
+wait 10
+xmouse tile:54.5,36.5
+xpress
+xmouse tile:55.5,37.5
+wait 6
+jshot p125_loop_diag_preview
+xrelease
+xdrag tile:55.5,37.5 tile:60.5,37.5 20
+xmouse tile:60.5,37.5
+xpress
+xmouse tile:61.5,36.5
+wait 6
+jshot p126_loop_diag2_preview
+xrelease
+wait 60
+jshot p127_loop_built
+
+# Suggest signals on the loop
+tool signal
+xmouse ui:sig_suggest
+xclick
+xmouse tile:58.5,37
+wait 10
+jshot p128_suggest_loop
+xclick
+expect signals_min 2
+tool none
+wait 30
+jshot p129_signalled
+
+# ten game minutes on Fast
+speed 4
+waitsec 50
+speed 1
+cam 56 36 -30 56
+wait 10
+jshot p130_run_a
+speed 4
+waitsec 50
+speed 1
+jshot p131_run_b
+speed 4
+waitsec 50
+speed 1
+jshot p132_run_c
+expect stops_min 1 4
+expect stops_min 2 3
+expect deadlocks 0
+expect stand_ins_max 99
+quit

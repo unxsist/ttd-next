@@ -1,0 +1,199 @@
+# playtest session 2 (the notes of step day-playtest): building like a person on seed 36 (the demo's land, a fresh map):
+# drags that start and end on houses, roads, the lake shore, a hill, existing track, a station; a station over track;
+# bridges over track, a road, the lake; a tunnel; Ctrl+drag removal; undo all the way back (the land too) and redo.
+#   tools/game/run.sh play2 tools/game/scripts/play_rough.txt --res 3440x1440
+preset 3
+world towns 1
+world rivers 1
+world fields 1
+seed 36
+play
+speed 1
+wait 20
+mark hash start
+cam 60 50 -30 36
+wait 30
+jshot p200_norria
+
+# a. out of the middle of Norria (houses, roads) east into the country
+tool track
+xmouse tile:56.5,49.5
+xpress
+xmouse tile:64.5,49.5
+wait 3
+xmouse tile:76.5,49.5
+wait 8
+jshot p201_from_town_preview
+xrelease
+wait 2
+expect exec_ok
+wait 60
+jshot p202_from_town_result
+mark hash a
+
+# b. a line across it at right angles (a crossing), and a diagonal across it
+xmouse tile:72.5,43.5
+xpress
+xmouse tile:72.5,49.5
+wait 3
+xmouse tile:72.5,56.5
+wait 8
+jshot p203_cross_preview
+xrelease
+wait 2
+expect exec_ok
+xmouse tile:66.5,44.5
+xpress
+xmouse tile:70.5,48.5
+wait 3
+xmouse tile:74.5,52.5
+wait 8
+jshot p204_diag_cross_preview
+xrelease
+wait 2
+expect exec_ok
+wait 60
+jshot p205_crossings_result
+
+# c. a station dragged over the track
+tool station
+xmouse tile:67.5,48.5
+xpress
+xmouse tile:69.5,50.5
+wait 8
+jshot p206_station_over_track_preview
+xrelease
+wait 2
+wait 60
+jshot p207_station_over_track_result
+
+# d. a bridge over the track, a bridge over a road in town
+tool bridge
+xmouse tile:62.5,46.5
+xpress
+xmouse tile:62.5,52.5
+wait 8
+jshot p208_bridge_over_track_preview
+xrelease
+wait 2
+wait 60
+jshot p209_bridge_over_track_result
+xmouse tile:58.5,44.5
+xpress
+xmouse tile:58.5,53.5
+wait 8
+jshot p210_bridge_over_town_preview
+xrelease
+wait 2
+wait 60
+jshot p211_bridge_over_town_result
+
+# e. into the round lake and across it
+cam 60 64 -30 36
+wait 20
+tool track
+xmouse tile:48.5,57.5
+xpress
+xmouse tile:53.5,62.5
+wait 3
+xmouse tile:57.5,66.5
+wait 8
+jshot p212_into_lake_preview
+xrelease
+wait 2
+wait 30
+jshot p213_into_lake_result
+tool bridge
+xmouse tile:50.5,65.5
+xpress
+xmouse tile:60.5,65.5
+wait 3
+xmouse tile:70.5,65.5
+wait 8
+jshot p214_lake_bridge_preview
+xrelease
+wait 2
+wait 60
+jshot p215_lake_bridge_result
+
+# f. up a hill and a tunnel (the high ground north of the lake toward Sallia: x 44-52, y 72-84)
+cam 48 78 -30 36
+wait 20
+jshot p216_hill
+tool track
+xmouse tile:40.5,70.5
+xpress
+xmouse tile:48.5,78.5
+wait 3
+xmouse tile:54.5,84.5
+wait 8
+jshot p217_up_hill_preview
+xrelease
+wait 2
+wait 60
+jshot p218_up_hill_result
+tool tunnel
+xmouse tile:44.5,76.5
+wait 8
+jshot p219_tunnel_hover
+xclick
+wait 2
+wait 60
+jshot p220_tunnel_result
+
+# g. Ctrl+drag removal of the first line
+cam 60 50 -30 36
+wait 20
+tool track
+xmouse tile:74.5,49.5
+xpress ctrl
+xmouse tile:64.5,49.5
+wait 8
+jshot p221_remove_preview
+xrelease
+wait 2
+wait 60
+jshot p222_remove_result
+
+# h. undo everything: the land must go back with the track
+mark hash end
+undo
+undo
+undo
+undo
+undo
+undo
+undo
+undo
+undo
+undo
+undo
+undo
+undo
+undo
+undo
+undo
+wait 30
+jshot p223_undone
+expect hash start
+redo
+redo
+redo
+redo
+redo
+redo
+redo
+redo
+redo
+redo
+redo
+redo
+redo
+redo
+redo
+redo
+wait 30
+jshot p224_redone
+expect hash end
+expect stand_ins_max 99
+quit

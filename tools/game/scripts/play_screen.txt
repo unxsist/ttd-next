@@ -1,0 +1,146 @@
+# playtest session 5 (the notes of step day-playtest): the rest of the screen over the demo railway: the title, Explore,
+# a branch with a train there, the handbook (F1, pages, the working example), Settings (Dutch and back, presets, land
+# adjust off and on), Esc and the menu, speeds, F8 notes, New map from a game.
+#   tools/game/run.sh play5 tools/game/scripts/play_screen.txt --res 3440x1440
+preset 3
+load demo.wbsave
+title
+wait 120
+jshot p500_title
+xmouse ui:menu_explore
+xclick
+waitsec 3
+jshot p501_explore
+expect screen none
+# the handbook
+xkey F1
+wait 10
+jshot p502_handbook
+expect handbook
+xmouse ui:hb_next
+xclick
+wait 6
+jshot p503_hb_2
+xmouse ui:hb_next
+xclick
+wait 6
+jshot p504_hb_3
+xmouse ui:hb_next
+xclick
+wait 6
+jshot p505_hb_4
+xmouse ui:hb_example_0
+xclick
+waitsec 3
+jshot p506_hb_example
+xkey F1
+wait 6
+# F8 in play
+xkey F8
+wait 10
+jshot p507_f8_open
+xtype playtest_note_in_explore
+xkey Enter
+wait 10
+jshot p508_f8_saved
+# speeds by the bar
+xmouse ui:speed_0
+xclick
+wait 6
+jshot p509_paused
+xmouse ui:speed_4
+xclick
+waitsec 3
+xmouse ui:speed_1
+xclick
+# Settings: Dutch and back, land adjust off and on, the presets
+xkey F10
+wait 10
+jshot p510_settings
+xmouse ui:set_lang_nl
+xclick
+wait 10
+jshot p511_settings_nl
+xmouse ui:set_close
+xclick
+wait 6
+jshot p512_game_nl
+xkey F1
+wait 10
+jshot p513_handbook_nl
+xkey F1
+xkey F10
+wait 10
+xmouse ui:set_adjust_off
+xclick
+xmouse ui:set_preset_1
+xclick
+wait 30
+jshot p514_settings_medium
+xmouse ui:set_preset_3
+xclick
+wait 30
+xmouse ui:set_lang_en
+xclick
+xmouse ui:set_close
+xclick
+wait 10
+# a branch from the demo's passing loop with land adjust off: a hillside drag
+tool track
+cam 61 81 -30 30
+wait 20
+jshot p515_loop_area
+xmouse tile:62.5,83.5
+xpress
+xmouse tile:62.5,90.5
+wait 3
+xmouse tile:62.5,96.5
+wait 8
+jshot p516_branch_adjust_off_preview
+xrelease
+wait 2
+wait 30
+jshot p517_branch_adjust_off_result
+undo
+xkey F10
+wait 6
+xmouse ui:set_adjust_on
+xclick
+xmouse ui:set_close
+xclick
+tool track
+xmouse tile:62.5,83.5
+xpress
+xmouse tile:62.5,90.5
+wait 3
+xmouse tile:62.5,96.5
+wait 8
+jshot p518_branch_preview
+xrelease
+wait 2
+wait 60
+jshot p519_branch_result
+# Esc: the menu over a game, F8 there, then New map
+tool none
+xkey Escape
+wait 10
+jshot p520_menu
+xkey F8
+wait 10
+xtype playtest_note_on_menu
+xkey Enter
+wait 10
+jshot p521_menu_f8
+xmouse ui:menu_newmap
+xclick
+waitsec 5
+jshot p522_newmap
+expect trains 0
+xkey F8
+wait 10
+xtype playtest_note_new_map
+xkey Enter
+wait 10
+jshot p523_newmap_f8
+expect stand_ins_max 99
+quit

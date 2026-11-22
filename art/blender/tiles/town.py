@@ -1099,7 +1099,7 @@ def terrace_block(g, rng, ze, floors, wall, roof_slot, pitch, houses, bay=False,
         sw = s0 + (hw * 0.42 if not mirror else hw * 0.58)
         door(f, sd, dw=1.0, dh=2.2, fan=True, hood=hood)
         if bay:
-            bay_window(g, f, sw, 0.0, 2.3 if houses == 2 else 1.9, fh + 0.3, roof_slot)
+            bay_window(g, f, sw, 0.0, 2.3 if houses == 2 else 1.9, 2.45, roof_slot)
         else:
             window(f, sw, 0.95, 1.2 if houses == 2 else 1.0, 1.6, panes=(2, 4), head=head, surround=render_trim)
         for k in range(1, floors):
@@ -1295,8 +1295,8 @@ def inn():
     bands(ws, ("+x",), 3.0, 3.12, "tw_timber", d=0.05)
     f = ws["+x"]
     door(f, 5.0, dw=1.25, dh=2.3, fan=True, hood="portico")
-    bay_window(g, f, 2.0, 0, 2.6, 2.6, "tw_rooftile")
-    bay_window(g, f, 8.0, 0, 2.6, 2.6, "tw_rooftile")
+    bay_window(g, f, 2.0, 0, 2.6, 2.45, "tw_rooftile")
+    bay_window(g, f, 8.0, 0, 2.6, 2.45, "tw_rooftile")
     for s in (1.4, 3.4, 6.6, 8.6):
         window(f, s, 3.55, 1.05, 1.5, panes=(2, 4), head=None, shutters=True, flowers=("tw_flower_r", "tw_flower_w"), rng=rng)
     window(f, 5.0, 3.55, 0.9, 1.4, panes=(2, 4), head=None)
@@ -1478,8 +1478,9 @@ def farm_b():
 
 
 def hay_stack(g, x, y, rng):
-    g.lathe([(1.0, 0.0), (1.05, 1.0), (0.9, 1.6), (0.5, 2.1), (0.0, 2.35)], "tw_hay", axis="z", center=(x, y, 0), n=10, cap0=False, cap1=False,
-            col=tone(rng, 0.05))
+    g.lathe([(0.8, 0.0), (0.85, 0.85), (0.78, 1.0)], "tw_hay", axis="z", center=(x, y, 0), n=10, cap0=False, cap1=False, col=tone(rng, 0.05),
+            smooth=False)
+    g.lathe([(0.92, 0.95), (0.0, 1.75)], "tw_thatch", axis="z", center=(x, y, 0), n=10, cap0=True, cap1=False, smooth=False)
 
 
 def trough_at(g, x, y, yaw):
@@ -2111,40 +2112,42 @@ def fern(g, x, y, rng, s=0.8):
 
 
 def rock_cluster(seed, big, n_mid, n_small, spread, warm):
+    """A cluster: big boulders leaning together near the middle, mid stones round them, small stones scattered, grass
+    tufts and ferns in the gaps; all within a 12 m circle."""
     g = C.Geo()
     rng = np.random.default_rng(seed)
-    col_a = (1.0, 0.98, 0.95) if not warm else (1.06, 1.0, 0.9)
-    placed = []
+    col_a = (1.0, 0.98, 0.95) if not warm else (1.07, 1.0, 0.9)
+    tint = lambda: tuple(x * float(rng.uniform(0.86, 1.06)) for x in col_a)
+    centres = []
     for i, size in enumerate(big):
         a = float(rng.uniform(0, 2 * math.pi))
-        r = 0 if i == 0 else float(rng.uniform(1.2, spread * 0.5))
-        c = (math.cos(a) * r, math.sin(a) * r, -size * 0.1)
-        placed.append((c, size))
-        boulder(g, c, size, rng, flat=float(rng.uniform(0.7, 0.95)), sub=2, col=tuple(x * float(rng.uniform(0.92, 1.05)) for x in col_a))
+        r = 0 if i == 0 else float(rng.uniform(0.5, 0.9)) * (big[0] + size) * 0.75
+        c = (math.cos(a) * r, math.sin(a) * r, -size * 0.12)
+        centres.append(c)
+        boulder(g, c, size, rng, flat=float(rng.uniform(0.75, 1.0)), sub=2, col=tint())
     for i in range(n_mid + n_small):
-        size = float(rng.uniform(0.35, 0.7)) if i < n_mid else float(rng.uniform(0.12, 0.28))
+        mid = i < n_mid
+        size = float(rng.uniform(0.55, 1.0)) if mid else float(rng.uniform(0.15, 0.35))
         a = float(rng.uniform(0, 2 * math.pi))
-        r = float(rng.uniform(0.8, spread))
-        c = (math.cos(a) * r, math.sin(a) * r, -size * 0.1)
-        g2 = C.Geo()
-        boulder(g2, c, size, rng, flat=0.8, col=col_a)
-        g.extend(g2)
-    for i in range(7):
+        r = float(rng.uniform(big[0] * 0.9, spread * (0.75 if mid else 1.0)))
+        c = (math.cos(a) * r, math.sin(a) * r, -size * 0.15)
+        boulder(g, c, size, rng, flat=float(rng.uniform(0.6, 0.9)), sub=1 if mid else 0, col=tint())
+    for i in range(12):
         a = float(rng.uniform(0, 2 * math.pi))
-        r = float(rng.uniform(0.8, spread))
-        tuft(g, math.cos(a) * r, math.sin(a) * r, rng, h=float(rng.uniform(0.35, 0.6)))
-    for i in range(2):
+        r = float(rng.uniform(big[0] * 0.8, spread * 0.9))
+        tuft(g, math.cos(a) * r, math.sin(a) * r, rng, h=float(rng.uniform(0.35, 0.65)))
+    for i in range(4):
         a = float(rng.uniform(0, 2 * math.pi))
-        r = float(rng.uniform(1.0, spread * 0.8))
-        fern(g, math.cos(a) * r, math.sin(a) * r, rng, s=float(rng.uniform(0.6, 0.9)))
+        r = float(rng.uniform(big[0] * 0.8, spread * 0.7))
+        fern(g, math.cos(a) * r, math.sin(a) * r, rng, s=float(rng.uniform(0.6, 1.0)))
     return g
 
 
 def sc_rock(which):
-    return {"a": lambda: rock_cluster(201, [2.0, 1.25], 3, 6, 4.5, False),
-            "b": lambda: rock_cluster(202, [2.6, 0.9], 2, 5, 3.8, True),
-            "c": lambda: rock_cluster(203, [1.5, 1.3, 1.0], 4, 7, 5.0, False),
-            "d": lambda: rock_cluster(204, [1.1, 0.9], 5, 9, 5.5, True)}[which]()
+    return {"a": lambda: rock_cluster(201, [2.2, 1.6, 1.2], 6, 9, 5.2, False),
+            "b": lambda: rock_cluster(202, [2.8, 1.4], 5, 8, 4.6, True),
+            "c": lambda: rock_cluster(203, [1.7, 1.5, 1.3, 1.0], 6, 10, 5.4, False),
+            "d": lambda: rock_cluster(204, [1.4, 1.1], 8, 12, 5.6, True)}[which]()
 
 
 # ------------------------------------------------------------------ export and review

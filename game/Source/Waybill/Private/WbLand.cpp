@@ -274,14 +274,15 @@ void AWbLand::BuildChunk(int32 Cx, int32 Cy)
 	};
 	// A wall quad: top edge A-B, bottom edge D-C (D under A, C under B), facing Out (horizontal). Retaining walls go
 	// to the walls section (the art's stone); the map's edge to the land (the art's land shows its bank there).
-	auto Wall = [&](const FVector& A, const FVector& B, const FVector& C, const FVector& D, const FVector& Out, const FColor& Cw, bool bStone)
+	auto Wall = [&](const FVector& A, const FVector& B, const FVector& C, const FVector& D, const FVector& Out, const FColor& Cw, bool bStone, double BankBatter = 0.0)
 	{
 		TArray<FVector>& P = bStone ? XPos : Pos; TArray<FVector>& Nn = bStone ? XNrm : Nrm; TArray<FVector2D>& U = bStone ? XUv : Uv;
 		TArray<FColor>& Cl = bStone ? XCol : Col; TArray<int32>& I = bStone ? XIdx : Idx;
 		const int32 Base = P.Num();
 		// Foundations (art helper): a battered retaining wall, its foot stepped out by part of its height, so it catches
 		// the sky's light and reads as a low wall instead of a dark slab. The map's edge stays plumb.
-		const double Batter = bStone ? FWbTune::Get().F(TEXT("wall.batter"), 0.35f) : 0.0;
+		// land adjusts (day 2026-11-22): a foundation that remains is a grassy bank in the land's own material (BankBatter).
+		const double Batter = bStone ? FWbTune::Get().F(TEXT("wall.batter"), 0.35f) : BankBatter;
 		const FVector O = Out.GetSafeNormal();
 		const FVector Cb = C + O * Batter * FMath::Max(0.0, B.Z - C.Z), Db = D + O * Batter * FMath::Max(0.0, A.Z - D.Z);
 		P.Append({ A, B, Cb, Db });
@@ -364,7 +365,12 @@ void AWbLand::BuildChunk(int32 Cx, int32 Cy)
 				if (h[E.A] <= Ba && h[E.B] <= Bb) { continue; }
 				const FVector A = Cs[E.A], B = Cs[E.B];
 				const FVector D(A.X, A.Y, FMath::Min<double>(Ba, h[E.A]) * L), C(B.X, B.Y, FMath::Min<double>(Bb, h[E.B]) * L);
-				Wall(A, B, C, D, E.Out, bOutside ? EdgeCol : WallCol, !bOutside || !ArtLand);
+				// land adjusts: a foundation's side is a neat grassy bank in the land's material, lit like the land (it was a
+				// stone wall that read as a black wedge with a bare tan face); found.bank 0 brings the stone wall back
+				const bool bBank = !bOutside && ArtLand && FWbTune::Get().F(TEXT("found.bank"), 1.0f) > 0.5f;
+				const FColor TopCol[4] = { C0, C1, C2, C3 };
+				if (bBank) { Wall(A, B, C, D, E.Out, TopCol[E.A], false, FWbTune::Get().F(TEXT("found.bank_batter"), 0.9f)); }
+				else { Wall(A, B, C, D, E.Out, bOutside ? EdgeCol : WallCol, !bOutside || !ArtLand); }
 			}
 			// Water over water and shore tiles.
 			if (T.water || T.shore)

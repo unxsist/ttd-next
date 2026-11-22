@@ -270,7 +270,10 @@ void FWbTools::Show(const wbg::Cmd& C, const TArray<wbg::PieceRef>& ExtraRed)
 	Game->GetRail()->ShowPreview(Core, Core.preview_core(), Preview, ExtraRed);
 	Tag.Reset();
 	if (!Preview.ok) { return; }
-	const FString Price = Money(Preview.price.total());
+	// land adjusts (docs/rules/13-land-adjusts.md): the price says what the land costs ("12 tiles · £1,450, of which land £310")
+	const int64 LandPart = Preview.price.land;
+	const bool bBuild = C.kind == wbg::CmdKind::BuildTrack || C.kind == wbg::CmdKind::BuildBridge || C.kind == wbg::CmdKind::BuildTunnel || C.kind == wbg::CmdKind::BuildStation || C.kind == wbg::CmdKind::BuildDepot;
+	const FString Price = Money(Preview.price.total()) + (bBuild && LandPart > 0 ? FString(TEXT(", of which land ")) + Money(LandPart) : FString());
 	auto Tiles = [](const std::vector<wbg::PieceRef>& V) { TSet<FIntPoint> S; for (const wbg::PieceRef& P : V) { S.Add(FIntPoint(P.x, P.y)); } return S.Num(); };
 	switch (C.kind)
 	{
@@ -445,6 +448,21 @@ void FWbTools::UpdateHint()
 		Hint = UTF8_TO_TCHAR(Preview.text.c_str());
 		bHintIsReason = !Hint.IsEmpty();
 		if (bHintIsReason) { return; }
+	}
+	// land adjusts: say what happens to the land
+	if (bHasPreview && Preview.ok && !Preview.points_moved.empty() && Tool != EWbTool::Raise && Tool != EWbTool::Lower)
+	{
+		const TCHAR* Say = nullptr;
+		switch (Tool)
+		{
+		case EWbTool::Track: Say = TEXT("The land is shaped to carry the track."); break;
+		case EWbTool::Station: Say = TEXT("The land is levelled for the station."); break;
+		case EWbTool::Depot: Say = TEXT("The land is levelled for the depot."); break;
+		case EWbTool::Bridge: Say = TEXT("The land is shaped for the bridge's ends."); break;
+		case EWbTool::Tunnel: Say = TEXT("The land is shaped for the tunnel's mouth."); break;
+		default: break;
+		}
+		if (Say) { Hint = Say; return; }
 	}
 	switch (Tool)
 	{

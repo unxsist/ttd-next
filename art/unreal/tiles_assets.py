@@ -201,7 +201,8 @@ FIELD_LOOK = {
 #     not yet ploughed are stubble (Tex2), so a plough line crosses the field;
 #   - each block its own shade between Tint and Tint x TintB (wheat from gold to a greener unripe gold, earth from
 #     brown to a darker red-brown).
-FIELD_FN = (WIND_HEAD.replace("WbWindFn", "WbFieldFn") +
+def field_fn():
+    return (WIND_HEAD.replace("WbWindFn", "WbFieldFn") +
             " uint k = (uint)(E.x + 0.5); bool ry = (k & 16u) != 0u;"
             " float2 lm = Lc * 16.0;"
             " float de = 99.0;"
@@ -245,7 +246,7 @@ def build_field_master(mpc):
     strip = (" float sA = UV.x * TexMetres; float sL = UV.y * TexMetres;"
              " float sid = floor(sA / StripM + (F.n(float2(sL / 45.0, B.y * 0.37)) - 0.5) * 0.35);"
              " float sh = F.h(float2(sid, B.y + 3.1));")
-    code = (FIELD_FN + strip +
+    code = (field_fn() + strip +
             " float2 a = UV; float2 b = UV * 0.37 + float2(0.21, 0.63);"
             " float3 t1 = Texture2DSample(Tex, TexSampler, a).rgb; float3 t2 = Texture2DSample(Tex, TexSampler, b).rgb;"
             " float3 t = lerp(t1, 0.6 * t1 + 0.4 * t2, 0.5);"
@@ -279,7 +280,7 @@ def build_field_master(mpc):
                     "EdgeTint", "PoppyCol"), description="Field")
     MEL.connect_material_property(base, "", MP.MP_BASE_COLOR)
     # the normal, in world space: the texture's rows as a height (its luminance), the broad lands across the rows
-    ncode = (FIELD_FN + strip +
+    ncode = (field_fn() + strip +
              " float3 ua = ry ? float3(1, 0, 0) : float3(0, -1, 0); float3 va = ry ? float3(0, -1, 0) : float3(1, 0, 0);"
              " float e = 1.5 / 1024.0; float3 lw = float3(0.2126, 0.7152, 0.0722);"
              " float lu = dot(Texture2DSample(Tex, TexSampler, UV + float2(e, 0)).rgb - Texture2DSample(Tex, TexSampler, UV - float2(e, 0)).rgb, lw);"
@@ -292,7 +293,7 @@ def build_field_master(mpc):
              " return n;")
     nrm = g.custom(ncode, common + [("N", vn), ("Tex", tex)] + pick("Head", "HeadRag", "StripM", "TexMetres", "Bump", "LandM", "LandAmp"), description="FieldNormal")
     MEL.connect_material_property(nrm, "", MP.MP_NORMAL)
-    ocode = FIELD_FN + " return dd > 0.0 ? 1.0 : 0.0;"
+    ocode = field_fn() + " return dd > 0.0 ? 1.0 : 0.0;"
     op = g.custom(ocode, common + pick("Head", "HeadRag"), output_type=unreal.CustomMaterialOutputType.CMOT_FLOAT1, description="FieldHeadland")
     MEL.connect_material_property(op, "", MP.MP_OPACITY_MASK)
     MEL.connect_material_property(g.scalar("Roughness", 0.92), "", MP.MP_ROUGHNESS)

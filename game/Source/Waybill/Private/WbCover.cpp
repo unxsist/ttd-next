@@ -101,7 +101,7 @@ namespace
 
 double AWbCover::FlowerAt(double X, double Y)
 {
-	return Smooth(0.47, 0.72, VNoise(X / 3.3 + 7.0, Y / 3.3, 37u) * 0.75 + VNoise(X / 1.3 + 2.0, Y / 1.3, 41u) * 0.25);
+	return Smooth(0.50, 0.74, VNoise(X / 3.3 + 7.0, Y / 3.3, 37u) * 0.75 + VNoise(X / 1.3 + 2.0, Y / 1.3, 41u) * 0.25);
 }
 
 double AWbCover::LongAt(double X, double Y)
@@ -183,7 +183,7 @@ UMaterialInterface* AWbCover::LandMaterial(UObject* Outer, UMaterialInterface* B
 	if (!Base) { return nullptr; }
 	const FWbTune& T = FWbTune::Get();
 	static const TCHAR* Vectors[] = { TEXT("GrassTint"), TEXT("LongTint"), TEXT("PatchA"), TEXT("PatchB"), TEXT("WoodTint"), TEXT("ShoreTint"), TEXT("BankTint"), TEXT("SlopeTint"),
-		TEXT("FlowerTint") };
+		TEXT("FlowerTint"), TEXT("FlowerLift") };
 	static const TCHAR* Scalars[] = { TEXT("Detail"), TEXT("Sheen"), TEXT("LongLo"), TEXT("LongHi"), TEXT("WoodAmount"), TEXT("ShoreLo"), TEXT("ShoreHi"), TEXT("ShoreRag"),
 		TEXT("TileTone"), TEXT("GrassMetres"), TEXT("BankAmount"), TEXT("MacroAmount"), TEXT("MacroMetres"), TEXT("FlowerAmount"), TEXT("FlowerLo"), TEXT("FlowerHi"),
 		TEXT("FlowerRag"), TEXT("FlowerMetres") };
@@ -539,7 +539,12 @@ void AWbCover::RebuildBlock(int32 Bx, int32 By)
 				else if (!bNearBuilt) { M = U < 0.035 * Small ? MRock + Three : (U < 0.065 * Small && !bLow) ? int32(MMole) : U < 0.08 * Small ? MBramble + Two : -1; }
 				if (M >= MStump && M < MMole) { bAlign = false; }
 				if (M >= MBramble) { bAlign = false; }
-				if (M >= 0 && Free(Hash(R + 7), Rad, 0.12, FVector2D(0, 0), P)) { Add(M, X + P.X, Y + P.Y, Turn(R), Sz, bAlign, R); }
+				// big enough to be seen at the closest zoom (a metre is 18 pixels there): old boulders and stumps
+				double Grow = 1.0;
+				if (M >= MRock && M < MStones) { Grow = 1.6 + 0.7 * Rand01(Hash(R + 5)); Rad = 0.13; }
+				else if (M >= MStump && M < MMole) { Grow = 1.5; }
+				else if (M >= MLog && M < MStump) { Grow = 1.15; }
+				if (M >= 0 && Free(Hash(R + 7), Rad, 0.12, FVector2D(0, 0), P)) { Add(M, X + P.X, Y + P.Y, Turn(R), Sz * Grow, bAlign, R); }
 			}
 			// patches of long grass and wildflowers where the land's long grass and flower drifts are (the same fields as the
 			// ground's colour: AWbCover::GroundCode), few in woods, none on the sand

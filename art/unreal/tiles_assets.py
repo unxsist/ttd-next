@@ -238,7 +238,9 @@ LAND_CODE = (
     " g *= lerp(PatchA.rgb, PatchB.rgb, smoothstep(0.2, 0.8, big));"
     # flora-2: drifts of wildflowers (white, yellow, a little purple): a soft pale patch from far, flowers close up
     " float2 fa = m / FlowerMetres + 0.13; float2 fb = float2(fa.x * 0.643 - fa.y * 0.766, fa.x * 0.766 + fa.y * 0.643) * 0.71;"
-    " float3 fc = max(Texture2DSample(FTex, FTexSampler, fa).rgb, Texture2DSample(FTex, FTexSampler, fb).rgb) * FInv.rgb * FlowerTint.rgb;"
+    # the drift's grass a little greener than the texture, its flowers lifted towards white (paler and less saturated
+    # from far: a soft flowery haze; a tint towards yellow read as dry straw)
+    " float3 fc = max(Texture2DSample(FTex, FTexSampler, fa).rgb, Texture2DSample(FTex, FTexSampler, fb).rgb) * FInv.rgb * FlowerTint.rgb + FlowerLift.rgb;"
     " g = lerp(g, fc, fl * FlowerAmount);"
     # the wind's gusts move over the meadow as soft waves of light (bent grass shows its paler side), most in long grass
     " g *= 1.0 + Sheen * (Gust - 0.3) * (0.25 + 0.75 * longg);"
@@ -302,9 +304,9 @@ def build_land_master(st, wind_fn=None):
         ("PatchA", g.vector("PatchA", (0.80, 0.94, 0.90))), ("PatchB", g.vector("PatchB", (1.10, 1.05, 0.86))),
         ("LongLo", g.scalar("LongLo", 0.22)), ("LongHi", g.scalar("LongHi", 0.62)), ("Sheen", g.scalar("Sheen", 0.34)),
         ("MacroMetres", g.scalar("MacroMetres", 24.0)), ("MacroAmount", g.scalar("MacroAmount", 1.9)), ("LongRag", g.scalar("LongRag", 0.9)),
-        ("FlowerMetres", g.scalar("FlowerMetres", 7.0)), ("FlowerAmount", g.scalar("FlowerAmount", 0.9)),
-        ("FlowerLo", g.scalar("FlowerLo", 0.2)), ("FlowerHi", g.scalar("FlowerHi", 0.55)), ("FlowerRag", g.scalar("FlowerRag", 0.9)),
-        ("FlowerTint", g.vector("FlowerTint", (0.25, 0.25, 0.085))),
+        ("FlowerMetres", g.scalar("FlowerMetres", 7.0)), ("FlowerAmount", g.scalar("FlowerAmount", 0.85)),
+        ("FlowerLo", g.scalar("FlowerLo", 0.28)), ("FlowerHi", g.scalar("FlowerHi", 0.62)), ("FlowerRag", g.scalar("FlowerRag", 0.9)),
+        ("FlowerTint", g.vector("FlowerTint", (0.13, 0.17, 0.035))), ("FlowerLift", g.vector("FlowerLift", (0.035, 0.036, 0.032))),
         ("WoodTint", g.vector("WoodTint", (0.062, 0.090, 0.022))), ("WoodAmount", g.scalar("WoodAmount", 0.8)),
         ("BankTint", g.vector("BankTint", (0.13, 0.165, 0.052))), ("SlopeTint", g.vector("SlopeTint", (1.0, 0.96, 0.88))),
         ("ShoreTint", g.vector("ShoreTint", (0.34, 0.30, 0.22))), ("ShoreRag", g.scalar("ShoreRag", 110.0)),

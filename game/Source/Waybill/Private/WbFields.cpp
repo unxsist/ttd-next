@@ -191,8 +191,8 @@ void AWbFields::BuildChunk(int32 Cx, int32 Cy)
 			const bool bArt = CropMats[F.crop] != nullptr;
 			const double Bj = 1.0 + Jitter * (FieldRand01(FieldHash(int32(F.block), 0, 991u)) * 2.0 - 1.0);
 			// the art: UV1.x the block's brightness (1: as painted), UV1.y its number; the stand-in: the crop's colour
-			const FLinearColor Base = Tune.C(*FString::Printf(TEXT("field.%s"), CropKeys[F.crop]), FLinearColor(1, 1, 1)) * CropPlain[F.crop] * float(Bj);
-			const FColor Col = bArt ? FColor::White : Base.ToFColor(true);
+			const FLinearColor Plain = Tune.C(*FString::Printf(TEXT("field.%s"), CropKeys[F.crop]), FLinearColor(1, 1, 1)) * CropPlain[F.crop] * float(Bj);
+			const FColor Col = bArt ? FColor::White : Plain.ToFColor(true);
 			const FVector2D Off(FieldRand01(FieldHash(int32(F.block), 1, 17u)) * 7.0, FieldRand01(FieldHash(int32(F.block), 2, 19u)) * 7.0);
 			const int32 Base = S.P.Num();
 			for (int32 k = 0; k < 4; ++k)

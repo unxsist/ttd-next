@@ -79,7 +79,30 @@ row "$tmp/trains_a.png" 40 "$tmp/t1.png" "$tmp/t2.png"
 # goods chips at the stock strip's size
 chips=(); for n in good_logs good_timber good_coal good_iron good_bricks; do chips+=("$(pic "$n" 32)"); done
 row "$tmp/chips.png" 26 "${chips[@]}"
-magick -background "$card" "${rows[@]}" "$tmp/tray.png" "$tmp/trains_a.png" "$tmp/t3.png" "$tmp/t4.png" "$tmp/chips.png" \
+# the one-colour symbols from icons.bin at 14 and 20 px, the new ones (2a) beside existing ones, charcoal on the card
+python3 - "$tmp/sym" <<'PY'
+import json, os, struct, sys, zlib
+out = sys.argv[1]; os.makedirs(out, exist_ok=True)
+names = json.load(open("game/Content/Ui/tokens.json"))["icons"]["names"]
+b = open("game/Content/Ui/icons.bin", "rb").read()
+n, c, _ = struct.unpack("<III", b[4:16]); px = zlib.decompress(b[16:])
+for w in "stop speed flame weight full_load non_stop pause play eye lock time arrow_right replace clone".split():
+    i = names.index(w)
+    open(os.path.join(out, w + ".pgm"), "wb").write(b"P5 %d %d 255\n" % (c, c) + px[i * c * c:(i + 1) * c * c])
+PY
+symrow() {  # <px> -> a row of symbols at that size
+  local s="$1" fs=()
+  for w in stop speed flame weight full_load non_stop pause play eye lock time arrow_right replace clone; do
+    magick "$tmp/sym/$w.pgm" -filter box -resize "${s}x${s}" "$tmp/m.png"
+    magick -size "${s}x${s}" xc:"$ink" "$tmp/m.png" -compose copy-opacity -composite -background none -gravity center -extent $((s + 14))x$((s + 6)) "$tmp/s_${w}_$s.png"
+    fs+=("$tmp/s_${w}_$s.png")
+  done
+  magick -background none "${fs[@]}" +append "$tmp/sym_$s.png"
+}
+symrow 14; symrow 20
+magick -background none "$tmp/sym_20.png" "$tmp/sym_14.png" -gravity west -append \
+  \( -background none -fill "$ink" -font "$font" -pointsize 10 label:"new: stop speed flame weight full_load non_stop   |   existing: pause play eye lock time arrow_right replace clone   (20 and 14 px)" \) -append +repage "$tmp/syms.png"
+magick -background "$card" "${rows[@]}" "$tmp/tray.png" "$tmp/trains_a.png" "$tmp/t3.png" "$tmp/t4.png" "$tmp/chips.png" "$tmp/syms.png" \
   +repage -gravity northwest -splice 0x18 -append +repage -bordercolor "$card" -border 24 -flatten -quality 92 docs/steps/frames/n2_pictures_sheet.jpg
 
 # ---- sheet 2: on a real game frame at the mock-up's places (2580 x 1080)

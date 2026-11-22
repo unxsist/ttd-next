@@ -45,6 +45,7 @@ C.PALETTE.update({
     "wk_band": ((1.0, 1.0, 1.0), 1.0, 0.0),
     "gd_iron": ((0.46, 0.47, 0.49), 0.5, 0.6),
     "gd_plinth": ((0.78, 0.75, 0.69), 0.9, 0.0),
+    "gd_brick": ((0.66, 0.34, 0.25), 0.9, 0.0),
 })
 C.REVIEW_TEX.update({"wk_ground": ("tex_road_gravel", 3.0, 0.6), "wk_felt": ("tex_weatherboard", 1.5, 0.8)})
 
@@ -914,6 +915,35 @@ def gd_iron():
             c = tone(rng, 0.12)
             box(g, a - 0.085, -0.58 + float(rng.uniform(0, 0.04)), z, a + 0.085, 0.58, z + 0.11, "gd_iron", col=c)
         z += 0.11
+    return g
+
+
+@part("gd_bricks", origin=GD_ORIGIN)
+def gd_bricks():
+    """A neat stack of bricks on a low pallet: courses laid in alternate directions, each brick its own tone."""
+    g = C.Geo()
+    plinth(g)
+    rng = np.random.default_rng(205)
+    z = 0.12
+    for y in (-0.38, 0.0, 0.38):                                  # the pallet
+        box(g, -0.5, y - 0.05, z, 0.5, y + 0.05, z + 0.06, "wk_sticker")
+    z += 0.06
+    box(g, -0.52, -0.5, z, 0.52, 0.5, z + 0.03, "wk_sticker", col=(0.85, 0.85, 0.85))
+    z += 0.03
+    L, W, H, gap = 0.32, 0.155, 0.1, 0.012
+    for course in range(6):
+        along_x = course % 2 == 0
+        nl, nw = 3, 6                                             # 3 bricks long by 6 wide: a square course
+        for i in range(nl):
+            for j in range(nw):
+                a0 = -0.48 + i * L
+                b0 = -0.465 + j * W
+                c = warm(rng, 0.16)
+                if along_x:
+                    box(g, a0 + gap / 2, b0 + gap / 2, z, a0 + L - gap / 2, b0 + W - gap / 2, z + H - gap, "gd_brick", col=c)
+                else:
+                    box(g, b0 + gap / 2, a0 + gap / 2, z, b0 + W - gap / 2, a0 + L - gap / 2, z + H - gap, "gd_brick", col=c)
+        z += H
     return g
 
 

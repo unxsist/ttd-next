@@ -19,6 +19,43 @@ bool run_until(Sim& sim, int max_ticks, F cond) {
 
 uint32_t crashes_so_far(const Sim& sim) { return sim.state().next_crash - 1; }
 
+// No piece is reserved by two trains, and no train has reserved a piece (or one touching or crossing it) where another
+// train stands. Returns the number of clashes.
+int reservation_clashes(const Sim& sim) {
+  const detail::State& s = sim.state();
+  struct Held {
+    uint32_t ti;
+    uint8_t piece;
+    uint32_t train;
+    bool reserved;
+  };
+  std::vector<Held> all;
+  for (const detail::Train& tr : s.trains) {
+    if (tr.path.empty()) continue;
+    const int64_t len = detail::train_len(tr);
+    int64_t back = 0;
+    for (size_t i = tr.path.size(); i-- > 0;) {
+      detail::seg_pieces(s, tr.path[i], [&](uint32_t ti, uint8_t p) { all.push_back({ti, p, tr.id, false}); });
+      back += (i + 1 == tr.path.size()) ? tr.head_off : detail::seg_len(tr.path[i]);
+      if (back >= len) break;
+    }
+    for (int32_t k = 0; k < tr.res_n; ++k) {
+      const size_t j = size_t(tr.res_at + k);
+      if (j >= tr.ahead.size()) break;
+      detail::seg_pieces(s, tr.ahead[j], [&](uint32_t ti, uint8_t p) { all.push_back({ti, p, tr.id, true}); });
+    }
+  }
+  int bad = 0;
+  for (size_t i = 0; i < all.size(); ++i)
+    for (size_t j = i + 1; j < all.size(); ++j) {
+      const Held& a = all[i];
+      const Held& b = all[j];
+      if (a.ti != b.ti || a.train == b.train || !(a.reserved || b.reserved)) continue;
+      if (detail::pieces_conflict(Piece(a.piece), Piece(b.piece))) ++bad;
+    }
+  return bad;
+}
+
 Outcome sig(Sim& sim, int x, int y, Piece p, SignalKind k, SignalFacing f) {
   const BuildSignal c{{x, y}, p, k, f};
   const Outcome t = sim.test(c);
@@ -266,13 +303,16 @@ TEST(passing_loop_with_path_signals_runs) {
   l.signal_loop();
   const auto [t1, t2] = l.two_trains();
   bool waited = false, reserved = false;
+  int clashes = 0;
   for (int i = 0; i < 18000; ++i) {  // ten minutes of play
     sim.step();
+    clashes += reservation_clashes(sim);
     if (!train_reservation(sim, t1).empty() || !train_reservation(sim, t2).empty()) reserved = true;
     const TrainWait w1 = train_wait(sim, t1), w2 = train_wait(sim, t2);
     if (w1.kind != TrainWaitKind::None || w2.kind != TrainWaitKind::None) waited = true;
   }
   CHECK_EQ(crashes_so_far(sim), 0u);
+  CHECK_EQ(clashes, 0);
   CHECK(reserved);
   CHECK(waited);  // one waits in the loop for the other
   CHECK(sim.train(t1).stops >= 4);
@@ -391,8 +431,13 @@ TEST(twenty_trains_with_one_way_path_signals) {
     CHECK(sim.exec(AddOrder{t, -1, OrderKind::Station, s1}).ok);
     CHECK(sim.exec(AddOrder{t, -1, OrderKind::Station, s2}).ok);
   }
-  for (int i = 0; i < 18000; ++i) sim.step();
+  int clashes = 0;
+  for (int i = 0; i < 18000; ++i) {
+    sim.step();
+    if (i % 7 == 0) clashes += reservation_clashes(sim);
+  }
   CHECK_EQ(crashes_so_far(sim), 0u);
+  CHECK_EQ(clashes, 0);
   uint32_t stops = 0;
   for (uint32_t t : ts) stops += sim.train(t).stops;
   CHECK(stops >= 40);
@@ -548,8 +593,13 @@ TEST(helper_terminus_with_three_trains) {
     CHECK(sim.exec(AddOrder{t, -1, OrderKind::Station, sst}).ok);
     CHECK(sim.exec(AddOrder{t, -1, OrderKind::Station, tst}).ok);
   }
-  for (int i = 0; i < 18000; ++i) sim.step();
+  int clashes = 0;
+  for (int i = 0; i < 18000; ++i) {
+    sim.step();
+    clashes += reservation_clashes(sim);
+  }
   CHECK_EQ(crashes_so_far(sim), 0u);
+  CHECK_EQ(clashes, 0);
   uint32_t stops = 0;
   for (uint32_t t : ts) stops += sim.train(t).stops;
   CHECK(stops >= 6);
@@ -711,4 +761,26 @@ TEST(cost_twenty_trains_two_hundred_signals) {
   CHECK(stops >= 40);
   CHECK(ms / kTicks < 1.0);
   CHECK(vms < 2.0);
+}
+
+TEST(helper_double_track_junction) {
+  // a double main line (row 10 eastbound, row 11 westbound) with a double branch north (x 20 southbound, x 21
+  // northbound): four junction tiles in one area, six legs
+  Sim sim = flat(48, 2);
+  CHECK(build(sim, 3, 10, Piece::WE, 44, 10).ok);
+  CHECK(build(sim, 3, 11, Piece::WE, 44, 11).ok);
+  CHECK(build(sim, 20, 11, Piece::SN, 20, 30).ok);   // the southbound branch track, across row 11
+  CHECK(build(sim, 21, 10, Piece::NW, 21, 10).ok);   // eastbound turning north
+  CHECK(build(sim, 21, 11, Piece::SN, 21, 30).ok);   // the northbound branch track, across row 11
+  CHECK(build(sim, 20, 11, Piece::NW, 20, 11).ok);   // southbound turning west
+  CHECK(build(sim, 20, 10, Piece::NE, 20, 10).ok);   // southbound crossing to eastbound
+  CHECK(build(sim, 21, 11, Piece::NE, 21, 11).ok);   // westbound turning north
+  const Suggestion sg = suggest_signals(sim, {20, 11});
+  CHECK(sg.layout == Layout::Junction);
+  CHECK(sg.known);
+  CHECK_EQ(int(sg.signals.size()), 6);
+  for (const SuggestedSignal& x : sg.signals) CHECK(x.signal.kind == SignalKind::Path);
+  // near it on the line: the same
+  CHECK(suggest_signals(sim, {17, 10}).layout == Layout::Junction);
+  CHECK(sim.exec(PlaceSuggested{{20, 11}}).ok);
 }

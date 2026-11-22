@@ -29,3 +29,9 @@ nl: Het andere kopstation
 
 en: Following a train
 nl: Met een trein mee
+
+en: Show me a working example
+nl: Laat een werkend voorbeeld zien
+
+en: Click again: this map is left for the demo railway
+nl: Klik nog eens: deze kaart wordt verlaten voor de voorbeeldspoorlijn

@@ -61,6 +61,10 @@ public:
 	/** title-demo: the demo railway (Content/Data/demo.wbsave, tools/game/make_demo.sh) is the loaded game and the
 	 *  title runs over it; "Explore this railway" plays on it, "New map" leaves it. */
 	bool IsDemo() const { return bDemo; }
+	/** title-demo: the handbook's "Show me a working example" for a demo place: on the demo the camera goes there; on
+	 *  another map a first click arms it (the map would be left) and a second within 5 s loads the demo there. */
+	void ShowExample(int32 Place);
+	bool ExampleArmed(int32 Place) const { return ExampleArm == Place && FPlatformTime::Seconds() - ExampleArmAt < 5.0; }
 	uint64 GetSeed() const { return Seed; }
 	/** Sends a command: runs it in the core, redraws what changed. Returns the outcome. */
 	wbg::Result Exec(const wbg::Cmd& Cmd);
@@ -193,6 +197,8 @@ private:
 	EWbScreen ScreenBack = EWbScreen::None;
 	bool bInGame = false;
 	bool bDemo = false;     // title-demo
+	int32 ExampleArm = -1;
+	double ExampleArmAt = 0.0;
 	bool bStarted = false;
 	TSet<FKey> Held;
 	// buttons held on the world (camera drags)

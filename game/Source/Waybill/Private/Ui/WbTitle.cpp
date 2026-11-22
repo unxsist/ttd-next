@@ -4,7 +4,9 @@
 #include "Ui/WbHud.h"
 #include "WbGame.h"
 #include "WbWarmup.h"
+#include "WbCommon.h"
 #include "Engine/Texture2D.h"
+#include "Misc/Paths.h"
 
 namespace
 {
@@ -105,4 +107,24 @@ void FWbHud::Loading()
 	D.Fill(FWbRect(Line.X, Line.Y, Lw * FMath::Clamp(Wu->ShownProgress(), 0.0f, 1.0f), Line.H), Teal.MulA(A), 1.0f);
 	D.TextBox(0.0f, Cy + 22.0f, 18.0f, Wu->StatusLine(), FWbFont::W(500, 12.0f), Ink2.MulA(A), W, 0.5f);
 	D.TextBox(0.0f, Cy + 52.0f, 16.0f, StepLine, FWbFont::W(400, 10.5f), Ink3.MulA(A), W, 0.5f);
+}
+
+float FWbHud::BookExample(float X, float Y, float Wd, const FString& Page)
+{
+	// title-demo: the handbook's signal pages show their rule working on the demo railway. On another map the first
+	// click arms it (the map in play would be left) and says so; a second click goes.
+	const int32 Place = AWbWarmup::ExamplePlaceFor(Page);
+	static int32 bHaveDemo = -1;
+	if (bHaveDemo < 0) { bHaveDemo = FPaths::FileExists(Wb::DataDir() / TEXT("demo.wbsave")) ? 1 : 0; }
+	if (Place < 0 || (!bHaveDemo && !Game->IsDemo())) { return Y; }
+	const FName Id(*FString::Printf(TEXT("hb_example_%d"), Place));
+	const bool bArmed = !Game->IsDemo() && Game->ExampleArmed(Place);
+	const FWbRect Br(X, Y + 2.0f, Wd, 26.0f);
+	Ctls.Add({ Id, Br });
+	const bool bHover = Br.Contains(MouseRef);
+	D.Fill(Br, bHover ? (Pressed == Id ? Press : Hover) : FWbCol(0, 0, 0, 0.0f), 3.0f);
+	D.Stroke(Br, Teal.MulA(0.55f), 3.0f);
+	const TCHAR* Label = bArmed ? TEXT("Click again: this map is left for the demo railway") : TEXT("Show me a working example");
+	D.TextBox(Br.X + 10.0f, Br.Y, Br.H, Label, FWbFont::W(600, 11.0f), Teal);
+	return Br.B() + 8.0f;
 }

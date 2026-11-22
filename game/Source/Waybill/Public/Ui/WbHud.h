@@ -136,6 +136,7 @@ private:
 	float ToastLeft = 0.0f;
 	// 1c
 	void Handbook();
+	float BookExample(float X, float Y, float W, const FString& Page);     // title-demo: "Show me a working example" (Ui/WbTitle.cpp)
 	void CardsDraw();
 	void CardMarkers();
 	void SignalTags();      // the helper's reasons at its ghost signals, the suggestion's area

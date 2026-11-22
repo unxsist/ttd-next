@@ -92,6 +92,10 @@ public:
 	/** Scripts (`titleshot P`): a cut to the demo's place P (0 junction, 1 terminus, 2 bridge, 3 loop, 4 through
 	 *  station, 5 other terminus) or, with -1, to a follow of the train nearest the bridge; the director goes on from there. */
 	void ForceShot(int32 Place);
+	/** The handbook's "Show me a working example": the demo's place for a handbook page (-1: none), the camera there on
+	 *  the demo (bLoad: the demo is loaded first behind the loading screen; the map in play is left). */
+	static int32 ExamplePlaceFor(const FString& Page);
+	void ShowExample(int32 Place, bool bLoad);
 
 private:
 	enum class EStage : uint8 { Idle, Show, MakeMap, Spawn, Settle, Tour, Final };
@@ -137,6 +141,8 @@ private:
 	int32 TotalOver = 0;
 	bool bWarmedOnce = false;
 	bool bStill = false;
+	bool bLoadDemo = false;     // title-demo: the loading screen loads the demo instead of making a map
+	int32 ExamplePlace = -1;    // title-demo: then the camera goes to this place of it
 
 	// the title director
 	struct FTitleShot

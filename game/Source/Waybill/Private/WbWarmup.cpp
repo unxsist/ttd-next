@@ -283,11 +283,17 @@ bool AWbWarmup::TickWarm(float Dt)
 	{
 	case EStage::Show:
 		// Two frames with the loading screen up before the slow work, so the window never shows a half-made world.
-		if (StageFrames >= 2) { Next(SeedToMake ? EStage::MakeMap : EStage::Spawn); }
+		if (StageFrames >= 2) { Next(SeedToMake || bLoadDemo ? EStage::MakeMap : EStage::Spawn); }
 		if (Stage == EStage::Spawn || Stage == EStage::MakeMap) { Progress = 0.05f; }
 		break;
 	case EStage::MakeMap:
-		Game->NewMap(SeedToMake);
+		if (bLoadDemo)
+		{
+			// title-demo: the handbook's example; refused (no save): the map in play stays as it is
+			bLoadDemo = false;
+			if (!Game->LoadGame(TEXT("demo.wbsave"))) { ExamplePlace = -1; }
+		}
+		else { Game->NewMap(SeedToMake); }
 		SeedToMake = 0;
 		Progress = 0.25f;
 		Next(EStage::Spawn);
@@ -421,7 +427,8 @@ bool AWbWarmup::TickWarm(float Dt)
 		// The camera where the player starts: the title view behind the menu, or the first view easing in.
 		if (StageFrames == 1)
 		{
-			if (Game->GetScript()) { if (AWbCameraRig* Rig = Game->GetRig()) { Rig->Place(Best, BestYawDeg, FWbTune::Get().F(TEXT("cam.start_tiles"), 40.0f)); } }
+			if (ExamplePlace >= 0) { ShowExample(ExamplePlace, false); }     // title-demo: the handbook's example
+			else if (Game->GetScript()) { if (AWbCameraRig* Rig = Game->GetRig()) { Rig->Place(Best, BestYawDeg, FWbTune::Get().F(TEXT("cam.start_tiles"), 40.0f)); } }
 			else if (Game->GetScreen() == EWbScreen::Menu && !Game->InGame() && !bPlayAfter) { PlaceTitle(); }
 			else if (AWbCameraRig* Rig = Game->GetRig()) { Rig->Place(Best, BestYawDeg, FWbTune::Get().F(TEXT("cam.start_tiles"), 40.0f) * 2.0); }
 		}
@@ -431,7 +438,8 @@ bool AWbWarmup::TickWarm(float Dt)
 			Stage = EStage::Idle;
 			if (Game->GetScript()) { Fade = 0.0f; }
 			if (bPlayAfter) { bPlayAfter = false; Game->EnterGame(); }
-			if (Game->InGame() && !Game->GetScript()) { StartEase(); }
+			if (Game->InGame() && !Game->GetScript() && ExamplePlace < 0) { StartEase(); }
+			ExamplePlace = -1;
 			bControl = true;
 			ControlAt = FPlatformTime::Seconds();
 		}
@@ -550,6 +558,32 @@ void AWbWarmup::ForceShot(int32 Place)
 	StageFramesT = 0;
 	TitleStage = ETitle::Run;
 	TitleFadeA = 0.0f;
+}
+
+int32 AWbWarmup::ExamplePlaceFor(const FString& Page)
+{
+	// the handbook's signal pages (Lang/nl_handbook.txt) and where the demo railway shows them working
+	if (Page == TEXT("signals") || Page == TEXT("path")) { return 0; }     // the junction: a path signal on each leg
+	if (Page == TEXT("which")) { return 1; }                               // the terminus: entries and platform exits
+	if (Page == TEXT("oneway")) { return 4; }                              // the double line through Lindir
+	if (Page == TEXT("stuck")) { return 3; }                               // the passing loop: trains waiting for each other
+	return -1;
+}
+
+void AWbWarmup::ShowExample(int32 Place, bool bLoad)
+{
+	if (Place < 0 || Place >= NumDemoPlaces) { return; }
+	if (bLoad)
+	{
+		bLoadDemo = true;
+		ExamplePlace = Place;
+		Begin(0, true);
+		return;
+	}
+	EndTitle();
+	EaseT = -1.0f;
+	const FDemoPlace& P = DemoPlaces[Place];
+	if (AWbCameraRig* Rig = Game->GetRig()) { Rig->Place(FVector2D(P.X, P.Y), P.Yaw, FMath::Min(P.Tiles, 22.0)); }
 }
 
 const TCHAR* AWbWarmup::TitleCaption() const

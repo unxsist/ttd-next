@@ -323,6 +323,17 @@ void UWbGame::NewMap(uint64 InSeed)
 	UE_LOG(LogWb, Display, TEXT("LogWb: new map, seed %llu: made in %.0f ms, drawn in %.0f ms"), (unsigned long long)Seed, (T1 - T0) * 1000.0, (FPlatformTime::Seconds() - T1) * 1000.0);
 }
 
+void UWbGame::ShowExample(int32 Place)
+{
+	// title-demo: the handbook's example, on the demo railway
+	if (bDemo) { Warmup->ShowExample(Place, false); return; }
+	if (!ExampleArmed(Place)) { ExampleArm = Place; ExampleArmAt = FPlatformTime::Seconds(); return; }
+	ExampleArm = -1;
+	ToolsPtr->Cancel();
+	ClosePanel();
+	Warmup->ShowExample(Place, true);
+}
+
 bool UWbGame::LoadGame(const FString& File)
 {
 	const FString Path = FPaths::IsRelative(File) && !File.Contains(TEXT("/")) && !File.Contains(TEXT("\\")) ? Wb::DataDir() / File : File;
@@ -806,6 +817,7 @@ void UWbGame::Action(FName Id)
 	const FString S = Id.ToString();
 	FWbTools& T = *ToolsPtr;
 	auto Pick = [&](EWbTool Tool) { T.SetTool(T.GetTool() == Tool && !T.IsRemove() ? EWbTool::None : Tool); };
+	if (S.StartsWith(TEXT("hb_example_"))) { ShowExample(FCString::Atoi(*S.RightChop(11))); return; }     // title-demo
 	if (S.StartsWith(TEXT("handbook")) || S.StartsWith(TEXT("hb_"))) { HudPtr->BookAction(S); return; }     // 1c: the handbook
 	if (S.StartsWith(TEXT("card_")) || S.StartsWith(TEXT("sig_"))) { if (Signals && Signals->Action(S)) { return; } }     // 1c: signal tool, cards
 		if (S == TEXT("group_rail")) { T.SetTool(FWbTools::GroupOf(T.GetTool()) == 0 && T.GetTool() != EWbTool::None ? EWbTool::None : EWbTool::Track); }

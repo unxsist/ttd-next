@@ -49,5 +49,22 @@
   "tw_cloth_r"
  ],
  "axes": "Blender: metres, +X along, +Y left, +Z up",
- "origin": "the tile's centre on the ground; front (door, shopfront) towards +X (the road)"
+ "origin": "the tile's centre on the ground; front (door, shopfront) towards +X (the road)",
+ "chimneys": [
+  [
+   2.917,
+   1.3,
+   9.065
+  ],
+  [
+   3.25,
+   1.3,
+   8.967
+  ],
+  [
+   3.583,
+   1.3,
+   9.065
+  ]
+ ]
 }

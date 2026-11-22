@@ -37,5 +37,52 @@
   "tw_flags"
  ],
  "axes": "Blender: metres, +X along, +Y left, +Z up",
- "origin": "the tile's centre on the ground; front (door, shopfront) towards +X (the road)"
+ "origin": "the tile's centre on the ground; front (door, shopfront) towards +X (the road)",
+ "chimneys": [
+  [
+   2.4,
+   -7.733,
+   10.42
+  ],
+  [
+   2.4,
+   -7.55,
+   10.541
+  ],
+  [
+   2.4,
+   -7.367,
+   10.543
+  ],
+  [
+   2.4,
+   -0.183,
+   10.527
+  ],
+  [
+   2.4,
+   0.0,
+   10.528
+  ],
+  [
+   2.4,
+   0.183,
+   10.578
+  ],
+  [
+   2.4,
+   7.367,
+   10.429
+  ],
+  [
+   2.4,
+   7.55,
+   10.429
+  ],
+  [
+   2.4,
+   7.733,
+   10.381
+  ]
+ ]
 }

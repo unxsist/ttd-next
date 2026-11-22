@@ -46,5 +46,27 @@
   "tw_apple"
  ],
  "axes": "Blender: metres, +X along, +Y left, +Z up",
- "origin": "the tile's centre on the ground; front (door, shopfront) towards +X (the road)"
+ "origin": "the tile's centre on the ground; front (door, shopfront) towards +X (the road)",
+ "chimneys": [
+  [
+   3.05,
+   -4.0,
+   6.958
+  ],
+  [
+   3.45,
+   -4.0,
+   7.006
+  ],
+  [
+   3.05,
+   4.0,
+   6.982
+  ],
+  [
+   3.45,
+   4.0,
+   7.103
+  ]
+ ]
 }

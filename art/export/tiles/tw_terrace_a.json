@@ -36,5 +36,57 @@
   "tw_flower_w"
  ],
  "axes": "Blender: metres, +X along, +Y left, +Z up",
- "origin": "the tile's centre on the ground; front (door, shopfront) towards +X (the road)"
+ "origin": "the tile's centre on the ground; front (door, shopfront) towards +X (the road)",
+ "chimneys": [
+  [
+   2.7,
+   -7.688,
+   9.732
+  ],
+  [
+   2.7,
+   -7.412,
+   9.735
+  ],
+  [
+   2.7,
+   -0.206,
+   9.746
+  ],
+  [
+   2.7,
+   -0.069,
+   9.6
+  ],
+  [
+   2.7,
+   0.069,
+   9.593
+  ],
+  [
+   2.7,
+   0.206,
+   9.739
+  ],
+  [
+   2.7,
+   7.412,
+   9.713
+  ],
+  [
+   2.7,
+   7.688,
+   9.562
+  ],
+  [
+   -2.7,
+   -5.92,
+   4.864
+  ],
+  [
+   -2.7,
+   5.92,
+   4.985
+  ]
+ ]
 }

@@ -1,0 +1,52 @@
+# flora-3 (crowns): the look-c perf scene (seed 1, the world on as the game starts, track, bridge, trains), Top preset;
+# the worst camera (thickest woods at 40 tiles) measured twice, and stills of the trees at 12 and 40 tiles.
+#   UE_SLOT_EXCLUSIVE=1 tools/game/run.sh flora3-x tools/game/scripts/flora3.txt --res 3440x1440 --packaged
+seed 1
+play
+speed 1
+fps free
+tool track
+cam 47 21 -45 30
+wait 10
+xdrag tile:40.5,20.5 tile:46.5,20.5 20
+xdrag tile:47.25,20.75 tile:52.25,25.75 20
+cam 107 19 -45 30
+wait 10
+tool bridge
+xdrag tile:102.5,19.5 tile:113.5,19.5 20
+tool track
+xdrag tile:101.5,19.5 tile:92.5,19.5 20
+xdrag tile:114.5,19.5 tile:122.5,19.5 20
+tool train
+xmouse tile:97.6,19.5
+xclick
+xmouse tile:118.6,19.5
+xclick
+xmouse tile:44.6,20.5
+xclick
+tool none
+xmouse 1720 720
+preset 3
+cam 64 40 -45 40
+waitsec 8
+perf top_woods40 8
+jshot f3_woods40
+cam 47 21 -60 12
+waitsec 5
+jshot f3_close12
+cam 40 31 -45 12
+waitsec 4
+jshot f3_edge12
+cam 64 40 -45 12
+waitsec 4
+jshot f3_woods12
+cam 52 21 -60 9
+waitsec 4
+jshot f3_close9
+cam 80 40 -45 40
+waitsec 4
+jshot f3_mid40
+cam 64 40 -45 40
+waitsec 6
+perf top_woods40_b 8
+quit

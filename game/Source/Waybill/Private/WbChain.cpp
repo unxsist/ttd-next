@@ -6,6 +6,7 @@
 #include "WbGame.h"
 #include "WbLand.h"
 #include "WbTools.h"
+#include "WbChainDraw.h"
 #include "WbTune.h"
 
 #include <algorithm>
@@ -157,6 +158,27 @@ void FWbChain::Fill()
 		}
 		FWbGood B; B.Index = kBricks; B.Id = TEXT("bricks"); B.Picture = GoodPicture(kBricks); B.Name = TEXT("Bricks");
 		GoodsV.Add(B);
+		// where each good comes from and what carries it, from the core's tables (works kinds, vehicle models)
+		for (uint8 K = 0; K < 16; ++K)
+		{
+			const wbg::WorksKindInfo Wk = wbg::Core::works_kind(K);
+			if (Wk.key.empty()) { break; }
+			const FName Pic = Wk.source ? FName(TEXT("site_camp")) : FName(*(FString(TEXT("works_")) + UTF8_TO_TCHAR(Wk.key.c_str())));
+			for (const wbg::GoodCount& M : Wk.makes)
+			{
+				if (!GoodsV.IsValidIndex(M.good)) { continue; }
+				FWbGood& G = GoodsV[M.good];
+				if (Wk.source) { G.SourcePicture = Pic; }
+				else { G.MadeAtPicture = Pic; for (const wbg::GoodCount& T : Wk.takes) { G.MadeFrom.AddUnique(T.good); } }
+			}
+		}
+		for (uint8 K = 0; K < uint8(wbg::VehicleKind::Count); ++K)
+		{
+			uint8 Gd = 0; int32 Cap = 0;
+			if (!wbg::Core::vehicle_carries(wbg::VehicleKind(K), Gd, Cap) || !GoodsV.IsValidIndex(Gd)) { continue; }
+			GoodsV[Gd].Wagons.Add(K);
+			GoodsV[Gd].WagonPictures.Add(VehiclePictureName(K));
+		}
 	}
 	for (FWbGood& G : GoodsV) { G.bInPlay = std::find(InPlay.begin(), InPlay.end(), uint8(G.Index)) != InPlay.end(); }
 	if (C.stock_revision() != SeenStockRev || StockV.Num() == 0)
@@ -285,6 +307,13 @@ void FWbChain::Fill()
 		}
 		else { S.Turn = W.rotated ? 1 : 0; }
 		SitesV.Add(S);
+	}
+	// a station being placed lights the camps and works it would reach (their chips light up)
+	if (Game->Tools().GetTool() == EWbTool::Station && !Game->Tools().IsRemove() && Game->GetChainDraw() && Game->GetChainDraw()->IsReachShown())
+	{
+		const FIntRect A = Game->GetChainDraw()->ReachArea;
+		const std::vector<uint32> Lit = C.works_in_reach(A.Min.X, A.Min.Y, A.Max.X - 1, A.Max.Y - 1);
+		for (FWbSite& S : SitesV) { S.bLit = std::find(Lit.begin(), Lit.end(), S.Id) != Lit.end(); }
 	}
 	const int32 FirstStation = SitesV.Num();
 	for (const wbg::StationView& V : C.station_views())
@@ -443,6 +472,13 @@ FWbCost FWbChain::VehicleCost(uint8 Kind) const
 	Out.bAffordable = Out.Missing.Num() == 0;
 	const FWbLock L = Lock(FName(*FString::Printf(TEXT("buy_%d"), Kind)));
 	Out.bLocked = L.bLocked; Out.LockedBy = L.Node; Out.LockedPicture = L.NodePicture;
+	return Out;
+}
+
+TArray<int32> FWbChain::CarriedBy(uint8 VehicleKind) const
+{
+	TArray<int32> Out;
+	for (const FWbGood& G : GoodsV) { if (G.Wagons.Contains(VehicleKind)) { Out.Add(G.Index); } }
 	return Out;
 }
 

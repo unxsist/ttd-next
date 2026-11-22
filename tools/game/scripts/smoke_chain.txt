@@ -199,8 +199,14 @@ expect node_events_min 1
 expect news node
 expect unlocked tool_signal
 speed 1
-waitsec 0.7
+waitsec 0.25
+jshot n2_chain_node_open_a
+waitsec 0.35
 jshot n2_chain_node_open
+waitsec 0.45
+jshot n2_chain_node_open_c
+waitsec 0.5
+jshot n2_chain_node_open_d
 speed 0
 
 # the next node chosen; signals by the helper at station A's approach

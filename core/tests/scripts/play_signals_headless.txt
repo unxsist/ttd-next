@@ -1,0 +1,11 @@
+# playtest session 4 headless: the row of path signals dragged over the plateau line of play_trains.txt (seed 1, world off)
+world towns 0
+world rivers 0
+seed 1
+station 41 31 43 31 WE
+station 58 31 60 31 WE
+track 44 31 WE 57 31
+depot 46 32 N
+signals 45 31 WE 56 31 path fwd 4
+signals 47 31 WE 56 31 path fwd 4
+signals 48 31 WE 56 31 block fwd 4

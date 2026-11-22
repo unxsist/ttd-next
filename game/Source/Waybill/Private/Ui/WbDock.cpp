@@ -308,7 +308,7 @@ void FWbPanels::Route(float X, float Y, float Wd, const wbg::TrainInfo& T, const
 		D.TextBox(X + 12.0f, Ly - 9.0f, 18.0f, Name(0), Fn, D.L.Ink);
 		D.TextBox(X + Wd - 12.0f - W1, Ly - 9.0f, 18.0f, Name(1), Fn, D.L.Ink);
 		D.Fill(FWbRect(X + 18.0f + W0, Ly - 0.5f, Wd - 36.0f - W0 - W1, 1.5f), D.L.Ink3, 0.5f);
-		Lo = X + 18.0f + W0 + 24.0f; Hi = X + Wd - 18.0f - W1 - 24.0f;
+		Lo = X + 18.0f + W0 + 36.0f; Hi = X + Wd - 18.0f - W1 - 36.0f;
 	}
 	else
 	{
@@ -826,7 +826,6 @@ void FWbHud::Wheel(float Delta)
 void FWbHud::Signs()
 {
 	FWbPanels Pn(*this);
-	Pn.WorldChips();     // the camps' and works' chips, under the station signs
 	SignRects.Reset();
 	AWbCameraRig* Rig = Game->GetRig();
 	if (!Rig) { SignHover = 0; return; }
@@ -866,6 +865,7 @@ void FWbHud::Signs()
 		if (R.Contains(MouseRef)) { Hover = V.id; }
 	}
 	SignHover = Hover;
+	Pn.WorldChips();     // the camps' and works' chips, laid out clear of the signs and drawn under them
 	for (const FSign& S : SignRects)
 	{
 		const bool bLit = S.Id == SignHover || (bPick && S.Id == T.PickStation) || (Game->Panel == EWbPanel::Station && Game->PanelId == S.Id);

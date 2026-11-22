@@ -40,7 +40,15 @@ void FWbPanels::WorldChips()
 		// picture alone, so it is still found)
 		float Wd = 4.0f + PicW(S.Picture, Ht - 2.0f) + 4.0f;
 		for (const FWbGoodCount& G : S.Waiting) { Wd += ChipW(G.Picture, FString::FromInt(G.Count), Ht - 4.0f) + 3.0f; }
-		const FWbRect R(P.X - Wd * 0.5f, P.Y - Ht - 6.0f, Wd, Ht + 4.0f);
+		FWbRect R(P.X - Wd * 0.5f, P.Y - Ht - 6.0f, Wd, Ht + 4.0f);
+		// a station's sign beside it (a works by its station): the chip steps up above the sign
+		for (int32 Pass = 0; Pass < 2; ++Pass)
+		{
+			for (const FWbHud::FSign& Sg : H.SignRects)
+			{
+				if (R.X < Sg.R.R() + 4.0f && R.R() > Sg.R.X - 4.0f && R.Y < Sg.R.B() + 4.0f && R.B() > Sg.R.Y - 4.0f) { R.Y = Sg.R.Y - R.H - 6.0f; }
+			}
+		}
 		if (R.R() < 0 || R.X > H.W || R.B() < H.BarBottom || R.Y > H.H) { continue; }
 		bool bUnder = false;
 		for (const FWbRect& Pn : H.PrevPanes) { if (R.X < Pn.R() && R.R() > Pn.X && R.Y < Pn.B() && R.B() > Pn.Y) { bUnder = true; break; } }

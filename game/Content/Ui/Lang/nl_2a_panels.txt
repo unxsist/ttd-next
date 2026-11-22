@@ -51,3 +51,6 @@ nl: Trein {1}: {2}
 
 en: Stops made
 nl: Haltes gemaakt
+
+en: Log wagon
+nl: Stammenwagen

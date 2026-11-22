@@ -72,7 +72,7 @@ void FWbPanels::Research()
 	// ---- the nodes ----
 	const float Room = Cr.W - 2 * Pad;
 	const double NowS = FPlatformTime::Seconds();
-	const bool bFocus = NowS - GWbResearchFocusAt < 3.0;
+	const bool bFocus = NowS - GWbResearchFocusAt < 4.0;
 	auto Base = [&](const FWbNode& N) { return FVector2f(N.Cell.X * (NodeW + ColGap), N.Cell.Y * (NodeH + RowGap)); };
 	if (bFocus)
 	{
@@ -103,7 +103,13 @@ void FWbPanels::Research()
 	}
 	for (const FWbNode& N : Nodes)
 	{
-		const FWbRect R = NodeRect(N);
+		FWbRect R = NodeRect(N);
+		// a later node holds only its picture, name and what it opens: its tile is that tall, in the middle of its row
+		if (N.State == EWbNodeState::Later)
+		{
+			const float Lh = 12.0f + 112.0f + 32.0f + (N.Opens.Num() > 0 ? 50.0f : 0.0f) + 6.0f;
+			R = FWbRect(R.X, R.Y + (R.H - Lh) * 0.5f, R.W, Lh);
+		}
 		const bool bOpen = N.State == EWbNodeState::Open, bSel = N.State == EWbNodeState::Selected, bLater = N.State == EWbNodeState::Later;
 		const FName Id(*FString::Printf(TEXT("research_select_%d"), N.Index));
 		// a Ready or Selected node takes the click; an open or later one does not
@@ -113,8 +119,9 @@ void FWbPanels::Research()
 		// a short glow when it has just opened, or when a locked thing's click brought it here
 		const double Since = NowS - N.OpenedAt;
 		float Glow = bOpen && Since < 4.0 ? float(1.0 - Since / 4.0) : 0.0f;
-		if (bFocus && N.Id == GWbResearchFocus) { Glow = FMath::Max(Glow, 0.6f + 0.4f * FMath::Sin(float(NowS) * 6.0f)); }
-		if (Glow > 0.0f) { for (const FWbShadowLayer& L : D.L.PulseGlow) { FWbShadowLayer G = L; G.C = G.C.MulA(Glow); D.Shadow(R, G, D.L.Radius); } }
+		const bool bFocused = bFocus && N.Id == GWbResearchFocus;
+		if (bFocused) { Glow = 1.0f; }
+		if (Glow > 0.0f) { for (const FWbShadowLayer& L : D.L.PulseGlow) { FWbShadowLayer G = L; G.C = G.C.MulA(Glow); D.Shadow(R.Inset(-4.0f), G, D.L.Radius + 4.0f); } }
 		// the tile
 		for (const FWbShadowLayer& L : (bSel || bHover) ? D.L.ShadowLift : D.L.Shadow) { D.Shadow(R, L, D.L.Radius); }
 		D.Fill(R, bLater ? D.L.Card : bHover ? D.L.WellHover : D.L.CardSolid, D.L.Radius);
@@ -178,6 +185,12 @@ void FWbPanels::Research()
 			}
 		}
 		Tip(FName(*FString::Printf(TEXT("node_%d"), N.Index)), Pr, N.Name, FString());
+		// brought here by a locked thing's click: a teal ring that pulses round the tile
+		if (bFocused)
+		{
+			const float A = 0.55f + 0.45f * FMath::Sin(float(NowS) * 7.0f);
+			D.Stroke(R.Inset(-6.0f), D.L.Accent.MulA(A), D.L.Radius + 6.0f, 4.0f, false);
+		}
 	}
 	D.PopClip();
 }

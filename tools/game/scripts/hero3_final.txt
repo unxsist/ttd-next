@@ -1,0 +1,79 @@
+# hero-3 (day 2026-11-22), the last turn: the demo railway on Fast with the steam on the real clock (steam.game_time 0:
+# the playtest's ribbon) and in game time (1); the terminus's standing engines with the old column values (the band
+# across the roofs) and the new; a start close up (8 tiles, the camera on train 1's engine). Editor run:
+#   UE_SLOT_SHARE=1 tools/game/run.sh hero3-final tools/game/scripts/hero3_final.txt --res 3440x1440 -load=<demo.wbsave>
+play
+preset 3
+speed 1
+xmouse 4 720
+console wb.Set wind.gust 0
+cam 72 51 -30 24
+wait 60
+console wb.Set steam.stand_life 6
+console wb.Set steam.stand_fade 1.4
+console wb.Set steam.stand_wind_max 1
+console wb.Set steam.stand_wind_rate 0.12
+waitsec 7
+jshot terminus_band_before
+console wb.Set steam.stand_life 4.2
+console wb.Set steam.stand_fade 2.2
+console wb.Set steam.stand_wind_max 0.55
+console wb.Set steam.stand_wind_rate 0.08
+waitsec 7
+jshot terminus_band_after
+cam 72 51.5 -30 12
+waitsec 3
+jshot terminus12_after
+speed 4
+console wb.Set steam.game_time 0
+cam 79 53 -35 30
+waitsec 8
+jshot fast_before
+console wb.Set steam.game_time 1
+waitsec 8
+jshot fast_after
+cam 72 51 -30 24
+waitsec 4
+jshot terminus_fast_after
+speed 1
+console wb.Set train.cam_follow 1
+console wb.Set train.cam_ahead_m 4
+console wb.Set train.cam_tiles 8
+cam 72 51 -45 8
+until status 1 train_standing 150
+cmd stop 1
+waitsec 6
+jshot stand8
+cmd start 1
+jshot start8_00
+waitsec 0.25
+jshot start8_01
+waitsec 0.25
+jshot start8_02
+waitsec 0.25
+jshot start8_03
+waitsec 0.25
+jshot start8_04
+waitsec 0.25
+jshot start8_05
+waitsec 0.25
+jshot start8_06
+waitsec 0.25
+jshot start8_07
+waitsec 0.25
+jshot start8_08
+waitsec 0.25
+jshot start8_09
+waitsec 0.25
+jshot start8_10
+waitsec 0.25
+jshot start8_11
+waitsec 0.25
+jshot start8_12
+waitsec 0.25
+jshot start8_13
+waitsec 0.25
+waitsec 3
+jshot run8
+console wb.Set train.cam_follow 0
+quit

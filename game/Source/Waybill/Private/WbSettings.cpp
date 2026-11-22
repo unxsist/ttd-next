@@ -9,6 +9,7 @@
 #include "Misc/CommandLine.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
+#include "RHI.h"
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
 #include "Serialization/JsonWriter.h"
@@ -22,6 +23,9 @@ FString FWbSettings::File()
 
 void FWbSettings::Load()
 {
+	// Until the player picks one, the preset follows the graphics card (the player played the night build of 2026-11-22 on High
+	// without knowing: every picture the player had been shown was Top).
+	Preset = WbGraphics::DefaultPreset();
 	FString Text;
 	if (!FFileHelper::LoadFileToString(Text, *File())) { return; }
 	TSharedPtr<FJsonObject> J;
@@ -54,6 +58,19 @@ FString FWbSettings::EffectiveLanguage() const
 	if (Language == TEXT("en") || Language == TEXT("nl")) { return Language; }
 	const FString Sys = FInternationalization::Get().GetCurrentLanguage()->GetTwoLetterISOLanguageName();
 	return Sys == TEXT("nl") ? FString(TEXT("nl")) : FString(TEXT("en"));
+}
+
+int32 WbGraphics::DefaultPreset()
+{
+	// By the card's own memory: Top (Lumen) where there is room for it, Medium on a small card. -wbpreset=N overrides.
+	int32 Forced = -1;
+	if (FParse::Value(FCommandLine::Get(), TEXT("wbpreset="), Forced)) { return FMath::Clamp(Forced, 0, 3); }
+	FTextureMemoryStats Stats;
+	RHIGetTextureMemoryStats(Stats);
+	const int64 Mb = Stats.DedicatedVideoMemory > 0 ? Stats.DedicatedVideoMemory / (1024 * 1024) : 0;
+	const int32 P = Mb >= 10000 ? 3 : Mb >= 5500 ? 2 : Mb > 0 ? 1 : 2;
+	UE_LOG(LogWb, Display, TEXT("LogWb: graphics card memory %lld MB, default preset %s"), Mb, PresetName(P));
+	return P;
 }
 
 namespace

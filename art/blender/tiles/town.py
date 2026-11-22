@@ -2169,7 +2169,7 @@ def rock_cluster(seed, big, n_mid, n_small, spread, warm):
         boulder(g, c, size, rng, flat=float(rng.uniform(0.75, 1.0)), sub=2, col=tint())
     for i in range(n_mid + n_small):
         mid = i < n_mid
-        size = float(rng.uniform(0.55, 1.0)) if mid else float(rng.uniform(0.15, 0.35))
+        size = float(rng.uniform(0.6, 1.15)) if mid else float(rng.uniform(0.18, 0.4))
         a = float(rng.uniform(0, 2 * math.pi))
         r = float(rng.uniform(big[0] * 0.9, spread * (0.75 if mid else 1.0)))
         c = (math.cos(a) * r, math.sin(a) * r, -size * 0.15)
@@ -2186,10 +2186,10 @@ def rock_cluster(seed, big, n_mid, n_small, spread, warm):
 
 
 def sc_rock(which):
-    return {"a": lambda: rock_cluster(201, [2.2, 1.6, 1.2], 6, 9, 5.2, False),
-            "b": lambda: rock_cluster(202, [2.8, 1.4], 5, 8, 4.6, True),
-            "c": lambda: rock_cluster(203, [1.7, 1.5, 1.3, 1.0], 6, 10, 5.4, False),
-            "d": lambda: rock_cluster(204, [1.4, 1.1], 8, 12, 5.6, True)}[which]()
+    return {"a": lambda: rock_cluster(201, [2.4, 1.8, 1.4], 10, 14, 6.0, False),
+            "b": lambda: rock_cluster(202, [3.0, 1.6], 9, 12, 5.6, True),
+            "c": lambda: rock_cluster(203, [1.9, 1.7, 1.4, 1.1], 9, 14, 6.0, False),
+            "d": lambda: rock_cluster(204, [1.6, 1.3], 12, 16, 6.2, True)}[which]()
 
 
 # ------------------------------------------------------------------ export and review

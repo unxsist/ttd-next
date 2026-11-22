@@ -96,6 +96,9 @@ private:
 	TArray<FName> ToSpawn;
 	int32 SpawnAt = 0;
 	int32 TourAt = 0;
+	int32 ViewFrames = 0;
+	int32 QuickRun = 0;
+	float TourMinMs = 1000.0f;
 	TArray<FVector4> TourViews;    // x, y tiles, yaw, tiles across
 
 	UPROPERTY(Transient) TArray<TObjectPtr<UPrimitiveComponent>> Warm;

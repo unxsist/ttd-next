@@ -116,6 +116,21 @@ wait 10
 xdrag tile:26.5,51.5 tile:29.5,51.5 20
 tool none
 waitsec 1.5
+# the same kinds once more elsewhere: slow only above is a first-build cost, slow here too is the build itself
+phase station_2
+tool station
+cam 27.5 52 -40 24
+wait 10
+xdrag tile:26.5,53.5 tile:29.5,53.5 20
+tool none
+waitsec 1.5
+phase crossing_2
+tool track
+cam 21 40.5 -40 16
+wait 10
+xdrag tile:18.5,40.5 tile:24.5,40.5 20
+tool none
+waitsec 1.5
 phase tunnel
 cam 71 31 -45 20
 wait 10

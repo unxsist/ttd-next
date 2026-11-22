@@ -328,11 +328,17 @@ bool AWbWarmup::TickWarm(float Dt)
 			// The tour: the places the player will see first, near and far.
 			TourViews.Reset();
 			const wbg::Core& C = Game->Core();
+			const double Mw = C.width(), Mh = C.height();
 			TourViews.Add(FVector4(Best.X, Best.Y, BestYawDeg, 12.0));
 			TourViews.Add(FVector4(Best.X, Best.Y, BestYawDeg + 90.0, 24.0));
-			for (const wbg::Town& T : C.towns()) { if (TourViews.Num() < 8) { TourViews.Add(FVector4(T.cx + 0.5, T.cy + 0.5, -45.0, 20.0)); } }
-			TourViews.Add(FVector4(C.width() * 0.5, C.height() * 0.5, -45.0, 128.0));
-			TourViews.Add(FVector4(C.width() * 0.5, C.height() * 0.5, 135.0, 70.0));
+			for (const wbg::Town& T : C.towns()) { if (TourViews.Num() < 9) { TourViews.Add(FVector4(T.cx + 0.5, T.cy + 0.5, -45.0, 20.0)); } }
+			// the map's quarters from halfway out, then the whole map from the four sides
+			for (int32 q = 0; q < 4; ++q) { TourViews.Add(FVector4(Mw * (q % 2 ? 0.72 : 0.28), Mh * (q / 2 ? 0.72 : 0.28), -45.0 + 90.0 * q, 64.0)); }
+			for (int32 q = 0; q < 4; ++q) { TourViews.Add(FVector4(Mw * 0.5, Mh * 0.5, -45.0 + 90.0 * q, 128.0)); }
+			// where the player starts: the first view and the title's
+			TourViews.Add(FVector4(Best.X, Best.Y, BestYawDeg, 80.0));
+			TourViews.Add(FVector4(Best.X, Best.Y, BestYawDeg, 40.0));
+			TourViews.Add(FVector4(Best.X, Best.Y, BestYawDeg + 25.0, 28.0));
 			TourAt = 0;
 			Next(EStage::Tour);
 		}
@@ -341,18 +347,31 @@ bool AWbWarmup::TickWarm(float Dt)
 	case EStage::Tour:
 	{
 		Status(TEXT("Lighting the sky"));
-		const int32 FramesPer = 4;
-		const int32 View = StageFrames / FramesPer;
-		if (View < TourViews.Num())
+		// Each view stays until its frames are quick again: what a place costs the first time it is seen (measured:
+		// render-thread frames of 20-40 ms on the first look at the whole map, none on the second) is paid here.
+		// At least 8 frames, then 4 quick ones in a row, at most 90 frames a view.
+		if (StageFrames == 1) { TourAt = 0; ViewFrames = 0; QuickRun = 0; TourMinMs = 1000.0f; }
+		if (TourAt < TourViews.Num())
 		{
-			if (StageFrames % FramesPer == 1 || FramesPer == 1)
+			if (ViewFrames == 0)
 			{
-				const FVector4& V = TourViews[View];
+				const FVector4& V = TourViews[TourAt];
 				if (AWbCameraRig* Rig = Game->GetRig()) { Rig->Place(FVector2D(V.X, V.Y), V.Z, V.W); }
+				QuickRun = 0;
 			}
+			++ViewFrames;
+			// quick: near the quickest frame of the tour so far (a capped or slower machine has its own pace)
+			const float Ms = Dt * 1000.0f;
+			TourMinMs = FMath::Min(TourMinMs, Ms);
+			QuickRun = ViewFrames > 2 && Ms < FMath::Max(13.0f, TourMinMs * 1.35f + 2.0f) ? QuickRun + 1 : 0;
+			if ((ViewFrames >= 8 && QuickRun >= 4) || ViewFrames >= 90) { ++TourAt; ViewFrames = 0; }
 		}
-		Progress = 0.82f + 0.15f * FMath::Clamp(float(View) / FMath::Max(1, TourViews.Num()), 0.0f, 1.0f);
-		if (View >= TourViews.Num() && (Pending() == 0 || Now - StageAt > 20.0)) { Next(EStage::Final); }
+		Progress = 0.82f + 0.15f * FMath::Clamp(float(TourAt) / FMath::Max(1, TourViews.Num()), 0.0f, 1.0f);
+		if (TourAt >= TourViews.Num() && (Pending() == 0 || Now - StageAt > 30.0))
+		{
+			UE_LOG(LogWb, Display, TEXT("LogWb: warm-up: %d views toured in %.1f s"), TourViews.Num(), Now - StageAt);
+			Next(EStage::Final);
+		}
 		break;
 	}
 	case EStage::Final:

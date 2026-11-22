@@ -143,7 +143,14 @@ bool FWbTools::CommandNow(wbg::Cmd& C, TArray<wbg::PieceRef>& ExtraRed) const
 			C.x = C.x1 = Tx; C.y = C.y1 = Ty;
 			const int32 Fx = FMath::Clamp(FMath::FloorToInt32(HoverFrac.X * 256.0), 0, 255), Fy = FMath::Clamp(FMath::FloorToInt32(HoverFrac.Y * 256.0), 0, 255);
 			C.piece = bRem ? NearestPiece(Tx, Ty, HoverFrac.X, HoverFrac.Y, true) : Core.drag_piece(Tx, Ty, Fx, Fy, Tx, Ty);
-			if (C.piece == 0xFF) { return false; }    // removing, and no track on this tile
+			if (C.piece == 0xFF)
+			{
+				// removing, and no track on this tile: hovering shows nothing; a press asks the core by the drag's rule, so
+				// the player is told why ("A town's road cannot be cleared", smoke_world) instead of "Nothing to do there."
+				if (!bDragging) { return false; }
+				C.x = DragStart.X; C.y = DragStart.Y; C.x1 = Tx; C.y1 = Ty;
+				C.piece = Core.drag_piece(DragStart.X, DragStart.Y, DragFx, DragFy, Tx, Ty);
+			}
 		}
 		return true;
 	}

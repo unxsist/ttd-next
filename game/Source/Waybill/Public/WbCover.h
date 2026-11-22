@@ -56,6 +56,7 @@ private:
 	 *  the Tint of every leaf and needle, plant.grade_grass of the grass, ferns, reeds and lilies. */
 	UPROPERTY(Transient) TMap<TObjectPtr<UMaterialInterface>, TObjectPtr<UMaterialInstanceDynamic>> PlantMids;
 	TMap<TObjectPtr<UMaterialInterface>, FLinearColor> BaseTints;
+	TMap<TObjectPtr<UMaterialInterface>, float> BaseTransmit;
 	void OverridePlantMaterials(UInstancedStaticMeshComponent* Comp);
 	void ApplyPlantTint(UMaterialInterface* Src, UMaterialInstanceDynamic* Mid);
 	void ApplyPlantTints();

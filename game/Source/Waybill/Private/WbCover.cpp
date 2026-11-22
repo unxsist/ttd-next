@@ -144,6 +144,8 @@ void AWbCover::OverridePlantMaterials(UInstancedStaticMeshComponent* Comp)
 			Mid = UMaterialInstanceDynamic::Create(M, this);
 			FLinearColor Tint;
 			if (M->GetVectorParameterValue(FHashedMaterialParameterInfo(TEXT("Tint")), Tint)) { BaseTints.Add(M, Tint); }
+			float Transmit = 0.0f;
+			if (M->GetScalarParameterValue(FHashedMaterialParameterInfo(TEXT("TransmitAmount")), Transmit)) { BaseTransmit.Add(M, Transmit); }
 			ApplyPlantTint(M, Mid);
 		}
 		Comp->SetMaterial(i, Mid);
@@ -161,6 +163,8 @@ void AWbCover::ApplyPlantTint(UMaterialInterface* Src, UMaterialInstanceDynamic*
 		const FLinearColor G = bTree ? T.C(TEXT("plant.grade"), FLinearColor::White) : bLow ? T.C(TEXT("plant.grade_grass"), FLinearColor::White) : FLinearColor::White;
 		Mid->SetVectorParameterValue(TEXT("Tint"), FLinearColor(Base->R * G.R, Base->G * G.G, Base->B * G.B, 1.0f));
 	}
+	// plant.transmit: how much light comes through every leaf and needle (1 = as made); less keeps the crowns' depth
+	if (const float* Tr = BaseTransmit.Find(Src); Tr && bTree) { Mid->SetScalarParameterValue(TEXT("TransmitAmount"), *Tr * T.F(TEXT("plant.transmit"), 1.0f)); }
 	ApplyTuned(Mid, FString(TEXT("plant.")) + Slot + TEXT("."));
 }
 

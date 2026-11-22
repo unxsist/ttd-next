@@ -55,6 +55,7 @@ namespace wbg
 		bool house = false;     // a house, church, town hall or square
 		u8 rocks = 0;           // rocks on the tile (0 none)
 		u32 town = 0;           // the town a road or house belongs to
+		u32 works = 0;          // 2a: a camp or works stands here (its id; also in structure)
 		u8 field = 0;           // fields (docs/rules/12-fields.md): a farm field's crop + 1 (0 none); see Core::field
 		/** Taken by scenery the plants keep off: a road, a house or a river (rocks keep their own patch). */
 		bool taken() const { return river || road || house; }
@@ -85,7 +86,7 @@ namespace wbg
 	struct TunnelView { u32 id = 0; u8 axis = 0; TunnelPortalView portals[2]; i32 length = 0; };
 
 	/** One vehicle of a train, posed on the rounded line (wb::present): the middle of the vehicle on the formation. */
-	enum class VehicleKind : u8 { TankEngine = 0, OpenWagon = 1, Coach = 2, TenderEngine = 3, CoveredVan = 4, Count = 5 };
+	enum class VehicleKind : u8 { TankEngine = 0, OpenWagon = 1, Coach = 2, TenderEngine = 3, CoveredVan = 4, LogWagon = 5 /* 2a */, Count = 6 };
 	inline bool is_engine(VehicleKind k) { return k == VehicleKind::TankEngine || k == VehicleKind::TenderEngine; }
 	/** in_depot: behind the depot's doors (drawn hidden). travelled: tiles the train has run (wheels and rods). */
 	struct Vehicle { VehicleKind kind = VehicleKind::TankEngine; float x = 0, y = 0, z = 0; float yaw_deg = 0, pitch_deg = 0; bool in_depot = false; float travelled = 0; float roll_deg = 0; /* 1c: a wreck tipped over */ };
@@ -103,7 +104,7 @@ namespace wbg
 	struct StationView { u32 id = 0; std::string name; std::vector<PlatformView> tiles; i32 lo_x = 0, lo_y = 0, hi_x = 0, hi_y = 0; float sign_x = 0, sign_y = 0, sign_z = 0; };
 	struct DepotView { u32 id = 0; i32 x = 0, y = 0; u8 exit = 1; float yaw_deg = 0, z = 0; bool foundation = false; i32 trains_inside = 0; };
 	enum class OrderKind : u8 { Station = 0, Depot = 1 };
-	struct Order { OrderKind kind = OrderKind::Station; u32 target = 0; bool non_stop = true; };
+	struct Order { OrderKind kind = OrderKind::Station; u32 target = 0; bool non_stop = true; bool full_load = false; /* 2a */ };
 	/** The status keys of a train (the game makes the sentence): see TrainInfo::status. */
 	enum class TrainStatus : u8 { NoOrders = 0, Heading = 1, Standing = 2, Stopped = 3, InDepot = 4, NoWay = 5, HeadingDepot = 6, NoWayDepot = 7 };
 	struct TrainInfo
@@ -190,11 +191,16 @@ namespace wbg
 	};
 	/** A hint when trains block each other: kind 0 deadlock, 1 long wait, 2 no route, 3 no safe place, 4 crash, 5 depot
 	 *  blocked; the sentence, the place, the trains, and the helper's fix when it knows one. */
-	struct Hint { u32 id = 0; u8 kind = 0; std::string text; i32 x = 0, y = 0; std::vector<u32> trains; bool has_fix = false; i32 fix_x = 0, fix_y = 0; };
+	struct Hint { u32 id = 0; u8 kind = 0; std::string text; i32 x = 0, y = 0; std::vector<u32> trains; bool has_fix = false; i32 fix_x = 0, fix_y = 0; u32 locked_by = 0; /* 2a: the research node its fix waits on */ };
 	/** A crash whose wreck is on the track: where, which trains, the news sentence, its vehicles as they lie. */
 	struct Wreck { u32 id = 0; i32 x = 0, y = 0; std::vector<u32> trains; std::string text; std::vector<Vehicle> vehicles; i32 clear_in = 0; };
 
 	struct PointMove { i32 x = 0, y = 0; i32 from = 0, to = 0; };
+	/** 2a: a count of one good (0 logs, 1 timber, ...), what a refused command lacks, a works in an outcome. */
+	struct GoodCount { u8 good = 0; i64 count = 0; };
+	struct GoodShort { u8 good = 0; i64 need = 0, have = 0; };
+	/** kind: 0 camp, 1 sawmill (wb::WorksKind). x, y: its south-west tile. */
+	struct WorksAt { u32 id = 0; u8 kind = 1; i32 x = 0, y = 0; u8 w = 3, h = 2; bool rotated = false; };
 	struct PointRefusal { i32 x = 0, y = 0; i32 reason = 0; };
 	struct Price
 	{
@@ -231,6 +237,11 @@ namespace wbg
 		std::vector<TileRef> crossings_removed; // crossings whose track goes (the road stays)
 		// 1c
 		std::vector<SignalAt> signals_added, signals_removed;
+		// 2a: the chain (docs/rules/16-goods-and-stock.md, 17-research.md)
+		std::vector<GoodCount> cost;        // what it costs in goods (empty: free, a basic)
+		std::vector<GoodShort> missing;     // refused for want of goods: "needs 12, you have 5" (key "not_enough_goods")
+		u32 locked_by = 0;                  // refused because this research node has not opened (key "locked"; 0 none)
+		std::vector<WorksAt> works_added, works_removed;
 	};
 
 	enum class CmdKind : u8
@@ -240,7 +251,11 @@ namespace wbg
 		BuildStation, RemoveStation, BuildDepot, RemoveDepot, RenameStation, BuyVehicle, SellVehicle, CloneTrain, StartStopTrain,
 		TurnRound, SendToDepot, AddOrder, RemoveOrder, SkipOrder, SetOrderNonStop,
 		// 1c
-		BuildSignal, BuildSignals, RemoveSignal, RemoveSignals, PlaceSuggested
+		BuildSignal, BuildSignals, RemoveSignal, RemoveSignals, PlaceSuggested,
+		// 2a: the chain. PlaceWorks: x, y the footprint's lowest corner tile, dir the quarter turns, target the works kind.
+		// RemoveWorks: x, y a tile of it. SetFullLoad: id the train, index the order line, flag on. SelectResearch: index
+		// the node. SetSandbox: flag on.
+		PlaceWorks, RemoveWorks, SetFullLoad, SelectResearch, SetSandbox
 	};
 	struct Cmd
 	{
@@ -262,6 +277,27 @@ namespace wbg
 		// line that starts with piece, every index tiles. RemoveSignal(s) the same. PlaceSuggested: the helper at (x, y).
 		u8 sig_kind = 0;
 	};
+
+	// ---- 2a: the chain (core/include/wb/chain.h, docs/rules/16-goods-and-stock.md, 17-research.md) ----
+	/** A kind of works: 0 the woodcutters' camp (a source on the map), 1 the sawmill (placed by the player). */
+	struct WorksKindInfo { u8 kind = 0; std::string key, name; bool source = false; u8 w = 2, h = 2; std::vector<GoodCount> takes, makes; i32 ticks_per_unit = 0; i32 pile_cap = 0; };
+	/** A camp or works: input (goods delivered, waiting to be worked), output (its own pile), stations that reach it. */
+	struct WorksInfo
+	{
+		u32 id = 0; u8 kind = 0; i32 x = 0, y = 0; u8 w = 2, h = 2; bool rotated = false; i32 level = 0;
+		std::vector<GoodCount> input, output; bool working = false; i64 made = 0;
+		std::vector<u32> stations; u32 sends_to = 0;
+	};
+	struct StationCargo { u32 station = 0; std::vector<GoodCount> waiting; std::vector<u32> reaches; std::vector<u8> gives, takes; };
+	struct VehicleLoad { VehicleKind kind = VehicleKind::TankEngine; bool carries = false; u8 good = 0; i32 amount = 0, capacity = 0; };
+	struct TrainLoad { std::vector<VehicleLoad> vehicles; bool unloading = false, loading = false, waiting_full_load = false; };
+	/** kind: 0 made, 1 trains running, 2 towns linked, 3 stations, 4 trains owned. */
+	struct DeedInfo { u8 kind = 0; u8 good = 1; i64 target = 0, progress = 0; bool done = false; };
+	/** state: 0 later, 1 waiting (can be selected), 2 selected, 3 open. opens: wb::Unlock (0 signals, 1 tender engine,
+	 *  2 long bridges, 3 tunnels). */
+	struct NodeInfo { u32 id = 0; std::string key, name; u8 state = 0; i32 col = 0, row = 0; std::vector<u32> after; std::vector<u8> opens; std::vector<DeedInfo> deeds; u64 opened_tick = 0; };
+	/** kind: 0 first arrival of a good at a station, 1 a works' first unit, 2 a node opened. */
+	struct ChainEventInfo { u64 seq = 0, tick = 0; u8 kind = 0; u8 good = 0; u32 station = 0, works = 0, node = 0, train = 0; i32 x = 0, y = 0; };
 
 	/** Changes since a revision: the tiles to draw again. */
 	struct Changes { u64 revision = 0; bool all = false; std::vector<TileRef> tiles; bool structures = false; };
@@ -383,6 +419,38 @@ namespace wbg
 		std::string wait_text(u32 train) const;
 		/** True when the core has signals (its implementation is in). */
 		static bool has_signals();
+
+		// ---- 2a: the chain ----
+		/** The map maker's camps for the next new_game (and the map starts as a game, sandbox off). */
+		void set_world_camps(bool camps);
+		bool world_camps() const;
+		static int good_count();
+		static std::string good_key(u8 good);
+		static std::string good_name(u8 good);
+		static bool good_raw(u8 good);
+		i64 stock(u8 good) const;
+		std::vector<GoodCount> stock() const;
+		std::vector<u8> goods_in_play() const;
+		u64 stock_revision() const;
+		static WorksKindInfo works_kind(u8 kind);
+		std::vector<u8> placeable_works() const;
+		std::vector<WorksInfo> works() const;
+		u32 works_at(i32 x, i32 y) const;
+		u64 works_revision() const;
+		StationCargo station_goods(u32 station) const;
+		std::vector<u32> works_in_reach(i32 x0, i32 y0, i32 x1, i32 y1) const;
+		static bool vehicle_carries(VehicleKind k, u8& good, i32& capacity);
+		TrainLoad train_cargo(u32 train) const;
+		std::vector<NodeInfo> research_nodes() const;
+		u32 selected_node() const;
+		/** The node that opens an unlock (0 signals, 1 tender engine, 2 long bridges, 3 tunnels), 0 when open. */
+		u32 locked_by(u8 unlock) const;
+		u32 vehicle_locked_by(VehicleKind k) const;
+		u64 research_revision() const;
+		std::vector<GoodCount> vehicle_cost(VehicleKind k) const;
+		std::vector<ChainEventInfo> chain_events(u64 after_seq) const;
+		bool sandbox() const;
+		static i32 reach();
 
 		/** A line describing a tile for F8's debug.json (heights, pieces, what is above, trains on it): JSON object text. */
 		std::string describe(i32 x, i32 y) const;

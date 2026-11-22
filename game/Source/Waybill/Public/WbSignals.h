@@ -14,7 +14,6 @@
 #include "WbMotion.h"
 #include "UObject/StrongObjectPtr.h"
 #include "WbCore.h"
-#include "WbSteps.h"
 #include "WbSignals.generated.h"
 
 class UInstancedStaticMeshComponent;
@@ -67,10 +66,6 @@ public:
 	/** Crashes seen so far (scripts). */
 	int32 CrashesSeen() const { return SeenWrecks.Num(); }
 	int32 NumDrawn() const { return DrawnSignals; }
-	/** Round 3: "First steps" (WbSteps.h); the interface draws its card. */
-	FWbSteps Steps;
-	/** True while the steps card is to be shown (a new map, not closed for good, not long finished). */
-	bool StepsVisible() const;
 
 private:
 	UPROPERTY(Transient) TObjectPtr<UWbGame> Game;

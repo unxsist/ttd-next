@@ -1,8 +1,10 @@
-// The interface of step 1a (docs/steps/1a section 11, sketch art/2d/reboot/ui_top_light): one slim light bar at the
-// top (Rail, Land, Train, Undo, Redo, the three speeds, New map, Settings), the active group's tools in a strip under
-// it, tooltips with hotkeys, the tag at the pointer, the hint line at the bottom, the tile under the pointer outlined,
-// the plain main menu and Settings. Drawn with the interface's draw list (WbUiCore.h) in reference pixels; every text
-// goes through the language table at the draw layer.
+// The interface of step 2a (the notes of step 2a-first-chain section 3, the mock-up art/2d/ui2/look_light/ui2_light.png):
+// pictures, not words. The bar of picture buttons at the bottom centre with its trays (Ui/WbBar.cpp), the stock strip
+// top left, the icon tray top right and the goal card bottom left (Ui/WbTray.cpp), the context panel, the research
+// screen and the chips over the world (ui-panels: Ui/WbPanels.h), the cost chips and a refusal at the pointer, the
+// tile under the pointer outlined, the title and Settings (Ui/WbTitle.cpp). A hover shows a name and a key, nothing
+// longer. Drawn with the interface's draw list (WbUiCore.h, the look FWbLook) in reference pixels; every text goes
+// through the language table at the draw layer.
 #pragma once
 
 #include "CoreMinimal.h"
@@ -15,8 +17,8 @@ class UWbGame;
 class FSlateWindowElementList;
 class UTexture2D;
 
-/** 1c: a calm card at the bottom left (the notes of step 1c-signals section 4): a hint when trains block each other, a
- *  news line (a crash). Never a pop-up that stops play: it sits there until it is no longer true or is closed. */
+/** 1c: what was a card at the bottom left (a hint when trains block each other, a crash). Since 2a it is no longer drawn
+ *  (the icon tray shows the chain's news instead); AWbSignals still fills it and scripts check it (expect cards_min). */
 struct FWbCard
 {
 	FString Key;                 // stable while the same thing is meant ("hint_3", "crash_12")
@@ -51,7 +53,7 @@ public:
 	FWbDraw D;
 	float W = 0, H = 0;          // reference pixels
 
-	/** A short message over the hint line (Undone, Saved), seconds to show. */
+	/** A short word over the bar for a moment (Undone, Saved), seconds to show. */
 	void Toast(const FString& Text, float Seconds = 2.5f) { ToastText = Text; ToastLeft = Seconds; }
 	/** The station whose name sign is under the pointer (last frame), 0 none. */
 	uint32 HoveredSign() const { return SignHover; }
@@ -62,31 +64,36 @@ public:
 	void Wheel(float Delta);
 	void AddFloat(const FString& Text, const FVector& World) { Floats.Add({ Text, World, 0.0f }); if (Floats.Num() > 12) { Floats.RemoveAt(0); } }
 
-	// ---- 1c: the handbook (F1) and the cards (Ui/WbHandbook.cpp) ----
-	bool IsBookOpen() const { return bBook; }
-	/** Opens the handbook at a page id ("" the contents). */
-	void OpenBook(const FString& Page);
-	void CloseBook() { bBook = false; }
-	/** A handbook control: handbook (F1, toggles), hb_close, hb_contents, hb_prev, hb_next, hb_page_<id>. */
-	void BookAction(const FString& Id);
-	FString BookPageId() const { return Pages.IsValidIndex(BookAt) ? Pages[BookAt].Id : FString(); }
-	/** The cards shown at the bottom left; the game fills them every frame (newest first). */
+	/** 1c: the cards' data (no longer drawn, see FWbCard); AWbSignals fills them every frame (newest first). */
 	TArray<FWbCard> Cards;
 
 private:
-	struct FCtl { FName Id; FWbRect R; };
-	struct FTip { FString Title, Key, Text; };
-	bool Button(FName Id, const FWbRect& R, FName Icon, const FString& Label, bool bOn, bool bEnabled, const FTip& Tip, bool bLabelBelow);
+	struct FCtl { FName Id; FWbRect R; bool bLocked = false; };     // bLocked: a click opens the research screen
+	struct FTip { FString Title, Key, Text; FName Picture; };          // Picture: a locked thing's node
+	/** A control: registers it for the pointer and scripts (ui:<id>) and gives the state to draw it in. */
+	EWbLook Hit(FName Id, const FWbRect& R, bool bActive = false, bool bLocked = false);
+	/** Its hover: a name and a key (LockPicture: the node that opens a locked thing, shown beside the name). */
+	void Tip(FName Id, const FWbRect& R, const FString& Name, const FString& Key, FName LockPicture = NAME_None);
+	/** The hover of R shows below it instead of above (the top of the screen). */
+	void HoverBelow(const FWbRect& R) { if (bHoverTip && HoverRect.X == R.X && HoverRect.Y == R.Y) { bHoverAbove = false; } }
+	// ---- 2a ui-shell: the bar and its trays (Ui/WbBar.cpp) ----
 	void Bar();
-	void Strip();
-	void SignalStrip(float Top);     // 1c
+	void BarTray();
+	void BarToast();
+	bool BarActive(const FString& Id) const;
+	TMap<FName, FWbRect> BarButtons;
+	FWbRect BarRect;
+	// ---- 2a ui-shell: the stock strip, the icon tray, the goal card (Ui/WbTray.cpp) ----
+	void StockStrip(float Dt);
+	void NewsTray();
+	void GoalCard();
+	TMap<int32, float> ShownStock;     // the count each chip shows while it rolls to the real one
+	TSet<uint32> SeenSent;             // news marked seen by a hover
 	void Pointer();
-	void HintLine();
 	void Title();      // first-view: the title screen and the loading screen (Ui/WbTitle.cpp)
 	void Loading();
 	void Settings();
 	void Tooltip();
-	void Panel(const FWbRect& R, float Radius = 0.0f);
 	float AutoScale(float ViewH) const;
 
 	UWbGame* Game = nullptr;
@@ -106,24 +113,12 @@ private:
 	FTip HoverTip;
 	FWbRect HoverRect;
 	bool bHoverTip = false;
+	bool bHoverAbove = true;
 	// ---- 1b: the dock on the right, name signs over stations, the selected train's mark (Ui/WbDock.cpp) ----
 	void Dock();
 	void Signs();
 	void TownLabels();      // world-game: the towns' names over the map (Ui/WbTownLabels.cpp)
 	void TrainMark();
-	float DockHeader(const FWbRect& R, FName Icon, const FString& Title, const FString& Sub, const FWbCol& SubInk);
-	float DockSection(float X, float Y, float Wd, const FString& Label, const FString& Right = FString());
-	bool DockRow(FName Id, const FWbRect& R, bool bSel, bool bMark);
-	using FDockButton = TTuple<FName, FName, FString, bool, FTip>;
-	/** One row of buttons; Cols (from DockColumns) gives every button's width, so rows on top of each other line up. */
-	void DockButtons(float X, float& Y, float Wd, const TArray<FDockButton>& Bs, const TArray<float>* Cols = nullptr, bool bColIcons = false);
-	/** Shared column widths for rows of the same count, each column as wide as its longest label needs. */
-	TArray<float> DockColumns(float Wd, const TArray<TArray<FDockButton>>& Rows, bool& bOutIcons) const;
-	void DockTrain(const FWbRect& R, float& Y);
-	void DockDepot(const FWbRect& R, float& Y);
-	void DockStation(const FWbRect& R, float& Y);
-	void DockList(const FWbRect& R, float& Y);
-	void VehicleStrip(float X, float Y, const std::vector<wbg::VehicleKind>& V, float MaxW);
 	struct FSign { uint32 Id; FWbRect R; };
 	TArray<FSign> SignRects;
 	uint32 SignHover = 0;
@@ -134,22 +129,10 @@ private:
 	void FloatTexts(float Dt);
 	FString ToastText;
 	float ToastLeft = 0.0f;
-	// 1c
-	void Handbook();
-	float BookExample(float X, float Y, float W, const FString& Page);     // title-demo: "Show me a working example" (Ui/WbTitle.cpp)
-	void CardsDraw();
-	float StepsCard(float Bottom);     // round 3: "First steps"; returns the y above it
-	void CardMarkers();
-	void SignalTags();      // the helper's reasons at its ghost signals, the suggestion's area
-	void LoadBook();
-	/** A paragraph translated whole, then wrapped to Wd; returns the y under it. */
-	float Para(float X, float Y, float Wd, const FString& English, const FWbFont& Ft, const FWbCol& C, float LineH);
-	struct FBookPage { FString Id, Title, Pic, Section; TArray<FString> Paras; };
-	TArray<FBookPage> Pages;
-	bool bBookLoaded = false;
-	bool bBook = false;
-	int32 BookAt = -1;          // -1 the contents
-	float BookTop = 0.0f;
-	TMap<FString, TStrongObjectPtr<UTexture2D>> BookPics;
-	float BarBottom = 0.0f;
+	// 1c: the signal helper's reasons at its ghost signals, the suggestion's area (Ui/WbHud.cpp)
+	void SignalTags();
+	float BarBottom = 0.0f;     // the top of the screen's free area (no bar at the top since 2a: 0)
+	// ---- ui-panels (2a): the context panel, the research tree and the world chips are drawn by FWbPanels (Ui/WbPanels.h:
+	// Ui/WbDock.cpp, Ui/WbResearchUi.cpp, Ui/WbWorldChips.cpp), a view onto the HUD made where it draws ----
+	friend struct FWbPanels;
 };

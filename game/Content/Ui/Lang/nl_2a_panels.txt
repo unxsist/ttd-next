@@ -1,0 +1,53 @@
+# Dutch for the few words of step 2a's context panel, research tree and world chips (ui-panels): hover names only.
+# Same format as nl.txt.
+
+en: Top speed (km/h)
+nl: Topsnelheid (km/u)
+
+en: Power (kW)
+nl: Vermogen (kW)
+
+en: Weight (t)
+nl: Gewicht (t)
+
+en: Full load
+nl: Volledig laden
+
+en: Skip to the next order
+nl: Naar de volgende order
+
+en: Within reach
+nl: Binnen bereik
+
+en: Waiting here
+nl: Wacht hier
+
+en: Tracks
+nl: Sporen
+
+en: Platform tiles
+nl: Perrontegels
+
+en: Unloading
+nl: Lossen
+
+en: Loading
+nl: Laden
+
+en: Waiting for a full load
+nl: Wacht tot hij vol is
+
+en: Camp
+nl: Houthakkerskamp
+
+en: Age {1}
+nl: Tijdperk {1}
+
+en: Depot {1#}
+nl: Remise {1}
+
+en: Train {1#}: {2}
+nl: Trein {1}: {2}
+
+en: Stops made
+nl: Haltes gemaakt

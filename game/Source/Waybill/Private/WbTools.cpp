@@ -1,4 +1,6 @@
 #include "WbTools.h"
+#include "WbChain.h"     // 2a
+#include "WbChainDraw.h"     // 2a
 #include "WbCamera.h"
 #include "WbCommon.h"
 #include "WbGame.h"
@@ -37,13 +39,14 @@ const TCHAR* FWbTools::Name(EWbTool T)
 	case EWbTool::Depot: return TEXT("depot");
 	case EWbTool::Pick: return TEXT("pick");
 	case EWbTool::Signal: return TEXT("signal");
+	case EWbTool::Works: return TEXT("works");     // 2a
 	default: return TEXT("none");
 	}
 }
 
 EWbTool FWbTools::FromName(const FString& S)
 {
-	for (EWbTool T : { EWbTool::Track, EWbTool::Bridge, EWbTool::Tunnel, EWbTool::Raise, EWbTool::Lower, EWbTool::Train, EWbTool::Station, EWbTool::Depot, EWbTool::Pick, EWbTool::Signal })
+	for (EWbTool T : { EWbTool::Track, EWbTool::Bridge, EWbTool::Tunnel, EWbTool::Raise, EWbTool::Lower, EWbTool::Train, EWbTool::Station, EWbTool::Depot, EWbTool::Pick, EWbTool::Signal, EWbTool::Works })
 	{
 		if (S == Name(T)) { return T; }
 	}
@@ -53,6 +56,7 @@ EWbTool FWbTools::FromName(const FString& S)
 void FWbTools::Turn()
 {
 	if (Tool == EWbTool::Station) { StationAxis ^= 1; }
+	else if (Tool == EWbTool::Works) { WorksTurn = (WorksTurn + 1) & 1; }     // the core turns a works one way (rotated)     // 2a
 	else if (Tool == EWbTool::Depot)
 	{
 		// W, N, E, S, round: clockwise seen from above
@@ -81,6 +85,18 @@ void FWbTools::SetRemove(bool bOn)
 	if (bRemove && (Tool == EWbTool::None || Tool == EWbTool::Raise || Tool == EWbTool::Lower || Tool == EWbTool::Pick)) { Tool = EWbTool::Track; }
 	bHaveLast = false;
 	UpdateHint();
+}
+
+FString FWbTools::CostText(const wbg::Result& R)
+{
+	FString Out;
+	for (const wbg::GoodCount& G : R.cost)
+	{
+		if (G.count == 0) { continue; }
+		if (!Out.IsEmpty()) { Out += TEXT(", "); }
+		Out += FString::Printf(TEXT("%s%lld %s"), G.count < 0 ? TEXT("+") : TEXT(""), (long long)FMath::Abs(G.count), UTF8_TO_TCHAR(wbg::Core::good_key(G.good).c_str()));
+	}
+	return Out;
 }
 
 FString FWbTools::Money(int64 Amount)
@@ -241,6 +257,20 @@ bool FWbTools::CommandNow(wbg::Cmd& C, TArray<wbg::PieceRef>& ExtraRed) const
 	}
 	case EWbTool::Signal:
 		return SignalCommand(C);
+	case EWbTool::Works:     // 2a: a works on the footprint round the pointer, or (remove) the works under it
+	{
+		if (bRemove)
+		{
+			const FWbSite* S = Game->Chain().SiteAt(Tx, Ty);
+			if (!S || S->Kind != EWbSiteKind::Works) { return false; }
+			C.kind = wbg::CmdKind::RemoveWorks; C.x = Tx; C.y = Ty;
+			return true;
+		}
+		const FIntRect R = WorksTiles();
+		C.kind = wbg::CmdKind::PlaceWorks; C.x = R.Min.X; C.y = R.Min.Y; C.dir = uint8(WorksTurn & 1);
+		C.target = Game->Chain().WorksKinds().IsValidIndex(Game->Chain().GetWorksKind()) ? Game->Chain().WorksKinds()[Game->Chain().GetWorksKind()].CoreKind : 1;
+		return true;
+	}
 	case EWbTool::Train:
 	{
 		if (bRemove)
@@ -353,7 +383,7 @@ void FWbTools::ShowSignal(const wbg::Cmd& C)
 		if (N) { const wbg::SignalAt& S = Preview.signals_added[0]; Tag = FString(AWbSignals::KindName(S.kind)) + (S.facing == 3 ? TEXT(" · both ways") : TEXT("")); }
 		break;
 	}
-	if (Preview.price.total() != 0) { Tag += TEXT(" · ") + Money(Preview.price.total()); }
+	if (!CostText(Preview).IsEmpty()) { Tag += TEXT(" · ") + CostText(Preview); }     // 2a: goods, no money
 }
 
 bool FWbTools::SignalAction(const FString& Id)
@@ -373,6 +403,18 @@ void FWbTools::ClearShown()
 	Preview = wbg::Result();
 	Tag.Reset();
 	if (AWbRail* Rail = Game->GetRail()) { Rail->ClearPreview(); }
+	if (AWbChainDraw* Cd = Game->GetChainDraw()) { Cd->ShowGhost(false); }     // 2a
+}
+
+FIntRect FWbTools::WorksTiles() const
+{
+	// 2a: the works' size turned, round the tile under the pointer (3 x 2 tiles for the sawmill)
+	const TArray<FWbWorksKind>& K = Game->Chain().WorksKinds();
+	const int32 Kind = Game->Chain().GetWorksKind();
+	FIntPoint Size = K.IsValidIndex(Kind) ? K[Kind].Size : FIntPoint(3, 2);
+	if (WorksTurn & 1) { Size = FIntPoint(Size.Y, Size.X); }
+	const FIntPoint Min(HoverTile.X - (Size.X - 1) / 2, HoverTile.Y - (Size.Y - 1) / 2);
+	return FIntRect(Min, Min + Size);
 }
 
 void FWbTools::Show(const wbg::Cmd& C, const TArray<wbg::PieceRef>& ExtraRed)
@@ -380,6 +422,17 @@ void FWbTools::Show(const wbg::Cmd& C, const TArray<wbg::PieceRef>& ExtraRed)
 	wbg::Core& Core = Game->Core();
 	if (Tool == EWbTool::Signal) { Game->GetRail()->ClearPreview(); ShowSignal(C); return; }     // 1c
 	Preview = Core.preview(C);
+	if (Tool == EWbTool::Works && Game->GetChainDraw())     // 2a: the works' ghost and its reach; the land it would shape
+	{
+		const bool bPlace = C.kind == wbg::CmdKind::PlaceWorks;
+		Game->GetChainDraw()->ShowGhost(bPlace, int32(C.target), WorksTiles(), WorksTurn, Preview.ok);
+		UpdateHint();
+		bHasPreview = true;
+		bPreviewOk = Preview.ok;
+		Game->GetRail()->ShowPreview(Core, Core.preview_core(), Preview, ExtraRed);
+		Tag = bPlace ? FString(TEXT("Sawmill")) : FString(TEXT("Remove sawmill"));
+		return;
+	}
 	bHasPreview = true;
 	bPreviewOk = Preview.ok;
 	// Pointing at track that is already there is not a mistake: nothing is shown.
@@ -398,9 +451,9 @@ void FWbTools::Show(const wbg::Cmd& C, const TArray<wbg::PieceRef>& ExtraRed)
 	Tag.Reset();
 	if (!Preview.ok) { return; }
 	// land adjusts (docs/rules/13-land-adjusts.md): the price says what the land costs ("12 tiles · £1,450, of which land £310")
-	const int64 LandPart = Preview.price.land;
-	const bool bBuild = C.kind == wbg::CmdKind::BuildTrack || C.kind == wbg::CmdKind::BuildBridge || C.kind == wbg::CmdKind::BuildTunnel || C.kind == wbg::CmdKind::BuildStation || C.kind == wbg::CmdKind::BuildDepot;
-	const FString Price = Money(Preview.price.total()) + (bBuild && LandPart > 0 ? FString(TEXT(", of which land ")) + Money(LandPart) : FString());
+	// 2a: no money: the tag says what it costs in goods, nothing when it is free (the basics)
+	const FString Cost = CostText(Preview);
+	const FString Price = Cost;     // empty: the " · " left at the end is taken off below
 	auto Tiles = [](const std::vector<wbg::PieceRef>& V) { TSet<FIntPoint> S; for (const wbg::PieceRef& P : V) { S.Add(FIntPoint(P.x, P.y)); } return S.Num(); };
 	switch (C.kind)
 	{
@@ -439,6 +492,7 @@ void FWbTools::Show(const wbg::Cmd& C, const TArray<wbg::PieceRef>& ExtraRed)
 	case wbg::CmdKind::RemoveTrain: Tag = TEXT("Remove train"); break;
 	default: Tag = Price; break;
 	}
+	Tag.RemoveFromEnd(TEXT(" · "));     // 2a: free
 }
 
 void FWbTools::UpdateHover()
@@ -547,7 +601,7 @@ void FWbTools::Release()
 		bLastExecOk = LastExec.ok;
 		++ExecCount;
 		if (!LastExec.ok) { UE_LOG(LogWb, Display, TEXT("LogWb: tool %s refused: %s"), Name(Tool), UTF8_TO_TCHAR(LastExec.text.c_str())); }
-		else if (LastExec.price.total() != 0) { Game->Hud().AddFloat(Money(LastExec.price.total()), HitUE); }
+		else if (!CostText(LastExec).IsEmpty()) { Game->Hud().AddFloat(TEXT("−") + CostText(LastExec), HitUE); }     // 2a: the goods it took
 		// A placed train or a single tunnel puts nothing more in hand; the tool stays, as TTD's do.
 	}
 	else { LastExec = wbg::Result(); LastExec.text = "Nothing to do there."; bLastExecOk = false; ++ExecCount; }
@@ -622,6 +676,7 @@ void FWbTools::UpdateHint()
 	case EWbTool::Station: Hint = bRemove ? TEXT("Drag over platforms to remove them.") : (StationAxis == 0 ? TEXT("Drag a rectangle for the platforms. Z turns them (now west to east).") : TEXT("Drag a rectangle for the platforms. Z turns them (now south to north).")); break;
 	case EWbTool::Depot: Hint = bRemove ? TEXT("Click a depot to remove it.") : TEXT("Click to build a depot. Its doors face the nearest track; Z turns it."); break;
 	case EWbTool::Pick: Hint = TEXT("Click stations or a depot to add them to the orders. Esc or a right click ends."); break;
+	case EWbTool::Works: Hint = bRemove ? TEXT("Click a sawmill to remove it.") : TEXT("Click to place a sawmill. Z turns it; a station within the light area serves it."); break;     // 2a
 	case EWbTool::Signal:     // 1c
 		if (bSuggest)
 		{

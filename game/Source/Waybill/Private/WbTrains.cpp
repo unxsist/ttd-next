@@ -2,6 +2,7 @@
 #include "WbAssets.h"
 #include "WbCamera.h"
 #include "WbCommon.h"
+#include "WbChainDraw.h"     // 2a
 #include "WbStandIns.h"
 #include "WbGame.h"
 #include "WbLand.h"
@@ -19,10 +20,11 @@ namespace
 {
 	// the notes of step 1a-assets and 1b-assets.md: the bodies carry no wheels; wheelsets sit on their axles at their radius
 	// above the rail top and turn by distance / radius; the engines have two coupling rods on their crank pins.
-	enum EMesh { Engine, Wagon, Coach, WheelEngine, WheelSmall, WheelCoach, Rod, Tender, Van, ConRod, Crosshead, WagonTarp, WagonTimber, WagonCrates, NumMeshes };
+	enum EMesh { Engine, Wagon, Coach, WheelEngine, WheelSmall, WheelCoach, Rod, Tender, Van, ConRod, Crosshead, WagonTarp, WagonTimber, WagonCrates, LogWagon, LoadLogs, LoadTimber, WagonEmpty, NumMeshes };     // 2a: the chain's wagon and loads
 	const TCHAR* const Names[NumMeshes] = { TEXT("veh_tank_engine"), TEXT("veh_wagon_coal"), TEXT("veh_coach"), TEXT("veh_wheelset_engine"),
 		TEXT("veh_wheelset_small"), TEXT("veh_wheelset_coach"), TEXT("veh_tank_rod"), TEXT("veh_tender_engine"), TEXT("veh_covered_van"),
-		TEXT("veh_con_rod"), TEXT("veh_crosshead"), TEXT("veh_wagon_tarp"), TEXT("veh_wagon_timber"), TEXT("veh_wagon_crates") };
+		TEXT("veh_con_rod"), TEXT("veh_crosshead"), TEXT("veh_wagon_tarp"), TEXT("veh_wagon_timber"), TEXT("veh_wagon_crates"),
+		TEXT("veh_wagon_log"), TEXT("veh_load_logs"), TEXT("veh_load_timber"), TEXT("veh_wagon_empty") };
 
 	// Liveries (1a-assets.md "Liveries", 1b-assets.md van_paint): livery 0 is the mesh's own colours; the others swap
 	// painted slots for MI_<slot>__<livery>. Up to two slots a livery.
@@ -48,7 +50,7 @@ namespace
 		{
 		case Engine: case Tender: Count = UE_ARRAY_COUNT(EngineLiveries); return EngineLiveries;
 		case Coach: Count = UE_ARRAY_COUNT(CoachLiveries); return CoachLiveries;
-		case Wagon: case WagonTarp: case WagonTimber: case WagonCrates: Count = UE_ARRAY_COUNT(WagonLiveries); return WagonLiveries;
+		case Wagon: case WagonTarp: case WagonTimber: case WagonCrates: case WagonEmpty: case LogWagon: Count = UE_ARRAY_COUNT(WagonLiveries); return WagonLiveries;
 		case Van: Count = UE_ARRAY_COUNT(VanLiveries); return VanLiveries;
 		default: Count = 1; return nullptr;
 		}
@@ -192,7 +194,7 @@ UInstancedStaticMeshComponent* AWbTrains::Comp(int32 Index)
 	const int32 Mesh = Index / MaxLiveries, Livery = Index % MaxLiveries;
 	C = NewObject<UInstancedStaticMeshComponent>(this);
 	C->SetupAttachment(RootComponent);
-	C->SetStaticMesh(WbStandIns::Mesh(Game, Names[Mesh]));
+	C->SetStaticMesh(Mesh >= LogWagon && Mesh <= LoadTimber ? AWbChainDraw::PartMesh(Game, Names[Mesh]) : WbStandIns::Mesh(Game, Names[Mesh]));     // 2a: the chain's stand-ins until the art
 	C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	C->SetCastShadow(true);
 	C->SetMobility(EComponentMobility::Movable);
@@ -244,9 +246,12 @@ void AWbTrains::Draw(float Alpha)
 	// is this far behind the tile's centre (metres along the exit; the shed's back wall is at -7.1 m).
 	const double HideM = FWbTune::Get().F(TEXT("depot.hide_m"), -2.8f);
 	const wbg::Core& Core = Game->Core();
+	// 2a: in a game (not a sandbox) the wagons show what they really carry (FWbChain's cargo, the core's train_cargo)
+	const bool bCargo = !Core.sandbox() || FWbTune::Get().F(TEXT("train.cargo_in_sandbox"), 0.0f) > 0.5f;
 	for (const wbg::Train& T : Core.trains(Alpha))
 	{
 		Seen.Add(T.id);
+		const wbg::TrainLoad Cargo = bCargo ? Core.train_cargo(T.id) : wbg::TrainLoad();     // 2a
 		FVector2D DepotC(0, 0), DepotOut(1, 0);
 		if (T.depot)
 		{
@@ -270,16 +275,20 @@ void AWbTrains::Draw(float Alpha)
 			const FTransform Body(FRotator(V.pitch_deg, Wb::YawFromMapDeg(V.yaw_deg), 0.0), P);
 			DoorVeh.Add(FVector(V.x, V.y, V.yaw_deg));
 			const int32 K = V.kind == wbg::VehicleKind::TankEngine ? Engine : V.kind == wbg::VehicleKind::OpenWagon ? Wagon : V.kind == wbg::VehicleKind::TenderEngine ? Tender
-				: V.kind == wbg::VehicleKind::CoveredVan ? Van : Coach;
+				: V.kind == wbg::VehicleKind::CoveredVan ? Van : V.kind == wbg::VehicleKind::LogWagon ? LogWagon /* 2a */ : Coach;
 			// hero-3 (train.wagon_loads): an open wagon shows one of four loads, by the wagon (half of them coal); for show
 			// only, there is no cargo yet. A load whose art is not imported falls back to the coal wagon
 			int32 BodyMesh = K;
-			if (K == Wagon && FWbTune::Get().F(TEXT("train.wagon_loads"), 1.0f) > 0.5f)
+			if (K == Wagon && !bCargo && FWbTune::Get().F(TEXT("train.wagon_loads"), 1.0f) > 0.5f)
 			{
 				const uint32 L = Mix(T.id * 64u + uint32(i), 23u) % 20u;
 				const int32 Want = L < 10u ? Wagon : L < 14u ? WagonTarp : L < 17u ? WagonTimber : WagonCrates;
 				if (Want != Wagon && Game->Assets().Mesh(FName(Names[Want])) && !Game->Assets().IsStandIn(FName(Names[Want]))) { BodyMesh = Want; }
 			}
+			// 2a: the chain's wagons: empty open wagons, the log wagon, and their loads when they carry something
+			const int32 Amount = i < int32(Cargo.vehicles.size()) && Cargo.vehicles[i].carries ? Cargo.vehicles[i].amount : 0;
+			if (bCargo && K == Wagon) { BodyMesh = WagonEmpty; }
+			if (Amount > 0 && (K == Wagon || K == LogWagon)) { Xf[(K == LogWagon ? LoadLogs : LoadTimber) * MaxLiveries].Add(Body); }
 			Xf[BodyMesh * MaxLiveries + LiveryOf(BodyMesh, T.id, i)].Add(Body);
 			// hero-3: the body as the steam's clear view sees it: its middle at half height, half its length along it
 			SteamBodies.Add(Body.TransformPosition(FVector(0.0, 0.0, 190.0)));
@@ -332,7 +341,7 @@ void AWbTrains::Draw(float Alpha)
 				Wheels(WheelSmall, 46.0, { -2.2, -3.25 });
 				Rods(70.0);
 			}
-			else if (K == Wagon || K == Van) { Wheels(WheelSmall, 46.0, { -1.9, 1.9 }); }
+			else if (K == Wagon || K == Van || K == LogWagon) { Wheels(WheelSmall, 46.0, { -1.9, 1.9 }); }     // 2a: the log wagon
 			else { Wheels(WheelCoach, 47.5, { -2.2, 2.2 }); }
 		}
 	}

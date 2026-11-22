@@ -33,7 +33,7 @@ private:
 	/** The instanced component of a mesh and livery (index mesh * 4 + livery), made when first needed. */
 	UInstancedStaticMeshComponent* Comp(int32 Index);
 	UPROPERTY(Transient) TArray<TObjectPtr<UInstancedStaticMeshComponent>> Kinds;
-	TArray<FTransform> Xf[14 * 4];      // NumMeshes * MaxLiveries in WbTrains.cpp (hero-3: 14 with the wagon loads)
+	TArray<FTransform> Xf[18 * 4];      // NumMeshes * MaxLiveries in WbTrains.cpp (hero-3: 14 with the wagon loads; 2a: 18 with the chain's wagon and loads)
 	TMap<uint32, FVector> Engines;
 	int32 Drawn = 0;
 	// fix-2a: motion vectors. Each instance's key (train id, vehicle, part) beside Xf, and each component's last frame

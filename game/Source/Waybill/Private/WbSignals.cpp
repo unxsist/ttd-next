@@ -265,7 +265,6 @@ void AWbSignals::Reset()
 	Puffs.Reset();
 	DustPuffs.Reset();
 	bNoSignalHintDone = bNoSignalHintShown = false;
-	Steps.Reset();
 	// stations already served when a game is loaded (the demo railway) are no news
 	Arrived.Reset();
 	if (Game) { for (const wbg::Station& St : Game->Core().stations()) { Arrived.Add(St.id); } }
@@ -841,7 +840,6 @@ void AWbSignals::TickSignals(float Dt)
 				UE_LOG(LogWb, Display, TEXT("LogWb: %s"), *Nw.Text);
 			}
 		}
-		Steps.Tick(Game, CrashesSeen());
 		SeenRevision = C.revision();
 		SeenTick = C.tick();
 		bFirst = false;
@@ -856,12 +854,6 @@ void AWbSignals::TickSignals(float Dt)
 		CardsTick = C.tick(); CardsRevision = C.revision(); bCardsDirty = false;
 		UpdateCards();
 	}
-}
-
-bool AWbSignals::StepsVisible() const
-{
-	if (!Game || Game->GetSeed() == 0 || Game->Settings().bStepsOff) { return false; }
-	return !Steps.AllDone() || FPlatformTime::Seconds() - Steps.FinishedAt < 12.0;
 }
 
 FString AWbSignals::WaitText(uint32 Train) const
@@ -887,14 +879,6 @@ bool AWbSignals::Action(const FString& Id)
 		if (Where(KeyOf(TEXT("card_show_")), At) && Game->GetRig()) { Game->GetRig()->Target().Focus.X = At.X; Game->GetRig()->Target().Focus.Y = At.Y; Game->bFollow = false; }
 		return true;
 	}
-	// First steps
-	if (Id == TEXT("steps_how")) { Game->Hud().OpenBook(FWbSteps::Page(Steps.NumDone())); return true; }
-	if (Id == TEXT("steps_fold")) { Steps.bFolded = !Steps.bFolded; Steps.bMenu = false; return true; }
-	if (Id == TEXT("steps_menu")) { Steps.bMenu = !Steps.bMenu; return true; }
-	if (Id == TEXT("steps_off")) { Game->Settings().bStepsOff = true; Game->SaveSettings(); Steps.bMenu = false; return true; }
-	if (Id == TEXT("steps_on")) { Game->Settings().bStepsOff = false; Game->SaveSettings(); Steps.bFolded = false; return true; }
-	if (Id.StartsWith(TEXT("card_which_"))) { Game->Hud().OpenBook(TEXT("which")); return true; }
-	if (Id.StartsWith(TEXT("card_book_"))) { Game->Hud().OpenBook(TEXT("crashes")); return true; }
 	if (Id.StartsWith(TEXT("card_fix_")))
 	{
 		const FString Key = KeyOf(TEXT("card_fix_"));

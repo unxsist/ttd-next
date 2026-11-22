@@ -4,6 +4,7 @@
 # The game opens on the demo with its ten trains, the trains run behind the title, "Explore this railway" plays on it
 # (a tool works, the trains still run), Esc brings the menu back, "New map" leaves it for a new map without trains.
 title
+sandbox on
 wait 30
 expect screen menu
 expect trains 10

@@ -1,0 +1,66 @@
+// Step 2a: the first chain in the world (the notes of step 2a-first-chain section 3, art names in the notes of step 2a-assets).
+// Drawing only, from FWbChain's views (WbChain.h): woodcutters' camps and sawmills with their piles growing and
+// shrinking with the counts, goods waiting on station platforms, a working sawmill's smoke, the Works tool's ghost and
+// the reach it would have, a settle and a puff when a works lands, and a small event when a research node opens.
+// Wagon loads are drawn by AWbTrains (WbTrains.cpp, marked "2a").
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Actor.h"
+#include "WbChainDraw.generated.h"
+
+class UInstancedStaticMeshComponent;
+class UMaterialInstanceDynamic;
+class UNiagaraComponent;
+class UNiagaraSystem;
+class UStaticMesh;
+class UWbGame;
+
+UCLASS()
+class WAYBILL_API AWbChainDraw : public AActor
+{
+	GENERATED_BODY()
+
+public:
+	AWbChainDraw();
+	void Init(UWbGame* InGame);
+	/** Every frame after the chain's views are filled. */
+	void TickDraw(float Dt);
+	void Reset();
+	/** The Works tool's ghost: a works of a kind on a footprint (tiles, Min inclusive), turned (0..3), fine or refused;
+	 *  the reach it would have is outlined. bShow false hides it. */
+	void ShowGhost(bool bShow, int32 Kind = 0, FIntRect Tiles = FIntRect(), int32 Turn = 0, bool bOk = true);
+	/** The mesh of a chain part: the art's (the notes of step 2a-assets) or a stand-in of the right size built here. */
+	static UStaticMesh* PartMesh(UWbGame* Game, FName Name);
+	/** Transform of a footprint's centre on the land, turned by Turn quarter turns (Unreal yaw). */
+	FTransform SiteXf(const FIntRect& Tiles, int32 Turn) const;
+	/** Times a works was seen landing (the settle) and nodes opened (the event): scripts check them. */
+	int32 Landings = 0, NodeEvents = 0;
+
+private:
+	UInstancedStaticMeshComponent* Comp(TMap<FName, TObjectPtr<UInstancedStaticMeshComponent>>& Set, FName Mesh, bool bGhost);
+	void Fill(TMap<FName, TObjectPtr<UInstancedStaticMeshComponent>>& Set, const TMap<FName, TArray<FTransform>>& Batches, bool bGhost);
+	void Smoke(const TArray<FVector>& Chimneys);
+	void NodeEvent(float Dt);
+
+	UPROPERTY(Transient) TObjectPtr<UWbGame> Game;
+	TMap<FName, TObjectPtr<UInstancedStaticMeshComponent>> Sites;     // camps, works, piles, platform goods
+	TMap<FName, TObjectPtr<UInstancedStaticMeshComponent>> Ghost;     // the Works tool
+	UPROPERTY(Transient) TArray<TObjectPtr<UInstancedStaticMeshComponent>> AllComponents;
+	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> GhostMid;
+	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> RedMid;
+	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> ReachMid;
+	UPROPERTY(Transient) TObjectPtr<UNiagaraSystem> SmokeSystem;
+	UPROPERTY(Transient) TArray<TObjectPtr<UNiagaraComponent>> SmokeFx;
+	uint32 LastKey = 0;
+	bool bGhostShown = false;
+	/** Works seen last frame and when each one landed (the settle animation). */
+	TMap<uint32, double> LandedAt;
+	TSet<uint32> SeenWorks;
+	bool bFirstFill = true;
+	// the node event: a ring of light rising where the selected deed's place is, and a burst of leaves
+	TMap<FName, double> NodeOpenSeen;
+	double EventAt = -1e9;
+	FVector EventPos = FVector::ZeroVector;
+	UPROPERTY(Transient) TObjectPtr<UInstancedStaticMeshComponent> EventComp;
+};

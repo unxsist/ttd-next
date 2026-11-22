@@ -1282,8 +1282,13 @@ void AWbWorld::ApplyOptions(wbg::Core& Core)
 	// drawing tests only (no game state): -wbfakeworld or the script's `world fake 1`
 	if (ForceFake < 0) { ForceFake = FParse::Param(FCommandLine::Get(), TEXT("wbfakeworld")) ? 1 : 0; }
 	Core.debug_fake_world(ForceFake > 0);
+	// 2a: camps, and a game instead of a sandbox (tune.txt world.camps); scripts get the older maps unless they ask
+	// (`world camps 1`), so their fixed sites stay where they were
+	const bool bScript = FCString::Strifind(FCommandLine::Get(), TEXT("wbscript=")) != nullptr;
+	Core.set_world_camps(ForceCamps >= 0 ? ForceCamps != 0 : !bScript && Tune.F(TEXT("world.camps"), 1.0f) > 0.5f);
 }
 int32 AWbWorld::ForceFake = -1;
+int32 AWbWorld::ForceCamps = -1;     // 2a
 
 namespace
 {

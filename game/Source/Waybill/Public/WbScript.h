@@ -20,6 +20,7 @@
 //                          the camera meanwhile, build drags track over the view (a preview every frame)
 //   tour SECONDS           pans, zooms and turns the camera along a fixed path while time runs (for perf)
 //   1b: open train|depot|station ID | close          the dock (as a click would)
+//   2a: action ID          sends an action id as its control would (research_open, research_select_0, ...)
 //       cmd buy DEPOT KIND | order TRAIN station|depot ID | start TRAIN    straight to the core (perf setups)
 //       until status TRAIN KEY SECONDS | until stops TRAIN N SECONDS      waits (a failed wait is a failed check)
 //       expect stations N | depots N | orders TRAIN N | status TRAIN KEY | stops_min TRAIN N | panel NAME
@@ -27,6 +28,19 @@
 //       animstep SECONDS                every frame moves the build animation on by exactly that (0: real time)
 //   film NAME SECONDS FPS X0 Y0 YAW0 TILES0 X1 Y1 YAW1 TILES1    (look-c) a clip: the game on a fixed time step of 1/FPS,
 //                          a JPG every frame (<out>/film/NAME_0000.jpg ...), the camera eased from the first view to the second
+//   2a (the chain, FWbChain::ScriptRun / ScriptExpect / ScriptUntil, WbChainScript.cpp):
+//       sandbox on|off | action ID (any interface action id) | works kind N | research select N | research open|close
+//       fullload TRAIN ORDER on|off | chain plan (finds a line beside a camp: plan:camp a0 a1 line0 line1 b0 b1 works
+//       depot mid bridge0 bridge1) | chain cam PLACE [YAW TILES]
+//       places: camp:N | works:N | plan:NAME[+DX,DY]   (in xmouse and xdrag)
+//       expect stock GOOD OP N | camps_min N | works N | waiting camp|works N GOOD OP V | waiting station ID GOOD OP V
+//              load TRAIN GOOD OP N | cost free | cost GOOD OP N | missing GOOD | locked ID | unlocked ID
+//              node N ready|selected|open|later | selected N | deed NODE I OP N | sandbox on|off | news_min N
+//              news arrival|node|crash|wait|depot|made | fullload TRAIN ORDER 0|1 | landings_min N | node_events_min N
+//              plan | standin on|off | pulse ID          (GOOD: logs, timber or its index; OP: = >= <= > <)
+//       until stock GOOD_INDEX N SEC | until load TRAIN N SEC | until unload TRAIN 0 SEC | until waiting STATION N SEC
+//             until node N 0 SEC | until camplogs N_TH COUNT SEC
+//   bail                   (2a) stop here when a check has failed (no long waits after a broken setup)
 //   quit
 #pragma once
 

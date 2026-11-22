@@ -1,0 +1,24 @@
+{
+ "id": "fd_haystack",
+ "glb": "tiles/fd_haystack.glb",
+ "tris": 108,
+ "bounds_m": {
+  "min": [
+   -2.2,
+   -2.1448,
+   0.0
+  ],
+  "max": [
+   2.2,
+   2.1448,
+   4.3
+  ]
+ },
+ "slots": [
+  "tw_hay",
+  "tw_thatch",
+  "tw_wood"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "its base on the ground"
+}

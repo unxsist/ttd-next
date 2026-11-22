@@ -1,0 +1,22 @@
+{
+ "id": "fd_stook",
+ "glb": "tiles/fd_stook.glb",
+ "tris": 240,
+ "bounds_m": {
+  "min": [
+   -0.6882,
+   -0.6422,
+   -0.0513
+  ],
+  "max": [
+   0.6845,
+   0.6368,
+   1.5749
+  ]
+ },
+ "slots": [
+  "tw_hay"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "its base on the ground"
+}

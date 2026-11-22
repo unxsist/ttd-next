@@ -5,6 +5,7 @@
 #include "WbCommon.h"
 #include "WbGame.h"
 #include "WbTools.h"
+#include "WbTrains.h"
 
 namespace
 {
@@ -192,7 +193,9 @@ bool FWbChain::ScriptRun(const TArray<FString>& A, FString& OutError)
 	{
 		// chain cam <place> [yaw] [tiles]: the camera over a camp:, works: or plan: place
 		FVector2D P;
-		if (!ScriptTile(A[2], P)) { OutError = TEXT("no such place"); return true; }
+		FVector E;
+		if (A[2].StartsWith(TEXT("train:")) && Game->GetTrains() && Game->GetTrains()->EnginePos(uint32(FCString::Atoi(*A[2].Mid(6))), E)) { const FVector M = Wb::ToMap(E); P = FVector2D(M.X, M.Y); }
+		else if (!ScriptTile(A[2], P)) { OutError = TEXT("no such place"); return true; }
 		Game->GetRig()->Place(P, A.Num() > 3 ? FCString::Atod(*A[3]) : -40.0, A.Num() > 4 ? FCString::Atod(*A[4]) : 24.0);
 		return true;
 	}

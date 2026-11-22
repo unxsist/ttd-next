@@ -55,6 +55,7 @@ namespace wbg
 		bool house = false;     // a house, church, town hall or square
 		u8 rocks = 0;           // rocks on the tile (0 none)
 		u32 town = 0;           // the town a road or house belongs to
+		u32 works = 0;          // 2a: a camp or works stands here (its id; also in structure)
 		u8 field = 0;           // fields (docs/rules/12-fields.md): a farm field's crop + 1 (0 none); see Core::field
 		/** Taken by scenery the plants keep off: a road, a house or a river (rocks keep their own patch). */
 		bool taken() const { return river || road || house; }
@@ -190,7 +191,7 @@ namespace wbg
 	};
 	/** A hint when trains block each other: kind 0 deadlock, 1 long wait, 2 no route, 3 no safe place, 4 crash, 5 depot
 	 *  blocked; the sentence, the place, the trains, and the helper's fix when it knows one. */
-	struct Hint { u32 id = 0; u8 kind = 0; std::string text; i32 x = 0, y = 0; std::vector<u32> trains; bool has_fix = false; i32 fix_x = 0, fix_y = 0; };
+	struct Hint { u32 id = 0; u8 kind = 0; std::string text; i32 x = 0, y = 0; std::vector<u32> trains; bool has_fix = false; i32 fix_x = 0, fix_y = 0; u32 locked_by = 0; /* 2a: the research node its fix waits on */ };
 	/** A crash whose wreck is on the track: where, which trains, the news sentence, its vehicles as they lie. */
 	struct Wreck { u32 id = 0; i32 x = 0, y = 0; std::vector<u32> trains; std::string text; std::vector<Vehicle> vehicles; i32 clear_in = 0; };
 
@@ -290,7 +291,7 @@ namespace wbg
 	struct StationCargo { u32 station = 0; std::vector<GoodCount> waiting; std::vector<u32> reaches; std::vector<u8> gives, takes; };
 	struct VehicleLoad { VehicleKind kind = VehicleKind::TankEngine; bool carries = false; u8 good = 0; i32 amount = 0, capacity = 0; };
 	struct TrainLoad { std::vector<VehicleLoad> vehicles; bool unloading = false, loading = false, waiting_full_load = false; };
-	/** kind: 0 made, 1 trains running, 2 towns linked, 3 stations. */
+	/** kind: 0 made, 1 trains running, 2 towns linked, 3 stations, 4 trains owned. */
 	struct DeedInfo { u8 kind = 0; u8 good = 1; i64 target = 0, progress = 0; bool done = false; };
 	/** state: 0 later, 1 waiting (can be selected), 2 selected, 3 open. opens: wb::Unlock (0 signals, 1 tender engine,
 	 *  2 long bridges, 3 tunnels). */

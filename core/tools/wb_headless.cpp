@@ -1150,6 +1150,16 @@ int main(int argc, char** argv) {
                       c.camp, c.y, c.camp_station_x, c.mill_station_x, c.depot.x, c.depot.y);
           for (const std::string& l : c.lines) std::printf("  %s\n", l.c_str());
         }
+      } else if (op == "feedsite") {  // 2a: feedsite camp works (a camp joined to an existing works)
+        unsigned cid = 0, wid = 0;
+        ss >> cid >> wid;
+        const wbsites::LinkSite l = wbsites::feed_site(sim, cid, wid);
+        if (!l.found) std::printf("feedsite: none\n");
+        else {
+          std::printf("feedsite: camp %u to works %u, stations at %d %d and %d %d, depot %d %d\n", cid, wid,
+                      l.station_a.x, l.station_a.y, l.station_b.x, l.station_b.y, l.depot.x, l.depot.y);
+          for (const std::string& x : l.lines) std::printf("  %s\n", x.c_str());
+        }
       } else if (op == "linksite") {
         const wbsites::LinkSite l = wbsites::link_site(sim);
         if (!l.found) std::printf("linksite: none\n");

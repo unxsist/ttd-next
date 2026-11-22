@@ -251,8 +251,15 @@ void FWbChain::Fill()
 		S.bServed = !W.stations.empty();
 		S.bWorking = W.working;
 		S.Made = int32(W.made);
-		// a camp faces its open side (+X of the model) away from the wood: the side with the fewest trees beside it
-		if (bCamp)
+		// a camp faces its open side (+X of the model, its loading bank) towards the station it sends to; without one,
+		// away from the wood (the side with the fewest trees beside it)
+		const wbg::StationView Sv = bCamp && W.sends_to ? C.station_view(W.sends_to) : wbg::StationView();
+		if (bCamp && Sv.id)
+		{
+			const double Dx = (Sv.lo_x + Sv.hi_x + 1) * 0.5 - (W.x + W.w * 0.5), Dy = (Sv.lo_y + Sv.hi_y + 1) * 0.5 - (W.y + W.h * 0.5);
+			S.Turn = FMath::Abs(Dx) >= FMath::Abs(Dy) ? (Dx >= 0 ? 0 : 2) : (Dy >= 0 ? 1 : 3);
+		}
+		else if (bCamp)
 		{
 			int32 Best = MAX_int32;
 			for (int32 Turn = 0; Turn < 4; ++Turn)

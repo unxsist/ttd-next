@@ -111,7 +111,7 @@ expect load 1 logs >= 60
 bail
 expect news arrival
 # the loaded train under way (the camera on its engine)
-waitsec 4
+waitsec 1.5
 speed 0
 chain cam train:1 -35 9
 wait 6

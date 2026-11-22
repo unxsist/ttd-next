@@ -100,10 +100,10 @@ tree.wind_far_m = 6000
 # settings, applied on top.
 audio.on = 1
 audio.master = 1
-audio.ambience = 0.6
+audio.ambience = 1.1
 audio.trains = 1
 audio.building = 1.3
 audio.ui = 0.45
-# the beds' weights (what the view holds sets each; these scale them): the lake bed is steady and carries, keep it low
-audio.lake = 0.35
-audio.woods = 0.8
+# the beds' weights (what the view holds sets each; these scale them). The beds are levelled by loudness (-27 LUFS).
+audio.lake = 0.6
+audio.woods = 0.9

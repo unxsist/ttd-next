@@ -1,0 +1,38 @@
+# playtest round 2: a bridge head on a steep shore tile (52,65 on seed 36: corners 2,1,1,0) on its foundation, from
+# two camera turns
+#   tools/game/run.sh steep tools/game/scripts/play_steep.txt --res 3440x1440
+preset 3
+world towns 1
+world rivers 1
+world fields 1
+seed 36
+play
+speed 1
+wait 20
+tool bridge
+cam 59 65 -30 28
+wait 20
+xmouse tile:52.5,65.5
+xpress
+xmouse tile:59.5,65.5
+wait 3
+xmouse tile:66.5,65.5
+wait 10
+expect preview_ok
+jshot ps00_steep_preview
+xrelease
+wait 2
+expect exec_ok
+expect bridges 1
+tool none
+wait 120
+cam 52.5 65.5 -30 8
+wait 30
+jshot ps01_steep_head
+cam 52.5 65.5 150 8
+wait 30
+jshot ps02_steep_head_turned
+cam 52.5 65.5 60 8
+wait 30
+jshot ps03_steep_head_side
+quit

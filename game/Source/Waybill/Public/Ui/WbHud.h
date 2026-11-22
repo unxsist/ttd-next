@@ -68,7 +68,7 @@ public:
 	TArray<FWbCard> Cards;
 
 private:
-	struct FCtl { FName Id; FWbRect R; bool bLocked = false; };     // bLocked: a click opens the research screen
+	struct FCtl { FName Id; FWbRect R; bool bLocked = false; bool bInert = false; };     // bLocked: a click opens the research screen; bInert: only hovered (scripts find it)
 	struct FTip { FString Title, Key, Text; FName Picture; };          // Picture: a locked thing's node
 	/** A control: registers it for the pointer and scripts (ui:<id>) and gives the state to draw it in. */
 	EWbLook Hit(FName Id, const FWbRect& R, bool bActive = false, bool bLocked = false);
@@ -88,6 +88,24 @@ private:
 	void StockStrip(float Dt);
 	void NewsTray();
 	void GoalCard();
+	// ---- 2a round 2: show, don't tell (Ui/WbTray.cpp) ----
+	/** The first chain's guide: which bar button pulses and what is marked in the world, one thing at a time, from a
+	 *  new map to the first timber (then it stops for good on that map). Once a frame before the bar. */
+	void Guide();
+	void GuideMark();     // the marked place in the world: a soft teal ring and a bobbing chevron
+	/** The recipe strip: how a good is made, in pictures (camp, wagon, works, good), over the hovered chip or deed. */
+	void Recipe();
+	FName GuidePulse;
+	bool bGuideMark = false;
+	FVector GuideMarkAt = FVector::ZeroVector;
+	FIntRect GuideMarkTiles;      // the marked footprint (the ring goes round it)
+	bool bChainDone = false;
+	uint64 GuideSeed = ~0ull;
+	uint64 TrackRevision = ~0ull;
+	int32 PlainTrack = 0;
+	int32 RecipeGood = -1;
+	FWbRect RecipeAnchor;
+	bool bRecipeBelow = false;
 	TMap<int32, float> ShownStock;     // the count each chip shows while it rolls to the real one
 	TSet<uint32> SeenSent;             // news marked seen by a hover
 	void Pointer();

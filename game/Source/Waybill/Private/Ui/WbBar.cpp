@@ -97,7 +97,7 @@ void FWbHud::Bar()
 	TrayTop = R.Y;
 
 	// The pulse: the button the next deed needs (a tray tile's id pulses its bar button while the tray is shut).
-	FString PulseId = Ch.Pulse().IsNone() ? FString() : Ch.Pulse().ToString();
+	FString PulseId = GuidePulse.IsNone() ? FString() : GuidePulse.ToString();     // round 2: the first chain's guide (WbTray.cpp)
 	if (PulseId.StartsWith(TEXT("works_kind_"))) { PulseId = TEXT("tool_works"); }
 	if (PulseId == TEXT("tool_raise") || PulseId == TEXT("tool_lower")) { PulseId = TEXT("group_land"); }
 	if (PulseId == TEXT("tool_train")) { PulseId = TEXT("trains"); }
@@ -142,9 +142,10 @@ void FWbHud::Bar()
 		const bool bHover = Br.Contains(MouseRef) && Sm[i].bEnabled;
 		const EWbLook S = !Sm[i].bEnabled ? EWbLook::Locked : bHover && Pressed == Id ? EWbLook::Pressed : bHover ? EWbLook::Hover : EWbLook::Normal;
 		D.Well(Br, S == EWbLook::Locked ? EWbLook::Normal : S);
-		const float Is = FMath::RoundToFloat(Sp * 0.56f);
-		const FWbCol Ink = !Sm[i].bEnabled ? L.Ink3.MulA(0.6f) : Sm[i].bOn ? L.Accent : L.Ink;
-		D.Icon(FName(Sm[i].Icon), Br.X + (Sp - Is) * 0.5f, Br.Y + (Sp - Is) * 0.5f, Is, Ink);
+		// bold and dark as the mock-up's; the running speed in teal
+		const float Is = FMath::RoundToFloat(Sp * 0.6f);
+		const FWbCol Ink = !Sm[i].bEnabled ? L.Ink3.MulA(0.7f) : Sm[i].bOn ? L.Accent : L.Ink;
+		D.IconBold(FName(Sm[i].Icon), Br.X + (Sp - Is) * 0.5f, Br.Y + (Sp - Is) * 0.5f, Is, Ink, 0.7f);
 		Tip(Id, Br, Sm[i].Name, Sm[i].Key);
 		X += Sp + 4.0f;
 	}
@@ -226,7 +227,7 @@ void FWbHud::BarTray()
 		}
 		else
 		{
-			const float Pulse = Game->Chain().Pulse() == Id && !Tl.bOn ? Breath(Now) : 0.0f;
+			const float Pulse = GuidePulse == Id && !Tl.bOn ? Breath(Now) : 0.0f;
 			D.Tile(Tr, Tl.Picture, S, Tl.Cost, Pulse, Tl.Fallback);
 			// raise and lower are land blocks that look alike: their symbol in a corner tells them apart
 			if ((Tl.Id == TEXT("tool_raise") || Tl.Id == TEXT("tool_lower")) && FWbUiPictures::Get().Has(Tl.Picture))

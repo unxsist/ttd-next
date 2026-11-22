@@ -1416,11 +1416,27 @@ void FWbDraw::Well(const FWbRect& R, EWbLook S, float Radius)
 
 void FWbDraw::PictureOr(FName Pic, FName FallbackIcon, const FWbRect& R, bool bDimmed, float Alpha)
 {
-	if (!Pic.IsNone() && FWbUiPictures::Get().Has(Pic)) { Picture(Pic, R, FWbCol(1.0f, 1.0f, 1.0f, Alpha), bDimmed); return; }
+	if (!Pic.IsNone() && FWbUiPictures::Get().Has(Pic))
+	{
+		// dimmed (locked): art-icons' grey variant, brought down a little so the thing stays recognisable
+		Picture(Pic, R, bDimmed ? FWbCol(0.64f, 0.64f, 0.64f, Alpha) : FWbCol(1.0f, 1.0f, 1.0f, Alpha), bDimmed);
+		return;
+	}
 	const FName Ic = !FallbackIcon.IsNone() ? FallbackIcon : Pic;
 	if (Ic.IsNone() || !Icons || !Icons->Has(Ic)) { return; }
-	const float S = FMath::RoundToFloat(FMath::Min(R.W, R.H) * 0.6f);
-	Icon(Ic, R.X + (R.W - S) * 0.5f, R.Y + (R.H - S) * 0.5f, S, (bDimmed ? L.Ink3 : L.Ink2).MulA(Alpha));
+	// a symbol in place of a picture: bold and dark, as the mock-up's (the cross, the tree)
+	const float S = FMath::RoundToFloat(FMath::Min(R.W, R.H) * 0.5f);
+	IconBold(Ic, R.X + (R.W - S) * 0.5f, R.Y + (R.H - S) * 0.5f, S, (bDimmed ? L.Ink3 : L.Ink).MulA(Alpha));
+}
+
+void FWbDraw::IconBold(FName Name, float X, float Y, float Size, const FWbCol& C, float WeightPx)
+{
+	// the icon set's strokes are thin: the same mask a little offset round itself reads as a heavier weight
+	const float O = WeightPx / FMath::Max(Scale, 0.01f);
+	Icon(Name, X - O, Y, Size, C);
+	Icon(Name, X + O, Y, Size, C);
+	Icon(Name, X, Y - O, Size, C);
+	Icon(Name, X, Y + O, Size, C);
 }
 
 void FWbDraw::PictureButton(const FWbRect& R, FName Pic, EWbLook S, float Pulse, FName FallbackIcon)
@@ -1435,9 +1451,10 @@ void FWbDraw::PictureButton(const FWbRect& R, FName Pic, EWbLook S, float Pulse,
 	PictureOr(Pic, FallbackIcon, R.Inset(In), S == EWbLook::Locked);
 	if (S == EWbLook::Locked)
 	{
-		// the picture greyed (art-icons' dimmed variant) stays readable; the padlock sits over its middle
+		// the picture greyed but recognisable; a small padlock in the corner (the mock-up's tray)
 		if (!FWbUiPictures::Get().Has(Pic)) { Fill(R, L.Locked, L.RadiusWell); }
-		Padlock(R.X + R.W * 0.5f, R.Y + R.H * 0.55f, FMath::RoundToFloat(R.W * 0.24f));
+		const float Ps = FMath::RoundToFloat(R.W * 0.2f);
+		Padlock(R.R() - Ps * 0.75f - 3.0f, R.B() - Ps * 0.75f - 3.0f, Ps);
 	}
 	if (S == EWbLook::Active) { Fill(FWbRect(R.X + 5.0f, R.B() - 3.0f, R.W - 10.0f, 3.0f), L.Accent, 1.5f); }
 }
@@ -1465,7 +1482,8 @@ void FWbDraw::Tile(const FWbRect& R, FName Pic, EWbLook S, const TArray<FWbChipP
 	if (S == EWbLook::Locked)
 	{
 		if (!FWbUiPictures::Get().Has(Pic)) { Fill(R, L.Locked, L.RadiusWell); }
-		Padlock(Pr.X + Pr.W * 0.5f, Pr.Y + Pr.H * 0.55f, FMath::RoundToFloat(FMath::Min(Pr.W, Pr.H) * 0.22f));
+		const float Ps = FMath::RoundToFloat(FMath::Min(Pr.W, Pr.H) * 0.16f);
+		Padlock(Pr.R() - Ps * 0.75f - 2.0f, Pr.B() - Ps * 0.75f - 2.0f, Ps);
 	}
 	if (S == EWbLook::Active) { Fill(FWbRect(R.X + 6.0f, R.B() - 3.0f, R.W - 12.0f, 3.0f), L.Accent, 1.5f); }
 }
@@ -1564,7 +1582,7 @@ void FWbDraw::RoundButton(const FWbRect& R, FName IconName, EWbLook S, const FWb
 	else if (S == EWbLook::Active) { Fill(R.Inset(1.0f), L.AccentWash, Rd - 1.0f); Stroke(R, L.Accent.MulA(0.7f), Rd, 1.5f, false); }
 	const float Is = FMath::RoundToFloat(R.W * 0.46f);
 	const FWbCol C = Ink ? *Ink : S == EWbLook::Active ? L.Accent : S == EWbLook::Locked ? L.Ink3 : L.Ink;
-	Icon(IconName, R.X + (R.W - Is) * 0.5f, R.Y + (R.H - Is) * 0.5f, Is, C);
+	IconBold(IconName, R.X + (R.W - Is) * 0.5f, R.Y + (R.H - Is) * 0.5f, Is, C);
 }
 
 void FWbDraw::RoundPicture(const FWbRect& R, FName Pic, EWbLook S, bool bNew, bool bAlert, float Alpha, FName FallbackIcon)
@@ -1598,7 +1616,7 @@ void FWbDraw::Padlock(float Cx, float Cy, float Size, float Alpha)
 	const float D = Size * 1.5f;
 	Fill(FWbRect(Cx - D * 0.5f, Cy - D * 0.5f, D, D), L.CardSolid.MulA(0.9f * Alpha), D * 0.5f);
 	Stroke(FWbRect(Cx - D * 0.5f, Cy - D * 0.5f, D, D), L.Edge.MulA(0.7f * Alpha), D * 0.5f, 1.0f);
-	Icon(FName(TEXT("lock")), Cx - Size * 0.5f, Cy - Size * 0.5f, Size, L.Ink.MulA(0.85f * Alpha));
+	IconBold(FName(TEXT("lock")), Cx - Size * 0.5f, Cy - Size * 0.5f, Size, L.Ink.MulA(Alpha), 0.4f);
 }
 
 void FWbDraw::NewDot(float Cx, float Cy, float Radius, float Alpha)

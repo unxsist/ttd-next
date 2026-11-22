@@ -15,6 +15,9 @@ bail
 expect node 0 selected
 chain cam plan:camp -40 22
 wait 40
+xmouse plan:camp+0,7
+waitsec 1.2
+jshot n2_ui_guide_1_station
 xmouse ui:tool_works
 waitsec 1
 jshot n2_ui_screen_start
@@ -34,6 +37,11 @@ action tool_works
 # stations, track and the sawmill (as smoke_chain)
 tool station
 xdrag plan:a0 plan:a1 20
+tool none
+xmouse plan:camp+0,7
+waitsec 1.2
+jshot n2_ui_guide_2_works
+tool station
 xdrag plan:b0 plan:b1 20
 tool track
 chain cam plan:mid -35 30
@@ -46,6 +54,9 @@ xmouse plan:works
 wait 6
 xclick
 tool none
+xmouse plan:works+0,7
+waitsec 1.2
+jshot n2_ui_guide_3_next
 # the bridge costs timber the stock does not have: its cost at the pointer, short
 tool bridge
 chain cam plan:bridge0 -40 22
@@ -73,6 +84,10 @@ xmouse plan:depot
 wait 4
 xclick
 tool none
+chain cam plan:depot -40 22
+xmouse plan:depot+0,6
+waitsec 1.2
+jshot n2_ui_guide_4_depot
 cmd buy 1 0
 cmd buy 1 5
 cmd buy 1 5
@@ -98,6 +113,13 @@ jshot n2_ui_tray_news
 xmouse ui:research_open
 waitsec 1
 jshot n2_ui_goal
+# how timber is made: the recipe strip over the stock chip and over the goal card's deed
+xmouse ui:stock_1
+waitsec 1
+jshot n2_ui_recipe_stock
+xmouse ui:goal_deed_0
+waitsec 1
+jshot n2_ui_recipe_deed
 # the whole screen with the parts the mock-up shows at once: stock, news, the train's panel, the Works tray and its
 # ghost, the goal card
 open train 1

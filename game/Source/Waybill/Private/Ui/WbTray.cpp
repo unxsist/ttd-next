@@ -9,7 +9,10 @@
 #include "Ui/WbHud.h"
 #include "Ui/WbUiLang.h"
 #include "WbChain.h"
+#include "WbCamera.h"
+#include "WbCommon.h"
 #include "WbGame.h"
+#include "WbLand.h"
 
 namespace
 {
@@ -70,9 +73,9 @@ void FWbHud::StockStrip(float Dt)
 			D.TextBox(X + Pad + Pic + Gap, Y, Hc, Text, FWbFont::W(700, L.FsStock), Ink);     // bold, as the mock-up's
 		}
 		Panes.Add(Cr);
-		const FWbGood* G = Game->Chain().Good(C.Good);
-		Tip(FName(*FString::Printf(TEXT("stock_%d"), C.Good)), Cr, G ? G->Name : FString(), FString());
-		HoverBelow(Cr);
+		// the hover shows how the good is made, in pictures (Recipe)
+		Ctls.Add({ FName(*FString::Printf(TEXT("stock_%d"), C.Good)), Cr, false, true });
+		if (Cr.Contains(MouseRef)) { RecipeGood = C.Good; RecipeAnchor = Cr; bRecipeBelow = true; }
 		X += Cw + L.ChipGap;
 	}
 }
@@ -134,9 +137,10 @@ void FWbHud::GoalCard()
 	// the node's own picture (what it is about), dimmed with a padlock until the deeds are done; what it opens when the
 	// atlas has no picture for the node
 	const FName Pic = FWbUiPictures::Get().Has(N->Picture) || N->Opens.Num() == 0 ? N->Picture : N->Opens[0];
-	const FWbRect Pr(R.X + 10.0f, R.Y + 10.0f, Pw - 20.0f, R.H - 20.0f);
-	D.PictureOr(Pic, TEXT("diagram"), Pr, N->State != EWbNodeState::Open);
-	if (N->State != EWbNodeState::Open) { D.Padlock(Pr.X + Pr.W * 0.55f, Pr.Y + Pr.H * 0.5f, 20.0f); }
+	const FWbRect Pr(R.X + 8.0f, R.Y + 8.0f, Pw - 16.0f, R.H - 16.0f);
+	// the node being worked on, in full colour and large; a small padlock until it opens (only later nodes are dimmed)
+	D.PictureOr(Pic, TEXT("diagram"), Pr, N->State == EWbNodeState::Later);
+	if (N->State != EWbNodeState::Open) { D.Padlock(Pr.R() - 14.0f, Pr.B() - 14.0f, 14.0f); }
 	D.Divider(R.X + Pw, R.Y + 14.0f, R.H - 28.0f);
 	// each deed: picture, numbers, bar
 	const float Dx = R.X + Pw + 14.0f, Dw = R.R() - 16.0f - Dx;
@@ -153,9 +157,165 @@ void FWbHud::GoalCard()
 		D.Progress(FWbRect(Bx, Y + 24.0f, Bw, L.ProgressH), Dd.Need > 0 ? float(Dd.Have) / float(Dd.Need) : 1.0f);
 		const FWbRect RowR(Dx, Y, Dw, Row);
 		const FName DeedId(*FString::Printf(TEXT("goal_deed_%d"), i));
-		Tip(DeedId, RowR, Dd.Text, FString());
-		if (bHoverTip && HoverId == DeedId) { HoverRect = R; }     // above the card, not over the row above
+		Ctls.Add({ DeedId, RowR, false, true });
+		if (Dd.Good >= 0 && RowR.Contains(MouseRef)) { RecipeGood = Dd.Good; RecipeAnchor = R; bRecipeBelow = false; }     // how it is made
+		else
+		{
+			Tip(DeedId, RowR, Dd.Text, FString());
+			if (bHoverTip && HoverId == DeedId) { HoverRect = R; }     // above the card, not over the row above
+		}
 		Y += Row;
 	}
-	if (R.Contains(MouseRef) && !bHoverTip) { Tip(Id, R, N->Name, TEXT("H")); }
+	if (R.Contains(MouseRef) && !bHoverTip && RecipeGood < 0) { Tip(Id, R, N->Name, TEXT("H")); }
+}
+
+// ------------------------------------------------------------------------------------------------ round 2: show, don't tell
+
+void FWbHud::Guide()
+{
+	// The first chain, one thing at a time, from a new map with nothing built to the first timber: a station by a camp
+	// (the nearest camp marked in the world), the Works tool, a station by the sawmill (the sawmill marked), track,
+	// a depot, a train bought in it (the depot marked). The first timber ends it for good on that map; after that only
+	// "choose a node" pulses. Built from the chain's views; the track and depot counts from the core's facade.
+	FWbChain& Ch = Game->Chain();
+	GuidePulse = NAME_None;
+	bGuideMark = false;
+	if (Ch.IsSandbox() || !Game->InGame()) { return; }
+	if (Game->GetSeed() != GuideSeed) { GuideSeed = Game->GetSeed(); bChainDone = false; TrackRevision = ~0ull; }
+	if (!bChainDone)
+	{
+		for (const FWbStockChip& C : Ch.Stock()) { const FWbGood* G = Ch.Good(C.Good); if (!C.bLocked && G && !G->bRaw && C.Count > 0) { bChainDone = true; } }
+		for (const FWbNews& N : Ch.News()) { if (N.Kind == EWbNewsKind::FirstMade) { bChainDone = true; } }
+	}
+	if (bChainDone) { if (Ch.Pulse() == FName(TEXT("research_open"))) { GuidePulse = Ch.Pulse(); } return; }
+	AWbCameraRig* Rig = Game->GetRig();
+	AWbLand* Land = Game->GetLand();
+	auto Ground = [&](const FIntRect& T) { const double Cx = (T.Min.X + T.Max.X) * 0.5, Cy = (T.Min.Y + T.Max.Y) * 0.5; return Wb::ToUE(Cx, Cy, Land ? Land->SurfaceLevel(Cx, Cy) : 0.0); };
+	auto Mark = [&](const FIntRect& T) { GuideMarkAt = Ground(T); GuideMarkTiles = T; bGuideMark = true; };
+	// the camp nearest the middle of the screen
+	const FWbSite* Camp = nullptr; float Best = 1e30f;
+	bool bCampServed = false, bWorks = false, bWorksServed = false;
+	const FWbSite* Works = nullptr;
+	for (const FWbSite& S : Ch.Sites())
+	{
+		if (S.Kind == EWbSiteKind::Camp)
+		{
+			bCampServed |= S.bServed;
+			FVector2f P;
+			const float Dd = Rig && Rig->Project(Ground(S.Tiles), P) ? FVector2f::DistSquared(P, Game->ViewSize * 0.5f) : 1e29f;
+			if (Dd < Best) { Best = Dd; Camp = &S; }
+		}
+		if (S.Kind == EWbSiteKind::Works) { bWorks = true; bWorksServed |= S.bServed; if (!Works || !Works->bServed) { Works = &S; } }
+	}
+	if (!bCampServed) { GuidePulse = TEXT("tool_station"); if (Camp) { Mark(Camp->Tiles); } return; }
+	if (!bWorks) { GuidePulse = TEXT("tool_works"); return; }
+	if (!bWorksServed) { GuidePulse = TEXT("tool_station"); if (Works) { Mark(Works->Tiles); } return; }
+	const wbg::Core& C = Game->Core();
+	if (C.revision() != TrackRevision && Land)
+	{
+		// plain track laid (not platforms), counted when the map changes
+		TrackRevision = C.revision();
+		PlainTrack = 0;
+		for (int32 Y = 0; Y < Land->MapH(); ++Y) { for (int32 X = 0; X < Land->MapW(); ++X) { const auto& T = C.tile(X, Y); PlainTrack += T.pieces != 0 && T.station == 0 ? 1 : 0; } }
+	}
+	const auto Depots = C.depots();
+	if (Depots.empty() && PlainTrack < 3) { GuidePulse = TEXT("tool_track"); return; }
+	if (Depots.empty()) { GuidePulse = TEXT("tool_depot"); return; }
+	int32 Engines = 0;
+	for (const wbg::TrainInfo& T : C.train_infos()) { Engines += T.has_engine ? 1 : 0; }
+	if (Engines == 0)
+	{
+		// the depot: a click on it opens its panel, where the train is bought
+		const auto& Dp = Depots[0];
+		GuideMarkAt = Wb::ToUE(Dp.x + 0.5, Dp.y + 0.5, Dp.z);
+		GuideMarkTiles = FIntRect(Dp.x, Dp.y, Dp.x + 1, Dp.y + 1);
+		bGuideMark = Game->Panel != EWbPanel::Depot;
+	}
+}
+
+void FWbHud::GuideMark()
+{
+	if (!bGuideMark || !Game->GetRig()) { return; }
+	FVector2f P;
+	if (!Game->GetRig()->Project(GuideMarkAt, P)) { return; }
+	P /= Scale;
+	const FWbLook& L = D.L;
+	const float B = 0.5f + 0.5f * FMath::Sin(float(Now) * 2.0f * PI / 1.7f);
+	// round the footprint: its four corners on the ground, projected, and a little room
+	FVector2f Lo(P), Hi(P);
+	const double Z = GuideMarkAt.Z;
+	const FIntRect& T = GuideMarkTiles;
+	for (const FIntPoint& Cn : { T.Min, FIntPoint(T.Max.X, T.Min.Y), T.Max, FIntPoint(T.Min.X, T.Max.Y) })
+	{
+		FVector2f Q;
+		FVector At = Wb::ToUE(Cn.X, Cn.Y, 0.0); At.Z = Z;
+		if (Game->GetRig()->Project(At, Q)) { Q /= Scale; Lo = FVector2f(FMath::Min(Lo.X, Q.X), FMath::Min(Lo.Y, Q.Y)); Hi = FVector2f(FMath::Max(Hi.X, Q.X), FMath::Max(Hi.Y, Q.Y)); }
+	}
+	const float Grow = 12.0f + 5.0f * B;
+	const FWbRect Ring(Lo.X - Grow, Lo.Y - Grow * 0.6f, Hi.X - Lo.X + 2.0f * Grow, Hi.Y - Lo.Y + 1.2f * Grow);     // lying on the ground
+	const float Rr = Ring.H * 0.5f;
+	D.Stroke(Ring.Inset(-1.5f), FWbCol(1.0f, 1.0f, 1.0f, 0.35f + 0.25f * B), Rr, 4.0f, false);
+	D.Stroke(Ring, L.Accent.WithA(0.65f + 0.35f * B), Rr, 2.5f, false);
+	// a chevron over it, bobbing gently
+	const float Cs = 26.0f, Cy = Ring.Y - 40.0f - 6.0f * B;
+	const FWbRect Disc(P.X - 17.0f, Cy - 4.0f, 34.0f, 34.0f);
+	for (const FWbShadowLayer& Sh : L.ShadowTight) { D.Shadow(Disc, Sh, 17.0f); }
+	D.Fill(Disc, L.CardSolid, 17.0f);
+	D.Stroke(Disc, L.Accent.WithA(0.8f), 17.0f, 1.5f, false);
+	D.IconBold(FName(TEXT("chevron_down")), P.X - Cs * 0.5f, Cy + 13.0f - Cs * 0.5f, Cs, L.Accent, 0.6f);
+}
+
+void FWbHud::Recipe()
+{
+	// How a good is made, in pictures only: where its raw good comes from, the wagon that carries it, the works that
+	// makes it, the good. WbChain.h names the works' inputs and outputs (FWbWorksKind::Takes, Makes); which source gives
+	// a raw good and which wagon carries a good are not in the views, so they follow rule 16 here (camps give logs, the
+	// log wagon carries them): asked of game-chain in the notes of step 2a.
+	if (RecipeGood < 0) { return; }
+	FWbChain& Ch = Game->Chain();
+	const FWbGood* G = Ch.Good(RecipeGood);
+	if (!G) { return; }
+	auto Source = [&]() -> FName { for (const FWbSite& S : Ch.Sites()) { if (S.Kind == EWbSiteKind::Camp && !S.Picture.IsNone()) { return S.Picture; } } return TEXT("site_camp"); };
+	auto Wagon = [&](int32 Good) -> FName
+	{
+		const FWbGood* In = Ch.Good(Good);
+		if (!In || In->Id != FName(TEXT("logs"))) { return NAME_None; }
+		return FWbUiPictures::Get().Has(TEXT("pic_veh_log_wagon_loaded")) ? FName(TEXT("pic_veh_log_wagon_loaded")) : FName(TEXT("veh_log_wagon"));
+	};
+	TArray<FName> Steps;
+	if (G->bRaw) { Steps = { Source(), G->Picture }; }
+	else
+	{
+		for (const FWbWorksKind& K : Ch.WorksKinds())
+		{
+			if (!K.Makes.Contains(RecipeGood)) { continue; }
+			const int32 In = K.Takes.Num() > 0 ? K.Takes[0] : -1;
+			const FWbGood* Gi = Ch.Good(In);
+			if (Gi && Gi->bRaw) { Steps.Add(Source()); }
+			if (In >= 0 && !Wagon(In).IsNone()) { Steps.Add(Wagon(In)); }
+			Steps.Add(K.Picture);
+			break;
+		}
+		Steps.Add(G->Picture);
+	}
+	if (Steps.Num() < 2) { return; }
+	const FWbLook& L = D.L;
+	const float Ps = 46.0f, As = 18.0f, Gap = 6.0f, Pad = 10.0f;
+	const float Wd = Pad * 2.0f + Steps.Num() * Ps + (Steps.Num() - 1) * (As + 2.0f * Gap), Ht = Ps + 2.0f * Pad - 4.0f;
+	const float X = FMath::Clamp(RecipeAnchor.X, 8.0f, W - Wd - 8.0f);
+	const float Y = bRecipeBelow ? RecipeAnchor.B() + 8.0f : RecipeAnchor.Y - 8.0f - Ht;
+	const FWbRect R(X, Y, Wd, Ht);
+	D.Card(R, -1.0f, true);
+	D.Fill(R, L.CardSolid.WithA(0.5f), L.Radius);
+	float Cx = R.X + Pad;
+	for (int32 i = 0; i < Steps.Num(); ++i)
+	{
+		if (i > 0)
+		{
+			D.IconBold(FName(TEXT("arrow_right")), Cx + Gap, R.Y + (Ht - As) * 0.5f, As, L.Ink2, 0.5f);
+			Cx += As + 2.0f * Gap;
+		}
+		D.PictureOr(Steps[i], TEXT("goods"), FWbRect(Cx, R.Y + (Ht - Ps) * 0.5f, Ps, Ps));
+		Cx += Ps;
+	}
 }

@@ -283,7 +283,7 @@ struct FWbLook
 	TArray<FWbShadowLayer> ShadowTight = { { 0.0f, 1.0f, 3.0f, FWbCol::Hex(0x3C2A14, 0.22f) }, { 0.0f, 0.5f, 1.0f, FWbCol::Hex(0x3C2A14, 0.12f) } };     // round buttons inside a card
 	TArray<FWbShadowLayer> PulseGlow = { { 0.0f, 0.0f, 12.0f, FWbCol::Hex(0x188C80, 0.55f) } };
 	float Radius = 9.0f, RadiusWell = 5.0f;     // measured on the mock-up: ~9 mock px on its cards
-	float BarBtn = 56.0f, BarGap = 4.0f, BarPad = 6.0f, BarBottom = 16.0f, BarSpeed = 30.0f;
+	float BarBtn = 56.0f, BarGap = 4.0f, BarPad = 6.0f, BarBottom = 16.0f, BarSpeed = 34.0f;
 	float TileW = 98.0f, TileH = 112.0f, TilePic = 76.0f, TrayGap = 6.0f;
 	float ChipH = 58.0f, ChipGap = 12.0f, Margin = 24.0f;
 	float Round = 76.0f, RoundGap = 9.0f, RoundSmall = 40.0f;
@@ -397,7 +397,9 @@ public:
 	/** The hover name: a small card with a name and its key letter, above (bAbove) or below Anchor, kept on screen
 	 *  (ScreenW, ScreenH in reference pixels). Nothing longer than a name and a key. */
 	void NameTip(const FWbRect& Anchor, const FString& Name, const FString& Key, bool bAbove, float ScreenW, float ScreenH);
-	/** A picture where the atlas has it, else the symbol of the same meaning in the look's second ink (pictures not in yet). */
+	/** A symbol of the icon set at a heavier weight (the set's strokes are thin): WeightPx device pixels more each side. */
+	void IconBold(FName Name, float X, float Y, float Size, const FWbCol& C, float WeightPx = 0.6f);
+	/** A picture where the atlas has it, else the symbol of the same meaning, bold in the look's ink. */
 	void PictureOr(FName Picture, FName FallbackIcon, const FWbRect& R, bool bDimmed = false, float Alpha = 1.0f);
 	/** A count as text: thousands grouped as the language writes them ("1,400" / "1.400"). */
 	static FString Num(int64 V);

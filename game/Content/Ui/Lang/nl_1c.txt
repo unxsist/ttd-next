@@ -326,9 +326,6 @@ nl: Laat een tweede trein over dezelfde lijn rijden: bouw een passeerspoor en la
 en: Cross a river or a lake with a bridge, or dig a tunnel, and run a train over or through it.
 nl: Steek een rivier of meer over met een brug, of graaf een tunnel, en laat er een trein over of door rijden.
 
-en: That is the whole of step 1. Cargo and money come next.
-nl: Dat is heel stap 1. Vracht en geld komen hierna.
-
 en: First arrival
 nl: Eerste aankomst
 

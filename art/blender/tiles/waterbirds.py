@@ -111,8 +111,32 @@ def duck(drake):
     return g
 
 
+def review():
+    """A close look from above at the game camera's tilt: the birds on a flat blue-grey plane."""
+    import bpy
+    C.review_world()
+    bpy.ops.mesh.primitive_plane_add(size=12, location=(0, 0, 0))
+    pl = bpy.context.active_object
+    m = bpy.data.materials.new("water")
+    m.use_nodes = True
+    m.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (0.08, 0.13, 0.15, 1)
+    pl.data.materials.append(m)
+    for name, fn, x, y, yaw in (("sc_swan", swan, 0.0, 0.0, 0.3), ("sc_swan2", swan, -1.6, 1.2, 0.5), ("sc_duck_m", lambda: duck(True), 1.8, -1.0, 2.2),
+                                ("sc_duck_f", lambda: duck(False), 2.4, -0.4, 2.0)):
+        ob = fn().to_object(name)
+        ob.location = (x, y, 0)
+        ob.rotation_euler = (0, 0, yaw)
+    C.game_camera((0.4, 0.0, 0.3), 6.5, yaw=60.0, res=(1200, 800))
+    out = os.environ.get("TTD_OUT", ".")
+    os.makedirs(out, exist_ok=True)
+    C.render_still(os.path.join(out, "waterbirds.jpg"), samples=32, label="night-life")
+
+
 if __name__ == "__main__":
     C.clear_scene()
+    if "review" in sys.argv:
+        review()
+        sys.exit(0)
     meta = {"origin": "the waterline under the body's middle; head to +X", "material": "sc_bird: vertex colour"}
     C.export_asset(swan().to_object("sc_swan"), "sc_swan", dict(meta, length_m=1.66))
     C.export_asset(duck(True).to_object("sc_duck_m"), "sc_duck_m", dict(meta, length_m=0.7))

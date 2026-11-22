@@ -1,7 +1,8 @@
 # hero-3 (day 2026-11-22): the steam and the train, before (steam.beats 0, the night's plume) and after (steam.beats 1:
 # beats, a fast rise, the clear view over the train; the standing column, the valve, the start), one passenger train on
 # the showcase line (artrail_train.txt's setup), the wind along (dir 0: blowing east, with the eastbound train), against
-# (the westbound legs with dir 0) and across (dir 90), at 12, 24 and 40 tiles. Editor run, stills only:
+# (the westbound legs with dir 0) and across (dir 90), at 12, 24 and 40 tiles; the camera follows the engine
+# (train.cam_follow). Editor run, stills only:
 #   UE_SLOT_SHARE=1 tools/game/run.sh hero3-look tools/game/scripts/hero3_look.txt --res 3440x1440
 world towns 0
 world rivers 0
@@ -34,157 +35,212 @@ cmd order 1 station 2
 xmouse 4 720
 console wb.Set wind.dir 0
 console wb.Set wind.gust 0
+console wb.Set train.cam_follow 1
+console wb.Set train.cam_ahead_m 10
 speed 1
 cmd start 1
+cam 52 20.6 -45 12
 console wb.Set steam.beats 1
 console wb.Set steam.clear 1
 until status 1 train_standing 90
-cam 46.2 20.7 -45 12
+cmd stop 1
 console wb.Set steam.beats 0
 console wb.Set steam.clear 0
-waitsec 7
+waitsec 6
 jshot stand_before
-waitsec 1.5
-jshot stand_before_b
 console wb.Set steam.beats 1
 console wb.Set steam.clear 1
 waitsec 7
 jshot stand_after
 waitsec 1.5
 jshot stand_after_b
-cam 46.2 20.7 -135 12
-waitsec 2
+cam 52 20.6 -135 12
+waitsec 1.5
 jshot stand_after_turned
-cam 46.2 20.7 -45 12
-waitsec 1
-until status 1 train_heading 90
-jshot start_after_0
-waitsec 0.3
-jshot start_after_1
-waitsec 0.3
-jshot start_after_2
-waitsec 0.3
-jshot start_after_3
-waitsec 0.3
-jshot start_after_4
-waitsec 0.3
-jshot start_after_5
-waitsec 0.3
-jshot start_after_6
-waitsec 0.3
-jshot start_after_7
-waitsec 0.3
-jshot start_after_8
-waitsec 0.3
-jshot start_after_9
-waitsec 0.3
 cam 52 20.6 -45 12
-waitsec 2.2
-jshot along_after_12a
-waitsec 1.2
-jshot along_after_12b
-cam 54 20.6 0 12
-waitsec 1.0
-jshot along_after_12yaw0
+waitsec 1.5
+console wb.Set steam.beats 1
+console wb.Set steam.clear 1
+waitsec 4
+cmd start 1
+waitsec 0.3
+jshot start_after_00
+waitsec 0.25
+jshot start_after_01
+waitsec 0.25
+jshot start_after_02
+waitsec 0.25
+jshot start_after_03
+waitsec 0.25
+jshot start_after_04
+waitsec 0.25
+jshot start_after_05
+waitsec 0.25
+jshot start_after_06
+waitsec 0.25
+jshot start_after_07
+waitsec 0.25
+jshot start_after_08
+waitsec 0.25
+jshot start_after_09
+waitsec 0.25
+jshot start_after_10
+waitsec 0.25
+jshot start_after_11
+waitsec 0.25
+waitsec 2.0
+jshot leg1_w0_after_a
+waitsec 1.5
+jshot leg1_w0_after_b
+cam 52 20.6 0 12
+waitsec 1.5
+jshot leg1_w0_after_yaw0
+cam 52 20.6 -45 12
 until status 1 train_standing 90
 until status 1 train_heading 90
 cam 52 20.6 -45 12
-waitsec 4.0
-jshot against_after_12a
-waitsec 1.2
-jshot against_after_12b
-cam 50 20.6 -90 12
-waitsec 1.0
-jshot against_after_12yaw90
+waitsec 5.0
+jshot leg2_w0_after_a
+cam 52 20.6 -45 12
+waitsec 1.5
+jshot leg2_w0_after_b
+cam 52 20.6 -45 12
+waitsec 1.5
+jshot leg2_w0_after_c
+cam 52 20.6 -45 12
 until status 1 train_standing 90
+until status 1 train_standing 90
+cmd stop 1
 console wb.Set steam.beats 0
 console wb.Set steam.clear 0
-cam 46.2 20.7 -45 12
-waitsec 2
-until status 1 train_heading 90
-jshot start_before_0
+waitsec 4
+cmd start 1
 waitsec 0.3
-jshot start_before_1
-waitsec 0.3
-jshot start_before_2
-waitsec 0.3
-jshot start_before_3
-waitsec 0.3
-jshot start_before_4
-waitsec 0.3
-jshot start_before_5
-waitsec 0.3
-jshot start_before_6
-waitsec 0.3
-jshot start_before_7
-waitsec 0.3
-jshot start_before_8
-waitsec 0.3
-jshot start_before_9
-waitsec 0.3
+jshot start_before_00
+waitsec 0.25
+jshot start_before_01
+waitsec 0.25
+jshot start_before_02
+waitsec 0.25
+jshot start_before_03
+waitsec 0.25
+jshot start_before_04
+waitsec 0.25
+jshot start_before_05
+waitsec 0.25
+jshot start_before_06
+waitsec 0.25
+jshot start_before_07
+waitsec 0.25
+jshot start_before_08
+waitsec 0.25
+jshot start_before_09
+waitsec 0.25
+jshot start_before_10
+waitsec 0.25
+jshot start_before_11
+waitsec 0.25
+waitsec 2.0
+jshot leg3_w0_before_a
+waitsec 1.5
+jshot leg3_w0_before_b
+cam 52 20.6 0 12
+waitsec 1.5
+jshot leg3_w0_before_yaw0
 cam 52 20.6 -45 12
-waitsec 2.2
-jshot along_before_12a
-waitsec 1.2
-jshot along_before_12b
-cam 54 20.6 0 12
-waitsec 1.0
-jshot along_before_12yaw0
 until status 1 train_standing 90
 until status 1 train_heading 90
 cam 52 20.6 -45 12
-waitsec 4.0
-jshot against_before_12a
-waitsec 1.2
-jshot against_before_12b
-cam 50 20.6 -90 12
-waitsec 1.0
-jshot against_before_12yaw90
+waitsec 5.0
+jshot leg4_w0_before_a
+cam 52 20.6 -45 12
+waitsec 1.5
+jshot leg4_w0_before_b
+cam 52 20.6 -45 12
+waitsec 1.5
+jshot leg4_w0_before_c
+cam 52 20.6 -45 12
 until status 1 train_standing 90
 console wb.Set wind.dir 90
 console wb.Set steam.beats 0
 console wb.Set steam.clear 0
 until status 1 train_heading 90
 cam 52 20.6 -45 12
-waitsec 4.5
-jshot across_before_12a
-waitsec 1.2
-jshot across_before_12b
+waitsec 5.0
+jshot leg5_w90_before_a
+cam 52 20.6 -45 12
+waitsec 1.5
+jshot leg5_w90_before_b
+cam 52 20.6 -45 12
+until status 1 train_standing 90
+until status 1 train_heading 90
+cam 52 20.6 -45 12
+waitsec 5.0
+jshot leg6_w90_before_a
+cam 52 20.6 -45 12
+waitsec 1.5
+jshot leg6_w90_before_b
+cam 52 20.6 -45 12
 until status 1 train_standing 90
 console wb.Set steam.beats 1
 console wb.Set steam.clear 1
 until status 1 train_heading 90
+cam 52 20.6 -45 12
+waitsec 5.0
+jshot leg7_w90_after_a
+cam 52 20.6 -45 12
+waitsec 1.5
+jshot leg7_w90_after_b
+cam 52 20.6 -45 12
 until status 1 train_standing 90
 until status 1 train_heading 90
 cam 52 20.6 -45 12
-waitsec 4.5
-jshot across_after_12a
-waitsec 1.2
-jshot across_after_12b
+waitsec 5.0
+jshot leg8_w90_after_a
+cam 52 20.6 -45 12
+waitsec 1.5
+jshot leg8_w90_after_b
+cam 52 20.6 -45 12
 until status 1 train_standing 90
 console wb.Set wind.dir 0
-until status 1 train_heading 90
-until status 1 train_standing 90
 console wb.Set steam.beats 1
 console wb.Set steam.clear 1
 until status 1 train_heading 90
 cam 52 20.6 -45 24
-waitsec 4.5
-jshot along_after_24
+waitsec 5.0
+jshot leg9_w0_after_24
 cam 52 20.6 -45 40
 waitsec 1.5
-jshot along_after_40
+jshot leg9_w0_after_40
+cam 52 20.6 -45 12
 until status 1 train_standing 90
 until status 1 train_heading 90
+cam 52 20.6 -45 24
+waitsec 5.0
+jshot leg10_w0_after_24
+cam 52 20.6 -45 40
+waitsec 1.5
+jshot leg10_w0_after_40
+cam 52 20.6 -45 12
 until status 1 train_standing 90
 console wb.Set steam.beats 0
 console wb.Set steam.clear 0
 until status 1 train_heading 90
 cam 52 20.6 -45 24
-waitsec 4.5
-jshot along_before_24
+waitsec 5.0
+jshot leg11_w0_before_24
 cam 52 20.6 -45 40
 waitsec 1.5
-jshot along_before_40
+jshot leg11_w0_before_40
+cam 52 20.6 -45 12
+until status 1 train_standing 90
+until status 1 train_heading 90
+cam 52 20.6 -45 24
+waitsec 5.0
+jshot leg12_w0_before_24
+cam 52 20.6 -45 40
+waitsec 1.5
+jshot leg12_w0_before_40
+cam 52 20.6 -45 12
 until status 1 train_standing 90
 quit

@@ -1,5 +1,6 @@
 #include "WbTrains.h"
 #include "WbAssets.h"
+#include "WbCamera.h"
 #include "WbCommon.h"
 #include "WbStandIns.h"
 #include "WbGame.h"
@@ -315,6 +316,16 @@ void AWbTrains::Draw(float Alpha)
 		}
 	}
 	for (auto It = LastEngine.CreateIterator(); It; ++It) { if (!Seen.Contains(It.Key())) { It.RemoveCurrent(); } }
+	// hero-3: for captures, `wb.Set train.cam_follow <train id>` keeps the camera's focus on that engine (0: off), the
+	// engine train.cam_ahead_m behind the middle of the view, so the train fills it
+	if (const int32 Follow = int32(FWbTune::Get().F(TEXT("train.cam_follow"), 0.0f)); Follow > 0 && Game->GetRig())
+	{
+		if (const FTransform* C = Chimneys.Find(uint32(Follow)))
+		{
+			const FVector P = C->GetLocation() - C->GetRotation().GetForwardVector() * (FWbTune::Get().F(TEXT("train.cam_ahead_m"), 12.0f) * 100.0f);
+			Game->GetRig()->Target().Focus.X = P.X; Game->GetRig()->Target().Focus.Y = P.Y;
+		}
+	}
 	Steam(Dt, Chimneys, Speeds);
 	Doors(Dt);
 	Drawn = 0;

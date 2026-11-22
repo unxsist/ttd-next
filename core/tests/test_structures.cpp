@@ -84,9 +84,10 @@ TEST(bridge_head_shapes) {
   CHECK(sim.exec(BuildBridge{{11, 7}, {18, 7}}).reason == Reason::BridgeEndsDiffer);
   // a head on water
   CHECK(sim.exec(BuildBridge{{15, 8}, {20, 8}}).reason == Reason::OnWater);
-  // a head on a sideways slope
+  // a head on a sideways slope stands on a foundation, as in TTD (playtest 2026-11-22): a ramp on its top, deck 4,
+  // so the other end (flat at 2, deck 3) differs
   set_point(sim, 6, 20, 3);
-  CHECK(sim.exec(BuildBridge{{5, 19}, {9, 19}}).reason == Reason::BridgeHeadSlope);
+  CHECK(sim.exec(BuildBridge{{5, 19}, {9, 19}}).reason == Reason::BridgeEndsDiffer);
   // land too high under the span
   Sim s2 = flat(32, 2);
   no_adjust(s2);  // land adjusts would cut it (test_adjust.cpp)

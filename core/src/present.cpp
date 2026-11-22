@@ -410,11 +410,11 @@ BridgeView bridge_view(const Sim& sim, const Bridge& b) {
   v.heads[0].tile = b.a;
   v.heads[0].ramp = b.ramp_a;
   v.heads[0].toward_span = x ? Dir8::E : Dir8::N;
-  v.heads[0].z_outer = float(s.in_map(b.a) ? s.eh(b.a, x ? Edge::W : Edge::S) : 0);
+  v.heads[0].z_outer = float(s.in_map(b.a) ? bridge_head_outer(s, b.a) : 0);
   v.heads[1].tile = b.b;
   v.heads[1].ramp = b.ramp_b;
   v.heads[1].toward_span = x ? Dir8::W : Dir8::S;
-  v.heads[1].z_outer = float(s.in_map(b.b) ? s.eh(b.b, x ? Edge::E : Edge::N) : 0);
+  v.heads[1].z_outer = float(s.in_map(b.b) ? bridge_head_outer(s, b.b) : 0);
   const int dx = x ? 1 : 0, dy = 1 - dx;
   for (TileXY t{b.a.x + dx, b.a.y + dy}; s.in_map(t) && t != b.b; t = {t.x + dx, t.y + dy}) {
     BridgeSpanView sv;

@@ -455,7 +455,38 @@ int head_deck(const State& s, TileXY t, Edge outer, bool& ramp) {
   return -1;
 }
 
-Outcome plan_build_bridge(const State& s, const BuildBridge& c, UndoEntry* e) {
+// A head that fits neither shape stands on a foundation, as in TTD (playtest 2026-11-22, docs/rules/04 and 13): the
+// tile taken as level at its highest corner with a ramp up to a deck one above, or, when its outer edge is level at
+// that corner and the rest of the tile lies lower, a level head on an incline foundation (deck at the outer edge).
+struct HeadFit {
+  int deck = 0;
+  bool ramp = false, found = false;
+};
+int head_fits(const State& s, TileXY t, Edge outer, bool allow_found, HeadFit out[3]) {
+  bool ramp = false;
+  const int d = head_deck(s, t, outer, ramp);
+  int n = 0;
+  if (d >= 0) out[n++] = {d, ramp, false};
+  if (!allow_found) return n;
+  int mx = 0;
+  for (int k = 0; k < 4; ++k) mx = std::max(mx, s.ch(t, Corner(k)));
+  const Edge inner = opposite(outer);
+  if (d < 0 && s.ch(t, edge_corner(inner, 0)) < mx && s.ch(t, edge_corner(inner, 1)) < mx)
+    out[n++] = {mx, false, true};  // a level head on an incline foundation (the land falls towards the span)
+  if (!(d >= 0 && ramp)) out[n++] = {mx + 1, true, true};  // a ramp head on a level foundation
+  return n;
+}
+
+// A head tile may take over the end of a line: exactly the straight piece along the bridge, no signal, no train.
+bool head_takes_line_end(const State& s, TileXY h, Axis axis) {
+  const TileData& d = s.td(h);
+  const Piece p = axis_piece(axis);
+  if (d.structure != Structure::None || d.pieces != piece_bit(p) || (d.road & kRoadSides)) return false;
+  if (s.sigs.count(sig_key(s.ti(h), uint8_t(p)))) return false;
+  return !any_train_on_tile(s, h);
+}
+
+Outcome plan_build_bridge(const State& s, const BuildBridge& c, UndoEntry* e, bool allow_found) {
   TileXY a = c.a, b = c.b;
   if (!s.in_map(a) || !s.in_map(b)) return refused(Reason::OutsideMap);
   if (a == b || (a.x != b.x && a.y != b.y)) return refused(Reason::BridgeNotStraight);
@@ -467,13 +498,23 @@ Outcome plan_build_bridge(const State& s, const BuildBridge& c, UndoEntry* e) {
   if (!s.in_inner(a) || !s.in_inner(b)) return refused(Reason::MapEdge);
   const Edge outer_a = axis == Axis::X ? Edge::W : Edge::S;
   const Edge outer_b = opposite(outer_a);
-  bool ramp_a = false, ramp_b = false;
   for (TileXY h : {a, b})
     if (s.is_water(h)) return refused_at(Reason::OnWater, h);
-  const int da = head_deck(s, a, outer_a, ramp_a), db = head_deck(s, b, outer_b, ramp_b);
-  if (da < 0 || db < 0) return refused_at(Reason::BridgeHeadSlope, da < 0 ? a : b);
-  if (da != db) return refused_at(Reason::BridgeEndsDiffer, b);
-  const int deck = da;
+  HeadFit fa[3], fb[3];
+  const int na = head_fits(s, a, outer_a, allow_found, fa), nb = head_fits(s, b, outer_b, allow_found, fb);
+  if (na == 0 || nb == 0) return refused_at(Reason::BridgeHeadSlope, na == 0 ? a : b);
+  // the lowest deck both heads agree on, then the fewest foundations
+  int ia = -1, ib = -1;
+  for (int i = 0; i < na; ++i)
+    for (int j = 0; j < nb; ++j) {
+      if (fa[i].deck != fb[j].deck) continue;
+      if (ia < 0 || fa[i].deck < fa[ia].deck ||
+          (fa[i].deck == fa[ia].deck && int(fa[i].found) + int(fb[j].found) < int(fa[ia].found) + int(fb[ib].found)))
+        ia = i, ib = j;
+    }
+  if (ia < 0) return refused_at(Reason::BridgeEndsDiffer, b);
+  const int deck = fa[ia].deck;
+  const bool ramp_a = fa[ia].ramp, ramp_b = fb[ib].ramp;
   for (TileXY h : {a, b}) {
     const TileData& d = s.td(h);
     if (d.structure == Structure::BridgeHead) return refused_at(Reason::BridgeInWay, h);
@@ -481,7 +522,7 @@ Outcome plan_build_bridge(const State& s, const BuildBridge& c, UndoEntry* e) {
     if (d.structure == Structure::Station) return refused_at(Reason::StationInWay, h);
     if (d.structure == Structure::Depot) return refused_at(Reason::DepotInWay, h);
     if (Reason wr = world_in_way(s, h); wr != Reason::None) return refused_at(wr, h);
-    if (d.pieces) return refused_at(Reason::TrackInWay, h);
+    if (d.pieces && !head_takes_line_end(s, h, axis)) return refused_at(Reason::TrackInWay, h);
     if (deck_over(s, h) != 99) return refused_at(Reason::BridgeInWay, h);
   }
   const int dx = axis == Axis::X ? 1 : 0, dy = 1 - dx;
@@ -527,7 +568,11 @@ Outcome plan_build_bridge(const State& s, const BuildBridge& c, UndoEntry* e) {
       clear_field(s, h, gone, o);  // fields
     }
     add_tile_change(o, h);
-    o.pieces_added.push_back({h, axis_piece(axis)});
+    if ((h == a ? fa[ia] : fb[ib]).found) {
+      o.foundations_added.push_back(h);
+      o.price.foundation += kPriceFoundation;
+    }
+    if (!s.td(h).pieces) o.pieces_added.push_back({h, axis_piece(axis)});  // a line's end taken over stays as it was
     if (e) {
       TileData nd;
       nd.pieces = piece_bit(axis_piece(axis));
@@ -815,7 +860,9 @@ std::vector<PieceAt> track_line(const State& s, TileXY start, Piece piece, TileX
 }
 Reason track_piece_check(const State& s, TileXY t, Piece p) { return check_build_piece(s, t, p); }
 Outcome plain_build_track(const State& s, const BuildTrack& c, UndoEntry* e) { return plan_build_track(s, c, e); }
-Outcome plain_build_bridge(const State& s, const BuildBridge& c, UndoEntry* e) { return plan_build_bridge(s, c, e); }
+Outcome plain_build_bridge(const State& s, const BuildBridge& c, UndoEntry* e, bool allow_found) {
+  return plan_build_bridge(s, c, e, allow_found);
+}
 Outcome plain_build_tunnel(const State& s, const BuildTunnel& c, UndoEntry* e) { return plan_build_tunnel(s, c, e); }
 
 Outcome plan_command(const State& s, const Command& cmd, UndoEntry* e) {
@@ -823,7 +870,7 @@ Outcome plan_command(const State& s, const Command& cmd, UndoEntry* e) {
   if (auto* c = std::get_if<Terraform>(&cmd)) return plan_terraform(s, *c, e);
   if (auto* c = std::get_if<BuildTrack>(&cmd)) return adjust ? adjust_build_track(s, *c, e) : plan_build_track(s, *c, e);
   if (auto* c = std::get_if<RemoveTrack>(&cmd)) return plan_remove_track(s, *c, e);
-  if (auto* c = std::get_if<BuildBridge>(&cmd)) return adjust ? adjust_build_bridge(s, *c, e) : plan_build_bridge(s, *c, e);
+  if (auto* c = std::get_if<BuildBridge>(&cmd)) return adjust ? adjust_build_bridge(s, *c, e) : plan_build_bridge(s, *c, e, true);
   if (auto* c = std::get_if<RemoveBridge>(&cmd)) return plan_remove_bridge(s, *c, e);
   if (auto* c = std::get_if<BuildTunnel>(&cmd)) return adjust ? adjust_build_tunnel(s, *c, e) : plan_build_tunnel(s, *c, e);
   if (auto* c = std::get_if<RemoveTunnel>(&cmd)) return plan_remove_tunnel(s, *c, e);

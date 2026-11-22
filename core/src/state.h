@@ -409,7 +409,9 @@ Outcome adjust_build_depot(const State& s, const BuildDepot& c, UndoEntry* e);
 std::vector<PieceAt> track_line(const State& s, TileXY start, Piece piece, TileXY end);
 Reason track_piece_check(const State& s, TileXY t, Piece p);  // Reason::NothingToBuild when it is already there
 Outcome plain_build_track(const State& s, const BuildTrack& c, UndoEntry* e);
-Outcome plain_build_bridge(const State& s, const BuildBridge& c, UndoEntry* e);
+Outcome plain_build_bridge(const State& s, const BuildBridge& c, UndoEntry* e, bool allow_found = true);
+// A bridge head's outer edge height as built (a head on a foundation: the foundation's, else the land's)
+int bridge_head_outer(const State& s, TileXY t);
 Outcome plain_build_tunnel(const State& s, const BuildTunnel& c, UndoEntry* e);
 // ---- 1c signals (docs/rules/14-signals.md, 15-crashes.md) ----
 // signals.cpp

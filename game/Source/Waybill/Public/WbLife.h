@@ -32,7 +32,10 @@ public:
 	 * One frame of steam: Chimneys are the chimney tops (world), Speeds the engines' speeds (cm/s), GroundZ the land's
 	 * height (cm) at a world x, y. False when the sprite materials are missing (the caller draws its own steam).
 	 */
-	bool Steam(float Dt, const TMap<uint32, FTransform>& Chimneys, const TMap<uint32, float>& Speeds, TFunctionRef<double(double, double)> GroundZ);
+	bool Steam(float Dt, const TMap<uint32, FTransform>& Chimneys, const TMap<uint32, float>& Speeds, TFunctionRef<double(double, double)> GroundZ,
+		const TArray<FVector>* Bodies = nullptr);
+	// hero-3: Bodies are the drawn vehicles as pairs (middle at half height, half its length along it), so the steam
+	// lying between the camera and a train thins out over it (steam.clear)
 
 	/** Wind as a world velocity (cm/s) at the given height factor (1 near the ground). */
 	static FVector WindVelocity(float Scale);
@@ -40,8 +43,11 @@ public:
 	struct FSprite { FVector P; float Size; float Spin; float Alpha; int32 Frame; FLinearColor Color; };
 
 private:
-	struct FPuff { FVector P, V; float Age, Life, Size, Grow, Spin, SpinRate; int32 Frame; float Col = 0.0f; };   // Col (art-rail): seconds it rises as a column
-	struct FEngine { float Run = 0.0f; float Idle = 0.0f; };
+	struct FPuff { FVector P, V; float Age, Life, Size, Grow, Spin, SpinRate; int32 Frame; float Col = 0.0f;   // Col (art-rail): seconds it rises as a column
+		// hero-3: the puff's own air (drag to the wind, share of the wind, lift it eases to and how fast, its strength and fade);
+		// Kind 0 a beat or the old puffs, 1 the standing column, 2 the safety valve, 3 the cylinder cocks
+		float Drag = 1.1f, WindK = 1.0f, Buoy = 40.0f, Kz = 1.6f, AlphaK = 1.0f, FadePow = 1.5f; uint8 Kind = 0; };
+	struct FEngine { float Run = 0.0f; float Idle = 0.0f; float Valve = 0.0f; float Stood = 0.0f; float StartRun = 1e9f; float Cocks = 0.0f; };
 
 	bool View(FVector& Eye, FVector& Fwd, FVector& Right, FVector& Up) const;
 	/** Quads facing the camera, back to front; Grid > 1 splits each into Grid x Grid cells (per-vertex fades).

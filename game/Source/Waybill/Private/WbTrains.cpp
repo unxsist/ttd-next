@@ -1,5 +1,6 @@
 #include "WbTrains.h"
 #include "WbAssets.h"
+#include "WbCamera.h"
 #include "WbCommon.h"
 #include "WbStandIns.h"
 #include "WbGame.h"
@@ -18,10 +19,10 @@ namespace
 {
 	// the notes of step 1a-assets and 1b-assets.md: the bodies carry no wheels; wheelsets sit on their axles at their radius
 	// above the rail top and turn by distance / radius; the engines have two coupling rods on their crank pins.
-	enum EMesh { Engine, Wagon, Coach, WheelEngine, WheelSmall, WheelCoach, Rod, Tender, Van, ConRod, Crosshead, NumMeshes };
+	enum EMesh { Engine, Wagon, Coach, WheelEngine, WheelSmall, WheelCoach, Rod, Tender, Van, ConRod, Crosshead, WagonTarp, WagonTimber, WagonCrates, NumMeshes };
 	const TCHAR* const Names[NumMeshes] = { TEXT("veh_tank_engine"), TEXT("veh_wagon_coal"), TEXT("veh_coach"), TEXT("veh_wheelset_engine"),
 		TEXT("veh_wheelset_small"), TEXT("veh_wheelset_coach"), TEXT("veh_tank_rod"), TEXT("veh_tender_engine"), TEXT("veh_covered_van"),
-		TEXT("veh_con_rod"), TEXT("veh_crosshead") };
+		TEXT("veh_con_rod"), TEXT("veh_crosshead"), TEXT("veh_wagon_tarp"), TEXT("veh_wagon_timber"), TEXT("veh_wagon_crates") };
 
 	// Liveries (1a-assets.md "Liveries", 1b-assets.md van_paint): livery 0 is the mesh's own colours; the others swap
 	// painted slots for MI_<slot>__<livery>. Up to two slots a livery.
@@ -47,7 +48,7 @@ namespace
 		{
 		case Engine: case Tender: Count = UE_ARRAY_COUNT(EngineLiveries); return EngineLiveries;
 		case Coach: Count = UE_ARRAY_COUNT(CoachLiveries); return CoachLiveries;
-		case Wagon: Count = UE_ARRAY_COUNT(WagonLiveries); return WagonLiveries;
+		case Wagon: case WagonTarp: case WagonTimber: case WagonCrates: Count = UE_ARRAY_COUNT(WagonLiveries); return WagonLiveries;
 		case Van: Count = UE_ARRAY_COUNT(VanLiveries); return VanLiveries;
 		default: Count = 1; return nullptr;
 		}
@@ -67,6 +68,16 @@ namespace
 		int32 N = 1;
 		LiveriesOf(Mesh, N);
 		if (N <= 1) { return 0; }
+		// hero-3 (train.livery_spread 1): trains take the liveries in turn, so a busy line always shows several (with the
+		// hash two trains of a test could both be maroon and the deep green never show): green, maroon, blue, green,
+		// black, maroon, green, blue for the engines, each with a coach livery that sits well with it
+		if ((Mesh == Engine || Mesh == Tender || Mesh == Coach) && FWbTune::Get().F(TEXT("train.livery_spread"), 1.0f) > 0.5f)
+		{
+			static const int32 EngineTurn[8] = { 0, 2, 3, 0, 1, 2, 0, 3 };
+			static const int32 CoachTurn[8] = { 0, 0, 1, 1, 2, 0, 1, 1 };
+			const int32 Slot = int32((TrainId + 7u) % 8u);
+			return FMath::Min(N - 1, Mesh == Coach ? CoachTurn[Slot] : EngineTurn[Slot]);
+		}
 		if (Mesh == Engine || Mesh == Tender || Mesh == Coach) { return int32(Mix(TrainId, Mesh == Coach ? 7u : 3u) % uint32(N)); }
 		const uint32 V = Mix(TrainId * 64u + uint32(Index), 11u) % 4u;
 		return V < 2u ? 0 : int32(V) - 1;
@@ -102,7 +113,7 @@ void AWbTrains::Steam(float Dt, const TMap<uint32, FTransform>& Chimneys, const 
 {
 	// look-b: steam as sunlit puffs left behind in the world, trailing downwind, with soft shadows (WbLife.cpp)
 	AWbLife* AirLife = AWbLife::Get(GetWorld());
-	if (AirLife && AirLife->Steam(Dt, Chimneys, Speeds, [this](double X, double Y) { return Game->GetLand()->SurfaceLevel(X / Wb::TileUU, -Y / Wb::TileUU) * Wb::LevelUU; })) { return; }
+	if (AirLife && AirLife->Steam(Dt, Chimneys, Speeds, [this](double X, double Y) { return Game->GetLand()->SurfaceLevel(X / Wb::TileUU, -Y / Wb::TileUU) * Wb::LevelUU; }, &SteamBodies)) { return; }
 	if (SteamSystem)
 	{
 		for (const TPair<uint32, FTransform>& C : Chimneys)
@@ -204,11 +215,16 @@ void AWbTrains::Draw(float Alpha)
 	for (TArray<FTransform>& X : Xf) { X.Reset(); }
 	Engines.Reset();
 	DoorVeh.Reset();
+	SteamBodies.Reset();
 	const double Rail = AWbRail::RailTopUU();
 	TSet<uint32> Seen;
 	TMap<uint32, FTransform> Chimneys;
 	TMap<uint32, float> Speeds;
 	const float Dt = FMath::Clamp(float(FApp::GetDeltaTime()), 0.0f, 0.1f);
+	// hero-3 (steam.game_time 1): the steam lives in game time, so on Fast (4x) a puff ages, rises and drifts four
+	// times as fast and the plume is as long on the land as at Normal (not a ribbon along the whole curve); paused,
+	// it keeps the real clock so a standing engine still breathes
+	const float DtSteam = Dt * (FWbTune::Get().F(TEXT("steam.game_time"), 1.0f) > 0.5f ? float(FMath::Max(1, Game->GetSpeed())) : 1.0f);
 	// A vehicle driving into or out of a depot shows while any of it is outside, and while it is in the shed between
 	// its doorway and the back wall (seen through the doors, under the roof): it goes out of sight only when its middle
 	// is this far behind the tile's centre (metres along the exit; the shed's back wall is at -7.1 m).
@@ -238,12 +254,24 @@ void AWbTrains::Draw(float Alpha)
 			DoorVeh.Add(FVector(V.x, V.y, V.yaw_deg));
 			const int32 K = V.kind == wbg::VehicleKind::TankEngine ? Engine : V.kind == wbg::VehicleKind::OpenWagon ? Wagon : V.kind == wbg::VehicleKind::TenderEngine ? Tender
 				: V.kind == wbg::VehicleKind::CoveredVan ? Van : Coach;
-			Xf[K * MaxLiveries + LiveryOf(K, T.id, i)].Add(Body);
+			// hero-3 (train.wagon_loads): an open wagon shows one of four loads, by the wagon (half of them coal); for show
+			// only, there is no cargo yet. A load whose art is not imported falls back to the coal wagon
+			int32 BodyMesh = K;
+			if (K == Wagon && FWbTune::Get().F(TEXT("train.wagon_loads"), 1.0f) > 0.5f)
+			{
+				const uint32 L = Mix(T.id * 64u + uint32(i), 23u) % 20u;
+				const int32 Want = L < 10u ? Wagon : L < 14u ? WagonTarp : L < 17u ? WagonTimber : WagonCrates;
+				if (Want != Wagon && Game->Assets().Mesh(FName(Names[Want])) && !Game->Assets().IsStandIn(FName(Names[Want]))) { BodyMesh = Want; }
+			}
+			Xf[BodyMesh * MaxLiveries + LiveryOf(BodyMesh, T.id, i)].Add(Body);
+			// hero-3: the body as the steam's clear view sees it: its middle at half height, half its length along it
+			SteamBodies.Add(Body.TransformPosition(FVector(0.0, 0.0, 190.0)));
+			SteamBodies.Add(Body.GetRotation().GetForwardVector() * (K == Engine || K == Tender ? 430.0 : 380.0));
 			if (K == Engine || K == Tender)
 			{
 				// the chimney top: veh_tank_engine 2.72 m ahead of the middle, 3.92 m above the rail top; veh_tender_engine 3.0 m, 3.96 m
 				Chimneys.Add(T.id, FTransform(K == Engine ? FVector(272.0, 0.0, 392.0) : FVector(300.0, 0.0, 396.0)) * Body);
-				if (const FVector* Last = LastEngine.Find(T.id)) { Speeds.Add(T.id, Dt > 0.0f ? float((P - *Last).Size() / Dt) : 0.0f); }
+				if (const FVector* Last = LastEngine.Find(T.id)) { Speeds.Add(T.id, DtSteam > 0.0f ? float((P - *Last).Size() / DtSteam) : 0.0f); }
 				LastEngine.Add(T.id, P);
 			}
 			// The distance run, from the core (tiles, the same for every vehicle of the train): turns the wheels.
@@ -292,13 +320,24 @@ void AWbTrains::Draw(float Alpha)
 		}
 	}
 	for (auto It = LastEngine.CreateIterator(); It; ++It) { if (!Seen.Contains(It.Key())) { It.RemoveCurrent(); } }
-	Steam(Dt, Chimneys, Speeds);
+	// hero-3: for captures, `wb.Set train.cam_follow <train id>` keeps the camera's focus on that engine (0: off), the
+	// engine train.cam_ahead_m behind the middle of the view, so the train fills it, train.cam_tiles across
+	if (const int32 Follow = int32(FWbTune::Get().F(TEXT("train.cam_follow"), 0.0f)); Follow > 0 && Game->GetRig())
+	{
+		if (const FTransform* C = Chimneys.Find(uint32(Follow)))
+		{
+			const FVector P = C->GetLocation() - C->GetRotation().GetForwardVector() * (FWbTune::Get().F(TEXT("train.cam_ahead_m"), 12.0f) * 100.0f);
+			AWbCameraRig* R = Game->GetRig();
+			R->Place(FVector2D(P.X / Wb::TileUU, -P.Y / Wb::TileUU), R->GetView().Yaw, FWbTune::Get().F(TEXT("train.cam_tiles"), 12.0f));
+		}
+	}
+	Steam(DtSteam, Chimneys, Speeds);
 	Doors(Dt);
 	Drawn = 0;
 	for (int32 k = 0; k < NumMeshes * MaxLiveries; ++k)
 	{
 		const int32 Mesh = k / MaxLiveries;
-		if (Mesh <= Coach || Mesh == Tender || Mesh == Van) { Drawn += Xf[k].Num(); }
+		if (Mesh <= Coach || Mesh == Tender || Mesh == Van || Mesh >= WagonTarp) { Drawn += Xf[k].Num(); }
 		if (!Kinds[k] && Xf[k].Num() == 0) { continue; }
 		UInstancedStaticMeshComponent* C = Comp(k);
 		if (C->GetInstanceCount() == Xf[k].Num())

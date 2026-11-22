@@ -126,6 +126,62 @@ steam.column_wind = 0.06
 steam.column_size = 0.45
 steam.column_grow = 0.45
 steam.column_hz = 7
+# hero-3 (day 2026-11-22, steam.beats 1; 0: the plume above): the steam leaves the chimney in beats that follow the wheels
+# (steam.chuff_m), steam.beat_puffs puffs a beat shot up at steam.beat_rise_cms, slowing at steam.beat_kz a second to a
+# lift of steam.beat_buoy_cms, so they stand well above the roofs within a coach length; small (steam.beat_size_cm,
+# growing at steam.beat_grow), thin (steam.beat_alpha, fading at the power steam.beat_fade) and short-lived (steam.beat_life),
+# trailing downwind (steam.beat_drag). Standing: a lazy column (steam.stand_*) the wind bends as it rises (steam.stand_wind
+# of the wind at the chimney, all of it higher up) and a hiss at the safety valve (steam.valve_*, at steam.valve_at_cm from
+# the chimney top). A start after steam.start_after_s standing: steam.start_m of beats twice as often, steam.start_k
+# stronger, and the cylinder cocks blowing low at both sides for steam.cocks_m (steam.cocks_*).
+steam.beats = 1
+steam.beat_puffs = 4
+steam.beat_rise_cms = 900
+steam.beat_kz = 2.2
+steam.beat_buoy_cms = 110
+steam.beat_size_cm = 80
+steam.beat_grow = 4.2
+steam.beat_life = 4.6
+steam.beat_alpha = 0.58
+steam.beat_drag = 1.6
+steam.beat_fade = 1.6
+steam.stand_hz = 6
+steam.stand_rise_cms = 160
+steam.stand_wind = 0.35
+steam.stand_size_cm = 55
+steam.stand_grow = 2.8
+steam.stand_life = 4.2
+steam.stand_alpha = 0.5
+# (playtest 5b: the column lay as a long band across the terminus roofs) it fades sooner (steam.stand_fade, the power
+# of the fade), takes at most steam.stand_wind_max of the wind, growing by steam.stand_wind_rate a second
+steam.stand_fade = 2.2
+steam.stand_wind_max = 0.55
+steam.stand_wind_rate = 0.08
+steam.valve_hz = 12
+steam.valve_alpha = 0.45
+steam.valve_at_cm = -325 0 -70
+steam.start_after_s = 1
+steam.start_m = 16
+steam.start_k = 1.4
+steam.cocks_m = 9
+steam.cocks_hz = 22
+steam.cocks_alpha = 0.45
+steam.cocks_at_cm = -40 115 -315
+# the clear view (steam.clear 1; 0 off): steam between the eye and a vehicle thins to steam.clear_min over it, within
+# steam.clear_cm of its body plus half the puff; a beat only once it has grown past steam.clear_from_cm, the standing
+# column at steam.clear_column of the strength, the valve and the cocks never
+steam.clear = 1
+steam.clear_cm = 170
+steam.clear_min = 0.3
+steam.clear_from_cm = 45
+steam.clear_column = 0.35
+steam.max = 1400
+# (playtest 5: a white ribbon along the curve on Fast) the steam lives in game time (0: the real clock)
+steam.game_time = 1
+# hero-3: trains take the engine and coach liveries in turn (0: by a hash, which could give a line all one colour)
+train.livery_spread = 1
+# hero-3: an open wagon shows coal (half of them), a sheeted load, sawn timber or crates and barrels, for show (0: all coal)
+train.wagon_loads = 1
 # small life (WbLife.cpp): now and then a flock of gulls crosses the view, with real shadows
 life.birds = 1
 life.bird_every_s = 35

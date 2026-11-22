@@ -1,0 +1,29 @@
+{
+ "id": "sg_combo_post",
+ "glb": "tiles/sg_combo_post.glb",
+ "tris": 1228,
+ "bounds_m": {
+  "min": [
+   -0.4,
+   -3.11,
+   -0.6
+  ],
+  "max": [
+   0.4,
+   -1.99,
+   6.97
+  ]
+ },
+ "slots": [
+  "sg_stone",
+  "sg_black",
+  "sg_cream",
+  "sg_blue",
+  "sg_yellow",
+  "sg_lens",
+  "sg_iron",
+  "sg_white"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "post frame: track centre line on the formation, +X the direction of travel governed; post at y = -2.60"
+}

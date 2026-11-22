@@ -1,0 +1,32 @@
+{
+ "id": "sg_path_arm",
+ "glb": "tiles/sg_path_arm.glb",
+ "tris": 856,
+ "bounds_m": {
+  "min": [
+   -0.07,
+   -2.2336,
+   -0.2536
+  ],
+  "max": [
+   0.05,
+   0.615,
+   0.4832
+  ]
+ },
+ "slots": [
+  "sg_white",
+  "sg_black",
+  "sg_iron",
+  "sg_red",
+  "sg_green_glass"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "the spindle; place at the post's transform + spindle_in_post_frame",
+ "spindle_in_post_frame": [
+  -0.26,
+  -2.6,
+  5.6
+ ],
+ "clear": "free end (-Y) up 45 degrees: Blender rotation -45 about X; Unreal FRotator(0, 0, -45)"
+}

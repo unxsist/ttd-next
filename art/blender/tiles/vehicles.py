@@ -743,6 +743,9 @@ def review():
 
 if __name__ == "__main__":
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+    for a in argv:
+        if a.startswith("export="):        # a folder of one's own (C:/ttd/export is read by every checkout's import)
+            C.EXPORT = os.path.join(a.split("=", 1)[1], "tiles")
     C.clear_scene()
     only = next((a[5:] for a in argv if a.startswith("only=")), None)
     if not argv or "export" in argv:

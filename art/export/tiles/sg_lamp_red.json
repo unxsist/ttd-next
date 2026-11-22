@@ -1,0 +1,22 @@
+{
+ "id": "sg_lamp_red",
+ "glb": "tiles/sg_lamp_red.glb",
+ "tris": 142,
+ "bounds_m": {
+  "min": [
+   -0.3,
+   -2.27,
+   5.48
+  ],
+  "max": [
+   -0.185,
+   -2.03,
+   5.72
+  ]
+ },
+ "slots": [
+  "sg_lamp_red"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "post frame: track centre line on the formation, +X the direction of travel governed; post at y = -2.60"
+}

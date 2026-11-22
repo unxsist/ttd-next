@@ -1476,13 +1476,14 @@ float FWbDraw::Chips(float X, float Y, float H, const TArray<FWbChipPart>& Parts
 			const FWbRect R(X, Y, W, H);
 			if (Style == EWbChip::Card)
 			{
-				for (FWbShadowLayer Layer : L.Shadow) { Layer.C = Layer.C.MulA(0.5f * Alpha); Shadow(R, Layer, L.Radius); }
-				Fill(R, L.Card.MulA(0.72f * Alpha), L.Radius);
-				Fill(R, FWbCol(L.Ink3.R, L.Ink3.G, L.Ink3.B, 0.1f * Alpha), L.Radius);
-				Stroke(R, L.Edge.MulA(0.7f * Alpha), L.Radius, 1.0f);
+				// pale and a little greyer than a chip in play (the mock-up's dimmed chip), still a card
+				for (FWbShadowLayer Layer : L.Shadow) { Layer.C = Layer.C.MulA(0.6f * Alpha); Shadow(R, Layer, L.Radius); }
+				Fill(R, L.Card.MulA(0.9f * Alpha), L.Radius);
+				Fill(R, FWbCol(L.Ink3.R, L.Ink3.G, L.Ink3.B, 0.16f * Alpha), L.Radius);
+				Stroke(R, L.Edge.MulA(0.8f * Alpha), L.Radius, 1.0f);
 			}
-			const float Ls = FMath::RoundToFloat(H * (Style == EWbChip::Card ? 0.4f : 0.7f));
-			Icon(FName(TEXT("lock")), R.X + (W - Ls) * 0.5f, R.Y + (H - Ls) * 0.5f, Ls, L.Ink3.MulA(0.85f * Alpha));
+			const float Ls = FMath::RoundToFloat(H * (Style == EWbChip::Card ? 0.42f : 0.7f));
+			Icon(FName(TEXT("lock")), R.X + (W - Ls) * 0.5f, R.Y + (H - Ls) * 0.5f, Ls, L.Ink3.MulA(Alpha));
 			X += W;
 			continue;
 		}

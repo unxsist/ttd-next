@@ -202,7 +202,7 @@ void FWbHud::BarTray()
 	const FWbRect* Ab = BarButtons.Find(Anchor);
 	if (!Ab) { return; }
 	const bool bCost = false;     // no tile in this step costs anything to pick (a works costs nothing to place)
-	const float Tw = L.TileW, Th = bCost ? L.TileH : L.TilePic + 8.0f, Pad = L.TrayGap, Gap = 6.0f;
+	const float Tw = L.TileW, Th = bCost ? L.TileH : L.TileW, Pad = L.TrayGap, Gap = 6.0f;     // square tiles when nothing costs
 	const float Total = Pad + Tiles.Num() * Tw + (Tiles.Num() - 1) * Gap + Pad;
 	const float Cx = Ab->X + Ab->W * 0.5f;
 	const float X0 = FMath::Clamp(FMath::RoundToFloat(Cx - Total * 0.5f), 8.0f, W - Total - 8.0f);

@@ -302,7 +302,7 @@ void FWbHud::Settings()
 	D.Fill(FWbRect(0, 0, W, H), L.Scrim);
 	Panes.Add(FWbRect(0, 0, W, H));
 	FWbSettings& S = Game->Settings();
-	const float Pw = 640.0f, Ph = 588.0f;
+	const float Pw = 640.0f, Ph = 628.0f;
 	const FWbRect R(FMath::RoundToFloat((W - Pw) * 0.5f), FMath::RoundToFloat(FMath::Max(40.0f, (H - Ph) * 0.5f)), Pw, Ph);
 	D.Card(R, -1.0f, true);
 	D.Fill(R, L.CardSolid.WithA(0.6f), L.Radius);

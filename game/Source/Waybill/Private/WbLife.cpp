@@ -207,7 +207,8 @@ bool AWbLife::Steam(float Dt, const TMap<uint32, FTransform>& Chimneys, const TM
 	const float BeatAlpha = T.F(TEXT("steam.beat_alpha"), 0.55f), BeatDrag = T.F(TEXT("steam.beat_drag"), 1.6f), BeatFade = T.F(TEXT("steam.beat_fade"), 2.0f);
 	const float StandHz = T.F(TEXT("steam.stand_hz"), 5.0f), StandRise = T.F(TEXT("steam.stand_rise_cms"), 160.0f), StandWind = T.F(TEXT("steam.stand_wind"), 0.35f);
 	const float StandSize = T.F(TEXT("steam.stand_size_cm"), 45.0f), StandGrow = T.F(TEXT("steam.stand_grow"), 2.4f), StandLife = T.F(TEXT("steam.stand_life"), 6.0f);
-	const float StandAlpha = T.F(TEXT("steam.stand_alpha"), 0.42f);
+	const float StandAlpha = T.F(TEXT("steam.stand_alpha"), 0.42f), StandFade = T.F(TEXT("steam.stand_fade"), 1.4f);
+	const float StandWindMax = T.F(TEXT("steam.stand_wind_max"), 1.0f), StandWindRate = T.F(TEXT("steam.stand_wind_rate"), 0.12f);
 	const float ValveHz = T.F(TEXT("steam.valve_hz"), 12.0f), ValveAlpha = T.F(TEXT("steam.valve_alpha"), 0.35f);
 	auto Vec = [&T](const TCHAR* K, const FVector& D) { const FLinearColor V = T.C(K, FLinearColor(D.X, D.Y, D.Z)); return FVector(V.R, V.G, V.B); };
 	const FVector ValveAt = Vec(TEXT("steam.valve_at_cm"), FVector(-325.0f, 0.0f, -70.0f));
@@ -348,7 +349,7 @@ bool AWbLife::Steam(float Dt, const TMap<uint32, FTransform>& Chimneys, const TM
 			{
 				E.Idle -= 1.0f;
 				Puff(1, C.Value, Jit(5.0f) * FVector(1, 1, 0), FVector(Rng.FRandRange(-12.f, 12.f), Rng.FRandRange(-12.f, 12.f), StandRise * Rng.FRandRange(0.85f, 1.15f)), FVector::ZeroVector,
-					StandSize, StandGrow, StandLife, StandAlpha, 0.55f, StandWind, StandRise * 0.75f, 0.6f, 1.4f);
+					StandSize, StandGrow, StandLife, StandAlpha, 0.55f, StandWind, StandRise * 0.75f, 0.6f, StandFade);
 			}
 			// and a thin hiss at the safety valve, now stronger, now weaker
 			const float Lift = 0.55f + 0.45f * FMath::Sin(Clock * 0.9 + C.Key * 1.7) * FMath::Sin(Clock * 0.37 + C.Key);
@@ -381,7 +382,7 @@ bool AWbLife::Steam(float Dt, const TMap<uint32, FTransform>& Chimneys, const TM
 		{
 			// hero-3: each puff in its own air; the higher a column puff has risen, the more of the wind it takes
 			const float Kh = 1.0f - FMath::Exp(-F.Drag * Dt), Kz = 1.0f - FMath::Exp(-F.Kz * Dt);
-			const float Wk = F.Kind == 1 ? FMath::Min(1.0f, F.WindK + F.Age * 0.12f) : F.WindK;
+			const float Wk = F.Kind == 1 ? FMath::Min(StandWindMax, F.WindK + F.Age * StandWindRate) : F.WindK;
 			F.V.X += (Wind.X * Wk - F.V.X) * Kh;
 			F.V.Y += (Wind.Y * Wk - F.V.Y) * Kh;
 			F.V.Z += (F.Buoy - F.V.Z) * Kz;

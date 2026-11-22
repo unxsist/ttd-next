@@ -221,6 +221,10 @@ void AWbTrains::Draw(float Alpha)
 	TMap<uint32, FTransform> Chimneys;
 	TMap<uint32, float> Speeds;
 	const float Dt = FMath::Clamp(float(FApp::GetDeltaTime()), 0.0f, 0.1f);
+	// hero-3 (steam.game_time 1): the steam lives in game time, so on Fast (4x) a puff ages, rises and drifts four
+	// times as fast and the plume is as long on the land as at Normal (not a ribbon along the whole curve); paused,
+	// it keeps the real clock so a standing engine still breathes
+	const float DtSteam = Dt * (FWbTune::Get().F(TEXT("steam.game_time"), 1.0f) > 0.5f ? float(FMath::Max(1, Game->GetSpeed())) : 1.0f);
 	// A vehicle driving into or out of a depot shows while any of it is outside, and while it is in the shed between
 	// its doorway and the back wall (seen through the doors, under the roof): it goes out of sight only when its middle
 	// is this far behind the tile's centre (metres along the exit; the shed's back wall is at -7.1 m).
@@ -267,7 +271,7 @@ void AWbTrains::Draw(float Alpha)
 			{
 				// the chimney top: veh_tank_engine 2.72 m ahead of the middle, 3.92 m above the rail top; veh_tender_engine 3.0 m, 3.96 m
 				Chimneys.Add(T.id, FTransform(K == Engine ? FVector(272.0, 0.0, 392.0) : FVector(300.0, 0.0, 396.0)) * Body);
-				if (const FVector* Last = LastEngine.Find(T.id)) { Speeds.Add(T.id, Dt > 0.0f ? float((P - *Last).Size() / Dt) : 0.0f); }
+				if (const FVector* Last = LastEngine.Find(T.id)) { Speeds.Add(T.id, DtSteam > 0.0f ? float((P - *Last).Size() / DtSteam) : 0.0f); }
 				LastEngine.Add(T.id, P);
 			}
 			// The distance run, from the core (tiles, the same for every vehicle of the train): turns the wheels.
@@ -327,7 +331,7 @@ void AWbTrains::Draw(float Alpha)
 			R->Place(FVector2D(P.X / Wb::TileUU, -P.Y / Wb::TileUU), R->GetView().Yaw, FWbTune::Get().F(TEXT("train.cam_tiles"), 12.0f));
 		}
 	}
-	Steam(Dt, Chimneys, Speeds);
+	Steam(DtSteam, Chimneys, Speeds);
 	Doors(Dt);
 	Drawn = 0;
 	for (int32 k = 0; k < NumMeshes * MaxLiveries; ++k)

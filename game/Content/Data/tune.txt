@@ -150,8 +150,13 @@ steam.stand_rise_cms = 160
 steam.stand_wind = 0.35
 steam.stand_size_cm = 55
 steam.stand_grow = 2.8
-steam.stand_life = 6
+steam.stand_life = 4.2
 steam.stand_alpha = 0.5
+# (playtest 5b: the column lay as a long band across the terminus roofs) it fades sooner (steam.stand_fade, the power
+# of the fade), takes at most steam.stand_wind_max of the wind, growing by steam.stand_wind_rate a second
+steam.stand_fade = 2.2
+steam.stand_wind_max = 0.55
+steam.stand_wind_rate = 0.08
 steam.valve_hz = 12
 steam.valve_alpha = 0.45
 steam.valve_at_cm = -325 0 -70
@@ -171,6 +176,8 @@ steam.clear_min = 0.3
 steam.clear_from_cm = 45
 steam.clear_column = 0.35
 steam.max = 1400
+# (playtest 5: a white ribbon along the curve on Fast) the steam lives in game time (0: the real clock)
+steam.game_time = 1
 # hero-3: trains take the engine and coach liveries in turn (0: by a hash, which could give a line all one colour)
 train.livery_spread = 1
 # hero-3: an open wagon shows coal (half of them), a sheeted load, sawn timber or crates and barrels, for show (0: all coal)

@@ -1,0 +1,40 @@
+{
+ "id": "tw_terrace_a",
+ "glb": "tiles/tw_terrace_a.glb",
+ "tris": 4324,
+ "bounds_m": {
+  "min": [
+   -7.865,
+   -8.06,
+   -0.1
+  ],
+  "max": [
+   7.89,
+   8.06,
+   9.746
+  ]
+ },
+ "slots": [
+  "tw_brick",
+  "tw_brick_dark",
+  "tw_dressing",
+  "tw_door",
+  "tw_gold",
+  "tw_glass",
+  "tw_trim",
+  "tw_slate",
+  "tw_wood",
+  "tw_veg",
+  "tw_flower_r",
+  "tw_iron",
+  "tw_ridge_slate",
+  "tw_pot",
+  "tw_cloth",
+  "tw_cloth_b",
+  "tw_flags",
+  "tw_hedge",
+  "tw_flower_w"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "the tile's centre on the ground; front (door, shopfront) towards +X (the road)"
+}

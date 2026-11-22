@@ -1,0 +1,40 @@
+{
+ "id": "tw_square",
+ "glb": "tiles/tw_square.glb",
+ "tris": 3578,
+ "bounds_m": {
+  "min": [
+   -8.05,
+   -8.05,
+   -0.03
+  ],
+  "max": [
+   8.05,
+   8.05,
+   3.9
+  ]
+ },
+ "slots": [
+  "tw_setts",
+  "tw_dressing",
+  "tw_flags",
+  "tw_ashlar",
+  "tw_water",
+  "tw_wood",
+  "tw_awning_w",
+  "tw_awning",
+  "tw_apple",
+  "tw_veg",
+  "tw_veg_blue",
+  "tw_flower_y",
+  "tw_hay",
+  "tw_flower_r",
+  "tw_flower_w",
+  "tw_iron",
+  "tw_lamp_glass",
+  "tw_bark",
+  "tw_leaf"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "the tile's centre on the ground; front (door, shopfront) towards +X (the road)"
+}

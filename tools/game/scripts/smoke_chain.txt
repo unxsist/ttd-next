@@ -110,10 +110,13 @@ until load 1 60 120
 expect load 1 logs >= 60
 bail
 expect news arrival
-waitsec 2
-chain cam plan:mid -35 14
-waitsec 3
+# the loaded train under way (the camera on its engine)
+waitsec 4
+speed 0
+chain cam train:1 -35 9
+wait 6
 jshot n2_chain_loaded
+speed 4
 until unload 1 0 180
 chain cam plan:works -40 20
 until stock 1 20 120

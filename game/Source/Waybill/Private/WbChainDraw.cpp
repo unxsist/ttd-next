@@ -59,10 +59,13 @@ AWbChainDraw::AWbChainDraw()
 UStaticMesh* AWbChainDraw::PartMesh(UWbGame* Game, FName Name)
 {
 	FWbAssets& A = Game->Assets();
-	UStaticMesh* Art = A.Mesh(Name);
-	if (!A.IsStandIn(Name)) { return Art; }
-	if (const TStrongObjectPtr<UStaticMesh>* Found = GChainMeshes.Find(Name)) { return Found->Get(); }
 	const FString N = Name.ToString().ToLower();
+	// chain_reach and chain_ring are the game's own shapes (a tint and a ring of light), never art: not asked of the
+	// assets, so they are not counted as stand-ins
+	const bool bOwn = N.StartsWith(TEXT("chain_"));
+	UStaticMesh* Art = bOwn ? nullptr : A.Mesh(Name);
+	if (!bOwn && !A.IsStandIn(Name)) { return Art; }
+	if (const TStrongObjectPtr<UStaticMesh>* Found = GChainMeshes.Find(Name)) { return Found->Get(); }
 	FWbKit K;
 	auto Level = [&N]() { return FCString::Atoi(*N.Right(1)); };
 	if (N == TEXT("wk_camp"))
@@ -368,7 +371,11 @@ void AWbChainDraw::NodeEvent(float Dt)
 		EventComp->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		EventComp->SetCastShadow(false);
 		EventComp->bDisallowNanite = true;
-		EventComp->SetMaterial(0, ReachMid);
+		// a warm ring of light, brighter than the reach's tint
+		UMaterialInstanceDynamic* Ring = UMaterialInstanceDynamic::Create(Game->Assets().GhostMaterial(), this);
+		Ring->SetVectorParameterValue(TEXT("Color"), FWbTune::Get().C(TEXT("chain.event_color"), FLinearColor(1.0f, 0.86f, 0.45f)));
+		Ring->SetScalarParameterValue(TEXT("Opacity"), FWbTune::Get().F(TEXT("chain.event_opacity"), 0.55f));
+		EventComp->SetMaterial(0, Ring);
 		EventComp->SetMobility(EComponentMobility::Movable);
 		EventComp->RegisterComponent();
 	}

@@ -77,6 +77,8 @@ struct FWbSite
 	/** Who reaches whom: for a camp or works the stations that serve it; for a station the camps and works it reaches
 	 *  (as FWbSite indices into Sites(), -1 when not in the list). */
 	TArray<int32> Linked;
+	int32 Turn = 0;         // quarter turns of the model (camps face their open side away from the wood; a works as placed)
+	int32 Stack = 0;        // a works: its output stack as drawn, 0 (bearers) .. 4 (full)
 };
 
 /** A kind of works the Works tool places (works_kind_<Index>). */
@@ -91,6 +93,7 @@ struct FWbWorksKind
 	TArray<int32> Makes;    // goods out
 	bool bLocked = false;
 	FName LockedBy;
+	uint8 CoreKind = 1;     // the core's works kind (wbg::WorksKindInfo: 0 camp, 1 sawmill)
 };
 
 // ------------------------------------------------------------------------------------------------ trains
@@ -173,6 +176,7 @@ struct FWbNode
 	FIntPoint Cell = FIntPoint(0, 0);   // its place in the tree: column (age order), row
 	TArray<int32> After;    // nodes drawn before it (a line from each); none in this step but the "later" ones
 	double OpenedAt = -1e9; // FPlatformTime::Seconds() when it opened (a short glow)
+	uint32 CoreId = 0;      // the core's node id
 };
 
 /** A thing that may be locked, by its action id (tool_signal, tool_tunnel, buy_<kind>, sig_kind_<n>, bridge_long). */
@@ -268,13 +272,24 @@ public:
 	// ---- news ----
 	const TArray<FWbNews>& News() const { return NewsV; }
 
+	// ---- the scripted player (WbScript.cpp hands these over; docs in WbScript.h) ----
+	/** A chain command line (sandbox, action, works, research, fullload, chain plan|cam); false when not one. */
+	bool ScriptRun(const TArray<FString>& A, FString& OutError);
+	/** An `expect` of the chain; false when the word is not one of them. */
+	bool ScriptExpect(const TArray<FString>& A, bool& bOk, FString& Found) const;
+	/** A place token: camp:<n>, works:<n>, plan:<name> (map tiles, the tile's middle). */
+	bool ScriptTile(const FString& Tok, FVector2D& Out) const;
+	/** `until <what> A N SECONDS` of the chain: stock GOOD N, load TRAIN N, waiting STATION N, node NODE 0, made 0 N;
+	 *  false when the word is not one of them. */
+	bool ScriptUntil(const FString& What, uint32 A, int32 N, bool& bMet) const;
+
 private:
-	void Fill();            // the views from the core (or the stand-ins)
-	void FillStandIn();
+	void Fill();            // the views from the core
+	void FillPulse();
 	void PostNews(EWbNewsKind Kind, FName Picture, const FString& Line, FIntPoint Tile, uint32 Train = 0, uint32 Station = 0);
 
 	UWbGame* Game = nullptr;
-	bool bStandIn = true;
+	bool bStandIn = false;
 	bool bSandbox = false;
 	bool bResearchOpen = false;
 	int32 WorksKind = 0;
@@ -288,6 +303,11 @@ private:
 	TArray<FWbNews> NewsV;
 	FWbCost PreviewCostV;
 	FName PulseV;
-	TSet<FIntPoint> FullLoadStandIn;     // (train, order) with full load, until the core holds it
+	TMap<FString, FVector2D> Plan;     // the script's planned layout (chain plan)
+	bool PlanLayout(FString& OutWhy);
+	uint64 EventSeq = 0;    // the core's chain events seen
+	TSet<uint32> HintsSeen; // crash and waiting hints already in the tray
+	bool bFilled = false;   // the first fill after a reset posts no news
+	uint64 SeenStockRev = ~0ull;
 	friend class FWbChainImpl;
 };

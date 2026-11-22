@@ -20,6 +20,7 @@ class FWbFeedback;
 class FWbAssets;
 class FWbDraw;
 class FWbChain;     // 2a: the first chain (WbChain.h)
+class AWbChainDraw;     // 2a
 class AWbSky;
 class AWbBuildFx;
 class AWbWorld;
@@ -104,6 +105,7 @@ public:
 	/** 2a: the chain's views and actions for the interface (WbChain.h). */
 	FWbChain& Chain() { return *ChainPtr; }
 	const FWbChain& Chain() const { return *ChainPtr; }
+	AWbChainDraw* GetChainDraw() const { return ChainDraw; }     // 2a: camps, works, piles, the Works ghost
 
 	/** The pointer on the viewport in device pixels (real mouse or the script's), and whether it is on the viewport. */
 	FVector2f Pointer = FVector2f(-1000.0f, -1000.0f);
@@ -186,6 +188,7 @@ private:
 	UPROPERTY(Transient) TObjectPtr<AWbWorld> Scenery;     // world-game
 	UPROPERTY(Transient) TObjectPtr<AWbWarmup> Warmup;     // first-view
 	UPROPERTY(Transient) TObjectPtr<AWbSignals> Signals;     // 1c
+	UPROPERTY(Transient) TObjectPtr<AWbChainDraw> ChainDraw;     // 2a
 	/** Where each undo step's build began (the build animation's ripple runs back from there on undo). */
 	TArray<FVector2D> UndoOrigins, RedoOrigins;
 

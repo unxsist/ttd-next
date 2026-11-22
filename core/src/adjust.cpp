@@ -674,6 +674,16 @@ Outcome adjust_build_station(const State& s, const BuildStation& c, UndoEntry* e
       [](const Outcome&, int64_t earth) { return earth; });
 }
 
+Outcome adjust_build_works(const State& s, const BuildWorks& c, UndoEntry* e) {
+  const WorksKindInfo& k = works_kind_info(c.kind);
+  const int w = c.rotated ? k.h : k.w, h = c.rotated ? k.w : k.h;
+  const TileXY hi{c.tile.x + w - 1, c.tile.y + h - 1};
+  if (!s.in_map(c.tile) || !s.in_map(hi)) return plan_build_works(s, c, e);
+  return level_footprint(
+      s, c.tile, hi, e, [&](UndoEntry* en) { return plan_build_works(s, c, en); },
+      [](const Outcome&, int64_t earth) { return earth; });
+}
+
 Outcome adjust_build_depot(const State& s, const BuildDepot& c, UndoEntry* e) {
   if (!s.in_map(c.tile)) return plan_build_depot(s, c, e);
   return level_footprint(

@@ -90,6 +90,16 @@ constexpr ReasonRow kReasons[] = {
     {"nothing_to_signal", "There is no junction, station or line here to signal."},
     {"suggestion_in_place", "These signals are already in place."},
     {"train_wrecked", "This train is wrecked: it will be cleared away."},
+    // 2a
+    {"locked", "This is not researched yet."},
+    {"not_enough_goods", "There are not enough goods in the stock."},
+    {"works_in_way", "A works is in the way."},
+    {"no_works", "There is no works here."},
+    {"source_not_removable", "A woodcutters' camp cannot be removed."},
+    {"not_placeable", "That cannot be placed by hand."},
+    {"no_such_node", "There is no such research."},
+    {"node_later", "That research comes later."},
+    {"node_open", "That research is done already."},
 };
 static_assert(sizeof(kReasons) / sizeof(kReasons[0]) == size_t(Reason::Count), "one row per reason");
 }  // namespace

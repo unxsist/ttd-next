@@ -227,6 +227,7 @@ std::vector<uint8_t> save_state(const State& s) {
     }
   }
   save_signals(s, w.b);  // 1c: the SIG1 block, only when there is anything (signals.cpp)
+  save_chain(s, w.b);    // 2a: the CHN1 block, only when anything is not default (chain.cpp)
   return std::move(w.b);
 }
 
@@ -265,7 +266,7 @@ bool load_state(State& s, const uint8_t* data, size_t size) {
     if (a & 64) {
       d.structure = Structure(r.u8());
       d.structure_id = r.u32();
-      if (d.structure == Structure::None || uint8_t(d.structure) > 4) return false;
+      if (d.structure == Structure::None || uint8_t(d.structure) > 5) return false;
     }
     if ((a & 128) || d.trees > kMaxTreesPerTile || d.tree_kind > 3) return false;
   }
@@ -419,6 +420,7 @@ bool load_state(State& s, const uint8_t* data, size_t size) {
     }
   }
   if (!r.bad && r.at != r.n && data[r.at] == 'S' && !load_signals(n, data, size, r.at)) return false;  // 1c
+  if (!r.bad && r.at != r.n && data[r.at] == 'C' && !load_chain(n, data, size, r.at)) return false;    // 2a
   if (r.bad || r.at != r.n) return false;
   s = std::move(n);
   return true;

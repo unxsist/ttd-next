@@ -26,6 +26,9 @@ public:
 	int32 DepotExit = 1;
 	bool bDepotExitSet = false;     // turned by hand: no longer follows the nearest track
 	void Turn();
+	/** 2a: the Works tool's quarter turns (Z) and the footprint it would take round the tile under the pointer. */
+	int32 WorksTurn = 0;
+	FIntRect WorksTiles() const;
 	/** Add stop: the station or depot under the pointer (0 none) while picking orders. */
 	uint32 PickStation = 0, PickDepot = 0;
 	/** 1c: the signal tool's kind (path first and default), the Suggest mode, the drag's spacing in tiles. */

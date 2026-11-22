@@ -1,4 +1,5 @@
-// Step 2a: the first chain's views and actions for the interface (WbChain.h, the notes of step 2a).
+// Step 2a: the first chain's views and actions for the interface (WbChain.h, the notes of step 2a), read from the
+// core through the facade (wbg::Core, core/include/wb/chain.h).
 #include "WbChain.h"
 #include "WbCamera.h"
 #include "WbCommon.h"
@@ -6,11 +7,18 @@
 #include "WbLand.h"
 #include "WbTools.h"
 
+#include <algorithm>
+
 namespace
 {
-	const TCHAR* const GoodIds[] = { TEXT("logs"), TEXT("timber"), TEXT("bricks") };
-	const TCHAR* const GoodNames[] = { TEXT("Logs"), TEXT("Timber"), TEXT("Bricks") };
-	FName GoodPicture(int32 G) { return G >= 0 && G < 3 ? FName(*FString::Printf(TEXT("good_%s"), GoodIds[G])) : FName(TEXT("good_none")); }
+	// The goods in this step, and the next one shown locked in the stock strip (not in the core yet).
+	constexpr int32 kBricks = 2;
+	FName GoodPicture(int32 G)
+	{
+		if (G == kBricks) { return TEXT("good_bricks"); }
+		const std::string K = wbg::Core::good_key(uint8(FMath::Clamp(G, 0, 255)));
+		return K.empty() ? FName(TEXT("good_none")) : FName(*(FString(TEXT("good_")) + UTF8_TO_TCHAR(K.c_str())));
+	}
 
 	const TCHAR* VehiclePictureName(uint8 Kind)
 	{
@@ -25,6 +33,36 @@ namespace
 		default: return TEXT("veh_open_wagon");
 		}
 	}
+
+	/** What a core unlock opens, as pictures (0 signals, 1 tender engine, 2 long bridges, 3 tunnels). */
+	void UnlockPictures(uint8 U, TArray<FName>& Out)
+	{
+		switch (U)
+		{
+		case 0: Out.Add(TEXT("tool_signal")); Out.Add(TEXT("sig_path")); break;
+		case 1: Out.Add(TEXT("veh_tender_engine")); break;
+		case 2: Out.Add(TEXT("bridge_long")); break;
+		case 3: Out.Add(TEXT("tool_tunnel")); break;
+		default: break;
+		}
+	}
+
+	/** The core's unlock an action id stands for (-1: none; -2: a vehicle kind in OutKind). */
+	int32 UnlockOf(const FString& S, uint8& OutKind)
+	{
+		if (S == TEXT("tool_signal") || S.StartsWith(TEXT("sig_kind_")) || S == TEXT("sig_suggest") || S == TEXT("sig_path")) { return 0; }
+		if (S == TEXT("bridge_long")) { return 2; }
+		if (S == TEXT("tool_tunnel")) { return 3; }
+		if (S == TEXT("veh_tender_engine")) { OutKind = 3; return -2; }
+		if (S.StartsWith(TEXT("buy_"))) { OutKind = uint8(FCString::Atoi(*S.RightChop(4))); return -2; }
+		return -1;
+	}
+
+	FWbGoodCount Count(int32 Good, int64 N, int64 Cap = 0)
+	{
+		FWbGoodCount G; G.Good = Good; G.Picture = GoodPicture(Good); G.Count = int32(N); G.Cap = int32(Cap);
+		return G;
+	}
 }
 
 FWbChain::FWbChain(UWbGame* InGame) : Game(InGame)
@@ -35,54 +73,30 @@ FWbChain::FWbChain(UWbGame* InGame) : Game(InGame)
 void FWbChain::Reset()
 {
 	GoodsV.Reset();
-	for (int32 I = 0; I < 3; ++I)
-	{
-		FWbGood G;
-		G.Index = I; G.Id = GoodIds[I]; G.Picture = GoodPicture(I); G.Name = GoodNames[I];
-		G.bRaw = I == 0; G.bInPlay = I < 2;
-		GoodsV.Add(G);
-	}
-	WorksKindsV.Reset();
-	{
-		FWbWorksKind K;
-		K.Index = 0; K.Id = TEXT("sawmill"); K.Picture = TEXT("works_sawmill"); K.Name = TEXT("Sawmill"); K.Size = FIntPoint(3, 2);
-		K.Takes = { 0 }; K.Makes = { 1 };
-		WorksKindsV.Add(K);
-	}
-	NodesV.Reset();
-	auto AddNode = [this](const TCHAR* Id, const TCHAR* Name, FIntPoint Cell, TArray<FName> Opens, EWbNodeState State)
-	{
-		FWbNode N;
-		N.Index = NodesV.Num(); N.Id = Id; N.Picture = FName(*FString::Printf(TEXT("node_%s"), Id)); N.Name = Name;
-		N.Cell = Cell; N.Opens = MoveTemp(Opens); N.State = State;
-		NodesV.Add(N);
-		return N.Index;
-	};
-	auto Deed = [](EWbDeedKind K, int32 Good, int32 Need, const TCHAR* Text)
-	{
-		FWbDeed D; D.Kind = K; D.Good = Good; D.Need = Need; D.Text = Text;
-		D.Picture = K == EWbDeedKind::Made || K == EWbDeedKind::Delivered ? GoodPicture(Good)
-			: K == EWbDeedKind::TrainsRunning ? FName(TEXT("deed_trains")) : K == EWbDeedKind::TownsLinked ? FName(TEXT("deed_towns")) : FName(TEXT("deed_stations"));
-		return D;
-	};
-	int32 N0 = AddNode(TEXT("signalling"), TEXT("Signalling"), FIntPoint(0, 0), { TEXT("tool_signal"), TEXT("sig_path") }, EWbNodeState::Ready);
-	NodesV[N0].Deeds = { Deed(EWbDeedKind::Made, 1, 40, TEXT("timber made")), Deed(EWbDeedKind::TrainsRunning, -1, 2, TEXT("trains under way")) };
-	int32 N1 = AddNode(TEXT("engine"), TEXT("A stronger engine"), FIntPoint(0, 1), { TEXT("veh_tender_engine") }, EWbNodeState::Ready);
-	NodesV[N1].Deeds = { Deed(EWbDeedKind::Made, 1, 120, TEXT("timber made")), Deed(EWbDeedKind::TownsLinked, -1, 2, TEXT("towns linked")) };
-	int32 N2 = AddNode(TEXT("bridges"), TEXT("Bridges and tunnels"), FIntPoint(0, 2), { TEXT("bridge_long"), TEXT("tool_tunnel") }, EWbNodeState::Ready);
-	NodesV[N2].Deeds = { Deed(EWbDeedKind::Made, 1, 200, TEXT("timber made")), Deed(EWbDeedKind::Stations, -1, 3, TEXT("stations")) };
-	int32 N3 = AddNode(TEXT("brick"), TEXT("Brick and stone"), FIntPoint(1, 0), { TEXT("good_bricks") }, EWbNodeState::Later);
-	NodesV[N3].After = { N0, N1, N2 };
-	int32 N4 = AddNode(TEXT("age2"), TEXT("The next age"), FIntPoint(2, 1), {}, EWbNodeState::Later);
-	NodesV[N4].After = { N3 };
-	SelectedV = -1;
-	SitesV.Reset();
 	StockV.Reset();
+	SitesV.Reset();
+	NodesV.Reset();
 	NewsV.Reset();
+	WorksKindsV.Reset();
 	PreviewCostV = FWbCost();
 	PulseV = NAME_None;
-	FullLoadStandIn.Reset();
+	SelectedV = -1;
 	bResearchOpen = false;
+	EventSeq = 0;
+	HintsSeen.Reset();
+	bFilled = false;
+	SeenStockRev = ~0ull;
+	Plan.Reset();
+	// the Works tool's kinds (2a: the sawmill)
+	{
+		const wbg::WorksKindInfo K = wbg::Core::works_kind(1);
+		FWbWorksKind W;
+		W.Index = 0; W.Id = TEXT("sawmill"); W.Picture = TEXT("works_sawmill"); W.Name = TEXT("Sawmill"); W.CoreKind = 1;
+		W.Size = FIntPoint(FMath::Max<int32>(1, K.w), FMath::Max<int32>(1, K.h));
+		for (const wbg::GoodCount& G : K.takes) { W.Takes.Add(G.good); }
+		for (const wbg::GoodCount& G : K.makes) { W.Makes.Add(G.good); }
+		WorksKindsV.Add(W);
+	}
 }
 
 int64 FWbChain::StockOf(int32 Good) const
@@ -114,113 +128,266 @@ void FWbChain::Tick(float Dt)
 	for (int32 I = NewsV.Num() - 1; I >= 0; --I)
 	{
 		FWbNews& N = NewsV[I];
-		const double Age = Now - N.PostedAt;
 		const double Keep = N.Kind == EWbNewsKind::Crash || N.Kind == EWbNewsKind::NodeOpened ? 60.0 : 30.0;
-		N.Life = float(FMath::Clamp(1.0 - Age / Keep, 0.0, 1.0));
+		N.Life = float(FMath::Clamp(1.0 - (Now - N.PostedAt) / Keep, 0.0, 1.0));
 		if (N.Life <= 0.0f) { NewsV.RemoveAt(I); }
 	}
 }
 
 void FWbChain::Fill()
 {
-	FillStandIn();
-}
-
-void FWbChain::FillStandIn()
-{
-	bStandIn = true;
 	if (!Game) { return; }
 	const wbg::Core& C = Game->Core();
-	// the stock: a little timber to look at
-	if (StockV.Num() == 0)
+	const double Now = FPlatformTime::Seconds();
+	bStandIn = false;
+	bSandbox = C.sandbox();
+
+	// ---- goods and the stock strip ----
+	const std::vector<uint8> InPlay = C.goods_in_play();
+	if (GoodsV.Num() == 0)
 	{
-		for (int32 I = 0; I < 2; ++I) { FWbStockChip S; S.Good = I; S.Picture = GoodPicture(I); S.Count = I == 1 ? 25 : 0; StockV.Add(S); }
-		FWbStockChip L; L.Good = 2; L.Picture = GoodPicture(2); L.bLocked = true; L.LockedBy = TEXT("brick"); StockV.Add(L);
+		for (int32 I = 0; I < wbg::Core::good_count(); ++I)
+		{
+			FWbGood G;
+			G.Index = I; G.Id = UTF8_TO_TCHAR(wbg::Core::good_key(uint8(I)).c_str()); G.Picture = GoodPicture(I);
+			G.Name = UTF8_TO_TCHAR(wbg::Core::good_name(uint8(I)).c_str()); G.bRaw = wbg::Core::good_raw(uint8(I));
+			GoodsV.Add(G);
+		}
+		FWbGood B; B.Index = kBricks; B.Id = TEXT("bricks"); B.Picture = GoodPicture(kBricks); B.Name = TEXT("Bricks");
+		GoodsV.Add(B);
 	}
-	// a camp and a sawmill near the map's middle, and every station
+	for (FWbGood& G : GoodsV) { G.bInPlay = std::find(InPlay.begin(), InPlay.end(), uint8(G.Index)) != InPlay.end(); }
+	if (C.stock_revision() != SeenStockRev || StockV.Num() == 0)
+	{
+		SeenStockRev = C.stock_revision();
+		TArray<FWbStockChip> Old = StockV;
+		StockV.Reset();
+		for (uint8 G : InPlay)
+		{
+			FWbStockChip S; S.Good = G; S.Picture = GoodPicture(G); S.Count = C.stock(G);
+			for (const FWbStockChip& O : Old)
+			{
+				if (O.Good != G || O.bLocked) { continue; }
+				S.LastChange = O.LastChange; S.ChangedAt = O.ChangedAt;
+				if (O.Count != S.Count) { S.LastChange = S.Count - O.Count; S.ChangedAt = Now; }
+			}
+			StockV.Add(S);
+		}
+		FWbStockChip L; L.Good = kBricks; L.Picture = GoodPicture(kBricks); L.bLocked = true; L.LockedBy = TEXT("brick");
+		StockV.Add(L);
+	}
+
+	// ---- research ----
+	const std::vector<wbg::NodeInfo> Ns = C.research_nodes();
+	const uint32 Sel = C.selected_node();
+	if (NodesV.Num() != int32(Ns.size())) { NodesV.SetNum(int32(Ns.size())); }
+	SelectedV = -1;
+	for (int32 I = 0; I < int32(Ns.size()); ++I)
+	{
+		const wbg::NodeInfo& X = Ns[I];
+		FWbNode& N = NodesV[I];
+		const FString Key = UTF8_TO_TCHAR(X.key.c_str());
+		N.Index = I; N.CoreId = X.id; N.Picture = FName(*Key); N.Id = FName(*(Key.StartsWith(TEXT("node_")) ? Key.Mid(5) : Key));
+		N.Name = UTF8_TO_TCHAR(X.name.c_str());
+		const EWbNodeState Was = N.State;
+		N.State = X.state == 3 ? EWbNodeState::Open : X.state == 2 ? EWbNodeState::Selected : X.state == 1 ? EWbNodeState::Ready : EWbNodeState::Later;
+		if (N.State == EWbNodeState::Open && Was != EWbNodeState::Open) { N.OpenedAt = bFilled ? Now : -1e9; }
+		N.Cell = FIntPoint(X.col, X.row);
+		N.After.Reset();
+		for (uint32 A : X.after) { for (int32 J = 0; J < int32(Ns.size()); ++J) { if (Ns[J].id == A) { N.After.Add(J); } } }
+		N.Opens.Reset();
+		for (uint8 U : X.opens) { UnlockPictures(U, N.Opens); }
+		if (N.Id == TEXT("brick_stone") || N.Id == TEXT("brick")) { N.Opens.AddUnique(TEXT("good_bricks")); }
+		N.Deeds.Reset();
+		float Sum = 0.0f;
+		for (const wbg::DeedInfo& D : X.deeds)
+		{
+			FWbDeed W;
+			W.Kind = D.kind == 0 ? EWbDeedKind::Made : D.kind == 1 ? EWbDeedKind::TrainsRunning : D.kind == 2 ? EWbDeedKind::TownsLinked : EWbDeedKind::Stations;
+			W.Good = W.Kind == EWbDeedKind::Made ? D.good : -1;
+			W.Picture = W.Kind == EWbDeedKind::Made ? GoodPicture(D.good) : W.Kind == EWbDeedKind::TrainsRunning ? FName(TEXT("deed_trains"))
+				: W.Kind == EWbDeedKind::TownsLinked ? FName(TEXT("deed_towns")) : FName(TEXT("deed_stations"));
+			W.Have = int32(D.progress); W.Need = int32(D.target); W.bDone = D.done;
+			W.Text = W.Kind == EWbDeedKind::Made ? FString(UTF8_TO_TCHAR(wbg::Core::good_key(D.good).c_str())) + TEXT(" made")
+				: W.Kind == EWbDeedKind::TrainsRunning ? FString(TEXT("trains under way")) : W.Kind == EWbDeedKind::TownsLinked ? FString(TEXT("towns linked")) : FString(TEXT("stations"));
+			Sum += W.Need > 0 ? FMath::Min(1.0f, float(W.Have) / float(W.Need)) : 1.0f;
+			N.Deeds.Add(W);
+		}
+		N.Progress = N.State == EWbNodeState::Open ? 1.0f : N.Deeds.Num() ? Sum / N.Deeds.Num() : 0.0f;
+		if (X.id == Sel) { SelectedV = I; }
+	}
+	// the works kinds: locked or open
+	const std::vector<uint8> Placeable = C.placeable_works();
+	for (FWbWorksKind& K : WorksKindsV) { K.bLocked = !bSandbox && std::find(Placeable.begin(), Placeable.end(), K.CoreKind) == Placeable.end(); }
+
+	// ---- places: camps, works, stations ----
 	SitesV.Reset();
-	const int32 Mx = C.width() / 2, My = C.height() / 2;
-	auto Anchor = [this](const FIntRect& R)
+	const std::vector<wbg::WorksInfo> Ws = C.works();
+	auto Anchor = [this](const FIntRect& R, double Up)
 	{
 		const double Cx = (R.Min.X + R.Max.X) * 0.5, Cy = (R.Min.Y + R.Max.Y) * 0.5;
 		const double Z = Game->GetLand() ? Game->GetLand()->SurfaceLevel(Cx, Cy) : 0.0;
-		return Wb::ToUE(Cx, Cy, Z) + FVector(0, 0, 600.0);
+		return Wb::ToUE(Cx, Cy, Z) + FVector(0, 0, Up);
 	};
+	for (const wbg::WorksInfo& W : Ws)
 	{
-		FWbSite S; S.Kind = EWbSiteKind::Camp; S.Id = 1; S.Picture = TEXT("site_camp"); S.Name = TEXT("Camp");
-		S.Tiles = FIntRect(Mx - 6, My - 1, Mx - 4, My + 1); S.Anchor = Anchor(S.Tiles);
-		FWbGoodCount G; G.Good = 0; G.Picture = GoodPicture(0); G.Count = 18; G.Cap = 60; S.Waiting.Add(G);
+		FWbSite S;
+		const bool bCamp = W.kind == 0;
+		S.Kind = bCamp ? EWbSiteKind::Camp : EWbSiteKind::Works;
+		S.Id = W.id; S.WorksKind = bCamp ? -1 : 0;
+		S.Picture = bCamp ? FName(TEXT("site_camp")) : FName(TEXT("works_sawmill"));
+		S.Name = bCamp ? TEXT("Camp") : TEXT("Sawmill");
+		S.Tiles = FIntRect(W.x, W.y, W.x + W.w, W.y + W.h);
+		S.Anchor = Anchor(S.Tiles, bCamp ? 900.0 : 2000.0);
+		const int32 Cap = wbg::Core::works_kind(W.kind).pile_cap;
+		if (bCamp) { for (const wbg::GoodCount& G : W.output) { S.Waiting.Add(Count(G.good, G.count, Cap)); } }
+		else
+		{
+			for (const wbg::GoodCount& G : W.input) { S.Waiting.Add(Count(G.good, G.count, FMath::Max(Cap, 60))); }
+			int64 Out = 0;
+			for (const wbg::GoodCount& G : W.output) { Out += G.count; }
+			S.Stack = Out <= 0 ? (W.made > 0 ? 1 : 0) : FMath::Clamp(int32(1 + 4 * Out / FMath::Max(1, Cap)), 1, 4);
+		}
+		S.bServed = !W.stations.empty();
+		S.bWorking = W.working;
+		S.Made = int32(W.made);
+		// a camp faces its open side (+X of the model) away from the wood: the side with the fewest trees beside it
+		if (bCamp)
+		{
+			int32 Best = MAX_int32;
+			for (int32 Turn = 0; Turn < 4; ++Turn)
+			{
+				int32 Trees = 0;
+				for (int32 k = -1; k <= W.w; ++k)
+				{
+					const FIntPoint P = Turn == 0 ? FIntPoint(W.x + W.w, W.y + k) : Turn == 1 ? FIntPoint(W.x + k, W.y + W.h) : Turn == 2 ? FIntPoint(W.x - 1, W.y + k) : FIntPoint(W.x + k, W.y - 1);
+					if (P.X >= 0 && P.Y >= 0 && P.X < C.width() && P.Y < C.height()) { Trees += C.tile(P.X, P.Y).trees; }
+				}
+				if (Trees < Best) { Best = Trees; S.Turn = Turn; }
+			}
+		}
+		else { S.Turn = W.rotated ? 1 : 0; }
 		SitesV.Add(S);
 	}
-	{
-		FWbSite S; S.Kind = EWbSiteKind::Works; S.Id = 1; S.WorksKind = 0; S.Picture = TEXT("works_sawmill"); S.Name = TEXT("Sawmill");
-		S.Tiles = FIntRect(Mx + 4, My - 1, Mx + 7, My + 1); S.Anchor = Anchor(S.Tiles); S.bWorking = true; S.Made = 25; S.bServed = true;
-		FWbGoodCount G; G.Good = 0; G.Picture = GoodPicture(0); G.Count = 6; G.Cap = 60; S.Waiting.Add(G);
-		SitesV.Add(S);
-	}
+	const int32 FirstStation = SitesV.Num();
 	for (const wbg::StationView& V : C.station_views())
 	{
-		FWbSite S; S.Kind = EWbSiteKind::Station; S.Id = V.id; S.Picture = TEXT("station"); S.Name = UTF8_TO_TCHAR(V.name.c_str());
-		S.Tiles = FIntRect(V.lo_x, V.lo_y, V.hi_x + 1, V.hi_y + 1); S.Anchor = Wb::ToUE(V.sign_x, V.sign_y, V.sign_z) + FVector(0, 0, 400.0);
-		FWbGoodCount G; G.Good = 0; G.Picture = GoodPicture(0); G.Count = 12; G.Cap = 0; S.Waiting.Add(G);
+		FWbSite S;
+		S.Kind = EWbSiteKind::Station; S.Id = V.id; S.Picture = TEXT("station"); S.Name = UTF8_TO_TCHAR(V.name.c_str());
+		S.Tiles = FIntRect(V.lo_x, V.lo_y, V.hi_x + 1, V.hi_y + 1);
+		S.Anchor = Wb::ToUE(V.sign_x, V.sign_y, V.sign_z) + FVector(0, 0, 700.0);
+		const wbg::StationCargo G = C.station_goods(V.id);
+		for (const wbg::GoodCount& X : G.waiting) { S.Waiting.Add(Count(X.good, X.count, 160)); }
+		S.bServed = !G.reaches.empty();
+		for (uint32 R : G.reaches) { for (int32 J = 0; J < FirstStation; ++J) { if (SitesV[J].Id == R) { S.Linked.Add(J); } } }
 		SitesV.Add(S);
 	}
-	// the selected node's progress (stand-in: what is on the map)
-	int32 Running = 0;
-	for (const wbg::TrainInfo& T : C.train_infos()) { Running += T.has_engine && !T.stopped && !T.depot ? 1 : 0; }
-	const int32 Stations = int32(C.stations().size());
-	for (FWbNode& N : NodesV)
+	for (int32 J = 0; J < FirstStation; ++J)
 	{
-		if (N.State == EWbNodeState::Later) { continue; }
-		float Sum = 0.0f;
-		for (FWbDeed& D : N.Deeds)
+		for (const wbg::WorksInfo& W : Ws)
 		{
-			if (D.Kind == EWbDeedKind::Made) { D.Have = N.State == EWbNodeState::Selected ? int32(FMath::Min<int64>(StockOf(1), D.Need)) : 0; }
-			else if (D.Kind == EWbDeedKind::TrainsRunning) { D.Have = Running; }
-			else if (D.Kind == EWbDeedKind::Stations) { D.Have = Stations; }
-			D.bDone = D.Have >= D.Need;
-			Sum += D.Need > 0 ? FMath::Min(1.0f, float(D.Have) / float(D.Need)) : 1.0f;
+			if (W.id != SitesV[J].Id) { continue; }
+			for (uint32 St : W.stations) { for (int32 K = FirstStation; K < SitesV.Num(); ++K) { if (SitesV[K].Id == St) { SitesV[J].Linked.Add(K); } } }
 		}
-		N.Progress = N.Deeds.Num() ? Sum / N.Deeds.Num() : 0.0f;
 	}
-	// the cost at the pointer: a bridge or signals cost timber (stand-in numbers)
+
+	// ---- the cost at the pointer ----
 	PreviewCostV = FWbCost();
 	const FWbTools& T = Game->Tools();
 	if (T.bHasPreview)
 	{
+		const wbg::Result& R = T.Preview;
 		PreviewCostV.bValid = true;
-		int32 Timber = 0;
-		for (const wbg::Bridge& B : T.Preview.bridges_added) { Timber += 4 * (FMath::Abs(B.bx - B.ax) + FMath::Abs(B.by - B.ay) - 1); }
-		Timber += 2 * int32(T.Preview.signals_added.size());
-		if (Timber > 0 && !bSandbox)
+		for (const wbg::GoodCount& G : R.cost) { if (G.count > 0) { PreviewCostV.Needs.Add(Count(G.good, G.count, C.stock(G.good))); } }
+		for (const wbg::GoodShort& G : R.missing) { PreviewCostV.Missing.Add(Count(G.good, G.need - G.have)); }
+		if (PreviewCostV.Needs.Num() == 0) { for (const wbg::GoodShort& G : R.missing) { PreviewCostV.Needs.Add(Count(G.good, G.need, G.have)); } }
+		PreviewCostV.bFree = PreviewCostV.Needs.Num() == 0;
+		PreviewCostV.bAffordable = PreviewCostV.Missing.Num() == 0;
+		if (R.locked_by)
 		{
-			PreviewCostV.bFree = false;
-			FWbGoodCount G; G.Good = 1; G.Picture = GoodPicture(1); G.Count = Timber; G.Cap = int32(StockOf(1)); PreviewCostV.Needs.Add(G);
-			if (G.Cap < Timber) { PreviewCostV.bAffordable = false; FWbGoodCount M = G; M.Count = Timber - G.Cap; PreviewCostV.Missing.Add(M); }
+			PreviewCostV.bLocked = true;
+			for (const FWbNode& N : NodesV) { if (N.CoreId == R.locked_by) { PreviewCostV.LockedBy = N.Id; PreviewCostV.LockedPicture = N.Picture; } }
 		}
 	}
-	// the pulse: no sawmill placed -> the Works tool
-	PulseV = SelectedV < 0 ? FName(TEXT("research_open")) : FName(TEXT("tool_works"));
+
+	// ---- news: the core's chain events, crashes and long waits ----
+	for (const wbg::ChainEventInfo& E : C.chain_events(EventSeq))
+	{
+		EventSeq = FMath::Max<uint64>(EventSeq, E.seq);
+		if (!bFilled) { continue; }
+		const FString Good = UTF8_TO_TCHAR(wbg::Core::good_name(E.good).c_str());
+		if (E.kind == 0) { PostNews(EWbNewsKind::FirstArrival, GoodPicture(E.good), FString::Printf(TEXT("First %s at %s"), *Good.ToLower(), *Game->StationName(E.station)), FIntPoint(E.x, E.y), E.train, E.station); }
+		else if (E.kind == 1) { PostNews(EWbNewsKind::FirstMade, GoodPicture(E.good), FString::Printf(TEXT("The first %s is made"), *Good.ToLower()), FIntPoint(E.x, E.y)); }
+		else if (E.kind == 2)
+		{
+			FName Pic = TEXT("node_signalling"); FString Name;
+			for (const FWbNode& N : NodesV) { if (N.CoreId == E.node) { Pic = N.Picture; Name = N.Name; } }
+			PostNews(EWbNewsKind::NodeOpened, Pic, FString::Printf(TEXT("%s researched"), *Name), FIntPoint(-1, -1));
+		}
+	}
+	for (const wbg::Hint& H : C.hints())
+	{
+		if (HintsSeen.Contains(H.id)) { continue; }
+		HintsSeen.Add(H.id);
+		if (!bFilled) { continue; }
+		const uint32 Tr = H.trains.size() ? H.trains[0] : 0;
+		if (H.kind == 4) { PostNews(EWbNewsKind::Crash, TEXT("news_crash"), UTF8_TO_TCHAR(H.text.c_str()), FIntPoint(H.x, H.y), Tr); }
+		else if (H.kind == 1 || H.kind == 0 || H.kind == 3) { PostNews(EWbNewsKind::TrainWaits, TEXT("veh_tank_engine"), UTF8_TO_TCHAR(H.text.c_str()), FIntPoint(H.x, H.y), Tr); }
+		else if (H.kind == 5) { PostNews(EWbNewsKind::DepotBlocked, TEXT("depot"), UTF8_TO_TCHAR(H.text.c_str()), FIntPoint(H.x, H.y), Tr); }
+	}
+	bFilled = true;
+	FillPulse();
+}
+
+void FWbChain::FillPulse()
+{
+	// show, don't tell: the bar button the next step needs
+	PulseV = NAME_None;
+	if (bSandbox || !Game) { return; }
+	const wbg::Core& C = Game->Core();
+	if (SelectedV < 0) { bool bAny = false; for (const FWbNode& N : NodesV) { bAny |= N.State == EWbNodeState::Ready; } if (bAny) { PulseV = TEXT("research_open"); } return; }
+	bool bCampServed = false, bWorks = false, bWorksServed = false;
+	for (const FWbSite& S : SitesV)
+	{
+		if (S.Kind == EWbSiteKind::Camp) { bCampServed |= S.bServed; }
+		if (S.Kind == EWbSiteKind::Works) { bWorks = true; bWorksServed |= S.bServed; }
+	}
+	if (!bCampServed) { PulseV = TEXT("tool_station"); return; }
+	if (!bWorks) { PulseV = TEXT("tool_works"); return; }
+	if (!bWorksServed) { PulseV = TEXT("tool_station"); return; }
+	int32 Engines = 0;
+	for (const wbg::TrainInfo& T : C.train_infos()) { Engines += T.has_engine ? 1 : 0; }
+	if (C.depots().empty()) { PulseV = TEXT("tool_depot"); return; }
+	if (Engines == 0) { PulseV = TEXT("tool_depot"); return; }
+	for (const FWbDeed& D : NodesV[SelectedV].Deeds)
+	{
+		if (D.bDone) { continue; }
+		if (D.Kind == EWbDeedKind::TrainsRunning) { PulseV = TEXT("tool_depot"); return; }
+		if (D.Kind == EWbDeedKind::Stations) { PulseV = TEXT("tool_station"); return; }
+		if (D.Kind == EWbDeedKind::TownsLinked) { PulseV = TEXT("tool_track"); return; }
+	}
 }
 
 FWbTrainCargo FWbChain::TrainCargo(uint32 Train) const
 {
 	FWbTrainCargo Out;
 	if (!Game) { return Out; }
-	const wbg::TrainInfo I = Game->Core().train(Train);
+	const wbg::Core& C = Game->Core();
+	const wbg::TrainInfo I = C.train(Train);
 	if (!I.id) { return Out; }
+	const wbg::TrainLoad L = C.train_cargo(Train);
 	Out.Train = Train;
-	Out.State = I.standing ? EWbCargoState::Loading : EWbCargoState::Moving;
+	Out.State = L.unloading ? EWbCargoState::Unloading : L.loading ? EWbCargoState::Loading : L.waiting_full_load ? EWbCargoState::WaitingFull : EWbCargoState::Moving;
 	Out.AtStation = I.standing ? I.status_station : 0;
-	int32 Have = 0, Cap = 0;
-	for (wbg::VehicleKind K : I.vehicles)
+	TMap<int32, FIntPoint> Tot;
+	for (const wbg::VehicleLoad& V : L.vehicles)
 	{
-		FWbVehicleLoad V;
-		V.Kind = uint8(K); V.Picture = VehiclePictureName(uint8(K)); V.bEngine = wbg::is_engine(K);
-		if (!V.bEngine) { V.Good = 0; V.GoodPicture = GoodPicture(0); V.Capacity = 10; V.Amount = 6; Have += 6; Cap += 10; }
-		Out.Vehicles.Add(V);
+		FWbVehicleLoad X;
+		X.Kind = uint8(V.kind); X.Picture = VehiclePictureName(uint8(V.kind)); X.bEngine = wbg::is_engine(V.kind);
+		if (V.carries) { X.Good = V.good; X.GoodPicture = GoodPicture(V.good); X.Amount = V.amount; X.Capacity = V.capacity; Tot.FindOrAdd(V.good) += FIntPoint(V.amount, V.capacity); }
+		Out.Vehicles.Add(X);
 	}
-	if (Cap > 0) { FWbGoodCount G; G.Good = 0; G.Picture = GoodPicture(0); G.Count = Have; G.Cap = Cap; Out.Totals.Add(G); }
+	for (const auto& KV : Tot) { Out.Totals.Add(Count(KV.Key, KV.Value.X, KV.Value.Y)); }
 	return Out;
 }
 
@@ -231,41 +398,45 @@ FWbOrderFlags FWbChain::OrderFlags(uint32 Train, int32 Index) const
 	const std::vector<wbg::Order> O = Game->Core().orders(Train);
 	if (Index < 0 || Index >= int32(O.size())) { return F; }
 	F.bCanFullLoad = O[Index].kind == wbg::OrderKind::Station;
-	F.bFullLoad = FullLoadStandIn.Contains(FIntPoint(int32(Train), Index));
+	F.bFullLoad = O[Index].full_load;
 	return F;
 }
 
 FWbCost FWbChain::VehicleCost(uint8 Kind) const
 {
-	FWbCost C;
-	C.bValid = true;
-	if (bSandbox) { return C; }
-	if (Kind == uint8(wbg::VehicleKind::TenderEngine))
+	FWbCost Out;
+	Out.bValid = true;
+	if (!Game) { return Out; }
+	const wbg::Core& C = Game->Core();
+	for (const wbg::GoodCount& G : C.vehicle_cost(wbg::VehicleKind(Kind)))
 	{
-		C.bFree = false;
-		FWbGoodCount G; G.Good = 1; G.Picture = GoodPicture(1); G.Count = 60; G.Cap = int32(StockOf(1)); C.Needs.Add(G);
-		if (G.Cap < G.Count) { C.bAffordable = false; FWbGoodCount M = G; M.Count = G.Count - G.Cap; C.Missing.Add(M); }
-		const FWbLock L = Lock(TEXT("buy_3"));
-		C.bLocked = L.bLocked; C.LockedBy = L.Node; C.LockedPicture = L.NodePicture;
+		if (G.count <= 0) { continue; }
+		const int64 Have = C.stock(G.good);
+		Out.Needs.Add(Count(G.good, G.count, Have));
+		if (Have < G.count) { Out.Missing.Add(Count(G.good, G.count - Have)); }
 	}
-	return C;
+	Out.bFree = Out.Needs.Num() == 0;
+	Out.bAffordable = Out.Missing.Num() == 0;
+	const FWbLock L = Lock(FName(*FString::Printf(TEXT("buy_%d"), Kind)));
+	Out.bLocked = L.bLocked; Out.LockedBy = L.Node; Out.LockedPicture = L.NodePicture;
+	return Out;
 }
 
 FWbLock FWbChain::Lock(FName ActionId) const
 {
 	FWbLock L;
-	if (bSandbox) { return L; }
+	if (!Game || bSandbox) { return L; }
 	const FString S = ActionId.ToString();
-	FName Node;
-	if (S == TEXT("tool_signal") || S.StartsWith(TEXT("sig_kind_")) || S == TEXT("sig_suggest")) { Node = TEXT("signalling"); }
-	else if (S == TEXT("buy_3") || S == TEXT("veh_tender_engine")) { Node = TEXT("engine"); }
-	else if (S == TEXT("tool_tunnel") || S == TEXT("bridge_long")) { Node = TEXT("bridges"); }
-	else if (S == TEXT("good_bricks")) { Node = TEXT("brick"); }
-	if (Node.IsNone()) { return L; }
-	for (const FWbNode& N : NodesV)
-	{
-		if (N.Id == Node) { L.bLocked = N.State != EWbNodeState::Open; L.Node = N.Id; L.NodePicture = N.Picture; }
-	}
+	uint8 Kind = 0;
+	uint32 Node = 0;
+	if (S == TEXT("good_bricks")) { L.bLocked = true; L.Node = TEXT("brick_stone"); L.NodePicture = TEXT("node_brick_stone"); for (const FWbNode& N : NodesV) { if (N.Id.ToString().StartsWith(TEXT("brick"))) { L.Node = N.Id; L.NodePicture = N.Picture; } } return L; }
+	const int32 U = UnlockOf(S, Kind);
+	if (U >= 0) { Node = Game->Core().locked_by(uint8(U)); }
+	else if (U == -2) { Node = Game->Core().vehicle_locked_by(wbg::VehicleKind(Kind)); }
+	else if (S == TEXT("tool_works")) { L.bLocked = WorksKindsV.Num() && WorksKindsV[0].bLocked; return L; }
+	if (!Node) { return L; }
+	L.bLocked = true;
+	for (const FWbNode& N : NodesV) { if (N.CoreId == Node) { L.Node = N.Id; L.NodePicture = N.Picture; } }
 	return L;
 }
 
@@ -276,6 +447,7 @@ void FWbChain::PostNews(EWbNewsKind Kind, FName Picture, const FString& Line, FI
 	N.PostedAt = FPlatformTime::Seconds();
 	NewsV.Insert(N, 0);
 	if (NewsV.Num() > 8) { NewsV.SetNum(8); }
+	UE_LOG(LogWb, Display, TEXT("LogWb: news: %s"), *Line);
 }
 
 bool FWbChain::Action(const FString& Id)
@@ -286,11 +458,12 @@ bool FWbChain::Action(const FString& Id)
 	if (Id.StartsWith(TEXT("research_select_")))
 	{
 		const int32 I = FCString::Atoi(*Id.RightChop(16));
-		if (NodesV.IsValidIndex(I) && (NodesV[I].State == EWbNodeState::Ready || NodesV[I].State == EWbNodeState::Selected))
+		if (NodesV.IsValidIndex(I))
 		{
-			for (FWbNode& N : NodesV) { if (N.State == EWbNodeState::Selected) { N.State = EWbNodeState::Ready; } }
-			NodesV[I].State = EWbNodeState::Selected;
-			SelectedV = I;
+			wbg::Cmd C; C.kind = wbg::CmdKind::SelectResearch; C.index = int32(NodesV[I].CoreId);
+			const wbg::Result R = Game->PanelExec(C);
+			Game->Tools().LastExec = R; Game->Tools().bLastExecOk = R.ok;
+			Fill();
 		}
 		return true;
 	}
@@ -311,8 +484,9 @@ bool FWbChain::Action(const FString& Id)
 		const int32 I = Id == TEXT("order_full_load") ? Game->SelOrder : FCString::Atoi(*Id.RightChop(16));
 		if (Game->Panel == EWbPanel::Train && I >= 0)
 		{
-			const FIntPoint K(int32(Game->PanelId), I);
-			if (FullLoadStandIn.Contains(K)) { FullLoadStandIn.Remove(K); } else { FullLoadStandIn.Add(K); }
+			wbg::Cmd C; C.kind = wbg::CmdKind::SetFullLoad; C.id = Game->PanelId; C.index = I; C.flag = !OrderFlags(Game->PanelId, I).bFullLoad;
+			const wbg::Result R = Game->PanelExec(C);
+			Game->Tools().LastExec = R; Game->Tools().bLastExecOk = R.ok;
 		}
 		return true;
 	}
@@ -323,8 +497,9 @@ bool FWbChain::Action(const FString& Id)
 		{
 			if (E.Id != N) { continue; }
 			E.bNew = false;
-			if (E.Tile.X >= 0 && Game->GetRig()) { Game->GetRig()->Target().Focus.X = E.Tile.X * Wb::TileUU; Game->GetRig()->Target().Focus.Y = -E.Tile.Y * Wb::TileUU; }
-			if (E.Train) { Game->OpenPanel(EWbPanel::Train, E.Train); }
+			if (E.Tile.X >= 0 && Game->GetRig()) { Game->GetRig()->Target().Focus.X = (E.Tile.X + 0.5) * Wb::TileUU; Game->GetRig()->Target().Focus.Y = -(E.Tile.Y + 0.5) * Wb::TileUU; }
+			if (E.Train && Game->Core().train(E.Train).id) { Game->OpenPanel(EWbPanel::Train, E.Train); }
+			if (E.Kind == EWbNewsKind::NodeOpened) { bResearchOpen = true; }
 		}
 		return true;
 	}
@@ -340,6 +515,12 @@ bool FWbChain::Action(const FString& Id)
 		NewsV.RemoveAll([N](const FWbNews& E) { return E.Id == N; });
 		return true;
 	}
-	if (Id == TEXT("sandbox_on") || Id == TEXT("sandbox_off")) { bSandbox = Id == TEXT("sandbox_on"); return true; }
+	if (Id == TEXT("sandbox_on") || Id == TEXT("sandbox_off"))
+	{
+		wbg::Cmd C; C.kind = wbg::CmdKind::SetSandbox; C.flag = Id == TEXT("sandbox_on");
+		Game->Exec(C);
+		Fill();
+		return true;
+	}
 	return false;
 }

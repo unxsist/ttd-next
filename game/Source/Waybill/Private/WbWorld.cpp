@@ -188,11 +188,12 @@ namespace
 		double D = 0.0;         // distance to the centre line, tiles
 		FVector2D Flow;         // map axes
 		double Depth = 0.0;     // rivers: how far the bank is below the land here (Unreal units)
+		double Bed = 0.0;       // day water: the bed's height under a water vertex (Unreal units)
 		static FSv Lerp(const FSv& A, const FSv& B, double T)
 		{
 			FSv O;
 			O.P = FMath::Lerp(A.P, B.P, T); O.N = FMath::Lerp(A.N, B.N, T).GetSafeNormal(); O.D = FMath::Lerp(A.D, B.D, T);
-			O.Flow = FMath::Lerp(A.Flow, B.Flow, T); O.Depth = FMath::Lerp(A.Depth, B.Depth, T);
+			O.Flow = FMath::Lerp(A.Flow, B.Flow, T); O.Depth = FMath::Lerp(A.Depth, B.Depth, T); O.Bed = FMath::Lerp(A.Bed, B.Bed, T);
 			return O;
 		}
 	};
@@ -942,7 +943,14 @@ void AWbWorld::BuildChunk(int32 Cx, int32 Cy)
 				const double EarthFromUU = FWbTune::Get().F(TEXT("river.earth_from_m"), 0.12f) * 100.0;
 				// day nature-look: the bare face's lip wanders too (a grassy bank in places, a cut earth bank in others)
 				const double LipVar = FWbTune::Get().F(TEXT("river.lip_var"), 0.8f);
-				auto Lip = [&](const FVector& Pp) { return FMath::Max(0.25, 1.0 + LipVar * (RvNoise(Pp.X / Ts / 0.7 + 1.7, -Pp.Y / Ts / 0.7, 80u) - 0.45) * 2.5); };
+				// day water: in patches the meadow comes down to the water (no bare face there: river.meadow)
+				const double Meadow = Tune.F(TEXT("river.meadow"), 1.0f);
+				auto Lip = [&](const FVector& Pp)
+				{
+					const double Lx = Pp.X / Ts, Ly = -Pp.Y / Ts;
+					const double LipBase = FMath::Max(0.25, 1.0 + LipVar * (RvNoise(Lx / 0.7 + 1.7, Ly / 0.7, 80u) - 0.45) * 2.5);
+					return LipBase * (1.0 + Meadow * 9.0 * FMath::SmoothStep(0.56, 0.74, RvNoise(Lx / 1.2 + 9.3, Ly / 1.2 + 2.2, 82u)));
+				};
 				for (int32 j = 0; j < G; ++j)
 				{
 					for (int32 i = 0; i < G; ++i)
@@ -999,7 +1007,8 @@ void AWbWorld::BuildChunk(int32 Cx, int32 Cy)
 						const int32 Nx = X + EdgeStep[e].X, Ny = Y + EdgeStep[e].Y;
 						if (Nx >= 0 && Ny >= 0 && Nx < W && Ny < H && Core.tile(Nx, Ny).river && Core.river(Nx, Ny).rapid) { bFoot = true; FootEdge = e; }
 					}
-					if ((Rv.rapid || bFoot) && !(Rv.mouth && !Rv.rapid))
+					// day water: the old static streaks only with river.foam_quads 1 (the material draws the white water)
+					if ((Rv.rapid || bFoot) && !(Rv.mouth && !Rv.rapid) && Tune.F(TEXT("river.foam_quads"), 0.0f) > 0.5f)
 					{
 						const int32 In = Rv.rapid ? (Rv.out ^ 1) : FootEdge;
 						const FVector2D From = EdgeMid[In], Along = (FVector2D(0.5, 0.5) - From) * 2.0, Side(-Along.Y, Along.X);
@@ -1050,7 +1059,50 @@ void AWbWorld::BuildChunk(int32 Cx, int32 Cy)
 						++Placed;
 					}
 				}
+				// day water: bushes on the bank's lip, leaning out over the water here and there (river.bank_bushes: the
+				// chance of each of three; never under a bridge or on a tile with track)
+				if (!T.under_bridge && T.pieces == 0 && !T.road)
+				{
+					const double BushP = Tune.F(TEXT("river.bank_bushes"), 0.3f);
+					static const TCHAR* const Bushes[3] = { TEXT("cover_bush_a"), TEXT("cover_bush_b"), TEXT("cover_bush_c") };
+					for (int32 kb = 0; kb < 3; ++kb)
+					{
+						if (Rand01(Hash(X, Y, 1501u + kb)) >= BushP) { continue; }
+						for (int32 Try = 0; Try < 6; ++Try)
+						{
+							const uint32 Rt = Hash(X, Y, 1511u + kb * 7 + Try);
+							const double Ub = 0.1 + 0.8 * Rand01(Rt), Vb = 0.1 + 0.8 * Rand01(Rt >> 7);
+							FVector2D BDir;
+							const double Db = RiverWarp(S.Dist(FVector2D(Ub, Vb), BDir), X + Ub, Y + Vb);
+							if (Db < BankHalf * 0.82 || Db > BankHalf * 1.02) { continue; }
+							const double Sb = 0.9 + 0.7 * Rand01(Rt >> 13);
+							// on the lip, so the crown hangs out over the water
+							Inst.FindOrAdd(Bushes[(Rt >> 19) % 3]).Add(FTransform(FRotator(0, Rand01(Rt >> 9) * 360.0, 0),
+								FVector((X + Ub) * Ts, -(Y + Vb) * Ts, Ground(Ub, Vb) - 25.0), FVector(Sb)));
+							break;
+						}
+					}
+				}
 				const double Speed = Rv.rapid ? FlowRapid : FlowFlat;
+				// day water: the white water is drawn by the water's own material (M_LookWater), moving down the rapid and
+				// spreading at its foot: vertex B = 1 - how white, UV1 = the way down (world axes). G is the bed's level / 2,
+				// as the lakes give it (it was the foam amount, which the water read as a bed a few cm down: the rapid's
+				// brown diamonds, the bed's colour interpolated over the grid's triangles).
+				int32 WhiteIn = -1;
+				if (Rv.rapid) { WhiteIn = Rv.out ^ 1; }
+				else if (!Rv.mouth)
+				{
+					for (int32 e = 0; e < 4; ++e)
+					{
+						if (!((Rv.links >> e) & 1) || e == Rv.out) { continue; }
+						const int32 Nx = X + EdgeStep[e].X, Ny = Y + EdgeStep[e].Y;
+						if (Nx >= 0 && Ny >= 0 && Nx < W && Ny < H && Core.tile(Nx, Ny).river && Core.river(Nx, Ny).rapid) { WhiteIn = e; }
+					}
+				}
+				const FVector2D WhiteFrom = WhiteIn >= 0 ? EdgeMid[WhiteIn] : FVector2D(0.5, 0.5);
+				const FVector2D WhiteDir = WhiteIn >= 0 ? (FVector2D(0.5, 0.5) - WhiteFrom) * 2.0 : FVector2D(1.0, 0.0);
+				const float WhiteOn = Tune.F(TEXT("river.rapid_white"), 1.0f), WhiteFoot = Tune.F(TEXT("river.rapid_white_foot"), 0.55f);
+				const bool bRealBed = Tune.F(TEXT("river.water_depth"), 1.0f) > 0.5f;
 				for (int32 j = 0; j < G; ++j)
 				{
 					for (int32 i = 0; i < G; ++i)
@@ -1060,6 +1112,7 @@ void AWbWorld::BuildChunk(int32 Cx, int32 Cy)
 						for (int32 k = 0; k < 4; ++k)
 						{
 							const double U = double(i + (k & 1)) / G, V = double(j + (k >> 1)) / G;
+							Q[k].Bed = Q[k].P.Z;
 							Q[k].P.Z = SurfaceZ(U, V);
 						}
 						TArray<FSv> Tris[2];
@@ -1078,8 +1131,22 @@ void AWbWorld::BuildChunk(int32 Cx, int32 Cy)
 							{
 								// R: how far from the bank (the deeper colour in the middle); G: white water on a rapid
 								const double Mid = FMath::Clamp(1.0 - V.D / BankHalf, 0.0, 1.0) * DeepMid / 0.45;   // day nature-look: river.deep
-								const double FoamAmt = Rv.rapid ? 0.6 + 0.4 * Mid : 0.0;
-								Water.Add(V.P, Nf, FVector2D(V.P.X / Ts, -V.P.Y / Ts), V.Flow * Speed, FColor(uint8(Mid * 0.45 * 255.0), uint8(FoamAmt * 255.0), 255, 255));
+								double WhiteAmt = 0.0;
+								FVector2D Way = V.Flow * Speed;
+								if (WhiteIn >= 0 && WhiteOn > 0.0f)
+								{
+									// how far down the tile from the edge the water comes in by (0 .. 1)
+									const FVector2D Muv(V.P.X / Ts - X, -V.P.Y / Ts - Y);
+									const double Tt = FMath::Clamp(FVector2D::DotProduct(Muv - WhiteFrom, WhiteDir) / FMath::Max(WhiteDir.SizeSquared(), 1e-9), 0.0, 1.0);
+									const double Across = FMath::Clamp(1.0 - V.D / BankHalf, 0.0, 1.0);
+									WhiteAmt = Rv.rapid ? (0.7 + 0.3 * FMath::SmoothStep(0.0, 0.35, Tt)) * (0.55 + 0.45 * Across)
+										: (1.0 - FMath::SmoothStep(0.0, double(WhiteFoot), Tt)) * 0.85 * (0.4 + 0.6 * Across);
+									WhiteAmt *= WhiteOn;
+									Way = FVector2D(WhiteDir.X, -WhiteDir.Y).GetSafeNormal() * (Rv.rapid ? 1.0 : 0.6);
+								}
+								const double BedLv = bRealBed ? FMath::Clamp(V.Bed / (2.0 * L), 0.0, 1.0) : 0.0;
+								Water.Add(V.P, Nf, FVector2D(V.P.X / Ts, -V.P.Y / Ts), Way,
+									FColor(uint8(Mid * 0.45 * 255.0), uint8(BedLv * 255.0 + 0.5), uint8((1.0 - FMath::Clamp(WhiteAmt, 0.0, 1.0)) * 255.0 + 0.5), 0));    // A 0: a river (the water's shore by depth)
 							}
 							for (int32 k = 1; k + 1 < Tr.Num(); ++k) { Water.Tri(Base, Base + k, Base + k + 1); }
 						}
@@ -1187,8 +1254,13 @@ void AWbWorld::ApplyOptions(wbg::Core& Core)
 	// drawing tests only (no game state): -wbfakeworld or the script's `world fake 1`
 	if (ForceFake < 0) { ForceFake = FParse::Param(FCommandLine::Get(), TEXT("wbfakeworld")) ? 1 : 0; }
 	Core.debug_fake_world(ForceFake > 0);
+	// 2a: camps, and a game instead of a sandbox (tune.txt world.camps); scripts get the older maps unless they ask
+	// (`world camps 1`), so their fixed sites stay where they were
+	const bool bScript = FCString::Strifind(FCommandLine::Get(), TEXT("wbscript=")) != nullptr;
+	Core.set_world_camps(ForceCamps >= 0 ? ForceCamps != 0 : !bScript && Tune.F(TEXT("world.camps"), 1.0f) > 0.5f);
 }
 int32 AWbWorld::ForceFake = -1;
+int32 AWbWorld::ForceCamps = -1;     // 2a
 
 namespace
 {

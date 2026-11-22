@@ -1,4 +1,6 @@
 #include "WbTools.h"
+#include "WbChain.h"     // 2a
+#include "WbChainDraw.h"     // 2a
 #include "WbCamera.h"
 #include "WbCommon.h"
 #include "WbGame.h"
@@ -54,6 +56,7 @@ EWbTool FWbTools::FromName(const FString& S)
 void FWbTools::Turn()
 {
 	if (Tool == EWbTool::Station) { StationAxis ^= 1; }
+	else if (Tool == EWbTool::Works) { WorksTurn = (WorksTurn + 1) & 1; }     // the core turns a works one way (rotated)     // 2a
 	else if (Tool == EWbTool::Depot)
 	{
 		// W, N, E, S, round: clockwise seen from above
@@ -242,6 +245,20 @@ bool FWbTools::CommandNow(wbg::Cmd& C, TArray<wbg::PieceRef>& ExtraRed) const
 	}
 	case EWbTool::Signal:
 		return SignalCommand(C);
+	case EWbTool::Works:     // 2a: a works on the footprint round the pointer, or (remove) the works under it
+	{
+		if (bRemove)
+		{
+			const FWbSite* S = Game->Chain().SiteAt(Tx, Ty);
+			if (!S || S->Kind != EWbSiteKind::Works) { return false; }
+			C.kind = wbg::CmdKind::RemoveWorks; C.x = Tx; C.y = Ty;
+			return true;
+		}
+		const FIntRect R = WorksTiles();
+		C.kind = wbg::CmdKind::PlaceWorks; C.x = R.Min.X; C.y = R.Min.Y; C.dir = uint8(WorksTurn & 1);
+		C.target = Game->Chain().WorksKinds().IsValidIndex(Game->Chain().GetWorksKind()) ? Game->Chain().WorksKinds()[Game->Chain().GetWorksKind()].CoreKind : 1;
+		return true;
+	}
 	case EWbTool::Train:
 	{
 		if (bRemove)
@@ -374,6 +391,18 @@ void FWbTools::ClearShown()
 	Preview = wbg::Result();
 	Tag.Reset();
 	if (AWbRail* Rail = Game->GetRail()) { Rail->ClearPreview(); }
+	if (AWbChainDraw* Cd = Game->GetChainDraw()) { Cd->ShowGhost(false); }     // 2a
+}
+
+FIntRect FWbTools::WorksTiles() const
+{
+	// 2a: the works' size turned, round the tile under the pointer (3 x 2 tiles for the sawmill)
+	const TArray<FWbWorksKind>& K = Game->Chain().WorksKinds();
+	const int32 Kind = Game->Chain().GetWorksKind();
+	FIntPoint Size = K.IsValidIndex(Kind) ? K[Kind].Size : FIntPoint(3, 2);
+	if (WorksTurn & 1) { Size = FIntPoint(Size.Y, Size.X); }
+	const FIntPoint Min(HoverTile.X - (Size.X - 1) / 2, HoverTile.Y - (Size.Y - 1) / 2);
+	return FIntRect(Min, Min + Size);
 }
 
 void FWbTools::Show(const wbg::Cmd& C, const TArray<wbg::PieceRef>& ExtraRed)
@@ -381,6 +410,17 @@ void FWbTools::Show(const wbg::Cmd& C, const TArray<wbg::PieceRef>& ExtraRed)
 	wbg::Core& Core = Game->Core();
 	if (Tool == EWbTool::Signal) { Game->GetRail()->ClearPreview(); ShowSignal(C); return; }     // 1c
 	Preview = Core.preview(C);
+	if (Tool == EWbTool::Works && Game->GetChainDraw())     // 2a: the works' ghost and its reach; the land it would shape
+	{
+		const bool bPlace = C.kind == wbg::CmdKind::PlaceWorks;
+		Game->GetChainDraw()->ShowGhost(bPlace, int32(C.target), WorksTiles(), WorksTurn, Preview.ok);
+		UpdateHint();
+		bHasPreview = true;
+		bPreviewOk = Preview.ok;
+		Game->GetRail()->ShowPreview(Core, Core.preview_core(), Preview, ExtraRed);
+		Tag = bPlace ? FString(TEXT("Sawmill")) : FString(TEXT("Remove sawmill"));
+		return;
+	}
 	bHasPreview = true;
 	bPreviewOk = Preview.ok;
 	// Pointing at track that is already there is not a mistake: nothing is shown.
@@ -623,6 +663,7 @@ void FWbTools::UpdateHint()
 	case EWbTool::Station: Hint = bRemove ? TEXT("Drag over platforms to remove them.") : (StationAxis == 0 ? TEXT("Drag a rectangle for the platforms. Z turns them (now west to east).") : TEXT("Drag a rectangle for the platforms. Z turns them (now south to north).")); break;
 	case EWbTool::Depot: Hint = bRemove ? TEXT("Click a depot to remove it.") : TEXT("Click to build a depot. Its doors face the nearest track; Z turns it."); break;
 	case EWbTool::Pick: Hint = TEXT("Click stations or a depot to add them to the orders. Esc or a right click ends."); break;
+	case EWbTool::Works: Hint = bRemove ? TEXT("Click a sawmill to remove it.") : TEXT("Click to place a sawmill. Z turns it; a station within the light area serves it."); break;     // 2a
 	case EWbTool::Signal:     // 1c
 		if (bSuggest)
 		{

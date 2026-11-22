@@ -369,8 +369,9 @@ def conifer(kind, var, seed):
         for k in range(sides):
             a, b = core_v[k], core_v[(k + 1) % sides]
             nn = [unit((a[0], a[1], r_base * 0.5)), unit((b[0], b[1], r_base * 0.5)), (0, 0, 1)]
-            m.add([a, b, tip], slot, (0.36, 0.38, 0.36), (0.0, 0.05), nn)
-        tiers = int(15 * (0.7 + 0.3 * S)) + 2
+            m.add([a, b, tip], slot, (0.24, 0.26, 0.25), (0.0, 0.05), nn)
+        # flora-2: full drooping tiers with a darker core and lighter tips, so the layers read from above
+        tiers = int(14 * (0.7 + 0.3 * S)) + 2
         for t in range(tiers):
             f = t / (tiers - 1)
             z = z_base + (H * 0.94 - z_base) * f ** 0.92
@@ -380,13 +381,13 @@ def conifer(kind, var, seed):
                 a = 2 * math.pi * (k + rng.uniform(-0.3, 0.3)) / nb + t * 0.6
                 d = np.array([math.cos(a), math.sin(a), 0.0])
                 L = reach * rng.uniform(0.8, 1.05)
-                steps = max(3, int(L / 0.32))
+                steps = max(3, int(L / 0.27))
                 for s in range(steps):
                     u = (s + 0.5) / steps
-                    p = np.array([0, 0, z]) + d * L * u + np.array([0, 0, -0.2 * L * u * u + 0.1])
-                    shade_v = (0.55 + 0.5 * f) * (0.72 + 0.4 * u) * rng.uniform(0.9, 1.1)
+                    p = np.array([0, 0, z]) + d * L * u + np.array([0, 0, -0.32 * L * u * u + 0.1])
+                    shade_v = (0.5 + 0.5 * f) * (0.55 + 0.62 * u) * rng.uniform(0.9, 1.1)
                     facing = unit(np.array([0, 0, 1.0]) + d * 0.5 + rng.normal(size=3) * 0.25)
-                    leaf_cluster(m, p + np.cross(d, [0, 0, 1]) * rng.uniform(-0.12, 0.12) * L, facing, 0.5 * (0.75 + 0.35 * S) * (1.15 - 0.45 * u), slot, np.array([1, 1, 1]) * shade_v, rng, rng.uniform(0, 1),
+                    leaf_cluster(m, p + np.cross(d, [0, 0, 1]) * rng.uniform(-0.12, 0.12) * L, facing, 0.58 * (0.75 + 0.35 * S) * (1.15 - 0.4 * u), slot, np.array([1, 1, 1]) * shade_v, rng, rng.uniform(0, 1),
                                  shape="needle", centre=np.array([0, 0, z - 0.3 * L]), bend=0.55)
         return m, H
     # pine

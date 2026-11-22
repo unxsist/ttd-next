@@ -2,5 +2,6 @@
 #pragma once
 #include "wb/commands.h"
 #include "wb/present.h"
+#include "wb/signals.h"
 #include "wb/sim.h"
 #include "wb/types.h"

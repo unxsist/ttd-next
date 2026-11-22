@@ -63,7 +63,7 @@ namespace
 	double RiverWarp(double Draw, double Mx, double My)
 	{
 		const double Wander = FWbTune::Get().F(TEXT("river.wander"), 0.35f);
-		const double N = RvNoise(Mx / 0.9 + 3.3, My / 0.9, 77u) * 0.65 + RvNoise(Mx / 0.37, My / 0.37 + 5.1, 78u) * 0.35;
+		const double N = RvNoise(Mx / 1.6 + 3.3, My / 1.6, 77u) * 0.8 + RvNoise(Mx / 0.7, My / 0.7 + 5.1, 78u) * 0.2;
 		double S = 1.0 + Wander * (N - 0.5) * 2.0;
 		S = FMath::Lerp(S, FMath::Min(S, 1.2), FMath::SmoothStep(0.3, 0.5, Draw));
 		return Draw / FMath::Max(S, 0.5);
@@ -557,6 +557,7 @@ void AWbWorld::BuildChunk(int32 Cx, int32 Cy)
 	// day nature-look: gravel bars (how much they lift the bank's foot), the deeper colour in the middle, rocks in a rapid
 	const double BarLift = Tune.F(TEXT("river.bar_lift"), 0.35f), DeepMid = Tune.F(TEXT("river.deep"), 0.45f);
 	const int32 RapidRocks = int32(Tune.F(TEXT("river.rapid_rocks"), 6.0f));
+	const double RockScale = Tune.F(TEXT("river.rock_scale"), 1.3f), RockSink = Tune.F(TEXT("river.rock_sink_cm"), 12.0f);
 	const bool bArtRoad = RoadMat != nullptr;
 
 	FSec Road[2], Bank, Water, Foam, Earth;
@@ -826,12 +827,12 @@ void AWbWorld::BuildChunk(int32 Cx, int32 Cy)
 					{
 						const int32 In = Rv.rapid ? (Rv.out ^ 1) : FootEdge;
 						const FVector2D From = EdgeMid[In], Along = (FVector2D(0.5, 0.5) - From) * 2.0, Side(-Along.Y, Along.X);
-						const int32 Count = Rv.mouth ? 7 : Rv.rapid ? 22 : 10;     // a mouth's lip into the lake: calmer
+						const int32 Count = int32((Rv.mouth ? 7 : Rv.rapid ? 22 : 10) * FWbTune::Get().F(TEXT("river.foam_count"), 1.0f));     // a mouth's lip into the lake: calmer (day nature-look: river.foam_count)
 						for (int32 k = 0; k < Count; ++k)
 						{
 							const uint32 R = Hash(X, Y, 1201u + k);
 							// long thin streaks, pointed at both ends (white water combed out by the flow)
-							const double Lat = (Rand01(R) - 0.5) * 0.34, Wd = (0.008 + 0.016 * Rand01(R >> 4)) * (Rv.rapid ? 1.0 : 0.8);
+							const double Lat = (Rand01(R) - 0.5) * 0.34, Wd = (0.008 + 0.016 * Rand01(R >> 4)) * (Rv.rapid ? 1.0 : 0.8) * FWbTune::Get().F(TEXT("river.foam_width"), 1.0f);
 							const double T0 = Rv.rapid ? Rand01(R >> 8) * 0.6 : Rand01(R >> 8) * 0.12, Len = Rv.rapid ? 0.3 + 0.45 * Rand01(R >> 12) : 0.12 + 0.3 * Rand01(R >> 12);
 							const double T1 = FMath::Min(T0 + Len, 1.0);
 							const FVector2D P0 = From + Along * T0 + Side * Lat, P1 = From + Along * T1 + Side * Lat, Pm = (P0 + P1) * 0.5;
@@ -867,9 +868,9 @@ void AWbWorld::BuildChunk(int32 Cx, int32 Cy)
 						FVector2D Dir;
 						const double D = RiverWarp(S.Dist(FVector2D(U, V), Dir), X + U, Y + V);
 						if (D > BankHalf * 0.75) { continue; }
-						const double Sc = 0.55 + 0.6 * Rand01(R >> 12);
+						const double Sc = RockScale * (0.7 + 0.7 * Rand01(R >> 12));
 						Inst.FindOrAdd(Boulders[(R >> 18) % 3]).Add(FTransform(FRotator(0, Rand01(R >> 9) * 360.0, 0),
-							FVector((X + U) * Ts, -(Y + V) * Ts, SurfaceZ(U, V) - 35.0 * Sc), FVector(Sc)));
+							FVector((X + U) * Ts, -(Y + V) * Ts, SurfaceZ(U, V) - RockSink * Sc), FVector(Sc)));
 						++Placed;
 					}
 				}

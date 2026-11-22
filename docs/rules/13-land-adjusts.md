@@ -136,7 +136,8 @@ corner moves); the earth of both mouths counts.
 
 - Round 1 (merged 8af48415): everything above except what is marked round 2.
 - Round 2 (2026-11-22, branch `day-adjust`): the cut for straight and level corner pieces, roads that move with the
-  land within their own rule, the tunnel's far mouth: the core is tested and committed (full core test on the build PC 100%,
-  `core/tests/scripts/replay-2026-11-22.txt`: Barrek's track end now lies on land). The game side (the preview's land
-  in earth tones, the hint for a piece held by track) compiles; its in-game check runs as one batch
-  (`tools/game/scripts/adjust_batch.txt`: smoke_adjust and the three step smokes) when the game slot comes.
+  land within their own rule, the tunnel's far mouth, the preview's land in earth tones, the hint for a piece held by
+  track. Core: full core test on the build PC 100%, `core/tests/scripts/replay-2026-11-22.txt` (Barrek's track end now lies
+  on land). Game: one batch run (`tools/game/scripts/adjust_batch.txt`, smoke_adjust and the three step smokes,
+  128 checks, 0 failed). The darker cut tone (`ghost.cut`, `ghost.cut_opacity`) came after that run: compiled, not
+  yet seen in a frame.

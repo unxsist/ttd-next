@@ -22,11 +22,16 @@ Sim& Sim::operator=(Sim&& other) noexcept {
   return *this;
 }
 
-void Sim::new_game(uint64_t seed, int w, int h) {
+void Sim::new_game(uint64_t seed, int w, int h) { new_game(seed, w, h, MapOptions{}); }
+
+void Sim::new_game(uint64_t seed, int w, int h, const MapOptions& options) {
   w = std::clamp(w, kMinMapSide, kMaxMapSide);
   h = std::clamp(h, kMinMapSide, kMaxMapSide);
   State fresh;
   make_map(fresh, seed, w, h);
+  fresh.opts = options;
+  if (options.rivers) make_rivers_and_rocks(fresh);
+  if (options.towns) make_towns(fresh);
   fresh.revision = s_ ? s_->revision + 1 : 1;
   fresh.change_log_floor = fresh.revision;  // everything changed
   *s_ = std::move(fresh);
@@ -137,6 +142,9 @@ TileInfo Sim::tile(TileXY t) const {
   else if (d.structure == Structure::Station) r.kind = TileKind::Station;
   else if (d.structure == Structure::Depot) r.kind = TileKind::Depot;
   else if (d.pieces) r.kind = TileKind::Track;
+  else if (d.house) r.kind = TileKind::House;
+  else if (d.road & kRoadSides) r.kind = TileKind::Road;
+  else if (d.river & kRiverBit) r.kind = TileKind::River;
   else if (water) r.kind = TileKind::Water;
   else r.kind = TileKind::Land;
   if (!water && (s.ch(t, Corner::SW) == 0 || s.ch(t, Corner::SE) == 0 || s.ch(t, Corner::NW) == 0 ||
@@ -149,6 +157,43 @@ TileInfo Sim::tile(TileXY t) const {
           break;
         }
       }
+  }
+  // world
+  if (d.river & kRiverBit) {
+    r.river.river = true;
+    r.river.out = river_out(d.river);
+    r.river.in_mask = river_in(d.river);
+    r.river.spring = r.river.in_mask == 0;
+    r.river.mouth = (d.river & kRiverMouth) != 0;
+    r.river.rapid = s.eh(t, r.river.out) < s.eh(t, opposite(r.river.out));
+  } else if (!water && s.opts.rivers) {
+    for (int dy = -1; dy <= 1 && !r.shore_river; ++dy)
+      for (int dx = -1; dx <= 1; ++dx) {
+        TileXY n{t.x + dx, t.y + dy};
+        if ((dx || dy) && s.in_map(n) && s.is_river(n)) {
+          r.shore_river = true;
+          r.shore = true;
+          break;
+        }
+      }
+  }
+  r.rocks = d.rocks;
+  if (d.road & kRoadSides) {
+    r.road.sides = uint8_t(d.road & kRoadSides);
+    r.road.lane = (d.road & kRoadLane) != 0;
+    r.road.town = d.town;
+    if (d.pieces && d.structure == Structure::None) {
+      r.road.crossing = true;
+      r.road.rail = has_piece(d.pieces, Piece::WE) ? Piece::WE : Piece::SN;
+    }
+  }
+  if (d.house) {
+    r.house.house = true;
+    r.house.kind = HouseKind(d.house - 1);
+    r.house.facing = Edge(d.house_info & 3);
+    r.house.zone = uint8_t((d.house_info >> 2) & 3);
+    r.house.town = d.town;
+    r.house.variant = d.variant;
   }
   r.foundation = (d.structure == Structure::None || d.structure == Structure::Station || d.structure == Structure::Depot) &&
                  d.pieces && tile_needs_foundation(s, t, d.pieces);
@@ -257,6 +302,28 @@ std::vector<uint32_t> Sim::trains_calling_at(uint32_t station) const {
       }
   return r;
 }
+// ---- world reading ----
+const MapOptions& Sim::map_options() const { return s_->opts; }
+const std::vector<Town>& Sim::towns() const { return s_->towns; }
+const Town* Sim::town(uint32_t id) const { return s_->find_town(id); }
+std::vector<TileXY> Sim::town_tiles(uint32_t id) const {
+  std::vector<TileXY> r;
+  const Town* tw = s_->find_town(id);
+  if (!tw || !id) return r;
+  for (int y = tw->lo.y; y <= tw->hi.y; ++y)
+    for (int x = tw->lo.x; x <= tw->hi.x; ++x) {
+      const TileData& d = s_->td({x, y});
+      if (d.town == id && (d.house || (d.road & kRoadSides))) r.push_back({x, y});
+    }
+  return r;
+}
+uint32_t Sim::town_at(TileXY t) const {
+  if (!s_->in_map(t)) return 0;
+  const TileData& d = s_->td(t);
+  return (d.house || (d.road & kRoadSides)) ? d.town : 0;
+}
+uint32_t Sim::nearest_town(TileXY t) const { return nearest_town_of(*s_, t); }
+
 uint64_t Sim::revision() const { return s_->revision; }
 
 Changes Sim::changed_since(uint64_t rev) const {
@@ -328,6 +395,10 @@ Train* State::find_train(uint32_t id) {
 const Station* State::find_station(uint32_t id) const {
   auto it = std::lower_bound(stations.begin(), stations.end(), id, [](const Station& b, uint32_t v) { return b.id < v; });
   return it != stations.end() && it->id == id ? &*it : nullptr;
+}
+const Town* State::find_town(uint32_t id) const {
+  auto it = std::lower_bound(towns.begin(), towns.end(), id, [](const Town& b, uint32_t v) { return b.id < v; });
+  return it != towns.end() && it->id == id ? &*it : nullptr;
 }
 const Depot* State::find_depot(uint32_t id) const {
   auto it = std::lower_bound(depots.begin(), depots.end(), id, [](const Depot& b, uint32_t v) { return b.id < v; });

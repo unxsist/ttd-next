@@ -217,6 +217,12 @@ enum class Reason : uint8_t {
   NoSuchOrder,        // "There is no such order."
   TooManyOrders,      // "A train can have at most 64 orders."
   NotAStationOrder,   // "Only an order for a station can be non-stop."
+  // world (night of 2026-11-22)
+  RiverHere,          // "A river runs here."
+  HouseHere,          // "A house stands here."
+  RoadInWay,          // "A road is in the way."
+  TownsNotClearable,  // "Towns cannot be cleared yet."
+  CrossingShape,      // "Track can cross a road only straight across a straight road, on flat land."
   Count
 };
 // One English sentence per reason; the game translates the whole sentence.
@@ -237,7 +243,10 @@ struct Price {
   int64_t station = 0;     // 1b: platform tiles
   int64_t depot = 0;       // 1b
   int64_t vehicles = 0;    // 1b: bought (positive) or sold (negative)
-  int64_t total() const { return track + foundation + trees + land + bridge + tunnel + removal + station + depot + vehicles; }
+  int64_t rocks = 0;       // world: rocks cleared from the tiles built on
+  int64_t total() const {
+    return track + foundation + trees + land + bridge + tunnel + removal + station + depot + vehicles + rocks;
+  }
 };
 
 // ---- structures ----
@@ -318,6 +327,10 @@ struct Outcome {
   std::vector<Station> stations_added, stations_removed;  // a new station (with its name) or one that is gone
   uint32_t station = 0;                      // the station a BuildStation builds or joins
   uint32_t train = 0;                        // the train a vehicle command made or changed (BuyVehicle, Clone, Sell)
+  // world
+  std::vector<TileXY> rocks_cleared;         // tiles whose rocks go (Price::rocks)
+  std::vector<PieceAt> crossings_added;      // track pieces that make a level crossing with a road (also in pieces_added)
+  std::vector<PieceAt> crossings_removed;    // track taken off a road: the plain road comes back (also in pieces_removed)
   const char* text() const { return reason_text(reason); }
 };
 

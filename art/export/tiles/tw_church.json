@@ -1,0 +1,40 @@
+{
+ "id": "tw_church",
+ "glb": "tiles/tw_church.glb",
+ "tris": 3553,
+ "bounds_m": {
+  "min": [
+   -8.065,
+   -8.065,
+   -0.1
+  ],
+  "max": [
+   8.065,
+   8.065,
+   23.0
+  ]
+ },
+ "slots": [
+  "tw_stone",
+  "tw_glass",
+  "tw_dressing",
+  "tw_iron",
+  "tw_slate",
+  "tw_ridge_slate",
+  "tw_door",
+  "tw_board",
+  "tw_clock",
+  "tw_gold",
+  "tw_timber",
+  "tw_rooftile",
+  "tw_ridge",
+  "tw_flags",
+  "tw_path",
+  "tw_grave",
+  "tw_bark",
+  "tw_yew",
+  "tw_leaf"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "the tile's centre on the ground; front (door, shopfront) towards +X (the road)"
+}

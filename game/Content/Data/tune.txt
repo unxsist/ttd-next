@@ -170,3 +170,16 @@ water.mat.CloudRefl = 0.04
 water.mat.RippleStrength = 1.4
 water.mat.Deep = 0.07 0.17 0.30
 post.sharpen = 0.6
+
+# sound (night of 2026-11-22, game/Source/Waybill/Public/WbAudio.h): audio.on 0 turns it all off. Group levels (linear):
+# ambience, trains, building (the build taps, money), ui (clicks, refusals, undo). The player's volume and mute are
+# settings, applied on top.
+audio.on = 1
+audio.master = 1
+audio.ambience = 1.1
+audio.trains = 1
+audio.building = 1.3
+audio.ui = 0.45
+# the beds' weights (what the view holds sets each; these scale them). The beds are levelled by loudness (-27 LUFS).
+audio.lake = 0.6
+audio.woods = 0.9

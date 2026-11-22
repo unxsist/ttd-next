@@ -108,6 +108,11 @@ Reason check_build_piece(const State& s, TileXY t, Piece p) {
   if (d.structure == Structure::Depot) return Reason::DepotInWay;
   if (has_piece(d.pieces, p)) return Reason::NothingToBuild;
   if (s.is_water(t)) return Reason::OnWater;
+  // world: a river or a house takes nothing; a road takes one straight piece across it (a level crossing)
+  if (d.river & kRiverBit) return Reason::RiverHere;
+  if (d.house) return Reason::HouseHere;
+  if (d.road & kRoadSides)
+    if (Reason r = crossing_check(s, t, p); r != Reason::None) return r;
   const int ha = s.eh(t, piece_from(p)), hb = s.eh(t, piece_to(p));
   if (ha == 0 || hb == 0) return Reason::WaterEdge;
   if (is_corner_line_piece(p) && ha != hb) return Reason::WrongSlope;
@@ -250,6 +255,10 @@ Outcome plan_terraform(const State& s, const Terraform& c, UndoEntry* e) {
           why = Reason::DepotInWay;
           break;
         }
+        if (Reason wr = world_in_way(s, t); wr != Reason::None) {  // a river, a house, a road
+          why = wr;
+          break;
+        }
         if (d.pieces) {
           // every piece's two edge heights must stay as they are (against the heights before the command)
           for (int pc = 0; pc < kPieceCount && why == Reason::None; ++pc) {
@@ -352,6 +361,12 @@ Outcome plan_build_track(const State& s, const BuildTrack& c, UndoEntry* e) {
     nd.pieces = PieceMask(nd.pieces | piece_bit(pa.piece));
     o.pieces_added.push_back(pa);
     o.price.track += kPricePiece;
+    if (d.road & kRoadSides) o.crossings_added.push_back(pa);
+    if (d.rocks) {
+      o.rocks_cleared.push_back(pa.tile);
+      o.price.rocks += kPriceRocks;
+      nd.rocks = 0;
+    }
     if (!(d.pieces && tile_needs_foundation(s, pa.tile, d.pieces)) && tile_needs_foundation(s, pa.tile, nd.pieces)) {
       o.price.foundation += kPriceFoundation;
       o.foundations_added.push_back(pa.tile);
@@ -391,12 +406,26 @@ Outcome plan_remove_track(const State& s, const RemoveTrack& c, UndoEntry* e) {
     TileData nd = d;
     nd.pieces = PieceMask(nd.pieces & ~piece_bit(pa.piece));
     o.pieces_removed.push_back(pa);
+    if (d.road & kRoadSides) o.crossings_removed.push_back(pa);  // the plain road stays
     o.price.removal += kPricePieceRemove;
     add_tile_change(o, pa.tile);
     if (e) e->tiles.push_back({s.ti(pa.tile), nd});
   }
   if (o.pieces_removed.empty()) {
-    if (o.reason == Reason::None) o.reason = Reason::NothingToRemove;
+    if (o.reason == Reason::None) {
+      o.reason = Reason::NothingToRemove;
+      // world: only roads and houses under the drag
+      bool town = false;
+      for (const PieceAt& pa : line) {
+        const TileData& d = s.td(pa.tile);
+        if (d.pieces) {
+          town = false;
+          break;
+        }
+        town = town || d.house || (d.road & kRoadSides);
+      }
+      if (town) o.reason = Reason::TownsNotClearable;
+    }
     return o;
   }
   o.ok = true;
@@ -447,6 +476,7 @@ Outcome plan_build_bridge(const State& s, const BuildBridge& c, UndoEntry* e) {
     if (d.structure == Structure::TunnelMouth) return refused_at(Reason::TunnelInWay, h);
     if (d.structure == Structure::Station) return refused_at(Reason::StationInWay, h);
     if (d.structure == Structure::Depot) return refused_at(Reason::DepotInWay, h);
+    if (Reason wr = world_in_way(s, h); wr != Reason::None) return refused_at(wr, h);
     if (d.pieces) return refused_at(Reason::TrackInWay, h);
     if (deck_over(s, h) != 99) return refused_at(Reason::BridgeInWay, h);
   }
@@ -459,6 +489,7 @@ Outcome plan_build_bridge(const State& s, const BuildBridge& c, UndoEntry* e) {
     if (d.structure == Structure::BridgeHead) return refused_at(Reason::BridgeCrossing, t);
     if (d.structure == Structure::Station) return refused_at(Reason::StationInWay, t);
     if (d.structure == Structure::Depot) return refused_at(Reason::DepotInWay, t);
+    if (d.house) return refused_at(Reason::HouseHere, t);  // world: houses are too tall (roads and rivers are fine)
     const uint32_t i = s.ti(t);
     if ((axis == Axis::X ? s.over_x[i] : s.over_y[i]) != 0) return refused_at(Reason::BridgeCrossing, t);
     const uint32_t other = axis == Axis::X ? s.over_y[i] : s.over_x[i];
@@ -482,6 +513,10 @@ Outcome plan_build_bridge(const State& s, const BuildBridge& c, UndoEntry* e) {
     if (d.trees) {
       o.trees_cleared.push_back(h);
       o.price.trees += kPriceTree * d.trees;
+    }
+    if (d.rocks) {
+      o.rocks_cleared.push_back(h);
+      o.price.rocks += kPriceRocks;
     }
     add_tile_change(o, h);
     o.pieces_added.push_back({h, axis_piece(axis)});
@@ -552,6 +587,7 @@ Outcome plan_build_tunnel(const State& s, const BuildTunnel& c, UndoEntry* e) {
     if (d.structure == Structure::TunnelMouth) return Reason::TunnelInWay;
     if (d.structure == Structure::Station) return Reason::StationInWay;
     if (d.structure == Structure::Depot) return Reason::DepotInWay;
+    if (Reason wr = world_in_way(s, t); wr != Reason::None) return wr;
     if (d.pieces) return Reason::TrackInWay;
     return Reason::None;
   };
@@ -609,6 +645,10 @@ Outcome plan_build_tunnel(const State& s, const BuildTunnel& c, UndoEntry* e) {
     if (d.trees) {
       o.trees_cleared.push_back(m);
       o.price.trees += kPriceTree * d.trees;
+    }
+    if (d.rocks) {
+      o.rocks_cleared.push_back(m);
+      o.price.rocks += kPriceRocks;
     }
     o.pieces_added.push_back({m, axis_piece(tu.axis)});
     if (e) {

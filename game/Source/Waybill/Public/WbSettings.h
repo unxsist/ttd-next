@@ -13,6 +13,9 @@ struct WAYBILL_API FWbSettings
 	bool bAllow90 = true;
 	/** Interface size in percent (90..140). */
 	int32 UiScalePct = 100;
+	/** Sound volume in percent (0..100) and mute (M); WbAudio applies them. */
+	int32 VolumePct = 100;
+	bool bMuted = false;
 
 	void Load();
 	void Save() const;

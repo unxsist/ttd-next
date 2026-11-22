@@ -87,7 +87,28 @@ enum class TileKind : uint8_t {
   TunnelMouth = 4,  // one end of a tunnel (carries the axis piece)
   Station = 5,      // a platform tile (1b): one straight piece along the station's direction
   Depot = 6,        // a depot (1b): carries the piece of its exit's axis, joins track only at its exit
+  // world (night of 2026-11-22, docs/rules/10-rivers-and-rocks.md, 11-towns-and-roads.md). A level crossing is a
+  // Track tile whose TileInfo::road is set (road.crossing).
+  River = 7,        // a river tile: flat, or a plain slope down the flow (a rapid)
+  Road = 8,         // a road tile (no track on it)
+  House = 9,        // a house of a town (one tile); church, town hall and the market square are houses too
 };
+
+// world: what a house is. The game maps a kind and the tile's variant number to a model.
+enum class HouseKind : uint8_t {
+  Cottage = 0,    // one storey and an attic, a garden
+  Terrace = 1,    // two or three storeys, fills the tile's width (a street front)
+  Shop = 2,       // a shopfront with living rooms above
+  Inn = 3,
+  Farmhouse = 4,  // on the edge of a town and along its lanes
+  Church = 5,     // villages and the town: one each, near the centre
+  TownHall = 6,   // the town only: one, at its square
+  Square = 7,     // the town only: the market square, no building
+};
+constexpr int kHouseKindCount = 8;
+
+// world: a town's size class (the map maker's mix: hamlets of 6 to 10 houses, villages of 15 to 30, a town of 40 to 60).
+enum class TownSize : uint8_t { Hamlet = 0, Village = 1, Town = 2 };
 
 // The vehicles one can buy (1b). Engines first in a train; wagons behind (docs/rules/08-depots-and-vehicles.md).
 enum class VehicleKind : uint8_t { TankEngine = 0, OpenWagon = 1, Coach = 2, TenderEngine = 3, CoveredVan = 4 };

@@ -1,4 +1,5 @@
 #include "WbBuildFx.h"
+#include "WbAudio.h"
 #include "WbAssets.h"
 #include "WbCamera.h"
 #include "WbCommon.h"
@@ -78,7 +79,7 @@ void AWbBuildFx::Init(UWbGame* InGame)
 
 void AWbBuildFx::Sound(EWbFxSound Event, const FVector& At)
 {
-	// Step 5: play the sound for Event at At here. Nothing yet (sounds come with step 5).
+	UWbAudio::Build(uint8(Event), At);
 	UE_LOG(LogWb, VeryVerbose, TEXT("LogWb: fx sound %d at %s"), int32(Event), *At.ToString());
 }
 

@@ -382,8 +382,11 @@ wbg::Result UWbGame::Exec(const wbg::Cmd& Cmd)
 	const FVector2D Origin = (Cmd.kind == wbg::CmdKind::Raise || Cmd.kind == wbg::CmdKind::Lower) && Cmd.points.size() > 0
 		? FVector2D(Cmd.points[0].x - 0.5, Cmd.points[0].y - 0.5) : FVector2D(Cmd.x, Cmd.y);
 	Fx->SetNext(Origin, 1.0f, false);
+	const double TExec0 = FPlatformTime::Seconds();     // fix-2a: what a build costs on the game thread, step by step
 	const wbg::Result R = CoreSim->exec(Cmd);
+	const double TExec1 = FPlatformTime::Seconds();
 	UWbAudio::OnExec(Cmd, R);
+	const double TExec2 = FPlatformTime::Seconds();
 	if (R.ok && IsUndoStep(Cmd))
 	{
 		UndoOrigins.Add(Origin);
@@ -393,7 +396,14 @@ wbg::Result UWbGame::Exec(const wbg::Cmd& Cmd)
 	UE_LOG(LogWb, Display, TEXT("LogWb: exec %d (%d,%d)-(%d,%d) piece %d points %d: %s, +%d -%d pieces, %lld"), int32(Cmd.kind), Cmd.x, Cmd.y, Cmd.x1, Cmd.y1, int32(Cmd.piece),
 		int32(Cmd.points.size()), R.ok ? TEXT("ok") : UTF8_TO_TCHAR(R.text.c_str()), int32(R.pieces_added.size()), int32(R.pieces_removed.size()), (long long)R.price.total());
 	RefreshView(false);
+	const double TExec3 = FPlatformTime::Seconds();
 	ToolsPtr->Invalidate();
+	const double TExec4 = FPlatformTime::Seconds();
+	if (R.ok)
+	{
+		UE_LOG(LogWb, Display, TEXT("LogWb: build cost %.1f ms: core %.1f, sound %.1f, redraw %.1f (%s), tools %.1f"), (TExec4 - TExec0) * 1000.0, (TExec1 - TExec0) * 1000.0,
+			(TExec2 - TExec1) * 1000.0, (TExec3 - TExec2) * 1000.0, *LastRedraw, (TExec4 - TExec3) * 1000.0);
+	}
 	return R;
 }
 
@@ -437,11 +447,19 @@ void UWbGame::RefreshView(bool bAll)
 		Tiles.Reserve(int32(C.tiles.size()));
 		for (const wbg::TileRef& T : C.tiles) { Tiles.Add(FIntPoint(T.x, T.y)); }
 		// The build animation first: it compares what was drawn with what is now, and hides what it animates.
+		const double A0 = FPlatformTime::Seconds();
 		Fx->OnChanged(Tiles);
+		const double A1 = FPlatformTime::Seconds();
 		Land->Rebuild(Tiles);
+		const double A2 = FPlatformTime::Seconds();
 		Rail->Rebuild(Tiles);
+		const double A3 = FPlatformTime::Seconds();
 		Rail->RebuildStructures();
+		const double A4 = FPlatformTime::Seconds();
 		Scenery->Rebuild(Tiles);     // world-game
+		const double A5 = FPlatformTime::Seconds();
+		LastRedraw = FString::Printf(TEXT("%d tiles: fx %.1f, land %.1f, rail %.1f, structures %.1f, scenery %.1f"), Tiles.Num(), (A1 - A0) * 1000.0, (A2 - A1) * 1000.0,
+			(A3 - A2) * 1000.0, (A4 - A3) * 1000.0, (A5 - A4) * 1000.0);
 	}
 	SeenRevision = Rev;
 	UE_LOG(LogWb, Verbose, TEXT("LogWb: redrawn %d tiles in %.2f ms"), int32(C.tiles.size()), (FPlatformTime::Seconds() - T0) * 1000.0);
@@ -528,6 +546,7 @@ void UWbGame::Tick(float DeltaTime)
 	if (!FeedbackPtr->IsOpen()) { ToolsPtr->Tick(); }
 	StepClock(DeltaTime);
 	RefreshView(false);
+	if (Scenery) { Scenery->DrainRebuilds(); }     // fix-2a: a build's scenery, over the frames after it
 	Fx->TickFx(DeltaTime);
 	Trains->Draw(float(FMath::Clamp(TickDebt * 30.0, 0.0, 1.0)));
 	Signals->TickSignals(DeltaTime);     // 1c

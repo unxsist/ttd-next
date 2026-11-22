@@ -1,0 +1,13 @@
+# playtest finding 1: the round lake on seed 36, its point heights along y 64-67, bridges with land adjust on and off
+world towns 1
+world rivers 1
+world fields 1
+seed 36
+heights 48 63 70 68
+look 48 63 70 67
+bridge 53 65 66 65
+bridge 52 64 66 64
+bridge 53 66 65 66
+set adjust 0
+bridge 53 65 66 65
+bridge 52 64 66 64

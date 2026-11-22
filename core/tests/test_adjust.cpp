@@ -327,3 +327,90 @@ TEST(adjust_setting_saved) {
   back.exec(SetSettings{st});
   CHECK_EQ(back.state_hash(), h_on);  // on saves as before (no format change)
 }
+
+// ---- playtest 2026-11-22: bridge heads on foundations, a bridge from a line's end (docs/rules/04, 13 Bridges 5-6) ----
+
+namespace {
+Sim lake36(bool adjust) {
+  Sim sim;
+  MapOptions mo;
+  mo.towns = mo.rivers = mo.fields = true;
+  sim.new_game(36, 128, 128, mo);
+  if (!adjust) no_adjust(sim);
+  return sim;
+}
+}  // namespace
+
+TEST(bridge_across_a_lake_from_any_shore_pair) {
+  // the round lake east of Sallia on seed 36: its shore is all corner and steep slopes, held by the water's edge
+  const BuildBridge pairs[] = {{{53, 65}, {66, 65}}, {{52, 65}, {66, 65}}, {{52, 64}, {66, 64}},
+                               {{53, 63}, {66, 63}}, {{53, 67}, {65, 67}}};
+  for (int adjust = 0; adjust < 2; ++adjust)
+    for (const BuildBridge& p : pairs)
+      for (int rev = 0; rev < 2; ++rev) {
+        Sim sim = lake36(adjust != 0);
+        const BuildBridge c = rev ? BuildBridge{p.b, p.a} : p;
+        Outcome o;
+        exec_undo_redo(sim, c, &o);
+        CHECK(o.ok);
+        CHECK_EQ(int(o.bridges_added.size()), 1);
+        if (!o.ok) std::printf("  lake bridge (%d,%d)-(%d,%d) adjust %d: %s\n", c.a.x, c.a.y, c.b.x, c.b.y, adjust, key(o));
+      }
+}
+
+TEST(bridge_heads_on_foundations_shapes) {
+  // a trench at 0 (points x 13..18: water tiles 13..17) in land at 2; the west head (11,10) gets each awkward shape,
+  // the east head (19,10) is an incline falling towards the span; land adjust off: TTD's foundations
+  struct Case { const char* name; int sw, se, nw, ne; };
+  const Case cases[] = {{"one corner up", 2, 1, 1, 1}, {"three corners up", 1, 1, 1, 0},
+                        {"steep", 2, 1, 1, 0}};
+  for (const Case& k : cases) {
+    Sim sim = flat(32, 2);
+    for (int y = 0; y <= 32; ++y)
+      for (int x = 12; x <= 19; ++x) set_point(sim, x, y, x == 12 || x == 19 ? 1 : 0);
+    no_adjust(sim);
+    set_tile(sim, {11, 10}, k.sw, k.se, k.nw, k.ne);
+    Outcome o;
+    exec_undo_redo(sim, BuildBridge{{11, 10}, {19, 10}}, &o);
+    CHECK(o.ok);
+    if (!o.ok) std::printf("  head %s: %s\n", k.name, key(o));
+    CHECK(!o.foundations_added.empty());
+    CHECK(sim.tile({11, 10}).foundation);
+  }
+}
+
+TEST(bridge_heads_one_level_apart_on_foundations) {
+  // west head an incline at 2 falling towards the span (a level head, deck 2), east head flat at 2 (deck 3): the
+  // level head becomes a ramp on a foundation, deck 3
+  Sim sim = flat(32, 2);
+  for (int y = 0; y <= 32; ++y)
+    for (int x = 12; x <= 18; ++x) set_point(sim, x, y, 1);
+  no_adjust(sim);
+  Outcome o;
+  exec_undo_redo(sim, BuildBridge{{11, 10}, {19, 10}}, &o);
+  CHECK(o.ok);
+  if (!o.bridges_added.empty()) CHECK_EQ(int(o.bridges_added[0].deck), 3);
+}
+
+TEST(bridge_from_a_line_end) {
+  // track up to the river, then the bridge from the track's last tile: the head takes the piece's place; undo puts it
+  // back; a signal on it or a crossing piece still refuses
+  for (int adjust = 0; adjust < 2; ++adjust) {
+    Sim sim = flat(32, 2);
+    for (int y = 0; y <= 32; ++y)
+      for (int x = 12; x <= 14; ++x) set_point(sim, x, y, x == 13 ? 0 : 1);
+    if (!adjust) no_adjust(sim);
+    CHECK(build(sim, 5, 10, Piece::WE, 11, 10).ok);
+    const uint64_t h0 = sim.state_hash();
+    Outcome o;
+    exec_undo_redo(sim, BuildBridge{{11, 10}, {15, 10}}, &o);
+    CHECK(o.ok);
+    if (!o.ok) std::printf("  line end, adjust %d: %s\n", adjust, key(o));
+    CHECK(sim.undo().ok);
+    CHECK_EQ(sim.state_hash(), h0);
+    CHECK(sim.tile({11, 10}).pieces == piece_bit(Piece::WE));
+    CHECK(sim.exec(BuildSignal{{11, 10}, Piece::WE, SignalKind::Path, SignalFacing::Forward}).ok);
+    const Outcome r = sim.exec(BuildBridge{{11, 10}, {15, 10}});
+    CHECK(!r.ok);
+  }
+}

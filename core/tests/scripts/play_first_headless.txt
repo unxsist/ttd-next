@@ -1,0 +1,15 @@
+# playtest session 1 replayed headless on seed 7: Pellum's station, the track to the river, the bridge, the line on
+world towns 1
+world rivers 1
+world fields 1
+seed 7
+station 30 36 33 36 WE
+track 34 36 WE 52 36
+bridge 36 36 38 36
+untrack 36 36 WE 36 36
+bridge 36 36 38 36
+bridge 35 36 38 36
+track 34 36 WE 76 36
+station 77 36 80 36 WE
+look 30 34 50 38
+heights 30 35 42 38

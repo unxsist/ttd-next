@@ -1,0 +1,65 @@
+# playtest finding 1 after the fix: a bridge across the round lake east of Sallia (seed 36) from the shore tiles, its
+# preview and hint, the heads on their foundations from two camera turns; and a bridge from the end of a line
+#   tools/game/run.sh lake tools/game/scripts/play_lakebridge.txt --res 3440x1440
+preset 3
+world towns 1
+world rivers 1
+world fields 1
+seed 36
+play
+speed 1
+wait 20
+cam 60 65 -30 28
+wait 30
+tool bridge
+xmouse tile:53.5,65.5
+xpress
+xmouse tile:60.5,65.5
+wait 3
+xmouse tile:66.5,65.5
+wait 10
+expect preview_ok
+jshot pl00_lake_bridge_preview
+xrelease
+wait 2
+expect exec_ok
+expect bridges 1
+tool none
+wait 120
+jshot pl01_lake_bridge_built
+cam 53 65.5 -30 9
+wait 30
+jshot pl02_west_head_close
+cam 53 65.5 150 9
+wait 30
+jshot pl03_west_head_turned
+cam 66 65.5 60 9
+wait 30
+jshot pl04_east_head_close
+# a line to the shore, then the bridge from its last tile
+tool track
+cam 60 63 -30 28
+wait 20
+xdrag tile:44.5,63.5 tile:53.5,63.5 30
+wait 30
+tool bridge
+xmouse tile:53.5,63.5
+xpress
+xmouse tile:66.5,63.5
+wait 10
+expect preview_ok
+jshot pl05_from_line_end_preview
+xrelease
+wait 2
+expect exec_ok
+expect bridges 2
+tool none
+wait 120
+jshot pl06_from_line_end_built
+undo
+wait 30
+expect bridges 1
+expect anypiece 53 63
+jshot pl07_undone
+expect stand_ins_max 99
+quit

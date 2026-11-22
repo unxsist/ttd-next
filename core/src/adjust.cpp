@@ -451,17 +451,17 @@ Outcome adjust_build_track(const State& s, const BuildTrack& c, UndoEntry* e) {
 
 // ---- bridges ----
 
-Outcome adjust_build_bridge(const State& s, const BuildBridge& c, UndoEntry* e) {
-  const Outcome plain = plain_build_bridge(s, c, nullptr);
+Outcome adjust_bridge_shaped(const State& s, const BuildBridge& c, UndoEntry* e) {
+  const Outcome plain = plain_build_bridge(s, c, nullptr, false);
   if (plain.ok || (plain.reason != Reason::BridgeHeadSlope && plain.reason != Reason::BridgeEndsDiffer &&
                    plain.reason != Reason::BridgeLandTooHigh))
-    return e ? plain_build_bridge(s, c, e) : plain;
+    return e ? plain_build_bridge(s, c, e, false) : plain;
   TileXY a = c.a, b = c.b;
   const Axis axis = a.y == b.y ? Axis::X : Axis::Y;
   if (axis == Axis::X ? a.x > b.x : a.y > b.y) std::swap(a, b);
   const Edge outer_a = axis == Axis::X ? Edge::W : Edge::S, outer_b = opposite(outer_a);
   const int ha = s.eh(a, outer_a), hb = s.eh(b, outer_b);
-  if (std::abs(ha - hb) > 1) return e ? plain_build_bridge(s, c, e) : plain;
+  if (std::abs(ha - hb) > 1) return e ? plain_build_bridge(s, c, e, false) : plain;
   // the choices: (a is a level head, b is a level head)
   std::vector<std::pair<bool, bool>> choices;
   if (ha == hb) choices = {{true, true}, {false, false}};
@@ -496,7 +496,7 @@ Outcome adjust_build_bridge(const State& s, const BuildBridge& c, UndoEntry* e) 
     TileXY where = a;
     const Reason r = sh.shape(targets(choices[i].first, choices[i].second), &earth, &where);
     if (r == Reason::None) {
-      const Outcome o = plain_build_bridge(s, c, nullptr);
+      const Outcome o = plain_build_bridge(s, c, nullptr, false);
       if (o.ok) {
         if (best < 0 || earth < best_earth) best = int(i), best_earth = earth;
       } else if (!have_refusal) {
@@ -515,8 +515,22 @@ Outcome adjust_build_bridge(const State& s, const BuildBridge& c, UndoEntry* e) 
     return have_refusal ? first_refusal : plain;
   }
   sh.shape(targets(choices[size_t(best)].first, choices[size_t(best)].second));
-  Outcome o = plain_build_bridge(s, c, e);
+  Outcome o = plain_build_bridge(s, c, e, false);
   if (o.ok) sh.finish(o, e);
+  return o;
+}
+
+// playtest 2026-11-22 (docs/rules/13-land-adjusts.md, Bridges 5): where the land cannot be shaped, the heads stand on
+// foundations as in TTD; the outcome's reason says what held the land (the hint names it)
+Outcome adjust_build_bridge(const State& s, const BuildBridge& c, UndoEntry* e) {
+  const Outcome shaped = adjust_bridge_shaped(s, c, nullptr);
+  if (shaped.ok) return e ? adjust_bridge_shaped(s, c, e) : shaped;
+  const Outcome found = plain_build_bridge(s, c, nullptr, true);
+  if (!found.ok) return shaped;
+  Outcome o = e ? plain_build_bridge(s, c, e, true) : found;
+  if (o.reason == Reason::None && !o.foundations_added.empty() && shaped.reason != Reason::BridgeHeadSlope &&
+      shaped.reason != Reason::BridgeEndsDiffer && shaped.reason != Reason::BridgeLandTooHigh)
+    o.reason = shaped.reason;
   return o;
 }
 

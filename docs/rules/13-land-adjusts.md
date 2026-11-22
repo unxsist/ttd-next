@@ -103,6 +103,18 @@ Let `Ha`, `Hb` be the heights of the two heads' outer edges (the edges that join
    moving the least earth wins; a tie goes to level heads (the lower deck: in a ravine the bridge stays at the rims).
    So "A bridge end needs flat land or a slope down towards the bridge" is no longer reached by a head's shape alone.
 
+5. **When the heads cannot be shaped** (the land is held: the water's edge, a road, a house, track, a structure, the
+   two-level cap; or the ends are more than one level apart), the heads stand on foundations by the rule of
+   `04-bridges-and-tunnels.md` (playtest, 2026-11-22: every shore of the round lake on seed 36 is corner and steep
+   slopes whose low corners are at level 0, so no lake bridge could be built). Shaping is always tried first; the
+   foundation outcome names what held the land, and the hint says "The water's edge keeps the land from moving: the
+   bridge end stands on a foundation."
+6. A head may take over the end of a line (`04-bridges-and-tunnels.md`): drag track to the river, then the bridge from
+   the track's last tile.
+7. Not changed : every point at level 0 is still held. With 5 in place a
+   lake or river bridge no longer needs it; letting a level-0 point that touches only land rise would change track
+   and station levelling beside water too, a wider change than the bridge.
+
 ## Tunnels
 
 The entrance tile is shaped into a plain incline (one side one level up) when that moves at most two points; of the

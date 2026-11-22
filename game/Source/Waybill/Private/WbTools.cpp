@@ -130,7 +130,10 @@ bool FWbTools::CommandNow(wbg::Cmd& C, TArray<wbg::PieceRef>& ExtraRed) const
 	{
 		const bool bRem = bRemove || (bDragging ? bCtrlDrag : Game->bCtrlHeld);
 		C.kind = bRem ? wbg::CmdKind::RemoveTrack : wbg::CmdKind::BuildTrack;
-		if (bDragging)
+		// playtest (2026-11-22): a removing click (Ctrl+click, or a click with Remove) is a drag that never left its tile;
+		// it took the piece from the drag's rule and missed the piece under the pointer ("There is no track to remove
+		// here." on a tile with track). Removing on the pressed tile picks the nearest piece, as hovering does.
+		if (bDragging && !(bRem && Tx == DragStart.X && Ty == DragStart.Y))
 		{
 			C.x = DragStart.X; C.y = DragStart.Y; C.x1 = Tx; C.y1 = Ty;
 			C.piece = Core.drag_piece(DragStart.X, DragStart.Y, DragFx, DragFy, Tx, Ty);
@@ -375,7 +378,16 @@ void FWbTools::Show(const wbg::Cmd& C, const TArray<wbg::PieceRef>& ExtraRed)
 	// Pointing at track that is already there is not a mistake: nothing is shown.
 	const bool bQuiet = !bDragging && !Preview.ok && (Preview.key == "nothing_to_build" || Preview.key == "nothing_to_remove");
 	if (bQuiet) { Game->GetRail()->ClearPreview(); bHasPreview = false; Tag.Reset(); return; }
-	Game->GetRail()->ShowPreview(Core, Core.preview_core(), Preview, ExtraRed);
+	// playtest (2026-11-22): a refused bridge showed nothing on the map (its one red tile lay under a lake's water): draw
+	// the row it would span in red, as a refused track drag is drawn
+	if (C.kind == wbg::CmdKind::BuildBridge && !Preview.ok)
+	{
+		TArray<wbg::PieceRef> Row = ExtraRed;
+		const int32 Dx = FMath::Sign(C.x1 - C.x), Dy = FMath::Sign(C.y1 - C.y), N = FMath::Max(FMath::Abs(C.x1 - C.x), FMath::Abs(C.y1 - C.y));
+		for (int32 k = 0; k <= N && k <= 64; ++k) { wbg::PieceRef P; P.x = C.x + Dx * k; P.y = C.y + Dy * k; P.piece = Dx != 0 ? 0 : 1; Row.Add(P); }
+		Game->GetRail()->ShowPreview(Core, Core.preview_core(), Preview, Row);
+	}
+	else { Game->GetRail()->ShowPreview(Core, Core.preview_core(), Preview, ExtraRed); }
 	Tag.Reset();
 	if (!Preview.ok) { return; }
 	// land adjusts (docs/rules/13-land-adjusts.md): the price says what the land costs ("12 tiles · £1,450, of which land £310")
@@ -569,8 +581,12 @@ void FWbTools::UpdateHint()
 	if (bHasPreview && Preview.ok && Preview.pieces_refused.empty() && !Preview.foundations_added.empty() && !Preview.text.empty())
 	{
 		// held only by track already there: say it in words that fit a foundation (round 2)
+		// playtest (2026-11-22): any other reason said alone read as a refusal over a white ghost ("The water's edge keeps
+		// the land from moving."): say the foundation too
+		FString Why = UTF8_TO_TCHAR(Preview.text.c_str());
+		Why.RemoveFromEnd(TEXT("."));
 		Hint = Preview.key == "track_would_move" ? FString(TEXT("Track already here keeps the land from moving: the new piece gets a foundation."))
-			: FString(UTF8_TO_TCHAR(Preview.text.c_str()));
+			: Why + (Tool == EWbTool::Bridge ? TEXT(": the bridge end stands on a foundation.") : TEXT(": a foundation is built there instead."));
 		return;
 	}
 	// land adjusts: say what happens to the land

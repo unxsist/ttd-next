@@ -98,6 +98,23 @@ void AWbLand::DrawnCorners(int32 X, int32 Y, int32 Out[4]) const
 	const wbg::Tile T = Game->Core().tile(X, Y);
 	// Bridge heads and tunnel mouths keep their natural ground: the kit's heads stand on it with their own walls, and
 	// the kit's mouth tile is the whole tile (its land is not drawn here: BuildChunk skips it).
+	// playtest (2026-11-22): a head the land could not carry stands on a foundation (TTD): the land under it is drawn at
+	// the head's own shape, flat under a ramp head, an incline under a level head, closed by the foundation's banks
+	if (T.bridge_head && T.foundation)
+	{
+		const wbg::BridgeView B = Game->Core().bridge_view(T.structure);
+		for (int32 i = 0; i < 2; ++i)
+		{
+			const wbg::BridgeHeadView& Hd = B.heads[i];
+			if (Hd.x != X || Hd.y != Y) { continue; }
+			const int32 Top = FMath::RoundToInt32(Hd.z_outer);
+			// the outer edge's corners: W (0, 2) or S (0, 1) for the first head, E (1, 3) or N (2, 3) for the second
+			const bool bX = B.axis == 0;
+			const int32 O0 = i == 0 ? 0 : (bX ? 1 : 2), O1 = i == 0 ? (bX ? 2 : 1) : 3;
+			for (int32 k = 0; k < 4; ++k) { Out[k] = FMath::Max(Out[k], (k == O0 || k == O1 || Hd.ramp) ? Top : Top - 1); }
+		}
+		return;
+	}
 	if (T.tunnel_mouth || T.bridge_head) { return; }
 	if (T.pieces == 0) { return; }
 	// Track: each piece lies on its two edges at the edges' heights (the higher corner of each edge); the corners of

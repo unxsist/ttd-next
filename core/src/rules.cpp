@@ -48,13 +48,23 @@ static Edge outer_edge(const State& s, TileXY t) {
   return is_a ? Edge::W : Edge::E;
 }
 
+// The outer edge of a head as built: a ramp head lies flat one below the deck, a level head's outer edge is at the deck
+// (the same as the land for a head that fits it; a head on a foundation stands on the foundation's top)
+int bridge_head_outer(const State& s, TileXY t) {
+  const TileData& d = s.td(t);
+  const Bridge* b = s.find_bridge(d.structure_id);
+  if (!b) return s.eh(t, outer_edge(s, t));
+  const bool ramp = b->a == t ? b->ramp_a : b->ramp_b;
+  return ramp ? b->deck - 1 : b->deck;
+}
+
 void piece_heights(const State& s, TileXY t, Piece p, int& h_from, int& h_to) {
   const TileData& d = s.td(t);
   if (d.structure == Structure::BridgeHead) {
     const Bridge* b = s.find_bridge(d.structure_id);
     const Edge out = outer_edge(s, t);
     const int deck = b ? b->deck : 0;
-    const int outer = s.eh(t, out);
+    const int outer = bridge_head_outer(s, t);
     if (piece_from(p) == out) {
       h_from = outer;
       h_to = deck;

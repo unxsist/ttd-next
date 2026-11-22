@@ -201,6 +201,14 @@ TileInfo Sim::tile(TileXY t) const {
   }
   r.foundation = (d.structure == Structure::None || d.structure == Structure::Station || d.structure == Structure::Depot) &&
                  d.pieces && tile_needs_foundation(s, t, d.pieces);
+  if (d.structure == Structure::BridgeHead)
+    if (const Bridge* b = s.find_bridge(d.structure_id)) {  // a head on a foundation (playtest 2026-11-22)
+      const bool ramp = b->a == t ? b->ramp_a : b->ramp_b;
+      const Edge out = b->axis == Axis::X ? (b->a == t ? Edge::W : Edge::E) : (b->a == t ? Edge::S : Edge::N);
+      const int top = bridge_head_outer(s, t), in = ramp ? top : top - 1;
+      for (int k = 0; k < 2; ++k)
+        r.foundation = r.foundation || s.ch(t, edge_corner(out, k)) != top || s.ch(t, edge_corner(opposite(out), k)) != in;
+    }
   const uint32_t i = s.ti(t);
   if (i < s.over_x.size()) {
     r.bridge_over[0] = s.over_x[i];

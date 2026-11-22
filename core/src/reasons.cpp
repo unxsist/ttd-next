@@ -73,6 +73,12 @@ constexpr ReasonRow kReasons[] = {
     {"road_in_way", "A road is in the way."},
     {"towns_not_clearable", "Towns cannot be cleared yet."},
     {"crossing_shape", "Track can cross a road only straight across a straight road, on flat land."},
+    // land adjusts
+    {"land_held_water", "The water's edge keeps the land from moving."},
+    {"land_held_river", "The river here keeps the land from moving."},
+    {"land_held_house", "A house here keeps the land from moving."},
+    {"land_held_road", "The road here keeps the land from moving."},
+    {"too_steep_to_shape", "The hill is too steep here: use a straight ramp, a tunnel, or shape the land first."},
 };
 static_assert(sizeof(kReasons) / sizeof(kReasons[0]) == size_t(Reason::Count), "one row per reason");
 }  // namespace

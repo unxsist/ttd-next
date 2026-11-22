@@ -719,3 +719,33 @@ TEST(chain_no_unloading_what_was_just_loaded) {
   CHECK(run_until(sim, 3000, [&] { return sim.train(t).stops == 3; }));
   CHECK(run_until(sim, 600, [&] { return stock(sim, Good::Timber) > 0; }));
 }
+
+TEST(chain_turned_sawmill_and_locked_clone) {
+  Sim sim = flat(40, 2);
+  CHECK(sim.exec(SetSandbox{false}).ok);
+  // a turned sawmill is 2 x 3; reach counts from its turned footprint
+  Outcome o = sim.exec(BuildWorks{{10, 10}, WorksKind::Sawmill, true});
+  CHECK(o.ok && o.works_added[0].w == 2 && o.works_added[0].h == 3);
+  CHECK(sim.tile({11, 12}).kind == TileKind::Works);
+  CHECK(sim.tile({12, 10}).kind != TileKind::Works);
+  CHECK(works_in_reach(sim, {10, 15}, {10, 15}).size() == 1);  // 3 above its top row (12)
+  CHECK(works_in_reach(sim, {10, 16}, {10, 16}).empty());
+  CHECK(works_in_reach(sim, {14, 10}, {14, 10}).size() == 1);  // 3 east of its east column (11)
+  CHECK(works_in_reach(sim, {15, 10}, {15, 10}).empty());
+  // a train with a tender engine (bought in sandbox) cannot be cloned until node 2 opens
+  const uint32_t depot = sim.exec(BuildDepot{{20, 20}, Edge::S}).depots_added.front().id;
+  CHECK(sim.exec(SetSandbox{true}).ok);
+  const uint32_t t = sim.exec(BuyVehicle{depot, VehicleKind::TenderEngine}).train;
+  CHECK(t != 0);
+  CHECK(sim.exec(SetSandbox{false}).ok);
+  set_stock(sim, Good::Timber, 500);
+  o = sim.test(CloneTrain{t, 0});
+  CHECK(!o.ok && o.reason == Reason::Locked && o.locked_by == kNodeStrongerEngine);
+  raw(sim).nodes[kNodeStrongerEngine - 1].state = uint8_t(NodeState::Open);
+  o = sim.exec(CloneTrain{t, 0});
+  CHECK(o.ok && o.cost.size() == 1 && o.cost[0].amount == kCostTenderEngine);
+  CHECK_EQ(stock(sim, Good::Timber), 500 - kCostTenderEngine);
+  // selling gives nothing back
+  CHECK(sim.exec(SellVehicle{o.train, false}).ok);
+  CHECK_EQ(stock(sim, Good::Timber), 500 - kCostTenderEngine);
+}

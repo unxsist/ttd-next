@@ -146,8 +146,8 @@ xkey F1
 
 # ---- rows by drag through the real input (playtest finding 10), on a fresh line of seed 1's plateau (no depot):
 # a first row, removed by Ctrl+drag, the same row again, a row the other way, a row over a line with one signal; then
-# a depot whose doors join the line at 46 makes 46 a junction: a row from 45 stops there (the core's walk stops at a
-# junction), a row from 47 does not
+# a depot whose doors join the line at 46 makes 46 a junction: a row from 45 passes it as TTD's drag does (signals
+# at 45, 49 and 53, none on the junction tile 46; the core's walk went on over junctions from 2026-11-22)
 seed 1
 speed 0
 cmd track 44 31 0 57 31
@@ -190,8 +190,11 @@ xclick
 expect depots 1
 tool signal
 xdrag tile:45.5,31.3 tile:56.5,31.3 20
-expect signals 1
-jshot c17_row_stops_at_depot_junction
+expect signals 3
+expect signal_at 45 31 4
+expect signal_at 49 31 4
+expect signal_at 53 31 4
+jshot c17_row_passes_depot_junction
 xdrag tile:47.5,31.3 tile:56.5,31.3 20
 expect signals_min 3
 tool none

@@ -28,10 +28,14 @@ contract with the game is `core/include/wb/signals.h`.
 - **Drag** (`BuildSignals`): from the start piece along the track towards the end tile, a signal on the first tile and
   then every N tiles (N from 1 to 16, default 4; TTD's signal density), all of the first one's kind and facing, the
   facing taken relative to the drag's direction of travel so it stays right through bends. If the start piece already
-  has a signal, its kind and facing are used (TTD the same). The walk follows the track while there is one way on,
-  through bends, bridges and tunnels, and stops at a junction, at the end of the track or at the tile nearest the end
-  tile. A tile on the way that cannot carry a signal is skipped and the signal goes on the next one that can. Signals
-  on the way are replaced. One undo step.
+  has a signal, its kind and facing are used (TTD the same). The walk follows the track through bends, bridges and
+  tunnels, and goes on over junctions as TTD's drag does: where more than one way leads on, it takes the one whose far
+  end lies nearest the end tile (so a row along a line passes a turn-off or a depot's joining pieces, and a row dragged
+  towards a branch takes the branch), the straighter of two equally near ways, and stops only when two ways are equally
+  near and equally straight. It never goes into a depot. It ends at the end of the track or at the tile nearest the end
+  tile. A tile on the way that cannot carry a signal (a junction or crossing tile, a platform, a bridge end) gets none:
+  the count goes on over it and the signal goes on the next tile that can carry one. Signals on the way are replaced.
+  One undo step. (Until 2026-11-22 the walk stopped at the first junction: a depot joined to a line cut a row.)
 - **Remove:** `RemoveSignal` (both directions of a piece), the Remove tool's drag or Ctrl+drag (`RemoveSignals`, the
   same walk). Removing track removes its signals. Track that would touch or cross a piece with a signal cannot be
   added to its tile: "Remove the signals here first." (TTD the same.) Signals may be built, changed and removed under

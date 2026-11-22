@@ -1,0 +1,85 @@
+# hero (night of 2026-11-22): the train and its steam at the closest zoom, in motion. One passenger train on the
+# showcase's line (lookc_showcase.txt): rows of frames a quarter of a second apart at speed, standing at the platform,
+# pulling away; then the goods engine standing. Run it packaged:
+#   tools/game/run.sh hero tools/game/scripts/hero_steam.txt --res 3440x1440 --packaged
+world towns 0
+world rivers 0
+seed 1
+play
+preset 3
+speed 0
+cam 51.5 21 -30 26
+wait 30
+tool station
+xdrag tile:44.5,20.5 tile:47.5,20.5 20
+expect exec_ok
+xdrag tile:56.5,20.5 tile:59.5,20.5 20
+expect exec_ok
+tool track
+xdrag tile:48.5,20.5 tile:55.5,20.5 20
+expect exec_ok
+tool depot
+xmouse tile:50.5,21.3
+wait 4
+xclick
+expect exec_ok
+tool none
+cmd buy 1 0
+cmd buy 1 1
+cmd buy 1 1
+cmd buy 1 1
+cmd order 1 station 1
+cmd order 1 station 2
+cmd start 1
+xmouse 4 720
+speed 1
+cam 52 21 -45 12
+waitsec 7.5
+jshot run_0
+waitsec 0.25
+jshot run_1
+waitsec 0.25
+jshot run_2
+waitsec 0.25
+jshot run_3
+waitsec 0.25
+jshot run_4
+waitsec 0.25
+jshot run_5
+until status 1 train_standing 90
+cam 46 21 -45 12
+waitsec 2
+jshot stand_0
+waitsec 0.25
+jshot stand_1
+waitsec 0.25
+jshot stand_2
+waitsec 0.25
+jshot stand_3
+until status 1 train_heading 90
+waitsec 0.5
+jshot pull_0
+waitsec 0.25
+jshot pull_1
+waitsec 0.25
+jshot pull_2
+waitsec 0.25
+jshot pull_3
+waitsec 0.25
+jshot pull_4
+waitsec 0.25
+jshot pull_5
+waitsec 0.5
+jshot pull_6
+waitsec 0.5
+jshot pull_7
+cam 50 21 -45 12
+waitsec 1
+jshot speed_0
+waitsec 0.25
+jshot speed_1
+waitsec 0.25
+jshot speed_2
+waitsec 0.25
+jshot speed_3
+quit

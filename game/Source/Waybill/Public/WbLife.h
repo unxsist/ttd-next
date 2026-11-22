@@ -44,9 +44,10 @@ private:
 	struct FEngine { float Run = 0.0f; float Idle = 0.0f; };
 
 	bool View(FVector& Eye, FVector& Fwd, FVector& Right, FVector& Up) const;
-	/** Quads facing the camera, back to front; Grid > 1 splits each into Grid x Grid cells (per-vertex fades). */
+	/** Quads facing the camera, back to front; Grid > 1 splits each into Grid x Grid cells (per-vertex fades).
+	 *  Round > 0 (hero): the normals bulge out towards the rim like a ball's, so the sun lights one side and leaves the other in shade. */
 	void Build(UProceduralMeshComponent* C, UMaterialInterface* M, TArray<FSprite>& S, const FVector& Eye, const FVector& Right, const FVector& Up, int32 Grid,
-		TFunctionRef<float(const FVector&)> VertexFade);
+		TFunctionRef<float(const FVector&)> VertexFade, float Round = 0.0f);
 	/** Flat quads on the ground (the steam's shadow). */
 	void BuildFlat(UProceduralMeshComponent* C, UMaterialInterface* M, const TArray<FSprite>& S);
 	void Wisps(float Dt);

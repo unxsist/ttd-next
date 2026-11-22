@@ -43,6 +43,7 @@ C.PALETTE.update({
     "gd_coal": ((0.10, 0.10, 0.105), 0.85, 0.0),
     "wk_lamp_case": ((0.055, 0.055, 0.06), 0.7, 0.0),
     "wk_band": ((1.0, 1.0, 1.0), 1.0, 0.0),
+    "vh_rope": ((0.74, 0.66, 0.50), 0.9, 0.0),
     "gd_iron": ((0.46, 0.47, 0.49), 0.5, 0.6),
     "gd_plinth": ((0.78, 0.75, 0.69), 0.9, 0.0),
     "gd_brick": ((0.66, 0.34, 0.25), 0.9, 0.0),
@@ -368,6 +369,20 @@ def camp():
     # skids from the pile up onto the bank, for rolling logs
     for y in (-8.5, -3.0, 3.0, 8.5):
         bar(g, (CAMP_PILE[1] - 0.3, y, 0.05), (bx0 + 0.6, y, bh + 0.02), 0.2, 0.16, "wk_sticker", col=tone(rng))
+    # a timber derrick on the bank: a guyed mast with a boom swung over the pile (the camp's silhouette from far)
+    mx, my, mz = 14.0, 6.0, bh
+    top = (mx, my, mz + 7.5)
+    cyl(g, (mx, my, mz), top, 0.16, "tw_timber", n=8, r1=0.11)
+    box(g, mx - 0.5, my - 0.5, mz, mx + 0.5, my + 0.5, mz + 0.2, "tw_timber")
+    tip = (8.2, 2.8, mz + 5.6)
+    cyl(g, (mx - 0.2, my, mz + 1.0), tip, 0.12, "tw_timber", n=8, r1=0.08)
+    bar(g, top, tip, 0.03, 0.03, "vh_rope")                                   # the topping lift
+    bar(g, tip, (tip[0], tip[1], 2.4), 0.03, 0.03, "wk_iron")                 # the hook's chain
+    box(g, tip[0] - 0.12, tip[1] - 0.12, 2.25, tip[0] + 0.12, tip[1] + 0.12, 2.4, "wk_iron")
+    for gx, gy in ((15.6, 15.2), (15.6, -3.0), (5.0, 13.5)):                  # guy ropes to stakes
+        bar(g, top, (gx, gy, 0.15 if gx < 12 else mz + 0.1), 0.025, 0.025, "vh_rope")
+        box(g, gx - 0.08, gy - 0.08, -0.2 if gx < 12 else mz - 0.2, gx + 0.08, gy + 0.08, (0.35 if gx < 12 else mz + 0.25), "tw_timber")
+    cyl(g, (mx + 0.35, my - 0.4, mz + 0.9), (mx + 0.35, my + 0.4, mz + 0.9), 0.18, "tw_wood", n=10)    # its winch drum
     # a hand winch on the bank: a timber frame with a drum and handles (for hauling logs up)
     hx, hy = 14.0, 11.0
     for dy in (-0.6, 0.6):

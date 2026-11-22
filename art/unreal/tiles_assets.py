@@ -55,6 +55,28 @@ TEXTURED.update({"st_plat_body": ("tex_plat_pavior", 4.0, True, 1.0), "st_paving
                  "st_brick_dark": ("tex_brick", 2.0, False, 0.8), "st_slate": ("tex_slate", 2.0, False, 1.0),
                  "dp_yard": ("tex_ballast", 2.0, True, 0.6), "st_hedge": ("tex_leaves", 2.0, True, 0.6)})
 LIVERIES.update({"van_paint": {"grey": (0.50, 0.50, 0.48), "brown": (0.33, 0.25, 0.19)}})
+# Step 1c (art-rail, the notes of step 1c-assets): the signals under /Game/Tiles/Signals; their lamp glasses (slots
+# sg_lamp_red, sg_lamp_green) take M_TileGlow, an emissive master (Glow scales the light). Kept in this one block.
+GROUPS[:0] = [("sg_", "Signals")]
+GLOW_SLOTS = {"sg_lamp_red": 14.0, "sg_lamp_green": 14.0}
+
+
+def build_glow_master():
+    """M_TileGlow: a lamp glass that lights itself. Base colour a dark tint, emissive Tint x Glow."""
+    g = Graph(MATS, "M_TileGlow")
+    m = g.mat
+    tint = g.vector("Tint", (1.0, 0.1, 0.05))
+    glow = g.scalar("Glow", 14.0)
+    em = g.custom("return Tint.rgb * G;", [("Tint", tint), ("G", glow)], description="Glow")
+    base = g.custom("return Tint.rgb * 0.15;", [("Tint", tint)], description="GlowBase")
+    MEL.connect_material_property(base, "", MP.MP_BASE_COLOR)
+    MEL.connect_material_property(em, "", MP.MP_EMISSIVE_COLOR)
+    MEL.connect_material_property(g.scalar("Roughness", 0.25), "", MP.MP_ROUGHNESS)
+    m.set_editor_property("used_with_nanite", True)
+    m.set_editor_property("used_with_instanced_static_meshes", True)
+    MEL.recompile_material(m)
+    EAL.save_loaded_asset(m)
+    return m
 # World scenery (world-art helper, the notes of step night-world section 7): the town kit and street furniture under
 # /Game/Tiles/Town, rocks under /Game/Tiles/Scenery, the review-only road strip under /Game/Tiles/Review; the house
 # liveries (roof textures above 1.0: a little more contrast than the photo-flat textures give from above); the road master M_TileRoad with MI_Road (country) and MI_RoadTown (setts, kerb, pavement). Kept in this one
@@ -741,6 +763,10 @@ def slot_instance(slot, factors, st):
     """MI_<slot> from the glb's factors (and the slot's texture when it has one)."""
     if slot in FO2:
         return foliage_instance(slot, st)
+    if slot in GLOW_SLOTS:
+        mi = instance(f"MI_{slot}", load(f"{MATS}/M_TileGlow"))
+        set_params(mi, {"Glow": GLOW_SLOTS[slot]}, {"Tint": factors.get("tint", [1, 0.1, 0.05, 1])[:3]})
+        return mi
     if slot.startswith("fx_steam"):
         mi = instance(f"MI_{slot}", load(f"{MATS}/M_TileSteam"))
         tint = factors.get("tint", [0.7, 0.7, 0.72, 1])
@@ -889,6 +915,9 @@ def main(args):
     if want("cloud") or not EAL.does_asset_exist(f"{MATS}/M_TileCloudShadow"):
         build_cloud_shadow()
         log("built M_TileCloudShadow")
+    if want("glow") or not EAL.does_asset_exist(f"{MATS}/M_TileGlow"):
+        build_glow_master()
+        log("built M_TileGlow")
     if want("steam") or not EAL.does_asset_exist(f"{MATS}/M_TileSteam"):
         build_steam_master()
         log("built M_TileSteam")

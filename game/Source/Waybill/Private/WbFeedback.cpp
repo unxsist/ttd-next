@@ -330,13 +330,14 @@ void FWbFeedback::Paint(FWbDraw& D, float Scale, float W, float H)
 	if (bDrag) { FMark B; B.A = DragA; B.B = DragB; DrawBox(RectOf(B), 0, true, FString()); }
 	if (bMarked) { return; }
 
-	const FWbCol PaneC = FWbCol::Hex(0xF7F5F0, 0.98f), Text1 = FWbCol::Hex(0x22262B), Text3 = FWbCol::Hex(0x8A9098), Accent = FWbCol::Hex(0x1E6E6A), Well = FWbCol(0, 0, 0, 0.055f);
-	const float Pw = 380.0f, Px0 = W - Pw - 16.0f, Py = 52.0f, Row = 28.0f;
+	// 2a ui-shell: the note's card in the look (FWbLook); the marking colours stay loud on purpose
+	const FWbCol PaneC = D.L.CardSolid, Text1 = D.L.Ink, Text3 = D.L.Ink3, Accent = D.L.Accent, Well = D.L.Well;
+	const float Pw = 380.0f, Px0 = W - Pw - 20.0f, Py = 20.0f, Row = 28.0f;
 	const int32 Rows = Boxes.Num();
 	const float Ph = 92.0f + Row + 8.0f + (Rows > 0 ? 18.0f + Rows * (Row + 4.0f) : 22.0f) + 46.0f;
 	PanelR = FWbRect(Px0, Py, Pw, Ph);
-	D.Shadow(PanelR, FWbShadowLayer{ 0.0f, 8.0f, 28.0f, FWbCol(0, 0, 0, 0.35f) }, 8.0f);
-	D.Fill(PanelR, PaneC, 8.0f);
+	D.Card(PanelR, -1.0f, true);
+	D.Fill(PanelR, PaneC, D.L.Radius);
 	float Y = Py + 12.0f;
 	D.TextBox(Px0 + 14.0f, Y, 18.0f, TEXT("Note"), FWbFont::W(600, 14.0f), Text1);
 	D.TextBox(Px0 + 14.0f, Y, 18.0f, TEXT("game stopped"), FWbFont::W(500, 11.0f), BoxCol, Pw - 28.0f, 1.0f);
@@ -348,7 +349,7 @@ void FWbFeedback::Paint(FWbDraw& D, float Scale, float W, float H)
 	Fields.Reset();
 	auto Field = [&](const FWbRect& R, const FString& Value, const TCHAR* Placeholder, bool bOn)
 	{
-		D.Fill(R, Well, 4.0f);
+		D.Fill(R, Well, 4.0f); D.Stroke(R, D.L.WellEdge, 4.0f, 1.0f);
 		if (bOn) { D.Stroke(R, Accent, 4.0f, 1.5f, false); }
 		const FWbFont F = FWbFont::W(400, 12.0f);
 		FString Shown = Value;
@@ -389,7 +390,7 @@ void FWbFeedback::Paint(FWbDraw& D, float Scale, float W, float H)
 	CancelR = FWbRect(SaveR.X - 8.0f - 96.0f, Y, 96.0f, 30.0f);
 	D.Fill(SaveR, Accent, 4.0f);
 	D.TextBox(SaveR.X, Y, 30.0f, TEXT("Save  Enter"), Fbt, FWbCol(1, 1, 1, 1), SaveR.W, 0.5f);
-	D.Fill(CancelR, Well, 4.0f);
+	D.Fill(CancelR, Well, 4.0f); D.Stroke(CancelR, D.L.WellEdge, 4.0f, 1.0f);
 	D.TextBox(CancelR.X, Y, 30.0f, TEXT("Cancel  Esc"), Fbt, Text1, CancelR.W, 0.5f);
 	D.TextBox(Px0 + 14.0f, Y, 30.0f, FString::Printf(TEXT("%d marked"), Rows), FWbFont::W(400, 11.0f), Text3);
 	(void)H;

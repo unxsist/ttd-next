@@ -1,0 +1,25 @@
+# Dutch for the few words of step 2a's bar, corners and title (ui-shell). Same format as nl.txt.
+
+en: Works
+nl: Bedrijven
+
+en: Research
+nl: Onderzoek
+
+en: Brickworks
+nl: Steenfabriek
+
+en: Sawmill
+nl: Zagerij
+
+en: Logs
+nl: Boomstammen
+
+en: Timber
+nl: Hout
+
+en: Bricks
+nl: Bakstenen
+
+en: Working title · step 2a: the first chain
+nl: Werktitel · stap 2a: de eerste keten

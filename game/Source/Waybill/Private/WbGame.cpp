@@ -666,7 +666,6 @@ bool UWbGame::OnKey(const FKey& Key, bool bDown, bool bCtrl, bool bShift, bool b
 		else if (ToolsPtr->IsDragging() || ToolsPtr->GetTool() != EWbTool::None) { ToolsPtr->Cancel(); }
 		else if (ChainPtr && ChainPtr->IsResearchOpen()) { Action(TEXT("research_close")); }     // 2a ui-panels: the tree first
 		else if (Panel != EWbPanel::None) { ClosePanel(); }
-		else if (HudPtr->IsBookOpen()) { HudPtr->CloseBook(); }     // 1c
 		else { SetScreen(EWbScreen::Menu); }
 		return true;
 	}
@@ -676,7 +675,6 @@ bool UWbGame::OnKey(const FKey& Key, bool bDown, bool bCtrl, bool bShift, bool b
 	if (Key == EKeys::Enter && Screen == EWbScreen::Menu) { Action(bDemo && !bInGame ? TEXT("menu_newmap") : TEXT("menu_continue")); return true; }     // first-view: Enter plays (title-demo: over the demo, a new map)
 	if (Key == EKeys::E && Screen == EWbScreen::Menu && bDemo && !bInGame) { Action(TEXT("menu_explore")); return true; }     // title-demo
 	if (Key == EKeys::F10) { SetScreen(Screen == EWbScreen::Settings ? ScreenBack : EWbScreen::Settings); return true; }
-	if (Key == EKeys::F1 && Screen == EWbScreen::None) { Action(TEXT("handbook")); return true; }     // 1c: the handbook
 	if (Screen != EWbScreen::None) { return true; }
 	if (bCtrl || bAlt) { return false; }
 	if (Key == EKeys::T) { Action(TEXT("tool_track")); }
@@ -697,6 +695,8 @@ bool UWbGame::OnKey(const FKey& Key, bool bDown, bool bCtrl, bool bShift, bool b
 	else if (Key == EKeys::R) { Action(TEXT("tool_raise")); }
 	else if (Key == EKeys::F) { Action(TEXT("tool_lower")); }
 	else if (Key == EKeys::V) { Action(TEXT("tool_train")); }
+	else if (Key == EKeys::K) { Action(TEXT("tool_works")); }     // 2a: the Works tool (the bar's works button)
+	else if (Key == EKeys::H) { Action(TEXT("research_open")); }     // 2a: the research screen
 	else if (Key == EKeys::G) { SetGrid(!bGrid); }
 	else if (Key == EKeys::M) { Action(TEXT("audio_mute")); }
 	else if (Key == EKeys::SpaceBar) { SetSpeed(Speed == 0 ? 1 : 0); }
@@ -836,9 +836,7 @@ void UWbGame::Action(FName Id)
 	if (ChainPtr && ChainPtr->Action(S)) { return; }     // 2a: works, research, full load, news, sandbox
 	FWbTools& T = *ToolsPtr;
 	auto Pick = [&](EWbTool Tool) { T.SetTool(T.GetTool() == Tool && !T.IsRemove() ? EWbTool::None : Tool); };
-	if (S.StartsWith(TEXT("hb_example_"))) { ShowExample(FCString::Atoi(*S.RightChop(11))); return; }     // title-demo
-	if (S.StartsWith(TEXT("handbook")) || S.StartsWith(TEXT("hb_"))) { HudPtr->BookAction(S); return; }     // 1c: the handbook
-	if (S.StartsWith(TEXT("card_")) || S.StartsWith(TEXT("sig_")) || S.StartsWith(TEXT("steps_"))) { if (Signals && Signals->Action(S)) { return; } }     // 1c: signal tool, cards
+	if (S.StartsWith(TEXT("card_")) || S.StartsWith(TEXT("sig_"))) { if (Signals && Signals->Action(S)) { return; } }     // 1c: signal tool, cards' actions
 		if (S == TEXT("group_rail")) { T.SetTool(FWbTools::GroupOf(T.GetTool()) == 0 && T.GetTool() != EWbTool::None ? EWbTool::None : EWbTool::Track); }
 	else if (S == TEXT("group_land")) { T.SetTool(FWbTools::GroupOf(T.GetTool()) == 1 ? EWbTool::None : EWbTool::Raise); }
 	else if (S == TEXT("group_train")) { T.SetTool(T.GetTool() == EWbTool::Train ? EWbTool::None : EWbTool::Train); }

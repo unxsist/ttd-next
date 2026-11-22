@@ -838,7 +838,7 @@ def main(args):
     if want("steam") or not EAL.does_asset_exist(f"{MATS}/M_TileSteam"):
         build_steam_master()
         log("built M_TileSteam")
-    build_world_art(st, masters)          # world scenery: the road master and its two instances
+    build_world_art(st, want("road"))     # world scenery: the road master and its two instances
     instance("MI_Water", load(f"{MATS}/M_TileWater"))
     wall = instance("MI_StoneWall", load(f"{MATS}/M_TileAsset"))
     set_params(wall, {"Roughness": 0.9, "TexMetres": 4.0, "TexAmount": 1.0}, {"Tint": (0.47, 0.42, 0.34), "TexInvMean": tuple(1.0 / c for c in st["tex_stone"])},

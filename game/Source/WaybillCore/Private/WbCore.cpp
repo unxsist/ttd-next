@@ -530,7 +530,7 @@ namespace wbg
 		{
 			Hint w;
 			w.id = h.id; w.kind = u8(h.kind); w.text = wb::hint_text(impl->sim, h); w.x = h.tile.x; w.y = h.tile.y;
-			w.trains = h.trains; w.has_fix = h.fix; w.fix_x = h.fix_at.x; w.fix_y = h.fix_at.y;
+			w.trains = h.trains; w.has_fix = h.fix; w.fix_x = h.fix_at.x; w.fix_y = h.fix_at.y; w.locked_by = h.locked_by;     // 2a
 			o.push_back(std::move(w));
 		}
 		return o;

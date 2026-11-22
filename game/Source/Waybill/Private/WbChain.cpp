@@ -331,9 +331,12 @@ void FWbChain::Fill()
 		HintsSeen.Add(H.id);
 		if (!bFilled) { continue; }
 		const uint32 Tr = H.trains.size() ? H.trains[0] : 0;
+		// while signals are locked the fix is the node that opens them: its picture on the icon
+		FName NodePic;
+		for (const FWbNode& N : NodesV) { if (H.locked_by && N.CoreId == H.locked_by) { NodePic = N.Picture; } }
 		if (H.kind == 4) { PostNews(EWbNewsKind::Crash, TEXT("news_crash"), UTF8_TO_TCHAR(H.text.c_str()), FIntPoint(H.x, H.y), Tr); }
 		else if (H.kind == 1 || H.kind == 0 || H.kind == 3) { PostNews(EWbNewsKind::TrainWaits, TEXT("veh_tank_engine"), UTF8_TO_TCHAR(H.text.c_str()), FIntPoint(H.x, H.y), Tr); }
-		else if (H.kind == 5) { PostNews(EWbNewsKind::DepotBlocked, TEXT("depot"), UTF8_TO_TCHAR(H.text.c_str()), FIntPoint(H.x, H.y), Tr); }
+		else if (H.kind == 5) { PostNews(EWbNewsKind::DepotBlocked, NodePic.IsNone() ? FName(TEXT("depot")) : NodePic, UTF8_TO_TCHAR(H.text.c_str()), FIntPoint(H.x, H.y), Tr); }
 	}
 	bFilled = true;
 	FillPulse();

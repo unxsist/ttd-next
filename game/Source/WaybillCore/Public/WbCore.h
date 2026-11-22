@@ -190,7 +190,7 @@ namespace wbg
 	};
 	/** A hint when trains block each other: kind 0 deadlock, 1 long wait, 2 no route, 3 no safe place, 4 crash, 5 depot
 	 *  blocked; the sentence, the place, the trains, and the helper's fix when it knows one. */
-	struct Hint { u32 id = 0; u8 kind = 0; std::string text; i32 x = 0, y = 0; std::vector<u32> trains; bool has_fix = false; i32 fix_x = 0, fix_y = 0; };
+	struct Hint { u32 id = 0; u8 kind = 0; std::string text; i32 x = 0, y = 0; std::vector<u32> trains; bool has_fix = false; i32 fix_x = 0, fix_y = 0; u32 locked_by = 0; /* 2a: the research node its fix waits on */ };
 	/** A crash whose wreck is on the track: where, which trains, the news sentence, its vehicles as they lie. */
 	struct Wreck { u32 id = 0; i32 x = 0, y = 0; std::vector<u32> trains; std::string text; std::vector<Vehicle> vehicles; i32 clear_in = 0; };
 

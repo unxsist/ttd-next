@@ -305,6 +305,12 @@ bool FWbScript::Run(const FString& Raw)
 		if (A.Num() > 3 && A[3] == TEXT("tour")) { TourStart = FPlatformTime::Seconds(); TourUntil = PerfUntil; }
 		if (A.Num() > 3 && A[3] == TEXT("build")) { BuildStart = FPlatformTime::Seconds(); BuildUntil = PerfUntil; Game->Tools().SetTool(EWbTool::Track); }
 	}
+	else if (C == TEXT("open") && Arg == TEXT("waiting"))
+	{
+		// 1c: the first train that waits at a signal (its panel, its mark and its reason over it)
+		for (const wbg::TrainInfo& T : Game->Core().train_infos()) { if (T.has_engine && !Game->Core().wait_text(T.id).empty()) { Game->OpenPanel(EWbPanel::Train, T.id); break; } }
+		Wait = 2;
+	}
 	else if (C == TEXT("open") && A.Num() > 2)
 	{
 		const uint32 Id = uint32(FCString::Atoi(*A[2]));

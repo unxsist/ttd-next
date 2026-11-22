@@ -372,6 +372,8 @@ void FWbHud::Settings()
 	Row(TEXT("Graphics"), { { TEXT("set_preset_0"), TEXT("Low") }, { TEXT("set_preset_1"), TEXT("Medium") }, { TEXT("set_preset_2"), TEXT("High") }, { TEXT("set_preset_3"), TEXT("Top") } }, S.Preset);
 	Row(TEXT("Language"), { { TEXT("set_lang_en"), TEXT("English") }, { TEXT("set_lang_nl"), TEXT("Nederlands") } }, WbLanguage() == TEXT("nl") ? 1 : 0);
 	Row(TEXT("90-degree turns"), { { TEXT("set_90_on"), TEXT("Allowed") }, { TEXT("set_90_off"), TEXT("Not allowed") } }, S.bAllow90 ? 0 : 1);
+	// land adjusts (docs/rules/13-land-adjusts.md)
+	Row(TEXT("Land under track"), { { TEXT("set_adjust_on"), TEXT("Shapes itself") }, { TEXT("set_adjust_off"), TEXT("Stays (foundations)") } }, S.bAdjustLand ? 0 : 1);
 	Row(TEXT("Interface size"), { { TEXT("set_scale_90"), TEXT("90 %") }, { TEXT("set_scale_100"), TEXT("100 %") }, { TEXT("set_scale_115"), TEXT("115 %") }, { TEXT("set_scale_130"), TEXT("130 %") } },
 		S.UiScalePct <= 95 ? 0 : S.UiScalePct <= 107 ? 1 : S.UiScalePct <= 122 ? 2 : 3);
 	Row(TEXT("Sound"), { { TEXT("set_vol_0"), TEXT("Off") }, { TEXT("set_vol_25"), TEXT("25 %") }, { TEXT("set_vol_50"), TEXT("50 %") }, { TEXT("set_vol_80"), TEXT("80 %") }, { TEXT("set_vol_100"), TEXT("100 %") } }, S.bMuted || S.VolumePct <= 12 ? 0 : S.VolumePct <= 37 ? 1 : S.VolumePct <= 65 ? 2 : S.VolumePct <= 90 ? 3 : 4);

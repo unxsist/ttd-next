@@ -56,3 +56,12 @@ nl: De weg hier houdt het land op zijn plaats.
 
 en: The hill is too steep here: use a straight ramp, a tunnel, or shape the land first.
 nl: De heuvel is hier te steil: gebruik een rechte helling, een tunnel, of vorm eerst het land.
+
+en: Land under track
+nl: Land onder spoor
+
+en: Shapes itself
+nl: Past zich aan
+
+en: Stays (foundations)
+nl: Blijft (funderingen)

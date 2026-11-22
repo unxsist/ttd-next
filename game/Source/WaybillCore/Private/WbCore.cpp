@@ -338,6 +338,14 @@ namespace wbg
 		impl->sim.exec(wb::SetSettings{ s });
 	}
 	bool Core::allow_90() const { return impl->sim.settings().allow_90; }
+	void Core::set_adjust_land(bool on)
+	{
+		wb::Settings s = impl->sim.settings();
+		if (s.adjust_land == on) { return; }
+		s.adjust_land = on;
+		impl->sim.exec(wb::SetSettings{ s });
+	}
+	bool Core::adjust_land() const { return impl->sim.settings().adjust_land; }
 
 	// ---- 1b ----
 	std::vector<Station> Core::stations() const

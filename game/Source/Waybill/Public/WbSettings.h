@@ -11,6 +11,8 @@ struct WAYBILL_API FWbSettings
 	FString Language;
 	/** Trains may take 90-degree turns (a core setting, as OpenTTD's). */
 	bool bAllow90 = true;
+	/** land adjusts: the land shapes itself under track, stations, depots and bridge ends (off: TTD's foundations). */
+	bool bAdjustLand = true;
 	/** Interface size in percent (90..140). */
 	int32 UiScalePct = 100;
 	/** Sound volume in percent (0..100) and mute (M); WbAudio applies them. */

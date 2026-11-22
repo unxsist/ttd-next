@@ -277,6 +277,9 @@ namespace wbg
 		/** The setting "90-degree turns" (default allowed). */
 		void set_allow_90(bool allow);
 		bool allow_90() const;
+		/** land adjusts (docs/rules/13-land-adjusts.md): the land shapes itself under what is built (a core setting). */
+		void set_adjust_land(bool on);
+		bool adjust_land() const;
 
 		// ---- 1b ----
 		std::vector<Station> stations() const;

@@ -1,6 +1,7 @@
 // Step 1c: signals, blocks, path reservation, crashes, the helper, hints (docs/rules/14-signals.md, 15-crashes.md).
 #include <chrono>
 #include <cstdio>
+#include <cstdlib>
 
 #include "helpers.h"
 
@@ -783,4 +784,76 @@ TEST(helper_double_track_junction) {
   // near it on the line: the same
   CHECK(suggest_signals(sim, {17, 10}).layout == Layout::Junction);
   CHECK(sim.exec(PlaceSuggested{{20, 11}}).ok);
+}
+
+TEST(presignal_station_on_a_circuit) {
+  // TTD's pre-signal station: an entry pre-signal before the split into two platforms, an exit pre-signal at each
+  // platform's entrance, block signals at the platforms' far ends and every 6 tiles round the circuit. Four trains
+  // with an order for the station: a train waits at the entry while both platforms are taken, never in the split.
+  Sim sim = flat(72, 2);
+  CHECK(build(sim, 6, 5, Piece::WE, 59, 5).ok);
+  CHECK(build(sim, 60, 5, Piece::NW, 60, 5).ok);
+  CHECK(build(sim, 60, 6, Piece::SN, 60, 39).ok);
+  CHECK(build(sim, 60, 40, Piece::SW, 60, 40).ok);
+  CHECK(build(sim, 6, 40, Piece::WE, 59, 40).ok);
+  CHECK(build(sim, 5, 40, Piece::SE, 5, 40).ok);
+  CHECK(build(sim, 5, 6, Piece::SN, 5, 39).ok);
+  CHECK(build(sim, 5, 5, Piece::NE, 5, 5).ok);
+  // the second platform track: off at (25, 5), along row 6, back on at (37, 5)
+  CHECK(build(sim, 25, 5, Piece::NW, 25, 5).ok);
+  CHECK(build(sim, 25, 6, Piece::SE, 25, 6).ok);
+  CHECK(build(sim, 26, 6, Piece::WE, 36, 6).ok);
+  CHECK(build(sim, 37, 6, Piece::SW, 37, 6).ok);
+  CHECK(build(sim, 37, 5, Piece::NE, 37, 5).ok);
+  const uint32_t st = sim.exec(BuildStation{{30, 5}, {33, 6}, Axis::X}).station;
+  CHECK(st != 0);
+  CHECK(sig(sim, 23, 5, Piece::WE, SignalKind::Entry, SignalFacing::Forward).ok);
+  CHECK(sig(sim, 29, 5, Piece::WE, SignalKind::Exit, SignalFacing::Forward).ok);
+  CHECK(sig(sim, 29, 6, Piece::WE, SignalKind::Exit, SignalFacing::Forward).ok);
+  CHECK(sig(sim, 34, 5, Piece::WE, SignalKind::Block, SignalFacing::Forward).ok);
+  CHECK(sig(sim, 34, 6, Piece::WE, SignalKind::Block, SignalFacing::Forward).ok);
+  CHECK(sim.exec(BuildSignals{{6, 5}, Piece::WE, {21, 5}, SignalKind::Block, SignalFacing::Forward, 6}).ok);
+  CHECK(sim.exec(BuildSignals{{40, 5}, Piece::WE, {59, 5}, SignalKind::Block, SignalFacing::Forward, 6}).ok);
+  CHECK(sim.exec(BuildSignals{{60, 6}, Piece::SN, {60, 39}, SignalKind::Block, SignalFacing::Forward, 6}).ok);
+  CHECK(sim.exec(BuildSignals{{59, 40}, Piece::WE, {6, 40}, SignalKind::Block, SignalFacing::Backward, 6}).ok);
+  CHECK(sim.exec(BuildSignals{{5, 39}, Piece::SN, {5, 6}, SignalKind::Block, SignalFacing::Backward, 6}).ok);
+  std::vector<uint32_t> ts;
+  // queued before it, one train to a block (signals at 6, 12, 18 and the entry at 23; 15 and 21 on the left side)
+  ts.push_back(place(sim, 22, 5, Piece::WE, false));
+  ts.push_back(place(sim, 17, 5, Piece::WE, false));
+  ts.push_back(place(sim, 11, 5, Piece::WE, false));
+  ts.push_back(place(sim, 5, 18, Piece::SN, true));
+  for (uint32_t t : ts) CHECK(sim.exec(AddOrder{t, -1, OrderKind::Station, st}).ok);
+  bool both = false, way_out = false;
+  int in_split = 0, held = 0, released_at = -1;
+  for (int i = 0; i < 18000; ++i) {
+    sim.step();
+    // the player holds the first two trains at their platforms, so the third must wait at the entry for a while
+    for (int k = 0; k < 2; ++k)
+      if (held == k && sim.train(ts[size_t(k)]).standing) {
+        CHECK(sim.exec(StartStopTrain{ts[size_t(k)], true}).ok);
+        ++held;
+      }
+    int standing = 0;
+    for (uint32_t t : ts) {
+      standing += sim.train(t).standing ? 1 : 0;
+      const TrainWait w = train_wait(sim, t);
+      if (w.kind == TrainWaitKind::WayOut) way_out = true;
+      // nobody waits inside the split (between the entry and the exits)
+      if (w.kind != TrainWaitKind::None && (w.tile.y == 5 || w.tile.y == 6) && w.tile.x > 23 && w.tile.x <= 29) ++in_split;
+    }
+    if (standing == 2) both = true;
+    if (held == 2 && way_out && released_at < 0) {
+      released_at = i;
+      CHECK(sim.exec(StartStopTrain{ts[0], false}).ok);
+      CHECK(sim.exec(StartStopTrain{ts[1], false}).ok);
+    }
+  }
+  CHECK_EQ(crashes_so_far(sim), 0u);
+  CHECK(both);     // both platforms in use at once
+  CHECK(way_out);  // a train held at the entry because both exits were red
+  CHECK_EQ(in_split, 0);
+  uint32_t stops = 0;
+  for (uint32_t t : ts) stops += sim.train(t).stops;
+  CHECK(stops >= 12);
 }

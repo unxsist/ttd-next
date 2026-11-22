@@ -188,6 +188,44 @@ void clamp_res(Train& tr) {
   }
   if (size_t(tr.res_at + tr.res_n) > tr.ahead.size()) tr.res_n = int32_t(tr.ahead.size()) - tr.res_at;
 }
+// TTD picks the way at a junction when the train comes to it, with the signals as they are then (a red exit signal
+// sends it to the other platform). The look-ahead chose earlier: within half a tile of the first unreserved choice,
+// choose again (every 4 ticks) and take the new way if it differs.
+void rechoose_at_junction(State& s, Train& tr, int64_t at_head) {
+  if ((s.tick + tr.id) % 4 != 0) return;
+  int64_t d = at_head;
+  Seg prev = tr.path.back();
+  std::vector<Seg> opts;
+  for (size_t i = 0; i < tr.ahead.size() && d <= U / 2; ++i) {
+    const bool reserved = int32_t(i) >= tr.res_at && int32_t(i) < tr.res_at + tr.res_n;
+    if (!reserved) {
+      opts.clear();
+      next_segs(s, prev, opts);
+      drop_signal_backs(s, opts);
+      if (opts.size() < 2) {
+        d += seg_len(tr.ahead[i]);
+        prev = tr.ahead[i];
+        continue;
+      }
+      const Goal goal = train_goal(s, tr);
+      if (goal.kind == 0) return;
+      std::vector<RouteStart> starts;
+      for (size_t k = 0; k < opts.size(); ++k)
+        starts.push_back({opts[k], seg_len(opts[k]) + joint_penalty(s, prev, opts[k], goal), int(k)});
+      const RouteResult r = route_search(s, starts, goal);
+      s.route_steps += r.steps;
+      if (r.found && !(opts[size_t(r.first)] == tr.ahead[i])) {
+        tr.ahead.resize(i);
+        tr.ahead.push_back(opts[size_t(r.first)]);
+        tr.dead_end = 0;
+        clamp_res(tr);
+      }
+      return;
+    }
+    d += seg_len(tr.ahead[i]);
+    prev = tr.ahead[i];
+  }
+}
 }  // namespace
 
 void train_reversed(Train& tr) {
@@ -207,6 +245,7 @@ int64_t signal_gate(State& s, Train& tr) {
   int64_t held = -1;
   if (!s.sigs.empty()) {  // no signal on the map: nothing to work out (1b's maps cost what they cost before)
     ensure_occupancy(s);
+    rechoose_at_junction(s, tr, at_head);
     // in a block bordered by a path signal a train moves only on its reserved way: without one, it reserves from
     // where it stands (after turning round, leaving a depot, or coming in past a block signal or a signal's back)
     const bool reserved0 = tr.res_n > 0 && tr.res_at == 0;

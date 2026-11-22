@@ -103,6 +103,11 @@ contract with the game is `core/include/wb/signals.h`.
   tiles; when reserving, a piece reserved or occupied by another train costs 10 tiles (so a free platform wins over a
   busy one). Penalties, not bans, except the one-way back.
 
+- **Where the way is chosen.** As in TTD, a train picks its branch at a junction when it comes to it, with the
+  signals as they are then: on a map with signals the look-ahead's earlier choice is checked again within half a
+  tile of the junction (every 4 ticks) and changed when the way is now better (a red exit pre-signal sends it to the
+  other platform). Inside a reservation the way is fixed. Maps without signals choose as in 1b.
+
 ## Why a train waits (the plain status)
 
 `train_wait`: at a path signal, the train whose reservation or body holds the first piece it could not get, and

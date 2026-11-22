@@ -396,6 +396,20 @@ Outcome plan_skip_order(const State& s, const SkipOrder& c, UndoEntry* e);
 Outcome plan_set_non_stop(const State& s, const SetOrderNonStop& c, UndoEntry* e);
 void apply_entry(State& s, UndoEntry& e);  // swap
 
+// ---- land adjusts (adjust.cpp, docs/rules/13-land-adjusts.md) ----
+// The building commands with the land shaped under them first (Settings::adjust_land). Each shapes the land, plans the
+// ordinary rule on the shaped land, and adds the land's moves, price and cleared trees to the plan.
+Outcome adjust_build_track(const State& s, const BuildTrack& c, UndoEntry* e);
+Outcome adjust_build_bridge(const State& s, const BuildBridge& c, UndoEntry* e);
+Outcome adjust_build_tunnel(const State& s, const BuildTunnel& c, UndoEntry* e);
+Outcome adjust_build_station(const State& s, const BuildStation& c, UndoEntry* e);
+Outcome adjust_build_depot(const State& s, const BuildDepot& c, UndoEntry* e);
+// The ordinary rules, for adjust.cpp (commands.cpp)
+std::vector<PieceAt> track_line(const State& s, TileXY start, Piece piece, TileXY end);
+Reason track_piece_check(const State& s, TileXY t, Piece p);  // Reason::NothingToBuild when it is already there
+Outcome plain_build_track(const State& s, const BuildTrack& c, UndoEntry* e);
+Outcome plain_build_bridge(const State& s, const BuildBridge& c, UndoEntry* e);
+Outcome plain_build_tunnel(const State& s, const BuildTunnel& c, UndoEntry* e);
 // ---- 1c signals (docs/rules/14-signals.md, 15-crashes.md) ----
 // signals.cpp
 Outcome plan_build_signal(const State& s, const BuildSignal& c, UndoEntry* e);

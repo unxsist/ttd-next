@@ -809,19 +809,29 @@ Outcome describe_entry(const UndoEntry& en, bool undoing) {
 
 }  // namespace
 
+// land adjusts (adjust.cpp) plans on top of these
+std::vector<PieceAt> track_line(const State& s, TileXY start, Piece piece, TileXY end) {
+  return drag_line(s, start, piece, end);
+}
+Reason track_piece_check(const State& s, TileXY t, Piece p) { return check_build_piece(s, t, p); }
+Outcome plain_build_track(const State& s, const BuildTrack& c, UndoEntry* e) { return plan_build_track(s, c, e); }
+Outcome plain_build_bridge(const State& s, const BuildBridge& c, UndoEntry* e) { return plan_build_bridge(s, c, e); }
+Outcome plain_build_tunnel(const State& s, const BuildTunnel& c, UndoEntry* e) { return plan_build_tunnel(s, c, e); }
+
 Outcome plan_command(const State& s, const Command& cmd, UndoEntry* e) {
+  const bool adjust = s.settings.adjust_land;  // land adjusts (docs/rules/13-land-adjusts.md)
   if (auto* c = std::get_if<Terraform>(&cmd)) return plan_terraform(s, *c, e);
-  if (auto* c = std::get_if<BuildTrack>(&cmd)) return plan_build_track(s, *c, e);
+  if (auto* c = std::get_if<BuildTrack>(&cmd)) return adjust ? adjust_build_track(s, *c, e) : plan_build_track(s, *c, e);
   if (auto* c = std::get_if<RemoveTrack>(&cmd)) return plan_remove_track(s, *c, e);
-  if (auto* c = std::get_if<BuildBridge>(&cmd)) return plan_build_bridge(s, *c, e);
+  if (auto* c = std::get_if<BuildBridge>(&cmd)) return adjust ? adjust_build_bridge(s, *c, e) : plan_build_bridge(s, *c, e);
   if (auto* c = std::get_if<RemoveBridge>(&cmd)) return plan_remove_bridge(s, *c, e);
-  if (auto* c = std::get_if<BuildTunnel>(&cmd)) return plan_build_tunnel(s, *c, e);
+  if (auto* c = std::get_if<BuildTunnel>(&cmd)) return adjust ? adjust_build_tunnel(s, *c, e) : plan_build_tunnel(s, *c, e);
   if (auto* c = std::get_if<RemoveTunnel>(&cmd)) return plan_remove_tunnel(s, *c, e);
   if (auto* c = std::get_if<PlaceTrain>(&cmd)) return plan_place_train(s, *c, e);
   if (auto* c = std::get_if<RemoveTrain>(&cmd)) return plan_remove_train(s, *c, e);
-  if (auto* c = std::get_if<BuildStation>(&cmd)) return plan_build_station(s, *c, e);
+  if (auto* c = std::get_if<BuildStation>(&cmd)) return adjust ? adjust_build_station(s, *c, e) : plan_build_station(s, *c, e);
   if (auto* c = std::get_if<RemoveStation>(&cmd)) return plan_remove_station(s, *c, e);
-  if (auto* c = std::get_if<BuildDepot>(&cmd)) return plan_build_depot(s, *c, e);
+  if (auto* c = std::get_if<BuildDepot>(&cmd)) return adjust ? adjust_build_depot(s, *c, e) : plan_build_depot(s, *c, e);
   if (auto* c = std::get_if<RemoveDepot>(&cmd)) return plan_remove_depot(s, *c, e);
   if (auto* c = std::get_if<RenameStation>(&cmd)) return plan_rename_station(s, *c, e);
   if (auto* c = std::get_if<BuyVehicle>(&cmd)) return plan_buy_vehicle(s, *c, e);

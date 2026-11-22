@@ -6,9 +6,9 @@ set crashes 0               # 1b's rules: two trains share this unsignalled line
 line
 station 37 20 40 20 WE      # A: station 1 (a terminus at the west end)
 expect ok
-track 41 20 WE 56 20
+station 57 20 60 20 WE      # B: station 2 (a terminus at the east end); before the track (land adjusts)
 expect ok
-station 57 20 60 20 WE      # B: station 2 (a terminus at the east end)
+track 41 20 WE 56 20
 expect ok
 depot 43 21 S               # depot 1, its exit on the line, joined both ways
 expect ok

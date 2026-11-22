@@ -114,6 +114,9 @@ The rules: `docs/rules/07-stations.md`, `08-depots-and-vehicles.md`, `09-orders-
 - `VehicleKind` { TankEngine, OpenWagon, Coach, TenderEngine, CoveredVan }, `is_engine(k)`, `edge_axis(e)`.
 - `Station` { id, name }, `Depot` { id, tile, exit }, `Order` { kind (Station, Depot), target, non_stop }.
 - `Settings::stop_only_where_ordered` (default on: new station orders are non-stop).
+- `Settings::adjust_land` (day of 2026-11-22, default on): the land shapes itself under track, stations, depots, bridge
+  heads and tunnel mouths (`13-land-adjusts.md`); the moves are in `Outcome::points_moved` and `Price::land`. A drag
+  built whole that leaves a foundation carries what held the land in `Outcome::reason` (`land_held_road` and the like).
 - `Price::station`, `Price::depot`, `Price::vehicles` (all in `total()`).
 - `Outcome` additions: `platforms_added` / `platforms_removed` (tile and its straight piece), `depots_added` /
   `depots_removed`, `stations_added` / `stations_removed` (a new station with its name, or one that is gone),

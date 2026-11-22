@@ -16,6 +16,9 @@ struct Settings {
   // 1b: new station orders are non-stop (trains do not stop at stations on the way); off: TTD's old default, they
   // stop at every station they pass.
   bool stop_only_where_ordered = true;
+  // land adjusts (docs/rules/13-land-adjusts.md): the land shapes itself under track, stations, depots, bridge heads
+  // and tunnel mouths. Off: TTD's foundations and refusals.
+  bool adjust_land = true;
 };
 
 // ---- commands ----
@@ -226,6 +229,12 @@ enum class Reason : uint8_t {
   RoadInWay,          // "A road is in the way."
   TownsNotClearable,  // "Towns cannot be cleared yet."
   CrossingShape,      // "Track can cross a road only straight across a straight road, on flat land."
+  // land adjusts (day of 2026-11-22, docs/rules/13-land-adjusts.md)
+  LandHeldWater,      // "The water's edge keeps the land from moving."
+  LandHeldRiver,      // "The river here keeps the land from moving."
+  LandHeldHouse,      // "A house here keeps the land from moving."
+  LandHeldRoad,       // "The road here keeps the land from moving."
+  TooSteepToShape,    // "The hill is too steep here: use a straight ramp, a tunnel, or shape the land first."
   // 1c: signals (docs/rules/14-signals.md)
   SignalNotHere,      // "A signal can only stand on plain track, not on a junction or crossing."
   SignalOnStructure,  // "A signal cannot stand on a station, depot, bridge end, tunnel mouth or level crossing."

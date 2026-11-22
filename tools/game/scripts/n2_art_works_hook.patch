@@ -1,0 +1,36 @@
+diff --git i/game/Source/Waybill/Private/WbScript.cpp w/game/Source/Waybill/Private/WbScript.cpp
+index a9c57024..a2dd8c15 100644
+--- i/game/Source/Waybill/Private/WbScript.cpp
++++ w/game/Source/Waybill/Private/WbScript.cpp
+@@ -13,6 +13,9 @@
+ #include "WbSignals.h"     // 1c
+ #include "Ui/WbHud.h"
+ 
++#include "WbRail.h"     // art-works review hook (not for merge)
++#include "Engine/StaticMeshActor.h"
++#include "Components/StaticMeshComponent.h"
+ #include "HAL/FileManager.h"
+ #include "ImageUtils.h"
+ #include "Misc/App.h"
+@@ -384,6 +387,21 @@ bool FWbScript::Run(const FString& Raw)
+ 	else if (C == TEXT("console")) { if (GEngine) { GEngine->Exec(Game->GetWorld(), *Raw.TrimStartAndEnd().Mid(8)); } }
+ 	else if (C == TEXT("fps") && Arg == TEXT("free")) { if (GEngine) { GEngine->bSmoothFrameRate = false; GEngine->Exec(Game->GetWorld(), TEXT("t.MaxFPS 0")); GEngine->Exec(Game->GetWorld(), TEXT("r.VSync 0")); } }
+ 	else if (C == TEXT("log")) { UE_LOG(LogWb, Display, TEXT("LogWb: script: %s"), *Raw.TrimStartAndEnd().Mid(4)); }
++	else if (C == TEXT("prop") && A.Num() >= 5)
++	{
++		// art-works review hook (NOT FOR MERGE): prop MESH TX TY MAPYAWDEG [rail|ZCM]: a mesh at map tiles (tx, ty) on the
++		// highest grid point round it, turned like the Blender frame (map yaw), lifted to the rail top or by ZCM
++		UStaticMesh* M = Game->Assets().Mesh(FName(*A[1]));
++		const double Tx = FCString::Atod(*A[2]), Ty = FCString::Atod(*A[3]);
++		int32 Lv = 0;
++		for (int32 Dx = 0; Dx <= 1; ++Dx) { for (int32 Dy = 0; Dy <= 1; ++Dy) { Lv = FMath::Max(Lv, int32(Game->Core().point(FMath::FloorToInt(Tx) + Dx, FMath::FloorToInt(Ty) + Dy))); } }
++		FVector PropAt = Wb::ToUE(Tx, Ty, Lv);
++		if (A.Num() > 6) { PropAt.Z += FCString::Atod(*A[6]); }
++		if (A.Num() > 5) { PropAt.Z += A[5] == TEXT("rail") ? AWbRail::RailTopUU() : A[5] == TEXT("form") ? AWbRail::RailTopUU() - 53.5 : FCString::Atod(*A[5]); }
++		AStaticMeshActor* Act = M ? Game->GetWorld()->SpawnActor<AStaticMeshActor>(PropAt, FRotator(0.0, Wb::YawFromMapDeg(FCString::Atod(*A[4])), 0.0)) : nullptr;
++		if (Act) { Act->SetMobility(EComponentMobility::Movable); Act->GetStaticMeshComponent()->SetStaticMesh(M); }
++		UE_LOG(LogWb, Display, TEXT("LogWb: prop %s at %.2f %.2f level %d: %s"), *A[1], Tx, Ty, Lv, Act ? TEXT("ok") : TEXT("no mesh"));
++	}
+ 	else if (C == TEXT("quit")) { Finish(); return false; }
+ 	else { UE_LOG(LogWb, Warning, TEXT("LogWb: script: unknown command '%s'"), *Raw); }
+ 	return true;

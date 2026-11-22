@@ -1,0 +1,122 @@
+# art-works (2a): the chain's models placed by the review hook `prop` beside track, at 12 and 40 tiles. The hook is NOT
+# merged: apply tools/game/scripts/n2_art_works_hook.patch to an own checkout (WbScript.cpp, uncommitted; ue-sync overlays it).
+world towns 0
+world rivers 0
+seed 1
+play
+preset 3
+speed 0
+cam 49 23 -30 40
+wait 30
+tool track
+xdrag tile:44.5,20.5 tile:66.5,20.5 20
+expect exec_ok
+xdrag tile:44.5,21.5 tile:44.5,29.5 20
+expect exec_ok
+tool track
+# clear the woods off the works' footprints the way the game would (track built and taken up again)
+xdrag tile:42.5,24.5 tile:43.5,24.5 20
+xdrag tile:42.5,25.5 tile:43.5,25.5 20
+xdrag tile:50.5,21.5 tile:52.5,21.5 20
+xdrag tile:50.5,22.5 tile:52.5,22.5 20
+remove on
+xdrag tile:42.5,24.5 tile:43.5,24.5 20
+xdrag tile:42.5,25.5 tile:43.5,25.5 20
+xdrag tile:50.5,21.5 tile:52.5,21.5 20
+xdrag tile:50.5,22.5 tile:52.5,22.5 20
+remove off
+tool station
+xdrag tile:56.5,20.5 tile:59.5,20.5 20
+expect exec_ok
+tool none
+cmd signal 62 20 0 0 0
+cmd signal 64 20 0 0 4
+xmouse 4 720
+waitsec 3
+perf before 5
+prop wk_camp 43 25 0
+prop wk_camp_logs_4 43 25 0
+prop wk_sawmill 51.5 22 0
+prop wk_sawmill_logs_3 51.5 22 0
+prop wk_sawmill_timber_4 51.5 22 0
+prop veh_wagon_log 44.5 23.0 90 rail
+prop veh_load_logs 44.5 23.0 90 rail
+prop veh_wheelset_small 44.5 22.8813 90 rail 46
+prop veh_wheelset_small 44.5 23.1187 90 rail 46
+prop veh_wagon_log 44.5 23.5 90 rail
+prop veh_load_logs 44.5 23.5 90 rail
+prop veh_wheelset_small 44.5 23.3813 90 rail 46
+prop veh_wheelset_small 44.5 23.6187 90 rail 46
+prop veh_wagon_log 44.5 24.0 90 rail
+prop veh_load_logs 44.5 24.0 90 rail
+prop veh_wheelset_small 44.5 23.8813 90 rail 46
+prop veh_wheelset_small 44.5 24.1187 90 rail 46
+prop veh_wagon_log 44.5 24.5 90 rail
+prop veh_wheelset_small 44.5 24.3813 90 rail 46
+prop veh_wheelset_small 44.5 24.6187 90 rail 46
+prop veh_wagon_log 47.5 20.5 0 rail
+prop veh_load_logs 47.5 20.5 0 rail
+prop veh_wheelset_small 47.3813 20.5 0 rail 46
+prop veh_wheelset_small 47.6187 20.5 0 rail 46
+prop veh_wagon_log 48.0 20.5 0 rail
+prop veh_load_logs 48.0 20.5 0 rail
+prop veh_wheelset_small 47.8813 20.5 0 rail 46
+prop veh_wheelset_small 48.1187 20.5 0 rail 46
+prop veh_wagon_empty 54.0 20.5 0 rail
+prop veh_load_timber 54.0 20.5 0 rail
+prop veh_wheelset_small 53.8813 20.5 0 rail 46
+prop veh_wheelset_small 54.1187 20.5 0 rail 46
+prop veh_wagon_empty 54.5 20.5 0 rail
+prop veh_load_timber 54.5 20.5 0 rail
+prop veh_wheelset_small 54.3813 20.5 0 rail 46
+prop veh_wheelset_small 54.6187 20.5 0 rail 46
+prop st_goods_logs_3_l 57.5 20.5 0 form
+prop st_goods_timber_3_r 57.5 20.5 0 form
+prop st_goods_logs_2_l 58.5 20.5 0 form
+prop st_goods_timber_2_r 58.5 20.5 0 form
+prop st_goods_logs_1_l 56.5 20.5 0 form
+prop st_goods_timber_1_r 56.5 20.5 0 form
+prop gd_logs 63.0 26 0
+prop gd_timber 63.15 26 0
+prop gd_coal 63.3 26 0
+prop gd_iron 63.45 26 0
+speed 1
+waitsec 4
+perf after 5
+cam 44 25 -30 12
+waitsec 3
+jshot n2_art_camp_12
+cam 43 25 150 12
+waitsec 2
+jshot n2_art_camp_12_turned
+cam 51.5 22 -30 12
+waitsec 2
+jshot n2_art_sawmill_12
+cam 51.5 22 -120 12
+waitsec 2
+jshot n2_art_sawmill_12_turned
+cam 48 23 -30 40
+waitsec 3
+jshot n2_art_works_40
+cam 45 23.7 -30 5
+waitsec 2
+jshot n2_art_logwagon_5
+cam 54.2 20.5 -30 5
+waitsec 2
+jshot n2_art_timberwagon_5
+cam 57.6 20.5 -30 6
+waitsec 2
+jshot n2_art_platform_goods_6
+cam 63.25 26 -30 3
+waitsec 2
+jshot n2_art_goods_models_3
+cam 62.5 20.3 -30 3
+waitsec 2
+jshot n2_art_lamp_back_3
+cam 51.5 22 -30 5
+waitsec 2
+jshot n2_art_sawmill_5
+cam 43 25 -30 5
+waitsec 2
+jshot n2_art_camp_5
+quit

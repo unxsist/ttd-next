@@ -184,9 +184,12 @@ wait 10
 jshot hb_stuck
 jshot ui_train_waiting
 close
-# crashes: two roaming trains on row 28 run into each other
-cmd train 40 28 0
-cmd train 58 28 0 rev
+# crashes: two roaming trains on row 28 run into each other; a third waits behind a block signal (its long wait
+# gives a hint card)
+cmd signal 45 28 0 1 0
+cmd train 49 28 0
+cmd train 60 28 0 rev
+cmd train 38 28 0
 speed 4
 until crash 1 60
 speed 1
@@ -199,4 +202,11 @@ hud off
 wait 4
 jshot hb_crash
 hud on
+speed 4
+waitsec 20
+speed 0
+expect hints_min 1
+cam 45 28.5 -30 16
+wait 10
+jshot ui_hint_card
 quit

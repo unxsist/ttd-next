@@ -317,14 +317,14 @@ void AWbTrains::Draw(float Alpha)
 	}
 	for (auto It = LastEngine.CreateIterator(); It; ++It) { if (!Seen.Contains(It.Key())) { It.RemoveCurrent(); } }
 	// hero-3: for captures, `wb.Set train.cam_follow <train id>` keeps the camera's focus on that engine (0: off), the
-	// engine train.cam_ahead_m behind the middle of the view, so the train fills it
+	// engine train.cam_ahead_m behind the middle of the view, so the train fills it, train.cam_tiles across
 	if (const int32 Follow = int32(FWbTune::Get().F(TEXT("train.cam_follow"), 0.0f)); Follow > 0 && Game->GetRig())
 	{
 		if (const FTransform* C = Chimneys.Find(uint32(Follow)))
 		{
 			const FVector P = C->GetLocation() - C->GetRotation().GetForwardVector() * (FWbTune::Get().F(TEXT("train.cam_ahead_m"), 12.0f) * 100.0f);
 			AWbCameraRig* R = Game->GetRig();
-			R->Place(FVector2D(P.X / Wb::TileUU, -P.Y / Wb::TileUU), R->GetView().Yaw, R->TilesAcross());
+			R->Place(FVector2D(P.X / Wb::TileUU, -P.Y / Wb::TileUU), R->GetView().Yaw, FWbTune::Get().F(TEXT("train.cam_tiles"), 12.0f));
 		}
 	}
 	Steam(Dt, Chimneys, Speeds);

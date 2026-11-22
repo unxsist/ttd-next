@@ -280,8 +280,9 @@ struct FWbLook
 	FWbCol Scrim = FWbCol::Hex(0x281E14, 0.28f);         // behind a screen over the game (Settings)
 	TArray<FWbShadowLayer> Shadow = { { 0.0f, 3.0f, 9.0f, FWbCol::Hex(0x3C2A14, 0.24f) }, { 0.0f, 1.0f, 2.0f, FWbCol::Hex(0x3C2A14, 0.12f) } };
 	TArray<FWbShadowLayer> ShadowLift = { { 0.0f, 5.0f, 14.0f, FWbCol::Hex(0x3C2A14, 0.24f) }, { 0.0f, 1.0f, 3.0f, FWbCol::Hex(0x3C2A14, 0.14f) } };
+	TArray<FWbShadowLayer> ShadowTight = { { 0.0f, 1.0f, 3.0f, FWbCol::Hex(0x3C2A14, 0.22f) }, { 0.0f, 0.5f, 1.0f, FWbCol::Hex(0x3C2A14, 0.12f) } };     // round buttons inside a card
 	TArray<FWbShadowLayer> PulseGlow = { { 0.0f, 0.0f, 12.0f, FWbCol::Hex(0x188C80, 0.55f) } };
-	float Radius = 6.0f, RadiusWell = 4.0f;
+	float Radius = 9.0f, RadiusWell = 5.0f;     // measured on the mock-up: ~9 mock px on its cards
 	float BarBtn = 56.0f, BarGap = 4.0f, BarPad = 6.0f, BarBottom = 16.0f, BarSpeed = 30.0f;
 	float TileW = 98.0f, TileH = 112.0f, TilePic = 76.0f, TrayGap = 6.0f;
 	float ChipH = 58.0f, ChipGap = 12.0f, Margin = 24.0f;

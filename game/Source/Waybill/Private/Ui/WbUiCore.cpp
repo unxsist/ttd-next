@@ -1318,7 +1318,7 @@ void WbApplyLook(const FWbUiTheme& Theme, FWbLook& L)
 	Col(TEXT("well-active"), L.WellActive); Col(TEXT("ink"), L.Ink); Col(TEXT("ink-2"), L.Ink2); Col(TEXT("ink-3"), L.Ink3);
 	Col(TEXT("accent"), L.Accent); Col(TEXT("accent-wash"), L.AccentWash); Col(TEXT("neg"), L.Neg); Col(TEXT("locked"), L.Locked);
 	Col(TEXT("divider"), L.Divider); Col(TEXT("trough"), L.Trough); Col(TEXT("scrim"), L.Scrim);
-	Sh(TEXT("shadow"), L.Shadow); Sh(TEXT("shadow-lift"), L.ShadowLift); Sh(TEXT("pulse"), L.PulseGlow);
+	Sh(TEXT("shadow"), L.Shadow); Sh(TEXT("shadow-lift"), L.ShadowLift); Sh(TEXT("shadow-tight"), L.ShadowTight); Sh(TEXT("pulse"), L.PulseGlow);
 	Px(TEXT("radius"), L.Radius); Px(TEXT("radius-well"), L.RadiusWell);
 	Px(TEXT("bar-btn"), L.BarBtn); Px(TEXT("bar-gap"), L.BarGap); Px(TEXT("bar-pad"), L.BarPad); Px(TEXT("bar-bottom"), L.BarBottom); Px(TEXT("bar-speed"), L.BarSpeed);
 	Px(TEXT("tile-w"), L.TileW); Px(TEXT("tile-h"), L.TileH); Px(TEXT("tile-pic"), L.TilePic); Px(TEXT("tray-gap"), L.TrayGap);
@@ -1506,8 +1506,11 @@ float FWbDraw::Chips(float X, float Y, float H, const TArray<FWbChipPart>& Parts
 void FWbDraw::RoundButton(const FWbRect& R, FName IconName, EWbLook S, const FWbCol* Ink)
 {
 	const float Rd = R.W * 0.5f;
-	Card(R, Rd, S == EWbLook::Hover);
-	if (S == EWbLook::Hover) { Fill(R.Inset(1.0f), L.WellHover.MulA(0.7f), Rd - 1.0f); }
+	// a short tight shadow (they sit inside a card; the card's own shadow made a grey halo round each)
+	for (const FWbShadowLayer& Layer : L.ShadowTight) { Shadow(R, Layer, Rd); }
+	Fill(R, S == EWbLook::Hover ? L.WellHover : L.CardSolid, Rd);
+	Stroke(R, L.Edge, Rd, 1.0f);
+	if (S == EWbLook::Hover) { Stroke(R, L.Edge.MulA(1.4f), Rd, 1.0f); }
 	else if (S == EWbLook::Pressed) { Fill(R.Inset(1.0f), L.WellPress, Rd - 1.0f); }
 	else if (S == EWbLook::Active) { Fill(R.Inset(1.0f), L.AccentWash, Rd - 1.0f); Stroke(R, L.Accent.MulA(0.7f), Rd, 1.5f, false); }
 	const float Is = FMath::RoundToFloat(R.W * 0.46f);

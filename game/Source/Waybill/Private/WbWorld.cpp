@@ -48,7 +48,7 @@ namespace
 
 	FColor Enc(const FLinearColor& C, float A) { return FColor(uint8(FMath::Clamp(C.R, 0.f, 1.f) * 255.f + 0.5f), uint8(FMath::Clamp(C.G, 0.f, 1.f) * 255.f + 0.5f), uint8(FMath::Clamp(C.B, 0.f, 1.f) * 255.f + 0.5f), uint8(FMath::Clamp(A, 0.f, 1.f) * 255.f + 0.5f)); }
 	// The land's own colours as its material reads them (WbLand.cpp): grass, and the sand and mud of a bank.
-	const FLinearColor Grass(0.118f, 0.205f, 0.052f), Mud(0.17f, 0.135f, 0.085f), Sand(0.30f, 0.26f, 0.17f);
+	const FLinearColor Grass(0.118f, 0.205f, 0.052f);
 
 	// Edges: 0 W, 1 E, 2 S, 3 N; their middles on the tile (u, v) and the tile across each.
 	const FVector2D EdgeMid[4] = { FVector2D(0.0, 0.5), FVector2D(1.0, 0.5), FVector2D(0.5, 0.0), FVector2D(0.5, 1.0) };
@@ -517,7 +517,7 @@ void AWbWorld::BuildChunk(int32 Cx, int32 Cy)
 	const double FlowFlat = Tune.F(TEXT("river.flow"), 0.06f), FlowRapid = Tune.F(TEXT("river.flow_rapid"), 0.28f);
 	const bool bArtRoad = RoadMat != nullptr;
 
-	FSec Road[2], Bank, Water, Foam;
+	FSec Road[2], Bank, Water, Foam, Earth;
 	TMap<FName, TArray<FTransform>> Inst;
 	const int32 X0 = Cx * Chunk, Y0 = Cy * Chunk, X1 = FMath::Min(X0 + Chunk, W), Y1 = FMath::Min(Y0 + Chunk, H);
 	for (int32 Y = Y0; Y < Y1; ++Y)
@@ -713,25 +713,44 @@ void AWbWorld::BuildChunk(int32 Cx, int32 Cy)
 						Pt[i][j].N = N;
 					}
 				}
-				const int32 BankBase = Bank.P.Num();
-				for (int32 j = 0; j <= G; ++j)
-				{
-					for (int32 i = 0; i <= G; ++i)
-					{
-						const FSv& P = Pt[i][j];
-						// grass on top, mud then sand towards the bed (the land material's colours)
-						// a grass lip, then the bare earth of the bank face down to the water, darker and wetter towards it
-						const double Wet = FMath::Clamp(P.Depth / FMath::Max(SurfaceUU, 1.0), 0.0, 1.5);
-						const FLinearColor Cl = Wet < 0.25 ? FMath::Lerp(Grass, Mud, float(Wet * 4.0)) : Wet < 1.0 ? Mud * float(1.0 - 0.25 * (Wet - 0.25)) : Sand;
-						Bank.Add(P.P, P.N, FVector2D(P.P.X / Ts, P.P.Y / Ts), FVector2D(0, 0), Enc(Cl, Wet < 0.2 ? 1.0f : 0.6f));
-					}
-				}
+				// The banks: grass down to a lip EarthFromUU below the land, then the bare earth face down to the water (its
+				// own section in the plain lit material: the land material shows no earth), cut along one clean line.
+				const double EarthFromUU = FWbTune::Get().F(TEXT("river.earth_from_m"), 0.12f) * 100.0;
 				for (int32 j = 0; j < G; ++j)
 				{
 					for (int32 i = 0; i < G; ++i)
 					{
-						const int32 A = BankBase + j * (G + 1) + i, B = A + 1, C = A + (G + 1), D = C + 1;
-						if (bSwNe) { Bank.Tri(A, B, D); Bank.Tri(A, D, C); } else { Bank.Tri(A, B, C); Bank.Tri(B, D, C); }
+						FSv Q[4] = { Pt[i][j], Pt[i + 1][j], Pt[i][j + 1], Pt[i + 1][j + 1] };
+						for (FSv& V : Q) { V.D = V.Depth; }      // cut by depth
+						TArray<FSv> Tris[2];
+						if (bSwNe) { Tris[0] = { Q[0], Q[1], Q[3] }; Tris[1] = { Q[0], Q[3], Q[2] }; }
+						else { Tris[0] = { Q[0], Q[1], Q[2] }; Tris[1] = { Q[1], Q[3], Q[2] }; }
+						for (const TArray<FSv>& Tr : Tris)
+						{
+							TArray<FSv> Top = Tr, Face = Tr;
+							ClipD(Top, EarthFromUU, 1.0);
+							ClipD(Face, EarthFromUU, -1.0);
+							if (Top.Num() >= 3)
+							{
+								const int32 Base = Bank.P.Num();
+								for (const FSv& V : Top) { Bank.Add(V.P, V.N, FVector2D(V.P.X / Ts, V.P.Y / Ts), FVector2D(0, 0), Enc(Grass, 1.0f)); }
+								for (int32 k = 1; k + 1 < Top.Num(); ++k) { Bank.Tri(Base, Base + k, Base + k + 1); }
+							}
+							if (Face.Num() >= 3)
+							{
+								const int32 Base = Earth.P.Num();
+								for (const FSv& V : Face)
+								{
+									// dry brown earth at the lip, darker and wetter towards the water; a little sand under it
+									const float Wet = float(FMath::Clamp((V.Depth - EarthFromUU) / FMath::Max(SurfaceUU - EarthFromUU, 1.0), 0.0, 1.0));
+									const uint32 Hn = Hash(int32(V.P.X / 50.0), int32(V.P.Y / 50.0), 3u);
+									const float Speck = 0.92f + 0.16f * float(Rand01(Hn));
+									const FLinearColor Cl = (V.Depth > SurfaceUU + 20.0 ? FLinearColor(0.24f, 0.20f, 0.14f) : FMath::Lerp(FLinearColor(0.20f, 0.145f, 0.085f), FLinearColor(0.10f, 0.075f, 0.05f), Wet)) * Speck;     // linear
+									Earth.Add(V.P, V.N, FVector2D(V.P.X / Ts, V.P.Y / Ts), FVector2D(0, 0), Cl.ToFColor(false));
+								}
+								for (int32 k = 1; k + 1 < Face.Num(); ++k) { Earth.Tri(Base, Base + k, Base + k + 1); }
+							}
+						}
 					}
 				}
 				// the water: a surface over the channel, SurfaceUU under the land (at the lake's level where it joins
@@ -809,7 +828,7 @@ void AWbWorld::BuildChunk(int32 Cx, int32 Cy)
 	}
 
 	TObjectPtr<UProceduralMeshComponent>& Comp = Chunks[Cy * ChunksX + Cx];
-	const bool bAny = Road[0].I.Num() || Road[1].I.Num() || Bank.I.Num() || Water.I.Num() || Foam.I.Num();
+	const bool bAny = Road[0].I.Num() || Road[1].I.Num() || Bank.I.Num() || Water.I.Num() || Foam.I.Num() || Earth.I.Num();
 	if (!Comp && bAny)
 	{
 		Comp = NewObject<UProceduralMeshComponent>(this);
@@ -834,6 +853,7 @@ void AWbWorld::BuildChunk(int32 Cx, int32 Cy)
 		Put(2, Bank, GroundMat.Get(), true);
 		Put(3, Water, WaterMat.Get(), false);
 		Put(4, Foam, FoamMat.Get(), false);
+		Put(5, Earth, PlainMat.Get(), true);
 	}
 	Fill(ChunkSets[Cy * ChunksX + Cx], Inst);
 }

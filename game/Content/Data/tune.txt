@@ -114,3 +114,4 @@ road.gravel_tint = 0.25 0.215 0.16
 road.setts_tint = 0.165 0.155 0.14
 road.flags_tint = 0.30 0.28 0.245
 road.kerb_tint = 0.40 0.385 0.35
+river.earth_from_m = 0.12

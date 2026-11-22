@@ -404,7 +404,9 @@ def build_foliage_master(st, wind_fn, mpc):
                                  ("FarSway", g.scalar("FarSway", 1.5)), ("FarNear", g.scalar("FarNear", 70000.0)), ("FarFar", g.scalar("FarFar", 220000.0))],
                    description="Wind")
     MEL.connect_material_property(wpo, "", MP.MP_WORLD_POSITION_OFFSET)
-    m.set_editor_property("max_world_position_offset_displacement", 320.0)      # flora-2: crowns sway up to ~1.5 m in gusts
+    # the wind's reach: it widens every cluster's bounds for culling and shadow pages, so it is kept tight (320 cm cost
+    # frame time in the thick woods; the offset is clamped to it)
+    m.set_editor_property("max_world_position_offset_displacement", 160.0)
     m.set_editor_property("used_with_nanite", True)
     m.set_editor_property("used_with_instanced_static_meshes", True)
     MEL.recompile_material(m)

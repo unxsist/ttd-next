@@ -313,6 +313,11 @@ bool FWbScript::Run(const FString& Raw)
 		if (Arg == TEXT("buy") && A.Num() > 3) { X.kind = wbg::CmdKind::BuyVehicle; X.target = uint32(FCString::Atoi(*A[3])); }
 		else if (Arg == TEXT("order") && A.Num() > 4) { X.kind = wbg::CmdKind::AddOrder; X.flag = A[3] == TEXT("depot"); X.target = uint32(FCString::Atoi(*A[4])); }
 		else if (Arg == TEXT("start")) { X.kind = wbg::CmdKind::StartStopTrain; X.flag = false; }
+		// 1c setups: cmd track X Y PIECE X1 Y1 | cmd station X Y X1 Y1 AXIS | cmd depot X Y EXIT (pieces 0 WE 1 SN 2 SW 3 SE
+		// 4 NW 5 NE; axis 0 W-E, 1 S-N; exit 0 W 1 E 2 S 3 N)
+		else if (Arg == TEXT("track") && A.Num() > 6) { X.kind = wbg::CmdKind::BuildTrack; X.x = FCString::Atoi(*A[2]); X.y = FCString::Atoi(*A[3]); X.piece = uint8(FCString::Atoi(*A[4])); X.x1 = FCString::Atoi(*A[5]); X.y1 = FCString::Atoi(*A[6]); X.id = 0; }
+		else if (Arg == TEXT("station") && A.Num() > 6) { X.kind = wbg::CmdKind::BuildStation; X.x = FCString::Atoi(*A[2]); X.y = FCString::Atoi(*A[3]); X.x1 = FCString::Atoi(*A[4]); X.y1 = FCString::Atoi(*A[5]); X.dir = uint8(FCString::Atoi(*A[6])); X.id = 0; }
+		else if (Arg == TEXT("depot") && A.Num() > 4) { X.kind = wbg::CmdKind::BuildDepot; X.x = FCString::Atoi(*A[2]); X.y = FCString::Atoi(*A[3]); X.dir = uint8(FCString::Atoi(*A[4])); X.id = 0; }
 		// 1c: cmd signal X Y PIECE DIR KIND (DIR 0 along, 1 against, 2 both) | cmd signals X Y X1 Y1 PIECE DIR KIND EVERY | cmd suggest X Y
 		else if (Arg == TEXT("signal") && A.Num() > 7) { X.kind = wbg::CmdKind::BuildSignal; X.x = X.x1 = FCString::Atoi(*A[2]); X.y = X.y1 = FCString::Atoi(*A[3]); X.piece = uint8(FCString::Atoi(*A[4])); X.dir = uint8(FCString::Atoi(*A[5])); X.sig_kind = uint8(FCString::Atoi(*A[6])); X.id = 0; }
 		else if (Arg == TEXT("signals") && A.Num() > 9) { X.kind = wbg::CmdKind::BuildSignals; X.x = FCString::Atoi(*A[2]); X.y = FCString::Atoi(*A[3]); X.x1 = FCString::Atoi(*A[4]); X.y1 = FCString::Atoi(*A[5]); X.piece = uint8(FCString::Atoi(*A[6])); X.dir = uint8(FCString::Atoi(*A[7])); X.sig_kind = uint8(FCString::Atoi(*A[8])); X.index = FCString::Atoi(*A[9]); X.id = 0; }
@@ -321,6 +326,12 @@ bool FWbScript::Run(const FString& Raw)
 		const wbg::Result R = Game->Exec(X);
 		Game->Tools().LastExec = R; Game->Tools().bLastExecOk = R.ok;
 		if (!R.ok) { UE_LOG(LogWb, Warning, TEXT("LogWb: script cmd refused: %s"), UTF8_TO_TCHAR(R.text.c_str())); }
+	}
+	else if (C == TEXT("until") && A.Num() == 4 && (Arg == TEXT("crash") || Arg == TEXT("wait") || Arg == TEXT("go")))
+	{
+		UntilWhat = Arg;
+		UntilTrain = uint32(FCString::Atoi(*A[2]));
+		UntilEnd = FPlatformTime::Seconds() + FCString::Atof(*A[3]);
 	}
 	else if (C == TEXT("until") && A.Num() > 4)
 	{
@@ -470,6 +481,10 @@ void FWbScript::Tick(float Dt)
 bool FWbScript::UntilMet() const
 {
 	static const TCHAR* Keys[] = { TEXT("train_no_orders"), TEXT("train_heading"), TEXT("train_standing"), TEXT("train_stopped"), TEXT("train_in_depot"), TEXT("train_no_way"), TEXT("train_heading_depot"), TEXT("train_no_way_depot") };
+	// 1c: until crash N SEC (crashes seen reach N), until wait TRAIN SEC (the train waits at a signal), until go TRAIN SEC
+	if (UntilWhat == TEXT("crash")) { return Game->GetSignals() && Game->GetSignals()->CrashesSeen() >= int32(UntilTrain); }
+	if (UntilWhat == TEXT("wait")) { return !Game->Core().wait_text(UntilTrain).empty(); }
+	if (UntilWhat == TEXT("go")) { return Game->Core().wait_text(UntilTrain).empty(); }
 	const wbg::TrainInfo T = Game->Core().train(UntilTrain);
 	if (!T.id) { return false; }
 	if (UntilWhat == TEXT("stops")) { return int32(T.stops) >= UntilN; }

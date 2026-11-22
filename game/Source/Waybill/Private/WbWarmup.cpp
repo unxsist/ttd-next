@@ -733,7 +733,7 @@ void AWbWarmup::TickTitle(float Dt, bool bCanFade)
 			ToStage(ETitle::Glide);
 			Pose = PoseFrom;
 		}
-		else if (bCanFade) { Pending = N; ToStage(ETitle::FadeOut); }
+		else if (bCanFade) { NextUp = N; ToStage(ETitle::FadeOut); }
 		else { Shot.Len += 4.0; ShotsMade--; }     // Settings is up: no fade under it; this shot goes on
 		break;
 	}
@@ -749,7 +749,7 @@ void AWbWarmup::TickTitle(float Dt, bool bCanFade)
 	}
 	case ETitle::FadeOut:
 		TitleFadeA = float(Smooth(StageT / FadeOutS));
-		if (StageT >= FadeOutS) { TitleFadeA = 1.0f; Start(Pending); Pose = TitlePose(Shot, 0.0); ToStage(ETitle::Hold); }
+		if (StageT >= FadeOutS) { TitleFadeA = 1.0f; Start(NextUp); Pose = TitlePose(Shot, 0.0); ToStage(ETitle::Hold); }
 		break;
 	case ETitle::Hold:
 		// behind the paper until the new view's frames are drawn and quick (nothing new appears in sight)

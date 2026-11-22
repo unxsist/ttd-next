@@ -152,7 +152,7 @@ private:
 	void SampleTrains(float Dt);
 	bool bTitle = false;
 	ETitle TitleStage = ETitle::Run;
-	FTitleShot Shot, Pending;
+	FTitleShot Shot, NextUp;
 	double StillT = 0.0;     // how long the followed train has stood
 	double ShotT = 0.0, StageT = 0.0, GlideLen = 4.0;
 	int32 StageFramesT = 0, ShotsMade = 0, PlaceCycle = 0;

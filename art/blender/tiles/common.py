@@ -36,7 +36,7 @@ PALETTE = {
     "tk_sleeper": ((0.33, 0.25, 0.185), 0.85, 0.0),
     "tk_chair": ((0.27, 0.26, 0.25), 0.65, 0.3),
     "tk_rail": ((0.40, 0.37, 0.34), 0.55, 0.5),
-    "tk_railhead": ((0.74, 0.73, 0.71), 0.2, 1.0),      # art-rail: polished steel on a crowned head (track.py RAIL)
+    "tk_railhead": ((0.81, 0.80, 0.78), 0.3, 0.55),     # art-rail: polished steel on a crowned head (track.py RAIL); all-metal read dark
     "tk_buffer_wood": ((0.47, 0.16, 0.12), 0.75, 0.0),
     "tk_buffer_iron": ((0.22, 0.21, 0.20), 0.6, 0.4),
     # bridge and tunnel

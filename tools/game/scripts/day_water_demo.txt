@@ -1,0 +1,47 @@
+# day water (2026-11-22): the demo railway (seed 36, as the player opens it) at day_final's cameras: the lake bridge at
+# 20 tiles and the whole map, frame rates with the new water parts on and switched off (live), Top preset, no cap.
+#   UE_SLOT_EXCLUSIVE=1 UE_GAME_DIR=C:/Games/Waybill-look2b tools/game/run.sh water-demo tools/game/scripts/day_water_demo.txt --res 3440x1440 --packaged -wbdemo
+title
+wait 30
+xmouse ui:menu_explore
+xclick
+wait 10
+fps free
+preset 3
+speed 1
+xmouse 4 720
+cam 60 65 -45 20
+waitsec 8
+jshot dwd_bridge20
+perf top_bridge20 6
+cam 64 64 -45 128
+waitsec 5
+jshot dwd_whole
+perf top_whole 6
+world cam rapid -50 16
+waitsec 4
+jshot dwd_rapid16
+world cam rapid -50 40
+waitsec 4
+jshot dwd_rapid40
+# the same with the new parts off (the before, on this build)
+console wb.Set water.mat.RapidWhite 0
+console wb.Set water.mat.LakeSand 0
+console wb.Set water.mat.RiverSand 0
+cam 60 65 -45 20
+waitsec 5
+jshot dwd_bridge20_off
+perf top_bridge20_off 6
+cam 64 64 -45 128
+waitsec 5
+perf top_whole_off 6
+console wb.Set water.mat.RapidWhite 1
+console wb.Set water.mat.LakeSand 0.11
+console wb.Set water.mat.RiverSand 35
+cam 60 65 -45 20
+waitsec 5
+perf top_bridge20_b 6
+cam 64 64 -45 128
+waitsec 5
+perf top_whole_b 6
+quit

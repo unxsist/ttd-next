@@ -4,7 +4,9 @@
 #include "WbTune.h"
 
 #include "EngineUtils.h"
+#include "HAL/IConsoleManager.h"
 #include "GameFramework/PlayerController.h"
+#include "Camera/PlayerCameraManager.h"
 
 #include "Components/DirectionalLightComponent.h"
 #include "Components/ExponentialHeightFogComponent.h"
@@ -146,6 +148,27 @@ void AWbSky::Apply()
 	const FLinearColor Lift = T.C(TEXT("post.shadow_tint"), FLinearColor(1.0f, 1.0f, 1.0f));
 	P.bOverride_ColorGainShadows = true; P.ColorGainShadows = FVector4(Lift.R, Lift.G, Lift.B, 1.0f);
 	P.bOverride_LumenSkylightLeaking = true; P.LumenSkylightLeaking = T.F(TEXT("sky.leak"), 0.0f);
+	// look-c: the finish of a graded picture (each only when its key is set): white balance, the film curve, saturation and
+	// gain per range, the bounce light's strength, the bloom's size
+	auto Opt = [&](const TCHAR* Key, auto&& Set) { if (T.Has(Key)) { Set(T.F(Key, 0.0f)); } };
+	auto OptC = [&](const TCHAR* Key, auto&& Set) { if (T.Has(Key)) { const FLinearColor C = T.C(Key, FLinearColor::White); Set(FVector4(C.R, C.G, C.B, 1.0f)); } };
+	Opt(TEXT("post.white_temp"), [&](float V) { P.bOverride_WhiteTemp = true; P.WhiteTemp = V; });
+	Opt(TEXT("post.white_tint"), [&](float V) { P.bOverride_WhiteTint = true; P.WhiteTint = V; });
+	Opt(TEXT("post.film_slope"), [&](float V) { P.bOverride_FilmSlope = true; P.FilmSlope = V; });
+	Opt(TEXT("post.film_toe"), [&](float V) { P.bOverride_FilmToe = true; P.FilmToe = V; });
+	Opt(TEXT("post.film_shoulder"), [&](float V) { P.bOverride_FilmShoulder = true; P.FilmShoulder = V; });
+	Opt(TEXT("post.film_black_clip"), [&](float V) { P.bOverride_FilmBlackClip = true; P.FilmBlackClip = V; });
+	Opt(TEXT("post.film_white_clip"), [&](float V) { P.bOverride_FilmWhiteClip = true; P.FilmWhiteClip = V; });
+	OptC(TEXT("post.sat_shadows"), [&](const FVector4& V) { P.bOverride_ColorSaturationShadows = true; P.ColorSaturationShadows = V; });
+	OptC(TEXT("post.sat_highlights"), [&](const FVector4& V) { P.bOverride_ColorSaturationHighlights = true; P.ColorSaturationHighlights = V; });
+	OptC(TEXT("post.gain_highlights"), [&](const FVector4& V) { P.bOverride_ColorGainHighlights = true; P.ColorGainHighlights = V; });
+	OptC(TEXT("post.gamma"), [&](const FVector4& V) { P.bOverride_ColorGamma = true; P.ColorGamma = V; });
+	OptC(TEXT("post.offset_shadows"), [&](const FVector4& V) { P.bOverride_ColorOffsetShadows = true; P.ColorOffsetShadows = FVector4(V.X, V.Y, V.Z, 0.0); });
+	OptC(TEXT("post.contrast_shadows"), [&](const FVector4& V) { P.bOverride_ColorContrastShadows = true; P.ColorContrastShadows = V; });
+	OptC(TEXT("post.contrast_highlights"), [&](const FVector4& V) { P.bOverride_ColorContrastHighlights = true; P.ColorContrastHighlights = V; });
+	Opt(TEXT("post.gi"), [&](float V) { P.bOverride_IndirectLightingIntensity = true; P.IndirectLightingIntensity = V; });
+	Opt(TEXT("post.bloom_size"), [&](float V) { P.bOverride_BloomSizeScale = true; P.BloomSizeScale = V; });
+	Opt(TEXT("post.sharpen"), [&](float V) { if (IConsoleVariable* C = IConsoleManager::Get().FindConsoleVariable(TEXT("r.Tonemapper.Sharpen"))) { C->Set(V, ECVF_SetByCode); } });
 	P.bOverride_DynamicGlobalIlluminationMethod = false;
 	// the haze: warm, with the sun's glow towards the sun (its density follows the zoom: Tick)
 	Fog->SetDirectionalInscatteringColor(T.C(TEXT("fog.sun_color"), FLinearColor(0.0f, 0.0f, 0.0f)));
@@ -163,6 +186,14 @@ void AWbSky::Tick(float Dt)
 	FWbTune& T = FWbTune::Get();
 	if (AppliedRevision == 0) { AppliedRevision = T.Revision; }
 	else if (T.Revision != AppliedRevision) { AppliedRevision = T.Revision; Apply(); }
+	// look-c: Unreal takes the fog's observer as at most 65536 cm above the fog's own height (FogRendering.cpp), which
+	// shortened every ray from a higher camera so far that the haze's start distance swallowed it whole: no haze at all
+	// beyond about 20 tiles across. The fog's height follows the camera instead (its density hardly changes with height).
+	if (APlayerController* PC = GetWorld()->GetFirstPlayerController(); PC && PC->PlayerCameraManager)
+	{
+		const double Want = PC->PlayerCameraManager->GetCameraLocation().Z - T.F(TEXT("fog.below_cam_cm"), 20000.0f);
+		if (FMath::Abs(Fog->GetComponentLocation().Z - Want) > 1000.0) { Fog->SetWorldLocation(FVector(0.0, 0.0, Want)); }
+	}
 	const double Dist = Rig->GetView().Dist;
 	ApplyTiltShift(Dt);
 	if (FMath::Abs(Dist - LastDist) < LastDist * 0.005 && T.Revision == LastRevision) { return; }

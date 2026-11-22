@@ -85,31 +85,30 @@ std::vector<TileXY> cluster_of(const Ctx& c, TileXY t0) {
         g.y = t.y;
         g.piece = p;
         g.rev = rev;
-        // walk out up to 2 tiles: another junction that close belongs to the same cluster
+        // walk out up to 2 tiles: another junction that close belongs to the same cluster, and so does a single
+        // plain tile between the two (no room for a signal both sides could use). The next tile may offer several
+        // ways on (it is a junction itself): every junction among them joins.
         Seg cur = g;
-        for (int k = 0; k < 3; ++k) {
+        std::vector<TileXY> between;
+        for (int k = 0; k < 2; ++k) {
           opts.clear();
           next_segs(s, cur, opts);
-          if (opts.size() != 1 || opts.front().worm) break;
-          cur = opts.front();
-          const TileXY n{cur.x, cur.y};
-          if (seen.count(s.ti(n))) break;
-          if (junction_tile(s, n)) {
-            if (c.near(n)) {
-              // the plain tiles between join too (no room for a signal that both sides could use)
-              Seg w = g;
-              for (int j = 0; j < k; ++j) {
-                opts.clear();
-                next_segs(s, w, opts);
-                w = opts.front();
-                if (seen.insert(s.ti({w.x, w.y})).second) out.push_back({w.x, w.y});
-              }
-              seen.insert(s.ti(n));
-              out.push_back(n);
-            }
-            break;
+          bool merged = false;
+          for (const Seg& o : opts) {
+            if (o.worm) continue;
+            const TileXY n{o.x, o.y};
+            if (!junction_tile(s, n) || !c.near(n) || seen.count(s.ti(n))) continue;
+            for (TileXY b : between)
+              if (seen.insert(s.ti(b)).second) out.push_back(b);
+            seen.insert(s.ti(n));
+            out.push_back(n);
+            merged = true;
           }
-          if (!plain_track(s, n) || k >= 1) break;  // only a single plain tile between two junctions joins
+          if (merged || opts.size() != 1 || opts.front().worm) break;
+          const TileXY n{opts.front().x, opts.front().y};
+          if (seen.count(s.ti(n)) || !plain_track(s, n) || junction_tile(s, n)) break;
+          between.push_back(n);
+          cur = opts.front();
         }
       }
     }
@@ -264,6 +263,12 @@ Suggestion station(const Ctx& c, uint32_t st) {
   int rows = 0;
   bool side[4] = {false, false, false, false};  // platform ends that lead on, by the edge they leave through
   std::vector<Seg> out_legs;  // the first seg past each open platform end, travelled outwards
+  struct LegEnd {
+    int row = 0;      // the platform row (y for platforms along X, x for platforms along Y)
+    Edge edge = Edge::E;
+    bool along_x = true;
+  };
+  std::vector<LegEnd> leg_end;  // per out leg
   for (uint32_t i : it->second) {
     const TileXY t = s.txy(i);
     const TileData& d = s.td(t);
@@ -283,10 +288,17 @@ Suggestion station(const Ctx& c, uint32_t st) {
       std::vector<Seg> opts;
       next_segs(s, g, opts);
       drop_signal_backs(s, opts);
+      // a depot right past the platform end is a safe place: no signal needed there, not an open end
+      opts.erase(std::remove_if(opts.begin(), opts.end(),
+                                [&](const Seg& o) { return o.worm || s.td({o.x, o.y}).structure == Structure::Depot; }),
+                 opts.end());
       if (opts.empty()) continue;
       ++open;
       side[uint8_t(e)] = true;
-      for (const Seg& o : opts) out_legs.push_back(o);
+      for (const Seg& o : opts) {
+        out_legs.push_back(o);
+        leg_end.push_back({p == Piece::WE ? t.y : t.x, e, p == Piece::WE});
+      }
     }
     if (ends == 0) continue;
     ++rows;
@@ -310,7 +322,7 @@ Suggestion station(const Ctx& c, uint32_t st) {
     // find the fan's first junction along this way out
     Seg cur = o;
     std::vector<Seg> opts;
-    for (int k = 0; k < kLegWalk; ++k) {
+    for (int k = 0; k < kLegWalk && !junction_found; ++k) {
       if (!cur.worm && junction_tile(s, {cur.x, cur.y})) {
         junction_found = true;
         reached_junction = cur;
@@ -318,6 +330,13 @@ Suggestion station(const Ctx& c, uint32_t st) {
       }
       opts.clear();
       next_segs(s, cur, opts);
+      // the next tile may be a junction offering several ways on
+      for (const Seg& nx : opts)
+        if (!nx.worm && junction_tile(s, {nx.x, nx.y})) {
+          junction_found = true;
+          reached_junction = nx;
+          break;
+        }
       if (opts.size() != 1) break;
       cur = opts.front();
     }
@@ -360,6 +379,50 @@ Suggestion station(const Ctx& c, uint32_t st) {
         return false;
       });
       ok = placed && ok;
+    }
+  }
+  // A through station of two platform tracks on a double line (no fan on either side: each platform track is one track
+  // of the line): one exit at each track's far end and one entry before its near end, in that track's direction of
+  // travel (from a one-way signal already on its line, else right-hand running, as on a double line).
+  if (through && fans.empty()) {
+    std::set<int> rows_seen;
+    for (const LegEnd& le : leg_end) rows_seen.insert(le.row);
+    if (rows_seen.size() == 2 && std::abs(*rows_seen.begin() - *rows_seen.rbegin()) == 1) {
+      const int low = *rows_seen.begin();
+      b.sg.signals.clear();
+      ok = true;
+      for (size_t i = 0; i < out_legs.size(); ++i) {
+        const LegEnd& le = leg_end[i];
+        // the direction: a one-way signal on this track's line, else keep to the right
+        int dir = 0;  // +1: towards E (along X) or N (along Y)
+        walk(s, out_legs[i], kReach, [&](const Seg& g) {
+          if (g.worm || dir) return dir != 0;
+          if (const SigData* d = sig_on(s, {g.x, g.y}, Piece(g.piece)))
+            if (d->dirs != 3 && is_straight(Piece(g.piece))) dir = d->dirs == 1 ? 1 : -1;
+          return dir != 0;
+        });
+        if (!dir) dir = le.along_x ? (le.row == low ? 1 : -1) : (le.row == low ? -1 : 1);
+        const Edge far = le.along_x ? (dir > 0 ? Edge::E : Edge::W) : (dir > 0 ? Edge::N : Edge::S);
+        if (le.edge == far) {
+          const Seg& o = out_legs[i];
+          if (!o.worm && can_hold_signal_state(s, {o.x, o.y}, Piece(o.piece)))
+            ok = b.add(o, true, SignalKind::Path, SuggestWhy::PlatformExit) && ok;
+        } else {
+          int capable = 0;
+          bool placed = false;
+          walk(s, out_legs[i], kLegWalk + 2, [&](const Seg& g) {
+            if (g.worm) return false;
+            if (station_of_tile(s, {g.x, g.y})) return true;
+            if (!can_hold_signal_state(s, {g.x, g.y}, Piece(g.piece))) return false;
+            if (++capable == 2) {
+              placed = b.add(g, false, SignalKind::Path, SuggestWhy::StationEntry);
+              return true;
+            }
+            return false;
+          });
+          ok = placed && ok;
+        }
+      }
     }
   }
   b.sg.known = ok && !b.sg.signals.empty();

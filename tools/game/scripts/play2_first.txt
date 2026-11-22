@@ -13,16 +13,16 @@ wait 90
 jshot p1_01_first_view
 # what the screen offers: hover the bar's buttons one by one
 xmouse ui:tool_track
-wait 8
+wait 30
 jshot p1_02_hover_track
 xmouse ui:tool_works
-wait 8
+wait 30
 jshot p1_03_hover_works
 xmouse ui:tool_signal
-wait 8
+wait 30
 jshot p1_04_hover_signal_locked
 xmouse ui:research_open
-wait 8
+wait 30
 jshot p1_05_hover_goal
 xmouse 1720 600
 wait 4
@@ -119,7 +119,7 @@ xclick
 wait 8
 jshot p1_20_buy_list
 xmouse ui:buy_0
-wait 8
+wait 30
 jshot p1_21_buy_hover_engine
 xclick
 wait 4
@@ -149,6 +149,7 @@ jshot p1_24_pick_station_a
 xclick
 wait 4
 xmouse plan:b0+1,0
+wait 6
 xclick
 wait 8
 expect orders 1 2
@@ -175,6 +176,13 @@ jshot p1_30_loading_half
 until load 1 60 160
 expect tick
 jshot p1_31_full
+xmouse ui:news_top
+wait 30
+jshot p1_31b_news_hover
+xclick
+wait 20
+jshot p1_31c_news_click
+xmouse 1720 600
 waitsec 2
 speed 1
 chain cam train:1 -35 12
@@ -194,7 +202,7 @@ speed 1
 wait 20
 jshot p1_34_timber
 xmouse ui:news_top
-wait 10
+wait 30
 jshot p1_35_news_hover
 speed 4
 waitsec 30

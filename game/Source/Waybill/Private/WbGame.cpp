@@ -689,8 +689,8 @@ bool UWbGame::OnKey(const FKey& Key, bool bDown, bool bCtrl, bool bShift, bool b
 	{
 		if (Screen == EWbScreen::Settings) { SetScreen(ScreenBack); }
 		else if (Screen == EWbScreen::Menu) { if (bInGame) { SetScreen(EWbScreen::None); } }
+		else if (ChainPtr && ChainPtr->IsResearchOpen()) { Action(TEXT("research_close")); }     // 2a ui-panels: the tree first (playtest: before a tool hidden under it, e.g. Add stop's pick)
 		else if (ToolsPtr->IsDragging() || ToolsPtr->GetTool() != EWbTool::None) { ToolsPtr->Cancel(); }
-		else if (ChainPtr && ChainPtr->IsResearchOpen()) { Action(TEXT("research_close")); }     // 2a ui-panels: the tree first
 		else if (Panel != EWbPanel::None) { ClosePanel(); }
 		else { SetScreen(EWbScreen::Menu); }
 		return true;

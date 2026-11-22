@@ -58,6 +58,8 @@ public:
 	/** The station whose name sign is under the pointer (last frame), 0 none. */
 	uint32 HoveredSign() const { return SignHover; }
 	/** A station's name sign's middle in device pixels (scripts: "xmouse sign:ID"). */
+	/** playtest: the station sign under a device-pixel point now (HoveredSign is last frame's). */
+	uint32 SignUnder(const FVector2f& DevicePx) const { const FVector2f P = DevicePx / Scale; for (int32 i = SignRects.Num() - 1; i >= 0; --i) { if (SignRects[i].R.Contains(P)) { return SignRects[i].Id; } } return 0; }
 	bool SignAt(uint32 Id, FVector2f& OutDevicePx) const { for (const FSign& S : SignRects) { if (S.Id == Id) { OutDevicePx = FVector2f(S.R.X + S.R.W * 0.5f, S.R.Y + S.R.H * 0.5f) * Scale; return true; } } return false; }
 	/** The price of a build rises from where it was built as small text and fades (as TTD shows a cost). World: Unreal units. */
 	/** The wheel over the interface: scrolls the train list when it is open. */

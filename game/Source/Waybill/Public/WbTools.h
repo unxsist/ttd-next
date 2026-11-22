@@ -8,7 +8,7 @@
 
 class UWbGame;
 
-enum class EWbTool : uint8 { None, Track, Bridge, Tunnel, Raise, Lower, Train, Station, Depot, Pick };
+enum class EWbTool : uint8 { None, Track, Bridge, Tunnel, Raise, Lower, Train, Station, Depot, Pick, Signal };
 
 class WAYBILL_API FWbTools
 {
@@ -20,7 +20,7 @@ public:
 	bool IsRemove() const { return bRemove; }
 	void SetRemove(bool bOn);
 	/** The group the tool belongs to (0 rail, 1 land, 2 train). */
-	static int32 GroupOf(EWbTool T) { return T == EWbTool::Raise || T == EWbTool::Lower ? 1 : T == EWbTool::Train ? 2 : T == EWbTool::Pick ? 3 : 0; }
+	static int32 GroupOf(EWbTool T) { return T == EWbTool::Signal ? 0 : T == EWbTool::Raise || T == EWbTool::Lower ? 1 : T == EWbTool::Train ? 2 : T == EWbTool::Pick ? 3 : 0; }
 	/** The station's direction (0 W-E, 1 S-N) and the depot's exit (0 W, 1 E, 2 S, 3 N); Turn (Z) steps the one in use. */
 	int32 StationAxis = 0;
 	int32 DepotExit = 1;
@@ -28,6 +28,14 @@ public:
 	void Turn();
 	/** Add stop: the station or depot under the pointer (0 none) while picking orders. */
 	uint32 PickStation = 0, PickDepot = 0;
+	/** 1c: the signal tool's kind (path first and default), the Suggest mode, the drag's spacing in tiles. */
+	wbg::SignalKind SignalKind = wbg::SignalKind::Path;
+	bool bSuggest = false;
+	int32 SignalEvery = 4;
+	/** The strip's controls of the signal tool (sig_kind_N, sig_suggest, sig_every). True when it was one. */
+	bool SignalAction(const FString& Id);
+	/** The helper's suggestion under the pointer (Suggest mode). */
+	wbg::Suggestion Suggestion;
 	static const TCHAR* Name(EWbTool T);
 	static EWbTool FromName(const FString& S);
 
@@ -67,6 +75,10 @@ private:
 	void ClearShown();
 	void UpdateHint();
 	uint8 NearestPiece(int32 X, int32 Y, double Fx, double Fy, bool bExisting) const;
+	bool SignalCommand(wbg::Cmd& C) const;
+	void ShowSignal(const wbg::Cmd& C);
+	uint8 DragPiece = 0xFF, DragDir = 0;     // the signal drag's first piece and direction
+	FIntPoint SuggestTile = FIntPoint(-1, -1);
 	static bool SameCmd(const wbg::Cmd& A, const wbg::Cmd& B);
 
 	UWbGame* Game = nullptr;

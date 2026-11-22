@@ -278,11 +278,24 @@ namespace wbg
 
 	std::vector<u32> Core::trains_on_tile(i32 x, i32 y) const { return impl->sim.trains_on_tile(T(x, y)); }
 
-	Result Core::test(const Cmd& cmd) const { return Copy(impl->sim.test(ToCommand(cmd))); }
+	namespace
+	{
+		/** 1c: a signal command while the core has no signals yet: refused plainly. */
+		bool NoSignals(const Cmd& c, Result& out)
+		{
+			if (u8(c.kind) < u8(CmdKind::BuildSignal) || Core::has_signals()) { return false; }
+			out = Result(); out.ok = false; out.text = "Signals are not in this build yet."; out.key = "no_signals";
+			return true;
+		}
+	}
+
+	Result Core::test(const Cmd& cmd) const { Result r; if (NoSignals(cmd, r)) { return r; } return Copy(impl->sim.test(ToCommand(cmd))); }
 	Result Core::preview(const Cmd& cmd)
 	{
 		if (!impl->ghost) { impl->ghost.reset(new Core()); }
 		impl->ghost->impl->sim = impl->sim;
+		Result r;
+		if (NoSignals(cmd, r)) { return r; }
 		return Copy(impl->ghost->impl->sim.exec(ToCommand(cmd)));
 	}
 	const Core& Core::preview_core() const
@@ -290,7 +303,7 @@ namespace wbg
 		if (!impl->ghost) { const_cast<Core*>(this)->impl->ghost.reset(new Core()); }
 		return *impl->ghost;
 	}
-	Result Core::exec(const Cmd& cmd) { return Copy(impl->sim.exec(ToCommand(cmd))); }
+	Result Core::exec(const Cmd& cmd) { Result r; if (NoSignals(cmd, r)) { return r; } return Copy(impl->sim.exec(ToCommand(cmd))); }
 	Result Core::undo() { return Copy(impl->sim.undo()); }
 	Result Core::redo() { return Copy(impl->sim.redo()); }
 	bool Core::can_undo() const { return impl->sim.can_undo(); }
@@ -414,6 +427,17 @@ namespace wbg
 		impl->sim.exec(wb::SetSettings{ s });
 	}
 	bool Core::stop_only_where_ordered() const { return impl->sim.settings().stop_only_where_ordered; }
+
+	// ---- 1c: signals (stand-ins until the core's contract is in) ----
+	bool Core::has_signals() { return false; }
+	std::vector<SignalView> Core::signals() const { return {}; }
+	std::vector<SignalView> Core::signals_on(i32, i32) const { return {}; }
+	bool Core::can_signal(i32, i32, u8) const { return false; }
+	std::vector<ReservedPiece> Core::reserved() const { return {}; }
+	Suggestion Core::suggest(i32, i32) const { return {}; }
+	std::vector<Hint> Core::hints() const { return {}; }
+	std::vector<Wreck> Core::wrecks() const { return {}; }
+	std::string Core::wait_text(u32) const { return {}; }
 
 	std::string Core::describe(i32 x, i32 y) const
 	{

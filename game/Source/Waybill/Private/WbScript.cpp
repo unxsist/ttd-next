@@ -10,6 +10,7 @@
 #include "WbTools.h"
 #include "WbTrains.h"
 #include "WbWorld.h"     // world-game: `world`, site:, expect world
+#include "WbSignals.h"     // 1c
 #include "Ui/WbHud.h"
 
 #include "HAL/FileManager.h"
@@ -124,6 +125,24 @@ void FWbScript::Expect(const TArray<FString>& A)
 		const FString Name = Game->StationName(uint32(I(2)));
 		Check(Name == Want, Line, Name);
 	}
+	// 1c
+	else if (W == TEXT("signals")) { const int32 N = int32(C.signals().size()); Check(N == I(2), Line, FString::FromInt(N)); }
+	else if (W == TEXT("signals_min")) { const int32 N = int32(C.signals().size()); Check(N >= I(2), Line, FString::FromInt(N)); }
+	else if (W == TEXT("signal_at"))
+	{
+		// expect signal_at X Y KIND: a signal of that kind (number) on the tile
+		bool bOk = false;
+		for (const wbg::SignalView& Sv : C.signals_on(I(2), I(3))) { if (int32(Sv.kind) == I(4)) { bOk = true; } }
+		Check(bOk, Line, FString::Printf(TEXT("%d signals on the tile"), int32(C.signals_on(I(2), I(3)).size())));
+	}
+	else if (W == TEXT("crashes")) { const int32 N = Game->GetSignals() ? Game->GetSignals()->CrashesSeen() : 0; Check(N == I(2), Line, FString::FromInt(N)); }
+	else if (W == TEXT("crashes_min")) { const int32 N = Game->GetSignals() ? Game->GetSignals()->CrashesSeen() : 0; Check(N >= I(2), Line, FString::FromInt(N)); }
+	else if (W == TEXT("wrecks")) { const int32 N = int32(C.wrecks().size()); Check(N == I(2), Line, FString::FromInt(N)); }
+	else if (W == TEXT("hints")) { const int32 N = int32(C.hints().size()); Check(N == I(2), Line, FString::FromInt(N)); }
+	else if (W == TEXT("hints_min")) { const int32 N = int32(C.hints().size()); Check(N >= I(2), Line, FString::FromInt(N)); }
+	else if (W == TEXT("cards_min")) { const int32 N = Game->Hud().Cards.Num(); Check(N >= I(2), Line, FString::FromInt(N)); }
+	else if (W == TEXT("suggest_known")) { Check(T.Suggestion.known && T.Suggestion.signals.size() > 0, Line, FString::Printf(TEXT("%s, %d signals: %s"), T.Suggestion.known ? TEXT("known") : TEXT("unknown"), int32(T.Suggestion.signals.size()), UTF8_TO_TCHAR(T.Suggestion.text.c_str()))); }
+	else if (W == TEXT("handbook")) { Check(Game->Hud().IsBookOpen() && Game->Hud().BookPageId() == (A.Num() > 2 ? A[2] : FString()), Line, Game->Hud().IsBookOpen() ? Game->Hud().BookPageId() : FString(TEXT("closed"))); }
 	else if (W == TEXT("stations")) { Check(int32(C.stations().size()) == I(2), Line, FString::FromInt(int32(C.stations().size()))); }
 	else if (W == TEXT("depots")) { Check(int32(C.depots().size()) == I(2), Line, FString::FromInt(int32(C.depots().size()))); }
 	else if (W == TEXT("orders")) { const int32 N = int32(C.orders(uint32(I(2))).size()); Check(N == I(3), Line, FString::FromInt(N)); }
@@ -294,6 +313,10 @@ bool FWbScript::Run(const FString& Raw)
 		if (Arg == TEXT("buy") && A.Num() > 3) { X.kind = wbg::CmdKind::BuyVehicle; X.target = uint32(FCString::Atoi(*A[3])); }
 		else if (Arg == TEXT("order") && A.Num() > 4) { X.kind = wbg::CmdKind::AddOrder; X.flag = A[3] == TEXT("depot"); X.target = uint32(FCString::Atoi(*A[4])); }
 		else if (Arg == TEXT("start")) { X.kind = wbg::CmdKind::StartStopTrain; X.flag = false; }
+		// 1c: cmd signal X Y PIECE DIR KIND (DIR 0 along, 1 against, 2 both) | cmd signals X Y X1 Y1 PIECE DIR KIND EVERY | cmd suggest X Y
+		else if (Arg == TEXT("signal") && A.Num() > 7) { X.kind = wbg::CmdKind::BuildSignal; X.x = X.x1 = FCString::Atoi(*A[2]); X.y = X.y1 = FCString::Atoi(*A[3]); X.piece = uint8(FCString::Atoi(*A[4])); X.dir = uint8(FCString::Atoi(*A[5])); X.sig_kind = uint8(FCString::Atoi(*A[6])); X.id = 0; }
+		else if (Arg == TEXT("signals") && A.Num() > 9) { X.kind = wbg::CmdKind::BuildSignals; X.x = FCString::Atoi(*A[2]); X.y = FCString::Atoi(*A[3]); X.x1 = FCString::Atoi(*A[4]); X.y1 = FCString::Atoi(*A[5]); X.piece = uint8(FCString::Atoi(*A[6])); X.dir = uint8(FCString::Atoi(*A[7])); X.sig_kind = uint8(FCString::Atoi(*A[8])); X.index = FCString::Atoi(*A[9]); X.id = 0; }
+		else if (Arg == TEXT("suggest") && A.Num() > 3) { X.kind = wbg::CmdKind::PlaceSuggested; X.x = FCString::Atoi(*A[2]); X.y = FCString::Atoi(*A[3]); X.id = 0; }
 		else { UE_LOG(LogWb, Warning, TEXT("LogWb: script: bad cmd '%s'"), *Raw); return true; }
 		const wbg::Result R = Game->Exec(X);
 		Game->Tools().LastExec = R; Game->Tools().bLastExecOk = R.ok;
@@ -311,6 +334,10 @@ bool FWbScript::Run(const FString& Raw)
 	else if (C == TEXT("tour")) { TourStart = FPlatformTime::Seconds(); TourUntil = TourStart + FCString::Atof(*Arg); }
 	else if (C == TEXT("preset")) { Game->Settings().Preset = FMath::Clamp(FCString::Atoi(*Arg), 0, 3); Game->ApplySettings(); Wait = 30; }
 	else if (C == TEXT("grid")) { Game->SetGrid(Arg != TEXT("off")); }
+	// 1c: the signal tool's kind and mode, the handbook
+	else if (C == TEXT("sigkind")) { Game->Tools().SignalAction(TEXT("sig_kind_") + Arg); }
+	else if (C == TEXT("suggest")) { if (Game->Tools().GetTool() != EWbTool::Signal) { Game->Tools().SetTool(EWbTool::Signal); } Game->Tools().bSuggest = Arg != TEXT("off"); Game->Tools().Invalidate(); }
+	else if (C == TEXT("handbook")) { if (Arg == TEXT("off")) { Game->Hud().CloseBook(); } else { Game->Hud().OpenBook(Arg == TEXT("contents") ? FString() : Arg); } Wait = 3; }
 	else if (C == TEXT("hud")) { Game->Hud().bHidden = Arg == TEXT("off"); }
 	else if (C == TEXT("console")) { if (GEngine) { GEngine->Exec(Game->GetWorld(), *Raw.TrimStartAndEnd().Mid(8)); } }
 	else if (C == TEXT("fps") && Arg == TEXT("free")) { if (GEngine) { GEngine->bSmoothFrameRate = false; GEngine->Exec(Game->GetWorld(), TEXT("t.MaxFPS 0")); GEngine->Exec(Game->GetWorld(), TEXT("r.VSync 0")); } }

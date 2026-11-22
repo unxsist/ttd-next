@@ -148,6 +148,7 @@ void FWbHud::Bar()
 		{
 			{ TEXT("newmap"), TEXT("new_map"), TEXT("New map"), false, true, { TEXT("New map"), TEXT("Ctrl+N"), TEXT("Make another map.") }, 60.0f },
 			{ TEXT("settings"), TEXT("settings"), TEXT("Settings"), Game->GetScreen() == EWbScreen::Settings, true, { TEXT("Settings"), TEXT("F10"), TEXT("Graphics, language, keys.") }, 60.0f },
+			{ TEXT("handbook"), TEXT("info"), TEXT("Handbook"), bBook, true, { TEXT("Handbook"), TEXT("F1"), TEXT("Short pages on building, trains and signals.") }, 60.0f },
 		},
 	};
 	float Total = 0.0f;
@@ -181,6 +182,7 @@ void FWbHud::Strip()
 			{ TEXT("tool_track"), TEXT("track"), TEXT("Track"), Tool == EWbTool::Track, { TEXT("Track"), TEXT("T"), TEXT("Drag to lay track. Where you press in the tile picks the first piece.") } },
 			{ TEXT("tool_station"), TEXT("station"), TEXT("Station"), Tool == EWbTool::Station, { TEXT("Station"), TEXT("P"), TEXT("Drag a rectangle of platforms. Z turns them.") } },
 			{ TEXT("tool_depot"), TEXT("depot"), TEXT("Depot"), Tool == EWbTool::Depot, { TEXT("Depot"), TEXT("O"), TEXT("Click a tile; the doors face the nearest track. Z turns it.") } },
+			{ TEXT("tool_signal"), TEXT("signals"), TEXT("Signals"), Tool == EWbTool::Signal, { TEXT("Signals"), TEXT("I"), TEXT("Click beside the track to place a signal; drag to place a row.") } },     // 1c
 			{ TEXT("tool_bridge"), TEXT("bridge"), TEXT("Bridge"), Tool == EWbTool::Bridge, { TEXT("Bridge"), TEXT("B"), TEXT("Drag from one end to the other, along a row.") } },
 			{ TEXT("tool_tunnel"), TEXT("tunnel"), TEXT("Tunnel"), Tool == EWbTool::Tunnel, { TEXT("Tunnel"), TEXT("N"), TEXT("Point at a slope; the tunnel goes into the hill.") } },
 			{ TEXT("tool_remove"), TEXT("remove"), TEXT("Remove"), bRem, { TEXT("Remove"), TEXT("X"), TEXT("The same tool removes instead of builds. Ctrl+drag removes track too.") } },
@@ -215,6 +217,40 @@ void FWbHud::Strip()
 	for (int32 i = 0; i < Bs.Num(); ++i)
 	{
 		Button(FName(Bs[i].Id), FWbRect(X, R.Y + 3.0f, Widths[i], Bh), FName(Bs[i].Icon), Bs[i].Label, Bs[i].bOn, true, Bs[i].Tip, false);
+		X += Widths[i] + 2.0f;
+	}
+	if (Tool == EWbTool::Signal) { SignalStrip(R.B() + 4.0f); }     // 1c
+}
+
+void FWbHud::SignalStrip(float Top)
+{
+	// 1c: the signal tool's kind picker (path signal first), the helper, the drag's spacing
+	FWbTools& T = Game->Tools();
+	struct FB { FString Id; FName Icon; FString Label; bool bOn; FTip Tip; };
+	const bool bSug = T.bSuggest;
+	const int32 K = int32(T.SignalKind);
+	const TArray<FB> Bs = {
+		{ TEXT("sig_kind_4"), FName(), TEXT("Path"), !bSug && K == 4, { TEXT("Path signal"), TEXT(""), TEXT("The one to use: lets a train through when its own way is free.") } },
+		{ TEXT("sig_kind_5"), TEXT("one_way"), TEXT("One-way path"), !bSug && K == 5, { TEXT("One-way path signal"), TEXT(""), TEXT("A path signal trains can never pass from behind. For double lines.") } },
+		{ TEXT("sig_kind_0"), FName(), TEXT("Block"), !bSug && K == 0, { TEXT("Block signal"), TEXT(""), TEXT("Red while a train is in the block behind it.") } },
+		{ TEXT("sig_kind_1"), FName(), TEXT("Entry"), !bSug && K == 1, { TEXT("Entry pre-signal"), TEXT(""), TEXT("Green only when an exit signal behind it is green.") } },
+		{ TEXT("sig_kind_2"), FName(), TEXT("Exit"), !bSug && K == 2, { TEXT("Exit pre-signal"), TEXT(""), TEXT("At a platform's end: tells the entry signal whether this way out is free.") } },
+		{ TEXT("sig_kind_3"), FName(), TEXT("Combo"), !bSug && K == 3, { TEXT("Combo pre-signal"), TEXT(""), TEXT("An entry and an exit signal in one.") } },
+		{ TEXT("sig_suggest"), TEXT("hint"), TEXT("Suggest"), bSug, { TEXT("Suggest signals"), TEXT("U"), TEXT("Point at a junction: the helper shows what to place and why. Click places them.") } },
+		{ TEXT("sig_every"), FName(), FString::Printf(TEXT("Every %d tiles"), T.SignalEvery), false, { TEXT("Spacing"), TEXT(""), TEXT("A drag places a signal every so many tiles. Click to change.") } },
+		{ TEXT("handbook_signals"), TEXT("info"), TEXT("Which signal?"), false, { TEXT("Which signal do I use?"), TEXT("F1"), TEXT("The handbook's page on signals.") } },
+	};
+	const float Bh = 26.0f;
+	TArray<float> Widths;
+	float Total = 8.0f + 14.0f;
+	for (const FB& B : Bs) { const float Wd = 8.0f + (B.Icon.IsNone() ? 0.0f : 20.0f) + D.TextW(WbT(B.Label), F(600, 11.5f)) + 10.0f; Widths.Add(Wd); Total += Wd + 2.0f; }
+	const FWbRect R((W - Total) * 0.5f, Top, Total, Bh + 6.0f);
+	Panel(R, 5.0f);
+	float X = R.X + 4.0f;
+	for (int32 i = 0; i < Bs.Num(); ++i)
+	{
+		if (i == 6 || i == 7) { D.Fill(FWbRect(X + 4.0f, R.Y + 7.0f, 1.0f, R.H - 14.0f), LineC); X += 9.0f; }
+		Button(FName(*Bs[i].Id), FWbRect(X, R.Y + 3.0f, Widths[i], Bh), Bs[i].Icon, Bs[i].Label, Bs[i].bOn, true, Bs[i].Tip, false);
 		X += Widths[i] + 2.0f;
 	}
 }
@@ -341,7 +377,7 @@ void FWbHud::Settings()
 	D.Fill(FWbRect(0, 0, W, H), FWbCol(0.08f, 0.09f, 0.10f, 0.22f));
 	Panes.Add(FWbRect(0, 0, W, H));
 	FWbSettings& S = Game->Settings();
-	const float Pw = 640.0f, Ph = 540.0f;
+	const float Pw = 640.0f, Ph = 560.0f;
 	const FWbRect R((W - Pw) * 0.5f, FMath::Max(56.0f, (H - Ph) * 0.5f), Pw, Ph);
 	D.Shadow(R, FWbShadowLayer{ 0.0f, 8.0f, 30.0f, FWbCol(0, 0, 0, 0.28f) }, 6.0f);
 	D.Fill(R, PaneSolid, 6.0f);
@@ -384,7 +420,7 @@ void FWbHud::Settings()
 	const TPair<const TCHAR*, const TCHAR*> Keys[] = {
 		{ TEXT("Track"), TEXT("T") }, { TEXT("Station"), TEXT("P") }, { TEXT("Depot"), TEXT("O") }, { TEXT("Turn station or depot"), TEXT("Z") },
 		{ TEXT("Bridge"), TEXT("B") }, { TEXT("Tunnel"), TEXT("N") }, { TEXT("Remove"), TEXT("X") }, { TEXT("Raise land"), TEXT("R") },
-		{ TEXT("Lower land"), TEXT("F") }, { TEXT("Trains"), TEXT("L") }, { TEXT("Add stop (train panel)"), TEXT("Ins") }, { TEXT("Start or stop the train"), TEXT("Enter") },
+		{ TEXT("Lower land"), TEXT("F") }, { TEXT("Signals"), TEXT("I") }, { TEXT("Suggest signals"), TEXT("U") }, { TEXT("Handbook"), TEXT("F1") }, { TEXT("Trains"), TEXT("L") }, { TEXT("Add stop (train panel)"), TEXT("Ins") }, { TEXT("Start or stop the train"), TEXT("Enter") },
 		{ TEXT("Delete the picked order"), TEXT("Del") }, { TEXT("Put the tool away, close the panel"), TEXT("Esc") },
 		{ TEXT("Undo"), TEXT("Ctrl+Z") }, { TEXT("Redo"), TEXT("Ctrl+Y") }, { TEXT("Pause"), TEXT("Space") }, { TEXT("Fast"), TEXT("Tab") },
 		{ TEXT("Move the map"), TEXT("WASD, arrows, right-drag") }, { TEXT("Zoom"), TEXT("Wheel") }, { TEXT("Turn"), TEXT("Q, E, middle-drag") }, { TEXT("Grid"), TEXT("G") },
@@ -425,10 +461,10 @@ void FWbHud::Paint(FSlateWindowElementList& Out, int32& Layer, const FVector2f& 
 	if (!bHidden && !bClean && !bLoading)
 	{
 		const EWbScreen Scr = Game->GetScreen();
-		if (Scr == EWbScreen::None) { TownLabels(); Signs(); TrainMark(); FloatTexts(Dt); Pointer(); }     // TownLabels: world-game
+		if (Scr == EWbScreen::None) { TownLabels(); Signs(); TrainMark(); CardMarkers(); SignalTags(); FloatTexts(Dt); Pointer(); }     // CardMarkers: 1c     // TownLabels: world-game
 		else { SignRects.Reset(); SignHover = 0; }
 		if (Scr != EWbScreen::Menu || Game->InGame()) { Bar(); }     // first-view: the title screen has no bar
-		if (Scr == EWbScreen::None) { Strip(); Dock(); HintLine(); }
+		if (Scr == EWbScreen::None) { Strip(); Dock(); BookTop = 0.0f; Handbook(); CardsDraw(); HintLine(); }     // Handbook, CardsDraw: 1c
 		if (Scr == EWbScreen::Menu) { Title(); }     // first-view: Ui/WbTitle.cpp
 		if (Scr == EWbScreen::Settings) { Settings(); }
 		if (!bHoverTip) { HoverId = NAME_None; }

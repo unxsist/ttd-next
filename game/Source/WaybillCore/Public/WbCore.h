@@ -157,6 +157,34 @@ namespace wbg
 	/** size: 0 hamlet, 1 village, 2 small town. The label hangs at label_x/y/z (tiles, levels). */
 	struct Town { u32 id = 0; std::string name; i32 cx = 0, cy = 0; u8 size = 0; i32 houses = 0; i32 lo_x = 0, lo_y = 0, hi_x = 0, hi_y = 0; float label_x = 0, label_y = 0, label_z = 0; };
 
+	// ---- 1c: signals (the notes of step 1c-signals, docs/rules/14-signals.md) ----
+	/** The kinds, as TTD's: block, the three pre-signals, the path signal and the one-way path signal. */
+	enum class SignalKind : u8 { Block = 0, Entry = 1, Exit = 2, Combo = 3, Path = 4, PathOneWay = 5, Count = 6 };
+	/** A piece's two directions of travel: 0 along the piece (from its first edge to its second, as Piece names them:
+	 *  WE runs W to E, SN S to N, SW S to W, SE S to E, NW W to N, NE E to N), 1 against it. */
+	struct SignalView
+	{
+		i32 x = 0, y = 0; u8 piece = 0; SignalKind kind = SignalKind::Block;
+		bool dir[2] = { false, false };     // the directions it governs (both: a two-way block-type signal)
+		bool green[2] = { false, false };   // the aspect per direction
+	};
+	/** A piece some train holds (a path reserved through a path signal, or the block a train is in). */
+	struct ReservedPiece { i32 x = 0, y = 0; u8 piece = 0; u32 train = 0; };
+	/** One signal the junction helper would place, and why (one short English sentence). */
+	struct SuggestedSignal { i32 x = 0, y = 0; u8 piece = 0; SignalKind kind = SignalKind::Path; u8 dir = 0; bool both = false; std::string reason; bool exists = false; };
+	struct Suggestion
+	{
+		bool known = false;                 // the helper knows this layout
+		std::string text;                   // a line for the whole ("This layout is unusual: ...", "A plain junction")
+		std::vector<SuggestedSignal> signals;
+		std::vector<TileRef> area;          // the tiles the suggestion is about (outlined while pointing)
+	};
+	/** A hint when trains block each other (docs/steps/1c section 2): a plain sentence, the place, the trains, and a fix
+	 *  when the helper knows one. kind: 0 deadlock, 1 a long wait at a signal, 2 no route. */
+	struct Hint { u32 id = 0; u8 kind = 0; std::string text; i32 x = 0, y = 0; std::vector<u32> trains; bool has_fix = false; i32 fix_x = 0, fix_y = 0; };
+	/** A crash and its wreck: where, which trains, its vehicles posed as they lie (the wreck is cleared when age reaches life). */
+	struct Wreck { u32 id = 0; i32 x = 0, y = 0; std::vector<u32> trains; std::vector<Vehicle> vehicles; u32 age = 0, life = 0; };
+
 	/** What a command would do or did (wb::Outcome, copied). */
 	struct TileRef { i32 x = 0, y = 0; };
 	struct PieceRef { i32 x = 0, y = 0; u8 piece = 0; i32 reason = 0; };
@@ -194,6 +222,8 @@ namespace wbg
 		std::vector<TileRef> fields_cleared;    // fields: field tiles a build or a land change clears
 		std::vector<TileRef> crossings_added;   // road tiles a track drag turns into level crossings
 		std::vector<TileRef> crossings_removed; // crossings whose track goes (the road stays)
+		// 1c
+		std::vector<SignalView> signals_added, signals_removed, signals_changed;
 	};
 
 	enum class CmdKind : u8
@@ -201,7 +231,9 @@ namespace wbg
 		Raise, Lower, BuildTrack, RemoveTrack, BuildBridge, RemoveBridge, BuildTunnel, RemoveTunnel, PlaceTrain, RemoveTrain,
 		// 1b
 		BuildStation, RemoveStation, BuildDepot, RemoveDepot, RenameStation, BuyVehicle, SellVehicle, CloneTrain, StartStopTrain,
-		TurnRound, SendToDepot, AddOrder, RemoveOrder, SkipOrder, SetOrderNonStop
+		TurnRound, SendToDepot, AddOrder, RemoveOrder, SkipOrder, SetOrderNonStop,
+		// 1c
+		BuildSignal, BuildSignals, RemoveSignal, RemoveSignals, PlaceSuggested
 	};
 	struct Cmd
 	{
@@ -218,6 +250,12 @@ namespace wbg
 		i32 index = -1;                 // an order line (-1: the end / the next)
 		bool flag = false;              // stop (StartStop), last only (Sell), non-stop (SetOrderNonStop), depot order (AddOrder)
 		std::string text;               // a station's new name
+		// 1c: signals. BuildSignal: x, y, piece, sig_kind, dir (0 along the piece, 1 against, 2 both); on a signal that
+		// is there already it steps its facing (cycle) or its kind (flag set: Ctrl+click). BuildSignals: the drag from
+		// (x, y) to (x1, y1) along the line that starts with piece, every index tiles. RemoveSignal(s) as the builds.
+		// PlaceSuggested: the helper's suggestion at (x, y).
+		u8 sig_kind = 0;
+		bool cycle = false;
 	};
 
 	/** Changes since a revision: the tiles to draw again. */
@@ -316,6 +354,23 @@ namespace wbg
 		 *  state, the hash or the rules), until the core's map maker lays out its own. Off by default. */
 		void debug_fake_world(bool on);
 		std::vector<Town> towns() const;
+
+		// ---- 1c: signals ----
+		std::vector<SignalView> signals() const;
+		/** The signals on one tile. */
+		std::vector<SignalView> signals_on(i32 x, i32 y) const;
+		/** True when a tile's piece can carry a signal (one piece, or two that do not touch; not a junction, station,
+		 *  depot, bridge head, tunnel mouth or crossing). */
+		bool can_signal(i32 x, i32 y, u8 piece) const;
+		std::vector<ReservedPiece> reserved() const;
+		/** The helper's suggestion for the junction, station approach or loop at a tile. */
+		Suggestion suggest(i32 x, i32 y) const;
+		std::vector<Hint> hints() const;
+		std::vector<Wreck> wrecks() const;
+		/** Why a train stands, in English ("Waiting for Train 4 to clear the junction"); empty when it is not waiting. */
+		std::string wait_text(u32 train) const;
+		/** True when the core has signals (the contract is in); false keeps the game's 1c parts quiet. */
+		static bool has_signals();
 
 		/** A line describing a tile for F8's debug.json (heights, pieces, what is above, trains on it): JSON object text. */
 		std::string describe(i32 x, i32 y) const;

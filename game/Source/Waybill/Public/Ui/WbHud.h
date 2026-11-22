@@ -79,6 +79,7 @@ private:
 	bool Button(FName Id, const FWbRect& R, FName Icon, const FString& Label, bool bOn, bool bEnabled, const FTip& Tip, bool bLabelBelow);
 	void Bar();
 	void Strip();
+	void SignalStrip(float Top);     // 1c
 	void Pointer();
 	void HintLine();
 	void Title();      // first-view: the title screen and the loading screen (Ui/WbTitle.cpp)
@@ -137,6 +138,7 @@ private:
 	void Handbook();
 	void CardsDraw();
 	void CardMarkers();
+	void SignalTags();      // the helper's reasons at its ghost signals, the suggestion's area
 	void LoadBook();
 	/** A paragraph translated whole, then wrapped to Wd; returns the y under it. */
 	float Para(float X, float Y, float Wd, const FString& English, const FWbFont& Ft, const FWbCol& C, float LineH);

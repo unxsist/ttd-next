@@ -4,6 +4,7 @@
 #include "WbGame.h"
 #include "WbLand.h"
 #include "WbRail.h"
+#include "WbSignals.h"
 #include "Ui/WbHud.h"
 #include "Ui/WbUiLang.h"
 
@@ -35,13 +36,14 @@ const TCHAR* FWbTools::Name(EWbTool T)
 	case EWbTool::Station: return TEXT("station");
 	case EWbTool::Depot: return TEXT("depot");
 	case EWbTool::Pick: return TEXT("pick");
+	case EWbTool::Signal: return TEXT("signal");
 	default: return TEXT("none");
 	}
 }
 
 EWbTool FWbTools::FromName(const FString& S)
 {
-	for (EWbTool T : { EWbTool::Track, EWbTool::Bridge, EWbTool::Tunnel, EWbTool::Raise, EWbTool::Lower, EWbTool::Train, EWbTool::Station, EWbTool::Depot, EWbTool::Pick })
+	for (EWbTool T : { EWbTool::Track, EWbTool::Bridge, EWbTool::Tunnel, EWbTool::Raise, EWbTool::Lower, EWbTool::Train, EWbTool::Station, EWbTool::Depot, EWbTool::Pick, EWbTool::Signal })
 	{
 		if (S == Name(T)) { return T; }
 	}
@@ -227,6 +229,8 @@ bool FWbTools::CommandNow(wbg::Cmd& C, TArray<wbg::PieceRef>& ExtraRed) const
 		C.dir = uint8(Exit);
 		return true;
 	}
+	case EWbTool::Signal:
+		return SignalCommand(C);
 	case EWbTool::Train:
 	{
 		if (bRemove)
@@ -249,8 +253,125 @@ bool FWbTools::CommandNow(wbg::Cmd& C, TArray<wbg::PieceRef>& ExtraRed) const
 	}
 }
 
+// ------------------------------------------------------------------------------------------------ 1c: the signal tool
+
+bool FWbTools::SignalCommand(wbg::Cmd& C) const
+{
+	const wbg::Core& Core = Game->Core();
+	const int32 Tx = HoverTile.X, Ty = HoverTile.Y;
+	if (bSuggest && !bRemove)
+	{
+		// the helper: the junction, station approach or loop under the pointer, placed as one undo step
+		C.kind = wbg::CmdKind::PlaceSuggested; C.x = Tx; C.y = Ty;
+		return Core.tile(Tx, Ty).pieces != 0 || Core.tile(Tx, Ty).station != 0;
+	}
+	const bool bRem = bRemove || (bDragging && bCtrlDrag && (DragStart.X != Tx || DragStart.Y != Ty));
+	if (bDragging && (DragStart.X != Tx || DragStart.Y != Ty))
+	{
+		if (DragPiece == 0xFF) { return false; }
+		C.kind = bRem ? wbg::CmdKind::RemoveSignals : wbg::CmdKind::BuildSignals;
+		C.x = DragStart.X; C.y = DragStart.Y; C.x1 = Tx; C.y1 = Ty; C.piece = DragPiece; C.dir = DragDir;
+		C.sig_kind = uint8(SignalKind); C.index = SignalEvery;
+		return true;
+	}
+	uint8 Piece = 0xFF, Dir = 0;
+	const FIntPoint At = bDragging ? DragStart : HoverTile;
+	if (bDragging) { Piece = DragPiece; Dir = DragDir; }
+	else if (!AWbSignals::PieceAndDir(Core, At.X, At.Y, HoverFrac.X, HoverFrac.Y, Piece, Dir)) { return false; }
+	if (Piece == 0xFF) { return false; }
+	bool bThere = false;
+	for (const wbg::SignalView& S : Core.signals_on(At.X, At.Y)) { if (S.piece == Piece) { bThere = true; } }
+	if (bRem)
+	{
+		if (!bThere) { return false; }
+		C.kind = wbg::CmdKind::RemoveSignal; C.x = At.X; C.y = At.Y; C.piece = Piece;
+		return true;
+	}
+	C.kind = wbg::CmdKind::BuildSignal; C.x = C.x1 = At.X; C.y = C.y1 = At.Y; C.piece = Piece; C.dir = Dir;
+	C.sig_kind = uint8(SignalKind);
+	// on a signal: a click steps its facing, Ctrl+click its kind (as TTD)
+	C.cycle = bThere;
+	C.flag = bThere && (bDragging ? bCtrlDrag : Game->bCtrlHeld);
+	return true;
+}
+
+void FWbTools::ShowSignal(const wbg::Cmd& C)
+{
+	AWbSignals* Sg = Game->GetSignals();
+	if (!Sg) { return; }
+	wbg::Core& Core = Game->Core();
+	if (C.kind == wbg::CmdKind::PlaceSuggested)
+	{
+		// the ghost of what the helper would place, each signal with its reason
+		Suggestion = Core.suggest(C.x, C.y);
+		TArray<wbg::SignalView> Add;
+		Sg->ClearGhost();
+		for (const wbg::SuggestedSignal& S : Suggestion.signals)
+		{
+			if (S.exists) { continue; }
+			wbg::SignalView V; V.x = S.x; V.y = S.y; V.piece = S.piece; V.kind = S.kind;
+			V.dir[S.dir & 1] = true; if (S.both) { V.dir[0] = V.dir[1] = true; }
+			Add.Add(V);
+		}
+		Sg->ShowGhost(Add, {}, Suggestion.known);
+		for (const wbg::SuggestedSignal& S : Suggestion.signals)
+		{
+			FTransform P;
+			if (!S.exists && AWbSignals::PostXf(Core, S.x, S.y, S.piece, S.dir & 1, P)) { Sg->Reasons.Add({ P.TransformPosition(FVector(0, 260, 820)), UTF8_TO_TCHAR(S.reason.c_str()) }); }
+		}
+		for (const wbg::TileRef& T : Suggestion.area) { Sg->SuggestArea.Add(FIntPoint(T.x, T.y)); }
+		int32 N = 0;
+		for (const wbg::SuggestedSignal& S : Suggestion.signals) { N += S.exists ? 0 : 1; }
+		bPreviewOk = Suggestion.known && N > 0;
+		Preview = wbg::Result();
+		Preview.ok = bPreviewOk;
+		if (!Suggestion.known) { Preview.text = Suggestion.text.empty() ? "This layout is unusual: signal it by hand, the handbook shows how." : Suggestion.text; }
+		else if (N == 0) { Preview.text = "The signals here are already right."; }
+		Tag = bPreviewOk ? FString::Printf(TEXT("%d %s"), N, N == 1 ? TEXT("signal") : TEXT("signals")) : FString();
+		bHasPreview = true;
+		return;
+	}
+	Preview = Core.preview(C);
+	bHasPreview = true;
+	bPreviewOk = Preview.ok;
+	TArray<wbg::SignalView> Add, Rem;
+	for (const wbg::SignalView& S : Preview.signals_added) { Add.Add(S); }
+	for (const wbg::SignalView& S : Preview.signals_changed) { Add.Add(S); }
+	for (const wbg::SignalView& S : Preview.signals_removed) { Rem.Add(S); }
+	if (!Preview.ok && Add.Num() == 0 && (C.kind == wbg::CmdKind::BuildSignal || C.kind == wbg::CmdKind::BuildSignals))
+	{
+		// refused: the signal it would have been, in red, so the reason has a place
+		wbg::SignalView V; V.x = C.x; V.y = C.y; V.piece = C.piece; V.kind = wbg::SignalKind(C.sig_kind); V.dir[C.dir & 1] = true;
+		Add.Add(V);
+	}
+	Sg->ShowGhost(Add, Rem, Preview.ok);
+	Tag.Reset();
+	if (!Preview.ok) { return; }
+	const int32 N = int32(Preview.signals_added.size()), Nr = int32(Preview.signals_removed.size());
+	switch (C.kind)
+	{
+	case wbg::CmdKind::BuildSignals: Tag = FString::Printf(TEXT("%d %s · every %d tiles"), N, N == 1 ? TEXT("signal") : TEXT("signals"), C.index); break;
+	case wbg::CmdKind::RemoveSignal: case wbg::CmdKind::RemoveSignals: Tag = FString::Printf(TEXT("Remove %d %s"), Nr, Nr == 1 ? TEXT("signal") : TEXT("signals")); break;
+	default:
+		if (Preview.signals_changed.size()) { Tag = WbT(AWbSignals::KindName(Preview.signals_changed[0].kind)); }
+		else if (N) { Tag = WbT(AWbSignals::KindName(Preview.signals_added[0].kind)); }
+		break;
+	}
+	if (Preview.price.total() != 0) { Tag += TEXT(" · ") + Money(Preview.price.total()); }
+}
+
+bool FWbTools::SignalAction(const FString& Id)
+{
+	if (Id.StartsWith(TEXT("sig_kind_"))) { SignalKind = wbg::SignalKind(FMath::Clamp(FCString::Atoi(*Id.RightChop(9)), 0, 5)); bSuggest = false; if (Tool != EWbTool::Signal) { SetTool(EWbTool::Signal); } bHaveLast = false; UpdateHint(); return true; }
+	if (Id == TEXT("sig_suggest")) { if (Tool != EWbTool::Signal) { SetTool(EWbTool::Signal); } bSuggest = !bSuggest; bRemove = false; bHaveLast = false; ClearShown(); UpdateHint(); return true; }
+	if (Id == TEXT("sig_every")) { static const int32 Steps[] = { 2, 3, 4, 5, 6, 8 }; int32 i = 0; while (i < 6 && Steps[i] <= SignalEvery) { ++i; } SignalEvery = Steps[i % 6]; bHaveLast = false; return true; }
+	return false;
+}
+
 void FWbTools::ClearShown()
 {
+	if (AWbSignals* Sg = Game->GetSignals()) { Sg->ClearGhost(); }
+	Suggestion = wbg::Suggestion();
 	bHasPreview = false;
 	bPreviewOk = false;
 	Preview = wbg::Result();
@@ -261,6 +382,7 @@ void FWbTools::ClearShown()
 void FWbTools::Show(const wbg::Cmd& C, const TArray<wbg::PieceRef>& ExtraRed)
 {
 	wbg::Core& Core = Game->Core();
+	if (Tool == EWbTool::Signal) { Game->GetRail()->ClearPreview(); ShowSignal(C); return; }     // 1c
 	Preview = Core.preview(C);
 	bHasPreview = true;
 	bPreviewOk = Preview.ok;
@@ -390,6 +512,8 @@ void FWbTools::Press(bool bCtrl)
 	DragFy = FMath::Clamp(FMath::FloorToInt32(HoverFrac.Y * 256.0), 0, 255);
 	DragPoints.Reset();
 	DragPoints.Add(HoverPoint);
+	DragPiece = 0xFF;
+	if (Tool == EWbTool::Signal) { AWbSignals::PieceAndDir(Game->Core(), HoverTile.X, HoverTile.Y, HoverFrac.X, HoverFrac.Y, DragPiece, DragDir); }     // 1c
 	bHaveLast = false;
 	Tick();
 }
@@ -457,6 +581,14 @@ void FWbTools::UpdateHint()
 	case EWbTool::Station: Hint = bRemove ? TEXT("Drag over platforms to remove them.") : (StationAxis == 0 ? TEXT("Drag a rectangle for the platforms. Z turns them (now west to east).") : TEXT("Drag a rectangle for the platforms. Z turns them (now south to north).")); break;
 	case EWbTool::Depot: Hint = bRemove ? TEXT("Click a depot to remove it.") : TEXT("Click to build a depot. Its doors face the nearest track; Z turns it."); break;
 	case EWbTool::Pick: Hint = TEXT("Click stations or a depot to add them to the orders. Esc or a right click ends."); break;
+	case EWbTool::Signal:     // 1c
+		if (bSuggest)
+		{
+			if (bHasPreview && !Suggestion.text.empty()) { Hint = UTF8_TO_TCHAR(Suggestion.text.c_str()); bHintIsReason = !Suggestion.known; }
+			else { Hint = TEXT("Point at a junction, a station's approach or a passing loop: the helper shows the signals it would place. Click places them."); }
+		}
+		else { Hint = bRemove ? TEXT("Click a signal to remove it, or drag along the line.") : TEXT("Click beside the track: the signal is for trains on that side. Click it again to turn it, Ctrl+click changes its kind. Drag to place a row."); }
+		break;
 	default: Hint = TEXT("Pick a tool in the bar at the top. Right-drag moves the map, the wheel zooms, Q and E turn."); break;
 	}
 }

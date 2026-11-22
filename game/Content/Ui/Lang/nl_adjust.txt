@@ -1,0 +1,67 @@
+# Land adjusts (day of 2026-11-22, docs/rules/13-land-adjusts.md): the price's land part, the hints, the reasons.
+
+en: {1#} tile · {2}, of which land {3}
+nl: {1} tegel · {2}, waarvan grond {3}
+
+en: {1#} tiles · {2}, of which land {3}
+nl: {1} tegels · {2}, waarvan grond {3}
+
+en: {1#} tile · {2}, of which land {3} · level crossing
+nl: {1} tegel · {2}, waarvan grond {3} · overweg
+
+en: {1#} tiles · {2}, of which land {3} · level crossing
+nl: {1} tegels · {2}, waarvan grond {3} · overweg
+
+en: {1} · {2#} track, {3#} long · {4}, of which land {5}
+nl: {1} · {2} spoor, {3} lang · {4}, waarvan grond {5}
+
+en: {1} · {2#} tracks, {3#} long · {4}, of which land {5}
+nl: {1} · {2} sporen, {3} lang · {4}, waarvan grond {5}
+
+en: {1#} track, {2#} long · {3}, of which land {4}
+nl: {1} spoor, {2} lang · {3}, waarvan grond {4}
+
+en: {1#} tracks, {2#} long · {3}, of which land {4}
+nl: {1} sporen, {2} lang · {3}, waarvan grond {4}
+
+en: Depot · {1}, of which land {2}
+nl: Remise · {1}, waarvan grond {2}
+
+en: The land is shaped to carry the track.
+nl: Het land wordt aangepast om het spoor te dragen.
+
+en: The land is levelled for the station.
+nl: Het land wordt geëgaliseerd voor het station.
+
+en: The land is levelled for the depot.
+nl: Het land wordt geëgaliseerd voor de remise.
+
+en: The land is shaped for the bridge's ends.
+nl: Het land wordt aangepast voor de brugeinden.
+
+en: The land is shaped for the tunnel's mouth.
+nl: Het land wordt aangepast voor de tunnelmond.
+
+en: The water's edge keeps the land from moving.
+nl: De waterkant houdt het land op zijn plaats.
+
+en: The river here keeps the land from moving.
+nl: De rivier hier houdt het land op zijn plaats.
+
+en: A house here keeps the land from moving.
+nl: Een huis hier houdt het land op zijn plaats.
+
+en: The road here keeps the land from moving.
+nl: De weg hier houdt het land op zijn plaats.
+
+en: The hill is too steep here: use a straight ramp, a tunnel, or shape the land first.
+nl: De heuvel is hier te steil: gebruik een rechte helling, een tunnel, of vorm eerst het land.
+
+en: Land under track
+nl: Land onder spoor
+
+en: Shapes itself
+nl: Past zich aan
+
+en: Stays (foundations)
+nl: Blijft (funderingen)

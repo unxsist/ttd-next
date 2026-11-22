@@ -5,12 +5,15 @@
 
 struct WAYBILL_API FWbSettings
 {
-	/** 0 Low, 1 Medium, 2 High, 3 Top. Medium and below never use Lumen or ray tracing. */
+	/** 0 Low, 1 Medium, 2 High, 3 Top. Medium and below never use Lumen or ray tracing. Load() sets the default from
+	 *  the graphics card (WbGraphics::DefaultPreset) until the player picks one. */
 	int32 Preset = 2;
 	/** "en" or "nl". Empty: the system's language decides (Dutch when Windows is Dutch). */
 	FString Language;
 	/** Trains may take 90-degree turns (a core setting, as OpenTTD's). */
 	bool bAllow90 = true;
+	/** land adjusts: the land shapes itself under track, stations, depots and bridge ends (off: TTD's foundations). */
+	bool bAdjustLand = true;
 	/** Interface size in percent (90..140). */
 	int32 UiScalePct = 100;
 	/** Sound volume in percent (0..100) and mute (M); WbAudio applies them. */
@@ -30,4 +33,6 @@ namespace WbGraphics
 	/** Applies a preset: shadows, global illumination, reflections, anti-aliasing, view distance of the details. */
 	WAYBILL_API void ApplyPreset(int32 Preset);
 	WAYBILL_API const TCHAR* PresetName(int32 Preset);
+	/** The preset for a player who has not chosen: Top with 10 GB or more of video memory, High from 5.5 GB, else Medium. */
+	WAYBILL_API int32 DefaultPreset();
 }

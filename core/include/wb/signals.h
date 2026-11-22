@@ -202,6 +202,9 @@ struct Hint {
   bool fix = false;       // the helper knows a fix: suggest_signals(sim, fix_at) shows it,
   TileXY fix_at;          // PlaceSuggested{fix_at} places it ("[Show] [Place them]")
   uint64_t since = 0;     // the tick it began
+  // 2a: the research node that opens signals while it is still shut, on hints whose cure is signals (Deadlock,
+  // DepotBlocked, Crash): show that node's picture, not the signal tool. 0 when signals are open (and in sandbox).
+  uint32_t locked_by = 0;
 };
 std::vector<Hint> hints(const Sim& sim);  // by kind, then id
 const char* hint_key(HintKind k);

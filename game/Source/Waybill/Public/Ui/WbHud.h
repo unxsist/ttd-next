@@ -76,8 +76,6 @@ private:
 	void Tip(FName Id, const FWbRect& R, const FString& Name, const FString& Key, FName LockPicture = NAME_None);
 	/** The hover of R shows below it instead of above (the top of the screen). */
 	void HoverBelow(const FWbRect& R) { if (bHoverTip && HoverRect.X == R.X && HoverRect.Y == R.Y) { bHoverAbove = false; } }
-	/** 1b's text button, kept for panels not yet moved to pictures. */
-	bool Button(FName Id, const FWbRect& R, FName Icon, const FString& Label, bool bOn, bool bEnabled, const FTip& Tip, bool bLabelBelow);
 	// ---- 2a ui-shell: the bar and its trays (Ui/WbBar.cpp) ----
 	void Bar();
 	void BarTray();
@@ -96,7 +94,6 @@ private:
 	void Loading();
 	void Settings();
 	void Tooltip();
-	void Panel(const FWbRect& R, float Radius = 0.0f);
 	float AutoScale(float ViewH) const;
 
 	UWbGame* Game = nullptr;

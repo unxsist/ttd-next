@@ -141,8 +141,8 @@ void FWbHud::Bar()
 		const bool bHover = Br.Contains(MouseRef) && Sm[i].bEnabled;
 		const EWbLook S = !Sm[i].bEnabled ? EWbLook::Locked : bHover && Pressed == Id ? EWbLook::Pressed : bHover ? EWbLook::Hover : EWbLook::Normal;
 		D.Well(Br, S == EWbLook::Locked ? EWbLook::Normal : S);
-		const float Is = FMath::RoundToFloat(Sp * 0.5f);
-		const FWbCol Ink = !Sm[i].bEnabled ? L.Ink3.MulA(0.6f) : Sm[i].bOn ? L.Accent : L.Ink2;
+		const float Is = FMath::RoundToFloat(Sp * 0.56f);
+		const FWbCol Ink = !Sm[i].bEnabled ? L.Ink3.MulA(0.6f) : Sm[i].bOn ? L.Accent : L.Ink;
 		D.Icon(FName(Sm[i].Icon), Br.X + (Sp - Is) * 0.5f, Br.Y + (Sp - Is) * 0.5f, Is, Ink);
 		Tip(Id, Br, Sm[i].Name, Sm[i].Key);
 		X += Sp + 4.0f;
@@ -202,7 +202,7 @@ void FWbHud::BarTray()
 	const FWbRect* Ab = BarButtons.Find(Anchor);
 	if (!Ab) { return; }
 	const bool bCost = false;     // no tile in this step costs anything to pick (a works costs nothing to place)
-	const float Tw = L.TileW, Th = bCost ? L.TileH : L.TilePic + 8.0f, Pad = L.TrayGap, Gap = 6.0f;
+	const float Tw = L.TileW, Th = bCost ? L.TileH : L.TileW, Pad = L.TrayGap, Gap = 6.0f;     // square tiles when nothing costs
 	const float Total = Pad + Tiles.Num() * Tw + (Tiles.Num() - 1) * Gap + Pad;
 	const float Cx = Ab->X + Ab->W * 0.5f;
 	const float X0 = FMath::Clamp(FMath::RoundToFloat(Cx - Total * 0.5f), 8.0f, W - Total - 8.0f);

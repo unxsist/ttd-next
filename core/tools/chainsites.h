@@ -28,10 +28,12 @@ inline const char* piece_name(wb::Piece p) {
 
 // A row through a camp's reach: station of 4 (WE) by the camp, `len` tiles of track, a station of 4 at the far end,
 // a sawmill beside that station (3 x 2, within reach), a depot beside the first station's track.
-inline ChainSite chain_site(const wb::Sim& sim) {
+// Camps that a station already reaches are skipped (so it finds the next line on a map that has some); `only`: that
+// camp alone.
+inline ChainSite chain_site(const wb::Sim& sim, uint32_t only = 0) {
   ChainSite best;
   for (const wb::WorksView& c : wb::works(sim)) {
-    if (c.kind != wb::WorksKind::Camp) continue;
+    if (c.kind != wb::WorksKind::Camp || !c.stations.empty() || (only && c.id != only)) continue;
     for (int dir : {1, -1})
       for (int y = c.tile.y - 3; y <= c.tile.y + c.h + 2; ++y)
         for (int xs = c.tile.x - 6; xs <= c.tile.x + c.w + 2; ++xs)

@@ -291,6 +291,7 @@ void depart(State& s, Train& tr) {
   tr.at_station = 0;
   tr.stand = 0;
   tr.load_state = 0;
+  tr.arrived = 0;
   if (!tr.orders.empty()) {
     const Order& o = tr.orders[size_t(tr.cur)];
     if (o.kind == OrderKind::Station && o.target == st) advance_order(tr);

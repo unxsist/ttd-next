@@ -86,42 +86,6 @@ bool FWbHud::ControlAt(FName Id, FVector2f& Out) const
 	return false;
 }
 
-void FWbHud::Panel(const FWbRect& R, float Radius)
-{
-	D.Card(R, Radius > 0.0f ? Radius : -1.0f);
-	Panes.Add(R);
-}
-
-bool FWbHud::Button(FName Id, const FWbRect& R, FName Icon, const FString& Label, bool bOn, bool bEnabled, const FTip& Tip, bool bLabelBelow)
-{
-	// 1b's text button in the look (panels not yet moved to pictures)
-	const FWbLook& L = D.L;
-	Ctls.Add({ Id, R });
-	const bool bHover = R.Contains(MouseRef) && bEnabled;
-	if (bOn) { D.Fill(R, L.AccentWash, L.RadiusWell); }
-	else if (bHover) { D.Fill(R, Pressed == Id ? L.WellPress : L.WellHover, L.RadiusWell); }
-	const FWbCol Ink = !bEnabled ? L.Ink3 : bOn ? L.Accent : L.Ink;
-	if (bLabelBelow)
-	{
-		const float Is = 16.0f;
-		if (!Icon.IsNone()) { D.Icon(Icon, R.X + (R.W - Is) * 0.5f, R.Y + 4.0f, Is, Ink); }
-		D.TextBox(R.X, R.Y + 21.0f, 13.0f, Label, F(bOn ? 600 : 500, 10.5f), Ink, R.W, 0.5f);
-	}
-	else
-	{
-		const float Is = 14.0f;
-		float X = R.X + 8.0f;
-		if (!Icon.IsNone()) { D.Icon(Icon, X, R.Y + (R.H - Is) * 0.5f, Is, Ink); X += Is + 6.0f; }
-		D.TextBox(X, R.Y, R.H, Label, F(bOn ? 600 : 500, 11.5f), Ink);
-	}
-	if (bHover && !Tip.Title.IsEmpty())
-	{
-		if (HoverId != Id) { HoverId = Id; HoverSince = Now; }
-		HoverTip = FTip{ Tip.Title, Tip.Key, FString() }; HoverRect = R; bHoverTip = true; bHoverAbove = true;
-	}
-	return bHover;
-}
-
 void FWbHud::Tooltip()
 {
 	// A name and a key, nothing longer (2a: "a tooltip is a name and a key"). A locked thing shows the node's picture
@@ -302,7 +266,7 @@ void FWbHud::Settings()
 	D.Fill(FWbRect(0, 0, W, H), L.Scrim);
 	Panes.Add(FWbRect(0, 0, W, H));
 	FWbSettings& S = Game->Settings();
-	const float Pw = 640.0f, Ph = 588.0f;
+	const float Pw = 640.0f, Ph = 628.0f;
 	const FWbRect R(FMath::RoundToFloat((W - Pw) * 0.5f), FMath::RoundToFloat(FMath::Max(40.0f, (H - Ph) * 0.5f)), Pw, Ph);
 	D.Card(R, -1.0f, true);
 	D.Fill(R, L.CardSolid.WithA(0.6f), L.Radius);

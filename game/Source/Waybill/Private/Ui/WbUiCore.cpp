@@ -9,6 +9,7 @@
 #include "Engine/Texture2D.h"
 #include "Fonts/CompositeFont.h"
 #include "Framework/Application/SlateApplication.h"
+#include "HAL/IConsoleManager.h"
 #include "Misc/Compression.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
@@ -584,6 +585,36 @@ const TArray<uint8>* FWbUiImages::Raw(const FString& Name, int32& OutW, int32& O
 // Written by tools/pictures/pack.py. The masters are large (256 px square, side pictures 128 px tall); each is
 // area-filtered in premultiplied space to the exact device size it is drawn at, with a light sharpen.
 
+// wb.PicturesTest 1: every picture over the frame (bar size, tray size, dimmed, trains from side pictures), drawn by the
+// first draw list flushed each frame. A check of the whole path in the game; off by default.
+static TAutoConsoleVariable<int32> CVarWbPicturesTest(TEXT("wb.PicturesTest"), 0, TEXT("art-icons: 1 draws every interface picture over the frame (a check)."));
+
+static void WbPicturesTest(FWbDraw& D, float Scale)
+{
+	static uint64 LastFrame = 0;
+	if (CVarWbPicturesTest.GetValueOnGameThread() == 0 || LastFrame == GFrameCounter) { return; }
+	LastFrame = GFrameCounter;
+	const TArray<FName>& Names = FWbUiPictures::Get().Names();
+	const float Bar = 58.0f / 1.25f, Tray = 116.0f / 1.25f, Row = 40.0f / 1.25f;   // device 58, 116, 40 at 1440 lines
+	D.Fill(FWbRect(16, 16, 15 * (Bar + 6) + 20, 640), FWbCol::Hex(0xF4EFE4, 0.94f), 6.0f);
+	int32 i = 0;
+	for (const FName& N : Names)
+	{
+		if (N.ToString().StartsWith(TEXT("side_"))) { continue; }
+		D.Fill(FWbRect(26 + (i % 15) * (Bar + 6), 26 + (i / 15) * (Bar + 6), Bar, Bar), FWbCol::Hex(0xE9E2D3), 5.0f);
+		D.Picture(N, FWbRect(26 + (i % 15) * (Bar + 6), 26 + (i / 15) * (Bar + 6), Bar, Bar));
+		++i;
+	}
+	const float Y = 26 + 4 * (Bar + 6) + 8;
+	const TCHAR* Big[] = { TEXT("pic_sawmill"), TEXT("pic_camp"), TEXT("pic_veh_tank_engine"), TEXT("pic_brickworks"), TEXT("pic_ironworks") };
+	for (int32 k = 0; k < 5; ++k) { D.Picture(Big[k], FWbRect(26 + k * (Tray + 8), Y, Tray, Tray), FWbCol(1, 1, 1, 1), k >= 3); }
+	const TCHAR* Train[] = { TEXT("side_veh_tank_engine"), TEXT("side_veh_coach"), TEXT("side_veh_coach"), TEXT("side_veh_log_wagon_loaded"), TEXT("side_veh_open_wagon_loaded"), TEXT("side_veh_covered_van") };
+	float X = 26;
+	for (const TCHAR* T : Train) { const float W = Row * FWbDraw::PictureAspect(T); D.Picture(T, FWbRect(X, Y + Tray + 12, W, Row)); X += W; }
+	X = 26;
+	for (const TCHAR* T : Train) { const float W = 2 * Row * FWbDraw::PictureAspect(T); D.Picture(T, FWbRect(X, Y + Tray + Row + 20, W, 2 * Row)); X += W; }
+}
+
 FWbUiPictures& FWbUiPictures::Get()
 {
 	// Never destroyed: its texture must not be released after the object system has shut down.
@@ -1042,6 +1073,7 @@ void FWbDraw::Flush(FSlateWindowElementList& Out, int32& Layer, const FVector2f&
 		B.OutlineSettings.Color = Outline ? FSlateColor(WbToLinear(Outline->MulA(Xf.Alpha))) : FSlateColor(FLinearColor::Transparent);
 	};
 	bool bPictures = false;   // art-icons: upload newly rasterised pictures after the list
+	WbPicturesTest(*this, S);  // art-icons: wb.PicturesTest
 	for (FCmd& Cmd : Cmds)
 	{
 		switch (Cmd.Type)
@@ -1318,7 +1350,7 @@ void WbApplyLook(const FWbUiTheme& Theme, FWbLook& L)
 	Col(TEXT("well-active"), L.WellActive); Col(TEXT("ink"), L.Ink); Col(TEXT("ink-2"), L.Ink2); Col(TEXT("ink-3"), L.Ink3);
 	Col(TEXT("accent"), L.Accent); Col(TEXT("accent-wash"), L.AccentWash); Col(TEXT("neg"), L.Neg); Col(TEXT("locked"), L.Locked);
 	Col(TEXT("divider"), L.Divider); Col(TEXT("trough"), L.Trough); Col(TEXT("scrim"), L.Scrim);
-	Sh(TEXT("shadow"), L.Shadow); Sh(TEXT("shadow-lift"), L.ShadowLift); Sh(TEXT("pulse"), L.PulseGlow);
+	Sh(TEXT("shadow"), L.Shadow); Sh(TEXT("shadow-lift"), L.ShadowLift); Sh(TEXT("shadow-tight"), L.ShadowTight); Sh(TEXT("pulse"), L.PulseGlow);
 	Px(TEXT("radius"), L.Radius); Px(TEXT("radius-well"), L.RadiusWell);
 	Px(TEXT("bar-btn"), L.BarBtn); Px(TEXT("bar-gap"), L.BarGap); Px(TEXT("bar-pad"), L.BarPad); Px(TEXT("bar-bottom"), L.BarBottom); Px(TEXT("bar-speed"), L.BarSpeed);
 	Px(TEXT("tile-w"), L.TileW); Px(TEXT("tile-h"), L.TileH); Px(TEXT("tile-pic"), L.TilePic); Px(TEXT("tray-gap"), L.TrayGap);
@@ -1386,8 +1418,9 @@ void FWbDraw::PictureButton(const FWbRect& R, FName Pic, EWbLook S, float Pulse,
 	PictureOr(Pic, FallbackIcon, R.Inset(In), S == EWbLook::Locked);
 	if (S == EWbLook::Locked)
 	{
-		Fill(R, L.Locked, L.RadiusWell);
-		Padlock(R.X + R.W * 0.5f, R.Y + R.H * 0.5f, FMath::RoundToFloat(R.W * 0.3f));
+		// the picture greyed (art-icons' dimmed variant) stays readable; the padlock sits over its middle
+		if (!FWbUiPictures::Get().Has(Pic)) { Fill(R, L.Locked, L.RadiusWell); }
+		Padlock(R.X + R.W * 0.5f, R.Y + R.H * 0.55f, FMath::RoundToFloat(R.W * 0.24f));
 	}
 	if (S == EWbLook::Active) { Fill(FWbRect(R.X + 5.0f, R.B() - 3.0f, R.W - 10.0f, 3.0f), L.Accent, 1.5f); }
 }
@@ -1414,8 +1447,8 @@ void FWbDraw::Tile(const FWbRect& R, FName Pic, EWbLook S, const TArray<FWbChipP
 	}
 	if (S == EWbLook::Locked)
 	{
-		Fill(R, L.Locked, L.RadiusWell);
-		Padlock(Pr.X + Pr.W * 0.5f, Pr.Y + Pr.H * 0.55f, FMath::RoundToFloat(FMath::Min(Pr.W, Pr.H) * 0.26f));
+		if (!FWbUiPictures::Get().Has(Pic)) { Fill(R, L.Locked, L.RadiusWell); }
+		Padlock(Pr.X + Pr.W * 0.5f, Pr.Y + Pr.H * 0.55f, FMath::RoundToFloat(FMath::Min(Pr.W, Pr.H) * 0.22f));
 	}
 	if (S == EWbLook::Active) { Fill(FWbRect(R.X + 6.0f, R.B() - 3.0f, R.W - 12.0f, 3.0f), L.Accent, 1.5f); }
 }
@@ -1476,13 +1509,14 @@ float FWbDraw::Chips(float X, float Y, float H, const TArray<FWbChipPart>& Parts
 			const FWbRect R(X, Y, W, H);
 			if (Style == EWbChip::Card)
 			{
-				for (FWbShadowLayer Layer : L.Shadow) { Layer.C = Layer.C.MulA(0.5f * Alpha); Shadow(R, Layer, L.Radius); }
-				Fill(R, L.Card.MulA(0.72f * Alpha), L.Radius);
-				Fill(R, FWbCol(L.Ink3.R, L.Ink3.G, L.Ink3.B, 0.1f * Alpha), L.Radius);
-				Stroke(R, L.Edge.MulA(0.7f * Alpha), L.Radius, 1.0f);
+				// pale and a little greyer than a chip in play (the mock-up's dimmed chip), still a card
+				for (FWbShadowLayer Layer : L.Shadow) { Layer.C = Layer.C.MulA(0.6f * Alpha); Shadow(R, Layer, L.Radius); }
+				Fill(R, L.Card.MulA(0.9f * Alpha), L.Radius);
+				Fill(R, FWbCol(L.Ink3.R, L.Ink3.G, L.Ink3.B, 0.16f * Alpha), L.Radius);
+				Stroke(R, L.Edge.MulA(0.8f * Alpha), L.Radius, 1.0f);
 			}
-			const float Ls = FMath::RoundToFloat(H * (Style == EWbChip::Card ? 0.4f : 0.7f));
-			Icon(FName(TEXT("lock")), R.X + (W - Ls) * 0.5f, R.Y + (H - Ls) * 0.5f, Ls, L.Ink3.MulA(0.85f * Alpha));
+			const float Ls = FMath::RoundToFloat(H * (Style == EWbChip::Card ? 0.5f : 0.7f));
+			Icon(FName(TEXT("lock")), R.X + (W - Ls) * 0.5f, R.Y + (H - Ls) * 0.5f, Ls, L.Ink2.MulA(0.8f * Alpha));
 			X += W;
 			continue;
 		}
@@ -1504,8 +1538,11 @@ float FWbDraw::Chips(float X, float Y, float H, const TArray<FWbChipPart>& Parts
 void FWbDraw::RoundButton(const FWbRect& R, FName IconName, EWbLook S, const FWbCol* Ink)
 {
 	const float Rd = R.W * 0.5f;
-	Card(R, Rd, S == EWbLook::Hover);
-	if (S == EWbLook::Hover) { Fill(R.Inset(1.0f), L.WellHover.MulA(0.7f), Rd - 1.0f); }
+	// a short tight shadow (they sit inside a card; the card's own shadow made a grey halo round each)
+	for (const FWbShadowLayer& Layer : L.ShadowTight) { Shadow(R, Layer, Rd); }
+	Fill(R, S == EWbLook::Hover ? L.WellHover : L.CardSolid, Rd);
+	Stroke(R, L.Edge, Rd, 1.0f);
+	if (S == EWbLook::Hover) { Stroke(R, L.Edge.MulA(1.4f), Rd, 1.0f); }
 	else if (S == EWbLook::Pressed) { Fill(R.Inset(1.0f), L.WellPress, Rd - 1.0f); }
 	else if (S == EWbLook::Active) { Fill(R.Inset(1.0f), L.AccentWash, Rd - 1.0f); Stroke(R, L.Accent.MulA(0.7f), Rd, 1.5f, false); }
 	const float Is = FMath::RoundToFloat(R.W * 0.46f);
@@ -1541,10 +1578,10 @@ void FWbDraw::Progress(const FWbRect& R, float T, float Alpha)
 
 void FWbDraw::Padlock(float Cx, float Cy, float Size, float Alpha)
 {
-	const float D = Size * 1.6f;
-	Fill(FWbRect(Cx - D * 0.5f, Cy - D * 0.5f, D, D), L.CardSolid.MulA(0.82f * Alpha), D * 0.5f);
-	Stroke(FWbRect(Cx - D * 0.5f, Cy - D * 0.5f, D, D), L.Edge.MulA(0.6f * Alpha), D * 0.5f, 1.0f);
-	Icon(FName(TEXT("lock")), Cx - Size * 0.5f, Cy - Size * 0.5f, Size, L.Ink2.MulA(Alpha));
+	const float D = Size * 1.5f;
+	Fill(FWbRect(Cx - D * 0.5f, Cy - D * 0.5f, D, D), L.CardSolid.MulA(0.9f * Alpha), D * 0.5f);
+	Stroke(FWbRect(Cx - D * 0.5f, Cy - D * 0.5f, D, D), L.Edge.MulA(0.7f * Alpha), D * 0.5f, 1.0f);
+	Icon(FName(TEXT("lock")), Cx - Size * 0.5f, Cy - Size * 0.5f, Size, L.Ink.MulA(0.85f * Alpha));
 }
 
 void FWbDraw::NewDot(float Cx, float Cy, float Radius, float Alpha)

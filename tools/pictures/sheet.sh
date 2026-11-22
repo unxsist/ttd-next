@@ -89,14 +89,14 @@ row "$tmp/bar.png" 4 "${bar[@]}"
 tr2=(); tr2+=("$(button pic_sawmill 100 106)" "$(button pic_camp 100 106)" "$(button pic_brickworks 100 106 dim)" "$(button pic_ironworks 100 106 dim)")
 row "$tmp/tray2.png" 6 "${tr2[@]}"
 train "$tmp/ptrain.png" 38 tank_engine coach coach coach
-o1="$(pic pic_station_small 34)"; o2="$(pic pic_station_small 34)"
+o1="$(pic pic_station_small 58)"; o2="$(pic pic_station_small 58)"
 gc="$(pic node_engine 104 dim)"
 g1="$(pic good_logs 34)"; g2="$(pic good_timber 34)"; g3="$(pic good_coal 34)"
 magick "$frame" \
   -fill "$card" -draw "roundrectangle 905,1000,1675,1068,7,7" "$tmp/bar.png" -geometry +914+1005 -composite \
   -fill "$card" -draw "roundrectangle 1093,880,1585,996,7,7" "$tmp/tray2.png" -geometry +1100+885 -composite \
   -fill "$card" -draw "roundrectangle 2236,271,2561,677,7,7" "$tmp/ptrain.png" -geometry +2246+300 -composite \
-  "$o1" -geometry +2262+508 -composite "$o2" -geometry +2262+555 -composite \
+  "$o1" -geometry +2254+496 -composite "$o2" -geometry +2254+543 -composite \
   -fill "$card" -draw "roundrectangle 16,935,330,1068,7,7" "$gc" -geometry +28+950 -composite \
   -fill "$card" -draw "roundrectangle 24,20,160,74,7,7" "$g1" -geometry +36+30 -composite \
   -fill "$card" -draw "roundrectangle 172,20,298,74,7,7" "$g2" -geometry +184+30 -composite \

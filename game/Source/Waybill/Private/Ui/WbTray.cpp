@@ -59,7 +59,7 @@ void FWbHud::StockStrip(float Dt)
 		const float Flash = FMath::Clamp(1.0f - float(Wall - C.ChangedAt) / 0.9f, 0.0f, 1.0f);
 		const FString Text = FWbDraw::Num(Show);
 		// the chip's width follows the real count, so it does not jitter while rolling
-		const float Cw = D.ChipsW(Hc, { FWbChipPart(C.Picture, FWbDraw::Num(C.Count)) }, EWbChip::Card);
+		const float Cw = Hc * 0.2f + Hc * 0.74f + Hc * 0.14f + D.TextW(FWbDraw::Num(C.Count), FWbFont::W(700, L.FsStock)) + Hc * 0.3f;
 		const FWbRect Cr(X, Y, Cw, Hc);
 		D.Card(Cr);
 		{
@@ -67,7 +67,7 @@ void FWbHud::StockStrip(float Dt)
 			const float Pic = Hc * 0.74f, Pad = Hc * 0.2f, Gap = Hc * 0.14f;
 			D.PictureOr(C.Picture, TEXT("goods"), FWbRect(X + Pad, Y + (Hc - Pic) * 0.5f, Pic, Pic));
 			const FWbCol Ink = FWbCol::Mix(L.Ink, L.Accent, Flash);
-			D.TextBox(X + Pad + Pic + Gap, Y, Hc, Text, L.Number(L.FsStock), Ink);
+			D.TextBox(X + Pad + Pic + Gap, Y, Hc, Text, FWbFont::W(700, L.FsStock), Ink);     // bold, as the mock-up's
 		}
 		Panes.Add(Cr);
 		const FWbGood* G = Game->Chain().Good(C.Good);
@@ -126,7 +126,7 @@ void FWbHud::GoalCard()
 	const int32 Nd = FMath::Clamp(N->Deeds.Num(), 1, 3);
 	const float Row = 40.0f, Pw = 148.0f;
 	const float Ch = FMath::Max(139.0f, 18.0f + Nd * Row + 8.0f);
-	const FWbRect R(16.0f, FMath::RoundToFloat(H - 16.0f - Ch), 330.0f, Ch);
+	const FWbRect R(L.Margin - 6.0f, FMath::RoundToFloat(H - L.BarBottom - Ch), 330.0f, Ch);
 	const FName Id(TEXT("research_open"));
 	const EWbLook S = Hit(Id, R);
 	D.Card(R, -1.0f, S == EWbLook::Hover);

@@ -56,6 +56,8 @@ public:
 	const wbg::Core& Core() const { return *CoreSim; }
 	/** A new map from a seed (128 x 128 in 1a). The view is rebuilt, the camera goes to the middle. */
 	void NewMap(uint64 Seed);
+	/** 1c (scripts): a saved game from a file (a bare name is looked for in Content/Data); false when refused. */
+	bool LoadGame(const FString& File);
 	uint64 GetSeed() const { return Seed; }
 	/** Sends a command: runs it in the core, redraws what changed. Returns the outcome. */
 	wbg::Result Exec(const wbg::Cmd& Cmd);

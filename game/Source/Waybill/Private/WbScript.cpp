@@ -192,6 +192,7 @@ bool FWbScript::Run(const FString& Raw)
 			else { Check(false, Raw.TrimStartAndEnd(), TEXT("no such site")); }
 		}
 	}
+	else if (C == TEXT("load")) { Check(Game->LoadGame(Arg), FString::Printf(TEXT("load %s"), *Arg), TEXT("refused")); Wait = 2; }     // 1c: load demo.wbsave
 	else if (C == TEXT("seed")) { Game->NewMap(FCString::Strtoui64(*Arg, nullptr, 10)); Wait = 2; }
 	else if (C == TEXT("play")) { Game->EnterGame(); }
 	else if (C == TEXT("screen")) { Game->SetScreen(Arg == TEXT("menu") ? EWbScreen::Menu : Arg == TEXT("settings") ? EWbScreen::Settings : EWbScreen::None); }

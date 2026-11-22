@@ -28,6 +28,7 @@
 #include "Misc/App.h"
 #include "Misc/CommandLine.h"
 #include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
 #include "UnrealClient.h"
 #include "Widgets/SLeafWidget.h"
 
@@ -311,6 +312,29 @@ void UWbGame::NewMap(uint64 InSeed)
 	ToolsPtr->Invalidate();
 	TickDebt = 0.0;
 	UE_LOG(LogWb, Display, TEXT("LogWb: new map, seed %llu: made in %.0f ms, drawn in %.0f ms"), (unsigned long long)Seed, (T1 - T0) * 1000.0, (FPlatformTime::Seconds() - T1) * 1000.0);
+}
+
+bool UWbGame::LoadGame(const FString& File)
+{
+	const FString Path = FPaths::IsRelative(File) && !File.Contains(TEXT("/")) && !File.Contains(TEXT("\\")) ? Wb::DataDir() / File : File;
+	TArray<uint8> Bytes;
+	if (!FFileHelper::LoadFileToArray(Bytes, *Path)) { UE_LOG(LogWb, Warning, TEXT("LogWb: load %s: no such file"), *Path); return false; }
+	std::vector<uint8> V(Bytes.GetData(), Bytes.GetData() + Bytes.Num());
+	if (!CoreSim->load(V)) { UE_LOG(LogWb, Warning, TEXT("LogWb: load %s: refused"), *Path); return false; }
+	Seed = 0;
+	Fx->Reset();
+	if (Signals) { Signals->Reset(); }
+	Land->RebuildAll();
+	Rail->RebuildAll();
+	Scenery->RebuildAll();
+	UndoOrigins.Reset();
+	RedoOrigins.Reset();
+	Rig->SetMap(CoreSim->width(), CoreSim->height());
+	SeenRevision = CoreSim->revision();
+	ToolsPtr->Invalidate();
+	TickDebt = 0.0;
+	UE_LOG(LogWb, Display, TEXT("LogWb: loaded %s"), *Path);
+	return true;
 }
 
 namespace

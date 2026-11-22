@@ -1,65 +1,143 @@
-# The signal models in the game (the notes of step 1c-signals section 4.2): each kind close (12 tiles) and all of them at
-# 40 tiles, at danger and at clear, and the arm's swing; drawn without the core (fakesig), on seed 1's plateau.
+# Step 1c's look batch (one game-slot turn): the six kinds close and at 40 tiles, the arm's swing, the helper's ghost
+# with its reasons on an unsignalled passing loop, the tool, the demo railway (the notes of step demo-railway) at 12, 30
+# and 40 tiles with a train waiting and its status, a crash with its news card and a hint card. Stills named hb_* are
+# the handbook's pictures (tools/game/handbook_pics.sh); day_1c_* the hand-back's frames.
 #   tools/game/run.sh siglook tools/game/scripts/signals_look.txt --res 3440x1440
 world towns 0
 world rivers 0
 seed 1
 play
-speed 1
-cmd track 36 31 0 63 31
-cmd track 36 33 0 63 33
-fakesig 40 31 0 4 fwd red
-fakesig 44 31 0 5 fwd red
-fakesig 48 31 0 0 fwd red
-fakesig 52 31 0 1 fwd red
-fakesig 56 31 0 2 fwd red
-fakesig 60 31 0 3 fwd red
-fakesig 40 33 0 4 back red
-fakesig 46 33 0 0 back red
-fakesig 46 33 0 0 fwd red
-fakesig 54 33 0 5 back red
+speed 0
+# ---- the kinds, on row 34 (facing eastbound trains: posts on the south side), and a loop on rows 31/32
+cmd track 36 34 0 63 34
+cmd signal 40 34 0 1 4
+cmd signal 44 34 0 1 5
+cmd signal 48 34 0 1 0
+cmd signal 52 34 0 1 1
+cmd signal 56 34 0 1 2
+cmd signal 60 34 0 1 3
+expect signals 6
+cmd station 41 31 43 31 0
+cmd station 58 31 60 31 0
+cmd track 44 31 0 57 31
+cmd track 49 31 4 49 31
+cmd track 49 32 3 49 32
+cmd track 50 32 0 54 32
+cmd track 55 32 2 55 32
+cmd track 55 31 5 55 31
 hud off
-cam 50 32 -30 40
-waitsec 2
-jshot k40_red
-cam 50 32 -120 40
-waitsec 1
-jshot k40_red_turned
-cam 40.5 31.5 -30 12
-waitsec 1
-jshot k12_path_red
-fakesig green
-waitsec 0.1
-jshot k12_path_swing_1
-waitsec 0.1
-jshot k12_path_swing_2
-waitsec 0.15
-jshot k12_path_swing_3
-waitsec 1
-jshot k12_path_green
-cam 44.5 31.5 -30 12
-waitsec 1
-jshot k12_oneway_green
-cam 48.5 31.5 -30 12
-waitsec 1
-jshot k12_block_green
-cam 52.5 31.5 -30 12
-waitsec 1
-jshot k12_entry_green
-cam 56.5 31.5 -30 12
-waitsec 1
-jshot k12_exit_green
-cam 60.5 31.5 -30 12
-waitsec 1
-jshot k12_combo_green
-cam 50 32 -30 40
-waitsec 1
-jshot k40_green
-fakesig red
-cam 48.5 31.5 -60 12
+speed 1
+cam 40.5 34.2 -30 9
 waitsec 1.5
-jshot k12_block_red
-cam 50 32 -30 24
+jshot hb_path
+cam 44.5 34.2 -30 9
+waitsec 0.4
+jshot hb_oneway
+cam 48.5 34.2 -30 9
+waitsec 0.4
+jshot hb_block
+cam 52.5 34.2 -30 9
+waitsec 0.4
+jshot hb_entry
+cam 56.5 34.2 -30 9
+waitsec 0.4
+jshot hb_exit
+cam 60.5 34.2 -30 9
+waitsec 0.4
+jshot hb_combo
+cam 50 34 -30 40
 waitsec 1
-jshot k24_red
+jshot day_1c_kinds_40
+cam 50 34 -120 40
+waitsec 1
+jshot day_1c_kinds_40_turned
+# the arm's swing (drawn without the core: fakesig)
+fakesig 48 33 0 4 fwd red
+cam 48.5 33.2 -30 9
+waitsec 1
+jshot day_1c_swing_0
+fakesig green
+waitsec 0.08
+jshot day_1c_swing_1
+waitsec 0.08
+jshot day_1c_swing_2
+waitsec 0.12
+jshot day_1c_swing_3
+waitsec 0.8
+jshot day_1c_swing_4
+fakesig clear
+hud on
+# ---- the tool and the helper on the loop
+tool signal
+xmouse tile:52.5,31.3
+cam 51 31.5 -30 16
+wait 10
+jshot day_1c_tool
+suggest on
+xmouse tile:52.5,31.5
+wait 10
+expect suggest_known
+jshot day_1c_suggest
+hud off
+wait 4
+jshot hb_which
+hud on
+suggest off
+tool none
+
+# ---- a crash and a hint on row 28: two trains run into each other; a third waits behind a block signal
+cmd track 36 28 0 63 28
+cmd signal 45 28 0 1 0
+cmd train 49 28 0
+cmd train 60 28 0 rev
+cmd train 38 28 0
+speed 4
+until crash 1 60
+speed 1
+waitsec 1.5
+cam 50 28.5 -30 16
+wait 6
+jshot day_1c_crash
+hud off
+wait 2
+jshot hb_crash
+hud on
+speed 4
+waitsec 18
+speed 0
+expect hints_min 1
+cam 46 28.5 -30 18
+wait 8
+jshot day_1c_hint
+
+# ---- the demo railway
+load demo.wbsave
+speed 1
+cam 79 53 -60 30
+waitsec 3
+jshot day_1c_demo_30
+cam 79 53 -60 40
+waitsec 1
+jshot day_1c_demo_40
+cam 80 52 -60 12
+waitsec 1
+jshot day_1c_demo_12
+tool signal
+cam 79 53 -60 22
+waitsec 1
+jshot day_1c_demo_band
+hud off
+jshot hb_signals
+hud on
+tool none
+until anywait 0 40
+open trains
+wait 4
+jshot day_1c_train_list
+close
+cam 72 51 -60 18
+waitsec 1
+hud off
+jshot hb_stuck
+hud on
 quit

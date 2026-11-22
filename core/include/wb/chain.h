@@ -24,9 +24,9 @@ class Sim;
 // see the notes of step 2a.
 
 // sources and works
-constexpr int32_t kCampTicksPerLog = 120;    // a camp cuts a log every 4 seconds (15 a minute)
+constexpr int32_t kCampTicksPerLog = 90;     // a camp cuts a log every 3 seconds (20 a minute)
 constexpr int32_t kCampPile = 60;            // its pile holds 60 logs (a new map starts with it full)
-constexpr int32_t kSawTicksPerTimber = 30;   // a sawmill saws a log into timber every second (60 a minute, when fed)
+constexpr int32_t kSawTicksPerTimber = 20;   // a sawmill saws a log into timber every 2/3 second (90 a minute, fed)
 constexpr int32_t kSawPile = 60;             // the timber shown in its yard
 // stations and wagons
 constexpr int kReach = 3;                    // a station reaches a works when a platform tile lies within 3 tiles of it
@@ -36,19 +36,20 @@ constexpr int32_t kLoadStepTicks = 15;       // loading and unloading go in step
 constexpr int32_t kLoadPerStep = 5;          // each wagon moves up to this much a step
 // costs in timber (the basics are free)
 constexpr int64_t kFreeStationTiles = 8;     // a station's first eight platform tiles are free
-constexpr int64_t kCostStationTile = 5;      // timber per platform tile beyond the free ones
+constexpr int64_t kCostStationTile = 10;     // timber per platform tile beyond the free ones
 constexpr int32_t kShortBridge = 4;          // bridges of up to 4 tiles head to head are open from the start
-constexpr int64_t kCostBridgeSpan = 20;      // timber per tile between a bridge's heads
-constexpr int64_t kCostTunnelTile = 40;      // timber per tunnel tile, mouths included
+constexpr int64_t kCostBridgeSpan = 30;      // timber per tile between a short bridge's heads
+constexpr int64_t kCostLongBridgeSpan = 100; // timber per tile between a long bridge's heads (saved for)
+constexpr int64_t kCostTunnelTile = 120;     // timber per tunnel tile, mouths included (saved for)
 constexpr int64_t kCostSignal = 5;           // timber per new signal (changing one is free)
-constexpr int64_t kCostTankEngine = 100;     // timber (free while the company has no engine)
-constexpr int64_t kCostTenderEngine = 200;   // timber
+constexpr int64_t kCostTankEngine = 120;     // timber (free while the company has no engine)
+constexpr int64_t kCostTenderEngine = 300;   // timber
 // research deeds
-constexpr int64_t kDeedSignallingTimber = 120;   // Signalling: timber made ...
+constexpr int64_t kDeedSignallingTimber = 300;   // Signalling: timber made ...
 constexpr int64_t kDeedSignallingTrains = 2;     // ... and trains under way
-constexpr int64_t kDeedEngineTimber = 400;       // A stronger engine: timber made ...
+constexpr int64_t kDeedEngineTimber = 800;       // A stronger engine: timber made ...
 constexpr int64_t kDeedEngineTowns = 2;          // ... and towns linked
-constexpr int64_t kDeedBridgesTimber = 900;      // Bridges and tunnels: timber made ...
+constexpr int64_t kDeedBridgesTimber = 1200;     // Bridges and tunnels: timber made ...
 constexpr int64_t kDeedBridgesStations = 3;      // ... and stations
 constexpr int kTownLinkReach = 5;                // a town counts as linked through a station this close to its centre
 
@@ -113,7 +114,7 @@ std::vector<WorksKind> placeable_works(const Sim& sim);
 enum class Stall : uint8_t {
   None = 0,
   NoStation = 1,       // a source or works with no station in reach (a camp's pile fills and stays full)
-  PileFull = 2,        // a source whose pile is full though a station reaches it: no train takes the goods away
+  PileFull = 2,        // a source whose pile and station are both full: no train takes the goods away
   NoInput = 3,         // a works with nothing to work (a sawmill with no logs)
   ReachesNothing = 4,  // a station that reaches no source or works
   NothingFits = 5,     // a train standing at a station: goods wait here but none of its wagons takes them, or it

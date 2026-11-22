@@ -147,7 +147,7 @@ TEST(chain_camps_on_the_map) {
     for (size_t i = 0; i < ws.size(); ++i) {
       const WorksView& w = ws[i];
       CHECK(w.kind == WorksKind::Camp);
-      CHECK_EQ(int(w.output[0].amount), 80);  // the pile starts full
+      CHECK_EQ(int(w.output[0].amount), kCampPile);  // the pile starts full
       // levelled, above the water, one-level rule kept
       for (int y = w.tile.y; y <= w.tile.y + 2; ++y)
         for (int x = w.tile.x; x <= w.tile.x + 2; ++x) CHECK_EQ(on.point_height({x, y}), int(w.level));
@@ -259,7 +259,7 @@ TEST(chain_reach) {
   const uint32_t near = s2.exec(BuildStation{{12, 6}, {12, 9}, Axis::Y}).station;  // 1 away (corner)
   CHECK(works_view(s2, cp, wv) && wv.sends_to == near && wv.stations.size() == 2 && wv.stations[1] == far);
   s2.step();
-  CHECK_EQ(waiting(s2, near, Good::Logs), 80);
+  CHECK_EQ(waiting(s2, near, Good::Logs), kCampPile);
   CHECK_EQ(waiting(s2, far, Good::Logs), 0);
 }
 
@@ -269,38 +269,41 @@ TEST(chain_camp_cuts_and_station_cap) {
   WorksView wv;
   // unserved: the pile stays full, nothing is cut
   for (int i = 0; i < 200; ++i) sim.step();
-  CHECK(works_view(sim, cp, wv) && wv.output[0].amount == 80 && wv.made == 0);
+  CHECK(works_view(sim, cp, wv) && wv.output[0].amount == kCampPile && wv.made == 0);
   const uint32_t st = sim.exec(BuildStation{{12, 6}, {12, 9}, Axis::Y}).station;
   for (int i = 0; i < kLoadStepTicks; ++i) sim.step();  // handed on at the next half-second step
-  CHECK_EQ(waiting(sim, st, Good::Logs), 80);
-  // 40 ticks a log; the station holds at most 160, then the pile fills to 80 and the camp waits
-  for (int i = 0; i < 40 * 200; ++i) sim.step();
+  CHECK_EQ(waiting(sim, st, Good::Logs), kCampPile);
+  // a log every kCampTicksPerLog; the station holds at most kStationWaitCap, then the pile fills and the camp waits
+  for (int i = 0; i < kCampTicksPerLog * (kStationWaitCap + 40); ++i) sim.step();
   CHECK_EQ(waiting(sim, st, Good::Logs), kStationWaitCap);
-  CHECK(works_view(sim, cp, wv) && wv.output[0].amount == 80);
-  CHECK_EQ(wv.made, 160);
+  CHECK(works_view(sim, cp, wv) && wv.output[0].amount == kCampPile);
+  CHECK_EQ(wv.made, kStationWaitCap);
+  CHECK(wv.stall == Stall::PileFull);
   CHECK_EQ(stock(sim, Good::Logs), 0);  // nothing loaded: nothing counts
 }
 
 TEST(chain_full_load_and_delivery) {
   Chain c;
   Sim& sim = c.sim;
-  const uint32_t t = c.log_train(4, true);
-  // the train fills to 80 at A (the camp's pile was full) and the logs count in the stock as it loads
-  CHECK(run_until(sim, 3000, [&] { return load_of(sim, t) == 80; }));
-  CHECK_EQ(stock(sim, Good::Logs), 80);
+  const uint32_t t = c.log_train(3, true);
+  const int64_t cap = 3 * kWagonCapacity;
+  // the train fills at A (the camp's pile was full) and the logs count in the stock as it loads
+  CHECK(run_until(sim, 3000, [&] { return load_of(sim, t) == cap; }));
+  CHECK_EQ(stock(sim, Good::Logs), cap);
+  CHECK(train_cargo(sim, t).vehicles[1].from == c.a);
   // it unloads at B into the sawmill; timber counts as it is sawn
   CHECK(run_until(sim, 4000, [&] { return train_cargo(sim, t).unloading; }));
   CHECK(sim.train(t).standing);
-  CHECK(run_until(sim, 4000, [&] { return stock(sim, Good::Timber) >= 80; }));
+  CHECK(run_until(sim, 4000, [&] { return stock(sim, Good::Timber) >= cap; }));
   WorksView mv;
-  CHECK(works_view(sim, c.mill, mv) && mv.made == 80 && mv.output[0].amount == 60);  // the yard shows 60
-  CHECK_EQ(stock(sim, Good::Timber), 80);
-  // back at A it waits for a full load: the camp cuts 45 a minute
-  CHECK(run_until(sim, 6000, [&] { return train_cargo(sim, t).waiting_full_load; }));
+  CHECK(works_view(sim, c.mill, mv) && mv.made == cap && mv.output[0].amount == std::min<int64_t>(cap, kSawPile));
+  CHECK_EQ(stock(sim, Good::Timber), cap);
+  // back at A it waits for a full load: the camp cuts slower than the train runs
+  CHECK(run_until(sim, 12000, [&] { return train_cargo(sim, t).waiting_full_load; }));
   CHECK(sim.train(t).standing);
   const int64_t had = load_of(sim, t);
-  CHECK(had < 80);
-  CHECK(run_until(sim, 6000, [&] { return load_of(sim, t) == 80 && !sim.train(t).standing; }));
+  CHECK(had < cap);
+  CHECK(run_until(sim, 12000, [&] { return load_of(sim, t) == cap && !sim.train(t).standing; }));
   // events: first logs at A, first logs at B, first timber
   const std::vector<ChainEvent> ev = chain_events(sim, 0);
   CHECK(ev.size() >= 3);
@@ -318,7 +321,7 @@ TEST(chain_without_full_load_leaves) {
   const uint32_t t = c.log_train(6, false);  // 120 capacity, 80 waiting
   CHECK(run_until(sim, 3000, [&] { return sim.train(t).standing && sim.train(t).stops == 1; }));
   CHECK(run_until(sim, 3000, [&] { return !sim.train(t).standing; }));
-  CHECK(load_of(sim, t) >= 80 && load_of(sim, t) < 120);  // it left part full
+  CHECK(load_of(sim, t) >= kCampPile && load_of(sim, t) < 120);  // it left part full
   // a train with no wagon for the good waiting loads nothing and leaves after its three seconds
   Chain d;
   const uint32_t t2 = d.sim.exec(BuyVehicle{d.depot, VehicleKind::TankEngine}).train;
@@ -383,35 +386,36 @@ TEST(chain_costs_missing_and_undo) {
   // a clone costs its engines
   o = sim.test(CloneTrain{t1, 0});
   CHECK(!o.ok && o.reason == Reason::NotEnoughGoods);
-  set_stock(sim, Good::Timber, 100);
+  set_stock(sim, Good::Timber, 1000);
   o = sim.exec(CloneTrain{t1, 0});
   CHECK(o.ok && o.cost.size() == 1 && o.cost[0].amount == kCostTankEngine);
-  CHECK_EQ(stock(sim, Good::Timber), 70);
+  const int64_t x = 1000 - kCostTankEngine, c2 = 2 * kCostStationTile;
+  CHECK_EQ(stock(sim, Good::Timber), x);
   // a station's first eight tiles are free; a ninth and tenth cost 5 each
   o = sim.test(BuildStation{{5, 9}, {8, 9}, Axis::X});  // A grows to 8: free
   CHECK(o.ok && o.cost.empty());
   CHECK(sim.exec(BuildStation{{5, 9}, {8, 9}, Axis::X}).ok);
   o = sim.exec(BuildStation{{5, 8}, {6, 8}, Axis::X});
-  CHECK(o.ok && o.cost.size() == 1 && o.cost[0].amount == 2 * kCostStationTile);
-  CHECK_EQ(stock(sim, Good::Timber), 60);
+  CHECK(o.ok && o.cost.size() == 1 && o.cost[0].amount == c2);
+  CHECK_EQ(stock(sim, Good::Timber), x - c2);
   // undo gives it back, redo spends it again; removing gives nothing back
   const uint64_t h10 = sim.state_hash();
   o = sim.exec(Undo{});
-  CHECK(o.ok && o.cost.size() == 1 && o.cost[0].amount == -2 * kCostStationTile);
-  CHECK_EQ(stock(sim, Good::Timber), 70);
+  CHECK(o.ok && o.cost.size() == 1 && o.cost[0].amount == -c2);
+  CHECK_EQ(stock(sim, Good::Timber), x);
   o = sim.exec(Redo{});
-  CHECK(o.ok && o.cost.size() == 1 && o.cost[0].amount == 2 * kCostStationTile);
-  CHECK_EQ(stock(sim, Good::Timber), 60);
+  CHECK(o.ok && o.cost.size() == 1 && o.cost[0].amount == c2);
+  CHECK_EQ(stock(sim, Good::Timber), x - c2);
   CHECK_EQ(sim.state_hash(), h10);
   CHECK(sim.exec(RemoveStation{{5, 8}, {6, 8}}).ok);
-  CHECK_EQ(stock(sim, Good::Timber), 60);
+  CHECK_EQ(stock(sim, Good::Timber), x - c2);
   // redo refused when the stock is short now
   CHECK(sim.exec(Undo{}).ok);  // the station tiles come back: free (removal)
-  CHECK(sim.exec(Undo{}).ok);  // the two tiles go: 10 back
-  CHECK_EQ(stock(sim, Good::Timber), 70);
+  CHECK(sim.exec(Undo{}).ok);  // the two tiles go: given back
+  CHECK_EQ(stock(sim, Good::Timber), x);
   set_stock(sim, Good::Timber, 3);
   o = sim.test(Redo{});
-  CHECK(!o.ok && o.reason == Reason::NotEnoughGoods && o.missing.size() == 1 && o.missing[0].need == 10);
+  CHECK(!o.ok && o.reason == Reason::NotEnoughGoods && o.missing.size() == 1 && o.missing[0].need == c2);
   // in sandbox everything is free and open
   CHECK(sim.exec(SetSandbox{true}).ok);
   o = sim.test(BuyVehicle{c.depot, VehicleKind::TenderEngine});
@@ -437,19 +441,20 @@ TEST(chain_bridges_tunnels_signals_cost_and_lock) {
   Outcome o = lng.test(BuildBridge{{11, 10}, {17, 10}});
   CHECK(!o.ok && o.reason == Reason::Locked && o.locked_by == kNodeBridgesTunnels);
   CHECK(!o.bridges_added.empty());
+  CHECK(o.cost.size() == 1 && o.cost[0].amount == 5 * kCostLongBridgeSpan);  // five tiles between its heads
   // a short bridge (x 11 to 13 over a trench of one tile: 3 tiles, 1 between the heads) is open and costs 10 timber
   Sim sht = trench(13);
   o = sht.test(BuildBridge{{11, 10}, {13, 10}});
   CHECK(!o.ok && o.reason == Reason::NotEnoughGoods);
   CHECK(o.cost.size() == 1 && o.cost[0].amount == kCostBridgeSpan);
   CHECK(o.missing.size() == 1 && o.missing[0].need == kCostBridgeSpan && o.missing[0].have == 0);
-  set_stock(sht, Good::Timber, 25);
+  set_stock(sht, Good::Timber, kCostBridgeSpan + 15);
   const uint64_t h0 = sht.state_hash();
   o = sht.exec(BuildBridge{{11, 10}, {13, 10}});
   CHECK(o.ok);
   CHECK_EQ(stock(sht, Good::Timber), 15);
   CHECK(sht.exec(Undo{}).ok);
-  CHECK_EQ(stock(sht, Good::Timber), 25);
+  CHECK_EQ(stock(sht, Good::Timber), kCostBridgeSpan + 15);
   CHECK_EQ(sht.state_hash(), h0);
   // signals: locked by node 1 at the start, then 3 timber a new signal, a change is free
   Sim s2 = flat(40, 3);
@@ -464,10 +469,10 @@ TEST(chain_bridges_tunnels_signals_cost_and_lock) {
   CHECK(!o.ok && o.reason == Reason::NotEnoughGoods && o.cost[0].amount == kCostSignal);
   set_stock(s2, Good::Timber, 10);
   CHECK(s2.exec(BuildSignal{{4, 20}, Piece::WE, SignalKind::Block, SignalFacing::Forward}).ok);
-  CHECK_EQ(stock(s2, Good::Timber), 7);
+  CHECK_EQ(stock(s2, Good::Timber), 10 - kCostSignal);
   o = s2.exec(BuildSignal{{4, 20}, Piece::WE, SignalKind::Path, SignalFacing::Forward});
   CHECK(o.ok && o.cost.empty());
-  CHECK_EQ(stock(s2, Good::Timber), 7);
+  CHECK_EQ(stock(s2, Good::Timber), 10 - kCostSignal);
   // the tender engine is locked by node 2 (buying and cloning)
   CHECK(vehicle_locked_by(s2, VehicleKind::TenderEngine) == kNodeStrongerEngine);
   CHECK(vehicle_locked_by(s2, VehicleKind::TankEngine) == 0);
@@ -501,19 +506,19 @@ TEST(chain_research_select_count_open) {
   CHECK(node(sim, kNodeSignalling).state == NodeState::Waiting);
   CHECK(node(sim, kNodeBridgesTunnels).state == NodeState::Selected);
   const uint32_t t = c.log_train(4, true);
-  CHECK(run_until(sim, 6000, [&] { return stock(sim, Good::Timber) >= 30; }));
+  CHECK(run_until(sim, 12000, [&] { return stock(sim, Good::Timber) >= 30; }));
   const int64_t counted3 = node(sim, kNodeBridgesTunnels).deeds[0].progress;
   CHECK(counted3 >= 30);
   CHECK_EQ(node(sim, kNodeSignalling).deeds[0].progress, 0);
   // switch to node 1: node 3 keeps its count, node 1 counts from now
   CHECK(sim.exec(SelectNode{kNodeSignalling}).ok);
-  CHECK(run_until(sim, 6000, [&] { return node(sim, kNodeSignalling).deeds[0].progress >= 40; }));
+  CHECK(run_until(sim, 90000, [&] { return node(sim, kNodeSignalling).deeds[0].progress >= kDeedSignallingTimber; }));
   CHECK_EQ(node(sim, kNodeBridgesTunnels).deeds[0].progress, counted3);
   // node 1 needs two trains under way: it waits
   CHECK(node(sim, kNodeSignalling).state == NodeState::Selected);
   CHECK(sim.test(BuildSignal{{15, 10}, Piece::WE, SignalKind::Path, SignalFacing::Forward}).reason == Reason::Locked);
   // a second train (30 timber) under way opens it; the next waiting node in tree order is selected
-  CHECK(run_until(sim, 6000, [&] { return stock(sim, Good::Timber) >= 30; }));
+  CHECK(run_until(sim, 30000, [&] { return stock(sim, Good::Timber) >= kCostTankEngine; }));
   const uint32_t t2 = sim.exec(BuyVehicle{c.depot, VehicleKind::TankEngine}).train;
   CHECK(t2 != 0);
   CHECK(sim.exec(AddOrder{t2, -1, OrderKind::Station, c.b}).ok);
@@ -617,7 +622,7 @@ TEST(chain_determinism_long_run_and_replay) {
   auto make = [] {
     Chain c;
     detail::set_crashes(c.sim, false);
-    set_stock(c.sim, Good::Timber, 100);  // the second engine costs 30
+    set_stock(c.sim, Good::Timber, 1000);  // the second engine costs timber
     c.log_train(4, true);
     c.log_train(2, false);
     return c;
@@ -633,12 +638,12 @@ TEST(chain_determinism_long_run_and_replay) {
     }
   }
   CHECK_EQ(a.sim.state_hash(), b.sim.state_hash());
-  CHECK(stock(a.sim, Good::Timber) > 300);
-  CHECK(stock(a.sim, Good::Logs) > 300);
+  CHECK(stock(a.sim, Good::Timber) > 1000 - kCostTankEngine + 150);
+  CHECK(stock(a.sim, Good::Logs) > 150);
   // a replay of the log on the same start gives the same hash
   Chain r;
   detail::set_crashes(r.sim, false);
-  set_stock(r.sim, Good::Timber, 100);
+  set_stock(r.sim, Good::Timber, 1000);
   const std::vector<LoggedCommand> log = a.sim.command_log();
   // the fixture's own commands are in both logs: replay those made after it
   const size_t skip = r.sim.command_log().size();
@@ -675,13 +680,13 @@ TEST(chain_station_goods_go_with_it_and_undo) {
   place_camp(sim, {10, 10});
   const uint32_t st = sim.exec(BuildStation{{12, 6}, {12, 9}, Axis::Y}).station;
   for (int i = 0; i < kLoadStepTicks; ++i) sim.step();
-  CHECK_EQ(waiting(sim, st, Good::Logs), 80);
+  CHECK_EQ(waiting(sim, st, Good::Logs), kCampPile);
   const uint64_t h = sim.state_hash();
   CHECK(sim.exec(RemoveStation{{12, 6}, {12, 9}}).ok);
   CHECK(sim.station(st) == nullptr);
   CHECK(raw(sim).waiting.count(st) == 0);
   CHECK(sim.exec(Undo{}).ok);
-  CHECK_EQ(waiting(sim, st, Good::Logs), 80);
+  CHECK_EQ(waiting(sim, st, Good::Logs), kCampPile);
   CHECK_EQ(sim.state_hash(), h);
   // a camp map keeps its option through a save
   MapOptions o;
@@ -694,30 +699,101 @@ TEST(chain_station_goods_go_with_it_and_undo) {
   CHECK_EQ(d.state_hash(), c.state_hash());
 }
 
-TEST(chain_no_unloading_what_was_just_loaded) {
-  // one station reaches both the camp and a sawmill: a log train loads there and leaves, it does not feed the logs
-  // straight back to the sawmill
+TEST(chain_goods_never_go_back_to_their_station) {
+  // station A reaches the camp and a sawmill: logs loaded at A are never unloaded at A, on this stop or a later one;
+  // they go to the sawmill at B
   Sim sim = flat(40, 2);
   CHECK(sim.exec(SetSandbox{false}).ok);
   place_camp(sim, {5, 12});
   const uint32_t a = sim.exec(BuildStation{{5, 10}, {8, 10}, Axis::X}).station;
-  CHECK(sim.exec(BuildWorks{{7, 6}, WorksKind::Sawmill, false}).ok);  // 7..9, 6..7: within reach of A
+  const Outcome wa = sim.exec(BuildWorks{{7, 6}, WorksKind::Sawmill, false});  // 7..9, 6..7: within reach of A
+  CHECK(wa.ok);
   CHECK(build(sim, 9, 10, Piece::WE, 20, 10).ok);
   const uint32_t b = sim.exec(BuildStation{{21, 10}, {24, 10}, Axis::X}).station;
   const uint32_t depot = sim.exec(BuildDepot{{12, 11}, Edge::S}).depots_added.front().id;
   CHECK(station_goods(sim, a).takes.size() == 1 && station_goods(sim, a).gives.size() == 1);
   const uint32_t t = sim.exec(BuyVehicle{depot, VehicleKind::TankEngine}).train;
-  for (int i = 0; i < 4; ++i) CHECK(sim.exec(BuyVehicle{depot, VehicleKind::LogWagon}).ok);
+  for (int i = 0; i < 3; ++i) CHECK(sim.exec(BuyVehicle{depot, VehicleKind::LogWagon}).ok);
   CHECK(sim.exec(AddOrder{t, -1, OrderKind::Station, a}).ok);
   CHECK(sim.exec(AddOrder{t, -1, OrderKind::Station, b}).ok);
+  CHECK(sim.exec(SetOrderFullLoad{t, 0, true}).ok);
   CHECK(sim.exec(StartStopTrain{t, false}).ok);
   CHECK(run_until(sim, 3000, [&] { return sim.train(t).stops == 1; }));
-  CHECK(run_until(sim, 600, [&] { return !sim.train(t).standing; }));
-  CHECK_EQ(load_of(sim, t), 80);
+  CHECK(run_until(sim, 3000, [&] { return !sim.train(t).standing; }));
+  CHECK_EQ(load_of(sim, t), 3 * kWagonCapacity);
+  // B takes nothing (no sawmill there yet): back at A with the same logs, still nothing unloads at A
+  CHECK(run_until(sim, 6000, [&] { return sim.train(t).stops == 3 && sim.train(t).standing; }));
+  for (int i = 0; i < 300; ++i) sim.step();
+  WorksView mv;
+  CHECK(works_view(sim, wa.works_added[0].id, mv) && mv.made == 0 && mv.input[0].amount == 0);
   CHECK_EQ(stock(sim, Good::Timber), 0);
-  // back at A (B takes nothing) it unloads into the sawmill first, then loads again
-  CHECK(run_until(sim, 3000, [&] { return sim.train(t).stops == 3; }));
-  CHECK(run_until(sim, 600, [&] { return stock(sim, Good::Timber) > 0; }));
+  // a sawmill at B: the logs go there
+  const Outcome wb = sim.exec(BuildWorks{{21, 12}, WorksKind::Sawmill, false});
+  CHECK(wb.ok);
+  CHECK(run_until(sim, 12000, [&] { return stock(sim, Good::Timber) > 0; }));
+  CHECK(works_view(sim, wb.works_added[0].id, mv) && mv.made > 0);
+  CHECK(works_view(sim, wa.works_added[0].id, mv) && mv.made == 0);
+}
+
+TEST(chain_first_come_first_loaded) {
+  // two full-load trains at one camp station: the first fills before the second takes a log
+  Chain c;
+  Sim& sim = c.sim;
+  detail::set_crashes(sim, false);  // one platform: the trains stand on it together (the 1b behaviour)
+  set_stock(sim, Good::Timber, 1000);
+  detail::State& st = raw(sim);
+  for (detail::WorksData& w : st.works)
+    if (w.id == c.camp) w.out[0] = 0;  // an empty pile: the logs come slowly
+  const uint32_t t1 = c.log_train(3, true);
+  CHECK(run_until(sim, 3000, [&] { return sim.train(t1).standing && sim.train(t1).stops == 1; }));
+  const uint32_t t2 = c.log_train(3, true);
+  CHECK(run_until(sim, 3000, [&] { return sim.train(t2).standing && sim.train(t2).stops == 1; }));
+  CHECK(load_of(sim, t1) < 3 * kWagonCapacity);
+  bool turn_seen = false;
+  while (sim.train(t1).standing && sim.tick() < 40000) {
+    CHECK_EQ(load_of(sim, t2), 0);
+    turn_seen = turn_seen || train_cargo(sim, t2).stall == Stall::WaitsTurn;
+    sim.step();
+  }
+  CHECK_EQ(load_of(sim, t1), 3 * kWagonCapacity);
+  CHECK(turn_seen);
+  CHECK(run_until(sim, 6000, [&] { return load_of(sim, t2) > 0; }));
+  CHECK(train_cargo(sim, t2).stall == Stall::None);
+}
+
+TEST(chain_stalls) {
+  Sim sim = flat(40, 2);
+  CHECK(sim.exec(SetSandbox{false}).ok);
+  const uint32_t cp = place_camp(sim, {5, 12});
+  const Outcome w = sim.exec(BuildWorks{{25, 25}, WorksKind::Sawmill, false});
+  WorksView v;
+  CHECK(works_view(sim, cp, v) && v.stall == Stall::NoStation);
+  CHECK(works_view(sim, w.works_added[0].id, v) && v.stall == Stall::NoStation);
+  const uint32_t far = sim.exec(BuildStation{{30, 5}, {33, 5}, Axis::X}).station;
+  CHECK(station_goods(sim, far).stall == Stall::ReachesNothing);
+  const uint32_t a = sim.exec(BuildStation{{5, 10}, {8, 10}, Axis::X}).station;
+  CHECK(station_goods(sim, a).stall == Stall::None);
+  CHECK(works_view(sim, cp, v) && v.stall == Stall::None);
+  const uint32_t b = sim.exec(BuildStation{{25, 23}, {28, 23}, Axis::X}).station;
+  CHECK(works_view(sim, w.works_added[0].id, v) && v.stall == Stall::NoInput);
+  // a coach train standing at A where logs wait: nothing of it fits
+  CHECK(build(sim, 9, 10, Piece::WE, 20, 10).ok);
+  const uint32_t depot = sim.exec(BuildDepot{{12, 11}, Edge::S}).depots_added.front().id;
+  const uint32_t t = sim.exec(BuyVehicle{depot, VehicleKind::TankEngine}).train;
+  CHECK(sim.exec(BuyVehicle{depot, VehicleKind::Coach}).ok);
+  CHECK(sim.exec(AddOrder{t, -1, OrderKind::Station, a}).ok);
+  CHECK(sim.exec(AddOrder{t, -1, OrderKind::Station, far}).ok);
+  CHECK(sim.exec(StartStopTrain{t, false}).ok);
+  CHECK(run_until(sim, 3000, [&] { return sim.train(t).standing && sim.train(t).stops == 1; }));
+  bool fits_nothing = false;
+  while (sim.train(t).standing) {
+    fits_nothing = fits_nothing || train_cargo(sim, t).stall == Stall::NothingFits;
+    sim.step();
+  }
+  CHECK(fits_nothing);
+  CHECK(train_cargo(sim, t).stall == Stall::None);  // under way: no stall
+  (void)b;
+  CHECK(std::strcmp(stall_key(Stall::PileFull), "stall_pile_full") == 0);
 }
 
 TEST(chain_turned_sawmill_and_locked_clone) {

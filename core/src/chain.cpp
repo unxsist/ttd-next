@@ -453,7 +453,9 @@ WorksView make_view(const State& s, const WorksData& w) {
   v.stations = reaching(s, w);
   if (k.source && !v.stations.empty()) v.sends_to = v.stations.front();
   if (v.stations.empty()) v.stall = Stall::NoStation;
-  else if (k.source && !w.out.empty() && w.out[0] >= k.pile_cap) v.stall = Stall::PileFull;
+  else if (k.source && !w.out.empty() && w.out[0] >= k.pile_cap && !k.makes.empty() &&
+           waiting_get(s, v.sends_to, k.makes[0].good) >= kStationWaitCap)
+    v.stall = Stall::PileFull;  // its station is full too: no train takes the goods away
   else if (!k.source && !v.working) {
     bool any = false;
     for (int32_t x : w.in) any = any || x > 0;
@@ -885,7 +887,7 @@ void chain_price(const State& s, const Command& cmd, Outcome& o, UndoEntry* e) {
     for (const Bridge& b : o.bridges_added) {
       const int len = std::abs(b.b.x - b.a.x) + std::abs(b.b.y - b.a.y) + 1;  // head to head
       if (len > kShortBridge && !lock) lock = unlock_node(s, Unlock::LongBridges);
-      add_cost(cost, Good::Timber, int64_t(len - 2) * kCostBridgeSpan);
+      add_cost(cost, Good::Timber, int64_t(len - 2) * (len > kShortBridge ? kCostLongBridgeSpan : kCostBridgeSpan));
     }
   } else if (std::holds_alternative<BuildTunnel>(cmd)) {
     lock = unlock_node(s, Unlock::Tunnels);

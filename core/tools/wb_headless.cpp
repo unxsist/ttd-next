@@ -37,6 +37,8 @@
 //   expect missing good (the last was refused for want of it)   expect lockedby node   expect node id open|waiting|selected
 //   expect selected node   expect waiting station good N (at least)   expect load train N (at least, all wagons)
 //   expect camps N (at least)   expect works N (exactly, all kinds)   expect sandbox 0|1   expect made works N (at least)
+//   mark (the pace clock starts)   clock label (minutes since the mark, and the stock)   expect since MIN MAX (minutes)
+//   chainsite [camp] (the next camp no station reaches yet, or that camp)
 //   set stoponlyordered 0|1   set adjust 0|1 (land adjusts)
 //   expect status id key | expect stops id N | expect orders id N | expect stations N | expect cur id N
 //   expect depot id D (inside depot D; 0 on the map) | expect vehicles id N
@@ -474,6 +476,7 @@ int main(int argc, char** argv) {
       uint32_t deadlocks = 0, crashes = 0, lost = 0, least_stops = 0;
     } watch;
     int lineno = 0;
+    uint64_t mark_tick = 0;  // 2a: `mark` and `clock`
     while (std::getline(in, ln)) {
       ++lineno;
       if (const size_t hp = ln.find('#'); hp != std::string::npos) ln.resize(hp);
@@ -826,6 +829,12 @@ int main(int argc, char** argv) {
           }
           good = what == "camps" ? camps >= std::atoll(arg.c_str()) : all == std::atoll(arg.c_str());
           if (!good) std::printf("  (%lld camps, %lld works)\n", camps, all);
+        } else if (what == "since") {  // 2a: expect since MIN_MINUTES MAX_MINUTES (since `mark`, normal speed)
+          std::string arg2;
+          ss >> arg2;
+          const double m = double(sim.tick() - mark_tick) / (30.0 * 60.0);
+          good = m >= std::atof(arg.c_str()) && m <= std::atof(arg2.c_str());
+          if (!good) std::printf("  (%.1f minutes since the mark)\n", m);
         } else if (what == "sandbox") {
           good = wb::sandbox(sim) == (std::atoi(arg.c_str()) != 0);
         } else if (what == "made") {
@@ -1022,6 +1031,16 @@ int main(int argc, char** argv) {
           std::printf("town %u \"%s\" %s centre %d %d, %u houses, box %d %d - %d %d\n", tw.id, tw.name.c_str(),
                       tw.size == wb::TownSize::Town ? "town" : tw.size == wb::TownSize::Village ? "village" : "hamlet",
                       tw.centre.x, tw.centre.y, tw.houses, tw.lo.x, tw.lo.y, tw.hi.x, tw.hi.y);
+      } else if (op == "mark") {  // 2a: the pace model's clock starts here
+        mark_tick = sim.tick();
+        std::printf("mark at tick %llu\n", (unsigned long long)mark_tick);
+      } else if (op == "clock") {
+        std::string label;
+        std::getline(ss, label);
+        const unsigned long long dt = sim.tick() - mark_tick;
+        std::printf("clock %5.1f min (%llu ticks) after mark:%s | stock", double(dt) / (30.0 * 60.0), dt, label.c_str());
+        for (const wb::GoodAmount& a : wb::stock(sim)) std::printf(" %lld %s", (long long)a.amount, wb::good_key(a.good));
+        std::printf("\n");
       } else if (op == "sandbox") {  // 2a
         std::string v;
         ss >> v;
@@ -1122,7 +1141,9 @@ int main(int argc, char** argv) {
         std::printf("%-10s %s %lld %s after %d ticks\n", op.c_str(), a1.c_str(), n, ok ? "reached" : "NOT REACHED", k);
         if (!ok) ++failed;
       } else if (op == "chainsite") {
-        const wbsites::ChainSite c = wbsites::chain_site(sim);
+        unsigned only = 0;
+        ss >> only;
+        const wbsites::ChainSite c = wbsites::chain_site(sim, only);
         if (!c.found) std::printf("chainsite: none\n");
         else {
           std::printf("chainsite: camp %u, line on row %d, camp station at x %d, mill station at x %d, depot %d %d\n",

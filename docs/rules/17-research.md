@@ -29,14 +29,18 @@ tree order is selected (the player may change it).
 
 | Node | Opens | Deeds |
 |---|---|---|
-| Signalling | the signal tool: all six kinds, the drag and Suggest | 40 timber made; two trains under way |
-| A stronger engine | the tender engine | 120 timber made; two towns linked |
-| Bridges and tunnels | bridges longer than four tiles head to head; tunnels | 200 timber made; three stations |
+| Signalling | the signal tool: all six kinds, the drag and Suggest | 300 timber made; two trains under way |
+| A stronger engine | the tender engine | 800 timber made; two towns linked |
+| Bridges and tunnels | bridges longer than four tiles head to head; tunnels | 1,200 timber made; three stations |
 | Brick and stone (later) | shown locked | |
 | The next age (later) | shown locked | |
 
-With one camp (45 logs a minute) and a four-wagon log train, the first 40 timber come within about two minutes of the
-first delivery and all three nodes within about ten minutes of timber; a second camp halves that.
+The amounts are in the table at the top of `chain.h`. They are set for an hour's pace (modelled in
+`core/tests/scripts/chain-pace.txt`; `16-goods-and-stock.md`, "The pace"): Signalling about 10 minutes after the first
+log train starts, A stronger engine about 25, Bridges and tunnels about 45, when the player joins a second camp once a
+second engine can be paid and a third after Signalling. With one camp alone (20 logs a minute) they take about 13, 55
+and 115 minutes. Signalling's second deed (two trains under way) is why the second camp comes before Signalling in the
+model, not after it: signals are locked until then, so the second train needs a line of its own.
 
 ## Locks
 

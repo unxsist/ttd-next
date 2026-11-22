@@ -28,16 +28,18 @@ The basics are free, always, so a player can never be stuck: track, land (raise,
 removing anything, a station's first **eight** platform tiles, wagons and coaches, works (a sawmill), and the first
 engine while the company has none (the tank engine).
 
-Timber pays for the rest (first numbers, `chain.h`):
+Timber pays for the rest. Every number of the slice is in one table at the top of `core/include/wb/chain.h`
+("The numbers"), set on 2026-11-22 for an hour's pace (`core/tests/scripts/chain-pace.txt`, below):
 
 | What | Cost |
 |---|---|
-| A bridge: each tile between its heads | 10 timber |
-| A tunnel: each tile, mouths included | 15 timber |
-| A new signal (on a piece without one; changing a signal's kind or facing is free) | 3 timber |
-| A station's platform tiles beyond its first eight | 5 timber each |
-| A tank engine while the company already has an engine | 30 timber |
-| A tender engine | 60 timber |
+| A short bridge (up to 4 tiles head to head): each tile between its heads | 30 timber |
+| A long bridge (opened by research): each tile between its heads | 100 timber |
+| A tunnel (opened by research): each tile, mouths included | 120 timber |
+| A new signal (on a piece without one; changing a signal's kind or facing is free) | 5 timber |
+| A station's platform tiles beyond its first eight | 10 timber each |
+| A tank engine while the company already has an engine | 120 timber (about two round trips of a first line) |
+| A tender engine | 300 timber |
 | A clone | what its engines cost (its wagons are free) |
 
 - **Sharpened from the plan:** "a small station (up to two tracks, four tiles long)" became "a station's first eight
@@ -60,8 +62,8 @@ unit takes, and the cap of its own pile.
 
 | Kind | Footprint | Takes | Makes | A unit every | Pile cap |
 |---|---|---|---|---|---|
-| Woodcutters' camp (source) | 2 x 2 | | 1 log | 40 ticks (45 a minute) | 80 logs |
-| Sawmill (works) | 3 x 2 | 1 log | 1 timber | 20 ticks (90 a minute) | 60 timber (shown only) |
+| Woodcutters' camp (source) | 2 x 2 | | 1 log | 90 ticks (20 a minute) | 60 logs (one three-wagon load) |
+| Sawmill (works) | 3 x 2 | 1 log | 1 timber | 20 ticks (90 a minute: four camps' worth) | 60 timber (shown only) |
 
 - **A camp cuts logs at its steady rate into its pile, served or not, until the pile is full; then it waits.** A new
   map starts with every camp's pile full, so the first train loads at once.
@@ -119,17 +121,51 @@ as without it):
   (`kLoadPerStep`):
   1. **Unload** first: goods the station takes go to the works that takes them. While anything unloads nothing loads.
   2. **Load** then: each wagon takes what waits of its good, up to its capacity. A raw good counts in the stock now.
-     Once it has loaded in a stop nothing more unloads in that stop, so a station that reaches both a camp and a
-     sawmill never hands the logs it just gave straight back (TTD never delivers goods to the station they came from;
-     ours is the simpler per-stop form).
+  - **Goods never go back where they came from** (as TTD refuses cargo at its source station): each wagon remembers
+    the station its load was taken on at (the last one, when a wagon is topped up elsewhere) and never unloads it
+    there, on this stop or any later one. A station that reaches both a camp and a sawmill does not loop on the spot;
+    its logs go to a sawmill elsewhere.
   3. The train leaves when a step moves nothing, unless its order for this station has the **full-load** flag and a
      wagon that carries a good is not full: then it waits (TTD's "full load of everything").
-- Two trains loading at one station share what waits, each on its own half-second beat (the beat is set by the tick
-  and the train's number); there is no reservation for the first to arrive as yet.
+- **First come, first loaded.** A train standing at a station loads a good only when no train that stopped there before
+  it still has room for that good. The first takes what waits until it is full or leaves; the second waits its turn
+  while goods it could take wait there (`Stall::WaitsTurn`), then loads. So a second train cannot starve a full-load
+  order. (Order of arrival: the tick it stopped, then the train number.)
 - `SetOrderFullLoad{train, index, on}` sets the flag on a station order (`NotAStationOrder` for a depot order). It is
   not an undo step, as the other order commands. A train with no orders, or stopping on the way at a station that is
   not its order's, loads and unloads but never waits for a full load.
 - Trains run on nothing in 2a (fuel comes with the first whole age).
+
+## Why nothing happens (`Stall`, for a small picture over the place)
+
+| Where | Stall | When |
+|---|---|---|
+| Camp or works | NoStation | no station reaches it (a camp's pile fills and stays full) |
+| Camp | PileFull | its pile and its station are both full: no train takes the logs away |
+| Works | NoInput | nothing to work and not working (a sawmill without logs) |
+| Station | ReachesNothing | it reaches no camp or works |
+| Train at a station | NothingFits | goods wait here but none of its wagons takes them, or it waits for a full load of goods that never come here |
+| Train at a station | WaitsTurn | goods it could take wait here, but a train that came first takes them |
+
+## The pace (modelled, `core/tests/scripts/chain-pace.txt`, a ctest)
+
+Seed 1 with the world and camps, normal speed, minutes after the first log train starts. One three-wagon train on the
+first camp (full load); a second camp and train as soon as a second engine can be paid, after a minute and a half of
+building; after Signalling two minutes for signals and the town link, a minute and a half more, then the third camp
+and train.
+
+| What | Minutes |
+|---|---|
+| The first timber | 0.7 |
+| A short river bridge (60 timber) can be paid | 1.3 |
+| A second engine (120 timber) can be paid | 4.1 |
+| Signalling opens | 9.5 |
+| A stronger engine opens | 24.2 |
+| Bridges and tunnels opens | 43.6 (about 2,000 timber in hand: a long bridge of ten tiles costs 800, a six-tile tunnel 720) |
+
+With the first camp alone (`chain-first.txt`) the nodes open at about 13, 55 and 115 minutes: the later nodes come
+within the hour only when the player joins more camps. The test holds each time in a window (8-12, 21-29, 39-51
+minutes), so a change of the numbers that breaks the pace shows at once.
 
 ## Sandbox
 

@@ -1,0 +1,122 @@
+# playtest round 2: the camera fix (d7a8d0fe) in the game, on the demo railway: Follow, and the player taking the
+# camera back (keys, right-drag, wheel, Q/E); Show on first-arrival cards and the handbook's working example from far
+# away; a Show glide stopped by a right-drag and by the wheel; the steam at Fast at Norria's terminus (findings 5, 5b).
+#   tools/game/run.sh cam tools/game/scripts/play_camera.txt --res 3440x1440
+preset 3
+load demo.wbsave
+play
+speed 1
+waitsec 3
+cam 73 51.5 -30 30
+wait 10
+jshot pc00_start
+# Follow train 1
+open train 1
+wait 6
+xmouse ui:train_follow
+wait 3
+xclick
+wait 2
+jshot pc01_follow_0
+waitsec 1
+jshot pc02_follow_1s
+waitsec 3
+jshot pc03_follow_4s
+# the wheel and Q while following: it keeps following
+xmouse 1720 720
+xwheel 2
+waitsec 1
+jshot pc04_follow_zoomed
+xkey Q
+waitsec 2
+jshot pc05_follow_turned
+# keys pan: Follow lets go and the view stays where it was put
+keyhold D 40
+wait 5
+jshot pc06_after_keys
+waitsec 2
+jshot pc07_after_keys_2s
+# Follow again, then a right-drag in the middle of the glide: it lets go at once
+xmouse ui:train_follow
+wait 3
+xclick
+wait 4
+xmouse 1720 720
+xpress r
+xmouse 1900 800
+wait 3
+xmouse 2200 900
+wait 3
+xrelease r
+wait 2
+jshot pc08_after_rdrag
+waitsec 2
+jshot pc09_after_rdrag_2s
+close
+# first-arrival cards: run a little on Fast so trains arrive, then Show each from far away
+speed 4
+waitsec 6
+speed 1
+cam 30 100 -30 30
+wait 10
+jshot pc10_far_cards
+xmouse ui:card_show_arrive_1
+wait 3
+xclick
+waitsec 2
+jshot pc11_show_arrive_1
+cam 30 100 -30 30
+wait 10
+xmouse ui:card_show_arrive_2
+wait 3
+xclick
+waitsec 2
+jshot pc12_show_arrive_2
+cam 30 100 -30 30
+wait 10
+xmouse ui:card_show_arrive_3
+wait 3
+xclick
+waitsec 2
+jshot pc13_show_arrive_3
+# a Show glide stopped by the wheel after 4 frames
+cam 30 100 -30 30
+wait 10
+xmouse ui:card_show_arrive_4
+wait 3
+xclick
+wait 4
+xmouse 1720 720
+xwheel -2
+waitsec 2
+jshot pc14_show_stopped_by_wheel
+# the handbook's working example from far away
+cam 30 100 -30 30
+wait 10
+handbook signals
+wait 10
+xmouse ui:hb_example_0
+wait 3
+xclick
+waitsec 2
+jshot pc15_hb_example
+handbook off
+# the train list: a click on a train opens its panel
+xkey L
+wait 6
+xmouse ui:open_train_2
+wait 3
+xclick
+wait 6
+jshot pc16_list_click
+close
+# steam at Fast and standing at Norria's terminus
+cam 73 51.5 -30 14
+speed 4
+waitsec 4
+jshot pc17_terminus_fast
+speed 1
+waitsec 3
+jshot pc18_terminus_normal
+expect stand_ins_max 99
+quit

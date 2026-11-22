@@ -34,3 +34,4 @@ add_test(NAME wb_tests COMMAND wb_tests)
 # The seed scenarios through the headless tool (a failed `expect` exits 1).
 add_test(NAME seed1_1a COMMAND wb_headless --seed 1 --script ${CMAKE_CURRENT_SOURCE_DIR}/tests/scripts/seed1-1a.txt)
 add_test(NAME seed1_1b COMMAND wb_headless --seed 1 --script ${CMAKE_CURRENT_SOURCE_DIR}/tests/scripts/seed1-1b.txt)
+add_test(NAME seed1_world COMMAND wb_headless --seed 1 --script ${CMAKE_CURRENT_SOURCE_DIR}/tests/scripts/seed1-world.txt)

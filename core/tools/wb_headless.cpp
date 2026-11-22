@@ -339,6 +339,9 @@ void print_outcome(const char* what, const wb::Outcome& o) {
   if (o.station) std::printf(" station %u", o.station);
   if (!o.depots_added.empty()) std::printf(" depot %u", o.depots_added[0].id);
   if (o.train) std::printf(" (train %u)", o.train);
+  if (!o.crossings_added.empty()) std::printf(" +%zu level crossing", o.crossings_added.size());
+  if (!o.crossings_removed.empty()) std::printf(" -%zu level crossing", o.crossings_removed.size());
+  if (!o.rocks_cleared.empty()) std::printf(" %zu tiles of rocks", o.rocks_cleared.size());
   if (!o.tiles_refused.empty()) std::printf(" %zu tiles refused, first (%d,%d)", o.tiles_refused.size(), o.tiles_refused[0].x, o.tiles_refused[0].y);
   std::printf("\n");
 }

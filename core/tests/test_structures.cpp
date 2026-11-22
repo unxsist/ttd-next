@@ -89,6 +89,7 @@ TEST(bridge_head_shapes) {
   CHECK(sim.exec(BuildBridge{{5, 19}, {9, 19}}).reason == Reason::BridgeHeadSlope);
   // land too high under the span
   Sim s2 = flat(32, 2);
+  no_adjust(s2);  // land adjusts would cut it (test_adjust.cpp)
   set_point(s2, 8, 10, 3);
   set_point(s2, 8, 11, 3);
   const Outcome high = s2.exec(BuildBridge{{5, 10}, {10, 10}});

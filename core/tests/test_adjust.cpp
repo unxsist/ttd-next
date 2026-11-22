@@ -191,6 +191,27 @@ TEST(adjust_bridge_heads_are_shaped) {
   CHECK(r.reason == Reason::BridgeEndsDiffer);
 }
 
+TEST(adjust_bridge_cuts_land_touching_the_deck) {
+  // flat heads at 2 (deck 3) over a bump at 3: cut to 2; a bump at 4 still refuses
+  Sim sim = flat(32, 2);
+  set_point(sim, 8, 10, 3);
+  set_point(sim, 8, 11, 3);
+  Outcome o;
+  exec_undo_redo(sim, BuildBridge{{5, 10}, {10, 10}}, &o);
+  CHECK(o.ok);
+  CHECK_EQ(int(o.points_moved.size()), 2);
+  Sim hi = flat(32, 2);
+  set_point(hi, 8, 10, 3);
+  set_point(hi, 8, 11, 4);
+  set_point(hi, 8, 12, 3);
+  set_point(hi, 7, 11, 3);
+  set_point(hi, 9, 11, 3);
+  CHECK(one_level_rule(hi));
+  const Outcome r = hi.exec(BuildBridge{{5, 10}, {10, 10}});
+  CHECK(!r.ok);
+  CHECK(r.reason == Reason::BridgeLandTooHigh);
+}
+
 TEST(adjust_station_levelled) {
   Sim sim = flat(32, 2);
   set_tile(sim, {10, 10}, 2, 2, 3, 3);  // one row of the footprint on a slope across

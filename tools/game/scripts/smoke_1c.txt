@@ -76,7 +76,7 @@ sigkind 4
 
 # the helper: point at the loop, see its suggestion and its reasons, click to place them
 suggest on
-xmouse tile:49.5,31.5
+xmouse tile:52.5,31.5
 wait 8
 expect suggest_known
 jshot c05_suggest_loop

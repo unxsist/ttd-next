@@ -140,7 +140,7 @@ hud on
 # which signal: the helper's ghost and reasons at the loop
 tool signal
 suggest on
-xmouse tile:49.5,31.5
+xmouse tile:52.5,31.5
 wait 8
 cam 50 31.5 -30 14
 wait 10

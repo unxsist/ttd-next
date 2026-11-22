@@ -414,15 +414,12 @@ void AWbTownLife::Gates(float Dt)
 	}
 	bool bMoved = bAny;
 	for (FCrossing& Cr : Crossings) { bMoved |= Cr.bMoved; Cr.bMoved = false; }
-	if (GateL->GetInstanceCount() != L.Num() || GateR->GetInstanceCount() != R.Num())
+	// fix-2a: with last frame's transforms (motion vectors), and once more after a swing ends, so the still gate's
+	// previous transform is its own (a stale one would read as motion for ever)
+	if (GateL->GetInstanceCount() != L.Num() || GateR->GetInstanceCount() != R.Num() || bMoved || GateMotion[0].bMoved || GateMotion[1].bMoved)
 	{
-		GateL->ClearInstances(); GateR->ClearInstances();
-		GateL->AddInstances(L, false, true, false); GateR->AddInstances(R, false, true, false);
-	}
-	else if (bMoved)
-	{
-		GateL->BatchUpdateInstancesTransforms(0, L, true, true, true);
-		GateR->BatchUpdateInstancesTransforms(0, R, true, true, true);
+		GateMotion[0].Set(GateL, L);
+		GateMotion[1].Set(GateR, R);
 	}
 }
 
@@ -611,9 +608,7 @@ void AWbTownLife::WaterBirds(float Dt)
 	}
 	for (int32 m = 0; m < 3; ++m)
 	{
-		UInstancedStaticMeshComponent* C = Birds[m];
-		if (C->GetInstanceCount() != X[m].Num()) { C->ClearInstances(); if (X[m].Num()) { C->AddInstances(X[m], false, true, false); } }
-		else if (X[m].Num()) { C->BatchUpdateInstancesTransforms(0, X[m], true, true, true); }
+		BirdMotion[m].Set(Birds[m], X[m]);     // fix-2a: motion vectors
 	}
 	if (!WakeMesh) { return; }
 	if (Wk.Num() == 0 || !SmokeMat) { if (WakeMesh->GetNumSections() > 0) { WakeMesh->ClearAllMeshSections(); } return; }

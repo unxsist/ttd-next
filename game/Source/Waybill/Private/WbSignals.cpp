@@ -271,6 +271,19 @@ FTransform AWbSignals::ViewXf(const wbg::SignalView& V)
 	return FTransform(FRotator(0.0, Wb::YawFromMapDeg(Travel), 0.0), Wb::ToUE(Pivot.X, Pivot.Y, V.pz));
 }
 
+void AWbSignals::AddFake(int32 X, int32 Y, uint8 Piece, uint8 Kind, bool bBackward, bool bGreen)
+{
+	FTransform P;
+	if (!PostXf(Game->Core(), X, Y, Piece, bBackward ? 1 : 0, P)) { return; }
+	wbg::SignalView V;
+	V.x = X; V.y = Y; V.piece = Piece; V.kind = wbg::SignalKind(Kind % 6); V.backward = bBackward; V.green = bGreen;
+	const FVector M = Wb::ToMap(P.GetLocation());
+	V.px = M.X; V.py = M.Y; V.pz = M.Z;
+	V.yaw_deg = float(-P.Rotator().Yaw + 180.0);
+	Fake.Add(V);
+	bFakeDirty = true;
+}
+
 bool AWbSignals::PieceAndDir(const wbg::Core& C, int32 X, int32 Y, double Fx, double Fy, uint8& OutPiece, uint8& OutDir)
 {
 	const uint8 Mask = C.tile(X, Y).pieces;
@@ -333,7 +346,9 @@ void AWbSignals::Refresh(bool bAnimateNew)
 	const wbg::Core& C = Game->Core();
 	TSet<uint64> Live;
 	DrawnSignals = 0;
-	for (const wbg::SignalView& S : C.signal_views())
+	std::vector<wbg::SignalView> Views = C.signal_views();
+	for (const wbg::SignalView& F : Fake) { Views.push_back(F); }
+	for (const wbg::SignalView& S : Views)
 	{
 		++DrawnSignals;
 		const uint64 K = HeadKey(S.x, S.y, S.piece, S.backward ? 1 : 0);
@@ -573,8 +588,9 @@ void AWbSignals::TickSignals(float Dt)
 {
 	Clock += Dt;
 	const wbg::Core& C = Game->Core();
-	if (C.revision() != SeenRevision || C.tick() != SeenTick)
+	if (C.revision() != SeenRevision || C.tick() != SeenTick || bFakeDirty)
 	{
+		bFakeDirty = false;
 		Refresh(!bFirst && C.revision() != SeenRevision);
 		// a train that waited at a signal and moves again gives a short whistle (sound-2)
 		for (const wbg::TrainInfo& T : C.train_infos())

@@ -1,0 +1,65 @@
+# The signal models in the game (the notes of step 1c-signals section 4.2): each kind close (12 tiles) and all of them at
+# 40 tiles, at danger and at clear, and the arm's swing; drawn without the core (fakesig), on seed 1's plateau.
+#   tools/game/run.sh siglook tools/game/scripts/signals_look.txt --res 3440x1440
+world towns 0
+world rivers 0
+seed 1
+play
+speed 1
+cmd track 36 31 0 63 31
+cmd track 36 33 0 63 33
+fakesig 40 31 0 4 fwd red
+fakesig 44 31 0 5 fwd red
+fakesig 48 31 0 0 fwd red
+fakesig 52 31 0 1 fwd red
+fakesig 56 31 0 2 fwd red
+fakesig 60 31 0 3 fwd red
+fakesig 40 33 0 4 back red
+fakesig 46 33 0 0 back red
+fakesig 46 33 0 0 fwd red
+fakesig 54 33 0 5 back red
+hud off
+cam 50 32 -30 40
+waitsec 2
+jshot k40_red
+cam 50 32 -120 40
+waitsec 1
+jshot k40_red_turned
+cam 40.5 31.5 -30 12
+waitsec 1
+jshot k12_path_red
+fakesig green
+waitsec 0.1
+jshot k12_path_swing_1
+waitsec 0.1
+jshot k12_path_swing_2
+waitsec 0.15
+jshot k12_path_swing_3
+waitsec 1
+jshot k12_path_green
+cam 44.5 31.5 -30 12
+waitsec 1
+jshot k12_oneway_green
+cam 48.5 31.5 -30 12
+waitsec 1
+jshot k12_block_green
+cam 52.5 31.5 -30 12
+waitsec 1
+jshot k12_entry_green
+cam 56.5 31.5 -30 12
+waitsec 1
+jshot k12_exit_green
+cam 60.5 31.5 -30 12
+waitsec 1
+jshot k12_combo_green
+cam 50 32 -30 40
+waitsec 1
+jshot k40_green
+fakesig red
+cam 48.5 31.5 -60 12
+waitsec 1.5
+jshot k12_block_red
+cam 50 32 -30 24
+waitsec 1
+jshot k24_red
+quit

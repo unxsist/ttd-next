@@ -56,6 +56,10 @@ public:
 	static bool PieceAndDir(const wbg::Core& C, int32 X, int32 Y, double Fx, double Fy, uint8& OutPiece, uint8& OutDir);
 
 	static const TCHAR* KindName(wbg::SignalKind K);
+	/** Scripts only (fakesig): signals drawn without the core, to judge the models, the arms and the lamps. */
+	void AddFake(int32 X, int32 Y, uint8 Piece, uint8 Kind, bool bBackward, bool bGreen);
+	void SetFakeAspect(bool bGreen) { for (wbg::SignalView& V : Fake) { V.green = bGreen; } bFakeDirty = true; }
+	void ClearFake() { Fake.Reset(); bFakeDirty = true; }
 	/** The status line of a train that waits at a signal (English), else empty. */
 	FString WaitText(uint32 Train) const;
 	/** Crashes seen so far (scripts). */
@@ -92,6 +96,8 @@ private:
 		float Born = -1.0f;              // seconds since placed (the build animation), < 0 none
 	};
 	TMap<uint64, FHead> Heads;
+	TArray<wbg::SignalView> Fake;
+	bool bFakeDirty = false;
 	uint64 SeenRevision = ~0ull, SeenTick = ~0ull;
 	bool bFirst = true;
 	int32 DrawnSignals = 0;

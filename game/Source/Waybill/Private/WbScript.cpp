@@ -347,6 +347,13 @@ bool FWbScript::Run(const FString& Raw)
 	else if (C == TEXT("preset")) { Game->Settings().Preset = FMath::Clamp(FCString::Atoi(*Arg), 0, 3); Game->ApplySettings(); Wait = 30; }
 	else if (C == TEXT("grid")) { Game->SetGrid(Arg != TEXT("off")); }
 	// 1c: the signal tool's kind and mode, the handbook
+	// fakesig X Y PIECE KIND back|fwd red|green | fakesig green|red | fakesig clear: signals drawn without the core (looks)
+	else if (C == TEXT("fakesig") && Game->GetSignals())
+	{
+		if (Arg == TEXT("green") || Arg == TEXT("red")) { Game->GetSignals()->SetFakeAspect(Arg == TEXT("green")); }
+		else if (Arg == TEXT("clear")) { Game->GetSignals()->ClearFake(); }
+		else if (A.Num() > 6) { Game->GetSignals()->AddFake(FCString::Atoi(*A[1]), FCString::Atoi(*A[2]), uint8(FCString::Atoi(*A[3])), uint8(FCString::Atoi(*A[4])), A[5] == TEXT("back"), A[6] == TEXT("green")); }
+	}
 	else if (C == TEXT("sigkind")) { Game->Tools().SignalAction(TEXT("sig_kind_") + Arg); }
 	else if (C == TEXT("suggest")) { if (Game->Tools().GetTool() != EWbTool::Signal) { Game->Tools().SetTool(EWbTool::Signal); } Game->Tools().bSuggest = Arg != TEXT("off"); Game->Tools().Invalidate(); }
 	else if (C == TEXT("handbook")) { if (Arg == TEXT("off")) { Game->Hud().CloseBook(); } else { Game->Hud().OpenBook(Arg == TEXT("contents") ? FString() : Arg); } Wait = 3; }

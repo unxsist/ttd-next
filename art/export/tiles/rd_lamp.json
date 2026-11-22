@@ -1,0 +1,23 @@
+{
+ "id": "rd_lamp",
+ "glb": "tiles/rd_lamp.glb",
+ "tris": 174,
+ "bounds_m": {
+  "min": [
+   -0.32,
+   -0.25,
+   0.0
+  ],
+  "max": [
+   0.32,
+   0.25,
+   3.9
+  ]
+ },
+ "slots": [
+  "tw_iron",
+  "tw_lamp_glass"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "the base on the ground"
+}

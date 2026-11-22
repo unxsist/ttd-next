@@ -1,0 +1,80 @@
+{
+ "id": "tw_inn",
+ "glb": "tiles/tw_inn.glb",
+ "tris": 5288,
+ "bounds_m": {
+  "min": [
+   -7.99,
+   -7.99,
+   -0.1
+  ],
+  "max": [
+   7.9,
+   8.035,
+   10.0174
+  ]
+ },
+ "slots": [
+  "tw_render",
+  "tw_brick_dark",
+  "tw_timber",
+  "tw_door",
+  "tw_gold",
+  "tw_glass",
+  "tw_trim",
+  "tw_dressing",
+  "tw_rooftile",
+  "tw_shutter",
+  "tw_wood",
+  "tw_veg",
+  "tw_flower_w",
+  "tw_flower_r",
+  "tw_iron",
+  "tw_ridge",
+  "tw_brick",
+  "tw_pot",
+  "tw_board",
+  "tw_slate",
+  "tw_ridge_slate",
+  "tw_setts",
+  "tw_bark",
+  "tw_leaf",
+  "tw_cloth",
+  "tw_cloth_b",
+  "tw_cloth_r"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "the tile's centre on the ground; front (door, shopfront) towards +X (the road)",
+ "chimneys": [
+  [
+   2.75,
+   -4.817,
+   9.974
+  ],
+  [
+   2.75,
+   -4.6,
+   10.007
+  ],
+  [
+   2.75,
+   -4.383,
+   9.902
+  ],
+  [
+   2.75,
+   0.783,
+   9.871
+  ],
+  [
+   2.75,
+   1.0,
+   10.017
+  ],
+  [
+   2.75,
+   1.217,
+   9.987
+  ]
+ ]
+}

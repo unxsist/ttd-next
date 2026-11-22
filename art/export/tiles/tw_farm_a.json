@@ -1,0 +1,70 @@
+{
+ "id": "tw_farm_a",
+ "glb": "tiles/tw_farm_a.glb",
+ "tris": 5940,
+ "bounds_m": {
+  "min": [
+   -7.885,
+   -7.9317,
+   -0.085
+  ],
+  "max": [
+   7.95,
+   7.865,
+   8.4531
+  ]
+ },
+ "slots": [
+  "tw_brick",
+  "tw_brick_dark",
+  "tw_door",
+  "tw_gold",
+  "tw_glass",
+  "tw_trim",
+  "tw_dressing",
+  "tw_wood",
+  "tw_veg",
+  "tw_flower_r",
+  "tw_slate",
+  "tw_iron",
+  "tw_board",
+  "tw_ridge_slate",
+  "tw_pot",
+  "tw_rooftile",
+  "tw_path",
+  "tw_hay",
+  "tw_thatch",
+  "tw_stone",
+  "tw_water",
+  "tw_soil",
+  "tw_veg_blue",
+  "tw_bark",
+  "tw_leaf",
+  "tw_blossom",
+  "tw_apple"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "the tile's centre on the ground; front (door, shopfront) towards +X (the road)",
+ "chimneys": [
+  [
+   3.263,
+   -6.85,
+   8.453
+  ],
+  [
+   3.638,
+   -6.85,
+   8.394
+  ],
+  [
+   3.263,
+   -0.95,
+   8.344
+  ],
+  [
+   3.638,
+   -0.95,
+   8.376
+  ]
+ ]
+}

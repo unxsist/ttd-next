@@ -1,0 +1,24 @@
+{
+ "id": "sc_rock_c",
+ "glb": "tiles/sc_rock_c.glb",
+ "tris": 2592,
+ "bounds_m": {
+  "min": [
+   -3.8444,
+   -5.4302,
+   -0.784
+  ],
+  "max": [
+   5.1931,
+   5.1615,
+   1.2614
+  ]
+ },
+ "slots": [
+  "sc_rock",
+  "sc_grass",
+  "sc_fern"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "the cluster's centre on the ground"
+}

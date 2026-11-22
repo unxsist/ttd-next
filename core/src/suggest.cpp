@@ -225,11 +225,26 @@ uint32_t fan_station(const Ctx& c, const std::vector<Seg>& legs) {
   return st;
 }
 
+// Signals standing inside a junction area (on a plain tile counted into it): the helper takes them away.
+void remove_inside(const State& s, const std::vector<TileXY>& cl, Suggestion& sg) {
+  for (TileXY t : cl)
+    for (uint8_t p = 0; p < kPieceCount; ++p)
+      if (const SigData* d = sig_on(s, t, Piece(p))) {
+        SignalAt a;
+        a.tile = t;
+        a.piece = Piece(p);
+        a.kind = SignalKind(d->kind);
+        a.facing = SignalFacing(d->dirs);
+        sg.remove.push_back(a);
+      }
+}
+
 Suggestion junction(const Ctx& c, TileXY t) {
   Builder b{c.s, {}};
   b.sg.layout = Layout::Junction;
   const std::vector<TileXY> cl = cluster_of(c, t);
   b.sg.area = cl;
+  remove_inside(c.s, cl, b.sg);
   bool all = true;
   for (const Seg& leg : legs_of(c, cl)) all = b.entry(leg, SuggestWhy::JunctionEntry) && all;
   b.sg.known = all && !b.sg.signals.empty();
@@ -388,6 +403,8 @@ Suggestion passing_loop(const Ctx& c, TileXY ja, TileXY jb) {
   const std::vector<TileXY> ca = cluster_of(c, ja), cb = cluster_of(c, jb);
   for (TileXY t : ca) b.sg.area.push_back(t);
   for (TileXY t : cb) b.sg.area.push_back(t);
+  remove_inside(c.s, ca, b.sg);
+  remove_inside(c.s, cb, b.sg);
   bool ok = true;
   for (const std::vector<TileXY>* cl : {&ca, &cb}) {
     const std::vector<Seg> legs = legs_of(c, *cl);
@@ -492,7 +509,9 @@ Suggestion double_line(const Ctx& c, TileXY t, Piece p) {
       back = opts.front();
     }
     Seg cur = seg_reversed(s, back);
-    int along = 0, next_at = 1;
+    // the first signal a train length (4 tiles) past the junction or station it leaves, so a train waiting there
+    // keeps its tail out of the junction (TTD's "leave a train length after a junction")
+    int along = 0, next_at = 4;
     for (int k = 0; k < 2 * kReach; ++k) {
       if (cur.worm || !plain_track(s, {cur.x, cur.y}) || junction_tile(s, {cur.x, cur.y})) break;
       if (along >= next_at && can_hold_signal_state(s, {cur.x, cur.y}, Piece(cur.piece))) {

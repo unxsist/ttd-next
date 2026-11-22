@@ -144,7 +144,10 @@ leading out of it.
   make it a through station.
 - **Double line:** plain straight track with a parallel straight track beside it: one-way path signals every 4 tiles
   on both, each in its direction of travel: the direction of a one-way signal already on that track, else right-hand
-  running (eastbound on the south track, northbound on the east track). This is a guess when nothing tells it.
+  running (eastbound on the south track, northbound on the east track). This is a guess when nothing tells it. The
+  first one stands 4 tiles past the junction or station the stretch leaves, so a train waiting there keeps its tail
+  out of the junction (TTD's "leave a train length after a junction"). Signals standing on a plain tile counted into a
+  junction area are suggested for removal (`Suggestion::remove`).
 - Pointing at plain track up to 4 tiles from a junction area or a station gives that layout. A junction area whose legs
   reach a platform within 8 tiles is that station's fan.
 - Anything else, including plain single track in the open (signals in the middle of single track do not help: trains

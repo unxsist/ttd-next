@@ -1,0 +1,73 @@
+# "First steps" (signals-game round 3): steps 1 to 5 played on seed 1 (the 1b sites, no towns: any station counts as
+# "beside a town"), each seen to tick; the first arrival's news card; the card folded, its menu, closed for good and
+# brought back from the handbook's contents.
+#   tools/game/run.sh steps tools/game/scripts/smoke_steps.txt --res 3440x1440 [--packaged]
+world towns 0
+world rivers 0
+seed 1
+play
+speed 0
+cam 51.5 21 -30 26
+wait 20
+expect steps 0
+jshot t00_steps_start
+cmd station 44 20 47 20 0
+wait 3
+expect steps 1
+cmd station 56 20 59 20 0
+cmd track 48 20 0 55 20
+wait 3
+expect steps 2
+jshot t01_steps_2
+cmd depot 50 21 2
+wait 3
+expect steps 3
+cmd buy 1 0
+cmd buy 1 2
+cmd buy 1 2
+wait 3
+expect steps 4
+cmd order 1 station 1
+cmd order 1 station 2
+cmd start 1
+speed 4
+until status 1 train_standing 60
+speed 1
+waitsec 1
+expect cards_min 1
+jshot t02_first_arrival
+speed 4
+until stops 1 2 60
+wait 6
+expect steps 5
+speed 0
+jshot t03_steps_5
+# fold, unfold, the menu, closed for good, back from the handbook
+xmouse ui:steps_fold
+xclick
+wait 3
+jshot t04_folded
+xmouse ui:steps_fold
+xclick
+xmouse ui:steps_menu
+xclick
+wait 3
+jshot t05_menu
+xmouse ui:steps_off
+xclick
+wait 3
+jshot t06_closed
+handbook contents
+wait 3
+jshot t07_contents_bring_back
+xmouse ui:steps_on
+xclick
+handbook off
+wait 3
+jshot t08_back
+lang nl
+wait 3
+jshot t09_steps_nl
+lang en
+expect stand_ins_max 99
+quit

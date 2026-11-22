@@ -1452,7 +1452,7 @@ void FWbDraw::Tile(const FWbRect& R, FName Pic, EWbLook S, const TArray<FWbChipP
 	Well(R, S);
 	const bool bCost = Cost.Num() > 0;
 	const float PicH = bCost ? FMath::Min(L.TilePic * R.H / L.TileH, R.H - 26.0f) : R.H;
-	const FWbRect Pr(R.X + 5.0f, R.Y + 4.0f, R.W - 10.0f, PicH - 6.0f);
+	const FWbRect Pr(R.X + 3.0f, R.Y + 3.0f, R.W - 6.0f, PicH - 5.0f);     // the pictures fill their squares (art-icons)
 	PictureOr(Pic, FallbackIcon, Pr, S == EWbLook::Locked);
 	if (bCost)
 	{

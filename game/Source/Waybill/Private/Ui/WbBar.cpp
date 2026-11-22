@@ -94,6 +94,7 @@ void FWbHud::Bar()
 	D.Card(R);
 	Panes.Add(R);
 	BarRect = R;
+	TrayTop = R.Y;
 
 	// The pulse: the button the next deed needs (a tray tile's id pulses its bar button while the tray is shut).
 	FString PulseId = Ch.Pulse().IsNone() ? FString() : Ch.Pulse().ToString();
@@ -209,6 +210,7 @@ void FWbHud::BarTray()
 	const FWbRect R(X0, BarRect.Y - L.TrayGap - (Th + 2.0f * Pad), Total, Th + 2.0f * Pad);
 	D.Card(R, -1.0f, true);
 	Panes.Add(R);
+	TrayTop = R.Y;
 	float X = R.X + Pad;
 	for (const FTile& Tl : Tiles)
 	{
@@ -249,7 +251,7 @@ void FWbHud::BarToast()
 	const float A = FMath::Clamp(ToastLeft / 0.3f, 0.0f, 1.0f);
 	const FWbFont Ft = L.Name(13.0f);
 	const float Tw = D.TextW(Text, Ft) + 28.0f;
-	const FWbRect R(FMath::RoundToFloat((W - Tw) * 0.5f), BarRect.Y - 12.0f - 30.0f - (Game->Tools().GetTool() != EWbTool::None ? L.TilePic + 30.0f : 0.0f), Tw, 30.0f);
+	const FWbRect R(FMath::RoundToFloat((W - Tw) * 0.5f), TrayTop - 10.0f - 30.0f, Tw, 30.0f);
 	D.Card(R, -1.0f, true, A);
 	D.TextBox(R.X, R.Y, R.H, Text, Ft, L.Ink.MulA(A), R.W, 0.5f);
 }

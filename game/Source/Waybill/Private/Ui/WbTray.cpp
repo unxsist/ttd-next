@@ -131,8 +131,9 @@ void FWbHud::GoalCard()
 	const EWbLook S = Hit(Id, R);
 	D.Card(R, -1.0f, S == EWbLook::Hover);
 	Panes.Add(R);
-	// what the node opens: its first thing, dimmed with a padlock until the deeds are done
-	const FName Pic = N->Opens.Num() > 0 ? N->Opens[0] : N->Picture;
+	// the node's own picture (what it is about), dimmed with a padlock until the deeds are done; what it opens when the
+	// atlas has no picture for the node
+	const FName Pic = FWbUiPictures::Get().Has(N->Picture) || N->Opens.Num() == 0 ? N->Picture : N->Opens[0];
 	const FWbRect Pr(R.X + 10.0f, R.Y + 10.0f, Pw - 20.0f, R.H - 20.0f);
 	D.PictureOr(Pic, TEXT("diagram"), Pr, N->State != EWbNodeState::Open);
 	if (N->State != EWbNodeState::Open) { D.Padlock(Pr.X + Pr.W * 0.55f, Pr.Y + Pr.H * 0.5f, 20.0f); }
@@ -151,7 +152,9 @@ void FWbHud::GoalCard()
 		D.TextBox(Bx, Y + 4.0f, 16.0f, Num, L.Number(L.FsNum - 1.0f), Dd.bDone ? L.Accent : L.Ink, Bw, 1.0f);
 		D.Progress(FWbRect(Bx, Y + 24.0f, Bw, L.ProgressH), Dd.Need > 0 ? float(Dd.Have) / float(Dd.Need) : 1.0f);
 		const FWbRect RowR(Dx, Y, Dw, Row);
-		Tip(FName(*FString::Printf(TEXT("goal_deed_%d"), i)), RowR, Dd.Text, FString());
+		const FName DeedId(*FString::Printf(TEXT("goal_deed_%d"), i));
+		Tip(DeedId, RowR, Dd.Text, FString());
+		if (bHoverTip && HoverId == DeedId) { HoverRect = R; }     // above the card, not over the row above
 		Y += Row;
 	}
 	if (R.Contains(MouseRef) && !bHoverTip) { Tip(Id, R, N->Name, TEXT("H")); }

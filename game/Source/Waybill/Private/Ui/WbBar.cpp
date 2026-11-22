@@ -226,6 +226,14 @@ void FWbHud::BarTray()
 		{
 			const float Pulse = Game->Chain().Pulse() == Id && !Tl.bOn ? Breath(Now) : 0.0f;
 			D.Tile(Tr, Tl.Picture, S, Tl.Cost, Pulse, Tl.Fallback);
+			// raise and lower are land blocks that look alike: their symbol in a corner tells them apart
+			if ((Tl.Id == TEXT("tool_raise") || Tl.Id == TEXT("tool_lower")) && FWbUiPictures::Get().Has(Tl.Picture))
+			{
+				const FWbRect Cr(Tr.R() - 30.0f, Tr.Y + 6.0f, 24.0f, 24.0f);
+				D.Fill(Cr, L.CardSolid.WithA(0.9f), 12.0f);
+				D.Stroke(Cr, L.Edge, 12.0f, 1.0f);
+				D.Icon(Tl.Fallback, Cr.X + 4.0f, Cr.Y + 4.0f, 16.0f, L.Ink);
+			}
 		}
 		Tip(Id, Tr, Tl.Name, Tl.Key, Tl.Lock.bLocked ? Tl.Lock.NodePicture : FName());
 		X += Tw + Gap;

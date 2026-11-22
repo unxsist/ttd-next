@@ -1382,7 +1382,7 @@ void FWbDraw::PictureButton(const FWbRect& R, FName Pic, EWbLook S, float Pulse,
 		Stroke(R.Inset(-2.0f), L.Accent.MulA(0.25f + 0.55f * Pulse), L.RadiusWell + 2.0f, 1.5f, false);
 	}
 	Well(R, S);
-	const float In = FMath::RoundToFloat(R.W * 0.07f);
+	const float In = FMath::Max(2.0f, FMath::RoundToFloat(R.W * 0.035f));     // the models fill their squares (art-icons)
 	PictureOr(Pic, FallbackIcon, R.Inset(In), S == EWbLook::Locked);
 	if (S == EWbLook::Locked)
 	{

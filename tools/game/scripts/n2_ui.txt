@@ -1,0 +1,104 @@
+# ui-shell (2a): the new interface's frames beside the mock-up (art/2d/ui2/look_light/ui2_light.png), on the first
+# chain's fresh map (as smoke_chain.txt, which finds its layout with `chain plan`): the whole screen, the bar with a
+# tray open, a locked button's hover, the cost and a refusal at the pointer, the stock strip after the first timber,
+# the icon tray with news and its hover, the goal card, the title over the demo railway, Settings.
+#   tools/game/run.sh n2ui tools/game/scripts/n2_ui.txt --res 3440x1440
+world camps 1
+seed 7
+play
+speed 0
+chain plan
+expect plan
+chain cam plan:camp -40 22
+wait 40
+xmouse ui:tool_works
+wait 30
+jshot n2_ui_screen
+# a locked button: its hover shows the node that opens it
+xmouse ui:tool_signal
+wait 20
+jshot n2_ui_locked
+# the Works tool's tray over the bar, and its ghost
+action tool_works
+expect tool works
+chain cam plan:works -40 22
+wait 4
+xmouse plan:works
+wait 10
+jshot n2_ui_bar_tray
+action tool_works
+# stations, track and the sawmill (as smoke_chain)
+tool station
+xdrag plan:a0 plan:a1 20
+xdrag plan:b0 plan:b1 20
+tool track
+chain cam plan:mid -35 30
+wait 4
+xdrag plan:line0 plan:line1 30
+action tool_works
+chain cam plan:works -40 22
+wait 4
+xmouse plan:works
+wait 6
+xclick
+tool none
+# the bridge costs timber the stock does not have: its cost at the pointer, short
+tool bridge
+chain cam plan:bridge0 -40 22
+wait 4
+xmouse plan:bridge0
+xpress
+xmouse plan:bridge1
+wait 8
+jshot n2_ui_refusal
+xrelease
+# a plain refusal: track into the sawmill
+tool track
+chain cam plan:works -40 22
+wait 4
+xmouse plan:works
+xpress
+xmouse plan:works+2,0
+wait 8
+jshot n2_ui_refusal_line
+xrelease
+tool none
+# the depot, a log train with full load, running until timber is in the stock
+tool depot
+xmouse plan:depot
+wait 4
+xclick
+tool none
+cmd buy 1 0
+cmd buy 1 5
+cmd buy 1 5
+cmd buy 1 5
+cmd order 1 station 1
+cmd order 1 station 2
+action order_full_load_0
+cmd start 1
+chain cam plan:a0 -38 20
+speed 4
+until load 1 60 160
+until unload 1 0 200
+until stock 1 20 160
+speed 1
+chain cam plan:works -40 22
+wait 30
+jshot n2_ui_stock
+xmouse ui:news_top
+wait 20
+jshot n2_ui_tray_news
+xmouse ui:research_open
+wait 20
+jshot n2_ui_goal
+speed 0
+# the title over the demo railway, and Settings
+load demo.wbsave
+title
+wait 60
+jshot n2_ui_title
+screen settings
+wait 20
+jshot n2_ui_settings
+quit

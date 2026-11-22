@@ -232,9 +232,6 @@ LAND_CODE = (
     " float3 gl = 0.5 * (Texture2DSample(LTex, LTexSampler, a * 0.93 + 0.31).rgb + Texture2DSample(LTex, LTexSampler, b * 1.07).rgb) * LInv.rgb;"
     " float3 g = lerp(lerp(1.0, gm, Detail) * GrassTint.rgb, lerp(1.0, gl, Detail) * LongTint.rgb, longg);"
     # flora-2: the meadow's structure that reads at the normal zoom: tussocks, clumps and swathes (a 24 m texture)
-    " float2 ma = m / MacroMetres; float2 mb = float2(ma.x * 0.906 + ma.y * 0.423, -ma.x * 0.423 + ma.y * 0.906) * 0.61 + 0.37;"
-    " float3 mc = 0.5 * (Texture2DSample(MTex, MTexSampler, ma).rgb + Texture2DSample(MTex, MTexSampler, mb).rgb) * MInv.rgb;"
-    " g *= max(lerp(1.0, mc, MacroAmount * (1.0 + 0.4 * longg)), 0.25);"
     " g *= lerp(PatchA.rgb, PatchB.rgb, smoothstep(0.2, 0.8, big));"
     # flora-2: drifts of wildflowers (white, yellow, a little purple): a soft pale patch from far, flowers close up
     " float2 fa = m / FlowerMetres + 0.13; float2 fb = float2(fa.x * 0.643 - fa.y * 0.766, fa.x * 0.766 + fa.y * 0.643) * 0.71;"
@@ -242,6 +239,10 @@ LAND_CODE = (
     # from far: a soft flowery haze; a tint towards yellow read as dry straw)
     " float3 fc = max(Texture2DSample(FTex, FTexSampler, fa).rgb, Texture2DSample(FTex, FTexSampler, fb).rgb) * FInv.rgb * FlowerTint.rgb + FlowerLift.rgb;"
     " g = lerp(g, fc, fl * FlowerAmount);"
+    # the meadow's 24 m structure over everything, the flower drifts too (without it they read as smooth mown lawn)
+    " float2 ma = m / MacroMetres; float2 mb = float2(ma.x * 0.906 + ma.y * 0.423, -ma.x * 0.423 + ma.y * 0.906) * 0.61 + 0.37;"
+    " float3 mc = 0.5 * (Texture2DSample(MTex, MTexSampler, ma).rgb + Texture2DSample(MTex, MTexSampler, mb).rgb) * MInv.rgb;"
+    " g *= max(lerp(1.0, mc, MacroAmount * (1.0 + 0.4 * longg)), 0.25);"
     # the wind's gusts move over the meadow as soft waves of light (bent grass shows its paler side), most in long grass
     " g *= 1.0 + Sheen * (Gust - 0.3) * (0.25 + 0.75 * longg);"
     " float3 wf = lerp(1.0, Texture2DSample(WTex, WTexSampler, a * 1.13 + 0.17).rgb * WInv.rgb, Detail) * WoodTint.rgb;"
@@ -309,11 +310,11 @@ def build_land_master(st, wind_fn=None):
         ("FlowerTint", g.vector("FlowerTint", (0.13, 0.17, 0.035))), ("FlowerLift", g.vector("FlowerLift", (0.035, 0.036, 0.032))),
         ("WoodTint", g.vector("WoodTint", (0.062, 0.090, 0.022))), ("WoodAmount", g.scalar("WoodAmount", 0.8)),
         ("BankTint", g.vector("BankTint", (0.13, 0.165, 0.052))), ("SlopeTint", g.vector("SlopeTint", (1.0, 0.96, 0.88))),
-        ("ShoreTint", g.vector("ShoreTint", (0.34, 0.30, 0.22))), ("ShoreRag", g.scalar("ShoreRag", 110.0)),
+        ("ShoreTint", g.vector("ShoreTint", (0.34, 0.30, 0.22))), ("ShoreRag", g.scalar("ShoreRag", 190.0)),
         ("TileCm", g.scalar("TileCm", 1600.0)), ("TileTone", g.scalar("TileTone", 0.012)),
         ("SteepLo", g.scalar("SteepLo", 0.72)), ("SteepHi", g.scalar("SteepHi", 0.86)),
         ("SlopeLo", g.scalar("SlopeLo", 0.97)), ("SlopeHi", g.scalar("SlopeHi", 0.995)),
-        ("SeaZ", g.scalar("SeaZ", 0.0)), ("ShoreLo", g.scalar("ShoreLo", 45.0)), ("ShoreHi", g.scalar("ShoreHi", 190.0)),
+        ("SeaZ", g.scalar("SeaZ", 0.0)), ("ShoreLo", g.scalar("ShoreLo", 40.0)), ("ShoreHi", g.scalar("ShoreHi", 230.0)),
         ("Grid", g.scalar("Grid", 0.0)), ("Tint", g.vector("Tint", (1.0, 1.0, 1.0)))]
     base = g.custom(LAND_CODE, inputs, description="Land")
     MEL.connect_material_property(base, "", MP.MP_BASE_COLOR)

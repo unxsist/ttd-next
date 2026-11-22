@@ -127,17 +127,14 @@ void FWbPanels::Fact(const FWbRect& R, FName Icon, const FString& Num, const FSt
 
 EWbLook FWbPanels::Hit(FName Id, const FWbRect& R, bool bOn, bool bEnabled)
 {
+	// a greyed control (off_*) is drawn and not registered, as in 1b
 	if (!bEnabled) { return EWbLook::Locked; }
-	H.Ctls.Add({ Id, R });
-	if (!R.Contains(H.MouseRef)) { return bOn ? EWbLook::Active : EWbLook::Normal; }
-	return H.Pressed == Id ? EWbLook::Pressed : bOn ? EWbLook::Active : EWbLook::Hover;
+	return H.Hit(Id, R, bOn, false);
 }
 
 void FWbPanels::Tip(FName Id, const FWbRect& R, const FString& Name, const FString& Key)
 {
-	if (Name.IsEmpty() || !R.Contains(H.MouseRef)) { return; }
-	if (H.HoverId != Id) { H.HoverId = Id; H.HoverSince = H.Now; }
-	H.HoverTip = { Name, Key, TEXT("") }; H.HoverRect = R; H.bHoverTip = true;
+	H.Tip(Id, R, Name, Key);
 }
 
 bool FWbPanels::Round(FName Id, float Cx, float Cy, float Rad, FName Icon, bool bOn, bool bEnabled, const FString& TipName, const FString& Key, const FWbCol* InkIn)
@@ -149,14 +146,14 @@ bool FWbPanels::Round(FName Id, float Cx, float Cy, float Rad, FName Icon, bool 
 	return S == EWbLook::Hover || S == EWbLook::Pressed;
 }
 
-bool FWbPanels::Tile(FName Id, const FWbRect& R, FName Picture, bool bOn, bool bLocked, const FString& TipName, const TArray<FWbChipPart>& Cost)
+bool FWbPanels::Tile(FName Id, const FWbRect& R, FName Picture, bool bOn, bool bLocked, const FString& TipName, const TArray<FWbChipPart>& Cost, FName LockPicture)
 {
-	// a locked tile still takes the click: the refusal names the node that opens it
-	const EWbLook S0 = Hit(Id, R, bOn, true);
-	const EWbLook S = bLocked ? EWbLook::Locked : S0;
+	// a locked tile is ui-shell's locked control: pale with a padlock, its click opens the research tree, its hover
+	// shows the node that opens it
+	const EWbLook S = H.Hit(Id, R, bOn, bLocked);
 	D.Tile(R, Picture, S, Cost, 0.0f, StandInIcon(Picture));
-	Tip(Id, R, TipName, FString());
-	return S0 == EWbLook::Hover || S0 == EWbLook::Pressed;
+	H.Tip(Id, R, TipName, FString(), bLocked ? LockPicture : NAME_None);
+	return S == EWbLook::Hover || S == EWbLook::Pressed;
 }
 
 void FWbPanels::Progress(const FWbRect& R, float T)
@@ -164,26 +161,19 @@ void FWbPanels::Progress(const FWbRect& R, float T)
 	D.Progress(R, T);
 }
 
-bool FWbPanels::Row(FName Id, const FWbRect& R, bool bSel, const FString& Tip)
+bool FWbPanels::Row(FName Id, const FWbRect& R, bool bSel, const FString& TipName)
 {
-	H.Ctls.Add({ Id, R });
-	const bool bHover = R.Contains(H.MouseRef);
+	const EWbLook S = H.Hit(Id, R, bSel, false);
 	if (bSel) { D.Fill(R, D.L.AccentWash, 5.0f); }
-	else if (bHover) { D.Fill(R, H.Pressed == Id ? RowPress() : RowHover(), 5.0f); }
-	if (bHover && !Tip.IsEmpty())
-	{
-		if (H.HoverId != Id) { H.HoverId = Id; H.HoverSince = H.Now; }
-		H.HoverTip = { Tip, TEXT(""), TEXT("") }; H.HoverRect = R; H.bHoverTip = true;
-	}
-	return bHover;
+	else if (S == EWbLook::Hover || S == EWbLook::Pressed) { D.Fill(R, S == EWbLook::Pressed ? RowPress() : RowHover(), 5.0f); }
+	H.Tip(Id, R, TipName, FString());
+	return S == EWbLook::Hover || S == EWbLook::Pressed;
 }
 
-bool FWbPanels::Hint(const FWbRect& R, FName Key, const FString& Tip)
+bool FWbPanels::Hint(const FWbRect& R, FName Key, const FString& TipName)
 {
-	if (Tip.IsEmpty() || !R.Contains(H.MouseRef)) { return false; }
-	if (H.HoverId != Key) { H.HoverId = Key; H.HoverSince = H.Now; }
-	H.HoverTip = { Tip, TEXT(""), TEXT("") }; H.HoverRect = R; H.bHoverTip = true;
-	return true;
+	H.Tip(Key, R, TipName, FString());
+	return R.Contains(H.MouseRef);
 }
 
 TArray<FName> FWbPanels::SidePics(const wbg::TrainInfo& T) const
@@ -415,8 +405,8 @@ void FWbPanels::Train(const FWbRect& R, float& Y)
 				auto Flag = [&](FName Id, FName Icon, const FWbCol& Ink, const FString& TipName)
 				{
 					const FWbRect Fr(Fx, Y + (Rh - 22.0f) * 0.5f, 22.0f, 22.0f);
-					H.Ctls.Add({ Id, Fr });
-					const bool bHov = Fr.Contains(H.MouseRef);
+					const EWbLook Fs = H.Hit(Id, Fr, false, false);
+					const bool bHov = Fs == EWbLook::Hover || Fs == EWbLook::Pressed;
 					if (bHov) { D.Fill(Fr, RowHover(), 4.0f); }
 					D.Icon(Icon, Fr.X + 3.0f, Fr.Y + 3.0f, 16.0f, bHov ? D.L.Ink : Ink);
 					Tip(Id, Fr, TipName, FString());
@@ -547,7 +537,7 @@ void FWbPanels::Depot(const FWbRect& R, float& Y)
 		TArray<FWbChipPart> Parts;
 		const FWbCost Cost = Game->Chain().VehicleCost(uint8(M.kind));
 		if (Cost.bValid && !Cost.bFree) { for (const FWbGoodCount& Nd : Cost.Needs) { Parts.Add(FWbChipPart(Nd.Picture, FWbDraw::Num(Nd.Count), Nd.Cap < Nd.Count)); } }
-		Tile(Id, FWbRect(Tx, RowY, Tw, Th), FName(*(TEXT("pic_") + WbPic::Vehicle(M.kind).ToString())), false, Lk.bLocked, Facts, Parts);
+		Tile(Id, FWbRect(Tx, RowY, Tw, Th), FName(*(TEXT("pic_") + WbPic::Vehicle(M.kind).ToString())), false, Lk.bLocked, Facts, Parts, Lk.NodePicture);
 		++i;
 	}
 	Y = RowY + Th + 4.0f;
@@ -832,11 +822,7 @@ void FWbHud::TrainMark()
 	if (bWaits)
 	{
 		D.Icon(bWreck ? FName(TEXT("broken")) : FName(TEXT("waiting")), R.R() - 19.0f, R.Y + 2.5f, 13.0f, FWbCol(1, 1, 1, 0.95f));
-		if (R.Inset(-4.0f).Contains(MouseRef))
-		{
-			if (HoverId != FName(TEXT("train_mark"))) { HoverId = TEXT("train_mark"); HoverSince = Now; }
-			HoverTip = { UTF8_TO_TCHAR(Game->Core().wait_text(Game->PanelId).c_str()), TEXT(""), TEXT("") }; HoverRect = R; bHoverTip = true;
-		}
+		Tip(FName(TEXT("train_mark")), R.Inset(-4.0f), UTF8_TO_TCHAR(Game->Core().wait_text(Game->PanelId).c_str()), FString());
 	}
 	// a small pointer down to the engine
 	const TArray<FVector2f> Tip = { FVector2f(S.X - 4.0f, R.B()), FVector2f(S.X, R.B() + 5.0f), FVector2f(S.X + 4.0f, R.B()) };

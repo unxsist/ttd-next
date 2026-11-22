@@ -31,10 +31,10 @@ struct FWbPanels
 	/** A round icon button. Returns true while hovered. */
 	bool Round(FName Id, float Cx, float Cy, float Radius, FName Icon, bool bOn, bool bEnabled, const FString& Tip, const FString& Key = FString(), const FWbCol* Ink = nullptr);
 	/** A picture tile (a well with a model's picture), its cost in chips under it. */
-	bool Tile(FName Id, const FWbRect& R, FName Picture, bool bOn, bool bLocked, const FString& Tip, const TArray<FWbChipPart>& Cost = TArray<FWbChipPart>());
+	bool Tile(FName Id, const FWbRect& R, FName Picture, bool bOn, bool bLocked, const FString& Tip, const TArray<FWbChipPart>& Cost = TArray<FWbChipPart>(), FName LockPicture = NAME_None);
 	/** A thin progress bar. */
 	void Progress(const FWbRect& R, float T);
-	/** Registers a control and gives its look from the pointer (until FWbHud::Hit of ui-shell). */
+	/** Registers a control and gives its look from the pointer (FWbHud::Hit); a disabled one is not registered. */
 	EWbLook Hit(FName Id, const FWbRect& R, bool bOn, bool bEnabled);
 	/** The name (and key) on hover. */
 	void Tip(FName Id, const FWbRect& R, const FString& Name, const FString& Key);

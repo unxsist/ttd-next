@@ -1131,7 +1131,7 @@ void AWbWorld::BuildChunk(int32 Cx, int32 Cy)
 							{
 								// R: how far from the bank (the deeper colour in the middle); G: white water on a rapid
 								const double Mid = FMath::Clamp(1.0 - V.D / BankHalf, 0.0, 1.0) * DeepMid / 0.45;   // day nature-look: river.deep
-								double White = 0.0;
+								double WhiteAmt = 0.0;
 								FVector2D Way = V.Flow * Speed;
 								if (WhiteIn >= 0 && WhiteOn > 0.0f)
 								{
@@ -1139,14 +1139,14 @@ void AWbWorld::BuildChunk(int32 Cx, int32 Cy)
 									const FVector2D Muv(V.P.X / Ts - X, -V.P.Y / Ts - Y);
 									const double Tt = FMath::Clamp(FVector2D::DotProduct(Muv - WhiteFrom, WhiteDir) / FMath::Max(WhiteDir.SizeSquared(), 1e-9), 0.0, 1.0);
 									const double Across = FMath::Clamp(1.0 - V.D / BankHalf, 0.0, 1.0);
-									White = Rv.rapid ? (0.7 + 0.3 * FMath::SmoothStep(0.0, 0.35, Tt)) * (0.55 + 0.45 * Across)
+									WhiteAmt = Rv.rapid ? (0.7 + 0.3 * FMath::SmoothStep(0.0, 0.35, Tt)) * (0.55 + 0.45 * Across)
 										: (1.0 - FMath::SmoothStep(0.0, double(WhiteFoot), Tt)) * 0.85 * (0.4 + 0.6 * Across);
-									White *= WhiteOn;
+									WhiteAmt *= WhiteOn;
 									Way = FVector2D(WhiteDir.X, -WhiteDir.Y).GetSafeNormal() * (Rv.rapid ? 1.0 : 0.6);
 								}
 								const double BedLv = bRealBed ? FMath::Clamp(V.Bed / (2.0 * L), 0.0, 1.0) : 0.0;
 								Water.Add(V.P, Nf, FVector2D(V.P.X / Ts, -V.P.Y / Ts), Way,
-									FColor(uint8(Mid * 0.45 * 255.0), uint8(BedLv * 255.0 + 0.5), uint8((1.0 - FMath::Clamp(White, 0.0, 1.0)) * 255.0 + 0.5), 0));    // A 0: a river (the water's shore by depth)
+									FColor(uint8(Mid * 0.45 * 255.0), uint8(BedLv * 255.0 + 0.5), uint8((1.0 - FMath::Clamp(WhiteAmt, 0.0, 1.0)) * 255.0 + 0.5), 0));    // A 0: a river (the water's shore by depth)
 							}
 							for (int32 k = 1; k + 1 < Tr.Num(); ++k) { Water.Tri(Base, Base + k, Base + k + 1); }
 						}

@@ -129,6 +129,7 @@ unsignal 83 53 SN
 expect ok
 unsignal 84 53 SN
 expect ok
+expect signals 37
 expect suggest 61 81 layout_passing_loop 0
 # ---- trains: bought in the depots, mixed make-up, with orders (stations: 1 Norria, 2 Lindir, 3 Ostrau, 4 Sallia) ----
 # the main line: Norria - Lindir - Ostrau and back (four passenger trains, two goods trains non-stop)

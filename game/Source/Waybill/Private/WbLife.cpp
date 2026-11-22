@@ -3,6 +3,7 @@
 #include "WbCommon.h"
 #include "WbLand.h"
 #include "WbTune.h"
+#include "WbTownLife.h"     // night-life
 
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
@@ -83,6 +84,7 @@ AWbLife* AWbLife::Get(UWorld* World)
 	UE_LOG(LogWb, Display, TEXT("LogWb: life: steam sprites %s, wisps %s, butterflies and leaves %s"), L->SteamMat ? TEXT("on") : TEXT("missing (MI_LookSteam)"), L->WispMat ? TEXT("on") : TEXT("missing (MI_LookWisp)"),
 		L->SmallMat ? TEXT("on") : TEXT("missing (M_LookSmallLife)"));
 	GLife = L;
+	AWbTownLife::Get(World);     // night-life: the towns' chimney smoke and crossing gates (WbTownLife.cpp)
 	return L;
 }
 

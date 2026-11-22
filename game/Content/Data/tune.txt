@@ -202,3 +202,29 @@ flora.fo2_bark_birch = 0.86 0.84 0.79
 flora.fo2_grass = 0.47 0.51 0.21
 flora.fo2_fern = 0.33 0.42 0.15
 flora.fo2_reed = 0.44 0.52 0.24
+
+# night-life (WbTownLife.cpp): the towns' small life, only looked at. Chimney smoke: thin grey-white wisps from about
+# life.smoke_share of the houses (the inn more, shops fewer), puffs life.smoke_hz a second living life.smoke_life s,
+# rising life.smoke_rise_cms and bent away by the one wind (wind.*, life.smoke_wind of the steam's), fading out between
+# life.smoke_full_tiles and life.smoke_off_tiles across. Gates: a level crossing's gates swing across the road
+# (life.gate_swing_s) while a train is within life.gate_near_tiles coming or life.gate_on_tiles of it, held
+# life.gate_hold_s after its last vehicle. 0 turns each off.
+life.smoke = 1
+life.smoke_share = 0.33
+life.smoke_hz = 2.2
+life.smoke_life = 7.0
+life.smoke_size_cm = 45
+life.smoke_grow = 5.0
+life.smoke_alpha = 0.55
+life.smoke_grey = 0.86
+life.smoke_rise_cms = 110
+life.smoke_buoy_cms = 30
+life.smoke_drag = 0.6
+life.smoke_wind = 0.55
+life.smoke_full_tiles = 110
+life.smoke_off_tiles = 170
+life.gates = 1
+life.gate_near_tiles = 3.5
+life.gate_on_tiles = 1.0
+life.gate_hold_s = 1.2
+life.gate_swing_s = 2.2

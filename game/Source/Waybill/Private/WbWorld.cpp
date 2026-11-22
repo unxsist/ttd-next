@@ -4,6 +4,7 @@
 #include "WbGame.h"
 #include "WbLand.h"
 #include "WbTools.h"
+#include "WbTownLife.h"     // night-life: the crossing gates in the preview
 #include "WbTune.h"
 
 #include "Components/InstancedStaticMeshComponent.h"
@@ -877,6 +878,8 @@ void AWbWorld::AddPreview(const wbg::Core& Ghost, const wbg::Result& R, TMap<FNa
 		if (!Rd.crossing) { return; }
 		Seen.Add(FIntPoint(X, Y));
 		Out.FindOrAdd(TEXT("rd_crossing")).Add(FTransform(FRotator(0, Wb::YawFromMapDeg(Rd.crossing_yaw_deg), 0), Wb::ToUE(X + 0.5, Y + 0.5, Rd.z_mid)));
+		// night-life: the crossing's gates (their own parts since 2026-11-22, swung by WbTownLife), open in the preview
+		AWbTownLife::AddGates(FTransform(FRotator(0, Wb::YawFromMapDeg(Rd.crossing_yaw_deg), 0), Wb::ToUE(X + 0.5, Y + 0.5, Rd.z_mid)), Out);
 	};
 	for (const wbg::TileRef& T : R.crossings_added) { Add(T.x, T.y); }
 	for (const wbg::PieceRef& P : R.pieces_added) { Add(P.x, P.y); }

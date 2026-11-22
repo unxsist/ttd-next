@@ -172,33 +172,129 @@ GROUPS[:0] = [("fd_", "Fields")]
 TEXTURED.update({"fd_hedge": ("tex_leaves", 2.0, True, 0.65), "fd_hedge_dark": ("tex_leaves", 2.0, True, 0.5)})
 FIELD_CROPS = {"Wheat": ("tex_field_wheat", 0.85), "Barley": ("tex_field_barley", 0.8), "Green": ("tex_field_green", 0.15),
                "Ploughed": ("tex_field_ploughed", 0.0), "Hay": ("tex_field_hay", 0.3), "Pasture": ("tex_field_pasture", 0.35)}
+# day nature-look: each crop's headland, rows and colours (scalars, vectors), over the master's defaults
+FIELD_LOOK = {
+    "Wheat": ({"Poppy": 0.22, "Bump": 0.18, "LandAmp": 0.0, "LandTone": 0.0, "StripTone": 0.08, "ThinAmount": 0.4},
+              {"TintB": (0.86, 1.0, 0.62), "EdgeTint": (0.72, 0.95, 0.45), "Tint2": (1.0, 0.86, 0.6)}),
+    "Barley": ({"Poppy": 0.12, "Bump": 0.16, "LandAmp": 0.0, "LandTone": 0.0, "StripTone": 0.07},
+               {"TintB": (1.06, 1.02, 0.80), "EdgeTint": (0.78, 0.95, 0.55)}),
+    "Green": ({"Bump": 0.22, "LandAmp": 0.12, "LandM": 4.0, "LandTone": 0.05, "StripTone": 0.10, "Thin": 2.0},
+              {"TintB": (0.78, 0.92, 1.10), "EdgeTint": (0.95, 0.9, 0.7)}),
+    "Ploughed": ({"Bump": 0.32, "LandAmp": 0.28, "LandM": 6.0, "LandTone": 0.07, "StripTone": 0.06, "Split": 0.45, "ThinAmount": 0.25, "Thin": 1.5},
+                 {"TintB": (0.80, 0.74, 0.70), "Tint2": (0.95, 0.88, 0.70), "EdgeTint": (0.85, 0.95, 0.6)}),
+    "Hay": ({"Bump": 0.2, "LandAmp": 0.0, "LandTone": 0.0, "StripTone": 0.06},
+            {"TintB": (1.0, 1.08, 0.82), "EdgeTint": (0.8, 1.0, 0.6)}),
+    "Pasture": ({"Bump": 0.08, "LandAmp": 0.0, "LandTone": 0.0, "StripTone": 0.03, "Head": 0.6, "ThinAmount": 0.1, "Tone": 0.16, "ToneMetres": 30.0},
+                {"TintB": (1.10, 1.04, 0.82)}),
+}
+
+
+# day nature-look (2026-11-22): the fields as the prettiest part of the countryside instead of flat slabs of one colour
+# with ruler edges. The game (WbFields.cpp) also gives UV2 = (edge mask + 16 if the rows run along map Y, the block's
+# hash 0..1) and UV3 = the position on the tile (0..1, map axes): bit 1 W, 2 E, 4 S, 8 N marks the tile's edges that are
+# the block's border. From them, in the material:
+#   - a headland: the crop stops a ragged metre or two short of the block's border, where the meadow (the land under
+#     the field) shows; the crop thins and greens towards it; poppies in clumps along the cereal's margin;
+#   - rows that catch the light: a world-space normal from the crop texture's own rows (fine, fading with its mips)
+#     and broad "lands" across the rows (seen at the normal zoom), lit by the sun like the land;
+#   - strips: the block in parcels along its rows, each a little lighter or darker; on some ploughed blocks the strips
+#     not yet ploughed are stubble (Tex2), so a plough line crosses the field;
+#   - each block its own shade between Tint and Tint x TintB (wheat from gold to a greener unripe gold, earth from
+#     brown to a darker red-brown).
+FIELD_FN = (WIND_HEAD.replace("WbWindFn", "WbFieldFn") +
+            " uint k = (uint)(E.x + 0.5); bool ry = (k & 16u) != 0u;"
+            " float2 lm = Lc * 16.0;"
+            " float de = 99.0;"
+            " if ((k & 1u) != 0u) de = min(de, lm.x); if ((k & 2u) != 0u) de = min(de, 16.0 - lm.x);"
+            " if ((k & 4u) != 0u) de = min(de, lm.y); if ((k & 8u) != 0u) de = min(de, 16.0 - lm.y);"
+            " float2 m = P.xy / 100.0;"
+            " float rag = F.n(m / 2.3 + 5.7) * 0.6 + F.n(m / 0.7 + 1.9) * 0.4;"
+            " float hw = Head * (0.6 + 0.8 * F.n(m / 9.0 + 2.2));"
+            " float dd = de - hw + (rag - 0.5) * 2.0 * HeadRag;")
 
 
 def build_field_master(mpc):
     g = Graph(MATS, "M_TileField")
     m = g.mat
+    m.set_editor_property("blend_mode", unreal.BlendMode.BLEND_MASKED)
+    m.set_editor_property("tangent_space_normal", False)
     wp = g.node(unreal.MaterialExpressionWorldPosition)
+    vn = g.node(unreal.MaterialExpressionVertexNormalWS)
     uv = g.node(unreal.MaterialExpressionTextureCoordinate)
     uv1 = g.node(unreal.MaterialExpressionTextureCoordinate, coordinate_index=1)
+    uv2 = g.node(unreal.MaterialExpressionTextureCoordinate, coordinate_index=2)
+    uv3 = g.node(unreal.MaterialExpressionTextureCoordinate, coordinate_index=3)
     white = unreal.load_asset("/Engine/EngineResources/WhiteSquareTexture")
-    ins = [("P", wp), ("UV", uv), ("B", uv1), ("Tex", g.tex_object("Tex", white)), ("Tm", g.node(unreal.MaterialExpressionTime)),
-           ("W", g.mpc(mpc, "Wind")), ("WW", g.mpc(mpc, "WindWave"))]
-    for name, val in (("Sheen", 0.5), ("Tone", 0.10), ("ToneMetres", 70.0), ("Detail", 1.0), ("Sat", 0.8)):
-        ins.append((name, g.scalar(name, val)))
-    ins.append(("Tint", g.vector("Tint", (1.0, 1.0, 1.0))))
-    code = (WIND_HEAD.replace("WbWindFn", "WbFieldFn") +
+    tex = g.tex_object("Tex", white)
+    tex2 = g.tex_object("Tex2", white)
+    common = [("P", wp), ("UV", uv), ("B", uv1), ("E", uv2), ("Lc", uv3), ("Tm", g.node(unreal.MaterialExpressionTime)),
+              ("W", g.mpc(mpc, "Wind")), ("WW", g.mpc(mpc, "WindWave"))]
+    sc = {}
+    for name, val in (("Sheen", 0.5), ("Tone", 0.10), ("ToneMetres", 70.0), ("Detail", 1.0), ("Sat", 0.8), ("TexMetres", 8.0),
+                      ("Head", 1.3), ("HeadRag", 0.7), ("Thin", 3.0), ("ThinAmount", 0.35), ("Poppy", 0.0), ("PoppyBand", 3.5),
+                      ("StripM", 18.0), ("StripTone", 0.07), ("Split", 0.0), ("Harvest", 0.0), ("Var", 1.0),
+                      ("Bump", 0.25), ("LandM", 7.0), ("LandAmp", 0.10), ("LandTone", 0.04)):
+        sc[name] = g.scalar(name, val)
+    vc = {}
+    for name, col in (("Tint", (1.0, 1.0, 1.0)), ("TintB", (1.0, 1.0, 1.0)), ("Tint2", (1.0, 1.0, 1.0)), ("EdgeTint", (0.75, 0.95, 0.55)),
+                      ("PoppyCol", (0.55, 0.03, 0.02))):
+        vc[name] = g.vector(name, col)
+    def pick(*names):
+        return [(n, sc[n]) if n in sc else (n, vc[n]) for n in names]
+    # the strips across the rows (shared by colour and the plough line): sA metres across the rows, sid the strip
+    strip = (" float sA = UV.x * TexMetres; float sL = UV.y * TexMetres;"
+             " float sid = floor(sA / StripM + (F.n(float2(sL / 45.0, B.y * 0.37)) - 0.5) * 0.35);"
+             " float sh = F.h(float2(sid, B.y + 3.1));")
+    code = (FIELD_FN + strip +
             " float2 a = UV; float2 b = UV * 0.37 + float2(0.21, 0.63);"
             " float3 t1 = Texture2DSample(Tex, TexSampler, a).rgb; float3 t2 = Texture2DSample(Tex, TexSampler, b).rgb;"
             " float3 t = lerp(t1, 0.6 * t1 + 0.4 * t2, 0.5);"
             " float3 mean = 0.5 * (t1 + t2);"
             " t = lerp(mean, t, Detail);"
-            " float2 m = P.xy / 100.0;"
+            " float3 tint = Tint.rgb * lerp(float3(1, 1, 1), TintB.rgb, saturate(E.y * Var));"
+            # a plough line: on some blocks the strips not yet ploughed are stubble
+            " float bs = F.h(float2(B.y * 1.7, 9.3));"
+            # a harvested block (the game puts stooks on the same blocks: E.y under Harvest) is stubble in rows
+            " if (E.y < Harvest) { float3 u1 = Texture2DSample(Tex2, Tex2Sampler, a).rgb; t = lerp(dot(u1, float3(0.3, 0.6, 0.1)).xxx, u1, 0.35); tint = Tint2.rgb; }"
+            " else if (Split > 0.0 && bs < Split && sh > 0.45) { float3 u1 = Texture2DSample(Tex2, Tex2Sampler, a * 1.3).rgb; t = lerp(dot(u1, float3(0.3, 0.6, 0.1)).xxx, u1, 0.45); tint = Tint2.rgb; }"
             " float tone = F.n(m / ToneMetres + 3.7) * 0.6 + F.n(m / (ToneMetres * 0.31) + 9.1) * 0.4;"
-            " float bright = (B.x > 0.0 ? B.x : 1.0) * (1.0 + Tone * (tone - 0.5) * 2.0);"
+            " float bright = (B.x > 0.0 ? B.x : 1.0) * (1.0 + Tone * (tone - 0.5) * 2.0) * (1.0 + StripTone * (sh - 0.5) * 2.0);"
+            " float px = max(length(ddx(P.xy)), length(ddy(P.xy))) / 100.0;"
+            " float aL = saturate((LandM / max(px, 1e-3) - 3.0) / 6.0);"
+            " bright *= 1.0 + LandTone * aL * sin(6.2832 * sA / LandM);"
             " t = lerp(dot(t, float3(0.2126, 0.7152, 0.0722)).xxx, t, Sat);"
-            " return t * Tint.rgb * bright * (1.0 + Sheen * 0.35 * (g - 0.35));")
-    base = g.custom(code, ins, description="Field")
+            " float3 c = t * tint * bright * (1.0 + Sheen * 0.35 * (g - 0.35));"
+            # the crop thins and greens towards the headland
+            " float th = 1.0 - smoothstep(0.0, Thin, dd);"
+            " c = lerp(c, c * EdgeTint.rgb, th * ThinAmount);"
+            # poppies in clumps along the margin
+            " float pb = (1.0 - smoothstep(0.3, PoppyBand, dd)) * smoothstep(0.45, 0.75, F.n(m / 7.0 + 13.1));"
+            " float2 pc = floor(m * 2.6); float sp = F.h(pc + 0.5);"
+            " float pf = step(1.0 - Poppy * pb, sp) * saturate(Poppy * 4.0);"
+            " float pfar = saturate((0.35 / max(px, 1e-3) - 0.5));"
+            " c = lerp(c, PoppyCol.rgb, lerp(Poppy * pb * 0.18, pf, pfar));"
+            " return c;")
+    base = g.custom(code, common + [("Tex", tex), ("Tex2", tex2)] + pick("Sheen", "Tone", "ToneMetres", "Detail", "Sat", "TexMetres", "Head", "HeadRag",
+                    "Thin", "ThinAmount", "Poppy", "PoppyBand", "StripM", "StripTone", "Split", "Harvest", "Var", "LandM", "LandTone", "Tint", "TintB", "Tint2",
+                    "EdgeTint", "PoppyCol"), description="Field")
     MEL.connect_material_property(base, "", MP.MP_BASE_COLOR)
+    # the normal, in world space: the texture's rows as a height (its luminance), the broad lands across the rows
+    ncode = (FIELD_FN + strip +
+             " float3 ua = ry ? float3(1, 0, 0) : float3(0, -1, 0); float3 va = ry ? float3(0, -1, 0) : float3(1, 0, 0);"
+             " float e = 1.5 / 1024.0; float3 lw = float3(0.2126, 0.7152, 0.0722);"
+             " float lu = dot(Texture2DSample(Tex, TexSampler, UV + float2(e, 0)).rgb - Texture2DSample(Tex, TexSampler, UV - float2(e, 0)).rgb, lw);"
+             " float lv = dot(Texture2DSample(Tex, TexSampler, UV + float2(0, e)).rgb - Texture2DSample(Tex, TexSampler, UV - float2(0, e)).rgb, lw);"
+             " float gu = lu / (2.0 * e * TexMetres); float gv = lv / (2.0 * e * TexMetres);"
+             " float px = max(length(ddx(P.xy)), length(ddy(P.xy))) / 100.0;"
+             " float aL = saturate((LandM / max(px, 1e-3) - 3.0) / 6.0);"
+             " float gl = LandAmp * aL * 6.2832 / LandM * cos(6.2832 * sA / LandM);"
+             " float3 n = normalize(N - ua * (Bump * gu + gl) - va * (Bump * 0.5 * gv));"
+             " return n;")
+    nrm = g.custom(ncode, common + [("N", vn), ("Tex", tex)] + pick("Head", "HeadRag", "StripM", "TexMetres", "Bump", "LandM", "LandAmp"), description="FieldNormal")
+    MEL.connect_material_property(nrm, "", MP.MP_NORMAL)
+    ocode = FIELD_FN + " return dd > 0.0 ? 1.0 : 0.0;"
+    op = g.custom(ocode, common + pick("Head", "HeadRag"), output_type=unreal.CustomMaterialOutputType.CMOT_FLOAT1, description="FieldHeadland")
+    MEL.connect_material_property(op, "", MP.MP_OPACITY_MASK)
     MEL.connect_material_property(g.scalar("Roughness", 0.92), "", MP.MP_ROUGHNESS)
     MEL.connect_material_property(g.scalar("Specular", 0.3), "", MP.MP_SPECULAR)
     MEL.recompile_material(m)
@@ -209,11 +305,16 @@ def build_field_art(mpc):
     build_field_master(mpc)
     log("built M_TileField")
     parent = load(f"{MATS}/M_TileField")
+    stubble = load(f"{TEXS}/T_tex_field_hay")
     for crop, (tex, sheen) in FIELD_CROPS.items():
         t = load(f"{TEXS}/T_{tex}")
         log(f"MI_Field_{crop}: {t.get_path_name() if t else 'MISSING T_' + tex}")
-        set_params(instance(f"MI_Field_{crop}", parent), {"Sheen": sheen}, {}, {"Tex": t} if t else {})
-
+        scal, vec = dict(FIELD_LOOK.get(crop, ({}, {}))[0]), dict(FIELD_LOOK.get(crop, ({}, {}))[1])
+        scal["Sheen"] = sheen
+        texs = {"Tex": t} if t else {}
+        if crop in ("Ploughed", "Wheat") and stubble:
+            texs["Tex2"] = stubble
+        set_params(instance(f"MI_Field_{crop}", parent), scal, vec, texs)
 
 def group_of(asset_id):
     for prefix, g in GROUPS:
@@ -379,6 +480,8 @@ LAND_CODE = (
     # in the same places; the material rags their edges at three scales (the fields are per tile corner: without a
     # strong rag their contours showed as tile-shaped diamonds from far away)
     " float longg = smoothstep(LongLo, LongHi, VC.g + (ragL - 0.5) * LongRag) * (1.0 - wood);"
+    # day nature-look: the grass grows longer on slopes (nobody mows them), in ragged swathes
+    " longg = saturate(longg + SlopeLong * (1.0 - smoothstep(SlopeLo, SlopeHi, N.z)) * smoothstep(0.3, 0.7, ragL) * (1.0 - wood));"
     " float fl = smoothstep(FlowerLo, FlowerHi, VC.r + (rag2 - 0.5) * FlowerRag) * (1.0 - wood);"
     # the meadow in two scales and turns, the long grass
     " float2 a = m / GrassMetres; float2 b = float2(a.x * 0.809 - a.y * 0.588, a.x * 0.588 + a.y * 0.809) * 0.43;"
@@ -416,6 +519,11 @@ LAND_CODE = (
     " float sh = 1.0 - smoothstep(ShoreLo, ShoreHi, P.z - SeaZ + (rag - 0.5) * ShoreRag);"
     " float3 sb = lerp(1.0, Texture2DSample(STex, STexSampler, m / ShoreMetres).rgb * SInv.rgb, Detail) * ShoreTint.rgb;"
     " d = lerp(d, sb, sh);"
+    # day nature-look: the land's form (UV1.x from the game: the mean of the eight grid points round minus its own, in
+    # levels): hollows and a slope's foot lusher and a little darker, crests and a slope's brow drier and paler, so the
+    # stepped land reads as hills under any light
+    " float fm = Fm.x; float hol = smoothstep(0.0, FormHi, fm) * (1.0 - sh); float cre = smoothstep(0.0, FormHi, -fm) * (1.0 - sh);"
+    " d *= lerp(float3(1, 1, 1), HollowTint.rgb, hol) * lerp(float3(1, 1, 1), CrestTint.rgb, cre);"
     " d *= 1.0 + (alt - 0.5) * 2.0 * TileTone;"
     " float3 w = VC.rgb * lerp(float3(1, 1, 1), Wt, 1.5);"
     " float land = step(0.5, VA);"
@@ -457,7 +565,10 @@ def build_land_master(st, wind_fn=None):
                           ("MTex", "tex_meadow_macro"), ("FTex", "tex_meadow_flowers")):
         texs.append((key, g.tex_object(key, load(f"{TEXS}/T_{tex_name}"))))
         texs.append((key[0] + "Inv", g.vector(key[0] + "InvMean", tuple(1.0 / max(c, 1e-3) for c in st[tex_name]))))
-    inputs = [("P", wp), ("N", vn), ("VC", vc), ("VA", vc, "A"), ("B", bank), ("Wt", wall), ("Gust", gust[0], gust[1])] + texs + [
+    fm = g.node(unreal.MaterialExpressionTextureCoordinate, coordinate_index=1)    # day nature-look: the land's form
+    inputs = [("P", wp), ("N", vn), ("VC", vc), ("VA", vc, "A"), ("B", bank), ("Wt", wall), ("Gust", gust[0], gust[1]), ("Fm", fm)] + texs + [
+        ("SlopeLong", g.scalar("SlopeLong", 0.5)), ("FormHi", g.scalar("FormHi", 0.5)),
+        ("HollowTint", g.vector("HollowTint", (0.86, 0.93, 0.80))), ("CrestTint", g.vector("CrestTint", (1.08, 1.04, 0.90))),
         ("Detail", g.scalar("Detail", 1.25)), ("BankDetail", g.scalar("BankDetail", 1.5)), ("BankAmount", g.scalar("BankAmount", 0.3)),
         ("GrassMetres", g.scalar("GrassMetres", 6.0)), ("ShoreMetres", g.scalar("ShoreMetres", 3.0)),
         ("GrassTint", g.vector("GrassTint", (0.112, 0.152, 0.024))), ("LongTint", g.vector("LongTint", (0.138, 0.160, 0.028))),

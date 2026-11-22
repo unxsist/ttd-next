@@ -1,4 +1,5 @@
 #include "WbFields.h"
+#include "WbCover.h"
 #include "WbAssets.h"
 #include "WbCommon.h"
 #include "WbGame.h"
@@ -48,7 +49,7 @@ namespace
 	struct FCropSec
 	{
 		TArray<FVector> P, N;
-		TArray<FVector2D> Uv0, Uv1;
+		TArray<FVector2D> Uv0, Uv1, Uv2, Uv3;
 		TArray<FColor> C;
 		TArray<int32> I;
 	};
@@ -76,6 +77,15 @@ void AWbFields::Init(UWbGame* InGame)
 			UMaterialInstanceDynamic* D = UMaterialInstanceDynamic::Create(M, this);
 			if (Tint.R >= 0.0f) { D->SetVectorParameterValue(TEXT("Tint"), Tint); }
 			D->SetScalarParameterValue(TEXT("Sat"), Tune.F(TEXT("field.saturation"), 0.8f));
+			D->SetScalarParameterValue(TEXT("TexMetres"), FMath::Max(1.0f, Tune.F(TEXT("field.texture_m"), 8.0f)));
+			// day nature-look: the share of wheat blocks drawn harvested (stubble with stooks), the same blocks as BuildChunk's
+			if (c == 0) { D->SetScalarParameterValue(TEXT("Harvest"), Tune.F(TEXT("field.harvest"), 0.3f)); }
+			// day nature-look: field.mat.<Parameter> for every crop, then field.mat.<crop>.<Parameter>, live
+			if (AWbLand* L = Game->GetLand()) { if (AWbCover* Cv = L->GetCover())
+			{
+				Cv->TuneLive(D, TEXT("field.mat."));
+				Cv->TuneLive(D, FString::Printf(TEXT("field.mat.%s."), CropKeys[c]));
+			} }
 			M = D;
 		}
 		CropMats[c] = M;
@@ -195,6 +205,25 @@ void AWbFields::BuildChunk(int32 Cx, int32 Cy)
 			const FLinearColor Plain = Tune.C(*FString::Printf(TEXT("field.%s"), CropKeys[F.crop]), FLinearColor(1, 1, 1)) * CropPlain[F.crop] * float(Bj);
 			const FColor Col = bArt ? FColor::White : Plain.ToFColor(true);
 			const FVector2D Off(FieldRand01(FieldHash(int32(F.block), 1, 17u)) * 7.0, FieldRand01(FieldHash(int32(F.block), 2, 19u)) * 7.0);
+			// day nature-look: which of the tile's edges are the block's border (bit 1 W, 2 E, 4 S, 8 N; + 16 when the rows
+			// run along map Y) and the block's own hash, for the material's headland, strips and shade (UV2); the position
+			// on the tile in map axes (UV3)
+			int32 Mask = F.rows_y ? 16 : 0;
+			{
+				static const FIntPoint Nb[4] = { FIntPoint(-1, 0), FIntPoint(1, 0), FIntPoint(0, -1), FIntPoint(0, 1) };
+				for (int32 e = 0; e < 4; ++e)
+				{
+					const int32 Nx = X + Nb[e].X, Ny = Y + Nb[e].Y;
+					bool bSame = false;
+					if (Nx >= 0 && Ny >= 0 && Nx < W && Ny < H && Core.tile(Nx, Ny).field)
+					{
+						const wbg::Field Fn = Core.field(Nx, Ny);
+						bSame = Fn.field && Fn.block == F.block;
+					}
+					if (!bSame) { Mask |= 1 << e; }
+				}
+			}
+			const double BlockHash = FieldRand01(FieldHash(int32(F.block), 3, 23u));
 			const int32 Base = S.P.Num();
 			for (int32 k = 0; k < 4; ++k)
 			{
@@ -206,6 +235,8 @@ void AWbFields::BuildChunk(int32 Cx, int32 Cy)
 				S.P.Add(P);
 				S.Uv0.Add(Uv + Off);
 				S.Uv1.Add(FVector2D(Bj, double(F.block & 1023u)));
+				S.Uv2.Add(FVector2D(double(Mask), BlockHash));
+				S.Uv3.Add(FVector2D(U, V));
 				S.C.Add(Col);
 				S.N.Add(FVector::UpVector);
 			}
@@ -244,8 +275,13 @@ void AWbFields::BuildChunk(int32 Cx, int32 Cy)
 				const uint32 Eh = FieldHash(X, Y, 300u + e);
 				// flipped end for end now and then (no two runs alike); a flipped run's slope flips with it
 				const bool bFlip = (Eh >> 3) & 1;
-				Inst.FindOrAdd(EdgeArt[F.edge[e]]).Add(FTransform(FRotator(bFlip ? -Pitch : Pitch, Yaw + (bFlip ? 180.0 : 0.0), 0), Mid));
-				if (F.edge_tree & (1 << e))
+				// day nature-look: a grown hedge is not one height: each run its own height and width (walls and fences as made)
+				const bool bHedge = F.edge[e] == 1;
+				const FVector Grow = bHedge ? FVector(1.0, 0.85 + 0.4 * FieldRand01(Eh >> 21), 0.7 + 0.65 * FieldRand01(Eh >> 25)) : FVector(1.0);
+				Inst.FindOrAdd(EdgeArt[F.edge[e]]).Add(FTransform(FRotator(bFlip ? -Pitch : Pitch, Yaw + (bFlip ? 180.0 : 0.0), 0), Mid, Grow));
+				// day nature-look: more hedgerow trees (drawn only): one hedge run in four without the core's tree gets one
+				const bool bExtraTree = F.edge[e] == 1 && !(F.edge_tree & (1 << e)) && (Eh >> 27) % 4u == 0u && Tune.F(TEXT("field.hedge_trees"), 1.0f) > 0.5f;
+				if ((F.edge_tree & (1 << e)) || bExtraTree)
 				{
 					const double T = 0.2 + 0.6 * FieldRand01(Eh >> 7);
 					const double U = bAlongY ? Mu : T, V = bAlongY ? T : Mv;
@@ -254,7 +290,20 @@ void AWbFields::BuildChunk(int32 Cx, int32 Cy)
 				}
 			}
 
-			// ---- hay: stooks in rows along the block's axis, or a haystack
+			// ---- hay: stooks in rows along the block's axis, or a haystack (day nature-look: and a harvested wheat block,
+			// drawn only: stooks on the stubble the material draws there)
+			const bool bHarvested = F.crop == 0 && BlockHash < Tune.F(TEXT("field.harvest"), 0.3f);
+			if (bHarvested)
+			{
+				const int32 Stooks = 2 + int32(FieldHash(X, Y, 720u) % 2u);
+				for (int32 k = 0; k < Stooks * 2; ++k)
+				{
+					const uint32 R = FieldHash(X, Y, 730u + k);
+					const double A = 0.12 + 0.76 * (double(k) + FieldRand01(R) * 0.5) / (Stooks * 2), B = 0.18 + 0.64 * double((k * 5 + (R & 3)) % 4) / 3.0;
+					const double U = F.rows_y ? B : A, V = F.rows_y ? A : B;
+					Inst.FindOrAdd(TEXT("fd_stook")).Add(FTransform(FRotator(0, FieldRand01(R >> 7) * 360.0, 0), FVector((X + U) * Ts, -(Y + V) * Ts, Ground(U, V) - 3.0), FVector(0.85 + 0.3 * FieldRand01(R >> 15))));
+				}
+			}
 			if (F.crop == 4)
 			{
 				const uint32 Hh = FieldHash(X, Y, 700u);
@@ -292,13 +341,12 @@ void AWbFields::BuildChunk(int32 Cx, int32 Cy)
 	}
 	if (Comp)
 	{
-		const TArray<FVector2D> None;
 		const TArray<FProcMeshTangent> NoTan;
 		for (int32 c = 0; c < 6; ++c)
 		{
 			FCropSec& S = Sec[c];
 			if (S.I.Num() == 0) { Comp->ClearMeshSection(c); continue; }
-			Comp->CreateMeshSection(c, S.P, S.I, S.N, S.Uv0, S.Uv1, None, None, S.C, NoTan, false);
+			Comp->CreateMeshSection(c, S.P, S.I, S.N, S.Uv0, S.Uv1, S.Uv2, S.Uv3, S.C, NoTan, false);
 			Comp->SetMaterial(c, CropMats[c] ? CropMats[c].Get() : PlainMat.Get());
 		}
 	}

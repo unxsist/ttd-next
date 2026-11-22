@@ -255,6 +255,17 @@ void AWbLand::BuildChunk(int32 Cx, int32 Cy)
 		const FVector Hn = FVector(-Gdx, Gdy, 1.0).GetSafeNormal();
 		return FMath::Lerp(Face, Hn, Smooth).GetSafeNormal();
 	};
+	// ---- day nature-look: the land's form at each grid point for the land material (UV1.x): the mean of the eight
+	// points round it minus its own, in levels (over 0 a hollow or a slope's foot, under 0 a crest or a slope's brow) ----
+	TArray<FVector2D> Uv1;
+	auto Curv = [&](const FVector& V)
+	{
+		const int32 Gx = FMath::RoundToInt(V.X / Ts), Gy = FMath::RoundToInt(-V.Y / Ts);
+		int32 Sum = 0;
+		for (int32 Dy = -1; Dy <= 1; ++Dy) { for (int32 Dx = -1; Dx <= 1; ++Dx) { Sum += Point(Gx + Dx, Gy + Dy); } }
+		return FVector2D((Sum - 9 * Point(Gx, Gy)) / 8.0, 0.0);
+	};
+	// ---- end day nature-look ----
 	auto Tri = [&](const FVector& A, const FVector& B, const FVector& C, const FColor& Ca, const FColor& Cb, const FColor& Cc)
 	{
 		FVector N = FVector::CrossProduct(B - A, C - A);
@@ -270,6 +281,7 @@ void AWbLand::BuildChunk(int32 Cx, int32 Cy)
 		Nrm.Append({ Soft(A, N), Soft(Bb, N), Soft(Cc2, N) });
 		Uv.Append({ FVector2D(A.X / Ts, A.Y / Ts), FVector2D(Bb.X / Ts, Bb.Y / Ts), FVector2D(Cc2.X / Ts, Cc2.Y / Ts) });
 		Col.Append({ Ca, Cb2, Cc3 });
+		Uv1.Append({ Curv(A), Curv(Bb), Curv(Cc2) });   // day nature-look
 		Idx.Append({ Base, Base + 1, Base + 2 });
 	};
 	// A wall quad: top edge A-B, bottom edge D-C (D under A, C under B), facing Out (horizontal). Retaining walls go
@@ -285,6 +297,7 @@ void AWbLand::BuildChunk(int32 Cx, int32 Cy)
 		const FVector O = Out.GetSafeNormal();
 		const FVector Cb = C + O * Batter * FMath::Max(0.0, B.Z - C.Z), Db = D + O * Batter * FMath::Max(0.0, A.Z - D.Z);
 		P.Append({ A, B, Cb, Db });
+		if (!bStone) { Uv1.Append({ FVector2D::ZeroVector, FVector2D::ZeroVector, FVector2D::ZeroVector, FVector2D::ZeroVector }); }   // day nature-look
 		const FVector N = (O + FVector::UpVector * Batter).GetSafeNormal();
 		Nn.Append({ N, N, N, N });
 		U.Append({ FVector2D(0, 0), FVector2D(1, 0), FVector2D(1, 1), FVector2D(0, 1) });
@@ -422,7 +435,7 @@ void AWbLand::BuildChunk(int32 Cx, int32 Cy)
 		Comp->SetCastShadow(true);
 		Comp->RegisterComponent();
 	}
-	Comp->CreateMeshSection(0, Pos, Idx, Nrm, Uv, Col, Tan, false);
+	Comp->CreateMeshSection(0, Pos, Idx, Nrm, Uv, Uv1, TArray<FVector2D>(), TArray<FVector2D>(), Col, Tan, false);   // day nature-look: UV1 the form
 	Comp->SetMaterial(0, ArtLand ? ArtLand.Get() : LandMid.Get());
 	if (WIdx.Num() > 0)
 	{

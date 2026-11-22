@@ -49,6 +49,8 @@ public:
 	/** look-c: the lakes' water material with the water.mat.* tune overrides (the rivers use it too), or null. */
 	UMaterialInterface* TunedWater() const { return ArtWater.Get(); }
 	int32 MapH() const { return H; }
+	/** day nature-look: the cover (its live tune.txt hookup is used by the fields' materials). */
+	AWbCover* GetCover() const { return Cover.Get(); }
 
 private:
 	void BuildChunk(int32 Cx, int32 Cy);

@@ -310,3 +310,34 @@ tree.near_built_scale = 0.6
 warmup.on = 1
 first.title_tiles = 28
 first.ease_s = 2.2
+
+# day nature-look (2026-11-22, the notes of step day-nature-look). The land's relief reads as form, not as dark stains: its
+# light fully rounded over the facets (land.smooth 1; was 0.25), the slope tint a soft gradient instead of a step
+# (land.mat.SlopeLo/Hi), less bank texture on plain slopes; the land material's new form tints (HollowTint, CrestTint,
+# FormHi: hollows and a slope's foot lusher and darker, crests drier and paler) and longer grass on slopes (SlopeLong).
+land.smooth = 1.0
+land.mat.SlopeLo = 0.90
+land.mat.SlopeHi = 0.99
+land.mat.BankAmount = 0.15
+# fields: field.mat.<Parameter> sets every crop's material, field.mat.<crop>.<Parameter> one crop's (live with wb.Set):
+# Head (m), HeadRag, Thin, ThinAmount, Poppy, PoppyBand, StripM, StripTone, Split, Var, Bump, LandM, LandAmp, LandTone,
+# TintB, Tint2, EdgeTint, PoppyCol (defaults per crop in art/unreal/tiles_assets.py FIELD_LOOK)
+# rivers: banks that wander inside their tiles (river.wander: how much wider or narrower), a lip that wanders
+# (river.lip_var), gravel bars at the waterline (river.bar_lift), the deeper colour in the middle (river.deep, was
+# 0.45), boulders in a rapid (river.rapid_rocks, a third of them at its foot)
+river.wander = 0.35
+river.lip_var = 0.8
+river.bar_lift = 0.35
+river.deep = 0.75
+river.rapid_rocks = 6
+# conifers greener (the target's spruces are mid green with lit tiers; ours read black-blue: the night's needle tint
+# times plant.grade 2.0 1.5 2.4 came out blue-led, 0.26 0.32 0.38)
+flora.fo2_needle = 0.13 0.25 0.08
+# the grade: a little more golden in the sunlit parts (the target's meadow is red-led, R/G 1.03; ours was green-led,
+# 0.96), the shade left cool
+post.gain = 1.01 0.99 0.95
+post.gain_highlights = 1.05 1.0 0.9
+# fields: the share of wheat blocks drawn harvested (stubble in rows, stooks), drawing only
+field.harvest = 0.3
+# fields: one hedge run in four gets a hedgerow tree more (0 off; drawing only)
+field.hedge_trees = 1

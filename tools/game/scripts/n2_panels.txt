@@ -9,6 +9,7 @@ wait 10
 preset 3
 speed 1
 xmouse 4 720
+action sandbox_off
 # a train with four orders, followed
 open train 1
 expect panel train

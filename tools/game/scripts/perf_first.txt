@@ -2,7 +2,9 @@
 # packaged build, the first run after a new package first (tools/game/run.sh <label> perf_first.txt --res 3440x1440
 # --packaged [-nowarmup]). The start map (seed 1, towns and rivers on), no re-seed: a town close, the river, the lane,
 # the woods and the lake, the whole map; then a level crossing, a train over it, a bridge over the river, a station by
-# the town, a tunnel and a depot. Writes frames_first.csv and a summary line (frames.txt, the log).
+# the town, a tunnel and a depot. The places are toured twice in the same process: a frame slow on the first
+# pass only is a first-sight cost, one slow on both is the cost of the jump itself. Writes frames_tour1.csv,
+# frames_tour2.csv, frames_build.csv and one summary line each (frames.txt, the log).
 fps free
 console csvprofile start
 speed 1
@@ -38,6 +40,38 @@ waitsec 1.5
 phase tour
 tour 6
 waitsec 6.5
+frames tour1
+phase town_12_2
+world cam town -35 12
+waitsec 1.5
+phase village_40_2
+world cam village -40 40
+waitsec 1.5
+phase lane_16_2
+cam 23 37 -40 16
+waitsec 1.5
+phase river_12_2
+world cam river/30 -40 12
+waitsec 1.5
+phase rapid_14_2
+world cam rapid -50 14
+waitsec 1.5
+phase mouth_24_2
+world cam mouth -40 24
+waitsec 1.5
+phase rocks_16_2
+world cam rocks/40 -40 16
+waitsec 1.5
+phase hamlet_24_2
+world cam hamlet -40 24
+waitsec 1.5
+phase whole_128_2
+cam 64 64 -45 128
+waitsec 1.5
+phase tour_2
+tour 6
+waitsec 6.5
+frames tour2
 phase crossing
 tool track
 cam 21 38.5 -40 16
@@ -94,7 +128,7 @@ waitsec 1.5
 phase follow_train
 cam 21 38.5 -40 12
 waitsec 3
-frames first
+frames build
 console csvprofile stop
 jshot pf_end
 quit

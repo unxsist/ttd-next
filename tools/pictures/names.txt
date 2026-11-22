@@ -21,7 +21,6 @@ pic_trains           sq   tool
 pic_land             sq   tool
 pic_raise            sq   tool
 pic_lower            sq   tool
-pic_remove           sq   tool
 # works and sources
 pic_sawmill          sq   works
 pic_camp             sq   works
@@ -55,6 +54,7 @@ pic_station_small    sq   place
 pic_town             sq   place
 pic_two_towns        sq   place
 pic_train_running    sq   place
+pic_crash            sq   place
 # research nodes
 node_signalling      sq   node
 node_engine          sq   node
@@ -94,3 +94,8 @@ alias sig_combo          pic_sig_combo
 alias sig_path           pic_sig_path
 alias sig_path_oneway    pic_sig_path_oneway
 alias bridge_long        pic_bridge
+alias node_stronger_engine node_engine
+alias node_bridges_tunnels node_bridges
+alias node_brick_stone   node_brick
+alias news_crash         pic_crash
+alias depot              pic_depot

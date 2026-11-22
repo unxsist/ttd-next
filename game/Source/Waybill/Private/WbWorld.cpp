@@ -363,18 +363,20 @@ void AWbWorld::Init(UWbGame* InGame)
 	RoadMat = A.ArtMaterial(TEXT("Road"));
 	RoadTownMat = A.ArtMaterial(TEXT("RoadTown"));
 	if (!RoadTownMat) { RoadTownMat = RoadMat; }
-	// The roads' colours from tune.txt over the art's instances (M_TileRoad's parameters): darker and warmer than the
-	// art's defaults, so a lane reads as rolled gravel and a street as setts, not as pale concrete beside the grass.
+	// The roads' colours: the art's (M_TileRoad), unless tune.txt names road.gravel_tint, road.setts_tint,
+	// road.flags_tint or road.kerb_tint (then a dynamic instance over the art's carries them).
 	{
 		const FWbTune& Tune = FWbTune::Get();
+		const FLinearColor None(-1.0f, -1.0f, -1.0f, -1.0f);
+		const TPair<const TCHAR*, const TCHAR*> Keys[4] = { { TEXT("road.gravel_tint"), TEXT("Tint") }, { TEXT("road.setts_tint"), TEXT("SettsTint") },
+			{ TEXT("road.flags_tint"), TEXT("FlagsTint") }, { TEXT("road.kerb_tint"), TEXT("KerbTint") } };
+		bool bAny = false;
+		for (const auto& K : Keys) { bAny |= Tune.C(K.Key, None).R >= 0.0f; }
 		auto Over = [&](UMaterialInterface* Base) -> UMaterialInterface*
 		{
-			if (!Base) { return nullptr; }
+			if (!Base || !bAny) { return Base; }
 			UMaterialInstanceDynamic* M = UMaterialInstanceDynamic::Create(Base, this);
-			M->SetVectorParameterValue(TEXT("Tint"), Tune.C(TEXT("road.gravel_tint"), FLinearColor(0.25f, 0.215f, 0.16f)));
-			M->SetVectorParameterValue(TEXT("SettsTint"), Tune.C(TEXT("road.setts_tint"), FLinearColor(0.165f, 0.155f, 0.14f)));
-			M->SetVectorParameterValue(TEXT("FlagsTint"), Tune.C(TEXT("road.flags_tint"), FLinearColor(0.30f, 0.28f, 0.245f)));
-			M->SetVectorParameterValue(TEXT("KerbTint"), Tune.C(TEXT("road.kerb_tint"), FLinearColor(0.40f, 0.385f, 0.35f)));
+			for (const auto& K : Keys) { const FLinearColor C = Tune.C(K.Key, None); if (C.R >= 0.0f) { M->SetVectorParameterValue(K.Value, C); } }
 			return M;
 		};
 		const bool bSame = RoadTownMat == RoadMat;
@@ -766,11 +768,11 @@ void AWbWorld::BuildChunk(int32 Cx, int32 Cy)
 						const int32 Nx = X + EdgeStep[e].X, Ny = Y + EdgeStep[e].Y;
 						if (Nx >= 0 && Ny >= 0 && Nx < W && Ny < H && Core.tile(Nx, Ny).river && Core.river(Nx, Ny).rapid) { bFoot = true; FootEdge = e; }
 					}
-					if (Rv.rapid || bFoot)
+					if ((Rv.rapid || bFoot) && !(Rv.mouth && !Rv.rapid))
 					{
 						const int32 In = Rv.rapid ? (Rv.out ^ 1) : FootEdge;
 						const FVector2D From = EdgeMid[In], Along = (FVector2D(0.5, 0.5) - From) * 2.0, Side(-Along.Y, Along.X);
-						const int32 Count = Rv.rapid ? 22 : 10;
+						const int32 Count = Rv.mouth ? 7 : Rv.rapid ? 22 : 10;     // a mouth's lip into the lake: calmer
 						for (int32 k = 0; k < Count; ++k)
 						{
 							const uint32 R = Hash(X, Y, 1201u + k);

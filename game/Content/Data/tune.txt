@@ -339,6 +339,8 @@ river.rapid_rocks = 6
 # conifers greener (the target's spruces are mid green with lit tiers; ours read black-blue: the night's needle tint
 # times plant.grade 2.0 1.5 2.4 came out blue-led, 0.26 0.32 0.38)
 flora.fo2_needle = 0.13 0.25 0.08
+# the pine's needles: times plant.grade they came out grey (0.46 0.47 0.41); now an olive green a little lighter than the spruce
+flora.fo2_needle_pine = 0.17 0.27 0.09
 # the grade: a little more golden in the sunlit parts (the target's meadow is red-led, R/G 1.03; ours was green-led,
 # 0.96), the shade left cool
 post.gain = 1.03 0.99 0.94

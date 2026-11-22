@@ -721,13 +721,10 @@ void AWbPeople::Draw()
 		UInstancedStaticMeshComponent* C = Ism[m];
 		if (!C) { continue; }
 		const int32 N = X[m].Num();
-		if (C->GetInstanceCount() != N)
-		{
-			C->ClearInstances();
-			if (N) { C->AddInstances(X[m], false, true, false); }
-		}
-		for (int32 i = 0; i < N; ++i) { C->SetCustomData(i, TArrayView<const float>(&Cd[m][i * 4], 4), false); }
-		if (N) { C->BatchUpdateInstancesTransforms(0, X[m], true, true, false); }
+		// fix-2a: with last frame's transforms (motion vectors: no smear on a walking person, a cart, a grazing cow)
+		if (Motion.Num() != Ism.Num()) { Motion.SetNum(Ism.Num()); }
+		Motion[m].Set(C, X[m]);
+		for (int32 i = 0; i < N; ++i) { C->SetCustomData(i, TArrayView<const float>(&Cd[m][i * 4], 4), i == N - 1); }
 	}
 }
 

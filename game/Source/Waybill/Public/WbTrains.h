@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "WbMotion.h"
 #include "WbTrains.generated.h"
 
 class UInstancedStaticMeshComponent;
@@ -35,6 +36,11 @@ private:
 	TArray<FTransform> Xf[14 * 4];      // NumMeshes * MaxLiveries in WbTrains.cpp (hero-3: 14 with the wagon loads)
 	TMap<uint32, FVector> Engines;
 	int32 Drawn = 0;
+	// fix-2a: motion vectors. Each instance's key (train id, vehicle, part) beside Xf, and each component's last frame
+	TArray<TArray<uint64>> XfKeys;
+	TArray<FWbMotion> Motion;
+	FWbMotion DoorMotion[2], PuffMotion;
+	void KeyParts(uint64 VehicleKey);
 
 	// Steam (art helper): puffs from each engine's chimney rise, grow, drift and fade; drawn as instances of the art's
 	// fx_steam_puff (M_TileSteam: alpha in custom data 0). Only for show: never touches the simulation.

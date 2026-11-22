@@ -201,9 +201,9 @@ audio.lake = 0.6
 audio.meadow = 0.9
 audio.woods = 0.85
 # birds: rare single calls over the beds, one at a time, never the same twice running, left or right of the view.
-# audio.birds: their level (0 turns them off); audio.bird_every_s: the mean pause (seconds, uneven: never under a third
+# audio.birds: their level (0 turns them off); audio.bird_every_s: the mean pause (seconds, uneven: never under half
 # of it, now and then much longer); heard fully up to audio.bird_near_tiles across, gone by audio.bird_far_tiles
-audio.birds = 0.12
+audio.birds = 0.08
 audio.bird_every_s = 40
 audio.bird_near_tiles = 30
 audio.bird_far_tiles = 75

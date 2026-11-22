@@ -401,11 +401,11 @@ void UWbAudio::TickBirds(float Dt)
 {
 	const FWbTune& T = FWbTune::Get();
 	const float Every = FMath::Max(5.0f, T.F(TEXT("audio.bird_every_s"), 40.0f));
-	// The pause before the next call: never shorter than a third of the mean, now and then much longer (uneven).
-	auto NextGap = [&]() { return double(Every) * (0.35 + 0.65 * -FMath::Loge(FMath::Max(Rng.FRand(), 0.02f))); };
+	// The pause before the next call: never shorter than half the mean, now and then much longer (uneven).
+	auto NextGap = [&]() { return double(Every) * (0.5 + 0.5 * -FMath::Loge(FMath::Max(Rng.FRand(), 0.02f))); };
 	if (BirdAt < 0.0) { BirdAt = Now + NextGap() * 0.6; return; }
 	if (Now < BirdAt) { return; }
-	const float Level = T.F(TEXT("audio.birds"), 0.12f);
+	const float Level = T.F(TEXT("audio.birds"), 0.08f);
 	const float Zoom = float(Game->GetRig()->TilesAcross());
 	// Land birds over land, zoomed in: the share of the view that is wood or open land (Open also counts towns and
 	// track: close enough), fading out from audio.bird_near_tiles to audio.bird_far_tiles across.

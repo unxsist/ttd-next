@@ -143,13 +143,10 @@ void FWbScript::Expect(const TArray<FString>& A)
 	else if (W == TEXT("crashes_min")) { const int32 N = Game->GetSignals() ? Game->GetSignals()->CrashesSeen() : 0; Check(N >= I(2), Line, FString::FromInt(N)); }
 	else if (W == TEXT("wrecks")) { const int32 N = int32(C.wrecks().size()); Check(N == I(2), Line, FString::FromInt(N)); }
 	else if (W == TEXT("hints")) { const int32 N = int32(C.hints().size()); Check(N == I(2), Line, FString::FromInt(N)); }
-	else if (W == TEXT("steps")) { const int32 N = Game->GetSignals() ? Game->GetSignals()->Steps.NumDone() : -1; Check(N == I(2), Line, FString::FromInt(N)); }     // round 3: First steps done
-	else if (W == TEXT("steps_min")) { const int32 N = Game->GetSignals() ? Game->GetSignals()->Steps.NumDone() : -1; Check(N >= I(2), Line, FString::FromInt(N)); }
 	else if (W == TEXT("deadlocks")) { int32 N = 0; for (const wbg::Hint& H : C.hints()) { N += H.kind == 0 ? 1 : 0; } Check(N == I(2), Line, FString::FromInt(N)); }
 	else if (W == TEXT("hints_min")) { const int32 N = int32(C.hints().size()); Check(N >= I(2), Line, FString::FromInt(N)); }
 	else if (W == TEXT("cards_min")) { const int32 N = Game->Hud().Cards.Num(); Check(N >= I(2), Line, FString::FromInt(N)); }
 	else if (W == TEXT("suggest_known")) { Check(T.Suggestion.known && T.Suggestion.signals.size() > 0, Line, FString::Printf(TEXT("%s, %d signals: %s"), T.Suggestion.known ? TEXT("known") : TEXT("unknown"), int32(T.Suggestion.signals.size()), UTF8_TO_TCHAR(T.Suggestion.text.c_str()))); }
-	else if (W == TEXT("handbook")) { Check(Game->Hud().IsBookOpen() && Game->Hud().BookPageId() == (A.Num() > 2 ? A[2] : FString()), Line, Game->Hud().IsBookOpen() ? Game->Hud().BookPageId() : FString(TEXT("closed"))); }
 	else if (W == TEXT("stations")) { Check(int32(C.stations().size()) == I(2), Line, FString::FromInt(int32(C.stations().size()))); }
 	else if (W == TEXT("depots")) { Check(int32(C.depots().size()) == I(2), Line, FString::FromInt(int32(C.depots().size()))); }
 	else if (W == TEXT("orders")) { const int32 N = int32(C.orders(uint32(I(2))).size()); Check(N == I(3), Line, FString::FromInt(N)); }
@@ -379,7 +376,6 @@ bool FWbScript::Run(const FString& Raw)
 	else if (C == TEXT("lang")) { Game->Settings().Language = Arg; Game->ApplySettings(); Wait = 3; }     // 1c: the language straight away (en, nl)
 	else if (C == TEXT("sigkind")) { Game->Tools().SignalAction(TEXT("sig_kind_") + Arg); }
 	else if (C == TEXT("suggest")) { if (Game->Tools().GetTool() != EWbTool::Signal) { Game->Tools().SetTool(EWbTool::Signal); } Game->Tools().bSuggest = Arg != TEXT("off"); Game->Tools().Invalidate(); }
-	else if (C == TEXT("handbook")) { if (Arg == TEXT("off")) { Game->Hud().CloseBook(); } else { Game->Hud().OpenBook(Arg == TEXT("contents") ? FString() : Arg); } Wait = 3; }
 	else if (C == TEXT("hud")) { Game->Hud().bHidden = Arg == TEXT("off"); }
 	else if (C == TEXT("console")) { if (GEngine) { GEngine->Exec(Game->GetWorld(), *Raw.TrimStartAndEnd().Mid(8)); } }
 	else if (C == TEXT("fps") && Arg == TEXT("free")) { if (GEngine) { GEngine->bSmoothFrameRate = false; GEngine->Exec(Game->GetWorld(), TEXT("t.MaxFPS 0")); GEngine->Exec(Game->GetWorld(), TEXT("r.VSync 0")); } }

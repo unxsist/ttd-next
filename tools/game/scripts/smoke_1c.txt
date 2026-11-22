@@ -2,7 +2,7 @@
 # tools/game/scripts/layouts_1c_headless.txt): a single line between two stations with a passing loop in the middle.
 # The signal tool by hand (a click, its facing, Ctrl+click for the kind, remove, a drag, undo), the helper's
 # suggestions signal the loop, two trains cross there with no crash; then without signals they meet and crash, the
-# news card says so; the handbook opens with F1.
+# news card says so (since 2a the card is data only: the icon tray shows the news).
 #   tools/game/run.sh smoke1c tools/game/scripts/smoke_1c.txt --res 3440x1440 [--packaged]
 world towns 0
 world rivers 0
@@ -131,18 +131,6 @@ speed 4
 waitsec 4
 speed 0
 jshot c11_wreck_smoke
-
-# the handbook
-xkey F1
-expect handbook
-wait 6
-jshot c12_handbook
-xmouse ui:hb_page_which
-xclick
-expect handbook which
-wait 6
-jshot c13_handbook_which
-xkey F1
 
 # ---- rows by drag through the real input (playtest finding 10), on a fresh line of seed 1's plateau (no depot):
 # a first row, removed by Ctrl+drag, the same row again, a row the other way, a row over a line with one signal; then

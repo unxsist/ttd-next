@@ -2,7 +2,7 @@
 # input on seed 1 with the world on, at the places and from the cameras of the F8 notes of 2026-11-22
 # (the working notes): the diagonal by Merrstad is built on shaped land, the bridge by the river is built
 # from both ends, the straight line east of Kellholm lies on its land, the corner by Barrek's road keeps a
-# foundation (the road holds the land) drawn as a bank. The core's replay of the saves:
+# foundation (the road holds the land) drawn as a bank; a station on a slope is levelled. The core's replay of the saves:
 # core/tests/scripts/replay-2026-11-22.txt.
 #   tools/game/run.sh adjust tools/game/scripts/smoke_adjust.txt --res 3440x1440 [--packaged]
 world towns 1
@@ -104,4 +104,18 @@ expect exec_ok
 expect foundation 79 86 1
 wait 180
 jshot adj10_barrek_bank
+
+# 5. a station of two tracks on the slope south of Merrstad's hill: levelled to one height, no foundations
+tool station
+cam 43.5 87.5 585.0 20.0
+wait 20
+xdrag tile:40.5,88.5 tile:43.5,89.5 20
+wait 2
+expect exec_ok
+expect land_moved
+expect stations 1
+expect foundation 40 88 0
+expect foundation 43 89 0
+wait 180
+jshot adj11_station_levelled
 quit

@@ -70,6 +70,7 @@ public:
 	void SetScreen(EWbScreen S);
 	bool InGame() const { return bInGame; }
 	void EnterGame() { bInGame = true; SetScreen(EWbScreen::None); }
+	void LeaveGame() { bInGame = false; SetScreen(EWbScreen::Menu); }     // first-view: scripts show the title screen as at start
 
 	// ---- what the systems share ----
 	AWbLand* GetLand() const { return Land; }

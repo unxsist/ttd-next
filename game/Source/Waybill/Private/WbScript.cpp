@@ -182,7 +182,7 @@ bool FWbScript::Run(const FString& Raw)
 	else if (C == TEXT("phase") && Game->GetWarmup()) { Game->GetWarmup()->SetPhase(Arg); }
 	else if (C == TEXT("frames") && Game->GetWarmup()) { Game->GetWarmup()->WriteFrames(Arg); }
 	else if (C == TEXT("loading") && Game->GetWarmup()) { Game->GetWarmup()->HoldStill(Arg != TEXT("off"), FCString::Atof(*Arg), A.Num() > 2 ? A[2].Replace(TEXT("_"), TEXT(" ")) : FString()); }
-	else if (C == TEXT("title") && Game->GetWarmup()) { Game->GetWarmup()->FindBestPlace(); Game->GetWarmup()->PlaceTitle(); }
+	else if (C == TEXT("title") && Game->GetWarmup()) { Game->LeaveGame(); Game->GetWarmup()->FindBestPlace(); Game->GetWarmup()->PlaceTitle(); }
 	else if (C == TEXT("firstview") && Game->GetWarmup()) { Game->GetWarmup()->BeginFirstView(); }
 	else if (C == TEXT("xmouse"))
 	{

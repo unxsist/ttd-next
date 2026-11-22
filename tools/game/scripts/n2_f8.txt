@@ -1,0 +1,41 @@
+# ui-shell (2a): the F8 note in every state of the new interface: in play with the Works tray open, over the research
+# screen, over Settings, over the title. Each note is typed and saved (the "Saved" word over the bar).
+#   tools/game/run.sh n2f8 tools/game/scripts/n2_f8.txt --res 3440x1440
+world camps 1
+seed 1
+play
+speed 0
+action tool_works
+wait 10
+xkey F8
+waitsec 1.5
+jshot n2_f8_game
+xtype works_tray_open
+xkey Enter
+waitsec 1
+jshot n2_f8_saved
+action tool_works
+action research_open
+wait 10
+xkey F8
+waitsec 1.5
+jshot n2_f8_research
+xkey Enter
+waitsec 1
+action research_close
+screen settings
+wait 10
+xkey F8
+waitsec 1.5
+jshot n2_f8_settings
+xkey Enter
+waitsec 1
+screen none
+title
+wait 30
+xkey F8
+waitsec 1.5
+jshot n2_f8_title
+xkey Enter
+waitsec 1
+quit

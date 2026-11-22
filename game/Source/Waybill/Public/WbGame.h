@@ -154,6 +154,7 @@ public:
 	/** Frame times of the last frames (ms), for F8 and the perf readout. */
 	TArray<float> FrameMs;
 	int32 FrameAt = 0;
+	bool bNoteLastFrame = false;     // fix-2a: the F8 note's frames are kept out of FrameMs
 	/** Measured game, render and GPU time of the last frame (ms). */
 	float LastGameMs = 0, LastRenderMs = 0, LastGpuMs = 0;
 

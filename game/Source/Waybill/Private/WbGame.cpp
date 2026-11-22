@@ -504,8 +504,15 @@ void UWbGame::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
 	if (!bStarted) { return; }
-	if (FrameMs.Num() < 600) { FrameMs.Add(DeltaTime * 1000.0f); } else { FrameMs[FrameAt] = DeltaTime * 1000.0f; }
-	FrameAt = (FrameAt + 1) % 600;
+	// fix-2a: the F8 note's own frames are not play (its screenshots read the whole 3440 x 1440 frame back): a note's
+	// "worst frame" was the note before it (the notes of 2026-11-22 and each followed one that was cancelled)
+	const bool bNoteFrame = (FeedbackPtr && FeedbackPtr->IsOpen()) || bNoteLastFrame;
+	bNoteLastFrame = FeedbackPtr && FeedbackPtr->IsOpen();
+	if (!bNoteFrame)
+	{
+		if (FrameMs.Num() < 600) { FrameMs.Add(DeltaTime * 1000.0f); } else { FrameMs[FrameAt] = DeltaTime * 1000.0f; }
+		FrameAt = (FrameAt + 1) % 600;
+	}
 	if (GEngine && GEngine->GameViewport && GEngine->GameViewport->Viewport)
 	{
 		const FIntPoint Vp = GEngine->GameViewport->Viewport->GetSizeXY();

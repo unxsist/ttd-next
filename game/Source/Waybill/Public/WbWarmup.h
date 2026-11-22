@@ -77,6 +77,26 @@ public:
 	/** Off with -nowarmup (to measure without it). */
 	static bool Enabled();
 
+	// ---- the title over the demo railway (day of 2026-11-22, helper "title-demo") ----
+	// The camera moves between the demo's best places (the junction, the terminus, the lake bridge, the passing loop,
+	// the through station, the far terminus) and follows trains between them: slow orbits and follows, a glide when
+	// the next place is near, a soft fade through the paper colour when it is far. A shot is chosen by the trains in
+	// or coming into its view, so trains are in sight nearly all the time.
+	void BeginTitle();
+	void EndTitle();
+	/** Every frame while the title is up over the demo; bCanFade: the title screen itself is up (no fade under Settings). */
+	void TickTitle(float Dt, bool bCanFade);
+	/** The paper over the world during a fade (0..1), and the caption of the current place (English). */
+	float TitleFade() const { return bTitle ? TitleFadeA : 0.0f; }
+	const TCHAR* TitleCaption() const;
+	/** Scripts (`titleshot P`): a cut to the demo's place P (0 junction, 1 terminus, 2 bridge, 3 loop, 4 through
+	 *  station, 5 other terminus) or, with -1, to a follow of the train nearest the bridge; the director goes on from there. */
+	void ForceShot(int32 Place);
+	/** The handbook's "Show me a working example": the demo's place for a handbook page (-1: none), the camera there on
+	 *  the demo (bLoad: the demo is loaded first behind the loading screen; the map in play is left). */
+	static int32 ExamplePlaceFor(const FString& Page);
+	void ShowExample(int32 Place, bool bLoad);
+
 private:
 	enum class EStage : uint8 { Idle, Show, MakeMap, Spawn, Settle, Tour, Final };
 	void SpawnBatch();
@@ -121,4 +141,33 @@ private:
 	int32 TotalOver = 0;
 	bool bWarmedOnce = false;
 	bool bStill = false;
+	bool bLoadDemo = false;     // title-demo: the loading screen loads the demo instead of making a map
+	int32 ExamplePlace = -1;    // title-demo: then the camera goes to this place of it
+
+	// the title director
+	struct FTitleShot
+	{
+		int32 Place = -1;       // index into the demo's places, or -1: following a train
+		uint32 Train = 0;
+		FVector2D Focus = FVector2D::ZeroVector, Drift = FVector2D::ZeroVector;
+		double Yaw = 0.0, YawRate = 0.0, Tiles = 30.0, Len = 13.0;
+	};
+	enum class ETitle : uint8 { Run, Glide, FadeOut, Hold, FadeIn };
+	FVector4 TitlePose(const FTitleShot& S, double T) const;
+	FTitleShot NextShot();
+	void SampleTrains(float Dt);
+	bool bTitle = false;
+	ETitle TitleStage = ETitle::Run;
+	FTitleShot Shot, NextUp;
+	double StillT = 0.0;     // how long the followed train has stood
+	double ShotT = 0.0, StageT = 0.0, GlideLen = 4.0;
+	int32 StageFramesT = 0, ShotsMade = 0, PlaceCycle = 0;
+	FVector4 PoseFrom = FVector4(0, 0, 0, 30), PoseLast = FVector4(0, 0, 0, 30);
+	FVector2D FollowFocus = FVector2D::ZeroVector;
+	float TitleFadeA = 0.0f;
+	double SampleT = 0.0, SampledAt = 0.0;
+	TArray<uint32> TrainIds;
+	TArray<FVector2D> TrainPos, TrainVel;
+	TArray<int32> RecentPlaces;
+	TArray<uint32> RecentTrains;
 };

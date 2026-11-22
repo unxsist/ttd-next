@@ -1,0 +1,38 @@
+# The title over the demo railway (title-demo, day of 2026-11-22; the notes of step demo-railway). Run with -wbdemo, so the
+# game loads Content/Data/demo.wbsave at start as it does without a script (tools/game/package.sh does):
+#   tools/game/run.sh smokedemo tools/game/scripts/smoke_demo.txt --res 3440x1440 [--packaged] -wbdemo
+# The game opens on the demo with its ten trains, the trains run behind the title, "Explore this railway" plays on it
+# (a tool works, the trains still run), Esc brings the menu back, "New map" leaves it for a new map without trains.
+title
+wait 30
+expect screen menu
+expect trains 10
+expect signals_min 30
+mark train
+waitsec 4
+expect train_moved
+jshot d00_title
+# the menu over the demo: New map first, then Explore this railway
+xmouse ui:menu_newmap
+xmouse ui:menu_explore
+xclick
+wait 10
+expect screen none
+expect trains 10
+tool track
+expect tool track
+tool none
+mark train
+waitsec 3
+expect train_moved
+jshot d01_explore
+xkey Escape
+expect screen menu
+jshot d02_menu
+xmouse ui:menu_newmap
+xclick
+wait 20
+expect screen none
+expect trains 0
+jshot d03_newmap
+quit

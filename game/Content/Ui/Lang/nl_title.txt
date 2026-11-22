@@ -1,0 +1,37 @@
+# Dutch for the title over the demo railway (title-demo, day of 2026-11-22). Same format as nl.txt.
+
+en: Working title · step 1c: signals
+nl: Werktitel · stap 1c: seinen
+
+en: Explore this railway
+nl: Verken deze spoorlijn
+
+en: The railway behind
+nl: De spoorlijn hierachter
+
+en: The junction
+nl: Het knooppunt
+
+en: The terminus
+nl: Het kopstation
+
+en: The lake bridge
+nl: De brug over het meer
+
+en: The passing loop
+nl: Het passeerspoor
+
+en: The through station
+nl: Het doorgangsstation
+
+en: The other terminus
+nl: Het andere kopstation
+
+en: Following a train
+nl: Met een trein mee
+
+en: Show me a working example
+nl: Laat een werkend voorbeeld zien
+
+en: Click again: this map is left for the demo railway
+nl: Klik nog eens: deze kaart wordt verlaten voor de voorbeeldspoorlijn

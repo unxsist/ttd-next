@@ -465,3 +465,80 @@ signal.arm_damp = 13
 signal.arm_clear_deg = 45
 signal.band_alpha = 0.42
 crash.smoke_rate = 7
+
+# day nature-look (2026-11-22, the notes of step day-nature-look). The land's relief reads as form, not as dark stains: its
+# light fully rounded over the facets (land.smooth 1; was 0.25), the slope tint a soft gradient instead of a step
+# (land.mat.SlopeLo/Hi), less bank texture on plain slopes; the land material's new form tints (HollowTint, CrestTint,
+# FormHi: hollows and a slope's foot lusher and darker, crests drier and paler) and longer grass on slopes (SlopeLong).
+land.smooth = 1.0
+land.mat.SlopeLo = 0.90
+land.mat.SlopeHi = 0.99
+land.mat.BankAmount = 0.15
+# fields: field.mat.<Parameter> sets every crop's material, field.mat.<crop>.<Parameter> one crop's (live with wb.Set):
+# Head (m), HeadRag, Thin, ThinAmount, Poppy, PoppyBand, StripM, StripTone, Split, Var, Bump, LandM, LandAmp, LandTone,
+# TintB, Tint2, EdgeTint, PoppyCol (defaults per crop in art/unreal/tiles_assets.py FIELD_LOOK)
+# rivers: banks that wander inside their tiles (river.wander: how much wider or narrower), a lip that wanders
+# (river.lip_var), gravel bars at the waterline (river.bar_lift), the deeper colour in the middle (river.deep, was
+# 0.45), boulders in a rapid (river.rapid_rocks, a third of them at its foot)
+river.wander = 0.35
+river.lip_var = 0.8
+river.bar_lift = 0.35
+river.deep = 1.0
+river.rapid_rocks = 6
+# conifers greener (the target's spruces are mid green with lit tiers; ours read black-blue: the night's needle tint
+# times plant.grade 2.0 1.5 2.4 came out blue-led, 0.26 0.32 0.38)
+flora.fo2_needle = 0.13 0.25 0.08
+# the pine's needles: times plant.grade they came out grey (0.46 0.47 0.41); now an olive green a little lighter than the spruce
+flora.fo2_needle_pine = 0.17 0.27 0.09
+# the grade: a little more golden in the sunlit parts (the target's meadow is red-led, R/G 1.03; ours was green-led,
+# 0.96), the shade left cool
+post.gain = 1.03 0.99 0.94
+post.gain_highlights = 1.04 1.0 0.92
+land.mat.GrassTint = 0.106 0.148 0.034
+land.mat.LongTint = 0.127 0.153 0.036
+# fields: the share of wheat blocks drawn harvested (stubble in rows, stooks), drawing only
+field.harvest = 0.3
+# fields: one hedge run in four gets a hedgerow tree more (0 off; drawing only)
+field.hedge_trees = 1
+# rivers: white water on a rapid (streak count and width, x the night's), the boulders' size and how deep they sit
+river.foam_count = 1.6
+river.foam_width = 1.8
+river.foam_opacity = 0.7
+river.rock_scale = 1.3
+river.rock_sink_cm = 12
+river.rapid_level_light = 0.85
+# rivers: the white water opaque off-white (0: the night's translucent foam, which showed brown); fields: tiles the block
+# went round (rocks, a lone tree) drawn with its crop round a clearing of field.hole_m metres (0 off: field.fill_holes)
+river.foam_opaque = 1
+field.fill_holes = 1
+field.hole_m = 5.5
+
+# ---- day water (2026-11-22): every new part has its switch; drawing only, no rule changes
+# rapids: the white water drawn by the water's material, moving down the rapid and spreading at its foot (river.rapid_white
+# 0 off; river.rapid_white_foot: how far down the tile below it spreads). The brown diamonds were the water reading the
+# old foam amount in vertex G as a bed a few cm down; G is now the bed's level (river.water_depth 0: no bed, as deep water).
+# The night's static streaks only with river.foam_quads 1.
+river.rapid_white = 1
+river.rapid_white_foot = 0.55
+river.water_depth = 1
+river.foam_quads = 0
+# the white water's look (M_LookWater): RapidWhite 0 off, speed cm/s, streak length and width cm, the haze under the
+# streaks, its colour, a little self-glow
+water.mat.RapidWhite = 1
+water.mat.RapidSpeed = 320
+water.mat.RapidAlong = 240
+water.mat.RapidAcross = 40
+water.mat.RapidBase = 0.25
+water.mat.RapidColor = 0.78 0.81 0.80
+# shores that wander: wet sand and pebbles reaching into a lake in bays and spits (LakeSand: how far, in the water's
+# openness, 0 off), into a river down to RiverSand cm of depth (0 off), over noise ShoreScale metres across
+# the plan, after the first frames: at 0.11 the sand flats read as big pale beaches at 12 tiles ("too big and
+# too yellow", the water helper's own words); smaller spits and a darker, wetter sand
+water.mat.LakeSand = 0.06
+water.mat.ShoreTint = 0.92 0.88 0.76
+water.mat.RiverSand = 35
+water.mat.ShoreScale = 9
+# rivers: the meadow comes down to the water in patches (1 on); bushes on the bank's lip (the chance of each of three,
+# 0.3 tried). Both off: in the day's frames they made no clear difference yet (the notes of step day-water)
+river.meadow = 0
+river.bank_bushes = 0

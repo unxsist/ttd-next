@@ -471,6 +471,18 @@ void FWbHud::TrainMark()
 	D.Shadow(R, FWbShadowLayer{ 0.0f, 1.0f, 4.0f, FWbCol(0, 0, 0, 0.25f) }, 3.0f);
 	D.Fill(R, Accent, 3.0f);
 	D.TextBox(R.X, R.Y, R.H, Name, Ft, FWbCol(1, 1, 1, 1), R.W, 0.5f);
+	// 1c: a train that waits says why, over its name ("Waiting for Train 4 to clear the junction")
+	const FString Why = UTF8_TO_TCHAR(Game->Core().wait_text(Game->PanelId).c_str());
+	if (!Why.IsEmpty())
+	{
+		const FWbFont Fw = F(500, 11.0f);
+		const float Ww = D.TextW(Why, Fw) + 30.0f;
+		const FWbRect Rw(S.X - Ww * 0.5f, R.Y - 23.0f, Ww, 19.0f);
+		D.Shadow(Rw, FWbShadowLayer{ 0.0f, 1.0f, 4.0f, FWbCol(0, 0, 0, 0.22f) }, 3.0f);
+		D.Fill(Rw, PaneSolid, 3.0f);
+		D.Icon(FName(TEXT("waiting")), Rw.X + 7.0f, Rw.Y + 3.0f, 13.0f, Game->Core().train_wrecked(Game->PanelId) ? Warn : Text2);
+		D.TextBox(Rw.X + 24.0f, Rw.Y, Rw.H, Why, Fw, Text1);
+	}
 	// a small pointer down to the engine
 	const TArray<FVector2f> Tip = { FVector2f(S.X - 4.0f, R.B()), FVector2f(S.X, R.B() + 5.0f), FVector2f(S.X + 4.0f, R.B()) };
 	D.Lines(Tip, Accent, 2.0f);

@@ -55,6 +55,8 @@ public:
 	/** look-c: a dynamic instance of Base whose parameters tune.txt sets live, <Prefix><Parameter> = value (land.mat.GrassTint,
 	 *  water.mat.Deep, ...): every scalar and vector parameter of the material can be set this way; null stays null. */
 	UMaterialInterface* Tuned(UMaterialInterface* Base, const FString& Prefix);
+	/** day nature-look: an existing dynamic instance set live from <Prefix><Parameter> (several prefixes apply in order). */
+	void TuneLive(UMaterialInstanceDynamic* Mid, const FString& Prefix);
 	/** flora-2: the land's vertex colour at grid point (Px, Py) for the art's land material: red = flower drift, green =
 	 *  long grass, blue = the wood (0.3 + 0.7 x density, under 0.3 none), alpha = land (0.6 on the shore's sand; elsewhere
 	 *  0.55..1 = the flower drift's colour family). The plants

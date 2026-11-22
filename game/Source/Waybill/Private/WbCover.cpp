@@ -203,6 +203,14 @@ UMaterialInterface* AWbCover::Tuned(UMaterialInterface* Base, const FString& Pre
 	return Mid;
 }
 
+void AWbCover::TuneLive(UMaterialInstanceDynamic* Mid, const FString& Prefix)
+{
+	if (!Mid) { return; }
+	TunedMids.Add(Mid);
+	TunedPrefixes.Add(Prefix);
+	ApplyTuned(Mid, Prefix);
+}
+
 void AWbCover::ApplyTuned(UMaterialInstanceDynamic* Mid, const FString& Prefix)
 {
 	const FWbTune& T = FWbTune::Get();

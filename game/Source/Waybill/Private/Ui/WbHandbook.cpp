@@ -211,11 +211,15 @@ void FWbHud::Handbook()
 			const bool bPoint = Pa.StartsWith(TEXT("- "));
 			if (bPoint)
 			{
+				// a point is translated with its "- " (that is the table's key), then the mark is drawn instead
+				FString Tr = WbT(Pa);
+				Tr.RemoveFromStart(TEXT("- "));
 				D.Fill(FWbRect(X + 4.0f, Y + 7.0f, 4.0f, 4.0f), Accent, 2.0f);
-				Y = Para(X + 14.0f, Y, Wd - 14.0f, Pa.Mid(2), F(400, 12.0f), Text1, 18.0f) + 4.0f;
+				Y = Para(X + 14.0f, Y, Wd - 14.0f, Tr, F(400, 12.0f), Text1, 18.0f) + 4.0f;
 			}
 			else { Y = Para(X, Y, Wd, Pa, F(400, 12.0f), Text1, 18.0f) + 7.0f; }
 		}
+		Y = BookExample(X, Y, Wd, P.Id);     // title-demo: the demo railway at the matching place (Ui/WbTitle.cpp)
 		Y += 4.0f;
 		const float Bw = (Wd - 8.0f) / 3.0f;
 		SmallButton(TEXT("hb_prev"), FWbRect(X, Y, Bw, 24.0f), FName(), TEXT("Back"), nullptr);

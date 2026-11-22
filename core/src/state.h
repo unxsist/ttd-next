@@ -21,7 +21,7 @@ struct Rng {
 uint64_t splitmix64(uint64_t& x);
 uint64_t hash64(uint64_t v);  // a mixing function (stateless)
 
-enum class Structure : uint8_t { None = 0, BridgeHead = 1, TunnelMouth = 2, Station = 3, Depot = 4 };
+enum class Structure : uint8_t { None = 0, BridgeHead = 1, TunnelMouth = 2, Station = 3, Depot = 4, Works = 5 };
 
 struct TileData {
   PieceMask pieces = 0;
@@ -117,7 +117,20 @@ struct Train {
     return !res_at && !res_n && !res_try && !sig_wait && !wait_kind && !wait_train && !wait_station &&
            wait_seg == Seg{} && !wreck && !wait_train_since;
   }
+  // ---- 2a chain (chain.cpp); saved in the CHN1 block when not all default ----
+  std::vector<int32_t> load;      // per vehicle (front to back): goods it holds (the good is its kind's); may be empty
+  int32_t load_timer = 0;         // ticks to the next loading step while standing
+  uint8_t load_state = 0;         // kLoad* bits while standing
+  bool chain_default() const {
+    for (int32_t v : load)
+      if (v) return false;
+    return !load_timer && !load_state;
+  }
 };
+constexpr uint8_t kLoadUnloading = 1, kLoadLoading = 2, kLoadWaitFull = 4;
+constexpr uint8_t kLoadBusy = kLoadUnloading | kLoadLoading | kLoadWaitFull;  // it stays while any of these is set
+constexpr uint8_t kLoadStarted = 16;  // it has loaded in this stop: nothing more unloads (goods never go back where
+                                      // they were just taken on)
 
 // ---- 1c signals: stored per piece (docs/rules/14-signals.md) ----
 struct SigData {
@@ -164,6 +177,34 @@ struct SigCache {
   std::vector<uint8_t> aspect;
 };
 
+// ---- 2a chain (chain.cpp, docs/rules/16-goods-and-stock.md, 17-research.md) ----
+struct WorksData {
+  uint32_t id = 0;
+  uint8_t kind = 0;          // WorksKind
+  TileXY tile;               // south-west tile
+  uint8_t rotated = 0;
+  int8_t level = 0;
+  std::vector<int32_t> in;   // per good its kind takes
+  std::vector<int32_t> out;  // per good its kind makes (the pile)
+  int32_t timer = 0;         // ticks towards the next unit
+  int64_t made = 0;
+  uint64_t last_made = 0;    // tick + 1 of the last unit made (0: never)
+  uint8_t w() const;
+  uint8_t h() const;
+  friend bool operator==(const WorksData& a, const WorksData& b) {
+    return a.id == b.id && a.kind == b.kind && a.tile == b.tile && a.rotated == b.rotated && a.level == b.level &&
+           a.in == b.in && a.out == b.out && a.timer == b.timer && a.made == b.made && a.last_made == b.last_made;
+  }
+};
+struct NodeData {
+  uint8_t state = 0;              // NodeState
+  std::vector<int64_t> counted;   // per deed: Made deeds' count so far
+  uint64_t opened_tick = 0;
+  friend bool operator==(const NodeData& a, const NodeData& b) {
+    return a.state == b.state && a.counted == b.counted && a.opened_tick == b.opened_tick;
+  }
+};
+
 // Undo entries swap: applying one exchanges the stored values with the current ones, so the same entry undoes and
 // redoes.
 struct UndoEntry {
@@ -187,6 +228,12 @@ struct UndoEntry {
   uint32_t depot_seq = 0;  // non-zero: the new value of State::depot_seq
   // 1c: signals per piece (sig_key), swapped like tiles
   std::vector<std::pair<uint32_t, std::optional<SigData>>> sigs;
+  // 2a: works (swapped like stations), goods waiting at a station that goes or comes back, and the stock: `spend` is
+  // taken from the stock when the entry is applied and negated (so applying it again gives it back)
+  std::vector<std::pair<uint32_t, std::optional<WorksData>>> works;
+  uint32_t next_works = 0;
+  std::vector<std::pair<uint32_t, std::vector<int32_t>>> waiting;
+  std::vector<GoodAmount> spend;
   Outcome outcome;  // what the command did (for its description)
 };
 
@@ -217,6 +264,16 @@ struct State {
   uint32_t next_crash = 1;
   uint8_t no_crashes = 0;            // tests and old scripts only (detail::set_crashes): trains pass through each
                                      // other and leave depots freely, as in 1b
+  // 2a chain: saved in a CHN1 block after the rest, only when any of it is not default (so older maps save and hash
+  // exactly as before). A map without the camps option, and every older save, is a sandbox.
+  bool sandbox = true;
+  std::vector<int64_t> stock = std::vector<int64_t>(kGoodCount, 0);
+  std::vector<WorksData> works;      // sorted by id
+  uint32_t next_works = 1;
+  std::map<uint32_t, std::vector<int32_t>> waiting;  // station id -> per good waiting (kGoodCount), then one more
+                                                     // entry: the goods seen there (bit per good, FirstArrival)
+  std::vector<NodeData> nodes;       // by node id - 1 (empty: the initial research state)
+  uint32_t selected = 0;             // the selected node
 
   // ---- not saved ----
   std::vector<UndoEntry> undo, redo;
@@ -236,6 +293,12 @@ struct State {
   // 1c: signal caches (blocks.cpp; derived, never saved) and a counter for the game's signal models
   mutable SigCache sigc;
   uint64_t sig_revision = 1;
+  // 2a: revisions for the game (not saved) and a cache of the towns linked by track
+  uint64_t stock_rev = 1, works_rev = 1, research_rev = 1;
+  mutable uint64_t link_net = ~0ull, link_stations = ~0ull;
+  mutable int64_t link_count = 0;
+  std::vector<ChainEvent> events;    // the last 64 (not saved)
+  uint64_t event_seq = 0;
 
   // ---- helpers ----
   int pw() const { return w + 1; }
@@ -263,6 +326,7 @@ struct State {
   const Station* find_station(uint32_t id) const;
   const Depot* find_depot(uint32_t id) const;
   const Town* find_town(uint32_t id) const;
+  const WorksData* find_works(uint32_t id) const;
   bool is_river(TileXY t) const { return (td(t).river & kRiverBit) != 0; }
   uint32_t free_train_id() const;  // the lowest number no train has
 
@@ -458,6 +522,29 @@ bool depot_may_leave(State& s, Train& tr); // TTD's depot rule (leaves the train
 void signals_tick_end(State& s);           // crash.cpp: crashes, wrecks, and the caches for the views
 void train_reversed(Train& tr);            // reservation dropped
 void keep_reserved_ahead(Train& tr);       // cut ahead after the reserved part (instead of clearing it)
+
+// ---- 2a chain (chain.cpp, mapchain.cpp) ----
+void make_camps(State& s);                    // the map maker's pass (MapOptions::camps), its own generator
+void chain_tick(State& s);                    // sources and works, research (after the trains)
+// Loading at a station (trains.cpp calls it every tick a train stands): returns true while the train must stay.
+bool station_work(State& s, Train& tr);
+void train_arrived(State& s, Train& tr);      // a train stops at a station: loading starts
+// by_map: the map maker places a source (its pile starts full); the player may place only works.
+Outcome plan_place_works(const State& s, WorksKind kind, TileXY tile, bool rotated, bool by_map, UndoEntry* e);
+Outcome plan_build_works(const State& s, const BuildWorks& c, UndoEntry* e);
+Outcome adjust_build_works(const State& s, const BuildWorks& c, UndoEntry* e);  // adjust.cpp: the land levelled
+Outcome plan_remove_works(const State& s, const RemoveWorks& c, UndoEntry* e);
+Outcome plan_select_node(const State& s, const SelectNode& c, UndoEntry* e);
+Outcome plan_set_full_load(const State& s, const SetOrderFullLoad& c, UndoEntry* e);
+// The costs and locks over a planned outcome (commands.cpp's plan_command calls it last).
+void chain_price(const State& s, const Command& cmd, Outcome& o, UndoEntry* e);
+void apply_chain(State& s, UndoEntry& e);     // swap works and waiting goods, spend or give back (apply_entry)
+void save_chain(const State& s, std::vector<uint8_t>& out);
+bool load_chain(State& s, const uint8_t* p, size_t n, size_t& at);
+void init_research(State& s);                 // a new game's research (the first node selected)
+void exec_select_node(State& s, uint32_t node);
+void exec_set_sandbox(State& s, bool on);
+void vehicle_loads_resize(Train& tr);         // keep load the size of vehicles (or empty)
 
 template <class F> void seg_pieces(const State& s, const Seg& g, F f) {
   if (g.worm == 1) {

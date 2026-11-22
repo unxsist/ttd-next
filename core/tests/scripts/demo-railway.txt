@@ -6,6 +6,7 @@ world towns 1
 world rivers 1
 world fields 1
 seed 36 128 128
+sandbox on  # 2a: everything open and free (a map without camps is a sandbox anyway; said here so it stays one)
 set adjust 1
 # a dip east of Norria where the platforms' crossovers go: brought up to the town's level first
 raise 79 51 80 51 81 51 82 51 80 52 81 52 80 53 81 53

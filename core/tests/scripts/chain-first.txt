@@ -1,0 +1,100 @@
+# Step 2a: the first chain, the whole slice on a fresh world map (docs/rules/16-goods-and-stock.md, 17-research.md).
+#   wb_headless --seed 1 --towns 1 --rivers 1 --fields 1 --camps 1 --script core/tests/scripts/chain-first.txt
+# A camp, stations, a sawmill, a log train with a full load, timber in the stock, a bridge paid in timber, a second
+# train on a town link, the three nodes opened. Coordinates from `chainsite`, `linksite` and `worldsites` on this map
+# (rerun them if the map maker changes).
+expect sandbox 0
+expect camps 6
+expect selected 1
+expect node 1 selected
+expect node 4 later
+expect stockis timber 0
+# the log line by camp 1 (66 91): a station within reach, track, a station by the sawmill's place, the sawmill, a
+# depot. All free.
+station 61 88 64 88 WE
+expect ok
+expect cost timber 0
+track 65 88 WE 82 88
+station 83 88 86 88 WE
+works 82 89 sawmill
+expect ok
+expect works 7
+depot 67 89 S
+# locked at the start: signals (node 1, Signalling) and the tender engine (node 2)
+signal 70 88 WE path fwd
+expect lockedby 1
+buy 1 tender
+expect lockedby 2
+# the camp hands its pile to its station on the first half-second step
+tick 1
+expect waiting 1 logs 80
+# the first engine is free (the company has none); log wagons are free
+buy 1 tank
+expect ok
+expect cost timber 0
+buy 1 log
+buy 1 log
+buy 1 log
+buy 1 log
+order 1 add station 1
+order 1 fullload 0 1
+order 1 add station 2
+start 1
+untilload 1 80 3000
+expect stock logs 80
+cargo 1
+untilstock timber 1 3000
+works
+# a bridge over the river: four tiles head to head, two between the heads, 20 timber; refused while the stock is short
+bridge 62 72 65 72
+expect missing timber
+untilstock timber 30 3000
+bridge 62 72 65 72
+expect ok
+expect cost timber 20
+undo
+expect ok
+expect cost timber -20
+redo
+expect ok
+expect cost timber 20
+# the town link (towns 2 and 3), free; a second train for it: a tank engine costs 30 timber now
+station 85 90 88 90 WE
+track 89 90 WE 106 90
+track 107 90 SW 107 90
+track 107 89 SN 107 85
+station 107 81 107 84 SN
+expect ok
+depot 91 91 S
+untilstock timber 30 3000
+buy 2 tank
+expect ok
+expect cost timber 30
+buy 2 coach
+buy 2 coach
+order 2 add station 3
+order 2 add station 4
+start 2
+research
+untilnode 1 6000
+expect node 1 open
+expect selected 2
+events
+# signals by Suggest at the log line's camp end: two path signals, 3 timber each
+untilstock timber 6 3000
+placesuggested 64 88
+expect ok
+expect cost timber 6
+untilnode 2 12000
+expect node 2 open
+expect selected 3
+untilstock timber 60 6000
+buy 1 tender
+expect ok
+expect cost timber 60
+untilnode 3 18000
+expect node 3 open
+expect selected 0
+research
+stock
+status

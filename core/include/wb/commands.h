@@ -6,6 +6,7 @@
 #include <variant>
 #include <vector>
 
+#include "wb/chain.h"    // 2a: goods, works, research and their commands
 #include "wb/signals.h"  // 1c: signal kinds and the signal commands
 #include "wb/types.h"
 
@@ -158,7 +159,9 @@ using Command = std::variant<Terraform, BuildTrack, RemoveTrack, BuildBridge, Re
                              RemoveDepot, RenameStation, BuyVehicle, SellVehicle, CloneTrain, StartStopTrain, TurnRound,
                              SendToDepot, AddOrder, RemoveOrder, SkipOrder, SetOrderNonStop,
                              // 1c (signals.h): undo steps
-                             BuildSignal, BuildSignals, RemoveSignal, RemoveSignals, PlaceSuggested>;
+                             BuildSignal, BuildSignals, RemoveSignal, RemoveSignals, PlaceSuggested,
+                             // 2a (chain.h): BuildWorks and RemoveWorks are undo steps; the others are not
+                             BuildWorks, RemoveWorks, SelectNode, SetOrderFullLoad, SetSandbox>;
 
 // ---- reasons ----
 
@@ -246,6 +249,16 @@ enum class Reason : uint8_t {
   NothingToSignal,    // "There is no junction, station or line here to signal."
   SuggestionInPlace,  // "These signals are already in place."
   TrainWrecked,       // "This train is wrecked: it will be cleared away."
+  // 2a: the first chain (docs/rules/16-goods-and-stock.md, 17-research.md)
+  Locked,             // "This is not researched yet." (Outcome::locked_by names the node)
+  NotEnoughGoods,     // "There are not enough goods in the stock." (Outcome::missing says what and how much)
+  WorksInWay,         // "A works is in the way."
+  NoWorks,            // "There is no works here."
+  SourceNotRemovable, // "A woodcutters' camp cannot be removed."
+  NotPlaceable,       // "That cannot be placed by hand."
+  NoSuchNode,         // "There is no such research."
+  NodeLater,          // "That research comes later."
+  NodeOpen,           // "That research is done already."
   Count
 };
 // One English sentence per reason; the game translates the whole sentence.
@@ -253,7 +266,7 @@ const char* reason_text(Reason r);
 // A stable key per reason for the game's language table ("wrong_slope").
 const char* reason_key(Reason r);
 
-// ---- prices (placeholders; nothing is charged in 1a) ----
+// ---- prices (placeholders, money: nothing is charged and nothing is refused for it; 2a pays in goods, Outcome::cost) ----
 
 struct Price {
   int64_t track = 0;       // pieces built
@@ -304,8 +317,9 @@ struct Order {
   OrderKind kind = OrderKind::Station;
   uint32_t target = 0;   // station or depot id
   bool non_stop = true;  // station orders: do not stop at other stations on the way
+  bool full_load = false;  // 2a: station orders: wait until every wagon that carries a good is full
   friend bool operator==(const Order& a, const Order& b) {
-    return a.kind == b.kind && a.target == b.target && a.non_stop == b.non_stop;
+    return a.kind == b.kind && a.target == b.target && a.non_stop == b.non_stop && a.full_load == b.full_load;
   }
 };
 
@@ -360,6 +374,13 @@ struct Outcome {
   std::vector<PieceAt> crossings_removed;    // track taken off a road: the plain road comes back (also in pieces_removed)
   // 1c: signals built or changed (their new kind and facing), and taken away (also when the track under them goes)
   std::vector<SignalAt> signals_added, signals_removed;
+  // 2a (chain.h). `cost`: the goods it spends from the stock (empty: free; an undo lists what it gives back as negative
+  // amounts). Refused for want of goods: reason NotEnoughGoods and `missing`. Refused because it is not researched:
+  // reason Locked and `locked_by` (the node). Both keep the lists above, so the preview can draw the ghost red.
+  std::vector<GoodAmount> cost;
+  std::vector<GoodShort> missing;
+  uint32_t locked_by = 0;
+  std::vector<WorksAt> works_added, works_removed;
   const char* text() const { return reason_text(reason); }
 };
 

@@ -202,7 +202,14 @@ void AWbSky::Tick(float Dt)
 	// look-b: a warm haze that starts a little before the middle of the view and thickens towards its far edge, the
 	// same at every zoom (so the far side of the map reads as distance without washing the near side out). fog.haze is
 	// the haze's thickness at the top of the view; 0 keeps the fixed fog.density and fog.start.
-	const float Haze = T.F(TEXT("fog.haze"), 0.0f);
+	float Haze = T.F(TEXT("fog.haze"), 0.0f);
+	// look-c: a little more air at the whole-map zoom than close to the ground (fog.haze_wide, eased in between
+	// fog.haze_near_tiles and fog.haze_far_tiles across)
+	if (T.Has(TEXT("fog.haze_wide")))
+	{
+		const float K = FMath::SmoothStep(T.F(TEXT("fog.haze_near_tiles"), 20.0f), T.F(TEXT("fog.haze_far_tiles"), 110.0f), float(Rig->TilesAcross()));
+		Haze = FMath::Lerp(Haze, T.F(TEXT("fog.haze_wide"), Haze), K);
+	}
 	if (Haze > 0.0f)
 	{
 		Fog->SetStartDistance(float(Dist * T.F(TEXT("fog.haze_start"), 0.93f)));

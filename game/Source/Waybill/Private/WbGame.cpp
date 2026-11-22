@@ -668,7 +668,9 @@ bool UWbGame::OnKey(const FKey& Key, bool bDown, bool bCtrl, bool bShift, bool b
 	if (Key == EKeys::T) { Action(TEXT("tool_track")); }
 	else if (Key == EKeys::B) { Action(TEXT("tool_bridge")); }
 	else if (Key == EKeys::N) { Action(TEXT("tool_tunnel")); }
-	else if (Key == EKeys::Delete && Panel == EWbPanel::Train && SelOrder >= 0) { Action(TEXT("order_del")); }
+	// playtest (2026-11-22): with a train's panel open, Delete belongs to its orders; with none selected it used to fall
+	// through to the Remove tool, and the next click on the map removed
+	else if (Key == EKeys::Delete && Panel == EWbPanel::Train) { if (SelOrder >= 0) { Action(TEXT("order_del")); } }
 	else if (Key == EKeys::X || Key == EKeys::Delete) { Action(TEXT("tool_remove")); }
 	else if (Key == EKeys::P) { Action(TEXT("tool_station")); }
 	else if (Key == EKeys::O) { Action(TEXT("tool_depot")); }

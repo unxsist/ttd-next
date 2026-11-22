@@ -118,9 +118,7 @@ expect deadlocks 0
 
 # without signals they meet: a crash, the news card, the status line
 speed 0
-undo
-undo
-undo
+cmd clearsignals
 expect signals 0
 speed 4
 until crash 1 180

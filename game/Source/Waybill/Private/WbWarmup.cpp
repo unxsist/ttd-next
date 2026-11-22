@@ -126,14 +126,14 @@ void AWbWarmup::FindBestPlace()
 
 void AWbWarmup::PlaceTitle()
 {
-	if (AWbCameraRig* Rig = Game->GetRig()) { Rig->Place(Best, BestYawDeg + 25.0, FWbTune::Get().F(TEXT("first.title_tiles"), 60.0f)); }
+	if (AWbCameraRig* Rig = Game->GetRig()) { Rig->Place(Best, BestYawDeg + 25.0, FWbTune::Get().F(TEXT("first.title_tiles"), 28.0f)); }
 }
 
 void AWbWarmup::StartEase()
 {
 	EaseTo = FWbTune::Get().F(TEXT("cam.start_tiles"), 40.0f);
 	AWbCameraRig* Rig = Game->GetRig();
-	EaseFrom = Rig ? FMath::Max(Rig->TilesAcross(), EaseTo * 1.8) : EaseTo * 2.2;
+	EaseFrom = Rig ? Rig->TilesAcross() : EaseTo * 2.0;     // from where the camera is (the title's view, or a new map's wide one)
 	EaseT = 0.0f;
 }
 

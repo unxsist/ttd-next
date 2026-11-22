@@ -206,5 +206,5 @@ flora.fo2_reed = 0.44 0.52 0.24
 # first-view (night of 2026-11-22): the warm-up behind the loading screen (0 off), the title view's width in tiles,
 # the first view's ease in seconds
 warmup.on = 1
-first.title_tiles = 60
+first.title_tiles = 28
 first.ease_s = 2.2

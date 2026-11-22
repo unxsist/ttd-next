@@ -215,5 +215,50 @@ expect works 0
 xkey Z ctrl
 wait 10
 expect works 1
-# spend the stock to zero: bridges, then one more (the refusal)
+# a station's card by a click on the station
+chain cam plan:b0 -40 18
+wait 10
+xmouse plan:b0+1,0
+wait 4
+xclick
+wait 20
+jshot p5_22_station_card
+expect panel station
+xkey Escape
+# a camp's card and a sawmill's card (ui-panels round 3)
+xmouse plan:works
+wait 4
+xclick
+wait 20
+jshot p5_23_works_card
+chain cam plan:camp -40 18
+wait 10
+xmouse plan:camp
+wait 4
+xclick
+wait 20
+jshot p5_24_camp_card
+xkey Escape
+# F8 with the research tree open, and with a tray open
+xmouse ui:research_open
+xclick
+wait 10
+xkey F8
+waitsec 1.5
+jshot p5_25_f8_tree
+xtype note_over_tree
+xkey Enter
+waitsec 1
+jshot p5_26_f8_tree_saved
+xkey Escape
+xmouse ui:tool_works
+xclick
+wait 10
+xkey F8
+waitsec 1.5
+xtype note_over_tray
+xkey Enter
+waitsec 1
+jshot p5_27_f8_tray_saved
+xkey Escape
 quit

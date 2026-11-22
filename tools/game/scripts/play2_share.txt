@@ -1,0 +1,246 @@
+# Playtest 2a round 2, part 1: the second train on the same line, as a player does it (seed 7; the notes of step 2a-playtest).
+# The line of session 1; a second train bought through the depot's card, started, held in the depot; Signalling opens;
+# a second platform at the camp's station joined to the line, Suggest (U) at its throat and at the far end; both trains
+# share the line; then the signals removed again and both trains on one track (a crash?).
+#   tools/game/run.sh pt-share tools/game/scripts/play2_share.txt --res 3440x1440
+preset 3
+world camps 1
+seed 7
+play
+speed 0
+chain plan
+expect plan
+bail
+chain cam plan:mid -35 30
+wait 20
+tool station
+xdrag plan:a0 plan:a1 20
+xdrag plan:b0 plan:b1 20
+tool track
+xdrag plan:line0 plan:line1 30
+action tool_works
+xmouse plan:works
+wait 6
+xclick
+tool depot
+xmouse plan:depot
+wait 4
+xclick
+expect depots 1
+xkey Escape
+wait 4
+# the first train, through the depot's card
+xmouse plan:depot
+wait 4
+xclick
+wait 6
+expect panel depot
+xmouse ui:depot_new
+xclick
+wait 4
+xmouse ui:buy_0
+xclick
+wait 4
+xmouse ui:buy_5
+xclick
+wait 2
+xclick
+wait 2
+xclick
+wait 4
+xmouse ui:depot_open
+xclick
+wait 6
+xmouse ui:order_add
+xclick
+wait 4
+xmouse plan:a0+1,0
+wait 4
+xclick
+wait 4
+xmouse plan:b0+1,0
+wait 4
+xclick
+wait 4
+expect orders 1 2
+bail
+xmouse ui:order_full_load_0
+xclick
+wait 4
+xmouse ui:train_go
+xclick
+wait 4
+# Add stop's pick off, then the card closed (two Esc: one for each)
+xkey Escape
+xkey Escape
+wait 4
+expect screen none
+expect tick
+speed 4
+until stock 1 125 600
+expect tick
+speed 1
+# the second train: the depot's card again (Train 1 is out on the line)
+chain cam plan:depot -40 22
+wait 10
+xmouse plan:depot
+wait 4
+xclick
+wait 8
+expect panel depot
+jshot s1_01_depot_card
+xmouse ui:depot_new
+xclick
+wait 4
+xmouse ui:buy_0
+wait 30
+jshot s1_02_engine_120
+xclick
+wait 4
+xmouse ui:buy_5
+xclick
+wait 2
+xclick
+wait 2
+xclick
+wait 4
+expect trains 2
+jshot s1_03_train2_in_depot
+xmouse ui:depot_open
+xclick
+wait 6
+expect panel train
+xmouse ui:order_add
+xclick
+wait 4
+chain cam plan:mid -35 30
+wait 6
+xmouse plan:a0+1,0
+wait 4
+xclick
+wait 4
+xmouse plan:b0+1,0
+wait 4
+xclick
+wait 4
+expect orders 2 2
+xmouse ui:order_full_load_0
+xclick
+wait 4
+xmouse ui:train_go
+xclick
+wait 6
+xkey Escape
+xkey Escape
+speed 4
+waitsec 6
+speed 1
+chain cam plan:depot -40 22
+wait 30
+jshot s1_04_held
+expect news_min 1
+xmouse ui:news_top
+wait 30
+jshot s1_05_held_news_hover
+xmouse ui:research_open
+wait 30
+jshot s1_06_goal_hover
+xmouse 1720 500
+wait 4
+expect tick
+speed 4
+until node 0 0 600
+expect tick
+speed 1
+wait 4
+jshot s1_07_signalling_open
+wait 40
+jshot s1_08_signalling_after
+xmouse ui:news_top
+wait 30
+jshot s1_09_node_news_hover
+# a second platform at the camp's station (one row further from the depot), joined to the line east of the station
+chain cam plan:a1 -35 18
+wait 10
+xmouse ui:tool_station
+xclick
+wait 4
+xmouse plan:a0+0,1
+xpress
+xmouse plan:a1+0,1
+wait 8
+jshot s1_10_platform2_preview
+xrelease
+wait 10
+expect stations 2
+xmouse ui:tool_track
+xclick
+wait 4
+# corner pieces by the pointer's place on the tile: SW on the platform row east of it, NE on the line below it
+xmouse plan:a1+1,1
+wait 2
+xmouse plan:a1+0.7,0.7
+xclick
+wait 6
+xmouse plan:a1+1.3,0.3
+xclick
+wait 10
+jshot s1_11_platform2_joined
+# Suggest at the station's throat
+xmouse ui:tool_signal
+xclick
+wait 6
+xkey U
+wait 4
+xmouse plan:a1+2,0
+wait 10
+jshot s1_12_suggest_throat
+xclick
+wait 10
+jshot s1_13_suggest_throat_placed
+xmouse plan:b0+-2,0
+wait 10
+jshot s1_14_suggest_far
+xclick
+wait 10
+expect signals_min 1
+xkey Escape
+xkey Escape
+# both trains on the line for ten game minutes
+expect tick
+speed 4
+waitsec 150
+speed 1
+expect tick
+chain cam plan:mid -35 30
+wait 30
+jshot s1_15_both_running
+xkey L
+wait 20
+jshot s1_16_list
+expect stops_min 2 2
+xkey Escape
+# the signals taken away again (Ctrl+drag with the signal tool over the line), two trains and no signals
+xmouse ui:tool_signal
+xclick
+wait 4
+xdrag plan:a1+0,0 plan:b0+0,0 30 ctrl
+wait 10
+xkey Escape
+speed 4
+until crash 1 240
+speed 1
+wait 10
+jshot s1_17_crash
+xmouse ui:news_top
+wait 30
+jshot s1_18_crash_news
+xclick
+wait 30
+jshot s1_19_crash_go
+speed 4
+waitsec 20
+speed 1
+wait 10
+jshot s1_20_after_crash
+quit

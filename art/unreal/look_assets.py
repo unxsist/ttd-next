@@ -367,7 +367,7 @@ def main(args):
     shadow = build_sprite_shadow(sheet)
     if "b_steam_puffs" in textures:
         # hero: grey-white, never paper white; a soft rim (Curve) so overlapping puffs merge into billows
-        make_instance(sprite, MATS, "MI_LookSteam", scalars={"SoftCm": 120.0, "Gain": 1.35, "Curve": 1.25, "Strength": 1.0, "Glow": 0.32, "Bump": 45.0},
+        make_instance(sprite, MATS, "MI_LookSteam", scalars={"SoftCm": 120.0, "Gain": 1.2, "Curve": 1.25, "Strength": 1.0, "Glow": 0.32, "Bump": 22.0},
                       vectors={"Tint": (0.86, 0.86, 0.88), "AmbHigh": (0.92, 0.97, 1.08), "AmbLow": (0.5, 0.52, 0.56)},
                       textures={"Tex": textures["b_steam_puffs"]})
         make_instance(shadow, MATS, "MI_LookSteamShadow", scalars={"SoftCm": 150.0, "Strength": 1.0}, textures={"Tex": textures["b_steam_puffs"]})

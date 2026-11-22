@@ -184,6 +184,7 @@ bool AWbLife::Steam(float Dt, const TMap<uint32, FTransform>& Chimneys, const TM
 	const float Gust = FMath::Clamp(T.F(TEXT("wind.gust"), 0.5f), 0.0f, 1.0f);
 	// hero: puffs a chuff (overlapping, so they merge into billows), how far apart they start, and their light
 	const int32 MaxPuffs = FMath::Clamp(int32(T.F(TEXT("steam.max"), 900.0f)), 50, 4000);
+	const float Fill = T.F(TEXT("steam.fill"), 0.0f);
 	const int32 PerChuff = FMath::Clamp(int32(T.F(TEXT("steam.per_chuff"), 2.0f)), 1, 6);
 	const float Spread = T.F(TEXT("steam.spread_cm"), 8.0f), Tone = T.F(TEXT("steam.tone"), 1.0f), Round = T.F(TEXT("steam.round"), 0.0f);
 	const FVector Wind = WindVelocity(T.F(TEXT("steam.wind"), 1.0f)) * (1.0f + Gust * 0.45f * FMath::Sin(Clock * 0.71) * FMath::Sin(Clock * 0.23 + 1.0));
@@ -193,6 +194,9 @@ bool AWbLife::Steam(float Dt, const TMap<uint32, FTransform>& Chimneys, const TM
 		FPuff F;
 		const FVector Fwd = C.GetRotation().GetForwardVector();
 		F.P = C.GetLocation() + FVector(Rng.FRandRange(-Spread, Spread), Rng.FRandRange(-Spread, Spread), Rng.FRandRange(0.0f, Spread));
+		// hero: at speed the puffs of a chuff spread back over the run since the last one, so the chuffs merge into a plume;
+		// pulling away (low vigour) they stay apart as distinct beats
+		if (bChuff) { F.P -= Fwd * (Rng.FRand() * ChuffCm * Fill * Vigour * Vigour); }
 		F.V = FVector(Rng.FRandRange(-30.f, 30.f), Rng.FRandRange(-30.f, 30.f), Rise * Rng.FRandRange(0.8f, 1.15f) * (bChuff ? 0.75f + 0.5f * Vigour : 0.45f)) + Fwd * Speed * Inherit;
 		F.Age = 0.0f;
 		F.Life = Life * Rng.FRandRange(0.8f, 1.2f) * (bChuff ? 1.0f : 0.7f);

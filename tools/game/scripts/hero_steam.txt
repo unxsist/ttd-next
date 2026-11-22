@@ -28,9 +28,9 @@ cmd buy 1 0
 cmd buy 1 1
 cmd buy 1 1
 cmd buy 1 1
-cmd order 2 station 1
-cmd order 2 station 2
-cmd start 2
+cmd order 1 station 1
+cmd order 1 station 2
+cmd start 1
 xmouse 4 720
 speed 1
 cam 52 21 -45 12
@@ -46,7 +46,7 @@ waitsec 0.25
 jshot run_4
 waitsec 0.25
 jshot run_5
-until status 2 train_standing 90
+until status 1 train_standing 90
 cam 46 21 -45 12
 waitsec 2
 jshot stand_0
@@ -56,7 +56,7 @@ waitsec 0.25
 jshot stand_2
 waitsec 0.25
 jshot stand_3
-until status 2 train_heading 90
+until status 1 train_heading 90
 waitsec 0.5
 jshot pull_0
 waitsec 0.25
@@ -73,7 +73,7 @@ waitsec 0.5
 jshot pull_6
 waitsec 0.5
 jshot pull_7
-cam 53 21 -45 12
+cam 50 21 -45 12
 waitsec 1
 jshot speed_0
 waitsec 0.25

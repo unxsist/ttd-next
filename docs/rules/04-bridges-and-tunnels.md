@@ -9,10 +9,18 @@ section 2). Code: `core/src/commands.cpp`.
   tile between, at most 64 tiles head to head.
 - The deck is level at height D. A head is either a flat tile at D-1 (it carries a ramp up to the deck) or a plain
   incline falling towards the span, whose outer edge is at D (the head is level at D). Both heads must give the same
-  D. Other head shapes: "A bridge end needs flat land or a slope down towards the bridge." Different D: "Both ends of
-  a bridge must be at the same height."
-- A head tile must be inside the map's inner area, not water, hold no track ("Remove the track here first"), no
-  other bridge head or tunnel mouth, and not lie under another bridge. Its trees are cleared for their fee.
+  D. Different D: "Both ends of a bridge must be at the same height."
+- **A head of another shape stands on a foundation, as in TTD** (playtest, 2026-11-22). The foundation lifts the tile
+  to its highest corner, H. On it the head is a ramp (D = H + 1) or, when the two corners on the span's side are both
+  lower than H, a level head on an incline foundation (D = H: the outer edge is lifted to H, the span's side to H - 1).
+  A head that fits the land as it is can also stand on a ramp foundation (D = its highest corner + 1). Of the shapes
+  both heads allow, the lowest common D wins, then the fewest foundations. A foundation costs as one under track.
+  So any two shore tiles facing each other across water can be bridged when their heights allow a common D; the old
+  reason "A bridge end needs flat land or a slope down towards the bridge." is no longer reached.
+- A head tile must be inside the map's inner area, not water, no other bridge head or tunnel mouth, and not lie under
+  another bridge. It may hold **the end of a line**: exactly the straight piece along the bridge's axis, with no signal
+  on it and no train on it; the head takes that piece's place (undo puts it back). Any other track: "Remove the track
+  here first". Its trees are cleared for their fee.
 - Under the deck every tile's highest corner is at most D-1 ("The land under the bridge is too high"). Such a tile may
   hold land, trees, water, track, a tunnel mouth, or another bridge's span on the other axis at another deck height.
   Another bridge's head under the span, or a span on the same axis, or at the same height: "Another bridge is in the

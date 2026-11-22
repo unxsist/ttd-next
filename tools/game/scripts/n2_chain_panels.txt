@@ -108,6 +108,10 @@ open depot 1
 action depot_new
 waitsec 2
 jshot n2c_panel_depot
+xmouse ui:buy_3
+waitsec 1.5
+jshot n2c_panel_depot_locked_hover
+xmouse 4 720
 close
 action research_open
 waitsec 2
@@ -128,4 +132,8 @@ tool none
 open trains 0
 waitsec 2
 jshot n2c_panel_list
+xmouse ui:open_train_1
+waitsec 1.5
+jshot n2c_panel_list_hover
+xmouse 4 720
 quit

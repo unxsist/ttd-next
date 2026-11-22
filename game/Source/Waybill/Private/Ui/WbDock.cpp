@@ -397,7 +397,7 @@ void FWbPanels::Train(const FWbRect& R, float& Y)
 			const FWbRect Rr(X + 2.0f, Y, Wd - 4.0f, Rh);
 			Row(FName(*FString::Printf(TEXT("order_sel_%d"), i)), Rr, Game->SelOrder == i);
 			if (i > 0) { D.Fill(FWbRect(X + 8.0f, Y, Wd - 16.0f, 1.0f), D.L.Edge); }
-			Pic(bDepot ? WbPic::Depot() : WbPic::Station(), FWbRect(X + 8.0f, Y + 3.0f, 56.0f, Rh - 6.0f));
+			Pic(bDepot ? WbPic::Depot() : WbPic::Station(), FWbRect(X + 6.0f, Y + Rh * 0.5f - 29.0f, 58.0f, 58.0f));
 			D.TextBox(X + 72.0f, Y, Rh, bDepot ? FString(TEXT("Depot")) : Game->StationName(O[i].target), F(600, 13.5f), D.L.Ink);
 			// the flags, right to left: where it heads now, non-stop, full load
 			float Fx = X + Wd - 26.0f;
@@ -472,7 +472,7 @@ void FWbPanels::Depot(const FWbRect& R, float& Y)
 	Header(R, Y + 8.0f);
 	Y += 10.0f;
 	// the depot's picture and its number, the trains inside as a count
-	Pic(WbPic::Depot(), FWbRect(X, Y, 50.0f, 32.0f), 1.0f, true);
+	Pic(WbPic::Depot(), FWbRect(X - 4.0f, Y + 16.0f - 30.0f, 60.0f, 60.0f), 1.0f, true);
 	D.TextBox(X + 60.0f, Y + 4.0f, 24.0f, FString::Printf(TEXT("Depot %u"), Dv.id), F(700, 18.0f), D.L.Ink);
 	Y += 32.0f + 10.0f;
 	uint32 Sel = 0;
@@ -562,7 +562,7 @@ void FWbPanels::Station(const FWbRect& R, float& Y)
 	Header(R, Y + 8.0f);
 	Y += 10.0f;
 	// the station's picture and its name (a click on the pencil renames it)
-	Pic(WbPic::Station(), FWbRect(X, Y, 50.0f, 32.0f), 1.0f, true);
+	Pic(WbPic::Station(), FWbRect(X - 4.0f, Y + 16.0f - 30.0f, 60.0f, 60.0f), 1.0f, true);
 	if (Game->bRenaming)
 	{
 		const FWbRect Wr(X + 58.0f, Y + 4.0f, Wd - 58.0f - 84.0f, 24.0f);
@@ -618,7 +618,7 @@ void FWbPanels::Station(const FWbRect& R, float& Y)
 			const FWbRect Tr(Cx, Y, 64.0f, 36.0f);
 			D.Fill(Tr, D.L.Well, 5.0f);
 			D.Stroke(Tr, D.L.Edge, 5.0f);
-			Pic(S.Picture, Tr.Inset(3.0f));
+			Pic(S.Picture, FWbRect(Tr.X + 4.0f, Tr.Y + Tr.H * 0.5f - 28.0f, Tr.W - 8.0f, 56.0f));
 			Hint(Tr, FName(*FString::Printf(TEXT("st_site_%d"), L)), S.Name);
 			Cx += 70.0f;
 			if (Cx + 64.0f > X + Wd) { break; }
@@ -713,8 +713,11 @@ void FWbHud::Dock()
 	FWbPanels(*this).Dock();
 }
 
+extern float GWbResearchScroll;     // Ui/WbResearchUi.cpp
+
 void FWbHud::Wheel(float Delta)
 {
+	if (Game->Chain().IsResearchOpen()) { GWbResearchScroll -= Delta * 120.0f; return; }
 	if (Game->Panel == EWbPanel::TrainList) { ListScroll -= FMath::RoundToInt32(Delta * 3.0f); }
 }
 
@@ -818,7 +821,12 @@ void FWbHud::TrainMark()
 	const bool bWaits = !Game->Core().wait_text(Game->PanelId).empty();
 	const bool bWreck = Game->Core().train_wrecked(Game->PanelId);
 	const float Tw = D.TextW(Name, Ft) + 14.0f + (bWaits ? 18.0f : 0.0f);
-	const FWbRect R(S.X - Tw * 0.5f, S.Y - 26.0f, Tw, 18.0f);
+	FWbRect R(S.X - Tw * 0.5f, S.Y - 26.0f, Tw, 18.0f);
+	// standing at a station its mark would cover the station's sign: it goes above the sign
+	for (const FSign& Sg : SignRects)
+	{
+		if (R.X < Sg.R.R() && R.R() > Sg.R.X && R.Y < Sg.R.B() && R.B() > Sg.R.Y) { R.Y = Sg.R.Y - R.H - 6.0f; }
+	}
 	D.Shadow(R, FWbShadowLayer{ 0.0f, 1.0f, 4.0f, FWbCol(0, 0, 0, 0.25f) }, 4.0f);
 	D.Fill(R, D.L.Accent, 4.0f);
 	D.TextBox(R.X + 7.0f, R.Y, R.H, Name, Ft, FWbCol(1, 1, 1, 1));

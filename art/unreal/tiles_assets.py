@@ -69,12 +69,12 @@ TEXTURED.update({"tw_brick": ("tex_brick", 2.0, False, 1.0), "tw_brick_dark": ("
                  "rv_road": ("tex_road_gravel", 4.0, True, 1.0), "rv_road_town": ("tex_setts", 2.0, True, 1.0)})
 LIVERIES.update({"tw_render": {"white": (0.93, 0.92, 0.88), "ochre": (0.86, 0.73, 0.50), "pink": (0.87, 0.72, 0.66), "sage": (0.75, 0.78, 0.67),
                                "grey": (0.77, 0.76, 0.73)},
-                 "tw_brick": {"buff": (0.76, 0.64, 0.47), "dark": (0.44, 0.25, 0.20), "orange": (0.64, 0.38, 0.26)},
+                 "tw_brick": {"buff": (0.74, 0.63, 0.47), "dark": (0.42, 0.25, 0.20), "orange": (0.58, 0.35, 0.25)},
                  "tw_door": {"red": (0.50, 0.15, 0.12), "blue": (0.17, 0.24, 0.38), "black": (0.10, 0.10, 0.11), "brown": (0.38, 0.25, 0.17),
                              "cream": (0.84, 0.80, 0.68)},
                  "tw_shutter": {"blue": (0.36, 0.46, 0.54), "red": (0.50, 0.24, 0.18), "grey": (0.58, 0.60, 0.58), "brown": (0.40, 0.29, 0.20)},
                  "tw_awning": {"red": (0.62, 0.20, 0.17), "blue": (0.23, 0.33, 0.50), "brown": (0.52, 0.36, 0.22), "ochre": (0.76, 0.58, 0.26)},
-                 "tw_rooftile": {"brown": (0.50, 0.30, 0.22), "orange": (0.74, 0.44, 0.29), "dark": (0.42, 0.25, 0.20)},
+                 "tw_rooftile": {"brown": (0.46, 0.29, 0.22), "orange": (0.64, 0.38, 0.27), "dark": (0.40, 0.25, 0.20)},
                  "tw_slate": {"purple": (0.40, 0.37, 0.43), "green": (0.39, 0.44, 0.42), "dark": (0.28, 0.30, 0.33)}})
 
 
@@ -92,7 +92,9 @@ def build_road_master(st):
     vc = g.node(unreal.MaterialExpressionVertexColor)
     ins = [("P", wp), ("UV", uv), ("VC", vc)]
     for key, tex in (("GTex", "tex_road_gravel"), ("STex", "tex_setts"), ("FTex", "tex_paving")):
-        ins.append((key, g.tex_object(key, load(f"{TEXS}/T_{tex}"))))
+        t = load(f"{TEXS}/T_{tex}")
+        log(f"M_TileRoad {key}: {t.get_path_name() if t else 'MISSING T_' + tex}")
+        ins.append((key, g.tex_object(key, t)))
         ins.append((key[0] + "Inv", g.vector(key[0] + "InvMean", tuple(1.0 / max(c, 1e-3) for c in st[tex]))))
     for name, val in (("Town", 0.0), ("GravelMetres", 4.0), ("SettsMetres", 2.0), ("FlagsMetres", 3.0), ("KerbIn", 2.15), ("KerbOut", 2.4),
                       ("RutAt", 0.85), ("RutWidth", 0.28), ("RutDark", 0.1), ("VergeFrom", 0.35), ("VergeTo", 0.85)):
@@ -133,9 +135,10 @@ def build_road_master(st):
 
 
 def build_world_art(st, masters):
-    if masters or not EAL.does_asset_exist(f"{MATS}/M_TileRoad"):
-        build_road_master(st)
-        log("built M_TileRoad")
+    # always rebuilt (one small material): built in the same run that first imported its textures, its texture
+    # parameters came up empty (the engine's chequer on every road)
+    build_road_master(st)
+    log("built M_TileRoad")
     parent = load(f"{MATS}/M_TileRoad")
     set_params(instance("MI_Road", parent), {"Town": 0.0})
     set_params(instance("MI_RoadTown", parent), {"Town": 1.0})

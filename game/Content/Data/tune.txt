@@ -233,3 +233,15 @@ life.gate_near_tiles = 3.5
 life.gate_on_tiles = 1.0
 life.gate_hold_s = 1.2
 life.gate_swing_s = 2.2
+# water birds (WbTownLife.cpp): a pair of swans or a few mallards on about life.waterbird_share of the lakes (by the
+# body's hash), a pair on about life.waterbird_river_share of the calm straight river tiles; gliding life.waterbird_cms,
+# grown in from nothing between life.waterbird_off_tiles and life.waterbird_full_tiles across; a faint wake.
+life.waterbirds = 1
+life.waterbird_share = 0.45
+life.waterbird_river_share = 0.05
+life.waterbird_cms = 35
+life.waterbird_wake = 0.22
+life.waterbird_full_tiles = 60
+life.waterbird_off_tiles = 85
+life.swan_scale = 1.8
+life.duck_scale = 2.6

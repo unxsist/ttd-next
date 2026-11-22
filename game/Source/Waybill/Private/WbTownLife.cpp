@@ -563,7 +563,7 @@ void AWbTownLife::WaterBirds(float Dt)
 	const float Grow = bOn ? 1.0f - FMath::SmoothStep(T.F(TEXT("life.waterbird_full_tiles"), 60.0f), T.F(TEXT("life.waterbird_off_tiles"), 85.0f), Tiles) : 0.0f;
 	const double Reach = Tiles * Wb::TileUU * 1.0 + 4000.0;
 	const float Speed = T.F(TEXT("life.waterbird_cms"), 35.0f);
-	const float SwanScale = T.F(TEXT("life.swan_scale"), 1.6f), DuckScale = T.F(TEXT("life.duck_scale"), 1.8f);
+	const float SwanScale = T.F(TEXT("life.swan_scale"), 1.8f), DuckScale = T.F(TEXT("life.duck_scale"), 2.6f);
 	TArray<FTransform> X[3];
 	struct FWake { FVector P; float Size, Spin, A; };
 	TArray<FWake> Wk;

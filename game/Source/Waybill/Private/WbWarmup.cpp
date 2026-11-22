@@ -334,7 +334,13 @@ bool AWbWarmup::TickWarm(float Dt)
 			for (const wbg::Town& T : C.towns()) { if (TourViews.Num() < 9) { TourViews.Add(FVector4(T.cx + 0.5, T.cy + 0.5, -45.0, 20.0)); } }
 			// the map's quarters from halfway out, then the whole map from the four sides
 			for (int32 q = 0; q < 4; ++q) { TourViews.Add(FVector4(Mw * (q % 2 ? 0.72 : 0.28), Mh * (q / 2 ? 0.72 : 0.28), -45.0 + 90.0 * q, 64.0)); }
-			for (int32 q = 0; q < 4; ++q) { TourViews.Add(FVector4(Mw * 0.5, Mh * 0.5, -45.0 + 90.0 * q, 128.0)); }
+			// close, then out to the whole map, as a player zooms out (the first whole-map look after a close one cost
+			// 20-38 ms frames when only the whole map was toured)
+			for (int32 q = 0; q < 4; ++q)
+			{
+				TourViews.Add(FVector4(Best.X, Best.Y, -45.0 + 90.0 * q, 24.0));
+				TourViews.Add(FVector4(Mw * 0.5, Mh * 0.5, -45.0 + 90.0 * q, 128.0));
+			}
 			// where the player starts: the first view and the title's
 			TourViews.Add(FVector4(Best.X, Best.Y, BestYawDeg, 80.0));
 			TourViews.Add(FVector4(Best.X, Best.Y, BestYawDeg, 40.0));
@@ -364,7 +370,8 @@ bool AWbWarmup::TickWarm(float Dt)
 			const float Ms = Dt * 1000.0f;
 			TourMinMs = FMath::Min(TourMinMs, Ms);
 			QuickRun = ViewFrames > 2 && Ms < FMath::Max(13.0f, TourMinMs * 1.35f + 2.0f) ? QuickRun + 1 : 0;
-			if ((ViewFrames >= 8 && QuickRun >= 4) || ViewFrames >= 90) { ++TourAt; ViewFrames = 0; }
+			const int32 MinFrames = TourViews[TourAt].W >= 60.0 ? 30 : 8;     // wide views longer: more comes into sight
+			if ((ViewFrames >= MinFrames && QuickRun >= 4) || ViewFrames >= 120) { ++TourAt; ViewFrames = 0; }
 		}
 		Progress = 0.82f + 0.15f * FMath::Clamp(float(TourAt) / FMath::Max(1, TourViews.Num()), 0.0f, 1.0f);
 		if (TourAt >= TourViews.Num() && (Pending() == 0 || Now - StageAt > 30.0))

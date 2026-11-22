@@ -53,12 +53,15 @@ public:
 	/** How wooded the ground at grid point (Px, Py) is, 0..1 (the four tiles round it), for the land's wood floor. */
 	static float WoodAt(const UWbGame* Game, int32 Px, int32 Py);
 	/** flora-2: the land's vertex colour at grid point (Px, Py) for the art's land material: red = flower drift, green =
-	 *  long grass, blue = the wood (0.3 + 0.7 x density, under 0.3 none), alpha = land (0.6 on the shore's sand). The plants
+	 *  long grass, blue = the wood (0.3 + 0.7 x density, under 0.3 none), alpha = land (0.6 on the shore's sand; elsewhere
+	 *  0.55..1 = the flower drift's colour family). The plants
 	 *  are placed from the same fields (FlowerAt, LongAt), so what shows from far and close agrees. */
 	static FColor GroundCode(const UWbGame* Game, int32 Px, int32 Py, bool bSand);
 	/** Where the wildflower drifts and the long grass grow, 0..1, at a map position in tiles (drawing only). */
 	static double FlowerAt(double X, double Y);
 	static double LongAt(double X, double Y);
+	/** The flower drift's colour family there, 0..1 (under 0.45 white, then yellow, over 0.72 lilac). */
+	static double FlowerFamilyAt(double X, double Y);
 	/** The land material with the land.mat.* overrides of tune.txt (a dynamic instance), or the material itself. */
 	static UMaterialInterface* LandMaterial(UObject* Outer, UMaterialInterface* Base);
 

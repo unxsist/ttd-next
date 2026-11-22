@@ -109,13 +109,20 @@ double AWbCover::LongAt(double X, double Y)
 	return Smooth(0.42, 0.70, VNoise(X / 4.5, Y / 4.5, 11u) * 0.7 + VNoise(X / 1.7, Y / 1.7, 23u) * 0.3);
 }
 
+double AWbCover::FlowerFamilyAt(double X, double Y)
+{
+	return VNoise(X / 2.8 + 5.0, Y / 2.8, 71u);
+}
+
 FColor AWbCover::GroundCode(const UWbGame* InGame, int32 Px, int32 Py, bool bSand)
 {
 	const float Wood = WoodAt(InGame, Px, Py);
 	const double Open = 1.0 - FMath::Min(1.0, Wood * 2.0);
 	const double Fl = bSand ? 0.0 : FlowerAt(Px, Py) * Open, Lg = bSand ? 0.0 : LongAt(Px, Py) * Open;
 	const double B = Wood > 0.02f ? 0.3 + 0.7 * Wood : 0.1;
-	return FColor(uint8(Fl * 255.0 + 0.5), uint8(Lg * 255.0 + 0.5), uint8(B * 255.0 + 0.5), bSand ? 153 : 255);
+	// alpha: land (over 0.5); 0.55..1 carries the flower drift's colour family (white, yellow, lilac)
+	const double A = bSand ? 0.6 : 0.55 + 0.45 * FlowerFamilyAt(Px, Py);
+	return FColor(uint8(Fl * 255.0 + 0.5), uint8(Lg * 255.0 + 0.5), uint8(B * 255.0 + 0.5), uint8(A * 255.0 + 0.5));
 }
 
 AWbCover::AWbCover()
@@ -560,7 +567,11 @@ void AWbCover::RebuildBlock(int32 Bx, int32 By)
 				const double Fl = FlowerAt(X + P.X, Y + P.Y), Lg = LongAt(X + P.X, Y + P.Y);
 				const bool bFlowers = Rand01(Hash(R + 3)) < 0.06 + 0.9 * Fl;
 				if (!bFlowers && Rand01(Hash(R + 4)) > 0.3 + 0.7 * Lg) { continue; }
-				Add((bFlowers ? MFlowers : MGrass) + (R % 3), X + P.X, Y + P.Y, Rand01(Hash(R + 1)) * 2.0 * PI, 0.75 + 0.8 * Rand01(Hash(R + 2)), true, R);
+				// flower patches of the drift's colour family (the land material's lift reads the same field): a white-led,
+				// b yellow-led, c lilac and pink
+				const double Fam = FlowerFamilyAt(X + P.X, Y + P.Y);
+				const int32 V = bFlowers ? (Fam < 0.45 ? 0 : Fam < 0.72 ? 1 : 2) : int32(R % 3);
+				Add((bFlowers ? MFlowers : MGrass) + V, X + P.X, Y + P.Y, Rand01(Hash(R + 1)) * 2.0 * PI, 0.75 + 0.8 * Rand01(Hash(R + 2)), true, R);
 			}
 			// reeds and rushes where a shore tile dips to the water, stones on its sand now and then
 			if (T.shore && Shore > 0.0f)

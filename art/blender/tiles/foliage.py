@@ -457,7 +457,12 @@ def flower(m, c, rng, height, colour, size=0.07):
 FLOWERS = {"white": (0.95, 0.94, 0.88), "yellow": (0.98, 0.80, 0.16), "purple": (0.55, 0.38, 0.75), "pink": (0.92, 0.62, 0.70)}
 
 
-def grass_patch(seed, flowers=False, size=4.0):
+# flora-2: the flower patches lean to one colour family each (white-led, yellow-led, lilac and pink), as the drifts of
+# the ground do (WbCover.cpp picks the variant from the same field the land material reads)
+FLOWER_MIX = {"a": [0.72, 0.14, 0.07, 0.07], "b": [0.18, 0.68, 0.07, 0.07], "c": [0.25, 0.13, 0.38, 0.24]}
+
+
+def grass_patch(seed, flowers=False, size=4.0, mix=None):
     """A patch of long grass tufts (and wildflowers), size x size metres round the origin."""
     rng = np.random.default_rng(seed)
     m = Mesh()
@@ -472,7 +477,7 @@ def grass_patch(seed, flowers=False, size=4.0):
         kinds = list(FLOWERS)
         for g in range(groups):
             gc = rng.uniform(-size / 2 + 0.3, size / 2 - 0.3, 2)
-            col = FLOWERS[kinds[int(rng.choice(4, p=[0.45, 0.33, 0.12, 0.10]))]]
+            col = FLOWERS[kinds[int(rng.choice(4, p=mix or [0.45, 0.33, 0.12, 0.10]))]]
             for _ in range(int(rng.integers(3, 8))):
                 c = gc + rng.normal(size=2) * 0.28
                 flower(m, np.append(c, 0.0), rng, rng.uniform(0.45, 0.85), np.array(col) * rng.uniform(0.9, 1.05), size=rng.uniform(0.1, 0.16))
@@ -716,7 +721,7 @@ def all_assets():
             out[f"tree2_{kind}_{var}"] = (lambda k=kind, v=var, s=1200 + ki * 10 + vi: conifer(k, v, s)[0])
     for vi, var in enumerate("abc"):
         out[f"cover_grass_{var}"] = (lambda s=2000 + vi: grass_patch(s))
-        out[f"cover_flowers_{var}"] = (lambda s=2100 + vi: grass_patch(s, flowers=True))
+        out[f"cover_flowers_{var}"] = (lambda s=2100 + vi, v=var: grass_patch(s, flowers=True, mix=FLOWER_MIX[v]))
         out[f"cover_bush_{var}"] = (lambda s=2300 + vi, h=(1.6, 2.2, 2.8)[vi]: bush(s, h, blossom=0.08 if vi == 0 else 0.0))
         out[f"cover_sapling_{var}"] = (lambda k=("oak", "birch", "lime")[vi], s=2400 + vi: broadleaf(k, "c", s, scale_override=0.36)[0])
     for vi, var in enumerate("ab"):

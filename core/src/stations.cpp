@@ -158,6 +158,7 @@ Outcome plan_build_station(const State& s, const BuildStation& c, UndoEntry* e) 
       } else if (d.structure == Structure::BridgeHead) r = Reason::BridgeInWay;
       else if (d.structure == Structure::TunnelMouth) r = Reason::TunnelInWay;
       else if (d.structure == Structure::Depot) r = Reason::DepotInWay;
+      else if (world_in_way(s, t) != Reason::None) r = world_in_way(s, t);  // a river, a house, a road
       else if (d.pieces && d.pieces != piece_bit(piece)) r = Reason::TrackInWay;
       else if (d.pieces && any_train_on_tile(s, t)) r = Reason::TrainInWay;
       else if (under_bridge(s, t)) r = Reason::BridgeInWay;
@@ -174,6 +175,11 @@ Outcome plan_build_station(const State& s, const BuildStation& c, UndoEntry* e) 
       nd.structure_id = id;
       nd.trees = 0;
       nd.tree_kind = 0;
+      nd.rocks = 0;
+      if (d.rocks) {
+        o.rocks_cleared.push_back(t);
+        o.price.rocks += kPriceRocks;
+      }
       o.platforms_added.push_back({t, piece});
       o.price.station += kPriceStation;
       if (!d.pieces) o.pieces_added.push_back({t, piece});
@@ -276,6 +282,7 @@ Outcome plan_build_depot(const State& s, const BuildDepot& c, UndoEntry* e) {
   if (d.structure == Structure::TunnelMouth) return at(Reason::TunnelInWay, t);
   if (d.structure == Structure::Station) return at(Reason::StationInWay, t);
   if (d.structure == Structure::Depot) return at(Reason::DepotInWay, t);
+  if (Reason wr = world_in_way(s, t); wr != Reason::None) return at(wr, t);
   if (d.pieces) return at(Reason::TrackInWay, t);
   if (under_bridge(s, t)) return at(Reason::BridgeInWay, t);
   const Axis axis = edge_axis(c.exit);
@@ -301,14 +308,18 @@ Outcome plan_build_depot(const State& s, const BuildDepot& c, UndoEntry* e) {
     o.trees_cleared.push_back(t);
     o.price.trees += kPriceTree * d.trees;
   }
+  if (d.rocks) {
+    o.rocks_cleared.push_back(t);
+    o.price.rocks += kPriceRocks;
+  }
   add_tile_change(o, t);
   if (e) e->tiles.push_back({s.ti(t), nd});
-  // the joining pieces on the tile in front of the exit
+  // the joining pieces on the tile in front of the exit (never on a level crossing: it takes one piece only)
   const TileXY f = across(t, c.exit);
   if (s.in_inner(f)) {
     const TileData& fd = s.td(f);
     const Edge facing = opposite(c.exit);
-    if (fd.structure == Structure::None && fd.pieces) {
+    if (fd.structure == Structure::None && fd.pieces && !(fd.road & kRoadSides)) {
       PieceMask add = 0;
       for (int pi = 0; pi < kPieceCount; ++pi) {
         const Piece q = Piece(pi);

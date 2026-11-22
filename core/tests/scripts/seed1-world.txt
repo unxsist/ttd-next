@@ -1,0 +1,61 @@
+# The world scenario on seed 1 (night of 2026-11-22, docs/rules/10-rivers-and-rocks.md, 11-towns-and-roads.md):
+# rivers, rocks and towns on. Run by ctest: wb_headless --seed 1 --script core/tests/scripts/seed1-world.txt
+# Places from `worldsites` on this map.
+#
+# Both options off: seed 1 is exactly the map of steps 1a and 1b (the fixed-seed scripts rely on it).
+world towns 0
+world rivers 0
+seed 1
+expect hash 650a08b201007b23
+expect towns 0
+# both on: the same land with rivers, rocks and towns
+world towns 1
+world rivers 1
+seed 1
+expect hash 75a5cb22da5dbedf
+expect towns 5
+expect rivers 90
+towns
+worldsites
+# a house refuses track, a station, a depot, a bridge head
+expect kind 18 41 house
+track 18 41 WE 18 41
+expect refused house_here
+station 18 41 19 41 WE
+expect refused house_here
+depot 18 41 N
+expect refused house_here
+# a river refuses track; a bridge spans it
+expect kind 64 73 river
+track 64 73 SN 64 73
+expect refused river_here
+bridge 63 73 65 73
+expect ok
+# a level crossing: straight across a straight road, the road comes back when the track goes
+expect kind 21 38 road
+track 21 38 WE 21 38
+expect crossing
+expect kind 21 38 track
+track 21 38 SN 21 38
+expect refused road_in_way
+untrack 21 38 WE 21 38
+expect ok
+expect kind 21 38 road
+track 21 38 SN 21 38
+expect refused crossing_shape
+untrack 20 41 WE 18 41
+expect refused towns_not_clearable
+# stations by the town take its name
+station 26 51 29 51 WE
+expect ok
+expect name 1 Feldark
+station 15 52 18 52 WE
+expect ok
+expect name 2 Feldark North
+# undo everything back to the fresh map
+undo
+undo
+undo
+undo
+undo
+expect hash 75a5cb22da5dbedf

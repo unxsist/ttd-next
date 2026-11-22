@@ -1,0 +1,15 @@
+# Pictures of the world passes on several seeds and sizes (not a test): run with the options on, e.g.
+# tools/buildpc/core-run.sh --pull core/out/w1.ppm... headless --seed 1 --rivers 1 --towns 1 --script core/tests/scripts/look-world.txt
+ppm core/out/w1.ppm
+towns
+seed 2
+ppm core/out/w2.ppm
+towns
+seed 3
+ppm core/out/w3.ppm
+towns
+seed 7 256 256
+ppm core/out/w7.ppm
+towns
+seed 5 512 512
+ppm core/out/w5.ppm

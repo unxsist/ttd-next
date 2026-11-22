@@ -122,4 +122,19 @@ jshot t11_hover_explore
 xclick
 waitsec 3
 jshot t12_explore
+# the handbook's example (task 5): on the demo, the camera goes to the matching place
+handbook which
+wait 10
+jshot t13_handbook_which
+xmouse ui:hb_example_1
+xclick
+wait 30
+jshot t14_example_terminus
+handbook stuck
+wait 5
+xmouse ui:hb_example_3
+xclick
+wait 30
+jshot t15_example_loop
+handbook off
 quit

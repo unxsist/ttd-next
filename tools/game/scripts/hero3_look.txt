@@ -39,6 +39,8 @@ console wb.Set train.cam_follow 1
 console wb.Set train.cam_ahead_m 10
 speed 1
 cmd start 1
+waitsec 2
+until status 1 train_heading 90
 cam 52 20.6 -45 12
 console wb.Set steam.beats 1
 console wb.Set steam.clear 1

@@ -323,7 +323,8 @@ void AWbTrains::Draw(float Alpha)
 		if (const FTransform* C = Chimneys.Find(uint32(Follow)))
 		{
 			const FVector P = C->GetLocation() - C->GetRotation().GetForwardVector() * (FWbTune::Get().F(TEXT("train.cam_ahead_m"), 12.0f) * 100.0f);
-			Game->GetRig()->Target().Focus.X = P.X; Game->GetRig()->Target().Focus.Y = P.Y;
+			AWbCameraRig* R = Game->GetRig();
+			R->Place(FVector2D(P.X / Wb::TileUU, -P.Y / Wb::TileUU), R->GetView().Yaw, R->TilesAcross());
 		}
 	}
 	Steam(Dt, Chimneys, Speeds);

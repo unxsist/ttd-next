@@ -382,11 +382,13 @@ void AWbSignals::DrawHeads(float Dt)
 	const float K = T.F(TEXT("signal.arm_spring"), 140.0f), Damp = T.F(TEXT("signal.arm_damp"), 13.0f);
 	const float ClearDeg = T.F(TEXT("signal.arm_clear_deg"), 45.0f);
 	// the lamp keeps a least size on screen so the aspect reads from far (40 tiles across: a few pixels of red or green)
-	float LampScale = 1.0f;
+	// and the whole signal grows a little as the view widens (smoothly, never a jump), so the arm still reads at 40 tiles
+	float LampScale = 1.0f, Grow = 1.0f;
 	if (const AWbCameraRig* Rig = Game->GetRig())
 	{
-		const double PxPerCm = Game->ViewSize.X / FMath::Max(1.0, Rig->TilesAcross() * Wb::TileUU);
-		LampScale = FMath::Clamp(float(T.F(TEXT("signal.lamp_px"), 6.0f) / (24.0 * PxPerCm)), 1.0f, T.F(TEXT("signal.lamp_max"), 7.0f));
+		Grow = FMath::GetMappedRangeValueClamped(FVector2f(16.0f, 44.0f), FVector2f(1.0f, T.F(TEXT("signal.grow_40"), 1.4f)), float(Rig->TilesAcross()));
+		const double PxPerCm = Game->ViewSize.X / FMath::Max(1.0, Rig->TilesAcross() * Wb::TileUU) * Grow;
+		LampScale = FMath::Clamp(float(T.F(TEXT("signal.lamp_px"), 10.0f) / (24.0 * PxPerCm)), 1.0f, T.F(TEXT("signal.lamp_max"), 10.0f));
 	}
 	TMap<FName, TArray<FTransform>> Xf;
 	TArray<FTransform> Red, Green;
@@ -403,7 +405,7 @@ void AWbSignals::DrawHeads(float Dt)
 			H.Arm += H.ArmV * S;
 		}
 		// the build animation: drops in and settles (about 0.15 s)
-		FTransform Post = H.Post;
+		FTransform Post = FTransform(FRotator::ZeroRotator, FVector::ZeroVector, FVector(Grow)) * H.Post;
 		if (H.Born >= 0.0f)
 		{
 			H.Born += Dt;

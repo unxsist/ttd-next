@@ -68,6 +68,11 @@ constexpr ReasonRow kReasons[] = {
     {"no_such_order", "There is no such order."},
     {"too_many_orders", "A train can have at most 64 orders."},
     {"not_a_station_order", "Only an order for a station can be non-stop."},
+    {"river_here", "A river runs here."},
+    {"house_here", "A house stands here."},
+    {"road_in_way", "A road is in the way."},
+    {"towns_not_clearable", "Towns cannot be cleared yet."},
+    {"crossing_shape", "Track can cross a road only straight across a straight road, on flat land."},
 };
 static_assert(sizeof(kReasons) / sizeof(kReasons[0]) == size_t(Reason::Count), "one row per reason");
 }  // namespace

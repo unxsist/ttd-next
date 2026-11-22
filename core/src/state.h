@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <map>
 #include <optional>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -28,11 +29,27 @@ struct TileData {
   uint8_t tree_kind = 0;
   Structure structure = Structure::None;
   uint32_t structure_id = 0;
+  // world (docs/rules/10-rivers-and-rocks.md, 11-towns-and-roads.md). All zero on a map made without options.
+  uint8_t river = 0;       // kRiverBit | out edge (bits 0-1) | in mask (bits 2-5) | kRiverMouth
+  uint8_t rocks = 0;       // 0..3
+  uint8_t road = 0;        // sides (bits 0-3, 1 << Edge) | kRoadLane
+  uint8_t house = 0;       // HouseKind + 1 (0: none)
+  uint8_t house_info = 0;  // facing edge (bits 0-1) | zone (bits 2-3)
+  uint8_t variant = 0;     // a house's or road's stable variant
+  uint16_t town = 0;       // the town of a house or road tile
+  bool world_empty() const { return !river && !rocks && !road && !house && !house_info && !variant && !town; }
   friend bool operator==(const TileData& a, const TileData& b) {
     return a.pieces == b.pieces && a.trees == b.trees && a.tree_kind == b.tree_kind && a.structure == b.structure &&
-           a.structure_id == b.structure_id;
+           a.structure_id == b.structure_id && a.river == b.river && a.rocks == b.rocks && a.road == b.road &&
+           a.house == b.house && a.house_info == b.house_info && a.variant == b.variant && a.town == b.town;
   }
 };
+constexpr uint8_t kRiverBit = 0x80;
+constexpr uint8_t kRiverMouth = 0x40;
+constexpr uint8_t kRoadLane = 0x10;
+constexpr uint8_t kRoadSides = 0x0f;
+inline Edge river_out(uint8_t r) { return Edge(r & 3); }
+inline uint8_t river_in(uint8_t r) { return uint8_t((r >> 2) & 15); }
 
 // One step of a train's line: a piece of a tile travelled forward or backward, or a wormhole (the inside of a bridge
 // or tunnel: from the head/mouth tile (x, y), leaving through `edge`, `tiles` tiles long).
@@ -120,6 +137,9 @@ struct State {
   std::vector<Depot> depots;      // sorted by id
   uint32_t next_station = 1, next_depot = 1;
   uint32_t depot_seq = 0;         // counts trains coming into depots
+  // world: saved after the rest only when an option is on, so a map without options saves (and hashes) as before
+  MapOptions opts;
+  std::vector<Town> towns;        // sorted by id
 
   // ---- not saved ----
   std::vector<UndoEntry> undo, redo;
@@ -162,6 +182,8 @@ struct State {
   Train* find_train(uint32_t id);
   const Station* find_station(uint32_t id) const;
   const Depot* find_depot(uint32_t id) const;
+  const Town* find_town(uint32_t id) const;
+  bool is_river(TileXY t) const { return (td(t).river & kRiverBit) != 0; }
   uint32_t free_train_id() const;  // the lowest number no train has
 
   void rebuild_caches();
@@ -201,6 +223,20 @@ bool load_state(State& s, const uint8_t* data, size_t size);
 
 // map maker (mapgen.cpp)
 void make_map(State& s, uint64_t seed, int w, int h);
+// world passes over the made map (world.cpp): rivers and rocks, then towns. They use their own generators and never
+// touch s.rng, so the land and woods stay as make_map left them except along a river and on a town's ground.
+void make_rivers_and_rocks(State& s);
+void make_towns(State& s);
+// world rules shared by the commands (world.cpp)
+// What on this tile stops building (track, station, depot, bridge head, tunnel mouth): a river, a house, a road
+// (Reason::None if nothing). Rocks do not stop anything: they are cleared for kPriceRocks.
+Reason world_in_way(const State& s, TileXY t);
+// Can track piece p cross the road on this tile as a level crossing? Reason::None if so (also None when no road).
+Reason crossing_check(const State& s, TileXY t, Piece p);
+constexpr int64_t kPriceRocks = 60;
+// The town names (world.cpp) and the name of a new station at tile t (stations.cpp uses it before its 1b name maker).
+std::string town_station_name(const State& s, uint32_t station_id, TileXY t);
+uint32_t nearest_town_of(const State& s, TileXY t);
 
 // trains (trains.cpp)
 void step_trains(State& s);

@@ -1,0 +1,131 @@
+# step 2a ui-panels: the panels with the real chain (game-chain's smoke_chain up to a loading log train), then each
+# panel, the tree and the chips. tools/game/run.sh n2-chain tools/game/scripts/n2_chain_panels.txt --res 3440x1440
+world camps 1
+seed 7
+play
+speed 0
+expect sandbox off
+expect camps_min 6
+chain plan
+expect plan
+# at the start: Signalling selected, signals and long bridges locked, the basics free
+expect node 0 selected
+expect locked tool_signal
+expect locked tool_tunnel
+expect unlocked tool_station
+chain cam plan:camp -40 22
+wait 30
+expect waiting camp 0 logs >= 1
+
+# station A by the camp (free: one of the basics)
+tool station
+xmouse plan:a0
+xpress
+xmouse plan:a1
+wait 4
+expect preview_ok
+expect cost free
+xrelease
+expect exec_ok
+expect stations 1
+# station B, and the track between
+xdrag plan:b0 plan:b1 20
+expect exec_ok
+expect stations 2
+tool track
+chain cam plan:mid -35 30
+wait 4
+xdrag plan:line0 plan:line1 30
+expect exec_ok
+
+# the sawmill: the Works tool's ghost and its reach, then placed (it settles in)
+action tool_works
+expect tool works
+chain cam plan:works -40 22
+wait 4
+xmouse plan:works
+wait 6
+expect preview_ok
+expect cost free
+xclick
+expect exec_ok
+expect works 1
+waitsec 0.8
+expect landings_min 1
+
+# a bridge of four tiles costs timber: refused now, with what is missing
+tool bridge
+xmouse plan:bridge0
+xpress
+xmouse plan:bridge1
+wait 4
+expect preview_refused
+expect missing timber
+xrelease
+expect exec_refused
+expect bridges 0
+
+# the depot beside the line, an engine (free: the first) and three log wagons
+tool depot
+xmouse plan:depot
+wait 4
+expect preview_ok
+xclick
+expect exec_ok
+expect depots 1
+tool none
+cmd buy 1 0
+expect exec_ok
+expect trains 1
+cmd buy 1 5
+cmd buy 1 5
+cmd buy 1 5
+expect exec_ok
+# orders: load at A with full load, unload at B
+cmd order 1 station 1
+cmd order 1 station 2
+expect orders 1 2
+open train 1
+action order_full_load_0
+expect fullload 1 0 1
+close
+cmd start 1
+preset 3
+xmouse 4 720
+chain cam plan:a0 -35 18
+speed 4
+until load 1 20 120
+speed 1
+open train 1
+action train_follow
+waitsec 3
+jshot n2c_panel_train_loading
+action train_follow
+open station 1
+waitsec 2
+jshot n2c_panel_station
+open depot 1
+action depot_new
+waitsec 2
+jshot n2c_panel_depot
+close
+action research_open
+waitsec 2
+jshot n2c_panel_research
+action research_close
+chain cam plan:camp -40 12
+waitsec 3
+jshot n2c_panel_chips12
+chain cam plan:camp -40 40
+waitsec 3
+jshot n2c_panel_chips40
+tool track
+chain cam plan:camp -40 14
+xmouse plan:camp
+waitsec 2
+jshot n2c_panel_chips_tool
+tool none
+open trains 0
+waitsec 2
+jshot n2c_panel_list
+quit

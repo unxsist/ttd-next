@@ -1,0 +1,63 @@
+# step 2a ui-panels: the context panel, the research tree and the world chips on the demo railway, for judging beside
+# the mock-up (art/2d/ui2/look_light/ui2_light.png). Top preset, 3440 x 1440:
+#   tools/game/run.sh n2-panels tools/game/scripts/n2_panels.txt --res 3440x1440 -wbdemo
+title
+wait 30
+xmouse ui:menu_explore
+xclick
+wait 10
+preset 3
+speed 1
+xmouse 4 720
+action sandbox_off
+# a train with four orders, followed
+open train 1
+expect panel train
+action train_follow
+cam 72 52 -45 22
+waitsec 6
+jshot n2_panel_train
+# a train with two orders (as the mock-up), an order line picked
+open train 5
+action train_follow
+waitsec 5
+action order_sel_0
+jshot n2_panel_train2
+action train_follow
+# a depot with the buy tray
+open depot 1
+expect panel depot
+action depot_new
+cam 70 52 -45 20
+waitsec 3
+jshot n2_panel_depot
+# a station
+open station 1
+expect panel station
+waitsec 2
+jshot n2_panel_station
+# the train list
+open trains 0
+expect panel trains
+waitsec 2
+jshot n2_panel_list
+close
+# the research tree, then a node selected
+action research_open
+waitsec 2
+jshot n2_panel_research
+action research_select_0
+waitsec 2
+jshot n2_panel_research_sel
+action research_close
+# the chips over the world (the stand-in camp and sawmill sit at the map's middle) at 12 and 40 tiles
+cam 64 64 -45 12
+waitsec 4
+jshot n2_panel_chips12
+cam 64 64 -45 40
+waitsec 4
+jshot n2_panel_chips40
+cam 72 52 -45 40
+waitsec 3
+jshot n2_panel_chips40_station
+quit

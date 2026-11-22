@@ -122,18 +122,6 @@ private:
 	void Signs();
 	void TownLabels();      // world-game: the towns' names over the map (Ui/WbTownLabels.cpp)
 	void TrainMark();
-	// (until n2-ui-panels is merged: the 1b dock's helpers; ui-panels' branch removes them)
-	float DockHeader(const FWbRect& R, FName Icon, const FString& Title, const FString& Sub, const FWbCol& SubInk);
-	float DockSection(float X, float Y, float Wd, const FString& Label, const FString& Right = FString());
-	bool DockRow(FName Id, const FWbRect& R, bool bSel, bool bMark);
-	using FDockButton = TTuple<FName, FName, FString, bool, FTip>;
-	void DockButtons(float X, float& Y, float Wd, const TArray<FDockButton>& Bs, const TArray<float>* Cols = nullptr, bool bColIcons = false);
-	TArray<float> DockColumns(float Wd, const TArray<TArray<FDockButton>>& Rows, bool& bOutIcons) const;
-	void DockTrain(const FWbRect& R, float& Y);
-	void DockDepot(const FWbRect& R, float& Y);
-	void DockStation(const FWbRect& R, float& Y);
-	void DockList(const FWbRect& R, float& Y);
-	void VehicleStrip(float X, float Y, const std::vector<wbg::VehicleKind>& V, float MaxW);
 	struct FSign { uint32 Id; FWbRect R; };
 	TArray<FSign> SignRects;
 	uint32 SignHover = 0;

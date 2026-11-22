@@ -14,6 +14,11 @@ API changes since first publication (additions only, nothing renamed):
   exactly as before.
 - Since the world api commit (78f799c0): `present::RoadView::road_end` (the road ends in this tile: one link only).
   The level crossing's reason when a second piece is laid on it is `road_in_way`.
+- 2026-11-22 (evening, step 2a, core-chain): everything under "2a additions" below (goods, the stock, works, research,
+  sandbox; the header `chain.h`). Additions only: `TileKind::Works`, `VehicleKind::LogWagon`, `MapOptions::camps`,
+  `Order::full_load`, `Outcome::cost/missing/locked_by/works_added/works_removed`, new `Reason` values at the end.
+  The save format stays version 2: a `CHN1` block is appended only when anything of the chain is not default, so every
+  older map saves and hashes exactly as before (and every older save loads, as a sandbox).
 
 The core (`core/`, C++20, namespace `wb`) owns every bit of game state. The game draws what it reads and sends
 commands. No engine code, no floats in game state, no wall clock, no unordered containers, its own random generator
@@ -380,3 +385,30 @@ after its first publication are listed in the notes of step 1c.
 - **The scripted player.** Headless lines: `signal`, `signals`, `unsignal`, `unsignals`, `suggest`, `placesuggested`,
   `hints`, `waits`, `crashes`, `set crashes 0|1` (old scripts only), and `expect signals|crashes|wait|wrecked|hints|
   suggest|reserved`. `core/tests/scripts/seed1-1c.txt` is the 1c scenario on seed 1.
+
+## 2a additions (the first chain; 2026-11-22 evening)
+
+The rules: `docs/rules/16-goods-and-stock.md`, `17-research.md`. The header: `core/include/wb/chain.h` (in `wb.h`);
+changes after its first publication are listed in the notes of step 2a.
+
+- **New map.** `MapOptions::camps` (with the world options): woodcutters' camps on the map and a game (sandbox off,
+  the first research node selected). Without it the map is a sandbox (everything open and free), as is every save from
+  before 2a. `SetSandbox{on}` switches (not an undo step; the demo railway and the older scripts run in sandbox).
+- **Commands.** `BuildWorks{tile, kind, rotated}`, `RemoveWorks{tile}` (undo steps); `SelectNode{node}`,
+  `SetOrderFullLoad{train, index, full_load}`, `SetSandbox{on}` (not undo steps). `test` equals `exec` for all.
+- **Costs in goods.** Every command's `Outcome::cost` (empty: free; an undo lists what it gives back as negative
+  amounts); refused for want of goods with `Reason::NotEnoughGoods` and `Outcome::missing` (good, need, have); refused
+  because it is not researched with `Reason::Locked` and `Outcome::locked_by` (the node). Both keep the outcome's
+  lists, so a preview can draw its ghost red. `vehicle_cost(sim, kind)` for the buy tray. `Price` stays as placeholder
+  money that nothing charges or refuses.
+- **Reading.** `stock`, `goods_in_play`, `works` / `works_view` / `works_at` (`TileKind::Works` tiles hold the works
+  id), `station_goods`, `works_in_reach` (the station ghost), `train_cargo` (per vehicle good, amount, capacity;
+  loading, unloading, waiting for a full load), `research_nodes` / `research_node` / `selected_node`, `locked_by`,
+  `vehicle_locked_by`, `chain_events(sim, after_seq)` (news: first arrival of a good at a station, a works' first
+  unit, a node opened), `sandbox`, and revisions (`stock_revision`, `works_revision`, `research_revision`) to redraw
+  only on change.
+- **The scripted player.** Headless lines: `world camps 0|1` (`--camps 1`), `sandbox on|off`, `works x y sawmill
+  [turned]`, `unworks x y`, `buy depot log`, `order id fullload idx 0|1`, `select node`, `stock`, `works`, `goods
+  station`, `cargo train`, `research`, `events`, `untilstock good N max`, `untilnode node max`, `untilload train N max`,
+  `chainsite`, `linksite`, and `expect stock|stockis|cost|missing|lockedby|node|selected|waiting|load|camps|works|
+  sandbox|made`. `core/tests/scripts/chain-first.txt` is the whole slice on seed 1 (ctest `chain_first`).

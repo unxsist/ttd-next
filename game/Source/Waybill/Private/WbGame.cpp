@@ -916,6 +916,16 @@ void UWbGame::Action(FName Id)
 		}
 		else { HudPtr->Toast(TEXT("Pick an order line first."), 1.8f); }
 	}
+	else if (S.StartsWith(TEXT("order_nonstop_")))     // 2a ui-panels: the flag on an order row, toggled in place
+	{
+		const std::vector<wbg::Order> O = CoreSim->orders(PanelId);
+		const int32 I = FCString::Atoi(*S.RightChop(14));
+		if (Panel == EWbPanel::Train && I >= 0 && I < int32(O.size()) && O[I].kind == wbg::OrderKind::Station)
+		{
+			wbg::Cmd C; C.kind = wbg::CmdKind::SetOrderNonStop; C.id = PanelId; C.index = I; C.flag = !O[I].non_stop;
+			PanelExec(C);
+		}
+	}
 	else if (S.StartsWith(TEXT("order_sel_"))) { const int32 I = FCString::Atoi(*S.RightChop(10)); SelOrder = SelOrder == I ? -1 : I; }
 	else if (S == TEXT("station_rename")) { bRenaming = true; RenameText = StationName(PanelId); if (Root.IsValid()) { FSlateApplication::Get().SetKeyboardFocus(Root); } }
 	else if (S == TEXT("rename_ok"))

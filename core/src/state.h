@@ -127,7 +127,10 @@ struct Train {
     return !load_timer && !load_state;
   }
 };
-constexpr uint8_t kLoadUnloading = 1, kLoadLoading = 2, kLoadWaitFull = 4, kLoadDone = 8;
+constexpr uint8_t kLoadUnloading = 1, kLoadLoading = 2, kLoadWaitFull = 4;
+constexpr uint8_t kLoadBusy = kLoadUnloading | kLoadLoading | kLoadWaitFull;  // it stays while any of these is set
+constexpr uint8_t kLoadStarted = 16;  // it has loaded in this stop: nothing more unloads (goods never go back where
+                                      // they were just taken on)
 
 // ---- 1c signals: stored per piece (docs/rules/14-signals.md) ----
 struct SigData {

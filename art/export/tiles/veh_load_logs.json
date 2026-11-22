@@ -1,0 +1,24 @@
+{
+ "id": "veh_load_logs",
+ "glb": "tiles/veh_load_logs.glb",
+ "tris": 828,
+ "bounds_m": {
+  "min": [
+   -3.6868,
+   -1.1364,
+   1.2185
+  ],
+  "max": [
+   3.6775,
+   1.1364,
+   2.6725
+  ]
+ },
+ "slots": [
+  "wk_bark",
+  "wk_logend",
+  "vh_iron"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "as veh_wagon_log (the middle of the vehicle on the rail top); draw at the wagon's transform"
+}

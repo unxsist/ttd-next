@@ -80,10 +80,11 @@ def load_png(path, shape):
                         "-geometry", "+6+4", "-composite",
                         "(", m, "-resize", f"{s}x{s}", "-background", INK, "-alpha", "shape", ")", "-geometry", "+6+4", "-composite", out], check=True)
         path = out
-    # A little more contrast and colour than the render (small pictures read by their silhouette and their colours):
-    # an S-curve and +12 % saturation on the colour only; the alpha is untouched.
+    # Brighter and more colourful than the render (a 58 px sign reads by its silhouette and its local colours; the
+    # mock-up's pictures are bright and saturated): a gentle contrast round the middle and +18 % saturation,
+    # on the colour only; the alpha is untouched.
     raw = subprocess.run(["magick", path, "-alpha", "on", "-resize", f"{w}x{h}!",
-                          "-channel", "RGB", "-sigmoidal-contrast", "3.2x45%", "-modulate", "100,112,100", "+channel",
+                          "-channel", "RGB", "-sigmoidal-contrast", "1.8x50%", "-modulate", "100,118,100", "+channel",
                           "-depth", "8", "RGBA:-"],
                          check=True, capture_output=True).stdout
     assert len(raw) == w * h * 4, path

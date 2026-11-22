@@ -1,0 +1,24 @@
+{
+ "id": "wk_sawmill_timber_1",
+ "glb": "tiles/wk_sawmill_timber_1.glb",
+ "tris": 3140,
+ "bounds_m": {
+  "min": [
+   11.05,
+   -10.95,
+   0.0
+  ],
+  "max": [
+   23.22,
+   13.35,
+   0.805
+  ]
+ },
+ "slots": [
+  "wk_sticker",
+  "wk_plank"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "as wk_sawmill (in place)",
+ "level": 1
+}

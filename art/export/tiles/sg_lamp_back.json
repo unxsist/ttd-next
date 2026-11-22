@@ -1,0 +1,22 @@
+{
+ "id": "sg_lamp_back",
+ "glb": "tiles/sg_lamp_back.glb",
+ "tris": 228,
+ "bounds_m": {
+  "min": [
+   -0.3,
+   -2.365,
+   5.385
+  ],
+  "max": [
+   -0.135,
+   -1.935,
+   5.815
+  ]
+ },
+ "slots": [
+  "wk_lamp_case"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "the signal post's frame (as the lamp glows): the disc behind the lamp at (-0.17, -2.15, 5.6), its face to -X"
+}

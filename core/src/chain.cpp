@@ -171,20 +171,13 @@ void note_arrival(State& s, uint32_t station, Good g, uint32_t train) {
   push_event(s, ev);
 }
 
-// Credit the stock (and the selected node's Made deeds) with n of g.
+// Credit the stock and the total made since the game began (every node's Made deeds read it) with n of g.
 void credit(State& s, Good g, int64_t n) {
   if (n <= 0) return;
   s.stock[size_t(g)] += n;
+  s.made[size_t(g)] += n;
   ++s.stock_rev;
-  if (s.sandbox || !s.selected) return;
-  const NodeDef* def = node_def(s.selected);
-  if (!def || s.nodes.size() < s.selected) return;
-  NodeData& nd = s.nodes[s.selected - 1];
-  for (size_t i = 0; i < def->deeds.size(); ++i)
-    if (def->deeds[i].kind == DeedKind::Made && def->deeds[i].good == g && nd.counted[i] < def->deeds[i].target) {
-      nd.counted[i] = std::min(def->deeds[i].target, nd.counted[i] + n);
-      ++s.research_rev;
-    }
+  if (!s.sandbox) ++s.research_rev;
 }
 
 bool company_has_engine(const State& s) {
@@ -291,8 +284,10 @@ int64_t towns_linked(const State& s) {
 }
 
 int64_t deed_now(const State& s, const DeedDef& d, const NodeData* nd, size_t i) {
+  (void)nd;  // per-node counts are no longer kept
+  (void)i;
   switch (d.kind) {
-    case DeedKind::Made: return nd && i < nd->counted.size() ? nd->counted[i] : 0;
+    case DeedKind::Made: return s.made[size_t(d.good)];  // since the game began, for every node at once
     case DeedKind::TrainsRunning: return trains_running(s);
     case DeedKind::TownsLinked: return towns_linked(s);
     case DeedKind::Stations: return int64_t(s.stations.size());
@@ -326,14 +321,19 @@ void open_node(State& s, uint32_t id) {
   }
 }
 
+// Every node that is not open opens the moment all its deeds hold, selected or not (selection only says which node
+// the goal card shows; when the selected node opens, selection moves on).
 void research_tick(State& s) {
-  if (s.sandbox || !s.selected || s.nodes.size() < s.selected) return;
-  const NodeDef* def = node_def(s.selected);
-  if (!def) return;
-  const NodeData& nd = s.nodes[s.selected - 1];
-  for (size_t i = 0; i < def->deeds.size(); ++i)
-    if (deed_now(s, def->deeds[i], &nd, i) < deed_target(s, def->deeds[i])) return;
-  open_node(s, s.selected);
+  if (s.sandbox || s.nodes.empty()) return;
+  for (const NodeDef& def : node_defs()) {
+    if (def.later || s.nodes.size() < def.id) continue;
+    const NodeData& nd = s.nodes[def.id - 1];
+    if (nd.state == uint8_t(NodeState::Open)) continue;
+    bool all = true;
+    for (size_t i = 0; i < def.deeds.size() && all; ++i)
+      all = deed_now(s, def.deeds[i], &nd, i) >= deed_target(s, def.deeds[i]);
+    if (all) open_node(s, def.id);
+  }
 }
 
 // ---- sources and works ----
@@ -1194,6 +1194,8 @@ bool chain_default(const State& s) {
     return false;
   for (int64_t v : s.stock)
     if (v) return false;
+  for (int64_t v : s.made)
+    if (v) return false;
   for (const Train& tr : s.trains) {
     if (!tr.chain_default()) return false;
     for (const Order& o : tr.orders)
@@ -1208,7 +1210,8 @@ void save_chain(const State& s, std::vector<uint8_t>& b) {
   w8(b, 'C');
   w8(b, 'H');
   w8(b, 'N');
-  w8(b, '2');  // 2: each wagon's station of origin and the trains' arrival ticks (CHN1 is still read)
+  w8(b, '3');  // 2: each wagon's station of origin and the trains' arrival ticks; 3: made since the game began
+               // (CHN1 and CHN2 are still read)
   w8(b, (s.sandbox ? 1u : 0u) | (s.opts.camps ? 2u : 0u));  // bit 1: the map was made with camps
   w32(b, uint32_t(kGoodCount));
   for (int64_t v : s.stock) w64(b, uint64_t(v));
@@ -1269,13 +1272,15 @@ void save_chain(const State& s, std::vector<uint8_t>& b) {
       if (tr.orders[i].full_load) bits |= uint64_t(1) << i;
     w64(b, bits);
   }
+  w32(b, uint32_t(kGoodCount));  // CHN3: made since the game began
+  for (int64_t v : s.made) w64(b, uint64_t(v));
 }
 
 bool load_chain(State& s, const uint8_t* p, size_t n, size_t& at) {
   Rd r{p, n, at};
   if (r.u8() != 'C' || r.u8() != 'H' || r.u8() != 'N') return false;
   const uint32_t ver = r.u8();
-  if (ver != '1' && ver != '2') return false;
+  if (ver != '1' && ver != '2' && ver != '3') return false;
   const uint32_t flags = r.u8();
   s.sandbox = (flags & 1) != 0;
   s.opts.camps = (flags & 2) != 0;
@@ -1342,15 +1347,38 @@ bool load_chain(State& s, const uint8_t* p, size_t n, size_t& at) {
     tr->load_from.clear();
     for (uint32_t k = 0; k < nl; ++k) {
       tr->load.push_back(int32_t(r.u32()));
-      tr->load_from.push_back(ver == '2' ? r.u32() : 0u);
+      tr->load_from.push_back(ver >= '2' ? r.u32() : 0u);
     }
     tr->load_timer = int32_t(r.u32());
     tr->load_state = uint8_t(r.u8());
-    if (ver == '2') tr->arrived = r.u64();
+    if (ver >= '2') tr->arrived = r.u64();
     const uint32_t no = r.u8();
     const uint64_t bits = r.u64();
     if (no != tr->orders.size()) return false;
     for (size_t k = 0; k < tr->orders.size(); ++k) tr->orders[k].full_load = ((bits >> k) & 1) != 0;
+  }
+  s.made.assign(size_t(kGoodCount), 0);
+  if (ver >= '3') {
+    const uint32_t nm = r.u32();
+    if (r.bad || nm > 256) return false;
+    for (uint32_t i = 0; i < nm; ++i) {
+      const int64_t v = int64_t(r.u64());
+      if (i < uint32_t(kGoodCount)) s.made[i] = v;
+    }
+  } else {
+    // older blocks: raw goods are never spent (made = the stock); a made good is what the works have made
+    for (int g = 0; g < kGoodCount; ++g) {
+      if (good_info(Good(g)).raw) {
+        s.made[size_t(g)] = s.stock[size_t(g)];
+        continue;
+      }
+      int64_t sum = 0;
+      for (const WorksData& w : s.works) {
+        const WorksKindInfo& k = works_kind_info(WorksKind(w.kind));
+        if (!k.source && !k.makes.empty() && k.makes[0].good == Good(g)) sum += w.made;
+      }
+      s.made[size_t(g)] = std::max(sum, s.stock[size_t(g)]);
+    }
   }
   return !r.bad;
 }

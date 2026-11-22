@@ -5,10 +5,11 @@
 # in its depot (the line is in use), but it counts for Signalling ("two trains"). When Signalling opens: a second
 # platform at each end and signals by Suggest, and both trains share the line. Then the town link, and a second camp
 # joined to the same sawmill on its own signalled line; a third camp after A stronger engine. A minute or two of
-# building between steps. Times are minutes after the first train starts (`mark`). Targets: Signalling 9 to 11,
-# A stronger engine about 25, Bridges and tunnels about 45; a short bridge within about 3 minutes of the first
-# delivery; the second engine about two round trips in. The numbers are the table at the top of
-# core/include/wb/chain.h. Coordinates from `chainsite`, `feedsite` and `linksite` on this map.
+# building between steps. Times are minutes after the first train starts (`mark`). Targets: Signalling about
+# 10, A stronger engine about 24, Bridges and tunnels 38 to 42 (the timber deeds count everything made since the game
+# began); a short bridge within about 3 minutes of the first delivery; the second engine about two round trips in.
+# The numbers are the table at the top of core/include/wb/chain.h. Coordinates from `chainsite`, `feedsite` and
+# `linksite` on this map.
 # ---- the first line (camp 1 at 66 91), built before the clock starts ----
 station 61 88 64 88 WE
 track 65 88 WE 82 88
@@ -79,17 +80,24 @@ depot 91 91 S
 clock the town link is built
 # ---- a minute and a half, then the second camp (camp 3 at 83 79) joined to the same sawmill ----
 tick 2700
+# everything but the engine is a free basic (track, small stations, a depot, wagons)
 station 82 76 85 76 WE
+expect cost timber 0
 track 81 76 WE 80 76
 track 79 76 NE 79 76
 track 79 77 SN 79 82
+expect cost timber 0
 station 79 83 79 86 SN
 expect ok
+expect cost timber 0
 depot 80 77 S
+expect cost timber 0
 untilstock timber 120 18000
 buy 3 tank
 expect ok
+expect cost timber 120
 buy 3 log
+expect cost timber 0
 buy 3 log
 buy 3 log
 order 3 add station 5
@@ -101,7 +109,7 @@ placesuggested 82 76
 clock the second camp's train starts
 untilnode 2 90000
 clock A stronger engine opens
-expect since 21 29
+expect since 21 27
 # ---- a minute and a half, then the third camp (camp 6 at 122 71) with a sawmill of its own ----
 tick 2700
 station 116 68 119 68 WE
@@ -122,7 +130,7 @@ start 4
 clock the third camp's train starts
 untilnode 3 120000
 clock Bridges and tunnels opens
-expect since 39 51
+expect since 37 43
 research
 works
 stock

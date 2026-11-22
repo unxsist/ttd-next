@@ -1391,6 +1391,8 @@ void FWbDraw::Well(const FWbRect& R, EWbLook S, float Radius)
 	const float Rd = Radius < 0.0f ? L.RadiusWell : Radius;
 	const float Px1 = 1.0f / FMath::Max(Scale, 0.01f);
 	const FWbCol Fc = S == EWbLook::Hover ? L.WellHover : S == EWbLook::Pressed ? L.WellPress : S == EWbLook::Active ? L.WellActive : S == EWbLook::Locked ? L.Well.MulA(0.55f) : L.Well;
+	// a small crafted tile on the card: a faint short shadow under it (the mock-up's wells), not under a pressed one
+	if (S != EWbLook::Pressed && S != EWbLook::Locked) { for (const FWbShadowLayer& Layer : L.ShadowTight) { Shadow(R, Layer.C.A > 0.0f ? FWbShadowLayer{ Layer.X, Layer.Y, Layer.Blur, Layer.C.MulA(0.7f) } : Layer, Rd); } }
 	Fill(R, Fc, Rd);
 	// slightly recessed: a soft darker line along the top inside, the edge all round
 	if (S != EWbLook::Hover) { Fill(FWbRect(R.X + Rd * 0.5f, R.Y + Px1, R.W - Rd, Px1), L.WellEdge.MulA(S == EWbLook::Pressed ? 1.4f : 0.8f)); }

@@ -29,10 +29,7 @@ jshot f03_handbook_path
 handbook crashes
 wait 6
 jshot f04_handbook_crashes
-screen settings
-xmouse ui:set_lang_nl
-xclick
-screen none
+lang nl
 handbook which
 wait 6
 jshot f05_handbook_which_nl
@@ -41,10 +38,7 @@ tool signal
 xmouse tile:80.5,51.3
 wait 6
 jshot f06_tool_nl
-screen settings
-xmouse ui:set_lang_en
-xclick
-screen none
+lang en
 tool none
 xkey F8
 wait 10

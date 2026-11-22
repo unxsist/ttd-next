@@ -148,11 +148,15 @@ wait 6
 jshot p1_24_pick_station_a
 xclick
 wait 4
+expect orders 1 1
+expect tool pick
 xmouse plan:b0+1,0
 wait 6
+jshot p1_24b_pick_station_b
 xclick
 wait 8
 expect orders 1 2
+bail
 jshot p1_25_orders
 xmouse ui:order_full_load_0
 wait 6

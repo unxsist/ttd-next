@@ -27,7 +27,6 @@ jshot p5_02_sawmill_alone_hover
 xclick
 wait 10
 jshot p5_03_sawmill_alone_click
-xkey Escape
 # a station that reaches nothing: two tiles above the middle of the line
 xmouse ui:tool_station
 xclick
@@ -87,9 +86,11 @@ xmouse ui:order_add
 xclick
 wait 4
 xmouse plan:a0+1,0
+wait 4
 xclick
 wait 4
 xmouse plan:b0+1,0
+wait 4
 xclick
 wait 4
 xmouse ui:order_full_load_0
@@ -153,9 +154,11 @@ xmouse ui:order_add
 xclick
 wait 4
 xmouse plan:a0+1,0
+wait 4
 xclick
 wait 4
 xmouse plan:b0+1,0
+wait 4
 xclick
 wait 4
 xmouse ui:train_go

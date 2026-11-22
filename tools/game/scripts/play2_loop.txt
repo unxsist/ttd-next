@@ -55,12 +55,18 @@ xmouse ui:order_add
 xclick
 wait 4
 xmouse plan:a0+1,0
+wait 4
 xclick
 wait 4
+expect orders 1 1
+expect tool pick
 xmouse plan:b0+1,0
+wait 6
+jshot p2_00_pick_b
 xclick
 wait 4
 expect orders 1 2
+bail
 xmouse ui:order_full_load_0
 xclick
 wait 4

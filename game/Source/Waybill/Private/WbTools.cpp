@@ -274,7 +274,10 @@ void FWbTools::Show(const wbg::Cmd& C, const TArray<wbg::PieceRef>& ExtraRed)
 	auto Tiles = [](const std::vector<wbg::PieceRef>& V) { TSet<FIntPoint> S; for (const wbg::PieceRef& P : V) { S.Add(FIntPoint(P.x, P.y)); } return S.Num(); };
 	switch (C.kind)
 	{
-	case wbg::CmdKind::BuildTrack: Tag = FString::Printf(TEXT("%d %s · %s"), Tiles(Preview.pieces_added), Tiles(Preview.pieces_added) == 1 ? TEXT("tile") : TEXT("tiles"), *Price); break;
+	case wbg::CmdKind::BuildTrack:
+		Tag = FString::Printf(TEXT("%d %s · %s"), Tiles(Preview.pieces_added), Tiles(Preview.pieces_added) == 1 ? TEXT("tile") : TEXT("tiles"), *Price);
+		if (!Preview.crossings_added.empty()) { Tag += TEXT(" · level crossing"); }     // world-game
+		break;
 	case wbg::CmdKind::RemoveTrack: Tag = FString::Printf(TEXT("%d %s · %s"), Tiles(Preview.pieces_removed), Tiles(Preview.pieces_removed) == 1 ? TEXT("tile") : TEXT("tiles"), *Price); break;
 	case wbg::CmdKind::BuildBridge:
 		if (Preview.bridges_added.size() > 0)

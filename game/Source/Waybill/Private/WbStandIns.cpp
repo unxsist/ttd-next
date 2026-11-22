@@ -2,6 +2,7 @@
 #include "WbAssets.h"
 #include "WbCommon.h"
 #include "WbGame.h"
+#include "WbWorld.h"     // world-game: houses, rocks, the crossing
 
 #include "Engine/StaticMesh.h"
 #include "UObject/StrongObjectPtr.h"
@@ -30,6 +31,7 @@ UStaticMesh* WbStandIns::Mesh(UWbGame* Game, FName Name)
 	if (!A.IsStandIn(Name)) { return Art; }
 	if (const TStrongObjectPtr<UStaticMesh>* Found = GMine.Find(Name)) { return Found->Get(); }
 	const FString N = Name.ToString().ToLower();
+	if (N.StartsWith(TEXT("tw_")) || N.StartsWith(TEXT("sc_")) || N.StartsWith(TEXT("rd_"))) { return AWbWorld::PartMesh(Game, Name); }     // world-game
 	FWbKit K;
 	if (N.StartsWith(TEXT("st_plat_")))
 	{

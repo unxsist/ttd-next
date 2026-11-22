@@ -1,0 +1,8 @@
+# world-game: the places on seed 1 with towns and rivers on that smoke_world.txt uses (run headless:
+# tools/buildpc/core-run.sh headless --seed 1 --script tools/game/scripts/world_sites_headless.txt)
+world towns 1
+world rivers 1
+seed 1
+towns
+worldsites
+ppm core/out/map1.ppm

@@ -8,6 +8,7 @@
 #include "WbLand.h"
 #include "WbTools.h"
 #include "WbTrains.h"
+#include "WbWorld.h"     // world-game: `world`, site:, expect world
 #include "Ui/WbHud.h"
 
 #include "HAL/FileManager.h"
@@ -43,6 +44,13 @@ bool FWbScript::Place(const FString& Tok, FVector2f& Out) const
 		return Game->GetRig()->Project(Wb::ToUE(X, Y, Z), Out);
 	}
 	if (Tok.StartsWith(TEXT("ui:"))) { return Game->Hud().ControlAt(FName(*Tok.Mid(3)), Out); }
+	// world-game: site:<what>[/<n>] (AWbWorld::ScriptSite), a tile of the scenery found on the map
+	if (Tok.StartsWith(TEXT("site:")))
+	{
+		FVector2D M;
+		if (!Game->GetRig() || !Game->GetLand() || !AWbWorld::ScriptSite(Game, Tok.Mid(5), M)) { return false; }
+		return Game->GetRig()->Project(Wb::ToUE(M.X, M.Y, Game->GetLand()->SurfaceLevel(M.X, M.Y)), Out);
+	}
 	if (Tok.StartsWith(TEXT("sign:"))) { return Game->Hud().SignAt(uint32(FCString::Atoi(*Tok.Mid(5))), Out); }
 	if (Tok.StartsWith(TEXT("train:")))
 	{
@@ -105,6 +113,7 @@ void FWbScript::Expect(const TArray<FString>& A)
 		Check(Name == (A.Num() > 2 ? A[2] : FString()), Line, Name);
 	}
 	else if (W == TEXT("stand_ins_max")) { const int32 N = Game->Assets().StandInNames().Num(); Check(N <= I(2), Line, FString::FromInt(N)); }
+	else if (W == TEXT("world")) { bool bOk = false; FString Found; AWbWorld::ScriptExpect(Game, A, bOk, Found); Check(bOk, Line, Found); }
 	else if (W == TEXT("preview_ok")) { Check(T.bHasPreview && T.bPreviewOk, Line, T.bHasPreview ? (T.bPreviewOk ? TEXT("ok") : FString(UTF8_TO_TCHAR(T.Preview.text.c_str()))) : TEXT("no preview")); }
 	else if (W == TEXT("preview_refused")) { Check(T.bHasPreview && !T.bPreviewOk, Line, T.bHasPreview ? (T.bPreviewOk ? TEXT("ok") : FString(UTF8_TO_TCHAR(T.Preview.text.c_str()))) : TEXT("no preview")); }
 	else if (W == TEXT("vehicles_min")) { const int32 N = Game->GetTrains() ? Game->GetTrains()->NumVehicles() : 0; Check(N >= I(2), Line, FString::FromInt(N)); }
@@ -144,6 +153,19 @@ bool FWbScript::Run(const FString& Raw)
 	auto Has = [&](const TCHAR* Word) { return A.Contains(FString(Word)); };
 	if (C == TEXT("wait")) { Wait = FMath::Max(1, FCString::Atoi(*Arg)); }
 	else if (C == TEXT("waitsec")) { WaitUntil = FPlatformTime::Seconds() + FCString::Atof(*Arg); }
+	else if (C == TEXT("world") && A.Num() > 2)
+	{
+		// world-game: `world towns 0|1`, `world rivers 0|1` (before `seed`); `world cam <site>` puts the camera over a site
+		if (Arg == TEXT("towns")) { AWbWorld::ForceTowns = FCString::Atoi(*A[2]); }
+		else if (Arg == TEXT("rivers")) { AWbWorld::ForceRivers = FCString::Atoi(*A[2]); }
+		else if (Arg == TEXT("fake")) { AWbWorld::ForceFake = FCString::Atoi(*A[2]); }
+		else if (Arg == TEXT("cam") && Game->GetRig())
+		{
+			FVector2D M;
+			if (AWbWorld::ScriptSite(Game, A[2], M)) { Game->GetRig()->Place(M, A.Num() > 3 ? FCString::Atof(*A[3]) : -45.0, A.Num() > 4 ? FCString::Atof(*A[4]) : 26.0); Wait = 3; }
+			else { Check(false, Raw.TrimStartAndEnd(), TEXT("no such site")); }
+		}
+	}
 	else if (C == TEXT("seed")) { Game->NewMap(FCString::Strtoui64(*Arg, nullptr, 10)); Wait = 2; }
 	else if (C == TEXT("play")) { Game->EnterGame(); }
 	else if (C == TEXT("screen")) { Game->SetScreen(Arg == TEXT("menu") ? EWbScreen::Menu : Arg == TEXT("settings") ? EWbScreen::Settings : EWbScreen::None); }

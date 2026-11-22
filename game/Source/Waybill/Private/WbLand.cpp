@@ -337,8 +337,8 @@ void AWbLand::BuildChunk(int32 Cx, int32 Cy)
 				if (X == W - 1) { GridLine(Wz(Se), Wz(Ne)); }
 				if (Y == H - 1) { GridLine(Wz(Nw), Wz(Ne)); }
 			}
-			// The kit's tunnel mouth tile brings its own ground.
-			if (T.tunnel_mouth) { continue; }
+			// The kit's tunnel mouth tile brings its own ground; world-game: a river tile's channel is drawn by AWbWorld.
+			if (T.tunnel_mouth || T.river) { continue; }
 			if (SplitSwNe(h)) { Tri(Sw, Se, Ne, C0, C1, C3); Tri(Sw, Ne, Nw, C0, C3, C2); }
 			else { Tri(Sw, Se, Nw, C0, C1, C2); Tri(Se, Ne, Nw, C1, C3, C2); }
 			// Walls on the four edges where this tile stands above its neighbour (or the map's edge).
@@ -439,6 +439,9 @@ void AWbLand::BuildChunk(int32 Cx, int32 Cy)
 	}
 	else { Comp->ClearMeshSection(3); }
 }
+
+// world-game: the material river banks are drawn in (the same as the land's)
+UMaterialInterface* AWbLand::GroundMaterial() const { return ArtLand ? ArtLand.Get() : static_cast<UMaterialInterface*>(LandMid.Get()); }
 
 void AWbLand::BuildTrees(int32 Bx, int32 By)
 {

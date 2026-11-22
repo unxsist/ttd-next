@@ -1,0 +1,32 @@
+# world-game: a quick look at the scenery from the game camera on seed 1 (towns and rivers on): a street, the lane,
+# the river close, a rapid, the mouth, a village with its label.
+#   tools/game/run.sh world-look tools/game/scripts/world_look.txt --res 3440x1440
+world towns 1
+world rivers 1
+seed 1
+play
+speed 1
+hud off
+world cam town -35 12
+wait 40
+jshot wl01_town_12
+cam 23 37 -40 16
+wait 30
+jshot wl02_lane_16
+world cam river/30 -40 12
+wait 30
+jshot wl03_river_12
+world cam rapid -50 14
+wait 30
+jshot wl04_rapid_14
+world cam mouth -40 24
+wait 30
+jshot wl05_mouth_24
+hud on
+world cam village -40 40
+wait 30
+jshot wl06_village_40
+cam 64 64 -45 128
+wait 30
+jshot wl07_whole
+quit

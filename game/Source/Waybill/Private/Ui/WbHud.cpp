@@ -448,7 +448,7 @@ void FWbHud::Paint(FSlateWindowElementList& Out, int32& Layer, const FVector2f& 
 	if (!bHidden && !bClean)
 	{
 		const EWbScreen Scr = Game->GetScreen();
-		if (Scr == EWbScreen::None) { Signs(); TrainMark(); FloatTexts(Dt); Pointer(); }
+		if (Scr == EWbScreen::None) { TownLabels(); Signs(); TrainMark(); FloatTexts(Dt); Pointer(); }     // TownLabels: world-game
 		else { SignRects.Reset(); SignHover = 0; }
 		Bar();
 		if (Scr == EWbScreen::None) { Strip(); Dock(); HintLine(); }

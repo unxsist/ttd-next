@@ -80,6 +80,7 @@ private:
 	// ---- 1b: the dock on the right, name signs over stations, the selected train's mark (Ui/WbDock.cpp) ----
 	void Dock();
 	void Signs();
+	void TownLabels();      // world-game: the towns' names over the map (Ui/WbTownLabels.cpp)
 	void TrainMark();
 	float DockHeader(const FWbRect& R, FName Icon, const FString& Title, const FString& Sub, const FWbCol& SubInk);
 	float DockSection(float X, float Y, float Wd, const FString& Label, const FString& Right = FString());

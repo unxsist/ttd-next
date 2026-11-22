@@ -1,4 +1,5 @@
 #include "WbCover.h"
+#include "WbWorld.h"     // world-game: river banks as shore
 #include "WbAssets.h"
 #include "WbCommon.h"
 #include "WbGame.h"
@@ -215,7 +216,7 @@ void AWbCover::RebuildBlock(int32 Bx, int32 By)
 					if (Dx == 0 && Dy == 0) { continue; }
 					const wbg::Tile N = TileAt(X + Dx, Y + Dy);
 					if (!N.water) { ++LandAround; }
-					if (N.pieces != 0 || N.foundation || N.bridge_head || N.tunnel_mouth || N.structure != 0) { bNearBuilt = true; }
+					if (N.pieces != 0 || N.foundation || N.bridge_head || N.tunnel_mouth || N.structure != 0 || N.taken()) { bNearBuilt = true; }     // taken: world-game
 					if (N.trees > 0 && !N.water) { TreesAround += N.trees; TowardWood += FVector2D(Dx, Dy) * N.trees; }
 				}
 			}
@@ -250,7 +251,20 @@ void AWbCover::RebuildBlock(int32 Bx, int32 By)
 				}
 				continue;
 			}
-			if (T.pieces != 0 || T.foundation || T.bridge_head || T.tunnel_mouth || T.structure != 0) { continue; }
+			// world-game: roads, houses and rivers keep plants off; a river's banks are shore (reeds at the water's edge)
+			if (T.river && Shore > 0.0f)
+			{
+				TArray<FVector> Spots;
+				AWbWorld::RiverReedSpots(Game, X, Y, Spots);
+				for (int32 k = 0; k < Spots.Num(); ++k)
+				{
+					const uint32 R = Hash(Seed + 1601u * (k + 1));
+					if (Rand01(R) > 0.85 * Shore) { continue; }
+					const int32 M = Rand01(Hash(R + 3)) < 0.6 ? MReeds + (R >> 4) % 2 : MRushes + (R >> 5) % 2;
+					Add(M, Spots[k].X, Spots[k].Y, Rand01(Hash(R + 4)) * 2.0 * PI, 0.75 + 0.4 * Rand01(Hash(R + 5)), false, R, Spots[k].Z);
+				}
+			}
+			if (T.pieces != 0 || T.foundation || T.bridge_head || T.tunnel_mouth || T.structure != 0 || T.taken()) { continue; }
 
 			// The trees the core counts: the same spots as 1a (scattered from the tile's number, room between them).
 			FVector2D Spots[24];

@@ -156,3 +156,21 @@ audio.ui = 0.45
 # the beds' weights (what the view holds sets each; these scale them). The beds are levelled by loudness (-27 LUFS).
 audio.lake = 0.6
 audio.woods = 0.9
+
+# world scenery (world-game, the notes of step night-world): the new map's options (0 or 1) and how the scenery is drawn
+world.towns = 1
+world.rivers = 1
+road.width_m = 6
+road.verge_m = 1.2
+road.lift_cm = 6
+river.bank_half = 0.40
+river.bed_half = 0.18
+river.depth_m = 2.0
+river.surface_m = 0.9
+river.flow = 0.06
+river.flow_rapid = 0.28
+river.foam_opacity = 0.42
+town.label_lift_m = 26
+town.livery_sets = 4
+river.earth_from_m = 0.12
+rocks.scale = 1.15

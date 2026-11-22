@@ -1,5 +1,8 @@
 # r1b wire: the train list scrolls with the wheel (80 trains do not fit at 3440 x 1440), in Dutch.
 #   tools/game/run.sh wirelist tools/game/scripts/wire_list.txt --res 3440x1440 [--packaged]
+# the map of steps 1a and 1b: no towns or rivers (world-game, night of 2026-11-22)
+world towns 0
+world rivers 0
 seed 1
 play
 screen settings

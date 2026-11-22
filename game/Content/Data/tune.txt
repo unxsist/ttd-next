@@ -82,7 +82,9 @@ found.bank = 1
 found.bank_batter = 0.9
 # land adjusts round 2: the preview's land, a fill in light earth, a cut darker, a thin edge (ghost.land_edge_cm half width)
 ghost.fill = 0.62 0.5 0.32
-ghost.cut = 0.3 0.21 0.12
+# (measured in the first round-2 frame: a cut at 0.3 0.21 0.12 and 0.55 read as light as the fill; the ghost is unlit)
+ghost.cut = 0.06 0.04 0.02
+ghost.cut_opacity = 0.72
 ghost.land_opacity = 0.55
 ghost.land_lift_cm = 12
 ghost.land_edge_cm = 7

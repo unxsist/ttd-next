@@ -96,8 +96,8 @@ void AWbRail::Init(UWbGame* InGame)
 	LandGhostMid->SetVectorParameterValue(TEXT("Color"), FWbTune::Get().C(TEXT("ghost.fill"), FLinearColor(0.62f, 0.50f, 0.32f)));
 	LandGhostMid->SetScalarParameterValue(TEXT("Opacity"), FWbTune::Get().F(TEXT("ghost.land_opacity"), 0.55f));
 	LandCutMid = UMaterialInstanceDynamic::Create(Ghost, this);
-	LandCutMid->SetVectorParameterValue(TEXT("Color"), FWbTune::Get().C(TEXT("ghost.cut"), FLinearColor(0.30f, 0.21f, 0.12f)));
-	LandCutMid->SetScalarParameterValue(TEXT("Opacity"), FWbTune::Get().F(TEXT("ghost.land_opacity"), 0.55f));
+	LandCutMid->SetVectorParameterValue(TEXT("Color"), FWbTune::Get().C(TEXT("ghost.cut"), FLinearColor(0.06f, 0.04f, 0.02f)));
+	LandCutMid->SetScalarParameterValue(TEXT("Opacity"), FWbTune::Get().F(TEXT("ghost.cut_opacity"), 0.72f));   // dark earth needs more cover to read darker than grass
 	GhostLand = NewObject<UProceduralMeshComponent>(this);
 	GhostLand->TranslucencySortPriority = -1;   // under the track's ghost
 	GhostLand->SetupAttachment(RootComponent);

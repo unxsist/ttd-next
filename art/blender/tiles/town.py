@@ -2466,19 +2466,20 @@ def plot_allot():
 
 
 def plot_orchard():
-    """A small orchard in long grass: fruit trees in rows (some in blossom), a hen house with hens, three beehives, a
-    hedge round, a field gate at +X."""
+    """A small orchard in long grass: fruit trees loosely in rows (some in blossom, two gaps), a hen house with hens,
+    three beehives, a hedge round, a field gate at +X."""
     g = C.Geo()
     rng = np.random.default_rng(304)
     hedge(g, (-7.6, -7.4), (-7.6, 7.4), rng=rng, h=1.4)
     hedge(g, (-7.2, -7.6), (7.2, -7.6), rng=rng, h=1.3)
-    hedge(g, (-7.2, 7.6), (7.2, 7.6), rng=rng, h=1.3)
+    rail_fence(g, (-7.2, 7.5), (7.2, 7.5), h=1.1)
     rail_fence(g, (7.5, -7.3), (7.5, 7.3), h=1.1, gaps=((5.9, 8.9),))
-    for i, x in enumerate((-5.2, -0.6, 4.0)):
-        for j, y in enumerate((-4.8, 0.0, 4.8)):
-            if (i, j) == (2, 1):
+    skip = {(0, 2), (2, 1), (1, 0)}
+    for i, x in enumerate((-5.0, -0.6, 3.9)):
+        for j, y in enumerate((-4.8, 0.2, 5.0)):
+            if (i, j) in skip:
                 continue
-            fruit_tree(g, x + float(rng.uniform(-0.4, 0.4)), y + float(rng.uniform(-0.4, 0.4)), float(rng.uniform(0.95, 1.25)), rng,
+            fruit_tree(g, x + float(rng.uniform(-1.1, 1.1)), y + float(rng.uniform(-1.0, 1.0)), float(rng.uniform(0.85, 1.35)), rng,
                        blossom=bool((i + j) % 3 == 0), apples=bool((i + j) % 3 == 1))
     hen_house(g, 4.4, 0.4, rng)
     for k in range(3):
@@ -2488,23 +2489,45 @@ def plot_orchard():
 
 
 def plot_yard():
-    """A working yard where houses stand close: setts and packed earth, a lean-to store, a cart, barrels, a woodpile, a
-    pump, a brick wall at the back."""
+    """A working yard where houses stand close: a strip of setts and packed earth towards the street, a lean-to store
+    against a low brick wall at the back, a cart, barrels, a woodpile, a trough; grass, a fruit tree and washing behind."""
     g = C.Geo()
     rng = np.random.default_rng(305)
-    ground_slab(g, -7.6, -7.6, 7.6, 7.6, 0.06, "tw_setts")
-    ground_slab(g, -2.0, -6.4, 4.8, 3.0, 0.075, "tw_path")
-    low_wall(g, (-7.6, -7.6), (-7.6, 7.6), h=1.8, t=0.35, slot="tw_brick", coping="tw_dressing")
-    low_wall(g, (-7.4, 7.6), (6.0, 7.6), h=1.6, t=0.35, slot="tw_brick", coping="tw_dressing")
-    shed(g, -7.2, -7.2, -4.0, 0.6, 2.6, door_side="+x", wall="tw_board", roof_slot="tw_slate", slope_to="-x")
-    cart(g, 1.6, -2.6, 0.5, rng, hay=False)
-    for (x, y) in ((-3.2, 2.2), (-2.6, 2.9), (-3.4, 3.1)):
+    ground_slab(g, 1.6, -7.6, 7.6, 2.4, 0.06, "tw_setts")
+    ground_slab(g, -3.6, -6.8, 1.6, 0.8, 0.055, "tw_path")
+    low_wall(g, (-7.6, -7.6), (-7.6, 7.6), h=1.4, t=0.35, slot="tw_brick", coping="tw_dressing")
+    hedge(g, (-7.2, 7.6), (7.2, 7.6), rng=rng, h=1.3)
+    shed(g, -7.2, -7.2, -4.4, -1.6, 2.4, door_side="+x", wall="tw_board", roof_slot="tw_slate", slope_to="-x")
+    cart(g, 3.6, -3.0, 0.5, rng, hay=True)
+    for (x, y) in ((-1.4, 0.2), (-0.8, 0.8), (-1.6, 1.0)):
         barrel(g, x, y)
-    woodpile(g, -1.0, 6.7, 0.0, rng, ln=2.4)
-    trough_at(g, 5.8, -6.4, 0.0)
-    for k in range(4):
-        g.box((4.0 + k * 0.6, 5.6, 0.25), (0.5, 0.4, 0.5), "tw_wood", col=tone(rng, 0.12))
-    washing(g, (2.0, 7.0), (6.6, 7.0), rng)
+    woodpile(g, -3.2, -7.0, 0.0, rng, ln=2.2)
+    trough_at(g, 6.6, -6.6, 0.0)
+    fruit_tree(g, -4.6, 4.6, 1.15, rng)
+    fruit_tree(g, 2.4, 5.6, 0.95, rng, blossom=True)
+    veg_bed(g, -6.8, 1.2, -2.6, 3.2, rng, along="x")
+    washing(g, (-1.8, 3.4), (-1.8, 7.0), rng)
+    return g
+
+
+def plot_paddock():
+    """A paddock at the town's edge: a post-and-rail fence round with a gate at +X, an open field shelter, a trough, a
+    hay rack, a haystack, two old fruit trees in long grass."""
+    g = C.Geo()
+    rng = np.random.default_rng(307)
+    rail_fence(g, (7.5, -7.4), (7.5, 7.4), h=1.2, gaps=((1.0, 4.0),))
+    rail_fence(g, (-7.5, -7.4), (7.5, -7.4), h=1.2)
+    rail_fence(g, (-7.5, 7.4), (7.5, 7.4), h=1.2)
+    hedge(g, (-7.6, -7.2), (-7.6, 7.2), rng=rng, h=1.5)
+    # the shelter: three walls of boards, open to +X, a lean-to roof
+    walls(g, -6.8, -3.6, 1.0, 6.6, 0, 2.3, "tw_board", skip=("+x",))
+    lean_to(g, -6.8, -3.6, 1.0, 6.6, 2.3, 2.9, "-x", "tw_lead", over=0.3)
+    trough_at(g, 2.0, 5.8, 0.0)
+    box(g, -3.0, -1.0, 0.0, -2.9, 1.0, 1.4, "tw_wood")
+    hay_stack(g, -4.6, -4.4, rng)
+    fruit_tree(g, 3.8, -4.4, 1.4, rng)
+    fruit_tree(g, -1.0, -5.8, 1.25, rng, apples=False)
+    lawn_path(g, [(7.4, 2.5), (2.6, 2.5)], w=0.9)
     return g
 
 
@@ -2559,7 +2582,7 @@ PARTS = {
     "tw_shop_a": shop_a, "tw_shop_b": shop_b, "tw_inn": inn, "tw_farm_a": farm_a, "tw_farm_b": farm_b,
     "tw_church": church, "tw_townhall": townhall, "tw_square": square,
     "tw_plot_gardens_a": plot_gardens_a, "tw_plot_gardens_b": plot_gardens_b, "tw_plot_allot": plot_allot, "tw_plot_orchard": plot_orchard,
-    "tw_plot_yard": plot_yard, "tw_green": plot_green,
+    "tw_plot_yard": plot_yard, "tw_plot_paddock": plot_paddock, "tw_green": plot_green,
     "rd_crossing": crossing, "rd_crossing_gate_l": lambda: crossing_gate(-1), "rd_crossing_gate_r": lambda: crossing_gate(1), "rd_lamp": rd_lamp, "rd_signpost": rd_signpost, "rd_trough": rd_trough, "rd_cart": rd_cart, "rd_milestone": rd_milestone,
     "sc_rock_a": lambda: sc_rock("a"), "sc_rock_b": lambda: sc_rock("b"), "sc_rock_c": lambda: sc_rock("c"), "sc_rock_d": lambda: sc_rock("d"),
 }

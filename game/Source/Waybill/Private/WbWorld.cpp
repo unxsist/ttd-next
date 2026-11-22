@@ -371,7 +371,7 @@ namespace
 		return H0 > 0 && C.point(X + 1, Y) == H0 && C.point(X, Y + 1) == H0 && C.point(X + 1, Y + 1) == H0;
 	}
 	int32 Cheb(int32 Ax, int32 Ay, int32 Bx, int32 By) { return FMath::Max(FMath::Abs(Ax - Bx), FMath::Abs(Ay - By)); }
-	/** The tile a road edge (4-neighbour) of this town reaches, or -1. */
+	/** The edge (0 W, 1 E, 2 S, 3 N) towards a road of this town, or -1. */
 	int32 RoadEdge(const wbg::Core& C, int32 X, int32 Y, uint32 Town, uint32 H)
 	{
 		for (int32 k = 0; k < 4; ++k)
@@ -387,36 +387,47 @@ namespace
 uint8 AWbWorld::PlotKind(const wbg::Core& C, int32 X, int32 Y, double* OutYawDeg)
 {
 	if (!PlotFree(C, X, Y)) { return 0; }
-	// the town it belongs to: a house or road beside it (houses by 8-neighbour, roads by edge)
+	// the town it belongs to: the nearest house within two tiles (plots stay among houses: none along a lane beyond them)
 	uint32 TownId = 0;
-	int32 Nh4 = 0, Nh8 = 0, Nr4 = 0, HouseEdge = -1;
-	for (int32 dy = -1; dy <= 1; ++dy)
+	int32 Nh4 = 0, Nh8 = 0, Nr4 = 0, HouseEdge = -1, Near = 99;
+	for (int32 dy = -2; dy <= 2; ++dy)
 	{
-		for (int32 dx = -1; dx <= 1; ++dx)
+		for (int32 dx = -2; dx <= 2; ++dx)
 		{
 			if (!dx && !dy) { continue; }
-			const wbg::Tile N = C.tile(X + dx, Y + dy);
-			const bool bEdge = dx == 0 || dy == 0;
-			if (N.house) { ++Nh8; if (bEdge) { ++Nh4; if (HouseEdge < 0) { HouseEdge = dx < 0 ? 0 : dx > 0 ? 1 : dy < 0 ? 2 : 3; } } TownId = TownId ? TownId : N.town; }
-			if (N.road && bEdge && N.town) { ++Nr4; TownId = TownId ? TownId : N.town; }
+			const int32 Nx = X + dx, Ny = Y + dy;
+			if (Nx < 0 || Ny < 0 || Nx >= int32(C.width()) || Ny >= int32(C.height())) { continue; }
+			const wbg::Tile N = C.tile(Nx, Ny);
+			const int32 D = FMath::Max(FMath::Abs(dx), FMath::Abs(dy));
+			const bool bEdge = D == 1 && (dx == 0 || dy == 0);
+			if (N.house)
+			{
+				if (D < Near) { Near = D; TownId = N.town; }
+				if (D == 1) { ++Nh8; }
+				if (bEdge) { ++Nh4; if (HouseEdge < 0) { HouseEdge = dx < 0 ? 0 : dx > 0 ? 1 : dy < 0 ? 2 : 3; } }
+			}
+			if (N.road && bEdge && N.town) { ++Nr4; }
 		}
 	}
-	if (!TownId || (Nh4 == 0 && Nr4 == 0 && Nh8 < 2)) { return 0; }
+	if (!TownId) { return 0; }
 	const std::vector<wbg::Town> Towns = C.towns();
 	const wbg::Town* Tw = nullptr;
 	for (const wbg::Town& T : Towns) { if (T.id == TownId) { Tw = &T; break; } }
 	if (!Tw) { return 0; }
+	static const int32 Reach[3] = { 3, 5, 8 };
+	const int32 Rch = Reach[FMath::Clamp<int32>(Tw->size, 0, 2)];
 	const uint32 Hp = Hash(X, Y, 911u);
-	// the green: the free tile on one of the town's streets nearest its centre (its hash breaks ties)
+	// the green: the free tile on one of the town's streets nearest its centre, within the town's reach (its hash
+	// breaks ties); a town with no such tile has none
 	uint8 Kind = 0;
 	int32 Face = -1;
-	if (Nr4 > 0)
+	if (Nr4 > 0 && Cheb(X, Y, Tw->cx, Tw->cy) <= Rch)
 	{
 		int64 Best = TNumericLimits<int64>::Max();
 		FIntPoint At(-1, -1);
-		for (int32 Ty = Tw->lo_y - 1; Ty <= Tw->hi_y + 1; ++Ty)
+		for (int32 Ty = Tw->cy - Rch; Ty <= Tw->cy + Rch; ++Ty)
 		{
-			for (int32 Tx = Tw->lo_x - 1; Tx <= Tw->hi_x + 1; ++Tx)
+			for (int32 Tx = Tw->cx - Rch; Tx <= Tw->cx + Rch; ++Tx)
 			{
 				if (!PlotFree(C, Tx, Ty) || RoadEdge(C, Tx, Ty, TownId, 0) < 0) { continue; }
 				const int64 Score = int64(Cheb(Tx, Ty, Tw->cx, Tw->cy)) * 4096 + (Hash(Tx, Ty, 913u) & 4095);
@@ -427,20 +438,21 @@ uint8 AWbWorld::PlotKind(const wbg::Core& C, int32 X, int32 Y, double* OutYawDeg
 	}
 	if (!Kind)
 	{
-		static const int32 Reach[3] = { 3, 5, 8 };
-		const bool bNear = Cheb(X, Y, Tw->cx, Tw->cy) <= Reach[FMath::Clamp<int32>(Tw->size, 0, 2)] * 2 / 5 + 1;
+		const bool bNear = Cheb(X, Y, Tw->cx, Tw->cy) <= Rch * 2 / 5 + 1;
 		const uint32 R = (Hp >> 8) % 100;
+		// a yard only in a town's middle, now and then, never two side by side (a chequer of tiles)
+		const bool bYard = bNear && Tw->size == 2 && R < 18 && ((X ^ Y) & 1) == 0;
 		if (Nh4 > 0)
 		{
-			Kind = uint8((bNear && Tw->size >= 1 && R < 30) ? 5 : R < 45 ? 1 : R < 70 ? 2 : R < 88 ? 3 : 4);
+			Kind = uint8(bYard ? 5 : R < 45 ? 1 : R < 70 ? 2 : R < 85 ? 3 : 4);
 			Face = HouseEdge;
 		}
 		else if (Nr4 > 0)
 		{
-			Kind = uint8((bNear && Tw->size == 2 && R < 40) ? 5 : R < 50 ? 4 : R < 75 ? 2 : 3);
+			Kind = uint8(bYard ? 5 : R < 35 ? 4 : R < 65 ? 2 : R < 85 ? 7 : 3);
 			Face = RoadEdge(C, X, Y, TownId, Hp);
 		}
-		else { Kind = uint8(R < 40 ? 3 : R < 75 ? 4 : 2); Face = int32(Hp & 3); }
+		else { Kind = uint8(R < 30 ? 3 : R < 60 ? 4 : R < 85 ? 7 : 2); Face = int32(Hp & 3); }
 	}
 	if (OutYawDeg) { *OutYawDeg = EdgeYaw(Face < 0 ? int32(Hp & 3) : Face); }
 	return Kind;
@@ -661,8 +673,8 @@ void AWbWorld::BuildChunk(int32 Cx, int32 Cy)
 				const uint8 Pk = PlotKind(Core, X, Y, &FaceDeg);
 				if (Pk)
 				{
-					static const TCHAR* const PlotNames[7] = { nullptr, TEXT("tw_plot_gardens_a"), TEXT("tw_plot_gardens_b"), TEXT("tw_plot_allot"),
-						TEXT("tw_plot_orchard"), TEXT("tw_plot_yard"), TEXT("tw_green") };
+					static const TCHAR* const PlotNames[8] = { nullptr, TEXT("tw_plot_gardens_a"), TEXT("tw_plot_gardens_b"), TEXT("tw_plot_allot"),
+						TEXT("tw_plot_orchard"), TEXT("tw_plot_yard"), TEXT("tw_green"), TEXT("tw_plot_paddock") };
 					const uint32 Ph = Hash(X, Y, 917u);
 					const double Mirror = (Ph & 1) ? -1.0 : 1.0;
 					const FTransform Xf(FRotator(0, Wb::YawFromMapDeg(FaceDeg), 0), Wb::ToUE(X + 0.5, Y + 0.5, double(Core.point(X, Y))), FVector(1.0, Mirror, 1.0));

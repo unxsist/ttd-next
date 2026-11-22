@@ -763,10 +763,12 @@ FString UWbGame::StationName(uint32 Id) const
 FString UWbGame::TrainStatusText(const wbg::TrainInfo& T) const
 {
 	// 1c: a train that waits at a signal says what it waits for ("Waiting for Train 4 to clear the junction"), a wreck "Crashed"
-	if (T.id && T.depot == 0 && !T.stopped)
+	// playtest (2026-11-22): a started train held in its depot by the depot rule said "Heading for Pellum" in the train
+	// list; the core's own words ("Waiting in the depot for the line to clear") are asked for in a depot too
+	if (T.id && !T.stopped)
 	{
 		const FString W = UTF8_TO_TCHAR(CoreSim->wait_text(T.id).c_str());
-		if (!W.IsEmpty()) { return W; }
+		if (!W.IsEmpty() && (T.depot == 0 || W.StartsWith(TEXT("Waiting in the depot")))) { return W; }
 	}
 	switch (T.status)
 	{

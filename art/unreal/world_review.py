@@ -19,6 +19,21 @@ OUT = os.path.join(os.path.dirname(os.path.dirname(HERE)), "captures")
 TUNE = os.path.join(HERE, "tune_game.txt")          # a copy of game/Content/Data/tune.txt, uploaded beside this script
 GROUPS = [("tw_", "Town"), ("rd_", "Town"), ("sc_", "Scenery"), ("rv_", "Review"), ("st_", "Station"), ("depot_", "Station"), ("track_", "Track"),
           ("veh_", "Vehicles"), ("tree_", "Trees")]
+# the liveries of art/unreal/tiles_assets.py LIVERIES (world scenery), chosen per house by a hash of its tile as the game is
+# asked to; None is the slot's default
+LIV = {"tw_render": [None, "white", "ochre", "pink", "sage", "grey"], "tw_brick": [None, None, "buff", "dark", "orange"],
+       "tw_door": [None, "red", "blue", "black", "brown", "cream"], "tw_shutter": [None, "blue", "red", "grey", "brown"],
+       "tw_awning": [None, "red", "blue", "brown", "ochre"], "tw_rooftile": [None, "brown", "orange", "dark"],
+       "tw_slate": [None, None, "purple", "green", "dark"]}
+
+
+def hsh(*a):
+    h = 2166136261
+    for v in a:
+        h = ((h ^ (int(v) & 0xFFFFFFFF)) * 16777619) & 0xFFFFFFFF
+    return h
+
+
 ROAD_MI = {"rv_road": "/Game/Tiles/Materials/MI_Road", "rv_road_town": "/Game/Tiles/Materials/MI_RoadTown"}
 RES = (3440, 1440)
 FOV = 18.0
@@ -27,7 +42,8 @@ T = 1600.0
 # shots: name, target (tiles x, y in Blender's axes), tiles across, yaw of the view (degrees, Blender's game_camera sense)
 SHOTS = [("world_ue_centre_12", (5.5, 8.5), 12, -30.0), ("world_ue_village_12", (10.5, 10.5), 12, -30.0), ("world_ue_hamlet_12", (4.5, 3.5), 12, -30.0),
          ("world_ue_town_30", (8.0, 7.0), 30, -30.0), ("world_ue_town_60", (8.0, 7.0), 60, -30.0), ("world_ue_church_5", (5.5, 7.5), 5, -30.0),
-         ("world_ue_street_5", (2.0, 8.5), 5, -60.0), ("world_ue_crossing_4", (4.5, 3.5), 4, -30.0), ("world_ue_centre_back_12", (5.5, 8.5), 12, 150.0)]
+         ("world_ue_street_5", (2.0, 8.5), 5, -60.0), ("world_ue_crossing_4", (4.5, 3.5), 4, -30.0), ("world_ue_centre_back_12", (5.5, 8.5), 12, 150.0),
+         ("world_ue_townhall_3", (6.5, 9.2), 3, -30.0), ("world_ue_cottages_3", (3.5, 12.0), 3, 60.0)]
 Z0 = 500.0          # the review stands one level up: the land material paints shore sand near level 0
 
 
@@ -153,6 +169,17 @@ def build_level():
             continue
         a = spawn(unreal.StaticMeshActor, (x * 100.0, -y * 100.0, Z0 + z * 100.0), (0.0, 0.0, -math.degrees(yaw)))
         a.static_mesh_component.set_static_mesh(m)
+        if name.startswith("tw_") and name != "tw_square":
+            v = hsh(int(x // 16), int(y // 16), 77)
+            if (v >> 20) % 2 and name not in ("tw_church", "tw_townhall"):
+                a.set_actor_scale3d(unreal.Vector(1.0, -1.0, 1.0))       # mirrored across its own X axis
+            for i, sl in enumerate(m.get_editor_property("static_materials")):
+                slot = str(sl.get_editor_property("material_slot_name"))
+                if slot in LIV:
+                    lv = LIV[slot][(v >> (3 * (list(LIV).index(slot) + 1))) % len(LIV[slot])]
+                    mi = unreal.load_asset(f"/Game/Tiles/Materials/MI_{slot}__{lv}") if lv else None
+                    if mi:
+                        a.static_mesh_component.set_material(i, mi)
         if name.startswith("rv_"):
             for i, sl in enumerate(m.get_editor_property("static_materials")):
                 mi = ROAD_MI.get(str(sl.get_editor_property("material_slot_name")))

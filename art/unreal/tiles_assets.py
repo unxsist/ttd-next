@@ -57,25 +57,25 @@ TEXTURED.update({"st_plat_body": ("tex_plat_pavior", 4.0, True, 1.0), "st_paving
 LIVERIES.update({"van_paint": {"grey": (0.50, 0.50, 0.48), "brown": (0.33, 0.25, 0.19)}})
 # World scenery (world-art helper, the notes of step night-world section 7): the town kit and street furniture under
 # /Game/Tiles/Town, rocks under /Game/Tiles/Scenery, the review-only road strip under /Game/Tiles/Review; the house
-# liveries; the road master M_TileRoad with MI_Road (country) and MI_RoadTown (setts, kerb, pavement). Kept in this one
+# liveries (roof textures above 1.0: a little more contrast than the photo-flat textures give from above); the road master M_TileRoad with MI_Road (country) and MI_RoadTown (setts, kerb, pavement). Kept in this one
 # block (build_world_art is called once from main).
 GROUPS[:0] = [("tw_", "Town"), ("rd_", "Town"), ("sc_", "Scenery"), ("rv_", "Review")]
-TEXTURED.update({"tw_brick": ("tex_brick", 2.0, False, 1.0), "tw_brick_dark": ("tex_brick", 2.0, False, 0.8), "tw_slate": ("tex_slate", 2.0, False, 1.0),
-                 "tw_rooftile": ("tex_rooftile", 2.0, False, 1.0), "tw_thatch": ("tex_thatch", 2.0, False, 1.0), "tw_thatch_ridge": ("tex_thatch", 1.5, False, 0.8),
+TEXTURED.update({"tw_brick": ("tex_brick", 2.0, False, 1.0), "tw_brick_dark": ("tex_brick", 2.0, False, 0.8), "tw_slate": ("tex_slate", 2.0, False, 1.35),
+                 "tw_rooftile": ("tex_rooftile", 2.0, False, 1.25), "tw_thatch": ("tex_thatch", 2.0, False, 1.2), "tw_thatch_ridge": ("tex_thatch", 1.5, False, 0.8),
                  "tw_render": ("tex_render", 2.0, False, 0.7), "tw_stone": ("tex_stone", 3.0, False, 1.0), "tw_ashlar": ("tex_stone", 4.0, False, 0.45),
                  "tw_board": ("tex_weatherboard", 2.0, False, 1.0), "tw_setts": ("tex_setts", 2.0, True, 1.0), "tw_path": ("tex_road_gravel", 3.0, True, 1.0),
                  "tw_flags": ("tex_paving", 4.0, True, 0.7), "tw_hedge": ("tex_leaves", 2.0, True, 0.6), "tw_leaf": ("tex_leaves", 3.0, True, 0.45),
                  "rd_gravel": ("tex_road_gravel", 4.0, True, 1.0), "sc_rock": ("tex_stone", 3.0, True, 0.5),
                  "rv_road": ("tex_road_gravel", 4.0, True, 1.0), "rv_road_town": ("tex_setts", 2.0, True, 1.0)})
-LIVERIES.update({"tw_render": {"white": (0.93, 0.92, 0.88), "ochre": (0.86, 0.73, 0.50), "pink": (0.87, 0.72, 0.66), "sage": (0.75, 0.78, 0.67),
+LIVERIES.update({"tw_render": {"white": (0.87, 0.86, 0.81), "ochre": (0.84, 0.72, 0.51), "pink": (0.84, 0.72, 0.67), "sage": (0.75, 0.78, 0.67),
                                "grey": (0.77, 0.76, 0.73)},
-                 "tw_brick": {"buff": (0.76, 0.64, 0.47), "dark": (0.44, 0.25, 0.20), "orange": (0.64, 0.38, 0.26)},
+                 "tw_brick": {"buff": (0.74, 0.63, 0.47), "dark": (0.42, 0.25, 0.20), "orange": (0.58, 0.35, 0.25)},
                  "tw_door": {"red": (0.50, 0.15, 0.12), "blue": (0.17, 0.24, 0.38), "black": (0.10, 0.10, 0.11), "brown": (0.38, 0.25, 0.17),
                              "cream": (0.84, 0.80, 0.68)},
                  "tw_shutter": {"blue": (0.36, 0.46, 0.54), "red": (0.50, 0.24, 0.18), "grey": (0.58, 0.60, 0.58), "brown": (0.40, 0.29, 0.20)},
                  "tw_awning": {"red": (0.62, 0.20, 0.17), "blue": (0.23, 0.33, 0.50), "brown": (0.52, 0.36, 0.22), "ochre": (0.76, 0.58, 0.26)},
-                 "tw_rooftile": {"brown": (0.50, 0.30, 0.22), "orange": (0.74, 0.44, 0.29), "dark": (0.42, 0.25, 0.20)},
-                 "tw_slate": {"purple": (0.40, 0.37, 0.43), "green": (0.39, 0.44, 0.42), "dark": (0.28, 0.30, 0.33)}})
+                 "tw_rooftile": {"brown": (0.46, 0.29, 0.22), "orange": (0.64, 0.38, 0.27), "dark": (0.40, 0.25, 0.20)},
+                 "tw_slate": {"purple": (0.37, 0.35, 0.40), "green": (0.39, 0.44, 0.42), "dark": (0.28, 0.30, 0.33)}})
 
 
 def build_road_master(st):
@@ -90,33 +90,37 @@ def build_road_master(st):
     wp = g.node(unreal.MaterialExpressionWorldPosition)
     uv = g.node(unreal.MaterialExpressionTextureCoordinate)
     vc = g.node(unreal.MaterialExpressionVertexColor)
-    ins = [("P", wp), ("UV", uv), ("VC", vc)]
+    ins = [("P", wp), ("UV", uv), ("VA", vc, "A")]          # the alpha pin: the default pin is RGB only
     for key, tex in (("GTex", "tex_road_gravel"), ("STex", "tex_setts"), ("FTex", "tex_paving")):
-        ins.append((key, g.tex_object(key, load(f"{TEXS}/T_{tex}"))))
+        t = load(f"{TEXS}/T_{tex}")
+        log(f"M_TileRoad {key}: {t.get_path_name() if t else 'MISSING T_' + tex}")
+        ins.append((key, g.tex_object(key, t)))
         ins.append((key[0] + "Inv", g.vector(key[0] + "InvMean", tuple(1.0 / max(c, 1e-3) for c in st[tex]))))
     for name, val in (("Town", 0.0), ("GravelMetres", 4.0), ("SettsMetres", 2.0), ("FlagsMetres", 3.0), ("KerbIn", 2.15), ("KerbOut", 2.4),
-                      ("RutAt", 0.85), ("RutWidth", 0.28), ("RutDark", 0.1), ("VergeFrom", 0.35), ("VergeTo", 0.85)):
+                      ("RutAt", 0.85), ("RutWidth", 0.28), ("RutDark", 0.12), ("VergeFrom", 0.35), ("VergeTo", 0.85),
+                      ("Contrast", 1.6)):
         ins.append((name, g.scalar(name, val)))
-    for name, col in (("Tint", (0.42, 0.38, 0.31)), ("SettsTint", (0.30, 0.29, 0.27)), ("FlagsTint", (0.42, 0.40, 0.35)), ("KerbTint", (0.55, 0.53, 0.48)),
-                      ("VergeTint", (0.20, 0.21, 0.10))):
+    # linear colours (about sRGB 0.55 0.51 0.44 gravel, 0.45 0.43 0.41 setts, 0.60 0.57 0.52 flags, 0.70 0.68 0.63 kerb, 0.40 0.42 0.22 verge)
+    for name, col in (("Tint", (0.26, 0.22, 0.16)), ("SettsTint", (0.17, 0.155, 0.14)), ("FlagsTint", (0.32, 0.29, 0.23)), ("KerbTint", (0.45, 0.42, 0.36)),
+                      ("VergeTint", (0.13, 0.15, 0.04))):
         ins.append((name, g.vector(name, col)))
     code = ("float2 w = P.xy / 100.0; float u = abs(UV.x);"
             " float2 r = float2(w.x * 0.809 - w.y * 0.588, w.x * 0.588 + w.y * 0.809);"
             " float3 gr = 0.5 * (Texture2DSample(GTex, GTexSampler, w / GravelMetres).rgb + Texture2DSample(GTex, GTexSampler, r / (GravelMetres * 2.7)).rgb) * GInv;"
+            " gr = max(0.0, 1.0 + (gr - 1.0) * Contrast);"
             " float rut = 1.0 - RutDark * exp(-pow((u - RutAt) / RutWidth, 2.0));"
             " float3 c = gr * Tint.rgb * rut;"
             " if (Town > 0.5) {"
-            "  float3 se = Texture2DSample(STex, STexSampler, w / SettsMetres).rgb * SInv * SettsTint.rgb;"
+            "  float3 se = max(0.0, 1.0 + (Texture2DSample(STex, STexSampler, w / SettsMetres).rgb * SInv - 1.0) * Contrast) * SettsTint.rgb;"
             "  float3 fl = Texture2DSample(FTex, FTexSampler, w / FlagsMetres).rgb * FInv * FlagsTint.rgb;"
             "  float gut = 1.0 - 0.35 * saturate(1.0 - abs(u - (KerbIn - 0.05)) / 0.05);"
             "  c = u < KerbIn ? se * gut : (u < KerbOut ? KerbTint.rgb * (0.94 + 0.06 * gr.r) : fl);"
             " }"
             " float3 verge = VergeTint.rgb * lerp(float3(1, 1, 1), gr, 0.5);"
-            " return lerp(verge, c, smoothstep(VergeFrom, VergeTo, Parameters.VertexColor.a));")  # world-game: VC is the RGB pin (VC.a did not compile)
+            " return lerp(verge, c, smoothstep(VergeFrom, VergeTo, VA));")
     base = g.custom(code, ins, description="Road")
     MEL.connect_material_property(base, "", MP.MP_BASE_COLOR)
-    a = g.custom("return saturate(Parameters.VertexColor.a * 1.6);"  # world-game: as above
-                , [("VC", vc)], output_type=unreal.CustomMaterialOutputType.CMOT_FLOAT1, description="Edge")
+    a = g.custom("return saturate(VA * 1.6);", [("VA", vc, "A")], output_type=unreal.CustomMaterialOutputType.CMOT_FLOAT1, description="Edge")
     fn = unreal.load_asset("/Engine/Functions/Engine_MaterialFunctions02/Utility/DitherTemporalAA")
     if fn is not None:
         dither = g.node(unreal.MaterialExpressionMaterialFunctionCall)
@@ -134,9 +138,10 @@ def build_road_master(st):
 
 
 def build_world_art(st, masters):
-    if masters or not EAL.does_asset_exist(f"{MATS}/M_TileRoad"):
-        build_road_master(st)
-        log("built M_TileRoad")
+    # always rebuilt (one small material): built in the same run that first imported its textures, its texture
+    # parameters came up empty (the engine's chequer on every road)
+    build_road_master(st)
+    log("built M_TileRoad")
     parent = load(f"{MATS}/M_TileRoad")
     set_params(instance("MI_Road", parent), {"Town": 0.0})
     set_params(instance("MI_RoadTown", parent), {"Town": 1.0})

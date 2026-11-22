@@ -48,6 +48,30 @@ namespace
 	}
 	double Rand01(uint32 H) { return (H & 0xFFFFFF) / double(0xFFFFFF); }
 
+	// ---- day nature-look (river drawing): smooth noise over the map (tiles), so a river's banks wander inside its tiles
+	// and agree across tile edges ----
+	double RvNoise(double X, double Y, uint32 Salt)
+	{
+		const int32 X0 = FMath::FloorToInt32(X), Y0 = FMath::FloorToInt32(Y);
+		double U = X - X0, V = Y - Y0;
+		U = U * U * (3.0 - 2.0 * U); V = V * V * (3.0 - 2.0 * V);
+		auto C = [&](int32 Cx, int32 Cy) { return Rand01(Hash(Cx, Cy, Salt)); };
+		return FMath::Lerp(FMath::Lerp(C(X0, Y0), C(X0 + 1, Y0), U), FMath::Lerp(C(X0, Y0 + 1), C(X0 + 1, Y0 + 1), U), V);
+	}
+	/** The distance to a river's centre line as the banks are drawn: the line's own distance (tiles) widened or narrowed
+	 *  by the noise at the map position (Mx, My), never so much that a tile's edge away from the river dips. */
+	double RiverWarp(double Draw, double Mx, double My)
+	{
+		const double Wander = FWbTune::Get().F(TEXT("river.wander"), 0.35f);
+		const double N = RvNoise(Mx / 1.6 + 3.3, My / 1.6, 77u) * 0.8 + RvNoise(Mx / 0.7, My / 0.7 + 5.1, 78u) * 0.2;
+		double S = 1.0 + Wander * (N - 0.5) * 2.0;
+		S = FMath::Lerp(S, FMath::Min(S, 1.2), FMath::SmoothStep(0.3, 0.5, Draw));
+		return Draw / FMath::Max(S, 0.5);
+	}
+	/** A gravel bar at the waterline there, 0..1. */
+	double RiverBar(double Mx, double My) { return FMath::SmoothStep(0.62, 0.8, RvNoise(Mx / 1.3, My / 1.3 + 9.7, 79u)); }
+	// ---- end day nature-look ----
+
 	FColor Enc(const FLinearColor& C, float A) { return FColor(uint8(FMath::Clamp(C.R, 0.f, 1.f) * 255.f + 0.5f), uint8(FMath::Clamp(C.G, 0.f, 1.f) * 255.f + 0.5f), uint8(FMath::Clamp(C.B, 0.f, 1.f) * 255.f + 0.5f), uint8(FMath::Clamp(A, 0.f, 1.f) * 255.f + 0.5f)); }
 	// The land's own colours as its material reads them (WbLand.cpp): grass, and the sand and mud of a bank.
 	const FLinearColor Grass(0.118f, 0.205f, 0.052f);
@@ -654,6 +678,10 @@ void AWbWorld::BuildChunk(int32 Cx, int32 Cy)
 	const double BankHalf = Tune.F(TEXT("river.bank_half"), 0.40f), BedHalf = Tune.F(TEXT("river.bed_half"), 0.18f);
 	const double DepthUU = Tune.F(TEXT("river.depth_m"), 2.0f) * 100.0, SurfaceUU = Tune.F(TEXT("river.surface_m"), 0.9f) * 100.0;
 	const double FlowFlat = Tune.F(TEXT("river.flow"), 0.06f), FlowRapid = Tune.F(TEXT("river.flow_rapid"), 0.28f);
+	// day nature-look: gravel bars (how much they lift the bank's foot), the deeper colour in the middle, rocks in a rapid
+	const double BarLift = Tune.F(TEXT("river.bar_lift"), 0.35f), DeepMid = Tune.F(TEXT("river.deep"), 0.45f);
+	const int32 RapidRocks = int32(Tune.F(TEXT("river.rapid_rocks"), 6.0f));
+	const double RvRockScale = Tune.F(TEXT("river.rock_scale"), 1.3f), RockSink = Tune.F(TEXT("river.rock_sink_cm"), 12.0f);
 	const bool bArtRoad = RoadMat != nullptr;
 	const bool bPlots = Tune.F(TEXT("town.plots"), 1.0f) >= 0.5f;                    // town-look
 	const double RoadTrees = Tune.F(TEXT("road.trees"), 0.35f), Milestones = Tune.F(TEXT("road.milestones"), 0.12f);
@@ -887,11 +915,13 @@ void AWbWorld::BuildChunk(int32 Cx, int32 Cy)
 					{
 						const double U = double(i) / G, V = double(j) / G;
 						FSv& P = Pt[i][j];
-						P.D = S.Dist(FVector2D(U, V), P.Flow);
+						P.D = RiverWarp(S.Dist(FVector2D(U, V), P.Flow), X + U, Y + V);    // day nature-look: banks that wander
 						double Ease = 1.0;
 						const double ToEdge[4] = { U, 1.0 - U, V, 1.0 - V };
 						for (int32 e = 0; e < 4; ++e) { if (bOpen[e]) { Ease = FMath::Min(Ease, FMath::SmoothStep(0.0, 0.4, ToEdge[e])); } }
 						P.Depth = DepthUU * (1.0 - FMath::SmoothStep(BedHalf, BankHalf, P.D)) * Ease;
+						// day nature-look: a gravel bar lifts the bank's foot, so it reaches out into the water
+						P.Depth *= 1.0 - BarLift * RiverBar(X + U, Y + V) * FMath::SmoothStep(BedHalf * 0.6, BankHalf, P.D);
 						P.P = FVector((X + U) * Ts, -(Y + V) * Ts, Ground(U, V) - P.Depth);
 					}
 				}
@@ -910,12 +940,15 @@ void AWbWorld::BuildChunk(int32 Cx, int32 Cy)
 				// The banks: grass down to a lip EarthFromUU below the land, then the bare earth face down to the water (its
 				// own section in the plain lit material: the land material shows no earth), cut along one clean line.
 				const double EarthFromUU = FWbTune::Get().F(TEXT("river.earth_from_m"), 0.12f) * 100.0;
+				// day nature-look: the bare face's lip wanders too (a grassy bank in places, a cut earth bank in others)
+				const double LipVar = FWbTune::Get().F(TEXT("river.lip_var"), 0.8f);
+				auto Lip = [&](const FVector& Pp) { return FMath::Max(0.25, 1.0 + LipVar * (RvNoise(Pp.X / Ts / 0.7 + 1.7, -Pp.Y / Ts / 0.7, 80u) - 0.45) * 2.5); };
 				for (int32 j = 0; j < G; ++j)
 				{
 					for (int32 i = 0; i < G; ++i)
 					{
 						FSv Q[4] = { Pt[i][j], Pt[i + 1][j], Pt[i][j + 1], Pt[i + 1][j + 1] };
-						for (FSv& V : Q) { V.D = V.Depth; }      // cut by depth
+						for (FSv& V : Q) { V.D = V.Depth / Lip(V.P); }      // cut by depth (day nature-look: over a wandering lip)
 						TArray<FSv> Tris[2];
 						if (bSwNe) { Tris[0] = { Q[0], Q[1], Q[3] }; Tris[1] = { Q[0], Q[3], Q[2] }; }
 						else { Tris[0] = { Q[0], Q[1], Q[2] }; Tris[1] = { Q[1], Q[3], Q[2] }; }
@@ -939,7 +972,13 @@ void AWbWorld::BuildChunk(int32 Cx, int32 Cy)
 									const float Wet = float(FMath::Clamp((V.Depth - EarthFromUU) / FMath::Max(SurfaceUU - EarthFromUU, 1.0), 0.0, 1.0));
 									const uint32 Hn = Hash(int32(V.P.X / 50.0), int32(V.P.Y / 50.0), 3u);
 									const float Speck = 0.92f + 0.16f * float(Rand01(Hn));
-									const FLinearColor Cl = (V.Depth > SurfaceUU + 20.0 ? FLinearColor(0.24f, 0.20f, 0.14f) : FMath::Lerp(FLinearColor(0.20f, 0.145f, 0.085f), FLinearColor(0.10f, 0.075f, 0.05f), Wet)) * Speck;     // linear
+									FLinearColor Cl = (V.Depth > SurfaceUU + 20.0 ? FLinearColor(0.24f, 0.20f, 0.14f) : FMath::Lerp(FLinearColor(0.20f, 0.145f, 0.085f), FLinearColor(0.10f, 0.075f, 0.05f), Wet)) * Speck;     // linear
+									// day nature-look: grown-over banks (a muddy green) in places, pale gravel on the bars at the waterline
+									const double Mx = V.P.X / Ts, My = -V.P.Y / Ts;
+									const float Veg = float(FMath::SmoothStep(0.45, 0.7, RvNoise(Mx / 0.8 + 4.4, My / 0.8, 81u))) * (1.0f - Wet) * 0.8f;
+									Cl = FMath::Lerp(Cl, FLinearColor(0.085f, 0.11f, 0.035f) * Speck, Veg);
+									const float Bar = float(RiverBar(Mx, My)) * float(FMath::SmoothStep(0.2, 0.9, double(Wet)));
+									Cl = FMath::Lerp(Cl, FLinearColor(0.30f, 0.27f, 0.21f) * (0.85f + 0.3f * float(Rand01(Hn >> 5))), Bar);
 									Earth.Add(V.P, V.N, FVector2D(V.P.X / Ts, V.P.Y / Ts), FVector2D(0, 0), Cl.ToFColor(false));
 								}
 								for (int32 k = 1; k + 1 < Face.Num(); ++k) { Earth.Tri(Base, Base + k, Base + k + 1); }
@@ -964,12 +1003,12 @@ void AWbWorld::BuildChunk(int32 Cx, int32 Cy)
 					{
 						const int32 In = Rv.rapid ? (Rv.out ^ 1) : FootEdge;
 						const FVector2D From = EdgeMid[In], Along = (FVector2D(0.5, 0.5) - From) * 2.0, Side(-Along.Y, Along.X);
-						const int32 Count = Rv.mouth ? 7 : Rv.rapid ? 22 : 10;     // a mouth's lip into the lake: calmer
+						const int32 Count = int32((Rv.mouth ? 7 : Rv.rapid ? 22 : 10) * FWbTune::Get().F(TEXT("river.foam_count"), 1.0f));     // a mouth's lip into the lake: calmer (day nature-look: river.foam_count)
 						for (int32 k = 0; k < Count; ++k)
 						{
 							const uint32 R = Hash(X, Y, 1201u + k);
 							// long thin streaks, pointed at both ends (white water combed out by the flow)
-							const double Lat = (Rand01(R) - 0.5) * 0.34, Wd = (0.008 + 0.016 * Rand01(R >> 4)) * (Rv.rapid ? 1.0 : 0.8);
+							const double Lat = (Rand01(R) - 0.5) * 0.34, Wd = (0.008 + 0.016 * Rand01(R >> 4)) * (Rv.rapid ? 1.0 : 0.8) * FWbTune::Get().F(TEXT("river.foam_width"), 1.0f);
 							const double T0 = Rv.rapid ? Rand01(R >> 8) * 0.6 : Rand01(R >> 8) * 0.12, Len = Rv.rapid ? 0.3 + 0.45 * Rand01(R >> 12) : 0.12 + 0.3 * Rand01(R >> 12);
 							const double T1 = FMath::Min(T0 + Len, 1.0);
 							const FVector2D P0 = From + Along * T0 + Side * Lat, P1 = From + Along * T1 + Side * Lat, Pm = (P0 + P1) * 0.5;
@@ -978,11 +1017,37 @@ void AWbWorld::BuildChunk(int32 Cx, int32 Cy)
 							for (const FVector2D& Q : Pts)
 							{
 								const double U = FMath::Clamp(Q.X, 0.0, 1.0), V = FMath::Clamp(Q.Y, 0.0, 1.0);
-								Foam.Add(FVector((X + U) * Ts, -(Y + V) * Ts, SurfaceZ(U, V) + 3.0), FVector::UpVector, FVector2D(U, V), FVector2D(0, 0), FColor::White);
+								Foam.Add(FVector((X + U) * Ts, -(Y + V) * Ts, SurfaceZ(U, V) + 3.0), FVector::UpVector, FVector2D(U, V), FVector2D(0, 0), FColor(214, 222, 220));
 							}
 							Foam.Tri(Base, Base + 1, Base + 2);
 							Foam.Tri(Base, Base + 2, Base + 3);
 						}
+					}
+				}
+				// day nature-look: a rapid tumbles over boulders: rocks across its channel, half under water, and a few at
+				// the foot of one; the white water runs past them
+				{
+					bool bFootTile = false;
+					for (int32 e = 0; e < 4 && !Rv.rapid; ++e)
+					{
+						if (!((Rv.links >> e) & 1) || e == Rv.out) { continue; }
+						const int32 Nx = X + EdgeStep[e].X, Ny = Y + EdgeStep[e].Y;
+						if (Nx >= 0 && Ny >= 0 && Nx < W && Ny < H && Core.tile(Nx, Ny).river && Core.river(Nx, Ny).rapid) { bFootTile = true; }
+					}
+					const int32 Want = Rv.rapid && !Rv.mouth ? RapidRocks : bFootTile ? RapidRocks / 3 : 0;
+					static const TCHAR* const Boulders[3] = { TEXT("cover_rock_a"), TEXT("cover_rock_b"), TEXT("cover_rock_c") };
+					int32 Placed = 0;
+					for (int32 k = 0; k < Want * 4 && Placed < Want; ++k)
+					{
+						const uint32 R = Hash(X, Y, 1401u + k);
+						const double U = 0.1 + 0.8 * Rand01(R), V = 0.1 + 0.8 * Rand01(R >> 6);
+						FVector2D Dir;
+						const double D = RiverWarp(S.Dist(FVector2D(U, V), Dir), X + U, Y + V);
+						if (D > BankHalf * 0.75) { continue; }
+						const double Sc = RvRockScale * (0.7 + 0.7 * Rand01(R >> 12));
+						Inst.FindOrAdd(Boulders[(R >> 18) % 3]).Add(FTransform(FRotator(0, Rand01(R >> 9) * 360.0, 0),
+							FVector((X + U) * Ts, -(Y + V) * Ts, SurfaceZ(U, V) - RockSink * Sc), FVector(Sc)));
+						++Placed;
 					}
 				}
 				const double Speed = Rv.rapid ? FlowRapid : FlowFlat;
@@ -1004,12 +1069,15 @@ void AWbWorld::BuildChunk(int32 Cx, int32 Cy)
 						{
 							ClipD(Tr, BankHalf, 1.0);
 							if (Tr.Num() < 3) { continue; }
-							const FVector Nf = [&]() { FVector N = FVector::CrossProduct(Tr[1].P - Tr[0].P, Tr[2].P - Tr[0].P).GetSafeNormal(); return N.Z < 0 ? -N : N; }();
+							FVector Nf = [&]() { FVector N = FVector::CrossProduct(Tr[1].P - Tr[0].P, Tr[2].P - Tr[0].P).GetSafeNormal(); return N.Z < 0 ? -N : N; }();
+							// day nature-look: a rapid's water shaded almost as if level, so its tilt (one level over a tile) does not
+							// mirror a different sky and read as a dark square in the river
+							Nf = FMath::Lerp(Nf, FVector::UpVector, double(FWbTune::Get().F(TEXT("river.rapid_level_light"), 0.85f))).GetSafeNormal();
 							const int32 Base = Water.P.Num();
 							for (const FSv& V : Tr)
 							{
 								// R: how far from the bank (the deeper colour in the middle); G: white water on a rapid
-								const double Mid = FMath::Clamp(1.0 - V.D / BankHalf, 0.0, 1.0);
+								const double Mid = FMath::Clamp(1.0 - V.D / BankHalf, 0.0, 1.0) * DeepMid / 0.45;   // day nature-look: river.deep
 								const double FoamAmt = Rv.rapid ? 0.6 + 0.4 * Mid : 0.0;
 								Water.Add(V.P, Nf, FVector2D(V.P.X / Ts, -V.P.Y / Ts), V.Flow * Speed, FColor(uint8(Mid * 0.45 * 255.0), uint8(FoamAmt * 255.0), 255, 255));
 							}
@@ -1046,7 +1114,9 @@ void AWbWorld::BuildChunk(int32 Cx, int32 Cy)
 		Put(1, Road[1], RoadTownMat ? RoadTownMat.Get() : PlainMat.Get(), false);
 		Put(2, Bank, GroundMat.Get(), true);
 		Put(3, Water, WaterMat.Get(), false);
-		Put(4, Foam, FoamMat.Get(), false);
+		// day nature-look: the white water opaque in the plain lit material (the translucent foam over the water showed the
+		// bed's earth through it: brown streaks), off-white from its vertex colour (river.foam_opaque 0: the night's)
+		Put(4, Foam, FWbTune::Get().F(TEXT("river.foam_opaque"), 1.0f) > 0.5f ? PlainMat.Get() : FoamMat.Get(), false);
 		Put(5, Earth, PlainMat.Get(), true);
 	}
 	Fill(ChunkSets[Cy * ChunksX + Cx], Inst);
@@ -1093,7 +1163,7 @@ void AWbWorld::RiverReedSpots(const UWbGame* Game, int32 X, int32 Y, TArray<FVec
 		const uint32 R = Hash(X, Y, 900u + k);
 		const FVector2D P(0.05 + 0.9 * Rand01(R), 0.05 + 0.9 * Rand01(R >> 5));
 		FVector2D Dir;
-		const double D = S.Dist(P, Dir);
+		const double D = RiverWarp(S.Dist(P, Dir), X + P.X, Y + P.Y);     // day nature-look: the banks as drawn
 		if (FMath::Abs(D - Edge) > 0.06) { continue; }
 		const double Z = TileHeight(h, P.X, P.Y) * Wb::LevelUU - DepthUU * (1.0 - FMath::SmoothStep(BedHalf, BankHalf, D));
 		Out.Add(FVector(X + P.X, Y + P.Y, Z));

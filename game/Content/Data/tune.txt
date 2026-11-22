@@ -334,15 +334,17 @@ land.mat.BankAmount = 0.15
 river.wander = 0.35
 river.lip_var = 0.8
 river.bar_lift = 0.35
-river.deep = 0.75
+river.deep = 1.0
 river.rapid_rocks = 6
 # conifers greener (the target's spruces are mid green with lit tiers; ours read black-blue: the night's needle tint
 # times plant.grade 2.0 1.5 2.4 came out blue-led, 0.26 0.32 0.38)
 flora.fo2_needle = 0.13 0.25 0.08
 # the grade: a little more golden in the sunlit parts (the target's meadow is red-led, R/G 1.03; ours was green-led,
 # 0.96), the shade left cool
-post.gain = 1.01 0.99 0.95
-post.gain_highlights = 1.05 1.0 0.9
+post.gain = 1.03 0.99 0.94
+post.gain_highlights = 1.04 1.0 0.92
+land.mat.GrassTint = 0.106 0.148 0.034
+land.mat.LongTint = 0.127 0.153 0.036
 # fields: the share of wheat blocks drawn harvested (stubble in rows, stooks), drawing only
 field.harvest = 0.3
 # fields: one hedge run in four gets a hedgerow tree more (0 off; drawing only)

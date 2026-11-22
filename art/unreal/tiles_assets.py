@@ -174,14 +174,14 @@ FIELD_CROPS = {"Wheat": ("tex_field_wheat", 0.85), "Barley": ("tex_field_barley"
                "Ploughed": ("tex_field_ploughed", 0.0), "Hay": ("tex_field_hay", 0.3), "Pasture": ("tex_field_pasture", 0.35)}
 # day nature-look: each crop's headland, rows and colours (scalars, vectors), over the master's defaults
 FIELD_LOOK = {
-    "Wheat": ({"Poppy": 0.22, "Bump": 0.18, "LandAmp": 0.0, "LandTone": 0.0, "StripTone": 0.14, "ThinAmount": 0.4},
-              {"TintB": (0.86, 1.0, 0.62), "EdgeTint": (0.72, 0.95, 0.45), "Tint2": (1.0, 0.86, 0.6)}),
-    "Barley": ({"Poppy": 0.12, "Bump": 0.16, "LandAmp": 0.0, "LandTone": 0.0, "StripTone": 0.12},
+    "Wheat": ({"Poppy": 0.22, "Bump": 0.18, "LandAmp": 0.0, "LandTone": 0.0, "StripTone": 0.08, "ThinAmount": 0.4},
+              {"TintB": (0.86, 1.0, 0.62), "EdgeTint": (0.72, 0.95, 0.45), "Tint2": (0.86, 0.74, 0.5)}),
+    "Barley": ({"Poppy": 0.12, "Bump": 0.16, "LandAmp": 0.0, "LandTone": 0.0, "StripTone": 0.07},
                {"TintB": (1.06, 1.02, 0.80), "EdgeTint": (0.78, 0.95, 0.55)}),
-    "Green": ({"Bump": 0.22, "LandAmp": 0.12, "LandM": 4.0, "LandTone": 0.05, "StripTone": 0.10, "Thin": 2.0},
+    "Green": ({"Bump": 0.22, "LandAmp": 0.12, "LandM": 4.0, "LandTone": 0.04, "StripTone": 0.04, "Thin": 2.0},
               {"TintB": (0.78, 0.92, 1.10), "EdgeTint": (0.95, 0.9, 0.7)}),
-    "Ploughed": ({"Bump": 0.32, "LandAmp": 0.28, "LandM": 6.0, "LandTone": 0.07, "StripTone": 0.06, "Split": 0.45, "ThinAmount": 0.25, "Thin": 1.5},
-                 {"TintB": (0.80, 0.74, 0.70), "Tint2": (0.95, 0.88, 0.70), "EdgeTint": (0.85, 0.95, 0.6)}),
+    "Ploughed": ({"Bump": 0.32, "LandAmp": 0.28, "LandM": 6.0, "LandTone": 0.05, "StripTone": 0.05, "Split": 0.45, "ThinAmount": 0.25, "Thin": 1.5},
+                 {"TintB": (0.80, 0.74, 0.70), "Tint2": (0.72, 0.62, 0.44), "EdgeTint": (0.85, 0.95, 0.6)}),
     "Hay": ({"Bump": 0.2, "LandAmp": 0.0, "LandTone": 0.0, "StripTone": 0.06},
             {"TintB": (1.0, 1.08, 0.82), "EdgeTint": (0.8, 1.0, 0.6)}),
     "Pasture": ({"Bump": 0.08, "LandAmp": 0.0, "LandTone": 0.0, "StripTone": 0.03, "Head": 0.6, "ThinAmount": 0.1, "Tone": 0.16, "ToneMetres": 30.0},
@@ -233,7 +233,7 @@ def build_field_master(mpc):
     sc = {}
     for name, val in (("Sheen", 0.5), ("Tone", 0.16), ("ToneMetres", 45.0), ("Detail", 1.0), ("Sat", 0.8), ("TexMetres", 8.0),
                       ("Head", 1.3), ("HeadRag", 0.7), ("Thin", 3.0), ("ThinAmount", 0.35), ("Poppy", 0.0), ("PoppyBand", 3.5),
-                      ("StripM", 16.0), ("StripTone", 0.12), ("Split", 0.0), ("Harvest", 0.0), ("Var", 1.0),
+                      ("StripM", 16.0), ("StripTone", 0.06), ("Split", 0.0), ("Harvest", 0.0), ("Var", 1.0),
                       ("Bump", 0.25), ("LandM", 7.0), ("LandAmp", 0.10), ("LandTone", 0.04)):
         sc[name] = g.scalar(name, val)
     vc = {}

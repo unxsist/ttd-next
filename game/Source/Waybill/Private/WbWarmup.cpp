@@ -21,6 +21,8 @@
 #include "NiagaraComponent.h"
 #include "NiagaraSystem.h"
 #include "PipelineStateCache.h"
+#include "RHI.h"
+#include "RenderTimer.h"
 #include "ProceduralMeshComponent.h"
 
 namespace
@@ -228,7 +230,9 @@ bool AWbWarmup::TickWarm(float Dt)
 	if (bControl && (bLog || Game->GetScript()))
 	{
 		const float Ms = Dt * 1000.0f;
-		Frames.Add({ Ms, float(FPlatformTime::Seconds() - ControlAt), Phase });
+		// the threads' times are the previous frame's (as stat unit shows them)
+		Frames.Add({ Ms, float(FPlatformTime::Seconds() - ControlAt), Phase, float(FPlatformTime::ToMilliseconds(GGameThreadTime)), float(FPlatformTime::ToMilliseconds(GRenderThreadTime)),
+			float(FPlatformTime::ToMilliseconds(RHIGetGPUFrameCycles(0))) });
 		if (Ms > 16.7f) { ++TotalOver; }
 	}
 	// ---- the first view's ease ----
@@ -382,8 +386,8 @@ bool AWbWarmup::TickWarm(float Dt)
 void AWbWarmup::WriteFrames(const FString& Name)
 {
 	TArray<float> Ms;
-	FString Csv = TEXT("t_s,ms,phase\n");
-	for (const FFrame& F : Frames) { Ms.Add(F.Ms); Csv += FString::Printf(TEXT("%.3f,%.2f,%s\n"), F.At, F.Ms, *F.Phase); }
+	FString Csv = TEXT("t_s,ms,phase,game_ms,render_ms,gpu_ms\n");
+	for (const FFrame& F : Frames) { Ms.Add(F.Ms); Csv += FString::Printf(TEXT("%.3f,%.2f,%s,%.2f,%.2f,%.2f\n"), F.At, F.Ms, *F.Phase, F.Game, F.Render, F.Gpu); }
 	Ms.Sort();
 	float Sum = 0.0f;
 	for (float X : Ms) { Sum += X; }

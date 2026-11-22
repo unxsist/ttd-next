@@ -113,7 +113,7 @@ private:
 	bool bControl = false;
 	double ControlAt = 0.0;
 	FString Phase;
-	struct FFrame { float Ms; float At; FString Phase; };
+	struct FFrame { float Ms; float At; FString Phase; float Game = 0, Render = 0, Gpu = 0; };
 	TArray<FFrame> Frames;
 	int32 TotalOver = 0;
 	bool bWarmedOnce = false;

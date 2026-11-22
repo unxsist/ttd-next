@@ -1,7 +1,7 @@
 {
  "id": "rd_crossing",
  "glb": "tiles/rd_crossing.glb",
- "tris": 1032,
+ "tris": 504,
  "bounds_m": {
   "min": [
    -8.01,
@@ -18,9 +18,8 @@
   "rd_plank",
   "rd_gravel",
   "rd_white",
-  "rd_red",
-  "tw_iron",
-  "tw_wood"
+  "tw_wood",
+  "rd_red"
  ],
  "axes": "Blender: metres, +X along, +Y left, +Z up",
  "origin": "the tile's centre on the formation; rail along X, road along Y"

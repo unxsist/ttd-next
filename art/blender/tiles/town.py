@@ -1951,16 +1951,16 @@ def crossing():
         # timber edging along the ramp's sides
         for xx in (x0 - 0.1, x1 + 0.1):
             bar(g, (xx, ya, zt - 0.05), (xx, yb, 0.0), 0.2, 0.14, "rd_plank")
-    # gates: posts at the road's corners, the gates folded back along the fence line beside the track
+    # gate posts at the road's corners; the gates themselves are their own parts (rd_crossing_gate_l/_r, hinged at
+    # (+-GATE_HINGE[0], +-GATE_HINGE[1])), so the game can swing them across the road when a train comes
     for sx in (-1, 1):
         for sy in (-1, 1):
             px, py = sx * 3.35, sy * 2.9
             box(g, px - 0.14, py - 0.14, 0, px + 0.14, py + 0.14, 1.75, "rd_white")
             g.lathe([(0.16, 1.75), (0.0, 1.95)], "rd_white", axis="z", center=(px, py, 0), n=8, cap0=True, cap1=False, smooth=False)
-            gate(g, px + sx * 0.15, py, sx, 3.0)
-            # lineside fence beyond the gate
+            # lineside fence from the post outwards
             for k in range(2):
-                bar(g, (px + sx * 3.3, py, 0.5 + 0.45 * k), (px + sx * 4.6, py, 0.5 + 0.45 * k), 0.05, 0.08, "tw_wood")
+                bar(g, (px + sx * 0.14, py, 0.5 + 0.45 * k), (px + sx * 4.6, py, 0.5 + 0.45 * k), 0.05, 0.08, "tw_wood")
             box(g, px + sx * 4.6 - 0.06, py - 0.06, 0, px + sx * 4.6 + 0.06, py + 0.06, 1.2, "tw_wood")
     # warning posts on the road's approach
     for sy in (-1, 1):
@@ -1969,6 +1969,20 @@ def crossing():
         c = np.array([px, py, 2.2])
         disc(g, c + V(0, sy, 0) * 0.07, V(0, sy, 0), 0.32, "rd_red", k=12)
         disc(g, c + V(0, sy, 0) * 0.075, V(0, sy, 0), 0.26, "rd_white", k=12)
+    return g
+
+
+GATE_HINGE = (3.2, 2.9)     # in rd_crossing's frame: hinges at (+-3.2, +-2.9), on the road side of the posts
+GATE_LEN = 3.0
+
+
+def crossing_gate(sx):
+    """One crossing gate as its own part, pivot at its hinge on the ground. _r (sx = 1): the leaf runs along +X from
+    the hinge; _l (sx = -1): along -X. Closed it lies across the road (rd_crossing's frame: _r at the hinges x = -3.2,
+    _l at x = 3.2, yaw 0, the two leaves meeting 0.4 m short of the road's middle); open the game turns it 90 degrees
+    about the hinge so it stands along the road's edge, pointing away from the track."""
+    g = C.Geo()
+    gate(g, 0.0, 0.0, sx, GATE_LEN)
     return g
 
 
@@ -2199,17 +2213,18 @@ PARTS = {
     "tw_terrace_a": terrace_a, "tw_terrace_b": terrace_b, "tw_terrace_c": terrace_c,
     "tw_shop_a": shop_a, "tw_shop_b": shop_b, "tw_inn": inn, "tw_farm_a": farm_a, "tw_farm_b": farm_b,
     "tw_church": church, "tw_townhall": townhall, "tw_square": square,
-    "rd_crossing": crossing, "rd_lamp": rd_lamp, "rd_signpost": rd_signpost, "rd_trough": rd_trough, "rd_cart": rd_cart,
+    "rd_crossing": crossing, "rd_crossing_gate_l": lambda: crossing_gate(-1), "rd_crossing_gate_r": lambda: crossing_gate(1), "rd_lamp": rd_lamp, "rd_signpost": rd_signpost, "rd_trough": rd_trough, "rd_cart": rd_cart,
     "sc_rock_a": lambda: sc_rock("a"), "sc_rock_b": lambda: sc_rock("b"), "sc_rock_c": lambda: sc_rock("c"), "sc_rock_d": lambda: sc_rock("d"),
 }
 
 META = {"tw_": "the tile's centre on the ground; front (door, shopfront) towards +X (the road)",
         "rd_crossing": "the tile's centre on the formation; rail along X, road along Y",
+        "rd_crossing_gate": "the hinge on the ground; the leaf along +X (_r) or -X (_l)",
         "rd_": "the base on the ground", "sc_": "the cluster's centre on the ground"}
 
 
 def meta_for(name):
-    for k in ("rd_crossing", "tw_", "rd_", "sc_"):
+    for k in ("rd_crossing_gate", "rd_crossing", "tw_", "rd_", "sc_"):
         if name.startswith(k):
             return {"origin": META[k]}
     return {}
@@ -2375,6 +2390,11 @@ def review(only_houses=False):
         put_logged("sc_rock_" + k, (tx + 0.5) * T, (ty + 0.5) * T, 0.0, (hsh(ty, tx) % 360) * math.pi / 180)
     for (tx, ty) in crossings:
         put_logged("rd_crossing", (tx + 0.5) * T, (ty + 0.5) * T, 0.0, 0.0)
+        # the gates open (along the road's edge, away from the track), as the game shows them with no train near
+        for hx in (-1, 1):
+            for hy in (-1, 1):
+                put_logged("rd_crossing_gate_r" if hx < 0 else "rd_crossing_gate_l", (tx + 0.5) * T + hx * GATE_HINGE[0],
+                           (ty + 0.5) * T + hy * GATE_HINGE[1], 0.0, (hy if hx < 0 else -hy) * math.pi / 2)
     # street furniture along the town roads, by hash
     furn = ["rd_lamp", "rd_lamp", "rd_signpost", "rd_trough", "rd_cart", None, None, None]
     for (tx, ty), sides in sorted(roads.items()):

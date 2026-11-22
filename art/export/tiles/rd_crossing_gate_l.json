@@ -1,0 +1,24 @@
+{
+ "id": "rd_crossing_gate_l",
+ "glb": "tiles/rd_crossing_gate_l.glb",
+ "tris": 132,
+ "bounds_m": {
+  "min": [
+   -3.05,
+   -0.1,
+   0.3
+  ],
+  "max": [
+   0.05,
+   0.1,
+   1.8
+  ]
+ },
+ "slots": [
+  "rd_white",
+  "rd_red",
+  "tw_iron"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "the hinge on the ground; the leaf along +X (_r) or -X (_l)"
+}

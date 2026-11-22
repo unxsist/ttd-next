@@ -893,7 +893,10 @@ void AWbWorld::BuildChunk(int32 Cx, int32 Cy)
 						{
 							ClipD(Tr, BankHalf, 1.0);
 							if (Tr.Num() < 3) { continue; }
-							const FVector Nf = [&]() { FVector N = FVector::CrossProduct(Tr[1].P - Tr[0].P, Tr[2].P - Tr[0].P).GetSafeNormal(); return N.Z < 0 ? -N : N; }();
+							FVector Nf = [&]() { FVector N = FVector::CrossProduct(Tr[1].P - Tr[0].P, Tr[2].P - Tr[0].P).GetSafeNormal(); return N.Z < 0 ? -N : N; }();
+							// day nature-look: a rapid's water shaded almost as if level, so its tilt (one level over a tile) does not
+							// mirror a different sky and read as a dark square in the river
+							Nf = FMath::Lerp(Nf, FVector::UpVector, double(FWbTune::Get().F(TEXT("river.rapid_level_light"), 0.85f))).GetSafeNormal();
 							const int32 Base = Water.P.Num();
 							for (const FSv& V : Tr)
 							{

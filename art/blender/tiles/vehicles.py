@@ -27,6 +27,11 @@ C.PALETTE.update({"eng_paint": ((0.15, 0.31, 0.19), 0.38, 0.0), "vh_lining": ((0
                   "vh_coal": ((0.07, 0.07, 0.075), 0.32, 0.0), "vh_rod": ((0.66, 0.66, 0.64), 0.28, 1.0)})
 C.PALETTE.update({"van_paint": ((0.47, 0.25, 0.18), 0.8, 0.0), "vh_roof": ((0.58, 0.58, 0.55), 0.9, 0.0),
                   "vh_brass": ((0.76, 0.58, 0.27), 0.22, 0.95), "vh_copper": ((0.70, 0.38, 0.22), 0.28, 0.95)})
+# hero-3 (day 2026-11-22): the open wagons' other loads: a sheeted load under a tarpaulin with its ropes, sawn timber,
+# crates with barrels and sacks. Clean and natural: no dirt, no rust.
+C.PALETTE.update({"vh_tarp": ((0.24, 0.27, 0.23), 0.85, 0.0), "vh_rope": ((0.74, 0.66, 0.50), 0.9, 0.0),
+                  "vh_timber": ((0.80, 0.66, 0.46), 0.8, 0.0), "vh_crate": ((0.66, 0.52, 0.36), 0.8, 0.0),
+                  "vh_sack": ((0.82, 0.76, 0.62), 0.95, 0.0), "vh_barrel": ((0.50, 0.33, 0.20), 0.6, 0.0)})
 
 
 # ------------------------------------------------------------------ parts shared by all three
@@ -355,9 +360,96 @@ def open_wagon(coal=True):
         g.box((0.0, s * 1.22, z0 + 0.5), (0.06, 0.03, 0.12), "vh_iron")      # door catch
     for x in (-3.4, 3.4):
         g.box((x, 0, z1 - 0.02), (0.03, 2.35, 0.05), "vh_iron")
-    if coal:
+    if coal is True or coal == "coal":
         coal_heap(g, -3.33, 3.33, -1.135, 1.135, 1.95, 0.55, seed=5, nx=32, ny=12)
+    elif coal == "tarp":
+        wagon_tarp(g, z1)
+    elif coal == "timber":
+        wagon_timber(g, z0, rng)
+    elif coal == "crates":
+        wagon_crates(g, z0, rng)
     return g
+
+
+def wagon_tarp(g, z1):
+    """A load sheeted over a ridge: the tarpaulin's two slopes from the top rails to a ridge, sagging a little between
+    the ropes, its ends folded down, and rope lashings over it to the side rails."""
+    ridge, half = z1 + 0.62, 1.2
+    nx = 6
+    xs = np.linspace(-3.42, 3.42, nx + 1)
+    for s in (-1, 1):
+        for k in range(nx):
+            xa, xb = xs[k], xs[k + 1]
+            sag = 0.06
+            # each bay a slightly sagging panel: ridge to eave in 3 rows
+            rows = [(0.0, ridge), (0.45, ridge - 0.22 - sag), (0.85, ridge - 0.45 - sag * 0.6), (half + 0.04, z1 - 0.1)]
+            for r in range(len(rows) - 1):
+                (y0, za), (y1, zb) = rows[r], rows[r + 1]
+                pts = [(xa, s * y0, za), (xb, s * y0, za), (xb, s * y1, zb), (xa, s * y1, zb)]
+                if s < 0:
+                    pts = pts[::-1]
+                g.poly(pts, "vh_tarp", col=(1.0, 1.0, 1.0) if k % 2 == 0 else (0.94, 0.95, 0.94))
+    # ends: a folded triangle down to the end boards
+    for x, s in ((3.43, 1), (-3.43, -1)):
+        pts = [(x, -half - 0.04, z1 - 0.1), (x, half + 0.04, z1 - 0.1), (x, 0.0, ridge)]
+        g.poly(pts if s > 0 else pts[::-1], "vh_tarp", col=(0.9, 0.9, 0.9))
+    # ropes over the sheet at each bay line, down to the rails
+    for x in xs[1:-1]:
+        for s in (-1, 1):
+            for (y0, za), (y1, zb) in (((0.0, ridge), (0.45, ridge - 0.22)), ((0.45, ridge - 0.22), (0.85, ridge - 0.45)), ((0.85, ridge - 0.45), (half + 0.05, z1 - 0.12))):
+                g.cylinder((x, s * y0, za + 0.015), (x, s * y1, zb + 0.015), 0.018, "vh_rope", n=5, caps=False)
+    g.cylinder((-3.45, 0, ridge + 0.01), (3.45, 0, ridge + 0.01), 0.03, "vh_tarp", n=6)        # the ridge's fold
+
+
+def wagon_timber(g, z0, rng):
+    """Sawn timber: two stacks of planks laid along the wagon, layer on layer, their ends showing light, held by stakes."""
+    zt = z0 + 0.06
+    for layer in range(9):
+        z = zt + 0.08 + layer * 0.155
+        w = 2.12 if layer < 7 else 1.7 - (layer - 7) * 0.5
+        n = int(w / 0.26)
+        for k in range(n):
+            y = -w / 2 + (k + 0.5) * (w / n)
+            t = float(rng.uniform(0.88, 1.08))
+            off = float(rng.uniform(-0.12, 0.12))
+            g.box((off, y, z), (6.55 + off * 0.2, w / n - 0.025, 0.14), "vh_timber", col=(t, t * 0.98, t * 0.95))
+    for x in (-2.4, 0.0, 2.4):
+        for s in (-1, 1):
+            g.box((x, s * 1.19, z0 + 1.05), (0.07, 0.06, 1.25), "vh_wood")        # stakes
+    for x in (-1.6, 1.6):
+        g.cylinder((x, -1.12, zt + 1.48), (x, 1.12, zt + 1.48), 0.015, "vh_iron", n=5)  # chains over the top
+
+
+def wagon_crates(g, z0, rng):
+    """Mixed goods: crates of a few sizes, a row of barrels on their ends with iron hoops, sacks in a heap."""
+    zf = z0 + 0.06
+    # crates at the ends, two high
+    for x0, sgn in ((-3.3, 1), (3.3, -1)):
+        x = x0 + sgn * 0.45
+        for y in (-0.6, 0.55):
+            t = float(rng.uniform(0.9, 1.06))
+            h = float(rng.uniform(0.62, 0.78))
+            g.box((x, y, zf + h / 2), (0.86, 1.0, h), "vh_crate", col=(t, t, t))
+            for zz in (zf + 0.08, zf + h - 0.08):
+                g.box((x, y, zz), (0.88, 1.02, 0.05), "vh_crate", col=(t * 0.8, t * 0.8, t * 0.8))     # battens
+            if y < 0:
+                h2 = float(rng.uniform(0.5, 0.6))
+                g.box((x + 0.05, y + 0.08, zf + h + h2 / 2), (0.7, 0.8, h2), "vh_crate", col=(t * 1.05, t, t * 0.95))
+    # barrels in the middle, two rows
+    for x in (-1.75, -1.1, -0.45):
+        for y in (-0.55, 0.55):
+            g.lathe([(0.27, zf), (0.31, zf + 0.22), (0.32, zf + 0.42), (0.31, zf + 0.62), (0.27, zf + 0.84)], "vh_barrel", axis="z", center=(x, y, 0), n=12, cap0=False)
+            for zz in (zf + 0.14, zf + 0.7):
+                g.lathe([(0.305, zz), (0.305, zz + 0.04)], "vh_iron", axis="z", center=(x, y, 0), n=12, cap0=False, cap1=False)
+    # sacks in a heap: soft boxes, a little turned
+    k = 0
+    for layer, (n, z) in enumerate(((6, zf + 0.15), (4, zf + 0.43), (2, zf + 0.7))):
+        for i in range(n):
+            x = 0.35 + (i % 2) * 0.75 + float(rng.uniform(-0.05, 0.05)) + layer * 0.18
+            y = -0.75 + (i // 2) * 0.62 + layer * 0.3
+            t = float(rng.uniform(0.92, 1.05))
+            g.box((x + 0.4, y, z), (0.7, 0.5, 0.3), "vh_sack", yaw=float(rng.uniform(-0.15, 0.15)), col=(t, t, t * 0.97))
+            k += 1
 
 
 # ------------------------------------------------------------------ the coach
@@ -680,6 +772,9 @@ def export_all(only=None):
                                                                           "place": "for wheel turn t about +Y (Blender): (R sin(a0 + t), +-1.0, wheel_radius + R cos(a0 + t)); the -Y rod is the same mesh turned 180 degrees about Z"}}),
                            ("veh_wagon_coal", open_wagon(True), {"axles_x": WAGON_AXLES, "wheel_radius": WAGON_WHEEL_R, "wheelset": "veh_wheelset_small"}),
                            ("veh_wagon_empty", open_wagon(False), {"axles_x": WAGON_AXLES, "wheel_radius": WAGON_WHEEL_R, "wheelset": "veh_wheelset_small"}),
+                           ("veh_wagon_tarp", open_wagon("tarp"), {"axles_x": WAGON_AXLES, "wheel_radius": WAGON_WHEEL_R, "wheelset": "veh_wheelset_small"}),
+                           ("veh_wagon_timber", open_wagon("timber"), {"axles_x": WAGON_AXLES, "wheel_radius": WAGON_WHEEL_R, "wheelset": "veh_wheelset_small"}),
+                           ("veh_wagon_crates", open_wagon("crates"), {"axles_x": WAGON_AXLES, "wheel_radius": WAGON_WHEEL_R, "wheelset": "veh_wheelset_small"}),
                            ("veh_coach", coach(), {"axles_x": COACH_AXLES, "wheel_radius": COACH_WHEEL_R, "wheelset": "veh_wheelset_coach"}),
                            ("veh_tender_engine", tender_engine(), {"axles_x": TENDER_ENGINE_AXLES + TENDER_AXLES,
                                                                    "wheelsets": [{"mesh": "veh_wheelset_engine", "x": x, "radius": ENGINE_WHEEL_R} for x in TENDER_ENGINE_AXLES]

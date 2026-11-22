@@ -171,6 +171,10 @@ steam.clear_min = 0.22
 steam.clear_from_cm = 45
 steam.clear_column = 0.35
 steam.max = 1400
+# hero-3: trains take the engine and coach liveries in turn (0: by a hash, which could give a line all one colour)
+train.livery_spread = 1
+# hero-3: an open wagon shows coal (half of them), a sheeted load, sawn timber or crates and barrels, for show (0: all coal)
+train.wagon_loads = 1
 # small life (WbLife.cpp): now and then a flock of gulls crosses the view, with real shadows
 life.birds = 1
 life.bird_every_s = 35

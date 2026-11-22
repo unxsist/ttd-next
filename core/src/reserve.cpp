@@ -219,7 +219,7 @@ int64_t signal_gate(State& s, Train& tr) {
     if (held < 0) {
       int64_t dist = at_head;
       for (size_t i = 0; i < tr.ahead.size(); ++i) {
-        const Seg& g = tr.ahead[i];
+        const Seg g = tr.ahead[i];  // a copy: a reservation below rewrites tr.ahead
         const bool reserved = int32_t(i) >= tr.res_at && int32_t(i) < tr.res_at + tr.res_n;
         SignalKind k;
         if (!reserved && sig_facing(s, g, k)) {

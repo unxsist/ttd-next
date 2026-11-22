@@ -54,7 +54,7 @@ TrainWait train_wait(const Sim& sim, uint32_t train) {
     w.kind = TrainWaitKind::Crashed;
     return w;
   }
-  if (!t->wait_kind || t->sig_wait <= 0) return w;
+  if (!t->wait_kind || t->sig_wait <= 0 || t->stopped) return w;  // a stopped train: its status says so
   w.kind = TrainWaitKind(t->wait_kind);
   w.train = t->wait_train;
   w.station = t->wait_station;
@@ -91,7 +91,8 @@ std::vector<Hint> hints(const Sim& sim) {
   // deadlocks: cycles in "waits for"
   std::map<uint32_t, uint32_t> waits;  // train -> the train it waits for
   for (const Train& t : s.trains)
-    if (!t.wreck && t.sig_wait >= kDeadlockWait && t.wait_train && s.find_train(t.wait_train)) waits[t.id] = t.wait_train;
+    if (!t.wreck && !t.stopped && t.sig_wait >= kDeadlockWait && t.wait_train && s.find_train(t.wait_train))
+      waits[t.id] = t.wait_train;
   std::vector<uint32_t> in_cycle;
   for (const auto& [start, first] : waits) {
     (void)first;
@@ -126,7 +127,7 @@ std::vector<Hint> hints(const Sim& sim) {
     }
   }
   for (const Train& t : s.trains) {
-    if (t.wreck) continue;
+    if (t.wreck || t.stopped) continue;
     const bool cyc = std::find(in_cycle.begin(), in_cycle.end(), t.id) != in_cycle.end();
     const TileXY at{t.wait_seg.x, t.wait_seg.y};
     if (!cyc && t.wait_kind == uint8_t(TrainWaitKind::NoSafePlace) && t.sig_wait > 0) {

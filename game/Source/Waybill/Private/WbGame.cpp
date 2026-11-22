@@ -744,10 +744,10 @@ wbg::Result UWbGame::PanelExec(const wbg::Cmd& Cmd)
 	++ToolsPtr->ExecCount;
 	if (R.ok && Cmd.kind == wbg::CmdKind::CloneTrain && R.train) { Depot = CoreSim->train(R.train).depot; }
 	if (!R.ok) { HudPtr->Toast(FString(UTF8_TO_TCHAR(R.text.c_str())), 2.5f); }
-	else if (R.price.vehicles != 0)
+	else if (!FWbTools::CostText(R).IsEmpty())
 	{
-		// The price rises from the depot as a build's does from the pointer; a sale's money comes back with a +.
-		const FString Text = R.price.vehicles < 0 ? TEXT("+") + FWbTools::Money(-R.price.vehicles) : FWbTools::Money(R.price.vehicles);
+		// 2a: the goods it cost rise from the depot as a build's do from the pointer (no money any more)
+		const FString Text = FWbTools::CostText(R);
 		const wbg::DepotView Dv = Depot ? CoreSim->depot_view(Depot) : wbg::DepotView();
 		if (Dv.id) { HudPtr->AddFloat(Text, Wb::ToUE(Dv.x + 0.5, Dv.y + 0.5, Dv.z) + FVector(0.0, 0.0, 750.0)); }
 		else { HudPtr->Toast(Text, 1.4f); }

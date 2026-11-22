@@ -304,7 +304,7 @@ private:
 	FWbCost PreviewCostV;
 	FName PulseV;
 	TMap<FString, FVector2D> Plan;     // the script's planned layout (chain plan)
-	bool PlanLayout(FString& OutWhy);
+	bool PlanLayout(FString& OutWhy, const FString& Prefix = FString());
 	uint64 EventSeq = 0;    // the core's chain events seen
 	TSet<uint32> HintsSeen; // crash and waiting hints already in the tray
 	bool bFilled = false;   // the first fill after a reset posts no news

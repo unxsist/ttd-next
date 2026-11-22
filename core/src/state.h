@@ -119,18 +119,21 @@ struct Train {
   }
   // ---- 2a chain (chain.cpp); saved in the CHN1 block when not all default ----
   std::vector<int32_t> load;      // per vehicle (front to back): goods it holds (the good is its kind's); may be empty
-  int32_t load_timer = 0;         // ticks to the next loading step while standing
+  std::vector<uint32_t> load_from;  // per vehicle: the station its load was (last) taken on at (0: empty)
+  int32_t load_timer = 0;         // unused (kept in the save layout)
   uint8_t load_state = 0;         // kLoad* bits while standing
+  uint64_t arrived = 0;           // tick + 1 it stopped at its station (first come, first loaded); 0 when not standing.
+                                  // Not part of chain_default: it only matters where goods wait, and goods wait only
+                                  // on maps with works, which always save the CHN block
   bool chain_default() const {
     for (int32_t v : load)
       if (v) return false;
     return !load_timer && !load_state;
   }
 };
-constexpr uint8_t kLoadUnloading = 1, kLoadLoading = 2, kLoadWaitFull = 4;
-constexpr uint8_t kLoadBusy = kLoadUnloading | kLoadLoading | kLoadWaitFull;  // it stays while any of these is set
-constexpr uint8_t kLoadStarted = 16;  // it has loaded in this stop: nothing more unloads (goods never go back where
-                                      // they were just taken on)
+constexpr uint8_t kLoadUnloading = 1, kLoadLoading = 2, kLoadWaitFull = 4, kLoadWaitTurn = 8;
+// it stays while any of these is set (waiting its turn: only while goods it could take wait here)
+constexpr uint8_t kLoadBusy = kLoadUnloading | kLoadLoading | kLoadWaitFull | kLoadWaitTurn;
 
 // ---- 1c signals: stored per piece (docs/rules/14-signals.md) ----
 struct SigData {
@@ -297,6 +300,7 @@ struct State {
   uint64_t stock_rev = 1, works_rev = 1, research_rev = 1;
   mutable uint64_t link_net = ~0ull, link_stations = ~0ull;
   mutable int64_t link_count = 0;
+  uint64_t deed_sig = 0;             // the live deeds' values at the last check (research_rev bumps on a change)
   std::vector<ChainEvent> events;    // the last 64 (not saved)
   uint64_t event_seq = 0;
 
@@ -528,6 +532,7 @@ void make_camps(State& s);                    // the map maker's pass (MapOption
 void chain_tick(State& s);                    // sources and works, research (after the trains)
 // Loading at a station (trains.cpp calls it every tick a train stands): returns true while the train must stay.
 bool station_work(State& s, Train& tr);
+bool turn_blocked(const State& s, const Train& tr, uint32_t station, Good g);
 void train_arrived(State& s, Train& tr);      // a train stops at a station: loading starts
 // by_map: the map maker places a source (its pile starts full); the player may place only works.
 Outcome plan_place_works(const State& s, WorksKind kind, TileXY tile, bool rotated, bool by_map, UndoEntry* e);

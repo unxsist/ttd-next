@@ -67,12 +67,13 @@ bool FWbChain::ScriptTile(const FString& Tok, FVector2D& Out) const
 	return false;
 }
 
-bool FWbChain::PlanLayout(FString& OutWhy)
+bool FWbChain::PlanLayout(FString& OutWhy, const FString& Prefix)
 {
+	// A second plan (`chain plan 2`: names 2a0, 2works, ...) takes a camp no station serves yet, clear of the first line.
 	// A small line beside a camp, found on the map as it is (every part asked of the core with test()): station A
 	// (one track, four long, W-E) within reach of the camp, track east to station B, a sawmill beside B, a depot beside
 	// the line, and a free row for a bridge of four tiles head to head. Deterministic: camps in id order, the first layout that fits.
-	Plan.Reset();
+	if (Prefix.IsEmpty()) { Plan.Reset(); }
 	const wbg::Core& C = Game->Core();
 	auto Ok = [&C](const wbg::Cmd& X) { return C.test(X).ok; };
 	auto Free = [&C](int32 X, int32 Y)
@@ -85,7 +86,7 @@ bool FWbChain::PlanLayout(FString& OutWhy)
 	const bool bChain = !bStandIn;
 	for (const FWbSite& Camp : SitesV)
 	{
-		if (Camp.Kind != EWbSiteKind::Camp) { continue; }
+		if (Camp.Kind != EWbSiteKind::Camp || (!Prefix.IsEmpty() && Camp.bServed)) { continue; }
 		const FIntRect Cf = Camp.Tiles;
 		for (int32 Side = 0; Side < 4; ++Side)
 		{
@@ -134,19 +135,19 @@ bool FWbChain::PlanLayout(FString& OutWhy)
 							}
 							if (Br.X >= 0) { break; }
 						}
-						Plan.Add(TEXT("camp"), FVector2D((Cf.Min.X + Cf.Max.X) * 0.5, (Cf.Min.Y + Cf.Max.Y) * 0.5));
-						Plan.Add(TEXT("a0"), FVector2D(Xa + 0.5, Y + 0.5));
-						Plan.Add(TEXT("a1"), FVector2D(Xa + 3.5, Y + 0.5));
-						Plan.Add(TEXT("line0"), FVector2D(Xa + 4.5, Y + 0.5));
-						Plan.Add(TEXT("line1"), FVector2D(Xb - 0.5, Y + 0.5));
-						Plan.Add(TEXT("b0"), FVector2D(Xb + 0.5, Y + 0.5));
-						Plan.Add(TEXT("b1"), FVector2D(Xb + 3.5, Y + 0.5));
+						Plan.Add(Prefix + TEXT("camp"), FVector2D((Cf.Min.X + Cf.Max.X) * 0.5, (Cf.Min.Y + Cf.Max.Y) * 0.5));
+						Plan.Add(Prefix + TEXT("a0"), FVector2D(Xa + 0.5, Y + 0.5));
+						Plan.Add(Prefix + TEXT("a1"), FVector2D(Xa + 3.5, Y + 0.5));
+						Plan.Add(Prefix + TEXT("line0"), FVector2D(Xa + 4.5, Y + 0.5));
+						Plan.Add(Prefix + TEXT("line1"), FVector2D(Xb - 0.5, Y + 0.5));
+						Plan.Add(Prefix + TEXT("b0"), FVector2D(Xb + 0.5, Y + 0.5));
+						Plan.Add(Prefix + TEXT("b1"), FVector2D(Xb + 3.5, Y + 0.5));
 						// the pointer for the sawmill: the tile the Works tool centres a 3 x 2 on (min + (1, 0))
-						Plan.Add(TEXT("works"), FVector2D(Xb + 1.5, Wy0 + 0.5));
+						Plan.Add(Prefix + TEXT("works"), FVector2D(Xb + 1.5, Wy0 + 0.5));
 						// the depot: inside its tile, nearer the line (its doors face the nearest track)
-						Plan.Add(TEXT("depot"), FVector2D(Dx + 0.5, Dy + (Ws == 0 ? 0.8 : 0.2)));
-						Plan.Add(TEXT("mid"), FVector2D((Xa + Xb + 4) * 0.5, Y + 0.5));
-						if (Br.X >= 0) { Plan.Add(TEXT("bridge0"), FVector2D(Br.X + 0.5, Br.Y + 0.5)); Plan.Add(TEXT("bridge1"), FVector2D(Br.X + 3.5, Br.Y + 0.5)); }
+						Plan.Add(Prefix + TEXT("depot"), FVector2D(Dx + 0.5, Dy + (Ws == 0 ? 0.8 : 0.2)));
+						Plan.Add(Prefix + TEXT("mid"), FVector2D((Xa + Xb + 4) * 0.5, Y + 0.5));
+						if (Br.X >= 0) { Plan.Add(Prefix + TEXT("bridge0"), FVector2D(Br.X + 0.5, Br.Y + 0.5)); Plan.Add(Prefix + TEXT("bridge1"), FVector2D(Br.X + 3.5, Br.Y + 0.5)); }
 						UE_LOG(LogWb, Display, TEXT("LogWb: chain plan: camp %u at %d,%d; stations %d..%d and %d..%d on row %d; sawmill at %d,%d; depot %d,%d; bridge %d,%d"),
 							Camp.Id, Cf.Min.X, Cf.Min.Y, Xa, Xa + 3, Xb, Xb + 3, Y, Xb, Wy0, Dx, Dy, Br.X, Br.Y);
 						return true;
@@ -184,7 +185,7 @@ bool FWbChain::ScriptRun(const TArray<FString>& A, FString& OutError)
 	if (C == TEXT("chain") && Arg == TEXT("plan"))
 	{
 		FString Why;
-		if (!PlanLayout(Why)) { OutError = Why; }
+		if (!PlanLayout(Why, A.Num() > 2 ? A[2] : FString())) { OutError = Why; }
 		return true;
 	}
 	if (C == TEXT("chain") && Arg == TEXT("cam") && A.Num() > 2 && Game->GetRig())
@@ -284,7 +285,7 @@ bool FWbChain::ScriptExpect(const TArray<FString>& A, bool& bOk, FString& Found)
 	if (W == TEXT("fullload")) { const FWbOrderFlags F = OrderFlags(uint32(I(2)), I(3)); bOk = F.bFullLoad == (I(4) != 0); Found = F.bFullLoad ? TEXT("1") : TEXT("0"); return true; }
 	if (W == TEXT("landings_min")) { const int32 N = Game->GetChainDraw() ? Game->GetChainDraw()->Landings : 0; bOk = N >= I(2); Found = FString::FromInt(N); return true; }
 	if (W == TEXT("node_events_min")) { const int32 N = Game->GetChainDraw() ? Game->GetChainDraw()->NodeEvents : 0; bOk = N >= I(2); Found = FString::FromInt(N); return true; }
-	if (W == TEXT("plan")) { bOk = Plan.Contains(TEXT("works")); Found = bOk ? TEXT("planned") : TEXT("no plan"); return true; }
+	if (W == TEXT("plan")) { bOk = Plan.Contains(S(2) + TEXT("works")); Found = bOk ? TEXT("planned") : TEXT("no plan"); return true; }
 	if (W == TEXT("standin")) { bOk = bStandIn == (S(2) != TEXT("off")); Found = bStandIn ? TEXT("stand-in") : TEXT("the core's chain"); return true; }
 	if (W == TEXT("pulse")) { bOk = PulseV == FName(*S(2)); Found = PulseV.ToString(); return true; }
 	return false;

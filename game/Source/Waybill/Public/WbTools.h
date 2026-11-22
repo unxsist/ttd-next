@@ -70,6 +70,8 @@ public:
 	int32 ExecCount = 0;
 
 	static FString Money(int64 Amount);
+	/** 2a: what a command costs in goods ("60 timber"; "+60 timber" given back; empty when free). There is no money. */
+	static FString CostText(const wbg::Result& R);
 
 private:
 	void UpdateHover();

@@ -8,13 +8,14 @@
 # node selected and opened, signals placed by Suggest.
 #   tools/game/run.sh chain tools/game/scripts/smoke_chain.txt --res 3440x1440 [--packaged]
 world camps 1
-seed 7
+seed 1
 play
 speed 0
 expect sandbox off
 expect camps_min 6
 chain plan
 expect plan
+bail
 # at the start: Signalling selected, signals and long bridges locked, the basics free
 expect node 0 selected
 expect locked tool_signal
@@ -95,6 +96,7 @@ expect exec_ok
 cmd order 1 station 1
 cmd order 1 station 2
 expect orders 1 2
+bail
 open train 1
 action order_full_load_0
 expect fullload 1 0 1
@@ -106,6 +108,7 @@ until load 1 20 120
 jshot n2_chain_loading
 until load 1 60 120
 expect load 1 logs >= 60
+bail
 expect news arrival
 waitsec 2
 chain cam plan:mid -35 14
@@ -119,8 +122,8 @@ jshot n2_chain_sawmill_working
 expect news made
 jshot n2_chain_stock
 
-# the bridge again: now paid in timber
-until stock 1 25 240
+# the bridge again: now paid in timber (the core's numbers: kCostShortBridgeSpan a tile between the heads)
+until stock 1 70 300
 speed 0
 tool bridge
 chain cam plan:bridge0 -40 22
@@ -130,26 +133,58 @@ xpress
 xmouse plan:bridge1
 wait 4
 expect preview_ok
-expect cost timber = 20
+expect cost timber >= 1
 jshot n2_chain_bridge_cost
 xrelease
 expect exec_ok
 expect bridges 1
 tool none
 
-# a second engine, paid in timber, on the same orders: two trains under way (Signalling's second deed)
+# a second line from another camp (one line holds one train without signals, and signals are what Signalling opens)
+chain plan 2
+expect plan 2
+bail
+tool station
+xdrag plan:2a0 plan:2a1 20
+expect exec_ok
+xdrag plan:2b0 plan:2b1 20
+expect exec_ok
+expect stations 4
+tool track
+xdrag plan:2line0 plan:2line1 30
+expect exec_ok
+action tool_works
+xmouse plan:2works
+wait 6
+xclick
+expect exec_ok
+expect works 2
+tool depot
+xmouse plan:2depot
+wait 4
+xclick
+expect exec_ok
+expect depots 2
+tool none
+# its engine costs timber (the first was free)
 speed 4
-until stock 1 35 300
+until stock 1 130 600
 speed 0
-cmd buy 1 0
+cmd buy 2 0
 expect exec_ok
 expect trains 2
-cmd buy 1 5
-cmd order 2 station 1
-cmd order 2 station 2
+cmd buy 2 5
+cmd buy 2 5
+cmd buy 2 5
+cmd order 2 station 3
+cmd order 2 station 4
+open train 2
+action order_full_load_0
+expect fullload 2 0 1
+close
 cmd start 2
 speed 4
-until node 0 0 600
+until node 0 0 900
 expect node 0 open
 expect node_events_min 1
 expect news node

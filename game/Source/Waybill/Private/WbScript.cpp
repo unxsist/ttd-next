@@ -393,6 +393,7 @@ bool FWbScript::Run(const FString& Raw)
 	else if (C == TEXT("fps") && Arg == TEXT("free")) { if (GEngine) { GEngine->bSmoothFrameRate = false; GEngine->Exec(Game->GetWorld(), TEXT("t.MaxFPS 0")); GEngine->Exec(Game->GetWorld(), TEXT("r.VSync 0")); } }
 	else if (C == TEXT("log")) { UE_LOG(LogWb, Display, TEXT("LogWb: script: %s"), *Raw.TrimStartAndEnd().Mid(4)); }
 	else if (C == TEXT("quit")) { Finish(); return false; }
+	else if (C == TEXT("bail")) { if (Failed > 0) { Log.Add(FString::Printf(TEXT("bail at line %d: %d failed so far"), LineNo, Failed)); Finish(); return false; } }     // 2a: stop early once something failed
 	else if (FString ChainErr; Game->Chain().ScriptRun(A, ChainErr)) { if (!ChainErr.IsEmpty()) { Check(false, Raw.TrimStartAndEnd(), ChainErr); } Wait = FMath::Max(Wait, 2); }     // 2a
 	else { UE_LOG(LogWb, Warning, TEXT("LogWb: script: unknown command '%s'"), *Raw); }
 	return true;

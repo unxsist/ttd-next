@@ -85,6 +85,7 @@ void wreck(State& s, Train& t) {
   t.stand = 0;
   t.at_station = 0;
   t.load_state = 0;  // 2a
+  t.arrived = 0;
   keep_reserved_ahead(t);
   t.res_at = t.res_n = 0;
   t.ahead.clear();

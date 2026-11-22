@@ -17,12 +17,7 @@ using namespace detail;
 // ---- tables ----
 
 namespace {
-constexpr int32_t kCampTicks = 40;     // a camp cuts a log every 40 ticks (45 a minute)
-constexpr int32_t kCampPile = 80;      // and keeps at most 80 in its pile (a map starts with them full)
-constexpr int32_t kSawTicks = 20;      // a sawmill saws a log into timber every 20 ticks (90 a minute, when fed)
-constexpr int32_t kSawPile = 60;       // the timber shown in its yard
-constexpr uint64_t kWorkingTicks = 90; // "working" for 3 seconds after a unit is made
-constexpr int32_t kWagonCap = 20;
+constexpr uint64_t kWorkingTicks = 150;  // "working" for 5 seconds after a unit is made (longer than a camp's beat)
 constexpr size_t kEventsKept = 64;
 
 const GoodInfo kGoods[kGoodCount] = {
@@ -32,9 +27,9 @@ const GoodInfo kGoods[kGoodCount] = {
 
 const std::vector<WorksKindInfo>& kinds() {
   static const std::vector<WorksKindInfo> k = {
-      {WorksKind::Camp, "camp", "Woodcutters' camp", true, 2, 2, {}, {{Good::Logs, 1}}, kCampTicks, kCampPile},
-      {WorksKind::Sawmill, "sawmill", "Sawmill", false, 3, 2, {{Good::Logs, 1}}, {{Good::Timber, 1}}, kSawTicks,
-       kSawPile},
+      {WorksKind::Camp, "camp", "Woodcutters' camp", true, 2, 2, {}, {{Good::Logs, 1}}, kCampTicksPerLog, kCampPile},
+      {WorksKind::Sawmill, "sawmill", "Sawmill", false, 3, 2, {{Good::Logs, 1}}, {{Good::Timber, 1}},
+       kSawTicksPerTimber, kSawPile},
   };
   return k;
 }
@@ -57,12 +52,13 @@ struct NodeDef {
 const std::vector<NodeDef>& node_defs() {
   static const std::vector<NodeDef> n = {
       {kNodeSignalling, "node_signalling", "Signalling", false, 0, 0, {}, {Unlock::Signals},
-       {{DeedKind::Made, Good::Timber, 40}, {DeedKind::TrainsRunning, Good::Timber, 2}}},
+       {{DeedKind::Made, Good::Timber, kDeedSignallingTimber},
+        {DeedKind::TrainsRunning, Good::Timber, kDeedSignallingTrains}}},
       {kNodeStrongerEngine, "node_stronger_engine", "A stronger engine", false, 0, 1, {}, {Unlock::TenderEngine},
-       {{DeedKind::Made, Good::Timber, 120}, {DeedKind::TownsLinked, Good::Timber, 2}}},
+       {{DeedKind::Made, Good::Timber, kDeedEngineTimber}, {DeedKind::TownsLinked, Good::Timber, kDeedEngineTowns}}},
       {kNodeBridgesTunnels, "node_bridges_tunnels", "Bridges and tunnels", false, 0, 2, {},
        {Unlock::LongBridges, Unlock::Tunnels},
-       {{DeedKind::Made, Good::Timber, 200}, {DeedKind::Stations, Good::Timber, 3}}},
+       {{DeedKind::Made, Good::Timber, kDeedBridgesTimber}, {DeedKind::Stations, Good::Timber, kDeedBridgesStations}}},
       {kNodeBrickStone, "node_brick_stone", "Brick and stone", true, 1, 1,
        {kNodeSignalling, kNodeStrongerEngine, kNodeBridgesTunnels}, {}, {}},
       {kNodeNextAge, "node_next_age", "The next age", true, 2, 1, {kNodeBrickStone}, {}, {}},
@@ -456,6 +452,15 @@ WorksView make_view(const State& s, const WorksData& w) {
   v.made = w.made;
   v.stations = reaching(s, w);
   if (k.source && !v.stations.empty()) v.sends_to = v.stations.front();
+  if (v.stations.empty()) v.stall = Stall::NoStation;
+  else if (k.source && !w.out.empty() && w.out[0] >= k.pile_cap && !k.makes.empty() &&
+           waiting_get(s, v.sends_to, k.makes[0].good) >= kStationWaitCap)
+    v.stall = Stall::PileFull;  // its station is full too: no train takes the goods away
+  else if (!k.source && !v.working) {
+    bool any = false;
+    for (int32_t x : w.in) any = any || x > 0;
+    if (!any) v.stall = Stall::NoInput;
+  }
   return v;
 }
 }  // namespace
@@ -500,6 +505,7 @@ StationGoods station_goods(const Sim& sim, uint32_t station) {
   }
   std::sort(r.takes.begin(), r.takes.end());
   std::sort(r.gives.begin(), r.gives.end());
+  if (r.reaches.empty()) r.stall = Stall::ReachesNothing;
   return r;
 }
 
@@ -536,8 +542,8 @@ std::vector<uint32_t> works_in_reach(const Sim& sim, TileXY a, TileXY b) {
 
 bool vehicle_carries(VehicleKind k, Good& good, int32_t& capacity) {
   switch (k) {
-    case VehicleKind::LogWagon: good = Good::Logs, capacity = kWagonCap; return true;
-    case VehicleKind::OpenWagon: good = Good::Timber, capacity = kWagonCap; return true;
+    case VehicleKind::LogWagon: good = Good::Logs, capacity = kWagonCapacity; return true;
+    case VehicleKind::OpenWagon: good = Good::Timber, capacity = kWagonCapacity; return true;
     default: return false;
   }
 }
@@ -551,13 +557,44 @@ TrainCargo train_cargo(const Sim& sim, uint32_t train) {
     v.kind = VehicleKind(tr->vehicles[i]);
     v.carries = vehicle_carries(v.kind, v.good, v.capacity);
     v.amount = i < tr->load.size() ? tr->load[i] : 0;
+    v.from = v.amount && i < tr->load_from.size() ? tr->load_from[i] : 0;
     r.vehicles.push_back(v);
   }
-  if (tr->stand <= 0) return r;  // the flags say what it does standing at a station
+  if (tr->stand <= 0 || !tr->at_station) return r;  // the flags say what it does standing at a station
   r.unloading = (tr->load_state & kLoadUnloading) != 0;
   r.loading = (tr->load_state & kLoadLoading) != 0;
   r.waiting_full_load = (tr->load_state & kLoadWaitFull) != 0;
+  r.waiting_turn = (tr->load_state & kLoadWaitTurn) != 0;
+  if (r.waiting_turn) {
+    r.stall = Stall::WaitsTurn;
+  } else if (!r.unloading && !r.loading) {
+    // goods wait here but none fits; or it waits for a full load of goods that never come here
+    const State& s = st(sim);
+    const StationGoods g = station_goods(sim, tr->at_station);
+    bool fits_waiting = false, fits_coming = false, carries = false;
+    for (const VehicleLoad& v : r.vehicles) {
+      if (!v.carries) continue;
+      carries = true;
+      fits_waiting = fits_waiting || waiting_get(s, tr->at_station, v.good) > 0;
+      fits_coming = fits_coming || std::find(g.gives.begin(), g.gives.end(), v.good) != g.gives.end();
+    }
+    if ((!g.waiting.empty() && !fits_waiting) || (r.waiting_full_load && (!carries || !fits_coming)))
+      r.stall = Stall::NothingFits;
+  }
   return r;
+}
+
+const char* stall_key(Stall x) {
+  switch (x) {
+    case Stall::None: return "";
+    case Stall::NoStation: return "stall_no_station";
+    case Stall::PileFull: return "stall_pile_full";
+    case Stall::NoInput: return "stall_no_input";
+    case Stall::ReachesNothing: return "stall_reaches_nothing";
+    case Stall::NothingFits: return "stall_nothing_fits";
+    case Stall::WaitsTurn: return "stall_waits_turn";
+  }
+  return "";
 }
 
 const char* unlock_key(Unlock u) {
@@ -681,9 +718,13 @@ void init_research(State& s) {
 
 void vehicle_loads_resize(Train& tr) {
   if (tr.load.size() > tr.vehicles.size()) tr.load.resize(tr.vehicles.size());
+  if (tr.load_from.size() > tr.load.size()) tr.load_from.resize(tr.load.size());
   bool any = false;
   for (int32_t v : tr.load) any = any || v != 0;
-  if (!any) tr.load.clear();
+  if (!any) {
+    tr.load.clear();
+    tr.load_from.clear();
+  }
 }
 
 void chain_tick(State& s) {
@@ -707,8 +748,30 @@ void chain_tick(State& s) {
 // ---- loading at a station (docs/rules/16-goods-and-stock.md, "Trains at stations") ----
 
 void train_arrived(State& s, Train& tr) {
-  (void)s;
   tr.load_state = 0;
+  tr.arrived = s.tick + 1;  // first come, first loaded
+}
+
+namespace {
+bool wants(const Train& u, Good g) {
+  for (size_t i = 0; i < u.vehicles.size(); ++i) {
+    Good ug;
+    int32_t cap;
+    if (vehicle_carries(VehicleKind(u.vehicles[i]), ug, cap) && ug == g && (i < u.load.size() ? u.load[i] : 0) < cap)
+      return true;
+  }
+  return false;
+}
+}  // namespace
+
+// Is another train standing at this station, there before `tr`, that still has room for g? Then it loads first.
+bool turn_blocked(const State& s, const Train& tr, uint32_t station, Good g) {
+  for (const Train& u : s.trains) {
+    if (u.id == tr.id || u.at_station != station || u.stand <= 0 || u.wreck) continue;
+    const bool before = u.arrived < tr.arrived || (u.arrived == tr.arrived && u.id < tr.id);
+    if (before && wants(u, g)) return true;
+  }
+  return false;
 }
 
 bool station_work(State& s, Train& tr) {
@@ -721,11 +784,11 @@ bool station_work(State& s, Train& tr) {
     const Order& o = tr.orders[size_t(tr.cur) < tr.orders.size() ? size_t(tr.cur) : 0];
     full = o.kind == OrderKind::Station && o.target == station && o.full_load;
   }
+  if (tr.load_from.size() < tr.load.size()) tr.load_from.resize(tr.load.size(), 0);
   uint8_t state = 0;
-  const bool started = (tr.load_state & kLoadStarted) != 0;
-  // unload: goods a works reached by this station takes (not once it has loaded in this stop)
-  for (size_t i = 0; i < tr.vehicles.size() && i < tr.load.size() && !started; ++i) {
-    if (tr.load[i] <= 0) continue;
+  // unload: goods a works reached by this station takes, never at the station they were loaded at
+  for (size_t i = 0; i < tr.vehicles.size() && i < tr.load.size(); ++i) {
+    if (tr.load[i] <= 0 || tr.load_from[i] == station) continue;
     Good g;
     int32_t cap;
     if (!vehicle_carries(VehicleKind(tr.vehicles[i]), g, cap)) continue;
@@ -738,6 +801,7 @@ bool station_work(State& s, Train& tr) {
       if (k.takes[j].good == g) {
         const int32_t n = std::min(tr.load[i], kLoadPerStep);
         tr.load[i] -= n;
+        if (!tr.load[i]) tr.load_from[i] = 0;
         it->in[j] += n;
         state |= kLoadUnloading;
         note_arrival(s, station, g, tr.id);
@@ -745,8 +809,9 @@ bool station_work(State& s, Train& tr) {
         break;
       }
   }
+  bool waits_turn = false;
   if (!state) {
-    // load what waits
+    // load what waits, first come first loaded
     for (size_t i = 0; i < tr.vehicles.size(); ++i) {
       Good g;
       int32_t cap;
@@ -755,8 +820,16 @@ bool station_work(State& s, Train& tr) {
       const int32_t cur = i < tr.load.size() ? tr.load[i] : 0;
       const int32_t n = std::min({have, cap - cur, kLoadPerStep});
       if (n <= 0) continue;
-      if (tr.load.size() < tr.vehicles.size()) tr.load.resize(tr.vehicles.size(), 0);
+      if (turn_blocked(s, tr, station, g)) {
+        waits_turn = true;
+        continue;
+      }
+      if (tr.load.size() < tr.vehicles.size()) {
+        tr.load.resize(tr.vehicles.size(), 0);
+        tr.load_from.resize(tr.vehicles.size(), 0);
+      }
       tr.load[i] += n;
+      tr.load_from[i] = station;  // the station it was (last) loaded at: it never unloads there
       waiting_of(s, station)[size_t(g)] -= n;
       state |= kLoadLoading;
       if (good_info(g).raw) credit(s, g, n);  // a raw good counts in the stock when a train takes it
@@ -772,8 +845,8 @@ bool station_work(State& s, Train& tr) {
         state |= kLoadWaitFull;
     }
   }
-  if (state & kLoadLoading) state |= kLoadStarted;
-  tr.load_state = uint8_t(state | (started ? kLoadStarted : 0));
+  if (waits_turn) state |= kLoadWaitTurn;  // goods it could take wait here, but a train that came first takes them
+  tr.load_state = state;
   vehicle_loads_resize(tr);
   return (state & kLoadBusy) != 0;
 }
@@ -814,7 +887,7 @@ void chain_price(const State& s, const Command& cmd, Outcome& o, UndoEntry* e) {
     for (const Bridge& b : o.bridges_added) {
       const int len = std::abs(b.b.x - b.a.x) + std::abs(b.b.y - b.a.y) + 1;  // head to head
       if (len > kShortBridge && !lock) lock = unlock_node(s, Unlock::LongBridges);
-      add_cost(cost, Good::Timber, int64_t(len - 2) * kCostBridgeSpan);
+      add_cost(cost, Good::Timber, int64_t(len - 2) * (len > kShortBridge ? kCostLongBridgeSpan : kCostBridgeSpan));
     }
   } else if (std::holds_alternative<BuildTunnel>(cmd)) {
     lock = unlock_node(s, Unlock::Tunnels);
@@ -1125,7 +1198,7 @@ void save_chain(const State& s, std::vector<uint8_t>& b) {
   w8(b, 'C');
   w8(b, 'H');
   w8(b, 'N');
-  w8(b, '1');
+  w8(b, '2');  // 2: each wagon's station of origin and the trains' arrival ticks (CHN1 is still read)
   w8(b, (s.sandbox ? 1u : 0u) | (s.opts.camps ? 2u : 0u));  // bit 1: the map was made with camps
   w32(b, uint32_t(kGoodCount));
   for (int64_t v : s.stock) w64(b, uint64_t(v));
@@ -1161,22 +1234,25 @@ void save_chain(const State& s, std::vector<uint8_t>& b) {
   }
   w32(b, s.selected);
   // trains: loads, loading state and full-load flags, for those that have any
-  uint32_t n = 0;
-  for (const Train& tr : s.trains) {
-    bool any = !tr.chain_default();
+  auto listed = [](const Train& tr) {
+    bool any = !tr.chain_default() || tr.arrived != 0;
     for (const Order& o : tr.orders) any = any || o.full_load;
-    n += any ? 1u : 0u;
-  }
+    return any;
+  };
+  uint32_t n = 0;
+  for (const Train& tr : s.trains) n += listed(tr) ? 1u : 0u;
   w32(b, n);
   for (const Train& tr : s.trains) {
-    bool any = !tr.chain_default();
-    for (const Order& o : tr.orders) any = any || o.full_load;
-    if (!any) continue;
+    if (!listed(tr)) continue;
     w32(b, tr.id);
     w8(b, uint32_t(tr.load.size()));
-    for (int32_t v : tr.load) w32(b, uint32_t(v));
+    for (size_t k = 0; k < tr.load.size(); ++k) {
+      w32(b, uint32_t(tr.load[k]));
+      w32(b, k < tr.load_from.size() ? tr.load_from[k] : 0u);
+    }
     w32(b, uint32_t(tr.load_timer));
     w8(b, tr.load_state);
+    w64(b, tr.arrived);
     w8(b, uint32_t(tr.orders.size()));
     uint64_t bits = 0;
     for (size_t i = 0; i < tr.orders.size(); ++i)
@@ -1187,7 +1263,9 @@ void save_chain(const State& s, std::vector<uint8_t>& b) {
 
 bool load_chain(State& s, const uint8_t* p, size_t n, size_t& at) {
   Rd r{p, n, at};
-  if (r.u8() != 'C' || r.u8() != 'H' || r.u8() != 'N' || r.u8() != '1') return false;
+  if (r.u8() != 'C' || r.u8() != 'H' || r.u8() != 'N') return false;
+  const uint32_t ver = r.u8();
+  if (ver != '1' && ver != '2') return false;
   const uint32_t flags = r.u8();
   s.sandbox = (flags & 1) != 0;
   s.opts.camps = (flags & 2) != 0;
@@ -1251,9 +1329,14 @@ bool load_chain(State& s, const uint8_t* p, size_t n, size_t& at) {
     if (!tr) return false;
     const uint32_t nl = r.u8();
     tr->load.clear();
-    for (uint32_t k = 0; k < nl; ++k) tr->load.push_back(int32_t(r.u32()));
+    tr->load_from.clear();
+    for (uint32_t k = 0; k < nl; ++k) {
+      tr->load.push_back(int32_t(r.u32()));
+      tr->load_from.push_back(ver == '2' ? r.u32() : 0u);
+    }
     tr->load_timer = int32_t(r.u32());
     tr->load_state = uint8_t(r.u8());
+    if (ver == '2') tr->arrived = r.u64();
     const uint32_t no = r.u8();
     const uint64_t bits = r.u64();
     if (no != tr->orders.size()) return false;

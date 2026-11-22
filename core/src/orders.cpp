@@ -197,6 +197,7 @@ Outcome plan_send_to_depot(const State& s, const SendToDepot& c, UndoEntry* e) {
     n.stand = 0;
     n.at_station = 0;
     n.load_state = 0;  // 2a
+    n.arrived = 0;
   }
   put(e, n);
   return done(n.id);
@@ -253,6 +254,7 @@ Outcome plan_skip_order(const State& s, const SkipOrder& c, UndoEntry* e) {
     n.stand = 0;
     n.at_station = 0;
     n.load_state = 0;  // 2a
+    n.arrived = 0;
   }
   check_route(s, n, standing);
   put(e, n);

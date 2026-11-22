@@ -1,7 +1,10 @@
 # look-c showcase (night of 2026-11-22): two stations with a train on its orders, the bridge over the lake with a train
 # shuttling across, Top preset; six hero stills and a 20-second clip at 60 fps over the bridge (film: a JPG a frame,
-# encoded on the build PC with ffmpeg). Run it packaged:
+# encoded on the build PC with ffmpeg); then the same seed with towns and rivers: the town and the river. Run it packaged:
 #   tools/game/run.sh lookc-show tools/game/scripts/lookc_showcase.txt --res 3440x1440 --packaged
+# the map of steps 1a and 1b (no towns or rivers): the sites below are on it
+world towns 0
+world rivers 0
 seed 1
 play
 preset 3
@@ -69,4 +72,23 @@ jshot hero_whole_map
 cam 101 21 -40 15
 waitsec 3
 film clip_bridge 20 60 101 21 -40 15 110 18 -52 12
+# the world on seed 1 (towns and rivers): the town Feldark close and at the normal zoom, the river, a rapid
+world towns 1
+world rivers 1
+seed 1
+play
+speed 1
+xmouse 4 720
+world cam town -35 12
+waitsec 8
+jshot hero_town
+world cam village -40 40
+waitsec 4
+jshot hero_town_40
+world cam river/30 -40 12
+waitsec 4
+jshot hero_river
+world cam rapid -50 14
+waitsec 4
+jshot hero_rapid
 quit

@@ -1,6 +1,9 @@
 # look-c (the whole picture): the seed-1 sites of the look pass, two trains with steam, Top preset; stills at the
 # cameras of the look-2 frames (close = the target's camera, bridge, shore, mid, whole map). Variants: put
 # "console wb.Set <key> <value>" lines before a still (tools/game/scripts/lookc_*.txt).
+# the map of steps 1a and 1b (no towns or rivers): the sites below are on it
+world towns 0
+world rivers 0
 seed 1
 play
 preset 3

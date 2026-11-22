@@ -40,7 +40,9 @@ The amounts are in the table at the top of `chain.h`. They are set for an hour's
 log train starts, A stronger engine about 25, Bridges and tunnels about 45, when the player joins a second camp once a
 second engine can be paid and a third after Signalling. With one camp alone (20 logs a minute) they take about 13, 55
 and 115 minutes. Signalling's second deed (two trains under way) is why the second camp comes before Signalling in the
-model, not after it: signals are locked until then, so the second train needs a line of its own.
+model, not after it: signals are locked until then, so the second train needs a line of its own. A second train put
+on the first train's line is held in its depot (1c's depot rule); its hint then names the Signalling node
+(`Hint::locked_by`) and asks for a line of its own. A train held in its depot does not count as under way.
 
 ## Locks
 

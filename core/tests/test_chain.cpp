@@ -825,3 +825,33 @@ TEST(chain_turned_sawmill_and_locked_clone) {
   CHECK(sim.exec(SellVehicle{o.train, false}).ok);
   CHECK_EQ(stock(sim, Good::Timber), 500 - kCostTenderEngine);
 }
+
+TEST(chain_depot_hint_while_signals_are_locked) {
+  // a second train on the first train's line is held in the depot (1c's rule); while signals are locked the hint
+  // names the Signalling node and asks for a line of its own instead of pointing at the locked signal tool
+  Chain c;
+  Sim& sim = c.sim;
+  set_stock(sim, Good::Timber, 1000);
+  const uint32_t t1 = c.log_train(3, true);
+  CHECK(run_until(sim, 600, [&] { return !sim.train(t1).depot; }));
+  const uint32_t t2 = c.log_train(3, true);
+  CHECK(run_until(sim, 2000, [&] {
+    for (const Hint& h : hints(sim))
+      if (h.kind == HintKind::DepotBlocked) return true;
+    return false;
+  }));
+  CHECK(sim.train(t2).depot != 0);
+  for (const Hint& h : hints(sim))
+    if (h.kind == HintKind::DepotBlocked) {
+      CHECK(h.locked_by == kNodeSignalling);
+      CHECK(hint_text(sim, h).find("line of its own") != std::string::npos);
+    }
+  // a train held in its depot is not under way
+  CHECK_EQ(node(sim, kNodeSignalling).deeds[1].progress, 1);
+  CHECK(sim.exec(SetSandbox{true}).ok);
+  for (const Hint& h : hints(sim))
+    if (h.kind == HintKind::DepotBlocked) {
+      CHECK(h.locked_by == 0);
+      CHECK(hint_text(sim, h).find("Signals let it go") != std::string::npos);
+    }
+}

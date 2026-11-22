@@ -26,39 +26,42 @@ T = C.TILE
 UP = np.array([0.0, 0.0, 1.0])
 FRONT = 5.5            # the front wall of a house (x), 2.5 m back from the tile's +X edge
 
+# Walls a notch darker and warmer, roofs less saturated, the slate less blue and a little lighter, whites (trim,
+# palings, washing) off-white, so a town sits in the land instead of on it. Richness from the materials' textures,
+# never stains.
 C.PALETTE.update({
     # walls
-    "tw_brick": ((0.51, 0.30, 0.23), 0.9, 0.0),
+    "tw_brick": ((0.47, 0.30, 0.24), 0.9, 0.0),
     "tw_brick_dark": ((0.40, 0.22, 0.17), 0.9, 0.0),
-    "tw_render": ((0.83, 0.77, 0.65), 0.92, 0.0),
-    "tw_stone": ((0.70, 0.66, 0.58), 0.92, 0.0),
-    "tw_ashlar": ((0.79, 0.74, 0.63), 0.88, 0.0),
-    "tw_dressing": ((0.86, 0.82, 0.72), 0.88, 0.0),
+    "tw_render": ((0.75, 0.69, 0.58), 0.92, 0.0),
+    "tw_stone": ((0.64, 0.60, 0.52), 0.92, 0.0),
+    "tw_ashlar": ((0.72, 0.67, 0.57), 0.88, 0.0),
+    "tw_dressing": ((0.77, 0.73, 0.64), 0.88, 0.0),
     "tw_timber": ((0.27, 0.20, 0.15), 0.85, 0.0),
     "tw_board": ((0.36, 0.27, 0.20), 0.88, 0.0),
     # roofs
-    "tw_rooftile": ((0.56, 0.31, 0.23), 0.85, 0.0),
-    "tw_slate": ((0.34, 0.36, 0.41), 0.8, 0.0),
-    "tw_thatch": ((0.60, 0.51, 0.36), 0.95, 0.0),
-    "tw_thatch_ridge": ((0.53, 0.45, 0.31), 0.95, 0.0),
-    "tw_ridge": ((0.48, 0.27, 0.21), 0.85, 0.0),
-    "tw_ridge_slate": ((0.30, 0.31, 0.34), 0.8, 0.0),
+    "tw_rooftile": ((0.50, 0.33, 0.27), 0.85, 0.0),
+    "tw_slate": ((0.39, 0.40, 0.42), 0.8, 0.0),
+    "tw_thatch": ((0.55, 0.47, 0.34), 0.95, 0.0),
+    "tw_thatch_ridge": ((0.48, 0.41, 0.29), 0.95, 0.0),
+    "tw_ridge": ((0.44, 0.29, 0.23), 0.85, 0.0),
+    "tw_ridge_slate": ((0.32, 0.33, 0.35), 0.8, 0.0),
     "tw_lead": ((0.45, 0.47, 0.49), 0.6, 0.1),
-    "tw_pot": ((0.60, 0.36, 0.26), 0.85, 0.0),
+    "tw_pot": ((0.52, 0.35, 0.27), 0.85, 0.0),
     # paint and glass
-    "tw_trim": ((0.91, 0.89, 0.83), 0.6, 0.0),
+    "tw_trim": ((0.80, 0.78, 0.71), 0.6, 0.0),
     "tw_glass": ((0.13, 0.16, 0.19), 0.15, 0.0),
     "tw_glass_lit": ((0.30, 0.33, 0.35), 0.2, 0.0),
     "tw_door": ((0.19, 0.33, 0.25), 0.55, 0.0),
     "tw_shutter": ((0.29, 0.42, 0.33), 0.6, 0.0),
     "tw_awning": ((0.27, 0.44, 0.31), 0.85, 0.0),
-    "tw_awning_w": ((0.90, 0.86, 0.75), 0.85, 0.0),
+    "tw_awning_w": ((0.80, 0.77, 0.68), 0.85, 0.0),
     "tw_iron": ((0.16, 0.17, 0.17), 0.6, 0.3),
     "tw_gold": ((0.76, 0.60, 0.30), 0.4, 0.8),
-    "tw_clock": ((0.94, 0.92, 0.86), 0.5, 0.0),
+    "tw_clock": ((0.86, 0.84, 0.78), 0.5, 0.0),
     # grounds and gardens
-    "tw_path": ((0.70, 0.64, 0.53), 0.95, 0.0),
-    "tw_flags": ((0.70, 0.66, 0.58), 0.92, 0.0),
+    "tw_path": ((0.60, 0.55, 0.46), 0.95, 0.0),
+    "tw_flags": ((0.62, 0.59, 0.52), 0.92, 0.0),
     "tw_setts": ((0.58, 0.56, 0.53), 0.9, 0.0),
     "tw_soil": ((0.33, 0.25, 0.18), 0.97, 0.0),
     "tw_veg": ((0.36, 0.52, 0.22), 0.85, 0.0),
@@ -67,20 +70,20 @@ C.PALETTE.update({
     "tw_leaf": ((0.34, 0.47, 0.20), 0.85, 0.0),
     "tw_yew": ((0.13, 0.22, 0.12), 0.9, 0.0),
     "tw_bark": ((0.36, 0.30, 0.25), 0.9, 0.0),
-    "tw_blossom": ((0.95, 0.92, 0.90), 0.8, 0.0),
+    "tw_blossom": ((0.90, 0.86, 0.86), 0.8, 0.0),
     "tw_apple": ((0.74, 0.22, 0.15), 0.6, 0.0),
-    "tw_fence": ((0.88, 0.86, 0.80), 0.7, 0.0),
+    "tw_fence": ((0.76, 0.74, 0.68), 0.7, 0.0),
     "tw_wood": ((0.52, 0.40, 0.28), 0.85, 0.0),
-    "tw_cloth": ((0.94, 0.93, 0.89), 0.9, 0.0),
+    "tw_cloth": ((0.86, 0.85, 0.80), 0.9, 0.0),
     "tw_cloth_b": ((0.52, 0.62, 0.76), 0.9, 0.0),
     "tw_cloth_r": ((0.72, 0.30, 0.26), 0.9, 0.0),
     "tw_flower_r": ((0.82, 0.24, 0.24), 0.8, 0.0),
     "tw_flower_y": ((0.92, 0.76, 0.30), 0.8, 0.0),
     "tw_flower_p": ((0.74, 0.52, 0.76), 0.8, 0.0),
-    "tw_flower_w": ((0.95, 0.94, 0.90), 0.8, 0.0),
+    "tw_flower_w": ((0.90, 0.89, 0.85), 0.8, 0.0),
     "tw_water": ((0.20, 0.28, 0.30), 0.08, 0.0),
     "tw_hay": ((0.82, 0.70, 0.42), 0.95, 0.0),
-    "tw_grave": ((0.72, 0.71, 0.68), 0.9, 0.0),
+    "tw_grave": ((0.64, 0.63, 0.60), 0.9, 0.0),
     # roads and scenery
     "rd_gravel": ((0.55, 0.51, 0.44), 0.95, 0.0),
     "rd_plank": ((0.50, 0.40, 0.30), 0.85, 0.0),
@@ -2206,6 +2209,243 @@ def sc_rock(which):
             "d": lambda: rock_cluster(204, [1.6, 1.3], 12, 16, 6.2, True)}[which]()
 
 
+# ------------------------------------------------------------------ the town's fabric (day 2026-11-22, town-look)
+# The free flat tiles inside a town (behind and between houses, gaps on a street) are no longer bare meadow: the game
+# lays one of these on them by the tile's hash (WbWorld.cpp, PlotKind). Drawn only, no rule. Each covers its 16 x 16 m
+# tile, pivot at the tile's centre on the ground; +X faces the road or the house it backs onto. They carry no building
+# taller than a shed (a house's tile stays the tallest thing), keep 0.4 m in from the tile's edges, and draw on the
+# land's own grass (no lawn slab: the meadow shows between beds and paths).
+
+# glass is drawn opaque in the game (docs: glass is opaque in Unreal): a greenhouse's panes as a pale grey-green sheen
+C.PALETTE["tw_glasshouse"] = ((0.58, 0.63, 0.60), 0.25, 0.0)
+
+
+def cold_frame(g, x, y, yaw=0.0):
+    c, s = math.cos(yaw), math.sin(yaw)
+    g.box((x, y, 0.2), (1.2, 0.8, 0.4), "tw_board", yaw=yaw)
+    g.box((x, y, 0.43), (1.1, 0.7, 0.05), "tw_glasshouse", yaw=yaw)
+
+
+def water_butt(g, x, y):
+    barrel(g, x, y, h=0.95, r=0.32, slot="tw_wood")
+
+
+def compost(g, x, y, rng):
+    for k in range(3):
+        g.box((x + 0.62 * (k - 1), y - 0.45, 0.35), (0.06, 0.06, 0.7), "tw_wood")
+    for z in (0.15, 0.4, 0.62):
+        bar(g, (x - 0.9, y - 0.45, z), (x + 0.9, y - 0.45, z), 0.03, 0.12, "tw_wood")
+    ico(g, (x, y + 0.05, 0.25), 0.62, "tw_soil", col=tone(rng, 0.08), squash=0.55, rng=rng, jitter=0.1)
+
+
+def beehive(g, x, y, rng):
+    g.box((x, y, 0.22), (0.5, 0.5, 0.44), "tw_wood")
+    for k in range(3):
+        g.box((x, y, 0.5 + k * 0.17), (0.48 - k * 0.0, 0.48, 0.15), "tw_fence", col=tone(rng, 0.04))
+    opoly(g, [(x - 0.32, y - 0.32, 1.0), (x + 0.32, y - 0.32, 1.0), (x + 0.32, y + 0.32, 1.0), (x - 0.32, y + 0.32, 1.0)], "tw_lead", UP)
+    g.box((x, y, 1.06), (0.3, 0.3, 0.12), "tw_lead")
+
+
+def hen_house(g, x, y, rng):
+    box(g, x - 0.8, y - 0.6, 0.35, x + 0.8, y + 0.6, 1.25, "tw_board")
+    for sx in (-0.7, 0.7):
+        for sy in (-0.5, 0.5):
+            box(g, x + sx - 0.05, y + sy - 0.05, 0, x + sx + 0.05, y + sy + 0.05, 0.4, "tw_wood")
+    lean_to(g, x - 0.8, x + 0.8, y - 0.6, y + 0.6, 1.25, 1.6, "-x", "tw_lead", over=0.15, thick=0.06)
+    bar(g, (x + 0.8, y, 0.0), (x + 1.6, y, 0.35), 0.3, 0.04, "tw_wood")
+    for k in range(5):
+        a = float(rng.uniform(0, 2 * math.pi)); r = float(rng.uniform(1.4, 3.0))
+        hx, hy = x + math.cos(a) * r, y + math.sin(a) * r
+        ico(g, (hx, hy, 0.2), 0.16, "tw_cloth" if k % 2 else "tw_board", squash=0.85, rng=rng)
+        octa(g, (hx + 0.14, hy, 0.33), 0.06, "tw_cloth_r", h=0.05)
+
+
+def greenhouse(g, x0, y0, x1, y1, h=2.1):
+    box(g, x0, y0, 0, x1, y1, 0.5, "tw_brick")
+    for xx in np.linspace(x0, x1, 5):
+        for yy in (y0, y1):
+            box(g, xx - 0.03, yy - 0.03, 0.5, xx + 0.03, yy + 0.03, h, "tw_trim")
+    xc = (x0 + x1) / 2
+    for yy0, yy1 in ((y0, y1),):
+        opoly(g, [(x0, yy0, h), (x0, yy1, h), (xc, yy1, h + 0.7), (xc, yy0, h + 0.7)], "tw_glasshouse", V(-1, 0, 1))
+        opoly(g, [(x1, yy0, h), (xc, yy0, h + 0.7), (xc, yy1, h + 0.7), (x1, yy1, h)], "tw_glasshouse", V(1, 0, 1))
+    for xx in (x0, x1):
+        opoly(g, [(xx, y0, 0.5), (xx, y1, 0.5), (xx, y1, h), (xx, y0, h)], "tw_glasshouse", V(1 if xx == x1 else -1, 0, 0))
+    for yy in (y0, y1):
+        opoly(g, [(x0, yy, 0.5), (x1, yy, 0.5), (x1, yy, h), (xc, yy, h + 0.7), (x0, yy, h)], "tw_glasshouse", V(0, 1 if yy == y1 else -1, 0))
+    bar(g, (xc, y0, h + 0.72), (xc, y1, h + 0.72), 0.06, 0.06, "tw_trim")
+
+
+def lawn_path(g, pts, w=0.8, slot="tw_path"):
+    for a, b in zip(pts[:-1], pts[1:]):
+        x0, x1 = sorted((a[0], b[0])); y0, y1 = sorted((a[1], b[1]))
+        path(g, x0 - w / 2, y0 - w / 2, x1 + w / 2, y1 + w / 2, slot)
+
+
+def plot_gardens_a():
+    """Two long back gardens side by side (the backs of the houses on the next street): a paling between them, a hedge
+    at the far end; in each a path down the middle, vegetables, a fruit tree, a shed or a cold frame, washing."""
+    g = C.Geo()
+    rng = np.random.default_rng(301)
+    paling(g, (-7.4, 0.0), (7.4, 0.0), h=1.2)
+    hedge(g, (-7.6, -7.4), (-7.6, 7.4), rng=rng, h=1.5)
+    for sy in (-1, 1):
+        lawn_path(g, [(7.4, sy * 4.0), (-6.6, sy * 4.0)], w=0.7)
+        veg_bed(g, -6.6, sy * 1.0 if sy > 0 else -3.3, -1.8, sy * 3.3 if sy > 0 else -1.0, rng, along="x")
+        veg_bed(g, -6.6, sy * 4.7 if sy > 0 else -7.0, -3.0, sy * 7.0 if sy > 0 else -4.7, rng, along="x")
+        flower_border(g, 2.0, sy * 6.6 if sy > 0 else -7.1, 6.8, sy * 7.1 if sy > 0 else -6.6, rng)
+    fruit_tree(g, 1.0, -5.6, 1.0, rng)
+    fruit_tree(g, 4.6, 2.7, 0.85, rng, blossom=True)
+    shed(g, -1.2, 5.0, 0.8, 7.0, 2.0, door_side="+x", slope_to="-x")
+    cold_frame(g, 0.2, -2.4)
+    water_butt(g, 1.2, 4.6)
+    washing(g, (5.5, -1.0), (5.5, -6.2), rng)
+    washing(g, (1.6, 1.2), (6.6, 1.2), rng)
+    compost(g, -6.2, -5.6, rng)
+    return g
+
+
+def plot_gardens_b():
+    """One large garden: lawn round a flower bed, a greenhouse, fruit trees, a summer bench, a hedge along two sides."""
+    g = C.Geo()
+    rng = np.random.default_rng(302)
+    hedge(g, (-7.6, -7.4), (-7.6, 7.4), rng=rng, h=1.6)
+    hedge(g, (-7.2, 7.6), (7.2, 7.6), rng=rng, h=1.3)
+    paling(g, (-7.3, -7.6), (7.3, -7.6), h=1.0)
+    lawn_path(g, [(7.4, -0.5), (1.2, -0.5), (1.2, -4.8), (-5.0, -4.8)], w=0.8, slot="tw_flags")
+    lawn_path(g, [(1.2, -0.5), (-4.6, -0.5)], w=0.7)
+    # a round bed in the lawn
+    for k in range(9):
+        a = k / 9 * 2 * math.pi
+        shrub(g, 4.0 + math.cos(a) * 1.0, 3.4 + math.sin(a) * 1.0, 0.32, rng, slot="tw_veg", flowers=("tw_flower_r", "tw_flower_y", "tw_flower_p", "tw_flower_w")[k % 4])
+    shrub(g, 4.0, 3.4, 0.45, rng, flowers="tw_flower_p")
+    greenhouse(g, -6.6, 1.2, -2.6, 4.2)
+    veg_bed(g, -6.6, -3.9, -2.0, -1.4, rng, along="x")
+    fruit_tree(g, -1.4, 5.8, 1.1, rng)
+    fruit_tree(g, 5.6, -5.0, 0.95, rng, blossom=True)
+    fruit_tree(g, -5.6, -6.4, 0.9, rng)
+    bench(g, 0.8, 6.6, 0.0)
+    flower_border(g, -6.9, 5.4, -3.5, 6.9, rng)
+    shrub(g, 6.6, 6.4, 0.6, rng)
+    shrub(g, 6.7, -1.9, 0.5, rng, flowers="tw_flower_w")
+    water_butt(g, -2.3, 4.6)
+    return g
+
+
+def plot_allot():
+    """Allotments: two rows of plots with grass paths between, each dug and planted differently; small sheds, water
+    butts, bean rows, a compost heap; a low post-and-rail fence round, a gate at +X."""
+    g = C.Geo()
+    rng = np.random.default_rng(303)
+    rail_fence(g, (7.5, -7.5), (7.5, 7.5), h=1.0, gaps=((6.8, 8.6),))
+    rail_fence(g, (-7.5, -7.5), (7.5, -7.5), h=1.0)
+    rail_fence(g, (-7.5, 7.5), (7.5, 7.5), h=1.0)
+    rail_fence(g, (-7.5, -7.5), (-7.5, 7.5), h=1.0)
+    lawn_path(g, [(7.4, 0.0), (-7.0, 0.0)], w=1.0)
+    for i, (ya, yb) in enumerate(((-7.0, -0.7), (0.7, 7.0))):
+        for j, (xa, xb) in enumerate(((-7.0, -2.9), (-2.3, 1.8), (2.4, 6.9))):
+            if (i, j) == (1, 0):
+                shed(g, -6.6, 4.6, -4.8, 6.6, 1.9, door_side="+x", slope_to="-x")
+                veg_bed(g, xa, ya, xb, 4.0, rng, along="x")
+                continue
+            if (i, j) == (0, 2):
+                veg_bed(g, xa, ya, xb, -3.6, rng, along="y")
+                compost(g, 4.6, -1.9, rng)
+                continue
+            veg_bed(g, xa, ya, xb, yb, rng, along="y" if (i + j) % 2 else "x")
+    shed(g, 3.0, -7.0, 4.6, -5.4, 1.8, door_side="+x", slope_to="-x")
+    for (x, y) in ((-2.6, 1.2), (2.1, -1.2), (6.8, 1.4)):
+        water_butt(g, x, y)
+    cold_frame(g, -0.4, -1.6)
+    return g
+
+
+def plot_orchard():
+    """A small orchard in long grass: fruit trees in rows (some in blossom), a hen house with hens, three beehives, a
+    hedge round, a field gate at +X."""
+    g = C.Geo()
+    rng = np.random.default_rng(304)
+    hedge(g, (-7.6, -7.4), (-7.6, 7.4), rng=rng, h=1.4)
+    hedge(g, (-7.2, -7.6), (7.2, -7.6), rng=rng, h=1.3)
+    hedge(g, (-7.2, 7.6), (7.2, 7.6), rng=rng, h=1.3)
+    rail_fence(g, (7.5, -7.3), (7.5, 7.3), h=1.1, gaps=((5.9, 8.9),))
+    for i, x in enumerate((-5.2, -0.6, 4.0)):
+        for j, y in enumerate((-4.8, 0.0, 4.8)):
+            if (i, j) == (2, 1):
+                continue
+            fruit_tree(g, x + float(rng.uniform(-0.4, 0.4)), y + float(rng.uniform(-0.4, 0.4)), float(rng.uniform(0.95, 1.25)), rng,
+                       blossom=bool((i + j) % 3 == 0), apples=bool((i + j) % 3 == 1))
+    hen_house(g, 4.4, 0.4, rng)
+    for k in range(3):
+        beehive(g, -6.6, -2.0 + k * 1.3, rng)
+    lawn_path(g, [(7.4, 2.4), (5.6, 2.4)], w=0.8)
+    return g
+
+
+def plot_yard():
+    """A working yard where houses stand close: setts and packed earth, a lean-to store, a cart, barrels, a woodpile, a
+    pump, a brick wall at the back."""
+    g = C.Geo()
+    rng = np.random.default_rng(305)
+    ground_slab(g, -7.6, -7.6, 7.6, 7.6, 0.06, "tw_setts")
+    ground_slab(g, -2.0, -6.4, 4.8, 3.0, 0.075, "tw_path")
+    low_wall(g, (-7.6, -7.6), (-7.6, 7.6), h=1.8, t=0.35, slot="tw_brick", coping="tw_dressing")
+    low_wall(g, (-7.4, 7.6), (6.0, 7.6), h=1.6, t=0.35, slot="tw_brick", coping="tw_dressing")
+    shed(g, -7.2, -7.2, -4.0, 0.6, 2.6, door_side="+x", wall="tw_board", roof_slot="tw_slate", slope_to="-x")
+    cart(g, 1.6, -2.6, 0.5, rng, hay=False)
+    for (x, y) in ((-3.2, 2.2), (-2.6, 2.9), (-3.4, 3.1)):
+        barrel(g, x, y)
+    woodpile(g, -1.0, 6.7, 0.0, rng, ln=2.4)
+    trough_at(g, 5.8, -6.4, 0.0)
+    for k in range(4):
+        g.box((4.0 + k * 0.6, 5.6, 0.25), (0.5, 0.4, 0.5), "tw_wood", col=tone(rng, 0.12))
+    washing(g, (2.0, 7.0), (6.6, 7.0), rng)
+    return g
+
+
+def plot_green():
+    """The village green: grass with paths crossing to a pump, benches round where the game stands a big old tree
+    (flora-3's oak, PlotTree in WbWorld.cpp, at (-2.5, 2.0)), a duck pond, a low post-and-chain edge along the road, a
+    lamp, a notice board."""
+    g = C.Geo()
+    rng = np.random.default_rng(306)
+    lawn_path(g, [(7.5, -3.6), (2.5, -3.6), (-7.5, -3.6)], w=1.2)
+    lawn_path(g, [(2.5, -3.6), (2.5, 7.5)], w=1.0)
+    # the pump on a flagged base
+    ground_slab(g, 1.6, -4.5, 3.4, -2.7, 0.08, "tw_flags")
+    cyl(g, (2.5, -3.6, 0.08), (2.5, -3.6, 1.6), 0.13, "tw_iron", n=8)
+    g.box((2.5, -3.6, 1.7), (0.3, 0.3, 0.2), "tw_iron")
+    bar(g, (2.5, -3.6, 1.5), (2.5, -2.8, 1.25), 0.05, 0.05, "tw_iron")
+    bar(g, (2.5, -3.6, 1.65), (2.0, -3.6, 2.1), 0.04, 0.04, "tw_iron")
+    g.lathe([(0.5, 0.0), (0.5, 0.35), (0.4, 0.35), (0.4, 0.1)], "tw_stone", axis="z", center=(2.5, -2.6, 0), n=10, cap0=False, cap1=False, smooth=False)
+    # benches round the tree
+    for a in (0.6, 2.3, 4.0):
+        bench(g, -2.5 + math.cos(a) * 2.6, 2.0 + math.sin(a) * 2.6, a + math.pi / 2, ln=1.5)
+    # the pond with reeds and ducks
+    cx, cy = -4.6, -6.0
+    g.lathe([(2.05, 0.01), (1.75, 0.07)], "tw_path", axis="z", center=(cx, cy, 0), n=18, cap0=False, cap1=False)
+    g.lathe([(1.78, 0.05), (0.0, 0.05)], "tw_water", axis="z", center=(cx, cy, 0), n=18, cap0=False, cap1=False)
+    for k in range(9):
+        a = float(rng.uniform(0, 2 * math.pi))
+        ico(g, (cx + math.cos(a) * 1.8, cy + math.sin(a) * 1.8, 0.25), 0.25, "tw_veg", col=hue(rng, 0.1), squash=2.2, rng=rng, jitter=0.1)
+    # post and chain along the road side (+X)
+    for k in range(8):
+        y = -7.0 + k * 2.0
+        if abs(y + 3.6) < 0.8:
+            continue
+        box(g, 7.3 - 0.07, y - 0.07, 0, 7.3 + 0.07, y + 0.07, 0.6, "tw_trim")
+        if k < 7 and abs(y + 2.0 + 3.6) > 0.8:
+            bar(g, (7.3, y, 0.5), (7.3, y + 2.0, 0.5), 0.025, 0.025, "tw_iron")
+    street_lamp(g, 6.6, -2.4)
+    # a notice board
+    box(g, 5.8, 1.0, 0, 5.9, 1.1, 1.6, "tw_wood")
+    box(g, 5.8, 2.4, 0, 5.9, 2.5, 1.6, "tw_wood")
+    box(g, 5.78, 0.95, 1.0, 5.92, 2.55, 1.75, "tw_board")
+    shrub(g, 6.2, 6.4, 0.7, rng)
+    shrub(g, -6.6, 6.6, 0.8, rng)
+    return g
+
+
 # ------------------------------------------------------------------ export and review
 
 PARTS = {
@@ -2213,6 +2453,8 @@ PARTS = {
     "tw_terrace_a": terrace_a, "tw_terrace_b": terrace_b, "tw_terrace_c": terrace_c,
     "tw_shop_a": shop_a, "tw_shop_b": shop_b, "tw_inn": inn, "tw_farm_a": farm_a, "tw_farm_b": farm_b,
     "tw_church": church, "tw_townhall": townhall, "tw_square": square,
+    "tw_plot_gardens_a": plot_gardens_a, "tw_plot_gardens_b": plot_gardens_b, "tw_plot_allot": plot_allot, "tw_plot_orchard": plot_orchard,
+    "tw_plot_yard": plot_yard, "tw_green": plot_green,
     "rd_crossing": crossing, "rd_crossing_gate_l": lambda: crossing_gate(-1), "rd_crossing_gate_r": lambda: crossing_gate(1), "rd_lamp": rd_lamp, "rd_signpost": rd_signpost, "rd_trough": rd_trough, "rd_cart": rd_cart,
     "sc_rock_a": lambda: sc_rock("a"), "sc_rock_b": lambda: sc_rock("b"), "sc_rock_c": lambda: sc_rock("c"), "sc_rock_d": lambda: sc_rock("d"),
 }

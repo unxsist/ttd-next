@@ -266,6 +266,9 @@ bool FWbTools::CommandNow(wbg::Cmd& C, TArray<wbg::PieceRef>& ExtraRed) const
 			C.kind = wbg::CmdKind::RemoveWorks; C.x = Tx; C.y = Ty;
 			return true;
 		}
+		// right after a works is placed the pointer still rests on it: no red "a works is in the way" until it moves
+		if (HoverTile == QuietTile) { return false; }
+		QuietTile = FIntPoint(-1, -1);
 		const FIntRect R = WorksTiles();
 		C.kind = wbg::CmdKind::PlaceWorks; C.x = R.Min.X; C.y = R.Min.Y; C.dir = uint8(WorksTurn & 1);
 		C.target = Game->Chain().WorksKinds().IsValidIndex(Game->Chain().GetWorksKind()) ? Game->Chain().WorksKinds()[Game->Chain().GetWorksKind()].CoreKind : 1;
@@ -403,7 +406,7 @@ void FWbTools::ClearShown()
 	Preview = wbg::Result();
 	Tag.Reset();
 	if (AWbRail* Rail = Game->GetRail()) { Rail->ClearPreview(); }
-	if (AWbChainDraw* Cd = Game->GetChainDraw()) { Cd->ShowGhost(false); }     // 2a
+	if (AWbChainDraw* Cd = Game->GetChainDraw()) { Cd->ShowGhost(false); Cd->ShowReach(false); }     // 2a
 }
 
 FIntRect FWbTools::WorksTiles() const
@@ -448,6 +451,12 @@ void FWbTools::Show(const wbg::Cmd& C, const TArray<wbg::PieceRef>& ExtraRed)
 		Game->GetRail()->ShowPreview(Core, Core.preview_core(), Preview, Row);
 	}
 	else { Game->GetRail()->ShowPreview(Core, Core.preview_core(), Preview, ExtraRed); }
+	// 2a: a station being placed shows its reach (the camps and works it would serve lie inside the outline)
+	if (AWbChainDraw* Cd = Game->GetChainDraw())
+	{
+		if (C.kind == wbg::CmdKind::BuildStation && Preview.ok) { Cd->ShowReach(true, FIntRect(FMath::Min(C.x, C.x1), FMath::Min(C.y, C.y1), FMath::Max(C.x, C.x1) + 1, FMath::Max(C.y, C.y1) + 1)); }
+		else { Cd->ShowReach(false); }
+	}
 	Tag.Reset();
 	if (!Preview.ok) { return; }
 	// land adjusts (docs/rules/13-land-adjusts.md): the price says what the land costs ("12 tiles · £1,450, of which land £310")
@@ -600,6 +609,7 @@ void FWbTools::Release()
 		LastExec = Game->Exec(C);
 		bLastExecOk = LastExec.ok;
 		++ExecCount;
+		if (LastExec.ok && C.kind == wbg::CmdKind::PlaceWorks) { QuietTile = HoverTile; }     // 2a (playtest finding 7)
 		if (!LastExec.ok) { UE_LOG(LogWb, Display, TEXT("LogWb: tool %s refused: %s"), Name(Tool), UTF8_TO_TCHAR(LastExec.text.c_str())); }
 		else if (!CostText(LastExec).IsEmpty()) { Game->Hud().AddFloat(TEXT("−") + CostText(LastExec), HitUE); }     // 2a: the goods it took
 		// A placed train or a single tunnel puts nothing more in hand; the tool stays, as TTD's do.

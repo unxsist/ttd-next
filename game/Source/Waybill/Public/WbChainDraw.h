@@ -13,6 +13,7 @@ class UInstancedStaticMeshComponent;
 class UMaterialInstanceDynamic;
 class UNiagaraComponent;
 class UNiagaraSystem;
+class UProceduralMeshComponent;
 class UStaticMesh;
 class UWbGame;
 
@@ -32,6 +33,10 @@ public:
 	void ShowGhost(bool bShow, int32 Kind = 0, FIntRect Tiles = FIntRect(), int32 Turn = 0, bool bOk = true);
 	/** The mesh of a chain part: the art's (the notes of step 2a-assets) or a stand-in of the right size built here. */
 	static UStaticMesh* PartMesh(UWbGame* Game, FName Name);
+	/** The reach of a works or a station being placed: a thin outline round every tile within kReach of Area (tiles,
+	 *  Min inclusive) and a faint wash over them, laid on the land. bShow false hides it. Only while placing. */
+	void ShowReach(bool bShow, FIntRect Area = FIntRect());
+	bool IsReachShown() const { return ReachShown.Area() > 0; }
 	/** Transform of a footprint's centre on the land, turned by Turn quarter turns (Unreal yaw). */
 	FTransform SiteXf(const FIntRect& Tiles, int32 Turn) const;
 	/** Times a works was seen landing (the settle) and nodes opened (the event): scripts check them. */
@@ -63,4 +68,10 @@ private:
 	double EventAt = -1e9;
 	FVector EventPos = FVector::ZeroVector;
 	UPROPERTY(Transient) TObjectPtr<UInstancedStaticMeshComponent> EventComp;
+	UPROPERTY(Transient) TObjectPtr<UProceduralMeshComponent> ReachComp;
+	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> ReachLineMid;
+	FIntRect ReachShown = FIntRect(0, 0, 0, 0);
+	uint64 ReachRev = 0;
+	/** A material that never falls back to the engine's default (a checker): the ghost when it exists, else null. */
+	UMaterialInterface* SafeGhost() const;
 };

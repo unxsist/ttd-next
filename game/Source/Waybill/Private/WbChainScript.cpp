@@ -5,7 +5,14 @@
 #include "WbCommon.h"
 #include "WbGame.h"
 #include "WbTools.h"
+#include "WbTune.h"
 #include "WbTrains.h"
+
+#include "Components/PrimitiveComponent.h"
+#include "Components/InstancedStaticMeshComponent.h"
+#include "EngineUtils.h"
+#include "Materials/Material.h"
+#include "ProceduralMeshComponent.h"
 
 namespace
 {
@@ -290,6 +297,38 @@ bool FWbChain::ScriptExpect(const TArray<FString>& A, bool& bOk, FString& Found)
 	if (W == TEXT("node_events_min")) { const int32 N = Game->GetChainDraw() ? Game->GetChainDraw()->NodeEvents : 0; bOk = N >= I(2); Found = FString::FromInt(N); return true; }
 	if (W == TEXT("plan")) { bOk = Plan.Contains(S(2) + TEXT("works")); Found = bOk ? TEXT("planned") : TEXT("no plan"); return true; }
 	if (W == TEXT("standin")) { bOk = bStandIn == (S(2) != TEXT("off")); Found = bStandIn ? TEXT("stand-in") : TEXT("the core's chain"); return true; }
+	if (W == TEXT("reach")) { const bool b = Game->GetChainDraw() && Game->GetChainDraw()->IsReachShown(); bOk = b == (S(2) != TEXT("off")); Found = b ? TEXT("shown") : TEXT("hidden"); return true; }
+	if (W == TEXT("default_materials_max"))
+	{
+		// expect default_materials_max N: drawn things whose material is missing or falls back to the engine's default
+		// (the grey checker): at most N. Each is logged with its owner and mesh.
+		int32 Bad = 0;
+		const UMaterial* Def = UMaterial::GetDefaultMaterial(MD_Surface);
+		for (TActorIterator<AActor> It(Game->GetWorld()); It; ++It)
+		{
+			TInlineComponentArray<UPrimitiveComponent*> Prims(*It);
+			for (UPrimitiveComponent* P : Prims)
+			{
+				if (!P || !P->IsRegistered() || !P->IsVisible()) { continue; }
+				if (const UInstancedStaticMeshComponent* Ism = Cast<UInstancedStaticMeshComponent>(P)) { if (Ism->GetInstanceCount() == 0) { continue; } }
+				else if (const UProceduralMeshComponent* Pm = Cast<UProceduralMeshComponent>(P)) { if (Pm->GetNumSections() == 0) { continue; } }
+				else if (!Cast<UStaticMeshComponent>(P)) { continue; }
+				const UProceduralMeshComponent* Pm = Cast<UProceduralMeshComponent>(P);
+				for (int32 i = 0; i < P->GetNumMaterials(); ++i)
+				{
+					// a procedural mesh's empty or hidden section draws nothing, whatever its material
+					if (Pm) { const FProcMeshSection* Sec = const_cast<UProceduralMeshComponent*>(Pm)->GetProcMeshSection(i); if (!Sec || !Sec->bSectionVisible || Sec->ProcVertexBuffer.Num() == 0) { continue; } }
+					const UMaterialInterface* M = P->GetMaterial(i);
+					if (M && M->GetMaterial() != Def) { continue; }
+					++Bad;
+					const UStaticMeshComponent* Sm = Cast<UStaticMeshComponent>(P);
+					UE_LOG(LogWb, Warning, TEXT("LogWb: default material drawn: %s / %s slot %d (%s)"), *It->GetName(), *P->GetName(), i, Sm && Sm->GetStaticMesh() ? *Sm->GetStaticMesh()->GetName() : TEXT("-"));
+				}
+			}
+		}
+		bOk = Bad <= I(2); Found = FString::FromInt(Bad);
+		return true;
+	}
 	if (W == TEXT("pulse")) { bOk = PulseV == FName(*S(2)); Found = PulseV.ToString(); return true; }
 	return false;
 }
@@ -330,4 +369,31 @@ bool FWbChain::ScriptUntil(const FString& What, uint32 A, int32 N, bool& bMet) c
 		return true;
 	}
 	return false;
+}
+
+bool FWbChain::FrameCamp(const UWbGame* Game, const FVector2D& Near, FVector2D& InOutBest)
+{
+	// 2a: a newcomer finds a camp without being told what one is: the first view holds one (and its chip), with the
+	// town beside it when both fit the view (about 40 tiles across)
+	if (!Game) { return false; }
+	const wbg::Core& C = Game->Core();
+	double BestD = 1e18;
+	FVector2D Camp(0, 0);
+	for (const wbg::WorksInfo& W : C.works())
+	{
+		if (W.kind != 0) { continue; }
+		const FVector2D P(W.x + W.w * 0.5, W.y + W.h * 0.5);
+		// a camp near the map's edge would put the edge in the first view: those only when there is no other
+		const double Edge = FMath::Min(FMath::Min(P.X, C.width() - P.X), FMath::Min(P.Y, C.height() - P.Y));
+		const double D = FVector2D::DistSquared(P, Near) + (Edge < 16.0 ? 1e6 : 0.0);
+		if (D < BestD) { BestD = D; Camp = P; }
+	}
+	if (BestD > 1e17) { return false; }
+	const FVector2D D = Camp - Near;
+	const double Share = FWbTune::Get().F(TEXT("first.camp_share_tiles"), 24.0f);
+	InOutBest = D.Size() <= Share ? Near + D * 0.5 : Camp - D.GetSafeNormal() * FMath::Min(6.0, D.Size() * 0.25);
+	InOutBest.X = FMath::Clamp(InOutBest.X, 16.0, C.width() - 16.0);
+	InOutBest.Y = FMath::Clamp(InOutBest.Y, 16.0, C.height() - 16.0);
+	UE_LOG(LogWb, Display, TEXT("LogWb: first view: the camp at %.0f,%.0f, %.0f tiles from the town"), Camp.X, Camp.Y, D.Size());
+	return true;
 }

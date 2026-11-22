@@ -15,6 +15,7 @@
 #include "Materials/MaterialInstanceDynamic.h"
 #include "NiagaraComponent.h"
 #include "NiagaraSystem.h"
+#include "ProceduralMeshComponent.h"
 #include "UObject/StrongObjectPtr.h"
 
 namespace
@@ -138,17 +139,100 @@ UStaticMesh* AWbChainDraw::PartMesh(UWbGame* Game, FName Name)
 void AWbChainDraw::Init(UWbGame* InGame)
 {
 	Game = InGame;
+	// The ghost material (/Game/Wb/M_WbGhost, game/Tools/Editor/wb_materials.py). A checkout that has not built it
+	// would draw every dynamic instance of it as the engine's grey checker: then nothing translucent is drawn here
+	// (SafeGhost), and the log says so once.
 	UMaterialInterface* G = Game->Assets().GhostMaterial();
+	if (!G) { UE_LOG(LogWb, Warning, TEXT("LogWb: no /Game/Wb/M_WbGhost in this checkout (build game/Tools/Editor/wb_materials.py): the Works ghost, its reach and the node ring are not drawn")); }
 	GhostMid = UMaterialInstanceDynamic::Create(G, this);
 	GhostMid->SetVectorParameterValue(TEXT("Color"), FWbTune::Get().C(TEXT("ghost.build"), FLinearColor(0.80f, 0.96f, 1.0f)));
 	GhostMid->SetScalarParameterValue(TEXT("Opacity"), FWbTune::Get().F(TEXT("ghost.opacity"), 0.62f));
 	RedMid = UMaterialInstanceDynamic::Create(G, this);
 	RedMid->SetVectorParameterValue(TEXT("Color"), FWbTune::Get().C(TEXT("ghost.refused"), FLinearColor(1.0f, 0.16f, 0.10f)));
 	RedMid->SetScalarParameterValue(TEXT("Opacity"), 0.66f);
+	// the reach: a faint teal wash and a thin teal outline (the interface's accent), in the ghost's style
 	ReachMid = UMaterialInstanceDynamic::Create(G, this);
-	ReachMid->SetVectorParameterValue(TEXT("Color"), FWbTune::Get().C(TEXT("chain.reach_color"), FLinearColor(0.95f, 0.85f, 0.45f)));
-	ReachMid->SetScalarParameterValue(TEXT("Opacity"), FWbTune::Get().F(TEXT("chain.reach_opacity"), 0.22f));
+	ReachMid->SetVectorParameterValue(TEXT("Color"), FWbTune::Get().C(TEXT("chain.reach_color"), FLinearColor(0.30f, 0.78f, 0.74f)));
+	ReachMid->SetScalarParameterValue(TEXT("Opacity"), FWbTune::Get().F(TEXT("chain.reach_opacity"), 0.07f));
+	ReachLineMid = UMaterialInstanceDynamic::Create(G, this);
+	ReachLineMid->SetVectorParameterValue(TEXT("Color"), FWbTune::Get().C(TEXT("chain.reach_line_color"), FLinearColor(0.36f, 0.86f, 0.80f)));
+	ReachLineMid->SetScalarParameterValue(TEXT("Opacity"), FWbTune::Get().F(TEXT("chain.reach_line_opacity"), 0.75f));
 	SmokeSystem = LoadObject<UNiagaraSystem>(nullptr, TEXT("/Game/Tiles/Fx/NS_Steam.NS_Steam"), nullptr, LOAD_NoWarn | LOAD_Quiet);
+}
+
+UMaterialInterface* AWbChainDraw::SafeGhost() const
+{
+	return Game && Game->Assets().GhostMaterial() ? Game->Assets().GhostMaterial() : nullptr;
+}
+
+void AWbChainDraw::ShowReach(bool bShow, FIntRect Area)
+{
+	if (!bShow || !SafeGhost())
+	{
+		if (ReachComp && ReachComp->GetNumSections() > 0) { ReachComp->ClearAllMeshSections(); }
+		ReachShown = FIntRect(0, 0, 0, 0);
+		return;
+	}
+	const wbg::Core& C = Game->Core();
+	const int32 R = FMath::RoundToInt(FWbTune::Get().F(TEXT("chain.reach"), float(wbg::Core::reach())));
+	const FIntRect Rr(FIntPoint(FMath::Max(0, Area.Min.X - R), FMath::Max(0, Area.Min.Y - R)), FIntPoint(FMath::Min(C.width(), Area.Max.X + R), FMath::Min(C.height(), Area.Max.Y + R)));
+	if (Rr == ReachShown && ReachRev == C.revision() && ReachComp && ReachComp->GetNumSections() > 0) { return; }
+	ReachShown = Rr;
+	ReachRev = C.revision();
+	if (!ReachComp)
+	{
+		ReachComp = NewObject<UProceduralMeshComponent>(this);
+		ReachComp->SetupAttachment(RootComponent);
+		ReachComp->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		ReachComp->SetCastShadow(false);
+		ReachComp->TranslucencySortPriority = 9;
+		ReachComp->RegisterComponent();
+	}
+	// laid on the land's corners (the land is drawn from the same grid points), a little above it
+	const double Lift = FWbTune::Get().F(TEXT("chain.reach_lift_cm"), 30.0f);
+	auto P = [&C, Lift](double X, double Y)
+	{
+		const int32 Ix = FMath::Clamp(FMath::FloorToInt32(X), 0, C.width()), Iy = FMath::Clamp(FMath::FloorToInt32(Y), 0, C.height());
+		const int32 Jx = FMath::Clamp(Ix + 1, 0, C.width()), Jy = FMath::Clamp(Iy + 1, 0, C.height());
+		const double Fx = X - Ix, Fy = Y - Iy;
+		const double Z = FMath::Lerp(FMath::Lerp(double(C.point(Ix, Iy)), double(C.point(Jx, Iy)), Fx), FMath::Lerp(double(C.point(Ix, Jy)), double(C.point(Jx, Jy)), Fx), Fy);
+		return Wb::ToUE(X, Y, Z) + FVector(0, 0, Lift);
+	};
+	TArray<FVector> V; TArray<int32> I; TArray<FVector> N; TArray<FVector2D> Uv; TArray<FColor> Col; TArray<FProcMeshTangent> Tan;
+	auto Quad = [&](const FVector& A, const FVector& B, const FVector& Cc, const FVector& D)
+	{
+		const int32 Base = V.Num();
+		V.Append({ A, B, Cc, D });
+		for (int32 k = 0; k < 4; ++k) { N.Add(FVector::UpVector); Uv.Add(FVector2D(0, 0)); Col.Add(FColor::White); }
+		// both windings: seen from above whatever the order
+		I.Append({ Base, Base + 1, Base + 2, Base, Base + 2, Base + 3, Base, Base + 2, Base + 1, Base, Base + 3, Base + 2 });
+	};
+	// the wash: every tile in reach outside the area itself
+	for (int32 Y = Rr.Min.Y; Y < Rr.Max.Y; ++Y)
+	{
+		for (int32 X = Rr.Min.X; X < Rr.Max.X; ++X)
+		{
+			if (Area.Contains(FIntPoint(X, Y))) { continue; }
+			Quad(P(X, Y), P(X + 1, Y), P(X + 1, Y + 1), P(X, Y + 1));
+		}
+	}
+	ReachComp->CreateMeshSection(0, V, I, N, Uv, Col, Tan, false);
+	ReachComp->SetMaterial(0, ReachMid);
+	// the outline: a thin band just inside the reach's edge, one piece per tile edge so it follows the slopes
+	V.Reset(); I.Reset(); N.Reset(); Uv.Reset(); Col.Reset();
+	const double W = FWbTune::Get().F(TEXT("chain.reach_line_m"), 0.45f) / 16.0;     // tiles
+	for (int32 X = Rr.Min.X; X < Rr.Max.X; ++X)
+	{
+		Quad(P(X, Rr.Min.Y), P(X + 1, Rr.Min.Y), P(X + 1, Rr.Min.Y + W), P(X, Rr.Min.Y + W));
+		Quad(P(X, Rr.Max.Y - W), P(X + 1, Rr.Max.Y - W), P(X + 1, Rr.Max.Y), P(X, Rr.Max.Y));
+	}
+	for (int32 Y = Rr.Min.Y; Y < Rr.Max.Y; ++Y)
+	{
+		Quad(P(Rr.Min.X, Y), P(Rr.Min.X + W, Y), P(Rr.Min.X + W, Y + 1), P(Rr.Min.X, Y + 1));
+		Quad(P(Rr.Max.X - W, Y), P(Rr.Max.X, Y), P(Rr.Max.X, Y + 1), P(Rr.Max.X - W, Y + 1));
+	}
+	ReachComp->CreateMeshSection(1, V, I, N, Uv, Col, Tan, false);
+	ReachComp->SetMaterial(1, ReachLineMid);
 }
 
 void AWbChainDraw::Reset()
@@ -397,6 +481,7 @@ void AWbChainDraw::NodeEvent(float Dt)
 		EventComp->SetMobility(EComponentMobility::Movable);
 		EventComp->RegisterComponent();
 	}
+	if (!SafeGhost()) { return; }
 	const double t = (Now - EventAt) / 2.2;
 	if (t < 0.0 || t > 1.0) { if (EventComp->GetInstanceCount()) { EventComp->ClearInstances(); } return; }
 	TArray<FTransform> X;
@@ -415,7 +500,7 @@ void AWbChainDraw::ShowGhost(bool bShow, int32 Kind, FIntRect Tiles, int32 Turn,
 {
 	if (!bShow)
 	{
-		if (bGhostShown) { for (auto& KV : Ghost) { if (KV.Value) { KV.Value->ClearInstances(); } } }
+		if (bGhostShown) { for (auto& KV : Ghost) { if (KV.Value) { KV.Value->ClearInstances(); } } ShowReach(false); }
 		bGhostShown = false;
 		return;
 	}
@@ -423,19 +508,9 @@ void AWbChainDraw::ShowGhost(bool bShow, int32 Kind, FIntRect Tiles, int32 Turn,
 	TMap<FName, TArray<FTransform>> B;
 	const FTransform X = SiteXf(Tiles, Turn);
 	B.FindOrAdd(bOk ? FName(TEXT("wk_sawmill")) : FName(TEXT("wk_sawmill#red"))).Add(X);
-	// the reach: every tile within three of the footprint, a light warm tint on the land
-	const int32 R = FMath::RoundToInt(FWbTune::Get().F(TEXT("chain.reach"), 3.0f));
-	AWbLand* Land = Game->GetLand();
-	for (int32 Y = Tiles.Min.Y - R; Y < Tiles.Max.Y + R; ++Y)
-	{
-		for (int32 Xt = Tiles.Min.X - R; Xt < Tiles.Max.X + R; ++Xt)
-		{
-			if (Xt < 0 || Y < 0 || Xt >= Game->Core().width() || Y >= Game->Core().height()) { continue; }
-			if (Xt >= Tiles.Min.X && Xt < Tiles.Max.X && Y >= Tiles.Min.Y && Y < Tiles.Max.Y) { continue; }
-			const double Z = Land ? Land->SurfaceLevel(Xt + 0.5, Y + 0.5) : 0.0;
-			B.FindOrAdd(TEXT("chain_reach")).Add(FTransform(Wb::ToUE(Xt + 0.5, Y + 0.5, Z) + FVector(0, 0, 25.0)));
-		}
-	}
+	// the reach it would have: an outline on the land (ShowReach)
+	ShowReach(true, Tiles);
+	if (!SafeGhost()) { return; }     // no ghost material in this checkout: no translucent ghost (never the grey checker)
 	// the ghost components carry the ghost materials
 	for (auto& KV : B)
 	{
@@ -451,7 +526,7 @@ void AWbChainDraw::ShowGhost(bool bShow, int32 Kind, FIntRect Tiles, int32 Turn,
 			C->SetCastShadow(false);
 			C->bDisallowNanite = true;
 			C->SetMobility(EComponentMobility::Movable);
-			UMaterialInterface* M = Mesh == TEXT("chain_reach") ? ReachMid.Get() : S.EndsWith(TEXT("#red")) ? RedMid.Get() : GhostMid.Get();
+			UMaterialInterface* M = S.EndsWith(TEXT("#red")) ? RedMid.Get() : GhostMid.Get();
 			for (int32 i = 0; i < FMath::Max(1, C->GetNumMaterials()); ++i) { C->SetMaterial(i, M); }
 			C->SetTranslucentSortPriority(10);
 			C->RegisterComponent();

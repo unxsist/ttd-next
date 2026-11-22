@@ -266,7 +266,8 @@ public:
 
 	// ---- show, don't tell ----
 	/** The bar button the selected node's next deed needs (a soft pulse on it): "tool_works", "tool_station",
-	 *  "tool_track", "tool_depot", "tool_train", "research_open", ... None when nothing needs doing. */
+	 *  "tool_track", "tool_depot", "research_open", ... or "open_depot_<id>" when a train is wanted and a depot stands
+	 *  (pulse that depot in the world: its panel buys trains). None when nothing needs doing. */
 	FName Pulse() const { return PulseV; }
 
 	// ---- news ----
@@ -282,6 +283,9 @@ public:
 	/** `until <what> A N SECONDS` of the chain: stock GOOD N, load TRAIN N, waiting STATION N, node NODE 0, made 0 N;
 	 *  false when the word is not one of them. */
 	bool ScriptUntil(const FString& What, uint32 A, int32 N, bool& bMet) const;
+	/** The first view after a new map: moves Best (map tiles) so the camp nearest Near is in view, with Near (a town)
+	 *  when they lie close enough together to share the view. False when the map has no camps. */
+	static bool FrameCamp(const class UWbGame* Game, const FVector2D& Near, FVector2D& InOutBest);
 
 private:
 	void Fill();            // the views from the core

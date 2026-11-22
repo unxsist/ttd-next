@@ -28,6 +28,7 @@ public:
 	void Turn();
 	/** 2a: the Works tool's quarter turns (Z) and the footprint it would take round the tile under the pointer. */
 	int32 WorksTurn = 0;
+	mutable FIntPoint QuietTile = FIntPoint(-1, -1);     // just placed a works here: no ghost until the pointer moves
 	FIntRect WorksTiles() const;
 	/** Add stop: the station or depot under the pointer (0 none) while picking orders. */
 	uint32 PickStation = 0, PickDepot = 0;

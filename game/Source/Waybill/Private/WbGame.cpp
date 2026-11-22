@@ -324,6 +324,7 @@ void UWbGame::NewMap(uint64 InSeed)
 			}
 		}
 	}
+	if (!ScriptPtr) { FWbChain::FrameCamp(this, Start, Start); }     // 2a: a camp in the first view (scripts keep their start)
 	Rig->Place(Start, -45.0, FWbTune::Get().F(TEXT("cam.start_tiles"), 40.0f));
 	SeenRevision = CoreSim->revision();
 	ToolsPtr->Invalidate();

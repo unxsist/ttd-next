@@ -137,7 +137,7 @@ float caustic = pow(saturate(1.0 - cz * 3.0), 4.0) * saturate(30.0 / px);
 // across (noise), so the waterline no longer runs along the tile grid; the shallows and the foam line follow it.
 // Lakes (vertex A 1) by how far the land is (R: their floor is level, so the depth says little); rivers (A 0) by the
 // real depth over their bed (G). LakeSand / RiverSand 0: the grid's line as before.
-float isRiver = 1.0 - step(0.5, VC.a);
+float isRiver = 1.0 - step(0.5, VA);
 float shN = W.vnoise(q / (ShoreScale * 100.0) + 2.7) * 0.6 + W.vnoise(q / (ShoreScale * 41.0) + 8.1) * 0.3 + W.vnoise(q / (ShoreScale * 13.0) + 1.9) * 0.1;
 float shK = smoothstep(0.32, 0.72, shN);
 float xL = open - (LakeSand * shK - 0.015);
@@ -233,7 +233,7 @@ def build_water(mpc):
     inputs += [("Sheltered", g.scalar("Sheltered", 0.35)), ("SpecBank", g.scalar("SpecBank", 0.45)), ("Specular", g.scalar("Specular", 0.18))]
     # day water: the rapid's white water (Way: UV1, the way down) and the wandering shore; Metallic through the code
     way = g.node(unreal.MaterialExpressionTextureCoordinate, coordinate_index=1)
-    inputs += [("Way", way), ("RapidWhite", g.scalar("RapidWhite", 1.0)), ("RapidSpeed", g.scalar("RapidSpeed", 320.0)),
+    inputs += [("VA", vc, "A"), ("Way", way), ("RapidWhite", g.scalar("RapidWhite", 1.0)), ("RapidSpeed", g.scalar("RapidSpeed", 320.0)),
                ("RapidAlong", g.scalar("RapidAlong", 240.0)), ("RapidAcross", g.scalar("RapidAcross", 40.0)),
                ("RapidBase", g.scalar("RapidBase", 0.25)), ("RapidGlow", g.scalar("RapidGlow", 0.0)),
                ("RapidColor", g.vector("RapidColor", (0.78, 0.81, 0.80))),

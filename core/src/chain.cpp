@@ -688,7 +688,16 @@ void vehicle_loads_resize(Train& tr) {
 
 void chain_tick(State& s) {
   if (!s.works.empty()) works_tick(s);
-  if (!s.sandbox && s.tick % uint64_t(kLoadStepTicks) == 0) research_tick(s);
+  if (!s.sandbox && s.tick % uint64_t(kLoadStepTicks) == 0) {
+    research_tick(s);
+    // the live deeds (trains under way, towns linked, stations) for the game's redraw: not game state
+    const uint64_t sig = hash64(uint64_t(trains_running(s)) ^ (uint64_t(towns_linked(s)) << 20) ^
+                                (uint64_t(s.stations.size()) << 40));
+    if (sig != s.deed_sig) {
+      s.deed_sig = sig;
+      ++s.research_rev;
+    }
+  }
   // goods waiting at a station that is gone (an undo took it away)
   if (!s.waiting.empty() && s.tick % uint64_t(kLoadStepTicks) == 0)
     for (auto it = s.waiting.begin(); it != s.waiting.end();)
@@ -855,6 +864,7 @@ void chain_price(const State& s, const Command& cmd, Outcome& o, UndoEntry* e) {
 }
 
 void apply_chain(State& s, UndoEntry& e) {
+  if (!e.tiles.empty()) ++s.works_rev;  // stations may have come or gone: what reaches a works changes
   if (!e.works.empty()) {
     for (auto& [id, w] : e.works) {
       auto it = std::lower_bound(s.works.begin(), s.works.end(), id,

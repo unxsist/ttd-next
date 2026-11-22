@@ -94,7 +94,8 @@ struct WorksView {
 std::vector<WorksView> works(const Sim& sim);  // by id
 bool works_view(const Sim& sim, uint32_t id, WorksView& out);
 uint32_t works_at(const Sim& sim, TileXY t);   // the works on a tile (TileKind::Works, TileInfo::structure), else 0
-// Bumped when a works is built, removed or its piles change (the world chips and pile models).
+// Bumped whenever anything a WorksView or a StationGoods shows may have changed: a works built or removed, its piles,
+// goods waiting at stations, any building (stations come and go).
 uint64_t works_revision(const Sim& sim);
 
 // A works in a command's outcome.
@@ -203,7 +204,7 @@ uint32_t selected_node(const Sim& sim);  // 0: none
 uint32_t locked_by(const Sim& sim, Unlock u);
 // The node that opens buying this vehicle kind (0: open).
 uint32_t vehicle_locked_by(const Sim& sim, VehicleKind k);
-// Bumped whenever a node's state or a deed's progress changes.
+// Bumped whenever a node's state or a deed's progress changes (the live deeds are looked at twice a second).
 uint64_t research_revision(const Sim& sim);
 
 // Select the node to work on (0: none). Not an undo step. Refused for a Later or Open node.

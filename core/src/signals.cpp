@@ -434,7 +434,32 @@ bool valid_kind_facing(SignalKind k, SignalFacing f) {
   return uint8_t(k) < kSignalKindCount && uint8_t(f) >= 1 && uint8_t(f) <= 3;
 }
 
-// The drag's walk: the segs from the start piece along the track towards `end` (see BuildSignals).
+// The drag's walk: the segs from the start piece along the track towards `end` (see BuildSignals and
+// docs/rules/14-signals.md, "Placing"). It follows the track through bends, bridges and tunnels and over junction
+// tiles (they get no signal): where several ways go on, it takes the one whose far end lies nearest the end tile, the
+// straightest of equally near ones, and stops only when two ways are equally near and equally straight. It ends at the
+// end of the track, and is cut back to the tile nearest the end tile.
+int64_t exit_d2(const State& s, const Seg& g, TileXY end) {
+  // the square distance (half tiles) from where the seg leaves to the end tile's centre
+  TileXY t;
+  Edge e;
+  seg_exit(s, g, t, e);
+  int64_t hx = 2 * int64_t(t.x) + 1, hy = 2 * int64_t(t.y) + 1;
+  switch (e) {
+    case Edge::W: hx -= 1; break;
+    case Edge::E: hx += 1; break;
+    case Edge::S: hy -= 1; break;
+    default: hy += 1; break;
+  }
+  const int64_t dx = hx - (2 * int64_t(end.x) + 1), dy = hy - (2 * int64_t(end.y) + 1);
+  return dx * dx + dy * dy;
+}
+
+int turn_of(const State& s, const Seg& a, const Seg& b) {
+  const int t = (int(seg_heading(s, b)) - int(seg_heading(s, a))) & 7;
+  return t > 4 ? 8 - t : t;  // 0 straight on, 1 = 45 degrees, 2 = 90 degrees ...
+}
+
 std::vector<Seg> drag_walk(const State& s, TileXY start, Piece piece, TileXY end) {
   std::vector<Seg> walk;
   if (!s.in_map(start) || !has_piece(s.td(start).pieces, piece)) return walk;
@@ -449,35 +474,53 @@ std::vector<Seg> drag_walk(const State& s, TileXY start, Piece piece, TileXY end
   cur.piece = uint8_t(piece);
   cur.rev = far_dist(piece_from(piece)) < far_dist(piece_to(piece)) ? 1 : 0;
   walk.push_back(cur);
+  auto dist = [&](const Seg& g) { return std::max(std::abs(g.x - end.x), std::abs(g.y - end.y)); };
+  int best_d = dist(cur);
+  size_t best_i = 0;
   std::vector<Seg> opts;
   for (int guard = 0; guard < 2048; ++guard) {
-    if (walk.back().x == end.x && walk.back().y == end.y && !walk.back().worm) break;
+    const Seg& last = walk.back();
+    if (last.x == end.x && last.y == end.y && !last.worm) break;
     opts.clear();
-    next_segs(s, walk.back(), opts);
-    if (opts.size() != 1 || opts.front().worm == 2) break;
-    if (opts.front() == walk.front()) break;  // round a loop
-    // a junction tile ends the walk (several pieces leave it); the walk does not enter one
-    const Seg& nx = opts.front();
-    if (!nx.worm) {
-      const TileData& d = s.td({nx.x, nx.y});
-      int n = 0;
-      for (int p = 0; p < kPieceCount; ++p) n += has_piece(d.pieces, Piece(p)) ? 1 : 0;
-      if (n > 1 && !can_hold_signal_state(s, {nx.x, nx.y}, Piece(nx.piece))) break;
+    next_segs(s, last, opts);
+    // never into a depot's inside
+    opts.erase(std::remove_if(opts.begin(), opts.end(), [](const Seg& g) { return g.worm == 2; }), opts.end());
+    if (opts.empty()) break;
+    size_t pick = 0;
+    if (opts.size() > 1) {
+      // nearest to the end tile, then the straightest; two equally good ways: no telling, stop
+      int64_t bd = INT64_MAX;
+      int bt = 99;
+      bool tie = false;
+      for (size_t i = 0; i < opts.size(); ++i) {
+        const int64_t d2 = exit_d2(s, opts[i], end);
+        const int t = turn_of(s, last, opts[i]);
+        if (d2 < bd || (d2 == bd && t < bt)) {
+          bd = d2;
+          bt = t;
+          pick = i;
+          tie = false;
+        } else if (d2 == bd && t == bt) {
+          tie = true;
+        }
+      }
+      if (tie) break;
     }
+    const Seg nx = opts[pick];
+    if (nx == walk.front()) break;  // round a loop
     walk.push_back(nx);
+    if (!nx.worm) {
+      const int d = dist(nx);
+      if (d < best_d) {
+        best_d = d;
+        best_i = walk.size() - 1;
+      } else if (walk.size() - 1 > best_i + 256) {
+        break;  // long past the nearest point: it only leads away
+      }
+    }
   }
   // stop at the tile nearest the end (the first one at the least distance)
-  size_t best = 0;
-  int bd = INT32_MAX;
-  for (size_t i = 0; i < walk.size(); ++i) {
-    if (walk[i].worm) continue;
-    const int dd = std::max(std::abs(walk[i].x - end.x), std::abs(walk[i].y - end.y));
-    if (dd < bd) {
-      bd = dd;
-      best = i;
-    }
-  }
-  walk.resize(best + 1);
+  walk.resize(best_i + 1);
   return walk;
 }
 

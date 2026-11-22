@@ -514,17 +514,18 @@ TEST(chain_research_select_count_open) {
   CHECK(sim.exec(SelectNode{kNodeSignalling}).ok);
   CHECK(run_until(sim, 90000, [&] { return node(sim, kNodeSignalling).deeds[0].progress >= kDeedSignallingTimber; }));
   CHECK_EQ(node(sim, kNodeBridgesTunnels).deeds[0].progress, counted3);
-  // node 1 needs two trains under way: it waits
+  // node 1 needs two trains owned: it waits
   CHECK(node(sim, kNodeSignalling).state == NodeState::Selected);
   CHECK(sim.test(BuildSignal{{15, 10}, Piece::WE, SignalKind::Path, SignalFacing::Forward}).reason == Reason::Locked);
-  // a second train (30 timber) under way opens it; the next waiting node in tree order is selected
+  // a second train bought opens it, even standing stopped in its depot (an engine alone is no train yet); the next
+  // waiting node in tree order is selected
   CHECK(run_until(sim, 30000, [&] { return stock(sim, Good::Timber) >= kCostTankEngine; }));
   const uint32_t t2 = sim.exec(BuyVehicle{c.depot, VehicleKind::TankEngine}).train;
   CHECK(t2 != 0);
-  CHECK(sim.exec(AddOrder{t2, -1, OrderKind::Station, c.b}).ok);
-  CHECK(sim.exec(AddOrder{t2, -1, OrderKind::Station, c.a}).ok);
-  detail::set_crashes(sim, false);  // two trains on one line without signals: the 1b behaviour for this test
-  CHECK(sim.exec(StartStopTrain{t2, false}).ok);
+  for (int i = 0; i < 40; ++i) sim.step();
+  CHECK(node(sim, kNodeSignalling).state == NodeState::Selected);
+  CHECK(sim.exec(BuyVehicle{c.depot, VehicleKind::LogWagon}).train == t2);
+  CHECK(sim.train(t2).depot != 0 && sim.train(t2).stopped);
   CHECK(run_until(sim, 200, [&] { return node(sim, kNodeSignalling).state == NodeState::Open; }));
   CHECK(node(sim, kNodeSignalling).opened_tick > 0);
   CHECK_EQ(selected_node(sim), kNodeStrongerEngine);
@@ -844,10 +845,13 @@ TEST(chain_depot_hint_while_signals_are_locked) {
   for (const Hint& h : hints(sim))
     if (h.kind == HintKind::DepotBlocked) {
       CHECK(h.locked_by == kNodeSignalling);
-      CHECK(hint_text(sim, h).find("line of its own") != std::string::npos);
+      CHECK(hint_text(sim, h) == "Train " + std::to_string(t2) +
+                                     " waits in the depot: the line is in use. Signalling lets trains share a line.");
     }
-  // a train held in its depot is not under way
-  CHECK_EQ(node(sim, kNodeSignalling).deeds[1].progress, 1);
+  // the held train counts for Signalling: the company owns two trains
+  CHECK(node(sim, kNodeSignalling).deeds[1].kind == DeedKind::TrainsOwned);
+  CHECK_EQ(node(sim, kNodeSignalling).deeds[1].progress, 2);
+  CHECK(node(sim, kNodeSignalling).deeds[1].done);
   CHECK(sim.exec(SetSandbox{true}).ok);
   for (const Hint& h : hints(sim))
     if (h.kind == HintKind::DepotBlocked) {

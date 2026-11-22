@@ -45,9 +45,9 @@ constexpr int64_t kCostSignal = 5;           // timber per new signal (changing 
 constexpr int64_t kCostTankEngine = 120;     // timber (free while the company has no engine)
 constexpr int64_t kCostTenderEngine = 300;   // timber
 // research deeds
-constexpr int64_t kDeedSignallingTimber = 300;   // Signalling: timber made ...
-constexpr int64_t kDeedSignallingTrains = 2;     // ... and trains under way
-constexpr int64_t kDeedEngineTimber = 800;       // A stronger engine: timber made ...
+constexpr int64_t kDeedSignallingTimber = 240;   // Signalling: timber made ...
+constexpr int64_t kDeedSignallingTrains = 2;     // ... and trains owned (DeedKind::TrainsOwned)
+constexpr int64_t kDeedEngineTimber = 500;       // A stronger engine: timber made ...
 constexpr int64_t kDeedEngineTowns = 2;          // ... and towns linked
 constexpr int64_t kDeedBridgesTimber = 1200;     // Bridges and tunnels: timber made ...
 constexpr int64_t kDeedBridgesStations = 3;      // ... and stations
@@ -213,8 +213,10 @@ enum class DeedKind : uint8_t {
   TrainsRunning = 1,  // `target` trains under way at once (an engine, out of the depot, not stopped, not wrecked)
   TownsLinked = 2,    // `target` towns joined by track (a station within kTownLinkReach of each town's centre)
   Stations = 3,       // `target` stations
+  TrainsOwned = 4,    // 2a 19:45: `target` trains owned (an engine and at least one wagon), held in a depot or not
 };
-const char* deed_key(DeedKind k);  // "deed_made", "deed_trains_running", "deed_towns_linked", "deed_stations"
+const char* deed_key(DeedKind k);  // "deed_made", "deed_trains_running", "deed_towns_linked", "deed_stations",
+                                   // "deed_trains_owned"
 struct DeedView {
   DeedKind kind = DeedKind::Made;
   Good good = Good::Timber;  // Made

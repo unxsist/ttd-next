@@ -17,7 +17,8 @@ Code: `core/src/chain.cpp`; the contract is `core/include/wb/chain.h`.
 | Kind | Done when | How it counts |
 |---|---|---|
 | Made | `target` of a good made (a raw good: loaded onto trains) | Counted only while the node is selected. Switching away keeps the count; coming back goes on from it. (Sharpened: the plan said "from the moment the node is selected"; keeping the count when switching makes trying another node free) |
-| Trains running | `target` trains under way at once | An engine at its front, out of the depot, not stopped by the player, not wrecked |
+| Trains running | `target` trains under way at once | An engine at its front, out of the depot, not stopped by the player, not wrecked (not used by a 2a node) |
+| Trains owned | `target` trains the company owns | An engine at its front and at least one wagon, not wrecked; in a depot or out, held or not |
 | Towns linked | `target` towns joined by track | A town counts when a station has a platform tile within 5 tiles of its centre; towns count together when their stations lie on one connected piece of track (bridges and tunnels join their ends; crossing pieces on one tile do not join). Never asks for more towns than the map has |
 | Stations | `target` stations | All stations of the company |
 
@@ -29,20 +30,26 @@ tree order is selected (the player may change it).
 
 | Node | Opens | Deeds |
 |---|---|---|
-| Signalling | the signal tool: all six kinds, the drag and Suggest | 300 timber made; two trains under way |
-| A stronger engine | the tender engine | 800 timber made; two towns linked |
+| Signalling | the signal tool: all six kinds, the drag and Suggest | 240 timber made; two trains (owned) |
+| A stronger engine | the tender engine | 500 timber made; two towns linked |
 | Bridges and tunnels | bridges longer than four tiles head to head; tunnels | 1,200 timber made; three stations |
 | Brick and stone (later) | shown locked | |
 | The next age (later) | shown locked | |
 
-The amounts are in the table at the top of `chain.h`. They are set for an hour's pace (modelled in
-`core/tests/scripts/chain-pace.txt`; `16-goods-and-stock.md`, "The pace"): Signalling about 10 minutes after the first
-log train starts, A stronger engine about 25, Bridges and tunnels about 45, when the player joins a second camp once a
-second engine can be paid and a third after Signalling. With one camp alone (20 logs a minute) they take about 13, 55
-and 115 minutes. Signalling's second deed (two trains under way) is why the second camp comes before Signalling in the
-model, not after it: signals are locked until then, so the second train needs a line of its own. A second train put
-on the first train's line is held in its depot (1c's depot rule); its hint then names the Signalling node
-(`Hint::locked_by`) and asks for a line of its own. A train held in its depot does not count as under way.
+The amounts are in the table at the top of `chain.h`, set for an hour's pace by a model of the natural play
+(`core/tests/scripts/chain-pace.txt`; `16-goods-and-stock.md`, "The pace"): Signalling about 10 minutes after the first
+log train starts, A stronger engine about 25, Bridges and tunnels about 45.
+
+**Problem, research, solution**. Signalling's second deed is "two trains", not
+"two trains under way": the natural move after the first train is a second train on the same line, and that train is
+held in its depot while the first is on the line (1c's depot rule), because the cure is signals. Buying it ticks the
+deed; its hint ("Train 2 waits in the depot: the line is in use. Signalling lets trains share a line.") carries
+`Hint::locked_by`, so the tray shows the Signalling node's picture and its progress; a few minutes later signals open,
+Suggest signals a second platform at each end, and both trains share the line. (Before: "two trains under way", which
+a held train could not meet, so the only way out was a second, separate line that nobody would guess.)
+
+With one camp alone (20 logs a minute; `chain-first.txt`) the nodes open at about 10, 37 and 97 minutes: the later
+nodes come within the hour only when the player joins a second and a third camp.
 
 ## Locks
 

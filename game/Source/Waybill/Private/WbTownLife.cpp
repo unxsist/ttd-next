@@ -294,8 +294,11 @@ void AWbTownLife::Smoke(float Dt)
 
 	const FTransform Cx = Rig->Camera->GetComponentTransform();
 	const FVector Eye = Cx.GetLocation(), Right = Cx.GetRotation().GetRightVector(), Up = Cx.GetRotation().GetUpVector();
-	const float Alpha = T.F(TEXT("life.smoke_alpha"), 0.55f) * Zoom, Grow = T.F(TEXT("life.smoke_grow"), 5.0f);
-	const FLinearColor Tint(T.F(TEXT("life.smoke_grey"), 0.86f), T.F(TEXT("life.smoke_grey"), 0.86f), T.F(TEXT("life.smoke_grey"), 0.86f) * 1.02f);
+	// TTD's trick: the further out, the bigger the wisps, so a town still breathes at the normal zoom (40 tiles)
+	const float Far = FMath::SmoothStep(T.F(TEXT("life.smoke_near_tiles"), 14.0f), T.F(TEXT("life.smoke_far_tiles"), 45.0f), Tiles);
+	const float SizeK = FMath::Lerp(1.0f, T.F(TEXT("life.smoke_far_size"), 2.6f), Far);
+	const float Alpha = T.F(TEXT("life.smoke_alpha"), 0.65f) * Zoom * FMath::Lerp(1.0f, T.F(TEXT("life.smoke_far_alpha"), 1.3f), Far), Grow = T.F(TEXT("life.smoke_grow"), 5.0f);
+	const FLinearColor Tint(T.F(TEXT("life.smoke_grey"), 0.96f), T.F(TEXT("life.smoke_grey"), 0.96f), T.F(TEXT("life.smoke_grey"), 0.96f) * 1.02f);
 	struct FQ { FVector P; float Size, Spin, A; int32 Frame; double D; };
 	TArray<FQ> Q;
 	Q.Reserve(Puffs.Num());
@@ -305,7 +308,7 @@ void AWbTownLife::Smoke(float Dt)
 		const float A = Alpha * Sources[F.Src].Strength * FMath::SmoothStep(0.0f, 0.08f, t) * FMath::Pow(1.0f - t, 1.6f);
 		if (A < 0.004f) { continue; }
 		// the sheet's puffs fill about 0.62 of their frame
-		const float R = F.Size * (0.5f + Grow * FMath::Sqrt(t));
+		const float R = F.Size * SizeK * (0.5f + Grow * FMath::Sqrt(t));
 		Q.Add(FQ{ F.P, 2.0f * R / 0.62f, F.Spin, A, F.Frame, FVector::DistSquared(F.P, Eye) });
 	}
 	Q.Sort([](const FQ& A, const FQ& B) { return A.D > B.D; });

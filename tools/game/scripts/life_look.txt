@@ -1,6 +1,7 @@
 # night-life (WbTownLife.cpp): the towns' small life from the game camera on seed 1 with towns and rivers on: chimney
-# smoke over Feldark at the normal zoom (40 tiles) and the closest (12), in rows of frames; a level crossing whose
-# gates close for a train and open after it; the smoke's cost at the town view (Top preset, A B A B).
+# smoke over Feldark at the normal zoom (40 tiles) and the closest (12), in rows of frames; water birds on a lake and a
+# river reach (the spots the game logs as "town life: water birds at tile ..."); a level crossing whose gates close for
+# a train and open after it; the cost at the town view (Top preset, A B A B).
 #   tools/game/run.sh life-look tools/game/scripts/life_look.txt --res 3440x1440 [--packaged]
 world towns 1
 world rivers 1
@@ -15,6 +16,8 @@ waitsec 1.0
 jshot life01_town_40_b
 waitsec 1.0
 jshot life01_town_40_c
+waitsec 1.0
+jshot life01_town_40_d
 world cam town -35 12
 wait 40
 jshot life02_town_12_a
@@ -28,13 +31,29 @@ world cam village -40 24
 wait 40
 jshot life03_village_24
 
-world cam mouth -40 16
+# water birds: swans on the lake by (54.5, 50.5), mallards by (65.5, 49.5), a pair on the river at (59.5, 97.5)
+cam 54.5 50.5 -40 12
 wait 40
-jshot life04_mouth_16_a
-waitsec 1.5
-jshot life04_mouth_16_b
+jshot life05_swans_12_a
+waitsec 2.0
+jshot life05_swans_12_b
+waitsec 2.0
+jshot life05_swans_12_c
+cam 54.5 50.5 -40 40
+wait 40
+jshot life06_swans_40
+cam 65.5 49.5 -40 12
+wait 40
+jshot life07_ducks_12_a
+waitsec 2.0
+jshot life07_ducks_12_b
+cam 59.5 97.5 -40 12
+wait 40
+jshot life08_river_ducks_12_a
+waitsec 2.0
+jshot life08_river_ducks_12_b
 
-# the crossing (as smoke_world.txt): track across the lane south of Feldark, a train over it
+# the crossing (as smoke_world.txt), the line made longer either side so the train leaves the crossing behind
 hud on
 tool track
 cam 21 38.5 -40 14
@@ -49,6 +68,8 @@ jshot life10_crossing_preview
 xrelease
 expect exec_ok
 expect world crossings_min 1
+xdrag tile:24.5,38.5 tile:32.5,38.5 20
+xdrag tile:18.5,38.5 tile:12.5,38.5 20
 tool none
 hud off
 wait 40
@@ -61,45 +82,57 @@ xclick
 expect exec_ok
 tool none
 hud off
+cam 22 38.5 -40 16
 waitsec 0.5
 jshot life12_gates_a
-waitsec 0.5
+waitsec 0.6
 jshot life12_gates_b
-waitsec 0.5
+waitsec 0.6
 jshot life12_gates_c
-waitsec 0.5
+waitsec 0.8
 jshot life12_gates_d
-waitsec 0.8
+waitsec 1.0
 jshot life12_gates_e
-waitsec 0.8
+waitsec 1.0
 jshot life12_gates_f
 waitsec 1.0
 jshot life12_gates_g
 waitsec 1.0
 jshot life12_gates_h
-waitsec 1.5
+waitsec 1.0
 jshot life12_gates_i
-waitsec 1.5
+waitsec 1.0
 jshot life12_gates_j
-waitsec 2.0
+waitsec 1.0
 jshot life12_gates_k
-waitsec 3.0
+waitsec 1.0
 jshot life12_gates_l
+waitsec 1.5
+jshot life12_gates_m
+waitsec 1.5
+jshot life12_gates_n
+waitsec 2.0
+jshot life12_gates_o
 
-# the cost: the town at 40 tiles, Top preset, smoke on and off twice
+# the cost: the town at 40 tiles, Top preset, the town life on and off twice
 fps free
 preset 3
 world cam town -35 40
 waitsec 8
-perf smoke_on1 6
+perf life_on1 6
 console wb.Set life.smoke 0
+console wb.Set life.gates 0
+console wb.Set life.waterbirds 0
 waitsec 2
-perf smoke_off1 6
+perf life_off1 6
 console wb.Set life.smoke 1
+console wb.Set life.gates 1
+console wb.Set life.waterbirds 1
 waitsec 3
-perf smoke_on2 6
+perf life_on2 6
 console wb.Set life.smoke 0
+console wb.Set life.gates 0
+console wb.Set life.waterbirds 0
 waitsec 2
-perf smoke_off2 6
-console wb.Set life.smoke 1
+perf life_off2 6
 quit

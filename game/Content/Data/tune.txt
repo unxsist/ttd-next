@@ -206,17 +206,22 @@ flora.fo2_reed = 0.44 0.52 0.24
 # night-life (WbTownLife.cpp): the towns' small life, only looked at. Chimney smoke: thin grey-white wisps from about
 # life.smoke_share of the houses (the inn more, shops fewer), puffs life.smoke_hz a second living life.smoke_life s,
 # rising life.smoke_rise_cms and bent away by the one wind (wind.*, life.smoke_wind of the steam's), fading out between
-# life.smoke_full_tiles and life.smoke_off_tiles across. Gates: a level crossing's gates swing across the road
+# life.smoke_full_tiles and life.smoke_off_tiles across; wider views draw the wisps bigger (life.smoke_far_size at
+# life.smoke_far_tiles across) so a town breathes at the normal zoom. Gates: a level crossing's gates swing across the road
 # (life.gate_swing_s) while a train is within life.gate_near_tiles coming or life.gate_on_tiles of it, held
 # life.gate_hold_s after its last vehicle. 0 turns each off.
 life.smoke = 1
 life.smoke_share = 0.33
 life.smoke_hz = 2.2
-life.smoke_life = 7.0
+life.smoke_life = 8.0
 life.smoke_size_cm = 45
 life.smoke_grow = 5.0
-life.smoke_alpha = 0.55
-life.smoke_grey = 0.86
+life.smoke_alpha = 0.65
+life.smoke_near_tiles = 14
+life.smoke_far_tiles = 45
+life.smoke_far_size = 2.6
+life.smoke_far_alpha = 1.3
+life.smoke_grey = 0.96
 life.smoke_rise_cms = 110
 life.smoke_buoy_cms = 30
 life.smoke_drag = 0.6

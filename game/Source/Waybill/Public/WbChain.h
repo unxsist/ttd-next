@@ -93,6 +93,7 @@ struct FWbWorksKind
 	TArray<int32> Makes;    // goods out
 	bool bLocked = false;
 	FName LockedBy;
+	uint8 CoreKind = 1;     // the core's works kind (wbg::WorksKindInfo: 0 camp, 1 sawmill)
 };
 
 // ------------------------------------------------------------------------------------------------ trains
@@ -175,6 +176,7 @@ struct FWbNode
 	FIntPoint Cell = FIntPoint(0, 0);   // its place in the tree: column (age order), row
 	TArray<int32> After;    // nodes drawn before it (a line from each); none in this step but the "later" ones
 	double OpenedAt = -1e9; // FPlatformTime::Seconds() when it opened (a short glow)
+	uint32 CoreId = 0;      // the core's node id
 };
 
 /** A thing that may be locked, by its action id (tool_signal, tool_tunnel, buy_<kind>, sig_kind_<n>, bridge_long). */
@@ -282,12 +284,12 @@ public:
 	bool ScriptUntil(const FString& What, uint32 A, int32 N, bool& bMet) const;
 
 private:
-	void Fill();            // the views from the core (or the stand-ins)
-	void FillStandIn();
+	void Fill();            // the views from the core
+	void FillPulse();
 	void PostNews(EWbNewsKind Kind, FName Picture, const FString& Line, FIntPoint Tile, uint32 Train = 0, uint32 Station = 0);
 
 	UWbGame* Game = nullptr;
-	bool bStandIn = true;
+	bool bStandIn = false;
 	bool bSandbox = false;
 	bool bResearchOpen = false;
 	int32 WorksKind = 0;
@@ -301,9 +303,11 @@ private:
 	TArray<FWbNews> NewsV;
 	FWbCost PreviewCostV;
 	FName PulseV;
-	TSet<FIntPoint> FullLoadStandIn;
 	TMap<FString, FVector2D> Plan;     // the script's planned layout (chain plan)
 	bool PlanLayout(FString& OutWhy);
-     // (train, order) with full load, until the core holds it
+	uint64 EventSeq = 0;    // the core's chain events seen
+	TSet<uint32> HintsSeen; // crash and waiting hints already in the tray
+	bool bFilled = false;   // the first fill after a reset posts no news
+	uint64 SeenStockRev = ~0ull;
 	friend class FWbChainImpl;
 };

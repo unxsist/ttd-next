@@ -20,6 +20,7 @@ namespace wbg
 		std::unique_ptr<Core> ghost;   // the preview's state (a copy of sim with the previewed command applied)
 		bool world_towns = true, world_rivers = true;   // world: the map maker's options for the next new_game
 		bool world_fields = true;                       // fields: with towns
+		bool world_camps = false;                       // 2a: camps, and the map starts as a game
 		// world-game's drawing test (debug_fake_world): per tile kind 0 none, 1 river, 2 road, 3 house
 		struct Fake { u8 kind = 0, links = 0, out = 0xFF, facing = 1, hkind = 0, variant = 0, rocks = 0; bool rapid = false; u32 town = 0; };
 		std::vector<Fake> fake;
@@ -125,6 +126,12 @@ namespace wbg
 			for (const wb::TileXY& t : c.rocks_cleared) { r.rocks_cleared.push_back(TileRef{ t.x, t.y }); }
 			for (const wb::PieceAt& p : c.crossings_added) { r.crossings_added.push_back(TileRef{ p.tile.x, p.tile.y }); }
 			for (const wb::PieceAt& p : c.crossings_removed) { r.crossings_removed.push_back(TileRef{ p.tile.x, p.tile.y }); }
+			// 2a
+			for (const wb::GoodAmount& g : c.cost) { r.cost.push_back(GoodCount{ u8(g.good), g.amount }); }
+			for (const wb::GoodShort& g : c.missing) { r.missing.push_back(GoodShort{ u8(g.good), g.need, g.have }); }
+			r.locked_by = c.locked_by;
+			for (const wb::WorksAt& w : c.works_added) { r.works_added.push_back(WorksAt{ w.id, u8(w.kind), w.tile.x, w.tile.y, w.w, w.h, w.rotated }); }
+			for (const wb::WorksAt& w : c.works_removed) { r.works_removed.push_back(WorksAt{ w.id, u8(w.kind), w.tile.x, w.tile.y, w.w, w.h, w.rotated }); }
 			return r;
 		}
 
@@ -170,6 +177,12 @@ namespace wbg
 			case CmdKind::RemoveSignal: return wb::RemoveSignal{ T(c.x, c.y), wb::Piece(c.piece) };
 			case CmdKind::RemoveSignals: return wb::RemoveSignals{ T(c.x, c.y), wb::Piece(c.piece), T(c.x1, c.y1) };
 			case CmdKind::PlaceSuggested: return wb::PlaceSuggested{ T(c.x, c.y) };
+			// 2a
+			case CmdKind::PlaceWorks: return wb::BuildWorks{ T(c.x, c.y), wb::WorksKind(u8(c.target)), (c.dir & 1) != 0 };
+			case CmdKind::RemoveWorks: return wb::RemoveWorks{ T(c.x, c.y) };
+			case CmdKind::SetFullLoad: return wb::SetOrderFullLoad{ c.id, c.index, c.flag };
+			case CmdKind::SelectResearch: return wb::SelectNode{ u32(c.index < 0 ? 0 : c.index) };
+			case CmdKind::SetSandbox: return wb::SetSandbox{ c.flag };
 			}
 			return wb::Undo{};
 		}
@@ -185,6 +198,7 @@ namespace wbg
 		mo.towns = impl->world_towns;
 		mo.rivers = impl->world_rivers;
 		mo.fields = impl->world_fields;
+		mo.camps = impl->world_camps;     // 2a
 		impl->sim.new_game(seed, w, h, mo);
 		if (impl->fake_on) { debug_fake_world(true); }
 	}
@@ -298,12 +312,6 @@ namespace wbg
 		/** 1c: a signal command while the core has no signals yet: refused plainly. */
 		bool NoSignals(const Cmd& c, Result& out)
 		{
-			if (u8(c.kind) >= u8(CmdKind::PlaceWorks))
-			{
-				// 2a: until the core's chain is in, its commands are refused plainly (never mapped to another command)
-				out = Result(); out.ok = false; out.text = "The chain is not in this build yet."; out.key = "no_chain";
-				return true;
-			}
 			if (u8(c.kind) < u8(CmdKind::BuildSignal) || Core::has_signals()) { return false; }
 			out = Result(); out.ok = false; out.text = "Signals are not in this build yet."; out.key = "no_signals";
 			return true;
@@ -435,7 +443,7 @@ namespace wbg
 	std::vector<Order> Core::orders(u32 train) const
 	{
 		std::vector<Order> o;
-		for (const wb::Order& x : impl->sim.orders(train)) { o.push_back(Order{ OrderKind(u8(x.kind)), x.target, x.non_stop }); }
+		for (const wb::Order& x : impl->sim.orders(train)) { o.push_back(Order{ OrderKind(u8(x.kind)), x.target, x.non_stop, x.full_load }); }
 		return o;
 	}
 	std::vector<u32> Core::trains_calling_at(u32 station) const { return impl->sim.trains_calling_at(station); }
@@ -802,4 +810,99 @@ namespace wbg
 			if (point(x, y) >= 4 && hv % 9 == 0) F(x, y).rocks = u8(1 + hv % 3);
 		}
 	}
+}
+
+// ------------------------------------------------------------------------------------------------ 2a: the chain
+
+namespace wbg
+{
+	namespace
+	{
+		std::vector<GoodCount> Goods(const std::vector<wb::GoodAmount>& v) { std::vector<GoodCount> o; for (const wb::GoodAmount& g : v) { o.push_back(GoodCount{ u8(g.good), g.amount }); } return o; }
+		WorksInfo CopyWorks(const wb::WorksView& w)
+		{
+			WorksInfo o;
+			o.id = w.id; o.kind = u8(w.kind); o.x = w.tile.x; o.y = w.tile.y; o.w = w.w; o.h = w.h; o.rotated = w.rotated; o.level = w.level;
+			o.input = Goods(w.input); o.output = Goods(w.output); o.working = w.working; o.made = w.made; o.stations = w.stations; o.sends_to = w.sends_to;
+			return o;
+		}
+	}
+
+	void Core::set_world_camps(bool camps) { impl->world_camps = camps; }
+	bool Core::world_camps() const { return impl->sim.map_options().camps; }
+	int Core::good_count() { return wb::kGoodCount; }
+	std::string Core::good_key(u8 good) { return good < wb::kGoodCount ? wb::good_key(wb::Good(good)) : ""; }
+	std::string Core::good_name(u8 good) { return good < wb::kGoodCount ? wb::good_name(wb::Good(good)) : ""; }
+	bool Core::good_raw(u8 good) { return good < wb::kGoodCount && wb::good_info(wb::Good(good)).raw; }
+	i64 Core::stock(u8 good) const { return good < wb::kGoodCount ? wb::stock(impl->sim, wb::Good(good)) : 0; }
+	std::vector<GoodCount> Core::stock() const { return Goods(wb::stock(impl->sim)); }
+	std::vector<u8> Core::goods_in_play() const { std::vector<u8> o; for (wb::Good g : wb::goods_in_play(impl->sim)) { o.push_back(u8(g)); } return o; }
+	u64 Core::stock_revision() const { return wb::stock_revision(impl->sim); }
+	WorksKindInfo Core::works_kind(u8 kind)
+	{
+		WorksKindInfo o;
+		if (kind >= wb::kWorksKindCount) { return o; }
+		const wb::WorksKindInfo& k = wb::works_kind_info(wb::WorksKind(kind));
+		o.kind = kind; o.key = k.key; o.name = k.name; o.source = k.source; o.w = k.w; o.h = k.h;
+		o.takes = Goods(k.takes); o.makes = Goods(k.makes); o.ticks_per_unit = k.ticks_per_unit; o.pile_cap = k.pile_cap;
+		return o;
+	}
+	std::vector<u8> Core::placeable_works() const { std::vector<u8> o; for (wb::WorksKind k : wb::placeable_works(impl->sim)) { o.push_back(u8(k)); } return o; }
+	std::vector<WorksInfo> Core::works() const { std::vector<WorksInfo> o; for (const wb::WorksView& w : wb::works(impl->sim)) { o.push_back(CopyWorks(w)); } return o; }
+	u32 Core::works_at(i32 x, i32 y) const { return x < 0 || y < 0 || x >= width() || y >= height() ? 0 : wb::works_at(impl->sim, T(x, y)); }
+	u64 Core::works_revision() const { return wb::works_revision(impl->sim); }
+	StationCargo Core::station_goods(u32 station) const
+	{
+		const wb::StationGoods g = wb::station_goods(impl->sim, station);
+		StationCargo o;
+		o.station = g.station; o.waiting = Goods(g.waiting); o.reaches = g.reaches;
+		for (wb::Good x : g.gives) { o.gives.push_back(u8(x)); }
+		for (wb::Good x : g.takes) { o.takes.push_back(u8(x)); }
+		return o;
+	}
+	std::vector<u32> Core::works_in_reach(i32 x0, i32 y0, i32 x1, i32 y1) const { return wb::works_in_reach(impl->sim, T(x0, y0), T(x1, y1)); }
+	bool Core::vehicle_carries(VehicleKind k, u8& good, i32& capacity)
+	{
+		wb::Good g = wb::Good::Logs; int32_t c = 0;
+		const bool b = wb::vehicle_carries(wb::VehicleKind(u8(k)), g, c);
+		good = u8(g); capacity = c;
+		return b;
+	}
+	TrainLoad Core::train_cargo(u32 train) const
+	{
+		const wb::TrainCargo c = wb::train_cargo(impl->sim, train);
+		TrainLoad o;
+		for (const wb::VehicleLoad& v : c.vehicles) { o.vehicles.push_back(VehicleLoad{ VehicleKind(u8(v.kind)), v.carries, u8(v.good), v.amount, v.capacity }); }
+		o.unloading = c.unloading; o.loading = c.loading; o.waiting_full_load = c.waiting_full_load;
+		return o;
+	}
+	std::vector<NodeInfo> Core::research_nodes() const
+	{
+		std::vector<NodeInfo> o;
+		for (const wb::NodeView& n : wb::research_nodes(impl->sim))
+		{
+			NodeInfo x;
+			x.id = n.id; x.key = n.key; x.name = n.name; x.state = u8(n.state); x.col = n.col; x.row = n.row; x.after = n.after; x.opened_tick = n.opened_tick;
+			for (wb::Unlock u : n.opens) { x.opens.push_back(u8(u)); }
+			for (const wb::DeedView& d : n.deeds) { x.deeds.push_back(DeedInfo{ u8(d.kind), u8(d.good), d.target, d.progress, d.done }); }
+			o.push_back(x);
+		}
+		return o;
+	}
+	u32 Core::selected_node() const { return wb::selected_node(impl->sim); }
+	u32 Core::locked_by(u8 unlock) const { return unlock < wb::kUnlockCount ? wb::locked_by(impl->sim, wb::Unlock(unlock)) : 0; }
+	u32 Core::vehicle_locked_by(VehicleKind k) const { return wb::vehicle_locked_by(impl->sim, wb::VehicleKind(u8(k))); }
+	u64 Core::research_revision() const { return wb::research_revision(impl->sim); }
+	std::vector<GoodCount> Core::vehicle_cost(VehicleKind k) const { return Goods(wb::vehicle_cost(impl->sim, wb::VehicleKind(u8(k)))); }
+	std::vector<ChainEventInfo> Core::chain_events(u64 after_seq) const
+	{
+		std::vector<ChainEventInfo> o;
+		for (const wb::ChainEvent& e : wb::chain_events(impl->sim, after_seq))
+		{
+			o.push_back(ChainEventInfo{ e.seq, e.tick, u8(e.kind), u8(e.good), e.station, e.works, e.node, e.train, e.tile.x, e.tile.y });
+		}
+		return o;
+	}
+	bool Core::sandbox() const { return wb::sandbox(impl->sim); }
+	i32 Core::reach() { return wb::kReach; }
 }

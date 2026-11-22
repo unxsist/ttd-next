@@ -56,7 +56,7 @@ EWbTool FWbTools::FromName(const FString& S)
 void FWbTools::Turn()
 {
 	if (Tool == EWbTool::Station) { StationAxis ^= 1; }
-	else if (Tool == EWbTool::Works) { WorksTurn = (WorksTurn + 1) & 3; }     // 2a
+	else if (Tool == EWbTool::Works) { WorksTurn = (WorksTurn + 1) & 1; }     // the core turns a works one way (rotated)     // 2a
 	else if (Tool == EWbTool::Depot)
 	{
 		// W, N, E, S, round: clockwise seen from above
@@ -255,7 +255,8 @@ bool FWbTools::CommandNow(wbg::Cmd& C, TArray<wbg::PieceRef>& ExtraRed) const
 			return true;
 		}
 		const FIntRect R = WorksTiles();
-		C.kind = wbg::CmdKind::PlaceWorks; C.x = R.Min.X; C.y = R.Min.Y; C.dir = uint8(WorksTurn & 3); C.target = uint32(Game->Chain().GetWorksKind());
+		C.kind = wbg::CmdKind::PlaceWorks; C.x = R.Min.X; C.y = R.Min.Y; C.dir = uint8(WorksTurn & 1);
+		C.target = Game->Chain().WorksKinds().IsValidIndex(Game->Chain().GetWorksKind()) ? Game->Chain().WorksKinds()[Game->Chain().GetWorksKind()].CoreKind : 1;
 		return true;
 	}
 	case EWbTool::Train:
@@ -413,6 +414,7 @@ void FWbTools::Show(const wbg::Cmd& C, const TArray<wbg::PieceRef>& ExtraRed)
 	{
 		const bool bPlace = C.kind == wbg::CmdKind::PlaceWorks;
 		Game->GetChainDraw()->ShowGhost(bPlace, int32(C.target), WorksTiles(), WorksTurn, Preview.ok);
+		UpdateHint();
 		bHasPreview = true;
 		bPreviewOk = Preview.ok;
 		Game->GetRail()->ShowPreview(Core, Core.preview_core(), Preview, ExtraRed);

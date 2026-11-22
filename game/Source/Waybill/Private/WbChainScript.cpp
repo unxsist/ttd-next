@@ -109,7 +109,7 @@ bool FWbChain::PlanLayout(FString& OutWhy)
 						if (Cf.Intersect(FIntRect(Xb, Wy0, Xb + 3, Wy0 + 2))) { continue; }
 						if (bChain)
 						{
-							wbg::Cmd W; W.kind = wbg::CmdKind::PlaceWorks; W.x = Xb; W.y = Wy0; W.dir = 0; W.target = 0;
+							wbg::Cmd W; W.kind = wbg::CmdKind::PlaceWorks; W.x = Xb; W.y = Wy0; W.dir = 0; W.target = 1;     /* the core's sawmill */
 							if (!Ok(W)) { continue; }
 						}
 						const int32 Dy = Ws == 0 ? Y - 1 : Y + 1;
@@ -177,7 +177,6 @@ bool FWbChain::ScriptRun(const TArray<FString>& A, FString& OutError)
 	if (C == TEXT("fullload") && A.Num() > 3)
 	{
 		wbg::Cmd X; X.kind = wbg::CmdKind::SetFullLoad; X.id = uint32(FCString::Atoi(*A[1])); X.index = FCString::Atoi(*A[2]); X.flag = A[3] != TEXT("off");
-		if (bStandIn) { const FIntPoint K(int32(X.id), X.index); if (X.flag) { FullLoadStandIn.Add(K); } else { FullLoadStandIn.Remove(K); } return true; }
 		const wbg::Result R = Game->Exec(X);
 		Game->Tools().LastExec = R; Game->Tools().bLastExecOk = R.ok;
 		return true;

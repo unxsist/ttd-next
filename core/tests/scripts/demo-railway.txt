@@ -1,0 +1,240 @@
+# wb_headless --script core/tests/scripts/demo-railway.txt
+# The demo railway (the notes of step demo-railway): a working, signalled railway behind the title screen. Seed 36 on the
+# game's new map (128 x 128, towns, rivers and fields on), land adjust on. Built as a player would, signalled with the
+# helper's suggestions (PlaceSuggested) except where noted "by hand".
+world towns 1
+world rivers 1
+world fields 1
+seed 36 128 128
+set adjust 1
+# a dip east of Norria where the platforms' crossovers go: brought up to the town's level first
+raise 79 51 80 51 81 51 82 51 80 52 81 52 80 53 81 53
+# ---- Norria (town, 42 houses): a terminus of four platforms east of the town, buffers west ----
+station 70 50 73 53 WE
+expect ok
+# the platforms' throat: rows 50 and 53 join rows 51 and 52; a scissors crossover at x 78-79
+track 74 50 WE 75 50
+track 76 50 NW 76 50
+track 74 53 WE 75 53
+track 76 53 SW 76 53
+track 74 51 WE 83 51
+expect ok
+track 74 52 WE 82 52
+expect ok
+track 76 51 SE 76 51
+track 76 52 NE 76 52
+track 78 52 SE 78 52
+track 78 51 NW 78 51
+track 79 52 SW 79 52
+track 79 51 NE 79 51
+# ---- the main line, double track, keeping right: north along columns 83 (south) and 84 (north) ----
+track 84 51 NW 84 51
+track 84 52 SN 84 60
+expect ok
+track 83 52 NW 83 52
+track 83 53 SN 83 61
+expect ok
+track 84 61 SE 84 61
+track 83 62 SE 83 62
+# ---- Lindir (village): a through station on the main line, then east to the turn north ----
+station 88 61 91 62 WE
+expect ok
+track 85 61 WE 104 61
+expect ok
+track 84 62 WE 103 62
+expect ok
+track 104 62 NW 104 62
+track 104 63 SN 104 70
+expect ok
+track 105 61 NW 105 61
+track 105 62 SN 105 69
+expect ok
+track 105 70 SE 105 70
+track 104 71 SE 104 71
+# ---- Ostrau (village): a terminus of two platforms, buffers east, crossovers at x 107-108 ----
+station 110 70 113 71 WE
+expect ok
+track 106 70 WE 109 70
+expect ok
+track 105 71 WE 109 71
+expect ok
+track 107 70 NW 107 70
+track 107 71 SE 107 71
+track 108 70 NE 108 70
+track 108 71 SW 108 71
+# ---- the branch to Sallia (single track): a double-track junction at row 54 (all four ways, a diamond across the
+# southbound track), west along row 54, north over the lake on a bridge, a passing loop, into Sallia from the east ----
+track 61 54 WE 83 54
+expect ok
+track 83 54 SW 83 54
+track 83 54 NW 83 54
+track 84 54 SW 84 54
+track 84 54 NW 84 54
+track 60 54 NE 60 54
+track 60 55 SN 60 56
+bridge 60 57 60 73
+expect ok
+track 60 74 SN 60 87
+expect ok
+track 60 88 SW 60 88
+# the passing loop: column 61, rows 79-83, on the flat at level 4
+track 60 78 SE 60 78
+expect ok
+track 61 78 NW 61 78
+expect ok
+track 61 79 SN 61 83
+expect ok
+track 61 84 SW 61 84
+expect ok
+track 60 84 NE 60 84
+expect ok
+# ---- Sallia (village): a terminus of two platforms east of the town, buffers west ----
+station 50 88 53 89 WE
+expect ok
+track 54 88 WE 59 88
+expect ok
+track 54 89 WE 55 89
+track 56 89 SW 56 89
+track 56 88 NE 56 88
+# ---- depots ----
+depot 69 51 E
+expect ok
+depot 49 88 E
+expect ok
+# ---- signals: the helper's suggestions, one layout at a time ----
+placesuggested 72 51        # Norria terminus: an exit at each platform, entries on both main tracks before the throat
+expect ok
+placesuggested 83 54        # the double-track junction: a path signal on each of its five legs, facing in
+expect ok
+placesuggested 89 61        # Lindir: an entry and an exit per platform track, each in its direction of travel
+expect ok
+placesuggested 84 57        # the double line north of the junction: one-way path signals, keeping right
+expect ok
+placesuggested 97 61        # the double line east of Lindir and up to Ostrau
+expect ok
+placesuggested 111 70       # Ostrau terminus
+expect ok
+placesuggested 61 81        # the passing loop on the branch
+expect ok
+placesuggested 52 88        # Sallia terminus
+expect ok
+# by hand: Norria's throat and the double-track junction are only two tiles apart, too close for a train to stand
+# between them (its tail would block the other). Signalled as one area: the signals between them come out, so trains
+# wait only outside it (north of the junction, on the branch, at the platforms' exits).
+unsignal 80 51 WE
+expect ok
+unsignal 80 52 WE
+expect ok
+unsignal 83 53 SN
+expect ok
+unsignal 84 53 SN
+expect ok
+expect signals 37
+expect suggest 61 81 layout_passing_loop 0
+# ---- trains: bought in the depots, mixed make-up, with orders (stations: 1 Norria, 2 Lindir, 3 Ostrau, 4 Sallia) ----
+# the main line: Norria - Lindir - Ostrau and back (four passenger trains, two goods trains non-stop)
+buy 1 tender
+buy 1 coach
+buy 1 coach
+buy 1 coach
+buy 1 coach
+order 1 add station 1
+order 1 add station 2
+order 1 add station 3
+order 1 add station 2
+buy 1 tank
+buy 1 coach
+buy 1 coach
+buy 1 coach
+order 2 add station 1
+order 2 add station 2
+order 2 add station 3
+order 2 add station 2
+buy 1 tender
+buy 1 coach
+buy 1 coach
+buy 1 coach
+buy 1 van
+order 3 add station 1
+order 3 add station 2
+order 3 add station 3
+order 3 add station 2
+buy 1 tank
+buy 1 coach
+buy 1 coach
+order 4 add station 1
+order 4 add station 2
+order 4 add station 3
+order 4 add station 2
+buy 1 tender
+buy 1 open
+buy 1 open
+buy 1 open
+buy 1 open
+buy 1 open
+order 5 add station 1
+order 5 add station 3
+buy 1 tank
+buy 1 van
+buy 1 van
+buy 1 van
+buy 1 van
+order 6 add station 3
+order 6 add station 1
+# the branch: Sallia - Norria (two trains: with one passing loop and two platforms at Sallia, a third deadlocks, in TTD
+# too); a ninth on the main line
+buy 2 tank
+buy 2 coach
+buy 2 coach
+order 7 add station 4
+order 7 add station 1
+buy 2 tank
+buy 2 open
+buy 2 open
+buy 2 open
+order 8 add station 1
+order 8 add station 4
+buy 1 tender
+buy 1 coach
+buy 1 coach
+buy 1 coach
+order 9 add station 1
+order 9 add station 2
+order 9 add station 3
+order 9 add station 2
+# a tenth: Ostrau - Norria
+buy 1 tank
+buy 1 coach
+buy 1 coach
+buy 1 coach
+order 10 add station 3
+order 10 add station 2
+order 10 add station 1
+order 10 add station 2
+expect trains 10
+start 1
+start 2
+start 3
+start 4
+start 5
+start 6
+start 7
+start 8
+start 9
+start 10
+
+# ---- proof (tools/game/make_demo.sh cuts the script here) ----
+# the start: ten trains leave two depots one after another (the last waits a couple of minutes in its depot)
+watch 7200
+expect watch crashes 0
+expect watch deadlocks 0
+# one game hour (108,000 ticks): no crash, no deadlock, no train without a route, no train waiting more than two
+# minutes at a signal or a platform, every train round many times
+watch 108000
+expect watch crashes 0
+expect watch deadlocks 0
+expect watch lost 0
+expect watch maxwait 3600
+expect watch minstops 20
+waits
+hints

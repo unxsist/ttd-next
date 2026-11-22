@@ -678,7 +678,7 @@ TEST(saves_without_signals_stay_1b) {
   const std::vector<uint8_t> b = sim.save();
   bool tag = false;
   for (size_t i = 0; i + 4 <= b.size(); ++i)
-    if (b[i] == 'S' && b[i + 1] == 'I' && b[i + 2] == 'G' && b[i + 3] == '1') tag = true;
+    if (b[i] == 'S' && b[i + 1] == 'I' && b[i + 2] == 'G' && (b[i + 3] == '1' || b[i + 3] == '2')) tag = true;
   CHECK(!tag);
   Sim other;
   CHECK(other.load(b));

@@ -66,7 +66,9 @@ contract with the game is `core/include/wb/signals.h`.
   path signal facing it asks for a path: the route finder (below) chooses the way, and the train reserves it piece by
   piece from the signal's piece to the next **safe place to stop**. If every piece is free, they are all reserved, the
   signal shows green for that train, and back to red once the train is past. If not, nothing is reserved, the train
-  stops at the signal and asks again every 20 ticks (TTD's path back-off).
+  stops at the signal and asks again every 20 ticks (TTD's path back-off). A train that has waited 20 seconds asks every tick (ours:
+  TTD's fixed order lets a train be passed over again and again by trains that come later; this keeps the longest
+  wait at a busy terminus under two minutes).
 - **A piece can be reserved** when no other train stands on it or on a piece that touches or crosses it on the same
   tile, and none of those pieces is reserved by another train. A bridge or tunnel inside is reserved as a whole.
 - **Safe places to stop** (TTD's): in front of the next signal facing the train when the way into it is the only way
@@ -120,7 +122,8 @@ with all exits red; behind a wreck; crashed; in a depot that it cannot leave.
 
 Worked out from the state when asked (nothing saved):
 
-- **Deadlock:** two or more trains each waiting for the next (a cycle in "waits for"). The place is the first
+- **Deadlock:** two or more trains each waiting for the next (a cycle in "waits for") for 20 seconds (600 ticks:
+  shorter mutual waits clear by themselves and are no deadlock). The place is the first
   train's signal; the fix, when the helper knows the layout there, is its suggestion.
 - **Long wait:** a train waiting at a signal for over 1,800 ticks (a minute), not in a deadlock.
 - **No route:** a train that is lost (`TrainInfo::lost`).

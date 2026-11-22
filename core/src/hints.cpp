@@ -11,7 +11,7 @@ using namespace detail;
 
 namespace {
 constexpr int32_t kLongWait = 1800;    // a minute at a signal
-constexpr int32_t kDeadlockWait = 90;  // every train of a cycle has waited this long
+constexpr int32_t kDeadlockWait = 600;  // every train of a cycle has waited this long (20 s: a passing mutual wait is no deadlock)
 constexpr int32_t kDepotWait = 300;
 
 const char* const kWaitKeys[] = {"",          "wait_signal",        "wait_train_ahead", "wait_junction",
@@ -91,7 +91,8 @@ std::vector<Hint> hints(const Sim& sim) {
   // deadlocks: cycles in "waits for"
   std::map<uint32_t, uint32_t> waits;  // train -> the train it waits for
   for (const Train& t : s.trains)
-    if (!t.wreck && !t.stopped && t.sig_wait >= kDeadlockWait && t.wait_train && s.find_train(t.wait_train))
+    if (!t.wreck && !t.stopped && t.sig_wait >= kDeadlockWait && t.wait_train && s.find_train(t.wait_train) &&
+        s.tick >= t.wait_train_since + uint64_t(kDeadlockWait))  // waiting for the same train all that time
       waits[t.id] = t.wait_train;
   std::vector<uint32_t> in_cycle;
   for (const auto& [start, first] : waits) {

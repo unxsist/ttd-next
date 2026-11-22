@@ -853,6 +853,7 @@ bool UWbGame::ClickWorld()
 	const wbg::Tile Ti = CoreSim->tile(T.HoverTile.X, T.HoverTile.Y);
 	if (Ti.depot) { OpenPanel(EWbPanel::Depot, Ti.depot); return true; }
 	if (Ti.station) { OpenPanel(EWbPanel::Station, Ti.station); return true; }
+	if (const uint32 Wk = CoreSim->works_at(T.HoverTile.X, T.HoverTile.Y)) { OpenPanel(EWbPanel::Works, Wk); return true; }     // 2a ui-panels: a camp or a sawmill
 	return false;
 }
 
@@ -882,6 +883,7 @@ void UWbGame::Action(FName Id)
 	else if (S == TEXT("dock_close")) { ClosePanel(); }
 	else if (S.StartsWith(TEXT("open_train_"))) { OpenPanel(EWbPanel::Train, uint32(FCString::Atoi(*S.RightChop(11)))); }
 	else if (S.StartsWith(TEXT("open_station_"))) { OpenPanel(EWbPanel::Station, uint32(FCString::Atoi(*S.RightChop(13)))); }
+	else if (S.StartsWith(TEXT("open_works_"))) { OpenPanel(EWbPanel::Works, uint32(FCString::Atoi(*S.RightChop(11)))); }     // 2a ui-panels
 	else if (S.StartsWith(TEXT("open_depot_"))) { OpenPanel(EWbPanel::Depot, uint32(FCString::Atoi(*S.RightChop(11)))); }
 	else if (S.StartsWith(TEXT("depot_sel_"))) { DepotSel = uint32(FCString::Atoi(*S.RightChop(10))); }
 	else if (S == TEXT("depot_new")) { bBuyList = !bBuyList; }

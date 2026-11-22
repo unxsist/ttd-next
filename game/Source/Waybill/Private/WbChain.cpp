@@ -203,13 +203,13 @@ void FWbChain::Fill()
 		for (const wbg::DeedInfo& D : X.deeds)
 		{
 			FWbDeed W;
-			W.Kind = D.kind == 0 ? EWbDeedKind::Made : D.kind == 1 ? EWbDeedKind::TrainsRunning : D.kind == 2 ? EWbDeedKind::TownsLinked : EWbDeedKind::Stations;
+			W.Kind = D.kind == 0 ? EWbDeedKind::Made : D.kind == 1 ? EWbDeedKind::TrainsRunning : D.kind == 2 ? EWbDeedKind::TownsLinked : D.kind == 4 ? EWbDeedKind::TrainsOwned : EWbDeedKind::Stations;
 			W.Good = W.Kind == EWbDeedKind::Made ? D.good : -1;
-			W.Picture = W.Kind == EWbDeedKind::Made ? GoodPicture(D.good) : W.Kind == EWbDeedKind::TrainsRunning ? FName(TEXT("deed_trains"))
+			W.Picture = W.Kind == EWbDeedKind::Made ? GoodPicture(D.good) : W.Kind == EWbDeedKind::TrainsRunning || W.Kind == EWbDeedKind::TrainsOwned ? FName(TEXT("deed_trains"))
 				: W.Kind == EWbDeedKind::TownsLinked ? FName(TEXT("deed_towns")) : FName(TEXT("deed_stations"));
 			W.Have = int32(D.progress); W.Need = int32(D.target); W.bDone = D.done;
 			W.Text = W.Kind == EWbDeedKind::Made ? FString(UTF8_TO_TCHAR(wbg::Core::good_key(D.good).c_str())) + TEXT(" made")
-				: W.Kind == EWbDeedKind::TrainsRunning ? FString(TEXT("trains under way")) : W.Kind == EWbDeedKind::TownsLinked ? FString(TEXT("towns linked")) : FString(TEXT("stations"));
+				: W.Kind == EWbDeedKind::TrainsRunning ? FString(TEXT("trains under way")) : W.Kind == EWbDeedKind::TrainsOwned ? FString(TEXT("trains")) : W.Kind == EWbDeedKind::TownsLinked ? FString(TEXT("towns linked")) : FString(TEXT("stations"));
 			Sum += W.Need > 0 ? FMath::Min(1.0f, float(W.Have) / float(W.Need)) : 1.0f;
 			N.Deeds.Add(W);
 		}
@@ -365,7 +365,7 @@ void FWbChain::FillPulse()
 	for (const FWbDeed& D : NodesV[SelectedV].Deeds)
 	{
 		if (D.bDone) { continue; }
-		if (D.Kind == EWbDeedKind::TrainsRunning) { PulseV = TEXT("tool_depot"); return; }
+		if (D.Kind == EWbDeedKind::TrainsRunning || D.Kind == EWbDeedKind::TrainsOwned) { PulseV = TEXT("tool_depot"); return; }
 		if (D.Kind == EWbDeedKind::Stations) { PulseV = TEXT("tool_station"); return; }
 		if (D.Kind == EWbDeedKind::TownsLinked) { PulseV = TEXT("tool_track"); return; }
 	}

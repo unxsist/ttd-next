@@ -145,7 +145,7 @@ struct FWbCost
 
 // ------------------------------------------------------------------------------------------------ research
 
-enum class EWbDeedKind : uint8 { Made = 0, TrainsRunning = 1, TownsLinked = 2, Stations = 3, Delivered = 4 };
+enum class EWbDeedKind : uint8 { Made = 0, TrainsRunning = 1, TownsLinked = 2, Stations = 3, Delivered = 4, TrainsOwned = 5 /* trains with an engine and a wagon, in a depot or not */ };
 
 struct FWbDeed
 {

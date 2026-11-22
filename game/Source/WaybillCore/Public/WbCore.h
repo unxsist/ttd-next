@@ -290,7 +290,7 @@ namespace wbg
 	struct StationCargo { u32 station = 0; std::vector<GoodCount> waiting; std::vector<u32> reaches; std::vector<u8> gives, takes; };
 	struct VehicleLoad { VehicleKind kind = VehicleKind::TankEngine; bool carries = false; u8 good = 0; i32 amount = 0, capacity = 0; };
 	struct TrainLoad { std::vector<VehicleLoad> vehicles; bool unloading = false, loading = false, waiting_full_load = false; };
-	/** kind: 0 made, 1 trains running, 2 towns linked, 3 stations. */
+	/** kind: 0 made, 1 trains running, 2 towns linked, 3 stations, 4 trains owned. */
 	struct DeedInfo { u8 kind = 0; u8 good = 1; i64 target = 0, progress = 0; bool done = false; };
 	/** state: 0 later, 1 waiting (can be selected), 2 selected, 3 open. opens: wb::Unlock (0 signals, 1 tender engine,
 	 *  2 long bridges, 3 tunnels). */

@@ -72,12 +72,20 @@ xclick
 expect exec_ok
 expect trains 1
 tool none
-wait 45
+mark train
+waitsec 1.5
 jshot ww05_crossing_train_a
-wait 40
+waitsec 1.5
 jshot ww06_crossing_train_b
-wait 40
+waitsec 1.5
 jshot ww07_crossing_train_c
+waitsec 1.5
+jshot ww07_crossing_train_d
+waitsec 1.5
+jshot ww07_crossing_train_e
+waitsec 1.5
+jshot ww07_crossing_train_f
+expect train_moved
 
 # the river refuses track; a bridge crosses it
 tool track

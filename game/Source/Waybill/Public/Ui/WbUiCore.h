@@ -206,6 +206,47 @@ private:
 	TMap<FString, FEntry> Entries;
 };
 
+// ---- art-icons (n2-art-icons): the colour pictures of the game's own models. Owned by art-icons; see
+// the notes of step 2a-pictures for the names and tools/pictures/ for how they are made. ----
+/** The picture atlas (Content/Ui/pictures.bin): one colour master with alpha per name, area-filtered to the exact
+    device size on first use (synchronously, so a picture never pops in) and packed into a run-time atlas texture.
+    Loaded on first use; shared by every draw list. */
+class WAYBILL_API FWbUiPictures
+{
+public:
+	static FWbUiPictures& Get();
+	bool Has(FName Name) const { return Index.Contains(Name); }
+	/** Width over height of a picture's master (1 for the square ones; side_veh_* are wider, all at one scale). */
+	float Aspect(FName Name) const;
+	/** For side_veh_*: the master's width in metres of vehicle at the shared side scale (0 if unknown). */
+	float Metres(FName Name) const;
+	struct FSlot { FBox2f UV = FBox2f(FVector2f::ZeroVector, FVector2f::ZeroVector); int32 W = 0, H = 0; bool bValid = false; };
+	/** The slot of a picture at a device size, rasterised now if new. Variant 0 plain, 1 dimmed (locked). */
+	FSlot Request(FName Name, int32 DeviceW, int32 DeviceH, int32 Variant);
+	/** Uploads what Request rasterised; FWbDraw::Flush calls it before drawing. */
+	void Update();
+	/** Rasterises every picture at heights (reference px) for a scale, so the first frame needs no work. */
+	void Prewarm(float Scale, const TArray<float>& Heights);
+	UTexture2D* Texture() const { return Atlas.Get(); }
+	const TArray<FName>& Names() const { return Order; }
+	bool IsLoaded() const { return bLoaded; }
+
+private:
+	bool Load();
+	void Reset();
+	void Raster(int32 Pic, int32 W, int32 H, int32 Variant, uint8* OutBgra) const;
+	struct FMaster { FName Name; int32 W = 0, H = 0; float Metres = 0.0f; TArray<uint8> Rgba; };   // premultiplied
+	TArray<FMaster> Masters;
+	TArray<FName> Order;
+	TMap<FName, int32> Index;
+	TMap<uint64, FSlot> Slots;
+	TArray<uint8> Pixels;
+	int32 AtlasW = 2048, AtlasH = 2048, PenX = 1, PenY = 1, RowH = 0;
+	TStrongObjectPtr<UTexture2D> Atlas;
+	bool bDirty = false, bTried = false, bLoaded = false;
+};
+// ---- end art-icons ----
+
 /** How a colour reaches the screen: the display-list colour is CSS sRGB, Slate wants linear. */
 WAYBILL_API FLinearColor WbToLinear(const FWbCol& C);
 WAYBILL_API extern int32 GWbUiGammaMode;     // 0: exact sRGB curve, 1: power 2.2 (matches Slate's output encode)
@@ -297,6 +338,13 @@ public:
 	/** Text in a CSS line box: the box top, the line height. Align 0 left, 0.5 centre, 1 right within Width. */
 	float TextBox(float X, float Top, float LineH, const FString& S, const FWbFont& F, const FWbCol& C, float Width = 0.0f, float Align = 0.0f);
 	void Icon(FName Name, float X, float Y, float Size, const FWbCol& C);
+	/** art-icons: a colour picture of a model (pictures.bin), fitted inside R keeping its aspect, centred, and snapped
+	    to whole device pixels. Tint multiplies (white: as rendered; its alpha fades). bDimmed: greyed and lightened,
+	    for locked things (draw the padlock over it with Icon). A name not in the atlas draws nothing. */
+	void Picture(FName Name, const FWbRect& R, const FWbCol& Tint = FWbCol(1, 1, 1, 1), bool bDimmed = false);
+	/** art-icons: the picture's width over height; a train in a row is side_veh_* pictures at one height, each
+	    PictureAspect * H wide, laid edge to edge. */
+	static float PictureAspect(FName Name) { return FWbUiPictures::Get().Aspect(Name); }
 	/** bOpaque ignores the texture's alpha (a scene capture leaves it undefined). */
 	void Image(UTexture* Texture, const FWbRect& R, const FWbCol& Tint = FWbCol(1, 1, 1, 1), const FBox2f& UV = FBox2f(FVector2f(0, 0), FVector2f(1, 1)), const FVector4f& Radii = FVector4f(0, 0, 0, 0), bool bOpaque = false);
 	void Lines(const TArray<FVector2f>& Points, const FWbCol& C, float Width);
@@ -368,7 +416,7 @@ public:
 	bool bOwnGlyphs = true;
 
 private:
-	enum class EType : uint8 { Nop, Fill, Stroke, Shadow, Blur, Text, Icon, Image, Lines, ClipPush, ClipPop, XfPush, XfPop };
+	enum class EType : uint8 { Nop, Fill, Stroke, Shadow, Blur, Text, Icon, Image, Lines, ClipPush, ClipPop, XfPush, XfPop, Picture };
 	struct FCmd
 	{
 		EType Type = EType::Nop;

@@ -191,7 +191,7 @@ Outcome plan_send_to_depot(const State& s, const SendToDepot& c, UndoEntry* e) {
   if (behind) reverse_train(s, n);
   n.send_depot = turn.found ? turn.depot : behind ? bwd.depot : fwd.depot;
   n.lost = 0;
-  n.ahead.clear();
+  keep_reserved_ahead(n);  // 1c: a reserved way stays reserved (was: n.ahead.clear())
   n.dead_end = 0;
   if (n.stand > 0) {  // leaves the station at once
     n.stand = 0;

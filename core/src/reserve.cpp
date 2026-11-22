@@ -203,10 +203,10 @@ void keep_reserved_ahead(Train& tr) {
 
 int64_t signal_gate(State& s, Train& tr) {
   clamp_res(tr);
-  ensure_occupancy(s);
   const int64_t at_head = int64_t(seg_len(tr.path.back())) - tr.head_off;
   int64_t held = -1;
-  if (!s.sigs.empty()) {
+  if (!s.sigs.empty()) {  // no signal on the map: nothing to work out (1b's maps cost what they cost before)
+    ensure_occupancy(s);
     // in a block bordered by a path signal a train moves only on its reserved way: without one, it reserves from
     // where it stands (after turning round, leaving a depot, or coming in past a block signal or a signal's back)
     const bool reserved0 = tr.res_n > 0 && tr.res_at == 0;

@@ -1,4 +1,7 @@
 // Step 1c: signals, blocks, path reservation, crashes, the helper, hints (docs/rules/14-signals.md, 15-crashes.md).
+#include <chrono>
+#include <cstdio>
+
 #include "helpers.h"
 
 using namespace wb;
@@ -610,4 +613,102 @@ TEST(deadlock_on_single_track_is_detected) {
   CHECK(train_wait(sim, t1).train == t2);
   CHECK(train_wait(sim, t2).train == t1);
   CHECK(train_wait(sim, t1).kind == TrainWaitKind::Junction || train_wait(sim, t1).kind == TrainWaitKind::TrainAhead);
+}
+
+TEST(saves_without_signals_stay_1b) {
+  // a map with track, stations and a running train but no signal saves exactly as in 1b (no SIG1 block), so 1b saves
+  // load and the fixed-seed hashes stay
+  Loop l;
+  Sim& sim = l.sim;
+  detail::set_crashes(sim, true);
+  const uint32_t t = place(sim, 5, 10, Piece::WE, false);
+  CHECK(sim.exec(AddOrder{t, -1, OrderKind::Station, l.b}).ok);
+  for (int i = 0; i < 300; ++i) sim.step();
+  const std::vector<uint8_t> b = sim.save();
+  bool tag = false;
+  for (size_t i = 0; i + 4 <= b.size(); ++i)
+    if (b[i] == 'S' && b[i + 1] == 'I' && b[i + 2] == 'G' && b[i + 3] == '1') tag = true;
+  CHECK(!tag);
+  Sim other;
+  CHECK(other.load(b));
+  CHECK(other.state_hash() == sim.state_hash());
+}
+
+TEST(long_wait_hint) {
+  // block signals on a line; the train ahead is stopped by the player for a long time
+  Sim sim = flat(48, 2);
+  CHECK(build(sim, 3, 10, Piece::WE, 44, 10).ok);
+  CHECK(sig(sim, 20, 10, Piece::WE, SignalKind::Block, SignalFacing::Forward).ok);
+  CHECK(sig(sim, 32, 10, Piece::WE, SignalKind::Block, SignalFacing::Forward).ok);  // the block is 20..32
+  const uint32_t ahead = place(sim, 30, 10, Piece::WE, false);
+  CHECK(sim.exec(StartStopTrain{ahead, true}).ok);
+  const uint32_t t = place(sim, 8, 10, Piece::WE, false);
+  CHECK(run_until(sim, 600, [&] { return train_wait(sim, t).kind == TrainWaitKind::TrainAhead; }));
+  CHECK(train_wait(sim, t).train == ahead);
+  CHECK(train_wait_text(sim, t) == "Waiting for Train 1 to clear the line ahead");
+  for (int i = 0; i < 1900; ++i) sim.step();
+  bool long_wait = false;
+  for (const Hint& h : hints(sim))
+    if (h.kind == HintKind::LongWait) {
+      long_wait = true;
+      CHECK(h.trains.size() == 1 && h.trains[0] == t);
+      CHECK(h.tile == (TileXY{20, 10}));
+    }
+  CHECK(long_wait);
+  // started again: it goes on, the hint goes (later the first train turns at the dead end and comes back: the line
+  // has no signal for that way, so they would meet, as in TTD)
+  CHECK(sim.exec(StartStopTrain{ahead, false}).ok);
+  CHECK(run_until(sim, 300, [&] { return train_wait(sim, t).kind == TrainWaitKind::None; }));
+  bool still = false;
+  for (const Hint& h : hints(sim)) still = still || h.kind == HintKind::LongWait;
+  CHECK(!still);
+}
+
+TEST(cost_twenty_trains_two_hundred_signals) {
+  // a circuit round a 128 map with a one-way path signal every 2 tiles (about 200), two stations, twenty trains
+  Sim sim = flat(128, 2);
+  CHECK(build(sim, 6, 5, Piece::WE, 119, 5).ok);
+  CHECK(build(sim, 120, 5, Piece::NW, 120, 5).ok);
+  CHECK(build(sim, 120, 6, Piece::SN, 120, 99).ok);
+  CHECK(build(sim, 120, 100, Piece::SW, 120, 100).ok);
+  CHECK(build(sim, 6, 100, Piece::WE, 119, 100).ok);
+  CHECK(build(sim, 5, 100, Piece::SE, 5, 100).ok);
+  CHECK(build(sim, 5, 6, Piece::SN, 5, 99).ok);
+  CHECK(build(sim, 5, 5, Piece::NE, 5, 5).ok);
+  const uint32_t s1 = sim.exec(BuildStation{{40, 5}, {42, 5}, Axis::X}).station;
+  const uint32_t s2 = sim.exec(BuildStation{{80, 100}, {82, 100}, Axis::X}).station;
+  CHECK(sim.exec(BuildSignals{{6, 5}, Piece::WE, {119, 5}, SignalKind::PathOneWay, SignalFacing::Forward, 2}).ok);
+  CHECK(sim.exec(BuildSignals{{120, 6}, Piece::SN, {120, 99}, SignalKind::PathOneWay, SignalFacing::Forward, 2}).ok);
+  CHECK(sim.exec(BuildSignals{{119, 100}, Piece::WE, {6, 100}, SignalKind::PathOneWay, SignalFacing::Backward, 2}).ok);
+  CHECK(sim.exec(BuildSignals{{5, 99}, Piece::SN, {5, 6}, SignalKind::PathOneWay, SignalFacing::Backward, 2}).ok);
+  const int nsig = int(signals(sim).size());
+  CHECK(nsig >= 200);
+  std::vector<uint32_t> ts;
+  for (int k = 0; k < 10; ++k) ts.push_back(place(sim, 10 + 10 * k, 5, Piece::WE, false));
+  for (int k = 0; k < 10; ++k) ts.push_back(place(sim, 115 - 10 * k, 100, Piece::WE, true));
+  for (uint32_t t : ts) {
+    CHECK(sim.exec(AddOrder{t, -1, OrderKind::Station, s1}).ok);
+    CHECK(sim.exec(AddOrder{t, -1, OrderKind::Station, s2}).ok);
+  }
+  constexpr int kTicks = 18000;
+  const auto t0 = std::chrono::steady_clock::now();
+  for (int i = 0; i < kTicks; ++i) sim.step();
+  const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+  // the views the game reads every frame
+  const auto t1 = std::chrono::steady_clock::now();
+  size_t n = 0;
+  for (int i = 0; i < 100; ++i) {
+    sim.step();
+    n += present::signal_views(sim).size() + reserved_pieces(sim).size();
+  }
+  const double vms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t1).count() / 100;
+  uint32_t stops = 0;
+  for (uint32_t t : ts) stops += sim.train(t).stops;
+  std::printf("cost_twenty_trains_two_hundred_signals: %d signals, %d ticks in %.0f ms (%.3f ms a tick), views %.3f ms "
+              "a frame (%zu items), %u stops, %u crashes\n",
+              nsig, kTicks, ms, ms / kTicks, vms, n / 100, stops, crashes_so_far(sim));
+  CHECK_EQ(crashes_so_far(sim), 0u);
+  CHECK(stops >= 40);
+  CHECK(ms / kTicks < 1.0);
+  CHECK(vms < 2.0);
 }

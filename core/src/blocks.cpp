@@ -304,6 +304,7 @@ Aspect dir_aspect(const State& s, uint32_t dir_index) {
 
 void hold_occupy(const State& s, const Seg& g, uint32_t train) {
   SigCache& c = s.sigc;
+  if (!c.built || c.occ_tick != s.tick || c.occ_rev != s.revision) return;  // stale anyway: rebuilt when next needed
   seg_pieces(s, g, [&](uint32_t ti, uint8_t p) {
     HoldTile& h = hold_slot(c, ti);
     if (!h.occ[p] || train < h.occ[p]) h.occ[p] = train;

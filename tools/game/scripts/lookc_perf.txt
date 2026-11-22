@@ -1,4 +1,5 @@
-# look-c frame rate (look-b's script plus the target's close camera)
+# look-c frame rate (look-b's script plus the target's close camera, the thickest woods at 40 tiles and a town; the
+# world on, as the game starts)
 # look-b frame rate (packaged, 3440 x 1440, no cap): the seed-1 sites with a bridge and two trains with steam; at Top
 # and at Medium: the bridge lake close, the busiest mid view idle and touring (the worst camera), the whole map.
 #   UE_SLOT_EXCLUSIVE=1 tools/game/run.sh lookc-perf tools/game/scripts/lookc_perf.txt --res 3440x1440 --packaged
@@ -34,6 +35,12 @@ jshot perf_top_close
 cam 104 19 -45 14
 waitsec 6
 perf top_bridge 6
+cam 64 40 -45 40
+waitsec 6
+perf top_woods40 8
+world cam village -40 40
+waitsec 6
+perf top_town40 6
 cam 80 40 -45 60
 waitsec 6
 perf top_idle 8
@@ -51,6 +58,9 @@ cam 104 19 -45 14
 waitsec 6
 perf medium_bridge 6
 jshot perf_medium_bridge
+cam 64 40 -45 40
+waitsec 6
+perf medium_woods40 8
 cam 80 40 -45 60
 waitsec 6
 perf medium_idle 8

@@ -167,7 +167,11 @@ plant.transmit = 1.0
 water.mat.Metallic = 0.75
 water.mat.Shallow = 0.12 0.24 0.28
 water.mat.CloudRefl = 0.04
-water.mat.RippleStrength = 1.4
+water.mat.Roughness = 0.14
+water.mat.MaxRough = 0.22
+# sparse sun glints (the stronger bloom made the default's dense glitter read as white dashes)
+water.mat.GlintAmount = 5
+water.mat.GlintSharp = 2500
 water.mat.Deep = 0.07 0.17 0.30
 post.sharpen = 0.6
 

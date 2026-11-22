@@ -390,7 +390,9 @@ void AWbWorld::Init(UWbGame* InGame)
 		Foam->SetScalarParameterValue(TEXT("Opacity"), FWbTune::Get().F(TEXT("river.foam_opacity"), 0.42f));
 		FoamMat = Foam;
 	}
-	WaterMat = A.ArtMaterial(kRiverWater);
+	// look-c: the rivers are the lakes' water (with its water.mat.* tune overrides: the same mirror and ripples)
+	WaterMat = Game->GetLand() ? Game->GetLand()->TunedWater() : nullptr;
+	if (!WaterMat) { WaterMat = A.ArtMaterial(kRiverWater); }
 	if (!WaterMat) { WaterMat = A.ArtMaterial(TEXT("TileWater")); }
 	if (!WaterMat) { WaterMat = A.WaterMaterial(); }
 	GroundMat = Game->GetLand() ? Game->GetLand()->GroundMaterial() : nullptr;

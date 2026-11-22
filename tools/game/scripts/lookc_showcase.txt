@@ -69,6 +69,12 @@ jshot hero_wood_edge
 cam 64 64 -45 128
 waitsec 4
 jshot hero_whole_map
+cam 109 24 -45 9
+waitsec 3
+jshot std_shore
+cam 64 40 -45 40
+waitsec 3
+jshot std_mid
 cam 101 21 -40 15
 waitsec 3
 film clip_bridge 20 60 101 21 -40 15 110 18 -52 12

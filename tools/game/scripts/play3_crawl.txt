@@ -320,7 +320,7 @@ xmouse ui:train_go
 wait 3
 xclick
 wait 8
-expect status 4 train_stopped
+expect status 4 train_standing
 jshot k_04_after_start_click
 xkey Escape
 wait 6
@@ -332,7 +332,7 @@ warp 60
 until stock 2 1 60
 expect tick
 expect stock coal >= 1
-expect status 4 train_standing
+expect status 4 train_heading
 until crawl 5 0 120
 warp 1
 expect tick

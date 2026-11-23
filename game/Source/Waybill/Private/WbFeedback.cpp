@@ -389,9 +389,20 @@ void FWbFeedback::Paint(FWbDraw& D, float Scale, float W, float H)
 	const FWbFont Fbt = FWbFont::W(600, 12.0f);
 	SaveR = FWbRect(Px0 + Pw - 14.0f - 110.0f, Y, 110.0f, 30.0f);
 	CancelR = FWbRect(SaveR.X - 8.0f - 96.0f, Y, 96.0f, 30.0f);
-	D.Fill(SaveR, Accent, 4.0f);
-	D.TextBox(SaveR.X, Y, 30.0f, TEXT("Save  Enter"), Fbt, FWbCol(1, 1, 1, 1), SaveR.W, 0.5f);
-	D.Fill(CancelR, Well, 4.0f); D.Stroke(CancelR, D.L.WellEdge, 4.0f, 1.0f);
+	if (GWbTicket)
+	{
+		// ticket: a teal slip and a label, cut as the cards are
+		const FWbCol Cream = FWbCol::Hex(0xF3EAD6);
+		D.Ticket(SaveR, Accent, 3.0f, Accent, 1, 1.0f, 2.0f, 0.45f, &Cream);
+		D.TextBox(SaveR.X, Y, 30.0f, TEXT("Save  Enter"), Fbt, Cream, SaveR.W, 0.5f);
+		D.Label(CancelR);
+	}
+	else
+	{
+		D.Fill(SaveR, Accent, 4.0f);
+		D.TextBox(SaveR.X, Y, 30.0f, TEXT("Save  Enter"), Fbt, FWbCol(1, 1, 1, 1), SaveR.W, 0.5f);
+		D.Fill(CancelR, Well, 4.0f); D.Stroke(CancelR, D.L.WellEdge, 4.0f, 1.0f);
+	}
 	D.TextBox(CancelR.X, Y, 30.0f, TEXT("Cancel  Esc"), Fbt, Text1, CancelR.W, 0.5f);
 	D.TextBox(Px0 + 14.0f, Y, 30.0f, FString::Printf(TEXT("%d marked"), Rows), FWbFont::W(400, 11.0f), Text3);
 	(void)H;

@@ -197,7 +197,7 @@ private:
 	// simulated callers at busy cadences, each step marked in the recording's events
 	void TickTour(float Dt);
 	double TourT = -1.0;
-	int32 TourStep = 0;
+	int32 TourStep = -1;
 	TMap<FString, double> TourNext;
 
 	// the recording (-wbaudiorec=)

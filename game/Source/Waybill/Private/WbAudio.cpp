@@ -914,7 +914,7 @@ void UWbAudio::TickTour(float Dt)
 	static const bool bTour = FParse::Param(FCommandLine::Get(), TEXT("wbaudiotour"));
 	UWbGame* G = Game.Get();
 	if (!bTour || !G || !G->InGame() || (G->GetWarmup() && G->GetWarmup()->IsBusy())) { return; }
-	if (TourT < 0.0) { TourT = -5.0; }     // five seconds in the game first
+	if (TourStep < 0) { TourStep = 0; TourT = -5.0; }     // five seconds in the game first
 	TourT += Dt;
 	if (TourT < 0.0) { return; }
 	auto Mark = [&](const TCHAR* What) { if (Tap.IsValid()) { Events.Add(FString::Printf(TEXT("%.3f,mark %s,0,mark"), FPlatformTime::Seconds() - TapStart, What)); } };

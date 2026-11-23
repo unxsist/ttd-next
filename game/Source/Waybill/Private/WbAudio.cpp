@@ -887,18 +887,40 @@ void UWbAudio::PlayUi(EWbUiSound S, FName Good, int32 Amount, float X01)
 {
 	const FUiDef& D = UiDefs[int32(S)];
 	const bool bChip = S == EWbUiSound::ChipIn || S == EWbUiSound::ChipOut;
-	const FString Key = bChip ? FString::Printf(TEXT("%s:%s"), D.Name, *Good.ToString()) : FString(D.Name);
-	if (!Due(Key, D.Gap)) { return; }
-	float Vol = FWbTune::Get().F(D.Key, D.Vol);
+	const FWbTune& Tn = FWbTune::Get();
+	if (!bChip && !Due(FString(D.Name), D.Gap)) { return; }
+	float Vol = Tn.F(D.Key, D.Vol);
 	float Pitch = Rng.FRandRange(0.97f, 1.03f);
 	if (bChip)
 	{
+		// 2b, last round (the lesson of the birds): a chip sounds once when a batch lands, the first good after a pause
+		// (audio.ui_chip_pause_s without a call for that good), then stays silent for that good while the stream goes
+		// on, at most one tick in audio.ui_chip_stream_s; a round number in the stock (100s, then 500s, then 1000s)
+		// gets one slightly richer tick (the chip with a small soft ting) whenever it is crossed
+		const FString GoodKey = FString::Printf(TEXT("%s:%s"), D.Name, *Good.ToString());
+		double& LastCall = LastPlayed.FindOrAdd(GoodKey + TEXT("#call"), -1000.0);
+		double& LastTick = LastPlayed.FindOrAdd(GoodKey + TEXT("#tick"), -1000.0);
+		const bool bBatch = Now - LastCall >= Tn.F(TEXT("audio.ui_chip_pause_s"), 4.0f);
+		const bool bLong = Now - LastTick >= Tn.F(TEXT("audio.ui_chip_stream_s"), 30.0f);
+		LastCall = Now;
+		bool bRound = false;
+		if (S == EWbUiSound::ChipIn && Game.IsValid() && !Good.IsNone())
+		{
+			const int32 Gi = Game->Chain().GoodIndex(Good);
+			if (Gi >= 0)
+			{
+				const int64 Have = Game->Chain().StockOf(Gi);
+				int64& Was = StockSeen.FindOrAdd(Good, Have);
+				const int64 Step = Have < 1000 ? 100 : Have < 5000 ? 500 : 1000;
+				bRound = Was >= 0 && Have > Was && (Have / Step) > (Was / Step) && Have >= 100;
+				Was = Have;
+			}
+		}
+		if (!bBatch && !bLong && !bRound) { return; }
+		LastTick = Now;
 		// a bigger delivery ticks a little fuller; each good its own pitch (a good's own takes when made: ui2/chip_in_coal)
 		Vol *= FMath::Lerp(0.75f, 1.0f, FMath::Clamp(FMath::LogX(10.0f, float(FMath::Max(Amount, 1))) / 2.0f, 0.0f, 1.0f));
-		// a chip that keeps ticking (a stream of goods) ticks softer: the first is heard, the rest stay under it
-		double& LastChip = LastPlayed.FindOrAdd(TEXT("chip#any"), -1000.0);
-		if (Now - LastChip < 1.5) { Vol *= FWbTune::Get().F(TEXT("audio.ui_chip_stream"), 0.55f); }
-		LastChip = Now;
+		if (bRound) { Play(TEXT("ui2/bar_full"), Tn.F(TEXT("audio.ui_bar"), 0.4f) * Tn.F(TEXT("audio.ui_chip_round"), 0.35f), 1.12f, nullptr, TEXT("ui")); }
 		const FString Own = FString::Printf(TEXT("%s_%s"), D.Name, *Good.ToString().ToLower());
 		const bool bOwn = !Good.IsNone() && (Wave(Own + TEXT("_01"), true) != nullptr || Wave(Own, true) != nullptr);
 		if (!bOwn) { Pitch *= GoodPitch(Good); }
@@ -982,6 +1004,7 @@ void UWbAudio::TickMusic(float Dt)
 	if (Want != MusicNow) { Target = 0.0f; }
 	// fades: out quickly when the tune changes or under a duck, in slowly
 	MusicVol = Smooth(MusicVol, Target, Dt, Target < MusicVol ? (Want != MusicNow ? 0.6f : 0.35f) : T.F(TEXT("audio.music_fade_in_s"), 2.0f));
+	auto Rest = [&]() { return MusicNow.EndsWith(TEXT("title")) ? T.F(TEXT("audio.music_title_rest_s"), 25.0f) : T.F(TEXT("audio.music_rest_s"), 40.0f); };
 	if (Want != MusicNow && MusicVol < 0.005f)
 	{
 		if (MusicComp) { MusicComp->Stop(); }
@@ -991,11 +1014,12 @@ void UWbAudio::TickMusic(float Dt)
 		{
 			if (USoundWave* W = Pick(Want))
 			{
-				// the title tune loops; the game tune plays through, then rests (audio.music_rest_s) before it comes again
-				W->bLooping = MusicNow.EndsWith(TEXT("title")) || T.F(TEXT("audio.music_rest_s"), 40.0f) <= 0.0f;
+				// each tune plays through to its end, then the world alone for a while (the title audio.music_title_rest_s,
+				// the game tunes audio.music_rest_s), then again (2b, last round: the title no longer restarts at once)
+				W->bLooping = Rest() <= 0.0f;
 				if (!MusicComp) { MusicComp = UGameplayStatics::CreateSound2D(GetWorld(), W, 0.001f, 1.0f, 0.0f, nullptr, true, false); }
 				if (MusicComp) { MusicComp->bIsUISound = true; MusicComp->SetSound(W); MusicComp->Play(); Log(W->GetName(), Target, TEXT("music")); }
-				MusicGapUntil = W->bLooping ? 0.0 : Now + W->Duration + T.F(TEXT("audio.music_rest_s"), 40.0f);
+				MusicGapUntil = W->bLooping ? 0.0 : Now + W->Duration + Rest();
 			}
 		}
 	}
@@ -1008,7 +1032,7 @@ void UWbAudio::TickMusic(float Dt)
 			MusicComp->SetSound(W);
 			MusicComp->Play();
 			Log(W->GetName(), Target, TEXT("music"));
-			MusicGapUntil = Now + W->Duration + T.F(TEXT("audio.music_rest_s"), 40.0f);
+			MusicGapUntil = Now + W->Duration + Rest();
 		}
 	}
 	if (MusicComp) { MusicComp->SetVolumeMultiplier(FMath::Max(0.001f, MusicVol)); }

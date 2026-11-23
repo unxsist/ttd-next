@@ -161,6 +161,7 @@ void AWbBuildFx::AddItems(const TArray<FWbPart>& InParts, uint8 Mask, const FInt
 		It.Mesh = P.Mesh;
 		It.Xf = P.Xf;
 		It.Kind = Kind;
+		It.bWorld = bWorldChange;
 		It.Tile = Tile;
 		It.Bits = Tile.X >= 0 ? uint8(1 << P.Bit) : 0;
 		It.Bridge = Bridge;
@@ -190,6 +191,7 @@ void AWbBuildFx::OnChanged(const TArray<FIntPoint>& Tiles)
 	}
 	const float Speed = FMath::Max(0.25f, NextSpeed);
 	const bool bReverse = bNextReverse;
+	bWorldChange = !bHaveOrigin;     // sound-3 (2b): no command set an origin: the world built this itself (a town)
 	bHaveOrigin = false; NextSpeed = 1.0f; bNextReverse = false;
 
 	TSet<FIntPoint> Seen;
@@ -240,8 +242,8 @@ void AWbBuildFx::OnChanged(const TArray<FIntPoint>& Tiles)
 			bLand = true;
 		}
 	}
-	if (bLand) { Sound(EWbFxSound::LandMove, Wb::ToUE(Origin.X, Origin.Y, 0.0)); }
-	if (bTrees) { Sound(EWbFxSound::TreesCleared, Wb::ToUE(Origin.X, Origin.Y, 0.0)); }
+	if (bLand && !bWorldChange) { Sound(EWbFxSound::LandMove, Wb::ToUE(Origin.X, Origin.Y, 0.0)); }
+	if (bTrees && !bWorldChange) { Sound(EWbFxSound::TreesCleared, Wb::ToUE(Origin.X, Origin.Y, 0.0)); }
 
 	// The ripple: every tile's delay from its distance, all within RippleS (StepS a tile for short drags).
 	double MaxD = 0.0;
@@ -481,7 +483,9 @@ void AWbBuildFx::TickFx(float Dt)
 			It.bPuffed = true;
 			const FVector At = It.Tile.X >= 0 ? It.Pivot : It.Xf.GetLocation();
 			Puff(At, It.Kind == 1 ? 7 : It.Kind == 2 ? 2 : 3, Dust, It.Kind == 1 ? 1.4f : It.Kind == 2 ? 0.8f : 1.0f);
-			Sound(It.Kind == 2 ? EWbFxSound::PieceGone : It.Kind == 1 ? EWbFxSound::DepotLand : It.Tile.X >= 0 ? EWbFxSound::PieceLand : EWbFxSound::StructureLand, At);
+			// sound-3 (2b): what a town builds by itself sounds as a building site, quiet and placed (WbAudio's own pauses)
+			if (It.bWorld) { UWbAudio::Works(EWbWorldSound::Site, At, uint32(FMath::Max(0, It.Tile.Y) * 4096 + FMath::Max(0, It.Tile.X))); }
+			else Sound(It.Kind == 2 ? EWbFxSound::PieceGone : It.Kind == 1 ? EWbFxSound::DepotLand : It.Tile.X >= 0 ? EWbFxSound::PieceLand : EWbFxSound::StructureLand, At);
 		}
 		if (T >= 1.0f)
 		{

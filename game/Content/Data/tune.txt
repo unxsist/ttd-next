@@ -305,8 +305,12 @@ audio.ui_tray = 0.31
 audio.ui_button = 0.55
 audio.ui_locked = 0.55
 audio.ui_chip = 0.62
-# a chip ticking again within 1.5 s (a stream of goods) plays at this share
-audio.ui_chip_stream = 0.55
+# a chip sounds once when a batch lands (the first good after audio.ui_chip_pause_s without one), then stays silent for
+# that good while the stream goes on (at most one tick in audio.ui_chip_stream_s); crossing a round number in the stock
+# adds a small soft ting (audio.ui_chip_round of the bar's level). Was about 900 ticks in ten minutes; the birds' lesson
+audio.ui_chip_pause_s = 4
+audio.ui_chip_stream_s = 30
+audio.ui_chip_round = 0.35
 audio.ui_bar = 0.4
 audio.ui_deed = 0.56
 audio.ui_node = 0.63
@@ -350,6 +354,8 @@ audio.music = 1
 audio.music_level = 0.5
 audio.music_fade_in_s = 2.0
 audio.music_rest_s = 40
+# the title tune plays to its end (a 4 s fade over its last bars), then the demo railway alone for this long, then again
+audio.music_title_rest_s = 25
 
 # world scenery (world-game, the notes of step night-world): the new map's options (0 or 1) and how the scenery is drawn
 world.towns = 1

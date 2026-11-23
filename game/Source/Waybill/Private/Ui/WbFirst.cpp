@@ -35,7 +35,7 @@ namespace
 	}
 }
 
-void FWbHud::GuideCue(const FWbRect& R, float Radius, int32 Index)
+void FWbHud::GuideCue(const FWbRect& R, float Radius, int32 Index, bool bChevron)
 {
 	// the next button, plain but unmistakable: a soft glow, a steady teal ring and a small chevron bobbing over it
 	const FWbLook& L = D.L;
@@ -43,6 +43,7 @@ void FWbHud::GuideCue(const FWbRect& R, float Radius, int32 Index)
 	const float Rd = Radius >= 0.0f ? Radius : L.RadiusWell;
 	for (FWbShadowLayer Layer : L.PulseGlow) { Layer.C = Layer.C.MulA(0.55f + 0.45f * B); D.Shadow(R, Layer, Rd); }
 	D.Stroke(R.Inset(-3.0f), L.Accent.WithA(0.9f), Rd + 3.0f, 2.0f, false);
+	if (!bChevron) { return; }
 	// the chevron in a small cream disc, so it reads over grass and water as over a card
 	const float Cs = 16.0f, Dr = 12.0f, Cx = R.X + R.W * 0.5f, Cy = R.Y - 18.0f - 5.0f * B;
 	const FWbRect Disc(Cx - Dr, Cy - Dr, 2.0f * Dr, 2.0f * Dr);

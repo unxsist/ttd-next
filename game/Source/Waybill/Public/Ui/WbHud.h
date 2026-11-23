@@ -161,7 +161,7 @@ private:
 	void TroubleMarks();          // a mark over each train that cannot do its job (a click: its cure)
 	void GuideGhost();            // the guide's ghost of a works in the world (AWbChainDraw::ShowSuggest)
 	/** The next button: a soft glow, a steady teal ring and a chevron bobbing over it. Radius: the button's corner. */
-	void GuideCue(const FWbRect& R, float Radius = -1.0f, int32 Index = 0);
+	void GuideCue(const FWbRect& R, float Radius = -1.0f, int32 Index = 0, bool bChevron = true);     // bChevron false: a tile in a grid (the chevron would sit on the tile above)
 	void TroubleBadge(const FWbTrainTrouble& T, float Cx, float Cy, float Size, FName Id);
 	void StationReachCard(float X, float& Y);   // placing a station: what it would give and take, as pictures
 	int32 ChipRecipeGood = -1;    // a source's chip under the pointer: the recipe of what its good becomes (set before the reset)

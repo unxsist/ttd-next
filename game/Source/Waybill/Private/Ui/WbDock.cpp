@@ -197,7 +197,7 @@ bool FWbPanels::Tile(FName Id, const FWbRect& R, FName Picture, bool bOn, bool b
 	// shows the node that opens it
 	const EWbLook S = H.Hit(Id, R, bOn, bLocked);
 	D.Tile(R, Picture, S, Cost, 0.0f, StandInIcon(Picture));
-	if (!bLocked && !bOn && H.GuideGlows.Contains(Id)) { H.GuideCue(R, -1.0f, 3); }     // n5-first: the wagon to buy
+	if (!bLocked && !bOn && H.GuideGlows.Contains(Id)) { H.GuideCue(R, -1.0f, 3, false); }     // n5-first: the wagon to buy
 	H.Tip(Id, R, TipName, FString(), bLocked ? LockPicture : NAME_None);
 	return R.Contains(H.MouseRef);     // hovered, locked or not
 }

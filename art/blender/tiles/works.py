@@ -32,7 +32,9 @@ C.PALETTE.update({
     "wk_logend": ((0.86, 0.72, 0.50), 0.85, 0.0),        # fresh cut ends: what makes a pile read as logs from far
     "wk_plank": ((0.86, 0.74, 0.55), 0.8, 0.0),          # sawn timber, fresh and light
     "wk_sticker": ((0.55, 0.45, 0.33), 0.85, 0.0),       # the sticks between plank layers, a little weathered
-    "wk_ground": ((0.70, 0.60, 0.45), 0.97, 0.0),        # trodden earth and wood chips (vertex colour darkens it)
+    # trodden earth and wood chips (vertex colour darkens it). 2b: (0.70, 0.60, 0.45) turned orange in the game's warm
+    # low light beside the green land; a quieter, greyer earth now
+    "wk_ground": ((0.62, 0.57, 0.50), 0.97, 0.0),
     "wk_sawdust": ((0.88, 0.76, 0.56), 0.97, 0.0),
     "wk_felt": ((0.42, 0.36, 0.30), 0.9, 0.0),          # boarded roofs on the huts, weathered silver-brown
     "wk_iron": ((0.20, 0.21, 0.22), 0.55, 0.4),

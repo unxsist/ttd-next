@@ -276,7 +276,13 @@ void FWbPanels::Research()
 			const float Foot = 32.0f + (N.Opens.Num() > 0 ? 50.0f : 0.0f) + GateDots + (N.Deeds.Num() > 0 ? 8.0f + FMath::Min(N.Deeds.Num(), 4) * 32.0f : 0.0f) + 22.0f;
 			NameY = FMath::Max(NameY, R.B() - Foot);
 		}
-		D.TextBox(R.X, NameY, 22.0f, N.Name, F(700, bGate ? 16.5f : 15.0f), bLater && !bGate ? D.L.Ink3 : D.L.Ink, R.W, 0.5f);
+		{
+			// a long name (Dutch runs longer) is set a little smaller rather than run over the tile's edge
+			float Ns = bGate ? 16.5f : 15.0f;
+			const float Nw = D.TextW(WbT(N.Name), F(700, Ns));
+			if (Nw > R.W - 16.0f) { Ns = FMath::Max(11.5f, Ns * (R.W - 16.0f) / Nw); }
+			D.TextBox(R.X, NameY, 22.0f, N.Name, F(700, Ns), bLater && !bGate ? D.L.Ink3 : D.L.Ink, R.W, 0.5f);
+		}
 		Y = NameY + 28.0f;
 		// what it opens, small pictures in wells
 		if (N.Opens.Num() > 0)

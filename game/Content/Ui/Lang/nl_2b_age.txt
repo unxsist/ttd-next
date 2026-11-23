@@ -81,7 +81,7 @@ en: Passengers
 nl: Reizigers
 
 en: Iron bridges and big stations
-nl: IJzeren bruggen en grote stations
+nl: IJzerbruggen en grote stations
 
 en: A goods engine
 nl: Een goederenloc

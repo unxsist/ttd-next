@@ -540,6 +540,55 @@ chain cam townof:3 -40 30
 wait 20
 jshot n3_game_town_city
 
+# ---- one Remove (playtest 2a finding 21): the bar's Remove takes a station and a works; a refusal is not followed by
+# an undo of something else ----
+chain plan 4
+expect plan 4
+tool station
+chain cam plan:4a0 -35 26
+wait 4
+xdrag plan:4a0 plan:4a1 16
+expect exec_ok
+expect stations 13
+action works_kind_0
+xmouse plan:4works
+wait 6
+xclick
+expect exec_ok
+expect works 3
+waitsec 0.8
+tool track
+remove on
+xmouse plan:4a0
+wait 4
+expect preview_ok
+xdrag plan:4a0 plan:4a1 16
+expect exec_ok
+expect stations 12
+chain cam plan:4works -35 22
+wait 4
+xmouse plan:4works
+wait 6
+expect preview_ok
+jshot n3_game_remove_works
+xclick
+expect exec_ok
+expect works 2
+mark hash before_refusal
+xmouse plan:4a0
+wait 4
+xclick
+expect exec_refused
+xkey Z ctrl
+expect hash before_refusal
+xkey Z ctrl
+expect hash_not before_refusal
+expect works 3
+xkey Y ctrl
+expect works 2
+remove off
+tool none
+
 # nothing drawn without its art, nothing in the engine's default material
 expect stand_ins_max 0
 expect default_materials_max 0

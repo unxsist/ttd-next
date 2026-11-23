@@ -203,24 +203,34 @@ namespace
 		C.Crane.bHas = true; C.Crane.Pivot = FVector3f(14.0f, -13.9f, 1.1f); C.Crane.Out = -90.0f; C.Crane.Rest = 60.0f; C.Crane.Bank = -180.0f;
 	}
 
-	/** Which model a site is: a works by its kind's id (sawmill, ironworks); a source by what it gives. */
-	FName ModelOf(const FWbChain& Ch, const FWbSite& S)
+	// ---- the coal pit, the ore mine, the ironworks (the notes of step 2b-assets on n3-art): their moving parts and cranes ----
+	void BuildPit(FCrew& C)
 	{
-		if (S.Kind == EWbSiteKind::Works)
-		{
-			for (const FWbWorksKind& K : Ch.WorksKinds()) { if (K.Index == S.WorksKind) { return K.Id; } }
-			return TEXT("sawmill");
-		}
-		if (S.Waiting.Num())
-		{
-			if (const FWbGood* G = Ch.Good(S.Waiting[0].Good))
-			{
-				const FString Id = G->Id.ToString();
-				if (Id == TEXT("coal")) { return TEXT("pit"); }
-				if (Id.Contains(TEXT("ore"))) { return TEXT("mine"); }
-			}
-		}
-		return TEXT("camp");
+		// the winding wheel over the shaft: to and fro as the cage goes down and comes up
+		FPart Wheel; Wheel.Mesh = PitWheel; Wheel.Kind = 3; Wheel.At = FVector3f(-2.0f, -3.0f, 11.2f); Wheel.Travel = FVector3f(4.0f * PI, 0, 0); Wheel.Rate = 0.08f;
+		C.Parts.Add(Wheel);
+		C.Crane.bHas = true; C.Crane.Pivot = FVector3f(13.4f, -12.6f, 0.0f); C.Crane.Out = 0.0f; C.Crane.Rest = 150.0f; C.Crane.Bank = 90.0f;
+	}
+	void BuildMine(FCrew& C)
+	{
+		// a tub out of the adit along the tramway to the bin and back
+		FPart Tub; Tub.Mesh = MineTub; Tub.Kind = 2; Tub.Travel = FVector3f(13.5f, 0, 0); Tub.Rate = 0.07f;
+		C.Parts.Add(Tub);
+		C.Crane.bHas = true; C.Crane.Pivot = FVector3f(13.4f, 12.6f, 0.0f); C.Crane.Out = 0.0f; C.Crane.Rest = 210.0f; C.Crane.Bank = 270.0f;
+	}
+	void BuildIron(FCrew& C)
+	{
+		// the furnace hoist's skip up the incline and down again
+		FPart Skip; Skip.Mesh = IronSkip; Skip.Kind = 2; Skip.Travel = FVector3f(13.0f, 0, 16.4f); Skip.Rate = 0.05f;
+		C.Parts.Add(Skip);
+		C.Crane.bHas = true; C.Crane.Pivot = FVector3f(25.0f, -21.9f, 1.1f); C.Crane.Out = -90.0f; C.Crane.Rest = 60.0f; C.Crane.Bank = -180.0f;
+	}
+
+	/** Which model a site is (game-age's FWbSite::KindId: camp, coal_pit, ore_mine, sawmill, ironworks). */
+	FName ModelOf(const FWbSite& S)
+	{
+		if (!S.KindId.IsNone()) { return S.KindId; }
+		return S.Kind == EWbSiteKind::Works ? FName(TEXT("sawmill")) : FName(TEXT("camp"));
 	}
 
 	/** The crane's swing: u 0..1 gives how far it has turned from the pick to the place (0..1), the chain's drop in
@@ -359,7 +369,7 @@ void AWbWorksLife::Rebuild()
 	for (const FWbSite& S : Ch.Sites())
 	{
 		if (S.Kind == EWbSiteKind::Station) { continue; }
-		Key = HashCombineFast(Key, GetTypeHash(S.Tiles.Min) ^ (uint32(S.Kind) << 28) ^ (uint32(S.Turn) << 24) ^ (S.Id * 2654435761u) ^ uint32(S.WorksKind + 1) * 977u);
+		Key = HashCombineFast(Key, GetTypeHash(S.Tiles.Min) ^ (uint32(S.Kind) << 28) ^ (uint32(S.Turn) << 24) ^ (S.Id * 2654435761u) ^ uint32(S.WorksKind + 1) * 977u ^ GetTypeHash(S.KindId));
 	}
 	const FString Sig = FString::Printf(TEXT("%g %g %g %g"), T.F(TEXT("life.works"), 1.0f), T.F(TEXT("life.works_camp"), 1.0f), T.F(TEXT("life.works_mill"), 1.0f), T.F(TEXT("life.works_standins"), 0.0f));
 	if (St->bBuilt && Key == St->SitesKey && Sig == St->Settings)
@@ -402,9 +412,12 @@ void AWbWorksLife::Rebuild()
 		{
 			FCrew C;
 			C.Key = CrewKey; C.Kind = S.Kind; C.Id = S.Id; C.Site = i; C.Xf = Xf; C.SiteYaw = Yaw;
-			C.Model = ModelOf(Ch, S);
+			C.Model = ModelOf(S);
 			if (C.Model == TEXT("camp")) { BuildCamp(C); }
 			else if (C.Model == TEXT("sawmill")) { BuildMill(C); }
+			else if (C.Model == TEXT("coal_pit")) { BuildPit(C); }
+			else if (C.Model == TEXT("ore_mine")) { BuildMine(C); }
+			else if (C.Model == TEXT("ironworks")) { BuildIron(C); }
 			St->Crews.Add(MoveTemp(C));
 		}
 		FCrew& C = St->Crews.Last();
@@ -465,15 +478,29 @@ void AWbWorksLife::Activity()
 		}
 	}
 	St->TrainTotals = MoveTemp(Now);
+	// game-age's own list of trains taking goods on or setting them down, with the place they belong to
+	for (const FWbLoadingAt& A : Ch.Loading())
+	{
+		for (FCrew& C : St->Crews)
+		{
+			if (C.Site != A.Site || !C.Crane.bHas) { continue; }
+			C.Crane.Want = A.bLoading ? 1 : -1; C.Crane.WantGood = A.Good; C.Crane.WantUntil = St->Clock + 1.2;
+		}
+	}
 	// what each place does now
 	for (FCrew& C : St->Crews)
 	{
 		if (!Ch.Sites().IsValidIndex(C.Site)) { C.bWork = false; continue; }
 		const FWbSite& S = Ch.Sites()[C.Site];
-		const int32 Count = S.Waiting.Num() ? S.Waiting[0].Count : 0, Cap = S.Waiting.Num() ? FMath::Max(1, S.Waiting[0].Cap) : 1;
-		// a works works when the game says so; a camp cuts while its pile has room
-		C.bWork = S.bWorking || (S.Kind == EWbSiteKind::Camp && Count < Cap);
-		C.PileTop = (S.Kind == EWbSiteKind::Camp ? 3.3f : 2.6f) * FMath::Clamp(float(Count) / float(Cap), 0.0f, 1.0f);
+		const TArray<FWbGoodCount>& Pile = S.Outputs.Num() ? S.Outputs : S.Waiting;
+		const int32 Count = Pile.Num() ? Pile[0].Count : 0, Cap = Pile.Num() ? FMath::Max(1, Pile[0].Cap) : 1;
+		const bool bSource = S.Kind == EWbSiteKind::Camp;
+		// a works works when the game says so; a source cuts or digs while its pile has room; a source asleep (its node
+		// not open) stands still, crane and all
+		C.bWork = !S.bDormant && (S.bWorking || (bSource && Count < Cap));
+		if (S.bDormant) { C.Crane.Want = 0; }
+		const float Full = C.Model == TEXT("camp") ? 3.3f : C.Model == TEXT("ironworks") ? 2.4f : C.Model == TEXT("sawmill") ? 2.6f : 3.1f;
+		C.PileTop = Full * (bSource ? FMath::Clamp(float(Count) / float(Cap), 0.0f, 1.0f) : FMath::Clamp(S.Stack / 4.0f, 0.0f, 1.0f));
 	}
 }
 
@@ -641,9 +668,11 @@ namespace
 	void StepCrane(FCrew& C, float Dt, double Clock, float Cycle)
 	{
 		FCrane& K = C.Crane;
-		if (!K.bInit) { K.bInit = true; K.Yaw = K.Rest; K.Drop = 2.5f; }
+		if (!K.bInit) { K.bInit = true; K.Yaw = K.Rest; K.Drop = FMath::Min(2.5f, K.Pivot.Z + 2.4f); }
 		const bool bWant = K.Want != 0 && Clock < K.WantUntil;
 		const float Up = 1.2f;
+		// the jib's tip stands 5.6 m over the crane's foot; a hook is 0.6 m, a load hangs up to 1.5 m under it
+		const float H = K.Pivot.Z + 5.6f;
 		auto Plan = [&]()
 		{
 			K.Good = K.WantGood;
@@ -651,19 +680,19 @@ namespace
 			{
 				// from the pile (the other way from the track) out over the bank's edge; the hook goes down to the pile's top
 				K.PickYaw = K.Out + 180.0f; K.PlaceYaw = K.Out + (K.Rest - K.Out < 180.0f ? 0.0f : 360.0f);
-				K.DPick = FMath::Clamp(4.5f - C.PileTop, Up + 0.3f, 4.5f); K.DPlace = 3.0f;
+				K.DPick = FMath::Clamp(H - 2.2f - C.PileTop, Up + 0.3f, H - 2.2f); K.DPlace = H - 3.7f;
 			}
 			else
 			{
 				// off the wagon and down onto the bank
 				K.PickYaw = K.Out; K.PlaceYaw = K.Bank;
-				K.DPick = 3.0f; K.DPlace = 3.4f;
+				K.DPick = H - 3.7f; K.DPlace = H - 3.3f;
 			}
 		};
 		if (K.Mode == 0)
 		{
 			K.Yaw += FMath::Clamp(WrapDeg(K.Rest - K.Yaw), -30.0f * Dt, 30.0f * Dt);
-			K.Drop = FMath::FInterpConstantTo(K.Drop, 2.5f, Dt, 1.0f);
+			K.Drop = FMath::FInterpConstantTo(K.Drop, FMath::Min(2.5f, H - 3.2f), Dt, 1.0f);
 			K.Load = 0.0f;
 			if (bWant) { Plan(); K.Mode = 1; }
 		}

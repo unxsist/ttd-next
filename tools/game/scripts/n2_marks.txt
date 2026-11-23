@@ -31,6 +31,10 @@ xmouse plan:a0
 xpress
 xmouse plan:a1
 wait 4
+# the ghost would reach the camp: its chip lights up
+chain cam plan:camp -40 24
+wait 4
+jshot n2m_station_ghost_lit
 xrelease
 expect stations 1
 xdrag plan:b0 plan:b1 20

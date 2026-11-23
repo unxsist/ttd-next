@@ -143,6 +143,8 @@ void FWbPanels::WorldChips()
 		D.Shadow(R, FWbShadowLayer{ 0.0f, 1.0f, 4.0f, FWbCol(0.16f, 0.11f, 0.05f, 0.26f) }, 4.0f);
 		D.Fill(R, D.L.Card.WithA(0.93f), 4.0f);
 		D.Stroke(R, D.L.Edge, 4.0f);
+		// a station being placed would reach it: the chip lights up in teal (playtest 2a, finding 3)
+		if (S.bLit) { D.Fill(R, D.L.AccentWash, 4.0f); D.Stroke(R, D.L.Accent, 4.0f, 2.0f, false); }
 		float X = R.X + 4.0f;
 		X += Pic(S.Picture, FWbRect(X, R.Y + 3.0f, PicW(S.Picture, Ht - 2.0f), Ht - 2.0f), S.bServed || S.Kind == EWbSiteKind::Works ? 1.0f : 0.85f, true).W + 4.0f;
 		for (const FWbGoodCount& G : S.Waiting) { X += Chip(X, R.Y + 4.0f, Ht - 4.0f, G.Picture, FString::FromInt(G.Count)) + 3.0f; }

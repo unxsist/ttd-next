@@ -92,6 +92,7 @@ close
 action go_town_1
 action open_town_1
 waitsec 2
+expect panel town
 jshot n3c_card_town
 close
 xmouse 4 720

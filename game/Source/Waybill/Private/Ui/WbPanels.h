@@ -101,6 +101,9 @@ namespace WbAge
 	TArray<FWbAgeTown> Towns(UWbGame* Game);
 	bool Town(UWbGame* Game, uint32 Id, FWbAgeTown& Out);
 	FWbAgeTree Tree(const FWbChain& Ch);
+	/** The next thing to do for a node, as pictures (the guide's step: game-age gives it for the node being worked
+	 *  on); false when there is none for this node. */
+	bool NextStep(const FWbChain& Ch, int32 NodeIndex, TArray<FName>& OutPictures);
 	/** Every slot: the game's own saves, then the slots by hand (bUsed: a save is in it). */
 	TArray<FWbAgeSave> Saves(UWbGame* Game);
 	/** The game was saved within the last seconds (the quiet mark): the seconds since, and whether the game did it itself. */

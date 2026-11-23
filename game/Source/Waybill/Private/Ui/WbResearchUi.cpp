@@ -251,6 +251,22 @@ void FWbPanels::Research()
 			D.Fill(Bd, D.L.Accent, 14.0f);
 			BoldIcon(bOpen ? FName(TEXT("check")) : FName(TEXT("time")), Bd.X + 5.0f, Bd.Y + 5.0f, 18.0f, FWbCol(1, 1, 1, 1));
 		}
+		// the next thing to do for it, as pictures in the tile's top left corner (what to take in hand, then what it
+		// is about): the core's next step, for the node being worked on
+		{
+			TArray<FName> Step;
+			if (!bOpen && !bLater && !bGate && WbAge::NextStep(Ch, N.Index, Step))
+			{
+				const int32 Ns = FMath::Min(Step.Num(), 3);
+				const float Sh = 30.0f, Sw = 22.0f + Ns * 28.0f + 4.0f;
+				const FWbRect Sr(R.X + 10.0f, R.Y + 14.0f, Sw, Sh);
+				D.Fill(Sr, D.L.CardSolid, Sh * 0.5f);
+				D.Fill(Sr, D.L.AccentWash, Sh * 0.5f);
+				D.Stroke(Sr, D.L.Accent, Sh * 0.5f, 1.5f, false);
+				BoldIcon(TEXT("arrow_right"), Sr.X + 6.0f, Sr.Y + 7.0f, 16.0f, D.L.Accent);
+				for (int32 i = 0; i < Ns; ++i) { Pic(Step[i], FWbRect(Sr.X + 24.0f + i * 28.0f, Sr.Y + 2.0f, 26.0f, 26.0f)); }
+			}
+		}
 		// its name
 		D.TextBox(R.X, Pr.B() + 4.0f, 22.0f, N.Name, F(700, 15.0f), bLater && !bGate ? D.L.Ink3 : D.L.Ink, R.W, 0.5f);
 		Y = Pr.B() + 32.0f;

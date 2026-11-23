@@ -519,6 +519,44 @@ wait 6
 xclick
 wait 6
 xclick
+wait 6
+xclick
+wait 6
+xclick
+wait 6
+xclick
+wait 6
+xclick
+wait 6
+xclick
+wait 6
+xclick
+wait 6
+xclick
+wait 6
+xclick
+wait 6
+xclick
+wait 6
+xclick
+wait 6
+xclick
+wait 6
+xclick
+wait 6
+xclick
+wait 6
+xclick
+wait 6
+xclick
+wait 6
+xclick
+wait 6
+xclick
+wait 6
+xclick
+wait 6
+xclick
 wait 20
 expect stock timber >= 0
 expect stock timber < 120

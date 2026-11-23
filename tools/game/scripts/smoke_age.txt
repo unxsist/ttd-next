@@ -513,6 +513,10 @@ cmd stop 6
 speed 1
 warp 3000
 until lacks 1 1 600
+# the first thing it runs short of may be coal (that comes a train-load at a time too, and the works then starts again
+# on the ore it still holds): give it the time to use that ore up, whatever the coal does
+warp 400
+waitsec 3
 warp 1
 speed 0
 expect lacks 1 iron_ore

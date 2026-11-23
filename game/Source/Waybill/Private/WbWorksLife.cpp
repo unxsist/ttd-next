@@ -122,6 +122,8 @@ namespace
 		bool bWork = false;
 		float PileTop = 0.0f;   // metres: how high its pile stands (where the crane's hook goes down to)
 		float Fade = 1.0f, FadeTo = 1.0f;   // a building site's men come with the site and go when the house stands
+		bool bNear = true;                  // in or near the view: only then are its men drawn and its parts moved on screen
+		TArray<FTransform> PartXf;          // its parts as last drawn (kept while it is out of view, so nothing is touched)
 		TArray<FSpot> Spots;
 		TArray<FLoop> Loops;
 		TArray<FPart> Parts;
@@ -275,9 +277,11 @@ namespace
 		C.bWork = true;
 	}
 
-	/** Which model a site is (game-age's FWbSite::KindId: camp, coal_pit, ore_mine, sawmill, ironworks). */
+	/** Which model a site is (game-age's FWbSite::KindId: camp, pit, mine, sawmill, ironworks). */
 	FName ModelOf(const FWbSite& S)
 	{
+		if (S.KindId == TEXT("coal_pit")) { return TEXT("pit"); }
+		if (S.KindId == TEXT("ore_mine")) { return TEXT("mine"); }
 		if (!S.KindId.IsNone()) { return S.KindId; }
 		return S.Kind == EWbSiteKind::Works ? FName(TEXT("sawmill")) : FName(TEXT("camp"));
 	}
@@ -315,6 +319,8 @@ struct FWbWorksLifeState
 	FIntVector4 Counts = FIntVector4(0, 0, 0, 0);
 	bool bFiguresCleared = false;
 	float SMan = 1.3f, SBig = 1.15f, ZMan = 1.0f, ZBig = 1.0f;
+	FVector Focus = FVector::ZeroVector;    // where the camera looks (Unreal units)
+	double NearUU = 1e9;                    // how far from it a place still counts as in view
 };
 
 AWbWorksLife::AWbWorksLife()
@@ -467,16 +473,16 @@ void AWbWorksLife::Rebuild()
 			C.Model = ModelOf(S);
 			if (C.Model == TEXT("camp")) { BuildCamp(C); }
 			else if (C.Model == TEXT("sawmill")) { BuildMill(C); }
-			else if (C.Model == TEXT("coal_pit")) { BuildPit(C); }
-			else if (C.Model == TEXT("ore_mine")) { BuildMine(C); }
+			else if (C.Model == TEXT("pit")) { BuildPit(C); }
+			else if (C.Model == TEXT("mine")) { BuildMine(C); }
 			else if (C.Model == TEXT("ironworks")) { BuildIron(C); }
 			C.Fade = C.FadeTo = S.bDormant ? 0.0f : 1.0f;      // a source asleep: nobody there
 			St->Crews.Add(MoveTemp(C));
 		}
 		FCrew& C = St->Crews.Last();
 		// the switches take the men away; the parts stay (they are part of the building), only their motion stops
-		const TCHAR* Switch = C.Model == TEXT("camp") ? TEXT("life.works_camp") : C.Model == TEXT("sawmill") ? TEXT("life.works_mill") : C.Model == TEXT("coal_pit") ? TEXT("life.works_pit")
-			: C.Model == TEXT("ore_mine") ? TEXT("life.works_mine") : TEXT("life.works_iron");
+		const TCHAR* Switch = C.Model == TEXT("camp") ? TEXT("life.works_camp") : C.Model == TEXT("sawmill") ? TEXT("life.works_mill") : C.Model == TEXT("pit") ? TEXT("life.works_pit")
+			: C.Model == TEXT("mine") ? TEXT("life.works_mine") : TEXT("life.works_iron");
 		const bool bMen = bOn && T.F(Switch, 1.0f) > 0.5f;
 		if (!bMen) { C.Spots.Reset(); C.Loops.Reset(); }
 		Figures += C.Spots.Num() + C.Loops.Num();
@@ -855,8 +861,10 @@ void AWbWorksLife::Draw()
 		St->X[Mesh].Add(FTransform(FRotator(0.0f, YawUE, 0.0f), bShown ? P : FVector(P.X, P.Y, P.Z - 20000.0), FVector(bShown ? Scale : 0.01f)));
 		St->Cd[Mesh].Append({ FMath::Frac(Phase), Amt, Extra, FMath::Clamp(Fade, 0.0f, 1.0f) });
 	};
-	auto Part = [this](int32 Mesh, const FTransform& Xf)
+	FCrew* Cur = nullptr;
+	auto Part = [this, &Cur](int32 Mesh, const FTransform& Xf)
 	{
+		if (Cur) { Cur->PartXf.Add(Xf); }
 		if (!Comp(Mesh)) { return; }
 		St->X[Mesh].Add(Xf);
 	};
@@ -866,9 +874,11 @@ void AWbWorksLife::Draw()
 	int32 Figures = 0;
 	for (int32 Ci = 0; Ci < St->Crews.Num() + St->Builds.Num(); ++Ci)
 	{
-		const FCrew& C = Ci < St->Crews.Num() ? St->Crews[Ci] : St->Builds[Ci - St->Crews.Num()];
+		FCrew& C = Ci < St->Crews.Num() ? St->Crews[Ci] : St->Builds[Ci - St->Crews.Num()];
 		const float ZMan = St->ZMan * C.Fade, ZBig = St->ZBig * C.Fade;
-		if (bFigures)
+		// only the places in or near the view cost anything: a map has a dozen, a view one or two
+		C.bNear = FVector::DistSquared2D(C.Xf.GetLocation(), St->Focus) < St->NearUU * St->NearUU;
+		if (bFigures && C.bNear)
 		{
 			for (const FSpot& S : C.Spots)
 			{
@@ -906,6 +916,17 @@ void AWbWorksLife::Draw()
 				++Figures;
 			}
 		}
+		if (!C.bNear && C.PartXf.Num())
+		{
+			// out of view: its parts stay as they were last drawn
+			int32 k = 0;
+			auto Kept = [this, &C, &k](int32 Mesh) { if (Comp(Mesh) && C.PartXf.IsValidIndex(k)) { St->X[Mesh].Add(C.PartXf[k]); } ++k; };
+			for (const FPart& P : C.Parts) { Kept(P.Mesh); }
+			if (C.Crane.bHas) { for (int32 Lm : { int32(CraneJib), int32(CraneChain), int32(CraneHook), int32(LoadLogs), int32(LoadTimber), int32(LoadCoal), int32(LoadOre), int32(LoadIron) }) { Kept(Lm); } }
+			continue;
+		}
+		C.PartXf.Reset();
+		Cur = &C;
 		for (const FPart& P : C.Parts)
 		{
 			if (P.Kind == 0) { Part(P.Mesh, FTransform(FQuat(FVector::YAxisVector, double(P.T) * 2.0 * PI), FVector(P.At.X * 100.0, -P.At.Y * 100.0, P.At.Z * 100.0)) * C.Xf); }
@@ -989,6 +1010,8 @@ void AWbWorksLife::Tick(float Dt)
 	const float Wide = FMath::SmoothStep(T.F(TEXT("life.people_near_tiles"), 14.0f), T.F(TEXT("life.people_far_tiles"), 45.0f), Tiles);
 	St->SMan = T.F(TEXT("life.people_scale"), 1.3f) * FMath::Lerp(1.0f, T.F(TEXT("life.people_far_size"), 1.7f), Wide);
 	St->SBig = T.F(TEXT("life.carts_scale"), 1.15f) * FMath::Lerp(1.0f, T.F(TEXT("life.carts_far_size"), 1.35f), Wide);
+	St->Focus = Rig ? Rig->GetView().Focus : FVector::ZeroVector;
+	St->NearUU = Rig ? (0.75 * double(Tiles) + 6.0) * Wb::TileUU : 1e9;
 	Rebuild();
 	St->PollClock -= Dt;
 	if (St->PollClock <= 0.0f) { St->PollClock = 0.2f; Activity(); }

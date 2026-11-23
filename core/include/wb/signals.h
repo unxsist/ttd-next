@@ -87,7 +87,10 @@ struct RemoveSignals {
   TileXY end;
 };
 // Place what suggest_signals(sim, tile) shows, as one undo step (refused when it does not know the layout, or when
-// everything it suggests is already in place).
+// everything it suggests is already in place). 2b: when the suggestion carries a passing place (Suggestion::builds),
+// its platform tiles and track are built too (the land adjusting as for a station and track), then its signals; the
+// outcome lists them in platforms_added, pieces_added, points_moved and signals_added. A refused proposal carries
+// the reason of what is in the way.
 struct PlaceSuggested {
   TileXY tile;
 };
@@ -202,7 +205,8 @@ struct Hint {
   TileXY tile;            // where: the marker in the world, and where "Show" goes
   uint32_t station = 0;   // NoRoute: the destination (0: a depot)
   bool fix = false;       // the helper knows a fix: suggest_signals(sim, fix_at) shows it,
-  TileXY fix_at;          // PlaceSuggested{fix_at} places it ("[Show] [Place them]")
+  TileXY fix_at;          // PlaceSuggested{fix_at} places it ("[Show] [Place them]"). 2b: the fix may be a passing
+                          // place (track and platform tiles, Suggestion::builds); DepotBlocked carries one too
   uint64_t since = 0;     // the tick it began
   // 2a: the research node that opens signals while it is still shut, on hints whose cure is signals (Deadlock,
   // DepotBlocked, Crash): show that node's picture, not the signal tool. 0 when signals are open (and in sandbox).
@@ -222,7 +226,10 @@ enum class Layout : uint8_t {
   Terminus = 3,        // layout_terminus: a terminus station and its fan
   ThroughStation = 4,  // layout_through_station: a station trains run through
   Line = 5,            // layout_line: plain track between junctions (a long double line: one-way path signals)
-  Unusual = 6,         // layout_unusual: "This layout is unusual: signal it by hand, the handbook shows how."
+  Unusual = 6,         // layout_unusual: "This layout is unusual: signal it by hand."
+  // 2b (night of 2026-11-23): a single line whose trains cannot pass and where no passing place fits; never known.
+  // Suggestion::blocked says what is in the way (show reason_text(blocked), mark blocked_at).
+  SingleLine = 7,      // layout_single_line: "No room for a passing place here."
 };
 const char* layout_key(Layout l);
 // Why the helper places a signal (one short sentence each).
@@ -240,12 +247,29 @@ struct SuggestedSignal {
   SuggestWhy why = SuggestWhy::JunctionEntry;
   bool exists = false;  // already there as suggested (draw it as confirmed, not as a ghost)
 };
+// 2b: a piece of track (or a platform tile with its straight piece) the helper would build.
+struct SuggestedPiece {
+  TileXY tile;
+  Piece piece = Piece::WE;
+};
 struct Suggestion {
   Layout layout = Layout::None;
   bool known = false;                    // false: say "This layout is unusual ..." (text())
   std::vector<SuggestedSignal> signals;  // by tile, then piece
   std::vector<SignalAt> remove;          // signals the helper would take away (inside a junction)
   std::vector<TileXY> area;              // the tiles it looked at (outline them)
+  // 2b: the passing place the helper proposes where trains cannot pass (docs/rules/14-signals.md, "The helper
+  // proposes the missing passing place"): a second platform at a one-platform terminus (layout Terminus) or a passing
+  // loop on a single line (layout PassingLoop). Draw both lists as a ghost with the signals; PlaceSuggested builds all
+  // of it as one undo step, and Sim::test(PlaceSuggested{tile}) gives the price (Outcome::cost) and the land that
+  // moves. Both empty: signals only, as before.
+  std::vector<SuggestedPiece> track;      // track pieces to add, in building order
+  std::vector<SuggestedPiece> platforms;  // platform tiles to add to `station`, each with its straight piece
+  uint32_t station = 0;                   // the station that gets the platform tiles (0: none)
+  bool builds() const { return !track.empty() || !platforms.empty(); }
+  // layout SingleLine (never known): what is in the way of a passing place, and where
+  Reason blocked{};
+  TileXY blocked_at;
   const char* text() const;              // one sentence about the layout
 };
 // Cheap enough for every pointer move over a new tile (bounded search, about 64 tiles round the tile).

@@ -505,7 +505,11 @@ void FWbPanels::Train(const FWbRect& R, float& Y)
 	const FWbAgeTrain Fu = WbAge::Train(Game, T.id);
 	if (Fu.bBurns)
 	{
-		const float Burn = Fu.PerMinute > 0.0f ? Fu.PerMinute : 0.0f;
+		// as it runs now; while it stands (loading, at a signal) the figure it last ran at stays, so the number is steady
+		static TMap<uint32, float> LastBurn;
+		if (Fu.PerMinute > 0.0f) { LastBurn.Add(T.id, Fu.PerMinute); }
+		const float* Was = LastBurn.Find(T.id);
+		const float Burn = Fu.PerMinute > 0.0f ? Fu.PerMinute : Was ? *Was : 0.0f;
 		const FString Rate = Fu.bCrawl ? FString(TEXT("0")) : Burn >= 10.0f || Burn == 0.0f ? FString::FromInt(FMath::RoundToInt(Burn)) : FString::Printf(TEXT("%.1f"), Burn);
 		const float Cw = ChipW(Fu.FuelPicture, Rate, 26.0f);
 		const FWbRect Fr(X + Wd - Cw - 22.0f - 18.0f, Y, Cw + 40.0f, 26.0f);

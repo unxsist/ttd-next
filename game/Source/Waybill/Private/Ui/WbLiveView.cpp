@@ -8,13 +8,16 @@
 // A train is followed from its front quarter, the camera turning gently with the line, so the engine stays in the
 // picture and the land goes by. A place is looked at from the game camera's side, swaying a little.
 //
-// Tune (game/Content/Data/tune.txt): ui.live 0 switches it off; ui.live_every (frames between pictures, 2);
+// Tune (game/Content/Data/tune.txt): ui.live 0 switches it off; ui.live_every (frames between pictures, 3; doubled
+// while the frame is tight unless ui.live_yield 0);
 // ui.live_scale (target pixels per device pixel, 1.25); ui.live_train_tiles, ui.live_pitch; for measuring, ui.live_gi
 // (0: no bounce light in the window) and ui.live_far (tiles: nothing drawn beyond). With Motion off in
 // Settings, or on the Low preset, there are no live windows (FWbDraw::LiveView draws its fallback picture).
 #include "Ui/WbUiCore.h"
 #include "WbCamera.h"
 #include "WbChain.h"
+#include "WbChainDraw.h"
+#include "WbSignals.h"
 #include "WbCommon.h"
 #include "WbGame.h"
 #include "WbLand.h"
@@ -28,6 +31,9 @@
 #include "Engine/SceneCapture2D.h"
 #include "Engine/TextureRenderTarget2D.h"
 #include "Engine/World.h"
+#include "RHI.h"
+#include "Components/MeshComponent.h"
+#include "Materials/MaterialInterface.h"
 #include "UObject/StrongObjectPtr.h"
 
 namespace
@@ -51,6 +57,7 @@ namespace
 		FVector Focus = FVector::ZeroVector;
 		bool bFocus = false;
 		FTSTicker::FDelegateHandle Ticker;
+		double FrameS = 0.012;          // the GPU's time a frame, smoothed: the window yields when it is tight
 		// measuring: wb.LiveStats
 		int32 Taken = 0;
 	};
@@ -73,6 +80,33 @@ namespace
 		return true;
 	}
 
+	/** The window never shows the interface. The interface proper is Slate and no camera sees it; but the world has
+	 *  its own marks drawn for the player's eye: the ghost of a works being placed, the reach of a station, the tint on
+	 *  a selected thing, the band under a train's reserved path, an event's rings. They are see-through meshes of the
+	 *  chain's and the signals' drawing; the window leaves every see-through mesh of those two out. (Their solid
+	 *  meshes are the world: camps, works, piles, signals. Water, steam and smoke belong to others and stay.) */
+	void HideMarks(UWbGame* Game, USceneCaptureComponent2D* C)
+	{
+		C->HiddenComponents.Reset();
+		const AActor* Owners[] = { Game->GetChainDraw(), Game->GetSignals() };
+		for (const AActor* A : Owners)
+		{
+			if (!A) { continue; }
+			TInlineComponentArray<UMeshComponent*> Meshes(A);
+			for (UMeshComponent* Mesh : Meshes)
+			{
+				bool bSeeThrough = false;
+				for (int32 i = 0; i < Mesh->GetNumMaterials() && !bSeeThrough; ++i)
+				{
+					const UMaterialInterface* Mat = Mesh->GetMaterial(i);
+					const EBlendMode Mode = Mat ? Mat->GetBlendMode() : BLEND_Opaque;
+					bSeeThrough = Mode != BLEND_Opaque && Mode != BLEND_Masked;
+				}
+				if (bSeeThrough) { C->HideComponent(Mesh); }
+			}
+		}
+	}
+
 	/** What the window looks at: the point, how wide the picture is there (Unreal units), and whether it is a train. */
 	bool Subject(UWbGame* Game, EWbLive What, uint32 Id, FVector& OutAt, double& OutWide, bool& bTrain)
 	{
@@ -82,9 +116,9 @@ namespace
 		auto Box = [&](const FIntRect& T, double Least)
 		{
 			const double Cx = (T.Min.X + T.Max.X) * 0.5, Cy = (T.Min.Y + T.Max.Y) * 0.5;
-			OutAt = Ground(Cx, Cy) + FVector(0.0, 0.0, 250.0);
+			OutAt = Ground(Cx, Cy) + FVector(0.0, 0.0, 420.0);     // a little up: chimneys and roofs stay in the picture
 			const double Dx = T.Max.X - T.Min.X, Dy = T.Max.Y - T.Min.Y;
-			OutWide = FMath::Max(Least, FMath::Sqrt(Dx * Dx + Dy * Dy) * 1.25) * Wb::TileUU;
+			OutWide = FMath::Max(Least, FMath::Sqrt(Dx * Dx + Dy * Dy) * 1.35) * Wb::TileUU;
 		};
 		switch (What)
 		{
@@ -165,7 +199,10 @@ namespace
 			Rt->RenderTargetFormat = Tune.F(TEXT("ui.live_srgb"), 0.0f) > 0.5f ? RTF_RGBA8_SRGB : RTF_RGBA8;
 			Rt->ClearColor = FLinearColor(0.93f, 0.9f, 0.82f, 1.0f);
 			Rt->bAutoGenerateMips = false;
-			Rt->TargetGamma = Tune.F(TEXT("ui.live_gamma"), 0.0f);
+			// a display gamma of 2.2 on a plain 8-bit target: looked at three ways in the game beside the world
+			// (docs/steps/frames/n3_alive_live_colour.jpg), this is the one whose picture is lit as the game's;
+			// without it, and with the sRGB target, the window came out dark and hard
+			Rt->TargetGamma = Tune.F(TEXT("ui.live_gamma"), 2.2f);
 			Rt->InitAutoFormat(Tw, Th);
 			Rt->UpdateResourceImmediate(true);
 			Live().Target.Reset(Rt);
@@ -204,6 +241,7 @@ namespace
 
 		if (bFirstThisFrame)
 		{
+			if (bNew || GFrameCounter % 20 == 0) { HideMarks(Game, C); }     // the world's own marks for the player stay out of the window
 			// where the camera stands
 			const double Fov = 18.0;
 			C->FOVAngle = float(Fov);
@@ -255,8 +293,16 @@ namespace
 			const FRotator Rot(Pitch, Yaw, 0.0);
 			Actor->SetActorLocationAndRotation(Live().Focus - Rot.Vector() * Dist, Rot);
 
-			// a picture now and then: the first three at once (the history settles), then every few frames
-			const int32 Every = FMath::Clamp(int32(Tune.F(TEXT("ui.live_every"), 2.0f)), 1, 12);
+			// a picture now and then: the first three at once (the history settles), then every third frame (measured
+			// on Top at 3440 x 1440 with 21 trains: a picture costs about 1.1 ms of GPU and 1.5 ms of frame whatever
+			// its size and with or without bounce light, so the rate is what it costs: 0.4 ms a frame at every third).
+			// When the card's own work is already tight (the GPU busy more than 15 ms of a frame) the window halves
+			// its rate rather than take the frame under 60. The GPU's time, not the frame's length: under a frame cap
+			// (the player plays capped just under the screen's 60) a frame is long while the card has room. (A card that does
+			// not report its time reads 0: the window then never yields.)
+			Live().FrameS += (FPlatformTime::ToMilliseconds(RHIGetGPUFrameCycles(0)) * 0.001 - Live().FrameS) * 0.05;
+			int32 Every = FMath::Clamp(int32(Tune.F(TEXT("ui.live_every"), 3.0f)), 1, 12);
+			if (Live().FrameS > 0.015 && Tune.F(TEXT("ui.live_yield"), 1.0f) > 0.5f) { Every *= 2; }
 			if (Live().Pictures < 3 || GFrameCounter % uint64(Every) == 0)
 			{
 				C->CaptureSceneDeferred();

@@ -507,6 +507,8 @@ public:
 	void Leaving();
 	/** Nothing leaves softly this frame: what is gone is gone (a screen change, the clean picture of a note). */
 	void NoLeaving() { bNoLeaving = true; }
+	/** One card is gone at once, without leaving softly (a name over a tray that has just opened under it). */
+	void Drop(uint64 Key) { Groups.Remove(Key); }
 	/** A control's motion. FWbHud::Hit calls Touch; the look's calls drawn right after with the same rectangle
 	 *  (Well, PictureButton, Tile, RoundButton, RoundPicture) then lift under the pointer and dip when pressed.
 	 *  What a caller draws over a control itself (a symbol on a RoundButton, a number in a Well) goes between

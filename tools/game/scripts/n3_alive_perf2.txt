@@ -1,0 +1,62 @@
+# ui-alive: the live window measured again in one short run by itself (the rule of 04:10: one ticket,
+# an editor run, the window on and off in the same run; about three minutes):
+#   UE_SLOT_EXCLUSIVE=1 tools/game/run.sh ui-alive-perf2 tools/game/scripts/n3_alive_perf2.txt --res 3440x1440
+# The demo railway's busy junction (ten trains) at 30 tiles, a train's card open; the window off, on at every third
+# frame (the default), off, on, on with nothing drawn beyond ten tiles, on at every second frame, off; then its picture
+# three ways (its colours against the game's). An editor run: the frame times are not the package's, the differences are.
+load demo.wbsave
+play
+preset 3
+speed 1
+cam 79 53 -135 30
+console wb.Set ui.live 0
+open train 1
+waitsec 8
+perf b_off_1 8
+waitsec 1
+console wb.Set ui.live 1
+waitsec 2
+perf b_on3_1 8
+waitsec 1
+console wb.Set ui.live 0
+waitsec 2
+perf b_off_2 8
+waitsec 1
+console wb.Set ui.live 1
+waitsec 2
+perf b_on3_2 8
+waitsec 1
+console wb.Set ui.live_far 10
+waitsec 2
+perf b_on3_far10 8
+waitsec 1
+console wb.Set ui.live_far 0
+console wb.Set ui.live_every 2
+waitsec 2
+perf b_on2 8
+waitsec 1
+console wb.Set ui.live_every 3
+console wb.Set ui.live 0
+waitsec 2
+perf b_off_3 8
+waitsec 1
+jshot n3_alive_perf2_b
+# the window's picture against the game's own: its target as it is (8 bits, no curve), with the sRGB curve, with a
+# display gamma of 2.2 (the target is made anew when the window has been off for two seconds)
+console wb.Set ui.live 1
+waitsec 3
+jshot n3_alive_look_plain
+console wb.Set ui.live 0
+waitsec 3
+console wb.Set ui.live_srgb 1
+console wb.Set ui.live 1
+waitsec 3
+jshot n3_alive_look_srgb
+console wb.Set ui.live 0
+waitsec 3
+console wb.Set ui.live_srgb 0
+console wb.Set ui.live_gamma 2.2
+console wb.Set ui.live 1
+waitsec 3
+jshot n3_alive_look_gamma
+quit

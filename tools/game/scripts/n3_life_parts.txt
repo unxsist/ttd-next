@@ -1,6 +1,8 @@
 # life-works: the pit, the mine and the ironworks close up with everything set to work (sandbox, life.works_force 1: the
-# picture, not the truth; the truth is filmed by n3_life_age.txt). Seed 1 with camps and mines; the ironworks placed
-# where the first chain's sawmill would stand. Rows of frames half a second apart.
+# picture, not the truth; the truth is filmed by n3_life_age.txt), then a short try at the truth of a town: two towns
+# linked by a passenger train (game-age's places on seed 1), the people on the platform by the counts, and a building
+# site with its men if one begins within the wait. Seed 1 with camps and mines; the ironworks placed where the first
+# chain's sawmill would stand.
 #   UE_SLOT_SHARE=1 tools/game/run.sh life-works-parts tools/game/scripts/n3_life_parts.txt --res 3440x1440
 world camps 1
 world mines 1
@@ -24,61 +26,106 @@ hud off
 console wb.Set life.works_force 1
 speed 1
 chain cam works:0 -40 22
-waitsec 6
+waitsec 5
 jshot n3q_iron_a
 waitsec 0.5
 jshot n3q_iron_b
 waitsec 0.5
 jshot n3q_iron_c
-waitsec 0.5
+waitsec 3
 jshot n3q_iron_d
-waitsec 3
-jshot n3q_iron_e
-waitsec 3
-jshot n3q_iron_f
-waitsec 3
-jshot n3q_iron_g
-chain cam works:0 140 22
-wait 40
-jshot n3q_iron_back_a
-waitsec 2
-jshot n3q_iron_back_b
 chain cam pit:0 -40 12
-waitsec 4
+waitsec 3
 jshot n3q_pit_a
 waitsec 0.5
 jshot n3q_pit_b
 waitsec 0.5
 jshot n3q_pit_c
-waitsec 0.5
+waitsec 2
 jshot n3q_pit_d
-waitsec 2
-jshot n3q_pit_e
-waitsec 2
-jshot n3q_pit_f
-waitsec 2
-jshot n3q_pit_g
-chain cam pit:0 140 14
-wait 40
-jshot n3q_pit_back
-chain cam mine:0 -40 12
-waitsec 4
+chain cam mine:0 140 14
+waitsec 3
 jshot n3q_mine_a
 waitsec 0.5
 jshot n3q_mine_b
-waitsec 0.5
+waitsec 2
 jshot n3q_mine_c
-waitsec 2
-jshot n3q_mine_d
-waitsec 2
-jshot n3q_mine_e
-waitsec 2
-jshot n3q_mine_f
-chain cam mine:0 140 14
-wait 40
-jshot n3q_mine_back
-chain cam pit:0 -40 40
-wait 40
-jshot n3q_pit40
+chain cam camp:0 -40 12
+waitsec 3
+jshot n3q_camp_a
+waitsec 0.3
+jshot n3q_camp_b
+waitsec 0.3
+jshot n3q_camp_c
+waitsec 0.3
+jshot n3q_camp_d
 expect default_materials_max 0
+# the game paused: everything stands still in mid-stroke (two frames a second apart must be the same)
+speed 0
+waitsec 1
+jshot n3q_paused_a
+waitsec 1
+jshot n3q_paused_b
+console wb.Set life.works_force 0
+# ---- the truth of a town: two towns linked, passengers, a building site ----
+hud on
+cam 96 89 -40 56
+wait 4
+tool station
+xdrag tile:82.5,92.5 tile:85.5,92.5 16
+action tool_turn
+xdrag tile:108.5,82.5 tile:108.5,85.5 16
+action tool_turn
+expect stations 2
+tool track
+xdrag tile:86.5,92.5 tile:107.5,92.5 30
+xmouse tile:108.25,92.25
+xclick
+xdrag tile:108.5,91.5 tile:108.5,86.5 24
+tool depot
+xmouse tile:87.5,93.2
+wait 4
+xclick
+expect depots 1
+tool none
+cmd buy 1 0
+cmd buy 1 2
+cmd buy 1 2
+cmd buy 1 2
+cmd order 1 station 1
+cmd order 1 station 2
+cmd start 1
+expect trains 1
+hud off
+speed 1
+warp 400
+until people 1 8 40
+warp 1
+cam 84 92.5 -40 9
+waitsec 4
+jshot n3q_platform_a
+waitsec 1
+jshot n3q_platform_b
+until status 1 train_standing 40
+waitsec 1.2
+jshot n3q_platform_train_a
+waitsec 0.8
+jshot n3q_platform_train_b
+waitsec 0.8
+jshot n3q_platform_train_c
+warp 600
+until sites 0 1 75
+warp 1
+chain cam bsite:0 -40 12
+waitsec 1.5
+jshot n3q_site_a
+waitsec 0.5
+jshot n3q_site_b
+waitsec 0.5
+jshot n3q_site_c
+waitsec 0.5
+jshot n3q_site_d
+chain cam bsite:0 140 12
+waitsec 1.5
+jshot n3q_site_back
 quit

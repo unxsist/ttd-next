@@ -230,7 +230,7 @@ namespace
 		C.Crane.bHas = true; C.Crane.Pivot = FVector3f(13.4f, 12.6f, 0.0f); C.Crane.Out = 0.0f; C.Crane.Rest = 210.0f; C.Crane.Bank = 270.0f;
 		// the smith at his anvil outside the smithy, a man at the crane
 		C.Spots.Add(Spot(Hammerer, FVector3f(3.55f, -11.4f, 0.0f), FVector2f::ZeroVector, 180.0f, 0.9f));
-		C.Spots.Add(Spot(Lifter, FVector3f(11.6f, 12.0f, 0.0f), FVector2f::ZeroVector, 0.0f, 0.2f, -0.25f, 1));
+		C.Spots.Add(Spot(Lifter, FVector3f(14.8f, 14.2f, 0.0f), FVector2f::ZeroVector, -90.0f, 0.2f, -0.25f, 1));
 	}
 	void BuildIron(FCrew& C)
 	{
@@ -317,7 +317,9 @@ struct FWbWorksLifeState
 	TArray<FWbMotion> Motion;
 	TArray<TArray<FTransform>> X;
 	TArray<TArray<float>> Cd;
-	TArray<TArray<FTransform>> LastParts;
+	TArray<TArray<FTransform>> LastParts;      // per mesh: what was last handed to the component (figures and parts)
+	TArray<TArray<float>> LastCd;
+	double MatTime = 0.0;                       // the materials' clock (the world's seconds, every 240 s again)
 	TMap<uint32, TMap<int32, int32>> TrainTotals;   // per train, per good: aboard at the last look
 	float PollClock = 0.0f;
 	double Clock = 0.0;
@@ -362,7 +364,7 @@ FIntVector4 AWbWorksLife::Counts() const
 
 UInstancedStaticMeshComponent* AWbWorksLife::Comp(int32 Mesh)
 {
-	if (Ism.Num() != NMesh) { Ism.SetNum(NMesh); St->Tried.Init(0, NMesh); St->Motion.SetNum(NMesh); St->X.SetNum(NMesh); St->Cd.SetNum(NMesh); St->LastParts.SetNum(NMesh); }
+	if (Ism.Num() != NMesh) { Ism.SetNum(NMesh); St->Tried.Init(0, NMesh); St->Motion.SetNum(NMesh); St->X.SetNum(NMesh); St->Cd.SetNum(NMesh); St->LastParts.SetNum(NMesh); St->LastCd.SetNum(NMesh); }
 	if (Ism[Mesh] || St->Tried[Mesh]) { return Ism[Mesh]; }
 	St->Tried[Mesh] = 1;
 	const FWbTune& T = FWbTune::Get();
@@ -885,6 +887,8 @@ void AWbWorksLife::Draw()
 	const float SMan = St->SMan, SBig = St->SBig;
 	const bool bFigures = St->ZMan > 0.0f || St->ZBig > 0.0f;
 	const float RateMul = T.F(TEXT("life.works_rate"), 1.0f);
+	const bool bGpuPhase = T.F(TEXT("life.works_gpu_phase"), 1.0f) > 0.5f;
+	St->MatTime = FMath::Fmod(GetWorld()->GetTimeSeconds(), 240.0);
 	int32 Figures = 0;
 	for (int32 Ci = 0; Ci < St->Crews.Num() + St->Builds.Num(); ++Ci)
 	{
@@ -897,11 +901,17 @@ void AWbWorksLife::Draw()
 			for (const FSpot& S : C.Spots)
 			{
 				const FVector3f At = S.Anchor + FVector3f(S.Off.X, S.Off.Y, 0.0f) * SMan;
-				float Phase = float(St->Clock) * S.Rate * RateMul + S.Phase0;
-				if (S.Group == 1) { Phase = C.Crane.U + S.Phase0; }
+				// The stroke's clock runs in the material (M_TileWork: phase = custom data 0 + custom data 2 x its time), so a
+				// man who works on steadily is not touched at all: nothing is handed over while his numbers stay the same.
+				// Here: phase = Phase0 + rate x the work clock (which stands still while the game is paused); the rate a
+				// whole number of strokes in the material clock's 240 s, so its turn-over does not show.
+				float Rate = bGpuPhase ? FMath::RoundToFloat(S.Rate * RateMul * 240.0f) / 240.0f : 0.0f;
+				float Phase = bGpuPhase ? float(FMath::Frac(double(S.Phase0) + double(Rate) * (St->Clock - St->MatTime))) : float(St->Clock) * S.Rate * RateMul + S.Phase0;
+				// the man at a crane follows its swing
+				if (S.Group == 1) { Phase = C.Crane.U + S.Phase0; Rate = 0.0f; }
 				// the saw is drawn at the men's size: sunk so that its teeth stay on the trunk (0.56 m up) at every size
 				const FVector P = C.W(S.Mesh == Crosscut ? FVector3f(At.X, At.Y, 0.56f - 0.665f * SMan) : At);
-				Fig(S.Mesh, P, C.WYaw(S.Yaw), SMan, Phase, S.Amt, 0.0f, S.FadeWork * ZMan);
+				Fig(S.Mesh, P, C.WYaw(S.Yaw), SMan, Phase, S.Amt, Rate, S.FadeWork * ZMan);
 				++Figures;
 				if (S.WalkMesh >= 0 && S.Home.Num() >= 2)
 				{
@@ -971,13 +981,15 @@ void AWbWorksLife::Draw()
 				// one of each load per crane, the others folded away under the ground (a count that never changes: no
 				// instance is made or dropped while a crane swings)
 				const bool bThis = Lm == LoadMesh && K.Load > 0.01f;
-				Part(Lm, bThis ? FTransform(Along, Hook - FVector(0, 0, 60.0), FVector(FMath::Max(0.05f, K.Load))) : FTransform(FQuat::Identity, Hook - FVector(0, 0, 30000.0), FVector(0.01)));
+				// (folded away at a fixed place, so a load that is not used is never touched)
+				Part(Lm, bThis ? FTransform(Along, Hook - FVector(0, 0, 60.0), FVector(FMath::Max(0.05f, K.Load))) : FTransform(FQuat::Identity, C.W(K.Pivot) - FVector(0, 0, 30000.0), FVector(0.01)));
 			}
 		}
 	}
 	St->Counts.X = St->Crews.Num() + St->Builds.Num();
 	St->Counts.Y = Figures;
-	// the figures: with last frame's transforms (motion vectors), their four numbers each
+	// the figures: with last frame's transforms (motion vectors), their four numbers each; a model none of whose men
+	// moved or changed is not touched
 	if (bFigures || !St->bFiguresCleared)
 	{
 		for (int32 m = 0; m < NFig; ++m)
@@ -985,9 +997,19 @@ void AWbWorksLife::Draw()
 			UInstancedStaticMeshComponent* C = Ism[m];
 			if (!C) { continue; }
 			if (!bFigures) { St->X[m].Reset(); St->Cd[m].Reset(); }
-			const int32 N = St->X[m].Num();
-			St->Motion[m].Set(C, St->X[m]);
-			for (int32 i = 0; i < N; ++i) { C->SetCustomData(i, TArrayView<const float>(&St->Cd[m][i * 4], 4), i == N - 1); }
+			const TArray<FTransform>& Now = St->X[m];
+			const TArray<float>& Cd = St->Cd[m];
+			TArray<FTransform>& Last = St->LastParts[m];
+			TArray<float>& LastCd = St->LastCd[m];
+			bool bSame = Now.Num() == Last.Num() && Cd.Num() == LastCd.Num() && !St->Motion[m].bMoved;
+			for (int32 i = 0; bSame && i < Now.Num(); ++i) { bSame = Now[i].Equals(Last[i], 0.001); }
+			for (int32 i = 0; bSame && i < Cd.Num(); ++i) { bSame = FMath::Abs(Cd[i] - LastCd[i]) < 2e-4f || FMath::Abs(Cd[i] - LastCd[i]) > 0.9998f; }
+			if (bSame) { continue; }
+			const int32 N = Now.Num();
+			St->Motion[m].Set(C, Now);
+			for (int32 i = 0; i < N; ++i) { C->SetCustomData(i, TArrayView<const float>(&Cd[i * 4], 4), i == N - 1); }
+			Last = Now;
+			LastCd = Cd;
 		}
 		St->bFiguresCleared = !bFigures;
 	}

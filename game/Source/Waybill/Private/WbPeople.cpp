@@ -34,6 +34,13 @@ namespace
 		return H ? H : 1u;
 	}
 	float WrapDeg(float A) { A = FMath::Fmod(A + 180.0f, 360.0f); if (A < 0.0f) { A += 360.0f; } return A - 180.0f; }
+	/** life-works: where along a platform someone stands (0..1). Its middle third lies under the canopy, where the
+	 *  camera does not see them: two in three stand towards the open ends. */
+	float PlatformSpot(float A, float B)
+	{
+		if (B >= 0.65f) { return FMath::Lerp(0.08f, 0.92f, A); }
+		return A < 0.5f ? FMath::Lerp(0.05f, 0.30f, A * 2.0f) : FMath::Lerp(0.70f, 0.95f, (A - 0.5f) * 2.0f);
+	}
 }
 
 AWbPeople::AWbPeople()
@@ -380,7 +387,7 @@ void AWbPeople::Populate(bool bPlatformsOnly)
 				Mv.Speed = FMath::Lerp(105.0f, 140.0f, Rand(Mv.Rng));
 				Mv.Stride = 150.0f * Mv.Scale / PScale;
 				Mv.Home = i;
-				Mv.P = FMath::Lerp(L.A, L.B, double(Rand(Mv.Rng)));
+				{ const float Ua = Rand(Mv.Rng), Ub = Rand(Mv.Rng); Mv.P = FMath::Lerp(L.A, L.B, double(PlatformSpot(Ua, Ub))); }
 				Mv.Yaw = FMath::RadiansToDegrees(FMath::Atan2(-L.Side.Y, -L.Side.X)); Mv.bYawSet = true;
 				Mv.bBoarder = k >= N;
 				Mv.Slot = k;
@@ -591,7 +598,7 @@ void AWbPeople::StepPlatform(FMover& Mv, float Dt)
 			if (Mv.Slot < L.Want && Mv.Fade < 0.01f && Rand(Mv.Rng) < Dt * 0.35f)
 			{
 				Mv.P = Rand(Mv.Rng) < 0.5f ? L.A : L.B;
-				Mv.B = FMath::Lerp(L.A, L.B, double(FMath::Lerp(0.08f, 0.92f, Rand(Mv.Rng))));
+				{ const float Ua = Rand(Mv.Rng), Ub = Rand(Mv.Rng); Mv.B = FMath::Lerp(L.A, L.B, double(PlatformSpot(Ua, Ub))); }
 				Mv.Extra = 0.0f;
 				Mv.Mode = EMode::Walk;
 				Mv.FadeTo = 1.0f;

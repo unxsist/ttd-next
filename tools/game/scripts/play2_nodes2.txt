@@ -1,0 +1,265 @@
+# Playtest 2a round 2, part 2 (from session 3): to the later nodes at Fast (the notes of step 2a-playtest), seed 7. Two log lines (two camps,
+# two sawmills) through the tools; Signalling opens; the tree: a node selected by a click, switched and back
+# (progress kept?); Bridges and tunnels chosen before the stronger engine (no town link in this run: "the player
+# chooses the order"); a long bridge and the tunnel tool after it. `expect tick` marks the game's time.
+#   tools/game/run.sh pt-nodes tools/game/scripts/play2_nodes.txt --res 3440x1440
+preset 3
+world camps 1
+seed 7
+play
+speed 0
+chain plan
+expect plan
+bail
+chain cam plan:mid -35 30
+wait 20
+tool station
+xdrag plan:a0 plan:a1 20
+xdrag plan:b0 plan:b1 20
+tool track
+xdrag plan:line0 plan:line1 30
+action tool_works
+xmouse plan:works
+wait 6
+xclick
+tool depot
+xmouse plan:depot
+wait 4
+xclick
+xkey Escape
+wait 4
+expect stations 2
+expect works 1
+expect depots 1
+xmouse plan:depot
+wait 4
+xclick
+wait 6
+xmouse ui:depot_new
+xclick
+wait 4
+xmouse ui:buy_0
+xclick
+wait 4
+xmouse ui:buy_5
+xclick
+wait 2
+xclick
+wait 2
+xclick
+wait 4
+xmouse ui:depot_open
+xclick
+wait 6
+xmouse ui:order_add
+xclick
+wait 4
+xmouse plan:a0+1,0
+wait 4
+xclick
+wait 4
+xmouse plan:b0+1,0
+wait 4
+xclick
+wait 4
+expect orders 1 2
+bail
+xmouse ui:order_full_load_0
+xclick
+wait 4
+xmouse ui:train_go
+xclick
+wait 4
+xkey Escape
+xkey Escape
+wait 4
+expect tick
+speed 4
+# the second line from another camp while the first runs
+chain plan 2
+expect plan 2
+bail
+chain cam plan:2mid -35 30
+wait 10
+tool station
+xdrag plan:2a0 plan:2a1 20
+xdrag plan:2b0 plan:2b1 20
+tool track
+xdrag plan:2line0 plan:2line1 30
+action tool_works
+xmouse plan:2works
+wait 6
+xclick
+tool depot
+xmouse plan:2depot
+wait 4
+xclick
+xkey Escape
+wait 4
+expect stations 4
+expect works 2
+expect depots 2
+jshot p3_01_second_line
+until stock 1 125 600
+expect tick
+speed 1
+xmouse plan:2depot
+wait 4
+xclick
+wait 6
+xmouse ui:depot_new
+xclick
+wait 4
+xmouse ui:buy_0
+wait 30
+jshot p3_02_engine_cost
+xclick
+wait 4
+xmouse ui:buy_5
+xclick
+wait 2
+xclick
+wait 2
+xclick
+wait 4
+expect trains 2
+xmouse ui:depot_open
+xclick
+wait 6
+xmouse ui:order_add
+xclick
+wait 4
+xmouse plan:2a0+1,0
+wait 4
+xclick
+wait 4
+xmouse plan:2b0+1,0
+wait 4
+xclick
+wait 4
+expect orders 2 2
+xmouse ui:order_full_load_0
+xclick
+wait 4
+xmouse ui:train_go
+xclick
+wait 4
+xkey Escape
+xkey Escape
+expect tick
+speed 4
+until node 0 0 600
+expect tick
+speed 1
+# the town link Pellum to Wolmow (linksite on seed 7), through the tools; no train needed for the deed
+cam 32 45 -35 50
+wait 20
+tool station
+xdrag tile:28.5,33.5 tile:31.5,33.5 20
+expect exec_ok
+tool track
+xdrag tile:32.5,33.5 tile:35.5,33.5 20
+expect exec_ok
+xmouse tile:36.2,33.8
+wait 3
+xclick
+wait 4
+xdrag tile:36.5,34.5 tile:36.5,57.5 30
+expect exec_ok
+tool station
+xdrag tile:36.5,58.5 tile:36.5,61.5 20
+expect exec_ok
+xkey Escape
+wait 10
+jshot n2_01_town_link
+expect tick
+xmouse ui:research_open
+xclick
+wait 20
+jshot n2_02_tree_after_link
+xkey Escape
+speed 4
+until node 1 0 900
+expect tick
+speed 1
+wait 4
+jshot n2_03_engine_open
+# the stronger engine bought in the first depot's card and put on the log line
+chain cam plan:depot -40 22
+wait 10
+xmouse plan:depot
+wait 4
+xclick
+wait 8
+xmouse ui:depot_new
+xclick
+wait 4
+xmouse ui:buy_3
+wait 30
+jshot n2_04_tender_cost
+xclick
+wait 4
+xmouse ui:buy_5
+xclick
+wait 2
+xclick
+wait 2
+xclick
+wait 2
+xclick
+wait 4
+expect trains 3
+xmouse ui:depot_open
+xclick
+wait 6
+xmouse ui:order_add
+xclick
+wait 4
+chain cam plan:mid -35 30
+wait 6
+xmouse plan:a0+1,0
+wait 4
+xclick
+wait 4
+xmouse plan:b0+1,0
+wait 4
+xclick
+wait 4
+xmouse ui:train_go
+xclick
+wait 6
+jshot n2_05_tender_started
+xkey Escape
+xkey Escape
+speed 4
+until node 2 0 1200
+expect tick
+speed 1
+wait 4
+jshot n2_06_bridges_open
+# a long bridge (six tiles head to head) paid in timber; undo and the timber comes back
+chain cam plan:camp -40 26
+wait 10
+xmouse ui:tool_bridge
+xclick
+wait 4
+xmouse tile:108.5,62.5
+xpress
+xmouse tile:113.5,62.5
+wait 10
+jshot n2_07_long_bridge_preview
+xrelease
+wait 20
+expect bridges 1
+jshot n2_08_long_bridge
+xkey Escape
+xkey Z ctrl
+wait 10
+jshot n2_09_long_bridge_undone
+xkey Y ctrl
+wait 10
+xmouse ui:research_open
+xclick
+wait 20
+jshot n2_10_tree_end
+quit

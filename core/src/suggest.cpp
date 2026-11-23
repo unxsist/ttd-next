@@ -24,7 +24,7 @@ const char* const kLayoutText[] = {
     "A through station: path signals before the fan on both sides facing in, and one at each platform's end facing "
     "out.",
     "A double line: one-way path signals every 4 tiles in the direction trains run, so they can follow each other.",
-    "This layout is unusual: signal it by hand, the handbook shows how."};
+    "This layout is unusual: signal it by hand."};
 const char* const kWhyKeys[] = {"why_junction_entry", "why_station_entry", "why_platform_exit", "why_loop_entry",
                                 "why_line_spacing"};
 const char* const kWhyText[] = {"Trains wait here until their way through the junction is free.",

@@ -1628,6 +1628,7 @@ void FWbDraw::Touch(uint64 Key, const FWbRect& R, bool bHover, bool bPressed, bo
 {
 	Ctl.Key = Key; Ctl.R = R; Ctl.bLocked = bLocked;
 	const bool bLift = bHover && !bLocked;
+	Ctl.bOver = bLift;
 	if (bLift && M.Last(Key ^ KWas, 1.0f) < 0.5f) { M.Fire(Key ^ KWake); }     // the pointer came onto it: its picture wakes
 	else if (!bLift) { M.Last(Key ^ KWas, 0.0f); }
 	Ctl.Hover = M.To(Key ^ KHover, bLift ? 1.0f : 0.0f, 28.0f);
@@ -1886,7 +1887,9 @@ void FWbDraw::WakePicture(FName Pic, FName FallbackIcon, const FWbRect& Pr, cons
 	if (Ctl.Hover < 1.0f)
 	{
 		PushXf(FVector2f(0.0f, 0.0f), 1.0f + Grow * Ctl.Hover, FVector2f(Pr.X + Pr.W * 0.5f, Pr.Y + Pr.H * 0.5f), 1.0f);
-		PictureOr(Shown, FallbackIcon, Pr, false);
+		// the pointer has gone: the loop's frame fades back into the still while the picture settles
+		if (!Ctl.bOver && Shown != Pic) { PictureOr(Pic, FallbackIcon, Pr, false); PictureOr(Shown, FallbackIcon, Pr, false, Ctl.Hover); }
+		else { PictureOr(Shown, FallbackIcon, Pr, false); }
 		PopXf();
 	}
 	else { PictureOr(Shown, FallbackIcon, Pr.Inset(-Pr.W * Grow * 0.5f, -Pr.H * Grow * 0.5f, -Pr.W * Grow * 0.5f, -Pr.H * Grow * 0.5f), false); }

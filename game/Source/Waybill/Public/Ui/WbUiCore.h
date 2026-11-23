@@ -573,7 +573,7 @@ private:
 	FSlateBrush BoxBrush, RoundBrush, ImageBrush, GlyphBrush;
 	double Now = 0.0;
 	// ui-alive: the control being drawn (Touch), the cards that arrive and leave
-	struct FCtlMotion { uint64 Key = 0; FWbRect R; float Hover = 0.0f, Press = 0.0f; bool bLocked = false; };
+	struct FCtlMotion { uint64 Key = 0; FWbRect R; float Hover = 0.0f, Press = 0.0f; bool bLocked = false; bool bOver = false; /* the pointer is on it now */ };
 	void WakePicture(FName Pic, FName FallbackIcon, const FWbRect& Pr, const FWbRect& WellR, bool bLocked);
 	FCtlMotion Ctl;
 	int32 CtlDepth = 0;

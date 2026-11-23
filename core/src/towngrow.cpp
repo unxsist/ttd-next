@@ -222,6 +222,13 @@ bool best_plot(const State& s, const Town& tw, const Grid& grid, uint32_t tries,
       const TileXY t{x, y};
       if (cheb(t, tw.centre) > kTownReach) continue;
       if (grid.on(t) || !free_ground(s, t, id)) continue;  // the street grid's tiles are kept for streets
+      // looser towards the edge, as the map maker builds: some plots stay gardens while they lie far out for the
+      // town's class (three in ten at the edge, one in eight a ring further in); a larger class fills them in later
+      {
+        const int zone = std::min(3, cheb(t, tw.centre) * 4 / (std::max(2, reach_of(tw.size)) + 2));
+        const uint32_t roll = uint32_t(hash64(s.seed * 0xd6e8feb86659fd93ull + s.ti(t) * 0x2545f4914f6cdd1dull + 5) % 100);
+        if ((zone == 3 && roll < 30) || (zone == 2 && roll < 12)) continue;
+      }
       // the road it would face: the one nearest the centre; a street before a lane
       bool any = false, lane = true;
       int64_t bd = 0;

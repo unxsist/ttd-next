@@ -54,6 +54,9 @@ A town gathers **growth points**:
 - **Where**, the map maker's own way (`11-towns-and-roads.md`): every free tile beside one of the town's roads is a
   plot; the plot nearest the centre is taken (a little noise; plots along a lane come last; level ground before
   ground that must be levelled). The house faces the road nearest the centre.
+- **Looser towards the edge**, as the map maker builds: some plots stay gardens while they lie far out for the
+  town's class (three in ten in the outermost ring, one in eight a ring further in; which ones is fixed by the map).
+  When the town reaches a larger class its rings widen and those plots are filled in.
 - **The street grid.** Streets may run along every third or every fourth row and column counted from the town's
   centre: whichever spacing the town's own streets already follow best (the map maker's side streets come every
   three or four tiles; found once per town, then kept). A tile on that grid is never a plot: it is kept for a street,

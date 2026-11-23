@@ -158,12 +158,12 @@ passenger line: ten stations, six trains.
 | Coal | 24.8 | 305 | | |
 | Bridges and tunnels | 45.9 | 1,035 | 451 | |
 | A stronger engine | 58.3 | 1,552 | 700 | |
-| Passenger service | 75.3 | 1,885 | 807 | |
-| Town supplies | 92.8 | 2,605 | 890 | |
-| Iron | 108.3 | 2,866 | 966 | |
-| A goods engine | 124.2 | 2,642 | 962 | 250 |
-| Iron bridges and big stations | 149.2 | 2,646 | 929 | 550 |
-| The next age | 174.2 | 2,606 | 891 | 1,050 |
+| Passenger service | 76.3 | 1,966 | 813 | |
+| Town supplies | 93.8 | 2,640 | 903 | |
+| Iron | 108.3 | 2,908 | 966 | |
+| A goods engine | 124.2 | 2,654 | 963 | 250 |
+| Iron bridges and big stations | 149.2 | 2,658 | 929 | 550 |
+| The next age | 174.2 | 2,648 | 893 | 1,050 |
 
 - The test holds each node in a window (Signalling 9 to 11.5; Coal 22 to 28; Bridges and tunnels 41 to 51; A stronger
   engine 53 to 64; Passenger service 69 to 82; Town supplies 86 to 100; Iron 101 to 116; A goods engine 116 to 133;
@@ -172,7 +172,7 @@ passenger line: ten stations, six trains.
 - **Timber levels off** once the timber wagons run (about 40 a minute sawn, about as much set down in Kellholm);
   **coal levels off** once the tender engines run (about 17 a minute loaded, about 19 burnt by three engines). Iron is
   unspent but for the goods engine: the model builds no iron bridge and no station past 32 tiles.
-- **Towns** in the model: Kellholm 24 houses at the start, 36 at 75 minutes, 45 at 108, 64 at 149, 73 at the gate;
+- **Towns** in the model: Kellholm 24 houses at the start, 36 at 76 minutes, 45 at 108, 63 at 149, 73 at the gate;
   Barrek 17 to 51. The passenger train carries about 40 people a minute once it is a tender engine.
 - **Lean play** (`core/tests/scripts/age-first.txt`, a ctest; no pauses, two camps with one tank engine each, three
   coaches behind a tank engine, one pit, one mine, never a tender engine, no timber for the towns): every node opens;
@@ -223,10 +223,10 @@ back every five game minutes and plays on from the loaded game.
 | | |
 |---|---|
 | Saves loaded back | 120, every one equal to the unsaved game (0 mismatches, 0 failed loads) |
-| Save size | 91,086 bytes at the start, 106,802 after ten hours (the towns' 749 houses) |
+| Save size | 91,086 bytes at the start, 107,248 after ten hours (the towns' 737 houses) |
 | Memory | 8.8 MB at its peak, the same before and after |
-| Speed | 13.2 s for both games: 81,666 ticks a second each, about 2,700 times normal speed |
-| The game | all ten nodes open; 24,034 coal burnt; 2,789 train-seconds of crawling (before the first coal came); no lost train, no wreck; two towns boxed in by track and water wait |
+| Speed | 13 to 38 s for both games on a shared machine: 28,000 to 82,000 ticks a second each, a thousand times normal speed or more |
+| The game | all ten nodes open; 24,036 coal burnt; 2,789 train-seconds of crawling (before the first coal came); no lost train, no wreck; two towns boxed in by track and water wait |
 
 A hundred hours is ten times this: the save grows only with the towns (they stop at their reach), memory does not
 grow, and the run would take about two minutes.

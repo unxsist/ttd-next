@@ -191,6 +191,12 @@ private:
 	double MusicGapUntil = 0.0;
 	double DuckUntil = 0.0;
 	float DuckDepth = 0.0f;
+	// -wbaudiotour (measuring, the notes of step 2b-sound): every new sound in turn at the view's middle, then two minutes of
+	// simulated callers at busy cadences, each step marked in the recording's events
+	void TickTour(float Dt);
+	double TourT = -1.0;
+	int32 TourStep = 0;
+	TMap<FString, double> TourNext;
 
 	// the recording (-wbaudiorec=)
 	TSharedPtr<FWbAudioTap, ESPMode::ThreadSafe> Tap;

@@ -504,6 +504,7 @@ void UWbAudio::Tick(float DeltaTime)
 	TickBirds(Dt);
 	TickTrains(Dt);
 	TickMusic(Dt);
+	TickTour(Dt);
 }
 
 void UWbAudio::Survey()
@@ -877,4 +878,80 @@ void UWbAudio::TickMusic(float Dt)
 		}
 	}
 	if (MusicComp) { MusicComp->SetVolumeMultiplier(FMath::Max(0.001f, MusicVol)); }
+}
+
+// ------------------------------------------------------------------------------------------------ the tour (measuring)
+
+void UWbAudio::TickTour(float Dt)
+{
+	static const bool bTour = FParse::Param(FCommandLine::Get(), TEXT("wbaudiotour"));
+	UWbGame* G = Game.Get();
+	if (!bTour || !G || !G->InGame() || (G->GetWarmup() && G->GetWarmup()->IsBusy())) { return; }
+	if (TourT < 0.0) { TourT = -5.0; }     // five seconds in the game first
+	TourT += Dt;
+	if (TourT < 0.0) { return; }
+	auto Mark = [&](const TCHAR* What) { if (Tap.IsValid()) { Events.Add(FString::Printf(TEXT("%.3f,mark %s,0,mark"), FPlatformTime::Seconds() - TapStart, What)); } };
+	const FVector F = Wb::ToMap(G->GetRig()->GetView().Focus);
+	auto AtTile = [&](float Dx, float Dy) { return Wb::ToUE(F.X + Dx, F.Y + Dy, F.Z); };
+	const EWbUiSound UiOrder[] = { EWbUiSound::TrayOpen, EWbUiSound::TrayClose, EWbUiSound::Button, EWbUiSound::Locked, EWbUiSound::ChipIn,
+		EWbUiSound::ChipIn, EWbUiSound::ChipIn, EWbUiSound::ChipOut, EWbUiSound::BarFull, EWbUiSound::DeedDone, EWbUiSound::NodeOpen,
+		EWbUiSound::AgeClosed, EWbUiSound::LowCoal, EWbUiSound::Saved, EWbUiSound::TownGrown, EWbUiSound::First };
+	const TCHAR* UiGood[] = { nullptr, nullptr, nullptr, nullptr, TEXT("timber"), TEXT("coal"), TEXT("iron"), TEXT("timber"), nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr };
+	const int32 NumUi = UE_ARRAY_COUNT(UiOrder);
+	const int32 NumW = int32(EWbWorldSound::Count) + 2;     // + load_coal, load_iron
+	const double UiAt = 26.0, WAt = UiAt + NumUi * 3.0 + 2.0, CrawlAt = WAt + NumW * 4.0 + 2.0, BusyAt = CrawlAt + 40.0, EndAt = BusyAt + 120.0;
+	// the steps, each once, in time order
+	if (TourStep == 0) { Mark(TEXT("nomusic")); DuckMusic(12.0f, 1.0f); ++TourStep; }
+	if (TourStep == 1 && TourT >= 12.0) { Mark(TEXT("music")); ++TourStep; }
+	if (TourStep >= 2 && TourStep < 2 + NumUi && TourT >= UiAt + (TourStep - 2) * 3.0)
+	{
+		const int32 i = TourStep - 2;
+		Mark(*FString::Printf(TEXT("ui %d"), i));
+		LastPlayed.Empty();     // the tour plays each once, whatever was before
+		PlayUi(UiOrder[i], UiGood[i] ? FName(UiGood[i]) : FName(), 20, 0.5f);
+		++TourStep;
+	}
+	if (TourStep >= 2 + NumUi && TourStep < 2 + NumUi + NumW && TourT >= WAt + (TourStep - 2 - NumUi) * 4.0)
+	{
+		const int32 i = TourStep - 2 - NumUi;
+		Mark(*FString::Printf(TEXT("works %d"), i));
+		LastPlayed.Empty();
+		if (i < int32(EWbWorldSound::Count)) { PlayWorks(EWbWorldSound(i), AtTile(0, 0), 1, FName()); }
+		else { PlayWorks(EWbWorldSound::Load, AtTile(0, 0), 1, FName(i == int32(EWbWorldSound::Count) ? TEXT("coal") : TEXT("iron"))); }
+		++TourStep;
+	}
+	if (TourStep == 2 + NumUi + NumW && TourT >= CrawlAt)
+	{
+		// the nearest moving train crawls for 20 s, then runs normally for 20 s
+		uint32 Best = 0; float BestG = 0.0f;
+		for (const TPair<uint32, FEar>& E : Ears) { if (E.Value.bEngine && E.Value.LastSpeed > 0.1f && E.Value.Gain > BestG) { BestG = E.Value.Gain; Best = E.Key; } }
+		Mark(*FString::Printf(TEXT("crawl %u"), Best));
+		if (Best) { Crawling.Add(Best); }
+		++TourStep;
+	}
+	if (TourStep == 3 + NumUi + NumW && TourT >= CrawlAt + 20.0) { Mark(TEXT("nocrawl")); Crawling.Empty(); ++TourStep; }
+	if (TourStep == 4 + NumUi + NumW && TourT >= BusyAt) { Mark(TEXT("busy")); LastPlayed.Empty(); ++TourStep; }
+	if (TourStep == 5 + NumUi + NumW)
+	{
+		if (TourT >= EndAt) { Mark(TEXT("end")); ++TourStep; return; }
+		// simulated callers: every animation's moment at a busy cadence (seconds), at places around the view's middle
+		struct FCall { int32 Kind; float Every; float Dx, Dy; uint32 Place; };
+		const FCall Calls[] = {
+			{ int32(EWbWorldSound::MillSaw), 0.7f, 2, 1, 1 }, { int32(EWbWorldSound::Axe), 1.5f, -3, 2, 2 }, { int32(EWbWorldSound::Axe), 1.3f, -4, -2, 3 },
+			{ int32(EWbWorldSound::CampSaw), 3.0f, -3, 2, 2 }, { int32(EWbWorldSound::TreeFall), 20.0f, -4, -2, 3 }, { int32(EWbWorldSound::PitWheel), 8.0f, 5, -3, 4 },
+			{ int32(EWbWorldSound::MineCart), 6.0f, 6, 3, 5 }, { int32(EWbWorldSound::Blast), 3.0f, 3, 4, 6 }, { int32(EWbWorldSound::Hammer), 2.0f, 3, 4, 6 },
+			{ int32(EWbWorldSound::Crane), 5.0f, 1, -2, 7 }, { int32(EWbWorldSound::Load), 0.5f, 0, -1, 8 }, { int32(EWbWorldSound::Unload), 0.5f, 2, 1, 1 },
+			{ int32(EWbWorldSound::Site), 1.0f, -1, 4, 9 }, { int32(EWbWorldSound::HouseDone), 15.0f, -1, 4, 9 },
+			{ 100 + int32(EWbUiSound::ChipIn), 0.3f, 0, 0, 0 }, { 100 + int32(EWbUiSound::ChipOut), 2.0f, 0, 0, 0 }, { 100 + int32(EWbUiSound::TrayOpen), 6.0f, 0, 0, 0 },
+			{ 100 + int32(EWbUiSound::TrayClose), 6.0f, 0, 0, 0 }, { 100 + int32(EWbUiSound::Button), 2.0f, 0, 0, 0 } };
+		for (int32 c = 0; c < int32(UE_ARRAY_COUNT(Calls)); ++c)
+		{
+			const FCall& K = Calls[c];
+			double& Next = TourNext.FindOrAdd(FString::Printf(TEXT("%d"), c), TourT + Rng.FRand() * K.Every);
+			if (TourT < Next) { continue; }
+			Next = TourT + K.Every * Rng.FRandRange(0.8f, 1.2f);
+			if (K.Kind >= 100) { PlayUi(EWbUiSound(K.Kind - 100), FName(TEXT("timber")), 10, 0.5f); }
+			else { PlayWorks(EWbWorldSound(K.Kind), AtTile(K.Dx, K.Dy), K.Place, FName(TEXT("timber"))); }
+		}
+	}
 }

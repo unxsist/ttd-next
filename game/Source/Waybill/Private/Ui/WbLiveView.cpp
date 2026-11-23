@@ -84,9 +84,9 @@ namespace
 		auto Box = [&](const FIntRect& T, double Least)
 		{
 			const double Cx = (T.Min.X + T.Max.X) * 0.5, Cy = (T.Min.Y + T.Max.Y) * 0.5;
-			OutAt = Ground(Cx, Cy) + FVector(0.0, 0.0, 250.0);
+			OutAt = Ground(Cx, Cy) + FVector(0.0, 0.0, 420.0);     // a little up: chimneys and roofs stay in the picture
 			const double Dx = T.Max.X - T.Min.X, Dy = T.Max.Y - T.Min.Y;
-			OutWide = FMath::Max(Least, FMath::Sqrt(Dx * Dx + Dy * Dy) * 1.25) * Wb::TileUU;
+			OutWide = FMath::Max(Least, FMath::Sqrt(Dx * Dx + Dy * Dy) * 1.35) * Wb::TileUU;
 		};
 		switch (What)
 		{

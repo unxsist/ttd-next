@@ -42,9 +42,13 @@ void FWbHud::NewsTray()
 	float Y = L.Margin;
 	const int32 Max = 3;     // the context panel starts at y 300 (ui-panels)
 	NewsRects.Reset();
-	for (int32 i = 0; i < News.Num() && i < Max; ++i)
+	// n5-first: a train that cannot do its job keeps its icon at the top while the trouble lasts
+	TArray<int32> Order;
+	for (int32 i = 0; i < News.Num(); ++i) { if (News[i].Kind == EWbNewsKind::TrainStuck) { Order.Add(i); } }
+	for (int32 i = 0; i < News.Num(); ++i) { if (News[i].Kind != EWbNewsKind::TrainStuck) { Order.Add(i); } }
+	for (int32 k = 0; k < Order.Num() && k < Max; ++k)
 	{
-		const FWbNews& N = News[i];
+		const FWbNews& N = News[Order[k]];
 		if (N.Life <= 0.01f) { continue; }
 		// ui-alive: an icon pops in, slides down as newer ones arrive above it, and leaves softly (the list takes it out)
 		const float Ys = D.M.bOn ? D.M.To(WbKey(TEXT("news_y"), N.Id), Y, 38.0f) : Y;

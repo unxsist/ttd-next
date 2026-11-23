@@ -102,8 +102,10 @@ public:
 						if (Gp < 9 || Gp > 16) { continue; }       // a short line off: room for its own station
 						Score = FMath::Abs(Gp - 12) * 10 + (Turn ? 1 : 0);
 					}
+					// a new line's works: clear of every source, so its own station never loads goods there (beside a station
+					// that stands, the station's reach is what it is already)
 					bool bNearSource = false;
-					for (const FIntRect& Sc : Sources) { if (Gap(Fp, Sc) <= 2 * Reach + 2) { bNearSource = true; break; } }
+					if (!Station) { for (const FIntRect& Sc : Sources) { if (Gap(Fp, Sc) <= 2 * Reach + 2) { bNearSource = true; break; } } }
 					if (bNearSource) { continue; }
 					Cands.Add({ Mn.X, Mn.Y, Turn, Score });
 				}
@@ -194,7 +196,9 @@ void FWbChain::FillTroubles()
 				if (FWbFirstImpl::WorksTaking(*this, int32(V.good)) < 0) { continue; }    // no works could take it yet: nothing to cure
 				T.Kind = EWbTrouble::StuckGoods; T.Good = int32(V.good); T.Aboard = V.amount;
 			}
-			// 2. goods it loads on its route that no other station of its orders takes (it will carry them for ever)
+			// 2. goods it loads on its route that no station of its orders takes at all (it will carry them for ever). A
+			// route that takes them somewhere is left alone until goods really are aboard with nowhere to go (1.): two
+			// camps and a sawmill by one of them deliver first, and say the rest when it happens
 			if (T.Kind == EWbTrouble::None)
 			{
 				for (uint32 S : Stations)
@@ -203,7 +207,7 @@ void FWbChain::FillTroubles()
 					if (!Ss) { continue; }
 					for (int32 Gd : Ss->GivesGoods)
 					{
-						if (T.Kind != EWbTrouble::None || !Carries.Contains(Gd) || Taker(Gd, S)) { continue; }
+						if (T.Kind != EWbTrouble::None || !Carries.Contains(Gd) || Taker(Gd, S) || Taker(Gd, 0)) { continue; }
 						if (FWbFirstImpl::WorksTaking(*this, Gd) < 0) { continue; }
 						T.Kind = EWbTrouble::StuckGoods; T.Good = Gd;
 					}

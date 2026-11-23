@@ -1,0 +1,569 @@
+# n5-first: the wrong starts of the plan (the notes of step 2b, "first"), each on a fresh map (seed 1, the age),
+# built through the real input, then cured by following only what the guide shows, to timber in the stock with 0
+# timber to spend. A: coaches only. B: an engine with no wagons. C: the first engine sold again. D: a sawmill out of
+# reach of every station. E: two stations with no track between them.
+#   tools/game/run.sh first-wrong tools/game/scripts/first_wrong.txt --res 3440x1440
+world camps 1
+world mines 1
+
+# ======== A: a first train of coaches only ========
+seed 1
+play
+speed 0
+chain plan
+bail
+expect first on
+tool station
+xdrag plan:a0 plan:a1 16
+expect exec_ok
+xdrag plan:b0 plan:b1 16
+expect exec_ok
+tool track
+xdrag plan:line0 plan:line1 30
+expect exec_ok
+tool none
+action works_kind_0
+action tool_works
+chain cam plan:works -40 22
+wait 4
+xmouse plan:works
+wait 6
+xclick
+expect exec_ok
+expect works 1
+xkey Escape
+tool depot
+xmouse plan:depot
+wait 4
+xclick
+expect exec_ok
+xkey Escape
+tool none
+chain cam plan:mid -40 30
+wait 4
+xmouse plan:depot
+xclick
+wait 6
+expect panel depot
+xmouse ui:depot_new
+xclick
+wait 4
+xmouse ui:buy_0
+xclick
+wait 3
+xmouse ui:buy_2
+xclick
+wait 3
+xmouse ui:buy_2
+xclick
+wait 3
+expect trains 1
+xmouse ui:depot_open
+xclick
+wait 6
+xmouse ui:order_add
+xclick
+wait 4
+xmouse plan:a0+1,0
+wait 4
+xclick
+wait 4
+xmouse plan:b0+1,0
+wait 4
+xclick
+wait 4
+expect orders 1 2
+xkey Escape
+wait 2
+xmouse ui:train_go
+xclick
+wait 4
+expect trouble 1 nothing logs
+speed 1
+until trouble 1 2 40
+expect news stuck
+expect guide cure_to_depot
+chain cam train:1 -40 30
+waitsec 1
+jshot n5_first_coaches_alert
+xmouse ui:news_stuck
+xclick
+wait 8
+expect panel train
+expect glow train_depot
+jshot n5_first_coaches_to_depot
+xmouse ui:train_depot
+xclick
+speed 4
+until status 1 train_in_depot 180
+speed 1
+wait 10
+expect guide add_wagons
+expect glow buy_5
+xmouse ring:0
+xclick
+wait 6
+expect panel depot
+xmouse ui:depot_new
+xclick
+wait 6
+jshot n5_first_coaches_buy_glow
+xmouse ui:buy_5
+xclick
+wait 3
+xmouse ui:buy_5
+xclick
+wait 3
+xmouse ui:buy_5
+xclick
+wait 3
+expect guide start_train
+expect glow depot_go
+xmouse ui:depot_go
+xclick
+wait 4
+speed 4
+warp 20
+until stock 1 1 300
+warp 1
+speed 1
+expect stock timber >= 1
+expect first off
+chain cam train:1 -40 30
+waitsec 1
+jshot n5_first_coaches_timber
+
+# ======== B: an engine with no wagons ========
+seed 1
+play
+speed 0
+chain plan
+bail
+expect first on
+tool station
+xdrag plan:a0 plan:a1 16
+expect exec_ok
+xdrag plan:b0 plan:b1 16
+expect exec_ok
+tool track
+xdrag plan:line0 plan:line1 30
+expect exec_ok
+tool none
+action works_kind_0
+action tool_works
+chain cam plan:works -40 22
+wait 4
+xmouse plan:works
+wait 6
+xclick
+expect exec_ok
+expect works 1
+xkey Escape
+tool depot
+xmouse plan:depot
+wait 4
+xclick
+expect exec_ok
+xkey Escape
+tool none
+chain cam plan:mid -40 30
+wait 4
+xmouse plan:depot
+xclick
+wait 6
+expect panel depot
+xmouse ui:depot_new
+xclick
+wait 4
+xmouse ui:buy_0
+xclick
+wait 3
+expect trains 1
+xmouse ui:depot_open
+xclick
+wait 6
+xmouse ui:order_add
+xclick
+wait 4
+xmouse plan:a0+1,0
+wait 4
+xclick
+wait 4
+xmouse plan:b0+1,0
+wait 4
+xclick
+wait 4
+expect orders 1 2
+xkey Escape
+wait 2
+xmouse ui:train_go
+xclick
+wait 4
+expect trouble 1 nothing logs
+speed 1
+until trouble 1 2 40
+expect news stuck
+expect guide cure_to_depot
+chain cam train:1 -40 30
+waitsec 1
+jshot n5_first_engine_alert
+xmouse ui:news_stuck
+xclick
+wait 8
+expect panel train
+expect glow train_depot
+jshot n5_first_engine_to_depot
+xmouse ui:train_depot
+xclick
+speed 4
+until status 1 train_in_depot 180
+speed 1
+wait 10
+expect guide add_wagons
+expect glow buy_5
+xmouse ring:0
+xclick
+wait 6
+expect panel depot
+xmouse ui:depot_new
+xclick
+wait 6
+jshot n5_first_engine_buy_glow
+xmouse ui:buy_5
+xclick
+wait 3
+xmouse ui:buy_5
+xclick
+wait 3
+xmouse ui:buy_5
+xclick
+wait 3
+expect guide start_train
+expect glow depot_go
+xmouse ui:depot_go
+xclick
+wait 4
+speed 4
+warp 20
+until stock 1 1 300
+warp 1
+speed 1
+expect stock timber >= 1
+expect first off
+chain cam train:1 -40 30
+waitsec 1
+jshot n5_first_engine_timber
+
+# ======== C: the first engine sold again ========
+seed 1
+play
+speed 0
+chain plan
+bail
+expect first on
+tool station
+xdrag plan:a0 plan:a1 16
+expect exec_ok
+xdrag plan:b0 plan:b1 16
+expect exec_ok
+tool track
+xdrag plan:line0 plan:line1 30
+expect exec_ok
+tool none
+action works_kind_0
+action tool_works
+chain cam plan:works -40 22
+wait 4
+xmouse plan:works
+wait 6
+xclick
+expect exec_ok
+expect works 1
+xkey Escape
+tool depot
+xmouse plan:depot
+wait 4
+xclick
+expect exec_ok
+xkey Escape
+tool none
+chain cam plan:mid -40 30
+wait 4
+xmouse plan:depot
+xclick
+wait 6
+expect panel depot
+xmouse ui:depot_new
+xclick
+wait 4
+xmouse ui:buy_0
+xclick
+wait 3
+xmouse ui:buy_5
+xclick
+wait 3
+xmouse ui:buy_5
+xclick
+wait 3
+xmouse ui:buy_5
+xclick
+wait 3
+expect trains 1
+xmouse ui:depot_sell
+xclick
+wait 6
+expect trains 0
+expect guide buy_train
+expect glow buy_0
+jshot n5_first_sold_buy
+xmouse ui:buy_0
+xclick
+wait 3
+expect exec_ok
+expect trains 1
+expect guide add_wagons
+xmouse ui:buy_5
+xclick
+wait 3
+xmouse ui:buy_5
+xclick
+wait 3
+xmouse ui:buy_5
+xclick
+wait 3
+expect guide set_orders
+expect glow depot_open
+xmouse ui:depot_open
+xclick
+wait 6
+xmouse ui:order_add
+xclick
+wait 4
+xmouse plan:a0+1,0
+wait 4
+xclick
+wait 4
+xmouse plan:b0+1,0
+wait 4
+xclick
+wait 4
+expect orders 1 2
+xkey Escape
+wait 2
+xmouse ui:train_go
+xclick
+wait 4
+speed 4
+warp 20
+until stock 1 1 300
+warp 1
+speed 1
+expect stock timber >= 1
+expect first off
+chain cam train:1 -40 30
+waitsec 1
+jshot n5_first_sold_timber
+
+# ======== D: a sawmill out of reach of every station ========
+seed 1
+play
+speed 0
+chain plan
+bail
+expect first on
+chain plan 2
+bail
+tool none
+action works_kind_0
+action tool_works
+chain cam plan:2works -40 22
+wait 4
+xmouse plan:2works
+wait 6
+xclick
+expect exec_ok
+expect works 1
+xkey Escape
+tool station
+xdrag plan:a0 plan:a1 16
+expect exec_ok
+xdrag plan:b0 plan:b1 16
+expect exec_ok
+tool track
+xdrag plan:line0 plan:line1 30
+expect exec_ok
+expect guide serve_works
+tool depot
+xmouse plan:depot
+wait 4
+xclick
+expect exec_ok
+xkey Escape
+tool none
+chain cam plan:mid -40 30
+wait 4
+xmouse plan:depot
+xclick
+wait 6
+expect panel depot
+xmouse ui:depot_new
+xclick
+wait 4
+xmouse ui:buy_0
+xclick
+wait 3
+xmouse ui:buy_5
+xclick
+wait 3
+xmouse ui:buy_5
+xclick
+wait 3
+xmouse ui:buy_5
+xclick
+wait 3
+xmouse ui:depot_open
+xclick
+wait 6
+xmouse ui:order_add
+xclick
+wait 4
+xmouse plan:a0+1,0
+wait 4
+xclick
+wait 4
+xmouse plan:b0+1,0
+wait 4
+xclick
+wait 4
+expect orders 1 2
+xkey Escape
+wait 2
+xmouse ui:train_go
+xclick
+wait 4
+expect trouble 1 stuck logs
+speed 1
+until trouble 1 1 40
+expect news stuck
+expect guide cure_works
+expect ghost on 2
+chain cam train:1 -40 30
+waitsec 1
+jshot n5_first_far_alert
+xmouse ui:news_stuck
+xclick
+wait 10
+expect tool works
+xmouse ghost:0
+wait 10
+expect preview_ok
+xclick
+expect exec_ok
+expect works 2
+xkey Escape
+expect trouble 1 none
+speed 4
+warp 20
+until stock 1 1 300
+warp 1
+speed 1
+expect stock timber >= 1
+expect first off
+chain cam train:1 -40 30
+waitsec 1
+jshot n5_first_far_timber
+
+# ======== E: two stations with no track between them ========
+seed 1
+play
+speed 0
+chain plan
+bail
+expect first on
+tool station
+xdrag plan:a0 plan:a1 16
+expect exec_ok
+xdrag plan:b0 plan:b1 16
+expect exec_ok
+tool none
+action works_kind_0
+action tool_works
+chain cam plan:works -40 22
+wait 4
+xmouse plan:works
+wait 6
+xclick
+expect exec_ok
+expect works 1
+xkey Escape
+tool depot
+xmouse plan:depot
+wait 4
+xclick
+expect exec_ok
+xkey Escape
+tool none
+chain cam plan:mid -40 30
+wait 4
+xmouse plan:depot
+xclick
+wait 6
+expect panel depot
+xmouse ui:depot_new
+xclick
+wait 4
+xmouse ui:buy_0
+xclick
+wait 3
+xmouse ui:buy_5
+xclick
+wait 3
+xmouse ui:buy_5
+xclick
+wait 3
+xmouse ui:buy_5
+xclick
+wait 3
+xmouse ui:depot_open
+xclick
+wait 6
+xmouse ui:order_add
+xclick
+wait 4
+xmouse plan:a0+1,0
+wait 4
+xclick
+wait 4
+xmouse plan:b0+1,0
+wait 4
+xclick
+wait 4
+expect orders 1 2
+xkey Escape
+wait 2
+xmouse ui:train_go
+xclick
+wait 4
+speed 1
+waitsec 6
+expect guide lay_track
+expect glow tool_track
+chain cam plan:mid -40 30
+waitsec 1
+jshot n5_first_notrack_guide
+xmouse ui:tool_track
+xclick
+xdrag plan:line0 plan:line1 30
+expect exec_ok
+xkey Escape
+speed 4
+warp 20
+until stock 1 1 300
+warp 1
+speed 1
+expect stock timber >= 1
+expect first off
+chain cam train:1 -40 30
+waitsec 1
+jshot n5_first_notrack_timber
+quit

@@ -108,8 +108,8 @@ public:
 				FWbSite S;
 				const bool bPit = Made % 2 == 0;
 				S.Kind = EWbSiteKind::Source; S.Id = 900000u + uint32(Made); S.Source = bPit ? 1 : 2;
-				S.KindId = bPit ? TEXT("coal_pit") : TEXT("ore_mine");
-				S.Picture = bPit ? TEXT("site_coal_pit") : TEXT("site_ore_mine");
+				S.KindId = bPit ? TEXT("pit") : TEXT("mine");
+				S.Picture = bPit ? TEXT("site_pit") : TEXT("site_mine");
 				S.Name = bPit ? TEXT("Coal pit") : TEXT("Ore mine");
 				S.Tiles = FIntRect(X, Y, X + 2, Y + 2);
 				S.Anchor = TileWorld(G, X + 1.0, Y + 1.0, 900.0);
@@ -152,7 +152,7 @@ public:
 			{
 				N.Deeds.Add(Deed(EWbDeedKind::Made, nullptr, TEXT("Timber made"), 400, TEXT("timber")));
 				N.Deeds.Add(Deed(EWbDeedKind::SourcesServed, TEXT("deed_sources"), TEXT("Camps served"), 2, TEXT("logs")));
-				N.Opens = Names({ TEXT("site_coal_pit"), TEXT("veh_coal_wagon"), TEXT("good_coal") });
+				N.Opens = Names({ TEXT("site_pit"), TEXT("veh_coal_wagon"), TEXT("good_coal") });
 				N.Unlocks = Names({ TEXT("veh_coal_wagon") }); N.Buttons = Names({ TEXT("trains") });
 				if (bShow) { N.State = EWbNodeState::Open; }
 			}
@@ -173,7 +173,7 @@ public:
 			{
 				N.Deeds.Add(Deed(EWbDeedKind::Loaded, nullptr, TEXT("Coal loaded"), 500, TEXT("coal")));
 				N.Deeds.Add(Deed(EWbDeedKind::TrainsOwned, TEXT("deed_trains"), TEXT("Trains"), 4));
-				N.Opens = Names({ TEXT("site_ore_mine"), TEXT("works_ironworks"), TEXT("veh_ore_wagon"), TEXT("veh_flat_wagon"), TEXT("good_iron") });
+				N.Opens = Names({ TEXT("site_mine"), TEXT("works_ironworks"), TEXT("veh_ore_wagon"), TEXT("veh_flat_wagon"), TEXT("good_iron") });
 				N.Unlocks = Names({ TEXT("works_kind_1") }); N.Buttons = Names({ TEXT("tool_works") });
 			}
 			else if (K == TEXT("goods_engine"))

@@ -129,7 +129,7 @@ struct FWbSite
 	int32 TicksPerUnit = 0; // one unit every this many ticks while it works (30 ticks a second)
 	uint32 SendsTo = 0;     // a camp: the station its goods go to
 	// ---- 2b ----
-	FName KindId;           // "camp", "coal_pit", "ore_mine", "sawmill", "ironworks", "station"
+	FName KindId;           // "camp", "pit", "mine", "sawmill", "ironworks", "station" (its model is wk_<KindId>)
 	int32 Source = -1;      // a source on the map: 0 camp, 1 coal pit, 2 ore mine (-1: not a source)
 	bool bDormant = false;  // a source whose node has not opened: drawn asleep, a padlock on its chip
 	FName LockedBy;         // a dormant source: the node that wakes it (FWbNode::Id) ...
@@ -526,7 +526,7 @@ struct FWbPlatformPeople
 struct FWbGuideRing
 {
 	FName Kind;             // "source", "works", "town", "station", "depot", "train"
-	FName Picture;          // what it is ("site_coal_pit", "town_village", ...)
+	FName Picture;          // what it is ("site_pit", "town_village", ...)
 	uint32 Id = 0;          // the core's id of that thing
 	FIntRect Tiles;         // its footprint
 	FVector World = FVector::ZeroVector;    // the middle, on the land

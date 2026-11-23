@@ -5,9 +5,8 @@
 // the first of anything rings its tray icon; the age's close is the large one. Nothing here is a pane or takes a
 // click, and with Motion off (FWbSettings::bUiMotion) none of it is drawn.
 //
-// What happened is read from the chain's views (WbChain.h) by comparing them with last frame's: a works' Made rising,
-// a stock count falling, a node's state, a deed done, new news. game-age's events replace the comparing where they
-// say more (the tile, the count).
+// What happened comes from the chain (WbChain.h): game-age's goods events (each with its place and count) and world
+// events, and the views compared with last frame's for a node's state, a deed done and new news.
 #include "Ui/WbHud.h"
 #include "WbAudio.h"
 #include "WbCamera.h"
@@ -147,60 +146,63 @@ void FWbHud::Alive(float Dt)
 		// a new map, a loaded game, the title: learn the state without a word
 		bAliveSeen = Game->InGame();
 		AliveSeed = Game->GetSeed();
-		SeenMade.Reset(); SeenStock.Reset(); SeenNode.Reset(); SeenDeed.Reset(); SeenNews.Reset();
+		SeenNode.Reset(); SeenDeed.Reset(); SeenNews.Reset(); SeenLow.Reset();
 		StockHeld.Reset(); Flies.Reset(); Cheers.Reset(); WokeAt.Reset(); JustUnlocked.Reset();
 	}
-	AWbLand* Land = Game->GetLand();
-	FWbTools& T = Game->Tools();
-
-	// where the last build was: the tile under the pointer while a tool is in hand (a build's goods fly there)
-	if (T.bHover && T.GetTool() != EWbTool::None && Land && T.HoverTile.X >= 0)
+	// goods on the move (game-age's events, each with its place and count): what raises the stock flies from its place
+	// to the chip; what the stock pays flies from the chip to the place. Fuel burnt is a steady trickle: no flight, the
+	// number just rolls. A busy works would send a picture every second or two for ever, so each place gathers what
+	// it made for a moment and sends it together.
+	const uint64 Seq = Ch.GoodsEventSeq();
+	if (bFresh || Seq < AliveGoodsSeq) { AliveGoodsSeq = Seq; Pending.Reset(); }
+	for (const FWbGoodsEvent& E : Ch.GoodsEvents())
 	{
-		const double Cx = T.HoverTile.X + 0.5, Cy = T.HoverTile.Y + 0.5;
-		LastBuildAt = Wb::ToUE(Cx, Cy, Land->SurfaceLevel(Cx, Cy));
-		bHaveBuildAt = true;
+		if (E.Seq <= AliveGoodsSeq || E.Count <= 0) { continue; }
+		if (E.Stock > 0)
+		{
+			const uint64 Key = (uint64(E.Good) << 48) ^ (uint64(E.Works) << 32) ^ (uint64(E.Station) << 16) ^ uint64(E.Train);
+			FPending& Pn = Pending.FindOrAdd(Key);
+			if (Pn.Count == 0) { Pn.Since = D.M.Now; }
+			Pn.Good = E.Good; Pn.Count += E.Count; Pn.World = E.World;
+			StockHeld.FindOrAdd(E.Good) += E.Count;     // the chip's number waits for the pictures
+		}
+		else if (E.Stock < 0 && E.Kind != EWbGoodsEventKind::Burned) { FlyFromStock(E.Good, E.Count, E.World); }
 	}
-	else if (T.GetTool() == EWbTool::None) { bHaveBuildAt = false; }
-
-	// goods made at a works: its count of goods made rose
-	TMap<int32, int64> Explained;     // per good: how much of the stock's rise the flights account for
-	for (const FWbSite& S : Ch.Sites())
+	AliveGoodsSeq = Seq;
+	for (auto It = Pending.CreateIterator(); It; ++It)
 	{
-		if (S.Kind != EWbSiteKind::Works) { continue; }
-		const int32* Was = SeenMade.Find(S.Id);
-		const int32 Rise = Was ? S.Made - *Was : 0;
-		SeenMade.Add(S.Id, S.Made);
-		if (bFresh || Rise <= 0) { continue; }
-		int32 Good = -1;
-		for (const FWbWorksKind& K : Ch.WorksKinds()) { if (K.Index == S.WorksKind && K.Makes.Num() > 0) { Good = K.Makes[0]; } }
-		if (Good < 0) { continue; }
-		FlyToStock(Good, Rise, S.Anchor);
-		Explained.FindOrAdd(Good) += Rise;
+		FPending& Pn = It.Value();
+		if (Pn.Count > 0 && D.M.Now - Pn.Sent >= 1.1 && D.M.Now - Pn.Since >= 0.12)
+		{
+			if (int64* Held = StockHeld.Find(Pn.Good)) { *Held = FMath::Max<int64>(0, *Held - Pn.Count); }     // FlyToStock holds what it flies
+			FlyToStock(Pn.Good, Pn.Count, Pn.World);
+			Pn.Count = 0;
+			Pn.Sent = D.M.Now;
+		}
+		else if (Pn.Count == 0 && D.M.Now - Pn.Sent > 10.0) { It.RemoveCurrent(); }
 	}
 
-	// the stock: a fall is a payment (the goods fly to the build), a rise nobody explained bumps the chip
+	// what happened in the world: a town grew a tier (its tray icon rings; game-age draws the world's part)
+	const uint64 Wseq = Ch.WorldEventSeq();
+	if (bFresh || Wseq < AliveWorldSeq) { AliveWorldSeq = Wseq; }
+	for (const FWbWorldEvent& E : Ch.WorldEvents())
+	{
+		if (E.Seq <= AliveWorldSeq) { continue; }
+		if (E.Kind == EWbWorldEventKind::TownTier)
+		{
+			const float Ds = D.L.Round;
+			Cheer(EWbCheer::Town, E.Picture, FWbRect(W - D.L.Margin - Ds, D.L.Margin, Ds, Ds));
+		}
+	}
+	AliveWorldSeq = Wseq;
+
+	// the coal chip's warning begins: its sound, once
 	for (const FWbStockChip& C : Ch.Stock())
 	{
-		if (C.bLocked) { continue; }
-		const int64* Was = SeenStock.Find(C.Good);
-		const int64 Change = Was ? C.Count - *Was : 0;
-		SeenStock.Add(C.Good, C.Count);
-		if (bFresh || Change == 0) { continue; }
-		if (Change < 0)
-		{
-			// a payment: a build under the pointer, or a vehicle bought in the open depot. (Fuel burnt drains the
-			// stock a little at a time with no tool in hand: no flight for that, the number just rolls.)
-			if (bHaveBuildAt) { FlyFromStock(C.Good, int32(-Change), LastBuildAt); }
-			else if (Game->Panel == EWbPanel::Depot)
-			{
-				for (const auto& Dp : Game->Core().depots()) { if (Dp.id == Game->PanelId) { FlyFromStock(C.Good, int32(-Change), Wb::ToUE(Dp.x + 0.5, Dp.y + 0.5, Dp.z)); } }
-			}
-		}
-		else if (Change > Explained.FindRef(C.Good))
-		{
-			D.M.Kick(StockBumpKey(C.Good), 3.5f);
-			if (const FWbGood* G = Ch.Good(C.Good)) { FWbRect R; if (StockChipRect(C.Good, R)) { UiSound(WbUiSnd::ChipIn, G->Id, int32(Change), R.X); } }
-		}
+		const bool bWarn = !C.bLocked && (C.bLow || C.bEmpty);
+		bool& bWas = SeenLow.FindOrAdd(C.Good, false);
+		if (bWarn && !bWas && !bFresh) { FWbRect R; UiSound(WbUiSnd::LowCoal, NAME_None, 1, StockChipRect(C.Good, R) ? R.X : -1.0f); }
+		bWas = bWarn;
 	}
 
 	// research: a deed done, a node opened
@@ -224,8 +226,15 @@ void FWbHud::Alive(float Dt)
 		if (bOpened && !bFresh)
 		{
 			const FName Pic = FWbUiPictures::Get().Has(N.Picture) || N.Opens.Num() == 0 ? N.Picture : N.Opens[0];
-			Cheer(N.Id == FName(TEXT("age2")) ? EWbCheer::Age : EWbCheer::Node, Pic, GoalPicRect.W > 0.0f ? GoalPicRect : FWbRect(W * 0.5f - 40.0f, H * 0.6f, 80.0f, 80.0f));
-			if (Cheers.Num() > 0) { Cheers.Last().WakeId = N.Opens.Num() > 0 ? BarButtonFor(N.Opens[0]) : FName(TEXT("research_open")); }
+			Cheer(N.bGate ? EWbCheer::Age : EWbCheer::Node, Pic, GoalPicRect.W > 0.0f ? GoalPicRect : FWbRect(W * 0.5f - 40.0f, H * 0.6f, 80.0f, 80.0f));
+			if (D.M.bOn && Cheers.Num() > 0)
+			{
+				// the bar buttons it wakes: game-age names them (FWbNode::Buttons); else by what it opens
+				FCheer& C = Cheers.Last();
+				for (const FName& B : N.Buttons) { C.Wake.AddUnique(B); }
+				if (C.Wake.Num() == 0) { C.Wake.Add(N.Opens.Num() > 0 ? BarButtonFor(N.Opens[0]) : FName(TEXT("research_open"))); }
+				C.WakeId = C.Wake[0];
+			}
 		}
 	}
 
@@ -352,7 +361,7 @@ void FWbHud::AliveDraw(float Dt)
 			const float Big = bAge ? 190.0f : 112.0f;
 			const FVector2f Up = bAge ? FVector2f(W * 0.5f, H * 0.4f) : FVector2f(FMath::Max(O.X, Big * 0.5f + 20.0f), C.From.Y - Big * 0.5f - 34.0f);
 			FVector2f To = Up;
-			if (JustUnlocked.Num() > 0 && BarButtons.Contains(JustUnlocked[0])) { C.WakeId = JustUnlocked[0]; }     // the bar button that lost its padlock
+			if (JustUnlocked.Num() > 0 && BarButtons.Contains(JustUnlocked[0]) && !C.Wake.Contains(JustUnlocked[0])) { C.WakeId = JustUnlocked[0]; }     // the bar button that lost its padlock
 			if (const FWbRect* B = BarButtons.Find(C.WakeId)) { To = FVector2f(B->X + B->W * 0.5f, B->Y + B->H * 0.5f); }
 			else if (const FWbRect* B2 = BarButtons.Find(FName(TEXT("research_open")))) { To = FVector2f(B2->X + B2->W * 0.5f, B2->Y + B2->H * 0.5f); }
 			const float A = C.Age;
@@ -362,6 +371,7 @@ void FWbHud::AliveDraw(float Dt)
 				const FName Id = BarButtons.Contains(C.WakeId) ? C.WakeId : FName(TEXT("research_open"));
 				WokeAt.Add(Id, D.M.Now);
 				for (const FName& J : JustUnlocked) { WokeAt.Add(J, D.M.Now); }     // every button it unlocked wakes
+				for (const FName& J : C.Wake) { if (BarButtons.Contains(J)) { WokeAt.Add(J, D.M.Now); } }
 				JustUnlocked.Reset();
 				Cheers.RemoveAt(i--);
 				continue;

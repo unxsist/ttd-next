@@ -46,6 +46,13 @@ void FWbHud::StockStrip(float Dt)
 			const FWbChipPart Part(C.Picture, FString());
 			const float Cw = D.Chip(X, Y, Hc, Part, EWbChip::Card);
 			const FWbRect Cr(X, Y, Cw, Hc);
+			// 2b: a good of this age that is not in play yet shows what it is, greyed, behind its padlock (coal, iron);
+			// the next age's good stays a padlock alone
+			if (FWbUiPictures::Get().Has(C.Picture) && Game->Chain().Good(C.Good) && Game->Chain().Good(C.Good)->bStock)
+			{
+				const float Pic = Hc * 0.62f;
+				D.Picture(C.Picture, FWbRect(Cr.X + (Cr.W - Pic) * 0.5f - Hc * 0.2f, Cr.Y + (Hc - Pic) * 0.5f, Pic, Pic), FWbCol(0.7f, 0.7f, 0.7f, 0.5f), true);
+			}
 			Panes.Add(Cr);
 			FName NodePic;
 			for (const FWbNode& N : Game->Chain().Nodes()) { if (N.Id == C.LockedBy) { NodePic = N.Picture; } }
@@ -65,6 +72,15 @@ void FWbHud::StockStrip(float Dt)
 		const float Cw = Hc * 0.2f + Hc * 0.74f + Hc * 0.14f + D.TextW(FWbDraw::Num(C.Count), FWbFont::W(700, L.FsStock)) + Hc * 0.3f;
 		const FWbRect Cr(X, Y, Cw, Hc);
 		StockRects.Add(C.Good, Cr);
+		// 2b: a fuel that runs low warns: a slow red breath round the chip, the number in the refusal colour; empty
+		// (engines crawl): the breath is stronger and quicker
+		const bool bWarn = C.bLow || C.bEmpty;
+		const float Warn = D.M.To(WbKey(TEXT("stock_warn"), C.Good), bWarn ? 1.0f : 0.0f, 120.0f);
+		if (Warn > 0.0f)
+		{
+			const float Br = 0.5f + 0.5f * FMath::Sin(float(D.M.Now) * 2.0f * PI / (C.bEmpty ? 1.1f : 2.2f));
+			D.Shadow(Cr, FWbShadowLayer{ 0.0f, 0.0f, 12.0f, L.Neg.MulA(Warn * (C.bEmpty ? 0.35f + 0.4f * Br : 0.2f + 0.3f * Br)) }, L.Radius);
+		}
 		const float Bump = D.M.Spring(StockBumpKey(C.Good), 0.0f, 7.0f, 0.5f);
 		const bool bBump = FMath::Abs(Bump) > 0.0005f;
 		if (bBump) { D.PushXf(FVector2f(0.0f, 0.0f), 1.0f + FMath::Clamp(Bump, -0.12f, 0.16f), FVector2f(Cr.X + Cr.W * 0.5f, Cr.Y + Cr.H * 0.5f), 1.0f); }
@@ -73,8 +89,9 @@ void FWbHud::StockStrip(float Dt)
 			// the chip's inside, drawn here so the number can flash (Chips draws the same layout)
 			const float Pic = Hc * 0.74f, Pad = Hc * 0.2f, Gap = Hc * 0.14f;
 			D.PictureOr(C.Picture, TEXT("goods"), FWbRect(X + Pad, Y + (Hc - Pic) * 0.5f, Pic, Pic));
-			const FWbCol Ink = FWbCol::Mix(L.Ink, L.Accent, Flash);
+			const FWbCol Ink = FWbCol::Mix(FWbCol::Mix(L.Ink, L.Neg, Warn), L.Accent, Flash);
 			D.TextBox(X + Pad + Pic + Gap, Y, Hc, Text, FWbFont::W(700, L.FsStock), Ink);     // bold, as the mock-up's
+			if (Warn > 0.0f) { D.Stroke(Cr, L.Neg.MulA(0.75f * Warn), L.Radius, 1.5f, false); }
 			// a picture landed: a light crosses the chip and a ring leaves its picture
 			const float Land = D.M.Shot(WbKey(TEXT("stock_land"), C.Good), 380.0f);
 			D.Glint(Cr.Inset(2.0f), Land, 0.5f);
@@ -203,8 +220,27 @@ void FWbHud::Guide()
 	// "choose a node" pulses. Built from the chain's views; the track and depot counts from the core's facade.
 	FWbChain& Ch = Game->Chain();
 	GuidePulse = NAME_None;
+	GuideTile = NAME_None;
 	bGuideMark = false;
+	GuideRings.Reset();
 	if (Ch.IsSandbox() || !Game->InGame()) { return; }
+	// 2b: the guide carries on through the age from game-age's view (FWbChain::Guide): the bar button to glow, the tile
+	// in its tray, and at most two places ringed in the world. A step shown long with no answer goes quiet.
+	const FWbGuide& Gd = Ch.Guide();
+	if (!Gd.Step.IsNone())
+	{
+		if (Gd.bQuiet) { return; }
+		GuidePulse = Gd.Button;
+		GuideTile = Gd.Tile;
+		for (const FWbGuideRing& Rg : Gd.Rings)
+		{
+			if (GuideRings.Num() >= 2) { break; }
+			// a depot's ring stands while its panel is shut (the click that is wanted opens it)
+			if (Rg.Kind == FName(TEXT("depot")) && Game->Panel == EWbPanel::Depot) { continue; }
+			GuideRings.Add({ Rg.World, Rg.Tiles });
+		}
+		return;
+	}
 	if (Game->GetSeed() != GuideSeed) { GuideSeed = Game->GetSeed(); bChainDone = false; TrackRevision = ~0ull; }
 	if (!bChainDone)
 	{
@@ -215,7 +251,7 @@ void FWbHud::Guide()
 	AWbCameraRig* Rig = Game->GetRig();
 	AWbLand* Land = Game->GetLand();
 	auto Ground = [&](const FIntRect& T) { const double Cx = (T.Min.X + T.Max.X) * 0.5, Cy = (T.Min.Y + T.Max.Y) * 0.5; return Wb::ToUE(Cx, Cy, Land ? Land->SurfaceLevel(Cx, Cy) : 0.0); };
-	auto Mark = [&](const FIntRect& T) { GuideMarkAt = Ground(T); GuideMarkTiles = T; bGuideMark = true; };
+	auto Mark = [&](const FIntRect& T) { GuideMarkAt = Ground(T); GuideMarkTiles = T; bGuideMark = true; GuideRings.Add({ GuideMarkAt, T }); };
 	// the camp nearest the middle of the screen
 	const FWbSite* Camp = nullptr; float Best = 1e30f;
 	bool bCampServed = false, bWorks = false, bWorksServed = false;
@@ -254,21 +290,30 @@ void FWbHud::Guide()
 		GuideMarkAt = Wb::ToUE(Dp.x + 0.5, Dp.y + 0.5, Dp.z);
 		GuideMarkTiles = FIntRect(Dp.x, Dp.y, Dp.x + 1, Dp.y + 1);
 		bGuideMark = Game->Panel != EWbPanel::Depot;
+		if (bGuideMark) { GuideRings.Add({ GuideMarkAt, GuideMarkTiles }); }
 	}
 }
 
 void FWbHud::GuideMark()
 {
-	if (!bGuideMark || !Game->GetRig()) { return; }
+	// ui-alive: each ringed place (at most two) arrives with a pop and leaves softly when the step moves on
+	for (int32 i = 0; i < GuideRings.Num(); ++i) { GuideMarkOne(GuideRings[i].At, GuideRings[i].Tiles, i); }
+}
+
+void FWbHud::GuideMarkOne(const FVector& MarkAt, const FIntRect& MarkTiles, int32 Index)
+{
+	if (!Game->GetRig()) { return; }
 	FVector2f P;
-	if (!Game->GetRig()->Project(GuideMarkAt, P)) { return; }
+	if (!Game->GetRig()->Project(MarkAt, P)) { return; }
 	P /= Scale;
 	const FWbLook& L = D.L;
-	const float B = 0.5f + 0.5f * FMath::Sin(float(Now) * 2.0f * PI / 1.7f);
+	const float B = 0.5f + 0.5f * FMath::Sin(float(Now) * 2.0f * PI / 1.7f + float(Index) * 1.3f);
+	struct FArrive { FWbDraw& D; FArrive(FWbDraw& InD, uint64 Key, const FWbRect& R) : D(InD) { D.BeginArrive(Key, R, EWbArrive::Pop); } ~FArrive() { D.EndArrive(); } };
+	const FArrive Arrive(D, WbKey(TEXT("guide_ring"), MarkTiles.Min.X * 1024 + MarkTiles.Min.Y), FWbRect(P.X - 30.0f, P.Y - 30.0f, 60.0f, 60.0f));
 	// round the footprint: its four corners on the ground, projected, and a little room
 	FVector2f Lo(P), Hi(P);
-	const double Z = GuideMarkAt.Z;
-	const FIntRect& T = GuideMarkTiles;
+	const double Z = MarkAt.Z;
+	const FIntRect& T = MarkTiles;
 	for (const FIntPoint& Cn : { T.Min, FIntPoint(T.Max.X, T.Min.Y), T.Max, FIntPoint(T.Min.X, T.Max.Y) })
 	{
 		FVector2f Q;

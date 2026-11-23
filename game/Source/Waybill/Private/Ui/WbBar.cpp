@@ -267,7 +267,7 @@ void FWbHud::BarTray()
 		}
 		else
 		{
-			const float Pulse = GuidePulse == Id && !Tl.bOn ? Breath(Now) : 0.0f;
+			const float Pulse = (GuidePulse == Id || GuideTile == Id) && !Tl.bOn && !Tl.Lock.bLocked ? Breath(Now) : 0.0f;
 			D.Tile(Tr, Tl.Picture, S, Tl.Cost, Pulse, Tl.Fallback);
 			// raise and lower are land blocks that look alike: their symbol in a corner tells them apart
 			if ((Tl.Id == TEXT("tool_raise") || Tl.Id == TEXT("tool_lower")) && FWbUiPictures::Get().Has(Tl.Picture))

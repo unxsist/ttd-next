@@ -123,6 +123,10 @@ private:
 	 *  new map to the first timber (then it stops for good on that map). Once a frame before the bar. */
 	void Guide();
 	void GuideMark();     // the marked place in the world: a soft teal ring and a bobbing chevron
+	void GuideMarkOne(const FVector& At, const FIntRect& Tiles, int32 Index);
+	struct FGuideRing { FVector At = FVector::ZeroVector; FIntRect Tiles; };
+	TArray<FGuideRing> GuideRings;     // 2b: at most two places ringed (game-age's FWbGuide::Rings, or the first chain's own)
+	FName GuideTile;                   // 2b: the tile in the pulsing button's tray
 	/** The recipe strip: how a good is made, in pictures (camp, wagon, works, good), over the hovered chip or deed. */
 	void Recipe();
 	FName GuidePulse;
@@ -188,7 +192,11 @@ private:
 	TArray<FPuff> Puffs;                   // where a paid good landed: a small ring
 	TMap<int32, int64> StockHeld;          // per good: what is still flying to its chip (the chip's number waits for it)
 	TArray<FName> JustUnlocked;
-	struct FCheer { EWbCheer Kind = EWbCheer::Deed; FName Picture; FWbRect From; float Age = 0.0f; FName WakeId; bool bFlown = false; };
+	struct FCheer { EWbCheer Kind = EWbCheer::Deed; FName Picture; FWbRect From; float Age = 0.0f; FName WakeId; TArray<FName> Wake; bool bFlown = false; };
+	struct FPending { int32 Good = 0; int32 Count = 0; FVector World = FVector::ZeroVector; double Since = 0.0, Sent = -100.0; };
+	TMap<uint64, FPending> Pending;        // per place and good: what was made and waits a moment to fly together
+	uint64 AliveGoodsSeq = 0, AliveWorldSeq = 0;
+	TMap<int32, bool> SeenLow;             // per good: its chip warned last frame
 	TArray<FCheer> Cheers;
 	TMap<int32, FWbRect> StockRects;
 	/** A sound of the interface (EWbUiSound of WbAudio.h as a number; sound-3's hook), panned by X (reference px, < 0: the middle). */

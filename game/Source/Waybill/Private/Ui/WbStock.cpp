@@ -487,8 +487,10 @@ void FWbHud::StockCard()
 	// what the game truly knows; a row that would be empty is left out
 	float InM = 0.0f, OutM = 0.0f;
 	bool bFlow = false;
-	if (C->bFuel && (C->BurnPerMinute >= 0.5f || C->MadePerMinute >= 0.5f)) { InM = C->MadePerMinute; OutM = C->BurnPerMinute; bFlow = true; }
-	else if (Fl && Fl->bMeasured && (Fl->InPerMin >= 0.5f || Fl->OutPerMin >= 0.5f)) { InM = Fl->InPerMin; OutM = Fl->OutPerMin; bFlow = true; }
+	// measured from the stock itself, as the tray's mark is (the two never disagree); a fuel before it is measured: the
+	// core's figures (what came in over its last minutes, what the engines in steam burn)
+	if (Fl && Fl->bMeasured) { InM = Fl->InPerMin; OutM = Fl->OutPerMin; bFlow = InM >= 0.5f || OutM >= 0.5f; }
+	else if (C->bFuel && (C->BurnPerMinute >= 0.5f || C->MadePerMinute >= 0.5f)) { InM = C->MadePerMinute; OutM = C->BurnPerMinute; bFlow = true; }
 	const bool bShrinks = C->bFuel && C->MinutesLeft > 0.0f && C->BurnPerMinute > C->MadePerMinute;
 	TArray<FName> Steps;
 	TArray<bool> Plus;

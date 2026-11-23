@@ -513,7 +513,7 @@ void FWbPanels::Train(const FWbRect& R, float& Y)
 		const FString Rate = Fu.bCrawl ? FString(TEXT("0")) : Burn >= 10.0f || Burn == 0.0f ? FString::FromInt(FMath::RoundToInt(Burn)) : FString::Printf(TEXT("%.1f"), Burn);
 		const float Cw = ChipW(Fu.FuelPicture, Rate, 26.0f);
 		const FWbRect Fr(X + Wd - Cw - 22.0f - 18.0f, Y, Cw + 40.0f, 26.0f);
-		BoldIcon(TEXT("flame"), Fr.X, Y + 4.0f, 18.0f, Fu.bCrawl ? D.L.Neg : D.L.Ink2);
+		BoldIcon(TEXT("flame"), Fr.X - 2.0f, Y + 3.0f, 20.0f, Fu.bCrawl ? D.L.Neg : D.L.Ink);
 		Chip(Fr.X + 20.0f, Y, 26.0f, Fu.FuelPicture, Rate, Fu.bCrawl);
 		D.Icon(TEXT("time"), Fr.R() - 14.0f, Y + 6.0f, 13.0f, D.L.Ink3);
 		Hint(Fr, TEXT("train_fuel"), Fu.bCrawl ? TEXT("Out of coal: it crawls") : TEXT("Burns, a minute"));
@@ -784,13 +784,22 @@ void FWbPanels::BuyCard(const wbg::VehicleModel& M, const FWbLock& Lk, const FWb
 			const FWbGood* Gd = Game->Chain().Good(Good);
 			if (Gd) { Chip(Fx, Y + 5.0f, 26.0f, Gd->Picture, FString::FromInt(Capacity)); }
 		}
+		Y += 36.0f + 8.0f;
+		// what an engine burns from the stock: the flame, the fuel and how much over a hundred tiles of track
 		FName FuelPic;
 		if (M.engine && WbAge::Burns(Game, uint8(M.kind), FuelPic))
 		{
-			BoldIcon(TEXT("flame"), Fx + 4.0f, Y + 9.0f, 18.0f, D.L.Ink2);
-			Pic(FuelPic, FWbRect(Fx + 26.0f, Y + 3.0f, 30.0f, 30.0f), 1.0f, true);
+			const FWbVehicleInfo* Vi = Game->Chain().Vehicle(uint8(M.kind));
+			const FString Rate = Vi ? FString::FromInt(FMath::RoundToInt(Vi->BurnPer100Tiles)) : FString();
+			const float Lw = 24.0f + ChipW(FuelPic, Rate, 28.0f) + 12.0f + 18.0f + 4.0f + D.TextW(TEXT("100"), D.L.Number(13.0f));
+			float Bx = X + (Wd - Lw) * 0.5f;
+			BoldIcon(TEXT("flame"), Bx, Y + 4.0f, 20.0f, D.L.Ink);
+			Bx += 24.0f;
+			Bx += Chip(Bx, Y, 28.0f, FuelPic, Rate) + 12.0f;
+			D.Icon(TEXT("track"), Bx, Y + 5.0f, 18.0f, D.L.Ink3);
+			D.TextBox(Bx + 22.0f, Y, 28.0f, TEXT("100"), D.L.Number(13.0f), D.L.Ink3);
+			Y += 28.0f + 8.0f;
 		}
-		Y += 36.0f + 8.0f;
 	}
 	const FWbRect Full(X0, Y0, Cw, Y - Y0 + P - 6.0f);
 	D.FillHole(At);
@@ -1171,8 +1180,8 @@ bool FWbPanels::FuelMark(uint32 Train, float Cx, float Cy, float Size, FName Tip
 	D.Shadow(R, FWbShadowLayer{ 0.0f, 1.0f, 3.0f, FWbCol(0.16f, 0.11f, 0.05f, 0.3f) }, Rr);
 	D.Fill(R, FWbCol::Mix(D.L.CardSolid, D.L.Neg, 0.12f), Rr);
 	D.Stroke(R, D.L.Neg.MulA(0.5f + 0.5f * A), Rr, 1.5f, false);
-	Pic(Ag.FuelPicture.IsNone() ? FName(TEXT("good_coal")) : Ag.FuelPicture, R.Inset(Size * 0.14f), 0.7f, false, true);
-	const float Sr = FMath::Max(5.0f, Size * 0.24f);
+	Pic(Ag.FuelPicture.IsNone() ? FName(TEXT("good_coal")) : Ag.FuelPicture, R.Inset(Size * 0.12f), 0.9f);
+	const float Sr = FMath::Max(6.0f, Size * 0.27f);
 	const FWbRect Sd(R.R() - Sr * 2.0f + 3.0f, R.B() - Sr * 2.0f + 3.0f, Sr * 2.0f, Sr * 2.0f);
 	D.Fill(Sd, D.L.Neg, Sr);
 	D.TextBox(Sd.X, Sd.Y, Sd.H, TEXT("!"), FWbFont::W(700, Sr * 1.5f), FWbCol(1, 1, 1, 1), Sd.W, 0.5f);

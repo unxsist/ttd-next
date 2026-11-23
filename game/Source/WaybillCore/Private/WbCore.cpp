@@ -1002,6 +1002,14 @@ namespace wbg
 		o.stock = Goods(i.stock); o.largest_town = i.largest_town; o.largest_houses = i.largest_houses;
 		return o;
 	}
+	NextStepInfo Core::next_step(u32 node) const
+	{
+		const wb::NextStep s = wb::next_step(impl->sim, node);
+		NextStepInfo o;
+		o.kind = u8(s.kind); o.node = s.node; o.deed = s.deed; o.works = s.works; o.works_kind = u8(s.works_kind); o.good = u8(s.good);
+		o.town = s.town; o.town2 = s.town2; o.other_node = s.other_node; o.x = s.tile.x; o.y = s.tile.y; o.have = s.have; o.need = s.need;
+		return o;
+	}
 	i32 Core::crawl_percent() { return wb::kCrawlPercent; }
 	i32 Core::input_pile_shown() { return wb::kInputPileShown; }
 }

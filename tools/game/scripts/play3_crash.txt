@@ -189,7 +189,7 @@ expect exec_ok
 expect station_tiles 2 8
 expect signals_min 3
 # asked on the line now: everything is in place, nothing is offered twice (the train's card is closed first: the
-# pointer must be on the map; Esc drops the tool first, and Suggest stays switched on for the next time)
+# pointer must be on the map; Esc drops the tool, and the tool picked again starts with Suggest off: U)
 xkey Escape
 chain cam plan:mid -35 18
 wait 10
@@ -197,6 +197,8 @@ xmouse ui:tool_signal
 xclick
 wait 6
 expect tool signal
+xkey U
+wait 4
 xmouse plan:mid
 wait 12
 expect preview_refused
@@ -222,9 +224,6 @@ xmouse ui:tool_signal
 xclick
 wait 6
 expect tool signal
-# Suggest is still switched on from before: U switches it off, the drag then removes
-xkey U
-wait 4
 xdrag plan:a1+1,0 plan:b0+-1,0 30 ctrl
 wait 6
 # (the second platforms lie south or north of the first: a drag that starts on land does nothing)
@@ -254,7 +253,7 @@ jshot crash_03_icon
 xclick
 wait 40
 jshot crash_04_icon_click
-xkey Escape
+# one Esc closes the wrecked train's card (a second would open the menu)
 xkey Escape
 # the wrecks are cleared away after about two and a half game minutes
 speed 4
@@ -327,7 +326,6 @@ wait 12
 xclick
 wait 10
 expect signals_min 3
-xkey Escape
 xkey Escape
 expect tick
 speed 4

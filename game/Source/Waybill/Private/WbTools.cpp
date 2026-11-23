@@ -343,6 +343,10 @@ bool FWbTools::SignalCommand(wbg::Cmd& C) const
 		C.kind = wbg::CmdKind::PlaceSuggested; C.x = Tx; C.y = Ty;
 		// signals-2: track, a station or a depot under the pointer answers for itself; anywhere else the suggestion a tray
 		// icon led to stays in hand
+		// right after a click placed the suggestion the pointer still rests there: nothing is said until it moves (a red
+		// "already in place" read as a refusal of what had just been built)
+		if (bHover && HoverTile == SuggestTile) { return false; }
+		SuggestTile = FIntPoint(-1, -1);
 		const bool bOwn = bHover && (Core.tile(Tx, Ty).pieces != 0 || Core.tile(Tx, Ty).station != 0 || Core.tile(Tx, Ty).depot != 0);
 		if (!bOwn && PinnedSuggest.X >= 0) { C.x = PinnedSuggest.X; C.y = PinnedSuggest.Y; return true; }
 		return bOwn;
@@ -723,7 +727,7 @@ void FWbTools::Release()
 		if (LastExec.ok && C.kind == wbg::CmdKind::PlaceWorks) { QuietTile = HoverTile; }     // 2a (playtest finding 7)
 		// a refusal is remembered for a moment: Ctrl+Z right after it must not undo something else (playtest 2a finding 21)
 		RefusedAt = LastExec.ok ? -1e9 : FPlatformTime::Seconds();
-		if (LastExec.ok && C.kind == wbg::CmdKind::PlaceSuggested) { PinnedSuggest = FIntPoint(-1, -1); }     // signals-2: placed
+		if (LastExec.ok && C.kind == wbg::CmdKind::PlaceSuggested) { PinnedSuggest = FIntPoint(-1, -1); SuggestTile = HoverTile; }     // signals-2: placed
 		if (!LastExec.ok) { UE_LOG(LogWb, Display, TEXT("LogWb: tool %s refused: %s"), Name(Tool), UTF8_TO_TCHAR(LastExec.text.c_str())); }
 		else if (!CostText(LastExec).IsEmpty()) { Game->Hud().AddFloat(TEXT("−") + CostText(LastExec), HitUE); }     // 2a: the goods it took
 		// A placed train or a single tunnel puts nothing more in hand; the tool stays, as TTD's do.
@@ -800,7 +804,13 @@ void FWbTools::UpdateHint()
 	case EWbTool::Station: Hint = bRemove ? TEXT("Drag over platforms to remove them.") : (StationAxis == 0 ? TEXT("Drag a rectangle for the platforms. Z turns them (now west to east).") : TEXT("Drag a rectangle for the platforms. Z turns them (now south to north).")); break;
 	case EWbTool::Depot: Hint = bRemove ? TEXT("Click a depot to remove it.") : TEXT("Click to build a depot. Its doors face the nearest track; Z turns it."); break;
 	case EWbTool::Pick: Hint = TEXT("Click stations or a depot to add them to the orders. Esc or a right click ends."); break;
-	case EWbTool::Works: Hint = bRemove ? TEXT("Click a sawmill to remove it.") : TEXT("Click to place a sawmill. Z turns it; a station within the light area serves it."); break;     // 2a
+	case EWbTool::Works:     // 2a; 2b: the works in hand by its name (the sawmill, the ironworks)
+	{
+		const TArray<FWbWorksKind>& Kinds = Game->Chain().WorksKinds();
+		const FString Name = Kinds.IsValidIndex(Game->Chain().GetWorksKind()) ? Kinds[Game->Chain().GetWorksKind()].Name.ToLower() : FString(TEXT("works"));
+		Hint = bRemove ? FString(TEXT("Click a works to remove it.")) : FString::Printf(TEXT("Click to place the %s. Z turns it; a station within the light area serves it."), *Name);
+		break;
+	}
 	case EWbTool::Signal:     // 1c
 		if (bSuggest)
 		{

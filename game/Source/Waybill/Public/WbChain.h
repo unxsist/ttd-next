@@ -680,6 +680,9 @@ public:
 	const FWbVehicleInfo* Vehicle(uint8 Kind) const;
 	/** A train crawls for want of fuel (TrainCargo(train).bCrawling without the copy). */
 	bool IsCrawling(uint32 Train) const { return CrawlingV.Contains(Train); }
+	/** The first age's rules run on this map (passengers are counted, towns grow, engines burn coal): a map made with
+	 *  pits and mines. False: step 2a's game (or a sandbox of old). */
+	bool IsAge() const { return bAgeRules; }
 	/** How many trains crawl now. */
 	int32 CrawlingCount() const { return CrawlingV.Num(); }
 
@@ -797,6 +800,7 @@ private:
 	void PostGoods(EWbGoodsEventKind Kind, int32 Good, int32 Count, int32 Stock, FIntPoint Tile, const FVector& World, uint32 Train = 0, uint32 Station = 0, uint32 Works = 0, uint32 Town = 0);
 	void PostWorld(EWbWorldEventKind Kind, uint32 Id, FName Picture, FIntPoint Tile, const FVector& World);
 	bool bAgeStandIn = true;
+	bool bAgeRules = false;
 	TArray<FWbTown> TownsV;
 	TArray<FWbVehicleInfo> VehiclesV;
 	TSet<uint32> CrawlingV;

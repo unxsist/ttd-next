@@ -183,12 +183,17 @@ void FWbHud::Bar()
 		Ctls.Add({ Id, Br, false });
 		const bool bHover = Br.Contains(MouseRef) && Sm[i].bEnabled;
 		const EWbLook S = !Sm[i].bEnabled ? EWbLook::Locked : bHover && Pressed == Id ? EWbLook::Pressed : bHover ? EWbLook::Hover : EWbLook::Normal;
+		// ui-alive: a speed chosen by its key (Space, 1, Tab) dips its button once, as a click does; the running
+		// speed's teal eases in and out, with a soft teal wash behind it
+		if (i >= 2 && Sm[i].bOn && ShownSpeed != Spd) { if (ShownSpeed >= 0) { D.M.Kick(FWbDraw::ClickKey(FWbDraw::ControlKey(Id, Br)), 100.0f); } ShownSpeed = Spd; }
 		D.Touch(FWbDraw::ControlKey(Id, Br), Br, bHover, bHover && Pressed == Id, false);     // ui-alive: the symbol moves with its well
 		D.BeginControl(Br);
 		D.Well(Br, S == EWbLook::Locked ? EWbLook::Normal : S);
 		// bold and dark as the mock-up's; the running speed in teal
 		const float Is = FMath::RoundToFloat(Sp * 0.6f);
-		const FWbCol Ink = !Sm[i].bEnabled ? L.Ink3.MulA(0.7f) : Sm[i].bOn ? L.Accent : L.Ink;
+		const float OnT = D.M.To(WbKey(TEXT("speed_on"), i), Sm[i].bOn ? 1.0f : 0.0f, 40.0f);
+		if (OnT > 0.0f) { D.Fill(Br.Inset(1.0f), L.AccentWash.MulA(OnT), L.RadiusWell - 1.0f); }
+		const FWbCol Ink = !Sm[i].bEnabled ? L.Ink3.MulA(0.7f) : FWbCol::Mix(L.Ink, L.Accent, OnT);
 		D.IconBold(FName(Sm[i].Icon), Br.X + (Sp - Is) * 0.5f, Br.Y + (Sp - Is) * 0.5f, Is, Ink, 0.7f);
 		D.EndControl();
 		Tip(Id, Br, Sm[i].Name, Sm[i].Key);

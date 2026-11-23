@@ -15,6 +15,7 @@
 #include "Engine/Engine.h"
 #include "Engine/World.h"
 #include "HAL/FileManager.h"
+#include "HAL/PlatformFileManager.h"
 #include "ISubmixBufferListener.h"
 #include "Kismet/GameplayStatics.h"
 #include "Misc/App.h"
@@ -56,17 +57,16 @@ namespace
 
 	float Smooth(float V, float Target, float Dt, float Tau) { return V + (Target - V) * (1.0f - FMath::Exp(-Dt / FMath::Max(Tau, 0.01f))); }
 
-	void WriteWav(const FString& File, const TArray<float>& Data, int32 Channels, int32 Rate)
+	/** The 44-byte header of a 32-bit float WAV holding Bytes of samples. */
+	TArray<uint8> WavHeader(uint32 Bytes, int32 Channels, int32 Rate)
 	{
 		TArray<uint8> B;
 		auto U32 = [&](uint32 V) { B.Append(reinterpret_cast<uint8*>(&V), 4); };
 		auto U16 = [&](uint16 V) { B.Append(reinterpret_cast<uint8*>(&V), 2); };
-		const uint32 Bytes = uint32(Data.Num()) * 4u;
 		B.Append(reinterpret_cast<const uint8*>("RIFF"), 4); U32(36u + Bytes); B.Append(reinterpret_cast<const uint8*>("WAVE"), 4);
 		B.Append(reinterpret_cast<const uint8*>("fmt "), 4); U32(16); U16(3); U16(uint16(Channels)); U32(uint32(Rate)); U32(uint32(Rate * Channels * 4)); U16(uint16(Channels * 4)); U16(32);
 		B.Append(reinterpret_cast<const uint8*>("data"), 4); U32(Bytes);
-		B.Append(reinterpret_cast<const uint8*>(Data.GetData()), Bytes);
-		FFileHelper::SaveArrayToFile(B, *File);
+		return B;
 	}
 }
 
@@ -168,21 +168,47 @@ void UWbAudio::OnWorldBeginPlay(UWorld& InWorld)
 	ApplyVolume();
 }
 
+void UWbAudio::FlushTap()
+{
+	// 2b: the recording goes to disk every few seconds (a crash keeps what was recorded): the new samples are appended and
+	// the header's sizes rewritten; the events file is rewritten whole
+	if (!Tap.IsValid()) { return; }
+	TArray<float> Data;
+	int32 Ch = 0, Rate = 0;
+	{
+		FScopeLock L(&Tap->Lock);
+		Data = MoveTemp(Tap->Data);
+		Tap->Data.Reset();
+		Ch = Tap->Channels; Rate = Tap->Rate;
+	}
+	if (Ch <= 0 || Rate <= 0) { return; }
+	if (!TapHandle)
+	{
+		TapCh = Ch; TapRate = Rate; TapBytes = 0;
+		TapHandle.Reset(FPlatformFileManager::Get().GetPlatformFile().OpenWrite(*TapFile, false, true));
+		if (!TapHandle) { return; }
+		const TArray<uint8> H = WavHeader(0, Ch, Rate);
+		TapHandle->Write(H.GetData(), H.Num());
+	}
+	const int64 Bytes = int64(Data.Num()) * 4;
+	TapHandle->SeekFromEnd(0);
+	TapHandle->Write(reinterpret_cast<const uint8*>(Data.GetData()), Bytes);
+	TapBytes += Bytes;
+	const TArray<uint8> H = WavHeader(uint32(TapBytes), TapCh, TapRate);
+	TapHandle->Seek(0);
+	TapHandle->Write(H.GetData(), H.Num());
+	TapHandle->Flush();
+	FFileHelper::SaveStringArrayToFile(Events, *FPaths::ChangeExtension(TapFile, TEXT("csv")));
+}
+
 void UWbAudio::StopTap()
 {
 	if (!Tap.IsValid()) { return; }
 	if (UWorld* W = GetWorld()) { if (FAudioDevice* Dev = W->GetAudioDeviceRaw()) { Dev->UnregisterSubmixBufferListener(Tap.ToSharedRef(), Dev->GetMainSubmixObject()); } }
-	TArray<float> Data;
-	int32 Ch = 2, Rate = 48000;
-	{
-		FScopeLock L(&Tap->Lock);
-		Tap->bOn = false;
-		Data = MoveTemp(Tap->Data);
-		Ch = FMath::Max(1, Tap->Channels); Rate = FMath::Max(8000, Tap->Rate);
-	}
-	WriteWav(TapFile, Data, Ch, Rate);
-	FFileHelper::SaveStringArrayToFile(Events, *FPaths::ChangeExtension(TapFile, TEXT("csv")));
-	UE_LOG(LogWb, Display, TEXT("LogWb: audio recorded %.1f s (%d channels, %d Hz) to %s"), Data.Num() / double(Ch * Rate), Ch, Rate, *TapFile);
+	FlushTap();
+	{ FScopeLock L(&Tap->Lock); Tap->bOn = false; }
+	TapHandle.Reset();
+	UE_LOG(LogWb, Display, TEXT("LogWb: audio recorded %.1f s (%d channels, %d Hz) to %s"), TapBytes / 4.0 / FMath::Max(1, TapCh * TapRate), TapCh, TapRate, *TapFile);
 	Tap.Reset();
 }
 
@@ -500,6 +526,7 @@ void UWbAudio::Tick(float DeltaTime)
 		ApplyVolume();
 	}
 	if (Tap.IsValid() && TapUntil > 0.0 && FPlatformTime::Seconds() >= TapUntil) { StopTap(); }
+	if (Tap.IsValid() && FPlatformTime::Seconds() >= TapFlushAt) { TapFlushAt = FPlatformTime::Seconds() + 5.0; FlushTap(); }
 	TickBeds(Dt);
 	TickBirds(Dt);
 	TickTrains(Dt);

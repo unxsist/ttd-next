@@ -23,6 +23,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "GenericPlatform/GenericPlatformFile.h"
 #include "Subsystems/WorldSubsystem.h"
 #include "WbAudio.generated.h"
 
@@ -31,6 +32,7 @@ class USoundAttenuation;
 class USoundWave;
 class UWbGame;
 class FWbAudioTap;
+
 namespace wbg { struct Cmd; struct Result; }
 
 /** Step 2b (the notes of step 2b-sound): the interface's sounds, for UWbAudio::Ui. Each is barely there, varied, rate-limited
@@ -203,4 +205,9 @@ private:
 	FString TapFile;
 	double TapStart = 0.0, TapUntil = 0.0;
 	TArray<FString> Events;
+	TUniquePtr<IFileHandle> TapHandle;     // 2b: written as it goes
+	int64 TapBytes = 0;
+	int32 TapCh = 0, TapRate = 0;
+	double TapFlushAt = 0.0;
+	void FlushTap();
 };

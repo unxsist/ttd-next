@@ -1,0 +1,24 @@
+{
+ "id": "lf_wk_hammerer",
+ "glb": "tiles/lf_wk_hammerer.glb",
+ "tris": 508,
+ "bounds_m": {
+  "min": [
+   -0.24,
+   -0.25,
+   0.0
+  ],
+  "max": [
+   0.492,
+   0.25,
+   1.775
+  ]
+ },
+ "slots": [
+  "lf_wk_hammer"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "the ground under the feet; front to +X",
+ "rig": "lf_wk_hammer",
+ "material": "lf_wk_hammer: vertex colour; part in UV0.x (art/blender/tiles/life_works.py)"
+}

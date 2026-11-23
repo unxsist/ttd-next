@@ -1,0 +1,24 @@
+{
+ "id": "lf_wk_crosscut",
+ "glb": "tiles/lf_wk_crosscut.glb",
+ "tris": 44,
+ "bounds_m": {
+  "min": [
+   -0.8809,
+   -0.0178,
+   0.665
+  ],
+  "max": [
+   0.8809,
+   0.022,
+   0.98
+  ]
+ },
+ "slots": [
+  "lf_wk_saw"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "the ground under the feet; front to +X",
+ "rig": "lf_wk_saw",
+ "material": "lf_wk_saw: vertex colour; part in UV0.x (art/blender/tiles/life_works.py)"
+}

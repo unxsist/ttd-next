@@ -1,0 +1,24 @@
+{
+ "id": "lf_wk_carrier",
+ "glb": "tiles/lf_wk_carrier.glb",
+ "tris": 504,
+ "bounds_m": {
+  "min": [
+   -1.55,
+   -0.3169,
+   0.0
+  ],
+  "max": [
+   2.05,
+   0.267,
+   1.775
+  ]
+ },
+ "slots": [
+  "lf_human"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "the ground under the feet; front to +X",
+ "rig": "lf_human",
+ "material": "lf_human: vertex colour; part in UV0.x (art/blender/tiles/life_works.py)"
+}

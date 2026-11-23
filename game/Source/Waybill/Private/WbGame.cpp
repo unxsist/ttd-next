@@ -791,7 +791,9 @@ wbg::Result UWbGame::PanelExec(const wbg::Cmd& Cmd)
 		// 2a: the goods it cost rise from the depot as a build's do from the pointer (no money any more)
 		const FString Text = FWbTools::CostText(R);
 		const wbg::DepotView Dv = Depot ? CoreSim->depot_view(Depot) : wbg::DepotView();
-		if (Dv.id) { HudPtr->AddFloat(Text, Wb::ToUE(Dv.x + 0.5, Dv.y + 0.5, Dv.z) + FVector(0.0, 0.0, 750.0)); }
+		bool bBack = false;
+		const TArray<TPair<FName, int64>> Gs = FWbTools::CostGoods(R, bBack);     // game-age (2b finding 8): pictures, not words
+		if (Dv.id) { HudPtr->AddCostFloat(Gs, bBack ? TEXT("+") : TEXT("−"), Wb::ToUE(Dv.x + 0.5, Dv.y + 0.5, Dv.z) + FVector(0.0, 0.0, 750.0)); }
 		else { HudPtr->Toast(Text, 1.4f); }
 	}
 	return R;

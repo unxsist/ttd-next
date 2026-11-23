@@ -236,6 +236,26 @@ void FWbHud::FloatTexts(float Dt)
 		const float Rise = 46.0f * (1.0f - FMath::Pow(1.0f - T, 2.0f));
 		const float A = FMath::Clamp((1.0f - T) / 0.45f, 0.0f, 1.0f) * FMath::Clamp(Fl.Age / 0.06f, 0.0f, 1.0f);
 		const FWbFont Ft = L.Number(12.0f);
+		if (Fl.Goods.Num() > 0)
+		{
+			// game-age (playtest 2b finding 8): each good as its count and its picture, no words
+			const float Ps = 16.0f;
+			TArray<FString> Nums;
+			float Tw = 8.0f;
+			for (const TPair<FName, int64>& G : Fl.Goods) { Nums.Add(Fl.Sign + FWbDraw::Num(G.Value)); Tw += D.TextW(Nums.Last(), Ft) + 3.0f + Ps + 8.0f; }
+			const FWbRect R(P.X - Tw * 0.5f, P.Y - 35.0f - Rise, Tw, 20.0f);
+			D.Fill(R, L.CardSolid.MulA(0.85f * A), 4.0f);
+			float X = R.X + 6.0f;
+			for (int32 g = 0; g < Fl.Goods.Num(); ++g)
+			{
+				const float Nw = D.TextW(Nums[g], Ft);
+				D.TextBox(X, R.Y, R.H, Nums[g], Ft, L.Ink.MulA(A), Nw + 1.0f, 0.0f);
+				X += Nw + 3.0f;
+				D.PictureOr(Fl.Goods[g].Key, TEXT("goods"), FWbRect(X, R.Y + (R.H - Ps) * 0.5f, Ps, Ps), false, A);
+				X += Ps + 8.0f;
+			}
+			continue;
+		}
 		const float Tw = D.TextW(Fl.Text, Ft) + 12.0f;
 		const FWbRect R(P.X - Tw * 0.5f, P.Y - 34.0f - Rise, Tw, 18.0f);
 		D.Fill(R, L.CardSolid.MulA(0.85f * A), 4.0f);

@@ -137,6 +137,7 @@ void FWbScript::Expect(const TArray<FString>& A)
 	else if (W == TEXT("stand_ins_max")) { const int32 N = Game->Assets().StandInNames().Num(); Check(N <= I(2), Line, FString::FromInt(N)); }
 	else if (W == TEXT("world")) { bool bOk = false; FString Found; AWbWorld::ScriptExpect(Game, A, bOk, Found); Check(bOk, Line, Found); }
 	else if (W == TEXT("preview_ok")) { Check(T.bHasPreview && T.bPreviewOk, Line, T.bHasPreview ? (T.bPreviewOk ? TEXT("ok") : FString(UTF8_TO_TCHAR(T.Preview.text.c_str()))) : TEXT("no preview")); }
+	else if (W == TEXT("preview_none")) { Check(!T.bHasPreview, Line, T.bHasPreview ? (T.bPreviewOk ? TEXT("a ghost") : FString(TEXT("a red ghost: ")) + UTF8_TO_TCHAR(T.Preview.text.c_str())) : TEXT("no ghost")); }     // 2b finding 8
 	else if (W == TEXT("preview_refused")) { Check(T.bHasPreview && !T.bPreviewOk, Line, T.bHasPreview ? (T.bPreviewOk ? TEXT("ok") : FString(UTF8_TO_TCHAR(T.Preview.text.c_str()))) : TEXT("no preview")); }
 	else if (W == TEXT("vehicles_min")) { const int32 N = Game->GetTrains() ? Game->GetTrains()->NumVehicles() : 0; Check(N >= I(2), Line, FString::FromInt(N)); }
 	else if (W == TEXT("station_name") && A.Num() > 3)

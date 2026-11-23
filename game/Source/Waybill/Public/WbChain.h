@@ -284,6 +284,11 @@ struct FWbDeed
 	// ---- 2b ----
 	int32 Tier = -1;        // TownSize: the tier the size stands for (EWbTownTier as a number: 1 village .. 3 city)
 	uint32 Town = 0;        // TownSize: the town nearest to it now (the card's "go there")
+	// ---- 2b, the wait (playtest 2b findings 1 and 7) ----
+	bool bCounts = false;   // it counts up by itself while the trains run (made, loaded, delivered, carried, a town's size)
+	float PerMinute = 0.0f; // bCounts: how fast it went over the last few minutes, per minute at normal speed (0: standing
+	                        // or not measured yet)
+	float MinutesLeft = -1.0f;  // bCounts: at that rate, minutes at normal speed until Need (-1: unknown; 0: done)
 };
 
 /** Open: done, its things can be built. Ready: can be selected. Selected: being worked on (one at a time).
@@ -460,6 +465,10 @@ struct FWbGoodsEvent
 	FVector World = FVector::ZeroVector;    // where on the map (a little above the thing)
 	double At = 0.0;        // FPlatformTime::Seconds()
 	uint32 Train = 0, Station = 0, Works = 0, Town = 0;     // whichever it is about (the core's ids)
+	/** Boarded/Alighted on a map without the age's rules (the demo railway, a 2a map): the core carries nobody there, so
+	 *  people get on and off a coach train only as scenery when it stops at a station (a few per coach, Stock 0, no
+	 *  count anywhere). False for everything the core really did. */
+	bool bScenery = false;
 };
 
 /** Something happened in the world worth a flourish or a sound. */
@@ -558,7 +567,7 @@ struct FWbGuide
 	                        // "second_train", "second_camp", "link_towns", "more_stations", "serve_pit", "coal_train",
 	                        // "serve_town", "passenger_train", "supply_town", "serve_mine", "place_ironworks",
 	                        // "feed_ironworks_ore", "feed_ironworks_coal", "buy_coal_engine", "grow_town", "choose_node",
-	                        // "feed_engines" (trains crawl), None when nothing needs doing
+	                        // "feed_engines" (trains crawl), "wait_faster" (bWait), None when nothing needs doing
 	FName Button;           // the bar button to glow (== Pulse())
 	FName Tile;             // the tile inside that button's tray to glow ("works_kind_1", "buy_6"); None
 	TArray<FWbGuideRing> Rings;     // at most two: where it is about (a pit to serve, the two towns to link)
@@ -567,6 +576,11 @@ struct FWbGuide
 	FName Good;             // the good it is about (its picture), None
 	bool bQuiet = false;    // shown long enough: draw nothing until Step changes
 	double Since = 0.0;     // FPlatformTime::Seconds() when Step became this
+	// 2b (playtest findings 1 and 7): Step "wait_faster": the selected deed only counts by itself and nothing was built
+	// for a minute: Rings[0] is what makes it go faster (an unserved camp, pit or mine of that good, a town without a
+	// station, the town on the line that wants timber). One ring, gone at the next build; never again for that deed
+	// once a source was added. Button and Tile are None: the ring is the whole hint.
+	bool bWait = false;
 };
 
 // ------------------------------------------------------------------------------------------------ 2b: saving
@@ -759,6 +773,7 @@ public:
 	int32 HousesBuilt = 0, SitesBegun = 0, SavesWritten = 0, PicturesWritten = 0, GateEvents = 0;
 	/** Goods events since the map began, by kind * 256 + good (the list itself keeps only the last 96). */
 	TMap<int32, int32> GoodsEventCounts;
+	int32 SceneryPeopleEvents = 0;      // stops where scenery people got on and off (FWbGoodsEvent::bScenery)
 	/** Scripts: the game's clock runs this many times faster than Normal while it is above 1 (`warp N`). */
 	int32 ScriptWarp = 1;
 

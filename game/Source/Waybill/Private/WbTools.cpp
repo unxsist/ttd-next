@@ -100,6 +100,19 @@ FString FWbTools::CostText(const wbg::Result& R)
 	return Out;
 }
 
+TArray<TPair<FName, int64>> FWbTools::CostGoods(const wbg::Result& R, bool& bRefund)
+{
+	TArray<TPair<FName, int64>> Out;
+	bRefund = false;
+	for (const wbg::GoodCount& G : R.cost)
+	{
+		if (G.count == 0) { continue; }
+		bRefund |= G.count < 0;
+		Out.Add(TPair<FName, int64>(FName(*(FString(TEXT("good_")) + UTF8_TO_TCHAR(wbg::Core::good_key(G.good).c_str()))), FMath::Abs(int64(G.count))));
+	}
+	return Out;
+}
+
 uint8 FWbTools::NearestPiece(int32 X, int32 Y, double Fx, double Fy, bool bExisting) const
 {
 	const uint8 Mask = bExisting ? Game->Core().tile(X, Y).pieces : 0x3F;
@@ -198,6 +211,10 @@ bool FWbTools::CommandNow(wbg::Cmd& C, TArray<wbg::PieceRef>& ExtraRed) const
 			C.kind = wbg::CmdKind::RemoveTunnel; C.x = Tx; C.y = Ty;
 			return true;
 		}
+		// right after a tunnel is dug the pointer still rests on its mouth: no red "a tunnel is in the way" until it moves
+		// (playtest 2b finding 8, as for the works); any other tile ends the quiet
+		if (InQuiet()) { return false; }
+		QuietTile = FIntPoint(-1, -1);
 		// Only a plain incline can be an entrance: elsewhere the tool says what to point at, without a red ghost.
 		const int32 h[4] = { Core.point(Tx, Ty), Core.point(Tx + 1, Ty), Core.point(Tx, Ty + 1), Core.point(Tx + 1, Ty + 1) };
 		const int32 Lo = FMath::Min(FMath::Min(h[0], h[1]), FMath::Min(h[2], h[3])), Hi = FMath::Max(FMath::Max(h[0], h[1]), FMath::Max(h[2], h[3]));
@@ -262,7 +279,7 @@ bool FWbTools::CommandNow(wbg::Cmd& C, TArray<wbg::PieceRef>& ExtraRed) const
 			return true;
 		}
 		// right after a works is placed the pointer still rests on it: no red "a works is in the way" until it moves
-		if (HoverTile == QuietTile) { return false; }
+		if (InQuiet()) { return false; }
 		QuietTile = FIntPoint(-1, -1);
 		const FIntRect R = WorksTiles();
 		C.kind = wbg::CmdKind::PlaceWorks; C.x = R.Min.X; C.y = R.Min.Y; C.dir = uint8(WorksTurn & 1);
@@ -724,12 +741,24 @@ void FWbTools::Release()
 		LastExec = Game->Exec(C);
 		bLastExecOk = LastExec.ok;
 		++ExecCount;
-		if (LastExec.ok && C.kind == wbg::CmdKind::PlaceWorks) { QuietTile = HoverTile; }     // 2a (playtest finding 7)
+		if (LastExec.ok && (C.kind == wbg::CmdKind::PlaceWorks || C.kind == wbg::CmdKind::BuildTunnel))
+		{
+			// the pointer rests on what was just built: no red "is in the way" until it leaves it (a tall works, seen from
+			// the game's camera, puts its roof under the pointer a tile or two from where it was clicked)
+			QuietTile = HoverTile;
+			const FIntRect Wt = WorksTiles();
+			QuietReach = C.kind == wbg::CmdKind::PlaceWorks ? FMath::Max(Wt.Width(), Wt.Height()) / 2 + 1 : 1;
+		}     // 2a (playtest finding 7); 2b finding 8: a tunnel too
 		// a refusal is remembered for a moment: Ctrl+Z right after it must not undo something else (playtest 2a finding 21)
 		RefusedAt = LastExec.ok ? -1e9 : FPlatformTime::Seconds();
 		if (LastExec.ok && C.kind == wbg::CmdKind::PlaceSuggested) { PinnedSuggest = FIntPoint(-1, -1); SuggestTile = HoverTile; }     // signals-2: placed
 		if (!LastExec.ok) { UE_LOG(LogWb, Display, TEXT("LogWb: tool %s refused: %s"), Name(Tool), UTF8_TO_TCHAR(LastExec.text.c_str())); }
-		else if (!CostText(LastExec).IsEmpty()) { Game->Hud().AddFloat(TEXT("−") + CostText(LastExec), HitUE); }     // 2a: the goods it took
+		else if (!CostText(LastExec).IsEmpty())     // 2a: the goods it took; 2b (finding 8): as their pictures
+		{
+			bool bBack = false;
+			const TArray<TPair<FName, int64>> Gs = CostGoods(LastExec, bBack);
+			Game->Hud().AddCostFloat(Gs, bBack ? TEXT("+") : TEXT("−"), HitUE);
+		}
 		// A placed train or a single tunnel puts nothing more in hand; the tool stays, as TTD's do.
 	}
 	else { LastExec = wbg::Result(); LastExec.text = "Nothing to do there."; bLastExecOk = false; ++ExecCount; }

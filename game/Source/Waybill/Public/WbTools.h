@@ -29,6 +29,8 @@ public:
 	/** 2a: the Works tool's quarter turns (Z) and the footprint it would take round the tile under the pointer. */
 	int32 WorksTurn = 0;
 	mutable FIntPoint QuietTile = FIntPoint(-1, -1);     // just placed a works here: no ghost until the pointer moves
+	mutable int32 QuietReach = 0;   // 2b (finding 8): tiles round QuietTile that stay quiet (a tall works moves the tile under the pointer)
+	bool InQuiet() const { return QuietTile.X >= 0 && FMath::Abs(HoverTile.X - QuietTile.X) <= QuietReach && FMath::Abs(HoverTile.Y - QuietTile.Y) <= QuietReach; }
 	FIntRect WorksTiles() const;
 	/** Add stop: the station or depot under the pointer (0 none) while picking orders. */
 	uint32 PickStation = 0, PickDepot = 0;
@@ -79,6 +81,8 @@ public:
 
 	/** 2a: what a command costs in goods ("60 timber"; "+60 timber" given back; empty when free). There is no money. */
 	static FString CostText(const wbg::Result& R);
+	/** The same as pictures: ("good_timber", 480) per good, the count without its sign (playtest 2b finding 8). */
+	static TArray<TPair<FName, int64>> CostGoods(const wbg::Result& R, bool& bRefund);
 
 public:
 	/** playtest 2a: also used by a plain click on the world (UWbGame::ClickWorld), so it reads the tile under the click, not last frame's. */

@@ -73,6 +73,9 @@ public:
 	/** The wheel over the interface: scrolls the train list when it is open. */
 	void Wheel(float Delta);
 	void AddFloat(const FString& Text, const FVector& World) { Floats.Add({ Text, World, 0.0f }); if (Floats.Num() > 12) { Floats.RemoveAt(0); } }
+	/** game-age (playtest 2b finding 8): what a build cost, as the goods' pictures with their counts ("−480" and the
+	 *  timber picture), not words. Sign: "−" for a payment, "+" for goods given back. */
+	void AddCostFloat(const TArray<TPair<FName, int64>>& Goods, const FString& Sign, const FVector& World) { FFloat F{ FString(), World, 0.0f }; F.Goods = Goods; F.Sign = Sign; Floats.Add(F); if (Floats.Num() > 12) { Floats.RemoveAt(0); } }
 
 	/** 1c: the cards' data (no longer drawn, see FWbCard); AWbSignals fills them every frame (newest first). */
 	TArray<FWbCard> Cards;
@@ -184,7 +187,7 @@ private:
 	uint32 SignHover = 0;
 	float DockScroll = 0.0f;
 	int32 ListScroll = 0;          // the train list: the first row shown
-	struct FFloat { FString Text; FVector World; float Age = 0.0f; };
+	struct FFloat { FString Text; FVector World; float Age = 0.0f; TArray<TPair<FName, int64>> Goods; FString Sign; };
 	TArray<FFloat> Floats;
 	void FloatTexts(float Dt);
 	FString ToastText;

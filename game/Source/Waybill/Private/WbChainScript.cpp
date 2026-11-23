@@ -70,6 +70,14 @@ bool FWbChain::ScriptTile(const FString& Tok, FVector2D& Out) const
 		Out = FVector2D(TownsV[N].Centre.X + 0.5, TownsV[N].Centre.Y + 0.5);
 		return true;
 	}
+	if (Tok.StartsWith(TEXT("ring:")))     // the guide's n-th ring (the middle of what it rings)
+	{
+		const int32 N = FCString::Atoi(*Tok.Mid(5));
+		if (!GuideV.Rings.IsValidIndex(N)) { return false; }
+		const FIntRect& R = GuideV.Rings[N].Tiles;
+		Out = FVector2D((R.Min.X + R.Max.X) * 0.5, (R.Min.Y + R.Max.Y) * 0.5);
+		return true;
+	}
 	if (Tok.StartsWith(TEXT("townof:")))     // the town a station serves
 	{
 		const FWbSite* St = Site(EWbSiteKind::Station, uint32(FCString::Atoi(*Tok.Mid(7))));
@@ -434,6 +442,23 @@ bool FWbChain::ScriptExpect(const TArray<FString>& A, bool& bOk, FString& Found)
 	if (W == TEXT("pulse")) { bOk = PulseV == FName(*S(2)); Found = PulseV.ToString(); return true; }
 	// ---- 2b: the first age ----
 	if (W == TEXT("guide")) { bOk = GuideV.Step == FName(*S(2)); Found = FString::Printf(TEXT("%s (button %s, %d rings)"), *GuideV.Step.ToString(), *GuideV.Button.ToString(), GuideV.Rings.Num()); return true; }
+	if (W == TEXT("scenery_people_min")) { bOk = SceneryPeopleEvents >= I(2); Found = FString::FromInt(SceneryPeopleEvents); return true; }     // expect scenery_people_min N
+	if (W == TEXT("rings_tiles_max"))     // expect rings_tiles_max N: no guide ring wider than N tiles (playtest 2b finding 12)
+	{
+		int32 M = 0;
+		for (const FWbGuideRing& R : GuideV.Rings) { M = FMath::Max(M, FMath::Max(R.Tiles.Width(), R.Tiles.Height())); }
+		bOk = M <= I(2); Found = FString::Printf(TEXT("%d tiles (%d rings)"), M, GuideV.Rings.Num());
+		return true;
+	}
+	if (W == TEXT("eta"))     // expect eta DEED OP MINUTES: the selected node's deed, minutes left at the present rate (-1 unknown)
+	{
+		const FWbNode* N = SelectedNode();
+		const FWbDeed* D = N && N->Deeds.IsValidIndex(I(2)) ? &N->Deeds[I(2)] : nullptr;
+		const int64 V = D ? int64(FMath::RoundToInt(D->MinutesLeft)) : -2;
+		bOk = D && Compare(V, S(3), I(4));
+		Found = D ? FString::Printf(TEXT("%.1f min (%.1f a minute, %d of %d, %s)"), D->MinutesLeft, D->PerMinute, D->Have, D->Need, D->bCounts ? TEXT("counts by itself") : TEXT("does not count by itself")) : TEXT("no such deed");
+		return true;
+	}
 	if (W == TEXT("rings_min")) { bOk = GuideV.Rings.Num() >= I(2); Found = FString::FromInt(GuideV.Rings.Num()); return true; }
 	if (W == TEXT("age")) { const bool b = Game->Core().age_rules(); bOk = S(2) == TEXT("done") ? bAgeDone : S(2) == TEXT("on") ? b : S(2) == TEXT("off") ? !b : !bAgeDone; Found = !b ? TEXT("step 2a's rules") : bAgeDone ? TEXT("done") : TEXT("open"); return true; }
 	if (W == TEXT("sources"))     // expect sources pit|mine OP N [asleep|awake|served]

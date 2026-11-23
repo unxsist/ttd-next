@@ -178,6 +178,44 @@ struct AgeTotals {
 };
 AgeTotals age_totals(const Sim& sim);
 
+// ---- the next step (round 2; docs/rules/17-research.md, "No dead ends") ----
+
+// What to do next for a node: for each deed that does not hold yet, the nearest (so the cheapest: track is free)
+// thing that moves it on. The guide draws its pointer from `tile` and the ids. "Nearest" is counted from the middle
+// of the company's stations (the middle of the map while it has none).
+enum class StepKind : uint8_t {
+  None = 0,         // the deed holds, or the node is open
+  PlaceWorks = 1,   // place a works of `works_kind` (the Works tool): no sawmill yet, no ironworks yet
+  ServeSource = 2,  // connect source `works` (a camp, pit or mine no station reaches yet): a station by it and a line
+  RunTrain = 3,     // a station reaches source `works` but no train has taken its goods: a train with the right wagons
+  Deliver = 4,      // works `works` lacks `good`: bring it by train (an ironworks short of ore or of coal)
+  LinkTown = 5,     // build a station that serves `town` (and track to `town2` when another is served already)
+  RunPassengers = 6,  // two towns have stations: a train with coaches between `town` and `town2`
+  GrowTown = 7,     // `town` is the largest town served: `have` of `need` houses; it grows by passengers, timber, coal
+  BuyTrain = 8,     // own more trains: `have` of `need`
+  BuildStation = 9, // build more stations: `have` of `need`
+  OpenNode = 10,    // research `other_node` first (it wakes the pits, or it is one of the nodes the gate asks for)
+  Wait = 11,        // it counts up by itself while the trains run: `have` of `need` of `good`; `works` (if not 0) is
+                    // the nearest source that would speed it up
+};
+const char* step_key(StepKind k);  // "step_place_works", "step_serve_source", ... ("" for None)
+struct NextStep {
+  StepKind kind = StepKind::None;
+  uint32_t node = 0;        // the node it is for
+  int32_t deed = -1;        // the index of the deed in NodeView::deeds
+  uint32_t works = 0;       // ServeSource, RunTrain, Deliver, Wait
+  WorksKind works_kind = WorksKind::Sawmill;  // PlaceWorks; the kind of `works`
+  Good good = Good::Timber; // Deliver, Wait
+  uint32_t town = 0, town2 = 0;
+  uint32_t other_node = 0;  // OpenNode
+  TileXY tile;              // where to point: the source's tile, the town's centre, the works' tile ({-1, -1}: nowhere)
+  int64_t have = 0, need = 0;
+};
+// One step per deed of the node that does not hold yet, in deed order (empty: the node is open or all its deeds hold).
+std::vector<NextStep> next_steps(const Sim& sim, uint32_t node);
+// The first of them (kind None when there is none): what the goal card's pointer shows for the selected node.
+NextStep next_step(const Sim& sim, uint32_t node);
+
 // ---- saving (docs/rules/20-the-first-age.md, "Saving") ----
 
 // Sim::save() gives the bytes and Sim::load() reads them (every save of an older build loads; a save from a newer

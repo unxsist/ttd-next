@@ -373,9 +373,30 @@ int64_t deed_now(const State& s, const DeedDef& d, const NodeData* nd, size_t i)
   return 0;
 }
 int64_t deed_target(const State& s, const DeedDef& d) {
-  // never asks for more towns than the map has
-  if (d.kind == DeedKind::TownsLinked || d.kind == DeedKind::TownsServed)
-    return std::min<int64_t>(d.target, int64_t(s.towns.size()));
+  // No dead ends (docs/rules/17-research.md): a deed never asks for more than the map can give.
+  // towns: no more than the map has; passengers need two towns (they only get off in another town)
+  if (d.kind == DeedKind::TownsLinked) return std::min<int64_t>(d.target, int64_t(s.towns.size()));
+  if (d.kind == DeedKind::TownsServed || d.kind == DeedKind::Carried || d.kind == DeedKind::TownHouses) {
+    if (s.towns.size() < 2) return 0;
+    if (d.kind == DeedKind::TownsServed) return std::min<int64_t>(d.target, int64_t(s.towns.size()));
+    return d.target;
+  }
+  // sources: no more than the map has of that kind; a good with no source on the map is not asked for
+  auto count = [&](WorksKind k) {
+    int64_t n = 0;
+    for (const WorksData& w : s.works) n += WorksKind(w.kind) == k ? 1 : 0;
+    return n;
+  };
+  if (d.kind == DeedKind::SourcesServed) {
+    const int64_t n = count(d.works);
+    return n ? std::min<int64_t>(d.target, n) : d.target;
+  }
+  // (only on a map with camps: a map the map maker made. Should its pass have found no place for a pit or a mine,
+  // the deeds that need coal or iron are not asked.)
+  if (d.kind == DeedKind::Made && s.opts.mines && count(WorksKind::Camp)) {
+    if (d.good == Good::Coal && !count(WorksKind::CoalPit)) return 0;
+    if (d.good == Good::Iron && (!count(WorksKind::CoalPit) || !count(WorksKind::OreMine))) return 0;
+  }
   if (d.kind == DeedKind::TownHouses && s.towns.empty()) return 0;  // a map without towns
   if (d.kind == DeedKind::NodesOpen) {  // all the age's other nodes
     int64_t n = 0;

@@ -218,5 +218,5 @@ and the ironworks, fuel, towns that grow, ten research nodes and costs in iron: 
   `NoCoal` (a train crawling). Passengers waiting on a platform are nothing to a goods train (`NothingFits` looks only
   at goods), and a station that reaches houses reaches something.
 - The stock strip: timber, coal, iron (`stock_strip`).
-- Round 2: on an age map a tender engine costs 600 timber (300 without the age), the ironworks 400 timber, a goods
+- Round 2: on an age map a tender engine costs 400 timber (600 until the morning of 2026-11-23; 300 without the age), the ironworks 400 timber, a goods
   engine 300 iron (`20-the-first-age.md`, "What things cost in the age").

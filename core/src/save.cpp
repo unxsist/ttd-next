@@ -411,7 +411,7 @@ bool load_state(State& s, const uint8_t* data, size_t size) {
       tw.id = r.u32();
       tw.name = get_str(r);
       tw.centre = get_tile(r);
-      tw.size = TownSize(std::min<uint32_t>(r.u8(), 2));
+      tw.size = TownSize(std::min<uint32_t>(r.u8(), 3));
       tw.houses = r.u32();
       tw.lo = get_tile(r);
       tw.hi = get_tile(r);

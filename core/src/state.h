@@ -54,6 +54,7 @@ constexpr uint8_t kRiverBit = 0x80;
 constexpr uint8_t kRiverMouth = 0x40;
 constexpr uint8_t kRoadLane = 0x10;
 constexpr uint8_t kRoadSides = 0x0f;
+constexpr uint8_t kHouseSite = 0x10;  // 2b: house_info bit: a building site (the house is being built)
 constexpr uint8_t kFieldCrop = 0x07;
 constexpr uint8_t kFieldRowsY = 0x08;
 constexpr uint8_t kFieldGate = 0x40;
@@ -130,6 +131,10 @@ struct Train {
       if (v) return false;
     return !load_timer && !load_state;
   }
+  // ---- 2b fuel (age.cpp, docs/rules/18-fuel.md); saved in the AGE1 block ----
+  int64_t fuel_acc = 0;           // distance run since the last coal was taken, times its burn rate (see fuel_tick)
+  uint8_t crawl = 0;              // out of coal: it runs at kCrawlPercent of its top speed
+  int64_t burnt = 0;              // coal it has burnt since it was bought
 };
 constexpr uint8_t kLoadUnloading = 1, kLoadLoading = 2, kLoadWaitFull = 4, kLoadWaitTurn = 8;
 // it stays while any of these is set (waiting its turn: only while goods it could take wait here)
@@ -192,12 +197,45 @@ struct WorksData {
   int32_t timer = 0;         // ticks towards the next unit
   int64_t made = 0;
   uint64_t last_made = 0;    // tick + 1 of the last unit made (0: never)
+  uint8_t served = 0;        // 2b: a source: a train has taken its goods (saved in the AGE1 block)
   uint8_t w() const;
   uint8_t h() const;
   friend bool operator==(const WorksData& a, const WorksData& b) {
     return a.id == b.id && a.kind == b.kind && a.tile == b.tile && a.rotated == b.rotated && a.level == b.level &&
-           a.in == b.in && a.out == b.out && a.timer == b.timer && a.made == b.made && a.last_made == b.last_made;
+           a.in == b.in && a.out == b.out && a.timer == b.timer && a.made == b.made && a.last_made == b.last_made &&
+           a.served == b.served;
   }
+};
+// ---- 2b the first age (age.cpp, towngrow.cpp; docs/rules/19-passengers-and-towns.md) ----
+// A town's growth, one per town in State::grow (the same order as State::towns); saved in the AGE1 block.
+struct TownGrow {
+  int32_t growth = 0;             // points gathered towards the next house
+  int64_t pass_in = 0;            // passengers set down here
+  int64_t pass_out = 0;           // passengers from here set down elsewhere
+  int64_t got[2] = {0, 0};        // timber, coal delivered
+  uint32_t built = 0;             // houses built since the game began
+  uint64_t grew_tick = 0;         // tick + 1 the last house was finished
+  // the building site (site_ticks > 0): a house being built on `site`, or a piece of street just laid there
+  TileXY site;
+  uint8_t site_kind = 0;          // SiteKind
+  int32_t site_ticks = 0;
+  uint64_t site_start = 0;
+  uint8_t blocked = 0;            // it had the points and found no plot and no street to extend (it tries again)
+  uint32_t tries = 0;             // growth steps taken (feeds its own random choices)
+  friend bool operator==(const TownGrow& a, const TownGrow& b) {
+    return a.growth == b.growth && a.pass_in == b.pass_in && a.pass_out == b.pass_out && a.got[0] == b.got[0] &&
+           a.got[1] == b.got[1] && a.built == b.built && a.grew_tick == b.grew_tick && a.site == b.site &&
+           a.site_kind == b.site_kind && a.site_ticks == b.site_ticks && a.site_start == b.site_start &&
+           a.blocked == b.blocked && a.tries == b.tries;
+  }
+};
+// "Recent" counts for the views (the last kRecentTicks in buckets of a game minute). Not game state, not saved.
+struct Recent {
+  static constexpr int kBuckets = 5;
+  int32_t b[kBuckets] = {0, 0, 0, 0, 0};
+  uint64_t minute = 0;  // the game minute of b[0]
+  void add(uint64_t tick, int32_t n);
+  int32_t sum(uint64_t tick) const;
 };
 struct NodeData {
   uint8_t state = 0;              // NodeState
@@ -279,6 +317,9 @@ struct State {
                                                      // entry: the goods seen there (bit per good, FirstArrival)
   std::vector<NodeData> nodes;       // by node id - 1 (empty: the initial research state)
   uint32_t selected = 0;             // the selected node
+  // 2b the first age: saved in an AGE1 block after the chain's, only on a map with MapOptions::mines
+  std::vector<TownGrow> grow;        // one per town (empty: none has anything yet)
+  int64_t coal_burnt = 0;            // by all engines since the game began
 
   // ---- not saved ----
   std::vector<UndoEntry> undo, redo;
@@ -305,6 +346,14 @@ struct State {
   uint64_t deed_sig = 0;             // the live deeds' values at the last check (research_rev bumps on a change)
   std::vector<ChainEvent> events;    // the last 64 (not saved)
   uint64_t event_seq = 0;
+  // 2b: a revision for the town views, the views' recent counts, and a cache of each station's town and houses
+  uint64_t towns_rev = 1;
+  std::vector<Recent> town_points, town_people;        // per town
+  std::vector<Recent> town_got[2];                     // per town: timber, coal
+  Recent coal_burnt_recent, coal_loaded_recent;
+  uint8_t coal_out = 0;              // the CoalOut event was sent and CoalBack not yet
+  mutable uint64_t people_rev = ~0ull;                 // State::revision the cache below was built for
+  mutable std::map<uint32_t, std::pair<uint32_t, int32_t>> people;  // station -> (its town, houses in reach)
 
   // ---- helpers ----
   int pw() const { return w + 1; }
@@ -552,6 +601,31 @@ void init_research(State& s);                 // a new game's research (the firs
 void exec_select_node(State& s, uint32_t node);
 void exec_set_sandbox(State& s, bool on);
 void vehicle_loads_resize(Train& tr);         // keep load the size of vehicles (or empty)
+// The node that opens `u`, while it is still shut (0: open, in sandbox, or no node of this map's research opens it).
+uint32_t unlock_locked_by(const State& s, Unlock u);
+void push_chain_event(State& s, ChainEvent ev);
+int32_t waiting_at(const State& s, uint32_t station, Good g);
+void waiting_add(State& s, uint32_t station, Good g, int32_t n);
+void credit_stock(State& s, Good g, int64_t n);   // the stock and the total made since the game began
+
+// ---- 2b the first age (age.cpp, towngrow.cpp, mapchain.cpp) ----
+void make_mines(State& s);                    // the map maker's pass (MapOptions::mines): coal pits and ore mines
+void age_tick(State& s);                      // passengers gather, towns grow, fuel events (after chain_tick's works)
+void fuel_run(State& s, Train& tr, int64_t moved);  // trains.cpp: a train ran `moved` track units this tick
+int32_t crawl_limit(const State& s, const Train& tr, int32_t top);  // its top speed, or the crawl
+// A station's town (the one with most houses in its reach) and the houses in its reach.
+std::pair<uint32_t, int32_t> station_town(const State& s, uint32_t station);
+// Goods a station's town takes off trains (passengers from another town; timber and coal once towns want them):
+// handles a wagon's unloading step for town goods. Returns what was taken.
+int32_t town_takes(State& s, uint32_t station, Good g, uint32_t from_station, int32_t n, bool test_only);
+int64_t towns_served(const State& s);
+int64_t largest_town_houses(const State& s);
+int64_t sources_served(const State& s, WorksKind k);
+bool source_asleep(const State& s, const WorksData& w, uint32_t* node = nullptr);
+void town_points(State& s, uint32_t town, int32_t points);   // growth points for a town
+void grow_towns(State& s);                    // towngrow.cpp: building sites, houses, streets
+void save_age(const State& s, std::vector<uint8_t>& out);
+bool load_age(State& s, const uint8_t* p, size_t n, size_t& at);
 
 template <class F> void seg_pieces(const State& s, const Seg& g, F f) {
   if (g.worm == 1) {

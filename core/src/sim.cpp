@@ -35,9 +35,11 @@ void Sim::new_game(uint64_t seed, int w, int h, const MapOptions& options) {
   if (options.towns) make_towns(fresh);
   if (options.towns && options.fields) make_fields(fresh);  // the very last pass (docs/rules/12-fields.md)
   // 2a: woodcutters' camps after everything else, and a game instead of a sandbox (chain.cpp, mapchain.cpp)
+  if (!options.camps) fresh.opts.mines = false;  // the first age comes with the first chain (age.h)
   if (options.camps) {
     fresh.rebuild_caches();
     make_camps(fresh);
+    if (fresh.opts.mines) make_mines(fresh);  // 2b: coal pits and ore mines, the very last pass
     fresh.sandbox = false;
     init_research(fresh);
   }
@@ -50,7 +52,7 @@ void Sim::new_game(uint64_t seed, int w, int h, const MapOptions& options) {
 void Sim::step() {
   step_trains(*s_);
   signals_tick_end(*s_);  // 1c: crashes, wrecks, the caches the views read (crash.cpp)
-  chain_tick(*s_);        // 2a: sources and works, research (chain.cpp)
+  chain_tick(*s_);        // 2a: sources and works, research (chain.cpp); 2b: the age's rules (age.cpp)
   ++s_->tick;
 }
 
@@ -221,6 +223,12 @@ TileInfo Sim::tile(TileXY t) const {
     r.house.zone = uint8_t((d.house_info >> 2) & 3);
     r.house.town = d.town;
     r.house.variant = d.variant;
+    if (d.house_info & kHouseSite) {  // 2b: a building site of its town
+      r.house.site = true;
+      for (size_t k = 0; k < s.towns.size() && k < s.grow.size(); ++k)
+        if (s.towns[k].id == d.town && s.grow[k].site_ticks > 0 && s.grow[k].site == t)
+          r.house.site_progress = uint8_t(std::clamp(100 - s.grow[k].site_ticks * 100 / kSiteTicks, 0, 100));
+    }
   }
   r.foundation = (d.structure == Structure::None || d.structure == Structure::Station || d.structure == Structure::Depot) &&
                  d.pieces && tile_needs_foundation(s, t, d.pieces);

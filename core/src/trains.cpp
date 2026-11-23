@@ -587,6 +587,7 @@ TrainInfo train_info(const State& s, const Train& tr) {
     }
   }
   i.status = train_status_of(s, tr);
+  i.crawling = tr.crawl != 0;
   return i;
 }
 

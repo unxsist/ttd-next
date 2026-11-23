@@ -67,6 +67,7 @@ def icon_mask(name, out):
 
 FILL = 250   # a square picture's longer side after the crop: it fills its square (256), 3 px of air each side
 FRAMES = 8   # a frame loop: <name>~0 .. <name>~7 (tools/pictures/loops.txt)
+FRAME_PX = 192   # a frame's master: smaller than a still's 256 (a loop plays on a button, at most about 170 px), the same framing
 
 
 def loops():
@@ -96,14 +97,15 @@ def fill_square(path, w, tmp, box=None):
     x0, y0, x1, y1 = box or bounds(path)
     box = f"{x1 - x0}x{y1 - y0}+{x0}+{y0}"
     out = os.path.join(tmp, "f.png")
-    subprocess.run(["magick", path, "-crop", box, "+repage", "-resize", f"{FILL}x{FILL}", "-background", "none",
+    fill = FILL * w // 256
+    subprocess.run(["magick", path, "-crop", box, "+repage", "-resize", f"{fill}x{fill}", "-background", "none",
                     "-gravity", "center", "-extent", f"{w}x{w}", out], check=True)
     return out
 
 
-def load_png(path, shape, box=None):
+def load_png(path, shape, box=None, size=None):
     import tempfile
-    w, h = SIZES[shape]
+    w, h = size or SIZES[shape]
     name = os.path.splitext(os.path.basename(path))[0]
     tmp = tempfile.mkdtemp()
     if shape == "sq":
@@ -164,7 +166,7 @@ def main():
         z = zlib.compress(px, 9)
         entries.append(struct.pack("<H", len(nb)) + nb + struct.pack("<HHfI", w, h, metres, len(z)) + z)
     for name, path, box in frames:
-        w, h, px = load_png(path, "sq", box)
+        w, h, px = load_png(path, "sq", box, (FRAME_PX, FRAME_PX))
         nb = name.encode("ascii")
         z = zlib.compress(px, 9)
         entries.append(struct.pack("<H", len(nb)) + nb + struct.pack("<HHfI", w, h, 0.0, len(z)) + z)

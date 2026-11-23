@@ -1,0 +1,64 @@
+# Dutch for the few words of step 2b's cards and screens (ui-age): hover names only. Same format as nl.txt.
+
+en: Made here
+nl: Hier gemaakt
+
+en: No coal comes in
+nl: Er komen geen kolen binnen
+
+en: No ore comes in
+nl: Er komt geen erts binnen
+
+en: Nothing comes in
+nl: Er komt niets binnen
+
+en: Out of coal: it crawls
+nl: Kolen op: hij kruipt
+
+en: Burns, a minute
+nl: Verbruikt, per minuut
+
+en: Hamlet
+nl: Gehucht
+
+en: Village
+nl: Dorp
+
+en: Town
+nl: Stad
+
+en: City
+nl: Grote stad
+
+en: Houses
+nl: Huizen
+
+en: People
+nl: Inwoners
+
+en: Growth
+nl: Groei
+
+en: The next house
+nl: Het volgende huis
+
+en: Nobody brings it
+nl: Niemand brengt het
+
+en: Passengers: waiting, arriving and leaving a minute
+nl: Reizigers: wachtend, aankomend en vertrekkend per minuut
+
+en: Load
+nl: Laden
+
+en: New save
+nl: Nieuwe opslag
+
+en: Save here
+nl: Hier opslaan
+
+en: Saved by the game
+nl: Door het spel opgeslagen
+
+en: Time played
+nl: Speeltijd

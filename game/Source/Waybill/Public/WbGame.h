@@ -32,7 +32,7 @@ class FSlateWindowElementList;
 struct FGeometry;
 
 /** What the dock on the right shows (docs/steps/1b section 7). */
-enum class EWbPanel : uint8 { None, Train, Depot, Station, TrainList, Works /* 2a ui-panels: a camp or a works, by its works id */ };
+enum class EWbPanel : uint8 { None, Train, Depot, Station, TrainList, Works /* 2a ui-panels: a camp or a works, by its works id */, Town /* 2b ui-age: a town, by its id */ };
 
 /** The game's screens over the world. */
 enum class EWbScreen : uint8 { None, Menu, Settings };

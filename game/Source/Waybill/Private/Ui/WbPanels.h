@@ -5,8 +5,92 @@
 #pragma once
 
 #include "Ui/WbHud.h"
+#include "WbChain.h"
 
 class UWbGame;
+class FWbChain;
+struct FWbSite;
+
+// ---- n3 ui-age (step 2b): what the age's cards read, gathered in one place (Ui/WbAgeViews.cpp) from WbChain.h, so a
+// view game-age adds is wired once. A field whose view is not in yet keeps its default and its part of a card is
+// simply not drawn. ----
+struct FWbAgeSite
+{
+	bool bDormant = false;      // a pit or mine whose node has not opened: a padlock
+	FName LockNode, LockPicture;
+	FString LockName;
+	int32 MissingGood = -1;     // a works standing for want of this input (the ironworks: ore or coal)
+};
+struct FWbAgeTrain
+{
+	bool bBurns = false;        // its engine burns a good from the stock
+	int32 Fuel = -1;
+	FName FuelPicture;
+	float PerMinute = 0.0f;     // at its present load
+	bool bCrawl = false;        // the stock has none: it crawls
+};
+struct FWbAgeWant
+{
+	int32 Good = -1;            // -1: passengers
+	FName Picture;
+	bool bLocked = false;       // the town does not ask for it yet (its node's picture and name)
+	FName LockPicture;
+	FString LockName;
+	bool bServed = false;       // it arrived lately
+	int32 Lately = 0;           // how much, a minute
+};
+struct FWbAgeTown
+{
+	uint32 Id = 0;
+	FString Name;
+	FVector Anchor = FVector::ZeroVector;
+	FIntRect Tiles;
+	int32 Houses = 0, People = 0;
+	int32 Size = 0;             // 0 hamlet, 1 village, 2 town, 3 city
+	int32 SizeFrom = 0, SizeTo = 0;     // the houses this size began at and the next size comes at (SizeTo 0: the largest)
+	float Growth = 0.0f;        // toward its next house, 0..1
+	bool bGrowing = false;      // served now: the bar moves
+	TArray<FWbAgeWant> Wants;
+	int32 PaxWaiting = 0, PaxIn = 0, PaxOut = 0;
+	TArray<uint32> Stations;
+	bool bWantsUnmet = false;   // asks for something nobody brings (the mark over the map)
+};
+struct FWbAgeTree
+{
+	int32 Age = 0;              // the age being played, 0..5
+	int32 Gate = -1;            // the node that closes the age (FWbNode::Index), -1 none
+	int32 GateCol = -1;
+	FName AgePicture[6];
+};
+struct FWbAgeSave
+{
+	int32 Slot = 0;             // game-age's slot index
+	bool bAuto = false;
+	int32 Age = 0;              // 0..5
+	double PlayedSeconds = 0.0;
+	FDateTime When;
+	FString Picture;            // a small picture of the map at that time (a file beside the save), empty: none
+	FString Name;               // the map's name or seed
+	bool bLatest = false;
+};
+namespace WbAge
+{
+	FWbAgeSite Site(const FWbChain& Ch, const FWbSite& S);
+	FWbAgeTrain Train(UWbGame* Game, uint32 Train);
+	/** Whether a vehicle kind burns a good (the buy tray); the good's picture. */
+	bool Burns(UWbGame* Game, uint8 VehicleKind, FName& OutFuelPicture);
+	TArray<FWbAgeTown> Towns(UWbGame* Game);
+	bool Town(UWbGame* Game, uint32 Id, FWbAgeTown& Out);
+	FWbAgeTree Tree(const FWbChain& Ch);
+	TArray<FWbAgeSave> Saves(UWbGame* Game);
+	/** The game is writing a save by itself now, or did within the last seconds (the quiet mark): 0 none, else the
+	 *  seconds since it began. */
+	bool Autosaving(UWbGame* Game, double& OutSince);
+	/** Saving, loading and deleting: game-age's actions. Slot -1: a new slot. */
+	void SaveInto(UWbGame* Game, int32 Slot);
+	void SaveLoad(UWbGame* Game, int32 Slot);
+	void SaveDelete(UWbGame* Game, int32 Slot);
+}
 
 struct FWbPanels
 {
@@ -77,8 +161,34 @@ struct FWbPanels
 	bool UnderPane(const FWbRect& R) const;
 	/** A standing train's mark (nothing fits, waits its turn) centred at Cx, Cy; false when it has none. */
 	bool TrainStall(uint32 Train, float Cx, float Cy, float Size, FName TipId);
-	/** The card of a camp or a works (Ui/WbDock.cpp). */
+	/** The card of a source or a works (Ui/WbDock.cpp). */
 	void WorksCard(const FWbRect& R, float& Y);
+
+	// ---- n3 ui-age (step 2b): the age's cards and screens ----
+	/** A card's picture: a wide window on the thing itself (ui-alive's live window; the still picture until it lands).
+	 *  Kind: 0 camp or source, 1 works, 2 station, 3 train, 4 town, 5 depot. Returns its height. */
+	float Portrait(const FWbRect& R, FName Picture, int32 Kind, uint32 Id);
+	/** The live window itself; false when there is none for this thing (the caller draws the still picture). */
+	bool LiveWindow(const FWbRect& R, int32 Kind, uint32 Id);
+	/** A pile as a bar: the good's picture, how full, count over cap. bShort: the input a works stands for. */
+	void Pile(float X, float Y, float Wd, const FWbGoodCount& G, bool bShort = false);
+	/** One thing a place needs: there (a teal tick) or missing (a ghost with a plus; ClickId: what a click does). */
+	bool Link(const FWbRect& R, FName Picture, bool bThere, FName TipId, const FString& TipLine, FName ClickId = NAME_None);
+	/** A town's card (Ui/WbDock.cpp). */
+	void TownCard(const FWbRect& R, float& Y);
+	/** The one short line for a works that stands for want of an input (whole lines, so each is in the language table). */
+	static FString NoInputLine(FName GoodId)
+	{
+		const FString G = GoodId.ToString();
+		if (G == TEXT("logs")) { return TEXT("No logs come in"); }
+		if (G == TEXT("coal")) { return TEXT("No coal comes in"); }
+		if (G.Contains(TEXT("ore"))) { return TEXT("No ore comes in"); }
+		return TEXT("Nothing comes in");
+	}
+	/** The fuel mark of a crawling train (out of coal), centred; false when it does not crawl. */
+	bool FuelMark(uint32 Train, float Cx, float Cy, float Size, FName TipId);
+	/** The screen of saves and the quiet autosave mark (Ui/WbSaveUi.cpp): ui-alive calls it once a frame. */
+	void SaveScreen();
 
 	// ---- the research tree (Ui/WbResearchUi.cpp) and the chips over the world (Ui/WbWorldChips.cpp) ----
 	void Research();

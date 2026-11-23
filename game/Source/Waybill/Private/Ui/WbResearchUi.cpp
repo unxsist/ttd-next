@@ -1,11 +1,12 @@
-// Step 2a (the notes of step 2a-first-chain section 3, "The tree"): the research tree, a screen over the game opened from
-// the bar and from the goal card (research_open; research_close or Esc closes it). Each node is a tile in the mock-up's
-// style: its picture large (full colour when it can be worked on), what it opens as a row of small pictures, each deed
-// as its picture, a bar and numbers. The node being worked on has a teal edge, a teal band and a stopwatch badge; an
-// opened node a teal tick; a "later" node is pale with a padlock but keeps its picture. Lines between nodes are a path
-// (teal from an opened node). Across the top the road of the six ages: the current one marked with its engine, the five
-// later ones small locked steps. No sentence anywhere. The card fits its content; the wheel scrolls it sideways once
-// the ages run wider than the screen.
+// The research tree (step 2a's screen, grown for the first age in step 2b: the notes of step 2b-first-age section 6): a
+// screen over the game opened from the bar and the goal card (research_open; research_close or Esc closes it). The age
+// is one picture: its nodes as tiles in columns from left to right (picture large, what it opens as small pictures,
+// each deed as picture, bar and numbers), plain paths between them, and at the right end the gate: the node that
+// closes the age, drawn as a door to the next one. Across the top the road of the six ages: the age being played with
+// its engine, a tick on the road for every node of the age (teal once open, so the road fills as the age is done), the
+// five later ages as locked stops. The node being worked on has a teal edge, a teal band and a stopwatch badge; an
+// opened node a teal tick; a "later" node is pale with a padlock but keeps its picture. No sentence anywhere. The tiles
+// fit the screen (they grow shorter when the age has more rows); the wheel scrolls sideways once the ages run wider.
 #include "Ui/WbPanels.h"
 #include "Ui/WbUiLang.h"
 #include "WbChain.h"
@@ -13,7 +14,8 @@
 
 namespace
 {
-	const float NodeW = 236.0f, NodeH = 288.0f, ColGap = 76.0f, RowGap = 16.0f, Pad = 28.0f, HeadH = 74.0f;
+	const float NodeW = 236.0f, NodeHMax = 288.0f, ColGap = 76.0f, RowGap = 16.0f, Pad = 28.0f, HeadH = 96.0f;
+	const float GateW = 264.0f;
 	const TCHAR* Roman[] = { TEXT("I"), TEXT("II"), TEXT("III"), TEXT("IV"), TEXT("V"), TEXT("VI") };
 }
 
@@ -27,48 +29,88 @@ void FWbPanels::Research()
 {
 	const FWbChain& Ch = Game->Chain();
 	const TArray<FWbNode>& Nodes = Ch.Nodes();
+	const FWbAgeTree Tree = WbAge::Tree(Ch);
 	// the world stays in view, quieter: a scrim over it, the bar left free below (its research button closes)
 	const float BarTop = H.H - (D.L.BarBottom + D.L.BarBtn + 2.0f * D.L.BarPad + 18.0f);
 	const FWbRect Screen(0.0f, 0.0f, H.W, BarTop);
 	D.Fill(Screen, D.L.Scrim);
 	H.Panes.Add(Screen);
-	// the tree's extent from the nodes' cells; the card fits it
+	// the tree's extent from the nodes' cells; the tiles as tall as the screen allows, the card fits them
 	int32 Cols = 1, Rows = 1;
 	for (const FWbNode& N : Nodes) { Cols = FMath::Max(Cols, N.Cell.X + 1); Rows = FMath::Max(Rows, N.Cell.Y + 1); }
-	const float TreeW = Cols * NodeW + (Cols - 1) * ColGap, TreeH = Rows * NodeH + (Rows - 1) * RowGap;
-	const float CardW = FMath::Min(H.W - 2 * 60.0f, FMath::Max(TreeW, 620.0f) + 2 * Pad);
+	const float AvailH = BarTop - 2 * 16.0f - HeadH - Pad;
+	const float NodeH = FMath::Clamp(FMath::FloorToFloat((AvailH - (Rows - 1) * RowGap) / Rows), 200.0f, NodeHMax);
+	const float PicH = FMath::Clamp(NodeH - 176.0f, 52.0f, 112.0f);
+	const bool bTight = PicH < 100.0f;
+	auto ColW = [&](int32 C) { return C == Tree.GateCol ? GateW : NodeW; };
+	TArray<float> ColX;
+	float TreeW = 0.0f;
+	for (int32 C = 0; C < Cols; ++C) { ColX.Add(TreeW); TreeW += ColW(C) + (C + 1 < Cols ? ColGap : 0.0f); }
+	const float TreeH = Rows * NodeH + (Rows - 1) * RowGap;
+	const float CardW = FMath::Min(H.W - 2 * 60.0f, FMath::Max(TreeW, 900.0f) + 2 * Pad);
 	const float CardH = FMath::Min(BarTop - 2 * 16.0f, HeadH + TreeH + Pad);
 	const FWbRect Cr((H.W - CardW) * 0.5f, FMath::Max(16.0f, (BarTop - CardH) * 0.5f), CardW, CardH);
 	D.Card(Cr, -1.0f, true);
 	// a solid, slightly deeper ground than a panel's card (the world does not show through a whole screen of it), so
 	// the node tiles stand off it
 	D.Fill(Cr.Inset(1.0f), D.L.CardSolid, D.L.Radius - 1.0f);
-	D.FillR(FWbRect(Cr.X + 1.0f, Cr.Y + HeadH - 8.0f, Cr.W - 2.0f, Cr.H - HeadH + 7.0f), D.L.WellPress.MulA(0.55f), FVector4f(0.0f, 0.0f, D.L.Radius - 1.0f, D.L.Radius - 1.0f));
+	D.FillR(FWbRect(Cr.X + 1.0f, Cr.Y + HeadH - 10.0f, Cr.W - 2.0f, Cr.H - HeadH + 9.0f), D.L.WellPress.MulA(0.55f), FVector4f(0.0f, 0.0f, D.L.Radius - 1.0f, D.L.Radius - 1.0f));
 
 	// ---- the road of the ages ----
 	{
-		const float Ry = Cr.Y + 18.0f;
-		// the current age: its engine and its numeral on a teal-edged plate
-		const FWbRect Now(Cr.X + Pad, Ry, 150.0f, 44.0f);
-		D.Fill(Now, D.L.AccentWash, 22.0f);
-		D.Stroke(Now, D.L.Accent, 22.0f, 2.0f, false);
-		Pic(TEXT("side_veh_tank_engine"), FWbRect(Now.X + 14.0f, Now.Y + 5.0f, 72.0f, 34.0f));
-		D.TextBox(Now.X + 92.0f, Now.Y, Now.H, Roman[0], D.L.Number(22.0f), D.L.Accent);
-		Tip(TEXT("age_0"), Now, FString::Printf(TEXT("Age %s"), Roman[0]), FString());
-		// the road on to the five later ages, small locked steps, the last one the farthest
-		const float Rx0 = Now.R() + 10.0f, Rx1 = Cr.R() - Pad - 66.0f;
-		const float Step = (Rx1 - Rx0) / 5.0f, Cy = Now.Y + Now.H * 0.5f;
-		D.Fill(FWbRect(Rx0, Cy - 1.5f, Rx1 - Rx0 + 18.0f, 3.0f), D.L.Divider, 1.5f);
-		for (int32 A = 1; A < 6; ++A)
+		const int32 Age = FMath::Clamp(Tree.Age, 0, 5);
+		const float Cy = Cr.Y + 44.0f;
+		const float X0 = Cr.X + Pad + 86.0f, X5 = Cr.R() - Pad - 86.0f, Step = (X5 - X0) / 5.0f;
+		auto StopX = [&](int32 A) { return X0 + Step * A; };
+		// the road: a quiet line through all six; the part behind the player teal; the stretch of this age filled by its
+		// open nodes, with a tick for each node
+		D.Fill(FWbRect(X0, Cy - 2.0f, X5 - X0, 4.0f), D.L.Divider, 2.0f);
+		if (Age > 0) { D.Fill(FWbRect(X0, Cy - 2.0f, StopX(Age) - X0, 4.0f), D.L.Accent, 2.0f); }
+		int32 InAge = 0, OpenInAge = 0;
+		for (const FWbNode& N : Nodes) { if (N.State != EWbNodeState::Later || N.Index == Tree.Gate) { ++InAge; OpenInAge += N.State == EWbNodeState::Open ? 1 : 0; } }
+		if (Age < 5 && InAge > 0)
 		{
-			const float Cx = Rx0 + Step * A;
-			const float Rr = 17.0f;
-			const FWbRect Sr(Cx - Rr, Cy - Rr, 2 * Rr, 2 * Rr);
-			D.Fill(Sr, D.L.CardSolid, Rr);
-			D.Stroke(Sr, D.L.Edge, Rr, 1.5f, false);
-			D.TextBox(Sr.X, Sr.Y, Sr.H, Roman[A], D.L.Number(13.5f), D.L.Ink3, Sr.W, 0.5f);
-			D.Padlock(Sr.R() - 3.0f, Sr.Y + 3.0f, 13.0f);
-			Tip(FName(*FString::Printf(TEXT("age_%d"), A)), Sr, FString::Printf(TEXT("Age %s"), Roman[A]), FString());
+			const float A0 = StopX(Age) + 84.0f, A1 = StopX(Age + 1) - 30.0f;
+			D.Fill(FWbRect(A0, Cy - 3.0f, (A1 - A0) * float(OpenInAge) / float(InAge), 6.0f), D.L.Accent, 3.0f);
+			for (int32 i = 0; i < InAge; ++i)
+			{
+				const float Tx = A0 + (A1 - A0) * (i + 1) / float(InAge);
+				const bool bOn = i < OpenInAge;
+				D.Fill(FWbRect(Tx - 5.0f, Cy - 5.0f, 10.0f, 10.0f), bOn ? D.L.Accent : D.L.CardSolid, 5.0f);
+				if (!bOn) { D.Stroke(FWbRect(Tx - 5.0f, Cy - 5.0f, 10.0f, 10.0f), D.L.Ink3, 5.0f, 1.5f, false); }
+			}
+			const FString Nums = FString::Printf(TEXT("%d / %d"), OpenInAge, InAge);
+			D.TextBox(A0, Cy + 9.0f, 18.0f, Nums, D.L.Number(12.5f), D.L.Ink2, A1 - A0, 0.5f);
+		}
+		for (int32 A = 0; A < 6; ++A)
+		{
+			const float Cx = StopX(A);
+			const FName Tid(*FString::Printf(TEXT("age_%d"), A));
+			if (A == Age)
+			{
+				// the age being played: its engine and its numeral on a teal-edged plate
+				const FWbRect Now(Cx - 80.0f, Cy - 28.0f, 160.0f, 56.0f);
+				for (const FWbShadowLayer& L : D.L.ShadowTight) { D.Shadow(Now, L, 28.0f); }
+				D.Fill(Now, D.L.CardSolid, 28.0f);
+				D.Fill(Now, D.L.AccentWash, 28.0f);
+				D.Stroke(Now, D.L.Accent, 28.0f, 2.0f, false);
+				Pic(Tree.AgePicture[A].IsNone() ? FName(TEXT("side_veh_tank_engine")) : Tree.AgePicture[A], FWbRect(Now.X + 16.0f, Now.Y + 8.0f, 80.0f, 40.0f));
+				D.TextBox(Now.X + 100.0f, Now.Y, Now.H, Roman[A], D.L.Number(24.0f), D.L.Accent, 44.0f, 0.5f);
+				Tip(Tid, Now, FString::Printf(TEXT("Age %s"), Roman[A]), FString());
+			}
+			else
+			{
+				// an age behind: a teal stop with a tick; an age ahead: a locked stop, the next one a little larger
+				const bool bDone = A < Age;
+				const float Rr = A == Age + 1 ? 24.0f : 19.0f;
+				const FWbRect Sr(Cx - Rr, Cy - Rr, 2 * Rr, 2 * Rr);
+				for (const FWbShadowLayer& L : D.L.ShadowTight) { D.Shadow(Sr, L, Rr); }
+				D.Fill(Sr, bDone ? D.L.Accent : D.L.CardSolid, Rr);
+				D.Stroke(Sr, bDone ? D.L.Accent : D.L.Edge, Rr, 1.5f, false);
+				D.TextBox(Sr.X, Sr.Y, Sr.H, Roman[A], D.L.Number(A == Age + 1 ? 16.0f : 13.5f), bDone ? FWbCol(1, 1, 1, 1) : A == Age + 1 ? D.L.Ink2 : D.L.Ink3, Sr.W, 0.5f);
+				if (!bDone) { D.Padlock(Sr.R() - 3.0f, Sr.Y + 3.0f, 13.0f); }
+				Tip(Tid, Sr, FString::Printf(TEXT("Age %s"), Roman[A]), FString());
+			}
 		}
 		Round(FName(TEXT("research_close")), Cr.R() - 26.0f, Cr.Y + 26.0f, 14.0f, TEXT("close"), false, true, TEXT("Close"), TEXT("Esc"));
 	}
@@ -77,7 +119,7 @@ void FWbPanels::Research()
 	const float Room = Cr.W - 2 * Pad;
 	const double NowS = FPlatformTime::Seconds();
 	const bool bFocus = NowS - GWbResearchFocusAt < 4.0;
-	auto Base = [&](const FWbNode& N) { return FVector2f(N.Cell.X * (NodeW + ColGap), N.Cell.Y * (NodeH + RowGap)); };
+	auto Base = [&](const FWbNode& N) { return FVector2f(ColX.IsValidIndex(N.Cell.X) ? ColX[N.Cell.X] : 0.0f, N.Cell.Y * (NodeH + RowGap)); };
 	if (bFocus)
 	{
 		// a locked thing was clicked: its node into view
@@ -85,35 +127,51 @@ void FWbPanels::Research()
 	}
 	GWbResearchScroll = FMath::Clamp(GWbResearchScroll, 0.0f, FMath::Max(0.0f, TreeW - Room));
 	const float Ox = Cr.X + Pad + FMath::Max(0.0f, (Room - TreeW) * 0.5f) - GWbResearchScroll, Oy = Cr.Y + HeadH;
-	auto NodeRect = [&](const FWbNode& N) { const FVector2f B = Base(N); return FWbRect(Ox + B.X, Oy + B.Y, NodeW, NodeH); };
+	auto NodeRect = [&](const FWbNode& N)
+	{
+		const FVector2f B = Base(N);
+		// the gate is a door as tall as the whole tree
+		if (N.Index == Tree.Gate) { return FWbRect(Ox + B.X, Oy, GateW, TreeH); }
+		FWbRect R(Ox + B.X, Oy + B.Y, NodeW, NodeH);
+		// a later node holds only its picture, name and what it opens: its tile is that tall, in the middle of its row
+		if (N.State == EWbNodeState::Later)
+		{
+			const float Lh = FMath::Min(NodeH, 12.0f + PicH + 32.0f + (N.Opens.Num() > 0 ? 50.0f : 0.0f) + 6.0f);
+			R = FWbRect(R.X, R.Y + (R.H - Lh) * 0.5f, R.W, Lh);
+		}
+		return R;
+	};
 	D.PushClip(Cr.Inset(2.0f));
-	// the paths first, under the tiles: from the right edge of a node to the left edge of the one after it
+	// the paths first, under the tiles: from the right edge of a node to the left edge of the one after it, turning in
+	// the gap before the later node (each source row turns at its own place in the gap, so two paths never share a line)
 	for (const FWbNode& N : Nodes)
 	{
 		const FWbRect B = NodeRect(N);
+		const int32 Na = N.After.Num();
+		int32 Slot = 0;
 		for (int32 Ai : N.After)
 		{
 			if (!Nodes.IsValidIndex(Ai)) { continue; }
-			const FWbRect A = NodeRect(Nodes[Ai]);
-			const FVector2f P0(A.R(), A.Y + A.H * 0.5f), P3(B.X, B.Y + B.H * 0.5f);
-			const float Mx = (P0.X + P3.X) * 0.5f;
-			const bool bLit = Nodes[Ai].State == EWbNodeState::Open;
+			const FWbNode& From = Nodes[Ai];
+			const FWbRect A = NodeRect(From);
+			// into a tile: spread over its left edge; into the gate: level with where each path comes from
+			const float InY = N.Index == Tree.Gate ? FMath::Clamp(A.Y + A.H * 0.5f, B.Y + 40.0f, B.B() - 40.0f) : B.Y + B.H * 0.5f + (Slot - (Na - 1) * 0.5f) * 14.0f;
+			const FVector2f P0(A.R(), A.Y + A.H * 0.5f), P3(B.X, InY);
+			const float Mx = B.X - ColGap * (0.3f + 0.4f * ((From.Cell.Y % 3) / 2.0f));
+			const bool bLit = From.State == EWbNodeState::Open;
 			const FWbCol C = bLit ? D.L.Accent : D.L.Ink3.MulA(0.75f);
-			D.Lines({ P0, FVector2f(Mx, P0.Y), FVector2f(Mx, P3.Y), P3 }, C, 3.0f);
+			if (FMath::Abs(P0.Y - P3.Y) < 1.0f) { D.Lines({ P0, P3 }, C, 3.0f); }
+			else { D.Lines({ P0, FVector2f(Mx, P0.Y), FVector2f(Mx, P3.Y), P3 }, C, 3.0f); }
 			D.Fill(FWbRect(P0.X - 4.0f, P0.Y - 4.0f, 8.0f, 8.0f), C, 4.0f);
 			// an arrowhead where the path enters the next node
 			D.Lines({ FVector2f(P3.X - 8.0f, P3.Y - 6.0f), FVector2f(P3.X - 1.0f, P3.Y), FVector2f(P3.X - 8.0f, P3.Y + 6.0f) }, C, 3.0f);
+			++Slot;
 		}
 	}
 	for (const FWbNode& N : Nodes)
 	{
-		FWbRect R = NodeRect(N);
-		// a later node holds only its picture, name and what it opens: its tile is that tall, in the middle of its row
-		if (N.State == EWbNodeState::Later)
-		{
-			const float Lh = 12.0f + 112.0f + 32.0f + (N.Opens.Num() > 0 ? 50.0f : 0.0f) + 6.0f;
-			R = FWbRect(R.X, R.Y + (R.H - Lh) * 0.5f, R.W, Lh);
-		}
+		const FWbRect R = NodeRect(N);
+		const bool bGate = N.Index == Tree.Gate;
 		const bool bOpen = N.State == EWbNodeState::Open, bSel = N.State == EWbNodeState::Selected, bLater = N.State == EWbNodeState::Later;
 		const FName Id(*FString::Printf(TEXT("research_select_%d"), N.Index));
 		// a Ready or Selected node takes the click; an open or later one does not
@@ -125,35 +183,67 @@ void FWbPanels::Research()
 		float Glow = bOpen && Since < 4.0 ? float(1.0 - Since / 4.0) : 0.0f;
 		const bool bFocused = bFocus && N.Id == GWbResearchFocus;
 		if (bFocused) { Glow = 1.0f; }
-		if (Glow > 0.0f) { for (const FWbShadowLayer& L : D.L.PulseGlow) { FWbShadowLayer G = L; G.C = G.C.MulA(Glow); D.Shadow(R.Inset(-4.0f), G, D.L.Radius + 4.0f); } }
-		// the tile
-		for (const FWbShadowLayer& L : (bSel || bHover) ? D.L.ShadowLift : D.L.Shadow) { D.Shadow(R, L, D.L.Radius); }
-		D.Fill(R, bLater ? D.L.Card : bHover ? D.L.WellHover : D.L.CardSolid, D.L.Radius);
-		if (bOpen) { D.Fill(R, D.L.AccentWash.MulA(0.6f), D.L.Radius); }
-		if (bSel)
+		// the tile; the gate a door: an arched top
+		const float Arch = bGate ? R.W * 0.5f : D.L.Radius;
+		const FVector4f Radii(Arch, Arch, D.L.Radius, D.L.Radius);
+		const float Rad = bGate ? D.L.Radius : D.L.Radius;
+		if (Glow > 0.0f && !bGate) { for (const FWbShadowLayer& L : D.L.PulseGlow) { FWbShadowLayer G = L; G.C = G.C.MulA(Glow); D.Shadow(R.Inset(-4.0f), G, Rad + 4.0f); } }
+		if (!bGate) { for (const FWbShadowLayer& L : (bSel || bHover) ? D.L.ShadowLift : D.L.Shadow) { D.Shadow(R, L, Rad); } }
+		else { for (const FWbShadowLayer& L : D.L.ShadowLift) { D.Shadow(FWbRect(R.X, R.Y + Arch * 0.5f, R.W, R.H - Arch * 0.5f), L, Rad); } }
+		const FWbCol Face = bLater && !bGate ? D.L.Card : bHover ? D.L.WellHover : D.L.CardSolid;
+		if (bGate)
 		{
-			D.FillR(FWbRect(R.X, R.Y, R.W, 7.0f), D.L.Accent, FVector4f(D.L.Radius, D.L.Radius, 0.0f, 0.0f));
-			D.Stroke(R, D.L.Accent, D.L.Radius, 3.0f, false);
+			// the door: a frame in the ink of the edge, the leaf inside it; teal once the age can be closed
+			const FWbCol Frame = bOpen || bSel ? D.L.Accent : FWbCol::Mix(D.L.CardSolid, D.L.Ink3, 0.55f);
+			D.FillR(R, Frame, Radii);
+			const FWbRect In = R.Inset(6.0f, 6.0f, 6.0f, 0.0f);
+			D.FillR(In, Face, FVector4f(Arch - 6.0f, Arch - 6.0f, 0.0f, 0.0f));
+			if (bOpen) { D.FillR(In, D.L.AccentWash.MulA(0.6f), FVector4f(Arch - 6.0f, Arch - 6.0f, 0.0f, 0.0f)); }
+			// the threshold
+			D.FillR(FWbRect(R.X - 10.0f, R.B() - 8.0f, R.W + 20.0f, 8.0f), Frame, FVector4f(3.0f, 3.0f, D.L.Radius, D.L.Radius));
 		}
-		else { D.Stroke(R, bOpen ? D.L.Accent.MulA(0.6f) : D.L.Edge, D.L.Radius, 1.0f); }
+		else
+		{
+			D.Fill(R, Face, Rad);
+			if (bOpen) { D.Fill(R, D.L.AccentWash.MulA(0.6f), Rad); }
+			if (bSel)
+			{
+				D.FillR(FWbRect(R.X, R.Y, R.W, 7.0f), D.L.Accent, FVector4f(Rad, Rad, 0.0f, 0.0f));
+				D.Stroke(R, D.L.Accent, Rad, 3.0f, false);
+			}
+			else { D.Stroke(R, bOpen ? D.L.Accent.MulA(0.6f) : D.L.Edge, Rad, 1.0f); }
+		}
+		float Y = R.Y + 12.0f;
+		FWbRect Pr(R.X + 12.0f, Y, R.W - 24.0f, PicH);
+		if (bGate)
+		{
+			// the next age over the door: its numeral in the arch, then the door's picture large
+			const int32 Next = FMath::Clamp(Tree.Age + 1, 0, 5);
+			const FWbRect Nr(R.X + R.W * 0.5f - 30.0f, R.Y + 34.0f, 60.0f, 60.0f);
+			D.Fill(Nr, bOpen ? D.L.Accent : D.L.CardSolid, 30.0f);
+			D.Stroke(Nr, bOpen || bSel ? D.L.Accent : D.L.Edge, 30.0f, 2.0f, false);
+			D.TextBox(Nr.X, Nr.Y, Nr.H, Roman[Next], D.L.Number(26.0f), bOpen ? FWbCol(1, 1, 1, 1) : bSel ? D.L.Accent : D.L.Ink2, Nr.W, 0.5f);
+			if (!bOpen) { D.Padlock(Nr.R() - 4.0f, Nr.Y + 6.0f, 18.0f); }
+			const float Gh = FMath::Min(170.0f, R.H - 110.0f - 250.0f);
+			Pr = FWbRect(R.X + 18.0f, Nr.B() + 10.0f, R.W - 36.0f, FMath::Max(90.0f, Gh));
+		}
 		// the picture, large; pale with a padlock while later
-		const FWbRect Pr(R.X + 12.0f, R.Y + 12.0f, R.W - 24.0f, 112.0f);
-		Pic(N.Picture, Pr, 1.0f, false, bLater);
-		if (bLater) { D.Padlock(Pr.X + Pr.W * 0.5f, Pr.Y + Pr.H * 0.5f, 30.0f); }
+		Pic(N.Picture, Pr, 1.0f, false, bLater && !bGate);
+		if (bLater && !bGate) { D.Padlock(Pr.X + Pr.W * 0.5f, Pr.Y + Pr.H * 0.5f, 30.0f); }
 		// the state badge: working on it (a stopwatch) or done (a tick), teal, in the top corner
-		if (bSel || bOpen)
+		if ((bSel || bOpen) && !bGate)
 		{
 			const FWbRect Bd(R.R() - 40.0f, R.Y + 14.0f, 28.0f, 28.0f);
 			D.Fill(Bd, D.L.Accent, 14.0f);
 			BoldIcon(bOpen ? FName(TEXT("check")) : FName(TEXT("time")), Bd.X + 5.0f, Bd.Y + 5.0f, 18.0f, FWbCol(1, 1, 1, 1));
 		}
 		// its name
-		D.TextBox(R.X, Pr.B() + 4.0f, 22.0f, N.Name, F(700, 15.0f), bLater ? D.L.Ink3 : D.L.Ink, R.W, 0.5f);
-		float Y = Pr.B() + 32.0f;
+		D.TextBox(R.X, Pr.B() + 4.0f, 22.0f, N.Name, F(700, 15.0f), bLater && !bGate ? D.L.Ink3 : D.L.Ink, R.W, 0.5f);
+		Y = Pr.B() + 32.0f;
 		// what it opens, small pictures in wells
 		if (N.Opens.Num() > 0)
 		{
-			const float Ps = 40.0f, G = 6.0f;
+			const float Ps = bTight ? 34.0f : 40.0f, G = 6.0f;
 			const int32 Np = FMath::Min(N.Opens.Num(), 5);
 			float Px = R.X + (R.W - (Np * Ps + (Np - 1) * G)) * 0.5f;
 			for (int32 i = 0; i < Np; ++i)
@@ -161,31 +251,58 @@ void FWbPanels::Research()
 				const FWbRect Or(Px, Y, Ps, Ps);
 				D.Fill(Or, D.L.Well, D.L.RadiusWell);
 				D.Stroke(Or, D.L.Edge, D.L.RadiusWell);
-				Pic(N.Opens[i], Or.Inset(3.0f), 1.0f, false, bLater);
+				Pic(N.Opens[i], Or.Inset(3.0f), 1.0f, false, bLater && !bGate);
 				Px += Ps + G;
 			}
 			Y += Ps + 10.0f;
 		}
-		// the deeds: picture, bar, numbers
-		if (!bLater && N.Deeds.Num() > 0)
+		if (bGate)
 		{
-			D.Fill(FWbRect(R.X + 14.0f, Y - 4.0f, R.W - 28.0f, 1.0f), D.L.Divider);
-			Y += 4.0f;
-			for (int32 Di = 0; Di < N.Deeds.Num() && Di < 3; ++Di)
+			// every node of the age as a small dot in the door: teal once open (the gate asks for all of them)
+			TArray<const FWbNode*> Others;
+			for (const FWbNode& O : Nodes) { if (O.Index != Tree.Gate && (O.State != EWbNodeState::Later)) { Others.Add(&O); } }
+			if (Others.Num() > 0)
 			{
+				const float Ds = 22.0f, G = 6.0f;
+				const int32 PerRow = FMath::Max(1, FMath::Min(Others.Num(), int32((R.W - 36.0f + G) / (Ds + G))));
+				const int32 NRows = (Others.Num() + PerRow - 1) / PerRow;
+				for (int32 i = 0; i < Others.Num(); ++i)
+				{
+					const int32 Rw = i / PerRow, InRow = FMath::Min(PerRow, Others.Num() - Rw * PerRow);
+					const float Dx = R.X + (R.W - (InRow * Ds + (InRow - 1) * G)) * 0.5f + (i % PerRow) * (Ds + G), Dy = Y + Rw * (Ds + G);
+					const bool bOn = Others[i]->State == EWbNodeState::Open;
+					const FWbRect Dr(Dx, Dy, Ds, Ds);
+					D.Fill(Dr, bOn ? D.L.Accent : D.L.Well, Ds * 0.5f);
+					D.Stroke(Dr, bOn ? D.L.Accent : D.L.Edge, Ds * 0.5f, 1.0f);
+					if (bOn) { BoldIcon(TEXT("check"), Dr.X + 5.0f, Dr.Y + 5.0f, 12.0f, FWbCol(1, 1, 1, 1)); }
+					else { Pic(Others[i]->Picture, Dr.Inset(2.0f), 0.8f, false, true); }
+					Tip(FName(*FString::Printf(TEXT("gate_node_%d"), Others[i]->Index)), Dr, Others[i]->Name, FString());
+				}
+				Y += NRows * (Ds + G) + 6.0f;
+			}
+		}
+		// the deeds: picture, bar, numbers
+		if ((!bLater || bGate) && N.Deeds.Num() > 0)
+		{
+			const float In = bGate ? 20.0f : 14.0f;
+			D.Fill(FWbRect(R.X + In, Y - 4.0f, R.W - 2 * In, 1.0f), D.L.Divider);
+			Y += 4.0f;
+			const float Dh = bTight ? 22.0f : 26.0f;
+			for (int32 Di = 0; Di < N.Deeds.Num() && Di < 4; ++Di)
+			{
+				if (Y + Dh > R.B() - 6.0f) { break; }
 				const FWbDeed& Dd = N.Deeds[Di];
-				const float Dh = 26.0f;
-				Pic(Dd.Picture, FWbRect(R.X + 14.0f, Y, Dh, Dh));
+				Pic(Dd.Picture, FWbRect(R.X + In, Y, Dh, Dh));
 				const bool bDone = bOpen || Dd.bDone;
 				const FString Nums = bDone ? FWbDraw::Num(Dd.Need) : FString::Printf(TEXT("%s / %s"), *FWbDraw::Num(Dd.Have), *FWbDraw::Num(Dd.Need));
 				const FWbFont Nf = D.L.Number(13.5f);
 				const float Nw = D.TextW(Nums, Nf) + (bDone ? 20.0f : 0.0f);
-				const float Bx = R.X + 14.0f + Dh + 8.0f, Bw = R.W - 28.0f - Dh - 8.0f - Nw - 8.0f;
+				const float Bx = R.X + In + Dh + 8.0f, Bw = R.W - 2 * In - Dh - 8.0f - Nw - 8.0f;
 				D.Progress(FWbRect(Bx, Y + (Dh - D.L.ProgressH) * 0.5f, Bw, D.L.ProgressH), bOpen ? 1.0f : Dd.Need > 0 ? float(Dd.Have) / float(Dd.Need) : 0.0f, bSel || bOpen || bDone ? 1.0f : 0.6f);
-				D.TextBox(R.R() - 14.0f - Nw, Y, Dh, Nums, Nf, bDone ? D.L.Accent : D.L.Ink);
-				if (bDone) { BoldIcon(TEXT("check"), R.R() - 30.0f, Y + 5.0f, 16.0f, D.L.Accent); }
+				D.TextBox(R.R() - In - Nw, Y, Dh, Nums, Nf, bDone ? D.L.Accent : D.L.Ink);
+				if (bDone) { BoldIcon(TEXT("check"), R.R() - In - 16.0f, Y + (Dh - 16.0f) * 0.5f, 16.0f, D.L.Accent); }
 				Tip(FName(*FString::Printf(TEXT("deed_%d_%d"), N.Index, Di)), FWbRect(R.X + 8.0f, Y, R.W - 16.0f, Dh), Dd.Text, FString());
-				Y += Dh + 6.0f;
+				Y += Dh + (bTight ? 4.0f : 6.0f);
 			}
 		}
 		Tip(FName(*FString::Printf(TEXT("node_%d"), N.Index)), Pr, N.Name, FString());
@@ -193,7 +310,7 @@ void FWbPanels::Research()
 		if (bFocused)
 		{
 			const float A = 0.55f + 0.45f * FMath::Sin(float(NowS) * 7.0f);
-			D.Stroke(R.Inset(-6.0f), D.L.Accent.MulA(A), D.L.Radius + 6.0f, 4.0f, false);
+			D.Stroke(R.Inset(-6.0f), D.L.Accent.MulA(A), Rad + 6.0f, 4.0f, false);
 		}
 	}
 	D.PopClip();

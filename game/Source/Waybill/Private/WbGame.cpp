@@ -1,4 +1,5 @@
 #include "WbGame.h"
+#include "Ui/WbSaveUi.h"
 #include "WbAssets.h"
 #include "WbAudio.h"
 #include "WbBuildFx.h"
@@ -686,6 +687,7 @@ bool UWbGame::OnKey(const FKey& Key, bool bDown, bool bCtrl, bool bShift, bool b
 	}
 	Held.Add(Key);
 	if (bRepeat) { return true; }
+	if (FWbSaveUi::Key(this, Key, bCtrl)) { Held.Remove(Key); return true; }     // 2b ui-age: Ctrl+S; Esc and Enter while the screen of saves is up
 	if (Key == EKeys::Escape)
 	{
 		if (Screen == EWbScreen::Settings) { SetScreen(ScreenBack); }
@@ -862,6 +864,7 @@ void UWbGame::Action(FName Id)
 	if (UWbAudio::OnAction(this, Id)) { return; }
 	const FString S = Id.ToString();
 	if (ChainPtr && ChainPtr->Action(S)) { return; }     // 2a: works, research, full load, news, sandbox
+	if (FWbSaveUi::Action(this, S)) { return; }     // 2b ui-age: the screen of saves (Ui/WbSaveUi.h)
 	FWbTools& T = *ToolsPtr;
 	auto Pick = [&](EWbTool Tool) { T.SetTool(T.GetTool() == Tool && !T.IsRemove() ? EWbTool::None : Tool); };
 	if (S.StartsWith(TEXT("card_")) || S.StartsWith(TEXT("sig_"))) { if (Signals && Signals->Action(S)) { return; } }     // 1c: signal tool, cards' actions
@@ -884,6 +887,7 @@ void UWbGame::Action(FName Id)
 	else if (S.StartsWith(TEXT("open_train_"))) { OpenPanel(EWbPanel::Train, uint32(FCString::Atoi(*S.RightChop(11)))); }
 	else if (S.StartsWith(TEXT("open_station_"))) { OpenPanel(EWbPanel::Station, uint32(FCString::Atoi(*S.RightChop(13)))); }
 	else if (S.StartsWith(TEXT("open_works_"))) { OpenPanel(EWbPanel::Works, uint32(FCString::Atoi(*S.RightChop(11)))); }     // 2a ui-panels
+	else if (S.StartsWith(TEXT("open_town_"))) { OpenPanel(EWbPanel::Town, uint32(FCString::Atoi(*S.RightChop(10)))); }     // 2b ui-age: a town's card
 	else if (S.StartsWith(TEXT("open_depot_"))) { OpenPanel(EWbPanel::Depot, uint32(FCString::Atoi(*S.RightChop(11)))); }
 	else if (S.StartsWith(TEXT("depot_sel_"))) { DepotSel = uint32(FCString::Atoi(*S.RightChop(10))); }
 	else if (S == TEXT("depot_new")) { bBuyList = !bBuyList; }

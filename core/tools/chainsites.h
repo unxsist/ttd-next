@@ -107,6 +107,7 @@ struct LinkSite {
   uint32_t town_a = 0, town_b = 0;
   std::vector<std::string> lines;
   wb::TileXY station_a, station_b, depot;
+  std::vector<wb::Command> commands;  // 2b (route_site): the same line as commands, in order
 };
 
 // Two towns joined by an L of track: station A (WE, 4 tiles) within reach of town A's centre, track along x to a
@@ -416,6 +417,15 @@ inline LinkSite route_site(const wb::Sim& sim, const Anchor& A, const Anchor& B,
               if (!t.exec(wb::BuildStation{{bx, b0}, {bx, b1}, wb::Axis::Y}).ok || !fresh(t, {bx, b0}) || !fits(t, {bx, b0}, B))
                 continue;
               if (!fits(t, {a0, ay}, A)) continue;
+              {  // neither new station may take a served source's goods away from the station it sends them to
+                bool steals = false;
+                for (const wb::WorksView& w0 : wb::works(sim)) {
+                  if (!w0.sends_to) continue;
+                  wb::WorksView w1;
+                  if (wb::works_view(t, w0.id, w1) && w1.sends_to != w0.sends_to) steals = true;
+                }
+                if (steals) continue;
+              }
               // a works anchor's station must not reach the other end's works too (goods would not move)
               if (A.kind == 'w' && B.kind == 'w' && (fits(t, {bx, b0}, A) || fits(t, {a0, ay}, B))) continue;
               bool dep = false;
@@ -442,6 +452,13 @@ inline LinkSite route_site(const wb::Sim& sim, const Anchor& A, const Anchor& B,
               r.station_a = {a0, ay};
               r.station_b = {bx, b0};
               r.depot = dp;
+              r.commands.push_back(wb::BuildStation{{a0, ay}, {a1, ay}, wb::Axis::X});
+              r.commands.push_back(wb::BuildTrack{{tx0, ay}, wb::Piece::WE, {bx - sx, ay}});
+              r.commands.push_back(wb::BuildTrack{{bx, ay}, cp, {bx, ay}});
+              if (ty1 != ay) r.commands.push_back(wb::BuildTrack{{bx, ay + sy}, wb::Piece::SN, {bx, ty1}});
+              r.commands.push_back(wb::BuildStation{{bx, b0}, {bx, b1}, wb::Axis::Y});
+              r.commands.push_back(wb::BuildDepot{dp, dp.y > ay ? wb::Edge::S : wb::Edge::N});
+              if (fit >= 0) r.commands.push_back(wb::BuildWorks{wat, wb::WorksKind(fit), wturned});
               std::snprintf(buf, sizeof buf, "station %d %d %d %d WE", a0, ay, a1, ay);
               r.lines.push_back(buf);
               std::snprintf(buf, sizeof buf, "track %d %d WE %d %d", tx0, ay, bx - sx, ay);

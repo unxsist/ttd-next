@@ -26,6 +26,7 @@ struct FWbAgeState
 	TMap<uint32, bool> WorkingWas;
 	TMap<uint32, bool> DormantWas;
 	TMap<uint64, double> LoadingSince;      // train * 256 + good
+	TMap<uint32, uint32> LastStation;       // train -> the station it last stood at
 	TMap<uint32, double> GrewAt, TierAt, WokeAt;
 	TMap<uint32, FIntPoint> GrewTile;
 	TMap<uint64, int64> Delivered;          // town * 256 + good -> delivered in all
@@ -102,7 +103,6 @@ void FWbChain::ResetAge()
 	GuideV = FWbGuide();
 	HoursV = 0.0;     // a loaded game sets its own after the load (WbSave.cpp)
 	HousesBuilt = 0; SitesBegun = 0; GateEvents = 0;
-	GoodsEventCounts.Reset();
 	AgeV = 0; bAgeDone = false; bAgeEvent = false;
 	// the events keep their sequence over a new map (a reader remembers the last it showed); the lists start empty
 	GoodsEventsV.Reset();
@@ -260,8 +260,13 @@ void FWbChain::FillAge(float Dt)
 		const wbg::TrainLoad L = C.train_cargo(I.id);
 		TMap<int32, int32> Tot;
 		for (const wbg::VehicleLoad& V : L.vehicles) { if (V.carries) { Tot.FindOrAdd(V.good) += V.amount; } }
-		const uint32 StationId = I.standing ? I.status_station : 0;
+		// the station it stands at; a load that changed while it has already pulled out (the clock on Fast) is still
+		// that station's: the one it stood at last
+		uint32 StationId = I.standing ? I.status_station : 0;
+		if (StationId) { St.LastStation.Add(I.id, StationId); }
+		const uint32 EventStation = StationId ? StationId : St.LastStation.FindRef(I.id);
 		const FWbSite* StSite = StationId ? Site(EWbSiteKind::Station, StationId) : nullptr;
+		const FWbSite* EvSite = EventStation ? Site(EWbSiteKind::Station, EventStation) : nullptr;
 		for (const auto& KV : Tot)
 		{
 			const uint64 Key = uint64(I.id) * 256ull + uint64(KV.Key);
@@ -271,12 +276,12 @@ void FWbChain::FillAge(float Dt)
 			if (Was) { *Was = KV.Value; } else { St.Aboard.Add(Key, KV.Value); }
 			const FWbGood* Gd = Good(KV.Key);
 			const bool bPeople = Gd && Gd->bPeople;
-			if (D != 0 && St.bPrimed && StSite)
+			if (D != 0 && St.bPrimed && EvSite)
 			{
 				const bool bCounts = Gd && Gd->bRaw && Gd->bStock;     // a raw stock good (coal) counts in the stock when loaded
-				const FIntPoint Tile((StSite->Tiles.Min.X + StSite->Tiles.Max.X) / 2, (StSite->Tiles.Min.Y + StSite->Tiles.Max.Y) / 2);
-				if (D > 0) { PostGoods(bPeople ? EWbGoodsEventKind::Boarded : EWbGoodsEventKind::Loaded, KV.Key, D, bCounts ? D : 0, Tile, StSite->Anchor, I.id, StationId, 0, StSite->Town); if (bCounts) { Explained.FindOrAdd(KV.Key) += D; } }
-				else { PostGoods(bPeople ? EWbGoodsEventKind::Alighted : EWbGoodsEventKind::Unloaded, KV.Key, -D, 0, Tile, StSite->Anchor, I.id, StationId, 0, StSite->Town); }
+				const FIntPoint Tile((EvSite->Tiles.Min.X + EvSite->Tiles.Max.X) / 2, (EvSite->Tiles.Min.Y + EvSite->Tiles.Max.Y) / 2);
+				if (D > 0) { PostGoods(bPeople ? EWbGoodsEventKind::Boarded : EWbGoodsEventKind::Loaded, KV.Key, D, bCounts ? D : 0, Tile, EvSite->Anchor, I.id, EventStation, 0, EvSite->Town); if (bCounts) { Explained.FindOrAdd(KV.Key) += D; } }
+				else { PostGoods(bPeople ? EWbGoodsEventKind::Alighted : EWbGoodsEventKind::Unloaded, KV.Key, -D, 0, Tile, EvSite->Anchor, I.id, EventStation, 0, EvSite->Town); }
 			}
 			// what the crane and the men at the loading bank read
 			if (StSite && (L.loading || L.unloading) && (D != 0 || St.LoadingSince.Contains(Key)))

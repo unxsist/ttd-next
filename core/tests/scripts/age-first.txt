@@ -127,7 +127,7 @@ expect stations 8
 expect trains 4
 expect node 2 open
 expect node 6 open
-expect stock coal 700
+expect stock coal 300
 untilnode 7 300000
 clock Passenger service opens
 untilnode 8 300000

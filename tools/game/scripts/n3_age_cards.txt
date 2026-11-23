@@ -2,6 +2,7 @@
 # without its station, a works' card, the train's card, the tree, the screen of saves (made-up saves until the files
 # are in).   tools/game/run.sh n3-age-cards tools/game/scripts/n3_age_cards.txt --res 3440x1440
 world camps 1
+world mines 1
 seed 7
 play
 speed 0
@@ -135,4 +136,63 @@ wait 4
 jshot n3c_saves_ask
 action saves_no
 action saves_close
+action saves_standin_0
+# ---- Dutch on screen (the last round): the tree's ten nodes, a pit, a mine, a town, the screen of saves, the ironworks ----
+lang nl
+action research_open
+waitsec 1
+jshot n3c_nl_tree
+action research_close
+chain cam pit:0 -40 16
+wait 30
+xmouse pit:0
+wait 4
+xclick
+wait 12
+jshot n3c_nl_card_pit
+close
+chain cam mine:0 -40 16
+wait 30
+xmouse mine:0
+wait 4
+xclick
+wait 12
+jshot n3c_nl_card_mine
+close
+action go_town_1
+action open_town_1
+waitsec 2
+jshot n3c_nl_card_town
+close
+savegame slot 0
+until pictures 0 1 10
+action saves_load
+waitsec 1
+jshot n3c_nl_saves
+action saves_close
+# the ironworks: in a sandbox (open and free), where the plan had room for a works
+sandbox on
+action works_kind_1
+chain cam plan:b0 -40 30
+wait 10
+xmouse plan:b0+0,6
+wait 8
+xclick
+wait 10
+tool none
+xmouse 4 720
+chain cam works:1 -40 22
+wait 20
+xmouse works:1
+wait 4
+xclick
+wait 12
+jshot n3c_nl_card_ironworks
+close
+open depot 1
+action depot_new
+waitsec 1
+jshot n3c_nl_depot
+close
+lang en
 quit

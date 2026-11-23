@@ -15,7 +15,7 @@
 namespace
 {
 	const float NodeW = 236.0f, NodeHMax = 288.0f, ColGap = 76.0f, RowGap = 16.0f, Pad = 28.0f, HeadH = 96.0f;
-	const float GateW = 264.0f;
+	const float GateW = 300.0f;
 	const TCHAR* Roman[] = { TEXT("I"), TEXT("II"), TEXT("III"), TEXT("IV"), TEXT("V"), TEXT("VI") };
 }
 
@@ -141,11 +141,8 @@ void FWbPanels::Research()
 	{
 		const FVector2f B = Base(N);
 		// the gate is a door as tall as the whole tree
-		if (N.Index == Tree.Gate)
-		{
-			const float Gh = FMath::Min(TreeH, 34.0f + 60.0f + 10.0f + 150.0f + 32.0f + (N.Opens.Num() > 0 ? 50.0f : 0.0f) + GateDots + (N.Deeds.Num() > 0 ? 8.0f + FMath::Min(N.Deeds.Num(), 4) * 32.0f : 0.0f) + 26.0f);
-			return FWbRect(Ox + B.X, Oy + (TreeH - Gh) * 0.5f, GateW, Gh);
-		}
+		// the gate is a door as tall as the whole tree (the age's tiles lead up to it; nothing beside it stands empty)
+		if (N.Index == Tree.Gate) { return FWbRect(Ox + B.X, Oy, GateW, TreeH); }
 		FWbRect R(Ox + B.X, Oy + B.Y, NodeW, NodeH);
 		// a later node holds only its picture, name and what it opens: its tile is that tall, in the middle of its row
 		if (N.State == EWbNodeState::Later)
@@ -234,12 +231,17 @@ void FWbPanels::Research()
 		{
 			// the next age over the door: its numeral in the arch, then the door's picture large
 			const int32 Next = FMath::Clamp(Tree.Age + 1, 0, 5);
-			const FWbRect Nr(R.X + R.W * 0.5f - 30.0f, R.Y + 34.0f, 60.0f, 60.0f);
-			D.Fill(Nr, bOpen ? D.L.Accent : D.L.CardSolid, 30.0f);
-			D.Stroke(Nr, bOpen || bSel ? D.L.Accent : D.L.Edge, 30.0f, 2.0f, false);
-			D.TextBox(Nr.X, Nr.Y, Nr.H, Roman[Next], D.L.Number(26.0f), bOpen ? FWbCol(1, 1, 1, 1) : bSel ? D.L.Accent : D.L.Ink2, Nr.W, 0.5f);
+			const FWbRect Nr(R.X + R.W * 0.5f - 38.0f, R.Y + 40.0f, 76.0f, 76.0f);
+			D.Fill(Nr, bOpen ? D.L.Accent : D.L.CardSolid, 38.0f);
+			D.Stroke(Nr, bOpen || bSel ? D.L.Accent : D.L.Edge, 38.0f, 2.0f, false);
+			D.TextBox(Nr.X, Nr.Y, Nr.H, Roman[Next], D.L.Number(32.0f), bOpen ? FWbCol(1, 1, 1, 1) : bSel ? D.L.Accent : D.L.Ink2, Nr.W, 0.5f);
 			if (!bOpen) { D.Padlock(Nr.R() - 4.0f, Nr.Y + 6.0f, 18.0f); }
-			Pr = FWbRect(R.X + 18.0f, Nr.B() + 10.0f, R.W - 36.0f, 150.0f);
+			// the picture fills the middle of the door: what is left between the numeral and the foot (name, what it
+			// opens, the dots, the deeds)
+			const float Foot = 32.0f + (N.Opens.Num() > 0 ? 50.0f : 0.0f) + GateDots + (N.Deeds.Num() > 0 ? 8.0f + FMath::Min(N.Deeds.Num(), 4) * 32.0f : 0.0f) + 22.0f;
+			const float Room2 = R.B() - Foot - (Nr.B() + 10.0f);
+			const float Ph = FMath::Clamp(Room2, 110.0f, R.W - 28.0f);
+			Pr = FWbRect(R.X + 14.0f, Nr.B() + 10.0f + FMath::Max(0.0f, (Room2 - Ph) * 0.5f), R.W - 28.0f, Ph);
 		}
 		// the picture, large; pale with a padlock while later
 		Pic(N.Picture, Pr, 1.0f, false, bLater && !bGate);
@@ -267,9 +269,21 @@ void FWbPanels::Research()
 				for (int32 i = 0; i < Ns; ++i) { Pic(Step[i], FWbRect(Sr.X + 24.0f + i * 28.0f, Sr.Y + 2.0f, 26.0f, 26.0f)); }
 			}
 		}
-		// its name
-		D.TextBox(R.X, Pr.B() + 4.0f, 22.0f, N.Name, F(700, 15.0f), bLater && !bGate ? D.L.Ink3 : D.L.Ink, R.W, 0.5f);
-		Y = Pr.B() + 32.0f;
+		// its name (the door's: with everything under it, at the door's foot)
+		float NameY = Pr.B() + 4.0f;
+		if (bGate)
+		{
+			const float Foot = 32.0f + (N.Opens.Num() > 0 ? 50.0f : 0.0f) + GateDots + (N.Deeds.Num() > 0 ? 8.0f + FMath::Min(N.Deeds.Num(), 4) * 32.0f : 0.0f) + 22.0f;
+			NameY = FMath::Max(NameY, R.B() - Foot);
+		}
+		{
+			// a long name (Dutch runs longer) is set a little smaller rather than run over the tile's edge
+			float Ns = bGate ? 16.5f : 15.0f;
+			const float Nw = D.TextW(WbT(N.Name), F(700, Ns));
+			if (Nw > R.W - 16.0f) { Ns = FMath::Max(11.5f, Ns * (R.W - 16.0f) / Nw); }
+			D.TextBox(R.X, NameY, 22.0f, N.Name, F(700, Ns), bLater && !bGate ? D.L.Ink3 : D.L.Ink, R.W, 0.5f);
+		}
+		Y = NameY + 28.0f;
 		// what it opens, small pictures in wells
 		if (N.Opens.Num() > 0)
 		{

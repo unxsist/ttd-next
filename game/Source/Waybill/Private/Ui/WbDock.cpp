@@ -437,32 +437,21 @@ void FWbPanels::Train(const FWbRect& R, float& Y)
 	const wbg::TrainInfo T = C.train(Game->PanelId);
 	if (!T.id) { return; }
 	const float X = R.X + Pad, Wd = R.W - 2 * Pad;
-	// a live window on the train itself, above its strip: it opens once the window is there (the strip is the picture
-	// until then, as the mock-up); the close button sits on its corner
+	// A live window on the train itself, above its strip; the close button sits on its corner. No control of a card may
+	// move after the card has appeared (playtest 2b finding 3: the window came a quarter of a second late and pushed
+	// every control down, so a click aimed at Stop landed on Add stop): whether the card has the window is decided by
+	// the settings alone (live windows on: Motion on, not the Low preset, ui.live), never by whether the picture is
+	// ready, where the train is or what it does. Until the picture is there, and for a train in its depot, the well
+	// holds the engine's still picture.
 	const float TopY = Y;
 	{
-		static bool bLive = false, bWorks = false;     // bWorks: a train's window has been there in this session
-		static uint32 LiveFor = 0;
-		if (LiveFor != T.id) { LiveFor = T.id; bLive = false; }
-		// playtest 2b finding 3: the window came a quarter of a second after the card and pushed every control below it
-		// down by its height, so a click aimed at Stop landed on Add stop. A train out on the line keeps the window's
-		// place from the card's first frame (a quiet well until the picture is there); a train in its depot has no
-		// window and opens one as before when it leaves.
-		const bool bKeepPlace = !T.depot && Game->Settings().bUiMotion && Game->Settings().Preset > 0 && FWbTune::Get().F(TEXT("ui.live"), 1.0f) >= 0.5f;
-		const float Eased = Ease(TEXT("train_live"), T.id, 0.0f, bLive || bKeepPlace ? 1.0f : 0.0f, 60.0f);
-		const float Open = bKeepPlace ? 1.0f : Eased;
-		const float Lh = 128.0f * Open;
-		// asked every frame while the card is open (it renders only while asked); drawn once it has height
-		const FWbRect Lr(X, Y + 12.0f, Wd, FMath::Max(1.0f, Lh));
-		if (bKeepPlace && !bLive) { D.Well(Lr, EWbLook::Normal, D.L.Radius - 2.0f); }
-		D.PushClip(Lr);
-		if (bWorks) { D.Fill(FWbRect(X, Y + 12.0f, Wd, 128.0f), D.L.Well, D.L.Radius - 2.0f); }
-		const bool bThere = LiveWindow(FWbRect(X, Y + 12.0f, Wd, 128.0f), 3, T.id);
-		bWorks |= bThere;
-		bLive = bThere || (bLive && Open > 0.0f);
-		D.PopClip();
-		if (Lh > 1.0f) { Y += 6.0f + Lh; }
-		Header(R, TopY + (Lh > 20.0f ? 17.0f : 8.0f));
+		const bool bWindow = Game->Settings().bUiMotion && Game->Settings().Preset > 0 && FWbTune::Get().F(TEXT("ui.live"), 1.0f) >= 0.5f;
+		if (bWindow)
+		{
+			const FName Still(*(TEXT("pic_") + WbPic::Vehicle(T.vehicles.empty() ? wbg::VehicleKind::TankEngine : T.vehicles[0]).ToString()));
+			Y += 12.0f + Portrait(FWbRect(X, Y + 12.0f, Wd, 128.0f), Still, 3, T.id) - 6.0f;
+		}
+		Header(R, TopY + (bWindow ? 17.0f : 8.0f));
 	}
 	// the vehicles, side by side, head first
 	Y += 12.0f;
@@ -549,8 +538,9 @@ void FWbPanels::Train(const FWbRect& R, float& Y)
 				Hint(Mr, TEXT("train_fuel_left"), TEXT("Minutes of coal left in the stock"));
 			}
 		}
-		if (Cg.Totals.Num() == 0) { Y += 26.0f + 8.0f; }
 	}
+	// (the row is always there, loaded or not, so the orders and buttons under it never move)
+	if (Cg.Totals.Num() == 0) { Y += 26.0f + 8.0f; }
 	if (Cg.Totals.Num() > 0)
 	{
 		float Cx = X;
@@ -661,30 +651,6 @@ void FWbPanels::Depot(const FWbRect& R, float& Y)
 	Y += 32.0f + 10.0f;
 	uint32 Sel = 0;
 	for (uint32 Id : In) { if (Id == Game->DepotSel) { Sel = Id; } }
-	// the trains inside, as picture strips
-	if (In.size() > 0)
-	{
-		const float Rh = 42.0f;
-		const FWbRect Box(X, Y, Wd, Rh * In.size() + 4.0f);
-		D.Fill(Box, D.L.Well, D.L.Radius);
-		D.Stroke(Box, D.L.Edge, D.L.Radius);
-		Y += 2.0f;
-		for (uint32 Id : In)
-		{
-			const wbg::TrainInfo T = C.train(Id);
-			const FWbRect Rr(X + 2.0f, Y, Wd - 4.0f, Rh);
-			Row(FName(*FString::Printf(TEXT("depot_sel_%u"), Id)), Rr, Id == Sel, T.has_engine ? TrainName(Id) : FString(TEXT("Wagons")));
-			Strip(X + 10.0f, Y + 6.0f, Rh - 12.0f, SidePics(T), Wd - 56.0f, T.has_engine ? 1.0f : 0.55f);
-			if (T.has_engine)
-			{
-				bool bWarn = false;
-				const FName St = T.stopped ? FName(TEXT("stop")) : StateIcon(T, bWarn);
-				BoldIcon(St, X + Wd - 30.0f, Y + (Rh - 18.0f) * 0.5f, 18.0f, bWarn ? D.L.Neg : D.L.Ink);
-			}
-			Y += Rh;
-		}
-		Y += 2.0f + 8.0f;
-	}
 	// the round buttons: buy (opens the tray), start, the train's panel, sell, sell the last wagon, clone
 	{
 		const bool bHave = Sel != 0;
@@ -706,7 +672,8 @@ void FWbPanels::Depot(const FWbRect& R, float& Y)
 		Round(FName(bHave && S.has_engine ? TEXT("depot_clone") : TEXT("off_clone")), X + Rr + 5 * Step, Cy, Rr, TEXT("clone"), false, bHave && S.has_engine, TEXT("Clone"));
 		Y += 2 * Rr + 8.0f;
 	}
-	if (!Game->bBuyList) { return; }
+	if (Game->bBuyList)
+	{
 	// the buy tray: a picture tile per vehicle, its cost in goods chips under it (nothing when free), a padlock on
 	// what research has not opened
 	D.Fill(FWbRect(X, Y, Wd, 1.0f), D.L.Edge);
@@ -750,8 +717,34 @@ void FWbPanels::Depot(const FWbRect& R, float& Y)
 		}
 		++i;
 	}
-	Y = RowY + Th + 4.0f;
+	Y = RowY + Th + 10.0f;
 	if (HoverM) { BuyCard(*HoverM, HoverLk, HoverR, R.X - 12.0f); }
+	}
+	// (last in the card: a train that comes in or leaves moves no button and no buy tile above it)
+	// the trains inside, as picture strips
+	if (In.size() > 0)
+	{
+		const float Rh = 42.0f;
+		const FWbRect Box(X, Y, Wd, Rh * In.size() + 4.0f);
+		D.Fill(Box, D.L.Well, D.L.Radius);
+		D.Stroke(Box, D.L.Edge, D.L.Radius);
+		Y += 2.0f;
+		for (uint32 Id : In)
+		{
+			const wbg::TrainInfo T = C.train(Id);
+			const FWbRect Rr(X + 2.0f, Y, Wd - 4.0f, Rh);
+			Row(FName(*FString::Printf(TEXT("depot_sel_%u"), Id)), Rr, Id == Sel, T.has_engine ? TrainName(Id) : FString(TEXT("Wagons")));
+			Strip(X + 10.0f, Y + 6.0f, Rh - 12.0f, SidePics(T), Wd - 56.0f, T.has_engine ? 1.0f : 0.55f);
+			if (T.has_engine)
+			{
+				bool bWarn = false;
+				const FName St = T.stopped ? FName(TEXT("stop")) : StateIcon(T, bWarn);
+				BoldIcon(St, X + Wd - 30.0f, Y + (Rh - 18.0f) * 0.5f, 18.0f, bWarn ? D.L.Neg : D.L.Ink);
+			}
+			Y += Rh;
+		}
+		Y += 2.0f + 8.0f;
+	}
 }
 
 extern FName GWbResearchFocus;     // Ui/WbResearchUi.cpp: the node a locked thing's click shows
@@ -890,12 +883,13 @@ void FWbPanels::Station(const FWbRect& R, float& Y)
 	}
 	// what waits there, and what it reaches (the camp or sawmill as a picture)
 	const FWbSite* Site = Game->Chain().Site(EWbSiteKind::Station, Id);
-	if (Site && Site->Waiting.Num() > 0)
+	// (the row is always there: goods come and go, and no control under it may move when they do)
 	{
-		D.Icon(TEXT("cargo_waiting"), X, Y + 5.0f, 16.0f, D.L.Ink2);
+		const bool bAny = Site && Site->Waiting.Num() > 0;
+		D.Icon(TEXT("cargo_waiting"), X, Y + 5.0f, 16.0f, bAny ? D.L.Ink2 : D.L.Ink3.MulA(0.6f));
 		Hint(FWbRect(X, Y, 20.0f, 26.0f), TEXT("st_waiting"), TEXT("Waiting here"));
 		float Cx = X + 26.0f;
-		for (const FWbGoodCount& G : Site->Waiting) { Cx += Chip(Cx, Y, 26.0f, G.Picture, FString::FromInt(G.Count)) + 6.0f; }
+		if (bAny) { for (const FWbGoodCount& G : Site->Waiting) { Cx += Chip(Cx, Y, 26.0f, G.Picture, FString::FromInt(G.Count)) + 6.0f; } }
 		Y += 26.0f + 10.0f;
 	}
 	if (Site && Site->Linked.Num() > 0)
@@ -1157,33 +1151,33 @@ void FWbPanels::WorksCard(const FWbRect& R, float& Y)
 				Links.Add({ G.Picture, !bMissing, NoInputLine(Gd ? Gd->Id : NAME_None), NAME_None });
 			}
 		}
-		Links.Add({ WbPic::Station(), Stations.Num() > 0, FString(TEXT("No station in reach")), FName(TEXT("link_station")) });
+		// the station: there, it is the station itself (its name on hover, a click opens its card; a source's is the one
+		// it sends to); missing, the ghost that takes the Station tool
+		const FWbSite* Serving = nullptr;
+		for (const FWbSite* St : Stations) { if (!Serving || St->Id == S->SendsTo) { Serving = St; } }
+		Links.Add({ WbPic::Station(), Serving != nullptr, FString(TEXT("No station in reach")), FName(TEXT("link_station")) });
+		const int32 StationLink = Links.Num() - 1;
 		if (S->Kind == EWbSiteKind::Camp) { Links.Add({ FName(TEXT("pic_trains")), bTrain && S->Stall != 2, FString(TEXT("Full: no train takes it")), NAME_None }); }
 		const float Gap = 26.0f, Tw = Links.Num() * Ls + (Links.Num() - 1) * Gap;
 		float Lx = X + (Wd - Tw) * 0.5f;
 		for (int32 i = 0; i < Links.Num(); ++i)
 		{
-			Link(FWbRect(Lx, Y, Ls, Ls), Links[i].Pic, Links[i].bThere, FName(*FString::Printf(TEXT("works_link_%d"), i)), Links[i].bThere ? FString() : Links[i].Line, Links[i].Click);
+			const FWbRect Lr(Lx, Y, Ls, Ls);
+			if (i == StationLink && Serving)
+			{
+				const FName Sid(*FString::Printf(TEXT("open_station_%u"), Serving->Id));
+				const EWbLook Ss = H.Hit(Sid, Lr, false, false);
+				CtlBegin(Lr);
+				Link(Lr, Links[i].Pic, true, NAME_None, FString());
+				if (Ss == EWbLook::Hover || Ss == EWbLook::Pressed) { D.Stroke(Lr, D.L.Accent, D.L.RadiusWell + 1.0f, 1.5f, false); }
+				CtlEnd();
+				Tip(Sid, Lr, Serving->Name, FString());
+			}
+			else { Link(Lr, Links[i].Pic, Links[i].bThere, FName(*FString::Printf(TEXT("works_link_%d"), i)), Links[i].bThere ? FString() : Links[i].Line, Links[i].Click); }
 			if (i + 1 < Links.Num()) { BoldIcon(TEXT("chevron_right"), Lx + Ls + (Gap - 14.0f) * 0.5f, Y + (Ls - 14.0f) * 0.5f, 14.0f, D.L.Ink3); }
 			Lx += Ls + Gap;
 		}
 		Y += Ls + 10.0f;
-	}
-	// the stations that serve it (a click opens one); the one a source sends to has the teal arrow
-	int32 Shown = 0;
-	for (const FWbSite* St : Stations)
-	{
-		if (Shown == 0) { D.Fill(FWbRect(X, Y, Wd, 1.0f), D.L.Edge); Y += 6.0f; }
-		const float Rh = 42.0f;
-		Row(FName(*FString::Printf(TEXT("open_station_%u"), St->Id)), FWbRect(X - 4.0f, Y, Wd + 8.0f, Rh), false, St->Name);
-		Pic(WbPic::Station(), FWbRect(X, Y + Rh * 0.5f - 27.0f, 54.0f, 54.0f));
-		const float Nw = D.TextBox(X + 64.0f, Y, Rh, St->Name, F(600, 13.5f), D.L.Ink);
-		// what waits on its platform, as small chips
-		float Cx = X + 64.0f + Nw + 10.0f;
-		for (const FWbGoodCount& G : St->Waiting) { if (G.Count > 0 && Cx + 60.0f < X + Wd - 24.0f) { Cx += Chip(Cx, Y + (Rh - 22.0f) * 0.5f, 22.0f, G.Picture, FString::FromInt(G.Count)) + 4.0f; } }
-		if (S->SendsTo == St->Id) { BoldIcon(TEXT("arrow_right"), X + Wd - 22.0f, Y + (Rh - 18.0f) * 0.5f, 18.0f, D.L.Accent); }
-		Y += Rh;
-		if (++Shown >= 3) { break; }
 	}
 	Y += 2.0f;
 }

@@ -943,7 +943,7 @@ namespace wbg
 	FuelInfo Core::fuel() const
 	{
 		const wb::FuelView f = wb::fuel(impl->sim);
-		return FuelInfo{ f.coal, f.engines, f.crawling, f.burnt_recent, f.loaded_recent, f.low, f.out };
+		return FuelInfo{ f.coal, f.engines, f.crawling, f.burnt_recent, f.loaded_recent, f.low, f.out, f.minutes_left, f.burn_per_minute };
 	}
 	StationPeopleInfo Core::station_people(u32 station) const
 	{

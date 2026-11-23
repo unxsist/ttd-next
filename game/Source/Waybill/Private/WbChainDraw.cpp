@@ -805,14 +805,17 @@ void AWbChainDraw::BuildSurround()
 	for (int32 Y = H - 1; Y > 0; --Y) { Add(0, Y, FVector2D(-1, 0), true); }
 	{ const FEdgePt First = Pts[0]; Pts.Add(First); }     // closed (a copy: TArray::Add asserts on an element of itself)
 	const int32 N = Pts.Num();
-	// the rings: every tile for the mirrored stretch, then wider and wider
-	const int32 Mirror = FMath::Clamp(int32(FWbTune::Get().F(TEXT("world.surround_mirror"), 24.0f)), 4, FMath::Min(W, H) / 2);
+	// the rings: every tile for a long stretch, then wider and wider to the horizon
+	const int32 Mirror = FMath::Clamp(int32(FWbTune::Get().F(TEXT("world.surround_mirror"), 72.0f)), 8, 160);
 	TArray<double> Ring;
 	for (int32 D = 0; D <= Mirror; ++D) { Ring.Add(D); }
-	for (double D : { 4.0, 8.0, 16.0, 24.0, 40.0, 56.0, 86.0, 156.0, 656.0 }) { Ring.Add(Mirror + D); }     // the last: to the horizon
+	for (double D : { 4.0, 8.0, 16.0, 24.0, 40.0, 56.0, 88.0, 128.0, 190.0, 700.0 }) { Ring.Add(Mirror + D); }
 	const int32 Nr = Ring.Num();
-	// the map's point mirrored in the edge: D tiles inward from the edge point, against its outward direction
-	auto Inside = [&](const FEdgePt& E, double D) { return FIntPoint(FMath::Clamp(FMath::RoundToInt32(E.P.X - E.Dir.X * D), 0, W), FMath::Clamp(FMath::RoundToInt32(E.P.Y - E.Dir.Y * D), 0, H)); };
+	// The world beyond is the map mirrored in its edges, again and again (as in a hall of mirrors): a point outside has
+	// the height, the ground and the water of its reflection inside. So nothing is stretched: hills, shores and lakes
+	// beyond the edge are whole.
+	auto Reflect = [](double Vv, int32 Len) { const double P2 = 2.0 * Len; double M = FMath::Fmod(Vv, P2); if (M < 0.0) { M += P2; } return M > Len ? P2 - M : M; };
+	auto Inside = [&](const FVector2D& P) { return FIntPoint(FMath::Clamp(FMath::RoundToInt32(Reflect(P.X, W)), 0, W), FMath::Clamp(FMath::RoundToInt32(Reflect(P.Y, H)), 0, H)); };
 	auto IsWaterAt = [&](const FIntPoint& Q)
 	{
 		// a grid point is in the water when its height is 0 and a tile round it is water or shore
@@ -820,15 +823,6 @@ void AWbChainDraw::BuildSurround()
 		for (int32 Dy = -1; Dy <= 0; ++Dy) { for (int32 Dx = -1; Dx <= 0; ++Dx) { const wbg::Tile T = C.tile(FMath::Clamp(Q.X + Dx, 0, W - 1), FMath::Clamp(Q.Y + Dy, 0, H - 1)); if (T.water || T.shore) { return true; } } }
 		return false;
 	};
-	// the height far out: the mean of the mirrored stretch's end over a stretch of the edge (no ridges), sea when low
-	TArray<double> Far; Far.SetNum(N);
-	for (int32 i = 0; i < N; ++i)
-	{
-		double Sum = 0; int32 Cn = 0;
-		for (int32 k = -10; k <= 10; ++k) { const FEdgePt& E = Pts[(i + k + N) % N]; for (int32 D = Mirror / 2; D <= Mirror; D += 2) { Sum += C.point(Inside(E, D).X, Inside(E, D).Y); ++Cn; } }
-		Far[i] = Sum / FMath::Max(1, Cn);
-		if (Far[i] < 0.6) { Far[i] = 0.0; }
-	}
 	const double Lv = Wb::LevelUU, WaterZ = AWbLand::WaterLevel() * Lv;
 	// the grid of the surround: its height (levels), its ground code, whether water lies there, the water's openness
 	TArray<double> Hh; Hh.SetNum(N * Nr);
@@ -859,21 +853,18 @@ void AWbChainDraw::BuildSurround()
 		for (int32 r = 0; r < Nr; ++r)
 		{
 			const double D = Ring[r];
-			const FIntPoint Q = Inside(E, FMath::Min(D, double(Mirror)));
+			const FIntPoint Q = Inside(E.P + E.Dir * D);
 			double Z = C.point(Q.X, Q.Y);
-			bool bWet = IsWaterAt(Q);
+			const bool bWet = IsWaterAt(Q);
 			double Op = bWet ? Open(Q) : 0.0;
 			FColor Code = AWbCover::GroundCode(Game, Q.X, Q.Y, bWet || Z <= 0);
-			if (D > Mirror)
+			if (D > Mirror + 60.0)
 			{
-				// beyond the mirrored stretch: eased to the far height, the flowers and the woods' colour fading out
-				const double Ease = FMath::SmoothStep(0.0, 1.0, FMath::Clamp((D - Mirror) / 40.0, 0.0, 1.0));
-				Z = FMath::Lerp(Z, Far[i], Ease);
-				Op = FMath::Lerp(Op, 1.0, Ease);
+				// far out, where the rings are wide: the flowers' and the woods' colours fade to plain ground
+				const double Ease = FMath::Clamp((D - Mirror - 60.0) / 60.0, 0.0, 1.0);
 				Code.R = uint8(FMath::Lerp(float(Code.R), 0.0f, float(Ease)));
 				Code.B = uint8(FMath::Lerp(float(Code.B), 26.0f /* 0.1: no wood */, float(Ease)));
-				// where the land sinks into the sea far out: water over sand, as the map's own sea bed
-				if (Far[i] <= 0.0 && Z < 0.35) { bWet = true; Z = 0.0; Code = AWbCover::GroundCode(Game, Q.X, Q.Y, true); }
+				Op = FMath::Lerp(Op, 1.0, Ease);
 			}
 			const FVector2D P = E.P + E.Dir * D;
 			const int32 K = i * Nr + r;
@@ -906,8 +897,10 @@ void AWbChainDraw::BuildSurround()
 		for (int32 r = 0; r + 1 < Nr; ++r)
 		{
 			const int32 A = i * Nr + r, B = (i + 1) * Nr + r, Cq = (i + 1) * Nr + r + 1, Dq = i * Nr + r + 1;
-			// both windings: the strip faces up whichever way round the map it runs
-			I.Append({ A, B, Cq, A, Cq, Dq, A, Cq, B, A, Dq, Cq });
+			// split along the diagonal whose ends lie nearer in height (a shore runs smooth, not in saw teeth); both
+			// windings: the strip faces up whichever way round the map it runs
+			if (FMath::Abs(Hh[A] - Hh[Cq]) <= FMath::Abs(Hh[B] - Hh[Dq])) { I.Append({ A, B, Cq, A, Cq, Dq, A, Cq, B, A, Dq, Cq }); }
+			else { I.Append({ A, B, Dq, B, Cq, Dq, A, Dq, B, B, Dq, Cq }); }
 			// water over the cells that reach down to it
 			if (Wet[A] || Wet[B] || Wet[Cq] || Wet[Dq]) { WI.Append({ A, B, Cq, A, Cq, Dq, A, Cq, B, A, Dq, Cq }); }
 		}
@@ -929,7 +922,7 @@ void AWbChainDraw::BuildSurround()
 	// the woods carried on: the map's trees mirrored over the first tiles beyond a straight edge, thinning outward
 	int32 Trees = 0;
 	{
-		const int32 Deep = FMath::Min(Mirror, int32(FWbTune::Get().F(TEXT("world.surround_trees"), 16.0f)));
+		const int32 Deep = FMath::Min(Mirror, int32(FWbTune::Get().F(TEXT("world.surround_trees"), 44.0f)));
 		static const TCHAR* const Broad[4] = { TEXT("tree2_oak_a"), TEXT("tree2_lime_a"), TEXT("tree2_birch_a"), TEXT("tree2_oak_b") };
 		static const TCHAR* const Conifer[2] = { TEXT("tree2_spruce_a"), TEXT("tree2_pine_a") };
 		TMap<FName, TArray<FTransform>> B;
@@ -951,7 +944,7 @@ void AWbChainDraw::BuildSurround()
 				for (int32 k = 0; k < FMath::Min<int32>(T.trees, 4); ++k)
 				{
 					const uint32 R = Hash(Seed, uint32(k) * 977u + 5u);
-					if (((R >> 8) & 255) / 255.0 < double(D - 4) / FMath::Max(1, Deep - 3)) { continue; }     // thinning outward
+					if (((R >> 8) & 255) / 255.0 < double(D - 20) / FMath::Max(1, Deep - 19)) { continue; }     // thinning outward past 20 tiles
 					const double U = 0.12 + 0.76 * ((R & 1023) / 1023.0), Vv = 0.12 + 0.76 * (((R >> 10) & 1023) / 1023.0);
 					// in the cell: along the edge by U, outward from ring D - 1 by Vv
 					const FVector2D P = E.P + Along * U + E.Dir * (D - 1 + Vv);

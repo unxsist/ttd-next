@@ -309,7 +309,7 @@ namespace wbg
 	/** A chip of the stock strip: locked_by the node that brings the good into play (0: in play); low: coal nearly gone. */
 	struct StripChipInfo { u8 good = 1; i64 amount = 0; u32 locked_by = 0; bool low = false; };
 	struct TrainFuelInfo { bool burns = false; u8 good = 2; i32 per_100_tiles = 0; bool crawling = false; i64 burnt = 0; };
-	struct FuelInfo { i64 coal = 0; i32 engines = 0, crawling = 0, burnt_recent = 0, loaded_recent = 0; bool low = false, out = false; };
+	struct FuelInfo { i64 coal = 0; i32 engines = 0, crawling = 0, burnt_recent = 0, loaded_recent = 0; bool low = false, out = false; i32 minutes_left = -1, burn_per_minute = 0; /* round 2 */ };
 	struct StationPeopleInfo { u32 station = 0, town = 0; i32 houses = 0, per_minute = 0, waiting = 0, cap = 0; std::vector<u8> town_takes; };
 	/** A town's building site. kind: 0 a house, 1 a piece of street. facing: the edge of the road it fronts (0 W, 1 E, 2 S, 3 N). */
 	struct SiteInfo { i32 x = 0, y = 0; u8 kind = 0; u8 house = 0; u8 facing = 1; i32 progress = 0, ticks_left = 0; u64 started_tick = 0; };

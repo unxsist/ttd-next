@@ -376,10 +376,9 @@ void FWbChain::FillAge(float Dt)
 	for (FWbStockChip& Chip : StockV)
 	{
 		if (!Chip.bFuel || Chip.bLocked) { continue; }
-		Chip.BurnPerMinute = Fuel.burnt_recent / 5.0f;
+		Chip.BurnPerMinute = float(Fuel.burn_per_minute);
 		Chip.MadePerMinute = Fuel.loaded_recent / 5.0f;
-		const float Net = Chip.BurnPerMinute - Chip.MadePerMinute;
-		Chip.MinutesLeft = Net > 0.01f ? float(Chip.Count) / Net : -1.0f;
+		Chip.MinutesLeft = float(Fuel.minutes_left);     // the core's: at the last five minutes' rate with nothing coming in
 		Chip.bEmpty = Fuel.out;
 		Chip.bLow = Fuel.low || Fuel.out;
 	}
@@ -390,7 +389,12 @@ void FWbChain::FillAge(float Dt)
 	{
 		St.EventSeq = FMath::Max<uint64>(St.EventSeq, E.seq);
 		if (!St.bPrimed || E.kind < 3) { continue; }
-		if (E.kind == 3 || E.kind == 4 || E.kind == 9) { TownEvents.Add(E); }
+		if (E.kind == 3 || E.kind == 4 || E.kind == 9 || E.kind == 10) { TownEvents.Add(E); }
+		else if (E.kind == 11)
+		{
+			PostNews(EWbNewsKind::CoalLow, TEXT("good_coal"), TEXT("Coal runs low"), FIntPoint(E.x, E.y), E.train);
+			if (NewsV.Num()) { NewsV[0].Good = GoodIndex(TEXT("coal")); }
+		}
 		else if (E.kind == 6 && !St.bCoalNews)
 		{
 			St.bCoalNews = true;
@@ -496,6 +500,7 @@ void FWbChain::FillAge(float Dt)
 				if (E.town != T.id) { continue; }
 				const FVector At = FWbAgeImpl::TileWorld(Game, E.x + 0.5, E.y + 0.5, 200.0);
 				if (E.kind == 9) { ++SitesBegun; PostWorld(EWbWorldEventKind::HouseStarted, T.id, TEXT("pic_site"), FIntPoint(E.x, E.y), At); }
+				else if (E.kind == 10) { St.GrewAt.Add(T.id, Now); St.GrewTile.Add(T.id, FIntPoint(E.x, E.y)); PostWorld(EWbWorldEventKind::HouseBuilt, T.id, W.Picture, FIntPoint(E.x, E.y), At); }     // rebuilt larger
 				else if (E.kind == 4) { ++HousesBuilt; St.GrewAt.Add(T.id, Now); St.GrewTile.Add(T.id, FIntPoint(E.x, E.y)); PostWorld(EWbWorldEventKind::HouseBuilt, T.id, W.Picture, FIntPoint(E.x, E.y), At); }
 				else if (E.kind == 3)
 				{

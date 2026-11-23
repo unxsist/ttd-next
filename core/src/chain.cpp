@@ -392,12 +392,15 @@ void open_node(State& s, uint32_t id) {
   node_opened(s, id);  // 2b: sources wake, the age closes (age.cpp)
   if (s.selected == id) {
     s.selected = 0;
-    for (const NodeDef& d : node_defs(s))  // the next one waiting, in tree order
-      if (!d.later && s.nodes[d.id - 1].state == uint8_t(NodeState::Waiting)) {
-        s.selected = d.id;
-        s.nodes[d.id - 1].state = uint8_t(NodeState::Selected);
-        break;
-      }
+    const NodeDef* next = nullptr;  // the next one waiting, in tree order: columns left to right, rows top to bottom
+    for (const NodeDef& d : node_defs(s))
+      if (!d.later && s.nodes[d.id - 1].state == uint8_t(NodeState::Waiting) &&
+          (!next || d.col < next->col || (d.col == next->col && (d.row < next->row || (d.row == next->row && d.id < next->id)))))
+        next = &d;
+    if (next) {
+      s.selected = next->id;
+      s.nodes[next->id - 1].state = uint8_t(NodeState::Selected);
+    }
   }
 }
 
@@ -456,6 +459,22 @@ void works_tick(State& s) {
         if (w.out[i] <= 0 || (!k.source && !good_wanted(s, g))) continue;
         const std::vector<uint32_t> r = reaching(s, w);
         if (r.empty()) continue;
+        if (!k.source && r.size() > 1) {
+          // 2b: a works shares what it makes among every station that reaches it: one each in turn (the turn moves
+          // on with the clock), as far as each station has room
+          const size_t first = size_t((s.tick / uint64_t(kLoadStepTicks)) % r.size());
+          for (bool moved = true; moved && w.out[i] > 0;) {
+            moved = false;
+            for (size_t q = 0; q < r.size() && w.out[i] > 0; ++q) {
+              std::vector<int32_t>& v = waiting_of(s, r[(first + q) % r.size()]);
+              if (v[size_t(g)] >= kStationWaitCap) continue;
+              --w.out[i];
+              ++v[size_t(g)];
+              moved = changed = true;
+            }
+          }
+          continue;
+        }
         std::vector<int32_t>& v = waiting_of(s, r.front());
         const int32_t n = std::min(w.out[i], kStationWaitCap - v[size_t(g)]);
         if (n <= 0) continue;
@@ -616,7 +635,8 @@ StationGoods station_goods(const Sim& sim, uint32_t station) {
     for (const GoodAmount& a : k.takes)
       if (std::find(r.takes.begin(), r.takes.end(), a.good) == r.takes.end()) r.takes.push_back(a.good);
     const std::vector<uint32_t> rr = reaching(s, w);
-    if (!rr.empty() && rr.front() == station)
+    // a source sends its goods to the nearest station; a works shares what it makes among all that reach it (2b)
+    if (!rr.empty() && (rr.front() == station || !k.source))
       for (const GoodAmount& a : k.makes)
         if ((k.source ? !source_asleep(s, w) : good_wanted(s, a.good)) &&
             std::find(r.gives.begin(), r.gives.end(), a.good) == r.gives.end())

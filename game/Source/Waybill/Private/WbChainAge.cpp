@@ -810,9 +810,9 @@ void FWbChain::FillGuide()
 	auto TownRing = [&Gd, this](const FWbTown& T)
 	{
 		FWbGuideRing R;
-		// playtest 2b finding 12: round the town's middle, two to seven tiles across, never its whole extent (on a 2a save
-		// that was an arc across a third of the screen)
-		const int32 Rt = T.Tiles.Width() > 0 && T.Tiles.Height() > 0 && T.Tiles.Contains(T.Centre) ? FMath::Clamp(FMath::Max(T.Tiles.Width(), T.Tiles.Height()) / 4, 1, 3) : 2;
+		// playtest 2b finding 12: round the town's middle, three or five tiles across (its label in it), never its whole
+		// extent (on a 2a save that was an arc across a third of the screen)
+		const int32 Rt = T.Tiles.Width() > 0 && T.Tiles.Height() > 0 && T.Tiles.Contains(T.Centre) ? FMath::Clamp(FMath::Max(T.Tiles.Width(), T.Tiles.Height()) / 6, 1, 2) : 2;
 		R.Kind = TEXT("town"); R.Picture = T.Picture; R.Id = T.Id; R.Tiles = FIntRect(T.Centre.X - Rt, T.Centre.Y - Rt, T.Centre.X + Rt + 1, T.Centre.Y + Rt + 1);
 		R.World = FWbAgeImpl::TileWorld(Game, T.Centre.X + 0.5, T.Centre.Y + 0.5);
 		R.RadiusUU = float(FMath::Clamp(FMath::Max(T.Tiles.Width(), T.Tiles.Height()) * 0.5, 2.0, 6.0) * Wb::TileUU);

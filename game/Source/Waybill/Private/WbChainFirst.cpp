@@ -484,6 +484,11 @@ void FWbChain::FillFirst(FWbGuide& Gd)
 			if (Ss && !Ss->GivesGoods.Contains(Logs)) { RouteStation = O.target; break; }
 		}
 	}
+	if (!RouteStation)
+	{
+		// no train yet: a station already built that reaches nothing (the line's far end) is where the sawmill belongs
+		if (const FWbSite* S = Nearest([](const FWbSite& X) { return X.Kind == EWbSiteKind::Station && X.GivesGoods.Num() == 0 && X.TakesGoods.Num() == 0 && X.Town == 0; })) { RouteStation = S->Id; }
+	}
 	if (!bSaw)
 	{
 		Gd.Step = TEXT("place_sawmill"); Gd.Button = TEXT("tool_works");

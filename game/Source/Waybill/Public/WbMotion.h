@@ -33,8 +33,8 @@ struct FWbMotion
 			// n5-sharp (round 2): a count that changes grows or shrinks the list at its end (every instance's transform
 			// is set below anyway), so the update stays incremental and keeps its velocity; ClearInstances invalidated
 			// the whole set (a full update) each time a puff was born, a person came or a wagon was loaded.
-			// Off by default (fix.mv_grow 1 turns it on): measured twice on the demo railway at 64 tiles it cost 1.8 fps
-			// (73.4 / 73.0 against 71.6 / 71.2), below the worst camera's 73.
+			// Off by default (fix.mv_grow 1 turns it on): not measured on its own yet (a drop first blamed on it was the
+			// live window's rate, with a train's card open), so the old path stays until it is.
 			const int32 Have = C->GetInstanceCount();
 			if (FWbTune::Get().F(TEXT("fix.mv_grow"), 0.0f) > 0.5f && Have > 0 && N > 0)
 			{

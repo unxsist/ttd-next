@@ -800,7 +800,13 @@ void FWbTools::UpdateHint()
 	case EWbTool::Station: Hint = bRemove ? TEXT("Drag over platforms to remove them.") : (StationAxis == 0 ? TEXT("Drag a rectangle for the platforms. Z turns them (now west to east).") : TEXT("Drag a rectangle for the platforms. Z turns them (now south to north).")); break;
 	case EWbTool::Depot: Hint = bRemove ? TEXT("Click a depot to remove it.") : TEXT("Click to build a depot. Its doors face the nearest track; Z turns it."); break;
 	case EWbTool::Pick: Hint = TEXT("Click stations or a depot to add them to the orders. Esc or a right click ends."); break;
-	case EWbTool::Works: Hint = bRemove ? TEXT("Click a sawmill to remove it.") : TEXT("Click to place a sawmill. Z turns it; a station within the light area serves it."); break;     // 2a
+	case EWbTool::Works:     // 2a; 2b: the works in hand by its name (the sawmill, the ironworks)
+	{
+		const TArray<FWbWorksKind>& Kinds = Game->Chain().WorksKinds();
+		const FString Name = Kinds.IsValidIndex(Game->Chain().GetWorksKind()) ? Kinds[Game->Chain().GetWorksKind()].Name.ToLower() : FString(TEXT("works"));
+		Hint = bRemove ? FString(TEXT("Click a works to remove it.")) : FString::Printf(TEXT("Click to place the %s. Z turns it; a station within the light area serves it."), *Name);
+		break;
+	}
 	case EWbTool::Signal:     // 1c
 		if (bSuggest)
 		{

@@ -30,9 +30,11 @@ void FWbPanels::Research()
 	const FWbChain& Ch = Game->Chain();
 	const TArray<FWbNode>& Nodes = Ch.Nodes();
 	const FWbAgeTree Tree = WbAge::Tree(Ch);
-	// the world stays in view, quieter: a scrim over it, the bar left free below (its research button closes)
+	// the world stays in view, quieter: a scrim over the whole screen, as the settings and the saves have; the bar is
+	// drawn after it, so it stays free (its research button closes). n5-sharp (play note 2026-11-23): the scrim
+	// stopped at the bar's top and cut the goal card in the corner in two, its top half dimmed, its bottom half bright
 	const float BarTop = H.H - (D.L.BarBottom + D.L.BarBtn + 2.0f * D.L.BarPad + 18.0f);
-	const FWbRect Screen(0.0f, 0.0f, H.W, BarTop);
+	const FWbRect Screen(0.0f, 0.0f, H.W, H.H);
 	D.Fill(Screen, D.L.Scrim);
 	H.Panes.Add(Screen);
 	// the tree's extent from the nodes' cells; the tiles as tall as the screen allows, the card fits them

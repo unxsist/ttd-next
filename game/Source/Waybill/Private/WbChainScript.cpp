@@ -234,6 +234,99 @@ bool FWbChain::PlanLayout(FString& OutWhy, const FString& Prefix)
 	return false;
 }
 
+bool FWbChain::PlanPair(FString& OutWhy)
+{
+	// Station A (W-E, four tiles) on a row beside camp I, track along that row towards camp J, a corner, track along
+	// J's column into station B (S-N, four tiles) within reach of camp J, a depot beside the row's track. Every part
+	// asked of the core (test); camps in id order, the first that fits.
+	const wbg::Core& C = Game->Core();
+	const int32 Reach = wbg::Core::reach();
+	auto Ok = [&C](const wbg::Cmd& X) { return C.test(X).ok; };
+	TArray<const FWbSite*> Camps;
+	for (const FWbSite& S : SitesV) { if (S.Kind == EWbSiteKind::Source && S.Source == 0 && !S.bServed) { Camps.Add(&S); } }
+	auto Gap = [](const FIntRect& A, const FIntRect& B)
+	{
+		const int32 Dx = FMath::Max3(0, B.Min.X - (A.Max.X - 1), A.Min.X - (B.Max.X - 1));
+		const int32 Dy = FMath::Max3(0, B.Min.Y - (A.Max.Y - 1), A.Min.Y - (B.Max.Y - 1));
+		return FMath::Max(Dx, Dy);
+	};
+	for (const FWbSite* Ci : Camps)
+	{
+		for (const FWbSite* Cj : Camps)
+		{
+			if (Ci == Cj) { continue; }
+			const FIntRect Fi = Ci->Tiles, Fj = Cj->Tiles;
+			const int32 Dir = (Fj.Min.X + Fj.Max.X) > (Fi.Min.X + Fi.Max.X) ? 1 : -1;
+			for (int32 Ya : { Fi.Min.Y - 1, Fi.Max.Y, Fi.Min.Y - 2, Fi.Max.Y + 1 })
+			{
+				const int32 V = (Fj.Min.Y + Fj.Max.Y) > 2 * Ya ? 1 : -1;     // camp J north (1) or south (-1) of the row
+				for (int32 Xa : { Fi.Min.X - 1, Fi.Min.X - 2, Fi.Min.X })
+				{
+					const int32 A0 = Xa, A1 = Xa + 3;
+					for (int32 Xb : { Fj.Min.X - 1, Fj.Max.X, Fj.Min.X - 2, Fj.Max.X + 1 })
+					{
+						if (Dir > 0 ? Xb - A1 < 8 : A0 - Xb < 8) { continue; }
+						if (FMath::Abs(Xb - Xa) > 44) { continue; }
+						for (int32 K = 0; K < 8; ++K)
+						{
+							// B's four tiles along Xb, as near the row as reach allows
+							const int32 B0 = V > 0 ? Fj.Min.Y - 4 - Reach + K : Fj.Max.Y + Reach - K;
+							const int32 B1 = B0 + 3;
+							if (V > 0 ? B0 < Ya + 3 : B1 > Ya - 3) { continue; }
+							if (Gap(FIntRect(Xb, B0, Xb + 1, B1 + 1), Fj) > Reach) { continue; }
+							if (FMath::Abs(B0 - Ya) > 30) { continue; }
+							wbg::Cmd Sa; Sa.kind = wbg::CmdKind::BuildStation; Sa.x = A0; Sa.y = Ya; Sa.x1 = A1; Sa.y1 = Ya; Sa.dir = 0;
+							wbg::Cmd Sb; Sb.kind = wbg::CmdKind::BuildStation; Sb.x = Xb; Sb.y = B0; Sb.x1 = Xb; Sb.y1 = B1; Sb.dir = 1;
+							wbg::Cmd Tx; Tx.kind = wbg::CmdKind::BuildTrack; Tx.piece = wbg::PieceWE; Tx.y = Tx.y1 = Ya;
+							if (Dir > 0) { Tx.x = A1 + 1; Tx.x1 = Xb - 1; } else { Tx.x = A0 - 1; Tx.x1 = Xb + 1; }
+							wbg::Cmd Ty; Ty.kind = wbg::CmdKind::BuildTrack; Ty.piece = wbg::PieceSN; Ty.x = Ty.x1 = Xb;
+							if (V > 0) { Ty.y = Ya + 1; Ty.y1 = B0 - 1; } else { Ty.y = B1 + 1; Ty.y1 = Ya - 1; }
+							// the corner joins the row's side (W when the row comes from the west) and B's side (N or S)
+							wbg::Cmd Tc; Tc.kind = wbg::CmdKind::BuildTrack; Tc.x = Tc.x1 = Xb; Tc.y = Tc.y1 = Ya;
+							Tc.piece = Dir > 0 ? (V > 0 ? wbg::PieceNW : wbg::PieceSW) : (V > 0 ? wbg::PieceNE : wbg::PieceSE);
+							if (!Ok(Sa) || !Ok(Sb) || !Ok(Tx) || !Ok(Ty) || !Ok(Tc)) { continue; }
+							// station A must not reach camp J, nor B camp I (each is one camp's)
+							if (Gap(FIntRect(A0, Ya, A1 + 1, Ya + 1), Fj) <= Reach || Gap(FIntRect(Xb, B0, Xb + 1, B1 + 1), Fi) <= Reach) { continue; }
+							// a depot beside the row's track, its doors to the line
+							FIntPoint Dp(-1, -1); int32 De = 3;
+							for (int32 Side : { -1, 1 })
+							{
+								for (int32 X = FMath::Min(Tx.x, Tx.x1) + 1; X <= FMath::Max(Tx.x, Tx.x1) - 1 && Dp.X < 0; ++X)
+								{
+									wbg::Cmd D; D.kind = wbg::CmdKind::BuildDepot; D.x = X; D.y = Ya + Side; D.dir = uint8(Side < 0 ? 3 : 2);
+									if (Fi.Contains(FIntPoint(X, Ya + Side)) || Fj.Contains(FIntPoint(X, Ya + Side))) { continue; }
+									if (Ok(D)) { Dp = FIntPoint(X, Ya + Side); De = D.dir; }
+								}
+								if (Dp.X >= 0) { break; }
+							}
+							if (Dp.X < 0) { continue; }
+							Plan.Add(TEXT("pcampa"), FVector2D((Fi.Min.X + Fi.Max.X) * 0.5, (Fi.Min.Y + Fi.Max.Y) * 0.5));
+							Plan.Add(TEXT("pcampb"), FVector2D((Fj.Min.X + Fj.Max.X) * 0.5, (Fj.Min.Y + Fj.Max.Y) * 0.5));
+							Plan.Add(TEXT("pa0"), FVector2D(A0 + 0.5, Ya + 0.5));
+							Plan.Add(TEXT("pa1"), FVector2D(A1 + 0.5, Ya + 0.5));
+							Plan.Add(TEXT("pline0"), FVector2D(Tx.x + 0.5, Ya + 0.5));
+							Plan.Add(TEXT("pline1"), FVector2D(Tx.x1 + 0.5, Ya + 0.5));
+							// the corner's click: in the quarter of the tile between the two sides it joins
+							Plan.Add(TEXT("pcorner"), FVector2D(Xb + (Dir > 0 ? 0.25 : 0.75), Ya + (V > 0 ? 0.75 : 0.25)));
+							Plan.Add(TEXT("pv0"), FVector2D(Xb + 0.5, Ty.y + 0.5));
+							Plan.Add(TEXT("pv1"), FVector2D(Xb + 0.5, Ty.y1 + 0.5));
+							Plan.Add(TEXT("pb0"), FVector2D(Xb + 0.5, B0 + 0.5));
+							Plan.Add(TEXT("pb1"), FVector2D(Xb + 0.5, B1 + 0.5));
+							Plan.Add(TEXT("pdepot"), FVector2D(Dp.X + 0.5, Dp.Y + (De == 3 ? 0.8 : 0.2)));
+							Plan.Add(TEXT("pmid"), FVector2D((A0 + Xb) * 0.5, (Ya + B0) * 0.5));
+							UE_LOG(LogWb, Display, TEXT("LogWb: chain plan pair: camps %u and %u; station A %d..%d row %d; corner %d,%d; station B column %d rows %d..%d; depot %d,%d"),
+								Ci->Id, Cj->Id, A0, A1, Ya, Xb, Ya, Xb, B0, B1, Dp.X, Dp.Y);
+							return true;
+						}
+					}
+				}
+			}
+		}
+	}
+	OutWhy = TEXT("no two camps with room for a line between them");
+	return false;
+}
+
 bool FWbChain::ScriptRun(const TArray<FString>& A, FString& OutError)
 {
 	if (A.Num() == 0) { return false; }
@@ -284,6 +377,12 @@ bool FWbChain::ScriptRun(const TArray<FString>& A, FString& OutError)
 		if (!LoadFrom(Id, &Why)) { OutError = Why; }
 		return true;
 	}
+	if (C == TEXT("loadfile") && A.Num() > 1)     // n5-first: loadfile PATH: a .wbsave anywhere (a feedback note's), into the game
+	{
+		if (!Game->LoadGame(Arg)) { OutError = TEXT("the save was refused"); return true; }
+		Game->EnterGame();
+		return true;
+	}
 	if (C == TEXT("loadhex") && A.Num() > 1)     // loadhex NAME: a save kept as hex text in Content/Data (an older build's)
 	{
 		FString Text;
@@ -300,6 +399,12 @@ bool FWbChain::ScriptRun(const TArray<FString>& A, FString& OutError)
 		const FString File = Wb::OutDir() / TEXT("saves") / TEXT("from_hex.wbsave");
 		if (!FFileHelper::SaveArrayToFile(Bytes, *File) || !Game->LoadGame(File)) { OutError = TEXT("the save was refused"); return true; }
 		Game->EnterGame();
+		return true;
+	}
+	if (C == TEXT("chain") && Arg == TEXT("plan") && A.Num() > 2 && A[2] == TEXT("pair"))
+	{
+		FString Why;
+		if (!PlanPair(Why)) { OutError = Why; }
 		return true;
 	}
 	if (C == TEXT("chain") && Arg == TEXT("plan"))

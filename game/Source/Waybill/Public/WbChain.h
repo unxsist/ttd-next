@@ -873,6 +873,9 @@ private:
 	FName PulseV;
 	TMap<FString, FVector2D> Plan;     // the script's planned layout (chain plan)
 	bool PlanLayout(FString& OutWhy, const FString& Prefix = FString());
+	/** n5-first (`chain plan pair`): two camps joined by an L of track, a station by each (names pa0 pa1 pline0 pline1
+	 * pcorner pv0 pv1 pb0 pb1 pdepot pmid): the player's first line of 2026-11-23, between two camps and no sawmill. */
+	bool PlanPair(FString& OutWhy);
 	uint64 EventSeq = 0;    // the core's chain events seen
 	TSet<uint32> HintsSeen; // crash and waiting hints already in the tray
 	bool bFilled = false;   // the first fill after a reset posts no news

@@ -163,6 +163,9 @@ private:
 	/** The next button: a soft glow, a steady teal ring and a chevron bobbing over it. Radius: the button's corner. */
 	void GuideCue(const FWbRect& R, float Radius = -1.0f, int32 Index = 0);
 	void TroubleBadge(const FWbTrainTrouble& T, float Cx, float Cy, float Size, FName Id);
+	void StationReachCard(float X, float& Y);   // placing a station: what it would give and take, as pictures
+	int32 ChipRecipeGood = -1;    // a source's chip under the pointer: the recipe of what its good becomes (set before the reset)
+	FWbRect ChipRecipeAnchor;
 	TSet<FName> GuideGlows;       // panel buttons and tray tiles the guide points at now (FWbGuide::Glow, Tile)
 	bool bGuideStrong = false;    // the first chain or a train's cure: the cue, not only the breath
 	uint64 GhostShownKey = 0;

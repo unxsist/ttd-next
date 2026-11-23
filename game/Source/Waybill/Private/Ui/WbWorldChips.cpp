@@ -146,6 +146,15 @@ void FWbPanels::WorldChips()
 			}
 		}
 		if (!Mk.Line.IsEmpty()) { Wd += Ht + 2.0f; }
+		// n5-first: a source says what takes its good (logs, an arrow, the sawmill), so a camp is never taken for a mill
+		const FWbWorksKind* Taker = nullptr;
+		int32 Becomes = -1;
+		if (S.Kind == EWbSiteKind::Source && !Ag.bDormant && S.Outputs.Num() > 0)
+		{
+			for (const FWbWorksKind& K : Game->Chain().WorksKinds()) { if (!Taker && K.Takes.Contains(S.Outputs[0].Good)) { Taker = &K; Becomes = K.Makes.Num() ? K.Makes[0] : -1; } }
+		}
+		const float ArrowW = 13.0f;
+		if (Taker) { Wd += ArrowW + 4.0f + PicW(Taker->Picture, Ht - 4.0f) + 3.0f; }
 		FWbRect R(P.X - Wd * 0.5f, P.Y - Ht - 6.0f, Wd, Ht + 4.0f);
 		// a station's sign beside it (a works by its station): the chip steps up above the sign
 		for (int32 Pass = 0; Pass < 2; ++Pass)
@@ -172,6 +181,12 @@ void FWbPanels::WorldChips()
 		X += Pic(S.Picture, FWbRect(X, R.Y + 3.0f, PicW(S.Picture, Ht - 2.0f), Ht - 2.0f), Ag.bDormant ? 0.7f : S.bServed || S.Kind == EWbSiteKind::Works ? 1.0f : 0.85f, true, Ag.bDormant).W + 4.0f;
 		if (Ag.bDormant) { D.Padlock(X + 7.0f, R.Y + R.H * 0.5f, 15.0f); }
 		else { for (const FWbGoodCount& G : Shown) { X += Chip(X, R.Y + 4.0f, Ht - 4.0f, G.Picture, FString::FromInt(G.Count), S.Kind == EWbSiteKind::Works && S.Lacks.Contains(G.Good)) + 3.0f; } }
+		if (Taker)
+		{
+			D.IconBold(FName(TEXT("arrow_right")), X, R.Y + (R.H - ArrowW) * 0.5f, ArrowW, D.L.Ink2, 0.5f);
+			X += ArrowW + 4.0f;
+			X += Pic(Taker->Picture, FWbRect(X, R.Y + 4.0f, PicW(Taker->Picture, Ht - 4.0f), Ht - 4.0f), Taker->bLocked ? 0.55f : 0.9f, true, Taker->bLocked).W + 3.0f;
+		}
 		// why it is idle, as a mark on the chip's end
 		if (!Mk.Line.IsEmpty()) { Mark(Mk, X + Ht * 0.5f, R.Y + R.H * 0.5f, Ht, Key, FName(*FString::Printf(TEXT("mark_%d_%u"), int32(S.Kind), S.Id))); }
 		// a little stalk down to the place
@@ -190,6 +205,8 @@ void FWbPanels::WorldChips()
 		}
 		if (Ag.bDormant) { H.Tip(FName(*FString::Printf(TEXT("chip_%d_%u"), int32(S.Kind), S.Id)), R, S.Name, FString(), Ag.LockPicture); }
 		else if (Mk.Line.IsEmpty() || !FWbRect(X, R.Y, Ht, R.H).Contains(H.MouseRef)) { Hint(R, FName(*FString::Printf(TEXT("chip_%d_%u"), int32(S.Kind), S.Id)), S.Name); }
+		// n5-first: over a source's chip, the recipe row of what its good becomes (camp, log wagon, sawmill, timber)
+		if (Becomes >= 0 && R.Contains(H.MouseRef)) { H.ChipRecipeGood = Becomes; H.ChipRecipeAnchor = R; }
 	}
 	// ---- step 2b: a train out of coal carries the fuel mark over the map (the selected train has it on its tag) ----
 	if (AWbTrains* Trains = Game->GetTrains())

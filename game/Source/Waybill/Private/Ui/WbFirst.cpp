@@ -43,8 +43,13 @@ void FWbHud::GuideCue(const FWbRect& R, float Radius, int32 Index)
 	const float Rd = Radius >= 0.0f ? Radius : L.RadiusWell;
 	for (FWbShadowLayer Layer : L.PulseGlow) { Layer.C = Layer.C.MulA(0.55f + 0.45f * B); D.Shadow(R, Layer, Rd); }
 	D.Stroke(R.Inset(-3.0f), L.Accent.WithA(0.9f), Rd + 3.0f, 2.0f, false);
-	const float Cs = 18.0f, Cx = R.X + R.W * 0.5f, Cy = R.Y - 13.0f - 5.0f * B;
-	D.IconBold(FName(TEXT("chevron_down")), Cx - Cs * 0.5f, Cy - Cs * 0.5f, Cs, L.Accent, 0.8f);
+	// the chevron in a small cream disc, so it reads over grass and water as over a card
+	const float Cs = 16.0f, Dr = 12.0f, Cx = R.X + R.W * 0.5f, Cy = R.Y - 18.0f - 5.0f * B;
+	const FWbRect Disc(Cx - Dr, Cy - Dr, 2.0f * Dr, 2.0f * Dr);
+	for (const FWbShadowLayer& Sh : L.ShadowTight) { D.Shadow(Disc, Sh, Dr); }
+	D.Fill(Disc, L.CardSolid, Dr);
+	D.Stroke(Disc, L.Accent.WithA(0.8f), Dr, 1.5f, false);
+	D.IconBold(FName(TEXT("chevron_down")), Cx - Cs * 0.5f, Cy - Cs * 0.5f + 1.0f, Cs, L.Accent, 0.8f);
 }
 
 void FWbHud::FirstRow()
@@ -83,7 +88,8 @@ void FWbHud::FirstRow()
 			D.Fill(Pr.Inset(-4.0f), L.AccentWash, 8.0f);
 			D.Stroke(Pr.Inset(-4.0f), L.Accent.WithA(0.7f + 0.3f * B), 8.0f, 2.0f, false);
 		}
-		D.PictureOr(Lk.Picture, TEXT("goods"), Pr, !Lk.bDone && !bPresent, Lk.bDone || bPresent ? 1.0f : 0.45f);
+		const bool bStands = Lk.bDone || Lk.bTrouble || bPresent;
+		D.PictureOr(Lk.Picture, TEXT("goods"), Pr, !bStands, bStands ? 1.0f : 0.5f);
 		// a small mark in its corner: ticked when it stands, red when it stands and does not do its part
 		const float Mr = 8.0f, Mx = Pr.R() - 2.0f, My = Pr.B() - 2.0f;
 		if (Lk.bTrouble)
@@ -104,7 +110,12 @@ void FWbHud::FirstRow()
 		if (bPresent)
 		{
 			const float B = 0.5f + 0.5f * FMath::Sin(float(Now) * 2.0f * PI / 1.4f);
-			D.IconBold(FName(TEXT("chevron_down")), Pr.X + Ps * 0.5f - 8.0f, R.Y - 12.0f - 4.0f * B, 16.0f, L.Accent, 0.8f);
+			const float Dr = 11.0f, Cx2 = Pr.X + Ps * 0.5f, Cy2 = R.Y - 14.0f - 4.0f * B;
+			const FWbRect Disc(Cx2 - Dr, Cy2 - Dr, 2.0f * Dr, 2.0f * Dr);
+			for (const FWbShadowLayer& Sh : L.ShadowTight) { D.Shadow(Disc, Sh, Dr); }
+			D.Fill(Disc, L.CardSolid, Dr);
+			D.Stroke(Disc, L.Accent.WithA(0.8f), Dr, 1.5f, false);
+			D.IconBold(FName(TEXT("chevron_down")), Cx2 - 7.5f, Cy2 - 6.5f, 15.0f, L.Accent, 0.8f);
 		}
 		Cx += Ps;
 	}
@@ -164,4 +175,39 @@ void FWbHud::GuideGhost()
 	if (Key == GhostShownKey) { return; }
 	GhostShownKey = Key;
 	Cd->ShowSuggest(bShow, Gd.GhostKind, Gd.GhostTiles, Gd.GhostTurn);
+}
+
+void FWbHud::StationReachCard(float X, float& Y)
+{
+	// placing a station: what it would give and take there, as pictures (logs come in at a camp; a sawmill takes logs;
+	// a town gives and takes passengers): goods in, an arrow, the station, an arrow, goods taken
+	const FWbChain& Ch = Game->Chain();
+	TArray<FName> Gives, Takes;
+	for (const FWbSite& S : Ch.Sites())
+	{
+		if (!S.bLit || S.Kind == EWbSiteKind::Station) { continue; }
+		if (S.Kind == EWbSiteKind::Source && !S.bDormant) { for (const FWbGoodCount& G : S.Outputs) { if (const FWbGood* Gd = Ch.Good(G.Good)) { Gives.AddUnique(Gd->Picture); } } }
+		if (S.Kind == EWbSiteKind::Works && Ch.WorksKinds().IsValidIndex(S.WorksKind)) { for (int32 G : Ch.WorksKinds()[S.WorksKind].Takes) { if (const FWbGood* Gd = Ch.Good(G)) { Takes.AddUnique(Gd->Picture); } } }
+	}
+	if (Ch.GhostTown() && Ch.IsAge())
+	{
+		const int32 People = Ch.GoodIndex(TEXT("passengers"));
+		if (const FWbGood* Gd = Ch.Good(People)) { Gives.AddUnique(Gd->Picture); Takes.AddUnique(Gd->Picture); }
+	}
+	const FWbLook& L = D.L;
+	const float Ps = 26.0f, As = 12.0f, Pad = 6.0f;
+	const bool bNothing = Gives.Num() == 0 && Takes.Num() == 0;
+	const int32 N = Gives.Num() + Takes.Num() + 1;
+	const float Wd = Pad * 2.0f + N * (Ps + 2.0f) + (Gives.Num() ? As + 6.0f : 0.0f) + (Takes.Num() ? As + 6.0f : 0.0f);
+	const FWbRect R(FMath::Min(X, W - Wd - 6.0f), Y, Wd, Ps + 2.0f * Pad - 2.0f);
+	const FWbArrive Arrive(D, WbKey(TEXT("station_reach_card")), R, EWbArrive::Fade);
+	D.Card(R, 4.0f);
+	float Cx = R.X + Pad;
+	const float Py = R.Y + (R.H - Ps) * 0.5f;
+	for (const FName& G : Gives) { D.PictureOr(G, TEXT("goods"), FWbRect(Cx, Py, Ps, Ps)); Cx += Ps + 2.0f; }
+	if (Gives.Num()) { D.IconBold(FName(TEXT("arrow_right")), Cx + 2.0f, R.Y + (R.H - As) * 0.5f, As, L.Ink2, 0.5f); Cx += As + 6.0f; }
+	D.PictureOr(TEXT("pic_station"), TEXT("station"), FWbRect(Cx, Py, Ps, Ps), bNothing, bNothing ? 0.5f : 1.0f); Cx += Ps + 2.0f;
+	if (Takes.Num()) { D.IconBold(FName(TEXT("arrow_right")), Cx + 2.0f, R.Y + (R.H - As) * 0.5f, As, L.Ink2, 0.5f); Cx += As + 6.0f; }
+	for (const FName& G : Takes) { D.PictureOr(G, TEXT("goods"), FWbRect(Cx, Py, Ps, Ps)); Cx += Ps + 2.0f; }
+	Y = R.B() + 6.0f;
 }

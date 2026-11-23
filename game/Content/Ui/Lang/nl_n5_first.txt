@@ -1,0 +1,16 @@
+# Dutch for the first chain led by the hand and trains that cannot do their job (n5-first, 2026-11-23 evening).
+
+en: Train {1#}: nowhere to unload
+nl: Trein {1#}: nergens te lossen
+
+en: Train {1#}: nothing to load
+nl: Trein {1#}: niets te laden
+
+en: Train {1#}: no route
+nl: Trein {1#}: geen route
+
+en: Go there
+nl: Ga erheen
+
+en: Log train
+nl: Houttrein

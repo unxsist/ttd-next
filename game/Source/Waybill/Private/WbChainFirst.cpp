@@ -234,6 +234,16 @@ void FWbChain::FillTroubles()
 				// first (else what it loads there goes nowhere in turn), the nearest to the train
 				uint32 From = 0;
 				for (const wbg::VehicleLoad& V : L.vehicles) { if (V.carries && V.amount > 0 && int32(V.good) == T.Good) { From = V.from; } }
+				if (!From)
+				{
+					// nothing aboard yet: it loads next where it heads now, so the works goes by another of its stations
+					const std::vector<wbg::Order> Od = C.orders(I.id);
+					if (Od.size() > 0)
+					{
+						const wbg::Order& Cur = Od[size_t(FMath::Clamp(I.current_order, 0, int32(Od.size()) - 1))];
+						if (Cur.kind == wbg::OrderKind::Station) { From = Cur.target; }
+					}
+				}
 				FVector Ep = FVector::ZeroVector;
 				const bool bEp = Game->GetTrains() && Game->GetTrains()->EnginePos(I.id, Ep);
 				double Best = 1e30;

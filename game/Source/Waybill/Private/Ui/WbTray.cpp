@@ -231,7 +231,20 @@ void FWbHud::GoalCard()
 			D.PopXf();
 		}
 		// ui-alive: the bar eases to its value, a light runs along it when the deed advances, it flashes when it fills
-		D.Progress(FWbRect(Bx, Y + 24.0f, Bw, L.ProgressH), Dd.Need > 0 ? float(Dd.Have) / float(Dd.Need) : 1.0f, 1.0f, WbKey(TEXT("goal_deed"), N->Index, i));
+		// game-age (playtest 2b finding 7): a deed that counts by itself says how long it takes at the present rate, a
+		// small clock and minutes after its bar (a second pit visibly halves it); the bar is shortened for it
+		float BarW = Bw;
+		if (Dd.bCounts && !Dd.bDone && Dd.MinutesLeft > 0.0f)
+		{
+			const int32 Mn = FMath::Max(1, FMath::RoundToInt(Dd.MinutesLeft));
+			const FString Eta = (Mn > 999 ? FString(TEXT("999+")) : FString::FromInt(Mn)) + TEXT(" min");
+			const FWbFont Ef = L.Number(L.FsNum - 3.0f);
+			const float Ew = D.TextW(Eta, Ef), Cy = Y + 24.0f + L.ProgressH * 0.5f;
+			BarW = FMath::Max(40.0f, Bw - Ew - 13.0f - 12.0f);
+			D.Icon(TEXT("time"), Bx + BarW + 7.0f, Cy - 6.5f, 13.0f, L.Ink3);
+			D.TextBox(Bx + BarW + 23.0f, Cy - 8.0f, 16.0f, Eta, Ef, L.Ink3, Ew + 2.0f, 0.0f);
+		}
+		D.Progress(FWbRect(Bx, Y + 24.0f, BarW, L.ProgressH), Dd.Need > 0 ? float(Dd.Have) / float(Dd.Need) : 1.0f, 1.0f, WbKey(TEXT("goal_deed"), N->Index, i));
 		const FWbRect RowR(Dx, Y, Dw, Row);
 		GoalDeedRects.Add(RowR);
 		const FName DeedId(*FString::Printf(TEXT("goal_deed_%d"), i));

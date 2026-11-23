@@ -79,6 +79,8 @@ public:
 
 	/** 2a: what a command costs in goods ("60 timber"; "+60 timber" given back; empty when free). There is no money. */
 	static FString CostText(const wbg::Result& R);
+	/** The same as pictures: ("good_timber", 480) per good, the count without its sign (playtest 2b finding 8). */
+	static TArray<TPair<FName, int64>> CostGoods(const wbg::Result& R, bool& bRefund);
 
 public:
 	/** playtest 2a: also used by a plain click on the world (UWbGame::ClickWorld), so it reads the tile under the click, not last frame's. */

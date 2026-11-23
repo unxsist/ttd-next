@@ -52,6 +52,13 @@ struct FWbAgeState
 	uint64 PlatformsMapRev = ~0ull;
 	double StarvedSince = -1.0;
 	bool bCoalNews = false;
+	// the wait (playtest 2b findings 1 and 7)
+	double ActAt = 0.0;                     // FPlatformTime::Seconds() of the player's last command (a build, a buy, a refusal)
+	TMap<int32, int32> WaitBase;            // node * 16 + deed -> what fed it when its wait ring was first shown
+	TSet<int32> WaitAnswered;               // a source was added since: that deed is never ringed again
+	TMap<int32, TArray<TPair<int64, int64>>> DeedHist;  // node * 16 + deed -> (tick, have), one sample every 3 s of game time
+	uint64 DeedSampledAt = 0;
+	TMap<uint32, uint32> SceneryStop;       // a coach train on a map without the age: the station it last stood at (0 under way)
 };
 
 class FWbAgeImpl
@@ -105,6 +112,7 @@ void FWbChain::ResetAge()
 {
 	AgeState = MakeShared<FWbAgeState>();
 	AgeState->Began = FPlatformTime::Seconds();
+	AgeState->ActAt = AgeState->Began;
 	TownsV.Reset();
 	VehiclesV.Reset();
 	CrawlingV.Reset();
@@ -270,6 +278,7 @@ void FWbChain::FillAge(float Dt)
 	CrawlingV.Reset();
 	TSet<uint64> SeenAboard;
 	const std::vector<wbg::TrainInfo> Infos = C.train_infos();
+	const int32 People = GoodIndex(TEXT("passengers"));
 	TArray<uint32> Burners;     // trains under way whose engine burns coal
 	for (const wbg::TrainInfo& I : Infos)
 	{
@@ -277,6 +286,31 @@ void FWbChain::FillAge(float Dt)
 		if (I.crawling) { CrawlingV.Add(I.id); }
 		UWbAudio::OnTrainCrawl(I.id, I.crawling);     // sound-3: its chuff wheezes while it crawls
 		if (bAge && !I.depot && !I.standing && !I.stopped && C.train_fuel(I.id).burns) { Burners.Add(I.id); }
+		// playtest 2b (ui-alive's passenger flights at the demo's stops): on a map without the age the core's coaches carry
+		// nobody, so nothing boarded or alighted. As scenery only: when a coach train comes to stand at a station, some
+		// alight and some board (a few per coach, fixed by the train and the station), Stock 0, counted nowhere.
+		if (!bAge && People >= 0)
+		{
+			int32 Coaches = 0;
+			for (wbg::VehicleKind K : I.vehicles) { Coaches += K == wbg::VehicleKind::Coach ? 1 : 0; }
+			uint32& Was = St.SceneryStop.FindOrAdd(I.id, 0);
+			const uint32 Now_ = I.standing && !I.depot ? I.status_station : 0;
+			if (Coaches > 0 && Now_ != 0 && Now_ != Was && St.bPrimed)
+			{
+				if (const FWbSite* Ss = Site(EWbSiteKind::Station, Now_))
+				{
+					const FIntPoint Tile((Ss->Tiles.Min.X + Ss->Tiles.Max.X) / 2, (Ss->Tiles.Min.Y + Ss->Tiles.Max.Y) / 2);
+					const uint32 Hh = (I.id * 2654435761u) ^ (Now_ * 40503u);
+					const int32 Off = Coaches * (4 + int32(Hh % 7u)), On = Coaches * (3 + int32((Hh >> 8) % 8u));
+					PostGoods(EWbGoodsEventKind::Alighted, People, Off, 0, FIntPoint(-1, -1), Ss->Anchor, I.id, Now_, 0, Ss->Town);
+					if (GoodsEventsV.Num()) { GoodsEventsV.Last().bScenery = true; GoodsEventsV.Last().Tile = Tile; }
+					PostGoods(EWbGoodsEventKind::Boarded, People, On, 0, FIntPoint(-1, -1), Ss->Anchor, I.id, Now_, 0, Ss->Town);
+					if (GoodsEventsV.Num()) { GoodsEventsV.Last().bScenery = true; GoodsEventsV.Last().Tile = Tile; }
+					++SceneryPeopleEvents;
+				}
+			}
+			Was = Now_;
+		}
 		const wbg::TrainLoad L = C.train_cargo(I.id);
 		TMap<int32, int32> Tot;
 		for (const wbg::VehicleLoad& V : L.vehicles) { if (V.carries) { Tot.FindOrAdd(V.good) += V.amount; } }
@@ -367,6 +401,7 @@ void FWbChain::FillAge(float Dt)
 	const FWbTools& Tl = Game->Tools();
 	const bool bExec = Tl.ExecCount != St.ExecSeen;
 	St.ExecSeen = Tl.ExecCount;
+	if (bExec) { St.ActAt = Now; }
 	for (const FWbGood& Gd : GoodsV)
 	{
 		if (Gd.Index >= wbg::Core::good_count()) { continue; }
@@ -683,6 +718,36 @@ void FWbChain::FillAge(float Dt)
 		}
 	}
 
+	// ---- a deed that counts by itself: how fast it went lately, and how long it takes at that rate (playtest 2b finding
+	// 7: the goal card's small clock; a second pit visibly halves it). Measured here from the count's own history in game
+	// ticks (30 a second at normal speed), over the last three minutes of play; a count that went back starts again.
+	{
+		const uint64 Tk = C.tick();
+		const int64 Every = 90, Window = int64(FMath::Max(600.0f, FWbTune::Get().F(TEXT("guide.rate_window_s"), 180.0f) * 30.0f));
+		const bool bSample = Tk < St.DeedSampledAt || Tk >= St.DeedSampledAt + uint64(Every);
+		if (bSample) { St.DeedSampledAt = Tk; }
+		for (FWbNode& N : NodesV)
+		{
+			for (int32 I = 0; I < N.Deeds.Num(); ++I)
+			{
+				FWbDeed& D = N.Deeds[I];
+				D.bCounts = D.Kind == EWbDeedKind::Made || D.Kind == EWbDeedKind::Delivered || D.Kind == EWbDeedKind::Loaded
+					|| D.Kind == EWbDeedKind::PassengersCarried || D.Kind == EWbDeedKind::TownSize;
+				if (!D.bCounts || N.State == EWbNodeState::Later) { continue; }
+				if (D.bDone || D.Have >= D.Need) { D.MinutesLeft = 0.0f; continue; }
+				TArray<TPair<int64, int64>>& H = St.DeedHist.FindOrAdd(N.Index * 16 + I);
+				if (H.Num() && (int64(Tk) < H.Last().Key || D.Have < H.Last().Value)) { H.Reset(); }      // a load, a new map
+				if (bSample || H.Num() == 0) { H.Add(TPair<int64, int64>(int64(Tk), int64(D.Have))); }
+				while (H.Num() > 2 && H[1].Key <= int64(Tk) - Window) { H.RemoveAt(0); }
+				const int64 Span = int64(Tk) - H[0].Key;
+				if (Span < 900) { continue; }     // half a minute at least before a rate is said
+				const double PerTick = double(int64(D.Have) - H[0].Value) / double(Span);
+				D.PerMinute = float(PerTick * 1800.0);
+				D.MinutesLeft = PerTick > 0.0 ? float(double(D.Need - D.Have) / PerTick / 1800.0) : -1.0f;
+			}
+		}
+	}
+
 	FillGuide();
 	if (GuideV.Step != St.StepWas)
 	{
@@ -730,6 +795,14 @@ void FWbChain::FillGuide()
 	{
 		FWbGuideRing R;
 		R.Kind = Kind; R.Picture = S.Picture; R.Id = S.Id; R.Tiles = S.Tiles;
+		// playtest 2b finding 12: the ring hugs the place, never a wide extent (a 2a save's camp, a footprint not read):
+		// at most five tiles across, round the footprint's middle
+		if (R.Tiles.Width() <= 0 || R.Tiles.Height() <= 0 || R.Tiles.Width() > 5 || R.Tiles.Height() > 5)
+		{
+			const FIntPoint Mc = R.Tiles.Width() > 0 && R.Tiles.Height() > 0 ? FIntPoint((R.Tiles.Min.X + R.Tiles.Max.X) / 2, (R.Tiles.Min.Y + R.Tiles.Max.Y) / 2)
+				: FIntPoint(FMath::FloorToInt(S.Anchor.X / Wb::TileUU), FMath::FloorToInt(-S.Anchor.Y / Wb::TileUU));
+			R.Tiles = FIntRect(Mc.X - 2, Mc.Y - 2, Mc.X + 3, Mc.Y + 3);
+		}
 		R.World = S.Anchor; R.World.Z -= S.Kind == EWbSiteKind::Works ? 2000.0 : 900.0;
 		R.RadiusUU = float(FMath::Max(S.Tiles.Width(), S.Tiles.Height()) * Wb::TileUU * 0.75);
 		Gd.Rings.Add(R);
@@ -737,7 +810,10 @@ void FWbChain::FillGuide()
 	auto TownRing = [&Gd, this](const FWbTown& T)
 	{
 		FWbGuideRing R;
-		R.Kind = TEXT("town"); R.Picture = T.Picture; R.Id = T.Id; R.Tiles = T.Tiles;
+		// playtest 2b finding 12: round the town's middle, two to seven tiles across, never its whole extent (on a 2a save
+		// that was an arc across a third of the screen)
+		const int32 Rt = T.Tiles.Width() > 0 && T.Tiles.Height() > 0 && T.Tiles.Contains(T.Centre) ? FMath::Clamp(FMath::Max(T.Tiles.Width(), T.Tiles.Height()) / 4, 1, 3) : 2;
+		R.Kind = TEXT("town"); R.Picture = T.Picture; R.Id = T.Id; R.Tiles = FIntRect(T.Centre.X - Rt, T.Centre.Y - Rt, T.Centre.X + Rt + 1, T.Centre.Y + Rt + 1);
 		R.World = FWbAgeImpl::TileWorld(Game, T.Centre.X + 0.5, T.Centre.Y + 0.5);
 		R.RadiusUU = float(FMath::Clamp(FMath::Max(T.Tiles.Width(), T.Tiles.Height()) * 0.5, 2.0, 6.0) * Wb::TileUU);
 		Gd.Rings.Add(R);
@@ -974,6 +1050,62 @@ void FWbChain::FillGuide()
 		bool bAny = false;
 		for (const FWbNode& N : NodesV) { bAny |= N.State == EWbNodeState::Ready; }
 		if (bAny) { Gd.Step = TEXT("choose_node"); Gd.Button = TEXT("research_open"); }
+	}
+	// 4. (playtest 2b findings 1 and 7) the selected node's deed only counts by itself: after a minute with nothing
+	// built, ring what makes it go faster, one ring, gone at the next command; never again for a deed once a source was
+	// added for it
+	if (Gd.Step.IsNone() && AgeState.IsValid() && NodesV.IsValidIndex(SelectedV) && NodesV[SelectedV].State == EWbNodeState::Selected)
+	{
+		FWbAgeState& St = *AgeState;
+		const FWbNode& N = NodesV[SelectedV];
+		int32 Di = NodesV[SelectedV].Deeds.IsValidIndex(Gd.Deed) && !N.Deeds[Gd.Deed].bDone ? Gd.Deed : -1;
+		for (int32 I = 0; I < N.Deeds.Num() && Di < 0; ++I) { if (!N.Deeds[I].bDone) { Di = I; } }
+		const FWbDeed* D = N.Deeds.IsValidIndex(Di) ? &N.Deeds[Di] : nullptr;
+		const int32 Key = N.Index * 16 + Di;
+		if (D && D->bCounts && !St.WaitAnswered.Contains(Key))
+		{
+			// what feeds it now (the number that grows when he adds a source), and the thing to ring
+			const FWbSite* Src = nullptr; const FWbTown* Tw = nullptr; int32 Fed = 0;
+			const int32 Timber = GoodIndex(TEXT("timber")), Iron = GoodIndex(TEXT("iron")), Logs = GoodIndex(TEXT("logs"));
+			auto SourceOf = [&](int32 Kind)     // 0 camp, 1 pit, 2 mine
+			{
+				for (const FWbSite& S : SitesV) { if (S.Kind == EWbSiteKind::Source && S.Source == Kind && S.bServed) { ++Fed; } }
+				if (!Src) { Src = Nearest([Kind](const FWbSite& X) { return X.Kind == EWbSiteKind::Source && X.Source == Kind && !X.bDormant && !X.bServed; }); }
+			};
+			if (D->Kind == EWbDeedKind::PassengersCarried)
+			{
+				for (const FWbTown& T : TownsV) { Fed += T.bServed ? 1 : 0; }
+				Tw = NearestTown([](const FWbTown& X) { return !X.bServed; });
+			}
+			else if (D->Kind == EWbDeedKind::TownSize)
+			{
+				// the town on the line that wants timber, once towns want it (Town supplies open)
+				for (const FWbTown& T : TownsV)
+				{
+					for (const FWbTownWant& W : T.Wants) { if (W.Good == Timber && W.bOpen && W.Got > 0) { ++Fed; } }
+				}
+				const FWbTown* Best = nullptr;
+				for (const FWbTown& T : TownsV)
+				{
+					if (!T.bServed) { continue; }
+					for (const FWbTownWant& W : T.Wants) { if (W.Good == Timber && W.bOpen && W.Got == 0 && (!Best || T.Houses > Best->Houses)) { Best = &T; } }
+				}
+				Tw = Best;
+			}
+			else if (D->Good == Coal) { SourceOf(1); }
+			else if (D->Good == Ore) { SourceOf(2); }
+			else if (D->Good == Iron) { SourceOf(2); if (!Src) { SourceOf(1); } }
+			else if (D->Good == Timber || D->Good == Logs) { SourceOf(0); }
+			int32& Base = St.WaitBase.FindOrAdd(Key, -1);
+			if (Base >= 0 && Fed > Base) { St.WaitAnswered.Add(Key); }     // he added one: done with this deed
+			else if ((Src || Tw) && FPlatformTime::Seconds() - St.ActAt > FWbTune::Get().F(TEXT("guide.wait_after_s"), 60.0f))
+			{
+				if (Base < 0) { Base = Fed; }
+				Gd.Step = TEXT("wait_faster"); Gd.bWait = true; Gd.Deed = Di;
+				if (D->Good >= 0) { Gd.Good = D->Picture; }
+				if (Src) { Ring(*Src, TEXT("source")); } else { TownRing(*Tw); }
+			}
+		}
 	}
 	if (Gd.Rings.Num() > 2) { Gd.Rings.SetNum(2); }
 	PulseV = Gd.Button;

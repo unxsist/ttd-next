@@ -100,6 +100,9 @@ void FWbHud::StockStrip(float Dt)
 		}
 		const float Bump = D.M.Spring(StockBumpKey(C.Good), 0.0f, 7.0f, 0.5f);
 		const bool bBump = FMath::Abs(Bump) > 0.0005f;
+		// under the pointer the chip lifts (its recipe comes out below it)
+		D.Touch(WbKey(TEXT("stock_chip"), C.Good), Cr, Cr.Contains(MouseRef), false, false);
+		D.BeginControl(Cr);
 		if (bBump) { D.PushXf(FVector2f(0.0f, 0.0f), 1.0f + FMath::Clamp(Bump, -0.12f, 0.16f), FVector2f(Cr.X + Cr.W * 0.5f, Cr.Y + Cr.H * 0.5f), 1.0f); }
 		D.Card(Cr);
 		{
@@ -119,6 +122,7 @@ void FWbHud::StockStrip(float Dt)
 			D.Ripple(Cr.X + Cr.W * 0.5f, Cr.Y + Cr.H * 0.5f, Cr.H * 0.5f, Cr.H * 1.7f, FMath::Clamp((Opened - 0.2f) / 0.8f, 0.0f, 1.0f), FWbCol::Hex(0xE2A93B));
 		}
 		if (bBump) { D.PopXf(); }
+		D.EndControl();
 		Panes.Add(Cr);
 		// the hover shows how the good is made, in pictures (Recipe)
 		Ctls.Add({ FName(*FString::Printf(TEXT("stock_%d"), C.Good)), Cr, false, true });
@@ -158,6 +162,7 @@ void FWbHud::NewsTray()
 			const FWbFont Ft = L.Name(13.0f);
 			const float Tw = D.TextW(Line, Ft) + 24.0f;
 			const FWbRect Tr(R.X - 10.0f - Tw, R.Y + (Ds - 32.0f) * 0.5f, Tw, 32.0f);
+			const FWbArrive ArriveLine(D, WbKey(TEXT("news_line"), N.Id), Tr, EWbArrive::FromRight);     // ui-alive: the line slides out of its icon
 			for (const FWbShadowLayer& Sh : L.ShadowLift) { D.Shadow(Tr, Sh, 5.0f); }
 			D.Fill(Tr, L.CardSolid, 5.0f);
 			D.Stroke(Tr, L.Edge, 5.0f, 1.0f);
@@ -190,6 +195,9 @@ void FWbHud::GoalCard()
 	GoalDeedRects.Reset();
 	const FWbArrive Arrive(D, WbKey(TEXT("goal"), N->Index), R, EWbArrive::FromLeft);
 	const EWbLook S = Hit(Id, R);
+	// the whole card lifts under the pointer (a click opens the research tree)
+	struct FCtl2 { FWbDraw& Draw; FCtl2(FWbDraw& InDraw, const FWbRect& Rc) : Draw(InDraw) { Draw.BeginControl(Rc); } ~FCtl2() { Draw.EndControl(); } };
+	const FCtl2 Lift(D, R);
 	D.Card(R, -1.0f, S == EWbLook::Hover);
 	Panes.Add(R);
 	// the node's own picture (what it is about), dimmed with a padlock until the deeds are done; what it opens when the

@@ -45,3 +45,7 @@ add_test(NAME demo_railway COMMAND wb_headless --script ${CMAKE_CURRENT_SOURCE_D
 add_test(NAME chain_first COMMAND wb_headless --seed 1 --towns 1 --rivers 1 --fields 1 --camps 1 --script ${CMAKE_CURRENT_SOURCE_DIR}/tests/scripts/chain-first.txt)
 # 2a: the pace at normal speed (three camps joined one after another; the nodes at about 10, 25 and 45 minutes)
 add_test(NAME chain_pace COMMAND wb_headless --seed 1 --towns 1 --rivers 1 --fields 1 --camps 1 --script ${CMAKE_CURRENT_SOURCE_DIR}/tests/scripts/chain-pace.txt)
+# 2b (signals-2): two and three trains share the first line every player builds, with the passing places the helper
+# proposes (docs/rules/14-signals.md): the playtest's seed 7 line and chain-pace's first line on seed 1
+add_test(NAME share_seed7 COMMAND wb_headless --seed 7 --towns 1 --rivers 1 --fields 1 --camps 1 --script ${CMAKE_CURRENT_SOURCE_DIR}/tests/scripts/share-seed7.txt)
+add_test(NAME share_seed1 COMMAND wb_headless --seed 1 --towns 1 --rivers 1 --fields 1 --camps 1 --script ${CMAKE_CURRENT_SOURCE_DIR}/tests/scripts/share-seed1.txt)

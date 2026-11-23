@@ -262,6 +262,8 @@ Suggestion junction(const Ctx& c, TileXY t) {
   return b.sg;
 }
 
+bool lean_loop_at(const Ctx& c, const std::vector<TileXY>& cl);
+
 // A station: exits at every platform end that leads on, entries on the lines into its fans.
 Suggestion station(const Ctx& c, uint32_t st) {
   const State& s = c.s;
@@ -353,8 +355,10 @@ Suggestion station(const Ctx& c, uint32_t st) {
     if (junction_found) {
       // 2b: a junction that close may be the next station's fan (a line of nine tiles): it is this station's fan only
       // if these platforms are the nearest to it
+      // (nor is a passing loop the work built this station's fan, however near it lies)
       const TileXY jt0{reached_junction.x, reached_junction.y};
-      junction_found = fan_station(c, legs_of(c, cluster_of(c, jt0))) == st;
+      const std::vector<TileXY> cl0 = cluster_of(c, jt0);
+      junction_found = fan_station(c, legs_of(c, cl0)) == st && !lean_loop_at(c, cl0);
     }
     if (junction_found) {
       const TileXY jt{reached_junction.x, reached_junction.y};
@@ -1013,11 +1017,15 @@ void walk_line(const Ctx& c, Seg g, std::vector<LineEl>& out, LineEnd& end) {
       const TileXY j{n.x, n.y};
       const std::vector<TileXY> cl = cluster_of(c, j);
       if (!depot_spur(c, cl, legs)) {
+        if (lean_loop_at(c, cl)) {
+          end.kind = 2, end.junction = j, end.lean_loop = true;
+          return;
+        }
         if (const uint32_t st = fan_station(c, legs_of(c, cl))) {
           end.kind = 1, end.station = st, end.fan = true, end.junction = j;
           return;
         }
-        end.kind = 2, end.junction = j, end.lean_loop = lean_loop_at(c, cl);
+        end.kind = 2, end.junction = j;
         return;
       }
       // a depot's joining tiles: the line goes on along the other of its two tracks
@@ -1341,7 +1349,9 @@ Suggestion at_junction(const Ctx& c, TileXY t) {
   const State& s = c.s;
   const std::vector<TileXY> cl = cluster_of(c, t);
   const std::vector<Seg> legs = legs_of(c, cl);
-  if (const uint32_t st = fan_station(c, legs)) return station_answer(c, st);
+  const bool lean = lean_loop_at(c, cl);  // the helper's own loop is a loop, however near a station lies
+  if (!lean)
+    if (const uint32_t st = fan_station(c, legs)) return station_answer(c, st);
   // a depot joined to a single line is no junction to signal (a signal on each side of it would let two trains stand
   // nose to nose on the line): the line's passing place instead
   std::vector<Seg> line_legs;
@@ -1404,12 +1414,7 @@ Suggestion suggest_state(const State& s, TileXY t, Proposal* pick = nullptr) {
     for (int k = 0; k < 4; ++k) {
       opts.clear();
       next_segs(s, cur, opts);
-      if (opts.size() != 1) {
-        // the next tile is a junction offering several ways on
-        if (!opts.empty() && !opts.front().worm && junction_tile(s, {opts.front().x, opts.front().y}))
-          return at_junction(c, {opts.front().x, opts.front().y});
-        break;
-      }
+      if (opts.size() != 1) break;
       cur = opts.front();
       if (cur.worm) continue;
       if (const uint32_t st = station_of_tile(s, {cur.x, cur.y})) return station_answer(c, st);

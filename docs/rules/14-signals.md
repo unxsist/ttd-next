@@ -107,8 +107,10 @@ contract with the game is `core/include/wb/signals.h`.
 
 - The search of `09-orders-and-routes.md`, with TTD's penalties added: entering the back of a one-way path signal is
   not possible; passing the back of a two-way path signal costs 10 tiles; a red block signal facing the train costs 2
-  tiles; when reserving, a piece reserved or occupied by another train costs 10 tiles (so a free platform wins over a
-  busy one). Penalties, not bans, except the one-way back.
+  tiles; when reserving, a piece reserved or occupied by another train costs 10 tiles; a platform of the train's
+  destination that another train holds anywhere along it costs 30 (2b: so a free platform wins over a busy one also
+  when the train in it stands at the far end, and also when only the free platform has a signal at its end).
+  Penalties, not bans, except the one-way back.
 
 - **Where the way is chosen.** As in TTD, a train picks its branch at a junction when it comes to it, with the
   signals as they are then: on a map with signals the look-ahead's earlier choice is checked again within half a

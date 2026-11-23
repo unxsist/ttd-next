@@ -185,12 +185,21 @@ namespace wbg
 	struct SuggestedSignal { SignalAt signal; u8 why = 0; std::string reason; bool exists = false; };
 	struct Suggestion
 	{
-		u8 layout = 0;                      // 0 none, 1 junction, 2 passing loop, 3 terminus, 4 through station, 5 line, 6 unusual
+		u8 layout = 0;                      // 0 none, 1 junction, 2 passing loop, 3 terminus, 4 through station, 5 line, 6 unusual, 7 single line (no room to pass)
 		bool known = false;                 // the helper knows this layout
 		std::string text;                   // one sentence about the layout ("This layout is unusual: ...")
 		std::vector<SuggestedSignal> signals;
 		std::vector<SignalAt> remove;       // signals it would take away (inside a junction)
 		std::vector<TileRef> area;          // the tiles it looked at (outlined while pointing)
+		// signals-2 (2b, docs/rules/14-signals.md): the passing place the helper would build with the signals (a second
+		// platform at a one-platform terminus: layout 3; a passing loop on a single line: layout 2). PlaceSuggested
+		// builds all of it; preview(PlaceSuggested) gives the ghost and the cost. Layout 7: a single line with no room
+		// for a passing place: what is in the way (a reason's key and sentence) and where.
+		std::vector<PieceRef> track, platforms;
+		u32 station = 0;
+		bool builds = false;
+		std::string blocked_key, blocked_text;
+		i32 blocked_x = 0, blocked_y = 0;
 	};
 	/** A hint when trains block each other: kind 0 deadlock, 1 long wait, 2 no route, 3 no safe place, 4 crash, 5 depot
 	 *  blocked; the sentence, the place, the trains, and the helper's fix when it knows one. */

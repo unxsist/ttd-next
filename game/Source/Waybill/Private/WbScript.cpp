@@ -157,6 +157,12 @@ void FWbScript::Expect(const TArray<FString>& A)
 	else if (W == TEXT("hints_min")) { const int32 N = int32(C.hints().size()); Check(N >= I(2), Line, FString::FromInt(N)); }
 	else if (W == TEXT("cards_min")) { const int32 N = Game->Hud().Cards.Num(); Check(N >= I(2), Line, FString::FromInt(N)); }
 	else if (W == TEXT("suggest_known")) { Check(T.Suggestion.known && T.Suggestion.signals.size() > 0, Line, FString::Printf(TEXT("%s, %d signals: %s"), T.Suggestion.known ? TEXT("known") : TEXT("unknown"), int32(T.Suggestion.signals.size()), UTF8_TO_TCHAR(T.Suggestion.text.c_str()))); }
+	// signals-2 (2b): the helper's proposal in hand (platform tiles and track pieces at least), whether a tray icon's
+	// suggestion is held on screen, a station's platform tiles
+	else if (W == TEXT("suggest_builds_min")) { Check(T.Suggestion.known && T.Suggestion.builds && int32(T.Suggestion.platforms.size()) >= I(2) && int32(T.Suggestion.track.size()) >= I(3), Line, FString::Printf(TEXT("layout %d, %s, %d platform tiles, %d track pieces: %s"), int32(T.Suggestion.layout), T.Suggestion.known ? TEXT("known") : TEXT("unknown"), int32(T.Suggestion.platforms.size()), int32(T.Suggestion.track.size()), UTF8_TO_TCHAR(T.Suggestion.text.c_str()))); }
+	else if (W == TEXT("suggest_layout")) { Check(int32(T.Suggestion.layout) == I(2), Line, FString::Printf(TEXT("layout %d: %s"), int32(T.Suggestion.layout), UTF8_TO_TCHAR(T.Suggestion.text.c_str()))); }
+	else if (W == TEXT("pinned")) { Check((T.PinnedSuggest.X >= 0) == (I(2) != 0), Line, FString::Printf(TEXT("%d,%d"), T.PinnedSuggest.X, T.PinnedSuggest.Y)); }
+	else if (W == TEXT("station_tiles")) { const int32 N = int32(C.station_view(uint32(I(2))).tiles.size()); Check(N == I(3), Line, FString::FromInt(N)); }
 	else if (W == TEXT("stations")) { Check(int32(C.stations().size()) == I(2), Line, FString::FromInt(int32(C.stations().size()))); }
 	else if (W == TEXT("depots")) { Check(int32(C.depots().size()) == I(2), Line, FString::FromInt(int32(C.depots().size()))); }
 	else if (W == TEXT("orders")) { const int32 N = int32(C.orders(uint32(I(2))).size()); Check(N == I(3), Line, FString::FromInt(N)); }

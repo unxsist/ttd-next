@@ -525,6 +525,11 @@ namespace wbg
 		for (const wb::SuggestedSignal& s : g.signals) { o.signals.push_back(SuggestedSignal{ CopySig(s.signal), u8(s.why), wb::suggest_why_text(s.why), s.exists }); }
 		for (const wb::SignalAt& a : g.remove) { o.remove.push_back(CopySig(a)); }
 		for (const wb::TileXY& t : g.area) { o.area.push_back(TileRef{ t.x, t.y }); }
+		// signals-2 (2b): the passing place it would build, or what is in its way
+		for (const wb::SuggestedPiece& q : g.track) { o.track.push_back(PieceRef{ q.tile.x, q.tile.y, u8(q.piece), 0 }); }
+		for (const wb::SuggestedPiece& q : g.platforms) { o.platforms.push_back(PieceRef{ q.tile.x, q.tile.y, u8(q.piece), 0 }); }
+		o.station = g.station; o.builds = g.builds();
+		if (g.layout == wb::Layout::SingleLine) { o.blocked_key = wb::reason_key(g.blocked); o.blocked_text = wb::reason_text(g.blocked); o.blocked_x = g.blocked_at.x; o.blocked_y = g.blocked_at.y; }
 		return o;
 	}
 	std::vector<Hint> Core::hints() const

@@ -331,3 +331,25 @@ nl: Eerste aankomst
 
 en: The first train arrives at {1}.
 nl: De eerste trein komt aan in {1}.
+
+# signals-2 (2b, the night of 2026-11-23): the helper proposes the missing passing place
+en: A second platform, so one train can wait while the other leaves.
+nl: Een tweede perron, zodat de ene trein kan wachten terwijl de andere vertrekt.
+
+en: A passing loop, so trains can pass on this line.
+nl: Een passeerspoor, zodat treinen elkaar op deze lijn kunnen passeren.
+
+en: No room for a passing place here.
+nl: Hier is geen ruimte voor een passeerplek.
+
+en: Point at a station, a line or a junction: the helper shows what it would place. Click places it.
+nl: Wijs een station, een lijn of een splitsing aan: de helper laat zien wat hij zou plaatsen. Klik om het te plaatsen.
+
+en: Platform
+nl: Perron
+
+en: Passing loop
+nl: Passeerspoor
+
+en: Train {1#} and Train {2#} wait for each other here. A passing place would let them pass.
+nl: Trein {1} en trein {2} wachten hier op elkaar. Met een passeerplek kunnen ze elkaar passeren.

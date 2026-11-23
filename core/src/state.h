@@ -340,6 +340,13 @@ struct State {
   // 1c: signal caches (blocks.cpp; derived, never saved) and a counter for the game's signal models
   mutable SigCache sigc;
   uint64_t sig_revision = 1;
+  // 2b (signals-2): hints.cpp's memo of "the helper has a fix at this tile" (a reading, kept until the next command)
+  struct FixMemo {
+    uint64_t revision = 0, second = 0;
+    TileXY t;
+    uint8_t fix = 0;  // 0 nothing, 1 signals, 2 a passing place
+  };
+  mutable std::vector<FixMemo> fix_memo;
   // 2a: revisions for the game (not saved) and a cache of the towns linked by track
   uint64_t stock_rev = 1, works_rev = 1, research_rev = 1;
   mutable uint64_t link_net = ~0ull, link_stations = ~0ull;

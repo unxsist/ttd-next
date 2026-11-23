@@ -57,3 +57,9 @@ endforeach()
 # 2b: the soak: twenty trains on the age map, ten game hours, saved and loaded back every five game minutes beside a
 # copy that never is; the two must agree at every save (about a minute: most of it finding the lines)
 add_test(NAME age_soak COMMAND wb_headless --seed 1 --towns 1 --rivers 1 --fields 1 --camps 1 --mines 1 --script ${CMAKE_CURRENT_SOURCE_DIR}/tests/scripts/age-soak.txt)
+# 2b (signals-2): two and three trains share the first line every player builds, with the passing places the helper
+# proposes (docs/rules/14-signals.md): the playtest's seed 7 line and chain-pace's first line on seed 1
+add_test(NAME share_seed7 COMMAND wb_headless --seed 7 --towns 1 --rivers 1 --fields 1 --camps 1 --script ${CMAKE_CURRENT_SOURCE_DIR}/tests/scripts/share-seed7.txt)
+# the playtest's own play of finding 22 (a platform by hand at one end, Suggest there, the other end left): it locked
+add_test(NAME share_seed7_byhand COMMAND wb_headless --seed 7 --towns 1 --rivers 1 --fields 1 --camps 1 --script ${CMAKE_CURRENT_SOURCE_DIR}/tests/scripts/share-seed7-byhand.txt)
+add_test(NAME share_seed1 COMMAND wb_headless --seed 1 --towns 1 --rivers 1 --fields 1 --camps 1 --script ${CMAKE_CURRENT_SOURCE_DIR}/tests/scripts/share-seed1.txt)

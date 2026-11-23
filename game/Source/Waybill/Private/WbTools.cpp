@@ -72,6 +72,7 @@ void FWbTools::SetTool(EWbTool T)
 	if (bDragging) { bDragging = false; }
 	if (T != Tool) { bDepotExitSet = false; }
 	Tool = T;
+	PinnedSuggest = FIntPoint(-1, -1);     // signals-2
 	PickStation = PickDepot = 0;
 	if (T == EWbTool::None || T == EWbTool::Raise || T == EWbTool::Lower || T == EWbTool::Pick) { bRemove = false; }
 	ClearShown();
@@ -123,7 +124,11 @@ bool FWbTools::SameCmd(const wbg::Cmd& A, const wbg::Cmd& B)
 
 bool FWbTools::CommandNow(wbg::Cmd& C, TArray<wbg::PieceRef>& ExtraRed) const
 {
-	if (Tool == EWbTool::None || !bHover) { return false; }
+	wbg::Cmd& Out = C;
+	// signals-2: a suggestion held on screen (a tray icon led here) shows also while the pointer is over the interface
+	const bool bPinned = Tool == EWbTool::Signal && bSuggest && !bRemove && PinnedSuggest.X >= 0;
+	if (Tool == EWbTool::None || (!bHover && !bPinned)) { return false; }
+	if (!bHover) { return SignalCommand(Out); }
 	const wbg::Core& Core = Game->Core();
 	const int32 Tx = HoverTile.X, Ty = HoverTile.Y;
 	const wbg::Tile T = Core.tile(Tx, Ty);
@@ -336,7 +341,11 @@ bool FWbTools::SignalCommand(wbg::Cmd& C) const
 	{
 		// the helper: the junction, station approach, loop or line under the pointer, placed as one undo step
 		C.kind = wbg::CmdKind::PlaceSuggested; C.x = Tx; C.y = Ty;
-		return Core.tile(Tx, Ty).pieces != 0 || Core.tile(Tx, Ty).station != 0;
+		// signals-2: track, a station or a depot under the pointer answers for itself; anywhere else the suggestion a tray
+		// icon led to stays in hand
+		const bool bOwn = bHover && (Core.tile(Tx, Ty).pieces != 0 || Core.tile(Tx, Ty).station != 0 || Core.tile(Tx, Ty).depot != 0);
+		if (!bOwn && PinnedSuggest.X >= 0) { C.x = PinnedSuggest.X; C.y = PinnedSuggest.Y; return true; }
+		return bOwn;
 	}
 	const bool bMoved = bDragging && (DragStart.X != Tx || DragStart.Y != Ty);
 	const bool bRem = bRemove || (bMoved && bCtrlDrag);
@@ -380,22 +389,40 @@ void FWbTools::ShowSignal(const wbg::Cmd& C)
 		std::vector<wbg::SignalAt> Want, Gone;
 		for (const wbg::SuggestedSignal& S : Suggestion.signals) { if (!S.exists) { Want.push_back(S.signal); ++N; } }
 		for (const wbg::SignalAt& S : Suggestion.remove) { Gone.push_back(S); }
-		const wbg::Result R = Suggestion.known && N > 0 ? Core.preview(C) : wbg::Result();
-		Sg->ShowGhost(AWbSignals::ViewsOf(Core.preview_core(), Want), AWbSignals::ViewsOf(Core, Gone), true);
+		// signals-2 (2b): a passing place (a second platform, a passing loop) is previewed like any build: its track and
+		// platform as a ghost from the state it would make, the land it would shape, the cost at the pointer
+		const bool bBuilds = Suggestion.known && Suggestion.builds;
+		const wbg::Result R = Suggestion.known && (N > 0 || bBuilds) ? Core.preview(C) : wbg::Result();
+		if (bBuilds) { Game->GetRail()->ShowPreview(Core, Core.preview_core(), R, TArray<wbg::PieceRef>()); }
+		else if (Suggestion.layout == 7)
+		{
+			// no room for a passing place: the tile in the way in red
+			TArray<wbg::PieceRef> Red;
+			wbg::PieceRef P; P.x = Suggestion.blocked_x; P.y = Suggestion.blocked_y; P.piece = 0;
+			Red.Add(P);
+			Game->GetRail()->ShowPreview(Core, Core, wbg::Result(), Red);
+		}
+		Sg->ShowGhost(AWbSignals::ViewsOf(Core.preview_core(), Want), AWbSignals::ViewsOf(Core, Gone), !bBuilds || R.ok);
 		for (const wbg::SuggestedSignal& S : Suggestion.signals)
 		{
-			if (S.exists) { continue; }
+			if (S.exists || bBuilds) { continue; }     // a proposal says itself in one line: no sentence per signal
 			for (const wbg::SignalView& V : AWbSignals::ViewsOf(Core.preview_core(), { S.signal }))
 			{
 				if ((V.backward ? 2 : 1) & S.signal.facing) { Sg->Reasons.Add({ AWbSignals::ViewXf(V).TransformPosition(FVector(0, 260, 860)), UTF8_TO_TCHAR(S.reason.c_str()) }); }
 			}
 		}
 		for (const wbg::TileRef& T : Suggestion.area) { Sg->SuggestArea.Add(FIntPoint(T.x, T.y)); }
-		bPreviewOk = Suggestion.known && N > 0 && R.ok;
+		bPreviewOk = Suggestion.known && (N > 0 || bBuilds) && R.ok;
 		Preview = R;
 		if (!Suggestion.known) { Preview.ok = false; Preview.text = Suggestion.text.empty() ? "This layout is unusual: signal it by hand." : Suggestion.text; }
-		else if (N == 0) { Preview.ok = false; Preview.text = "These signals are already in place."; }
+		else if (N == 0 && !bBuilds) { Preview.ok = false; Preview.text = "These signals are already in place."; }
 		Tag = bPreviewOk ? FString::Printf(TEXT("%d %s"), N, N == 1 ? TEXT("signal") : TEXT("signals")) : FString();
+		if (bBuilds)     // signals-2: what it is in a word, and what it costs in goods (track and a small station are free)
+		{
+			Tag = Suggestion.platforms.empty() ? TEXT("Passing loop") : TEXT("Platform");
+			if (N) { Tag += FString::Printf(TEXT(" · %d %s"), N, N == 1 ? TEXT("signal") : TEXT("signals")); }
+		}
+		if ((bPreviewOk || bBuilds) && !CostText(R).IsEmpty()) { Tag += TEXT(" · ") + CostText(R); }
 		bHasPreview = true;
 		return;
 	}
@@ -422,9 +449,45 @@ void FWbTools::ShowSignal(const wbg::Cmd& C)
 bool FWbTools::SignalAction(const FString& Id)
 {
 	if (Id.StartsWith(TEXT("sig_kind_"))) { SignalKind = wbg::SignalKind(FMath::Clamp(FCString::Atoi(*Id.RightChop(9)), 0, 5)); bSuggest = false; if (Tool != EWbTool::Signal) { SetTool(EWbTool::Signal); } bHaveLast = false; UpdateHint(); return true; }
-	if (Id == TEXT("sig_suggest")) { if (Tool != EWbTool::Signal) { SetTool(EWbTool::Signal); } bSuggest = !bSuggest; bRemove = false; bHaveLast = false; ClearShown(); UpdateHint(); return true; }
+	if (Id == TEXT("sig_suggest")) { if (Tool != EWbTool::Signal) { SetTool(EWbTool::Signal); } bSuggest = !bSuggest; PinnedSuggest = FIntPoint(-1, -1); bRemove = false; bHaveLast = false; ClearShown(); UpdateHint(); return true; }
 	if (Id == TEXT("sig_every")) { static const int32 Steps[] = { 2, 3, 4, 5, 6, 8 }; int32 i = 0; while (i < 6 && Steps[i] <= SignalEvery) { ++i; } SignalEvery = Steps[i % 6]; bHaveLast = false; return true; }
 	return false;
+}
+
+// signals-2 (2b): a tray icon (a train held in its depot, trains that wait for each other) leads to the helper's answer
+bool FWbTools::SuggestAt(FIntPoint Tile)
+{
+	const wbg::Core& Core = Game->Core();
+	// the hint that lies there knows where its fix is asked (a train held in a depot: the depot)
+	FIntPoint At = Tile;
+	bool bLocked = false;
+	for (const wbg::Hint& H : Core.hints())
+	{
+		if (H.x != Tile.X || H.y != Tile.Y) { continue; }
+		if (H.has_fix) { At = FIntPoint(H.fix_x, H.fix_y); }
+		bLocked |= H.locked_by != 0;
+	}
+	if (bLocked) { return false; }     // signals are not researched yet: the icon shows the node instead
+	const wbg::Suggestion S = Core.suggest(At.X, At.Y);
+	int32 New = 0;
+	for (const wbg::SuggestedSignal& G : S.signals) { New += G.exists ? 0 : 1; }
+	if (!S.known || !(S.builds || New > 0 || !S.remove.empty())) { return false; }
+	SetTool(EWbTool::Signal);
+	bSuggest = true;
+	bRemove = false;
+	PinnedSuggest = At;
+	bHaveLast = false;
+	// the camera goes to what would be built, not to where the train waits
+	if (Game->GetRig() && S.area.size() > 0)
+	{
+		double X = 0, Y = 0;
+		for (const wbg::TileRef& T : S.area) { X += T.x + 0.5; Y += T.y + 0.5; }
+		Game->GetRig()->Target().Focus.X = X / double(S.area.size()) * Wb::TileUU;
+		Game->GetRig()->Target().Focus.Y = -Y / double(S.area.size()) * Wb::TileUU;
+		Game->bFollow = false;
+	}
+	UpdateHint();
+	return true;
 }
 
 void FWbTools::ClearShown()
@@ -660,6 +723,7 @@ void FWbTools::Release()
 		if (LastExec.ok && C.kind == wbg::CmdKind::PlaceWorks) { QuietTile = HoverTile; }     // 2a (playtest finding 7)
 		// a refusal is remembered for a moment: Ctrl+Z right after it must not undo something else (playtest 2a finding 21)
 		RefusedAt = LastExec.ok ? -1e9 : FPlatformTime::Seconds();
+		if (LastExec.ok && C.kind == wbg::CmdKind::PlaceSuggested) { PinnedSuggest = FIntPoint(-1, -1); }     // signals-2: placed
 		if (!LastExec.ok) { UE_LOG(LogWb, Display, TEXT("LogWb: tool %s refused: %s"), Name(Tool), UTF8_TO_TCHAR(LastExec.text.c_str())); }
 		else if (!CostText(LastExec).IsEmpty()) { Game->Hud().AddFloat(TEXT("−") + CostText(LastExec), HitUE); }     // 2a: the goods it took
 		// A placed train or a single tunnel puts nothing more in hand; the tool stays, as TTD's do.
@@ -741,7 +805,7 @@ void FWbTools::UpdateHint()
 		if (bSuggest)
 		{
 			if (bHasPreview && !Suggestion.text.empty()) { Hint = UTF8_TO_TCHAR(Suggestion.text.c_str()); bHintIsReason = !Suggestion.known; }
-			else { Hint = TEXT("Point at a junction, a station's approach or a passing loop: the helper shows the signals it would place. Click places them."); }
+			else { Hint = TEXT("Point at a station, a line or a junction: the helper shows what it would place. Click places it."); }
 		}
 		else { Hint = bRemove ? TEXT("Click a signal to remove it, or drag along the line.") : TEXT("Click beside the track: the signal is for trains on that side. Click it again to turn it, Ctrl+click changes its kind. Drag to place a row."); }
 		break;

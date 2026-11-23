@@ -688,7 +688,7 @@ bool UWbGame::OnKey(const FKey& Key, bool bDown, bool bCtrl, bool bShift, bool b
 	}
 	Held.Add(Key);
 	if (bRepeat) { return true; }
-	if (FWbSaveUi::Key(this, Key, bCtrl)) { Held.Remove(Key); return true; }     // 2b ui-age: Ctrl+S; Esc and Enter while the screen of saves is up
+	if (FWbSaveUi::Key(this, Key, bCtrl, bShift)) { Held.Remove(Key); return true; }     // 2b ui-age: Ctrl+Shift+S (the slots); Esc and Enter while the screen of saves is up
 	if (Key == EKeys::Escape)
 	{
 		if (Screen == EWbScreen::Settings) { SetScreen(ScreenBack); }
@@ -858,6 +858,7 @@ bool UWbGame::ClickWorld()
 	if (Ti.depot) { OpenPanel(EWbPanel::Depot, Ti.depot); return true; }
 	if (Ti.station) { OpenPanel(EWbPanel::Station, Ti.station); return true; }
 	if (const uint32 Wk = CoreSim->works_at(T.HoverTile.X, T.HoverTile.Y)) { OpenPanel(EWbPanel::Works, Wk); return true; }     // 2a ui-panels: a camp or a sawmill
+	if (ChainPtr) { if (const FWbTown* Tw = ChainPtr->TownAt(T.HoverTile.X, T.HoverTile.Y)) { OpenPanel(EWbPanel::Town, Tw->Id); return true; } }     // 2b ui-age: a house or a street of a town opens the town's card
 	return false;
 }
 

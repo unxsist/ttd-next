@@ -67,7 +67,7 @@ void FWbPanels::Research()
 		D.Fill(FWbRect(X0, Cy - 2.0f, X5 - X0, 4.0f), D.L.Divider, 2.0f);
 		if (Age > 0) { D.Fill(FWbRect(X0, Cy - 2.0f, StopX(Age) - X0, 4.0f), D.L.Accent, 2.0f); }
 		int32 InAge = 0, OpenInAge = 0;
-		for (const FWbNode& N : Nodes) { if (N.State != EWbNodeState::Later || N.Index == Tree.Gate) { ++InAge; OpenInAge += N.State == EWbNodeState::Open ? 1 : 0; } }
+		for (const FWbNode& N : Nodes) { if (N.Age == Tree.Age && (N.State != EWbNodeState::Later || N.Index == Tree.Gate)) { ++InAge; OpenInAge += N.State == EWbNodeState::Open ? 1 : 0; } }
 		if (Age < 5 && InAge > 0)
 		{
 			const float A0 = StopX(Age) + 84.0f, A1 = StopX(Age + 1) - 30.0f;
@@ -260,7 +260,7 @@ void FWbPanels::Research()
 		{
 			// every node of the age as a small dot in the door: teal once open (the gate asks for all of them)
 			TArray<const FWbNode*> Others;
-			for (const FWbNode& O : Nodes) { if (O.Index != Tree.Gate && (O.State != EWbNodeState::Later)) { Others.Add(&O); } }
+			for (const FWbNode& O : Nodes) { if (O.Index != Tree.Gate && O.Age == N.Age && O.State != EWbNodeState::Later) { Others.Add(&O); } }
 			if (Others.Num() > 0)
 			{
 				const float Ds = 22.0f, G = 6.0f;

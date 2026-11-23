@@ -94,19 +94,19 @@ waitsec 1
 jshot n3c_tree
 action research_close
 # the screen of saves: to load, to save, the question on a card
-action save_standin_7
-action load_screen
+action saves_standin_6
+action saves_load
 waitsec 1
-xmouse ui:save_pick_102
+xmouse ui:saves_pick_2
 wait 4
 jshot n3c_saves_load
-action save_close
-action save_screen
+action saves_close
+action saves_save
 waitsec 1
 jshot n3c_saves_save
-action save_delete_101
+action saves_ask_delete_4
 wait 4
 jshot n3c_saves_ask
-action save_no
-action save_close
+action saves_no
+action saves_close
 quit

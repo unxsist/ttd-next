@@ -194,7 +194,7 @@ void FWbPanels::WorldChips()
 		for (const wbg::TrainInfo& Ti : Game->Core().train_infos())
 		{
 			if (!Ti.has_engine || Ti.depot || (Game->Panel == EWbPanel::Train && Game->PanelId == Ti.id)) { continue; }
-			if (!WbAge::Train(Game, Ti.id).bCrawl) { continue; }
+			if (!WbAge::Crawls(Game, Ti.id)) { continue; }
 			FVector Wp;
 			FVector2f P;
 			if (!Trains->EnginePos(Ti.id, Wp) || !Rig->Project(Wp + FVector(0, 0, 900.0), P)) { continue; }
@@ -248,14 +248,14 @@ void FWbPanels::WorldChips()
 		X += D.TextBox(X, R.Y, Th, Houses, Nf, D.L.Ink) + 8.0f;
 		// growth toward the next size; the light runs while it is served
 		{
-			const float Fr = Tn.SizeTo <= 0 ? 1.0f : FMath::Clamp(float(Tn.Houses - Tn.SizeFrom) / float(FMath::Max(1, Tn.SizeTo - Tn.SizeFrom)), 0.0f, 1.0f);
+			const float Fr = Tn.NextAt <= 0 ? 1.0f : FMath::Clamp(Tn.TierProgress, 0.0f, 1.0f);
 			const FWbRect Br(X, R.Y + (Th - 6.0f) * 0.5f, Bw, 6.0f);
 			D.Fill(Br, D.L.Trough, 3.0f);
 			const float Fw = FMath::Max(6.0f, Br.W * Fr);
 			D.Fill(FWbRect(Br.X, Br.Y, Fw, 6.0f), Tn.bGrowing ? D.L.Accent : D.L.Accent.MulA(0.55f), 3.0f);
 			if (Tn.bGrowing)
 			{
-				const float Ph = FMath::Fmod(float(H.Now) * 0.7f, 1.0f);
+				const float Ph = FMath::Fmod(float(H.Now) * (0.35f + 0.25f * Tn.Pace), 1.0f);
 				D.PushClip(FWbRect(Br.X, Br.Y, Fw, 6.0f));
 				D.Fill(FWbRect(Br.X + (Fw + 16.0f) * Ph - 16.0f, Br.Y, 16.0f, 6.0f), FWbCol(1, 1, 1, 0.45f), 3.0f);
 				D.PopClip();

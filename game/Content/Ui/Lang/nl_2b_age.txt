@@ -45,8 +45,8 @@ nl: Het volgende huis
 en: Nobody brings it
 nl: Niemand brengt het
 
-en: Passengers: waiting, arriving and leaving a minute
-nl: Reizigers: wachtend, aankomend en vertrekkend per minuut
+en: Passengers: waiting, arrived, left
+nl: Reizigers: wachtend, aangekomen, vertrokken
 
 en: Load
 nl: Laden

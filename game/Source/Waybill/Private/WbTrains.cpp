@@ -20,11 +20,13 @@ namespace
 {
 	// the notes of step 1a-assets and 1b-assets.md: the bodies carry no wheels; wheelsets sit on their axles at their radius
 	// above the rail top and turn by distance / radius; the engines have two coupling rods on their crank pins.
-	enum EMesh { Engine, Wagon, Coach, WheelEngine, WheelSmall, WheelCoach, Rod, Tender, Van, ConRod, Crosshead, WagonTarp, WagonTimber, WagonCrates, LogWagon, LoadLogs, LoadTimber, WagonEmpty, NumMeshes };     // 2a: the chain's wagon and loads
+	enum EMesh { Engine, Wagon, Coach, WheelEngine, WheelSmall, WheelCoach, Rod, Tender, Van, ConRod, Crosshead, WagonTarp, WagonTimber, WagonCrates, LogWagon, LoadLogs, LoadTimber, WagonEmpty,
+		GoodsEngine, WheelGoods, GoodsRod, LoadCoal, LoadOre, LoadIron, NumMeshes };     // 2a: the chain's wagon and loads; 2b (game-age): the goods engine, coal, ore and iron as loads
 	const TCHAR* const Names[NumMeshes] = { TEXT("veh_tank_engine"), TEXT("veh_wagon_coal"), TEXT("veh_coach"), TEXT("veh_wheelset_engine"),
 		TEXT("veh_wheelset_small"), TEXT("veh_wheelset_coach"), TEXT("veh_tank_rod"), TEXT("veh_tender_engine"), TEXT("veh_covered_van"),
 		TEXT("veh_con_rod"), TEXT("veh_crosshead"), TEXT("veh_wagon_tarp"), TEXT("veh_wagon_timber"), TEXT("veh_wagon_crates"),
-		TEXT("veh_wagon_log"), TEXT("veh_load_logs"), TEXT("veh_load_timber"), TEXT("veh_wagon_empty") };
+		TEXT("veh_wagon_log"), TEXT("veh_load_logs"), TEXT("veh_load_timber"), TEXT("veh_wagon_empty"),
+		TEXT("veh_goods_engine"), TEXT("veh_wheelset_goods"), TEXT("veh_goods_rod"), TEXT("veh_load_coal"), TEXT("veh_load_ore"), TEXT("veh_load_iron") };
 
 	// Liveries (1a-assets.md "Liveries", 1b-assets.md van_paint): livery 0 is the mesh's own colours; the others swap
 	// painted slots for MI_<slot>__<livery>. Up to two slots a livery.
@@ -48,7 +50,7 @@ namespace
 	{
 		switch (Mesh)
 		{
-		case Engine: case Tender: Count = UE_ARRAY_COUNT(EngineLiveries); return EngineLiveries;
+		case Engine: case Tender: case GoodsEngine: Count = UE_ARRAY_COUNT(EngineLiveries); return EngineLiveries;
 		case Coach: Count = UE_ARRAY_COUNT(CoachLiveries); return CoachLiveries;
 		case Wagon: case WagonTarp: case WagonTimber: case WagonCrates: case WagonEmpty: case LogWagon: Count = UE_ARRAY_COUNT(WagonLiveries); return WagonLiveries;
 		case Van: Count = UE_ARRAY_COUNT(VanLiveries); return VanLiveries;
@@ -73,14 +75,14 @@ namespace
 		// hero-3 (train.livery_spread 1): trains take the liveries in turn, so a busy line always shows several (with the
 		// hash two trains of a test could both be maroon and the deep green never show): green, maroon, blue, green,
 		// black, maroon, green, blue for the engines, each with a coach livery that sits well with it
-		if ((Mesh == Engine || Mesh == Tender || Mesh == Coach) && FWbTune::Get().F(TEXT("train.livery_spread"), 1.0f) > 0.5f)
+		if ((Mesh == Engine || Mesh == Tender || Mesh == GoodsEngine || Mesh == Coach) && FWbTune::Get().F(TEXT("train.livery_spread"), 1.0f) > 0.5f)
 		{
 			static const int32 EngineTurn[8] = { 0, 2, 3, 0, 1, 2, 0, 3 };
 			static const int32 CoachTurn[8] = { 0, 0, 1, 1, 2, 0, 1, 1 };
 			const int32 Slot = int32((TrainId + 7u) % 8u);
 			return FMath::Min(N - 1, Mesh == Coach ? CoachTurn[Slot] : EngineTurn[Slot]);
 		}
-		if (Mesh == Engine || Mesh == Tender || Mesh == Coach) { return int32(Mix(TrainId, Mesh == Coach ? 7u : 3u) % uint32(N)); }
+		if (Mesh == Engine || Mesh == Tender || Mesh == GoodsEngine || Mesh == Coach) { return int32(Mix(TrainId, Mesh == Coach ? 7u : 3u) % uint32(N)); }
 		const uint32 V = Mix(TrainId * 64u + uint32(Index), 11u) % 4u;
 		return V < 2u ? 0 : int32(V) - 1;
 	}
@@ -194,7 +196,7 @@ UInstancedStaticMeshComponent* AWbTrains::Comp(int32 Index)
 	const int32 Mesh = Index / MaxLiveries, Livery = Index % MaxLiveries;
 	C = NewObject<UInstancedStaticMeshComponent>(this);
 	C->SetupAttachment(RootComponent);
-	C->SetStaticMesh(Mesh >= LogWagon && Mesh <= LoadTimber ? AWbChainDraw::PartMesh(Game, Names[Mesh]) : WbStandIns::Mesh(Game, Names[Mesh]));     // 2a: the chain's stand-ins until the art
+	C->SetStaticMesh((Mesh >= LogWagon && Mesh <= LoadTimber) || Mesh >= GoodsEngine ? AWbChainDraw::PartMesh(Game, Names[Mesh]) : WbStandIns::Mesh(Game, Names[Mesh]));     // 2a, 2b: the chain's stand-ins until the art
 	C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	C->SetCastShadow(true);
 	C->SetMobility(EComponentMobility::Movable);
@@ -274,12 +276,16 @@ void AWbTrains::Draw(float Alpha)
 			}
 			const FTransform Body(FRotator(V.pitch_deg, Wb::YawFromMapDeg(V.yaw_deg), 0.0), P);
 			DoorVeh.Add(FVector(V.x, V.y, V.yaw_deg));
-			const int32 K = V.kind == wbg::VehicleKind::TankEngine ? Engine : V.kind == wbg::VehicleKind::OpenWagon ? Wagon : V.kind == wbg::VehicleKind::TenderEngine ? Tender
-				: V.kind == wbg::VehicleKind::CoveredVan ? Van : V.kind == wbg::VehicleKind::LogWagon ? LogWagon /* 2a */ : Coach;
+			// 2b (game-age): the coal and the ore wagon are the open wagon with their load, the flat wagon is the bolster
+			// wagon with iron (the notes of step 2b-assets section 4); the goods engine is its own
+			const bool bOpenKind = V.kind == wbg::VehicleKind::OpenWagon || V.kind == wbg::VehicleKind::CoalWagon || V.kind == wbg::VehicleKind::OreWagon;
+			const bool bBolster = V.kind == wbg::VehicleKind::LogWagon || V.kind == wbg::VehicleKind::FlatWagon;
+			const int32 K = V.kind == wbg::VehicleKind::TankEngine ? Engine : bOpenKind ? Wagon : V.kind == wbg::VehicleKind::TenderEngine ? Tender
+				: V.kind == wbg::VehicleKind::GoodsEngine ? GoodsEngine : V.kind == wbg::VehicleKind::CoveredVan ? Van : bBolster ? LogWagon /* 2a */ : Coach;
 			// hero-3 (train.wagon_loads): an open wagon shows one of four loads, by the wagon (half of them coal); for show
 			// only, there is no cargo yet. A load whose art is not imported falls back to the coal wagon
 			int32 BodyMesh = K;
-			if (K == Wagon && !bCargo && FWbTune::Get().F(TEXT("train.wagon_loads"), 1.0f) > 0.5f)
+			if (V.kind == wbg::VehicleKind::OpenWagon && !bCargo && FWbTune::Get().F(TEXT("train.wagon_loads"), 1.0f) > 0.5f)
 			{
 				const uint32 L = Mix(T.id * 64u + uint32(i), 23u) % 20u;
 				const int32 Want = L < 10u ? Wagon : L < 14u ? WagonTarp : L < 17u ? WagonTimber : WagonCrates;
@@ -288,15 +294,26 @@ void AWbTrains::Draw(float Alpha)
 			// 2a: the chain's wagons: empty open wagons, the log wagon, and their loads when they carry something
 			const int32 Amount = i < int32(Cargo.vehicles.size()) && Cargo.vehicles[i].carries ? Cargo.vehicles[i].amount : 0;
 			if (bCargo && K == Wagon) { BodyMesh = WagonEmpty; }
-			if (Amount > 0 && (K == Wagon || K == LogWagon)) { Xf[(K == LogWagon ? LoadLogs : LoadTimber) * MaxLiveries].Add(Body); }
+			if (K == Wagon || K == LogWagon)
+			{
+				// 2b: the load by the good aboard (in a sandbox, where nothing is carried, by the wagon's kind, for show)
+				static const int32 ByGood[6] = { LoadLogs, LoadTimber, LoadCoal, LoadOre, LoadIron, -1 };
+				int32 Load = -1;
+				if (Amount > 0) { const uint8 G = Cargo.vehicles[i].good; Load = G < 6 ? ByGood[G] : -1; }
+				else if (!bCargo && V.kind == wbg::VehicleKind::OreWagon) { BodyMesh = WagonEmpty; Load = LoadOre; }
+				else if (!bCargo && V.kind == wbg::VehicleKind::FlatWagon) { Load = LoadIron; }
+				else if (!bCargo && V.kind == wbg::VehicleKind::LogWagon) { Load = LoadLogs; }
+				if (Load >= 0) { Xf[Load * MaxLiveries].Add(Body); }
+			}
 			Xf[BodyMesh * MaxLiveries + LiveryOf(BodyMesh, T.id, i)].Add(Body);
 			// hero-3: the body as the steam's clear view sees it: its middle at half height, half its length along it
 			SteamBodies.Add(Body.TransformPosition(FVector(0.0, 0.0, 190.0)));
-			SteamBodies.Add(Body.GetRotation().GetForwardVector() * (K == Engine || K == Tender ? 430.0 : 380.0));
-			if (K == Engine || K == Tender)
+			SteamBodies.Add(Body.GetRotation().GetForwardVector() * (K == Engine || K == Tender || K == GoodsEngine ? 430.0 : 380.0));
+			if (K == Engine || K == Tender || K == GoodsEngine)
 			{
-				// the chimney top: veh_tank_engine 2.72 m ahead of the middle, 3.92 m above the rail top; veh_tender_engine 3.0 m, 3.96 m
-				Chimneys.Add(T.id, FTransform(K == Engine ? FVector(272.0, 0.0, 392.0) : FVector(300.0, 0.0, 396.0)) * Body);
+				// the chimney top: veh_tank_engine 2.72 m ahead of the middle, 3.92 m above the rail top; veh_tender_engine 3.0 m, 3.96 m;
+				// veh_goods_engine 3.05 m, 3.98 m (the notes of step 2b-assets section 5)
+				Chimneys.Add(T.id, FTransform(K == Engine ? FVector(272.0, 0.0, 392.0) : K == Tender ? FVector(300.0, 0.0, 396.0) : FVector(305.0, 0.0, 398.0)) * Body);
 				if (const FVector* Last = LastEngine.Find(T.id)) { Speeds.Add(T.id, DtSteam > 0.0f ? float((P - *Last).Size() / DtSteam) : 0.0f); }
 				LastEngine.Add(T.id, P);
 			}
@@ -341,6 +358,17 @@ void AWbTrains::Draw(float Alpha)
 				Wheels(WheelSmall, 46.0, { -2.2, -3.25 });
 				Rods(70.0);
 			}
+			else if (K == GoodsEngine)
+			{
+				// 2b: veh_goods_engine: four coupled axles of radius 0.56 m at 2.66, 1.44, 0.22, -1.00, the tender's at -2.30,
+				// -3.30; one rod a side over the four pins, its origin on the third axle's pin, crank radius 0.28 m; inside
+				// cylinders, so no connecting rod or crosshead
+				Wheels(WheelGoods, 56.0, { 2.66, 1.44, 0.22, -1.00 });
+				Wheels(WheelSmall, 46.0, { -2.30, -3.30 });
+				const double T0 = Run / 56.0, R = 28.0, Rr = 56.0;
+				Xf[GoodsRod * MaxLiveries].Add(FTransform(FRotator::ZeroRotator, FVector(22.0 + R * FMath::Sin(HALF_PI + T0), -100.0, Rr + R * FMath::Cos(HALF_PI + T0))) * Body);
+				Xf[GoodsRod * MaxLiveries].Add(FTransform(FRotator(0.0, 180.0, 0.0), FVector(22.0 + R * FMath::Sin(T0), 100.0, Rr + R * FMath::Cos(T0))) * Body);
+			}
 			else if (K == Wagon || K == Van || K == LogWagon) { Wheels(WheelSmall, 46.0, { -1.9, 1.9 }); }     // 2a: the log wagon
 			else { Wheels(WheelCoach, 47.5, { -2.2, 2.2 }); }
 		}
@@ -358,13 +386,16 @@ void AWbTrains::Draw(float Alpha)
 			R->Place(FVector2D(P.X / Wb::TileUU, -P.Y / Wb::TileUU), R->GetView().Yaw, FWbTune::Get().F(TEXT("train.cam_tiles"), 12.0f));
 		}
 	}
+	// 2b (game-age): a train out of coal crawls with thin steam (told apart at a glance): the steam is told which
+	AWbLife::ThinSteam.Reset();
+	for (const wbg::TrainInfo& Ti : Core.train_infos()) { if (Ti.crawling) { AWbLife::ThinSteam.Add(Ti.id); } }
 	Steam(DtSteam, Chimneys, Speeds);
 	Doors(Dt);
 	Drawn = 0;
 	for (int32 k = 0; k < NumMeshes * MaxLiveries; ++k)
 	{
 		const int32 Mesh = k / MaxLiveries;
-		if (Mesh <= Coach || Mesh == Tender || Mesh == Van || Mesh >= WagonTarp) { Drawn += Xf[k].Num(); }
+		if (Mesh <= Coach || Mesh == Tender || Mesh == Van || (Mesh >= WagonTarp && Mesh != WheelGoods && Mesh != GoodsRod)) { Drawn += Xf[k].Num(); }
 		if (!Kinds[k] && Xf[k].Num() == 0) { continue; }
 		// fix-2a: with last frame's transforms, by each part's key, so the upscaler sees them move (no smear)
 		Motion[k].Set(Comp(k), Xf[k], &XfKeys[k]);

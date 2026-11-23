@@ -25,7 +25,8 @@ namespace
 	TMap<FName, TStrongObjectPtr<UStaticMesh>> GChainMeshes;
 
 	const FColor Earth(112, 92, 66), Chips(150, 124, 86), LogEnd(176, 140, 92), Bark(92, 70, 50), Plank(196, 164, 118), Stone(132, 128, 120),
-		BrickC(140, 84, 62), SlateC(70, 74, 82), TimberC(104, 78, 54), Iron(60, 64, 70), White(240, 240, 236);
+		BrickC(140, 84, 62), SlateC(70, 74, 82), TimberC(104, 78, 54), Iron(60, 64, 70), White(240, 240, 236),
+		CoalC(34, 34, 38), OreC(128, 74, 54);
 
 	/** A neat log pile (Blender axes, metres): logs along Y, Layers layers high, over x X0..X1 at y Y0..Y1. */
 	void LogPile(FWbKit& K, float X0, float X1, float Y0, float Y1, int32 Layers, float R = 0.3f)
@@ -102,7 +103,7 @@ UStaticMesh* AWbChainDraw::PartMesh(UWbGame* Game, FName Name)
 		const int32 L = Level();
 		for (int32 S = 0; S < 3; ++S) { PlankStack(K, 12.0f, 22.5f, -11.0f + S * 8.0f, -5.0f + S * 8.0f, S < L ? 2 + L : (L > 0 && S == L ? 1 : 0)); }
 	}
-	else if (N.StartsWith(TEXT("st_goods_")))
+	else if (N.StartsWith(TEXT("st_goods_logs")) || N.StartsWith(TEXT("st_goods_timber")))
 	{
 		// on the platform's front-left half (x 0.3 .. 4.4, y 2.6 .. 6.9, top at 0.95); _r is the mirror
 		const float S = N.EndsWith(TEXT("_r")) ? -1.0f : 1.0f;
@@ -119,6 +120,80 @@ UStaticMesh* AWbChainDraw::PartMesh(UWbGame* Game, FName Name)
 	}
 	else if (N == TEXT("veh_load_logs")) { for (int32 i = 0; i < 6; ++i) { K.Box(FVector3f(0, -0.9f + (i % 4) * 0.6f, 1.4f + (i / 4) * 0.5f), FVector3f(7.2f, 0.5f, 0.5f), i % 2 ? Bark : LogEnd); } }
 	else if (N == TEXT("veh_load_timber")) { K.Box(FVector3f(0, 0, 1.55f), FVector3f(6.4f, 2.0f, 0.9f), Plank); }
+	// ---- 2b: stand-ins for the first age's parts (the notes of step 2b-assets) until art-age's meshes are imported ----
+	else if (N == TEXT("veh_load_coal")) { K.Box(FVector3f(0, 0, 1.7f), FVector3f(6.2f, 2.0f, 0.7f), CoalC); K.Box(FVector3f(0, 0, 2.15f), FVector3f(4.6f, 1.4f, 0.4f), CoalC); }
+	else if (N == TEXT("veh_load_ore")) { K.Box(FVector3f(0, 0, 1.6f), FVector3f(6.2f, 2.0f, 0.5f), OreC); K.Box(FVector3f(0, 0, 1.95f), FVector3f(4.2f, 1.3f, 0.3f), OreC); }
+	else if (N == TEXT("veh_load_iron")) { for (float X : { -1.7f, 1.7f }) { K.Box(FVector3f(X, 0, 1.35f), FVector3f(2.8f, 1.6f, 0.5f), Iron); } }
+	else if (N == TEXT("veh_goods_engine"))
+	{
+		const FColor Body(44, 60, 52);
+		K.Box(FVector3f(0, 0, 0.95f), FVector3f(7.6f, 2.4f, 0.5f), FColor(24, 24, 26));
+		K.Prism(FVector3f(-0.4f, 0, 2.5f), 1.0f, 4.2f, 10, Body, true);
+		K.Box(FVector3f(-0.9f, 0, 2.6f), FVector3f(1.7f, 2.7f, 2.8f), Body);
+		K.Box(FVector3f(-2.9f, 0, 2.0f), FVector3f(2.0f, 2.6f, 1.8f), Body);
+		K.Prism(FVector3f(3.05f, 0, 3.4f), 0.3f, 0.6f, 8, FColor(24, 24, 26));
+	}
+	else if (N == TEXT("wk_pit"))
+	{
+		// a headframe over the shaft, an engine house with a chimney, a screen shed along +X
+		K.Box(FVector3f(0, 0, 0.01f), FVector3f(31.0f, 31.0f, 0.04f), Earth);
+		for (float Sx : { -1.0f, 1.0f }) { for (float Sy : { -1.0f, 1.0f }) { K.Box(FVector3f(-2.0f + Sx * 1.8f, -3.0f + Sy * 1.8f, 5.6f), FVector3f(0.4f, 0.4f, 11.2f), TimberC); } }
+		K.Box(FVector3f(-2.0f, -3.0f, 11.2f), FVector3f(4.2f, 4.2f, 0.4f), TimberC);
+		K.Box(FVector3f(-12.0f, 4.5f, 2.6f), FVector3f(6.0f, 8.0f, 5.2f), BrickC);
+		K.Prism(FVector3f(-12.0f, 4.5f, 5.2f), 0.7f, 7.8f, 10, BrickC);
+		K.Box(FVector3f(12.5f, 0, 4.2f), FVector3f(5.0f, 20.0f, 3.0f), TimberC);
+		K.Box(FVector3f(12.5f, 0, 6.0f), FVector3f(5.6f, 20.6f, 0.5f), SlateC);
+	}
+	else if (N.StartsWith(TEXT("wk_pit_coal_"))) { const int32 L = Level(); K.Box(FVector3f(7.5f, 9.75f, 0.15f), FVector3f(12.0f, 10.5f, 0.3f), Bark); if (L > 0) { K.Box(FVector3f(7.5f, 9.75f, 0.3f + 0.4f * L), FVector3f(3.0f + 2.2f * L, 3.0f + 1.8f * L, 0.8f * L), CoalC); } }
+	else if (N == TEXT("wk_pit_shut") || N == TEXT("wk_mine_shut"))
+	{
+		// boarded up: a paling across the open side
+		for (float Y = -14.0f; Y <= 14.0f; Y += 2.0f) { K.Box(FVector3f(15.2f, Y, 1.0f), FVector3f(0.15f, 1.6f, 2.0f), Plank); }
+		K.Box(FVector3f(N == TEXT("wk_pit_shut") ? -2.0f : -3.0f, N == TEXT("wk_pit_shut") ? -3.0f : -2.0f, 1.2f), FVector3f(4.4f, 4.4f, 2.4f), Plank);
+	}
+	else if (N == TEXT("wk_mine"))
+	{
+		// a crag with an adit, a tramway to an ore bin at the +X edge
+		K.Box(FVector3f(0, 0, 0.01f), FVector3f(31.0f, 31.0f, 0.04f), Earth);
+		K.Box(FVector3f(-9.0f, 0, 3.6f), FVector3f(13.0f, 28.0f, 7.2f), Stone);
+		K.Box(FVector3f(-3.0f, -2.0f, 3.0f), FVector3f(1.2f, 2.6f, 2.6f), FColor(30, 28, 26));
+		K.Box(FVector3f(4.0f, -2.0f, 3.9f), FVector3f(14.0f, 1.6f, 0.3f), TimberC);
+		K.Box(FVector3f(12.5f, -2.0f, 3.2f), FVector3f(5.0f, 6.0f, 3.4f), TimberC);
+	}
+	else if (N.StartsWith(TEXT("wk_mine_ore_"))) { const int32 L = Level(); if (L > 0) { K.Box(FVector3f(8.5f, 8.0f, 0.3f * L), FVector3f(2.5f + 2.0f * L, 2.5f + 2.0f * L, 0.6f * L), OreC); } else { K.Box(FVector3f(8.5f, 8.0f, 0.05f), FVector3f(4.0f, 4.0f, 0.1f), Earth); } }
+	else if (N == TEXT("wk_ironworks"))
+	{
+		// the blast furnace with its stoves, the casting shed, the tall chimney, bays at -X, the iron yard at +X
+		K.Box(FVector3f(0, 0, 0.01f), FVector3f(63.0f, 47.0f, 0.04f), Earth);
+		K.Prism(FVector3f(-2.0f, 2.0f, 0.0f), 4.2f, 19.6f, 12, BrickC);
+		for (float Y : { 8.0f, 12.0f, 16.0f }) { K.Prism(FVector3f(-10.0f, Y, 0.0f), 1.8f, 12.0f, 10, Iron); }
+		K.Box(FVector3f(8.0f, -4.0f, 4.0f), FVector3f(16.0f, 12.0f, 8.0f), BrickC);
+		K.Box(FVector3f(8.0f, -4.0f, 8.6f), FVector3f(16.8f, 12.8f, 1.2f), SlateC);
+		K.Prism(FVector3f(9.0f, 16.0f, 0.0f), 1.6f, 30.0f, 12, BrickC);
+		K.Box(FVector3f(18.0f, 12.0f, 3.5f), FVector3f(10.0f, 8.0f, 7.0f), BrickC);
+		K.Box(FVector3f(0, -23.0f, 0.55f), FVector3f(62.0f, 1.4f, 1.1f), TimberC);
+		for (float Y : { 14.75f, -10.75f }) { K.Box(FVector3f(-25.0f, Y, 0.6f), FVector3f(12.0f, 14.0f, 1.2f), Stone); }
+	}
+	else if (N.StartsWith(TEXT("wk_ironworks_ore_"))) { const int32 L = Level(); if (L > 0) { K.Box(FVector3f(-25.0f, 14.75f, 1.2f + 0.3f * L), FVector3f(10.0f, 12.0f, 0.6f * L), OreC); } else { K.Box(FVector3f(-25.0f, 14.75f, 1.25f), FVector3f(1.0f, 1.0f, 0.1f), Stone); } }
+	else if (N.StartsWith(TEXT("wk_ironworks_coal_"))) { const int32 L = Level(); if (L > 0) { K.Box(FVector3f(-25.0f, -10.75f, 1.2f + 0.3f * L), FVector3f(10.0f, 12.0f, 0.6f * L), CoalC); } else { K.Box(FVector3f(-25.0f, -10.75f, 1.25f), FVector3f(1.0f, 1.0f, 0.1f), Stone); } }
+	else if (N.StartsWith(TEXT("wk_ironworks_iron_"))) { const int32 L = Level(); K.Box(FVector3f(26.75f, -5.0f, 0.15f), FVector3f(8.0f, 24.0f, 0.3f), Bark); for (int32 i = 0; i < L; ++i) { K.Box(FVector3f(26.75f, -15.0f + i * 6.0f, 0.9f), FVector3f(6.0f, 4.0f, 1.2f), Iron); } }
+	else if (N.StartsWith(TEXT("st_goods_coal")) || N.StartsWith(TEXT("st_goods_ore")) || N.StartsWith(TEXT("st_goods_iron")))
+	{
+		const float S = N.EndsWith(TEXT("_r")) ? -1.0f : 1.0f;
+		const int32 L = FCString::Atoi(*N.Mid(N.Len() - 3, 1));
+		const FColor Cc = N.Contains(TEXT("coal")) ? CoalC : N.Contains(TEXT("ore")) ? OreC : Iron;
+		K.Box(FVector3f(2.35f, S * 4.75f, 1.0f + 0.2f * L), FVector3f(3.6f, 1.2f + 0.8f * L, 0.4f * L), Cc);
+	}
+	else if (N == TEXT("tw_site_s") || N == TEXT("tw_site_l"))
+	{
+		// a plot being built on: walls to the window heads, pole scaffolding on the road side (+X)
+		const float Wd = N == TEXT("tw_site_l") ? 15.0f : 9.0f, Hh = N == TEXT("tw_site_l") ? 5.0f : 3.0f;
+		K.Box(FVector3f(1.0f, 0, 0.02f), FVector3f(11.0f, Wd + 2.0f, 0.04f), Earth);
+		for (float Sy : { -1.0f, 1.0f }) { K.Box(FVector3f(1.2f, Sy * Wd * 0.5f, Hh * 0.5f), FVector3f(8.0f, 0.4f, Hh), BrickC); }
+		for (float Sx : { -2.8f, 5.2f }) { K.Box(FVector3f(Sx, 0, Hh * 0.5f), FVector3f(0.4f, Wd, Hh), BrickC); }
+		for (float Y = -Wd * 0.5f; Y <= Wd * 0.5f + 0.1f; Y += Wd / 3.0f) { K.Box(FVector3f(6.4f, Y, (Hh + 1.5f) * 0.5f), FVector3f(0.14f, 0.14f, Hh + 1.5f), TimberC); }
+		K.Box(FVector3f(6.0f, 0, Hh * 0.6f), FVector3f(1.0f, Wd, 0.1f), Plank);
+	}
 	else if (N == TEXT("chain_reach")) { K.Box(FVector3f(0, 0, 0), FVector3f(15.6f, 15.6f, 0.06f), White); }
 	else if (N == TEXT("chain_ring"))
 	{
@@ -331,14 +406,18 @@ void AWbChainDraw::TickDraw(float Dt)
 	uint32 Key = uint32(Ch.Sites().Num()) * 2654435761u;
 	for (const FWbSite& S : Ch.Sites())
 	{
-		Key = HashCombineFast(Key, GetTypeHash(S.Tiles.Min) ^ (uint32(S.Kind) << 28) ^ (uint32(S.Turn) << 24) ^ uint32(S.Stack) << 20);
+		Key = HashCombineFast(Key, GetTypeHash(S.Tiles.Min) ^ (uint32(S.Kind) << 28) ^ (uint32(S.Turn) << 24) ^ uint32(S.Stack) << 20 ^ (S.bDormant ? 0x8000u : 0u) ^ uint32(S.Source + 1) << 12);
 		for (const FWbGoodCount& G : S.Waiting) { Key = HashCombineFast(Key, uint32(G.Good) * 977u + uint32(G.Count)); }
 	}
 	Key = HashCombineFast(Key, uint32(C.revision()));
 	TArray<FVector> Chimneys;
 	for (const FWbSite& S : Ch.Sites())
 	{
-		if (S.Kind == EWbSiteKind::Works && S.bWorking) { Chimneys.Add(SiteXf(S.Tiles, S.Turn).TransformPosition(FVector(1300.0, -600.0, 1700.0))); }
+		if (!S.bWorking || S.Kind == EWbSiteKind::Station) { continue; }
+		// the smoke points (the notes of step 2a-assets, 2b-assets.md; Blender metres, y turned over for Unreal)
+		if (S.KindId == TEXT("sawmill")) { Chimneys.Add(SiteXf(S.Tiles, S.Turn).TransformPosition(FVector(1300.0, -600.0, 1700.0))); }
+		else if (S.KindId == TEXT("pit")) { Chimneys.Add(SiteXf(S.Tiles, S.Turn).TransformPosition(FVector(-1200.0, -450.0, 1300.0))); }
+		else if (S.KindId == TEXT("ironworks")) { Chimneys.Add(SiteXf(S.Tiles, S.Turn).TransformPosition(FVector(900.0, -1600.0, 3000.0))); }
 	}
 	Smoke(Chimneys);
 	NodeEvent(Dt);
@@ -361,17 +440,44 @@ void AWbChainDraw::TickDraw(float Dt)
 			X.SetScale3D(FVector(1.0, 1.0, 1.0 / Squash));
 		}
 		const int32 In = S.Waiting.Num() ? Level(S.Waiting[0].Count, S.Waiting[0].Cap) : 0;
-		if (S.Kind == EWbSiteKind::Camp)
+		auto Part = [&B, &X](const TCHAR* Name, int32 N = -1) { B.FindOrAdd(N < 0 ? FName(Name) : FName(*FString::Printf(TEXT("%s_%d"), Name, N))).Add(X); };
+		FVector CraneAt(1400.0, -600.0, 110.0);     // the crane's pillar in the works' frame (2b-assets.md section 6), Unreal cm
+		if (S.KindId == TEXT("camp")) { Part(TEXT("wk_camp")); Part(TEXT("wk_camp_logs"), In); }
+		else if (S.KindId == TEXT("pit"))
 		{
-			B.FindOrAdd(TEXT("wk_camp")).Add(X);
-			B.FindOrAdd(FName(*FString::Printf(TEXT("wk_camp_logs_%d"), In))).Add(X);
+			// asleep: boarded up, the heap's bare stance; awake: the heap by what waits
+			Part(TEXT("wk_pit")); Part(TEXT("wk_pit_coal"), S.bDormant ? 0 : In);
+			if (S.bDormant) { Part(TEXT("wk_pit_shut")); }
+			CraneAt = FVector(1340.0, 1260.0, 0.0);
+		}
+		else if (S.KindId == TEXT("mine"))
+		{
+			Part(TEXT("wk_mine")); Part(TEXT("wk_mine_ore"), S.bDormant ? 0 : In);
+			if (S.bDormant) { Part(TEXT("wk_mine_shut")); }
+			CraneAt = FVector(1340.0, -1260.0, 0.0);
+		}
+		else if (S.KindId == TEXT("ironworks"))
+		{
+			// the ore bay, the coal bay (each by its own input: the empty one shows what is missing), the iron yard
+			Part(TEXT("wk_ironworks"));
+			int32 OreL = 0, CoalL = 0;
+			for (const FWbGoodCount& G : S.Inputs)
+			{
+				const FWbGood* Gd = Ch.Good(G.Good);
+				if (Gd && Gd->Id == TEXT("iron_ore")) { OreL = Level(G.Count, G.Cap); }
+				else if (Gd && Gd->Id == TEXT("coal")) { CoalL = Level(G.Count, G.Cap); }
+			}
+			Part(TEXT("wk_ironworks_ore"), OreL); Part(TEXT("wk_ironworks_coal"), CoalL); Part(TEXT("wk_ironworks_iron"), FMath::Clamp(S.Stack, 0, 4));
+			CraneAt = FVector(2500.0, 2190.0, 110.0);
 		}
 		else
 		{
-			B.FindOrAdd(TEXT("wk_sawmill")).Add(X);
-			B.FindOrAdd(FName(*FString::Printf(TEXT("wk_sawmill_logs_%d"), In))).Add(X);
-			B.FindOrAdd(FName(*FString::Printf(TEXT("wk_sawmill_timber_%d"), FMath::Clamp(S.Stack, 0, 4)))).Add(X);
+			Part(TEXT("wk_sawmill")); Part(TEXT("wk_sawmill_logs"), In); Part(TEXT("wk_sawmill_timber"), FMath::Clamp(S.Stack, 0, 4));
+			CraneAt = FVector(1400.0, 1390.0, 110.0);
 		}
+		// the crane's fixed plinth and pillar stand with the works (what turns and hangs is life-works'); only once
+		// the art is imported: a works without it simply has no crane
+		if (Game->Assets().HasArt(TEXT("wk_crane_base"))) { B.FindOrAdd(TEXT("wk_crane_base")).Add(FTransform(CraneAt) * X); }
 	}
 	// goods waiting on a station's platforms: on the halves the furniture leaves free (WbRail.cpp AddPlatformParts),
 	// 10 to a level, three levels to a half
@@ -381,7 +487,11 @@ void AWbChainDraw::TickDraw(float Dt)
 		if (S.Kind != EWbSiteKind::Station) { continue; }
 		int32 Good = 0;
 		TArray<TPair<int32, int32>> Left;     // good, levels to place
-		for (const FWbGoodCount& G : S.Waiting) { if (G.Count > 0) { Left.Add({ G.Good, FMath::CeilToInt(G.Count / PerLevel) }); } }
+		for (const FWbGoodCount& G : S.Waiting)
+		{
+			const FWbGood* Gd = Ch.Good(G.Good);
+			if (G.Count > 0 && Gd && !Gd->bPeople) { Left.Add({ G.Good, FMath::CeilToInt(G.Count / PerLevel) }); }     // passengers are people on the platform (WbPeople)
+		}
 		if (Left.Num() == 0) { continue; }
 		// the free halves, those under no canopy first (a canopy hides what lies under it at the game camera)
 		struct FHalf { FTransform Xf; bool bLeft = true; int32 Score = 0; };
@@ -420,7 +530,10 @@ void AWbChainDraw::TickDraw(float Dt)
 				{
 					const int32 Lv = FMath::Min(3, Left[Good].Value);
 					Left[Good].Value -= Lv;
-					const TCHAR* GoodName = Left[Good].Key == 0 ? TEXT("logs") : TEXT("timber");
+					// st_goods_logs, _timber, _coal, _ore, _iron (the notes of step 2b-assets section 4)
+					const FWbGood* Gd = Ch.Good(Left[Good].Key);
+					const FString GoodId = Gd ? (Gd->Id == TEXT("iron_ore") ? FString(TEXT("ore")) : Gd->Id.ToString()) : FString(TEXT("timber"));
+					const TCHAR* GoodName = *GoodId;
 					const TCHAR* Side = H.bLeft ? TEXT("l") : TEXT("r");
 					const FTransform& X = H.Xf;
 					B.FindOrAdd(FName(*FString::Printf(TEXT("st_goods_%s_%d_%s"), GoodName, Lv, Side))).Add(X);
@@ -530,7 +643,8 @@ void AWbChainDraw::ShowGhost(bool bShow, int32 Kind, FIntRect Tiles, int32 Turn,
 	bGhostShown = true;
 	TMap<FName, TArray<FTransform>> B;
 	const FTransform X = SiteXf(Tiles, Turn);
-	B.FindOrAdd(bOk ? FName(TEXT("wk_sawmill")) : FName(TEXT("wk_sawmill#red"))).Add(X);
+	const TCHAR* Model = Kind == 4 ? TEXT("wk_ironworks") : TEXT("wk_sawmill");     // the core's works kind (1 sawmill, 4 ironworks)
+	B.FindOrAdd(bOk ? FName(Model) : FName(*(FString(Model) + TEXT("#red")))).Add(X);
 	// the reach it would have: an outline on the land (ShowReach)
 	ShowReach(true, Tiles);
 	if (!SafeGhost()) { return; }     // no ghost material in this checkout: no translucent ghost (never the grey checker)

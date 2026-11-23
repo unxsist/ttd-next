@@ -423,6 +423,15 @@ wbg::Result UWbGame::Exec(const wbg::Cmd& Cmd)
 bool UWbGame::Undo()
 {
 	// Undo plays the build animation backwards and faster: from the far end of the ripple back to where it began.
+	// game-age 2b (playtest 2a finding 21): right after a refusal nothing was built, so an undo takes nothing back (it
+	// used to undo the build before it); the next one undoes as always
+	if (FPlatformTime::Seconds() - ToolsPtr->RefusedAt < FWbTune::Get().F(TEXT("undo.after_refusal_s"), 4.0f))
+	{
+		ToolsPtr->RefusedAt = -1e9;
+		UWbAudio::OnUndo(false);
+		HudPtr->Toast(TEXT("Nothing was built"), 1.6f);
+		return false;
+	}
 	const FVector2D Origin = UndoOrigins.Num() ? UndoOrigins.Last() : FVector2D(-1, -1);
 	if (Origin.X >= 0.0) { Fx->SetNext(Origin, FWbTune::Get().F(TEXT("anim.undo_speed"), 1.8f), true); }
 	const wbg::Result R = CoreSim->undo();

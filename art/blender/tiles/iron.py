@@ -133,13 +133,20 @@ def furnace(g, rng):
     # the base: stone footing, brick, a dressed cornice; an arch in each free face, the one to the bank side glowing
     box(g, fx - b - 0.15, fy - b - 0.15, -0.5, fx + b + 0.15, fy + b + 0.15, 0.6, "tw_stone")
     ws = TW.walls(g, fx - b, fx + b, fy - b, fy + b, 0.6, 4.6, "tw_brick")
-    box(g, fx - b - 0.2, fy - b - 0.2, 4.6, fx + b + 0.2, fy + b + 0.2, 5.0, "tw_dressing")
+    # a brick cornice with a thin stone course, a leaded top round the stack (not a white slab)
+    box(g, fx - b - 0.14, fy - b - 0.14, 4.6, fx + b + 0.14, fy + b + 0.14, 4.92, "tw_brick_dark")
+    box(g, fx - b - 0.2, fy - b - 0.2, 4.5, fx + b + 0.2, fy + b + 0.2, 4.62, "tw_dressing")
+    box(g, fx - b - 0.16, fy - b - 0.16, 4.92, fx + b + 0.16, fy + b + 0.16, 5.0, "tw_lead")
     for side in ("-y", "+y", "-x"):
         w = ws[side]
         arch_slab(w, w.L / 2, 1.7, 0.6, 2.4, "tw_dressing", d=0.05)
         arch_slab(w, w.L / 2, 1.4, 0.6, 2.4, "wk_dark", d=0.08)
+    # the hearth seen through the arch on the bank side: firelight in the lower half of the opening, bars across it
     w = ws["-y"]
-    w.slab([(w.L / 2 + 0.5 * math.cos(a), 1.5 + 0.5 * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 12, endpoint=False)], 0.08, 0.1, "wk_glow")
+    arch_slab(w, w.L / 2, 0.95, 0.6, 1.25, "wk_glow", d=0.1)
+    for ds in (-0.5, 0.0, 0.5):
+        w.rect(w.L / 2 + ds - 0.05, 0.6, w.L / 2 + ds + 0.05, 2.3, 0.1, 0.13, "wk_iron")
+    w.rect(w.L / 2 - 1.0, 1.55, w.L / 2 + 1.0, 1.65, 0.1, 0.13, "wk_iron")
     for side in ("-y", "+y", "-x", "+x"):                             # corner pilasters
         w = ws[side]
         for s in (0.35, w.L - 0.35):

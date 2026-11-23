@@ -1,0 +1,78 @@
+# Extras for smoke_age that HAVE NOT RUN YET (2026-11-23): Remove on a signal, a depot, a bridge and a row of
+# track; the autosave's timer; the title's Continue. They use smoke_age's state (plan 4, six trains, the age done):
+# paste them into a copy of smoke_age.txt just before "a save written by step 2a's build" and run that copy.
+tool track
+remove off
+chain cam plan:4mid -35 30
+wait 4
+xdrag plan:4line0 plan:4line1 30
+expect exec_ok
+tool depot
+xmouse plan:4depot
+wait 4
+xclick
+expect exec_ok
+expect depots 7
+tool bridge
+chain cam plan:4bridge0 -35 24
+wait 3
+xmouse plan:4bridge0
+xpress
+xmouse plan:4bridge1
+wait 4
+xrelease
+expect exec_ok
+expect bridges 1
+tool signal
+sigkind 4
+suggest off
+chain cam plan:4mid -35 16
+wait 3
+xmouse plan:4mid
+wait 4
+xclick
+expect signals 1
+tool track
+remove on
+xmouse plan:4mid
+wait 4
+expect preview_ok
+xclick
+expect exec_ok
+expect signals 0
+chain cam plan:4depot -35 20
+wait 3
+xmouse plan:4depot
+wait 4
+expect preview_ok
+xclick
+expect exec_ok
+expect depots 6
+chain cam plan:4bridge0 -35 24
+wait 3
+xmouse plan:4bridge0
+wait 4
+expect preview_ok
+xclick
+expect exec_ok
+expect bridges 0
+chain cam plan:4mid -35 30
+wait 3
+xdrag plan:4line0 plan:4line1 30
+expect exec_ok
+remove off
+tool none
+savegame autosave on
+console wb.Set save.auto_s 2
+speed 1
+waitsec 5
+speed 0
+savegame autosave off
+console wb.Set save.auto_s 300
+expect save auto_2 used
+expect world_event saved
+action save_continue
+wait 10
+expect age done
+expect trains 6
+expect stations 12

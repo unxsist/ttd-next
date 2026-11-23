@@ -4,6 +4,7 @@
 // data (IsAgeStandIn()).
 #include "WbChain.h"
 #include "WbCamera.h"
+#include "WbChainDraw.h"
 #include "WbCommon.h"
 #include "WbGame.h"
 #include "WbLand.h"
@@ -507,6 +508,16 @@ void FWbChain::FillAge(float Dt)
 	}
 	BuildSitesV.Reset();
 	for (const FWbTown& T : TownsV) { BuildSitesV.Append(T.Sites); }
+	// a station being placed: the houses it would reach, the town it would serve
+	GhostHousesV = 0; GhostTownV = 0;
+	if (bAge && Game->Tools().GetTool() == EWbTool::Station && !Game->Tools().IsRemove() && Game->GetChainDraw() && Game->GetChainDraw()->IsReachShown())
+	{
+		const FIntRect A = Game->GetChainDraw()->ReachArea;
+		GhostHousesV = C.houses_in_reach(A.Min.X, A.Min.Y, A.Max.X - 1, A.Max.Y - 1, &GhostTownV);
+		for (FWbTown& T : TownsV) { T.bLit = GhostHousesV > 0 && T.Id == GhostTownV; }
+	}
+	MaxWagonsV = C.max_wagons();
+	MaxStationTilesV = int32(FMath::Min<int64>(C.max_station_tiles(), 100000));
 	// a town-size deed: the town nearest to it now
 	for (FWbNode& N : NodesV)
 	{

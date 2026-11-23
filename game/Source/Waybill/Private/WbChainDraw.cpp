@@ -422,6 +422,22 @@ void AWbChainDraw::TickDraw(float Dt)
 		else if (S.KindId == TEXT("ironworks")) { Chimneys.Add(SiteXf(S.Tiles, S.Turn).TransformPosition(FVector(900.0, -1600.0, 3000.0))); }
 	}
 	Smoke(Chimneys);
+	// 2b: the ironworks' casting floor glows while one works and dims to nothing when all stand (the art's emissive
+	// slot wk_glow, its parameter Glow; one material for all of them)
+	{
+		bool bIron = false;
+		for (const FWbSite& S : Ch.Sites()) { bIron |= S.KindId == TEXT("ironworks") && S.bWorking; }
+		GlowNow = FMath::FInterpTo(GlowNow, bIron ? 1.0f : 0.0f, Dt, 1.2f);
+		if (!GlowMid)
+		{
+			if (const TObjectPtr<UInstancedStaticMeshComponent>* Iw = Sites.Find(TEXT("wk_ironworks")))
+			{
+				const int32 Slot = *Iw ? (*Iw)->GetMaterialIndex(TEXT("wk_glow")) : INDEX_NONE;
+				if (Slot != INDEX_NONE) { GlowMid = (*Iw)->CreateDynamicMaterialInstance(Slot); }
+			}
+		}
+		if (GlowMid) { GlowMid->SetScalarParameterValue(TEXT("Glow"), GlowNow); }
+	}
 	NodeEvent(Dt);
 	if (Key == LastKey && !bSettling) { return; }
 	LastKey = Key;

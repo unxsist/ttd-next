@@ -1,0 +1,3 @@
+# Playtest 2b: where the towns of seed 1 are (for play3_wrong_headless.txt).
+towns
+sites

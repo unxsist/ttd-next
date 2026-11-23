@@ -8,7 +8,8 @@
 #   line 2  when 120 timber is free: a second camp to that sawmill (or to one of its own); the second train
 #   line 3  two minutes after Signalling: the two nearest towns linked, stations where the houses are; coaches
 #   line 4  a minute and a half after Coal: the nearest pit to a station with room for an ironworks later
-#   A stronger engine + 1 min       the passenger train becomes a tender engine with five coaches (it burns coal)
+#   A stronger engine + 1 min       the passenger train becomes a tender engine with five coaches (it burns coal);
+#                                   when 600 timber is saved again the first log train gets one too
 #   line 5  Town supplies + 1.5 min  a station by the sawmill to the nearest town: timber
 #   line 6  Iron + 2 min             the ironworks by the coal station; the nearest mine to it (a tender engine)
 #   A goods engine + 1.5 min         the coal train becomes a goods engine with five wagons
@@ -61,21 +62,35 @@ tick 1800
 useline towns
 lineswap tender coach 5
 clock the tender engine runs the passengers
+# ---- a second tender engine, for the first log train (five wagons, full loads: it waits at the camp and burns all the
+# same), when 600 timber is saved again; the timber trains (if they run already) held back meanwhile ----
+linestop timber1
+linestop timber2
+untilstock timber 600 60000
+useline 1
+lineswap tender log 5 full
+linestart timber1
+linestart timber2
+clock a tender engine hauls the logs
 # ---- the rest in whatever order the map opens it (`on <node>` lines run once that node is open) ----
 # Town supplies + 1.5 min: a station by each sawmill to the nearest town: timber (it leaves the stock there)
 # Iron + 2 min: the timber trains held back until 520 timber is saved; the ironworks by the coal station (400
 #   timber) and the nearest mine to it (a tender engine when 600 timber is free, else a tank engine)
 # A goods engine: every 300 iron buys one, in turn for the coal train, the ore train, the two log trains and the
-#   passenger train; when the coal chip warns (the strong engines burn more than one pit brings), another pit
+#   passenger train; whenever the engines in steam burn more than the coal trains bring, another pit is joined
 untilany 400000 8 9 10
 on 8 clock Town supplies opens
 on 8 tick 2700
 on 8 try routebuild Wsawmill:1 T1:4|T2:4|T1:1|T2:1
 on 8 nameline timber1
+on 8 untilstock timber 120 30000
 on 8 try linetrain tank open 3 full
 on 8 try routebuild Wsawmill:2 T1:4|T2:4|T1:1|T2:1
 on 8 nameline timber2
+on 8 linestop timber1
+on 8 untilstock timber 120 30000
 on 8 try linetrain tank open 3 full
+on 8 linestart timber1
 on 8 clock timber rides to town
 on 8 done
 on 9 clock Iron opens
@@ -104,48 +119,14 @@ on 8 clock Town supplies opens
 on 8 tick 2700
 on 8 try routebuild Wsawmill:1 T1:4|T2:4|T1:1|T2:1
 on 8 nameline timber1
+on 8 untilstock timber 120 30000
 on 8 try linetrain tank open 3 full
 on 8 try routebuild Wsawmill:2 T1:4|T2:4|T1:1|T2:1
 on 8 nameline timber2
+on 8 linestop timber1
+on 8 untilstock timber 120 30000
 on 8 try linetrain tank open 3 full
-on 8 clock timber rides to town
-on 8 done
-on 9 clock Iron opens
-on 9 tick 3600
-on 9 linestop timber1
-on 9 linestop timber2
-on 9 untilstock timber 520 60000
-on 9 useline coal
-on 9 lineworks ironworks
-on 9 routebuild m Wironworks|a14 fit ironworks
-on 9 nameline ore
-on 9 untilstock timber 400 30000
-on 9 lineworks ironworks
-on 9 try linetrain tender ore 5 full
-on 9 iftrainless untilstock timber 120 30000
-on 9 iftrainless linetrain tank ore 3 full
-on 9 ifnocoal routebuild k Wlast
-on 9 ifnocoal untilstock timber 120 30000
-on 9 ifnocoal linetrain tank coal 3 full
-on 9 linestart timber1
-on 9 linestart timber2
-on 9 clock the ore train starts
-on 9 done
-on 10 clock A goods engine opens
-on 10 untilstock iron 300 60000
-on 10 useline coal
-on 10 lineswap goods coal 5 full
-on 10 clock the goods engine hauls the coal
-on 10 done
-untilany 400000 8 9 10
-on 8 clock Town supplies opens
-on 8 tick 2700
-on 8 try routebuild Wsawmill:1 T1:4|T2:4|T1:1|T2:1
-on 8 nameline timber1
-on 8 try linetrain tank open 3 full
-on 8 try routebuild Wsawmill:2 T1:4|T2:4|T1:1|T2:1
-on 8 nameline timber2
-on 8 try linetrain tank open 3 full
+on 8 linestart timber1
 on 8 clock timber rides to town
 on 8 done
 on 9 clock Iron opens
@@ -173,47 +154,103 @@ on 10 clock A goods engine opens
 on 10 untilstock iron 300 60000
 on 10 useline coal
 on 10 lineswap goods coal 5 full
+on 10 ifdraining linestop timber1
+on 10 ifdraining linestop timber2
+on 10 ifdraining try routebuild k a12
+on 10 ifdraining untilstock timber 120 30000
+on 10 ifdraining try linetrain tank coal 3 full
+on 10 linestart timber1
+on 10 linestart timber2
 on 10 clock the goods engine hauls the coal
 on 10 done
-# ---- iron buys goods engines as it comes; when the coal chip warns, a second pit (and a third) ----
+untilany 400000 8 9 10
+on 8 clock Town supplies opens
+on 8 tick 2700
+on 8 try routebuild Wsawmill:1 T1:4|T2:4|T1:1|T2:1
+on 8 nameline timber1
+on 8 untilstock timber 120 30000
+on 8 try linetrain tank open 3 full
+on 8 try routebuild Wsawmill:2 T1:4|T2:4|T1:1|T2:1
+on 8 nameline timber2
+on 8 linestop timber1
+on 8 untilstock timber 120 30000
+on 8 try linetrain tank open 3 full
+on 8 linestart timber1
+on 8 clock timber rides to town
+on 8 done
+on 9 clock Iron opens
+on 9 tick 3600
+on 9 linestop timber1
+on 9 linestop timber2
+on 9 untilstock timber 520 60000
+on 9 useline coal
+on 9 lineworks ironworks
+on 9 routebuild m Wironworks|a14 fit ironworks
+on 9 nameline ore
+on 9 untilstock timber 400 30000
+on 9 lineworks ironworks
+on 9 try linetrain tender ore 5 full
+on 9 iftrainless untilstock timber 120 30000
+on 9 iftrainless linetrain tank ore 3 full
+on 9 ifnocoal routebuild k Wlast
+on 9 ifnocoal untilstock timber 120 30000
+on 9 ifnocoal linetrain tank coal 3 full
+on 9 linestart timber1
+on 9 linestart timber2
+on 9 clock the ore train starts
+on 9 done
+on 10 clock A goods engine opens
+on 10 untilstock iron 300 60000
+on 10 useline coal
+on 10 lineswap goods coal 5 full
+on 10 ifdraining linestop timber1
+on 10 ifdraining linestop timber2
+on 10 ifdraining try routebuild k a12
+on 10 ifdraining untilstock timber 120 30000
+on 10 ifdraining try linetrain tank coal 3 full
+on 10 linestart timber1
+on 10 linestart timber2
+on 10 clock the goods engine hauls the coal
+on 10 done
+# ---- iron buys goods engines as it comes; whenever more coal is burnt than comes in, another pit ----
 untilstock iron 300 90000
 useline ore
 lineswap goods ore 6 full
-iflow linestop timber1
-iflow linestop timber2
-iflow try routebuild k a12
-iflow untilstock timber 120 30000
-iflow try linetrain tank coal 3 full
+ifdraining linestop timber1
+ifdraining linestop timber2
+ifdraining try routebuild k a12
+ifdraining untilstock timber 120 30000
+ifdraining try linetrain tank coal 3 full
 linestart timber1
 linestart timber2
 untilstock iron 300 90000
 useline 1
 lineswap goods log 6 full
-iflow linestop timber1
-iflow linestop timber2
-iflow try routebuild k a12
-iflow untilstock timber 120 30000
-iflow try linetrain tank coal 3 full
+ifdraining linestop timber1
+ifdraining linestop timber2
+ifdraining try routebuild k a12
+ifdraining untilstock timber 120 30000
+ifdraining try linetrain tank coal 3 full
 linestart timber1
 linestart timber2
 untilstock iron 300 90000
 useline 2
 lineswap goods log 6 full
-iflow linestop timber1
-iflow linestop timber2
-iflow try routebuild k a12
-iflow untilstock timber 120 30000
-iflow try linetrain tank coal 3 full
+ifdraining linestop timber1
+ifdraining linestop timber2
+ifdraining try routebuild k a12
+ifdraining untilstock timber 120 30000
+ifdraining try linetrain tank coal 3 full
 linestart timber1
 linestart timber2
 untilstock iron 300 90000
 useline towns
 lineswap goods coach 6
-iflow linestop timber1
-iflow linestop timber2
-iflow try routebuild k a12
-iflow untilstock timber 120 30000
-iflow try linetrain tank coal 3 full
+ifdraining linestop timber1
+ifdraining linestop timber2
+ifdraining try routebuild k a12
+ifdraining untilstock timber 120 30000
+ifdraining try linetrain tank coal 3 full
 linestart timber1
 linestart timber2
 untilnode 5 600000
@@ -231,10 +268,11 @@ expect nodeat 8 24 46
 expect nodeat 3 56 63
 expect nodeat 7 56 115
 expect nodeat 9 89 96
-expect nodeat 10 104 120
-expect nodeat 11 132 150
+expect nodeat 10 104 134
+expect nodeat 11 132 160
 expect nodeat 5 158 212
 # what is held unspent: never more than about a quarter of an hour of iron; timber while its sawmills have a line to a town
 expect most iron 400
 expect most timber 1200
+expect most coal 1500
 expect houses 0 70

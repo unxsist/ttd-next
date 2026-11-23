@@ -1,0 +1,228 @@
+# Playtest 2b, session 6, the rules side: wrong on purpose in the first age, headless on seed 1 (the notes of step 2b-playtest).
+# The age's own headless play (age-first.txt) up to the first iron, then: the ironworks removed with goods inside and
+# undone (the same state hash?), a second ironworks beside the same coal station, timber spent to zero, a town boxed in
+# by track. Read the printed lines: this is a probe, not a test.
+# tools/buildpc/core-run.sh --label playtest headless --seed 1 --towns 1 --rivers 1 --fields 1 --camps 1 --mines 1 --script core/tests/scripts/play3_wrong_headless.txt
+expect sandbox 0
+expect works 15
+expect camps 6
+expect selected 1
+expect node 6 waiting
+expect node 5 waiting
+expect node 4 later
+expect asleep 8 1
+expect asleep 14 1
+strip
+station 61 88 64 88 WE
+track 65 88 WE 82 88
+station 83 88 86 88 WE
+works 82 89 sawmill
+expect ok
+depot 67 89 S
+works 122 94 ironworks
+expect lockedby 9
+buy 1 coal
+expect lockedby 6
+buy 1 ore
+expect lockedby 9
+buy 1 goods
+expect lockedby 10
+buy 1 tank
+expect ok
+buy 1 log
+buy 1 log
+buy 1 log
+order 1 add station 1
+order 1 fullload 0 1
+order 1 add station 2
+start 1
+station 82 92 85 92 WE
+track 86 92 WE 107 92
+track 108 92 SW 108 92
+track 108 91 SN 108 86
+station 108 82 108 85 SN
+expect ok
+depot 87 93 S
+people 3
+people 4
+tick 1200
+expect waiting 3 passengers 9
+expect waiting 4 passengers 10
+untilstock timber 120 18000
+buy 2 tank
+expect ok
+expect cost timber 120
+buy 2 coach
+expect ok
+expect cost timber 0
+buy 2 coach
+buy 2 coach
+order 2 add station 3
+order 2 add station 4
+start 2
+untilmade passengers 60 9000
+towns
+station 82 76 85 76 WE
+track 81 76 WE 80 76
+track 79 76 NE 79 76
+track 79 77 SN 79 82
+station 79 83 79 86 SN
+expect ok
+depot 80 77 S
+untilstock timber 120 18000
+buy 3 tank
+expect ok
+buy 3 log
+buy 3 log
+buy 3 log
+order 3 add station 5
+order 3 fullload 0 1
+order 3 add station 6
+start 3
+untilnode 1 90000
+clock Signalling opens
+untilnode 6 120000
+clock Coal opens
+expect asleep 8 0
+expect asleep 14 1
+strip
+station 114 102 117 102 WE
+track 118 102 WE 119 102
+track 120 102 SW 120 102
+track 120 101 SN 120 99
+station 120 95 120 98 SN
+expect ok
+depot 119 103 S
+untilstock timber 120 18000
+buy 4 tank
+expect ok
+buy 4 coal
+expect ok
+expect cost timber 0
+buy 4 coal
+buy 4 coal
+order 4 add station 7
+order 4 fullload 0 1
+order 4 add station 8
+start 4
+untilstock coal 60 9000
+untilstock coal 120 12000
+untilnode 3 200000
+clock Bridges and tunnels opens
+untilnode 2 200000
+clock A stronger engine opens
+save age-first.sav
+tick 600
+load age-first.sav
+expect stations 8
+expect trains 4
+expect node 2 open
+expect node 6 open
+expect stock coal 300
+untilnode 7 300000
+clock Passenger service opens
+untilnode 8 300000
+clock Town supplies opens
+untilnode 9 300000
+clock Iron opens
+expect asleep 14 0
+strip
+works 122 94 ironworks
+expect ok
+expect cost timber 400
+station 99 59 102 59 WE
+track 103 59 WE 118 59
+track 119 59 NW 119 59
+track 119 60 SN 119 87
+station 119 88 119 91 SN
+expect ok
+depot 104 60 S
+untilstock timber 120 18000
+buy 5 tank
+expect ok
+buy 5 ore
+expect ok
+buy 5 ore
+buy 5 ore
+order 5 add station 9
+order 5 fullload 0 1
+order 5 add station 10
+start 5
+untilmade iron 1 30000
+clock the first iron
+works
+# ---- the ironworks removed with ore, coal and iron inside, and undo ----
+tick 1800
+print == before removing the ironworks
+works
+stock
+hash
+unworks 122 94
+expect ok
+print == removed
+works
+stock
+undo
+expect ok
+print == undone
+works
+stock
+hash
+# ---- a second ironworks beside the same coal station (120 95..98), on its west side ----
+untilstock timber 400 60000
+works 115 95 ironworks
+print == second ironworks
+tick 9000
+works
+stock
+# ---- timber spent to zero: tank engines until the stock says no ----
+print == spending timber
+buy 1 tank
+buy 1 tank
+buy 1 tank
+buy 1 tank
+buy 1 tank
+buy 1 tank
+buy 1 tank
+buy 1 tank
+buy 1 tank
+buy 1 tank
+buy 1 tank
+buy 1 tank
+buy 1 tank
+buy 1 tank
+buy 1 tank
+buy 1 tank
+buy 1 tank
+buy 1 tank
+buy 1 tank
+buy 1 tank
+stock
+expect refused
+expect missing timber
+tick 1
+stock
+# ---- a town boxed in by track: Merrstad (hamlet, centre 35 80, box 34 79 - 36 81) ----
+print == Merrstad before
+towns
+track 34 78 WE 36 78
+track 33 78 SE 33 78
+track 37 78 SW 37 78
+track 37 79 SN 37 81
+track 37 82 NW 37 82
+track 34 82 WE 36 82
+track 33 82 NE 33 82
+track 33 79 SN 33 81
+expect ok
+townpoints 5 2000
+tick 6000
+print == Merrstad boxed in, 2000 points given
+towns
+untrack 34 78 WE 36 78
+untrack 33 78 SE 33 78
+untrack 37 78 SW 37 78
+townpoints 5 2000
+tick 6000
+print == Merrstad with the north side open again
+towns
+hash

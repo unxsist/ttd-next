@@ -1,0 +1,22 @@
+{
+ "id": "veh_load_coal",
+ "glb": "tiles/veh_load_coal.glb",
+ "tris": 768,
+ "bounds_m": {
+  "min": [
+   -3.33,
+   -1.135,
+   1.95
+  ],
+  "max": [
+   3.33,
+   1.135,
+   2.5318
+  ]
+ },
+ "slots": [
+  "vh_coal"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "as veh_wagon_empty (the middle of the vehicle on the rail top); draw at the open wagon's transform"
+}

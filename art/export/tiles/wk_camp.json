@@ -1,7 +1,7 @@
 {
  "id": "wk_camp",
  "glb": "tiles/wk_camp.glb",
- "tris": 9978,
+ "tris": 9776,
  "bounds_m": {
   "min": [
    -15.6115,
@@ -11,7 +11,7 @@
   "max": [
    15.7,
    16.0,
-   8.6144
+   4.0918
   ]
  },
  "slots": [
@@ -19,9 +19,8 @@
   "tw_timber",
   "tw_board",
   "wk_sticker",
-  "vh_rope",
-  "wk_iron",
   "tw_wood",
+  "wk_iron",
   "wk_bark",
   "wk_logend",
   "wk_felt",
@@ -51,5 +50,23 @@
    0.6,
    3.12
   ]
- ]
+ ],
+ "points": {
+  "crane": [
+   14.0,
+   6.0,
+   1.1
+  ]
+ },
+ "parts": {
+  "crane": {
+   "at": [
+    14.0,
+    6.0,
+    1.1
+   ],
+   "out_deg": 0,
+   "rest_deg": 150
+  }
+ }
 }

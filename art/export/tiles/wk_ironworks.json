@@ -1,0 +1,122 @@
+{
+ "id": "wk_ironworks",
+ "glb": "tiles/wk_ironworks.glb",
+ "tris": 22493,
+ "bounds_m": {
+  "min": [
+   -31.92,
+   -23.76,
+   -0.8933
+  ],
+  "max": [
+   31.92,
+   23.92,
+   30.0
+  ]
+ },
+ "slots": [
+  "wk_cinder",
+  "tw_stone",
+  "tw_dressing",
+  "rd_plank",
+  "tw_brick",
+  "tw_brick_dark",
+  "tw_lead",
+  "wk_dark",
+  "wk_glow",
+  "wk_iron",
+  "wk_stove",
+  "wk_red",
+  "tw_door",
+  "tw_gold",
+  "tw_glass",
+  "tw_trim",
+  "tw_slate",
+  "tw_iron",
+  "tw_ridge_slate",
+  "wk_sand",
+  "tw_board",
+  "tw_timber",
+  "gd_iron",
+  "tw_pot",
+  "tw_setts",
+  "tk_sleeper",
+  "wk_ore",
+  "vh_coal",
+  "tw_lamp_glass",
+  "wk_sticker",
+  "tw_rooftile",
+  "tw_ridge",
+  "tw_wood",
+  "vh_sack"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "the centre of the 4 x 3 footprint on the ground; ore and coal in at -X, iron out at +X, the loading bank along -Y",
+ "smoke": [
+  [
+   9.0,
+   16.0,
+   30.0
+  ]
+ ],
+ "smoke_name": "wk_ironworks.smoke",
+ "glow": [
+  [
+   6.0,
+   -1.0,
+   1.0
+  ]
+ ],
+ "glow_name": "wk_ironworks.glow",
+ "points": {
+  "smoke": [
+   9.0,
+   16.0,
+   30.0
+  ],
+  "glow": [
+   6.0,
+   -1.0,
+   1.0
+  ],
+  "top": [
+   -2.0,
+   2.0,
+   19.6
+  ],
+  "exhaust": [
+   20.9,
+   11.6,
+   12.6
+  ],
+  "skip": [
+   -17.0,
+   2.0,
+   0.9
+  ],
+  "crane": [
+   25.0,
+   -21.9,
+   1.1
+  ]
+ },
+ "parts": {
+  "wk_ironworks_skip": {
+   "slides": [
+    13.0,
+    0.0,
+    16.4
+   ],
+   "note": "in place at the foot; offset = t x slides"
+  },
+  "crane": {
+   "at": [
+    25.0,
+    -21.9,
+    1.1
+   ],
+   "out_deg": -90,
+   "rest_deg": 60
+  }
+ }
+}

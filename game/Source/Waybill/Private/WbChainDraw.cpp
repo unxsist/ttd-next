@@ -908,8 +908,11 @@ void AWbChainDraw::BuildSurround()
 			Nm[i * Nr + r] = Nn.IsNearlyZero() ? FVector::UpVector : Nn;
 		}
 	}
-	TArray<int32> I, WI;
+	TArray<int32> I, WI, IFar;
 	TArray<FProcMeshTangent> Tan;
+	// measuring: the land beyond world.surround_lit_tiles of the edge in its own section, drawn unlit (-1: all of
+	// it lit, as shipped). What costs the moving camera is the lit pixels themselves, where there was void before.
+	const int32 LitTiles = int32(FWbTune::Get().F(TEXT("world.surround_lit_tiles"), -1.0f));
 	for (int32 i = 0; i + 1 < N; ++i)
 	{
 		for (int32 r = 0; r + 1 < Nr; ++r)
@@ -917,14 +920,22 @@ void AWbChainDraw::BuildSurround()
 			const int32 A = i * Nr + r, B = (i + 1) * Nr + r, Cq = (i + 1) * Nr + r + 1, Dq = i * Nr + r + 1;
 			// split along the diagonal whose ends lie nearer in height (a shore runs smooth, not in saw teeth); both
 			// windings: the strip faces up whichever way round the map it runs
-			if (FMath::Abs(Hh[A] - Hh[Cq]) <= FMath::Abs(Hh[B] - Hh[Dq])) { I.Append({ A, B, Cq, A, Cq, Dq, A, Cq, B, A, Dq, Cq }); }
-			else { I.Append({ A, B, Dq, B, Cq, Dq, A, Dq, B, B, Dq, Cq }); }
+			TArray<int32>& Into = LitTiles >= 0 && Ring[r] >= LitTiles ? IFar : I;
+			if (FMath::Abs(Hh[A] - Hh[Cq]) <= FMath::Abs(Hh[B] - Hh[Dq])) { Into.Append({ A, B, Cq, A, Cq, Dq, A, Cq, B, A, Dq, Cq }); }
+			else { Into.Append({ A, B, Dq, B, Cq, Dq, A, Dq, B, B, Dq, Cq }); }
 			// water over the cells that reach down to it
 			if (Wet[A] || Wet[B] || Wet[Cq] || Wet[Dq]) { WI.Append({ A, B, Cq, A, Cq, Dq, A, Cq, B, A, Dq, Cq }); }
 		}
 	}
 	SurroundComp->CreateMeshSection(0, V, I, Nm, Uv, Col, Tan, false);
 	SurroundComp->SetMaterial(0, bSurPlain ? Game->Assets().LitMaterial() : Land->GroundMaterial());
+	if (IFar.Num())
+	{
+		// the far part unlit: the engine's vertex-colour material (a measurement of what unlit pixels cost, not a look)
+		UMaterialInterface* Unlit = LoadObject<UMaterialInterface>(nullptr, TEXT("/Engine/EngineDebugMaterials/VertexColorViewMode_ColorOnly.VertexColorViewMode_ColorOnly"), nullptr, LOAD_NoWarn | LOAD_Quiet);
+		SurroundComp->CreateMeshSection(2, V, IFar, Nm, Uv, Col, Tan, false);
+		SurroundComp->SetMaterial(2, Unlit ? Unlit : Land->GroundMaterial());
+	}
 	// the water: the map's own (its material, its codes), on the same grid at the water's level
 	{
 		TArray<FVector> Wv; Wv.Reserve(N * Nr);

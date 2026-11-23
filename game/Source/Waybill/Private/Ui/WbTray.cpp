@@ -40,6 +40,11 @@ void FWbHud::StockStrip(float Dt)
 	float X = L.Margin;
 	const float Y = L.Margin, Hc = L.ChipH;
 	StockRects.Reset();
+	// ui-alive: what is still on its way to a chip (pictures in the air, goods a place has made and not yet sent): the
+	// chip's number waits for it. Counted afresh every frame, so nothing can be held for ever.
+	StockHeld.Reset();
+	for (const FFly& F : Flies) { if (F.bIn && F.Good >= 0) { StockHeld.FindOrAdd(F.Good) += F.Amount; } }
+	for (const auto& KV : Pending) { if (KV.Value.Count > 0) { StockHeld.FindOrAdd(KV.Value.Good) += KV.Value.Count; } }
 	for (const FWbStockChip& C : Stock)
 	{
 		// ui-alive: a chip whose good comes into play (its padlock goes) opens with a ring and a light

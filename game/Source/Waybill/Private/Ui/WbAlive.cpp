@@ -89,7 +89,6 @@ void FWbHud::FlyToStock(int32 Good, int32 Count, const FVector& World)
 		F.Amount = i == N - 1 ? Left : Count / N;     // its share of the count: the chip's number goes up by it on landing
 		Left -= F.Amount;
 		F.bIn = true;
-		StockHeld.FindOrAdd(Good) += F.Amount;
 	}
 }
 
@@ -180,7 +179,6 @@ void FWbHud::Alive(float Dt)
 			FPending& Pn = Pending.FindOrAdd(Key);
 			if (Pn.Count == 0) { Pn.Since = D.M.Now; }
 			Pn.Good = E.Good; Pn.Count += E.Count; Pn.World = E.World;
-			StockHeld.FindOrAdd(E.Good) += E.Count;     // the chip's number waits for the pictures
 		}
 		else if (E.Stock < 0 && E.Kind != EWbGoodsEventKind::Burned) { FlyFromStock(E.Good, E.Count, E.World); }
 	}
@@ -190,7 +188,6 @@ void FWbHud::Alive(float Dt)
 		FPending& Pn = It.Value();
 		if (Pn.Count > 0 && D.M.Now - Pn.Sent >= 1.1 && D.M.Now - Pn.Since >= 0.12)
 		{
-			if (int64* Held = StockHeld.Find(Pn.Good)) { *Held = FMath::Max<int64>(0, *Held - Pn.Count); }     // FlyToStock holds what it flies
 			FlyToStock(Pn.Good, Pn.Count, Pn.World);
 			Pn.Count = 0;
 			Pn.Sent = D.M.Now;
@@ -299,7 +296,6 @@ void FWbHud::AliveDraw(float Dt)
 			if (F.bIn)
 			{
 				if (F.Bump) { D.M.Kick(F.Bump, 5.5f); }
-				if (int64* Held = StockHeld.Find(F.Good)) { *Held = FMath::Max<int64>(0, *Held - F.Amount); }
 				if (const FWbGood* G = Game->Chain().Good(F.Good)) { UiSound(WbUiSnd::ChipIn, G->Id, F.Amount, F.To.X); }
 				D.M.Fire(WbKey(TEXT("stock_land"), F.Good));
 			}

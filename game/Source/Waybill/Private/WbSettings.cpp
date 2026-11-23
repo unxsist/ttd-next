@@ -40,6 +40,7 @@ void FWbSettings::Load()
 	if (J->TryGetNumberField(TEXT("ui_scale_pct"), V)) { UiScalePct = FMath::Clamp(V, 90, 140); }
 	if (J->TryGetNumberField(TEXT("volume_pct"), V)) { VolumePct = FMath::Clamp(V, 0, 100); }
 	J->TryGetBoolField(TEXT("muted"), bMuted);
+	if (J->TryGetNumberField(TEXT("music_pct"), V)) { MusicPct = FMath::Clamp(V, 0, 100); }
 }
 
 void FWbSettings::Save() const
@@ -54,6 +55,7 @@ void FWbSettings::Save() const
 	J->SetNumberField(TEXT("ui_scale_pct"), UiScalePct);
 	J->SetNumberField(TEXT("volume_pct"), VolumePct);
 	J->SetBoolField(TEXT("muted"), bMuted);
+	J->SetNumberField(TEXT("music_pct"), MusicPct);
 	FString Text;
 	FJsonSerializer::Serialize(J, TJsonWriterFactory<>::Create(&Text));
 	FFileHelper::SaveStringToFile(Text, *File());

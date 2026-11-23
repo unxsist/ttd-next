@@ -38,8 +38,9 @@ def goods_engine():
     bz, br = 2.48, 0.84            # the boiler's centre and radius
     lining = VH.lining
     # frames (deep, since the wheels are small), footplate, valance, buffer beam, lamp and irons
+    # red frames and red wheels under the green: what tells this engine from the other two at any distance
     for y in (-0.62, 0.62):
-        g.box((1.0, y, 0.82), (5.7, 0.05, 0.98), "vh_black")
+        g.box((1.0, y, 0.82), (5.7, 0.05, 0.98), "vh_red")
     # narrow along the boiler (2.34 m), so the game camera, looking down, still sees the eight wheels and their rod
     fw = 1.17
     g.box((1.5, 0, zf - 0.03), (4.6, 2 * fw, 0.06), "vh_black")
@@ -155,7 +156,7 @@ def goods_engine():
     # the tender: frames, a tall tank with a flared top and lining, coal heaped high, tool boxes, the filler
     tx0, tx1 = -3.72, -2.05
     for y in (-0.95, 0.95):
-        g.box(((tx0 + tx1) / 2, y, 0.8), (tx1 - tx0 + 0.1, 0.08, 0.5), "vh_black")
+        g.box(((tx0 + tx1) / 2, y, 0.8), (tx1 - tx0 + 0.1, 0.08, 0.5), "vh_red")
     g.box(((tx0 + tx1) / 2, 0, 1.14), (tx1 - tx0 + 0.1, 2.5, 0.08), "vh_black")
     VH.buffers(g, -3.75, -1, beam_slot="vh_red", beam=(0.14, 2.5, 0.44))
     VH.axle_guards(g, GOODS_TENDER_AXLES, z_top=1.05, half=0.98, wheel_r=VH.WAGON_WHEEL_R)
@@ -224,7 +225,7 @@ def export_all():
                               "the -Y rod is the same mesh turned 180 degrees about Z; inside cylinders, so no connecting rod or crosshead"},
             "chimney": list(CHIMNEY), "liveries": "eng_paint (MI_eng_paint, __black, __maroon, __blue), as the other engines"}
     C.export_asset(g.to_object("veh_goods_engine"), "veh_goods_engine", meta)
-    ws = VH.wheelset(GOODS_WHEEL_R, 10, "eng_paint", counterweight=True)
+    ws = VH.wheelset(GOODS_WHEEL_R, 10, "vh_red", counterweight=True)
     C.export_asset(ws.to_object("veh_wheelset_goods"), "veh_wheelset_goods", {"origin": "on the axle, the axle along Y; turn about Y", "wheel_radius": GOODS_WHEEL_R})
     rod = goods_rod()
     C.export_asset(rod.to_object("veh_goods_rod"), "veh_goods_rod",
@@ -238,7 +239,7 @@ def assemble(x, y, yaw, phase=0.0, z=0.535):
     cache = assemble.__dict__.setdefault("cache", {})
     if "body" not in cache:
         cache["body"] = goods_engine().to_object("_goods").data
-        cache["ws"] = VH.wheelset(GOODS_WHEEL_R, 10, "eng_paint", counterweight=True).to_object("_wsg").data
+        cache["ws"] = VH.wheelset(GOODS_WHEEL_R, 10, "vh_red", counterweight=True).to_object("_wsg").data
         cache["sm"] = VH.wheelset(*VH.WHEELSETS["veh_wheelset_small"]).to_object("_wss").data
         cache["rod"] = goods_rod().to_object("_rodg").data
         for n in ("_goods", "_wsg", "_wss", "_rodg"):

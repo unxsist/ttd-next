@@ -389,6 +389,7 @@ void FWbChain::Fill()
 		// 2b: asleep until its node opens; what a standing works has none of; its rate
 		S.bDormant = W.locked_by != 0 && !bSandbox;
 		for (const FWbNode& N : NodesV) { if (S.bDormant && N.CoreId == W.locked_by) { S.LockedBy = N.Id; S.LockedPicture = N.Picture; } }
+		if (S.bDormant) { S.Waiting.Reset(); }     // asleep: nothing to fetch (Outputs still says what its pile holds)
 		for (uint8 G : W.lacks) { S.Lacks.Add(G); }
 		S.PerMinute = float(W.per_minute);
 		S.Pile = S.Waiting.Num() && S.Waiting[0].Cap > 0 ? (S.Waiting[0].Count <= 0 ? 0 : FMath::Clamp(FMath::RoundToInt(4.0f * S.Waiting[0].Count / S.Waiting[0].Cap), 1, 4)) : 0;

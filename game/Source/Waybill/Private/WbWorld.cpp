@@ -1,6 +1,9 @@
 #include "WbWorld.h"
 #include "WbAssets.h"
 #include "WbFields.h"     // night-fields
+#include "WbBuildFx.h"     // 2b: the growing towns
+#include "WbChain.h"
+#include "WbChainDraw.h"
 #include "WbCommon.h"
 #include "WbGame.h"
 #include "WbLand.h"
@@ -552,6 +555,7 @@ void AWbWorld::Init(UWbGame* InGame)
 void AWbWorld::RebuildAll()
 {
 	PendingWorld.Reset(); PendingFields.Reset();     // fix-2a: all of it is drawn now
+	Rising.Reset(); SitesDrawn.Reset(); bGrowPrimed = false;     // 2b: a new map or a loaded game: nothing settles
 	W = Game->Core().width();
 	H = Game->Core().height();
 	ChunksX = (W + Chunk - 1) / Chunk;
@@ -601,8 +605,127 @@ void AWbWorld::Rebuild(const TArray<FIntPoint>& Tiles)
 	QueuedFrame = GFrameCounter;
 }
 
+bool AWbWorld::HouseInstance(int32 X, int32 Y, FName& OutKey, FTransform& OutXf) const
+{
+	const wbg::Core& Core = Game->Core();
+	if (X < 0 || Y < 0 || X >= W || Y >= H || !Core.tile(X, Y).house) { return false; }
+	const wbg::House Hs = Core.house(X, Y);
+	if (Hs.site) { return false; }
+	// the model by kind and variant; its colours by the variant's other bits (four livery sets a model)
+	const FName Mn = HouseMesh(Hs.kind, Hs.variant);
+	const int32 Sets = FMath::Clamp(int32(FWbTune::Get().F(TEXT("town.livery_sets"), 4.0f)), 1, 8);
+	OutKey = Game->Assets().HasArt(Mn) ? FName(*FString::Printf(TEXT("%s#%d"), *Mn.ToString(), int32((Hs.variant >> 2) % uint32(Sets)))) : Mn;
+	// mirrored across its own X axis by one more bit (the art's note: no lettering, ends joinable)
+	const double Mirror = ((Hs.variant >> 5) & 1) ? -1.0 : 1.0;
+	OutXf = FTransform(FRotator(0, Wb::YawFromMapDeg(Hs.yaw_deg), 0), Wb::ToUE(X + 0.5, Y + 0.5, Hs.z), FVector(1.0, Mirror, 1.0));
+	return true;
+}
+
+void AWbWorld::TickGrow()
+{
+	if (!Game || W <= 0) { return; }
+	const wbg::Core& Core = Game->Core();
+	const FWbChain& Ch = Game->Chain();
+	const FWbTune& Tune = FWbTune::Get();
+	const double Now = FPlatformTime::Seconds();
+	const double RiseS = Tune.F(TEXT("town.site_rise_s"), 0.55f), GoneS = Tune.F(TEXT("town.site_gone_s"), 0.4f), SettleS = Tune.F(TEXT("town.house_settle_s"), 0.5f);
+	// the labels follow the towns (a town that grows a tier, its bounds)
+	if (Core.towns_revision() != LabelsRev) { LabelsRev = Core.towns_revision(); ReadLabels(); }
+	auto QueueChunk = [this](const FIntPoint& T) { PendingWorld.AddUnique((T.Y / Chunk) * ChunksX + T.X / Chunk); QueuedFrame = GFrameCounter - 1; };
+	auto Dust = [this](const FVector& At, int32 N, float Scale)
+	{
+		if (AWbChainDraw* Cd = Game->GetChainDraw()) { Cd->Puff(At + FVector(0, 0, 80.0), N, 0, Scale); }
+	};
+	// ---- the sites that stand: new ones rise in ----
+	TSet<FIntPoint> Live;
+	for (const FWbBuildSite& S : Ch.BuildSites())
+	{
+		Live.Add(S.Tile);
+		if (SitesDrawn.Contains(S.Tile)) { continue; }
+		FGrowSite G;
+		G.Kind = S.Kind;
+		G.Mesh = S.Kind == 2 ? NAME_None : S.Size ? FName(TEXT("tw_site_l")) : FName(TEXT("tw_site_s"));
+		G.Xf = FTransform(FRotator(0, Wb::YawFromMapDeg(S.YawDeg), 0), Wb::ToUE(S.Tile.X + 0.5, S.Tile.Y + 0.5, Game->GetLand() ? Game->GetLand()->SurfaceLevel(S.Tile.X + 0.5, S.Tile.Y + 0.5) : double(Core.point(S.Tile.X, S.Tile.Y))));
+		G.T0 = bGrowPrimed ? Now : -1e9;     // a loaded game's sites stand as they were
+		if (bGrowPrimed) { Dust(G.Xf.GetLocation(), 8, 1.4f); AWbBuildFx::Sound(EWbFxSound::PieceLand, G.Xf.GetLocation()); }
+		SitesDrawn.Add(S.Tile, G);
+	}
+	// ---- the sites that are done: the site shrinks away, its house (or its piece of street) comes ----
+	for (auto& KV : SitesDrawn)
+	{
+		FGrowSite& G = KV.Value;
+		if (Live.Contains(KV.Key) || G.GoneAt >= 0.0) { continue; }
+		G.GoneAt = Now;
+		FGrowHouse Hh;
+		if (G.Kind != 2 && HouseInstance(KV.Key.X, KV.Key.Y, Hh.Key, Hh.Xf))
+		{
+			Hh.T0 = Now;
+			Rising.Add(KV.Key, Hh);
+			++HousesSettled;
+			AWbBuildFx::Sound(EWbFxSound::DepotLand, Hh.Xf.GetLocation());
+		}
+		Dust(G.Xf.GetLocation(), G.Kind == 2 ? 6 : 12, 1.6f);
+	}
+	bGrowPrimed = true;
+	// ---- drawn ----
+	TMap<FName, TArray<FTransform>> B;
+	for (auto It = SitesDrawn.CreateIterator(); It; ++It)
+	{
+		FGrowSite& G = It.Value();
+		if (G.GoneAt >= 0.0 && Now - G.GoneAt > GoneS) { It.RemoveCurrent(); continue; }
+		if (G.Mesh.IsNone()) { continue; }
+		FTransform X = G.Xf;
+		// rises out of the ground with a small overshoot; goes by sinking as the house lands
+		const double Up = FMath::Clamp((Now - G.T0) / RiseS, 0.0, 1.0);
+		double Sz = 1.0 - FMath::Pow(1.0 - Up, 3.0) + 0.08 * FMath::Sin(Up * PI) * (Up < 1.0 ? 1.0 : 0.0);
+		if (G.GoneAt >= 0.0) { Sz *= 1.0 - FMath::Clamp((Now - G.GoneAt) / GoneS, 0.0, 1.0); }
+		X.SetScale3D(FVector(1.0, 1.0, FMath::Max(0.02, Sz)));
+		B.FindOrAdd(G.Mesh).Add(X);
+	}
+	for (auto It = Rising.CreateIterator(); It; ++It)
+	{
+		FGrowHouse& Hh = It.Value();
+		const double t = FMath::Clamp((Now - Hh.T0) / SettleS, 0.0, 1.0);
+		if (t >= 1.0 && !Hh.bDone) { Hh.bDone = true; Hh.DoneAt = Now; QueueChunk(It.Key()); }     // the chunk draws it from now on
+		if (Hh.bDone && Now - Hh.DoneAt > 0.3) { It.RemoveCurrent(); continue; }
+		// drops in and settles with a small overshoot, as everything built does
+		FTransform X = Hh.Xf;
+		const double Drop = (1.0 - t) * (1.0 - t) * 500.0;
+		const double Squash = 1.0 + 0.07 * FMath::Sin(FMath::Clamp((t - 0.55) / 0.45, 0.0, 1.0) * PI);
+		X.AddToTranslation(FVector(0, 0, Drop));
+		const FVector Sc = X.GetScale3D();
+		X.SetScale3D(FVector(Sc.X, Sc.Y, Sc.Z * (t < 1.0 ? FMath::Min(1.0, 0.25 + 0.75 * t / 0.55) / Squash : 1.0)));
+		B.FindOrAdd(Hh.Key).Add(X);
+	}
+	// the grow layer's own components (movable; the chunks' are static)
+	for (auto& KV : GrowSet) { if (KV.Value && !B.Contains(KV.Key) && KV.Value->GetInstanceCount()) { KV.Value->ClearInstances(); } }
+	for (const auto& KV : B)
+	{
+		TObjectPtr<UInstancedStaticMeshComponent>& Comp = GrowSet.FindOrAdd(KV.Key);
+		if (!Comp)
+		{
+			FString Base = KV.Key.ToString(), Livery;
+			const bool bLivery = Base.Split(TEXT("#"), &Base, &Livery);
+			UStaticMesh* M = Base.StartsWith(TEXT("tw_site_")) ? AWbChainDraw::PartMesh(Game, FName(*Base)) : PartMesh(Game, FName(*Base));
+			if (!M) { continue; }
+			Comp = NewObject<UInstancedStaticMeshComponent>(this);
+			Comp->SetupAttachment(RootComponent);
+			Comp->SetStaticMesh(M);
+			if (bLivery) { ApplyLivery(Comp, M, FCString::Atoi(*Livery)); }
+			Comp->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			Comp->SetCastShadow(true);
+			Comp->SetMobility(EComponentMobility::Movable);
+			Comp->RegisterComponent();
+			AllComponents.Add(Comp);
+		}
+		if (Comp->GetInstanceCount() == KV.Value.Num()) { Comp->BatchUpdateInstancesTransforms(0, KV.Value, true, true, true); }
+		else { Comp->ClearInstances(); Comp->AddInstances(KV.Value, false, true, false); }
+	}
+}
+
 void AWbWorld::DrainRebuilds()
 {
+	TickGrow();     // game-age 2b: building sites and houses settling in, every frame
 	if (!HasPendingRebuilds() || GFrameCounter <= QueuedFrame) { return; }     // never in the frame that built
 	const double Budget = FWbTune::Get().F(TEXT("world.rebuild_budget_ms"), 3.0f) / 1000.0;
 	const double T0 = FPlatformTime::Seconds();
@@ -756,14 +879,11 @@ void AWbWorld::BuildChunk(int32 Cx, int32 Cy)
 			// ---- houses and squares: the art's model facing its road
 			if (T.house)
 			{
-				const wbg::House Hs = Core.house(X, Y);
-				// the model by kind and variant; its colours by the variant's other bits (four livery sets a model)
-				const FName Mn = HouseMesh(Hs.kind, Hs.variant);
-				const int32 Sets = FMath::Clamp(int32(FWbTune::Get().F(TEXT("town.livery_sets"), 4.0f)), 1, 8);
-				const FName M = Game->Assets().HasArt(Mn) ? FName(*FString::Printf(TEXT("%s#%d"), *Mn.ToString(), int32((Hs.variant >> 2) % uint32(Sets)))) : Mn;
-				// mirrored across its own X axis by one more bit (the art's note: no lettering, ends joinable)
-				const double Mirror = ((Hs.variant >> 5) & 1) ? -1.0 : 1.0;
-				Inst.FindOrAdd(M).Add(FTransform(FRotator(0, Wb::YawFromMapDeg(Hs.yaw_deg), 0), Wb::ToUE(X + 0.5, Y + 0.5, Hs.z), FVector(1.0, Mirror, 1.0)));
+				// game-age 2b: a building site is not a house yet (TickGrow draws the site), and a house that has just been
+				// finished is settling in (TickGrow draws it until it stands, then this chunk does)
+				FName M; FTransform Hx;
+				const FGrowHouse* Rise = Rising.Find(FIntPoint(X, Y));
+				if ((!Rise || Rise->bDone) && HouseInstance(X, Y, M, Hx)) { Inst.FindOrAdd(M).Add(Hx); }
 			}
 
 			// ---- rocks: a cluster by the tile's hash

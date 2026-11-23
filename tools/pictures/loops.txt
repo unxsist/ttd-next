@@ -1,0 +1,17 @@
+# The frame loops of the bar's pictures that wake under the pointer (the notes of step 2b-assets section 10).
+# One per line: picture  kind  [the picture whose frames it shares]
+#   Eight frames <picture>~0 .. <picture>~7 in pictures.bin, ordinary pictures drawn with D.Picture; ~0 is the still's
+#   own pose, and the still and its frames share one crop and scale, so waking never jumps. Play at 10 frames a second.
+#   kind loop: wraps. kind once: plays through and holds ~7 while hovered; marked by an empty 2 x 2 picture <picture>~once.
+pic_veh_tank_engine    loop
+pic_trains             loop  pic_veh_tank_engine
+pic_veh_tender_engine  loop
+pic_veh_goods_engine   loop
+pic_signal             once
+pic_sawmill            loop
+pic_works              loop  pic_sawmill
+pic_ironworks          loop
+pic_pit                loop
+pic_station            once
+pic_depot              once
+pic_track              once

@@ -323,6 +323,8 @@ void AWbChainDraw::Reset()
 	bSurroundDirty = true;
 	LastKey = 0;
 	EventAt = -1e9;
+	Rings.Reset();
+	WorldSeqSeen = Game ? Game->Chain().WorldEventSeq() : 0;     // 2b: nothing of the game before is replayed
 }
 
 UInstancedStaticMeshComponent* AWbChainDraw::Comp(TMap<FName, TObjectPtr<UInstancedStaticMeshComponent>>& Set, FName Mesh, bool bGhost)
@@ -603,6 +605,45 @@ void AWbChainDraw::NodeEvent(float Dt)
 		EventComp->SetMobility(EComponentMobility::Movable);
 		EventComp->RegisterComponent();
 	}
+	// ---- 2b: the world's other events: the age's gate (a bigger one), sources that woke, a town's new tier ----
+	{
+		const FWbChain& Ch = Game->Chain();
+		auto Ground = [this](double Tx, double Ty) { return Wb::ToUE(Tx, Ty, Game->GetLand() ? Game->GetLand()->SurfaceLevel(Tx, Ty) : 0.0); };
+		for (const FWbWorldEvent& E : Ch.WorldEvents())
+		{
+			if (E.Seq <= WorldSeqSeen) { continue; }
+			WorldSeqSeen = E.Seq;
+			if (E.Kind == EWbWorldEventKind::SourceWoke && E.Tile.X >= 0)
+			{
+				++WokeEvents;
+				FRing R; R.Pos = Ground(E.Tile.X + 1.0, E.Tile.Y + 1.0); R.At = Now + 0.12 * (WokeEvents % 6); R.Scale = 1.3f; R.Dur = 1.8f;
+				Rings.Add(R);
+			}
+			else if (E.Kind == EWbWorldEventKind::TownTier && E.Tile.X >= 0)
+			{
+				++TierEvents;
+				for (int32 k = 0; k < 2; ++k) { FRing R; R.Pos = Ground(E.Tile.X + 0.5, E.Tile.Y + 0.5); R.At = Now + 0.35 * k; R.Scale = 2.0f + 0.6f * k; R.Dur = 2.2f; Rings.Add(R); }
+				UWbAudio::OnHint();
+			}
+			else if (E.Kind == EWbWorldEventKind::GateOpened)
+			{
+				// the age is done: wave after wave of light over the middle of the view, and a ring at every town and works
+				++GateEvents;
+				const FVector F = Game->GetRig() ? Game->GetRig()->Target().Focus : FVector::ZeroVector;
+				const FVector M = Wb::ToMap(F);
+				for (int32 k = 0; k < 6; ++k) { FRing R; R.Pos = Ground(M.X, M.Y); R.At = Now + 0.45 * k; R.Scale = 2.4f + 0.9f * k; R.Dur = 2.8f; Rings.Add(R); }
+				int32 i = 0;
+				for (const FWbTown& T : Ch.Towns()) { FRing R; R.Pos = Ground(T.Centre.X + 0.5, T.Centre.Y + 0.5); R.At = Now + 0.6 + 0.15 * (i++ % 12); R.Scale = 1.8f; R.Dur = 2.4f; Rings.Add(R); }
+				for (const FWbSite& S : Ch.Sites())
+				{
+					if (S.Kind != EWbSiteKind::Works) { continue; }
+					FRing R; R.Pos = Ground((S.Tiles.Min.X + S.Tiles.Max.X) * 0.5, (S.Tiles.Min.Y + S.Tiles.Max.Y) * 0.5); R.At = Now + 0.9 + 0.15 * (i++ % 12); R.Scale = 1.5f; R.Dur = 2.2f;
+					Rings.Add(R);
+				}
+				UWbAudio::OnHint();
+			}
+		}
+	}
 	if (!SafeGhost()) { return; }
 	const double t = (Now - EventAt) / FWbTune::Get().F(TEXT("chain.event_s"), 1.8f);
 	// a short warm flourish in the style of the build puff: a few bursts of the build's dust and crumbs as the light rises
@@ -618,18 +659,40 @@ void AWbChainDraw::NodeEvent(float Dt)
 			++EventSparks;
 		}
 	}
-	if (t < 0.0 || t > 1.0) { if (EventComp->GetInstanceCount()) { EventComp->ClearInstances(); } return; }
 	TArray<FTransform> X;
-	for (int32 i = 0; i < 3; ++i)
+	// three rings that rise like warm air and narrow a little as they go, the lower ones wider
+	auto AddRings = [&X](const FVector& At, double T01, double Scale)
 	{
-		const double u = FMath::Clamp(t * 1.25 - i * 0.12, 0.0, 1.0);
-		if (u <= 0.0 || u >= 1.0) { continue; }
-		// rises like warm air and narrows a little as it goes, the lower rings wider
-		const double R = (900.0 - 180.0 * i) * (1.0 - 0.35 * u) + 300.0 * FMath::Sin(u * PI);
-		X.Add(FTransform(FRotator::ZeroRotator, EventPos + FVector(0, 0, 150.0 + 2400.0 * FMath::Pow(u, 0.8) + 120.0 * i), FVector(R / 100.0, R / 100.0, 1.0 + i)));
+		for (int32 i = 0; i < 3; ++i)
+		{
+			const double u = FMath::Clamp(T01 * 1.25 - i * 0.12, 0.0, 1.0);
+			if (u <= 0.0 || u >= 1.0) { continue; }
+			const double R = ((900.0 - 180.0 * i) * (1.0 - 0.35 * u) + 300.0 * FMath::Sin(u * PI)) * Scale;
+			X.Add(FTransform(FRotator::ZeroRotator, At + FVector(0, 0, (150.0 + 2400.0 * FMath::Pow(u, 0.8) + 120.0 * i) * FMath::Sqrt(Scale)), FVector(R / 100.0, R / 100.0, 1.0 + i)));
+		}
+	};
+	if (t >= 0.0 && t <= 1.0) { AddRings(EventPos, t, 1.0); }
+	for (int32 i = Rings.Num() - 1; i >= 0; --i)
+	{
+		FRing& R = Rings[i];
+		const double u = (Now - R.At) / R.Dur;
+		if (u > 1.0) { Rings.RemoveAt(i); continue; }
+		if (u < 0.0) { continue; }
+		if (!R.bSparked && Game->GetFx())
+		{
+			R.bSparked = true;
+			Game->GetFx()->Puff(R.Pos + FVector(0, 0, 120.0), 8, 0 /* dust */, 1.2f * R.Scale);
+			Game->GetFx()->Puff(R.Pos + FVector(0, 0, 400.0), 8, 2 /* crumbs: sparks */, 1.0f);
+		}
+		AddRings(R.Pos, u, R.Scale);
 	}
 	if (EventComp->GetInstanceCount() == X.Num() && X.Num()) { EventComp->BatchUpdateInstancesTransforms(0, X, true, true, true); }
 	else { EventComp->ClearInstances(); if (X.Num()) { EventComp->AddInstances(X, false, true, false); } }
+}
+
+void AWbChainDraw::Puff(const FVector& At, int32 Count, uint8 Type, float Scale)
+{
+	if (Game && Game->GetFx()) { Game->GetFx()->Puff(At, Count, Type, Scale); }
 }
 
 void AWbChainDraw::ShowGhost(bool bShow, int32 Kind, FIntRect Tiles, int32 Turn, bool bOk)

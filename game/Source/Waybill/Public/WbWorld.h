@@ -101,7 +101,25 @@ public:
 	/** For the plants (WbCover): a plot is drawn here (tune town.plots), so nothing grows on the tile. */
 	static bool IsPlot(const UWbGame* Game, int32 X, int32 Y);
 
+	/** game-age 2b: towns grow where the player can see it. A building site rises on its plot (tw_site_s / tw_site_l,
+	 *  from FWbChain::BuildSites), stands while the house is built, and gives way to the house, which drops in and
+	 *  settles with a puff as everything built does; the labels follow the towns. Every frame (from DrainRebuilds). */
+	void TickGrow();
+	/** Building sites drawn now and houses settling in (scripts check them). */
+	int32 NumSitesDrawn() const { return SitesDrawn.Num(); }
+	int32 HousesSettled = 0;
+
 private:
+	/** The instance of the house on a tile as BuildChunk draws it: its component key ("<mesh>#<livery set>") and its
+	 *  transform; false when no finished house stands there. */
+	bool HouseInstance(int32 X, int32 Y, FName& OutKey, FTransform& OutXf) const;
+	struct FGrowHouse { FName Key; FTransform Xf; double T0 = 0.0; bool bDone = false; double DoneAt = 0.0; };
+	struct FGrowSite { FName Mesh; FTransform Xf; double T0 = 0.0; double GoneAt = -1.0; int32 Kind = 0; };
+	TMap<FIntPoint, FGrowHouse> Rising;
+	TMap<FIntPoint, FGrowSite> SitesDrawn;
+	TMap<FName, TObjectPtr<UInstancedStaticMeshComponent>> GrowSet;
+	bool bGrowPrimed = false;
+	uint64 LabelsRev = ~0ull;
 	TArray<int32> PendingWorld, PendingFields;     // fix-2a: chunks waiting for their redraw
 	uint64 QueuedFrame = 0;
 	void BuildChunk(int32 Cx, int32 Cy);

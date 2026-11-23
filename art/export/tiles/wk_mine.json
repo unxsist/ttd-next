@@ -1,0 +1,91 @@
+{
+ "id": "wk_mine",
+ "glb": "tiles/wk_mine.glb",
+ "tris": 6574,
+ "bounds_m": {
+  "min": [
+   -15.8,
+   -15.0,
+   -0.3
+  ],
+  "max": [
+   15.94,
+   15.6,
+   7.15
+  ]
+ },
+ "slots": [
+  "wk_cinder",
+  "wk_rock",
+  "sc_grass",
+  "sc_rock",
+  "tw_hedge",
+  "tw_stone",
+  "wk_dark",
+  "tw_timber",
+  "rd_plank",
+  "wk_iron",
+  "tw_board",
+  "wk_red",
+  "tw_door",
+  "tw_gold",
+  "tw_trim",
+  "tw_dressing",
+  "tw_slate",
+  "tw_iron",
+  "tw_ridge_slate",
+  "tw_glass",
+  "wk_felt",
+  "wk_bark",
+  "wk_logend",
+  "tw_wood",
+  "wk_sticker",
+  "wk_ore"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "the centre of the 2 x 2 footprint on the ground; +X the open side (the ore bin and its chutes)",
+ "smoke": [
+  [
+   -1.5,
+   -12.0,
+   4.4
+  ]
+ ],
+ "smoke_name": "wk_mine.smoke",
+ "points": {
+  "tub": [
+   -3.0,
+   -2.0,
+   4.0
+  ],
+  "crane": [
+   13.4,
+   12.6,
+   0.0
+  ],
+  "smoke": [
+   -1.5,
+   -12.0,
+   4.4
+  ]
+ },
+ "parts": {
+  "wk_mine_tub": {
+   "slides": [
+    13.5,
+    0.0,
+    0.0
+   ],
+   "note": "in place at the adit; offset = t x slides"
+  },
+  "crane": {
+   "at": [
+    13.4,
+    12.6,
+    0.0
+   ],
+   "out_deg": 0,
+   "rest_deg": 210
+  }
+ }
+}

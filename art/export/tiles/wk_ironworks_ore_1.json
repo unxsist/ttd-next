@@ -1,0 +1,23 @@
+{
+ "id": "wk_ironworks_ore_1",
+ "glb": "tiles/wk_ironworks_ore_1.glb",
+ "tris": 610,
+ "bounds_m": {
+  "min": [
+   -30.5,
+   8.0,
+   0.0
+  ],
+  "max": [
+   -26.1,
+   21.5162,
+   1.2114
+  ]
+ },
+ "slots": [
+  "wk_ore"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "as wk_ironworks (in place)",
+ "level": 1
+}

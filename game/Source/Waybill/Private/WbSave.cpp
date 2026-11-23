@@ -407,6 +407,8 @@ void FWbChain::TickSaves(float Dt)
 bool FWbChain::ActionSave(const FString& Id)
 {
 	if (!Game) { return false; }
+	// a new map from the menu while a game is in play: the game played so far is kept as an autosave first
+	if (Id == TEXT("menu_newmap") || Id == TEXT("newmap")) { SaveOnQuit(); return false; }
 	if (Id == TEXT("save_open")) { bSaveOpen = !bSaveOpen; if (bSaveOpen) { FWbSaveImpl::Scan(*this); } return true; }
 	if (Id == TEXT("save_close")) { bSaveOpen = false; return true; }
 	if (Id == TEXT("save_quick")) { SaveTo(FWbSaveImpl::SlotId(false, FWbSaveImpl::State(*this).LastSlot)); return true; }

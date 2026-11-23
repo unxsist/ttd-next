@@ -1,0 +1,24 @@
+{
+ "id": "wk_pit_coal_4",
+ "glb": "tiles/wk_pit_coal_4.glb",
+ "tris": 3752,
+ "bounds_m": {
+  "min": [
+   1.44,
+   4.64,
+   -0.3
+  ],
+  "max": [
+   13.66,
+   15.16,
+   3.5043
+  ]
+ },
+ "slots": [
+  "tw_timber",
+  "vh_coal"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "as wk_pit (in place)",
+ "level": 4
+}

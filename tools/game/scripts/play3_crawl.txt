@@ -1,0 +1,345 @@
+# Playtest 2b: the crawl's cure through the train's card (the notes of step 2b-playtest). The age smoke's own setup (its lines 1 to 320, stills left out) with the coal train stopped and started again by its card's button instead of a core command.
+#   UE_GAME_DIR=C:/Games/Waybill-playtest tools/game/run.sh pt3-crawl tools/game/scripts/play3_crawl.txt --res 3440x1440 --packaged
+world camps 1
+world mines 1
+seed 1
+play
+speed 0
+expect sandbox off
+expect age on
+expect camps_min 6
+expect sources pit >= 4
+expect sources mine >= 3
+expect sources pit >= 4 asleep
+expect sources mine >= 3 asleep
+expect strip timber open
+expect strip coal locked
+expect strip iron locked
+expect locked works_kind_1
+expect vehicle 6 locked
+expect vehicle 9 locked
+expect towns_min 3
+bail
+wait 30
+wait 30
+cam 74 88 -40 50
+wait 4
+tool station
+xdrag tile:61.5,88.5 tile:64.5,88.5 16
+expect exec_ok
+tool track
+xdrag tile:65.5,88.5 tile:82.5,88.5 30
+expect exec_ok
+tool station
+xdrag tile:83.5,88.5 tile:86.5,88.5 16
+expect exec_ok
+expect stations 2
+action tool_works
+xmouse tile:83.5,89.5
+wait 6
+expect preview_ok
+xclick
+expect exec_ok
+expect works 1
+tool depot
+xmouse tile:67.5,89.2
+wait 4
+xclick
+expect exec_ok
+expect depots 1
+tool none
+cmd buy 1 0
+cmd buy 1 5
+cmd buy 1 5
+cmd buy 1 5
+cmd order 1 station 1
+cmd order 1 station 2
+fullload 1 0 on
+cmd start 1
+expect trains 1
+bail
+cam 96 89 -40 56
+wait 4
+tool station
+xdrag tile:82.5,92.5 tile:85.5,92.5 16
+expect exec_ok
+tool track
+xdrag tile:86.5,92.5 tile:107.5,92.5 30
+expect exec_ok
+xmouse tile:108.25,92.25
+xclick
+expect exec_ok
+xdrag tile:108.5,91.5 tile:108.5,86.5 24
+expect exec_ok
+tool station
+action tool_turn
+xdrag tile:108.5,82.5 tile:108.5,85.5 16
+expect exec_ok
+action tool_turn
+expect stations 4
+tool depot
+xmouse tile:87.5,93.2
+wait 4
+xclick
+expect exec_ok
+expect depots 2
+tool none
+speed 1
+warp 400
+until people 3 5 120
+expect passengers 3 >= 5
+expect passengers 4 >= 1
+until stock 1 120 300
+warp 1
+speed 0
+cmd buy 2 0
+expect exec_ok
+cmd buy 2 2
+cmd buy 2 2
+cmd buy 2 2
+cmd order 2 station 3
+cmd order 2 station 4
+cmd start 2
+expect trains 2
+bail
+speed 1
+warp 400
+until carried 0 30 300
+warp 1
+speed 0
+wait 6
+cam 82 80 -40 36
+wait 4
+tool station
+xdrag tile:82.5,76.5 tile:85.5,76.5 16
+expect exec_ok
+tool track
+xdrag tile:81.5,76.5 tile:80.5,76.5 12
+expect exec_ok
+xmouse tile:79.75,76.75
+xclick
+expect exec_ok
+xdrag tile:79.5,77.5 tile:79.5,82.5 20
+expect exec_ok
+tool station
+action tool_turn
+xdrag tile:79.5,83.5 tile:79.5,86.5 16
+expect exec_ok
+action tool_turn
+expect stations 6
+tool depot
+xmouse tile:80.5,77.2
+wait 4
+xclick
+expect exec_ok
+expect depots 3
+tool none
+speed 1
+warp 400
+until stock 1 120 300
+warp 1
+speed 0
+cmd buy 3 0
+expect exec_ok
+cmd buy 3 5
+cmd buy 3 5
+cmd buy 3 5
+cmd order 3 station 5
+cmd order 3 station 6
+fullload 3 0 on
+cmd start 3
+expect trains 3
+bail
+speed 1
+warp 1500
+until nodeid 1 0 300
+until nodeid 6 0 300
+warp 1
+speed 0
+expect unlocked tool_signal
+expect sources pit >= 4 awake
+expect sources mine >= 3 asleep
+expect strip coal open
+expect vehicle 6 open
+expect news woke
+expect world_event woke
+bail
+wait 30
+cam 118 100 -40 30
+wait 4
+tool station
+xdrag tile:114.5,102.5 tile:117.5,102.5 16
+expect exec_ok
+tool track
+xdrag tile:118.5,102.5 tile:119.5,102.5 12
+expect exec_ok
+xmouse tile:120.25,102.25
+xclick
+expect exec_ok
+xdrag tile:120.5,101.5 tile:120.5,99.5 16
+expect exec_ok
+tool station
+action tool_turn
+xdrag tile:120.5,95.5 tile:120.5,98.5 16
+expect exec_ok
+action tool_turn
+expect stations 8
+tool depot
+xmouse tile:119.5,103.2
+wait 4
+xclick
+expect exec_ok
+expect depots 4
+tool none
+speed 1
+warp 400
+until stock 1 120 300
+warp 1
+speed 0
+cmd buy 4 0
+expect exec_ok
+cmd buy 4 6
+expect exec_ok
+cmd buy 4 6
+cmd buy 4 6
+cmd order 4 station 7
+cmd order 4 station 8
+fullload 4 0 on
+cmd start 4
+expect trains 4
+bail
+speed 1
+warp 400
+until load 4 30 300
+warp 1
+speed 0
+wait 6
+speed 1
+warp 400
+until stock 2 60 300
+expect stock coal >= 60
+bail
+warp 1500
+until nodeid 2 0 600
+warp 1
+speed 0
+expect vehicle 3 open
+expect vehicle 3 burns
+# the coal train stopped by its card (from the train list)
+speed 1
+warp 60
+until status 4 train_standing 120
+until load 4 30 120
+warp 1
+xmouse ui:trains
+wait 3
+xclick
+wait 14
+xmouse ui:open_train_4
+wait 3
+xclick
+wait 14
+expect panel train 4
+xmouse ui:train_go
+wait 3
+xclick
+wait 8
+expect status 4 train_stopped
+expect load 4 coal >= 0
+jshot k_01_stopped
+xkey Escape
+wait 6
+expect screen none
+chain plan 3
+expect plan 3
+bail
+tool station
+wait 4
+xdrag plan:3a0 plan:3a1 20
+expect exec_ok
+xdrag plan:3b0 plan:3b1 20
+expect exec_ok
+expect stations 10
+tool track
+xdrag plan:3line0 plan:3line1 30
+expect exec_ok
+tool depot
+xmouse plan:3depot
+wait 4
+xclick
+expect exec_ok
+expect depots 5
+tool none
+speed 1
+warp 400
+until stock 1 300 600
+warp 1
+speed 0
+cmd buy 5 3
+expect exec_ok
+cmd buy 5 5
+cmd buy 5 5
+cmd order 5 station 9
+cmd order 5 station 10
+cmd start 5
+expect trains 5
+expect burns 5 1
+expect burns 1 0
+expect crawl 5 0
+bail
+speed 1
+warp 200
+warp 1
+wait 20
+warp 3000
+until crawl 5 1 600
+warp 1
+expect crawl 5 1
+expect crawling >= 1
+expect stock coal <= 0
+expect strip coal low
+expect news crawl
+expect world_event crawl
+bail
+wait 40
+# the cure through the card
+expect status 4 train_stopped
+expect stock coal <= 0
+xmouse ui:trains
+wait 3
+xclick
+wait 14
+jshot k_02_list_at_crawl
+xmouse ui:open_train_4
+wait 3
+xclick
+wait 14
+expect panel train 4
+jshot k_03_coal_train_card
+xmouse ui:train_go
+wait 3
+xclick
+wait 8
+expect status 4 train_stopped
+jshot k_04_after_start_click
+xkey Escape
+wait 6
+expect screen none
+screen none
+expect tick
+speed 1
+warp 60
+until stock 2 1 60
+expect tick
+expect stock coal >= 1
+expect status 4 train_stopped
+until crawl 5 0 120
+warp 1
+expect tick
+expect crawl 5 0
+expect crawling <= 0
+expect stock coal >= 0
+chain cam train:5 -35 20
+wait 30
+jshot k_05_after_cure
+quit

@@ -801,8 +801,8 @@ wait 14
 xmouse ui:open_train_5
 wait 3
 xclick
-wait 14
-expect panel train
+wait 50
+expect panel train 5
 wait 40
 jshot p2_25_tender_card_fuel
 xkey Escape
@@ -811,271 +811,16 @@ wait 6
 expect screen none
 screen none
 wait 4
-xmouse ui:trains
-wait 3
-xclick
-wait 14
-xmouse ui:open_train_4
-wait 3
-xclick
-wait 14
-expect panel train
-wait 24
-jshot p2_26_coal_train_card
-xmouse ui:train_go
-wait 3
-xclick
-wait 8
-expect status 4 train_stopped
-wait 24
-jshot p2_27_coal_train_stopped
-xkey Escape
-xkey Escape
-wait 6
-expect screen none
-screen none
-wait 4
-log == coal train stopped on purpose
-expect tick
-expect stock timber >= 0
-expect stock coal >= 0
-expect stock iron >= 0
-speed 1
-warp 45
-waitsec 2
-warp 1
-log == low-coal probe 0
-expect tick
-expect stock coal >= 0
-expect strip coal low
-expect crawling >= 1
-speed 1
-warp 45
-waitsec 2
-warp 1
-log == low-coal probe 1
-expect tick
-expect stock coal >= 0
-expect strip coal low
-expect crawling >= 1
-speed 1
-warp 45
-waitsec 2
-warp 1
-log == low-coal probe 2
-expect tick
-expect stock coal >= 0
-expect strip coal low
-expect crawling >= 1
-speed 1
-warp 45
-waitsec 2
-warp 1
-log == low-coal probe 3
-expect tick
-expect stock coal >= 0
-expect strip coal low
-expect crawling >= 1
-wait 6
-jshot p2_28_coal_running_down_3
-speed 1
-warp 45
-waitsec 2
-warp 1
-log == low-coal probe 4
-expect tick
-expect stock coal >= 0
-expect strip coal low
-expect crawling >= 1
-speed 1
-warp 45
-waitsec 2
-warp 1
-log == low-coal probe 5
-expect tick
-expect stock coal >= 0
-expect strip coal low
-expect crawling >= 1
-speed 1
-warp 45
-waitsec 2
-warp 1
-log == low-coal probe 6
-expect tick
-expect stock coal >= 0
-expect strip coal low
-expect crawling >= 1
-speed 1
-warp 45
-waitsec 2
-warp 1
-log == low-coal probe 7
-expect tick
-expect stock coal >= 0
-expect strip coal low
-expect crawling >= 1
-wait 6
-jshot p2_29_coal_running_down_7
-speed 1
-warp 45
-waitsec 2
-warp 1
-log == low-coal probe 8
-expect tick
-expect stock coal >= 0
-expect strip coal low
-expect crawling >= 1
-speed 1
-warp 45
-waitsec 2
-warp 1
-log == low-coal probe 9
-expect tick
-expect stock coal >= 0
-expect strip coal low
-expect crawling >= 1
-speed 1
-warp 45
-waitsec 2
-warp 1
-log == low-coal probe 10
-expect tick
-expect stock coal >= 0
-expect strip coal low
-expect crawling >= 1
-speed 1
-warp 45
-waitsec 2
-warp 1
-log == low-coal probe 11
-expect tick
-expect stock coal >= 0
-expect strip coal low
-expect crawling >= 1
-wait 6
-jshot p2_30_coal_running_down_11
-speed 1
-warp 45
-waitsec 2
-warp 1
-log == low-coal probe 12
-expect tick
-expect stock coal >= 0
-expect strip coal low
-expect crawling >= 1
-speed 1
-warp 45
-waitsec 2
-warp 1
-log == low-coal probe 13
-expect tick
-expect stock coal >= 0
-expect strip coal low
-expect crawling >= 1
-speed 1
-chain cam train:5 -35 30
-wait 40
-jshot p2_31_coal_low_warning
-xmouse ui:stock_2
-wait 40
-wait 4
-jshot p2_32_coal_low_hover
-xmouse 1720 600
-expect strip coal low
-speed 1
-warp 60
-until crawl 5 1 1800
-warp 1
-log == the tender engine crawls
-expect tick
-expect stock timber >= 0
-expect stock coal >= 0
-expect stock iron >= 0
-speed 1
-chain cam train:5 -35 14
-expect crawl 5 1
-expect crawling >= 1
-expect news crawl
-wait 40
-jshot p2_33_crawl_close
-chain cam train:5 -35 40
-wait 30
-jshot p2_34_crawl_wide
-xmouse ui:news_top
-wait 40
-wait 4
-jshot p2_35_crawl_news_hover
-xclick
-wait 40
-wait 10
-jshot p2_36_crawl_news_clicked
-expect screen none
-screen none
-wait 4
-xmouse ui:trains
-wait 3
-xclick
-wait 14
-xmouse ui:open_train_5
-wait 3
-xclick
-wait 14
-expect panel train
-wait 40
-jshot p2_37_crawl_train_card
-xkey Escape
-xkey Escape
-wait 6
-expect screen none
-screen none
-wait 4
-xmouse ui:trains
-wait 3
-xclick
-wait 14
-xmouse ui:open_train_4
-wait 3
-xclick
-wait 14
-expect panel train
-xmouse ui:train_go
-wait 3
-xclick
-wait 8
-xkey Escape
-xkey Escape
-wait 6
-expect screen none
-screen none
-wait 4
-log == coal train started again (the cure)
-expect tick
-expect stock timber >= 0
-expect stock coal >= 0
-expect stock iron >= 0
-speed 1
-warp 60
-until crawl 5 0 900
-warp 1
-log == the tender engine runs freely again
-expect tick
-expect stock timber >= 0
-expect stock coal >= 0
-expect stock iron >= 0
-speed 1
-expect crawl 5 0
-wait 40
-jshot p2_38_crawl_cured
 xkey S ctrl
 wait 20
 wait 4
-jshot p2_39_ctrl_s_mark
+jshot p2_26_ctrl_s_mark
 wait 60
 expect save slot_0 used
 chain cam townof:4 -40 26
 wait 20
 wait 24
-jshot p2_40_town_before
+jshot p2_27_town_before
 xmouse town:0
 wait 6
 chain cam townof:4 -40 26
@@ -1086,7 +831,7 @@ xclick
 wait 20
 expect panel town
 wait 40
-jshot p2_41_town_card
+jshot p2_28_town_card
 xkey Escape
 wait 6
 expect screen none
@@ -1104,7 +849,7 @@ expect stock iron >= 0
 speed 1
 wait 40
 wait 24
-jshot p2_42_town_supplies_open
+jshot p2_29_town_supplies_open
 speed 1
 warp 150
 until built 0 1 1800
@@ -1121,16 +866,16 @@ warp 1
 speed 1
 chain cam bsite:0 -40 12
 wait 30
-jshot p2_43_building_site
+jshot p2_30_building_site
 waitsec 6
 wait 4
-jshot p2_44_building_site_6s
+jshot p2_31_building_site_6s
 waitsec 8
 wait 4
-jshot p2_45_building_site_14s
+jshot p2_32_building_site_14s
 waitsec 8
 wait 4
-jshot p2_46_building_site_22s_house
+jshot p2_33_building_site_22s_house
 expect houses_built >= 1
 expect goods_event delivered timber
 chain cam townof:4 -40 26
@@ -1140,11 +885,11 @@ wait 8
 xclick
 wait 20
 wait 40
-jshot p2_47_town_card_supplied
+jshot p2_34_town_card_supplied
 xmouse ui:town_want_0
 wait 40
 wait 4
-jshot p2_48_town_want_hover
+jshot p2_35_town_want_hover
 xkey Escape
 wait 6
 expect screen none
@@ -1162,7 +907,7 @@ expect stock iron >= 0
 speed 1
 wait 40
 wait 24
-jshot p2_49_bridges_open
+jshot p2_36_bridges_open
 speed 0
 chain plan 4
 expect plan 4
@@ -1177,13 +922,13 @@ xpress
 xmouse plan:4bridge0+6,0
 wait 12
 wait 24
-jshot p2_50_long_bridge_ghost
+jshot p2_37_long_bridge_ghost
 xrelease
 wait 30
 expect exec_ok
 expect bridges 1
 wait 24
-jshot p2_51_long_bridge_built
+jshot p2_38_long_bridge_built
 xkey Escape
 cam 71 31 -45 20
 wait 20
@@ -1195,13 +940,13 @@ xmouse tile:70.5,31.5
 wait 12
 expect preview_ok
 wait 24
-jshot p2_52_tunnel_ghost
+jshot p2_39_tunnel_ghost
 xclick
 wait 30
 expect exec_ok
 expect tunnels 1
 wait 24
-jshot p2_53_tunnel_built
+jshot p2_40_tunnel_built
 xkey Escape
 wait 6
 expect screen none
@@ -1227,10 +972,10 @@ expect sources mine >= 3 awake
 expect unlocked works_kind_1
 expect vehicle 7 open
 wait 24
-jshot p2_54_iron_open
+jshot p2_41_iron_open
 chain cam mine:2 -40 14
 wait 40
-jshot p2_55_mine_awake
+jshot p2_42_mine_awake
 cam 122 96 -40 26
 wait 10
 xmouse ui:tool_works
@@ -1240,13 +985,13 @@ wait 12
 xmouse ui:works_kind_1
 wait 40
 wait 4
-jshot p2_56_works_tray_ironworks
+jshot p2_43_works_tray_ironworks
 xclick
 wait 6
 xmouse tile:123.5,95.5
 wait 12
 wait 24
-jshot p2_57_ironworks_ghost
+jshot p2_44_ironworks_ghost
 log == at the ironworks' ghost (400 timber)
 expect tick
 expect stock timber >= 0
@@ -1265,7 +1010,7 @@ wait 40
 expect exec_ok
 expect works 3
 wait 24
-jshot p2_58_ironworks_placed
+jshot p2_45_ironworks_placed
 xkey Escape
 wait 6
 xmouse tile:124.5,95.5
@@ -1274,7 +1019,7 @@ xclick
 wait 20
 expect panel works
 wait 40
-jshot p2_59_ironworks_card_lacks_both
+jshot p2_46_ironworks_card_lacks_both
 xkey Escape
 wait 6
 expect screen none
@@ -1351,7 +1096,7 @@ wait 3
 xclick
 wait 12
 wait 24
-jshot p2_60_t6_buy_tiles
+jshot p2_47_t6_buy_tiles
 xmouse ui:buy_0
 wait 4
 xclick
@@ -1371,7 +1116,7 @@ wait 5
 xmouse ui:buy_7
 wait 40
 wait 24
-jshot p2_61_t6_bought
+jshot p2_48_t6_bought
 xmouse ui:depot_open
 wait 3
 xclick
@@ -1398,7 +1143,7 @@ wait 3
 xclick
 wait 6
 wait 24
-jshot p2_62_t6_orders
+jshot p2_49_t6_orders
 xmouse ui:train_go
 wait 3
 xclick
@@ -1422,7 +1167,7 @@ wait 8
 xclick
 wait 20
 wait 40
-jshot p2_63_ironworks_card_lacks_ore
+jshot p2_50_ironworks_card_lacks_ore
 xkey Escape
 wait 6
 expect screen none
@@ -1442,13 +1187,13 @@ cam 122 96 -40 22
 expect strip iron open
 expect working 2 1
 wait 60
-jshot p2_64_ironworks_working
+jshot p2_51_ironworks_working
 xmouse tile:124.5,95.5
 wait 8
 xclick
 wait 20
 wait 60
-jshot p2_65_ironworks_card_working
+jshot p2_52_ironworks_card_working
 xkey Escape
 wait 6
 expect screen none
@@ -1461,8 +1206,8 @@ wait 14
 xmouse ui:open_train_6
 wait 3
 xclick
-wait 14
-expect panel train
+wait 50
+expect panel train 6
 xmouse ui:train_go
 wait 3
 xclick
@@ -1482,13 +1227,13 @@ cam 122 96 -40 22
 expect lacks 2 iron_ore
 expect working 2 0
 wait 40
-jshot p2_66_ironworks_starved_mark
+jshot p2_53_ironworks_starved_mark
 xmouse tile:124.5,95.5
 wait 8
 xclick
 wait 20
 wait 40
-jshot p2_67_ironworks_card_starved
+jshot p2_54_ironworks_card_starved
 xkey Escape
 wait 6
 expect screen none
@@ -1501,8 +1246,8 @@ wait 14
 xmouse ui:open_train_6
 wait 3
 xclick
-wait 14
-expect panel train
+wait 50
+expect panel train 6
 xmouse ui:train_go
 wait 3
 xclick
@@ -1534,7 +1279,7 @@ expect stock iron >= 0
 speed 1
 wait 40
 wait 24
-jshot p2_68_goods_engine_open
+jshot p2_55_goods_engine_open
 speed 1
 warp 200
 until stock 4 300 2400
@@ -1551,8 +1296,8 @@ wait 14
 xmouse ui:open_train_4
 wait 3
 xclick
-wait 14
-expect panel train
+wait 50
+expect panel train 4
 xmouse ui:train_depot
 wait 3
 xclick
@@ -1576,13 +1321,13 @@ xclick
 wait 12
 expect panel depot
 wait 24
-jshot p2_69_coal_train_in_depot
+jshot p2_56_coal_train_in_depot
 xmouse ui:depot_sell
 wait 3
 xclick
 wait 12
 wait 24
-jshot p2_70_coal_train_sold
+jshot p2_57_coal_train_sold
 expect trains 5
 xmouse ui:depot_new
 wait 3
@@ -1591,7 +1336,7 @@ wait 12
 xmouse ui:buy_9
 wait 40
 wait 4
-jshot p2_71_goods_engine_tile
+jshot p2_58_goods_engine_tile
 xclick
 wait 6
 xmouse ui:buy_6
@@ -1627,7 +1372,7 @@ wait 4
 xclick
 wait 5
 wait 24
-jshot p2_72_goods_train_bought
+jshot p2_59_goods_train_bought
 xmouse ui:depot_open
 wait 3
 xclick
@@ -1668,7 +1413,7 @@ warp 1
 speed 1
 chain cam train:7 -35 14
 wait 40
-jshot p2_73_goods_engine_running
+jshot p2_60_goods_engine_running
 speed 1
 warp 400
 until nodeid 11 0 3600
@@ -1681,13 +1426,13 @@ expect stock iron >= 0
 speed 1
 wait 40
 wait 24
-jshot p2_74_grand_open
+jshot p2_61_grand_open
 xmouse ui:research_open
 wait 3
 xclick
 wait 30
 wait 30
-jshot p2_75_tree_before_gate
+jshot p2_62_tree_before_gate
 xkey Escape
 wait 6
 expect screen none
@@ -1709,33 +1454,33 @@ expect stock iron >= 0
 speed 1
 waitsec 0.5
 wait 2
-jshot p2_76_gate_event_0s
+jshot p2_63_gate_event_0s
 waitsec 0.7
 wait 2
-jshot p2_77_gate_event_1s
+jshot p2_64_gate_event_1s
 waitsec 1.5
 wait 2
-jshot p2_78_gate_event_3s
+jshot p2_65_gate_event_3s
 waitsec 4
 wait 2
-jshot p2_79_gate_event_7s
+jshot p2_66_gate_event_7s
 expect age done
 expect news age
 expect world_event gate
 xmouse ui:age_continue
 wait 30
 wait 4
-jshot p2_80_gate_continue_hover
+jshot p2_67_gate_continue_hover
 xclick
 wait 40
 wait 30
-jshot p2_81_after_gate
+jshot p2_68_after_gate
 xmouse ui:research_open
 wait 3
 xclick
 wait 30
 wait 30
-jshot p2_82_tree_after_gate
+jshot p2_69_tree_after_gate
 xkey Escape
 wait 6
 expect screen none
@@ -1747,19 +1492,288 @@ waitsec 4
 warp 1
 speed 1
 wait 30
-jshot p2_83_playing_on_after_gate
+jshot p2_70_playing_on_after_gate
+xmouse ui:trains
+wait 3
+xclick
+wait 14
+xmouse ui:open_train_7
+wait 3
+xclick
+wait 50
+expect panel train 7
+wait 24
+jshot p2_71_coal_train_card
+xmouse ui:train_go
+wait 3
+xclick
+wait 8
+expect status 7 train_stopped
+wait 24
+jshot p2_72_coal_train_stopped
+xkey Escape
+xkey Escape
+wait 6
+expect screen none
+screen none
+wait 4
+log == coal train stopped on purpose
+expect tick
+expect stock timber >= 0
+expect stock coal >= 0
+expect stock iron >= 0
+speed 1
+warp 900
+waitsec 2
+warp 1
+log == low-coal probe 0
+expect tick
+expect stock coal >= 0
+expect strip coal low
+expect crawling >= 1
+speed 1
+warp 900
+waitsec 2
+warp 1
+log == low-coal probe 1
+expect tick
+expect stock coal >= 0
+expect strip coal low
+expect crawling >= 1
+speed 1
+warp 900
+waitsec 2
+warp 1
+log == low-coal probe 2
+expect tick
+expect stock coal >= 0
+expect strip coal low
+expect crawling >= 1
+speed 1
+warp 900
+waitsec 2
+warp 1
+log == low-coal probe 3
+expect tick
+expect stock coal >= 0
+expect strip coal low
+expect crawling >= 1
+wait 6
+jshot p2_73_coal_running_down_3
+speed 1
+warp 900
+waitsec 2
+warp 1
+log == low-coal probe 4
+expect tick
+expect stock coal >= 0
+expect strip coal low
+expect crawling >= 1
+speed 1
+warp 900
+waitsec 2
+warp 1
+log == low-coal probe 5
+expect tick
+expect stock coal >= 0
+expect strip coal low
+expect crawling >= 1
+speed 1
+warp 900
+waitsec 2
+warp 1
+log == low-coal probe 6
+expect tick
+expect stock coal >= 0
+expect strip coal low
+expect crawling >= 1
+speed 1
+warp 900
+waitsec 2
+warp 1
+log == low-coal probe 7
+expect tick
+expect stock coal >= 0
+expect strip coal low
+expect crawling >= 1
+wait 6
+jshot p2_74_coal_running_down_7
+speed 1
+warp 900
+waitsec 2
+warp 1
+log == low-coal probe 8
+expect tick
+expect stock coal >= 0
+expect strip coal low
+expect crawling >= 1
+speed 1
+warp 900
+waitsec 2
+warp 1
+log == low-coal probe 9
+expect tick
+expect stock coal >= 0
+expect strip coal low
+expect crawling >= 1
+speed 1
+warp 900
+waitsec 2
+warp 1
+log == low-coal probe 10
+expect tick
+expect stock coal >= 0
+expect strip coal low
+expect crawling >= 1
+speed 1
+warp 900
+waitsec 2
+warp 1
+log == low-coal probe 11
+expect tick
+expect stock coal >= 0
+expect strip coal low
+expect crawling >= 1
+wait 6
+jshot p2_75_coal_running_down_11
+speed 1
+warp 900
+waitsec 2
+warp 1
+log == low-coal probe 12
+expect tick
+expect stock coal >= 0
+expect strip coal low
+expect crawling >= 1
+speed 1
+warp 900
+waitsec 2
+warp 1
+log == low-coal probe 13
+expect tick
+expect stock coal >= 0
+expect strip coal low
+expect crawling >= 1
+speed 1
+chain cam train:5 -35 30
+wait 40
+jshot p2_76_coal_low_warning
+xmouse ui:stock_2
+wait 40
+wait 4
+jshot p2_77_coal_low_hover
+xmouse 1720 600
+expect strip coal low
+speed 1
+warp 2000
+until crawl 5 1 900
+warp 1
+log == the tender engine crawls
+expect tick
+expect stock timber >= 0
+expect stock coal >= 0
+expect stock iron >= 0
+speed 1
+chain cam train:5 -35 14
+expect crawl 5 1
+expect crawling >= 1
+expect news crawl
+wait 40
+jshot p2_78_crawl_close
+chain cam train:5 -35 40
+wait 30
+jshot p2_79_crawl_wide
+xmouse ui:news_top
+wait 40
+wait 4
+jshot p2_80_crawl_news_hover
+xclick
+wait 40
+wait 10
+jshot p2_81_crawl_news_clicked
+expect screen none
+screen none
+wait 4
+xmouse ui:trains
+wait 3
+xclick
+wait 14
+xmouse ui:open_train_5
+wait 3
+xclick
+wait 50
+expect panel train 5
+wait 40
+jshot p2_82_crawl_train_card
+xkey Escape
+xkey Escape
+wait 6
+expect screen none
+screen none
+wait 4
+xmouse ui:trains
+wait 3
+xclick
+wait 14
+xmouse ui:open_train_7
+wait 3
+xclick
+wait 50
+expect panel train 7
+wait 20
+jshot p2_83_cure_coal_train_card
+xmouse ui:train_go
+wait 3
+xclick
+wait 8
+expect status 7 train_stopped
+wait 20
+jshot p2_84_cure_after_start
+xkey Escape
+xkey Escape
+wait 6
+expect screen none
+screen none
+wait 4
+log == coal train started again (the cure)
+expect tick
+expect stock timber >= 0
+expect stock coal >= 0
+expect stock iron >= 0
+speed 1
+warp 60
+until stock 2 1 120
+warp 1
+log == coal in the stock again
+expect tick
+expect stock timber >= 0
+expect stock coal >= 0
+expect stock iron >= 0
+speed 1
+warp 60
+until crawl 5 0 240
+warp 1
+log == the tender engine runs freely again
+expect tick
+expect stock timber >= 0
+expect stock coal >= 0
+expect stock iron >= 0
+speed 1
+expect crawl 5 0
+wait 40
+jshot p2_85_crawl_cured
 loadgame slot 3
 wait 60
 expect age open
 wait 30
-jshot p2_84_loaded_before_gate
+jshot p2_86_loaded_before_gate
 speed 1
 warp 400
 until age 0 1 1800
 warp 1
 waitsec 1
 wait 2
-jshot p2_85_gate_again_from_save
+jshot p2_87_gate_again_from_save
 expect age done
 expect goods_event boarded passengers
 expect goods_event alighted passengers

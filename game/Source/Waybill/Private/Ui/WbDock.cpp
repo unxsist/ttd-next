@@ -949,16 +949,14 @@ void FWbHud::Signs()
 			if (const FWbSite* S = Game->Chain().Site(EWbSiteKind::Station, V.id))
 			{
 				for (const FWbGoodCount& G : S->Waiting) { if (G.Count > 0) { Cw += Pn.ChipW(G.Picture, FString::FromInt(G.Count), 20.0f) + 3.0f; } }
-				if (S->Stall == 4 && bAnySource) { Cw += 24.0f; }     // the empty reach mark
+				if (S->Stall == 4 && bAnySource) { Cw += 26.0f; }     // the empty reach mark
 			}
 		}
 		const float Tw = D.TextW(Name, Ft) + 32.0f + (Cw > 0.0f ? Cw + 4.0f : 0.0f);
 		const FWbRect R(P.X - Tw * 0.5f, P.Y - 12.0f, Tw, 24.0f);
 		if (R.R() < 0 || R.X > W || R.B() < BarBottom || R.Y > H) { continue; }
 		// A sign under a pane (the dock, the bar) is not drawn: it showed through the dock as a faint smudge.
-		bool bUnder = false;
-		for (const FWbRect& Pr : PrevPanes) { if (R.X < Pr.R() && R.R() > Pr.X && R.Y < Pr.B() && R.B() > Pr.Y) { bUnder = true; break; } }
-		if (bUnder) { continue; }
+		if (Pn.UnderPane(R)) { continue; }     // round 3: a chip (itself a pane) does not hide a sign
 		SignRects.Add({ V.id, R });
 		ChipWidth.Add(V.id, Cw);
 		if (R.Contains(MouseRef)) { Hover = V.id; }
@@ -983,7 +981,7 @@ void FWbHud::Signs()
 			D.PushXf(FVector2f(0, 0), 1.0f, FVector2f(0, 0), ChipA);
 			for (const FWbGoodCount& G : St->Waiting) { if (G.Count > 0) { Cx += Pn.Chip(Cx, S.R.Y + 2.0f, 20.0f, G.Picture, FString::FromInt(G.Count)) + 3.0f; } }
 			// a station that reaches nothing: an empty reach mark
-			if (St->Stall == 4 && bAnySource) { Pn.Mark(FWbPanels::MarkFor(4), Cx + 10.0f, S.R.Y + S.R.H * 0.5f, 20.0f, (uint64(EWbSiteKind::Station) << 40) | (uint64(S.Id) << 8) | 4, FName(*FString::Printf(TEXT("mark_st_%u"), S.Id))); }
+			if (St->Stall == 4 && bAnySource) { Pn.Mark(FWbPanels::MarkFor(4), Cx + 11.0f, S.R.Y + S.R.H * 0.5f, 22.0f, (uint64(EWbSiteKind::Station) << 40) | (uint64(S.Id) << 8) | 4, FName(*FString::Printf(TEXT("mark_st_%u"), S.Id))); }
 			D.PopXf();
 		}
 	}

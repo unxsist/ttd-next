@@ -73,6 +73,8 @@ struct FWbPanels
 	 *  its one short line on hover. False when the stall shows nothing. */
 	bool Mark(const FMark& M, float Cx, float Cy, float Size, uint64 Key, FName TipId);
 	void ForgetStall(uint64 Key);
+	/** R lies under a pane of the last frame other than a world chip (the dock, the bar, a card). */
+	bool UnderPane(const FWbRect& R) const;
 	/** A standing train's mark (nothing fits, waits its turn) centred at Cx, Cy; false when it has none. */
 	bool TrainStall(uint32 Train, float Cx, float Cy, float Size, FName TipId);
 	/** The card of a camp or a works (Ui/WbDock.cpp). */

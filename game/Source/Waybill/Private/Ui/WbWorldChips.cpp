@@ -27,6 +27,22 @@ namespace
 	// drawn for a few frames starts again when it comes back
 	struct FSeen { double Since = 0.0; uint64 Frame = 0; };
 	TMap<uint64, FSeen> GStallSince;
+	// the chips' own panes (a chip is clickable, so it is a pane): last frame's and this frame's, so a chip is not taken
+	// for something covering it (it hid every other frame)
+	TArray<FWbRect> GChipPanes, GChipPanesNow;
+}
+
+bool FWbPanels::UnderPane(const FWbRect& R) const
+{
+	for (const FWbRect& Pn : H.PrevPanes)
+	{
+		if (!(R.X < Pn.R() && R.R() > Pn.X && R.Y < Pn.B() && R.B() > Pn.Y)) { continue; }
+		bool bChip = false;
+		// last frame's chips: in GChipPanesNow until this frame's chips start, in GChipPanes after
+		for (const TArray<FWbRect>* Set : { &GChipPanes, &GChipPanesNow }) { for (const FWbRect& C : *Set) { if (C.X == Pn.X && C.Y == Pn.Y && C.W == Pn.W && C.H == Pn.H) { bChip = true; break; } } }
+		if (!bChip) { return true; }
+	}
+	return false;
 }
 
 FWbPanels::FMark FWbPanels::MarkFor(uint8 Stall)
@@ -83,6 +99,8 @@ void FWbPanels::WorldChips()
 {
 	AWbCameraRig* Rig = Game->GetRig();
 	if (!Rig) { return; }
+	GChipPanes = MoveTemp(GChipPanesNow);
+	GChipPanesNow.Reset();
 	const float Zoom = ZoomFade(Rig);
 	if (Zoom <= 0.02f) { return; }
 	const FWbTools& T = Game->Tools();
@@ -115,9 +133,7 @@ void FWbPanels::WorldChips()
 			}
 		}
 		if (R.R() < 0 || R.X > H.W || R.B() < H.BarBottom || R.Y > H.H) { continue; }
-		bool bUnder = false;
-		for (const FWbRect& Pn : H.PrevPanes) { if (R.X < Pn.R() && R.R() > Pn.X && R.Y < Pn.B() && R.B() > Pn.Y) { bUnder = true; break; } }
-		if (bUnder) { continue; }
+		if (UnderPane(R)) { continue; }
 		// out of the builder's way
 		float A = Zoom;
 		if (bDrag && !bAiming) { A *= 0.2f; }
@@ -141,6 +157,7 @@ void FWbPanels::WorldChips()
 			const FName Id(*FString::Printf(TEXT("open_works_%u"), S.Id));
 			const EWbLook Ls = H.Hit(Id, R, Game->Panel == EWbPanel::Works && Game->PanelId == S.Id, false);
 			H.Panes.Add(R);
+			GChipPanesNow.Add(R);
 			if (Ls == EWbLook::Hover || Ls == EWbLook::Active) { D.Stroke(R, D.L.Accent.MulA(Ls == EWbLook::Active ? 0.9f : 0.5f), 4.0f, 1.5f, false); }
 		}
 		if (Mk.Line.IsEmpty() || !FWbRect(X, R.Y, Ht, R.H).Contains(H.MouseRef)) { Hint(R, FName(*FString::Printf(TEXT("chip_%d_%u"), int32(S.Kind), S.Id)), S.Name); }

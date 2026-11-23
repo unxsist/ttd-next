@@ -19,6 +19,7 @@ xmouse plan:works+1,1
 wait 6
 xclick
 expect works 1
+tool none
 hud off
 console wb.Set life.works_force 1
 speed 1

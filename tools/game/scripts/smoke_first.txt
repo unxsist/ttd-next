@@ -156,7 +156,9 @@ warp 1
 speed 1
 expect guide cure_works
 expect ghost on
+wait 10
 xmouse ui:news_stuck
+wait 10
 xclick
 wait 10
 xmouse ghost:0
@@ -180,7 +182,9 @@ until trouble 1 1 30
 expect news stuck
 expect guide cure_works
 expect present works
+wait 10
 xmouse ui:news_stuck
+wait 10
 xclick
 wait 10
 expect tool works

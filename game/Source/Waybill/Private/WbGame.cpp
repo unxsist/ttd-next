@@ -869,6 +869,7 @@ bool UWbGame::ClickWorld()
 	if (Ti.depot) { OpenPanel(EWbPanel::Depot, Ti.depot); return true; }
 	if (Ti.station) { OpenPanel(EWbPanel::Station, Ti.station); return true; }
 	if (const uint32 Wk = CoreSim->works_at(T.HoverTile.X, T.HoverTile.Y)) { OpenPanel(EWbPanel::Works, Wk); return true; }     // 2a ui-panels: a camp or a sawmill
+	if (Ti.house && Ti.town) { Action(FName(*FString::Printf(TEXT("open_town_%u"), Ti.town))); return true; }     // game-age 2b: a house: its town's card (ui-age's open_town_<id>)
 	return false;
 }
 

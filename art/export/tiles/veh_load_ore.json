@@ -1,0 +1,22 @@
+{
+ "id": "veh_load_ore",
+ "glb": "tiles/veh_load_ore.glb",
+ "tris": 868,
+ "bounds_m": {
+  "min": [
+   -3.3,
+   -1.12,
+   1.72
+  ],
+  "max": [
+   3.3,
+   1.12,
+   2.2971
+  ]
+ },
+ "slots": [
+  "wk_ore"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "as veh_wagon_empty (the middle of the vehicle on the rail top); draw at the open wagon's transform"
+}

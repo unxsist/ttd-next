@@ -173,11 +173,12 @@ bool kind_takes(const WorksKindInfo& k, Good g) {
     if (a.good == g) return true;
   return false;
 }
-// Does any works kind take this good (then a works that makes it hands it on to a station)?
-bool good_wanted(Good g) {
+// Does any works kind take this good (then a works that makes it hands it on to a station)? 2b: towns take timber
+// once they want it (Unlock::TownSupplies).
+bool good_wanted(const State& s, Good g) {
   for (const WorksKindInfo& k : kinds())
     if (kind_takes(k, g)) return true;
-  return false;
+  return s.opts.mines && g == Good::Timber && !unlock_locked_by(s, Unlock::TownSupplies);
 }
 
 // The works a station hands `g` to when a train unloads it there: the nearest it reaches that takes it (ties: the
@@ -388,6 +389,7 @@ void open_node(State& s, uint32_t id) {
   ev.kind = ChainEventKind::NodeOpened;
   ev.node = id;
   push_event(s, ev);
+  node_opened(s, id);  // 2b: sources wake, the age closes (age.cpp)
   if (s.selected == id) {
     s.selected = 0;
     for (const NodeDef& d : node_defs(s))  // the next one waiting, in tree order
@@ -421,6 +423,7 @@ void works_tick(State& s) {
   bool changed = false;
   for (WorksData& w : s.works) {
     const WorksKindInfo& k = works_kind_info(WorksKind(w.kind));
+    if (k.source && s.opts.mines && source_asleep(s, w)) continue;  // 2b: a pit or mine whose node is not open
     bool have = true;
     for (size_t i = 0; i < k.takes.size(); ++i)
       if (i >= w.in.size() || w.in[i] < k.takes[i].amount) have = false;
@@ -450,7 +453,7 @@ void works_tick(State& s) {
     if (step) {
       for (size_t i = 0; i < k.makes.size() && i < w.out.size(); ++i) {
         const Good g = k.makes[i].good;
-        if (w.out[i] <= 0 || (!k.source && !good_wanted(g))) continue;
+        if (w.out[i] <= 0 || (!k.source && !good_wanted(s, g))) continue;
         const std::vector<uint32_t> r = reaching(s, w);
         if (r.empty()) continue;
         std::vector<int32_t>& v = waiting_of(s, r.front());
@@ -615,12 +618,25 @@ StationGoods station_goods(const Sim& sim, uint32_t station) {
     const std::vector<uint32_t> rr = reaching(s, w);
     if (!rr.empty() && rr.front() == station)
       for (const GoodAmount& a : k.makes)
-        if ((k.source || good_wanted(a.good)) && std::find(r.gives.begin(), r.gives.end(), a.good) == r.gives.end())
+        if ((k.source ? !source_asleep(s, w) : good_wanted(s, a.good)) &&
+            std::find(r.gives.begin(), r.gives.end(), a.good) == r.gives.end())
           r.gives.push_back(a.good);
+  }
+  bool town = false;
+  if (s.opts.mines) {  // 2b: its town gives passengers and takes them, and timber and coal once towns want them
+    const auto [tw, houses] = station_town(s, station);
+    if (houses > 0) r.gives.push_back(Good::Passengers);
+    if (tw) {
+      town = true;
+      r.takes.push_back(Good::Passengers);
+      if (!unlock_locked_by(s, Unlock::TownSupplies))
+        for (Good g : {Good::Timber, Good::Coal})
+          if (std::find(r.takes.begin(), r.takes.end(), g) == r.takes.end()) r.takes.push_back(g);
+    }
   }
   std::sort(r.takes.begin(), r.takes.end());
   std::sort(r.gives.begin(), r.gives.end());
-  if (r.reaches.empty()) r.stall = Stall::ReachesNothing;
+  if (r.reaches.empty() && !town && r.gives.empty()) r.stall = Stall::ReachesNothing;
   return r;
 }
 
@@ -873,11 +889,15 @@ void vehicle_loads_resize(Train& tr) {
 
 void chain_tick(State& s) {
   if (!s.works.empty()) works_tick(s);
+  if (s.opts.mines) age_tick(s);  // 2b: passengers gather, towns grow (age.cpp)
   if (!s.sandbox && s.tick % uint64_t(kLoadStepTicks) == 0) {
     research_tick(s);
     // the live deeds (trains under way, towns linked, stations) for the game's redraw: not game state
-    const uint64_t sig = hash64(uint64_t(trains_running(s)) ^ (uint64_t(towns_linked(s)) << 20) ^
-                                (uint64_t(s.stations.size()) << 40) ^ (uint64_t(trains_owned(s)) << 52));
+    uint64_t sig = hash64(uint64_t(trains_running(s)) ^ (uint64_t(towns_linked(s)) << 20) ^
+                          (uint64_t(s.stations.size()) << 40) ^ (uint64_t(trains_owned(s)) << 52));
+    if (s.opts.mines)  // 2b: towns served, the largest town, sources served
+      sig = hash64(sig ^ uint64_t(towns_served(s)) ^ (uint64_t(largest_town_houses(s)) << 8) ^
+                   (uint64_t(sources_served(s, WorksKind::Camp)) << 24));
     if (sig != s.deed_sig) {
       s.deed_sig = sig;
       ++s.research_rev;
@@ -937,7 +957,21 @@ bool station_work(State& s, Train& tr) {
     int32_t cap;
     if (!carries(s, VehicleKind(tr.vehicles[i]), g, cap)) continue;
     const uint32_t taker = taker_at(s, station, g);
-    if (!taker) continue;
+    if (!taker) {
+      if (!s.opts.mines) continue;
+      // 2b: the station's town takes it (passengers from another town; timber and coal once towns want them);
+      // coal alone is set down anywhere else too: into the company's store, which already counts it
+      const int32_t want = std::min(tr.load[i], kLoadPerStep);
+      int32_t n = town_takes(s, station, g, tr.load_from[i], want, false);
+      if (!n && g == Good::Coal) n = want;
+      if (!n) continue;
+      tr.load[i] -= n;
+      if (!tr.load[i]) tr.load_from[i] = 0;
+      state |= kLoadUnloading;
+      note_arrival(s, station, g, tr.id);
+      ++s.works_rev;
+      continue;
+    }
     auto it = std::lower_bound(s.works.begin(), s.works.end(), taker,
                                [](const WorksData& w, uint32_t v) { return w.id < v; });
     const WorksKindInfo& k = works_kind_info(WorksKind(it->kind));
@@ -977,6 +1011,7 @@ bool station_work(State& s, Train& tr) {
       waiting_of(s, station)[size_t(g)] -= n;
       state |= kLoadLoading;
       if (good_info(g).raw) credit(s, g, n);  // a raw good counts in the stock when a train takes it
+      if (s.opts.mines) goods_taken(s, station, g, n);  // 2b: its sources are served (age.cpp)
       note_arrival(s, station, g, tr.id);
       ++s.works_rev;
     }
@@ -1013,6 +1048,29 @@ void waiting_add(State& s, uint32_t station, Good g, int32_t n) { waiting_of(s, 
 void credit_stock(State& s, Good g, int64_t n) { credit(s, g, n); }
 namespace {
 uint32_t unlock_node(const State& s, Unlock u) { return unlock_locked_by(s, u); }
+// A vehicle's lock and cost (buying one, or each vehicle of a clone).
+void vehicle_price(const State& s, VehicleKind k, bool has_engine, uint32_t& lock, std::vector<GoodAmount>& cost) {
+  uint32_t l = 0;
+  switch (k) {
+    case VehicleKind::TankEngine:
+      if (has_engine) add_cost(cost, Good::Timber, kCostTankEngine);
+      break;
+    case VehicleKind::TenderEngine:
+      l = unlock_node(s, Unlock::TenderEngine);
+      add_cost(cost, Good::Timber, kCostTenderEngine);
+      break;
+    // 2b
+    case VehicleKind::GoodsEngine:
+      l = unlock_node(s, Unlock::GoodsEngine);
+      add_cost(cost, Good::Iron, kCostGoodsEngine);
+      break;
+    case VehicleKind::CoalWagon: l = unlock_node(s, Unlock::CoalWagon); break;
+    case VehicleKind::OreWagon: l = unlock_node(s, Unlock::OreWagon); break;
+    case VehicleKind::FlatWagon: l = unlock_node(s, Unlock::FlatWagon); break;
+    default: break;
+  }
+  if (!lock) lock = l;
+}
 }  // namespace
 
 void chain_price(const State& s, const Command& cmd, Outcome& o, UndoEntry* e) {
@@ -1035,6 +1093,11 @@ void chain_price(const State& s, const Command& cmd, Outcome& o, UndoEntry* e) {
     (void)bb;
     for (const Bridge& b : o.bridges_added) {
       const int len = std::abs(b.b.x - b.a.x) + std::abs(b.b.y - b.a.y) + 1;  // head to head
+      if (s.opts.mines && len > kLongBridgeMax) {  // 2b: an iron bridge, paid in iron
+        if (!lock) lock = unlock_node(s, Unlock::IronBridges);
+        add_cost(cost, Good::Iron, int64_t(len - 2) * kCostIronBridgeSpan);
+        continue;
+      }
       if (len > kShortBridge && !lock) lock = unlock_node(s, Unlock::LongBridges);
       add_cost(cost, Good::Timber, int64_t(len - 2) * (len > kShortBridge ? kCostLongBridgeSpan : kCostBridgeSpan));
     }
@@ -1048,25 +1111,37 @@ void chain_price(const State& s, const Command& cmd, Outcome& o, UndoEntry* e) {
     int64_t before = 0;
     if (auto it = s.station_tiles.find(o.station); it != s.station_tiles.end()) before = int64_t(it->second.size());
     const int64_t after = before + int64_t(o.platforms_added.size());
-    const int64_t paid = std::max<int64_t>(0, after - kFreeStationTiles) - std::max<int64_t>(0, before - kFreeStationTiles);
-    add_cost(cost, Good::Timber, paid * kCostStationTile);
+    // timber for the tiles past the free ones; 2b: iron for the tiles past kStationTilesBig, and the size locks
+    const int64_t top = s.opts.mines ? kStationTilesBig : INT64_MAX;
+    auto band = [](int64_t n, int64_t lo, int64_t hi) { return std::clamp<int64_t>(n, lo, hi) - lo; };
+    add_cost(cost, Good::Timber,
+             (band(after, kFreeStationTiles, top) - band(before, kFreeStationTiles, top)) * kCostStationTile);
+    if (s.opts.mines) {
+      add_cost(cost, Good::Iron, (std::max<int64_t>(0, after - top) - std::max<int64_t>(0, before - top)) *
+                                     kCostGrandStationTile);
+      if (after > before && after > kStationTilesStart) lock = unlock_node(s, Unlock::BigStations);
+      if (after > before && after > kStationTilesBig && !lock) lock = unlock_node(s, Unlock::GrandStations);
+    }
   } else if (auto* bv = std::get_if<BuyVehicle>(&cmd)) {
-    if (bv->kind == VehicleKind::TenderEngine) {
-      lock = unlock_node(s, Unlock::TenderEngine);
-      add_cost(cost, Good::Timber, kCostTenderEngine);
-    } else if (bv->kind == VehicleKind::TankEngine && company_has_engine(s)) {
-      add_cost(cost, Good::Timber, kCostTankEngine);
+    vehicle_price(s, bv->kind, company_has_engine(s), lock, cost);
+    if (s.opts.mines && !is_engine(bv->kind)) {  // 2b: long trains come with a node
+      const Train* tr = s.find_train(o.train);
+      int wagons = 1;
+      if (tr)
+        for (uint8_t v : tr->vehicles) wagons += is_engine(VehicleKind(v)) ? 0 : 1;
+      if (wagons > kWagonsStart && !lock) lock = unlock_node(s, Unlock::LongTrains);
     }
   } else if (auto* ct = std::get_if<CloneTrain>(&cmd)) {
-    if (const Train* tr = s.find_train(ct->train))
+    if (const Train* tr = s.find_train(ct->train)) {
+      int wagons = 0;
       for (uint8_t v : tr->vehicles) {
-        if (VehicleKind(v) == VehicleKind::TenderEngine) {
-          if (!lock) lock = unlock_node(s, Unlock::TenderEngine);
-          add_cost(cost, Good::Timber, kCostTenderEngine);
-        } else if (VehicleKind(v) == VehicleKind::TankEngine) {
-          add_cost(cost, Good::Timber, kCostTankEngine);  // the original is an engine: never the first
-        }
+        vehicle_price(s, VehicleKind(v), true, lock, cost);  // the original is an engine: never the first
+        wagons += is_engine(VehicleKind(v)) ? 0 : 1;
       }
+      if (s.opts.mines && wagons > kWagonsStart && !lock) lock = unlock_node(s, Unlock::LongTrains);
+    }
+  } else if (auto* bw = std::get_if<BuildWorks>(&cmd)) {
+    if (bw->kind == WorksKind::Ironworks) lock = unlock_node(s, Unlock::Ironworks);  // 2b
   }
   o.cost = cost;
   if (lock) {
@@ -1220,6 +1295,7 @@ Outcome plan_place_works(const State& s, WorksKind kind, TileXY tile, bool rotat
 }
 
 Outcome plan_build_works(const State& s, const BuildWorks& c, UndoEntry* e) {
+  if (c.kind == WorksKind::Ironworks && !s.opts.mines) return refused_r(Reason::NotPlaceable);  // 2b: the first age
   return plan_place_works(s, c.kind, c.tile, c.rotated, false, e);
 }
 

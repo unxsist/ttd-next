@@ -623,6 +623,8 @@ int64_t largest_town_houses(const State& s);
 int64_t sources_served(const State& s, WorksKind k);
 bool source_asleep(const State& s, const WorksData& w, uint32_t* node = nullptr);
 void town_points(State& s, uint32_t town, int32_t points);   // growth points for a town
+void node_opened(State& s, uint32_t id);      // a research node opened: sources wake, the age closes
+void goods_taken(State& s, uint32_t station, Good g, int32_t n);  // a train loaded n of g at a station
 void grow_towns(State& s);                    // towngrow.cpp: building sites, houses, streets
 void save_age(const State& s, std::vector<uint8_t>& out);
 bool load_age(State& s, const uint8_t* p, size_t n, size_t& at);

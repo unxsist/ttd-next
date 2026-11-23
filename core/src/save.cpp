@@ -228,6 +228,7 @@ std::vector<uint8_t> save_state(const State& s) {
   }
   save_signals(s, w.b);  // 1c: the SIG1 block, only when there is anything (signals.cpp)
   save_chain(s, w.b);    // 2a: the CHN1 block, only when anything is not default (chain.cpp)
+  save_age(s, w.b);      // 2b: the AGE1 block, only on a map with the first age (age.cpp)
   return std::move(w.b);
 }
 
@@ -421,6 +422,7 @@ bool load_state(State& s, const uint8_t* data, size_t size) {
   }
   if (!r.bad && r.at != r.n && data[r.at] == 'S' && !load_signals(n, data, size, r.at)) return false;  // 1c
   if (!r.bad && r.at != r.n && data[r.at] == 'C' && !load_chain(n, data, size, r.at)) return false;    // 2a
+  if (!r.bad && r.at != r.n && data[r.at] == 'A' && !load_age(n, data, size, r.at)) return false;      // 2b
   if (r.bad || r.at != r.n) return false;
   s = std::move(n);
   return true;

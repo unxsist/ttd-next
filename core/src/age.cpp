@@ -433,22 +433,130 @@ SaveInfo save_info(const uint8_t* data, size_t size) {
   return i;
 }
 
-// ---- the rules (stages 1 to 5 fill these in) ----
+// ---- the rules ----
 
 namespace detail {
 
-void make_mines(State& s) { (void)s; }
-void age_tick(State& s) { (void)s; }
-void fuel_run(State& s, Train& tr, int64_t moved) {
-  (void)s;
-  (void)tr;
-  (void)moved;
+// A research node opened (chain.cpp): its sources wake with a full pile; the gate closes the age.
+void node_opened(State& s, uint32_t id) {
+  if (!s.opts.mines) return;
+  for (WorksData& w : s.works) {
+    const WorksKindInfo& k = works_kind_info(WorksKind(w.kind));
+    if (!k.source) continue;
+    const bool wakes = (WorksKind(w.kind) == WorksKind::CoalPit && id == kNodeCoal) ||
+                       (WorksKind(w.kind) == WorksKind::OreMine && id == kNodeIron);
+    if (!wakes) continue;
+    for (int32_t& v : w.out) v = k.pile_cap;
+    w.timer = 0;
+    ChainEvent ev;
+    ev.kind = ChainEventKind::SourceWoke;
+    ev.works = w.id;
+    ev.tile = w.tile;
+    ev.good = k.makes.empty() ? Good::Coal : k.makes[0].good;
+    push_chain_event(s, ev);
+  }
+  ++s.works_rev;
+  ++s.stock_rev;  // a chip of the strip comes into play
+  if (id == kNodeNextAge) {
+    ChainEvent ev;
+    ev.kind = ChainEventKind::AgeClosed;
+    ev.node = id;
+    push_chain_event(s, ev);
+  }
 }
+
+// A train loaded n of g at a station: the sources that send g there are served; coal loaded is counted for the view.
+void goods_taken(State& s, uint32_t station, Good g, int32_t n) {
+  if (g == Good::Coal) s.coal_loaded_recent.add(s.tick, n);
+  for (WorksData& w : s.works) {
+    if (w.served) continue;
+    const WorksKindInfo& k = works_kind_info(WorksKind(w.kind));
+    if (!k.source || k.makes.empty() || k.makes[0].good != g) continue;
+    // its goods go to the nearest station that reaches it (ties: the lower id): chain.cpp's rule
+    uint32_t best = 0;
+    int bd = 0;
+    const TileXY hi{w.tile.x + w.w() - 1, w.tile.y + w.h() - 1};
+    for (const auto& [sid, tiles] : s.station_tiles) {
+      int d = -1;
+      for (uint32_t ti : tiles) {
+        const TileXY t = s.txy(ti);
+        const int dx = std::max({w.tile.x - t.x, 0, t.x - hi.x}), dy = std::max({w.tile.y - t.y, 0, t.y - hi.y});
+        const int dd = std::max(dx, dy);
+        if (dd <= kReach && (d < 0 || dd < d)) d = dd;
+      }
+      if (d >= 0 && (!best || d < bd)) best = sid, bd = d;
+    }
+    if (best == station) {
+      w.served = 1;
+      ++s.works_rev;
+      if (!s.sandbox) ++s.research_rev;
+    }
+  }
+}
+
+// ---- fuel (docs/rules/18-fuel.md) ----
+
+// A coal's worth of running: 100 tiles times the burn rate's unit.
+constexpr int64_t kCoalRun = int64_t(100) * kTrackUnit;
+
+// trains.cpp: the train ran `moved` track units this tick. A burning engine counts the distance times its rate; at a
+// coal's worth it takes one from the stock, or crawls while there is none.
+void fuel_run(State& s, Train& tr, int64_t moved) {
+  if (!train_burns(s, tr)) {
+    if (tr.crawl) tr.crawl = 0;
+    return;
+  }
+  const int32_t rate = fuel_per_100_tiles(VehicleKind(tr.vehicles[0]), wagons_of(tr));
+  if (!tr.crawl) tr.fuel_acc += moved * rate;
+  int64_t& coal = s.stock[size_t(Good::Coal)];
+  while (tr.fuel_acc >= kCoalRun) {
+    if (coal <= 0) {
+      tr.fuel_acc = kCoalRun;  // it takes the next coal the moment there is one
+      if (!tr.crawl) {
+        tr.crawl = 1;
+        if (!s.coal_out) {
+          s.coal_out = 1;
+          ChainEvent ev;
+          ev.kind = ChainEventKind::CoalOut;
+          ev.train = tr.id;
+          ev.good = Good::Coal;
+          if (!tr.path.empty()) ev.tile = {tr.path.back().x, tr.path.back().y};
+          push_chain_event(s, ev);
+        }
+      }
+      return;
+    }
+    --coal;
+    ++tr.burnt;
+    ++s.coal_burnt;
+    ++s.stock_rev;
+    s.coal_burnt_recent.add(s.tick, 1);
+    tr.fuel_acc -= kCoalRun;
+    tr.crawl = 0;
+  }
+}
+
 int32_t crawl_limit(const State& s, const Train& tr, int32_t top) {
   (void)s;
-  (void)tr;
-  return top;
+  return tr.crawl ? std::max(1, top * kCrawlPercent / 100) : top;
 }
+
+void age_tick(State& s) {
+  if (s.tick % uint64_t(kLoadStepTicks) != 0) return;
+  // coal is back: no train crawls and the stock has some (an event for the tray; not game state)
+  if (s.coal_out && s.stock[size_t(Good::Coal)] > 0) {
+    bool any = false;
+    for (const Train& tr : s.trains) any = any || tr.crawl;
+    if (!any) {
+      s.coal_out = 0;
+      ChainEvent ev;
+      ev.kind = ChainEventKind::CoalBack;
+      ev.good = Good::Coal;
+      push_chain_event(s, ev);
+    }
+  }
+}
+
 int32_t town_takes(State& s, uint32_t station, Good g, uint32_t from_station, int32_t n, bool test_only) {
   (void)s;
   (void)station;
@@ -464,16 +572,139 @@ void town_points(State& s, uint32_t town, int32_t points) {
   (void)points;
 }
 void grow_towns(State& s) { (void)s; }
-void save_age(const State& s, std::vector<uint8_t>& out) {
-  (void)s;
-  (void)out;
+
+// ---- saving: the AGE1 block, only on a map with MapOptions::mines (docs/rules/20-the-first-age.md) ----
+
+namespace {
+void w8(std::vector<uint8_t>& b, uint32_t v) { b.push_back(uint8_t(v)); }
+void w32(std::vector<uint8_t>& b, uint32_t v) {
+  for (int i = 0; i < 4; ++i) b.push_back(uint8_t(v >> (8 * i)));
 }
+void w64(std::vector<uint8_t>& b, uint64_t v) {
+  for (int i = 0; i < 8; ++i) b.push_back(uint8_t(v >> (8 * i)));
+}
+struct Rd {
+  const uint8_t* p;
+  size_t n;
+  size_t& at;
+  bool bad = false;
+  bool need(size_t k) {
+    if (at + k > n) bad = true;
+    return !bad;
+  }
+  uint32_t u8() { return need(1) ? p[at++] : 0; }
+  uint32_t u32() {
+    if (!need(4)) return 0;
+    uint32_t v = 0;
+    for (int i = 0; i < 4; ++i) v |= uint32_t(p[at++]) << (8 * i);
+    return v;
+  }
+  uint64_t u64() {
+    if (!need(8)) return 0;
+    uint64_t v = 0;
+    for (int i = 0; i < 8; ++i) v |= uint64_t(p[at++]) << (8 * i);
+    return v;
+  }
+};
+}  // namespace
+
+// The block: "AGE1", its length in bytes (so a later build can add to its end and an older one can tell it is too
+// new), then the sections in order. Every count is written, never assumed.
+void save_age(const State& s, std::vector<uint8_t>& b) {
+  if (!s.opts.mines) return;
+  for (char c : {'A', 'G', 'E', '1'}) w8(b, uint8_t(c));
+  const size_t len_at = b.size();
+  w32(b, 0);
+  w64(b, uint64_t(s.coal_burnt));
+  // sources served
+  uint32_t n = 0;
+  for (const WorksData& w : s.works) n += w.served ? 1u : 0u;
+  w32(b, n);
+  for (const WorksData& w : s.works)
+    if (w.served) w32(b, w.id);
+  // trains: fuel
+  n = 0;
+  for (const Train& tr : s.trains) n += (tr.fuel_acc || tr.crawl || tr.burnt) ? 1u : 0u;
+  w32(b, n);
+  for (const Train& tr : s.trains) {
+    if (!(tr.fuel_acc || tr.crawl || tr.burnt)) continue;
+    w32(b, tr.id);
+    w64(b, uint64_t(tr.fuel_acc));
+    w8(b, tr.crawl);
+    w64(b, uint64_t(tr.burnt));
+  }
+  // towns: growth
+  w32(b, uint32_t(s.grow.size()));
+  for (const TownGrow& g : s.grow) {
+    w32(b, uint32_t(g.growth));
+    w64(b, uint64_t(g.pass_in));
+    w64(b, uint64_t(g.pass_out));
+    w64(b, uint64_t(g.got[0]));
+    w64(b, uint64_t(g.got[1]));
+    w32(b, g.built);
+    w64(b, g.grew_tick);
+    w32(b, uint32_t(g.site.x));
+    w32(b, uint32_t(g.site.y));
+    w8(b, g.site_kind);
+    w32(b, uint32_t(g.site_ticks));
+    w64(b, g.site_start);
+    w8(b, g.blocked);
+    w32(b, g.tries);
+  }
+  const uint32_t len = uint32_t(b.size() - len_at - 4);
+  for (int i = 0; i < 4; ++i) b[len_at + size_t(i)] = uint8_t(len >> (8 * i));
+}
+
 bool load_age(State& s, const uint8_t* p, size_t n, size_t& at) {
-  (void)s;
-  (void)p;
-  (void)n;
-  (void)at;
-  return false;
+  Rd r{p, n, at};
+  if (r.u8() != 'A' || r.u8() != 'G' || r.u8() != 'E' || r.u8() != '1') return false;
+  const uint32_t len = r.u32();
+  if (r.bad || at + len > n) return false;
+  const size_t end = at + len;
+  s.opts.mines = true;
+  s.coal_burnt = int64_t(r.u64());
+  uint32_t k = r.u32();
+  if (r.bad || k > s.works.size()) return false;
+  for (uint32_t i = 0; i < k && !r.bad; ++i) {
+    const uint32_t id = r.u32();
+    auto it = std::lower_bound(s.works.begin(), s.works.end(), id,
+                               [](const WorksData& w, uint32_t v) { return w.id < v; });
+    if (it == s.works.end() || it->id != id) return false;
+    it->served = 1;
+  }
+  k = r.u32();
+  if (r.bad || k > s.trains.size()) return false;
+  for (uint32_t i = 0; i < k && !r.bad; ++i) {
+    Train* tr = s.find_train(r.u32());
+    if (!tr) return false;
+    tr->fuel_acc = int64_t(r.u64());
+    tr->crawl = uint8_t(r.u8());
+    tr->burnt = int64_t(r.u64());
+  }
+  k = r.u32();
+  if (r.bad || k > s.towns.size()) return false;
+  s.grow.assign(k, TownGrow{});
+  for (uint32_t i = 0; i < k && !r.bad; ++i) {
+    TownGrow& g = s.grow[i];
+    g.growth = int32_t(r.u32());
+    g.pass_in = int64_t(r.u64());
+    g.pass_out = int64_t(r.u64());
+    g.got[0] = int64_t(r.u64());
+    g.got[1] = int64_t(r.u64());
+    g.built = r.u32();
+    g.grew_tick = r.u64();
+    g.site.x = int32_t(r.u32());
+    g.site.y = int32_t(r.u32());
+    g.site_kind = uint8_t(r.u8());
+    g.site_ticks = int32_t(r.u32());
+    g.site_start = r.u64();
+    g.blocked = uint8_t(r.u8());
+    g.tries = r.u32();
+    if (g.site_ticks > 0 && !s.in_map(g.site)) return false;
+  }
+  if (r.bad || at > end) return false;
+  at = end;  // a later build's additions at the block's end are skipped
+  return true;
 }
 
 }  // namespace detail

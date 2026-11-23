@@ -15,10 +15,10 @@
   ]
  },
  "slots": [
+  "vh_red",
   "vh_black",
   "eng_paint",
   "vh_lining",
-  "vh_red",
   "vh_iron",
   "vh_buffer",
   "vh_lamp",

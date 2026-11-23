@@ -14,6 +14,10 @@ xdrag tile:44.5,20.5 tile:66.5,20.5 20
 expect exec_ok
 xdrag tile:44.5,21.5 tile:44.5,29.5 20
 expect exec_ok
+tool station
+xdrag tile:57.5,20.5 tile:59.5,20.5 20
+expect exec_ok
+tool track
 cam 43 22 -30 16
 wait 20
 xdrag tile:42.5,21.5 tile:43.5,21.5 20
@@ -74,9 +78,6 @@ xdrag tile:47.5,31.5 tile:48.5,31.5 20
 remove off
 cam 56 21 -30 16
 wait 20
-tool station
-xdrag tile:54.5,20.5 tile:56.5,20.5 20
-expect exec_ok
 tool none
 xmouse 4 720
 waitsec 3
@@ -190,12 +191,12 @@ prop veh_wheelset_small 44.5000 26.9563 90 rail 46
 prop veh_wheelset_small 44.5000 26.8938 90 rail 46
 prop veh_goods_rod 44.4375 27.1272 90 rail 38.0019
 prop veh_goods_rod 44.5625 27.1250 270 rail 77.4492
-prop st_goods_coal_3_l 54.5 20.5 0 form
-prop st_goods_ore_3_r 54.5 20.5 0 form
-prop st_goods_iron_3_l 55.5 20.5 0 form
-prop st_goods_coal_1_r 55.5 20.5 0 form
-prop st_goods_ore_2_l 56.5 20.5 0 form
-prop st_goods_iron_2_r 56.5 20.5 0 form
+prop st_goods_coal_3_l 57.5 20.5 0 form
+prop st_goods_ore_3_r 57.5 20.5 0 form
+prop st_goods_iron_3_l 58.5 20.5 0 form
+prop st_goods_coal_1_r 58.5 20.5 0 form
+prop st_goods_ore_2_l 59.5 20.5 0 form
+prop st_goods_iron_2_r 59.5 20.5 0 form
 prop tw_cottage_a 47.5 27.5 -90
 prop tw_site_s 48.5 27.5 -90
 prop tw_terrace_a 49.5 27.5 -90
@@ -253,9 +254,12 @@ jshot n3_art_train_12_turned
 cam 44.5 26.6 60 12
 waitsec 2
 jshot n3_art_engines_12
-cam 55.5 20.5 -30 12
+cam 58.5 20.5 -30 12
 waitsec 2
 jshot n3_art_platform_12
+cam 58.5 20.5 150 12
+waitsec 2
+jshot n3_art_platform_12_turned
 cam 50 27.5 -30 12
 waitsec 2
 jshot n3_art_sites_12

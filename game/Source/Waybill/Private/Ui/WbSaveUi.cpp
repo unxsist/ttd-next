@@ -27,6 +27,7 @@ namespace
 	float GScroll = 0.0f;
 	double GOpenedAt = 0.0;
 	double GSavedAt = -1e9;     // a save by hand just made: the tick on its card
+	int32 GStandIn = 0;         // scripts only (action save_standin_<n>): n made-up saves, to judge the screen without files
 
 	// the small pictures beside the saves, loaded once per file and time stamp
 	struct FThumb { TStrongObjectPtr<UTexture2D> Tex; FDateTime Stamp; bool bTried = false; };
@@ -77,9 +78,10 @@ bool FWbSaveUi::Action(UWbGame* Game, const FString& S)
 	if (S == TEXT("save_screen"))
 	{
 		// by hand, from play only (the title has nothing to save)
-		if (Game->InGame() && !Game->Chain().IsSandbox()) { if (GOpen && GSaving) { Close(); } else { Open(true); } }
+		if (Game->InGame()) { if (GOpen && GSaving) { Close(); } else { Open(true); } }
 		return true;
 	}
+	if (S.StartsWith(TEXT("save_standin_"))) { GStandIn = FCString::Atoi(*S.RightChop(13)); return true; }
 	if (S == TEXT("menu_load") || S == TEXT("load_screen")) { if (GOpen && !GSaving) { Close(); } else { Open(false); } return true; }
 	if (!GOpen) { return false; }
 	if (S == TEXT("save_close")) { Close(); return true; }
@@ -141,7 +143,14 @@ void FWbPanels::SaveScreen()
 	if (!GOpen) { return; }
 
 	// ---- the screen ----
-	const TArray<FWbAgeSave> All = WbAge::Saves(Game);
+	TArray<FWbAgeSave> All = WbAge::Saves(Game);
+	for (int32 i = 0; i < GStandIn; ++i)
+	{
+		FWbAgeSave Sv;
+		Sv.Slot = 100 + i; Sv.bAuto = i % 3 == 0; Sv.Age = i == 5 ? 1 : 0; Sv.PlayedSeconds = 600.0 + 4300.0 * (GStandIn - i); Sv.bLatest = i == 0 && All.Num() == 0;
+		Sv.When = FDateTime::Now() - FTimespan::FromMinutes(7.0 + 190.0 * i);
+		All.Add(Sv);
+	}
 	// saving by hand: the slots made by hand (the game's own saves are not written over); loading: all, newest first
 	TArray<FWbAgeSave> Rows;
 	for (const FWbAgeSave& Sv : All) { if (!GSaving || !Sv.bAuto) { Rows.Add(Sv); } }
@@ -231,7 +240,6 @@ void FWbPanels::SaveScreen()
 				Bx += 32.0f;
 			}
 			if (Sv.bLatest) { D.NewDot(Bx + 8.0f, R.Y + 23.0f, 7.0f); }
-			if (!GSaving && NowS - GSavedAt > 3.0) { /* nothing */ }
 		}
 		// under it: the age on a small plate, the time played, when
 		{

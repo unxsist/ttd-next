@@ -219,14 +219,14 @@ void FWbPanels::WorldChips()
 	// ---- step 2b: a town's chip under its name: houses, its growth as a small bar (it moves while the town is
 	// served), and what it asks for that nobody brings as a ghost with a plus. A click opens the town's card. ----
 	const float TownLift = FWbTune::Get().F(TEXT("town.label_lift_m"), 26.0f) * 100.0f;
-	for (const FWbAgeTown& T : WbAge::Towns(Game))
+	for (const FWbAgeTown& Tn : WbAge::Towns(Game))
 	{
 		FVector2f P;
-		if (!Rig->Project(T.Anchor + FVector(0, 0, TownLift), P)) { continue; }
+		if (!Rig->Project(Tn.Anchor + FVector(0, 0, TownLift), P)) { continue; }
 		P /= H.Scale;
 		TArray<const FWbAgeWant*> Unmet;
-		for (const FWbAgeWant& Wn : T.Wants) { if (!Wn.bLocked && !Wn.bServed) { Unmet.Add(&Wn); } }
-		const FString Houses = FWbDraw::Num(T.Houses);
+		for (const FWbAgeWant& Wn : Tn.Wants) { if (!Wn.bLocked && !Wn.bServed) { Unmet.Add(&Wn); } }
+		const FString Houses = FWbDraw::Num(Tn.Houses);
 		const FWbFont Nf = D.L.Number(12.5f);
 		const float Th = 24.0f, Bw = 44.0f;
 		const float Wd = 8.0f + 15.0f + 4.0f + D.TextW(Houses, Nf) + 8.0f + Bw + 8.0f + Unmet.Num() * (Th + 2.0f);
@@ -237,7 +237,7 @@ void FWbPanels::WorldChips()
 		if (bDrag) { A *= 0.2f; }
 		else if ((bTool || bAiming) && R.Inset(-70.0f).Contains(H.MouseRef)) { A *= 0.25f; }
 		if (A <= 0.02f) { continue; }
-		const bool bOpen = Game->Panel == EWbPanel::Town && Game->PanelId == T.Id;
+		const bool bOpen = Game->Panel == EWbPanel::Town && Game->PanelId == Tn.Id;
 		D.PushXf(FVector2f(0, 0), 1.0f, FVector2f(0, 0), A);
 		D.Shadow(R, FWbShadowLayer{ 0.0f, 1.0f, 4.0f, FWbCol(0.16f, 0.11f, 0.05f, 0.26f) }, Th * 0.5f);
 		D.Fill(R, D.L.Card.WithA(0.93f), Th * 0.5f);
@@ -248,12 +248,12 @@ void FWbPanels::WorldChips()
 		X += D.TextBox(X, R.Y, Th, Houses, Nf, D.L.Ink) + 8.0f;
 		// growth toward the next size; the light runs while it is served
 		{
-			const float Fr = T.SizeTo <= 0 ? 1.0f : FMath::Clamp(float(T.Houses - T.SizeFrom) / float(FMath::Max(1, T.SizeTo - T.SizeFrom)), 0.0f, 1.0f);
+			const float Fr = Tn.SizeTo <= 0 ? 1.0f : FMath::Clamp(float(Tn.Houses - Tn.SizeFrom) / float(FMath::Max(1, Tn.SizeTo - Tn.SizeFrom)), 0.0f, 1.0f);
 			const FWbRect Br(X, R.Y + (Th - 6.0f) * 0.5f, Bw, 6.0f);
 			D.Fill(Br, D.L.Trough, 3.0f);
 			const float Fw = FMath::Max(6.0f, Br.W * Fr);
-			D.Fill(FWbRect(Br.X, Br.Y, Fw, 6.0f), T.bGrowing ? D.L.Accent : D.L.Accent.MulA(0.55f), 3.0f);
-			if (T.bGrowing)
+			D.Fill(FWbRect(Br.X, Br.Y, Fw, 6.0f), Tn.bGrowing ? D.L.Accent : D.L.Accent.MulA(0.55f), 3.0f);
+			if (Tn.bGrowing)
 			{
 				const float Ph = FMath::Fmod(float(H.Now) * 0.7f, 1.0f);
 				D.PushClip(FWbRect(Br.X, Br.Y, Fw, 6.0f));
@@ -267,18 +267,18 @@ void FWbPanels::WorldChips()
 			FMark Mk;
 			Mk.Pic = Unmet[i]->Picture; Mk.Sym = TEXT("plus"); Mk.bHollow = true; Mk.WarmAfter = 90.0f;
 			Mk.Line = TEXT("Nobody brings it");
-			Mark(Mk, X + Th * 0.5f - 2.0f, R.Y + Th * 0.5f, Th, (uint64(9) << 40) | (uint64(T.Id) << 8) | uint64(i), FName(*FString::Printf(TEXT("town_mark_%u_%d"), T.Id, i)));
+			Mark(Mk, X + Th * 0.5f - 2.0f, R.Y + Th * 0.5f, Th, (uint64(9) << 40) | (uint64(Tn.Id) << 8) | uint64(i), FName(*FString::Printf(TEXT("town_mark_%u_%d"), Tn.Id, i)));
 			X += Th + 2.0f;
 		}
 		D.PopXf();
 		if (!bTool && !bAiming && A > 0.5f)
 		{
-			const FName Id(*FString::Printf(TEXT("open_town_%u"), T.Id));
+			const FName Id(*FString::Printf(TEXT("open_town_%u"), Tn.Id));
 			const EWbLook Ls = H.Hit(Id, R, bOpen, false);
 			H.Panes.Add(R);
 			GChipPanesNow.Add(R);
 			if (Ls == EWbLook::Hover) { D.Stroke(R, D.L.Accent.MulA(0.5f), Th * 0.5f, 1.5f, false); }
-			if (Unmet.Num() == 0 || !FWbRect(X - Unmet.Num() * (Th + 2.0f), R.Y, Unmet.Num() * (Th + 2.0f), Th).Contains(H.MouseRef)) { Tip(Id, R, T.Name, FString()); }
+			if (Unmet.Num() == 0 || !FWbRect(X - Unmet.Num() * (Th + 2.0f), R.Y, Unmet.Num() * (Th + 2.0f), Th).Contains(H.MouseRef)) { Tip(Id, R, Tn.Name, FString()); }
 		}
 	}
 }

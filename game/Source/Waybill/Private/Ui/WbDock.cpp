@@ -868,7 +868,7 @@ bool FWbPanels::Link(const FWbRect& R, FName Picture, bool bThere, FName TipId, 
 		D.Fill(Td, D.L.Neg, 8.0f);
 		BoldIcon(TEXT("plus"), Td.X + 3.0f, Td.Y + 3.0f, 10.0f, FWbCol(1, 1, 1, 1));
 	}
-	if (!TipId.IsNone()) { Tip(bClick ? ClickId : TipId, R, TipLine, FString()); }
+	if (!TipId.IsNone() && !TipLine.IsEmpty()) { Tip(bClick ? ClickId : TipId, R, TipLine, FString()); }
 	return bHov;
 }
 
@@ -958,8 +958,8 @@ void FWbPanels::WorksCard(const FWbRect& R, float& Y)
 				Links.Add({ G.Picture, !bMissing, NoInputLine(Gd ? Gd->Id : NAME_None), NAME_None });
 			}
 		}
-		Links.Add({ WbPic::Station(), Stations.Num() > 0, TEXT("No station in reach"), FName(TEXT("tool_station")) });
-		if (S->Kind == EWbSiteKind::Camp) { Links.Add({ TEXT("pic_trains"), bTrain && S->Stall != 2, TEXT("Full: no train takes it"), NAME_None }); }
+		Links.Add({ WbPic::Station(), Stations.Num() > 0, FString(TEXT("No station in reach")), FName(TEXT("link_station")) });
+		if (S->Kind == EWbSiteKind::Camp) { Links.Add({ FName(TEXT("pic_trains")), bTrain && S->Stall != 2, FString(TEXT("Full: no train takes it")), NAME_None }); }
 		const float Gap = 26.0f, Tw = Links.Num() * Ls + (Links.Num() - 1) * Gap;
 		float Lx = X + (Wd - Tw) * 0.5f;
 		for (int32 i = 0; i < Links.Num(); ++i)
@@ -1166,7 +1166,7 @@ void FWbPanels::TownCard(const FWbRect& R, float& Y)
 		// no station yet: the one thing to add, as the ghost
 		D.Fill(FWbRect(X, Y, Wd, 1.0f), D.L.Edge);
 		Y += 10.0f;
-		Link(FWbRect(X + (Wd - 48.0f) * 0.5f, Y, 48.0f, 48.0f), WbPic::Station(), false, TEXT("town_station"), TEXT("No station in reach"), FName(TEXT("tool_station")));
+		Link(FWbRect(X + (Wd - 48.0f) * 0.5f, Y, 48.0f, 48.0f), WbPic::Station(), false, TEXT("town_station"), TEXT("No station in reach"), FName(TEXT("link_station")));
 		Y += 48.0f + 6.0f;
 	}
 	Y += 2.0f;

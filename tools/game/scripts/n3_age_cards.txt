@@ -1,0 +1,112 @@
+# step 2b ui-age: the age's cards and screens, first on a camps map (the chain of 2a): a source's card with and
+# without its station, a works' card, the train's card, the tree, the screen of saves (made-up saves until the files
+# are in).   tools/game/run.sh n3-age-cards tools/game/scripts/n3_age_cards.txt --res 3440x1440
+world camps 1
+seed 7
+play
+speed 0
+chain plan
+expect plan
+preset 3
+xmouse 4 720
+# a camp with no station: its card shows the station as the missing link
+chain cam plan:camp -40 22
+wait 30
+xmouse plan:camp
+wait 2
+xclick
+wait 6
+expect panel works
+jshot n3c_card_camp_nostation
+close
+xmouse 4 720
+tool station
+xdrag plan:a0 plan:a1 20
+expect stations 1
+xdrag plan:b0 plan:b1 20
+expect stations 2
+tool track
+xdrag plan:line0 plan:line1 30
+expect exec_ok
+action tool_works
+chain cam plan:works -40 22
+wait 4
+xmouse plan:works
+wait 6
+xclick
+expect works 1
+tool none
+xmouse 4 720
+wait 10
+# the sawmill with no logs coming: its card shows the logs as the missing link
+xmouse plan:works
+wait 2
+xclick
+wait 6
+expect panel works
+jshot n3c_card_sawmill_noinput
+close
+xmouse 4 720
+tool depot
+xmouse plan:depot
+wait 4
+xclick
+expect depots 1
+tool none
+xmouse 4 720
+cmd buy 1 0
+cmd buy 1 5
+cmd buy 1 5
+cmd order 1 station 1
+cmd order 1 station 2
+open train 1
+action order_full_load_0
+close
+cmd start 1
+speed 4
+until stock 1 20 600
+speed 1
+# the camp served and the sawmill working
+chain cam plan:camp -40 22
+waitsec 2
+xmouse plan:camp
+wait 2
+xclick
+wait 6
+jshot n3c_card_camp_served
+close
+chain cam plan:works -40 22
+waitsec 2
+xmouse plan:works
+wait 2
+xclick
+wait 6
+jshot n3c_card_sawmill_working
+close
+xmouse 4 720
+open train 1
+waitsec 1
+jshot n3c_card_train
+close
+# the tree
+action research_open
+waitsec 1
+jshot n3c_tree
+action research_close
+# the screen of saves: to load, to save, the question on a card
+action save_standin_7
+action load_screen
+waitsec 1
+xmouse ui:save_pick_102
+wait 4
+jshot n3c_saves_load
+action save_close
+action save_screen
+waitsec 1
+jshot n3c_saves_save
+action save_delete_101
+wait 4
+jshot n3c_saves_ask
+action save_no
+action save_close
+quit

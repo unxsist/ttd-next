@@ -725,6 +725,12 @@ public:
 	bool LoadFrom(FName Id, FString* Why = nullptr);
 	/** At quit and when leaving a game: an autosave if anything was played since the last. */
 	void SaveOnQuit();
+	/** A screenshot of the world arrived (UWbGame::OnScreenshot); true when it was a save's picture. */
+	bool OnShot(int32 Width, int32 Height, const TArray<FColor>& Pixels);
+	/** What scripts count (since the map began): houses towns built, building sites begun, saves written, pictures. */
+	int32 HousesBuilt = 0, SitesBegun = 0, SavesWritten = 0, PicturesWritten = 0, GateEvents = 0;
+	/** Scripts: the game's clock runs this many times faster than Normal while it is above 1 (`warp N`). */
+	int32 ScriptWarp = 1;
 
 	// ---- the scripted player (WbScript.cpp hands these over; docs in WbScript.h) ----
 	/** A chain command line (sandbox, action, works, research, fullload, chain plan|cam); false when not one. */
@@ -772,6 +778,7 @@ private:
 	friend class FWbAgeImpl;
 	friend class FWbSaveImpl;
 	void FillAge(float Dt);     // after Fill: towns, fuel, passengers, events, the age, life, the guide
+	void FillGuide();           // the pulse carried on into the age, with its rings
 	void ResetAge();
 	bool ActionAge(const FString& Id);
 	void TickSaves(float Dt);

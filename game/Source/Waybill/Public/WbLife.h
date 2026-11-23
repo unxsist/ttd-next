@@ -33,6 +33,8 @@ public:
 	 * One frame of steam: Chimneys are the chimney tops (world), Speeds the engines' speeds (cm/s), GroundZ the land's
 	 * height (cm) at a world x, y. False when the sprite materials are missing (the caller draws its own steam).
 	 */
+	/** game-age 2b: engines (by the id given in Chimneys) whose steam is thin: a train out of coal, crawling. */
+	static TSet<uint32> ThinSteam;
 	bool Steam(float Dt, const TMap<uint32, FTransform>& Chimneys, const TMap<uint32, float>& Speeds, TFunctionRef<double(double, double)> GroundZ,
 		const TArray<FVector>* Bodies = nullptr);
 	// hero-3: Bodies are the drawn vehicles as pairs (middle at half height, half its length along it), so the steam

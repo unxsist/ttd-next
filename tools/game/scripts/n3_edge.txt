@@ -1,0 +1,42 @@
+# The world beyond the map's edge (the notes of step 2b, the note for game-age): from a corner and a
+# side at 60 and 120 tiles, the land and the sea must run on into the haze with no seam, wall or slab.
+#   tools/game/run.sh edge tools/game/scripts/n3_edge.txt --res 3440x1440
+world camps 1
+seed 1
+play
+speed 0
+hud off
+cam 6 6 -45 60
+wait 40
+jshot n3_game_edge_corner_60
+cam 6 6 -45 120
+wait 30
+jshot n3_game_edge_corner_120
+cam 64 4 -10 60
+wait 30
+jshot n3_game_edge_side_60
+cam 64 4 -10 120
+wait 30
+jshot n3_game_edge_side_120
+cam 122 122 135 90
+wait 30
+jshot n3_game_edge_corner_ne_90
+cam 124 64 80 60
+wait 30
+jshot n3_game_edge_side_e_60
+cam 4 64 -100 60
+wait 30
+jshot n3_game_edge_side_w_60
+cam 64 124 170 60
+wait 30
+jshot n3_game_edge_side_n_60
+# for comparison: without the surround
+console wb.Set world.surround 0
+seed 1
+cam 6 6 -45 60
+wait 40
+jshot n3_game_edge_corner_60_none
+cam 64 4 -10 60
+wait 30
+jshot n3_game_edge_side_60_none
+quit

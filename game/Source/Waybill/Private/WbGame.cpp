@@ -1,4 +1,5 @@
 #include "WbGame.h"
+#include "Ui/WbSaveUi.h"
 #include "WbAssets.h"
 #include "WbAudio.h"
 #include "WbBuildFx.h"
@@ -423,6 +424,15 @@ wbg::Result UWbGame::Exec(const wbg::Cmd& Cmd)
 bool UWbGame::Undo()
 {
 	// Undo plays the build animation backwards and faster: from the far end of the ripple back to where it began.
+	// game-age 2b (playtest 2a finding 21): right after a refusal nothing was built, so an undo takes nothing back (it
+	// used to undo the build before it); the next one undoes as always
+	if (FPlatformTime::Seconds() - ToolsPtr->RefusedAt < FWbTune::Get().F(TEXT("undo.after_refusal_s"), 4.0f))
+	{
+		ToolsPtr->RefusedAt = -1e9;
+		UWbAudio::OnUndo(false);
+		HudPtr->Toast(TEXT("Nothing was built"), 1.6f);
+		return false;
+	}
 	const FVector2D Origin = UndoOrigins.Num() ? UndoOrigins.Last() : FVector2D(-1, -1);
 	if (Origin.X >= 0.0) { Fx->SetNext(Origin, FWbTune::Get().F(TEXT("anim.undo_speed"), 1.8f), true); }
 	const wbg::Result R = CoreSim->undo();
@@ -599,6 +609,7 @@ void UWbGame::PaintOverlay(FWbDraw& D)
 void UWbGame::OnScreenshot(int32 Width, int32 Height, const TArray<FColor>& Pixels)
 {
 	if (FeedbackPtr && FeedbackPtr->OnShot(Width, Height, Pixels)) { return; }
+	if (ChainPtr && ChainPtr->OnShot(Width, Height, Pixels)) { return; }     // game-age 2b: a save's picture
 	if (ScriptPtr) { ScriptPtr->OnShot(Width, Height, Pixels); }
 }
 
@@ -687,6 +698,7 @@ bool UWbGame::OnKey(const FKey& Key, bool bDown, bool bCtrl, bool bShift, bool b
 	}
 	Held.Add(Key);
 	if (bRepeat) { return true; }
+	if (FWbSaveUi::Key(this, Key, bCtrl, bShift)) { Held.Remove(Key); return true; }     // 2b ui-age: Ctrl+Shift+S (the slots); Esc and Enter while the screen of saves is up
 	if (Key == EKeys::Escape)
 	{
 		if (Screen == EWbScreen::Settings) { SetScreen(ScreenBack); }
@@ -859,6 +871,7 @@ bool UWbGame::ClickWorld()
 	if (Ti.depot) { OpenPanel(EWbPanel::Depot, Ti.depot); return true; }
 	if (Ti.station) { OpenPanel(EWbPanel::Station, Ti.station); return true; }
 	if (const uint32 Wk = CoreSim->works_at(T.HoverTile.X, T.HoverTile.Y)) { OpenPanel(EWbPanel::Works, Wk); return true; }     // 2a ui-panels: a camp or a sawmill
+	if (Ti.house && Ti.town) { Action(FName(*FString::Printf(TEXT("open_town_%u"), Ti.town))); return true; }     // game-age 2b: a house: its town's card (ui-age's open_town_<id>)
 	return false;
 }
 
@@ -867,6 +880,7 @@ void UWbGame::Action(FName Id)
 	if (UWbAudio::OnAction(this, Id)) { return; }
 	const FString S = Id.ToString();
 	if (ChainPtr && ChainPtr->Action(S)) { return; }     // 2a: works, research, full load, news, sandbox
+	if (FWbSaveUi::Action(this, S)) { return; }     // 2b ui-age: the screen of saves (Ui/WbSaveUi.h)
 	FWbTools& T = *ToolsPtr;
 	auto Pick = [&](EWbTool Tool) { T.SetTool(T.GetTool() == Tool && !T.IsRemove() ? EWbTool::None : Tool); };
 	if (S.StartsWith(TEXT("card_")) || S.StartsWith(TEXT("sig_"))) { if (Signals && Signals->Action(S)) { return; } }     // 1c: signal tool, cards' actions
@@ -889,6 +903,8 @@ void UWbGame::Action(FName Id)
 	else if (S.StartsWith(TEXT("open_train_"))) { OpenPanel(EWbPanel::Train, uint32(FCString::Atoi(*S.RightChop(11)))); }
 	else if (S.StartsWith(TEXT("open_station_"))) { OpenPanel(EWbPanel::Station, uint32(FCString::Atoi(*S.RightChop(13)))); }
 	else if (S.StartsWith(TEXT("open_works_"))) { OpenPanel(EWbPanel::Works, uint32(FCString::Atoi(*S.RightChop(11)))); }     // 2a ui-panels
+	else if (S == TEXT("link_station")) { if (T.GetTool() != EWbTool::Station || T.IsRemove()) { T.SetRemove(false); T.SetTool(EWbTool::Station); } }     // 2b ui-age: a card's missing station is the button for it
+	else if (S.StartsWith(TEXT("open_town_"))) { OpenPanel(EWbPanel::Town, uint32(FCString::Atoi(*S.RightChop(10)))); }     // 2b ui-age: a town's card
 	else if (S.StartsWith(TEXT("open_depot_"))) { OpenPanel(EWbPanel::Depot, uint32(FCString::Atoi(*S.RightChop(11)))); }
 	else if (S.StartsWith(TEXT("depot_sel_"))) { DepotSel = uint32(FCString::Atoi(*S.RightChop(10))); }
 	else if (S == TEXT("depot_new")) { bBuyList = !bBuyList; }

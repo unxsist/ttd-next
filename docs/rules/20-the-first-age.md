@@ -180,3 +180,53 @@ passenger line: ten stations, six trains.
   that long on passengers alone. Fewer chains take longer, never for ever.
 - **One camp alone** opens Signalling and nothing more: Coal asks for two camps served. That is a deed (go and join a
   second camp), not a number to wait for.
+
+## Saving
+
+`Sim::save()` gives the whole game as bytes (no undo history, no news events, none of the views' "recent" counts) and
+`Sim::load()` reads them; the game writes the files, keeps the autosaves and shows the slots. **A save is its
+blocks, in order, each with its own version; a later build adds a block or a new version of one and still reads
+every older one.**
+
+| Block | Holds | Written |
+|---|---|---|
+| `WBS1` (version 2) | the land, track, bridges, tunnels, stations, depots, trains, orders | always |
+| `WLD1`, `WLD2` | rivers, rocks, roads, houses, towns (2: with farm fields) | when the map has towns or rivers |
+| `SIG1` | signals, reservations, wrecks | when there is anything |
+| `CHN1` to `CHN3` | the stock, works and piles, goods waiting at stations, research, wagon loads (3: totals made) | when anything is not default |
+| `AGE1` | sources served; each train's fuel; the coal burnt; each town's growth and building site | on a map with the first age |
+
+- **Every older save loads**: a save from before the first chain is a sandbox as it was; a save of step 2a is the
+  game of step 2a (five nodes, no passengers, no fuel) and plays on exactly as that build did: a test loads a save
+  written by step 2a's build (11,178 bytes, in the tests as hex text) and holds this build to the stock, the research
+  and the train stops that build reached nine thousand ticks later. A list of goods in an older block is shorter
+  (step 2a had two goods, this build six): each block says how many it holds and is read by that.
+- **`AGE1` carries its length**, so a later build can add to its end and this build skips what it does not know. A
+  save from a newer build with a block this build has never heard of is refused whole; `load` then leaves the game
+  as it was. Bytes cut short or changed are refused or load as written, never a crash (a test cuts and flips them).
+- **The age's switch** (`MapOptions::mines`) is in the save: the `AGE1` block is there or it is not.
+- **Towns** are tiles (houses, streets, levelled land) in the world block, plus their growth in `AGE1`: a save in the
+  middle of a building site loads with the site and finishes it on the same tick.
+- **`save_info(bytes)`** tells what a save holds without loading it into the game, for Continue and the slots: the
+  format, the seed and size, the ticks played, sandbox or not, the age and whether it is closed, nodes open of how
+  many, trains, stations, towns, the strip's stock, the largest town and its houses. It reads the save into a
+  scratch game (a few milliseconds).
+- `kSaveFormat` (4) is the newest block this build writes: 1 is step 1b, 2 signals, 3 the first chain, 4 the first age.
+
+### The soak (`core/tests/scripts/age-soak.txt`, a ctest)
+
+Twenty trains on the age map of seed 1 (38 stations, three ironworks, six camps with five sawmills, five pits, four
+mines, passenger lines between all five towns), built at tick 0 in a sandbox so the lines depend on the map alone,
+then played for **ten game hours** as a game. Beside it runs a copy that is never saved; the first is saved and loaded
+back every five game minutes and plays on from the loaded game.
+
+| | |
+|---|---|
+| Saves loaded back | 120, every one equal to the unsaved game (0 mismatches, 0 failed loads) |
+| Save size | 91,086 bytes at the start, 106,802 after ten hours (the towns' 749 houses) |
+| Memory | 8.8 MB at its peak, the same before and after |
+| Speed | 13.2 s for both games: 81,666 ticks a second each, about 2,700 times normal speed |
+| The game | all ten nodes open; 24,034 coal burnt; 2,789 train-seconds of crawling (before the first coal came); no lost train, no wreck; two towns boxed in by track and water wait |
+
+A hundred hours is ten times this: the save grows only with the towns (they stop at their reach), memory does not
+grow, and the run would take about two minutes.

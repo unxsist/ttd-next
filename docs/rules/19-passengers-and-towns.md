@@ -62,7 +62,8 @@ A town gathers **growth points**:
   next to a road of the town and in line with it (a street lengthened, or a side street begun where grid lines
   cross), the one nearest the centre. Where it meets another of the town's roads along the grid the two join; it
   never runs beside another road (no street two tiles wide), never from a lane or a level crossing. The next houses
-  then stand beside it. Nearest first keeps a town compact; there is no fixed limit to how far it reaches.
+  then stand beside it. Nearest first keeps a town compact; it builds no further than 16 tiles from its centre
+  (`kTownReach`: room for some two hundred houses).
 - **A town levels the ground it builds on**, as TTD's towns do: a plot or street tile whose corners differ by one
   level is made flat (the level that moves fewest corners), if every corner that moves touches only open land (no
   track, station, depot, works, road, house, river, water, bridge above or tunnel below) and stays within one level

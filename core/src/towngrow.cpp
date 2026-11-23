@@ -220,6 +220,7 @@ bool best_plot(const State& s, const Town& tw, const Grid& grid, uint32_t tries,
   for (int y = std::max(1, tw.lo.y - 1); y <= std::min(s.h - 2, tw.hi.y + 1); ++y)
     for (int x = std::max(1, tw.lo.x - 1); x <= std::min(s.w - 2, tw.hi.x + 1); ++x) {
       const TileXY t{x, y};
+      if (cheb(t, tw.centre) > kTownReach) continue;
       if (grid.on(t) || !free_ground(s, t, id)) continue;  // the street grid's tiles are kept for streets
       // the road it would face: the one nearest the centre; a street before a lane
       bool any = false, lane = true;
@@ -308,7 +309,7 @@ bool best_street(const State& s, const Town& tw, const Grid& grid, uint32_t trie
         if (!grid.line(t, Edge(e))) continue;
         // the road it springs from stays a shape a road can have: straight on from an end, or a junction on flat land
         if (!(sides == ebit(opposite(Edge(e))) || flat_tile(s, r))) continue;
-        if (!free_ground(s, t, id)) continue;
+        if (cheb(t, tw.centre) > kTownReach || !free_ground(s, t, id)) continue;
         bool clear = true;
         // no road two tiles wide: every other road next to the new tile must lie in line with it (they join)
         for (int f = 0; f < 4 && clear; ++f) {

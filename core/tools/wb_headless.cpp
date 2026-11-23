@@ -71,7 +71,39 @@
 #include "state.h"  // 1c: detail::set_crashes
 #include "wb/wb.h"
 
+// 2b: the process's peak memory, for the soak (declared by hand: windows.h is kept out of this file).
+#ifdef _WIN32
+extern "C" {
+__declspec(dllimport) void* __stdcall GetCurrentProcess();
+__declspec(dllimport) int __stdcall K32GetProcessMemoryInfo(void* process, void* counters, unsigned long size);
+}
+#endif
+
 namespace {
+// Megabytes of memory the process has used at its peak (0: not known on this platform).
+double peak_memory_mb() {
+#ifdef _WIN32
+  struct Counters {
+    unsigned long cb = 0, page_faults = 0;
+    size_t peak_working_set = 0, working_set = 0, quota_peak_paged = 0, quota_paged = 0, quota_peak_nonpaged = 0,
+           quota_nonpaged = 0, pagefile = 0, peak_pagefile = 0;
+  } c;
+  c.cb = sizeof c;
+  if (!K32GetProcessMemoryInfo(GetCurrentProcess(), &c, sizeof c)) return 0;
+  return double(c.peak_working_set) / (1024.0 * 1024.0);
+#else
+  std::ifstream st("/proc/self/status");
+  std::string key;
+  while (st >> key) {
+    if (key == "VmHWM:") {
+      double kb = 0;
+      st >> kb;
+      return kb / 1024.0;
+    }
+  }
+  return 0;
+#endif
+}
 
 bool parse_piece(const std::string& s, wb::Piece& p) {
   static const char* names[6] = {"WE", "SN", "SW", "SE", "NW", "NE"};
@@ -482,6 +514,7 @@ int main(int argc, char** argv) {
     } watch;
     int lineno = 0;
     uint64_t mark_tick = 0;  // 2a: `mark` and `clock`
+    uint32_t line_a = 0, line_b = 0, line_depot = 0;  // 2b: the stations and depot of the last `routebuild`
     while (std::getline(in, ln)) {
       ++lineno;
       if (const size_t hp = ln.find('#'); hp != std::string::npos) ln.resize(hp);
@@ -1302,6 +1335,134 @@ int main(int argc, char** argv) {
                       l.station_a.y, l.station_b.x, l.station_b.y, l.depot.x, l.depot.y);
           for (const std::string& x : l.lines) std::printf("  %s\n", x.c_str());
         }
+      } else if (op == "routebuild") {  // 2b: routebuild <anchor> <anchor> [fit <works kind>]: find a line and build it
+        std::string sa, sb, fit_s, fit_kind;
+        ss >> sa >> sb;
+        int fit = -1;
+        if (ss >> fit_s >> fit_kind)
+          for (int q = 0; q < wb::kWorksKindCount; ++q)
+            if (fit_kind == wb::works_kind_info(wb::WorksKind(q)).key) fit = q;
+        wbsites::Anchor A, B;
+        line_a = line_b = line_depot = 0;
+        if (!wbsites::parse_anchor(sa, A) || !wbsites::parse_anchor(sb, B)) {
+          std::printf("line %d: routebuild w<id>|t<id>:<min>|p<x>,<y> twice\n", lineno);
+          ++failed;
+          continue;
+        }
+        const wbsites::LinkSite l = wbsites::route_site(sim, A, B, fit);
+        if (!l.found) {
+          std::printf("line %d: routebuild %s %s: NONE\n", lineno, sa.c_str(), sb.c_str());
+          ++failed;
+          continue;
+        }
+        bool all = true;
+        for (const wb::Command& c : l.commands) all = sim.exec(c).ok && all;
+        line_a = sim.station_at(l.station_a);
+        line_b = sim.station_at(l.station_b);
+        line_depot = sim.depot_at(l.depot);
+        std::printf("routebuild %s %s: stations %u and %u, depot %u%s\n", sa.c_str(), sb.c_str(), line_a, line_b,
+                    line_depot, all ? "" : " (NOT ALL BUILT)");
+        for (const std::string& x : l.lines) std::printf("  %s\n", x.c_str());
+        if (!all || !line_a || !line_b || !line_depot) ++failed;
+      } else if (op == "linetrain") {
+        // 2b: linetrain <engine> <wagon> <count> [full] [<wagon> <count>]: a train on the last routebuild's line, from
+        // its first station (a full load there when `full`) to its second
+        std::string es, ws, word;
+        int n = 0;
+        ss >> es >> ws >> n;
+        wb::VehicleKind ek, wk;
+        if (!parse_kind(es, ek) || !parse_kind(ws, wk) || !line_depot) {
+          std::printf("line %d: linetrain <engine> <wagon> <count> [full] after a routebuild\n", lineno);
+          ++failed;
+          continue;
+        }
+        const wb::Outcome be = sim.exec(wb::BuyVehicle{line_depot, ek});
+        bool ok = be.ok;
+        const uint32_t tid = be.train;
+        for (int q = 0; q < n && ok; ++q) ok = sim.exec(wb::BuyVehicle{line_depot, wk}).ok;
+        bool full = false;
+        while (ok && ss >> word) {
+          if (word == "full") {
+            full = true;
+            continue;
+          }
+          wb::VehicleKind k2;
+          int n2 = 0;
+          if (!parse_kind(word, k2) || !(ss >> n2)) break;
+          for (int q = 0; q < n2 && ok; ++q) ok = sim.exec(wb::BuyVehicle{line_depot, k2}).ok;
+        }
+        ok = ok && sim.exec(wb::AddOrder{tid, -1, wb::OrderKind::Station, line_a}).ok;
+        if (ok && full) ok = sim.exec(wb::SetOrderFullLoad{tid, 0, true}).ok;
+        ok = ok && sim.exec(wb::AddOrder{tid, -1, wb::OrderKind::Station, line_b}).ok;
+        ok = ok && sim.exec(wb::StartStopTrain{tid, false}).ok;
+        std::printf("linetrain %s: train %u between stations %u and %u%s\n", es.c_str(), tid, line_a, line_b,
+                    ok ? "" : " FAILED");
+        if (!ok) ++failed;
+      } else if (op == "soak") {
+        // 2b: soak <game hours> <save every N ticks>: two copies of the game run side by side; one is saved and loaded
+        // back every N ticks, the other never. Their hashes must agree at every save (determinism through saving).
+        // Reports the save's size, the trains, crashes, crawls, the time taken and the process's peak memory.
+        double hours = 1;
+        int every = 9000;
+        ss >> hours >> every;
+        if (every < 1) every = 9000;
+        const uint64_t total = uint64_t(hours * 3600.0 * wb::kTicksPerSecond);
+        wb::Sim ref = sim;
+        size_t first = 0, largest = 0, last_size = 0;
+        int saves = 0, mismatches = 0, load_failures = 0;
+        uint64_t crawl_ticks = 0;
+        int most_running = 0;
+        const double mem0 = peak_memory_mb();
+        const auto t0 = std::chrono::steady_clock::now();
+        for (uint64_t k = 1; k <= total; ++k) {
+          sim.step();
+          ref.step();
+          if (k % 30 == 0) {
+            int running = 0;
+            for (const wb::TrainInfo& ti : sim.trains()) {
+              if (ti.crawling) ++crawl_ticks;
+              if (ti.has_engine && !ti.depot && !ti.stopped) ++running;
+            }
+            most_running = std::max(most_running, running);
+          }
+          if (k % uint64_t(every) != 0) continue;
+          const std::vector<uint8_t> bytes = sim.save();
+          wb::Sim back;
+          if (!back.load(bytes)) {
+            ++load_failures;
+            continue;
+          }
+          sim = back;  // play on from the loaded game
+          ++saves;
+          last_size = bytes.size();
+          if (!first) first = bytes.size();
+          largest = std::max(largest, bytes.size());
+          if (sim.state_hash() != ref.state_hash()) {
+            if (!mismatches)
+              std::printf("soak: the loaded game differs from the unsaved one at tick %llu\n",
+                          (unsigned long long)sim.tick());
+            ++mismatches;
+          }
+        }
+        const double secs = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+        int trains = 0, lost = 0;
+        for (const wb::TrainInfo& ti : sim.trains()) {
+          trains += ti.has_engine ? 1 : 0;
+          lost += ti.lost ? 1 : 0;
+        }
+        uint32_t houses = 0;
+        for (const wb::Town& tw : sim.towns()) houses += tw.houses;
+        const wb::AgeTotals at = wb::age_totals(sim);
+        std::printf("soak: %.1f game hours (%llu ticks), %d trains (%d under way at most), %d saves loaded back, "
+                    "%d mismatches, %d load failures\n",
+                    hours, (unsigned long long)total, trains, most_running, saves, mismatches, load_failures);
+        std::printf("soak: save size %zu bytes at first, %zu at the end, %zu at most; %u houses in all, %d of %d nodes "
+                    "open, %lld coal burnt, train-seconds crawling %llu, lost trains %d, wrecks %zu\n",
+                    first, last_size, largest, houses, at.nodes_open, at.nodes_total, (long long)at.coal_burnt,
+                    (unsigned long long)crawl_ticks, lost, wb::crashes(sim).size());
+        std::printf("soak: %.1f s for both games (%.0f game ticks a second each), peak memory %.1f MB (%.1f MB before)\n",
+                    secs, secs > 0 ? double(total) / secs : 0.0, peak_memory_mb(), mem0);
+        if (mismatches || load_failures) ++failed;
       } else if (op == "worksite") {  // 2b: worksite <kind> <station>: a place for a works within that station's reach
         std::string kind;
         unsigned st = 0;

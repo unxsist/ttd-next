@@ -1087,3 +1087,119 @@ TEST(age_costs_and_locks_in_three_goods) {
   CHECK(t.test(BuyVehicle{c.depot, VehicleKind::GoodsEngine}).cost.empty());
   CHECK_EQ(max_wagons(t), kMaxWagons);
 }
+
+// ---- saving (docs/rules/20-the-first-age.md, "Saving") ----
+
+#include "save_2a_fixture.h"
+
+namespace {
+std::vector<uint8_t> save_2a() {
+  std::vector<uint8_t> b;
+  auto nib = [](char c) { return uint8_t(c <= '9' ? c - '0' : c - 'a' + 10); };
+  for (const char* line : wbt::kSave2aHex)
+    for (size_t i = 0; line[i] && line[i + 1]; i += 2) b.push_back(uint8_t(nib(line[i]) << 4 | nib(line[i + 1])));
+  return b;
+}
+}  // namespace
+
+TEST(age_a_save_of_step_2a_loads_and_plays_on) {
+  const std::vector<uint8_t> bytes = save_2a();
+  CHECK_EQ(bytes.size(), size_t(11178));
+  Sim sim;
+  CHECK(sim.load(bytes));
+  // it is the game it was: step 2a's rules, its stock, its research, its train in the middle of loading
+  CHECK(!age_rules(sim) && !sandbox(sim));
+  CHECK_EQ(sim.tick(), uint64_t(18838));
+  CHECK_EQ(stock(sim, Good::Logs), 269);
+  CHECK_EQ(stock(sim, Good::Timber), 120);
+  CHECK_EQ(research_nodes(sim).size(), size_t(5));
+  CHECK(node(sim, kNodeSignalling).state == NodeState::Open);
+  CHECK(node(sim, kNodeStrongerEngine).state == NodeState::Selected);
+  CHECK_EQ(node(sim, kNodeStrongerEngine).deeds[0].progress, 240);
+  CHECK(node(sim, kNodeNextAge).state == NodeState::Later);
+  const TrainCargo c1 = train_cargo(sim, 1);
+  CHECK(c1.vehicles.size() == 4 && c1.vehicles[1].amount == 19 && c1.vehicles[2].amount == 5 && c1.loading);
+  CHECK_EQ(works(sim).size(), size_t(2));
+  CHECK_EQ(stock_strip(sim).size(), size_t(1));
+  for (const Town& tw : sim.towns()) CHECK(growth(sim, tw.id).sites.empty());
+  const SaveInfo info = save_info(bytes);
+  CHECK(info.ok && info.format == 3 && !info.age && !info.sandbox && info.ticks == 18838);
+  CHECK(info.trains == 2 && info.stations == 2 && info.w == 48 && info.h == 48 && info.seed == 4);
+  CHECK(info.nodes_open == 1 && info.nodes_total == 3);
+  CHECK(info.stock.size() == 1 && info.stock[0].good == Good::Timber && info.stock[0].amount == 120);
+  // it plays on exactly as step 2a's build did from there: the same goods, the same stops, nine thousand ticks later
+  for (int i = 0; i < 9000; ++i) sim.step();
+  CHECK_EQ(stock(sim, Good::Logs), 360);
+  CHECK_EQ(stock(sim, Good::Timber), 188);
+  CHECK_EQ(node(sim, kNodeStrongerEngine).deeds[0].progress, 308);
+  CHECK_EQ(sim.train(1).stops, uint32_t(12));
+  CHECK_EQ(load_of(sim, 1), 0);
+  // towns stand still and nobody waits on a platform: no first age here
+  CHECK_EQ(waiting(sim, 1, Good::Passengers), 0);
+  // saved by this build it loads to the same game
+  Sim again;
+  CHECK(again.load(sim.save()));
+  CHECK_EQ(again.state_hash(), sim.state_hash());
+  CHECK(!age_rules(again));
+}
+
+TEST(age_save_info_and_bad_bytes) {
+  Line l;
+  Sim& sim = l.sim;
+  for (int i = 0; i < 3 * kPassengerTicksPerHouse; ++i) sim.step();
+  l.train(VehicleKind::Coach, 2);
+  open_node(sim, kNodeCoal);
+  set_stock(sim, Good::Timber, 321);
+  set_stock(sim, Good::Coal, 45);
+  detail::town_points(raw(sim), l.ta, 500);
+  for (int i = 0; i < 4000; ++i) sim.step();
+  const std::vector<uint8_t> bytes = sim.save();
+  const SaveInfo info = save_info(bytes);
+  CHECK(info.ok && info.format == kSaveFormat && info.age && !info.sandbox && !info.age_closed);
+  CHECK_EQ(info.ticks, sim.tick());
+  CHECK(info.trains == 1 && info.stations == 2 && info.towns == 2);
+  CHECK(info.nodes_open == 1 && info.nodes_total == 10 && info.age_number == 1);
+  CHECK(info.stock.size() == 3 && info.stock[0].amount == 321 && info.stock[1].amount == 45 && info.stock[2].amount == 0);
+  CHECK(!info.largest_town.empty() && info.largest_houses >= 6);
+  // bad bytes: refused, never a crash, the game it was is untouched
+  CHECK(!save_info(nullptr, 0).ok);
+  Sim other;
+  other.new_game(5, 32, 32);
+  const uint64_t before = other.state_hash();
+  detail::Rng rng;
+  rng.seed(99);
+  int refused = 0;
+  for (int k = 0; k < 300; ++k) {  // cut short anywhere
+    const size_t n = size_t(rng.below(uint32_t(bytes.size())));
+    if (!other.load(bytes.data(), n)) ++refused;
+    else other.new_game(5, 32, 32);
+  }
+  CHECK_EQ(refused, 300);
+  CHECK_EQ(other.state_hash(), before);
+  for (int k = 0; k < 400; ++k) {  // a byte changed anywhere: it loads or it does not; either way nothing breaks
+    std::vector<uint8_t> b = bytes;
+    b[size_t(rng.below(uint32_t(b.size())))] ^= uint8_t(1u << rng.below(8));
+    Sim t;
+    if (t.load(b))
+      for (int i = 0; i < 30; ++i) t.step();
+  }
+  // bytes after the last block are refused (a save is exactly its blocks)
+  std::vector<uint8_t> longer = bytes;
+  longer.push_back(0);
+  CHECK(!other.load(longer));
+  // the age block can grow at its end in a later build: an older reader skips what it does not know
+  const std::string tag = "AGE1";
+  auto it = std::search(longer.begin(), longer.end(), tag.begin(), tag.end());
+  CHECK(it != longer.end());
+  if (it != longer.end()) {
+    const size_t at = size_t(it - longer.begin()) + 4;
+    const uint32_t len = uint32_t(longer[at]) | uint32_t(longer[at + 1]) << 8 | uint32_t(longer[at + 2]) << 16 |
+                         uint32_t(longer[at + 3]) << 24;
+    CHECK_EQ(at + 4 + len, bytes.size());  // the last block, its length in its header
+    const uint32_t grown = len + 1;
+    for (int i = 0; i < 4; ++i) longer[at + size_t(i)] = uint8_t(grown >> (8 * i));
+    Sim t;
+    CHECK(t.load(longer));
+    CHECK_EQ(t.state_hash(), sim.state_hash());
+  }
+}

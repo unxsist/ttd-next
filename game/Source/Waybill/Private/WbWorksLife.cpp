@@ -579,6 +579,12 @@ void AWbWorksLife::Activity()
 		C.bWork = !S.bDormant && (S.bWorking || (bSource && Count < Cap));
 		if (S.bDormant) { C.Crane.Want = 0; }
 		C.FadeTo = S.bDormant ? 0.0f : 1.0f;
+		// life.works_force 1 (measuring and filming only): every place at work and every crane swinging
+		if (FWbTune::Get().F(TEXT("life.works_force"), 0.0f) > 0.5f)
+		{
+			C.bWork = true; C.FadeTo = 1.0f;
+			if (C.Crane.bHas) { C.Crane.Want = 1; C.Crane.WantGood = Pile.Num() ? Pile[0].Good : 0; C.Crane.WantUntil = St->Clock + 1.2; }
+		}
 		const float Full = C.Model == TEXT("camp") ? 3.3f : C.Model == TEXT("ironworks") ? 2.4f : C.Model == TEXT("sawmill") ? 2.6f : 3.1f;
 		C.PileTop = Full * (bSource ? FMath::Clamp(float(Count) / float(Cap), 0.0f, 1.0f) : FMath::Clamp(S.Stack / 4.0f, 0.0f, 1.0f));
 	}

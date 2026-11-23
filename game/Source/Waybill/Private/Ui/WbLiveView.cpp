@@ -54,21 +54,22 @@ namespace
 		// measuring: wb.LiveStats
 		int32 Taken = 0;
 	};
-	FWbLive GLive;
+	/** Never destroyed (as the picture atlas): its target must not be let go after the object system has shut down. */
+	FWbLive& Live() { static FWbLive* Instance = new FWbLive(); return *Instance; }
 
 	void Release()
 	{
-		if (ASceneCapture2D* A = GLive.Actor.Get()) { A->Destroy(); }
-		GLive.Actor.Reset();
-		GLive.Target.Reset();
-		GLive.bHave = false;
-		GLive.Pictures = 0;
+		if (ASceneCapture2D* A = Live().Actor.Get()) { A->Destroy(); }
+		Live().Actor.Reset();
+		Live().Target.Reset();
+		Live().bHave = false;
+		Live().Pictures = 0;
 	}
 
 	bool Tick(float)
 	{
 		// asked no more: let the camera and its target go
-		if ((GLive.Actor.IsValid() || GLive.Target.IsValid()) && FPlatformTime::Seconds() - GLive.AskTime > 2.0) { Release(); }
+		if ((Live().Actor.IsValid() || Live().Target.IsValid()) && FPlatformTime::Seconds() - Live().AskTime > 2.0) { Release(); }
 		return true;
 	}
 
@@ -137,25 +138,25 @@ namespace
 	UTexture* Ask(EWbLive What, uint32 Id, int32 DeviceW, int32 DeviceH, float& OutAlpha)
 	{
 		OutAlpha = 0.0f;
-		UWbGame* Game = GLive.Game.Get();
+		UWbGame* Game = Live().Game.Get();
 		const FWbTune& Tune = FWbTune::Get();
 		if (!Game || !Game->GetWorld() || DeviceW < 32 || DeviceH < 32 || !Game->Settings().bUiMotion || Game->Settings().Preset <= 0 || Tune.F(TEXT("ui.live"), 1.0f) < 0.5f) { return nullptr; }
 		// one window is live: the first asked for in a frame
-		if (GLive.bHave && GLive.AskFrame == GFrameCounter && (GLive.What != What || GLive.Id != Id)) { return nullptr; }
+		if (Live().bHave && Live().AskFrame == GFrameCounter && (Live().What != What || Live().Id != Id)) { return nullptr; }
 		FVector At; double Wide = 0.0; bool bTrain = false;
 		if (!Subject(Game, What, Id, At, Wide, bTrain)) { return nullptr; }
 		const double Now = FPlatformTime::Seconds();
 		const float Dt = FMath::Clamp(float(FApp::GetDeltaTime()), 0.0f, 0.1f);
 		// (by frames, not the clock: a long frame, or a film that takes a second a frame, must not start the window afresh)
-		const bool bNew = !GLive.bHave || GLive.What != What || GLive.Id != Id || GFrameCounter - GLive.AskFrame > 3;
-		const bool bFirstThisFrame = GLive.AskFrame != GFrameCounter || bNew;
-		GLive.What = What; GLive.Id = Id; GLive.bHave = true; GLive.AskFrame = GFrameCounter; GLive.AskTime = Now;
-		if (bNew) { GLive.Pictures = 0; GLive.bHeading = false; GLive.bFocus = false; }
+		const bool bNew = !Live().bHave || Live().What != What || Live().Id != Id || GFrameCounter - Live().AskFrame > 3;
+		const bool bFirstThisFrame = Live().AskFrame != GFrameCounter || bNew;
+		Live().What = What; Live().Id = Id; Live().bHave = true; Live().AskFrame = GFrameCounter; Live().AskTime = Now;
+		if (bNew) { Live().Pictures = 0; Live().bHeading = false; Live().bFocus = false; }
 
 		// the target, at the window's size (a little finer: it is shown a little smaller than it is made)
 		const float Fine = FMath::Clamp(Tune.F(TEXT("ui.live_scale"), 1.25f), 0.5f, 2.0f);
 		const int32 Tw = FMath::Clamp(FMath::RoundToInt(DeviceW * Fine / 8.0f) * 8, 64, 1024), Th = FMath::Clamp(FMath::RoundToInt(DeviceH * Fine / 8.0f) * 8, 64, 1024);
-		UTextureRenderTarget2D* Rt = GLive.Target.Get();
+		UTextureRenderTarget2D* Rt = Live().Target.Get();
 		// (the size is the first asker's in a frame: a second card showing the same thing at another size shares the
 		// picture; it must not make the target anew every frame)
 		if (!Rt || (bFirstThisFrame && (Rt->SizeX != Tw || Rt->SizeY != Th)))
@@ -167,18 +168,18 @@ namespace
 			Rt->TargetGamma = Tune.F(TEXT("ui.live_gamma"), 0.0f);
 			Rt->InitAutoFormat(Tw, Th);
 			Rt->UpdateResourceImmediate(true);
-			GLive.Target.Reset(Rt);
-			GLive.Pictures = 0;
+			Live().Target.Reset(Rt);
+			Live().Pictures = 0;
 		}
-		ASceneCapture2D* Actor = GLive.Actor.Get();
+		ASceneCapture2D* Actor = Live().Actor.Get();
 		if (!Actor || Actor->GetWorld() != Game->GetWorld())
 		{
 			FActorSpawnParameters Sp;
 			Sp.ObjectFlags = RF_Transient;
 			Actor = Game->GetWorld()->SpawnActor<ASceneCapture2D>(FVector::ZeroVector, FRotator::ZeroRotator, Sp);
 			if (!Actor) { return nullptr; }
-			GLive.Actor = Actor;
-			GLive.Pictures = 0;
+			Live().Actor = Actor;
+			Live().Pictures = 0;
 			USceneCaptureComponent2D* C = Actor->GetCaptureComponent2D();
 			C->bCaptureEveryFrame = false;
 			C->bCaptureOnMovement = false;
@@ -190,7 +191,7 @@ namespace
 			C->ShowFlags.SetLensFlares(false);
 			C->ShowFlags.SetBloom(false);
 			C->ShowFlags.SetDepthOfField(false);
-			if (!GLive.Ticker.IsValid()) { GLive.Ticker = FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateStatic(&Tick), 0.5f); }
+			if (!Live().Ticker.IsValid()) { Live().Ticker = FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateStatic(&Tick), 0.5f); }
 		}
 		USceneCaptureComponent2D* C = Actor->GetCaptureComponent2D();
 		C->TextureTarget = Rt;
@@ -216,53 +217,53 @@ namespace
 			if (bTrain)
 			{
 				// from its front quarter: the heading eased from where the engine went, the camera ahead and to the side
-				const FVector Move = At - GLive.LastPos;
-				if (!GLive.bHeading)
+				const FVector Move = At - Live().LastPos;
+				if (!Live().bHeading)
 				{
 					// the first picture: the way the engine faces (the core's pose; asked once), so the camera stands
 					// where it will stay when the train moves; without it, a calm side view along the game camera
 					const double Y0 = FMath::DegreesToRadians(Yaw + 90.0);
-					GLive.Heading = FVector2D(FMath::Cos(Y0), FMath::Sin(Y0));
+					Live().Heading = FVector2D(FMath::Cos(Y0), FMath::Sin(Y0));
 					for (const wbg::Train& T : Game->Core().trains(1.0f))
 					{
 						if (T.id != Id || T.vehicles.empty()) { continue; }
 						const double Yv = FMath::DegreesToRadians(double(T.vehicles[0].yaw_deg));
-						GLive.Heading = FVector2D(FMath::Cos(Yv), -FMath::Sin(Yv));     // map (x east, y north) to Unreal (x, -y)
+						Live().Heading = FVector2D(FMath::Cos(Yv), -FMath::Sin(Yv));     // map (x east, y north) to Unreal (x, -y)
 					}
-					GLive.bHeading = true;
+					Live().bHeading = true;
 				}
 				else if (Move.SizeSquared2D() > 4.0 && Move.SizeSquared2D() < 4.0e6)
 				{
 					const FVector2D Dir = FVector2D(Move.X, Move.Y).GetSafeNormal();
 					const double K = 1.0 - FMath::Pow(2.0, -double(Dt) / 0.45);
-					GLive.Heading = (GLive.Heading + (Dir - GLive.Heading) * K).GetSafeNormal();
+					Live().Heading = (Live().Heading + (Dir - Live().Heading) * K).GetSafeNormal();
 				}
-				GLive.LastPos = At;
-				const double Hy = FMath::RadiansToDegrees(FMath::Atan2(GLive.Heading.Y, GLive.Heading.X));
+				Live().LastPos = At;
+				const double Hy = FMath::RadiansToDegrees(FMath::Atan2(Live().Heading.Y, Live().Heading.X));
 				Yaw = Hy + 180.0 - 38.0;     // looking back at the engine from ahead, a little from the side
-				Look = At - FVector(GLive.Heading.X, GLive.Heading.Y, 0.0) * (Wide * 0.2) + FVector(0.0, 0.0, 160.0);     // the engine in the front third
+				Look = At - FVector(Live().Heading.X, Live().Heading.Y, 0.0) * (Wide * 0.2) + FVector(0.0, 0.0, 160.0);     // the engine in the front third
 			}
 			else
 			{
 				Yaw += 5.0 * FMath::Sin(Now * 2.0 * PI / 24.0);     // a place: a slow sway, so the window is never a still
 			}
 			// the look point eases (a train's steps, a card that changes its subject keep the window calm)
-			if (!GLive.bFocus) { GLive.Focus = Look; GLive.bFocus = true; }
-			else { GLive.Focus += (Look - GLive.Focus) * (1.0 - FMath::Pow(2.0, -double(Dt) / 0.08)); }
+			if (!Live().bFocus) { Live().Focus = Look; Live().bFocus = true; }
+			else { Live().Focus += (Look - Live().Focus) * (1.0 - FMath::Pow(2.0, -double(Dt) / 0.08)); }
 			const FRotator Rot(Pitch, Yaw, 0.0);
-			Actor->SetActorLocationAndRotation(GLive.Focus - Rot.Vector() * Dist, Rot);
+			Actor->SetActorLocationAndRotation(Live().Focus - Rot.Vector() * Dist, Rot);
 
 			// a picture now and then: the first three at once (the history settles), then every few frames
 			const int32 Every = FMath::Clamp(int32(Tune.F(TEXT("ui.live_every"), 2.0f)), 1, 12);
-			if (GLive.Pictures < 3 || GFrameCounter % uint64(Every) == 0)
+			if (Live().Pictures < 3 || GFrameCounter % uint64(Every) == 0)
 			{
 				C->CaptureSceneDeferred();
-				++GLive.Taken;
-				if (++GLive.Pictures == 3) { GLive.ReadyAt = Now; }
+				++Live().Taken;
+				if (++Live().Pictures == 3) { Live().ReadyAt = Now; }
 			}
 		}
-		if (GLive.Pictures < 3) { return Rt; }     // not fit to show yet: alpha 0
-		OutAlpha = FMath::Clamp(float((Now - GLive.ReadyAt) / 0.22), 0.0f, 1.0f);
+		if (Live().Pictures < 3) { return Rt; }     // not fit to show yet: alpha 0
+		OutAlpha = FMath::Clamp(float((Now - Live().ReadyAt) / 0.22), 0.0f, 1.0f);
 		return Rt;
 	}
 }
@@ -270,9 +271,9 @@ namespace
 /** FWbHud::Init: the live windows look into this game's world. */
 void WbLiveViewBind(UWbGame* Game)
 {
-	GLive.Game = Game;
+	Live().Game = Game;
 	GWbLiveViewAsk = &Ask;
 }
 
 /** How many pictures the live window has taken since the game began (measuring; scripts: expect live_min N). */
-int32 WbLiveViewTaken() { return GLive.Taken; }
+int32 WbLiveViewTaken() { return Live().Taken; }

@@ -575,6 +575,8 @@ xclick
 expect exec_ok
 expect works 2
 mark hash before_refusal
+chain cam plan:4a0 -35 22
+wait 4
 xmouse plan:4a0
 wait 4
 xclick

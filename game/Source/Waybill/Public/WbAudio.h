@@ -210,5 +210,7 @@ private:
 	int64 TapBytes = 0;
 	int32 TapCh = 0, TapRate = 0;
 	double TapFlushAt = 0.0;
+	float TapMark = 0.0f;
+	bool bTapStarted = true;
 	void FlushTap();
 };

@@ -62,7 +62,7 @@ void FWbHud::Title()
 	float Y = C.Y + 30.0f;
 	D.TextBox(X - 1.0f, Y, 48.0f, TEXT("Freightbound"), FWbFont::W(600, 36.0f, -0.01f), L.Ink);
 	Y += 56.0f;
-	D.Fill(FWbRect(X, Y, 32.0f, 2.0f), L.Accent, 1.0f);
+	D.Fill(FWbRect(X, Y, 32.0f * D.M.From(WbKey(TEXT("title_rule")), 0.0f, 1.0f, 90.0f), 2.0f), L.Accent, 1.0f);     // ui-alive: the rule draws itself
 	Y += 12.0f;
 	D.TextBox(X, Y, 16.0f, StepLine, FWbFont::W(400, 11.0f), L.Ink3);
 	Y += 34.0f;
@@ -158,7 +158,19 @@ void FWbHud::Loading()
 	const float Lw = 320.0f;
 	const FWbRect Line((W - Lw) * 0.5f, Cy + 8.0f, Lw, 2.0f);
 	D.Fill(Line, Rule.MulA(A), 1.0f);
-	D.Fill(FWbRect(Line.X, Line.Y, Lw * FMath::Clamp(Wu->ShownProgress(), 0.0f, 1.0f), Line.H), Teal.MulA(A), 1.0f);
+	const float Prog = FMath::Clamp(Wu->ShownProgress(), 0.0f, 1.0f);
+	D.Fill(FWbRect(Line.X, Line.Y, Lw * Prog, Line.H), Teal.MulA(A), 1.0f);
+	// ui-alive: the first engine rides the line it draws (its side picture, running right), so the wait has a little
+	// life and shows where it is without a number
+	{
+		const FName Eng(TEXT("side_veh_tank_engine"));
+		if (FWbUiPictures::Get().Has(Eng))
+		{
+			const float Eh = 24.0f, Ew = Eh * FWbDraw::PictureAspect(Eng);
+			const float Head = Line.X + Lw * Prog;
+			D.Picture(Eng, FWbRect(FMath::RoundToFloat(Head - Ew * 0.92f), Line.Y - Eh + 3.0f, Ew, Eh), FWbCol(1.0f, 1.0f, 1.0f, A), false, true);
+		}
+	}
 	D.TextBox(0.0f, Cy + 22.0f, 18.0f, Wu->StatusLine(), FWbFont::W(500, 12.0f), Ink2.MulA(A), W, 0.5f);
 	D.TextBox(0.0f, Cy + 52.0f, 16.0f, StepLine, FWbFont::W(400, 10.5f), Ink3.MulA(A), W, 0.5f);
 }

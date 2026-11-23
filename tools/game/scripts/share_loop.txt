@@ -29,8 +29,8 @@ cmd buy 1 0
 cmd buy 1 5
 cmd buy 1 5
 cmd buy 1 5
-cmd order 2 station 2
 cmd order 2 station 1
+cmd order 2 station 2
 expect trains 2
 wait 10
 # Suggest on the line: a passing loop near its middle, its track and four signals as a ghost
@@ -77,44 +77,40 @@ expect exec_ok
 expect station_tiles 2 8
 expect signals 8
 xkey Escape
-xkey Escape
-# two trains: they leave the depot one after the other and pass in the loop
-cmd start 1
-cmd start 2
-cam 73.5 88.3 -30 11
+# two trains: the second starts when the first stands at the far station, so they set out towards each other and
+# meet at the loop (one waits there while the other comes by)
 speed 2
-waitsec 4
+cmd start 1
+until status 1 train_standing 60
+until status 1 train_heading 60
+until status 1 train_standing 120
+cmd start 2
+cam 73.5 88.9 -30 13
+until wait 1 120
+speed 1
 jshot loop_p01
-waitsec 3
+waitsec 0.7
 jshot loop_p02
-waitsec 3
+waitsec 0.7
 jshot loop_p03
-waitsec 3
+waitsec 0.7
 jshot loop_p04
-waitsec 3
+waitsec 0.7
 jshot loop_p05
-waitsec 3
+waitsec 0.7
 jshot loop_p06
-waitsec 3
+waitsec 0.7
 jshot loop_p07
-waitsec 3
+waitsec 0.7
 jshot loop_p08
-waitsec 3
+waitsec 0.7
 jshot loop_p09
-waitsec 3
+waitsec 0.7
 jshot loop_p10
-waitsec 3
+waitsec 0.7
 jshot loop_p11
-waitsec 3
+waitsec 0.7
 jshot loop_p12
-waitsec 3
-jshot loop_p13
-waitsec 3
-jshot loop_p14
-waitsec 3
-jshot loop_p15
-waitsec 3
-jshot loop_p16
 speed 4
 waitsec 120
 speed 1
@@ -125,4 +121,5 @@ expect stops_min 2 6
 cam 73.5 88.5 -30 26
 wait 20
 jshot loop_06_after
+expect stand_ins_max 0
 quit

@@ -1,0 +1,43 @@
+# ui-alive: the end of the age (the playtest's finding 6). The playtest's own save from just before the gate (session 2,
+# slot 3: C:\ttd\captures\pt3-age\saves\Slot_3.wbsave, copied into this run's saves as slot_3) plays on to the gate:
+# the medallion, the card that stays, its close by its button, the closed-age mark, the mark's click (the card again),
+# Esc, and a save made after the gate loaded back (the mark, no flourish, no card).
+#   UE_SLOT_SHARE=1 tools/game/run.sh ui-alive-end tools/game/scripts/n3_alive_end.txt --res 3440x1440
+loadgame slot 3
+play
+preset 3
+speed 4
+until age 0 1 900
+speed 1
+# the gate: the medallion lands on the goal card's place, the card rises, its numbers count up
+filmui gate 7 10
+wait 74
+jshot n3_alive_end_card
+# play on, by its button (the pointer on it first: its name)
+filmui close 1.4 20
+wait 3
+xmouse ui:age_card_close
+wait 4
+xclick
+wait 22
+jshot n3_alive_end_mark
+# the mark opens it again
+filmui reopen 1.4 20
+wait 3
+xmouse ui:age_card_open
+wait 4
+xclick
+wait 22
+jshot n3_alive_end_reopen
+# Esc closes it
+xkey Escape
+wait 20
+jshot n3_alive_end_esc
+# a save made after the gate, loaded back: the mark is there, nothing plays again
+savegame slot 4
+wait 10
+loadgame slot 4
+filmui loaded 2 10
+wait 22
+jshot n3_alive_end_loaded
+quit

@@ -151,6 +151,7 @@ void FWbHud::Alive(float Dt)
 		SeenNode.Reset(); SeenDeed.Reset(); SeenNews.Reset(); SeenLow.Reset();
 		StockHeld.Reset(); Flies.Reset(); Cheers.Reset(); WokeAt.Reset(); JustUnlocked.Reset();
 		Unlocked.Reset(); PeopleSent.Reset();
+		bAgeCard = false; bAgeCardPending = false;     // a loaded game after its gate: the mark, no card, no flourish
 	}
 	// measuring (`uibusy`): goods fly every third of a second from the middle of the view, a flourish every two seconds
 	if (BusyLeft > 0.0f)
@@ -271,6 +272,7 @@ void FWbHud::Alive(float Dt)
 		}
 		if (bOpened && !bFresh)
 		{
+			if (N.bGate) { bAgeCardPending = true; AgeCardAge = N.Age; }     // the end of the age: its card opens when the medallion lands
 			const FName Pic = FWbUiPictures::Get().Has(N.Picture) || N.Opens.Num() == 0 ? N.Picture : N.Opens[0];
 			Cheer(N.bGate ? EWbCheer::Age : EWbCheer::Node, Pic, GoalPicRect.W > 0.0f ? GoalPicRect : FWbRect(W * 0.5f - 40.0f, H * 0.6f, 80.0f, 80.0f));
 			if (D.M.bOn && Cheers.Num() > 0)
@@ -413,7 +415,8 @@ void FWbHud::AliveDraw(float Dt)
 			const FVector2f Up = bAge ? FVector2f(W * 0.5f, H * 0.4f) : FVector2f(FMath::Max(O.X, Big * 0.5f + 20.0f), C.From.Y - Big * 0.5f - 34.0f);
 			FVector2f To = Up;
 			if (JustUnlocked.Num() > 0 && BarButtons.Contains(JustUnlocked[0]) && !C.Wake.Contains(JustUnlocked[0])) { C.WakeId = JustUnlocked[0]; }     // the bar button that lost its padlock
-			if (const FWbRect* B = BarButtons.Find(C.WakeId)) { To = FVector2f(B->X + B->W * 0.5f, B->Y + B->H * 0.5f); }
+			if (bAge && AgeMarkRect.W > 0.0f) { To = FVector2f(AgeMarkRect.X + 38.0f, AgeMarkRect.Y + AgeMarkRect.H * 0.5f); }     // the age: its door lands where the closed-age mark comes
+			else if (const FWbRect* B = BarButtons.Find(C.WakeId)) { To = FVector2f(B->X + B->W * 0.5f, B->Y + B->H * 0.5f); }
 			else if (const FWbRect* B2 = BarButtons.Find(FName(TEXT("research_open")))) { To = FVector2f(B2->X + B2->W * 0.5f, B2->Y + B2->H * 0.5f); }
 			const float A = C.Age;
 			if (A >= Rise + Hold + Flight)

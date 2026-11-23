@@ -421,6 +421,7 @@ void FWbHud::Paint(FSlateWindowElementList& Out, int32& Layer, const FVector2f& 
 			Bar();
 			Recipe();     // round 2: how a good is made, over the hovered chip or deed
 			AliveDraw(Dt);     // ui-alive: the flying pictures and the flourishes, over all but a hover's name
+			AgeEnd(Dt);     // ui-alive: the end of the age, the card that stays (Ui/WbAgeEnd.cpp)
 			if (const int32 Lt = CVarWbLiveTest.GetValueOnGameThread())
 			{
 				const FWbRect Card(W - 24.0f - 336.0f, H - 300.0f, 336.0f, 190.0f);

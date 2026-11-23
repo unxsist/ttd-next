@@ -82,7 +82,7 @@ private:
 	double EventAt = -1e9;
 	FVector EventPos = FVector::ZeroVector;
 	// 2b: more rings at once (the gate, sources waking, a town's new tier): where, from when, how wide, how long
-	struct FRing { FVector Pos = FVector::ZeroVector; double At = 0.0; float Scale = 1.0f; float Dur = 1.8f; bool bSparked = false; };
+	struct FRing { FVector Pos = FVector::ZeroVector; double At = 0.0; float Scale = 1.0f; float Dur = 1.8f; bool bSparked = false; bool bLight = false; /* ui-alive: sparks only, no band */ };
 	TArray<FRing> Rings;
 	uint64 WorldSeqSeen = 0;
 	UPROPERTY(Transient) TObjectPtr<UInstancedStaticMeshComponent> EventComp;

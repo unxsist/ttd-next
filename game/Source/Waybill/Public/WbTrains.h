@@ -27,6 +27,9 @@ public:
 	/** Where a train's engine is now (Unreal units), for the camera and scripts. False when there is no such train. */
 	bool EnginePos(uint32 Id, FVector& Out) const;
 	int32 NumVehicles() const { return Drawn; }
+	/** n5-sharp: `train.trace <id>` writes a line a frame to <out>/trace.csv: the real clock, the frame's time, the tick
+	 *  debt, the camera and every drawn vehicle of that train on the screen (pixels), to measure how smoothly it moves. */
+	void TraceFrame(float Dt, float Alpha);
 
 private:
 	UPROPERTY(Transient) TObjectPtr<UWbGame> Game;
@@ -60,5 +63,8 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UInstancedStaticMeshComponent> DoorComp[2];
 	TMap<uint32, FWbDoor> DoorState;
 	TArray<FVector> DoorVeh;     // drawn vehicles this frame: map x, y and yaw (degrees)
+	TArray<FVector> TraceP;      // n5-sharp: the traced train's vehicles this frame (world)
+	FString TraceText;
+	int32 TraceLines = 0;
 	TArray<FVector> SteamBodies; // hero-3: drawn vehicles as pairs (middle at half height, half length along it), for steam.clear
 };

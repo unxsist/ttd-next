@@ -389,7 +389,9 @@ bool UWbAudio::OnAction(UWbGame* G, FName Id)
 	if (A && !S.StartsWith(TEXT("buy_")) && !S.StartsWith(TEXT("depot_sell")) && !S.EndsWith(TEXT("_go")) && !S.EndsWith(TEXT("_clone"))
 		&& S != TEXT("undo") && S != TEXT("redo"))
 	{
-		A->Play(TEXT("uigen/click_02"), FWbTune::Get().F(TEXT("audio.click"), 0.6f), A->Rng.FRandRange(0.97f, 1.03f), nullptr, TEXT("ui"));
+		// 2b: the picture buttons' own small brass-and-wood click (three takes), else last night's tick
+		if (A->Wave(TEXT("ui2/button_01"), true)) { A->PlayUi(EWbUiSound::Button, NAME_None, 1, 0.5f); }
+		else { A->Play(TEXT("uigen/click_02"), FWbTune::Get().F(TEXT("audio.click"), 0.6f), A->Rng.FRandRange(0.97f, 1.03f), nullptr, TEXT("ui")); }
 	}
 	return false;
 }

@@ -440,15 +440,20 @@ void FWbPanels::Train(const FWbRect& R, float& Y)
 	// until then, as the mock-up); the close button sits on its corner
 	const float TopY = Y;
 	{
-		static bool bLive = false;
+		static bool bLive = false, bWorks = false;     // bWorks: a train's window has been there in this session
 		static uint32 LiveFor = 0;
 		if (LiveFor != T.id) { LiveFor = T.id; bLive = false; }
-		const float Open = Ease(TEXT("train_live"), T.id, 0.0f, bLive ? 1.0f : 0.0f, 60.0f);
+		// once live windows are known to work, a card opens with the window's room already there (the film showed the
+		// card's content pushed down a third of a second after it arrived); before that it opens when the first is ready
+		const float Open = Ease(TEXT("train_live"), T.id, bWorks ? 1.0f : 0.0f, bLive || bWorks ? 1.0f : 0.0f, 60.0f);
 		const float Lh = 128.0f * Open;
 		// asked every frame while the card is open (it renders only while asked); drawn once it has height
 		const FWbRect Lr(X, Y + 12.0f, Wd, FMath::Max(1.0f, Lh));
 		D.PushClip(Lr);
-		bLive = LiveWindow(FWbRect(X, Y + 12.0f, Wd, 128.0f), 3, T.id) || (bLive && Open > 0.0f);
+		if (bWorks) { D.Fill(FWbRect(X, Y + 12.0f, Wd, 128.0f), D.L.Well, D.L.Radius - 2.0f); }
+		const bool bThere = LiveWindow(FWbRect(X, Y + 12.0f, Wd, 128.0f), 3, T.id);
+		bWorks |= bThere;
+		bLive = bThere || (bLive && Open > 0.0f);
 		D.PopClip();
 		if (Lh > 1.0f) { Y += 6.0f + Lh; }
 		Header(R, TopY + (Lh > 20.0f ? 17.0f : 8.0f));

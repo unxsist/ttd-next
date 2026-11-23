@@ -790,6 +790,16 @@ void AWbChainDraw::BuildSurround()
 	// The surround casts no shadow (05:15: a moving camera lost a quarter of its frame rate; one huge mesh that casts
 	// is drawn into every shadow page the camera uncovers). It still receives the clouds' and the map's shadows.
 	SurroundComp->SetCastShadow(FWbTune::Get().F(TEXT("world.surround_shadows"), 0.0f) > 0.5f);
+	// measured knobs (tools/game/scripts/n3_surround_perf2.txt): whether it feeds Lumen's scene and the distance
+	// fields, its far rings, its water, a plain material in place of the land's
+	const bool bSurLumen = FWbTune::Get().F(TEXT("world.surround_lumen"), 1.0f) > 0.5f;
+	SurroundComp->bAffectDynamicIndirectLighting = bSurLumen;
+	SurroundComp->bAffectDistanceFieldLighting = bSurLumen;
+	SurroundComp->SetVisibleInRayTracing(bSurLumen);
+	const bool bSurFar = FWbTune::Get().F(TEXT("world.surround_far"), 1.0f) > 0.5f;
+	const bool bSurWater = FWbTune::Get().F(TEXT("world.surround_water"), 1.0f) > 0.5f;
+	const bool bSurPlain = FWbTune::Get().F(TEXT("world.surround_material"), 0.0f) > 0.5f;
+	const bool bSurWind = FWbTune::Get().F(TEXT("world.surround_tree_wind"), 0.0f) > 0.5f;
 	for (auto& KV : SurroundSet) { if (KV.Value) { KV.Value->ClearInstances(); } }
 	if (FWbTune::Get().F(TEXT("world.surround"), 1.0f) < 0.5f) { return; }
 	const double T0 = FPlatformTime::Seconds();
@@ -817,7 +827,7 @@ void AWbChainDraw::BuildSurround()
 	const int32 Mirror = FMath::Clamp(int32(FWbTune::Get().F(TEXT("world.surround_mirror"), 72.0f)), 8, 160);
 	TArray<double> Ring;
 	for (int32 D = 0; D <= Mirror; ++D) { Ring.Add(D); }
-	for (double D : { 4.0, 8.0, 16.0, 24.0, 40.0, 56.0, 88.0, 128.0, 190.0, 700.0 }) { Ring.Add(Mirror + D); }
+	if (bSurFar) { for (double D : { 4.0, 8.0, 16.0, 24.0, 40.0, 56.0, 88.0, 128.0, 190.0, 700.0 }) { Ring.Add(Mirror + D); } }
 	const int32 Nr = Ring.Num();
 	// The world beyond is the map mirrored in its edges, again and again (as in a hall of mirrors): a point outside has
 	// the height, the ground and the water of its reflection inside. So nothing is stretched: hills, shores and lakes
@@ -914,14 +924,14 @@ void AWbChainDraw::BuildSurround()
 		}
 	}
 	SurroundComp->CreateMeshSection(0, V, I, Nm, Uv, Col, Tan, false);
-	SurroundComp->SetMaterial(0, Land->GroundMaterial());
+	SurroundComp->SetMaterial(0, bSurPlain ? Game->Assets().LitMaterial() : Land->GroundMaterial());
 	// the water: the map's own (its material, its codes), on the same grid at the water's level
 	{
 		TArray<FVector> Wv; Wv.Reserve(N * Nr);
 		TArray<FVector> Wn; Wn.Init(FVector::UpVector, N * Nr);
 		for (const FVector& P : V) { Wv.Add(FVector(P.X, P.Y, WaterZ)); }
 		UMaterialInterface* Wm = Land->WaterMaterialUsed();
-		if (Wm && WI.Num())
+		if (Wm && WI.Num() && bSurWater)
 		{
 			SurroundComp->CreateMeshSection(1, Wv, WI, Wn, WUv, WCol, Tan, false);
 			SurroundComp->SetMaterial(1, Wm);
@@ -991,6 +1001,8 @@ void AWbChainDraw::BuildSurround()
 				Comp->RegisterComponent();
 				AllComponents.Add(Comp);
 			}
+			// beyond the edge the trees stand still: no wind to work out for them (world.surround_tree_wind 1: as the map's)
+			if (Comp->bEvaluateWorldPositionOffset != bSurWind) { Comp->bEvaluateWorldPositionOffset = bSurWind; Comp->MarkRenderStateDirty(); }
 			Comp->AddInstances(KV.Value, false, true, false);
 		}
 	}

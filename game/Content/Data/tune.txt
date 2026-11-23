@@ -557,6 +557,7 @@ river.bank_bushes = 0
 # or unloading at a station that serves the works (one swing takes life.works_crane_s). They fade and grow with the zoom
 # as the people do (life.people_* and life.carts_*). 0 turns each off; life.works_rate scales the strokes;
 # life.works_standins 1 draws plain shapes for moving parts whose models are not imported (filming only).
+# life.works_glow_pulse: how deep the ironworks' glow breathes while it works (0 steady).
 life.works = 1
 life.works_camp = 1
 life.works_mill = 1
@@ -568,6 +569,7 @@ life.works_sites = 1
 life.works_platform = 1
 life.works_crane_s = 5.0
 life.works_rate = 1.0
+life.works_glow_pulse = 0.3
 life.works_standins = 0
 # life.works_force 1: every place at work and every crane swinging whatever the game says (measuring and filming only)
 life.works_force = 0

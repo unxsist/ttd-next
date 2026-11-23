@@ -418,7 +418,7 @@ void FWbHud::Paint(FSlateWindowElementList& Out, int32& Layer, const FVector2f& 
 				D.EndArrive();
 			}
 		}
-		else { SignRects.Reset(); SignHover = 0; Flies.Reset(); }
+		else { SignRects.Reset(); SignHover = 0; Flies.Reset(); Pending.Reset(); }
 		if (Scr == EWbScreen::Menu) { Title(); }     // first-view: Ui/WbTitle.cpp
 		if (Scr == EWbScreen::Settings) { Settings(); }
 		FWbPanels(*this).SaveScreen();     // ui-age (2b): the screen of saves over the title or the game, and the quiet save mark (Ui/WbSaveUi.cpp)

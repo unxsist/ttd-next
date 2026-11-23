@@ -25,18 +25,17 @@ cuts=(
   "live live 470:300:2960:1060 300 0 24 10"
   "title settings 1000:900:1220:270 450 4 5 12"
 )
-ps="\$ff = (Get-Command ffmpeg -ErrorAction SilentlyContinue).Source; if (-not \$ff) { \$ff = (Get-ChildItem 'C:\\Program Files\\ffmpeg*','C:\\ffmpeg*','C:\\Tools\\ffmpeg*' -Recurse -Filter ffmpeg.exe -ErrorAction SilentlyContinue | Select-Object -First 1).FullName }
+pre="\$ff = (Get-Command ffmpeg -ErrorAction SilentlyContinue).Source
 \$film = '$remote/film' -replace '/', '\\'; \$o = '$remote/clips' -replace '/', '\\'; New-Item -ItemType Directory -Force \$o | Out-Null
 "
 for c in "${cuts[@]}"; do
   read -r clip name crop h first step count <<< "$c"
-  ps+="
+  ue_ps "$pre
 if (Test-Path \"\$film\\${clip}_0000.jpg\") {
   & \$ff -hide_banner -loglevel error -y -framerate 60 -i \"\$film\\${clip}_%04d.jpg\" -vf \"crop=$crop,scale=-2:$h\" -c:v libx264 -crf 27 -preset slow -pix_fmt yuv420p \"\$o\\n3_alive_$name.mp4\"
   & \$ff -hide_banner -loglevel error -y -start_number $first -i \"\$film\\${clip}_%04d.jpg\" -vf \"crop=$crop,select='not(mod(n\\,$step))',scale=-2:$((h*2/3)),tile=$((count/2))x2:padding=3:color=white\" -frames:v 1 -q:v 4 \"\$o\\n3_alive_${name}_row.jpg\"
   '$name: ' + (Get-ChildItem \"\$film\\${clip}_*.jpg\").Count + ' frames'
 } else { '$name: no frames' }"
 done
-ue_ps "$ps"
 scp -q "buildpc:$remote/clips/*" "$out/" 2>/dev/null || true
 ls -la "$out"

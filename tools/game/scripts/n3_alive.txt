@@ -143,21 +143,33 @@ wait 10
 cheer age
 wait 260
 
-# ---- clip "panel": a train's card arrives and leaves; the live window (test card) on the running train
+# ---- clip "live": the live window (the test card) on the loaded train out on the line, then on the sawmill
+speed 4
+until load 1 60 300
 speed 1
+chain cam plan:mid -35 34
 console wb.LiveTest 1
 open train 1
-chain cam train:1 -35 18
-wait 30
+wait 150
 filmui live 5.0 60
 wait 310
 close
+console wb.LiveTest 2
+chain cam plan:works -40 30
+wait 40
+filmui liveworks 3.0 60
+wait 190
 console wb.LiveTest 0
 wait 20
-filmui title 2.0 60
+# ---- clip "title": Settings arrives and leaves; a chip's recipe strip
+filmui title 3.0 60
 wait 6
+xmouse ui:stock_1
+wait 50
+xmouse 1720 500
+wait 20
 screen settings
-wait 60
+wait 50
 screen none
 wait 60
 quit

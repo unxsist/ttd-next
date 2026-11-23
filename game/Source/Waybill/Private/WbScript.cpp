@@ -551,7 +551,7 @@ void FWbScript::Tick(float Dt)
 		++DragFrame;
 		return;
 	}
-	if (bShotPending || !PerfName.IsEmpty() || TourUntil > 0.0 || BuildUntil > 0.0) { return; }
+	if ((bShotPending && !bUiFilmShot) || !PerfName.IsEmpty() || TourUntil > 0.0 || BuildUntil > 0.0) { return; }     // ui-alive: filmui's own still does not hold the script
 	if (Wait > 0) { --Wait; return; }
 	if (!UntilWhat.IsEmpty())
 	{
@@ -566,7 +566,7 @@ void FWbScript::Tick(float Dt)
 		LineNo = At + 1;
 		const FString L = Lines[At++];
 		if (!Run(L)) { return; }
-		if (Wait > 0 || WaitUntil > 0.0 || bShotPending || !PerfName.IsEmpty() || DragFrame >= 0 || TourUntil > 0.0 || !UntilWhat.IsEmpty() || FilmFrame >= 0) { return; }
+		if (Wait > 0 || WaitUntil > 0.0 || (bShotPending && !bUiFilmShot) || !PerfName.IsEmpty() || DragFrame >= 0 || TourUntil > 0.0 || !UntilWhat.IsEmpty() || FilmFrame >= 0) { return; }
 	}
 	Finish();
 }

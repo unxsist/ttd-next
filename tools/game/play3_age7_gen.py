@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Playtest 2b, session 7 (the morning's numbers: fuel by time, the amounts after Coal cut): writes
 tools/game/scripts/play3_age7.txt. Session 2's play (play3_age_gen.py) with: every timestamp also says which nodes are
-open; the ironworks before the long bridge and the tunnel (a player builds what the new node brings first); a save when
+open; no long bridge or tunnel (session 2 played them; waiting for their timber hid node times); a save when
 the tender engine starts, loaded after the gate for the crawl on the new fuel (the coal train stopped at 150 to 300 coal).
 Originally: writes tools/game/scripts/play3_age.txt, the first age to its gate on the player's New map
 of seed 1, through the game's own input (the notes of step 2b-playtest). The places are those of smoke_age.txt (found on
@@ -223,8 +223,8 @@ w("xdrag plan:3line0 plan:3line1 30", "wait 8", "expect exec_ok")
 click("tool_depot")
 w("xmouse plan:3depot", "wait 6", "xclick", "wait 12", "expect depots 5", "xkey Escape", "wait 6")
 tick("third camp's line built; saving for the tender engine (600 timber)")
-fast("until stock 1 600 1800", 100)
-tick("600 timber for the tender engine")
+fast("until stock 1 660 2400", 100)
+tick("660 timber for the tender engine (towns take timber: a margin)")
 w("speed 1", "chain cam plan:3depot -40 24", "wait 10", "xmouse plan:3depot", "wait 6", "xclick", "wait 12", "expect panel depot")
 click("depot_new", 12)
 w("xmouse ui:buy_3", "wait 40")
@@ -241,6 +241,8 @@ shot("tender_train_card")
 click("train_go", 8)
 w("xkey Escape", "xkey Escape", "wait 6", "expect trains 5", "expect burns 5 1", "expect burns 1 0")
 tick("tender engine started")
+safe()
+w("savegame slot 2", "wait 30", "expect save slot_2 used")
 fast("waitsec 4", 30)
 w("speed 1", "chain cam train:5 -35 12")
 shot("tender_engine_running")
@@ -249,8 +251,6 @@ shot("tender_card_fuel", 40)
 w("xkey Escape", "xkey Escape", "wait 6")
 safe()
 
-# ---- a save here: the crawl is played from it after the gate ----
-w("savegame slot 2", "wait 30", "expect save slot_2 used")
 
 # ---- the town's card; Town supplies; a building site and a house ----
 w("chain cam townof:4 -40 26", "wait 20")
@@ -342,30 +342,7 @@ click("train_go", 8)
 w("xkey Escape", "xkey Escape", "wait 6")
 safe()
 
-# ---- the long bridge and the tunnel, when the timber is there ----
-tick("saving for the long bridge (500 timber)")
-fast("until stock 1 500 1800", 200)
-tick("500 timber for the long bridge")
-w("speed 0", "chain plan 4", "expect plan 4", "chain cam plan:4bridge0 -35 26", "wait 10")
-click("tool_bridge")
-w("xmouse plan:4bridge0", "xpress", "xmouse plan:4bridge0+6,0", "wait 12")
-shot("long_bridge_ghost")
-w("xrelease", "wait 30", "expect exec_ok", "expect bridges 1")
-shot("long_bridge_built")
-w("xkey Escape")
-tick("long bridge paid; saving for the tunnel")
-fast("until stock 1 480 1800", 200)
-tick("480 timber for the tunnel")
-w("speed 0", "cam 71 31 -45 20", "wait 20")
-click("tool_tunnel")
-w("xmouse tile:70.5,31.5", "wait 12", "expect preview_ok")
-shot("tunnel_ghost")
-w("xclick", "wait 30", "expect exec_ok", "expect tunnels 1")
-shot("tunnel_built")
-w("xkey Escape", "wait 6")
-safe()
-tick("bridge and tunnel paid")
-
+# (the long bridge and the tunnel: played in session 2 at the same prices; left out so the waits below are the nodes')
 
 # ---- the last nodes: Passenger service, a goods engine, iron bridges, the gate ----
 fast("until nodeid 7 0 3600", 400)

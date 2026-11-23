@@ -850,9 +850,9 @@ until nodeid 11 0 0.02
 until nodeid 5 0 0.02
 speed 1
 warp 100
-until stock 1 600 1800
+until stock 1 660 2400
 warp 1
-log == 600 timber for the tender engine
+log == 660 timber for the tender engine (towns take timber: a margin)
 expect tick
 expect stock timber >= 0
 expect stock coal >= 0
@@ -947,6 +947,12 @@ until nodeid 7 0 0.02
 until nodeid 10 0 0.02
 until nodeid 11 0 0.02
 until nodeid 5 0 0.02
+expect screen none
+screen none
+wait 4
+savegame slot 2
+wait 30
+expect save slot_2 used
 speed 1
 warp 30
 waitsec 4
@@ -972,9 +978,6 @@ wait 6
 expect screen none
 screen none
 wait 4
-savegame slot 2
-wait 30
-expect save slot_2 used
 chain cam townof:4 -40 26
 wait 20
 wait 24
@@ -1386,134 +1389,6 @@ wait 6
 expect screen none
 screen none
 wait 4
-log == saving for the long bridge (500 timber)
-expect tick
-expect stock timber >= 0
-expect stock coal >= 0
-expect stock iron >= 0
-until nodeid 1 0 0.02
-until nodeid 6 0 0.02
-until nodeid 2 0 0.02
-until nodeid 8 0 0.02
-until nodeid 3 0 0.02
-until nodeid 9 0 0.02
-until nodeid 7 0 0.02
-until nodeid 10 0 0.02
-until nodeid 11 0 0.02
-until nodeid 5 0 0.02
-speed 1
-warp 200
-until stock 1 500 1800
-warp 1
-log == 500 timber for the long bridge
-expect tick
-expect stock timber >= 0
-expect stock coal >= 0
-expect stock iron >= 0
-until nodeid 1 0 0.02
-until nodeid 6 0 0.02
-until nodeid 2 0 0.02
-until nodeid 8 0 0.02
-until nodeid 3 0 0.02
-until nodeid 9 0 0.02
-until nodeid 7 0 0.02
-until nodeid 10 0 0.02
-until nodeid 11 0 0.02
-until nodeid 5 0 0.02
-speed 0
-chain plan 4
-expect plan 4
-chain cam plan:4bridge0 -35 26
-wait 10
-xmouse ui:tool_bridge
-wait 3
-xclick
-wait 8
-xmouse plan:4bridge0
-xpress
-xmouse plan:4bridge0+6,0
-wait 12
-wait 24
-jshot p7_46_long_bridge_ghost
-xrelease
-wait 30
-expect exec_ok
-expect bridges 1
-wait 24
-jshot p7_47_long_bridge_built
-xkey Escape
-log == long bridge paid; saving for the tunnel
-expect tick
-expect stock timber >= 0
-expect stock coal >= 0
-expect stock iron >= 0
-until nodeid 1 0 0.02
-until nodeid 6 0 0.02
-until nodeid 2 0 0.02
-until nodeid 8 0 0.02
-until nodeid 3 0 0.02
-until nodeid 9 0 0.02
-until nodeid 7 0 0.02
-until nodeid 10 0 0.02
-until nodeid 11 0 0.02
-until nodeid 5 0 0.02
-speed 1
-warp 200
-until stock 1 480 1800
-warp 1
-log == 480 timber for the tunnel
-expect tick
-expect stock timber >= 0
-expect stock coal >= 0
-expect stock iron >= 0
-until nodeid 1 0 0.02
-until nodeid 6 0 0.02
-until nodeid 2 0 0.02
-until nodeid 8 0 0.02
-until nodeid 3 0 0.02
-until nodeid 9 0 0.02
-until nodeid 7 0 0.02
-until nodeid 10 0 0.02
-until nodeid 11 0 0.02
-until nodeid 5 0 0.02
-speed 0
-cam 71 31 -45 20
-wait 20
-xmouse ui:tool_tunnel
-wait 3
-xclick
-wait 8
-xmouse tile:70.5,31.5
-wait 12
-expect preview_ok
-wait 24
-jshot p7_48_tunnel_ghost
-xclick
-wait 30
-expect exec_ok
-expect tunnels 1
-wait 24
-jshot p7_49_tunnel_built
-xkey Escape
-wait 6
-expect screen none
-screen none
-wait 4
-log == bridge and tunnel paid
-expect tick
-expect stock timber >= 0
-expect stock coal >= 0
-expect stock iron >= 0
-until nodeid 1 0 0.02
-until nodeid 6 0 0.02
-until nodeid 2 0 0.02
-until nodeid 8 0 0.02
-until nodeid 3 0 0.02
-until nodeid 9 0 0.02
-until nodeid 7 0 0.02
-until nodeid 10 0 0.02
-until nodeid 11 0 0.02
-until nodeid 5 0 0.02
 speed 1
 warp 400
 until nodeid 7 0 3600
@@ -1555,7 +1430,7 @@ until nodeid 5 0 0.02
 speed 1
 wait 40
 wait 24
-jshot p7_50_goods_engine_open
+jshot p7_46_goods_engine_open
 speed 1
 warp 200
 until stock 4 300 2400
@@ -1607,13 +1482,13 @@ xclick
 wait 12
 expect panel depot
 wait 24
-jshot p7_51_coal_train_in_depot
+jshot p7_47_coal_train_in_depot
 xmouse ui:depot_sell
 wait 3
 xclick
 wait 12
 wait 24
-jshot p7_52_coal_train_sold
+jshot p7_48_coal_train_sold
 expect trains 5
 xmouse ui:depot_new
 wait 3
@@ -1622,7 +1497,7 @@ wait 12
 xmouse ui:buy_9
 wait 40
 wait 4
-jshot p7_53_goods_engine_tile
+jshot p7_49_goods_engine_tile
 xclick
 wait 6
 xmouse ui:buy_6
@@ -1658,7 +1533,7 @@ wait 4
 xclick
 wait 5
 wait 24
-jshot p7_54_goods_train_bought
+jshot p7_50_goods_train_bought
 xmouse ui:depot_open
 wait 3
 xclick
@@ -1709,7 +1584,7 @@ warp 1
 speed 1
 cam 118 100 -40 30
 wait 40
-jshot p7_55_goods_engine_running
+jshot p7_51_goods_engine_running
 speed 1
 warp 400
 until nodeid 11 0 3600
@@ -1732,13 +1607,13 @@ until nodeid 5 0 0.02
 speed 1
 wait 40
 wait 24
-jshot p7_56_grand_open
+jshot p7_52_grand_open
 xmouse ui:research_open
 wait 3
 xclick
 wait 30
 wait 30
-jshot p7_57_tree_before_gate
+jshot p7_53_tree_before_gate
 xkey Escape
 wait 6
 expect screen none
@@ -1770,36 +1645,36 @@ until nodeid 5 0 0.02
 speed 1
 waitsec 0.5
 wait 2
-jshot p7_58_gate_event_0s
+jshot p7_54_gate_event_0s
 waitsec 0.7
 wait 2
-jshot p7_59_gate_event_1s
+jshot p7_55_gate_event_1s
 waitsec 1.5
 wait 2
-jshot p7_60_gate_event_3s
+jshot p7_56_gate_event_3s
 waitsec 4
 wait 2
-jshot p7_61_gate_event_7s
+jshot p7_57_gate_event_7s
 expect age done
 expect news age
 expect world_event gate
 waitsec 6
 wait 2
-jshot p7_62_gate_event_13s
+jshot p7_58_gate_event_13s
 xmouse ui:news_top
 wait 40
 wait 4
-jshot p7_63_gate_news_hover
+jshot p7_59_gate_news_hover
 xmouse 1720 600
 waitsec 10
 wait 30
-jshot p7_64_after_gate
+jshot p7_60_after_gate
 xmouse ui:research_open
 wait 3
 xclick
 wait 30
 wait 30
-jshot p7_65_tree_after_gate
+jshot p7_61_tree_after_gate
 xkey Escape
 wait 6
 expect screen none
@@ -1811,7 +1686,7 @@ waitsec 4
 warp 1
 speed 1
 wait 30
-jshot p7_66_playing_on_after_gate
+jshot p7_62_playing_on_after_gate
 loadgame slot 2
 wait 60
 expect age open
@@ -1860,14 +1735,14 @@ xclick
 wait 50
 expect panel train 4
 wait 24
-jshot p7_67_coal_train_card
+jshot p7_63_coal_train_card
 xmouse ui:train_go
 wait 3
 xclick
 wait 8
 expect status 4 train_stopped
 wait 24
-jshot p7_68_coal_train_stopped
+jshot p7_64_coal_train_stopped
 xkey Escape
 xkey Escape
 wait 6
@@ -1944,7 +1819,7 @@ expect stock coal >= 0
 expect strip coal low
 expect crawling >= 1
 wait 6
-jshot p7_69_coal_running_down_5
+jshot p7_65_coal_running_down_5
 speed 1
 warp 60
 waitsec 1
@@ -2036,7 +1911,7 @@ expect stock coal >= 0
 expect strip coal low
 expect crawling >= 1
 wait 6
-jshot p7_70_coal_running_down_15
+jshot p7_66_coal_running_down_15
 speed 1
 warp 60
 waitsec 1
@@ -2128,7 +2003,7 @@ expect stock coal >= 0
 expect strip coal low
 expect crawling >= 1
 wait 6
-jshot p7_71_coal_running_down_25
+jshot p7_67_coal_running_down_25
 speed 1
 warp 60
 waitsec 1
@@ -2168,11 +2043,11 @@ expect crawling >= 1
 speed 1
 chain cam train:5 -35 30
 wait 40
-jshot p7_72_coal_low_warning
+jshot p7_68_coal_low_warning
 xmouse ui:stock_2
 wait 40
 wait 4
-jshot p7_73_coal_low_hover
+jshot p7_69_coal_low_hover
 xmouse 1720 600
 expect strip coal low
 speed 1
@@ -2200,18 +2075,18 @@ expect crawl 5 1
 expect crawling >= 1
 expect news crawl
 wait 40
-jshot p7_74_crawl_close
+jshot p7_70_crawl_close
 chain cam train:5 -35 40
 wait 30
-jshot p7_75_crawl_wide
+jshot p7_71_crawl_wide
 xmouse ui:news_top
 wait 40
 wait 4
-jshot p7_76_crawl_news_hover
+jshot p7_72_crawl_news_hover
 xclick
 wait 40
 wait 10
-jshot p7_77_crawl_news_clicked
+jshot p7_73_crawl_news_clicked
 expect screen none
 screen none
 wait 4
@@ -2225,7 +2100,7 @@ xclick
 wait 50
 expect panel train 5
 wait 40
-jshot p7_78_crawl_train_card
+jshot p7_74_crawl_train_card
 xkey Escape
 xkey Escape
 wait 6
@@ -2242,14 +2117,14 @@ xclick
 wait 50
 expect panel train 4
 wait 20
-jshot p7_79_cure_coal_train_card
+jshot p7_75_cure_coal_train_card
 xmouse ui:train_go
 wait 3
 xclick
 wait 8
 expect status 4 train_stopped
 wait 20
-jshot p7_80_cure_after_start
+jshot p7_76_cure_after_start
 xkey Escape
 xkey Escape
 wait 6
@@ -2312,7 +2187,7 @@ until nodeid 5 0 0.02
 speed 1
 expect crawl 5 0
 wait 40
-jshot p7_81_crawl_cured
+jshot p7_77_crawl_cured
 expect goods_event boarded passengers
 expect goods_event alighted passengers
 expect goods_event made timber

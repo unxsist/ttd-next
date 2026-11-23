@@ -703,6 +703,7 @@ bool UWbGame::OnKey(const FKey& Key, bool bDown, bool bCtrl, bool bShift, bool b
 	{
 		if (Screen == EWbScreen::Settings) { SetScreen(ScreenBack); }
 		else if (Screen == EWbScreen::Menu) { if (bInGame) { SetScreen(EWbScreen::None); } }
+		else if (HudPtr && HudPtr->IsAgeCardOpen()) { HudPtr->AgeCard(false); }     // ui-alive: the end of the age's card, first
 		else if (ChainPtr && ChainPtr->IsResearchOpen()) { Action(TEXT("research_close")); }     // 2a ui-panels: the tree first (playtest: before a tool hidden under it, e.g. Add stop's pick)
 		else if (ToolsPtr->IsDragging() || ToolsPtr->GetTool() != EWbTool::None) { ToolsPtr->Cancel(); }
 		else if (Panel != EWbPanel::None) { ClosePanel(); }
@@ -1022,6 +1023,7 @@ void UWbGame::Action(FName Id)
 	else if (S == TEXT("set_90_on") || S == TEXT("set_90_off")) { Set.bAllow90 = S == TEXT("set_90_on"); ApplySettings(); SaveSettings(); }
 	else if (S == TEXT("set_adjust_on") || S == TEXT("set_adjust_off")) { Set.bAdjustLand = S == TEXT("set_adjust_on"); ApplySettings(); SaveSettings(); }     // land adjusts
 	else if (S.StartsWith(TEXT("set_scale_"))) { Set.UiScalePct = FCString::Atoi(*S.RightChop(10)); ApplySettings(); SaveSettings(); }
+	else if (S == TEXT("age_card_open") || S == TEXT("age_card_close")) { if (HudPtr) { HudPtr->AgeCard(S == TEXT("age_card_open")); } }     // ui-alive: the end of the age's card
 	else if (S == TEXT("set_motion_on") || S == TEXT("set_motion_off")) { Set.bUiMotion = S == TEXT("set_motion_on"); SaveSettings(); }     // ui-alive: the interface's motion
 	else { UE_LOG(LogWb, Warning, TEXT("LogWb: no action %s"), *S); }
 }

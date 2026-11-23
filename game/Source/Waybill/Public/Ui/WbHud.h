@@ -95,6 +95,10 @@ public:
 	/** Scripts (`uibusy SECONDS`): a busy interface for measuring: the pointer sweeps the bar (every button lifts and
 	 *  wakes in turn), goods fly every third of a second, a flourish every two seconds. */
 	void ScriptBusy(float Seconds) { BusyLeft = Seconds; }
+	/** ui-alive (2b, the end of the age): the card that says the age is done (opens by itself after the gate's medallion;
+	 *  the closed-age mark in the goal card's place opens it again; Esc and its button close it). */
+	void AgeCard(bool bOpen);
+	bool IsAgeCardOpen() const { return bAgeCard; }
 	/** A stock chip's rectangle by good (last frame; false while it is not shown). */
 	bool StockChipRect(int32 Good, FWbRect& Out) const { const FWbRect* R = StockRects.Find(Good); if (R) { Out = *R; } return R != nullptr; }
 	/** The spring a stock chip bumps on (kick it to bump the chip). */
@@ -206,6 +210,12 @@ private:
 	void UiSound(int32 Sound, FName Good = NAME_None, int32 Amount = 1, float X = -1.0f);
 	void Alive(float Dt);          // watches the chain's views for what happened, starts flights and flourishes
 	void AliveDraw(float Dt);      // draws them over everything but the hover name
+	void AgeEnd(float Dt);         // the end of the age: the card that stays (Ui/WbAgeEnd.cpp)
+	void AgeMark();                // ... and the closed-age mark in the goal card's place
+	bool bAgeCard = false, bAgeCardPending = false;
+	int32 AgeCardAge = 0;          // the age it is about (FWbAge::Index)
+	float AgeCardT = 0.0f;         // seconds since it opened (its numbers count up)
+	FWbRect AgeMarkRect;
 	bool bAliveSeen = false;
 	uint64 AliveSeed = ~0ull;
 	TMap<uint32, int32> SeenMade;          // per works: goods made in all (a rise flies to the stock)

@@ -493,12 +493,14 @@ bail
 speed 1
 warp 3000
 until stock 4 1 900
+# (it works in bursts while the ore comes a train-load at a time: wait for it at a slower clock, never ask in passing)
+warp 200
+until working 1 1 300
 warp 1
 expect stock iron >= 1
 expect strip iron open
-expect working 1 1
 chain cam works:1 -40 22
-waitsec 2
+waitsec 1
 speed 0
 wait 10
 jshot n3_game_ironworks_working

@@ -110,6 +110,15 @@ namespace
 			}
 			return false;
 		case EWbLive::Town:
+			// the chain's town (the id its card has: the core's); the map's labels for a game without the chain's towns
+			if (const FWbTown* Tn = Game->Chain().Town(Id))
+			{
+				// its middle: where the houses stand thickest, the window a small town's worth across
+				const FIntRect C(Tn->Centre.X - 2, Tn->Centre.Y - 2, Tn->Centre.X + 3, Tn->Centre.Y + 3);
+				Box(Tn->Tiles.Area() > 0 ? FIntRect(FMath::Max(Tn->Tiles.Min.X, C.Min.X - 2), FMath::Max(Tn->Tiles.Min.Y, C.Min.Y - 2), FMath::Min(Tn->Tiles.Max.X, C.Max.X + 2), FMath::Min(Tn->Tiles.Max.Y, C.Max.Y + 2)) : C, 5.0);
+				OutWide = FMath::Min(OutWide, 9.0 * Wb::TileUU);
+				return true;
+			}
 			if (AWbWorld* World = Game->GetScenery())
 			{
 				for (const FWbTownLabel& T : World->TownLabels())
@@ -147,7 +156,9 @@ namespace
 		const float Fine = FMath::Clamp(Tune.F(TEXT("ui.live_scale"), 1.25f), 0.5f, 2.0f);
 		const int32 Tw = FMath::Clamp(FMath::RoundToInt(DeviceW * Fine / 8.0f) * 8, 64, 1024), Th = FMath::Clamp(FMath::RoundToInt(DeviceH * Fine / 8.0f) * 8, 64, 1024);
 		UTextureRenderTarget2D* Rt = GLive.Target.Get();
-		if (!Rt || Rt->SizeX != Tw || Rt->SizeY != Th)
+		// (the size is the first asker's in a frame: a second card showing the same thing at another size shares the
+		// picture; it must not make the target anew every frame)
+		if (!Rt || (bFirstThisFrame && (Rt->SizeX != Tw || Rt->SizeY != Th)))
 		{
 			Rt = NewObject<UTextureRenderTarget2D>(GetTransientPackage(), NAME_None, RF_Transient);
 			Rt->RenderTargetFormat = Tune.F(TEXT("ui.live_srgb"), 0.0f) > 0.5f ? RTF_RGBA8_SRGB : RTF_RGBA8;

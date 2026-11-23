@@ -361,6 +361,10 @@ void FWbHud::Settings()
 
 void FWbHud::Paint(FSlateWindowElementList& Out, int32& Layer, const FVector2f& Origin, const FVector2f& Size, float Dt)
 {
+	// ui-alive: a frame painted twice passes its time once (a still with the interface in it paints the interface a
+	// second time: every clock here ran double while a film was taken)
+	if (GFrameCounter == PaintedFrame) { Dt = 0.0f; }
+	PaintedFrame = GFrameCounter;
 	Now += Dt;
 	ToastLeft = FMath::Max(0.0f, ToastLeft - Dt);
 	// ui-alive: the interface's motion runs on the frames' own time; one setting switches all of it off
@@ -413,7 +417,10 @@ void FWbHud::Paint(FSlateWindowElementList& Out, int32& Layer, const FVector2f& 
 				D.BeginArrive(WbKey(TEXT("live_test"), Lt), Card, EWbArrive::FromRight);
 				D.Card(Card);
 				const EWbLive What = Lt == 2 ? EWbLive::Works : Lt == 3 ? EWbLive::Camp : Lt == 4 ? EWbLive::Station : Lt == 5 ? EWbLive::Town : EWbLive::Train;
-				const uint32 Id = Lt == 1 && Game->Panel == EWbPanel::Train ? Game->PanelId : 1;
+uint32 Id = Lt == 1 && Game->Panel == EWbPanel::Train ? Game->PanelId : 1;
+// a place: the first of its kind (ids are the core's, not 1, 2, 3)
+if (Lt >= 2 && Lt <= 4) { for (const FWbSite& St : Game->Chain().Sites()) { if (St.Kind == (Lt == 2 ? EWbSiteKind::Works : Lt == 3 ? EWbSiteKind::Camp : EWbSiteKind::Station)) { Id = St.Id; break; } } }
+if (Lt == 5 && Game->Chain().Towns().Num() > 0) { Id = Game->Chain().Towns()[0].Id; }
 				D.LiveView(Card.Inset(8.0f), What, Id, FName(TEXT("pic_trains")), D.L.Radius - 3.0f);
 				D.EndArrive();
 			}

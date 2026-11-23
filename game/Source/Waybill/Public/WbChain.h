@@ -772,6 +772,7 @@ private:
 	friend class FWbAgeImpl;
 	friend class FWbSaveImpl;
 	void FillAge(float Dt);     // after Fill: towns, fuel, passengers, events, the age, life, the guide
+	void FillGuide();           // the pulse carried on into the age, with its rings
 	void ResetAge();
 	bool ActionAge(const FString& Id);
 	void TickSaves(float Dt);

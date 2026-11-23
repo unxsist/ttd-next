@@ -441,7 +441,10 @@ def verts_world(objs):
 
 
 def shoot(pic, name, view="q", az=-38.0, el=32.0, margin=0.05, w=None, h=None, side_m=None, key_az=-45.0, key_el=56.0, fit_zmin=None,
-          sky=1.0, key=4.2, top=False):
+          sky=1.0, key=4.2, top=False, fit=None, measure=False):
+    # fit: the frame (x0, x1, y0, y1 in camera space) to use instead of the thing's own bounds; measure: return that
+    # frame without rendering. A frame loop measures its still and every frame first and renders them all in the
+    # union, so the picture never changes size or place as it plays (step 2b).
     """Frame and render. view 'q': three-quarter, the thing filling the square (az from +Y toward +X, degrees);
     'side': straight from +Y (the vehicle's front, +X, to the left), at the shared side scale."""
     st = pic.st
@@ -450,15 +453,16 @@ def shoot(pic, name, view="q", az=-38.0, el=32.0, margin=0.05, w=None, h=None, s
     sc.render.resolution_x, sc.render.resolution_y = w, h
     P = verts_world(pic.objs)
     lo, hi = P.min(0), P.max(0)
-    # the catcher: the ground under the thing, a little larger than its footprint
-    pad = 0.12 * max(hi[0] - lo[0], hi[1] - lo[1]) + 0.4
-    bpy.ops.mesh.primitive_plane_add(size=1, location=((lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, lo[2] + 0.001))
-    pl = bpy.context.active_object
-    pl.scale = (hi[0] - lo[0] + 2 * pad, hi[1] - lo[1] + 2 * pad, 1)
-    for c in list(pl.users_collection):
-        c.objects.unlink(pl)
-    st["catch"].objects.link(pl)
-    pl.is_shadow_catcher = True
+    if not measure:
+        # the catcher: the ground under the thing, a little larger than its footprint
+        pad = 0.12 * max(hi[0] - lo[0], hi[1] - lo[1]) + 0.4
+        bpy.ops.mesh.primitive_plane_add(size=1, location=((lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, min(lo[2], 0.0) + 0.001))
+        pl = bpy.context.active_object
+        pl.scale = (hi[0] - lo[0] + 2 * pad, hi[1] - lo[1] + 2 * pad, 1)
+        for c in list(pl.users_collection):
+            c.objects.unlink(pl)
+        st["catch"].objects.link(pl)
+        pl.is_shadow_catcher = True
     cam = st["cam"]
     sc.world.node_tree.nodes["Background"].inputs[1].default_value = sky   # less fill: deeper shade, more contrast
     st["key"].data.energy = key
@@ -468,9 +472,7 @@ def shoot(pic, name, view="q", az=-38.0, el=32.0, margin=0.05, w=None, h=None, s
         az, el = 0.0, 7.0        # a touch from above: the roofs close up and their tops show; the rail plane stays the baseline
     a, e = math.radians(az), math.radians(el)
     d = Vector((math.sin(a) * math.cos(e), math.cos(a) * math.cos(e), math.sin(e)))   # towards the camera
-    centre = Vector(((lo + hi) / 2).tolist())
-    if view == "side":
-        centre = Vector((0.0, 0.0, 0.0))      # the vehicle's origin: its middle on the rail top
+    centre = Vector((0.0, 0.0, 0.0))          # the asset frame's origin: camera space is then the same for every frame of a loop
     cam.location = centre + d * 400.0
     cam.rotation_euler = (-d).to_track_quat("-Z", "Y").to_euler()
     cam.data.clip_end = 2000.0
@@ -480,6 +482,10 @@ def shoot(pic, name, view="q", az=-38.0, el=32.0, margin=0.05, w=None, h=None, s
     F = P if fit_zmin is None else P[P[:, 2] >= fit_zmin]     # fit_zmin: frame only what is above (a signal's head)
     q = (F - loc) @ R      # camera space: x right, y up
     x0, x1, y0, y1 = q[:, 0].min(), q[:, 0].max(), q[:, 1].min(), q[:, 1].max()
+    if measure:
+        return (float(x0), float(x1), float(y0), float(y1))
+    if fit:
+        x0, x1, y0, y1 = fit
     if view == "side":
         # one scale and one baseline for every vehicle: side_m metres across the width, rail top 8/144 above the bottom
         scale = side_m
@@ -1048,7 +1054,7 @@ def r_train_long(p):
         p.vehicle(body, 12.0 - 8.0 * i, load_mesh=load)
     for x in (-20, -12, -4, 4, 12, 20):
         p.put("track_core_straight", x)
-    return {"az": 180 - 22, "el": 22, "margin": 0.02}
+    return {"az": 180 - 66, "el": 17, "margin": 0.02}
 
 
 @recipe("node_supplies")
@@ -1275,16 +1281,26 @@ def main():
                 skipped.append(f"{name}: {', '.join(p.missing) or 'nothing'}")
                 p.clear()
                 continue
-            shoot(p, name, **view)
+            fit = None
+            if LOOPS and name in LOOP:
+                # one frame for the still and its eight frames: the union of what each of them needs
+                ms = [shoot(p, name, measure=True, **view)]
+                for k in range(FRAMES):
+                    q = Pic(st)
+                    v = fn(q, t=k / FRAMES) or {}
+                    ms.append(shoot(q, name, measure=True, **v))
+                    q.clear()
+                fit = (min(m[0] for m in ms), max(m[1] for m in ms), min(m[2] for m in ms), max(m[3] for m in ms))
+            shoot(p, name, fit=fit, **view)
             if p.missing:
                 standins[name] = p.missing
             done.append(name)
             p.clear()
-            if LOOPS and name in LOOP:
+            if fit:
                 for k in range(FRAMES):
                     p = Pic(st)
                     view = fn(p, t=k / FRAMES) or {}
-                    shoot(p, f"{name}~{k}", **view)
+                    shoot(p, f"{name}~{k}", fit=fit, **view)
                     p.clear()
                 glow(1.0)
                 done.append(f"{name}~0..{FRAMES - 1}")

@@ -1,0 +1,23 @@
+{
+ "id": "st_goods_iron_1_l",
+ "glb": "tiles/st_goods_iron_1_l.glb",
+ "tris": 200,
+ "bounds_m": {
+  "min": [
+   0.614,
+   3.7211,
+   0.95
+  ],
+  "max": [
+   2.3858,
+   5.48,
+   1.508
+  ]
+ },
+ "slots": [
+  "wk_sticker",
+  "gd_iron"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "the platform tile's centre on the formation, +X along the station; authored on the front-left half (_r mirrored)"
+}

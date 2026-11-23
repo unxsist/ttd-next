@@ -1,0 +1,23 @@
+{
+ "id": "wk_ironworks_coal_1",
+ "glb": "tiles/wk_ironworks_coal_1.glb",
+ "tris": 610,
+ "bounds_m": {
+  "min": [
+   -30.5,
+   -17.5,
+   0.0
+  ],
+  "max": [
+   -26.1,
+   -4.0,
+   1.1754
+  ]
+ },
+ "slots": [
+  "vh_coal"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "as wk_ironworks (in place)",
+ "level": 1
+}

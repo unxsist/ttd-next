@@ -1,0 +1,22 @@
+{
+ "id": "wk_crane_chain",
+ "glb": "tiles/wk_crane_chain.glb",
+ "tris": 20,
+ "bounds_m": {
+  "min": [
+   -0.0346,
+   -0.04,
+   -1.0
+  ],
+  "max": [
+   0.0346,
+   0.04,
+   0.0
+  ]
+ },
+ "slots": [
+  "wk_iron"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "its top end; one metre hanging down -Z: scale Z to the drop"
+}

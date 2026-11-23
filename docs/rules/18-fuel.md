@@ -34,23 +34,32 @@ the map). The numbers are in the table at the top of `core/include/wb/chain.h`. 
 | Engine | Coal over 100 tiles, alone | More per wagon |
 |---|---|---|
 | Tank engine | 0 | 0 |
-| Tender engine | 12 | 2 |
-| Goods engine | 18 | 2 |
+| Tender engine | 16 | 2 |
+| Goods engine | 22 | 2 |
 
-  A tender engine with five wagons burns 22 coal over 100 tiles: one coal about every four and a half tiles. A train
-  standing still burns nothing. An engine in a depot burns nothing.
-- **What that means in play** (the pace model, `20-the-first-age.md`): one pit served by one train brings about 17
-  coal a minute; a tender engine on a busy passenger line burns about 15 a minute, one that waits for full loads 4 to
-  5. So one pit carries two or three strong engines, and the stock stops growing when they run: more strong engines
-  want another pit.
+  A tender engine with five wagons burns 26 coal over 100 tiles: one coal about every four tiles. A train standing
+  still burns nothing. An engine in a depot burns nothing.
+- **Fuel is a line the player keeps running** (round 2; a test holds it). One pit served by one train brings 12 to
+  22 coal a minute; **one busy strong engine burns about as much** (a tender engine with six coaches working a line
+  without long waits: 12 to 22 a minute); an engine that waits for full loads burns a quarter of that. So one pit
+  carries one hard-working strong engine and a couple of waiting ones, and the stock no longer grows once they run.
+  With some 300 coal in the stock, **a coal train that stops brings the warning after about ten minutes and the
+  crawl a few minutes later**; when it runs again the crawl ends with its next load. **A second pit makes the player
+  safe**: its coal is surplus again.
+- **It stays kind.** The tank engine never burns. A crawl still moves and still serves its stations. The first tender
+  engine cannot strand a newcomer: its node asks for 300 coal loaded (and Coal comes before it), coal is spent on
+  nothing else, so at least a quarter of an hour of running is in the stock the minute the engine can be bought. What
+  an engine burns is on its buy tile (`fuel_per_100_tiles`).
 - Each train keeps count of how far it has run since it last took a coal; when that reaches a coal's worth it takes
   one from the stock.
 - **With the stock empty the train crawls**: 30 % of its top speed (`kCrawlPercent`), thin steam, until coal is in the
   stock again; then it takes one and runs on at once. It never stops, and it burns nothing while it crawls. Every
   burning train takes its coal one at a time, so a trickle of coal is shared by all of them.
-- **The warning.** The coal chip warns (`StripChip::low`, `FuelView::low`) when engines burn coal and the stock holds
-  less than 15 coal per burning engine. `ChainEvent::CoalOut` is sent when the first train starts to crawl,
-  `CoalBack` when coal is in the stock again and no train crawls.
+- **The warning.** The coal chip warns (`StripChip::low`, `FuelView::low`, `ChainEvent::CoalLow` when it comes on)
+  when engines burn coal and the stock holds less than they burnt in the last five game minutes, or less than 30
+  coal per burning engine. `FuelView::minutes_left` says how long the coal lasts at that rate with nothing coming in.
+  `ChainEvent::CoalOut` is sent when the first train starts to crawl, `CoalBack` when coal is in the stock again and
+  no train crawls.
 - In a sandbox nothing burns. Trains on a map without the first age burn nothing.
 
 ## What the game reads

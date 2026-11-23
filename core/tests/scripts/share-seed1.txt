@@ -1,0 +1,89 @@
+# Night of 2026-11-23, signals-2: two and three trains share the first line of chain-pace.txt (seed 1: eighteen tiles
+# of single track between two stations of one platform, a depot joined near the camp's station).
+#   wb_headless --seed 1 --towns 1 --rivers 1 --fields 1 --camps 1 --script core/tests/scripts/share-seed1.txt
+# The helper's proposal accepted at each place it offers: a second platform at the camp's station (asked at the depot,
+# where the held train's hint leads), a passing loop on the line, a second platform at the sawmill's station.
+station 61 88 64 88 WE
+track 65 88 WE 82 88
+station 83 88 86 88 WE
+works 82 89 sawmill
+depot 67 89 S
+buy 1 tank
+buy 1 log
+buy 1 log
+buy 1 log
+order 1 add station 1
+order 1 fullload 0 1
+order 1 add station 2
+start 1
+mark
+untilstock timber 120 18000
+buy 1 tank
+expect ok
+buy 1 log
+buy 1 log
+buy 1 log
+order 2 add station 1
+order 2 fullload 0 1
+order 2 add station 2
+start 2
+tick 600
+hints
+expect depot 2 1
+expect hints hint_depot 1
+untilnode 1 40000
+clock Signalling opens
+untilstock timber 50 6000
+# at the depot: the camp's station gets its second platform
+suggest 67 89
+expect builds 67 89 4 3
+placesuggested 67 89
+expect ok
+expect cost timber 10
+# on the line: a passing loop near its middle (room for three tiles: eight pieces of track, four signals)
+suggest 75 88
+expect builds 75 88 0 8
+placesuggested 75 88
+expect ok
+expect cost timber 20
+# at the sawmill's station: its second platform
+suggest 84 88
+expect builds 84 88 4 3
+placesuggested 84 88
+expect ok
+expect cost timber 10
+expect signals 8
+# everything in place wherever it is asked
+expect suggest 62 88 layout_terminus 0
+expect suggest 75 88 layout_passing_loop 0
+expect suggest 84 88 layout_terminus 0
+sigs 55 80 95 95
+stock
+watch 18000
+expect watch deadlocks 0
+expect watch crashes 0
+expect watch lost 0
+expect watch minstops 3
+expect hints hint_depot 0
+# both deliver: the camp makes 200 logs in ten minutes and the two trains take all of it
+expect stock logs 450
+stock
+clock two trains, ten minutes
+untilstock timber 120 18000
+buy 1 tank
+expect ok
+buy 1 log
+buy 1 log
+buy 1 log
+order 3 add station 1
+order 3 fullload 0 1
+order 3 add station 2
+start 3
+watch 18000
+expect watch deadlocks 0
+expect watch crashes 0
+expect watch lost 0
+expect watch minstops 2
+expect stock logs 650
+stock
+status

@@ -40,6 +40,11 @@ public:
 	bool SignalAction(const FString& Id);
 	/** The helper's suggestion under the pointer (Suggest mode). */
 	wbg::Suggestion Suggestion;
+	/** signals-2 (2b): a tray icon leads to the helper's answer for a place: the signal tool in Suggest mode with that
+	 *  place's suggestion held on screen (the camera goes to it) until the pointer comes over other track, a click on the
+	 *  map places it, or the tool is dropped. False when the helper has nothing to place there. */
+	bool SuggestAt(FIntPoint Tile);
+	FIntPoint PinnedSuggest = FIntPoint(-1, -1);
 	static const TCHAR* Name(EWbTool T);
 	static EWbTool FromName(const FString& S);
 
@@ -89,7 +94,7 @@ private:
 	bool RemoveCommand(wbg::Cmd& C) const;
 	void ShowSignal(const wbg::Cmd& C);
 	uint8 DragPiece = 0xFF, DragDir = 0;     // the signal drag's first piece and direction
-	FIntPoint SuggestTile = FIntPoint(-1, -1);
+	mutable FIntPoint SuggestTile = FIntPoint(-1, -1);     // signals-2: Suggest just placed here: no "already in place" until the pointer moves
 	static bool SameCmd(const wbg::Cmd& A, const wbg::Cmd& B);
 
 	UWbGame* Game = nullptr;

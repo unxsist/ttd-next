@@ -62,10 +62,13 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UWbGame> Game;
 	TMap<FName, TObjectPtr<UInstancedStaticMeshComponent>> Sites;     // camps, works, piles, platform goods
 	TMap<FName, TObjectPtr<UInstancedStaticMeshComponent>> Ghost;     // the Works tool
+	TMap<FName, TObjectPtr<UInstancedStaticMeshComponent>> SurroundSet;     // 2b: the woods carried on beyond the map's edge
 	UPROPERTY(Transient) TArray<TObjectPtr<UInstancedStaticMeshComponent>> AllComponents;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> GhostMid;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> RedMid;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> ReachMid;
+	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> GlowMid;     // 2b: the ironworks' casting floor (slot wk_glow, parameter Glow)
+	float GlowNow = 0.0f;
 	UPROPERTY(Transient) TObjectPtr<UNiagaraSystem> SmokeSystem;
 	UPROPERTY(Transient) TArray<TObjectPtr<UNiagaraComponent>> SmokeFx;
 	uint32 LastKey = 0;

@@ -23,6 +23,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "GenericPlatform/GenericPlatformFile.h"
 #include "Subsystems/WorldSubsystem.h"
 #include "WbAudio.generated.h"
 
@@ -31,6 +32,7 @@ class USoundAttenuation;
 class USoundWave;
 class UWbGame;
 class FWbAudioTap;
+
 namespace wbg { struct Cmd; struct Result; }
 
 /** Step 2b (the notes of step 2b-sound): the interface's sounds, for UWbAudio::Ui. Each is barely there, varied, rate-limited
@@ -194,8 +196,9 @@ private:
 	// -wbaudiotour (measuring, the notes of step 2b-sound): every new sound in turn at the view's middle, then two minutes of
 	// simulated callers at busy cadences, each step marked in the recording's events
 	void TickTour(float Dt);
+	void TickListen();
 	double TourT = -1.0;
-	int32 TourStep = 0;
+	int32 TourStep = -1;
 	TMap<FString, double> TourNext;
 
 	// the recording (-wbaudiorec=)
@@ -203,4 +206,11 @@ private:
 	FString TapFile;
 	double TapStart = 0.0, TapUntil = 0.0;
 	TArray<FString> Events;
+	TUniquePtr<IFileHandle> TapHandle;     // 2b: written as it goes
+	int64 TapBytes = 0;
+	int32 TapCh = 0, TapRate = 0;
+	double TapFlushAt = 0.0;
+	float TapMark = 0.0f;
+	bool bTapStarted = true;
+	void FlushTap();
 };

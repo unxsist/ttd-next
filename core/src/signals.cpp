@@ -352,7 +352,36 @@ int64_t sig_route_penalty(const State& s, const Seg& g, const Goal& goal) {
   }
   if (goal.reserving) {
     ensure_occupancy(s);
-    if (seg_held_by(s, g, goal.reserving)) p += 10 * int64_t(U);  // track another train holds
+    const bool at_goal = goal.kind == 1 && !g.worm && s.td({g.x, g.y}).structure == Structure::Station &&
+                         s.td({g.x, g.y}).structure_id == goal.id;
+    // 2b: a busy platform of the destination costs more than the back of a path signal (10): where one platform's
+    // end has a signal and the other's has no room for one, the free platform must still win
+    constexpr int64_t kBusyPlatform = 30;
+    if (seg_held_by(s, g, goal.reserving)) {
+      p += (at_goal ? kBusyPlatform : 10) * int64_t(U);  // track another train holds
+    } else if (at_goal) {
+      // 2b (signals-2): a platform of the destination with a train standing further in is a busy platform too. The
+      // search ends on a platform's first tile, and a short train at the far end of a long platform left that tile
+      // free: the free platform beside it lost to the busy one, and the train waited outside for it.
+      const TileData& d = s.td({g.x, g.y});
+      if (d.structure == Structure::Station && d.structure_id == goal.id) {
+        Seg cur = g;
+        for (int k = 0; k < kMaxStationSpread; ++k) {
+          const Edge e = cur.rev ? piece_from(Piece(cur.piece)) : piece_to(Piece(cur.piece));
+          const TileXY n = across({cur.x, cur.y}, e);
+          if (!s.in_map(n)) break;
+          const TileData& nd = s.td(n);
+          if (nd.structure != Structure::Station || nd.structure_id != goal.id || !has_piece(nd.pieces, Piece(cur.piece)))
+            break;
+          cur.x = n.x;
+          cur.y = n.y;
+          if (seg_held_by(s, cur, goal.reserving)) {
+            p += kBusyPlatform * int64_t(U);
+            break;
+          }
+        }
+      }
+    }
   }
   return p;
 }

@@ -97,3 +97,33 @@ is locked in a sandbox. When the selected node opens, the next waiting node in t
 right, rows top to bottom. A stronger engine keeps its id and its "two towns linked" but asks for coal loaded (700)
 instead of timber made; Signalling and Bridges and tunnels are unchanged. Saved as before (the `CHN3` block: a state
 and an opening tick per node, the totals per good including passengers carried).
+
+## No dead ends, and the next step (round 2)
+
+- **A deed never asks for more than the map has.** Towns linked and towns served: as many as there are towns.
+  Passengers carried, towns served and a town of a size: not asked on a map with fewer than two towns (passengers
+  only get off in another town). Sources served: no more than the map has of that kind. Coal loaded and iron made:
+  not asked on a map whose map maker found no place for a pit or a mine. On the game's maps every deed is asked in
+  full (the map maker places at least one of each source; 128 x 128 maps have four to six of each and about five
+  towns).
+- **Nothing a player has done can close a way.** Totals (made, loaded, carried) never fall; "served" stays; what must
+  hold at once (trains, stations, towns linked) can always be met again. The first engine is free while the company
+  has none and the tank engine burns nothing, so no stock can strand a company. A player who sends all his timber to
+  towns can stop those trains.
+- **One camp alone** opens Signalling and then waits at Coal's "two camps served": that is a deed, and the next step
+  below points at the nearest unserved camp.
+- **On an age map a town counts as linked when a station serves it** (the town with most houses in the station's
+  reach), not only within five tiles of its centre: a passenger station at a town's edge links it.
+- **The next step** (`next_steps(sim, node)`, `next_step(sim, node)` in `age.h`): for each deed of a node that does
+  not hold yet, the nearest thing that moves it on, with the tile to point at. Nearest is counted from the middle of
+  the company's stations (the middle of the map while it has none); track is free, so nearest is cheapest.
+
+| Deed | The step |
+|---|---|
+| A good made or loaded | its node first when its source still sleeps (`OpenNode`); the works when none stands (`PlaceWorks`: a sawmill, an ironworks); what an ironworks lacks (`Deliver`, or the nearest pit or mine when none is served); the nearest source when none is served (`ServeSource`, or `RunTrain` when a station reaches it already); else `Wait`, with the nearest unserved source that would speed it up |
+| Sources served | the nearest source of that kind not served yet (`RunTrain` when a station reaches it, else `ServeSource`) |
+| Trains; stations | `BuyTrain`; `BuildStation`, with how many of how many |
+| Towns linked | the nearest town without a station (`LinkTown`) |
+| Passengers carried; towns served | the nearest town without a station while fewer than two have one (`LinkTown`); then a train with coaches (`RunPassengers`); then `Wait` |
+| A town of a size | the largest served town and its houses (`GrowTown`); before any is served: as for passengers |
+| Nodes open (the gate) | the first node not open yet (`OpenNode`) |

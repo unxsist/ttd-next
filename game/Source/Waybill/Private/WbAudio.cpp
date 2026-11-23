@@ -1,5 +1,6 @@
 #include "WbAudio.h"
 #include "WbCamera.h"
+#include "WbChain.h"
 #include "WbCommon.h"
 #include "WbCore.h"
 #include "WbGame.h"
@@ -15,6 +16,7 @@
 #include "Engine/Engine.h"
 #include "Engine/World.h"
 #include "HAL/FileManager.h"
+#include "HAL/PlatformFileManager.h"
 #include "ISubmixBufferListener.h"
 #include "Kismet/GameplayStatics.h"
 #include "Misc/App.h"
@@ -56,18 +58,89 @@ namespace
 
 	float Smooth(float V, float Target, float Dt, float Tau) { return V + (Target - V) * (1.0f - FMath::Exp(-Dt / FMath::Max(Tau, 0.01f))); }
 
-	void WriteWav(const FString& File, const TArray<float>& Data, int32 Channels, int32 Rate)
+	/** The 44-byte header of a 32-bit float WAV holding Bytes of samples. */
+	TArray<uint8> WavHeader(uint32 Bytes, int32 Channels, int32 Rate)
 	{
 		TArray<uint8> B;
 		auto U32 = [&](uint32 V) { B.Append(reinterpret_cast<uint8*>(&V), 4); };
 		auto U16 = [&](uint16 V) { B.Append(reinterpret_cast<uint8*>(&V), 2); };
-		const uint32 Bytes = uint32(Data.Num()) * 4u;
 		B.Append(reinterpret_cast<const uint8*>("RIFF"), 4); U32(36u + Bytes); B.Append(reinterpret_cast<const uint8*>("WAVE"), 4);
 		B.Append(reinterpret_cast<const uint8*>("fmt "), 4); U32(16); U16(3); U16(uint16(Channels)); U32(uint32(Rate)); U32(uint32(Rate * Channels * 4)); U16(uint16(Channels * 4)); U16(32);
 		B.Append(reinterpret_cast<const uint8*>("data"), 4); U32(Bytes);
-		B.Append(reinterpret_cast<const uint8*>(Data.GetData()), Bytes);
-		FFileHelper::SaveArrayToFile(B, *File);
+		return B;
 	}
+}
+
+// ------------------------------------------------------------------------------------------------ the listener (2b)
+// The world's working sounds without anyone calling: WbAudio reads game-age's chain views (FWbChain: goods events,
+// world events, the sites, the crawl) and calls its own hooks. Found at compile time, so this file builds before and
+// after those views are in main. Off with audio.listen 0; a kind that another caller sends stands aside for a minute.
+namespace
+{
+	// 2b: the listener (TickListen): true while it calls Works itself; when each kind last came from another caller
+	bool GListening = false;
+	double GExternalAt[int32(EWbWorldSound::Count)] = { -1e9, -1e9, -1e9, -1e9, -1e9, -1e9, -1e9, -1e9, -1e9, -1e9, -1e9, -1e9, -1e9 };
+
+	template <typename T> auto ListenBuildSites(int, const T& C) -> decltype((void)C.BuildSites(), void())
+	{
+		for (const auto& B : C.BuildSites()) { if (B.Progress < 1.0f) { UWbAudio::Works(EWbWorldSound::Site, B.World, B.Id); } }
+	}
+	template <typename T> void ListenBuildSites(long, const T&) {}
+
+	template <typename T> auto WbCrawls(int, const T& C, uint32 Train) -> decltype((void)C.IsCrawling(Train), bool()) { return C.IsCrawling(Train); }
+	template <typename T> bool WbCrawls(long, const T&, uint32) { return false; }
+
+	struct FWbListenState { uint64 Goods = 0, World = 0; bool bPrimed = false; double SitesAt = 0.0; };
+	FWbListenState GListen;
+
+	FName WbGoodName(const FWbChain& C, int32 Good) { const FWbGood* G = C.Good(Good); return G ? G->Id : NAME_None; }
+
+	template <typename T> auto WbListen(int, const T& C, double Now) -> decltype((void)C.GoodsEvents(), (void)C.WorldEvents(), (void)C.Sites()[0].LastMadeAt, (void)C.Sites()[0].KindId, void())
+	{
+		if (!GListen.bPrimed) { GListen.Goods = C.GoodsEventSeq(); GListen.World = C.WorldEventSeq(); GListen.bPrimed = true; return; }
+		GListening = true;
+		// goods moving between a wagon and a platform (kinds: 1 loaded, 2 unloaded, 6 delivered to a town)
+		for (const auto& E : C.GoodsEvents())
+		{
+			if (E.Seq <= GListen.Goods) { continue; }
+			const int32 K = int32(E.Kind);
+			if (K == 1) { UWbAudio::Works(EWbWorldSound::Load, E.World, E.Station, WbGoodName(C, E.Good)); }
+			else if (K == 2 || K == 6) { UWbAudio::Works(EWbWorldSound::Unload, E.World, E.Station, WbGoodName(C, E.Good)); }
+		}
+		GListen.Goods = FMath::Max(GListen.Goods, C.GoodsEventSeq());
+		// the world (kinds: 4 a building site begun, 5 a house built, 9 saved: Id 1 by hand)
+		for (const auto& E : C.WorldEvents())
+		{
+			if (E.Seq <= GListen.World) { continue; }
+			const int32 K = int32(E.Kind);
+			if (K == 4) { UWbAudio::Works(EWbWorldSound::Site, E.World, E.Id); }
+			else if (K == 5) { UWbAudio::Works(EWbWorldSound::HouseDone, E.World, E.Id); }
+			else if (K == 9) { UWbAudio::Ui(EWbUiSound::Saved, NAME_None, E.Id == 1 ? 1 : 0); }
+		}
+		GListen.World = FMath::Max(GListen.World, C.WorldEventSeq());
+		// the places at work, four times a second (each place keeps its own pauses in PlayWorks)
+		if (Now >= GListen.SitesAt)
+		{
+			GListen.SitesAt = Now + 0.25;
+			const double Wall = FPlatformTime::Seconds();
+			for (const auto& S : C.Sites())
+			{
+				const bool bWorking = S.bWorking || Wall - S.LastMadeAt < 6.0;
+				if (!bWorking) { continue; }
+				const FString K = S.KindId.ToString();
+				const uint32 P = S.Id * 8u + uint32(S.Source + 1);
+				if (K == TEXT("camp")) { UWbAudio::Works(EWbWorldSound::Axe, S.Anchor, P); UWbAudio::Works(EWbWorldSound::CampSaw, S.Anchor, P); UWbAudio::Works(EWbWorldSound::TreeFall, S.Anchor, P); }
+				else if (K == TEXT("pit") || K == TEXT("coal_pit")) { UWbAudio::Works(EWbWorldSound::PitWheel, S.Anchor, P); UWbAudio::Works(EWbWorldSound::Crane, S.Anchor, P); }
+				else if (K == TEXT("mine") || K == TEXT("ore_mine")) { UWbAudio::Works(EWbWorldSound::MineCart, S.Anchor, P); UWbAudio::Works(EWbWorldSound::Crane, S.Anchor, P); }
+				else if (K == TEXT("sawmill")) { UWbAudio::Works(EWbWorldSound::MillSaw, S.Anchor, P); }
+				else if (K == TEXT("ironworks")) { UWbAudio::Works(EWbWorldSound::Blast, S.Anchor, P); UWbAudio::Works(EWbWorldSound::Hammer, S.Anchor, P); UWbAudio::Works(EWbWorldSound::Crane, S.Anchor, P); }
+			}
+			// building sites at work (kept sparse by Site's own pauses)
+			ListenBuildSites(0, C);
+		}
+		GListening = false;
+	}
+	template <typename T> void WbListen(long, const T&, double) {}
 }
 
 // ------------------------------------------------------------------------------------------------ life
@@ -162,27 +235,55 @@ void UWbAudio::OnWorldBeginPlay(UWorld& InWorld)
 		Dev->RegisterSubmixBufferListener(Tap.ToSharedRef(), Dev->GetMainSubmixObject());
 		TapStart = FPlatformTime::Seconds();
 		TapUntil = Secs > 0.0f ? TapStart + Secs : 0.0;
+		bTapStarted = !FParse::Param(Cmd, TEXT("wbaudiorecmark"));
+		if (!bTapStarted) { Tap->bOn = false; TapUntil = 0.0; }
 		Events.Add(TEXT("t,what,vol,group"));
 		UE_LOG(LogWb, Display, TEXT("LogWb: audio recording to %s (quiet %.1f dB)"), *TapFile, QuietDb);
 	}
 	ApplyVolume();
 }
 
+void UWbAudio::FlushTap()
+{
+	// 2b: the recording goes to disk every few seconds (a crash keeps what was recorded): the new samples are appended and
+	// the header's sizes rewritten; the events file is rewritten whole
+	if (!Tap.IsValid()) { return; }
+	TArray<float> Data;
+	int32 Ch = 0, Rate = 0;
+	{
+		FScopeLock L(&Tap->Lock);
+		Data = MoveTemp(Tap->Data);
+		Tap->Data.Reset();
+		Ch = Tap->Channels; Rate = Tap->Rate;
+	}
+	if (Ch <= 0 || Rate <= 0) { return; }
+	if (!TapHandle)
+	{
+		TapCh = Ch; TapRate = Rate; TapBytes = 0;
+		TapHandle.Reset(FPlatformFileManager::Get().GetPlatformFile().OpenWrite(*TapFile, false, true));
+		if (!TapHandle) { return; }
+		const TArray<uint8> H = WavHeader(0, Ch, Rate);
+		TapHandle->Write(H.GetData(), H.Num());
+	}
+	const int64 Bytes = int64(Data.Num()) * 4;
+	TapHandle->SeekFromEnd(0);
+	TapHandle->Write(reinterpret_cast<const uint8*>(Data.GetData()), Bytes);
+	TapBytes += Bytes;
+	const TArray<uint8> H = WavHeader(uint32(TapBytes), TapCh, TapRate);
+	TapHandle->Seek(0);
+	TapHandle->Write(H.GetData(), H.Num());
+	TapHandle->Flush();
+	FFileHelper::SaveStringArrayToFile(Events, *FPaths::ChangeExtension(TapFile, TEXT("csv")));
+}
+
 void UWbAudio::StopTap()
 {
 	if (!Tap.IsValid()) { return; }
 	if (UWorld* W = GetWorld()) { if (FAudioDevice* Dev = W->GetAudioDeviceRaw()) { Dev->UnregisterSubmixBufferListener(Tap.ToSharedRef(), Dev->GetMainSubmixObject()); } }
-	TArray<float> Data;
-	int32 Ch = 2, Rate = 48000;
-	{
-		FScopeLock L(&Tap->Lock);
-		Tap->bOn = false;
-		Data = MoveTemp(Tap->Data);
-		Ch = FMath::Max(1, Tap->Channels); Rate = FMath::Max(8000, Tap->Rate);
-	}
-	WriteWav(TapFile, Data, Ch, Rate);
-	FFileHelper::SaveStringArrayToFile(Events, *FPaths::ChangeExtension(TapFile, TEXT("csv")));
-	UE_LOG(LogWb, Display, TEXT("LogWb: audio recorded %.1f s (%d channels, %d Hz) to %s"), Data.Num() / double(Ch * Rate), Ch, Rate, *TapFile);
+	FlushTap();
+	{ FScopeLock L(&Tap->Lock); Tap->bOn = false; }
+	TapHandle.Reset();
+	UE_LOG(LogWb, Display, TEXT("LogWb: audio recorded %.1f s (%d channels, %d Hz) to %s"), TapBytes / 4.0 / FMath::Max(1, TapCh * TapRate), TapCh, TapRate, *TapFile);
 	Tap.Reset();
 }
 
@@ -363,7 +464,9 @@ bool UWbAudio::OnAction(UWbGame* G, FName Id)
 	if (A && !S.StartsWith(TEXT("buy_")) && !S.StartsWith(TEXT("depot_sell")) && !S.EndsWith(TEXT("_go")) && !S.EndsWith(TEXT("_clone"))
 		&& S != TEXT("undo") && S != TEXT("redo"))
 	{
-		A->Play(TEXT("uigen/click_02"), FWbTune::Get().F(TEXT("audio.click"), 0.6f), A->Rng.FRandRange(0.97f, 1.03f), nullptr, TEXT("ui"));
+		// 2b: the picture buttons' own small brass-and-wood click (three takes), else last night's tick
+		if (A->Wave(TEXT("ui2/button_01"), true)) { A->PlayUi(EWbUiSound::Button, NAME_None, 1, 0.5f); }
+		else { A->Play(TEXT("uigen/click_02"), FWbTune::Get().F(TEXT("audio.click"), 0.6f), A->Rng.FRandRange(0.97f, 1.03f), nullptr, TEXT("ui")); }
 	}
 	return false;
 }
@@ -500,11 +603,31 @@ void UWbAudio::Tick(float DeltaTime)
 		ApplyVolume();
 	}
 	if (Tap.IsValid() && TapUntil > 0.0 && FPlatformTime::Seconds() >= TapUntil) { StopTap(); }
+	if (Tap.IsValid())
+	{
+		// measuring: a script marks a stretch with `console wb.Set audio.mark <n>`; with -wbaudiorecmark the recording
+		// starts at the first mark (a long smoke before it is not kept)
+		const float Mk = FWbTune::Get().F(TEXT("audio.mark"), 0.0f);
+		if (Mk != TapMark)
+		{
+			TapMark = Mk;
+			if (!bTapStarted)
+			{
+				bTapStarted = true;
+				{ FScopeLock L(&Tap->Lock); Tap->Data.Reset(); Tap->bOn = true; }
+				TapStart = FPlatformTime::Seconds();
+				Events.SetNum(1);
+			}
+			Events.Add(FString::Printf(TEXT("%.3f,mark m%g,0,mark"), FPlatformTime::Seconds() - TapStart, Mk));
+		}
+	}
+	if (Tap.IsValid() && FPlatformTime::Seconds() >= TapFlushAt) { TapFlushAt = FPlatformTime::Seconds() + 5.0; FlushTap(); }
 	TickBeds(Dt);
 	TickBirds(Dt);
 	TickTrains(Dt);
 	TickMusic(Dt);
 	TickTour(Dt);
+	TickListen();
 }
 
 void UWbAudio::Survey()
@@ -641,7 +764,7 @@ void UWbAudio::TickTrains(float Dt)
 		{
 			E.Phase = FMath::Fmod(E.Phase, 1.0f);
 			const float Accent = (E.Beat++ % 4 == 0) ? 1.0f : 0.8f;
-			if (Crawling.Contains(Tr.id))
+			if (Crawling.Contains(Tr.id) || WbCrawls(0, Game->Chain(), Tr.id))
 			{
 				// 2b: no coal: a weak, wheezing beat (its own sound when made, else the normal one, low and thin), now and then
 				// a beat missing
@@ -696,38 +819,38 @@ namespace
 	struct FUiDef { const TCHAR* Name; const TCHAR* Key; float Vol; float Gap; };
 	const FUiDef UiDefs[int32(EWbUiSound::Count)] =
 	{
-		{ TEXT("ui2/tray_open"),  TEXT("audio.ui_tray"),   0.5f,  0.08f },
-		{ TEXT("ui2/tray_close"), TEXT("audio.ui_tray"),   0.45f, 0.08f },
-		{ TEXT("ui2/button"),     TEXT("audio.click"),     0.6f,  0.05f },
-		{ TEXT("ui2/locked"),     TEXT("audio.ui_locked"), 0.6f,  0.35f },
-		{ TEXT("ui2/chip_in"),    TEXT("audio.ui_chip"),   0.35f, 0.12f },
-		{ TEXT("ui2/chip_out"),   TEXT("audio.ui_chip"),   0.3f,  0.12f },
-		{ TEXT("ui2/bar_full"),   TEXT("audio.ui_bar"),    0.5f,  0.6f },
-		{ TEXT("ui2/deed"),       TEXT("audio.ui_deed"),   0.7f,  1.2f },
-		{ TEXT("ui2/node"),       TEXT("audio.ui_node"),   0.8f,  1.5f },
+		{ TEXT("ui2/tray_open"),  TEXT("audio.ui_tray"),   0.31f,  0.08f },
+		{ TEXT("ui2/tray_close"), TEXT("audio.ui_tray"),   0.31f, 0.08f },
+		{ TEXT("ui2/button"),     TEXT("audio.ui_button"), 0.55f, 0.05f },
+		{ TEXT("ui2/locked"),     TEXT("audio.ui_locked"), 0.55f,  0.35f },
+		{ TEXT("ui2/chip_in"),    TEXT("audio.ui_chip"),   0.62f, 0.2f },
+		{ TEXT("ui2/chip_out"),   TEXT("audio.ui_chip"),   0.62f, 0.2f },
+		{ TEXT("ui2/bar_full"),   TEXT("audio.ui_bar"),    0.4f,  0.6f },
+		{ TEXT("ui2/deed"),       TEXT("audio.ui_deed"),   0.56f,  1.2f },
+		{ TEXT("ui2/node"),       TEXT("audio.ui_node"),   0.63f,  1.5f },
 		{ TEXT("ui2/age"),        TEXT("audio.ui_age"),    1.0f,  8.0f },
-		{ TEXT("ui2/low_coal"),   TEXT("audio.ui_low"),    0.5f,  90.0f },
+		{ TEXT("ui2/low_coal"),   TEXT("audio.ui_low"),    0.87f,  90.0f },
 		{ TEXT("ui2/saved"),      TEXT("audio.ui_saved"),  0.4f,  2.0f },
-		{ TEXT("ui2/town"),       TEXT("audio.ui_town"),   0.6f,  3.0f },
-		{ TEXT("ui2/first"),      TEXT("audio.ui_first"),  0.75f, 2.0f },
+		{ TEXT("ui2/town"),       TEXT("audio.ui_town"),   0.5f,  3.0f },
+		{ TEXT("ui2/first"),      TEXT("audio.ui_first"),  0.56f, 2.0f },
 	};
 	// The world at work: name, level key and default, the pause per place, the pause between any two of the kind.
 	struct FWorksDef { const TCHAR* Name; const TCHAR* Key; float Vol; float PlaceGap; float KindGap; };
 	const FWorksDef WorksDefs[int32(EWbWorldSound::Count)] =
 	{
-		{ TEXT("works/mill_saw"),   TEXT("audio.w_mill_saw"),   0.5f,  7.0f,  3.0f },
-		{ TEXT("works/axe"),        TEXT("audio.w_axe"),        0.4f,  9.0f,  3.0f },
-		{ TEXT("works/camp_saw"),   TEXT("audio.w_camp_saw"),   0.35f, 12.0f, 5.0f },
-		{ TEXT("works/tree_fall"),  TEXT("audio.w_tree_fall"),  0.45f, 45.0f, 20.0f },
-		{ TEXT("works/pit_wheel"),  TEXT("audio.w_pit_wheel"),  0.45f, 14.0f, 5.0f },
-		{ TEXT("works/mine_cart"),  TEXT("audio.w_mine_cart"),  0.45f, 12.0f, 5.0f },
-		{ TEXT("works/blast"),      TEXT("audio.w_blast"),      0.5f,  16.0f, 6.0f },
-		{ TEXT("works/hammer"),     TEXT("audio.w_hammer"),     0.45f, 7.0f,  2.5f },
-		{ TEXT("works/crane"),      TEXT("audio.w_crane"),      0.4f,  8.0f,  3.0f },
-		{ TEXT("works/load"),       TEXT("audio.w_load"),       0.45f, 2.0f,  0.7f },
-		{ TEXT("works/unload"),     TEXT("audio.w_unload"),     0.4f,  2.0f,  0.7f },
-		{ TEXT("works/site"),       TEXT("audio.w_site"),       0.35f, 9.0f,  3.5f },
-		{ TEXT("works/house_done"), TEXT("audio.w_house_done"), 0.45f, 4.0f,  2.0f },
+		{ TEXT("works/mill_saw"),   TEXT("audio.w_mill_saw"),   0.2f,  7.0f,  3.0f },
+		{ TEXT("works/axe"),        TEXT("audio.w_axe"),        0.28f,  9.0f,  3.0f },
+		{ TEXT("works/camp_saw"),   TEXT("audio.w_camp_saw"),   0.18f, 12.0f, 5.0f },
+		{ TEXT("works/tree_fall"),  TEXT("audio.w_tree_fall"),  0.26f, 45.0f, 20.0f },
+		{ TEXT("works/pit_wheel"),  TEXT("audio.w_pit_wheel"),  0.39f, 14.0f, 5.0f },
+		{ TEXT("works/mine_cart"),  TEXT("audio.w_mine_cart"),  0.2f, 12.0f, 5.0f },
+		{ TEXT("works/blast"),      TEXT("audio.w_blast"),      0.23f,  16.0f, 6.0f },
+		{ TEXT("works/hammer"),     TEXT("audio.w_hammer"),     0.21f, 7.0f,  2.5f },
+		{ TEXT("works/crane"),      TEXT("audio.w_crane"),      0.28f,  8.0f,  3.0f },
+		{ TEXT("works/load"),       TEXT("audio.w_load"),       0.31f, 2.0f,  0.7f },
+		{ TEXT("works/unload"),     TEXT("audio.w_unload"),     0.22f,  2.0f,  0.7f },
+		{ TEXT("works/site"),       TEXT("audio.w_site"),       0.54f, 9.0f,  3.5f },
+		{ TEXT("works/house_done"), TEXT("audio.w_house_done"), 0.84f, 4.0f,  2.0f },
 	};
 	float GoodPitch(FName Good)
 	{
@@ -788,6 +911,9 @@ void UWbAudio::Works(EWbWorldSound S, const FVector& At, uint32 Place, FName Goo
 {
 	UWbAudio* A = GAudio;
 	if (!A || !A->bOn || !A->bHaveDevice || !A->Game.IsValid() || int32(S) >= int32(EWbWorldSound::Count)) { return; }
+	// a caller of its own (life-works' animations): the listener below stands aside for this kind for a minute
+	if (!GListening) { GExternalAt[int32(S)] = A->Now; }
+	else if (A->Now - GExternalAt[int32(S)] < 60.0) { return; }
 	A->PlayWorks(S, At, Place, Good);
 }
 
@@ -843,8 +969,8 @@ void UWbAudio::TickMusic(float Dt)
 		Want = G->InGame() ? TEXT("music/game") : TEXT("music/title");
 	}
 	if (Now >= DuckUntil) { DuckDepth = 0.0f; }
-	const float Set = G ? FMath::Square(G->Settings().MusicPct / 100.0f) : 0.0f;
-	float Target = Want.IsEmpty() ? 0.0f : T.F(TEXT("audio.music_level"), 0.25f) * Set * (1.0f - DuckDepth);
+	const float Set = G ? FMath::Square(G->Settings().MusicPct / 100.0f) : 0.0f;     // 60 % (the default): 0.36
+	float Target = Want.IsEmpty() ? 0.0f : T.F(TEXT("audio.music_level"), 0.5f) * Set * (1.0f - DuckDepth);
 	if (Want != MusicNow) { Target = 0.0f; }
 	// fades: out quickly when the tune changes or under a duck, in slowly
 	MusicVol = Smooth(MusicVol, Target, Dt, Target < MusicVol ? (Want != MusicNow ? 0.6f : 0.35f) : T.F(TEXT("audio.music_fade_in_s"), 2.0f));
@@ -887,7 +1013,7 @@ void UWbAudio::TickTour(float Dt)
 	static const bool bTour = FParse::Param(FCommandLine::Get(), TEXT("wbaudiotour"));
 	UWbGame* G = Game.Get();
 	if (!bTour || !G || !G->InGame() || (G->GetWarmup() && G->GetWarmup()->IsBusy())) { return; }
-	if (TourT < 0.0) { TourT = -5.0; }     // five seconds in the game first
+	if (TourStep < 0) { TourStep = 0; TourT = -5.0; }     // five seconds in the game first
 	TourT += Dt;
 	if (TourT < 0.0) { return; }
 	auto Mark = [&](const TCHAR* What) { if (Tap.IsValid()) { Events.Add(FString::Printf(TEXT("%.3f,mark %s,0,mark"), FPlatformTime::Seconds() - TapStart, What)); } };
@@ -954,4 +1080,10 @@ void UWbAudio::TickTour(float Dt)
 			else { PlayWorks(EWbWorldSound(K.Kind), AtTile(K.Dx, K.Dy), K.Place, FName(TEXT("timber"))); }
 		}
 	}
+}
+
+void UWbAudio::TickListen()
+{
+	if (!Game.IsValid() || !Game->InGame() || FWbTune::Get().F(TEXT("audio.listen"), 1.0f) <= 0.5f) { return; }
+	WbListen(0, Game->Chain(), Now);
 }

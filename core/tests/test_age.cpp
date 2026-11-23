@@ -296,8 +296,8 @@ TEST(age_tender_engine_burns_coal_and_crawls_without) {
   const uint32_t stops0 = sim.train(t).stops;
   CHECK(run_until(sim, 20000, [&] { return sim.train(t).stops >= stops0 + 4; }));  // two round trips of about 36 tiles
   const int64_t burnt = train_fuel(sim, t).burnt;
-  // about 4 x 36 tiles at 18 coal per 100 tiles: 22 to 30
-  CHECK(burnt >= 20 && burnt <= 32);
+  // about 4 x 36 tiles at 22 coal per 100 tiles: 27 to 37
+  CHECK(burnt >= 24 && burnt <= 40);
   CHECK_EQ(stock(sim, Good::Coal), 200 - burnt);
   CHECK_EQ(age_totals(sim).coal_burnt, burnt);
   CHECK(!has_event(sim, ChainEventKind::CoalOut));
@@ -305,6 +305,7 @@ TEST(age_tender_engine_burns_coal_and_crawls_without) {
   set_stock(sim, Good::Coal, 0);
   CHECK(run_until(sim, 3000, [&] { return train_fuel(sim, t).crawling; }));
   CHECK(has_event(sim, ChainEventKind::CoalOut));
+  CHECK(has_event(sim, ChainEventKind::CoalLow));  // the warning came first
   CHECK(sim.train(t).crawling);
   CHECK(train_fuel(sim, t).stall == Stall::NoCoal);
   CHECK(fuel(sim).out && fuel(sim).low && fuel(sim).crawling == 1);
@@ -701,14 +702,14 @@ TEST(age_towns_want_timber_and_coal_once_their_node_opens) {
   CHECK(std::find(sg.takes.begin(), sg.takes.end(), Good::Coal) != sg.takes.end());
   const int32_t p0 = g.growth;
   set_stock(sim, Good::Timber, 500);
-  CHECK_EQ(detail::town_takes(s, l.b, Good::Timber, l.a, 20, false), 20);
+  CHECK_EQ(detail::town_takes(s, l.b, Good::Timber, l.a, 10, false), 10);
   CHECK_EQ(detail::town_takes(s, l.b, Good::Coal, l.a, 10, false), 10);
   g = growth(sim, l.tb);
-  CHECK_EQ(g.growth, p0 + 20 * kGrowthPerTimber + 10 * kGrowthPerCoal);
-  CHECK_EQ(g.wants[0].delivered, 20);
+  CHECK_EQ(g.growth, p0 + 10 * kGrowthPerTimber + 10 * kGrowthPerCoal);
+  CHECK_EQ(g.wants[0].delivered, 10);
   CHECK_EQ(g.wants[1].delivered, 10);
-  CHECK(g.wants[0].recent == 20);
-  CHECK_EQ(stock(sim, Good::Timber), 480);  // timber set down in a town is spent; coal is not
+  CHECK(g.wants[0].recent == 10);
+  CHECK_EQ(stock(sim, Good::Timber), 490);  // timber set down in a town is spent; coal is not
   CHECK_EQ(stock(sim, Good::Coal), 0);
   // by train: a sawmill by station A hands its timber on now, an open wagon carries it to town B
   CHECK(sim.exec(BuildWorks{{8, 24}, WorksKind::Sawmill, false}).ok);
@@ -759,6 +760,7 @@ struct Iron {
     const Outcome o = sim.exec(BuildDepot{{12, 11}, Edge::S});
     CHECK(o.ok);
     depot = o.depots_added.empty() ? 0 : o.depots_added.front().id;
+    set_stock(sim, Good::Timber, 3 * kCostIronworks);
     if (open) {
       open_node(sim, kNodeCoal);
       open_node(sim, kNodeIron);
@@ -806,9 +808,12 @@ TEST(age_ironworks_is_placed_once_its_node_is_open) {
   CHECK(works_locked_by(sim, WorksKind::Ironworks) == 0);
   tray = placeable_works(sim);
   CHECK(std::find(tray.begin(), tray.end(), WorksKind::Ironworks) != tray.end());
-  // four by three, turned three by four; free; an undo step
+  // four by three, turned three by four; 400 timber (the sawmill stays free); an undo step that gives it back
+  CHECK(works_cost(sim, WorksKind::Ironworks).size() == 1 && works_cost(sim, WorksKind::Sawmill).empty());
+  const int64_t timber0 = stock(sim, Good::Timber);
   const Outcome o = sim.exec(BuildWorks{{40, 12}, WorksKind::Ironworks, false});
-  CHECK(o.ok && o.cost.empty());
+  CHECK(o.ok && o.cost.size() == 1 && o.cost[0].good == Good::Timber && o.cost[0].amount == kCostIronworks);
+  CHECK_EQ(stock(sim, Good::Timber), timber0 - kCostIronworks);
   CHECK(o.works_added.size() == 1 && o.works_added[0].w == 4 && o.works_added[0].h == 3);
   for (int y = 12; y <= 14; ++y)
     for (int x = 40; x <= 43; ++x) CHECK(sim.tile({x, y}).kind == TileKind::Works);
@@ -818,6 +823,11 @@ TEST(age_ironworks_is_placed_once_its_node_is_open) {
   CHECK(std::find(g.takes.begin(), g.takes.end(), Good::Coal) != g.takes.end());
   CHECK(sim.undo().ok);
   CHECK(sim.tile({40, 12}).kind == TileKind::Land);
+  CHECK_EQ(stock(sim, Good::Timber), timber0);
+  set_stock(sim, Good::Timber, kCostIronworks - 1);
+  const Outcome poor = sim.test(BuildWorks{{50, 30}, WorksKind::Ironworks, true});
+  CHECK(!poor.ok && poor.reason == Reason::NotEnoughGoods && poor.missing[0].good == Good::Timber);
+  set_stock(sim, Good::Timber, kCostIronworks);
   const Outcome t = sim.exec(BuildWorks{{50, 30}, WorksKind::Ironworks, true});
   CHECK(t.ok && t.works_added[0].w == 3 && t.works_added[0].h == 4);
   CHECK(sim.tile({52, 33}).kind == TileKind::Works);
@@ -1086,4 +1096,332 @@ TEST(age_costs_and_locks_in_three_goods) {
   CHECK(t.test(BuyVehicle{c.depot, VehicleKind::GoodsEngine}).ok);
   CHECK(t.test(BuyVehicle{c.depot, VehicleKind::GoodsEngine}).cost.empty());
   CHECK_EQ(max_wagons(t), kMaxWagons);
+}
+
+// ---- saving (docs/rules/20-the-first-age.md, "Saving") ----
+
+#include "save_2a_fixture.h"
+
+namespace {
+std::vector<uint8_t> save_2a() {
+  std::vector<uint8_t> b;
+  auto nib = [](char c) { return uint8_t(c <= '9' ? c - '0' : c - 'a' + 10); };
+  for (const char* line : wbt::kSave2aHex)
+    for (size_t i = 0; line[i] && line[i + 1]; i += 2) b.push_back(uint8_t(nib(line[i]) << 4 | nib(line[i + 1])));
+  return b;
+}
+}  // namespace
+
+TEST(age_a_save_of_step_2a_loads_and_plays_on) {
+  const std::vector<uint8_t> bytes = save_2a();
+  CHECK_EQ(bytes.size(), size_t(11178));
+  Sim sim;
+  CHECK(sim.load(bytes));
+  // it is the game it was: step 2a's rules, its stock, its research, its train in the middle of loading
+  CHECK(!age_rules(sim) && !sandbox(sim));
+  CHECK_EQ(sim.tick(), uint64_t(18838));
+  CHECK_EQ(stock(sim, Good::Logs), 269);
+  CHECK_EQ(stock(sim, Good::Timber), 120);
+  CHECK_EQ(research_nodes(sim).size(), size_t(5));
+  CHECK(node(sim, kNodeSignalling).state == NodeState::Open);
+  CHECK(node(sim, kNodeStrongerEngine).state == NodeState::Selected);
+  CHECK_EQ(node(sim, kNodeStrongerEngine).deeds[0].progress, 240);
+  CHECK(node(sim, kNodeNextAge).state == NodeState::Later);
+  const TrainCargo c1 = train_cargo(sim, 1);
+  CHECK(c1.vehicles.size() == 4 && c1.vehicles[1].amount == 19 && c1.vehicles[2].amount == 5 && c1.loading);
+  CHECK_EQ(works(sim).size(), size_t(2));
+  CHECK_EQ(stock_strip(sim).size(), size_t(1));
+  for (const Town& tw : sim.towns()) CHECK(growth(sim, tw.id).sites.empty());
+  const SaveInfo info = save_info(bytes);
+  CHECK(info.ok && info.format == 3 && !info.age && !info.sandbox && info.ticks == 18838);
+  CHECK(info.trains == 2 && info.stations == 2 && info.w == 48 && info.h == 48 && info.seed == 4);
+  CHECK(info.nodes_open == 1 && info.nodes_total == 3);
+  CHECK(info.stock.size() == 1 && info.stock[0].good == Good::Timber && info.stock[0].amount == 120);
+  // it plays on exactly as step 2a's build did from there: the same goods, the same stops, nine thousand ticks later
+  for (int i = 0; i < 9000; ++i) sim.step();
+  CHECK_EQ(stock(sim, Good::Logs), 360);
+  CHECK_EQ(stock(sim, Good::Timber), 188);
+  CHECK_EQ(node(sim, kNodeStrongerEngine).deeds[0].progress, 308);
+  CHECK_EQ(sim.train(1).stops, uint32_t(12));
+  CHECK_EQ(load_of(sim, 1), 0);
+  // towns stand still and nobody waits on a platform: no first age here
+  CHECK_EQ(waiting(sim, 1, Good::Passengers), 0);
+  // saved by this build it loads to the same game
+  Sim again;
+  CHECK(again.load(sim.save()));
+  CHECK_EQ(again.state_hash(), sim.state_hash());
+  CHECK(!age_rules(again));
+}
+
+TEST(age_save_info_and_bad_bytes) {
+  Line l;
+  Sim& sim = l.sim;
+  for (int i = 0; i < 3 * kPassengerTicksPerHouse; ++i) sim.step();
+  l.train(VehicleKind::Coach, 2);
+  open_node(sim, kNodeCoal);
+  set_stock(sim, Good::Timber, 321);
+  set_stock(sim, Good::Coal, 45);
+  detail::town_points(raw(sim), l.ta, 500);
+  for (int i = 0; i < 4000; ++i) sim.step();
+  const std::vector<uint8_t> bytes = sim.save();
+  const SaveInfo info = save_info(bytes);
+  CHECK(info.ok && info.format == kSaveFormat && info.age && !info.sandbox && !info.age_closed);
+  CHECK_EQ(info.ticks, sim.tick());
+  CHECK(info.trains == 1 && info.stations == 2 && info.towns == 2);
+  CHECK(info.nodes_open == 1 && info.nodes_total == 10 && info.age_number == 1);
+  CHECK(info.stock.size() == 3 && info.stock[0].amount == 321 && info.stock[1].amount == 45 && info.stock[2].amount == 0);
+  CHECK(!info.largest_town.empty() && info.largest_houses >= 6);
+  // bad bytes: refused, never a crash, the game it was is untouched
+  CHECK(!save_info(nullptr, 0).ok);
+  Sim other;
+  other.new_game(5, 32, 32);
+  const uint64_t before = other.state_hash();
+  detail::Rng rng;
+  rng.seed(99);
+  int refused = 0;
+  for (int k = 0; k < 300; ++k) {  // cut short anywhere
+    const size_t n = size_t(rng.below(uint32_t(bytes.size())));
+    if (!other.load(bytes.data(), n)) ++refused;
+    else other.new_game(5, 32, 32);
+  }
+  CHECK_EQ(refused, 300);
+  CHECK_EQ(other.state_hash(), before);
+  for (int k = 0; k < 400; ++k) {  // a byte changed anywhere: it loads or it does not; either way nothing breaks
+    std::vector<uint8_t> b = bytes;
+    b[size_t(rng.below(uint32_t(b.size())))] ^= uint8_t(1u << rng.below(8));
+    Sim t;
+    if (t.load(b))
+      for (int i = 0; i < 30; ++i) t.step();
+  }
+  // bytes after the last block are refused (a save is exactly its blocks)
+  std::vector<uint8_t> longer = bytes;
+  longer.push_back(0);
+  CHECK(!other.load(longer));
+  // the age block can grow at its end in a later build: an older reader skips what it does not know
+  const std::string tag = "AGE1";
+  auto it = std::search(longer.begin(), longer.end(), tag.begin(), tag.end());
+  CHECK(it != longer.end());
+  if (it != longer.end()) {
+    const size_t at = size_t(it - longer.begin()) + 4;
+    const uint32_t len = uint32_t(longer[at]) | uint32_t(longer[at + 1]) << 8 | uint32_t(longer[at + 2]) << 16 |
+                         uint32_t(longer[at + 3]) << 24;
+    CHECK_EQ(at + 4 + len, bytes.size());  // the last block, its length in its header
+    const uint32_t grown = len + 1;
+    for (int i = 0; i < 4; ++i) longer[at + size_t(i)] = uint8_t(grown >> (8 * i));
+    Sim t;
+    CHECK(t.load(longer));
+    CHECK_EQ(t.state_hash(), sim.state_hash());
+  }
+}
+
+// ---- round 2: towns that grow like towns (docs/rules/19-passengers-and-towns.md) ----
+
+TEST(age_town_rebuilds_its_centre_as_it_climbs) {
+  Line l;
+  Sim& sim = l.sim;
+  detail::State& s = raw(sim);
+  detail::town_points(s, l.ta, 400000);
+  // a hamlet rebuilds nothing; the count of houses never falls while it grows
+  uint32_t last = sim.town(l.ta)->houses;
+  bool fell = false, rebuilt_as_hamlet = false;
+  for (int i = 0; i < 120000 && sim.town(l.ta)->houses < kTownHouses + 12; ++i) {
+    sim.step();
+    const uint32_t h = sim.town(l.ta)->houses;
+    fell = fell || h < last;
+    last = h;
+    if (sim.town(l.ta)->size == TownSize::Hamlet && has_event(sim, ChainEventKind::HouseRebuilt)) rebuilt_as_hamlet = true;
+    if (i % 600 == 0) {  // a rebuild's site is a site of its own kind and is no new house
+      const TownGrowth g = growth(sim, l.ta);
+      if (!g.sites.empty() && g.sites[0].kind == SiteKind::Rebuild) CHECK(sim.tile(g.sites[0].tile).house.site);
+    }
+  }
+  CHECK(!fell && !rebuilt_as_hamlet);
+  CHECK(sim.town(l.ta)->size == TownSize::Town);
+  // the six cottages it began with stood in the middle: most are terraces, shops or landmarks now
+  int still_cottage = 0, landmarks[kHouseKindCount] = {};
+  for (int x : {7, 8, 9, 11, 12, 13})
+    if (sim.tile({x, 29}).house.house && sim.tile({x, 29}).house.kind == HouseKind::Cottage) ++still_cottage;
+  CHECK(still_cottage <= 2);
+  int dense = 0, houses = 0;
+  for (TileXY t : sim.town_tiles(l.ta)) {
+    const TileInfo ti = sim.tile(t);
+    if (ti.kind != TileKind::House) continue;
+    ++houses;
+    ++landmarks[size_t(ti.house.kind)];
+    if (std::max(std::abs(t.x - 10), std::abs(t.y - 30)) <= 2 &&
+        (ti.house.kind == HouseKind::Terrace || ti.house.kind == HouseKind::Shop))
+      ++dense;
+  }
+  CHECK(dense >= 4);
+  // what a town has: one church, an inn, a town hall and its square
+  CHECK_EQ(landmarks[size_t(HouseKind::Church)], 1);
+  CHECK_EQ(landmarks[size_t(HouseKind::Inn)], 1);
+  CHECK_EQ(landmarks[size_t(HouseKind::TownHall)], 1);
+  CHECK_EQ(landmarks[size_t(HouseKind::Square)], 1);
+  CHECK(has_event(sim, ChainEventKind::HouseRebuilt));
+  CHECK(landmarks[size_t(HouseKind::Cottage)] + landmarks[size_t(HouseKind::Farmhouse)] > 0);  // the edge stays low
+  // the town's count is its house tiles (a rebuild adds none)
+  CHECK_EQ(uint32_t(houses), sim.town(l.ta)->houses);
+  // streets in the town's own manner: not every row of the grid is built
+  int road_rows = 0;
+  for (int y = 14; y <= 46; ++y) {
+    int n = 0;
+    for (int x = 0; x < 30; ++x) n += sim.tile({x, y}).kind == TileKind::Road && sim.tile({x, y}).road.town == l.ta ? 1 : 0;
+    road_rows += n >= 4 ? 1 : 0;
+  }
+  CHECK(road_rows >= 1 && road_rows <= 5);
+  // the same after a save in the middle of it all
+  Sim other;
+  CHECK(other.load(sim.save()));
+  CHECK_EQ(other.state_hash(), sim.state_hash());
+  for (int i = 0; i < 6000; ++i) {
+    sim.step();
+    other.step();
+  }
+  CHECK_EQ(other.state_hash(), sim.state_hash());
+}
+
+// ---- round 2: fuel that is felt (docs/rules/18-fuel.md) ----
+
+TEST(age_a_coal_train_that_stops_brings_the_warning_then_the_crawl) {
+  // one pit and its coal train (row 10), and a tender engine with six coaches working a line of its own (row 30)
+  Coal c;
+  Sim& sim = c.sim;
+  open_node(sim, kNodeCoal);
+  open_node(sim, kNodeStrongerEngine);
+  set_stock(sim, Good::Timber, 5000);
+  set_stock(sim, Good::Coal, 3000);
+  const uint32_t coal = c.train(VehicleKind::TankEngine, VehicleKind::CoalWagon, 3);
+  const uint32_t a = sim.exec(BuildStation{{5, 30}, {8, 30}, Axis::X}).station;
+  CHECK(build(sim, 9, 30, Piece::WE, 40, 30).ok);
+  const uint32_t b = sim.exec(BuildStation{{41, 30}, {44, 30}, Axis::X}).station;
+  const uint32_t dep = sim.exec(BuildDepot{{12, 31}, Edge::S}).depots_added.front().id;
+  const uint32_t t = sim.exec(BuyVehicle{dep, VehicleKind::TenderEngine}).train;
+  for (int i = 0; i < 6; ++i) CHECK(sim.exec(BuyVehicle{dep, VehicleKind::Coach}).train == t);
+  CHECK(sim.exec(AddOrder{t, -1, OrderKind::Station, a}).ok);
+  CHECK(sim.exec(AddOrder{t, -1, OrderKind::Station, b}).ok);
+  CHECK(sim.exec(StartStopTrain{t, false}).ok);
+  // a busy tender engine burns about what one pit's train brings: 12 to 22 coal a minute each
+  for (int i = 0; i < 9000; ++i) sim.step();
+  const int64_t b0 = train_fuel(sim, t).burnt, l0 = age_totals(sim).made[size_t(Good::Coal)];
+  for (int i = 0; i < 9000; ++i) sim.step();
+  const int64_t burn5 = train_fuel(sim, t).burnt - b0, load5 = age_totals(sim).made[size_t(Good::Coal)] - l0;
+  CHECK(burn5 >= 60 && burn5 <= 110);
+  CHECK(load5 >= 60 && load5 <= 110);
+  CHECK(fuel(sim).burn_per_minute >= 12 && fuel(sim).burn_per_minute <= 22);
+  // the stock of the model's evening, about 300; the coal train stops
+  set_stock(sim, Good::Coal, 300);
+  for (int i = 0; i < 60; ++i) sim.step();
+  CHECK(!fuel(sim).low && !has_event(sim, ChainEventKind::CoalLow));
+  CHECK(fuel(sim).minutes_left >= 10);
+  CHECK(sim.exec(StartStopTrain{coal, true}).ok);
+  int low_at = -1, crawl_at = -1;
+  for (int i = 0; i < 36000 && crawl_at < 0; ++i) {
+    sim.step();
+    if (low_at < 0 && fuel(sim).low) low_at = i;
+    if (train_fuel(sim, t).crawling) crawl_at = i;
+  }
+  // the warning after about ten minutes, the crawl a few minutes later
+  CHECK(low_at >= 7 * 1800 && low_at <= 16 * 1800);
+  CHECK(crawl_at > low_at + 2 * 1800 && crawl_at <= low_at + 8 * 1800);
+  CHECK(has_event(sim, ChainEventKind::CoalLow) && has_event(sim, ChainEventKind::CoalOut));
+  CHECK(stock_strip(sim)[1].low);
+  // it never stops: the crawling train still reaches its stations
+  const uint32_t stops = sim.train(t).stops;
+  for (int i = 0; i < 9000; ++i) sim.step();
+  CHECK(sim.train(t).stops > stops);
+  // the coal train runs again: the crawl ends with its next load
+  CHECK(sim.exec(StartStopTrain{coal, false}).ok);
+  CHECK(run_until(sim, 9000, [&] { return !train_fuel(sim, t).crawling && has_event(sim, ChainEventKind::CoalBack); }));
+  // the tank engine on the coal line never burnt a thing
+  CHECK_EQ(train_fuel(sim, coal).burnt, 0);
+}
+
+// ---- round 2: no dead ends, and the next step (docs/rules/17-research.md) ----
+
+TEST(age_no_deed_asks_for_more_than_the_map_has) {
+  // a map with one camp, no towns, no pit, no mine: every deed can still be met (those that cannot be are not asked)
+  Sim sim = flat(40, 2);
+  make_age(sim);
+  place_source(sim, WorksKind::Camp, {5, 12});
+  for (const NodeView& n : research_nodes(sim)) {
+    if (n.state == NodeState::Later) continue;
+    for (const DeedView& d : n.deeds) {
+      if (d.kind == DeedKind::SourcesServed) CHECK_EQ(d.target, 1);  // one camp is all there is
+      if (d.kind == DeedKind::Carried || d.kind == DeedKind::TownsServed || d.kind == DeedKind::TownHouses ||
+          d.kind == DeedKind::TownsLinked)
+        CHECK(d.target == 0 && d.done);  // no towns: no passengers to ask for
+      if (d.kind == DeedKind::Made && (d.good == Good::Coal || d.good == Good::Iron)) CHECK(d.target == 0 && d.done);
+    }
+  }
+  // with one town alone passengers have nowhere to get off: still not asked
+  add_town(sim, {25, 25}, 3, {{24, 24}, {26, 24}});
+  CHECK(node(sim, kNodePassengerService).deeds[0].done);
+  CHECK_EQ(node(sim, kNodeStrongerEngine).deeds[1].target, 1);  // one town to link
+  // two towns: asked
+  add_town(sim, {12, 30}, 2, {{11, 29}, {13, 29}});
+  CHECK(!node(sim, kNodePassengerService).deeds[0].done);
+  CHECK_EQ(node(sim, kNodeTownSupplies).deeds[1].target, 2);
+  // on the game's maps everything is asked in full
+  MapOptions o;
+  o.towns = o.rivers = o.fields = o.camps = o.mines = true;
+  Sim real;
+  real.new_game(1, 128, 128, o);
+  CHECK_EQ(node(real, kNodeCoal).deeds[1].target, kDeedCoalCamps);
+  CHECK_EQ(node(real, kNodeIron).deeds[0].target, kDeedIronCoal);
+  CHECK_EQ(node(real, kNodeNextAge).deeds[1].target, int64_t(kCityHouses));
+}
+
+TEST(age_next_step_points_at_the_nearest_thing_to_do) {
+  MapOptions o;
+  o.towns = o.rivers = o.fields = o.camps = o.mines = true;
+  Sim sim;
+  sim.new_game(1, 128, 128, o);
+  // a fresh game: Signalling wants timber: no sawmill yet
+  NextStep st = next_step(sim, kNodeSignalling);
+  CHECK(st.kind == StepKind::PlaceWorks && st.works_kind == WorksKind::Sawmill && st.deed == 0);
+  CHECK(std::strcmp(step_key(st.kind), "step_place_works") == 0);
+  std::vector<NextStep> all = next_steps(sim, kNodeSignalling);
+  CHECK(all.size() == 2 && all[1].kind == StepKind::BuyTrain && all[1].need == 2);
+  // Coal: timber, and two camps to serve: the nearest camp to the middle of the map
+  all = next_steps(sim, kNodeCoal);
+  CHECK(all.size() == 2 && all[1].kind == StepKind::ServeSource && all[1].works_kind == WorksKind::Camp);
+  CHECK(sim.tile(all[1].tile).kind == TileKind::Works);
+  // the engine's coal: the pits sleep: first the Coal node
+  st = next_step(sim, kNodeStrongerEngine);
+  CHECK(st.kind == StepKind::OpenNode && st.other_node == kNodeCoal);
+  // passengers: no town has a station: the nearest town
+  st = next_step(sim, kNodePassengerService);
+  CHECK(st.kind == StepKind::LinkTown && st.town != 0 && st.tile == sim.town(st.town)->centre);
+  // the first line of the pace model: a station by camp 1, a sawmill, a train: the camp is reached, then served
+  CHECK(sim.exec(BuildStation{{61, 88}, {64, 88}, Axis::X}).ok);
+  CHECK(build(sim, 65, 88, Piece::WE, 82, 88).ok);
+  CHECK(sim.exec(BuildStation{{83, 88}, {86, 88}, Axis::X}).ok);
+  all = next_steps(sim, kNodeCoal);
+  CHECK(all.size() == 2 && all[1].kind == StepKind::RunTrain && all[1].works == 1);  // a station reaches camp 1
+  CHECK(sim.exec(BuildWorks{{82, 89}, WorksKind::Sawmill, false}).ok);
+  st = next_step(sim, kNodeSignalling);
+  CHECK(st.kind == StepKind::RunTrain && st.works == 1);  // a sawmill stands; no camp is served yet
+  const uint32_t dep = sim.exec(BuildDepot{{67, 89}, Edge::S}).depots_added.front().id;
+  const uint32_t t = sim.exec(BuyVehicle{dep, VehicleKind::TankEngine}).train;
+  for (int i = 0; i < 3; ++i) CHECK(sim.exec(BuyVehicle{dep, VehicleKind::LogWagon}).train == t);
+  CHECK(sim.exec(AddOrder{t, -1, OrderKind::Station, 1}).ok);
+  CHECK(sim.exec(AddOrder{t, -1, OrderKind::Station, 2}).ok);
+  CHECK(sim.exec(StartStopTrain{t, false}).ok);
+  for (int i = 0; i < 3000; ++i) sim.step();
+  st = next_step(sim, kNodeSignalling);
+  CHECK(st.kind == StepKind::Wait && st.good == Good::Timber && st.have > 0 && st.need == kDeedSignallingTimber);
+  CHECK(st.works != 0 && st.works_kind == WorksKind::Camp);  // another camp would speed it up: the nearest unserved
+  // Coal's second deed now points at the next camp, not the one served
+  all = next_steps(sim, kNodeCoal);
+  CHECK(all.back().kind == StepKind::ServeSource && all.back().works != 1 && all.back().have == 1);
+  // the gate: the nodes before it
+  all = next_steps(sim, kNodeNextAge);
+  bool nodes = false;
+  for (const NextStep& x : all) nodes = nodes || (x.kind == StepKind::OpenNode && x.other_node != 0);
+  CHECK(nodes);
+  // an open node and a sandbox have no next step
+  CHECK(sim.exec(SetSandbox{true}).ok);
+  CHECK(next_steps(sim, kNodeCoal).empty());
+  CHECK(next_step(sim, kNodeCoal).kind == StepKind::None);
 }

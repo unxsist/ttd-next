@@ -1,0 +1,37 @@
+diff --git i/game/Source/Waybill/Private/WbScript.cpp w/game/Source/Waybill/Private/WbScript.cpp
+index 68d5c20d..10f7467d 100644
+--- i/game/Source/Waybill/Private/WbScript.cpp
++++ w/game/Source/Waybill/Private/WbScript.cpp
+@@ -14,6 +14,9 @@
+ #include "WbChain.h"     // 2a
+ #include "Ui/WbHud.h"
+ 
++#include "WbRail.h"     // art review hook (not for merge)
++#include "Engine/StaticMeshActor.h"
++#include "Components/StaticMeshComponent.h"
+ #include "HAL/FileManager.h"
+ #include "ImageUtils.h"
+ #include "Misc/App.h"
+@@ -393,6 +396,22 @@ bool FWbScript::Run(const FString& Raw)
+ 	else if (C == TEXT("console")) { if (GEngine) { GEngine->Exec(Game->GetWorld(), *Raw.TrimStartAndEnd().Mid(8)); } }
+ 	else if (C == TEXT("fps") && Arg == TEXT("free")) { if (GEngine) { GEngine->bSmoothFrameRate = false; GEngine->Exec(Game->GetWorld(), TEXT("t.MaxFPS 0")); GEngine->Exec(Game->GetWorld(), TEXT("r.VSync 0")); } }
+ 	else if (C == TEXT("log")) { UE_LOG(LogWb, Display, TEXT("LogWb: script: %s"), *Raw.TrimStartAndEnd().Mid(4)); }
++	else if (C == TEXT("prop") && A.Num() >= 5)
++	{
++		// art review hook (NOT FOR MERGE): prop MESH TX TY MAPYAWDEG [rail|form|ZCM] [ZCM] [PITCHDEG]: a mesh at map tiles
++		// (tx, ty) on the highest grid point round it, turned like the Blender frame (map yaw), lifted to the rail top or by ZCM
++		UStaticMesh* M = Game->Assets().Mesh(FName(*A[1]));
++		const double Tx = FCString::Atod(*A[2]), Ty = FCString::Atod(*A[3]);
++		int32 Lv = 0;
++		for (int32 Dx = 0; Dx <= 1; ++Dx) { for (int32 Dy = 0; Dy <= 1; ++Dy) { Lv = FMath::Max(Lv, int32(Game->Core().point(FMath::FloorToInt(Tx) + Dx, FMath::FloorToInt(Ty) + Dy))); } }
++		FVector PropAt = Wb::ToUE(Tx, Ty, Lv);
++		if (A.Num() > 6) { PropAt.Z += FCString::Atod(*A[6]); }
++		if (A.Num() > 5) { PropAt.Z += A[5] == TEXT("rail") ? AWbRail::RailTopUU() : A[5] == TEXT("form") ? AWbRail::RailTopUU() - 53.5 : FCString::Atod(*A[5]); }
++		const double Pitch = A.Num() > 7 ? FCString::Atod(*A[7]) : 0.0;
++		AStaticMeshActor* Act = M ? Game->GetWorld()->SpawnActor<AStaticMeshActor>(PropAt, FRotator(Pitch, Wb::YawFromMapDeg(FCString::Atod(*A[4])), 0.0)) : nullptr;
++		if (Act) { Act->SetMobility(EComponentMobility::Movable); Act->GetStaticMeshComponent()->SetStaticMesh(M); if (A.Num() > 8) { Act->SetActorScale3D(FVector(1.0, 1.0, FCString::Atod(*A[8]))); } }
++		UE_LOG(LogWb, Display, TEXT("LogWb: prop %s at %.2f %.2f level %d: %s"), *A[1], Tx, Ty, Lv, Act ? TEXT("ok") : TEXT("no mesh"));
++	}
+ 	else if (C == TEXT("quit")) { Finish(); return false; }
+ 	else if (C == TEXT("bail")) { if (Failed > 0) { Log.Add(FString::Printf(TEXT("bail at line %d: %d failed so far"), LineNo, Failed)); Finish(); return false; } }     // 2a: stop early once something failed
+ 	else if (FString ChainErr; Game->Chain().ScriptRun(A, ChainErr)) { if (!ChainErr.IsEmpty()) { Check(false, Raw.TrimStartAndEnd(), ChainErr); } Wait = FMath::Max(Wait, 2); }     // 2a

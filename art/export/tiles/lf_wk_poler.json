@@ -1,0 +1,24 @@
+{
+ "id": "lf_wk_poler",
+ "glb": "tiles/lf_wk_poler.glb",
+ "tris": 508,
+ "bounds_m": {
+  "min": [
+   -0.6736,
+   -0.25,
+   -0.3055
+  ],
+  "max": [
+   2.3974,
+   0.25,
+   1.775
+  ]
+ },
+ "slots": [
+  "lf_wk_pole"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "the ground under the feet; front to +X",
+ "rig": "lf_wk_pole",
+ "material": "lf_wk_pole: vertex colour; part in UV0.x (art/blender/tiles/life_works.py)"
+}

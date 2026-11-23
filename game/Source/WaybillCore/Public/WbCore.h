@@ -185,12 +185,21 @@ namespace wbg
 	struct SuggestedSignal { SignalAt signal; u8 why = 0; std::string reason; bool exists = false; };
 	struct Suggestion
 	{
-		u8 layout = 0;                      // 0 none, 1 junction, 2 passing loop, 3 terminus, 4 through station, 5 line, 6 unusual
+		u8 layout = 0;                      // 0 none, 1 junction, 2 passing loop, 3 terminus, 4 through station, 5 line, 6 unusual, 7 single line (no room to pass)
 		bool known = false;                 // the helper knows this layout
 		std::string text;                   // one sentence about the layout ("This layout is unusual: ...")
 		std::vector<SuggestedSignal> signals;
 		std::vector<SignalAt> remove;       // signals it would take away (inside a junction)
 		std::vector<TileRef> area;          // the tiles it looked at (outlined while pointing)
+		// signals-2 (2b, docs/rules/14-signals.md): the passing place the helper would build with the signals (a second
+		// platform at a one-platform terminus: layout 3; a passing loop on a single line: layout 2). PlaceSuggested
+		// builds all of it; preview(PlaceSuggested) gives the ghost and the cost. Layout 7: a single line with no room
+		// for a passing place: what is in the way (a reason's key and sentence) and where.
+		std::vector<PieceRef> track, platforms;
+		u32 station = 0;
+		bool builds = false;
+		std::string blocked_key, blocked_text;
+		i32 blocked_x = 0, blocked_y = 0;
 	};
 	/** A hint when trains block each other: kind 0 deadlock, 1 long wait, 2 no route, 3 no safe place, 4 crash, 5 depot
 	 *  blocked; the sentence, the place, the trains, and the helper's fix when it knows one. */
@@ -309,7 +318,7 @@ namespace wbg
 	/** A chip of the stock strip: locked_by the node that brings the good into play (0: in play); low: coal nearly gone. */
 	struct StripChipInfo { u8 good = 1; i64 amount = 0; u32 locked_by = 0; bool low = false; };
 	struct TrainFuelInfo { bool burns = false; u8 good = 2; i32 per_100_tiles = 0; bool crawling = false; i64 burnt = 0; };
-	struct FuelInfo { i64 coal = 0; i32 engines = 0, crawling = 0, burnt_recent = 0, loaded_recent = 0; bool low = false, out = false; };
+	struct FuelInfo { i64 coal = 0; i32 engines = 0, crawling = 0, burnt_recent = 0, loaded_recent = 0; bool low = false, out = false; i32 minutes_left = -1, burn_per_minute = 0; /* round 2 */ };
 	struct StationPeopleInfo { u32 station = 0, town = 0; i32 houses = 0, per_minute = 0, waiting = 0, cap = 0; std::vector<u8> town_takes; };
 	/** A town's building site. kind: 0 a house, 1 a piece of street. facing: the edge of the road it fronts (0 W, 1 E, 2 S, 3 N). */
 	struct SiteInfo { i32 x = 0, y = 0; u8 kind = 0; u8 house = 0; u8 facing = 1; i32 progress = 0, ticks_left = 0; u64 started_tick = 0; };
@@ -323,6 +332,10 @@ namespace wbg
 		u32 built = 0; u64 grew_tick = 0;
 	};
 	struct AgeTotalsInfo { u64 ticks = 0; std::vector<i64> made; i32 nodes_open = 0, nodes_total = 0, trains = 0, stations = 0; u32 largest_town = 0, largest_houses = 0; i64 houses_built = 0, coal_burnt = 0; };
+	/** The next step for a node (wb::NextStep): kind 0 none, 1 place a works, 2 serve a source, 3 run a train from it,
+	 *  4 deliver a good to a works, 5 a station at a town, 6 a passenger train, 7 the town to grow, 8 more trains,
+	 *  9 more stations, 10 another node first, 11 wait. x, y: where to point (-1: nowhere). */
+	struct NextStepInfo { u8 kind = 0; u32 node = 0; i32 deed = -1; u32 works = 0; u8 works_kind = 1; u8 good = 1; u32 town = 0, town2 = 0, other_node = 0; i32 x = -1, y = -1; i64 have = 0, need = 0; };
 	/** What a save holds, without loading it. */
 	struct SaveFacts
 	{
@@ -513,6 +526,7 @@ namespace wbg
 		u64 age_closed_tick() const;
 		AgeTotalsInfo age_totals() const;
 		static SaveFacts save_info(const std::vector<u8>& bytes);
+		NextStepInfo next_step(u32 node) const;
 		static i32 crawl_percent();
 		static i32 input_pile_shown();
 

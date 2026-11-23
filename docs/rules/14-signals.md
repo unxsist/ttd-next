@@ -40,7 +40,8 @@ contract with the game is `core/include/wb/signals.h`.
   same walk). Removing track removes its signals. Track that would touch or cross a piece with a signal cannot be
   added to its tile: "Remove the signals here first." (TTD the same.) Signals may be built, changed and removed under
   trains; trains re-check their way at once.
-- Price: a placeholder 40 per signal direction (`Price::signals`), refunds half when removed. Nothing is charged yet.
+- Price: a placeholder 40 per signal direction (`Price::signals`), refunds half when removed. In goods: 5 timber for
+  a new signal (`16-goods-and-stock.md`).
 
 ## Blocks
 
@@ -106,8 +107,10 @@ contract with the game is `core/include/wb/signals.h`.
 
 - The search of `09-orders-and-routes.md`, with TTD's penalties added: entering the back of a one-way path signal is
   not possible; passing the back of a two-way path signal costs 10 tiles; a red block signal facing the train costs 2
-  tiles; when reserving, a piece reserved or occupied by another train costs 10 tiles (so a free platform wins over a
-  busy one). Penalties, not bans, except the one-way back.
+  tiles; when reserving, a piece reserved or occupied by another train costs 10 tiles; a platform of the train's
+  destination that another train holds anywhere along it costs 30 (2b: so a free platform wins over a busy one also
+  when the train in it stands at the far end, and also when only the free platform has a signal at its end).
+  Penalties, not bans, except the one-way back.
 
 - **Where the way is chosen.** As in TTD, a train picks its branch at a junction when it comes to it, with the
   signals as they are then: on a map with signals the look-ahead's earlier choice is checked again within half a
@@ -162,13 +165,62 @@ leading out of it.
   junction area are suggested for removal (`Suggestion::remove`).
 - Pointing at plain track up to 4 tiles from a junction area or a station gives that layout. A junction area whose legs
   reach a platform within 8 tiles is that station's fan.
-- Anything else, including plain single track in the open (signals in the middle of single track do not help: trains
-  meet nose to nose between them): "This layout is unusual: signal it by hand, the handbook shows how."
+- Anything else, including plain single track in the open that ends nowhere (signals in the middle of single track
+  do not help: trains meet nose to nose between them): "This layout is unusual: signal it by hand."
 - Known limits: diagonal double lines are unusual; a junction right against a platform has no room for an exit
   signal (trains still reserve from the platform, by the rule above); the helper does not judge whether a layout can
   deadlock (single track with more trains than places to pass does, in TTD too).
 
 `PlaceSuggested{tile}` places exactly what `suggest_signals(tile)` shows as one undo step.
+
+## The helper proposes the missing passing place (night of 2026-11-23)
+
+Signals cannot make two trains pass on one track. The first railway every player builds is one line between two
+stations of one platform each, and its second train is why Signalling is researched. So where the trains have no
+place to pass, the helper's suggestion carries **track as well as signals**: the passing place, drawn as a ghost and
+built with its signals by the same `PlaceSuggested`, one undo step, `test` equal to `exec`. Track and a station's first
+eight platform tiles are free; each new signal costs what a signal costs (`16-goods-and-stock.md`).
+
+- **A terminus with one platform at the end of a single line** (one platform row, one open end, no fan), when the line
+  from it comes to the next station (its platform or its fan) with no passing loop or branch before it, or to a loop
+  the work built (signalled the lean way, below): **a second platform** beside the first, as long as the first, joined to the line on the second tile past the platform end (a
+  straight tile after the new platform, a corner tile beside the line, a corner piece on the line), so both platforms
+  keep a plain tile at their end for a signal. Where that second tile cannot take the junction (the line bends there,
+  or it is a crossing or a structure), the join is on the first tile past the platform (then the first platform has no
+  room for its signal: trains still reserve from the platform). On the side where it can be built, the land adjusting
+  as it does for any station and track; where both sides can, the side that costs less land and clearing (a tie: the
+  south or west side). Signals standing on the tile that becomes the junction go. **Its signals:** a path signal at
+  each platform's end, facing the trains that leave. None facing in: on a single line a train waiting outside a full
+  terminus stands in the way of the train that must leave it. Without that signal an arriving train reserves its way
+  from the passing place before (a loop, or the other station's platform) right into a free platform and waits there
+  until it can. (TTD players signal single lines the same way.) With a branch on the line, or a loop built by hand
+  (bare, or signalled with all six signals), the terminus keeps the answer above, as in step 1c.
+- **A plain single line** pointed at more than 4 tiles from a station or junction, when the stretch through the point
+  runs between two stations or junctions (either may be a depot's joining tile): **a passing loop.** Its standing room
+  is the longest train on the map plus a tile, at least three tiles; the loop takes that plus two tiles of the line.
+  It goes on a straight part of the stretch, as near the stretch's middle as it fits, keeping four plain tiles to a
+  station (room for that station's second platform and two tiles between the junctions) and two to a junction; on the
+  side that can be built (as for a platform). **Its signals:** a path signal at both ends of both loop tracks, facing
+  the single track ahead; none on the single track facing in (a train standing there would block the loop it waits
+  for). A stretch too short for a loop, or with no room on either side anywhere, gives the proposal of the nearer
+  station at its ends that has one; when neither has, the nearer station's own signals.
+- **A deadlock's place** is asked like any other tile: the hint's fix is whatever the helper answers there, a proposal
+  included. **A depot** pointed at (and the hint of a train held in its depot) gives the answer of the nearest station
+  along the line outside its doors that has a proposal, else of the junction at its doors. **A depot joined to a
+  single line is no junction to signal**: a signal on each side of its joining tile (the junction rule) lets two
+  trains stand nose to nose on the line. Pointed at, the joining tile answers for the line: the nearest station's
+  second platform, a loop, or the stations' own signals; a line that ends nowhere keeps the junction rule.
+- A junction area belongs to the **nearest** station as its fan (a short line reaches the stations at both its ends
+  within 8 tiles), and a loop the work built is never a station's fan, however near it lies.
+- **Where no passing place fits:** `Layout::SingleLine`, not known, with the thing in the way as an ordinary reason
+  (`Suggestion::blocked`: "A house stands here.", "That cannot be built on water.") and its tile; `PlaceSuggested` is
+  refused with that reason. Never "unusual" when the cause is that trains cannot pass.
+- **Signalled the lean way counts as signalled.** A terminus at the end of a single line whose platform exits all
+  stand and whose entry signal does not, and a passing loop whose four loop signals stand and whose two on the single
+  track do not, are shown as in place: the helper does not add the signals it left out on purpose. Asked on a bare
+  loop or terminus built by hand it still suggests the full set of the rules above (two trains run on either).
+- Three trains run on a single line with a second platform at both ends (four places to stand, three trains); each
+  loop adds two places. More trains than places minus one can still lock, in TTD too.
 
 ## Saved, hashed, undone
 

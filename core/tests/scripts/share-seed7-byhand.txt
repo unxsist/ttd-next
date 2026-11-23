@@ -1,0 +1,55 @@
+# Night of 2026-11-23, signals-2: the playtest's own play of finding 22 (the notes of step 2a-playtest, run r3), seed 7:
+# a second platform at Yarby built by hand and joined by two corner pieces right at the first platform's end, Suggest
+# at Yarby (it places its signals), Bramcombe left with one platform. On 2026-11-22 this locked within ten minutes
+# ("Train 1 and Train 2 wait for each other here"). Now: the trains run (an arriving train takes the free platform),
+# and Bramcombe is offered its second platform instead of "unusual".
+#   wb_headless --seed 7 --towns 1 --rivers 1 --fields 1 --camps 1 --script core/tests/scripts/share-seed7-byhand.txt
+station 105 65 108 65 WE
+track 109 65 WE 117 65
+station 118 65 121 65 WE
+works 118 66 sawmill
+depot 112 64 N
+expect ok
+buy 1 tank
+buy 1 log
+buy 1 log
+buy 1 log
+order 1 add station 1
+order 1 fullload 0 1
+order 1 add station 2
+start 1
+untilstock timber 120 18000
+buy 1 tank
+expect ok
+buy 1 log
+buy 1 log
+buy 1 log
+order 2 add station 1
+order 2 fullload 0 1
+order 2 add station 2
+start 2
+untilnode 1 40000
+station 105 66 108 66 WE
+expect ok
+track 109 66 SW 109 66
+expect ok
+track 109 65 NE 109 65
+expect ok
+suggest 106 65
+placesuggested 106 65
+expect ok
+suggest 119 65
+expect builds 119 65 4 2
+watch 18000
+expect watch deadlocks 0
+expect watch crashes 0
+expect watch minstops 3
+hints
+# and with Bramcombe's platform too
+placesuggested 119 65
+expect ok
+watch 18000
+expect watch deadlocks 0
+expect watch crashes 0
+expect watch minstops 2
+status

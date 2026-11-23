@@ -497,16 +497,23 @@ void FWbChain::Fill()
 	}
 	for (const wbg::Hint& H : C.hints())
 	{
-		if (HintsSeen.Contains(H.id)) { continue; }
-		HintsSeen.Add(H.id);
+		// signals-2 (2b): a hint posted while signals were locked is posted once more when they open: its icon then
+		// leads to the helper's answer (the top bit tells the two apart)
+		const uint32 SeenKey = H.locked_by ? H.id : (H.id ^ 0x80000000u);
+		if (HintsSeen.Contains(SeenKey)) { continue; }
+		HintsSeen.Add(SeenKey);
 		if (!bFilled) { continue; }
 		const uint32 Tr = H.trains.size() ? H.trains[0] : 0;
 		// while signals are locked the fix is the node that opens them: its picture on the icon
 		FName NodePic;
 		for (const FWbNode& N : NodesV) { if (H.locked_by && N.CoreId == H.locked_by) { NodePic = N.Picture; } }
-		if (H.kind == 4) { PostNews(EWbNewsKind::Crash, TEXT("news_crash"), UTF8_TO_TCHAR(H.text.c_str()), FIntPoint(H.x, H.y), Tr); }
-		else if (H.kind == 1 || H.kind == 0 || H.kind == 3) { PostNews(EWbNewsKind::TrainWaits, TEXT("veh_tank_engine"), UTF8_TO_TCHAR(H.text.c_str()), FIntPoint(H.x, H.y), Tr); }
-		else if (H.kind == 5) { PostNews(EWbNewsKind::DepotBlocked, NodePic.IsNone() ? FName(TEXT("depot")) : NodePic, UTF8_TO_TCHAR(H.text.c_str()), FIntPoint(H.x, H.y), Tr); }
+		// a tray icon's hover is one short line (playtest 2a round 2: the held train's was a long sentence); the picture
+		// says the rest, and a click goes there
+		const FString Who = Tr ? FString::Printf(TEXT("Train %u"), Tr) : FString(TEXT("A train"));
+		if (H.kind == 4) { PostNews(EWbNewsKind::Crash, TEXT("news_crash"), TEXT("Trains crashed"), FIntPoint(H.x, H.y), Tr); }
+		else if (H.kind == 0) { PostNews(EWbNewsKind::TrainWaits, TEXT("veh_tank_engine"), TEXT("Trains block each other"), FIntPoint(H.x, H.y), Tr); }
+		else if (H.kind == 1 || H.kind == 3) { PostNews(EWbNewsKind::TrainWaits, TEXT("veh_tank_engine"), Who + TEXT(" waits"), FIntPoint(H.x, H.y), Tr); }
+		else if (H.kind == 5) { PostNews(EWbNewsKind::DepotBlocked, NodePic.IsNone() ? FName(TEXT("depot")) : NodePic, Who + TEXT(" waits in the depot"), FIntPoint(H.x, H.y), Tr); }
 	}
 	bFilled = true;
 	FillPulse();
@@ -716,6 +723,9 @@ bool FWbChain::Action(const FString& Id)
 			if (E.Tile.X >= 0 && Game->GetRig()) { Game->GetRig()->Target().Focus.X = (E.Tile.X + 0.5) * Wb::TileUU; Game->GetRig()->Target().Focus.Y = -(E.Tile.Y + 0.5) * Wb::TileUU; }
 			if (E.Train && Game->Core().train(E.Train).id) { Game->OpenPanel(EWbPanel::Train, E.Train); }
 			if (E.Kind == EWbNewsKind::NodeOpened) { bResearchOpen = true; }
+			// signals-2 (2b): a train that waits, or is held in its depot: the helper's answer for that place in hand (a
+			// second platform, a passing loop, signals), the camera on it; a click on the map places it
+			if ((E.Kind == EWbNewsKind::TrainWaits || E.Kind == EWbNewsKind::DepotBlocked) && E.Tile.X >= 0) { Game->Tools().SuggestAt(E.Tile); }
 		}
 		return true;
 	}

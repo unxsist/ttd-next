@@ -1,7 +1,7 @@
 {
  "id": "wk_mine",
  "glb": "tiles/wk_mine.glb",
- "tris": 6574,
+ "tris": 8480,
  "bounds_m": {
   "min": [
    -15.8,
@@ -11,15 +11,15 @@
   "max": [
    15.94,
    15.6,
-   7.15
+   7.6429
   ]
  },
  "slots": [
   "wk_cinder",
   "wk_rock",
-  "sc_grass",
   "sc_rock",
   "tw_hedge",
+  "tw_flower_p",
   "tw_stone",
   "wk_dark",
   "tw_timber",

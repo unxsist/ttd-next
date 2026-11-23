@@ -74,7 +74,7 @@ const std::vector<NodeDef>& age_node_defs() {
        {Unlock::TenderEngine}, {{DeedKind::Made, C, kDeedEngineCoal}, {DeedKind::TownsLinked, T, kDeedEngineTowns}}},
       {kNodeBridgesTunnels, "node_bridges_tunnels", "Bridges and tunnels", false, 1, 0, {kNodeSignalling},
        {Unlock::LongBridges, Unlock::Tunnels},
-       {{DeedKind::Made, T, kDeedBridgesTimber}, {DeedKind::Stations, T, kDeedBridgesStations}}},
+       {{DeedKind::Made, T, kDeedBridgesTimberAge}, {DeedKind::Stations, T, kDeedBridgesStations}}},
       {kNodeBrickStone, "node_brick_stone", "Brick and stone", true, 5, 1, {kNodeNextAge}, {}, {}, 2},
       {kNodeNextAge, "node_next_age", "The next age", false, 4, 1,
        {kNodeGoodsEngine, kNodeGrand, kNodeTownSupplies}, {Unlock::NextAge},
@@ -269,8 +269,12 @@ int64_t trains_running(const State& s) {
 // Union-find over track pieces: the most towns joined by track in one piece of network (a town counts when a
 // station lies within kTownLinkReach of its centre). Cached by the network hash.
 int64_t towns_linked(const State& s) {
-  if (s.link_net == s.net_hash) return s.link_count;
+  // 2b: on an age map a station that serves the town counts too (the town with most houses in its reach), so the
+  // cache also follows the houses (State::revision)
+  const uint64_t stamp = s.opts.mines ? s.revision : 0;
+  if (s.link_net == s.net_hash && s.link_stations == stamp) return s.link_count;
   s.link_net = s.net_hash;
+  s.link_stations = stamp;
   std::vector<uint64_t> keys;  // ti * 8 + piece, sorted
   for (uint32_t i = 0; i < uint32_t(s.tiles.size()); ++i)
     for (int p = 0; p < kPieceCount; ++p)
@@ -319,8 +323,9 @@ int64_t towns_linked(const State& s) {
   std::map<uint32_t, std::vector<uint32_t>> comp_towns;
   for (const Town& tw : s.towns)
     for (const auto& [sid, tiles] : s.station_tiles) {
-      bool near = false;
+      bool near = s.opts.mines && station_town(s, sid).first == tw.id;
       for (uint32_t ti : tiles) {
+        if (near) break;
         const TileXY t = s.txy(ti);
         if (std::max(std::abs(t.x - tw.centre.x), std::abs(t.y - tw.centre.y)) <= kTownLinkReach) {
           near = true;
@@ -368,9 +373,30 @@ int64_t deed_now(const State& s, const DeedDef& d, const NodeData* nd, size_t i)
   return 0;
 }
 int64_t deed_target(const State& s, const DeedDef& d) {
-  // never asks for more towns than the map has
-  if (d.kind == DeedKind::TownsLinked || d.kind == DeedKind::TownsServed)
-    return std::min<int64_t>(d.target, int64_t(s.towns.size()));
+  // No dead ends (docs/rules/17-research.md): a deed never asks for more than the map can give.
+  // towns: no more than the map has; passengers need two towns (they only get off in another town)
+  if (d.kind == DeedKind::TownsLinked) return std::min<int64_t>(d.target, int64_t(s.towns.size()));
+  if (d.kind == DeedKind::TownsServed || d.kind == DeedKind::Carried || d.kind == DeedKind::TownHouses) {
+    if (s.towns.size() < 2) return 0;
+    if (d.kind == DeedKind::TownsServed) return std::min<int64_t>(d.target, int64_t(s.towns.size()));
+    return d.target;
+  }
+  // sources: no more than the map has of that kind; a good with no source on the map is not asked for
+  auto count = [&](WorksKind k) {
+    int64_t n = 0;
+    for (const WorksData& w : s.works) n += WorksKind(w.kind) == k ? 1 : 0;
+    return n;
+  };
+  if (d.kind == DeedKind::SourcesServed) {
+    const int64_t n = count(d.works);
+    return n ? std::min<int64_t>(d.target, n) : d.target;
+  }
+  // (only on a map with camps: a map the map maker made. Should its pass have found no place for a pit or a mine,
+  // the deeds that need coal or iron are not asked.)
+  if (d.kind == DeedKind::Made && s.opts.mines && count(WorksKind::Camp)) {
+    if (d.good == Good::Coal && !count(WorksKind::CoalPit)) return 0;
+    if (d.good == Good::Iron && (!count(WorksKind::CoalPit) || !count(WorksKind::OreMine))) return 0;
+  }
   if (d.kind == DeedKind::TownHouses && s.towns.empty()) return 0;  // a map without towns
   if (d.kind == DeedKind::NodesOpen) {  // all the age's other nodes
     int64_t n = 0;
@@ -859,7 +885,7 @@ std::vector<GoodAmount> vehicle_cost(const Sim& sim, VehicleKind k) {
   std::vector<GoodAmount> c;
   if (s.sandbox) return c;
   if (k == VehicleKind::TankEngine && company_has_engine(s)) c.push_back({Good::Timber, kCostTankEngine});
-  if (k == VehicleKind::TenderEngine) c.push_back({Good::Timber, kCostTenderEngine});
+  if (k == VehicleKind::TenderEngine) c.push_back({Good::Timber, s.opts.mines ? kCostTenderEngineAge : kCostTenderEngine});
   if (k == VehicleKind::GoodsEngine) c.push_back({Good::Iron, kCostGoodsEngine});
   return c;
 }
@@ -1081,7 +1107,7 @@ void vehicle_price(const State& s, VehicleKind k, bool has_engine, uint32_t& loc
       break;
     case VehicleKind::TenderEngine:
       l = unlock_node(s, Unlock::TenderEngine);
-      add_cost(cost, Good::Timber, kCostTenderEngine);
+      add_cost(cost, Good::Timber, s.opts.mines ? kCostTenderEngineAge : kCostTenderEngine);
       break;
     // 2b
     case VehicleKind::GoodsEngine:
@@ -1113,6 +1139,15 @@ void chain_price(const State& s, const Command& cmd, Outcome& o, UndoEntry* e) {
     for (const SignalAt& a : o.signals_added)
       if (!sig_on(s, a.tile, a.piece)) ++fresh;
     add_cost(cost, Good::Timber, fresh * kCostSignal);
+    // signals-2 (2b): a proposal's platform tiles (PlaceSuggested) are priced as a BuildStation's: free up to eight
+    if (!o.platforms_added.empty()) {
+      int64_t before = 0;
+      if (auto it = s.station_tiles.find(o.station); it != s.station_tiles.end()) before = int64_t(it->second.size());
+      const int64_t after = before + int64_t(o.platforms_added.size());
+      add_cost(cost, Good::Timber,
+               (std::max<int64_t>(0, after - kFreeStationTiles) - std::max<int64_t>(0, before - kFreeStationTiles)) *
+                   kCostStationTile);
+    }
   } else if (auto* bb = std::get_if<BuildBridge>(&cmd)) {
     (void)bb;
     for (const Bridge& b : o.bridges_added) {
@@ -1165,7 +1200,10 @@ void chain_price(const State& s, const Command& cmd, Outcome& o, UndoEntry* e) {
       if (s.opts.mines && wagons > kWagonsStart && !lock) lock = unlock_node(s, Unlock::LongTrains);
     }
   } else if (auto* bw = std::get_if<BuildWorks>(&cmd)) {
-    if (bw->kind == WorksKind::Ironworks) lock = unlock_node(s, Unlock::Ironworks);  // 2b
+    if (bw->kind == WorksKind::Ironworks) {  // 2b; round 2: it costs timber
+      lock = unlock_node(s, Unlock::Ironworks);
+      add_cost(cost, Good::Timber, kCostIronworks);
+    }
   }
   o.cost = cost;
   if (lock) {

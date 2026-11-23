@@ -1,5 +1,7 @@
 // Step 2a: the scripted player's commands and checks for the chain (WbChain.h, WbScript.h).
 #include "WbChain.h"
+#include "Misc/FileHelper.h"
+#include "WbWorld.h"
 #include "WbCamera.h"
 #include "WbChainDraw.h"
 #include "WbCommon.h"
@@ -66,6 +68,29 @@ bool FWbChain::ScriptTile(const FString& Tok, FVector2D& Out) const
 		const int32 N = FCString::Atoi(*Tok.Mid(5));
 		if (!TownsV.IsValidIndex(N)) { return false; }
 		Out = FVector2D(TownsV[N].Centre.X + 0.5, TownsV[N].Centre.Y + 0.5);
+		return true;
+	}
+	if (Tok.StartsWith(TEXT("townof:")))     // the town a station serves
+	{
+		const FWbSite* St = Site(EWbSiteKind::Station, uint32(FCString::Atoi(*Tok.Mid(7))));
+		const FWbTown* T = St ? Town(St->Town) : nullptr;
+		if (!T) { return false; }
+		Out = FVector2D(T->Centre.X + 0.5, T->Centre.Y + 0.5);
+		return true;
+	}
+	if (Tok.StartsWith(TEXT("bsite:")))     // the n-th building site standing now
+	{
+		const int32 N = FCString::Atoi(*Tok.Mid(6));
+		if (!BuildSitesV.IsValidIndex(N)) { return false; }
+		Out = FVector2D(BuildSitesV[N].Tile.X + 0.5, BuildSitesV[N].Tile.Y + 0.5);
+		return true;
+	}
+	if (Tok.StartsWith(TEXT("grew:")))     // where the town a station serves last finished a house
+	{
+		const FWbSite* St = Site(EWbSiteKind::Station, uint32(FCString::Atoi(*Tok.Mid(5))));
+		const FWbTown* T = St ? Town(St->Town) : nullptr;
+		if (!T || T->GrewTile.X < 0) { return false; }
+		Out = FVector2D(T->GrewTile.X + 0.5, T->GrewTile.Y + 0.5);
 		return true;
 	}
 	if (Tok.StartsWith(TEXT("site:")))
@@ -233,6 +258,24 @@ bool FWbChain::ScriptRun(const TArray<FString>& A, FString& OutError)
 		FString Why;
 		const FName Id = Arg == TEXT("latest") ? FName(TEXT("latest")) : FName(*(Arg + TEXT("_") + (A.Num() > 2 ? A[2] : FString(TEXT("0")))));
 		if (!LoadFrom(Id, &Why)) { OutError = Why; }
+		return true;
+	}
+	if (C == TEXT("loadhex") && A.Num() > 1)     // loadhex NAME: a save kept as hex text in Content/Data (an older build's)
+	{
+		FString Text;
+		if (!FFileHelper::LoadFileToString(Text, *(Wb::DataDir() / Arg))) { OutError = TEXT("no such file"); return true; }
+		TArray<uint8> Bytes;
+		TArray<FString> Lines;
+		Text.ParseIntoArrayLines(Lines);
+		auto Nib = [](TCHAR Ch) { return uint8(Ch <= TEXT('9') ? Ch - TEXT('0') : (Ch | 0x20) - TEXT('a') + 10); };
+		for (const FString& L : Lines)
+		{
+			if (L.StartsWith(TEXT("#"))) { continue; }
+			for (int32 i = 0; i + 1 < L.Len(); i += 2) { Bytes.Add(uint8(Nib(L[i]) << 4 | Nib(L[i + 1]))); }
+		}
+		const FString File = Wb::OutDir() / TEXT("saves") / TEXT("from_hex.wbsave");
+		if (!FFileHelper::SaveArrayToFile(Bytes, *File) || !Game->LoadGame(File)) { OutError = TEXT("the save was refused"); return true; }
+		Game->EnterGame();
 		return true;
 	}
 	if (C == TEXT("chain") && Arg == TEXT("plan"))
@@ -436,6 +479,9 @@ bool FWbChain::ScriptExpect(const TArray<FString>& A, bool& bOk, FString& Found)
 		else { bOk = Wt && Wt->bOpen == (S(4) == TEXT("open")); Found = !Wt ? TEXT("no such want") : Wt->bOpen ? TEXT("open") : TEXT("locked"); }
 		return true;
 	}
+	if (W == TEXT("gate_events_min")) { const int32 N = Game->GetChainDraw() ? Game->GetChainDraw()->GateEvents : 0; bOk = N >= I(2); Found = FString::FromInt(N); return true; }
+	if (W == TEXT("woke_events_min")) { const int32 N = Game->GetChainDraw() ? Game->GetChainDraw()->WokeEvents : 0; bOk = N >= I(2); Found = FString::FromInt(N); return true; }
+	if (W == TEXT("houses_settled_min")) { const int32 N = Game->GetScenery() ? Game->GetScenery()->HousesSettled : 0; bOk = N >= I(2); Found = FString::FromInt(N); return true; }
 	if (W == TEXT("houses_built")) { bOk = Compare(HousesBuilt, S(2), I(3)); Found = FString::FromInt(HousesBuilt); return true; }
 	if (W == TEXT("sites_begun")) { bOk = Compare(SitesBegun, S(2), I(3)); Found = FString::FromInt(SitesBegun); return true; }
 	if (W == TEXT("passengers")) { const FWbSite* St = Site(EWbSiteKind::Station, uint32(I(2))); bOk = St && Compare(St->Passengers, S(3), I(4)); Found = St ? FString::Printf(TEXT("%d of %d, town %u"), St->Passengers, St->PassengerCap, St->Town) : TEXT("no such station"); return true; }
@@ -460,10 +506,12 @@ bool FWbChain::ScriptExpect(const TArray<FString>& A, bool& bOk, FString& Found)
 	if (W == TEXT("goods_event"))     // expect goods_event made|loaded|unloaded|spent|refund|burned|delivered|boarded|alighted [GOOD]: one in the list
 	{
 		static const TCHAR* Names[] = { TEXT("made"), TEXT("loaded"), TEXT("unloaded"), TEXT("spent"), TEXT("refund"), TEXT("burned"), TEXT("delivered"), TEXT("boarded"), TEXT("alighted") };
-		bOk = false;
+		// since the map began (each with a tile on the map), not only the last 96 in the list
+		int32 Count = 0;
 		const int32 G = S(3).IsEmpty() ? -1 : ScriptGood(*this, S(3));
-		for (const FWbGoodsEvent& E : GoodsEventsV) { if (S(2) == Names[FMath::Clamp(int32(E.Kind), 0, 8)] && (G < 0 || E.Good == G) && E.Tile.X >= 0) { bOk = true; } }
-		Found = FString::Printf(TEXT("%d events in the list"), GoodsEventsV.Num());
+		for (const auto& KV : GoodsEventCounts) { if (S(2) == Names[FMath::Clamp(KV.Key / 256, 0, 8)] && (G < 0 || KV.Key % 256 == G)) { Count += KV.Value; } }
+		bOk = Count > 0;
+		Found = FString::Printf(TEXT("%d such events"), Count);
 		return true;
 	}
 	if (W == TEXT("world_event"))     // expect world_event node|gate|works|woke|site|house|tier|crawl|fed|saved|started|stopped
@@ -531,6 +579,13 @@ bool FWbChain::ScriptUntil(const FString& What, uint32 A, int32 N, bool& bMet) c
 	if (What == TEXT("carried")) { int64 V = 0; for (const FWbTown& T : TownsV) { V += T.Arrived; } bMet = V >= N; return true; }     // until carried 0 N SEC
 	if (What == TEXT("people")) { const FWbSite* S = Site(EWbSiteKind::Station, A); bMet = S && S->Passengers >= N; return true; }     // until people STATION N SEC
 	if (What == TEXT("age")) { bMet = bAgeDone; return true; }
+	if (What == TEXT("lacks") || What == TEXT("working"))     // until lacks WORKS_N COUNT SEC: it lacks that many inputs; until working WORKS_N 0|1 SEC
+	{
+		int32 n = 0;
+		bMet = false;
+		for (const FWbSite& S : SitesV) { if (S.Kind == EWbSiteKind::Works && n++ == int32(A)) { bMet = What == TEXT("lacks") ? S.Lacks.Num() == N && !S.bWorking : S.bWorking == (N != 0); } }
+		return true;
+	}
 	if (What == TEXT("pictures")) { bMet = PicturesWritten >= N; return true; }     // until pictures 0 N SEC
 	if (What == TEXT("camplogs"))     // until camplogs N_TH COUNT SEC: the n-th camp's pile
 	{

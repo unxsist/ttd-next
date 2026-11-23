@@ -60,10 +60,19 @@ private:
 		float Yaw = 0.0f;        // map degrees (counter-clockwise from east)
 		bool bYawSet = false;
 		bool bBoarder = false;   // a platform person who comes or goes with a standing train
+		int32 Slot = 0;          // life-works: his number among those who wait on the lane (there while Slot < the lane's Want)
 		uint32 Rng = 1;
 	};
 	struct FDoor { FVector2D Pos, Out; };
-	struct FLane { FVector2D A, B; float Z = 0.0f; uint32 Station = 0; int32 Row = 0; FVector2D Side; bool bTrain = false; };
+	struct FLane
+	{
+		FVector2D A, B; float Z = 0.0f; uint32 Station = 0; int32 Row = 0; FVector2D Side; bool bTrain = false;
+		// life-works: the real passenger counts behind the people (FWbChain::PlatformPeople). Base wait there when the
+		// game has no counts (as before); with counts Want of the lane's Pool wait: none at a station nobody uses, all of
+		// them at a full one; they get on only while a train takes passengers on, and off while one sets them down
+		int32 Base = 0, Pool = 0, Want = 0;
+		bool bCounts = false, bBoard = false, bAlight = false;
+	};
 	struct FPasture { TArray<FIntPoint> Tiles; bool bCrop = false; };
 
 	void Scan();
@@ -74,6 +83,7 @@ private:
 	void StepPlatform(FMover& M, float Dt);
 	void StepWander(FMover& M, float Dt);
 	void Trains();
+	void LaneCounts(FLane& L) const;
 	bool RoadAt(int32 X, int32 Y) const;
 	uint8 LinksAt(int32 X, int32 Y) const;
 	FVector2D RoadPoint(const FMover& M, float S, FVector2D& Dir, float& Len) const;
@@ -95,6 +105,7 @@ private:
 	uint64 Revision = 0;
 	int32 MapW = -1, MapH = -1;
 	bool bScanned = false, bMeshes = false;
+	bool bPassengerGame = false;      // life-works: this game counts passengers (a station with a passenger cap was seen)
 	FString Settings;
 	float TrainClock = 0.0f;
 	double Clock = 0.0;

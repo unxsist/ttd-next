@@ -1,0 +1,115 @@
+# Step 2b: the soak (docs/rules/20-the-first-age.md, "Saving"): a railway of twenty trains on the age map, ten game
+# hours, the game saved and loaded back every five game minutes beside a copy that is never saved:
+#   wb_headless --seed 1 --towns 1 --rivers 1 --fields 1 --camps 1 --mines 1 --script core/tests/scripts/age-soak.txt
+# Everything is built at tick 0 in a sandbox (open and free), so the lines depend on the map alone and not on the
+# pace's numbers; then the sandbox goes off and the age plays itself: the nodes open as their deeds hold, the pits and
+# mines wake, the strong engines crawl until the first coal comes, towns grow, the ironworks work.
+sandbox on
+# ---- camp 1 and the sawmill: two trains sharing the line, signalled by Suggest ----
+station 61 88 64 88 WE
+track 65 88 WE 82 88
+station 83 88 86 88 WE
+works 82 89 sawmill
+depot 67 89 S
+station 61 87 64 87 WE
+track 65 87 WE 65 87
+track 66 87 NW 66 87
+track 66 88 SE 66 88
+station 83 87 86 87 WE
+track 82 87 NE 82 87
+track 82 88 SW 82 88
+placesuggested 64 88
+expect ok
+placesuggested 83 88
+expect ok
+buy 1 tank
+buy 1 log
+buy 1 log
+buy 1 log
+order 1 add station 1
+order 1 fullload 0 1
+order 1 add station 2
+start 1
+buy 1 tank
+buy 1 log
+buy 1 log
+buy 1 log
+order 2 add station 1
+order 2 fullload 0 1
+order 2 add station 2
+start 2
+# ---- camp 3 to the same sawmill ----
+station 82 76 85 76 WE
+track 81 76 WE 80 76
+track 79 76 NE 79 76
+track 79 77 SN 79 82
+station 79 83 79 86 SN
+depot 80 77 S
+buy 2 tank
+buy 2 log
+buy 2 log
+buy 2 log
+order 3 add station 3
+order 3 fullload 0 1
+order 3 add station 4
+start 3
+# ---- passengers and timber between Barrek and Kellholm ----
+routebuild t2:8 t3:10
+linetrain tender coach 4 open 2
+# ---- coal pit 8 to a station with the first ironworks; ore mine 14 to it ----
+routebuild w8 p122,99 fit ironworks
+lineworks ironworks
+linetrain goods coal 5 full
+routebuild w14 w17
+linetrain tender ore 5 full
+# ---- ore mines 15 and 12 to a second ironworks (works 18: it gets no coal and says so); coal pit 9 to a plain station ----
+routebuild w15 p104,44 fit ironworks
+lineworks ironworks
+linetrain tank ore 3 full
+routebuild w12 w18
+linetrain tank ore 3 full
+routebuild w9 p76,44
+linetrain tender coal 5 full
+# ---- ore mine 13 to a third ironworks (works 19) ----
+routebuild w13 p50,98 fit ironworks
+lineworks ironworks
+linetrain tank ore 3 full
+# ---- the other camps, each with a sawmill of its own ----
+routebuild w2 p90,22 fit sawmill
+lineworks sawmill
+linetrain tank log 3 full
+routebuild w4 p46,112 fit sawmill
+lineworks sawmill
+linetrain tank log 3 full
+routebuild w5 p16,104 fit sawmill
+lineworks sawmill
+linetrain tank log 3 full
+routebuild w6 p125,56 fit sawmill
+lineworks sawmill
+linetrain tank log 3 full
+# ---- the other pits: coal to towns ----
+routebuild w10 t5:2
+linetrain tank coal 3 full
+routebuild w7 t1:6
+linetrain tender coal 4 full
+routebuild w11 t4:2
+linetrain tank coal 3 full
+# ---- more passengers ----
+routebuild t5:2 t1:8
+linetrain tank coach 3
+routebuild t4:3 t2:4
+linetrain tender coach 5
+routebuild t1:6 t5:2
+linetrain tank coach 3
+expect trains 20
+expect stations 38
+# ---- the sandbox goes off: research counts, pits and mines sleep until their nodes open, the strong engines burn ----
+sandbox off
+expect sandbox 0
+expect asleep 8 1
+soak 10 9000
+research
+fuel
+towns
+works
+stock

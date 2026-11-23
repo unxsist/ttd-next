@@ -224,7 +224,7 @@ def site_l():
     # scaffolding along the whole front: two lifts on the high half, one on the low half; a ladder; the hoist
     spots = scaffold(g, (x1 + 0.2, y0 + 0.5), (x1 + 0.2, -0.3), (1, 0), [3.0, 5.0], 7.0, rng)
     spots += scaffold(g, (x1 + 0.2, 0.3), (x1 + 0.2, y1 - 0.5), (1, 0), [3.0], 4.8, rng)
-    ladder(g, (x1 + 2.5, 4.4, 0.0), (x1 + 1.45, 4.4, 3.6))
+    ladder(g, (x1 + 2.3, 4.4, 0.0), (x1 + 1.45, 4.4, 3.6))
     ladder(g, (x1 + 0.9, -1.8, 3.1), (x1 + 0.9, -3.4, 5.6), w=0.4)
     hx, hy = x1 + 1.2, -4.1
     g.cylinder((hx - 0.2, hy, 7.2), (hx + 1.0, hy, 7.5), 0.06, "tw_pole", n=6)                            # the hoist's arm

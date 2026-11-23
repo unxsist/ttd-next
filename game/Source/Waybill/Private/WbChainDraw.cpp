@@ -422,6 +422,26 @@ void AWbChainDraw::TickDraw(float Dt)
 		else if (S.KindId == TEXT("ironworks")) { Chimneys.Add(SiteXf(S.Tiles, S.Turn).TransformPosition(FVector(900.0, -1600.0, 3000.0))); }
 	}
 	Smoke(Chimneys);
+	// 2b: the ironworks' casting floor glows while one works and dims to nothing when all stand (the art's emissive
+	// slot wk_glow, its parameter Glow; one material for all of them)
+	{
+		bool bIron = false;
+		for (const FWbSite& S : Ch.Sites()) { bIron |= S.KindId == TEXT("ironworks") && S.bWorking; }
+		GlowNow = FMath::FInterpTo(GlowNow, bIron ? 1.0f : 0.0f, Dt, 1.2f);
+		if (!GlowMid)
+		{
+			if (const TObjectPtr<UInstancedStaticMeshComponent>* Iw = Sites.Find(TEXT("wk_ironworks")))
+			{
+				const int32 Slot = *Iw ? (*Iw)->GetMaterialIndex(TEXT("wk_glow")) : INDEX_NONE;
+				if (Slot != INDEX_NONE) { GlowMid = (*Iw)->CreateDynamicMaterialInstance(Slot); }
+			}
+		}
+		// life-works (one line in game-age's file, 2b-status.md): the glow breathes as iron runs, a slow swell with a
+		// quicker flicker on it (life.works_glow_pulse: how deep, 0 steady)
+		const double GlowT = FPlatformTime::Seconds();
+		const float GlowPulse = 1.0f - FWbTune::Get().F(TEXT("life.works_glow_pulse"), 0.3f) * (0.5f + 0.33f * float(FMath::Sin(GlowT * 1.7)) + 0.17f * float(FMath::Sin(GlowT * 7.3)));
+		if (GlowMid) { GlowMid->SetScalarParameterValue(TEXT("Glow"), GlowNow * GlowPulse); }
+	}
 	NodeEvent(Dt);
 	if (Key == LastKey && !bSettling) { return; }
 	LastKey = Key;
@@ -745,12 +765,16 @@ void AWbChainDraw::ShowGhost(bool bShow, int32 Kind, FIntRect Tiles, int32 Turn,
 
 void AWbChainDraw::BuildSurround()
 {
-	// The world beyond the map's last tiles (playtest finding 8: a black void at the edge): every edge point's land
-	// carried straight out for a long way, its height easing to the edge's mean and its ground colour kept (the land
-	// material's own codes: meadow, the woods' floor), sinking under a sea plane where the edge is water. Drawn once a
-	// map, no collision: nothing can be built there.
+	// The world beyond the map's last tiles (playtest finding 8: a black void at the edge; the frames of
+	// 2026-11-23: a slab, a wall, a second sea). The land beyond an edge is the map's own land mirrored in that edge
+	// for a stretch (its heights, its ground colours, its woods as trees, its water as water), then easing to the
+	// edge's mean and running on into the haze. So the land meets itself at the edge at the same height and colour (the
+	// land's edge wall is covered), a shore that reaches the edge runs on, and the sea beyond is the map's own water:
+	// the same material, the same depth codes, over the same sand at the same level. Drawn once a map, no collision:
+	// nothing can be built there.
 	if (!Game || !Game->GetLand()) { return; }
 	const wbg::Core& C = Game->Core();
+	const AWbLand* Land = Game->GetLand();
 	const int32 W = C.width(), H = C.height();
 	if (W <= 1 || H <= 1) { return; }
 	if (!SurroundComp)
@@ -762,94 +786,183 @@ void AWbChainDraw::BuildSurround()
 		SurroundComp->RegisterComponent();
 	}
 	SurroundComp->ClearAllMeshSections();
+	for (auto& KV : SurroundSet) { if (KV.Value) { KV.Value->ClearInstances(); } }
 	if (FWbTune::Get().F(TEXT("world.surround"), 1.0f) < 0.5f) { return; }
-	struct FEdgePt { FVector2D P; FVector2D Dir; double Z = 0; bool bWater = false; FColor Code; };
+	const double T0 = FPlatformTime::Seconds();
+	struct FEdgePt { FVector2D P; FVector2D Dir; bool bStraight = false; };
 	TArray<FEdgePt> Pts;
-	auto Add = [&](int32 X, int32 Y, FVector2D Dir)
+	auto Add = [&](int32 X, int32 Y, FVector2D Dir, bool bStraight)
 	{
 		FEdgePt E;
-		E.P = FVector2D(X, Y); E.Dir = Dir.GetSafeNormal();
-		E.Z = C.point(X, Y);
-		const wbg::Tile T = C.tile(FMath::Clamp(X, 0, W - 1), FMath::Clamp(Y, 0, H - 1));
-		E.bWater = T.water || (E.Z <= 0 && T.shore);
-		E.Code = AWbCover::GroundCode(Game, X, Y, false);
+		E.P = FVector2D(X, Y); E.Dir = Dir.GetSafeNormal(); E.bStraight = bStraight;
 		Pts.Add(E);
 	};
 	// round the map counter-clockwise from the south-west corner, a fan of directions at each corner
-	auto Fan = [&](int32 X, int32 Y, FVector2D A, FVector2D B) { for (int32 k = 0; k <= 4; ++k) { Add(X, Y, FMath::Lerp(A, B, k / 4.0)); } };
+	auto Fan = [&](int32 X, int32 Y, FVector2D A, FVector2D B) { for (int32 k = 0; k <= 4; ++k) { Add(X, Y, FMath::Lerp(A, B, k / 4.0), false); } };
 	Fan(0, 0, FVector2D(-1, 0), FVector2D(0, -1));
-	for (int32 X = 1; X < W; ++X) { Add(X, 0, FVector2D(0, -1)); }
+	for (int32 X = 1; X < W; ++X) { Add(X, 0, FVector2D(0, -1), true); }
 	Fan(W, 0, FVector2D(0, -1), FVector2D(1, 0));
-	for (int32 Y = 1; Y < H; ++Y) { Add(W, Y, FVector2D(1, 0)); }
+	for (int32 Y = 1; Y < H; ++Y) { Add(W, Y, FVector2D(1, 0), true); }
 	Fan(W, H, FVector2D(1, 0), FVector2D(0, 1));
-	for (int32 X = W - 1; X > 0; --X) { Add(X, H, FVector2D(0, 1)); }
+	for (int32 X = W - 1; X > 0; --X) { Add(X, H, FVector2D(0, 1), true); }
 	Fan(0, H, FVector2D(0, 1), FVector2D(-1, 0));
-	for (int32 Y = H - 1; Y > 0; --Y) { Add(0, Y, FVector2D(-1, 0)); }
-	{ const FEdgePt First = Pts[0]; Pts.Add(First); }     // closed (a copy: TArray::Add asserts on an element of itself; the package's first smoke crashed here)
+	for (int32 Y = H - 1; Y > 0; --Y) { Add(0, Y, FVector2D(-1, 0), true); }
+	{ const FEdgePt First = Pts[0]; Pts.Add(First); }     // closed (a copy: TArray::Add asserts on an element of itself)
 	const int32 N = Pts.Num();
-	// the height a little way out: the edge's mean over a stretch, so the surround has no ridges
-	TArray<double> Mean; Mean.SetNum(N);
-	for (int32 i = 0; i < N; ++i)
+	// the rings: every tile for a long stretch, then wider and wider to the horizon
+	const int32 Mirror = FMath::Clamp(int32(FWbTune::Get().F(TEXT("world.surround_mirror"), 72.0f)), 8, 160);
+	TArray<double> Ring;
+	for (int32 D = 0; D <= Mirror; ++D) { Ring.Add(D); }
+	for (double D : { 4.0, 8.0, 16.0, 24.0, 40.0, 56.0, 88.0, 128.0, 190.0, 700.0 }) { Ring.Add(Mirror + D); }
+	const int32 Nr = Ring.Num();
+	// The world beyond is the map mirrored in its edges, again and again (as in a hall of mirrors): a point outside has
+	// the height, the ground and the water of its reflection inside. So nothing is stretched: hills, shores and lakes
+	// beyond the edge are whole.
+	auto Reflect = [](double Vv, int32 Len) { const double P2 = 2.0 * Len; double M = FMath::Fmod(Vv, P2); if (M < 0.0) { M += P2; } return M > Len ? P2 - M : M; };
+	auto Inside = [&](const FVector2D& P) { return FIntPoint(FMath::Clamp(FMath::RoundToInt32(Reflect(P.X, W)), 0, W), FMath::Clamp(FMath::RoundToInt32(Reflect(P.Y, H)), 0, H)); };
+	auto IsWaterAt = [&](const FIntPoint& Q)
 	{
-		double S = 0; int32 Cn = 0;
-		for (int32 k = -8; k <= 8; ++k) { const FEdgePt& E = Pts[(i + k + N) % N]; S += E.bWater ? -1.0 : E.Z; ++Cn; }
-		Mean[i] = S / Cn;
-	}
-	static const double Ring[] = { 0.0, 1.0, 3.0, 7.0, 15.0, 30.0, 60.0, 110.0, 180.0 };
-	const int32 Nr = UE_ARRAY_COUNT(Ring);
-	const double Lv = Wb::LevelUU;
-	TArray<FVector> V; TArray<int32> I; TArray<FVector> Nm; TArray<FVector2D> Uv; TArray<FColor> Col; TArray<FProcMeshTangent> Tan;
+		// a grid point is in the water when its height is 0 and a tile round it is water or shore
+		if (C.point(Q.X, Q.Y) > 0) { return false; }
+		for (int32 Dy = -1; Dy <= 0; ++Dy) { for (int32 Dx = -1; Dx <= 0; ++Dx) { const wbg::Tile T = C.tile(FMath::Clamp(Q.X + Dx, 0, W - 1), FMath::Clamp(Q.Y + Dy, 0, H - 1)); if (T.water || T.shore) { return true; } } }
+		return false;
+	};
+	const double Lv = Wb::LevelUU, WaterZ = AWbLand::WaterLevel() * Lv;
+	// the grid of the surround: its height (levels), its ground code, whether water lies there, the water's openness
+	TArray<double> Hh; Hh.SetNum(N * Nr);
+	TArray<FVector> V; V.SetNum(N * Nr);
+	TArray<FColor> Col; Col.SetNum(N * Nr);
+	TArray<uint8> Wet; Wet.SetNum(N * Nr);
+	TArray<FColor> WCol; WCol.SetNum(N * Nr);
+	TArray<FVector2D> Uv; Uv.SetNum(N * Nr);
+	TArray<FVector2D> WUv; WUv.SetNum(N * Nr);
+	auto Open = [&](const FIntPoint& Q)
+	{
+		// as the land's water: how far the nearest land is (0 at the shore, 1 offshore)
+		double Best = 4.0;
+		for (int32 dy = -4; dy < 4; ++dy)
+		{
+			for (int32 dx = -4; dx < 4; ++dx)
+			{
+				const int32 Tx = Q.X + dx, Ty = Q.Y + dy;
+				if (Tx < 0 || Ty < 0 || Tx >= W || Ty >= H || C.tile(Tx, Ty).water) { continue; }
+				Best = FMath::Min(Best, FVector2D(Tx + 0.5 - Q.X, Ty + 0.5 - Q.Y).Size() - 0.5);
+			}
+		}
+		return FMath::Clamp((Best - 0.3) / 3.0, 0.0, 1.0);
+	};
 	for (int32 i = 0; i < N; ++i)
 	{
 		const FEdgePt& E = Pts[i];
 		for (int32 r = 0; r < Nr; ++r)
 		{
 			const double D = Ring[r];
-			const double Ease = FMath::Clamp(D / 10.0, 0.0, 1.0);
-			double Z = r == 0 ? (E.bWater ? -1.0 : E.Z) : FMath::Lerp(E.bWater ? -1.0 : E.Z, Mean[i], Ease);
-			if (E.bWater && r > 0) { Z = FMath::Min(Z, -1.0); }
+			const FIntPoint Q = Inside(E.P + E.Dir * D);
+			double Z = C.point(Q.X, Q.Y);
+			const bool bWet = IsWaterAt(Q);
+			double Op = bWet ? Open(Q) : 0.0;
+			FColor Code = AWbCover::GroundCode(Game, Q.X, Q.Y, bWet || Z <= 0);
+			if (D > Mirror + 60.0)
+			{
+				// far out, where the rings are wide: the flowers' and the woods' colours fade to plain ground
+				const double Ease = FMath::Clamp((D - Mirror - 60.0) / 60.0, 0.0, 1.0);
+				Code.R = uint8(FMath::Lerp(float(Code.R), 0.0f, float(Ease)));
+				Code.B = uint8(FMath::Lerp(float(Code.B), 26.0f /* 0.1: no wood */, float(Ease)));
+				Op = FMath::Lerp(Op, 1.0, Ease);
+			}
 			const FVector2D P = E.P + E.Dir * D;
-			const FVector Pu = Wb::ToUE(P.X, P.Y, Z) - FVector(0, 0, r == 0 ? 2.0 : 0.0);
-			V.Add(Pu);
-			Nm.Add(FVector::UpVector);
-			Uv.Add(FVector2D(Pu.X / Wb::TileUU, Pu.Y / Wb::TileUU));
-			// the woods' colour carried only a little way: further out the ground code loses its wood part
-			FColor Cc = E.Code;
-			if (D > 6.0) { Cc.B = uint8(FMath::Lerp(float(Cc.B), 26.0f /* 0.1: no wood */, FMath::Clamp(float((D - 6.0) / 20.0), 0.0f, 1.0f))); }
-			Col.Add(Cc);
+			const int32 K = i * Nr + r;
+			Hh[K] = Z;
+			V[K] = Wb::ToUE(P.X, P.Y, Z);
+			Col[K] = Code;
+			Wet[K] = bWet ? 1 : 0;
+			WCol[K] = FColor(uint8(Op * 255.0), uint8(FMath::Clamp(int32(Z), 0, 2) * 127), 255, 255);
+			Uv[K] = FVector2D(V[K].X / Wb::TileUU, V[K].Y / Wb::TileUU);
+			WUv[K] = FVector2D(P.X, P.Y);
 		}
 	}
+	// shading normals from the surround's own shape (as the land's: the slopes read, nothing is a slab)
+	TArray<FVector> Nm; Nm.SetNum(N * Nr);
+	for (int32 i = 0; i < N; ++i)
+	{
+		for (int32 r = 0; r < Nr; ++r)
+		{
+			const FVector A = V[FMath::Min(i + 1, N - 1) * Nr + r] - V[FMath::Max(i - 1, 0) * Nr + r];
+			const FVector B = V[i * Nr + FMath::Min(r + 1, Nr - 1)] - V[i * Nr + FMath::Max(r - 1, 0)];
+			FVector Nn = FVector::CrossProduct(A, B).GetSafeNormal();
+			if (Nn.Z < 0.0) { Nn = -Nn; }
+			Nm[i * Nr + r] = Nn.IsNearlyZero() ? FVector::UpVector : Nn;
+		}
+	}
+	TArray<int32> I, WI;
+	TArray<FProcMeshTangent> Tan;
 	for (int32 i = 0; i + 1 < N; ++i)
 	{
 		for (int32 r = 0; r + 1 < Nr; ++r)
 		{
 			const int32 A = i * Nr + r, B = (i + 1) * Nr + r, Cq = (i + 1) * Nr + r + 1, Dq = i * Nr + r + 1;
-			// both windings: the strip faces up whichever way round the map it runs
-			I.Append({ A, B, Cq, A, Cq, Dq, A, Cq, B, A, Dq, Cq });
+			// split along the diagonal whose ends lie nearer in height (a shore runs smooth, not in saw teeth); both
+			// windings: the strip faces up whichever way round the map it runs
+			if (FMath::Abs(Hh[A] - Hh[Cq]) <= FMath::Abs(Hh[B] - Hh[Dq])) { I.Append({ A, B, Cq, A, Cq, Dq, A, Cq, B, A, Dq, Cq }); }
+			else { I.Append({ A, B, Dq, B, Cq, Dq, A, Dq, B, B, Dq, Cq }); }
+			// water over the cells that reach down to it
+			if (Wet[A] || Wet[B] || Wet[Cq] || Wet[Dq]) { WI.Append({ A, B, Cq, A, Cq, Dq, A, Cq, B, A, Dq, Cq }); }
 		}
 	}
 	SurroundComp->CreateMeshSection(0, V, I, Nm, Uv, Col, Tan, false);
-	SurroundComp->SetMaterial(0, Game->GetLand()->GroundMaterial());
-	// the sea beyond: one plane at the water's level round the map (under the land where the land stands higher)
+	SurroundComp->SetMaterial(0, Land->GroundMaterial());
+	// the water: the map's own (its material, its codes), on the same grid at the water's level
 	{
-		TArray<FVector> Wv; TArray<int32> Wi; TArray<FVector> Wn; TArray<FVector2D> Wu; TArray<FColor> Wc;
-		const double Z = AWbLand::WaterLevel() * Lv;
-		const double Far = 200.0;
-		const FVector2D Cn[8] = { FVector2D(-Far, -Far), FVector2D(W + Far, -Far), FVector2D(W + Far, H + Far), FVector2D(-Far, H + Far),
-			FVector2D(0, 0), FVector2D(W, 0), FVector2D(W, H), FVector2D(0, H) };
-		for (const FVector2D& P : Cn) { const FVector Pu = Wb::ToUE(P.X, P.Y, 0.0) + FVector(0, 0, Z); Wv.Add(Pu); Wn.Add(FVector::UpVector); Wu.Add(FVector2D(Pu.X / Wb::TileUU, Pu.Y / Wb::TileUU)); Wc.Add(FColor(255, 0, 255, 255)); }
-		for (int32 s = 0; s < 4; ++s)
+		TArray<FVector> Wv; Wv.Reserve(N * Nr);
+		TArray<FVector> Wn; Wn.Init(FVector::UpVector, N * Nr);
+		for (const FVector& P : V) { Wv.Add(FVector(P.X, P.Y, WaterZ)); }
+		UMaterialInterface* Wm = Land->WaterMaterialUsed();
+		if (Wm && WI.Num())
 		{
-			const int32 O0 = s, O1 = (s + 1) % 4, I0 = 4 + s, I1 = 4 + (s + 1) % 4;
-			Wi.Append({ O0, O1, I1, O0, I1, I0, O0, I1, O1, O0, I0, I1 });
-		}
-		UMaterialInterface* Wm = Game->Assets().ArtMaterial(TEXT("Water"));
-		if (!Wm) { Wm = Game->Assets().WaterMaterial(); }
-		if (Wm)
-		{
-			SurroundComp->CreateMeshSection(1, Wv, Wi, Wn, Wu, Wc, Tan, false);
+			SurroundComp->CreateMeshSection(1, Wv, WI, Wn, WUv, WCol, Tan, false);
 			SurroundComp->SetMaterial(1, Wm);
 		}
 	}
-	UE_LOG(LogWb, Display, TEXT("LogWb: surround: %d edge points carried out %.0f tiles"), N, Ring[Nr - 1]);
+	// the woods carried on: the map's trees mirrored over the first tiles beyond a straight edge, thinning outward
+	int32 Trees = 0;
+	{
+		const int32 Deep = FMath::Min(Mirror, int32(FWbTune::Get().F(TEXT("world.surround_trees"), 44.0f)));
+		static const TCHAR* const Broad[4] = { TEXT("tree2_oak_a"), TEXT("tree2_lime_a"), TEXT("tree2_birch_a"), TEXT("tree2_oak_b") };
+		static const TCHAR* const Conifer[2] = { TEXT("tree2_spruce_a"), TEXT("tree2_pine_a") };
+		TMap<FName, TArray<FTransform>> B;
+		auto Hash = [](uint32 A, uint32 Bb) { uint32 Hx = A * 0x9E3779B1u ^ (Bb + 0x7F4A7C15u) * 0x85EBCA77u; Hx ^= Hx >> 16; Hx *= 0x7FEB352Du; Hx ^= Hx >> 15; return Hx; };
+		for (int32 i = 0; i + 1 < N; ++i)
+		{
+			const FEdgePt& E = Pts[i];
+			const FEdgePt& E1 = Pts[i + 1];
+			if (!E.bStraight || !E1.bStraight || E.Dir != E1.Dir) { continue; }
+			const FVector2D Along = E1.P - E.P;
+			for (int32 D = 1; D <= Deep; ++D)
+			{
+				// the cell between the rings D - 1 and D mirrors the tile D - 1 tiles inside
+				const FVector2D In = FVector2D(FMath::Min(E.P.X, E1.P.X), FMath::Min(E.P.Y, E1.P.Y)) - E.Dir * (D - 0.5) - FVector2D(FMath::Abs(E.Dir.X), FMath::Abs(E.Dir.Y)) * 0.5;
+				const int32 Tx = FMath::Clamp(FMath::RoundToInt32(In.X), 0, W - 1), Ty = FMath::Clamp(FMath::RoundToInt32(In.Y), 0, H - 1);
+				const wbg::Tile T = C.tile(Tx, Ty);
+				if (T.trees == 0 || T.water || T.shore || T.taken() || T.pieces || T.station || T.depot || T.works) { continue; }
+				const uint32 Seed = Hash(uint32(Tx) * 4099u + uint32(Ty), 77u);
+				for (int32 k = 0; k < FMath::Min<int32>(T.trees, 4); ++k)
+				{
+					const uint32 R = Hash(Seed, uint32(k) * 977u + 5u);
+					if (((R >> 8) & 255) / 255.0 < double(D - 20) / FMath::Max(1, Deep - 19)) { continue; }     // thinning outward past 20 tiles
+					const double U = 0.12 + 0.76 * ((R & 1023) / 1023.0), Vv = 0.12 + 0.76 * (((R >> 10) & 1023) / 1023.0);
+					// in the cell: along the edge by U, outward from ring D - 1 by Vv
+					const FVector2D P = E.P + Along * U + E.Dir * (D - 1 + Vv);
+					const double Z = FMath::Lerp(FMath::Lerp(Hh[i * Nr + D - 1], Hh[(i + 1) * Nr + D - 1], U), FMath::Lerp(Hh[i * Nr + D], Hh[(i + 1) * Nr + D], U), Vv);
+					if (Z < 0.5) { continue; }
+					const FName Mesh = T.tree_kind >= 3 ? FName(Conifer[(R >> 20) & 1]) : FName(Broad[(R >> 20) & 3]);
+					if (!Game->Assets().HasArt(Mesh)) { continue; }
+					const double Sc = (T.trees >= 3 ? 0.95 : 0.7) + 0.3 * (((R >> 22) & 255) / 255.0);
+					B.FindOrAdd(Mesh).Add(FTransform(FRotator(0, ((R >> 4) & 1023) * (360.0 / 1024.0), 0), Wb::ToUE(P.X, P.Y, Z), FVector(Sc)));
+					++Trees;
+				}
+			}
+		}
+		Fill(SurroundSet, B, false);
+	}
+	UE_LOG(LogWb, Display, TEXT("LogWb: surround: %d edge points, the map mirrored %d tiles and carried out %.0f, %d trees, in %.1f ms"), N, Mirror, Ring[Nr - 1], Trees, (FPlatformTime::Seconds() - T0) * 1000.0);
 }

@@ -34,7 +34,7 @@ C.PALETTE.update({
     "wk_red": ((0.50, 0.17, 0.13), 0.6, 0.0),            # red oxide paint: the winding wheel, the skip, the crane's gear
     "wk_glow": ((1.0, 0.42, 0.10), 0.5, 0.0),            # molten iron: emissive in the game (GLOW_SLOTS)
     "wk_dark": ((0.035, 0.035, 0.04), 1.0, 0.0),         # the inside of an adit, a shaft, a furnace arch
-    "wk_stove": ((0.43, 0.48, 0.55), 0.6, 0.0),          # riveted plate, blue-grey: the hot-blast stoves, the gas main
+    "wk_stove": ((0.37, 0.41, 0.47), 0.6, 0.0),          # riveted plate, blue-grey: the hot-blast stoves, the gas main
     "wk_firebrick": ((0.72, 0.62, 0.48), 0.9, 0.0),      # pale furnace brick
 })
 C.REVIEW_TEX.update({"wk_cinder": ("tex_road_gravel", 3.0, 0.6), "wk_rock": ("tex_stone", 3.0, 0.6)})
@@ -539,7 +539,7 @@ def crag_height(x, y):
     fx = min((xf0 - x) / 1.3, (x - xb0) / 3.4, 1.0)
     h = hy * fx ** 0.7
     led = math.floor(h / 1.5 + 0.4) * 1.5
-    return max(0.0, 0.3 * h + 0.7 * min(led, hy))
+    return max(0.0, 0.16 * h + 0.84 * min(led, hy))
 
 
 def crag(g, seed):
@@ -575,7 +575,7 @@ def crag(g, seed):
                     w2 = float(rng.uniform(0.97, 1.03))
                     g.face([ids[k] for k in tri], "wk_rock", col=(1.12 * t * w2, 1.1 * t, 1.02 * t / w2))
                     continue
-                band = 0.9 if int(zmean / 1.5) % 2 else 1.06          # strata: a tone per bed
+                band = 0.82 if int((zmean + 0.4) / 1.5) % 2 else 1.07  # strata: a tone per bed
                 lit = 0.86 + 0.2 * max(n[2], 0.0)                     # ledges lighter than faces
                 w = float(rng.uniform(0.97, 1.03))
                 g.face([ids[k] for k in tri], "wk_rock", col=(t * band * lit * w, t * band * lit, t * band * lit / w))
@@ -585,6 +585,19 @@ def crag(g, seed):
         if abs(y - MINE_ADIT_Y) < 2.4:
             continue
         TW.boulder(g, (float(rng.uniform(-3.5, -2.2)), y, 0.1), float(rng.uniform(0.5, 1.1)), rng, col=tone(rng, 0.12))
+    # big faceted blocks half sunk in the slopes: crevices, hard shadows and a broken outline, so it is a crag and
+    # not a smooth dome
+    placed = 0
+    for k in range(200):
+        if placed >= 20:
+            break
+        x, y = float(rng.uniform(-14.6, -4.4)), float(rng.uniform(-12.5, 14.0))
+        h = crag_height(x, y)
+        size = float(rng.uniform(1.5, 3.1))
+        if not (1.2 < h < 6.3) or (abs(y - MINE_ADIT_Y) < 2.6 + size and x > -9.0) or x - size < -15.6 or abs(y) + size > 15.4 or x + size > -3.2:
+            continue
+        TW.boulder(g, (x, y, h - size * 0.3), size, rng, flat=float(rng.uniform(0.7, 1.0)), col=(1.08, 1.06, 1.03))
+        placed += 1
     for k in range(26):                                             # bushes and heather in drifts on the top
         x, y = float(rng.uniform(-13.0, -6.2)), float(rng.uniform(-8.5, 10.5))
         if crag_height(x, y) < 6.3 or abs(y - MINE_ADIT_Y) < 1.2 and x > -7.5:

@@ -105,7 +105,8 @@ void FWbPanels::Research()
 			else
 			{
 				// an age behind: a teal stop with a tick; an age ahead: a locked stop, the next one a little larger
-				const bool bDone = A < Age;
+				// an age behind, or the next one once this age's gate has opened: lit
+				const bool bDone = A < Age || (A == Age + 1 && Tree.bAgeDone[Age]);
 				const float Rr = A == Age + 1 ? 24.0f : 19.0f;
 				const FWbRect Sr(Cx - Rr, Cy - Rr, 2 * Rr, 2 * Rr);
 				for (const FWbShadowLayer& L : D.L.ShadowTight) { D.Shadow(Sr, L, Rr); }
@@ -168,7 +169,7 @@ void FWbPanels::Research()
 			const FWbNode& From = Nodes[Ai];
 			const FWbRect A = NodeRect(From);
 			// into a tile: spread over its left edge; into the gate: level with where each path comes from
-			const float InY = N.Index == Tree.Gate ? FMath::Clamp(A.Y + A.H * 0.5f, B.Y + GateW * 0.5f + 10.0f, B.B() - 40.0f) : B.Y + B.H * 0.5f + (Slot - (Na - 1) * 0.5f) * 14.0f;
+			const float InY = N.Index == Tree.Gate ? FMath::Clamp(A.Y + A.H * 0.5f, B.Y + GateW * 0.5f + 64.0f, B.B() - 40.0f) : B.Y + B.H * 0.5f + (Slot - (Na - 1) * 0.5f) * 14.0f;
 			const FVector2f P0(A.R(), A.Y + A.H * 0.5f), P3(B.X, InY);
 			const float Mx = B.X - ColGap * (0.3f + 0.4f * ((From.Cell.Y % 3) / 2.0f));
 			const bool bLit = From.State == EWbNodeState::Open;

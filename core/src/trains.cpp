@@ -339,6 +339,7 @@ void step_one(State& s, Train& tr) {
   const int64_t sig_dist = tr.stopped ? -1 : signal_gate(s, tr);
   const bool sig_first = sig_dist >= 0 && (stop_dist < 0 || sig_dist < stop_dist);
   int32_t lim = speed_limit(s, tr, dy, sig_first ? sig_dist : stop_dist);
+  if (tr.crawl) lim = std::min(lim, crawl_limit(s, tr, dy.top));  // 2b: out of coal (age.cpp)
   if (tr.stopped || dy.top == 0) lim = 0;
   if (tr.speed < lim) tr.speed = std::min(lim, tr.speed + dy.accel);
   else tr.speed = std::max(lim, tr.speed - kBrake);
@@ -355,6 +356,7 @@ void step_one(State& s, Train& tr) {
     arrive = true;
   }
   tr.travelled += uint32_t(move);
+  if (s.opts.mines && move > 0) fuel_run(s, tr, move);  // 2b: burning engines take coal from the stock (age.cpp)
   tr.head_off += int32_t(move);
   while (tr.head_off >= seg_len(tr.path.back())) {
     if (arrive && tr.head_off == seg_len(tr.path.back())) break;  // stands at the platform's end
@@ -587,6 +589,7 @@ TrainInfo train_info(const State& s, const Train& tr) {
     }
   }
   i.status = train_status_of(s, tr);
+  i.crawling = tr.crawl != 0;
   return i;
 }
 

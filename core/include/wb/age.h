@@ -1,0 +1,200 @@
+// Step 2b: the first age. What the game draws and calls beyond chain.h: the stock strip, fuel, passengers at stations,
+// towns that grow (TownGrowth: their class, growth, wants, building sites), the age's gate, what a save holds.
+// The rules: docs/rules/18-fuel.md, 19-passengers-and-towns.md, 20-the-first-age.md (and 16, 17 extended).
+// The contract with the game: this header and the 2b additions in chain.h, types.h and sim.h (marked "2b"); changes
+// after its first publication are listed in the notes of step 2b. Additions only: every name of step 2a stays.
+//
+// The age runs on a map made with MapOptions::mines (with camps): coal pits and ore mines lie on the map, stations
+// gather passengers, towns grow, the stronger engines burn coal, research has ten nodes and a gate. A map without it
+// (and every older save) plays exactly as it did: step 2a's five nodes, no passengers, no fuel, towns that stand still.
+//
+// Where the age's things are in chain.h: goods (Good::Coal, IronOre, Iron, Passengers), works kinds (CoalPit, OreMine,
+// Ironworks) and WorksView (locked_by, lacks, per_minute, served, Stall::Asleep and LacksInput), wagons
+// (vehicle_carries, TrainCargo: a coach's passengers are its load), research (ten nodes, DeedKind::Carried,
+// TownsServed, TownHouses, SourcesServed, NodesOpen; NodeView::gate), Unlock (the new locks), the events, and the
+// numbers table at its top.
+#pragma once
+#include <cstddef>
+#include <cstdint>
+#include <string>
+#include <vector>
+
+#include "wb/chain.h"
+#include "wb/types.h"
+
+namespace wb {
+
+class Sim;
+
+// Is this the first age's game (a map made with MapOptions::mines)? False: step 2a's rules (or a sandbox of old).
+bool age_rules(const Sim& sim);
+
+// ---- the stock strip ----
+
+// The chips of the stock strip, in order: the goods that pay for things or are burnt (timber, coal, iron on an age
+// map; timber alone otherwise). The game draws one more dimmed chip after them for the next age's first good.
+struct StripChip {
+  Good good = Good::Timber;
+  int64_t amount = 0;
+  uint32_t locked_by = 0;  // the node that brings this good into play, while it is shut (the chip is dimmed, with
+                           // that node's picture); 0: in play
+  bool low = false;        // coal: engines burn it and it is nearly gone (FuelView::low)
+};
+std::vector<StripChip> stock_strip(const Sim& sim);
+
+// ---- locks (more of chain.h's locked_by) ----
+
+// The node that opens placing this works kind, while it is shut (0: open, or a source). placeable_works() leaves a
+// locked kind out; the Works tray may show it dimmed with this node's picture.
+uint32_t works_locked_by(const Sim& sim, WorksKind k);
+// Every works kind the player places, locked or not, in kind order (the tray's full list).
+std::vector<WorksKind> player_works();
+// The cost of placing a works now (empty: free; all works are free in the first age).
+std::vector<GoodAmount> works_cost(const Sim& sim, WorksKind k);
+// The most wagons a train may have now (kWagonsStart, or kMaxWagons once Unlock::LongTrains is open or in sandbox).
+int max_wagons(const Sim& sim);
+// The most platform tiles a station may have now (kStationTilesStart, kStationTilesBig, or as many as fit).
+int64_t max_station_tiles(const Sim& sim);
+
+// ---- fuel (docs/rules/18-fuel.md) ----
+
+// Coal an engine of this kind burns over 100 tiles with `wagons` wagons behind it (0: it burns nothing).
+int32_t fuel_per_100_tiles(VehicleKind engine, int wagons);
+struct TrainFuel {
+  bool burns = false;         // its engine burns coal (never in sandbox, never the tank engine)
+  Good good = Good::Coal;
+  int32_t per_100_tiles = 0;  // coal over 100 tiles with the wagons it has now
+  bool crawling = false;      // the stock has no coal: it runs at kCrawlPercent of its top speed (thin steam)
+  int64_t burnt = 0;          // coal it has burnt since it was bought
+  Stall stall = Stall::None;  // NoCoal while crawling
+};
+TrainFuel train_fuel(const Sim& sim, uint32_t train);
+struct FuelView {
+  int64_t coal = 0;           // in the stock
+  int32_t engines = 0;        // engines that burn coal (trains with one at the front, in a depot or out)
+  int32_t crawling = 0;       // trains crawling now
+  int32_t burnt_recent = 0;   // coal burnt in the last kRecentTicks (five game minutes)
+  int32_t loaded_recent = 0;  // coal loaded onto trains in the last kRecentTicks
+  bool low = false;           // engines burn coal and less than kCoalLowPerEngine per engine is left
+  bool out = false;           // engines burn coal and none is left
+};
+FuelView fuel(const Sim& sim);
+
+// ---- passengers at stations (docs/rules/19-passengers-and-towns.md) ----
+
+// Passengers wait at a station like a good (StationGoods::waiting lists Good::Passengers) and ride in coaches
+// (TrainCargo: a coach's load). This says where they come from.
+struct StationPeople {
+  uint32_t station = 0;
+  uint32_t town = 0;         // the town it serves: the one with most houses in its reach (ties: the lower id); 0: none
+  int32_t houses = 0;        // houses (all towns') within kReach of its platform tiles
+  int32_t per_minute = 0;    // passengers gathering here a game minute (0 while the cap is reached)
+  int32_t waiting = 0;
+  int32_t cap = 0;           // kPassengerWaitCap
+  std::vector<Good> town_takes;  // goods its town takes off trains here now (passengers from other towns; timber and
+                                 // coal once Unlock::TownSupplies is open)
+};
+StationPeople station_people(const Sim& sim, uint32_t station);
+// For the station tool's ghost: the houses a station on the rectangle a..b would reach, and the town it would serve.
+int32_t houses_in_reach(const Sim& sim, TileXY a, TileXY b, uint32_t* town = nullptr);
+
+// ---- towns (docs/rules/19-passengers-and-towns.md) ----
+
+// A town's class by its houses (kVillageHouses, kTownHouses, kCityHouses); a town's own class never falls below the
+// one it was founded with.
+TownSize town_tier(uint32_t houses);
+uint32_t tier_houses(TownSize tier);       // the houses at which that class begins (a hamlet: 0)
+const char* town_tier_key(TownSize tier);  // "hamlet", "village", "town", "city" (language key "town_<key>")
+
+enum class SiteKind : uint8_t { House = 0, Street = 1 };
+struct SiteView {
+  TileXY tile;
+  SiteKind kind = SiteKind::House;
+  HouseKind house = HouseKind::Cottage;  // House: what it becomes
+  Edge facing = Edge::E;                 // House: the road it fronts on
+  int32_t progress = 0;                  // 0..100
+  int32_t ticks_left = 0;
+  uint64_t started_tick = 0;
+};
+struct TownWant {
+  Good good = Good::Timber;
+  bool wanted = false;      // the town takes it now (Unlock::TownSupplies open and a station serves the town)
+  int64_t delivered = 0;    // since the game began
+  int32_t recent = 0;       // in the last kRecentTicks
+};
+struct TownGrowth {
+  uint32_t id = 0;
+  std::string name;
+  TileXY centre;
+  TownSize tier = TownSize::Hamlet;
+  uint32_t houses = 0;            // finished houses (building sites not counted)
+  uint32_t tier_from = 0;         // the houses at which its class began (the bar's left end)
+  uint32_t next_tier_houses = 0;  // the houses at which it reaches the next class (0: a city)
+  int32_t growth = 0;             // growth points gathered towards the next house ...
+  int32_t growth_need = 0;        // ... of this many (the bar)
+  int32_t growth_recent = 0;      // points it got in the last kRecentTicks (how fast it grows)
+  bool growing = false;           // it got points in the last kRecentTicks
+  bool blocked = false;           // it has the points but no free plot and no street to extend (it waits)
+  int64_t passengers_in = 0;      // passengers set down here since the game began
+  int64_t passengers_out = 0;     // passengers from here set down elsewhere
+  int32_t passengers_recent = 0;  // set down here or come from here in the last kRecentTicks
+  std::vector<TownWant> wants;    // timber, coal (in good order), wanted or not yet
+  uint32_t wants_locked_by = 0;   // the node that makes towns want them, while it is shut
+  std::vector<uint32_t> stations; // the stations that serve it (StationPeople::town), by id
+  std::vector<SiteView> sites;    // its building sites (one at a time in the first age)
+  uint32_t built = 0;             // houses built since the game began
+  uint64_t grew_tick = 0;         // tick + 1 the last house was finished (0: none yet)
+};
+// (wb::present::TownView and town_view() are the label's; these are the game's.)
+std::vector<TownGrowth> town_growths(const Sim& sim);  // by id
+bool town_growth(const Sim& sim, uint32_t id, TownGrowth& out);
+// Bumped whenever anything a TownGrowth or a StationPeople shows may have changed (twice a second at most while
+// passengers gather; tiles a town changes are also in Sim::changed_since).
+uint64_t towns_revision(const Sim& sim);
+
+// ---- the age ----
+
+// 1 in the first age. The gate (kNodeNextAge on an age map) closes it: age_closed() turns true and ChainEvent
+// AgeClosed is sent. The game goes on after it (step 2b ends there: the second age is not built).
+int age_number(const Sim& sim);
+bool age_closed(const Sim& sim);
+uint64_t age_closed_tick(const Sim& sim);  // tick + 1 the gate opened (0: not yet)
+// Totals since the game began, for the gate's event and the save slots.
+struct AgeTotals {
+  uint64_t ticks = 0;             // game ticks played (kTicksPerSecond a second at normal speed)
+  int64_t made[kGoodCount] = {};  // per good: made (a raw good: loaded; passengers: set down)
+  int32_t nodes_open = 0, nodes_total = 0;  // of the age (the gate included; Later nodes not)
+  int32_t trains = 0, stations = 0;
+  uint32_t largest_town = 0;      // its id (0: no towns)
+  uint32_t largest_houses = 0;
+  int64_t houses_built = 0;       // by all towns since the game began
+  int64_t coal_burnt = 0;
+};
+AgeTotals age_totals(const Sim& sim);
+
+// ---- saving (docs/rules/20-the-first-age.md, "Saving") ----
+
+// Sim::save() gives the bytes and Sim::load() reads them (every save of an older build loads; a save from a newer
+// build is refused). The format number goes up whenever a block is added or changed.
+constexpr uint32_t kSaveFormat = 4;  // 1: 1b, 2: signals, 3: the first chain (CHN1-3), 4: the first age (CHN4, AGE1)
+// What a save holds, without loading it into the game (for the title's Continue and the slots).
+struct SaveInfo {
+  bool ok = false;         // the bytes are a save this build can load
+  uint32_t format = 0;     // the newest block it holds (see kSaveFormat)
+  uint64_t seed = 0;
+  int w = 0, h = 0;
+  uint64_t ticks = 0;      // game ticks played
+  bool sandbox = false;
+  bool age = false;        // an age map (MapOptions::mines)
+  int age_number = 1;
+  bool age_closed = false;
+  int32_t nodes_open = 0, nodes_total = 0;
+  int32_t trains = 0, stations = 0, towns = 0;
+  std::vector<GoodAmount> stock;  // the strip's goods
+  std::string largest_town;       // its name ("" when the map has no towns)
+  uint32_t largest_houses = 0;
+};
+SaveInfo save_info(const uint8_t* data, size_t size);
+inline SaveInfo save_info(const std::vector<uint8_t>& bytes) { return save_info(bytes.data(), bytes.size()); }
+
+}  // namespace wb

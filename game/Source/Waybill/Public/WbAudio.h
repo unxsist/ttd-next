@@ -33,6 +33,47 @@ class UWbGame;
 class FWbAudioTap;
 namespace wbg { struct Cmd; struct Result; }
 
+/** Step 2b (the notes of step 2b-sound): the interface's sounds, for UWbAudio::Ui. Each is barely there, varied, rate-limited
+ *  by the audio itself: call on every event, never worry about too many. */
+enum class EWbUiSound : uint8
+{
+	TrayOpen,      // a tray or menu folds out of the bar
+	TrayClose,     // ... and folds back in
+	Button,        // a picture button pressed (only for presses that do not go through UWbGame::Action: Action ticks already)
+	Locked,        // a locked thing pressed (the padlock's shake)
+	ChipIn,        // goods arrived in the stock: a chip ticks up (Good: which; Amount: how many, for the weight)
+	ChipOut,       // goods spent from the stock: a chip ticks down
+	BarFull,       // a deed's bar completes (its glint)
+	DeedDone,      // a deed done (the flourish)
+	NodeOpen,      // a research node opens (its picture travels to the bar)
+	AgeClosed,     // the age's last node: the age closes (the music dips under it)
+	LowCoal,       // the coal chip's low warning starts (call once when it begins; the audio keeps it from nagging)
+	Saved,         // a save made (the autosave too: it is quieter, Amount = 0; by the player, Amount = 1)
+	TownGrown,     // a town grew a size (the celebration's sound; a single house done is EWbWorldSound::HouseDone)
+	First,         // the first of anything (first delivery, first works): a little brighter than DeedDone
+	Count
+};
+
+/** Step 2b: the world's working sounds, for UWbAudio::Works. Placed, heard only zoomed in and near the view's middle,
+ *  each with its own pause per place, so a works never loops in the ear (the lesson of the birds). */
+enum class EWbWorldSound : uint8
+{
+	MillSaw,       // a sawmill's saw meets a log (call at each cut while it works)
+	Axe,           // an axe strikes at a woodcutters' camp
+	CampSaw,       // a hand saw at a camp (a log cut to length)
+	TreeFall,      // a tree comes down at a camp (rare)
+	PitWheel,      // a coal pit's winding wheel starts a wind (call when it starts turning)
+	MineCart,      // an ore mine: a cart tipped / rock rumbles out
+	Blast,         // the ironworks' furnace breathes / a cast pours
+	Hammer,        // the ironworks' hammer strikes
+	Crane,         // a crane swings or lifts (call when it starts a move)
+	Load,          // goods land in a wagon while a train loads (Good: which good; at the wagon)
+	Unload,        // goods come off a wagon onto a pile or into a works
+	Site,          // a building site at work (a hammer, a saw, stones set)
+	HouseDone,     // a house in a town is finished (a town growing)
+	Count
+};
+
 UCLASS()
 class WAYBILL_API UWbAudio : public UTickableWorldSubsystem
 {
@@ -65,6 +106,25 @@ public:
 	/** A hint card appeared (not on an update of the same hint). */
 	static void OnHint();
 
+	// ---- step 2b (the notes of step 2b-sound): the interface, the works, fuel, music. Safe to call from anywhere, any
+	//      number of times: each rate-limits itself, plays nothing when the sound is off or missing. ----
+	/** The interface: ui-alive (trays, buttons, locks, chips, bars, celebration), ui-age (saves), game-age (low coal).
+	 *  Good: the good by name (logs, timber, coal, ore, iron, passengers; None: none) for the chips' and loads' timbre. Amount:
+	 *  how much (a bigger delivery ticks a little fuller; Saved: 0 autosave, 1 by the player). At: optional, in device
+	 *  ScreenX01: where on the screen it happens, 0 left .. 1 right (panned a little; 0.5 the middle). */
+	static void Ui(EWbUiSound S, FName Good = NAME_None, int32 Amount = 1, float ScreenX01 = 0.5f);
+	/** The world at work: life-works (camps, works, cranes, sites), game-age (loading, houses done). At: Unreal units.
+	 *  Place: anything that tells one place from another (the works' or station's id, a tile's index) so each place
+	 *  keeps its own pause; Good: as in Ui (for Load and Unload). */
+	static void Works(EWbWorldSound S, const FVector& At, uint32 Place = 0, FName Good = NAME_None);
+	/** game-age: a train crawls for want of coal (true) or has coal again (false). Call when it changes (calling every
+	 *  frame is fine too); its chuff becomes a weak, wheezing one while it crawls. Trains gone are forgotten. */
+	static void OnTrainCrawl(uint32 TrainId, bool bCrawl);
+	/** Music (audio.music): it chooses itself what to play (the title tune on the title after the loading screen, the
+	 *  game tune in a game) and fades under a crash and the age's close. Duck: anyone may lower it for a moment
+	 *  (Seconds; Depth 0..1 how far down). */
+	static void DuckMusic(float Seconds, float Depth = 0.8f);
+
 	/** The player's volume and mute changed (or the settings were loaded). */
 	void ApplyVolume();
 
@@ -94,6 +154,12 @@ private:
 	void Survey();
 	void Log(const FString& What, float Vol, const TCHAR* Group);
 	void StopTap();
+	void TickMusic(float Dt);
+	/** A point the listener hears left or right of the view's middle (0 left .. 1 right), for the interface's pan. */
+	bool ScreenAt(float X01, FVector& Out) const;
+	/** The interface's and the works' names and levels (2b). */
+	void PlayUi(EWbUiSound S, FName Good, int32 Amount, float X01);
+	void PlayWorks(EWbWorldSound S, const FVector& At, uint32 Place, FName Good);
 
 	UPROPERTY(Transient) TMap<FString, TObjectPtr<USoundWave>> Waves;
 	TSet<FString> KnownSounds;     // fix-2a: the sounds in the package (asset registry), all loaded at start
@@ -117,6 +183,14 @@ private:
 	float Quiet = 1.0f;
 	double BirdAt = -1.0, BirdBusy = 0.0;
 	FString LastBird;
+	// 2b: trains crawling for want of coal; the music (one component, cross-faded by volume); the duck
+	TSet<uint32> Crawling;
+	UPROPERTY(Transient) TObjectPtr<UAudioComponent> MusicComp;
+	FString MusicNow;
+	float MusicVol = 0.0f;
+	double MusicGapUntil = 0.0;
+	double DuckUntil = 0.0;
+	float DuckDepth = 0.0f;
 
 	// the recording (-wbaudiorec=)
 	TSharedPtr<FWbAudioTap, ESPMode::ThreadSafe> Tap;

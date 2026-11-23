@@ -4,6 +4,7 @@
 #include "WbCore.h"
 #include "WbGame.h"
 #include "WbTune.h"
+#include "WbWarmup.h"
 #include "Ui/WbHud.h"
 
 #include "AudioDevice.h"
@@ -191,6 +192,7 @@ void UWbAudio::Deinitialize()
 	if (GAudio == this) { GAudio = nullptr; }
 	for (UAudioComponent* C : BedComps) { if (C) { C->Stop(); } }
 	for (UAudioComponent* C : Hiss) { if (C) { C->Stop(); } }
+	if (MusicComp) { MusicComp->Stop(); }
 	Super::Deinitialize();
 }
 
@@ -243,6 +245,7 @@ float UWbAudio::GroupGain(const TCHAR* Group) const
 	if (FCString::Strcmp(Group, TEXT("ambience")) == 0 || FCString::Strcmp(Group, TEXT("birds")) == 0) { return T.F(TEXT("audio.ambience"), 1.1f); }
 	if (FCString::Strcmp(Group, TEXT("trains")) == 0) { return T.F(TEXT("audio.trains"), 1.0f); }
 	if (FCString::Strcmp(Group, TEXT("building")) == 0) { return T.F(TEXT("audio.building"), 1.3f); }
+	if (FCString::Strcmp(Group, TEXT("works")) == 0) { return T.F(TEXT("audio.works"), 1.0f); }
 	return T.F(TEXT("audio.ui"), 0.45f);
 }
 
@@ -345,10 +348,11 @@ bool UWbAudio::OnAction(UWbGame* G, FName Id)
 {
 	UWbAudio* A = GAudio;
 	const FString S = Id.ToString();
-	if (S == TEXT("audio_mute") || S.StartsWith(TEXT("set_vol_")))
+	if (S == TEXT("audio_mute") || S.StartsWith(TEXT("set_vol_")) || S.StartsWith(TEXT("set_music_")))
 	{
 		FWbSettings& Set = G->Settings();
 		if (S == TEXT("audio_mute")) { Set.bMuted = !Set.bMuted; G->Hud().Toast(Set.bMuted ? TEXT("Sound off") : TEXT("Sound on"), 1.4f); }
+		else if (S.StartsWith(TEXT("set_music_"))) { Set.MusicPct = FMath::Clamp(FCString::Atoi(*S.RightChop(10)), 0, 100); }
 		else { Set.VolumePct = FMath::Clamp(FCString::Atoi(*S.RightChop(8)), 0, 100); Set.bMuted = false; }
 		G->SaveSettings();
 		if (A) { A->ApplyVolume(); }
@@ -416,6 +420,7 @@ void UWbAudio::OnCrash(const FVector& At)
 	UWbAudio* A = GAudio;
 	if (!A || !A->bOn || !A->bHaveDevice || !A->Game.IsValid()) { return; }
 	if (!A->Due(TEXT("train/crash"), 1.5)) { return; }
+	DuckMusic(5.0f, 0.85f);
 	// heard at every zoom and from anywhere on the map (quieter far out): the player must know
 	const float G = FMath::Max(FWbTune::Get().F(TEXT("audio.crash_floor"), 0.3f), A->ViewGain(At));
 	A->Play(TEXT("train/crash_01"), FWbTune::Get().F(TEXT("audio.crash"), 1.0f) * G, A->Rng.FRandRange(0.97f, 1.02f), &At, TEXT("trains"));
@@ -498,6 +503,7 @@ void UWbAudio::Tick(float DeltaTime)
 	TickBeds(Dt);
 	TickBirds(Dt);
 	TickTrains(Dt);
+	TickMusic(Dt);
 }
 
 void UWbAudio::Survey()
@@ -634,6 +640,16 @@ void UWbAudio::TickTrains(float Dt)
 		{
 			E.Phase = FMath::Fmod(E.Phase, 1.0f);
 			const float Accent = (E.Beat++ % 4 == 0) ? 1.0f : 0.8f;
+			if (Crawling.Contains(Tr.id))
+			{
+				// 2b: no coal: a weak, wheezing beat (its own sound when made, else the normal one, low and thin), now and then
+				// a beat missing
+				if (Rng.FRand() < T.F(TEXT("audio.crawl_skip"), 0.25f)) { continue; }
+				const bool bOwn = Wave(TEXT("train/chuff_weak_01"), true) != nullptr || Wave(TEXT("train/chuff_weak"), true) != nullptr;
+				Play(bOwn ? TEXT("train/chuff_weak") : TEXT("train/chuff"), T.F(TEXT("audio.chuff"), 0.7f) * T.F(TEXT("audio.crawl"), 0.6f) * E.Gain * Accent,
+					Rng.FRandRange(0.9f, 1.0f) * (bOwn ? 1.0f : 0.82f), &E.Pos, TEXT("trains"));
+				continue;
+			}
 			Play(TEXT("train/chuff"), T.F(TEXT("audio.chuff"), 0.7f) * E.Gain * Accent * FMath::Lerp(1.0f, 0.55f, SpeedN), Rng.FRandRange(0.94f, 1.04f) * FMath::Lerp(0.95f, 1.08f, SpeedN), &E.Pos, TEXT("trains"));
 		}
 		// the wheels over the rail joints
@@ -646,6 +662,7 @@ void UWbAudio::TickTrains(float Dt)
 		}
 	}
 	for (auto It = Ears.CreateIterator(); It; ++It) { if (!Seen.Contains(It.Key())) { It.RemoveCurrent(); } }
+	for (auto It = Crawling.CreateIterator(); It; ++It) { if (!Seen.Contains(*It)) { It.RemoveCurrent(); } }
 
 	// the hiss: the nearest few engines, louder standing
 	Order.Sort([](const TPair<float, uint32>& A, const TPair<float, uint32>& B) { return A.Key > B.Key || (A.Key == B.Key && A.Value < B.Value); });
@@ -666,4 +683,198 @@ void UWbAudio::TickTrains(float Dt)
 		Hc->SetVolumeMultiplier(FMath::Max(0.001f, HissVol[v] * Gain));
 		if (!Hc->IsPlaying()) { Hc->Play(); }
 	}
+}
+
+// ------------------------------------------------------------------------------------------------ step 2b
+
+namespace
+{
+	// The interface (the notes of step 2b-sound): sound name (a group name_01.. when several takes), its level key and
+	// default, the shortest gap between two (seconds). All of them barely there: an interface sound plays hundreds of
+	// times an hour.
+	struct FUiDef { const TCHAR* Name; const TCHAR* Key; float Vol; float Gap; };
+	const FUiDef UiDefs[int32(EWbUiSound::Count)] =
+	{
+		{ TEXT("ui2/tray_open"),  TEXT("audio.ui_tray"),   0.5f,  0.08f },
+		{ TEXT("ui2/tray_close"), TEXT("audio.ui_tray"),   0.45f, 0.08f },
+		{ TEXT("ui2/button"),     TEXT("audio.click"),     0.6f,  0.05f },
+		{ TEXT("ui2/locked"),     TEXT("audio.ui_locked"), 0.6f,  0.35f },
+		{ TEXT("ui2/chip_in"),    TEXT("audio.ui_chip"),   0.35f, 0.12f },
+		{ TEXT("ui2/chip_out"),   TEXT("audio.ui_chip"),   0.3f,  0.12f },
+		{ TEXT("ui2/bar_full"),   TEXT("audio.ui_bar"),    0.5f,  0.6f },
+		{ TEXT("ui2/deed"),       TEXT("audio.ui_deed"),   0.7f,  1.2f },
+		{ TEXT("ui2/node"),       TEXT("audio.ui_node"),   0.8f,  1.5f },
+		{ TEXT("ui2/age"),        TEXT("audio.ui_age"),    1.0f,  8.0f },
+		{ TEXT("ui2/low_coal"),   TEXT("audio.ui_low"),    0.5f,  90.0f },
+		{ TEXT("ui2/saved"),      TEXT("audio.ui_saved"),  0.4f,  2.0f },
+		{ TEXT("ui2/town"),       TEXT("audio.ui_town"),   0.6f,  3.0f },
+		{ TEXT("ui2/first"),      TEXT("audio.ui_first"),  0.75f, 2.0f },
+	};
+	// The world at work: name, level key and default, the pause per place, the pause between any two of the kind.
+	struct FWorksDef { const TCHAR* Name; const TCHAR* Key; float Vol; float PlaceGap; float KindGap; };
+	const FWorksDef WorksDefs[int32(EWbWorldSound::Count)] =
+	{
+		{ TEXT("works/mill_saw"),   TEXT("audio.w_mill_saw"),   0.5f,  7.0f,  3.0f },
+		{ TEXT("works/axe"),        TEXT("audio.w_axe"),        0.4f,  9.0f,  3.0f },
+		{ TEXT("works/camp_saw"),   TEXT("audio.w_camp_saw"),   0.35f, 12.0f, 5.0f },
+		{ TEXT("works/tree_fall"),  TEXT("audio.w_tree_fall"),  0.45f, 45.0f, 20.0f },
+		{ TEXT("works/pit_wheel"),  TEXT("audio.w_pit_wheel"),  0.45f, 14.0f, 5.0f },
+		{ TEXT("works/mine_cart"),  TEXT("audio.w_mine_cart"),  0.45f, 12.0f, 5.0f },
+		{ TEXT("works/blast"),      TEXT("audio.w_blast"),      0.5f,  16.0f, 6.0f },
+		{ TEXT("works/hammer"),     TEXT("audio.w_hammer"),     0.45f, 7.0f,  2.5f },
+		{ TEXT("works/crane"),      TEXT("audio.w_crane"),      0.4f,  8.0f,  3.0f },
+		{ TEXT("works/load"),       TEXT("audio.w_load"),       0.45f, 2.0f,  0.7f },
+		{ TEXT("works/unload"),     TEXT("audio.w_unload"),     0.4f,  2.0f,  0.7f },
+		{ TEXT("works/site"),       TEXT("audio.w_site"),       0.35f, 9.0f,  3.5f },
+		{ TEXT("works/house_done"), TEXT("audio.w_house_done"), 0.45f, 4.0f,  2.0f },
+	};
+	float GoodPitch(FName Good)
+	{
+		if (Good == TEXT("coal")) { return 0.9f; }
+		if (Good == TEXT("iron")) { return 1.1f; }
+		if (Good == TEXT("ore")) { return 0.94f; }
+		if (Good == TEXT("logs")) { return 0.96f; }
+		return 1.0f;
+	}
+}
+
+bool UWbAudio::ScreenAt(float X01, FVector& Out) const
+{
+	const APlayerController* PC = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr;
+	if (!PC || !PC->PlayerCameraManager) { return false; }
+	const FRotator R = PC->PlayerCameraManager->GetCameraRotation();
+	const float Pan = FMath::Clamp(X01 - 0.5f, -0.5f, 0.5f) * FWbTune::Get().F(TEXT("audio.ui_pan"), 0.6f);
+	Out = PC->PlayerCameraManager->GetCameraLocation() + R.Vector() * 1000.0f + FRotationMatrix(R).GetUnitAxis(EAxis::Y) * Pan * 2000.0f;
+	return true;
+}
+
+void UWbAudio::Ui(EWbUiSound S, FName Good, int32 Amount, float ScreenX01)
+{
+	UWbAudio* A = GAudio;
+	if (!A || !A->bOn || !A->bHaveDevice || int32(S) >= int32(EWbUiSound::Count)) { return; }
+	A->PlayUi(S, Good, Amount, ScreenX01);
+}
+
+void UWbAudio::PlayUi(EWbUiSound S, FName Good, int32 Amount, float X01)
+{
+	const FUiDef& D = UiDefs[int32(S)];
+	const bool bChip = S == EWbUiSound::ChipIn || S == EWbUiSound::ChipOut;
+	const FString Key = bChip ? FString::Printf(TEXT("%s:%s"), D.Name, *Good.ToString()) : FString(D.Name);
+	if (!Due(Key, D.Gap)) { return; }
+	float Vol = FWbTune::Get().F(D.Key, D.Vol);
+	float Pitch = Rng.FRandRange(0.97f, 1.03f);
+	if (bChip)
+	{
+		// a bigger delivery ticks a little fuller; each good its own pitch (a good's own takes when made: ui2/chip_in_coal)
+		Vol *= FMath::Lerp(0.75f, 1.0f, FMath::Clamp(FMath::LogX(10.0f, float(FMath::Max(Amount, 1))) / 2.0f, 0.0f, 1.0f));
+		const FString Own = FString::Printf(TEXT("%s_%s"), D.Name, *Good.ToString().ToLower());
+		const bool bOwn = !Good.IsNone() && (Wave(Own + TEXT("_01"), true) != nullptr || Wave(Own, true) != nullptr);
+		if (!bOwn) { Pitch *= GoodPitch(Good); }
+		FVector At;
+		const bool bAt = ScreenAt(X01, At);
+		Play(bOwn ? Own : FString(D.Name), Vol, Pitch, bAt ? &At : nullptr, TEXT("ui"));
+		return;
+	}
+	if (S == EWbUiSound::Saved && Amount == 0) { Vol *= 0.5f; }
+	if (S == EWbUiSound::AgeClosed) { DuckMusic(8.0f, 0.9f); }
+	if (S == EWbUiSound::NodeOpen || S == EWbUiSound::DeedDone || S == EWbUiSound::First) { DuckMusic(2.0f, 0.4f); }
+	FVector At;
+	const bool bAt = FMath::Abs(X01 - 0.5f) > 0.05f && ScreenAt(X01, At);
+	Play(D.Name, Vol, Pitch, bAt ? &At : nullptr, TEXT("ui"));
+}
+
+void UWbAudio::Works(EWbWorldSound S, const FVector& At, uint32 Place, FName Good)
+{
+	UWbAudio* A = GAudio;
+	if (!A || !A->bOn || !A->bHaveDevice || !A->Game.IsValid() || int32(S) >= int32(EWbWorldSound::Count)) { return; }
+	A->PlayWorks(S, At, Place, Good);
+}
+
+void UWbAudio::PlayWorks(EWbWorldSound S, const FVector& At, uint32 Place, FName Good)
+{
+	const FWbTune& T = FWbTune::Get();
+	const FWorksDef& D = WorksDefs[int32(S)];
+	// heard only zoomed in and near the view's middle (as the signals); far out the world works in silence
+	const float G = ViewGain(At);
+	if (G < T.F(TEXT("audio.works_min_gain"), 0.06f)) { return; }
+	// silence between events: a pause per place (uneven, so two works never fall into step), one per kind, and at most
+	// one works sound in audio.works_gap seconds over all
+	double& PlaceNext = LastPlayed.FindOrAdd(FString::Printf(TEXT("%s#%u"), D.Name, Place), -1000.0);
+	if (Now < PlaceNext) { return; }
+	if (!Due(FString::Printf(TEXT("%s#kind"), D.Name), D.KindGap * T.F(TEXT("audio.works_gap_mul"), 1.0f))) { return; }
+	if (!Due(TEXT("works#any"), T.F(TEXT("audio.works_gap"), 0.6f))) { return; }
+	PlaceNext = Now + D.PlaceGap * T.F(TEXT("audio.works_gap_mul"), 1.0f) * Rng.FRandRange(1.0f, 1.7f);
+	FString Name = D.Name;
+	float Pitch = Rng.FRandRange(0.94f, 1.05f);
+	if ((S == EWbWorldSound::Load || S == EWbWorldSound::Unload) && !Good.IsNone())
+	{
+		const FString Own = FString::Printf(TEXT("%s_%s"), D.Name, *Good.ToString().ToLower());
+		if (Wave(Own + TEXT("_01"), true) || Wave(Own, true)) { Name = Own; }
+		else { Pitch *= GoodPitch(Good); }
+	}
+	Play(Name, T.F(D.Key, D.Vol) * G * Rng.FRandRange(0.8f, 1.0f), Pitch, &At, TEXT("works"));
+}
+
+void UWbAudio::OnTrainCrawl(uint32 TrainId, bool bCrawl)
+{
+	UWbAudio* A = GAudio;
+	if (!A) { return; }
+	if (bCrawl) { A->Crawling.Add(TrainId); } else { A->Crawling.Remove(TrainId); }
+}
+
+void UWbAudio::DuckMusic(float Seconds, float Depth)
+{
+	UWbAudio* A = GAudio;
+	if (!A) { return; }
+	const bool bDucking = A->Now < A->DuckUntil;
+	A->DuckDepth = FMath::Max(bDucking ? A->DuckDepth : 0.0f, FMath::Clamp(Depth, 0.0f, 1.0f));
+	A->DuckUntil = FMath::Max(A->DuckUntil, A->Now + double(Seconds));
+}
+
+void UWbAudio::TickMusic(float Dt)
+{
+	const FWbTune& T = FWbTune::Get();
+	UWbGame* G = Game.Get();
+	// what should play: nothing behind the loading screen, the title tune on the title, the game tune in a game
+	FString Want;
+	if (T.F(TEXT("audio.music"), 1.0f) > 0.5f && G && G->Settings().MusicPct > 0 && !(G->GetWarmup() && G->GetWarmup()->IsBusy()))
+	{
+		Want = G->InGame() ? TEXT("music/game") : TEXT("music/title");
+	}
+	if (Now >= DuckUntil) { DuckDepth = 0.0f; }
+	const float Set = G ? FMath::Square(G->Settings().MusicPct / 100.0f) : 0.0f;
+	float Target = Want.IsEmpty() ? 0.0f : T.F(TEXT("audio.music_level"), 0.25f) * Set * (1.0f - DuckDepth);
+	if (Want != MusicNow) { Target = 0.0f; }
+	// fades: out quickly when the tune changes or under a duck, in slowly
+	MusicVol = Smooth(MusicVol, Target, Dt, Target < MusicVol ? (Want != MusicNow ? 0.6f : 0.35f) : T.F(TEXT("audio.music_fade_in_s"), 2.0f));
+	if (Want != MusicNow && MusicVol < 0.005f)
+	{
+		if (MusicComp) { MusicComp->Stop(); }
+		MusicNow = Want;
+		MusicGapUntil = 0.0;
+		if (!Want.IsEmpty())
+		{
+			if (USoundWave* W = Pick(Want))
+			{
+				// the title tune loops; the game tune plays through, then rests (audio.music_rest_s) before it comes again
+				W->bLooping = MusicNow.EndsWith(TEXT("title")) || T.F(TEXT("audio.music_rest_s"), 40.0f) <= 0.0f;
+				if (!MusicComp) { MusicComp = UGameplayStatics::CreateSound2D(GetWorld(), W, 0.001f, 1.0f, 0.0f, nullptr, true, false); }
+				if (MusicComp) { MusicComp->bIsUISound = true; MusicComp->SetSound(W); MusicComp->Play(); Log(W->GetName(), Target, TEXT("music")); }
+				MusicGapUntil = W->bLooping ? 0.0 : Now + W->Duration + T.F(TEXT("audio.music_rest_s"), 40.0f);
+			}
+		}
+	}
+	else if (MusicComp && !Want.IsEmpty() && MusicGapUntil > 0.0 && Now >= MusicGapUntil)
+	{
+		// the rest is over: the game tune again (another take when there are several)
+		if (USoundWave* W = Pick(Want))
+		{
+			W->bLooping = false;
+			MusicComp->SetSound(W);
+			MusicComp->Play();
+			Log(W->GetName(), Target, TEXT("music"));
+			MusicGapUntil = Now + W->Duration + T.F(TEXT("audio.music_rest_s"), 40.0f);
+		}
+	}
+	if (MusicComp) { MusicComp->SetVolumeMultiplier(FMath::Max(0.001f, MusicVol)); }
 }

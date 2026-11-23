@@ -19,6 +19,8 @@ struct WAYBILL_API FWbSettings
 	/** Sound volume in percent (0..100) and mute (M); WbAudio applies them. */
 	int32 VolumePct = 100;
 	bool bMuted = false;
+	/** sound-3 (2b): the music's own volume in percent (0 = no music), on top of VolumePct; audio.music 0 turns it off. */
+	int32 MusicPct = 60;
 	/** 1c round 3: the "First steps" card closed for good (the handbook's contents page brings it back). */
 	bool bStepsOff = false;
 

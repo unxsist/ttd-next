@@ -245,8 +245,7 @@ void FWbHud::BarTray()
 	const float X0 = FMath::Clamp(FMath::RoundToFloat(Cx - Total * 0.5f), 8.0f, W - Total - 8.0f);
 	const FWbRect R(X0, BarRect.Y - L.TrayGap - (Th + 2.0f * Pad), Total, Th + 2.0f * Pad);
 	// ui-alive: the tray rises out of the bar and folds back into it (another tool's tray: another card, so the two cross)
-	D.BeginArrive(WbKey(Anchor), R, EWbArrive::Rise);
-	struct FEnd { FWbDraw& D; ~FEnd() { D.EndArrive(); } } End{ D };
+	const FWbArrive Arrive(D, WbKey(Anchor), R, EWbArrive::Rise);
 	D.Card(R, -1.0f, true);
 	Panes.Add(R);
 	TrayTop = R.Y;

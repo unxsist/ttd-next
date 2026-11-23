@@ -590,3 +590,14 @@ private:
 	TArray<uint64> ArriveStack;
 	void GroupXf(const FGroup& G, FVector2f& OutOffset, float& OutScale, FVector2f& OutPivot, float& OutAlpha) const;
 };
+
+/** ui-alive: BeginArrive now, EndArrive when it goes out of scope (a card drawn by a function with several ways out):
+ *  `const FWbArrive Arrive(D, WbKey(TEXT("dock"), int(Panel), Id), R, EWbArrive::FromRight);` */
+struct FWbArrive
+{
+	FWbDraw& Draw;
+	FWbArrive(FWbDraw& InDraw, uint64 Key, const FWbRect& R, EWbArrive How = EWbArrive::Rise) : Draw(InDraw) { Draw.BeginArrive(Key, R, How); }
+	~FWbArrive() { Draw.EndArrive(); }
+	FWbArrive(const FWbArrive&) = delete;
+	FWbArrive& operator=(const FWbArrive&) = delete;
+};

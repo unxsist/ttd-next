@@ -106,8 +106,7 @@ void FWbHud::Tooltip()
 	if (!bHoverTip || Now - HoverSince < 0.25) { return; }
 	const FWbLook& L = D.L;
 	// ui-alive: the name fades in (and out, by itself)
-	struct FArrive { FWbDraw& D; FArrive(FWbDraw& InD, uint64 Key, const FWbRect& R) : D(InD) { D.BeginArrive(Key, R, EWbArrive::Fade); } ~FArrive() { D.EndArrive(); } };
-	const FArrive Arrive(D, WbKey(TEXT("tip"), int64(GetTypeHash(HoverId))), HoverRect);
+	const FWbArrive Arrive(D, WbKey(TEXT("tip"), int64(GetTypeHash(HoverId))), HoverRect, EWbArrive::Fade);
 	if (HoverTip.Picture.IsNone()) { D.NameTip(HoverRect, WbT(HoverTip.Title), HoverTip.Key, bHoverAbove, W, H); return; }
 	const FString Name = WbT(HoverTip.Title);
 	const FWbFont Fn = L.Name();
@@ -286,8 +285,7 @@ void FWbHud::Settings()
 	FWbSettings& S = Game->Settings();
 	const float Pw = 640.0f, Ph = 698.0f;
 	const FWbRect R(FMath::RoundToFloat((W - Pw) * 0.5f), FMath::RoundToFloat(FMath::Max(40.0f, (H - Ph) * 0.5f)), Pw, Ph);
-	D.BeginArrive(WbKey(TEXT("settings")), R, EWbArrive::Rise);     // ui-alive (ended at the function's end)
-	struct FEnd { FWbDraw& D; ~FEnd() { D.EndArrive(); } } End{ D };
+	const FWbArrive Arrive(D, WbKey(TEXT("settings")), R, EWbArrive::Rise);     // ui-alive
 	D.Card(R, -1.0f, true);
 	D.Fill(R, L.CardSolid.WithA(0.6f), L.Radius);
 	D.TextBox(R.X + 22.0f, R.Y + 16.0f, 24.0f, TEXT("Settings"), L.Title(), L.Ink);

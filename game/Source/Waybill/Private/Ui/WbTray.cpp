@@ -167,8 +167,7 @@ void FWbHud::GoalCard()
 	// the deeds' rows are remembered for the flourishes
 	GoalRect = R;
 	GoalDeedRects.Reset();
-	D.BeginArrive(WbKey(TEXT("goal"), N->Index), R, EWbArrive::FromLeft);
-	struct FEnd { FWbDraw& D; ~FEnd() { D.EndArrive(); } } End{ D };
+	const FWbArrive Arrive(D, WbKey(TEXT("goal"), N->Index), R, EWbArrive::FromLeft);
 	const EWbLook S = Hit(Id, R);
 	D.Card(R, -1.0f, S == EWbLook::Hover);
 	Panes.Add(R);
@@ -308,8 +307,7 @@ void FWbHud::GuideMarkOne(const FVector& MarkAt, const FIntRect& MarkTiles, int3
 	P /= Scale;
 	const FWbLook& L = D.L;
 	const float B = 0.5f + 0.5f * FMath::Sin(float(Now) * 2.0f * PI / 1.7f + float(Index) * 1.3f);
-	struct FArrive { FWbDraw& D; FArrive(FWbDraw& InD, uint64 Key, const FWbRect& R) : D(InD) { D.BeginArrive(Key, R, EWbArrive::Pop); } ~FArrive() { D.EndArrive(); } };
-	const FArrive Arrive(D, WbKey(TEXT("guide_ring"), MarkTiles.Min.X * 1024 + MarkTiles.Min.Y), FWbRect(P.X - 30.0f, P.Y - 30.0f, 60.0f, 60.0f));
+	const FWbArrive Arrive(D, WbKey(TEXT("guide_ring"), MarkTiles.Min.X * 1024 + MarkTiles.Min.Y), FWbRect(P.X - 30.0f, P.Y - 30.0f, 60.0f, 60.0f), EWbArrive::Pop);
 	// round the footprint: its four corners on the ground, projected, and a little room
 	FVector2f Lo(P), Hi(P);
 	const double Z = MarkAt.Z;
@@ -374,8 +372,7 @@ void FWbHud::Recipe()
 	const float X = FMath::Clamp(RecipeAnchor.X, 8.0f, W - Wd - 8.0f);
 	const float Y = bRecipeBelow ? RecipeAnchor.B() + 8.0f : RecipeAnchor.Y - 8.0f - Ht;
 	const FWbRect R(X, Y, Wd, Ht);
-	D.BeginArrive(WbKey(TEXT("recipe"), RecipeGood, bRecipeBelow ? 1 : 0), R, bRecipeBelow ? EWbArrive::Drop : EWbArrive::Rise);     // ui-alive
-	struct FEnd { FWbDraw& D; ~FEnd() { D.EndArrive(); } } End{ D };
+	const FWbArrive Arrive(D, WbKey(TEXT("recipe"), RecipeGood, bRecipeBelow ? 1 : 0), R, bRecipeBelow ? EWbArrive::Drop : EWbArrive::Rise);     // ui-alive
 	D.Card(R, -1.0f, true);
 	D.Fill(R, L.CardSolid.WithA(0.5f), L.Radius);
 	float Cx = R.X + Pad;

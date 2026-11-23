@@ -83,6 +83,7 @@ pic_station_big      sq   place
 pic_crane            sq   place
 node_supplies        sq   node
 node_iron_bridges    sq   node
+pic_train_long       sq   place
 # aliases: other names that draw the same picture (game-chain's WbChain.h names). "alias <name> <picture>"
 alias site_camp          pic_camp
 alias works_sawmill      pic_sawmill
@@ -131,7 +132,7 @@ alias deed_passengers    good_passengers
 alias deed_town_size     pic_village
 alias deed_sources       pic_camp
 alias node_town_supplies node_supplies
-alias node_passenger_service node_passengers
+alias node_passenger_service pic_station_big
 alias town_hamlet        pic_hamlet
 alias town_village       pic_village
 alias town_town          pic_town
@@ -140,3 +141,27 @@ alias node_coal          pic_pit
 alias node_iron          pic_ironworks
 alias node_goods_engine  pic_veh_goods_engine
 alias node_passengers    pic_station_big
+# asked by game-age (n3-game, the notes of step 2b): the names WbChain.cpp uses
+alias deed_towns_served  pic_station
+alias deed_nodes         node_next_age
+alias node_grand         node_iron_bridges
+alias station_big        pic_station_big
+alias station_large      pic_station_big
+alias town_wants         node_supplies
+alias train_long         pic_train_long
+alias bridge_iron        node_iron_bridges
+alias age_1              pic_ironworks
+alias age_2              node_next_age
+alias age_3              node_next_age
+alias age_4              node_next_age
+alias age_5              node_next_age
+alias age_6              node_next_age
+alias side_veh_coal_wagon          side_veh_open_wagon
+alias side_veh_coal_wagon_loaded   side_veh_open_wagon_coal
+alias side_veh_ore_wagon           side_veh_open_wagon
+alias side_veh_ore_wagon_loaded    side_veh_open_wagon_ore
+alias side_veh_flat_wagon          side_veh_log_wagon
+alias side_veh_flat_wagon_loaded   side_veh_log_wagon_iron
+alias pic_veh_coal_wagon           pic_veh_open_wagon_coal
+alias pic_veh_ore_wagon            pic_veh_open_wagon_ore
+alias pic_veh_flat_wagon           pic_veh_log_wagon_iron

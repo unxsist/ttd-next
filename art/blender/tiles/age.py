@@ -553,7 +553,9 @@ def crag(g, seed):
                 x += float(rng.uniform(-0.22, 0.22))
                 y += float(rng.uniform(-0.22, 0.22))
             h = crag_height(x, y)
-            if h > 0.05:
+            if h > 6.3:                                              # a flat top: one cap of turf, not a dome
+                h = 6.3 + (h - 6.3) * 0.12 + float(rng.uniform(-0.05, 0.05))
+            elif h > 0.05:
                 h += float(rng.uniform(-0.22, 0.28))
             hs[i, j] = h
             ids[i, j] = g.vert((x, y, max(h, 0.0) - (0.3 if h <= 0.05 else 0.0)))
@@ -568,7 +570,7 @@ def crag(g, seed):
                 n /= max(np.linalg.norm(n), 1e-6)
                 zmean = float(np.mean([p[2] for p in pts]))
                 t = float(rng.uniform(0.9, 1.08))
-                if n[2] > 0.93 and zmean > 5.6:                      # the top carries turf, in one piece
+                if zmean > 6.22:                                     # the top carries turf, in one piece
                     g.face([ids[k] for k in tri], "sc_grass", col=(0.62 * t, 0.66 * t, 0.6 * t))
                     continue
                 band = 0.9 if int(zmean / 1.5) % 2 else 1.06          # strata: a tone per bed

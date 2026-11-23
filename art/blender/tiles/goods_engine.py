@@ -40,10 +40,15 @@ def goods_engine():
     # frames (deep, since the wheels are small), footplate, valance, buffer beam, lamp and irons
     for y in (-0.62, 0.62):
         g.box((1.0, y, 0.82), (5.7, 0.05, 0.98), "vh_black")
-    g.box((1.02, 0, zf - 0.03), (5.56, 2.7, 0.06), "vh_black")
+    # narrow along the boiler (2.34 m), so the game camera, looking down, still sees the eight wheels and their rod
+    fw = 1.17
+    g.box((1.5, 0, zf - 0.03), (4.6, 2 * fw, 0.06), "vh_black")
+    g.box((-1.42, 0, zf - 0.03), (1.26, 2.7, 0.06), "vh_black")                 # under the cab: full width
+    for y in (-fw + 0.015, fw - 0.015):
+        g.box((1.5, y, zf - 0.13), (4.5, 0.03, 0.22), P)
+        g.box((1.5, y + math.copysign(0.017, y), zf - 0.2), (4.5, 0.012, 0.035), "vh_lining")
     for y in (-1.335, 1.335):
-        g.box((1.02, y, zf - 0.13), (5.46, 0.03, 0.22), P)
-        g.box((1.02, y + math.copysign(0.017, y), zf - 0.2), (5.46, 0.012, 0.035), "vh_lining")
+        g.box((-1.42, y, zf - 0.13), (1.2, 0.03, 0.22), P)
     VH.buffers(g, 3.78, 1, beam_slot="vh_red", beam=(0.14, 2.6, 0.52))
     g.box((3.66, 0.0, zf + 0.13), (0.16, 0.22, 0.26), "vh_black")
     g.box((3.75, 0.0, zf + 0.13), (0.01, 0.13, 0.13), "vh_lamp")
@@ -57,9 +62,9 @@ def goods_engine():
             g.box((x, y, 1.14), (0.4, 0.07, 0.04), "vh_iron")
             g.box((x + 0.62, y * 1.1, 0.62), (0.07, 0.1, 0.34), "vh_wood")
     for s in (-1, 1):
-        g.box((3.3, s * 1.24, 0.95), (0.32, 0.2, 0.03), "vh_black")
-        g.box((3.3, s * 1.24, 0.6), (0.32, 0.2, 0.03), "vh_black")
-        g.box((3.3, s * 1.33, 0.95), (0.03, 0.03, 0.78), "vh_black")
+        g.box((3.4, s * 1.2, 0.95), (0.3, 0.2, 0.03), "vh_black")
+        g.box((3.4, s * 1.2, 0.6), (0.3, 0.2, 0.03), "vh_black")
+        g.box((3.4, s * 1.29, 0.95), (0.03, 0.03, 0.78), "vh_black")
     # the smokebox on its saddle, the door with hinges and a dart, a brass ring
     g.box((2.95, 0, 1.62), (0.86, 1.2, 0.5), "vh_black")
     g.lathe([(br + 0.05, 2.5), (br + 0.05, 3.33)], "vh_black", axis="x", center=(0, 0, bz), n=32, cap0=True, cap1=False)
@@ -105,10 +110,19 @@ def goods_engine():
         g.cylinder((2.0, s * 0.86, bz + 0.1), (2.05, s * 0.86, zf), 0.03, "vh_iron", n=6)
     # tool boxes on the footplate beside the smokebox, a jack
     for s in (-1, 1):
-        g.box((2.4, s * 1.08, zf + 0.17), (0.7, 0.36, 0.34), P)
-        g.box((2.4, s * 1.08, zf + 0.355), (0.72, 0.38, 0.03), "vh_black")
+        g.box((2.4, s * 0.97, zf + 0.17), (0.7, 0.34, 0.34), P)
+        g.box((2.4, s * 0.97, zf + 0.355), (0.72, 0.36, 0.03), "vh_black")
+        g.box((2.4, s * 0.97, zf + 0.375), (0.3, 0.14, 0.02), "vh_brass")
+        # sandboxes on the footplate over the second and third wheels, brass lids
+        for x in (1.44, 0.22):
+            g.box((x, s * 0.99, zf + 0.15), (0.42, 0.3, 0.3), P)
+            g.box((x, s * 0.99, zf + 0.31), (0.44, 0.32, 0.03), "vh_brass")
+    # a feed pump on the left of the smokebox: a black barrel with a brass cap and its pipe
+    g.cylinder((1.9, 1.0, zf), (1.9, 1.0, zf + 0.78), 0.1, "vh_black", n=10)
+    g.cylinder((1.9, 1.0, zf + 0.78), (1.9, 1.0, zf + 0.9), 0.115, "vh_brass", n=10)
+    g.cylinder((1.9, 1.0, zf + 0.5), (1.9, 0.72, bz - 0.3), 0.025, "vh_copper", n=6)
     # the reversing rod along the right side
-    g.box((0.95, -0.98, zf + 0.5), (3.7, 0.03, 0.045), "vh_iron")
+    g.box((0.95, -0.9, zf + 0.62), (3.7, 0.03, 0.045), "vh_iron")
     # the cab: wide and tall, a spectacle plate with two round windows, side sheets with a cut-out and a side window,
     # a roof with rain strips reaching back over the tender's front
     cx0, cx1 = -1.95, -0.95
@@ -124,6 +138,8 @@ def goods_engine():
         g.box((cx0 + 0.07, y, (2.42 + zt) / 2), (0.14, 0.05, zt - 2.42), P)
         g.box(((cx0 + cx1) / 2, y, zt - 0.06), (cx1 - cx0, 0.05, 0.12), P)
         g.box(((cx0 + cx1) / 2, y + s * 0.03, 2.43), (cx1 - cx0, 0.03, 0.05), "vh_wood")
+        g.box((cx1 - 0.2, y + s * 0.028, 3.0), (0.3, 0.012, 0.52), "vh_brass")                           # the side window in the front pillar
+        g.box((cx1 - 0.2, y + s * 0.034, 3.0), (0.24, 0.006, 0.46), "vh_window")
         lining(g, cx0 + 0.06, cx1 - 0.06, zf + 0.08, 2.32, y, side=s)
         g.cylinder((cx0 + 0.2, y + s * 0.04, zf + 0.1), (cx0 + 0.2, y + s * 0.04, 2.7), 0.017, "vh_brass", n=6)
         g.box(((cx0 + cx1) / 2 + 0.05, y + s * 0.03, 1.95), (0.5, 0.012, 0.24), "vh_brass")              # the number plate
@@ -156,6 +172,14 @@ def goods_engine():
         g.cylinder((tx1 - 0.06, s * 1.27, zt0 + 0.1), (tx1 - 0.06, s * 1.27, zt1 + 0.1), 0.017, "vh_brass", n=6)
         g.box((tx0 + 0.2, s * 1.24, 0.95), (0.3, 0.16, 0.03), "vh_black")
     g.box((tx0 + 0.02, 0, zt1 + 0.14), (0.04, 2.46, 0.28), P)
+    # coal rails above the flare: three rails on stanchions along both sides and the back, the top one brass
+    for s in (-1, 1):
+        for x in (tx0 + 0.05, tx0 + 0.6, tx0 + 1.15, tx1 - 0.05):
+            g.box((x, s * 1.36, zt1 + 0.5), (0.035, 0.035, 0.5), "vh_black")
+        for k, z in enumerate((zt1 + 0.42, zt1 + 0.58, zt1 + 0.74)):
+            g.cylinder((tx0, s * 1.36, z), (tx1, s * 1.36, z), 0.018, "vh_brass" if k == 2 else "vh_black", n=6)
+    for k, z in enumerate((zt1 + 0.42, zt1 + 0.58, zt1 + 0.74)):
+        g.cylinder((tx0 + 0.02, -1.36, z), (tx0 + 0.02, 1.36, z), 0.018, "vh_brass" if k == 2 else "vh_black", n=6)
     VH.coal_heap(g, tx0 + 0.45, tx1, -1.2, 1.2, zt1, 0.5, seed=8, nx=12, ny=12)
     g.box((tx0 + 0.22, 0, zt1 + 0.05), (0.4, 2.36, 0.1), "vh_black")
     g.cylinder((tx0 + 0.22, 0.55, zt1 + 0.1), (tx0 + 0.22, 0.55, zt1 + 0.26), 0.17, "vh_black", n=14)
@@ -164,6 +188,19 @@ def goods_engine():
     g.box((tx0 + 0.08, 0.0, zf + 0.12), (0.16, 0.2, 0.24), "vh_black")
     g.box((tx0 - 0.0, 0.0, zf + 0.12), (0.01, 0.12, 0.12), "vh_red")
     g.box((-2.0, 0, zf + 0.01), (0.22, 1.5, 0.03), "vh_iron")          # the fall plate
+    return g
+
+
+def goods_rod():
+    """The coupling rod of one side over the four crank pins, origin on the third axle's pin: polished steel with
+    brass-capped bosses, a little deeper than the small engines' rod, so the motion reads from the game camera."""
+    g = C.Geo()
+    xs = [a - ROD_AXLE for a in GOODS_AXLES]
+    x0, x1 = min(xs) - 0.13, max(xs) + 0.13
+    g.box(((x0 + x1) / 2, 0.01, 0), (x1 - x0, 0.05, 0.11), "vh_rod")
+    for x in xs:
+        g.cylinder((x, -0.03, 0), (x, 0.06, 0), 0.1, "vh_rod", n=14)
+        g.cylinder((x, 0.06, 0), (x, 0.1, 0), 0.06, "vh_brass", n=10)
     return g
 
 
@@ -187,9 +224,9 @@ def export_all():
                               "the -Y rod is the same mesh turned 180 degrees about Z; inside cylinders, so no connecting rod or crosshead"},
             "chimney": list(CHIMNEY), "liveries": "eng_paint (MI_eng_paint, __black, __maroon, __blue), as the other engines"}
     C.export_asset(g.to_object("veh_goods_engine"), "veh_goods_engine", meta)
-    ws = VH.wheelset(GOODS_WHEEL_R, 12, "eng_paint", counterweight=True)
+    ws = VH.wheelset(GOODS_WHEEL_R, 10, "eng_paint", counterweight=True)
     C.export_asset(ws.to_object("veh_wheelset_goods"), "veh_wheelset_goods", {"origin": "on the axle, the axle along Y; turn about Y", "wheel_radius": GOODS_WHEEL_R})
-    rod = VH.coupling_rod([a - ROD_AXLE for a in GOODS_AXLES])
+    rod = goods_rod()
     C.export_asset(rod.to_object("veh_goods_rod"), "veh_goods_rod",
                    {"origin": "on the third axle's crank pin; place at (0.22 + R sin(a), side y, 0.56 + R cos(a)) in the engine's frame, no rotation",
                     "pins_x": [round(a - ROD_AXLE, 3) for a in GOODS_AXLES]})
@@ -201,9 +238,9 @@ def assemble(x, y, yaw, phase=0.0, z=0.535):
     cache = assemble.__dict__.setdefault("cache", {})
     if "body" not in cache:
         cache["body"] = goods_engine().to_object("_goods").data
-        cache["ws"] = VH.wheelset(GOODS_WHEEL_R, 12, "eng_paint", counterweight=True).to_object("_wsg").data
+        cache["ws"] = VH.wheelset(GOODS_WHEEL_R, 10, "eng_paint", counterweight=True).to_object("_wsg").data
         cache["sm"] = VH.wheelset(*VH.WHEELSETS["veh_wheelset_small"]).to_object("_wss").data
-        cache["rod"] = VH.coupling_rod([a - ROD_AXLE for a in GOODS_AXLES]).to_object("_rodg").data
+        cache["rod"] = goods_rod().to_object("_rodg").data
         for n in ("_goods", "_wsg", "_wss", "_rodg"):
             bpy.data.objects[n].hide_render = True
     body = bpy.data.objects.new("veh_goods_engine", cache["body"])
@@ -243,7 +280,7 @@ def review():
     VH.assemble("veh_coach", -6.0, 24.0, 0.0, phase=0.6).location.z = 0.535
     C.review_world()
     out = os.path.join(C.OUT, "age")
-    for name, tgt, w, yaw in (("goods_close", (11.5, 8.0, 1.8), 11.5, -40.0), ("goods_family", (8.0, 16.0, 1.5), 30.0, -30.0), ("goods_side", (11.5, 8.0, 1.8), 11.5, 0.0),
+    for name, tgt, w, yaw in (("goods_close", (12.0, 8.0, 1.8), 13.0, -30.0), ("goods_front", (12.0, 8.0, 1.8), 13.0, -150.0), ("goods_family", (8.0, 16.0, 1.5), 30.0, -30.0), ("goods_side", (11.5, 8.0, 1.8), 11.5, 0.0),
                               ("goods_rear", (11.5, 8.0, 1.8), 11.5, 140.0), ("goods_train", (0.0, 12.0, 1.5), 64.0, -30.0)):
         C.game_camera(tgt, w, yaw=yaw)
         C.render_still(os.path.join(out, name + ".jpg"), samples=96, label="art-age")

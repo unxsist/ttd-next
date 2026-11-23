@@ -526,10 +526,14 @@ def recipe(*names, **kw):
 
 # tools
 @recipe("pic_track")
-def r_track(p):
-    """One bold piece: closer and steeper, so rails and sleepers separate at 58 px."""
-    p.put("track_core_straight", -4)
-    p.put("track_h0", 4)
+def r_track(p, t=None):
+    """One bold piece: closer and steeper, so rails and sleepers separate at 58 px. In its loop (once) the piece is
+    lifted and set down as the game sets down what is built: a drop and a little squash."""
+    k = 0 if t is None else int(round(t * 8))
+    lift = (0.0, 1.0, 2.2, 2.6, 1.4, 0.0, 0.0, 0.0)[k]          # its shadow parts from it and meets it again
+    squash = (1.0, 1.0, 1.0, 1.0, 1.0, 0.75, 1.1, 1.0)[k]
+    p.put("track_core_straight", -4, 0, lift, sz=squash)
+    p.put("track_h0", 4, 0, lift, sz=squash)
     return {"az": -32, "el": 64, "margin": 0.02}
 
 
@@ -1035,6 +1039,18 @@ def r_station_big(p):
     return {"az": 150, "el": 24, "margin": 0.03}
 
 
+@recipe("pic_train_long")
+def r_train_long(p):
+    """Longer trains: the goods engine with five wagons, seen along the train."""
+    p.engine("veh_goods_engine", 20.0)
+    for i, (body, load) in enumerate((("veh_wagon_empty", "veh_load_coal"), ("veh_wagon_empty", "veh_load_ore"), ("veh_wagon_log", "veh_load_iron"),
+                                      ("veh_wagon_empty", "veh_load_coal"), ("veh_wagon_log", "veh_load_iron"))):
+        p.vehicle(body, 12.0 - 8.0 * i, load_mesh=load)
+    for x in (-20, -12, -4, 4, 12, 20):
+        p.put("track_core_straight", x)
+    return {"az": 180 - 22, "el": 22, "margin": 0.02}
+
+
 @recipe("node_supplies")
 def r_supplies(p):
     """Town supplies: timber and coal set down before a house."""
@@ -1059,7 +1075,7 @@ def r_iron_bridges(p):
 # <name>~0 .. ~7 of a recipe that takes a phase t = k / 8; "loop" wraps, "once" plays through and holds the last.
 # (the list a packer reads is tools/pictures/loops.txt; pic_trains and pic_works take the frames of the tank engine and the sawmill)
 LOOP = {"pic_veh_tank_engine": "loop", "pic_veh_tender_engine": "loop", "pic_veh_goods_engine": "loop", "pic_signal": "once",
-        "pic_sawmill": "loop", "pic_ironworks": "loop", "pic_pit": "loop", "pic_station": "once", "pic_depot": "once"}
+        "pic_sawmill": "loop", "pic_ironworks": "loop", "pic_pit": "loop", "pic_station": "once", "pic_depot": "once", "pic_track": "once"}
 FRAMES = 8
 
 def mat(name, rgb, rough=0.9, metal=0.0):

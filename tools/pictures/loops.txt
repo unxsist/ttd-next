@@ -14,3 +14,4 @@ pic_ironworks          loop
 pic_pit                loop
 pic_station            once
 pic_depot              once
+pic_track              once

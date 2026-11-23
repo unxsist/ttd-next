@@ -716,7 +716,8 @@ void AWbPeople::LaneCounts(FLane& L) const
 	L.bCounts = true;
 	L.bBoard = P->bBoarding; L.bAlight = P->bAlighting;
 	const float Share = P->Cap > 0 ? FMath::Clamp(float(P->Waiting) / float(P->Cap), 0.0f, 1.0f) : 0.0f;
-	L.Want = P->Waiting > 0 ? FMath::Max(1, FMath::RoundToInt(Share * L.Pool)) : 0;
+	// a few waiting already show as a few people (a station's cap is large): the platform fills fast at first, then slowly
+	L.Want = P->Waiting > 0 ? FMath::Clamp(FMath::RoundToInt(FMath::Pow(Share, 0.4f) * L.Pool), 1, L.Pool) : 0;
 }
 
 void AWbPeople::Trains()

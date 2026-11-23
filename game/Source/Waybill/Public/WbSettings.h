@@ -23,6 +23,9 @@ struct WAYBILL_API FWbSettings
 	int32 MusicPct = 60;
 	/** 1c round 3: the "First steps" card closed for good (the handbook's contents page brings it back). */
 	bool bStepsOff = false;
+	/** ui-alive (2b): the interface's motion: cards arriving, buttons lifting, goods flying, flourishes, live windows.
+	 *  Off: everything is at its place at once. */
+	bool bUiMotion = true;
 
 	void Load();
 	void Save() const;

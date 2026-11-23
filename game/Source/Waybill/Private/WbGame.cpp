@@ -1,4 +1,5 @@
 #include "WbGame.h"
+#include "Ui/WbSaveUi.h"
 #include "WbAssets.h"
 #include "WbAudio.h"
 #include "WbBuildFx.h"
@@ -697,6 +698,7 @@ bool UWbGame::OnKey(const FKey& Key, bool bDown, bool bCtrl, bool bShift, bool b
 	}
 	Held.Add(Key);
 	if (bRepeat) { return true; }
+	if (FWbSaveUi::Key(this, Key, bCtrl, bShift)) { Held.Remove(Key); return true; }     // 2b ui-age: Ctrl+Shift+S (the slots); Esc and Enter while the screen of saves is up
 	if (Key == EKeys::Escape)
 	{
 		if (Screen == EWbScreen::Settings) { SetScreen(ScreenBack); }
@@ -711,7 +713,7 @@ bool UWbGame::OnKey(const FKey& Key, bool bDown, bool bCtrl, bool bShift, bool b
 	if (bCtrl && Key == EKeys::Z) { if (bShift) { Redo(); } else { Undo(); } return true; }
 	if (bCtrl && Key == EKeys::Y) { Redo(); return true; }
 	if (bCtrl && Key == EKeys::N) { Action(TEXT("newmap")); return true; }
-	if (Key == EKeys::Enter && Screen == EWbScreen::Menu) { Action(bDemo && !bInGame ? TEXT("menu_newmap") : TEXT("menu_continue")); return true; }     // first-view: Enter plays (title-demo: over the demo, a new map)
+	if (Key == EKeys::Enter && Screen == EWbScreen::Menu) { Action(!bInGame && ChainPtr && ChainPtr->CanContinue() ? TEXT("save_continue") : bDemo && !bInGame ? TEXT("menu_newmap") : TEXT("menu_continue")); return true; }     // ui-alive (2b): with a save, Enter continues it     // first-view: Enter plays (title-demo: over the demo, a new map)
 	if (Key == EKeys::E && Screen == EWbScreen::Menu && bDemo && !bInGame) { Action(TEXT("menu_explore")); return true; }     // title-demo
 	if (Key == EKeys::F10) { SetScreen(Screen == EWbScreen::Settings ? ScreenBack : EWbScreen::Settings); return true; }
 	if (Screen != EWbScreen::None) { return true; }
@@ -878,6 +880,7 @@ void UWbGame::Action(FName Id)
 	if (UWbAudio::OnAction(this, Id)) { return; }
 	const FString S = Id.ToString();
 	if (ChainPtr && ChainPtr->Action(S)) { return; }     // 2a: works, research, full load, news, sandbox
+	if (FWbSaveUi::Action(this, S)) { return; }     // 2b ui-age: the screen of saves (Ui/WbSaveUi.h)
 	FWbTools& T = *ToolsPtr;
 	auto Pick = [&](EWbTool Tool) { T.SetTool(T.GetTool() == Tool && !T.IsRemove() ? EWbTool::None : Tool); };
 	if (S.StartsWith(TEXT("card_")) || S.StartsWith(TEXT("sig_"))) { if (Signals && Signals->Action(S)) { return; } }     // 1c: signal tool, cards' actions
@@ -900,6 +903,8 @@ void UWbGame::Action(FName Id)
 	else if (S.StartsWith(TEXT("open_train_"))) { OpenPanel(EWbPanel::Train, uint32(FCString::Atoi(*S.RightChop(11)))); }
 	else if (S.StartsWith(TEXT("open_station_"))) { OpenPanel(EWbPanel::Station, uint32(FCString::Atoi(*S.RightChop(13)))); }
 	else if (S.StartsWith(TEXT("open_works_"))) { OpenPanel(EWbPanel::Works, uint32(FCString::Atoi(*S.RightChop(11)))); }     // 2a ui-panels
+	else if (S == TEXT("link_station")) { if (T.GetTool() != EWbTool::Station || T.IsRemove()) { T.SetRemove(false); T.SetTool(EWbTool::Station); } }     // 2b ui-age: a card's missing station is the button for it
+	else if (S.StartsWith(TEXT("open_town_"))) { OpenPanel(EWbPanel::Town, uint32(FCString::Atoi(*S.RightChop(10)))); }     // 2b ui-age: a town's card
 	else if (S.StartsWith(TEXT("open_depot_"))) { OpenPanel(EWbPanel::Depot, uint32(FCString::Atoi(*S.RightChop(11)))); }
 	else if (S.StartsWith(TEXT("depot_sel_"))) { DepotSel = uint32(FCString::Atoi(*S.RightChop(10))); }
 	else if (S == TEXT("depot_new")) { bBuyList = !bBuyList; }
@@ -1017,5 +1022,6 @@ void UWbGame::Action(FName Id)
 	else if (S == TEXT("set_90_on") || S == TEXT("set_90_off")) { Set.bAllow90 = S == TEXT("set_90_on"); ApplySettings(); SaveSettings(); }
 	else if (S == TEXT("set_adjust_on") || S == TEXT("set_adjust_off")) { Set.bAdjustLand = S == TEXT("set_adjust_on"); ApplySettings(); SaveSettings(); }     // land adjusts
 	else if (S.StartsWith(TEXT("set_scale_"))) { Set.UiScalePct = FCString::Atoi(*S.RightChop(10)); ApplySettings(); SaveSettings(); }
+	else if (S == TEXT("set_motion_on") || S == TEXT("set_motion_off")) { Set.bUiMotion = S == TEXT("set_motion_on"); SaveSettings(); }     // ui-alive: the interface's motion
 	else { UE_LOG(LogWb, Warning, TEXT("LogWb: no action %s"), *S); }
 }

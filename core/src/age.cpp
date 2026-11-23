@@ -141,7 +141,10 @@ FuelView fuel(const Sim& sim) {
   f.burnt_recent = s.coal_burnt_recent.sum(s.tick);
   f.loaded_recent = s.coal_loaded_recent.sum(s.tick);
   f.out = f.engines > 0 && f.coal <= 0;
-  f.low = f.engines > 0 && f.coal < kCoalLowPerEngine * f.engines;
+  // the warning: under kCoalLowPerEngine a burning engine, or under what the last kCoalLowMinutes burnt
+  f.low = f.engines > 0 && f.coal < std::max<int64_t>(kCoalLowPerEngine * f.engines, f.burnt_recent);
+  f.burn_per_minute = f.burnt_recent / kCoalLowMinutes;
+  if (f.burnt_recent > 0) f.minutes_left = int32_t(f.coal * kCoalLowMinutes / f.burnt_recent);
   return f;
 }
 
@@ -569,6 +572,20 @@ void age_tick(State& s) {
     }
   }
   grow_towns(s);  // towngrow.cpp
+  // the warning comes on (an event for the tray; not game state)
+  {
+    int engines = 0;
+    for (const Train& tr : s.trains) engines += train_burns(s, tr) ? 1 : 0;
+    const int64_t coal = s.stock[size_t(Good::Coal)];
+    const bool low = engines > 0 && coal < std::max<int64_t>(kCoalLowPerEngine * engines, s.coal_burnt_recent.sum(s.tick));
+    if (low && !s.coal_low) {
+      ChainEvent ev;
+      ev.kind = ChainEventKind::CoalLow;
+      ev.good = Good::Coal;
+      push_chain_event(s, ev);
+    }
+    s.coal_low = low ? 1 : 0;
+  }
   // coal is back: no train crawls and the stock has some (an event for the tray; not game state)
   if (s.coal_out && s.stock[size_t(Good::Coal)] > 0) {
     bool any = false;

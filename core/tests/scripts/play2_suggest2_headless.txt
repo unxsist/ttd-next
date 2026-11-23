@@ -1,0 +1,10 @@
+sandbox 1
+station 105 65 108 65 WE
+track 109 65 WE 117 65
+station 118 65 121 65 WE
+station 105 66 108 66 WE
+track 109 66 SW 109 66
+track 109 65 NE 109 65
+suggest 108 65
+suggest 108 66
+suggest 109 65

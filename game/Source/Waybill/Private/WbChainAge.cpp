@@ -40,6 +40,12 @@ struct FWbAgeState
 	double BurnShownAt = 0.0;
 	int32 BurnTurn = 0;
 	TSet<FName> NodeOpenWas;
+	// read again only when the core says they changed (they change twice a second at most): every frame costs
+	std::vector<wbg::Town> TownsRead;
+	std::vector<wbg::TownGrowthInfo> GrowthsRead;
+	uint64 TownsRev = ~0ull, TownsMapRev = ~0ull;
+	TMap<uint32, TArray<FIntPoint>> PlatformTiles;
+	uint64 PlatformsMapRev = ~0ull;
 	double StarvedSince = -1.0;
 	bool bCoalNews = false;
 };
@@ -439,8 +445,14 @@ void FWbChain::FillAge(float Dt)
 	{
 		TownsV.Reset();
 		auto StationIndex = [this](uint32 Id) { for (int32 J = 0; J < SitesV.Num(); ++J) { if (SitesV[J].Kind == EWbSiteKind::Station && SitesV[J].Id == Id) { return J; } } return -1; };
-		const std::vector<wbg::Town> Ts = C.towns();
-		const std::vector<wbg::TownGrowthInfo> Gs = bAge ? C.town_growths() : std::vector<wbg::TownGrowthInfo>();
+		if (St.TownsRev != C.towns_revision() || St.TownsMapRev != C.revision() || TownEvents.Num() > 0)
+		{
+			St.TownsRev = C.towns_revision(); St.TownsMapRev = C.revision();
+			St.TownsRead = C.towns();
+			St.GrowthsRead = bAge ? C.town_growths() : std::vector<wbg::TownGrowthInfo>();
+		}
+		const std::vector<wbg::Town>& Ts = St.TownsRead;
+		const std::vector<wbg::TownGrowthInfo>& Gs = St.GrowthsRead;
 		for (const wbg::Town& T : Ts)
 		{
 			FWbTown W;
@@ -551,6 +563,7 @@ void FWbChain::FillAge(float Dt)
 	}
 
 	// ---- passengers behind the people on platforms ----
+	if (St.PlatformsMapRev != C.revision()) { St.PlatformsMapRev = C.revision(); St.PlatformTiles.Reset(); }     // a station built, grown or gone
 	PlatformsV.Reset();
 	const int32 Pg = GoodIndex(TEXT("passengers"));
 	for (const FWbSite& S : SitesV)
@@ -558,7 +571,13 @@ void FWbChain::FillAge(float Dt)
 		if (S.Kind != EWbSiteKind::Station) { continue; }
 		FWbPlatformPeople P;
 		P.Station = S.Id; P.Town = S.Town; P.Waiting = S.Passengers; P.Cap = S.PassengerCap;
-		for (const wbg::PlatformView& V : C.station_view(S.Id).tiles) { P.Tiles.Add(FIntPoint(V.x, V.y)); }
+		TArray<FIntPoint>* Tiles = St.PlatformTiles.Find(S.Id);
+		if (!Tiles)
+		{
+			Tiles = &St.PlatformTiles.Add(S.Id);
+			for (const wbg::PlatformView& V : C.station_view(S.Id).tiles) { Tiles->Add(FIntPoint(V.x, V.y)); }
+		}
+		P.Tiles = *Tiles;
 		for (const FWbLoadingAt& A : LoadingV) { if (A.Station == S.Id && A.Good == Pg) { P.Train = A.Train; (A.bLoading ? P.bBoarding : P.bAlighting) = true; } }
 		for (int32 I = GoodsEventsV.Num() - 1; I >= 0 && Now - GoodsEventsV[I].At < 8.0; --I)
 		{

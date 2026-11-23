@@ -35,7 +35,7 @@ expect trains 2
 wait 10
 # Suggest on the line: a passing loop near its middle, its track and four signals as a ghost
 suggest on
-xmouse tile:79.5,88.4
+xmouse tile:75.5,88.4
 wait 14
 expect suggest_layout 2
 expect suggest_builds_min 0 8
@@ -43,7 +43,7 @@ expect preview_ok
 jshot loop_01_proposal_line
 cam 73.5 88.5 -30 14
 wait 10
-xmouse tile:79.5,88.4
+xmouse tile:75.5,88.4
 wait 14
 jshot loop_02_proposal_line_close
 xclick
@@ -52,7 +52,7 @@ expect exec_ok
 expect signals 4
 jshot loop_03_loop_built
 # at the first station: a second platform
-cam 66 88.5 -30 14
+cam 63 88.5 -30 14
 wait 10
 xmouse tile:62.5,88.4
 wait 14
@@ -65,7 +65,7 @@ wait 30
 expect exec_ok
 expect station_tiles 1 8
 # at the far station
-cam 82 88.5 -30 14
+cam 84 88.5 -30 14
 wait 10
 xmouse tile:84.5,88.4
 wait 14

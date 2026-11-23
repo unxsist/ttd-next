@@ -1124,6 +1124,26 @@ TEST(helper_proposes_a_passing_loop) {
   l.train_at(48, 10, true, true);
   l.train_at(5, 9, false, false);
   CHECK(run_clean(sim, 18000) >= 5);
+  // deterministic and saved: the same state from the command log (the proposals, their undo and redo, the trains),
+  // and through a save in the middle of the running
+  {
+    Sim replay = flat(58, 2);
+    for (const LoggedCommand& lc : sim.command_log()) {
+      while (replay.tick() < lc.tick) replay.step();
+      replay.exec(lc.cmd);
+    }
+    while (replay.tick() < sim.tick()) replay.step();
+    CHECK(replay.state_hash() == sim.state_hash());
+    Sim other;
+    CHECK(other.load(sim.save()));
+    CHECK(other.state_hash() == sim.state_hash());
+    for (int i = 0; i < 3000; ++i) {
+      sim.step();
+      other.step();
+    }
+    CHECK(other.state_hash() == sim.state_hash());
+    CHECK(suggest_signals(other, {26, 10}).layout == Layout::PassingLoop);
+  }
   // longer trains: the loop is sized for the longest train on the map
   Single m(46);
   const uint32_t d = m.sim.exec(BuildDepot{{9, 11}, Edge::S}).depots_added.front().id;

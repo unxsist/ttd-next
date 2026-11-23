@@ -193,7 +193,15 @@ wait 20
 expect exec_ok
 expect station_tiles 2 8
 expect signals_min 3
-# asked on the line now: everything is in place, nothing is offered twice
+# asked on the line now: everything is in place, nothing is offered twice (the train's card is closed first: the
+# pointer must be on the map; Esc drops the tool first, and Suggest stays switched on for the next time)
+xkey Escape
+chain cam plan:mid -35 18
+wait 10
+xmouse ui:tool_signal
+xclick
+wait 6
+expect tool signal
 xmouse plan:mid
 wait 12
 expect preview_refused

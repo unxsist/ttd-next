@@ -15,7 +15,8 @@
    the same colour and fade; World Position Offset poses a man who works on the spot (art/blender/tiles/life_works.py):
    part 1 the body leans about the hip, part 2 the arms and the tool rise about the shoulder (carried by the body),
    part 3 slides along X (the saw); custom data 0 the stroke's phase in cycles, 1 how much it works (0 at rest),
-   3 fade. Rigs with "Master": "work" in lf_rigs.json are instances of it (MI_lf_wk_chop, ...).
+   2 strokes a second (the phase runs on by that with the material's time, so a man working on steadily needs nothing
+   from the game), 3 fade. Rigs with "Master": "work" in lf_rigs.json are instances of it (MI_lf_wk_chop, ...).
 2. Every lf_*.glb as a plain (non-Nanite: World Position Offset on small meshes) static mesh /Game/Tiles/Life/SM_<id>.
 Prints TILES_IMPORT_OK at the end.
 """
@@ -81,10 +82,10 @@ CODE = (
     "return q - P;\n")
 
 
-WORK_VERSION = 2.0      # raise it when WORK_CODE changes: the importer then rebuilds M_TileWork in any checkout
+WORK_VERSION = 3.0      # raise it when WORK_CODE changes: the importer then rebuilds M_TileWork in any checkout
 WORK_PARAMS = ["HipX", "HipZ", "ShoulderX", "ShoulderZ", "TorsoBase", "TorsoSwing", "TorsoRest", "ArmBase", "ArmSwing", "ArmRest", "Shape", "Slide"]
 WORK_CODE = (
-    "float part = floor(U + 0.001); float u = frac(D0); float amt = saturate(D1); float dr = 0.01745329;\n"
+    "float part = floor(U + 0.001); float u = frac(D0 + D2 * T); float amt = saturate(D1); float dr = 0.01745329;\n"
     "float w0 = 0.5 + 0.5 * sin(u * 6.2831853);\n"
     "float t1 = saturate(u / 0.55); float k1 = (u - 0.55) / 0.15;\n"
     "float w1 = u < 0.55 ? t1 * t1 * (3.0 - 2.0 * t1) : (u < 0.70 ? 1.0 - k1 * k1 : 0.0);\n"
@@ -102,7 +103,7 @@ WORK_CODE = (
     "  q.x = HipX + dx_ * c_ + dz_ * s_; q.z = HipZ - dx_ * s_ + dz_ * c_;\n"
     "}\n"
     "if (part > 2.5 && part < 3.5) { q.x += amt * Slide * (2.0 * w - 1.0); }\n"
-    "q.y += (1.0 - amt) * 1.0 * sin(D0 * 6.2831853) * saturate(q.z / 170.0);\n"
+    "q.y += (1.0 - amt) * 1.0 * sin(u * 6.2831853) * saturate(q.z / 170.0);\n"
     "return q - P;\n")
 
 
@@ -122,6 +123,8 @@ def build_master(name="M_TileLife", code=CODE, params=PARAMS, version=None):
         inputs.append((p, g.scalar(p, defaults.get(p, 0.0))))
     if version is not None:
         inputs.append(("WorkVersion", g.scalar("WorkVersion", version)))     # read back by main() to see whether it is out of date
+        # the stroke's clock: the material's time, every 240 s again (the game gives a rate that fits it: custom data 2)
+        inputs.append(("T", g.node(unreal.MaterialExpressionTime, override_period=True, period=240.0)))
     delta = g.custom(code, inputs, output_type=F3, description="LifeMotion")
     xf = g.node(unreal.MaterialExpressionTransform, transform_source_type=unreal.MaterialVectorCoordTransformSource.TRANSFORMSOURCE_LOCAL,
                 transform_type=unreal.MaterialVectorCoordTransform.TRANSFORM_WORLD)

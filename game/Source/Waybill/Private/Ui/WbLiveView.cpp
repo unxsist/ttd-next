@@ -199,7 +199,10 @@ namespace
 			Rt->RenderTargetFormat = Tune.F(TEXT("ui.live_srgb"), 0.0f) > 0.5f ? RTF_RGBA8_SRGB : RTF_RGBA8;
 			Rt->ClearColor = FLinearColor(0.93f, 0.9f, 0.82f, 1.0f);
 			Rt->bAutoGenerateMips = false;
-			Rt->TargetGamma = Tune.F(TEXT("ui.live_gamma"), 0.0f);
+			// a display gamma of 2.2 on a plain 8-bit target: looked at three ways in the game beside the world
+			// (docs/steps/frames/n3_alive_live_colour.jpg), this is the one whose picture is lit as the game's;
+			// without it, and with the sRGB target, the window came out dark and hard
+			Rt->TargetGamma = Tune.F(TEXT("ui.live_gamma"), 2.2f);
 			Rt->InitAutoFormat(Tw, Th);
 			Rt->UpdateResourceImmediate(true);
 			Live().Target.Reset(Rt);

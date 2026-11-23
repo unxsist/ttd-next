@@ -72,8 +72,8 @@ bool FWbChain::ScriptTile(const FString& Tok, FVector2D& Out) const
 	}
 	if (Tok.StartsWith(TEXT("ghost:")))     // n5-first: the middle of the guide's ghost (ghost:0)
 	{
-		if (!GuideV.bGhost) { return false; }
-		const FIntRect& R = GuideV.GhostTiles;
+		if (!GuideV.bGhost && GuideV.CmdKind == 0) { return false; }
+		const FIntRect& R = GuideV.bGhost ? GuideV.GhostTiles : GuideV.CmdTiles;     // round 2: or the station, line or depot
 		Out = FVector2D((R.Min.X + R.Max.X) * 0.5, (R.Min.Y + R.Max.Y) * 0.5);
 		return true;
 	}
@@ -594,6 +594,13 @@ bool FWbChain::ScriptExpect(const TArray<FString>& A, bool& bOk, FString& Found)
 	{
 		bOk = GuideV.bGhost == (S(2) != TEXT("off")) && (S(3).IsEmpty() || GuideV.GhostStation == uint32(I(3)));
 		Found = GuideV.bGhost ? FString::Printf(TEXT("kind %d at %d,%d turn %d beside station %u"), GuideV.GhostKind, GuideV.GhostX, GuideV.GhostY, GuideV.GhostTurn, GuideV.GhostStation) : FString(TEXT("none"));
+		return true;
+	}
+	if (W == TEXT("cmdghost"))     // expect cmdghost station|track|depot|none (round 2), or hint: the dotted line
+	{
+		const FString Want = S(2);
+		bOk = Want == TEXT("hint") ? GuideV.bHintLine : Want == TEXT("none") ? GuideV.CmdKind == 0 : GuideV.CmdGhost == FName(*Want);
+		Found = FString::Printf(TEXT("%s %d,%d-%d,%d%s"), *GuideV.CmdGhost.ToString(), GuideV.CmdX, GuideV.CmdY, GuideV.CmdX1, GuideV.CmdY1, GuideV.bHintLine ? TEXT(" (a dotted line)") : TEXT(""));
 		return true;
 	}
 	if (W == TEXT("glow"))     // expect glow ID: the guide points at that panel button or tile

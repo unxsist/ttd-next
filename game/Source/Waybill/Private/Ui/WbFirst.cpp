@@ -14,6 +14,7 @@
 #include "WbChainDraw.h"
 #include "WbCommon.h"
 #include "WbGame.h"
+#include "WbLand.h"
 #include "WbTools.h"
 #include "WbTrains.h"
 #include "WbTune.h"

@@ -1,0 +1,63 @@
+# What the world beyond the map's edge and the chain's views cost a moving camera (the finding of
+# 05:15: the tour fell from 113 to 83.8 on the first milestone's package). The same tour, on against off:
+#   a  as shipped (the surround casts no shadow, its near trees do)
+#   b  no surround at all
+#   c  the surround as it was at the first milestone (the mesh casts shadows, every tree casts)
+#   d  as shipped, the chain's views frozen (what filling them costs)
+#   e  no surround and the views frozen (nothing of game-age's)
+#   f  as shipped, no trees beyond the edge
+#   UE_SLOT_EXCLUSIVE=1 tools/game/run.sh surround-perf tools/game/scripts/n3_surround_perf.txt --res 3440x1440
+world camps 1
+world mines 1
+seed 1
+play
+speed 1
+fps free
+preset 3
+cam 80 40 -45 60
+waitsec 8
+perf a_tour 12 tour
+cam 64 64 -45 128
+waitsec 3
+perf a_wide 5
+console wb.Set world.surround 0
+seed 1
+cam 80 40 -45 60
+waitsec 6
+perf b_tour 12 tour
+cam 64 64 -45 128
+waitsec 3
+perf b_wide 5
+console wb.Set world.surround 1
+console wb.Set world.surround_shadows 1
+console wb.Set world.surround_tree_shadows 2
+console wb.Set world.surround_trees 44
+seed 1
+cam 80 40 -45 60
+waitsec 6
+perf c_tour 12 tour
+cam 64 64 -45 128
+waitsec 3
+perf c_wide 5
+console wb.Set world.surround_shadows 0
+console wb.Set world.surround_tree_shadows 1
+console wb.Set world.surround_trees 30
+seed 1
+cam 80 40 -45 60
+waitsec 6
+console wb.Set debug.chain_freeze 1
+perf d_tour 12 tour
+console wb.Set world.surround 0
+seed 1
+cam 80 40 -45 60
+waitsec 6
+perf e_tour 12 tour
+console wb.Set debug.chain_freeze 0
+console wb.Set world.surround 1
+console wb.Set world.surround_trees 0
+seed 1
+cam 80 40 -45 60
+waitsec 6
+perf f_tour 12 tour
+console wb.Set world.surround_trees 30
+quit

@@ -787,6 +787,9 @@ void AWbChainDraw::BuildSurround()
 		SurroundComp->RegisterComponent();
 	}
 	SurroundComp->ClearAllMeshSections();
+	// The surround casts no shadow (05:15: a moving camera lost a quarter of its frame rate; one huge mesh that casts
+	// is drawn into every shadow page the camera uncovers). It still receives the clouds' and the map's shadows.
+	SurroundComp->SetCastShadow(FWbTune::Get().F(TEXT("world.surround_shadows"), 0.0f) > 0.5f);
 	for (auto& KV : SurroundSet) { if (KV.Value) { KV.Value->ClearInstances(); } }
 	if (FWbTune::Get().F(TEXT("world.surround"), 1.0f) < 0.5f) { return; }
 	const double T0 = FPlatformTime::Seconds();
@@ -929,6 +932,9 @@ void AWbChainDraw::BuildSurround()
 	{
 		// (world.surround_trees: how many tiles deep; 0: none. Kept modest: every tree there is drawn and shadowed)
 		const int32 Deep = FMath::Min(Mirror, int32(FWbTune::Get().F(TEXT("world.surround_trees"), 30.0f)));
+		// which of them cast a shadow: 0 none, 1 those within world.surround_tree_shadow_tiles of the edge, 2 all
+		const int32 ShadowMode = int32(FWbTune::Get().F(TEXT("world.surround_tree_shadows"), 1.0f));
+		const int32 ShadowDeep = ShadowMode >= 2 ? Deep : ShadowMode == 1 ? int32(FWbTune::Get().F(TEXT("world.surround_tree_shadow_tiles"), 8.0f)) : 0;
 		static const TCHAR* const Broad[4] = { TEXT("tree2_oak_a"), TEXT("tree2_lime_a"), TEXT("tree2_birch_a"), TEXT("tree2_oak_b") };
 		static const TCHAR* const Conifer[2] = { TEXT("tree2_spruce_a"), TEXT("tree2_pine_a") };
 		TMap<FName, TArray<FTransform>> B;
@@ -959,12 +965,34 @@ void AWbChainDraw::BuildSurround()
 					const FName Mesh = T.tree_kind >= 3 ? FName(Conifer[(R >> 20) & 1]) : FName(Broad[(R >> 20) & 3]);
 					if (!Game->Assets().HasArt(Mesh)) { continue; }
 					const double Sc = (T.trees >= 3 ? 0.95 : 0.7) + 0.3 * (((R >> 22) & 255) / 255.0);
-					B.FindOrAdd(Mesh).Add(FTransform(FRotator(0, ((R >> 4) & 1023) * (360.0 / 1024.0), 0), Wb::ToUE(P.X, P.Y, Z), FVector(Sc)));
+					// two groups a mesh: the near ones cast shadows, the far ones do not ("<mesh>|far")
+					const FName Key = D <= ShadowDeep ? Mesh : FName(*(Mesh.ToString() + TEXT("|far")));
+					B.FindOrAdd(Key).Add(FTransform(FRotator(0, ((R >> 4) & 1023) * (360.0 / 1024.0), 0), Wb::ToUE(P.X, P.Y, Z), FVector(Sc)));
 					++Trees;
 				}
 			}
 		}
-		Fill(SurroundSet, B, false);
+		for (const auto& KV : B)
+		{
+			TObjectPtr<UInstancedStaticMeshComponent>& Comp = SurroundSet.FindOrAdd(KV.Key);
+			if (!Comp)
+			{
+				FString Base = KV.Key.ToString(), Far;
+				const bool bFar = Base.Split(TEXT("|"), &Base, &Far);
+				Comp = NewObject<UInstancedStaticMeshComponent>(this);
+				Comp->SetupAttachment(RootComponent);
+				Comp->SetStaticMesh(Game->Assets().Mesh(FName(*Base)));
+				Comp->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+				Comp->SetMobility(EComponentMobility::Movable);
+				Comp->SetCastShadow(!bFar);
+				// as the map's trees: their wind does not throw their shadow pages away every frame
+				Comp->ShadowCacheInvalidationBehavior = EShadowCacheInvalidationBehavior::Rigid;
+				Comp->bAffectDistanceFieldLighting = false;
+				Comp->RegisterComponent();
+				AllComponents.Add(Comp);
+			}
+			Comp->AddInstances(KV.Value, false, true, false);
+		}
 	}
 	UE_LOG(LogWb, Display, TEXT("LogWb: surround: %d edge points, the map mirrored %d tiles and carried out %.0f, %d trees, in %.1f ms"), N, Mirror, Ring[Nr - 1], Trees, (FPlatformTime::Seconds() - T0) * 1000.0);
 }

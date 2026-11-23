@@ -623,6 +623,10 @@ int32_t town_takes(State& s, uint32_t station, Good g, uint32_t from_station, in
   if (unlock_locked_by(s, Unlock::TownSupplies)) return 0;  // towns do not want them yet
   if (test_only) return n;
   const int k = g == Good::Timber ? 0 : 1;
+  if (kTownsUseTimber && g == Good::Timber && s.stock[size_t(g)] > 0) {  // the town builds with the company's timber
+    s.stock[size_t(g)] = std::max<int64_t>(0, s.stock[size_t(g)] - n);
+    ++s.stock_rev;
+  }
   s.grow[i].got[k] += n;
   if (i < s.town_got[k].size()) s.town_got[k][i].add(s.tick, n);
   town_points(s, town, n * (k == 0 ? kGrowthPerTimber : kGrowthPerCoal));

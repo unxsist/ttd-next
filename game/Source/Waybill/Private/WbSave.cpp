@@ -29,6 +29,7 @@
 #include "Serialization/JsonSerializer.h"
 #include "Serialization/JsonWriter.h"
 #include "UObject/StrongObjectPtr.h"
+#include "UnrealClient.h"
 
 /** The version of the facts file (the core's bytes carry their own). */
 static const int32 GWbSaveFacts = 1;
@@ -46,6 +47,9 @@ struct FWbSaveState
 	bool bScript = false;
 	FString Dir;
 	uint64 LastTick = 0;            // the core's tick last frame (it falls back: a new map or a loaded game)
+	FName PictureFor;               // a screenshot of the world is asked for this save's picture
+	double PictureAsked = 0.0;
+	double WarpDebt = 0.0;
 };
 
 class FWbSaveImpl
@@ -188,6 +192,16 @@ public:
 		}
 	}
 
+	/** The picture of a save: the world as the camera sees it now, without the interface, asked of the engine (it
+	 *  arrives a frame later: FWbChain::OnShot). */
+	static void AskPicture(FWbChain& Ch, FName Id)
+	{
+		FWbSaveState& St = State(Ch);
+		if (FWbTune::Get().F(TEXT("save.picture"), 1.0f) < 0.5f || FScreenshotRequest::IsScreenshotRequested()) { return; }
+		St.PictureFor = Id; St.PictureAsked = FPlatformTime::Seconds();
+		FScreenshotRequest::RequestScreenshot(false);
+	}
+
 	static void MoveFiles(FWbChain& Ch, FName From, FName To)
 	{
 		IFileManager& Fm = IFileManager::Get();
@@ -293,6 +307,8 @@ bool FWbChain::SaveTo(FName Id, FString* Why)
 	St.TickAtSave = Game->Core().tick(); St.bHaveTick = true;
 	LastSavedAtV = FPlatformTime::Seconds();
 	bLastSaveAuto = bAuto;
+	++SavesWritten;
+	FWbSaveImpl::AskPicture(*this, To);
 	PostWorld(EWbWorldEventKind::Saved, bAuto ? 0u : 1u, TEXT("save"), FIntPoint(-1, -1), FVector::ZeroVector);
 	FWbSaveImpl::Scan(*this);
 	UE_LOG(LogWb, Display, TEXT("LogWb: saved %s (%d bytes) in %.1f ms"), *To.ToString(), int32(Bytes.size()), (FPlatformTime::Seconds() - T0) * 1000.0);
@@ -320,6 +336,31 @@ bool FWbChain::LoadFrom(FName Id, FString* Why)
 	return true;
 }
 
+bool FWbChain::OnShot(int32 Width, int32 Height, const TArray<FColor>& Pixels)
+{
+	FWbSaveState& St = FWbSaveImpl::State(*this);
+	if (St.PictureFor.IsNone()) { return false; }
+	const FName Id = St.PictureFor;
+	St.PictureFor = NAME_None;
+	if (FPlatformTime::Seconds() - St.PictureAsked > 5.0 || Width < 8 || Height < 8) { return true; }
+	// small: 480 across, the view's own shape
+	const int32 W = 480, H = FMath::Clamp(FMath::RoundToInt(480.0f * Height / Width), 120, 480);
+	TArray<FColor> Small;
+	FImageUtils::ImageResize(Width, Height, Pixels, W, H, Small, false, true);
+	for (FColor& C : Small) { C.A = 255; }
+	TArray64<uint8> Jpg;
+	FImageUtils::CompressImage(Jpg, TEXT("jpg"), FImageView(Small.GetData(), W, H), 85);
+	const FString File = FWbSaveImpl::Path(*this, Id, TEXT(".jpg"));
+	if (Jpg.Num() > 0 && IFileManager::Get().FileExists(*FWbSaveImpl::Path(*this, Id, TEXT(".wbsave"))) && FFileHelper::SaveArrayToFile(Jpg, *File))
+	{
+		++PicturesWritten;
+		St.Pictures.Remove(Id);
+		FWbSaveImpl::Scan(*this);
+		UE_LOG(LogWb, Display, TEXT("LogWb: save picture %s (%d x %d, %lld bytes)"), *File, W, H, (long long)Jpg.Num());
+	}
+	return true;
+}
+
 void FWbChain::SaveOnQuit()
 {
 	if (!Game) { return; }
@@ -327,7 +368,11 @@ void FWbChain::SaveOnQuit()
 	if (!St.bAuto || !Game->InGame() || Game->IsDemo()) { return; }
 	if (St.bHaveTick && St.TickAtSave == Game->Core().tick()) { return; }     // nothing played since the last save
 	if (!St.bHaveTick && Game->Core().tick() < 30 * 20) { return; }           // a map hardly looked at
-	SaveTo(TEXT("auto_0"));
+	// no frame comes after this one: the picture of the autosave before it stands in (a few minutes old at most)
+	const FString Before = FWbSaveImpl::Path(*this, TEXT("auto_0"), TEXT(".jpg"));
+	TArray<uint8> Old;
+	const bool bHad = FFileHelper::LoadFileToArray(Old, *Before, FILEREAD_Silent);
+	if (SaveTo(TEXT("auto_0")) && bHad) { FFileHelper::SaveArrayToFile(Old, *Before); }
 }
 
 void FWbChain::TickSaves(float Dt)
@@ -339,6 +384,14 @@ void FWbChain::TickSaves(float Dt)
 	const uint64 TickNow = Game->Core().tick();
 	if (TickNow < St.LastTick && !(St.bHaveTick && St.TickAtSave == TickNow)) { St.bHaveTick = false; St.SinceAuto = 0.0; }
 	St.LastTick = TickNow;
+	// scripts: the clock run faster (`warp N`: N times Normal), in whole core ticks beside the game's own
+	if (ScriptWarp > 1 && Game->GetSpeed() > 0)
+	{
+		St.WarpDebt += FMath::Clamp(double(Dt), 0.0, 0.1) * 30.0 * FMath::Max(0, ScriptWarp - Game->GetSpeed());
+		int32 Steps = 0;
+		while (St.WarpDebt >= 1.0 && Steps < 4000) { Game->Core().step(); St.WarpDebt -= 1.0; ++Steps; }
+		if (Steps >= 4000) { St.WarpDebt = 0.0; }
+	}
 	const bool bPlaying = Game->InGame() && !Game->IsDemo() && Game->GetScreen() == EWbScreen::None;
 	if (bPlaying && Game->GetSpeed() > 0) { HoursV += FMath::Clamp(double(Dt), 0.0, 0.25) / 3600.0; St.SinceAuto += FMath::Clamp(double(Dt), 0.0, 0.25); }
 	const double Every = FWbTune::Get().F(TEXT("save.auto_s"), 300.0f);

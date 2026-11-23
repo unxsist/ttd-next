@@ -609,6 +609,7 @@ void UWbGame::PaintOverlay(FWbDraw& D)
 void UWbGame::OnScreenshot(int32 Width, int32 Height, const TArray<FColor>& Pixels)
 {
 	if (FeedbackPtr && FeedbackPtr->OnShot(Width, Height, Pixels)) { return; }
+	if (ChainPtr && ChainPtr->OnShot(Width, Height, Pixels)) { return; }     // game-age 2b: a save's picture
 	if (ScriptPtr) { ScriptPtr->OnShot(Width, Height, Pixels); }
 }
 

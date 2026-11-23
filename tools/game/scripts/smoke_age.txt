@@ -1,0 +1,373 @@
+# The 2b smoke (the notes of step 2b-first-age sections 4 and 11): a slice of the first age on a fresh map (seed 1 with
+# towns, rivers, fields, camps and mines), built through the game's own input (stations, track, the Works tool, depots)
+# at the places core/tests/scripts/age-first.txt found on this map; vehicles and orders through the core as in
+# smoke_chain. The clock runs fast between the steps (`warp`).
+#   the log line, timber in the stock; two towns linked, passengers carried, a house built
+#   a second camp; Signalling and Coal open; a coal pit served, coal in the stock
+#   A stronger engine opens: a tender engine burns the coal, crawls when it is gone, runs again when coal comes back
+#   a save written with its picture, played on, loaded back to the same state
+#   Passenger service, Town supplies and Iron open; the ironworks placed, fed with coal and ore; iron in the stock
+#   tools/game/run.sh age tools/game/scripts/smoke_age.txt --res 3440x1440 [--packaged]
+world camps 1
+world mines 1
+seed 1
+play
+speed 0
+expect sandbox off
+expect age on
+expect camps_min 6
+expect sources pit >= 4
+expect sources mine >= 3
+expect sources pit >= 4 asleep
+expect sources mine >= 3 asleep
+expect strip timber open
+expect strip coal locked
+expect strip iron locked
+expect locked works_kind_1
+expect vehicle 6 locked
+expect vehicle 9 locked
+expect towns_min 3
+bail
+# a pit and a mine asleep
+chain cam pit:0 -40 14
+wait 30
+jshot n3_game_pit_dormant
+chain cam mine:0 -40 14
+wait 30
+jshot n3_game_mine_dormant
+
+# ---- the log line by the camp at 66 91: stations 1 and 2, the sawmill, depot 1, train 1 ----
+cam 74 88 -40 50
+wait 4
+tool station
+xdrag tile:61.5,88.5 tile:64.5,88.5 16
+expect exec_ok
+xdrag tile:83.5,88.5 tile:86.5,88.5 16
+expect exec_ok
+expect stations 2
+tool track
+xdrag tile:65.5,88.5 tile:82.5,88.5 30
+expect exec_ok
+action tool_works
+xmouse tile:83.5,89.5
+wait 6
+expect preview_ok
+xclick
+expect exec_ok
+expect works 1
+tool depot
+xmouse tile:67.5,89.2
+wait 4
+xclick
+expect exec_ok
+expect depots 1
+tool none
+cmd buy 1 0
+cmd buy 1 5
+cmd buy 1 5
+cmd buy 1 5
+cmd order 1 station 1
+cmd order 1 station 2
+fullload 1 0 on
+cmd start 1
+expect trains 1
+bail
+
+# ---- two towns linked: stations 3 and 4 with houses in reach, depot 2 ----
+cam 96 89 -40 56
+wait 4
+tool station
+xdrag tile:82.5,92.5 tile:85.5,92.5 16
+expect exec_ok
+action tool_turn
+xdrag tile:108.5,82.5 tile:108.5,85.5 16
+expect exec_ok
+action tool_turn
+expect stations 4
+tool track
+xdrag tile:86.5,92.5 tile:107.5,92.5 30
+expect exec_ok
+xmouse tile:108.25,92.25
+xclick
+expect exec_ok
+xdrag tile:108.5,91.5 tile:108.5,86.5 24
+expect exec_ok
+tool depot
+xmouse tile:87.5,93.2
+wait 4
+xclick
+expect exec_ok
+expect depots 2
+tool none
+speed 1
+warp 400
+until people 3 5 120
+expect passengers 3 >= 5
+expect passengers 4 >= 1
+until stock 1 120 300
+warp 1
+speed 0
+cmd buy 2 0
+expect exec_ok
+cmd buy 2 2
+cmd buy 2 2
+cmd buy 2 2
+cmd order 2 station 3
+cmd order 2 station 4
+cmd start 2
+expect trains 2
+bail
+speed 1
+warp 400
+until carried 0 30 300
+warp 1
+speed 0
+expect goods_event boarded passengers
+expect goods_event alighted passengers
+expect goods_event made timber
+expect goods_event loaded logs
+chain cam train:2 -35 12
+wait 6
+jshot n3_game_passengers
+
+# ---- the second camp (83 79) to the same sawmill: stations 5 and 6, depot 3, train 3 ----
+cam 82 80 -40 36
+wait 4
+tool station
+xdrag tile:82.5,76.5 tile:85.5,76.5 16
+expect exec_ok
+action tool_turn
+xdrag tile:79.5,83.5 tile:79.5,86.5 16
+expect exec_ok
+action tool_turn
+expect stations 6
+tool track
+xdrag tile:81.5,76.5 tile:80.5,76.5 12
+expect exec_ok
+xmouse tile:79.75,76.75
+xclick
+expect exec_ok
+xdrag tile:79.5,77.5 tile:79.5,82.5 20
+expect exec_ok
+tool depot
+xmouse tile:80.5,77.2
+wait 4
+xclick
+expect exec_ok
+expect depots 3
+tool none
+speed 1
+warp 400
+until stock 1 120 300
+warp 1
+speed 0
+cmd buy 3 0
+expect exec_ok
+cmd buy 3 5
+cmd buy 3 5
+cmd buy 3 5
+cmd order 3 station 5
+cmd order 3 station 6
+fullload 3 0 on
+cmd start 3
+expect trains 3
+bail
+
+# ---- Signalling, then Coal: the pits wake, coal comes into the strip ----
+speed 1
+warp 1500
+until nodeid 1 0 300
+until nodeid 6 0 300
+warp 1
+speed 0
+expect unlocked tool_signal
+expect sources pit >= 4 awake
+expect sources mine >= 3 asleep
+expect strip coal open
+expect vehicle 6 open
+expect news woke
+expect world_event woke
+bail
+chain cam site:8 -40 14
+wait 30
+jshot n3_game_pit_awake
+
+# ---- the coal line from the pit at 119 105: stations 7 and 8, depot 4, train 4 with coal wagons ----
+cam 118 100 -40 30
+wait 4
+tool station
+xdrag tile:114.5,102.5 tile:117.5,102.5 16
+expect exec_ok
+action tool_turn
+xdrag tile:120.5,95.5 tile:120.5,98.5 16
+expect exec_ok
+action tool_turn
+expect stations 8
+tool track
+xdrag tile:118.5,102.5 tile:119.5,102.5 12
+expect exec_ok
+xmouse tile:120.25,102.25
+xclick
+expect exec_ok
+xdrag tile:120.5,101.5 tile:120.5,99.5 16
+expect exec_ok
+tool depot
+xmouse tile:119.5,103.2
+wait 4
+xclick
+expect exec_ok
+expect depots 4
+tool none
+speed 1
+warp 400
+until stock 1 120 300
+warp 1
+speed 0
+cmd buy 4 0
+expect exec_ok
+cmd buy 4 6
+expect exec_ok
+cmd buy 4 6
+cmd buy 4 6
+cmd order 4 station 7
+cmd order 4 station 8
+fullload 4 0 on
+cmd start 4
+expect trains 4
+bail
+speed 1
+warp 400
+until load 4 30 300
+warp 1
+speed 0
+chain cam train:4 -35 10
+wait 6
+jshot n3_game_coal_loading
+speed 1
+warp 400
+until stock 2 60 300
+expect stock coal >= 60
+expect goods_event loaded coal
+bail
+
+# ---- A stronger engine opens (coal loaded, two towns linked): a tender engine on a third camp's line ----
+warp 1500
+until nodeid 2 0 600
+warp 1
+speed 0
+expect vehicle 3 open
+expect vehicle 3 burns
+# the coal train stops: no more coal comes in
+cmd stop 4
+chain plan 3
+expect plan 3
+bail
+tool station
+chain cam plan:3mid -35 30
+wait 4
+xdrag plan:3a0 plan:3a1 20
+expect exec_ok
+xdrag plan:3b0 plan:3b1 20
+expect exec_ok
+expect stations 10
+tool track
+xdrag plan:3line0 plan:3line1 30
+expect exec_ok
+tool depot
+xmouse plan:3depot
+wait 4
+xclick
+expect exec_ok
+expect depots 5
+tool none
+speed 1
+warp 400
+until stock 1 300 600
+warp 1
+speed 0
+cmd buy 5 3
+expect exec_ok
+cmd buy 5 5
+cmd buy 5 5
+cmd order 5 station 9
+cmd order 5 station 10
+cmd start 5
+expect trains 5
+expect burns 5 1
+expect burns 1 0
+expect crawl 5 0
+bail
+speed 1
+warp 200
+waitsec 2
+warp 1
+chain cam train:5 -35 10
+wait 20
+jshot n3_game_tender_running
+# it burns the stock's coal by distance; with the coal train stopped the stock runs dry and it crawls
+warp 3000
+until crawl 5 1 600
+warp 1
+expect crawl 5 1
+expect crawling >= 1
+expect stock coal <= 0
+expect strip coal low
+expect news crawl
+expect world_event crawl
+expect goods_event burned coal
+bail
+chain cam train:5 -35 10
+wait 40
+jshot n3_game_crawl
+# coal again: the coal train goes on, the tender engine runs freely
+cmd start 4
+warp 400
+until crawl 5 0 300
+warp 1
+expect crawl 5 0
+expect world_event fed
+speed 0
+bail
+
+# ---- a save by hand with its picture; played on; loaded back to the same state ----
+cam 96 90 -40 44
+wait 6
+savegame slot 0
+expect save slot_0 used
+until pictures 0 1 10
+expect save slot_0 picture
+expect continue
+mark hash saved
+speed 1
+warp 400
+waitsec 2
+warp 1
+speed 0
+expect hash_not saved
+loadgame slot 0
+wait 6
+expect hash saved
+expect trains 5
+expect stations 10
+expect age on
+expect sources pit >= 4 awake
+savegame auto
+savegame auto
+expect save auto_0 used
+expect save auto_1 used
+bail
+
+# ---- passengers: a house built in a town the trains serve ----
+speed 1
+warp 3000
+until built 0 1 600
+warp 1
+speed 0
+expect houses_built >= 1
+expect world_event house
+bail
+
+# nothing drawn without its art, nothing in the engine's default material
+expect stand_ins_max 0
+expect default_materials_max 0
+quit

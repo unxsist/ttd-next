@@ -33,11 +33,16 @@ A town gathers **growth points**:
 - **Towns want timber and coal once the Town supplies node opens.** A train sets them down at a station of the town
   (`StationPeople::town`); they are used up at once. Open wagons carry timber from a sawmill's station (a sawmill hands
   its timber to its station from then on); coal wagons carry coal from a pit.
-- Deliveries never change the stock (`18-fuel.md`): timber counted when it was sawn, coal when it was loaded. Feeding a
-  town costs trains, not goods.
-  - **Sharpened from the plan**, which had the goods "used up on delivery... the only place where the stock's goods
-    leave the map". The wagons' goods are used up; the stock's count is not lowered, so the strip never falls for a
-    reason the player did not choose, and no delivery can be refused for an empty stock.
+- **Timber set down in a town is spent: it leaves the stock**, as building with it does (`kTownsUseTimber`). The
+  town builds its houses with the company's timber: a timber train to a town is a choice between growing the town
+  and keeping the timber. If the stock holds less than the wagons bring, the town still takes it all and the stock
+  stops at nothing.
+- **Coal set down in a town does not leave the stock** (`18-fuel.md`): it was counted when loaded, and it stays the
+  engines' fuel.
+  - **Sharpened from the plan**, which had both goods leave the stock in towns ("the only place where the stock's
+    goods leave the map"). Timber does. Coal does not: a coal line that ends at a town's station would stop fuelling
+    the engines the moment towns start to want coal, and the player who changed nothing would find the trains
+    crawling.
 
 ## How a town grows
 

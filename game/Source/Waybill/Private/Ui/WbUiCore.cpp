@@ -1910,7 +1910,7 @@ void FWbDraw::PictureButton(const FWbRect& R, FName Pic, EWbLook S, float Pulse,
 		const float Ps = FMath::RoundToFloat(R.W * 0.2f);
 		Padlock(R.R() - Ps * 0.75f - 3.0f, R.B() - Ps * 0.75f - 3.0f, Ps);
 	}
-	if (S == EWbLook::Active) { Fill(FWbRect(R.X + 5.0f, R.B() - 3.0f, R.W - 10.0f, 3.0f), L.Accent, 1.5f); }
+	if (S == EWbLook::Active && !bNoActiveLine) { Fill(FWbRect(R.X + 5.0f, R.B() - 3.0f, R.W - 10.0f, 3.0f), L.Accent, 1.5f); }
 	EndControl();
 }
 

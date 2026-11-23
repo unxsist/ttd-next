@@ -492,6 +492,8 @@ public:
 	// ---- ui-alive: motion (see FWbUiMotion above; the manner is the same everywhere) ----
 	/** The springs and one-shots. */
 	FWbUiMotion M;
+	/** PictureButton leaves out an active button's teal line (the bar draws one line that glides between its tools). */
+	bool bNoActiveLine = false;
 	/** A card, a tray or a tray icon that arrives and leaves softly: everything drawn until EndArrive belongs to it.
 	 *  While it arrives it fades in and moves the last few pixels into place (How); when it is no longer drawn it
 	 *  leaves the same way back by itself (the list replays what it last drew, fading, for about 120 ms: the caller

@@ -294,6 +294,7 @@ bool FWbScript::Run(const FString& Raw)
 	// ui-alive: the flourishes and the flights by hand (films and measuring): `cheer deed|first|town|node|age`,
 	// `fly in|out GOOD COUNT tile:X,Y`, `motion on|off` (the Motion setting, not saved)
 	else if (C == TEXT("cheer")) { Game->Hud().ScriptCheer(Arg); }
+	else if (C == TEXT("uibusy")) { Game->Hud().ScriptBusy(FCString::Atof(*Arg)); }
 	else if (C == TEXT("motion")) { Game->Settings().bUiMotion = Arg != TEXT("off"); }
 	else if (C == TEXT("fly") && A.Num() >= 5)
 	{

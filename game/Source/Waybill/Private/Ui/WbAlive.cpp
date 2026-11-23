@@ -149,6 +149,22 @@ void FWbHud::Alive(float Dt)
 		SeenNode.Reset(); SeenDeed.Reset(); SeenNews.Reset(); SeenLow.Reset();
 		StockHeld.Reset(); Flies.Reset(); Cheers.Reset(); WokeAt.Reset(); JustUnlocked.Reset();
 	}
+	// measuring (`uibusy`): goods fly every third of a second from the middle of the view, a flourish every two seconds
+	if (BusyLeft > 0.0f)
+	{
+		BusyLeft -= Dt;
+		BusyClock += Dt;
+		const int32 Step = int32(BusyClock / 0.33f);
+		if (Step != BusyStep)
+		{
+			BusyStep = Step;
+			const FVector2f Mid(W * (0.35f + 0.3f * FMath::Frac(Step * 0.37f)), H * (0.4f + 0.25f * FMath::Frac(Step * 0.61f)));
+			for (int32 i = 0; i < 3; ++i) { Fly(Step % 2 == 0 ? FName(TEXT("good_timber")) : FName(TEXT("good_logs")), Mid, FVector2f(60.0f + 20.0f * i, 50.0f), 26.0f, 0.07f * i, StockBumpKey(Step % 2)); }
+			if (Step % 6 == 0) { ScriptCheer(Step % 12 == 0 ? TEXT("node") : TEXT("deed")); }
+			if (Step % 6 == 3) { ScriptCheer(TEXT("first")); }
+		}
+	}
+
 	// goods on the move (game-age's events, each with its place and count): what raises the stock flies from its place
 	// to the chip; what the stock pays flies from the chip to the place. Fuel burnt is a steady trickle: no flight, the
 	// number just rolls. A busy works would send a picture every second or two for ever, so each place gathers what

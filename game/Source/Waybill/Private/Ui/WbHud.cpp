@@ -372,6 +372,11 @@ void FWbHud::Paint(FSlateWindowElementList& Out, int32& Layer, const FVector2f& 
 	W = Size.X / Scale;
 	H = Size.Y / Scale;
 	MouseRef = Game->Pointer / Scale;
+	if (BusyLeft > 0.0f && BarRect.W > 0.0f)
+	{
+		// uibusy (measuring): the pointer sweeps the bar, so every button lifts and wakes in turn
+		MouseRef = FVector2f(BarRect.X + BarRect.W * FMath::Frac(BusyClock * 0.6f), BarRect.Y + BarRect.H * 0.5f);
+	}
 	Icons.Update();
 	Fonts.Trim(Now);
 	D.Begin(Scale, &Fonts, &Icons, &Glyphs);

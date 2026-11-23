@@ -44,7 +44,7 @@ EWbLook FWbHud::Hit(FName Id, const FWbRect& R, bool bActive, bool bLocked)
 {
 	Ctls.Add({ Id, R, bLocked });
 	const bool bHover = R.Contains(MouseRef);
-	D.Touch(FWbDraw::ControlKey(Id, R), R, bHover, bHover && Pressed == Id, bLocked);     // ui-alive: it lifts under the pointer and dips when pressed
+	D.Touch(FWbDraw::ControlKey(Id, R), R, bHover && !bActive, bHover && Pressed == Id, bLocked);     // ui-alive: it lifts under the pointer and dips when pressed (the tool in hand stays down)
 	if (bLocked) { return EWbLook::Locked; }
 	if (bHover && Pressed == Id) { return EWbLook::Pressed; }
 	if (bActive) { return EWbLook::Active; }
@@ -110,6 +110,9 @@ void FWbHud::Bar()
 
 	float X = R.X + Pad;
 	const float Y = R.Y + Pad;
+	// ui-alive: one teal line under the tool in hand, gliding from tool to tool
+	D.bNoActiveLine = D.M.bOn;
+	float ActiveX = -1.0f;
 	for (int32 i = 0; i < Nb; ++i)
 	{
 		const FBarButton& B = GBar[i];
@@ -117,6 +120,7 @@ void FWbHud::Bar()
 		const FName Id(B.Id);
 		const FWbLock Lk = Ch.Lock(Id);
 		const bool bActive = BarActive(B.Id);
+		if (bActive && ActiveX < 0.0f) { ActiveX = Br.X; }
 		const EWbLook S = Hit(Id, Br, bActive, Lk.bLocked);
 		const float Pulse = !bActive && !Lk.bLocked && PulseId == B.Id ? Bre : 0.0f;
 		// ui-alive: a button that a node just unlocked wakes: it pops once, rings spread from it, a light crosses it,
@@ -143,6 +147,19 @@ void FWbHud::Bar()
 		}
 		Tip(Id, Br, B.Name, B.Key, Lk.bLocked ? Lk.NodePicture : FName());
 		X += Bw + Gap;
+	}
+	D.bNoActiveLine = false;
+	if (D.M.bOn)
+	{
+		const uint64 Ka = WbKey(TEXT("bar_line_a")), Kx = WbKey(TEXT("bar_line_x"));
+		if (ActiveX >= 0.0f)
+		{
+			if (BarLineAlpha <= 0.02f) { D.M.Set(Kx, ActiveX); }     // it appears where the tool is; it glides only from tool to tool
+			BarLineX = ActiveX;
+		}
+		BarLineAlpha = D.M.To(Ka, ActiveX >= 0.0f ? 1.0f : 0.0f, 30.0f);
+		const float Lx = D.M.To(Kx, BarLineX, 32.0f);
+		if (BarLineAlpha > 0.0f && BarLineX >= 0.0f) { D.Fill(FWbRect(Lx + 5.0f, Y + Bh - 3.0f, Bw - 10.0f, 3.0f), L.Accent.MulA(BarLineAlpha), 1.5f); }
 	}
 	X += 14.0f - Gap;
 	D.Divider(X - 7.0f, R.Y + 14.0f, R.H - 28.0f);

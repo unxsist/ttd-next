@@ -92,6 +92,9 @@ public:
 	/** Scripts (`cheer deed|first|town|node|age`, WbScript.cpp): the flourish as the game would start it, from the goal
 	 *  card or the tray, with the selected node's picture. */
 	void ScriptCheer(const FString& Kind);
+	/** Scripts (`uibusy SECONDS`): a busy interface for measuring: the pointer sweeps the bar (every button lifts and
+	 *  wakes in turn), goods fly every third of a second, a flourish every two seconds. */
+	void ScriptBusy(float Seconds) { BusyLeft = Seconds; }
 	/** A stock chip's rectangle by good (last frame; false while it is not shown). */
 	bool StockChipRect(int32 Good, FWbRect& Out) const { const FWbRect* R = StockRects.Find(Good); if (R) { Out = *R; } return R != nullptr; }
 	/** The spring a stock chip bumps on (kick it to bump the chip). */
@@ -219,6 +222,9 @@ private:
 	bool bHaveBuildAt = false;
 	bool bTrayWasOpen = false;
 	FName TrayAnchor;
+	float BarLineX = -1.0f, BarLineAlpha = 0.0f;     // the teal line under the tool in hand
+	float BusyLeft = 0.0f, BusyClock = 0.0f;     // uibusy (measuring)
+	int32 BusyStep = 0;
 
 	// ---- ui-panels (2a): the context panel, the research tree and the world chips are drawn by FWbPanels (Ui/WbPanels.h:
 	// Ui/WbDock.cpp, Ui/WbResearchUi.cpp, Ui/WbWorldChips.cpp), a view onto the HUD made where it draws ----

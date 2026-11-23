@@ -205,6 +205,23 @@ void AWbCameraRig::TickRig(float Dt, const FVector2f& InViewSize, TFunctionRef<d
 	Apply();
 }
 
+void AWbCameraRig::Follow(const FVector& World, float Dt)
+{
+	// a follow that starts (or comes back after a frame without) glides from where the view is; after that the focus
+	// is the engine plus a step that only shrinks, so the engine keeps its place on the screen whatever the frame time
+	if (FollowFrame + 1 != GFrameCounter || bGrab || bAnchor) { FollowOff = FVector2D(Cur.Focus.X - World.X, Cur.Focus.Y - World.Y); }
+	FollowFrame = GFrameCounter;
+	const float Rate = FWbTune::Get().F(TEXT("cam.ease"), 16.0f);
+	FollowOff *= FMath::Exp(-Rate * FMath::Clamp(Dt, 0.0f, 0.1f));
+	if (FollowOff.SizeSquared() < 0.01) { FollowOff = FVector2D::ZeroVector; }
+	Cur.Focus.X = World.X + FollowOff.X;
+	Cur.Focus.Y = World.Y + FollowOff.Y;
+	Tgt.Focus.X = Cur.Focus.X;
+	Tgt.Focus.Y = Cur.Focus.Y;
+	Clamp(Cur);
+	Apply();
+}
+
 void AWbCameraRig::Apply()
 {
 	SetActorLocationAndRotation(Eye(Cur), Rot(Cur));

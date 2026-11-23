@@ -32,6 +32,10 @@ public:
 	void SetMap(int32 W, int32 H);
 	/** Places the view at once (no easing). */
 	void Place(const FVector2D& FocusTiles, double Yaw, double TilesAcross);
+	/** n5-sharp: Follow, called every frame after the trains are placed with the engine where it is drawn this frame:
+	 *  the view keeps it exactly where it is on the screen (the step from where the view was eases away), so a moving
+	 *  train does not swing against the screen with every uneven frame. */
+	void Follow(const FVector& World, float Dt);
 	/** Per frame: eases toward the target, follows the ground height, keeps the anchored point under the pointer. */
 	void TickRig(float Dt, const FVector2f& ViewPx, TFunctionRef<double(double, double)> GroundZ);
 
@@ -71,6 +75,8 @@ private:
 	double MaxDist() const;
 
 	FWbView Cur, Tgt;
+	FVector2D FollowOff = FVector2D::ZeroVector;     // n5-sharp: the focus less the followed engine, easing to 0
+	uint64 FollowFrame = 0;
 	FVector2f ViewSize = FVector2f(1920.0f, 1080.0f);
 	int32 MapW = 128, MapH = 128;
 	bool bGrab = false;

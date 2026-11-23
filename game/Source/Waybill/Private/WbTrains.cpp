@@ -15,6 +15,8 @@
 #include "Misc/App.h"
 #include "Misc/FileHelper.h"
 #include "HAL/FileManager.h"
+#include "RenderTimer.h"
+#include "RHI.h"
 #include "NiagaraComponent.h"
 #include "NiagaraSystem.h"
 
@@ -413,7 +415,11 @@ void AWbTrains::TraceFrame(float Dt, float Alpha)
 	if (TraceP.Num() == 0 || !Game->GetRig()) { return; }
 	const AWbCameraRig* R = Game->GetRig();
 	const FVector Eye = R->GetActorLocation();
+	const float GameMs = FPlatformTime::ToMilliseconds(GGameThreadTime), RenderMs = FPlatformTime::ToMilliseconds(GRenderThreadTime), GpuMs = FPlatformTime::ToMilliseconds(RHIGetGPUFrameCycles(0));
+	// a slow frame is named in the log, so it lines up with what else the log says happened then
+	if (Dt > 0.03f) { UE_LOG(LogWb, Display, TEXT("LogWb: trace: slow frame %.1f ms (game %.1f, render %.1f, gpu %.1f)"), Dt * 1000.0f, GameMs, RenderMs, GpuMs); }
 	FString L = FString::Printf(TEXT("%d,%.6f,%.3f,%.4f,%d,%.2f,%.2f,%.2f"), int32(FWbTune::Get().F(TEXT("train.trace_part"), 0.0f)), FPlatformTime::Seconds(), Dt * 1000.0f, Alpha, Game->GetSpeed(), Eye.X, Eye.Y, Eye.Z);
+	L += FString::Printf(TEXT(",%.2f,%.2f,%.2f"), GameMs, RenderMs, GpuMs);
 	for (const FVector& P : TraceP)
 	{
 		FVector2f Px(-1.0f, -1.0f);

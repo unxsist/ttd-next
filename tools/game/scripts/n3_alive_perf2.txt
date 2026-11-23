@@ -40,4 +40,22 @@ waitsec 2
 perf b_off_3 8
 waitsec 1
 jshot n3_alive_perf2_b
+# the window's picture against the game's own: its target as it is (8 bits, no curve), with the sRGB curve, with a
+# display gamma of 2.2 (the target is made anew when the window has been off for two seconds)
+console wb.Set ui.live 1
+waitsec 3
+jshot n3_alive_look_plain
+console wb.Set ui.live 0
+waitsec 3
+console wb.Set ui.live_srgb 1
+console wb.Set ui.live 1
+waitsec 3
+jshot n3_alive_look_srgb
+console wb.Set ui.live 0
+waitsec 3
+console wb.Set ui.live_srgb 0
+console wb.Set ui.live_gamma 2.2
+console wb.Set ui.live 1
+waitsec 3
+jshot n3_alive_look_gamma
 quit

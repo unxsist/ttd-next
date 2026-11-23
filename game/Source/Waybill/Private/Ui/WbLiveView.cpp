@@ -98,7 +98,8 @@ namespace
 				for (int32 i = 0; i < Mesh->GetNumMaterials() && !bSeeThrough; ++i)
 				{
 					const UMaterialInterface* Mat = Mesh->GetMaterial(i);
-					bSeeThrough = Mat && IsTranslucentBlendMode(Mat->GetBlendMode());
+					const EBlendMode Mode = Mat ? Mat->GetBlendMode() : BLEND_Opaque;
+					bSeeThrough = Mode != BLEND_Opaque && Mode != BLEND_Masked;
 				}
 				if (bSeeThrough) { C->HideComponent(Mesh); }
 			}

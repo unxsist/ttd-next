@@ -385,8 +385,10 @@ void FWbHud::Settings()
 	{
 		const float Cx = R.X + 22.0f + (i % 2) * (Cw + 24.0f);
 		const float Cy = Y + (i / 2) * 19.0f;
-		D.TextBox(Cx, Cy, 18.0f, Keys[i].Key, F(400, 11.5f), L.Ink2);
+		const float Nw = D.TextBox(Cx, Cy, 18.0f, Keys[i].Key, F(400, 11.5f), L.Ink2);
+		const float Vw = D.TextW(Keys[i].Value, FWbFont::Tight(10.5f));
 		D.TextBox(Cx, Cy, 18.0f, Keys[i].Value, FWbFont::Tight(10.5f), L.Ink, Cw, 1.0f);
+		if (GWbTicket) { D.Leader(Cx + Nw + 6.0f, Cx + Cw - Vw - 6.0f, Cy + 13.0f, 0.8f); }     // ticket: a timetable's dots from the name to its key
 	}
 }
 
@@ -422,6 +424,7 @@ void FWbHud::Paint(FSlateWindowElementList& Out, int32& Layer, const FVector2f& 
 	Icons.Update();
 	Fonts.Trim(Now);
 	D.Begin(Scale, &Fonts, &Icons, &Glyphs);
+	if (GWbTicket && Game) { static uint32 TuneRev = 0; if (TuneRev != FWbTune::Get().Revision) { TuneRev = FWbTune::Get().Revision; D.L.PaperA = FWbTune::Get().F(TEXT("ui.paper"), 0.85f); } }     // ticket: the grain's strength, live
 	PrevCtls = MoveTemp(Ctls); Ctls.Reset();
 	PrevPanes = MoveTemp(Panes); Panes.Reset();
 	bHoverTip = false;

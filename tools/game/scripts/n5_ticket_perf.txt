@@ -1,0 +1,29 @@
+# n5-ticket: what the ticket look costs. The demo railway's busy junction (ten trains) at 30 tiles, a train's card open
+# (the most cards on screen at once: the tray, the goal card, the bar, the train's card, the world's tags), Top. In one
+# run the paper's grain on, off, on (ui.paper); run it twice, the second time with -tune=<file: ui.ticket = 0> for the
+# look of step 2a (Inter, round cards). An editor run, the slot to itself: the differences count, not the figures.
+#   UE_SLOT_EXCLUSIVE=1 UE_SLOT_WAIT_MIN=300 tools/game/run.sh ticket-perf tools/game/scripts/n5_ticket_perf.txt --res 3440x1440
+load demo.wbsave
+play
+preset 3
+speed 1
+fps free
+cam 79 53 -135 30
+open train 1
+waitsec 8
+perf p_on_1 8
+waitsec 1
+console wb.Set ui.paper 0
+waitsec 2
+perf p_off_1 8
+waitsec 1
+console wb.Set ui.paper 0.85
+waitsec 2
+perf p_on_2 8
+waitsec 1
+console wb.Set ui.paper 0
+waitsec 2
+perf p_off_2 8
+console wb.Set ui.paper 0.85
+jshot ticket_perf_view
+quit

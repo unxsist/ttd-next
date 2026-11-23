@@ -3,8 +3,13 @@
 # is, once with -tune=<a file holding "ui.ticket = 0"> for the same frames in step 2a's look (the "before").
 #   UE_SLOT_SHARE=1 tools/game/run.sh ticket-frames tools/game/scripts/n5_ticket_frames.txt --res 3440x1440
 preset 3
-wait 90
+wait 60
+title
+wait 60
 jshot n5_ticket_title
+xmouse ui:menu_newmap
+wait 30
+jshot n5_ticket_title_hover
 loadgame slot 3
 play
 preset 3

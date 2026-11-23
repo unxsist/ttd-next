@@ -298,7 +298,7 @@ struct FWbLook
 	// a dotted leader), used at the alphas below. Stamp: the oxblood of the ink stamp and of warnings.
 	FWbCol Rule = FWbCol::Hex(0x24302A, 1.0f);
 	FWbCol Stamp = FWbCol::Hex(0x8E2A22);
-	float RuleA = 0.42f, FrameA = 0.26f, LeaderA = 0.42f;   // a card's double rule, a well's label frame, a leader's dots
+	float RuleA = 0.5f, FrameA = 0.3f, LeaderA = 0.48f;   // a card's double rule, a well's label frame, a leader's dots
 	float Notch = 6.0f, NotchWell = 2.5f;                  // the concave cut of a card's corners, of a well's
 	float RuleInset = 2.5f, RuleGap = 1.8f;                // the double rule: how far inside the edge, the gap between
 	float PaperA = 0.85f;                                  // how strongly the paper's grain shows (tune ui.paper)

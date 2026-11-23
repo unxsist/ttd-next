@@ -90,7 +90,7 @@ private:
 	bool SignalCommand(wbg::Cmd& C) const;
 	void ShowSignal(const wbg::Cmd& C);
 	uint8 DragPiece = 0xFF, DragDir = 0;     // the signal drag's first piece and direction
-	FIntPoint SuggestTile = FIntPoint(-1, -1);
+	mutable FIntPoint SuggestTile = FIntPoint(-1, -1);     // signals-2: Suggest just placed here: no "already in place" until the pointer moves
 	static bool SameCmd(const wbg::Cmd& A, const wbg::Cmd& B);
 
 	UWbGame* Game = nullptr;

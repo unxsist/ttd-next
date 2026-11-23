@@ -300,6 +300,10 @@ bool FWbTools::SignalCommand(wbg::Cmd& C) const
 		C.kind = wbg::CmdKind::PlaceSuggested; C.x = Tx; C.y = Ty;
 		// signals-2: track, a station or a depot under the pointer answers for itself; anywhere else the suggestion a tray
 		// icon led to stays in hand
+		// right after a click placed the suggestion the pointer still rests there: nothing is said until it moves (a red
+		// "already in place" read as a refusal of what had just been built)
+		if (bHover && HoverTile == SuggestTile) { return false; }
+		SuggestTile = FIntPoint(-1, -1);
 		const bool bOwn = bHover && (Core.tile(Tx, Ty).pieces != 0 || Core.tile(Tx, Ty).station != 0 || Core.tile(Tx, Ty).depot != 0);
 		if (!bOwn && PinnedSuggest.X >= 0) { C.x = PinnedSuggest.X; C.y = PinnedSuggest.Y; return true; }
 		return bOwn;
@@ -670,7 +674,7 @@ void FWbTools::Release()
 		bLastExecOk = LastExec.ok;
 		++ExecCount;
 		if (LastExec.ok && C.kind == wbg::CmdKind::PlaceWorks) { QuietTile = HoverTile; }     // 2a (playtest finding 7)
-		if (LastExec.ok && C.kind == wbg::CmdKind::PlaceSuggested) { PinnedSuggest = FIntPoint(-1, -1); }     // signals-2: placed
+		if (LastExec.ok && C.kind == wbg::CmdKind::PlaceSuggested) { PinnedSuggest = FIntPoint(-1, -1); SuggestTile = HoverTile; }     // signals-2: placed
 		if (!LastExec.ok) { UE_LOG(LogWb, Display, TEXT("LogWb: tool %s refused: %s"), Name(Tool), UTF8_TO_TCHAR(LastExec.text.c_str())); }
 		else if (!CostText(LastExec).IsEmpty()) { Game->Hud().AddFloat(TEXT("−") + CostText(LastExec), HitUE); }     // 2a: the goods it took
 		// A placed train or a single tunnel puts nothing more in hand; the tool stays, as TTD's do.

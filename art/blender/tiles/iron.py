@@ -28,7 +28,7 @@ _before = set(AG.PARTS)
 part = AG.part
 
 # in the game the first stove plate ((0.30, 0.33, 0.37), metal 0.3) went near black: lighter, blue-grey, not metallic
-C.PALETTE.update({"wk_stove": ((0.43, 0.48, 0.55), 0.6, 0.0), "wk_sand": ((0.74, 0.66, 0.50), 0.97, 0.0)})
+C.PALETTE.update({"wk_stove": ((0.37, 0.41, 0.47), 0.6, 0.0), "wk_sand": ((0.74, 0.66, 0.50), 0.97, 0.0)})
 
 FUR = (-2.0, 2.0)                     # the furnace's axis
 SMOKE = (9.0, 16.0, 30.0)

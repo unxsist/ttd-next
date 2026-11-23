@@ -34,7 +34,7 @@ C.PALETTE.update({
     "wk_red": ((0.50, 0.17, 0.13), 0.6, 0.0),            # red oxide paint: the winding wheel, the skip, the crane's gear
     "wk_glow": ((1.0, 0.42, 0.10), 0.5, 0.0),            # molten iron: emissive in the game (GLOW_SLOTS)
     "wk_dark": ((0.035, 0.035, 0.04), 1.0, 0.0),         # the inside of an adit, a shaft, a furnace arch
-    "wk_stove": ((0.43, 0.48, 0.55), 0.6, 0.0),          # riveted plate, blue-grey: the hot-blast stoves, the gas main
+    "wk_stove": ((0.37, 0.41, 0.47), 0.6, 0.0),          # riveted plate, blue-grey: the hot-blast stoves, the gas main
     "wk_firebrick": ((0.72, 0.62, 0.48), 0.9, 0.0),      # pale furnace brick
 })
 C.REVIEW_TEX.update({"wk_cinder": ("tex_road_gravel", 3.0, 0.6), "wk_rock": ("tex_stone", 3.0, 0.6)})

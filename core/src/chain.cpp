@@ -74,7 +74,7 @@ const std::vector<NodeDef>& age_node_defs() {
        {Unlock::TenderEngine}, {{DeedKind::Made, C, kDeedEngineCoal}, {DeedKind::TownsLinked, T, kDeedEngineTowns}}},
       {kNodeBridgesTunnels, "node_bridges_tunnels", "Bridges and tunnels", false, 1, 0, {kNodeSignalling},
        {Unlock::LongBridges, Unlock::Tunnels},
-       {{DeedKind::Made, T, kDeedBridgesTimber}, {DeedKind::Stations, T, kDeedBridgesStations}}},
+       {{DeedKind::Made, T, kDeedBridgesTimberAge}, {DeedKind::Stations, T, kDeedBridgesStations}}},
       {kNodeBrickStone, "node_brick_stone", "Brick and stone", true, 5, 1, {kNodeNextAge}, {}, {}, 2},
       {kNodeNextAge, "node_next_age", "The next age", false, 4, 1,
        {kNodeGoodsEngine, kNodeGrand, kNodeTownSupplies}, {Unlock::NextAge},
@@ -864,7 +864,7 @@ std::vector<GoodAmount> vehicle_cost(const Sim& sim, VehicleKind k) {
   std::vector<GoodAmount> c;
   if (s.sandbox) return c;
   if (k == VehicleKind::TankEngine && company_has_engine(s)) c.push_back({Good::Timber, kCostTankEngine});
-  if (k == VehicleKind::TenderEngine) c.push_back({Good::Timber, kCostTenderEngine});
+  if (k == VehicleKind::TenderEngine) c.push_back({Good::Timber, s.opts.mines ? kCostTenderEngineAge : kCostTenderEngine});
   if (k == VehicleKind::GoodsEngine) c.push_back({Good::Iron, kCostGoodsEngine});
   return c;
 }
@@ -1086,7 +1086,7 @@ void vehicle_price(const State& s, VehicleKind k, bool has_engine, uint32_t& loc
       break;
     case VehicleKind::TenderEngine:
       l = unlock_node(s, Unlock::TenderEngine);
-      add_cost(cost, Good::Timber, kCostTenderEngine);
+      add_cost(cost, Good::Timber, s.opts.mines ? kCostTenderEngineAge : kCostTenderEngine);
       break;
     // 2b
     case VehicleKind::GoodsEngine:
@@ -1170,7 +1170,10 @@ void chain_price(const State& s, const Command& cmd, Outcome& o, UndoEntry* e) {
       if (s.opts.mines && wagons > kWagonsStart && !lock) lock = unlock_node(s, Unlock::LongTrains);
     }
   } else if (auto* bw = std::get_if<BuildWorks>(&cmd)) {
-    if (bw->kind == WorksKind::Ironworks) lock = unlock_node(s, Unlock::Ironworks);  // 2b
+    if (bw->kind == WorksKind::Ironworks) {  // 2b; round 2: it costs timber
+      lock = unlock_node(s, Unlock::Ironworks);
+      add_cost(cost, Good::Timber, kCostIronworks);
+    }
   }
   o.cost = cost;
   if (lock) {

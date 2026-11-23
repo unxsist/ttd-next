@@ -91,8 +91,7 @@ std::vector<WorksKind> player_works() {
   return r;
 }
 std::vector<GoodAmount> works_cost(const Sim& sim, WorksKind k) {
-  (void)sim;
-  (void)k;
+  if (k == WorksKind::Ironworks && !st(sim).sandbox) return {{Good::Timber, kCostIronworks}};
   return {};
 }
 int max_wagons(const Sim& sim) {

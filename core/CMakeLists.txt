@@ -51,7 +51,7 @@ add_test(NAME age_first COMMAND wb_headless --seed 1 --towns 1 --rivers 1 --fiel
 # 2b: the pace of the whole age at normal speed, played the natural way with a layout the script finds itself
 # (Signalling within about 10 minutes, a node about every 15 to 20 minutes, the gate at about three hours), on
 # several maps
-foreach(seed 1 3)
+foreach(seed 1 3 7 36)
   add_test(NAME age_pace_${seed} COMMAND wb_headless --seed ${seed} --towns 1 --rivers 1 --fields 1 --camps 1 --mines 1 --script ${CMAKE_CURRENT_SOURCE_DIR}/tests/scripts/age-pace.txt)
 endforeach()
 # 2b: the soak: twenty trains on the age map, ten game hours, saved and loaded back every five game minutes beside a

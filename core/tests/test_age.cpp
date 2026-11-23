@@ -702,14 +702,14 @@ TEST(age_towns_want_timber_and_coal_once_their_node_opens) {
   CHECK(std::find(sg.takes.begin(), sg.takes.end(), Good::Coal) != sg.takes.end());
   const int32_t p0 = g.growth;
   set_stock(sim, Good::Timber, 500);
-  CHECK_EQ(detail::town_takes(s, l.b, Good::Timber, l.a, 20, false), 20);
+  CHECK_EQ(detail::town_takes(s, l.b, Good::Timber, l.a, 10, false), 10);
   CHECK_EQ(detail::town_takes(s, l.b, Good::Coal, l.a, 10, false), 10);
   g = growth(sim, l.tb);
-  CHECK_EQ(g.growth, p0 + 20 * kGrowthPerTimber + 10 * kGrowthPerCoal);
-  CHECK_EQ(g.wants[0].delivered, 20);
+  CHECK_EQ(g.growth, p0 + 10 * kGrowthPerTimber + 10 * kGrowthPerCoal);
+  CHECK_EQ(g.wants[0].delivered, 10);
   CHECK_EQ(g.wants[1].delivered, 10);
-  CHECK(g.wants[0].recent == 20);
-  CHECK_EQ(stock(sim, Good::Timber), 480);  // timber set down in a town is spent; coal is not
+  CHECK(g.wants[0].recent == 10);
+  CHECK_EQ(stock(sim, Good::Timber), 490);  // timber set down in a town is spent; coal is not
   CHECK_EQ(stock(sim, Good::Coal), 0);
   // by train: a sawmill by station A hands its timber on now, an open wagon carries it to town B
   CHECK(sim.exec(BuildWorks{{8, 24}, WorksKind::Sawmill, false}).ok);
@@ -760,6 +760,7 @@ struct Iron {
     const Outcome o = sim.exec(BuildDepot{{12, 11}, Edge::S});
     CHECK(o.ok);
     depot = o.depots_added.empty() ? 0 : o.depots_added.front().id;
+    set_stock(sim, Good::Timber, 3 * kCostIronworks);
     if (open) {
       open_node(sim, kNodeCoal);
       open_node(sim, kNodeIron);
@@ -807,9 +808,12 @@ TEST(age_ironworks_is_placed_once_its_node_is_open) {
   CHECK(works_locked_by(sim, WorksKind::Ironworks) == 0);
   tray = placeable_works(sim);
   CHECK(std::find(tray.begin(), tray.end(), WorksKind::Ironworks) != tray.end());
-  // four by three, turned three by four; free; an undo step
+  // four by three, turned three by four; 400 timber (the sawmill stays free); an undo step that gives it back
+  CHECK(works_cost(sim, WorksKind::Ironworks).size() == 1 && works_cost(sim, WorksKind::Sawmill).empty());
+  const int64_t timber0 = stock(sim, Good::Timber);
   const Outcome o = sim.exec(BuildWorks{{40, 12}, WorksKind::Ironworks, false});
-  CHECK(o.ok && o.cost.empty());
+  CHECK(o.ok && o.cost.size() == 1 && o.cost[0].good == Good::Timber && o.cost[0].amount == kCostIronworks);
+  CHECK_EQ(stock(sim, Good::Timber), timber0 - kCostIronworks);
   CHECK(o.works_added.size() == 1 && o.works_added[0].w == 4 && o.works_added[0].h == 3);
   for (int y = 12; y <= 14; ++y)
     for (int x = 40; x <= 43; ++x) CHECK(sim.tile({x, y}).kind == TileKind::Works);
@@ -819,6 +823,11 @@ TEST(age_ironworks_is_placed_once_its_node_is_open) {
   CHECK(std::find(g.takes.begin(), g.takes.end(), Good::Coal) != g.takes.end());
   CHECK(sim.undo().ok);
   CHECK(sim.tile({40, 12}).kind == TileKind::Land);
+  CHECK_EQ(stock(sim, Good::Timber), timber0);
+  set_stock(sim, Good::Timber, kCostIronworks - 1);
+  const Outcome poor = sim.test(BuildWorks{{50, 30}, WorksKind::Ironworks, true});
+  CHECK(!poor.ok && poor.reason == Reason::NotEnoughGoods && poor.missing[0].good == Good::Timber);
+  set_stock(sim, Good::Timber, kCostIronworks);
   const Outcome t = sim.exec(BuildWorks{{50, 30}, WorksKind::Ironworks, true});
   CHECK(t.ok && t.works_added[0].w == 3 && t.works_added[0].h == 4);
   CHECK(sim.tile({52, 33}).kind == TileKind::Works);

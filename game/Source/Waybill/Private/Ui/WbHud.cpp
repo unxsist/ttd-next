@@ -284,7 +284,7 @@ void FWbHud::Settings()
 	D.EndArrive();
 	Panes.Add(FWbRect(0, 0, W, H));
 	FWbSettings& S = Game->Settings();
-	const float Pw = 640.0f, Ph = 663.0f;
+	const float Pw = 640.0f, Ph = 698.0f;
 	const FWbRect R(FMath::RoundToFloat((W - Pw) * 0.5f), FMath::RoundToFloat(FMath::Max(40.0f, (H - Ph) * 0.5f)), Pw, Ph);
 	D.BeginArrive(WbKey(TEXT("settings")), R, EWbArrive::Rise);     // ui-alive (ended at the function's end)
 	struct FEnd { FWbDraw& D; ~FEnd() { D.EndArrive(); } } End{ D };
@@ -324,6 +324,8 @@ void FWbHud::Settings()
 	Row(TEXT("Interface size"), { { TEXT("set_scale_90"), TEXT("90 %") }, { TEXT("set_scale_100"), TEXT("100 %") }, { TEXT("set_scale_115"), TEXT("115 %") }, { TEXT("set_scale_130"), TEXT("130 %") } },
 		S.UiScalePct <= 95 ? 0 : S.UiScalePct <= 107 ? 1 : S.UiScalePct <= 122 ? 2 : 3);
 	Row(TEXT("Sound"), { { TEXT("set_vol_0"), TEXT("Off") }, { TEXT("set_vol_25"), TEXT("25 %") }, { TEXT("set_vol_50"), TEXT("50 %") }, { TEXT("set_vol_80"), TEXT("80 %") }, { TEXT("set_vol_100"), TEXT("100 %") } }, S.bMuted || S.VolumePct <= 12 ? 0 : S.VolumePct <= 37 ? 1 : S.VolumePct <= 65 ? 2 : S.VolumePct <= 90 ? 3 : 4);
+	// sound-3's music volume (its actions set_music_<n>)
+	Row(TEXT("Music"), { { TEXT("set_music_0"), TEXT("Off") }, { TEXT("set_music_30"), TEXT("30 %") }, { TEXT("set_music_60"), TEXT("60 %") }, { TEXT("set_music_100"), TEXT("100 %") } }, S.MusicPct <= 12 ? 0 : S.MusicPct <= 45 ? 1 : S.MusicPct <= 80 ? 2 : 3);
 	// ui-alive: the interface's motion (one setting for all of it)
 	Row(TEXT("Motion"), { { TEXT("set_motion_on"), TEXT("On") }, { TEXT("set_motion_off"), TEXT("Off") } }, S.bUiMotion ? 0 : 1);
 	Y += 4.0f;

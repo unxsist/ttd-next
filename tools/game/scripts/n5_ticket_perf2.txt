@@ -1,0 +1,35 @@
+# n5-ticket: where the ticket look's cost lies (ui.ticket_dbg: 1 cards as plain boxes, 2 no dotted lines, 4 no rules),
+# the same scene as n5_ticket_perf.txt; each state twice, interleaved.
+#   UE_SLOT_EXCLUSIVE=1 UE_SLOT_WAIT_MIN=300 tools/game/run.sh ticket-perf2 tools/game/scripts/n5_ticket_perf2.txt --res 3440x1440
+load demo.wbsave
+play
+preset 3
+speed 1
+fps free
+cam 79 53 -135 30
+open train 1
+waitsec 8
+perf d0_a 8
+console wb.Set ui.ticket_dbg 1
+waitsec 2
+perf d1_a 8
+console wb.Set ui.ticket_dbg 2
+waitsec 2
+perf d2_a 8
+console wb.Set ui.ticket_dbg 7
+waitsec 2
+perf d7_a 8
+console wb.Set ui.ticket_dbg 0
+waitsec 2
+perf d0_b 8
+console wb.Set ui.ticket_dbg 1
+waitsec 2
+perf d1_b 8
+console wb.Set ui.ticket_dbg 2
+waitsec 2
+perf d2_b 8
+console wb.Set ui.ticket_dbg 7
+waitsec 2
+perf d7_b 8
+console wb.Set ui.ticket_dbg 0
+quit

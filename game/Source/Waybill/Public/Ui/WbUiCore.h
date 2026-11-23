@@ -56,6 +56,9 @@ enum class EWbFace : uint8 { Regular, Medium, SemiBold, Bold, TightMedium, Tight
 // step 2a's mock-up, for comparison (read once, when the interface starts). ----
 /** The ticket look and its type are on (FWbHud::Init sets it from ui.ticket before the fonts load). */
 WAYBILL_API extern bool GWbTicket;
+/** ticket, for measuring only (tune ui.ticket_dbg, read every frame): 1 cards and labels as plain boxes, 2 no dotted
+ *  lines, 4 no printed rules inside cards. 0: as designed. */
+WAYBILL_API extern int32 GWbTicketDbg;
 /** Archivo's x-height is a little lower than Inter's: its type is drawn this much larger, so it reads as large. */
 WAYBILL_API float WbTypeScale();
 /** The font file of a face in the type in force. */

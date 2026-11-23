@@ -30,6 +30,7 @@
 
 int32 GWbUiGammaMode = 0;
 bool GWbTicket = true;
+int32 GWbTicketDbg = 0;
 
 float WbTypeScale() { return GWbTicket ? 1.05f : 1.0f; }
 
@@ -2030,11 +2031,12 @@ FString FWbDraw::Num(int64 V)
 void FWbDraw::Ticket(const FWbRect& R, const FWbCol& FillC, float NotchR, const FWbCol& EdgeC, int32 Rules, float Alpha, float Inset, float RuleAlpha, const FWbCol* RuleC)
 {
 	if (Alpha <= 0.0f || R.W <= 0.0f || R.H <= 0.0f) { return; }
+	if (GWbTicketDbg & 1) { Fill(R, FillC.MulA(Alpha)); Stroke(R, EdgeC.MulA(Alpha)); return; }
 	FCmd& Cmd = Add(EType::Ticket);
 	Cmd.R = R; Cmd.C = FillC.MulA(Alpha); Cmd.C2 = EdgeC.MulA(Alpha);
 	Cmd.C3 = (RuleC ? *RuleC : L.Rule).WithA((RuleAlpha < 0.0f ? L.RuleA : RuleAlpha) * Alpha);
 	Cmd.Radii = FVector4f(FMath::Max(0.0f, NotchR), 0, 0, 0);
-	Cmd.P0 = float(Rules); Cmd.P1 = Inset < 0.0f ? L.RuleInset : Inset; Cmd.P2 = L.RuleGap;
+	Cmd.P0 = float((GWbTicketDbg & 4) ? 0 : Rules); Cmd.P1 = Inset < 0.0f ? L.RuleInset : Inset; Cmd.P2 = L.RuleGap;
 }
 
 void FWbDraw::Paper(const FWbRect& R, float Alpha)
@@ -2049,6 +2051,7 @@ void FWbDraw::Leader(float X0, float X1, float Y, float Alpha)
 {
 	if (X1 - X0 < 2.0f || Alpha <= 0.0f) { return; }
 	if (!GWbTicket) { Fill(FWbRect(X0, Y, X1 - X0, 1.0f / FMath::Max(Scale, 0.01f)), L.Divider.MulA(Alpha)); return; }
+	if (GWbTicketDbg & 2) { return; }
 	FCmd& Cmd = Add(EType::Dots);
 	Cmd.R = FWbRect(X0, Y, X1 - X0, 0.0f); Cmd.C = L.Rule.WithA(L.LeaderA * Alpha);
 	Cmd.P0 = FMath::RoundToFloat(2.4f * Scale); Cmd.P1 = 1.0f;
@@ -2450,6 +2453,7 @@ void FWbDraw::NewDot(float Cx, float Cy, float Radius, float Alpha)
 
 void FWbDraw::Divider(float X, float Y, float H)
 {
+	if (GWbTicket && (GWbTicketDbg & 2)) { return; }
 	if (GWbTicket && H > 2.0f)
 	{
 		// ticket: a column of fine dots, as a timetable divides its columns

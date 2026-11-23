@@ -424,7 +424,7 @@ void FWbHud::Paint(FSlateWindowElementList& Out, int32& Layer, const FVector2f& 
 	Icons.Update();
 	Fonts.Trim(Now);
 	D.Begin(Scale, &Fonts, &Icons, &Glyphs);
-	if (GWbTicket && Game) { static uint32 TuneRev = 0; if (TuneRev != FWbTune::Get().Revision) { TuneRev = FWbTune::Get().Revision; D.L.PaperA = FWbTune::Get().F(TEXT("ui.paper"), 0.85f); } }     // ticket: the grain's strength, live
+	if (GWbTicket && Game) { static uint32 TuneRev = 0; if (TuneRev != FWbTune::Get().Revision) { TuneRev = FWbTune::Get().Revision; D.L.PaperA = FWbTune::Get().F(TEXT("ui.paper"), 0.85f); GWbTicketDbg = int32(FWbTune::Get().F(TEXT("ui.ticket_dbg"), 0.0f)); } }     // ticket: the grain's strength, live
 	PrevCtls = MoveTemp(Ctls); Ctls.Reset();
 	PrevPanes = MoveTemp(Panes); Panes.Reset();
 	bHoverTip = false;

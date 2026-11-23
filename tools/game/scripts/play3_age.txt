@@ -471,8 +471,9 @@ xclick
 wait 40
 wait 10
 jshot p2_13_coal_news_clicked
-xkey Escape
-wait 6
+expect screen none
+screen none
+wait 4
 chain cam pit:1 -40 14
 wait 40
 jshot p2_14_pit_awake
@@ -807,6 +808,9 @@ jshot p2_25_tender_card_fuel
 xkey Escape
 xkey Escape
 wait 6
+expect screen none
+screen none
+wait 4
 xmouse ui:trains
 wait 3
 xclick
@@ -828,6 +832,9 @@ jshot p2_27_coal_train_stopped
 xkey Escape
 xkey Escape
 wait 6
+expect screen none
+screen none
+wait 4
 log == coal train stopped on purpose
 expect tick
 expect stock timber >= 0
@@ -1002,9 +1009,9 @@ xclick
 wait 40
 wait 10
 jshot p2_36_crawl_news_clicked
-xkey Escape
-xkey Escape
-wait 6
+expect screen none
+screen none
+wait 4
 xmouse ui:trains
 wait 3
 xclick
@@ -1019,6 +1026,9 @@ jshot p2_37_crawl_train_card
 xkey Escape
 xkey Escape
 wait 6
+expect screen none
+screen none
+wait 4
 xmouse ui:trains
 wait 3
 xclick
@@ -1035,6 +1045,9 @@ wait 8
 xkey Escape
 xkey Escape
 wait 6
+expect screen none
+screen none
+wait 4
 log == coal train started again (the cure)
 expect tick
 expect stock timber >= 0
@@ -1076,6 +1089,9 @@ wait 40
 jshot p2_41_town_card
 xkey Escape
 wait 6
+expect screen none
+screen none
+wait 4
 speed 1
 warp 150
 until nodeid 8 0 2400
@@ -1131,6 +1147,9 @@ wait 4
 jshot p2_48_town_want_hover
 xkey Escape
 wait 6
+expect screen none
+screen none
+wait 4
 speed 1
 warp 200
 until nodeid 3 0 3000
@@ -1185,6 +1204,9 @@ wait 24
 jshot p2_53_tunnel_built
 xkey Escape
 wait 6
+expect screen none
+screen none
+wait 4
 log == bridge and tunnel paid
 expect tick
 expect stock timber >= 0
@@ -1255,6 +1277,9 @@ wait 40
 jshot p2_59_ironworks_card_lacks_both
 xkey Escape
 wait 6
+expect screen none
+screen none
+wait 4
 speed 0
 cam 110 62 -40 40
 wait 10
@@ -1400,6 +1425,9 @@ wait 40
 jshot p2_63_ironworks_card_lacks_ore
 xkey Escape
 wait 6
+expect screen none
+screen none
+wait 4
 speed 1
 warp 100
 until stock 4 1 1800
@@ -1423,6 +1451,9 @@ wait 60
 jshot p2_65_ironworks_card_working
 xkey Escape
 wait 6
+expect screen none
+screen none
+wait 4
 xmouse ui:trains
 wait 3
 xclick
@@ -1439,6 +1470,9 @@ wait 8
 xkey Escape
 xkey Escape
 wait 6
+expect screen none
+screen none
+wait 4
 speed 1
 warp 100
 until lacks 2 1 1800
@@ -1457,6 +1491,9 @@ wait 40
 jshot p2_67_ironworks_card_starved
 xkey Escape
 wait 6
+expect screen none
+screen none
+wait 4
 xmouse ui:trains
 wait 3
 xclick
@@ -1473,6 +1510,9 @@ wait 8
 xkey Escape
 xkey Escape
 wait 6
+expect screen none
+screen none
+wait 4
 speed 1
 warp 400
 until nodeid 7 0 3600
@@ -1520,6 +1560,9 @@ wait 8
 xkey Escape
 xkey Escape
 wait 6
+expect screen none
+screen none
+wait 4
 speed 1
 warp 60
 until status 4 train_in_depot 600
@@ -1647,6 +1690,9 @@ wait 30
 jshot p2_75_tree_before_gate
 xkey Escape
 wait 6
+expect screen none
+screen none
+wait 4
 savegame slot 3
 wait 30
 expect save slot_3 used
@@ -1692,6 +1738,9 @@ wait 30
 jshot p2_82_tree_after_gate
 xkey Escape
 wait 6
+expect screen none
+screen none
+wait 4
 speed 1
 warp 60
 waitsec 4

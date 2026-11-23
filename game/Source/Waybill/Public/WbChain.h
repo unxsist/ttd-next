@@ -31,6 +31,12 @@ struct FWbGood
 	FString Name;           // "Logs" (English; WbTr when drawn)
 	bool bRaw = false;      // cut or dug from the map (logs); else made at a works (timber)
 	bool bInPlay = false;   // open in this game: shown in the stock strip
+	// (the recipe strip, the buy tiles): where it comes from and what carries it, from the core's tables
+	FName SourcePicture;    // a raw good: the source on the map that gives it ("site_camp"); None for a made good
+	FName MadeAtPicture;    // a made good: the works that makes it ("works_sawmill"); None for a raw good
+	TArray<int32> MadeFrom; // a made good: the goods its works takes (timber: logs)
+	TArray<uint8> Wagons;   // the vehicle kinds (wbg::VehicleKind) that carry it (logs: the log wagon; timber: the open wagon)
+	TArray<FName> WagonPictures;    // their side pictures ("veh_log_wagon")
 };
 
 /** A chip of the stock strip (top left): one per good in play, then one dimmed chip with a padlock for the next good. */
@@ -77,8 +83,15 @@ struct FWbSite
 	/** Who reaches whom: for a camp or works the stations that serve it; for a station the camps and works it reaches
 	 *  (as FWbSite indices into Sites(), -1 when not in the list). */
 	TArray<int32> Linked;
+	bool bLit = false;      // ~23:45: a station being placed would reach this camp or works (its chip lights up)
 	int32 Turn = 0;         // quarter turns of the model (camps face their open side away from the wood; a works as placed)
 	int32 Stack = 0;        // a works: its output stack as drawn, 0 (bearers) .. 4 (full)
+	// ---- ui-panels (2a round 3): why nothing happens here, and what the place makes or takes ----
+	uint8 Stall = 0;        // wb::Stall: 0 none, 1 no station in reach, 2 pile full (no train takes it), 3 no input,
+	                        // 4 (a station) reaches nothing
+	TArray<FWbGoodCount> Makes, Takes;  // per unit (Count) for a camp or works
+	int32 TicksPerUnit = 0; // one unit every this many ticks while it works (30 ticks a second)
+	uint32 SendsTo = 0;     // a camp: the station its goods go to
 };
 
 /** A kind of works the Works tool places (works_kind_<Index>). */
@@ -119,6 +132,7 @@ struct FWbTrainCargo
 	EWbCargoState State = EWbCargoState::Moving;
 	uint32 AtStation = 0;   // the station it loads or unloads at (0 none)
 	TArray<FWbGoodCount> Totals;        // per good: amount aboard and the capacity for it
+	uint8 Stall = 0;        // ui-panels (2a round 3): wb::Stall while standing: 5 nothing fits, 6 waits its turn
 };
 
 /** One order line's chain flags (the order itself, its station and non-stop are in the core's orders). */
@@ -263,6 +277,8 @@ public:
 	// ---- locks ----
 	/** Whether the thing an action id stands for is locked, and by which node. Unknown ids are never locked. */
 	FWbLock Lock(FName ActionId) const;
+	/** The goods a vehicle kind carries (empty: none, an engine or a coach): the buy tiles' good chip. */
+	TArray<int32> CarriedBy(uint8 VehicleKind) const;
 
 	// ---- show, don't tell ----
 	/** The bar button the selected node's next deed needs (a soft pulse on it): "tool_works", "tool_station",
@@ -285,7 +301,7 @@ public:
 	bool ScriptUntil(const FString& What, uint32 A, int32 N, bool& bMet) const;
 	/** The first view after a new map: moves Best (map tiles) so the camp nearest Near is in view, with Near (a town)
 	 *  when they lie close enough together to share the view. False when the map has no camps. */
-	static bool FrameCamp(const class UWbGame* Game, const FVector2D& Near, FVector2D& InOutBest);
+	static bool FrameCamp(const class UWbGame* Game, const FVector2D& Near, FVector2D& InOutBest, double* InOutYawDeg = nullptr);
 
 private:
 	void Fill();            // the views from the core

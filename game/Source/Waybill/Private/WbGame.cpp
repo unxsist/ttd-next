@@ -264,6 +264,7 @@ void UWbGame::Deinitialize()
 	if (Root.IsValid() && GEngine && GEngine->GameViewport) { GEngine->GameViewport->RemoveViewportWidgetContent(Root.ToSharedRef()); }
 	Root.Reset();
 	UGameViewportClient::OnScreenshotCaptured().Remove(ShotHandle);
+	if (ChainPtr && bStarted) { ChainPtr->SaveOnQuit(); }     // game-age 2b: the autosave at quit
 	delete ScriptPtr; ScriptPtr = nullptr;
 	delete FeedbackPtr; FeedbackPtr = nullptr;
 	delete ChainPtr; ChainPtr = nullptr;     // 2a
@@ -698,6 +699,7 @@ bool UWbGame::OnKey(const FKey& Key, bool bDown, bool bCtrl, bool bShift, bool b
 		else { SetScreen(EWbScreen::Menu); }
 		return true;
 	}
+	if (bCtrl && Key == EKeys::S && bInGame && Screen == EWbScreen::None) { Held.Remove(Key); Action(TEXT("save_quick")); return true; }     // game-age 2b: Ctrl+S saves (never pans)
 	if (bCtrl && Key == EKeys::Z) { if (bShift) { Redo(); } else { Undo(); } return true; }
 	if (bCtrl && Key == EKeys::Y) { Redo(); return true; }
 	if (bCtrl && Key == EKeys::N) { Action(TEXT("newmap")); return true; }

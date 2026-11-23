@@ -608,7 +608,7 @@ void AWbChainDraw::BuildSurround()
 	for (int32 X = W - 1; X > 0; --X) { Add(X, H, FVector2D(0, 1)); }
 	Fan(0, H, FVector2D(0, 1), FVector2D(-1, 0));
 	for (int32 Y = H - 1; Y > 0; --Y) { Add(0, Y, FVector2D(-1, 0)); }
-	Pts.Add(Pts[0]);     // closed
+	{ const FEdgePt First = Pts[0]; Pts.Add(First); }     // closed (a copy: TArray::Add asserts on an element of itself; the package's first smoke crashed here)
 	const int32 N = Pts.Num();
 	// the height a little way out: the edge's mean over a stretch, so the surround has no ridges
 	TArray<double> Mean; Mean.SetNum(N);
@@ -638,7 +638,7 @@ void AWbChainDraw::BuildSurround()
 			Uv.Add(FVector2D(Pu.X / Wb::TileUU, Pu.Y / Wb::TileUU));
 			// the woods' colour carried only a little way: further out the ground code loses its wood part
 			FColor Cc = E.Code;
-			if (D > 6.0) { Cc.B = uint8(FMath::Lerp(float(Cc.B), 0.0f, FMath::Clamp(float((D - 6.0) / 20.0), 0.0f, 1.0f))); }
+			if (D > 6.0) { Cc.B = uint8(FMath::Lerp(float(Cc.B), 26.0f /* 0.1: no wood */, FMath::Clamp(float((D - 6.0) / 20.0), 0.0f, 1.0f))); }
 			Col.Add(Cc);
 		}
 	}

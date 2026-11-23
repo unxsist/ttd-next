@@ -62,6 +62,7 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UWbGame> Game;
 	TMap<FName, TObjectPtr<UInstancedStaticMeshComponent>> Sites;     // camps, works, piles, platform goods
 	TMap<FName, TObjectPtr<UInstancedStaticMeshComponent>> Ghost;     // the Works tool
+	TMap<FName, TObjectPtr<UInstancedStaticMeshComponent>> SurroundSet;     // 2b: the woods carried on beyond the map's edge
 	UPROPERTY(Transient) TArray<TObjectPtr<UInstancedStaticMeshComponent>> AllComponents;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> GhostMid;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> RedMid;

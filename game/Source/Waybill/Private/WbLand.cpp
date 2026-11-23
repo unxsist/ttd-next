@@ -528,6 +528,7 @@ void AWbLand::BuildChunk(int32 Cx, int32 Cy)
 }
 
 // world-game: the material river banks are drawn in (the same as the land's)
+UMaterialInterface* AWbLand::WaterMaterialUsed() const { return ArtWater ? ArtWater.Get() : (Game ? Game->Assets().WaterMaterial() : nullptr); }     // game-age 2b
 UMaterialInterface* AWbLand::GroundMaterial() const { return ArtLand ? ArtLand.Get() : static_cast<UMaterialInterface*>(LandMid.Get()); }
 
 void AWbLand::BuildTrees(int32 Bx, int32 By)

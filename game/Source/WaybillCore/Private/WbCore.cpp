@@ -1004,7 +1004,14 @@ namespace wbg
 	}
 	NextStepInfo Core::next_step(u32 node) const
 	{
-		const wb::NextStep s = wb::next_step(impl->sim, node);
+		// playtest 2b finding 1: a first deed that only counts up while the trains run (Wait: timber for Signalling)
+		// left the guide with nothing to point at although the node's next deed has something to do (a second train,
+		// a second camp): the first step with something to do goes first, a wait only when every open deed waits
+		wb::NextStep s = wb::next_step(impl->sim, node);
+		if (s.kind == wb::StepKind::Wait)
+		{
+			for (const wb::NextStep& x : wb::next_steps(impl->sim, node)) { if (x.kind != wb::StepKind::Wait && x.kind != wb::StepKind::None) { s = x; break; } }
+		}
 		NextStepInfo o;
 		o.kind = u8(s.kind); o.node = s.node; o.deed = s.deed; o.works = s.works; o.works_kind = u8(s.works_kind); o.good = u8(s.good);
 		o.town = s.town; o.town2 = s.town2; o.other_node = s.other_node; o.x = s.tile.x; o.y = s.tile.y; o.have = s.have; o.need = s.need;

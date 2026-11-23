@@ -315,8 +315,10 @@ expect strip coal low
 expect news crawl
 expect world_event crawl
 bail
+speed 1
+waitsec 6
 chain cam train:5 -35 10
-wait 40
+wait 20
 jshot n3_game_crawl
 # coal again: the coal train goes on, the tender engine runs freely
 cmd start 4

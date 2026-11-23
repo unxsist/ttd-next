@@ -80,6 +80,12 @@ void FWbScript::Check(bool bOk, const FString& What, const FString& Found)
 {
 	Log.Add(FString::Printf(TEXT("%s  line %d: %s (found %s)"), bOk ? TEXT("ok  ") : TEXT("FAIL"), LineNo, *What, *Found));
 	if (!bOk) { ++Failed; UE_LOG(LogWb, Warning, TEXT("LogWb: expect FAILED at line %d: %s (found %s)"), LineNo, *What, *Found); }
+	// game-age 2b: the checks so far are on disk after every failure and every tenth check, so a run that never reaches
+	// its end (a crash, a kill) still says how far it came; Finish writes the file whole, with its last line
+	if (!bOk || Log.Num() % 10 == 0)
+	{
+		FFileHelper::SaveStringToFile(FString::Join(Log, TEXT("\n")) + TEXT("\nUNFINISHED: the script did not reach its end\n"), *(Wb::OutDir() / TEXT("ui") / TEXT("expect.txt")));
+	}
 }
 
 void FWbScript::Expect(const TArray<FString>& A)

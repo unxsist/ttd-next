@@ -382,8 +382,11 @@ void FWbChain::Fill()
 	}
 	for (const wbg::Hint& H : C.hints())
 	{
-		if (HintsSeen.Contains(H.id)) { continue; }
-		HintsSeen.Add(H.id);
+		// signals-2 (2b): a hint posted while signals were locked is posted once more when they open: its icon then
+		// leads to the helper's answer (the top bit tells the two apart)
+		const uint32 SeenKey = H.locked_by ? H.id : (H.id ^ 0x80000000u);
+		if (HintsSeen.Contains(SeenKey)) { continue; }
+		HintsSeen.Add(SeenKey);
 		if (!bFilled) { continue; }
 		const uint32 Tr = H.trains.size() ? H.trains[0] : 0;
 		// while signals are locked the fix is the node that opens them: its picture on the icon
@@ -570,6 +573,9 @@ bool FWbChain::Action(const FString& Id)
 			if (E.Tile.X >= 0 && Game->GetRig()) { Game->GetRig()->Target().Focus.X = (E.Tile.X + 0.5) * Wb::TileUU; Game->GetRig()->Target().Focus.Y = -(E.Tile.Y + 0.5) * Wb::TileUU; }
 			if (E.Train && Game->Core().train(E.Train).id) { Game->OpenPanel(EWbPanel::Train, E.Train); }
 			if (E.Kind == EWbNewsKind::NodeOpened) { bResearchOpen = true; }
+			// signals-2 (2b): a train that waits, or is held in its depot: the helper's answer for that place in hand (a
+			// second platform, a passing loop, signals), the camera on it; a click on the map places it
+			if ((E.Kind == EWbNewsKind::TrainWaits || E.Kind == EWbNewsKind::DepotBlocked) && E.Tile.X >= 0) { Game->Tools().SuggestAt(E.Tile); }
 		}
 		return true;
 	}

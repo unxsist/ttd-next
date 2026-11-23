@@ -593,7 +593,11 @@ void FWbChain::FillAge(float Dt)
 	}
 
 	FillGuide();
-	if (GuideV.Step != St.StepWas) { St.StepWas = GuideV.Step; St.StepSince = Now; }
+	if (GuideV.Step != St.StepWas)
+	{
+		St.StepWas = GuideV.Step; St.StepSince = Now;
+		UE_LOG(LogWb, Display, TEXT("LogWb: guide: %s (button %s, tile %s, %d rings)"), *GuideV.Step.ToString(), *GuideV.Button.ToString(), *GuideV.Tile.ToString(), GuideV.Rings.Num());
+	}
 	GuideV.Since = St.StepSince;
 	// never nagging: after three minutes with no answer the step goes quiet until it changes
 	GuideV.bQuiet = !GuideV.Step.IsNone() && Now - St.StepSince > FWbTune::Get().F(TEXT("guide.quiet_after_s"), 180.0f);

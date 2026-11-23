@@ -206,7 +206,12 @@ eight platform tiles are free; each new signal costs what a signal costs (`16-go
   station at its ends that has one; when neither has, the nearer station's own signals.
 - **A deadlock's place** is asked like any other tile: the hint's fix is whatever the helper answers there, a proposal
   included. **A depot** pointed at (and the hint of a train held in its depot) gives the answer of the nearest station
-  along the line outside its doors that has a proposal, else of the junction at its doors.
+  along the line outside its doors that has a proposal, else of the junction at its doors. **A depot joined to a
+  single line is no junction to signal**: a signal on each side of its joining tile (the junction rule) lets two
+  trains stand nose to nose on the line. Pointed at, the joining tile answers for the line: the nearest station's
+  second platform, a loop, or the stations' own signals; a line that ends nowhere keeps the junction rule.
+- A junction area belongs to the **nearest** station as its fan (a short line reaches the stations at both its ends
+  within 8 tiles), and a loop the work built is never a station's fan, however near it lies.
 - **Where no passing place fits:** `Layout::SingleLine`, not known, with the thing in the way as an ordinary reason
   (`Suggestion::blocked`: "A house stands here.", "That cannot be built on water.") and its tile; `PlaceSuggested` is
   refused with that reason. Never "unusual" when the cause is that trains cannot pass.

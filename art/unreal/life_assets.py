@@ -1,6 +1,6 @@
 """The small life (helper life-2, day run 2026-11-22): the walking material and the meshes of art/blender/tiles/life.py.
 
-  tools/buildpc/tiles-ue.sh art/unreal/life_assets.py [--export=C:/ttd/export-life-2] [--masters]   (TILES_PROJECT: which project)
+  tools/buildpc/tiles-ue.sh art/unreal/life_assets.py [--export=C:/ttd/export-life-2] [--masters] [--only=lf_wk_]   (TILES_PROJECT: which project)
 
 1. M_TileLife (/Game/Tiles/Materials), built when missing or with --masters: colour from the vertex colour; masked,
    dithered out by per-instance custom data 3 (the game fades each one in and out); World Position Offset swings the
@@ -11,6 +11,11 @@
      custom data 3  fade 0..1
    The joints are scalar parameters, one instance per rig: MI_lf_human, MI_lf_cart, MI_lf_rider, MI_lf_cow,
    MI_lf_sheep (values from lf_rigs.json beside the meshes).
+   M_TileWork (helper life-works, night of 2026-11-23), built when missing, out of date (WORK_VERSION) or with --masters:
+   the same colour and fade; World Position Offset poses a man who works on the spot (art/blender/tiles/life_works.py):
+   part 1 the body leans about the hip, part 2 the arms and the tool rise about the shoulder (carried by the body),
+   part 3 slides along X (the saw); custom data 0 the stroke's phase in cycles, 1 how much it works (0 at rest),
+   3 fade. Rigs with "Master": "work" in lf_rigs.json are instances of it (MI_lf_wk_chop, ...).
 2. Every lf_*.glb as a plain (non-Nanite: World Position Offset on small meshes) static mesh /Game/Tiles/Life/SM_<id>.
 Prints TILES_IMPORT_OK at the end.
 """
@@ -76,8 +81,33 @@ CODE = (
     "return q - P;\n")
 
 
-def build_master():
-    g = Graph(MATS, "M_TileLife")
+WORK_VERSION = 2.0      # raise it when WORK_CODE changes: the importer then rebuilds M_TileWork in any checkout
+WORK_PARAMS = ["HipX", "HipZ", "ShoulderX", "ShoulderZ", "TorsoBase", "TorsoSwing", "TorsoRest", "ArmBase", "ArmSwing", "ArmRest", "Shape", "Slide"]
+WORK_CODE = (
+    "float part = floor(U + 0.001); float u = frac(D0); float amt = saturate(D1); float dr = 0.01745329;\n"
+    "float w0 = 0.5 + 0.5 * sin(u * 6.2831853);\n"
+    "float t1 = saturate(u / 0.55); float k1 = (u - 0.55) / 0.15;\n"
+    "float w1 = u < 0.55 ? t1 * t1 * (3.0 - 2.0 * t1) : (u < 0.70 ? 1.0 - k1 * k1 : 0.0);\n"
+    "float ta = saturate((u - 0.08) / 0.30); float tb = saturate((u - 0.58) / 0.30);\n"
+    "float w2 = ta * ta * (3.0 - 2.0 * ta) - tb * tb * (3.0 - 2.0 * tb);\n"
+    "float w = Shape < 0.5 ? w0 : (Shape < 1.5 ? w1 : w2);\n"
+    "float lean = dr * lerp(TorsoRest, TorsoBase + TorsoSwing * w, amt);\n"
+    "float rise = dr * lerp(ArmRest, ArmBase + ArmSwing * w, amt);\n"
+    "float3 q = P;\n"
+    "if (part > 1.5 && part < 2.5) {\n"
+    + rot("ShoulderX", "ShoulderZ", "rise") +
+    "}\n"
+    "if (part > 0.5 && part < 2.5) {\n"
+    "  float c_ = cos(lean); float s_ = sin(lean); float dx_ = q.x - HipX; float dz_ = q.z - HipZ;\n"
+    "  q.x = HipX + dx_ * c_ + dz_ * s_; q.z = HipZ - dx_ * s_ + dz_ * c_;\n"
+    "}\n"
+    "if (part > 2.5 && part < 3.5) { q.x += amt * Slide * (2.0 * w - 1.0); }\n"
+    "q.y += (1.0 - amt) * 1.0 * sin(D0 * 6.2831853) * saturate(q.z / 170.0);\n"
+    "return q - P;\n")
+
+
+def build_master(name="M_TileLife", code=CODE, params=PARAMS, version=None):
+    g = Graph(MATS, name)
     m = g.mat
     m.set_editor_property("blend_mode", unreal.BlendMode.BLEND_MASKED)
     d = [g.node(unreal.MaterialExpressionPerInstanceCustomData, data_index=i, const_default_value=(1.0 if i == 3 else 0.0)) for i in range(4)]
@@ -87,9 +117,12 @@ def build_master():
     g.link(uv, "", mask, "")
     inputs = [("P", pos), ("U", mask), ("D0", d[0]), ("D1", d[1]), ("D2", d[2])]
     defaults = {"TopZ": 88.0, "KneeZ": 48.0, "ShoulderZ": 141.0, "ElbowZ": 112.0, "LegSwing": 26.0, "ArmSwing": 20.0, "KneeBend": 38.0, "Bob": 1.6}
-    for p in PARAMS:
+    defaults.update({"HipZ": 92.0})
+    for p in params:
         inputs.append((p, g.scalar(p, defaults.get(p, 0.0))))
-    delta = g.custom(CODE, inputs, output_type=F3, description="LifeMotion")
+    if version is not None:
+        inputs.append(("WorkVersion", g.scalar("WorkVersion", version)))     # read back by main() to see whether it is out of date
+    delta = g.custom(code, inputs, output_type=F3, description="LifeMotion")
     xf = g.node(unreal.MaterialExpressionTransform, transform_source_type=unreal.MaterialVectorCoordTransformSource.TRANSFORMSOURCE_LOCAL,
                 transform_type=unreal.MaterialVectorCoordTransform.TRANSFORM_WORLD)
     g.link(delta, "", xf, "")
@@ -114,8 +147,9 @@ def build_master():
 
 def rig_instance(slot, rig):
     mi, _ = get_or_create(f"MI_{slot}", MATS, unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
-    mi.set_editor_property("parent", load(f"{MATS}/M_TileLife"))
-    for k in PARAMS:
+    work = rig.get("Master") == "work"
+    mi.set_editor_property("parent", load(f"{MATS}/M_TileWork" if work else f"{MATS}/M_TileLife"))
+    for k in (WORK_PARAMS if work else PARAMS):
         MEL.set_material_instance_scalar_parameter_value(mi, k, float(rig.get(k, 0.0)))
     MEL.update_material_instance(mi)
     EAL.save_loaded_asset(mi)
@@ -155,6 +189,7 @@ def main(args):
     for a in args:
         if a.startswith("--export="):
             export = a.split("=", 1)[1]
+    only = [a.split("=", 1)[1] for a in args if a.startswith("--only=")]     # --only=lf_wk_ : just the ids that start so
     src = os.path.join(export, "tiles")
     with open(os.path.join(src, "lf_rigs.json"), encoding="utf-8") as f:
         rigs = json.load(f)
@@ -164,6 +199,12 @@ def main(args):
     if "--masters" in args or not EAL.does_asset_exist(f"{MATS}/M_TileLife"):
         build_master()
         log("built M_TileLife")
+    if any(r.get("Master") == "work" for r in rigs.values()):
+        old = load(f"{MATS}/M_TileWork")
+        have = MEL.get_material_default_scalar_parameter_value(old, "WorkVersion") if old else -1.0
+        if "--masters" in args or old is None or abs(have - WORK_VERSION) > 0.01:
+            build_master("M_TileWork", WORK_CODE, WORK_PARAMS, WORK_VERSION)
+            log(f"built M_TileWork (version {WORK_VERSION}, was {have})")
     mis = {slot: rig_instance(slot, rig) for slot, rig in rigs.items()}
     count = 0
     for fn in sorted(os.listdir(src)):
@@ -172,6 +213,8 @@ def main(args):
         aid = fn[:-4]
         with open(os.path.join(src, aid + ".json"), encoding="utf-8") as f:
             rig = json.load(f).get("rig", "lf_human")
+        if only and not any(aid.startswith(o) for o in only):
+            continue
         if import_mesh(aid, os.path.join(src, fn), mis[rig]):
             count += 1
     log(f"TILES_IMPORT_OK {count} meshes")

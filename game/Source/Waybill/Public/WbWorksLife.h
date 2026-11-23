@@ -42,7 +42,7 @@ class WAYBILL_API AWbWorksLife : public AActor
 
 public:
 	AWbWorksLife();
-	virtual ~AWbWorksLife();
+	virtual void BeginDestroy() override;
 	/** The world's one AWbWorksLife (spawned on first use). */
 	static AWbWorksLife* Get(UWorld* World);
 	virtual void Tick(float Dt) override;

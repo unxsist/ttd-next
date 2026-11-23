@@ -325,10 +325,11 @@ AWbWorksLife::AWbWorksLife()
 	St = new FWbWorksLifeState();
 }
 
-AWbWorksLife::~AWbWorksLife()
+void AWbWorksLife::BeginDestroy()
 {
 	delete St;
 	St = nullptr;
+	Super::BeginDestroy();
 }
 
 AWbWorksLife* AWbWorksLife::Get(UWorld* World)
@@ -969,7 +970,7 @@ void AWbWorksLife::Tick(float Dt)
 	Super::Tick(Dt);
 	if (!Game) { Game = UWbGame::Get(this); }
 	if (!Rig) { for (TActorIterator<AWbCameraRig> It(GetWorld()); It; ++It) { Rig = *It; break; } }
-	if (!Game || !Game->GetLand()) { return; }
+	if (!St || !Game || !Game->GetLand()) { return; }
 	if (Ism.Num() != NMesh) { Comp(0); }
 	Dt = FMath::Clamp(Dt, 0.0f, 0.1f);
 	St->Clock += Dt;

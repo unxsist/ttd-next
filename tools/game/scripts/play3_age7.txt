@@ -1,0 +1,2199 @@
+# Playtest 2b, session 2: the first age to its gate (made by tools/game/play3_age_gen.py; do not edit by hand).
+#   UE_RUN_TIMEOUT_S=3000 UE_GAME_DIR=C:/Games/Waybill-playtest tools/game/run.sh pt3-age tools/game/scripts/play3_age.txt --res 3440x1440 --packaged
+preset 3
+world camps 1
+world mines 1
+play
+speed 1
+newmap_player 1
+waitsec 8
+expect age on
+expect sources pit >= 4 asleep
+expect sources mine >= 3 asleep
+expect towns_min 3
+expect guide serve_camp
+bail
+wait 24
+jshot p7_01_first_view
+xmouse ui:research_open
+wait 3
+xclick
+wait 40
+wait 20
+jshot p7_02_tree_start
+xkey Escape
+wait 8
+expect screen none
+screen none
+wait 4
+cam 74 88 -40 50
+wait 10
+xmouse ui:tool_station
+wait 3
+xclick
+wait 8
+xdrag tile:61.5,88.5 tile:64.5,88.5 16
+wait 10
+expect exec_ok
+xmouse ui:tool_works
+wait 3
+xclick
+wait 10
+xmouse ui:works_kind_0
+wait 3
+xclick
+wait 6
+xmouse tile:83.5,89.5
+wait 10
+expect preview_ok
+xclick
+wait 20
+expect exec_ok
+expect works 1
+xmouse ui:tool_station
+wait 3
+xclick
+wait 8
+xdrag tile:83.5,88.5 tile:86.5,88.5 16
+wait 10
+expect exec_ok
+expect stations 2
+xmouse ui:tool_track
+wait 3
+xclick
+wait 8
+xdrag tile:65.5,88.5 tile:82.5,88.5 30
+wait 10
+expect exec_ok
+xmouse ui:tool_depot
+wait 3
+xclick
+wait 8
+xmouse tile:67.5,89.2
+wait 6
+xclick
+wait 12
+expect depots 1
+xkey Escape
+wait 6
+cam 74 88 -40 50
+wait 10
+xmouse tile:67.5,89.2
+wait 6
+xclick
+wait 12
+expect panel depot
+xmouse ui:depot_new
+wait 3
+xclick
+wait 12
+xmouse ui:buy_0
+wait 4
+xclick
+wait 5
+xmouse ui:buy_5
+wait 4
+xclick
+wait 5
+xmouse ui:buy_5
+wait 4
+xclick
+wait 5
+xmouse ui:buy_5
+wait 4
+xclick
+wait 5
+xmouse ui:depot_open
+wait 3
+xclick
+wait 12
+expect panel train
+xmouse ui:order_add
+wait 3
+xclick
+wait 6
+cam 74 88 -40 50
+wait 10
+xmouse tile:62.5,88.5
+wait 8
+xclick
+wait 8
+cam 74 88 -40 50
+wait 10
+xmouse tile:84.5,88.5
+wait 8
+xclick
+wait 8
+xmouse ui:order_full_load_0
+wait 3
+xclick
+wait 6
+xmouse ui:train_go
+wait 3
+xclick
+wait 8
+xkey Escape
+xkey Escape
+wait 6
+expect screen none
+expect trains 1
+expect orders 1 2
+expect fullload 1 0 1
+log == train 1 started (the model's minute 0)
+expect tick
+expect stock timber >= 0
+expect stock coal >= 0
+expect stock iron >= 0
+until nodeid 1 0 0.02
+until nodeid 6 0 0.02
+until nodeid 2 0 0.02
+until nodeid 8 0 0.02
+until nodeid 3 0 0.02
+until nodeid 9 0 0.02
+until nodeid 7 0 0.02
+until nodeid 10 0 0.02
+until nodeid 11 0 0.02
+until nodeid 5 0 0.02
+speed 1
+warp 60
+until stock 1 10 300
+warp 1
+log == first timber
+expect tick
+expect stock timber >= 0
+expect stock coal >= 0
+expect stock iron >= 0
+until nodeid 1 0 0.02
+until nodeid 6 0 0.02
+until nodeid 2 0 0.02
+until nodeid 8 0 0.02
+until nodeid 3 0 0.02
+until nodeid 9 0 0.02
+until nodeid 7 0 0.02
+until nodeid 10 0 0.02
+until nodeid 11 0 0.02
+until nodeid 5 0 0.02
+speed 1
+cam 84 89 -35 22
+wait 24
+jshot p7_03_first_timber
+speed 0
+cam 96 89 -40 56
+wait 10
+xmouse ui:tool_station
+wait 3
+xclick
+wait 8
+xmouse tile:82.5,92.5
+xpress
+xmouse tile:85.5,92.5
+wait 12
+wait 24
+jshot p7_04_town_station_ghost
+xrelease
+wait 10
+expect exec_ok
+xmouse ui:tool_track
+wait 3
+xclick
+wait 8
+xdrag tile:86.5,92.5 tile:107.5,92.5 30
+wait 8
+expect exec_ok
+xmouse tile:108.25,92.25
+wait 4
+xclick
+wait 8
+expect exec_ok
+xdrag tile:108.5,91.5 tile:108.5,86.5 24
+wait 8
+expect exec_ok
+xmouse ui:tool_station
+wait 3
+xclick
+wait 8
+xkey Z
+wait 4
+xdrag tile:108.5,82.5 tile:108.5,85.5 16
+wait 10
+expect exec_ok
+xkey Z
+expect stations 4
+xmouse ui:tool_depot
+wait 3
+xclick
+wait 8
+xmouse tile:87.5,93.2
+wait 6
+xclick
+wait 12
+expect depots 2
+xkey Escape
+wait 6
+wait 24
+jshot p7_05_town_line_built
+log == town line built; waiting for 120 timber
+expect tick
+expect stock timber >= 0
+expect stock coal >= 0
+expect stock iron >= 0
+until nodeid 1 0 0.02
+until nodeid 6 0 0.02
+until nodeid 2 0 0.02
+until nodeid 8 0 0.02
+until nodeid 3 0 0.02
+until nodeid 9 0 0.02
+until nodeid 7 0 0.02
+until nodeid 10 0 0.02
+until nodeid 11 0 0.02
+until nodeid 5 0 0.02
+speed 1
+warp 60
+until stock 1 120 600
+warp 1
+log == 120 timber for the passenger engine
+expect tick
+expect stock timber >= 0
+expect stock coal >= 0
+expect stock iron >= 0
+until nodeid 1 0 0.02
+until nodeid 6 0 0.02
+until nodeid 2 0 0.02
+until nodeid 8 0 0.02
+until nodeid 3 0 0.02
+until nodeid 9 0 0.02
+until nodeid 7 0 0.02
+until nodeid 10 0 0.02
+until nodeid 11 0 0.02
+until nodeid 5 0 0.02
+speed 1
+cam 96 89 -40 56
+wait 10
+xmouse tile:87.5,93.2
+wait 6
+xclick
+wait 12
+expect panel depot
+xmouse ui:depot_new
+wait 3
+xclick
+wait 12
+wait 24
+jshot p7_06_t2_buy_tiles
+xmouse ui:buy_0
+wait 4
+xclick
+wait 5
+xmouse ui:buy_2
+wait 4
+xclick
+wait 5
+xmouse ui:buy_2
+wait 4
+xclick
+wait 5
+xmouse ui:buy_2
+wait 4
+xclick
+wait 5
+xmouse ui:buy_1
+wait 4
+xclick
+wait 5
+xmouse ui:buy_1
+wait 4
+xclick
+wait 5
+xmouse ui:buy_1
+wait 40
+wait 24
+jshot p7_07_t2_bought
+xmouse ui:depot_open
+wait 3
+xclick
+wait 12
+expect panel train
+xmouse ui:order_add
+wait 3
+xclick
+wait 6
+cam 96 89 -40 56
+wait 10
+xmouse tile:83.5,92.5
+wait 8
+xclick
+wait 8
+cam 96 89 -40 56
+wait 10
+xmouse tile:108.5,83.5
+wait 8
+xclick
+wait 8
+wait 24
+jshot p7_08_t2_orders
+xmouse ui:train_go
+wait 3
+xclick
+wait 8
+xkey Escape
+xkey Escape
+wait 6
+expect screen none
+expect trains 2
+expect orders 2 2
+speed 1
+warp 60
+until carried 0 30 600
+warp 1
+log == first 30 passengers carried
+expect tick
+expect stock timber >= 0
+expect stock coal >= 0
+expect stock iron >= 0
+until nodeid 1 0 0.02
+until nodeid 6 0 0.02
+until nodeid 2 0 0.02
+until nodeid 8 0 0.02
+until nodeid 3 0 0.02
+until nodeid 9 0 0.02
+until nodeid 7 0 0.02
+until nodeid 10 0 0.02
+until nodeid 11 0 0.02
+until nodeid 5 0 0.02
+speed 1
+chain cam train:2 -35 14
+wait 24
+jshot p7_09_passenger_train
+speed 0
+cam 82 80 -40 36
+wait 10
+xmouse ui:tool_station
+wait 3
+xclick
+wait 8
+xdrag tile:82.5,76.5 tile:85.5,76.5 16
+wait 8
+expect exec_ok
+xmouse ui:tool_track
+wait 3
+xclick
+wait 8
+xdrag tile:81.5,76.5 tile:80.5,76.5 12
+wait 8
+expect exec_ok
+xmouse tile:79.75,76.75
+wait 4
+xclick
+wait 8
+expect exec_ok
+xdrag tile:79.5,77.5 tile:79.5,82.5 20
+wait 8
+expect exec_ok
+xmouse ui:tool_station
+wait 3
+xclick
+wait 8
+xkey Z
+wait 4
+xdrag tile:79.5,83.5 tile:79.5,86.5 16
+wait 10
+expect exec_ok
+xkey Z
+expect stations 6
+xmouse ui:tool_depot
+wait 3
+xclick
+wait 8
+xmouse tile:80.5,77.2
+wait 6
+xclick
+wait 12
+expect depots 3
+xkey Escape
+wait 6
+log == second camp's line built; waiting for 120 timber
+expect tick
+expect stock timber >= 0
+expect stock coal >= 0
+expect stock iron >= 0
+until nodeid 1 0 0.02
+until nodeid 6 0 0.02
+until nodeid 2 0 0.02
+until nodeid 8 0 0.02
+until nodeid 3 0 0.02
+until nodeid 9 0 0.02
+until nodeid 7 0 0.02
+until nodeid 10 0 0.02
+until nodeid 11 0 0.02
+until nodeid 5 0 0.02
+speed 1
+warp 60
+until stock 1 120 600
+warp 1
+log == 120 timber for the second log engine
+expect tick
+expect stock timber >= 0
+expect stock coal >= 0
+expect stock iron >= 0
+until nodeid 1 0 0.02
+until nodeid 6 0 0.02
+until nodeid 2 0 0.02
+until nodeid 8 0 0.02
+until nodeid 3 0 0.02
+until nodeid 9 0 0.02
+until nodeid 7 0 0.02
+until nodeid 10 0 0.02
+until nodeid 11 0 0.02
+until nodeid 5 0 0.02
+speed 1
+cam 82 80 -40 36
+wait 10
+xmouse tile:80.5,77.2
+wait 6
+xclick
+wait 12
+expect panel depot
+xmouse ui:depot_new
+wait 3
+xclick
+wait 12
+xmouse ui:buy_0
+wait 4
+xclick
+wait 5
+xmouse ui:buy_5
+wait 4
+xclick
+wait 5
+xmouse ui:buy_5
+wait 4
+xclick
+wait 5
+xmouse ui:buy_5
+wait 4
+xclick
+wait 5
+xmouse ui:depot_open
+wait 3
+xclick
+wait 12
+expect panel train
+xmouse ui:order_add
+wait 3
+xclick
+wait 6
+cam 82 80 -40 36
+wait 10
+xmouse tile:83.5,76.5
+wait 8
+xclick
+wait 8
+cam 82 80 -40 36
+wait 10
+xmouse tile:79.5,84.5
+wait 8
+xclick
+wait 8
+xmouse ui:order_full_load_0
+wait 3
+xclick
+wait 6
+xmouse ui:train_go
+wait 3
+xclick
+wait 8
+xkey Escape
+xkey Escape
+wait 6
+expect screen none
+expect trains 3
+expect orders 3 2
+speed 1
+warp 100
+until nodeid 1 0 900
+warp 1
+log == SIGNALLING open (model 7.1)
+expect tick
+expect stock timber >= 0
+expect stock coal >= 0
+expect stock iron >= 0
+until nodeid 1 0 0.02
+until nodeid 6 0 0.02
+until nodeid 2 0 0.02
+until nodeid 8 0 0.02
+until nodeid 3 0 0.02
+until nodeid 9 0 0.02
+until nodeid 7 0 0.02
+until nodeid 10 0 0.02
+until nodeid 11 0 0.02
+until nodeid 5 0 0.02
+speed 1
+wait 40
+jshot p7_10_signalling_open
+speed 1
+warp 100
+until nodeid 6 0 1200
+warp 1
+log == COAL open (model 18.9)
+expect tick
+expect stock timber >= 0
+expect stock coal >= 0
+expect stock iron >= 0
+until nodeid 1 0 0.02
+until nodeid 6 0 0.02
+until nodeid 2 0 0.02
+until nodeid 8 0 0.02
+until nodeid 3 0 0.02
+until nodeid 9 0 0.02
+until nodeid 7 0 0.02
+until nodeid 10 0 0.02
+until nodeid 11 0 0.02
+until nodeid 5 0 0.02
+speed 1
+wait 10
+wait 6
+jshot p7_11_coal_open_event
+wait 60
+jshot p7_12_coal_open_later
+expect sources pit >= 4 awake
+expect strip coal open
+expect vehicle 6 open
+expect news woke
+xmouse ui:news_top
+wait 40
+wait 4
+jshot p7_13_coal_news_hover
+xclick
+wait 40
+wait 10
+jshot p7_14_coal_news_clicked
+expect screen none
+screen none
+wait 4
+chain cam pit:1 -40 14
+wait 40
+jshot p7_15_pit_awake
+speed 0
+cam 118 100 -40 30
+wait 10
+xmouse ui:tool_station
+wait 3
+xclick
+wait 8
+xmouse tile:114.5,102.5
+xpress
+xmouse tile:117.5,102.5
+wait 12
+wait 24
+jshot p7_16_pit_station_ghost
+xrelease
+wait 10
+expect exec_ok
+xmouse ui:tool_track
+wait 3
+xclick
+wait 8
+xdrag tile:118.5,102.5 tile:119.5,102.5 12
+wait 8
+expect exec_ok
+xmouse tile:120.25,102.25
+wait 4
+xclick
+wait 8
+expect exec_ok
+xdrag tile:120.5,101.5 tile:120.5,99.5 16
+wait 8
+expect exec_ok
+xmouse ui:tool_station
+wait 3
+xclick
+wait 8
+xkey Z
+wait 4
+xdrag tile:120.5,95.5 tile:120.5,98.5 16
+wait 10
+expect exec_ok
+xkey Z
+expect stations 8
+xmouse ui:tool_depot
+wait 3
+xclick
+wait 8
+xmouse tile:119.5,103.2
+wait 6
+xclick
+wait 12
+expect depots 4
+xkey Escape
+wait 6
+log == coal line built; waiting for 120 timber
+expect tick
+expect stock timber >= 0
+expect stock coal >= 0
+expect stock iron >= 0
+until nodeid 1 0 0.02
+until nodeid 6 0 0.02
+until nodeid 2 0 0.02
+until nodeid 8 0 0.02
+until nodeid 3 0 0.02
+until nodeid 9 0 0.02
+until nodeid 7 0 0.02
+until nodeid 10 0 0.02
+until nodeid 11 0 0.02
+until nodeid 5 0 0.02
+speed 1
+warp 60
+until stock 1 120 600
+warp 1
+speed 1
+cam 118 100 -40 30
+wait 10
+xmouse tile:119.5,103.2
+wait 6
+xclick
+wait 12
+expect panel depot
+xmouse ui:depot_new
+wait 3
+xclick
+wait 12
+wait 24
+jshot p7_17_t4_buy_tiles
+xmouse ui:buy_0
+wait 4
+xclick
+wait 5
+xmouse ui:buy_6
+wait 4
+xclick
+wait 5
+xmouse ui:buy_6
+wait 4
+xclick
+wait 5
+xmouse ui:buy_6
+wait 4
+xclick
+wait 5
+xmouse ui:buy_6
+wait 40
+wait 24
+jshot p7_18_t4_bought
+xmouse ui:depot_open
+wait 3
+xclick
+wait 12
+expect panel train
+xmouse ui:order_add
+wait 3
+xclick
+wait 6
+cam 118 100 -40 30
+wait 10
+xmouse tile:115.5,102.5
+wait 8
+xclick
+wait 8
+cam 118 100 -40 30
+wait 10
+xmouse tile:120.5,96.5
+wait 8
+xclick
+wait 8
+xmouse ui:order_full_load_0
+wait 3
+xclick
+wait 6
+wait 24
+jshot p7_19_t4_orders
+xmouse ui:train_go
+wait 3
+xclick
+wait 8
+xkey Escape
+xkey Escape
+wait 6
+expect screen none
+expect trains 4
+expect orders 4 2
+log == coal train started
+expect tick
+expect stock timber >= 0
+expect stock coal >= 0
+expect stock iron >= 0
+until nodeid 1 0 0.02
+until nodeid 6 0 0.02
+until nodeid 2 0 0.02
+until nodeid 8 0 0.02
+until nodeid 3 0 0.02
+until nodeid 9 0 0.02
+until nodeid 7 0 0.02
+until nodeid 10 0 0.02
+until nodeid 11 0 0.02
+until nodeid 5 0 0.02
+speed 1
+warp 60
+until stock 2 60 600
+warp 1
+log == first 60 coal in the strip
+expect tick
+expect stock timber >= 0
+expect stock coal >= 0
+expect stock iron >= 0
+until nodeid 1 0 0.02
+until nodeid 6 0 0.02
+until nodeid 2 0 0.02
+until nodeid 8 0 0.02
+until nodeid 3 0 0.02
+until nodeid 9 0 0.02
+until nodeid 7 0 0.02
+until nodeid 10 0 0.02
+until nodeid 11 0 0.02
+until nodeid 5 0 0.02
+speed 1
+cam 118 100 -40 24
+wait 24
+jshot p7_20_coal_in_strip
+xmouse ui:stock_2
+wait 40
+wait 4
+jshot p7_21_coal_chip_hover
+xmouse 1720 600
+speed 1
+warp 100
+until nodeid 2 0 1800
+warp 1
+log == A STRONGER ENGINE open (model 24.9)
+expect tick
+expect stock timber >= 0
+expect stock coal >= 0
+expect stock iron >= 0
+until nodeid 1 0 0.02
+until nodeid 6 0 0.02
+until nodeid 2 0 0.02
+until nodeid 8 0 0.02
+until nodeid 3 0 0.02
+until nodeid 9 0 0.02
+until nodeid 7 0 0.02
+until nodeid 10 0 0.02
+until nodeid 11 0 0.02
+until nodeid 5 0 0.02
+speed 1
+wait 30
+expect vehicle 3 open
+expect vehicle 3 burns
+wait 24
+jshot p7_22_engine_open
+speed 0
+chain plan 3
+expect plan 3
+chain cam plan:3mid -35 30
+wait 10
+xmouse ui:tool_station
+wait 3
+xclick
+wait 8
+xdrag plan:3a0 plan:3a1 20
+wait 8
+expect exec_ok
+xdrag plan:3b0 plan:3b1 20
+wait 8
+expect exec_ok
+expect stations 10
+xmouse ui:tool_works
+wait 3
+xclick
+wait 10
+xmouse ui:works_kind_0
+wait 3
+xclick
+wait 6
+xmouse plan:3works
+wait 10
+expect preview_ok
+xclick
+wait 20
+expect exec_ok
+expect works 2
+xmouse ui:tool_track
+wait 3
+xclick
+wait 8
+xdrag plan:3line0 plan:3line1 30
+wait 8
+expect exec_ok
+xmouse ui:tool_depot
+wait 3
+xclick
+wait 8
+xmouse plan:3depot
+wait 6
+xclick
+wait 12
+expect depots 5
+xkey Escape
+wait 6
+log == third camp's line built; saving for the tender engine (600 timber)
+expect tick
+expect stock timber >= 0
+expect stock coal >= 0
+expect stock iron >= 0
+until nodeid 1 0 0.02
+until nodeid 6 0 0.02
+until nodeid 2 0 0.02
+until nodeid 8 0 0.02
+until nodeid 3 0 0.02
+until nodeid 9 0 0.02
+until nodeid 7 0 0.02
+until nodeid 10 0 0.02
+until nodeid 11 0 0.02
+until nodeid 5 0 0.02
+speed 1
+warp 100
+until stock 1 660 2400
+warp 1
+log == 660 timber for the tender engine (towns take timber: a margin)
+expect tick
+expect stock timber >= 0
+expect stock coal >= 0
+expect stock iron >= 0
+until nodeid 1 0 0.02
+until nodeid 6 0 0.02
+until nodeid 2 0 0.02
+until nodeid 8 0 0.02
+until nodeid 3 0 0.02
+until nodeid 9 0 0.02
+until nodeid 7 0 0.02
+until nodeid 10 0 0.02
+until nodeid 11 0 0.02
+until nodeid 5 0 0.02
+speed 1
+chain cam plan:3depot -40 24
+wait 10
+xmouse plan:3depot
+wait 6
+xclick
+wait 12
+expect panel depot
+xmouse ui:depot_new
+wait 3
+xclick
+wait 12
+xmouse ui:buy_3
+wait 40
+wait 4
+jshot p7_23_tender_engine_tile
+xclick
+wait 6
+xmouse ui:buy_5
+wait 4
+xclick
+wait 5
+xmouse ui:buy_5
+wait 4
+xclick
+wait 5
+xmouse ui:buy_5
+wait 4
+xclick
+wait 5
+xmouse ui:depot_open
+wait 3
+xclick
+wait 12
+expect panel train
+xmouse ui:order_add
+wait 3
+xclick
+wait 6
+chain cam plan:3mid -35 30
+wait 10
+xmouse plan:3a0+1,0
+wait 8
+xclick
+wait 8
+xmouse plan:3b0+1,0
+wait 8
+xclick
+wait 8
+xmouse ui:order_full_load_0
+wait 3
+xclick
+wait 6
+wait 24
+jshot p7_24_tender_train_card
+xmouse ui:train_go
+wait 3
+xclick
+wait 8
+xkey Escape
+xkey Escape
+wait 6
+expect trains 5
+expect burns 5 1
+expect burns 1 0
+log == tender engine started
+expect tick
+expect stock timber >= 0
+expect stock coal >= 0
+expect stock iron >= 0
+until nodeid 1 0 0.02
+until nodeid 6 0 0.02
+until nodeid 2 0 0.02
+until nodeid 8 0 0.02
+until nodeid 3 0 0.02
+until nodeid 9 0 0.02
+until nodeid 7 0 0.02
+until nodeid 10 0 0.02
+until nodeid 11 0 0.02
+until nodeid 5 0 0.02
+expect screen none
+screen none
+wait 4
+savegame slot 2
+wait 30
+expect save slot_2 used
+speed 1
+warp 30
+waitsec 4
+warp 1
+speed 1
+chain cam train:5 -35 12
+wait 24
+jshot p7_25_tender_engine_running
+xmouse ui:trains
+wait 3
+xclick
+wait 14
+xmouse ui:open_train_5
+wait 3
+xclick
+wait 50
+expect panel train 5
+wait 40
+jshot p7_26_tender_card_fuel
+xkey Escape
+xkey Escape
+wait 6
+expect screen none
+screen none
+wait 4
+chain cam townof:4 -40 26
+wait 20
+wait 24
+jshot p7_27_town_before
+chain cam townof:4 -40 26
+wait 10
+xmouse ui:open_town_3
+wait 8
+xclick
+wait 20
+expect panel town
+wait 40
+jshot p7_28_town_card
+xkey Escape
+wait 6
+expect screen none
+screen none
+wait 4
+speed 1
+warp 150
+until nodeid 8 0 2400
+warp 1
+log == TOWN SUPPLIES open (model 29.9)
+expect tick
+expect stock timber >= 0
+expect stock coal >= 0
+expect stock iron >= 0
+until nodeid 1 0 0.02
+until nodeid 6 0 0.02
+until nodeid 2 0 0.02
+until nodeid 8 0 0.02
+until nodeid 3 0 0.02
+until nodeid 9 0 0.02
+until nodeid 7 0 0.02
+until nodeid 10 0 0.02
+until nodeid 11 0 0.02
+until nodeid 5 0 0.02
+speed 1
+wait 40
+wait 24
+jshot p7_29_town_supplies_open
+speed 1
+warp 150
+until sites 0 1 1800
+warp 1
+speed 1
+chain cam bsite:0 -40 12
+wait 30
+jshot p7_30_building_site
+speed 1
+warp 200
+until nodeid 3 0 3000
+warp 1
+log == BRIDGES AND TUNNELS open (model 31.1)
+expect tick
+expect stock timber >= 0
+expect stock coal >= 0
+expect stock iron >= 0
+until nodeid 1 0 0.02
+until nodeid 6 0 0.02
+until nodeid 2 0 0.02
+until nodeid 8 0 0.02
+until nodeid 3 0 0.02
+until nodeid 9 0 0.02
+until nodeid 7 0 0.02
+until nodeid 10 0 0.02
+until nodeid 11 0 0.02
+until nodeid 5 0 0.02
+speed 1
+wait 40
+wait 24
+jshot p7_31_bridges_open
+speed 1
+warp 300
+until nodeid 9 0 3600
+warp 1
+log == IRON open (model 39.9)
+expect tick
+expect stock timber >= 0
+expect stock coal >= 0
+expect stock iron >= 0
+until nodeid 1 0 0.02
+until nodeid 6 0 0.02
+until nodeid 2 0 0.02
+until nodeid 8 0 0.02
+until nodeid 3 0 0.02
+until nodeid 9 0 0.02
+until nodeid 7 0 0.02
+until nodeid 10 0 0.02
+until nodeid 11 0 0.02
+until nodeid 5 0 0.02
+speed 1
+wait 40
+expect sources mine >= 3 awake
+expect unlocked works_kind_1
+expect vehicle 7 open
+wait 24
+jshot p7_32_iron_open
+chain cam mine:2 -40 14
+wait 40
+jshot p7_33_mine_awake
+cam 122 96 -40 26
+wait 10
+xmouse ui:tool_works
+wait 3
+xclick
+wait 12
+xmouse ui:works_kind_1
+wait 40
+wait 4
+jshot p7_34_works_tray_ironworks
+xclick
+wait 6
+xmouse tile:123.5,95.5
+wait 12
+wait 24
+jshot p7_35_ironworks_ghost
+log == at the ironworks' ghost (400 timber)
+expect tick
+expect stock timber >= 0
+expect stock coal >= 0
+expect stock iron >= 0
+until nodeid 1 0 0.02
+until nodeid 6 0 0.02
+until nodeid 2 0 0.02
+until nodeid 8 0 0.02
+until nodeid 3 0 0.02
+until nodeid 9 0 0.02
+until nodeid 7 0 0.02
+until nodeid 10 0 0.02
+until nodeid 11 0 0.02
+until nodeid 5 0 0.02
+speed 1
+warp 100
+until stock 1 400 1800
+warp 1
+speed 1
+xmouse tile:123.6,95.5
+wait 12
+expect preview_ok
+xclick
+wait 40
+expect exec_ok
+expect works 3
+wait 24
+jshot p7_36_ironworks_placed
+xkey Escape
+wait 6
+xmouse tile:124.5,95.5
+wait 8
+xclick
+wait 20
+expect panel works
+wait 40
+jshot p7_37_ironworks_card_lacks_both
+xkey Escape
+wait 6
+expect screen none
+screen none
+wait 4
+speed 0
+cam 110 62 -40 40
+wait 10
+xmouse ui:tool_station
+wait 3
+xclick
+wait 8
+xdrag tile:99.5,59.5 tile:102.5,59.5 16
+wait 8
+expect exec_ok
+xmouse ui:tool_track
+wait 3
+xclick
+wait 8
+xdrag tile:103.5,59.5 tile:118.5,59.5 30
+wait 8
+expect exec_ok
+xmouse tile:119.25,59.75
+wait 4
+xclick
+wait 8
+expect exec_ok
+cam 116 74 -40 70
+wait 10
+xdrag tile:119.5,60.5 tile:119.5,87.5 40
+wait 8
+expect exec_ok
+cam 119 90 -40 26
+wait 10
+xmouse ui:tool_station
+wait 3
+xclick
+wait 8
+xkey Z
+wait 4
+xdrag tile:119.5,88.5 tile:119.5,91.5 16
+wait 10
+expect exec_ok
+xkey Z
+expect stations 12
+cam 104 60 -40 20
+wait 10
+xmouse ui:tool_depot
+wait 3
+xclick
+wait 8
+xmouse tile:104.5,60.2
+wait 6
+xclick
+wait 12
+expect depots 6
+xkey Escape
+wait 6
+speed 1
+warp 100
+until stock 1 120 900
+warp 1
+speed 1
+cam 104 60 -40 20
+wait 10
+xmouse tile:104.5,60.2
+wait 6
+xclick
+wait 12
+expect panel depot
+xmouse ui:depot_new
+wait 3
+xclick
+wait 12
+wait 24
+jshot p7_38_t6_buy_tiles
+xmouse ui:buy_0
+wait 4
+xclick
+wait 5
+xmouse ui:buy_7
+wait 4
+xclick
+wait 5
+xmouse ui:buy_7
+wait 4
+xclick
+wait 5
+xmouse ui:buy_7
+wait 4
+xclick
+wait 5
+xmouse ui:buy_7
+wait 40
+wait 24
+jshot p7_39_t6_bought
+xmouse ui:depot_open
+wait 3
+xclick
+wait 12
+expect panel train
+xmouse ui:order_add
+wait 3
+xclick
+wait 6
+cam 104 60 -40 20
+wait 10
+xmouse tile:100.5,59.5
+wait 8
+xclick
+wait 8
+cam 119 90 -40 26
+wait 10
+xmouse tile:119.5,89.5
+wait 8
+xclick
+wait 8
+xmouse ui:order_full_load_0
+wait 3
+xclick
+wait 6
+wait 24
+jshot p7_40_t6_orders
+xmouse ui:train_go
+wait 3
+xclick
+wait 8
+xkey Escape
+xkey Escape
+wait 6
+expect screen none
+expect trains 6
+expect orders 6 2
+log == ore train started
+expect tick
+expect stock timber >= 0
+expect stock coal >= 0
+expect stock iron >= 0
+until nodeid 1 0 0.02
+until nodeid 6 0 0.02
+until nodeid 2 0 0.02
+until nodeid 8 0 0.02
+until nodeid 3 0 0.02
+until nodeid 9 0 0.02
+until nodeid 7 0 0.02
+until nodeid 10 0 0.02
+until nodeid 11 0 0.02
+until nodeid 5 0 0.02
+cam 122 96 -40 22
+wait 10
+xmouse tile:124.5,95.5
+wait 8
+xclick
+wait 20
+wait 40
+jshot p7_41_ironworks_card_lacks_ore
+xkey Escape
+wait 6
+expect screen none
+screen none
+wait 4
+speed 1
+warp 100
+until stock 4 1 1800
+warp 1
+log == first iron
+expect tick
+expect stock timber >= 0
+expect stock coal >= 0
+expect stock iron >= 0
+until nodeid 1 0 0.02
+until nodeid 6 0 0.02
+until nodeid 2 0 0.02
+until nodeid 8 0 0.02
+until nodeid 3 0 0.02
+until nodeid 9 0 0.02
+until nodeid 7 0 0.02
+until nodeid 10 0 0.02
+until nodeid 11 0 0.02
+until nodeid 5 0 0.02
+speed 1
+cam 122 96 -40 22
+expect strip iron open
+expect working 2 1
+wait 60
+jshot p7_42_ironworks_working
+xmouse tile:124.5,95.5
+wait 8
+xclick
+wait 20
+wait 60
+jshot p7_43_ironworks_card_working
+xkey Escape
+wait 6
+expect screen none
+screen none
+wait 4
+xmouse ui:trains
+wait 3
+xclick
+wait 14
+xmouse ui:open_train_6
+wait 3
+xclick
+wait 50
+expect panel train 6
+xmouse ui:train_go
+wait 3
+xclick
+wait 8
+xkey Escape
+xkey Escape
+wait 6
+expect screen none
+screen none
+wait 4
+speed 1
+warp 100
+until lacks 2 1 1800
+warp 1
+speed 1
+cam 122 96 -40 22
+expect lacks 2 iron_ore
+expect working 2 0
+wait 40
+jshot p7_44_ironworks_starved_mark
+xmouse tile:124.5,95.5
+wait 8
+xclick
+wait 20
+wait 40
+jshot p7_45_ironworks_card_starved
+xkey Escape
+wait 6
+expect screen none
+screen none
+wait 4
+xmouse ui:trains
+wait 3
+xclick
+wait 14
+xmouse ui:open_train_6
+wait 3
+xclick
+wait 50
+expect panel train 6
+xmouse ui:train_go
+wait 3
+xclick
+wait 8
+xkey Escape
+xkey Escape
+wait 6
+expect screen none
+screen none
+wait 4
+speed 1
+warp 400
+until nodeid 7 0 3600
+warp 1
+log == PASSENGER SERVICE open (model 56.4)
+expect tick
+expect stock timber >= 0
+expect stock coal >= 0
+expect stock iron >= 0
+until nodeid 1 0 0.02
+until nodeid 6 0 0.02
+until nodeid 2 0 0.02
+until nodeid 8 0 0.02
+until nodeid 3 0 0.02
+until nodeid 9 0 0.02
+until nodeid 7 0 0.02
+until nodeid 10 0 0.02
+until nodeid 11 0 0.02
+until nodeid 5 0 0.02
+speed 1
+warp 400
+until nodeid 10 0 3600
+warp 1
+log == A GOODS ENGINE open (model 79.6)
+expect tick
+expect stock timber >= 0
+expect stock coal >= 0
+expect stock iron >= 0
+until nodeid 1 0 0.02
+until nodeid 6 0 0.02
+until nodeid 2 0 0.02
+until nodeid 8 0 0.02
+until nodeid 3 0 0.02
+until nodeid 9 0 0.02
+until nodeid 7 0 0.02
+until nodeid 10 0 0.02
+until nodeid 11 0 0.02
+until nodeid 5 0 0.02
+speed 1
+wait 40
+wait 24
+jshot p7_46_goods_engine_open
+speed 1
+warp 200
+until stock 4 300 2400
+warp 1
+log == 300 iron for the goods engine
+expect tick
+expect stock timber >= 0
+expect stock coal >= 0
+expect stock iron >= 0
+until nodeid 1 0 0.02
+until nodeid 6 0 0.02
+until nodeid 2 0 0.02
+until nodeid 8 0 0.02
+until nodeid 3 0 0.02
+until nodeid 9 0 0.02
+until nodeid 7 0 0.02
+until nodeid 10 0 0.02
+until nodeid 11 0 0.02
+until nodeid 5 0 0.02
+xmouse ui:trains
+wait 3
+xclick
+wait 14
+xmouse ui:open_train_4
+wait 3
+xclick
+wait 50
+expect panel train 4
+xmouse ui:train_depot
+wait 3
+xclick
+wait 8
+xkey Escape
+xkey Escape
+wait 6
+expect screen none
+screen none
+wait 4
+speed 1
+warp 60
+until status 4 train_in_depot 300
+warp 1
+speed 1
+cam 118 100 -40 30
+wait 10
+xmouse tile:119.5,103.2
+wait 6
+xclick
+wait 12
+expect panel depot
+wait 24
+jshot p7_47_coal_train_in_depot
+xmouse ui:depot_sell
+wait 3
+xclick
+wait 12
+wait 24
+jshot p7_48_coal_train_sold
+expect trains 5
+xmouse ui:depot_new
+wait 3
+xclick
+wait 12
+xmouse ui:buy_9
+wait 40
+wait 4
+jshot p7_49_goods_engine_tile
+xclick
+wait 6
+xmouse ui:buy_6
+wait 4
+xclick
+wait 5
+xmouse ui:buy_6
+wait 4
+xclick
+wait 5
+xmouse ui:buy_6
+wait 4
+xclick
+wait 5
+xmouse ui:buy_6
+wait 4
+xclick
+wait 5
+xmouse ui:buy_6
+wait 4
+xclick
+wait 5
+xmouse ui:buy_6
+wait 4
+xclick
+wait 5
+xmouse ui:buy_6
+wait 4
+xclick
+wait 5
+xmouse ui:buy_6
+wait 4
+xclick
+wait 5
+wait 24
+jshot p7_50_goods_train_bought
+xmouse ui:depot_open
+wait 3
+xclick
+wait 12
+xmouse ui:order_add
+wait 3
+xclick
+wait 6
+xmouse tile:115.5,102.5
+wait 8
+xclick
+wait 8
+xmouse tile:120.5,96.5
+wait 8
+xclick
+wait 8
+xmouse ui:order_full_load_0
+wait 3
+xclick
+wait 6
+xmouse ui:train_go
+wait 3
+xclick
+wait 8
+xkey Escape
+xkey Escape
+wait 6
+expect trains 6
+log == goods engine coal train started
+expect tick
+expect stock timber >= 0
+expect stock coal >= 0
+expect stock iron >= 0
+until nodeid 1 0 0.02
+until nodeid 6 0 0.02
+until nodeid 2 0 0.02
+until nodeid 8 0 0.02
+until nodeid 3 0 0.02
+until nodeid 9 0 0.02
+until nodeid 7 0 0.02
+until nodeid 10 0 0.02
+until nodeid 11 0 0.02
+until nodeid 5 0 0.02
+speed 1
+warp 30
+waitsec 6
+warp 1
+speed 1
+cam 118 100 -40 30
+wait 40
+jshot p7_51_goods_engine_running
+speed 1
+warp 400
+until nodeid 11 0 3600
+warp 1
+log == IRON BRIDGES AND BIG STATIONS open (model 86.0)
+expect tick
+expect stock timber >= 0
+expect stock coal >= 0
+expect stock iron >= 0
+until nodeid 1 0 0.02
+until nodeid 6 0 0.02
+until nodeid 2 0 0.02
+until nodeid 8 0 0.02
+until nodeid 3 0 0.02
+until nodeid 9 0 0.02
+until nodeid 7 0 0.02
+until nodeid 10 0 0.02
+until nodeid 11 0 0.02
+until nodeid 5 0 0.02
+speed 1
+wait 40
+wait 24
+jshot p7_52_grand_open
+xmouse ui:research_open
+wait 3
+xclick
+wait 30
+wait 30
+jshot p7_53_tree_before_gate
+xkey Escape
+wait 6
+expect screen none
+screen none
+wait 4
+savegame slot 3
+wait 30
+expect save slot_3 used
+chain cam townof:4 -40 40
+speed 1
+warp 400
+until age 0 1 3600
+warp 1
+log == THE GATE open (model 96.8)
+expect tick
+expect stock timber >= 0
+expect stock coal >= 0
+expect stock iron >= 0
+until nodeid 1 0 0.02
+until nodeid 6 0 0.02
+until nodeid 2 0 0.02
+until nodeid 8 0 0.02
+until nodeid 3 0 0.02
+until nodeid 9 0 0.02
+until nodeid 7 0 0.02
+until nodeid 10 0 0.02
+until nodeid 11 0 0.02
+until nodeid 5 0 0.02
+speed 1
+waitsec 0.5
+wait 2
+jshot p7_54_gate_event_0s
+waitsec 0.7
+wait 2
+jshot p7_55_gate_event_1s
+waitsec 1.5
+wait 2
+jshot p7_56_gate_event_3s
+waitsec 4
+wait 2
+jshot p7_57_gate_event_7s
+expect age done
+expect news age
+expect world_event gate
+waitsec 6
+wait 2
+jshot p7_58_gate_event_13s
+xmouse ui:news_top
+wait 40
+wait 4
+jshot p7_59_gate_news_hover
+xmouse 1720 600
+waitsec 10
+wait 30
+jshot p7_60_after_gate
+xmouse ui:research_open
+wait 3
+xclick
+wait 30
+wait 30
+jshot p7_61_tree_after_gate
+xkey Escape
+wait 6
+expect screen none
+screen none
+wait 4
+speed 1
+warp 60
+waitsec 4
+warp 1
+speed 1
+wait 30
+jshot p7_62_playing_on_after_gate
+loadgame slot 2
+wait 60
+expect age open
+expect trains 5
+log == slot 2 loaded (the tender engine just started)
+expect tick
+expect stock timber >= 0
+expect stock coal >= 0
+expect stock iron >= 0
+until nodeid 1 0 0.02
+until nodeid 6 0 0.02
+until nodeid 2 0 0.02
+until nodeid 8 0 0.02
+until nodeid 3 0 0.02
+until nodeid 9 0 0.02
+until nodeid 7 0 0.02
+until nodeid 10 0 0.02
+until nodeid 11 0 0.02
+until nodeid 5 0 0.02
+speed 1
+warp 30
+until stock 2 150 900
+warp 1
+log == 150 coal or more: the coal train is stopped now
+expect tick
+expect stock timber >= 0
+expect stock coal >= 0
+expect stock iron >= 0
+until nodeid 1 0 0.02
+until nodeid 6 0 0.02
+until nodeid 2 0 0.02
+until nodeid 8 0 0.02
+until nodeid 3 0 0.02
+until nodeid 9 0 0.02
+until nodeid 7 0 0.02
+until nodeid 10 0 0.02
+until nodeid 11 0 0.02
+until nodeid 5 0 0.02
+xmouse ui:trains
+wait 3
+xclick
+wait 14
+xmouse ui:open_train_4
+wait 3
+xclick
+wait 50
+expect panel train 4
+wait 24
+jshot p7_63_coal_train_card
+xmouse ui:train_go
+wait 3
+xclick
+wait 8
+expect status 4 train_stopped
+wait 24
+jshot p7_64_coal_train_stopped
+xkey Escape
+xkey Escape
+wait 6
+expect screen none
+screen none
+wait 4
+log == coal train stopped on purpose
+expect tick
+expect stock timber >= 0
+expect stock coal >= 0
+expect stock iron >= 0
+until nodeid 1 0 0.02
+until nodeid 6 0 0.02
+until nodeid 2 0 0.02
+until nodeid 8 0 0.02
+until nodeid 3 0 0.02
+until nodeid 9 0 0.02
+until nodeid 7 0 0.02
+until nodeid 10 0 0.02
+until nodeid 11 0 0.02
+until nodeid 5 0 0.02
+speed 1
+warp 60
+waitsec 1
+warp 1
+log == low-coal probe 0
+expect tick
+expect stock coal >= 0
+expect strip coal low
+expect crawling >= 1
+speed 1
+warp 60
+waitsec 1
+warp 1
+log == low-coal probe 1
+expect tick
+expect stock coal >= 0
+expect strip coal low
+expect crawling >= 1
+speed 1
+warp 60
+waitsec 1
+warp 1
+log == low-coal probe 2
+expect tick
+expect stock coal >= 0
+expect strip coal low
+expect crawling >= 1
+speed 1
+warp 60
+waitsec 1
+warp 1
+log == low-coal probe 3
+expect tick
+expect stock coal >= 0
+expect strip coal low
+expect crawling >= 1
+speed 1
+warp 60
+waitsec 1
+warp 1
+log == low-coal probe 4
+expect tick
+expect stock coal >= 0
+expect strip coal low
+expect crawling >= 1
+speed 1
+warp 60
+waitsec 1
+warp 1
+log == low-coal probe 5
+expect tick
+expect stock coal >= 0
+expect strip coal low
+expect crawling >= 1
+wait 6
+jshot p7_65_coal_running_down_5
+speed 1
+warp 60
+waitsec 1
+warp 1
+log == low-coal probe 6
+expect tick
+expect stock coal >= 0
+expect strip coal low
+expect crawling >= 1
+speed 1
+warp 60
+waitsec 1
+warp 1
+log == low-coal probe 7
+expect tick
+expect stock coal >= 0
+expect strip coal low
+expect crawling >= 1
+speed 1
+warp 60
+waitsec 1
+warp 1
+log == low-coal probe 8
+expect tick
+expect stock coal >= 0
+expect strip coal low
+expect crawling >= 1
+speed 1
+warp 60
+waitsec 1
+warp 1
+log == low-coal probe 9
+expect tick
+expect stock coal >= 0
+expect strip coal low
+expect crawling >= 1
+speed 1
+warp 60
+waitsec 1
+warp 1
+log == low-coal probe 10
+expect tick
+expect stock coal >= 0
+expect strip coal low
+expect crawling >= 1
+speed 1
+warp 60
+waitsec 1
+warp 1
+log == low-coal probe 11
+expect tick
+expect stock coal >= 0
+expect strip coal low
+expect crawling >= 1
+speed 1
+warp 60
+waitsec 1
+warp 1
+log == low-coal probe 12
+expect tick
+expect stock coal >= 0
+expect strip coal low
+expect crawling >= 1
+speed 1
+warp 60
+waitsec 1
+warp 1
+log == low-coal probe 13
+expect tick
+expect stock coal >= 0
+expect strip coal low
+expect crawling >= 1
+speed 1
+warp 60
+waitsec 1
+warp 1
+log == low-coal probe 14
+expect tick
+expect stock coal >= 0
+expect strip coal low
+expect crawling >= 1
+speed 1
+warp 60
+waitsec 1
+warp 1
+log == low-coal probe 15
+expect tick
+expect stock coal >= 0
+expect strip coal low
+expect crawling >= 1
+wait 6
+jshot p7_66_coal_running_down_15
+speed 1
+warp 60
+waitsec 1
+warp 1
+log == low-coal probe 16
+expect tick
+expect stock coal >= 0
+expect strip coal low
+expect crawling >= 1
+speed 1
+warp 60
+waitsec 1
+warp 1
+log == low-coal probe 17
+expect tick
+expect stock coal >= 0
+expect strip coal low
+expect crawling >= 1
+speed 1
+warp 60
+waitsec 1
+warp 1
+log == low-coal probe 18
+expect tick
+expect stock coal >= 0
+expect strip coal low
+expect crawling >= 1
+speed 1
+warp 60
+waitsec 1
+warp 1
+log == low-coal probe 19
+expect tick
+expect stock coal >= 0
+expect strip coal low
+expect crawling >= 1
+speed 1
+warp 60
+waitsec 1
+warp 1
+log == low-coal probe 20
+expect tick
+expect stock coal >= 0
+expect strip coal low
+expect crawling >= 1
+speed 1
+warp 60
+waitsec 1
+warp 1
+log == low-coal probe 21
+expect tick
+expect stock coal >= 0
+expect strip coal low
+expect crawling >= 1
+speed 1
+warp 60
+waitsec 1
+warp 1
+log == low-coal probe 22
+expect tick
+expect stock coal >= 0
+expect strip coal low
+expect crawling >= 1
+speed 1
+warp 60
+waitsec 1
+warp 1
+log == low-coal probe 23
+expect tick
+expect stock coal >= 0
+expect strip coal low
+expect crawling >= 1
+speed 1
+warp 60
+waitsec 1
+warp 1
+log == low-coal probe 24
+expect tick
+expect stock coal >= 0
+expect strip coal low
+expect crawling >= 1
+speed 1
+warp 60
+waitsec 1
+warp 1
+log == low-coal probe 25
+expect tick
+expect stock coal >= 0
+expect strip coal low
+expect crawling >= 1
+wait 6
+jshot p7_67_coal_running_down_25
+speed 1
+warp 60
+waitsec 1
+warp 1
+log == low-coal probe 26
+expect tick
+expect stock coal >= 0
+expect strip coal low
+expect crawling >= 1
+speed 1
+warp 60
+waitsec 1
+warp 1
+log == low-coal probe 27
+expect tick
+expect stock coal >= 0
+expect strip coal low
+expect crawling >= 1
+speed 1
+warp 60
+waitsec 1
+warp 1
+log == low-coal probe 28
+expect tick
+expect stock coal >= 0
+expect strip coal low
+expect crawling >= 1
+speed 1
+warp 60
+waitsec 1
+warp 1
+log == low-coal probe 29
+expect tick
+expect stock coal >= 0
+expect strip coal low
+expect crawling >= 1
+speed 1
+chain cam train:5 -35 30
+wait 40
+jshot p7_68_coal_low_warning
+xmouse ui:stock_2
+wait 40
+wait 4
+jshot p7_69_coal_low_hover
+xmouse 1720 600
+expect strip coal low
+speed 1
+warp 60
+until crawl 5 1 900
+warp 1
+log == the tender engine crawls
+expect tick
+expect stock timber >= 0
+expect stock coal >= 0
+expect stock iron >= 0
+until nodeid 1 0 0.02
+until nodeid 6 0 0.02
+until nodeid 2 0 0.02
+until nodeid 8 0 0.02
+until nodeid 3 0 0.02
+until nodeid 9 0 0.02
+until nodeid 7 0 0.02
+until nodeid 10 0 0.02
+until nodeid 11 0 0.02
+until nodeid 5 0 0.02
+speed 1
+chain cam train:5 -35 14
+expect crawl 5 1
+expect crawling >= 1
+expect news crawl
+wait 40
+jshot p7_70_crawl_close
+chain cam train:5 -35 40
+wait 30
+jshot p7_71_crawl_wide
+xmouse ui:news_top
+wait 40
+wait 4
+jshot p7_72_crawl_news_hover
+xclick
+wait 40
+wait 10
+jshot p7_73_crawl_news_clicked
+expect screen none
+screen none
+wait 4
+xmouse ui:trains
+wait 3
+xclick
+wait 14
+xmouse ui:open_train_5
+wait 3
+xclick
+wait 50
+expect panel train 5
+wait 40
+jshot p7_74_crawl_train_card
+xkey Escape
+xkey Escape
+wait 6
+expect screen none
+screen none
+wait 4
+xmouse ui:trains
+wait 3
+xclick
+wait 14
+xmouse ui:open_train_4
+wait 3
+xclick
+wait 50
+expect panel train 4
+wait 20
+jshot p7_75_cure_coal_train_card
+xmouse ui:train_go
+wait 3
+xclick
+wait 8
+expect status 4 train_stopped
+wait 20
+jshot p7_76_cure_after_start
+xkey Escape
+xkey Escape
+wait 6
+expect screen none
+screen none
+wait 4
+log == coal train started again (the cure)
+expect tick
+expect stock timber >= 0
+expect stock coal >= 0
+expect stock iron >= 0
+until nodeid 1 0 0.02
+until nodeid 6 0 0.02
+until nodeid 2 0 0.02
+until nodeid 8 0 0.02
+until nodeid 3 0 0.02
+until nodeid 9 0 0.02
+until nodeid 7 0 0.02
+until nodeid 10 0 0.02
+until nodeid 11 0 0.02
+until nodeid 5 0 0.02
+speed 1
+warp 60
+until stock 2 1 120
+warp 1
+log == coal in the stock again
+expect tick
+expect stock timber >= 0
+expect stock coal >= 0
+expect stock iron >= 0
+until nodeid 1 0 0.02
+until nodeid 6 0 0.02
+until nodeid 2 0 0.02
+until nodeid 8 0 0.02
+until nodeid 3 0 0.02
+until nodeid 9 0 0.02
+until nodeid 7 0 0.02
+until nodeid 10 0 0.02
+until nodeid 11 0 0.02
+until nodeid 5 0 0.02
+speed 1
+warp 60
+until crawl 5 0 240
+warp 1
+log == the tender engine runs freely again
+expect tick
+expect stock timber >= 0
+expect stock coal >= 0
+expect stock iron >= 0
+until nodeid 1 0 0.02
+until nodeid 6 0 0.02
+until nodeid 2 0 0.02
+until nodeid 8 0 0.02
+until nodeid 3 0 0.02
+until nodeid 9 0 0.02
+until nodeid 7 0 0.02
+until nodeid 10 0 0.02
+until nodeid 11 0 0.02
+until nodeid 5 0 0.02
+speed 1
+expect crawl 5 0
+wait 40
+jshot p7_77_crawl_cured
+expect goods_event boarded passengers
+expect goods_event alighted passengers
+expect goods_event made timber
+expect goods_event loaded coal
+expect goods_event burned coal
+expect goods_event made iron
+expect stand_ins_max 0
+expect default_materials_max 0
+quit

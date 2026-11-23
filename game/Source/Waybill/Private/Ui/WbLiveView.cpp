@@ -9,7 +9,8 @@
 // picture and the land goes by. A place is looked at from the game camera's side, swaying a little.
 //
 // Tune (game/Content/Data/tune.txt): ui.live 0 switches it off; ui.live_every (frames between pictures, 2);
-// ui.live_scale (target pixels per device pixel, 1.25); ui.live_train_tiles, ui.live_pitch. With Motion off in
+// ui.live_scale (target pixels per device pixel, 1.25); ui.live_train_tiles, ui.live_pitch; for measuring, ui.live_gi
+// (0: no bounce light in the window) and ui.live_far (tiles: nothing drawn beyond). With Motion off in
 // Settings, or on the Low preset, there are no live windows (FWbDraw::LiveView draws its fallback picture).
 #include "Ui/WbUiCore.h"
 #include "WbCamera.h"
@@ -136,7 +137,8 @@ namespace
 		if (!Subject(Game, What, Id, At, Wide, bTrain)) { return nullptr; }
 		const double Now = FPlatformTime::Seconds();
 		const float Dt = FMath::Clamp(float(FApp::GetDeltaTime()), 0.0f, 0.1f);
-		const bool bNew = !GLive.bHave || GLive.What != What || GLive.Id != Id || Now - GLive.AskTime > 0.5;
+		// (by frames, not the clock: a long frame, or a film that takes a second a frame, must not start the window afresh)
+		const bool bNew = !GLive.bHave || GLive.What != What || GLive.Id != Id || GFrameCounter - GLive.AskFrame > 3;
 		const bool bFirstThisFrame = GLive.AskFrame != GFrameCounter || bNew;
 		GLive.What = What; GLive.Id = Id; GLive.bHave = true; GLive.AskFrame = GFrameCounter; GLive.AskTime = Now;
 		if (bNew) { GLive.Pictures = 0; GLive.bHeading = false; GLive.bFocus = false; }
@@ -181,6 +183,12 @@ namespace
 		}
 		USceneCaptureComponent2D* C = Actor->GetCaptureComponent2D();
 		C->TextureTarget = Rt;
+		// measuring knobs: ui.live_gi 0 takes the bounce light out of the window, ui.live_far (tiles) cuts its distance
+		const bool bGi = Tune.F(TEXT("ui.live_gi"), 1.0f) > 0.5f;
+		C->ShowFlags.SetLumenGlobalIllumination(bGi);
+		C->ShowFlags.SetLumenReflections(bGi);
+		const float Far = Tune.F(TEXT("ui.live_far"), 0.0f);
+		C->MaxViewDistanceOverride = Far > 0.0f ? Far * float(Wb::TileUU) : -1.0f;
 
 		if (bFirstThisFrame)
 		{
@@ -200,9 +208,16 @@ namespace
 				const FVector Move = At - GLive.LastPos;
 				if (!GLive.bHeading)
 				{
-					// not moving yet: along the game camera's view, so the first picture is a calm side view
+					// the first picture: the way the engine faces (the core's pose; asked once), so the camera stands
+					// where it will stay when the train moves; without it, a calm side view along the game camera
 					const double Y0 = FMath::DegreesToRadians(Yaw + 90.0);
 					GLive.Heading = FVector2D(FMath::Cos(Y0), FMath::Sin(Y0));
+					for (const wbg::Train& T : Game->Core().trains(1.0f))
+					{
+						if (T.id != Id || T.vehicles.empty()) { continue; }
+						const double Yv = FMath::DegreesToRadians(double(T.vehicles[0].yaw_deg));
+						GLive.Heading = FVector2D(FMath::Cos(Yv), -FMath::Sin(Yv));     // map (x east, y north) to Unreal (x, -y)
+					}
 					GLive.bHeading = true;
 				}
 				else if (Move.SizeSquared2D() > 4.0 && Move.SizeSquared2D() < 4.0e6)

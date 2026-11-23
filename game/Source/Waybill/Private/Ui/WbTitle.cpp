@@ -31,9 +31,11 @@ void FWbHud::Title()
 	// title-demo: over the demo railway, a new map stays the first choice; the railway behind can be explored
 	const FB Bd[] = { { TEXT("menu_newmap"), TEXT("New map"), TEXT("Enter"), TEXT("new_map") }, { TEXT("menu_explore"), TEXT("Explore this railway"), TEXT("E"), TEXT("eye") },
 		{ TEXT("menu_settings"), TEXT("Settings"), TEXT("F10"), TEXT("settings") }, { TEXT("menu_quit"), TEXT("Quit"), TEXT(""), TEXT("power") } };
-	// 2b: with a saved game the first choice is Continue (game-age's save_continue: the newest save), and the saves can
-	// be opened (ui-age's menu_load); without one the title is as it was
-	const bool bSaves = !Game->InGame() && Game->Chain().CanContinue();
+	// 2b: with a saved game the title's first choice is Continue (game-age's save_continue: the newest save) and the
+	// saves can be opened (ui-age's menu_load); in play (Esc) the menu also saves into a chosen slot (ui-age's
+	// saves_save). Without a save the title is as it was.
+	const bool bPlay = Game->InGame();
+	const bool bSaves = !bPlay && Game->Chain().CanContinue();
 	TArray<FB> Rows;
 	if (bSaves) { Rows.Add({ TEXT("save_continue"), TEXT("Continue"), TEXT(""), TEXT("play") }); }     // Enter (no key chip: the save's picture stands there)
 	for (int32 i = 0; i < int32(UE_ARRAY_COUNT(Bs)); ++i)
@@ -41,7 +43,12 @@ void FWbHud::Title()
 		FB B = bDemo ? Bd[i] : Bs[i];
 		if (bSaves && i == 0) { B.Key = TEXT(""); }     // Enter is Continue's
 		Rows.Add(B);
-		if (bSaves && i == 1) { Rows.Add({ TEXT("menu_load"), TEXT("Load"), TEXT(""), TEXT("save") }); }
+		if (bPlay && i == 0)
+		{
+			Rows.Add({ TEXT("saves_save"), TEXT("Save"), TEXT("Ctrl+Shift+S"), TEXT("save") });
+			Rows.Add({ TEXT("menu_load"), TEXT("Load"), TEXT(""), TEXT("layers") });
+		}
+		if (bSaves && i == 1) { Rows.Add({ TEXT("menu_load"), TEXT("Load"), TEXT(""), TEXT("layers") }); }
 	}
 	const int32 Nb = Rows.Num();
 	const int32 Rule = Nb - 1;     // the thin rule stands before Quit

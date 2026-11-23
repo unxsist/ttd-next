@@ -113,5 +113,6 @@ private:
 	// ui-alive: filmui (a film of the interface while the script goes on)
 	FString UiFilmName;
 	int32 UiFilmFrame = -1, UiFilmFrames = 0;
-	bool bUiFilmShot = false;
+	bool bUiFilmShot = false, bUiFilmWait = false;
+	double UiFilmStep = 1.0 / 60.0;
 };

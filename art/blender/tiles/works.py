@@ -954,22 +954,7 @@ def gd_coal():
     return g
 
 
-@part("gd_iron", origin=GD_ORIGIN)
-def gd_iron():
-    g = C.Geo()
-    plinth(g)
-    rng = np.random.default_rng(204)
-    z = 0.12
-    for x in (-0.3, 0.3):                         # two bearers across
-        box(g, -0.5, x - 0.05, z, 0.5, x + 0.05, z + 0.06, "wk_sticker")
-    z += 0.06
-    for l, n in enumerate((5, 4, 3)):
-        for k in range(n):
-            a = -(n - 1) * 0.095 + k * 0.19
-            c = tone(rng, 0.12)
-            box(g, a - 0.085, -0.58 + float(rng.uniform(0, 0.04)), z, a + 0.085, 0.58, z + 0.11, "gd_iron", col=c)
-        z += 0.11
-    return g
+# (2b: gd_iron is remade in iron.py)
 
 
 @part("gd_bricks", origin=GD_ORIGIN)

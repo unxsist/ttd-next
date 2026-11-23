@@ -528,31 +528,33 @@ MINE_HEAP = (2.6, 5.6, 10.8, 14.8)
 
 
 def crag_height(x, y):
-    """The mine's crag: a cliff to +X (the adit's face), a rounded back, ledges like strata."""
-    hy = 7.6 * float(np.clip(1 - (abs(y - 1.0) / 14.0) ** 2.6, 0, 1)) ** 0.7
-    if x > -3.6 or x < -15.7:
+    """The mine's crag: a cliff to +X (the adit's face), a steep back, strata in ledges, a wandering outline."""
+    wob = 0.9 * math.sin(y * 0.55 + 1.0) + 0.5 * math.sin(y * 1.3)
+    xb0 = -15.1 + 0.4 * wob
+    xf0 = -3.9 + 0.35 * math.sin(y * 0.9 + 2.0)
+    if x >= xf0 or x <= xb0:
         return 0.0
-    fx = min((-3.6 - x) / 1.9, 1.0) if x > -8.0 else min((x + 15.7) / 4.6, 1.0)
-    fx = fx ** 0.8
-    h = hy * fx
-    led = round(h / 1.6) * 1.6                      # strata: pull towards ledges
-    return max(0.0, 0.55 * h + 0.45 * min(led, hy))
+    hy = 7.7 * float(np.clip(1 - (abs(y - 1.0) / (14.0 + 0.6 * math.sin(x * 0.7))) ** 3.0, 0, 1)) ** 0.6
+    fx = min((xf0 - x) / 1.3, (x - xb0) / 3.4, 1.0)
+    h = hy * fx ** 0.7
+    led = math.floor(h / 1.5 + 0.4) * 1.5
+    return max(0.0, 0.3 * h + 0.7 * min(led, hy))
 
 
 def crag(g, seed):
     rng = np.random.default_rng(seed)
-    x0, x1, y0, y1 = -15.8, -3.4, -14.2, 15.4
-    nx, ny = 15, 30
+    x0, x1, y0, y1 = -15.8, -3.4, -14.4, 15.6
+    nx, ny = 17, 40
     ids, hs = {}, {}
     for i in range(nx + 1):
         for j in range(ny + 1):
             x, y = x0 + (x1 - x0) * i / nx, y0 + (y1 - y0) * j / ny
             if 0 < i < nx and 0 < j < ny:
-                x += float(rng.uniform(-0.3, 0.3))
-                y += float(rng.uniform(-0.3, 0.3))
+                x += float(rng.uniform(-0.22, 0.22))
+                y += float(rng.uniform(-0.22, 0.22))
             h = crag_height(x, y)
             if h > 0.05:
-                h += float(rng.uniform(-0.3, 0.35))
+                h += float(rng.uniform(-0.22, 0.28))
             hs[i, j] = h
             ids[i, j] = g.vert((x, y, max(h, 0.0) - (0.3 if h <= 0.05 else 0.0)))
     for i in range(nx):
@@ -565,18 +567,22 @@ def crag(g, seed):
                 n = np.cross(pts[1] - pts[0], pts[2] - pts[0])
                 n /= max(np.linalg.norm(n), 1e-6)
                 zmean = float(np.mean([p[2] for p in pts]))
-                t = float(rng.uniform(0.82, 1.12))
-                if n[2] > 0.86 and zmean > 2.5 and rng.uniform() < 0.8:      # the flat tops carry turf
-                    g.face([ids[k] for k in tri], "sc_grass", col=(t, t, t))
-                else:
-                    w = float(rng.uniform(0.96, 1.04))
-                    g.face([ids[k] for k in tri], "wk_rock", col=(t * w, t, t / w))
-    # loose rocks at the foot of the face and a few on top
+                t = float(rng.uniform(0.9, 1.08))
+                if n[2] > 0.93 and zmean > 5.6:                      # the top carries turf, in one piece
+                    g.face([ids[k] for k in tri], "sc_grass", col=(0.62 * t, 0.66 * t, 0.6 * t))
+                    continue
+                band = 0.9 if int(zmean / 1.5) % 2 else 1.06          # strata: a tone per bed
+                lit = 0.86 + 0.2 * max(n[2], 0.0)                     # ledges lighter than faces
+                w = float(rng.uniform(0.97, 1.03))
+                g.face([ids[k] for k in tri], "wk_rock", col=(t * band * lit * w, t * band * lit, t * band * lit / w))
+    # loose rocks at the foot of the face, a few shrubs on the top
     for k in range(16):
         y = float(rng.uniform(-11.0, 12.0))
         if abs(y - MINE_ADIT_Y) < 2.4:
             continue
-        TW.boulder(g, (float(rng.uniform(-3.4, -2.0)), y, 0.1), float(rng.uniform(0.5, 1.1)), rng, col=tone(rng, 0.12))
+        TW.boulder(g, (float(rng.uniform(-3.5, -2.2)), y, 0.1), float(rng.uniform(0.5, 1.1)), rng, col=tone(rng, 0.12))
+    for (x, y) in ((-9.5, 6.0), (-11.0, -3.5), (-8.0, 9.5), (-10.5, 1.0), (-7.5, -6.5)):
+        TW.shrub(g, x, y, float(rng.uniform(0.6, 0.95)), rng)
 
 
 def ore_bin(g, rng):
@@ -615,7 +621,7 @@ def mine():
     ay = MINE_ADIT_Y
     # the adit: a stone portal built into the face, a timber frame in its mouth, darkness behind
     box(g, -6.4, ay - 1.9, -0.3, -4.5, ay + 1.9, 6.9, "tw_stone")
-    box(g, -6.4, ay - 2.1, 6.9, -4.4, ay + 2.1, 7.2, "tw_dressing")
+    box(g, -6.4, ay - 2.05, 6.9, -4.42, ay + 2.05, 7.15, "tw_stone", col=(0.85, 0.85, 0.85))
     box(g, -4.52, ay - 1.15, MINE_RAIL - 0.16, -4.46, ay + 1.15, MINE_RAIL + 2.3, "wk_dark")
     for s in (-1, 1):
         box(g, -4.5, ay + s * 1.25 - 0.17, MINE_RAIL - 0.16, -4.16, ay + s * 1.25 + 0.17, MINE_RAIL + 2.3, "tw_timber", col=tone(rng, 0.1))

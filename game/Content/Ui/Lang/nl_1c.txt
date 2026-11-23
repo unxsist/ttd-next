@@ -350,3 +350,6 @@ nl: Perron
 
 en: Passing loop
 nl: Passeerspoor
+
+en: Train {1#} and Train {2#} wait for each other here. A passing place would let them pass.
+nl: Trein {1} en trein {2} wachten hier op elkaar. Met een passeerplek kunnen ze elkaar passeren.

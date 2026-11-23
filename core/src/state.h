@@ -344,7 +344,7 @@ struct State {
   struct FixMemo {
     uint64_t revision = 0, second = 0;
     TileXY t;
-    bool fix = false;
+    uint8_t fix = 0;  // 0 nothing, 1 signals, 2 a passing place
   };
   mutable std::vector<FixMemo> fix_memo;
   // 2a: revisions for the game (not saved) and a cache of the towns linked by track

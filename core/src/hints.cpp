@@ -35,18 +35,19 @@ uint64_t hint_id(HintKind k, const std::vector<uint32_t>& trains, uint64_t extra
 }
 
 // The fix the helper knows at a tile: its suggestion there, when it is known and changes something.
-bool fix_now(const Sim& sim, TileXY t) {
+// What the helper would do at a tile: 0 nothing, 1 signals, 2 a passing place with its signals (2b).
+int fix_now(const Sim& sim, TileXY t) {
   const Suggestion sg = suggest_signals(sim, t);
-  if (!sg.known) return false;
-  if (sg.builds()) return true;  // 2b: a passing place the helper would build
+  if (!sg.known) return 0;
+  if (sg.builds()) return 2;
   for (const SuggestedSignal& x : sg.signals)
-    if (!x.exists) return true;
-  return !sg.remove.empty();
+    if (!x.exists) return 1;
+  return sg.remove.empty() ? 0 : 1;
 }
 // 2b: the game asks for the hints every frame, and a proposal is planned in full to know that it can be built: the
 // answer for a place is kept with the state until the map changes (any command), at most a second of game time. Only
 // a memo of a reading: nothing in the game state depends on it, and it is not saved.
-bool fix_at(const Sim& sim, TileXY t) {
+int fix_kind(const Sim& sim, TileXY t) {
   const State& s = sim.state();
   const uint64_t second = s.tick / 30;
   for (const State::FixMemo& m : s.fix_memo)
@@ -54,10 +55,11 @@ bool fix_at(const Sim& sim, TileXY t) {
   if (s.fix_memo.size() >= 8) s.fix_memo.erase(s.fix_memo.begin());
   State::FixMemo m;
   m.revision = s.revision, m.second = second, m.t = t;
-  m.fix = fix_now(sim, t);
+  m.fix = uint8_t(fix_now(sim, t));
   s.fix_memo.push_back(m);
   return m.fix;
 }
+bool fix_at(const Sim& sim, TileXY t) { return fix_kind(sim, t) != 0; }
 }  // namespace
 
 const char* train_wait_key(TrainWaitKind k) { return uint8_t(k) <= 9 ? kWaitKeys[uint8_t(k)] : ""; }
@@ -135,6 +137,12 @@ std::vector<Hint> hints(const Sim& sim) {
           h.since = s.tick - uint64_t(least);
           h.fix = fix_at(sim, h.tile);
           h.fix_at = h.tile;
+          // 2b (signals-2): the cure may lie where another train of the cycle waits (the other end of the line)
+          for (size_t ci = 1; ci < cyc.size() && !h.fix; ++ci) {
+            const Train* other = s.find_train(cyc[ci]);
+            const TileXY waits_at{other->wait_seg.x, other->wait_seg.y};
+            if (fix_at(sim, waits_at)) h.fix = true, h.fix_at = waits_at;
+          }
           h.id = uint32_t(hint_id(h.kind, h.trains, 0));
           out.push_back(h);
           in_cycle.insert(in_cycle.end(), cyc.begin(), cyc.end());
@@ -223,7 +231,9 @@ std::string hint_text(const Sim& sim, const Hint& h) {
   switch (h.kind) {
     case HintKind::Deadlock:
       t = names + " wait for each other here.";
-      t += h.fix ? " Path signals here would let them pass." : " Signal this place so one can wait while the other passes.";
+      // 2b: the fix may be a passing place the helper would build
+      if (h.fix && fix_kind(sim, h.fix_at) == 2) t += " A passing place would let them pass.";
+      else t += h.fix ? " Path signals here would let them pass." : " Signal this place so one can wait while the other passes.";
       break;
     case HintKind::LongWait:
       t = names + " has waited a long time at this signal.";

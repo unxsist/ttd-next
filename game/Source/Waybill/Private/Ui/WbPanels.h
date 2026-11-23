@@ -12,7 +12,7 @@ class FWbChain;
 struct FWbSite;
 
 // ui-alive's motion code is merged into this branch (see FWbPanels::ArriveBegin and the calls beside it)
-#define WB_UI_ALIVE 0
+#define WB_UI_ALIVE 1
 
 // ---- n3 ui-age (step 2b): what the age's cards read, gathered in one place (Ui/WbAgeViews.cpp) from WbChain.h, so a
 // view game-age adds is wired once. A field whose view is not in yet keeps its default and its part of a card is

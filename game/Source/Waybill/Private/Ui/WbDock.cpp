@@ -428,6 +428,21 @@ void FWbPanels::Train(const FWbRect& R, float& Y)
 	if (!T.id) { return; }
 	const float X = R.X + Pad, Wd = R.W - 2 * Pad;
 	Header(R, Y + 8.0f);
+	// a live window on the train itself, above its strip: it opens once the window is there (the strip is the picture
+	// until then, as the mock-up)
+	{
+		static bool bLive = false;
+		static uint32 LiveFor = 0;
+		if (LiveFor != T.id) { LiveFor = T.id; bLive = false; }
+		const float Open = Ease(TEXT("train_live"), T.id, 0.0f, bLive ? 1.0f : 0.0f, 60.0f);
+		const float Lh = 128.0f * Open;
+		// asked every frame while the card is open (it renders only while asked); drawn once it has height
+		const FWbRect Lr(X, Y + 30.0f, Wd, FMath::Max(1.0f, Lh));
+		D.PushClip(Lr);
+		bLive = LiveWindow(FWbRect(X, Y + 30.0f, Wd, 128.0f), 3, T.id) || (bLive && Open > 0.0f);
+		D.PopClip();
+		if (Lh > 1.0f) { Y += 22.0f + Lh; }
+	}
 	// the vehicles, side by side, head first
 	Y += 12.0f;
 	const float Sh = 40.0f;
@@ -876,13 +891,13 @@ float FWbPanels::Portrait(const FWbRect& R, FName Picture, int32 Kind, uint32 Id
 	// the card's picture: a wide window on the thing itself (ui-alive's live window where it has one for this thing; the
 	// model's still picture until then), in a well with the hair edge
 	D.Fill(R, D.L.Well, D.L.Radius - 2.0f);
-	if (!LiveWindow(R, Kind, Id))
 	{
 		const float S = FMath::Min(R.H * 1.18f, R.W);
 		D.PushClip(R);
 		Pic(Picture, FWbRect(R.X + (R.W - S) * 0.5f, R.Y + (R.H - S) * 0.5f, S, S));
 		D.PopClip();
 	}
+	LiveWindow(R, Kind, Id);
 	D.Stroke(R, D.L.Edge, D.L.Radius - 2.0f);
 	return R.H;
 }
@@ -1057,8 +1072,14 @@ void FWbPanels::WorksCard(const FWbRect& R, float& Y)
 
 bool FWbPanels::LiveWindow(const FWbRect& R, int32 Kind, uint32 Id)
 {
-	// ui-alive's live window on the thing in the world (D.LiveView) goes here once its call is published
+	// ui-alive's live window on the thing in the world: a second camera on it, drawn over the still picture as it
+	// comes in (true once it is fully there)
+#if WB_UI_ALIVE
+	const EWbLive What = Kind == 1 ? EWbLive::Works : Kind == 2 ? EWbLive::Station : Kind == 3 ? EWbLive::Train : Kind == 4 ? EWbLive::Town : Kind == 5 ? EWbLive::Depot : EWbLive::Camp;
+	return D.LiveView(R, What, Id, NAME_None, D.L.Radius - 2.0f);
+#else
 	return false;
+#endif
 }
 
 bool FWbPanels::FuelMark(uint32 Train, float Cx, float Cy, float Size, FName TipId)

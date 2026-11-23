@@ -130,10 +130,10 @@ namespace
 				const FString K = S.KindId.ToString();
 				const uint32 P = S.Id * 8u + uint32(S.Source + 1);
 				if (K == TEXT("camp")) { UWbAudio::Works(EWbWorldSound::Axe, S.Anchor, P); UWbAudio::Works(EWbWorldSound::CampSaw, S.Anchor, P); UWbAudio::Works(EWbWorldSound::TreeFall, S.Anchor, P); }
-				else if (K == TEXT("pit")) { UWbAudio::Works(EWbWorldSound::PitWheel, S.Anchor, P); }
-				else if (K == TEXT("mine")) { UWbAudio::Works(EWbWorldSound::MineCart, S.Anchor, P); }
+				else if (K == TEXT("pit") || K == TEXT("coal_pit")) { UWbAudio::Works(EWbWorldSound::PitWheel, S.Anchor, P); UWbAudio::Works(EWbWorldSound::Crane, S.Anchor, P); }
+				else if (K == TEXT("mine") || K == TEXT("ore_mine")) { UWbAudio::Works(EWbWorldSound::MineCart, S.Anchor, P); UWbAudio::Works(EWbWorldSound::Crane, S.Anchor, P); }
 				else if (K == TEXT("sawmill")) { UWbAudio::Works(EWbWorldSound::MillSaw, S.Anchor, P); }
-				else if (K == TEXT("ironworks")) { UWbAudio::Works(EWbWorldSound::Blast, S.Anchor, P); UWbAudio::Works(EWbWorldSound::Hammer, S.Anchor, P); }
+				else if (K == TEXT("ironworks")) { UWbAudio::Works(EWbWorldSound::Blast, S.Anchor, P); UWbAudio::Works(EWbWorldSound::Hammer, S.Anchor, P); UWbAudio::Works(EWbWorldSound::Crane, S.Anchor, P); }
 			}
 			// building sites at work (kept sparse by Site's own pauses)
 			ListenBuildSites(0, C);
@@ -235,6 +235,8 @@ void UWbAudio::OnWorldBeginPlay(UWorld& InWorld)
 		Dev->RegisterSubmixBufferListener(Tap.ToSharedRef(), Dev->GetMainSubmixObject());
 		TapStart = FPlatformTime::Seconds();
 		TapUntil = Secs > 0.0f ? TapStart + Secs : 0.0;
+		bTapStarted = !FParse::Param(Cmd, TEXT("wbaudiorecmark"));
+		if (!bTapStarted) { Tap->bOn = false; TapUntil = 0.0; }
 		Events.Add(TEXT("t,what,vol,group"));
 		UE_LOG(LogWb, Display, TEXT("LogWb: audio recording to %s (quiet %.1f dB)"), *TapFile, QuietDb);
 	}
@@ -601,6 +603,24 @@ void UWbAudio::Tick(float DeltaTime)
 		ApplyVolume();
 	}
 	if (Tap.IsValid() && TapUntil > 0.0 && FPlatformTime::Seconds() >= TapUntil) { StopTap(); }
+	if (Tap.IsValid())
+	{
+		// measuring: a script marks a stretch with `console wb.Set audio.mark <n>`; with -wbaudiorecmark the recording
+		// starts at the first mark (a long smoke before it is not kept)
+		const float Mk = FWbTune::Get().F(TEXT("audio.mark"), 0.0f);
+		if (Mk != TapMark)
+		{
+			TapMark = Mk;
+			if (!bTapStarted)
+			{
+				bTapStarted = true;
+				{ FScopeLock L(&Tap->Lock); Tap->Data.Reset(); Tap->bOn = true; }
+				TapStart = FPlatformTime::Seconds();
+				Events.SetNum(1);
+			}
+			Events.Add(FString::Printf(TEXT("%.3f,mark m%g,0,mark"), FPlatformTime::Seconds() - TapStart, Mk));
+		}
+	}
 	if (Tap.IsValid() && FPlatformTime::Seconds() >= TapFlushAt) { TapFlushAt = FPlatformTime::Seconds() + 5.0; FlushTap(); }
 	TickBeds(Dt);
 	TickBirds(Dt);

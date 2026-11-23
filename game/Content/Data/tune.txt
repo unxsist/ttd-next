@@ -336,6 +336,8 @@ audio.w_house_done = 0.84
 # works, loading, building-site, house and save sounds itself; 0 leaves them to callers only (a kind another caller
 # sends stands aside for a minute anyway)
 audio.listen = 1
+# measuring only: a script marks a stretch of a recording with `console wb.Set audio.mark <n>` (tools/audio/scripts)
+audio.mark = 0
 audio.crawl = 0.6
 audio.crawl_skip = 0.25
 # music (a first try, pulled forward as scenery; the plan gives music its own step): audio.music 0 switches it off;

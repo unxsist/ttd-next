@@ -86,7 +86,7 @@ constexpr ReasonRow kReasons[] = {
     {"signals_in_way", "Remove the signals here first."},
     {"path_signal_one_way", "A path signal faces one way only."},
     {"signal_already_there", "That signal is already there."},
-    {"layout_unusual", "This layout is unusual: signal it by hand, the handbook shows how."},
+    {"layout_unusual", "This layout is unusual: signal it by hand."},
     {"nothing_to_signal", "There is no junction, station or line here to signal."},
     {"suggestion_in_place", "These signals are already in place."},
     {"train_wrecked", "This train is wrecked: it will be cleared away."},

@@ -350,7 +350,7 @@ void FWbTools::ShowSignal(const wbg::Cmd& C)
 		for (const wbg::TileRef& T : Suggestion.area) { Sg->SuggestArea.Add(FIntPoint(T.x, T.y)); }
 		bPreviewOk = Suggestion.known && N > 0 && R.ok;
 		Preview = R;
-		if (!Suggestion.known) { Preview.ok = false; Preview.text = Suggestion.text.empty() ? "This layout is unusual: signal it by hand, the handbook shows how." : Suggestion.text; }
+		if (!Suggestion.known) { Preview.ok = false; Preview.text = Suggestion.text.empty() ? "This layout is unusual: signal it by hand." : Suggestion.text; }
 		else if (N == 0) { Preview.ok = false; Preview.text = "These signals are already in place."; }
 		Tag = bPreviewOk ? FString::Printf(TEXT("%d %s"), N, N == 1 ? TEXT("signal") : TEXT("signals")) : FString();
 		bHasPreview = true;

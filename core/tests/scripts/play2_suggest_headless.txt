@@ -1,0 +1,20 @@
+# Playtest 2a finding 20: Suggest at the throat of a two-platform terminus on a single line, seed 7 (session 1's line)
+sandbox 1
+station 105 65 108 65 WE
+track 109 65 WE 117 65
+station 118 65 121 65 WE
+station 105 66 108 66 WE
+track 109 66 SW 109 66
+track 109 65 NE 109 65
+suggest 110 65
+suggest 112 65
+suggest 116 65
+depot 111 64 S
+suggest 110 65
+suggest 112 65
+# a second platform at the far end too (row 64, joined at 117)
+station 118 64 121 64 WE
+track 117 64 SE 117 64
+track 117 65 NW 117 65
+suggest 112 65
+suggest 116 65

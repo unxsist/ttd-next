@@ -417,8 +417,8 @@ chain cam townof:3 -40 26
 wait 20
 jshot n3_game_town_before
 speed 1
-warp 1500
-until sites 0 1 600
+warp 100
+until sites 0 1 900
 warp 1
 speed 0
 expect sites_begun >= 1

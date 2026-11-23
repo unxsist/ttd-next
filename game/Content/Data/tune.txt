@@ -571,5 +571,8 @@ life.works_crane_s = 5.0
 life.works_rate = 1.0
 life.works_glow_pulse = 0.3
 life.works_standins = 0
+# life.works_gpu_phase 1: the strokes' clock runs in the material (a man working on steadily costs nothing); 0: the
+# game hands every man his phase every frame (the first cut's way, kept for comparing)
+life.works_gpu_phase = 1
 # life.works_force 1: every place at work and every crane swinging whatever the game says (measuring and filming only)
 life.works_force = 0

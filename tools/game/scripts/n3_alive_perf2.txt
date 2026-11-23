@@ -1,8 +1,9 @@
-# ui-alive: the live window measured again, with nobody else compiling or running (both the build PC slots held by hand:
-# tools/buildpc/ue-slot.sh take ui-alive --slot both --minutes 9
-#   UE_SLOT_EXCLUSIVE=1 tools/game/run.sh ui-alive-perf2 tools/game/scripts/n3_alive_perf2.txt --res 3440x1440 --packaged
+# ui-alive: the live window measured again in one short run by itself (the rule of 04:10: one ticket,
+# an editor run, the window on and off in the same run; about three minutes):
+#   UE_SLOT_EXCLUSIVE=1 tools/game/run.sh ui-alive-perf2 tools/game/scripts/n3_alive_perf2.txt --res 3440x1440
 # The demo railway's busy junction (ten trains) at 30 tiles, a train's card open; the window off, on at every third
-# frame (the default), off, on, on with nothing drawn beyond ten tiles, on at every second frame, without yielding.
+# frame (the default), off, on, on with nothing drawn beyond ten tiles, on at every second frame, off; then its picture
+# three ways (its colours against the game's). An editor run: the frame times are not the package's, the differences are.
 load demo.wbsave
 play
 preset 3

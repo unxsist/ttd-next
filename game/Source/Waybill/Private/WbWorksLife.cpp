@@ -624,7 +624,9 @@ namespace
 		return P.Num() ? P[0] : FVector3f::ZeroVector;
 	}
 
-	void StepSpot(FCrew& C, FSpot& S, bool bBusy, float Dt, float SMan)
+	/** bBusy: he works. bHere: he is at his place although he does not work (a man who comes out for a look while the
+	 *  place rests). */
+	void StepSpot(FCrew& C, FSpot& S, bool bBusy, float Dt, float SMan, bool bHere = false)
 	{
 		const bool bLeaves = S.WalkMesh >= 0 && S.Home.Num() >= 2;
 		const float Len = bLeaves ? PathLen(S.Home) : 0.0f;
@@ -632,14 +634,14 @@ namespace
 		{
 			// a place that does not work when the map opens: its leavers are already indoors
 			S.bStarted = true;
-			if (bLeaves && !bBusy) { S.Away = Len; S.FadeWork = 0.0f; S.Idle = 1e3f; }
+			if (bLeaves && !bBusy && !bHere) { S.Away = Len; S.FadeWork = 0.0f; S.Idle = 1e3f; }
 			S.Amt = bBusy && !bLeaves ? 1.0f : 0.0f;
 		}
 		bool bAtWork = true, bWalking = false;
 		if (bLeaves)
 		{
-			S.Idle = bBusy ? 0.0f : S.Idle + Dt;
-			const float Goal = (!bBusy && S.Idle > S.Delay) ? Len : 0.0f;
+			S.Idle = (bBusy || bHere) ? 0.0f : S.Idle + Dt;
+			const float Goal = (!bBusy && !bHere && S.Idle > S.Delay) ? Len : 0.0f;
 			const float Before = S.Away;
 			S.Away = FMath::FInterpConstantTo(S.Away, Goal, Dt, 1.25f);
 			bWalking = FMath::Abs(S.Away - Before) > 1e-5f;
@@ -833,9 +835,14 @@ void AWbWorksLife::Step(float Dt)
 			StepCrane(C, Dt, St->Clock, Cycle);
 			if (C.Crane.Mode == 2) { ++Swinging; }
 		}
+		// a place at rest is not dead: about once a minute its second leaver (a camp's second sawyer) comes out of the hut,
+		// walks to his place, stands there a while and goes back in
+		const bool bStroll = bOn && !bBusy && C.Fade > 0.5f && FMath::Fmod(float(St->Clock) + float(C.Key % 53u), 58.0f) < 16.0f;
+		int32 Leaver = 0;
 		for (FSpot& S : C.Spots)
 		{
-			StepSpot(C, S, S.Group == 1 ? C.Crane.Mode == 2 : bBusy, Dt, St->SMan);
+			const bool bHere = bStroll && S.WalkMesh >= 0 && Leaver++ == 1;
+			StepSpot(C, S, S.Group == 1 ? C.Crane.Mode == 2 : bBusy, Dt, St->SMan, bHere);
 			if (S.Amt > 0.5f && S.Mesh != Crosscut) { ++Working; }
 		}
 		for (FLoop& L : C.Loops)

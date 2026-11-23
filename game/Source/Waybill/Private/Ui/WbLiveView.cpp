@@ -234,9 +234,11 @@ namespace
 				}
 				else if (Move.SizeSquared2D() > 4.0 && Move.SizeSquared2D() < 4.0e6)
 				{
-					const FVector2D Dir = FVector2D(Move.X, Move.Y).GetSafeNormal();
-					const double K = 1.0 - FMath::Pow(2.0, -double(Dt) / 0.45);
-					Live().Heading = (Live().Heading + (Dir - Live().Heading) * K).GetSafeNormal();
+					// turned by its angle (a train that reverses swings the camera round calmly; mixing the two
+					// directions would pass through nothing and jump)
+					const double A0 = FMath::Atan2(Live().Heading.Y, Live().Heading.X), A1 = FMath::Atan2(Move.Y, Move.X);
+					const double Turned = A0 + FMath::FindDeltaAngleRadians(A0, A1) * (1.0 - FMath::Pow(2.0, -double(Dt) / 0.45));
+					Live().Heading = FVector2D(FMath::Cos(Turned), FMath::Sin(Turned));
 				}
 				Live().LastPos = At;
 				const double Hy = FMath::RadiansToDegrees(FMath::Atan2(Live().Heading.Y, Live().Heading.X));

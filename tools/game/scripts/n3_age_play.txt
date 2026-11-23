@@ -461,7 +461,7 @@ chain cam townof:3 -40 26
 wait 20
 jshot n3_game_town_before
 speed 1
-warp 1500
+warp 300
 until sites 0 1 600
 warp 1
 speed 0
@@ -474,7 +474,7 @@ speed 0
 wait 6
 jshot n3_game_town_site
 speed 1
-warp 600
+warp 200
 until built 0 1 300
 warp 1
 waitsec 0.25
@@ -678,6 +678,26 @@ action saves_load
 waitsec 1
 jshot n3a_saves_late
 action saves_close
+# the quiet mark when the game saves itself
+savegame auto
+wait 20
+jshot n3a_save_mark_auto
+# from the title (the Esc menu in play): the Load row opens the same screen over the title
+screen menu
+waitsec 1
+jshot n3a_title
+action menu_load
+waitsec 1
+jshot n3a_title_load
+action saves_close
+screen none
+# Dutch: the tree
+lang nl
+action research_open
+waitsec 1
+jshot n3a_tree_nl
+action research_close
+lang en
 
 # ---- one Remove (playtest 2a finding 21): the bar's Remove takes a station and a works; a refusal is not followed by
 # an undo of something else ----
@@ -737,7 +757,26 @@ expect goods_event loaded coal
 expect goods_event burned coal
 expect goods_event made iron
 
+# (checked on the age's own map, before the older save below)
 # nothing drawn without its art, nothing in the engine's default material
 expect stand_ins_max 0
 expect default_materials_max 0
+
+# ---- a save written by step 2a's build (the evening of 2026-11-22) loads, is the game it was, and plays on ----
+loadhex save_2a.hex
+wait 10
+expect age off
+expect sandbox off
+expect stock timber = 120
+expect trains 2
+expect stations 2
+expect node 0 open
+expect node 1 selected
+speed 1
+warp 300
+waitsec 2
+warp 1
+speed 0
+expect stock timber > 120
+expect stand_ins_max 0
 quit

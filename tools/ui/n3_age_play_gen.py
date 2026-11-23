@@ -149,7 +149,27 @@ until pictures 0 1 10
 action saves_load
 waitsec 1
 jshot n3a_saves_late
-action saves_close''',
+action saves_close
+# the quiet mark when the game saves itself
+savegame auto
+wait 20
+jshot n3a_save_mark_auto
+# from the title (the Esc menu in play): the Load row opens the same screen over the title
+screen menu
+waitsec 1
+jshot n3a_title
+action menu_load
+waitsec 1
+jshot n3a_title_load
+action saves_close
+screen none
+# Dutch: the tree
+lang nl
+action research_open
+waitsec 1
+jshot n3a_tree_nl
+action research_close
+lang en''',
  'expect world_event house': '''# ui-age: a town that grows: its card; the tree as far as this slice plays
 action go_town_1
 action open_town_1

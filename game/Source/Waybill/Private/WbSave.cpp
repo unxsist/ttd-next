@@ -8,6 +8,7 @@
 // facts the save screen shows, and the camera) and <Id>.jpg (the picture). A scripted run (-wbscript=) keeps its saves
 // under its own output folder (<out>/saves) and never saves by itself, so no test touches the player's games.
 #include "WbChain.h"
+#include "WbAudio.h"
 #include "WbCamera.h"
 #include "WbCommon.h"
 #include "WbGame.h"
@@ -309,6 +310,7 @@ bool FWbChain::SaveTo(FName Id, FString* Why)
 	LastSavedAtV = FPlatformTime::Seconds();
 	bLastSaveAuto = bAuto;
 	++SavesWritten;
+	UWbAudio::Ui(EWbUiSound::Saved, NAME_None, bAuto ? 0 : 1);     // sound-3: the autosave is the quieter one
 	FWbSaveImpl::AskPicture(*this, To);
 	PostWorld(EWbWorldEventKind::Saved, bAuto ? 0u : 1u, TEXT("save"), FIntPoint(-1, -1), FVector::ZeroVector);
 	FWbSaveImpl::Scan(*this);

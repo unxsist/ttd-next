@@ -1,0 +1,408 @@
+# Playtest 2b, session 1: the first twenty minutes, cold, as the player gets them (the notes of step 2b-playtest).
+# The player's New map (the menu's path, an age map by tune.txt), the guide's pulse and rings, a station by a camp, the
+# sawmill, its station, the line, a depot, a train with a full-load order through the cards; first timber; the strip
+# and the goal card; a short bridge paid in timber; a second train bought and held; Signalling opens; the tray's icon
+# leads to the helper's proposal at both ends; both trains run ten game minutes. Fast (speed 4) where a player waits.
+#   UE_GAME_DIR=C:/Games/Waybill-playtest tools/game/run.sh pt3-first tools/game/scripts/play3_first.txt --res 3440x1440 --packaged
+# (A script's map takes the age only when asked: `world mines 1`; the player's New map takes it from tune.txt.)
+# The seed line below is replaced per map (play3_first_s7.txt, play3_first_s36.txt are made from this file by sed).
+preset 3
+world camps 1
+world mines 1
+play
+speed 1
+newmap_player 36
+waitsec 8
+expect age on
+expect camp_in_view
+expect guide serve_camp
+expect rings_min 1
+expect pulse tool_station
+expect strip timber open
+expect strip coal locked
+expect strip iron locked
+expect tick
+jshot p1_01_first_view
+waitsec 1
+jshot p1_01b_first_view_1s_later
+# what the bar says under the pointer: the glowing Station button, a locked signal, the stock chips, the goal card
+xmouse ui:tool_station
+wait 40
+jshot p1_02_hover_station
+xmouse ui:tool_signal
+wait 40
+jshot p1_03_hover_signal_locked
+xclick
+wait 12
+jshot p1_03b_click_locked_signal
+# (a locked button opens the tree at its node: Esc closes it)
+xkey Escape
+wait 12
+expect screen none
+xmouse 220 66
+wait 40
+jshot p1_04_hover_stock_coal
+xmouse ui:stock_1
+wait 40
+jshot p1_04b_hover_stock_timber
+xmouse ui:goal_deed_0
+wait 40
+jshot p1_05_hover_goal_deed
+xmouse 1720 600
+# the line's place on this map
+chain plan
+expect plan
+chain cam plan:camp -40 30
+wait 30
+jshot p1_06_camp
+# the station by the camp: the ghost with its reach, then built
+xmouse ui:tool_station
+xclick
+wait 6
+expect tool station
+xmouse plan:a0
+xpress
+xmouse plan:a1
+wait 12
+expect lit_min 1
+jshot p1_07_station_ghost
+xrelease
+wait 20
+expect exec_ok
+expect stations 1
+expect guide place_sawmill
+jshot p1_08_station_built
+# the sawmill: the Works button glows, its tray, the ghost at the far end
+chain cam plan:mid -35 30
+wait 10
+xmouse ui:tool_works
+wait 30
+jshot p1_09_hover_works
+xclick
+wait 12
+jshot p1_10_works_tray
+xmouse ui:works_kind_0
+wait 20
+xclick
+wait 6
+xmouse plan:works
+wait 12
+expect preview_ok
+jshot p1_11_works_ghost
+xclick
+wait 30
+expect exec_ok
+expect works 1
+expect guide serve_works
+jshot p1_12_works_placed
+# its station and the line
+xmouse ui:tool_station
+xclick
+wait 6
+xdrag plan:b0 plan:b1 20
+wait 10
+expect exec_ok
+expect stations 2
+xmouse ui:tool_track
+wait 30
+jshot p1_13_hover_track
+xclick
+wait 6
+xmouse plan:line0
+xpress
+xmouse plan:line1
+wait 12
+jshot p1_14_track_ghost
+xrelease
+wait 30
+expect exec_ok
+expect guide build_depot
+jshot p1_15_line_built
+# the depot
+xmouse ui:tool_depot
+xclick
+wait 6
+xmouse plan:depot
+wait 12
+jshot p1_16_depot_ghost
+xclick
+wait 30
+expect depots 1
+expect guide buy_train
+jshot p1_17_depot_built
+xkey Escape
+wait 6
+# the first train through the depot's card
+xmouse plan:depot
+wait 6
+xclick
+wait 12
+expect panel depot
+jshot p1_18_depot_card
+xmouse ui:depot_new
+xclick
+wait 12
+jshot p1_19_buy_tiles
+xmouse ui:buy_0
+wait 40
+jshot p1_19b_hover_engine
+xclick
+wait 6
+xmouse ui:buy_5
+wait 40
+jshot p1_19c_hover_log_wagon
+xclick
+wait 3
+xclick
+wait 3
+xclick
+wait 12
+expect trains 1
+jshot p1_20_train_in_depot
+xmouse ui:depot_open
+xclick
+wait 12
+expect panel train
+jshot p1_21_train_card
+xmouse ui:order_add
+xclick
+wait 6
+xmouse plan:a0+1,0
+wait 6
+xclick
+wait 6
+xmouse plan:b0+1,0
+wait 6
+jshot p1_22_pick_station_b
+xclick
+wait 6
+expect orders 1 2
+xmouse ui:order_full_load_0
+wait 30
+jshot p1_23_hover_full_load
+xclick
+wait 6
+expect fullload 1 0 1
+xmouse ui:train_go
+xclick
+wait 12
+expect tick
+jshot p1_24_started
+xkey Escape
+xkey Escape
+wait 6
+expect screen none
+# first timber, at Fast as the player would
+xmouse ui:speed_4
+wait 30
+jshot p1_25_hover_fast
+xclick
+wait 4
+until load 1 60 240
+expect tick
+jshot p1_26_loaded
+until stock 1 10 240
+expect tick
+speed 1
+chain cam plan:b0 -35 20
+wait 30
+jshot p1_27_first_timber
+wait 20
+jshot p1_27b_first_timber_later
+expect goods_event made timber
+expect news_min 1
+xmouse ui:news_top
+wait 40
+jshot p1_28_news_hover
+xmouse 1720 600
+# the goal card and the tree
+xmouse ui:research_open
+wait 30
+xclick
+wait 30
+jshot p1_29_tree
+xkey Escape
+wait 12
+expect screen none
+# a short bridge paid in timber: too little first, then enough
+chain cam plan:bridge0 -35 22
+wait 10
+xmouse ui:tool_bridge
+xclick
+wait 6
+xmouse plan:bridge0
+xpress
+xmouse plan:bridge1
+wait 12
+jshot p1_30_bridge_too_dear
+xrelease
+wait 12
+expect bridges 0
+xkey Escape
+speed 4
+until stock 1 70 600
+expect tick
+speed 1
+xmouse ui:tool_bridge
+xclick
+wait 6
+xmouse plan:bridge0
+xpress
+xmouse plan:bridge1
+wait 12
+jshot p1_31_bridge_affordable
+xrelease
+wait 8
+jshot p1_32_bridge_paid_flight
+wait 30
+expect bridges 1
+expect goods_event spent timber
+jshot p1_33_bridge_built
+xkey Escape
+# the second train: when the strip shows enough for an engine
+chain cam plan:depot -40 22
+speed 4
+until stock 1 125 900
+expect tick
+speed 1
+expect guide second_train
+jshot p1_34_guide_second_train
+xmouse plan:depot
+wait 6
+xclick
+wait 12
+expect panel depot
+xmouse ui:depot_new
+xclick
+wait 12
+xmouse ui:buy_0
+wait 30
+jshot p1_35_engine_price
+xclick
+wait 6
+xmouse ui:buy_5
+xclick
+wait 3
+xclick
+wait 3
+xclick
+wait 12
+expect trains 2
+xmouse ui:depot_open
+xclick
+wait 12
+expect panel train
+xmouse ui:order_add
+xclick
+wait 6
+chain cam plan:mid -35 30
+wait 8
+xmouse plan:a0+1,0
+wait 6
+xclick
+wait 6
+xmouse plan:b0+1,0
+wait 6
+xclick
+wait 6
+expect orders 2 2
+xmouse ui:order_full_load_0
+xclick
+wait 6
+xmouse ui:train_go
+xclick
+wait 8
+expect tick
+xkey Escape
+xkey Escape
+speed 4
+waitsec 6
+speed 1
+chain cam plan:depot -40 22
+wait 30
+expect news_min 1
+jshot p1_36_train2_held
+xmouse ui:news_top
+wait 40
+jshot p1_37_held_hover
+xmouse 1720 600
+# Signalling opens
+speed 4
+until node 0 0 900
+expect tick
+speed 1
+wait 6
+jshot p1_38_signalling_event
+wait 20
+jshot p1_38b_signalling_event_later
+wait 40
+jshot p1_38c_signalling_settled
+expect node_events_min 1
+expect unlocked tool_signal
+xmouse ui:tool_signal
+wait 40
+jshot p1_39_hover_signal_open
+xmouse 1720 600
+# the held train's icon leads to the helper's answer
+wait 20
+xmouse ui:news_top
+wait 40
+jshot p1_40_tray_after_signalling
+xclick
+wait 40
+expect tool signal
+expect pinned 1
+expect suggest_builds_min 4 2
+jshot p1_41_proposal
+xmouse plan:a0+1,-4
+wait 12
+jshot p1_42_proposal_cost
+xclick
+wait 30
+expect exec_ok
+expect station_tiles 1 8
+expect signals_min 2
+jshot p1_43_proposal_built
+# the other end with Suggest still in hand
+chain cam plan:b0 -35 18
+wait 10
+xmouse plan:b0+1,0
+wait 14
+expect suggest_builds_min 4 2
+jshot p1_44_proposal_far_end
+xclick
+wait 30
+expect exec_ok
+expect station_tiles 2 8
+jshot p1_45_far_end_built
+xkey Escape
+xkey Escape
+wait 6
+expect screen none
+# both trains for ten game minutes at Fast
+chain cam plan:mid -35 30
+expect tick
+speed 4
+waitsec 50
+jshot p1_46_running_3min
+waitsec 50
+jshot p1_47_running_7min
+waitsec 50
+speed 1
+expect tick
+expect deadlocks 0
+expect crashes 0
+expect stops_min 1 6
+expect stops_min 2 3
+expect guide x
+wait 20
+jshot p1_48_after_ten_minutes
+# what the strip and the goal card say now
+xmouse ui:research_open
+xclick
+wait 30
+jshot p1_49_tree_after
+xkey Escape
+expect stand_ins_max 0
+expect default_materials_max 0
+quit

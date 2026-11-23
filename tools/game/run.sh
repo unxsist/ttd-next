@@ -41,7 +41,7 @@ ue_ps "
   } else { & .\\Tools\\Pc\\stage-data.ps1 | Out-Null; \$exe = \"\$UERoot\\Engine\\Binaries\\Win64\\UnrealEditor-Cmd.exe\"; \$a = @(\"\`\"\$Uproject\`\"\", '-game') + \$a }
   \$t = Get-Date
   \$p = Start-Process \$exe -ArgumentList \$a -PassThru
-  if (-not \$p.WaitForExit(1200000)) { \$p.Kill(); 'TIMEOUT: killed' }
+  if (-not \$p.WaitForExit(${UE_RUN_TIMEOUT_S:-1200} * 1000)) { \$p.Kill(); 'TIMEOUT: killed' }
   'run: ' + [int]((Get-Date) - \$t).TotalSeconds + ' s, exit ' + \$p.ExitCode
   if (Test-Path \"\$out\\Waybill.log\") { Get-Content \"\$out\\Waybill.log\" | Select-String -Pattern 'LogWb|Error:|Fatal|Ensure|Assertion|appError|Failed to compile' | Where-Object { \$_.Line -notmatch 'LogPakFile|LogStreaming|LogAudio' } | ForEach-Object { \$_.Line.Substring(0, [Math]::Min(300, \$_.Line.Length)) } | Select-Object -Last 80 | Out-File -Encoding utf8 \"\$out\\summary.txt\" }
   exit 0

@@ -135,7 +135,8 @@ void FWbHud::GoalCard()
 		{
 			const float Ts = 13.0f;
 			D.PushXf(FVector2f(0.0f, 0.0f), FMath::Clamp(Tick, 0.0f, 1.3f), FVector2f(Bx + Ts * 0.5f, Y + 4.0f + 8.0f), FMath::Clamp(Tick, 0.0f, 1.0f));
-			D.IconBold(FName(TEXT("check")), Bx, Y + 4.0f + 8.0f - Ts * 0.5f, Ts, L.Accent, 0.6f);
+			if (GWbTicket) { D.Stamp(Bx + Ts * 0.5f, Y + 4.0f + 8.0f, Ts + 3.0f); }     // n5-ticket: a deed done, stamped
+			else { D.IconBold(FName(TEXT("check")), Bx, Y + 4.0f + 8.0f - Ts * 0.5f, Ts, L.Accent, 0.6f); }
 			D.PopXf();
 		}
 		// ui-alive: the bar eases to its value, a light runs along it when the deed advances, it flashes when it fills

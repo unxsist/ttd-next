@@ -2080,6 +2080,26 @@ void FWbDraw::Label(const FWbRect& R, float Alpha)
 	Paper(R.Inset(1.0f), 0.8f * Alpha);
 }
 
+void FWbDraw::DoneMark(float Cx, float Cy, float Radius, float Alpha)
+{
+	const float Ring = FMath::Max(1.5f, Radius * 0.18f);
+	Fill(FWbRect(Cx - Radius - Ring, Cy - Radius - Ring, 2.0f * (Radius + Ring), 2.0f * (Radius + Ring)), L.CardSolid.MulA(Alpha), Radius + Ring);
+	if (GWbTicket) { Stamp(Cx, Cy, 2.0f * Radius * 1.12f, Alpha); return; }
+	Fill(FWbRect(Cx - Radius, Cy - Radius, 2.0f * Radius, 2.0f * Radius), L.Accent.MulA(Alpha), Radius);
+	const float Is = Radius * 1.5f;
+	IconBold(FName(TEXT("check")), Cx - Is * 0.5f, Cy - Is * 0.5f, Is, FWbCol(1, 1, 1, Alpha), 0.7f);
+}
+
+void FWbDraw::TroubleMark(float Cx, float Cy, float Radius, float Alpha)
+{
+	const float Ring = FMath::Max(1.5f, Radius * 0.18f);
+	Fill(FWbRect(Cx - Radius - Ring, Cy - Radius - Ring, 2.0f * (Radius + Ring), 2.0f * (Radius + Ring)), L.CardSolid.MulA(Alpha), Radius + Ring);
+	const FWbCol C = GWbTicket ? L.Stamp : L.Neg;     // ticket: trouble takes the stamp's oxblood
+	Fill(FWbRect(Cx - Radius, Cy - Radius, 2.0f * Radius, 2.0f * Radius), C.MulA(Alpha), Radius);
+	const FWbFont F = GWbTicket ? FWbFont::Tight(FMath::RoundToFloat(Radius * 1.55f), 0.0f, 600) : FWbFont::W(700, FMath::RoundToFloat(Radius * 1.5f));
+	TextBox(Cx - Radius, Cy - Radius, 2.0f * Radius, TEXT("!"), F, FWbCol(1.0f, 0.98f, 0.94f, Alpha), 2.0f * Radius, 0.5f);
+}
+
 void FWbDraw::Eyelet(float Cx, float Cy, float Radius, float Alpha)
 {
 	// a small punched hole with its printed ring: a ring of ink round a slightly darker disc (what lies behind the label)
@@ -2374,12 +2394,7 @@ void FWbDraw::RoundPicture(const FWbRect& R, FName Pic, EWbLook S, bool bNew, bo
 	PictureOr(Pic, FallbackIcon, R.Inset(R.W * 0.17f), S == EWbLook::Locked, Alpha);
 	const float Dr = FMath::RoundToFloat(R.W * 0.12f);
 	const float Dx = R.R() - R.W * 0.13f, Dy = R.Y + R.W * 0.13f;
-	if (bAlert)
-	{
-		Fill(FWbRect(Dx - Dr - 1.5f, Dy - Dr - 1.5f, 2.0f * Dr + 3.0f, 2.0f * Dr + 3.0f), L.CardSolid.MulA(Alpha), Dr + 1.5f);
-		Fill(FWbRect(Dx - Dr, Dy - Dr, 2.0f * Dr, 2.0f * Dr), L.Neg.MulA(Alpha), Dr);
-		TextBox(Dx - Dr, Dy - Dr, 2.0f * Dr, TEXT("!"), FWbFont::W(700, FMath::RoundToFloat(Dr * 1.5f)), FWbCol(1.0f, 0.98f, 0.94f, Alpha), 2.0f * Dr, 0.5f);
-	}
+	if (bAlert) { TroubleMark(Dx, Dy, Dr, Alpha); }
 	else if (bNew) { NewDot(Dx, Dy, Dr, Alpha); }
 	EndControl();
 }

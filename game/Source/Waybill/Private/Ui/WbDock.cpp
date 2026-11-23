@@ -1045,15 +1045,14 @@ bool FWbPanels::Link(const FWbRect& R, FName Picture, bool bThere, FName TipId, 
 	const bool bClick = !bThere && !ClickId.IsNone();
 	const EWbLook Ls = bClick ? H.Hit(ClickId, R, false, false) : EWbLook::Normal;
 	const bool bHov = Ls == EWbLook::Hover || Ls == EWbLook::Pressed;
-	const float Rw = D.L.RadiusWell + 1.0f;
+	const float Rw = GWbTicket ? 2.0f : D.L.RadiusWell + 1.0f;     // n5-ticket: cut corners
 	if (bThere)
 	{
 		D.Fill(R, D.L.Well, Rw);
 		D.Stroke(R, D.L.Edge, Rw);
 		Pic(Picture, R.Inset(3.0f));
 		const FWbRect Td(R.R() - 13.0f, R.B() - 13.0f, 16.0f, 16.0f);
-		D.Fill(Td, D.L.Accent, 8.0f);
-		BoldIcon(TEXT("check"), Td.X + 3.0f, Td.Y + 3.0f, 10.0f, FWbCol(1, 1, 1, 1));
+		D.DoneMark(Td.X + 8.0f, Td.Y + 8.0f, 8.0f);     // n5-ticket: the shared mark
 	}
 	else
 	{
@@ -1257,8 +1256,7 @@ bool FWbPanels::FuelMark(uint32 Train, float Cx, float Cy, float Size, FName Tip
 	Pic(Ag.FuelPicture.IsNone() ? FName(TEXT("good_coal")) : Ag.FuelPicture, R.Inset(Size * 0.12f), 0.9f);
 	const float Sr = FMath::Max(6.0f, Size * 0.27f);
 	const FWbRect Sd(R.R() - Sr * 2.0f + 3.0f, R.B() - Sr * 2.0f + 3.0f, Sr * 2.0f, Sr * 2.0f);
-	D.Fill(Sd, D.L.Neg, Sr);
-	D.TextBox(Sd.X, Sd.Y, Sd.H, TEXT("!"), FWbFont::W(700, Sr * 1.5f), FWbCol(1, 1, 1, 1), Sd.W, 0.5f);
+	D.TroubleMark(Sd.X + Sr, Sd.Y + Sr, Sr);     // n5-ticket: the shared mark
 	if (!TipId.IsNone()) { Tip(TipId, R, TEXT("Out of coal: it crawls"), FString()); }
 	return true;
 }

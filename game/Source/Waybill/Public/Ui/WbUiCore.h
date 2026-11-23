@@ -527,6 +527,12 @@ public:
 	void Tag(const FWbRect& R, const FWbCol& FillC, const FWbCol& EdgeC, float Alpha = 1.0f, const FWbCol* RuleC = nullptr);
 	/** A label that is not a control (a fact, a box of figures): the well's look at rest. */
 	void Label(const FWbRect& R, float Alpha = 1.0f);
+	/** The mark of a finished thing at a centre, Radius reference px (ticket: the ink stamp on a cream disc; else a teal
+	 *  disc with a tick). Every "done" tick goes through this. */
+	void DoneMark(float Cx, float Cy, float Radius, float Alpha = 1.0f);
+	/** The mark of trouble at a centre (a cream ring, a red disc, a "!"; ticket: oxblood and the condensed face). Every
+	 *  "!" goes through this. */
+	void TroubleMark(float Cx, float Cy, float Radius, float Alpha = 1.0f);
 	/** A small punched eyelet (a luggage label's hole) at a centre. */
 	void Eyelet(float Cx, float Cy, float Radius, float Alpha = 1.0f);
 	/** Well draws the eyelet at its top (the stock tray's wells set it round their wells). */

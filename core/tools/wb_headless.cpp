@@ -1210,6 +1210,13 @@ int main(int argc, char** argv) {
             std::printf("  train %u: %d coal per 100 tiles, burnt %lld%s\n", ti.id, tf.per_100_tiles,
                         (long long)tf.burnt, tf.crawling ? ", crawling" : "");
         }
+      } else if (op == "townpoints") {  // 2b, probing only (not a rule): townpoints <town, 0: all> <points>
+        unsigned id = 0;
+        int pts = 0;
+        ss >> id >> pts;
+        wb::detail::State& rs = const_cast<wb::detail::State&>(sim.state());
+        for (const wb::Town& tw : sim.towns())
+          if (!id || tw.id == id) wb::detail::town_points(rs, tw.id, pts);
       } else if (op == "people") {  // 2b: people <station>
         unsigned st = 0;
         ss >> st;

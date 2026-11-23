@@ -708,13 +708,17 @@ TrainCargo train_cargo(const Sim& sim, uint32_t train) {
     const State& s = st(sim);
     const StationGoods g = station_goods(sim, tr->at_station);
     bool fits_waiting = false, fits_coming = false, carries = false;
+    bool coach = false, freight_waits = false;
     for (const VehicleLoad& v : r.vehicles) {
       if (!v.carries) continue;
       carries = true;
+      coach = coach || v.good == Good::Passengers;
       fits_waiting = fits_waiting || waiting_get(s, tr->at_station, v.good) > 0;
       fits_coming = fits_coming || std::find(g.gives.begin(), g.gives.end(), v.good) != g.gives.end();
     }
-    if ((!g.waiting.empty() && !fits_waiting) || (r.waiting_full_load && (!carries || !fits_coming)))
+    // 2b: passengers on the platform are nothing to a goods train (and goods nothing to a passenger train)
+    for (const GoodAmount& a : g.waiting) freight_waits = freight_waits || (a.good == Good::Passengers) == coach;
+    if ((freight_waits && !fits_waiting) || (r.waiting_full_load && (!carries || !fits_coming)))
       r.stall = Stall::NothingFits;
   }
   return r;

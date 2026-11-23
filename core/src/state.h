@@ -222,11 +222,12 @@ struct TownGrow {
   uint64_t site_start = 0;
   uint8_t blocked = 0;            // it had the points and found no plot and no street to extend (it tries again)
   uint32_t tries = 0;             // growth steps taken (feeds its own random choices)
+  uint8_t grid = 0;               // its street grid's spacing (3 or 4), found at its first growth step
   friend bool operator==(const TownGrow& a, const TownGrow& b) {
     return a.growth == b.growth && a.pass_in == b.pass_in && a.pass_out == b.pass_out && a.got[0] == b.got[0] &&
            a.got[1] == b.got[1] && a.built == b.built && a.grew_tick == b.grew_tick && a.site == b.site &&
            a.site_kind == b.site_kind && a.site_ticks == b.site_ticks && a.site_start == b.site_start &&
-           a.blocked == b.blocked && a.tries == b.tries;
+           a.blocked == b.blocked && a.tries == b.tries && a.grid == b.grid;
   }
 };
 // "Recent" counts for the views (the last kRecentTicks in buckets of a game minute). Not game state, not saved.

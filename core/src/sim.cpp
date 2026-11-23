@@ -39,7 +39,10 @@ void Sim::new_game(uint64_t seed, int w, int h, const MapOptions& options) {
   if (options.camps) {
     fresh.rebuild_caches();
     make_camps(fresh);
-    if (fresh.opts.mines) make_mines(fresh);  // 2b: coal pits and ore mines, the very last pass
+    if (fresh.opts.mines) {  // 2b: coal pits and ore mines, the very last pass; every town can grow
+      make_mines(fresh);
+      fresh.grow.assign(fresh.towns.size(), TownGrow{});
+    }
     fresh.sandbox = false;
     init_research(fresh);
   }

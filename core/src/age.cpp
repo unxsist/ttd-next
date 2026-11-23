@@ -202,9 +202,11 @@ int64_t towns_served(const State& s) {
   for (const TownGrow& g : s.grow) n += g.pass_in > 0 ? 1 : 0;
   return n;
 }
+// The houses of the largest town the company serves (passengers set down there).
 int64_t largest_town_houses(const State& s) {
   int64_t n = 0;
-  for (const Town& t : s.towns) n = std::max<int64_t>(n, t.houses);
+  for (size_t i = 0; i < s.towns.size() && i < s.grow.size(); ++i)
+    if (s.grow[i].pass_in > 0) n = std::max<int64_t>(n, s.towns[i].houses);
   return n;
 }
 int64_t sources_served(const State& s, WorksKind k) {
@@ -543,6 +545,30 @@ int32_t crawl_limit(const State& s, const Train& tr, int32_t top) {
 
 void age_tick(State& s) {
   if (s.tick % uint64_t(kLoadStepTicks) != 0) return;
+  // passengers gather: every house in a station's reach sends one every kPassengerTicksPerHouse, up to the cap. The
+  // count for this half second comes from the tick alone (no state of its own): the whole passengers due by the end
+  // of this step minus those due by its start.
+  if (!s.towns.empty() && !s.station_tiles.empty()) {
+    const int64_t k = int64_t(s.tick / uint64_t(kLoadStepTicks));
+    bool any = false;
+    for (const auto& [sid, tiles] : s.station_tiles) {
+      (void)tiles;
+      const int32_t houses = station_town(s, sid).second;
+      if (houses <= 0) continue;
+      const int64_t due = (int64_t(houses) * (k + 1) * kLoadStepTicks) / kPassengerTicksPerHouse -
+                          (int64_t(houses) * k * kLoadStepTicks) / kPassengerTicksPerHouse;
+      const int32_t room = kPassengerWaitCap - waiting_at(s, sid, Good::Passengers);
+      const int32_t n = int32_t(std::min<int64_t>(due, room));
+      if (n <= 0) continue;
+      waiting_add(s, sid, Good::Passengers, n);
+      any = true;
+    }
+    if (any) {
+      ++s.works_rev;
+      ++s.towns_rev;
+    }
+  }
+  grow_towns(s);  // towngrow.cpp
   // coal is back: no train crawls and the stock has some (an event for the tray; not game state)
   if (s.coal_out && s.stock[size_t(Good::Coal)] > 0) {
     bool any = false;
@@ -557,21 +583,60 @@ void age_tick(State& s) {
   }
 }
 
+// One growth record per town, and the views' recent counts (those are not game state).
+static void town_lists(State& s) {
+  if (s.grow.size() != s.towns.size()) s.grow.resize(s.towns.size());
+  if (s.town_points.size() != s.towns.size()) {
+    s.town_points.assign(s.towns.size(), Recent{});
+    s.town_people.assign(s.towns.size(), Recent{});
+    s.town_got[0].assign(s.towns.size(), Recent{});
+    s.town_got[1].assign(s.towns.size(), Recent{});
+  }
+}
+
+// What a station's town takes off a train (chain.cpp's unloading step): passengers who boarded in another town;
+// timber and coal once towns want them. Returns how many of the n it takes (all or none).
 int32_t town_takes(State& s, uint32_t station, Good g, uint32_t from_station, int32_t n, bool test_only) {
-  (void)s;
-  (void)station;
-  (void)g;
-  (void)from_station;
-  (void)n;
-  (void)test_only;
-  return 0;
+  const uint32_t town = station_town(s, station).first;
+  if (!town || n <= 0) return 0;
+  const size_t i = town_index(s, town);
+  if (i >= s.towns.size()) return 0;
+  town_lists(s);
+  if (g == Good::Passengers) {
+    const uint32_t origin = from_station && s.find_station(from_station) ? station_town(s, from_station).first : 0;
+    if (origin == town) return 0;  // they want another town
+    if (test_only) return n;
+    s.made[size_t(Good::Passengers)] += n;  // passengers carried (DeedKind::Carried)
+    s.grow[i].pass_in += n;
+    if (i < s.town_people.size()) s.town_people[i].add(s.tick, n);
+    town_points(s, town, n * kGrowthPerPassenger);
+    const size_t o = town_index(s, origin);
+    if (o < s.towns.size()) {
+      s.grow[o].pass_out += n;
+      if (o < s.town_people.size()) s.town_people[o].add(s.tick, n);
+      town_points(s, origin, n * kGrowthPerPassenger);
+    }
+    if (!s.sandbox) ++s.research_rev;
+    return n;
+  }
+  if (g != Good::Timber && g != Good::Coal) return 0;
+  if (unlock_locked_by(s, Unlock::TownSupplies)) return 0;  // towns do not want them yet
+  if (test_only) return n;
+  const int k = g == Good::Timber ? 0 : 1;
+  s.grow[i].got[k] += n;
+  if (i < s.town_got[k].size()) s.town_got[k][i].add(s.tick, n);
+  town_points(s, town, n * (k == 0 ? kGrowthPerTimber : kGrowthPerCoal));
+  return n;
 }
+
 void town_points(State& s, uint32_t town, int32_t points) {
-  (void)s;
-  (void)town;
-  (void)points;
+  const size_t i = town_index(s, town);
+  if (i >= s.towns.size() || points <= 0) return;
+  town_lists(s);
+  s.grow[i].growth += points;
+  if (i < s.town_points.size()) s.town_points[i].add(s.tick, points);
+  ++s.towns_rev;
 }
-void grow_towns(State& s) { (void)s; }
 
 // ---- saving: the AGE1 block, only on a map with MapOptions::mines (docs/rules/20-the-first-age.md) ----
 
@@ -650,6 +715,7 @@ void save_age(const State& s, std::vector<uint8_t>& b) {
     w64(b, g.site_start);
     w8(b, g.blocked);
     w32(b, g.tries);
+    w8(b, g.grid);
   }
   const uint32_t len = uint32_t(b.size() - len_at - 4);
   for (int i = 0; i < 4; ++i) b[len_at + size_t(i)] = uint8_t(len >> (8 * i));
@@ -700,6 +766,7 @@ bool load_age(State& s, const uint8_t* p, size_t n, size_t& at) {
     g.site_start = r.u64();
     g.blocked = uint8_t(r.u8());
     g.tries = r.u32();
+    g.grid = uint8_t(r.u8());
     if (g.site_ticks > 0 && !s.in_map(g.site)) return false;
   }
   if (r.bad || at > end) return false;

@@ -395,3 +395,346 @@ TEST(age_save_in_the_middle_of_a_coal_run) {
   CHECK_EQ(train_fuel(other, t).burnt, train_fuel(sim, t).burnt);
   CHECK(train_fuel(sim, t).burnt > 0);
 }
+
+// ---- passengers and towns (docs/rules/19-passengers-and-towns.md) ----
+
+namespace {
+
+// A little town laid by hand on the raw state: a street along x through `c` (`half` tiles each way) and cottages on
+// the given tiles, facing the street.
+uint32_t add_town(Sim& sim, TileXY c, int half, const std::vector<TileXY>& houses) {
+  detail::State& s = raw(sim);
+  Town tw;
+  tw.id = uint32_t(s.towns.size() + 1);
+  tw.name = "Town " + std::to_string(tw.id);
+  tw.centre = c;
+  tw.lo = tw.hi = c;
+  for (int x = c.x - half; x <= c.x + half; ++x) {
+    detail::TileData& d = s.td({x, c.y});
+    d.road = uint8_t((x > c.x - half ? 1u : 0u) | (x < c.x + half ? 2u : 0u));  // W, E
+    d.town = uint16_t(tw.id);
+    tw.lo.x = std::min(tw.lo.x, x);
+    tw.hi.x = std::max(tw.hi.x, x);
+  }
+  for (TileXY h : houses) {
+    detail::TileData& d = s.td(h);
+    d.house = uint8_t(uint8_t(HouseKind::Cottage) + 1);
+    d.house_info = uint8_t(h.y > c.y ? Edge::S : Edge::N);
+    d.town = uint16_t(tw.id);
+    tw.lo = {std::min(tw.lo.x, h.x), std::min(tw.lo.y, h.y)};
+    tw.hi = {std::max(tw.hi.x, h.x), std::max(tw.hi.y, h.y)};
+  }
+  tw.houses = uint32_t(houses.size());
+  tw.size = town_tier(tw.houses);
+  s.towns.push_back(tw);
+  s.grow.resize(s.towns.size());
+  s.opts.towns = true;  // the world block is saved
+  s.bump();
+  return tw.id;
+}
+
+TownGrowth growth(const Sim& sim, uint32_t town) {
+  TownGrowth g;
+  CHECK(town_growth(sim, town, g));
+  return g;
+}
+
+int count_houses(const Sim& sim, uint32_t town, bool sites) {
+  int n = 0;
+  for (TileXY t : sim.town_tiles(town)) {
+    const TileInfo ti = sim.tile(t);
+    if (ti.kind == TileKind::House && ti.house.site == sites) ++n;
+  }
+  return n;
+}
+
+// Two towns on flat land and a passenger line between them on row 27: town A centred 10,30 (houses on row 29, in
+// the reach of station A at x 8..11), town B centred 44,30 (station B at x 42..45), a depot at 20,28.
+struct Line {
+  Sim sim = flat(60, 2);
+  uint32_t ta = 0, tb = 0, a = 0, b = 0, depot = 0;
+  explicit Line(int houses_a = 6, int houses_b = 5) {
+    make_age(sim);
+    std::vector<TileXY> ha, hb;
+    const int xs[7] = {9, 11, 10, 7, 13, 8, 12};  // not the grid column through the centre first
+    for (int i = 0; i < houses_a && i < 7; ++i) ha.push_back({xs[i], 29});
+    for (int i = 0; i < houses_b && i < 7; ++i) hb.push_back({xs[i] + 34, 29});
+    ta = add_town(sim, {10, 30}, 3, ha);
+    tb = add_town(sim, {44, 30}, 3, hb);
+    a = sim.exec(BuildStation{{8, 27}, {11, 27}, Axis::X}).station;
+    CHECK(build(sim, 12, 27, Piece::WE, 41, 27).ok);
+    b = sim.exec(BuildStation{{42, 27}, {45, 27}, Axis::X}).station;
+    const Outcome o = sim.exec(BuildDepot{{20, 28}, Edge::S});
+    CHECK(o.ok);
+    depot = o.depots_added.empty() ? 0 : o.depots_added.front().id;
+  }
+  uint32_t train(VehicleKind wagon, int wagons) {
+    const uint32_t t = sim.exec(BuyVehicle{depot, VehicleKind::TankEngine}).train;
+    CHECK(t != 0);
+    for (int i = 0; i < wagons; ++i) CHECK(sim.exec(BuyVehicle{depot, wagon}).train == t);
+    CHECK(sim.exec(AddOrder{t, -1, OrderKind::Station, a}).ok);
+    CHECK(sim.exec(AddOrder{t, -1, OrderKind::Station, b}).ok);
+    CHECK(sim.exec(StartStopTrain{t, false}).ok);
+    return t;
+  }
+};
+
+}  // namespace
+
+TEST(age_station_gathers_passengers_from_houses_in_reach) {
+  Line l;
+  Sim& sim = l.sim;
+  const StationPeople p = station_people(sim, l.a);
+  CHECK_EQ(p.town, l.ta);
+  CHECK_EQ(p.houses, 6);
+  CHECK_EQ(p.cap, kPassengerWaitCap);
+  CHECK_EQ(p.per_minute, 6 * 1800 / kPassengerTicksPerHouse);
+  uint32_t town = 0;
+  CHECK_EQ(houses_in_reach(sim, {20, 27}, {23, 27}, &town), 0);
+  CHECK_EQ(houses_in_reach(sim, {8, 32}, {11, 32}, &town), 6);
+  CHECK_EQ(town, l.ta);
+  // one passenger per house every kPassengerTicksPerHouse ticks
+  for (int i = 0; i < kPassengerTicksPerHouse; ++i) sim.step();
+  CHECK_EQ(waiting(sim, l.a, Good::Passengers), 6);
+  CHECK_EQ(waiting(sim, l.b, Good::Passengers), 5);
+  const StationGoods g = station_goods(sim, l.a);
+  CHECK(std::find(g.gives.begin(), g.gives.end(), Good::Passengers) != g.gives.end());
+  CHECK(std::find(g.takes.begin(), g.takes.end(), Good::Passengers) != g.takes.end());
+  CHECK(g.stall == Stall::None);
+  // up to the cap, then people stay at home
+  for (int i = 0; i < 40 * kPassengerTicksPerHouse; ++i) sim.step();
+  CHECK_EQ(waiting(sim, l.a, Good::Passengers), kPassengerWaitCap);
+  CHECK_EQ(station_people(sim, l.a).per_minute, 0);
+  // a station out in the country gathers nobody and serves no town
+  const uint32_t far = sim.exec(BuildStation{{30, 40}, {33, 40}, Axis::X}).station;
+  for (int i = 0; i < 3000; ++i) sim.step();
+  CHECK_EQ(waiting(sim, far, Good::Passengers), 0);
+  CHECK_EQ(station_people(sim, far).town, uint32_t(0));
+  CHECK(station_goods(sim, far).stall == Stall::ReachesNothing);
+}
+
+TEST(age_coaches_carry_passengers_to_another_town) {
+  Line l;
+  Sim& sim = l.sim;
+  for (int i = 0; i < 4 * kPassengerTicksPerHouse; ++i) sim.step();  // 24 wait at A, 20 at B
+  const uint32_t t = l.train(VehicleKind::Coach, 2);
+  CHECK(run_until(sim, 6000, [&] { return load_of(sim, t) >= 24; }));
+  CHECK_EQ(age_totals(sim).made[size_t(Good::Passengers)], 0);  // nobody has arrived yet
+  CHECK(run_until(sim, 9000, [&] { return age_totals(sim).made[size_t(Good::Passengers)] >= 24; }));
+  const TownGrowth ga = growth(sim, l.ta), gb = growth(sim, l.tb);
+  CHECK(gb.passengers_in >= 24 && ga.passengers_out >= 24);
+  CHECK(ga.passengers_in == 0);
+  // each passenger set down: a point to the town reached and a point to the town left
+  CHECK(ga.growth >= 24 * kGrowthPerPassenger && gb.growth >= 24 * kGrowthPerPassenger);
+  CHECK(ga.growing && gb.growing && gb.passengers_recent >= 24);
+  CHECK_EQ(stock(sim, Good::Passengers), 0);  // people are not in the stock
+  // and back: those of B get off at A
+  CHECK(run_until(sim, 12000, [&] { return growth(sim, l.ta).passengers_in >= 20; }));
+  CHECK(node(sim, kNodeTownSupplies).deeds[1].progress == 2);  // two towns served
+  CHECK(node(sim, kNodePassengerService).deeds[0].progress >= 44);
+}
+
+TEST(age_passengers_never_get_off_in_their_own_town_or_nowhere) {
+  Line l;
+  Sim& sim = l.sim;
+  // a second station of town A, and a halt in the country: a coach train between them never empties
+  const uint32_t a2 = sim.exec(BuildStation{{8, 32}, {11, 32}, Axis::X}).station;
+  CHECK(a2 != 0 && a2 != l.a);
+  CHECK_EQ(station_people(sim, a2).town, l.ta);
+  for (int i = 0; i < 4 * kPassengerTicksPerHouse; ++i) sim.step();
+  detail::State& s = raw(sim);
+  // put the load on by hand: 20 passengers who boarded at A's first station
+  CHECK_EQ(detail::town_takes(s, a2, Good::Passengers, l.a, 20, true), 0);     // their own town
+  CHECK_EQ(detail::town_takes(s, l.b, Good::Passengers, l.a, 20, true), 20);   // another town
+  const uint32_t far = sim.exec(BuildStation{{30, 40}, {33, 40}, Axis::X}).station;
+  CHECK_EQ(detail::town_takes(s, far, Good::Passengers, l.a, 20, true), 0);    // no town there
+  CHECK_EQ(age_totals(sim).made[size_t(Good::Passengers)], 0);
+}
+
+TEST(age_town_grows_a_house_at_a_time) {
+  Line l;
+  Sim& sim = l.sim;
+  detail::State& s = raw(sim);
+  const uint32_t before = sim.town(l.ta)->houses;
+  CHECK_EQ(before, uint32_t(6));
+  TownGrowth g = growth(sim, l.ta);
+  CHECK_EQ(g.growth_need, kHousePointsBase + kHousePointsPerHouse * 6);
+  CHECK(g.tier == TownSize::Hamlet && g.next_tier_houses == kVillageHouses && g.sites.empty());
+  // not enough points: nothing happens
+  detail::town_points(s, l.ta, g.growth_need - 1);
+  for (int i = 0; i < 60; ++i) sim.step();
+  CHECK(growth(sim, l.ta).sites.empty());
+  // the last point: a building site on the free plot nearest the centre, never on the street grid
+  detail::town_points(s, l.ta, 1);
+  const uint64_t rev = sim.revision();
+  for (int i = 0; i < 30; ++i) sim.step();
+  g = growth(sim, l.ta);
+  CHECK_EQ(g.sites.size(), size_t(1));
+  CHECK(has_event(sim, ChainEventKind::SiteStarted));
+  if (g.sites.empty()) return;
+  const TileXY site = g.sites[0].tile;
+  CHECK(site.y == 29 || site.y == 31);
+  CHECK(site.x != 10 && site.x != 6 && site.x != 14);  // the grid's columns stay free for streets
+  CHECK(g.sites[0].kind == SiteKind::House);
+  CHECK_EQ(g.growth, 0);  // the points are spent
+  const TileInfo ti = sim.tile(site);
+  CHECK(ti.kind == TileKind::House && ti.house.site && ti.house.town == l.ta);
+  CHECK(wb::present::house_view(sim, site).site);
+  CHECK_EQ(sim.town(l.ta)->houses, before);       // a site is no house yet
+  CHECK_EQ(station_people(sim, l.a).houses, 6);   // and sends nobody
+  const Changes ch = sim.changed_since(rev);
+  CHECK(ch.all || std::find(ch.tiles.begin(), ch.tiles.end(), site) != ch.tiles.end());
+  // nothing can be built on it
+  CHECK(!sim.test(BuildTrack{site, Piece::WE, site}).ok);
+  // twenty seconds later the house stands
+  for (int i = 0; i < kSiteTicks + 30; ++i) sim.step();
+  g = growth(sim, l.ta);
+  CHECK(g.sites.empty());
+  CHECK_EQ(sim.town(l.ta)->houses, before + 1);
+  CHECK_EQ(g.built, uint32_t(1));
+  CHECK(g.grew_tick != 0);
+  CHECK(!sim.tile(site).house.site);
+  CHECK(has_event(sim, ChainEventKind::HouseBuilt));
+  CHECK_EQ(count_houses(sim, l.ta, false), int(before) + 1);
+  CHECK_EQ(count_houses(sim, l.ta, true), 0);
+}
+
+TEST(age_town_lays_a_street_when_no_plot_is_free_and_grows_a_class) {
+  Line l;
+  Sim& sim = l.sim;
+  detail::State& s = raw(sim);
+  // plenty of points: the town fills its plots, lays street along its grid, and becomes a village
+  detail::town_points(s, l.ta, 100000);
+  CHECK(run_until(sim, 60000, [&] { return sim.town(l.ta)->houses >= kVillageHouses + 6; }));
+  CHECK(sim.town(l.ta)->size == TownSize::Village);
+  CHECK(has_event(sim, ChainEventKind::TownGrew));
+  // every house stands beside a road of the town, none on its street grid, none on the track or the station
+  int roads = 0;
+  for (TileXY t : sim.town_tiles(l.ta)) {
+    const TileInfo ti = sim.tile(t);
+    if (ti.kind == TileKind::Road) {
+      ++roads;
+      continue;
+    }
+    CHECK(ti.kind == TileKind::House);
+    bool beside = false;
+    for (Edge e : {Edge::W, Edge::E, Edge::S, Edge::N}) {
+      const TileInfo n = sim.tile(across(t, e));
+      beside = beside || (n.kind == TileKind::Road && n.road.town == l.ta);
+    }
+    CHECK(beside);
+    CHECK(t.y != 27);
+  }
+  CHECK(roads > 7);  // street was laid: it started with seven tiles
+  CHECK(sim.station(l.a) != nullptr && sim.station_tiles(l.a).size() == 4);
+  // a village builds its church
+  bool church = false;
+  for (TileXY t : sim.town_tiles(l.ta)) church = church || (sim.tile(t).house.house && sim.tile(t).house.kind == HouseKind::Church);
+  CHECK(church);
+  CHECK(wbt::one_level_rule(sim));
+  // the bounding box follows
+  for (TileXY t : sim.town_tiles(l.ta)) {
+    CHECK(t.x >= sim.town(l.ta)->lo.x && t.x <= sim.town(l.ta)->hi.x);
+    CHECK(t.y >= sim.town(l.ta)->lo.y && t.y <= sim.town(l.ta)->hi.y);
+  }
+}
+
+TEST(age_town_boxed_in_waits_and_grows_when_freed) {
+  Sim sim = flat(40, 2);
+  make_age(sim);
+  // a one-road hamlet with houses on every plot and track all round it
+  const uint32_t tw = add_town(sim, {20, 20}, 1, {{19, 21}, {21, 21}, {19, 19}, {21, 19}});
+  CHECK(build(sim, 17, 22, Piece::WE, 23, 22).ok);
+  CHECK(build(sim, 17, 18, Piece::WE, 23, 18).ok);
+  CHECK(build(sim, 17, 19, Piece::SN, 17, 21).ok);
+  CHECK(build(sim, 23, 19, Piece::SN, 23, 21).ok);
+  CHECK(build(sim, 18, 20, Piece::SN, 18, 20).ok);
+  CHECK(build(sim, 22, 20, Piece::SN, 22, 20).ok);
+  CHECK(build(sim, 20, 21, Piece::WE, 20, 21).ok);
+  CHECK(build(sim, 20, 19, Piece::WE, 20, 19).ok);
+  detail::State& s = raw(sim);
+  detail::town_points(s, tw, 5000);
+  for (int i = 0; i < 1200; ++i) sim.step();
+  CHECK(growth(sim, tw).blocked);
+  CHECK_EQ(sim.town(tw)->houses, uint32_t(4));
+  CHECK(growth(sim, tw).sites.empty());
+  // the track goes: the town grows again within ten seconds
+  CHECK(sim.exec(RemoveTrack{{22, 20}, Piece::SN, {22, 20}}).ok);
+  CHECK(sim.exec(RemoveTrack{{23, 19}, Piece::SN, {23, 21}}).ok);
+  CHECK(run_until(sim, 3000, [&] { return sim.town(tw)->houses > 4 || !growth(sim, tw).sites.empty(); }));
+  CHECK(!growth(sim, tw).blocked);
+}
+
+TEST(age_undo_cannot_bring_back_a_tile_a_town_built_on) {
+  Line l;
+  Sim& sim = l.sim;
+  detail::State& s = raw(sim);
+  // track on a plot, then removed: two undo steps hold that tile
+  CHECK(build(sim, 12, 29, Piece::WE, 12, 29).ok);
+  CHECK(sim.exec(RemoveTrack{{12, 29}, Piece::WE, {12, 29}}).ok);
+  CHECK(sim.can_undo());
+  detail::town_points(s, l.ta, 100000);
+  CHECK(run_until(sim, 30000, [&] { return sim.tile({12, 29}).kind == TileKind::House && !sim.tile({12, 29}).house.site; }));
+  const uint32_t houses = sim.town(l.ta)->houses;
+  // those steps are forgotten: undo never puts track through the house
+  while (sim.can_undo()) sim.undo();
+  CHECK(sim.tile({12, 29}).kind == TileKind::House);
+  CHECK(sim.town(l.ta)->houses >= houses);
+  CHECK_EQ(count_houses(sim, l.ta, false), int(sim.town(l.ta)->houses));
+}
+
+TEST(age_towns_want_timber_and_coal_once_their_node_opens) {
+  Line l;
+  Sim& sim = l.sim;
+  detail::State& s = raw(sim);
+  // before the node: a town takes neither
+  CHECK(growth(sim, l.tb).wants_locked_by == kNodeTownSupplies);
+  CHECK(!growth(sim, l.tb).wants[0].wanted);
+  CHECK_EQ(detail::town_takes(s, l.b, Good::Timber, l.a, 20, true), 0);
+  CHECK_EQ(detail::town_takes(s, l.b, Good::Coal, l.a, 20, true), 0);
+  open_node(sim, kNodeTownSupplies);
+  TownGrowth g = growth(sim, l.tb);
+  CHECK(g.wants_locked_by == 0 && g.wants.size() == 2 && g.wants[0].wanted && g.wants[1].wanted);
+  CHECK(g.wants[0].good == Good::Timber && g.wants[1].good == Good::Coal);
+  const StationGoods sg = station_goods(sim, l.b);
+  CHECK(std::find(sg.takes.begin(), sg.takes.end(), Good::Timber) != sg.takes.end());
+  CHECK(std::find(sg.takes.begin(), sg.takes.end(), Good::Coal) != sg.takes.end());
+  const int32_t p0 = g.growth;
+  set_stock(sim, Good::Timber, 500);
+  CHECK_EQ(detail::town_takes(s, l.b, Good::Timber, l.a, 20, false), 20);
+  CHECK_EQ(detail::town_takes(s, l.b, Good::Coal, l.a, 10, false), 10);
+  g = growth(sim, l.tb);
+  CHECK_EQ(g.growth, p0 + 20 * kGrowthPerTimber + 10 * kGrowthPerCoal);
+  CHECK_EQ(g.wants[0].delivered, 20);
+  CHECK_EQ(g.wants[1].delivered, 10);
+  CHECK(g.wants[0].recent == 20);
+  CHECK_EQ(stock(sim, Good::Timber), 500);  // a delivery never changes the stock
+  // by train: a sawmill by station A hands its timber on now, an open wagon carries it to town B
+  CHECK(sim.exec(BuildWorks{{8, 24}, WorksKind::Sawmill, false}).ok);
+  s.works.back().in[0] = 200;  // logs to saw
+  const uint32_t t = l.train(VehicleKind::OpenWagon, 2);
+  CHECK(run_until(sim, 12000, [&] { return growth(sim, l.tb).wants[0].delivered >= 60; }));
+  CHECK(load_of(sim, t) >= 0);
+}
+
+TEST(age_towns_grow_the_same_after_a_save_in_the_middle) {
+  Line l;
+  Sim& sim = l.sim;
+  for (int i = 0; i < 3 * kPassengerTicksPerHouse; ++i) sim.step();
+  l.train(VehicleKind::Coach, 3);
+  detail::town_points(raw(sim), l.ta, 400);
+  detail::town_points(raw(sim), l.tb, 300);
+  for (int i = 0; i < 333; ++i) sim.step();  // a building site stands
+  CHECK(!growth(sim, l.ta).sites.empty());
+  Sim other;
+  CHECK(other.load(sim.save()));
+  CHECK_EQ(other.state_hash(), sim.state_hash());
+  CHECK_EQ(growth(other, l.ta).sites.size(), size_t(1));
+  for (int i = 0; i < 20000; ++i) {
+    sim.step();
+    other.step();
+  }
+  CHECK_EQ(other.state_hash(), sim.state_hash());
+  CHECK(sim.town(l.ta)->houses > 6);
+  CHECK_EQ(other.town(l.ta)->houses, sim.town(l.ta)->houses);
+}

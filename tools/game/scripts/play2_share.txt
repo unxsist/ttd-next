@@ -192,19 +192,18 @@ xclick
 wait 6
 xkey U
 wait 4
-xmouse plan:a1+2,0
+xmouse plan:a1
 wait 10
 jshot s1_12_suggest_throat
 xclick
 wait 10
 jshot s1_13_suggest_throat_placed
-xmouse plan:b0+-2,0
+xmouse plan:b0
 wait 10
 jshot s1_14_suggest_far
 xclick
 wait 10
 expect signals_min 1
-xkey Escape
 xkey Escape
 # both trains on the line for ten game minutes
 expect tick

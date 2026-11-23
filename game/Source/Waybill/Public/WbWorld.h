@@ -63,6 +63,7 @@ public:
 	static int32 ForceRivers;
 	static int32 ForceFields;
 	static int32 ForceCamps;     // 2a: woodcutters' camps (the map starts as a game); -1 tune world.camps, off in scripts
+	static int32 ForceMines;     // 2b: coal pits and ore mines, the first age's rules; -1 tune world.mines, off in scripts
 	static int32 ForceFake;
 	/** The scripted player's `expect world ...` checks; returns false when the word is not one of them. */
 	static bool ScriptExpect(UWbGame* Game, const TArray<FString>& A, bool& bOk, FString& Found);

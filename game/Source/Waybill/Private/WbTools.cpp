@@ -127,6 +127,9 @@ bool FWbTools::CommandNow(wbg::Cmd& C, TArray<wbg::PieceRef>& ExtraRed) const
 	const wbg::Core& Core = Game->Core();
 	const int32 Tx = HoverTile.X, Ty = HoverTile.Y;
 	const wbg::Tile T = Core.tile(Tx, Ty);
+	// playtest 2a finding 21: one Remove. With Remove on, whatever lies under the pointer goes: a station's platforms
+	// (a drag takes a rectangle of them), a depot, a works, a bridge, a tunnel, a signal; else track, by the drag's rule.
+	if (bRemove && Tool != EWbTool::Signal && Tool != EWbTool::Train && RemoveCommand(C)) { return true; }
 	switch (Tool)
 	{
 	case EWbTool::Track:
@@ -283,6 +286,46 @@ bool FWbTools::CommandNow(wbg::Cmd& C, TArray<wbg::PieceRef>& ExtraRed) const
 	}
 }
 
+bool FWbTools::RemoveCommand(wbg::Cmd& C) const
+{
+	const wbg::Core& Core = Game->Core();
+	const FIntPoint A = bDragging ? DragStart : HoverTile;     // what the press was on decides
+	const wbg::Tile At = Core.tile(A.X, A.Y);
+	if (At.station)
+	{
+		C.kind = wbg::CmdKind::RemoveStation; C.x = A.X; C.y = A.Y; C.x1 = HoverTile.X; C.y1 = HoverTile.Y; C.dir = uint8(StationAxis);
+		return true;
+	}
+	if (At.depot) { C.kind = wbg::CmdKind::RemoveDepot; C.x = A.X; C.y = A.Y; return true; }
+	if (At.works) { C.kind = wbg::CmdKind::RemoveWorks; C.x = A.X; C.y = A.Y; return true; }     // a source: the core says it stays
+	if (At.bridge_head) { C.kind = wbg::CmdKind::RemoveBridge; C.x = A.X; C.y = A.Y; return true; }
+	if (At.tunnel_mouth) { C.kind = wbg::CmdKind::RemoveTunnel; C.x = A.X; C.y = A.Y; return true; }
+	// a click (not a drag along a line) on a piece that carries a signal: the signal first, the track with the next click
+	if (!bDragging || HoverTile == DragStart)
+	{
+		const int32 Fx = bDragging ? DragFx : FMath::Clamp(FMath::FloorToInt32(HoverFrac.X * 256.0), 0, 255);
+		const int32 Fy = bDragging ? DragFy : FMath::Clamp(FMath::FloorToInt32(HoverFrac.Y * 256.0), 0, 255);
+		uint8 Piece = 0xFF, Facing = 1;
+		if (Core.signal_piece_at(A.X, A.Y, Fx, Fy, Piece, Facing))
+		{
+			for (const wbg::SignalAt& S : Core.signals_on(A.X, A.Y))
+			{
+				if (S.piece == Piece) { C.kind = wbg::CmdKind::RemoveSignal; C.x = A.X; C.y = A.Y; C.piece = Piece; return true; }
+			}
+		}
+	}
+	// under a bridge with no track of its own: the bridge above
+	if (At.under_bridge && !At.pieces)
+	{
+		for (const wbg::Bridge& B : Core.bridges())
+		{
+			const bool bOn = B.axis == 0 ? (A.Y == B.ay && A.X > FMath::Min(B.ax, B.bx) && A.X < FMath::Max(B.ax, B.bx)) : (A.X == B.ax && A.Y > FMath::Min(B.ay, B.by) && A.Y < FMath::Max(B.ay, B.by));
+			if (bOn) { C.kind = wbg::CmdKind::RemoveBridge; C.x = B.ax; C.y = B.ay; return true; }
+		}
+	}
+	return false;
+}
+
 // ------------------------------------------------------------------------------------------------ 1c: the signal tool
 
 bool FWbTools::SignalCommand(wbg::Cmd& C) const
@@ -410,19 +453,27 @@ FIntRect FWbTools::WorksTiles() const
 void FWbTools::Show(const wbg::Cmd& C, const TArray<wbg::PieceRef>& ExtraRed)
 {
 	wbg::Core& Core = Game->Core();
-	if (Tool == EWbTool::Signal) { Game->GetRail()->ClearPreview(); ShowSignal(C); return; }     // 1c
+	if (Tool == EWbTool::Signal || C.kind == wbg::CmdKind::RemoveSignal) { Game->GetRail()->ClearPreview(); ShowSignal(C); return; }     // 1c (and the one Remove on a signal)
 	Preview = Core.preview(C);
-	if (Tool == EWbTool::Works && Game->GetChainDraw())     // 2a: the works' ghost and its reach; the land it would shape
+	if ((C.kind == wbg::CmdKind::PlaceWorks || C.kind == wbg::CmdKind::RemoveWorks) && Game->GetChainDraw())     // 2a: the works' ghost and its reach; the land it would shape
 	{
 		const bool bPlace = C.kind == wbg::CmdKind::PlaceWorks;
-		Game->GetChainDraw()->ShowGhost(bPlace, int32(C.target), WorksTiles(), WorksTurn, Preview.ok);
+		// removing: the works that will go, in red where it stands (2b: the one Remove shows what it takes)
+		const FWbSite* Gone = bPlace ? nullptr : Game->Chain().SiteAt(C.x, C.y);
+		FString Name = TEXT("Sawmill");
+		if (bPlace) { for (const FWbWorksKind& K : Game->Chain().WorksKinds()) { if (K.CoreKind == C.target) { Name = K.Name; } } }
+		else if (Gone) { Name = Gone->Name; }
+		if (bPlace) { Game->GetChainDraw()->ShowGhost(true, int32(C.target), WorksTiles(), WorksTurn, Preview.ok); }
+		else if (Gone && Gone->Kind == EWbSiteKind::Works) { Game->GetChainDraw()->ShowGhost(true, Gone->KindId == TEXT("ironworks") ? 4 : 1, Gone->Tiles, Gone->Turn, false); Game->GetChainDraw()->ShowReach(false); }
+		else { Game->GetChainDraw()->ShowGhost(false); }
 		UpdateHint();
 		bHasPreview = true;
 		bPreviewOk = Preview.ok;
 		Game->GetRail()->ShowPreview(Core, Core.preview_core(), Preview, ExtraRed);
-		Tag = bPlace ? FString(TEXT("Sawmill")) : FString(TEXT("Remove sawmill"));
+		Tag = bPlace ? Name : FString::Printf(TEXT("Remove %s"), *Name.ToLower());
 		return;
 	}
+	if (Game->GetChainDraw()) { Game->GetChainDraw()->ShowGhost(false); }
 	bHasPreview = true;
 	bPreviewOk = Preview.ok;
 	// Pointing at track that is already there is not a mistake: nothing is shown.
@@ -607,6 +658,8 @@ void FWbTools::Release()
 		bLastExecOk = LastExec.ok;
 		++ExecCount;
 		if (LastExec.ok && C.kind == wbg::CmdKind::PlaceWorks) { QuietTile = HoverTile; }     // 2a (playtest finding 7)
+		// a refusal is remembered for a moment: Ctrl+Z right after it must not undo something else (playtest 2a finding 21)
+		RefusedAt = LastExec.ok ? -1e9 : FPlatformTime::Seconds();
 		if (!LastExec.ok) { UE_LOG(LogWb, Display, TEXT("LogWb: tool %s refused: %s"), Name(Tool), UTF8_TO_TCHAR(LastExec.text.c_str())); }
 		else if (!CostText(LastExec).IsEmpty()) { Game->Hud().AddFloat(TEXT("−") + CostText(LastExec), HitUE); }     // 2a: the goods it took
 		// A placed train or a single tunnel puts nothing more in hand; the tool stays, as TTD's do.

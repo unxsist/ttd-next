@@ -121,6 +121,7 @@ namespace
 		float SiteYaw = 0.0f;   // Unreal degrees
 		bool bWork = false;
 		float PileTop = 0.0f;   // metres: how high its pile stands (where the crane's hook goes down to)
+		float Fade = 1.0f, FadeTo = 1.0f;   // a building site's men come with the site and go when the house stands
 		TArray<FSpot> Spots;
 		TArray<FLoop> Loops;
 		TArray<FPart> Parts;
@@ -210,6 +211,14 @@ namespace
 		FPart Wheel; Wheel.Mesh = PitWheel; Wheel.Kind = 3; Wheel.At = FVector3f(-2.0f, -3.0f, 11.2f); Wheel.Travel = FVector3f(4.0f * PI, 0, 0); Wheel.Rate = 0.08f;
 		C.Parts.Add(Wheel);
 		C.Crane.bHas = true; C.Crane.Pivot = FVector3f(13.4f, -12.6f, 0.0f); C.Crane.Out = 0.0f; C.Crane.Rest = 150.0f; C.Crane.Bank = 90.0f;
+		// a man shovelling at the heap's edge, one with a barrow along the yard's way, one at the crane
+		C.Spots.Add(Spot(Shoveler, FVector3f(0.7f, 8.0f, 0.0f), FVector2f::ZeroVector, 0.0f, 0.4f));
+		C.Spots.Add(Spot(Lifter, FVector3f(11.6f, -12.0f, 0.0f), FVector2f::ZeroVector, 0.0f, 0.2f, -0.25f, 1));
+		FLoop B;
+		B.MeshA = Barrow; B.Speed = 1.0f;
+		B.Pts = { FVector3f(-3.0f, -7.6f, 0), FVector3f(4.0f, -8.4f, 0), FVector3f(9.6f, -8.8f, 0), FVector3f(9.8f, -10.4f, 0), FVector3f(4.0f, -10.4f, 0), FVector3f(-2.6f, -9.6f, 0), FVector3f(-3.6f, -8.6f, 0) };
+		B.Stops = { Stop(0, 3.0f, -1, -1, true), Stop(3, 2.5f, -1, -1) };
+		C.Loops.Add(B);
 	}
 	void BuildMine(FCrew& C)
 	{
@@ -217,6 +226,9 @@ namespace
 		FPart Tub; Tub.Mesh = MineTub; Tub.Kind = 2; Tub.Travel = FVector3f(13.5f, 0, 0); Tub.Rate = 0.07f;
 		C.Parts.Add(Tub);
 		C.Crane.bHas = true; C.Crane.Pivot = FVector3f(13.4f, 12.6f, 0.0f); C.Crane.Out = 0.0f; C.Crane.Rest = 210.0f; C.Crane.Bank = 270.0f;
+		// the smith at his anvil outside the smithy, a man at the crane
+		C.Spots.Add(Spot(Hammerer, FVector3f(3.55f, -11.4f, 0.0f), FVector2f::ZeroVector, 180.0f, 0.9f));
+		C.Spots.Add(Spot(Lifter, FVector3f(11.6f, 12.0f, 0.0f), FVector2f::ZeroVector, 0.0f, 0.2f, -0.25f, 1));
 	}
 	void BuildIron(FCrew& C)
 	{
@@ -224,6 +236,43 @@ namespace
 		FPart Skip; Skip.Mesh = IronSkip; Skip.Kind = 2; Skip.Travel = FVector3f(13.0f, 0, 16.4f); Skip.Rate = 0.05f;
 		C.Parts.Add(Skip);
 		C.Crane.bHas = true; C.Crane.Pivot = FVector3f(25.0f, -21.9f, 1.1f); C.Crane.Out = -90.0f; C.Crane.Rest = 60.0f; C.Crane.Bank = -180.0f;
+		// men shovelling at the mouths of the ore and the coal bay, one with a barrow between the coal bay and the skip's
+		// foot, one stacking in the iron yard, one before the casting shed's arches, one on the bank at the crane
+		C.Spots.Add(Spot(Shoveler, FVector3f(-18.6f, 14.5f, 0.0f), FVector2f::ZeroVector, 180.0f, 0.4f));
+		C.Spots.Add(Spot(Shoveler, FVector3f(-18.6f, -10.5f, 0.0f), FVector2f::ZeroVector, 180.0f, 0.36f, 0.5f));
+		C.Spots.Add(Spot(Lifter, FVector3f(21.6f, -2.0f, 0.0f), FVector2f::ZeroVector, 0.0f, 0.22f, 0.3f));
+		C.Spots.Add(Spot(Hammerer, FVector3f(10.0f, -6.6f, 0.0f), FVector2f::ZeroVector, 90.0f, 0.8f, 0.2f));
+		C.Spots.Add(Spot(Lifter, FVector3f(22.6f, -21.6f, 1.12f), FVector2f::ZeroVector, -90.0f, 0.2f, -0.25f, 1));
+		FLoop B;
+		B.MeshA = Barrow; B.Speed = 1.0f;
+		B.Pts = { FVector3f(-18.1f, -6.0f, 0), FVector3f(-18.1f, 0.0f, 0), FVector3f(-18.5f, 0.6f, 0), FVector3f(-18.9f, 0.0f, 0), FVector3f(-18.9f, -6.0f, 0), FVector3f(-18.5f, -6.6f, 0) };
+		B.Stops = { Stop(0, 3.0f, -1, -1, true), Stop(2, 2.5f, -1, -1) };
+		C.Loops.Add(B);
+	}
+
+	// ---- a town's building site (tw_site_s, tw_site_l: the places are their sidecars' "workers"; a piece of street has
+	// no model): a few men until the house stands ----
+	void BuildSite(FCrew& C, int32 Kind, int32 Size)
+	{
+		if (Kind == 2)
+		{
+			C.Spots.Add(Spot(Shoveler, FVector3f(-2.0f, 1.5f, 0.0f), FVector2f::ZeroVector, 30.0f, 0.4f));
+			C.Spots.Add(Spot(Shoveler, FVector3f(2.0f, -1.5f, 0.0f), FVector2f::ZeroVector, 200.0f, 0.36f, 0.4f));
+		}
+		else if (Size == 0)
+		{
+			C.Spots.Add(Spot(Hammerer, FVector3f(6.48f, -1.6f, 1.97f), FVector2f::ZeroVector, 180.0f, 0.9f));
+			C.Spots.Add(Spot(Lifter, FVector3f(3.95f, -5.1f, 1.97f), FVector2f::ZeroVector, 90.0f, 0.22f, 0.3f));
+			C.Spots.Add(Spot(Shoveler, FVector3f(-0.2f, -0.4f, 0.0f), FVector2f::ZeroVector, 180.0f, 0.4f, 0.6f));
+		}
+		else
+		{
+			C.Spots.Add(Spot(Hammerer, FVector3f(6.5f, -4.0f, 5.08f), FVector2f::ZeroVector, 180.0f, 0.9f));
+			C.Spots.Add(Spot(Lifter, FVector3f(6.5f, 3.0f, 3.08f), FVector2f::ZeroVector, 180.0f, 0.22f, 0.3f));
+			C.Spots.Add(Spot(Shoveler, FVector3f(-1.0f, -1.2f, 0.0f), FVector2f::ZeroVector, 180.0f, 0.4f, 0.6f));
+			C.Spots.Add(Spot(Lifter, FVector3f(6.3f, 1.6f, 0.0f), FVector2f::ZeroVector, 0.0f, 0.2f, 0.8f));
+		}
+		C.bWork = true;
 	}
 
 	/** Which model a site is (game-age's FWbSite::KindId: camp, coal_pit, ore_mine, sawmill, ironworks). */
@@ -251,6 +300,7 @@ namespace
 struct FWbWorksLifeState
 {
 	TArray<FCrew> Crews;
+	TArray<FCrew> Builds;                   // a town's building sites, by FWbBuildSite::Id (Key)
 	uint32 SitesKey = 0;
 	bool bBuilt = false;
 	TArray<uint8> Tried;                    // per mesh: looked for
@@ -371,7 +421,8 @@ void AWbWorksLife::Rebuild()
 		if (S.Kind == EWbSiteKind::Station) { continue; }
 		Key = HashCombineFast(Key, GetTypeHash(S.Tiles.Min) ^ (uint32(S.Kind) << 28) ^ (uint32(S.Turn) << 24) ^ (S.Id * 2654435761u) ^ uint32(S.WorksKind + 1) * 977u ^ GetTypeHash(S.KindId));
 	}
-	const FString Sig = FString::Printf(TEXT("%g %g %g %g"), T.F(TEXT("life.works"), 1.0f), T.F(TEXT("life.works_camp"), 1.0f), T.F(TEXT("life.works_mill"), 1.0f), T.F(TEXT("life.works_standins"), 0.0f));
+	const FString Sig = FString::Printf(TEXT("%g %g %g %g %g %g %g"), T.F(TEXT("life.works"), 1.0f), T.F(TEXT("life.works_camp"), 1.0f), T.F(TEXT("life.works_mill"), 1.0f), T.F(TEXT("life.works_standins"), 0.0f),
+		T.F(TEXT("life.works_pit"), 1.0f), T.F(TEXT("life.works_mine"), 1.0f), T.F(TEXT("life.works_iron"), 1.0f));
 	if (St->bBuilt && Key == St->SitesKey && Sig == St->Settings)
 	{
 		// the sites' order may shift: find each crew's site again
@@ -418,11 +469,14 @@ void AWbWorksLife::Rebuild()
 			else if (C.Model == TEXT("coal_pit")) { BuildPit(C); }
 			else if (C.Model == TEXT("ore_mine")) { BuildMine(C); }
 			else if (C.Model == TEXT("ironworks")) { BuildIron(C); }
+			C.Fade = C.FadeTo = S.bDormant ? 0.0f : 1.0f;      // a source asleep: nobody there
 			St->Crews.Add(MoveTemp(C));
 		}
 		FCrew& C = St->Crews.Last();
 		// the switches take the men away; the parts stay (they are part of the building), only their motion stops
-		const bool bMen = bOn && ((C.Model == TEXT("camp") && T.F(TEXT("life.works_camp"), 1.0f) > 0.5f) || (C.Model == TEXT("sawmill") && T.F(TEXT("life.works_mill"), 1.0f) > 0.5f));
+		const TCHAR* Switch = C.Model == TEXT("camp") ? TEXT("life.works_camp") : C.Model == TEXT("sawmill") ? TEXT("life.works_mill") : C.Model == TEXT("coal_pit") ? TEXT("life.works_pit")
+			: C.Model == TEXT("ore_mine") ? TEXT("life.works_mine") : TEXT("life.works_iron");
+		const bool bMen = bOn && T.F(Switch, 1.0f) > 0.5f;
 		if (!bMen) { C.Spots.Reset(); C.Loops.Reset(); }
 		Figures += C.Spots.Num() + C.Loops.Num();
 	}
@@ -487,6 +541,30 @@ void AWbWorksLife::Activity()
 			C.Crane.Want = A.bLoading ? 1 : -1; C.Crane.WantGood = A.Good; C.Crane.WantUntil = St->Clock + 1.2;
 		}
 	}
+	// a town's building sites: a crew comes with each and goes when its house stands
+	const bool bSites = FWbTune::Get().F(TEXT("life.works"), 1.0f) > 0.5f && FWbTune::Get().F(TEXT("life.works_sites"), 1.0f) > 0.5f;
+	for (FCrew& B : St->Builds) { B.FadeTo = 0.0f; }
+	if (bSites)
+	{
+		for (const FWbBuildSite& B : Ch.BuildSites())
+		{
+			if (B.Progress >= 1.0f) { continue; }
+			FCrew* Was = St->Builds.FindByPredicate([&B](const FCrew& X) { return X.Key == B.Id; });
+			if (!Was)
+			{
+				FCrew N;
+				N.Key = B.Id; N.Model = TEXT("site");
+				N.SiteYaw = float(Wb::YawFromMapDeg(B.YawDeg));
+				N.Xf = FTransform(FRotator(0.0, N.SiteYaw, 0.0), B.World);
+				N.Fade = 0.0f;
+				BuildSite(N, B.Kind, B.Size);
+				for (FSpot& S : N.Spots) { S.bStarted = true; S.Amt = 1.0f; }
+				Was = &St->Builds.Add_GetRef(MoveTemp(N));
+			}
+			Was->FadeTo = 1.0f;
+		}
+	}
+	St->Builds.RemoveAll([](const FCrew& X) { return X.FadeTo <= 0.0f && X.Fade <= 0.001f; });
 	// what each place does now
 	for (FCrew& C : St->Crews)
 	{
@@ -499,6 +577,7 @@ void AWbWorksLife::Activity()
 		// not open) stands still, crane and all
 		C.bWork = !S.bDormant && (S.bWorking || (bSource && Count < Cap));
 		if (S.bDormant) { C.Crane.Want = 0; }
+		C.FadeTo = S.bDormant ? 0.0f : 1.0f;
 		const float Full = C.Model == TEXT("camp") ? 3.3f : C.Model == TEXT("ironworks") ? 2.4f : C.Model == TEXT("sawmill") ? 2.6f : 3.1f;
 		C.PileTop = Full * (bSource ? FMath::Clamp(float(Count) / float(Cap), 0.0f, 1.0f) : FMath::Clamp(S.Stack / 4.0f, 0.0f, 1.0f));
 	}
@@ -728,6 +807,7 @@ void AWbWorksLife::Step(float Dt)
 	for (FCrew& C : St->Crews)
 	{
 		const bool bBusy = bOn && C.bWork;
+		C.Fade = FMath::FInterpConstantTo(C.Fade, C.FadeTo, Dt, 0.8f);
 		if (C.Crane.bHas)
 		{
 			if (!bCranes) { C.Crane.Want = 0; }
@@ -745,6 +825,11 @@ void AWbWorksLife::Step(float Dt)
 			if (L.Mode != 0) { ++Working; }
 		}
 		for (FPart& P : C.Parts) { StepPart(P, bBusy, Dt); }
+	}
+	for (FCrew& C : St->Builds)
+	{
+		C.Fade = FMath::FInterpConstantTo(C.Fade, C.FadeTo, Dt, 0.8f);
+		for (FSpot& S : C.Spots) { StepSpot(C, S, C.FadeTo > 0.5f, Dt, St->SMan); if (S.Amt > 0.5f) { ++Working; } }
 	}
 	St->Counts.Z = Working;
 	St->Counts.W = Swinging;
@@ -768,12 +853,14 @@ void AWbWorksLife::Draw()
 		if (!Comp(Mesh)) { return; }
 		St->X[Mesh].Add(Xf);
 	};
-	const float SMan = St->SMan, SBig = St->SBig, ZMan = St->ZMan, ZBig = St->ZBig;
-	const bool bFigures = ZMan > 0.0f || ZBig > 0.0f;
+	const float SMan = St->SMan, SBig = St->SBig;
+	const bool bFigures = St->ZMan > 0.0f || St->ZBig > 0.0f;
 	const float RateMul = T.F(TEXT("life.works_rate"), 1.0f);
 	int32 Figures = 0;
-	for (const FCrew& C : St->Crews)
+	for (int32 Ci = 0; Ci < St->Crews.Num() + St->Builds.Num(); ++Ci)
 	{
+		const FCrew& C = Ci < St->Crews.Num() ? St->Crews[Ci] : St->Builds[Ci - St->Crews.Num()];
+		const float ZMan = St->ZMan * C.Fade, ZBig = St->ZBig * C.Fade;
 		if (bFigures)
 		{
 			for (const FSpot& S : C.Spots)
@@ -846,7 +933,7 @@ void AWbWorksLife::Draw()
 			}
 		}
 	}
-	St->Counts.X = St->Crews.Num();
+	St->Counts.X = St->Crews.Num() + St->Builds.Num();
 	St->Counts.Y = Figures;
 	// the figures: with last frame's transforms (motion vectors), their four numbers each
 	if (bFigures || !St->bFiguresCleared)

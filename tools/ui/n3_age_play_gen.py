@@ -1,0 +1,137 @@
+# makes tools/game/scripts/n3_age_play.txt: game-age's smoke_age.txt with ui-age's shots of the cards at each stage
+src=open('tools/game/scripts/smoke_age.txt').read().split('\n')
+ins={
+ 'jshot n3_game_mine_dormant': '''# ui-age: a pit asleep: its chip with the padlock (the node on hover), its card; the tree at the start
+chain cam site:8 -40 16
+wait 30
+xmouse ui:open_works_8
+wait 40
+jshot n3a_chip_pit_asleep
+xclick
+wait 10
+jshot n3a_card_pit_asleep
+close
+xmouse 4 720
+action research_open
+waitsec 1
+jshot n3a_tree_start
+action research_close''',
+ 'jshot n3_game_passengers': '''# ui-age: the towns' cards and chips with passengers moving
+action go_town_1
+action open_town_1
+waitsec 2
+jshot n3a_card_town_1
+action go_town_2
+action open_town_2
+waitsec 2
+jshot n3a_card_town_2
+action go_town_3
+action open_town_3
+waitsec 2
+jshot n3a_card_town_3
+close
+xmouse 4 720
+cam 96 89 -40 56
+waitsec 1
+jshot n3a_map_towns
+open station 3
+waitsec 1
+jshot n3a_card_station_people
+close''',
+ 'jshot n3_game_pit_awake': '''# ui-age: the pit awake with no station: its chip's mark and its card; the tree with two nodes open
+xmouse ui:open_works_8
+wait 6
+xclick
+wait 10
+jshot n3a_card_pit_awake
+close
+xmouse 4 720
+action research_open
+waitsec 1
+jshot n3a_tree_coal
+action research_close''',
+ 'jshot n3_game_coal_loading': '''# ui-age: the coal train's card, the pit's card while it is served
+open train 4
+waitsec 1
+jshot n3a_card_train_coal
+close
+chain cam site:8 -40 16
+wait 20
+xmouse ui:open_works_8
+wait 6
+xclick
+wait 10
+jshot n3a_card_pit_served
+close
+xmouse 4 720''',
+ 'jshot n3_game_tender_running': '''# ui-age: an engine that burns coal: its card, and the depot's buy tray
+open train 5
+waitsec 1
+jshot n3a_card_train_burns
+open depot 5
+action depot_new
+waitsec 1
+jshot n3a_depot_buy
+xmouse ui:buy_3
+wait 40
+jshot n3a_depot_buy_hover
+close
+xmouse 4 720''',
+ 'jshot n3_game_crawl': '''# ui-age: out of coal: the mark on the card, the tag, the list and over the map
+open train 5
+waitsec 1
+jshot n3a_card_train_crawl
+open trains 0
+waitsec 1
+jshot n3a_list_crawl
+close
+chain cam train:5 -35 24
+waitsec 1
+jshot n3a_map_crawl''',
+ 'expect save auto_1 used': '''# ui-age: the screen of saves: to load, to save by hand, the one question
+action saves_load
+waitsec 1
+jshot n3a_saves_load
+action saves_close
+action saves_save
+waitsec 1
+xmouse ui:saves_pick_3
+wait 10
+jshot n3a_saves_save
+action saves_ask_delete_3
+wait 10
+jshot n3a_saves_ask
+action saves_no
+action saves_close
+# the quiet mark when Ctrl+S saves
+savegame quick
+wait 20
+jshot n3a_save_mark
+waitsec 1
+jshot n3a_save_mark_done''',
+ 'expect world_event house': '''# ui-age: a town that grows: its card; the tree as far as this slice plays
+action go_town_1
+action open_town_1
+waitsec 2
+jshot n3a_card_town_grown
+close
+action research_open
+waitsec 1
+jshot n3a_tree_late
+action research_close''',
+}
+out=[]
+used=set()
+for l in src:
+    out.append(l)
+    k=l.strip()
+    if k in ins and k not in used:
+        used.add(k); out.extend(ins[k].split('\n'))
+missing=set(ins)-used
+assert not missing, missing
+head='''# step 2b ui-age: the age's cards and screens at each stage of play. This is game-age's smoke_age.txt with ui-age's shots
+# put in (made by the helper's generator; when smoke_age.txt changes, make it again). Shots: n3a_*.
+#   tools/game/run.sh n3-age-play tools/game/scripts/n3_age_play.txt --res 3440x1440
+'''
+open('tools/game/scripts/n3_age_play.txt','w').write(head+'\n'.join(out))
+print(len(out))

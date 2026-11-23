@@ -100,6 +100,10 @@ bool FWbSaveUi::Key(UWbGame* Game, const FKey& K, bool bCtrl, bool bShift)
 
 void FWbPanels::SaveScreen()
 {
+	// once a frame, whoever calls first (the HUD's Paint over the title and the game; the dock in play until then)
+	static uint64 DrawnFrame = ~0ull;
+	if (DrawnFrame == GFrameCounter) { return; }
+	DrawnFrame = GFrameCounter;
 	const double NowS = FPlatformTime::Seconds();
 	// game-age's own flag (its save_open action) opens this screen too: to save in play, to load on the title
 	if (!GOpen && WbAge::SaveScreenAsked(Game)) { FWbSaveUi::Open(Game->InGame() && Game->GetScreen() == EWbScreen::None); }

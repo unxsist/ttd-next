@@ -867,6 +867,27 @@ void FWbPanels::Station(const FWbRect& R, float& Y)
 		}
 		Y += 36.0f + 10.0f;
 	}
+	// 2b: the town whose houses it reaches (a click opens the town's card), its passengers waiting as a bar
+	if (Site && Site->Town)
+	{
+		FWbAgeTown Tn;
+		if (WbAge::Town(Game, Site->Town, Tn))
+		{
+			const float Rh = 40.0f;
+			Row(FName(*FString::Printf(TEXT("open_town_%u"), Tn.Id)), FWbRect(X - 4.0f, Y, Wd + 8.0f, Rh), false, Tn.Name);
+			Pic(Tn.Picture.IsNone() ? FName(TEXT("pic_town")) : Tn.Picture, FWbRect(X, Y + 3.0f, 34.0f, 34.0f));
+			const float Nw = D.TextBox(X + 44.0f, Y, Rh, Tn.Name, F(600, 13.5f), D.L.Ink);
+			if (Site->PassengerCap > 0)
+			{
+				const FString Nums = FString::Printf(TEXT("%d / %d"), Site->Passengers, Site->PassengerCap);
+				const FWbFont Nf = D.L.Number(12.5f);
+				const float Tw = D.TextW(Nums, Nf), Bx = X + 44.0f + Nw + 12.0f;
+				if (X + Wd - Tw - 8.0f - Bx > 30.0f) { Bar(FWbRect(Bx, Y + (Rh - D.L.ProgressH) * 0.5f, X + Wd - Tw - 8.0f - Bx, D.L.ProgressH), float(Site->Passengers) / float(Site->PassengerCap), TEXT("st_people"), Id); }
+				D.TextBox(X + Wd - Tw, Y, Rh, Nums, Nf, D.L.Ink);
+			}
+			Y += Rh + 6.0f;
+		}
+	}
 	// the trains that call here
 	const std::vector<uint32> Calling = C.trains_calling_at(Id);
 	if (Calling.size() > 0)
@@ -1032,6 +1053,42 @@ void FWbPanels::WorksCard(const FWbRect& R, float& Y)
 	for (int32 L : S->Linked) { if (All.IsValidIndex(L) && All[L].Kind == EWbSiteKind::Station) { Stations.Add(&All[L]); } }
 	bool bTrain = false;
 	for (const FWbSite* St : Stations) { bTrain |= Game->Core().trains_calling_at(St->Id).size() > 0; }
+	if (Ag.bDormant)
+	{
+		// asleep: the node that wakes it, its picture and its deeds as picture, bar and numbers; a click shows it in the tree
+		const FWbNode* N = nullptr;
+		for (const FWbNode& Nd : Ch.Nodes()) { if (Nd.Id == Ag.LockNode) { N = &Nd; } }
+		D.Fill(FWbRect(X, Y, Wd, 1.0f), D.L.Edge);
+		Y += 10.0f;
+		const int32 Nd = N ? FMath::Min(N->Deeds.Num(), 3) : 0;
+		const float Bh = FMath::Max(76.0f, 26.0f + Nd * 28.0f);
+		const FWbRect Br(X, Y, Wd, Bh);
+		const EWbLook Ls = H.Hit(TEXT("works_node"), Br, false, true);
+		if (Br.Contains(H.MouseRef)) { GWbResearchFocus = Ag.LockNode; GWbResearchFocusAt = FPlatformTime::Seconds(); }
+		if (Ls == EWbLook::Hover || Ls == EWbLook::Pressed) { D.Fill(Br.Inset(-4.0f, -3.0f, -4.0f, -3.0f), RowHover(), D.L.RadiusWell); }
+		const FWbRect Pw(X, Y + (Bh - 72.0f) * 0.5f, 72.0f, 72.0f);
+		D.Fill(Pw, D.L.Well, D.L.RadiusWell + 1.0f);
+		D.Stroke(Pw, D.L.Edge, D.L.RadiusWell + 1.0f);
+		Pic(N ? N->Picture : Ag.LockPicture, Pw.Inset(4.0f));
+		D.Padlock(Pw.R() - 8.0f, Pw.B() - 8.0f, 16.0f);
+		const float Tx = Pw.R() + 12.0f, Tw = X + Wd - Tx;
+		float Ty = Y + (Bh - (22.0f + Nd * 28.0f)) * 0.5f;
+		D.TextBox(Tx, Ty, 20.0f, N ? N->Name : Ag.LockName, F(600, 13.5f), D.L.Ink);
+		Ty += 24.0f;
+		for (int32 Di = 0; Di < Nd; ++Di)
+		{
+			const FWbDeed& Dd = N->Deeds[Di];
+			const float Dh = 22.0f;
+			Pic(Dd.Picture, FWbRect(Tx, Ty, Dh, Dh));
+			const FString Nums = FString::Printf(TEXT("%s / %s"), *FWbDraw::Num(Dd.Have), *FWbDraw::Num(Dd.Need));
+			const FWbFont Nf = D.L.Number(12.5f);
+			const float Nw = D.TextW(Nums, Nf);
+			Bar(FWbRect(Tx + Dh + 6.0f, Ty + (Dh - D.L.ProgressH) * 0.5f, Tw - Dh - 14.0f - Nw, D.L.ProgressH), Dd.Need > 0 ? float(Dd.Have) / float(Dd.Need) : 0.0f, TEXT("works_node_deed"), S->Id, Di);
+			D.TextBox(X + Wd - Nw, Ty, Dh, Nums, Nf, Dd.bDone ? D.L.Accent : D.L.Ink);
+			Ty += 28.0f;
+		}
+		Y += Bh + 8.0f;
+	}
 	if (!Ag.bDormant)
 	{
 		D.Fill(FWbRect(X, Y, Wd, 1.0f), D.L.Edge);

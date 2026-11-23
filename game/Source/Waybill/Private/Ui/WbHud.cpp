@@ -1,4 +1,5 @@
 #include "Ui/WbHud.h"
+#include "Ui/WbPanels.h"     // ui-age: FWbPanels::SaveScreen
 #include "WbWarmup.h"     // first-view
 #include "Ui/WbUiLang.h"
 #include "WbCamera.h"
@@ -420,6 +421,7 @@ void FWbHud::Paint(FSlateWindowElementList& Out, int32& Layer, const FVector2f& 
 		else { SignRects.Reset(); SignHover = 0; Flies.Reset(); }
 		if (Scr == EWbScreen::Menu) { Title(); }     // first-view: Ui/WbTitle.cpp
 		if (Scr == EWbScreen::Settings) { Settings(); }
+		FWbPanels(*this).SaveScreen();     // ui-age (2b): the screen of saves over the title or the game, and the quiet save mark (Ui/WbSaveUi.cpp)
 		if (!bHoverTip) { HoverId = NAME_None; }
 		Tooltip();
 	}

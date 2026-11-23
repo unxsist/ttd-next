@@ -167,7 +167,7 @@ void FWbPanels::Research()
 			const FWbNode& From = Nodes[Ai];
 			const FWbRect A = NodeRect(From);
 			// into a tile: spread over its left edge; into the gate: level with where each path comes from
-			const float InY = N.Index == Tree.Gate ? FMath::Clamp(A.Y + A.H * 0.5f, B.Y + 40.0f, B.B() - 40.0f) : B.Y + B.H * 0.5f + (Slot - (Na - 1) * 0.5f) * 14.0f;
+			const float InY = N.Index == Tree.Gate ? FMath::Clamp(A.Y + A.H * 0.5f, B.Y + GateW * 0.5f + 10.0f, B.B() - 40.0f) : B.Y + B.H * 0.5f + (Slot - (Na - 1) * 0.5f) * 14.0f;
 			const FVector2f P0(A.R(), A.Y + A.H * 0.5f), P3(B.X, InY);
 			const float Mx = B.X - ColGap * (0.3f + 0.4f * ((From.Cell.Y % 3) / 2.0f));
 			const bool bLit = From.State == EWbNodeState::Open;

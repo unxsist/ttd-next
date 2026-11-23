@@ -127,6 +127,27 @@ namespace WbAge
 		return Out;
 	}
 
+	bool NextStep(const FWbChain& Ch, int32 NodeIndex, TArray<FName>& OutPictures)
+	{
+		// the guide's step for the node being worked on (the core's next_step through FWbChain::Guide), as pictures:
+		// what to take in hand (the tray's tile, else the bar's button), then what it is about (a pit, a town, a good)
+		const FWbGuide& G = Ch.Guide();
+		if (G.Step.IsNone() || G.Node != NodeIndex) { return false; }
+		auto Add = [&](FName P) { if (!P.IsNone() && FWbUiPictures::Get().Has(P)) { OutPictures.AddUnique(P); } };
+		const FString U = (!G.Tile.IsNone() ? G.Tile : G.Button).ToString();
+		if (U.StartsWith(TEXT("buy_"))) { if (const FWbVehicleInfo* V = Ch.Vehicle(uint8(FCString::Atoi(*U.RightChop(4))))) { Add(V->Picture); } }
+		else if (U.StartsWith(TEXT("works_kind_"))) { const int32 K = FCString::Atoi(*U.RightChop(11)); if (Ch.WorksKinds().IsValidIndex(K)) { Add(Ch.WorksKinds()[K].Picture); } }
+		else if (U.StartsWith(TEXT("open_depot_")) || U == TEXT("trains")) { Add(TEXT("pic_trains")); }
+		else if (U.StartsWith(TEXT("tool_"))) { Add(FName(*U)); }
+		for (const FWbGuideRing& R : G.Rings) { Add(R.Picture); }
+		if (!G.Good.IsNone())
+		{
+			if (FWbUiPictures::Get().Has(G.Good)) { Add(G.Good); }
+			else if (const FWbGood* Gd = Ch.Good(Ch.GoodIndex(G.Good))) { Add(Gd->Picture); }
+		}
+		return OutPictures.Num() > 0;
+	}
+
 	TArray<FWbAgeSave> Saves(UWbGame* Game)
 	{
 		TArray<FWbAgeSave> Out;

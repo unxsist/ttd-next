@@ -35,7 +35,8 @@ namespace
 	bool Built(const wbg::Tile& T)
 	{
 		return T.pieces != 0 || T.foundation || T.bridge_head || T.tunnel_mouth || T.structure != 0 || T.station != 0 || T.depot != 0 || T.taken()   // taken: the world's roads, houses and rivers
-			|| T.field != 0;   // night-fields: farm fields (their hedges are WbWorld's)
+			|| T.field != 0   // night-fields: farm fields (their hedges are WbWorld's)
+			|| T.works != 0;  // game-age 2b: a camp, pit, mine or works: its yard is its own ground (art-age saw grass growing through the yards)
 	}
 	/** flora-2, the one place that says a tile is water: reeds along its banks, lilies and stones on it. The world's
 	 *  rivers join here (and their banks are then shore: the land tiles next to a Wet one). */

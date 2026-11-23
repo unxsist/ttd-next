@@ -52,6 +52,7 @@ struct FWbSaveState
 	FName PictureFor;               // a screenshot of the world is asked for this save's picture
 	double PictureAsked = 0.0;
 	double WarpDebt = 0.0;
+	bool bQuitting = false;         // the save at quit: no frame follows, so no picture is asked
 };
 
 class FWbSaveImpl
@@ -151,10 +152,10 @@ public:
 		for (const wbg::TrainInfo& I : C.train_infos()) { Trains += I.has_engine ? 1 : 0; }
 		J->SetNumberField(TEXT("trains"), Trains);
 		J->SetNumberField(TEXT("towns"), Ch.TownsV.Num());
-		int32 Open = 0;
-		for (const FWbNode& N : Ch.NodesV) { Open += N.State == EWbNodeState::Open ? 1 : 0; }
+		int32 Open = 0, Total = 0;
+		for (const FWbNode& N : Ch.NodesV) { Open += N.State == EWbNodeState::Open ? 1 : 0; Total += N.State != EWbNodeState::Later ? 1 : 0; }     // of this age (a later age's node is not counted)
 		J->SetNumberField(TEXT("nodes_open"), Open);
-		J->SetNumberField(TEXT("nodes_total"), Ch.NodesV.Num());
+		J->SetNumberField(TEXT("nodes_total"), Total);
 		J->SetNumberField(TEXT("timber"), double(Ch.StockOf(Ch.GoodIndex(TEXT("timber")))));
 		J->SetNumberField(TEXT("coal"), double(Ch.StockOf(Ch.GoodIndex(TEXT("coal")))));
 		J->SetNumberField(TEXT("iron"), double(Ch.StockOf(Ch.GoodIndex(TEXT("iron")))));
@@ -199,7 +200,7 @@ public:
 	static void AskPicture(FWbChain& Ch, FName Id)
 	{
 		FWbSaveState& St = State(Ch);
-		if (FWbTune::Get().F(TEXT("save.picture"), 1.0f) < 0.5f || FScreenshotRequest::IsScreenshotRequested()) { return; }
+		if (St.bQuitting || FWbTune::Get().F(TEXT("save.picture"), 1.0f) < 0.5f || FScreenshotRequest::IsScreenshotRequested()) { return; }
 		St.PictureFor = Id; St.PictureAsked = FPlatformTime::Seconds();
 		FScreenshotRequest::RequestScreenshot(false);
 	}
@@ -385,7 +386,9 @@ void FWbChain::SaveOnQuit()
 	const FString Before = FWbSaveImpl::Path(*this, TEXT("auto_0"), TEXT(".jpg"));
 	TArray<uint8> Old;
 	const bool bHad = FFileHelper::LoadFileToArray(Old, *Before, FILEREAD_Silent);
+	St.bQuitting = true;
 	if (SaveTo(TEXT("auto_0")) && bHad) { FFileHelper::SaveArrayToFile(Old, *Before); }
+	St.bQuitting = false;
 }
 
 void FWbChain::TickSaves(float Dt)

@@ -440,15 +440,20 @@ void FWbPanels::Train(const FWbRect& R, float& Y)
 	// until then, as the mock-up); the close button sits on its corner
 	const float TopY = Y;
 	{
-		static bool bLive = false;
+		static bool bLive = false, bWorks = false;     // bWorks: a train's window has been there in this session
 		static uint32 LiveFor = 0;
 		if (LiveFor != T.id) { LiveFor = T.id; bLive = false; }
-		const float Open = Ease(TEXT("train_live"), T.id, 0.0f, bLive ? 1.0f : 0.0f, 60.0f);
+		// once live windows are known to work, a card opens with the window's room already there (the film showed the
+		// card's content pushed down a third of a second after it arrived); before that it opens when the first is ready
+		const float Open = Ease(TEXT("train_live"), T.id, bWorks ? 1.0f : 0.0f, bLive || bWorks ? 1.0f : 0.0f, 60.0f);
 		const float Lh = 128.0f * Open;
 		// asked every frame while the card is open (it renders only while asked); drawn once it has height
 		const FWbRect Lr(X, Y + 12.0f, Wd, FMath::Max(1.0f, Lh));
 		D.PushClip(Lr);
-		bLive = LiveWindow(FWbRect(X, Y + 12.0f, Wd, 128.0f), 3, T.id) || (bLive && Open > 0.0f);
+		if (bWorks) { D.Fill(FWbRect(X, Y + 12.0f, Wd, 128.0f), D.L.Well, D.L.Radius - 2.0f); }
+		const bool bThere = LiveWindow(FWbRect(X, Y + 12.0f, Wd, 128.0f), 3, T.id);
+		bWorks |= bThere;
+		bLive = bThere || (bLive && Open > 0.0f);
 		D.PopClip();
 		if (Lh > 1.0f) { Y += 6.0f + Lh; }
 		Header(R, TopY + (Lh > 20.0f ? 17.0f : 8.0f));
@@ -517,6 +522,27 @@ void FWbPanels::Train(const FWbRect& R, float& Y)
 		Chip(Fr.X + 20.0f, Y, 26.0f, Fu.FuelPicture, Rate, Fu.bCrawl);
 		D.Icon(TEXT("time"), Fr.R() - 14.0f, Y + 6.0f, 13.0f, D.L.Ink3);
 		Hint(Fr, TEXT("train_fuel"), Fu.bCrawl ? TEXT("Out of coal: it crawls") : TEXT("Burns, a minute"));
+		// how long the stock's fuel lasts at what every train burns now: a small gauge under the chip (full at ten
+		// minutes and more, red when it runs low) and the minutes beside it
+		{
+			float Minutes = -1.0f;
+			bool bLow = false, bEmpty = Fu.bCrawl;
+			for (const FWbStockChip& Sc : Game->Chain().Stock()) { if (!Sc.bLocked && Sc.Good == Fu.Fuel) { Minutes = Sc.MinutesLeft; bLow = Sc.bLow; bEmpty |= Sc.bEmpty; } }
+			const FWbRect Gr(Fr.X, Y + 27.0f, Fr.W, 3.0f);
+			const float Full = bEmpty ? 0.0f : Minutes < 0.0f ? 1.0f : FMath::Clamp(Minutes / 10.0f, 0.05f, 1.0f);
+			D.Fill(Gr, D.L.Trough, 1.5f);
+			D.Fill(FWbRect(Gr.X, Gr.Y, Gr.W * Ease(TEXT("fuel_gauge"), T.id, Full, Full, 90.0f), Gr.H), bLow || bEmpty ? D.L.Neg : D.L.Accent, 1.5f);
+			if (Minutes >= 0.0f && !bEmpty && Cg.Totals.Num() <= 1)
+			{
+				const FString Mn = FString::FromInt(FMath::RoundToInt(Minutes));
+				const FWbFont Mf = D.L.Number(13.0f);
+				const float Mw = D.TextW(Mn, Mf);
+				const FWbRect Mr(Fr.X - Mw - 34.0f, Y, Mw + 26.0f, 26.0f);
+				BoldIcon(TEXT("waiting_hourglass"), Mr.X, Y + 5.0f, 16.0f, bLow ? D.L.Neg : D.L.Ink2);
+				D.TextBox(Mr.X + 20.0f, Y, 26.0f, Mn, Mf, bLow ? D.L.Neg : D.L.Ink);
+				Hint(Mr, TEXT("train_fuel_left"), TEXT("Minutes of coal left in the stock"));
+			}
+		}
 		if (Cg.Totals.Num() == 0) { Y += 26.0f + 8.0f; }
 	}
 	if (Cg.Totals.Num() > 0)

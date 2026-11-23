@@ -385,8 +385,10 @@ expect stock coal <= 0
 expect strip coal low
 expect news crawl
 expect world_event crawl
+speed 1
+waitsec 6
 chain cam train:5 -35 10
-wait 40
+wait 20
 jshot n3_game_crawl
 # ui-age: out of coal: the mark on the card, the tag, the list and over the map
 open train 5
@@ -526,7 +528,12 @@ waitsec 1
 jshot n3a_tree_mid
 action research_close
 
-# ---- the ironworks by the coal station (free), its ghost and reach; it lacks both inputs ----
+# ---- the ironworks by the coal station (paid in timber), its ghost and reach; it lacks both inputs ----
+speed 1
+warp 600
+until stock 1 400 600
+warp 1
+speed 0
 cam 122 96 -40 26
 wait 4
 action works_kind_1
@@ -534,7 +541,7 @@ expect tool works
 xmouse tile:123.5,95.5
 wait 8
 expect preview_ok
-expect cost free
+expect cost timber >= 1
 expect reach
 jshot n3_game_ironworks_ghost
 xclick
@@ -734,6 +741,8 @@ xclick
 expect exec_ok
 expect works 2
 mark hash before_refusal
+chain cam plan:4a0 -35 22
+wait 4
 xmouse plan:4a0
 wait 4
 xclick

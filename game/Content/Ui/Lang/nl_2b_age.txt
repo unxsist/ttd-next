@@ -62,3 +62,41 @@ nl: Door het spel opgeslagen
 
 en: Time played
 nl: Speeltijd
+
+en: Minutes of coal left in the stock
+nl: Minuten kolen over in de voorraad
+
+# names of the age's nodes, places and goods where no other table has them yet (they show in the tree and on the cards)
+
+en: Coal
+nl: Kolen
+
+en: Iron
+nl: IJzer
+
+en: Iron ore
+nl: IJzererts
+
+en: Passengers
+nl: Reizigers
+
+en: Iron bridges and big stations
+nl: IJzeren bruggen en grote stations
+
+en: A goods engine
+nl: Een goederenloc
+
+en: Passenger service
+nl: Reizigersdienst
+
+en: Town supplies
+nl: Bevoorrading van steden
+
+en: Coal pit
+nl: Kolenmijn
+
+en: Ore mine
+nl: Ertsmijn
+
+en: Ironworks
+nl: IJzerfabriek

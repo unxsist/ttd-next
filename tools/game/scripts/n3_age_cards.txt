@@ -92,11 +92,28 @@ close
 action go_town_1
 action open_town_1
 waitsec 2
+expect panel town
 jshot n3c_card_town
 close
 xmouse 4 720
 waitsec 1
 jshot n3c_map_chips
+# motion (stills cannot judge it): a card arrives, another takes its place, it leaves; the tree opens and closes.
+# Two short films on a fixed step; tools/ui/n3_age_film_sheet.sh lays their frames out as one sheet
+filmui dock 2.6 30
+open train 1
+wait 22
+open station 1
+wait 22
+close
+wait 26
+waitsec 1
+filmui tree 2.0 30
+action research_open
+wait 30
+action research_close
+wait 24
+waitsec 1
 # the tree
 action research_open
 waitsec 1

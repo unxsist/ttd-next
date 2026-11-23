@@ -202,8 +202,13 @@ void FWbPanels::WorldChips()
 			FVector2f P;
 			if (!Trains->EnginePos(Ti.id, Wp) || !Rig->Project(Wp + FVector(0, 0, 900.0), P)) { continue; }
 			P /= H.Scale;
-			const float Sz = 28.0f;
-			const FWbRect R(P.X - Sz * 0.5f, P.Y - Sz - 4.0f, Sz, Sz);
+			const float Sz = 32.0f;
+			FWbRect R(P.X - Sz * 0.5f, P.Y - Sz - 4.0f, Sz, Sz);
+			// standing at a station its mark would hide under the station's sign: it steps above the sign
+			for (const FWbHud::FSign& Sg : H.SignRects)
+			{
+				if (R.X < Sg.R.R() + 2.0f && R.R() > Sg.R.X - 2.0f && R.Y < Sg.R.B() + 2.0f && R.B() > Sg.R.Y - 2.0f) { R.Y = Sg.R.Y - R.H - 5.0f; }
+			}
 			if (R.R() < 0 || R.X > H.W || R.B() < H.BarBottom || R.Y > H.H || UnderPane(R)) { continue; }
 			D.PushXf(FVector2f(0, 0), 1.0f, FVector2f(0, 0), FMath::Max(Zoom, 0.6f) * (bDrag ? 0.3f : 1.0f));
 			FuelMark(Ti.id, R.X + Sz * 0.5f, R.Y + Sz * 0.5f, Sz, NAME_None);

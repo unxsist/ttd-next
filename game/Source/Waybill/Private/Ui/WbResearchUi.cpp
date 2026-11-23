@@ -373,7 +373,7 @@ void FWbPanels::Research()
 				const float Bx = R.X + In + Dh + 8.0f, Bw = R.W - 2 * In - Dh - 8.0f - Nw - 8.0f;
 				Bar(FWbRect(Bx, Y + (Dh - D.L.ProgressH) * 0.5f, Bw, D.L.ProgressH), bOpen ? 1.0f : Dd.Need > 0 ? float(Dd.Have) / float(Dd.Need) : 0.0f, TEXT("tree_deed"), N.Index, Di, bSel || bOpen || bDone ? 1.0f : 0.6f);
 				D.TextBox(R.R() - In - Nw, Y, Dh, Nums, Nf, bDone ? D.L.Accent : D.L.Ink);
-				if (bDone && GWbTicket) { D.Stamp(R.R() - In - 8.0f, Y + Dh * 0.5f, 18.0f); }     // ticket: a deed done, stamped
+				if (bDone && GWbTicket) { if (!bOpen) { D.Stamp(R.R() - In - 8.0f, Y + Dh * 0.5f, 18.0f); } }     // ticket: a deed done, stamped (an open node has its one stamp at the top: red stays sparing)
 				else if (bDone) { BoldIcon(TEXT("check"), R.R() - In - 16.0f, Y + (Dh - 16.0f) * 0.5f, 16.0f, D.L.Accent); }
 				Tip(FName(*FString::Printf(TEXT("deed_%d_%d"), N.Index, Di)), FWbRect(R.X + 8.0f, Y, R.W - 16.0f, Dh), Dd.Text, FString());
 				Y += Dh + (bTight ? 4.0f : 6.0f);

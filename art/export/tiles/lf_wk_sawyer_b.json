@@ -1,0 +1,24 @@
+{
+ "id": "lf_wk_sawyer_b",
+ "glb": "tiles/lf_wk_sawyer_b.glb",
+ "tris": 480,
+ "bounds_m": {
+  "min": [
+   -0.24,
+   -0.25,
+   0.0
+  ],
+  "max": [
+   0.34,
+   0.25,
+   1.775
+  ]
+ },
+ "slots": [
+  "lf_wk_saw"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "the ground under the feet; front to +X",
+ "rig": "lf_wk_saw",
+ "material": "lf_wk_saw: vertex colour; part in UV0.x (art/blender/tiles/life_works.py)"
+}

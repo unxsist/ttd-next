@@ -1,0 +1,22 @@
+{
+ "id": "wk_mine_shut",
+ "glb": "tiles/wk_mine_shut.glb",
+ "tris": 2718,
+ "bounds_m": {
+  "min": [
+   -4.17,
+   -15.455,
+   0.0
+  ],
+  "max": [
+   15.805,
+   15.455,
+   6.3916
+  ]
+ },
+ "slots": [
+  "tw_fence"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "as wk_mine (in place): draw it while the mine is dormant"
+}

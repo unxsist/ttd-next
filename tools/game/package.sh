@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The step 1a package: syncs the build PC's checkout, makes the demo railway's save (tools/game/make_demo.sh), imports the art (masters rebuilt), builds the editor and game targets, packages into a staging folder on the build PC, runs the steps' smokes (1a, 1b, world, adjust, 1c, the demo title, steps, the chain of 2a)
+# The step 1a package: syncs the build PC's checkout, makes the demo railway's save (tools/game/make_demo.sh), imports the art (masters rebuilt), builds the editor and game targets, packages into a staging folder on the build PC, runs the steps' smokes (1a, 1b, world, adjust, 1c, the demo title, steps, the chain of 2a, the first age of 2b)
 # on that package (3440 x 1440), and when the smoke passes and no Waybill.exe runs from the play folder, copies the
 # package into C:\Games\WaybillTest (the player's play folder). Results of the smoke: art/out/game/<label>/.
 #
@@ -45,7 +45,7 @@ fi
 # Which commit the package was made from: F8's debug.json reads it.
 "$repo/tools/buildpc/brun.sh" "Set-Content -Path '$stage\\Windows\\Waybill\\build-commit.txt' -Value '$commit' -Encoding ascii; 'build-commit: $commit'"
 # Every step's smoke runs on the package, each under its own label; one failure leaves the play folder as it is.
-for smoke in smoke_1a smoke_1b smoke_world smoke_adjust smoke_1c smoke_demo smoke_chain; do     # 2a: smoke_steps left with First steps (ui-shell)
+for smoke in smoke_1a smoke_1b smoke_world smoke_adjust smoke_1c smoke_demo smoke_chain smoke_age; do     # 2a: smoke_steps left with First steps (ui-shell); 2b: smoke_age (the first age); smoke_share (two trains on one line, signals-2) joins when it has passed on a package
   extra=(); [[ $smoke == smoke_demo ]] && extra=(-wbdemo)     # the game loads the demo at start, as without a script
   "$here/run.sh" "$label-$smoke" "$here/scripts/$smoke.txt" --res 3440x1440 --packaged "${extra[@]}"
   out="$repo/art/out/game/$label-$smoke"

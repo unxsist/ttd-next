@@ -431,3 +431,7 @@ core is step 2a's. The rules: `18-fuel.md`, `19-passengers-and-towns.md`, `20-th
   `AgeClosed`.
 - Saving: `Sim::save`, `Sim::load` (every older save loads), `save_info`, `kSaveFormat`.
 - No new commands: the ironworks is `BuildWorks`; everything else is a cost or a lock on the commands there were.
+- Round 2 (additions): `next_steps`, `next_step`, `StepKind`, `step_key` (what to do next for a node, with the tile
+  to point at); `FuelView::minutes_left` and `burn_per_minute`, `ChainEventKind::CoalLow`; `SiteKind::Rebuild` and
+  `ChainEventKind::HouseRebuilt` (a house rebuilt larger); `works_cost` (the ironworks costs timber);
+  `kCostTenderEngineAge`, `kCostIronworks`, `kDeedBridgesTimberAge`, `kRebuildShare`, `kCoalLowMinutes`.

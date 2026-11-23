@@ -1,0 +1,91 @@
+{
+ "id": "veh_goods_engine",
+ "glb": "tiles/veh_goods_engine.glb",
+ "tris": 5878,
+ "bounds_m": {
+  "min": [
+   -4.0,
+   -1.4,
+   0.33
+  ],
+  "max": [
+   4.0,
+   1.4,
+   3.98
+  ]
+ },
+ "slots": [
+  "vh_red",
+  "vh_black",
+  "eng_paint",
+  "vh_lining",
+  "vh_iron",
+  "vh_buffer",
+  "vh_lamp",
+  "vh_wood",
+  "vh_brass",
+  "vh_copper",
+  "vh_window",
+  "vh_coal"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "the middle of the vehicle on the rail top (0.535 m above the formation); +X front",
+ "length_over_buffers_m": 8.0,
+ "axles_x": [
+  2.66,
+  1.44,
+  0.22,
+  -1.0,
+  -2.3,
+  -3.3
+ ],
+ "wheelsets": [
+  {
+   "mesh": "veh_wheelset_goods",
+   "x": 2.66,
+   "radius": 0.56
+  },
+  {
+   "mesh": "veh_wheelset_goods",
+   "x": 1.44,
+   "radius": 0.56
+  },
+  {
+   "mesh": "veh_wheelset_goods",
+   "x": 0.22,
+   "radius": 0.56
+  },
+  {
+   "mesh": "veh_wheelset_goods",
+   "x": -1.0,
+   "radius": 0.56
+  },
+  {
+   "mesh": "veh_wheelset_small",
+   "x": -2.3,
+   "radius": 0.46
+  },
+  {
+   "mesh": "veh_wheelset_small",
+   "x": -3.3,
+   "radius": 0.46
+  }
+ ],
+ "rods": {
+  "mesh": "veh_goods_rod",
+  "middle_axle_x": 0.22,
+  "side_y": 1.0,
+  "crank_radius": 0.28,
+  "crank_at_rest_deg": {
+   "+Y": 90,
+   "-Y": 0
+  },
+  "place": "as the tank engine's rod: (middle_axle_x + R sin(a0 + t), +-1.0, radius + R cos(a0 + t)) for wheel turn t; the -Y rod is the same mesh turned 180 degrees about Z; inside cylinders, so no connecting rod or crosshead"
+ },
+ "chimney": [
+  3.05,
+  0.0,
+  3.98
+ ],
+ "liveries": "eng_paint (MI_eng_paint, __black, __maroon, __blue), as the other engines"
+}

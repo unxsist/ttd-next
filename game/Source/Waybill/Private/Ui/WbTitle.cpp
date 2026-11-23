@@ -3,6 +3,7 @@
 // (WbWarmup.cpp); the loading screen covers the warm-up.
 #include "Ui/WbHud.h"
 #include "WbGame.h"
+#include "WbChain.h"
 #include "WbWarmup.h"
 #include "WbCommon.h"
 #include "Engine/Texture2D.h"
@@ -10,7 +11,7 @@
 
 namespace
 {
-	const TCHAR* StepLine = TEXT("Working title · step 2a: the first chain");
+	const TCHAR* StepLine = TEXT("Working title · step 2b: the first age");
 }
 
 void FWbHud::Title()
@@ -30,10 +31,32 @@ void FWbHud::Title()
 	// title-demo: over the demo railway, a new map stays the first choice; the railway behind can be explored
 	const FB Bd[] = { { TEXT("menu_newmap"), TEXT("New map"), TEXT("Enter"), TEXT("new_map") }, { TEXT("menu_explore"), TEXT("Explore this railway"), TEXT("E"), TEXT("eye") },
 		{ TEXT("menu_settings"), TEXT("Settings"), TEXT("F10"), TEXT("settings") }, { TEXT("menu_quit"), TEXT("Quit"), TEXT(""), TEXT("power") } };
-	const int32 Nb = UE_ARRAY_COUNT(Bs);
+	// 2b: with a saved game the title's first choice is Continue (game-age's save_continue: the newest save) and the
+	// saves can be opened (ui-age's menu_load); in play (Esc) the menu also saves into a chosen slot (ui-age's
+	// saves_save). Without a save the title is as it was.
+	const bool bPlay = Game->InGame();
+	const bool bSaves = !bPlay && Game->Chain().CanContinue();
+	TArray<FB> Rows;
+	if (bSaves) { Rows.Add({ TEXT("save_continue"), TEXT("Continue"), TEXT(""), TEXT("play") }); }     // Enter (no key chip: the save's picture stands there)
+	for (int32 i = 0; i < int32(UE_ARRAY_COUNT(Bs)); ++i)
+	{
+		FB B = bDemo ? Bd[i] : Bs[i];
+		if (bSaves && i == 0) { B.Key = TEXT(""); }     // Enter is Continue's
+		Rows.Add(B);
+		if (bPlay && i == 0)
+		{
+			Rows.Add({ TEXT("saves_save"), TEXT("Save"), TEXT("Ctrl+Shift+S"), TEXT("save") });
+			Rows.Add({ TEXT("menu_load"), TEXT("Load"), TEXT(""), TEXT("layers") });
+		}
+		if (bSaves && i == 1) { Rows.Add({ TEXT("menu_load"), TEXT("Load"), TEXT(""), TEXT("layers") }); }
+	}
+	const int32 Nb = Rows.Num();
+	const int32 Rule = Nb - 1;     // the thin rule stands before Quit
 	const float Cw = 360.0f, Rh = 40.0f;
 	const float Ch = 34.0f + 48.0f + 20.0f + 18.0f + 26.0f + Nb * (Rh + 4.0f) + 12.0f + 24.0f;
 	const FWbRect C(56.0f, FMath::RoundToFloat(FMath::Max(60.0f, H * 0.42f - Ch * 0.5f)), Cw, Ch);
+	// ui-alive: the card arrives from the left; its rows lift under the pointer
+	D.BeginArrive(WbKey(TEXT("title")), C, EWbArrive::FromLeft);
 	D.Card(C, -1.0f, true);
 	const float X = C.X + 28.0f, Iw = Cw - 56.0f;
 	float Y = C.Y + 30.0f;
@@ -45,12 +68,14 @@ void FWbHud::Title()
 	Y += 34.0f;
 	for (int32 i = 0; i < Nb; ++i)
 	{
-		const FB& B = bDemo ? Bd[i] : Bs[i];
-		if (i == 3) { Y += 8.0f; D.Fill(FWbRect(X, Y - 6.0f, Iw, 1.0f / FMath::Max(Scale, 0.01f)), L.Divider); }
+		const FB& B = Rows[i];
+		if (i == Rule) { Y += 8.0f; D.Fill(FWbRect(X, Y - 6.0f, Iw, 1.0f / FMath::Max(Scale, 0.01f)), L.Divider); }
 		const FWbRect Br(X - 10.0f, Y, Iw + 20.0f, Rh);
 		const bool bFirst = i == 0;
 		const EWbLook St = Hit(FName(B.Id), Br);
-		if (St == EWbLook::Hover || St == EWbLook::Pressed) { D.Well(Br, St); }
+		D.BeginControl(Br);
+		const float Hv = D.M.To(WbKey(TEXT("title_row"), i), St == EWbLook::Hover || St == EWbLook::Pressed ? 1.0f : 0.0f, 30.0f);
+		if (Hv > 0.0f) { D.PushXf(FVector2f(0.0f, 0.0f), 1.0f, FVector2f(0.0f, 0.0f), Hv); D.Well(Br, St); D.PopXf(); }
 		const FWbCol Ink = bFirst ? L.Accent : L.Ink;
 		D.Icon(FName(B.Icon), Br.X + 10.0f, Br.Y + (Rh - 18.0f) * 0.5f, 18.0f, bFirst ? L.Accent : L.Ink2);
 		D.TextBox(Br.X + 40.0f, Br.Y, Rh, B.Label, FWbFont::W(bFirst ? 600 : 500, 15.0f), Ink);
@@ -61,8 +86,32 @@ void FWbHud::Title()
 			D.Fill(K, L.Trough, 3.0f);
 			D.TextBox(K.X, K.Y, K.H, B.Key, L.Key(), L.Ink2, K.W, 0.5f);
 		}
+		else if (bSaves && i == 0)
+		{
+			// Continue shows what it continues, without a word: the save's picture of the map, small, and the hours played
+			if (const FWbSaveSlot* Sv = Game->Chain().LatestSave())
+			{
+				float Rx = Br.R() - 10.0f;
+				if (Sv->Hours >= 0.05)
+				{
+					const FString Hrs = FString::Printf(TEXT("%.1f h"), Sv->Hours);
+					Rx -= D.TextW(Hrs, L.Number(11.5f));
+					D.TextBox(Rx, Br.Y, Rh, Hrs, L.Number(11.5f), L.Ink2);
+					Rx -= 8.0f;
+				}
+				if (UTexture2D* Pic = Game->Chain().SavePicture(Sv->Id))
+				{
+					const float Ph = Rh - 10.0f, Pw = Ph * 1.6f;
+					const FWbRect Pr(Rx - Pw, Br.Y + 5.0f, Pw, Ph);
+					D.Image(Pic, Pr, FWbCol(1, 1, 1, 1), FBox2f(FVector2f(0, 0), FVector2f(1, 1)), FVector4f(3, 3, 3, 3), true);
+					D.Stroke(Pr, L.Edge, 3.0f, 1.0f);
+				}
+			}
+		}
+		D.EndControl();
 		Y += Rh + 4.0f;
 	}
+	D.EndArrive();
 	// title-demo: what is behind, in one quiet line under the card
 	if (bDemo && Wu)
 	{
@@ -73,9 +122,11 @@ void FWbHud::Title()
 			const FWbFont Ft = L.Name(12.5f);
 			const float Tw = D.TextW(Line, Ft) + 44.0f;
 			const FWbRect R(C.X, H - 56.0f - 34.0f, Tw, 34.0f);
+			D.BeginArrive(WbKey(TEXT("title_cap"), int64(GetTypeHash(Cap))), R, EWbArrive::Rise);     // ui-alive: each place's line arrives
 			D.Card(R);
 			D.Icon(FName(TEXT("eye")), R.X + 12.0f, R.Y + 9.0f, 16.0f, L.Ink2);
 			D.TextBox(R.X + 34.0f, R.Y, R.H, Line, Ft, L.Ink2);
+			D.EndArrive();
 		}
 	}
 }

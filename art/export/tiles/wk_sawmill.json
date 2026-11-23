@@ -1,7 +1,7 @@
 {
  "id": "wk_sawmill",
  "glb": "tiles/wk_sawmill.glb",
- "tris": 11506,
+ "tris": 11112,
  "bounds_m": {
   "min": [
    -23.5353,
@@ -30,10 +30,10 @@
   "tw_iron",
   "tw_ridge_slate",
   "wk_engine",
-  "wk_steel",
   "wk_sticker",
   "wk_plank",
   "tw_wood",
+  "wk_steel",
   "wk_belt",
   "tw_brick",
   "tw_door",
@@ -58,5 +58,49 @@
    17.0
   ]
  ],
- "smoke_name": "wk_sawmill.smoke"
+ "smoke_name": "wk_sawmill.smoke",
+ "points": {
+  "crane": [
+   14.0,
+   -13.9,
+   1.1
+  ],
+  "wheel": [
+   -0.1,
+   -4.75,
+   1.9
+  ],
+  "saw": [
+   -1.0,
+   1.0,
+   2.575
+  ]
+ },
+ "parts": {
+  "crane": {
+   "at": [
+    14.0,
+    -13.9,
+    1.1
+   ],
+   "out_deg": -90,
+   "rest_deg": 60
+  },
+  "wk_sawmill_wheel": {
+   "turns": "about Y",
+   "at": [
+    -0.1,
+    -4.75,
+    1.9
+   ]
+  },
+  "wk_sawmill_saw": {
+   "slides": [
+    0,
+    0,
+    0.3
+   ],
+   "note": "in place; up and down by +-0.3"
+  }
+ }
 }

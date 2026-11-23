@@ -360,6 +360,7 @@ struct State {
   std::vector<Recent> town_got[2];                     // per town: timber, coal
   Recent coal_burnt_recent, coal_loaded_recent;
   uint8_t coal_out = 0;              // the CoalOut event was sent and CoalBack not yet
+  uint8_t coal_low = 0;              // the warning is on (the CoalLow event was sent)
   mutable uint64_t people_rev = ~0ull;                 // State::revision the cache below was built for
   mutable std::map<uint32_t, std::pair<uint32_t, int32_t>> people;  // station -> (its town, houses in reach)
 

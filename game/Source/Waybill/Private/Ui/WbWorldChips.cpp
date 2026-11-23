@@ -3,12 +3,20 @@
 // Stations carry theirs beside their name sign (Ui/WbDock.cpp, Signs). The chips fade with the zoom, are not drawn
 // under a pane, and step out of the way of building: faint near the pointer while a tool is in hand, faint everywhere
 // while a drag is going.
+// Step 2b (ui-age): the chips carry the age's goods as they come (coal, ore, iron: whatever waits at a place); a pit or
+// mine whose node has not opened shows pale with a padlock (the node's picture on hover, a click shows it in the
+// tree); a works short of one input carries that input's ghost as its mark; a train out of coal carries the fuel mark
+// over the map; a town has a small chip under its name (houses, its growth, what it asks for and nobody brings).
 #include "Ui/WbPanels.h"
 #include "WbCamera.h"
 #include "WbChain.h"
 #include "WbGame.h"
 #include "WbTools.h"
+#include "WbTrains.h"
 #include "WbTune.h"
+
+extern FName GWbResearchFocus;     // Ui/WbResearchUi.cpp
+extern double GWbResearchFocusAt;
 
 float FWbPanels::ZoomFade(const AWbCameraRig* Rig)
 {
@@ -118,10 +126,25 @@ void FWbPanels::WorldChips()
 		P /= H.Scale;
 		// the chip: the place's picture small, then a chip per good waiting (a works with nothing yet shows its
 		// picture alone, so it is still found)
+		const FWbAgeSite Ag = WbAge::Site(Game->Chain(), S);
+		// what the chip counts: a works' inputs in its yard (2b: the ironworks has two; the one it lacks reads in red),
+		// a source's own pile; before the age's views: what waits
+		const TArray<FWbGoodCount>& Shown = S.Kind == EWbSiteKind::Works ? (S.Inputs.Num() > 0 ? S.Inputs : S.Waiting) : (S.Outputs.Num() > 0 ? S.Outputs : S.Waiting);
 		float Wd = 4.0f + PicW(S.Picture, Ht - 2.0f) + 4.0f;
-		for (const FWbGoodCount& G : S.Waiting) { Wd += ChipW(G.Picture, FString::FromInt(G.Count), Ht - 4.0f) + 3.0f; }
+		if (Ag.bDormant) { Wd += 18.0f; }
+		else { for (const FWbGoodCount& G : Shown) { Wd += ChipW(G.Picture, FString::FromInt(G.Count), Ht - 4.0f) + 3.0f; } }
 		const uint64 Key = (uint64(S.Kind) << 40) | (uint64(S.Id) << 8) | S.Stall;
-		const FMark Mk = MarkFor(S.Stall);
+		FMark Mk = Ag.bDormant ? FMark() : MarkFor(S.Stall);
+		// a works standing for want of one input: that input's own picture, hollow, with the arrow
+		if (!Ag.bDormant && Ag.MissingGood >= 0)
+		{
+			if (const FWbGood* Gd = Game->Chain().Good(Ag.MissingGood))
+			{
+				Mk = MarkFor(3);
+				Mk.Pic = Gd->Picture;
+				Mk.Line = NoInputLine(Gd->Id);
+			}
+		}
 		if (!Mk.Line.IsEmpty()) { Wd += Ht + 2.0f; }
 		FWbRect R(P.X - Wd * 0.5f, P.Y - Ht - 6.0f, Wd, Ht + 4.0f);
 		// a station's sign beside it (a works by its station): the chip steps up above the sign
@@ -146,8 +169,9 @@ void FWbPanels::WorldChips()
 		// a station being placed would reach it: the chip lights up in teal (playtest 2a, finding 3)
 		if (S.bLit) { D.Fill(R, D.L.AccentWash, 4.0f); D.Stroke(R, D.L.Accent, 4.0f, 2.0f, false); }
 		float X = R.X + 4.0f;
-		X += Pic(S.Picture, FWbRect(X, R.Y + 3.0f, PicW(S.Picture, Ht - 2.0f), Ht - 2.0f), S.bServed || S.Kind == EWbSiteKind::Works ? 1.0f : 0.85f, true).W + 4.0f;
-		for (const FWbGoodCount& G : S.Waiting) { X += Chip(X, R.Y + 4.0f, Ht - 4.0f, G.Picture, FString::FromInt(G.Count)) + 3.0f; }
+		X += Pic(S.Picture, FWbRect(X, R.Y + 3.0f, PicW(S.Picture, Ht - 2.0f), Ht - 2.0f), Ag.bDormant ? 0.7f : S.bServed || S.Kind == EWbSiteKind::Works ? 1.0f : 0.85f, true, Ag.bDormant).W + 4.0f;
+		if (Ag.bDormant) { D.Padlock(X + 7.0f, R.Y + R.H * 0.5f, 15.0f); }
+		else { for (const FWbGoodCount& G : Shown) { X += Chip(X, R.Y + 4.0f, Ht - 4.0f, G.Picture, FString::FromInt(G.Count), S.Kind == EWbSiteKind::Works && S.Lacks.Contains(G.Good)) + 3.0f; } }
 		// why it is idle, as a mark on the chip's end
 		if (!Mk.Line.IsEmpty()) { Mark(Mk, X + Ht * 0.5f, R.Y + R.H * 0.5f, Ht, Key, FName(*FString::Printf(TEXT("mark_%d_%u"), int32(S.Kind), S.Id))); }
 		// a little stalk down to the place
@@ -161,7 +185,103 @@ void FWbPanels::WorldChips()
 			H.Panes.Add(R);
 			GChipPanesNow.Add(R);
 			if (Ls == EWbLook::Hover || Ls == EWbLook::Active) { D.Stroke(R, D.L.Accent.MulA(Ls == EWbLook::Active ? 0.9f : 0.5f), 4.0f, 1.5f, false); }
+			// a dormant source: the hover names its node (WbDock's locked things do the same), so the tree opens on it
+			if (Ag.bDormant && R.Contains(H.MouseRef)) { GWbResearchFocus = Ag.LockNode; }
 		}
-		if (Mk.Line.IsEmpty() || !FWbRect(X, R.Y, Ht, R.H).Contains(H.MouseRef)) { Hint(R, FName(*FString::Printf(TEXT("chip_%d_%u"), int32(S.Kind), S.Id)), S.Name); }
+		if (Ag.bDormant) { H.Tip(FName(*FString::Printf(TEXT("chip_%d_%u"), int32(S.Kind), S.Id)), R, S.Name, FString(), Ag.LockPicture); }
+		else if (Mk.Line.IsEmpty() || !FWbRect(X, R.Y, Ht, R.H).Contains(H.MouseRef)) { Hint(R, FName(*FString::Printf(TEXT("chip_%d_%u"), int32(S.Kind), S.Id)), S.Name); }
+	}
+	// ---- step 2b: a train out of coal carries the fuel mark over the map (the selected train has it on its tag) ----
+	if (AWbTrains* Trains = Game->GetTrains())
+	{
+		for (const wbg::TrainInfo& Ti : Game->Core().train_infos())
+		{
+			if (!Ti.has_engine || Ti.depot || (Game->Panel == EWbPanel::Train && Game->PanelId == Ti.id)) { continue; }
+			if (!WbAge::Crawls(Game, Ti.id)) { continue; }
+			FVector Wp;
+			FVector2f P;
+			if (!Trains->EnginePos(Ti.id, Wp) || !Rig->Project(Wp + FVector(0, 0, 900.0), P)) { continue; }
+			P /= H.Scale;
+			const float Sz = 28.0f;
+			const FWbRect R(P.X - Sz * 0.5f, P.Y - Sz - 4.0f, Sz, Sz);
+			if (R.R() < 0 || R.X > H.W || R.B() < H.BarBottom || R.Y > H.H || UnderPane(R)) { continue; }
+			D.PushXf(FVector2f(0, 0), 1.0f, FVector2f(0, 0), FMath::Max(Zoom, 0.6f) * (bDrag ? 0.3f : 1.0f));
+			FuelMark(Ti.id, R.X + Sz * 0.5f, R.Y + Sz * 0.5f, Sz, NAME_None);
+			D.Lines({ FVector2f(P.X, R.B()), FVector2f(P.X, P.Y) }, D.L.Neg.WithA(0.5f), 1.0f);
+			D.PopXf();
+			if (!bTool && !bAiming)
+			{
+				const FName Id(*FString::Printf(TEXT("open_train_%u"), Ti.id));
+				H.Hit(Id, R, false, false);
+				H.Panes.Add(R);
+				GChipPanesNow.Add(R);
+				Tip(Id, R, TEXT("Out of coal: it crawls"), FString());
+			}
+		}
+	}
+	// ---- step 2b: a town's chip under its name: houses, its growth as a small bar (it moves while the town is
+	// served), and what it asks for that nobody brings as a ghost with a plus. A click opens the town's card. ----
+	const float TownLift = FWbTune::Get().F(TEXT("town.label_lift_m"), 26.0f) * 100.0f;
+	for (const FWbAgeTown& Tn : WbAge::Towns(Game))
+	{
+		FVector2f P;
+		if (!Rig->Project(Tn.Anchor + FVector(0, 0, TownLift), P)) { continue; }
+		P /= H.Scale;
+		TArray<const FWbAgeWant*> Unmet;
+		for (const FWbAgeWant& Wn : Tn.Wants) { if (!Wn.bLocked && !Wn.bServed) { Unmet.Add(&Wn); } }
+		const FString Houses = FWbDraw::Num(Tn.Houses);
+		const FWbFont Nf = D.L.Number(12.5f);
+		const float Th = 24.0f, Bw = 44.0f;
+		const float Wd = 8.0f + 15.0f + 4.0f + D.TextW(Houses, Nf) + 8.0f + Bw + 8.0f + Unmet.Num() * (Th + 2.0f);
+		// under the name (the label is about 30 px tall at this lift)
+		const FWbRect R(P.X - Wd * 0.5f, P.Y + 20.0f, Wd, Th);
+		if (R.R() < 0 || R.X > H.W || R.B() < H.BarBottom || R.Y > H.H || UnderPane(R)) { continue; }
+		float A = Zoom;
+		if (bDrag) { A *= 0.2f; }
+		else if ((bTool || bAiming) && R.Inset(-70.0f).Contains(H.MouseRef)) { A *= 0.25f; }
+		if (A <= 0.02f) { continue; }
+		const bool bOpen = Game->Panel == EWbPanel::Town && Game->PanelId == Tn.Id;
+		D.PushXf(FVector2f(0, 0), 1.0f, FVector2f(0, 0), A);
+		D.Shadow(R, FWbShadowLayer{ 0.0f, 1.0f, 4.0f, FWbCol(0.16f, 0.11f, 0.05f, 0.26f) }, Th * 0.5f);
+		D.Fill(R, D.L.Card.WithA(0.93f), Th * 0.5f);
+		D.Stroke(R, bOpen ? D.L.Accent : D.L.Edge, Th * 0.5f, bOpen ? 1.5f : 1.0f, !bOpen);
+		float X = R.X + 8.0f;
+		BoldIcon(TEXT("home"), X, R.Y + 4.5f, 15.0f, D.L.Ink2);
+		X += 19.0f;
+		X += D.TextBox(X, R.Y, Th, Houses, Nf, D.L.Ink) + 8.0f;
+		// growth toward the next size; the light runs while it is served
+		{
+			const float Fr = Tn.NextAt <= 0 && Tn.Size >= 3 ? 1.0f : FMath::Clamp(Tn.TierProgress, 0.0f, 1.0f);
+			const FWbRect Br(X, R.Y + (Th - 6.0f) * 0.5f, Bw, 6.0f);
+			D.Fill(Br, D.L.Trough, 3.0f);
+			const float Fw = FMath::Max(6.0f, Br.W * Fr);
+			D.Fill(FWbRect(Br.X, Br.Y, Fw, 6.0f), Tn.bGrowing ? D.L.Accent : D.L.Accent.MulA(0.55f), 3.0f);
+			if (Tn.bGrowing)
+			{
+				const float Ph = FMath::Fmod(float(H.Now) * (0.35f + 0.25f * Tn.Pace), 1.0f);
+				D.PushClip(FWbRect(Br.X, Br.Y, Fw, 6.0f));
+				D.Fill(FWbRect(Br.X + (Fw + 16.0f) * Ph - 16.0f, Br.Y, 16.0f, 6.0f), FWbCol(1, 1, 1, 0.45f), 3.0f);
+				D.PopClip();
+			}
+			X += Bw + 8.0f;
+		}
+		for (int32 i = 0; i < Unmet.Num(); ++i)
+		{
+			FMark Mk;
+			Mk.Pic = Unmet[i]->Picture; Mk.Sym = TEXT("plus"); Mk.bHollow = true; Mk.WarmAfter = 90.0f;
+			Mk.Line = TEXT("Nobody brings it");
+			Mark(Mk, X + Th * 0.5f - 2.0f, R.Y + Th * 0.5f, Th, (uint64(9) << 40) | (uint64(Tn.Id) << 8) | uint64(i), FName(*FString::Printf(TEXT("town_mark_%u_%d"), Tn.Id, i)));
+			X += Th + 2.0f;
+		}
+		D.PopXf();
+		if (!bTool && !bAiming && A > 0.5f)
+		{
+			const FName Id(*FString::Printf(TEXT("open_town_%u"), Tn.Id));
+			const EWbLook Ls = H.Hit(Id, R, bOpen, false);
+			H.Panes.Add(R);
+			GChipPanesNow.Add(R);
+			if (Ls == EWbLook::Hover) { D.Stroke(R, D.L.Accent.MulA(0.5f), Th * 0.5f, 1.5f, false); }
+			if (Unmet.Num() == 0 || !FWbRect(X - Unmet.Num() * (Th + 2.0f), R.Y, Unmet.Num() * (Th + 2.0f), Th).Contains(H.MouseRef)) { Tip(Id, R, Tn.Name, FString()); }
+		}
 	}
 }

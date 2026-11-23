@@ -1,0 +1,84 @@
+# life-works: the pit, the mine and the ironworks close up with everything set to work (sandbox, life.works_force 1: the
+# picture, not the truth; the truth is filmed by n3_life_age.txt). Seed 1 with camps and mines; the ironworks placed
+# where the first chain's sawmill would stand. Rows of frames half a second apart.
+#   UE_SLOT_SHARE=1 tools/game/run.sh life-works-parts tools/game/scripts/n3_life_parts.txt --res 3440x1440
+world camps 1
+world mines 1
+seed 1
+play
+speed 0
+preset 3
+sandbox on
+chain plan
+expect plan
+action tool_works
+action works_kind_1
+chain cam plan:works -40 30
+wait 6
+xmouse plan:works+1,1
+wait 6
+xclick
+expect works 1
+tool none
+hud off
+console wb.Set life.works_force 1
+speed 1
+chain cam works:0 -40 22
+waitsec 6
+jshot n3q_iron_a
+waitsec 0.5
+jshot n3q_iron_b
+waitsec 0.5
+jshot n3q_iron_c
+waitsec 0.5
+jshot n3q_iron_d
+waitsec 3
+jshot n3q_iron_e
+waitsec 3
+jshot n3q_iron_f
+waitsec 3
+jshot n3q_iron_g
+chain cam works:0 140 22
+wait 40
+jshot n3q_iron_back_a
+waitsec 2
+jshot n3q_iron_back_b
+chain cam pit:0 -40 12
+waitsec 4
+jshot n3q_pit_a
+waitsec 0.5
+jshot n3q_pit_b
+waitsec 0.5
+jshot n3q_pit_c
+waitsec 0.5
+jshot n3q_pit_d
+waitsec 2
+jshot n3q_pit_e
+waitsec 2
+jshot n3q_pit_f
+waitsec 2
+jshot n3q_pit_g
+chain cam pit:0 140 14
+wait 40
+jshot n3q_pit_back
+chain cam mine:0 -40 12
+waitsec 4
+jshot n3q_mine_a
+waitsec 0.5
+jshot n3q_mine_b
+waitsec 0.5
+jshot n3q_mine_c
+waitsec 2
+jshot n3q_mine_d
+waitsec 2
+jshot n3q_mine_e
+waitsec 2
+jshot n3q_mine_f
+chain cam mine:0 140 14
+wait 40
+jshot n3q_mine_back
+chain cam pit:0 -40 40
+wait 40
+jshot n3q_pit40
+expect default_materials_max 0
+quit

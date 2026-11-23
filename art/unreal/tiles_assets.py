@@ -58,7 +58,7 @@ LIVERIES.update({"van_paint": {"grey": (0.50, 0.50, 0.48), "brown": (0.33, 0.25,
 # Step 1c (art-rail, the notes of step 1c-assets): the signals under /Game/Tiles/Signals; their lamp glasses (slots
 # sg_lamp_red, sg_lamp_green) take M_TileGlow, an emissive master (Glow scales the light). Kept in this one block.
 GROUPS[:0] = [("sg_", "Signals")]
-GLOW_SLOTS = {"sg_lamp_red": 14.0, "sg_lamp_green": 14.0, "vh_lamp": 3.0}     # vh_lamp: the engines' lamps, a soft glow
+GLOW_SLOTS = {"sg_lamp_red": 14.0, "sg_lamp_green": 14.0, "vh_lamp": 3.0, "wk_glow": 9.0}     # vh_lamp: the engines' lamps, a soft glow
 # art-rail: slots whose look is set here whatever glb they come from first (older exports carry older factors)
 SLOT_FACTORS = {"tk_railhead": {"tint": [0.62, 0.61, 0.58, 1], "rough": 0.17, "metal": 0.55},   # a light polished line; all-metal read dark; hero-3: smoother (0.3 before), so the sun ahead draws a glint along it
                 "eng_paint": {"tint": [0.020, 0.078, 0.030, 1], "rough": 0.38, "metal": 0.0},
@@ -194,6 +194,8 @@ def livery_tex(slot, st):
 TEXTURED.update({"dc_rock": ("tex_stone", 1.6, True, 0.8)})
 # step 2a (art-works): the works' trodden yards (world projected, so neighbouring parts meet) and the huts' boarded roofs
 TEXTURED.update({"wk_ground": ("tex_road_gravel", 3.0, True, 0.6), "wk_felt": ("tex_weatherboard", 1.5, False, 0.8)})
+# step 2b (art-age): the pit's and the ironworks' ash yard, the mine's crag; the ironworks' casting floor glows
+TEXTURED.update({"wk_cinder": ("tex_road_gravel", 3.0, True, 0.6), "wk_rock": ("tex_stone", 3.0, True, 0.6)})
 MP = unreal.MaterialProperty
 SS = unreal.MaterialSamplerType
 

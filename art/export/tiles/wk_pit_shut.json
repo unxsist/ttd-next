@@ -1,0 +1,22 @@
+{
+ "id": "wk_pit_shut",
+ "glb": "tiles/wk_pit_shut.glb",
+ "tris": 2732,
+ "bounds_m": {
+  "min": [
+   -12.9225,
+   -15.455,
+   0.0
+  ],
+  "max": [
+   15.805,
+   15.455,
+   6.5888
+  ]
+ },
+ "slots": [
+  "tw_fence"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "as wk_pit (in place): draw it while the pit is dormant"
+}

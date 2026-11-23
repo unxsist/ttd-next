@@ -1,0 +1,23 @@
+{
+ "id": "wk_sawmill_saw",
+ "glb": "tiles/wk_sawmill_saw.glb",
+ "tris": 104,
+ "bounds_m": {
+  "min": [
+   -1.1,
+   0.1,
+   1.65
+  ],
+  "max": [
+   -0.9,
+   1.9,
+   3.5
+  ]
+ },
+ "slots": [
+  "wk_iron",
+  "wk_steel"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "as wk_sawmill (in place): slides up and down by +-0.3 m"
+}

@@ -1,0 +1,145 @@
+# ui-alive: what the interface's motion and the live window cost, the Top preset at 3440 x 1440.
+#   A: twenty-one trains running and about two hundred signals in view (step 1c's scene: perf_1c.txt), 40 tiles across
+#   B: the demo railway's busy junction (ten trains), 30 tiles across
+# Packaged and alone on the GPU:
+#   UE_SLOT_EXCLUSIVE=1 tools/game/run.sh alive-perf tools/game/scripts/n3_alive_perf.txt --res 3440x1440 --packaged
+# Each state twice (A B A B), so a drift of the machine shows. uibusy: the pointer sweeps the bar (every button lifts
+# and wakes in turn), goods fly every third of a second, a flourish every two seconds.
+world towns 0
+world rivers 0
+seed 1
+play
+speed 0
+preset 3
+cmd track 36 28 0 63 28
+cmd track 36 29 0 63 29
+cmd track 36 30 0 63 30
+cmd track 36 31 0 63 31
+cmd track 36 32 0 63 32
+cmd track 36 33 0 63 33
+cmd track 36 34 0 63 34
+cmd signals 36 28 63 28 0 3 0 1
+cmd signals 36 29 63 29 0 3 0 1
+cmd signals 36 30 63 30 0 3 0 1
+cmd signals 36 31 63 31 0 3 0 1
+cmd signals 36 32 63 32 0 3 0 1
+cmd signals 36 33 63 33 0 3 0 1
+cmd signals 36 34 63 34 0 3 0 1
+expect signals_min 180
+cmd train 40 28 0
+cmd train 50 28 0 rev
+cmd train 60 28 0
+cmd train 40 29 0 rev
+cmd train 50 29 0
+cmd train 60 29 0 rev
+cmd train 40 30 0
+cmd train 50 30 0 rev
+cmd train 60 30 0
+cmd train 40 31 0 rev
+cmd train 50 31 0
+cmd train 60 31 0 rev
+cmd train 40 32 0
+cmd train 50 32 0 rev
+cmd train 60 32 0
+cmd train 40 33 0 rev
+cmd train 50 33 0
+cmd train 60 33 0 rev
+cmd train 40 34 0
+cmd train 50 34 0 rev
+cmd train 60 34 0
+expect trains 21
+speed 1
+cam 50 31 -30 40
+waitsec 6
+motion off
+waitsec 1
+perf a_motion_off_1 10
+waitsec 1
+motion on
+waitsec 1
+perf a_motion_idle_1 10
+waitsec 1
+uibusy 12
+waitsec 1
+perf a_motion_busy_1 10
+waitsec 2
+motion off
+waitsec 1
+perf a_motion_off_2 10
+waitsec 1
+motion on
+uibusy 12
+waitsec 1
+perf a_motion_busy_2 10
+waitsec 2
+# the live window: a train's card open (its picture is the live window, ui-age's card); the window off (ui.live 0:
+# the card draws its still) and on (a picture every 2nd frame; then every frame; every 3rd; without bounce light; smaller)
+console wb.Set ui.live 0
+open train 1
+waitsec 2
+perf a_live_off_1 10
+waitsec 1
+console wb.Set ui.live 1
+waitsec 2
+perf a_live_on2_1 10
+waitsec 1
+console wb.Set ui.live 0
+waitsec 3
+perf a_live_off_2 10
+waitsec 1
+console wb.Set ui.live 1
+waitsec 2
+perf a_live_on2_2 10
+waitsec 1
+console wb.Set ui.live_every 1
+waitsec 1
+perf a_live_on1 10
+waitsec 1
+console wb.Set ui.live_every 3
+waitsec 1
+perf a_live_on3 10
+waitsec 1
+console wb.Set ui.live_every 2
+console wb.Set ui.live_gi 0
+waitsec 1
+perf a_live_on2_nogi 10
+waitsec 1
+console wb.Set ui.live_gi 1
+console wb.Set ui.live_scale 0.8
+waitsec 1
+perf a_live_on2_small 10
+waitsec 1
+console wb.Set ui.live_scale 1.25
+waitsec 1
+jshot n3_alive_perf_a
+console wb.Set ui.live 0
+close
+console wb.Set ui.live 1
+# ---- B: the demo railway
+load demo.wbsave
+play
+preset 3
+speed 1
+cam 79 53 -135 30
+waitsec 6
+motion off
+waitsec 1
+perf b_motion_off 10
+waitsec 1
+motion on
+uibusy 12
+waitsec 1
+perf b_motion_busy 10
+waitsec 2
+console wb.Set ui.live 0
+open train 1
+waitsec 2
+perf b_live_off 10
+waitsec 1
+console wb.Set ui.live 1
+waitsec 2
+perf b_live_on2 10
+waitsec 1
+jshot n3_alive_perf_b
+console wb.Set ui.live 0
+quit

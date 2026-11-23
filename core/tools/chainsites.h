@@ -3,6 +3,7 @@
 // is returned. Headless lines `chainsite` and `linksite` print them as script lines.
 #pragma once
 #include <algorithm>
+#include <climits>
 #include <cstdio>
 #include <cstdlib>
 #include <string>
@@ -417,6 +418,15 @@ inline LinkSite route_site(const wb::Sim& sim, const Anchor& A, const Anchor& B,
               if (!t.exec(wb::BuildStation{{bx, b0}, {bx, b1}, wb::Axis::Y}).ok || !fresh(t, {bx, b0}) || !fits(t, {bx, b0}, B))
                 continue;
               if (!fits(t, {a0, ay}, A)) continue;
+              {  // neither new station may take a served source's goods away from the station it sends them to
+                bool steals = false;
+                for (const wb::WorksView& w0 : wb::works(sim)) {
+                  if (!w0.sends_to) continue;
+                  wb::WorksView w1;
+                  if (wb::works_view(t, w0.id, w1) && w1.sends_to != w0.sends_to) steals = true;
+                }
+                if (steals) continue;
+              }
               // a works anchor's station must not reach the other end's works too (goods would not move)
               if (A.kind == 'w' && B.kind == 'w' && (fits(t, {bx, b0}, A) || fits(t, {a0, ay}, B))) continue;
               bool dep = false;
@@ -473,6 +483,242 @@ inline LinkSite route_site(const wb::Sim& sim, const Anchor& A, const Anchor& B,
             }
           }
         }
+  return r;
+}
+
+// ---- round 2: a line of any shape between two anchors ----
+// Where the L of route_site finds nothing: stations of four tiles at each anchor (either way round, the best first:
+// most houses in reach for a town, nearest for a works), and between them the shortest way over open land found
+// tile by tile (straight where it can, a bend where it must; never two bends in a row), laid piece by piece. A tile
+// the track cannot be built on (a bank too steep) is struck out and the way is sought again.
+struct StationCand {
+  wb::TileXY a, b;
+  wb::Axis axis = wb::Axis::X;
+  int score = 0;
+};
+inline std::vector<StationCand> station_cands(const wb::Sim& sim, const Anchor& A, wb::TileXY c, int R) {
+  std::vector<StationCand> v;
+  for (int ax = 0; ax < 2; ++ax)
+    for (int y = c.y - R; y <= c.y + R; ++y)
+      for (int x = c.x - R; x <= c.x + R; ++x) {
+        const wb::TileXY a{x, y}, b = ax == 0 ? wb::TileXY{x + 3, y} : wb::TileXY{x, y + 3};
+        if (a.x < 3 || a.y < 3 || b.x > sim.width() - 4 || b.y > sim.height() - 4) continue;
+        bool plain = true;
+        for (int k = 0; k < 4 && plain; ++k)
+          plain = sim.tile(ax == 0 ? wb::TileXY{x + k, y} : wb::TileXY{x, y + k}).kind == wb::TileKind::Land;
+        if (!plain) continue;
+        int score = -(std::abs(x - c.x) + std::abs(y - c.y));
+        if (A.kind == 'w') {
+          const std::vector<uint32_t> r = wb::works_in_reach(sim, a, b);
+          if (std::find(r.begin(), r.end(), A.id) == r.end()) continue;
+        } else if (A.kind == 't') {
+          uint32_t town = 0;
+          const int h = wb::houses_in_reach(sim, a, b, &town);
+          if (town != A.id || h < A.min) continue;
+          score += h * 12;
+        }
+        const wb::Outcome o = sim.test(wb::BuildStation{a, b, ax == 0 ? wb::Axis::X : wb::Axis::Y});
+        if (!o.ok || o.stations_added.empty()) continue;  // a station of its own
+        v.push_back({a, b, ax == 0 ? wb::Axis::X : wb::Axis::Y, score});
+      }
+  std::stable_sort(v.begin(), v.end(), [](const StationCand& p, const StationCand& q) { return p.score > q.score; });
+  if (v.size() > 5) v.resize(5);
+  return v;
+}
+
+inline LinkSite path_site(const wb::Sim& sim, const Anchor& A, const Anchor& B, int fit = -1) {
+  LinkSite r;
+  auto centre = [&](const Anchor& a, wb::TileXY& c, int& R) {
+    R = 6;
+    if (a.kind == 'w') {
+      wb::WorksView w;
+      if (!wb::works_view(sim, a.id, w)) return false;
+      c = {w.tile.x + w.w / 2, w.tile.y + w.h / 2};
+    } else if (a.kind == 't') {
+      const wb::Town* t = sim.town(a.id);
+      if (!t) return false;
+      c = t->centre;
+      R = 10;
+    } else {
+      c = {a.x, a.y};
+      R = 4;
+    }
+    return true;
+  };
+  wb::TileXY ca, cb;
+  int ra = 0, rb = 0;
+  if (!centre(A, ca, ra) || !centre(B, cb, rb)) return r;
+  const std::vector<StationCand> as = station_cands(sim, A, ca, ra), bs = station_cands(sim, B, cb, rb);
+  const int W = sim.width(), H = sim.height();
+  const int dx[4] = {1, 0, -1, 0}, dy[4] = {0, 1, 0, -1};  // E, N, W, S
+  const wb::Edge dedge[4] = {wb::Edge::E, wb::Edge::N, wb::Edge::W, wb::Edge::S};
+  auto piece_of = [&](int din, int dout) {  // the piece joining the edge we came in through and the edge we leave by
+    const wb::Edge e0 = dedge[(din + 2) & 3], e1 = dedge[dout];
+    for (int p = 0; p < wb::kPieceCount; ++p)
+      if ((wb::piece_from(wb::Piece(p)) == e0 && wb::piece_to(wb::Piece(p)) == e1) ||
+          (wb::piece_from(wb::Piece(p)) == e1 && wb::piece_to(wb::Piece(p)) == e0))
+        return p;
+    return -1;
+  };
+  int tried = 0;
+  for (const StationCand& sa : as)
+    for (const StationCand& sb : bs) {
+      if (++tried > 12) return r;
+      wb::Sim t = sim;
+      if (!t.exec(wb::BuildStation{sa.a, sa.b, sa.axis}).ok || !t.exec(wb::BuildStation{sb.a, sb.b, sb.axis}).ok) continue;
+      if (t.station_tiles(t.station_at(sa.a)).size() != 4 || t.station_tiles(t.station_at(sb.a)).size() != 4) continue;
+      // the ends: the tile beyond each end of a station, heading away from it (A) or into it (B)
+      struct End {
+        wb::TileXY t;
+        int dir;
+      };
+      auto ends = [&](const StationCand& sc, bool away) {
+        std::vector<End> e;
+        if (sc.axis == wb::Axis::X) {
+          e.push_back({{sc.a.x - 1, sc.a.y}, away ? 2 : 0});
+          e.push_back({{sc.b.x + 1, sc.a.y}, away ? 0 : 2});
+        } else {
+          e.push_back({{sc.a.x, sc.a.y - 1}, away ? 3 : 1});
+          e.push_back({{sc.a.x, sc.b.y + 1}, away ? 1 : 3});
+        }
+        return e;
+      };
+      const std::vector<End> starts = ends(sa, true), goals = ends(sb, false);
+      std::vector<uint8_t> blocked(size_t(W) * H, 0);
+      for (int attempt = 0; attempt < 24; ++attempt) {
+        auto open = [&](wb::TileXY q) {
+          if (q.x < 3 || q.y < 3 || q.x > W - 4 || q.y > H - 4 || blocked[size_t(q.y) * W + q.x]) return false;
+          const wb::TileInfo ti = t.tile(q);
+          return ti.kind == wb::TileKind::Land && !ti.bridge_over[0] && !ti.bridge_over[1];
+        };
+        // Dijkstra over (tile, heading, turned just now)
+        const size_t N = size_t(W) * H * 8;
+        std::vector<int> cost(N, INT32_MAX), from(N, -1);
+        auto key = [&](wb::TileXY q, int d, int turned) { return (size_t(q.y) * W + q.x) * 8 + size_t(d) * 2 + size_t(turned); };
+        std::vector<std::pair<int, size_t>> heap;
+        auto push = [&](size_t k, int c, int f) {
+          if (c >= cost[k]) return;
+          cost[k] = c;
+          from[k] = f;
+          heap.push_back({-c, k});
+          std::push_heap(heap.begin(), heap.end());
+        };
+        for (const End& e : starts)
+          if (open(e.t)) push(key(e.t, e.dir, 0), 0, -1);
+        long found = -1;
+        int found_out = 0;
+        while (!heap.empty() && found < 0) {
+          std::pop_heap(heap.begin(), heap.end());
+          const auto [nc, k] = heap.back();
+          heap.pop_back();
+          if (-nc > cost[k]) continue;
+          const int turned = int(k & 1), d = int((k >> 1) & 3);
+          const wb::TileXY q{int((k / 8) % size_t(W)), int((k / 8) / size_t(W))};
+          for (const End& g : goals)
+            if (g.t == q && ((d + 2) & 3) != g.dir && (d == g.dir || !turned)) found = long(k), found_out = g.dir;
+          if (found >= 0) break;
+          for (int nd = 0; nd < 4; ++nd) {
+            if (nd == ((d + 2) & 3) || (nd != d && turned)) continue;  // no way back; never two bends in a row
+            const wb::TileXY n{q.x + dx[nd], q.y + dy[nd]};
+            if (!open(n)) continue;
+            push(key(n, nd, nd != d ? 1 : 0), cost[k] + 10 + (nd != d ? 35 : 0), int(k));
+          }
+        }
+        if (found < 0) break;
+        // back along the way: tiles with the heading they are entered by
+        std::vector<std::pair<wb::TileXY, int>> way;
+        for (long k = found; k >= 0; k = from[size_t(k)])
+          way.push_back({{int((size_t(k) / 8) % size_t(W)), int((size_t(k) / 8) / size_t(W))}, int((size_t(k) >> 1) & 3)});
+        std::reverse(way.begin(), way.end());
+        {  // not a way round the houses: at most three times the straight distance (and a little)
+          const int direct = std::abs(way.front().first.x - way.back().first.x) + std::abs(way.front().first.y - way.back().first.y);
+          if (int(way.size()) > 3 * direct + 20) break;
+        }
+        wb::Sim u = t;
+        std::vector<wb::Command> track;
+        bool ok = true;
+        for (size_t i = 0; i < way.size() && ok; ++i) {
+          const int dout = i + 1 < way.size() ? way[i + 1].second : found_out;
+          const int p = piece_of(way[i].second, dout);
+          const wb::Command c = wb::BuildTrack{way[i].first, wb::Piece(p < 0 ? 0 : p), way[i].first};
+          const wb::Outcome o = p < 0 ? wb::Outcome{} : u.exec(c);
+          if (!o.ok || o.pieces_added.size() != 1 || !o.crossings_added.empty()) {
+            blocked[size_t(way[i].first.y) * W + way[i].first.x] = 1;
+            ok = false;
+          } else {
+            track.push_back(c);
+          }
+        }
+        if (!ok) continue;  // seek the way again without that tile
+        // the stations still stand where they should, and take no served source's goods
+        auto fits = [&](wb::TileXY st, const Anchor& a) {
+          const uint32_t id = u.station_at(st);
+          if (!id) return false;
+          if (a.kind == 'w') {
+            for (uint32_t x : wb::station_goods(u, id).reaches)
+              if (x == a.id) return true;
+            return false;
+          }
+          if (a.kind == 't') {
+            const wb::StationPeople pp = wb::station_people(u, id);
+            return pp.town == a.id && pp.houses >= a.min;
+          }
+          return true;
+        };
+        if (!fits(sa.a, A) || !fits(sb.a, B)) break;
+        if (A.kind == 'w' && B.kind == 'w' && (fits(sb.a, A) || fits(sa.a, B))) break;
+        bool steals = false;
+        for (const wb::WorksView& w0 : wb::works(sim)) {
+          if (!w0.sends_to) continue;
+          wb::WorksView w1;
+          if (wb::works_view(u, w0.id, w1) && w1.sends_to != w0.sends_to) steals = true;
+        }
+        if (steals) break;
+        // a depot beside a straight piece of the way
+        bool dep = false;
+        wb::Command depot;
+        wb::TileXY dp;
+        for (size_t i = 1; i + 1 < way.size() && !dep; ++i) {
+          if (way[i].second != way[i + 1].second) continue;
+          const bool along_x = way[i].second == 0 || way[i].second == 2;
+          for (int side = 0; side < 2 && !dep; ++side) {
+            const wb::TileXY dt = along_x ? wb::TileXY{way[i].first.x, way[i].first.y + (side ? -1 : 1)}
+                                          : wb::TileXY{way[i].first.x + (side ? -1 : 1), way[i].first.y};
+            const wb::Edge ex = along_x ? (side ? wb::Edge::N : wb::Edge::S) : (side ? wb::Edge::E : wb::Edge::W);
+            wb::Sim d2 = u;
+            if (!d2.exec(wb::BuildDepot{dt, ex}).ok) continue;
+            dep = true;
+            dp = dt;
+            depot = wb::BuildDepot{dt, ex};
+          }
+        }
+        if (!dep) break;
+        if (fit >= 0) {
+          wb::Sim f = u;
+          f.exec(depot);
+          f.exec(wb::SetSandbox{true});
+          wb::TileXY wat;
+          bool wturned = false;
+          if (!works_site(f, wb::WorksKind(fit), f.station_at(sb.a), wat, wturned)) break;
+        }
+        r.found = true;
+        r.station_a = sa.a;
+        r.station_b = sb.a;
+        r.depot = dp;
+        r.commands.push_back(wb::BuildStation{sa.a, sa.b, sa.axis});
+        r.commands.push_back(wb::BuildStation{sb.a, sb.b, sb.axis});
+        for (const wb::Command& c : track) r.commands.push_back(c);
+        r.commands.push_back(depot);
+        char buf[160];
+        std::snprintf(buf, sizeof buf, "station %d %d %d %d %s", sa.a.x, sa.a.y, sa.b.x, sa.b.y, sa.axis == wb::Axis::X ? "WE" : "SN");
+        r.lines.push_back(buf);
+        std::snprintf(buf, sizeof buf, "station %d %d %d %d %s", sb.a.x, sb.a.y, sb.b.x, sb.b.y, sb.axis == wb::Axis::X ? "WE" : "SN");
+        r.lines.push_back(buf);
+        std::snprintf(buf, sizeof buf, "a way of %zu tiles between them, depot %d %d", way.size(), dp.x, dp.y);
+        r.lines.push_back(buf);
+        return r;
+      }
+    }
   return r;
 }
 

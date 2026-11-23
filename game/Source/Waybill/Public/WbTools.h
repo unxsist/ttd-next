@@ -74,6 +74,8 @@ public:
 	wbg::Result LastExec;
 	bool bLastExecOk = false;
 	int32 ExecCount = 0;
+	/** FPlatformTime::Seconds() of the last refused command (-1e9 none): an undo right after it undoes nothing. */
+	double RefusedAt = -1e9;
 
 	/** 2a: what a command costs in goods ("60 timber"; "+60 timber" given back; empty when free). There is no money. */
 	static FString CostText(const wbg::Result& R);
@@ -88,6 +90,8 @@ private:
 	void UpdateHint();
 	uint8 NearestPiece(int32 X, int32 Y, double Fx, double Fy, bool bExisting) const;
 	bool SignalCommand(wbg::Cmd& C) const;
+	/** 2b: the one Remove: the command that takes away whatever lies under the press (false: track, by the drag). */
+	bool RemoveCommand(wbg::Cmd& C) const;
 	void ShowSignal(const wbg::Cmd& C);
 	uint8 DragPiece = 0xFF, DragDir = 0;     // the signal drag's first piece and direction
 	mutable FIntPoint SuggestTile = FIntPoint(-1, -1);     // signals-2: Suggest just placed here: no "already in place" until the pointer moves

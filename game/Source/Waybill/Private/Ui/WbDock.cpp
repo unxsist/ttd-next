@@ -9,6 +9,7 @@
 // (the notes of step 2a, ui-panels, lists what changed).
 #include "Ui/WbPanels.h"
 #include "Algo/Reverse.h"
+#include "Ui/WbSaveUi.h"
 #include "Ui/WbUiLang.h"
 #include "WbCamera.h"
 #include "WbChain.h"
@@ -28,8 +29,11 @@ namespace
 
 namespace WbPic
 {
+	// the chain's vehicle table (2b: every kind's picture is "veh_<the core's key>"), set where a panel is made
+	static const FWbChain* GChain = nullptr;
 	FName Vehicle(wbg::VehicleKind K)
 	{
+		if (GChain) { if (const FWbVehicleInfo* V = GChain->Vehicle(uint8(K))) { if (!V->Picture.IsNone()) { return V->Picture; } } }
 		switch (K)
 		{
 		case wbg::VehicleKind::TankEngine: return TEXT("veh_tank_engine");
@@ -50,10 +54,22 @@ namespace
 	FName StandInIcon(FName Pic)
 	{
 		const FString S = Pic.ToString();
+		if (S.Contains(TEXT("goods_engine"))) { return TEXT("steam"); }
 		if (S.Contains(TEXT("engine"))) { return TEXT("steam_l"); }
 		if (S.Contains(TEXT("coach"))) { return TEXT("coach"); }
 		if (S.Contains(TEXT("van"))) { return TEXT("wagon"); }
 		if (S.Contains(TEXT("wagon"))) { return TEXT("wagon_s"); }
+		if (S.Contains(TEXT("passenger"))) { return TEXT("passengers"); }
+		if (S.Contains(TEXT("hamlet"))) { return TEXT("home_s"); }
+		if (S.Contains(TEXT("village"))) { return TEXT("home"); }
+		if (S.Contains(TEXT("city"))) { return TEXT("town"); }
+		if (S.Contains(TEXT("town_town")) || S == TEXT("pic_town")) { return TEXT("town_s"); }
+		if (S.Contains(TEXT("site")) && !S.Contains(TEXT("site_"))) { return TEXT("building_site"); }
+		if (S.Contains(TEXT("coal"))) { return TEXT("coal"); }
+		if (S.Contains(TEXT("ore"))) { return TEXT("iron_ore"); }
+		if (S.Contains(TEXT("ironworks"))) { return TEXT("steel_mill"); }
+		if (S.Contains(TEXT("iron"))) { return TEXT("steel"); }
+		if (S.Contains(TEXT("pit")) || S.Contains(TEXT("mine"))) { return TEXT("colliery"); }
 		if (S.Contains(TEXT("logs"))) { return TEXT("wood"); }
 		if (S.Contains(TEXT("timber"))) { return TEXT("planks"); }
 		if (S.Contains(TEXT("brick"))) { return TEXT("industry"); }
@@ -81,7 +97,7 @@ namespace
 
 // ------------------------------------------------------------------------------------------------ the parts
 
-FWbPanels::FWbPanels(FWbHud& InHud) : H(InHud), D(InHud.D), Game(InHud.Game) {}
+FWbPanels::FWbPanels(FWbHud& InHud) : H(InHud), D(InHud.D), Game(InHud.Game) { WbPic::GChain = Game ? &Game->Chain() : nullptr; }
 
 void FWbPanels::Card(const FWbRect& R)
 {
@@ -154,6 +170,7 @@ bool FWbPanels::Round(FName Id, float Cx, float Cy, float Rad, FName Icon, bool 
 	const FWbRect R(Cx - Rad, Cy - Rad, Rad * 2.0f, Rad * 2.0f);
 	const EWbLook S = Hit(Id, R, bOn, bEnabled);
 	const FWbCol None(0, 0, 0, 0);
+	CtlBegin(R);
 	D.RoundButton(R, Icon, S, &None);     // the button; its symbol drawn here, bold
 	const FWbCol Ink = InkIn ? *InkIn : !bEnabled ? D.L.Ink3.MulA(0.7f) : bOn ? D.L.Accent : D.L.Ink;
 	if (Icon == FName(TEXT("stop_square")))
@@ -167,6 +184,7 @@ bool FWbPanels::Round(FName Id, float Cx, float Cy, float Rad, FName Icon, bool 
 		const float Is = FMath::RoundToFloat(Rad * 1.05f);
 		BoldIcon(Icon, Cx - Is * 0.5f, Cy - Is * 0.5f, Is, Ink);
 	}
+	CtlEnd();
 	if (bEnabled) { Tip(Id, R, TipName, Key); }
 	return S == EWbLook::Hover || S == EWbLook::Pressed;
 }
@@ -278,6 +296,63 @@ FName FWbPanels::StateIcon(const wbg::TrainInfo& T, bool& bWarn) const
 	return TEXT("running_v1");
 }
 
+// ------------------------------------------------------------------------------------------------ motion (ui-alive's calls)
+
+void FWbPanels::ArriveBegin(const TCHAR* Name, int64 A, int64 B, const FWbRect& R, int32 How)
+{
+#if WB_UI_ALIVE
+	D.BeginArrive(WbKey(Name, A, B), R, EWbArrive(How));
+#endif
+}
+
+void FWbPanels::ArriveEnd()
+{
+#if WB_UI_ALIVE
+	D.EndArrive();
+#endif
+}
+
+void FWbPanels::CtlBegin(const FWbRect& R)
+{
+#if WB_UI_ALIVE
+	D.BeginControl(R);
+#endif
+}
+
+void FWbPanels::CtlEnd()
+{
+#if WB_UI_ALIVE
+	D.EndControl();
+#endif
+}
+
+float FWbPanels::Ease(const TCHAR* Name, int64 A, float Start, float Target, float HalfMs)
+{
+#if WB_UI_ALIVE
+	return D.M.From(WbKey(Name, A), Start, Target, HalfMs);
+#else
+	return Target;
+#endif
+}
+
+int64 FWbPanels::Roll(const TCHAR* Name, int64 A, int64 Value)
+{
+#if WB_UI_ALIVE
+	return D.M.Roll(WbKey(Name, A), Value);
+#else
+	return Value;
+#endif
+}
+
+void FWbPanels::Bar(const FWbRect& R, float T, const TCHAR* Name, int64 A, int64 B, float Alpha)
+{
+#if WB_UI_ALIVE
+	D.Progress(R, T, Alpha, WbKey(Name, A, B));
+#else
+	D.Progress(R, T, Alpha);
+#endif
+}
+
 // ------------------------------------------------------------------------------------------------ the panels
 
 float FWbPanels::Header(const FWbRect& R, float Y)
@@ -361,7 +436,23 @@ void FWbPanels::Train(const FWbRect& R, float& Y)
 	const wbg::TrainInfo T = C.train(Game->PanelId);
 	if (!T.id) { return; }
 	const float X = R.X + Pad, Wd = R.W - 2 * Pad;
-	Header(R, Y + 8.0f);
+	// a live window on the train itself, above its strip: it opens once the window is there (the strip is the picture
+	// until then, as the mock-up); the close button sits on its corner
+	const float TopY = Y;
+	{
+		static bool bLive = false;
+		static uint32 LiveFor = 0;
+		if (LiveFor != T.id) { LiveFor = T.id; bLive = false; }
+		const float Open = Ease(TEXT("train_live"), T.id, 0.0f, bLive ? 1.0f : 0.0f, 60.0f);
+		const float Lh = 128.0f * Open;
+		// asked every frame while the card is open (it renders only while asked); drawn once it has height
+		const FWbRect Lr(X, Y + 12.0f, Wd, FMath::Max(1.0f, Lh));
+		D.PushClip(Lr);
+		bLive = LiveWindow(FWbRect(X, Y + 12.0f, Wd, 128.0f), 3, T.id) || (bLive && Open > 0.0f);
+		D.PopClip();
+		if (Lh > 1.0f) { Y += 6.0f + Lh; }
+		Header(R, TopY + (Lh > 20.0f ? 17.0f : 8.0f));
+	}
 	// the vehicles, side by side, head first
 	Y += 12.0f;
 	const float Sh = 40.0f;
@@ -381,7 +472,8 @@ void FWbPanels::Train(const FWbRect& R, float& Y)
 	const FWbFont Ft = F(700, 19.0f);
 	const float Nw = D.TextBox(X, Y, 24.0f, TrainName(T.id), Ft, D.L.Ink);
 	const FWbRect Sr(X + Nw + 8.0f, Y + 3.0f, 18.0f, 18.0f);
-	if (!TrainStall(T.id, Sr.X + 11.0f, Sr.Y + 9.5f, 24.0f, TEXT("train_stall")))
+	if (FuelMark(T.id, Sr.X + 12.0f, Sr.Y + 9.5f, 26.0f, TEXT("train_fuel_mark"))) {}
+	else if (!TrainStall(T.id, Sr.X + 11.0f, Sr.Y + 9.5f, 24.0f, TEXT("train_stall")))
 	{
 		BoldIcon(St, Sr.X, Sr.Y, 19.0f, bWarn ? D.L.Neg : St == FName(TEXT("running_v1")) ? D.L.Accent : D.L.Ink);
 		Hint(Sr.Inset(-3.0f), TEXT("train_state"), Game->TrainStatusText(T));
@@ -407,8 +499,26 @@ void FWbPanels::Train(const FWbRect& R, float& Y)
 		Fact(FWbRect(X + 2 * (Fw + G), Y, Fw, 38.0f), FName(TEXT("weight")), FString::FromInt(T.weight_t), TEXT("Weight (t)"));
 		Y += 38.0f + 8.0f;
 	}
-	// what it carries: a chip per good, amount and room; a symbol while it loads or unloads
+	// what it carries: a chip per good, amount and room; a symbol while it loads or unloads. At the row's right end
+	// what it burns: the flame, the fuel's picture and how much a minute; red at nought while it crawls
 	const FWbTrainCargo Cg = Game->Chain().TrainCargo(T.id);
+	const FWbAgeTrain Fu = WbAge::Train(Game, T.id);
+	if (Fu.bBurns)
+	{
+		// as it runs now; while it stands (loading, at a signal) the figure it last ran at stays, so the number is steady
+		static TMap<uint32, float> LastBurn;
+		if (Fu.PerMinute > 0.0f) { LastBurn.Add(T.id, Fu.PerMinute); }
+		const float* Was = LastBurn.Find(T.id);
+		const float Burn = Fu.PerMinute > 0.0f ? Fu.PerMinute : Was ? *Was : 0.0f;
+		const FString Rate = Fu.bCrawl ? FString(TEXT("0")) : Burn >= 10.0f || Burn == 0.0f ? FString::FromInt(FMath::RoundToInt(Burn)) : FString::Printf(TEXT("%.1f"), Burn);
+		const float Cw = ChipW(Fu.FuelPicture, Rate, 26.0f);
+		const FWbRect Fr(X + Wd - Cw - 22.0f - 18.0f, Y, Cw + 40.0f, 26.0f);
+		BoldIcon(TEXT("flame"), Fr.X, Y + 4.0f, 18.0f, Fu.bCrawl ? D.L.Neg : D.L.Ink2);
+		Chip(Fr.X + 20.0f, Y, 26.0f, Fu.FuelPicture, Rate, Fu.bCrawl);
+		D.Icon(TEXT("time"), Fr.R() - 14.0f, Y + 6.0f, 13.0f, D.L.Ink3);
+		Hint(Fr, TEXT("train_fuel"), Fu.bCrawl ? TEXT("Out of coal: it crawls") : TEXT("Burns, a minute"));
+		if (Cg.Totals.Num() == 0) { Y += 26.0f + 8.0f; }
+	}
 	if (Cg.Totals.Num() > 0)
 	{
 		float Cx = X;
@@ -578,6 +688,8 @@ void FWbPanels::Depot(const FWbRect& R, float& Y)
 	FWbRect HoverR;
 	for (const wbg::VehicleModel& M : wbg::Core::vehicle_models())
 	{
+		// 2b: a later age's vehicle is not offered yet (the chain's table says which belong to this age)
+		if (const FWbVehicleInfo* Vi = Game->Chain().Vehicle(uint8(M.kind))) { if (!Vi->bInAge) { continue; } }
 		const int32 Cx = i % Cols;
 		if (Cx == 0 && i > 0) { RowY += Th + G; }
 		const float Tx = X + Cx * (Tw + G);
@@ -595,6 +707,13 @@ void FWbPanels::Depot(const FWbRect& R, float& Y)
 			if (wbg::Core::vehicle_carries(M.kind, Good, Capacity) && Capacity > 0)
 			{
 				if (const FWbGood* Gd = Game->Chain().Good(Good)) { Pic(Gd->Picture, FWbRect(Tr.X + 6.0f, Tr.Y + 6.0f, 26.0f, 26.0f), 1.0f, true, Lk.bLocked); }
+			}
+			// an engine that burns a good from the stock: the flame and the fuel's picture in the same corner
+			FName FuelPic;
+			if (M.engine && WbAge::Burns(Game, uint8(M.kind), FuelPic))
+			{
+				BoldIcon(TEXT("flame"), Tr.X + 6.0f, Tr.Y + 9.0f, 16.0f, Lk.bLocked ? D.L.Ink3 : D.L.Ink2);
+				Pic(FuelPic, FWbRect(Tr.X + 23.0f, Tr.Y + 5.0f, 24.0f, 24.0f), 1.0f, true, Lk.bLocked);
 			}
 		}
 		++i;
@@ -664,6 +783,12 @@ void FWbPanels::BuyCard(const wbg::VehicleModel& M, const FWbLock& Lk, const FWb
 		{
 			const FWbGood* Gd = Game->Chain().Good(Good);
 			if (Gd) { Chip(Fx, Y + 5.0f, 26.0f, Gd->Picture, FString::FromInt(Capacity)); }
+		}
+		FName FuelPic;
+		if (M.engine && WbAge::Burns(Game, uint8(M.kind), FuelPic))
+		{
+			BoldIcon(TEXT("flame"), Fx + 4.0f, Y + 9.0f, 18.0f, D.L.Ink2);
+			Pic(FuelPic, FWbRect(Fx + 26.0f, Y + 3.0f, 30.0f, 30.0f), 1.0f, true);
 		}
 		Y += 36.0f + 8.0f;
 	}
@@ -752,6 +877,27 @@ void FWbPanels::Station(const FWbRect& R, float& Y)
 		}
 		Y += 36.0f + 10.0f;
 	}
+	// 2b: the town whose houses it reaches (a click opens the town's card), its passengers waiting as a bar
+	if (Site && Site->Town)
+	{
+		FWbAgeTown Tn;
+		if (WbAge::Town(Game, Site->Town, Tn))
+		{
+			const float Rh = 40.0f;
+			Row(FName(*FString::Printf(TEXT("open_town_%u"), Tn.Id)), FWbRect(X - 4.0f, Y, Wd + 8.0f, Rh), false, Tn.Name);
+			Pic(Tn.Picture.IsNone() ? FName(TEXT("pic_town")) : Tn.Picture, FWbRect(X, Y + 3.0f, 34.0f, 34.0f));
+			const float Nw = D.TextBox(X + 44.0f, Y, Rh, Tn.Name, F(600, 13.5f), D.L.Ink);
+			if (Site->PassengerCap > 0)
+			{
+				const FString Nums = FString::Printf(TEXT("%d / %d"), Site->Passengers, Site->PassengerCap);
+				const FWbFont Nf = D.L.Number(12.5f);
+				const float Tw = D.TextW(Nums, Nf), Bx = X + 44.0f + Nw + 12.0f;
+				if (X + Wd - Tw - 8.0f - Bx > 30.0f) { Bar(FWbRect(Bx, Y + (Rh - D.L.ProgressH) * 0.5f, X + Wd - Tw - 8.0f - Bx, D.L.ProgressH), float(Site->Passengers) / float(Site->PassengerCap), TEXT("st_people"), Id); }
+				D.TextBox(X + Wd - Tw, Y, Rh, Nums, Nf, D.L.Ink);
+			}
+			Y += Rh + 6.0f;
+		}
+	}
 	// the trains that call here
 	const std::vector<uint32> Calling = C.trains_calling_at(Id);
 	if (Calling.size() > 0)
@@ -767,77 +913,453 @@ void FWbPanels::Station(const FWbRect& R, float& Y)
 			bool bWarn = false;
 			const FName St = StateIcon(T, bWarn);
 			const FWbRect Ir(X + Wd - 24.0f, Y + (Rh - 18.0f) * 0.5f, 18.0f, 18.0f);
-			if (!TrainStall(Tid, Ir.X + 9.0f, Ir.Y + 9.0f, 24.0f, FName(*FString::Printf(TEXT("stall_st_%u"), Tid)))) { BoldIcon(St, Ir.X, Ir.Y, 18.0f, bWarn ? D.L.Neg : D.L.Ink); }
+			if (FuelMark(Tid, Ir.X + 9.0f, Ir.Y + 9.0f, 26.0f, FName(*FString::Printf(TEXT("fuel_st_%u"), Tid)))) {}
+			else if (!TrainStall(Tid, Ir.X + 9.0f, Ir.Y + 9.0f, 24.0f, FName(*FString::Printf(TEXT("stall_st_%u"), Tid)))) { BoldIcon(St, Ir.X, Ir.Y, 18.0f, bWarn ? D.L.Neg : D.L.Ink); }
 			Y += Rh;
 		}
 		Y += 2.0f;
 	}
 }
 
+// ------------------------------------------------------------------------------------------------ the age's cards (n3 ui-age)
+
+float FWbPanels::Portrait(const FWbRect& R, FName Picture, int32 Kind, uint32 Id)
+{
+	// the card's picture: a wide window on the thing itself (ui-alive's live window where it has one for this thing; the
+	// model's still picture until then), in a well with the hair edge
+	D.Fill(R, D.L.Well, D.L.Radius - 2.0f);
+	{
+		const float S = FMath::Min(R.H * 1.18f, R.W);
+		D.PushClip(R);
+		Pic(Picture, FWbRect(R.X + (R.W - S) * 0.5f, R.Y + (R.H - S) * 0.5f, S, S));
+		D.PopClip();
+	}
+	LiveWindow(R, Kind, Id);
+	D.Stroke(R, D.L.Edge, D.L.Radius - 2.0f);
+	return R.H;
+}
+
+void FWbPanels::Pile(float X, float Y, float Wd, const FWbGoodCount& G, bool bShort, int64 KeyA, int64 KeyB)
+{
+	// a pile as a bar: the good's picture, how full, the count over the most it holds
+	const float Ph = 26.0f;
+	Pic(G.Picture, FWbRect(X, Y, Ph, Ph), 1.0f, true, bShort && G.Count == 0);
+	const FString Nums = G.Cap > 0 ? FString::Printf(TEXT("%s / %s"), *FWbDraw::Num(G.Count), *FWbDraw::Num(G.Cap)) : FWbDraw::Num(G.Count);
+	const FWbFont Nf = D.L.Number(13.0f);
+	const float Nw = FMath::Max(58.0f, D.TextW(Nums, Nf));
+	const FWbRect Br(X + Ph + 8.0f, Y + (Ph - D.L.ProgressH) * 0.5f, Wd - Ph - 16.0f - Nw, D.L.ProgressH);
+	if (G.Cap > 0) { Bar(Br, float(G.Count) / float(G.Cap), TEXT("pile"), KeyA, KeyB); }
+	if (bShort && G.Count == 0) { D.Stroke(Br.Inset(-1.0f), D.L.Neg.MulA(0.7f), Br.H * 0.5f + 1.0f, 1.0f); }
+	D.TextBox(X + Wd - Nw, Y, Ph, Nums, Nf, bShort && G.Count == 0 ? D.L.Neg : D.L.Ink, Nw, 1.0f);
+}
+
+bool FWbPanels::Link(const FWbRect& R, FName Picture, bool bThere, FName TipId, const FString& TipLine, FName ClickId)
+{
+	// one thing a place needs (an input, a station, a train): there, its picture with a small teal tick; missing, the
+	// picture as a ghost in a warm ring with a plus, breathing softly: the thing to add
+	const bool bClick = !bThere && !ClickId.IsNone();
+	const EWbLook Ls = bClick ? H.Hit(ClickId, R, false, false) : EWbLook::Normal;
+	const bool bHov = Ls == EWbLook::Hover || Ls == EWbLook::Pressed;
+	const float Rw = D.L.RadiusWell + 1.0f;
+	if (bThere)
+	{
+		D.Fill(R, D.L.Well, Rw);
+		D.Stroke(R, D.L.Edge, Rw);
+		Pic(Picture, R.Inset(3.0f));
+		const FWbRect Td(R.R() - 13.0f, R.B() - 13.0f, 16.0f, 16.0f);
+		D.Fill(Td, D.L.Accent, 8.0f);
+		BoldIcon(TEXT("check"), Td.X + 3.0f, Td.Y + 3.0f, 10.0f, FWbCol(1, 1, 1, 1));
+	}
+	else
+	{
+		const float A = 0.6f + 0.4f * FMath::Sin(float(H.Now) * 3.2f);
+		D.Fill(R, bHov ? D.L.WellHover : FWbCol::Mix(D.L.CardSolid, D.L.Neg, 0.07f), Rw);
+		D.Stroke(R, D.L.Neg.MulA(0.45f + 0.45f * A), Rw, 1.5f, false);
+		Pic(Picture, R.Inset(3.0f), 0.62f, false, true);
+		const FWbRect Td(R.R() - 13.0f, R.B() - 13.0f, 16.0f, 16.0f);
+		D.Fill(Td, D.L.Neg, 8.0f);
+		BoldIcon(TEXT("plus"), Td.X + 3.0f, Td.Y + 3.0f, 10.0f, FWbCol(1, 1, 1, 1));
+	}
+	if (!TipId.IsNone() && !TipLine.IsEmpty()) { Tip(bClick ? ClickId : TipId, R, TipLine, FString()); }
+	return bHov;
+}
+
 void FWbPanels::WorksCard(const FWbRect& R, float& Y)
 {
-	// round 3: a camp or a sawmill: its picture, why it is idle (the mark and its line), what it takes and makes as goods
-	// chips with the rate, what lies in its pile, the station that reaches it
+	// a source (camp, coal pit, ore mine) or a works (sawmill, ironworks): its picture, what goes in and what comes
+	// out with the rate, its piles as bars, what it has made, the links it needs (each input, a station, a train: the
+	// missing one a ghost with a plus), the stations that serve it. No sentence: a name, numbers, pictures.
 	const FWbChain& Ch = Game->Chain();
 	const FWbSite* S = Ch.Site(EWbSiteKind::Camp, Game->PanelId);
 	if (!S) { S = Ch.Site(EWbSiteKind::Works, Game->PanelId); }
 	if (!S) { return; }
 	const float X = R.X + Pad, Wd = R.W - 2 * Pad;
-	Header(R, Y + 8.0f);
-	Y += 10.0f;
-	Pic(S->Picture, FWbRect(X - 4.0f, Y + 16.0f - 32.0f, 64.0f, 64.0f), 1.0f, true);
-	D.TextBox(X + 66.0f, Y + 4.0f, 24.0f, S->Name, F(700, 18.0f), D.L.Ink);
-	if (S->bWorking) { BoldIcon(TEXT("running_v1"), X + 66.0f + D.TextW(WbT(S->Name), F(700, 18.0f)) + 10.0f, Y + 7.0f, 18.0f, D.L.Accent); }
-	Y += 32.0f + 12.0f;
-	// why it is idle
-	const FMark Mk = MarkFor(S->Stall);
-	if (!Mk.Line.IsEmpty())
+	const float Y0 = Y;
+	Y += 12.0f;
+	Y += Portrait(FWbRect(X, Y, Wd, 132.0f), S->Picture, int32(S->Kind), S->Id) + 10.0f;
+	Header(R, Y0 + 17.0f);     // the close button on the picture's corner
+	const FWbAgeSite Ag = WbAge::Site(Ch, *S);
+	// its name; working: the running mark in teal; dormant: a padlock (the node that wakes it on hover)
 	{
-		Mark(Mk, X + 16.0f, Y + 16.0f, 32.0f, (uint64(S->Kind) << 40) | (uint64(S->Id) << 8) | S->Stall, FName(TEXT("works_mark")));
-		D.TextBox(X + 42.0f, Y, 32.0f, Mk.Line, D.L.Name(13.5f), D.L.Ink);
-		Y += 32.0f + 10.0f;
-	}
-	// what it takes and what it makes, a unit every so many ticks: per minute
-	auto PerMin = [&](int32 Count) { return S->TicksPerUnit > 0 ? FMath::RoundToInt(float(Count) * 1800.0f / S->TicksPerUnit) : 0; };
-	{
-		float Cx = X;
-		for (const FWbGoodCount& G : S->Takes) { Cx += Chip(Cx, Y, 30.0f, G.Picture, FString::Printf(TEXT("%d/min"), PerMin(G.Count))) + 6.0f; }
-		if (S->Takes.Num() > 0) { BoldIcon(TEXT("arrow_right"), Cx + 2.0f, Y + 6.0f, 18.0f, D.L.Ink2); Cx += 28.0f; }
-		for (const FWbGoodCount& G : S->Makes) { Cx += Chip(Cx, Y, 30.0f, G.Picture, FString::Printf(TEXT("%d/min"), PerMin(G.Count))) + 6.0f; }
-		Hint(FWbRect(X, Y, Cx - X, 30.0f), TEXT("works_rate"), S->Takes.Num() ? TEXT("Takes and makes, a minute") : TEXT("Makes, a minute"));
-		Y += 30.0f + 10.0f;
-	}
-	// its pile (a camp's logs not yet at a station, a sawmill's logs waiting to be sawn), and what it has made
-	if (S->Waiting.Num() > 0)
-	{
-		BoldIcon(TEXT("cargo_waiting"), X, Y + 6.0f, 18.0f, D.L.Ink2);
-		float Cx = X + 28.0f;
-		for (const FWbGoodCount& G : S->Waiting) { Cx += Chip(Cx, Y, 30.0f, G.Picture, G.Cap > 0 ? FString::Printf(TEXT("%d/%d"), G.Count, G.Cap) : FString::FromInt(G.Count)) + 6.0f; }
-		Hint(FWbRect(X, Y, Cx - X, 30.0f), TEXT("works_pile"), TEXT("Waiting here"));
-		if (S->Kind == EWbSiteKind::Works && S->Made > 0 && S->Makes.Num() > 0)
+		const FWbFont Ft = F(700, 18.0f);
+		const float Nw = D.TextBox(X, Y, 24.0f, S->Name, Ft, D.L.Ink);
+		if (Ag.bDormant)
 		{
-			BoldIcon(TEXT("check"), Cx + 6.0f, Y + 6.0f, 18.0f, D.L.Accent);
-			Cx += Chip(Cx + 28.0f, Y, 30.0f, S->Makes[0].Picture, FWbDraw::Num(S->Made)) + 34.0f;
+			D.Padlock(X + Nw + 18.0f, Y + 12.0f, 20.0f);
+			H.Tip(TEXT("works_locked"), FWbRect(X + Nw + 6.0f, Y, 24.0f, 24.0f), Ag.LockName, FString(), Ag.LockPicture);
 		}
-		Y += 30.0f + 10.0f;
+		else if (S->bWorking) { BoldIcon(TEXT("running_v1"), X + Nw + 9.0f, Y + 3.0f, 18.0f, D.L.Accent); }
+		Y += 24.0f + 8.0f;
 	}
-	// the station that reaches it (a click opens it)
-	const TArray<FWbSite>& All = Ch.Sites();
-	int32 Shown = 0;
-	for (int32 L : S->Linked)
+	// what goes in and what comes out, a minute (the small clock says the unit; no word)
+	auto PerMin = [&](int32 Count) { return S->PerMinute > 0.0f ? FMath::RoundToInt(float(Count) * S->PerMinute) : S->TicksPerUnit > 0 ? FMath::RoundToInt(float(Count) * 1800.0f / S->TicksPerUnit) : 0; };
+	auto Lacks = [&](int32 Good) { return S->Lacks.Contains(Good) || Ag.MissingGood == Good; };
+	if (S->Takes.Num() + S->Makes.Num() > 0)
 	{
-		if (!All.IsValidIndex(L) || All[L].Kind != EWbSiteKind::Station) { continue; }
+		const float Ch_ = 30.0f;
+		const FWbRect Rr(X, Y, Wd, Ch_ + 12.0f);
+		D.Fill(Rr, D.L.Well, D.L.Radius - 2.0f);
+		D.Stroke(Rr, D.L.Edge, D.L.Radius - 2.0f);
+		float W0 = 0.0f;
+		for (const FWbGoodCount& G : S->Takes) { W0 += ChipW(G.Picture, FString::FromInt(PerMin(G.Count)), Ch_) + 4.0f; }
+		if (S->Takes.Num() > 0) { W0 += 30.0f; }
+		for (const FWbGoodCount& G : S->Makes) { W0 += ChipW(G.Picture, FString::FromInt(PerMin(G.Count)), Ch_) + 4.0f; }
+		float Cx = X + FMath::Max(8.0f, (Wd - 26.0f - W0) * 0.5f);
+		for (const FWbGoodCount& G : S->Takes) { Cx += Chip(Cx, Y + 6.0f, Ch_, G.Picture, FString::FromInt(PerMin(G.Count)), Lacks(G.Good)) + 4.0f; }
+		if (S->Takes.Num() > 0) { BoldIcon(TEXT("arrow_right"), Cx + 4.0f, Y + 6.0f + (Ch_ - 18.0f) * 0.5f, 18.0f, S->bWorking ? D.L.Accent : D.L.Ink2); Cx += 30.0f; }
+		for (const FWbGoodCount& G : S->Makes) { Cx += Chip(Cx, Y + 6.0f, Ch_, G.Picture, FString::FromInt(PerMin(G.Count))) + 4.0f; }
+		D.Icon(TEXT("time"), Rr.R() - 22.0f, Y + 6.0f + (Ch_ - 15.0f) * 0.5f, 15.0f, D.L.Ink3);
+		Hint(Rr, TEXT("works_rate"), S->Takes.Num() ? TEXT("Takes and makes, a minute") : TEXT("Makes, a minute"));
+		Y += Rr.H + 10.0f;
+	}
+	// its piles as bars (a source's goods not yet at a station; a works' inputs waiting), then what it has made in all
+	// (2b: a works' inputs in its yard, then what lies in its own pile; before the age's views: what waits)
+	TArray<FWbGoodCount> Piles;
+	auto Has = [](const TArray<FWbGoodCount>& In, int32 Good) { for (const FWbGoodCount& G : In) { if (G.Good == Good) { return true; } } return false; };
+	for (const FWbGoodCount& G : S->Inputs) { if (S->Takes.Num() == 0 || Has(S->Takes, G.Good)) { Piles.Add(G); } }
+	const int32 NIn = Piles.Num();
+	// (a works' goods go straight into the stock: it has no pile of its own, its total is the line below)
+	if (S->Kind != EWbSiteKind::Works) { for (const FWbGoodCount& G : S->Outputs) { if ((S->Makes.Num() == 0 || Has(S->Makes, G.Good)) && !Has(Piles, G.Good) && G.Cap > 0) { Piles.Add(G); } } }
+	if (Piles.Num() == 0 && S->Inputs.Num() == 0 && S->Outputs.Num() == 0) { Piles = S->Waiting; }
+	for (int32 Pi = 0; Pi < Piles.Num(); ++Pi)
+	{
+		const FWbGoodCount& G = Piles[Pi];
+		Pile(X, Y, Wd, G, Pi < NIn && Lacks(G.Good), (int64(S->Kind) << 32) | S->Id, Pi);
+		Hint(FWbRect(X, Y, Wd, 26.0f), FName(*FString::Printf(TEXT("works_pile_%d"), Pi)), TEXT("Waiting here"));
+		Y += 26.0f + 6.0f;
+	}
+	if (S->Kind == EWbSiteKind::Works && S->Makes.Num() > 0)
+	{
+		const FWbRect Mr(X, Y, Wd, 26.0f);
+		Pic(S->Makes[0].Picture, FWbRect(X, Y, 26.0f, 26.0f), 1.0f, true);
+		BoldIcon(TEXT("check"), X + 34.0f, Y + 5.0f, 16.0f, D.L.Accent);
+		D.TextBox(X + 56.0f, Y, 26.0f, FWbDraw::Num(Roll(TEXT("works_made"), S->Id, S->Made)), D.L.Number(15.0f), D.L.Ink);
+		Hint(Mr, TEXT("works_made"), TEXT("Made here"));
+		Y += 26.0f + 6.0f;
+	}
+	Y += 4.0f;
+	// what it needs, as links: each input (a works), a station, a train (a source). The missing one is the ghost.
+	const TArray<FWbSite>& All = Ch.Sites();
+	TArray<const FWbSite*> Stations;
+	for (int32 L : S->Linked) { if (All.IsValidIndex(L) && All[L].Kind == EWbSiteKind::Station) { Stations.Add(&All[L]); } }
+	bool bTrain = false;
+	for (const FWbSite* St : Stations) { bTrain |= Game->Core().trains_calling_at(St->Id).size() > 0; }
+	if (Ag.bDormant)
+	{
+		// asleep: the node that wakes it, its picture and its deeds as picture, bar and numbers; a click shows it in the tree
+		const FWbNode* N = nullptr;
+		for (const FWbNode& Nd : Ch.Nodes()) { if (Nd.Id == Ag.LockNode) { N = &Nd; } }
+		D.Fill(FWbRect(X, Y, Wd, 1.0f), D.L.Edge);
+		Y += 10.0f;
+		const int32 Nd = N ? FMath::Min(N->Deeds.Num(), 3) : 0;
+		const float Bh = FMath::Max(76.0f, 26.0f + Nd * 28.0f);
+		const FWbRect Br(X, Y, Wd, Bh);
+		const EWbLook Ls = H.Hit(TEXT("works_node"), Br, false, true);
+		if (Br.Contains(H.MouseRef)) { GWbResearchFocus = Ag.LockNode; GWbResearchFocusAt = FPlatformTime::Seconds(); }
+		if (Ls == EWbLook::Hover || Ls == EWbLook::Pressed) { D.Fill(Br.Inset(-4.0f, -3.0f, -4.0f, -3.0f), RowHover(), D.L.RadiusWell); }
+		const FWbRect Pw(X, Y + (Bh - 72.0f) * 0.5f, 72.0f, 72.0f);
+		D.Fill(Pw, D.L.Well, D.L.RadiusWell + 1.0f);
+		D.Stroke(Pw, D.L.Edge, D.L.RadiusWell + 1.0f);
+		Pic(N ? N->Picture : Ag.LockPicture, Pw.Inset(4.0f));
+		D.Padlock(Pw.R() - 8.0f, Pw.B() - 8.0f, 16.0f);
+		const float Tx = Pw.R() + 12.0f, Tw = X + Wd - Tx;
+		float Ty = Y + (Bh - (22.0f + Nd * 28.0f)) * 0.5f;
+		D.TextBox(Tx, Ty, 20.0f, N ? N->Name : Ag.LockName, F(600, 13.5f), D.L.Ink);
+		Ty += 24.0f;
+		for (int32 Di = 0; Di < Nd; ++Di)
+		{
+			const FWbDeed& Dd = N->Deeds[Di];
+			const float Dh = 22.0f;
+			Pic(Dd.Picture, FWbRect(Tx, Ty, Dh, Dh));
+			const FString Nums = FString::Printf(TEXT("%s / %s"), *FWbDraw::Num(Dd.Have), *FWbDraw::Num(Dd.Need));
+			const FWbFont Nf = D.L.Number(12.5f);
+			const float Nw = D.TextW(Nums, Nf);
+			Bar(FWbRect(Tx + Dh + 6.0f, Ty + (Dh - D.L.ProgressH) * 0.5f, Tw - Dh - 14.0f - Nw, D.L.ProgressH), Dd.Need > 0 ? float(Dd.Have) / float(Dd.Need) : 0.0f, TEXT("works_node_deed"), S->Id, Di);
+			D.TextBox(X + Wd - Nw, Ty, Dh, Nums, Nf, Dd.bDone ? D.L.Accent : D.L.Ink);
+			Ty += 28.0f;
+		}
+		Y += Bh + 8.0f;
+	}
+	if (!Ag.bDormant)
+	{
+		D.Fill(FWbRect(X, Y, Wd, 1.0f), D.L.Edge);
+		Y += 10.0f;
+		const float Ls = 48.0f;
+		struct FL { FName Pic; bool bThere; FString Line; FName Click; };
+		TArray<FL> Links;
+		if (S->Kind == EWbSiteKind::Works)
+		{
+			for (const FWbGoodCount& G : S->Takes)
+			{
+				const bool bMissing = Lacks(G.Good) || (S->Lacks.Num() == 0 && Ag.MissingGood < 0 && S->Stall == 3);
+				const FWbGood* Gd = Ch.Good(G.Good);
+				Links.Add({ G.Picture, !bMissing, NoInputLine(Gd ? Gd->Id : NAME_None), NAME_None });
+			}
+		}
+		Links.Add({ WbPic::Station(), Stations.Num() > 0, FString(TEXT("No station in reach")), FName(TEXT("link_station")) });
+		if (S->Kind == EWbSiteKind::Camp) { Links.Add({ FName(TEXT("pic_trains")), bTrain && S->Stall != 2, FString(TEXT("Full: no train takes it")), NAME_None }); }
+		const float Gap = 26.0f, Tw = Links.Num() * Ls + (Links.Num() - 1) * Gap;
+		float Lx = X + (Wd - Tw) * 0.5f;
+		for (int32 i = 0; i < Links.Num(); ++i)
+		{
+			Link(FWbRect(Lx, Y, Ls, Ls), Links[i].Pic, Links[i].bThere, FName(*FString::Printf(TEXT("works_link_%d"), i)), Links[i].bThere ? FString() : Links[i].Line, Links[i].Click);
+			if (i + 1 < Links.Num()) { BoldIcon(TEXT("chevron_right"), Lx + Ls + (Gap - 14.0f) * 0.5f, Y + (Ls - 14.0f) * 0.5f, 14.0f, D.L.Ink3); }
+			Lx += Ls + Gap;
+		}
+		Y += Ls + 10.0f;
+	}
+	// the stations that serve it (a click opens one); the one a source sends to has the teal arrow
+	int32 Shown = 0;
+	for (const FWbSite* St : Stations)
+	{
 		if (Shown == 0) { D.Fill(FWbRect(X, Y, Wd, 1.0f), D.L.Edge); Y += 6.0f; }
-		const FWbSite& St = All[L];
 		const float Rh = 42.0f;
-		Row(FName(*FString::Printf(TEXT("open_station_%u"), St.Id)), FWbRect(X - 4.0f, Y, Wd + 8.0f, Rh), false, St.Name);
+		Row(FName(*FString::Printf(TEXT("open_station_%u"), St->Id)), FWbRect(X - 4.0f, Y, Wd + 8.0f, Rh), false, St->Name);
 		Pic(WbPic::Station(), FWbRect(X, Y + Rh * 0.5f - 27.0f, 54.0f, 54.0f));
-		D.TextBox(X + 64.0f, Y, Rh, St.Name, F(600, 13.5f), D.L.Ink);
-		if (S->SendsTo == St.Id) { BoldIcon(TEXT("arrow_right"), X + Wd - 22.0f, Y + (Rh - 18.0f) * 0.5f, 18.0f, D.L.Accent); }
+		const float Nw = D.TextBox(X + 64.0f, Y, Rh, St->Name, F(600, 13.5f), D.L.Ink);
+		// what waits on its platform, as small chips
+		float Cx = X + 64.0f + Nw + 10.0f;
+		for (const FWbGoodCount& G : St->Waiting) { if (G.Count > 0 && Cx + 60.0f < X + Wd - 24.0f) { Cx += Chip(Cx, Y + (Rh - 22.0f) * 0.5f, 22.0f, G.Picture, FString::FromInt(G.Count)) + 4.0f; } }
+		if (S->SendsTo == St->Id) { BoldIcon(TEXT("arrow_right"), X + Wd - 22.0f, Y + (Rh - 18.0f) * 0.5f, 18.0f, D.L.Accent); }
 		Y += Rh;
 		if (++Shown >= 3) { break; }
 	}
-	Y += 4.0f;
+	Y += 2.0f;
+}
+
+bool FWbPanels::LiveWindow(const FWbRect& R, int32 Kind, uint32 Id)
+{
+	// ui-alive's live window on the thing in the world: a second camera on it, drawn over the still picture as it
+	// comes in (true once it is fully there)
+#if WB_UI_ALIVE
+	const EWbLive What = Kind == 1 ? EWbLive::Works : Kind == 2 ? EWbLive::Station : Kind == 3 ? EWbLive::Train : Kind == 4 ? EWbLive::Town : Kind == 5 ? EWbLive::Depot : EWbLive::Camp;
+	return D.LiveView(R, What, Id, NAME_None, D.L.Radius - 2.0f);
+#else
+	return false;
+#endif
+}
+
+bool FWbPanels::FuelMark(uint32 Train, float Cx, float Cy, float Size, FName TipId)
+{
+	// a train whose fuel has run out crawls: the fuel's picture pale in a warm ring, a red "!" disc on it; the same
+	// mark on its card, its row in the list and its tag in the world
+	if (!WbAge::Crawls(Game, Train)) { return false; }
+	const FWbAgeTrain Ag = WbAge::Train(Game, Train);
+	const float Rr = Size * 0.5f;
+	const FWbRect R(Cx - Rr, Cy - Rr, Size, Size);
+	const float A = 0.55f + 0.45f * FMath::Sin(float(H.Now) * 4.0f);
+	D.Shadow(R, FWbShadowLayer{ 0.0f, 1.0f, 3.0f, FWbCol(0.16f, 0.11f, 0.05f, 0.3f) }, Rr);
+	D.Fill(R, FWbCol::Mix(D.L.CardSolid, D.L.Neg, 0.12f), Rr);
+	D.Stroke(R, D.L.Neg.MulA(0.5f + 0.5f * A), Rr, 1.5f, false);
+	Pic(Ag.FuelPicture.IsNone() ? FName(TEXT("good_coal")) : Ag.FuelPicture, R.Inset(Size * 0.14f), 0.7f, false, true);
+	const float Sr = FMath::Max(5.0f, Size * 0.24f);
+	const FWbRect Sd(R.R() - Sr * 2.0f + 3.0f, R.B() - Sr * 2.0f + 3.0f, Sr * 2.0f, Sr * 2.0f);
+	D.Fill(Sd, D.L.Neg, Sr);
+	D.TextBox(Sd.X, Sd.Y, Sd.H, TEXT("!"), FWbFont::W(700, Sr * 1.5f), FWbCol(1, 1, 1, 1), Sd.W, 0.5f);
+	if (!TipId.IsNone()) { Tip(TipId, R, TEXT("Out of coal: it crawls"), FString()); }
+	return true;
+}
+
+void FWbPanels::TownCard(const FWbRect& R, float& Y)
+{
+	// a town: its picture, its name and size (hamlet, village, town, city as four small pictures: as many lit as it has
+	// grown), houses and people as numbers, its growth as a bar that moves while it is served and three arrows for
+	// how fast, the next house filling, what it wants and gets as pictures, the stations in it
+	FWbAgeTown T;
+	if (!WbAge::Town(Game, Game->PanelId, T)) { return; }
+	const float X = R.X + Pad, Wd = R.W - 2 * Pad;
+	const float Y0 = Y;
+	Y += 12.0f;
+	Y += Portrait(FWbRect(X, Y, Wd, 132.0f), T.Picture.IsNone() ? FName(TEXT("pic_town")) : T.Picture, 4, T.Id) + 10.0f;
+	Header(R, Y0 + 17.0f);
+	// the name; beside it its houses as a number (and its people, where the game counts them apart)
+	{
+		D.TextBox(X, Y, 26.0f, T.Name, F(700, 18.0f), D.L.Ink);
+		const FWbFont Nf = D.L.Number(16.0f);
+		float Rx = X + Wd;
+		auto Count = [&](FName Icon, const TCHAR* Key, int64 V, const TCHAR* TipName)
+		{
+			const FString Nm = FWbDraw::Num(Roll(Key, T.Id, V));
+			const float Nw = D.TextW(FWbDraw::Num(V), Nf);
+			D.TextBox(Rx - Nw, Y, 26.0f, Nm, Nf, D.L.Ink, Nw, 1.0f);
+			BoldIcon(Icon, Rx - Nw - 24.0f, Y + 4.0f, 18.0f, D.L.Ink2);
+			Hint(FWbRect(Rx - Nw - 26.0f, Y, Nw + 26.0f, 26.0f), FName(Key), TipName);
+			Rx -= Nw + 40.0f;
+		};
+		if (T.People != T.Houses) { Count(TEXT("passengers"), TEXT("town_people"), T.People, TEXT("People")); }
+		Count(TEXT("home"), TEXT("town_houses"), T.Houses, TEXT("Houses"));
+		Y += 26.0f + 8.0f;
+	}
+	// its size as a picture: hamlet, village, town, city in a row; the one it is has the teal edge, those it has
+	// outgrown stay in colour, those to come are pale
+	{
+		const FName Pics[4] = { TEXT("town_hamlet"), TEXT("town_village"), TEXT("town_town"), TEXT("town_city") };
+		const TCHAR* Names[4] = { TEXT("Hamlet"), TEXT("Village"), TEXT("Town"), TEXT("City") };
+		const float Gp = 16.0f, Tw = (Wd - 3 * Gp) / 4.0f, Th = 52.0f;
+		for (int32 i = 0; i < 4; ++i)
+		{
+			const FWbRect Tr(X + i * (Tw + Gp), Y, Tw, Th);
+			const bool bNow = i == T.Size, bOn = i <= T.Size;
+			D.Fill(Tr, bNow ? D.L.WellActive : D.L.Well, D.L.RadiusWell + 1.0f);
+			if (bNow) { D.Fill(Tr, D.L.AccentWash, D.L.RadiusWell + 1.0f); D.Stroke(Tr, D.L.Accent, D.L.RadiusWell + 1.0f, 2.0f, false); }
+			else { D.Stroke(Tr, D.L.Edge, D.L.RadiusWell + 1.0f); }
+			D.PushClip(Tr.Inset(1.0f));
+			Pic(Pics[i], FWbRect(Tr.X + (Tr.W - 62.0f) * 0.5f, Tr.Y + (Tr.H - 62.0f) * 0.5f, 62.0f, 62.0f), bOn ? 1.0f : 0.55f, false, !bOn);
+			D.PopClip();
+			if (i < 3) { BoldIcon(TEXT("chevron_right"), Tr.R() + (Gp - 12.0f) * 0.5f, Tr.Y + (Th - 12.0f) * 0.5f, 12.0f, i < T.Size ? D.L.Accent : D.L.Ink3); }
+			Hint(Tr, FName(*FString::Printf(TEXT("town_size_%d"), i)), Names[i]);
+		}
+		Y += Th + 10.0f;
+	}
+	// growth: toward the next size, and how fast (three arrows: asleep, slow, steady, fast). Served now: a light runs
+	// along the bar. Under it the next house filling (a building site while one is being built).
+	{
+		const float Bh = 12.0f;
+		const bool bTop = T.NextAt <= 0;
+		const float Fr = bTop && T.Size >= 3 ? 1.0f : FMath::Clamp(T.TierProgress, 0.0f, 1.0f);
+		const FString Nums = bTop ? FWbDraw::Num(T.People) : FString::Printf(TEXT("%s / %s"), *FWbDraw::Num(T.People), *FWbDraw::Num(T.NextAt));
+		const FWbFont Nf = D.L.Number(13.0f);
+		const float Nw = D.TextW(Nums, Nf);
+		const float Pw = 3 * 9.0f + 6.0f;      // the pace arrows
+		const float Bx = X + 26.0f, Bw = Wd - 26.0f - Nw - 10.0f - Pw - 6.0f;
+		BoldIcon(T.People != T.Houses ? FName(TEXT("passengers")) : FName(TEXT("home")), X, Y + 3.0f, 18.0f, D.L.Ink2);
+		const FWbRect Br(Bx, Y + (24.0f - Bh) * 0.5f, Bw, Bh);
+		const float Shown = Ease(TEXT("town_tier"), T.Id, 0.0f, Fr, 90.0f);
+		D.Fill(Br, D.L.Trough, Bh * 0.5f);
+		const float Fw = FMath::Max(Bh, Br.W * Shown);
+		D.Fill(FWbRect(Br.X, Br.Y, Fw, Bh), D.L.Accent, Bh * 0.5f);
+		if (T.bGrowing)
+		{
+			// the light: a short pale band that runs along the filled part, faster as the town grows faster
+			const float Ph = FMath::Fmod(float(H.Now) * (0.35f + 0.25f * T.Pace), 1.0f);
+			const float Lx = Br.X + (Fw + 36.0f) * Ph - 36.0f;
+			D.PushClip(FWbRect(Br.X, Br.Y, Fw, Bh));
+			D.Fill(FWbRect(Lx, Br.Y, 36.0f, Bh), FWbCol(1, 1, 1, 0.4f), Bh * 0.5f);
+			D.PopClip();
+		}
+		D.TextBox(Br.R() + 10.0f, Y, 24.0f, Nums, Nf, D.L.Ink);
+		// the pace: three small arrows up, as many lit as it is fast; the lit ones lift in turn
+		for (int32 i = 0; i < 3; ++i)
+		{
+			const bool bOn = i < T.Pace;
+			const float Lift = bOn ? -2.5f * FMath::Max(0.0f, FMath::Sin(float(H.Now) * 4.0f - i * 0.9f)) : 0.0f;
+			const float Ax = X + Wd - Pw + 3.0f + i * 9.0f, Ay = Y + 12.0f + Lift;
+			D.Lines({ FVector2f(Ax, Ay + 3.5f), FVector2f(Ax + 4.0f, Ay - 3.5f), FVector2f(Ax + 8.0f, Ay + 3.5f) }, bOn ? D.L.Accent : D.L.Ink3.MulA(0.45f), 2.2f);
+		}
+		Hint(FWbRect(X, Y, Wd, 24.0f), TEXT("town_growth"), TEXT("Growth"));
+		Y += 24.0f + 4.0f;
+		// the next house
+		Pic(TEXT("pic_site"), FWbRect(X - 3.0f, Y - 8.0f, 24.0f, 24.0f), T.Building > 0 ? 1.0f : 0.7f, true, T.Building == 0);
+		Bar(FWbRect(Bx, Y + 1.0f, Bw, 6.0f), FMath::Clamp(T.Growth, 0.0f, 1.0f), TEXT("town_house"), T.Id, 0, T.bGrowing ? 1.0f : 0.6f);
+		if (T.Building > 0) { D.TextBox(Bx + Bw + 10.0f, Y - 6.0f, 20.0f, FString::Printf(TEXT("+%d"), T.Building), Nf, D.L.Accent); }
+		Hint(FWbRect(X, Y - 8.0f, Wd, 24.0f), TEXT("town_house"), TEXT("The next house"));
+		Y += 10.0f + 12.0f;
+	}
+	// what it wants: a slot per want (passengers, then goods). It comes: a teal tick and under it how well it is
+	// supplied as a small bar; asked and not brought: the ghost with a plus; not asked yet: a padlock (its node on
+	// hover)
+	if (T.Wants.Num() > 0)
+	{
+		D.Fill(FWbRect(X, Y, Wd, 1.0f), D.L.Edge);
+		Y += 10.0f;
+		const float Ls = 52.0f, Gap = (Wd - T.Wants.Num() * Ls) / float(T.Wants.Num() + 1);
+		float Lx = X + Gap;
+		for (int32 i = 0; i < T.Wants.Num(); ++i)
+		{
+			const FWbAgeWant& Wn = T.Wants[i];
+			const FWbRect Lr(Lx, Y, Ls, Ls);
+			const FName Tid(*FString::Printf(TEXT("town_want_%d"), i));
+			if (Wn.bLocked)
+			{
+				D.Fill(Lr, D.L.Well, D.L.RadiusWell + 1.0f);
+				D.Stroke(Lr, D.L.Edge, D.L.RadiusWell + 1.0f);
+				Pic(Wn.Picture, Lr.Inset(4.0f), 0.6f, false, true);
+				D.Padlock(Lr.R() - 9.0f, Lr.B() - 9.0f, 16.0f);
+				H.Tip(Tid, Lr, Wn.LockName, FString(), Wn.LockPicture);
+			}
+			else
+			{
+				Link(Lr, Wn.Picture, Wn.bServed, Tid, Wn.bServed ? FString() : FString(TEXT("Nobody brings it")));
+				Bar(FWbRect(Lr.X, Lr.B() + 6.0f, Lr.W, 5.0f), FMath::Clamp(Wn.Fed, 0.0f, 1.0f), TEXT("town_fed"), T.Id, i, Wn.bServed ? 1.0f : 0.6f);
+			}
+			Lx += Ls + Gap;
+		}
+		Y += Ls + 11.0f + 8.0f;
+	}
+	// its passengers, three groups: waiting at its stations; got off here in all (an arrow into the houses); left
+	// from here in all (an arrow out of them)
+	if (T.Stations.Num() > 0)
+	{
+		const FName Pp = T.Wants.Num() > 0 ? T.Wants[0].Picture : FName(TEXT("good_passengers"));
+		const FWbFont Nf = D.L.Number(14.0f);
+		const float Gw = Wd / 3.0f;
+		// waiting
+		BoldIcon(TEXT("cargo_waiting"), X, Y + 5.0f, 16.0f, D.L.Ink2);
+		Chip(X + 20.0f, Y, 26.0f, Pp, FWbDraw::Num(T.PaxWaiting));
+		// in
+		{
+			const float Gx = X + Gw + 6.0f;
+			BoldIcon(TEXT("arrow_right"), Gx, Y + 4.0f, 18.0f, D.L.Accent);
+			BoldIcon(TEXT("home"), Gx + 19.0f, Y + 4.0f, 18.0f, D.L.Ink);
+			D.TextBox(Gx + 44.0f, Y, 26.0f, FWbDraw::Num(Roll(TEXT("town_in"), T.Id, T.PaxIn)), Nf, D.L.Ink);
+		}
+		// out
+		{
+			const float Gx = X + 2 * Gw + 6.0f;
+			BoldIcon(TEXT("home"), Gx, Y + 4.0f, 18.0f, D.L.Ink);
+			BoldIcon(TEXT("arrow_right"), Gx + 19.0f, Y + 4.0f, 18.0f, D.L.Ink2);
+			D.TextBox(Gx + 44.0f, Y, 26.0f, FWbDraw::Num(Roll(TEXT("town_out"), T.Id, T.PaxOut)), Nf, D.L.Ink);
+		}
+		D.Fill(FWbRect(X + Gw - 4.0f, Y + 4.0f, 1.0f, 18.0f), D.L.Divider);
+		D.Fill(FWbRect(X + 2 * Gw - 4.0f, Y + 4.0f, 1.0f, 18.0f), D.L.Divider);
+		Hint(FWbRect(X, Y, Wd, 26.0f), TEXT("town_pax"), TEXT("Passengers: waiting, arrived, left"));
+		Y += 26.0f + 8.0f;
+	}
+	// the stations in it (a click opens one), what waits on each as chips
+	int32 Shown = 0;
+	for (uint32 Sid : T.Stations)
+	{
+		const FWbSite* St = Game->Chain().Site(EWbSiteKind::Station, Sid);
+		if (Shown == 0) { D.Fill(FWbRect(X, Y, Wd, 1.0f), D.L.Edge); Y += 6.0f; }
+		const float Rh = 42.0f;
+		const FString Name = Game->StationName(Sid);
+		Row(FName(*FString::Printf(TEXT("open_station_%u"), Sid)), FWbRect(X - 4.0f, Y, Wd + 8.0f, Rh), false, Name);
+		Pic(WbPic::Station(), FWbRect(X, Y + Rh * 0.5f - 27.0f, 54.0f, 54.0f));
+		const float Nw = D.TextBox(X + 64.0f, Y, Rh, Name, F(600, 13.5f), D.L.Ink);
+		float Cx = X + 64.0f + Nw + 10.0f;
+		if (St) { for (const FWbGoodCount& G : St->Waiting) { if (G.Count > 0 && Cx + 60.0f < X + Wd) { Cx += Chip(Cx, Y + (Rh - 22.0f) * 0.5f, 22.0f, G.Picture, FString::FromInt(G.Count)) + 4.0f; } } }
+		Y += Rh;
+		if (++Shown >= 4) { break; }
+	}
+	if (Shown == 0)
+	{
+		// no station yet: the one thing to add, as the ghost
+		D.Fill(FWbRect(X, Y, Wd, 1.0f), D.L.Edge);
+		Y += 10.0f;
+		Link(FWbRect(X + (Wd - 48.0f) * 0.5f, Y, 48.0f, 48.0f), WbPic::Station(), false, TEXT("town_station"), TEXT("No station in reach"), FName(TEXT("link_station")));
+		Y += 48.0f + 6.0f;
+	}
+	Y += 2.0f;
 }
 
 void FWbPanels::List(const FWbRect& R, float& Y)
@@ -867,7 +1389,8 @@ void FWbPanels::List(const FWbRect& R, float& Y)
 		Row(FName(*FString::Printf(TEXT("open_train_%u"), T.id)), Rr, false, TrainName(T.id) + TEXT(": ") + WbT(Game->TrainStatusText(T)));
 		D.TextBox(X, Y, Rh, FString::FromInt(int32(T.id)), D.L.Number(12.5f), D.L.Ink2, 20.0f, 1.0f);
 		Strip(X + 28.0f, Y + 6.0f, Rh - 12.0f, SidePics(T), Wd - 62.0f);
-		if (!TrainStall(T.id, X + Wd - 13.0f, Y + Rh * 0.5f, 24.0f, FName(*FString::Printf(TEXT("stall_list_%u"), T.id)))) { BoldIcon(St, X + Wd - 22.0f, Y + (Rh - 18.0f) * 0.5f, 18.0f, bWarn ? D.L.Neg : St == FName(TEXT("running_v1")) ? D.L.Accent : D.L.Ink); }
+		if (FuelMark(T.id, X + Wd - 13.0f, Y + Rh * 0.5f, 26.0f, FName(*FString::Printf(TEXT("fuel_list_%u"), T.id)))) {}
+		else if (!TrainStall(T.id, X + Wd - 13.0f, Y + Rh * 0.5f, 24.0f, FName(*FString::Printf(TEXT("stall_list_%u"), T.id)))) { BoldIcon(St, X + Wd - 22.0f, Y + (Rh - 18.0f) * 0.5f, 18.0f, bWarn ? D.L.Neg : St == FName(TEXT("running_v1")) ? D.L.Accent : D.L.Ink); }
 		Y += Rh;
 	}
 	if (Trains.Num() > MaxRows)
@@ -886,6 +1409,8 @@ void FWbPanels::Dock()
 	// on the right edge, a little above the middle, under the icon tray (as the mock-up)
 	const FWbRect R(H.W - DockW - D.L.Margin, FMath::Max(H.BarBottom + 8.0f, 300.0f), DockW, 0.0f);
 	// the card goes behind content whose height is known only once it is laid out: commands kept for it
+	static float LastH = 300.0f;
+	ArriveBegin(TEXT("dock"), int64(Game->Panel), Game->PanelId, FWbRect(R.X, R.Y, R.W, LastH), 4);
 	const int32 At = D.Hole(10);
 	float Y = R.Y;
 	switch (Game->Panel)
@@ -893,24 +1418,30 @@ void FWbPanels::Dock()
 	case EWbPanel::Train: Train(R, Y); break;
 	case EWbPanel::Depot: Depot(R, Y); break;
 	case EWbPanel::Station: Station(R, Y); break;
-	case EWbPanel::Works: WorksCard(R, Y); break;     // round 3
+	case EWbPanel::Works: WorksCard(R, Y); break;     // a source or a works
+	case EWbPanel::Town: TownCard(R, Y); break;       // 2b
 	default: List(R, Y); break;
 	}
 	const FWbRect Full(R.X, R.Y, R.W, FMath::Max(60.0f, Y - R.Y + 12.0f));
 	D.FillHole(At);
 	Card(Full);
 	D.EndHole();
+	ArriveEnd();
+	LastH = Full.H;
 }
 
 void FWbHud::Dock()
 {
-	FWbPanels(*this).Dock();
+	FWbPanels P(*this);
+	P.Dock();
+	P.SaveScreen();     // until ui-alive calls it from Paint (then it is drawn over the title too)
 }
 
 extern float GWbResearchScroll;     // Ui/WbResearchUi.cpp
 
 void FWbHud::Wheel(float Delta)
 {
+	if (FWbSaveUi::IsOpen()) { FWbSaveUi::Wheel(Delta); return; }
 	if (Game->Chain().IsResearchOpen()) { GWbResearchScroll -= Delta * 120.0f; return; }
 	if (Game->Panel == EWbPanel::TrainList) { ListScroll -= FMath::RoundToInt32(Delta * 3.0f); }
 }
@@ -1035,7 +1566,7 @@ void FWbHud::TrainMark()
 		Tip(FName(TEXT("train_mark")), R.Inset(-4.0f), UTF8_TO_TCHAR(Game->Core().wait_text(Game->PanelId).c_str()), FString());
 	}
 	// round 3: standing with wagons that fit nothing here, or waiting its turn: the mark beside the tag
-	FWbPanels(*this).TrainStall(Game->PanelId, R.R() + 13.0f, R.Y + R.H * 0.5f, 22.0f, TEXT("train_tag_stall"));
+	if (!FWbPanels(*this).FuelMark(Game->PanelId, R.R() + 14.0f, R.Y + R.H * 0.5f, 24.0f, TEXT("train_tag_fuel"))) { FWbPanels(*this).TrainStall(Game->PanelId, R.R() + 13.0f, R.Y + R.H * 0.5f, 22.0f, TEXT("train_tag_stall")); }
 	// a small pointer down to the engine
 	const TArray<FVector2f> Tip = { FVector2f(S.X - 4.0f, R.B()), FVector2f(S.X, R.B() + 5.0f), FVector2f(S.X + 4.0f, R.B()) };
 	D.Lines(Tip, D.L.Accent, 2.0f);

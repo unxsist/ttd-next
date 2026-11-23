@@ -211,15 +211,15 @@ bool FWbTools::CommandNow(wbg::Cmd& C, TArray<wbg::PieceRef>& ExtraRed) const
 			C.kind = wbg::CmdKind::RemoveTunnel; C.x = Tx; C.y = Ty;
 			return true;
 		}
+		// right after a tunnel is dug the pointer still rests on its mouth: no red "a tunnel is in the way" until it moves
+		// (playtest 2b finding 8, as for the works); any other tile ends the quiet
+		if (HoverTile == QuietTile) { return false; }
+		QuietTile = FIntPoint(-1, -1);
 		// Only a plain incline can be an entrance: elsewhere the tool says what to point at, without a red ghost.
 		const int32 h[4] = { Core.point(Tx, Ty), Core.point(Tx + 1, Ty), Core.point(Tx, Ty + 1), Core.point(Tx + 1, Ty + 1) };
 		const int32 Lo = FMath::Min(FMath::Min(h[0], h[1]), FMath::Min(h[2], h[3])), Hi = FMath::Max(FMath::Max(h[0], h[1]), FMath::Max(h[2], h[3]));
 		const bool bIncline = Hi == Lo + 1 && ((h[0] == h[1] && h[2] == h[3]) || (h[0] == h[2] && h[1] == h[3]));
 		if (!bIncline) { return false; }
-		// right after a tunnel is dug the pointer still rests on its mouth: no red "a tunnel is in the way" until it moves
-		// (playtest 2b finding 8, as for the works)
-		if (HoverTile == QuietTile) { return false; }
-		QuietTile = FIntPoint(-1, -1);
 		C.kind = wbg::CmdKind::BuildTunnel; C.x = Tx; C.y = Ty;
 		return true;
 	}

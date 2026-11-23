@@ -58,7 +58,7 @@ struct FWbAgeState
 	TSet<int32> WaitAnswered;               // a source was added since: that deed is never ringed again
 	TMap<int32, TArray<TPair<int64, int64>>> DeedHist;  // node * 16 + deed -> (tick, have), one sample every 3 s of game time
 	uint64 DeedSampledAt = 0;
-	TMap<uint32, uint32> SceneryStop;       // a coach train on a map without the age: the station it last stood at (0 under way)
+	TMap<uint32, uint32> SceneryStop;       // a coach train on a map without the age: the station it last stood at
 };
 
 class FWbAgeImpl
@@ -293,7 +293,7 @@ void FWbChain::FillAge(float Dt)
 		{
 			int32 Coaches = 0;
 			for (wbg::VehicleKind K : I.vehicles) { Coaches += K == wbg::VehicleKind::Coach ? 1 : 0; }
-			uint32& Was = St.SceneryStop.FindOrAdd(I.id, 0);
+			uint32& Was = St.SceneryStop.FindOrAdd(I.id, 0);     // the station it last stood at (a stop elsewhere is a new one)
 			const uint32 Now_ = I.standing && !I.depot ? I.status_station : 0;
 			if (Coaches > 0 && Now_ != 0 && Now_ != Was && St.bPrimed)
 			{
@@ -309,7 +309,7 @@ void FWbChain::FillAge(float Dt)
 					++SceneryPeopleEvents;
 				}
 			}
-			Was = Now_;
+			if (Now_ != 0) { Was = Now_; }     // a train that stands, rolls a little and stands again at one platform: one stop
 		}
 		const wbg::TrainLoad L = C.train_cargo(I.id);
 		TMap<int32, int32> Tot;

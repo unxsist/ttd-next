@@ -434,6 +434,10 @@ jshot n3_game_ironworks_ghost
 xclick
 expect exec_ok
 expect works 2
+# what it cost rises from the pointer as the good's picture and its count (playtest 2b finding 8); no red ghost on it
+wait 8
+jshot n3_game_payment_picture
+expect preview_none
 waitsec 0.8
 tool none
 bail

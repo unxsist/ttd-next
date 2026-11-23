@@ -2060,7 +2060,7 @@ void FWbDraw::Leader(float X0, float X1, float Y, float Alpha)
 void FWbDraw::Stamp(float Cx, float Cy, float Size, float Alpha)
 {
 	const FWbRect R(Cx - Size * 0.5f, Cy - Size * 0.5f, Size, Size);
-	if (FWbUiPictures::Get().Has(FName(TEXT("mark_stamp")))) { Picture(FName(TEXT("mark_stamp")), R, FWbCol(1, 1, 1, Alpha)); return; }
+	if (FWbUiPictures::Get().Has(FName(TEXT("mark_stamp")))) { Picture(FName(TEXT("mark_stamp")), R, FWbCol(0.86f, 0.8f, 0.8f, Alpha)); return; }     // a touch deeper: oxblood, not signal red
 	Stroke(R.Inset(Size * 0.06f), L.Stamp.MulA(Alpha), Size * 0.44f, FMath::Max(1.5f, Size * 0.09f), false);
 	IconBold(FName(TEXT("check")), R.X + Size * 0.22f, R.Y + Size * 0.22f, Size * 0.56f, L.Stamp.MulA(Alpha));
 }

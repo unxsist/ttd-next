@@ -213,7 +213,7 @@ bool FWbTools::CommandNow(wbg::Cmd& C, TArray<wbg::PieceRef>& ExtraRed) const
 		}
 		// right after a tunnel is dug the pointer still rests on its mouth: no red "a tunnel is in the way" until it moves
 		// (playtest 2b finding 8, as for the works); any other tile ends the quiet
-		if (HoverTile == QuietTile) { return false; }
+		if (InQuiet()) { return false; }
 		QuietTile = FIntPoint(-1, -1);
 		// Only a plain incline can be an entrance: elsewhere the tool says what to point at, without a red ghost.
 		const int32 h[4] = { Core.point(Tx, Ty), Core.point(Tx + 1, Ty), Core.point(Tx, Ty + 1), Core.point(Tx + 1, Ty + 1) };
@@ -279,7 +279,7 @@ bool FWbTools::CommandNow(wbg::Cmd& C, TArray<wbg::PieceRef>& ExtraRed) const
 			return true;
 		}
 		// right after a works is placed the pointer still rests on it: no red "a works is in the way" until it moves
-		if (HoverTile == QuietTile) { return false; }
+		if (InQuiet()) { return false; }
 		QuietTile = FIntPoint(-1, -1);
 		const FIntRect R = WorksTiles();
 		C.kind = wbg::CmdKind::PlaceWorks; C.x = R.Min.X; C.y = R.Min.Y; C.dir = uint8(WorksTurn & 1);
@@ -741,7 +741,14 @@ void FWbTools::Release()
 		LastExec = Game->Exec(C);
 		bLastExecOk = LastExec.ok;
 		++ExecCount;
-		if (LastExec.ok && (C.kind == wbg::CmdKind::PlaceWorks || C.kind == wbg::CmdKind::BuildTunnel)) { QuietTile = HoverTile; }     // 2a (playtest finding 7); 2b finding 8: a tunnel too
+		if (LastExec.ok && (C.kind == wbg::CmdKind::PlaceWorks || C.kind == wbg::CmdKind::BuildTunnel))
+		{
+			// the pointer rests on what was just built: no red "is in the way" until it leaves it (a tall works, seen from
+			// the game's camera, puts its roof under the pointer a tile or two from where it was clicked)
+			QuietTile = HoverTile;
+			const FIntRect Wt = WorksTiles();
+			QuietReach = C.kind == wbg::CmdKind::PlaceWorks ? FMath::Max(Wt.Width(), Wt.Height()) / 2 + 1 : 1;
+		}     // 2a (playtest finding 7); 2b finding 8: a tunnel too
 		// a refusal is remembered for a moment: Ctrl+Z right after it must not undo something else (playtest 2a finding 21)
 		RefusedAt = LastExec.ok ? -1e9 : FPlatformTime::Seconds();
 		if (LastExec.ok && C.kind == wbg::CmdKind::PlaceSuggested) { PinnedSuggest = FIntPoint(-1, -1); SuggestTile = HoverTile; }     // signals-2: placed

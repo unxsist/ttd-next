@@ -29,6 +29,8 @@ public:
 	/** 2a: the Works tool's quarter turns (Z) and the footprint it would take round the tile under the pointer. */
 	int32 WorksTurn = 0;
 	mutable FIntPoint QuietTile = FIntPoint(-1, -1);     // just placed a works here: no ghost until the pointer moves
+	mutable int32 QuietReach = 0;   // 2b (finding 8): tiles round QuietTile that stay quiet (a tall works moves the tile under the pointer)
+	bool InQuiet() const { return QuietTile.X >= 0 && FMath::Abs(HoverTile.X - QuietTile.X) <= QuietReach && FMath::Abs(HoverTile.Y - QuietTile.Y) <= QuietReach; }
 	FIntRect WorksTiles() const;
 	/** Add stop: the station or depot under the pointer (0 none) while picking orders. */
 	uint32 PickStation = 0, PickDepot = 0;

@@ -189,7 +189,7 @@ private:
 	void SignalTags();
 	float BarBottom = 0.0f;     // the top of the screen's free area (no bar at the top since 2a: 0)
 	// ---- ui-alive (n3): flights, flourishes, what changed since last frame (Ui/WbAlive.cpp) ----
-	struct FFly { FName Picture; FVector2f From, To; float Size = 26.0f, Age = 0.0f, Delay = 0.0f, Dur = 0.55f; uint64 Bump = 0; int32 Good = -1; int32 Amount = 0; bool bIn = true; bool bWorldTo = false; FVector World = FVector::ZeroVector; float Arc = 0.0f; };
+	struct FFly { FName Picture; FVector2f From, To; float Size = 26.0f, Age = 0.0f, Delay = 0.0f, Dur = 0.55f; uint64 Bump = 0; int32 Good = -1; int32 Amount = 0; bool bIn = true; bool bWorldTo = false; FVector World = FVector::ZeroVector; float Arc = 0.0f; float Swoop = 0.0f; /* > 0: it comes into (or leaves) the chip from below by this much */ };
 	TArray<FFly> Flies;
 	struct FPuff { FVector2f At; float Age = 0.0f; };
 	TArray<FPuff> Puffs;                   // where a paid good landed: a small ring
@@ -223,6 +223,7 @@ private:
 	bool bTrayWasOpen = false;
 	FName TrayAnchor;
 	float BarLineX = -1.0f, BarLineAlpha = 0.0f;     // the teal line under the tool in hand
+	uint64 PaintedFrame = ~0ull;                    // the frame last painted (a frame painted twice passes its time once)
 	float BusyLeft = 0.0f, BusyClock = 0.0f;     // uibusy (measuring)
 	int32 BusyStep = 0;
 

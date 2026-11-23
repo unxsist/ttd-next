@@ -147,7 +147,9 @@ namespace
 		const float Fine = FMath::Clamp(Tune.F(TEXT("ui.live_scale"), 1.25f), 0.5f, 2.0f);
 		const int32 Tw = FMath::Clamp(FMath::RoundToInt(DeviceW * Fine / 8.0f) * 8, 64, 1024), Th = FMath::Clamp(FMath::RoundToInt(DeviceH * Fine / 8.0f) * 8, 64, 1024);
 		UTextureRenderTarget2D* Rt = GLive.Target.Get();
-		if (!Rt || Rt->SizeX != Tw || Rt->SizeY != Th)
+		// (the size is the first asker's in a frame: a second card showing the same thing at another size shares the
+		// picture; it must not make the target anew every frame)
+		if (!Rt || (bFirstThisFrame && (Rt->SizeX != Tw || Rt->SizeY != Th)))
 		{
 			Rt = NewObject<UTextureRenderTarget2D>(GetTransientPackage(), NAME_None, RF_Transient);
 			Rt->RenderTargetFormat = Tune.F(TEXT("ui.live_srgb"), 0.0f) > 0.5f ? RTF_RGBA8_SRGB : RTF_RGBA8;

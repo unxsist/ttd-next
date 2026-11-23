@@ -89,6 +89,7 @@ void FWbHud::FlyToStock(int32 Good, int32 Count, const FVector& World)
 		F.Amount = i == N - 1 ? Left : Count / N;     // its share of the count: the chip's number goes up by it on landing
 		Left -= F.Amount;
 		F.bIn = true;
+		F.Swoop = FMath::Clamp(FVector2f::Distance(F.From, F.To) * 0.28f, 70.0f, 210.0f);     // up into the chip from below, never across its number
 	}
 }
 
@@ -111,6 +112,7 @@ void FWbHud::FlyFromStock(int32 Good, int32 Count, const FVector& World)
 		if (Flies.Num() == Before) { break; }
 		FFly& F = Flies.Last();
 		F.Good = Good; F.bIn = false; F.bWorldTo = true; F.World = World;
+		F.Swoop = FMath::Clamp(FVector2f::Distance(F.From, F.To) * 0.28f, 70.0f, 210.0f);     // it drops out of the chip's underside
 		F.To += FVector2f(float((i * 29) % 17) - 8.0f, float((i * 41) % 11) - 5.0f);
 	}
 }
@@ -309,7 +311,10 @@ void FWbHud::AliveDraw(float Dt)
 		const float Len = FMath::Max(1.0f, Dir.Size());
 		FVector2f Nrm(-Dir.Y / Len, Dir.X / Len);
 		if (Nrm.Y > 0.0f) { Nrm = -Nrm; }
-		const FVector2f Mid = (F.From + F.To) * 0.5f + Nrm * F.Arc;
+		FVector2f Mid = (F.From + F.To) * 0.5f + Nrm * F.Arc;
+		// to or from a stock chip: the curve's turning point hangs under the chip, so the picture rises into it (or
+		// drops out of it) from below
+		if (F.Swoop > 0.0f) { const FVector2f Chip = F.bIn ? F.To : F.From, Far = F.bIn ? F.From : F.To; Mid = FVector2f(Chip.X + (Far.X - Chip.X) * 0.12f, Chip.Y + F.Swoop); }
 		auto At = [&](float U) { const float V = 1.0f - U; return F.From * (V * V) + Mid * (2.0f * V * U) + F.To * (U * U); };
 		// small where it leaves, largest on the way, a little smaller where it lands
 		const float Grow = FMath::Clamp(T / 0.18f, 0.0f, 1.0f);

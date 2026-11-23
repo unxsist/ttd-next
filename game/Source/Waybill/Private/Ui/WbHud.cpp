@@ -361,6 +361,10 @@ void FWbHud::Settings()
 
 void FWbHud::Paint(FSlateWindowElementList& Out, int32& Layer, const FVector2f& Origin, const FVector2f& Size, float Dt)
 {
+	// ui-alive: a frame painted twice passes its time once (a still with the interface in it paints the interface a
+	// second time: every clock here ran double while a film was taken)
+	if (GFrameCounter == PaintedFrame) { Dt = 0.0f; }
+	PaintedFrame = GFrameCounter;
 	Now += Dt;
 	ToastLeft = FMath::Max(0.0f, ToastLeft - Dt);
 	// ui-alive: the interface's motion runs on the frames' own time; one setting switches all of it off

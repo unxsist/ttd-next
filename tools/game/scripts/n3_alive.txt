@@ -15,7 +15,7 @@ wait 40
 # ---- clip "bar": buttons wake under the pointer, a tray folds out and another takes its place, a padlock shakes
 xmouse 1720 760
 wait 20
-filmui bar 5.5 60
+filmui bar 6.4 60
 wait 12
 xmouse ui:tool_track
 wait 24
@@ -48,7 +48,7 @@ wait 14
 xmouse ui:tool_tunnel
 wait 14
 xclick
-wait 50
+wait 70
 xkey Escape
 wait 40
 tool none

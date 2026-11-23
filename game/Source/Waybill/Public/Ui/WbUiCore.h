@@ -338,7 +338,7 @@ namespace WbEase
 	inline float Bump(float T) { T = FMath::Clamp(T, 0.0f, 1.0f); return FMath::Sin(T * PI); }
 }
 
-class WAYBILL_API FWbMotion
+class WAYBILL_API FWbUiMotion
 {
 public:
 	/** Settings: Motion. Off: To, From, Spring and Roll give the target, Shot gives 1. */
@@ -391,6 +391,13 @@ enum class EWbArrive : uint8 { Fade, Rise, Drop, FromLeft, FromRight, Pop };
 /** What a live window looks at (FWbDraw::LiveView): the id is the core's (a train, a station, a depot), the site's
  *  (FWbSite::Id of a camp or a works) or a town's index. */
 enum class EWbLive : uint8 { Train, Camp, Works, Station, Depot, Town };
+/** The live window's source (Ui/WbLiveView.cpp sets it): the picture of a thing in the world at a device size and
+ *  how far it is faded in (0..1). Null: no live windows. */
+WAYBILL_API extern UTexture* (*GWbLiveViewAsk)(EWbLive What, uint32 Id, int32 DeviceW, int32 DeviceH, float& OutAlpha);
+/** The live windows look into this game's world (FWbHud::Init calls it; Ui/WbLiveView.cpp). */
+WAYBILL_API void WbLiveViewBind(class UWbGame* Game);
+/** How many pictures the live window has taken since the game began (measuring). */
+WAYBILL_API int32 WbLiveViewTaken();
 // ---- end ui-alive motion ----
 
 /** The display list. Coordinates are reference pixels; Flush snaps to device pixels. */
@@ -482,9 +489,9 @@ public:
 	/** A count as text: thousands grouped as the language writes them ("1,400" / "1.400"). */
 	static FString Num(int64 V);
 
-	// ---- ui-alive: motion (see FWbMotion above; the manner is the same everywhere) ----
+	// ---- ui-alive: motion (see FWbUiMotion above; the manner is the same everywhere) ----
 	/** The springs and one-shots. */
-	FWbMotion M;
+	FWbUiMotion M;
 	/** A card, a tray or a tray icon that arrives and leaves softly: everything drawn until EndArrive belongs to it.
 	 *  While it arrives it fades in and moves the last few pixels into place (How); when it is no longer drawn it
 	 *  leaves the same way back by itself (the list replays what it last drew, fading, for about 120 ms: the caller
@@ -496,6 +503,8 @@ public:
 	float Arrived(uint64 Key) const;
 	/** Where what is leaving is drawn in the order (the HUD calls it once, under the bar; never called: at the end). */
 	void Leaving();
+	/** Nothing leaves softly this frame: what is gone is gone (a screen change, the clean picture of a note). */
+	void NoLeaving() { bNoLeaving = true; }
 	/** A control's motion. FWbHud::Hit calls Touch; the look's calls drawn right after with the same rectangle
 	 *  (Well, PictureButton, Tile, RoundButton, RoundPicture) then lift under the pointer and dip when pressed.
 	 *  What a caller draws over a control itself (a symbol on a RoundButton, a number in a Well) goes between
@@ -561,13 +570,16 @@ private:
 	double Now = 0.0;
 	// ui-alive: the control being drawn (Touch), the cards that arrive and leave
 	struct FCtlMotion { uint64 Key = 0; FWbRect R; float Hover = 0.0f, Press = 0.0f; bool bLocked = false; };
+	void WakePicture(FName Pic, FName FallbackIcon, const FWbRect& Pr, const FWbRect& WellR, bool bLocked);
 	FCtlMotion Ctl;
 	int32 CtlDepth = 0;
-	bool bCtlXf = false;
+	bool bCtlXf = false, bCtlOn = false;     // bCtlOn: drawing the control Touch was given
+	bool bNoLeaving = false;
 	struct FGroup
 	{
 		FWbRect R;
 		EWbArrive How = EWbArrive::Fade;
+		uint64 Parent = 0;              // the card it was begun inside
 		float P = 0.0f;                 // 0 gone .. 1 there
 		bool bSeen = false;             // begun this frame
 		int32 Start = 0, End = 0, XfAt = INDEX_NONE;

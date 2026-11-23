@@ -44,6 +44,7 @@ EWbLook FWbHud::Hit(FName Id, const FWbRect& R, bool bActive, bool bLocked)
 {
 	Ctls.Add({ Id, R, bLocked });
 	const bool bHover = R.Contains(MouseRef);
+	D.Touch(FWbDraw::ControlKey(Id, R), R, bHover, bHover && Pressed == Id, bLocked);     // ui-alive: it lifts under the pointer and dips when pressed
 	if (bLocked) { return EWbLook::Locked; }
 	if (bHover && Pressed == Id) { return EWbLook::Pressed; }
 	if (bActive) { return EWbLook::Active; }
@@ -91,10 +92,14 @@ void FWbHud::Bar()
 	const float Total = Pad + Nb * Bw + (Nb - 1) * Gap + SpeedW + Pad;
 	const float Height = Bh + 2.0f * Pad;
 	const FWbRect R(FMath::RoundToFloat((W - Total) * 0.5f), FMath::RoundToFloat(H - L.BarBottom - Height), Total, Height);
-	D.Card(R);
-	Panes.Add(R);
 	BarRect = R;
 	TrayTop = R.Y;
+	// ui-alive: the tray is drawn first, so it folds out from behind the bar (its buttons' places are known beforehand)
+	BarButtons.Reset();
+	for (int32 i = 0; i < Nb; ++i) { BarButtons.Add(FName(GBar[i].Id), FWbRect(R.X + Pad + i * (Bw + Gap), R.Y + Pad, Bw, Bh)); }
+	BarTray();
+	D.Card(R);
+	Panes.Add(R);
 
 	// The pulse: the button the next deed needs (a tray tile's id pulses its bar button while the tray is shut).
 	FString PulseId = GuidePulse.IsNone() ? FString() : GuidePulse.ToString();     // round 2: the first chain's guide (WbTray.cpp)
@@ -105,7 +110,6 @@ void FWbHud::Bar()
 
 	float X = R.X + Pad;
 	const float Y = R.Y + Pad;
-	BarButtons.Reset();
 	for (int32 i = 0; i < Nb; ++i)
 	{
 		const FBarButton& B = GBar[i];
@@ -115,9 +119,29 @@ void FWbHud::Bar()
 		const bool bActive = BarActive(B.Id);
 		const EWbLook S = Hit(Id, Br, bActive, Lk.bLocked);
 		const float Pulse = !bActive && !Lk.bLocked && PulseId == B.Id ? Bre : 0.0f;
+		// ui-alive: a button that a node just unlocked wakes: it pops once, rings spread from it, a light crosses it,
+		// and it keeps a teal dot until the pointer has been on it
+		const bool* WasLocked = SeenLock.Find(Id);
+		if (WasLocked && *WasLocked && !Lk.bLocked && !WokeAt.Contains(Id)) { JustUnlocked.AddUnique(Id); }
+		SeenLock.Add(Id, Lk.bLocked);
+		const double* Woke = WokeAt.Find(Id);
+		const float Wt = Woke && D.M.bOn ? float(D.M.Now - *Woke) : 1e9f;
+		const bool bPop = Wt < 0.45f;
+		if (bPop) { D.PushXf(FVector2f(0.0f, -5.0f * WbEase::Bump(Wt / 0.45f)), 1.0f + 0.12f * WbEase::Bump(Wt / 0.45f), FVector2f(Br.X + Br.W * 0.5f, Br.Y + Br.H * 0.5f), 1.0f); }
 		D.PictureButton(Br, FName(B.Picture), S, Pulse, FName(B.Fallback));
+		if (Wt < 0.6f) { D.Glint(Br.Inset(2.0f), Wt / 0.6f, 0.6f); }
+		if (bPop) { D.PopXf(); }
+		if (Wt < 0.9f)
+		{
+			D.Ripple(Br.X + Br.W * 0.5f, Br.Y + Br.H * 0.5f, Br.W * 0.45f, Br.W * 0.95f, Wt / 0.7f, L.Accent);
+			D.Ripple(Br.X + Br.W * 0.5f, Br.Y + Br.H * 0.5f, Br.W * 0.45f, Br.W * 1.25f, (Wt - 0.15f) / 0.75f, FWbCol::Hex(0xE2A93B));
+		}
+		if (Woke)
+		{
+			if (Br.Contains(MouseRef) && Wt > 0.9f) { WokeAt.Remove(Id); }
+			else { D.NewDot(Br.R() - 6.0f, Br.Y + 6.0f, 4.5f, FMath::Clamp((Wt - 0.3f) / 0.2f, 0.0f, 1.0f)); }
+		}
 		Tip(Id, Br, B.Name, B.Key, Lk.bLocked ? Lk.NodePicture : FName());
-		BarButtons.Add(Id, Br);
 		X += Bw + Gap;
 	}
 	X += 14.0f - Gap;
@@ -141,15 +165,17 @@ void FWbHud::Bar()
 		Ctls.Add({ Id, Br, false });
 		const bool bHover = Br.Contains(MouseRef) && Sm[i].bEnabled;
 		const EWbLook S = !Sm[i].bEnabled ? EWbLook::Locked : bHover && Pressed == Id ? EWbLook::Pressed : bHover ? EWbLook::Hover : EWbLook::Normal;
+		D.Touch(FWbDraw::ControlKey(Id, Br), Br, bHover, bHover && Pressed == Id, false);     // ui-alive: the symbol moves with its well
+		D.BeginControl(Br);
 		D.Well(Br, S == EWbLook::Locked ? EWbLook::Normal : S);
 		// bold and dark as the mock-up's; the running speed in teal
 		const float Is = FMath::RoundToFloat(Sp * 0.6f);
 		const FWbCol Ink = !Sm[i].bEnabled ? L.Ink3.MulA(0.7f) : Sm[i].bOn ? L.Accent : L.Ink;
 		D.IconBold(FName(Sm[i].Icon), Br.X + (Sp - Is) * 0.5f, Br.Y + (Sp - Is) * 0.5f, Is, Ink, 0.7f);
+		D.EndControl();
 		Tip(Id, Br, Sm[i].Name, Sm[i].Key);
 		X += Sp + 4.0f;
 	}
-	BarTray();
 	BarToast();
 }
 
@@ -200,6 +226,15 @@ void FWbHud::BarTray()
 		const FWbLock Brick = Ch.Lock(TEXT("good_bricks"));
 		if (Brick.bLocked) { Tiles.Add({ TEXT("research_open"), TEXT("pic_brickworks"), TEXT("industry"), TEXT("Brickworks"), FString(), false, Brick }); }
 	}
+	// ui-alive: a tray folding out or in is heard (once, as the motion starts)
+	const bool bOpen = !Anchor.IsNone() && Tiles.Num() > 0 && BarButtons.Contains(Anchor);
+	if (bOpen != bTrayWasOpen)
+	{
+		const FWbRect* Ar = BarButtons.Find(bOpen ? Anchor : TrayAnchor);
+		UiSound(bOpen ? WbUiSnd::TrayOpen : WbUiSnd::TrayClose, NAME_None, 1, Ar ? Ar->X : -1.0f);
+		bTrayWasOpen = bOpen;
+	}
+	if (bOpen) { TrayAnchor = Anchor; }
 	if (Anchor.IsNone() || Tiles.Num() == 0) { return; }
 	const FWbRect* Ab = BarButtons.Find(Anchor);
 	if (!Ab) { return; }
@@ -209,6 +244,9 @@ void FWbHud::BarTray()
 	const float Cx = Ab->X + Ab->W * 0.5f;
 	const float X0 = FMath::Clamp(FMath::RoundToFloat(Cx - Total * 0.5f), 8.0f, W - Total - 8.0f);
 	const FWbRect R(X0, BarRect.Y - L.TrayGap - (Th + 2.0f * Pad), Total, Th + 2.0f * Pad);
+	// ui-alive: the tray rises out of the bar and folds back into it (another tool's tray: another card, so the two cross)
+	D.BeginArrive(WbKey(Anchor), R, EWbArrive::Rise);
+	struct FEnd { FWbDraw& D; ~FEnd() { D.EndArrive(); } } End{ D };
 	D.Card(R, -1.0f, true);
 	Panes.Add(R);
 	TrayTop = R.Y;
@@ -221,9 +259,11 @@ void FWbHud::BarTray()
 		if (!Tl.Number.IsEmpty())
 		{
 			// the drag's spacing: a number in a tile (every so many tiles), a click steps it
+			D.BeginControl(Tr);
 			D.Well(Tr, S);
 			D.Icon(FName(TEXT("more")), Tr.X + (Tr.W - 18.0f) * 0.5f, Tr.Y + 14.0f, 18.0f, L.Ink3);
 			D.TextBox(Tr.X, Tr.Y + 26.0f, Tr.H - 34.0f, Tl.Number, L.Number(28.0f), L.Ink, Tr.W, 0.5f);
+			D.EndControl();
 		}
 		else
 		{
@@ -252,7 +292,11 @@ void FWbHud::BarToast()
 	const float A = FMath::Clamp(ToastLeft / 0.3f, 0.0f, 1.0f);
 	const FWbFont Ft = L.Name(13.0f);
 	const float Tw = D.TextW(Text, Ft) + 28.0f;
-	const FWbRect R(FMath::RoundToFloat((W - Tw) * 0.5f), TrayTop - 10.0f - 30.0f, Tw, 30.0f);
+	// ui-alive: it rises with the tray's top (eased) and arrives softly
+	const float Top = D.M.To(WbKey(TEXT("toast_y")), TrayTop, 40.0f);
+	const FWbRect R(FMath::RoundToFloat((W - Tw) * 0.5f), FMath::RoundToFloat(Top - 10.0f - 30.0f), Tw, 30.0f);
+	D.BeginArrive(WbKey(TEXT("toast"), int64(GetTypeHash(ToastText))), R, EWbArrive::Rise);
 	D.Card(R, -1.0f, true, A);
 	D.TextBox(R.X, R.Y, R.H, Text, Ft, L.Ink.MulA(A), R.W, 0.5f);
+	D.EndArrive();
 }

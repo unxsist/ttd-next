@@ -28,6 +28,8 @@
 //       animstep SECONDS                every frame moves the build animation on by exactly that (0: real time)
 //   film NAME SECONDS FPS X0 Y0 YAW0 TILES0 X1 Y1 YAW1 TILES1    (look-c) a clip: the game on a fixed time step of 1/FPS,
 //                          a JPG every frame (<out>/film/NAME_0000.jpg ...), the camera eased from the first view to the second
+//   filmui NAME SECONDS FPS  (ui-alive) a film of the interface: the game on a fixed step of 1/FPS, a JPG every frame
+//                          (<out>/film/NAME_0000.jpg ...) while the script's next lines run (hovers, clicks, waits)
 //   2a (the chain, FWbChain::ScriptRun / ScriptExpect / ScriptUntil, WbChainScript.cpp):
 //       sandbox on|off | action ID (any interface action id) | works kind N | research select N | research open|close
 //       fullload TRAIN ORDER on|off | chain plan (finds a line beside a camp: plan:camp a0 a1 line0 line1 b0 b1 works
@@ -108,4 +110,8 @@ private:
 	FString FilmName;
 	int32 FilmFrame = -1, FilmFrames = 0;
 	double FilmView[2][4] = {};
+	// ui-alive: filmui (a film of the interface while the script goes on)
+	FString UiFilmName;
+	int32 UiFilmFrame = -1, UiFilmFrames = 0;
+	bool bUiFilmShot = false;
 };

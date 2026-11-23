@@ -1,0 +1,252 @@
+// ui-alive (the night of 2026-11-23, the notes of step 2b-first-age section 5.3): the live window. The picture at the top
+// of a train's, a works', a camp's, a station's or a town's card is a small window on that thing in the world: a second
+// camera rendering into a small target, lit as the game, never the interface (the interface is Slate; a scene capture
+// does not see it). Cheap by being small, by rendering only while a card asks for it (FWbDraw::LiveView, every frame it
+// is drawn) and only every few frames (ui.live_every), and by being one: the first window asked for in a frame is the
+// live one. Asked no more, the camera and its target are let go after two seconds.
+//
+// A train is followed from its front quarter, the camera turning gently with the line, so the engine stays in the
+// picture and the land goes by. A place is looked at from the game camera's side, swaying a little.
+//
+// Tune (game/Content/Data/tune.txt): ui.live 0 switches it off; ui.live_every (frames between pictures, 2);
+// ui.live_scale (target pixels per device pixel, 1.25); ui.live_train_tiles, ui.live_pitch. With Motion off in
+// Settings, or on the Low preset, there are no live windows (FWbDraw::LiveView draws its fallback picture).
+#include "Ui/WbUiCore.h"
+#include "WbCamera.h"
+#include "WbChain.h"
+#include "WbCommon.h"
+#include "WbGame.h"
+#include "WbLand.h"
+#include "WbTrains.h"
+#include "WbTune.h"
+#include "WbWorld.h"
+
+#include "Components/SceneCaptureComponent2D.h"
+#include "Containers/Ticker.h"
+#include "Misc/App.h"
+#include "Engine/SceneCapture2D.h"
+#include "Engine/TextureRenderTarget2D.h"
+#include "Engine/World.h"
+#include "UObject/StrongObjectPtr.h"
+
+namespace
+{
+	struct FWbLive
+	{
+		TWeakObjectPtr<UWbGame> Game;
+		TWeakObjectPtr<ASceneCapture2D> Actor;
+		TStrongObjectPtr<UTextureRenderTarget2D> Target;
+		EWbLive What = EWbLive::Train;
+		uint32 Id = 0;
+		bool bHave = false;             // a thing is being shown
+		uint64 AskFrame = 0;            // the frame it was last asked for
+		double AskTime = -100.0;
+		int32 Pictures = 0;             // pictures taken of this thing
+		double ReadyAt = 0.0;           // when its first good picture was there (the fade)
+		// a train: where it was, where it heads (eased)
+		FVector LastPos = FVector::ZeroVector;
+		FVector2D Heading = FVector2D(1.0, 0.0);
+		bool bHeading = false;
+		FVector Focus = FVector::ZeroVector;
+		bool bFocus = false;
+		FTSTicker::FDelegateHandle Ticker;
+		// measuring: wb.LiveStats
+		int32 Taken = 0;
+	};
+	FWbLive GLive;
+
+	void Release()
+	{
+		if (ASceneCapture2D* A = GLive.Actor.Get()) { A->Destroy(); }
+		GLive.Actor.Reset();
+		GLive.Target.Reset();
+		GLive.bHave = false;
+		GLive.Pictures = 0;
+	}
+
+	bool Tick(float)
+	{
+		// asked no more: let the camera and its target go
+		if ((GLive.Actor.IsValid() || GLive.Target.IsValid()) && FPlatformTime::Seconds() - GLive.AskTime > 2.0) { Release(); }
+		return true;
+	}
+
+	/** What the window looks at: the point, how wide the picture is there (Unreal units), and whether it is a train. */
+	bool Subject(UWbGame* Game, EWbLive What, uint32 Id, FVector& OutAt, double& OutWide, bool& bTrain)
+	{
+		bTrain = false;
+		AWbLand* Land = Game->GetLand();
+		auto Ground = [&](double Tx, double Ty) { return Wb::ToUE(Tx, Ty, Land ? Land->SurfaceLevel(Tx, Ty) : 0.0); };
+		auto Box = [&](const FIntRect& T, double Least)
+		{
+			const double Cx = (T.Min.X + T.Max.X) * 0.5, Cy = (T.Min.Y + T.Max.Y) * 0.5;
+			OutAt = Ground(Cx, Cy) + FVector(0.0, 0.0, 250.0);
+			const double Dx = T.Max.X - T.Min.X, Dy = T.Max.Y - T.Min.Y;
+			OutWide = FMath::Max(Least, FMath::Sqrt(Dx * Dx + Dy * Dy) * 1.25) * Wb::TileUU;
+		};
+		switch (What)
+		{
+		case EWbLive::Train:
+			bTrain = true;
+			OutWide = double(FWbTune::Get().F(TEXT("ui.live_train_tiles"), 2.6f)) * Wb::TileUU;
+			return Game->GetTrains() && Game->GetTrains()->EnginePos(Id, OutAt);
+		case EWbLive::Camp:
+		case EWbLive::Works:
+		case EWbLive::Station:
+		{
+			const FWbSite* S = Game->Chain().Site(What == EWbLive::Camp ? EWbSiteKind::Camp : What == EWbLive::Works ? EWbSiteKind::Works : EWbSiteKind::Station, Id);
+			if (!S) { return false; }
+			Box(S->Tiles, What == EWbLive::Station ? 3.0 : 3.4);
+			return true;
+		}
+		case EWbLive::Depot:
+			for (const auto& Dp : Game->Core().depots())
+			{
+				if (Dp.id != Id) { continue; }
+				OutAt = Wb::ToUE(Dp.x + 0.5, Dp.y + 0.5, Dp.z) + FVector(0.0, 0.0, 200.0);
+				OutWide = 2.6 * Wb::TileUU;
+				return true;
+			}
+			return false;
+		case EWbLive::Town:
+			if (AWbWorld* World = Game->GetScenery())
+			{
+				for (const FWbTownLabel& T : World->TownLabels())
+				{
+					if (T.Id != Id) { continue; }
+					Box(FIntRect(T.Lo.X, T.Lo.Y, T.Hi.X + 1, T.Hi.Y + 1), 5.0);
+					OutWide = FMath::Min(OutWide, 11.0 * Wb::TileUU);
+					return true;
+				}
+			}
+			return false;
+		}
+		return false;
+	}
+
+	UTexture* Ask(EWbLive What, uint32 Id, int32 DeviceW, int32 DeviceH, float& OutAlpha)
+	{
+		OutAlpha = 0.0f;
+		UWbGame* Game = GLive.Game.Get();
+		const FWbTune& Tune = FWbTune::Get();
+		if (!Game || !Game->GetWorld() || DeviceW < 32 || DeviceH < 32 || !Game->Settings().bUiMotion || Game->Settings().Preset <= 0 || Tune.F(TEXT("ui.live"), 1.0f) < 0.5f) { return nullptr; }
+		// one window is live: the first asked for in a frame
+		if (GLive.bHave && GLive.AskFrame == GFrameCounter && (GLive.What != What || GLive.Id != Id)) { return nullptr; }
+		FVector At; double Wide = 0.0; bool bTrain = false;
+		if (!Subject(Game, What, Id, At, Wide, bTrain)) { return nullptr; }
+		const double Now = FPlatformTime::Seconds();
+		const float Dt = FMath::Clamp(float(FApp::GetDeltaTime()), 0.0f, 0.1f);
+		const bool bNew = !GLive.bHave || GLive.What != What || GLive.Id != Id || Now - GLive.AskTime > 0.5;
+		const bool bFirstThisFrame = GLive.AskFrame != GFrameCounter || bNew;
+		GLive.What = What; GLive.Id = Id; GLive.bHave = true; GLive.AskFrame = GFrameCounter; GLive.AskTime = Now;
+		if (bNew) { GLive.Pictures = 0; GLive.bHeading = false; GLive.bFocus = false; }
+
+		// the target, at the window's size (a little finer: it is shown a little smaller than it is made)
+		const float Fine = FMath::Clamp(Tune.F(TEXT("ui.live_scale"), 1.25f), 0.5f, 2.0f);
+		const int32 Tw = FMath::Clamp(FMath::RoundToInt(DeviceW * Fine / 8.0f) * 8, 64, 1024), Th = FMath::Clamp(FMath::RoundToInt(DeviceH * Fine / 8.0f) * 8, 64, 1024);
+		UTextureRenderTarget2D* Rt = GLive.Target.Get();
+		if (!Rt || Rt->SizeX != Tw || Rt->SizeY != Th)
+		{
+			Rt = NewObject<UTextureRenderTarget2D>(GetTransientPackage(), NAME_None, RF_Transient);
+			Rt->RenderTargetFormat = Tune.F(TEXT("ui.live_srgb"), 0.0f) > 0.5f ? RTF_RGBA8_SRGB : RTF_RGBA8;
+			Rt->ClearColor = FLinearColor(0.93f, 0.9f, 0.82f, 1.0f);
+			Rt->bAutoGenerateMips = false;
+			Rt->TargetGamma = Tune.F(TEXT("ui.live_gamma"), 0.0f);
+			Rt->InitAutoFormat(Tw, Th);
+			Rt->UpdateResourceImmediate(true);
+			GLive.Target.Reset(Rt);
+			GLive.Pictures = 0;
+		}
+		ASceneCapture2D* Actor = GLive.Actor.Get();
+		if (!Actor || Actor->GetWorld() != Game->GetWorld())
+		{
+			FActorSpawnParameters Sp;
+			Sp.ObjectFlags = RF_Transient;
+			Actor = Game->GetWorld()->SpawnActor<ASceneCapture2D>(FVector::ZeroVector, FRotator::ZeroRotator, Sp);
+			if (!Actor) { return nullptr; }
+			GLive.Actor = Actor;
+			GLive.Pictures = 0;
+			USceneCaptureComponent2D* C = Actor->GetCaptureComponent2D();
+			C->bCaptureEveryFrame = false;
+			C->bCaptureOnMovement = false;
+			C->bAlwaysPersistRenderingState = true;     // the anti-aliasing and the bounce light keep their history between pictures
+			C->CaptureSource = ESceneCaptureSource::SCS_FinalColorLDR;     // lit and graded as the game
+			C->bUseRayTracingIfEnabled = false;
+			C->ShowFlags.SetMotionBlur(false);
+			C->ShowFlags.SetVolumetricFog(false);
+			C->ShowFlags.SetLensFlares(false);
+			C->ShowFlags.SetBloom(false);
+			C->ShowFlags.SetDepthOfField(false);
+			if (!GLive.Ticker.IsValid()) { GLive.Ticker = FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateStatic(&Tick), 0.5f); }
+		}
+		USceneCaptureComponent2D* C = Actor->GetCaptureComponent2D();
+		C->TextureTarget = Rt;
+
+		if (bFirstThisFrame)
+		{
+			// where the camera stands
+			const double Fov = 18.0;
+			C->FOVAngle = float(Fov);
+			const double Aspect = double(Tw) / double(Th);
+			// the picture is Wide across at the subject; a low window (wider than 16:10) keeps its height's worth
+			const double Across = FMath::Max(Wide, Wide * Aspect / 1.6 * 0.8);
+			const double Dist = Across / (2.0 * FMath::Tan(FMath::DegreesToRadians(Fov * 0.5)));
+			const double Pitch = double(Tune.F(TEXT("ui.live_pitch"), bTrain ? -24.0f : -34.0f));
+			double Yaw = Game->GetRig() ? Game->GetRig()->GetView().Yaw : 45.0;
+			FVector Look = At;
+			if (bTrain)
+			{
+				// from its front quarter: the heading eased from where the engine went, the camera ahead and to the side
+				const FVector Move = At - GLive.LastPos;
+				if (!GLive.bHeading)
+				{
+					// not moving yet: along the game camera's view, so the first picture is a calm side view
+					const double Y0 = FMath::DegreesToRadians(Yaw + 90.0);
+					GLive.Heading = FVector2D(FMath::Cos(Y0), FMath::Sin(Y0));
+					GLive.bHeading = true;
+				}
+				else if (Move.SizeSquared2D() > 4.0 && Move.SizeSquared2D() < 4.0e6)
+				{
+					const FVector2D Dir = FVector2D(Move.X, Move.Y).GetSafeNormal();
+					const double K = 1.0 - FMath::Pow(2.0, -double(Dt) / 0.45);
+					GLive.Heading = (GLive.Heading + (Dir - GLive.Heading) * K).GetSafeNormal();
+				}
+				GLive.LastPos = At;
+				const double Hy = FMath::RadiansToDegrees(FMath::Atan2(GLive.Heading.Y, GLive.Heading.X));
+				Yaw = Hy + 180.0 - 38.0;     // looking back at the engine from ahead, a little from the side
+				Look = At - FVector(GLive.Heading.X, GLive.Heading.Y, 0.0) * (Wide * 0.2) + FVector(0.0, 0.0, 160.0);     // the engine in the front third
+			}
+			else
+			{
+				Yaw += 5.0 * FMath::Sin(Now * 2.0 * PI / 24.0);     // a place: a slow sway, so the window is never a still
+			}
+			// the look point eases (a train's steps, a card that changes its subject keep the window calm)
+			if (!GLive.bFocus) { GLive.Focus = Look; GLive.bFocus = true; }
+			else { GLive.Focus += (Look - GLive.Focus) * (1.0 - FMath::Pow(2.0, -double(Dt) / 0.08)); }
+			const FRotator Rot(Pitch, Yaw, 0.0);
+			Actor->SetActorLocationAndRotation(GLive.Focus - Rot.Vector() * Dist, Rot);
+
+			// a picture now and then: the first three at once (the history settles), then every few frames
+			const int32 Every = FMath::Clamp(int32(Tune.F(TEXT("ui.live_every"), 2.0f)), 1, 12);
+			if (GLive.Pictures < 3 || GFrameCounter % uint64(Every) == 0)
+			{
+				C->CaptureSceneDeferred();
+				++GLive.Taken;
+				if (++GLive.Pictures == 3) { GLive.ReadyAt = Now; }
+			}
+		}
+		if (GLive.Pictures < 3) { return Rt; }     // not fit to show yet: alpha 0
+		OutAlpha = FMath::Clamp(float((Now - GLive.ReadyAt) / 0.22), 0.0f, 1.0f);
+		return Rt;
+	}
+}
+
+/** FWbHud::Init: the live windows look into this game's world. */
+void WbLiveViewBind(UWbGame* Game)
+{
+	GLive.Game = Game;
+	GWbLiveViewAsk = &Ask;
+}
+
+/** How many pictures the live window has taken since the game began (measuring; scripts: expect live_min N). */
+int32 WbLiveViewTaken() { return GLive.Taken; }

@@ -34,6 +34,8 @@ void FWbHud::Title()
 	const float Cw = 360.0f, Rh = 40.0f;
 	const float Ch = 34.0f + 48.0f + 20.0f + 18.0f + 26.0f + Nb * (Rh + 4.0f) + 12.0f + 24.0f;
 	const FWbRect C(56.0f, FMath::RoundToFloat(FMath::Max(60.0f, H * 0.42f - Ch * 0.5f)), Cw, Ch);
+	// ui-alive: the card arrives from the left; its rows lift under the pointer
+	D.BeginArrive(WbKey(TEXT("title")), C, EWbArrive::FromLeft);
 	D.Card(C, -1.0f, true);
 	const float X = C.X + 28.0f, Iw = Cw - 56.0f;
 	float Y = C.Y + 30.0f;
@@ -50,7 +52,9 @@ void FWbHud::Title()
 		const FWbRect Br(X - 10.0f, Y, Iw + 20.0f, Rh);
 		const bool bFirst = i == 0;
 		const EWbLook St = Hit(FName(B.Id), Br);
-		if (St == EWbLook::Hover || St == EWbLook::Pressed) { D.Well(Br, St); }
+		D.BeginControl(Br);
+		const float Hv = D.M.To(WbKey(TEXT("title_row"), i), St == EWbLook::Hover || St == EWbLook::Pressed ? 1.0f : 0.0f, 30.0f);
+		if (Hv > 0.0f) { D.PushXf(FVector2f(0.0f, 0.0f), 1.0f, FVector2f(0.0f, 0.0f), Hv); D.Well(Br, St); D.PopXf(); }
 		const FWbCol Ink = bFirst ? L.Accent : L.Ink;
 		D.Icon(FName(B.Icon), Br.X + 10.0f, Br.Y + (Rh - 18.0f) * 0.5f, 18.0f, bFirst ? L.Accent : L.Ink2);
 		D.TextBox(Br.X + 40.0f, Br.Y, Rh, B.Label, FWbFont::W(bFirst ? 600 : 500, 15.0f), Ink);
@@ -61,8 +65,10 @@ void FWbHud::Title()
 			D.Fill(K, L.Trough, 3.0f);
 			D.TextBox(K.X, K.Y, K.H, B.Key, L.Key(), L.Ink2, K.W, 0.5f);
 		}
+		D.EndControl();
 		Y += Rh + 4.0f;
 	}
+	D.EndArrive();
 	// title-demo: what is behind, in one quiet line under the card
 	if (bDemo && Wu)
 	{
@@ -73,9 +79,11 @@ void FWbHud::Title()
 			const FWbFont Ft = L.Name(12.5f);
 			const float Tw = D.TextW(Line, Ft) + 44.0f;
 			const FWbRect R(C.X, H - 56.0f - 34.0f, Tw, 34.0f);
+			D.BeginArrive(WbKey(TEXT("title_cap"), int64(GetTypeHash(Cap))), R, EWbArrive::Rise);     // ui-alive: each place's line arrives
 			D.Card(R);
 			D.Icon(FName(TEXT("eye")), R.X + 12.0f, R.Y + 9.0f, 16.0f, L.Ink2);
 			D.TextBox(R.X + 34.0f, R.Y, R.H, Line, Ft, L.Ink2);
+			D.EndArrive();
 		}
 	}
 }

@@ -36,9 +36,9 @@ void FWbHud::StockStrip(float Dt)
 	const FWbLook& L = D.L;
 	const TArray<FWbStockChip>& Stock = Game->Chain().Stock();
 	if (Stock.Num() == 0) { return; }
-	const double Wall = FPlatformTime::Seconds();
 	float X = L.Margin;
 	const float Y = L.Margin, Hc = L.ChipH;
+	StockRects.Reset();
 	for (const FWbStockChip& C : Stock)
 	{
 		if (C.bLocked)
@@ -54,16 +54,20 @@ void FWbHud::StockStrip(float Dt)
 			X += Cw + L.ChipGap;
 			continue;
 		}
-		// the shown count rolls to the real one; a change flashes the number teal
-		float& Shown = ShownStock.FindOrAdd(C.Good, float(C.Count));
-		const float Target = float(C.Count);
-		Shown = FMath::Abs(Target - Shown) < 0.5f ? Target : Shown + (Target - Shown) * FMath::Min(1.0f, Dt * 7.0f);
-		const int64 Show = int64(FMath::RoundToDouble(Shown));
-		const float Flash = FMath::Clamp(1.0f - float(Wall - C.ChangedAt) / 0.9f, 0.0f, 1.0f);
+		// ui-alive: the shown count rolls to the real one, less what is still flying to the chip (each picture brings
+		// its share when it lands); the number is teal while it moves; the chip bumps as goods land and dips as it pays
+		const int64 Held = StockHeld.FindRef(C.Good);
+		const int64 Real = FMath::Max<int64>(0, C.Count - Held);
+		const int64 Show = D.M.Roll(WbKey(TEXT("stock_roll"), C.Good), Real);
+		const float Flash = D.M.To(WbKey(TEXT("stock_flash"), C.Good), Show != Real ? 1.0f : 0.0f, Show != Real ? 20.0f : 160.0f);
 		const FString Text = FWbDraw::Num(Show);
 		// the chip's width follows the real count, so it does not jitter while rolling
 		const float Cw = Hc * 0.2f + Hc * 0.74f + Hc * 0.14f + D.TextW(FWbDraw::Num(C.Count), FWbFont::W(700, L.FsStock)) + Hc * 0.3f;
 		const FWbRect Cr(X, Y, Cw, Hc);
+		StockRects.Add(C.Good, Cr);
+		const float Bump = D.M.Spring(StockBumpKey(C.Good), 0.0f, 7.0f, 0.5f);
+		const bool bBump = FMath::Abs(Bump) > 0.0005f;
+		if (bBump) { D.PushXf(FVector2f(0.0f, 0.0f), 1.0f + FMath::Clamp(Bump, -0.12f, 0.16f), FVector2f(Cr.X + Cr.W * 0.5f, Cr.Y + Cr.H * 0.5f), 1.0f); }
 		D.Card(Cr);
 		{
 			// the chip's inside, drawn here so the number can flash (Chips draws the same layout)
@@ -71,7 +75,12 @@ void FWbHud::StockStrip(float Dt)
 			D.PictureOr(C.Picture, TEXT("goods"), FWbRect(X + Pad, Y + (Hc - Pic) * 0.5f, Pic, Pic));
 			const FWbCol Ink = FWbCol::Mix(L.Ink, L.Accent, Flash);
 			D.TextBox(X + Pad + Pic + Gap, Y, Hc, Text, FWbFont::W(700, L.FsStock), Ink);     // bold, as the mock-up's
+			// a picture landed: a light crosses the chip and a ring leaves its picture
+			const float Land = D.M.Shot(WbKey(TEXT("stock_land"), C.Good), 380.0f);
+			D.Glint(Cr.Inset(2.0f), Land, 0.5f);
+			D.Ripple(X + Pad + Pic * 0.5f, Y + Hc * 0.5f, Pic * 0.4f, Pic * 0.85f, Land, L.Accent);
 		}
+		if (bBump) { D.PopXf(); }
 		Panes.Add(Cr);
 		// the hover shows how the good is made, in pictures (Recipe)
 		Ctls.Add({ FName(*FString::Printf(TEXT("stock_%d"), C.Good)), Cr, false, true });
@@ -87,16 +96,22 @@ void FWbHud::NewsTray()
 	const float Ds = L.Round;
 	float Y = L.Margin;
 	const int32 Max = 3;     // the context panel starts at y 300 (ui-panels)
+	NewsRects.Reset();
 	for (int32 i = 0; i < News.Num() && i < Max; ++i)
 	{
 		const FWbNews& N = News[i];
-		const float A = FMath::Clamp(N.Life / 0.12f, 0.0f, 1.0f) * FMath::Clamp(float(FPlatformTime::Seconds() - N.PostedAt) / 0.25f, 0.0f, 1.0f);
-		if (A <= 0.01f) { continue; }
-		const FWbRect R(W - L.Margin - Ds, Y, Ds, Ds);
+		if (N.Life <= 0.01f) { continue; }
+		// ui-alive: an icon pops in, slides down as newer ones arrive above it, and leaves softly (the list takes it out)
+		const float Ys = D.M.bOn ? D.M.To(WbKey(TEXT("news_y"), N.Id), Y, 38.0f) : Y;
+		const FWbRect R(W - L.Margin - Ds, Ys, Ds, Ds);
+		const FWbRect Rest(W - L.Margin - Ds, Y, Ds, Ds);     // where it rests: the click's place
 		const FName Id(*FString::Printf(TEXT("news_go_%u"), N.Id));
+		NewsRects.Add(N.Id, R);
+		D.BeginArrive(WbKey(TEXT("news"), N.Id), R, EWbArrive::Pop);
 		const EWbLook S = Hit(Id, R);
-		D.RoundPicture(R, N.Picture, S, N.bNew, NewsAlert(N.Kind) && N.bNew, A, NewsFallback(N.Kind));
-		Panes.Add(R);
+		D.RoundPicture(R, N.Picture, S, N.bNew, NewsAlert(N.Kind) && N.bNew, FMath::Clamp(N.Life / 0.12f, 0.0f, 1.0f), NewsFallback(N.Kind));
+		D.EndArrive();
+		Panes.Add(Rest);
 		if (R.Contains(MouseRef))
 		{
 			// one short line to the left of the icon; hovering marks it seen
@@ -131,6 +146,12 @@ void FWbHud::GoalCard()
 	const float Ch = FMath::Max(139.0f, 18.0f + Nd * Row + 8.0f);
 	const FWbRect R(L.Margin - 6.0f, FMath::RoundToFloat(H - L.BarBottom - Ch), 330.0f, Ch);
 	const FName Id(TEXT("research_open"));
+	// ui-alive: the card arrives from the left when a node is chosen (a new node: a new card); the node's picture and
+	// the deeds' rows are remembered for the flourishes
+	GoalRect = R;
+	GoalDeedRects.Reset();
+	D.BeginArrive(WbKey(TEXT("goal"), N->Index), R, EWbArrive::FromLeft);
+	struct FEnd { FWbDraw& D; ~FEnd() { D.EndArrive(); } } End{ D };
 	const EWbLook S = Hit(Id, R);
 	D.Card(R, -1.0f, S == EWbLook::Hover);
 	Panes.Add(R);
@@ -138,6 +159,7 @@ void FWbHud::GoalCard()
 	// atlas has no picture for the node
 	const FName Pic = FWbUiPictures::Get().Has(N->Picture) || N->Opens.Num() == 0 ? N->Picture : N->Opens[0];
 	const FWbRect Pr(R.X + 8.0f, R.Y + 8.0f, Pw - 16.0f, R.H - 16.0f);
+	GoalPicRect = Pr;
 	// the node being worked on, in full colour and large; a small padlock until it opens (only later nodes are dimmed)
 	D.PictureOr(Pic, TEXT("diagram"), Pr, N->State == EWbNodeState::Later);
 	if (N->State != EWbNodeState::Open) { D.Padlock(Pr.R() - 14.0f, Pr.B() - 14.0f, 14.0f); }
@@ -154,8 +176,10 @@ void FWbHud::GoalCard()
 		const float Bx = Dx + Is + 10.0f, Bw = Dw - Is - 10.0f;
 		const FString Num = FWbDraw::Num(FMath::Min(Dd.Have, Dd.Need)) + TEXT(" / ") + FWbDraw::Num(Dd.Need);
 		D.TextBox(Bx, Y + 4.0f, 16.0f, Num, L.Number(L.FsNum - 1.0f), Dd.bDone ? L.Accent : L.Ink, Bw, 1.0f);
-		D.Progress(FWbRect(Bx, Y + 24.0f, Bw, L.ProgressH), Dd.Need > 0 ? float(Dd.Have) / float(Dd.Need) : 1.0f);
+		// ui-alive: the bar eases to its value, a light runs along it when the deed advances, it flashes when it fills
+		D.Progress(FWbRect(Bx, Y + 24.0f, Bw, L.ProgressH), Dd.Need > 0 ? float(Dd.Have) / float(Dd.Need) : 1.0f, 1.0f, WbKey(TEXT("goal_deed"), N->Index, i));
 		const FWbRect RowR(Dx, Y, Dw, Row);
+		GoalDeedRects.Add(RowR);
 		const FName DeedId(*FString::Printf(TEXT("goal_deed_%d"), i));
 		Ctls.Add({ DeedId, RowR, false, true });
 		if (Dd.Good >= 0 && RowR.Contains(MouseRef)) { RecipeGood = Dd.Good; RecipeAnchor = R; bRecipeBelow = false; }     // how it is made

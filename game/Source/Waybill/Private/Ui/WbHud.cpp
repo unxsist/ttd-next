@@ -10,11 +10,17 @@
 #include "WbSignals.h"
 #include "WbTools.h"
 #include "WbTune.h"
+#include "WbAudio.h"
+#include "HAL/IConsoleManager.h"
 
 namespace
 {
 	FWbFont F(int32 Weight, float Size) { return FWbFont::W(Weight, Size); }
 }
+
+// ui-alive: wb.LiveTest N: a live window on a thing, drawn in a card at the bottom right (a check and a measure of the
+// live window before the cards use it). 1: the open train (or train 1), 2: works 1, 3: camp 1, 4: station 1, 5: town 1.
+static TAutoConsoleVariable<int32> CVarWbLiveTest(TEXT("wb.LiveTest"), 0, TEXT("ui-alive: 1..5 draws a live window (train, works, camp, station, town) in a test card."));
 
 bool FWbHud::Init(FString& OutError)
 {
@@ -25,6 +31,7 @@ bool FWbHud::Init(FString& OutError)
 	if (!Icons.Load(Theme, OutError)) { return false; }
 	if (!Images.Load(Theme, OutError)) { return false; }
 	Glyphs.Init();
+	WbLiveViewBind(Game);     // ui-alive: the live windows (Ui/WbLiveView.cpp)
 	return true;
 }
 
@@ -65,7 +72,13 @@ bool FWbHud::Mouse(int32 Kind, int32 Btn, const FVector2f& DevicePx)
 			bool bLocked = false;
 			for (const FCtl& C : PrevCtls) { if (C.Id == Id && C.R.Contains(MouseRef) && !C.bInert) { bLocked = C.bLocked; } }
 			// 2a: a locked thing opens the research screen, where the node that opens it is
-			if (bLocked) { if (!Game->Chain().IsResearchOpen()) { Game->Action(TEXT("research_open")); } }
+			if (bLocked)
+			{
+				// ui-alive: its padlock shakes once, with its sound
+				for (const FCtl& C : PrevCtls) { if (C.Id == Id && C.R.Contains(MouseRef) && !C.bInert) { D.M.Fire(FWbDraw::ShakeKey(FWbDraw::ControlKey(C.Id, C.R))); } }
+				UiSound(WbUiSnd::Locked);
+				if (!Game->Chain().IsResearchOpen()) { Game->Action(TEXT("research_open")); }
+			}
 			else { Game->Action(Id); }
 			return true;
 		}
@@ -92,6 +105,9 @@ void FWbHud::Tooltip()
 	// that opens it, with the padlock.
 	if (!bHoverTip || Now - HoverSince < 0.25) { return; }
 	const FWbLook& L = D.L;
+	// ui-alive: the name fades in (and out, by itself)
+	struct FArrive { FWbDraw& D; FArrive(FWbDraw& InD, uint64 Key, const FWbRect& R) : D(InD) { D.BeginArrive(Key, R, EWbArrive::Fade); } ~FArrive() { D.EndArrive(); } };
+	const FArrive Arrive(D, WbKey(TEXT("tip"), int64(GetTypeHash(HoverId))), HoverRect);
 	if (HoverTip.Picture.IsNone()) { D.NameTip(HoverRect, WbT(HoverTip.Title), HoverTip.Key, bHoverAbove, W, H); return; }
 	const FString Name = WbT(HoverTip.Title);
 	const FWbFont Fn = L.Name();
@@ -266,8 +282,10 @@ void FWbHud::Settings()
 	D.Fill(FWbRect(0, 0, W, H), L.Scrim);
 	Panes.Add(FWbRect(0, 0, W, H));
 	FWbSettings& S = Game->Settings();
-	const float Pw = 640.0f, Ph = 628.0f;
+	const float Pw = 640.0f, Ph = 663.0f;
 	const FWbRect R(FMath::RoundToFloat((W - Pw) * 0.5f), FMath::RoundToFloat(FMath::Max(40.0f, (H - Ph) * 0.5f)), Pw, Ph);
+	D.BeginArrive(WbKey(TEXT("settings")), R, EWbArrive::Rise);     // ui-alive (ended at the function's end)
+	struct FEnd { FWbDraw& D; ~FEnd() { D.EndArrive(); } } End{ D };
 	D.Card(R, -1.0f, true);
 	D.Fill(R, L.CardSolid.WithA(0.6f), L.Radius);
 	D.TextBox(R.X + 22.0f, R.Y + 16.0f, 24.0f, TEXT("Settings"), L.Title(), L.Ink);
@@ -304,6 +322,8 @@ void FWbHud::Settings()
 	Row(TEXT("Interface size"), { { TEXT("set_scale_90"), TEXT("90 %") }, { TEXT("set_scale_100"), TEXT("100 %") }, { TEXT("set_scale_115"), TEXT("115 %") }, { TEXT("set_scale_130"), TEXT("130 %") } },
 		S.UiScalePct <= 95 ? 0 : S.UiScalePct <= 107 ? 1 : S.UiScalePct <= 122 ? 2 : 3);
 	Row(TEXT("Sound"), { { TEXT("set_vol_0"), TEXT("Off") }, { TEXT("set_vol_25"), TEXT("25 %") }, { TEXT("set_vol_50"), TEXT("50 %") }, { TEXT("set_vol_80"), TEXT("80 %") }, { TEXT("set_vol_100"), TEXT("100 %") } }, S.bMuted || S.VolumePct <= 12 ? 0 : S.VolumePct <= 37 ? 1 : S.VolumePct <= 65 ? 2 : S.VolumePct <= 90 ? 3 : 4);
+	// ui-alive: the interface's motion (one setting for all of it)
+	Row(TEXT("Motion"), { { TEXT("set_motion_on"), TEXT("On") }, { TEXT("set_motion_off"), TEXT("Off") } }, S.bUiMotion ? 0 : 1);
 	Y += 4.0f;
 	D.Fill(FWbRect(R.X + 22.0f, Y, Pw - 44.0f, 1.0f / FMath::Max(Scale, 0.01f)), L.Divider);
 	Y += 12.0f;
@@ -334,6 +354,9 @@ void FWbHud::Paint(FSlateWindowElementList& Out, int32& Layer, const FVector2f& 
 {
 	Now += Dt;
 	ToastLeft = FMath::Max(0.0f, ToastLeft - Dt);
+	// ui-alive: the interface's motion runs on the frames' own time; one setting switches all of it off
+	D.M.bOn = Game->Settings().bUiMotion;
+	D.M.Tick(Dt);
 	const float NewScale = AutoScale(Size.Y) * UserScale;
 	if (!FMath::IsNearlyEqual(NewScale, Scale) || Icons.NumSlots() == 0)
 	{
@@ -363,17 +386,31 @@ void FWbHud::Paint(FSlateWindowElementList& Out, int32& Layer, const FVector2f& 
 			// 2a: the corners, then the context panel and the research screen (ui-panels), then the bar over all
 			RecipeGood = -1;
 			Guide(); GuideMark();
+			Alive(Dt);     // ui-alive: what happened in the world since last frame (flights, flourishes)
 			StockStrip(Dt); NewsTray(); GoalCard();
 			Dock();
+			D.Leaving();     // ui-alive: cards and trays that are leaving fade out here, under the bar
 			Bar();
 			Recipe();     // round 2: how a good is made, over the hovered chip or deed
+			AliveDraw(Dt);     // ui-alive: the flying pictures and the flourishes, over all but a hover's name
+			if (const int32 Lt = CVarWbLiveTest.GetValueOnGameThread())
+			{
+				const FWbRect Card(W - 24.0f - 336.0f, H - 300.0f, 336.0f, 190.0f);
+				D.BeginArrive(WbKey(TEXT("live_test"), Lt), Card, EWbArrive::FromRight);
+				D.Card(Card);
+				const EWbLive What = Lt == 2 ? EWbLive::Works : Lt == 3 ? EWbLive::Camp : Lt == 4 ? EWbLive::Station : Lt == 5 ? EWbLive::Town : EWbLive::Train;
+				const uint32 Id = Lt == 1 && Game->Panel == EWbPanel::Train ? Game->PanelId : 1;
+				D.LiveView(Card.Inset(8.0f), What, Id, FName(TEXT("pic_trains")), D.L.Radius - 3.0f);
+				D.EndArrive();
+			}
 		}
-		else { SignRects.Reset(); SignHover = 0; }
+		else { SignRects.Reset(); SignHover = 0; D.NoLeaving(); Flies.Reset(); }
 		if (Scr == EWbScreen::Menu) { Title(); }     // first-view: Ui/WbTitle.cpp
 		if (Scr == EWbScreen::Settings) { Settings(); }
 		if (!bHoverTip) { HoverId = NAME_None; }
 		Tooltip();
 	}
+	else { D.NoLeaving(); }     // ui-alive: nothing fades over a clean picture or the loading screen
 	Loading();     // first-view: the loading screen and its fade (Ui/WbTitle.cpp)
 	Game->PaintOverlay(D);
 	D.Flush(Out, Layer, Origin);

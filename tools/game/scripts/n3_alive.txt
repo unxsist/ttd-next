@@ -1,0 +1,163 @@
+# ui-alive (the night of 2026-11-23): films of the interface in motion, on the first chain of a fresh map (the setup is
+# smoke_chain's, through the same plan). Each clip is `filmui NAME SECONDS 60`: a JPG a frame on a fixed step while the
+# script's lines go on (C:\ttd\captures\<label>\film on the build PC; tools/game/alive_clips.sh cuts the clips and frame rows).
+#   tools/game/run.sh alive tools/game/scripts/n3_alive.txt --res 3440x1440
+world camps 1
+seed 1
+play
+speed 0
+chain plan
+expect plan
+bail
+chain cam plan:camp -40 22
+wait 40
+
+# ---- clip "bar": buttons wake under the pointer, a tray folds out and another takes its place, a padlock shakes
+xmouse 1720 760
+wait 20
+filmui bar 5.5 60
+wait 12
+xmouse ui:tool_track
+wait 24
+xmouse ui:tool_station
+wait 24
+xmouse ui:tool_depot
+wait 20
+xmouse ui:group_land
+wait 14
+xpress
+wait 7
+xrelease
+wait 30
+xmouse ui:tool_lower
+wait 22
+xmouse ui:tool_raise
+wait 18
+xmouse ui:tool_works
+wait 10
+xclick
+wait 34
+xmouse ui:works_kind_0
+wait 24
+xmouse ui:speed_1
+wait 16
+xpress
+wait 8
+xrelease
+wait 14
+xmouse ui:tool_tunnel
+wait 14
+xclick
+wait 50
+xkey Escape
+wait 40
+tool none
+wait 10
+
+# ---- the chain: stations, track, the sawmill, a depot, a log train
+tool station
+xdrag plan:a0 plan:a1 20
+expect exec_ok
+xdrag plan:b0 plan:b1 20
+expect exec_ok
+tool track
+chain cam plan:mid -35 30
+wait 4
+xdrag plan:line0 plan:line1 30
+expect exec_ok
+action tool_works
+chain cam plan:works -40 22
+wait 4
+xmouse plan:works
+wait 6
+xclick
+expect exec_ok
+tool depot
+xmouse plan:depot
+wait 4
+xclick
+expect exec_ok
+tool none
+cmd buy 1 0
+cmd buy 1 5
+cmd buy 1 5
+cmd buy 1 5
+cmd order 1 station 1
+cmd order 1 station 2
+open train 1
+action order_full_load_0
+close
+cmd start 1
+speed 4
+until load 1 60 240
+until unload 1 0 240
+bail
+
+# ---- clip "goods": timber is made: its pictures fly from the sawmill to the chip, which bumps and counts up
+chain cam plan:works -40 26
+xmouse 1720 500
+wait 6
+filmui goods 6.0 60
+wait 370
+expect stock timber >= 1
+jshot n3_alive_goods
+
+# ---- clip "pay": a bridge paid in timber: the goods fly from the chip to the build
+until stock 1 70 400
+speed 1
+tool bridge
+chain cam plan:bridge0 -40 22
+wait 6
+xmouse plan:bridge0
+xpress
+xmouse plan:bridge1
+wait 8
+filmui pay 2.6 60
+wait 12
+xrelease
+expect exec_ok
+wait 160
+tool none
+
+# ---- clip "deed" and "first": the flourishes at the goal card and the tray
+chain cam plan:works -40 26
+xmouse 1720 500
+wait 10
+filmui cheer 3.4 60
+wait 10
+cheer deed
+wait 70
+cheer first
+wait 130
+
+# ---- clip "node": a node opens: its picture rises from the goal card, then travels to the bar, where a button wakes
+wait 10
+filmui node 3.6 60
+wait 10
+cheer node
+wait 220
+
+# ---- clip "age": the age closes
+filmui age 4.2 60
+wait 10
+cheer age
+wait 260
+
+# ---- clip "panel": a train's card arrives and leaves; the live window (test card) on the running train
+speed 1
+console wb.LiveTest 1
+open train 1
+chain cam train:1 -35 18
+wait 30
+filmui live 5.0 60
+wait 310
+close
+console wb.LiveTest 0
+wait 20
+filmui title 2.0 60
+wait 6
+screen settings
+wait 60
+screen none
+wait 60
+quit

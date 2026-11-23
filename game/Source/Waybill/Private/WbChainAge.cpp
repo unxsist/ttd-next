@@ -100,6 +100,7 @@ void FWbChain::ResetAge()
 	PlatformsV.Reset();
 	GuideV = FWbGuide();
 	HoursV = 0.0;     // a loaded game sets its own after the load (WbSave.cpp)
+	HousesBuilt = 0; SitesBegun = 0; GateEvents = 0;
 	AgeV = 0; bAgeDone = false; bAgeEvent = false;
 	// the events keep their sequence over a new map (a reader remembers the last it showed); the lists start empty
 	GoodsEventsV.Reset();
@@ -486,8 +487,8 @@ void FWbChain::FillAge(float Dt)
 			{
 				if (E.town != T.id) { continue; }
 				const FVector At = FWbAgeImpl::TileWorld(Game, E.x + 0.5, E.y + 0.5, 200.0);
-				if (E.kind == 9) { PostWorld(EWbWorldEventKind::HouseStarted, T.id, TEXT("pic_site"), FIntPoint(E.x, E.y), At); }
-				else if (E.kind == 4) { St.GrewAt.Add(T.id, Now); St.GrewTile.Add(T.id, FIntPoint(E.x, E.y)); PostWorld(EWbWorldEventKind::HouseBuilt, T.id, W.Picture, FIntPoint(E.x, E.y), At); }
+				if (E.kind == 9) { ++SitesBegun; PostWorld(EWbWorldEventKind::HouseStarted, T.id, TEXT("pic_site"), FIntPoint(E.x, E.y), At); }
+				else if (E.kind == 4) { ++HousesBuilt; St.GrewAt.Add(T.id, Now); St.GrewTile.Add(T.id, FIntPoint(E.x, E.y)); PostWorld(EWbWorldEventKind::HouseBuilt, T.id, W.Picture, FIntPoint(E.x, E.y), At); }
 				else if (E.kind == 3)
 				{
 					St.TierAt.Add(T.id, Now);
@@ -558,7 +559,7 @@ void FWbChain::FillAge(float Dt)
 		A.bDone = bAge && C.age_closed();
 		if (A.bDone && !bWas && St.bPrimed)
 		{
-			A.DoneAt = Now; bAgeEvent = true;
+			A.DoneAt = Now; bAgeEvent = true; ++GateEvents;
 			PostWorld(EWbWorldEventKind::GateOpened, uint32(FMath::Max(0, A.Gate)), TEXT("age_2"), FIntPoint(-1, -1), Focus);
 			PostNews(EWbNewsKind::AgeDone, TEXT("age_2"), TEXT("The first age is done"), FIntPoint(-1, -1));
 		}

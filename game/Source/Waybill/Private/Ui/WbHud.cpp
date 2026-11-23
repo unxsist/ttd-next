@@ -376,7 +376,7 @@ void FWbHud::Settings()
 		{ TEXT("Delete the picked order"), TEXT("Del") }, { TEXT("Put the tool away, close the panel"), TEXT("Esc") },
 		{ TEXT("Undo"), TEXT("Ctrl+Z") }, { TEXT("Redo"), TEXT("Ctrl+Y") }, { TEXT("Pause"), TEXT("Space") }, { TEXT("Fast"), TEXT("Tab") },
 		{ TEXT("Move the map"), TEXT("WASD, arrows, right-drag") }, { TEXT("Zoom"), TEXT("Wheel") }, { TEXT("Turn"), TEXT("Q, E, middle-drag") }, { TEXT("Grid"), TEXT("G") },
-		{ TEXT("New map"), TEXT("Ctrl+N") }, { TEXT("Note"), TEXT("F8") }, { TEXT("Sound on or off"), TEXT("M") }, { TEXT("Settings"), TEXT("F10") },
+		{ TEXT("Stock"), TEXT("C") }, { TEXT("New map"), TEXT("Ctrl+N") }, { TEXT("Note"), TEXT("F8") }, { TEXT("Sound on or off"), TEXT("M") }, { TEXT("Settings"), TEXT("F10") },
 	};
 	const int32 N = UE_ARRAY_COUNT(Keys);
 	const float Cw = (Pw - 44.0f - 24.0f) * 0.5f;
@@ -440,6 +440,7 @@ void FWbHud::Paint(FSlateWindowElementList& Out, int32& Layer, const FVector2f& 
 			D.Leaving();     // ui-alive: cards and trays that are leaving fade out here, under the bar
 			Bar();
 			Recipe();     // round 2: how a good is made, over the hovered chip or deed
+			StockCard();     // n4-stock: the card of the good under the pointer (Ui/WbStock.cpp)
 			AliveDraw(Dt);     // ui-alive: the flying pictures and the flourishes, over all but a hover's name
 			AgeEnd(Dt);     // ui-alive: the end of the age, the card that stays (Ui/WbAgeEnd.cpp)
 			if (const int32 Lt = CVarWbLiveTest.GetValueOnGameThread())

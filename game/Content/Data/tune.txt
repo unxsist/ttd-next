@@ -638,3 +638,15 @@ life.works_standins = 0
 life.works_gpu_phase = 1
 # life.works_force 1: every place at work and every crane swinging whatever the game says (measuring and filming only)
 life.works_force = 0
+
+# ---- n4-stock (2026-11-23): the stock tray top left (Ui/WbStock.cpp) ----
+# ui.stock_slots: the most goods the tray shows; with more goods in play its last well is the store ("+N", C opens the
+# stock panel). ui.stock_pile_some / ui.stock_pile_much: the count from which a good lies as the middle / the largest
+# pile (below: the little one). ui.stock_trend_minutes: game minutes at normal speed the change a minute is measured
+# over (payments for building kept out). ui.stock_keep_s: a good the tray took for a recent change keeps its well this
+# many seconds after its last change before another recently changed good may take it.
+ui.stock_slots = 5
+ui.stock_pile_some = 100
+ui.stock_pile_much = 500
+ui.stock_trend_minutes = 3
+ui.stock_keep_s = 30

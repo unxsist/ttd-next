@@ -214,7 +214,7 @@ namespace
 		C.Parts.Add(Wheel);
 		C.Crane.bHas = true; C.Crane.Pivot = FVector3f(13.4f, -12.6f, 0.0f); C.Crane.Out = 0.0f; C.Crane.Rest = 150.0f; C.Crane.Bank = 90.0f;
 		// a man shovelling at the heap's edge, one with a barrow along the yard's way, one at the crane
-		C.Spots.Add(Spot(Shoveler, FVector3f(0.7f, 8.0f, 0.0f), FVector2f::ZeroVector, 0.0f, 0.4f));
+		C.Spots.Add(Spot(Shoveler, FVector3f(0.0f, 8.0f, 0.0f), FVector2f::ZeroVector, 0.0f, 0.4f));
 		C.Spots.Add(Spot(Lifter, FVector3f(11.6f, -12.0f, 0.0f), FVector2f::ZeroVector, 0.0f, 0.2f, -0.25f, 1));
 		FLoop B;
 		B.MeshA = Barrow; B.Speed = 1.0f;

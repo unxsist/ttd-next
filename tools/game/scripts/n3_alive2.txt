@@ -1,0 +1,55 @@
+# ui-alive, the last round: a short film on the demo railway (about three minutes of GPU, shared):
+#   UE_SLOT_SHARE=1 tools/game/run.sh ui-alive-film5 tools/game/scripts/n3_alive2.txt --res 3440x1440
+load demo.wbsave
+play
+preset 3
+speed 4
+cam 79 53 -135 26
+open train 1
+action train_follow
+wait 90
+# a passenger train followed through its stops: its live window under a station's roof, passengers flying between the
+# platform and the train (a step of an eighth of a second a still: twenty seconds, eighty game seconds at Fast)
+filmui follow 20 8
+wait 165
+action train_follow
+close
+speed 1
+cam 79 53 -135 30
+wait 20
+# a node opens: the medallion lands and the things it opens pop over the button
+filmui opens 4.2 30
+wait 5
+cheer node
+wait 124
+# a speed chosen by key dips its button; the running speed's teal eases
+filmui keys 2.4 30
+wait 6
+xkey Tab
+wait 22
+xkey SpaceBar
+wait 22
+xkey One
+wait 24
+# a train in its depot: its card keeps the still strip (no window on a strip of land)
+cmd buy 1 0
+wait 10
+open train 11
+wait 50
+jshot n3_alive2_depot
+close
+# Settings: a choice's teal eases to the new choice
+screen settings
+wait 30
+filmui settings 1.6 30
+wait 6
+xmouse ui:set_motion_off
+wait 8
+xclick
+wait 22
+xmouse ui:set_motion_on
+wait 6
+xclick
+wait 12
+screen none
+quit

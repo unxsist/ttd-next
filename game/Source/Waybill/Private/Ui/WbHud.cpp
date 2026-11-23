@@ -278,6 +278,7 @@ void FWbHud::SignalTags()
 		for (const FWbRect& O : Taken) { if (Rr.X < O.R() && Rr.R() > O.X && Rr.Y < O.B() && Rr.B() > O.Y) { bHit = true; break; } }
 		if (bHit) { continue; }
 		Taken.Add(Rr);
+		const FWbArrive ArriveTag(D, WbKey(TEXT("signal_tag"), int64(R.World.X), int64(R.World.Y)), Rr, EWbArrive::Rise);     // ui-alive: a tag arrives and leaves softly
 		for (const FWbShadowLayer& Sh : L.Shadow) { D.Shadow(Rr, Sh, 4.0f); }
 		D.Fill(Rr, L.CardSolid, 4.0f);
 		D.Stroke(Rr, L.Edge, 4.0f, 1.0f);
@@ -319,9 +320,13 @@ void FWbHud::Settings()
 			const FWbRect Br(X, Y + 1.0f, Wd, 26.0f);
 			const bool bOn = i == Chosen;
 			const EWbLook St = Hit(FName(*Options[i].Key), Br, bOn);
+			// ui-alive: the word moves with its well, and the choice's teal eases from the old choice to the new
+			D.BeginControl(Br);
 			D.Well(Br, St);
-			if (bOn) { D.Fill(Br, L.AccentWash, L.RadiusWell); D.Stroke(Br, L.Accent.WithA(0.7f), L.RadiusWell, 1.0f); }
-			D.TextBox(Br.X, Br.Y, Br.H, Options[i].Value, F(bOn ? 600 : 500, 12.0f), bOn ? L.Accent : L.Ink, Br.W, 0.5f);
+			const float OnT = D.M.To(WbKey(FName(*Options[i].Key)), bOn ? 1.0f : 0.0f, 40.0f);
+			if (OnT > 0.0f) { D.Fill(Br, L.AccentWash.MulA(OnT), L.RadiusWell); D.Stroke(Br, L.Accent.WithA(0.7f * OnT), L.RadiusWell, 1.0f); }
+			D.TextBox(Br.X, Br.Y, Br.H, Options[i].Value, F(bOn ? 600 : 500, 12.0f), FWbCol::Mix(L.Ink, L.Accent, OnT), Br.W, 0.5f);
+			D.EndControl();
 			X += Wd + 5.0f;
 		}
 		Y += 35.0f;

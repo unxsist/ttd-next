@@ -57,6 +57,10 @@ namespace
 		FVector Focus = FVector::ZeroVector;
 		bool bFocus = false;
 		FTSTicker::FDelegateHandle Ticker;
+		uint32 DepotId = 0;             // the train last asked about, when, and whether it stood in its depot
+		uint64 DepotFrame = 0;
+		bool bInDepot = false;
+		double Cover = 0.0;             // 0 in the open .. 1 under a station's roof (the camera comes down and round)
 		double FrameS = 0.012;          // the GPU's time a frame, smoothed: the window yields when it is tight
 		// measuring: wb.LiveStats
 		int32 Taken = 0;
@@ -125,7 +129,16 @@ namespace
 		case EWbLive::Train:
 			bTrain = true;
 			OutWide = double(FWbTune::Get().F(TEXT("ui.live_train_tiles"), 2.6f)) * Wb::TileUU;
-			return Game->GetTrains() && Game->GetTrains()->EnginePos(Id, OutAt);
+			if (!Game->GetTrains() || !Game->GetTrains()->EnginePos(Id, OutAt)) { return false; }
+			// in its depot there is no train to see (the playtest's finding 2: a strip of land beside the shed): no
+			// window, the card keeps the train's still strip; the window opens when it is out. Asked of the core a few
+			// times a second.
+			if (Live().DepotId != Id || GFrameCounter - Live().DepotFrame > 12)
+			{
+				Live().DepotId = Id; Live().DepotFrame = GFrameCounter; Live().bInDepot = false;
+				for (const wbg::TrainInfo& Ti : Game->Core().train_infos()) { if (Ti.id == Id) { Live().bInDepot = Ti.depot != 0; } }
+			}
+			return !Live().bInDepot;
 		case EWbLive::Camp:
 		case EWbLive::Works:
 		case EWbLive::Station:
@@ -248,8 +261,8 @@ namespace
 			const double Aspect = double(Tw) / double(Th);
 			// the picture is Wide across at the subject; a low window (wider than 16:10) keeps its height's worth
 			const double Across = FMath::Max(Wide, Wide * Aspect / 1.6 * 0.8);
-			const double Dist = Across / (2.0 * FMath::Tan(FMath::DegreesToRadians(Fov * 0.5)));
-			const double Pitch = double(Tune.F(TEXT("ui.live_pitch"), bTrain ? -24.0f : -34.0f));
+			double Dist = Across / (2.0 * FMath::Tan(FMath::DegreesToRadians(Fov * 0.5)));
+			double Pitch = double(Tune.F(TEXT("ui.live_pitch"), bTrain ? -24.0f : -34.0f));
 			double Yaw = Game->GetRig() ? Game->GetRig()->GetView().Yaw : 45.0;
 			FVector Look = At;
 			if (bTrain)
@@ -279,8 +292,18 @@ namespace
 					Live().Heading = FVector2D(FMath::Cos(Turned), FMath::Sin(Turned));
 				}
 				Live().LastPos = At;
+				// under a station's roof (its tile is a platform's) the usual look from above shows the canopy, not
+				// the train: the camera comes down and round to look along the platform, under the roof, and closer
+				const FVector Mp = Wb::ToMap(At);
+				const AWbLand* Ld = Game->GetLand();
+				const int32 Tx = FMath::FloorToInt32(Mp.X), Ty = FMath::FloorToInt32(Mp.Y);
+				const bool bRoof = Ld && Tx >= 0 && Ty >= 0 && Tx < Ld->MapW() && Ty < Ld->MapH() && Game->Core().tile(Tx, Ty).station != 0;
+				if (bNew) { Live().Cover = bRoof ? 1.0 : 0.0; }
+				Live().Cover += ((bRoof ? 1.0 : 0.0) - Live().Cover) * (1.0 - FMath::Pow(2.0, -double(Dt) / 0.35));
+				Pitch = FMath::Lerp(Pitch, double(Tune.F(TEXT("ui.live_roof_pitch"), -9.0f)), Live().Cover);
+				Dist *= FMath::Lerp(1.0, 0.78, Live().Cover);
 				const double Hy = FMath::RadiansToDegrees(FMath::Atan2(Live().Heading.Y, Live().Heading.X));
-				Yaw = Hy + 180.0 - 38.0;     // looking back at the engine from ahead, a little from the side
+				Yaw = Hy + 180.0 - FMath::Lerp(38.0, 13.0, Live().Cover);     // looking back at the engine from ahead, a little from the side
 				Look = At - FVector(Live().Heading.X, Live().Heading.Y, 0.0) * (Wide * 0.2) + FVector(0.0, 0.0, 160.0);     // the engine in the front third
 			}
 			else
@@ -303,14 +326,16 @@ namespace
 			Live().FrameS += (FPlatformTime::ToMilliseconds(RHIGetGPUFrameCycles(0)) * 0.001 - Live().FrameS) * 0.05;
 			int32 Every = FMath::Clamp(int32(Tune.F(TEXT("ui.live_every"), 3.0f)), 1, 12);
 			if (Live().FrameS > 0.015 && Tune.F(TEXT("ui.live_yield"), 1.0f) > 0.5f) { Every *= 2; }
-			if (Live().Pictures < 3 || GFrameCounter % uint64(Every) == 0)
+			if (Live().Pictures < 4 || GFrameCounter % uint64(Every) == 0)
 			{
 				C->CaptureSceneDeferred();
 				++Live().Taken;
-				if (++Live().Pictures == 3) { Live().ReadyAt = Now; }
+				if (++Live().Pictures == 4) { Live().ReadyAt = Now; }
 			}
 		}
-		if (Live().Pictures < 3) { return Rt; }     // not fit to show yet: alpha 0
+		// not fit to show yet (alpha 0, nothing drawn): a picture asked for is made a frame later, so the fourth asked
+		// means three made of this thing: never a black or a stale one, and the first one fades in
+		if (Live().Pictures < 4) { return Rt; }
 		OutAlpha = FMath::Clamp(float((Now - Live().ReadyAt) / 0.22), 0.0f, 1.0f);
 		return Rt;
 	}

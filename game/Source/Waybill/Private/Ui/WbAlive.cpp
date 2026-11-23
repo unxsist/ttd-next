@@ -15,6 +15,7 @@
 #include "WbGame.h"
 #include "WbLand.h"
 #include "WbTools.h"
+#include "WbTrains.h"
 
 namespace
 {
@@ -149,6 +150,7 @@ void FWbHud::Alive(float Dt)
 		AliveSeed = Game->GetSeed();
 		SeenNode.Reset(); SeenDeed.Reset(); SeenNews.Reset(); SeenLow.Reset();
 		StockHeld.Reset(); Flies.Reset(); Cheers.Reset(); WokeAt.Reset(); JustUnlocked.Reset();
+		Unlocked.Reset(); PeopleSent.Reset();
 	}
 	// measuring (`uibusy`): goods fly every third of a second from the middle of the view, a flourish every two seconds
 	if (BusyLeft > 0.0f)
@@ -183,6 +185,35 @@ void FWbHud::Alive(float Dt)
 			Pn.Good = E.Good; Pn.Count += E.Count; Pn.World = E.World;
 		}
 		else if (E.Stock < 0 && E.Kind != EWbGoodsEventKind::Burned) { FlyFromStock(E.Good, E.Count, E.World); }
+		else if ((E.Kind == EWbGoodsEventKind::Boarded || E.Kind == EWbGoodsEventKind::Alighted) && D.M.bOn && E.Train && Game->GetRig() && Game->GetTrains())
+		{
+			// passengers are not stock: a few of their picture fly between the platform and the train's tag, so a
+			// passenger train is as alive as a goods train (only in view; once a second for a train at a station)
+			const uint64 Key = (uint64(E.Station) << 32) | uint64(E.Train);
+			double& Sent = PeopleSent.FindOrAdd(Key, -100.0);
+			FVector Tw;
+			FVector2f Pp, Tp;
+			if (D.M.Now - Sent >= 1.0 && Game->GetTrains()->EnginePos(E.Train, Tw) && Game->GetRig()->Project(E.World, Pp) && Game->GetRig()->Project(Tw + FVector(0.0, 0.0, 420.0), Tp))
+			{
+				Pp /= Scale; Tp /= Scale;
+				const bool bIn = [&](const FVector2f& Q) { return Q.X > 0.0f && Q.Y > 0.0f && Q.X < W && Q.Y < H; }(Pp) && Tp.X > 0.0f && Tp.Y > 0.0f && Tp.X < W && Tp.Y < H;
+				if (bIn)
+				{
+					Sent = D.M.Now;
+					const bool bBoard = E.Kind == EWbGoodsEventKind::Boarded;
+					const int32 Np = FMath::Min(3, Pictures(E.Count));
+					for (int32 i = 0; i < Np; ++i)
+					{
+						const int32 Before = Flies.Num();
+						const FVector2f Jit(float((i * 31) % 15) - 7.0f, float((i * 17) % 9) - 4.0f);
+						Fly(E.Picture, (bBoard ? Pp : Tp) + Jit, bBoard ? Tp : Pp, 24.0f, 0.1f * float(i), 0);
+						if (Flies.Num() == Before) { break; }
+						FFly& F = Flies.Last();
+						F.bIn = false; F.bWorldTo = true; F.World = bBoard ? Tw + FVector(0.0, 0.0, 420.0) : E.World;
+					}
+				}
+			}
+		}
 	}
 	AliveGoodsSeq = Seq;
 	for (auto It = Pending.CreateIterator(); It; ++It)
@@ -249,6 +280,7 @@ void FWbHud::Alive(float Dt)
 				for (const FName& B : N.Buttons) { C.Wake.AddUnique(B); }
 				if (C.Wake.Num() == 0) { C.Wake.Add(N.Opens.Num() > 0 ? BarButtonFor(N.Opens[0]) : FName(TEXT("research_open"))); }
 				C.WakeId = C.Wake[0];
+				C.Opens = N.Opens;
 			}
 		}
 	}
@@ -391,6 +423,8 @@ void FWbHud::AliveDraw(float Dt)
 				WokeAt.Add(Id, D.M.Now);
 				for (const FName& J : JustUnlocked) { WokeAt.Add(J, D.M.Now); }     // every button it unlocked wakes
 				for (const FName& J : C.Wake) { if (BarButtons.Contains(J)) { WokeAt.Add(J, D.M.Now); } }
+				//: the things it opens pop over that button for a moment
+				if (C.Opens.Num() > 0) { FUnlocked U; U.Button = Id; U.Pictures = C.Opens; Unlocked.Add(U); if (Unlocked.Num() > 3) { Unlocked.RemoveAt(0); } }
 				JustUnlocked.Reset();
 				Cheers.RemoveAt(i--);
 				continue;
@@ -455,6 +489,33 @@ void FWbHud::AliveDraw(float Dt)
 			}
 		}
 	}
+
+	// ---- what a node just opened: its things pop one after another in a small tray over the button that woke, stay
+	// a breath and leave (never a pane, no click)
+	for (int32 i = 0; i < Unlocked.Num(); ++i)
+	{
+		FUnlocked& U = Unlocked[i];
+		U.Age += Dt;
+		const FWbRect* B = BarButtons.Find(U.Button);
+		if (U.Age > 2.6f || !B) { Unlocked.RemoveAt(i--); continue; }     // (the list takes the tray out softly)
+		const int32 Np = FMath::Min(U.Pictures.Num(), 5);
+		const float Ts = 50.0f, Gap = 5.0f, Pad = 7.0f;
+		const float Wd = 2.0f * Pad + Np * Ts + (Np - 1) * Gap, Ht = Ts + 2.0f * Pad;
+		const FWbRect R(FMath::Clamp(FMath::RoundToFloat(B->X + B->W * 0.5f - Wd * 0.5f), 8.0f, W - Wd - 8.0f), FMath::RoundToFloat(FMath::Min(TrayTop, BarRect.Y) - 8.0f - Ht), Wd, Ht);
+		const FWbArrive Arrive(D, WbKey(U.Button, 77), R, EWbArrive::Rise);
+		D.Card(R, -1.0f, true);
+		for (int32 k = 0; k < Np; ++k)
+		{
+			const float T = FMath::Clamp((U.Age - 0.14f - 0.11f * float(k)) / 0.3f, 0.0f, 1.0f);
+			if (T <= 0.0f) { continue; }
+			const FWbRect Tr(R.X + Pad + k * (Ts + Gap), R.Y + Pad, Ts, Ts);
+			D.PushXf(FVector2f(0.0f, 0.0f), 0.55f + 0.45f * WbEase::Back(T), FVector2f(Tr.X + Ts * 0.5f, Tr.Y + Ts * 0.5f), T);
+			D.Well(Tr, EWbLook::Normal);
+			D.PictureOr(U.Pictures[k], TEXT("diagram"), Tr.Inset(3.0f));
+			D.PopXf();
+			if (T > 0.0f && T < 1.0f) { D.Ripple(Tr.X + Ts * 0.5f, Tr.Y + Ts * 0.5f, Ts * 0.4f, Ts * 0.75f, T, L.Accent); }
+		}
+	}
 }
 
 void FWbHud::ScriptCheer(const FString& Kind)
@@ -469,6 +530,12 @@ void FWbHud::ScriptCheer(const FString& Kind)
 	else
 	{
 		Cheer(Kind == TEXT("age") ? EWbCheer::Age : EWbCheer::Node, Pic, GoalPicRect.W > 0.0f ? GoalPicRect : FWbRect(60.0f, H - 160.0f, 120.0f, 120.0f));
-		if (Cheers.Num() > 0) { Cheers.Last().WakeId = N && N->Opens.Num() > 0 ? FName(*FString(TEXT("tool_signal"))) : FName(TEXT("research_open")); }
+		if (Cheers.Num() > 0)
+		{
+			Cheers.Last().WakeId = N && N->Opens.Num() > 0 ? FName(TEXT("tool_signal")) : FName(TEXT("research_open"));
+			if (N) { Cheers.Last().Opens = N->Opens; }
+			// (a film on a map with every node open has no node to show: the signal kinds stand in)
+			if (Cheers.Last().Opens.Num() == 0) { Cheers.Last().Opens = { FName(TEXT("pic_sig_path")), FName(TEXT("pic_sig_path_oneway")), FName(TEXT("pic_sig_block")), FName(TEXT("pic_suggest")) }; Cheers.Last().WakeId = FName(TEXT("tool_signal")); }
+		}
 	}
 }

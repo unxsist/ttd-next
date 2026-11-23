@@ -195,7 +195,7 @@ private:
 	TArray<FPuff> Puffs;                   // where a paid good landed: a small ring
 	TMap<int32, int64> StockHeld;          // per good: what is still flying to its chip (the chip's number waits for it)
 	TArray<FName> JustUnlocked;
-	struct FCheer { EWbCheer Kind = EWbCheer::Deed; FName Picture; FWbRect From; float Age = 0.0f; FName WakeId; TArray<FName> Wake; bool bFlown = false; };
+	struct FCheer { EWbCheer Kind = EWbCheer::Deed; FName Picture; FWbRect From; float Age = 0.0f; FName WakeId; TArray<FName> Wake; TArray<FName> Opens; /* a node: the pictures of what it opens */ bool bFlown = false; };
 	struct FPending { int32 Good = 0; int32 Count = 0; FVector World = FVector::ZeroVector; double Since = 0.0, Sent = -100.0; };
 	TMap<uint64, FPending> Pending;        // per place and good: what was made and waits a moment to fly together
 	uint64 AliveGoodsSeq = 0, AliveWorldSeq = 0;
@@ -224,6 +224,10 @@ private:
 	FName TrayAnchor;
 	float BarLineX = -1.0f, BarLineAlpha = 0.0f;     // the teal line under the tool in hand
 	uint64 PaintedFrame = ~0ull;                    // the frame last painted (a frame painted twice passes its time once)
+	int32 ShownSpeed = -1;                          // the speed the bar last showed (a change by key dips its button)
+	struct FUnlocked { FName Button; TArray<FName> Pictures; float Age = 0.0f; };
+	TArray<FUnlocked> Unlocked;                     // what a node just opened, shown over its bar button for a moment
+	TMap<uint64, double> PeopleSent;                // per station and train: when passengers last flew (the interface's clock)
 	float BusyLeft = 0.0f, BusyClock = 0.0f;     // uibusy (measuring)
 	int32 BusyStep = 0;
 

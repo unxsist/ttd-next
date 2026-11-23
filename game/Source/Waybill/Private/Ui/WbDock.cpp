@@ -791,8 +791,8 @@ void FWbPanels::BuyCard(const wbg::VehicleModel& M, const FWbLock& Lk, const FWb
 		{
 			const FWbVehicleInfo* Vi = Game->Chain().Vehicle(uint8(M.kind));
 			const FString Rate = Vi ? FString::FromInt(FMath::RoundToInt(Vi->BurnPer100Tiles)) : FString();
-			const float Cw = 24.0f + ChipW(FuelPic, Rate, 28.0f) + 12.0f + 18.0f + 4.0f + D.TextW(TEXT("100"), D.L.Number(13.0f));
-			float Bx = X + (Wd - Cw) * 0.5f;
+			const float Lw = 24.0f + ChipW(FuelPic, Rate, 28.0f) + 12.0f + 18.0f + 4.0f + D.TextW(TEXT("100"), D.L.Number(13.0f));
+			float Bx = X + (Wd - Lw) * 0.5f;
 			BoldIcon(TEXT("flame"), Bx, Y + 4.0f, 20.0f, D.L.Ink);
 			Bx += 24.0f;
 			Bx += Chip(Bx, Y, 28.0f, FuelPic, Rate) + 12.0f;

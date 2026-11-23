@@ -434,7 +434,7 @@ void FWbHud::StockPanelDraw(const FWbRect& Tray, const FWbRect& MoreWell)
 			const FWbGood* G = Ch.Good(C.Good);
 			const FWbRect Wr(X, Y, Wc, Wc);
 			const FWbRect Cr(X - (Cell - Wc) * 0.5f, Y - 3.0f, Cell, RowH - 2.0f);
-			const FName Id(*FString::Printf(C.bLocked ? TEXT("stock_lock_panel_%d") : TEXT("stock_pin_%d"), C.Good));
+			const FName Id(*(FString(C.bLocked ? TEXT("stock_lock_panel_") : TEXT("stock_pin_")) + FString::FromInt(C.Good)));
 			const EWbLook S = Hit(Id, Cr, false, C.bLocked);
 			D.BeginControl(Wr);
 			D.Well(Wr, S);
@@ -612,18 +612,18 @@ bool FWbHud::StockScriptExpect(const TArray<FString>& A, FString& Found) const
 		for (const FWbGood& G : Ch.Goods()) { if (G.Id.ToString() == T) { return G.Index; } }
 		return -1;
 	};
-	const FString W = S(2);
-	if (W == TEXT("slots")) { Found = FString::FromInt(StockSlotsV.Num()); return Cmp(StockSlotsV.Num(), S(3), I(4)); }
-	if (W == TEXT("more")) { Found = FString::FromInt(StockMoreN); return Cmp(StockMoreN, S(3), I(4)); }
-	if (W == TEXT("panel")) { Found = bStockPanel ? TEXT("open") : TEXT("shut"); return bStockPanel == (I(3) != 0); }
+	const FString Wh = S(2);
+	if (Wh == TEXT("slots")) { Found = FString::FromInt(StockSlotsV.Num()); return Cmp(StockSlotsV.Num(), S(3), I(4)); }
+	if (Wh == TEXT("more")) { Found = FString::FromInt(StockMoreN); return Cmp(StockMoreN, S(3), I(4)); }
+	if (Wh == TEXT("panel")) { Found = bStockPanel ? TEXT("open") : TEXT("shut"); return bStockPanel == (I(3) != 0); }
 	const int32 G = GoodOf(S(3));
 	const FWbGood* Gd = Ch.Good(G);
-	if (W == TEXT("intray")) { const bool b = StockSlotsV.Contains(G); Found = b ? TEXT("in the tray") : TEXT("not in the tray"); return Gd && b == (I(4) != 0); }
-	if (W == TEXT("pinned")) { const bool b = Gd && StockPinsV.Contains(Gd->Id); Found = b ? TEXT("pinned") : TEXT("not pinned"); return Gd && b == (I(4) != 0); }
-	if (W == TEXT("card")) { const FWbGood* Cg = Ch.Good(StockCardGood); Found = Cg ? Cg->Id.ToString() : FString(TEXT("no card")); return Gd && StockCardGood == G; }
-	if (W == TEXT("pile")) { const int32 P = StockPileV.FindRef(G); Found = FString::FromInt(P); return Gd && Cmp(P, S(4), I(5)); }
-	if (W == TEXT("locked")) { Found = StockLockedGood >= 0 && Ch.Good(StockLockedGood) ? Ch.Good(StockLockedGood)->Id.ToString() : FString(TEXT("none")); return Gd && StockLockedGood == G; }
-	if (W == TEXT("trend"))
+	if (Wh == TEXT("intray")) { const bool b = StockSlotsV.Contains(G); Found = b ? TEXT("in the tray") : TEXT("not in the tray"); return Gd && b == (I(4) != 0); }
+	if (Wh == TEXT("pinned")) { const bool b = Gd && StockPinsV.Contains(Gd->Id); Found = b ? TEXT("pinned") : TEXT("not pinned"); return Gd && b == (I(4) != 0); }
+	if (Wh == TEXT("card")) { const FWbGood* Cg = Ch.Good(StockCardGood); Found = Cg ? Cg->Id.ToString() : FString(TEXT("no card")); return Gd && StockCardGood == G; }
+	if (Wh == TEXT("pile")) { const int32 P = StockPileV.FindRef(G); Found = FString::FromInt(P); return Gd && Cmp(P, S(4), I(5)); }
+	if (Wh == TEXT("locked")) { Found = StockLockedGood >= 0 && Ch.Good(StockLockedGood) ? Ch.Good(StockLockedGood)->Id.ToString() : FString(TEXT("none")); return Gd && StockLockedGood == G; }
+	if (Wh == TEXT("trend"))
 	{
 		const FFlow* F = StockFlowV.Find(G);
 		const int32 P = F && F->bMeasured ? FMath::RoundToInt(F->PerMin) : 0;

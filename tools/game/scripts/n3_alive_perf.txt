@@ -98,6 +98,17 @@ waitsec 1
 perf a_live_on3 10
 waitsec 1
 console wb.Set ui.live_every 2
+console wb.Set ui.live_gi 0
+waitsec 1
+perf a_live_on2_nogi 10
+waitsec 1
+console wb.Set ui.live_gi 1
+console wb.Set ui.live_scale 0.8
+waitsec 1
+perf a_live_on2_small 10
+waitsec 1
+console wb.Set ui.live_scale 1.25
+waitsec 1
 jshot n3_alive_perf_a
 console wb.LiveTest 0
 close

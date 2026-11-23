@@ -9,7 +9,8 @@
 // picture and the land goes by. A place is looked at from the game camera's side, swaying a little.
 //
 // Tune (game/Content/Data/tune.txt): ui.live 0 switches it off; ui.live_every (frames between pictures, 2);
-// ui.live_scale (target pixels per device pixel, 1.25); ui.live_train_tiles, ui.live_pitch. With Motion off in
+// ui.live_scale (target pixels per device pixel, 1.25); ui.live_train_tiles, ui.live_pitch; for measuring, ui.live_gi
+// (0: no bounce light in the window) and ui.live_far (tiles: nothing drawn beyond). With Motion off in
 // Settings, or on the Low preset, there are no live windows (FWbDraw::LiveView draws its fallback picture).
 #include "Ui/WbUiCore.h"
 #include "WbCamera.h"
@@ -182,6 +183,12 @@ namespace
 		}
 		USceneCaptureComponent2D* C = Actor->GetCaptureComponent2D();
 		C->TextureTarget = Rt;
+		// measuring knobs: ui.live_gi 0 takes the bounce light out of the window, ui.live_far (tiles) cuts its distance
+		const bool bGi = Tune.F(TEXT("ui.live_gi"), 1.0f) > 0.5f;
+		C->ShowFlags.SetLumenGlobalIllumination(bGi);
+		C->ShowFlags.SetLumenReflections(bGi);
+		const float Far = Tune.F(TEXT("ui.live_far"), 0.0f);
+		C->MaxViewDistanceOverride = Far > 0.0f ? Far * float(Wb::TileUU) : -1.0f;
 
 		if (bFirstThisFrame)
 		{

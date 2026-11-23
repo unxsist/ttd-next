@@ -1281,6 +1281,38 @@ int main(int argc, char** argv) {
                       l.station_a.x, l.station_a.y, l.station_b.x, l.station_b.y, l.depot.x, l.depot.y);
           for (const std::string& x : l.lines) std::printf("  %s\n", x.c_str());
         }
+      } else if (op == "route") {  // 2b: route <anchor> <anchor> (w<works>, t<town>:<min houses>, p<x>,<y>)
+        std::string sa, sb;
+        ss >> sa >> sb;
+        wbsites::Anchor A, B;
+        if (!wbsites::parse_anchor(sa, A) || !wbsites::parse_anchor(sb, B)) {
+          std::printf("line %d: route w<id>|t<id>:<min>|p<x>,<y> twice\n", lineno);
+          ++failed;
+          continue;
+        }
+        std::string fit_s, fit_kind;
+        int fit = -1;
+        if (ss >> fit_s >> fit_kind)  // route A B fit <works kind>: room for that works by station B
+          for (int q = 0; q < wb::kWorksKindCount; ++q)
+            if (fit_kind == wb::works_kind_info(wb::WorksKind(q)).key) fit = q;
+        const wbsites::LinkSite l = wbsites::route_site(sim, A, B, fit);
+        if (!l.found) std::printf("route %s %s: none\n", sa.c_str(), sb.c_str());
+        else {
+          std::printf("route %s %s: stations at %d %d and %d %d, depot %d %d\n", sa.c_str(), sb.c_str(), l.station_a.x,
+                      l.station_a.y, l.station_b.x, l.station_b.y, l.depot.x, l.depot.y);
+          for (const std::string& x : l.lines) std::printf("  %s\n", x.c_str());
+        }
+      } else if (op == "worksite") {  // 2b: worksite <kind> <station>: a place for a works within that station's reach
+        std::string kind;
+        unsigned st = 0;
+        ss >> kind >> st;
+        wb::WorksKind wk = wb::WorksKind::Sawmill;
+        for (int q = 0; q < wb::kWorksKindCount; ++q)
+          if (kind == wb::works_kind_info(wb::WorksKind(q)).key) wk = wb::WorksKind(q);
+        wb::TileXY at;
+        bool turned = false;
+        if (!wbsites::works_site(sim, wk, st, at, turned)) std::printf("worksite %s %u: none\n", kind.c_str(), st);
+        else std::printf("worksite: works %d %d %s%s\n", at.x, at.y, kind.c_str(), turned ? " turned" : "");
       } else if (op == "worldsites") {
         world_sites(sim);
       } else if (op == "ppm") {

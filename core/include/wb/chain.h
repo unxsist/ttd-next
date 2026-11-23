@@ -67,9 +67,9 @@ constexpr int32_t kIronTicksPerIron = 45;     // an ironworks smelts one ore and
 constexpr int32_t kIronPile = 60;             // the iron shown in its yard
 constexpr int32_t kInputPileShown = 120;      // a works' input pile is drawn full at this many (it takes any amount)
 // fuel (the tank engine burns nothing, ever)
-constexpr int32_t kFuelTenderPer100Tiles = 8; // coal a tender engine burns over 100 tiles, running alone
-constexpr int32_t kFuelGoodsPer100Tiles = 12; // coal a goods engine burns over 100 tiles, running alone
-constexpr int32_t kFuelWagonPer100Tiles = 1;  // more for every wagon behind a burning engine
+constexpr int32_t kFuelTenderPer100Tiles = 12; // coal a tender engine burns over 100 tiles, running alone
+constexpr int32_t kFuelGoodsPer100Tiles = 18;  // coal a goods engine burns over 100 tiles, running alone
+constexpr int32_t kFuelWagonPer100Tiles = 2;   // more for every wagon behind a burning engine
 constexpr int32_t kCrawlPercent = 30;         // out of coal: this share of its top speed
 constexpr int64_t kCoalLowPerEngine = 15;     // the coal chip warns below this much coal per burning engine
 // passengers
@@ -83,6 +83,8 @@ constexpr uint32_t kCityHouses = 70;          // ... a city from 70 (a class nev
 constexpr int32_t kGrowthPerPassenger = 1;    // growth points for each passenger set down, to the town left and the town reached
 constexpr int32_t kGrowthPerTimber = 2;       // growth points per timber delivered to a town that wants it
 constexpr int32_t kGrowthPerCoal = 2;         // growth points per coal delivered to a town that wants it
+constexpr bool kTownsUseTimber = true;        // timber set down in a town is spent: it leaves the stock, as building
+                                              // does (never below nothing). Coal never does (rules 18, 19)
 constexpr int32_t kHousePointsBase = 60;      // a new house needs this many points ...
 constexpr int32_t kHousePointsPerHouse = 4;   // ... plus this many per house the town already has
 constexpr int32_t kSiteTicks = 600;           // a building site stands 20 seconds, then the house does
@@ -96,20 +98,20 @@ constexpr int64_t kCostIronBridgeSpan = 20;   // iron per tile between an iron b
 constexpr int64_t kCostGoodsEngine = 200;     // iron
 constexpr int kWagonsStart = 6;               // a train of more than six wagons needs Unlock::LongTrains
 // research deeds of the age (Signalling and Bridges and tunnels keep the amounts above)
-constexpr int64_t kDeedCoalTimber = 600;          // Coal: timber made ...
+constexpr int64_t kDeedCoalTimber = 700;          // Coal: timber made ...
 constexpr int64_t kDeedCoalCamps = 2;             // ... and camps served
-constexpr int64_t kDeedEngineCoal = 300;          // A stronger engine (on an age map): coal loaded ... (and kDeedEngineTowns)
-constexpr int64_t kDeedPassengerCarried = 400;    // Passenger service: passengers carried ...
-constexpr int64_t kDeedPassengerHouses = 14;      // ... and a town of this many houses
-constexpr int64_t kDeedSuppliesCarried = 1200;    // Town supplies: passengers carried ...
+constexpr int64_t kDeedEngineCoal = 700;          // A stronger engine (on an age map): coal loaded ... (and kDeedEngineTowns)
+constexpr int64_t kDeedPassengerCarried = 2250;    // Passenger service: passengers carried ...
+constexpr int64_t kDeedPassengerHouses = 12;      // ... and a served town of this many houses (a village)
+constexpr int64_t kDeedSuppliesCarried = 3000;    // Town supplies: passengers carried ...
 constexpr int64_t kDeedSuppliesTowns = 2;         // ... and towns served
-constexpr int64_t kDeedIronCoal = 1500;           // Iron: coal loaded ...
+constexpr int64_t kDeedIronCoal = 1700;           // Iron: coal loaded ...
 constexpr int64_t kDeedIronTrains = 4;            // ... and trains owned
-constexpr int64_t kDeedGoodsIron = 300;           // A goods engine: iron made ...
-constexpr int64_t kDeedGoodsHouses = 40;          // ... and a town of this many houses
-constexpr int64_t kDeedGrandIron = 1000;          // Iron bridges and big stations: iron made ...
+constexpr int64_t kDeedGoodsIron = 250;           // A goods engine: iron made ...
+constexpr int64_t kDeedGoodsHouses = 32;          // ... and a served town of this many houses (a town)
+constexpr int64_t kDeedGrandIron = 750;          // Iron bridges and big stations: iron made ...
 constexpr int64_t kDeedGrandStations = 5;         // ... and stations
-constexpr int64_t kDeedGateIron = 2500;           // The next age: iron made, a city (kCityHouses), every other node open
+constexpr int64_t kDeedGateIron = 1250;           // The next age: iron made, a served city (kCityHouses), every other node open
 
 // ---- goods ----
 
@@ -318,7 +320,8 @@ enum class DeedKind : uint8_t {
   // 2b
   Carried = 5,        // `target` passengers set down at another town's station since the game began (`good`: Passengers)
   TownsServed = 6,    // `target` towns where passengers have been set down
-  TownHouses = 7,     // a town with `target` houses (progress: the largest town's houses; `tier`: the class that is)
+  TownHouses = 7,     // a town the company serves (passengers set down there) has `target` houses (progress: the
+                      // largest served town's houses; `tier`: the class a town of `target` houses is)
   SourcesServed = 8,  // `target` sources of kind `works` whose goods a train has taken
   NodesOpen = 9,      // `target` of the age's other nodes open (the gate: all of them)
 };

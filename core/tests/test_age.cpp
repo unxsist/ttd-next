@@ -296,8 +296,8 @@ TEST(age_tender_engine_burns_coal_and_crawls_without) {
   const uint32_t stops0 = sim.train(t).stops;
   CHECK(run_until(sim, 20000, [&] { return sim.train(t).stops >= stops0 + 4; }));  // two round trips of about 36 tiles
   const int64_t burnt = train_fuel(sim, t).burnt;
-  // about 4 x 36 tiles at 11 coal per 100 tiles: 12 to 18
-  CHECK(burnt >= 10 && burnt <= 20);
+  // about 4 x 36 tiles at 18 coal per 100 tiles: 22 to 30
+  CHECK(burnt >= 20 && burnt <= 32);
   CHECK_EQ(stock(sim, Good::Coal), 200 - burnt);
   CHECK_EQ(age_totals(sim).coal_burnt, burnt);
   CHECK(!has_event(sim, ChainEventKind::CoalOut));
@@ -708,7 +708,8 @@ TEST(age_towns_want_timber_and_coal_once_their_node_opens) {
   CHECK_EQ(g.wants[0].delivered, 20);
   CHECK_EQ(g.wants[1].delivered, 10);
   CHECK(g.wants[0].recent == 20);
-  CHECK_EQ(stock(sim, Good::Timber), 500);  // a delivery never changes the stock
+  CHECK_EQ(stock(sim, Good::Timber), 480);  // timber set down in a town is spent; coal is not
+  CHECK_EQ(stock(sim, Good::Coal), 0);
   // by train: a sawmill by station A hands its timber on now, an open wagon carries it to town B
   CHECK(sim.exec(BuildWorks{{8, 24}, WorksKind::Sawmill, false}).ok);
   s.works.back().in[0] = 200;  // logs to saw
@@ -894,4 +895,195 @@ TEST(age_ore_and_coal_by_train_make_iron) {
   CHECK_EQ(stock(sim, Good::Iron), iron);
   CHECK(sim.undo().ok);
   CHECK(works_at(sim, {41, 13}) == c.works);
+}
+
+// ---- research: ten nodes, the new deeds, the gate, costs and locks (docs/rules/17-research.md, 20-the-first-age.md) ----
+
+TEST(age_research_ten_nodes_and_the_gate) {
+  Sim sim = flat(40, 2);
+  make_age(sim);
+  const std::vector<NodeView> nodes = research_nodes(sim);
+  CHECK_EQ(nodes.size(), size_t(11));
+  int later = 0, gates = 0;
+  for (const NodeView& n : nodes) {
+    CHECK_EQ(n.id, uint32_t(&n - nodes.data()) + 1);
+    if (n.state == NodeState::Later) {
+      ++later;
+      CHECK(n.id == kNodeBrickStone && n.age == 2 && n.deeds.empty());
+      continue;
+    }
+    CHECK(n.age == 1 && n.deeds.size() >= 2 && !n.opens.empty());
+    gates += n.gate ? 1 : 0;
+    // no two nodes share a place in the tree
+    for (const NodeView& o : nodes) CHECK(o.id == n.id || o.col != n.col || o.row != n.row);
+    // nothing asks for a good before the node that brings it: iron deeds only on nodes after Iron, coal deeds after Coal
+    for (const DeedView& d : n.deeds) {
+      if (d.kind == DeedKind::Made && d.good == Good::Iron) CHECK(n.id == kNodeGoodsEngine || n.id == kNodeGrand || n.gate);
+      if (d.kind == DeedKind::Made && d.good == Good::Coal) CHECK(n.id == kNodeStrongerEngine || n.id == kNodeIron);
+      // a town deed says which class it means (a map without towns asks for none: the target is 0)
+      if (d.kind == DeedKind::TownHouses) CHECK(d.tier != TownSize::Hamlet && d.target == 0);
+    }
+  }
+  CHECK_EQ(later, 1);
+  CHECK_EQ(gates, 1);
+  CHECK(node(sim, kNodeNextAge).gate);
+  CHECK_EQ(selected_node(sim), kNodeSignalling);
+  // everything that costs iron is opened by a node that asks for iron made: nothing costs a good not yet makeable
+  for (Unlock u : {Unlock::GoodsEngine, Unlock::IronBridges, Unlock::GrandStations}) {
+    const NodeView n = node(sim, locked_by(sim, u));
+    bool iron = false;
+    for (const DeedView& d : n.deeds) iron = iron || (d.kind == DeedKind::Made && d.good == Good::Iron && d.target > 0);
+    CHECK(iron);
+  }
+  // when the selected node opens, the next in tree order is selected (columns left to right, rows top to bottom)
+  open_node(sim, kNodeSignalling);
+  raw(sim).selected = 0;
+  CHECK(sim.exec(SelectNode{kNodeCoal}).ok);
+  CHECK(!sim.exec(SelectNode{kNodeBrickStone}).ok);
+  CHECK(sim.exec(SelectNode{kNodeNextAge}).ok);  // the gate can be the goal
+  // a map without the age keeps step 2a's five
+  Sim old = flat(40, 2);
+  CHECK(old.exec(SetSandbox{false}).ok);
+  CHECK_EQ(research_nodes(old).size(), size_t(5));
+  CHECK(node(old, kNodeNextAge).state == NodeState::Later);
+  CHECK(node(old, kNodeStrongerEngine).deeds[0].good == Good::Timber);
+}
+
+TEST(age_deeds_count_what_was_done) {
+  Line l;
+  Sim& sim = l.sim;
+  detail::State& s = raw(sim);
+  // a town of a size: only towns the company serves count
+  const uint32_t big = add_town(sim, {30, 50}, 3, {{27, 49}, {28, 49}, {29, 49}, {31, 49}, {32, 49}, {33, 49}, {27, 51},
+                                                   {28, 51}, {29, 51}, {31, 51}, {32, 51}, {33, 51}, {30, 53}});
+  CHECK_EQ(sim.town(big)->houses, uint32_t(13));
+  DeedView dv = node(sim, kNodePassengerService).deeds[1];
+  CHECK(dv.kind == DeedKind::TownHouses && dv.target == kDeedPassengerHouses && dv.progress == 0 && !dv.done);
+  CHECK(node(sim, kNodeTownSupplies).deeds[1].kind == DeedKind::TownsServed);
+  CHECK_EQ(node(sim, kNodeTownSupplies).deeds[1].progress, 0);
+  // passengers set down in town B: it is served, its six houses count
+  CHECK_EQ(detail::town_takes(s, l.b, Good::Passengers, l.a, 30, false), 30);
+  CHECK_EQ(node(sim, kNodePassengerService).deeds[0].progress, 30);
+  CHECK_EQ(node(sim, kNodePassengerService).deeds[1].progress, 5);
+  CHECK_EQ(node(sim, kNodeTownSupplies).deeds[1].progress, 1);
+  // sources served: a camp a train has taken logs from
+  dv = node(sim, kNodeCoal).deeds[1];
+  CHECK(dv.kind == DeedKind::SourcesServed && dv.works == WorksKind::Camp && dv.progress == 0);
+  const uint32_t camp = place_source(sim, WorksKind::Camp, {8, 24});
+  for (int i = 0; i < 60; ++i) sim.step();
+  CHECK(waiting(sim, l.a, Good::Logs) > 0);
+  const uint32_t t = l.train(VehicleKind::LogWagon, 1);
+  CHECK(run_until(sim, 3000, [&] { return load_of(sim, t) > 0; }));
+  WorksView cv;
+  CHECK(works_view(sim, camp, cv));
+  CHECK(cv.served);
+  CHECK_EQ(node(sim, kNodeCoal).deeds[1].progress, 1);
+  // the gate: every other node open, iron made, a served city; nothing less opens it
+  for (uint32_t id : {kNodeSignalling, kNodeStrongerEngine, kNodeBridgesTunnels, kNodeCoal, kNodePassengerService,
+                      kNodeTownSupplies, kNodeIron, kNodeGoodsEngine})
+    open_node(sim, id);
+  s.made[size_t(Good::Iron)] = kDeedGateIron;
+  s.towns[1].houses = kCityHouses;  // town B, served
+  for (int i = 0; i < 60; ++i) sim.step();
+  NodeView gate = node(sim, kNodeNextAge);
+  CHECK(gate.state != NodeState::Open);
+  CHECK(gate.deeds[2].kind == DeedKind::NodesOpen && gate.deeds[2].target == 9 && gate.deeds[2].progress == 8);
+  CHECK(gate.deeds[0].done && gate.deeds[1].done && !gate.deeds[2].done);
+  CHECK(!age_closed(sim) && age_closed_tick(sim) == 0);
+  open_node(sim, kNodeGrand);
+  for (int i = 0; i < 60; ++i) sim.step();
+  CHECK(node(sim, kNodeNextAge).state == NodeState::Open);
+  CHECK(age_closed(sim) && age_closed_tick(sim) != 0);
+  CHECK(has_event(sim, ChainEventKind::AgeClosed));
+  CHECK_EQ(age_number(sim), 1);
+  const AgeTotals tot = age_totals(sim);
+  CHECK_EQ(tot.nodes_open, 10);
+  CHECK_EQ(tot.nodes_total, 10);
+  CHECK(tot.made[size_t(Good::Passengers)] == 30 && tot.largest_houses == kCityHouses);
+  // the game goes on: trains run, nothing is locked
+  CHECK(locked_by(sim, Unlock::NextAge) == 0);
+  for (int i = 0; i < 300; ++i) sim.step();
+}
+
+TEST(age_costs_and_locks_in_three_goods) {
+  Sim sim = flat(80, 2);
+  make_age(sim);
+  set_stock(sim, Good::Timber, 5000);
+  // stations: up to ten tiles from the start; more with Passenger service; past 32 with the last node, in iron
+  CHECK_EQ(max_station_tiles(sim), kStationTilesStart);
+  const Outcome s10 = sim.exec(BuildStation{{10, 10}, {14, 11}, Axis::X});  // 2 x 5
+  CHECK(s10.ok && s10.cost.size() == 1 && s10.cost[0].good == Good::Timber && s10.cost[0].amount == 2 * kCostStationTile);
+  Outcome big = sim.test(BuildStation{{10, 12}, {14, 12}, Axis::X});  // 15 tiles
+  CHECK(!big.ok && big.reason == Reason::Locked && big.locked_by == kNodePassengerService);
+  CHECK(!big.platforms_added.empty());  // the ghost is still drawn
+  open_node(sim, kNodePassengerService);
+  CHECK_EQ(max_station_tiles(sim), kStationTilesBig);
+  big = sim.exec(BuildStation{{10, 12}, {14, 14}, Axis::X});  // 25 tiles
+  CHECK(big.ok && big.cost.size() == 1 && big.cost[0].amount == 15 * kCostStationTile);
+  Outcome grand = sim.test(BuildStation{{10, 15}, {14, 16}, Axis::X});  // 35 tiles
+  CHECK(!grand.ok && grand.reason == Reason::Locked && grand.locked_by == kNodeGrand);
+  open_node(sim, kNodeGrand);
+  grand = sim.test(BuildStation{{10, 15}, {14, 16}, Axis::X});
+  CHECK(!grand.ok && grand.reason == Reason::NotEnoughGoods);
+  CHECK(grand.missing.size() == 1 && grand.missing[0].good == Good::Iron && grand.missing[0].need == 3 * kCostGrandStationTile);
+  set_stock(sim, Good::Iron, 1000);
+  grand = sim.exec(BuildStation{{10, 15}, {14, 16}, Axis::X});
+  CHECK(grand.ok);
+  int64_t timber = 0, iron = 0;
+  for (const GoodAmount& a : grand.cost) (a.good == Good::Timber ? timber : iron) += a.amount;
+  CHECK_EQ(timber, 7 * kCostStationTile);  // tiles 26 to 32
+  CHECK_EQ(iron, 3 * kCostGrandStationTile);  // tiles 33 to 35
+  CHECK_EQ(stock(sim, Good::Iron), 1000 - iron);
+  CHECK(sim.undo().ok);  // undo gives both back
+  CHECK_EQ(stock(sim, Good::Iron), 1000);
+  // bridges: up to four tiles open; up to ten with Bridges and tunnels, in timber; longer with the last node, in iron
+  Sim b = flat(80, 2);
+  make_age(b);
+  set_stock(b, Good::Timber, 5000);
+  for (int x = 22; x <= 38; ++x) set_point(b, x, 30, 1), set_point(b, x, 31, 1);  // a long hollow to bridge
+  open_node(b, kNodeBridgesTunnels);
+  const Outcome long_b = b.test(BuildBridge{{20, 30}, {29, 30}});  // ten tiles head to head
+  CHECK(long_b.ok && long_b.cost.size() == 1 && long_b.cost[0].good == Good::Timber &&
+        long_b.cost[0].amount == 8 * kCostLongBridgeSpan);
+  Outcome iron_b = b.test(BuildBridge{{20, 30}, {31, 30}});  // twelve
+  CHECK(!iron_b.ok && iron_b.reason == Reason::Locked && iron_b.locked_by == kNodeGrand);
+  open_node(b, kNodeGrand);
+  iron_b = b.test(BuildBridge{{20, 30}, {31, 30}});
+  CHECK(!iron_b.ok && iron_b.reason == Reason::NotEnoughGoods && iron_b.missing[0].good == Good::Iron);
+  set_stock(b, Good::Iron, 500);
+  iron_b = b.exec(BuildBridge{{20, 30}, {31, 30}});
+  CHECK(iron_b.ok && iron_b.cost.size() == 1 && iron_b.cost[0].good == Good::Iron &&
+        iron_b.cost[0].amount == 10 * kCostIronBridgeSpan);
+  CHECK_EQ(stock(b, Good::Timber), 5000);
+  // trains: six wagons from the start, more with A goods engine; the goods engine costs iron
+  Coal c;
+  Sim& t = c.sim;
+  set_stock(t, Good::Timber, 5000);
+  CHECK_EQ(max_wagons(t), kWagonsStart);
+  const uint32_t tr = t.exec(BuyVehicle{c.depot, VehicleKind::TankEngine}).train;
+  for (int i = 0; i < kWagonsStart; ++i) CHECK(t.exec(BuyVehicle{c.depot, VehicleKind::Coach}).train == tr);
+  Outcome seventh = t.test(BuyVehicle{c.depot, VehicleKind::Coach});
+  CHECK(!seventh.ok && seventh.reason == Reason::Locked && seventh.locked_by == kNodeGoodsEngine);
+  Outcome goods = t.test(BuyVehicle{c.depot, VehicleKind::GoodsEngine});
+  CHECK(!goods.ok && goods.reason == Reason::Locked && goods.locked_by == kNodeGoodsEngine);
+  CHECK(vehicle_locked_by(t, VehicleKind::GoodsEngine) == kNodeGoodsEngine);
+  open_node(t, kNodeGoodsEngine);
+  CHECK_EQ(max_wagons(t), kMaxWagons);
+  CHECK(t.exec(BuyVehicle{c.depot, VehicleKind::Coach}).train == tr);
+  goods = t.test(BuyVehicle{c.depot, VehicleKind::GoodsEngine});
+  CHECK(!goods.ok && goods.reason == Reason::NotEnoughGoods && goods.missing[0].good == Good::Iron &&
+        goods.missing[0].need == kCostGoodsEngine && goods.missing[0].have == 0);
+  CHECK(vehicle_cost(t, VehicleKind::GoodsEngine).size() == 1 && vehicle_cost(t, VehicleKind::GoodsEngine)[0].good == Good::Iron);
+  set_stock(t, Good::Iron, kCostGoodsEngine + 5);
+  goods = t.exec(BuyVehicle{c.depot, VehicleKind::GoodsEngine});
+  CHECK(goods.ok);
+  CHECK_EQ(stock(t, Good::Iron), 5);
+  // a clone of a goods-engine train costs its engine again
+  const Outcome clone = t.test(CloneTrain{goods.train, 0});
+  CHECK(!clone.ok && clone.reason == Reason::NotEnoughGoods);
+  // in a sandbox everything is open and free
+  CHECK(t.exec(SetSandbox{true}).ok);
+  CHECK(t.test(BuyVehicle{c.depot, VehicleKind::GoodsEngine}).ok);
+  CHECK(t.test(BuyVehicle{c.depot, VehicleKind::GoodsEngine}).cost.empty());
+  CHECK_EQ(max_wagons(t), kMaxWagons);
 }

@@ -19,10 +19,11 @@ the map). The numbers are in the table at the top of `core/include/wb/chain.h`. 
   - **Sharpened from the plan.** The plan had coal "in the stock when loaded" and used at the ironworks and by towns,
     but both of those come nodes later; in between, a coal wagon had nowhere to empty and the second load would never
     fit. Rather than a new building for it, coal alone may be set down anywhere.
-- **Deliveries never change the stock.** The stock goes up when a raw good is loaded or a works makes a good, and down
-  when the company builds with it or its engines burn it. Coal carried to an ironworks or a town was counted once, at
-  loading; setting it down there takes nothing from the stock. (As logs in step 2a: counted when loaded, then sawn.)
-  The player never has to choose between coal for iron and coal for the engines; every coal train is both.
+- **Setting coal down never changes the stock.** Coal carried to an ironworks or a town was counted once, at loading;
+  setting it down there takes nothing from the stock. (As logs in step 2a: counted when loaded, then sawn.) The
+  player never has to choose between coal for iron and coal for the engines: every coal train is both. And a coal
+  line that happens to end at a town's station keeps fuelling the engines when towns start to want coal: with coal
+  taken from the stock there, the engines of a player who changed nothing would have begun to crawl.
 
 ## Fuel
 
@@ -33,11 +34,15 @@ the map). The numbers are in the table at the top of `core/include/wb/chain.h`. 
 | Engine | Coal over 100 tiles, alone | More per wagon |
 |---|---|---|
 | Tank engine | 0 | 0 |
-| Tender engine | 8 | 1 |
-| Goods engine | 12 | 1 |
+| Tender engine | 12 | 2 |
+| Goods engine | 18 | 2 |
 
-  A tender engine with five wagons burns 13 coal over 100 tiles: one coal about every eight tiles. A train standing
-  still burns nothing. An engine in a depot burns nothing.
+  A tender engine with five wagons burns 22 coal over 100 tiles: one coal about every four and a half tiles. A train
+  standing still burns nothing. An engine in a depot burns nothing.
+- **What that means in play** (the pace model, `20-the-first-age.md`): one pit served by one train brings about 17
+  coal a minute; a tender engine on a busy passenger line burns about 15 a minute, one that waits for full loads 4 to
+  5. So one pit carries two or three strong engines, and the stock stops growing when they run: more strong engines
+  want another pit.
 - Each train keeps count of how far it has run since it last took a coal; when that reaches a coal's worth it takes
   one from the stock.
 - **With the stock empty the train crawls**: 30 % of its top speed (`kCrawlPercent`), thin steam, until coal is in the

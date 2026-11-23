@@ -13,6 +13,10 @@
 
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Misc/App.h"
+#include "Misc/FileHelper.h"
+#include "HAL/FileManager.h"
+#include "RenderTimer.h"
+#include "RHI.h"
 #include "NiagaraComponent.h"
 #include "NiagaraSystem.h"
 
@@ -236,6 +240,8 @@ void AWbTrains::Draw(float Alpha)
 	SteamBodies.Reset();
 	const double Rail = AWbRail::RailTopUU();
 	TSet<uint32> Seen;
+	TraceP.Reset();
+	const uint32 TraceId = uint32(FMath::Max(0.0f, FWbTune::Get().F(TEXT("train.trace"), 0.0f)));
 	TMap<uint32, FTransform> Chimneys;
 	TMap<uint32, float> Speeds;
 	const float Dt = FMath::Clamp(float(FApp::GetDeltaTime()), 0.0f, 0.1f);
@@ -269,6 +275,7 @@ void AWbTrains::Draw(float Alpha)
 			const wbg::Vehicle& V = T.vehicles[i];
 			const FVector P = Wb::ToUE(V.x, V.y, V.z) + FVector(0, 0, Rail);
 			if (i == 0) { Engines.Add(T.id, P); }
+			if (T.id == TraceId) { TraceP.Add(P); }     // n5-sharp
 			if (V.in_depot)
 			{
 				const double Along = FVector2D::DotProduct(FVector2D(V.x, V.y) - DepotC, DepotOut) * (Wb::TileUU / Wb::CmPerM);
@@ -399,6 +406,31 @@ void AWbTrains::Draw(float Alpha)
 		if (!Kinds[k] && Xf[k].Num() == 0) { continue; }
 		// fix-2a: with last frame's transforms, by each part's key, so the upscaler sees them move (no smear)
 		Motion[k].Set(Comp(k), Xf[k], &XfKeys[k]);
+	}
+}
+
+void AWbTrains::TraceFrame(float Dt, float Alpha)
+{
+	// n5-sharp: one line a frame while train.trace names a train; written out every 120 lines (and appended)
+	if (TraceP.Num() == 0 || !Game->GetRig()) { return; }
+	const AWbCameraRig* R = Game->GetRig();
+	const FVector Eye = R->GetActorLocation();
+	const float GameMs = FPlatformTime::ToMilliseconds(GGameThreadTime), RenderMs = FPlatformTime::ToMilliseconds(GRenderThreadTime), GpuMs = FPlatformTime::ToMilliseconds(RHIGetGPUFrameCycles(0));
+	// a slow frame is named in the log, so it lines up with what else the log says happened then
+	if (Dt > 0.03f) { UE_LOG(LogWb, Display, TEXT("LogWb: trace: slow frame %.1f ms (game %.1f, render %.1f, gpu %.1f)"), Dt * 1000.0f, GameMs, RenderMs, GpuMs); }
+	FString L = FString::Printf(TEXT("%d,%.6f,%.3f,%.4f,%d,%.2f,%.2f,%.2f"), int32(FWbTune::Get().F(TEXT("train.trace_part"), 0.0f)), FPlatformTime::Seconds(), Dt * 1000.0f, Alpha, Game->GetSpeed(), Eye.X, Eye.Y, Eye.Z);
+	L += FString::Printf(TEXT(",%.2f,%.2f,%.2f"), GameMs, RenderMs, GpuMs);
+	for (const FVector& P : TraceP)
+	{
+		FVector2f Px(-1.0f, -1.0f);
+		R->Project(P + FVector(0.0, 0.0, 150.0), Px);
+		L += FString::Printf(TEXT(",%.3f,%.3f"), Px.X, Px.Y);
+	}
+	TraceText += L + TEXT("\n");
+	if (++TraceLines % 120 == 0)
+	{
+		FFileHelper::SaveStringToFile(TraceText, *(Wb::OutDir() / TEXT("trace.csv")), FFileHelper::EEncodingOptions::AutoDetect, &IFileManager::Get(), FILEWRITE_Append);
+		TraceText.Reset();
 	}
 }
 

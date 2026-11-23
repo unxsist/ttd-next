@@ -588,8 +588,15 @@ void UWbGame::Tick(float DeltaTime)
 	if (bFollow && Panel == EWbPanel::Train)
 	{
 		FVector P;
-		if (Trains->EnginePos(PanelId, P)) { Rig->Target().Focus.X = P.X; Rig->Target().Focus.Y = P.Y; }
+		// n5-sharp (cam.follow_lock 1): the view placed on the engine as it is drawn this frame (it chased last frame's
+		// place before, by the frame's time, so the train swung against the screen with every uneven frame)
+		if (Trains->EnginePos(PanelId, P))
+		{
+			if (FWbTune::Get().F(TEXT("cam.follow_lock"), 1.0f) > 0.5f) { Rig->Follow(P, DeltaTime); }
+			else { Rig->Target().Focus.X = P.X; Rig->Target().Focus.Y = P.Y; }
+		}
 	}
+	Trains->TraceFrame(DeltaTime, float(FMath::Clamp(TickDebt * 30.0, 0.0, 1.0)));     // n5-sharp: train.trace
 }
 
 void UWbGame::Paint(FSlateWindowElementList& Out, int32& Layer, const FGeometry& Geometry)

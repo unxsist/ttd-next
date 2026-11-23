@@ -55,8 +55,16 @@ struct FWbMotion
 		for (int32 i = 0; i < N; ++i) { if (FVector::DistSquared(Prev[i].GetLocation(), Xf[i].GetLocation()) > 800.0 * 800.0) { Prev[i] = Xf[i]; } }
 		bMoved = false;
 		for (int32 i = 0; i < N && !bMoved; ++i) { bMoved = !Prev[i].Equals(Xf[i], 0.01); }
-		if (bOn && C->PerInstancePrevTransform.Num() == C->GetInstanceCount()) { C->BatchUpdateInstancesTransforms(0, Xf, Prev, true, true, false); }
-		else { C->BatchUpdateInstancesTransforms(0, Xf, true, true, false); }
+		// n5-sharp: no render-state rebuild. bMarkRenderStateDirty true made Unreal recreate the component's whole render
+		// proxy at the end of every frame (UActorComponent::MarkRenderStateDirty -> RecreateRenderState_Concurrent), and a
+		// fresh proxy never outputs velocity (only an instance update sets FPrimitiveSceneProxy::bAlwaysHasVelocity from
+		// the per-instance previous transforms): the previous transforms above never reached the upscaler, every moving
+		// instance drew as standing still, and TSR smeared it along its way (the "blurry" trains of play note 2026-11-22 and
+		// 2026-11-23). A changed transform marks the instances dirty by itself (FInstanceDataManager::TransformChanged),
+		// which sends them through the incremental update. fix.mv_dirty 1: the old rebuild, for comparisons.
+		const bool bDirty = FWbTune::Get().F(TEXT("fix.mv_dirty"), 0.0f) > 0.5f;
+		if (bOn && C->PerInstancePrevTransform.Num() == C->GetInstanceCount()) { C->BatchUpdateInstancesTransforms(0, Xf, Prev, true, bDirty, false); }
+		else { C->BatchUpdateInstancesTransforms(0, Xf, true, bDirty, false); }
 		Last = Xf;
 	}
 };

@@ -46,16 +46,25 @@ void FWbHud::StockStrip(float Dt)
 		if (D.M.Last(WbKey(TEXT("stock_locked"), C.Good), C.bLocked ? 1.0f : 0.0f) > 0.5f && !C.bLocked) { D.M.Fire(WbKey(TEXT("stock_open"), C.Good)); }
 		if (C.bLocked)
 		{
-			const FWbChipPart Part(C.Picture, FString());
-			const float Cw = D.Chip(X, Y, Hc, Part, EWbChip::Card);
-			const FWbRect Cr(X, Y, Cw, Hc);
-			// 2b: a good of this age that is not in play yet shows what it is, greyed, behind its padlock (coal, iron);
-			// the next age's good stays a padlock alone
-			if (FWbUiPictures::Get().Has(C.Picture) && Game->Chain().Good(C.Good) && Game->Chain().Good(C.Good)->bStock)
+			// 2b: a good of this age that is not in play yet shows what it is, greyed, beside its padlock (coal, iron);
+			// the next age's good stays a padlock alone (the mock-up's last chip)
+			const FWbGood* Lg = Game->Chain().Good(C.Good);
+			const bool bKnown = Lg && Lg->bStock && FWbUiPictures::Get().Has(C.Picture);
+			float Cw = 0.0f;
+			if (!bKnown) { Cw = D.Chip(X, Y, Hc, FWbChipPart(C.Picture, FString()), EWbChip::Card); }
+			else
 			{
-				const float Pic = Hc * 0.62f;
-				D.Picture(C.Picture, FWbRect(Cr.X + (Cr.W - Pic) * 0.5f - Hc * 0.2f, Cr.Y + (Hc - Pic) * 0.5f, Pic, Pic), FWbCol(0.7f, 0.7f, 0.7f, 0.5f), true);
+				const float Pic = Hc * 0.66f, Pad = Hc * 0.2f, Ls = FMath::RoundToFloat(Hc * 0.38f);
+				Cw = Pad + Pic + Hc * 0.1f + Ls + Hc * 0.26f;
+				const FWbRect Lr(X, Y, Cw, Hc);
+				for (FWbShadowLayer Layer : L.Shadow) { Layer.C = Layer.C.MulA(0.6f); D.Shadow(Lr, Layer, L.Radius); }
+				D.Fill(Lr, L.Card.MulA(0.9f), L.Radius);
+				D.Fill(Lr, FWbCol(L.Ink3.R, L.Ink3.G, L.Ink3.B, 0.16f), L.Radius);
+				D.Stroke(Lr, L.Edge.MulA(0.8f), L.Radius, 1.0f);
+				D.Picture(C.Picture, FWbRect(X + Pad, Y + (Hc - Pic) * 0.5f, Pic, Pic), FWbCol(0.86f, 0.86f, 0.86f, 0.85f), true);
+				D.Icon(FName(TEXT("lock")), X + Pad + Pic + Hc * 0.1f, Y + (Hc - Ls) * 0.5f, Ls, L.Ink2.MulA(0.8f));
 			}
+			const FWbRect Cr(X, Y, Cw, Hc);
 			Panes.Add(Cr);
 			FName NodePic;
 			for (const FWbNode& N : Game->Chain().Nodes()) { if (N.Id == C.LockedBy) { NodePic = N.Picture; } }

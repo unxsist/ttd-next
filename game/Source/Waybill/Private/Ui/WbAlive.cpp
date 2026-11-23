@@ -82,7 +82,7 @@ void FWbHud::FlyToStock(int32 Good, int32 Count, const FVector& World)
 	{
 		const float Jx = float((i * 37 + Good * 11) % 21) - 10.0f, Jy = float((i * 53 + 7) % 13) - 6.0f;
 		const int32 Before = Flies.Num();
-		Fly(G->Picture, P + FVector2f(Jx, Jy - 14.0f), To, 26.0f, 0.07f * float(i), Bump);
+		Fly(G->Picture, P + FVector2f(Jx, Jy - 14.0f), To, 30.0f, 0.07f * float(i), Bump);
 		if (Flies.Num() == Before) { break; }     // too many in the air: the rest arrives unseen
 		FFly& F = Flies.Last();
 		F.Good = Good;
@@ -108,7 +108,7 @@ void FWbHud::FlyFromStock(int32 Good, int32 Count, const FVector& World)
 	for (int32 i = 0; i < N; ++i)
 	{
 		const int32 Before = Flies.Num();
-		Fly(G->Picture, From, P, 26.0f, 0.06f * float(i), 0);
+		Fly(G->Picture, From, P, 30.0f, 0.06f * float(i), 0);
 		if (Flies.Num() == Before) { break; }
 		FFly& F = Flies.Last();
 		F.Good = Good; F.bIn = false; F.bWorldTo = true; F.World = World;
@@ -317,8 +317,10 @@ void FWbHud::AliveDraw(float Dt)
 		auto At = [&](float U) { const float V = 1.0f - U; return F.From * (V * V) + Mid * (2.0f * V * U) + F.To * (U * U); };
 		// small where it leaves, largest on the way, a little smaller where it lands
 		const float Grow = FMath::Clamp(T / 0.18f, 0.0f, 1.0f);
-		const float Sc = (0.55f + 0.45f * WbEase::Out(Grow)) * (1.0f + 0.22f * FMath::Sin(T * PI)) * (F.bIn ? 1.0f : 1.0f - 0.35f * WbEase::In(T));
-		const float Al = FMath::Clamp(T / 0.1f, 0.0f, 1.0f) * (F.bIn ? 1.0f : 1.0f - WbEase::In(FMath::Clamp((T - 0.75f) / 0.25f, 0.0f, 1.0f)));
+		// (into the chip: it shrinks and thins over the last stretch, so it is taken in and does not cover the number)
+		const float End = WbEase::In(FMath::Clamp((T - 0.78f) / 0.22f, 0.0f, 1.0f));
+		const float Sc = (0.55f + 0.45f * WbEase::Out(Grow)) * (1.0f + 0.22f * FMath::Sin(T * PI)) * (1.0f - (F.bIn ? 0.3f : 0.35f) * End);
+		const float Al = FMath::Clamp(T / 0.1f, 0.0f, 1.0f) * (1.0f - (F.bIn ? 0.6f : 1.0f) * End);
 		const FWbRect Base(0.0f, 0.0f, F.Size, F.Size);
 		auto Draw = [&](const FVector2f& P, float S, float A)
 		{

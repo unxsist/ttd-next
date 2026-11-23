@@ -146,6 +146,7 @@ void FWbHud::Bar()
 			else { D.NewDot(Br.R() - 6.0f, Br.Y + 6.0f, 4.5f, FMath::Clamp((Wt - 0.3f) / 0.2f, 0.0f, 1.0f)); }
 		}
 		if (!(bTrayWasOpen && TrayAnchor == Id)) { Tip(Id, Br, B.Name, B.Key, Lk.bLocked ? Lk.NodePicture : FName()); }     // its open tray says it: no name over the tray
+		else { D.Drop(WbKey(TEXT("tip"), int64(GetTypeHash(Id)))); }     // ... and the name that was there goes at once (it would fade inside the tray)
 		X += Bw + Gap;
 	}
 	D.bNoActiveLine = false;

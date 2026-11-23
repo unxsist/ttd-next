@@ -8,13 +8,16 @@
 // A train is followed from its front quarter, the camera turning gently with the line, so the engine stays in the
 // picture and the land goes by. A place is looked at from the game camera's side, swaying a little.
 //
-// Tune (game/Content/Data/tune.txt): ui.live 0 switches it off; ui.live_every (frames between pictures, 2);
+// Tune (game/Content/Data/tune.txt): ui.live 0 switches it off; ui.live_every (frames between pictures, 3; doubled
+// while the frame is tight unless ui.live_yield 0);
 // ui.live_scale (target pixels per device pixel, 1.25); ui.live_train_tiles, ui.live_pitch; for measuring, ui.live_gi
 // (0: no bounce light in the window) and ui.live_far (tiles: nothing drawn beyond). With Motion off in
 // Settings, or on the Low preset, there are no live windows (FWbDraw::LiveView draws its fallback picture).
 #include "Ui/WbUiCore.h"
 #include "WbCamera.h"
 #include "WbChain.h"
+#include "WbChainDraw.h"
+#include "WbSignals.h"
 #include "WbCommon.h"
 #include "WbGame.h"
 #include "WbLand.h"
@@ -28,6 +31,8 @@
 #include "Engine/SceneCapture2D.h"
 #include "Engine/TextureRenderTarget2D.h"
 #include "Engine/World.h"
+#include "Components/MeshComponent.h"
+#include "Materials/MaterialInterface.h"
 #include "UObject/StrongObjectPtr.h"
 
 namespace
@@ -51,6 +56,7 @@ namespace
 		FVector Focus = FVector::ZeroVector;
 		bool bFocus = false;
 		FTSTicker::FDelegateHandle Ticker;
+		double FrameS = 1.0 / 80.0;     // the game's frame time, smoothed (the window yields when it is tight)
 		// measuring: wb.LiveStats
 		int32 Taken = 0;
 	};
@@ -73,6 +79,32 @@ namespace
 		return true;
 	}
 
+	/** The window never shows the interface. The interface proper is Slate and no camera sees it; but the world has
+	 *  its own marks drawn for the player's eye: the ghost of a works being placed, the reach of a station, the tint on
+	 *  a selected thing, the band under a train's reserved path, an event's rings. They are see-through meshes of the
+	 *  chain's and the signals' drawing; the window leaves every see-through mesh of those two out. (Their solid
+	 *  meshes are the world: camps, works, piles, signals. Water, steam and smoke belong to others and stay.) */
+	void HideMarks(UWbGame* Game, USceneCaptureComponent2D* C)
+	{
+		C->HiddenComponents.Reset();
+		const AActor* Owners[] = { Game->GetChainDraw(), Game->GetSignals() };
+		for (const AActor* A : Owners)
+		{
+			if (!A) { continue; }
+			TInlineComponentArray<UMeshComponent*> Meshes(A);
+			for (UMeshComponent* Mesh : Meshes)
+			{
+				bool bSeeThrough = false;
+				for (int32 i = 0; i < Mesh->GetNumMaterials() && !bSeeThrough; ++i)
+				{
+					const UMaterialInterface* Mat = Mesh->GetMaterial(i);
+					bSeeThrough = Mat && IsTranslucentBlendMode(Mat->GetBlendMode());
+				}
+				if (bSeeThrough) { C->HideComponent(Mesh); }
+			}
+		}
+	}
+
 	/** What the window looks at: the point, how wide the picture is there (Unreal units), and whether it is a train. */
 	bool Subject(UWbGame* Game, EWbLive What, uint32 Id, FVector& OutAt, double& OutWide, bool& bTrain)
 	{
@@ -82,9 +114,9 @@ namespace
 		auto Box = [&](const FIntRect& T, double Least)
 		{
 			const double Cx = (T.Min.X + T.Max.X) * 0.5, Cy = (T.Min.Y + T.Max.Y) * 0.5;
-			OutAt = Ground(Cx, Cy) + FVector(0.0, 0.0, 250.0);
+			OutAt = Ground(Cx, Cy) + FVector(0.0, 0.0, 420.0);     // a little up: chimneys and roofs stay in the picture
 			const double Dx = T.Max.X - T.Min.X, Dy = T.Max.Y - T.Min.Y;
-			OutWide = FMath::Max(Least, FMath::Sqrt(Dx * Dx + Dy * Dy) * 1.25) * Wb::TileUU;
+			OutWide = FMath::Max(Least, FMath::Sqrt(Dx * Dx + Dy * Dy) * 1.35) * Wb::TileUU;
 		};
 		switch (What)
 		{
@@ -204,6 +236,7 @@ namespace
 
 		if (bFirstThisFrame)
 		{
+			if (bNew || GFrameCounter % 20 == 0) { HideMarks(Game, C); }     // the world's own marks for the player stay out of the window
 			// where the camera stands
 			const double Fov = 18.0;
 			C->FOVAngle = float(Fov);
@@ -255,8 +288,14 @@ namespace
 			const FRotator Rot(Pitch, Yaw, 0.0);
 			Actor->SetActorLocationAndRotation(Live().Focus - Rot.Vector() * Dist, Rot);
 
-			// a picture now and then: the first three at once (the history settles), then every few frames
-			const int32 Every = FMath::Clamp(int32(Tune.F(TEXT("ui.live_every"), 2.0f)), 1, 12);
+			// a picture now and then: the first three at once (the history settles), then every third frame (measured
+			// on Top at 3440 x 1440 with 21 trains: a picture costs about 1.1 ms of GPU and 1.5 ms of frame whatever
+			// its size and with or without bounce light, so the rate is what it costs: 0.4 ms a frame at every third).
+			// When the game's own frame is already tight (under about 64 a second) the window halves its rate rather
+			// than take the frame under 60.
+			Live().FrameS += (double(Dt) - Live().FrameS) * 0.05;
+			int32 Every = FMath::Clamp(int32(Tune.F(TEXT("ui.live_every"), 3.0f)), 1, 12);
+			if (Live().FrameS > 1.0 / 64.0 && Tune.F(TEXT("ui.live_yield"), 1.0f) > 0.5f) { Every *= 2; }
 			if (Live().Pictures < 3 || GFrameCounter % uint64(Every) == 0)
 			{
 				C->CaptureSceneDeferred();

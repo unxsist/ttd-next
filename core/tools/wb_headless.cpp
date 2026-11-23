@@ -71,7 +71,39 @@
 #include "state.h"  // 1c: detail::set_crashes
 #include "wb/wb.h"
 
+// 2b: the process's peak memory, for the soak (declared by hand: windows.h is kept out of this file).
+#ifdef _WIN32
+extern "C" {
+__declspec(dllimport) void* __stdcall GetCurrentProcess();
+__declspec(dllimport) int __stdcall K32GetProcessMemoryInfo(void* process, void* counters, unsigned long size);
+}
+#endif
+
 namespace {
+// Megabytes of memory the process has used at its peak (0: not known on this platform).
+double peak_memory_mb() {
+#ifdef _WIN32
+  struct Counters {
+    unsigned long cb = 0, page_faults = 0;
+    size_t peak_working_set = 0, working_set = 0, quota_peak_paged = 0, quota_paged = 0, quota_peak_nonpaged = 0,
+           quota_nonpaged = 0, pagefile = 0, peak_pagefile = 0;
+  } c;
+  c.cb = sizeof c;
+  if (!K32GetProcessMemoryInfo(GetCurrentProcess(), &c, sizeof c)) return 0;
+  return double(c.peak_working_set) / (1024.0 * 1024.0);
+#else
+  std::ifstream st("/proc/self/status");
+  std::string key;
+  while (st >> key) {
+    if (key == "VmHWM:") {
+      double kb = 0;
+      st >> kb;
+      return kb / 1024.0;
+    }
+  }
+  return 0;
+#endif
+}
 
 bool parse_piece(const std::string& s, wb::Piece& p) {
   static const char* names[6] = {"WE", "SN", "SW", "SE", "NW", "NE"};
@@ -348,6 +380,10 @@ bool parse_kind(const std::string& s, wb::VehicleKind& k) {
   else if (s == "open") k = wb::VehicleKind::OpenWagon;
   else if (s == "van") k = wb::VehicleKind::CoveredVan;
   else if (s == "log") k = wb::VehicleKind::LogWagon;  // 2a
+  else if (s == "coal") k = wb::VehicleKind::CoalWagon;  // 2b
+  else if (s == "ore") k = wb::VehicleKind::OreWagon;
+  else if (s == "flat") k = wb::VehicleKind::FlatWagon;
+  else if (s == "goods") k = wb::VehicleKind::GoodsEngine;
   else return false;
   return true;
 }
@@ -448,6 +484,7 @@ int main(int argc, char** argv) {
     else if (a == "--rivers") opts.rivers = std::atoi(next().c_str()) != 0;
     else if (a == "--fields") opts.fields = std::atoi(next().c_str()) != 0;
     else if (a == "--camps") opts.camps = std::atoi(next().c_str()) != 0;  // 2a
+    else if (a == "--mines") opts.mines = std::atoi(next().c_str()) != 0;  // 2b: the first age
     else {
       std::fprintf(stderr, "unknown argument %s\n", a.c_str());
       return 2;
@@ -477,6 +514,7 @@ int main(int argc, char** argv) {
     } watch;
     int lineno = 0;
     uint64_t mark_tick = 0;  // 2a: `mark` and `clock`
+    uint32_t line_a = 0, line_b = 0, line_depot = 0;  // 2b: the stations and depot of the last `routebuild`
     while (std::getline(in, ln)) {
       ++lineno;
       if (const size_t hp = ln.find('#'); hp != std::string::npos) ln.resize(hp);
@@ -837,6 +875,41 @@ int main(int argc, char** argv) {
           if (!good) std::printf("  (%.1f minutes since the mark)\n", m);
         } else if (what == "sandbox") {
           good = wb::sandbox(sim) == (std::atoi(arg.c_str()) != 0);
+        } else if (what == "crawl") {  // 2b: expect crawl <train> 0|1
+          std::string v2;
+          ss >> v2;
+          good = wb::train_fuel(sim, unsigned(std::atoi(arg.c_str()))).crawling == (std::atoi(v2.c_str()) != 0);
+        } else if (what == "burnt") {  // expect burnt <train> <at least>
+          std::string v2;
+          ss >> v2;
+          const long long b2 = (long long)wb::train_fuel(sim, unsigned(std::atoi(arg.c_str()))).burnt;
+          good = b2 >= std::atoll(v2.c_str());
+          if (!good) std::printf("  (train %s burnt %lld)\n", arg.c_str(), b2);
+        } else if (what == "totalmade") {  // expect totalmade <good> <at least> (made, loaded or carried in all)
+          std::string v2;
+          ss >> v2;
+          long long have = -1;
+          for (int q = 0; q < wb::kGoodCount; ++q)
+            if (arg == wb::good_key(wb::Good(q))) have = (long long)wb::age_totals(sim).made[q];
+          good = have >= std::atoll(v2.c_str());
+          if (!good) std::printf("  (%lld %s in all)\n", have, arg.c_str());
+        } else if (what == "houses") {  // expect houses <town, 0: the largest> <at least>
+          std::string v2;
+          ss >> v2;
+          const unsigned id = unsigned(std::atoi(arg.c_str()));
+          long long have = 0;
+          for (const wb::Town& tw : sim.towns())
+            if (!id || tw.id == id) have = std::max<long long>(have, tw.houses);
+          good = have >= std::atoll(v2.c_str());
+          if (!good) std::printf("  (%lld houses)\n", have);
+        } else if (what == "ageclosed") {
+          good = wb::age_closed(sim) == (std::atoi(arg.c_str()) != 0);
+        } else if (what == "asleep") {  // expect asleep <works> 0|1
+          std::string v2;
+          ss >> v2;
+          wb::WorksView wv;
+          good = wb::works_view(sim, unsigned(std::atoi(arg.c_str())), wv) &&
+                 (wv.locked_by != 0) == (std::atoi(v2.c_str()) != 0);
         } else if (what == "made") {
           std::string ns;
           ss >> ns;
@@ -1014,7 +1087,8 @@ int main(int argc, char** argv) {
         else if (what == "rivers") opts.rivers = v != 0;
         else if (what == "fields") opts.fields = v != 0;
         else if (what == "camps") opts.camps = v != 0;  // 2a
-        else { std::printf("line %d: world towns|rivers|fields|camps 0|1\n", lineno); ++failed; }
+        else if (what == "mines") opts.mines = v != 0;  // 2b
+        else { std::printf("line %d: world towns|rivers|fields|camps|mines 0|1\n", lineno); ++failed; }
       } else if (op == "seed") {
         unsigned long long sd = 1;
         int nw = 0, nh = 0;
@@ -1029,8 +1103,19 @@ int main(int argc, char** argv) {
       } else if (op == "towns") {
         for (const wb::Town& tw : sim.towns())
           std::printf("town %u \"%s\" %s centre %d %d, %u houses, box %d %d - %d %d\n", tw.id, tw.name.c_str(),
-                      tw.size == wb::TownSize::Town ? "town" : tw.size == wb::TownSize::Village ? "village" : "hamlet",
-                      tw.centre.x, tw.centre.y, tw.houses, tw.lo.x, tw.lo.y, tw.hi.x, tw.hi.y);
+                      wb::town_tier_key(tw.size), tw.centre.x, tw.centre.y, tw.houses, tw.lo.x, tw.lo.y, tw.hi.x,
+                      tw.hi.y);
+        if (wb::age_rules(sim))  // 2b: growth
+          for (const wb::TownGrowth& g : wb::town_growths(sim)) {
+            std::printf("  town %u growth %d/%d (recent %d), passengers in %lld out %lld, built %u%s%s, stations", g.id,
+                        g.growth, g.growth_need, g.growth_recent, (long long)g.passengers_in,
+                        (long long)g.passengers_out, g.built, g.blocked ? ", blocked" : "",
+                        g.sites.empty() ? "" : ", a building site");
+            for (uint32_t st : g.stations) std::printf(" %u", st);
+            for (const wb::TownWant& tw2 : g.wants)
+              std::printf("; %s %lld%s", wb::good_key(tw2.good), (long long)tw2.delivered, tw2.wanted ? " (wanted)" : "");
+            std::printf("\n");
+          }
       } else if (op == "mark") {  // 2a: the pace model's clock starts here
         mark_tick = sim.tick();
         std::printf("mark at tick %llu\n", (unsigned long long)mark_tick);
@@ -1056,6 +1141,10 @@ int main(int argc, char** argv) {
             for (const wb::GoodAmount& a : wv.output) std::printf(" %lld %s", (long long)a.amount, wb::good_key(a.good));
             std::printf(", made %lld%s, stations", (long long)wv.made, wv.working ? " (working)" : "");
             for (uint32_t st : wv.stations) std::printf(" %u", st);
+            if (wv.locked_by) std::printf(", asleep until node %u", wv.locked_by);
+            if (wv.served) std::printf(", served");
+            for (wb::Good g : wv.lacks) std::printf(", lacks %s", wb::good_key(g));
+            if (wv.stall != wb::Stall::None) std::printf(" [%s]", wb::stall_key(wv.stall));
             std::printf("\n");
           }
           continue;
@@ -1066,7 +1155,10 @@ int main(int argc, char** argv) {
         } else {
           std::string kind, turned;
           ss >> kind >> turned;
-          run(wb::BuildWorks{{x, y}, kind == "camp" ? wb::WorksKind::Camp : wb::WorksKind::Sawmill, turned == "turned"});
+          wb::WorksKind wk = wb::WorksKind::Sawmill;
+          for (int q = 0; q < wb::kWorksKindCount; ++q)
+            if (kind == wb::works_kind_info(wb::WorksKind(q)).key) wk = wb::WorksKind(q);
+          run(wb::BuildWorks{{x, y}, wk, turned == "turned"});
         }
       } else if (op == "select") {
         unsigned n = 0;
@@ -1140,6 +1232,60 @@ int main(int argc, char** argv) {
         const bool ok = reached();
         std::printf("%-10s %s %lld %s after %d ticks\n", op.c_str(), a1.c_str(), n, ok ? "reached" : "NOT REACHED", k);
         if (!ok) ++failed;
+      } else if (op == "fuel") {  // 2b: the coal, the engines, each burning train
+        const wb::FuelView f = wb::fuel(sim);
+        std::printf("fuel: coal %lld, engines %d, crawling %d, burnt recently %d, loaded recently %d%s%s\n",
+                    (long long)f.coal, f.engines, f.crawling, f.burnt_recent, f.loaded_recent, f.low ? ", low" : "",
+                    f.out ? ", out" : "");
+        for (const wb::TrainInfo& ti : sim.trains()) {
+          const wb::TrainFuel tf = wb::train_fuel(sim, ti.id);
+          if (tf.burns)
+            std::printf("  train %u: %d coal per 100 tiles, burnt %lld%s\n", ti.id, tf.per_100_tiles,
+                        (long long)tf.burnt, tf.crawling ? ", crawling" : "");
+        }
+      } else if (op == "townpoints") {  // 2b, probing only (not a rule): townpoints <town, 0: all> <points>
+        unsigned id = 0;
+        int pts = 0;
+        ss >> id >> pts;
+        wb::detail::State& rs = const_cast<wb::detail::State&>(sim.state());
+        for (const wb::Town& tw : sim.towns())
+          if (!id || tw.id == id) wb::detail::town_points(rs, tw.id, pts);
+      } else if (op == "people") {  // 2b: people <station>
+        unsigned st = 0;
+        ss >> st;
+        const wb::StationPeople pp = wb::station_people(sim, st);
+        std::printf("station %u: town %u, %d houses in reach, %d passengers a minute, %d waiting (cap %d)\n", st,
+                    pp.town, pp.houses, pp.per_minute, pp.waiting, pp.cap);
+      } else if (op == "strip") {  // 2b: the stock strip
+        std::printf("strip:");
+        for (const wb::StripChip& c : wb::stock_strip(sim))
+          std::printf(" %lld %s%s%s", (long long)c.amount, wb::good_key(c.good), c.locked_by ? " (locked)" : "",
+                      c.low ? " (low)" : "");
+        std::printf("\n");
+      } else if (op == "untilmade" || op == "untilhouses") {
+        // 2b: untilmade good N maxticks (made, loaded or carried since the game began);
+        //     untilhouses town N maxticks (town 0: the largest)
+        std::string a1;
+        long long n = 0;
+        int maxt = 0, k = 0;
+        ss >> a1 >> n >> maxt;
+        wb::Good g = wb::Good::Logs;
+        for (int q = 0; q < wb::kGoodCount; ++q)
+          if (a1 == wb::good_key(wb::Good(q))) g = wb::Good(q);
+        auto reached = [&]() {
+          if (op == "untilmade") return wb::age_totals(sim).made[size_t(g)] >= n;
+          const unsigned id = unsigned(std::atoi(a1.c_str()));
+          for (const wb::Town& tw : sim.towns())
+            if ((!id || tw.id == id) && (long long)tw.houses >= n) return true;
+          return false;
+        };
+        while (k < maxt && !reached()) {
+          sim.step();
+          ++k;
+        }
+        const bool ok = reached();
+        std::printf("%-10s %s %lld %s after %d ticks\n", op.c_str(), a1.c_str(), n, ok ? "reached" : "NOT REACHED", k);
+        if (!ok) ++failed;
       } else if (op == "chainsite") {
         unsigned only = 0;
         ss >> only;
@@ -1168,6 +1314,166 @@ int main(int argc, char** argv) {
                       l.station_a.x, l.station_a.y, l.station_b.x, l.station_b.y, l.depot.x, l.depot.y);
           for (const std::string& x : l.lines) std::printf("  %s\n", x.c_str());
         }
+      } else if (op == "route") {  // 2b: route <anchor> <anchor> (w<works>, t<town>:<min houses>, p<x>,<y>)
+        std::string sa, sb;
+        ss >> sa >> sb;
+        wbsites::Anchor A, B;
+        if (!wbsites::parse_anchor(sa, A) || !wbsites::parse_anchor(sb, B)) {
+          std::printf("line %d: route w<id>|t<id>:<min>|p<x>,<y> twice\n", lineno);
+          ++failed;
+          continue;
+        }
+        std::string fit_s, fit_kind;
+        int fit = -1;
+        if (ss >> fit_s >> fit_kind)  // route A B fit <works kind>: room for that works by station B
+          for (int q = 0; q < wb::kWorksKindCount; ++q)
+            if (fit_kind == wb::works_kind_info(wb::WorksKind(q)).key) fit = q;
+        const wbsites::LinkSite l = wbsites::route_site(sim, A, B, fit);
+        if (!l.found) std::printf("route %s %s: none\n", sa.c_str(), sb.c_str());
+        else {
+          std::printf("route %s %s: stations at %d %d and %d %d, depot %d %d\n", sa.c_str(), sb.c_str(), l.station_a.x,
+                      l.station_a.y, l.station_b.x, l.station_b.y, l.depot.x, l.depot.y);
+          for (const std::string& x : l.lines) std::printf("  %s\n", x.c_str());
+        }
+      } else if (op == "routebuild") {  // 2b: routebuild <anchor> <anchor> [fit <works kind>]: find a line and build it
+        std::string sa, sb, fit_s, fit_kind;
+        ss >> sa >> sb;
+        int fit = -1;
+        if (ss >> fit_s >> fit_kind)
+          for (int q = 0; q < wb::kWorksKindCount; ++q)
+            if (fit_kind == wb::works_kind_info(wb::WorksKind(q)).key) fit = q;
+        wbsites::Anchor A, B;
+        line_a = line_b = line_depot = 0;
+        if (!wbsites::parse_anchor(sa, A) || !wbsites::parse_anchor(sb, B)) {
+          std::printf("line %d: routebuild w<id>|t<id>:<min>|p<x>,<y> twice\n", lineno);
+          ++failed;
+          continue;
+        }
+        const wbsites::LinkSite l = wbsites::route_site(sim, A, B, fit);
+        if (!l.found) {
+          std::printf("line %d: routebuild %s %s: NONE\n", lineno, sa.c_str(), sb.c_str());
+          ++failed;
+          continue;
+        }
+        bool all = true;
+        for (const wb::Command& c : l.commands) all = sim.exec(c).ok && all;
+        line_a = sim.station_at(l.station_a);
+        line_b = sim.station_at(l.station_b);
+        line_depot = sim.depot_at(l.depot);
+        std::printf("routebuild %s %s: stations %u and %u, depot %u%s\n", sa.c_str(), sb.c_str(), line_a, line_b,
+                    line_depot, all ? "" : " (NOT ALL BUILT)");
+        for (const std::string& x : l.lines) std::printf("  %s\n", x.c_str());
+        if (!all || !line_a || !line_b || !line_depot) ++failed;
+      } else if (op == "linetrain") {
+        // 2b: linetrain <engine> <wagon> <count> [full] [<wagon> <count>]: a train on the last routebuild's line, from
+        // its first station (a full load there when `full`) to its second
+        std::string es, ws, word;
+        int n = 0;
+        ss >> es >> ws >> n;
+        wb::VehicleKind ek, wk;
+        if (!parse_kind(es, ek) || !parse_kind(ws, wk) || !line_depot) {
+          std::printf("line %d: linetrain <engine> <wagon> <count> [full] after a routebuild\n", lineno);
+          ++failed;
+          continue;
+        }
+        const wb::Outcome be = sim.exec(wb::BuyVehicle{line_depot, ek});
+        bool ok = be.ok;
+        const uint32_t tid = be.train;
+        for (int q = 0; q < n && ok; ++q) ok = sim.exec(wb::BuyVehicle{line_depot, wk}).ok;
+        bool full = false;
+        while (ok && ss >> word) {
+          if (word == "full") {
+            full = true;
+            continue;
+          }
+          wb::VehicleKind k2;
+          int n2 = 0;
+          if (!parse_kind(word, k2) || !(ss >> n2)) break;
+          for (int q = 0; q < n2 && ok; ++q) ok = sim.exec(wb::BuyVehicle{line_depot, k2}).ok;
+        }
+        ok = ok && sim.exec(wb::AddOrder{tid, -1, wb::OrderKind::Station, line_a}).ok;
+        if (ok && full) ok = sim.exec(wb::SetOrderFullLoad{tid, 0, true}).ok;
+        ok = ok && sim.exec(wb::AddOrder{tid, -1, wb::OrderKind::Station, line_b}).ok;
+        ok = ok && sim.exec(wb::StartStopTrain{tid, false}).ok;
+        std::printf("linetrain %s: train %u between stations %u and %u%s\n", es.c_str(), tid, line_a, line_b,
+                    ok ? "" : " FAILED");
+        if (!ok) ++failed;
+      } else if (op == "soak") {
+        // 2b: soak <game hours> <save every N ticks>: two copies of the game run side by side; one is saved and loaded
+        // back every N ticks, the other never. Their hashes must agree at every save (determinism through saving).
+        // Reports the save's size, the trains, crashes, crawls, the time taken and the process's peak memory.
+        double hours = 1;
+        int every = 9000;
+        ss >> hours >> every;
+        if (every < 1) every = 9000;
+        const uint64_t total = uint64_t(hours * 3600.0 * wb::kTicksPerSecond);
+        wb::Sim ref = sim;
+        size_t first = 0, largest = 0, last_size = 0;
+        int saves = 0, mismatches = 0, load_failures = 0;
+        uint64_t crawl_ticks = 0;
+        int most_running = 0;
+        const double mem0 = peak_memory_mb();
+        const auto t0 = std::chrono::steady_clock::now();
+        for (uint64_t k = 1; k <= total; ++k) {
+          sim.step();
+          ref.step();
+          if (k % 30 == 0) {
+            int running = 0;
+            for (const wb::TrainInfo& ti : sim.trains()) {
+              if (ti.crawling) ++crawl_ticks;
+              if (ti.has_engine && !ti.depot && !ti.stopped) ++running;
+            }
+            most_running = std::max(most_running, running);
+          }
+          if (k % uint64_t(every) != 0) continue;
+          const std::vector<uint8_t> bytes = sim.save();
+          wb::Sim back;
+          if (!back.load(bytes)) {
+            ++load_failures;
+            continue;
+          }
+          sim = back;  // play on from the loaded game
+          ++saves;
+          last_size = bytes.size();
+          if (!first) first = bytes.size();
+          largest = std::max(largest, bytes.size());
+          if (sim.state_hash() != ref.state_hash()) {
+            if (!mismatches)
+              std::printf("soak: the loaded game differs from the unsaved one at tick %llu\n",
+                          (unsigned long long)sim.tick());
+            ++mismatches;
+          }
+        }
+        const double secs = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+        int trains = 0, lost = 0;
+        for (const wb::TrainInfo& ti : sim.trains()) {
+          trains += ti.has_engine ? 1 : 0;
+          lost += ti.lost ? 1 : 0;
+        }
+        uint32_t houses = 0;
+        for (const wb::Town& tw : sim.towns()) houses += tw.houses;
+        const wb::AgeTotals at = wb::age_totals(sim);
+        std::printf("soak: %.1f game hours (%llu ticks), %d trains (%d under way at most), %d saves loaded back, "
+                    "%d mismatches, %d load failures\n",
+                    hours, (unsigned long long)total, trains, most_running, saves, mismatches, load_failures);
+        std::printf("soak: save size %zu bytes at first, %zu at the end, %zu at most; %u houses in all, %d of %d nodes "
+                    "open, %lld coal burnt, train-seconds crawling %llu, lost trains %d, wrecks %zu\n",
+                    first, last_size, largest, houses, at.nodes_open, at.nodes_total, (long long)at.coal_burnt,
+                    (unsigned long long)crawl_ticks, lost, wb::crashes(sim).size());
+        std::printf("soak: %.1f s for both games (%.0f game ticks a second each), peak memory %.1f MB (%.1f MB before)\n",
+                    secs, secs > 0 ? double(total) / secs : 0.0, peak_memory_mb(), mem0);
+        if (mismatches || load_failures) ++failed;
+      } else if (op == "worksite") {  // 2b: worksite <kind> <station>: a place for a works within that station's reach
+        std::string kind;
+        unsigned st = 0;
+        ss >> kind >> st;
+        wb::WorksKind wk = wb::WorksKind::Sawmill;
+        for (int q = 0; q < wb::kWorksKindCount; ++q)
+          if (kind == wb::works_kind_info(wb::WorksKind(q)).key) wk = wb::WorksKind(q);
+        wb::TileXY at;
+        bool turned = false;
+        if (!wbsites::works_site(sim, wk, st, at, turned)) std::printf("worksite %s %u: none\n", kind.c_str(), st);
+        else std::printf("worksite: works %d %d %s%s\n", at.x, at.y, kind.c_str(), turned ? " turned" : "");
       } else if (op == "worldsites") {
         world_sites(sim);
       } else if (op == "ppm") {

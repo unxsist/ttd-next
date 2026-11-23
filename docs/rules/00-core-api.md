@@ -412,3 +412,22 @@ changes after its first publication are listed in the notes of step 2a.
   station`, `cargo train`, `research`, `events`, `untilstock good N max`, `untilnode node max`, `untilload train N max`,
   `chainsite`, `linksite`, and `expect stock|stockis|cost|missing|lockedby|node|selected|waiting|load|camps|works|
   sandbox|made`. `core/tests/scripts/chain-first.txt` is the whole slice on seed 1 (ctest `chain_first`).
+
+## The first age (step 2b): `wb/age.h`
+
+`wb/wb.h` includes it. On a map made with `MapOptions::mines` (only with `camps`) the first age runs; without it the
+core is step 2a's. The rules: `18-fuel.md`, `19-passengers-and-towns.md`, `20-the-first-age.md`.
+
+- `age_rules(sim)`; `stock_strip(sim)` (timber, coal, iron with their locks and the low-coal mark).
+- Goods `Coal`, `IronOre`, `Iron`, `Passengers`; works kinds `CoalPit`, `OreMine`, `Ironworks`; vehicles `CoalWagon`,
+  `OreWagon`, `FlatWagon`, `GoodsEngine` (`chain.h`, `types.h`). `WorksView::locked_by`, `lacks`, `per_minute`,
+  `served`; `works_locked_by`, `player_works`, `works_cost`, `max_wagons`, `max_station_tiles`.
+- Fuel: `train_fuel`, `fuel`, `fuel_per_100_tiles`, `TrainInfo::crawling`.
+- Passengers: `station_people`, `houses_in_reach`; they are in `StationGoods::waiting` and `TrainCargo` as a good.
+- Towns: `town_growths`, `town_growth`, `towns_revision`, `town_tier`, `tier_houses`, `town_tier_key`;
+  `HouseInfo::site` and `site_progress`, `present::HouseView::site`; a town's changed tiles in `Sim::changed_since`.
+- The age: `age_number`, `age_closed`, `age_closed_tick`, `age_totals`; ten nodes through `research_nodes`
+  (`NodeView::gate`, `age`); events `TownGrew`, `HouseBuilt`, `SiteStarted`, `SourceWoke`, `CoalOut`, `CoalBack`,
+  `AgeClosed`.
+- Saving: `Sim::save`, `Sim::load` (every older save loads), `save_info`, `kSaveFormat`.
+- No new commands: the ironworks is `BuildWorks`; everything else is a cost or a lock on the commands there were.

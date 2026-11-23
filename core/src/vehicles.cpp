@@ -13,6 +13,11 @@ const std::vector<VehicleModel>& vehicle_models() {
       {VehicleKind::TenderEngine, "vehicle_tender_engine", "Kestrel tender engine", true, 7800, 95, 750, 82},
       {VehicleKind::CoveredVan, "vehicle_covered_van", "Covered van", false, 700, 0, 0, 13},
       {VehicleKind::LogWagon, "vehicle_log_wagon", "Log wagon", false, 650, 0, 0, 11},  // 2a
+      // 2b (docs/rules/20-the-first-age.md): our own names and numbers
+      {VehicleKind::CoalWagon, "vehicle_coal_wagon", "Coal wagon", false, 650, 0, 0, 12},
+      {VehicleKind::OreWagon, "vehicle_ore_wagon", "Ore wagon", false, 700, 0, 0, 13},
+      {VehicleKind::FlatWagon, "vehicle_flat_wagon", "Flat wagon", false, 600, 0, 0, 10},
+      {VehicleKind::GoodsEngine, "vehicle_goods_engine", "Bittern goods engine", true, 12500, 80, 1300, 104},
   };
   return models;
 }

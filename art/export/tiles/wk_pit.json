@@ -1,0 +1,90 @@
+{
+ "id": "wk_pit",
+ "glb": "tiles/wk_pit.glb",
+ "tris": 9756,
+ "bounds_m": {
+  "min": [
+   -15.2,
+   -15.2,
+   -0.4
+  ],
+  "max": [
+   15.94,
+   15.2886,
+   13.0
+  ]
+ },
+ "slots": [
+  "wk_cinder",
+  "tw_stone",
+  "tw_board",
+  "tw_door",
+  "tw_timber",
+  "rd_plank",
+  "wk_iron",
+  "wk_red",
+  "vh_coal",
+  "tw_glass",
+  "tw_trim",
+  "tw_dressing",
+  "wk_dark",
+  "tw_slate",
+  "tw_iron",
+  "tw_ridge_slate",
+  "tw_brick",
+  "tw_gold",
+  "tw_brick_dark",
+  "wk_felt",
+  "tw_wood",
+  "wk_sticker",
+  "wk_bark",
+  "wk_logend",
+  "wk_spoil"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "the centre of the 2 x 2 footprint on the ground; +X the open side (the screens and their chutes)",
+ "smoke": [
+  [
+   -12.0,
+   4.5,
+   13.0
+  ]
+ ],
+ "smoke_name": "wk_pit.smoke",
+ "points": {
+  "wheel": [
+   -2.0,
+   -3.0,
+   11.2
+  ],
+  "crane": [
+   13.4,
+   -12.6,
+   0.0
+  ],
+  "smoke": [
+   -12.0,
+   4.5,
+   13.0
+  ]
+ },
+ "parts": {
+  "wk_pit_wheel": {
+   "turns": "about Y",
+   "at": [
+    -2.0,
+    -3.0,
+    11.2
+   ]
+  },
+  "crane": {
+   "at": [
+    13.4,
+    -12.6,
+    0.0
+   ],
+   "out_deg": 0,
+   "rest_deg": 150
+  }
+ }
+}

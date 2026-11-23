@@ -1,0 +1,30 @@
+{
+ "id": "wk_mine_tub",
+ "glb": "tiles/wk_mine_tub.glb",
+ "tris": 214,
+ "bounds_m": {
+  "min": [
+   -3.6589,
+   -2.4118,
+   4.0778
+  ],
+  "max": [
+   -2.3411,
+   -1.5882,
+   5.3092
+  ]
+ },
+ "slots": [
+  "wk_iron",
+  "tw_timber",
+  "wk_red",
+  "wk_ore"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "as wk_mine (in place, at the adit's mouth): slides by t x (13.5, 0, 0)",
+ "slides": [
+  13.5,
+  0.0,
+  0.0
+ ]
+}

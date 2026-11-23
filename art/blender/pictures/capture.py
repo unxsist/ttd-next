@@ -34,7 +34,8 @@ RES = int(ARGS.get("res", "512"))
 SAMPLES = int(ARGS.get("samples", "48"))
 ONLY = set(filter(None, ARGS.get("only", "").split(",")))
 # Newest first: a helper's own export folder before the shared one (art-works lands there before its merge).
-DIRS = [d for d in ARGS.get("dirs", "C:/ttd/export-art-works/tiles;C:/ttd/export/tiles").split(";") if d]
+DIRS = [d for d in ARGS.get("dirs", "C:/ttd/export-art-age/tiles;C:/ttd/export/tiles;C:/ttd/export-life/tiles").split(";") if d]
+LOOPS = ARGS.get("loops", "0") == "1"       # step 2b: also render the frame loops (<name>~0 .. ~7) of LOOP
 OUT = os.path.join(os.environ.get("TTD_OUT", os.path.join(ART, "out", "art-icons")), "pics")
 os.makedirs(OUT, exist_ok=True)
 
@@ -344,7 +345,8 @@ class Pic:
         self.objs = []
         self.missing = []
 
-    def put(self, asset, x=0.0, y=0.0, z=0.0, yaw=0.0, roll=0.0, mirror_x=False, keep=None, floor=None, drop=(), thin=None, ceil=None):
+    def put(self, asset, x=0.0, y=0.0, z=0.0, yaw=0.0, roll=0.0, mirror_x=False, keep=None, floor=None, drop=(), thin=None, ceil=None, pitch=0.0, sz=1.0,
+            scale=1.0):
         """keep: (x0, x1, y0, y1) in the asset's own frame: faces whose middle lies outside are left out (a picture is a
         sign, not a map: the part that says what the thing is). floor: faces lying wholly below this height are left
         out (the yard, the pond, the trodden ground), so the thing stands on the shadow alone."""
@@ -352,7 +354,10 @@ class Pic:
         if parts is None:
             self.missing.append(asset)
             return
-        M = Matrix.Translation((x, y, z)) @ Matrix.Rotation(math.radians(yaw), 4, "Z") @ Matrix.Rotation(math.radians(roll), 4, "X")
+        M = (Matrix.Translation((x, y, z)) @ Matrix.Rotation(math.radians(yaw), 4, "Z") @ Matrix.Rotation(math.radians(pitch), 4, "Y")
+             @ Matrix.Rotation(math.radians(roll), 4, "X"))
+        if sz != 1.0 or scale != 1.0:
+            M = M @ Matrix.Diagonal((scale, scale, scale * sz, 1.0))
         if mirror_x:
             M = M @ Matrix.Scale(-1, 4, (1, 0, 0))
         for me, mw in parts:
@@ -380,14 +385,35 @@ class Pic:
                 px, py = at(w["x"])
                 self.put(w["mesh"], px, py, w["radius"], yaw)
 
-    def signal(self, kind, arm_kind=None):
-        """A signal as the game draws it: its post, the arm on the spindle at danger, the red lamp; centred on the post."""
+    def engine(self, body, x=0.0, turn=0.0):
+        """An engine as the game draws it: its body, its wheelsets turned by `turn` (radians, forwards), the coupling
+        rods on their crank pins (step 2b: the rods show, and the frame loops turn them)."""
+        s = sidecar(body)
+        if not s:
+            self.missing.append(body)
+            return
+        self.put(body, x)
+        ws = s.get("wheelsets") or [{"mesh": s.get("wheelset"), "x": a, "radius": s.get("wheel_radius", 0.46)} for a in s.get("axles_x", [])]
+        big = max(w["radius"] for w in ws)
+        for w in ws:
+            if w.get("mesh"):
+                self.put(w["mesh"], x + w["x"], 0, w["radius"], pitch=math.degrees(turn * big / w["radius"]))
+        r = s.get("rods")
+        if r and find(r["mesh"]):
+            mx, R = r.get("middle_axle_x", 0.0), r.get("crank_radius", 0.28)
+            for side, a0 in ((1, math.pi / 2), (-1, 0.0)):
+                a = a0 + turn
+                self.put(r["mesh"], x + mx + R * math.sin(a), side * r.get("side_y", 1.0), big + R * math.cos(a), yaw=0 if side > 0 else 180)
+
+    def signal(self, kind, arm_kind=None, clear=0.0):
+        """A signal as the game draws it: its post, the arm on the spindle (at danger; clear 0..1 drops it), its lamp;
+        centred on the post."""
         post = f"sg_{kind}_post"
         arm = "sg_path_arm" if kind.startswith("path") else "sg_block_arm"
         sp = sidecar(arm).get("spindle_in_post_frame", [-0.26, -2.6, 5.6])
         self.put(post, 0, 2.6, 0)
-        self.put(arm, sp[0], sp[1] + 2.6, sp[2])
-        self.put("sg_lamp_red", 0, 2.6, 0)
+        self.put(arm, sp[0], sp[1] + 2.6, sp[2], roll=45.0 * clear)
+        self.put("sg_lamp_green" if clear > 0.6 else "sg_lamp_red", 0, 2.6, 0)
 
     def clear(self):
         for o in self.objs:
@@ -415,7 +441,10 @@ def verts_world(objs):
 
 
 def shoot(pic, name, view="q", az=-38.0, el=32.0, margin=0.05, w=None, h=None, side_m=None, key_az=-45.0, key_el=56.0, fit_zmin=None,
-          sky=1.0, key=4.2, top=False):
+          sky=1.0, key=4.2, top=False, fit=None, measure=False):
+    # fit: the frame (x0, x1, y0, y1 in camera space) to use instead of the thing's own bounds; measure: return that
+    # frame without rendering. A frame loop measures its still and every frame first and renders them all in the
+    # union, so the picture never changes size or place as it plays (step 2b).
     """Frame and render. view 'q': three-quarter, the thing filling the square (az from +Y toward +X, degrees);
     'side': straight from +Y (the vehicle's front, +X, to the left), at the shared side scale."""
     st = pic.st
@@ -424,15 +453,16 @@ def shoot(pic, name, view="q", az=-38.0, el=32.0, margin=0.05, w=None, h=None, s
     sc.render.resolution_x, sc.render.resolution_y = w, h
     P = verts_world(pic.objs)
     lo, hi = P.min(0), P.max(0)
-    # the catcher: the ground under the thing, a little larger than its footprint
-    pad = 0.12 * max(hi[0] - lo[0], hi[1] - lo[1]) + 0.4
-    bpy.ops.mesh.primitive_plane_add(size=1, location=((lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, lo[2] + 0.001))
-    pl = bpy.context.active_object
-    pl.scale = (hi[0] - lo[0] + 2 * pad, hi[1] - lo[1] + 2 * pad, 1)
-    for c in list(pl.users_collection):
-        c.objects.unlink(pl)
-    st["catch"].objects.link(pl)
-    pl.is_shadow_catcher = True
+    if not measure:
+        # the catcher: the ground under the thing, a little larger than its footprint
+        pad = 0.12 * max(hi[0] - lo[0], hi[1] - lo[1]) + 0.4
+        bpy.ops.mesh.primitive_plane_add(size=1, location=((lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, min(lo[2], 0.0) + 0.001))
+        pl = bpy.context.active_object
+        pl.scale = (hi[0] - lo[0] + 2 * pad, hi[1] - lo[1] + 2 * pad, 1)
+        for c in list(pl.users_collection):
+            c.objects.unlink(pl)
+        st["catch"].objects.link(pl)
+        pl.is_shadow_catcher = True
     cam = st["cam"]
     sc.world.node_tree.nodes["Background"].inputs[1].default_value = sky   # less fill: deeper shade, more contrast
     st["key"].data.energy = key
@@ -442,9 +472,7 @@ def shoot(pic, name, view="q", az=-38.0, el=32.0, margin=0.05, w=None, h=None, s
         az, el = 0.0, 7.0        # a touch from above: the roofs close up and their tops show; the rail plane stays the baseline
     a, e = math.radians(az), math.radians(el)
     d = Vector((math.sin(a) * math.cos(e), math.cos(a) * math.cos(e), math.sin(e)))   # towards the camera
-    centre = Vector(((lo + hi) / 2).tolist())
-    if view == "side":
-        centre = Vector((0.0, 0.0, 0.0))      # the vehicle's origin: its middle on the rail top
+    centre = Vector((0.0, 0.0, 0.0))          # the asset frame's origin: camera space is then the same for every frame of a loop
     cam.location = centre + d * 400.0
     cam.rotation_euler = (-d).to_track_quat("-Z", "Y").to_euler()
     cam.data.clip_end = 2000.0
@@ -454,6 +482,10 @@ def shoot(pic, name, view="q", az=-38.0, el=32.0, margin=0.05, w=None, h=None, s
     F = P if fit_zmin is None else P[P[:, 2] >= fit_zmin]     # fit_zmin: frame only what is above (a signal's head)
     q = (F - loc) @ R      # camera space: x right, y up
     x0, x1, y0, y1 = q[:, 0].min(), q[:, 0].max(), q[:, 1].min(), q[:, 1].max()
+    if measure:
+        return (float(x0), float(x1), float(y0), float(y1))
+    if fit:
+        x0, x1, y0, y1 = fit
     if view == "side":
         # one scale and one baseline for every vehicle: side_m metres across the width, rail top 8/144 above the bottom
         scale = side_m
@@ -500,10 +532,14 @@ def recipe(*names, **kw):
 
 # tools
 @recipe("pic_track")
-def r_track(p):
-    """One bold piece: closer and steeper, so rails and sleepers separate at 58 px."""
-    p.put("track_core_straight", -4)
-    p.put("track_h0", 4)
+def r_track(p, t=None):
+    """One bold piece: closer and steeper, so rails and sleepers separate at 58 px. In its loop (once) the piece is
+    lifted and set down as the game sets down what is built: a drop and a little squash."""
+    k = 0 if t is None else int(round(t * 8))
+    lift = (0.0, 1.0, 2.2, 2.6, 1.4, 0.0, 0.0, 0.0)[k]          # its shadow parts from it and meets it again
+    squash = (1.0, 1.0, 1.0, 1.0, 1.0, 0.75, 1.1, 1.0)[k]
+    p.put("track_core_straight", -4, 0, lift, sz=squash)
+    p.put("track_h0", 4, 0, lift, sz=squash)
     return {"az": -32, "el": 64, "margin": 0.02}
 
 
@@ -535,9 +571,10 @@ def r_station_short(p):
 
 
 @recipe("pic_station")
-def r_station_b(p):
+def r_station_b(p, t=None):
     """The station: the building with its canopy on the platform, the track in front. Compared at 58 px with a
-    platform and canopy alone (dbg_station_canopy, dbg_station_short), this reads as "station" best."""
+    platform and canopy alone (dbg_station_canopy, dbg_station_short), this reads as "station" best. In its loop
+    (once) a tank engine draws in along the platform, steaming."""
     for x in (-8, 0):
         p.put("track_core_straight", x)
     p.put("st_plat_half_l", 0)
@@ -546,6 +583,11 @@ def r_station_b(p):
     p.put("st_canopy_l", 0, keep=(-8.0, 8.0, -9.0, 9.0))
     p.put("st_canopy_l", 0, mirror_x=True)
     p.put("st_lamp_l", 0)
+    if t is not None:
+        e = 1.0 - (1.0 - min(1.0, t * 8 / 7.0)) ** 2        # eases to a stand
+        x = -3.9 + 5.4 * e
+        p.engine("veh_tank_engine", x, turn=5.4 * e / 0.65)
+        steam(p, (x + 2.72, 0.0, 3.92), t, drift=(-1.6, -0.4, 1.3), size=0.7)
     return {"az": 148, "el": 22, "margin": 0.03}
 
 
@@ -560,12 +602,13 @@ def r_station_small(p):
 
 
 @recipe("pic_depot")
-def r_depot(p):
-    """The shed's front with its doors, the track running in."""
+def r_depot(p, t=None):
+    """The shed's front with its doors, the track running in. In its loop (once) the doors swing open."""
     p.put("depot_shed", floor=0.15)
     h = sidecar("depot_door_l").get("hinge_in_shed_m", [6.12, 2.0, 0.0])
-    p.put("depot_door_l", h[0], h[1], h[2])
-    p.put("depot_door_r", h[0], -h[1], h[2])
+    a = 0.0 if t is None else 100.0 * (1.0 - (1.0 - min(1.0, t * 8 / 7.0)) ** 2)
+    p.put("depot_door_l", h[0], h[1], h[2], yaw=a)
+    p.put("depot_door_r", h[0], -h[1], h[2], yaw=-a)
     p.put("track_core_straight", 6.0, keep=(0.0, 6.0, -3.0, 3.0))
     return {"az": 62, "el": 18, "margin": 0.03}
 
@@ -583,10 +626,10 @@ def sig(kind, head=False):
 
 for _k in ("block", "entry", "exit", "combo", "path", "path_oneway"):
     SQ[f"pic_sig_{_k}"] = (sig(_k, head=True), {})
-def sig_tool(p):
+def sig_tool(p, t=None):
     """The signal tool's button: the block signal framed on its upper part (arm, lamp and a length of post), so it is
-    as bold as the kinds yet still reads as a post."""
-    p.signal("block")
+    as bold as the kinds yet still reads as a post. In its loop (once) the arm drops to clear and the lamp turns green."""
+    p.signal("block", clear=0.0 if t is None else min(1.0, t * 8 / 5.0))
     return {"az": -26, "el": 16, "margin": 0.03, "fit_zmin": 2.2}
 
 
@@ -698,8 +741,17 @@ def ground_patch(p, x0, x1, y0, y1, rgb=(0.66, 0.55, 0.40), r=2.5, t=0.35):
     link(p, me, "patch")
 
 
-@recipe("pic_sawmill", "pic_works", "pic_brickworks", "pic_ironworks", "node_brick")
-def r_sawmill(p):
+def smoke(p, at, t, n=4, rise=3.2, drift=(1.6, 0.6), size=1.5):
+    """Smoke rolling from a works' chimney at phase t (loops): puffs that rise a little, lean with the wind and swell."""
+    for i in range(n):
+        a = (t + i / n) % 1.0
+        k = size * (0.45 + 0.8 * a) * (1.0 if a < 0.7 else (1.0 - a) / 0.3)
+        if k > 0.08:
+            p.put("fx_steam_puff", at[0] + drift[0] * a, at[1] + drift[1] * a, at[2] + 0.3 + rise * a, scale=k, yaw=97.0 * i)
+
+
+@recipe("pic_sawmill", "pic_works", "pic_brickworks", "node_brick")
+def r_sawmill(p, t=None):
     if find("wk_sawmill"):
         # the saw shed with its boiler house and chimney, and the log deck at its intake; not the timber yard, the
         # pond's water, the office or the bank's far ends
@@ -707,6 +759,10 @@ def r_sawmill(p):
         if find("wk_sawmill_logs_4"):
             p.put("wk_sawmill_logs_4", 4.0, 0, 0, keep=(-19.5, -9.0, -15.0, -2.0), floor=0.05)
         ground_patch(p, -16.5, 17.5, -12.0, 10.5)
+        if find("wk_sawmill_wheel"):
+            p.put("wk_sawmill_wheel", -0.1, -4.75, 1.9, pitch=0.0 if t is None else 360.0 * t)
+        if t is not None:
+            smoke(p, (13.0, 6.0, 17.0), t)
     else:
         works_or_standin(p, "wk_sawmill", "tw_farm_b")
     return {"az": 112, "el": 24, **WORKS_LOOK}
@@ -731,18 +787,31 @@ def rails(p, x0=-5.0, x1=5.0):
     p.put("track_core_straight", 4.0, keep=(x0 - 4.0, x1 - 4.0, -3.0, 3.0))
 
 
-@recipe("pic_trains", "pic_veh_tank_engine")
-def r_tank(p):
-    p.vehicle("veh_tank_engine")
-    rails(p)
-    return {"az": 180 - 40, "el": 26}
+def steam(p, at, t, n=3, drift=(-2.4, 0.5, 1.5), size=0.8):
+    """Puffs from a chimney top at phase t (0..1, loops): each rises and drifts back, swells and thins out."""
+    for i in range(n):
+        a = (t + i / n) % 1.0
+        k = size * (0.35 + 0.9 * a) * (1.0 if a < 0.75 else (1.0 - a) / 0.25)
+        if k > 0.05:
+            p.put("fx_steam_puff", at[0] + drift[0] * a, at[1] + drift[1] * a, at[2] + 0.2 + drift[2] * a, scale=k, yaw=140.0 * i)
 
 
-@recipe("pic_veh_tender_engine", "node_engine")
-def r_tender(p):
-    p.vehicle("veh_tender_engine")
-    rails(p)
-    return {"az": 180 - 40, "el": 26}
+CHIMNEYS = {"veh_tank_engine": (2.72, 0.0, 3.92), "veh_tender_engine": (3.0, 0.0, 3.96), "veh_goods_engine": (3.05, 0.0, 3.98)}
+
+
+def engine_pic(body):
+    def f(p, t=None):
+        p.engine(body, turn=0.0 if t is None else 2 * math.pi * t)
+        rails(p)
+        if t is not None:
+            steam(p, CHIMNEYS[body], t)
+        return {"az": 180 - 40, "el": 26}
+    return f
+
+
+SQ["pic_trains"] = SQ["pic_veh_tank_engine"] = (engine_pic("veh_tank_engine"), {})
+SQ["pic_veh_tender_engine"] = SQ["node_engine"] = (engine_pic("veh_tender_engine"), {})
+SQ["pic_veh_goods_engine"] = (engine_pic("veh_goods_engine"), {})
 
 
 @recipe("pic_veh_coach")
@@ -782,8 +851,13 @@ VEH = {
     "open_wagon_loaded": ("veh_wagon_empty", "veh_load_timber", None),
     "log_wagon": ("veh_wagon_log", None, "veh_wagon_empty"),
     "log_wagon_loaded": ("veh_wagon_log", "veh_load_logs", "veh_wagon_timber"),
+    # step 2b
+    "goods_engine": ("veh_goods_engine", None, None),
+    "open_wagon_coal": ("veh_wagon_empty", "veh_load_coal", None),
+    "open_wagon_ore": ("veh_wagon_empty", "veh_load_ore", None),
+    "log_wagon_iron": ("veh_wagon_log", "veh_load_iron", None),
 }
-for _k in ("open_wagon", "open_wagon_loaded", "log_wagon", "log_wagon_loaded"):
+for _k in ("open_wagon", "open_wagon_loaded", "log_wagon", "log_wagon_loaded", "open_wagon_coal", "open_wagon_ore", "log_wagon_iron"):
     SQ[f"pic_veh_{_k}"] = (wagon(*VEH[_k]), {})
 
 
@@ -794,7 +868,7 @@ def goods(asset):
     return f
 
 
-for _g in ("logs", "timber", "coal", "iron", "bricks"):
+for _g in ("logs", "timber", "coal", "iron", "bricks", "ore"):
     SQ[f"good_{_g}"] = (goods(f"gd_{_g}"), {})
 
 
@@ -850,6 +924,165 @@ def r_next(p):
     p.put("tw_townhall")
     return {"az": -40, "el": 30}
 
+
+
+# ------------------------------------------------------------------ step 2b: the first age (the notes of step 2b-assets)
+
+@recipe("pic_pit")
+def r_pit(p, t=None):
+    """The coal pit as a sign: the headframe with its red wheel, the gantry and the screens, the black heap in front;
+    not the engine house, the yard or the spoil. In its loop the wheel turns."""
+    p.put("wk_pit", keep=(-8.3, 16.0, -10.0, 3.3), floor=0.16)
+    p.put("wk_pit_coal_4")
+    p.put("wk_pit_wheel", -2.0, -3.0, 11.2, pitch=0.0 if t is None else 360.0 * t / 8.0 * 3.0)
+    ground_patch(p, -9.0, 16.5, -10.6, 15.6, rgb=(0.36, 0.35, 0.34))
+    return {"az": 34, "el": 24, **WORKS_LOOK}
+
+
+@recipe("pic_mine")
+def r_mine(p):
+    """The ore mine: the crag with its adit, the tramway on its trestle with a tub, the bin, the red-brown heap."""
+    p.put("wk_mine", keep=(-16.0, 16.0, -9.6, 15.7), floor=0.16, drop=((-2.9, 0.7, 9.3, 12.9),))
+    p.put("wk_mine_ore_4")
+    p.put("wk_mine_tub", 6.0)
+    ground_patch(p, -4.0, 16.2, -9.8, 15.8, rgb=(0.42, 0.40, 0.38))
+    return {"az": 56, "el": 26, **WORKS_LOOK}
+
+
+@recipe("pic_ironworks")
+def r_ironworks(p, t=None):
+    """The ironworks: the banded furnace with its red hoist, the three stoves, the tall chimney; not the casting shed,
+    the engine house, the bays or the yard. In its loop smoke rolls from the chimney and the furnace's eye breathes."""
+    p.put("wk_ironworks", keep=(-20.6, 12.0, -2.8, 19.3), floor=0.2, drop=((2.35, 21.0, -6.0, 7.6), (-19.0, -14.0, 4.2, 7.9)))
+    p.put("wk_ironworks_skip", 13.0 * 0.5, 0, 16.4 * 0.5)
+    ground_patch(p, -21.0, 12.6, -4.0, 19.6, rgb=(0.40, 0.38, 0.36))
+    if t is not None:
+        smoke(p, (9.0, 16.0, 30.0), t, rise=3.6, drift=(-2.2, 0.4), size=2.2)
+        glow(1.0 + 0.6 * math.sin(2 * math.pi * t))
+    return {"az": 205, "el": 20, **WORKS_LOOK}
+
+
+def glow(k):
+    """The emissive slots' strength, for a loop's breathing glow."""
+    for m in bpy.data.materials:
+        if m.name.split(".")[0] == "wk_glow" and m.node_tree:
+            for n in m.node_tree.nodes:
+                if n.type == "EMISSION":
+                    n.inputs[1].default_value = 5.0 * k
+
+
+@recipe("pic_crane")
+def r_crane(p):
+    p.put("wk_crane_base")
+    p.put("wk_crane_jib", yaw=20.0)
+    c, s = math.cos(math.radians(20.0)), math.sin(math.radians(20.0))
+    tx, ty, tz = 4.6 * c, 4.6 * s, 5.6
+    p.put("wk_crane_chain", tx, ty, tz, sz=2.2)
+    p.put("wk_crane_hook", tx, ty, tz - 2.2, yaw=20.0)
+    p.put("wk_crane_load_timber", tx, ty, tz - 2.8, yaw=20.0)
+    return {"az": -40, "el": 22, "margin": 0.04}
+
+
+@recipe("good_passengers")
+def r_passengers(p):
+    """Travellers: a man, a woman and a child, as the people on the platforms."""
+    p.put("lf_man_a", -0.45, 0.1, 0, yaw=-90)
+    p.put("lf_woman_a", 0.35, 0.15, 0, yaw=-90)
+    p.put("lf_child_a", -0.05, -0.4, 0, yaw=-90)
+    return {"az": 180 - 25, "el": 18, "margin": 0.05}
+
+
+@recipe("pic_hamlet")
+def r_hamlet(p):
+    p.put("tw_cottage_a", 0, -8, 0, 0)
+    p.put("tw_cottage_c", 0, 8, 0, 0)
+    return {"az": 52, "el": 32}
+
+
+@recipe("pic_village")
+def r_village(p):
+    p.put("tw_cottage_a", 0, -16, 0, 0)
+    p.put("tw_inn", 0, 0, 0, 0)
+    p.put("tw_cottage_d", 0, 16, 0, 0)
+    p.put("tw_cottage_b", -16, -8, 0, 180)
+    p.put("tw_cottage_c", -16, 8, 0, 180)
+    return {"az": 52, "el": 36}
+
+
+@recipe("pic_city")
+def r_city(p):
+    """A city: the town hall among shops and terraces, the church behind; three streets deep."""
+    p.put("tw_shop_a", 0, -16, 0, 0)
+    p.put("tw_townhall", 0, 0, 0, 0)
+    p.put("tw_shop_b", 0, 16, 0, 0)
+    p.put("tw_terrace_a", -16, -16, 0, 180)
+    p.put("tw_church", -16, 0, 0, 0)
+    p.put("tw_terrace_b", -16, 16, 0, 180)
+    p.put("tw_terrace_c", -32, -16, 0, 0)
+    p.put("tw_inn", -32, 0, 0, 0)
+    p.put("tw_terrace_a", -32, 16, 0, 0)
+    return {"az": 52, "el": 40}
+
+
+@recipe("pic_site")
+def r_site(p):
+    p.put("tw_site_l", floor=0.1)
+    return {"az": 58, "el": 26, "margin": 0.04}
+
+
+@recipe("pic_station_big")
+def r_station_big(p):
+    """A bigger station: two tracks, two platform tiles long, the building and a canopy on both."""
+    for x in (-16, -8, 0, 8):
+        p.put("track_core_straight", x)
+    for x in (-8, 8):
+        p.put("st_plat_half_l", x)
+        p.put("st_plat_half_l", x, mirror_x=True)
+        p.put("st_canopy_l", x, keep=(-8.0, 8.0, -9.0, 9.0))
+        p.put("st_canopy_l", x, mirror_x=True)
+    p.put("st_building_l", -8)
+    p.put("st_lamp_l", 8)
+    return {"az": 150, "el": 24, "margin": 0.03}
+
+
+@recipe("pic_train_long")
+def r_train_long(p):
+    """Longer trains: the goods engine with five wagons, seen along the train."""
+    p.engine("veh_goods_engine", 20.0)
+    for i, (body, load) in enumerate((("veh_wagon_empty", "veh_load_coal"), ("veh_wagon_empty", "veh_load_ore"), ("veh_wagon_log", "veh_load_iron"),
+                                      ("veh_wagon_empty", "veh_load_coal"), ("veh_wagon_log", "veh_load_iron"))):
+        p.vehicle(body, 12.0 - 8.0 * i, load_mesh=load)
+    for x in (-20, -12, -4, 4, 12, 20):
+        p.put("track_core_straight", x)
+    return {"az": 180 - 66, "el": 17, "margin": 0.02}
+
+
+@recipe("node_supplies")
+def r_supplies(p):
+    """Town supplies: timber and coal set down before a house."""
+    p.put("tw_cottage_b", 0, 0, 0, 0)
+    p.put("st_goods_timber_3_l", 8.2, -8.2, -0.95)
+    p.put("st_goods_coal_3_l", 8.2, -2.4, -0.95)
+    return {"az": 56, "el": 28, "margin": 0.03}
+
+
+@recipe("node_iron_bridges")
+def r_iron_bridges(p):
+    """Iron bridges: three girder spans in a row on their piers over water."""
+    for x in (-24, -8, 8):
+        p.put("bridge_deck", x, 0, 5)
+    for x in (-24, -8, 8, 24):
+        p.put("bridge_pier", x, 0, 0, keep=(-5, 5, -6, 6), floor=-0.05)
+    water(p, -25.5, 25.5, -5.0, 5.0, -1.7)
+    return {"az": -30, "el": 18, "margin": 0.02}
+
+
+# Frame loops for the bar's pictures that wake under the pointer (the notes of step 2b-assets section 10): eight frames
+# <name>~0 .. ~7 of a recipe that takes a phase t = k / 8; "loop" wraps, "once" plays through and holds the last.
+# (the list a packer reads is tools/pictures/loops.txt; pic_trains and pic_works take the frames of the tank engine and the sawmill)
+LOOP = {"pic_veh_tank_engine": "loop", "pic_veh_tender_engine": "loop", "pic_veh_goods_engine": "loop", "pic_signal": "once",
+        "pic_sawmill": "loop", "pic_ironworks": "loop", "pic_pit": "loop", "pic_station": "once", "pic_depot": "once", "pic_track": "once"}
+FRAMES = 8
 
 def mat(name, rgb, rough=0.9, metal=0.0):
     m = bpy.data.materials.get(name)
@@ -1048,15 +1281,35 @@ def main():
                 skipped.append(f"{name}: {', '.join(p.missing) or 'nothing'}")
                 p.clear()
                 continue
-            shoot(p, name, **view)
+            fit = None
+            if LOOPS and name in LOOP:
+                # one frame for the still and its eight frames: the union of what each of them needs
+                ms = [shoot(p, name, measure=True, **view)]
+                for k in range(FRAMES):
+                    q = Pic(st)
+                    v = fn(q, t=k / FRAMES) or {}
+                    ms.append(shoot(q, name, measure=True, **v))
+                    q.clear()
+                fit = (min(m[0] for m in ms), max(m[1] for m in ms), min(m[2] for m in ms), max(m[3] for m in ms))
+            shoot(p, name, fit=fit, **view)
             if p.missing:
                 standins[name] = p.missing
             done.append(name)
             p.clear()
+            if fit:
+                for k in range(FRAMES):
+                    p = Pic(st)
+                    view = fn(p, t=k / FRAMES) or {}
+                    shoot(p, f"{name}~{k}", fit=fit, **view)
+                    p.clear()
+                glow(1.0)
+                done.append(f"{name}~0..{FRAMES - 1}")
         for k in side:
             body, load_mesh, standin = VEH[k]
             p = Pic(st)
-            if find(body):
+            if find(body) and (sidecar(body) or {}).get("rods"):
+                p.engine(body)
+            elif find(body):
                 p.vehicle(body, yaw=0.0, load_mesh=load_mesh if load_mesh and find(load_mesh) else None)
                 if load_mesh and not find(load_mesh):
                     p.missing.append(f"{load_mesh} (shown without)")

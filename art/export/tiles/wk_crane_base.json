@@ -1,0 +1,24 @@
+{
+ "id": "wk_crane_base",
+ "glb": "tiles/wk_crane_base.glb",
+ "tris": 188,
+ "bounds_m": {
+  "min": [
+   -0.9,
+   -0.9,
+   -0.3
+  ],
+  "max": [
+   0.9,
+   0.9,
+   3.56
+  ]
+ },
+ "slots": [
+  "tw_stone",
+  "tw_dressing",
+  "wk_iron"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "the pillar's axis at the foot of the plinth"
+}

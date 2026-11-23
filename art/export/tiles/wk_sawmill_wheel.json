@@ -1,0 +1,29 @@
+{
+ "id": "wk_sawmill_wheel",
+ "glb": "tiles/wk_sawmill_wheel.glb",
+ "tris": 436,
+ "bounds_m": {
+  "min": [
+   -1.405,
+   -0.2,
+   -1.405
+  ],
+  "max": [
+   1.405,
+   0.2,
+   1.405
+  ]
+ },
+ "slots": [
+  "wk_engine",
+  "wk_steel",
+  "vh_brass"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "on the axle, the axle along Y: turn about Y",
+ "place": [
+  -0.1,
+  -4.75,
+  1.9
+ ]
+}

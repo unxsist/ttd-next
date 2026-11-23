@@ -35,13 +35,28 @@ uint64_t hint_id(HintKind k, const std::vector<uint32_t>& trains, uint64_t extra
 }
 
 // The fix the helper knows at a tile: its suggestion there, when it is known and changes something.
-bool fix_at(const Sim& sim, TileXY t) {
+bool fix_now(const Sim& sim, TileXY t) {
   const Suggestion sg = suggest_signals(sim, t);
   if (!sg.known) return false;
   if (sg.builds()) return true;  // 2b: a passing place the helper would build
   for (const SuggestedSignal& x : sg.signals)
     if (!x.exists) return true;
   return !sg.remove.empty();
+}
+// 2b: the game asks for the hints every frame, and a proposal is planned in full to know that it can be built: the
+// answer for a place is kept with the state until the map changes (any command), at most a second of game time. Only
+// a memo of a reading: nothing in the game state depends on it, and it is not saved.
+bool fix_at(const Sim& sim, TileXY t) {
+  const State& s = sim.state();
+  const uint64_t second = s.tick / 30;
+  for (const State::FixMemo& m : s.fix_memo)
+    if (m.revision == s.revision && m.second == second && m.t == t) return m.fix;
+  if (s.fix_memo.size() >= 8) s.fix_memo.erase(s.fix_memo.begin());
+  State::FixMemo m;
+  m.revision = s.revision, m.second = second, m.t = t;
+  m.fix = fix_now(sim, t);
+  s.fix_memo.push_back(m);
+  return m.fix;
 }
 }  // namespace
 

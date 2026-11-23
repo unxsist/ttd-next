@@ -305,6 +305,8 @@ audio.ui_tray = 0.31
 audio.ui_button = 0.55
 audio.ui_locked = 0.55
 audio.ui_chip = 0.62
+# a chip ticking again within 1.5 s (a stream of goods) plays at this share
+audio.ui_chip_stream = 0.55
 audio.ui_bar = 0.4
 audio.ui_deed = 0.56
 audio.ui_node = 0.63

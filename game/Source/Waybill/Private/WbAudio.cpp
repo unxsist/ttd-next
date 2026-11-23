@@ -90,7 +90,7 @@ namespace
 	template <typename T> auto WbCrawls(int, const T& C, uint32 Train) -> decltype((void)C.IsCrawling(Train), bool()) { return C.IsCrawling(Train); }
 	template <typename T> bool WbCrawls(long, const T&, uint32) { return false; }
 
-	struct FWbListenState { uint64 Goods = 0, World = 0; bool bPrimed = false; double SitesAt = 0.0; };
+	struct FWbListenState { uint64 Goods = 0, World = 0; bool bPrimed = false; double SitesAt = 0.0; TMap<uint32, TPair<int32, double>> Made; };
 	FWbListenState GListen;
 
 	FName WbGoodName(const FWbChain& C, int32 Good) { const FWbGood* G = C.Good(Good); return G ? G->Id : NAME_None; }
@@ -125,7 +125,11 @@ namespace
 			const double Wall = FPlatformTime::Seconds();
 			for (const auto& S : C.Sites())
 			{
-				const bool bWorking = S.bWorking || Wall - S.LastMadeAt < 6.0;
+				// working: the view says so, or it made something in the last few seconds (Made rose; LastMadeAt when set)
+				TPair<int32, double>& M = GListen.Made.FindOrAdd(S.Id * 8u + uint32(S.Source + 1), TPair<int32, double>(S.Made, -1e9));
+				if (S.Made > M.Key) { M.Value = Now; }
+				M.Key = S.Made;
+				const bool bWorking = S.bWorking || Wall - S.LastMadeAt < 6.0 || Now - M.Value < 8.0;
 				if (!bWorking) { continue; }
 				const FString K = S.KindId.ToString();
 				const uint32 P = S.Id * 8u + uint32(S.Source + 1);
@@ -891,6 +895,10 @@ void UWbAudio::PlayUi(EWbUiSound S, FName Good, int32 Amount, float X01)
 	{
 		// a bigger delivery ticks a little fuller; each good its own pitch (a good's own takes when made: ui2/chip_in_coal)
 		Vol *= FMath::Lerp(0.75f, 1.0f, FMath::Clamp(FMath::LogX(10.0f, float(FMath::Max(Amount, 1))) / 2.0f, 0.0f, 1.0f));
+		// a chip that keeps ticking (a stream of goods) ticks softer: the first is heard, the rest stay under it
+		double& LastChip = LastPlayed.FindOrAdd(TEXT("chip#any"), -1000.0);
+		if (Now - LastChip < 1.5) { Vol *= FWbTune::Get().F(TEXT("audio.ui_chip_stream"), 0.55f); }
+		LastChip = Now;
 		const FString Own = FString::Printf(TEXT("%s_%s"), D.Name, *Good.ToString().ToLower());
 		const bool bOwn = !Good.IsNone() && (Wave(Own + TEXT("_01"), true) != nullptr || Wave(Own, true) != nullptr);
 		if (!bOwn) { Pitch *= GoodPitch(Good); }
@@ -1013,6 +1021,7 @@ void UWbAudio::TickTour(float Dt)
 	static const bool bTour = FParse::Param(FCommandLine::Get(), TEXT("wbaudiotour"));
 	UWbGame* G = Game.Get();
 	if (!bTour || !G || !G->InGame() || (G->GetWarmup() && G->GetWarmup()->IsBusy())) { return; }
+	if (FParse::Param(FCommandLine::Get(), TEXT("wbaudiorecmark")) && TapMark < 10.0f) { return; }     // a chain first: the tour from mark 10
 	if (TourStep < 0) { TourStep = 0; TourT = -5.0; }     // five seconds in the game first
 	TourT += Dt;
 	if (TourT < 0.0) { return; }

@@ -114,6 +114,7 @@ void FWbHud::AgeEnd(float Dt)
 	const FWbNode* Gate = A && Ch.Nodes().IsValidIndex(A->Gate) ? &Ch.Nodes()[A->Gate] : nullptr;
 	TArray<const FWbNode*> Others;
 	for (const FWbNode& N : Ch.Nodes()) { if (!N.bGate && N.Age == AgeCardAge && N.State != EWbNodeState::Later) { Others.Add(&N); } }
+	if (Gate) { Others.Add(Gate); }     // the door itself is the tenth: ten ticks for 10 / 10
 
 	// ---- what the company did in the age: the core's totals (made, loaded, carried), its trains and stations, the
 	// largest town and the time the game has run

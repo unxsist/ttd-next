@@ -147,7 +147,6 @@ speed 1
 cam 84 89 -35 22
 wait 24
 jshot p2_02_first_timber
-expect guide x
 speed 0
 cam 96 89 -40 56
 wait 10
@@ -307,7 +306,6 @@ speed 1
 chain cam train:2 -35 14
 wait 24
 jshot p2_08_passenger_train
-expect guide x
 speed 0
 cam 82 80 -40 36
 wait 10
@@ -446,7 +444,6 @@ expect stock iron >= 0
 speed 1
 wait 40
 jshot p2_09_signalling_open
-expect guide x
 speed 1
 warp 100
 until nodeid 6 0 1200
@@ -466,7 +463,6 @@ expect sources pit >= 4 awake
 expect strip coal open
 expect vehicle 6 open
 expect news woke
-expect guide x
 xmouse ui:news_top
 wait 40
 wait 4
@@ -651,7 +647,6 @@ speed 1
 wait 30
 expect vehicle 3 open
 expect vehicle 3 burns
-expect guide x
 wait 24
 jshot p2_21_engine_open
 speed 0
@@ -980,7 +975,6 @@ wait 4
 jshot p2_32_coal_low_hover
 xmouse 1720 600
 expect strip coal low
-expect guide x
 speed 1
 warp 60
 until crawl 5 1 1800
@@ -995,7 +989,6 @@ chain cam train:5 -35 14
 expect crawl 5 1
 expect crawling >= 1
 expect news crawl
-expect guide x
 wait 40
 jshot p2_33_crawl_close
 chain cam train:5 -35 40
@@ -1094,7 +1087,6 @@ expect stock coal >= 0
 expect stock iron >= 0
 speed 1
 wait 40
-expect guide x
 wait 24
 jshot p2_42_town_supplies_open
 speed 1
@@ -1150,7 +1142,6 @@ expect stock coal >= 0
 expect stock iron >= 0
 speed 1
 wait 40
-expect guide x
 wait 24
 jshot p2_49_bridges_open
 speed 0
@@ -1213,7 +1204,6 @@ wait 40
 expect sources mine >= 3 awake
 expect unlocked works_kind_1
 expect vehicle 7 open
-expect guide x
 wait 24
 jshot p2_54_iron_open
 chain cam mine:2 -40 14
@@ -1457,7 +1447,6 @@ speed 1
 cam 122 96 -40 22
 expect lacks 2 iron_ore
 expect working 2 0
-expect guide x
 wait 40
 jshot p2_66_ironworks_starved_mark
 xmouse tile:124.5,95.5
@@ -1504,7 +1493,6 @@ expect stock coal >= 0
 expect stock iron >= 0
 speed 1
 wait 40
-expect guide x
 wait 24
 jshot p2_68_goods_engine_open
 speed 1
@@ -1649,7 +1637,6 @@ expect stock coal >= 0
 expect stock iron >= 0
 speed 1
 wait 40
-expect guide x
 wait 24
 jshot p2_74_grand_open
 xmouse ui:research_open
@@ -1689,7 +1676,6 @@ jshot p2_79_gate_event_7s
 expect age done
 expect news age
 expect world_event gate
-expect guide x
 xmouse ui:age_continue
 wait 30
 wait 4

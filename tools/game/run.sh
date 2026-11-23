@@ -29,7 +29,10 @@ out="$UE_REPO/art/out/game/$label"; rm -rf "$out"; mkdir -p "$out"
 remote="$UE_CAPTURE_DIR/$label"
 ue_ps "New-Item -ItemType Directory -Force '$remote' | Out-Null; Remove-Item -Recurse -Force '$remote/ui', '$remote/Waybill.log' -ErrorAction SilentlyContinue; exit 0" >/dev/null
 scp -q "$script" "buildpc:$remote/script.txt"
-ue_ps "
+# A packaged game is named first in the call, so the build PC's slot knows it for one (ue-common.sh takes the first engine or
+# game name in the text; with the editor's name first a packaged run could never take the second seat: UE_SLOT_SHARE=1).
+head=""; [[ $packaged == 1 ]] && head="# Waybill.exe (the packaged game)"
+ue_ps "$head
   . .\\Tools\\Pc\\env.ps1
   \$out = '$remote' -replace '/', '\\'
   \$a = @('-RenderOffscreen', '-resx=$resx', '-resy=$resy', '-windowed', '-unattended', '-nosplash', $nosound'-log', \"-abslog=\$out\\Waybill.log\", \"-wbout=\$out\", \"-wbscript=\$out\\script.txt\")

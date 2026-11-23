@@ -15,9 +15,12 @@ from fontTools.ttLib import TTFont
 from fontTools.varLib import instancer
 
 SRC, OUT = sys.argv[1], sys.argv[2]
-CUTS = [  # file, width, weight, style name
+CUTS = [  # file, width, weight, style name: one for each of the interface's six faces (EWbFace)
+    ("ArchivoTicket-Regular.ttf", 87.5, 400, "SemiCondensed"),
     ("ArchivoTicket-Medium.ttf", 87.5, 500, "SemiCondensed Medium"),
     ("ArchivoTicket-SemiBold.ttf", 87.5, 600, "SemiCondensed SemiBold"),
+    ("ArchivoTicket-Bold.ttf", 87.5, 700, "SemiCondensed Bold"),
+    ("ArchivoTicket-CondMedium.ttf", 75.0, 520, "Condensed Medium"),
     ("ArchivoTicket-CondSemiBold.ttf", 75.0, 620, "Condensed SemiBold"),
 ]
 

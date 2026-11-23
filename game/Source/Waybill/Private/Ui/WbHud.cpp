@@ -27,6 +27,7 @@ bool FWbHud::Init(FString& OutError)
 {
 	if (!Theme.Load(OutError)) { return false; }
 	Theme.SetTheme(TEXT("light"));
+	GWbTicket = FWbTune::Get().F(TEXT("ui.ticket"), 1.0f) > 0.5f;     // n5-ticket: the ticket office look and its type (0: step 2a's)
 	WbApplyLook(Theme, D.L);     // 2a: the look of the light mock-up (tokens.json "look")
 	Fonts.Init();
 	if (!Icons.Load(Theme, OutError)) { return false; }

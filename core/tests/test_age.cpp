@@ -713,14 +713,15 @@ TEST(age_towns_want_timber_and_coal_once_their_node_opens) {
   CHECK(std::find(sg.takes.begin(), sg.takes.end(), Good::Coal) != sg.takes.end());
   const int32_t p0 = g.growth;
   set_stock(sim, Good::Timber, 500);
-  CHECK_EQ(detail::town_takes(s, l.b, Good::Timber, l.a, 10, false), 10);
-  CHECK_EQ(detail::town_takes(s, l.b, Good::Coal, l.a, 10, false), 10);
+  // (five of each: 25 points, under a small town's next house at kHousePointsBase, so the bar shows them all)
+  CHECK_EQ(detail::town_takes(s, l.b, Good::Timber, l.a, 5, false), 5);
+  CHECK_EQ(detail::town_takes(s, l.b, Good::Coal, l.a, 5, false), 5);
   g = growth(sim, l.tb);
-  CHECK_EQ(g.growth, p0 + 10 * kGrowthPerTimber + 10 * kGrowthPerCoal);
-  CHECK_EQ(g.wants[0].delivered, 10);
-  CHECK_EQ(g.wants[1].delivered, 10);
-  CHECK(g.wants[0].recent == 10);
-  CHECK_EQ(stock(sim, Good::Timber), 490);  // timber set down in a town is spent; coal is not
+  CHECK_EQ(g.growth, p0 + 5 * kGrowthPerTimber + 5 * kGrowthPerCoal);
+  CHECK_EQ(g.wants[0].delivered, 5);
+  CHECK_EQ(g.wants[1].delivered, 5);
+  CHECK(g.wants[0].recent == 5);
+  CHECK_EQ(stock(sim, Good::Timber), 495);  // timber set down in a town is spent; coal is not
   CHECK_EQ(stock(sim, Good::Coal), 0);
   // by train: a sawmill by station A hands its timber on now, an open wagon carries it to town B
   CHECK(sim.exec(BuildWorks{{8, 24}, WorksKind::Sawmill, false}).ok);

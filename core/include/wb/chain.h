@@ -92,8 +92,8 @@ constexpr int32_t kGrowthPerTimber = 3;       // growth points per timber delive
 constexpr int32_t kGrowthPerCoal = 2;         // growth points per coal delivered to a town that wants it
 constexpr bool kTownsUseTimber = true;        // timber set down in a town is spent: it leaves the stock, as building
                                               // does (never below nothing). Coal never does (rules 18, 19)
-constexpr int32_t kHousePointsBase = 60;      // a new house needs this many points ...
-constexpr int32_t kHousePointsPerHouse = 3;   // ... plus this many per house the town already has
+constexpr int32_t kHousePointsBase = 40;      // a new house needs this many points ...
+constexpr int32_t kHousePointsPerHouse = 1;   // ... plus this many per house the town already has
 constexpr int32_t kSiteTicks = 600;           // a building site stands 20 seconds, then the house does
 constexpr int kTownReach = 16;                // a town builds no further than this from its centre
 constexpr int32_t kRebuildShare = 3;          // rebuilding a house larger costs a third of a new house's points
@@ -109,21 +109,24 @@ constexpr int64_t kCostTenderEngineAge = 600; // timber for a tender engine on a
 constexpr int64_t kCostIronworks = 400;       // timber for an ironworks (the sawmill stays free)
 constexpr int kWagonsStart = 6;               // a train of more than six wagons needs Unlock::LongTrains
 // research deeds of the age (Signalling and Bridges and tunnels keep the amounts above)
-constexpr int64_t kDeedBridgesTimberAge = 2300;   // Bridges and tunnels on an age map: timber made (step 2a: 1,550)
+// The morning of 2026-11-23: every amount after Coal was cut (the playtest waited 150 of its 162 minutes; the model's
+// gate comes from about three hours to about an hour and a half, rule 20 "The pace"). Before: Bridges 2,300, the
+// engine's coal 300, passengers 2,600 and 800, Iron's coal 1,500, iron 250, 750 and 1,400; a house 60 points plus 3.
+constexpr int64_t kDeedBridgesTimberAge = 1200;   // Bridges and tunnels on an age map: timber made (step 2a: 1,550)
 constexpr int64_t kDeedCoalTimber = 700;          // Coal: timber made ...
 constexpr int64_t kDeedCoalCamps = 2;             // ... and camps served
-constexpr int64_t kDeedEngineCoal = 300;          // A stronger engine (on an age map): coal loaded ... (and kDeedEngineTowns)
-constexpr int64_t kDeedPassengerCarried = 2600;    // Passenger service: passengers carried ...
+constexpr int64_t kDeedEngineCoal = 150;          // A stronger engine (on an age map): coal loaded ... (and kDeedEngineTowns)
+constexpr int64_t kDeedPassengerCarried = 1400;    // Passenger service: passengers carried ...
 constexpr int64_t kDeedPassengerHouses = 12;      // ... and a served town of this many houses (a village)
-constexpr int64_t kDeedSuppliesCarried = 800;    // Town supplies: passengers carried ...
+constexpr int64_t kDeedSuppliesCarried = 500;    // Town supplies: passengers carried ...
 constexpr int64_t kDeedSuppliesTowns = 2;         // ... and towns served
-constexpr int64_t kDeedIronCoal = 1500;           // Iron: coal loaded ...
+constexpr int64_t kDeedIronCoal = 450;           // Iron: coal loaded ...
 constexpr int64_t kDeedIronTrains = 4;            // ... and trains owned
-constexpr int64_t kDeedGoodsIron = 250;           // A goods engine: iron made ...
+constexpr int64_t kDeedGoodsIron = 120;           // A goods engine: iron made ...
 constexpr int64_t kDeedGoodsHouses = 32;          // ... and a served town of this many houses (a town)
-constexpr int64_t kDeedGrandIron = 750;          // Iron bridges and big stations: iron made ...
+constexpr int64_t kDeedGrandIron = 300;          // Iron bridges and big stations: iron made ...
 constexpr int64_t kDeedGrandStations = 5;         // ... and stations
-constexpr int64_t kDeedGateIron = 1400;           // The next age: iron made, a served city (kCityHouses), every other node open
+constexpr int64_t kDeedGateIron = 500;           // The next age: iron made, a served city (kCityHouses), every other node open
 
 // ---- goods ----
 

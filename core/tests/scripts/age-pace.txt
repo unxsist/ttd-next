@@ -259,18 +259,22 @@ nodetimes
 towns
 fuel
 stock
-# ---- the pace, on any map: each node in its window (minutes after the first train), the gate at about three hours ----
+# ---- the pace, on any map: each node in its window (minutes after the first train), the gate at about an hour and a
+# half (the morning of 2026-11-23: the amounts after Coal were cut, the playtest having waited 150 of its 162 minutes;
+# before that the gate stood at about three hours). The stretch from Iron to A goods engine is this model's own: it
+# sends all its timber to the towns and has to save for the ironworks; a player with timber in the stock is through
+# it in a few minutes ----
 expect ageclosed 1
 expect nodeat 1 6 9
 expect nodeat 6 17 21
-expect nodeat 2 30 36
-expect nodeat 8 24 46
-expect nodeat 3 56 63
-expect nodeat 7 56 115
-expect nodeat 9 89 96
-expect nodeat 10 104 134
-expect nodeat 11 132 160
-expect nodeat 5 158 212
+expect nodeat 2 23 28
+expect nodeat 8 19 33
+expect nodeat 3 29 34
+expect nodeat 7 35 68
+expect nodeat 9 37 43
+expect nodeat 10 66 85
+expect nodeat 11 72 95
+expect nodeat 5 85 110
 # what is held unspent: never more than about a quarter of an hour of iron; timber while its sawmills have a line to a town
 expect most iron 400
 expect most timber 1200

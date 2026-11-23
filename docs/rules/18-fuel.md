@@ -53,8 +53,9 @@ the map). The numbers are in the table at the top of `core/include/wb/chain.h`. 
 - **The goods engine burns more** (14 a minute with five wagons): iron's best engine has a price in coal. Two of them
   already want more than one pit brings.
 - **It stays kind.** The tank engine never burns. A crawl still moves and still serves its stations. The first tender
-  engine cannot strand a newcomer: its node asks for 300 coal loaded (and Coal comes before it), coal is spent on
-  nothing else, so more than half an hour of steam for one engine is in the stock the minute it can be bought. A
+  engine cannot strand a newcomer: its node asks for 150 coal loaded (and Coal comes before it), coal is spent on
+  nothing else, so about a quarter of an hour of steam for one engine is in the stock the minute it can be bought,
+  and the coal train that loaded it brings more than one engine burns. A
   player who is short can also stop a strong engine or send it to its depot: it then burns nothing.
 - Each engine in steam counts its rate every tick; at a coal's worth (a game minute's count) it takes one from the
   stock.

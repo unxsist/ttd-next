@@ -88,14 +88,14 @@ adds deed kinds (below) and ten nodes. Amounts set by the model of the natural p
 |---|---|---|
 | Signalling | signals, Suggest | 240 timber made; two trains |
 | Coal | the coal pits wake; the coal wagon; coal in the stock | 700 timber made; two camps served |
-| A stronger engine | the tender engine (burns coal) | 300 coal loaded; two towns linked |
-| Town supplies | towns want timber and coal | 800 passengers carried; two towns served |
-| Bridges and tunnels | bridges of 5 to 10 tiles head to head; tunnels | 2,300 timber made; three stations |
-| Passenger service | stations of more than 10 platform tiles (up to 32) | 2,600 passengers carried; a served village (12 houses) |
-| Iron | the ore mines wake; the ironworks; the ore wagon; the flat wagon; iron in the stock | 1,500 coal loaded; four trains |
-| A goods engine | the goods engine; trains of more than six wagons | 250 iron made; a served town (32 houses) |
-| Iron bridges and big stations | bridges longer than 10 tiles; stations of more than 32 platform tiles | 750 iron made; five stations |
-| The next age (the gate) | closes the first age | 1,400 iron made; a served city (70 houses); every node above open |
+| A stronger engine | the tender engine (burns coal) | 150 coal loaded; two towns linked |
+| Town supplies | towns want timber and coal | 500 passengers carried; two towns served |
+| Bridges and tunnels | bridges of 5 to 10 tiles head to head; tunnels | 1,200 timber made; three stations |
+| Passenger service | stations of more than 10 platform tiles (up to 32) | 1,400 passengers carried; a served village (12 houses) |
+| Iron | the ore mines wake; the ironworks; the ore wagon; the flat wagon; iron in the stock | 450 coal loaded; four trains |
+| A goods engine | the goods engine; trains of more than six wagons | 120 iron made; a served town (32 houses) |
+| Iron bridges and big stations | bridges longer than 10 tiles; stations of more than 32 platform tiles | 300 iron made; five stations |
+| The next age (the gate) | closes the first age | 500 iron made; a served city (70 houses); every node above open |
 
 (Round 2 moved the amounts: the engine's coal from 700 to 300 so the first tender engine starts with a quarter of an
 hour of fuel, not three quarters; Town supplies ahead of Passenger service so towns take timber from about half an
@@ -178,15 +178,27 @@ way found tile by tile where not). A minute or two of building between steps:
 |---|---|---|---|---|
 | Signalling | 7.1 | 7.0 | 6.9 | 7.6 |
 | Coal | 18.9 | 18.8 | 18.7 | 18.8 |
-| A stronger engine | 32.4 | 32.3 | 32.2 | 32.3 |
-| Town supplies | 41.5 | 41.9 | 26.5 | 28.4 |
-| Bridges and tunnels | 60.6 | 60.5 | 60.3 | 60.4 |
-| Passenger service | 93.4 | 108.8 | 58.7 | 62.5 |
-| Iron | 92.4 | 92.3 | 92.2 | 92.3 |
-| A goods engine | 129.1 | 120.1 | 122.6 | 120.0 |
-| Iron bridges and big stations | 153.6 | 143.9 | 151.9 | 147.9 |
-| The next age | 186.4 | 176.7 | 204.2 | 179.1 |
-| The largest served town at the gate | 78 houses | 98 | 70 | 103 |
+| A stronger engine | 24.9 | 24.8 | 24.7 | 24.8 |
+| Town supplies | 29.9 | 29.9 | 21.1 | 22.5 |
+| Bridges and tunnels | 31.1 | 31.0 | 30.9 | 31.0 |
+| Iron | 39.9 | 39.8 | 39.7 | 39.8 |
+| Passenger service | 56.4 | 63.0 | 37.3 | 39.4 |
+| A goods engine | 79.6 | 76.3 | 78.5 | 70.6 |
+| Iron bridges and big stations | 86.0 | 83.1 | 89.2 | 76.3 |
+| The next age | 96.8 | 94.1 | 102.6 | 89.1 |
+
+**The morning of 2026-11-23: the amounts after Coal were cut.** The playtest played the age to its gate in 162
+minutes and found about 150 of them the clock running with nothing left to build (the notes of step 2b-playtest,
+finding 7: 12 minutes for the engine's 300 coal, 16 for Bridges and tunnels, 41 for Iron, 69 from the first iron to
+the gate). The gate stood at about three hours (the table before this one: 186.4, 176.7, 204.2, 179.1). Now: A
+stronger engine 150 coal (was 300), Town supplies 500 passengers (800), Bridges and tunnels 1,200 timber (2,300),
+Passenger service 1,400 passengers (2,600), Iron 450 coal (1,500), A goods engine 120 iron (250), Iron bridges and big
+stations 300 iron (750), the gate 500 iron (1,400); and a house costs 40 points plus 1 for every house the town has
+(was 60 plus 3), so a served town is a city before the iron is made. Signalling and Coal are as they were: the first
+twenty minutes held. **The half hour from Iron to A goods engine is this model's own**: it sends all its timber to
+the towns and has to save for the ironworks (twice on maps where the mine does not reach the first); a player with
+timber in the stock is through it in a few minutes, and reaches the gate in about 70 to 75. Not played by hand or by
+the scripted player on these numbers yet.
 
 (Round 3, burning by time: the model now also gives its first log train a tender engine when 600 timber is saved
 again, about ten minutes after the first; and joins another pit whenever its engines in steam burn more than its coal
@@ -195,10 +207,10 @@ big stations and the gate come 6 to 16 minutes later on seeds 1, 3 and 36, becau
 saved for: 129.1, 120.1, 122.6, 120.0 were 112.9, 107.6, 116.1, 114.4; the gate 186.4, 176.7, 204.2, 179.1 was
 170.2, 168.3, 204.7, 173.5.)
 
-- The test holds every node in one window for all four maps (Signalling 6 to 9; Coal 17 to 21; A stronger engine 30
-  to 36; Town supplies 24 to 46; Bridges and tunnels 56 to 63; Passenger service 56 to 115; Iron 89 to 96; A goods
-  engine 104 to 134; Iron bridges and big stations 132 to 160; the gate 158 to 212), and that no more than 1,200
-  timber, 1,500 coal or 400 iron is ever held.
+- The test holds every node in one window for all four maps (Signalling 6 to 9; Coal 17 to 21; A stronger engine 23
+  to 28; Town supplies 19 to 33; Bridges and tunnels 29 to 34; Passenger service 35 to 68; Iron 37 to 43; A goods
+  engine 66 to 85; Iron bridges and big stations 72 to 95; the gate 85 to 110), and that no more than 1,200
+  timber, 1,500 coal or 400 iron is ever held. (The paragraphs below describe the three-hour table of round 3.)
 - **What differs between maps is passengers**: where the stations reach 14 to 18 houses (seeds 7 and 36) the two
   passenger nodes come half an hour sooner than where they reach 7 or 8. Timber, coal and iron run alike everywhere.
   Seed 7's gate is half an hour later: its served town starts at 21 houses with 7 in reach.

@@ -46,8 +46,9 @@ A town gathers **growth points**:
 
 ## How a town grows
 
-- **A new house needs 60 points plus 3 for every house the town has** (`kHousePointsBase`, `kHousePointsPerHouse`): a
-  hamlet of 8 grows for 84 points, a town of 40 for 180.
+- **A new house needs 40 points plus 1 for every house the town has** (`kHousePointsBase`, `kHousePointsPerHouse`): a
+  hamlet of 8 grows for 48 points, a town of 40 for 80. (Until the morning of 2026-11-23: 60 plus 3; cut with the
+  age's amounts, rule 20 "The pace", so a served town is a city before the gate's iron is made.)
 - When a town has the points it starts **one building site** (one at a time): the points are spent, the site stands
   20 seconds (`kSiteTicks`), then the house does. A site is a house tile marked as being built (`HouseInfo::site`); it
   takes no passengers and counts as no house until it stands.

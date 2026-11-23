@@ -1533,11 +1533,14 @@ int main(int argc, char** argv) {
           }
           return false;
         };
-        while (k2 < maxt && !any()) {
+        // every listed node handled already (two opened within one block's steps): nothing to wait for
+        bool left = false;
+        for (unsigned n : ids) left = left || !handled.count(n);
+        while (left && k2 < maxt && !any()) {
           tick1();
           ++k2;
         }
-        if (!any()) {
+        if (left && !any()) {
           std::printf("untilany NOT REACHED after %d ticks\n", k2);
           ++failed;
         }

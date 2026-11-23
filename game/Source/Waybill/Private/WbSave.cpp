@@ -28,6 +28,7 @@
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
 #include "Serialization/JsonWriter.h"
+#include "Async/Async.h"
 #include "UObject/StrongObjectPtr.h"
 #include "UnrealClient.h"
 
@@ -343,21 +344,31 @@ bool FWbChain::OnShot(int32 Width, int32 Height, const TArray<FColor>& Pixels)
 	const FName Id = St.PictureFor;
 	St.PictureFor = NAME_None;
 	if (FPlatformTime::Seconds() - St.PictureAsked > 5.0 || Width < 8 || Height < 8) { return true; }
-	// small: 480 across, the view's own shape
+	// small: 480 across, the view's own shape. Made smaller, packed and written off the game thread (the frame is 20 MB
+	// at the 3440 x 1440: the autosave must not be felt); the list is read again when the file stands.
 	const int32 W = 480, H = FMath::Clamp(FMath::RoundToInt(480.0f * Height / Width), 120, 480);
-	TArray<FColor> Small;
-	FImageUtils::ImageResize(Width, Height, Pixels, W, H, Small, false, true);
-	for (FColor& C : Small) { C.A = 255; }
-	TArray64<uint8> Jpg;
-	FImageUtils::CompressImage(Jpg, TEXT("jpg"), FImageView(Small.GetData(), W, H), 85);
 	const FString File = FWbSaveImpl::Path(*this, Id, TEXT(".jpg"));
-	if (Jpg.Num() > 0 && IFileManager::Get().FileExists(*FWbSaveImpl::Path(*this, Id, TEXT(".wbsave"))) && FFileHelper::SaveArrayToFile(Jpg, *File))
+	const FString SaveFile = FWbSaveImpl::Path(*this, Id, TEXT(".wbsave"));
+	TWeakPtr<FWbSaveState> Alive = SaveState;
+	FWbChain* Self = this;
+	Async(EAsyncExecution::ThreadPool, [Pixels, Width, Height, W, H, File, SaveFile, Id, Alive, Self]()
 	{
-		++PicturesWritten;
-		St.Pictures.Remove(Id);
-		FWbSaveImpl::Scan(*this);
-		UE_LOG(LogWb, Display, TEXT("LogWb: save picture %s (%d x %d, %lld bytes)"), *File, W, H, (long long)Jpg.Num());
-	}
+		TArray<FColor> Small;
+		FImageUtils::ImageResize(Width, Height, Pixels, W, H, Small, false, true);
+		for (FColor& C : Small) { C.A = 255; }
+		TArray64<uint8> Jpg;
+		FImageUtils::CompressImage(Jpg, TEXT("jpg"), FImageView(Small.GetData(), W, H), 85);
+		const bool bWritten = Jpg.Num() > 0 && IFileManager::Get().FileExists(*SaveFile) && FFileHelper::SaveArrayToFile(Jpg, *File);
+		const int64 Bytes = Jpg.Num();
+		AsyncTask(ENamedThreads::GameThread, [bWritten, Bytes, File, Id, Alive, Self]()
+		{
+			if (!bWritten || !Alive.IsValid()) { return; }     // the game is gone (quit) or the save was replaced meanwhile
+			++Self->PicturesWritten;
+			Alive.Pin()->Pictures.Remove(Id);
+			FWbSaveImpl::Scan(*Self);
+			UE_LOG(LogWb, Display, TEXT("LogWb: save picture %s (%lld bytes)"), *File, (long long)Bytes);
+		});
+	});
 	return true;
 }
 

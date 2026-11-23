@@ -412,6 +412,7 @@ struct FWbTown
 	double GrewAt = -1e9;   // FPlatformTime::Seconds() when a house last finished
 	double TierAt = -1e9;   // ... when it last rose a tier (the celebration)
 	FIntPoint GrewTile = FIntPoint(-1, -1);  // where that house stands
+	bool bLit = false;      // a station being placed would serve this town (its label or chip lights up)
 };
 
 // ------------------------------------------------------------------------------------------------ 2b: goods on the move
@@ -665,7 +666,15 @@ public:
 	/** Every building site of every town, in one list (the same as each town's Sites). */
 	const TArray<FWbBuildSite>& BuildSites() const { return BuildSitesV; }
 
+	/** A station being placed (the Station tool's ghost): the houses it would reach and the town it would serve (0
+	 *  houses: none; that town's FWbTown::bLit is set meanwhile). */
+	int32 GhostHouses() const { return GhostHousesV; }
+	uint32 GhostTown() const { return GhostTownV; }
+
 	// ---- trains ----
+	/** The most wagons a train may have now, and the most platform tiles a station (more come with research). */
+	int32 MaxWagons() const { return MaxWagonsV; }
+	int32 MaxStationTiles() const { return MaxStationTilesV; }
 	/** Every vehicle kind of the game, in buy order (engines first). */
 	const TArray<FWbVehicleInfo>& Vehicles() const { return VehiclesV; }
 	const FWbVehicleInfo* Vehicle(uint8 Kind) const;
@@ -729,6 +738,8 @@ public:
 	bool OnShot(int32 Width, int32 Height, const TArray<FColor>& Pixels);
 	/** What scripts count (since the map began): houses towns built, building sites begun, saves written, pictures. */
 	int32 HousesBuilt = 0, SitesBegun = 0, SavesWritten = 0, PicturesWritten = 0, GateEvents = 0;
+	/** Goods events since the map began, by kind * 256 + good (the list itself keeps only the last 96). */
+	TMap<int32, int32> GoodsEventCounts;
 	/** Scripts: the game's clock runs this many times faster than Normal while it is above 1 (`warp N`). */
 	int32 ScriptWarp = 1;
 
@@ -799,6 +810,8 @@ private:
 	TArray<FWbPlatformPeople> PlatformsV;
 	FWbGuide GuideV;
 	TArray<FWbBuildSite> BuildSitesV;
+	int32 GhostHousesV = 0, MaxWagonsV = 0, MaxStationTilesV = 0;
+	uint32 GhostTownV = 0;
 	TArray<FWbSaveSlot> SavesV;
 	bool bSaveOpen = false;
 	double LastSavedAtV = -1e9;

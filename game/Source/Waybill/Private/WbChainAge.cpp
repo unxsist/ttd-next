@@ -4,6 +4,7 @@
 // data (IsAgeStandIn()).
 #include "WbChain.h"
 #include "WbCamera.h"
+#include "WbChainDraw.h"
 #include "WbCommon.h"
 #include "WbGame.h"
 #include "WbLand.h"
@@ -101,6 +102,7 @@ void FWbChain::ResetAge()
 	GuideV = FWbGuide();
 	HoursV = 0.0;     // a loaded game sets its own after the load (WbSave.cpp)
 	HousesBuilt = 0; SitesBegun = 0; GateEvents = 0;
+	GoodsEventCounts.Reset();
 	AgeV = 0; bAgeDone = false; bAgeEvent = false;
 	// the events keep their sequence over a new map (a reader remembers the last it showed); the lists start empty
 	GoodsEventsV.Reset();
@@ -145,6 +147,7 @@ void FWbChain::PostGoods(EWbGoodsEventKind Kind, int32 InGood, int32 Count, int3
 	E.Seq = ++GoodsSeq; E.Kind = Kind; E.Good = InGood; E.Picture = FWbAgeImpl::GoodPic(*this, InGood); E.Count = Count; E.Stock = InStock;
 	E.Tile = Tile; E.World = World; E.At = FPlatformTime::Seconds(); E.Train = Train; E.Station = Station; E.Works = Works; E.Town = InTown;
 	GoodsEventsV.Add(E);
+	if (Tile.X >= 0) { GoodsEventCounts.FindOrAdd(int32(Kind) * 256 + InGood) += 1; }
 	if (GoodsEventsV.Num() > 96) { GoodsEventsV.RemoveAt(0, GoodsEventsV.Num() - 96); }
 	UE_LOG(LogWb, Verbose, TEXT("LogWb: goods event %d: %d x %s at %d,%d (stock %+d)"), int32(Kind), Count, *E.Picture.ToString(), Tile.X, Tile.Y, InStock);
 }
@@ -505,6 +508,16 @@ void FWbChain::FillAge(float Dt)
 	}
 	BuildSitesV.Reset();
 	for (const FWbTown& T : TownsV) { BuildSitesV.Append(T.Sites); }
+	// a station being placed: the houses it would reach, the town it would serve
+	GhostHousesV = 0; GhostTownV = 0;
+	if (bAge && Game->Tools().GetTool() == EWbTool::Station && !Game->Tools().IsRemove() && Game->GetChainDraw() && Game->GetChainDraw()->IsReachShown())
+	{
+		const FIntRect A = Game->GetChainDraw()->ReachArea;
+		GhostHousesV = C.houses_in_reach(A.Min.X, A.Min.Y, A.Max.X - 1, A.Max.Y - 1, &GhostTownV);
+		for (FWbTown& T : TownsV) { T.bLit = GhostHousesV > 0 && T.Id == GhostTownV; }
+	}
+	MaxWagonsV = C.max_wagons();
+	MaxStationTilesV = int32(FMath::Min<int64>(C.max_station_tiles(), 100000));
 	// a town-size deed: the town nearest to it now
 	for (FWbNode& N : NodesV)
 	{
@@ -591,7 +604,11 @@ void FWbChain::FillAge(float Dt)
 	}
 
 	FillGuide();
-	if (GuideV.Step != St.StepWas) { St.StepWas = GuideV.Step; St.StepSince = Now; }
+	if (GuideV.Step != St.StepWas)
+	{
+		St.StepWas = GuideV.Step; St.StepSince = Now;
+		UE_LOG(LogWb, Display, TEXT("LogWb: guide: %s (button %s, tile %s, %d rings)"), *GuideV.Step.ToString(), *GuideV.Button.ToString(), *GuideV.Tile.ToString(), GuideV.Rings.Num());
+	}
 	GuideV.Since = St.StepSince;
 	// never nagging: after three minutes with no answer the step goes quiet until it changes
 	GuideV.bQuiet = !GuideV.Step.IsNone() && Now - St.StepSince > FWbTune::Get().F(TEXT("guide.quiet_after_s"), 180.0f);

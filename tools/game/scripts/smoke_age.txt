@@ -362,15 +362,183 @@ expect save auto_0 used
 expect save auto_1 used
 bail
 
-# ---- passengers: a house built in a town the trains serve ----
+# ---- towns grow where it can be seen: a building site on a plot, then the house ----
+chain cam townof:3 -40 26
+wait 20
+jshot n3_game_town_before
 speed 1
-warp 3000
-until built 0 1 600
+warp 1500
+until sites 0 1 600
 warp 1
 speed 0
+expect sites_begun >= 1
+expect world_event site
+chain cam bsite:0 -40 12
+speed 1
+waitsec 1.2
+speed 0
+wait 6
+jshot n3_game_town_site
+speed 1
+warp 600
+until built 0 1 300
+warp 1
+waitsec 0.25
+jshot n3_game_town_house_settles
+waitsec 1.0
+speed 0
 expect houses_built >= 1
+expect houses_settled_min 1
 expect world_event house
 bail
+# a few more houses, then the same town again
+speed 1
+warp 3000
+until built 0 4 600
+warp 1
+speed 0
+chain cam townof:3 -40 26
+wait 20
+jshot n3_game_town_after
+
+# ---- Passenger service, Town supplies, Iron: the mines wake, the ironworks can be placed ----
+speed 1
+warp 3000
+until nodeid 7 0 900
+until nodeid 8 0 900
+until nodeid 9 0 900
+warp 1
+speed 0
+expect sources mine >= 3 awake
+expect unlocked works_kind_1
+expect vehicle 7 open
+expect vehicle 8 open
+expect woke_events_min 2
+bail
+chain cam mine:0 -40 14
+wait 30
+jshot n3_game_mine_awake
+
+# ---- the ironworks by the coal station (free), its ghost and reach; it lacks both inputs ----
+cam 122 96 -40 26
+wait 4
+action works_kind_1
+expect tool works
+xmouse tile:123.5,95.5
+wait 8
+expect preview_ok
+expect cost free
+expect reach
+jshot n3_game_ironworks_ghost
+xclick
+expect exec_ok
+expect works 2
+waitsec 0.8
+tool none
+bail
+
+# ---- the ore line from the mine at 104 62: stations 11 and 12, depot 6, train 6 with ore wagons ----
+cam 110 62 -40 40
+wait 4
+tool station
+xdrag tile:99.5,59.5 tile:102.5,59.5 16
+expect exec_ok
+tool track
+xdrag tile:103.5,59.5 tile:118.5,59.5 30
+expect exec_ok
+xmouse tile:119.25,59.75
+xclick
+expect exec_ok
+cam 116 74 -40 70
+wait 4
+xdrag tile:119.5,60.5 tile:119.5,87.5 40
+expect exec_ok
+cam 119 90 -40 26
+wait 4
+tool station
+action tool_turn
+xdrag tile:119.5,88.5 tile:119.5,91.5 16
+expect exec_ok
+action tool_turn
+expect stations 12
+cam 104 60 -40 20
+wait 4
+tool depot
+xmouse tile:104.5,60.2
+wait 4
+xclick
+expect exec_ok
+expect depots 6
+tool none
+speed 1
+warp 600
+until stock 1 120 300
+warp 1
+speed 0
+cmd buy 6 0
+expect exec_ok
+cmd buy 6 7
+expect exec_ok
+cmd buy 6 7
+cmd buy 6 7
+cmd order 6 station 11
+cmd order 6 station 12
+fullload 6 0 on
+cmd start 6
+expect trains 6
+bail
+
+# ---- iron: the ironworks works while it has both, iron counts in the stock ----
+speed 1
+warp 3000
+until stock 4 1 900
+warp 1
+expect stock iron >= 1
+expect strip iron open
+expect goods_event made iron
+expect working 1 1
+chain cam works:1 -40 22
+waitsec 2
+speed 0
+wait 10
+jshot n3_game_ironworks_working
+# the ore train stops: the ironworks runs out of ore and stands, lacking it
+cmd stop 6
+speed 1
+warp 3000
+until lacks 1 1 600
+warp 1
+speed 0
+expect lacks 1 iron_ore
+expect working 1 0
+wait 20
+jshot n3_game_ironworks_starved
+cmd start 6
+bail
+
+# ---- the rest of the age: every node, a city, the gate; its event in the world ----
+speed 1
+warp 4000
+until nodeid 10 0 900
+until nodeid 11 0 900
+cam 96 89 -40 44
+until age 0 1 1200
+warp 1
+expect age done
+expect news age
+expect world_event gate
+waitsec 0.5
+jshot n3_game_gate_a
+waitsec 0.7
+jshot n3_game_gate_b
+waitsec 0.8
+jshot n3_game_gate_c
+expect gate_events_min 1
+speed 0
+action age_continue
+chain cam townof:3 -40 30
+wait 20
+jshot n3_game_town_city
 
 # nothing drawn without its art, nothing in the engine's default material
 expect stand_ins_max 0

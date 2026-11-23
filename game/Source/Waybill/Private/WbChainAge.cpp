@@ -101,6 +101,7 @@ void FWbChain::ResetAge()
 	GuideV = FWbGuide();
 	HoursV = 0.0;     // a loaded game sets its own after the load (WbSave.cpp)
 	HousesBuilt = 0; SitesBegun = 0; GateEvents = 0;
+	GoodsEventCounts.Reset();
 	AgeV = 0; bAgeDone = false; bAgeEvent = false;
 	// the events keep their sequence over a new map (a reader remembers the last it showed); the lists start empty
 	GoodsEventsV.Reset();
@@ -145,6 +146,7 @@ void FWbChain::PostGoods(EWbGoodsEventKind Kind, int32 InGood, int32 Count, int3
 	E.Seq = ++GoodsSeq; E.Kind = Kind; E.Good = InGood; E.Picture = FWbAgeImpl::GoodPic(*this, InGood); E.Count = Count; E.Stock = InStock;
 	E.Tile = Tile; E.World = World; E.At = FPlatformTime::Seconds(); E.Train = Train; E.Station = Station; E.Works = Works; E.Town = InTown;
 	GoodsEventsV.Add(E);
+	if (Tile.X >= 0) { GoodsEventCounts.FindOrAdd(int32(Kind) * 256 + InGood) += 1; }
 	if (GoodsEventsV.Num() > 96) { GoodsEventsV.RemoveAt(0, GoodsEventsV.Num() - 96); }
 	UE_LOG(LogWb, Verbose, TEXT("LogWb: goods event %d: %d x %s at %d,%d (stock %+d)"), int32(Kind), Count, *E.Picture.ToString(), Tile.X, Tile.Y, InStock);
 }

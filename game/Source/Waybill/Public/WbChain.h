@@ -729,6 +729,8 @@ public:
 	bool OnShot(int32 Width, int32 Height, const TArray<FColor>& Pixels);
 	/** What scripts count (since the map began): houses towns built, building sites begun, saves written, pictures. */
 	int32 HousesBuilt = 0, SitesBegun = 0, SavesWritten = 0, PicturesWritten = 0, GateEvents = 0;
+	/** Goods events since the map began, by kind * 256 + good (the list itself keeps only the last 96). */
+	TMap<int32, int32> GoodsEventCounts;
 	/** Scripts: the game's clock runs this many times faster than Normal while it is above 1 (`warp N`). */
 	int32 ScriptWarp = 1;
 

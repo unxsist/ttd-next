@@ -36,3 +36,31 @@ nl: Aan
 
 en: Working title · step 2b: the first age
 nl: Werktitel · stap 2b: het eerste tijdperk
+
+# ui-alive (2b): the end of the age's card (its title; the rest are hover names)
+en: The first age is done
+nl: Het eerste tijdperk is voltooid
+
+en: The age is done
+nl: Het tijdperk is voltooid
+
+en: Timber made
+nl: Hout gemaakt
+
+en: Coal loaded
+nl: Kolen geladen
+
+en: Iron made
+nl: IJzer gemaakt
+
+en: Passengers carried
+nl: Reizigers vervoerd
+
+en: Play on
+nl: Verder spelen
+
+en: The second age
+nl: Het tweede tijdperk
+
+en: The first age
+nl: Het eerste tijdperk

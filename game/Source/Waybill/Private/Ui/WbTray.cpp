@@ -183,7 +183,8 @@ void FWbHud::GoalCard()
 {
 	const FWbLook& L = D.L;
 	const FWbNode* N = Game->Chain().SelectedNode();
-	if (!N) { return; }
+	if (!N) { AgeMark(); return; }     // ui-alive: after the age's gate its place holds the closed-age mark
+	AgeMarkRect = FWbRect();
 	const int32 Nd = FMath::Clamp(N->Deeds.Num(), 1, 3);
 	const float Row = 40.0f, Pw = 148.0f;
 	const float Ch = FMath::Max(139.0f, 18.0f + Nd * Row + 8.0f);

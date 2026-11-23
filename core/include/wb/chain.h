@@ -105,7 +105,7 @@ constexpr int64_t kCostGrandStationTile = 5;  // iron per platform tile beyond k
 constexpr int32_t kLongBridgeMax = 10;        // a bridge longer than 10 tiles head to head is an iron bridge
 constexpr int64_t kCostIronBridgeSpan = 20;   // iron per tile between an iron bridge's heads
 constexpr int64_t kCostGoodsEngine = 300;     // iron (round 2: was 200)
-constexpr int64_t kCostTenderEngineAge = 600; // timber for a tender engine on an age map (step 2a's maps: 300)
+constexpr int64_t kCostTenderEngineAge = 400; // timber for a tender engine on an age map (step 2a's maps: 300)
 constexpr int64_t kCostIronworks = 400;       // timber for an ironworks (the sawmill stays free)
 constexpr int kWagonsStart = 6;               // a train of more than six wagons needs Unlock::LongTrains
 // research deeds of the age (Signalling and Bridges and tunnels keep the amounts above)
@@ -126,7 +126,7 @@ constexpr int64_t kDeedGoodsIron = 120;           // A goods engine: iron made .
 constexpr int64_t kDeedGoodsHouses = 32;          // ... and a served town of this many houses (a town)
 constexpr int64_t kDeedGrandIron = 300;          // Iron bridges and big stations: iron made ...
 constexpr int64_t kDeedGrandStations = 5;         // ... and stations
-constexpr int64_t kDeedGateIron = 500;           // The next age: iron made, a served city (kCityHouses), every other node open
+constexpr int64_t kDeedGateIron = 400;           // The next age: iron made, a served city (kCityHouses), every other node open
 
 // ---- goods ----
 

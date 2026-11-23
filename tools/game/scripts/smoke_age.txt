@@ -282,7 +282,7 @@ expect depots 5
 tool none
 speed 1
 warp 400
-until stock 1 300 600
+until stock 1 520 600
 warp 1
 speed 0
 cmd buy 5 3

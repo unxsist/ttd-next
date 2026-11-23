@@ -651,13 +651,15 @@ void AWbChainDraw::NodeEvent(float Dt)
 				++GateEvents;
 				const FVector F = Game->GetRig() ? Game->GetRig()->Target().Focus : FVector::ZeroVector;
 				const FVector M = Wb::ToMap(F);
-				for (int32 k = 0; k < 6; ++k) { FRing R; R.Pos = Ground(M.X, M.Y); R.At = Now + 0.45 * k; R.Scale = 2.4f + 0.9f * k; R.Dur = 2.8f; Rings.Add(R); }
+				// (ui-alive, the playtest's finding 6: the six wide waves read as flat cream bands laid on the land; the
+				// medallion and the age's card hold the middle of the view now, the towns and works only send up sparks)
+				(void)M;
 				int32 i = 0;
-				for (const FWbTown& T : Ch.Towns()) { FRing R; R.Pos = Ground(T.Centre.X + 0.5, T.Centre.Y + 0.5); R.At = Now + 0.6 + 0.15 * (i++ % 12); R.Scale = 1.8f; R.Dur = 2.4f; Rings.Add(R); }
+				for (const FWbTown& T : Ch.Towns()) { FRing R; R.Pos = Ground(T.Centre.X + 0.5, T.Centre.Y + 0.5); R.At = Now + 0.6 + 0.15 * (i++ % 12); R.Scale = 1.8f; R.Dur = 2.4f; R.bLight = true; Rings.Add(R); }
 				for (const FWbSite& S : Ch.Sites())
 				{
 					if (S.Kind != EWbSiteKind::Works) { continue; }
-					FRing R; R.Pos = Ground((S.Tiles.Min.X + S.Tiles.Max.X) * 0.5, (S.Tiles.Min.Y + S.Tiles.Max.Y) * 0.5); R.At = Now + 0.9 + 0.15 * (i++ % 12); R.Scale = 1.5f; R.Dur = 2.2f;
+					FRing R; R.Pos = Ground((S.Tiles.Min.X + S.Tiles.Max.X) * 0.5, (S.Tiles.Min.Y + S.Tiles.Max.Y) * 0.5); R.At = Now + 0.9 + 0.15 * (i++ % 12); R.Scale = 1.5f; R.Dur = 2.2f; R.bLight = true;
 					Rings.Add(R);
 				}
 				UWbAudio::OnHint();
@@ -702,10 +704,10 @@ void AWbChainDraw::NodeEvent(float Dt)
 		{
 			R.bSparked = true;
 			// a little dust at its foot and sparks rising: light, not a cloud (the gate's wide rings raised a mound of dust)
-			Game->GetFx()->Puff(R.Pos + FVector(0, 0, 120.0), 4, 0 /* dust */, FMath::Min(1.4f, 1.1f * R.Scale));
+			if (!R.bLight) { Game->GetFx()->Puff(R.Pos + FVector(0, 0, 120.0), 4, 0 /* dust */, FMath::Min(1.4f, 1.1f * R.Scale)); }
 			Game->GetFx()->Puff(R.Pos + FVector(0, 0, 400.0), 8 + FMath::RoundToInt(3.0f * R.Scale), 2 /* crumbs: sparks */, 1.0f);
 		}
-		AddRings(R.Pos, u, R.Scale);
+		if (!R.bLight) { AddRings(R.Pos, u, R.Scale); }
 	}
 	if (EventComp->GetInstanceCount() == X.Num() && X.Num()) { EventComp->BatchUpdateInstancesTransforms(0, X, true, true, true); }
 	else { EventComp->ClearInstances(); if (X.Num()) { EventComp->AddInstances(X, false, true, false); } }

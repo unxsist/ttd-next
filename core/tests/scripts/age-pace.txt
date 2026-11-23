@@ -9,7 +9,7 @@
 #   line 3  two minutes after Signalling: the two nearest towns linked, stations where the houses are; coaches
 #   line 4  a minute and a half after Coal: the nearest pit to a station with room for an ironworks later
 #   A stronger engine + 1 min       the passenger train becomes a tender engine with five coaches (it burns coal);
-#                                   when 600 timber is saved again the first log train gets one too
+#                                   when 400 timber is saved again the first log train gets one too
 #   line 5  Town supplies + 1.5 min  a station by the sawmill to the nearest town: timber
 #   line 6  Iron + 2 min             the ironworks by the coal station; the nearest mine to it (a tender engine)
 #   A goods engine + 1.5 min         the coal train becomes a goods engine with five wagons
@@ -63,10 +63,10 @@ useline towns
 lineswap tender coach 5
 clock the tender engine runs the passengers
 # ---- a second tender engine, for the first log train (five wagons, full loads: it waits at the camp and burns all the
-# same), when 600 timber is saved again; the timber trains (if they run already) held back meanwhile ----
+# same), when 400 timber is saved again; the timber trains (if they run already) held back meanwhile ----
 linestop timber1
 linestop timber2
-untilstock timber 600 60000
+untilstock timber 400 60000
 useline 1
 lineswap tender log 5 full
 linestart timber1
@@ -75,7 +75,7 @@ clock a tender engine hauls the logs
 # ---- the rest in whatever order the map opens it (`on <node>` lines run once that node is open) ----
 # Town supplies + 1.5 min: a station by each sawmill to the nearest town: timber (it leaves the stock there)
 # Iron + 2 min: the timber trains held back until 520 timber is saved; the ironworks by the coal station (400
-#   timber) and the nearest mine to it (a tender engine when 600 timber is free, else a tank engine)
+#   timber) and the nearest mine to it (a tender engine when 400 timber is free, else a tank engine)
 # A goods engine: every 300 iron buys one, in turn for the coal train, the ore train, the two log trains and the
 #   passenger train; whenever the engines in steam burn more than the coal trains bring, another pit is joined
 untilany 400000 8 9 10
@@ -272,9 +272,9 @@ expect nodeat 8 19 33
 expect nodeat 3 29 34
 expect nodeat 7 35 68
 expect nodeat 9 37 43
-expect nodeat 10 66 85
-expect nodeat 11 72 95
-expect nodeat 5 85 110
+expect nodeat 10 60 78
+expect nodeat 11 66 88
+expect nodeat 5 74 101
 # what is held unspent: never more than about a quarter of an hour of iron; timber while its sawmills have a line to a town
 expect most iron 400
 expect most timber 1200

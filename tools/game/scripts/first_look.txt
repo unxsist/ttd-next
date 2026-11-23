@@ -1,37 +1,68 @@
-# first-view (night of 2026-11-22): stills of the first minute at 3440x1440. The script starts after the loading
-# screen, so `loading` holds that screen still for its pictures; `title` shows the title screen as at start (Play, no
-# bar) over the drifting world; `firstview` runs a new map's ease (wide to the normal zoom); English and Dutch.
-#   tools/game/run.sh first-look tools/game/scripts/first_look.txt --res 3440x1440 --packaged
-hud on
-loading 0.58 Planting_the_woods
-wait 10
-jshot first_loading_en
-loading off
-title
-waitsec 3
-jshot first_title_en
-xmouse ui:menu_newmap
-wait 10
-jshot first_title_hover
-screen settings
-wait 5
-xmouse ui:set_lang_nl
-xclick
-title
-waitsec 2
-jshot first_title_nl
-loading 0.86 Lighting_the_sky
-wait 10
-jshot first_loading_nl
-loading off
-screen settings
-wait 5
-xmouse ui:set_lang_en
-xclick
+# n5-first frames: a camp beside a sawmill from the game camera (12 and 40 tiles), the camp's chip and its hover (logs,
+# an arrow, the sawmill; the recipe row), the station's reach card while placing it, the guide's first ghost.
+#   tools/game/run.sh first-look tools/game/scripts/first_look.txt --res 3440x1440
+preset 3
+world camps 1
+world mines 1
+seed 1
 play
-firstview
+speed 1
+chain plan
+bail
+chain cam plan:camp -40 40
+waitsec 2
+jshot n5_first_look_start
+# the station's reach card: by the camp (logs in), then out in the field (nothing)
+tool station
+xmouse plan:a0
+xpress
+xmouse plan:a1
+wait 10
+jshot n5_first_look_reach_camp
+xrelease
+expect exec_ok
+xmouse plan:mid+0,-5
+xpress
+xmouse plan:mid+3,-5
+wait 10
+jshot n5_first_look_reach_none
+xmouse plan:a0+0,-30
+xrelease
+tool none
+# the guide's ghost of the first sawmill (no train yet: a short line off)
+expect guide place_sawmill
+expect ghost on
+chain cam ghost:0 -40 30
+waitsec 2
+jshot n5_first_look_ghost
+# a sawmill beside the camp's line, as the plan has it
+tool none
+action works_kind_0
+chain cam plan:works -40 22
+wait 4
+xmouse plan:works
+wait 6
+xclick
+expect exec_ok
+tool none
+waitsec 3
+# the two side by side at 12 and at 40 tiles
+chain cam plan:mid -40 12
+waitsec 2
+jshot n5_first_look_camp_mill_12a
+chain cam plan:camp -40 12
+waitsec 2
+jshot n5_first_look_camp_12
+chain cam plan:works -40 12
+waitsec 2
+jshot n5_first_look_mill_12
+chain cam plan:mid -40 40
+waitsec 2
+jshot n5_first_look_camp_mill_40
+# the camp's chip under the pointer
+chain cam plan:camp -40 22
+waitsec 2
+xmouse ui:chip_first
 wait 30
-jshot first_ease_a
-waitsec 2.5
-jshot first_view
+jshot n5_first_look_chip_hover
 quit

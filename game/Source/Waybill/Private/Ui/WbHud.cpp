@@ -99,6 +99,19 @@ bool FWbHud::ControlAt(FName Id, FVector2f& Out) const
 {
 	// 2a: "news_top" is the newest icon of the tray, whatever its id (scripts do not know the news ids)
 	const bool bNewsTop = Id == FName(TEXT("news_top"));
+	// n5-first: "chip_first" is the first chip over the world (a camp's on a new map)
+	if (Id == FName(TEXT("chip_first"))) { for (const FCtl& C : PrevCtls) { if (C.Id.ToString().StartsWith(TEXT("open_works_"))) { Out = FVector2f(C.R.X + C.R.W * 0.5f, C.R.Y + C.R.H * 0.5f) * Scale; return true; } } return false; }
+	// n5-first: "news_stuck" is the tray's icon of a train that cannot do its job
+	if (Id == FName(TEXT("news_stuck")))
+	{
+		for (const FWbNews& N : Game->Chain().News())
+		{
+			if (N.Kind != EWbNewsKind::TrainStuck) { continue; }
+			const FName Nid(*FString::Printf(TEXT("news_go_%u"), N.Id));
+			for (const FCtl& C : PrevCtls) { if (C.Id == Nid) { Out = FVector2f(C.R.X + C.R.W * 0.5f, C.R.Y + C.R.H * 0.5f) * Scale; return true; } }
+		}
+		return false;
+	}
 	for (const FCtl& C : PrevCtls)
 	{
 		if (C.Id == Id || (bNewsTop && C.Id.ToString().StartsWith(TEXT("news_go_")))) { Out = FVector2f(C.R.X + C.R.W * 0.5f, C.R.Y + C.R.H * 0.5f) * Scale; return true; }
@@ -207,6 +220,8 @@ void FWbHud::Pointer()
 			Y += Ch + 12.0f;
 		}
 	}
+	// n5-first: a station being placed says what it would give and take there, in pictures
+	if (T.GetTool() == EWbTool::Station && !T.IsRemove() && T.bHasPreview && T.bPreviewOk) { StationReachCard(X, Y); }
 	if (T.bHasPreview && !T.bPreviewOk && T.bHintIsReason && !T.Hint.IsEmpty() && !(Cost.bValid && (Cost.bLocked || !Cost.bAffordable)))
 	{
 		// the refusal, as one short plain line (TTD's "why not")
@@ -436,8 +451,8 @@ void FWbHud::Paint(FSlateWindowElementList& Out, int32& Layer, const FVector2f& 
 		{
 			TownLabels(); Signs(); TrainMark(); SignalTags(); FloatTexts(Dt); Pointer();
 			// 2a: the corners, then the context panel and the research screen (ui-panels), then the bar over all
-			RecipeGood = -1;
-			Guide(); GuideMark();
+			RecipeGood = ChipRecipeGood; RecipeAnchor = ChipRecipeAnchor; bRecipeBelow = false; ChipRecipeGood = -1;     // n5-first: a source's chip shows what its good becomes
+			Guide(); GuideMark(); TroubleMarks(); GuideGhost();     // n5-first: the marks of trains in trouble, the guide's ghost
 			Alive(Dt);     // ui-alive: what happened in the world since last frame (flights, flourishes)
 			StockStrip(Dt); NewsTray(); GoalCard();
 			Dock();

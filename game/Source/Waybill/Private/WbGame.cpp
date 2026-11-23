@@ -880,6 +880,12 @@ bool UWbGame::ClickWorld()
 	const FWbTools& T = *ToolsPtr;
 	if (!T.bHover) { return false; }
 	const wbg::Tile Ti = CoreSim->tile(T.HoverTile.X, T.HoverTile.Y);
+	{
+		// n5-first: one click on the guide's ghost builds it (a tile round its footprint counts: a tall ghost)
+		const FWbGuide& Gd = ChainPtr->Guide();
+		const FIntRect Near(Gd.GhostTiles.Min - FIntPoint(1, 1), Gd.GhostTiles.Max + FIntPoint(1, 1));
+		if (Gd.bGhost && !Gd.bQuiet && Near.Contains(T.HoverTile) && !Ti.depot && !Ti.station) { Action(TEXT("ghost_build")); return true; }
+	}
 	if (Ti.depot) { OpenPanel(EWbPanel::Depot, Ti.depot); return true; }
 	if (Ti.station) { OpenPanel(EWbPanel::Station, Ti.station); return true; }
 	if (const uint32 Wk = CoreSim->works_at(T.HoverTile.X, T.HoverTile.Y)) { OpenPanel(EWbPanel::Works, Wk); return true; }     // 2a ui-panels: a camp or a sawmill

@@ -1,0 +1,214 @@
+# n5-first smoke (the notes of step 2b, "first"): a newcomer's wrong first train is never a dead end.
+# Part 1, a new map: the player's start of 2026-11-23 through the real input (a station by one camp, an L of track to a
+# station by another camp, a depot, a tank engine with four log wagons, orders between the two camps, no sawmill).
+# The train says so (the tray's icon, its mark), the guide alone leads to a sawmill (one click on the ghost), timber
+# comes into the stock. Part 2: the own save (C:\ttd\saves\2026-11-23.wbsave on the build PC): the same.
+#   tools/game/run.sh first tools/game/scripts/smoke_first.txt --res 3440x1440 [--packaged]
+world camps 1
+world mines 1
+seed 1
+play
+speed 0
+expect age on
+chain plan pair
+bail
+# ---- the start: the goal card's chain, the station button glows, the camp is ringed ----
+expect first on
+expect guide serve_camp
+expect glow tool_station
+expect present camp_station
+chain cam plan:pcampa -40 30
+waitsec 1
+jshot n5_first_start
+# station A by the first camp, through the bar's button
+xmouse ui:tool_station
+xclick
+wait 4
+xdrag plan:pa0 plan:pa1 16
+expect exec_ok
+expect stations 1
+expect guide place_sawmill
+expect ghost on
+expect present works
+waitsec 1
+jshot n5_first_ghost_start
+# the player does not take the hint: track along the row, the corner, track to the second camp
+xmouse ui:tool_track
+xclick
+chain cam plan:pmid -40 46
+wait 4
+xdrag plan:pline0 plan:pline1 40
+expect exec_ok
+xmouse plan:pcorner
+wait 2
+xclick
+expect exec_ok
+xdrag plan:pv0 plan:pv1 30
+expect exec_ok
+# station B by the second camp (turned to run S-N)
+xmouse ui:tool_station
+xclick
+action tool_turn
+wait 2
+xdrag plan:pb0 plan:pb1 16
+expect exec_ok
+action tool_turn
+expect stations 2
+# the depot beside the row
+xmouse ui:tool_depot
+xclick
+xmouse plan:pdepot
+wait 4
+xclick
+expect exec_ok
+expect depots 1
+xkey Escape
+wait 4
+# a tank engine and four log wagons in the depot's panel
+xmouse plan:pdepot
+xclick
+wait 6
+expect panel depot
+xmouse ui:depot_new
+xclick
+wait 4
+xmouse ui:buy_0
+xclick
+wait 4
+xmouse ui:buy_5
+xclick
+wait 3
+xclick
+wait 3
+xclick
+wait 3
+xclick
+wait 3
+expect trains 1
+expect load 1 logs <= 0
+# orders: the two camps' stations
+xmouse ui:depot_open
+xclick
+wait 6
+expect panel train
+xmouse ui:order_add
+xclick
+wait 4
+xmouse plan:pa0+1,0
+wait 4
+xclick
+wait 4
+xmouse plan:pb0+0,1
+wait 4
+xclick
+wait 4
+expect orders 1 2
+xkey Escape
+wait 2
+# the logs it will load have nowhere to go: said at once, in the goal card (the train's link red) and as the step
+expect trouble 1 stuck logs
+expect guide cure_works
+expect ghost on
+xmouse ui:train_go
+xclick
+wait 4
+speed 1
+until trouble 1 1 40
+expect news stuck
+expect glow tool_works
+chain cam train:1 -40 30
+waitsec 2
+jshot n5_first_alert
+# ---- following only what the guide shows: the tray's icon, the ghost ----
+xmouse ui:news_stuck
+wait 20
+jshot n5_first_alert_hover
+xclick
+wait 10
+expect tool works
+waitsec 2
+jshot n5_first_cure_ghost
+xmouse ghost:0
+wait 10
+expect preview_ok
+expect cost free
+xclick
+expect exec_ok
+expect works 1
+xkey Escape
+expect trouble 1 none
+waitsec 2
+jshot n5_first_cured
+speed 4
+warp 20
+until stock 1 1 300
+warp 1
+speed 1
+expect stock timber >= 1
+expect first off
+waitsec 2
+jshot n5_first_timber
+# its logs from the second camp go nowhere in turn: the guide says so again; a second sawmill ends it
+speed 4
+warp 20
+until trouble 1 1 300
+warp 1
+speed 1
+expect guide cure_works
+expect ghost on
+wait 10
+xmouse ui:news_stuck
+wait 10
+xclick
+wait 10
+xmouse ghost:0
+wait 10
+xclick
+expect exec_ok
+expect works 2
+xkey Escape
+expect trouble 1 none
+bail
+
+# ---- Part 2: the own save ----
+loadfile C:/ttd/saves/2026-11-23.wbsave
+waitsec 1
+speed 1
+expect first on
+expect stock timber <= 0
+expect load 1 logs >= 80
+expect trouble 1 stuck logs
+until trouble 1 1 30
+expect news stuck
+expect guide cure_works
+expect present works
+chain cam train:1 -40 40
+waitsec 2
+jshot n5_first_his_save_alert
+xmouse ui:news_stuck
+wait 10
+xclick
+wait 10
+expect tool works
+expect ghost on
+waitsec 2
+jshot n5_first_his_save_cure
+xmouse ghost:0
+wait 10
+expect preview_ok
+xclick
+expect exec_ok
+expect works 1
+xkey Escape
+expect trouble 1 none
+# the 80 logs aboard are taken off where the new sawmill's station is, and sawn
+speed 4
+warp 20
+until stock 1 80 300
+warp 1
+expect stock timber >= 80
+expect first off
+speed 1
+waitsec 2
+jshot n5_first_his_save_timber
+quit

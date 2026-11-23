@@ -133,6 +133,7 @@ void FWbHud::Bar()
 		const bool bPop = Wt < 0.45f;
 		if (bPop) { D.PushXf(FVector2f(0.0f, -5.0f * WbEase::Bump(Wt / 0.45f)), 1.0f + 0.12f * WbEase::Bump(Wt / 0.45f), FVector2f(Br.X + Br.W * 0.5f, Br.Y + Br.H * 0.5f), 1.0f); }
 		D.PictureButton(Br, FName(B.Picture), S, Pulse, FName(B.Fallback));
+		if (Pulse > 0.0f && bGuideStrong) { GuideCue(Br); }     // n5-first: plain to see while the first chain is led
 		if (Wt < 0.6f) { D.Glint(Br.Inset(2.0f), Wt / 0.6f, 0.6f); }
 		if (bPop) { D.PopXf(); }
 		if (Wt < 0.9f)
@@ -291,6 +292,7 @@ void FWbHud::BarTray()
 		{
 			const float Pulse = (GuidePulse == Id || GuideTile == Id) && !Tl.bOn && !Tl.Lock.bLocked ? Breath(Now) : 0.0f;
 			D.Tile(Tr, Tl.Picture, S, Tl.Cost, Pulse, Tl.Fallback);
+			if (Pulse > 0.0f && bGuideStrong) { GuideCue(Tr, -1.0f, 1, false); }     // n5-first
 			// raise and lower are land blocks that look alike: their symbol in a corner tells them apart
 			if ((Tl.Id == TEXT("tool_raise") || Tl.Id == TEXT("tool_lower")) && FWbUiPictures::Get().Has(Tl.Picture))
 			{

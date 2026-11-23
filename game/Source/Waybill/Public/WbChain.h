@@ -340,6 +340,9 @@ enum class EWbNewsKind : uint8
 	WorksStarved = 9,       // a works lacks an input for a while: the works' picture, FWbNews::Good what it lacks
 	AgeDone = 10,           // the age's gate opened
 	SourceWoke = 11,        // coal pits or ore mines woke (their node opened): the camera goes to the nearest
+	// ---- n5-first ----
+	TrainStuck = 12,        // a train cannot do its job (FWbTrainTrouble): the engine's picture with the trouble's mark;
+	                        // it stays while the trouble lasts; a click leads to the cure (cure_<train>)
 };
 
 /** An icon of the tray (top right). Newest first. They leave by themselves (Life runs to 0). */
@@ -559,6 +562,15 @@ struct FWbGuideRing
 	float RadiusUU = 600.0f;
 };
 
+/** n5-first: one link of the first chain on the goal card (camp, station, train, station, sawmill, timber). */
+struct FWbChainLink
+{
+	FName Id;               // "camp", "camp_station", "train", "works_station", "works", "timber"
+	FName Picture;          // the recipe row's pictures: "site_camp", "pic_station", "pic_veh_log_wagon_loaded", "works_sawmill", "good_timber"
+	bool bDone = false;     // it exists (ticked)
+	bool bTrouble = false;  // it exists but does not do its part (a train whose orders take its logs nowhere)
+};
+
 /** Show, don't tell: one thing at a time. Button is Pulse(). Nothing nags: a step that was shown for a while with no
  *  answer goes quiet (bQuiet) until something changes. */
 struct FWbGuide
@@ -581,6 +593,48 @@ struct FWbGuide
 	// station, the town on the line that wants timber). One ring, gone at the next build; never again for that deed
 	// once a source was added. Button and Tile are None: the ring is the whole hint.
 	bool bWait = false;
+	// ---- n5-first (2026-11-23 evening): the first chain led by the hand (the notes of step 2b, "first") ----
+	/** True until the first timber is in the stock: the goal card shows the chain as a row of pictures (Links), the
+	 *  step never goes quiet, and the world shows a ghost of the thing to build (Ghost) where it can. */
+	bool bFirst = false;
+	TArray<FWbChainLink> Links;
+	int32 Present = -1;     // the link being worked on (index into Links), -1 none
+	/** A thing to build, suggested where it fits (a works beside a station). One click on it builds it. */
+	bool bGhost = false;
+	int32 GhostKind = 1;    // the core's works kind (1 sawmill, 4 ironworks)
+	FIntRect GhostTiles;    // its footprint (Min inclusive, Max exclusive)
+	int32 GhostX = 0, GhostY = 0, GhostTurn = 0;    // the PlaceWorks command (x, y, dir)
+	uint32 GhostStation = 0;    // the station it is beside
+	/** The bar buttons and panel buttons to glow besides Button and Tile ("depot_new", "buy_5", "order_add",
+	 *  "depot_go", "train_depot", "depot_sell_last"). */
+	TArray<FName> Glow;
+	uint32 Train = 0;       // the train the step is about (orders, wagons), 0 none
+	FVector GoTo = FVector::ZeroVector;     // where "go there" takes the camera (the ghost, the ring, the train)
+	bool bGoTo = false;
+};
+
+
+/** n5-first: why a train cannot do its job, and the cure (docs/rules/21-trains-that-cannot-work.md). */
+enum class EWbTrouble : uint8
+{
+	None = 0,
+	StuckGoods = 1,         // goods aboard (or that it loads) that no station on its orders takes: Good says which
+	NothingToCarry = 2,     // no station on its orders gives anything its wagons carry (wrong wagons, no wagons)
+	NoRoute = 3,            // no orders, or fewer than two stations
+};
+struct FWbTrainTrouble
+{
+	uint32 Train = 0;
+	EWbTrouble Kind = EWbTrouble::None;
+	int32 Good = -1;        // StuckGoods: the good; NothingToCarry: the good its stations give (the wagon to buy)
+	FName Picture;          // the good's picture (StuckGoods, NothingToCarry), "pic_station" (NoRoute)
+	int32 Aboard = 0;       // StuckGoods: how many are aboard now
+	// the cure
+	int32 CureWorksKind = -1;   // StuckGoods: FWbWorksKind::Index of the works that takes the good (the sawmill)
+	uint32 CureStation = 0;     // ... the station on its orders it goes beside
+	uint8 CureWagon = 0xFF;     // NothingToCarry: the vehicle kind to buy (the log wagon); 0xFF none
+	double Since = 0.0;         // FPlatformTime::Seconds() since when it holds
+	bool bShown = false;        // held long enough to be told (a train being set up is not nagged at)
 };
 
 // ------------------------------------------------------------------------------------------------ 2b: saving
@@ -740,6 +794,12 @@ public:
 
 	// ---- the guide ----
 	const FWbGuide& Guide() const { return GuideV; }
+	// ---- n5-first: trains that cannot do their job ----
+	/** The train's trouble (nullptr when it has none). bShown: held long enough to be told (the tray, the mark). */
+	const FWbTrainTrouble* Trouble(uint32 Train) const { return TroublesV.Find(Train); }
+	const TMap<uint32, FWbTrainTrouble>& Troubles() const { return TroublesV; }
+	/** True once timber has ever been in the stock in this game (the first chain is done). */
+	bool IsFirstChainDone() const { return bFirstDone; }
 
 	// ---- saving (WbSave.cpp) ----
 	/** auto_0 .. auto_2 (the newest first), then slot_0 .. slot_4. Always eight; bUsed says whether a save is there. */
@@ -813,6 +873,9 @@ private:
 	FName PulseV;
 	TMap<FString, FVector2D> Plan;     // the script's planned layout (chain plan)
 	bool PlanLayout(FString& OutWhy, const FString& Prefix = FString());
+	/** n5-first (`chain plan pair`): two camps joined by an L of track, a station by each (names pa0 pa1 pline0 pline1
+	 * pcorner pv0 pv1 pb0 pb1 pdepot pmid): the player's first line of 2026-11-23, between two camps and no sawmill. */
+	bool PlanPair(FString& OutWhy);
 	uint64 EventSeq = 0;    // the core's chain events seen
 	TSet<uint32> HintsSeen; // crash and waiting hints already in the tray
 	bool bFilled = false;   // the first fill after a reset posts no news
@@ -824,6 +887,14 @@ private:
 	friend class FWbSaveImpl;
 	void FillAge(float Dt);     // after Fill: towns, fuel, passengers, events, the age, life, the guide
 	void FillGuide();           // the pulse carried on into the age, with its rings
+	// ---- n5-first (WbChainFirst.cpp) ----
+	friend class FWbFirstImpl;
+	void FillTroubles();        // every train's trouble, the tray's icon for it
+	void FillFirst(FWbGuide& Gd);   // the first chain's links and step (FillGuide calls it first; true when it set a step)
+	bool ActionFirst(const FString& Id);
+	TMap<uint32, FWbTrainTrouble> TroublesV;
+	bool bFirstDone = false;
+	TSharedPtr<struct FWbFirstState> FirstState;
 	void ResetAge();
 	bool ActionAge(const FString& Id);
 	void TickSaves(float Dt);

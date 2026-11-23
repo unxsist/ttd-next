@@ -32,6 +32,8 @@ public:
 	mutable int32 QuietReach = 0;   // 2b (finding 8): tiles round QuietTile that stay quiet (a tall works moves the tile under the pointer)
 	bool InQuiet() const { return QuietTile.X >= 0 && FMath::Abs(HoverTile.X - QuietTile.X) <= QuietReach && FMath::Abs(HoverTile.Y - QuietTile.Y) <= QuietReach; }
 	FIntRect WorksTiles() const;
+	/** n5-first: the Works tool points at the guide's ghost (its click builds the ghost where it stands). */
+	bool OnGuideGhost() const;
 	/** Add stop: the station or depot under the pointer (0 none) while picking orders. */
 	uint32 PickStation = 0, PickDepot = 0;
 	/** 1c: the signal tool's kind (path first and default), the Suggest mode, the drag's spacing in tiles. */

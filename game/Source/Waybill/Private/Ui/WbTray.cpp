@@ -42,9 +42,13 @@ void FWbHud::NewsTray()
 	float Y = L.Margin;
 	const int32 Max = 3;     // the context panel starts at y 300 (ui-panels)
 	NewsRects.Reset();
-	for (int32 i = 0; i < News.Num() && i < Max; ++i)
+	// n5-first: a train that cannot do its job keeps its icon at the top while the trouble lasts
+	TArray<int32> Order;
+	for (int32 i = 0; i < News.Num(); ++i) { if (News[i].Kind == EWbNewsKind::TrainStuck) { Order.Add(i); } }
+	for (int32 i = 0; i < News.Num(); ++i) { if (News[i].Kind != EWbNewsKind::TrainStuck) { Order.Add(i); } }
+	for (int32 k = 0; k < Order.Num() && k < Max; ++k)
 	{
-		const FWbNews& N = News[i];
+		const FWbNews& N = News[Order[k]];
 		if (N.Life <= 0.01f) { continue; }
 		// ui-alive: an icon pops in, slides down as newer ones arrive above it, and leaves softly (the list takes it out)
 		const float Ys = D.M.bOn ? D.M.To(WbKey(TEXT("news_y"), N.Id), Y, 38.0f) : Y;
@@ -54,7 +58,7 @@ void FWbHud::NewsTray()
 		NewsRects.Add(N.Id, R);
 		D.BeginArrive(WbKey(TEXT("news"), N.Id), R, EWbArrive::Pop);
 		const EWbLook S = Hit(Id, Rest);     // the click's place is where it will rest, at once
-		D.RoundPicture(R, N.Picture, S, N.bNew, NewsAlert(N.Kind) && N.bNew, FMath::Clamp(N.Life / 0.12f, 0.0f, 1.0f), NewsFallback(N.Kind));
+		D.RoundPicture(R, N.Picture, S, N.bNew, (NewsAlert(N.Kind) && N.bNew) || N.Kind == EWbNewsKind::TrainStuck, FMath::Clamp(N.Life / 0.12f, 0.0f, 1.0f), NewsFallback(N.Kind));     // n5-first: a train in trouble keeps its mark
 		D.EndArrive();
 		Panes.Add(Rest);
 		if (R.Contains(MouseRef))
@@ -86,7 +90,7 @@ void FWbHud::GoalCard()
 {
 	const FWbLook& L = D.L;
 	const FWbNode* N = Game->Chain().SelectedNode();
-	if (!N) { AgeMark(); return; }     // ui-alive: after the age's gate its place holds the closed-age mark
+	if (!N) { GoalRect = FWbRect(); AgeMark(); FirstRow(); return; }     // ui-alive: after the age's gate its place holds the closed-age mark
 	AgeMarkRect = FWbRect();
 	const int32 Nd = FMath::Clamp(N->Deeds.Num(), 1, 3);
 	const float Row = 40.0f, Pw = 148.0f;
@@ -162,6 +166,7 @@ void FWbHud::GoalCard()
 		Y += Row;
 	}
 	if (R.Contains(MouseRef) && !bHoverTip && RecipeGood < 0) { Tip(Id, R, N->Name, TEXT("H")); }
+	FirstRow();     // n5-first: the first chain as a row of pictures over the card
 }
 
 // ------------------------------------------------------------------------------------------------ round 2: show, don't tell
@@ -177,11 +182,17 @@ void FWbHud::Guide()
 	GuideTile = NAME_None;
 	bGuideMark = false;
 	GuideRings.Reset();
+	GuideGlows.Reset();
+	bGuideStrong = false;
 	if (Ch.IsSandbox() || !Game->InGame()) { return; }
 	const FWbGuide& Gd = Ch.Guide();
 	if (Gd.Step.IsNone() || Gd.bQuiet) { return; }
 	GuidePulse = Gd.Button;
 	GuideTile = Gd.Tile;
+	// n5-first: the panel buttons it points at, and the plain cue while the first chain or a train's cure is shown
+	for (const FName& G : Gd.Glow) { GuideGlows.Add(G); }
+	if (!Gd.Tile.IsNone()) { GuideGlows.Add(Gd.Tile); }
+	bGuideStrong = Gd.bFirst || Gd.Train != 0;
 	for (const FWbGuideRing& Rg : Gd.Rings)
 	{
 		if (GuideRings.Num() >= 2) { break; }

@@ -99,6 +99,7 @@ FWbChain::FWbChain(UWbGame* InGame) : Game(InGame)
 
 void FWbChain::Reset()
 {
+	TroublesV.Reset(); bFirstDone = false; FirstState.Reset();     // n5-first
 	GoodsV.Reset();
 	StockV.Reset();
 	SitesV.Reset();
@@ -156,6 +157,8 @@ void FWbChain::Tick(float Dt)
 		FWbNews& N = NewsV[I];
 		const double Keep = N.Kind == EWbNewsKind::Crash || N.Kind == EWbNewsKind::NodeOpened ? 60.0 : 30.0;
 		N.Life = float(FMath::Clamp(1.0 - (Now - N.PostedAt) / Keep, 0.0, 1.0));
+		// n5-first: a train that cannot do its job stays in the tray while the trouble lasts, and leaves when it is cured
+		if (N.Kind == EWbNewsKind::TrainStuck) { const FWbTrainTrouble* T = TroublesV.Find(N.Train); N.Life = T && T->bShown && uint32(T->Kind) == N.Station ? 1.0f : 0.0f; }
 		if (N.Life <= 0.0f) { NewsV.RemoveAt(I); }
 	}
 }
@@ -679,6 +682,7 @@ bool FWbChain::Action(const FString& Id)
 {
 	if (!Game) { return false; }
 	if (ActionAge(Id) || ActionSave(Id)) { return true; }     // 2b: towns, sites, the age; saving
+	if (ActionFirst(Id)) { return true; }     // n5-first: guide_go, ghost_build, cure_<train>
 	if (Id == TEXT("research_open")) { bResearchOpen = !bResearchOpen; return true; }
 	if (Id == TEXT("research_close")) { bResearchOpen = false; return true; }
 	if (Id.StartsWith(TEXT("research_select_")))
@@ -723,6 +727,7 @@ bool FWbChain::Action(const FString& Id)
 		{
 			if (E.Id != N) { continue; }
 			E.bNew = false;
+			if (E.Kind == EWbNewsKind::TrainStuck) { const uint32 Tn = E.Train; ActionFirst(FString::Printf(TEXT("cure_%u"), Tn)); return true; }     // n5-first: to the cure
 			if (E.Tile.X >= 0 && Game->GetRig()) { Game->GetRig()->Target().Focus.X = (E.Tile.X + 0.5) * Wb::TileUU; Game->GetRig()->Target().Focus.Y = -(E.Tile.Y + 0.5) * Wb::TileUU; }
 			if (E.Train && Game->Core().train(E.Train).id) { Game->OpenPanel(EWbPanel::Train, E.Train); }
 			if (E.Kind == EWbNewsKind::NodeOpened) { bResearchOpen = true; }

@@ -188,6 +188,7 @@ bool FWbPanels::Round(FName Id, float Cx, float Cy, float Rad, FName Icon, bool 
 		BoldIcon(Icon, Cx - Is * 0.5f, Cy - Is * 0.5f, Is, Ink);
 	}
 	CtlEnd();
+	if (bEnabled && !bOn && H.GuideGlows.Contains(Id)) { H.GuideCue(R, Rad, 2); }     // n5-first: the guide points here
 	if (bEnabled) { Tip(Id, R, TipName, Key); }
 	return S == EWbLook::Hover || S == EWbLook::Pressed;
 }
@@ -198,6 +199,7 @@ bool FWbPanels::Tile(FName Id, const FWbRect& R, FName Picture, bool bOn, bool b
 	// shows the node that opens it
 	const EWbLook S = H.Hit(Id, R, bOn, bLocked);
 	D.Tile(R, Picture, S, Cost, 0.0f, StandInIcon(Picture));
+	if (!bLocked && !bOn && H.GuideGlows.Contains(Id)) { H.GuideCue(R, -1.0f, 3, false); }     // n5-first: the wagon to buy
 	H.Tip(Id, R, TipName, FString(), bLocked ? LockPicture : NAME_None);
 	return R.Contains(H.MouseRef);     // hovered, locked or not
 }
@@ -513,6 +515,8 @@ void FWbPanels::Train(const FWbRect& R, float& Y)
 		BoldIcon(St, Sr.X, Sr.Y, 19.0f, bWarn ? D.L.Neg : St == FName(TEXT("running_v1")) ? D.L.Accent : D.L.Ink);
 		Hint(Sr.Inset(-3.0f), TEXT("train_state"), Game->TrainStatusText(T));
 	}
+	// n5-first: a train that cannot do its job carries the mark on its card too (a click: the cure)
+	if (const FWbTrainTrouble* Tt = Game->Chain().Trouble(T.id)) { H.TroubleBadge(*Tt, Sr.R() + 24.0f, Sr.Y + 9.5f, 28.0f, FName(*FString::Printf(TEXT("cure_%u"), T.id))); }
 	{
 		const FString Stops = FString::FromInt(int32(T.stops));
 		const float Tw = D.TextW(Stops, D.L.Number(14.0f));

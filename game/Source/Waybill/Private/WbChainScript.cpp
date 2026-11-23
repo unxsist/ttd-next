@@ -70,6 +70,22 @@ bool FWbChain::ScriptTile(const FString& Tok, FVector2D& Out) const
 		Out = FVector2D(TownsV[N].Centre.X + 0.5, TownsV[N].Centre.Y + 0.5);
 		return true;
 	}
+	if (Tok.StartsWith(TEXT("ghost:")))     // n5-first: the middle of the guide's ghost (ghost:0)
+	{
+		if (!GuideV.bGhost) { return false; }
+		const FIntRect& R = GuideV.GhostTiles;
+		Out = FVector2D((R.Min.X + R.Max.X) * 0.5, (R.Min.Y + R.Max.Y) * 0.5);
+		return true;
+	}
+	if (Tok.StartsWith(TEXT("station:")))     // n5-first: a station's platforms, their middle (station:<id>)
+	{
+		const wbg::StationView V = Game ? Game->Core().station_view(uint32(FCString::Atoi(*Tok.Mid(8)))) : wbg::StationView();
+		if (!V.id || V.tiles.empty()) { return false; }
+		double Sx = 0, Sy = 0;
+		for (const wbg::PlatformView& P : V.tiles) { Sx += P.x + 0.5; Sy += P.y + 0.5; }
+		Out = FVector2D(Sx / V.tiles.size(), Sy / V.tiles.size());
+		return true;
+	}
 	if (Tok.StartsWith(TEXT("ring:")))     // the guide's n-th ring (the middle of what it rings)
 	{
 		const int32 N = FCString::Atoi(*Tok.Mid(5));
@@ -205,6 +221,9 @@ bool FWbChain::PlanLayout(FString& OutWhy, const FString& Prefix)
 						// the depot: inside its tile, nearer the line (its doors face the nearest track)
 						Plan.Add(Prefix + TEXT("depot"), FVector2D(Dx + 0.5, Dy + (Ws == 0 ? 0.8 : 0.2)));
 						Plan.Add(Prefix + TEXT("mid"), FVector2D((Xa + Xb + 4) * 0.5, Y + 0.5));
+						// n5-first: the track tool's click that joins the depot to the line (a corner on the tile in front of its
+						// doors, towards station A): for a depot built before the line
+						Plan.Add(Prefix + TEXT("depotjoin"), FVector2D(Dx + 0.25, Ws == 0 ? Y + 0.25 : Y + 0.75));
 						if (Br.X >= 0) { Plan.Add(Prefix + TEXT("bridge0"), FVector2D(Br.X + 0.5, Br.Y + 0.5)); Plan.Add(Prefix + TEXT("bridge1"), FVector2D(Br.X + 3.5, Br.Y + 0.5)); }
 						UE_LOG(LogWb, Display, TEXT("LogWb: chain plan: camp %u at %d,%d; stations %d..%d and %d..%d on row %d; sawmill at %d,%d; depot %d,%d; bridge %d,%d"),
 							Camp.Id, Cf.Min.X, Cf.Min.Y, Xa, Xa + 3, Xb, Xb + 3, Y, Xb, Wy0, Dx, Dy, Br.X, Br.Y);
@@ -215,6 +234,99 @@ bool FWbChain::PlanLayout(FString& OutWhy, const FString& Prefix)
 		}
 	}
 	OutWhy = TEXT("no camp with room for the line");
+	return false;
+}
+
+bool FWbChain::PlanPair(FString& OutWhy)
+{
+	// Station A (W-E, four tiles) on a row beside camp I, track along that row towards camp J, a corner, track along
+	// J's column into station B (S-N, four tiles) within reach of camp J, a depot beside the row's track. Every part
+	// asked of the core (test); camps in id order, the first that fits.
+	const wbg::Core& C = Game->Core();
+	const int32 Reach = wbg::Core::reach();
+	auto Ok = [&C](const wbg::Cmd& X) { return C.test(X).ok; };
+	TArray<const FWbSite*> Camps;
+	for (const FWbSite& S : SitesV) { if (S.Kind == EWbSiteKind::Source && S.Source == 0 && !S.bServed) { Camps.Add(&S); } }
+	auto Gap = [](const FIntRect& A, const FIntRect& B)
+	{
+		const int32 Dx = FMath::Max3(0, B.Min.X - (A.Max.X - 1), A.Min.X - (B.Max.X - 1));
+		const int32 Dy = FMath::Max3(0, B.Min.Y - (A.Max.Y - 1), A.Min.Y - (B.Max.Y - 1));
+		return FMath::Max(Dx, Dy);
+	};
+	for (const FWbSite* Ci : Camps)
+	{
+		for (const FWbSite* Cj : Camps)
+		{
+			if (Ci == Cj) { continue; }
+			const FIntRect Fi = Ci->Tiles, Fj = Cj->Tiles;
+			const int32 Dir = (Fj.Min.X + Fj.Max.X) > (Fi.Min.X + Fi.Max.X) ? 1 : -1;
+			for (int32 Ya : { Fi.Min.Y - 1, Fi.Max.Y, Fi.Min.Y - 2, Fi.Max.Y + 1 })
+			{
+				const int32 V = (Fj.Min.Y + Fj.Max.Y) > 2 * Ya ? 1 : -1;     // camp J north (1) or south (-1) of the row
+				for (int32 Xa : { Fi.Min.X - 1, Fi.Min.X - 2, Fi.Min.X })
+				{
+					const int32 A0 = Xa, A1 = Xa + 3;
+					for (int32 Xb : { Fj.Min.X - 1, Fj.Max.X, Fj.Min.X - 2, Fj.Max.X + 1 })
+					{
+						if (Dir > 0 ? Xb - A1 < 8 : A0 - Xb < 8) { continue; }
+						if (FMath::Abs(Xb - Xa) > 44) { continue; }
+						for (int32 K = 0; K < 8; ++K)
+						{
+							// B's four tiles along Xb, as near the row as reach allows
+							const int32 B0 = V > 0 ? Fj.Min.Y - 4 - Reach + K : Fj.Max.Y + Reach - K;
+							const int32 B1 = B0 + 3;
+							if (V > 0 ? B0 < Ya + 3 : B1 > Ya - 3) { continue; }
+							if (Gap(FIntRect(Xb, B0, Xb + 1, B1 + 1), Fj) > Reach) { continue; }
+							if (FMath::Abs(B0 - Ya) > 30) { continue; }
+							wbg::Cmd Sa; Sa.kind = wbg::CmdKind::BuildStation; Sa.x = A0; Sa.y = Ya; Sa.x1 = A1; Sa.y1 = Ya; Sa.dir = 0;
+							wbg::Cmd Sb; Sb.kind = wbg::CmdKind::BuildStation; Sb.x = Xb; Sb.y = B0; Sb.x1 = Xb; Sb.y1 = B1; Sb.dir = 1;
+							wbg::Cmd Tx; Tx.kind = wbg::CmdKind::BuildTrack; Tx.piece = wbg::PieceWE; Tx.y = Tx.y1 = Ya;
+							if (Dir > 0) { Tx.x = A1 + 1; Tx.x1 = Xb - 1; } else { Tx.x = A0 - 1; Tx.x1 = Xb + 1; }
+							wbg::Cmd Ty; Ty.kind = wbg::CmdKind::BuildTrack; Ty.piece = wbg::PieceSN; Ty.x = Ty.x1 = Xb;
+							if (V > 0) { Ty.y = Ya + 1; Ty.y1 = B0 - 1; } else { Ty.y = B1 + 1; Ty.y1 = Ya - 1; }
+							// the corner joins the row's side (W when the row comes from the west) and B's side (N or S)
+							wbg::Cmd Tc; Tc.kind = wbg::CmdKind::BuildTrack; Tc.x = Tc.x1 = Xb; Tc.y = Tc.y1 = Ya;
+							Tc.piece = Dir > 0 ? (V > 0 ? wbg::PieceNW : wbg::PieceSW) : (V > 0 ? wbg::PieceNE : wbg::PieceSE);
+							if (!Ok(Sa) || !Ok(Sb) || !Ok(Tx) || !Ok(Ty) || !Ok(Tc)) { continue; }
+							// station A must not reach camp J, nor B camp I (each is one camp's)
+							if (Gap(FIntRect(A0, Ya, A1 + 1, Ya + 1), Fj) <= Reach || Gap(FIntRect(Xb, B0, Xb + 1, B1 + 1), Fi) <= Reach) { continue; }
+							// a depot beside the row's track, its doors to the line
+							FIntPoint Dp(-1, -1); int32 De = 3;
+							for (int32 Side : { -1, 1 })
+							{
+								for (int32 X = FMath::Min(Tx.x, Tx.x1) + 1; X <= FMath::Max(Tx.x, Tx.x1) - 1 && Dp.X < 0; ++X)
+								{
+									wbg::Cmd D; D.kind = wbg::CmdKind::BuildDepot; D.x = X; D.y = Ya + Side; D.dir = uint8(Side < 0 ? 3 : 2);
+									if (Fi.Contains(FIntPoint(X, Ya + Side)) || Fj.Contains(FIntPoint(X, Ya + Side))) { continue; }
+									if (Ok(D)) { Dp = FIntPoint(X, Ya + Side); De = D.dir; }
+								}
+								if (Dp.X >= 0) { break; }
+							}
+							if (Dp.X < 0) { continue; }
+							Plan.Add(TEXT("pcampa"), FVector2D((Fi.Min.X + Fi.Max.X) * 0.5, (Fi.Min.Y + Fi.Max.Y) * 0.5));
+							Plan.Add(TEXT("pcampb"), FVector2D((Fj.Min.X + Fj.Max.X) * 0.5, (Fj.Min.Y + Fj.Max.Y) * 0.5));
+							Plan.Add(TEXT("pa0"), FVector2D(A0 + 0.5, Ya + 0.5));
+							Plan.Add(TEXT("pa1"), FVector2D(A1 + 0.5, Ya + 0.5));
+							Plan.Add(TEXT("pline0"), FVector2D(Tx.x + 0.5, Ya + 0.5));
+							Plan.Add(TEXT("pline1"), FVector2D(Tx.x1 + 0.5, Ya + 0.5));
+							// the corner's click: in the quarter of the tile between the two sides it joins
+							Plan.Add(TEXT("pcorner"), FVector2D(Xb + (Dir > 0 ? 0.25 : 0.75), Ya + (V > 0 ? 0.75 : 0.25)));
+							Plan.Add(TEXT("pv0"), FVector2D(Xb + 0.5, Ty.y + 0.5));
+							Plan.Add(TEXT("pv1"), FVector2D(Xb + 0.5, Ty.y1 + 0.5));
+							Plan.Add(TEXT("pb0"), FVector2D(Xb + 0.5, B0 + 0.5));
+							Plan.Add(TEXT("pb1"), FVector2D(Xb + 0.5, B1 + 0.5));
+							Plan.Add(TEXT("pdepot"), FVector2D(Dp.X + 0.5, Dp.Y + (De == 3 ? 0.8 : 0.2)));
+							Plan.Add(TEXT("pmid"), FVector2D((A0 + Xb) * 0.5, (Ya + B0) * 0.5));
+							UE_LOG(LogWb, Display, TEXT("LogWb: chain plan pair: camps %u and %u; station A %d..%d row %d; corner %d,%d; station B column %d rows %d..%d; depot %d,%d"),
+								Ci->Id, Cj->Id, A0, A1, Ya, Xb, Ya, Xb, B0, B1, Dp.X, Dp.Y);
+							return true;
+						}
+					}
+				}
+			}
+		}
+	}
+	OutWhy = TEXT("no two camps with room for a line between them");
 	return false;
 }
 
@@ -268,6 +380,12 @@ bool FWbChain::ScriptRun(const TArray<FString>& A, FString& OutError)
 		if (!LoadFrom(Id, &Why)) { OutError = Why; }
 		return true;
 	}
+	if (C == TEXT("loadfile") && A.Num() > 1)     // n5-first: loadfile PATH: a .wbsave anywhere (a feedback note's), into the game
+	{
+		if (!Game->LoadGame(Arg)) { OutError = TEXT("the save was refused"); return true; }
+		Game->EnterGame();
+		return true;
+	}
 	if (C == TEXT("loadhex") && A.Num() > 1)     // loadhex NAME: a save kept as hex text in Content/Data (an older build's)
 	{
 		FString Text;
@@ -284,6 +402,12 @@ bool FWbChain::ScriptRun(const TArray<FString>& A, FString& OutError)
 		const FString File = Wb::OutDir() / TEXT("saves") / TEXT("from_hex.wbsave");
 		if (!FFileHelper::SaveArrayToFile(Bytes, *File) || !Game->LoadGame(File)) { OutError = TEXT("the save was refused"); return true; }
 		Game->EnterGame();
+		return true;
+	}
+	if (C == TEXT("chain") && Arg == TEXT("plan") && A.Num() > 2 && A[2] == TEXT("pair"))
+	{
+		FString Why;
+		if (!PlanPair(Why)) { OutError = Why; }
 		return true;
 	}
 	if (C == TEXT("chain") && Arg == TEXT("plan"))
@@ -382,9 +506,9 @@ bool FWbChain::ScriptExpect(const TArray<FString>& A, bool& bOk, FString& Found)
 	if (W == TEXT("news_min")) { bOk = NewsV.Num() >= I(2); Found = FString::FromInt(NewsV.Num()); return true; }
 	if (W == TEXT("news"))     // expect news arrival|node|crash|wait|depot|made
 	{
-		static const TCHAR* Names[] = { TEXT("arrival"), TEXT("node"), TEXT("crash"), TEXT("wait"), TEXT("depot"), TEXT("made"), TEXT("crawl"), TEXT("coal"), TEXT("town"), TEXT("starved"), TEXT("age"), TEXT("woke") };
+		static const TCHAR* Names[] = { TEXT("arrival"), TEXT("node"), TEXT("crash"), TEXT("wait"), TEXT("depot"), TEXT("made"), TEXT("crawl"), TEXT("coal"), TEXT("town"), TEXT("starved"), TEXT("age"), TEXT("woke"), TEXT("stuck") };
 		bOk = false;
-		for (const FWbNews& N : NewsV) { if (S(2) == Names[FMath::Clamp(int32(N.Kind), 0, 11)]) { bOk = true; } }
+		for (const FWbNews& N : NewsV) { if (S(2) == Names[FMath::Clamp(int32(N.Kind), 0, 12)]) { bOk = true; } }
 		Found = FString::Printf(TEXT("%d news"), NewsV.Num());
 		return true;
 	}
@@ -440,6 +564,46 @@ bool FWbChain::ScriptExpect(const TArray<FString>& A, bool& bOk, FString& Found)
 		return true;
 	}
 	if (W == TEXT("pulse")) { bOk = PulseV == FName(*S(2)); Found = PulseV.ToString(); return true; }
+	// ---- n5-first: trains in trouble, the first chain ----
+	if (W == TEXT("trouble"))     // expect trouble TRAIN none|stuck|nothing|route [GOOD]
+	{
+		static const TCHAR* Kinds[] = { TEXT("none"), TEXT("stuck"), TEXT("nothing"), TEXT("route") };
+		const FWbTrainTrouble* T = TroublesV.Find(uint32(I(2)));
+		const int32 K = T ? int32(T->Kind) : 0;
+		const FWbGood* Gg = T ? Good(T->Good) : nullptr;
+		bOk = S(3) == Kinds[FMath::Clamp(K, 0, 3)] && (S(4).IsEmpty() || (Gg && (Gg->Id == FName(*S(4)) || FString::FromInt(Gg->Index) == S(4))));
+		Found = FString::Printf(TEXT("%s%s, good %s, cure works %d at station %u, wagon %d, %d aboard"), Kinds[FMath::Clamp(K, 0, 3)], T && T->bShown ? TEXT(" (shown)") : TEXT(""), Gg ? *Gg->Id.ToString() : TEXT("-"),
+			T ? T->CureWorksKind : -1, T ? T->CureStation : 0, T ? int32(T->CureWagon) : -1, T ? T->Aboard : 0);
+		return true;
+	}
+	if (W == TEXT("first"))     // expect first on|off: the first chain is being led (the goal card's row)
+	{
+		FString Links;
+		for (int32 i = 0; i < GuideV.Links.Num(); ++i) { Links += FString::Printf(TEXT("%s%s%s%s "), *GuideV.Links[i].Id.ToString(), GuideV.Links[i].bDone ? TEXT("+") : TEXT("-"), GuideV.Links[i].bTrouble ? TEXT("!") : TEXT(""), i == GuideV.Present ? TEXT("*") : TEXT("")); }
+		bOk = GuideV.bFirst == (S(2) == TEXT("on"));
+		Found = FString::Printf(TEXT("%s, done %d, step %s: %s"), GuideV.bFirst ? TEXT("on") : TEXT("off"), bFirstDone ? 1 : 0, *GuideV.Step.ToString(), *Links);
+		return true;
+	}
+	if (W == TEXT("present"))     // expect present LINK: the goal card's present link
+	{
+		const FName P = GuideV.Links.IsValidIndex(GuideV.Present) ? GuideV.Links[GuideV.Present].Id : NAME_None;
+		bOk = P == FName(*S(2)); Found = P.ToString();
+		return true;
+	}
+	if (W == TEXT("ghost"))     // expect ghost on|off [STATION]: the guide's ghost of a works (beside that station)
+	{
+		bOk = GuideV.bGhost == (S(2) != TEXT("off")) && (S(3).IsEmpty() || GuideV.GhostStation == uint32(I(3)));
+		Found = GuideV.bGhost ? FString::Printf(TEXT("kind %d at %d,%d turn %d beside station %u"), GuideV.GhostKind, GuideV.GhostX, GuideV.GhostY, GuideV.GhostTurn, GuideV.GhostStation) : FString(TEXT("none"));
+		return true;
+	}
+	if (W == TEXT("glow"))     // expect glow ID: the guide points at that panel button or tile
+	{
+		bOk = GuideV.Glow.Contains(FName(*S(2))) || GuideV.Tile == FName(*S(2)) || GuideV.Button == FName(*S(2));
+		FString All = GuideV.Button.ToString() + TEXT(" ") + GuideV.Tile.ToString();
+		for (const FName& G : GuideV.Glow) { All += TEXT(" ") + G.ToString(); }
+		Found = All;
+		return true;
+	}
 	// ---- 2b: the first age ----
 	if (W == TEXT("guide")) { bOk = GuideV.Step == FName(*S(2)); Found = FString::Printf(TEXT("%s (button %s, %d rings)"), *GuideV.Step.ToString(), *GuideV.Button.ToString(), GuideV.Rings.Num()); return true; }
 	if (W == TEXT("scenery_people_min")) { bOk = SceneryPeopleEvents >= I(2); Found = FString::FromInt(SceneryPeopleEvents); return true; }     // expect scenery_people_min N
@@ -569,6 +733,8 @@ bool FWbChain::ScriptExpect(const TArray<FString>& A, bool& bOk, FString& Found)
 
 bool FWbChain::ScriptUntil(const FString& What, uint32 A, int32 N, bool& bMet) const
 {
+	if (What == TEXT("trouble")) { const FWbTrainTrouble* T = TroublesV.Find(A); bMet = T ? (T->bShown && int32(T->Kind) == N) : N == 0; return true; }     // n5-first: until trouble TRAIN KIND SEC (0 none, 1 stuck, 2 nothing, 3 route)
+	if (What == TEXT("aboard")) { const FWbTrainCargo T = TrainCargo(A); int32 V = 0; for (const FWbGoodCount& G : T.Totals) { V += G.Count; } bMet = V <= N; return true; }     // n5-first: until aboard TRAIN N SEC (at most N aboard)
 	if (What == TEXT("stock")) { bMet = StockOf(int32(A)) >= N; return true; }
 	if (What == TEXT("load"))
 	{

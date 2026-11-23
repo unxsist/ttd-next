@@ -52,6 +52,7 @@ struct FWbSaveState
 	FName PictureFor;               // a screenshot of the world is asked for this save's picture
 	double PictureAsked = 0.0;
 	double WarpDebt = 0.0;
+	bool bQuitting = false;         // the save at quit: no frame follows, so no picture is asked
 };
 
 class FWbSaveImpl
@@ -199,7 +200,7 @@ public:
 	static void AskPicture(FWbChain& Ch, FName Id)
 	{
 		FWbSaveState& St = State(Ch);
-		if (FWbTune::Get().F(TEXT("save.picture"), 1.0f) < 0.5f || FScreenshotRequest::IsScreenshotRequested()) { return; }
+		if (St.bQuitting || FWbTune::Get().F(TEXT("save.picture"), 1.0f) < 0.5f || FScreenshotRequest::IsScreenshotRequested()) { return; }
 		St.PictureFor = Id; St.PictureAsked = FPlatformTime::Seconds();
 		FScreenshotRequest::RequestScreenshot(false);
 	}
@@ -385,7 +386,9 @@ void FWbChain::SaveOnQuit()
 	const FString Before = FWbSaveImpl::Path(*this, TEXT("auto_0"), TEXT(".jpg"));
 	TArray<uint8> Old;
 	const bool bHad = FFileHelper::LoadFileToArray(Old, *Before, FILEREAD_Silent);
+	St.bQuitting = true;
 	if (SaveTo(TEXT("auto_0")) && bHad) { FFileHelper::SaveArrayToFile(Old, *Before); }
+	St.bQuitting = false;
 }
 
 void FWbChain::TickSaves(float Dt)

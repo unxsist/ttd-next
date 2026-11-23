@@ -926,7 +926,8 @@ void AWbChainDraw::BuildSurround()
 	// the woods carried on: the map's trees mirrored over the first tiles beyond a straight edge, thinning outward
 	int32 Trees = 0;
 	{
-		const int32 Deep = FMath::Min(Mirror, int32(FWbTune::Get().F(TEXT("world.surround_trees"), 44.0f)));
+		// (world.surround_trees: how many tiles deep; 0: none. Kept modest: every tree there is drawn and shadowed)
+		const int32 Deep = FMath::Min(Mirror, int32(FWbTune::Get().F(TEXT("world.surround_trees"), 30.0f)));
 		static const TCHAR* const Broad[4] = { TEXT("tree2_oak_a"), TEXT("tree2_lime_a"), TEXT("tree2_birch_a"), TEXT("tree2_oak_b") };
 		static const TCHAR* const Conifer[2] = { TEXT("tree2_spruce_a"), TEXT("tree2_pine_a") };
 		TMap<FName, TArray<FTransform>> B;
@@ -948,7 +949,7 @@ void AWbChainDraw::BuildSurround()
 				for (int32 k = 0; k < FMath::Min<int32>(T.trees, 4); ++k)
 				{
 					const uint32 R = Hash(Seed, uint32(k) * 977u + 5u);
-					if (((R >> 8) & 255) / 255.0 < double(D - 20) / FMath::Max(1, Deep - 19)) { continue; }     // thinning outward past 20 tiles
+					if (((R >> 8) & 255) / 255.0 < double(D - 12) / FMath::Max(1, Deep - 11)) { continue; }     // thinning outward past 12 tiles
 					const double U = 0.12 + 0.76 * ((R & 1023) / 1023.0), Vv = 0.12 + 0.76 * (((R >> 10) & 1023) / 1023.0);
 					// in the cell: along the edge by U, outward from ring D - 1 by Vv
 					const FVector2D P = E.P + Along * U + E.Dir * (D - 1 + Vv);

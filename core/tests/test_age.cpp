@@ -738,3 +738,160 @@ TEST(age_towns_grow_the_same_after_a_save_in_the_middle) {
   CHECK(sim.town(l.ta)->houses > 6);
   CHECK_EQ(other.town(l.ta)->houses, sim.town(l.ta)->houses);
 }
+
+// ---- ore, the ironworks, iron (docs/rules/20-the-first-age.md) ----
+
+namespace {
+
+// An ore mine and a coal pit both in reach of station A (x 5..8, row 10), track to station B (x 41..44) and an
+// ironworks to be placed at 40,12 (4 x 3, in reach of B); a depot at 12,11. An age map with Coal and Iron open.
+struct Iron {
+  Sim sim = flat(60, 2);
+  uint32_t a = 0, b = 0, depot = 0, mine = 0, pit = 0, works = 0;
+  explicit Iron(bool open = true, bool place = true) {
+    make_age(sim);
+    mine = place_source(sim, WorksKind::OreMine, {5, 12});
+    pit = place_source(sim, WorksKind::CoalPit, {5, 7});
+    a = sim.exec(BuildStation{{5, 10}, {8, 10}, Axis::X}).station;
+    CHECK(build(sim, 9, 10, Piece::WE, 40, 10).ok);
+    b = sim.exec(BuildStation{{41, 10}, {44, 10}, Axis::X}).station;
+    const Outcome o = sim.exec(BuildDepot{{12, 11}, Edge::S});
+    CHECK(o.ok);
+    depot = o.depots_added.empty() ? 0 : o.depots_added.front().id;
+    if (open) {
+      open_node(sim, kNodeCoal);
+      open_node(sim, kNodeIron);
+    }
+    if (open && place) {
+      const Outcome w = sim.exec(BuildWorks{{40, 12}, WorksKind::Ironworks, false});
+      CHECK(w.ok);
+      works = w.works_added.empty() ? 0 : w.works_added[0].id;
+    }
+  }
+  uint32_t train(const std::vector<VehicleKind>& wagons, bool full = true) {
+    const uint32_t t = sim.exec(BuyVehicle{depot, VehicleKind::TankEngine}).train;
+    CHECK(t != 0);
+    for (VehicleKind k : wagons) CHECK(sim.exec(BuyVehicle{depot, k}).train == t);
+    CHECK(sim.exec(AddOrder{t, -1, OrderKind::Station, a}).ok);
+    CHECK(sim.exec(AddOrder{t, -1, OrderKind::Station, b}).ok);
+    if (full) CHECK(sim.exec(SetOrderFullLoad{t, 0, true}).ok);
+    CHECK(sim.exec(StartStopTrain{t, false}).ok);
+    return t;
+  }
+};
+
+}  // namespace
+
+TEST(age_ironworks_is_placed_once_its_node_is_open) {
+  Iron c(false);
+  Sim& sim = c.sim;
+  // locked: the tray leaves it out, the command says which node
+  CHECK(works_locked_by(sim, WorksKind::Ironworks) == kNodeIron);
+  std::vector<WorksKind> tray = placeable_works(sim);
+  CHECK(std::find(tray.begin(), tray.end(), WorksKind::Ironworks) == tray.end());
+  CHECK(std::find(tray.begin(), tray.end(), WorksKind::Sawmill) != tray.end());
+  const std::vector<WorksKind> all = player_works();
+  CHECK(std::find(all.begin(), all.end(), WorksKind::Ironworks) != all.end());
+  const Outcome locked = sim.test(BuildWorks{{40, 12}, WorksKind::Ironworks, false});
+  CHECK(!locked.ok && locked.reason == Reason::Locked && locked.locked_by == kNodeIron);
+  CHECK(!locked.works_added.empty());  // the ghost still knows its footprint
+  CHECK(sim.test(BuyVehicle{c.depot, VehicleKind::OreWagon}).reason == Reason::Locked);
+  CHECK(sim.test(BuyVehicle{c.depot, VehicleKind::FlatWagon}).reason == Reason::Locked);
+  WorksView mv;
+  CHECK(works_view(sim, c.mine, mv));
+  CHECK(mv.locked_by == kNodeIron);
+  open_node(sim, kNodeCoal);
+  open_node(sim, kNodeIron);
+  CHECK(works_locked_by(sim, WorksKind::Ironworks) == 0);
+  tray = placeable_works(sim);
+  CHECK(std::find(tray.begin(), tray.end(), WorksKind::Ironworks) != tray.end());
+  // four by three, turned three by four; free; an undo step
+  const Outcome o = sim.exec(BuildWorks{{40, 12}, WorksKind::Ironworks, false});
+  CHECK(o.ok && o.cost.empty());
+  CHECK(o.works_added.size() == 1 && o.works_added[0].w == 4 && o.works_added[0].h == 3);
+  for (int y = 12; y <= 14; ++y)
+    for (int x = 40; x <= 43; ++x) CHECK(sim.tile({x, y}).kind == TileKind::Works);
+  CHECK(sim.tile({44, 12}).kind != TileKind::Works);
+  const StationGoods g = station_goods(sim, c.b);
+  CHECK(std::find(g.takes.begin(), g.takes.end(), Good::IronOre) != g.takes.end());
+  CHECK(std::find(g.takes.begin(), g.takes.end(), Good::Coal) != g.takes.end());
+  CHECK(sim.undo().ok);
+  CHECK(sim.tile({40, 12}).kind == TileKind::Land);
+  const Outcome t = sim.exec(BuildWorks{{50, 30}, WorksKind::Ironworks, true});
+  CHECK(t.ok && t.works_added[0].w == 3 && t.works_added[0].h == 4);
+  CHECK(sim.tile({52, 33}).kind == TileKind::Works);
+  // on a map without the age it cannot be placed at all
+  Sim old = flat(40, 2);
+  CHECK(sim.test(BuyVehicle{c.depot, VehicleKind::OreWagon}).ok);
+  CHECK(old.test(BuildWorks{{10, 10}, WorksKind::Ironworks, false}).reason == Reason::NotPlaceable);
+}
+
+TEST(age_ironworks_works_only_with_both_inputs) {
+  Iron c;
+  Sim& sim = c.sim;
+  detail::State& s = raw(sim);
+  WorksView w;
+  CHECK(works_view(sim, c.works, w));
+  CHECK(w.input.size() == 2 && w.input[0].good == Good::IronOre && w.input[1].good == Good::Coal);
+  CHECK(w.stall == Stall::NoInput && w.lacks.size() == 2);
+  CHECK_EQ(w.per_minute, 1800 / kIronTicksPerIron);
+  // ore alone: nothing is made, it lacks coal
+  s.works.back().in[0] = 30;
+  for (int i = 0; i < 600; ++i) sim.step();
+  CHECK(works_view(sim, c.works, w));
+  CHECK_EQ(w.made, 0);
+  CHECK(w.stall == Stall::LacksInput && w.lacks.size() == 1 && w.lacks[0] == Good::Coal);
+  CHECK(!w.working);
+  CHECK_EQ(stock(sim, Good::Iron), 0);
+  // coal comes: one ore and one coal make one iron, counted in the stock at once
+  s.works.back().in[1] = 10;
+  for (int i = 0; i < kIronTicksPerIron * 10 + 5; ++i) sim.step();
+  CHECK(works_view(sim, c.works, w));
+  CHECK_EQ(w.made, 10);
+  CHECK_EQ(stock(sim, Good::Iron), 10);
+  CHECK_EQ(w.input[0].amount, 20);
+  CHECK_EQ(w.input[1].amount, 0);
+  CHECK(w.working);
+  CHECK(has_event(sim, ChainEventKind::FirstMade));
+  // out of coal again: it stops, and says so
+  for (int i = 0; i < 300; ++i) sim.step();
+  CHECK(works_view(sim, c.works, w));
+  CHECK_EQ(w.made, 10);
+  CHECK(w.stall == Stall::LacksInput && w.lacks[0] == Good::Coal);
+  // the strip shows iron in play
+  const std::vector<StripChip> strip = stock_strip(sim);
+  CHECK(strip[2].good == Good::Iron && strip[2].locked_by == 0 && strip[2].amount == 10);
+  const std::vector<Good> play = goods_in_play(sim);
+  CHECK(std::find(play.begin(), play.end(), Good::Iron) != play.end());
+}
+
+TEST(age_ore_and_coal_by_train_make_iron) {
+  Iron c;
+  Sim& sim = c.sim;
+  const uint32_t t = c.train({VehicleKind::OreWagon, VehicleKind::OreWagon, VehicleKind::CoalWagon, VehicleKind::CoalWagon});
+  CHECK(run_until(sim, 30000, [&] { return stock(sim, Good::Iron) >= 80; }));
+  // coal counted when loaded stays counted: feeding the works takes nothing from the stock
+  CHECK(stock(sim, Good::Coal) >= 80);
+  CHECK(stock(sim, Good::IronOre) >= 80);
+  WorksView w;
+  CHECK(works_view(sim, c.works, w));
+  CHECK(w.made >= 80);
+  CHECK(w.output[0].good == Good::Iron && w.output[0].amount > 0 && w.output[0].amount <= kIronPile);
+  WorksView mv;
+  CHECK(works_view(sim, c.mine, mv));
+  CHECK(mv.served);
+  // iron stays in its yard: nothing takes it in the first age, a station does not offer it
+  CHECK_EQ(waiting(sim, c.b, Good::Iron), 0);
+  const StationGoods g = station_goods(sim, c.b);
+  CHECK(std::find(g.gives.begin(), g.gives.end(), Good::Iron) == g.gives.end());
+  CHECK(load_of(sim, t) >= 0);
+  // the Made deed for iron counts what was made
+  CHECK(node(sim, kNodeGoodsEngine).deeds[0].progress >= 80);
+  // removing the works gives nothing back and takes its piles; undo brings them back
+  const int64_t iron = stock(sim, Good::Iron);
+  CHECK(sim.exec(RemoveWorks{{41, 13}}).ok);
+  CHECK(sim.tile({41, 13}).kind == TileKind::Land);
+  CHECK_EQ(stock(sim, Good::Iron), iron);
+  CHECK(sim.undo().ok);
+  CHECK(works_at(sim, {41, 13}) == c.works);
+}

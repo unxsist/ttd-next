@@ -638,7 +638,7 @@ void AWbChainDraw::BuildSurround()
 			Uv.Add(FVector2D(Pu.X / Wb::TileUU, Pu.Y / Wb::TileUU));
 			// the woods' colour carried only a little way: further out the ground code loses its wood part
 			FColor Cc = E.Code;
-			if (D > 6.0) { Cc.B = uint8(FMath::Lerp(float(Cc.B), 0.0f, FMath::Clamp(float((D - 6.0) / 20.0), 0.0f, 1.0f))); }
+			if (D > 6.0) { Cc.B = uint8(FMath::Lerp(float(Cc.B), 26.0f /* 0.1: no wood */, FMath::Clamp(float((D - 6.0) / 20.0), 0.0f, 1.0f))); }
 			Col.Add(Cc);
 		}
 	}

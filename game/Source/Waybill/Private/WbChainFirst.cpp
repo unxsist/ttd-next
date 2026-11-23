@@ -34,6 +34,22 @@ struct FWbFirstState
 	int32 Gx = 0, Gy = 0, Gt = 0;
 	FIntRect GTiles;
 	uint32 CuredTrain = 0;                  // the last train whose trouble was cured (a "start it" step follows)
+	// round 2: the first line as a plan (station by the camp, the line, the sawmill's station, the sawmill, the depot)
+	struct FPlan
+	{
+		bool bOk = false;
+		int32 Axis = 0;                     // 0: the line runs W-E, 1: S-N
+		FIntRect A, B;                      // the two stations' platforms (Max exclusive)
+		FIntPoint L0 = FIntPoint(-1, -1), L1 = FIntPoint(-1, -1);    // the line's first and last tile between them
+		FIntRect Works; int32 WorksX = 0, WorksY = 0, WorksTurn = 0;
+		FIntPoint Depot = FIntPoint(-1, -1); int32 DepotExit = 3;
+	} Plan;
+	uint64 PlanKey = ~0ull, PlanRev = ~0ull;
+	double PlanAt = -1e9;
+	// the other searches, cached the same way (key, revision)
+	uint64 StationKey = ~0ull, StationRev = ~0ull; bool bStationOk = false; FIntRect StationTiles; int32 StationAxis = 0;
+	uint64 DepotKey = ~0ull, DepotRev = ~0ull; bool bDepotOk = false; FIntPoint DepotAt; int32 DepotExitAt = 3;
+	uint64 LinkRev = ~0ull; uint64 LinkKey = ~0ull; bool bLinked = false;
 };
 
 class FWbFirstImpl
@@ -121,6 +137,259 @@ public:
 			OutX = Cands[i].X; OutY = Cands[i].Y; OutTurn = Cands[i].Turn;
 			OutTiles = FIntRect(FIntPoint(OutX, OutY), FIntPoint(OutX, OutY) + Size);
 			return true;
+		}
+		return false;
+	}
+
+	// ---- round 2: the first line as a plan, stations and depots where they fit, whether two stations are joined ----
+	static bool FreeTile(const wbg::Core& C, int32 X, int32 Y)
+	{
+		if (X < 2 || Y < 2 || X >= C.width() - 2 || Y >= C.height() - 2) { return false; }
+		const wbg::Tile T = C.tile(X, Y);
+		return !T.water && !T.taken() && !T.pieces && !T.station && !T.depot && !T.bridge_head && !T.tunnel_mouth;
+	}
+	static FIntPoint P(int32 Axis, int32 U, int32 V) { return Axis == 0 ? FIntPoint(U, V) : FIntPoint(V, U); }
+	static FIntRect R(int32 Axis, int32 U0, int32 U1, int32 V0, int32 V1)     // inclusive bounds in (u, v): a rectangle in tiles
+	{
+		const FIntPoint A = P(Axis, U0, V0), B = P(Axis, U1, V1);
+		return FIntRect(FMath::Min(A.X, B.X), FMath::Min(A.Y, B.Y), FMath::Max(A.X, B.X) + 1, FMath::Max(A.Y, B.Y) + 1);
+	}
+	static wbg::Cmd StationCmd(const FIntRect& T, int32 Axis)
+	{
+		wbg::Cmd S; S.kind = wbg::CmdKind::BuildStation; S.x = T.Min.X; S.y = T.Min.Y; S.x1 = T.Max.X - 1; S.y1 = T.Max.Y - 1; S.dir = uint8(Axis);
+		return S;
+	}
+	static wbg::Cmd TrackCmd(FIntPoint A, FIntPoint B, int32 Axis)
+	{
+		wbg::Cmd T; T.kind = wbg::CmdKind::BuildTrack; T.x = A.X; T.y = A.Y; T.x1 = B.X; T.y1 = B.Y; T.piece = Axis == 0 ? wbg::PieceWE : wbg::PieceSN;
+		return T;
+	}
+	static wbg::Cmd DepotCmd(FIntPoint At, int32 Exit) { wbg::Cmd D; D.kind = wbg::CmdKind::BuildDepot; D.x = At.X; D.y = At.Y; D.dir = uint8(Exit); return D; }
+	/** The exit edge of a depot at Across (the v of the depot) beside a line at V: towards the line. */
+	static int32 ExitTowards(int32 Axis, int32 DepotV, int32 LineV) { return Axis == 0 ? (DepotV < LineV ? 3 : 2) : (DepotV < LineV ? 1 : 0); }
+
+	/** The first line from a camp: station A beside the camp (or the station that stands there: FixedA), a straight line
+	 *  of 9 to 15 tiles along A's axis, station B at its end (reaching no source), a sawmill beside B, a depot beside the
+	 *  line. Every part asked of the core (test) as the map is now; the first that fits, in a fixed order. */
+	static bool PlanLine(const UWbGame* G, const FWbChain& Ch, const FIntRect& Camp, const FIntRect* FixedA, int32 FixedAxis, const FWbWorksKind& Saw, FWbFirstState::FPlan& Out)
+	{
+		const wbg::Core& C = G->Core();
+		const int32 Reach = wbg::Core::reach();
+		TArray<FIntRect> Sources;
+		for (const FWbSite& S : Ch.Sites()) { if (S.Kind == EWbSiteKind::Source) { Sources.Add(S.Tiles); } }
+		auto Ok = [&C](const wbg::Cmd& X) { return C.test(X).ok; };
+		for (int32 Axis = 0; Axis < 2; ++Axis)
+		{
+			if (FixedA && Axis != FixedAxis) { continue; }
+			// the camp in (u, v)
+			const int32 Cu0 = Axis == 0 ? Camp.Min.X : Camp.Min.Y, Cu1 = (Axis == 0 ? Camp.Max.X : Camp.Max.Y) - 1;
+			const int32 Cv0 = Axis == 0 ? Camp.Min.Y : Camp.Min.X, Cv1 = (Axis == 0 ? Camp.Max.Y : Camp.Max.X) - 1;
+			TArray<int32> Vs, Us;
+			if (FixedA)
+			{
+				Vs.Add(Axis == 0 ? FixedA->Min.Y : FixedA->Min.X);
+				Us.Add(Axis == 0 ? FixedA->Min.X : FixedA->Min.Y);
+				if ((Axis == 0 ? FixedA->Width() : FixedA->Height()) != 4) { /* a longer or shorter station: its own length */ }
+			}
+			else { Vs = { Cv0 - 1, Cv1 + 1, Cv0 - 2, Cv1 + 2 }; Us = { Cu0 - 1, Cu0 - 2, Cu0, Cu0 - 3 }; }
+			const int32 Len = FixedA ? (Axis == 0 ? FixedA->Width() : FixedA->Height()) : 4;
+			for (int32 V : Vs)
+			{
+				for (int32 U0 : Us)
+				{
+					const int32 U1 = U0 + Len - 1;
+					if (!FixedA)
+					{
+						bool bFree = true;
+						for (int32 U = U0; U <= U1 && bFree; ++U) { const FIntPoint T = P(Axis, U, V); bFree = FreeTile(C, T.X, T.Y); }
+						if (!bFree || !Ok(StationCmd(R(Axis, U0, U1, V, V), Axis))) { continue; }
+					}
+					for (int32 Dir : { 1, -1 })
+					{
+						for (int32 L : { 11, 9, 13, 15 })
+						{
+							const int32 La = Dir > 0 ? U1 + 1 : U0 - 1, Lb = Dir > 0 ? U1 + L : U0 - L;
+							const int32 Bu0 = Dir > 0 ? Lb + 1 : Lb - 4, Bu1 = Bu0 + 3;
+							bool bFree = true;
+							for (int32 U = FMath::Min(La, Lb); U <= FMath::Max(La, Lb) && bFree; ++U) { const FIntPoint T = P(Axis, U, V); bFree = FreeTile(C, T.X, T.Y); }
+							for (int32 U = Bu0; U <= Bu1 && bFree; ++U) { const FIntPoint T = P(Axis, U, V); bFree = FreeTile(C, T.X, T.Y); }
+							if (!bFree) { continue; }
+							const FIntRect Br = R(Axis, Bu0, Bu1, V, V);
+							bool bNear = false;
+							for (const FIntRect& Sc : Sources) { if (Gap(Br, Sc) <= Reach + 1) { bNear = true; } }
+							if (bNear) { continue; }
+							if (!Ok(StationCmd(Br, Axis)) || !Ok(TrackCmd(P(Axis, La, V), P(Axis, Lb, V), Axis))) { continue; }
+							// the sawmill beside B (two rows across, three along), clear of B's platform by a row
+							bool bWorks = false; FWbFirstState::FPlan Pl;
+							for (int32 Side : { 1, -1 })
+							{
+								for (int32 Wu : { Bu0, Bu0 + 1 })
+								{
+									if (bWorks) { break; }
+									const int32 Wv0 = Side > 0 ? V + 1 : V - 2;
+									const FIntRect Wr = R(Axis, Wu, Wu + 2, Wv0, Wv0 + 1);
+									bool bWf = true;
+									for (int32 Y = Wr.Min.Y; Y < Wr.Max.Y && bWf; ++Y) { for (int32 X = Wr.Min.X; X < Wr.Max.X && bWf; ++X) { bWf = FreeTile(C, X, Y); } }
+									if (!bWf) { continue; }
+									wbg::Cmd W; W.kind = wbg::CmdKind::PlaceWorks; W.x = Wr.Min.X; W.y = Wr.Min.Y; W.dir = uint8(Axis == 0 ? 0 : 1); W.target = Saw.CoreKind;
+									if (!Ok(W)) { continue; }
+									// the depot on the other side of the line, near A
+									FIntPoint Dp(-1, -1); int32 De = 3;
+									const int32 Dv = V - Side;
+									for (int32 K = 2; K < L - 1 && Dp.X < 0; ++K)
+									{
+										const int32 Du = Dir > 0 ? La + K : La - K;
+										const FIntPoint T = P(Axis, Du, Dv);
+										if (!FreeTile(C, T.X, T.Y) || Camp.Contains(T)) { continue; }
+										if (Ok(DepotCmd(T, ExitTowards(Axis, Dv, V)))) { Dp = T; De = ExitTowards(Axis, Dv, V); }
+									}
+									if (Dp.X < 0) { continue; }
+									bWorks = true;
+									Pl.bOk = true; Pl.Axis = Axis; Pl.A = R(Axis, U0, U1, V, V); Pl.B = Br;
+									Pl.L0 = P(Axis, La, V); Pl.L1 = P(Axis, Lb, V);
+									Pl.Works = Wr; Pl.WorksX = W.x; Pl.WorksY = W.y; Pl.WorksTurn = W.dir;
+									Pl.Depot = Dp; Pl.DepotExit = De;
+								}
+							}
+							if (bWorks) { Out = Pl; return true; }
+						}
+					}
+				}
+			}
+		}
+		Out = FWbFirstState::FPlan();
+		return false;
+	}
+
+	/** A station of four tiles within reach of a works (not reaching any source), in line with Along when it can be
+	 *  (the camp's station: then the line between them is straight). */
+	static bool StationBeside(const UWbGame* G, const FWbChain& Ch, const FIntRect& Works, const FIntRect* Along, int32 AlongAxis, FIntRect& Out, int32& OutAxis)
+	{
+		const wbg::Core& C = G->Core();
+		const int32 Reach = wbg::Core::reach();
+		TArray<FIntRect> Sources;
+		for (const FWbSite& S : Ch.Sites()) { if (S.Kind == EWbSiteKind::Source) { Sources.Add(S.Tiles); } }
+		int32 Best = INT32_MAX;
+		for (int32 Axis = 0; Axis < 2; ++Axis)
+		{
+			for (int32 Y = Works.Min.Y - Reach - 4; Y <= Works.Max.Y + Reach; ++Y)
+			{
+				for (int32 X = Works.Min.X - Reach - 4; X <= Works.Max.X + Reach; ++X)
+				{
+					const FIntRect St = Axis == 0 ? FIntRect(X, Y, X + 4, Y + 1) : FIntRect(X, Y, X + 1, Y + 4);
+					const int32 Gp = Gap(St, Works);
+					if (Gp < 1 || Gp > Reach) { continue; }
+					bool bFree = true;
+					for (int32 Ty = St.Min.Y; Ty < St.Max.Y && bFree; ++Ty) { for (int32 Tx = St.Min.X; Tx < St.Max.X && bFree; ++Tx) { bFree = FreeTile(C, Tx, Ty); } }
+					if (!bFree) { continue; }
+					bool bNear = false;
+					for (const FIntRect& Sc : Sources) { if (Gap(St, Sc) <= Reach) { bNear = true; } }
+					if (bNear) { continue; }
+					int32 Score = Gp * 4 + Axis;
+					if (Along)
+					{
+						// in line with the camp's station: the same row (or column) and the same axis first
+						const bool bSame = Axis == AlongAxis && (Axis == 0 ? St.Min.Y == Along->Min.Y : St.Min.X == Along->Min.X);
+						Score += bSame ? 0 : 1000;
+						Score += Gap(St, *Along) / 4;
+					}
+					if (Score >= Best) { continue; }
+					if (!C.test(StationCmd(St, Axis)).ok) { continue; }
+					Best = Score; Out = St; OutAxis = Axis;
+				}
+			}
+		}
+		return Best != INT32_MAX;
+	}
+
+	/** A station by a camp (four tiles, either axis), within its reach. */
+	static bool StationByCamp(const UWbGame* G, const FIntRect& Camp, FIntRect& Out, int32& OutAxis)
+	{
+		const wbg::Core& C = G->Core();
+		const int32 Reach = wbg::Core::reach();
+		int32 Best = INT32_MAX;
+		for (int32 Axis = 0; Axis < 2; ++Axis)
+		{
+			for (int32 Y = Camp.Min.Y - Reach - 4; Y <= Camp.Max.Y + Reach; ++Y)
+			{
+				for (int32 X = Camp.Min.X - Reach - 4; X <= Camp.Max.X + Reach; ++X)
+				{
+					const FIntRect St = Axis == 0 ? FIntRect(X, Y, X + 4, Y + 1) : FIntRect(X, Y, X + 1, Y + 4);
+					const int32 Gp = Gap(St, Camp);
+					if (Gp < 1 || Gp > Reach) { continue; }
+					const int32 Score = Gp * 4 + Axis;
+					if (Score >= Best) { continue; }
+					bool bFree = true;
+					for (int32 Ty = St.Min.Y; Ty < St.Max.Y && bFree; ++Ty) { for (int32 Tx = St.Min.X; Tx < St.Max.X && bFree; ++Tx) { bFree = FreeTile(C, Tx, Ty); } }
+					if (!bFree || !C.test(StationCmd(St, Axis)).ok) { continue; }
+					Best = Score; Out = St; OutAxis = Axis;
+				}
+			}
+		}
+		return Best != INT32_MAX;
+	}
+
+	/** A depot beside straight track within Area, its doors to the track (the core joins it). */
+	static bool DepotBeside(const UWbGame* G, const FIntRect& Area, FIntPoint Near, FIntPoint& Out, int32& OutExit)
+	{
+		const wbg::Core& C = G->Core();
+		int32 Best = INT32_MAX;
+		for (int32 Y = Area.Min.Y; Y < Area.Max.Y; ++Y)
+		{
+			for (int32 X = Area.Min.X; X < Area.Max.X; ++X)
+			{
+				const wbg::Tile T = C.tile(X, Y);
+				if (T.station || T.depot) { continue; }
+				TArray<TPair<FIntPoint, int32>> Cand;
+				if (T.pieces == (1 << wbg::PieceWE)) { Cand.Add({ FIntPoint(X, Y - 1), 3 }); Cand.Add({ FIntPoint(X, Y + 1), 2 }); }
+				else if (T.pieces == (1 << wbg::PieceSN)) { Cand.Add({ FIntPoint(X - 1, Y), 1 }); Cand.Add({ FIntPoint(X + 1, Y), 0 }); }
+				for (const TPair<FIntPoint, int32>& Cd : Cand)
+				{
+					const int32 Score = FMath::Abs(Cd.Key.X - Near.X) + FMath::Abs(Cd.Key.Y - Near.Y);
+					if (Score >= Best || !FreeTile(C, Cd.Key.X, Cd.Key.Y)) { continue; }
+					const wbg::Result Rr = C.test(DepotCmd(Cd.Key, Cd.Value));
+					if (!Rr.ok || Rr.pieces_added.empty()) { continue; }     // it must join the track
+					Best = Score; Out = Cd.Key; OutExit = Cd.Value;
+				}
+			}
+		}
+		return Best != INT32_MAX;
+	}
+
+	/** Two stations joined by track (tile to tile through the pieces' edges; junctions taken as joined). */
+	static bool Joined(const wbg::Core& C, uint32 A, uint32 B)
+	{
+		const wbg::StationView Va = C.station_view(A);
+		if (!Va.id || Va.tiles.empty()) { return false; }
+		// edges: bit 0 W, 1 E, 2 S, 3 N; the pieces WE SN SW SE NW NE
+		static const uint8 Edges[6] = { 1 | 2, 4 | 8, 4 | 1, 4 | 2, 8 | 1, 8 | 2 };
+		// a tile's edges where track ends: its pieces, or a platform's track along its axis
+		auto EdgesAt = [&C](int32 X, int32 Y) -> uint8
+		{
+			const wbg::Tile T = C.tile(X, Y);
+			uint8 E = 0;
+			for (int32 Pc = 0; Pc < 6; ++Pc) { if (T.pieces & (1 << Pc)) { E |= Edges[Pc]; } }
+			if (T.station) { E |= C.platform(X, Y).axis == 0 ? uint8(1 | 2) : uint8(4 | 8); }
+			return E;
+		};
+		TSet<FIntPoint> Seen;
+		TArray<FIntPoint> Q;
+		for (const wbg::PlatformView& Pv : Va.tiles) { Q.Add(FIntPoint(Pv.x, Pv.y)); Seen.Add(FIntPoint(Pv.x, Pv.y)); }
+		static const int32 Dx[4] = { -1, 1, 0, 0 }, Dy[4] = { 0, 0, -1, 1 };
+		static const uint8 Back[4] = { 2, 1, 8, 4 };
+		for (int32 I = 0; I < Q.Num() && I < 6000; ++I)
+		{
+			const FIntPoint T = Q[I];
+			if (C.tile(T.X, T.Y).station == B) { return true; }
+			const uint8 Out = EdgesAt(T.X, T.Y);
+			for (int32 E = 0; E < 4; ++E)
+			{
+				if (!(Out & (1 << E))) { continue; }
+				const FIntPoint N(T.X + Dx[E], T.Y + Dy[E]);
+				if (Seen.Contains(N) || N.X < 0 || N.Y < 0 || N.X >= C.width() || N.Y >= C.height()) { continue; }
+				if (!(EdgesAt(N.X, N.Y) & Back[E])) { continue; }
+				Seen.Add(N); Q.Add(N);
+			}
 		}
 		return false;
 	}
@@ -313,6 +582,7 @@ void FWbChain::FillFirst(FWbGuide& Gd)
 	}
 	int32 SawKind = -1;
 	for (const FWbWorksKind& K : WorksKindsV) { if (K.Makes.Contains(Timber)) { SawKind = K.Index; } }
+	const int32 SawKindForPlan = SawKind;
 	const FVector Focus = Game->GetRig() ? Game->GetRig()->Target().Focus : FVector::ZeroVector;
 	auto SiteRing = [&](const FWbSite& S, const TCHAR* Kind)
 	{
@@ -371,6 +641,33 @@ void FWbChain::FillFirst(FWbGuide& Gd)
 		if (!St.bGhostOk) { return; }
 		Gd.bGhost = true; Gd.GhostKind = K.CoreKind; Gd.GhostX = St.Gx; Gd.GhostY = St.Gy; Gd.GhostTurn = St.Gt; Gd.GhostTiles = St.GTiles; Gd.GhostStation = Station;
 		Gd.GoTo = FWbFirstImpl::TileWorld(Game, (St.GTiles.Min.X + St.GTiles.Max.X) * 0.5, (St.GTiles.Min.Y + St.GTiles.Max.Y) * 0.5); Gd.bGoTo = true;
+	};
+
+	// round 2: a ghost of a rail command (station, line, depot), shown by the tools' preview with no tool in hand
+	auto CmdGhost = [&](const TCHAR* What, const wbg::Cmd& Cm, const FIntRect& Tiles)
+	{
+		if (!C.test(Cm).ok) { return false; }
+		Gd.CmdGhost = What; Gd.CmdKind = int32(Cm.kind); Gd.CmdX = Cm.x; Gd.CmdY = Cm.y; Gd.CmdX1 = Cm.x1; Gd.CmdY1 = Cm.y1; Gd.CmdDir = Cm.dir; Gd.CmdPiece = Cm.piece;
+		Gd.CmdTiles = Tiles;
+		Gd.GoTo = FWbFirstImpl::TileWorld(Game, (Tiles.Min.X + Tiles.Max.X) * 0.5, (Tiles.Min.Y + Tiles.Max.Y) * 0.5); Gd.bGoTo = true;
+		return true;
+	};
+	// the first line as a plan from a camp (or from the station by it), kept while its key stays (each part is asked
+	// of the core again when it is shown)
+	auto GetPlan = [&](const FWbSite& CampS, uint32 FixedStation) -> const FWbFirstState::FPlan*
+	{
+		if (SawKindForPlan < 0) { return nullptr; }
+		const uint64 Key = (uint64(CampS.Id) << 32) | FixedStation;
+		if (Key != St.PlanKey)
+		{
+			St.PlanKey = Key;
+			FIntRect Fa; int32 Axis = 0;
+			const bool bFixed = FixedStation && FWbFirstImpl::StationRect(C, FixedStation, Fa);
+			if (bFixed) { const wbg::StationView V = C.station_view(FixedStation); Axis = V.tiles.empty() ? 0 : V.tiles[0].axis; }
+			FWbFirstImpl::PlanLine(Game, *this, CampS.Tiles, bFixed ? &Fa : nullptr, Axis, WorksKindsV[SawKindForPlan], St.Plan);
+			UE_LOG(LogWb, Display, TEXT("LogWb: first: plan from camp %u (station %u): %s"), CampS.Id, FixedStation, St.Plan.bOk ? TEXT("found") : TEXT("none"));
+		}
+		return St.Plan.bOk ? &St.Plan : nullptr;
 	};
 
 	// ---- what stands ----
@@ -469,7 +766,15 @@ void FWbChain::FillFirst(FWbGuide& Gd)
 	if (!bCampServed)
 	{
 		Gd.Step = TEXT("serve_camp"); Gd.Button = TEXT("tool_station");
-		if (const FWbSite* S = Nearest([](const FWbSite& X) { return X.Kind == EWbSiteKind::Source && X.Source == 0 && !X.bServed && !X.bDormant; })) { SiteRing(*S, TEXT("source")); }
+		if (const FWbSite* S = Nearest([](const FWbSite& X) { return X.Kind == EWbSiteKind::Source && X.Source == 0 && !X.bServed && !X.bDormant; }))
+		{
+			SiteRing(*S, TEXT("source"));
+			// round 2: a ghost of the station, where the first line has room (else simply by the camp)
+			bool bShown = false;
+			if (const FWbFirstState::FPlan* Pl = GetPlan(*S, 0)) { bShown = CmdGhost(TEXT("station"), FWbFirstImpl::StationCmd(Pl->A, Pl->Axis), Pl->A); }
+			FIntRect Sr; int32 Ax = 0;
+			if (!bShown && FWbFirstImpl::StationByCamp(Game, S->Tiles, Sr, Ax)) { CmdGhost(TEXT("station"), FWbFirstImpl::StationCmd(Sr, Ax), Sr); }
+		}
 		Present(TEXT("camp_station"));
 		return;
 	}
@@ -489,26 +794,113 @@ void FWbChain::FillFirst(FWbGuide& Gd)
 		// no train yet: a station already built that reaches nothing (the line's far end) is where the sawmill belongs
 		if (const FWbSite* S = Nearest([](const FWbSite& X) { return X.Kind == EWbSiteKind::Station && X.GivesGoods.Num() == 0 && X.TakesGoods.Num() == 0 && X.Town == 0; })) { RouteStation = S->Id; }
 	}
+	// the station by the camp (the line's start) and the plan from it
+	const FWbSite* Served = Nearest([](const FWbSite& X) { return X.Kind == EWbSiteKind::Source && X.Source == 0 && X.bServed; });
+	const FWbSite* CampSt = Nearest([Logs](const FWbSite& X) { return X.Kind == EWbSiteKind::Station && X.GivesGoods.Contains(Logs); });
+	const FWbFirstState::FPlan* Pl = Served && CampSt ? GetPlan(*Served, CampSt->Id) : nullptr;
+	FIntRect CampStRect; int32 CampStAxis = 0;
+	const bool bCampStRect = CampSt && FWbFirstImpl::StationRect(C, CampSt->Id, CampStRect);
+	if (bCampStRect) { const wbg::StationView V = C.station_view(CampSt->Id); CampStAxis = V.tiles.empty() ? 0 : V.tiles[0].axis; }
 	if (!bSaw)
 	{
 		Gd.Step = TEXT("place_sawmill"); Gd.Button = TEXT("tool_works");
 		if (SawKind >= 0) { Gd.Tile = FName(*FString::Printf(TEXT("works_kind_%d"), SawKind)); }
-		const FWbSite* Served = Nearest([](const FWbSite& X) { return X.Kind == EWbSiteKind::Source && X.Source == 0 && X.bServed; });
 		FIntRect Near;
 		if (Served && Served->Linked.Num() && SitesV.IsValidIndex(Served->Linked[0])) { Near = SitesV[Served->Linked[0]].Tiles; }
 		else if (Served) { Near = Served->Tiles; }
-		if (SawKind >= 0) { Ghost(SawKind, RouteStation, Near); }
+		wbg::Cmd Pw; Pw.kind = wbg::CmdKind::PlaceWorks;
+		if (Pl) { Pw.x = Pl->WorksX; Pw.y = Pl->WorksY; Pw.dir = uint8(Pl->WorksTurn); Pw.target = SawKind >= 0 ? WorksKindsV[SawKind].CoreKind : 1; }
+		if (SawKind >= 0 && !RouteStation && Pl && C.test(Pw).ok)
+		{
+			// round 2: the sawmill at the end of the planned line
+			Gd.bGhost = true; Gd.GhostKind = int32(Pw.target); Gd.GhostX = Pw.x; Gd.GhostY = Pw.y; Gd.GhostTurn = Pw.dir; Gd.GhostTiles = Pl->Works; Gd.GhostStation = 0;
+			Gd.GoTo = FWbFirstImpl::TileWorld(Game, (Pl->Works.Min.X + Pl->Works.Max.X) * 0.5, (Pl->Works.Min.Y + Pl->Works.Max.Y) * 0.5); Gd.bGoTo = true;
+		}
+		else if (SawKind >= 0) { Ghost(SawKind, RouteStation, Near); }
 		Present(TEXT("works"));
 		return;
 	}
 	if (!bSawServed)
 	{
 		Gd.Step = TEXT("serve_works"); Gd.Button = TEXT("tool_station");
-		if (const FWbSite* S = Nearest([SawKind](const FWbSite& X) { return X.Kind == EWbSiteKind::Works && X.WorksKind == SawKind && !X.bServed; })) { SiteRing(*S, TEXT("works")); }
+		if (const FWbSite* S = Nearest([SawKind](const FWbSite& X) { return X.Kind == EWbSiteKind::Works && X.WorksKind == SawKind && !X.bServed; }))
+		{
+			SiteRing(*S, TEXT("works"));
+			// round 2: a ghost of its station: the plan's when the sawmill stands where the plan has it, else beside it,
+			// in line with the camp's station when it can be
+			bool bShown = false;
+			if (Pl && Pl->Works == S->Tiles) { bShown = CmdGhost(TEXT("station"), FWbFirstImpl::StationCmd(Pl->B, Pl->Axis), Pl->B); }
+			FIntRect Sr; int32 Ax = 0;
+			if (!bShown && FWbFirstImpl::StationBeside(Game, *this, S->Tiles, bCampStRect ? &CampStRect : nullptr, CampStAxis, Sr, Ax)) { CmdGhost(TEXT("station"), FWbFirstImpl::StationCmd(Sr, Ax), Sr); }
+		}
 		Present(TEXT("works_station"));
 		return;
 	}
-	if (Ds.empty()) { Gd.Step = TEXT("build_depot"); Gd.Button = TEXT("tool_depot"); Present(TEXT("train")); return; }
+	// round 2: the line between the camp's station and the sawmill's: a ghost of it when the two stand in line, else a
+	// dotted line between their nearest ends (it builds nothing; the track tool lays it)
+	const FWbSite* WorksSt = Nearest([Logs](const FWbSite& X) { return X.Kind == EWbSiteKind::Station && X.TakesGoods.Contains(Logs); });
+	if (CampSt && WorksSt && CampSt != WorksSt && !LogTrain)
+	{
+		const uint64 Key = (uint64(CampSt->Id) << 32) | WorksSt->Id;
+		if (Key != St.LinkKey || C.revision() != St.LinkRev) { St.LinkKey = Key; St.LinkRev = C.revision(); St.bLinked = FWbFirstImpl::Joined(C, CampSt->Id, WorksSt->Id); }
+		if (!St.bLinked)
+		{
+			Gd.Step = TEXT("lay_track"); Gd.Button = TEXT("tool_track");
+			SiteRing(*CampSt, TEXT("station")); SiteRing(*WorksSt, TEXT("station"));
+			FIntRect Ra, Rb; int32 Aa = 0, Ab = 0;
+			if (FWbFirstImpl::StationRect(C, CampSt->Id, Ra) && FWbFirstImpl::StationRect(C, WorksSt->Id, Rb))
+			{
+				{ const wbg::StationView V = C.station_view(CampSt->Id); Aa = V.tiles.empty() ? 0 : V.tiles[0].axis; }
+				{ const wbg::StationView V = C.station_view(WorksSt->Id); Ab = V.tiles.empty() ? 0 : V.tiles[0].axis; }
+				bool bLine = false;
+				if (Aa == Ab && Ra.Height() == 1 && Rb.Height() == 1 && Aa == 0 && Ra.Min.Y == Rb.Min.Y)
+				{
+					const bool bAWest = Ra.Max.X <= Rb.Min.X;
+					const int32 X0 = bAWest ? Ra.Max.X : Rb.Max.X, X1 = bAWest ? Rb.Min.X - 1 : Ra.Min.X - 1;
+					if (X1 >= X0) { bLine = CmdGhost(TEXT("track"), FWbFirstImpl::TrackCmd(FIntPoint(X0, Ra.Min.Y), FIntPoint(X1, Ra.Min.Y), 0), FIntRect(X0, Ra.Min.Y, X1 + 1, Ra.Min.Y + 1)); }
+				}
+				else if (Aa == Ab && Ra.Width() == 1 && Rb.Width() == 1 && Aa == 1 && Ra.Min.X == Rb.Min.X)
+				{
+					const bool bASouth = Ra.Max.Y <= Rb.Min.Y;
+					const int32 Y0 = bASouth ? Ra.Max.Y : Rb.Max.Y, Y1 = bASouth ? Rb.Min.Y - 1 : Ra.Min.Y - 1;
+					if (Y1 >= Y0) { bLine = CmdGhost(TEXT("track"), FWbFirstImpl::TrackCmd(FIntPoint(Ra.Min.X, Y0), FIntPoint(Ra.Min.X, Y1), 1), FIntRect(Ra.Min.X, Y0, Ra.Min.X + 1, Y1 + 1)); }
+				}
+				if (!bLine)
+				{
+					// the two nearest ends (the middle of the tile beyond each end of a platform, along its axis)
+					auto Ends = [](const FIntRect& Rr, int32 Ax) -> TArray<FVector2D>
+					{
+						if (Ax == 0) { const double Y = (Rr.Min.Y + Rr.Max.Y) * 0.5; return { FVector2D(Rr.Min.X - 0.5, Y), FVector2D(Rr.Max.X + 0.5, Y) }; }
+						const double X = (Rr.Min.X + Rr.Max.X) * 0.5; return { FVector2D(X, Rr.Min.Y - 0.5), FVector2D(X, Rr.Max.Y + 0.5) };
+					};
+					double Bd = 1e30;
+					for (const FVector2D& Ea : Ends(Ra, Aa)) { for (const FVector2D& Eb : Ends(Rb, Ab)) { const double D = FVector2D::Distance(Ea, Eb); if (D < Bd) { Bd = D; Gd.HintA = Ea; Gd.HintB = Eb; } } }
+					Gd.bHintLine = true;
+				}
+			}
+			Present(TEXT("train"));
+			return;
+		}
+	}
+	if (Ds.empty())
+	{
+		Gd.Step = TEXT("build_depot"); Gd.Button = TEXT("tool_depot");
+		// round 2: a ghost of the depot beside the line (the plan's, else beside straight track near the camp's station)
+		bool bShown = false;
+		if (Pl && C.test(FWbFirstImpl::DepotCmd(Pl->Depot, Pl->DepotExit)).pieces_added.size() > 0) { bShown = CmdGhost(TEXT("depot"), FWbFirstImpl::DepotCmd(Pl->Depot, Pl->DepotExit), FIntRect(Pl->Depot, Pl->Depot + FIntPoint(1, 1))); }
+		if (!bShown && bCampStRect)
+		{
+			FIntRect Area = CampStRect;
+			FIntRect Rb;
+			if (WorksSt && FWbFirstImpl::StationRect(C, WorksSt->Id, Rb)) { Area.Union(Rb); }
+			Area = FIntRect(Area.Min - FIntPoint(2, 2), Area.Max + FIntPoint(2, 2));
+			const uint64 Key = (uint64(Area.Min.X) << 48) ^ (uint64(Area.Min.Y) << 32) ^ (uint64(Area.Max.X) << 16) ^ uint64(Area.Max.Y);
+			if (Key != St.DepotKey || C.revision() != St.DepotRev) { St.DepotKey = Key; St.DepotRev = C.revision(); St.bDepotOk = FWbFirstImpl::DepotBeside(Game, Area, CampStRect.Min, St.DepotAt, St.DepotExitAt); }
+			if (St.bDepotOk) { CmdGhost(TEXT("depot"), FWbFirstImpl::DepotCmd(St.DepotAt, St.DepotExitAt), FIntRect(St.DepotAt, St.DepotAt + FIntPoint(1, 1))); }
+		}
+		Present(TEXT("train"));
+		return;
+	}
 	if (!AnyEngine)
 	{
 		Gd.Step = TEXT("buy_train"); Gd.Glow.Add(TEXT("depot_new")); Gd.Glow.Add(TEXT("buy_0"));
@@ -581,9 +973,11 @@ bool FWbChain::ActionFirst(const FString& Id)
 	}
 	if (Id == TEXT("ghost_build"))
 	{
-		// one click on the ghost builds it: the Works tool's own command at the ghost's place
-		if (!GuideV.bGhost) { return true; }
+		// one click on the ghost builds it: the Works tool's own command at the ghost's place; round 2: or the station,
+		// the line or the depot the guide shows (the very command the tool would send)
+		if (!GuideV.bGhost && GuideV.CmdKind == 0) { return true; }
 		wbg::Cmd Cm; Cm.kind = wbg::CmdKind::PlaceWorks; Cm.x = GuideV.GhostX; Cm.y = GuideV.GhostY; Cm.dir = uint8(GuideV.GhostTurn); Cm.target = uint32(GuideV.GhostKind);
+		if (!GuideV.bGhost) { Cm = wbg::Cmd(); Cm.kind = wbg::CmdKind(GuideV.CmdKind); Cm.x = GuideV.CmdX; Cm.y = GuideV.CmdY; Cm.x1 = GuideV.CmdX1; Cm.y1 = GuideV.CmdY1; Cm.dir = uint8(GuideV.CmdDir); Cm.piece = uint8(GuideV.CmdPiece); }
 		FWbTools& T = Game->Tools();
 		T.LastExec = Game->Exec(Cm);
 		T.bLastExecOk = T.LastExec.ok;

@@ -28,8 +28,7 @@ wait 10
 jshot n5_first_look_reach_none
 xmouse plan:a0+0,-30
 xrelease
-xkey Escape
-xkey Escape
+tool none
 # the guide's ghost of the first sawmill (no train yet: a short line off)
 expect guide place_sawmill
 expect ghost on
@@ -39,15 +38,13 @@ jshot n5_first_look_ghost
 # a sawmill beside the camp's line, as the plan has it
 tool none
 action works_kind_0
-action tool_works
 chain cam plan:works -40 22
 wait 4
 xmouse plan:works
 wait 6
 xclick
 expect exec_ok
-xkey Escape
-xkey Escape
+tool none
 waitsec 3
 # the two side by side at 12 and at 40 tiles
 chain cam plan:mid -40 12

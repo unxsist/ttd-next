@@ -1,6 +1,7 @@
 #include "WbPeople.h"
 #include "WbAssets.h"
 #include "WbCamera.h"
+#include "WbChain.h"
 #include "WbCommon.h"
 #include "WbGame.h"
 #include "WbLand.h"
@@ -109,6 +110,7 @@ void AWbPeople::Scan()
 		MapW = Core.width(); MapH = Core.height();
 		bScanned = true;
 		Road.Init(0, MapW * MapH);
+		bPassengerGame = false;
 		Doors.Reset();
 		Squares.Reset();
 		Pastures.Reset();
@@ -358,11 +360,16 @@ void AWbPeople::Populate(bool bPlatformsOnly)
 	{
 		for (int32 i = 0; i < Lanes.Num(); ++i)
 		{
-			const FLane& L = Lanes[i];
+			FLane& L = Lanes[i];
 			const float Len = float(FVector2D::Distance(L.A, L.B));
-			const int32 N = int32(T.F(TEXT("life.people_platform"), 0.9f) * Len + 0.5f);
+			const int32 Base = int32(T.F(TEXT("life.people_platform"), 0.9f) * Len + 0.5f);
 			const int32 NB = int32(T.F(TEXT("life.people_boarders"), 1.5f) * Len + 1.0f);
-			for (int32 k = 0; k < N + NB; ++k)
+			// life-works: those who wait are Base as before, and up to half the boarders more where the real counts say
+			// the platform is full; the rest come and go with a train
+			const int32 N = Base + (T.F(TEXT("life.works_platform"), 1.0f) > 0.5f ? NB / 2 : 0);
+			L.Base = Base; L.Pool = N;
+			LaneCounts(L);
+			for (int32 k = 0; k < Base + NB; ++k)
 			{
 				FMover Mv;
 				Mv.Kind = EKind::Platform;
@@ -376,7 +383,8 @@ void AWbPeople::Populate(bool bPlatformsOnly)
 				Mv.P = FMath::Lerp(L.A, L.B, double(Rand(Mv.Rng)));
 				Mv.Yaw = FMath::RadiansToDegrees(FMath::Atan2(-L.Side.Y, -L.Side.X)); Mv.bYawSet = true;
 				Mv.bBoarder = k >= N;
-				if (Mv.bBoarder) { Mv.Mode = EMode::Hidden; Mv.Fade = Mv.FadeTo = 0.0f; }
+				Mv.Slot = k;
+				if (Mv.bBoarder || k >= L.Want) { Mv.Mode = EMode::Hidden; Mv.Fade = Mv.FadeTo = 0.0f; }
 				else { Mv.Mode = EMode::Idle; Mv.T = Rand(Mv.Rng) * 12.0f; }
 				Out.Add(Mv);
 			}
@@ -576,11 +584,27 @@ void AWbPeople::StepPlatform(FMover& Mv, float Dt)
 	{
 	case EMode::Hidden:
 		Mv.FadeTo = 0.0f;
-		if (Mv.bBoarder && L.bTrain && Mv.Fade < 0.01f && Rand(Mv.Rng) < Dt * 0.5f)
+		// without counts the extra waiting places are boarders too, as they were
+		if (!Mv.bBoarder && (L.bCounts || Mv.Slot < L.Base))
 		{
-			// one gets on (comes along the platform to the train) or off (from the train along the platform)
+			// one of those who wait, not there now: comes along from the platform's end when the count rises
+			if (Mv.Slot < L.Want && Mv.Fade < 0.01f && Rand(Mv.Rng) < Dt * 0.35f)
+			{
+				Mv.P = Rand(Mv.Rng) < 0.5f ? L.A : L.B;
+				Mv.B = FMath::Lerp(L.A, L.B, double(FMath::Lerp(0.08f, 0.92f, Rand(Mv.Rng))));
+				Mv.Extra = 0.0f;
+				Mv.Mode = EMode::Walk;
+				Mv.FadeTo = 1.0f;
+			}
+			return;
+		}
+		if (L.bTrain && (!L.bCounts || L.bBoard || L.bAlight) && Mv.Fade < 0.01f && Rand(Mv.Rng) < Dt * 0.5f)
+		{
+			// one gets on (comes along the platform to the train) or off (from the train along the platform); with the
+			// real counts only what the train does
+			const bool bOn = !L.bCounts || L.bBoard, bOff = !L.bCounts || L.bAlight;
 			const FVector2D Q = FMath::Lerp(L.A, L.B, double(FMath::Lerp(0.1f, 0.9f, Rand(Mv.Rng))));
-			if (Rand(Mv.Rng) < 0.5f) { Mv.P = Q + (L.B - L.A).GetSafeNormal() * (Rand(Mv.Rng) < 0.5f ? -1.0 : 1.0) * (6.0f * M); Mv.B = Q + Edge2; Mv.Extra = 1.0f; }
+			if (bOn && (!bOff || Rand(Mv.Rng) < 0.5f)) { Mv.P = Q + (L.B - L.A).GetSafeNormal() * (Rand(Mv.Rng) < 0.5f ? -1.0 : 1.0) * (6.0f * M); Mv.B = Q + Edge2; Mv.Extra = 1.0f; }
 			else { Mv.P = Q + Edge2; Mv.B = Rand(Mv.Rng) < 0.5f ? L.A : L.B; Mv.Extra = 2.0f; }
 			Mv.Mode = EMode::Walk;
 			Mv.FadeTo = 1.0f;
@@ -590,7 +614,7 @@ void AWbPeople::StepPlatform(FMover& Mv, float Dt)
 	{
 		StepStraight(Mv, Dt, Mv.Speed);
 		const float Left = float(FVector2D::Distance(Mv.P, Mv.B));
-		if (Mv.bBoarder)
+		if (Mv.bBoarder || Mv.Extra > 0.5f)
 		{
 			// getting on: fade at the train's side; getting off: fade at the platform's end
 			if (Left < 0.9f * M) { Mv.FadeTo = 0.0f; }
@@ -601,6 +625,16 @@ void AWbPeople::StepPlatform(FMover& Mv, float Dt)
 		return;
 	}
 	default:
+		if (Mv.Slot >= L.Want && Rand(Mv.Rng) < Dt * 0.6f)
+		{
+			// fewer wait than stand here: this one goes, into the train when it takes passengers on, else off the
+			// platform's end (fading over the last metre, as at a door)
+			const bool bToTrain = L.bTrain && (L.bBoard || !L.bCounts);
+			Mv.B = bToTrain ? Mv.P + Edge2 : (FVector2D::DistSquared(Mv.P, L.A) < FVector2D::DistSquared(Mv.P, L.B) ? L.A : L.B);
+			Mv.Extra = 1.0f;
+			Mv.Mode = EMode::Walk;
+			return;
+		}
 		Mv.T -= Dt;
 		Mv.Phase += Dt * 0.16f;
 		Mv.Yaw += WrapDeg(FMath::RadiansToDegrees(FMath::Atan2(Face.Y, Face.X)) - Mv.Yaw) * FMath::Min(1.0f, Dt * 1.5f);
@@ -671,9 +705,27 @@ void AWbPeople::StepWander(FMover& Mv, float Dt)
 	else { Mv.B = Mv.P; }
 }
 
+/** life-works: how many wait on a lane, from the real passenger counts where the game has them. */
+void AWbPeople::LaneCounts(FLane& L) const
+{
+	L.bCounts = false; L.bBoard = false; L.bAlight = false;
+	L.Want = L.Base;
+	if (!Game || !bPassengerGame || FWbTune::Get().F(TEXT("life.works_platform"), 1.0f) < 0.5f) { return; }
+	const FWbPlatformPeople* P = Game->Chain().PlatformPeople(L.Station);
+	if (!P) { return; }
+	L.bCounts = true;
+	L.bBoard = P->bBoarding; L.bAlight = P->bAlighting;
+	const float Share = P->Cap > 0 ? FMath::Clamp(float(P->Waiting) / float(P->Cap), 0.0f, 1.0f) : 0.0f;
+	// a few waiting already show as a few people (a station's cap is large): the platform fills fast at first, then slowly
+	L.Want = P->Waiting > 0 ? FMath::Clamp(FMath::RoundToInt(FMath::Pow(Share, 0.4f) * L.Pool), 1, L.Pool) : 0;
+}
+
 void AWbPeople::Trains()
 {
-	for (FLane& L : Lanes) { L.bTrain = false; }
+	// a game counts passengers once a station with room for them stands (step 2a's maps never do: their platforms keep
+	// yesterday's people, for show)
+	if (!bPassengerGame && Game) { for (const FWbPlatformPeople& P : Game->Chain().Platforms()) { if (P.Cap > 0) { bPassengerGame = true; break; } } }
+	for (FLane& L : Lanes) { L.bTrain = false; LaneCounts(L); }
 	if (Lanes.Num() == 0) { return; }
 	const wbg::Core& Core = Game->Core();
 	for (const wbg::Train& Tr : Core.trains(0.0f))

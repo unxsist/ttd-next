@@ -1,0 +1,24 @@
+{
+ "id": "lf_wk_draglog",
+ "glb": "tiles/lf_wk_draglog.glb",
+ "tris": 44,
+ "bounds_m": {
+  "min": [
+   -5.6027,
+   -0.2819,
+   0.0046
+  ],
+  "max": [
+   0.0037,
+   0.3,
+   0.5954
+  ]
+ },
+ "slots": [
+  "lf_cart"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "the ground under the feet; front to +X",
+ "rig": "lf_cart",
+ "material": "lf_cart: vertex colour; part in UV0.x (art/blender/tiles/life_works.py)"
+}

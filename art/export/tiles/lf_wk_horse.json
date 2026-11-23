@@ -1,0 +1,24 @@
+{
+ "id": "lf_wk_horse",
+ "glb": "tiles/lf_wk_horse.glb",
+ "tris": 652,
+ "bounds_m": {
+  "min": [
+   -1.4443,
+   -0.46,
+   -0.0114
+  ],
+  "max": [
+   1.4209,
+   0.46,
+   1.9319
+  ]
+ },
+ "slots": [
+  "lf_rider"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "the ground under the feet; front to +X",
+ "rig": "lf_rider",
+ "material": "lf_rider: vertex colour; part in UV0.x (art/blender/tiles/life_works.py)"
+}

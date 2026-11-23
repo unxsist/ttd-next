@@ -436,7 +436,11 @@ void AWbChainDraw::TickDraw(float Dt)
 				if (Slot != INDEX_NONE) { GlowMid = (*Iw)->CreateDynamicMaterialInstance(Slot); }
 			}
 		}
-		if (GlowMid) { GlowMid->SetScalarParameterValue(TEXT("Glow"), GlowNow); }
+		// life-works (one line in game-age's file, 2b-status.md): the glow breathes as iron runs, a slow swell with a
+		// quicker flicker on it (life.works_glow_pulse: how deep, 0 steady)
+		const double GlowT = FPlatformTime::Seconds();
+		const float GlowPulse = 1.0f - FWbTune::Get().F(TEXT("life.works_glow_pulse"), 0.3f) * (0.5f + 0.33f * float(FMath::Sin(GlowT * 1.7)) + 0.17f * float(FMath::Sin(GlowT * 7.3)));
+		if (GlowMid) { GlowMid->SetScalarParameterValue(TEXT("Glow"), GlowNow * GlowPulse); }
 	}
 	NodeEvent(Dt);
 	if (Key == LastKey && !bSettling) { return; }

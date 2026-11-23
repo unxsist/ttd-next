@@ -1,0 +1,166 @@
+# life-works (WbWorksLife.cpp): the places of work at work, from the game camera on seed 1 with camps. The first chain is
+# laid as smoke_chain.txt lays it (a station by a camp, a sawmill and its station, a log train on a full-load order);
+# then rows of frames a quarter of a second apart: the camp at rest (its pile full at the start), the camp cutting with
+# the crane swinging while the train loads, the sawmill working while the train unloads, both at the normal zoom, the
+# camp going back to rest. The cost at the end: Top preset, the life on and off twice.
+#   tools/game/run.sh life-works tools/game/scripts/n3_life.txt --res 3440x1440 [--packaged]
+world camps 1
+seed 1
+play
+speed 0
+preset 3
+expect sandbox off
+chain plan
+expect plan
+bail
+hud off
+# the camp before anything is built: its pile is full, nobody cuts (the sawyers indoors, the others stand)
+speed 1
+chain cam plan:camp -40 12
+wait 60
+jshot n3l_01_rest_a
+waitsec 1.0
+jshot n3l_01_rest_b
+hud on
+speed 0
+tool station
+xdrag plan:a0 plan:a1 20
+expect exec_ok
+xdrag plan:b0 plan:b1 20
+expect exec_ok
+tool track
+chain cam plan:mid -35 30
+wait 4
+xdrag plan:line0 plan:line1 30
+expect exec_ok
+action tool_works
+chain cam plan:works -40 22
+wait 4
+xmouse plan:works
+wait 6
+xclick
+expect exec_ok
+expect works 1
+tool depot
+xmouse plan:depot
+wait 4
+xclick
+expect exec_ok
+tool none
+cmd buy 1 0
+cmd buy 1 5
+cmd buy 1 5
+cmd buy 1 5
+cmd order 1 station 1
+cmd order 1 station 2
+open train 1
+action order_full_load_0
+close
+cmd start 1
+bail
+hud off
+chain cam plan:camp -40 12
+speed 1
+# the train comes to the camp's station and loads: the crane swings, the pile goes down, the camp starts cutting
+until load 1 5 240
+jshot n3l_02_load_a
+waitsec 0.25
+jshot n3l_02_load_b
+waitsec 0.25
+jshot n3l_02_load_c
+waitsec 0.25
+jshot n3l_02_load_d
+waitsec 0.25
+jshot n3l_02_load_e
+waitsec 0.25
+jshot n3l_02_load_f
+waitsec 0.25
+jshot n3l_02_load_g
+waitsec 0.25
+jshot n3l_02_load_h
+waitsec 2.0
+jshot n3l_02_load_i
+waitsec 0.5
+jshot n3l_02_load_j
+waitsec 0.5
+jshot n3l_02_load_k
+waitsec 0.5
+jshot n3l_02_load_l
+# the camp cutting, the train gone: the sawyers have come out, the horse drags its log
+until load 1 60 240
+waitsec 14
+jshot n3l_03_camp_a
+waitsec 0.25
+jshot n3l_03_camp_b
+waitsec 0.25
+jshot n3l_03_camp_c
+waitsec 0.25
+jshot n3l_03_camp_d
+waitsec 0.25
+jshot n3l_03_camp_e
+waitsec 0.25
+jshot n3l_03_camp_f
+waitsec 3
+jshot n3l_03_camp_g
+waitsec 3
+jshot n3l_03_camp_h
+waitsec 3
+jshot n3l_03_camp_i
+chain cam plan:camp -40 40
+wait 30
+jshot n3l_04_camp40_a
+waitsec 0.5
+jshot n3l_04_camp40_b
+chain cam plan:camp 140 16
+wait 30
+jshot n3l_05_camp_back_a
+waitsec 0.5
+jshot n3l_05_camp_back_b
+# the sawmill: the train unloads, the mill works
+chain cam plan:works -40 14
+until unload 1 0 240
+waitsec 2
+jshot n3l_06_mill_a
+waitsec 0.25
+jshot n3l_06_mill_b
+waitsec 0.25
+jshot n3l_06_mill_c
+waitsec 0.25
+jshot n3l_06_mill_d
+waitsec 0.25
+jshot n3l_06_mill_e
+waitsec 0.25
+jshot n3l_06_mill_f
+waitsec 3
+jshot n3l_06_mill_g
+waitsec 3
+jshot n3l_06_mill_h
+waitsec 3
+jshot n3l_06_mill_i
+chain cam plan:works -40 40
+wait 30
+jshot n3l_07_mill40_a
+waitsec 0.5
+jshot n3l_07_mill40_b
+chain cam plan:works 150 16
+wait 30
+jshot n3l_08_mill_back_a
+waitsec 0.5
+jshot n3l_08_mill_back_b
+expect default_materials_max 0
+# the cost: the camp and the mill in one view at 40 tiles, Top, the life on and off twice
+fps free
+chain cam plan:mid -35 40
+waitsec 6
+perf n3l_on1 6
+console wb.Set life.works 0
+waitsec 2
+perf n3l_off1 6
+console wb.Set life.works 1
+waitsec 3
+perf n3l_on2 6
+console wb.Set life.works 0
+waitsec 2
+perf n3l_off2 6
+console wb.Set life.works 1
+quit

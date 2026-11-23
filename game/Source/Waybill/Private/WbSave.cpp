@@ -151,10 +151,10 @@ public:
 		for (const wbg::TrainInfo& I : C.train_infos()) { Trains += I.has_engine ? 1 : 0; }
 		J->SetNumberField(TEXT("trains"), Trains);
 		J->SetNumberField(TEXT("towns"), Ch.TownsV.Num());
-		int32 Open = 0;
-		for (const FWbNode& N : Ch.NodesV) { Open += N.State == EWbNodeState::Open ? 1 : 0; }
+		int32 Open = 0, Total = 0;
+		for (const FWbNode& N : Ch.NodesV) { Open += N.State == EWbNodeState::Open ? 1 : 0; Total += N.State != EWbNodeState::Later ? 1 : 0; }     // of this age (a later age's node is not counted)
 		J->SetNumberField(TEXT("nodes_open"), Open);
-		J->SetNumberField(TEXT("nodes_total"), Ch.NodesV.Num());
+		J->SetNumberField(TEXT("nodes_total"), Total);
 		J->SetNumberField(TEXT("timber"), double(Ch.StockOf(Ch.GoodIndex(TEXT("timber")))));
 		J->SetNumberField(TEXT("coal"), double(Ch.StockOf(Ch.GoodIndex(TEXT("coal")))));
 		J->SetNumberField(TEXT("iron"), double(Ch.StockOf(Ch.GoodIndex(TEXT("iron")))));

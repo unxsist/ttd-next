@@ -165,12 +165,14 @@ way found tile by tile where not). A minute or two of building between steps:
   houses are (7 to 18 houses in reach) and coaches when 120 timber is free;
 - a minute and a half after Coal the nearest pit to a station with room for an ironworks later;
 - a minute after A stronger engine the passenger train becomes a tender engine with five coaches (600 timber);
+  when 600 timber is saved again (about ten minutes on) the first log train gets one too, with five wagons and
+  full loads: it waits at the camp and burns all the same;
 - a minute and a half after Town supplies a station by each sawmill to the nearest town, a tank engine and three
   open wagons each;
 - two minutes after Iron the timber trains are held back until 520 timber is saved, then the ironworks by the coal
   station (400 timber) and the nearest mine to it (a tender engine if 600 timber is free, else a tank engine);
 - from A goods engine on, every 300 iron buys a goods engine: for the coal train, the ore train, the two log trains,
-  the passenger train; and when the coal chip warns, another pit is joined.
+  the passenger train; and whenever the engines in steam burn more than the coal trains bring, another pit is joined.
 
 | Node | Seed 1 | Seed 3 | Seed 7 | Seed 36 |
 |---|---|---|---|---|
@@ -178,29 +180,37 @@ way found tile by tile where not). A minute or two of building between steps:
 | Coal | 18.9 | 18.8 | 18.7 | 18.8 |
 | A stronger engine | 32.4 | 32.3 | 32.2 | 32.3 |
 | Town supplies | 41.5 | 41.9 | 26.5 | 28.4 |
-| Bridges and tunnels | 59.2 | 59.2 | 58.9 | 59.6 |
-| Passenger service | 92.8 | 108.4 | 58.7 | 62.4 |
+| Bridges and tunnels | 60.6 | 60.5 | 60.3 | 60.4 |
+| Passenger service | 93.4 | 108.8 | 58.7 | 62.5 |
 | Iron | 92.4 | 92.3 | 92.2 | 92.3 |
-| A goods engine | 112.9 | 107.6 | 116.1 | 114.4 |
-| Iron bridges and big stations | 137.4 | 137.0 | 145.4 | 142.3 |
-| The next age | 170.2 | 168.3 | 204.7 | 173.5 |
-| The largest served town at the gate | 75 houses | 100 | 70 | 104 |
+| A goods engine | 129.1 | 120.1 | 122.6 | 120.0 |
+| Iron bridges and big stations | 153.6 | 143.9 | 151.9 | 147.9 |
+| The next age | 186.4 | 176.7 | 204.2 | 179.1 |
+| The largest served town at the gate | 78 houses | 98 | 70 | 103 |
+
+(Round 3, burning by time: the model now also gives its first log train a tender engine when 600 timber is saved
+again, about ten minutes after the first; and joins another pit whenever its engines in steam burn more than its coal
+trains bring. Against round 2 the first seven nodes stand within a minute and a half; A goods engine, Iron bridges and
+big stations and the gate come 6 to 16 minutes later on seeds 1, 3 and 36, because the ironworks now has to be
+saved for: 129.1, 120.1, 122.6, 120.0 were 112.9, 107.6, 116.1, 114.4; the gate 186.4, 176.7, 204.2, 179.1 was
+170.2, 168.3, 204.7, 173.5.)
 
 - The test holds every node in one window for all four maps (Signalling 6 to 9; Coal 17 to 21; A stronger engine 30
   to 36; Town supplies 24 to 46; Bridges and tunnels 56 to 63; Passenger service 56 to 115; Iron 89 to 96; A goods
-  engine 104 to 120; Iron bridges and big stations 132 to 150; the gate 158 to 212), and that no more than 1,200
-  timber or 400 iron is ever held.
+  engine 104 to 134; Iron bridges and big stations 132 to 160; the gate 158 to 212), and that no more than 1,200
+  timber, 1,500 coal or 400 iron is ever held.
 - **What differs between maps is passengers**: where the stations reach 14 to 18 houses (seeds 7 and 36) the two
   passenger nodes come half an hour sooner than where they reach 7 or 8. Timber, coal and iron run alike everywhere.
   Seed 7's gate is half an hour later: its served town starts at 21 houses with 7 in reach.
 - **Unspent, seed 1** (timber / coal / iron at the tick each node opens): Signalling 120; Coal 460; A stronger
-  engine 874 / 300; Town supplies 646 / 357; Bridges and tunnels 680 / 380; Iron 694 / 420; Passenger service 660 /
-  411; A goods engine 3 / 743 / 250; Iron bridges and big stations 41 / 1,148 / 150; the gate 63 / 1,528 / 200.
-- **The most ever held** (seeds 1, 3, 7, 36): timber 960, 1,020, 1,000, 918, each time just before what it was saved
-  for (the tender engine at 33 minutes, the ironworks at 92): about 24 minutes of two camps' sawing. Iron 300, 308,
-  300, 300: a quarter of an hour of one mine. Coal 300 to 570 while one pit feeds the engines (a quarter to half an
-  hour of it); once the chip has warned and a second or third pit is joined it climbs again (1,587, 2,124, 1,469
-  and 468 at the gate): nothing but engines takes coal from the stock, so a player with pits to spare holds coal.
+  engine 874 / 300; Town supplies 46 / 413; Bridges and tunnels 100 / 453; Iron 154 / 517; Passenger service 60 /
+  499; A goods engine 0 / 875 / 250; Iron bridges and big stations 20 / 977 / 150; the gate 60 / 712 / 200.
+- **The most ever held** (seeds 1, 3, 7, 36): timber 960, 917, 924, 918 (at 34 minutes, just before the first tender
+  engine: 24 minutes of sawing); iron 300 on every map (a quarter of an hour of one mine); **coal 1,067, 1,044, 1,188
+  and 562**: it stands at 300 to 520 while one pit feeds two tender engines (a quarter to half an hour of a pit), at
+  860 to 980 after a second pit is joined for a second ironworks, and falls again as the goods engines come (712,
+  683, 1,166 and 370 at the gate). Coal no longer piles into the thousands; seed 36 ends with the chip's warning on
+  and three minutes of coal left, its next pit not yet joined.
 - **Lean play** (`core/tests/scripts/age-first.txt`, a ctest, seed 1, fixed places; two camps with one tank engine
   each, three coaches behind a tank engine, one pit, one mine, never a tender engine, no timber for the towns): every
   node opens, the gate at 259 minutes.
@@ -218,7 +228,7 @@ every older one.**
 | `WLD1`, `WLD2` | rivers, rocks, roads, houses, towns (2: with farm fields) | when the map has towns or rivers |
 | `SIG1` | signals, reservations, wrecks | when there is anything |
 | `CHN1` to `CHN3` | the stock, works and piles, goods waiting at stations, research, wagon loads (3: totals made) | when anything is not default |
-| `AGE1` | sources served; each train's fuel; the coal burnt; each town's growth and building site | on a map with the first age |
+| `AGE1`, `AGE2` | sources served; each train's fuel (2: counted in time); the coal burnt; each town's growth and building site | on a map with the first age |
 
 - **Every older save loads**: a save from before the first chain is a sandbox as it was; a save of step 2a is the
   game of step 2a (five nodes, no passengers, no fuel) and plays on exactly as that build did: a test loads a save

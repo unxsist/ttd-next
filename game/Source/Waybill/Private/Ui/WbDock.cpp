@@ -810,19 +810,19 @@ void FWbPanels::BuyCard(const wbg::VehicleModel& M, const FWbLock& Lk, const FWb
 			if (Gd) { Chip(Fx, Y + 5.0f, 26.0f, Gd->Picture, FString::FromInt(Capacity)); }
 		}
 		Y += 36.0f + 8.0f;
-		// what an engine burns from the stock: the flame, the fuel and how much over a hundred tiles of track
+		// what an engine burns from the stock: the flame, the fuel and how much a minute in steam (the clock, as on a
+		// train's card)
 		FName FuelPic;
 		if (M.engine && WbAge::Burns(Game, uint8(M.kind), FuelPic))
 		{
 			const FWbVehicleInfo* Vi = Game->Chain().Vehicle(uint8(M.kind));
-			const FString Rate = Vi ? FString::FromInt(FMath::RoundToInt(Vi->BurnPer100Tiles)) : FString();
-			const float Lw = 24.0f + ChipW(FuelPic, Rate, 28.0f) + 12.0f + 18.0f + 4.0f + D.TextW(TEXT("100"), D.L.Number(13.0f));
+			const FString Rate = Vi ? FString::FromInt(FMath::RoundToInt(Vi->BurnPerMinute)) : FString();
+			const float Lw = 24.0f + ChipW(FuelPic, Rate, 28.0f) + 6.0f + 14.0f;
 			float Bx = X + (Wd - Lw) * 0.5f;
 			BoldIcon(TEXT("flame"), Bx, Y + 4.0f, 20.0f, D.L.Ink);
 			Bx += 24.0f;
-			Bx += Chip(Bx, Y, 28.0f, FuelPic, Rate) + 12.0f;
-			D.Icon(TEXT("track"), Bx, Y + 5.0f, 18.0f, D.L.Ink3);
-			D.TextBox(Bx + 22.0f, Y, 28.0f, TEXT("100"), D.L.Number(13.0f), D.L.Ink3);
+			Bx += Chip(Bx, Y, 28.0f, FuelPic, Rate) + 6.0f;
+			D.Icon(TEXT("time"), Bx, Y + 7.0f, 14.0f, D.L.Ink3);
 			Y += 28.0f + 8.0f;
 		}
 	}

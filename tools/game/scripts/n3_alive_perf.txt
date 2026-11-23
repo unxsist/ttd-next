@@ -72,20 +72,22 @@ uibusy 12
 waitsec 1
 perf a_motion_busy_2 10
 waitsec 2
-# the live window: a train's card open; the window off and on (a picture every 2nd frame; then every frame; every 3rd)
+# the live window: a train's card open (its picture is the live window, ui-age's card); the window off (ui.live 0:
+# the card draws its still) and on (a picture every 2nd frame; then every frame; every 3rd; without bounce light; smaller)
+console wb.Set ui.live 0
 open train 1
 waitsec 2
 perf a_live_off_1 10
 waitsec 1
-console wb.LiveTest 1
+console wb.Set ui.live 1
 waitsec 2
 perf a_live_on2_1 10
 waitsec 1
-console wb.LiveTest 0
+console wb.Set ui.live 0
 waitsec 3
 perf a_live_off_2 10
 waitsec 1
-console wb.LiveTest 1
+console wb.Set ui.live 1
 waitsec 2
 perf a_live_on2_2 10
 waitsec 1
@@ -110,8 +112,9 @@ waitsec 1
 console wb.Set ui.live_scale 1.25
 waitsec 1
 jshot n3_alive_perf_a
-console wb.LiveTest 0
+console wb.Set ui.live 0
 close
+console wb.Set ui.live 1
 # ---- B: the demo railway
 load demo.wbsave
 play
@@ -128,14 +131,15 @@ uibusy 12
 waitsec 1
 perf b_motion_busy 10
 waitsec 2
+console wb.Set ui.live 0
 open train 1
 waitsec 2
 perf b_live_off 10
 waitsec 1
-console wb.LiveTest 1
+console wb.Set ui.live 1
 waitsec 2
 perf b_live_on2 10
 waitsec 1
 jshot n3_alive_perf_b
-console wb.LiveTest 0
+console wb.Set ui.live 0
 quit

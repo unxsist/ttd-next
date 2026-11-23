@@ -129,10 +129,13 @@ TEST(age_tables) {
   CHECK(!vehicle_carries(VehicleKind::GoodsEngine, g, cap));
   CHECK(is_engine(VehicleKind::GoodsEngine));
   // fuel: the tank engine burns nothing; a longer train burns more
-  CHECK_EQ(fuel_per_100_tiles(VehicleKind::TankEngine, 5), 0);
-  CHECK_EQ(fuel_per_100_tiles(VehicleKind::TenderEngine, 0), kFuelTenderPer100Tiles);
-  CHECK_EQ(fuel_per_100_tiles(VehicleKind::TenderEngine, 5), kFuelTenderPer100Tiles + 5 * kFuelWagonPer100Tiles);
-  CHECK(fuel_per_100_tiles(VehicleKind::GoodsEngine, 5) > fuel_per_100_tiles(VehicleKind::TenderEngine, 5));
+  // (round 3: by time) the tank engine burns nothing; one more coal a minute for every two wagons; the goods engine more
+  CHECK_EQ(fuel_per_minute(VehicleKind::TankEngine, 5), 0);
+  CHECK_EQ(fuel_per_minute(VehicleKind::TenderEngine, 0), kFuelTenderPerMinute);
+  CHECK_EQ(fuel_per_minute(VehicleKind::TenderEngine, 5), kFuelTenderPerMinute + 2);
+  CHECK_EQ(fuel_per_minute(VehicleKind::GoodsEngine, 6), kFuelGoodsPerMinute + 3);
+  CHECK(fuel_per_minute(VehicleKind::GoodsEngine, 5) > fuel_per_minute(VehicleKind::TenderEngine, 5));
+  CHECK_EQ(fuel_per_100_tiles(VehicleKind::TenderEngine, 5), 0);  // no longer used
   // a town's class by its houses
   CHECK(town_tier(0) == TownSize::Hamlet && town_tier(kVillageHouses) == TownSize::Village);
   CHECK(town_tier(kTownHouses) == TownSize::Town && town_tier(kCityHouses) == TownSize::City);
@@ -287,17 +290,25 @@ TEST(age_tender_engine_burns_coal_and_crawls_without) {
   open_node(sim, kNodeStrongerEngine);
   set_stock(sim, Good::Timber, 1000);
   set_stock(sim, Good::Coal, 200);
-  // a tender engine with three coaches (nothing to carry here): it runs up and down and burns by distance
+  // a tender engine with three coaches (nothing to carry here): in steam it burns by time, running or standing
   const uint32_t t = c.train(VehicleKind::TenderEngine, VehicleKind::Coach, 3, false);
+  CHECK(!train_fuel(sim, t).in_steam);  // still inside its depot: nothing burns
+  CHECK(run_until(sim, 600, [&] { return train_fuel(sim, t).in_steam; }));
+  const uint64_t t0 = sim.tick();
+  CHECK_EQ(train_fuel(sim, t).burnt, 0);
   const TrainFuel f0 = train_fuel(sim, t);
-  CHECK(f0.burns && !f0.crawling);
-  CHECK_EQ(f0.per_100_tiles, kFuelTenderPer100Tiles + 3 * kFuelWagonPer100Tiles);
-  CHECK_EQ(fuel(sim).engines, 1);
+  CHECK(f0.burns && !f0.crawling && f0.in_steam);
+  CHECK_EQ(f0.per_minute, kFuelTenderPerMinute + 1);  // three wagons: one more a minute
+  CHECK_EQ(f0.per_100_tiles, 0);
+  CHECK(fuel(sim).engines == 1 && fuel(sim).in_steam == 1 && fuel(sim).burn_per_minute == f0.per_minute);
+  CHECK_EQ(fuel(sim).minutes_left, 200 / f0.per_minute);
   const uint32_t stops0 = sim.train(t).stops;
-  CHECK(run_until(sim, 20000, [&] { return sim.train(t).stops >= stops0 + 4; }));  // two round trips of about 36 tiles
+  CHECK(run_until(sim, 20000, [&] { return sim.train(t).stops >= stops0 + 4; }));  // two round trips
   const int64_t burnt = train_fuel(sim, t).burnt;
-  // about 4 x 36 tiles at 22 coal per 100 tiles: 27 to 37
-  CHECK(burnt >= 24 && burnt <= 40);
+  // exactly its rate times the minutes it was in steam (its stops at the platforms included)
+  const int64_t due = int64_t(sim.tick() - t0) * f0.per_minute / 1800;
+  CHECK(burnt >= due - 1 && burnt <= due + 1);
+  CHECK(burnt >= 10);
   CHECK_EQ(stock(sim, Good::Coal), 200 - burnt);
   CHECK_EQ(age_totals(sim).coal_burnt, burnt);
   CHECK(!has_event(sim, ChainEventKind::CoalOut));
@@ -1198,7 +1209,7 @@ TEST(age_save_info_and_bad_bytes) {
   longer.push_back(0);
   CHECK(!other.load(longer));
   // the age block can grow at its end in a later build: an older reader skips what it does not know
-  const std::string tag = "AGE1";
+  const std::string tag = "AGE2";
   auto it = std::search(longer.begin(), longer.end(), tag.begin(), tag.end());
   CHECK(it != longer.end());
   if (it != longer.end()) {
@@ -1284,57 +1295,106 @@ TEST(age_town_rebuilds_its_centre_as_it_climbs) {
 // ---- round 2: fuel that is felt (docs/rules/18-fuel.md) ----
 
 TEST(age_a_coal_train_that_stops_brings_the_warning_then_the_crawl) {
-  // one pit and its coal train (row 10), and a tender engine with six coaches working a line of its own (row 30)
+  // Round 3: engines in steam burn by time. One pit and its coal train (row 10); two tender engines with five wagons
+  // each on lines of their own: one working up and down (row 30), one waiting at a platform for a full load that
+  // never comes (row 40): the playtest's log train.
   Coal c;
   Sim& sim = c.sim;
   open_node(sim, kNodeCoal);
   open_node(sim, kNodeStrongerEngine);
-  set_stock(sim, Good::Timber, 5000);
+  set_stock(sim, Good::Timber, 9000);
   set_stock(sim, Good::Coal, 3000);
   const uint32_t coal = c.train(VehicleKind::TankEngine, VehicleKind::CoalWagon, 3);
-  const uint32_t a = sim.exec(BuildStation{{5, 30}, {8, 30}, Axis::X}).station;
-  CHECK(build(sim, 9, 30, Piece::WE, 40, 30).ok);
-  const uint32_t b = sim.exec(BuildStation{{41, 30}, {44, 30}, Axis::X}).station;
-  const uint32_t dep = sim.exec(BuildDepot{{12, 31}, Edge::S}).depots_added.front().id;
-  const uint32_t t = sim.exec(BuyVehicle{dep, VehicleKind::TenderEngine}).train;
-  for (int i = 0; i < 6; ++i) CHECK(sim.exec(BuyVehicle{dep, VehicleKind::Coach}).train == t);
-  CHECK(sim.exec(AddOrder{t, -1, OrderKind::Station, a}).ok);
-  CHECK(sim.exec(AddOrder{t, -1, OrderKind::Station, b}).ok);
-  CHECK(sim.exec(StartStopTrain{t, false}).ok);
-  // a busy tender engine burns about what one pit's train brings: 12 to 22 coal a minute each
-  for (int i = 0; i < 9000; ++i) sim.step();
-  const int64_t b0 = train_fuel(sim, t).burnt, l0 = age_totals(sim).made[size_t(Good::Coal)];
-  for (int i = 0; i < 9000; ++i) sim.step();
-  const int64_t burn5 = train_fuel(sim, t).burnt - b0, load5 = age_totals(sim).made[size_t(Good::Coal)] - l0;
-  CHECK(burn5 >= 60 && burn5 <= 110);
-  CHECK(load5 >= 60 && load5 <= 110);
-  CHECK(fuel(sim).burn_per_minute >= 12 && fuel(sim).burn_per_minute <= 22);
-  // the stock of the model's evening, about 300; the coal train stops
+  auto line = [&](int row, VehicleKind wagon, bool full) {
+    const uint32_t a = sim.exec(BuildStation{{5, row}, {8, row}, Axis::X}).station;
+    CHECK(build(sim, 9, row, Piece::WE, 40, row).ok);
+    const uint32_t b = sim.exec(BuildStation{{41, row}, {44, row}, Axis::X}).station;
+    const uint32_t dep = sim.exec(BuildDepot{{12, row + 1}, Edge::S}).depots_added.front().id;
+    const uint32_t t = sim.exec(BuyVehicle{dep, VehicleKind::TenderEngine}).train;
+    for (int i = 0; i < 5; ++i) CHECK(sim.exec(BuyVehicle{dep, wagon}).train == t);
+    CHECK(sim.exec(AddOrder{t, -1, OrderKind::Station, a}).ok);
+    CHECK(sim.exec(AddOrder{t, -1, OrderKind::Station, b}).ok);
+    if (full) CHECK(sim.exec(SetOrderFullLoad{t, 0, true}).ok);
+    CHECK(sim.exec(StartStopTrain{t, false}).ok);
+    return t;
+  };
+  const uint32_t busy = line(30, VehicleKind::Coach, false);
+  const uint32_t waits = line(40, VehicleKind::LogWagon, true);  // no logs ever wait there: it stands for ever
+  const int32_t rate = kFuelTenderPerMinute + 5 / kFuelWagonsPerCoal;  // 9 a minute each
+  CHECK_EQ(train_fuel(sim, busy).per_minute, rate);
+  CHECK_EQ(train_fuel(sim, waits).per_minute, rate);
+  for (int i = 0; i < 3600; ++i) sim.step();
+  CHECK(train_cargo(sim, waits).waiting_full_load && sim.train(waits).standing);
+  CHECK(train_fuel(sim, waits).in_steam);
+  // the waiting engine burns exactly what the working one does; the card's numbers are exact
+  const int64_t b0 = train_fuel(sim, busy).burnt, w0 = train_fuel(sim, waits).burnt;
+  const int64_t l0 = age_totals(sim).made[size_t(Good::Coal)];
+  for (int i = 0; i < 18000; ++i) sim.step();  // ten game minutes
+  const int64_t busy10 = train_fuel(sim, busy).burnt - b0, waits10 = train_fuel(sim, waits).burnt - w0;
+  const int64_t load10 = age_totals(sim).made[size_t(Good::Coal)] - l0;
+  CHECK(busy10 >= 10 * rate - 1 && busy10 <= 10 * rate + 1);
+  CHECK(waits10 >= 10 * rate - 1 && waits10 <= 10 * rate + 1);
+  CHECK_EQ(fuel(sim).burn_per_minute, 2 * rate);
+  CHECK_EQ(fuel(sim).in_steam, 2);
+  // one pit's train keeps two tender engines in steam with a little to spare; a third would not be kept
+  CHECK(load10 >= 2 * 10 * rate && load10 <= 2 * 10 * rate + 60);
+  CHECK(load10 < 3 * 10 * rate);
+  // a normal stock, about 300; the coal train stops
   set_stock(sim, Good::Coal, 300);
-  for (int i = 0; i < 60; ++i) sim.step();
-  CHECK(!fuel(sim).low && !has_event(sim, ChainEventKind::CoalLow));
-  CHECK(fuel(sim).minutes_left >= 10);
+  for (int i = 0; i < 30; ++i) sim.step();
+  CHECK(!fuel(sim).low);
+  CHECK(fuel(sim).minutes_left >= 15 && fuel(sim).minutes_left <= 17);
   CHECK(sim.exec(StartStopTrain{coal, true}).ok);
-  int low_at = -1, crawl_at = -1;
-  for (int i = 0; i < 36000 && crawl_at < 0; ++i) {
+  int low_at = -1, crawl_busy = -1, crawl_waits = -1;
+  for (int i = 0; i < 54000 && (crawl_busy < 0 || crawl_waits < 0); ++i) {
     sim.step();
     if (low_at < 0 && fuel(sim).low) low_at = i;
-    if (train_fuel(sim, t).crawling) crawl_at = i;
+    if (crawl_busy < 0 && train_fuel(sim, busy).crawling) crawl_busy = i;
+    if (crawl_waits < 0 && train_fuel(sim, waits).crawling) crawl_waits = i;
   }
-  // the warning after about ten minutes, the crawl a few minutes later
-  CHECK(low_at >= 7 * 1800 && low_at <= 16 * 1800);
-  CHECK(crawl_at > low_at + 2 * 1800 && crawl_at <= low_at + 8 * 1800);
+  // the warning after ten to fifteen minutes, the crawl a few minutes later, for the waiting train as for the working one
+  CHECK(low_at >= 10 * 1800 && low_at <= 15 * 1800);
+  CHECK(crawl_busy >= low_at + 3 * 1800 && crawl_busy <= low_at + 6 * 1800);
+  CHECK(crawl_waits >= low_at + 3 * 1800 && crawl_waits <= low_at + 6 * 1800);
   CHECK(has_event(sim, ChainEventKind::CoalLow) && has_event(sim, ChainEventKind::CoalOut));
-  CHECK(stock_strip(sim)[1].low);
+  CHECK(stock_strip(sim)[1].low && fuel(sim).out && fuel(sim).minutes_left == 0);
   // it never stops: the crawling train still reaches its stations
-  const uint32_t stops = sim.train(t).stops;
+  const uint32_t stops = sim.train(busy).stops;
   for (int i = 0; i < 9000; ++i) sim.step();
-  CHECK(sim.train(t).stops > stops);
+  CHECK(sim.train(busy).stops > stops);
+  CHECK_EQ(stock(sim, Good::Coal), 0);
   // the coal train runs again: the crawl ends with its next load
   CHECK(sim.exec(StartStopTrain{coal, false}).ok);
-  CHECK(run_until(sim, 9000, [&] { return !train_fuel(sim, t).crawling && has_event(sim, ChainEventKind::CoalBack); }));
+  CHECK(run_until(sim, 9000, [&] {
+    return !train_fuel(sim, busy).crawling && !train_fuel(sim, waits).crawling && has_event(sim, ChainEventKind::CoalBack);
+  }));
+  // stopped by the player, or in its depot, an engine burns nothing
+  set_stock(sim, Good::Coal, 500);
+  CHECK(sim.exec(StartStopTrain{waits, true}).ok);
+  CHECK(sim.exec(StartStopTrain{coal, true}).ok);
+  CHECK(!train_fuel(sim, waits).in_steam);
+  const int64_t w1 = train_fuel(sim, waits).burnt;
+  CHECK(sim.exec(SendToDepot{busy}).ok);
+  CHECK(run_until(sim, 9000, [&] { return sim.train(busy).depot != 0; }));
+  const int64_t b1 = train_fuel(sim, busy).burnt, c1 = stock(sim, Good::Coal);
+  for (int i = 0; i < 3600; ++i) sim.step();
+  CHECK_EQ(train_fuel(sim, waits).burnt, w1);
+  CHECK_EQ(train_fuel(sim, busy).burnt, b1);
+  CHECK_EQ(stock(sim, Good::Coal), c1);
+  CHECK(fuel(sim).in_steam == 0 && fuel(sim).burn_per_minute == 0 && fuel(sim).minutes_left == -1 && !fuel(sim).low);
   // the tank engine on the coal line never burnt a thing
   CHECK_EQ(train_fuel(sim, coal).burnt, 0);
+  // a save in the middle of it all loads to the same game
+  CHECK(sim.exec(StartStopTrain{waits, false}).ok);
+  for (int i = 0; i < 777; ++i) sim.step();
+  Sim other;
+  CHECK(other.load(sim.save()));
+  CHECK_EQ(other.state_hash(), sim.state_hash());
+  for (int i = 0; i < 3000; ++i) {
+    sim.step();
+    other.step();
+  }
+  CHECK_EQ(other.state_hash(), sim.state_hash());
 }
 
 // ---- round 2: no dead ends, and the next step (docs/rules/17-research.md) ----

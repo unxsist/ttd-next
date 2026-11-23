@@ -1,5 +1,5 @@
 # art-age (2b): the first age's models placed by the review hook `prop` (NOT merged: the hook is the `prop` branch in
-# WbScript.cpp of my own checkout, as tools/game/scripts/n2_art_works_hook.patch with a pitch and a Z scale added).
+# WbScript.cpp of my own checkout: tools/game/scripts/n3_art_hook.patch, last evening's hook with a pitch and a Z scale added).
 # Generated; the places: pit (43, 28), mine (43, 22), camp (43, 25), sawmill (51.5, 22), ironworks (59, 22.5), a street at row 27.5.
 world towns 0
 world rivers 0

@@ -549,6 +549,8 @@ void FWbChain::FillFirst(FWbGuide& Gd)
 	{
 		// no way between its stations: track
 		Gd.Step = TEXT("lay_track"); Gd.Button = TEXT("tool_track");
+		// still in its depot: the depot's doors are what the track must reach first (TTD: track to the depot by hand)
+		if (LogTrain->depot) { for (const wbg::DepotView& Dv : Ds) { if (Dv.id == LogTrain->depot) { DepotRing(Dv); } } }
 		for (const wbg::Order& O : C.orders(LogTrain->id)) { if (O.kind == wbg::OrderKind::Station) { if (const FWbSite* S = Site(EWbSiteKind::Station, O.target)) { if (Gd.Rings.Num() < 2) { SiteRing(*S, TEXT("station")); } } } }
 		Present(TEXT("train"));
 		return;

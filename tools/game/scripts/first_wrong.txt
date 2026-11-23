@@ -534,7 +534,8 @@ xmouse ui:train_go
 xclick
 wait 4
 speed 1
-waitsec 6
+until status 1 train_no_way 40
+waitsec 1
 expect guide lay_track
 expect glow tool_track
 chain cam plan:mid -40 30
@@ -543,6 +544,12 @@ jshot n5_first_notrack_guide
 xmouse ui:tool_track
 xclick
 xdrag plan:line0 plan:line1 30
+expect exec_ok
+waitsec 2
+expect guide lay_track
+xmouse plan:depotjoin
+wait 4
+xclick
 expect exec_ok
 xkey Escape
 speed 4

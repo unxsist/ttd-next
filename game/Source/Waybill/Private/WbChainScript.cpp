@@ -221,6 +221,9 @@ bool FWbChain::PlanLayout(FString& OutWhy, const FString& Prefix)
 						// the depot: inside its tile, nearer the line (its doors face the nearest track)
 						Plan.Add(Prefix + TEXT("depot"), FVector2D(Dx + 0.5, Dy + (Ws == 0 ? 0.8 : 0.2)));
 						Plan.Add(Prefix + TEXT("mid"), FVector2D((Xa + Xb + 4) * 0.5, Y + 0.5));
+						// n5-first: the track tool's click that joins the depot to the line (a corner on the tile in front of its
+						// doors, towards station A): for a depot built before the line
+						Plan.Add(Prefix + TEXT("depotjoin"), FVector2D(Dx + 0.25, Ws == 0 ? Y + 0.25 : Y + 0.75));
 						if (Br.X >= 0) { Plan.Add(Prefix + TEXT("bridge0"), FVector2D(Br.X + 0.5, Br.Y + 0.5)); Plan.Add(Prefix + TEXT("bridge1"), FVector2D(Br.X + 3.5, Br.Y + 0.5)); }
 						UE_LOG(LogWb, Display, TEXT("LogWb: chain plan: camp %u at %d,%d; stations %d..%d and %d..%d on row %d; sawmill at %d,%d; depot %d,%d; bridge %d,%d"),
 							Camp.Id, Cf.Min.X, Cf.Min.Y, Xa, Xa + 3, Xb, Xb + 3, Y, Xb, Wy0, Dx, Dy, Br.X, Br.Y);

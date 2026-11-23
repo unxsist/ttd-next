@@ -137,7 +137,6 @@ seed 1
 play
 speed 0
 chain plan
-bail
 expect first on
 tool station
 xdrag plan:a0 plan:a1 16
@@ -257,7 +256,6 @@ seed 1
 play
 speed 0
 chain plan
-bail
 expect first on
 tool station
 xdrag plan:a0 plan:a1 16
@@ -366,15 +364,12 @@ seed 1
 play
 speed 0
 chain plan
-bail
 expect first on
-chain plan 2
-bail
 tool none
 action works_kind_0
-chain cam plan:2works -40 22
+chain cam plan:works+8,0 -40 22
 wait 4
-xmouse plan:2works
+xmouse plan:works+8,0
 wait 6
 xclick
 expect exec_ok
@@ -474,7 +469,6 @@ seed 1
 play
 speed 0
 chain plan
-bail
 expect first on
 tool station
 xdrag plan:a0 plan:a1 16

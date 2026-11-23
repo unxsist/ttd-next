@@ -1,0 +1,67 @@
+# What exactly in the world beyond the map's edge costs the moving camera (after n3_surround_perf.txt: the tour
+# 113.4 without the surround, 87.7 with it as shipped, 92.8 without its trees, the views' filling nothing).
+# The same tour for each:
+#   b  no surround (the control)           a  as shipped (trees 30 deep, near ones shadowed, no wind)
+#   g  without its water                   h  a plain material in place of the land's
+#   j  out of Lumen and the distance fields   k  without the far rings (72 tiles only)
+#   l  24 tiles only, no far rings         m  no trees, out of Lumen, 24 tiles, no far rings
+#   n  trees 12 deep, out of Lumen
+#   UE_SLOT_EXCLUSIVE=1 tools/game/run.sh surround-perf2 tools/game/scripts/n3_surround_perf2.txt --res 3440x1440
+world camps 1
+world mines 1
+console wb.Set world.surround 0
+seed 1
+play
+speed 1
+fps free
+preset 3
+cam 80 40 -45 60
+waitsec 8
+perf b_tour 10 tour
+console wb.Set world.surround 1
+seed 1
+cam 80 40 -45 60
+waitsec 5
+perf a_tour 10 tour
+console wb.Set world.surround_water 0
+seed 1
+cam 80 40 -45 60
+waitsec 5
+perf g_tour 10 tour
+console wb.Set world.surround_water 1
+console wb.Set world.surround_material 1
+seed 1
+cam 80 40 -45 60
+waitsec 5
+perf h_tour 10 tour
+console wb.Set world.surround_material 0
+console wb.Set world.surround_lumen 0
+seed 1
+cam 80 40 -45 60
+waitsec 5
+perf j_tour 10 tour
+console wb.Set world.surround_lumen 1
+console wb.Set world.surround_far 0
+seed 1
+cam 80 40 -45 60
+waitsec 5
+perf k_tour 10 tour
+console wb.Set world.surround_mirror 24
+seed 1
+cam 80 40 -45 60
+waitsec 5
+perf l_tour 10 tour
+console wb.Set world.surround_trees 0
+console wb.Set world.surround_lumen 0
+seed 1
+cam 80 40 -45 60
+waitsec 5
+perf m_tour 10 tour
+console wb.Set world.surround_mirror 72
+console wb.Set world.surround_far 1
+console wb.Set world.surround_trees 12
+seed 1
+cam 80 40 -45 60
+waitsec 5
+perf n_tour 10 tour
+quit

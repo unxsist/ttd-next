@@ -142,8 +142,13 @@ const FWbSite* FWbChain::SiteAt(int32 X, int32 Y) const
 
 void FWbChain::Tick(float Dt)
 {
+	// (measuring only: debug.chain_freeze 1 leaves the views as they were, to see what filling them costs a frame)
+	const bool bFreeze = bFilled && FWbTune::Get().F(TEXT("debug.chain_freeze"), 0.0f) > 0.5f;
+	if (!bFreeze)
+	{
 	Fill();
 	FillAge(Dt);     // 2b: towns, fuel, passengers, goods on the move, the age, the guide
+	}
 	TickSaves(Dt);   // 2b: the autosave
 	const double Now = FPlatformTime::Seconds();
 	for (int32 I = NewsV.Num() - 1; I >= 0; --I)

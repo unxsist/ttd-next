@@ -44,6 +44,10 @@ struct FWbAgeState
 	std::vector<wbg::Town> TownsRead;
 	std::vector<wbg::TownGrowthInfo> GrowthsRead;
 	uint64 TownsRev = ~0ull, TownsMapRev = ~0ull;
+	TMap<uint32, TArray<FWbTownBuilding>> TownBuildings;    // by town, counted when its houses change
+	TMap<uint32, int32> TownBuildingsKey;
+	TMap<uint32, int32> Rebuilt;
+	TMap<uint32, double> RebuiltAt;
 	TMap<uint32, TArray<FIntPoint>> PlatformTiles;
 	uint64 PlatformsMapRev = ~0ull;
 	double StarvedSince = -1.0;
@@ -523,7 +527,7 @@ void FWbChain::FillAge(float Dt)
 				if (E.town != T.id) { continue; }
 				const FVector At = FWbAgeImpl::TileWorld(Game, E.x + 0.5, E.y + 0.5, 200.0);
 				if (E.kind == 9) { ++SitesBegun; PostWorld(EWbWorldEventKind::HouseStarted, T.id, TEXT("pic_site"), FIntPoint(E.x, E.y), At); }
-				else if (E.kind == 10) { St.GrewAt.Add(T.id, Now); St.GrewTile.Add(T.id, FIntPoint(E.x, E.y)); PostWorld(EWbWorldEventKind::HouseBuilt, T.id, W.Picture, FIntPoint(E.x, E.y), At); }     // rebuilt larger
+				else if (E.kind == 10) { St.Rebuilt.FindOrAdd(T.id) += 1; St.RebuiltAt.Add(T.id, Now); St.TownBuildingsKey.Remove(T.id); St.GrewAt.Add(T.id, Now); St.GrewTile.Add(T.id, FIntPoint(E.x, E.y)); PostWorld(EWbWorldEventKind::HouseBuilt, T.id, W.Picture, FIntPoint(E.x, E.y), At); }     // rebuilt larger
 				else if (E.kind == 4) { ++HousesBuilt; UWbAudio::Works(EWbWorldSound::HouseDone, At, T.id); St.GrewAt.Add(T.id, Now); St.GrewTile.Add(T.id, FIntPoint(E.x, E.y)); PostWorld(EWbWorldEventKind::HouseBuilt, T.id, W.Picture, FIntPoint(E.x, E.y), At); }
 				else if (E.kind == 3)
 				{
@@ -532,6 +536,42 @@ void FWbChain::FillAge(float Dt)
 					PostNews(EWbNewsKind::TownGrew, W.Picture, FString::Printf(TEXT("%s is a %s now"), *W.Name, *W.TierName.ToLower()), W.Centre);
 					if (NewsV.Num()) { NewsV[0].Town = T.id; }
 				}
+			}
+			// its buildings by kind (counted again only when its houses or its sites change), and what it has gained
+			{
+				const int32 Key = W.Houses * 64 + W.Sites.Num();
+				int32* Was = St.TownBuildingsKey.Find(T.id);
+				if (!Was || *Was != Key)
+				{
+					St.TownBuildingsKey.Add(T.id, Key);
+					static const TCHAR* const KindIds[8] = { TEXT("cottage"), TEXT("terrace"), TEXT("shop"), TEXT("inn"), TEXT("farm"), TEXT("church"), TEXT("town_hall"), TEXT("square") };
+					int32 Counts[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
+					for (int32 Y = FMath::Max(0, T.lo_y); Y <= FMath::Min(C.height() - 1, T.hi_y); ++Y)
+					{
+						for (int32 X = FMath::Max(0, T.lo_x); X <= FMath::Min(C.width() - 1, T.hi_x); ++X)
+						{
+							const wbg::Tile Tt = C.tile(X, Y);
+							if (!Tt.house || Tt.town != T.id) { continue; }
+							const wbg::House Hs = C.house(X, Y);
+							if (!Hs.site && int32(Hs.kind) < 8) { ++Counts[int32(Hs.kind)]; }
+						}
+					}
+					TArray<FWbTownBuilding>& Out = St.TownBuildings.FindOrAdd(T.id);
+					Out.Reset();
+					for (int32 K = 0; K < 8; ++K)
+					{
+						if (Counts[K] <= 0) { continue; }
+						FWbTownBuilding Bd;
+						Bd.Id = KindIds[K]; Bd.Picture = FName(*(FString(TEXT("house_")) + KindIds[K])); Bd.Count = Counts[K];
+						Bd.bLandmark = K == 3 || K == 5 || K == 6 || K == 7;
+						Out.Add(Bd);
+					}
+				}
+				if (const TArray<FWbTownBuilding>* Bs = St.TownBuildings.Find(T.id)) { W.Buildings = *Bs; }
+				for (const FWbTownBuilding& Bd : W.Buildings) { W.Landmarks += Bd.bLandmark ? Bd.Count : 0; }
+				W.Built = G ? int32(G->built) : 0;
+				W.Rebuilt = St.Rebuilt.FindRef(T.id);
+				if (const double* A = St.RebuiltAt.Find(T.id)) { W.RebuiltAt = *A; }
 			}
 			if (const double* A = St.GrewAt.Find(T.id)) { W.GrewAt = *A; }
 			if (const double* A = St.TierAt.Find(T.id)) { W.TierAt = *A; }

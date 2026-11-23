@@ -787,6 +787,19 @@ void AWbChainDraw::BuildSurround()
 		SurroundComp->RegisterComponent();
 	}
 	SurroundComp->ClearAllMeshSections();
+	// The surround casts no shadow (05:15: a moving camera lost a quarter of its frame rate; one huge mesh that casts
+	// is drawn into every shadow page the camera uncovers). It still receives the clouds' and the map's shadows.
+	SurroundComp->SetCastShadow(FWbTune::Get().F(TEXT("world.surround_shadows"), 0.0f) > 0.5f);
+	// measured knobs (tools/game/scripts/n3_surround_perf2.txt): whether it feeds Lumen's scene and the distance
+	// fields, its far rings, its water, a plain material in place of the land's
+	const bool bSurLumen = FWbTune::Get().F(TEXT("world.surround_lumen"), 1.0f) > 0.5f;
+	SurroundComp->bAffectDynamicIndirectLighting = bSurLumen;
+	SurroundComp->bAffectDistanceFieldLighting = bSurLumen;
+	SurroundComp->SetVisibleInRayTracing(bSurLumen);
+	const bool bSurFar = FWbTune::Get().F(TEXT("world.surround_far"), 1.0f) > 0.5f;
+	const bool bSurWater = FWbTune::Get().F(TEXT("world.surround_water"), 1.0f) > 0.5f;
+	const bool bSurPlain = FWbTune::Get().F(TEXT("world.surround_material"), 0.0f) > 0.5f;
+	const bool bSurWind = FWbTune::Get().F(TEXT("world.surround_tree_wind"), 0.0f) > 0.5f;
 	for (auto& KV : SurroundSet) { if (KV.Value) { KV.Value->ClearInstances(); } }
 	if (FWbTune::Get().F(TEXT("world.surround"), 1.0f) < 0.5f) { return; }
 	const double T0 = FPlatformTime::Seconds();
@@ -814,7 +827,7 @@ void AWbChainDraw::BuildSurround()
 	const int32 Mirror = FMath::Clamp(int32(FWbTune::Get().F(TEXT("world.surround_mirror"), 72.0f)), 8, 160);
 	TArray<double> Ring;
 	for (int32 D = 0; D <= Mirror; ++D) { Ring.Add(D); }
-	for (double D : { 4.0, 8.0, 16.0, 24.0, 40.0, 56.0, 88.0, 128.0, 190.0, 700.0 }) { Ring.Add(Mirror + D); }
+	if (bSurFar) { for (double D : { 4.0, 8.0, 16.0, 24.0, 40.0, 56.0, 88.0, 128.0, 190.0, 700.0 }) { Ring.Add(Mirror + D); } }
 	const int32 Nr = Ring.Num();
 	// The world beyond is the map mirrored in its edges, again and again (as in a hall of mirrors): a point outside has
 	// the height, the ground and the water of its reflection inside. So nothing is stretched: hills, shores and lakes
@@ -895,8 +908,11 @@ void AWbChainDraw::BuildSurround()
 			Nm[i * Nr + r] = Nn.IsNearlyZero() ? FVector::UpVector : Nn;
 		}
 	}
-	TArray<int32> I, WI;
+	TArray<int32> I, WI, IFar;
 	TArray<FProcMeshTangent> Tan;
+	// measuring: the land beyond world.surround_lit_tiles of the edge in its own section, drawn unlit (-1: all of
+	// it lit, as shipped). What costs the moving camera is the lit pixels themselves, where there was void before.
+	const int32 LitTiles = int32(FWbTune::Get().F(TEXT("world.surround_lit_tiles"), -1.0f));
 	for (int32 i = 0; i + 1 < N; ++i)
 	{
 		for (int32 r = 0; r + 1 < Nr; ++r)
@@ -904,21 +920,29 @@ void AWbChainDraw::BuildSurround()
 			const int32 A = i * Nr + r, B = (i + 1) * Nr + r, Cq = (i + 1) * Nr + r + 1, Dq = i * Nr + r + 1;
 			// split along the diagonal whose ends lie nearer in height (a shore runs smooth, not in saw teeth); both
 			// windings: the strip faces up whichever way round the map it runs
-			if (FMath::Abs(Hh[A] - Hh[Cq]) <= FMath::Abs(Hh[B] - Hh[Dq])) { I.Append({ A, B, Cq, A, Cq, Dq, A, Cq, B, A, Dq, Cq }); }
-			else { I.Append({ A, B, Dq, B, Cq, Dq, A, Dq, B, B, Dq, Cq }); }
+			TArray<int32>& Into = LitTiles >= 0 && Ring[r] >= LitTiles ? IFar : I;
+			if (FMath::Abs(Hh[A] - Hh[Cq]) <= FMath::Abs(Hh[B] - Hh[Dq])) { Into.Append({ A, B, Cq, A, Cq, Dq, A, Cq, B, A, Dq, Cq }); }
+			else { Into.Append({ A, B, Dq, B, Cq, Dq, A, Dq, B, B, Dq, Cq }); }
 			// water over the cells that reach down to it
 			if (Wet[A] || Wet[B] || Wet[Cq] || Wet[Dq]) { WI.Append({ A, B, Cq, A, Cq, Dq, A, Cq, B, A, Dq, Cq }); }
 		}
 	}
 	SurroundComp->CreateMeshSection(0, V, I, Nm, Uv, Col, Tan, false);
-	SurroundComp->SetMaterial(0, Land->GroundMaterial());
+	SurroundComp->SetMaterial(0, bSurPlain ? Game->Assets().LitMaterial() : Land->GroundMaterial());
+	if (IFar.Num())
+	{
+		// the far part unlit: the engine's vertex-colour material (a measurement of what unlit pixels cost, not a look)
+		UMaterialInterface* Unlit = LoadObject<UMaterialInterface>(nullptr, TEXT("/Engine/EngineDebugMaterials/VertexColorViewMode_ColorOnly.VertexColorViewMode_ColorOnly"), nullptr, LOAD_NoWarn | LOAD_Quiet);
+		SurroundComp->CreateMeshSection(2, V, IFar, Nm, Uv, Col, Tan, false);
+		SurroundComp->SetMaterial(2, Unlit ? Unlit : Land->GroundMaterial());
+	}
 	// the water: the map's own (its material, its codes), on the same grid at the water's level
 	{
 		TArray<FVector> Wv; Wv.Reserve(N * Nr);
 		TArray<FVector> Wn; Wn.Init(FVector::UpVector, N * Nr);
 		for (const FVector& P : V) { Wv.Add(FVector(P.X, P.Y, WaterZ)); }
 		UMaterialInterface* Wm = Land->WaterMaterialUsed();
-		if (Wm && WI.Num())
+		if (Wm && WI.Num() && bSurWater)
 		{
 			SurroundComp->CreateMeshSection(1, Wv, WI, Wn, WUv, WCol, Tan, false);
 			SurroundComp->SetMaterial(1, Wm);
@@ -929,6 +953,9 @@ void AWbChainDraw::BuildSurround()
 	{
 		// (world.surround_trees: how many tiles deep; 0: none. Kept modest: every tree there is drawn and shadowed)
 		const int32 Deep = FMath::Min(Mirror, int32(FWbTune::Get().F(TEXT("world.surround_trees"), 30.0f)));
+		// which of them cast a shadow: 0 none, 1 those within world.surround_tree_shadow_tiles of the edge, 2 all
+		const int32 ShadowMode = int32(FWbTune::Get().F(TEXT("world.surround_tree_shadows"), 1.0f));
+		const int32 ShadowDeep = ShadowMode >= 2 ? Deep : ShadowMode == 1 ? int32(FWbTune::Get().F(TEXT("world.surround_tree_shadow_tiles"), 8.0f)) : 0;
 		static const TCHAR* const Broad[4] = { TEXT("tree2_oak_a"), TEXT("tree2_lime_a"), TEXT("tree2_birch_a"), TEXT("tree2_oak_b") };
 		static const TCHAR* const Conifer[2] = { TEXT("tree2_spruce_a"), TEXT("tree2_pine_a") };
 		TMap<FName, TArray<FTransform>> B;
@@ -959,12 +986,36 @@ void AWbChainDraw::BuildSurround()
 					const FName Mesh = T.tree_kind >= 3 ? FName(Conifer[(R >> 20) & 1]) : FName(Broad[(R >> 20) & 3]);
 					if (!Game->Assets().HasArt(Mesh)) { continue; }
 					const double Sc = (T.trees >= 3 ? 0.95 : 0.7) + 0.3 * (((R >> 22) & 255) / 255.0);
-					B.FindOrAdd(Mesh).Add(FTransform(FRotator(0, ((R >> 4) & 1023) * (360.0 / 1024.0), 0), Wb::ToUE(P.X, P.Y, Z), FVector(Sc)));
+					// two groups a mesh: the near ones cast shadows, the far ones do not ("<mesh>|far")
+					const FName Key = D <= ShadowDeep ? Mesh : FName(*(Mesh.ToString() + TEXT("|far")));
+					B.FindOrAdd(Key).Add(FTransform(FRotator(0, ((R >> 4) & 1023) * (360.0 / 1024.0), 0), Wb::ToUE(P.X, P.Y, Z), FVector(Sc)));
 					++Trees;
 				}
 			}
 		}
-		Fill(SurroundSet, B, false);
+		for (const auto& KV : B)
+		{
+			TObjectPtr<UInstancedStaticMeshComponent>& Comp = SurroundSet.FindOrAdd(KV.Key);
+			if (!Comp)
+			{
+				FString Base = KV.Key.ToString(), Far;
+				const bool bFar = Base.Split(TEXT("|"), &Base, &Far);
+				Comp = NewObject<UInstancedStaticMeshComponent>(this);
+				Comp->SetupAttachment(RootComponent);
+				Comp->SetStaticMesh(Game->Assets().Mesh(FName(*Base)));
+				Comp->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+				Comp->SetMobility(EComponentMobility::Movable);
+				Comp->SetCastShadow(!bFar);
+				// as the map's trees: their wind does not throw their shadow pages away every frame
+				Comp->ShadowCacheInvalidationBehavior = EShadowCacheInvalidationBehavior::Rigid;
+				Comp->bAffectDistanceFieldLighting = false;
+				Comp->RegisterComponent();
+				AllComponents.Add(Comp);
+			}
+			// beyond the edge the trees stand still: no wind to work out for them (world.surround_tree_wind 1: as the map's)
+			if (Comp->bEvaluateWorldPositionOffset != bSurWind) { Comp->bEvaluateWorldPositionOffset = bSurWind; Comp->MarkRenderStateDirty(); }
+			Comp->AddInstances(KV.Value, false, true, false);
+		}
 	}
 	UE_LOG(LogWb, Display, TEXT("LogWb: surround: %d edge points, the map mirrored %d tiles and carried out %.0f, %d trees, in %.1f ms"), N, Mirror, Ring[Nr - 1], Trees, (FPlatformTime::Seconds() - T0) * 1000.0);
 }

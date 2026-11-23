@@ -1,0 +1,49 @@
+# The last question about the surround's cost: are its pixels dear because they are lit? The same tour:
+#   b  no surround     a  as shipped     u8  lit for 8 tiles beyond the edge, unlit further out     u0  all of it unlit
+#   t0 as shipped without trees          v   as shipped, virtual shadow maps off (and b2: no surround, the same)
+#   UE_SLOT_EXCLUSIVE=1 tools/game/run.sh surround-perf3 tools/game/scripts/n3_surround_perf3.txt --res 3440x1440
+world camps 1
+world mines 1
+console wb.Set world.surround 0
+seed 1
+play
+speed 1
+fps free
+preset 3
+cam 80 40 -45 60
+waitsec 8
+perf b_tour 10 tour
+console wb.Set world.surround 1
+seed 1
+cam 80 40 -45 60
+waitsec 5
+perf a_tour 10 tour
+console wb.Set world.surround_lit_tiles 8
+seed 1
+cam 80 40 -45 60
+waitsec 5
+perf u8_tour 10 tour
+console wb.Set world.surround_lit_tiles 0
+seed 1
+cam 80 40 -45 60
+waitsec 5
+perf u0_tour 10 tour
+console wb.Set world.surround_lit_tiles -1
+console wb.Set world.surround_trees 0
+seed 1
+cam 80 40 -45 60
+waitsec 5
+perf t0_tour 10 tour
+console wb.Set world.surround_trees 30
+console r.Shadow.Virtual.Enable 0
+seed 1
+cam 80 40 -45 60
+waitsec 5
+perf v_tour 10 tour
+console wb.Set world.surround 0
+seed 1
+cam 80 40 -45 60
+waitsec 5
+perf b2_tour 10 tour
+console r.Shadow.Virtual.Enable 1
+quit

@@ -386,6 +386,15 @@ struct FWbBuildSite
 	double StartedAt = 0.0; // FPlatformTime::Seconds()
 };
 
+/** A kind of building a town has, with how many: its houses by kind and the landmarks its class has brought. */
+struct FWbTownBuilding
+{
+	FName Id;               // "cottage", "terrace", "shop", "inn", "farm", "church", "town_hall", "square" (wbg::HouseKind)
+	FName Picture;          // "house_<Id>"
+	int32 Count = 0;
+	bool bLandmark = false; // a church, an inn, a town hall, a square
+};
+
 struct FWbTown
 {
 	uint32 Id = 0;          // the core's town id (open_town_<Id>)
@@ -414,6 +423,12 @@ struct FWbTown
 	double TierAt = -1e9;   // ... when it last rose a tier (the celebration)
 	FIntPoint GrewTile = FIntPoint(-1, -1);  // where that house stands
 	bool bLit = false;      // a station being placed would serve this town (its label or chip lights up)
+	// ---- its gains (the last round) ----
+	TArray<FWbTownBuilding> Buildings;  // what it is made of now, by kind (only kinds it has); the landmarks among them
+	int32 Landmarks = 0;    // churches, inns, town halls and squares it has now
+	int32 Built = 0;        // houses it has built since the game began (the core's count, kept in the save)
+	int32 Rebuilt = 0;      // houses it has rebuilt larger since this map was started or loaded (not kept in the save)
+	double RebuiltAt = -1e9;    // FPlatformTime::Seconds() of the last of those
 };
 
 // ------------------------------------------------------------------------------------------------ 2b: goods on the move

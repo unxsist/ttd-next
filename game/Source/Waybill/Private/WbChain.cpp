@@ -12,12 +12,13 @@
 
 namespace
 {
-	// The goods in this step, and the next one shown locked in the stock strip (not in the core yet).
-	constexpr int32 kBricks = 2;
+	// 2b: the goods' pictures by index, as the chain's goods table has them (the core's goods, then the ones the game
+	// adds: stand-ins until the core has them, passengers, and the next age's first good shown locked in the strip).
+	TArray<FName> GGoodPictures;
 	FName GoodPicture(int32 G)
 	{
-		if (G == kBricks) { return TEXT("good_bricks"); }
-		const std::string K = wbg::Core::good_key(uint8(FMath::Clamp(G, 0, 255)));
+		if (GGoodPictures.IsValidIndex(G)) { return GGoodPictures[G]; }
+		const std::string K = G >= 0 && G < wbg::Core::good_count() ? wbg::Core::good_key(uint8(G)) : std::string();
 		return K.empty() ? FName(TEXT("good_none")) : FName(*(FString(TEXT("good_")) + UTF8_TO_TCHAR(K.c_str())));
 	}
 
@@ -88,6 +89,7 @@ void FWbChain::Reset()
 	bFilled = false;
 	SeenStockRev = ~0ull;
 	Plan.Reset();
+	ResetAge();     // 2b
 	// the Works tool's kinds (2a: the sawmill)
 	{
 		const wbg::WorksKindInfo K = wbg::Core::works_kind(1);
@@ -104,7 +106,7 @@ int64 FWbChain::StockOf(int32 Good) const
 {
 	for (const FWbStockChip& C : StockV) { if (C.Good == Good && !C.bLocked) { return C.Count; } }
 	// a good the strip does not show (logs: counted, never spent) is still in the core's stock
-	return Game && Good >= 0 && Good < 256 ? int64(Game->Core().stock(uint8(Good))) : 0;
+	return Game && Good >= 0 && Good < wbg::Core::good_count() ? int64(Game->Core().stock(uint8(Good))) : 0;
 }
 
 const FWbSite* FWbChain::Site(EWbSiteKind Kind, uint32 Id) const
@@ -126,6 +128,8 @@ const FWbSite* FWbChain::SiteAt(int32 X, int32 Y) const
 void FWbChain::Tick(float Dt)
 {
 	Fill();
+	FillAge(Dt);     // 2b: towns, fuel, passengers, goods on the move, the age, the guide
+	TickSaves(Dt);   // 2b: the autosave
 	const double Now = FPlatformTime::Seconds();
 	for (int32 I = NewsV.Num() - 1; I >= 0; --I)
 	{
@@ -155,12 +159,35 @@ void FWbChain::Fill()
 			G.Name = UTF8_TO_TCHAR(wbg::Core::good_name(uint8(I)).c_str()); G.bRaw = wbg::Core::good_raw(uint8(I));
 			GoodsV.Add(G);
 		}
-		FWbGood B; B.Index = kBricks; B.Id = TEXT("bricks"); B.Picture = GoodPicture(kBricks); B.Name = TEXT("Bricks");
-		GoodsV.Add(B);
+		// 2b: the age's goods the core does not have yet (stand-ins), passengers, and the next age's first good
+		auto Has = [this](const TCHAR* Id) { for (const FWbGood& X : GoodsV) { if (X.Id == Id) { return true; } } return false; };
+		auto Add = [this](const TCHAR* Id, const TCHAR* Name, bool bRawGood)
+		{
+			FWbGood B; B.Index = GoodsV.Num(); B.Id = Id; B.Picture = FName(*(FString(TEXT("good_")) + Id)); B.Name = Name; B.bRaw = bRawGood;
+			GoodsV.Add(B);
+		};
+		bAgeStandIn = !Has(TEXT("coal"));
+		if (!Has(TEXT("coal"))) { Add(TEXT("coal"), TEXT("Coal"), true); }
+		if (!Has(TEXT("iron_ore"))) { Add(TEXT("iron_ore"), TEXT("Iron ore"), true); }
+		if (!Has(TEXT("iron"))) { Add(TEXT("iron"), TEXT("Iron"), false); }
+		if (!Has(TEXT("passengers"))) { Add(TEXT("passengers"), TEXT("Passengers"), false); }
+		Add(TEXT("bricks"), TEXT("Bricks"), false);
+		GGoodPictures.Reset();
+		for (FWbGood& X : GoodsV)
+		{
+			X.bStock = X.Id == TEXT("timber") || X.Id == TEXT("coal") || X.Id == TEXT("iron");
+			X.bFuel = X.Id == TEXT("coal");
+			X.bPeople = X.Id == TEXT("passengers");
+			GGoodPictures.Add(X.Picture);
+		}
 	}
-	for (FWbGood& G : GoodsV) { G.bInPlay = std::find(InPlay.begin(), InPlay.end(), uint8(G.Index)) != InPlay.end(); }
-	if (C.stock_revision() != SeenStockRev || StockV.Num() == 0)
+	const bool bStandInShow = bAgeStandIn && FWbTune::Get().F(TEXT("age.standin_show"), 0.0f) > 0.5f;
+	for (FWbGood& G : GoodsV)
 	{
+		G.bInPlay = std::find(InPlay.begin(), InPlay.end(), uint8(G.Index)) != InPlay.end();
+		if (bStandInShow && G.Id == TEXT("coal")) { G.bInPlay = true; }
+	}
+	{     // 2b: every frame (four chips): a good coming into play changes the strip without changing a count
 		SeenStockRev = C.stock_revision();
 		TArray<FWbStockChip> Old = StockV;
 		StockV.Reset();
@@ -168,21 +195,24 @@ void FWbChain::Fill()
 		// loaded but pay for nothing, so their chip only ever grew (the playtest's finding 11: "money that cannot be
 		// spent"). Where logs are is shown on the map's chips. chain.strip_unspent 1 shows every good in play again.
 		const bool bShowUnspent = FWbTune::Get().F(TEXT("chain.strip_unspent"), 0.0f) > 0.5f;
-		for (uint8 G : InPlay)
+		// 2b: the strip shows what can be spent: timber, coal, iron (a good not in play yet as a dimmed chip with its
+		// node's padlock), then the next age's first good, locked.
+		for (const FWbGood& Gd : GoodsV)
 		{
-			bool bRawGood = false;
-			for (const FWbGood& Gd : GoodsV) { if (Gd.Index == int32(G)) { bRawGood = Gd.bRaw; } }
-			if (!bShowUnspent && bRawGood) { continue; }     // when a raw good pays for something (coal as fuel), list it here
-			FWbStockChip S; S.Good = G; S.Picture = GoodPicture(G); S.Count = C.stock(G);
+			const bool bShown = Gd.bStock || (bShowUnspent && Gd.bInPlay);
+			if (!bShown) { continue; }
+			FWbStockChip S; S.Good = Gd.Index; S.Picture = Gd.Picture;
+			if (!Gd.bInPlay && !bSandbox) { S.bLocked = true; S.LockedBy = Gd.Id; StockV.Add(S); continue; }     // the node that opens coal is "coal", iron "iron"
+			S.Count = Gd.Index < wbg::Core::good_count() ? C.stock(uint8(Gd.Index)) : 0;
 			for (const FWbStockChip& O : Old)
 			{
-				if (O.Good != G || O.bLocked) { continue; }
+				if (O.Good != Gd.Index || O.bLocked) { continue; }
 				S.LastChange = O.LastChange; S.ChangedAt = O.ChangedAt;
 				if (O.Count != S.Count) { S.LastChange = S.Count - O.Count; S.ChangedAt = Now; }
 			}
 			StockV.Add(S);
 		}
-		FWbStockChip L; L.Good = kBricks; L.Picture = GoodPicture(kBricks); L.bLocked = true; L.LockedBy = TEXT("brick");
+		FWbStockChip L; L.Good = GoodIndex(TEXT("bricks")); L.Picture = GoodPicture(L.Good); L.bLocked = true; L.LockedBy = TEXT("next_age");
 		StockV.Add(L);
 	}
 
@@ -477,6 +507,7 @@ void FWbChain::PostNews(EWbNewsKind Kind, FName Picture, const FString& Line, FI
 bool FWbChain::Action(const FString& Id)
 {
 	if (!Game) { return false; }
+	if (ActionAge(Id) || ActionSave(Id)) { return true; }     // 2b: towns, sites, the age; saving
 	if (Id == TEXT("research_open")) { bResearchOpen = !bResearchOpen; return true; }
 	if (Id == TEXT("research_close")) { bResearchOpen = false; return true; }
 	if (Id.StartsWith(TEXT("research_select_")))

@@ -16,12 +16,11 @@
 
 namespace
 {
-	int32 GoodIndex(const FString& S)
+	/** A good in a script line: its id (logs, timber, coal, iron_ore, iron, passengers) or its index. */
+	int32 ScriptGood(const FWbChain& Ch, const FString& S)
 	{
-		if (S == TEXT("logs")) { return 0; }
-		if (S == TEXT("timber")) { return 1; }
-		if (S == TEXT("bricks")) { return 2; }
-		return FCString::Atoi(*S);
+		const int32 I = Ch.GoodIndex(FName(*S));
+		return I >= 0 ? I : FCString::Atoi(*S);
 	}
 	bool Compare(int64 Have, const FString& Op, int64 Want)
 	{
@@ -216,7 +215,7 @@ bool FWbChain::ScriptExpect(const TArray<FString>& A, bool& bOk, FString& Found)
 	auto I = [&](int32 k) { return A.Num() > k ? FCString::Atoi(*A[k]) : 0; };
 	if (W == TEXT("stock"))     // expect stock GOOD OP N
 	{
-		const int64 V = StockOf(GoodIndex(S(2)));
+		const int64 V = StockOf(ScriptGood(*this, S(2)));
 		bOk = Compare(V, S(3), I(4)); Found = FString::Printf(TEXT("%lld"), (long long)V);
 		return true;
 	}
@@ -234,7 +233,7 @@ bool FWbChain::ScriptExpect(const TArray<FString>& A, bool& bOk, FString& Found)
 		if (K == EWbSiteKind::Station) { Site = this->Site(K, uint32(I(3))); }
 		else { int32 n = 0; for (const FWbSite& X : SitesV) { if (X.Kind == K && n++ == I(3)) { Site = &X; break; } } }
 		int32 V = 0;
-		if (Site) { for (const FWbGoodCount& G : Site->Waiting) { if (G.Good == GoodIndex(S(4))) { V = G.Count; } } }
+		if (Site) { for (const FWbGoodCount& G : Site->Waiting) { if (G.Good == ScriptGood(*this, S(4))) { V = G.Count; } } }
 		bOk = Site && Compare(V, S(5), I(6)); Found = Site ? FString::FromInt(V) : TEXT("no such place");
 		return true;
 	}
@@ -242,7 +241,7 @@ bool FWbChain::ScriptExpect(const TArray<FString>& A, bool& bOk, FString& Found)
 	{
 		const FWbTrainCargo T = TrainCargo(uint32(I(2)));
 		int32 V = 0;
-		for (const FWbGoodCount& G : T.Totals) { if (G.Good == GoodIndex(S(3))) { V = G.Count; } }
+		for (const FWbGoodCount& G : T.Totals) { if (G.Good == ScriptGood(*this, S(3))) { V = G.Count; } }
 		bOk = T.Train && Compare(V, S(4), I(5)); Found = FString::FromInt(V);
 		return true;
 	}
@@ -251,14 +250,14 @@ bool FWbChain::ScriptExpect(const TArray<FString>& A, bool& bOk, FString& Found)
 		const FWbCost& P = PreviewCostV;
 		if (S(2) == TEXT("free")) { bOk = P.bValid && P.bFree; Found = P.bValid ? (P.bFree ? TEXT("free") : TEXT("costs")) : TEXT("no preview"); return true; }
 		int32 V = 0;
-		for (const FWbGoodCount& G : P.Needs) { if (G.Good == GoodIndex(S(2))) { V = G.Count; } }
+		for (const FWbGoodCount& G : P.Needs) { if (G.Good == ScriptGood(*this, S(2))) { V = G.Count; } }
 		bOk = P.bValid && Compare(V, S(3), I(4)); Found = P.bValid ? FString::FromInt(V) : TEXT("no preview");
 		return true;
 	}
 	if (W == TEXT("missing"))     // expect missing GOOD: the preview is short of that good
 	{
 		bool bHas = false; int32 V = 0;
-		for (const FWbGoodCount& G : PreviewCostV.Missing) { if (G.Good == GoodIndex(S(2))) { bHas = true; V = G.Count; } }
+		for (const FWbGoodCount& G : PreviewCostV.Missing) { if (G.Good == ScriptGood(*this, S(2))) { bHas = true; V = G.Count; } }
 		bOk = bHas; Found = bHas ? FString::Printf(TEXT("%d short"), V) : TEXT("not short");
 		return true;
 	}

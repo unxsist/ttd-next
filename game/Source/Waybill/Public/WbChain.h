@@ -14,11 +14,18 @@
 //
 // Stability: the interface helpers build against this file. Fields are only ever added; any change is listed in
 // the notes of step 2a under "WbChain.h changes".
+//
+// Step 2b, the first age (the notes of step 2b-first-age, the notes of step 2b): everything marked "2b" below was added
+// on 2026-11-23 for coal and fuel, ore and iron, passengers, towns that grow, ten nodes, the age's gate and saving.
+// Nothing of 2a was renamed or removed. Until the core's age is in (core-age, branch n3-core) the 2b parts hold
+// stand-in data: IsAgeStandIn(). Goods are told apart by FWbGood::Id ("coal", "iron"), never by a fixed index: the
+// indices follow the core's and settle when it lands (GoodIndex(Id)).
 #pragma once
 
 #include "CoreMinimal.h"
 
 class UWbGame;
+class UTexture2D;
 
 // ------------------------------------------------------------------------------------------------ goods and the stock
 
@@ -31,6 +38,10 @@ struct FWbGood
 	FString Name;           // "Logs" (English; WbTr when drawn)
 	bool bRaw = false;      // cut or dug from the map (logs); else made at a works (timber)
 	bool bInPlay = false;   // open in this game: shown in the stock strip
+	// ---- 2b ----
+	bool bStock = false;    // a good the strip shows because it can be spent: timber, coal, iron
+	bool bFuel = false;     // engines burn it (coal)
+	bool bPeople = false;   // passengers: counted like a good on platforms and in coaches, never in the stock
 };
 
 /** A chip of the stock strip (top left): one per good in play, then one dimmed chip with a padlock for the next good. */
@@ -43,6 +54,13 @@ struct FWbStockChip
 	double ChangedAt = -1e9;    // FPlatformTime::Seconds() of that change: the strip ticks / flashes for a moment
 	bool bLocked = false;   // the "next good" chip: dimmed, a padlock
 	FName LockedBy;         // that chip's node (FWbNode::Id), for its hover picture
+	// ---- 2b ----
+	bool bFuel = false;     // engines burn this good (coal)
+	bool bLow = false;      // a fuel good that runs low: less than a few minutes of what the trains burn now (the warning)
+	bool bEmpty = false;    // a fuel good at nothing while engines want it: they crawl
+	float BurnPerMinute = 0.0f;     // what the company's trains burn of it a minute now (0: nothing burns it)
+	float MadePerMinute = 0.0f;     // what came into the stock a minute over the last minutes
+	float MinutesLeft = -1.0f;      // Count / (burn - made) when it shrinks; -1 when it does not
 };
 
 /** A count of one good with its picture (piles, platforms, wagons, costs). */
@@ -56,7 +74,24 @@ struct FWbGoodCount
 
 // ------------------------------------------------------------------------------------------------ places
 
-enum class EWbSiteKind : uint8 { Camp = 0, Works = 1, Station = 2 };
+/** Camp stands for every raw source on the map (2b: a woodcutters' camp, a coal pit, an ore mine: FWbSite::Source says
+ *  which); Works for every works the player places (FWbSite::WorksKind: 0 sawmill, 1 ironworks). */
+enum class EWbSiteKind : uint8 { Camp = 0, Source = 0 /* 2b: the same value, the better name */, Works = 1, Station = 2 };
+
+/** 2b: why nothing happens at a place (the core's wb::Stall, and three more), for a small picture over it. */
+enum class EWbStall : uint8
+{
+	None = 0,
+	NoStation = 1,      // a source or works with no station in reach
+	PileFull = 2,       // a source whose pile and station are both full
+	NoInput = 3,        // a works with nothing to work
+	ReachesNothing = 4, // a station that reaches no source, works or houses
+	NothingFits = 5,    // a train at a station: goods wait, none of its wagons takes them
+	WaitsTurn = 6,      // a train at a station: a train that came first takes the goods
+	Dormant = 7,        // a source whose node has not opened yet (the padlock)
+	LacksInput = 8,     // a works with two inputs that has one and not the other: FWbSite::Lacks says which
+	NoFuel = 9,         // a train that crawls: the stock has no coal
+};
 
 /** A woodcutters' camp, a works (sawmill) or a station, as its chip over the world and its panel show it. */
 struct FWbSite
@@ -79,6 +114,33 @@ struct FWbSite
 	TArray<int32> Linked;
 	int32 Turn = 0;         // quarter turns of the model (camps face their open side away from the wood; a works as placed)
 	int32 Stack = 0;        // a works: its output stack as drawn, 0 (bearers) .. 4 (full)
+	// ---- 2b ----
+	FName KindId;           // "camp", "coal_pit", "ore_mine", "sawmill", "ironworks", "station"
+	int32 Source = -1;      // a source on the map: 0 camp, 1 coal pit, 2 ore mine (-1: not a source)
+	bool bDormant = false;  // a source whose node has not opened: drawn asleep, a padlock on its chip
+	FName LockedBy;         // a dormant source: the node that wakes it (FWbNode::Id) ...
+	FName LockedPicture;    // ... and that node's picture
+	double WokeAt = -1e9;   // FPlatformTime::Seconds() when a source woke (its node opened): a short event at it
+	/** A works: one per good it takes (Count waiting to be worked, Cap its yard). The ironworks has two. */
+	TArray<FWbGoodCount> Inputs;
+	/** A source or works: one per good it makes (Count in its own pile, Cap the pile). */
+	TArray<FWbGoodCount> Outputs;
+	/** A works that stands still for want of goods: the goods (indices) it has none of. Empty when it works or when
+	 *  nothing has ever been brought. The ironworks with ore and no coal: [coal]. */
+	TArray<int32> Lacks;
+	EWbStall Stall = EWbStall::None;
+	FName StallPicture;     // "stall_no_station", "stall_pile_full", "stall_no_input", "stall_reaches_nothing",
+	                        // "stall_dormant", "stall_lacks_input"; None when all is well
+	float PerMinute = 0.0f; // a source or works: units a minute while it works (its rate, at normal speed)
+	float Recent = 0.0f;    // units it really made in the last game minute
+	double LastMadeAt = -1e9;   // FPlatformTime::Seconds() of its last unit
+	int32 Pile = 0;         // a source's pile as drawn, 0 (bare) .. 4 (full); a works' input yard the same
+	// a station
+	int32 Passengers = 0;   // waiting on its platforms
+	int32 PassengerCap = 0; // the most that wait here (0: it reaches no houses)
+	uint32 Town = 0;        // the town whose houses it reaches (FWbTown::Id; 0 none)
+	TArray<int32> Gives;    // goods that come in here to be loaded (a source it reaches; passengers when it has a town)
+	TArray<int32> Takes;    // goods it takes off trains (a works it reaches uses them; a town that wants them)
 };
 
 /** A kind of works the Works tool places (works_kind_<Index>). */
@@ -94,6 +156,9 @@ struct FWbWorksKind
 	bool bLocked = false;
 	FName LockedBy;
 	uint8 CoreKind = 1;     // the core's works kind (wbg::WorksKindInfo: 0 camp, 1 sawmill)
+	// ---- 2b ----
+	FName LockedPicture;    // the picture of the node that opens it
+	float PerMinute = 0.0f; // units a minute while it has what it takes
 };
 
 // ------------------------------------------------------------------------------------------------ trains
@@ -108,6 +173,7 @@ struct FWbVehicleLoad
 	FName GoodPicture;
 	int32 Amount = 0;
 	int32 Capacity = 0;     // 0: carries nothing (engine)
+	bool bPeople = false;   // 2b: a coach: Good is passengers, Amount the people aboard
 };
 
 enum class EWbCargoState : uint8 { Moving = 0, Loading = 1, Unloading = 2, WaitingFull = 3 };
@@ -119,6 +185,41 @@ struct FWbTrainCargo
 	EWbCargoState State = EWbCargoState::Moving;
 	uint32 AtStation = 0;   // the station it loads or unloads at (0 none)
 	TArray<FWbGoodCount> Totals;        // per good: amount aboard and the capacity for it
+	// ---- 2b: fuel, the crawl, passengers ----
+	bool bBurns = false;    // its engine burns fuel from the stock (the tank engine never does)
+	int32 FuelGood = -1;    // what it burns (coal)
+	FName FuelPicture;      // "good_coal"
+	float BurnPerMinute = 0.0f;     // what it burns a minute as it runs now (heavier trains burn more; 0 standing)
+	float BurnPer100Tiles = 0.0f;   // what this train burns over a hundred tiles (for the card)
+	bool bCrawling = false; // the stock has no fuel: it runs at a fraction of its speed, with thin steam
+	float CrawlFactor = 1.0f;       // that fraction (1 when it runs freely)
+	int32 Passengers = 0;   // people aboard, all coaches
+	int32 PassengerCap = 0;
+	EWbStall Stall = EWbStall::None;    // NothingFits, WaitsTurn, NoFuel
+	FName StallPicture;     // "stall_nothing_fits", "stall_waits_turn", "stall_no_fuel"
+};
+
+/** 2b: a vehicle kind as the buy tiles, the bar and the research tree show it. */
+struct FWbVehicleInfo
+{
+	uint8 Kind = 0;         // wbg::VehicleKind (buy_<Kind>)
+	FName Id;               // "tank_engine", "tender_engine", "goods_engine", "log_wagon", "open_wagon", "coal_wagon",
+	                        // "ore_wagon", "flat_wagon", "coach", "covered_van" (the core's keys)
+	FName Picture;          // "veh_<Id>"
+	FString Name;
+	bool bEngine = false;
+	bool bBurns = false;    // an engine that burns fuel
+	int32 FuelGood = -1;
+	FName FuelPicture;
+	float BurnPer100Tiles = 0.0f;   // alone; a train's own figure is in FWbTrainCargo
+	int32 Good = -1;        // a wagon: what it carries (-1 nothing)
+	FName GoodPicture;
+	int32 Capacity = 0;
+	bool bPeople = false;
+	int32 TopSpeedKmh = 0, PowerKw = 0;
+	bool bInAge = true;     // offered in this age (false: a later age's)
+	bool bLocked = false;
+	FName LockedBy, LockedPicture;
 };
 
 /** One order line's chain flags (the order itself, its station and non-stop are in the core's orders). */
@@ -145,7 +246,17 @@ struct FWbCost
 
 // ------------------------------------------------------------------------------------------------ research
 
-enum class EWbDeedKind : uint8 { Made = 0, TrainsRunning = 1, TownsLinked = 2, Stations = 3, Delivered = 4, TrainsOwned = 5 /* trains with an engine and a wagon, in a depot or not */ };
+enum class EWbDeedKind : uint8
+{
+	Made = 0, TrainsRunning = 1, TownsLinked = 2, Stations = 3, Delivered = 4, TrainsOwned = 5 /* trains with an engine and a wagon, in a depot or not */,
+	// ---- 2b ----
+	Loaded = 6,             // a raw good loaded onto trains since the game began (coal): Good, picture the good's
+	PassengersCarried = 7,  // passengers set down in another town since the game began: "deed_passengers"
+	TownsServed = 8,        // towns with a station that trains call at: "deed_towns_served"
+	TownSize = 9,           // a town of a size (Need: the size; Have: the largest town's): "deed_town_size"
+	SourcesServed = 10,     // sources of a kind served by a station (Good: what they give): "deed_sources"
+	NodesOpen = 11,         // the gate: every other node of the age open: "deed_nodes"
+};
 
 struct FWbDeed
 {
@@ -156,6 +267,9 @@ struct FWbDeed
 	int32 Need = 0;
 	bool bDone = false;
 	FString Text;           // short English: "timber made", "trains under way", "towns linked", "stations"
+	// ---- 2b ----
+	int32 Tier = -1;        // TownSize: the tier the size stands for (EWbTownTier as a number: 1 village .. 3 city)
+	uint32 Town = 0;        // TownSize: the town nearest to it now (the card's "go there")
 };
 
 /** Open: done, its things can be built. Ready: can be selected. Selected: being worked on (one at a time).
@@ -177,6 +291,14 @@ struct FWbNode
 	TArray<int32> After;    // nodes drawn before it (a line from each); none in this step but the "later" ones
 	double OpenedAt = -1e9; // FPlatformTime::Seconds() when it opened (a short glow)
 	uint32 CoreId = 0;      // the core's node id
+	// ---- 2b ----
+	int32 Age = 0;          // the age it belongs to (0 the first)
+	bool bGate = false;     // the age's gate ("The next age"): the door to the next age, opening it ends the age
+	/** The controls that wake when it opens, as action ids ("tool_signal", "buy_3", "works_kind_1", "tool_tunnel",
+	 *  "bridge_long", "station_big"), each with the bar button it lives under in Buttons (same length:
+	 *  "tool_signal", "trains", "tool_works", "tool_tunnel", "tool_bridge", "tool_station"). */
+	TArray<FName> Unlocks;
+	TArray<FName> Buttons;
 };
 
 /** A thing that may be locked, by its action id (tool_signal, tool_tunnel, buy_<kind>, sig_kind_<n>, bridge_long). */
@@ -189,7 +311,17 @@ struct FWbLock
 
 // ------------------------------------------------------------------------------------------------ news
 
-enum class EWbNewsKind : uint8 { FirstArrival = 0, NodeOpened = 1, Crash = 2, TrainWaits = 3, DepotBlocked = 4, FirstMade = 5 };
+enum class EWbNewsKind : uint8
+{
+	FirstArrival = 0, NodeOpened = 1, Crash = 2, TrainWaits = 3, DepotBlocked = 4, FirstMade = 5,
+	// ---- 2b ----
+	TrainCrawls = 6,        // a train out of coal ("stall_no_fuel"; goes with CoalLow, one icon for all of them)
+	CoalLow = 7,            // the stock's fuel runs low
+	TownGrew = 8,           // a town rose a tier (hamlet to village ...): its picture
+	WorksStarved = 9,       // a works lacks an input for a while: the works' picture, FWbNews::Good what it lacks
+	AgeDone = 10,           // the age's gate opened
+	SourceWoke = 11,        // coal pits or ore mines woke (their node opened): the camera goes to the nearest
+};
 
 /** An icon of the tray (top right). Newest first. They leave by themselves (Life runs to 0). */
 struct FWbNews
@@ -203,6 +335,234 @@ struct FWbNews
 	bool bNew = true;       // not hovered or clicked yet (the dot)
 	double PostedAt = 0.0;  // FPlatformTime::Seconds()
 	float Life = 1.0f;      // 1 when posted, 0 when gone (fade in the last part)
+	// ---- 2b ----
+	int32 Good = -1;        // the good it is about (-1 none)
+	uint32 Town = 0;        // the town it is about
+};
+
+// ------------------------------------------------------------------------------------------------ 2b: towns
+
+enum class EWbTownTier : uint8 { Hamlet = 0, Village = 1, Town = 2, City = 3 };
+
+/** What a town wants and what it got (timber and coal, once "Town supplies" is open). */
+struct FWbTownWant
+{
+	int32 Good = 0;
+	FName Picture;
+	bool bOpen = false;     // towns want it now (its node is open); else shown dimmed with the node's padlock
+	FName LockedBy, LockedPicture;
+	int64 Got = 0;          // delivered to this town in all
+	float Fed = 0.0f;       // 0..1: how well it is supplied now (1: as much as speeds its growth fully)
+	double GotAt = -1e9;    // FPlatformTime::Seconds() of the last delivery
+};
+
+/** A building site of a growing town: a plot being built on, or a piece of street being laid. It settles into the
+ *  house (the town's houses are redrawn the moment Progress reaches 1). */
+struct FWbBuildSite
+{
+	uint32 Id = 0;
+	uint32 Town = 0;
+	FIntPoint Tile = FIntPoint(-1, -1);
+	FVector World = FVector::ZeroVector;    // the middle of the tile on the land
+	int32 Kind = 0;         // 0 a house, 1 a larger building (terrace, shop), 2 a piece of street
+	int32 Turn = 0;         // quarter turns: the side it faces its street
+	float Progress = 0.0f;  // 0..1
+	double StartedAt = 0.0; // FPlatformTime::Seconds()
+};
+
+struct FWbTown
+{
+	uint32 Id = 0;          // the core's town id (open_town_<Id>)
+	FString Name;
+	FName Picture;          // "town_hamlet", "town_village", "town_town", "town_city"
+	FIntPoint Centre = FIntPoint(0, 0);
+	FIntRect Tiles;         // its bounds
+	FVector Anchor = FVector::ZeroVector;   // where its label hangs
+	int32 Houses = 0;
+	int32 Size = 0;         // the number research asks for (people)
+	EWbTownTier Tier = EWbTownTier::Hamlet;
+	FString TierName;       // "Hamlet", "Village", "Town", "City"
+	int32 NextTierAt = 0;   // the size of the next tier (0: a city already)
+	float TierProgress = 0.0f;  // 0..1 from this tier's size to the next
+	float Growth = 0.0f;    // 0..1 towards its next house (the bar)
+	int32 Pace = 0;         // 0 asleep (nobody serves it), 1 slow, 2 steady, 3 fast (supplied as well)
+	bool bServed = false;   // a station reaches its houses
+	bool bLinked = false;   // joined to another town by track (the "towns linked" deed counts it)
+	TArray<int32> Stations; // its stations (indices into Sites())
+	int32 Waiting = 0;      // passengers waiting at all its stations
+	int64 Left = 0, Arrived = 0;    // passengers who left from here / got off here, in all
+	float PassengersPerMinute = 0.0f;   // both ways, over the last minutes
+	TArray<FWbTownWant> Wants;
+	TArray<FWbBuildSite> Sites;     // what is being built there now
+	double GrewAt = -1e9;   // FPlatformTime::Seconds() when a house last finished
+	double TierAt = -1e9;   // ... when it last rose a tier (the celebration)
+	FIntPoint GrewTile = FIntPoint(-1, -1);  // where that house stands
+};
+
+// ------------------------------------------------------------------------------------------------ 2b: goods on the move
+
+/** Goods that were made, loaded, set down, spent or burnt: each with a place on the map and a count, so the interface
+ *  can fly them between that place and the stock strip. Stock says what the strip's count did. */
+enum class EWbGoodsEventKind : uint8
+{
+	Made = 0,       // a works made it (timber, iron): from the works to the strip
+	Loaded = 1,     // onto a train at a station (a raw stock good, coal, counts in the stock here)
+	Unloaded = 2,   // off a train at a station (to a works; the stock does not change)
+	Spent = 3,      // the stock paid for something built: from the strip to the place
+	Refund = 4,     // undo gave it back: from the place to the strip
+	Burned = 5,     // a train's fuel, a few at a time: from the strip to the engine
+	Delivered = 6,  // to a town that wants it (used up there)
+	Boarded = 7,    // passengers got on
+	Alighted = 8,   // passengers got off in another town
+};
+
+struct FWbGoodsEvent
+{
+	uint64 Seq = 0;         // only grows; remember the last you showed
+	EWbGoodsEventKind Kind = EWbGoodsEventKind::Made;
+	int32 Good = 0;
+	FName Picture;
+	int32 Count = 0;        // always positive
+	int32 Stock = 0;        // what the stock's count of Good did: +Count, -Count, or 0 (it did not change)
+	FIntPoint Tile = FIntPoint(-1, -1);
+	FVector World = FVector::ZeroVector;    // where on the map (a little above the thing)
+	double At = 0.0;        // FPlatformTime::Seconds()
+	uint32 Train = 0, Station = 0, Works = 0, Town = 0;     // whichever it is about (the core's ids)
+};
+
+/** Something happened in the world worth a flourish or a sound. */
+enum class EWbWorldEventKind : uint8
+{
+	NodeOpened = 0,     // Id: the node's index
+	GateOpened = 1,     // the age is done (Id: the gate node's index)
+	WorksPlaced = 2,    // Id: the works
+	SourceWoke = 3,     // Id: the source
+	HouseStarted = 4,   // a building site appeared (Id: the town)
+	HouseBuilt = 5,     // it settled into a house (Id: the town)
+	TownTier = 6,       // a town rose a tier (Id: the town)
+	CrawlBegan = 7,     // Id: the train
+	CrawlEnded = 8,     // Id: the train
+	Saved = 9,          // the game saved itself or was saved (Id: 1 by hand)
+	WorksStarted = 10,  // a works began to work (Id: the works)
+	WorksStopped = 11,  // ... stood still (Id: the works)
+};
+
+struct FWbWorldEvent
+{
+	uint64 Seq = 0;
+	EWbWorldEventKind Kind = EWbWorldEventKind::NodeOpened;
+	uint32 Id = 0;
+	FName Picture;
+	FIntPoint Tile = FIntPoint(-1, -1);     // (-1: nowhere on the map)
+	FVector World = FVector::ZeroVector;
+	double At = 0.0;
+};
+
+// ------------------------------------------------------------------------------------------------ 2b: the age
+
+struct FWbAge
+{
+	int32 Index = 0;        // 0 the first age
+	FName Id;               // "age_1" .. "age_6"
+	FName Picture;          // "age_1" ..
+	FString Name;           // "The first age" (English; the names are open)
+	bool bCurrent = false;
+	bool bDone = false;     // its gate opened
+	bool bInGame = false;   // built (the first only, in 2b)
+	int32 Gate = -1;        // its gate node (index into Nodes())
+	int32 NodesOpen = 0, NodesTotal = 0;
+	double DoneAt = -1e9;   // FPlatformTime::Seconds() when the gate opened
+};
+
+// ------------------------------------------------------------------------------------------------ 2b: life (for WbPeople, WbWorksLife)
+
+/** A train taking goods on or setting them down, with the works or source they go to or come from: the crane swings
+ *  while this is listed. */
+struct FWbLoadingAt
+{
+	uint32 Train = 0, Station = 0;
+	int32 Site = -1;        // the source or works (index into Sites()) the goods come from or go to; -1 none in reach
+	int32 Good = -1;
+	bool bLoading = true;   // else unloading
+	FIntPoint Tile = FIntPoint(-1, -1);     // the platform tile nearest that site (where the crane or the men stand)
+	FVector World = FVector::ZeroVector;
+	FIntPoint WagonTile = FIntPoint(-1, -1);    // the tile of the first wagon that takes or gives the good
+	double Since = 0.0;     // FPlatformTime::Seconds()
+};
+
+/** The real count behind the people on a platform. */
+struct FWbPlatformPeople
+{
+	uint32 Station = 0;
+	uint32 Town = 0;        // the town they come from (0: the station reaches no houses, nobody waits)
+	int32 Waiting = 0;
+	int32 Cap = 0;
+	TArray<FIntPoint> Tiles;    // the station's platform tiles
+	bool bBoarding = false;     // a train takes passengers on now
+	bool bAlighting = false;    // a train sets passengers down now
+	uint32 Train = 0;           // that train
+	int32 JustAlighted = 0;     // people set down in the last seconds (they walk off into the town)
+	double ChangedAt = -1e9;
+};
+
+// ------------------------------------------------------------------------------------------------ 2b: the guide
+
+/** A ring in the world round what the next step is about. */
+struct FWbGuideRing
+{
+	FName Kind;             // "source", "works", "town", "station", "depot", "train"
+	FName Picture;          // what it is ("site_coal_pit", "town_village", ...)
+	uint32 Id = 0;          // the core's id of that thing
+	FIntRect Tiles;         // its footprint
+	FVector World = FVector::ZeroVector;    // the middle, on the land
+	float RadiusUU = 600.0f;
+};
+
+/** Show, don't tell: one thing at a time. Button is Pulse(). Nothing nags: a step that was shown for a while with no
+ *  answer goes quiet (bQuiet) until something changes. */
+struct FWbGuide
+{
+	FName Step;             // a stable key: "serve_camp", "place_sawmill", "serve_works", "build_depot", "buy_train",
+	                        // "second_train", "second_camp", "link_towns", "more_stations", "serve_pit", "coal_train",
+	                        // "serve_town", "passenger_train", "supply_town", "serve_mine", "place_ironworks",
+	                        // "feed_ironworks_ore", "feed_ironworks_coal", "buy_coal_engine", "grow_town", "choose_node",
+	                        // "feed_engines" (trains crawl), None when nothing needs doing
+	FName Button;           // the bar button to glow (== Pulse())
+	FName Tile;             // the tile inside that button's tray to glow ("works_kind_1", "buy_6"); None
+	TArray<FWbGuideRing> Rings;     // at most two: where it is about (a pit to serve, the two towns to link)
+	int32 Node = -1;        // the node it works towards (index), and the deed of it
+	int32 Deed = -1;
+	FName Good;             // the good it is about (its picture), None
+	bool bQuiet = false;    // shown long enough: draw nothing until Step changes
+	double Since = 0.0;     // FPlatformTime::Seconds() when Step became this
+};
+
+// ------------------------------------------------------------------------------------------------ 2b: saving
+
+/** A saved game: three autosaves (auto_0 the newest) and five slots by hand (slot_0 .. slot_4). Files live in the
+ *  game's Saved/Games folder: <Id>.wbsave, <Id>.json (these facts), <Id>.jpg (the picture of the map). */
+struct FWbSaveSlot
+{
+	FName Id;               // "auto_0", "auto_1", "auto_2", "slot_0" .. "slot_4" (load_<Id>, save_<Id> for slots)
+	int32 Index = 0;
+	bool bAuto = false;
+	bool bUsed = false;     // a save is in it
+	bool bLatest = false;   // the newest of all (Continue loads it)
+	bool bLoadable = true;  // false: written by a newer build than this one
+	FString Name;           // the player's name for it, or the largest town's ("Marlow")
+	FString File;           // full path of the .wbsave
+	FString PictureFile;    // full path of the .jpg ("" when there is none)
+	TWeakObjectPtr<UTexture2D> Picture;     // the picture, loaded when first asked (FWbChain::SavePicture)
+	FDateTime When;         // local time it was written
+	FString WhenText;       // "23 Nov"
+	int32 Age = 0;          // FWbAge::Index
+	FString AgeName;
+	double Hours = 0.0;     // hours played
+	int32 Trains = 0, Towns = 0, NodesOpen = 0, NodesTotal = 0;
+	int64 Stock[3] = { 0, 0, 0 };   // timber, coal, iron at the time
+	uint64 Seed = 0;
+	int32 Version = 0;      // the save's version
+	bool bStandIn = false;  // stand-in data (no file)
 };
 
 // ------------------------------------------------------------------------------------------------ the chain
@@ -223,6 +583,8 @@ public:
 	bool IsStandIn() const { return bStandIn; }
 	/** Sandbox (scripts, the demo, Explore this railway): everything open and free. */
 	bool IsSandbox() const { return bSandbox; }
+	/** 2b: true while the core's age is not in and the 2b views hold stand-in data. */
+	bool IsAgeStandIn() const { return bAgeStandIn; }
 
 	// ---- goods and the stock ----
 	const TArray<FWbGood>& Goods() const { return GoodsV; }
@@ -273,6 +635,82 @@ public:
 	// ---- news ----
 	const TArray<FWbNews>& News() const { return NewsV; }
 
+	// ================================================================================================ 2b: the first age
+	// ---- goods ----
+	/** The index of a good by its id ("coal", "iron_ore", "iron", "passengers"), -1 when the game has none such. */
+	int32 GoodIndex(FName Id) const;
+
+	// ---- towns ----
+	const TArray<FWbTown>& Towns() const { return TownsV; }
+	const FWbTown* Town(uint32 Id) const;
+	/** The town whose houses, streets or centre hold a tile (a click on a house opens its card), nullptr none. */
+	const FWbTown* TownAt(int32 X, int32 Y) const;
+	/** The town whose card is open (open_town_<id>, close_town), 0 none. */
+	uint32 OpenTown() const { return OpenTownV; }
+	/** The source or works whose card is open (open_site_<id>, close_site), 0 none. */
+	uint32 OpenSite() const { return OpenSiteV; }
+
+	// ---- trains ----
+	/** Every vehicle kind of the game, in buy order (engines first). */
+	const TArray<FWbVehicleInfo>& Vehicles() const { return VehiclesV; }
+	const FWbVehicleInfo* Vehicle(uint8 Kind) const;
+	/** A train crawls for want of fuel (TrainCargo(train).bCrawling without the copy). */
+	bool IsCrawling(uint32 Train) const { return CrawlingV.Contains(Train); }
+	/** How many trains crawl now. */
+	int32 CrawlingCount() const { return CrawlingV.Num(); }
+
+	// ---- goods on the move, and what happened ----
+	/** The last 96 goods events, oldest first; Seq only grows (it is not reset by a new map). */
+	const TArray<FWbGoodsEvent>& GoodsEvents() const { return GoodsEventsV; }
+	uint64 GoodsEventSeq() const { return GoodsSeq; }
+	/** The last 32 world events, oldest first. */
+	const TArray<FWbWorldEvent>& WorldEvents() const { return WorldEventsV; }
+	uint64 WorldEventSeq() const { return WorldSeq; }
+
+	// ---- the age ----
+	const TArray<FWbAge>& Ages() const { return AgesV; }
+	/** The age being played (index into Ages()). */
+	int32 Age() const { return AgeV; }
+	/** The gate opened in this game: the age is done (the event runs; age_continue plays on). */
+	bool IsAgeDone() const { return bAgeDone; }
+	/** The gate's event is on screen (from the gate opening until age_continue). */
+	bool IsAgeEventShown() const { return bAgeEvent; }
+
+	// ---- life ----
+	const TArray<FWbLoadingAt>& Loading() const { return LoadingV; }
+	const TArray<FWbPlatformPeople>& Platforms() const { return PlatformsV; }
+	const FWbPlatformPeople* PlatformPeople(uint32 Station) const;
+
+	// ---- the guide ----
+	const FWbGuide& Guide() const { return GuideV; }
+
+	// ---- saving (WbSave.cpp) ----
+	/** auto_0 .. auto_2 (the newest first), then slot_0 .. slot_4. Always eight; bUsed says whether a save is there. */
+	const TArray<FWbSaveSlot>& Saves() const { return SavesV; }
+	const FWbSaveSlot* Save(FName Id) const;
+	/** The newest save of all (the title's Continue), nullptr when there is none. */
+	const FWbSaveSlot* LatestSave() const;
+	bool CanContinue() const { return LatestSave() != nullptr; }
+	/** A slot's picture as a texture (loaded on the first call; nullptr when it has none). */
+	UTexture2D* SavePicture(FName Id);
+	/** Names a slot (the next save into it keeps the name; a used slot is renamed at once). */
+	void SetSaveName(int32 Slot, const FString& Name);
+	/** The save screen is open (save_open / save_close / Escape). */
+	bool IsSaveOpen() const { return bSaveOpen; }
+	/** FPlatformTime::Seconds() of the last save in this session (-1e9 none) and whether the game did it itself:
+	 *  the quiet mark. */
+	double LastSavedAt() const { return LastSavedAtV; }
+	bool WasLastSaveAuto() const { return bLastSaveAuto; }
+	/** Seconds until the game next saves itself. */
+	float AutosaveIn() const { return AutosaveInV; }
+	/** Hours played in this game (kept in the save's facts). */
+	double HoursPlayed() const { return HoursV; }
+	/** Saving and loading themselves (the actions call these; false and Why when refused). */
+	bool SaveTo(FName Id, FString* Why = nullptr);
+	bool LoadFrom(FName Id, FString* Why = nullptr);
+	/** At quit and when leaving a game: an autosave if anything was played since the last. */
+	void SaveOnQuit();
+
 	// ---- the scripted player (WbScript.cpp hands these over; docs in WbScript.h) ----
 	/** A chain command line (sandbox, action, works, research, fullload, chain plan|cam); false when not one. */
 	bool ScriptRun(const TArray<FString>& A, FString& OutError);
@@ -314,4 +752,37 @@ private:
 	bool bFilled = false;   // the first fill after a reset posts no news
 	uint64 SeenStockRev = ~0ull;
 	friend class FWbChainImpl;
+
+	// ---- 2b (WbChainAge.cpp, WbSave.cpp) ----
+	friend class FWbAgeImpl;
+	friend class FWbSaveImpl;
+	void FillAge(float Dt);     // after Fill: towns, fuel, passengers, events, the age, life, the guide
+	void ResetAge();
+	bool ActionAge(const FString& Id);
+	void TickSaves(float Dt);
+	bool ActionSave(const FString& Id);
+	void PostGoods(EWbGoodsEventKind Kind, int32 Good, int32 Count, int32 Stock, FIntPoint Tile, const FVector& World, uint32 Train = 0, uint32 Station = 0, uint32 Works = 0, uint32 Town = 0);
+	void PostWorld(EWbWorldEventKind Kind, uint32 Id, FName Picture, FIntPoint Tile, const FVector& World);
+	bool bAgeStandIn = true;
+	TArray<FWbTown> TownsV;
+	TArray<FWbVehicleInfo> VehiclesV;
+	TSet<uint32> CrawlingV;
+	TArray<FWbGoodsEvent> GoodsEventsV;
+	TArray<FWbWorldEvent> WorldEventsV;
+	uint64 GoodsSeq = 0, WorldSeq = 0;
+	TArray<FWbAge> AgesV;
+	int32 AgeV = 0;
+	bool bAgeDone = false, bAgeEvent = false;
+	TArray<FWbLoadingAt> LoadingV;
+	TArray<FWbPlatformPeople> PlatformsV;
+	FWbGuide GuideV;
+	uint32 OpenTownV = 0, OpenSiteV = 0;
+	TArray<FWbSaveSlot> SavesV;
+	bool bSaveOpen = false;
+	double LastSavedAtV = -1e9;
+	bool bLastSaveAuto = false;
+	float AutosaveInV = 300.0f;
+	double HoursV = 0.0;
+	TSharedPtr<struct FWbAgeState> AgeState;    // what the 2b fill remembers between frames
+	TSharedPtr<struct FWbSaveState> SaveState;
 };

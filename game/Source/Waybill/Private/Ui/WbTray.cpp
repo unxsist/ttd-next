@@ -32,104 +32,7 @@ namespace
 	bool NewsAlert(EWbNewsKind K) { return K == EWbNewsKind::Crash || K == EWbNewsKind::DepotBlocked || K == EWbNewsKind::TrainWaits; }
 }
 
-void FWbHud::StockStrip(float Dt)
-{
-	const FWbLook& L = D.L;
-	const TArray<FWbStockChip>& Stock = Game->Chain().Stock();
-	if (Stock.Num() == 0) { return; }
-	float X = L.Margin;
-	const float Y = L.Margin, Hc = L.ChipH;
-	StockRects.Reset();
-	// ui-alive: what is still on its way to a chip (pictures in the air, goods a place has made and not yet sent): the
-	// chip's number waits for it. Counted afresh every frame, so nothing can be held for ever.
-	StockHeld.Reset();
-	for (const FFly& F : Flies) { if (F.bIn && F.Good >= 0) { StockHeld.FindOrAdd(F.Good) += F.Amount; } }
-	for (const auto& KV : Pending) { if (KV.Value.Count > 0) { StockHeld.FindOrAdd(KV.Value.Good) += KV.Value.Count; } }
-	for (const FWbStockChip& C : Stock)
-	{
-		// ui-alive: a chip whose good comes into play (its padlock goes) opens with a ring and a light
-		if (D.M.Last(WbKey(TEXT("stock_locked"), C.Good), C.bLocked ? 1.0f : 0.0f) > 0.5f && !C.bLocked) { D.M.Fire(WbKey(TEXT("stock_open"), C.Good)); }
-		if (C.bLocked)
-		{
-			// 2b: a good of this age that is not in play yet shows what it is, greyed, beside its padlock (coal, iron);
-			// the next age's good stays a padlock alone (the mock-up's last chip)
-			const FWbGood* Lg = Game->Chain().Good(C.Good);
-			const bool bKnown = Lg && Lg->bStock && FWbUiPictures::Get().Has(C.Picture);
-			float Cw = 0.0f;
-			if (!bKnown) { Cw = D.Chip(X, Y, Hc, FWbChipPart(C.Picture, FString()), EWbChip::Card); }
-			else
-			{
-				const float Pic = Hc * 0.66f, Pad = Hc * 0.2f, Ls = FMath::RoundToFloat(Hc * 0.38f);
-				Cw = Pad + Pic + Hc * 0.1f + Ls + Hc * 0.26f;
-				const FWbRect Lr(X, Y, Cw, Hc);
-				for (FWbShadowLayer Layer : L.Shadow) { Layer.C = Layer.C.MulA(0.6f); D.Shadow(Lr, Layer, L.Radius); }
-				D.Fill(Lr, L.Card.MulA(0.9f), L.Radius);
-				D.Fill(Lr, FWbCol(L.Ink3.R, L.Ink3.G, L.Ink3.B, 0.16f), L.Radius);
-				D.Stroke(Lr, L.Edge.MulA(0.8f), L.Radius, 1.0f);
-				D.Picture(C.Picture, FWbRect(X + Pad, Y + (Hc - Pic) * 0.5f, Pic, Pic), FWbCol(0.86f, 0.86f, 0.86f, 0.85f), true);
-				D.Icon(FName(TEXT("lock")), X + Pad + Pic + Hc * 0.1f, Y + (Hc - Ls) * 0.5f, Ls, L.Ink2.MulA(0.8f));
-			}
-			const FWbRect Cr(X, Y, Cw, Hc);
-			Panes.Add(Cr);
-			FName NodePic;
-			for (const FWbNode& N : Game->Chain().Nodes()) { if (N.Id == C.LockedBy) { NodePic = N.Picture; } }
-			Tip(FName(*FString::Printf(TEXT("stock_lock_%d"), C.Good)), Cr, Game->Chain().Good(C.Good) ? Game->Chain().Good(C.Good)->Name : FString(), FString(), NodePic);
-			HoverBelow(Cr);
-			X += Cw + L.ChipGap;
-			continue;
-		}
-		// ui-alive: the shown count rolls to the real one, less what is still flying to the chip (each picture brings
-		// its share when it lands); the number is teal while it moves; the chip bumps as goods land and dips as it pays
-		const int64 Held = StockHeld.FindRef(C.Good);
-		const int64 Real = FMath::Max<int64>(0, C.Count - Held);
-		const int64 Show = D.M.Roll(WbKey(TEXT("stock_roll"), C.Good), Real);
-		const float Flash = D.M.To(WbKey(TEXT("stock_flash"), C.Good), Show != Real ? 1.0f : 0.0f, Show != Real ? 20.0f : 160.0f);
-		const FString Text = FWbDraw::Num(Show);
-		// the chip's width follows the real count, so it does not jitter while rolling
-		const float Cw = Hc * 0.2f + Hc * 0.74f + Hc * 0.14f + D.TextW(FWbDraw::Num(C.Count), FWbFont::W(700, L.FsStock)) + Hc * 0.3f;
-		const FWbRect Cr(X, Y, Cw, Hc);
-		StockRects.Add(C.Good, Cr);
-		// 2b: a fuel that runs low warns: a slow red breath round the chip, the number in the refusal colour; empty
-		// (engines crawl): the breath is stronger and quicker
-		const bool bWarn = C.bLow || C.bEmpty;
-		const float Warn = D.M.To(WbKey(TEXT("stock_warn"), C.Good), bWarn ? 1.0f : 0.0f, 120.0f);
-		if (Warn > 0.0f)
-		{
-			const float Br = 0.5f + 0.5f * FMath::Sin(float(D.M.Now) * 2.0f * PI / (C.bEmpty ? 1.1f : 2.2f));
-			D.Shadow(Cr, FWbShadowLayer{ 0.0f, 0.0f, 12.0f, L.Neg.MulA(Warn * (C.bEmpty ? 0.35f + 0.4f * Br : 0.2f + 0.3f * Br)) }, L.Radius);
-		}
-		const float Bump = D.M.Spring(StockBumpKey(C.Good), 0.0f, 7.0f, 0.5f);
-		const bool bBump = FMath::Abs(Bump) > 0.0005f;
-		// under the pointer the chip lifts (its recipe comes out below it)
-		D.Touch(WbKey(TEXT("stock_chip"), C.Good), Cr, Cr.Contains(MouseRef), false, false);
-		D.BeginControl(Cr);
-		if (bBump) { D.PushXf(FVector2f(0.0f, 0.0f), 1.0f + FMath::Clamp(Bump, -0.12f, 0.16f), FVector2f(Cr.X + Cr.W * 0.5f, Cr.Y + Cr.H * 0.5f), 1.0f); }
-		D.Card(Cr);
-		{
-			// the chip's inside, drawn here so the number can flash (Chips draws the same layout)
-			const float Pic = Hc * 0.74f, Pad = Hc * 0.2f, Gap = Hc * 0.14f;
-			D.PictureOr(C.Picture, TEXT("goods"), FWbRect(X + Pad, Y + (Hc - Pic) * 0.5f, Pic, Pic));
-			const FWbCol Ink = FWbCol::Mix(FWbCol::Mix(L.Ink, L.Neg, Warn), L.Accent, Flash);
-			D.TextBox(X + Pad + Pic + Gap, Y, Hc, Text, FWbFont::W(700, L.FsStock), Ink);     // bold, as the mock-up's
-			if (Warn > 0.0f) { D.Stroke(Cr, L.Neg.MulA(0.75f * Warn), L.Radius, 1.5f, false); }
-			// a picture landed: a light crosses the chip and a ring leaves its picture
-			const float Land = D.M.Shot(WbKey(TEXT("stock_land"), C.Good), 380.0f);
-			D.Glint(Cr.Inset(2.0f), Land, 0.5f);
-			D.Ripple(X + Pad + Pic * 0.5f, Y + Hc * 0.5f, Pic * 0.4f, Pic * 0.85f, Land, L.Accent);
-			const float Opened = D.M.Shot(WbKey(TEXT("stock_open"), C.Good), 900.0f);
-			D.Glint(Cr.Inset(2.0f), FMath::Clamp(Opened * 1.6f, 0.0f, 1.0f), 0.7f);
-			D.Ripple(Cr.X + Cr.W * 0.5f, Cr.Y + Cr.H * 0.5f, Cr.H * 0.5f, Cr.H * 1.3f, Opened, L.Accent);
-			D.Ripple(Cr.X + Cr.W * 0.5f, Cr.Y + Cr.H * 0.5f, Cr.H * 0.5f, Cr.H * 1.7f, FMath::Clamp((Opened - 0.2f) / 0.8f, 0.0f, 1.0f), FWbCol::Hex(0xE2A93B));
-		}
-		if (bBump) { D.PopXf(); }
-		D.EndControl();
-		Panes.Add(Cr);
-		// the hover shows how the good is made, in pictures (Recipe)
-		Ctls.Add({ FName(*FString::Printf(TEXT("stock_%d"), C.Good)), Cr, false, true });
-		if (Cr.Contains(MouseRef)) { RecipeGood = C.Good; RecipeAnchor = Cr; bRecipeBelow = true; }
-		X += Cw + L.ChipGap;
-	}
-}
+// n4-stock: the stock strip became the stock tray (Ui/WbStock.cpp)
 
 void FWbHud::NewsTray()
 {
@@ -344,33 +247,9 @@ void FWbHud::Recipe()
 	// makes it, the good; a works with two inputs (the ironworks) shows both, joined by a plus. From the chain's own
 	// tables (FWbGood::SourcePicture, MadeAtPicture, MadeFrom, WagonPictures: game-age, on main).
 	if (RecipeGood < 0) { return; }
-	FWbChain& Ch = Game->Chain();
-	const FWbGood* G = Ch.Good(RecipeGood);
-	if (!G) { return; }
-	auto Wagon = [&](const FWbGood& In) -> FName
-	{
-		if (In.WagonPictures.Num() == 0) { return NAME_None; }
-		// the loaded wagon's picture where the atlas has it, else the wagon, else the side picture
-		const FString W0 = In.WagonPictures[0].ToString();
-		for (const FString& Try : { TEXT("pic_") + W0 + TEXT("_loaded"), TEXT("pic_") + W0, W0 }) { if (FWbUiPictures::Get().Has(FName(*Try))) { return FName(*Try); } }
-		return In.WagonPictures[0];
-	};
 	TArray<FName> Steps;
 	TArray<bool> Plus;     // per step: joined to the one before by a plus (another input), not an arrow
-	auto Add = [&](FName Pic, bool bPlus = false) { if (!Pic.IsNone()) { Steps.Add(Pic); Plus.Add(bPlus && Steps.Num() > 1); } };
-	if (G->bRaw) { Add(G->SourcePicture.IsNone() ? FName(TEXT("site_camp")) : G->SourcePicture); Add(G->Picture); }
-	else
-	{
-		for (int32 i = 0; i < G->MadeFrom.Num(); ++i)
-		{
-			const FWbGood* In = Ch.Good(G->MadeFrom[i]);
-			if (!In) { continue; }
-			Add(In->bRaw && !In->SourcePicture.IsNone() ? In->SourcePicture : In->Picture, i > 0);
-			Add(Wagon(*In));
-		}
-		Add(G->MadeAtPicture);
-		Add(G->Picture);
-	}
+	RecipeSteps(RecipeGood, Steps, Plus);
 	if (Steps.Num() < 2) { return; }
 	const FWbLook& L = D.L;
 	const float Ps = 46.0f, As = 18.0f, Gap = 6.0f, Pad = 10.0f;
@@ -391,5 +270,36 @@ void FWbHud::Recipe()
 		}
 		D.PictureOr(Steps[i], TEXT("goods"), FWbRect(Cx, R.Y + (Ht - Ps) * 0.5f, Ps, Ps));
 		Cx += Ps;
+	}
+}
+
+void FWbHud::RecipeSteps(int32 Good, TArray<FName>& Steps, TArray<bool>& Plus) const
+{
+	// n4-stock: the steps alone, for the recipe strip and the stock tray's card
+	Steps.Reset(); Plus.Reset();
+	const FWbChain& Ch = Game->Chain();
+	const FWbGood* G = Ch.Good(Good);
+	if (!G) { return; }
+	auto Wagon = [&](const FWbGood& In) -> FName
+	{
+		if (In.WagonPictures.Num() == 0) { return NAME_None; }
+		// the loaded wagon's picture where the atlas has it, else the wagon, else the side picture
+		const FString W0 = In.WagonPictures[0].ToString();
+		for (const FString& Try : { TEXT("pic_") + W0 + TEXT("_loaded"), TEXT("pic_") + W0, W0 }) { if (FWbUiPictures::Get().Has(FName(*Try))) { return FName(*Try); } }
+		return In.WagonPictures[0];
+	};
+	auto Add = [&](FName Pic, bool bPlus = false) { if (!Pic.IsNone()) { Steps.Add(Pic); Plus.Add(bPlus && Steps.Num() > 1); } };
+	if (G->bRaw) { Add(G->SourcePicture.IsNone() ? FName(TEXT("site_camp")) : G->SourcePicture); Add(G->Picture); }
+	else
+	{
+		for (int32 i = 0; i < G->MadeFrom.Num(); ++i)
+		{
+			const FWbGood* In = Ch.Good(G->MadeFrom[i]);
+			if (!In) { continue; }
+			Add(In->bRaw && !In->SourcePicture.IsNone() ? In->SourcePicture : In->Picture, i > 0);
+			Add(Wagon(*In));
+		}
+		Add(G->MadeAtPicture);
+		Add(G->Picture);
 	}
 }

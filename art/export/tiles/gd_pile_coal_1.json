@@ -1,0 +1,22 @@
+{
+ "id": "gd_pile_coal_1",
+ "glb": "tiles/gd_pile_coal_1.glb",
+ "tris": 640,
+ "bounds_m": {
+  "min": [
+   -0.4544,
+   -0.4749,
+   -0.0276
+  ],
+  "max": [
+   0.4482,
+   0.4417,
+   0.293
+  ]
+ },
+ "slots": [
+  "gd_coal"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "the middle of the pile's footprint on the ground; the pile inside x and y -0.85 .. 0.85"
+}

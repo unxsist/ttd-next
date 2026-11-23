@@ -872,6 +872,26 @@ for _g in ("logs", "timber", "coal", "iron", "bricks", "ore"):
     SQ[f"good_{_g}"] = (goods(f"gd_{_g}"), {})
 
 
+# n4-stock: the stock tray's piles (art/blender/tiles/iron.py, gd_pile_*): three sizes of each good, all three in the
+# frame of the largest ("fitfrom"), so a pile is visibly larger when there is more; and the store for the tray's last well
+def pile(good, n):
+    def f(p, t=None):
+        p.put(f"gd_pile_{good}_{n}")
+        return {"az": -40, "el": 34, "margin": 0.04, "fitfrom": f"pile_{good}_3"}
+    return f
+
+
+for _g in ("timber", "coal", "iron"):
+    for _n in (1, 2, 3):
+        SQ[f"pile_{_g}_{_n}"] = (pile(_g, _n), {})
+
+
+@recipe("pic_store")
+def r_store(p, t=None):
+    p.put("gd_pile_store")
+    return {"az": -40, "el": 30, "margin": 0.04}
+
+
 @recipe("pic_town")
 def r_town(p):
     p.put("tw_terrace_a", 0, 0, 0, 0)
@@ -1282,6 +1302,15 @@ def main():
                 p.clear()
                 continue
             fit = None
+            fitfrom = view.pop("fitfrom", None)
+            if fitfrom and fitfrom in SQ:
+                # n4-stock: the frame of another picture (the largest pile of the same good)
+                q = Pic(st)
+                v = dict(SQ[fitfrom][0](q) or {})
+                v.pop("fitfrom", None)
+                if q.objs:
+                    fit = shoot(q, name, measure=True, **v)
+                q.clear()
             if LOOPS and name in LOOP:
                 # one frame for the still and its eight frames: the union of what each of them needs
                 ms = [shoot(p, name, measure=True, **view)]
@@ -1296,7 +1325,7 @@ def main():
                 standins[name] = p.missing
             done.append(name)
             p.clear()
-            if fit:
+            if fit and LOOPS and name in LOOP:
                 for k in range(FRAMES):
                     p = Pic(st)
                     view = fn(p, t=k / FRAMES) or {}

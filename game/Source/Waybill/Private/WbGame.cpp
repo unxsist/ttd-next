@@ -701,7 +701,8 @@ bool UWbGame::OnKey(const FKey& Key, bool bDown, bool bCtrl, bool bShift, bool b
 	if (FWbSaveUi::Key(this, Key, bCtrl, bShift)) { Held.Remove(Key); return true; }     // 2b ui-age: Ctrl+Shift+S (the slots); Esc and Enter while the screen of saves is up
 	if (Key == EKeys::Escape)
 	{
-		if (Screen == EWbScreen::Settings) { SetScreen(ScreenBack); }
+		if (Screen == EWbScreen::None && HudPtr && HudPtr->IsStockPanelOpen()) { HudPtr->StockPanelOpen(false); }     // n4-stock: the stock panel first
+		else if (Screen == EWbScreen::Settings) { SetScreen(ScreenBack); }
 		else if (Screen == EWbScreen::Menu) { if (bInGame) { SetScreen(EWbScreen::None); } }
 		else if (HudPtr && HudPtr->IsAgeCardOpen()) { Action(TEXT("age_card_close")); }     // ui-alive: the end of the age's card, first
 		else if (ChainPtr && ChainPtr->IsResearchOpen()) { Action(TEXT("research_close")); }     // 2a ui-panels: the tree first (playtest: before a tool hidden under it, e.g. Add stop's pick)
@@ -739,6 +740,7 @@ bool UWbGame::OnKey(const FKey& Key, bool bDown, bool bCtrl, bool bShift, bool b
 	else if (Key == EKeys::V) { Action(TEXT("tool_train")); }
 	else if (Key == EKeys::K) { Action(TEXT("tool_works")); }     // 2a: the Works tool (the bar's works button)
 	else if (Key == EKeys::H) { Action(TEXT("research_open")); }     // 2a: the research screen
+	else if (Key == EKeys::C) { Action(TEXT("stock_more")); }     // n4-stock: the stock panel
 	else if (Key == EKeys::G) { SetGrid(!bGrid); }
 	else if (Key == EKeys::M) { Action(TEXT("audio_mute")); }
 	else if (Key == EKeys::SpaceBar) { SetSpeed(Speed == 0 ? 1 : 0); }
@@ -883,6 +885,7 @@ void UWbGame::Action(FName Id)
 	if (UWbAudio::OnAction(this, Id)) { return; }
 	const FString S = Id.ToString();
 	if (S == TEXT("age_continue") && HudPtr) { HudPtr->AgeCard(false); }     // ui-alive: the chain's "the age is done, play on" closes the age's card too
+	if (HudPtr && S.StartsWith(TEXT("stock_")) && HudPtr->StockAction(S)) { return; }     // n4-stock: the stock panel, pins
 	if (ChainPtr && ChainPtr->Action(S)) { return; }     // 2a: works, research, full load, news, sandbox
 	if (FWbSaveUi::Action(this, S)) { return; }     // 2b ui-age: the screen of saves (Ui/WbSaveUi.h)
 	FWbTools& T = *ToolsPtr;

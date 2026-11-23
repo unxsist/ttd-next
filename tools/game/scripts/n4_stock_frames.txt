@@ -1,0 +1,64 @@
+# n4-stock: frames of the stock tray for the hand-back, on the playtest's own save from the middle of the first age
+# (session 7: C:\ttd\captures\pt3-age7\saves\slot_3.*, copied into this run's saves first; timber 443, coal 705,
+# iron just opened at 0): the tray, the card of coal under the pointer, the panel with ui.stock_slots 2, a pinned good,
+# goods landing on a well (filmed), and the tray in Dutch.
+# buildpc run copy (see the notes of step 2b, n4-stock); UE_SLOT_SHARE=1 tools/game/run.sh stock-frames tools/game/scripts/n4_stock_frames.txt --res 3440x1440
+loadgame slot 3
+play
+preset 3
+speed 1
+wait 90
+xmouse 1700 900
+# the change a minute is measured over game time: let the clock run first
+waitsec 25
+jshot n4_stock_tray
+# the card under the pointer: coal (a fuel: minutes left, in and out a minute, the pit, the wagon, what burns it)
+xmouse ui:stock_2
+wait 40
+expect stock_ui card coal
+jshot n4_stock_card_coal
+xmouse ui:stock_1
+wait 40
+jshot n4_stock_card_timber
+xmouse 1700 900
+# goods landing on the timber well: filmed
+chain cam site:2 -40 26
+wait 30
+fly in 1 24 site:2
+wait 6
+jshot n4_stock_land_a
+wait 6
+jshot n4_stock_land_b
+wait 8
+jshot n4_stock_land_c
+wait 10
+jshot n4_stock_land_d
+# the limit: two wells, the store with +1, the panel
+console wb.Set ui.stock_slots 2
+wait 10
+expect stock_ui more = 1
+jshot n4_stock_tray_slots2
+xkey C
+wait 30
+expect stock_ui panel 1
+jshot n4_stock_panel_slots2
+xmouse ui:stock_pin_4
+wait 40
+jshot n4_stock_panel_card
+xclick
+wait 20
+expect stock_ui pinned iron 1
+jshot n4_stock_panel_pinned
+xmouse 1700 900
+xkey Escape
+wait 20
+expect stock_ui panel 0
+jshot n4_stock_tray_pinned
+action stock_pin_4
+console wb.Set ui.stock_slots 5
+lang nl
+wait 30
+xmouse ui:stock_2
+wait 40
+jshot n4_stock_card_nl
+lang en

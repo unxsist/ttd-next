@@ -8,6 +8,7 @@
 // facts the save screen shows, and the camera) and <Id>.jpg (the picture). A scripted run (-wbscript=) keeps its saves
 // under its own output folder (<out>/saves) and never saves by itself, so no test touches the player's games.
 #include "WbChain.h"
+#include "Ui/WbHud.h"     // n4-stock: the stock tray's pins go into the facts
 #include "WbAudio.h"
 #include "WbCamera.h"
 #include "WbCommon.h"
@@ -163,6 +164,11 @@ public:
 		J->SetNumberField(TEXT("tick"), double(C.tick()));
 		J->SetNumberField(TEXT("speed"), G->GetSpeed());
 		J->SetNumberField(TEXT("selected"), Ch.SelectedV);
+		{     // n4-stock: the goods pinned in the stock tray, by id (interface state the facts have room for)
+			TArray<TSharedPtr<FJsonValue>> Pins;
+			for (const FName& P : G->Hud().StockPins()) { Pins.Add(MakeShared<FJsonValueString>(P.ToString())); }
+			J->SetArrayField(TEXT("stock_pins"), Pins);
+		}
 		if (G->GetRig())
 		{
 			const FWbView& V = G->GetRig()->Target();
@@ -181,12 +187,20 @@ public:
 		FString Text;
 		TSharedPtr<FJsonObject> J;
 		Ch.HoursV = 0.0;
+		G->Hud().SetStockPins(TArray<FName>());     // n4-stock: a save without pins has none
 		if (!FFileHelper::LoadFileToString(Text, *Path(Ch, Id, TEXT(".json"))) || !FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Text), J) || !J.IsValid())
 		{
 			if (G->GetRig()) { G->GetRig()->Place(FVector2D(G->Core().width() * 0.5, G->Core().height() * 0.5), -45.0, 40.0); }
 			return;
 		}
 		J->TryGetNumberField(TEXT("hours"), Ch.HoursV);
+		const TArray<TSharedPtr<FJsonValue>>* Pins = nullptr;
+		if (J->TryGetArrayField(TEXT("stock_pins"), Pins) && Pins)
+		{
+			TArray<FName> Ids;
+			for (const TSharedPtr<FJsonValue>& V : *Pins) { FString Sv; if (V.IsValid() && V->TryGetString(Sv) && !Sv.IsEmpty()) { Ids.Add(FName(*Sv)); } }
+			G->Hud().SetStockPins(Ids);
+		}
 		double X = 0, Y = 0, Yaw = -45.0, Dist = 0;
 		if (G->GetRig() && J->TryGetNumberField(TEXT("cam_x"), X) && J->TryGetNumberField(TEXT("cam_y"), Y) && J->TryGetNumberField(TEXT("cam_yaw"), Yaw) && J->TryGetNumberField(TEXT("cam_dist"), Dist) && Dist > 0)
 		{

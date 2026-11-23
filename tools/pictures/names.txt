@@ -165,3 +165,15 @@ alias side_veh_flat_wagon_loaded   side_veh_log_wagon_iron
 alias pic_veh_coal_wagon           pic_veh_open_wagon_coal
 alias pic_veh_ore_wagon            pic_veh_open_wagon_ore
 alias pic_veh_flat_wagon           pic_veh_log_wagon_iron
+# n4-stock (2026-11-23): the stock tray's piles, three sizes of each good in one frame (art/blender/tiles/iron.py
+# gd_pile_*; pack.shared_crop), and the store for the tray's last well
+pile_timber_1        sq   good
+pile_timber_2        sq   good
+pile_timber_3        sq   good
+pile_coal_1          sq   good
+pile_coal_2          sq   good
+pile_coal_3          sq   good
+pile_iron_1          sq   good
+pile_iron_2          sq   good
+pile_iron_3          sq   good
+pic_store            sq   good

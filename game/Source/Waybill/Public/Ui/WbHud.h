@@ -107,6 +107,19 @@ public:
 	/** The spring a stock chip bumps on (kick it to bump the chip). */
 	static uint64 StockBumpKey(int32 Good) { return WbKey(TEXT("stock_bump"), Good); }
 
+	// ---- n4-stock (2026-11-23): the stock tray, its card and the stock panel (Ui/WbStock.cpp; the paintings
+	// art/2d/ui3/res_late, res_yard). The tray shows at most ui.stock_slots goods, one well each; with more goods in play
+	// its last well is the store ("+N"), which opens the panel of every good (C). Pins choose what stays in the tray. ----
+	/** Actions "stock_more" (the panel open or shut), "stock_pin_<good>" (pin or unpin a good). True when it was one. */
+	bool StockAction(const FString& Id);
+	bool IsStockPanelOpen() const { return bStockPanel; }
+	void StockPanelOpen(bool bOpen) { bStockPanel = bOpen; }
+	/** The pinned goods by id (FWbGood::Id), in the order they were pinned: kept in a save's facts (WbSave.cpp). */
+	const TArray<FName>& StockPins() const { return StockPinsV; }
+	void SetStockPins(const TArray<FName>& Pins);
+	/** Scripts: `expect stock_ui slots|more|panel|intray|pinned|card|pile|trend ...` (WbScript.cpp). */
+	bool StockScriptExpect(const TArray<FString>& A, FString& Found) const;
+
 private:
 	struct FCtl { FName Id; FWbRect R; bool bLocked = false; bool bInert = false; };     // bLocked: a click opens the research screen; bInert: only hovered (scripts find it)
 	struct FTip { FString Title, Key, Text; FName Picture; };          // Picture: a locked thing's node
@@ -139,6 +152,8 @@ private:
 	FName GuideTile;                   // 2b: the tile in the pulsing button's tray
 	/** The recipe strip: how a good is made, in pictures (camp, wagon, works, good), over the hovered chip or deed. */
 	void Recipe();
+	/** n4-stock: the recipe's pictures alone (source or inputs, wagon, works, the good); Plus: joined by a plus. */
+	void RecipeSteps(int32 Good, TArray<FName>& Steps, TArray<bool>& Plus) const;
 	FName GuidePulse;
 	bool bGuideMark = false;
 	FVector GuideMarkAt = FVector::ZeroVector;
@@ -209,6 +224,28 @@ private:
 	TMap<int32, bool> SeenLow;             // per good: its chip warned last frame
 	TArray<FCheer> Cheers;
 	TMap<int32, FWbRect> StockRects;
+	// ---- n4-stock (Ui/WbStock.cpp) ----
+	void StockCard();             // the card under the pointer (a good's well in the tray or the panel)
+	void StockPanelDraw(const FWbRect& Tray, const FWbRect& MoreWell);
+	void StockFlow();             // the net change a minute per good, payments kept out (game ticks)
+	void StockChoose(const TArray<int32>& InPlay, int32 Slots);
+	bool bStockPanel = false;
+	TArray<FName> StockPinsV;
+	uint64 PinsSeed = ~0ull;
+	TArray<int32> StockSlotsV;    // the goods in the tray, in their wells' order (a good keeps its well)
+	int32 StockMoreN = 0;         // goods in play not in the tray ("+N"); 0: no store well
+	FWbRect StockMoreRect;        // the store well (the flights of goods not in the tray land on it)
+	int32 StockLockedGood = -1;   // the next good still locked, in the tray's last well (-1: none shown)
+	int32 StockCardGood = -1;     // the good whose card is open (-1: none)
+	FWbRect StockCardAnchor;
+	bool bStockCardSide = false;  // the card hangs to the right of its anchor (a good in the panel), else below
+	double StockReslotAt = -1e9;
+	TMap<int32, int32> StockPileV;    // per good: the pile drawn (1 little, 2 some, 3 much)
+	TMap<int32, int32> StockAgeOf;    // per good: the age it was first seen in (the panel's rows)
+	struct FFlowSample { uint64 Tick = 0; int64 Net = 0, In = 0, Out = 0; };
+	struct FFlow { TArray<FFlowSample> S; int64 Paid = 0, In = 0, Out = 0, LastNet = 0; bool bHave = false; float PerMin = 0.0f, InPerMin = 0.0f, OutPerMin = 0.0f; bool bMeasured = false; bool bSpent = false; };
+	TMap<int32, FFlow> StockFlowV;
+	uint64 FlowSeq = 0, FlowSeed = ~0ull, FlowTick = 0;
 	/** A sound of the interface (EWbUiSound of WbAudio.h as a number; sound-3's hook), panned by X (reference px, < 0: the middle). */
 	void UiSound(int32 Sound, FName Good = NAME_None, int32 Amount = 1, float X = -1.0f);
 	void Alive(float Dt);          // watches the chain's views for what happened, starts flights and flourishes

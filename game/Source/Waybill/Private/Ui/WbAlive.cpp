@@ -77,7 +77,7 @@ void FWbHud::FlyToStock(int32 Good, int32 Count, const FVector& World)
 	}
 	P /= Scale;
 	const int32 N = Pictures(Count);
-	const FVector2f To(Chip.X + Chip.H * 0.2f + Chip.H * 0.37f, Chip.Y + Chip.H * 0.5f);     // the chip's own picture
+	const FVector2f To(Chip.X + Chip.W * 0.5f, Chip.Y + Chip.H * 0.5f);     // n4-stock: the good's well (or the store well)
 	int32 Left = Count;
 	for (int32 i = 0; i < N; ++i)
 	{
@@ -105,7 +105,7 @@ void FWbHud::FlyFromStock(int32 Good, int32 Count, const FVector& World)
 	if (!D.M.bOn || !Game->GetRig() || !Game->GetRig()->Project(World, P) || P.X < 0.0f || P.Y < 0.0f || P.X > W * Scale || P.Y > H * Scale) { return; }
 	P /= Scale;
 	const int32 N = Pictures(Count);
-	const FVector2f From(Chip.X + Chip.H * 0.2f + Chip.H * 0.37f, Chip.Y + Chip.H * 0.5f);
+	const FVector2f From(Chip.X + Chip.W * 0.5f, Chip.Y + Chip.H * 0.5f);     // n4-stock: the good's well
 	for (int32 i = 0; i < N; ++i)
 	{
 		const int32 Before = Flies.Num();

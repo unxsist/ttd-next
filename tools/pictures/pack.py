@@ -103,6 +103,20 @@ def fill_square(path, w, tmp, box=None):
     return out
 
 
+def shared_crop(src, name):
+    """n4-stock: the piles of one good (pile_<good>_1 .. _3) share the crop of the largest, so the little pile stays
+    little in its well instead of being blown up to fill it. None: the picture's own bounds."""
+    if not name.startswith("pile_") or not name[-1].isdigit():
+        return None
+    big = os.path.join(src, name[:-1] + "3.png")
+    if not os.path.exists(big):
+        return None
+    x0, y0, x1, y1 = bounds(big)
+    s = max(x1 - x0, y1 - y0)                    # square, centred on the largest pile: one scale for all three
+    cx, cy = (x0 + x1) // 2, (y0 + y1) // 2
+    return cx - s // 2, cy - s // 2, cx - s // 2 + s, cy - s // 2 + s
+
+
 def load_png(path, shape, box=None, size=None):
     import tempfile
     w, h = size or SIZES[shape]
@@ -154,7 +168,7 @@ def main():
     for name, shape, group in names():
         path = os.path.join(src, name + ".png") if src else None
         if path and os.path.exists(path):
-            w, h, px = load_png(path, shape, crop.get(name))
+            w, h, px = load_png(path, shape, crop.get(name) or shared_crop(src, name))
         elif ph or not src:
             w, h, px = placeholder(shape, group)
             missing.append(name)

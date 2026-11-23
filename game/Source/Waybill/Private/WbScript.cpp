@@ -181,6 +181,7 @@ void FWbScript::Expect(const TArray<FString>& A)
 		Check(K == (A.Num() > 3 ? A[3] : FString()), Line, K + TEXT(": ") + Game->TrainStatusText(T2));
 	}
 	else if (W == TEXT("stops_min")) { const wbg::TrainInfo T2 = C.train(uint32(I(2))); Check(int32(T2.stops) >= I(3), Line, FString::FromInt(int32(T2.stops))); }
+	else if (W == TEXT("stock_ui")) { FString Found; const bool bOk = Game->Hud().StockScriptExpect(A, Found); Check(bOk, Line, Found); }     // n4-stock
 	else if (W == TEXT("panel"))
 	{
 		const EWbPanel P = Game->Panel;

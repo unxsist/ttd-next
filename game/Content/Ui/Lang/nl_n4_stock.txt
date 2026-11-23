@@ -1,0 +1,4 @@
+# Dutch for the stock tray (n4-stock, 2026-11-23): the store well's hover name and its key in Settings.
+
+en: Stock
+nl: Voorraad

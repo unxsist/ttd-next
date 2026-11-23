@@ -1,0 +1,23 @@
+{
+ "id": "gd_pile_timber_2",
+ "glb": "tiles/gd_pile_timber_2.glb",
+ "tris": 360,
+ "bounds_m": {
+  "min": [
+   -0.82,
+   -0.55,
+   0.0
+  ],
+  "max": [
+   0.8197,
+   0.55,
+   0.71
+  ]
+ },
+ "slots": [
+  "wk_sticker",
+  "wk_plank"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "the middle of the pile's footprint on the ground; the pile inside x and y -0.85 .. 0.85"
+}

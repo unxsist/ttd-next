@@ -328,7 +328,7 @@ wait 3
 xmouse ui:buy_5
 xclick
 wait 3
-expect guide set_orders
+expect guide cure_orders
 expect glow depot_open
 xmouse ui:depot_open
 xclick

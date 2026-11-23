@@ -370,7 +370,8 @@ void FWbPanels::Route(float X, float Y, float Wd, const wbg::TrainInfo& T, const
 {
 	// The orders' stations as dots on a line, the train's own place between the one it left and the one it heads for.
 	const int32 N = int32(O.size());
-	const FWbFont Fn = F(600, 12.5f);
+	// ticket: the stops' names in condensed capitals, as a timetable's line
+	const FWbFont Fn = GWbTicket ? FWbFont::Tight(12.5f, 0.0f, 600).Caps(0.04f) : F(600, 12.5f);
 	auto Name = [&](int32 i) { return O[i].kind == wbg::OrderKind::Depot ? FString(TEXT("Depot")) : Game->StationName(O[i].target); };
 	auto PlaceOf = [&](int32 i, FVector& Out)
 	{
@@ -404,19 +405,19 @@ void FWbPanels::Route(float X, float Y, float Wd, const wbg::TrainInfo& T, const
 		Dx = { X + 4.0f, X + Wd - 4.0f };
 		D.TextBox(X + 12.0f, Ly - 9.0f, 18.0f, N0, Fn, D.L.Ink);
 		D.TextBox(X + Wd - 12.0f - W1, Ly - 9.0f, 18.0f, N1, Fn, D.L.Ink);
-		D.Fill(FWbRect(X + 18.0f + W0, Ly - 0.5f, Wd - 36.0f - W0 - W1, 1.5f), D.L.Ink3, 0.5f);
+		D.Fill(FWbRect(X + 18.0f + W0, Ly - 0.5f, Wd - 36.0f - W0 - W1, GWbTicket ? 1.0f : 1.5f), GWbTicket ? D.L.Ink2 : D.L.Ink3, GWbTicket ? 0.0f : 0.5f);     // ticket: a printed rule
 		Lo = X + 18.0f + W0 + 36.0f; Hi = X + Wd - 18.0f - W1 - 36.0f;
 	}
 	else
 	{
 		for (int32 i = 0; i < N; ++i) { Dx.Add(X + 4.0f + (Wd - 8.0f) * i / FMath::Max(1, N - 1)); }
-		D.Fill(FWbRect(Dx[0], Ly - 0.5f, Dx.Last() - Dx[0], 1.5f), D.L.Ink3, 0.5f);
+		D.Fill(FWbRect(Dx[0], Ly - 0.5f, Dx.Last() - Dx[0], GWbTicket ? 1.0f : 1.5f), GWbTicket ? D.L.Ink2 : D.L.Ink3, GWbTicket ? 0.0f : 0.5f);
 		Lo = Dx[0] + 17.0f; Hi = Dx.Last() - 17.0f;
 		// n5-sharp (play note 2026-11-23, four names ran into each other): a dot for every stop, a name only where it
 		// fits: the stop it heads for first, then the first and the last, then the others from the left; a name that
 		// would run into one already placed is left out (the order list below names them all, and every dot names its
 		// stop on hover). The first name starts at its dot, the last ends at its dot, the others are centred on theirs.
-		const FWbFont Fs = F(600, 11.0f);
+		const FWbFont Fs = GWbTicket ? FWbFont::Tight(11.0f, 0.0f, 600).Caps(0.05f) : F(600, 11.0f);
 		const int32 Cur = T.depot ? -1 : FMath::Clamp(T.current_order, 0, N - 1);
 		TArray<int32> Pick;
 		if (Cur >= 0) { Pick.Add(Cur); }
@@ -604,9 +605,10 @@ void FWbPanels::Train(const FWbRect& R, float& Y)
 			const bool bCur = i == T.current_order && T.order_count > 0;
 			const FWbRect Rr(X + 2.0f, Y, Wd - 4.0f, Rh);
 			Row(FName(*FString::Printf(TEXT("order_sel_%d"), i)), Rr, Game->SelOrder == i);
-			if (i > 0) { D.Fill(FWbRect(X + 8.0f, Y, Wd - 16.0f, 1.0f), D.L.Edge); }
+			if (i > 0) { if (GWbTicket) { D.Leader(X + 8.0f, X + Wd - 8.0f, Y); } else { D.Fill(FWbRect(X + 8.0f, Y, Wd - 16.0f, 1.0f), D.L.Edge); } }
 			Pic(bDepot ? WbPic::Depot() : WbPic::Station(), FWbRect(X + 6.0f, Y + Rh * 0.5f - 29.0f, 58.0f, 58.0f));
-			D.TextBox(X + 72.0f, Y, Rh, bDepot ? FString(TEXT("Depot")) : Game->StationName(O[i].target), F(600, 13.5f), D.L.Ink);
+			// ticket: a timetable row: the station's name in condensed capitals, a dotted leader to its buttons
+			const float OrderNw = D.TextBox(X + 72.0f, Y, Rh, bDepot ? FString(TEXT("Depot")) : Game->StationName(O[i].target), GWbTicket ? FWbFont::Tight(14.0f, 0.0f, 600).Caps(0.04f) : F(600, 13.5f), D.L.Ink);
 			// the flags, right to left: where it heads now, non-stop, full load
 			float Fx = X + Wd - 26.0f;
 			if (bCur) { BoldIcon(TEXT("arrow_right"), Fx + 1.0f, Y + (Rh - 18.0f) * 0.5f, 18.0f, D.L.Accent); }
@@ -619,7 +621,13 @@ void FWbPanels::Train(const FWbRect& R, float& Y)
 					const FWbRect Fr(Fx, Y + (Rh - 28.0f) * 0.5f, 28.0f, 28.0f);
 					const EWbLook Fs = H.Hit(Id, Fr, bSet, false);
 					const bool bHov = Fs == EWbLook::Hover || Fs == EWbLook::Pressed;
-					if (bSet) { D.Fill(Fr, bHov ? D.L.Accent.MulA(0.85f) : D.L.Accent, 6.0f); }
+					if (GWbTicket)
+					{
+						// ticket: set, a teal slip; not set, a quiet label
+						if (bSet) { D.Ticket(Fr, bHov ? D.L.Accent.MulA(0.85f) : D.L.Accent, 2.5f, D.L.Accent, 0); }
+						else { D.Ticket(Fr, bHov ? D.L.WellHover : D.L.CardSolid.MulA(0.6f), 2.5f, D.L.Edge, 0); }
+					}
+					else if (bSet) { D.Fill(Fr, bHov ? D.L.Accent.MulA(0.85f) : D.L.Accent, 6.0f); }
 					else { D.Fill(Fr, bHov ? D.L.WellHover : D.L.CardSolid.MulA(0.6f), 6.0f); D.Stroke(Fr, D.L.Edge, 6.0f); }
 					BoldIcon(Icon, Fr.X + 5.0f, Fr.Y + 5.0f, 18.0f, bSet ? FWbCol(1, 1, 1, 1) : bHov ? D.L.Ink2 : D.L.Ink3);
 					Tip(Id, Fr, TipName, FString());
@@ -629,7 +637,8 @@ void FWbPanels::Train(const FWbRect& R, float& Y)
 				const FWbOrderFlags Fl = Game->Chain().OrderFlags(T.id, i);
 				if (Fl.bCanFullLoad) { Flag(FName(*FString::Printf(TEXT("order_full_load_%d"), i)), TEXT("full_load"), Fl.bFullLoad, TEXT("Full load")); }
 			}
-			if (bCur) { D.Fill(FWbRect(X + 2.0f, Y + 7.0f, 2.5f, Rh - 14.0f), D.L.Accent, 1.0f); }
+			if (GWbTicket) { D.Leader(X + 72.0f + OrderNw + 8.0f, Fx + 34.0f - 8.0f, Y + Rh * 0.5f + 4.0f); }
+			if (bCur) { D.Fill(FWbRect(X + 2.0f, Y + 7.0f, 2.5f, Rh - 14.0f), D.L.Accent, GWbTicket ? 0.0f : 1.0f); }
 			Y += Rh;
 		}
 		Y += 2.0f + 6.0f;

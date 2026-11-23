@@ -56,8 +56,12 @@ void FWbPanels::Research()
 	D.Card(Cr, -1.0f, true);
 	// a solid, slightly deeper ground than a panel's card (the world does not show through a whole screen of it), so
 	// the node tiles stand off it
-	D.Fill(Cr.Inset(1.0f), D.L.CardSolid, D.L.Radius - 1.0f);
-	D.FillR(FWbRect(Cr.X + 1.0f, Cr.Y + HeadH - 10.0f, Cr.W - 2.0f, Cr.H - HeadH + 9.0f), D.L.WellPress.MulA(0.55f), FVector4f(0.0f, 0.0f, D.L.Radius - 1.0f, D.L.Radius - 1.0f));
+	if (GWbTicket) { D.Leader(Cr.X + Pad, Cr.R() - Pad, Cr.Y + HeadH - 10.0f); }     // ticket: one sturdy card; the head ends in a dotted rule
+	else
+	{
+		D.Fill(Cr.Inset(1.0f), D.L.CardSolid, D.L.Radius - 1.0f);
+		D.FillR(FWbRect(Cr.X + 1.0f, Cr.Y + HeadH - 10.0f, Cr.W - 2.0f, Cr.H - HeadH + 9.0f), D.L.WellPress.MulA(0.55f), FVector4f(0.0f, 0.0f, D.L.Radius - 1.0f, D.L.Radius - 1.0f));
+	}
 
 	// ---- the road of the ages ----
 	{
@@ -70,14 +74,15 @@ void FWbPanels::Research()
 		auto StopX = [&](int32 A) { return X0 + Unit * (A + (A > Age ? Long - 1.0f : 0.0f)); };
 		// the road: a quiet line through all six; the part behind the player teal; the stretch of this age filled by its
 		// open nodes, with a tick for each node
-		D.Fill(FWbRect(X0, Cy - 2.0f, X5 - X0, 4.0f), D.L.Divider, 2.0f);
-		if (Age > 0) { D.Fill(FWbRect(X0, Cy - 2.0f, StopX(Age) - X0, 4.0f), D.L.Accent, 2.0f); }
+		const float RoadR = GWbTicket ? 0.0f : 2.0f;     // ticket: a ruled road, square
+		D.Fill(FWbRect(X0, Cy - 2.0f, X5 - X0, 4.0f), D.L.Divider, RoadR);
+		if (Age > 0) { D.Fill(FWbRect(X0, Cy - 2.0f, StopX(Age) - X0, 4.0f), D.L.Accent, RoadR); }
 		int32 InAge = 0, OpenInAge = 0;
 		for (const FWbNode& N : Nodes) { if (N.Age == Tree.Age && (N.State != EWbNodeState::Later || N.Index == Tree.Gate)) { ++InAge; OpenInAge += N.State == EWbNodeState::Open ? 1 : 0; } }
 		if (Age < 5 && InAge > 0)
 		{
 			const float A0 = StopX(Age) + 96.0f, A1 = StopX(Age + 1) - 40.0f;
-			D.Fill(FWbRect(A0, Cy - 3.0f, (A1 - A0) * float(OpenInAge) / float(InAge), 6.0f), D.L.Accent, 3.0f);
+			D.Fill(FWbRect(A0, Cy - 3.0f, (A1 - A0) * float(OpenInAge) / float(InAge), 6.0f), D.L.Accent, GWbTicket ? 0.0f : 3.0f);
 			for (int32 i = 0; i < InAge; ++i)
 			{
 				const float Tx = A0 + (A1 - A0) * (i + 1) / float(InAge);
@@ -97,9 +102,10 @@ void FWbPanels::Research()
 				// the age being played: its engine and its numeral on a teal-edged plate
 				const FWbRect Now(Cx - 80.0f, Cy - 28.0f, 160.0f, 56.0f);
 				for (const FWbShadowLayer& L : D.L.ShadowTight) { D.Shadow(Now, L, 28.0f); }
-				D.Fill(Now, D.L.CardSolid, 28.0f);
-				D.Fill(Now, D.L.AccentWash, 28.0f);
-				D.Stroke(Now, D.L.Accent, 28.0f, 2.0f, false);
+				const float NowR = GWbTicket ? 3.0f : 28.0f;     // ticket: the age's slip
+				D.Fill(Now, D.L.CardSolid, NowR);
+				D.Fill(Now, D.L.AccentWash, NowR);
+				D.Stroke(Now, D.L.Accent, NowR, 2.0f, false);
 				Pic(Tree.AgePicture[A].IsNone() || !FWbUiPictures::Get().Has(Tree.AgePicture[A]) ? FName(TEXT("side_veh_tank_engine")) : Tree.AgePicture[A], FWbRect(Now.X + 14.0f, Now.Y + 5.0f, 84.0f, 46.0f));
 				D.TextBox(Now.X + 100.0f, Now.Y, Now.H, Roman[A], D.L.Number(24.0f), D.L.Accent, 44.0f, 0.5f);
 				Tip(Tid, Now, FString::Printf(TEXT("Age %s"), Roman[A]), FString());
@@ -216,6 +222,19 @@ void FWbPanels::Research()
 			// the threshold
 			D.FillR(FWbRect(R.X - 10.0f, R.B() - 8.0f, R.W + 20.0f, 8.0f), Frame, FVector4f(3.0f, 3.0f, D.L.Radius, D.L.Radius));
 		}
+		else if (GWbTicket)
+		{
+			// ticket: each node a ticket of its own, a printed rule inside; open, washed teal; being worked on, a teal
+			// band along its top and a teal edge
+			D.Ticket(R, Face, D.L.Notch, bOpen ? D.L.Accent.MulA(0.6f) : D.L.Edge, 1, 1.0f, 3.0f, 0.28f);
+			D.Paper(R.Inset(1.0f));
+			if (bOpen) { D.Fill(R.Inset(2.0f), D.L.AccentWash.MulA(0.45f)); }
+			if (bSel)
+			{
+				D.Fill(FWbRect(R.X + 4.0f, R.Y + 4.0f, R.W - 8.0f, 5.0f), D.L.Accent);
+				D.Stroke(R.Inset(-1.0f), D.L.Accent, 0.0f, 2.5f, false);
+			}
+		}
 		else
 		{
 			D.Fill(R, Face, Rad);
@@ -252,8 +271,12 @@ void FWbPanels::Research()
 		if ((bSel || bOpen) && !bGate)
 		{
 			const FWbRect Bd(R.R() - 40.0f, R.Y + 14.0f, 28.0f, 28.0f);
-			D.Fill(Bd, D.L.Accent, 14.0f);
-			BoldIcon(bOpen ? FName(TEXT("check")) : FName(TEXT("time")), Bd.X + 5.0f, Bd.Y + 5.0f, 18.0f, FWbCol(1, 1, 1, 1));
+			if (bOpen && GWbTicket) { D.Stamp(Bd.X + 14.0f, Bd.Y + 14.0f, 32.0f); }     // ticket: done, stamped
+			else
+			{
+				D.Fill(Bd, D.L.Accent, 14.0f);
+				BoldIcon(bOpen ? FName(TEXT("check")) : FName(TEXT("time")), Bd.X + 5.0f, Bd.Y + 5.0f, 18.0f, FWbCol(1, 1, 1, 1));
+			}
 		}
 		// the next thing to do for it, as pictures in the tile's top left corner (what to take in hand, then what it
 		// is about): the core's next step, for the node being worked on
@@ -264,9 +287,10 @@ void FWbPanels::Research()
 				const int32 Ns = FMath::Min(Step.Num(), 3);
 				const float Sh = 30.0f, Sw = 22.0f + Ns * 28.0f + 4.0f;
 				const FWbRect Sr(R.X + 10.0f, R.Y + 14.0f, Sw, Sh);
-				D.Fill(Sr, D.L.CardSolid, Sh * 0.5f);
-				D.Fill(Sr, D.L.AccentWash, Sh * 0.5f);
-				D.Stroke(Sr, D.L.Accent, Sh * 0.5f, 1.5f, false);
+				const float Sq = GWbTicket ? 0.0f : Sh * 0.5f;     // ticket: a slip, square
+				D.Fill(Sr, D.L.CardSolid, Sq);
+				D.Fill(Sr, D.L.AccentWash, Sq);
+				D.Stroke(Sr, D.L.Accent, Sq, 1.5f, false);
 				BoldIcon(TEXT("arrow_right"), Sr.X + 6.0f, Sr.Y + 7.0f, 16.0f, D.L.Accent);
 				for (int32 i = 0; i < Ns; ++i) { Pic(Step[i], FWbRect(Sr.X + 24.0f + i * 28.0f, Sr.Y + 2.0f, 26.0f, 26.0f)); }
 			}
@@ -281,9 +305,9 @@ void FWbPanels::Research()
 		{
 			// a long name (Dutch runs longer) is set a little smaller rather than run over the tile's edge
 			float Ns = bGate ? 16.5f : 15.0f;
-			const float Nw = D.TextW(WbT(N.Name), F(700, Ns));
+			const float Nw = D.TextW(WbT(N.Name), D.L.Head(Ns));     // ticket: condensed capitals
 			if (Nw > R.W - 16.0f) { Ns = FMath::Max(11.5f, Ns * (R.W - 16.0f) / Nw); }
-			D.TextBox(R.X, NameY, 22.0f, N.Name, F(700, Ns), bLater && !bGate ? D.L.Ink3 : D.L.Ink, R.W, 0.5f);
+			D.TextBox(R.X, NameY, 22.0f, N.Name, D.L.Head(Ns), bLater && !bGate ? D.L.Ink3 : D.L.Ink, R.W, 0.5f);
 		}
 		Y = NameY + 28.0f;
 		// what it opens, small pictures in wells
@@ -295,8 +319,7 @@ void FWbPanels::Research()
 			for (int32 i = 0; i < Np; ++i)
 			{
 				const FWbRect Or(Px, Y, Ps, Ps);
-				D.Fill(Or, D.L.Well, D.L.RadiusWell);
-				D.Stroke(Or, D.L.Edge, D.L.RadiusWell);
+				D.Label(Or);
 				Pic(N.Opens[i], Or.Inset(3.0f), 1.0f, false, bLater && !bGate);
 				Px += Ps + G;
 			}
@@ -318,9 +341,13 @@ void FWbPanels::Research()
 					const float Dx = R.X + (R.W - (InRow * Ds + (InRow - 1) * G)) * 0.5f + (i % PerRow) * (Ds + G), Dy = Y + Rw * (Ds + G);
 					const bool bOn = Others[i]->State == EWbNodeState::Open;
 					const FWbRect Dr(Dx, Dy, Ds, Ds);
-					D.Fill(Dr, bOn ? D.L.Accent : D.L.Well, Ds * 0.5f);
-					D.Stroke(Dr, bOn ? D.L.Accent : D.L.Edge, Ds * 0.5f, 1.0f);
-					if (bOn) { BoldIcon(TEXT("check"), Dr.X + 5.0f, Dr.Y + 5.0f, 12.0f, FWbCol(1, 1, 1, 1)); }
+					if (GWbTicket && bOn) { D.Stamp(Dr.X + Ds * 0.5f, Dr.Y + Ds * 0.5f, Ds + 2.0f); }     // ticket: each node stamped done
+					else
+					{
+						D.Fill(Dr, bOn ? D.L.Accent : D.L.Well, Ds * 0.5f);
+						D.Stroke(Dr, bOn ? D.L.Accent : D.L.Edge, Ds * 0.5f, 1.0f);
+					}
+					if (bOn && !GWbTicket) { BoldIcon(TEXT("check"), Dr.X + 5.0f, Dr.Y + 5.0f, 12.0f, FWbCol(1, 1, 1, 1)); }
 					else { Pic(Others[i]->Picture, Dr.Inset(2.0f), 0.8f, false, true); }
 					Tip(FName(*FString::Printf(TEXT("gate_node_%d"), Others[i]->Index)), Dr, Others[i]->Name, FString());
 				}
@@ -331,7 +358,7 @@ void FWbPanels::Research()
 		if ((!bLater || bGate) && N.Deeds.Num() > 0)
 		{
 			const float In = bGate ? 20.0f : 14.0f;
-			D.Fill(FWbRect(R.X + In, Y - 4.0f, R.W - 2 * In, 1.0f), D.L.Divider);
+			D.Leader(R.X + In, R.R() - In, Y - 4.0f);
 			Y += 4.0f;
 			const float Dh = bTight ? 22.0f : 26.0f;
 			for (int32 Di = 0; Di < N.Deeds.Num() && Di < 4; ++Di)
@@ -346,7 +373,8 @@ void FWbPanels::Research()
 				const float Bx = R.X + In + Dh + 8.0f, Bw = R.W - 2 * In - Dh - 8.0f - Nw - 8.0f;
 				Bar(FWbRect(Bx, Y + (Dh - D.L.ProgressH) * 0.5f, Bw, D.L.ProgressH), bOpen ? 1.0f : Dd.Need > 0 ? float(Dd.Have) / float(Dd.Need) : 0.0f, TEXT("tree_deed"), N.Index, Di, bSel || bOpen || bDone ? 1.0f : 0.6f);
 				D.TextBox(R.R() - In - Nw, Y, Dh, Nums, Nf, bDone ? D.L.Accent : D.L.Ink);
-				if (bDone) { BoldIcon(TEXT("check"), R.R() - In - 16.0f, Y + (Dh - 16.0f) * 0.5f, 16.0f, D.L.Accent); }
+				if (bDone && GWbTicket) { D.Stamp(R.R() - In - 8.0f, Y + Dh * 0.5f, 18.0f); }     // ticket: a deed done, stamped
+				else if (bDone) { BoldIcon(TEXT("check"), R.R() - In - 16.0f, Y + (Dh - 16.0f) * 0.5f, 16.0f, D.L.Accent); }
 				Tip(FName(*FString::Printf(TEXT("deed_%d_%d"), N.Index, Di)), FWbRect(R.X + 8.0f, Y, R.W - 16.0f, Dh), Dd.Text, FString());
 				Y += Dh + (bTight ? 4.0f : 6.0f);
 			}
@@ -357,7 +385,7 @@ void FWbPanels::Research()
 		if (bFocused)
 		{
 			const float A = 0.55f + 0.45f * FMath::Sin(float(NowS) * 7.0f);
-			D.Stroke(R.Inset(-6.0f), D.L.Accent.MulA(A), Rad + 6.0f, 4.0f, false);
+			D.Stroke(R.Inset(-6.0f), D.L.Accent.MulA(A), GWbTicket ? 0.0f : Rad + 6.0f, 4.0f, false);
 		}
 	}
 	D.PopClip();

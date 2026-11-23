@@ -58,15 +58,22 @@ int64_t max_station_tiles(const Sim& sim);
 
 // ---- fuel (docs/rules/18-fuel.md) ----
 
-// Coal an engine of this kind burns over 100 tiles with `wagons` wagons behind it (0: it burns nothing).
+// Round 3: coal an engine of this kind burns a game minute while it is in steam (out of its depot, not stopped by the
+// player; running or waiting) with `wagons` wagons behind it (0: it burns nothing): the number for the buy tile and
+// the train's card.
+int32_t fuel_per_minute(VehicleKind engine, int wagons);
+// No longer used (burning by distance was replaced by burning by time): always 0. Kept so older code compiles.
 int32_t fuel_per_100_tiles(VehicleKind engine, int wagons);
 struct TrainFuel {
   bool burns = false;         // its engine burns coal (never in sandbox, never the tank engine)
   Good good = Good::Coal;
-  int32_t per_100_tiles = 0;  // coal over 100 tiles with the wagons it has now
+  int32_t per_100_tiles = 0;  // no longer used: always 0 (see per_minute)
   bool crawling = false;      // the stock has no coal: it runs at kCrawlPercent of its top speed (thin steam)
   int64_t burnt = 0;          // coal it has burnt since it was bought
   Stall stall = Stall::None;  // NoCoal while crawling
+  // round 3
+  int32_t per_minute = 0;     // coal a game minute while it is in steam, with the wagons it has now
+  bool in_steam = false;      // it burns now: out of its depot and not stopped by the player (running or waiting)
 };
 TrainFuel train_fuel(const Sim& sim, uint32_t train);
 struct FuelView {
@@ -75,13 +82,14 @@ struct FuelView {
   int32_t crawling = 0;       // trains crawling now
   int32_t burnt_recent = 0;   // coal burnt in the last kRecentTicks (five game minutes)
   int32_t loaded_recent = 0;  // coal loaded onto trains in the last kRecentTicks
-  bool low = false;           // engines burn coal and little is left: less than kCoalLowPerEngine per engine, or
-                              // less than they burnt in the last kCoalLowMinutes (the chip's warning)
+  bool low = false;           // the chip's warning: the engines in steam have less than kCoalLowMinutes of coal left
   bool out = false;           // engines burn coal and none is left
   // round 2
-  int32_t minutes_left = -1;  // game minutes the coal lasts at the rate of the last five minutes with nothing
-                              // coming in (-1: nothing burnt lately)
-  int32_t burn_per_minute = 0;  // coal burnt a game minute over the last five
+  // round 3: both are exact now, not an average of the last minutes
+  int32_t minutes_left = -1;  // game minutes the coal lasts at burn_per_minute with nothing coming in (-1: no engine
+                              // is in steam)
+  int32_t burn_per_minute = 0;  // coal the engines in steam burn a game minute now (the sum of their per_minute)
+  int32_t in_steam = 0;       // engines in steam now
 };
 FuelView fuel(const Sim& sim);
 

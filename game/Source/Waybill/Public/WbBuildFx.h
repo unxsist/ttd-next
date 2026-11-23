@@ -69,6 +69,7 @@ private:
 		FIntPoint Tile = FIntPoint(-1, -1);   // the rail tile it hides bits of (or -1)
 		uint8 Bits = 0;
 		int32 Bridge = 0, Tunnel = 0;         // the structure it belongs to (hidden in the rail meanwhile)
+		bool bWorld = false;    // sound-3 (2b): the world built it by itself (a town growing): quiet, placed, not the player's tap
 	};
 	struct FParticle { FVector P, V; float Age = 0, Life = 1, Size = 30; uint8 Type = 0; float Spin = 0; };
 	struct FEase { float From = 0; float Age = 0; };
@@ -101,6 +102,7 @@ private:
 	FRandomStream Rng{ 1908 };
 	FVector2D NextOrigin = FVector2D::ZeroVector;
 	bool bHaveOrigin = false;
+	bool bWorldChange = false;   // sound-3 (2b): the change being added came without a command's origin (the world's own)
 	float NextSpeed = 1.0f;
 	bool bNextReverse = false;
 	int32 Started = 0;

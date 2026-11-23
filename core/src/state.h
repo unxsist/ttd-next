@@ -620,7 +620,8 @@ void credit_stock(State& s, Good g, int64_t n);   // the stock and the total mad
 // ---- 2b the first age (age.cpp, towngrow.cpp, mapchain.cpp) ----
 void make_mines(State& s);                    // the map maker's pass (MapOptions::mines): coal pits and ore mines
 void age_tick(State& s);                      // passengers gather, towns grow, fuel events (after chain_tick's works)
-void fuel_run(State& s, Train& tr, int64_t moved);  // trains.cpp: a train ran `moved` track units this tick
+void fuel_run(State& s, Train& tr, int64_t moved);  // (until round 3: burning by distance; no longer called)
+void fuel_tick(State& s);                     // every tick: engines in steam burn by time
 int32_t crawl_limit(const State& s, const Train& tr, int32_t top);  // its top speed, or the crawl
 // A station's town (the one with most houses in its reach) and the houses in its reach.
 std::pair<uint32_t, int32_t> station_town(const State& s, uint32_t station);

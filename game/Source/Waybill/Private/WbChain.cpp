@@ -578,11 +578,9 @@ FWbTrainCargo FWbChain::TrainCargo(uint32 Train) const
 	Out.bBurns = Fu.burns; Out.bCrawling = Fu.crawling || I.crawling;
 	if (Fu.burns)
 	{
-		Out.FuelGood = Fu.good; Out.FuelPicture = GoodPicture(Fu.good); Out.BurnPer100Tiles = float(Fu.per_100_tiles);
-		// by distance: tiles a minute at its speed now
-		float TilesPerS = 0.0f;
-		for (const wbg::Train& Tr : C.trains(0.0f)) { if (Tr.id == Train) { TilesPerS = Tr.speed_tiles_per_s; } }
-		Out.BurnPerMinute = Fu.per_100_tiles * TilesPerS * 60.0f / 100.0f;
+		Out.FuelGood = Fu.good; Out.FuelPicture = GoodPicture(Fu.good); Out.BurnPer100Tiles = 0.0f;
+		// by time (rule 18): what it burns a game minute while it is in steam, running or waiting, with its wagons now
+		Out.BurnPerMinute = float(Fu.per_minute);
 	}
 	Out.CrawlFactor = Out.bCrawling ? wbg::Core::crawl_percent() / 100.0f : 1.0f;
 	for (FWbVehicleLoad& X : Out.Vehicles)

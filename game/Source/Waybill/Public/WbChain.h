@@ -203,8 +203,8 @@ struct FWbTrainCargo
 	bool bBurns = false;    // its engine burns fuel from the stock (the tank engine never does)
 	int32 FuelGood = -1;    // what it burns (coal)
 	FName FuelPicture;      // "good_coal"
-	float BurnPerMinute = 0.0f;     // what it burns a minute as it runs now (heavier trains burn more; 0 standing)
-	float BurnPer100Tiles = 0.0f;   // what this train burns over a hundred tiles (for the card)
+	float BurnPerMinute = 0.0f;     // what it burns a game minute in steam, running or waiting (heavier trains burn more)
+	float BurnPer100Tiles = 0.0f;   // no longer used: always 0 (fuel is burnt by time, rule 18)
 	bool bCrawling = false; // the stock has no fuel: it runs at a fraction of its speed, with thin steam
 	float CrawlFactor = 1.0f;       // that fraction (1 when it runs freely)
 	int32 Passengers = 0;   // people aboard, all coaches
@@ -224,7 +224,8 @@ struct FWbVehicleInfo
 	bool bBurns = false;    // an engine that burns fuel
 	int32 FuelGood = -1;
 	FName FuelPicture;
-	float BurnPer100Tiles = 0.0f;   // alone; a train's own figure is in FWbTrainCargo
+	float BurnPer100Tiles = 0.0f;   // no longer used: always 0 (fuel is burnt by time, rule 18)
+	float BurnPerMinute = 0.0f;     // alone, a game minute in steam; a train's own figure is in FWbTrainCargo
 	int32 Good = -1;        // a wagon: what it carries (-1 nothing)
 	FName GoodPicture;
 	int32 Capacity = 0;

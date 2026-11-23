@@ -187,6 +187,7 @@ private:
 	FString LastBird;
 	// 2b: trains crawling for want of coal; the music (one component, cross-faded by volume); the duck
 	TSet<uint32> Crawling;
+	TMap<FName, int64> StockSeen;     // 2b: the stock per good at the last chip (round numbers)
 	UPROPERTY(Transient) TObjectPtr<UAudioComponent> MusicComp;
 	FString MusicNow;
 	float MusicVol = 0.0f;

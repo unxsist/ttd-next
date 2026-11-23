@@ -233,8 +233,8 @@ void FWbChain::FillAge(float Dt)
 			V.bEngine = M.engine; V.TopSpeedKmh = M.top_speed_kmh; V.PowerKw = M.power_kw;
 			uint8 G = 0; int32 Cap = 0;
 			if (!M.engine && wbg::Core::vehicle_carries(M.kind, G, Cap)) { V.Good = G; V.GoodPicture = FWbAgeImpl::GoodPic(*this, G); V.Capacity = Cap; V.bPeople = wbg::Core::good_people(G); }
-			const int32 Burn = M.engine ? wbg::Core::fuel_per_100_tiles(M.kind, 0) : 0;
-			if (Burn > 0) { V.bBurns = true; V.FuelGood = GoodIndex(TEXT("coal")); V.FuelPicture = TEXT("good_coal"); V.BurnPer100Tiles = float(Burn); }
+			const int32 Burn = M.engine ? wbg::Core::fuel_per_minute(M.kind, 0) : 0;
+			if (Burn > 0) { V.bBurns = true; V.FuelGood = GoodIndex(TEXT("coal")); V.FuelPicture = TEXT("good_coal"); V.BurnPerMinute = float(Burn); }
 			VehiclesV.Add(V);
 		}
 		VehiclesV.StableSort([](const FWbVehicleInfo& A, const FWbVehicleInfo& B) { return A.bEngine && !B.bEngine; });

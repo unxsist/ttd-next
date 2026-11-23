@@ -67,12 +67,18 @@ constexpr int32_t kIronTicksPerIron = 45;     // an ironworks smelts one ore and
 constexpr int32_t kIronPile = 60;             // the iron shown in its yard
 constexpr int32_t kInputPileShown = 120;      // a works' input pile is drawn full at this many (it takes any amount)
 // fuel (the tank engine burns nothing, ever)
-constexpr int32_t kFuelTenderPer100Tiles = 16; // coal a tender engine burns over 100 tiles, running alone
-constexpr int32_t kFuelGoodsPer100Tiles = 22;  // coal a goods engine burns over 100 tiles, running alone
-constexpr int32_t kFuelWagonPer100Tiles = 2;   // more for every wagon behind a burning engine
+// round 3: an engine in steam burns by time: out of its depot and not stopped by the player, running or waiting
+constexpr int32_t kFuelTenderPerMinute = 7;    // coal a tender engine in steam burns a game minute, alone
+constexpr int32_t kFuelGoodsPerMinute = 12;    // coal a goods engine in steam burns a game minute, alone
+constexpr int32_t kFuelWagonsPerCoal = 2;      // one more coal a minute for every two wagons behind a burning engine
+// (the three below are no longer used: burning by distance was replaced; kept so older code compiles)
+constexpr int32_t kFuelTenderPer100Tiles = 16;
+constexpr int32_t kFuelGoodsPer100Tiles = 22;
+constexpr int32_t kFuelWagonPer100Tiles = 2;
 constexpr int32_t kCrawlPercent = 30;         // out of coal: this share of its top speed
-constexpr int64_t kCoalLowPerEngine = 30;     // the coal chip warns below this much coal per burning engine ...
-constexpr int32_t kCoalLowMinutes = 5;        // ... or below what the engines burnt in the last five game minutes
+constexpr int32_t kCoalLowMinutes = 5;        // the coal chip warns when the engines in steam have less than five
+                                              // game minutes of coal left
+constexpr int64_t kCoalLowPerEngine = 30;     // (no longer used: the warning is in minutes left)
 // passengers
 constexpr int32_t kCoachSeats = 30;           // passengers in a coach
 constexpr int32_t kPassengerTicksPerHouse = 1200;  // each house in a station's reach sends one passenger every 40 seconds

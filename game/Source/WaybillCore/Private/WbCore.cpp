@@ -940,10 +940,11 @@ namespace wbg
 	i32 Core::max_wagons() const { return wb::max_wagons(impl->sim); }
 	i64 Core::max_station_tiles() const { return wb::max_station_tiles(impl->sim); }
 	i32 Core::fuel_per_100_tiles(VehicleKind engine, i32 wagons) { return wb::fuel_per_100_tiles(wb::VehicleKind(u8(engine)), wagons); }
+	i32 Core::fuel_per_minute(VehicleKind engine, i32 wagons) { return wb::fuel_per_minute(wb::VehicleKind(u8(engine)), wagons); }
 	TrainFuelInfo Core::train_fuel(u32 train) const
 	{
 		const wb::TrainFuel f = wb::train_fuel(impl->sim, train);
-		return TrainFuelInfo{ f.burns, u8(f.good), f.per_100_tiles, f.crawling, f.burnt };
+		return TrainFuelInfo{ f.burns, u8(f.good), f.per_100_tiles, f.crawling, f.burnt, f.per_minute, f.in_steam };
 	}
 	FuelInfo Core::fuel() const
 	{

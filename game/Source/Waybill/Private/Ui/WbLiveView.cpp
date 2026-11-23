@@ -8,8 +8,9 @@
 // A train is followed from its front quarter, the camera turning gently with the line, so the engine stays in the
 // picture and the land goes by. A place is looked at from the game camera's side, swaying a little.
 //
-// Tune (game/Content/Data/tune.txt): ui.live 0 switches it off; ui.live_every (frames between pictures, 2; three times
-// that while the frame is tight unless ui.live_yield 0);
+// Tune (game/Content/Data/tune.txt): ui.live 0 switches it off; ui.live_every (frames between pictures, 2; never a
+// multiple of 3: the notes of step 2b, sharp round 2), ui.live_every_tight (5, while the frame is tight unless
+// ui.live_yield 0);
 // ui.live_scale (target pixels per device pixel, 1.25); ui.live_train_tiles, ui.live_pitch; for measuring, ui.live_gi
 // (0: no bounce light in the window) and ui.live_far (tiles: nothing drawn beyond). With Motion off in
 // Settings, or on the Low preset, there are no live windows (FWbDraw::LiveView draws its fallback picture).
@@ -329,16 +330,17 @@ namespace
 			// its rate rather than take the frame under 60. The GPU's time, not the frame's length: under a frame cap
 			// (the player plays capped just under the screen's 60) a frame is long while the card has room. (A card that does
 			// not report its time reads 0: the window then never yields.)
-			// n5-sharp (round 2): every second frame, and every sixth when the frame is tight. A picture every third frame
-			// (and often every fourth) made the game's slow frames with a train's card open (the play note 2026-11-23:
-			// 39-52 ms render frames, 7-15 a minute at a 60 cap on Top at 3440 x 1440): the window's view waited on the
-			// GPU for its occlusion results (OcclusionCullPipe, GPUBound_WaitingForGPUForOcclusionQueries) while a GPU
-			// memory pool was made (FD3D12PoolAllocator::CreateNewPool, 35 ms). Every second, fifth or sixth frame it did
-			// not happen once in 36 s each (measured twice; the notes of step 2b, sharp round 2); every second frame is
-			// also the smoother window (30 pictures a second). Measured, not explained: the rate is kept off 3 and 4.
+			// n5-sharp (round 2): every second frame; every fifth when the frame is tight. A picture every third frame (the
+			// old default, and every sixth too) made the game's slow frames with a train's card open (the F8
+			// 2026-11-23): the window's view waited 45 ms for its occlusion results from the GPU
+			// (OcclusionCullPipe > GPUBound_WaitingForGPUForOcclusionQueries) while a GPU memory pool was made. Measured on
+			// the save from a fresh load over the same 24 s of the route, twice each, at a 60 cap: every 3rd frame p99
+			// 18.5 / 24.1 ms, every 6th 18.6 / 17.7, every 2nd 16.69 / 16.69 with no frame over 16.8 ms. A rate that is a
+			// multiple of 3 lines up with something (the occlusion queries' frames, by every sign); not proved. The
+			// tight rate (5, ui.live_every_tight) is not a multiple of 3 but was not measured that way.
 			Live().FrameS += (FPlatformTime::ToMilliseconds(RHIGetGPUFrameCycles(0)) * 0.001 - Live().FrameS) * 0.05;
 			int32 Every = FMath::Clamp(int32(Tune.F(TEXT("ui.live_every"), 2.0f)), 1, 12);
-			if (Live().FrameS > 0.015 && Tune.F(TEXT("ui.live_yield"), 1.0f) > 0.5f) { Every *= 3; }
+			if (Live().FrameS > 0.015 && Tune.F(TEXT("ui.live_yield"), 1.0f) > 0.5f) { Every = FMath::Clamp(int32(Tune.F(TEXT("ui.live_every_tight"), 5.0f)), 1, 12); }
 			if (Live().Pictures < 4 || GFrameCounter % uint64(Every) == 0)
 			{
 				C->CaptureSceneDeferred();

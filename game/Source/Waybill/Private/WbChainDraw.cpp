@@ -16,6 +16,8 @@
 #include "NiagaraComponent.h"
 #include "NiagaraSystem.h"
 #include "ProceduralMeshComponent.h"
+#include "WbAudio.h"
+#include "WbCover.h"
 #include "UObject/StrongObjectPtr.h"
 
 namespace
@@ -171,9 +173,11 @@ void AWbChainDraw::ShowReach(bool bShow, FIntRect Area)
 	{
 		if (ReachComp && ReachComp->GetNumSections() > 0) { ReachComp->ClearAllMeshSections(); }
 		ReachShown = FIntRect(0, 0, 0, 0);
+		ReachArea = FIntRect(0, 0, 0, 0);
 		return;
 	}
 	const wbg::Core& C = Game->Core();
+	ReachArea = Area;
 	const int32 R = FMath::RoundToInt(FWbTune::Get().F(TEXT("chain.reach"), float(wbg::Core::reach())));
 	const FIntRect Rr(FIntPoint(FMath::Max(0, Area.Min.X - R), FMath::Max(0, Area.Min.Y - R)), FIntPoint(FMath::Min(C.width(), Area.Max.X + R), FMath::Min(C.height(), Area.Max.Y + R)));
 	if (Rr == ReachShown && ReachRev == C.revision() && ReachComp && ReachComp->GetNumSections() > 0) { return; }
@@ -241,6 +245,7 @@ void AWbChainDraw::Reset()
 	SeenWorks.Reset();
 	NodeOpenSeen.Reset();
 	bFirstFill = true;
+	bSurroundDirty = true;
 	LastKey = 0;
 	EventAt = -1e9;
 }
@@ -298,6 +303,7 @@ namespace
 void AWbChainDraw::TickDraw(float Dt)
 {
 	if (!Game) { return; }
+	if (bSurroundDirty) { bSurroundDirty = false; BuildSurround(); }
 	const FWbChain& Ch = Game->Chain();
 	const wbg::Core& C = Game->Core();
 	const double Now = FPlatformTime::Seconds();
@@ -459,10 +465,13 @@ void AWbChainDraw::NodeEvent(float Dt)
 		{
 			++NodeEvents;
 			EventAt = Now;
+			// where it means something: what it opens is a tool or an engine, never a thing on the map, so the middle of
+			// the view, where the player is looking
 			const FVector F = Game->GetRig() ? Game->GetRig()->Target().Focus : FVector::ZeroVector;
 			const FVector M = Wb::ToMap(F);
 			EventPos = Wb::ToUE(M.X, M.Y, Game->GetLand() ? Game->GetLand()->SurfaceLevel(M.X, M.Y) : 0.0);
-			AWbBuildFx::Sound(EWbFxSound::StructureLand, EventPos);
+			UWbAudio::OnHint();     // the hint chime: a warm small sound (no new sound tonight)
+			EventSparks = 0;
 		}
 	}
 	if (!EventComp)
@@ -482,15 +491,29 @@ void AWbChainDraw::NodeEvent(float Dt)
 		EventComp->RegisterComponent();
 	}
 	if (!SafeGhost()) { return; }
-	const double t = (Now - EventAt) / 2.2;
+	const double t = (Now - EventAt) / FWbTune::Get().F(TEXT("chain.event_s"), 1.8f);
+	// a short warm flourish in the style of the build puff: a few bursts of the build's dust and crumbs as the light rises
+	if (t >= 0.0 && t <= 1.0 && Game->GetFx())
+	{
+		static const double Burst[4] = { 0.0, 0.12, 0.28, 0.45 };
+		while (EventSparks < 4 && t >= Burst[EventSparks])
+		{
+			const double A = EventSparks * 1.7;
+			const FVector Off = EventSparks == 0 ? FVector::ZeroVector : FVector(FMath::Cos(A), FMath::Sin(A), 0.0) * 700.0;
+			Game->GetFx()->Puff(EventPos + Off + FVector(0, 0, 120.0), EventSparks == 0 ? 10 : 5, 0 /* dust */, 1.6f);
+			Game->GetFx()->Puff(EventPos + Off + FVector(0, 0, 300.0 + 250.0 * EventSparks), 6, 2 /* crumbs: sparks */, 1.0f);
+			++EventSparks;
+		}
+	}
 	if (t < 0.0 || t > 1.0) { if (EventComp->GetInstanceCount()) { EventComp->ClearInstances(); } return; }
 	TArray<FTransform> X;
 	for (int32 i = 0; i < 3; ++i)
 	{
-		const double u = FMath::Clamp(t * 1.3 - i * 0.15, 0.0, 1.0);
+		const double u = FMath::Clamp(t * 1.25 - i * 0.12, 0.0, 1.0);
 		if (u <= 0.0 || u >= 1.0) { continue; }
-		const double R = 400.0 + 3600.0 * FMath::Sqrt(u);
-		X.Add(FTransform(FRotator::ZeroRotator, EventPos + FVector(0, 0, 80.0 + 900.0 * u * u), FVector(R / 100.0, R / 100.0, 1.0)));
+		// rises like warm air and narrows a little as it goes, the lower rings wider
+		const double R = (900.0 - 180.0 * i) * (1.0 - 0.35 * u) + 300.0 * FMath::Sin(u * PI);
+		X.Add(FTransform(FRotator::ZeroRotator, EventPos + FVector(0, 0, 150.0 + 2400.0 * FMath::Pow(u, 0.8) + 120.0 * i), FVector(R / 100.0, R / 100.0, 1.0 + i)));
 	}
 	if (EventComp->GetInstanceCount() == X.Num() && X.Num()) { EventComp->BatchUpdateInstancesTransforms(0, X, true, true, true); }
 	else { EventComp->ClearInstances(); if (X.Num()) { EventComp->AddInstances(X, false, true, false); } }
@@ -541,4 +564,115 @@ void AWbChainDraw::ShowGhost(bool bShow, int32 Kind, FIntRect Tiles, int32 Turn,
 		if (KV.Value->GetInstanceCount() == V->Num()) { KV.Value->BatchUpdateInstancesTransforms(0, *V, true, true, true); }
 		else { KV.Value->ClearInstances(); KV.Value->AddInstances(*V, false, true, false); }
 	}
+}
+
+void AWbChainDraw::BuildSurround()
+{
+	// The world beyond the map's last tiles (playtest finding 8: a black void at the edge): every edge point's land
+	// carried straight out for a long way, its height easing to the edge's mean and its ground colour kept (the land
+	// material's own codes: meadow, the woods' floor), sinking under a sea plane where the edge is water. Drawn once a
+	// map, no collision: nothing can be built there.
+	if (!Game || !Game->GetLand()) { return; }
+	const wbg::Core& C = Game->Core();
+	const int32 W = C.width(), H = C.height();
+	if (W <= 1 || H <= 1) { return; }
+	if (!SurroundComp)
+	{
+		SurroundComp = NewObject<UProceduralMeshComponent>(this);
+		SurroundComp->SetupAttachment(RootComponent);
+		SurroundComp->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		SurroundComp->SetCastShadow(true);
+		SurroundComp->RegisterComponent();
+	}
+	SurroundComp->ClearAllMeshSections();
+	if (FWbTune::Get().F(TEXT("world.surround"), 1.0f) < 0.5f) { return; }
+	struct FEdgePt { FVector2D P; FVector2D Dir; double Z = 0; bool bWater = false; FColor Code; };
+	TArray<FEdgePt> Pts;
+	auto Add = [&](int32 X, int32 Y, FVector2D Dir)
+	{
+		FEdgePt E;
+		E.P = FVector2D(X, Y); E.Dir = Dir.GetSafeNormal();
+		E.Z = C.point(X, Y);
+		const wbg::Tile T = C.tile(FMath::Clamp(X, 0, W - 1), FMath::Clamp(Y, 0, H - 1));
+		E.bWater = T.water || (E.Z <= 0 && T.shore);
+		E.Code = AWbCover::GroundCode(Game, X, Y, false);
+		Pts.Add(E);
+	};
+	// round the map counter-clockwise from the south-west corner, a fan of directions at each corner
+	auto Fan = [&](int32 X, int32 Y, FVector2D A, FVector2D B) { for (int32 k = 0; k <= 4; ++k) { Add(X, Y, FMath::Lerp(A, B, k / 4.0)); } };
+	Fan(0, 0, FVector2D(-1, 0), FVector2D(0, -1));
+	for (int32 X = 1; X < W; ++X) { Add(X, 0, FVector2D(0, -1)); }
+	Fan(W, 0, FVector2D(0, -1), FVector2D(1, 0));
+	for (int32 Y = 1; Y < H; ++Y) { Add(W, Y, FVector2D(1, 0)); }
+	Fan(W, H, FVector2D(1, 0), FVector2D(0, 1));
+	for (int32 X = W - 1; X > 0; --X) { Add(X, H, FVector2D(0, 1)); }
+	Fan(0, H, FVector2D(0, 1), FVector2D(-1, 0));
+	for (int32 Y = H - 1; Y > 0; --Y) { Add(0, Y, FVector2D(-1, 0)); }
+	Pts.Add(Pts[0]);     // closed
+	const int32 N = Pts.Num();
+	// the height a little way out: the edge's mean over a stretch, so the surround has no ridges
+	TArray<double> Mean; Mean.SetNum(N);
+	for (int32 i = 0; i < N; ++i)
+	{
+		double S = 0; int32 Cn = 0;
+		for (int32 k = -8; k <= 8; ++k) { const FEdgePt& E = Pts[(i + k + N) % N]; S += E.bWater ? -1.0 : E.Z; ++Cn; }
+		Mean[i] = S / Cn;
+	}
+	static const double Ring[] = { 0.0, 1.0, 3.0, 7.0, 15.0, 30.0, 60.0, 110.0, 180.0 };
+	const int32 Nr = UE_ARRAY_COUNT(Ring);
+	const double Lv = Wb::LevelUU;
+	TArray<FVector> V; TArray<int32> I; TArray<FVector> Nm; TArray<FVector2D> Uv; TArray<FColor> Col; TArray<FProcMeshTangent> Tan;
+	for (int32 i = 0; i < N; ++i)
+	{
+		const FEdgePt& E = Pts[i];
+		for (int32 r = 0; r < Nr; ++r)
+		{
+			const double D = Ring[r];
+			const double Ease = FMath::Clamp(D / 10.0, 0.0, 1.0);
+			double Z = r == 0 ? (E.bWater ? -1.0 : E.Z) : FMath::Lerp(E.bWater ? -1.0 : E.Z, Mean[i], Ease);
+			if (E.bWater && r > 0) { Z = FMath::Min(Z, -1.0); }
+			const FVector2D P = E.P + E.Dir * D;
+			const FVector Pu = Wb::ToUE(P.X, P.Y, Z) - FVector(0, 0, r == 0 ? 2.0 : 0.0);
+			V.Add(Pu);
+			Nm.Add(FVector::UpVector);
+			Uv.Add(FVector2D(Pu.X / Wb::TileUU, Pu.Y / Wb::TileUU));
+			// the woods' colour carried only a little way: further out the ground code loses its wood part
+			FColor Cc = E.Code;
+			if (D > 6.0) { Cc.B = uint8(FMath::Lerp(float(Cc.B), 0.0f, FMath::Clamp(float((D - 6.0) / 20.0), 0.0f, 1.0f))); }
+			Col.Add(Cc);
+		}
+	}
+	for (int32 i = 0; i + 1 < N; ++i)
+	{
+		for (int32 r = 0; r + 1 < Nr; ++r)
+		{
+			const int32 A = i * Nr + r, B = (i + 1) * Nr + r, Cq = (i + 1) * Nr + r + 1, Dq = i * Nr + r + 1;
+			// both windings: the strip faces up whichever way round the map it runs
+			I.Append({ A, B, Cq, A, Cq, Dq, A, Cq, B, A, Dq, Cq });
+		}
+	}
+	SurroundComp->CreateMeshSection(0, V, I, Nm, Uv, Col, Tan, false);
+	SurroundComp->SetMaterial(0, Game->GetLand()->GroundMaterial());
+	// the sea beyond: one plane at the water's level round the map (under the land where the land stands higher)
+	{
+		TArray<FVector> Wv; TArray<int32> Wi; TArray<FVector> Wn; TArray<FVector2D> Wu; TArray<FColor> Wc;
+		const double Z = AWbLand::WaterLevel() * Lv;
+		const double Far = 200.0;
+		const FVector2D Cn[8] = { FVector2D(-Far, -Far), FVector2D(W + Far, -Far), FVector2D(W + Far, H + Far), FVector2D(-Far, H + Far),
+			FVector2D(0, 0), FVector2D(W, 0), FVector2D(W, H), FVector2D(0, H) };
+		for (const FVector2D& P : Cn) { const FVector Pu = Wb::ToUE(P.X, P.Y, 0.0) + FVector(0, 0, Z); Wv.Add(Pu); Wn.Add(FVector::UpVector); Wu.Add(FVector2D(Pu.X / Wb::TileUU, Pu.Y / Wb::TileUU)); Wc.Add(FColor(255, 0, 255, 255)); }
+		for (int32 s = 0; s < 4; ++s)
+		{
+			const int32 O0 = s, O1 = (s + 1) % 4, I0 = 4 + s, I1 = 4 + (s + 1) % 4;
+			Wi.Append({ O0, O1, I1, O0, I1, I0, O0, I1, O1, O0, I0, I1 });
+		}
+		UMaterialInterface* Wm = Game->Assets().ArtMaterial(TEXT("Water"));
+		if (!Wm) { Wm = Game->Assets().WaterMaterial(); }
+		if (Wm)
+		{
+			SurroundComp->CreateMeshSection(1, Wv, Wi, Wn, Wu, Wc, Tan, false);
+			SurroundComp->SetMaterial(1, Wm);
+		}
+	}
+	UE_LOG(LogWb, Display, TEXT("LogWb: surround: %d edge points carried out %.0f tiles"), N, Ring[Nr - 1]);
 }

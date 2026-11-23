@@ -297,7 +297,9 @@ namespace
 				const FVector Mp = Wb::ToMap(At);
 				const AWbLand* Ld = Game->GetLand();
 				const int32 Tx = FMath::FloorToInt32(Mp.X), Ty = FMath::FloorToInt32(Mp.Y);
-				const bool bRoof = Ld && Tx >= 0 && Ty >= 0 && Tx < Ld->MapW() && Ty < Ld->MapH() && Game->Core().tile(Tx, Ty).station != 0;
+				// off by default (`ui.live_roof 1` turns it on): filmed on 2026-11-23 it showed the engine at an open
+				// station's platform end, and at a station in a wood the low camera stood in a tree for the whole stop
+				const bool bRoof = Tune.F(TEXT("ui.live_roof"), 0.0f) > 0.5f && Ld && Tx >= 0 && Ty >= 0 && Tx < Ld->MapW() && Ty < Ld->MapH() && Game->Core().tile(Tx, Ty).station != 0;
 				if (bNew) { Live().Cover = bRoof ? 1.0 : 0.0; }
 				Live().Cover += ((bRoof ? 1.0 : 0.0) - Live().Cover) * (1.0 - FMath::Pow(2.0, -double(Dt) / 0.35));
 				Pitch = FMath::Lerp(Pitch, double(Tune.F(TEXT("ui.live_roof_pitch"), -9.0f)), Live().Cover);

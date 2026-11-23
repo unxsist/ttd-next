@@ -91,8 +91,7 @@ std::vector<WorksKind> player_works() {
   return r;
 }
 std::vector<GoodAmount> works_cost(const Sim& sim, WorksKind k) {
-  (void)sim;
-  (void)k;
+  if (k == WorksKind::Ironworks && !st(sim).sandbox) return {{Good::Timber, kCostIronworks}};
   return {};
 }
 int max_wagons(const Sim& sim) {
@@ -141,7 +140,10 @@ FuelView fuel(const Sim& sim) {
   f.burnt_recent = s.coal_burnt_recent.sum(s.tick);
   f.loaded_recent = s.coal_loaded_recent.sum(s.tick);
   f.out = f.engines > 0 && f.coal <= 0;
-  f.low = f.engines > 0 && f.coal < kCoalLowPerEngine * f.engines;
+  // the warning: under kCoalLowPerEngine a burning engine, or under what the last kCoalLowMinutes burnt
+  f.low = f.engines > 0 && f.coal < std::max<int64_t>(kCoalLowPerEngine * f.engines, f.burnt_recent);
+  f.burn_per_minute = f.burnt_recent / kCoalLowMinutes;
+  if (f.burnt_recent > 0) f.minutes_left = int32_t(f.coal * kCoalLowMinutes / f.burnt_recent);
   return f;
 }
 
@@ -408,6 +410,221 @@ AgeTotals age_totals(const Sim& sim) {
   return t;
 }
 
+// ---- the next step ----
+
+const char* step_key(StepKind k) {
+  switch (k) {
+    case StepKind::None: return "";
+    case StepKind::PlaceWorks: return "step_place_works";
+    case StepKind::ServeSource: return "step_serve_source";
+    case StepKind::RunTrain: return "step_run_train";
+    case StepKind::Deliver: return "step_deliver";
+    case StepKind::LinkTown: return "step_link_town";
+    case StepKind::RunPassengers: return "step_run_passengers";
+    case StepKind::GrowTown: return "step_grow_town";
+    case StepKind::BuyTrain: return "step_buy_train";
+    case StepKind::BuildStation: return "step_build_station";
+    case StepKind::OpenNode: return "step_open_node";
+    case StepKind::Wait: return "step_wait";
+  }
+  return "";
+}
+
+std::vector<NextStep> next_steps(const Sim& sim, uint32_t node) {
+  std::vector<NextStep> out;
+  const State& s = st(sim);
+  NodeView nv;
+  if (s.sandbox || !research_node(sim, node, nv) || nv.state == NodeState::Open || nv.state == NodeState::Later) return out;
+  // the middle of the company's stations (the middle of the map while it has none)
+  TileXY mid{s.w / 2, s.h / 2};
+  if (!s.station_tiles.empty()) {
+    int64_t sx = 0, sy = 0, n = 0;
+    for (const auto& [sid, tiles] : s.station_tiles) {
+      (void)sid;
+      if (tiles.empty()) continue;
+      sx += s.txy(tiles.front()).x, sy += s.txy(tiles.front()).y, ++n;
+    }
+    if (n) mid = {int32_t(sx / n), int32_t(sy / n)};
+  }
+  auto dist = [&](TileXY t) { return std::max(std::abs(t.x - mid.x), std::abs(t.y - mid.y)); };
+  const std::vector<WorksView> all = works(sim);
+  // the nearest source of a kind that still wants something: not served; `reached` says whether a station reaches it
+  auto source = [&](WorksKind k, bool& reached) -> const WorksView* {
+    const WorksView* best = nullptr;
+    for (const WorksView& w : all) {
+      if (w.kind != k || w.served) continue;
+      // one a station already reaches comes first (only a train is missing), then the nearest
+      const bool r = !w.stations.empty();
+      if (!best || (r && !reached) || (r == reached && dist(w.tile) < dist(best->tile))) best = &w, reached = r;
+    }
+    return best;
+  };
+  auto works_of = [&](WorksKind k) -> const WorksView* {
+    for (const WorksView& w : all)
+      if (w.kind == k) return &w;
+    return nullptr;
+  };
+  // towns: which have a station that serves them; the nearest without
+  std::vector<uint32_t> with_station;
+  for (const auto& [sid, tiles] : s.station_tiles) {
+    (void)tiles;
+    const uint32_t t = station_town(s, sid).first;
+    if (t && std::find(with_station.begin(), with_station.end(), t) == with_station.end()) with_station.push_back(t);
+  }
+  auto town_without = [&]() -> const Town* {
+    const Town* best = nullptr;
+    for (const Town& tw : s.towns)
+      if (std::find(with_station.begin(), with_station.end(), tw.id) == with_station.end() &&
+          (!best || dist(tw.centre) < dist(best->centre)))
+        best = &tw;
+    return best;
+  };
+  bool coaches = false;
+  for (const Train& tr : s.trains)
+    for (uint8_t v : tr.vehicles) coaches = coaches || VehicleKind(v) == VehicleKind::Coach;
+  auto passengers = [&](NextStep& st2) {  // what moves passengers on: two towns with stations, then a train of coaches
+    if (with_station.size() < 2) {
+      if (const Town* tw = town_without()) {
+        st2.kind = StepKind::LinkTown;
+        st2.town = tw->id;
+        st2.town2 = with_station.empty() ? 0 : with_station.front();
+        st2.tile = tw->centre;
+        return;
+      }
+    }
+    st2.town = with_station.empty() ? 0 : with_station[0];
+    st2.town2 = with_station.size() > 1 ? with_station[1] : 0;
+    if (const Town* tw = s.find_town(st2.town)) st2.tile = tw->centre;
+    st2.kind = coaches ? StepKind::Wait : StepKind::RunPassengers;
+    st2.good = Good::Passengers;
+  };
+  for (size_t i = 0; i < nv.deeds.size(); ++i) {
+    const DeedView& d = nv.deeds[i];
+    if (d.done) continue;
+    NextStep st2;
+    st2.node = node;
+    st2.deed = int32_t(i);
+    st2.have = d.progress;
+    st2.need = d.target;
+    st2.tile = {-1, -1};
+    st2.good = d.good;
+    switch (d.kind) {
+      case DeedKind::Made: {
+        // the source kind and the works kind this good needs, and the node that wakes its source
+        const WorksKind src = d.good == Good::Coal ? WorksKind::CoalPit : d.good == Good::Iron ? WorksKind::OreMine : WorksKind::Camp;
+        const uint32_t lock = d.good == Good::Coal ? unlock_locked_by(s, Unlock::CoalPits)
+                              : d.good == Good::Iron ? unlock_locked_by(s, Unlock::Ironworks) : 0;
+        const WorksKind mill = d.good == Good::Iron ? WorksKind::Ironworks : WorksKind::Sawmill;
+        const bool needs_works = d.good == Good::Timber || d.good == Good::Iron;
+        if (lock && lock != node) {
+          st2.kind = StepKind::OpenNode;
+          st2.other_node = lock;
+          break;
+        }
+        const WorksView* w = needs_works ? works_of(mill) : nullptr;
+        if (needs_works && !w) {
+          st2.kind = StepKind::PlaceWorks;
+          st2.works_kind = mill;
+          break;
+        }
+        if (w && d.good == Good::Iron && !w->lacks.empty() && !w->working) {  // the ironworks is short of one input
+          st2.kind = StepKind::Deliver;
+          st2.works = w->id;
+          st2.works_kind = w->kind;
+          st2.good = w->lacks.front();
+          st2.tile = w->tile;
+          // when no source of that good is served yet, the source is the thing to go to
+          bool reached = false;
+          const WorksKind need_src = st2.good == Good::Coal ? WorksKind::CoalPit : WorksKind::OreMine;
+          bool any_served = false;
+          for (const WorksView& o : all) any_served = any_served || (o.kind == need_src && o.served);
+          if (!any_served)
+            if (const WorksView* sw = source(need_src, reached)) {
+              st2.kind = reached ? StepKind::RunTrain : StepKind::ServeSource;
+              st2.works = sw->id;
+              st2.works_kind = sw->kind;
+              st2.tile = sw->tile;
+            }
+          break;
+        }
+        bool any_served = false, reached = false;
+        for (const WorksView& o : all) any_served = any_served || (o.kind == src && o.served);
+        const WorksView* sw = source(src, reached);
+        if (!any_served && sw) {
+          st2.kind = reached ? StepKind::RunTrain : StepKind::ServeSource;
+          st2.works = sw->id;
+          st2.works_kind = sw->kind;
+          st2.tile = sw->tile;
+          break;
+        }
+        st2.kind = StepKind::Wait;  // it counts up while the trains run; another source would speed it up
+        if (sw) st2.works = sw->id, st2.works_kind = sw->kind, st2.tile = sw->tile;
+        break;
+      }
+      case DeedKind::SourcesServed: {
+        bool reached = false;
+        if (const WorksView* sw = source(d.works, reached)) {
+          st2.kind = reached ? StepKind::RunTrain : StepKind::ServeSource;
+          st2.works = sw->id;
+          st2.works_kind = sw->kind;
+          st2.tile = sw->tile;
+        }
+        break;
+      }
+      case DeedKind::TrainsOwned:
+      case DeedKind::TrainsRunning: st2.kind = StepKind::BuyTrain; break;
+      case DeedKind::Stations: st2.kind = StepKind::BuildStation; break;
+      case DeedKind::TownsLinked:
+        if (const Town* tw = town_without()) {
+          st2.kind = StepKind::LinkTown;
+          st2.town = tw->id;
+          st2.town2 = with_station.empty() ? 0 : with_station.front();
+          st2.tile = tw->centre;
+        } else {
+          st2.kind = StepKind::LinkTown;  // every town has a station: the track between two of them is missing
+          st2.town = with_station.empty() ? 0 : with_station[0];
+          st2.town2 = with_station.size() > 1 ? with_station[1] : 0;
+          if (const Town* t0 = s.find_town(st2.town)) st2.tile = t0->centre;
+        }
+        break;
+      case DeedKind::Carried:
+      case DeedKind::TownsServed: passengers(st2); break;
+      case DeedKind::TownHouses: {
+        uint32_t best = 0, houses = 0;
+        for (size_t k = 0; k < s.towns.size() && k < s.grow.size(); ++k)
+          if (s.grow[k].pass_in > 0 && s.towns[k].houses >= houses) best = s.towns[k].id, houses = s.towns[k].houses;
+        if (!best) {
+          passengers(st2);
+          break;
+        }
+        st2.kind = StepKind::GrowTown;
+        st2.town = best;
+        st2.have = houses;
+        if (const Town* tw = s.find_town(best)) st2.tile = tw->centre;
+        break;
+      }
+      case DeedKind::NodesOpen:
+        st2.kind = StepKind::OpenNode;
+        for (const NodeView& o : research_nodes(sim))
+          if (!o.gate && o.state != NodeState::Open && o.state != NodeState::Later &&
+              (!st2.other_node || o.col < 100)) {
+            if (!st2.other_node) st2.other_node = o.id;
+          }
+        break;
+    }
+    if (st2.kind != StepKind::None) out.push_back(st2);
+  }
+  return out;
+}
+
+NextStep next_step(const Sim& sim, uint32_t node) {
+  const std::vector<NextStep> v = next_steps(sim, node);
+  NextStep none;
+  none.node = node;
+  none.tile = {-1, -1};
+  return v.empty() ? none : v.front();
+}
+
 SaveInfo save_info(const uint8_t* data, size_t size) {
   SaveInfo i;
   Sim sim;
@@ -569,6 +786,20 @@ void age_tick(State& s) {
     }
   }
   grow_towns(s);  // towngrow.cpp
+  // the warning comes on (an event for the tray; not game state)
+  {
+    int engines = 0;
+    for (const Train& tr : s.trains) engines += train_burns(s, tr) ? 1 : 0;
+    const int64_t coal = s.stock[size_t(Good::Coal)];
+    const bool low = engines > 0 && coal < std::max<int64_t>(kCoalLowPerEngine * engines, s.coal_burnt_recent.sum(s.tick));
+    if (low && !s.coal_low) {
+      ChainEvent ev;
+      ev.kind = ChainEventKind::CoalLow;
+      ev.good = Good::Coal;
+      push_chain_event(s, ev);
+    }
+    s.coal_low = low ? 1 : 0;
+  }
   // coal is back: no train crawls and the stock has some (an event for the tray; not game state)
   if (s.coal_out && s.stock[size_t(Good::Coal)] > 0) {
     bool any = false;

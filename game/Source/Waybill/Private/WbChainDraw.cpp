@@ -608,7 +608,7 @@ void AWbChainDraw::BuildSurround()
 	for (int32 X = W - 1; X > 0; --X) { Add(X, H, FVector2D(0, 1)); }
 	Fan(0, H, FVector2D(0, 1), FVector2D(-1, 0));
 	for (int32 Y = H - 1; Y > 0; --Y) { Add(0, Y, FVector2D(-1, 0)); }
-	Pts.Add(Pts[0]);     // closed
+	{ const FEdgePt First = Pts[0]; Pts.Add(First); }     // closed (a copy: TArray::Add asserts on an element of itself; the package's first smoke crashed here)
 	const int32 N = Pts.Num();
 	// the height a little way out: the edge's mean over a stretch, so the surround has no ridges
 	TArray<double> Mean; Mean.SetNum(N);

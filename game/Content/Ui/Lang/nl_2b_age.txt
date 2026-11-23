@@ -62,3 +62,6 @@ nl: Door het spel opgeslagen
 
 en: Time played
 nl: Speeltijd
+
+en: Minutes of coal left in the stock
+nl: Minuten kolen over in de voorraad

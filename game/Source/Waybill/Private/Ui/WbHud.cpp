@@ -279,7 +279,9 @@ void FWbHud::Settings()
 {
 	// One card over a soft scrim: rows of choices as small wells, the active one teal; the keys in two columns.
 	const FWbLook& L = D.L;
+	D.BeginArrive(WbKey(TEXT("settings_scrim")), FWbRect(0, 0, W, H), EWbArrive::Fade);     // ui-alive
 	D.Fill(FWbRect(0, 0, W, H), L.Scrim);
+	D.EndArrive();
 	Panes.Add(FWbRect(0, 0, W, H));
 	FWbSettings& S = Game->Settings();
 	const float Pw = 640.0f, Ph = 663.0f;
@@ -404,7 +406,7 @@ void FWbHud::Paint(FSlateWindowElementList& Out, int32& Layer, const FVector2f& 
 				D.EndArrive();
 			}
 		}
-		else { SignRects.Reset(); SignHover = 0; D.NoLeaving(); Flies.Reset(); }
+		else { SignRects.Reset(); SignHover = 0; Flies.Reset(); }
 		if (Scr == EWbScreen::Menu) { Title(); }     // first-view: Ui/WbTitle.cpp
 		if (Scr == EWbScreen::Settings) { Settings(); }
 		if (!bHoverTip) { HoverId = NAME_None; }

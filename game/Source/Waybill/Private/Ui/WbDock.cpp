@@ -387,12 +387,22 @@ void FWbPanels::Route(float X, float Y, float Wd, const wbg::TrainInfo& T, const
 	const float Ly = Y + 22.0f;
 	TArray<float> Dx;
 	float Lo = 0.0f, Hi = 0.0f;     // where the train's marker may stand (between the names, with two stops)
+	// n5-sharp (play note 2026-11-23): a name too long for its room is shortened with an ellipsis
+	auto Fit = [&](FString S, const FWbFont& Fo, float MaxW)
+	{
+		if (D.TextW(S, Fo) <= MaxW) { return S; }
+		while (S.Len() > 1 && D.TextW(S.TrimEnd() + TEXT("\u2026"), Fo) > MaxW) { S.LeftChopInline(1); }
+		return S.TrimEnd() + TEXT("\u2026");
+	};
 	if (N == 2)
 	{
-		const float W0 = D.TextW(Name(0), Fn), W1 = D.TextW(Name(1), Fn);
+		// the two names share the line, each at most half of it less the room the train's marker needs
+		const float Room = FMath::Max(40.0f, (Wd - 36.0f - 2.0f * 36.0f - 20.0f) * 0.5f);
+		const FString N0 = Fit(Name(0), Fn, Room), N1 = Fit(Name(1), Fn, Room);
+		const float W0 = D.TextW(N0, Fn), W1 = D.TextW(N1, Fn);
 		Dx = { X + 4.0f, X + Wd - 4.0f };
-		D.TextBox(X + 12.0f, Ly - 9.0f, 18.0f, Name(0), Fn, D.L.Ink);
-		D.TextBox(X + Wd - 12.0f - W1, Ly - 9.0f, 18.0f, Name(1), Fn, D.L.Ink);
+		D.TextBox(X + 12.0f, Ly - 9.0f, 18.0f, N0, Fn, D.L.Ink);
+		D.TextBox(X + Wd - 12.0f - W1, Ly - 9.0f, 18.0f, N1, Fn, D.L.Ink);
 		D.Fill(FWbRect(X + 18.0f + W0, Ly - 0.5f, Wd - 36.0f - W0 - W1, 1.5f), D.L.Ink3, 0.5f);
 		Lo = X + 18.0f + W0 + 36.0f; Hi = X + Wd - 18.0f - W1 - 36.0f;
 	}
@@ -401,12 +411,33 @@ void FWbPanels::Route(float X, float Y, float Wd, const wbg::TrainInfo& T, const
 		for (int32 i = 0; i < N; ++i) { Dx.Add(X + 4.0f + (Wd - 8.0f) * i / FMath::Max(1, N - 1)); }
 		D.Fill(FWbRect(Dx[0], Ly - 0.5f, Dx.Last() - Dx[0], 1.5f), D.L.Ink3, 0.5f);
 		Lo = Dx[0] + 17.0f; Hi = Dx.Last() - 17.0f;
-		for (int32 i = 0; i < N; ++i)
+		// n5-sharp (play note 2026-11-23, four names ran into each other): a dot for every stop, a name only where it
+		// fits: the stop it heads for first, then the first and the last, then the others from the left; a name that
+		// would run into one already placed is left out (the order list below names them all, and every dot names its
+		// stop on hover). The first name starts at its dot, the last ends at its dot, the others are centred on theirs.
+		const FWbFont Fs = F(600, 11.0f);
+		const int32 Cur = T.depot ? -1 : FMath::Clamp(T.current_order, 0, N - 1);
+		TArray<int32> Pick;
+		if (Cur >= 0) { Pick.Add(Cur); }
+		Pick.AddUnique(0);
+		Pick.AddUnique(N - 1);
+		for (int32 i = 0; i < N; ++i) { Pick.AddUnique(i); }
+		TArray<FVector2f> Taken;
+		const float Gap = 10.0f;
+		for (const int32 i : Pick)
 		{
+			const FString S = Fit(Name(i), Fs, FMath::Max(60.0f, Wd * 0.48f));
+			const float Tw = D.TextW(S, Fs);
 			const float A = i == 0 ? 0.0f : i == N - 1 ? 1.0f : 0.5f;
-			D.TextBox(Dx[i] - 120.0f * A, Ly + 6.0f, 14.0f, Name(i), F(600, 11.0f), D.L.Ink2, 120.0f, A);
+			const float X0 = FMath::Clamp(Dx[i] - Tw * A, X, X + Wd - Tw);
+			bool bFree = true;
+			for (const FVector2f& Tk : Taken) { if (X0 < Tk.Y + Gap && X0 + Tw > Tk.X - Gap) { bFree = false; break; } }
+			if (!bFree) { continue; }
+			Taken.Add(FVector2f(X0, X0 + Tw));
+			D.TextBox(X0, Ly + 6.0f, 14.0f, S, Fs, i == Cur ? D.L.Ink : D.L.Ink2);
 		}
 	}
+	for (int32 i = 0; i < N; ++i) { Hint(FWbRect(Dx[i] - 8.0f, Ly - 8.0f, 16.0f, 16.0f), FName(*FString::Printf(TEXT("route_stop_%d"), i)), Name(i)); }
 	for (int32 i = 0; i < N; ++i)
 	{
 		const bool bCur = i == T.current_order;

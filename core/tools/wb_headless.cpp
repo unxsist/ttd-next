@@ -462,6 +462,100 @@ void describe_map(const wb::Sim& sim, unsigned long long seed, long long make_ms
   if (o.fields) std::printf("fields: %d field tiles\n", fields);
 }
 
+// n5-sharp: how smoothly the drawn trains move. Loads a save, steps it as the game does at FPS frames a second and
+// SPEED (the tick debt, alpha = the debt in ticks), and measures every vehicle's drawn middle frame by frame: its step
+// along the way should change only slowly (acceleration), and a vehicle's distance to the one ahead only on curves.
+//   wb_headless --smooth SAVE FRAMES SPEED [FPS]
+static int smooth_run(const std::string& file, int frames, int speed, double fps) {
+  std::ifstream in(file, std::ios::binary);
+  std::vector<uint8_t> bytes((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+  wb::Sim sim;
+  if (bytes.empty() || !sim.load(bytes)) {
+    std::fprintf(stderr, "cannot load %s\n", file.c_str());
+    return 2;
+  }
+  std::printf("smooth: %s, %d frames at %.0f fps, speed %d, tick %llu\n", file.c_str(), frames, fps, speed,
+              (unsigned long long)sim.state().tick);
+  struct P { float x, y, z, yaw; };
+  std::map<uint32_t, std::vector<std::vector<P>>> pos;  // train -> frame -> vehicle
+  std::vector<int> steps_at;
+  std::vector<float> alpha_at;
+  double debt = 0;
+  for (int f = 0; f < frames; ++f) {
+    debt += (1.0 / fps) * speed;
+    int n = 0;
+    while (debt >= 1.0 / 30.0 && n < 16) { sim.step(); debt -= 1.0 / 30.0; ++n; }
+    const float alpha = float(std::clamp(debt * 30.0, 0.0, 1.0));
+    steps_at.push_back(n);
+    alpha_at.push_back(alpha);
+    for (const wb::present::TrainView& v : wb::present::train_views(sim, alpha)) {
+      auto& fr = pos[v.id];
+      fr.resize(size_t(frames));
+      for (const auto& vp : v.vehicles) fr[size_t(f)].push_back({vp.x, vp.y, vp.z, vp.yaw_deg});
+    }
+  }
+  const double cm = 1600.0;  // a tile in cm
+  for (auto& [id, fr] : pos) {
+    size_t nv = 0;
+    for (auto& a : fr) nv = std::max(nv, a.size());
+    std::printf("train %u: %zu vehicles\n", id, nv);
+    std::printf("  the engine every second:");
+    for (int f = 0; f < frames; f += int(fps))
+      if (!fr[size_t(f)].empty()) std::printf(" %d:%.2f,%.2f,%.1f", f / int(fps), fr[size_t(f)][0].x, fr[size_t(f)][0].y, fr[size_t(f)][0].z);
+    std::printf("\n");
+    for (size_t j = 0; j < nv; ++j) {
+      // the step a frame and its change; the gap to the vehicle ahead and its change
+      double sum_step = 0, max_jerk = 0, max_gapd = 0, max_lat = 0;
+      int n_step = 0, n_jerk = 0, worst_f = -1, worst_g = -1;
+      std::vector<double> jerks;
+      for (int f = 2; f < frames; ++f) {
+        const auto &a = fr[size_t(f - 2)], &b = fr[size_t(f - 1)], &c = fr[size_t(f)];
+        if (a.size() <= j || b.size() <= j || c.size() <= j) continue;
+        const double s1 = std::hypot(b[j].x - a[j].x, b[j].y - a[j].y), s2 = std::hypot(c[j].x - b[j].x, c[j].y - b[j].y);
+        // the second difference (a straight run at a steady speed: 0)
+        const double ddx = c[j].x - 2 * b[j].x + a[j].x, ddy = c[j].y - 2 * b[j].y + a[j].y, ddz = c[j].z - 2 * b[j].z + a[j].z;
+        const double dd = std::sqrt(ddx * ddx + ddy * ddy + ddz * ddz * (5.0 / 16.0) * (5.0 / 16.0)) * cm;
+        sum_step += s2 * cm;
+        ++n_step;
+        jerks.push_back(dd);
+        (void)s1;
+        if (dd > max_jerk) { max_jerk = dd; worst_f = f; }
+        if (j > 0) {
+          const double g1 = std::hypot(b[j].x - b[j - 1].x, b[j].y - b[j - 1].y), g2 = std::hypot(c[j].x - c[j - 1].x, c[j].y - c[j - 1].y);
+          const double gd = std::fabs(g2 - g1) * cm;
+          if (gd > max_gapd) { max_gapd = gd; worst_g = f; }
+        }
+        // sideways: the step's turn against the last step
+        const double cr = std::fabs((b[j].x - a[j].x) * (c[j].y - b[j].y) - (b[j].y - a[j].y) * (c[j].x - b[j].x)) * cm * cm;
+        if (s1 > 0 && s2 > 0) max_lat = std::max(max_lat, cr / (s1 * cm));
+      }
+      std::sort(jerks.begin(), jerks.end());
+      const double p99 = jerks.empty() ? 0 : jerks[size_t(double(jerks.size() - 1) * 0.99)];
+      const double p50 = jerks.empty() ? 0 : jerks[jerks.size() / 2];
+      for (double d : jerks) n_jerk += d > 1.0 ? 1 : 0;
+      std::printf("  v%zu: step %.2f cm/frame, 2nd diff cm: median %.3f p99 %.3f max %.3f (frame %d, ticks %d, alpha %.2f); "
+                  "frames over 1 cm %d; gap change max %.3f cm (frame %d); sideways max %.3f cm\n",
+                  j, n_step ? sum_step / n_step : 0, p50, p99, max_jerk, worst_f, worst_f >= 0 ? steps_at[size_t(worst_f)] : 0,
+                  worst_f >= 0 ? alpha_at[size_t(worst_f)] : 0.f, n_jerk, max_gapd, worst_g, max_lat);
+    }
+    // the worst frames of the whole train, with where it is
+    std::printf("  frames with any vehicle's level (xy) 2nd diff over 0.5 cm:");
+    int shown = 0;
+    for (int f = 2; f < frames && shown < 40; ++f) {
+      double m = 0; size_t mj = 0;
+      for (size_t j = 0; j < nv; ++j) {
+        const auto &a = fr[size_t(f - 2)], &b = fr[size_t(f - 1)], &c = fr[size_t(f)];
+        if (a.size() <= j || b.size() <= j || c.size() <= j) continue;
+        const double dd = std::hypot(c[j].x - 2 * b[j].x + a[j].x, c[j].y - 2 * b[j].y + a[j].y) * cm;
+        if (dd > m) { m = dd; mj = j; }
+      }
+      if (m > 0.5) { std::printf(" %d(v%zu %.1f @%.2f,%.2f)", f, mj, m, fr[size_t(f)][mj].x, fr[size_t(f)][mj].y); ++shown; }
+    }
+    std::printf("\n");
+  }
+  return 0;
+}
+
 int main(int argc, char** argv) {
   std::setvbuf(stdout, nullptr, _IONBF, 0);  // nothing lost when a run crashes
   unsigned long long seed = 1;
@@ -472,6 +566,12 @@ int main(int argc, char** argv) {
   for (int i = 1; i < argc; ++i) {
     const std::string a = argv[i];
     auto next = [&]() -> std::string { return i + 1 < argc ? argv[++i] : ""; };
+    if (a == "--smooth") {  // n5-sharp
+      const std::string f = next();
+      const int fr = std::atoi(next().c_str()), sp = std::atoi(next().c_str());
+      const double fps = i + 1 < argc ? std::atof(argv[i + 1]) : 60.0;
+      return smooth_run(f, fr, sp, fps > 0 ? fps : 60.0);
+    }
     if (a == "--seed") seed = std::strtoull(next().c_str(), nullptr, 10);
     else if (a == "--size") w = h = std::atoi(next().c_str());
     else if (a == "--w") w = std::atoi(next().c_str());

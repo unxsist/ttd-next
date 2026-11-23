@@ -390,6 +390,13 @@ bool FWbScript::Run(const FString& Raw)
 		X.id = uint32(FCString::Atoi(*A[2]));
 		if (Arg == TEXT("buy") && A.Num() > 3) { X.kind = wbg::CmdKind::BuyVehicle; X.target = uint32(FCString::Atoi(*A[3])); }
 		else if (Arg == TEXT("order") && A.Num() > 4) { X.kind = wbg::CmdKind::AddOrder; X.flag = A[3] == TEXT("depot"); X.target = uint32(FCString::Atoi(*A[4])); }
+		// n5-sharp: cmd unorder TRAIN INDEX (an order taken off) | cmd rename STATION NAME WORDS... (the route line's proofs)
+		else if (Arg == TEXT("unorder") && A.Num() > 3) { X.kind = wbg::CmdKind::RemoveOrder; X.index = FCString::Atoi(*A[3]); }
+		else if (Arg == TEXT("rename") && A.Num() > 3)
+		{
+			TArray<FString> Words(A.GetData() + 3, A.Num() - 3);
+			X.kind = wbg::CmdKind::RenameStation; X.text = TCHAR_TO_UTF8(*FString::Join(Words, TEXT(" ")));
+		}
 		else if (Arg == TEXT("start")) { X.kind = wbg::CmdKind::StartStopTrain; X.flag = false; }
 		else if (Arg == TEXT("stop")) { X.kind = wbg::CmdKind::StartStopTrain; X.flag = true; }
 		else if (Arg == TEXT("senddepot")) { X.kind = wbg::CmdKind::SendToDepot; }

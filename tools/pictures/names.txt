@@ -81,11 +81,7 @@ pic_city             sq   place
 pic_site             sq   place
 pic_station_big      sq   place
 pic_crane            sq   place
-node_coal            sq   node
-node_passengers      sq   node
 node_supplies        sq   node
-node_iron            sq   node
-node_goods_engine    sq   node
 node_iron_bridges    sq   node
 # aliases: other names that draw the same picture (game-chain's WbChain.h names). "alias <name> <picture>"
 alias site_camp          pic_camp
@@ -140,3 +136,7 @@ alias town_hamlet        pic_hamlet
 alias town_village       pic_village
 alias town_town          pic_town
 alias town_city          pic_city
+alias node_coal          pic_pit
+alias node_iron          pic_ironworks
+alias node_goods_engine  pic_veh_goods_engine
+alias node_passengers    pic_station_big

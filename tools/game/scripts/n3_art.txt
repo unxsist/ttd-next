@@ -1,0 +1,247 @@
+# art-age (2b): the first age's models placed by the review hook `prop` (NOT merged: the hook is the `prop` branch in
+# WbScript.cpp of my own checkout, as tools/game/scripts/n2_art_works_hook.patch with a pitch and a Z scale added).
+# Generated; the places: pit (43, 28), mine (43, 22), camp (43, 25), sawmill (51.5, 22), ironworks (59, 22.5), a street at row 27.5.
+world towns 0
+world rivers 0
+seed 1
+play
+preset 3
+speed 0
+cam 51 24 -30 40
+wait 30
+tool track
+xdrag tile:40.5,20.5 tile:66.5,20.5 20
+expect exec_ok
+xdrag tile:44.5,21.5 tile:44.5,30.5 20
+expect exec_ok
+xdrag tile:42.5,21.5 tile:43.5,21.5 20
+xdrag tile:42.5,22.5 tile:43.5,22.5 20
+xdrag tile:42.5,24.5 tile:43.5,24.5 20
+xdrag tile:42.5,25.5 tile:43.5,25.5 20
+xdrag tile:42.5,27.5 tile:43.5,27.5 20
+xdrag tile:42.5,28.5 tile:43.5,28.5 20
+xdrag tile:50.5,21.5 tile:52.5,21.5 20
+xdrag tile:50.5,22.5 tile:52.5,22.5 20
+xdrag tile:57.5,21.5 tile:60.5,21.5 20
+xdrag tile:57.5,22.5 tile:60.5,22.5 20
+xdrag tile:57.5,23.5 tile:60.5,23.5 20
+xdrag tile:46.5,27.5 tile:53.5,27.5 20
+xdrag tile:46.5,26.5 tile:53.5,26.5 20
+remove on
+xdrag tile:42.5,21.5 tile:43.5,21.5 20
+xdrag tile:42.5,22.5 tile:43.5,22.5 20
+xdrag tile:42.5,24.5 tile:43.5,24.5 20
+xdrag tile:42.5,25.5 tile:43.5,25.5 20
+xdrag tile:42.5,27.5 tile:43.5,27.5 20
+xdrag tile:42.5,28.5 tile:43.5,28.5 20
+xdrag tile:50.5,21.5 tile:52.5,21.5 20
+xdrag tile:50.5,22.5 tile:52.5,22.5 20
+xdrag tile:57.5,21.5 tile:60.5,21.5 20
+xdrag tile:57.5,22.5 tile:60.5,22.5 20
+xdrag tile:57.5,23.5 tile:60.5,23.5 20
+xdrag tile:46.5,27.5 tile:53.5,27.5 20
+xdrag tile:46.5,26.5 tile:53.5,26.5 20
+remove off
+tool station
+xdrag tile:54.5,20.5 tile:56.5,20.5 20
+tool none
+xmouse 4 720
+waitsec 3
+perf before 5
+prop wk_pit 43.0000 28.0000 0 0
+prop wk_pit_coal_4 43.0000 28.0000 0 0
+prop wk_pit_wheel 42.8750 27.8125 0 1120 0 25
+prop wk_crane_base 43.8375 27.2125 0 0
+prop wk_crane_jib 43.8375 27.2125 150 0
+prop wk_crane_chain 43.5885 27.3562 150 560 0 0 2.8
+prop wk_crane_hook 43.5885 27.3562 150 280
+prop wk_crane_load_logs 43.5885 27.3562 150 220
+prop wk_mine 43.0000 22.0000 0 0
+prop wk_mine_ore_3 43.0000 22.0000 0 0
+prop wk_mine_tub 43.3750 22.0000 0 0
+prop wk_crane_base 43.8375 22.7875 0 0
+prop wk_crane_jib 43.8375 22.7875 210 0
+prop wk_crane_chain 43.5885 22.6438 210 560 0 0 3.2
+prop wk_crane_hook 43.5885 22.6438 210 240
+prop wk_crane_load_ore 43.5885 22.6438 210 180
+prop wk_camp 43.0000 25.0000 0 0
+prop wk_camp_logs_3 43.0000 25.0000 0 0
+prop wk_crane_base 43.8750 25.3750 0 110
+prop wk_crane_jib 43.8750 25.3750 180 110
+prop wk_crane_chain 43.5875 25.3750 180 670 0 0 3.6
+prop wk_crane_hook 43.5875 25.3750 180 310
+prop wk_crane_load_logs 43.5875 25.3750 180 250
+prop wk_sawmill 51.5000 22.0000 0 0
+prop wk_sawmill_logs_3 51.5000 22.0000 0 0
+prop wk_sawmill_timber_3 51.5000 22.0000 0 0
+prop wk_sawmill_saw 51.5000 22.0000 0 0
+prop wk_sawmill_wheel 51.4937 21.7031 0 190 0 30
+prop wk_crane_base 52.3750 21.1313 0 110
+prop wk_crane_jib 52.3750 21.1313 -90 110
+prop wk_crane_chain 52.3750 20.8438 -90 670 0 0 2.6
+prop wk_crane_hook 52.3750 20.8438 -90 410
+prop wk_crane_load_timber 52.3750 20.8438 -90 350
+prop wk_ironworks 59.0000 22.5000 0 0
+prop wk_ironworks_ore_3 59.0000 22.5000 0 0
+prop wk_ironworks_coal_4 59.0000 22.5000 0 0
+prop wk_ironworks_iron_3 59.0000 22.5000 0 0
+prop wk_ironworks_skip 59.4469 22.5000 0 902
+prop wk_crane_base 60.5625 21.1313 0 110
+prop wk_crane_jib 60.5625 21.1313 60 110
+prop wk_crane_chain 60.7062 21.3802 60 670 0 0 2.6
+prop wk_crane_hook 60.7062 21.3802 60 410
+prop wk_crane_load_iron 60.7062 21.3802 60 350
+prop wk_pit 48.0000 30.5000 0 0
+prop wk_pit_coal_0 48.0000 30.5000 0 0
+prop wk_pit_shut 48.0000 30.5000 0 0
+prop wk_pit_wheel 47.8750 30.3125 0 1120
+prop veh_goods_engine 50.0000 20.5000 0 rail
+prop veh_wheelset_goods 50.1662 20.5000 0 rail 56
+prop veh_wheelset_goods 50.0900 20.5000 0 rail 56
+prop veh_wheelset_goods 50.0138 20.5000 0 rail 56
+prop veh_wheelset_goods 49.9375 20.5000 0 rail 56
+prop veh_wheelset_small 49.8563 20.5000 0 rail 46
+prop veh_wheelset_small 49.7938 20.5000 0 rail 46
+prop veh_goods_rod 50.0272 20.5625 0 rail 38.0019
+prop veh_goods_rod 50.0250 20.4375 180 rail 77.4492
+prop veh_wagon_empty 49.5000 20.5000 0 rail
+prop veh_load_coal 49.5000 20.5000 0 rail
+prop veh_wheelset_small 49.3813 20.5000 0 rail 46
+prop veh_wheelset_small 49.6187 20.5000 0 rail 46
+prop veh_wagon_empty 49.0000 20.5000 0 rail
+prop veh_load_coal 49.0000 20.5000 0 rail
+prop veh_wheelset_small 48.8813 20.5000 0 rail 46
+prop veh_wheelset_small 49.1187 20.5000 0 rail 46
+prop veh_wagon_empty 48.5000 20.5000 0 rail
+prop veh_load_ore 48.5000 20.5000 0 rail
+prop veh_wheelset_small 48.3813 20.5000 0 rail 46
+prop veh_wheelset_small 48.6187 20.5000 0 rail 46
+prop veh_wagon_empty 48.0000 20.5000 0 rail
+prop veh_load_ore 48.0000 20.5000 0 rail
+prop veh_wheelset_small 47.8813 20.5000 0 rail 46
+prop veh_wheelset_small 48.1187 20.5000 0 rail 46
+prop veh_wagon_log 47.5000 20.5000 0 rail
+prop veh_load_iron 47.5000 20.5000 0 rail
+prop veh_wheelset_small 47.3813 20.5000 0 rail 46
+prop veh_wheelset_small 47.6187 20.5000 0 rail 46
+prop veh_wagon_log 47.0000 20.5000 0 rail
+prop veh_load_iron 47.0000 20.5000 0 rail
+prop veh_wheelset_small 46.8813 20.5000 0 rail 46
+prop veh_wheelset_small 47.1187 20.5000 0 rail 46
+prop veh_wagon_log 46.5000 20.5000 0 rail
+prop veh_wheelset_small 46.3813 20.5000 0 rail 46
+prop veh_wheelset_small 46.6187 20.5000 0 rail 46
+prop veh_wagon_empty 46.0000 20.5000 0 rail
+prop veh_wheelset_small 45.8813 20.5000 0 rail 46
+prop veh_wheelset_small 46.1187 20.5000 0 rail 46
+prop veh_tender_engine 44.5000 26.6000 90 rail
+prop veh_wheelset_engine 44.5000 26.7406 90 rail 65
+prop veh_wheelset_engine 44.5000 26.6438 90 rail 65
+prop veh_wheelset_engine 44.5000 26.5469 90 rail 65
+prop veh_wheelset_small 44.5000 26.4625 90 rail 46
+prop veh_wheelset_small 44.5000 26.3969 90 rail 46
+prop veh_tank_rod 44.4375 26.6572 90 rail 47.0019
+prop veh_tank_rod 44.5625 26.6550 270 rail 86.4492
+prop veh_tank_engine 44.5000 26.1000 90 rail
+prop veh_wheelset_engine 44.5000 26.0031 90 rail 65
+prop veh_wheelset_engine 44.5000 26.1000 90 rail 65
+prop veh_wheelset_engine 44.5000 26.1969 90 rail 65
+prop veh_tank_rod 44.4375 26.1134 90 rail 47.0019
+prop veh_tank_rod 44.5625 26.1112 270 rail 86.4492
+prop veh_goods_engine 44.5000 27.1000 90 rail
+prop veh_wheelset_goods 44.5000 27.2663 90 rail 56
+prop veh_wheelset_goods 44.5000 27.1900 90 rail 56
+prop veh_wheelset_goods 44.5000 27.1138 90 rail 56
+prop veh_wheelset_goods 44.5000 27.0375 90 rail 56
+prop veh_wheelset_small 44.5000 26.9563 90 rail 46
+prop veh_wheelset_small 44.5000 26.8938 90 rail 46
+prop veh_goods_rod 44.4375 27.1272 90 rail 38.0019
+prop veh_goods_rod 44.5625 27.1250 270 rail 77.4492
+prop st_goods_coal_3_l 54.5 20.5 0 form
+prop st_goods_ore_3_r 54.5 20.5 0 form
+prop st_goods_iron_3_l 55.5 20.5 0 form
+prop st_goods_coal_1_r 55.5 20.5 0 form
+prop st_goods_ore_2_l 56.5 20.5 0 form
+prop st_goods_iron_2_r 56.5 20.5 0 form
+prop tw_cottage_a 47.5 27.5 -90
+prop tw_site_s 48.5 27.5 -90
+prop tw_terrace_a 49.5 27.5 -90
+prop tw_site_l 50.5 27.5 -90
+prop tw_shop_a 51.5 27.5 -90
+prop tw_cottage_c 52.5 27.5 -90
+prop gd_ore 52.00 29.5 0
+prop gd_iron 52.15 29.5 0
+prop gd_coal 52.30 29.5 0
+speed 1
+waitsec 4
+perf after 5
+cam 51 24 -30 40
+waitsec 2
+jshot n3_art_all_40
+cam 59 22.5 -30 12
+waitsec 2
+jshot n3_art_ironworks_12
+cam 59 22.5 150 12
+waitsec 2
+jshot n3_art_ironworks_12_turned
+cam 59 22.5 -30 6.5
+waitsec 2
+jshot n3_art_ironworks_6
+cam 59 22.5 60 6.5
+waitsec 2
+jshot n3_art_ironworks_6_east
+cam 43.5 28 -30 12
+waitsec 2
+jshot n3_art_pit_12
+cam 43 28 -30 5
+waitsec 2
+jshot n3_art_pit_5
+cam 43 28 150 5
+waitsec 2
+jshot n3_art_pit_5_turned
+cam 43.5 22 -30 12
+waitsec 2
+jshot n3_art_mine_12
+cam 43 22 60 5
+waitsec 2
+jshot n3_art_mine_5
+cam 43 22 -30 5
+waitsec 2
+jshot n3_art_mine_5_b
+cam 51.5 22 -30 6
+waitsec 2
+jshot n3_art_sawmill_crane_6
+cam 43 25 -30 5
+waitsec 2
+jshot n3_art_camp_crane_5
+cam 50 20.5 -30 3
+waitsec 2
+jshot n3_art_goods_engine_3
+cam 48.3 20.5 -30 8
+waitsec 2
+jshot n3_art_train_8
+cam 44.5 26.6 -30 4
+waitsec 2
+jshot n3_art_engines_4
+cam 55.5 20.5 -30 6
+waitsec 2
+jshot n3_art_platform_piles_6
+cam 50 27.5 -30 8
+waitsec 2
+jshot n3_art_sites_8
+cam 49.8 27.5 -30 4
+waitsec 2
+jshot n3_art_sites_4
+cam 48 30.5 -30 6
+waitsec 2
+jshot n3_art_pit_shut_6
+cam 52.15 29.5 -30 3
+waitsec 2
+jshot n3_art_goods_models_3
+cam 47 24.5 -30 20
+waitsec 2
+jshot n3_art_works_20
+cam 51 24 150 40
+waitsec 2
+jshot n3_art_all_40_turned
+quit

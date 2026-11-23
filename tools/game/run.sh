@@ -29,7 +29,10 @@ out="$UE_REPO/art/out/game/$label"; rm -rf "$out"; mkdir -p "$out"
 remote="$UE_CAPTURE_DIR/$label"
 ue_ps "New-Item -ItemType Directory -Force '$remote' | Out-Null; Remove-Item -Recurse -Force '$remote/ui', '$remote/Waybill.log' -ErrorAction SilentlyContinue; exit 0" >/dev/null
 scp -q "$script" "buildpc:$remote/script.txt"
-ue_ps "
+# A packaged game is named first in the call, so the build PC's slot knows it for one (ue-common.sh takes the first engine or
+# game name in the text; with the editor's name first a packaged run could never take the second seat: UE_SLOT_SHARE=1).
+head=""; [[ $packaged == 1 ]] && head="# Waybill.exe (the packaged game)"
+ue_ps "$head
   . .\\Tools\\Pc\\env.ps1
   \$out = '$remote' -replace '/', '\\'
   \$a = @('-RenderOffscreen', '-resx=$resx', '-resy=$resy', '-windowed', '-unattended', '-nosplash', $nosound'-log', \"-abslog=\$out\\Waybill.log\", \"-wbout=\$out\", \"-wbscript=\$out\\script.txt\")
@@ -41,7 +44,7 @@ ue_ps "
   } else { & .\\Tools\\Pc\\stage-data.ps1 | Out-Null; \$exe = \"\$UERoot\\Engine\\Binaries\\Win64\\UnrealEditor-Cmd.exe\"; \$a = @(\"\`\"\$Uproject\`\"\", '-game') + \$a }
   \$t = Get-Date
   \$p = Start-Process \$exe -ArgumentList \$a -PassThru
-  if (-not \$p.WaitForExit(1200000)) { \$p.Kill(); 'TIMEOUT: killed' }
+  if (-not \$p.WaitForExit(${UE_RUN_TIMEOUT_S:-1200} * 1000)) { \$p.Kill(); 'TIMEOUT: killed' }
   'run: ' + [int]((Get-Date) - \$t).TotalSeconds + ' s, exit ' + \$p.ExitCode
   if (Test-Path \"\$out\\Waybill.log\") { Get-Content \"\$out\\Waybill.log\" | Select-String -Pattern 'LogWb|Error:|Fatal|Ensure|Assertion|appError|Failed to compile' | Where-Object { \$_.Line -notmatch 'LogPakFile|LogStreaming|LogAudio' } | ForEach-Object { \$_.Line.Substring(0, [Math]::Min(300, \$_.Line.Length)) } | Select-Object -Last 80 | Out-File -Encoding utf8 \"\$out\\summary.txt\" }
   exit 0

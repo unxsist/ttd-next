@@ -1,0 +1,263 @@
+# Playtest 2b, session 5: alive or not? (the notes of step 2b-playtest). On the save the age session made just before its
+# gate (slot 3 of the label pt3-age): zoom steps at 12, 30 and 60 tiles over the ironworks, a camp and a town with a
+# still right after each step and a second later (pop-in); the crane at the camp's station while a train loads and
+# after it has left; workers; goods flying into the strip; the live window with and without a card (frame times, on
+# a shared GPU: only the difference counts); a tray opening and a button under the pointer frame by frame; a click
+# answered in the same frame. Made by a few lines of Python in the playtest's notes; edit freely.
+#   UE_GAME_DIR=C:/Games/Waybill-playtest tools/game/run.sh pt3-age tools/game/scripts/play3_alive.txt --res 3440x1440 --packaged --sound -wbaudioquiet=90 -wbaudiorec=C:/ttd/captures/pt3-age/alive.wav
+preset 3
+world camps 1
+world mines 1
+play
+speed 1
+loadgame slot 3
+waitsec 5
+expect age open
+expect works 3
+cam 122 96 -40 12
+wait 2
+jshot z_iron_12_now
+waitsec 1
+jshot z_iron_12_1s
+cam 122 96 -40 30
+wait 2
+jshot z_iron_30_now
+waitsec 1
+jshot z_iron_30_1s
+cam 122 96 -40 60
+wait 2
+jshot z_iron_60_now
+waitsec 1
+jshot z_iron_60_1s
+cam 122 96 -40 12
+wait 2
+jshot z_iron_12_now
+waitsec 1
+jshot z_iron_12_1s
+cam 64 90 -40 12
+wait 2
+jshot z_camp_12_now
+waitsec 1
+jshot z_camp_12_1s
+cam 64 90 -40 30
+wait 2
+jshot z_camp_30_now
+waitsec 1
+jshot z_camp_30_1s
+cam 64 90 -40 60
+wait 2
+jshot z_camp_60_now
+waitsec 1
+jshot z_camp_60_1s
+cam 64 90 -40 12
+wait 2
+jshot z_camp_12_now
+waitsec 1
+jshot z_camp_12_1s
+cam 108 80 -40 12
+wait 2
+jshot z_town_12_now
+waitsec 1
+jshot z_town_12_1s
+cam 108 80 -40 30
+wait 2
+jshot z_town_30_now
+waitsec 1
+jshot z_town_30_1s
+cam 108 80 -40 60
+wait 2
+jshot z_town_60_now
+waitsec 1
+jshot z_town_60_1s
+cam 108 80 -40 12
+wait 2
+jshot z_town_12_now
+waitsec 1
+jshot z_town_12_1s
+xmouse ui:tool_station
+wait 3
+xclick
+expect tool station
+xkey Escape
+wait 3
+xmouse ui:tool_works
+wait 3
+xpress
+jshot m_press_0
+xrelease
+jshot m_press_1
+wait 2
+jshot m_tray_0
+wait 2
+jshot m_tray_1
+wait 2
+jshot m_tray_2
+wait 2
+jshot m_tray_3
+wait 2
+jshot m_tray_4
+xkey Escape
+xkey Escape
+wait 6
+screen none
+xmouse ui:tool_signal
+jshot m_hover_0
+wait 3
+jshot m_hover_0
+wait 3
+jshot m_hover_1
+wait 3
+jshot m_hover_2
+wait 3
+jshot m_hover_3
+wait 3
+jshot m_hover_4
+xmouse 1720 600
+cam 63 89 -40 12
+until unload 1 0 300
+until load 1 1 300
+expect status 1 train_standing
+expect tick
+wait 8
+jshot crane_loading_0
+wait 8
+jshot crane_loading_1
+wait 8
+jshot crane_loading_2
+wait 8
+jshot crane_loading_3
+wait 8
+jshot crane_loading_4
+wait 8
+jshot crane_loading_5
+wait 8
+jshot crane_loading_6
+wait 8
+jshot crane_loading_7
+until load 1 60 300
+until status 1 train_heading 120
+expect tick
+wait 60
+wait 15
+jshot crane_idle_0
+wait 15
+jshot crane_idle_1
+wait 15
+jshot crane_idle_2
+wait 15
+jshot crane_idle_3
+cam 84 89 -40 16
+until unload 1 0 300
+expect tick
+wait 6
+jshot fly_0
+wait 6
+jshot fly_1
+wait 6
+jshot fly_2
+wait 6
+jshot fly_3
+wait 6
+jshot fly_4
+wait 6
+jshot fly_5
+wait 6
+jshot fly_6
+wait 6
+jshot fly_7
+wait 6
+jshot fly_8
+wait 6
+jshot fly_9
+cam 67 91 -40 12
+wait 30
+wait 30
+jshot camp_men_0
+wait 30
+jshot camp_men_1
+wait 30
+jshot camp_men_2
+wait 30
+jshot camp_men_3
+cam 124 95 -40 12
+wait 30
+wait 30
+jshot iron_life_0
+wait 30
+jshot iron_life_1
+wait 30
+jshot iron_life_2
+wait 30
+jshot iron_life_3
+cam 120 105 -40 12
+wait 30
+wait 30
+jshot pit_life_0
+wait 30
+jshot pit_life_1
+wait 30
+jshot pit_life_2
+wait 30
+jshot pit_life_3
+speed 1
+warp 200
+until sites 0 1 120
+warp 1
+chain cam bsite:0 -40 12
+wait 20
+wait 45
+jshot site_0
+wait 45
+jshot site_1
+wait 45
+jshot site_2
+wait 45
+jshot site_3
+cam 122 96 -40 22
+wait 30
+perf nocard 5
+xmouse tile:124.5,95.5
+wait 8
+xclick
+wait 40
+expect panel works
+perf works_card 5
+wait 20
+jshot live_works_0
+wait 20
+jshot live_works_1
+wait 20
+jshot live_works_2
+wait 20
+jshot live_works_3
+xkey Escape
+wait 8
+screen none
+xmouse ui:trains
+wait 4
+xclick
+wait 20
+xmouse ui:open_train_5
+wait 4
+xclick
+wait 40
+expect panel train
+perf train_card 5
+wait 20
+jshot live_train_0
+wait 20
+jshot live_train_1
+wait 20
+jshot live_train_2
+wait 20
+jshot live_train_3
+wait 20
+jshot live_train_4
+wait 20
+jshot live_train_5
+xkey Escape
+xkey Escape
+wait 8
+screen none
+expect stand_ins_max 0
+quit

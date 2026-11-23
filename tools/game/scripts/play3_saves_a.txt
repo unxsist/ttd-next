@@ -1,0 +1,186 @@
+# Playtest 2b, session 3, first run: saving (the notes of step 2b-playtest). A line on the player's New map of seed 7; a save by
+# Ctrl+S in the middle of loading a train (the quiet mark, the picture), played on, loaded back from the save screen
+# to the same state; the Esc menu's Save row and its screen (an empty slot, writing over one); an autosave and its
+# mark; then Quit from the menu with the autosave on. The second run (play3_saves_b.txt, same label so the saves stay)
+# starts at the title: Continue, the save screen, a slot, last evening's save.
+#   UE_GAME_DIR=C:/Games/Waybill-playtest tools/game/run.sh pt3-saves tools/game/scripts/play3_saves_a.txt --res 3440x1440 --packaged
+preset 3
+world camps 1
+world mines 1
+play
+speed 1
+newmap_player 7
+waitsec 8
+speed 0
+chain plan
+expect plan
+chain cam plan:mid -35 30
+wait 20
+tool station
+xdrag plan:a0 plan:a1 20
+xdrag plan:b0 plan:b1 20
+tool track
+xdrag plan:line0 plan:line1 30
+action tool_works
+xmouse plan:works
+wait 6
+xclick
+tool depot
+xmouse plan:depot
+wait 4
+xclick
+expect depots 1
+tool none
+cmd buy 1 0
+cmd buy 1 5
+cmd buy 1 5
+cmd buy 1 5
+cmd order 1 station 1
+cmd order 1 station 2
+fullload 1 0 on
+cmd start 1
+expect trains 1
+# one round first, so the next load is a slow one (the camp cuts 20 logs a minute)
+speed 4
+until stock 1 10 300
+until load 1 20 300
+speed 1
+wait 10
+expect status 1 train_standing
+expect load 1 logs >= 20
+chain cam plan:a0 -35 20
+wait 20
+jshot s3_01_loading
+# Ctrl+S in the middle of loading: the quiet mark
+mark hash midload
+expect tick
+xkey S ctrl
+wait 6
+jshot s3_02_ctrl_s_mark
+wait 40
+jshot s3_03_ctrl_s_mark_later
+until pictures 0 1 10
+expect save slot_0 used
+expect save slot_0 picture
+expect save slot_0 latest
+expect continue
+# played on
+speed 4
+waitsec 8
+speed 1
+expect hash_not midload
+# the Esc menu and its Save row: the screen of slots
+xkey Escape
+wait 30
+expect screen menu
+jshot s3_04_esc_menu
+xmouse ui:saves_save
+wait 30
+jshot s3_05_hover_save_row
+xclick
+wait 40
+jshot s3_06_save_screen
+# an empty slot (slot_1 is the fifth card)
+xmouse ui:saves_pick_4
+wait 30
+jshot s3_07_hover_empty_slot
+xclick
+wait 40
+jshot s3_08_saved_into_slot_1
+expect save slot_1 used
+# Ctrl+S now goes into the slot used last
+xkey Escape
+xkey Escape
+wait 10
+expect screen none
+speed 4
+waitsec 4
+speed 1
+xkey S ctrl
+wait 60
+expect save slot_1 latest
+# writing over slot_0 asks once; no keeps it, yes writes
+xkey S ctrl shift
+wait 40
+jshot s3_09_ctrl_shift_s
+xmouse ui:saves_pick_3
+wait 10
+xclick
+wait 30
+jshot s3_10_write_over_question
+xmouse ui:saves_no
+wait 10
+xclick
+wait 20
+expect save slot_1 latest
+xmouse ui:saves_close
+wait 6
+xclick
+wait 20
+jshot s3_11_closed
+xkey Escape
+wait 10
+# load the mid-load save from the save screen in the game: the same state, and the train goes on loading
+xkey Escape
+wait 30
+xmouse ui:menu_load
+wait 20
+xclick
+wait 40
+jshot s3_12_load_screen
+xmouse ui:saves_pick_3
+wait 10
+xclick
+wait 40
+jshot s3_13_after_pick_load
+xmouse ui:saves_yes
+wait 6
+xclick
+waitsec 4
+expect screen none
+expect hash midload
+expect status 1 train_standing
+expect load 1 logs >= 20
+chain cam plan:a0 -35 20
+wait 30
+jshot s3_14_loaded_midload
+speed 4
+until stock 1 70 300
+speed 1
+expect stock timber >= 70
+expect stops_min 1 2
+# an autosave: its quiet mark, the three kept
+action save_auto
+wait 6
+jshot s3_15_autosave_mark
+wait 50
+jshot s3_16_autosave_mark_later
+expect save auto_0 used
+expect save auto_0 latest
+speed 4
+waitsec 4
+speed 1
+action save_auto
+wait 60
+expect save auto_1 used
+# the game saving itself every five minutes of play, as the player has it (a scripted run has it off until asked)
+savegame autosave on
+expect tick
+speed 4
+waitsec 85
+speed 1
+expect tick
+expect save auto_2 used
+jshot s3_17_after_own_autosave
+# Quit from the menu (the game saves at quit)
+expect stand_ins_max 0
+log == before quit
+expect tick
+xkey Escape
+wait 30
+xmouse ui:menu_quit
+wait 30
+jshot s3_18_hover_quit
+xclick
+waitsec 6
+quit

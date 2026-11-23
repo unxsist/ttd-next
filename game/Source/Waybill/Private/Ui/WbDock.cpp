@@ -18,6 +18,7 @@
 #include "WbLand.h"
 #include "WbTools.h"
 #include "WbTrains.h"
+#include "WbTune.h"
 
 namespace
 {
@@ -443,12 +444,17 @@ void FWbPanels::Train(const FWbRect& R, float& Y)
 		static bool bLive = false, bWorks = false;     // bWorks: a train's window has been there in this session
 		static uint32 LiveFor = 0;
 		if (LiveFor != T.id) { LiveFor = T.id; bLive = false; }
-		// once live windows are known to work, a card opens with the window's room already there (the film showed the
-		// card's content pushed down a third of a second after it arrived); before that it opens when the first is ready
-		const float Open = Ease(TEXT("train_live"), T.id, bWorks ? 1.0f : 0.0f, bLive || bWorks ? 1.0f : 0.0f, 60.0f);
+		// playtest 2b finding 3: the window came a quarter of a second after the card and pushed every control below it
+		// down by its height, so a click aimed at Stop landed on Add stop. A train out on the line keeps the window's
+		// place from the card's first frame (a quiet well until the picture is there); a train in its depot has no
+		// window and opens one as before when it leaves.
+		const bool bKeepPlace = !T.depot && Game->Settings().bUiMotion && Game->Settings().Preset > 0 && FWbTune::Get().F(TEXT("ui.live"), 1.0f) >= 0.5f;
+		const float Eased = Ease(TEXT("train_live"), T.id, 0.0f, bLive || bKeepPlace ? 1.0f : 0.0f, 60.0f);
+		const float Open = bKeepPlace ? 1.0f : Eased;
 		const float Lh = 128.0f * Open;
 		// asked every frame while the card is open (it renders only while asked); drawn once it has height
 		const FWbRect Lr(X, Y + 12.0f, Wd, FMath::Max(1.0f, Lh));
+		if (bKeepPlace && !bLive) { D.Well(Lr, EWbLook::Normal, D.L.Radius - 2.0f); }
 		D.PushClip(Lr);
 		if (bWorks) { D.Fill(FWbRect(X, Y + 12.0f, Wd, 128.0f), D.L.Well, D.L.Radius - 2.0f); }
 		const bool bThere = LiveWindow(FWbRect(X, Y + 12.0f, Wd, 128.0f), 3, T.id);

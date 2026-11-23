@@ -1,0 +1,536 @@
+# Playtest 2b, sessions 4 and 6: every new card and control once, and wrong on purpose (the notes of step 2b-playtest).
+# Part A on a fresh New map of seed 1 (sources asleep); parts B and C on the save the age session made just before its
+# gate (slot 3 of the label pt3-age: run this with that label, after play3_age.txt).
+#   UE_GAME_DIR=C:/Games/Waybill-playtest tools/game/run.sh pt3-age tools/game/scripts/play3_cards.txt --res 3440x1440 --packaged
+preset 3
+world camps 1
+world mines 1
+play
+speed 1
+newmap_player 1
+waitsec 8
+expect age on
+# ---- A: asleep. A pit's padlock and its hover, its card; a mine; a camp; a town nobody serves ----
+cam 120 105 -40 16
+wait 30
+jshot c_01_pit_asleep
+xmouse ui:open_works_8
+wait 45
+jshot c_02_pit_padlock_hover
+xclick
+wait 30
+expect panel works
+jshot c_03_pit_card_asleep
+xkey Escape
+wait 8
+expect screen none
+screen none
+chain cam mine:2 -40 16
+wait 30
+xmouse mine:2
+wait 8
+xclick
+wait 30
+expect panel works
+jshot c_04_mine_card_asleep
+xkey Escape
+wait 8
+expect screen none
+screen none
+chain cam camp:0 -40 16
+wait 30
+xmouse camp:0
+wait 8
+xclick
+wait 30
+expect panel works
+jshot c_05_camp_card
+waitsec 2
+jshot c_06_camp_card_2s_later
+xkey Escape
+wait 8
+expect screen none
+screen none
+chain cam town:0 -40 26
+wait 30
+xmouse town:0
+wait 8
+xclick
+wait 30
+expect panel town
+jshot c_07_town_card_unserved
+xmouse ui:town_want_0
+wait 45
+jshot c_08_town_want_locked_hover
+xmouse ui:link_station
+wait 45
+jshot c_09_town_link_station_hover
+xclick
+wait 20
+expect tool station
+jshot c_10_town_link_station_clicked
+xkey Escape
+xkey Escape
+wait 8
+expect screen none
+screen none
+# F8 with a town's card open
+xmouse town:0
+wait 8
+xclick
+wait 30
+expect tick
+xkey F8
+waitsec 1.5
+jshot c_11_f8_town_card
+xtype town_card_open
+xkey Enter
+waitsec 1.2
+jshot c_12_f8_town_saved
+expect panel town
+xkey Escape
+wait 8
+screen none
+
+# ---- B: the age just before its gate ----
+loadgame slot 3
+waitsec 5
+expect age open
+expect stations 12
+expect works 3
+speed 1
+# the town the passengers go to: its card, the live window a second apart
+chain cam townof:4 -40 30
+wait 30
+xmouse townof:4
+wait 8
+xclick
+wait 40
+expect panel town
+jshot c_20_town_card
+waitsec 1.5
+jshot c_21_town_card_later
+xmouse ui:town_want_0
+wait 45
+jshot c_22_town_want_hover
+xmouse ui:town_want_1
+wait 45
+jshot c_23_town_want_coal_hover
+# F8 here
+xkey F8
+waitsec 1.5
+xtype town_card_late
+xkey Enter
+waitsec 1.2
+jshot c_24_f8_saved
+xkey Escape
+wait 8
+expect screen none
+screen none
+# the ironworks: its card with the live window, a second apart; its chip's hover
+cam 122 96 -40 22
+wait 30
+xmouse tile:124.5,95.5
+wait 8
+xclick
+wait 40
+expect panel works
+jshot c_25_ironworks_card
+waitsec 1.5
+jshot c_26_ironworks_card_later
+xmouse ui:works_link_0
+wait 45
+jshot c_27_works_link_hover
+xkey F8
+waitsec 1.5
+jshot c_28_f8_works_card
+xtype works_card
+xkey Enter
+waitsec 1.2
+xkey Escape
+wait 8
+expect screen none
+screen none
+# the pit that is served, the mine, the sawmill
+cam 120 105 -40 16
+wait 20
+xmouse tile:120,106
+wait 8
+xclick
+wait 40
+expect panel works
+jshot c_29_pit_card_served
+xkey Escape
+wait 8
+screen none
+cam 104 62 -40 16
+wait 20
+xmouse tile:105,63
+wait 8
+xclick
+wait 40
+expect panel works
+jshot c_30_mine_card_served
+xkey Escape
+wait 8
+screen none
+cam 84 89 -40 18
+wait 20
+xmouse tile:84.5,90.2
+wait 8
+xclick
+wait 40
+expect panel works
+jshot c_31_sawmill_card
+xkey Escape
+wait 8
+screen none
+# the train list and a train's card (fuel)
+xmouse ui:trains
+wait 4
+xclick
+wait 30
+jshot c_32_train_list
+xmouse ui:open_train_5
+wait 40
+jshot c_33_train_list_hover
+xclick
+wait 40
+expect panel train
+jshot c_34_tender_card
+waitsec 1.5
+jshot c_35_tender_card_later
+xmouse ui:train_fuel
+wait 45
+jshot c_36_fuel_hover
+xmouse ui:train_follow
+wait 6
+xclick
+waitsec 2
+jshot c_37_following
+xkey Escape
+xkey Escape
+wait 8
+expect screen none
+screen none
+# the tree for ten nodes: a deed's hover, a node chosen
+xmouse ui:research_open
+wait 4
+xclick
+wait 40
+jshot c_38_tree
+xmouse ui:research_select_5
+wait 45
+jshot c_39_tree_hover_gate
+xkey F8
+waitsec 1.5
+jshot c_40_f8_tree
+xtype tree
+xkey Enter
+waitsec 1.2
+xkey Escape
+wait 12
+expect screen none
+screen none
+# the save screen and F8 over it
+xkey S ctrl shift
+wait 40
+jshot c_41_save_screen
+xkey F8
+waitsec 1.5
+jshot c_42_f8_save_screen
+xtype save_screen
+xkey Enter
+waitsec 1.2
+jshot c_43_f8_save_screen_saved
+xkey Escape
+wait 12
+expect screen none
+screen none
+# Settings: the music's volume, Motion, M
+xkey F10
+wait 40
+expect screen settings
+jshot c_44_settings
+xmouse ui:set_music_30
+wait 45
+jshot c_45_music_hover
+xclick
+wait 20
+xmouse ui:set_motion_off
+wait 10
+xclick
+wait 20
+jshot c_46_motion_off
+xmouse ui:set_motion_on
+wait 10
+xclick
+wait 10
+xmouse ui:set_lang_nl
+wait 10
+xclick
+wait 30
+jshot c_47_settings_nl
+xkey F10
+wait 20
+expect screen none
+xkey M
+wait 30
+jshot c_48_m_pressed
+xkey M
+wait 10
+# Dutch on the new screens
+xmouse ui:research_open
+wait 4
+xclick
+wait 40
+jshot c_49_tree_nl
+xkey Escape
+wait 12
+screen none
+chain cam townof:4 -40 30
+wait 20
+xmouse townof:4
+wait 8
+xclick
+wait 40
+jshot c_50_town_card_nl
+xmouse ui:town_want_0
+wait 45
+jshot c_51_town_want_hover_nl
+xkey Escape
+wait 8
+screen none
+cam 122 96 -40 22
+wait 20
+xmouse tile:124.5,95.5
+wait 8
+xclick
+wait 40
+jshot c_52_ironworks_card_nl
+xkey Escape
+wait 8
+screen none
+xkey S ctrl shift
+wait 40
+jshot c_53_save_screen_nl
+xkey Escape
+wait 12
+screen none
+xmouse ui:stock_2
+wait 45
+jshot c_54_coal_chip_hover_nl
+xkey Escape
+wait 30
+jshot c_55_esc_menu_nl
+xkey Escape
+wait 12
+screen none
+lang en
+
+# ---- Remove on each kind of thing, with the bar's X: a station, a sawmill, a depot, track, a short bridge, a signal ----
+chain plan 5
+expect plan 5
+chain cam plan:5mid -35 30
+wait 20
+tool station
+xdrag plan:5a0 plan:5a1 20
+xdrag plan:5b0 plan:5b1 20
+tool track
+xdrag plan:5line0 plan:5line1 30
+action works_kind_0
+xmouse plan:5works
+wait 6
+xclick
+wait 10
+tool depot
+xmouse plan:5depot
+wait 4
+xclick
+wait 10
+tool signal
+xmouse plan:5mid
+wait 6
+xclick
+wait 10
+expect signals_min 1
+tool bridge
+xdrag plan:5bridge0 plan:5bridge1 20
+wait 10
+tool none
+mark hash built5
+jshot c_60_before_remove
+xmouse ui:tool_remove
+wait 30
+jshot c_61_remove_hover
+xclick
+wait 6
+xmouse plan:5mid
+wait 10
+jshot c_62_remove_ghost_signal
+xclick
+wait 10
+expect exec_ok
+xmouse plan:5depot
+wait 10
+jshot c_63_remove_ghost_depot
+xclick
+wait 10
+expect exec_ok
+xmouse plan:5works
+wait 10
+jshot c_64_remove_ghost_works
+xclick
+wait 10
+expect exec_ok
+xmouse plan:5bridge0
+wait 10
+jshot c_65_remove_ghost_bridge
+xclick
+wait 10
+expect exec_ok
+xmouse plan:5a0
+wait 10
+xdrag plan:5a0 plan:5a1 16
+wait 10
+expect exec_ok
+xdrag plan:5line0 plan:5line1 24
+wait 10
+expect exec_ok
+jshot c_66_all_removed
+expect hash_not built5
+# six undo steps bring all of it back
+xkey Z ctrl
+xkey Z ctrl
+xkey Z ctrl
+xkey Z ctrl
+xkey Z ctrl
+xkey Z ctrl
+wait 20
+expect hash built5
+jshot c_67_all_back
+xkey Escape
+xkey Escape
+wait 8
+screen none
+
+# ---- C: wrong on purpose ----
+# the ironworks removed with goods inside, and undo
+cam 122 96 -40 22
+wait 20
+mark hash iron_before
+expect stock iron >= 0
+xmouse ui:tool_remove
+wait 4
+xclick
+wait 6
+xmouse tile:124.5,95.5
+wait 12
+jshot c_70_remove_ironworks_ghost
+xclick
+wait 30
+expect exec_ok
+expect works 2
+jshot c_71_ironworks_removed
+expect stock iron >= 0
+xkey Z ctrl
+wait 30
+expect works 3
+expect hash iron_before
+jshot c_72_ironworks_back
+xkey Escape
+xkey Escape
+wait 8
+screen none
+# a second ironworks beside the same coal station
+xmouse ui:tool_works
+wait 4
+xclick
+wait 12
+xmouse ui:works_kind_1
+wait 6
+xclick
+wait 6
+xmouse tile:116.5,96.5
+wait 14
+jshot c_73_second_ironworks_ghost
+xclick
+wait 30
+jshot c_74_second_ironworks
+xkey Escape
+wait 8
+screen none
+speed 1
+warp 200
+waitsec 3
+warp 1
+cam 120 96 -40 26
+wait 30
+jshot c_75_two_ironworks_later
+xmouse tile:116.5,96.5
+wait 8
+xclick
+wait 40
+jshot c_76_second_ironworks_card
+xkey Escape
+wait 8
+screen none
+# timber spent to zero: tank engines until the stock says no
+cam 74 88 -40 50
+wait 20
+xmouse tile:67.5,89.2
+wait 6
+xclick
+wait 14
+expect panel depot
+xmouse ui:depot_new
+wait 4
+xclick
+wait 14
+expect stock timber >= 0
+xmouse ui:buy_0
+wait 6
+xclick
+wait 6
+xclick
+wait 6
+xclick
+wait 6
+xclick
+wait 6
+xclick
+wait 6
+xclick
+wait 6
+xclick
+wait 6
+xclick
+wait 6
+xclick
+wait 6
+xclick
+wait 6
+xclick
+wait 6
+xclick
+wait 6
+xclick
+wait 6
+xclick
+wait 6
+xclick
+wait 20
+expect stock timber >= 0
+expect stock timber < 120
+jshot c_77_timber_spent
+xclick
+wait 20
+jshot c_78_refused_engine
+expect stock timber >= 0
+xkey Escape
+xkey Escape
+wait 8
+screen none
+expect stand_ins_max 0
+expect default_materials_max 0
+quit

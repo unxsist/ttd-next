@@ -45,6 +45,8 @@ public:
 	bool bSurroundDirty = true;
 	/** Transform of a footprint's centre on the land, turned by Turn quarter turns (Unreal yaw). */
 	FTransform SiteXf(const FIntRect& Tiles, int32 Turn) const;
+	/** 2b: a puff of the build animation's dust (0), leaves (1) or crumbs (2) at a place (for the growing towns). */
+	void Puff(const FVector& At, int32 Count, uint8 Type, float Scale = 1.0f);
 	/** Times a works was seen landing (the settle) and nodes opened (the event): scripts check them. */
 	int32 Landings = 0, NodeEvents = 0;
 

@@ -632,6 +632,11 @@ void AWbChainDraw::NodeEvent(float Dt)
 	else { EventComp->ClearInstances(); if (X.Num()) { EventComp->AddInstances(X, false, true, false); } }
 }
 
+void AWbChainDraw::Puff(const FVector& At, int32 Count, uint8 Type, float Scale)
+{
+	if (Game && Game->GetFx()) { Game->GetFx()->Puff(At, Count, Type, Scale); }
+}
+
 void AWbChainDraw::ShowGhost(bool bShow, int32 Kind, FIntRect Tiles, int32 Turn, bool bOk)
 {
 	if (!bShow)

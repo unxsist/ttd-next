@@ -98,6 +98,17 @@ bool FWbHud::ControlAt(FName Id, FVector2f& Out) const
 {
 	// 2a: "news_top" is the newest icon of the tray, whatever its id (scripts do not know the news ids)
 	const bool bNewsTop = Id == FName(TEXT("news_top"));
+	// n5-first: "news_stuck" is the tray's icon of a train that cannot do its job
+	if (Id == FName(TEXT("news_stuck")))
+	{
+		for (const FWbNews& N : Game->Chain().News())
+		{
+			if (N.Kind != EWbNewsKind::TrainStuck) { continue; }
+			const FName Nid(*FString::Printf(TEXT("news_go_%u"), N.Id));
+			for (const FCtl& C : PrevCtls) { if (C.Id == Nid) { Out = FVector2f(C.R.X + C.R.W * 0.5f, C.R.Y + C.R.H * 0.5f) * Scale; return true; } }
+		}
+		return false;
+	}
 	for (const FCtl& C : PrevCtls)
 	{
 		if (C.Id == Id || (bNewsTop && C.Id.ToString().StartsWith(TEXT("news_go_")))) { Out = FVector2f(C.R.X + C.R.W * 0.5f, C.R.Y + C.R.H * 0.5f) * Scale; return true; }

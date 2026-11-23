@@ -427,7 +427,7 @@ void FWbChain::FillFirst(FWbGuide& Gd)
 			Present(TEXT("train"));
 			break;
 		default:
-			Gd.Step = TEXT("cure_orders"); Gd.Button = bPanelOf || I.depot ? NAME_None : TEXT("trains"); Gd.Glow.Add(TEXT("order_add")); Gd.Glow.Add(TEXT("depot_open"));
+			Gd.Step = TEXT("cure_orders"); Gd.Button = bPanelOf || I.depot ? FName(NAME_None) : FName(TEXT("trains")); Gd.Glow.Add(TEXT("order_add")); Gd.Glow.Add(TEXT("depot_open"));
 			if (I.depot) { for (const wbg::DepotView& Dv : Ds) { if (Dv.id == I.depot && Game->Panel != EWbPanel::Depot && !bPanelOf) { DepotRing(Dv); } } }
 			else if (!bPanelOf) { TrainRing(Tr->Train); }
 			Present(TEXT("train"));

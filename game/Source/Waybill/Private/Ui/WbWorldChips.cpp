@@ -248,7 +248,7 @@ void FWbPanels::WorldChips()
 		X += D.TextBox(X, R.Y, Th, Houses, Nf, D.L.Ink) + 8.0f;
 		// growth toward the next size; the light runs while it is served
 		{
-			const float Fr = Tn.NextAt <= 0 ? 1.0f : FMath::Clamp(Tn.TierProgress, 0.0f, 1.0f);
+			const float Fr = Tn.NextAt <= 0 && Tn.Size >= 3 ? 1.0f : FMath::Clamp(Tn.TierProgress, 0.0f, 1.0f);
 			const FWbRect Br(X, R.Y + (Th - 6.0f) * 0.5f, Bw, 6.0f);
 			D.Fill(Br, D.L.Trough, 3.0f);
 			const float Fw = FMath::Max(6.0f, Br.W * Fr);

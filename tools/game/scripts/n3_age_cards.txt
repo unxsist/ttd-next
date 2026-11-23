@@ -88,6 +88,15 @@ open train 1
 waitsec 1
 jshot n3c_card_train
 close
+# a town's card (its chip under its name opens it; here by its action) and the chips over the map
+action go_town_1
+action open_town_1
+waitsec 2
+jshot n3c_card_town
+close
+xmouse 4 720
+waitsec 1
+jshot n3c_map_chips
 # the tree
 action research_open
 waitsec 1

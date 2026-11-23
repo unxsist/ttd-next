@@ -47,7 +47,7 @@ void FWbPanels::Research()
 	float TreeW = 0.0f;
 	for (int32 C = 0; C < Cols; ++C) { ColX.Add(TreeW); TreeW += ColW(C) + (C + 1 < Cols ? ColGap : 0.0f); }
 	const float TreeH = Rows * NodeH + (Rows - 1) * RowGap;
-	const float CardW = FMath::Min(H.W - 2 * 60.0f, FMath::Max(TreeW, 900.0f) + 2 * Pad);
+	const float CardW = FMath::Min(H.W - 2 * 60.0f, FMath::Max(TreeW, 1100.0f) + 2 * Pad);
 	const float CardH = FMath::Min(BarTop - 2 * 16.0f, HeadH + TreeH + Pad);
 	const FWbRect Cr((H.W - CardW) * 0.5f, FMath::Max(16.0f, (BarTop - CardH) * 0.5f), CardW, CardH);
 	D.Card(Cr, -1.0f, true);
@@ -60,8 +60,11 @@ void FWbPanels::Research()
 	{
 		const int32 Age = FMath::Clamp(Tree.Age, 0, 5);
 		const float Cy = Cr.Y + 44.0f;
-		const float X0 = Cr.X + Pad + 86.0f, X5 = Cr.R() - Pad - 86.0f, Step = (X5 - X0) / 5.0f;
-		auto StopX = [&](int32 A) { return X0 + Step * A; };
+		// the stretch after the age being played is the long one (its nodes are ticks on it); the others are short
+		const float X0 = Cr.X + Pad + 86.0f, X5 = Cr.R() - Pad - 70.0f;
+		const float Long = Age < 5 ? FMath::Max(5.0f, (X5 - X0) / 64.0f - 4.0f) : 1.0f;
+		const float Unit = (X5 - X0) / (4.0f + Long);
+		auto StopX = [&](int32 A) { return X0 + Unit * (A + (A > Age ? Long - 1.0f : 0.0f)); };
 		// the road: a quiet line through all six; the part behind the player teal; the stretch of this age filled by its
 		// open nodes, with a tick for each node
 		D.Fill(FWbRect(X0, Cy - 2.0f, X5 - X0, 4.0f), D.L.Divider, 2.0f);
@@ -70,7 +73,7 @@ void FWbPanels::Research()
 		for (const FWbNode& N : Nodes) { if (N.Age == Tree.Age && (N.State != EWbNodeState::Later || N.Index == Tree.Gate)) { ++InAge; OpenInAge += N.State == EWbNodeState::Open ? 1 : 0; } }
 		if (Age < 5 && InAge > 0)
 		{
-			const float A0 = StopX(Age) + 84.0f, A1 = StopX(Age + 1) - 30.0f;
+			const float A0 = StopX(Age) + 96.0f, A1 = StopX(Age + 1) - 40.0f;
 			D.Fill(FWbRect(A0, Cy - 3.0f, (A1 - A0) * float(OpenInAge) / float(InAge), 6.0f), D.L.Accent, 3.0f);
 			for (int32 i = 0; i < InAge; ++i)
 			{
@@ -94,7 +97,7 @@ void FWbPanels::Research()
 				D.Fill(Now, D.L.CardSolid, 28.0f);
 				D.Fill(Now, D.L.AccentWash, 28.0f);
 				D.Stroke(Now, D.L.Accent, 28.0f, 2.0f, false);
-				Pic(Tree.AgePicture[A].IsNone() ? FName(TEXT("side_veh_tank_engine")) : Tree.AgePicture[A], FWbRect(Now.X + 16.0f, Now.Y + 8.0f, 80.0f, 40.0f));
+				Pic(Tree.AgePicture[A].IsNone() || !FWbUiPictures::Get().Has(Tree.AgePicture[A]) ? FName(TEXT("side_veh_tank_engine")) : Tree.AgePicture[A], FWbRect(Now.X + 16.0f, Now.Y + 8.0f, 80.0f, 40.0f));
 				D.TextBox(Now.X + 100.0f, Now.Y, Now.H, Roman[A], D.L.Number(24.0f), D.L.Accent, 44.0f, 0.5f);
 				Tip(Tid, Now, FString::Printf(TEXT("Age %s"), Roman[A]), FString());
 			}
@@ -127,11 +130,20 @@ void FWbPanels::Research()
 	}
 	GWbResearchScroll = FMath::Clamp(GWbResearchScroll, 0.0f, FMath::Max(0.0f, TreeW - Room));
 	const float Ox = Cr.X + Pad + FMath::Max(0.0f, (Room - TreeW) * 0.5f) - GWbResearchScroll, Oy = Cr.Y + HeadH;
+	// the door's dots: one per other node of the age, in rows
+	int32 GateOthers = 0;
+	for (const FWbNode& N : Nodes) { if (N.Index != Tree.Gate && N.Age == Tree.Age && N.State != EWbNodeState::Later) { ++GateOthers; } }
+	const int32 DotsPerRow = FMath::Max(1, int32((GateW - 36.0f + 6.0f) / 28.0f));
+	const float GateDots = GateOthers > 0 ? ((GateOthers + DotsPerRow - 1) / DotsPerRow) * 28.0f + 6.0f : 0.0f;
 	auto NodeRect = [&](const FWbNode& N)
 	{
 		const FVector2f B = Base(N);
 		// the gate is a door as tall as the whole tree
-		if (N.Index == Tree.Gate) { return FWbRect(Ox + B.X, Oy, GateW, TreeH); }
+		if (N.Index == Tree.Gate)
+		{
+			const float Gh = FMath::Min(TreeH, 34.0f + 60.0f + 10.0f + 150.0f + 32.0f + (N.Opens.Num() > 0 ? 50.0f : 0.0f) + GateDots + (N.Deeds.Num() > 0 ? 8.0f + FMath::Min(N.Deeds.Num(), 4) * 32.0f : 0.0f) + 26.0f);
+			return FWbRect(Ox + B.X, Oy + (TreeH - Gh) * 0.5f, GateW, Gh);
+		}
 		FWbRect R(Ox + B.X, Oy + B.Y, NodeW, NodeH);
 		// a later node holds only its picture, name and what it opens: its tile is that tall, in the middle of its row
 		if (N.State == EWbNodeState::Later)
@@ -224,8 +236,7 @@ void FWbPanels::Research()
 			D.Stroke(Nr, bOpen || bSel ? D.L.Accent : D.L.Edge, 30.0f, 2.0f, false);
 			D.TextBox(Nr.X, Nr.Y, Nr.H, Roman[Next], D.L.Number(26.0f), bOpen ? FWbCol(1, 1, 1, 1) : bSel ? D.L.Accent : D.L.Ink2, Nr.W, 0.5f);
 			if (!bOpen) { D.Padlock(Nr.R() - 4.0f, Nr.Y + 6.0f, 18.0f); }
-			const float Gh = FMath::Min(170.0f, R.H - 110.0f - 250.0f);
-			Pr = FWbRect(R.X + 18.0f, Nr.B() + 10.0f, R.W - 36.0f, FMath::Max(90.0f, Gh));
+			Pr = FWbRect(R.X + 18.0f, Nr.B() + 10.0f, R.W - 36.0f, 150.0f);
 		}
 		// the picture, large; pale with a padlock while later
 		Pic(N.Picture, Pr, 1.0f, false, bLater && !bGate);

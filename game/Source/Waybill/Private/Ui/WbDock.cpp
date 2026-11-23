@@ -56,6 +56,11 @@ namespace
 		if (S.Contains(TEXT("van"))) { return TEXT("wagon"); }
 		if (S.Contains(TEXT("wagon"))) { return TEXT("wagon_s"); }
 		if (S.Contains(TEXT("passenger"))) { return TEXT("passengers"); }
+		if (S.Contains(TEXT("hamlet"))) { return TEXT("home_s"); }
+		if (S.Contains(TEXT("village"))) { return TEXT("home"); }
+		if (S.Contains(TEXT("city"))) { return TEXT("town"); }
+		if (S.Contains(TEXT("town_town")) || S == TEXT("pic_town")) { return TEXT("town_s"); }
+		if (S.Contains(TEXT("site")) && !S.Contains(TEXT("site_"))) { return TEXT("building_site"); }
 		if (S.Contains(TEXT("coal"))) { return TEXT("coal"); }
 		if (S.Contains(TEXT("ore"))) { return TEXT("iron_ore"); }
 		if (S.Contains(TEXT("ironworks"))) { return TEXT("steel_mill"); }
@@ -427,9 +432,9 @@ void FWbPanels::Train(const FWbRect& R, float& Y)
 	const wbg::TrainInfo T = C.train(Game->PanelId);
 	if (!T.id) { return; }
 	const float X = R.X + Pad, Wd = R.W - 2 * Pad;
-	Header(R, Y + 8.0f);
 	// a live window on the train itself, above its strip: it opens once the window is there (the strip is the picture
-	// until then, as the mock-up)
+	// until then, as the mock-up); the close button sits on its corner
+	const float TopY = Y;
 	{
 		static bool bLive = false;
 		static uint32 LiveFor = 0;
@@ -437,11 +442,12 @@ void FWbPanels::Train(const FWbRect& R, float& Y)
 		const float Open = Ease(TEXT("train_live"), T.id, 0.0f, bLive ? 1.0f : 0.0f, 60.0f);
 		const float Lh = 128.0f * Open;
 		// asked every frame while the card is open (it renders only while asked); drawn once it has height
-		const FWbRect Lr(X, Y + 30.0f, Wd, FMath::Max(1.0f, Lh));
+		const FWbRect Lr(X, Y + 12.0f, Wd, FMath::Max(1.0f, Lh));
 		D.PushClip(Lr);
-		bLive = LiveWindow(FWbRect(X, Y + 30.0f, Wd, 128.0f), 3, T.id) || (bLive && Open > 0.0f);
+		bLive = LiveWindow(FWbRect(X, Y + 12.0f, Wd, 128.0f), 3, T.id) || (bLive && Open > 0.0f);
 		D.PopClip();
-		if (Lh > 1.0f) { Y += 22.0f + Lh; }
+		if (Lh > 1.0f) { Y += 6.0f + Lh; }
+		Header(R, TopY + (Lh > 20.0f ? 17.0f : 8.0f));
 	}
 	// the vehicles, side by side, head first
 	Y += 12.0f;
@@ -997,13 +1003,16 @@ void FWbPanels::WorksCard(const FWbRect& R, float& Y)
 	}
 	// its piles as bars (a source's goods not yet at a station; a works' inputs waiting), then what it has made in all
 	// (2b: a works' inputs in its yard, then what lies in its own pile; before the age's views: what waits)
-	TArray<FWbGoodCount> Piles = S->Inputs;
-	Piles.Append(S->Outputs);
+	TArray<FWbGoodCount> Piles;
+	auto Has = [](const TArray<FWbGoodCount>& In, int32 Good) { for (const FWbGoodCount& G : In) { if (G.Good == Good) { return true; } } return false; };
+	for (const FWbGoodCount& G : S->Inputs) { if (S->Takes.Num() == 0 || Has(S->Takes, G.Good)) { Piles.Add(G); } }
+	const int32 NIn = Piles.Num();
+	for (const FWbGoodCount& G : S->Outputs) { if ((S->Makes.Num() == 0 || Has(S->Makes, G.Good)) && !Has(Piles, G.Good) && G.Cap > 0) { Piles.Add(G); } }
 	if (Piles.Num() == 0) { Piles = S->Waiting; }
 	for (int32 Pi = 0; Pi < Piles.Num(); ++Pi)
 	{
 		const FWbGoodCount& G = Piles[Pi];
-		Pile(X, Y, Wd, G, Pi < S->Inputs.Num() && Lacks(G.Good), (int64(S->Kind) << 32) | S->Id, Pi);
+		Pile(X, Y, Wd, G, Pi < NIn && Lacks(G.Good), (int64(S->Kind) << 32) | S->Id, Pi);
 		Hint(FWbRect(X, Y, Wd, 26.0f), FName(*FString::Printf(TEXT("works_pile_%d"), Pi)), TEXT("Waiting here"));
 		Y += 26.0f + 6.0f;
 	}
@@ -1146,7 +1155,7 @@ void FWbPanels::TownCard(const FWbRect& R, float& Y)
 	{
 		const float Bh = 12.0f;
 		const bool bTop = T.NextAt <= 0;
-		const float Fr = bTop ? 1.0f : FMath::Clamp(T.TierProgress, 0.0f, 1.0f);
+		const float Fr = bTop && T.Size >= 3 ? 1.0f : FMath::Clamp(T.TierProgress, 0.0f, 1.0f);
 		const FString Nums = bTop ? FWbDraw::Num(T.People) : FString::Printf(TEXT("%s / %s"), *FWbDraw::Num(T.People), *FWbDraw::Num(T.NextAt));
 		const FWbFont Nf = D.L.Number(13.0f);
 		const float Nw = D.TextW(Nums, Nf);

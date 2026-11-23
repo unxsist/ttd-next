@@ -50,6 +50,7 @@ void FWbPanels::Research()
 	const float CardW = FMath::Min(H.W - 2 * 60.0f, FMath::Max(TreeW, 1100.0f) + 2 * Pad);
 	const float CardH = FMath::Min(BarTop - 2 * 16.0f, HeadH + TreeH + Pad);
 	const FWbRect Cr((H.W - CardW) * 0.5f, FMath::Max(16.0f, (BarTop - CardH) * 0.5f), CardW, CardH);
+	ArriveBegin(TEXT("research"), 0, 0, Cr, 1);
 	D.Card(Cr, -1.0f, true);
 	// a solid, slightly deeper ground than a panel's card (the world does not show through a whole screen of it), so
 	// the node tiles stand off it
@@ -97,7 +98,7 @@ void FWbPanels::Research()
 				D.Fill(Now, D.L.CardSolid, 28.0f);
 				D.Fill(Now, D.L.AccentWash, 28.0f);
 				D.Stroke(Now, D.L.Accent, 28.0f, 2.0f, false);
-				Pic(Tree.AgePicture[A].IsNone() || !FWbUiPictures::Get().Has(Tree.AgePicture[A]) ? FName(TEXT("side_veh_tank_engine")) : Tree.AgePicture[A], FWbRect(Now.X + 16.0f, Now.Y + 8.0f, 80.0f, 40.0f));
+				Pic(Tree.AgePicture[A].IsNone() || !FWbUiPictures::Get().Has(Tree.AgePicture[A]) ? FName(TEXT("side_veh_tank_engine")) : Tree.AgePicture[A], FWbRect(Now.X + 14.0f, Now.Y + 5.0f, 84.0f, 46.0f));
 				D.TextBox(Now.X + 100.0f, Now.Y, Now.H, Roman[A], D.L.Number(24.0f), D.L.Accent, 44.0f, 0.5f);
 				Tip(Tid, Now, FString::Printf(TEXT("Age %s"), Roman[A]), FString());
 			}
@@ -195,7 +196,8 @@ void FWbPanels::Research()
 		float Glow = bOpen && Since < 4.0 ? float(1.0 - Since / 4.0) : 0.0f;
 		const bool bFocused = bFocus && N.Id == GWbResearchFocus;
 		if (bFocused) { Glow = 1.0f; }
-		// the tile; the gate a door: an arched top
+		// the tile; the gate a door: an arched top. A tile that takes the click lifts under the pointer (ui-alive)
+		if (bClick) { CtlBegin(R); }
 		const float Arch = bGate ? R.W * 0.5f : D.L.Radius;
 		const FVector4f Radii(Arch, Arch, D.L.Radius, D.L.Radius);
 		const float Rad = bGate ? D.L.Radius : D.L.Radius;
@@ -309,13 +311,14 @@ void FWbPanels::Research()
 				const FWbFont Nf = D.L.Number(13.5f);
 				const float Nw = D.TextW(Nums, Nf) + (bDone ? 20.0f : 0.0f);
 				const float Bx = R.X + In + Dh + 8.0f, Bw = R.W - 2 * In - Dh - 8.0f - Nw - 8.0f;
-				D.Progress(FWbRect(Bx, Y + (Dh - D.L.ProgressH) * 0.5f, Bw, D.L.ProgressH), bOpen ? 1.0f : Dd.Need > 0 ? float(Dd.Have) / float(Dd.Need) : 0.0f, bSel || bOpen || bDone ? 1.0f : 0.6f);
+				Bar(FWbRect(Bx, Y + (Dh - D.L.ProgressH) * 0.5f, Bw, D.L.ProgressH), bOpen ? 1.0f : Dd.Need > 0 ? float(Dd.Have) / float(Dd.Need) : 0.0f, TEXT("tree_deed"), N.Index, Di, bSel || bOpen || bDone ? 1.0f : 0.6f);
 				D.TextBox(R.R() - In - Nw, Y, Dh, Nums, Nf, bDone ? D.L.Accent : D.L.Ink);
 				if (bDone) { BoldIcon(TEXT("check"), R.R() - In - 16.0f, Y + (Dh - 16.0f) * 0.5f, 16.0f, D.L.Accent); }
 				Tip(FName(*FString::Printf(TEXT("deed_%d_%d"), N.Index, Di)), FWbRect(R.X + 8.0f, Y, R.W - 16.0f, Dh), Dd.Text, FString());
 				Y += Dh + (bTight ? 4.0f : 6.0f);
 			}
 		}
+		if (bClick) { CtlEnd(); }
 		Tip(FName(*FString::Printf(TEXT("node_%d"), N.Index)), Pr, N.Name, FString());
 		// brought here by a locked thing's click: a teal ring that pulses round the tile
 		if (bFocused)
@@ -325,4 +328,5 @@ void FWbPanels::Research()
 		}
 	}
 	D.PopClip();
+	ArriveEnd();
 }

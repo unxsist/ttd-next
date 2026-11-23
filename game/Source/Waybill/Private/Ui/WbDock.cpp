@@ -29,8 +29,11 @@ namespace
 
 namespace WbPic
 {
+	// the chain's vehicle table (2b: every kind's picture is "veh_<the core's key>"), set where a panel is made
+	static const FWbChain* GChain = nullptr;
 	FName Vehicle(wbg::VehicleKind K)
 	{
+		if (GChain) { if (const FWbVehicleInfo* V = GChain->Vehicle(uint8(K))) { if (!V->Picture.IsNone()) { return V->Picture; } } }
 		switch (K)
 		{
 		case wbg::VehicleKind::TankEngine: return TEXT("veh_tank_engine");
@@ -51,6 +54,7 @@ namespace
 	FName StandInIcon(FName Pic)
 	{
 		const FString S = Pic.ToString();
+		if (S.Contains(TEXT("goods_engine"))) { return TEXT("steam"); }
 		if (S.Contains(TEXT("engine"))) { return TEXT("steam_l"); }
 		if (S.Contains(TEXT("coach"))) { return TEXT("coach"); }
 		if (S.Contains(TEXT("van"))) { return TEXT("wagon"); }
@@ -93,7 +97,7 @@ namespace
 
 // ------------------------------------------------------------------------------------------------ the parts
 
-FWbPanels::FWbPanels(FWbHud& InHud) : H(InHud), D(InHud.D), Game(InHud.Game) {}
+FWbPanels::FWbPanels(FWbHud& InHud) : H(InHud), D(InHud.D), Game(InHud.Game) { WbPic::GChain = Game ? &Game->Chain() : nullptr; }
 
 void FWbPanels::Card(const FWbRect& R)
 {

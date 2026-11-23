@@ -171,7 +171,7 @@ void FWbScript::Expect(const TArray<FString>& A)
 	else if (W == TEXT("panel"))
 	{
 		const EWbPanel P = Game->Panel;
-		const FString Name = P == EWbPanel::Train ? TEXT("train") : P == EWbPanel::Depot ? TEXT("depot") : P == EWbPanel::Station ? TEXT("station") : P == EWbPanel::TrainList ? TEXT("trains") : TEXT("none");
+		const FString Name = P == EWbPanel::Train ? TEXT("train") : P == EWbPanel::Depot ? TEXT("depot") : P == EWbPanel::Station ? TEXT("station") : P == EWbPanel::TrainList ? TEXT("trains") : P == EWbPanel::Works ? TEXT("works") : TEXT("none");
 		Check(Name == (A.Num() > 2 ? A[2] : FString()), Line, Name + FString::Printf(TEXT(" %u"), Game->PanelId));
 	}
 	else { Check(false, Line, TEXT("unknown check")); }

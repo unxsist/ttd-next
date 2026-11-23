@@ -37,8 +37,12 @@ struct MapOptions {
   // game (sandbox off: research locks, costs in goods). Off: no camps and a sandbox, the map and hash exactly as
   // without it. The game reads world.camps from tune.txt.
   bool camps = false;
+  // 2b (age.h, docs/rules/20-the-first-age.md): coal pits and ore mines on the map, and with them the first age's
+  // rules: stations gather passengers, towns grow, the stronger engines burn coal, ten research nodes. Only with camps
+  // on. Off: the map, the hash and the rules are exactly step 2a's (or older). The game reads world.mines from tune.txt.
+  bool mines = false;
   friend bool operator==(const MapOptions& a, const MapOptions& b) {
-    return a.towns == b.towns && a.rivers == b.rivers && a.fields == b.fields && a.camps == b.camps;
+    return a.towns == b.towns && a.rivers == b.rivers && a.fields == b.fields && a.camps == b.camps && a.mines == b.mines;
   }
 };
 
@@ -88,8 +92,12 @@ struct HouseInfo {
   uint32_t town = 0;
   uint8_t variant = 0;    // stable 0..255 (from the map seed and the tile): picks a model and its colours
   uint8_t zone = 0;       // 0 the centre .. 3 the edge of its town (denser and taller towards 0)
+  // 2b (age.h): a building site: the house is being built (`kind` is what it becomes). site_progress runs 0..100.
+  bool site = false;
+  uint8_t site_progress = 0;
 };
-// world: a town. Towns do not grow or change (yet).
+// world: a town. 2b: with MapOptions::mines towns grow (age.h's TownGrowth has the rest): `size`, `houses`, `lo`, `hi`
+// follow.
 struct Town {
   uint32_t id = 0;
   std::string name;
@@ -160,6 +168,8 @@ struct TrainInfo {
   int32_t weight_t = 0;
   int64_t value = 0;         // what selling it returns
   TrainStatusInfo status;
+  // 2b (age.h, docs/rules/18-fuel.md): out of coal, running at kCrawlPercent of its speed (thin steam)
+  bool crawling = false;
 };
 
 // 1b: the vehicles on sale (all of them in 1b). Our own names and placeholder numbers.

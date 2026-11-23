@@ -110,13 +110,30 @@ enum class HouseKind : uint8_t {
 constexpr int kHouseKindCount = 8;
 
 // world: a town's size class (the map maker's mix: hamlets of 6 to 10 houses, villages of 15 to 30, a town of 40 to 60).
-enum class TownSize : uint8_t { Hamlet = 0, Village = 1, Town = 2 };
+// 2b (age.h): towns grow; a town's class rises with its houses (never falls) up to a city, which only growth makes.
+enum class TownSize : uint8_t { Hamlet = 0, Village = 1, Town = 2, City = 3 };
+constexpr int kTownSizeCount = 4;
 
 // The vehicles one can buy (1b). Engines first in a train; wagons behind (docs/rules/08-depots-and-vehicles.md).
 // 2a: LogWagon (carries logs; chain.h's vehicle_carries says what each wagon holds).
-enum class VehicleKind : uint8_t { TankEngine = 0, OpenWagon = 1, Coach = 2, TenderEngine = 3, CoveredVan = 4, LogWagon = 5 };
-constexpr int kVehicleKindCount = 6;
-constexpr bool is_engine(VehicleKind k) { return k == VehicleKind::TankEngine || k == VehicleKind::TenderEngine; }
+// 2b (age.h): CoalWagon (coal), OreWagon (iron ore), FlatWagon (iron), GoodsEngine (the first age's strongest engine);
+// the coach carries passengers and the open wagon's timber has somewhere to go (towns).
+enum class VehicleKind : uint8_t {
+  TankEngine = 0,
+  OpenWagon = 1,
+  Coach = 2,
+  TenderEngine = 3,
+  CoveredVan = 4,
+  LogWagon = 5,
+  CoalWagon = 6,
+  OreWagon = 7,
+  FlatWagon = 8,
+  GoodsEngine = 9,
+};
+constexpr int kVehicleKindCount = 10;
+constexpr bool is_engine(VehicleKind k) {
+  return k == VehicleKind::TankEngine || k == VehicleKind::TenderEngine || k == VehicleKind::GoodsEngine;
+}
 // The edge a heading leaves through for the four axis headings (E, N, W, S).
 constexpr Axis edge_axis(Edge e) { return (e == Edge::W || e == Edge::E) ? Axis::X : Axis::Y; }
 

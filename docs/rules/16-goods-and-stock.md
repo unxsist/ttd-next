@@ -201,3 +201,20 @@ The strip at the top left shows the goods that can be spent. In step 2a everythi
 timber and the dimmed chip of the next good. Logs still count in the stock when loaded (the rule above, kept for coal as
 fuel later), but a raw good that pays for nothing is not listed: its chip only ever grew and read as money that cannot
 be spent. Where logs are is shown on the map: the chips over camps, stations and sawmills.
+
+## Step 2b: the first age
+
+On a map made with `MapOptions::mines` the first age adds coal, iron ore, iron and passengers, coal pits, ore mines
+and the ironworks, fuel, towns that grow, ten research nodes and costs in iron: `18-fuel.md`,
+`19-passengers-and-towns.md`, `20-the-first-age.md`. What changes in this file's rules there:
+
+- The coach carries 30 passengers; the open wagon's timber has somewhere to go (towns that want it).
+- A raw good still counts when loaded and a made good when made. **Coal alone is set down at any station** other than
+  where it was loaded (`18-fuel.md`); **timber set down in a town is spent** (`19-passengers-and-towns.md`).
+- **A works shares what it makes among every station that reaches it**, one each in turn; a source still sends its
+  pile to the nearest station. A works hands goods on only while something takes them: timber once towns want it;
+  iron not at all in the first age.
+- New stalls: `Asleep` (a pit or mine whose node is not open), `LacksInput` (an ironworks short of ore or of coal),
+  `NoCoal` (a train crawling). Passengers waiting on a platform are nothing to a goods train (`NothingFits` looks only
+  at goods), and a station that reaches houses reaches something.
+- The stock strip: timber, coal, iron (`stock_strip`).

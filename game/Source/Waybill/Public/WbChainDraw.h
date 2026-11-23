@@ -37,6 +37,12 @@ public:
 	 *  Min inclusive) and a faint wash over them, laid on the land. bShow false hides it. Only while placing. */
 	void ShowReach(bool bShow, FIntRect Area = FIntRect());
 	bool IsReachShown() const { return ReachShown.Area() > 0; }
+	/** The area whose reach is shown (a station's platforms or a works' footprint being placed). */
+	FIntRect ReachArea = FIntRect(0, 0, 0, 0);
+	/** ~23:45: the world beyond the map's last tiles (its meadow, woods' colour and sea carried on into the haze): built
+	 *  once per map, no rules, nothing can be built there. */
+	void BuildSurround();
+	bool bSurroundDirty = true;
 	/** Transform of a footprint's centre on the land, turned by Turn quarter turns (Unreal yaw). */
 	FTransform SiteXf(const FIntRect& Tiles, int32 Turn) const;
 	/** Times a works was seen landing (the settle) and nodes opened (the event): scripts check them. */
@@ -69,6 +75,8 @@ private:
 	FVector EventPos = FVector::ZeroVector;
 	UPROPERTY(Transient) TObjectPtr<UInstancedStaticMeshComponent> EventComp;
 	UPROPERTY(Transient) TObjectPtr<UProceduralMeshComponent> ReachComp;
+	UPROPERTY(Transient) TObjectPtr<UProceduralMeshComponent> SurroundComp;
+	int32 EventSparks = 0;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> ReachLineMid;
 	FIntRect ReachShown = FIntRect(0, 0, 0, 0);
 	uint64 ReachRev = 0;

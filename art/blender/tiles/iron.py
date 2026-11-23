@@ -635,6 +635,86 @@ def gd_iron():
     return g
 
 
+# ------------------------------------------------------------------ the stock tray's piles (n4-stock, 2026-11-23)
+# The goods as they lie in a well of the stock tray (art/2d/ui3/res_late, res_yard): one pile per good in three sizes,
+# little, some, much, on no plinth, inside x and y -0.85 .. 0.85. The pictures of one good share the frame of its
+# largest (capture.py, pile_<good>_<n>), so a pile is visibly larger when there is more.
+
+PILE_ORIGIN = "the middle of the pile's footprint on the ground; the pile inside x and y -0.85 .. 0.85"
+
+
+def pile_timber(size):
+    g = C.Geo()
+    rng = np.random.default_rng(320 + size)
+    if size == 1:
+        WK.plank_stack(g, 0.0, 0.0, 1.3, 0.5, 3, rng)
+    elif size == 2:
+        WK.plank_stack(g, 0.0, 0.0, 1.5, 1.0, 7, rng)
+    else:
+        WK.plank_stack(g, 0.0, -0.4, 1.6, 0.75, 12, rng)
+        WK.plank_stack(g, 0.05, 0.42, 1.6, 0.75, 9, rng)
+    return g
+
+
+def pile_coal(size):
+    g = C.Geo()
+    rng = np.random.default_rng(330 + size)
+    r, h, n = ((0.42, 0.2, 70), (0.62, 0.38, 170), (0.84, 0.62, 340))[size - 1]
+    heap = C.Geo()
+    TW.ico(heap, (0, 0, 0.0), r * 0.92, "gd_coal", col=(0.8, 0.8, 0.8), squash=h / r, rng=rng, jitter=0.12, sub=1)
+    g.extend(heap, xf=lambda p: np.array([p[0], p[1], max(p[2], 0.0)]))
+    for k in range(n):                      # lumps over the heap, each its own tone: coal reads as lumps, not a dome
+        a = float(rng.uniform(0, 2 * math.pi))
+        rr = float(np.sqrt(rng.uniform(0, 1))) * r
+        z = h * math.sqrt(max(0.0, 1 - (rr / r) ** 2))
+        AG.lump(g, (rr * math.cos(a), rr * math.sin(a), z), float(rng.uniform(0.06, 0.11)), "gd_coal", WK.tone(rng, 0.45), rng)
+    return g
+
+
+def pile_iron(size):
+    g = C.Geo()
+    rng = np.random.default_rng(340 + size)
+    if size == 1:
+        iron_stack(g, 0.0, 0.0, 2, rng, size=0.9, bw=0.17, bh=0.11)
+    elif size == 2:
+        iron_stack(g, 0.0, 0.0, 4, rng, size=1.25, bw=0.17, bh=0.11)
+    else:
+        iron_stack(g, 0.0, 0.0, 8, rng, size=1.6, bw=0.17, bh=0.11)
+    return g
+
+
+for _s in (1, 2, 3):
+    for _k, _fn in (("timber", pile_timber), ("coal", pile_coal), ("iron", pile_iron)):
+        AG.PARTS[f"gd_pile_{_k}_{_s}"] = (lambda s=_s, fn=_fn: fn(s))
+        AG.META[f"gd_pile_{_k}_{_s}"] = {"origin": PILE_ORIGIN}
+
+
+@part("gd_pile_store", origin=PILE_ORIGIN)
+def gd_pile_store():
+    """A small open goods store: a boarded shed with a slate roof, its front (+Y, towards the pictures' camera) open,
+    crates, a barrel and sacks inside and before it. The tray's last well, for every good that is not in the tray."""
+    g = C.Geo()
+    rng = np.random.default_rng(350)
+    X0, X1, Y0, Y1, ze = -0.85, 0.85, -0.5, 0.45, 0.78
+    box(g, X0, Y0, 0.0, X1, Y1, 0.05, "wk_sticker", col=(0.9, 0.9, 0.9), bottom=True)          # the floor
+    box(g, X0, Y0, 0.05, X1, Y0 + 0.06, ze, "tw_board", bottom=True)                           # the back
+    for x in (X0, X1 - 0.06):                                                                   # the sides
+        box(g, x, Y0 + 0.06, 0.05, x + 0.06, Y1 - 0.2, ze, "tw_board", bottom=True)
+    for x in (X0, -0.035, X1 - 0.07):                                                           # the front posts
+        box(g, x, Y1 - 0.07, 0.05, x + 0.07, Y1, ze, "tw_timber", bottom=True)
+    box(g, X0, Y1 - 0.07, ze - 0.08, X1, Y1, ze, "tw_timber", bottom=True)                      # the lintel
+    TW.roof(g, X0, X1, Y0, Y1, ze, 30.0, axis="x", over=0.1, og=0.1, thick=0.06, gutter=False, rng=rng)
+    crates = ((-0.55, -0.2, 0.05, 0.34), (-0.15, -0.22, 0.05, 0.3), (-0.55, -0.22, 0.39, 0.28), (0.5, 0.75, 0.0, 0.3), (0.12, 0.68, 0.0, 0.24))
+    for (cx, cy, zb, sz) in crates:
+        box(g, cx - sz / 2, cy - sz / 2, zb, cx + sz / 2, cy + sz / 2, zb + sz * 0.85, "wk_plank", col=WK.warm(rng, 0.14), bottom=True)
+        for t in (0.25, 0.75):                                                                    # the crate's battens
+            box(g, cx - sz / 2 - 0.01, cy - sz / 2 - 0.01, zb + sz * 0.85 * t - 0.02, cx + sz / 2 + 0.01, cy + sz / 2 + 0.01, zb + sz * 0.85 * t + 0.02, "wk_sticker")
+    g.cylinder((0.42, -0.2, 0.05), (0.42, -0.2, 0.5), 0.16, "tw_timber", n=14)                 # a barrel
+    for (sx, sy) in ((-0.45, 0.72), (-0.2, 0.8)):                                              # sacks before it
+        TW.ico(g, (sx, sy, 0.15), 0.15, "wk_sawdust", col=WK.warm(rng, 0.1), squash=1.1, rng=rng, jitter=0.1, sub=1)
+    return g
+
+
 # ------------------------------------------------------------------ export and review
 
 MINE = [k for k in AG.PARTS if k not in _before]

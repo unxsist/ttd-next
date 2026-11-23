@@ -109,32 +109,47 @@ wait 20
 jshot n3a_save_mark
 waitsec 1
 jshot n3a_save_mark_done''',
- 'expect default_materials_max 0': '''# ui-age: an ironworks beside the coal line's far station (in a sandbox, so it is open): coal comes, ore does not
-sandbox on
-works kind 1
-cam 122 97 -40 30
-wait 6
-xmouse tile:123.5,96.5
-wait 8
-xclick
-wait 10
-tool none
-xmouse 4 720
-speed 1
-warp 600
-waitsec 25
-warp 1
-speed 0
-chain cam works:1 -40 20
-wait 20
-jshot n3a_map_ironworks
+ 'jshot n3_game_mine_awake': '''# ui-age: the tree in the middle of the age
+action research_open
+waitsec 1
+jshot n3a_tree_mid
+action research_close''',
+ 'jshot n3_game_ironworks_working': '''# ui-age: the ironworks' card while it works (two inputs, iron out)
 xmouse works:1
 wait 4
 xclick
 wait 12
-jshot n3a_card_ironworks
+jshot n3a_card_ironworks_working
 close
 xmouse 4 720''',
+ 'jshot n3_game_ironworks_starved': '''# ui-age: the ironworks short of one input: the mark on its chip, its card
+xmouse 4 720
+chain cam works:1 -40 30
+wait 20
+jshot n3a_map_ironworks_lacks
+xmouse works:1
+wait 4
+xclick
+wait 12
+jshot n3a_card_ironworks_lacks
+close
+xmouse 4 720''',
+ 'jshot n3_game_town_city': '''# ui-age: the age done: the tree with its door open, the city's card, the screen of saves late in the age
+action research_open
+waitsec 1
+jshot n3a_tree_done
+action research_close
+action open_town_3
+waitsec 2
+jshot n3a_card_town_city
+close
+savegame slot 1
+savegame slot 2
+until pictures 0 1 10
+action saves_load
+waitsec 1
+jshot n3a_saves_late
+action saves_close''',
  'expect world_event house': '''# ui-age: a town that grows: its card; the tree as far as this slice plays
 action go_town_1
 action open_town_1

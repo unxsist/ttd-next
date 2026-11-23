@@ -684,6 +684,8 @@ void FWbPanels::Depot(const FWbRect& R, float& Y)
 	FWbRect HoverR;
 	for (const wbg::VehicleModel& M : wbg::Core::vehicle_models())
 	{
+		// 2b: a later age's vehicle is not offered yet (the chain's table says which belong to this age)
+		if (const FWbVehicleInfo* Vi = Game->Chain().Vehicle(uint8(M.kind))) { if (!Vi->bInAge) { continue; } }
 		const int32 Cx = i % Cols;
 		if (Cx == 0 && i > 0) { RowY += Th + G; }
 		const float Tx = X + Cx * (Tw + G);
@@ -1032,8 +1034,9 @@ void FWbPanels::WorksCard(const FWbRect& R, float& Y)
 	auto Has = [](const TArray<FWbGoodCount>& In, int32 Good) { for (const FWbGoodCount& G : In) { if (G.Good == Good) { return true; } } return false; };
 	for (const FWbGoodCount& G : S->Inputs) { if (S->Takes.Num() == 0 || Has(S->Takes, G.Good)) { Piles.Add(G); } }
 	const int32 NIn = Piles.Num();
-	for (const FWbGoodCount& G : S->Outputs) { if ((S->Makes.Num() == 0 || Has(S->Makes, G.Good)) && !Has(Piles, G.Good) && G.Cap > 0) { Piles.Add(G); } }
-	if (Piles.Num() == 0) { Piles = S->Waiting; }
+	// (a works' goods go straight into the stock: it has no pile of its own, its total is the line below)
+	if (S->Kind != EWbSiteKind::Works) { for (const FWbGoodCount& G : S->Outputs) { if ((S->Makes.Num() == 0 || Has(S->Makes, G.Good)) && !Has(Piles, G.Good) && G.Cap > 0) { Piles.Add(G); } } }
+	if (Piles.Num() == 0 && S->Inputs.Num() == 0 && S->Outputs.Num() == 0) { Piles = S->Waiting; }
 	for (int32 Pi = 0; Pi < Piles.Num(); ++Pi)
 	{
 		const FWbGoodCount& G = Piles[Pi];

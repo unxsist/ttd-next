@@ -42,6 +42,8 @@ void FWbHud::StockStrip(float Dt)
 	StockRects.Reset();
 	for (const FWbStockChip& C : Stock)
 	{
+		// ui-alive: a chip whose good comes into play (its padlock goes) opens with a ring and a light
+		if (D.M.Last(WbKey(TEXT("stock_locked"), C.Good), C.bLocked ? 1.0f : 0.0f) > 0.5f && !C.bLocked) { D.M.Fire(WbKey(TEXT("stock_open"), C.Good)); }
 		if (C.bLocked)
 		{
 			const FWbChipPart Part(C.Picture, FString());
@@ -97,6 +99,10 @@ void FWbHud::StockStrip(float Dt)
 			const float Land = D.M.Shot(WbKey(TEXT("stock_land"), C.Good), 380.0f);
 			D.Glint(Cr.Inset(2.0f), Land, 0.5f);
 			D.Ripple(X + Pad + Pic * 0.5f, Y + Hc * 0.5f, Pic * 0.4f, Pic * 0.85f, Land, L.Accent);
+			const float Opened = D.M.Shot(WbKey(TEXT("stock_open"), C.Good), 900.0f);
+			D.Glint(Cr.Inset(2.0f), FMath::Clamp(Opened * 1.6f, 0.0f, 1.0f), 0.7f);
+			D.Ripple(Cr.X + Cr.W * 0.5f, Cr.Y + Cr.H * 0.5f, Cr.H * 0.5f, Cr.H * 1.3f, Opened, L.Accent);
+			D.Ripple(Cr.X + Cr.W * 0.5f, Cr.Y + Cr.H * 0.5f, Cr.H * 0.5f, Cr.H * 1.7f, FMath::Clamp((Opened - 0.2f) / 0.8f, 0.0f, 1.0f), FWbCol::Hex(0xE2A93B));
 		}
 		if (bBump) { D.PopXf(); }
 		Panes.Add(Cr);
@@ -126,7 +132,7 @@ void FWbHud::NewsTray()
 		const FName Id(*FString::Printf(TEXT("news_go_%u"), N.Id));
 		NewsRects.Add(N.Id, R);
 		D.BeginArrive(WbKey(TEXT("news"), N.Id), R, EWbArrive::Pop);
-		const EWbLook S = Hit(Id, R);
+		const EWbLook S = Hit(Id, Rest);     // the click's place is where it will rest, at once
 		D.RoundPicture(R, N.Picture, S, N.bNew, NewsAlert(N.Kind) && N.bNew, FMath::Clamp(N.Life / 0.12f, 0.0f, 1.0f), NewsFallback(N.Kind));
 		D.EndArrive();
 		Panes.Add(Rest);

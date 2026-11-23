@@ -192,7 +192,13 @@ void FWbHud::Pointer()
 			D.Icon(FName(TEXT("lock")), R.X + Ch + 10.0f, R.Y + (R.H - 14.0f) * 0.5f, 14.0f, L.Ink2);
 			Y = R.B() + 6.0f;
 		}
-		else { D.Chips(Cx, Y + 3.0f, Ch, Parts, EWbChip::Small); Y += Ch + 12.0f; }
+		else
+		{
+			// ui-alive: the cost arrives softly at the pointer and goes the same way (it follows the pointer)
+			const FWbArrive Arrive(D, WbKey(TEXT("pointer_cost")), FWbRect(Cx, Y, Cw, Ch + 6.0f), EWbArrive::Fade);
+			D.Chips(Cx, Y + 3.0f, Ch, Parts, EWbChip::Small);
+			Y += Ch + 12.0f;
+		}
 	}
 	if (T.bHasPreview && !T.bPreviewOk && T.bHintIsReason && !T.Hint.IsEmpty() && !(Cost.bValid && (Cost.bLocked || !Cost.bAffordable)))
 	{

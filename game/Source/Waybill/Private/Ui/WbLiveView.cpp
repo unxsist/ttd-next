@@ -8,7 +8,8 @@
 // A train is followed from its front quarter, the camera turning gently with the line, so the engine stays in the
 // picture and the land goes by. A place is looked at from the game camera's side, swaying a little.
 //
-// Tune (game/Content/Data/tune.txt): ui.live 0 switches it off; ui.live_every (frames between pictures, 2);
+// Tune (game/Content/Data/tune.txt): ui.live 0 switches it off; ui.live_every (frames between pictures, 3; doubled
+// while the frame is tight unless ui.live_yield 0);
 // ui.live_scale (target pixels per device pixel, 1.25); ui.live_train_tiles, ui.live_pitch; for measuring, ui.live_gi
 // (0: no bounce light in the window) and ui.live_far (tiles: nothing drawn beyond). With Motion off in
 // Settings, or on the Low preset, there are no live windows (FWbDraw::LiveView draws its fallback picture).
@@ -51,6 +52,7 @@ namespace
 		FVector Focus = FVector::ZeroVector;
 		bool bFocus = false;
 		FTSTicker::FDelegateHandle Ticker;
+		double FrameS = 1.0 / 80.0;     // the game's frame time, smoothed (the window yields when it is tight)
 		// measuring: wb.LiveStats
 		int32 Taken = 0;
 	};
@@ -255,8 +257,14 @@ namespace
 			const FRotator Rot(Pitch, Yaw, 0.0);
 			Actor->SetActorLocationAndRotation(Live().Focus - Rot.Vector() * Dist, Rot);
 
-			// a picture now and then: the first three at once (the history settles), then every few frames
-			const int32 Every = FMath::Clamp(int32(Tune.F(TEXT("ui.live_every"), 2.0f)), 1, 12);
+			// a picture now and then: the first three at once (the history settles), then every third frame (measured
+			// on Top at 3440 x 1440 with 21 trains: a picture costs about 1.1 ms of GPU and 1.5 ms of frame whatever
+			// its size and with or without bounce light, so the rate is what it costs: 0.4 ms a frame at every third).
+			// When the game's own frame is already tight (under about 64 a second) the window halves its rate rather
+			// than take the frame under 60.
+			Live().FrameS += (double(Dt) - Live().FrameS) * 0.05;
+			int32 Every = FMath::Clamp(int32(Tune.F(TEXT("ui.live_every"), 3.0f)), 1, 12);
+			if (Live().FrameS > 1.0 / 64.0 && Tune.F(TEXT("ui.live_yield"), 1.0f) > 0.5f) { Every *= 2; }
 			if (Live().Pictures < 3 || GFrameCounter % uint64(Every) == 0)
 			{
 				C->CaptureSceneDeferred();

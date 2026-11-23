@@ -7,43 +7,76 @@ seed 1
 play
 preset 3
 speed 0
-cam 51 24 -30 40
+cam 49 23 -30 40
 wait 30
 tool track
-xdrag tile:40.5,20.5 tile:66.5,20.5 20
+xdrag tile:44.5,20.5 tile:66.5,20.5 20
 expect exec_ok
-xdrag tile:44.5,21.5 tile:44.5,30.5 20
+xdrag tile:44.5,21.5 tile:44.5,29.5 20
 expect exec_ok
+cam 43 22 -30 16
+wait 20
 xdrag tile:42.5,21.5 tile:43.5,21.5 20
 xdrag tile:42.5,22.5 tile:43.5,22.5 20
-xdrag tile:42.5,24.5 tile:43.5,24.5 20
-xdrag tile:42.5,25.5 tile:43.5,25.5 20
-xdrag tile:42.5,27.5 tile:43.5,27.5 20
-xdrag tile:42.5,28.5 tile:43.5,28.5 20
-xdrag tile:50.5,21.5 tile:52.5,21.5 20
-xdrag tile:50.5,22.5 tile:52.5,22.5 20
-xdrag tile:57.5,21.5 tile:60.5,21.5 20
-xdrag tile:57.5,22.5 tile:60.5,22.5 20
-xdrag tile:57.5,23.5 tile:60.5,23.5 20
-xdrag tile:46.5,27.5 tile:53.5,27.5 20
-xdrag tile:46.5,26.5 tile:53.5,26.5 20
 remove on
 xdrag tile:42.5,21.5 tile:43.5,21.5 20
 xdrag tile:42.5,22.5 tile:43.5,22.5 20
+remove off
+cam 43 25 -30 16
+wait 20
 xdrag tile:42.5,24.5 tile:43.5,24.5 20
 xdrag tile:42.5,25.5 tile:43.5,25.5 20
+remove on
+xdrag tile:42.5,24.5 tile:43.5,24.5 20
+xdrag tile:42.5,25.5 tile:43.5,25.5 20
+remove off
+cam 43 28 -30 16
+wait 20
 xdrag tile:42.5,27.5 tile:43.5,27.5 20
 xdrag tile:42.5,28.5 tile:43.5,28.5 20
+remove on
+xdrag tile:42.5,27.5 tile:43.5,27.5 20
+xdrag tile:42.5,28.5 tile:43.5,28.5 20
+remove off
+cam 51.5 22 -30 16
+wait 20
 xdrag tile:50.5,21.5 tile:52.5,21.5 20
 xdrag tile:50.5,22.5 tile:52.5,22.5 20
+remove on
+xdrag tile:50.5,21.5 tile:52.5,21.5 20
+xdrag tile:50.5,22.5 tile:52.5,22.5 20
+remove off
+cam 59 22.5 -30 16
+wait 20
 xdrag tile:57.5,21.5 tile:60.5,21.5 20
 xdrag tile:57.5,22.5 tile:60.5,22.5 20
 xdrag tile:57.5,23.5 tile:60.5,23.5 20
-xdrag tile:46.5,27.5 tile:53.5,27.5 20
-xdrag tile:46.5,26.5 tile:53.5,26.5 20
+remove on
+xdrag tile:57.5,21.5 tile:60.5,21.5 20
+xdrag tile:57.5,22.5 tile:60.5,22.5 20
+xdrag tile:57.5,23.5 tile:60.5,23.5 20
 remove off
+cam 50 27.5 -30 16
+wait 20
+xdrag tile:47.5,27.5 tile:52.5,27.5 20
+xdrag tile:47.5,26.5 tile:52.5,26.5 20
+remove on
+xdrag tile:47.5,27.5 tile:52.5,27.5 20
+xdrag tile:47.5,26.5 tile:52.5,26.5 20
+remove off
+cam 48 30.5 -30 16
+wait 20
+xdrag tile:47.5,30.5 tile:48.5,30.5 20
+xdrag tile:47.5,31.5 tile:48.5,31.5 20
+remove on
+xdrag tile:47.5,30.5 tile:48.5,30.5 20
+xdrag tile:47.5,31.5 tile:48.5,31.5 20
+remove off
+cam 56 21 -30 16
+wait 20
 tool station
 xdrag tile:54.5,20.5 tile:56.5,20.5 20
+expect exec_ok
 tool none
 xmouse 4 720
 waitsec 3
@@ -91,10 +124,10 @@ prop wk_crane_jib 60.5625 21.1313 60 110
 prop wk_crane_chain 60.7062 21.3802 60 670 0 0 2.6
 prop wk_crane_hook 60.7062 21.3802 60 410
 prop wk_crane_load_iron 60.7062 21.3802 60 350
-prop wk_pit 48.0000 30.5000 0 0
-prop wk_pit_coal_0 48.0000 30.5000 0 0
-prop wk_pit_shut 48.0000 30.5000 0 0
-prop wk_pit_wheel 47.8750 30.3125 0 1120
+prop wk_pit 48.0000 31.0000 0 0
+prop wk_pit_coal_0 48.0000 31.0000 0 0
+prop wk_pit_shut 48.0000 31.0000 0 0
+prop wk_pit_wheel 47.8750 30.8125 0 1120
 prop veh_goods_engine 50.0000 20.5000 0 rail
 prop veh_wheelset_goods 50.1662 20.5000 0 rail 56
 prop veh_wheelset_goods 50.0900 20.5000 0 rail 56
@@ -184,64 +217,64 @@ jshot n3_art_ironworks_12
 cam 59 22.5 150 12
 waitsec 2
 jshot n3_art_ironworks_12_turned
-cam 59 22.5 -30 6.5
+cam 59 22.5 60 12
 waitsec 2
-jshot n3_art_ironworks_6
-cam 59 22.5 60 6.5
+jshot n3_art_ironworks_12_east
+cam 59 22.5 -120 12
 waitsec 2
-jshot n3_art_ironworks_6_east
-cam 43.5 28 -30 12
+jshot n3_art_ironworks_12_west
+cam 43 28 -30 12
 waitsec 2
 jshot n3_art_pit_12
-cam 43 28 -30 5
+cam 43 28 150 12
 waitsec 2
-jshot n3_art_pit_5
-cam 43 28 150 5
+jshot n3_art_pit_12_turned
+cam 43 28 60 12
 waitsec 2
-jshot n3_art_pit_5_turned
-cam 43.5 22 -30 12
+jshot n3_art_pit_12_east
+cam 43 22 -30 12
 waitsec 2
 jshot n3_art_mine_12
-cam 43 22 60 5
+cam 43 22 60 12
 waitsec 2
-jshot n3_art_mine_5
-cam 43 22 -30 5
+jshot n3_art_mine_12_east
+cam 51.5 22 -30 12
 waitsec 2
-jshot n3_art_mine_5_b
-cam 51.5 22 -30 6
+jshot n3_art_sawmill_12
+cam 43 25 -30 12
 waitsec 2
-jshot n3_art_sawmill_crane_6
-cam 43 25 -30 5
+jshot n3_art_camp_12
+cam 48.3 20.5 -30 12
 waitsec 2
-jshot n3_art_camp_crane_5
-cam 50 20.5 -30 3
+jshot n3_art_train_12
+cam 48.3 20.5 150 12
 waitsec 2
-jshot n3_art_goods_engine_3
-cam 48.3 20.5 -30 8
+jshot n3_art_train_12_turned
+cam 44.5 26.6 60 12
 waitsec 2
-jshot n3_art_train_8
-cam 44.5 26.6 -30 4
+jshot n3_art_engines_12
+cam 55.5 20.5 -30 12
 waitsec 2
-jshot n3_art_engines_4
-cam 55.5 20.5 -30 6
+jshot n3_art_platform_12
+cam 50 27.5 -30 12
 waitsec 2
-jshot n3_art_platform_piles_6
-cam 50 27.5 -30 8
+jshot n3_art_sites_12
+cam 50 27.5 150 12
 waitsec 2
-jshot n3_art_sites_8
-cam 49.8 27.5 -30 4
+jshot n3_art_sites_12_turned
+cam 48 31 -30 12
 waitsec 2
-jshot n3_art_sites_4
-cam 48 30.5 -30 6
+jshot n3_art_pit_shut_12
+cam 52.15 29.5 -30 12
 waitsec 2
-jshot n3_art_pit_shut_6
-cam 52.15 29.5 -30 3
-waitsec 2
-jshot n3_art_goods_models_3
+jshot n3_art_goods_models_12
 cam 47 24.5 -30 20
 waitsec 2
 jshot n3_art_works_20
 cam 51 24 150 40
 waitsec 2
 jshot n3_art_all_40_turned
+cam 51 24 60 40
+waitsec 2
+jshot n3_art_all_40_east
 quit

@@ -26,6 +26,7 @@ box, cyl, bar = TW.box, TW.cyl, TW.bar
 tone, warm, log = WK.tone, WK.warm, WK.log
 
 C.PALETTE.update({
+    "wk_coal": ((0.075, 0.075, 0.082), 0.68, 0.0),       # coal in heaps: the wagons' vh_coal (rough 0.32) flashed white facets on a big heap
     "wk_cinder": ((0.50, 0.48, 0.45), 0.97, 0.0),        # the yard of a pit or an ironworks: ash and small coal, grey
     "wk_ore": ((0.50, 0.27, 0.20), 0.92, 0.0),           # iron ore: red-brown lumps (vertex colour runs some to ochre)
     "wk_spoil": ((0.37, 0.36, 0.37), 0.95, 0.0),         # shale from the pit
@@ -33,7 +34,7 @@ C.PALETTE.update({
     "wk_red": ((0.50, 0.17, 0.13), 0.6, 0.0),            # red oxide paint: the winding wheel, the skip, the crane's gear
     "wk_glow": ((1.0, 0.42, 0.10), 0.5, 0.0),            # molten iron: emissive in the game (GLOW_SLOTS)
     "wk_dark": ((0.035, 0.035, 0.04), 1.0, 0.0),         # the inside of an adit, a shaft, a furnace arch
-    "wk_stove": ((0.23, 0.24, 0.26), 0.6, 0.3),          # riveted plate: the hot-blast stoves, the gas main
+    "wk_stove": ((0.43, 0.48, 0.55), 0.6, 0.0),          # riveted plate, blue-grey: the hot-blast stoves, the gas main
     "wk_firebrick": ((0.72, 0.62, 0.48), 0.9, 0.0),      # pale furnace brick
 })
 C.REVIEW_TEX.update({"wk_cinder": ("tex_road_gravel", 3.0, 0.6), "wk_rock": ("tex_stone", 3.0, 0.6)})
@@ -424,8 +425,8 @@ def pit():
         railing(g, (2.4, sy + s * 1.18, PIT_BANK), (9.3, sy + s * 1.18, PIT_BANK), step=1.4)
     for x in (4.6, 7.2):
         trestle_bent(g, x, sy - 1.1, sy + 1.1, PIT_BANK - 0.4, rng)
-    tub(g, 3.6, sy, PIT_BANK + 0.07, load="vh_coal", rng=rng)
-    tub(g, 6.4, sy, PIT_BANK + 0.07, load="vh_coal", rng=rng)
+    tub(g, 3.6, sy, PIT_BANK + 0.07, load="wk_coal", rng=rng)
+    tub(g, 6.4, sy, PIT_BANK + 0.07, load="wk_coal", rng=rng)
     screens(g, rng)
     # the winding-engine house, its boiler lean-to and the chimney
     ws, zf = brick_house(g, -14.6, -8.9, -7.2, 1.0, 4.8, rng, axis="y", ends=("hip", "hip"), door=("-y", 0.5, 1.5, 2.5),
@@ -471,12 +472,12 @@ def pit_coal(level):
     x0, y0, x1, y1 = PIT_HEAP
     sleeper_wall(g, (x0 - 0.2, y1 + 0.2), (x1 + 0.1, y1 + 0.2), h=1.0, rng=rng)
     sleeper_wall(g, (x0 - 0.2, y0), (x0 - 0.2, y1 + 0.2), h=1.0, rng=rng)
-    WK.ground_patch(g, x0, y0 - 0.3, x1, y1, 50, slot="vh_coal", z=0.05, cell=1.6, rough=0.3)
+    WK.ground_patch(g, x0, y0 - 0.3, x1, y1, 50, slot="wk_coal", z=0.05, cell=1.6, rough=0.3)
     spec = {0: None, 1: (0.45, 0.9, 30), 2: (0.65, 1.7, 70), 3: (0.85, 2.5, 110), 4: (1.0, 3.2, 150)}[level]
     if spec:
         f, h, lumps = spec
         # the heap grows out from the walled corner
-        mound(g, x0, y1 - (y1 - y0) * f, x0 + (x1 - x0) * f, y1, h, "vh_coal", 300 + level, cell=0.5, run=h * 1.25, walls=("-x", "+y"), lumps=lumps * 2,
+        mound(g, x0, y1 - (y1 - y0) * f, x0 + (x1 - x0) * f, y1, h, "wk_coal", 300 + level, cell=0.5, run=h * 1.25, walls=("-x", "+y"), lumps=lumps * 2,
               lump_r=(0.12, 0.26))
     return g
 
@@ -570,8 +571,9 @@ def crag(g, seed):
                 n /= max(np.linalg.norm(n), 1e-6)
                 zmean = float(np.mean([p[2] for p in pts]))
                 t = float(rng.uniform(0.9, 1.08))
-                if zmean > 6.22:                                     # the top carries turf, in one piece
-                    g.face([ids[k] for k in tri], "sc_grass", col=(0.62 * t, 0.66 * t, 0.6 * t))
+                if zmean > 6.22:                                     # the top: weathered rock, lighter, with bushes on it
+                    w2 = float(rng.uniform(0.97, 1.03))
+                    g.face([ids[k] for k in tri], "wk_rock", col=(1.12 * t * w2, 1.1 * t, 1.02 * t / w2))
                     continue
                 band = 0.9 if int(zmean / 1.5) % 2 else 1.06          # strata: a tone per bed
                 lit = 0.86 + 0.2 * max(n[2], 0.0)                     # ledges lighter than faces
@@ -583,8 +585,14 @@ def crag(g, seed):
         if abs(y - MINE_ADIT_Y) < 2.4:
             continue
         TW.boulder(g, (float(rng.uniform(-3.5, -2.2)), y, 0.1), float(rng.uniform(0.5, 1.1)), rng, col=tone(rng, 0.12))
-    for (x, y) in ((-9.5, 6.0), (-11.0, -3.5), (-8.0, 9.5), (-10.5, 1.0), (-7.5, -6.5)):
-        TW.shrub(g, x, y, float(rng.uniform(0.6, 0.95)), rng)
+    for k in range(26):                                             # bushes and heather in drifts on the top
+        x, y = float(rng.uniform(-13.0, -6.2)), float(rng.uniform(-8.5, 10.5))
+        if crag_height(x, y) < 6.3 or abs(y - MINE_ADIT_Y) < 1.2 and x > -7.5:
+            continue
+        r = float(rng.uniform(0.45, 1.0))
+        TW.ico(g, (x, y, 6.3 + r * 0.45), r, "tw_hedge", col=TW.hue(rng, 0.1), squash=0.7, rng=rng, jitter=0.2)
+        if rng.uniform() < 0.5:
+            TW.ico(g, (x + r * 0.8, y + float(rng.uniform(-0.5, 0.5)), 6.3 + r * 0.25), r * 0.6, "tw_flower_p", col=(0.8, 0.75, 0.85), squash=0.55, rng=rng, jitter=0.2)
 
 
 def ore_bin(g, rng):
@@ -828,7 +836,7 @@ def crane_load(kind):
         g.lathe([(0.34, -1.5), (0.5, -0.7), (0.52, -0.7), (0.36, -1.52)], "wk_iron", axis="z", n=14, cap0=False, cap1=False)
         g.lathe([(0.0, -1.5), (0.34, -1.5)], "wk_iron", axis="z", n=14, cap0=False, cap1=False)
         g.lathe([(0.52, -0.74), (0.52, -0.66)], "wk_red", axis="z", n=14, cap0=False, cap1=False)
-        slot = "vh_coal" if kind == "coal" else "wk_ore"
+        slot = "wk_coal" if kind == "coal" else "wk_ore"
         g.lathe([(0.49, -0.74), (0.3, -0.58), (0.0, -0.5)], slot, axis="z", n=14, cap0=False, cap1=False)
         for k in range(14):
             a, rr = float(rng.uniform(0, 6.28)), float(rng.uniform(0, 0.38))
@@ -856,7 +864,7 @@ for _k in ("logs", "timber", "coal", "ore", "iron"):
 @part("veh_load_coal", origin="as veh_wagon_empty (the middle of the vehicle on the rail top); draw at the open wagon's transform")
 def load_coal():
     g = C.Geo()
-    VH.coal_heap(g, -3.33, 3.33, -1.135, 1.135, 1.95, 0.55, seed=5, nx=32, ny=12)
+    VH.coal_heap(g, -3.33, 3.33, -1.135, 1.135, 1.95, 0.55, seed=5, nx=32, ny=12)        # the wagons' own coal (vh_coal), as veh_wagon_coal
     return g
 
 
@@ -888,7 +896,7 @@ def goods_heap(kind, size):
     g = C.Geo()
     rng = np.random.default_rng(120 + size + (0 if kind == "coal" else 10))
     x0, y0, x1, y1 = goods_bay(g, rng)
-    slot = "vh_coal" if kind == "coal" else "wk_ore"
+    slot = "wk_coal" if kind == "coal" else "wk_ore"
     h, f = {1: (0.5, 0.6), 2: (0.85, 0.85), 3: (1.25, 1.0)}[size]
     mound(g, x0, y1 - (y1 - y0) * f, x1, y1, h, slot, 140 + size, cell=0.35, run=h * 1.15, walls=("-x", "+x", "+y"), z0=PZ, lumps=12 * size,
           lump_r=(0.07, 0.14), tint=ore_tint if kind == "ore" else None)

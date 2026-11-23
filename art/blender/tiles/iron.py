@@ -27,7 +27,8 @@ tone, warm = WK.tone, WK.warm
 _before = set(AG.PARTS)
 part = AG.part
 
-C.PALETTE.update({"wk_stove": ((0.30, 0.33, 0.37), 0.55, 0.3), "wk_sand": ((0.74, 0.66, 0.50), 0.97, 0.0)})
+# in the game the first stove plate ((0.30, 0.33, 0.37), metal 0.3) went near black: lighter, blue-grey, not metallic
+C.PALETTE.update({"wk_stove": ((0.43, 0.48, 0.55), 0.6, 0.0), "wk_sand": ((0.74, 0.66, 0.50), 0.97, 0.0)})
 
 FUR = (-2.0, 2.0)                     # the furnace's axis
 SMOKE = (9.0, 16.0, 30.0)
@@ -383,7 +384,7 @@ def yard_life(g, rng, bh):
     narrow_track(g, tx, 3.8, 15.0, rng)
     narrow_track(g, tx, -11.0, 0.2, rng)
     AG.tub(g, tx, 8.6, 0.18, load="wk_ore", rng=rng, along="y")
-    AG.tub(g, tx, -5.2, 0.18, load="vh_coal", rng=rng, along="y")
+    AG.tub(g, tx, -5.2, 0.18, load="wk_coal", rng=rng, along="y")
     # the gallery along the stoves' fronts near their tops: a red deck on brackets with a rail, a ladder up to it
     gx0, gx1, gy0, gy1, gz = STOVES[0][0] - 2.3, STOVES[-1][0] + 2.6, 12.3, 13.45, 11.6
     box(g, gx0, gy0, gz - 0.14, gx1, gy1, gz, "rd_plank", bottom=True)
@@ -553,7 +554,7 @@ def iron_yard(level):
 
 for _lv in range(5):
     AG.PARTS[f"wk_ironworks_ore_{_lv}"] = (lambda lv=_lv: bay_fill(ORE_BAY, "wk_ore", lv, 600, tint=AG.ore_tint))
-    AG.PARTS[f"wk_ironworks_coal_{_lv}"] = (lambda lv=_lv: bay_fill(COAL_BAY, "vh_coal", lv, 620))
+    AG.PARTS[f"wk_ironworks_coal_{_lv}"] = (lambda lv=_lv: bay_fill(COAL_BAY, "wk_coal", lv, 620))
     AG.PARTS[f"wk_ironworks_iron_{_lv}"] = (lambda lv=_lv: iron_yard(lv))
     for _f in ("ore", "coal", "iron"):
         AG.META[f"wk_ironworks_{_f}_{_lv}"] = {"origin": "as wk_ironworks (in place)", "level": _lv}

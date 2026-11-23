@@ -16,6 +16,8 @@
 #include "Ui/WbUiCore.h"
 #include "WbCamera.h"
 #include "WbChain.h"
+#include "WbChainDraw.h"
+#include "WbSignals.h"
 #include "WbCommon.h"
 #include "WbGame.h"
 #include "WbLand.h"
@@ -29,6 +31,8 @@
 #include "Engine/SceneCapture2D.h"
 #include "Engine/TextureRenderTarget2D.h"
 #include "Engine/World.h"
+#include "Components/MeshComponent.h"
+#include "Materials/MaterialInterface.h"
 #include "UObject/StrongObjectPtr.h"
 
 namespace
@@ -73,6 +77,32 @@ namespace
 		// asked no more: let the camera and its target go
 		if ((Live().Actor.IsValid() || Live().Target.IsValid()) && FPlatformTime::Seconds() - Live().AskTime > 2.0) { Release(); }
 		return true;
+	}
+
+	/** The window never shows the interface. The interface proper is Slate and no camera sees it; but the world has
+	 *  its own marks drawn for the player's eye: the ghost of a works being placed, the reach of a station, the tint on
+	 *  a selected thing, the band under a train's reserved path, an event's rings. They are see-through meshes of the
+	 *  chain's and the signals' drawing; the window leaves every see-through mesh of those two out. (Their solid
+	 *  meshes are the world: camps, works, piles, signals. Water, steam and smoke belong to others and stay.) */
+	void HideMarks(UWbGame* Game, USceneCaptureComponent2D* C)
+	{
+		C->HiddenComponents.Reset();
+		const AActor* Owners[] = { Game->GetChainDraw(), Game->GetSignals() };
+		for (const AActor* A : Owners)
+		{
+			if (!A) { continue; }
+			TInlineComponentArray<UMeshComponent*> Meshes(A);
+			for (UMeshComponent* Mesh : Meshes)
+			{
+				bool bSeeThrough = false;
+				for (int32 i = 0; i < Mesh->GetNumMaterials() && !bSeeThrough; ++i)
+				{
+					const UMaterialInterface* Mat = Mesh->GetMaterial(i);
+					bSeeThrough = Mat && IsTranslucentBlendMode(Mat->GetBlendMode());
+				}
+				if (bSeeThrough) { C->HideComponent(Mesh); }
+			}
+		}
 	}
 
 	/** What the window looks at: the point, how wide the picture is there (Unreal units), and whether it is a train. */
@@ -206,6 +236,7 @@ namespace
 
 		if (bFirstThisFrame)
 		{
+			if (bNew || GFrameCounter % 20 == 0) { HideMarks(Game, C); }     // the world's own marks for the player stay out of the window
 			// where the camera stands
 			const double Fov = 18.0;
 			C->FOVAngle = float(Fov);

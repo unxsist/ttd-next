@@ -172,4 +172,19 @@ screen settings
 wait 50
 screen none
 wait 60
+# ---- clip "menu": the game saved into a slot, then the title: Continue with the save's picture, Load
+action save_slot_0
+wait 40
+title
+wait 90
+filmui menu 3.0 60
+wait 20
+xmouse ui:save_continue
+wait 45
+xmouse ui:menu_load
+wait 45
+xmouse ui:menu_settings
+wait 40
+xmouse 1720 700
+wait 60
 quit

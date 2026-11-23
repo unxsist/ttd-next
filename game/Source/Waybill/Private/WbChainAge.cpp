@@ -113,7 +113,7 @@ public:
 				S.Name = bPit ? TEXT("Coal pit") : TEXT("Ore mine");
 				S.Tiles = FIntRect(X, Y, X + 2, Y + 2);
 				S.Anchor = TileWorld(G, X + 1.0, Y + 1.0, 900.0);
-				S.bDormant = true; S.Stall = EWbStall::Dormant; S.StallPicture = StallPicture(S.Stall);
+				S.bDormant = true; S.Stall = uint8(EWbStall::Dormant); S.StallPicture = StallPicture(EWbStall(S.Stall));
 				S.LockedBy = bPit ? TEXT("coal") : TEXT("iron");
 				S.LockedPicture = bPit ? TEXT("node_coal") : TEXT("node_iron");
 				S.PerMinute = 20.0f;
@@ -234,7 +234,6 @@ void FWbChain::ResetAge()
 	LoadingV.Reset();
 	PlatformsV.Reset();
 	GuideV = FWbGuide();
-	OpenTownV = 0; OpenSiteV = 0;
 	HoursV = 0.0;     // a loaded game sets its own after the load (WbSave.cpp)
 	AgeV = 0; bAgeDone = false; bAgeEvent = false;
 	// the events keep their sequence over a new map (a reader remembers the last it showed); the lists start empty
@@ -310,7 +309,7 @@ void FWbChain::FillAge(float Dt)
 		FWbAgeImpl::StandInSites(*this, St);
 		for (FWbSite S : St.StandInSites)
 		{
-			if (bShow && S.Source == 1) { S.bDormant = false; S.Stall = EWbStall::NoStation; S.StallPicture = FWbAgeImpl::StallPicture(S.Stall); S.Pile = 3; }
+			if (bShow && S.Source == 1) { S.bDormant = false; S.Stall = uint8(EWbStall::NoStation); S.StallPicture = FWbAgeImpl::StallPicture(EWbStall(S.Stall)); S.Pile = 3; }
 			const int32 G = GoodIndex(S.Source == 1 ? TEXT("coal") : TEXT("iron_ore"));
 			FWbGoodCount Out; Out.Good = G; Out.Picture = FWbAgeImpl::GoodPic(*this, G); Out.Count = S.bDormant ? 0 : 45; Out.Cap = 60;
 			S.Outputs.Add(Out); S.Waiting.Add(Out);
@@ -327,12 +326,7 @@ void FWbChain::FillAge(float Dt)
 		if (S.Kind == EWbSiteKind::Source && S.Outputs.Num() == 0) { S.Outputs = S.Waiting; }
 		if (S.Kind == EWbSiteKind::Works && S.Inputs.Num() == 0) { S.Inputs = S.Waiting; }
 		if (S.Kind == EWbSiteKind::Source && S.Outputs.Num() && S.Outputs[0].Cap > 0) { S.Pile = FMath::Clamp(int32(FMath::CeilToInt(4.0f * S.Outputs[0].Count / float(S.Outputs[0].Cap))), 0, 4); }
-		if (S.Stall == EWbStall::None && !S.bDormant)
-		{
-			if (!S.bServed) { S.Stall = EWbStall::NoStation; }
-			else if (S.Kind == EWbSiteKind::Works && !S.bWorking && S.Inputs.Num() && S.Inputs[0].Count == 0) { S.Stall = EWbStall::NoInput; }
-			S.StallPicture = FWbAgeImpl::StallPicture(S.Stall);
-		}
+		S.StallPicture = FWbAgeImpl::StallPicture(EWbStall(S.Stall));
 		if (S.PerMinute <= 0.0f) { S.PerMinute = S.Kind == EWbSiteKind::Works ? 90.0f : 20.0f; }
 		if (bool* Was = St.WorkingWas.Find(S.Id))
 		{
@@ -534,7 +528,7 @@ void FWbChain::FillAge(float Dt)
 					S.PassengerCap = 60;
 					S.Passengers = bShow ? int32(FMath::Fmod(Now * 0.7 + S.Id * 7.0, 60.0)) : 0;
 					const int32 Pg = GoodIndex(TEXT("passengers"));
-					if (Pg >= 0) { S.Gives.AddUnique(Pg); }
+					if (Pg >= 0) { S.GivesGoods.AddUnique(Pg); }
 				}
 				W.Waiting += S.Passengers;
 			}
@@ -588,13 +582,16 @@ void FWbChain::FillAge(float Dt)
 					else if (Y > 0 && C.tile(X, Y - 1).road) { Turn = 3; }
 					if (Turn < 0) { continue; }
 					FWbBuildSite B;
-					B.Id = 1; B.Town = W.Id; B.Tile = FIntPoint(X, Y); B.World = FWbAgeImpl::TileWorld(Game, X + 0.5, Y + 0.5); B.Turn = Turn;
+					B.Id = 1; B.Town = W.Id; B.Tile = FIntPoint(X, Y); B.World = FWbAgeImpl::TileWorld(Game, X + 0.5, Y + 0.5); B.Turn = Turn; B.YawDeg = Turn * 90.0f;
 					B.Progress = W.Growth; B.StartedAt = Now - W.Growth * 40.0;
 					W.Sites.Add(B);
 				}
 			}
 		}
 	}
+
+	BuildSitesV.Reset();
+	for (const FWbTown& T : TownsV) { BuildSitesV.Append(T.Sites); }
 
 	// ---- passengers behind the people on platforms ----
 	PlatformsV.Reset();
@@ -735,24 +732,6 @@ void FWbChain::FillAge(float Dt)
 bool FWbChain::ActionAge(const FString& Id)
 {
 	if (!Game) { return false; }
-	if (Id.StartsWith(TEXT("open_town_")))
-	{
-		const uint32 T = uint32(FCString::Atoi(*Id.RightChop(10)));
-		OpenTownV = Town(T) ? T : 0; OpenSiteV = 0;
-		if (OpenTownV) { Game->ClosePanel(); }
-		return true;
-	}
-	if (Id == TEXT("close_town")) { OpenTownV = 0; return true; }
-	if (Id.StartsWith(TEXT("open_site_")))
-	{
-		const uint32 S = uint32(FCString::Atoi(*Id.RightChop(10)));
-		OpenSiteV = 0;
-		for (const FWbSite& X : SitesV) { if (X.Kind != EWbSiteKind::Station && X.Id == S) { OpenSiteV = S; } }
-		OpenTownV = 0;
-		if (OpenSiteV) { Game->ClosePanel(); }
-		return true;
-	}
-	if (Id == TEXT("close_site")) { OpenSiteV = 0; return true; }
 	if (Id.StartsWith(TEXT("go_town_")) || Id.StartsWith(TEXT("go_site_")))
 	{
 		const uint32 N = uint32(FCString::Atoi(*Id.RightChop(8)));

@@ -6,6 +6,7 @@
 #include "WbGame.h"
 #include "WbLand.h"
 #include "WbTools.h"
+#include "WbChainDraw.h"
 #include "WbTune.h"
 
 #include <algorithm>
@@ -180,6 +181,28 @@ void FWbChain::Fill()
 			X.bPeople = X.Id == TEXT("passengers");
 			GGoodPictures.Add(X.Picture);
 		}
+		// where each good comes from and what carries it, from the core's tables (works kinds, vehicle models)
+		for (uint8 K = 0; K < 16; ++K)
+		{
+			const wbg::WorksKindInfo Wk = wbg::Core::works_kind(K);
+			if (Wk.key.empty()) { break; }
+			const FString WkKey = UTF8_TO_TCHAR(Wk.key.c_str());
+			const FName Pic = Wk.source ? FName(*(FString(TEXT("site_")) + WkKey)) : FName(*(FString(TEXT("works_")) + WkKey));     // 2b: site_camp, site_coal_pit, site_ore_mine
+			for (const wbg::GoodCount& M : Wk.makes)
+			{
+				if (!GoodsV.IsValidIndex(M.good)) { continue; }
+				FWbGood& G = GoodsV[M.good];
+				if (Wk.source) { G.SourcePicture = Pic; }
+				else { G.MadeAtPicture = Pic; for (const wbg::GoodCount& T : Wk.takes) { G.MadeFrom.AddUnique(T.good); } }
+			}
+		}
+		for (uint8 K = 0; K < uint8(wbg::VehicleKind::Count); ++K)
+		{
+			uint8 Gd = 0; int32 Cap = 0;
+			if (!wbg::Core::vehicle_carries(wbg::VehicleKind(K), Gd, Cap) || !GoodsV.IsValidIndex(Gd)) { continue; }
+			GoodsV[Gd].Wagons.Add(K);
+			GoodsV[Gd].WagonPictures.Add(VehiclePictureName(K));
+		}
 	}
 	const bool bStandInShow = bAgeStandIn && FWbTune::Get().F(TEXT("age.standin_show"), 0.0f) > 0.5f;
 	for (FWbGood& G : GoodsV)
@@ -289,6 +312,14 @@ void FWbChain::Fill()
 			S.Stack = Out <= 0 ? (W.made > 0 ? 1 : 0) : FMath::Clamp(int32(1 + 4 * Out / FMath::Max(1, Cap)), 1, 4);
 		}
 		S.bServed = !W.stations.empty();
+		// ui-panels (2a round 3): the stall, what it makes and takes, its rate, where it sends
+		{
+			S.Stall = W.stall; S.SendsTo = W.sends_to;
+			const wbg::WorksKindInfo K = wbg::Core::works_kind(W.kind);
+			for (const wbg::GoodCount& G : K.makes) { S.Makes.Add(Count(G.good, G.count, 0)); }
+			for (const wbg::GoodCount& G : K.takes) { S.Takes.Add(Count(G.good, G.count, 0)); }
+			S.TicksPerUnit = K.ticks_per_unit;
+		}
 		S.bWorking = W.working;
 		S.Made = int32(W.made);
 		// a camp faces its open side (+X of the model, its loading bank) towards the station it sends to; without one,
@@ -316,6 +347,13 @@ void FWbChain::Fill()
 		else { S.Turn = W.rotated ? 1 : 0; }
 		SitesV.Add(S);
 	}
+	// a station being placed lights the camps and works it would reach (their chips light up)
+	if (Game->Tools().GetTool() == EWbTool::Station && !Game->Tools().IsRemove() && Game->GetChainDraw() && Game->GetChainDraw()->IsReachShown())
+	{
+		const FIntRect A = Game->GetChainDraw()->ReachArea;
+		const std::vector<uint32> Lit = C.works_in_reach(A.Min.X, A.Min.Y, A.Max.X - 1, A.Max.Y - 1);
+		for (FWbSite& S : SitesV) { S.bLit = std::find(Lit.begin(), Lit.end(), S.Id) != Lit.end(); }
+	}
 	const int32 FirstStation = SitesV.Num();
 	for (const wbg::StationView& V : C.station_views())
 	{
@@ -326,6 +364,7 @@ void FWbChain::Fill()
 		const wbg::StationCargo G = C.station_goods(V.id);
 		for (const wbg::GoodCount& X : G.waiting) { S.Waiting.Add(Count(X.good, X.count, 160)); }
 		S.bServed = !G.reaches.empty();
+		S.Stall = G.stall;     // ui-panels (2a round 3)
 		for (uint32 R : G.reaches) { for (int32 J = 0; J < FirstStation; ++J) { if (SitesV[J].Id == R) { S.Linked.Add(J); } } }
 		SitesV.Add(S);
 	}
@@ -442,6 +481,7 @@ FWbTrainCargo FWbChain::TrainCargo(uint32 Train) const
 		Out.Vehicles.Add(X);
 	}
 	for (const auto& KV : Tot) { Out.Totals.Add(Count(KV.Key, KV.Value.X, KV.Value.Y)); }
+	Out.Stall = L.stall;     // ui-panels (2a round 3)
 	return Out;
 }
 
@@ -473,6 +513,13 @@ FWbCost FWbChain::VehicleCost(uint8 Kind) const
 	Out.bAffordable = Out.Missing.Num() == 0;
 	const FWbLock L = Lock(FName(*FString::Printf(TEXT("buy_%d"), Kind)));
 	Out.bLocked = L.bLocked; Out.LockedBy = L.Node; Out.LockedPicture = L.NodePicture;
+	return Out;
+}
+
+TArray<int32> FWbChain::CarriedBy(uint8 VehicleKind) const
+{
+	TArray<int32> Out;
+	for (const FWbGood& G : GoodsV) { if (G.Wagons.Contains(VehicleKind)) { Out.Add(G.Index); } }
 	return Out;
 }
 

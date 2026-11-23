@@ -825,6 +825,7 @@ namespace wbg
 			WorksInfo o;
 			o.id = w.id; o.kind = u8(w.kind); o.x = w.tile.x; o.y = w.tile.y; o.w = w.w; o.h = w.h; o.rotated = w.rotated; o.level = w.level;
 			o.input = Goods(w.input); o.output = Goods(w.output); o.working = w.working; o.made = w.made; o.stations = w.stations; o.sends_to = w.sends_to;
+			o.stall = u8(w.stall);     // ui-panels
 			return o;
 		}
 	}
@@ -859,6 +860,7 @@ namespace wbg
 		o.station = g.station; o.waiting = Goods(g.waiting); o.reaches = g.reaches;
 		for (wb::Good x : g.gives) { o.gives.push_back(u8(x)); }
 		for (wb::Good x : g.takes) { o.takes.push_back(u8(x)); }
+		o.stall = u8(g.stall);     // ui-panels
 		return o;
 	}
 	std::vector<u32> Core::works_in_reach(i32 x0, i32 y0, i32 x1, i32 y1) const { return wb::works_in_reach(impl->sim, T(x0, y0), T(x1, y1)); }
@@ -875,6 +877,7 @@ namespace wbg
 		TrainLoad o;
 		for (const wb::VehicleLoad& v : c.vehicles) { o.vehicles.push_back(VehicleLoad{ VehicleKind(u8(v.kind)), v.carries, u8(v.good), v.amount, v.capacity }); }
 		o.unloading = c.unloading; o.loading = c.loading; o.waiting_full_load = c.waiting_full_load;
+		o.waiting_turn = c.waiting_turn; o.stall = u8(c.stall);     // ui-panels
 		return o;
 	}
 	std::vector<NodeInfo> Core::research_nodes() const

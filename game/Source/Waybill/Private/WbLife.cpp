@@ -5,6 +5,7 @@
 #include "WbTune.h"
 #include "WbTownLife.h"     // night-life
 #include "WbPeople.h"       // life-2
+#include "WbWorksLife.h"    // life-works
 
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
@@ -87,6 +88,7 @@ AWbLife* AWbLife::Get(UWorld* World)
 	GLife = L;
 	AWbTownLife::Get(World);     // night-life: the towns' chimney smoke and crossing gates (WbTownLife.cpp)
 	AWbPeople::Get(World);       // life-2: people, carts and farm animals (WbPeople.cpp)
+	AWbWorksLife::Get(World);    // life-works: men, horses, cranes and saws at the camps and works (WbWorksLife.cpp)
 	return L;
 }
 

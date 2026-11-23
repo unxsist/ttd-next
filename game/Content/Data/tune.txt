@@ -550,3 +550,22 @@ water.mat.ShoreScale = 9
 # 0.3 tried). Both off: in the day's frames they made no clear difference yet (the notes of step day-water)
 river.meadow = 0
 river.bank_bushes = 0
+
+# life-works (WbWorksLife.cpp, art/blender/tiles/life_works.py): for show only. Men at the woodcutters' camps (an axeman,
+# two sawyers, a horse dragging a log, a man on the bank) while a camp cuts, at the sawmill (poling, carrying and stacking;
+# the saw's sash and flywheel) while it works, and a crane at every loading bank that swings a load for a train loading
+# or unloading at a station that serves the works (one swing takes life.works_crane_s). They fade and grow with the zoom
+# as the people do (life.people_* and life.carts_*). 0 turns each off; life.works_rate scales the strokes;
+# life.works_standins 1 draws plain shapes for moving parts whose models are not imported (filming only).
+life.works = 1
+life.works_camp = 1
+life.works_mill = 1
+life.works_crane = 1
+life.works_pit = 1
+life.works_mine = 1
+life.works_iron = 1
+life.works_sites = 1
+life.works_platform = 1
+life.works_crane_s = 5.0
+life.works_rate = 1.0
+life.works_standins = 0

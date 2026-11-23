@@ -1639,7 +1639,7 @@ void FWbDraw::BeginControl(const FWbRect& R)
 	if (CtlDepth++ > 0) { return; }
 	bCtlXf = false;
 	bCtlOn = Ctl.Key != 0 && Ctl.R.X == R.X && Ctl.R.Y == R.Y && Ctl.R.W == R.W && Ctl.R.H == R.H;
-	if (!bCtlOn || (Ctl.Hover <= 0.0f && Ctl.Press <= 0.0f)) { return; }
+	if (!bCtlOn || !M.bOn || (Ctl.Hover <= 0.0f && Ctl.Press <= 0.0f)) { return; }     // Motion off: no lift, no dip (the still look)
 	// under the pointer: two device pixels up (in whole pixels, so it stays crisp); pressed: down and a little smaller
 	const float Up = 2.0f / FMath::Max(Scale, 0.01f);
 	PushXf(FVector2f(0.0f, -Up * Ctl.Hover + (Up + 1.0f) * Ctl.Press), 1.0f - 0.04f * Ctl.Press, FVector2f(R.X + R.W * 0.5f, R.Y + R.H * 0.5f), 1.0f);

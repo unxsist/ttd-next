@@ -234,84 +234,28 @@ void FWbHud::GoalCard()
 
 void FWbHud::Guide()
 {
-	// The first chain, one thing at a time, from a new map with nothing built to the first timber: a station by a camp
-	// (the nearest camp marked in the world), the Works tool, a station by the sawmill (the sawmill marked), track,
-	// a depot, a train bought in it (the depot marked). The first timber ends it for good on that map; after that only
-	// "choose a node" pulses. Built from the chain's views; the track and depot counts from the core's facade.
+	// Show, don't tell, one thing at a time: the bar button to glow, the tile in its tray, and at most two places
+	// ringed in the world. 2b: all of it is game-age's view (FWbChain::Guide), from the first camp to the age's gate;
+	// it never names a sleeping source, and a step shown long with no answer goes quiet until something changes.
+	// (Step 2a worked the first chain's steps out here; that is gone, so the two can never disagree.)
 	FWbChain& Ch = Game->Chain();
 	GuidePulse = NAME_None;
 	GuideTile = NAME_None;
 	bGuideMark = false;
 	GuideRings.Reset();
 	if (Ch.IsSandbox() || !Game->InGame()) { return; }
-	// 2b: the guide carries on through the age from game-age's view (FWbChain::Guide): the bar button to glow, the tile
-	// in its tray, and at most two places ringed in the world. A step shown long with no answer goes quiet.
 	const FWbGuide& Gd = Ch.Guide();
-	if (!Gd.Step.IsNone())
+	if (Gd.Step.IsNone() || Gd.bQuiet) { return; }
+	GuidePulse = Gd.Button;
+	GuideTile = Gd.Tile;
+	for (const FWbGuideRing& Rg : Gd.Rings)
 	{
-		if (Gd.bQuiet) { return; }
-		GuidePulse = Gd.Button;
-		GuideTile = Gd.Tile;
-		for (const FWbGuideRing& Rg : Gd.Rings)
-		{
-			if (GuideRings.Num() >= 2) { break; }
-			// a depot's ring stands while its panel is shut (the click that is wanted opens it)
-			if (Rg.Kind == FName(TEXT("depot")) && Game->Panel == EWbPanel::Depot) { continue; }
-			GuideRings.Add({ Rg.World, Rg.Tiles });
-		}
-		return;
+		if (GuideRings.Num() >= 2) { break; }
+		// a depot's ring stands while its panel is shut (the click that is wanted opens it)
+		if (Rg.Kind == FName(TEXT("depot")) && Game->Panel == EWbPanel::Depot) { continue; }
+		GuideRings.Add({ Rg.World, Rg.Tiles });
 	}
-	if (Game->GetSeed() != GuideSeed) { GuideSeed = Game->GetSeed(); bChainDone = false; TrackRevision = ~0ull; }
-	if (!bChainDone)
-	{
-		for (const FWbStockChip& C : Ch.Stock()) { const FWbGood* G = Ch.Good(C.Good); if (!C.bLocked && G && !G->bRaw && C.Count > 0) { bChainDone = true; } }
-		for (const FWbNews& N : Ch.News()) { if (N.Kind == EWbNewsKind::FirstMade) { bChainDone = true; } }
-	}
-	if (bChainDone) { if (Ch.Pulse() == FName(TEXT("research_open"))) { GuidePulse = Ch.Pulse(); } return; }
-	AWbCameraRig* Rig = Game->GetRig();
-	AWbLand* Land = Game->GetLand();
-	auto Ground = [&](const FIntRect& T) { const double Cx = (T.Min.X + T.Max.X) * 0.5, Cy = (T.Min.Y + T.Max.Y) * 0.5; return Wb::ToUE(Cx, Cy, Land ? Land->SurfaceLevel(Cx, Cy) : 0.0); };
-	auto Mark = [&](const FIntRect& T) { GuideMarkAt = Ground(T); GuideMarkTiles = T; bGuideMark = true; GuideRings.Add({ GuideMarkAt, T }); };
-	// the camp nearest the middle of the screen
-	const FWbSite* Camp = nullptr; float Best = 1e30f;
-	bool bCampServed = false, bWorks = false, bWorksServed = false;
-	const FWbSite* Works = nullptr;
-	for (const FWbSite& S : Ch.Sites())
-	{
-		if (S.Kind == EWbSiteKind::Camp)
-		{
-			bCampServed |= S.bServed;
-			FVector2f P;
-			const float Dd = Rig && Rig->Project(Ground(S.Tiles), P) ? FVector2f::DistSquared(P, Game->ViewSize * 0.5f) : 1e29f;
-			if (Dd < Best) { Best = Dd; Camp = &S; }
-		}
-		if (S.Kind == EWbSiteKind::Works) { bWorks = true; bWorksServed |= S.bServed; if (!Works || !Works->bServed) { Works = &S; } }
-	}
-	if (!bCampServed) { GuidePulse = TEXT("tool_station"); if (Camp) { Mark(Camp->Tiles); } return; }
-	if (!bWorks) { GuidePulse = TEXT("tool_works"); return; }
-	if (!bWorksServed) { GuidePulse = TEXT("tool_station"); if (Works) { Mark(Works->Tiles); } return; }
-	const wbg::Core& C = Game->Core();
-	if (C.revision() != TrackRevision && Land)
-	{
-		// plain track laid (not platforms), counted when the map changes
-		TrackRevision = C.revision();
-		PlainTrack = 0;
-		for (int32 Y = 0; Y < Land->MapH(); ++Y) { for (int32 X = 0; X < Land->MapW(); ++X) { const auto& T = C.tile(X, Y); PlainTrack += T.pieces != 0 && T.station == 0 ? 1 : 0; } }
-	}
-	const auto Depots = C.depots();
-	if (Depots.empty() && PlainTrack < 3) { GuidePulse = TEXT("tool_track"); return; }
-	if (Depots.empty()) { GuidePulse = TEXT("tool_depot"); return; }
-	int32 Engines = 0;
-	for (const wbg::TrainInfo& T : C.train_infos()) { Engines += T.has_engine ? 1 : 0; }
-	if (Engines == 0)
-	{
-		// the depot: a click on it opens its panel, where the train is bought
-		const auto& Dp = Depots[0];
-		GuideMarkAt = Wb::ToUE(Dp.x + 0.5, Dp.y + 0.5, Dp.z);
-		GuideMarkTiles = FIntRect(Dp.x, Dp.y, Dp.x + 1, Dp.y + 1);
-		bGuideMark = Game->Panel != EWbPanel::Depot;
-		if (bGuideMark) { GuideRings.Add({ GuideMarkAt, GuideMarkTiles }); }
-	}
+	bGuideMark = GuideRings.Num() > 0;
 }
 
 void FWbHud::GuideMark()

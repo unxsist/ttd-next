@@ -377,7 +377,7 @@ void FWbHud::AliveDraw(float Dt)
 			// button it unlocks, which wakes
 			const bool bAge = C.Kind == EWbCheer::Age;
 			const float Rise = 0.32f, Hold = bAge ? 1.9f : 0.85f, Flight = 0.5f;
-			const float Big = bAge ? 190.0f : 112.0f;
+			const float Big = bAge ? 224.0f : 112.0f;
 			const FVector2f Up = bAge ? FVector2f(W * 0.5f, H * 0.4f) : FVector2f(FMath::Max(O.X, Big * 0.5f + 20.0f), C.From.Y - Big * 0.5f - 34.0f);
 			FVector2f To = Up;
 			if (JustUnlocked.Num() > 0 && BarButtons.Contains(JustUnlocked[0]) && !C.Wake.Contains(JustUnlocked[0])) { C.WakeId = JustUnlocked[0]; }     // the bar button that lost its padlock
@@ -417,7 +417,7 @@ void FWbHud::AliveDraw(float Dt)
 			if (A >= Rise * 0.6f && A < Rise + Hold)
 			{
 				const float U = (A - Rise * 0.6f) / (Hold + Rise * 0.4f);
-				const int32 Rays = bAge ? 18 : 12;
+				const int32 Rays = bAge ? 24 : 12;
 				for (int32 k = 0; k < Rays; ++k)
 				{
 					const float Ang = float(k) * 2.0f * PI / float(Rays) + U * 0.5f;
@@ -446,7 +446,13 @@ void FWbHud::AliveDraw(float Dt)
 			}
 			if (Shine > 0.0f && Shine < 0.6f) { D.Glint(M.Inset(Size * 0.12f), Shine / 0.6f, 0.5f); }
 			if (A > Rise && A < Rise + 0.6f) { D.Ripple(P.X, P.Y, Rd, Rd + (bAge ? 90.0f : 44.0f), (A - Rise) / 0.6f, Teal); }
-			if (bAge && A > Rise + 0.3f && A < Rise + 1.1f) { D.Ripple(P.X, P.Y, Rd, Rd + 140.0f, (A - Rise - 0.3f) / 0.8f, Gold); }
+			if (bAge)
+			{
+				// the age's close: two more rings going out wide, and a far ring of sparks
+				if (A > Rise + 0.3f && A < Rise + 1.1f) { D.Ripple(P.X, P.Y, Rd, Rd + 170.0f, (A - Rise - 0.3f) / 0.8f, Gold); }
+				if (A > Rise + 0.7f && A < Rise + 1.7f) { D.Ripple(P.X, P.Y, Rd, Rd + 260.0f, (A - Rise - 0.7f) / 1.0f, Teal); }
+				if (A > Rise + 0.2f && A < Rise + 1.5f) { D.Sparkle(P.X, P.Y, Rd + 120.0f, (A - Rise - 0.2f) / 1.3f, Gold, 20); }
+			}
 		}
 	}
 }

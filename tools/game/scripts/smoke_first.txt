@@ -182,13 +182,17 @@ until trouble 1 1 30
 expect news stuck
 expect guide cure_works
 expect present works
-wait 10
+chain cam train:1 -40 40
+waitsec 2
+jshot n5_first_his_save_alert
 xmouse ui:news_stuck
 wait 10
 xclick
 wait 10
 expect tool works
 expect ghost on
+waitsec 2
+jshot n5_first_his_save_cure
 xmouse ghost:0
 wait 10
 expect preview_ok
@@ -204,4 +208,7 @@ until stock 1 80 300
 warp 1
 expect stock timber >= 80
 expect first off
+speed 1
+waitsec 2
+jshot n5_first_his_save_timber
 quit

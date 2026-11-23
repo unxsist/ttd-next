@@ -9,7 +9,8 @@ preset 3
 speed 1
 wait 90
 xmouse 1700 900
-wait 30
+# the change a minute is measured over game time: let the clock run first
+waitsec 25
 jshot n4_stock_tray
 # the card under the pointer: coal (a fuel: minutes left, in and out a minute, the pit, the wagon, what burns it)
 xmouse ui:stock_2
@@ -23,10 +24,15 @@ xmouse 1700 900
 # goods landing on the timber well: filmed
 chain cam site:2 -40 26
 wait 30
-filmui land 1.6 30
 fly in 1 24 site:2
-wait 70
-jshot n4_stock_land_after
+wait 6
+jshot n4_stock_land_a
+wait 6
+jshot n4_stock_land_b
+wait 8
+jshot n4_stock_land_c
+wait 10
+jshot n4_stock_land_d
 # the limit: two wells, the store with +1, the panel
 console wb.Set ui.stock_slots 2
 wait 10

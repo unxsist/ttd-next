@@ -524,7 +524,10 @@ void FWbHud::StockCard()
 	Users.RemoveAll([](const FName& N) { return !FWbUiPictures::Get().Has(N); });
 	if (Users.Num() > 5) { Users.SetNum(5); }
 
-	const float Wd = 236.0f, Pad = 10.0f, HeadH = 44.0f, FlowH = 20.0f, RowPic = 34.0f, RowH = RowPic + 8.0f;
+	const float Pad = 10.0f, HeadH = 44.0f, FlowH = 20.0f, RowPic = 34.0f, RowH = RowPic + 8.0f;
+	// as wide as its longest row of pictures (an ironworks' two inputs make a long one), never narrower than 236
+	const float StepsW = Steps.Num() ? Steps.Num() * RowPic + (Steps.Num() - 1) * 16.0f : 0.0f, UsersW = Users.Num() ? Users.Num() * RowPic + (Users.Num() - 1) * 6.0f : 0.0f;
+	const float Wd = FMath::Max(236.0f, 2.0f * Pad + FMath::Max(StepsW, UsersW));
 	float Ht = Pad + HeadH;
 	if (bFlow) { Ht += 6.0f + FlowH; }
 	if (Steps.Num()) { Ht += 8.0f + RowH; }

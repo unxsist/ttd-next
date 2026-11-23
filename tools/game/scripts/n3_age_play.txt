@@ -678,6 +678,26 @@ action saves_load
 waitsec 1
 jshot n3a_saves_late
 action saves_close
+# the quiet mark when the game saves itself
+savegame auto
+wait 20
+jshot n3a_save_mark_auto
+# from the title (the Esc menu in play): the Load row opens the same screen over the title
+screen menu
+waitsec 1
+jshot n3a_title
+action menu_load
+waitsec 1
+jshot n3a_title_load
+action saves_close
+screen none
+# Dutch: the tree
+lang nl
+action research_open
+waitsec 1
+jshot n3a_tree_nl
+action research_close
+lang en
 
 # ---- one Remove (playtest 2a finding 21): the bar's Remove takes a station and a works; a refusal is not followed by
 # an undo of something else ----

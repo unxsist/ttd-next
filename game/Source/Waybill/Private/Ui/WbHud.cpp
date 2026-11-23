@@ -80,7 +80,12 @@ bool FWbHud::Mouse(int32 Kind, int32 Btn, const FVector2f& DevicePx)
 				UiSound(WbUiSnd::Locked);
 				if (!Game->Chain().IsResearchOpen()) { Game->Action(TEXT("research_open")); }
 			}
-			else { Game->Action(Id); }
+			else
+			{
+				// ui-alive: the control dips once, however short the click
+				for (const FCtl& C : PrevCtls) { if (C.Id == Id && C.R.Contains(MouseRef) && !C.bInert) { D.M.Kick(FWbDraw::ClickKey(FWbDraw::ControlKey(C.Id, C.R)), 100.0f); } }
+				Game->Action(Id);
+			}
 			return true;
 		}
 		Pressed = NAME_None;

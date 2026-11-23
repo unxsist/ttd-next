@@ -517,6 +517,8 @@ public:
 	/** The key Touch was last given for R (0: none): a locked control's padlock shakes on M.Fire(ShakeKey(key)). */
 	static uint64 ControlKey(FName Id, const FWbRect& R);
 	static uint64 ShakeKey(uint64 ControlKey) { return ControlKey ^ 0x5348414B45ull; }
+	/** A control dips once when clicked, however short the click: D.M.Kick(ClickKey(key), 100) (FWbHud::Mouse does it). */
+	static uint64 ClickKey(uint64 ControlKey) { return ControlKey ^ 0x434C49434Bull; }
 	/** A light that runs once across R, left to right (T 0..1): a picture waking, a bar that advanced. */
 	void Glint(const FWbRect& R, float T, float Alpha = 0.5f);
 	/** A ring of short rays opening round a point and fading (T 0..1): the flourish's sparkle. */

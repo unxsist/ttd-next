@@ -1632,6 +1632,8 @@ void FWbDraw::Touch(uint64 Key, const FWbRect& R, bool bHover, bool bPressed, bo
 	else if (!bLift) { M.Last(Key ^ KWas, 0.0f); }
 	Ctl.Hover = M.To(Key ^ KHover, bLift ? 1.0f : 0.0f, 28.0f);
 	Ctl.Press = M.To(Key ^ KPress, bPressed && !bLocked ? 1.0f : 0.0f, 16.0f);
+	// a click shorter than a frame still shows: the release kicks a small spring that dips the control once
+	Ctl.Press = FMath::Clamp(FMath::Max(Ctl.Press, M.Spring(ClickKey(Key), 0.0f, 8.0f, 0.75f)), 0.0f, 1.0f);
 }
 
 void FWbDraw::BeginControl(const FWbRect& R)

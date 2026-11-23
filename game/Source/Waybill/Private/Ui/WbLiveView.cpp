@@ -136,7 +136,8 @@ namespace
 		if (!Subject(Game, What, Id, At, Wide, bTrain)) { return nullptr; }
 		const double Now = FPlatformTime::Seconds();
 		const float Dt = FMath::Clamp(float(FApp::GetDeltaTime()), 0.0f, 0.1f);
-		const bool bNew = !GLive.bHave || GLive.What != What || GLive.Id != Id || Now - GLive.AskTime > 0.5;
+		// (by frames, not the clock: a long frame, or a film that takes a second a frame, must not start the window afresh)
+		const bool bNew = !GLive.bHave || GLive.What != What || GLive.Id != Id || GFrameCounter - GLive.AskFrame > 3;
 		const bool bFirstThisFrame = GLive.AskFrame != GFrameCounter || bNew;
 		GLive.What = What; GLive.Id = Id; GLive.bHave = true; GLive.AskFrame = GFrameCounter; GLive.AskTime = Now;
 		if (bNew) { GLive.Pictures = 0; GLive.bHeading = false; GLive.bFocus = false; }
@@ -200,9 +201,16 @@ namespace
 				const FVector Move = At - GLive.LastPos;
 				if (!GLive.bHeading)
 				{
-					// not moving yet: along the game camera's view, so the first picture is a calm side view
+					// the first picture: the way the engine faces (the core's pose; asked once), so the camera stands
+					// where it will stay when the train moves; without it, a calm side view along the game camera
 					const double Y0 = FMath::DegreesToRadians(Yaw + 90.0);
 					GLive.Heading = FVector2D(FMath::Cos(Y0), FMath::Sin(Y0));
+					for (const wbg::Train& T : Game->Core().trains(1.0f))
+					{
+						if (T.id != Id || T.vehicles.empty()) { continue; }
+						const double Yv = FMath::DegreesToRadians(double(T.vehicles[0].yaw_deg));
+						GLive.Heading = FVector2D(FMath::Cos(Yv), -FMath::Sin(Yv));     // map (x east, y north) to Unreal (x, -y)
+					}
 					GLive.bHeading = true;
 				}
 				else if (Move.SizeSquared2D() > 4.0 && Move.SizeSquared2D() < 4.0e6)

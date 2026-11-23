@@ -319,8 +319,10 @@ bool FWbScript::Run(const FString& Raw)
 		const double Fps = FMath::Max(1.0, FCString::Atod(*A[3]));
 		UiFilmFrames = FMath::Max(1, int32(FCString::Atod(*A[2]) * Fps));
 		UiFilmFrame = 0;
+		UiFilmStep = 1.0 / Fps;
+		bUiFilmWait = false;
 		FApp::SetUseFixedTimeStep(true);
-		FApp::SetFixedDeltaTime(1.0 / Fps);
+		FApp::SetFixedDeltaTime(UiFilmStep);
 	}
 	else if (C == TEXT("shot") || C == TEXT("jshot"))
 	{
@@ -466,15 +468,25 @@ void FWbScript::Tick(float Dt)
 	for (auto It = Holds.CreateIterator(); It; ++It) { if (--It.Value() <= 0) { It.RemoveCurrent(); } }
 	if (!PerfName.IsEmpty()) { PerfFrame(); }
 	// ui-alive: a film of the interface (filmui): a still every frame while the script's lines go on below
-	if (UiFilmFrame >= 0 && !bShotPending)
+	if (UiFilmFrame >= 0)
 	{
+		// Every still is exactly one step of 1/FPS: after a still is asked for, frames pass no time (and no script
+		// line runs) until it has arrived; then one step passes and the next still is taken. So the film shows every
+		// step of the motion, however long a still takes to save.
+		if (bUiFilmWait)
+		{
+			if (bShotPending) { return; }
+			bUiFilmWait = false;
+			FApp::SetFixedDeltaTime(UiFilmStep);
+			return;
+		}
 		if (UiFilmFrame >= UiFilmFrames)
 		{
 			UiFilmFrame = -1;
 			FApp::SetUseFixedTimeStep(false);
 			UE_LOG(LogWb, Display, TEXT("LogWb: filmui %s: %d frames"), *UiFilmName, UiFilmFrames);
 		}
-		else
+		else if (!bShotPending)
 		{
 			PendingShot = FString::Printf(TEXT("%s_%04d"), *UiFilmName, UiFilmFrame);
 			bShotJpg = true;
@@ -482,6 +494,8 @@ void FWbScript::Tick(float Dt)
 			bUiFilmShot = true;
 			FScreenshotRequest::RequestScreenshot(true);
 			++UiFilmFrame;
+			bUiFilmWait = true;
+			FApp::SetFixedDeltaTime(1.0e-6);
 		}
 	}
 	// film (look-c): one still a frame on the fixed time step, the camera eased along its path

@@ -1682,7 +1682,7 @@ void FWbDraw::BeginArrive(uint64 Key, const FWbRect& R, EWbArrive How)
 	if (!M.bOn) { G.P = 1.0f; }
 	else if (!G.bSeen)     // once a frame
 	{
-		G.P += (1.0f - G.P) * (1.0f - FMath::Pow(2.0f, -M.Dt * 1000.0f / (How == EWbArrive::Fade ? 20.0f : 30.0f)));
+		G.P += (1.0f - G.P) * (1.0f - FMath::Pow(2.0f, -M.Dt * 1000.0f / (How == EWbArrive::Fade ? 28.0f : 38.0f)));
 		if (G.P > 0.985f) { G.P = 1.0f; }
 	}
 	G.bSeen = true;
@@ -1889,7 +1889,7 @@ void FWbDraw::WakePicture(FName Pic, FName FallbackIcon, const FWbRect& Pr, cons
 	}
 	else { PictureOr(Shown, FallbackIcon, Pr.Inset(-Pr.W * Grow * 0.5f, -Pr.H * Grow * 0.5f, -Pr.W * Grow * 0.5f, -Pr.H * Grow * 0.5f), false); }
 	const float G = M.Shot(Ctl.Key ^ KWake, 420.0f);
-	if (G < 1.0f) { Glint(WellR.Inset(2.0f), G, 0.42f); }
+	if (G < 1.0f) { Glint(WellR.Inset(2.0f), G, 0.3f); }
 }
 
 void FWbDraw::PictureButton(const FWbRect& R, FName Pic, EWbLook S, float Pulse, FName FallbackIcon)
@@ -2109,8 +2109,8 @@ void FWbDraw::Padlock(float Cx, float Cy, float Size, float Alpha)
 	if (bCtlOn && M.bOn)
 	{
 		// ui-alive: a locked thing pressed shakes its padlock once (FWbHud::Mouse fires it)
-		const float T = M.Since(ShakeKey(Ctl.Key)) / 0.34f;
-		if (T < 1.0f) { Cx += 3.2f * FMath::Sin(T * 2.0f * PI * 3.0f) * FMath::Square(1.0f - T); }
+		const float T = M.Since(ShakeKey(Ctl.Key)) / 0.38f;
+		if (T < 1.0f) { Cx += 4.5f * FMath::Sin(T * 2.0f * PI * 3.0f) * FMath::Square(1.0f - T); }
 	}
 	Fill(FWbRect(Cx - D * 0.5f, Cy - D * 0.5f, D, D), L.CardSolid.MulA(0.9f * Alpha), D * 0.5f);
 	Stroke(FWbRect(Cx - D * 0.5f, Cy - D * 0.5f, D, D), L.Edge.MulA(0.7f * Alpha), D * 0.5f, 1.0f);

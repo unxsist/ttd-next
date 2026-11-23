@@ -145,7 +145,7 @@ void FWbHud::Bar()
 			if (Br.Contains(MouseRef) && Wt > 0.9f) { WokeAt.Remove(Id); }
 			else { D.NewDot(Br.R() - 6.0f, Br.Y + 6.0f, 4.5f, FMath::Clamp((Wt - 0.3f) / 0.2f, 0.0f, 1.0f)); }
 		}
-		Tip(Id, Br, B.Name, B.Key, Lk.bLocked ? Lk.NodePicture : FName());
+		if (!(bTrayWasOpen && TrayAnchor == Id)) { Tip(Id, Br, B.Name, B.Key, Lk.bLocked ? Lk.NodePicture : FName()); }     // its open tray says it: no name over the tray
 		X += Bw + Gap;
 	}
 	D.bNoActiveLine = false;

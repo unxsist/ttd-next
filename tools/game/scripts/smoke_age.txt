@@ -304,7 +304,7 @@ warp 1
 chain cam train:5 -35 10
 wait 20
 jshot n3_game_tender_running
-# it burns the stock's coal by distance; with the coal train stopped the stock runs dry and it crawls
+# it burns the stock's coal by time, running or waiting (rule 18); with the coal train stopped the stock runs dry and it crawls
 warp 3000
 until crawl 5 1 600
 warp 1

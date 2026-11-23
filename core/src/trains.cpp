@@ -356,7 +356,6 @@ void step_one(State& s, Train& tr) {
     arrive = true;
   }
   tr.travelled += uint32_t(move);
-  if (s.opts.mines && move > 0) fuel_run(s, tr, move);  // 2b: burning engines take coal from the stock (age.cpp)
   tr.head_off += int32_t(move);
   while (tr.head_off >= seg_len(tr.path.back())) {
     if (arrive && tr.head_off == seg_len(tr.path.back())) break;  // stands at the platform's end

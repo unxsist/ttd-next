@@ -450,7 +450,7 @@ bool FWbChain::ScriptExpect(const TArray<FString>& A, bool& bOk, FString& Found)
 	}
 	if (W == TEXT("crawling")) { bOk = Compare(CrawlingV.Num(), S(2), I(3)); Found = FString::FromInt(CrawlingV.Num()); return true; }     // expect crawling OP N
 	if (W == TEXT("crawl")) { const bool b = IsCrawling(uint32(I(2))); bOk = b == (I(3) != 0); Found = b ? TEXT("crawls") : TEXT("runs freely"); return true; }     // expect crawl TRAIN 0|1
-	if (W == TEXT("burns")) { const FWbTrainCargo T = TrainCargo(uint32(I(2))); bOk = T.bBurns == (I(3) != 0); Found = FString::Printf(TEXT("%s, %.0f per 100 tiles"), T.bBurns ? TEXT("burns") : TEXT("burns nothing"), T.BurnPer100Tiles); return true; }
+	if (W == TEXT("burns")) { const FWbTrainCargo T = TrainCargo(uint32(I(2))); bOk = T.bBurns == (I(3) != 0); Found = FString::Printf(TEXT("%s, %.0f a minute"), T.bBurns ? TEXT("burns") : TEXT("burns nothing"), T.BurnPerMinute); return true; }
 	if (W == TEXT("strip"))     // expect strip GOOD locked|open|low|ok
 	{
 		const int32 G = ScriptGood(*this, S(2));

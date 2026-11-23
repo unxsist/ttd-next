@@ -435,3 +435,6 @@ core is step 2a's. The rules: `18-fuel.md`, `19-passengers-and-towns.md`, `20-th
   to point at); `FuelView::minutes_left` and `burn_per_minute`, `ChainEventKind::CoalLow`; `SiteKind::Rebuild` and
   `ChainEventKind::HouseRebuilt` (a house rebuilt larger); `works_cost` (the ironworks costs timber);
   `kCostTenderEngineAge`, `kCostIronworks`, `kDeedBridgesTimberAge`, `kRebuildShare`, `kCoalLowMinutes`.
+- Round 3 (additions): `fuel_per_minute`, `TrainFuel::per_minute` and `in_steam`, `FuelView::in_steam`;
+  `FuelView::burn_per_minute` and `minutes_left` are exact (the engines in steam now); `fuel_per_100_tiles` and
+  `TrainFuel::per_100_tiles` are 0; `kFuelTenderPerMinute`, `kFuelGoodsPerMinute`, `kFuelWagonsPerCoal`.

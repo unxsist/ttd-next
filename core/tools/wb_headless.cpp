@@ -585,9 +585,18 @@ int main(int argc, char** argv) {
       }
       // `ifnocoal <line>`: only when an ironworks has a station but no train with coal wagons calls at any station
       // that reaches it. `try <line>`: the line may fail without failing the script.
-      for (int pass = 0; pass < 3 && (op == "ifnocoal" || op == "try" || op == "iftrainless" || op == "iflow"); ++pass) {
+      for (int pass = 0; pass < 3 && (op == "ifnocoal" || op == "try" || op == "iftrainless" || op == "iflow" ||
+                                      op == "ifdraining"); ++pass) {
         if (op == "iflow") {  // only while the coal chip warns
           if (!wb::fuel(sim).low) {
+            op.clear();
+            break;
+          }
+        } else if (op == "ifdraining") {
+          // round 3: only while the engines in steam burn more a minute than the coal trains brought a minute over
+          // the last five (the player sees his coal go down), or the chip warns
+          const wb::FuelView fv = wb::fuel(sim);
+          if (!(fv.low || fv.burn_per_minute * 5 > fv.loaded_recent)) {
             op.clear();
             break;
           }
@@ -1373,8 +1382,8 @@ int main(int argc, char** argv) {
         for (const wb::TrainInfo& ti : sim.trains()) {
           const wb::TrainFuel tf = wb::train_fuel(sim, ti.id);
           if (tf.burns)
-            std::printf("  train %u: %d coal per 100 tiles, burnt %lld%s\n", ti.id, tf.per_100_tiles,
-                        (long long)tf.burnt, tf.crawling ? ", crawling" : "");
+            std::printf("  train %u: %d coal a minute%s, burnt %lld%s\n", ti.id, tf.per_minute,
+                        tf.in_steam ? "" : " (not in steam)", (long long)tf.burnt, tf.crawling ? ", crawling" : "");
         }
       } else if (op == "townpoints") {  // 2b, probing only (not a rule): townpoints <town, 0: all> <points>
         unsigned id = 0;

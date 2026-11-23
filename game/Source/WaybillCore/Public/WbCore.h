@@ -317,7 +317,8 @@ namespace wbg
 	// ---- 2b: the first age (core/include/wb/age.h; docs/rules/18-fuel.md, 19-passengers-and-towns.md, 20-the-first-age.md) ----
 	/** A chip of the stock strip: locked_by the node that brings the good into play (0: in play); low: coal nearly gone. */
 	struct StripChipInfo { u8 good = 1; i64 amount = 0; u32 locked_by = 0; bool low = false; };
-	struct TrainFuelInfo { bool burns = false; u8 good = 2; i32 per_100_tiles = 0; bool crawling = false; i64 burnt = 0; };
+	// per_100_tiles is always 0 since fuel is burnt by time (rule 18): per_minute is the figure, in_steam whether it burns now
+	struct TrainFuelInfo { bool burns = false; u8 good = 2; i32 per_100_tiles = 0; bool crawling = false; i64 burnt = 0; i32 per_minute = 0; bool in_steam = false; };
 	struct FuelInfo { i64 coal = 0; i32 engines = 0, crawling = 0, burnt_recent = 0, loaded_recent = 0; bool low = false, out = false; i32 minutes_left = -1, burn_per_minute = 0; /* round 2 */ };
 	struct StationPeopleInfo { u32 station = 0, town = 0; i32 houses = 0, per_minute = 0, waiting = 0, cap = 0; std::vector<u8> town_takes; };
 	/** A town's building site. kind: 0 a house, 1 a piece of street. facing: the edge of the road it fronts (0 W, 1 E, 2 S, 3 N). */
@@ -511,6 +512,7 @@ namespace wbg
 		i32 max_wagons() const;
 		i64 max_station_tiles() const;
 		static i32 fuel_per_100_tiles(VehicleKind engine, i32 wagons);
+		static i32 fuel_per_minute(VehicleKind engine, i32 wagons);     // coal a game minute in steam (rule 18)
 		TrainFuelInfo train_fuel(u32 train) const;
 		FuelInfo fuel() const;
 		StationPeopleInfo station_people(u32 station) const;

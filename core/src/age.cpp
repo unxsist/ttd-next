@@ -36,6 +36,11 @@ int wagons_of(const Train& tr) {
 bool train_burns(const State& s, const Train& tr) {
   return s.opts.mines && !s.sandbox && !tr.vehicles.empty() && engine_burns(VehicleKind(tr.vehicles[0])) && !tr.wreck;
 }
+// In steam: a burning engine out of its depot and not stopped by the player. It burns whether it runs or waits.
+bool in_steam(const State& s, const Train& tr) {
+  return train_burns(s, tr) && !tr.depot && !tr.path.empty() && !tr.stopped;
+}
+int32_t train_rate(const Train& tr) { return fuel_per_minute(VehicleKind(tr.vehicles[0]), wagons_of(tr)); }
 }  // namespace
 
 // ---- "recent" counts (views only) ----
@@ -108,10 +113,15 @@ int64_t max_station_tiles(const Sim& sim) {
 
 // ---- fuel ----
 
+int32_t fuel_per_minute(VehicleKind engine, int wagons) {
+  const int32_t base = engine == VehicleKind::TenderEngine ? kFuelTenderPerMinute
+                       : engine == VehicleKind::GoodsEngine ? kFuelGoodsPerMinute : 0;
+  return base ? base + std::max(0, wagons) / kFuelWagonsPerCoal : 0;
+}
 int32_t fuel_per_100_tiles(VehicleKind engine, int wagons) {
-  const int32_t base = engine == VehicleKind::TenderEngine ? kFuelTenderPer100Tiles
-                       : engine == VehicleKind::GoodsEngine ? kFuelGoodsPer100Tiles : 0;
-  return base ? base + kFuelWagonPer100Tiles * std::max(0, wagons) : 0;
+  (void)engine;
+  (void)wagons;
+  return 0;  // burning is by time since round 3 (fuel_per_minute)
 }
 
 TrainFuel train_fuel(const Sim& sim, uint32_t train) {
@@ -122,7 +132,8 @@ TrainFuel train_fuel(const Sim& sim, uint32_t train) {
   f.burnt = tr->burnt;
   if (!train_burns(s, *tr)) return f;
   f.burns = true;
-  f.per_100_tiles = fuel_per_100_tiles(VehicleKind(tr->vehicles[0]), wagons_of(*tr));
+  f.per_minute = train_rate(*tr);
+  f.in_steam = in_steam(s, *tr);
   f.crawling = tr->crawl != 0;
   if (f.crawling) f.stall = Stall::NoCoal;
   return f;
@@ -136,14 +147,17 @@ FuelView fuel(const Sim& sim) {
     if (!train_burns(s, tr)) continue;
     ++f.engines;
     if (tr.crawl) ++f.crawling;
+    if (in_steam(s, tr)) {
+      ++f.in_steam;
+      f.burn_per_minute += train_rate(tr);
+    }
   }
   f.burnt_recent = s.coal_burnt_recent.sum(s.tick);
   f.loaded_recent = s.coal_loaded_recent.sum(s.tick);
-  f.out = f.engines > 0 && f.coal <= 0;
-  // the warning: under kCoalLowPerEngine a burning engine, or under what the last kCoalLowMinutes burnt
-  f.low = f.engines > 0 && f.coal < std::max<int64_t>(kCoalLowPerEngine * f.engines, f.burnt_recent);
-  f.burn_per_minute = f.burnt_recent / kCoalLowMinutes;
-  if (f.burnt_recent > 0) f.minutes_left = int32_t(f.coal * kCoalLowMinutes / f.burnt_recent);
+  f.out = f.in_steam > 0 && f.coal <= 0;
+  // the warning: the engines in steam have less than kCoalLowMinutes of coal left
+  f.low = f.burn_per_minute > 0 && f.coal < int64_t(f.burn_per_minute) * kCoalLowMinutes;
+  if (f.burn_per_minute > 0) f.minutes_left = int32_t(f.coal / f.burn_per_minute);
   return f;
 }
 
@@ -715,44 +729,53 @@ void goods_taken(State& s, uint32_t station, Good g, int32_t n) {
 
 // ---- fuel (docs/rules/18-fuel.md) ----
 
-// A coal's worth of running: 100 tiles times the burn rate's unit.
-constexpr int64_t kCoalRun = int64_t(100) * kTrackUnit;
+// A coal's worth of steam: a game minute times the rate's unit (a rate of 8 takes a coal every 225 ticks).
+constexpr int64_t kCoalMinute = int64_t(kTicksPerSecond) * 60;
 
-// trains.cpp: the train ran `moved` track units this tick. A burning engine counts the distance times its rate; at a
-// coal's worth it takes one from the stock, or crawls while there is none.
-void fuel_run(State& s, Train& tr, int64_t moved) {
-  if (!train_burns(s, tr)) {
-    if (tr.crawl) tr.crawl = 0;
-    return;
-  }
-  const int32_t rate = fuel_per_100_tiles(VehicleKind(tr.vehicles[0]), wagons_of(tr));
-  if (!tr.crawl) tr.fuel_acc += moved * rate;
+// Every tick: each engine in steam counts its rate; at a coal's worth it takes one from the stock, or crawls while
+// there is none (and takes the next coal the moment there is one). Running or waiting makes no difference; in a
+// depot, stopped by the player, or a tank engine: nothing.
+void fuel_tick(State& s) {
   int64_t& coal = s.stock[size_t(Good::Coal)];
-  while (tr.fuel_acc >= kCoalRun) {
-    if (coal <= 0) {
-      tr.fuel_acc = kCoalRun;  // it takes the next coal the moment there is one
-      if (!tr.crawl) {
-        tr.crawl = 1;
-        if (!s.coal_out) {
-          s.coal_out = 1;
-          ChainEvent ev;
-          ev.kind = ChainEventKind::CoalOut;
-          ev.train = tr.id;
-          ev.good = Good::Coal;
-          if (!tr.path.empty()) ev.tile = {tr.path.back().x, tr.path.back().y};
-          push_chain_event(s, ev);
-        }
-      }
-      return;
+  for (Train& tr : s.trains) {
+    if (!in_steam(s, tr)) {
+      if (tr.crawl && !train_burns(s, tr)) tr.crawl = 0;  // its engine went, or a sandbox: no crawl
+      continue;
     }
-    --coal;
-    ++tr.burnt;
-    ++s.coal_burnt;
-    ++s.stock_rev;
-    s.coal_burnt_recent.add(s.tick, 1);
-    tr.fuel_acc -= kCoalRun;
-    tr.crawl = 0;
+    if (!tr.crawl) tr.fuel_acc += train_rate(tr);
+    while (tr.fuel_acc >= kCoalMinute) {
+      if (coal <= 0) {
+        tr.fuel_acc = kCoalMinute;  // it takes the next coal the moment there is one
+        if (!tr.crawl) {
+          tr.crawl = 1;
+          if (!s.coal_out) {
+            s.coal_out = 1;
+            ChainEvent ev;
+            ev.kind = ChainEventKind::CoalOut;
+            ev.train = tr.id;
+            ev.good = Good::Coal;
+            if (!tr.path.empty()) ev.tile = {tr.path.back().x, tr.path.back().y};
+            push_chain_event(s, ev);
+          }
+        }
+        break;
+      }
+      --coal;
+      ++tr.burnt;
+      ++s.coal_burnt;
+      ++s.stock_rev;
+      s.coal_burnt_recent.add(s.tick, 1);
+      tr.fuel_acc -= kCoalMinute;
+      tr.crawl = 0;
+    }
   }
+}
+
+// (Burning by distance, until round 3: trains.cpp no longer calls it.)
+void fuel_run(State& s, Train& tr, int64_t moved) {
+  (void)s;
+  (void)tr;
+  (void)moved;
 }
 
 int32_t crawl_limit(const State& s, const Train& tr, int32_t top) {
@@ -761,6 +784,7 @@ int32_t crawl_limit(const State& s, const Train& tr, int32_t top) {
 }
 
 void age_tick(State& s) {
+  if (!s.sandbox) fuel_tick(s);  // every tick: engines in steam burn by time
   if (s.tick % uint64_t(kLoadStepTicks) != 0) return;
   // passengers gather: every house in a station's reach sends one every kPassengerTicksPerHouse, up to the cap. The
   // count for this half second comes from the tick alone (no state of its own): the whole passengers due by the end
@@ -788,10 +812,10 @@ void age_tick(State& s) {
   grow_towns(s);  // towngrow.cpp
   // the warning comes on (an event for the tray; not game state)
   {
-    int engines = 0;
-    for (const Train& tr : s.trains) engines += train_burns(s, tr) ? 1 : 0;
+    int64_t rate = 0;
+    for (const Train& tr : s.trains) rate += in_steam(s, tr) ? train_rate(tr) : 0;
     const int64_t coal = s.stock[size_t(Good::Coal)];
-    const bool low = engines > 0 && coal < std::max<int64_t>(kCoalLowPerEngine * engines, s.coal_burnt_recent.sum(s.tick));
+    const bool low = rate > 0 && coal < rate * kCoalLowMinutes;
     if (low && !s.coal_low) {
       ChainEvent ev;
       ev.kind = ChainEventKind::CoalLow;
@@ -912,7 +936,7 @@ struct Rd {
 // new), then the sections in order. Every count is written, never assumed.
 void save_age(const State& s, std::vector<uint8_t>& b) {
   if (!s.opts.mines) return;
-  for (char c : {'A', 'G', 'E', '1'}) w8(b, uint8_t(c));
+  for (char c : {'A', 'G', 'E', '2'}) w8(b, uint8_t(c));  // 2: an engine's fuel counter is in time (round 3), not distance
   const size_t len_at = b.size();
   w32(b, 0);
   w64(b, uint64_t(s.coal_burnt));
@@ -958,7 +982,9 @@ void save_age(const State& s, std::vector<uint8_t>& b) {
 
 bool load_age(State& s, const uint8_t* p, size_t n, size_t& at) {
   Rd r{p, n, at};
-  if (r.u8() != 'A' || r.u8() != 'G' || r.u8() != 'E' || r.u8() != '1') return false;
+  if (r.u8() != 'A' || r.u8() != 'G' || r.u8() != 'E') return false;
+  const uint32_t ver = r.u8();
+  if (ver != '1' && ver != '2') return false;
   const uint32_t len = r.u32();
   if (r.bad || at + len > n) return false;
   const size_t end = at + len;
@@ -979,6 +1005,8 @@ bool load_age(State& s, const uint8_t* p, size_t n, size_t& at) {
     Train* tr = s.find_train(r.u32());
     if (!tr) return false;
     tr->fuel_acc = int64_t(r.u64());
+    // AGE1 counted distance: the counter starts again (a save of the night before round 3 loses under a coal's worth)
+    if (ver == '1' || tr->fuel_acc < 0 || tr->fuel_acc > 2 * kCoalMinute) tr->fuel_acc = 0;
     tr->crawl = uint8_t(r.u8());
     tr->burnt = int64_t(r.u64());
   }

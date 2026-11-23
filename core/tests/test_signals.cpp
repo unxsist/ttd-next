@@ -939,3 +939,253 @@ TEST(signal_drag_passes_junctions) {
     CHECK_EQ(int(r.signals_removed.size()), 7);
   }
 }
+
+// ---- 2b: the helper proposes the missing passing place (docs/rules/14-signals.md) ----
+
+namespace {
+// A single line on row 10 between two one-platform termini: A at x 3..6, B at x bx..bx+3.
+struct Single {
+  Sim sim;
+  uint32_t a = 0, b = 0;
+  int bx;
+  explicit Single(int bx_) : sim(flat(bx_ + 12, 2)), bx(bx_) {
+    a = sim.exec(BuildStation{{3, 10}, {6, 10}, Axis::X}).station;
+    CHECK(build(sim, 7, 10, Piece::WE, bx - 1, 10).ok);
+    b = sim.exec(BuildStation{{bx, 10}, {bx + 3, 10}, Axis::X}).station;
+    CHECK(a && b);
+  }
+  uint32_t train_at(int x, int y, bool rev, bool a_first) {
+    const uint32_t t = place(sim, x, y, Piece::WE, rev);
+    CHECK(sim.exec(AddOrder{t, -1, OrderKind::Station, a_first ? a : b}).ok);
+    CHECK(sim.exec(AddOrder{t, -1, OrderKind::Station, a_first ? b : a}).ok);
+    return t;
+  }
+};
+// test equals exec, in everything a preview draws
+Outcome place_proposal(Sim& sim, int x, int y) {
+  const PlaceSuggested c{{x, y}};
+  const Outcome t = sim.test(c);
+  const uint64_t before = sim.state_hash();
+  const uint64_t rev = sim.revision();
+  CHECK(sim.revision() == rev);  // a test changes nothing the game can see
+  const Outcome o = sim.exec(c);
+  CHECK(t.ok == o.ok && t.reason == o.reason);
+  CHECK_EQ(t.signals_added.size(), o.signals_added.size());
+  CHECK_EQ(t.pieces_added.size(), o.pieces_added.size());
+  CHECK_EQ(t.platforms_added.size(), o.platforms_added.size());
+  CHECK_EQ(t.points_moved.size(), o.points_moved.size());
+  CHECK(t.price.total() == o.price.total());
+  if (o.ok) {
+    // one undo step, and back exactly
+    const uint64_t after = sim.state_hash();
+    CHECK(sim.undo().ok);
+    CHECK(sim.state_hash() == before);
+    CHECK(sim.redo().ok);
+    CHECK(sim.state_hash() == after);
+  } else {
+    CHECK(sim.state_hash() == before);
+  }
+  return o;
+}
+// Run and watch: no crash, no reservation clash, no deadlock; returns the fewest stops any train made.
+uint32_t run_clean(Sim& sim, int ticks) {
+  const uint32_t crashes0 = crashes_so_far(sim);
+  std::vector<std::pair<uint32_t, uint32_t>> stops0;
+  for (const TrainInfo& t : sim.trains()) stops0.push_back({t.id, t.stops});
+  int clashes = 0, deadlocks = 0;
+  for (int i = 0; i < ticks; ++i) {
+    sim.step();
+    if (i % 7 == 0) clashes += reservation_clashes(sim);
+    if (i % 60 == 0)
+      for (const Hint& h : hints(sim)) deadlocks += h.kind == HintKind::Deadlock ? 1 : 0;
+  }
+  CHECK_EQ(crashes_so_far(sim), crashes0);
+  CHECK_EQ(clashes, 0);
+  CHECK_EQ(deadlocks, 0);
+  uint32_t least = ~0u;
+  for (const auto& [id, n] : stops0) least = std::min(least, sim.train(id).stops - n);
+  return least;
+}
+}  // namespace
+
+TEST(helper_proposes_a_second_platform) {
+  Single l(26);  // the line: x 7..25, nineteen tiles
+  Sim& sim = l.sim;
+  // pointed at the platform, at the track right outside it, and from the far end
+  for (const TileXY at : {TileXY{4, 10}, TileXY{8, 10}}) {
+    const Suggestion sg = suggest_signals(sim, at);
+    CHECK(sg.layout == Layout::Terminus);
+    CHECK(sg.known && sg.builds());
+    CHECK_EQ(sg.station, l.a);
+    CHECK_EQ(int(sg.platforms.size()), 4);
+    CHECK_EQ(int(sg.track.size()), 3);  // a straight tile, a corner tile, a corner piece on the line
+    for (const SuggestedPiece& q : sg.platforms) CHECK(q.tile.y == 9 && q.tile.x >= 3 && q.tile.x <= 6);  // south
+    int exits = 0;
+    for (const SuggestedSignal& x : sg.signals) exits += x.why == SuggestWhy::PlatformExit && !x.exists ? 1 : 0;
+    CHECK_EQ(exits, 2);
+    CHECK_EQ(int(sg.signals.size()), 2);  // none facing in
+  }
+  // a test of the suggestion leaves no trace
+  const uint64_t rev = sim.revision(), sigrev = signals_revision(sim), hash = sim.state_hash();
+  (void)suggest_signals(sim, {4, 10});
+  (void)sim.test(PlaceSuggested{{4, 10}});
+  CHECK(sim.revision() == rev && signals_revision(sim) == sigrev && sim.state_hash() == hash);
+  Outcome o = place_proposal(sim, 4, 10);
+  CHECK(o.ok);
+  CHECK_EQ(int(o.platforms_added.size()), 4);
+  CHECK_EQ(int(o.signals_added.size()), 2);
+  CHECK_EQ(o.station, l.a);
+  CHECK_EQ(int(sim.station_tiles(l.a).size()), 8);
+  // now it is a terminus of two platforms, signalled: nothing more to place, and no entry signal is asked for
+  Suggestion sg = suggest_signals(sim, {4, 10});
+  CHECK(sg.layout == Layout::Terminus && sg.known && !sg.builds());
+  CHECK_EQ(new_signals(sg), 0);
+  CHECK(sim.test(PlaceSuggested{{4, 10}}).reason == Reason::SuggestionInPlace);
+  // the other end
+  o = place_proposal(sim, 27, 10);
+  CHECK(o.ok);
+  CHECK_EQ(int(sim.station_tiles(l.b).size()), 8);
+  CHECK_EQ(int(signals(sim).size()), 4);
+  // two trains, ten minutes; then a third, ten more
+  const uint32_t t1 = l.train_at(5, 10, false, false);
+  const uint32_t t2 = l.train_at(28, 10, true, true);
+  CHECK(run_clean(sim, 18000) >= 8);
+  const uint32_t t3 = l.train_at(5, 9, false, false);
+  CHECK(run_clean(sim, 18000) >= 6);
+  (void)t1, (void)t2, (void)t3;
+}
+
+TEST(helper_second_platform_other_side_and_no_room) {
+  // the south side taken: the platform goes north
+  Single l(26);
+  Sim& sim = l.sim;
+  CHECK(build(sim, 3, 9, Piece::SN, 3, 9).ok);
+  Suggestion sg = suggest_signals(sim, {4, 10});
+  CHECK(sg.known && sg.builds());
+  for (const SuggestedPiece& q : sg.platforms) CHECK(q.tile.y == 11);
+  // both sides taken: what is in the way, never "unusual"
+  CHECK(build(sim, 5, 11, Piece::SN, 5, 11).ok);
+  sg = suggest_signals(sim, {4, 10});
+  CHECK(sg.layout == Layout::SingleLine && !sg.known && !sg.builds());
+  CHECK(sg.blocked == Reason::TrackInWay);
+  CHECK(sg.blocked_at == TileXY({3, 9}) || sg.blocked_at == TileXY({5, 11}));
+  const Outcome o = place_proposal(sim, 4, 10);
+  CHECK(!o.ok && o.reason == Reason::TrackInWay);
+  // a depot joined on the second tile past the platform: the join shares that tile
+  Single d(26);
+  CHECK(d.sim.exec(BuildDepot{{8, 11}, Edge::S}).ok);
+  sg = suggest_signals(d.sim, {4, 10});
+  CHECK(sg.known && sg.builds());
+  CHECK_EQ(int(sg.track.size()), 3);
+  CHECK(place_proposal(d.sim, 4, 10).ok);
+  // pointing at the depot gives the same place: the nearest station that lacks a platform
+  Single e(26);
+  CHECK(e.sim.exec(BuildDepot{{9, 11}, Edge::S}).ok);
+  sg = suggest_signals(e.sim, {9, 11});
+  CHECK(sg.layout == Layout::Terminus && sg.known && sg.builds());
+  CHECK_EQ(sg.station, e.a);
+  // a line with a passing loop on it: the terminus keeps its signals-only answer
+  Loop lp;
+  sg = suggest_signals(lp.sim, {4, 10});
+  CHECK(sg.layout == Layout::Terminus && sg.known && !sg.builds());
+}
+
+TEST(helper_proposes_a_passing_loop) {
+  Single l(46);  // the line: x 7..45, thirty-nine tiles
+  Sim& sim = l.sim;
+  Suggestion sg = suggest_signals(sim, {20, 10});
+  CHECK(sg.layout == Layout::PassingLoop);
+  CHECK(sg.known && sg.builds());
+  CHECK(sg.platforms.empty());
+  CHECK_EQ(int(sg.track.size()), 8);  // room for three tiles: four corner pieces and four straight tiles
+  CHECK_EQ(int(sg.signals.size()), 4);
+  for (const SuggestedSignal& x : sg.signals) CHECK(x.why == SuggestWhy::LoopEntry && !x.exists);
+  // near the line's middle (x 26), wherever on the line it is asked
+  int lo = 99, hi = 0;
+  for (const SuggestedPiece& q : sg.track) lo = std::min(lo, q.tile.x), hi = std::max(hi, q.tile.x);
+  CHECK(lo >= 22 && hi <= 30);
+  const Suggestion far = suggest_signals(sim, {38, 10});
+  CHECK(far.builds() && far.track.size() == sg.track.size() && far.track.front().tile == sg.track.front().tile);
+  Outcome o = place_proposal(sim, 20, 10);
+  CHECK(o.ok);
+  CHECK_EQ(int(o.pieces_added.size()), 8);
+  CHECK_EQ(int(o.signals_added.size()), 4);
+  // the loop is a loop to the helper, and signalled: the two signals on the single track are not asked for
+  sg = suggest_signals(sim, {26, 10});
+  CHECK(sg.layout == Layout::PassingLoop && sg.known && !sg.builds());
+  CHECK_EQ(new_signals(sg), 0);
+  // asked on the line again: the stations' platforms, not a second loop next to the first
+  sg = suggest_signals(sim, {14, 10});
+  CHECK(sg.known);
+  // both ends, then three trains for ten minutes, a fourth for ten more
+  CHECK(place_proposal(sim, 4, 10).ok);
+  CHECK(place_proposal(sim, 47, 10).ok);
+  l.train_at(5, 10, false, false);
+  l.train_at(48, 10, true, true);
+  l.train_at(5, 9, false, false);
+  CHECK(run_clean(sim, 18000) >= 5);
+  // longer trains: the loop is sized for the longest train on the map
+  Single m(46);
+  const uint32_t d = m.sim.exec(BuildDepot{{9, 11}, Edge::S}).depots_added.front().id;
+  CHECK(m.sim.exec(BuyVehicle{d, VehicleKind::TankEngine}).ok);
+  for (int i = 0; i < 9; ++i) CHECK(m.sim.exec(BuyVehicle{d, VehicleKind::OpenWagon}).ok);  // ten vehicles: five tiles
+  sg = suggest_signals(m.sim, {26, 10});
+  CHECK(sg.layout == Layout::PassingLoop && sg.builds());
+  CHECK_EQ(int(sg.track.size()), 11);  // room for six
+}
+
+TEST(helper_single_line_too_short_gives_the_stations) {
+  // nine tiles between two one-platform termini (the playtest's seed 7 line): no room for a loop, so the middle of
+  // the line answers with the nearer station's second platform; with both in place, the stations' own signals
+  Single l(16);  // the line: x 7..15
+  Sim& sim = l.sim;
+  Suggestion sg = suggest_signals(sim, {11, 10});
+  CHECK(sg.layout == Layout::Terminus && sg.known && sg.builds());
+  CHECK_EQ(sg.station, l.a);
+  CHECK(place_proposal(sim, 11, 10).ok);
+  // the far end is still a terminus of one platform: asked there, at its track, and from the first station's fan
+  sg = suggest_signals(sim, {17, 10});
+  CHECK(sg.layout == Layout::Terminus && sg.known && sg.builds());
+  CHECK_EQ(sg.station, l.b);
+  CHECK(suggest_signals(sim, {14, 10}).station == l.b);
+  CHECK(place_proposal(sim, 14, 10).ok);
+  CHECK_EQ(int(signals(sim).size()), 4);
+  sg = suggest_signals(sim, {11, 10});
+  CHECK(sg.known && !sg.builds());
+  CHECK_EQ(new_signals(sg), 0);
+  l.train_at(5, 10, false, false);
+  l.train_at(18, 10, true, true);
+  CHECK(run_clean(sim, 18000) >= 10);
+  l.train_at(5, 9, false, false);
+  CHECK(run_clean(sim, 18000) >= 6);
+}
+
+TEST(helper_proposal_fixes_a_deadlock_and_frees_the_depot) {
+  // the playtest's finding 22: one line, a second train held in its depot; the hint leads to the proposal
+  Single l(26);
+  Sim& sim = l.sim;
+  const uint32_t d = sim.exec(BuildDepot{{12, 11}, Edge::S}).depots_added.front().id;
+  l.train_at(5, 10, false, false);
+  CHECK(sim.exec(BuyVehicle{d, VehicleKind::TankEngine}).ok);
+  const uint32_t t2 = sim.trains().back().id;
+  CHECK(sim.exec(AddOrder{t2, -1, OrderKind::Station, l.a}).ok);
+  CHECK(sim.exec(AddOrder{t2, -1, OrderKind::Station, l.b}).ok);
+  CHECK(sim.exec(StartStopTrain{t2, false}).ok);
+  for (int i = 0; i < 400; ++i) sim.step();
+  bool held = false;
+  TileXY fix;
+  for (const Hint& h : hints(sim))
+    if (h.kind == HintKind::DepotBlocked) {
+      held = true;
+      CHECK(h.fix);
+      fix = h.fix_at;
+    }
+  CHECK(held);
+  const Suggestion sg = suggest_signals(sim, fix);
+  CHECK(sg.layout == Layout::Terminus && sg.builds());
+  CHECK(place_proposal(sim, fix.x, fix.y).ok);
+  // the second train comes out and both run
+  CHECK(run_clean(sim, 18000) >= 6);
+  CHECK(sim.train(t2).stops >= 6);
+  for (const Hint& h : hints(sim)) CHECK(h.kind != HintKind::DepotBlocked);
+}

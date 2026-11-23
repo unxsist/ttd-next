@@ -180,8 +180,8 @@ built with its signals by the same `PlaceSuggested`, one undo step, `test` equal
 eight platform tiles are free; each new signal costs what a signal costs (`16-goods-and-stock.md`).
 
 - **A terminus with one platform at the end of a single line** (one platform row, one open end, no fan), when the line
-  from it comes to the next station (its platform or its fan) with no passing loop or branch before it: **a second
-  platform** beside the first, as long as the first, joined to the line on the second tile past the platform end (a
+  from it comes to the next station (its platform or its fan) with no passing loop or branch before it, or to a loop
+  the work built (signalled the lean way, below): **a second platform** beside the first, as long as the first, joined to the line on the second tile past the platform end (a
   straight tile after the new platform, a corner tile beside the line, a corner piece on the line), so both platforms
   keep a plain tile at their end for a signal. Where that second tile cannot take the junction (the line bends there,
   or it is a crossing or a structure), the join is on the first tile past the platform (then the first platform has no
@@ -191,8 +191,8 @@ eight platform tiles are free; each new signal costs what a signal costs (`16-go
   each platform's end, facing the trains that leave. None facing in: on a single line a train waiting outside a full
   terminus stands in the way of the train that must leave it. Without that signal an arriving train reserves its way
   from the passing place before (a loop, or the other station's platform) right into a free platform and waits there
-  until it can. (TTD players signal single lines the same way.) With a loop or a branch on the line the terminus keeps
-  the answer above: it is not the place where trains fail to pass.
+  until it can. (TTD players signal single lines the same way.) With a branch on the line, or a loop built by hand
+  (bare, or signalled with all six signals), the terminus keeps the answer above, as in step 1c.
 - **A plain single line** pointed at more than 4 tiles from a station or junction, when the stretch through the point
   runs between two stations or junctions (either may be a depot's joining tile): **a passing loop.** Its standing room
   is the longest train on the map plus a tile, at least three tiles; the loop takes that plus two tiles of the line.

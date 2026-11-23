@@ -38,6 +38,7 @@ uint64_t hint_id(HintKind k, const std::vector<uint32_t>& trains, uint64_t extra
 bool fix_at(const Sim& sim, TileXY t) {
   const Suggestion sg = suggest_signals(sim, t);
   if (!sg.known) return false;
+  if (sg.builds()) return true;  // 2b: a passing place the helper would build
   for (const SuggestedSignal& x : sg.signals)
     if (!x.exists) return true;
   return !sg.remove.empty();
@@ -146,6 +147,11 @@ std::vector<Hint> hints(const Sim& sim) {
       h.trains = {t.id};
       h.tile = at;
       h.since = s.tick - uint64_t(t.sig_wait);
+      // 2b (signals-2): the passing place the line outside the doors lacks, when the helper has one
+      if (const Depot* dp = s.find_depot(t.depot)) {
+        h.fix = fix_at(sim, dp->tile);
+        h.fix_at = dp->tile;
+      }
       h.id = uint32_t(hint_id(h.kind, h.trains, 0));
       out.push_back(h);
     } else if (!cyc && !t.depot && t.wait_kind && t.sig_wait >= kLongWait) {

@@ -594,6 +594,10 @@ int main(int argc, char** argv) {
                       g.exists ? " (there)" : "", wb::suggest_why_text(g.why));
         for (const wb::SignalAt& r : sg.remove)
           std::printf("  remove %d %d %s\n", r.tile.x, r.tile.y, pn[uint8_t(r.piece)]);
+        // 2b: the passing place it would build, or what is in its way
+        for (const wb::SuggestedPiece& q : sg.platforms) std::printf("  platform %d %d %s\n", q.tile.x, q.tile.y, pn[uint8_t(q.piece)]);
+        for (const wb::SuggestedPiece& q : sg.track) std::printf("  track %d %d %s\n", q.tile.x, q.tile.y, pn[uint8_t(q.piece)]);
+        if (sg.layout == wb::Layout::SingleLine) std::printf("  in the way at %d %d\n", sg.blocked_at.x, sg.blocked_at.y);
       } else if (op == "watch") {
         // 1c: run N ticks and watch the railway: the longest a train stood at a signal or in a depot, deadlocks, lost
         // trains, crashes, stops (the demo railway's proof)
@@ -891,6 +895,14 @@ int main(int argc, char** argv) {
           for (const wb::Hint& hn : wb::hints(sim)) n += arg == wb::hint_key(hn.kind) ? 1 : 0;
           good = n == std::atoi(arg2.c_str());
           if (!good) std::printf("  (%d %s hints)\n", n, arg.c_str());
+        } else if (what == "builds") {  // 2b: expect builds x y <platform tiles> <track pieces>
+          std::string ys, a2, a3;
+          ss >> ys >> a2 >> a3;
+          const wb::Suggestion sg = wb::suggest_signals(sim, {std::atoi(arg.c_str()), std::atoi(ys.c_str())});
+          good = sg.known && int(sg.platforms.size()) == std::atoi(a2.c_str()) && int(sg.track.size()) == std::atoi(a3.c_str());
+          if (!good)
+            std::printf("  (suggestion %s, %zu platform tiles, %zu track pieces)\n", wb::layout_key(sg.layout),
+                        sg.platforms.size(), sg.track.size());
         } else if (what == "suggest") {
           std::string ys, lk, ns;
           ss >> ys >> lk >> ns;

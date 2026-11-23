@@ -892,6 +892,15 @@ void chain_price(const State& s, const Command& cmd, Outcome& o, UndoEntry* e) {
     for (const SignalAt& a : o.signals_added)
       if (!sig_on(s, a.tile, a.piece)) ++fresh;
     add_cost(cost, Good::Timber, fresh * kCostSignal);
+    // signals-2 (2b): a proposal's platform tiles (PlaceSuggested) are priced as a BuildStation's: free up to eight
+    if (!o.platforms_added.empty()) {
+      int64_t before = 0;
+      if (auto it = s.station_tiles.find(o.station); it != s.station_tiles.end()) before = int64_t(it->second.size());
+      const int64_t after = before + int64_t(o.platforms_added.size());
+      add_cost(cost, Good::Timber,
+               (std::max<int64_t>(0, after - kFreeStationTiles) - std::max<int64_t>(0, before - kFreeStationTiles)) *
+                   kCostStationTile);
+    }
   } else if (auto* bb = std::get_if<BuildBridge>(&cmd)) {
     (void)bb;
     for (const Bridge& b : o.bridges_added) {

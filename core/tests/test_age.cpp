@@ -1203,3 +1203,70 @@ TEST(age_save_info_and_bad_bytes) {
     CHECK_EQ(t.state_hash(), sim.state_hash());
   }
 }
+
+// ---- round 2: towns that grow like towns (docs/rules/19-passengers-and-towns.md) ----
+
+TEST(age_town_rebuilds_its_centre_as_it_climbs) {
+  Line l;
+  Sim& sim = l.sim;
+  detail::State& s = raw(sim);
+  detail::town_points(s, l.ta, 400000);
+  // a hamlet rebuilds nothing; the count of houses never falls while it grows
+  uint32_t last = sim.town(l.ta)->houses;
+  bool fell = false, rebuilt_as_hamlet = false;
+  for (int i = 0; i < 120000 && sim.town(l.ta)->houses < kTownHouses + 12; ++i) {
+    sim.step();
+    const uint32_t h = sim.town(l.ta)->houses;
+    fell = fell || h < last;
+    last = h;
+    if (sim.town(l.ta)->size == TownSize::Hamlet && has_event(sim, ChainEventKind::HouseRebuilt)) rebuilt_as_hamlet = true;
+    if (i % 600 == 0) {  // a rebuild's site is a site of its own kind and is no new house
+      const TownGrowth g = growth(sim, l.ta);
+      if (!g.sites.empty() && g.sites[0].kind == SiteKind::Rebuild) CHECK(sim.tile(g.sites[0].tile).house.site);
+    }
+  }
+  CHECK(!fell && !rebuilt_as_hamlet);
+  CHECK(sim.town(l.ta)->size == TownSize::Town);
+  // the six cottages it began with stood in the middle: most are terraces, shops or landmarks now
+  int still_cottage = 0, landmarks[kHouseKindCount] = {};
+  for (int x : {7, 8, 9, 11, 12, 13})
+    if (sim.tile({x, 29}).house.house && sim.tile({x, 29}).house.kind == HouseKind::Cottage) ++still_cottage;
+  CHECK(still_cottage <= 2);
+  int dense = 0, houses = 0;
+  for (TileXY t : sim.town_tiles(l.ta)) {
+    const TileInfo ti = sim.tile(t);
+    if (ti.kind != TileKind::House) continue;
+    ++houses;
+    ++landmarks[size_t(ti.house.kind)];
+    if (std::max(std::abs(t.x - 10), std::abs(t.y - 30)) <= 2 &&
+        (ti.house.kind == HouseKind::Terrace || ti.house.kind == HouseKind::Shop))
+      ++dense;
+  }
+  CHECK(dense >= 4);
+  // what a town has: one church, an inn, a town hall and its square
+  CHECK_EQ(landmarks[size_t(HouseKind::Church)], 1);
+  CHECK_EQ(landmarks[size_t(HouseKind::Inn)], 1);
+  CHECK_EQ(landmarks[size_t(HouseKind::TownHall)], 1);
+  CHECK_EQ(landmarks[size_t(HouseKind::Square)], 1);
+  CHECK(has_event(sim, ChainEventKind::HouseRebuilt));
+  CHECK(landmarks[size_t(HouseKind::Cottage)] + landmarks[size_t(HouseKind::Farmhouse)] > 0);  // the edge stays low
+  // the town's count is its house tiles (a rebuild adds none)
+  CHECK_EQ(uint32_t(houses), sim.town(l.ta)->houses);
+  // streets in the town's own manner: not every row of the grid is built
+  int road_rows = 0;
+  for (int y = 14; y <= 46; ++y) {
+    int n = 0;
+    for (int x = 0; x < 30; ++x) n += sim.tile({x, y}).kind == TileKind::Road && sim.tile({x, y}).road.town == l.ta ? 1 : 0;
+    road_rows += n >= 4 ? 1 : 0;
+  }
+  CHECK(road_rows >= 1 && road_rows <= 5);
+  // the same after a save in the middle of it all
+  Sim other;
+  CHECK(other.load(sim.save()));
+  CHECK_EQ(other.state_hash(), sim.state_hash());
+  for (int i = 0; i < 6000; ++i) {
+    sim.step();
+    other.step();
+  }
+  CHECK_EQ(other.state_hash(), sim.state_hash());
+}

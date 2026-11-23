@@ -89,6 +89,7 @@ constexpr int32_t kHousePointsBase = 60;      // a new house needs this many poi
 constexpr int32_t kHousePointsPerHouse = 4;   // ... plus this many per house the town already has
 constexpr int32_t kSiteTicks = 600;           // a building site stands 20 seconds, then the house does
 constexpr int kTownReach = 16;                // a town builds no further than this from its centre
+constexpr int32_t kRebuildShare = 3;          // rebuilding a house larger costs a third of a new house's points
 constexpr int32_t kRecentTicks = 9000;        // "recent" in the views: the last five game minutes
 // costs and locks of the age (timber as before; iron for the big things)
 constexpr int64_t kStationTilesStart = 10;    // a station of up to 10 platform tiles is open from the start
@@ -427,6 +428,7 @@ enum class ChainEventKind : uint8_t {
   CoalBack = 7,      // coal is in the stock again and no train crawls
   SourceWoke = 8,    // source `works` woke (its node opened); `tile` its south-west tile
   SiteStarted = 9,   // a building site began in `town` at `tile` (a house or a piece of street)
+  HouseRebuilt = 10, // round 2: a house in `town` at `tile` stands again, rebuilt larger (or as a landmark)
 };
 struct ChainEvent {
   uint64_t seq = 0;

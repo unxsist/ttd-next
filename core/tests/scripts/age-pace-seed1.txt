@@ -234,7 +234,7 @@ expect since 139 160
 towns
 untilnode 5 300000
 clock The next age opens
-expect since 163 187
+expect since 163 200
 expect ageclosed 1
 expect houses 3 70
 expect node 5 open

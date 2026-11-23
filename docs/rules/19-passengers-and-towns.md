@@ -59,14 +59,25 @@ A town gathers **growth points**:
   When the town reaches a larger class its rings widen and those plots are filled in.
 - **The street grid.** Streets may run along every third or every fourth row and column counted from the town's
   centre: whichever spacing the town's own streets already follow best (the map maker's side streets come every
-  three or four tiles; found once per town, then kept). A tile on that grid is never a plot: it is kept for a street,
-  so houses cannot seal a town in.
-- **When no plot is free the town lays one piece of street** instead (free, a ten-second site): one tile of the grid
-  next to a road of the town and in line with it (a street lengthened, or a side street begun where grid lines
-  cross), the one nearest the centre. Where it meets another of the town's roads along the grid the two join; it
-  never runs beside another road (no street two tiles wide), never from a lane or a level crossing. The next houses
-  then stand beside it. Nearest first keeps a town compact; it builds no further than 16 tiles from its centre
-  (`kTownReach`: room for some two hundred houses).
+  three or four tiles; found once per town, then kept, with the axis of its main street). A tile on that grid is
+  never a plot: it is kept for a street, so houses cannot seal a town in.
+- **When no plot is free the town lays one piece of street** instead (free, a ten-second site), next to a road of the
+  town and in line with it, the one nearest the centre. Where it meets another of the town's roads along the grid the
+  two join; it never runs beside another road (no street two tiles wide), never from a level crossing.
+- **Streets in the town's own manner** (round 2; the map maker's, `11-towns-and-roads.md`), not a lattice:
+  - **the main street lengthens first** (through the centre along the town's own axis; it is preferred over
+    everything else at the same distance);
+  - **side streets** leave it at right angles where this town has one (four places in five, fixed by the map; a
+    crossroads at the centre of a village or larger), and only as long as its class allows (2 tiles for a hamlet, 4
+    for a village, 6 for a town, 9 for a city, shorter away from the centre, a tile or two of chance): so some stop
+    short, some places have none, and the blocks differ;
+  - **back streets**, parallel to the main street, come only to a town or a city (one each side for a town, three for
+    a city), block by block, seven in ten;
+  - where the main street cannot go on (water, track, a steep bank) the town turns into the side street there: that
+    is its bend;
+  - **only when none of these is left** does the town lay any other piece of its grid, so it is never sealed in; laid
+    far out for the town's class such a piece is a **lane** (drawn plainer; farmhouses and cottages stand along it,
+    its plots come last, it only goes straight on).
 - **A town levels the ground it builds on**, as TTD's towns do: a plot or street tile whose corners differ by one
   level is made flat (the level that moves fewest corners), if every corner that moves touches only open land (no
   track, station, depot, works, road, house, river, water, bridge above or tunnel below) and stays within one level
@@ -77,13 +88,19 @@ A town gathers **growth points**:
 - If there is no plot and no street can be laid, the town **waits** with its points (`TownGrowth::blocked`) and tries
   again every ten seconds: track round a town can box it in, and removing the track lets it grow again.
 - **What is built** follows the class and how far from the centre the plot lies: terraced houses and shops in the
-  middle, cottages further out, farmhouses at the edge; a hamlet builds cottages and farmhouses. The first house after
-  a town becomes a village is its church, if it has none; a town gets an inn and a town hall the same way.
+  middle, cottages further out, farmhouses at the edge; a hamlet builds cottages and farmhouses.
+- **The centre fills in** (round 2). From a village on, **every third building site is a house rebuilt larger**
+  instead of a new one (`SiteKind::Rebuild`, 20 seconds, a third of a new house's points, `kRebuildShare`; the count
+  of houses stays): the cottage or farmhouse nearest the centre becomes a terrace or a shop, in the innermost ring
+  for a village, the two inner rings for a town, three for a city. **The landmarks arrive with the class**, each on a
+  house near the centre (or on a free plot there): a church for a village; an inn, a town hall and a market square
+  beside it for a town; a second church and a second inn for a city. A landmark comes before a plain rebuild. When
+  there is no plot and no street left the centre still fills in. `ChainEvent::HouseRebuilt` when one stands.
 - **Undo.** A tile a town has built on, or whose land it moved, cannot be brought back by undoing an older step: the
   undo steps that touched that tile (and the steps before them) are forgotten. Nothing else of the player's is
   touched.
-- Measured on seeds 1, 2, 7 and 11 with every town given points to spare: 19 of 20 towns grew by 73 to 89 houses in
-  forty game minutes (every one past a city's 70); one hamlet hemmed in by water stopped at 22.
+- Measured on seeds 1, 3, 7 and 36 with every town given points to spare (round 2): all 20 towns became cities
+  within an hour (92 to 141 houses); one of them then ran out of room at 96.
 
 ## Classes
 

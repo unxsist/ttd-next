@@ -106,7 +106,8 @@ TownSize town_tier(uint32_t houses);
 uint32_t tier_houses(TownSize tier);       // the houses at which that class begins (a hamlet: 0)
 const char* town_tier_key(TownSize tier);  // "hamlet", "village", "town", "city" (language key "town_<key>")
 
-enum class SiteKind : uint8_t { House = 0, Street = 1 };
+// Rebuild (round 2): a house of the town being rebuilt larger (`house` is what it becomes; the house count stays).
+enum class SiteKind : uint8_t { House = 0, Street = 1, Rebuild = 2 };
 struct SiteView {
   TileXY tile;
   SiteKind kind = SiteKind::House;

@@ -184,6 +184,7 @@ void grow_box(Town& tw, TileXY t) {
 struct Grid {
   TileXY c;
   int gap = 4;
+  bool axis_x = true;  // the main street runs along X (through the centre)
   bool row(TileXY t) const { return ((t.y - c.y) % gap + gap) % gap == 0; }
   bool col(TileXY t) const { return ((t.x - c.x) % gap + gap) % gap == 0; }
   bool on(TileXY t) const { return row(t) || col(t); }
@@ -203,6 +204,38 @@ int find_gap(const State& s, const Town& tw) {
       on4 += (dx % 4 == 0 || dy % 4 == 0) ? 1 : 0;
     }
   return on3 > on4 ? 3 : 4;
+}
+
+// The main street's axis: the one with more of the town's street tiles on the row or column through the centre.
+bool find_axis_x(const State& s, const Town& tw) {
+  int row = 0, col = 0;
+  for (int x = tw.lo.x; x <= tw.hi.x; ++x) row += town_road(s, {x, tw.centre.y}, uint16_t(tw.id)) ? 1 : 0;
+  for (int y = tw.lo.y; y <= tw.hi.y; ++y) col += town_road(s, {tw.centre.x, y}, uint16_t(tw.id)) ? 1 : 0;
+  return row >= col;
+}
+
+// Would the map maker have laid this piece of street (docs/rules/19, "Streets in the town's own manner")? The main
+// street always; a side street if this town has one there (four in five places) and it is not yet as long as its
+// class allows (longer near the centre); a back street, parallel to the main street, only in a town or city, block by
+// block. `lane`: it lies so far out that it is a lane.
+bool organic_street(const State& s, const Town& tw, const Grid& g, TileXY t, bool along_x) {
+  const int base = tw.size == TownSize::Hamlet ? 2 : tw.size == TownSize::Village ? 4 : tw.size == TownSize::Town ? 6 : 9;
+  const int dx = t.x - g.c.x, dy = t.y - g.c.y;
+  const uint64_t town = s.seed * 0x9e3779b97f4a7c15ull + uint64_t(tw.id) * 0xbf58476d1ce4e5b9ull;
+  if (along_x == g.axis_x) {
+    const int off = g.axis_x ? dy : dx;       // which street parallel to the main street (0: the main street itself)
+    if (off == 0) return true;
+    if (uint8_t(tw.size) < uint8_t(TownSize::Town)) return false;
+    const int j = off / g.gap, seg = (g.axis_x ? dx : dy) / g.gap + ((g.axis_x ? dx : dy) < 0 ? -1 : 0);
+    if (std::abs(j) > (tw.size == TownSize::Town ? 1 : 3)) return false;
+    return hash64(town + uint64_t(j + 64) * 977 + uint64_t(seg + 64) * 131 + 3) % 100 < 70;
+  }
+  const int k = (g.axis_x ? dx : dy) / g.gap;  // which side street along the main street
+  const int out = std::abs(g.axis_x ? dy : dx);   // how far from the main street
+  const int side = (g.axis_x ? dy : dx) > 0 ? 1 : 0;
+  const uint64_t h = hash64(town + uint64_t(k + 64) * 131 + uint64_t(side) * 7 + 1);
+  if (!(k == 0 && tw.size != TownSize::Hamlet) && h % 100 >= 80) return false;
+  return out <= std::max(2, base - std::abs(k) / 2 + int((h >> 8) % 3));
 }
 
 struct Plot {
@@ -294,6 +327,7 @@ struct Street {
   int64_t score = 0;
   TileXY from, to;
   Edge dir = Edge::E;  // from -> to
+  bool lane = false;   // it is laid as a lane (far out, beyond what the town's streets would be)
 };
 
 // The best piece of street to lay: one tile of the town's street grid, next to a road of the town and in line with
@@ -307,10 +341,12 @@ bool best_street(const State& s, const Town& tw, const Grid& grid, uint32_t trie
       const TileXY r{x, y};
       if (!town_road(s, r, id)) continue;
       const TileData& d = s.td(r);
-      if (d.pieces || (d.road & kRoadLane)) continue;  // not from a level crossing, not from a lane
+      if (d.pieces) continue;  // not from a level crossing
       const uint8_t sides = d.road & kRoadSides;
       for (int e = 0; e < 4; ++e) {
         if (sides & ebit(Edge(e))) continue;
+        // a lane only goes straight on
+        if ((d.road & kRoadLane) && sides != ebit(opposite(Edge(e)))) continue;
         const TileXY t = across(r, Edge(e));
         // along a row of the grid going west or east, along a column going south or north
         if (!grid.line(t, Edge(e))) continue;
@@ -333,13 +369,86 @@ bool best_street(const State& s, const Town& tw, const Grid& grid, uint32_t trie
         if (!clear) continue;
         const int64_t d2 = int64_t(t.x - tw.centre.x) * (t.x - tw.centre.x) + int64_t(t.y - tw.centre.y) * (t.y - tw.centre.y);
         const int64_t noise = int64_t(hash64(s.seed * 0x632be59bd9b4e019ull + s.ti(t) + uint64_t(tries) * 131) % 900);
-        const int64_t score = d2 * 1000 + noise + (flat_tile(s, t) ? 0 : 2500);
+        // in the town's own manner first: the main street ahead of the rest; what the map maker would not have laid
+        // only when nothing else is left (so a town never seals itself), and far out as a lane
+        const bool along_x = edge_axis(Edge(e)) == Axis::X;
+        const bool main_street = along_x == grid.axis_x && (grid.axis_x ? t.y == grid.c.y : t.x == grid.c.x);
+        const bool organic = !(d.road & kRoadLane) && organic_street(s, tw, grid, t, along_x);
+        const int zone = std::min(3, cheb(t, tw.centre) * 4 / (std::max(2, reach_of(tw.size)) + 2));
+        const int64_t score = d2 * (main_street ? 600 : 1000) + noise + (flat_tile(s, t) ? 0 : 2500) +
+                              (organic ? 0 : 50000000);
         if (!found || score < out.score || (score == out.score && s.ti(t) < s.ti(out.to))) {
           found = true;
           out.score = score;
           out.from = r;
           out.to = t;
           out.dir = Edge(e);
+          out.lane = (d.road & kRoadLane) || (!organic && zone == 3);
+        }
+      }
+    }
+  return found;
+}
+
+// A house to rebuild larger as the town climbs (docs/rules/19, "The centre fills in"): the landmark the town's
+// class still lacks, on a house near the centre; else a cottage or farmhouse in the middle rings made a terrace or a
+// shop. The nearest the centre first. False: nothing to rebuild.
+bool best_rebuild(const State& s, const Town& tw, uint32_t tries, TileXY& at, HouseKind& kind) {
+  if (tw.size == TownSize::Hamlet) return false;
+  const int r = std::max(2, reach_of(tw.size));
+  int churches = 0, inns = 0, halls = 0, squares = 0;
+  TileXY hall{-99, -99};
+  for (int y = tw.lo.y; y <= tw.hi.y; ++y)
+    for (int x = tw.lo.x; x <= tw.hi.x; ++x) {
+      const TileData& d = s.td({x, y});
+      if (d.town != tw.id || !d.house) continue;
+      const HouseKind k = HouseKind(d.house - 1);
+      churches += k == HouseKind::Church;
+      inns += k == HouseKind::Inn;
+      squares += k == HouseKind::Square;
+      if (k == HouseKind::TownHall) ++halls, hall = {x, y};
+    }
+  const bool town = uint8_t(tw.size) >= uint8_t(TownSize::Town), city = tw.size == TownSize::City;
+  // the landmark wanted next, and the rings it may stand in
+  bool want = true;
+  HouseKind mark = HouseKind::Church;
+  int zmin = 0, zmax = 1;
+  if (!churches) mark = HouseKind::Church;
+  else if (town && !inns) mark = HouseKind::Inn;
+  else if (town && !halls) mark = HouseKind::TownHall, zmax = 0;
+  else if (town && halls && !squares) mark = HouseKind::Square;
+  else if (city && churches < 2) mark = HouseKind::Church, zmin = 1, zmax = 2;
+  else if (city && inns < 2) mark = HouseKind::Inn, zmin = 1, zmax = 2;
+  else want = false;
+  bool found = false, found_mark = false;
+  int64_t best = 0;
+  for (int y = tw.lo.y; y <= tw.hi.y; ++y)
+    for (int x = tw.lo.x; x <= tw.hi.x; ++x) {
+      const TileData& d = s.td({x, y});
+      if (d.town != tw.id || !d.house || (d.house_info & kHouseSite)) continue;
+      const HouseKind k = HouseKind(d.house - 1);
+      if (k != HouseKind::Cottage && k != HouseKind::Farmhouse && !(want && k == HouseKind::Terrace)) continue;
+      const TileXY t{x, y};
+      const int zone = std::min(3, cheb(t, tw.centre) * 4 / (r + 2));
+      bool as_mark = want && zone >= zmin && zone <= zmax;
+      if (want && mark == HouseKind::Square)  // the square lies by the town hall
+        as_mark = std::abs(x - hall.x) + std::abs(y - hall.y) <= 2;
+      const bool denser = (k == HouseKind::Cottage || k == HouseKind::Farmhouse) &&
+                          (zone == 0 || (zone == 1 && town) || (zone == 2 && city));
+      if (!as_mark && !denser) continue;
+      if (found_mark && !as_mark) continue;  // a landmark comes before a plain rebuild
+      const int64_t d2 = int64_t(x - tw.centre.x) * (x - tw.centre.x) + int64_t(y - tw.centre.y) * (y - tw.centre.y);
+      const int64_t score = d2 * 1000 + int64_t(hash64(s.seed * 0x2545f4914f6cdd1dull + s.ti(t) + uint64_t(tries) * 71) % 900);
+      if (!found || (as_mark && !found_mark) || score < best) {
+        found = true;
+        found_mark = as_mark;
+        best = score;
+        at = t;
+        if (as_mark) kind = mark;
+        else {
+          const uint32_t pick = uint32_t(hash64(s.seed * 0x9e3779b97f4a7c15ull + s.ti(t) * 0x94d049bb133111ebull + 11) % 100);
+          kind = zone == 0 ? (pick < 58 ? HouseKind::Terrace : HouseKind::Shop)
+                           : zone == 1 ? (pick < 70 ? HouseKind::Terrace : HouseKind::Shop) : HouseKind::Terrace;
         }
       }
     }
@@ -373,6 +482,14 @@ void finish_site(State& s, Town& tw, TownGrow& g) {
       }
       if (!s.sandbox) ++s.research_rev;
     }
+  } else if (SiteKind(g.site_kind) == SiteKind::Rebuild) {  // the house stands again, larger; the count is as it was
+    TileData& d = s.td(g.site);
+    if (d.house && (d.house_info & kHouseSite) && d.town == tw.id) {
+      d.house_info = uint8_t(d.house_info & ~kHouseSite);
+      s.bump();
+      s.mark_tile(s.ti(g.site));
+      send(s, ChainEventKind::HouseRebuilt, tw, g.site);
+    }
   }
   g.site_ticks = 0;
   ++s.towns_rev;
@@ -383,12 +500,38 @@ void start_site(State& s, Town& tw, TownGrow& g) {
   const int32_t need = kHousePointsBase + kHousePointsPerHouse * int32_t(tw.houses);
   if (g.growth < need) return;
   if (g.blocked && s.tick % kRetryTicks != 0) return;
-  ++g.tries;
   const uint16_t id = uint16_t(tw.id);
-  if (g.grid != 3 && g.grid != 4) g.grid = uint8_t(find_gap(s, tw));  // once, then kept (saved)
-  const Grid grid{tw.centre, g.grid};
+  // its street grid, found once and kept (saved in one byte: the spacing, and the main street's axis)
+  if ((g.grid & 15) != 3 && (g.grid & 15) != 4) g.grid = uint8_t(find_gap(s, tw));
+  if (!(g.grid & 16)) g.grid = uint8_t((g.grid & 15) | 16 | (find_axis_x(s, tw) ? 32 : 0));
+  const Grid grid{tw.centre, g.grid & 15, (g.grid & 32) != 0};
+  // every third site is a house near the centre rebuilt larger, when the town's class has one to rebuild
+  auto rebuild = [&]() {
+    TileXY at;
+    HouseKind kind = HouseKind::Terrace;
+    if (!best_rebuild(s, tw, g.tries + 1, at, kind)) return false;
+    ++g.tries;
+    s.bump();
+    forget_undo(s, s.ti(at));
+    TileData& d = s.td(at);
+    const int zone = std::min(3, cheb(at, tw.centre) * 4 / (std::max(2, reach_of(tw.size)) + 2));
+    d.house = uint8_t(uint8_t(kind) + 1);
+    d.house_info = uint8_t((d.house_info & 3) | (zone << 2) | kHouseSite);
+    s.mark_tile(s.ti(at));
+    g.growth -= need / kRebuildShare;
+    g.site = at;
+    g.site_kind = uint8_t(SiteKind::Rebuild);
+    g.site_ticks = kSiteTicks;
+    g.site_start = s.tick;
+    g.blocked = 0;
+    ++s.towns_rev;
+    send(s, ChainEventKind::SiteStarted, tw, at);
+    return true;
+  };
+  if (g.tries % 3 == 2 && rebuild()) return;
   Plot pl;
-  if (best_plot(s, tw, grid, g.tries, pl)) {
+  if (best_plot(s, tw, grid, g.tries + 1, pl)) {
+    ++g.tries;
     int zone = 0;
     const HouseKind k = house_for(s, tw, pl, g.tries, zone);
     s.bump();  // a new revision first: the change log lists the tiles under it
@@ -409,19 +552,20 @@ void start_site(State& s, Town& tw, TownGrow& g) {
     return;
   }
   Street st;
-  if (best_street(s, tw, grid, g.tries, st)) {
+  if (best_street(s, tw, grid, g.tries + 1, st)) {
+    ++g.tries;
     s.bump();
     claim(s, st.to, id);
     forget_undo(s, s.ti(st.from));
     s.td(st.from).road = uint8_t(s.td(st.from).road | ebit(st.dir));
-    s.td(st.to).road = uint8_t((s.td(st.to).road & ~kRoadLane) | ebit(opposite(st.dir)));
+    s.td(st.to).road = uint8_t((s.td(st.to).road & ~kRoadLane) | ebit(opposite(st.dir)) | (st.lane ? kRoadLane : 0));
     // where the new tile meets another road of the town along the grid, the two join (a crossroads closes)
     for (int e = 0; e < 4; ++e) {
       const TileXY n = across(st.to, Edge(e));
       if (n == st.from || !town_road(s, n, id) || s.td(n).pieces || !flat_tile(s, n)) continue;
       if (!grid.line(st.to, Edge(e))) continue;
       forget_undo(s, s.ti(n));
-      s.td(n).road = uint8_t((s.td(n).road & ~kRoadLane) | ebit(opposite(Edge(e))));
+      s.td(n).road = uint8_t(s.td(n).road | ebit(opposite(Edge(e))));
       s.td(st.to).road = uint8_t(s.td(st.to).road | ebit(Edge(e)));
       s.mark_tile(s.ti(n));
     }
@@ -437,6 +581,7 @@ void start_site(State& s, Town& tw, TownGrow& g) {
     send(s, ChainEventKind::SiteStarted, tw, st.to);
     return;
   }
+  if (rebuild()) return;  // no plot and no street: the centre can still fill in
   if (!g.blocked) {
     g.blocked = 1;
     ++s.towns_rev;

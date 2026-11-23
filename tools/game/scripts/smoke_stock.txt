@@ -110,7 +110,6 @@ expect passengers 3 >= 5
 expect passengers 4 >= 1
 until stock 1 120 300
 expect stock_ui trend timber up
-expect stock_ui pile timber >= 2
 warp 1
 speed 0
 cmd buy 2 0
@@ -125,6 +124,7 @@ expect trains 2
 # the second train was paid in timber just now: the change a minute stays up (payments kept out of it)
 wait 4
 expect stock_ui trend timber up
+waitsec 3
 xmouse ui:stock_1
 wait 20
 expect stock_ui card timber
@@ -263,7 +263,16 @@ warp 400
 until stock 2 60 300
 expect stock coal >= 60
 speed 0
-wait 4
+waitsec 3
+# the pile follows its count: coal (60 to 100) lies little; with the thresholds at 1 and 2 it lies as the largest
+expect stock_ui pile coal = 1
+console wb.Set ui.stock_pile_some 1
+console wb.Set ui.stock_pile_much 2
+waitsec 1
+expect stock_ui pile coal = 3
+console wb.Set ui.stock_pile_some 100
+console wb.Set ui.stock_pile_much 800
+waitsec 1
 xmouse ui:stock_2
 wait 20
 expect stock_ui card coal

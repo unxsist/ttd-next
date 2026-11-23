@@ -279,13 +279,14 @@ void FWbHud::StockStrip(float Dt)
 		if (bBump) { D.PushXf(FVector2f(0.0f, 0.0f), 1.0f + FMath::Clamp(Bump, -0.12f, 0.16f), FVector2f(Wr.X + Wr.W * 0.5f, Wr.Y + Wr.H * 0.5f), 1.0f); }
 		D.Well(Wr, bHov ? EWbLook::Hover : EWbLook::Normal);
 		const FName Pile = PileName(*G, Size);
-		if (!Pile.IsNone()) { D.Picture(Pile, Wr.Inset(2.0f)); }
+		const float Have = D.M.To(WbKey(TEXT("stock_have"), Good), Show > 0 ? 1.0f : 0.3f, 90.0f);     // nothing in stock: the little pile faint
+		if (!Pile.IsNone()) { D.Picture(Pile, Wr.Inset(2.0f), FWbCol(1.0f, 1.0f, 1.0f, Have)); }
 		else
 		{
 			// a good with no pile pictures yet: its own picture, smaller when there is less
 			const float K = Size == 3 ? 1.0f : Size == 2 ? 0.82f : 0.64f;
 			const float S = (Ws - 6.0f) * K;
-			D.PictureOr(C.Picture, TEXT("goods"), FWbRect(Wr.X + (Ws - S) * 0.5f, Wr.B() - 3.0f - S, S, S));
+			D.PictureOr(C.Picture, TEXT("goods"), FWbRect(Wr.X + (Ws - S) * 0.5f, Wr.B() - 3.0f - S, S, S), false, Have);
 		}
 		if (Warn > 0.0f) { D.Stroke(Wr, WarnC.MulA(0.8f * Warn), L.RadiusWell, 1.5f, false); }
 		// a picture landed: a light crosses the well and a ring leaves it; a good that came into play rings wider
@@ -302,7 +303,7 @@ void FWbHud::StockStrip(float Dt)
 		const FFlow* Fl = StockFlowV.Find(Good);
 		const int32 Per = Fl && Fl->bMeasured ? FMath::RoundToInt(Fl->PerMin) : 0;
 		const FString Text = FWbDraw::Num(Show);
-		const float Tw = D.TextW(FWbDraw::Num(C.Count), CountF);     // the width follows the real count: no jitter while rolling
+		const float Tw = FMath::Max(D.TextW(FWbDraw::Num(C.Count), CountF), D.TextW(Text, CountF));     // the real count's width, or the rolling one's while it is wider
 		FString PerText = Per != 0 ? FWbDraw::Num(FMath::Abs(Per)) : FString();
 		const float TriW = 7.0f;
 		float Pw = Per != 0 ? 3.0f + TriW + 2.0f + D.TextW(PerText, TrendF) : 0.0f;
@@ -486,7 +487,7 @@ void FWbHud::StockCard()
 	// what the game truly knows; a row that would be empty is left out
 	float InM = 0.0f, OutM = 0.0f;
 	bool bFlow = false;
-	if (C->bFuel && (C->BurnPerMinute > 0.0f || C->MadePerMinute > 0.0f)) { InM = C->MadePerMinute; OutM = C->BurnPerMinute; bFlow = true; }
+	if (C->bFuel && (C->BurnPerMinute >= 0.5f || C->MadePerMinute >= 0.5f)) { InM = C->MadePerMinute; OutM = C->BurnPerMinute; bFlow = true; }
 	else if (Fl && Fl->bMeasured && (Fl->InPerMin >= 0.5f || Fl->OutPerMin >= 0.5f)) { InM = Fl->InPerMin; OutM = Fl->OutPerMin; bFlow = true; }
 	const bool bShrinks = C->bFuel && C->MinutesLeft > 0.0f && C->BurnPerMinute > C->MadePerMinute;
 	TArray<FName> Steps;
@@ -543,9 +544,7 @@ void FWbHud::StockCard()
 	}
 	// the head: the good larger, its count, and for a fuel that shrinks a clock and the minutes it lasts
 	float Cy = R.Y + Pad;
-	const int32 Size = StockPileV.FindRef(StockCardGood) > 0 ? StockPileV.FindRef(StockCardGood) : 2;
-	const FName Pile(*FString::Printf(TEXT("pile_%s_%d"), *G->Id.ToString(), Size));
-	D.PictureOr(FWbUiPictures::Get().Has(Pile) ? Pile : G->Picture, TEXT("goods"), FWbRect(R.X + Pad, Cy, HeadH, HeadH));
+	D.PictureOr(G->Picture, TEXT("goods"), FWbRect(R.X + Pad, Cy, HeadH, HeadH));     // the good's own picture, filling its square
 	const FString Num = FWbDraw::Num(FMath::Max<int64>(0, C->Count - StockHeld.FindRef(StockCardGood)));
 	D.TextBox(R.X + Pad + HeadH + 8.0f, Cy, HeadH, Num, FWbFont::W(700, 16.0f), C->bEmpty ? L.Neg : C->bLow ? ColAmber : L.Ink);
 	if (bShrinks)
@@ -567,10 +566,8 @@ void FWbHud::StockCard()
 		const FWbFont Ff = L.Number(L.FsNum - 1.0f);
 		float Fx = R.X + Pad + 2.0f;
 		const FString InT = FWbDraw::Num(FMath::RoundToInt(InM)), OutT = FWbDraw::Num(FMath::RoundToInt(OutM));
-		Tri(D, Fx + 4.0f, Cy + FlowH * 0.5f, 8.0f, true, ColUp, Scale); Fx += 12.0f;
-		Fx += D.TextBox(Fx, Cy, FlowH, InT, Ff, ColUp) + 18.0f;
-		Tri(D, Fx + 4.0f, Cy + FlowH * 0.5f, 8.0f, false, ColDown, Scale); Fx += 12.0f;
-		Fx += D.TextBox(Fx, Cy, FlowH, OutT, Ff, ColDown) + 14.0f;
+		if (InM >= 0.5f) { Tri(D, Fx + 4.0f, Cy + FlowH * 0.5f, 8.0f, true, ColUp, Scale); Fx += 12.0f; Fx += D.TextW(InT, Ff); D.TextBox(Fx - D.TextW(InT, Ff), Cy, FlowH, InT, Ff, ColUp); Fx += 18.0f; }
+		if (OutM >= 0.5f) { Tri(D, Fx + 4.0f, Cy + FlowH * 0.5f, 8.0f, false, ColDown, Scale); Fx += 12.0f; Fx += D.TextW(OutT, Ff); D.TextBox(Fx - D.TextW(OutT, Ff), Cy, FlowH, OutT, Ff, ColDown); Fx += 14.0f; }
 		D.Icon(TEXT("time"), Fx, Cy + (FlowH - 13.0f) * 0.5f, 13.0f, L.Ink3);     // a minute
 		Cy += FlowH;
 	}

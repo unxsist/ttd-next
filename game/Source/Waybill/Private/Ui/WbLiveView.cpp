@@ -110,6 +110,15 @@ namespace
 			}
 			return false;
 		case EWbLive::Town:
+			// the chain's town (the id its card has: the core's); the map's labels for a game without the chain's towns
+			if (const FWbTown* Tn = Game->Chain().Town(Id))
+			{
+				// its middle: where the houses stand thickest, the window a small town's worth across
+				const FIntRect C(Tn->Centre.X - 2, Tn->Centre.Y - 2, Tn->Centre.X + 3, Tn->Centre.Y + 3);
+				Box(Tn->Tiles.Area() > 0 ? FIntRect(FMath::Max(Tn->Tiles.Min.X, C.Min.X - 2), FMath::Max(Tn->Tiles.Min.Y, C.Min.Y - 2), FMath::Min(Tn->Tiles.Max.X, C.Max.X + 2), FMath::Min(Tn->Tiles.Max.Y, C.Max.Y + 2)) : C, 5.0);
+				OutWide = FMath::Min(OutWide, 9.0 * Wb::TileUU);
+				return true;
+			}
 			if (AWbWorld* World = Game->GetScenery())
 			{
 				for (const FWbTownLabel& T : World->TownLabels())

@@ -1,0 +1,24 @@
+{
+ "id": "wk_mine_ore_1",
+ "glb": "tiles/wk_mine_ore_1.glb",
+ "tris": 920,
+ "bounds_m": {
+  "min": [
+   2.24,
+   -5.88,
+   -0.2
+  ],
+  "max": [
+   15.08,
+   15.16,
+   3.2367
+  ]
+ },
+ "slots": [
+  "tw_timber",
+  "wk_ore"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "as wk_mine (in place)",
+ "level": 1
+}

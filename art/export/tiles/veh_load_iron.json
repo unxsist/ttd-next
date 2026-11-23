@@ -1,0 +1,24 @@
+{
+ "id": "veh_load_iron",
+ "glb": "tiles/veh_load_iron.glb",
+ "tris": 480,
+ "bounds_m": {
+  "min": [
+   -3.4127,
+   -1.1368,
+   1.225
+  ],
+  "max": [
+   3.4152,
+   1.1368,
+   1.7885
+  ]
+ },
+ "slots": [
+  "gd_iron",
+  "wk_sticker",
+  "vh_iron"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "as veh_wagon_log (the middle of the vehicle on the rail top); draw at the bolster wagon's transform"
+}

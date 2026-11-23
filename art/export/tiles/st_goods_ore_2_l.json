@@ -1,0 +1,23 @@
+{
+ "id": "st_goods_ore_2_l",
+ "glb": "tiles/st_goods_ore_2_l.glb",
+ "tris": 534,
+ "bounds_m": {
+  "min": [
+   0.42,
+   3.52,
+   0.95
+  ],
+  "max": [
+   4.28,
+   6.63,
+   1.92
+  ]
+ },
+ "slots": [
+  "tw_timber",
+  "wk_ore"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "the platform tile's centre on the formation, +X along the station; authored on the front-left half (_r mirrored)"
+}

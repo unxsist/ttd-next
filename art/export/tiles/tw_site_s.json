@@ -1,0 +1,60 @@
+{
+ "id": "tw_site_s",
+ "glb": "tiles/tw_site_s.glb",
+ "tris": 4374,
+ "bounds_m": {
+  "min": [
+   -6.7777,
+   -7.465,
+   -0.3
+  ],
+  "max": [
+   7.8326,
+   7.465,
+   4.9707
+  ]
+ },
+ "slots": [
+  "tw_path",
+  "tw_stone",
+  "tw_soil",
+  "tw_newbrick",
+  "tw_dressing",
+  "wk_plank",
+  "tw_pole",
+  "wk_sticker",
+  "wk_sand",
+  "tw_wood",
+  "tw_mortar",
+  "tw_iron"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "the tile's centre on the ground; front towards +X (the road)",
+ "height_m": 4.9,
+ "workers": [
+  [
+   6.48,
+   -1.6,
+   1.97,
+   180.0
+  ],
+  [
+   3.95,
+   -5.1,
+   1.97,
+   90.0
+  ],
+  [
+   -0.2,
+   -0.4,
+   0.0,
+   180.0
+  ],
+  [
+   -1.2,
+   3.1,
+   0.0,
+   0.0
+  ]
+ ]
+}

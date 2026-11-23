@@ -263,6 +263,7 @@ void UWbGame::Deinitialize()
 	if (Root.IsValid() && GEngine && GEngine->GameViewport) { GEngine->GameViewport->RemoveViewportWidgetContent(Root.ToSharedRef()); }
 	Root.Reset();
 	UGameViewportClient::OnScreenshotCaptured().Remove(ShotHandle);
+	if (ChainPtr && bStarted) { ChainPtr->SaveOnQuit(); }     // game-age 2b: the autosave at quit
 	delete ScriptPtr; ScriptPtr = nullptr;
 	delete FeedbackPtr; FeedbackPtr = nullptr;
 	delete ChainPtr; ChainPtr = nullptr;     // 2a
@@ -422,6 +423,15 @@ wbg::Result UWbGame::Exec(const wbg::Cmd& Cmd)
 bool UWbGame::Undo()
 {
 	// Undo plays the build animation backwards and faster: from the far end of the ripple back to where it began.
+	// game-age 2b (playtest 2a finding 21): right after a refusal nothing was built, so an undo takes nothing back (it
+	// used to undo the build before it); the next one undoes as always
+	if (FPlatformTime::Seconds() - ToolsPtr->RefusedAt < FWbTune::Get().F(TEXT("undo.after_refusal_s"), 4.0f))
+	{
+		ToolsPtr->RefusedAt = -1e9;
+		UWbAudio::OnUndo(false);
+		HudPtr->Toast(TEXT("Nothing was built"), 1.6f);
+		return false;
+	}
 	const FVector2D Origin = UndoOrigins.Num() ? UndoOrigins.Last() : FVector2D(-1, -1);
 	if (Origin.X >= 0.0) { Fx->SetNext(Origin, FWbTune::Get().F(TEXT("anim.undo_speed"), 1.8f), true); }
 	const wbg::Result R = CoreSim->undo();
@@ -598,6 +608,7 @@ void UWbGame::PaintOverlay(FWbDraw& D)
 void UWbGame::OnScreenshot(int32 Width, int32 Height, const TArray<FColor>& Pixels)
 {
 	if (FeedbackPtr && FeedbackPtr->OnShot(Width, Height, Pixels)) { return; }
+	if (ChainPtr && ChainPtr->OnShot(Width, Height, Pixels)) { return; }     // game-age 2b: a save's picture
 	if (ScriptPtr) { ScriptPtr->OnShot(Width, Height, Pixels); }
 }
 
@@ -696,6 +707,7 @@ bool UWbGame::OnKey(const FKey& Key, bool bDown, bool bCtrl, bool bShift, bool b
 		else { SetScreen(EWbScreen::Menu); }
 		return true;
 	}
+	if (bCtrl && Key == EKeys::S && bInGame && Screen == EWbScreen::None) { Held.Remove(Key); Action(TEXT("save_quick")); return true; }     // game-age 2b: Ctrl+S saves (never pans)
 	if (bCtrl && Key == EKeys::Z) { if (bShift) { Redo(); } else { Undo(); } return true; }
 	if (bCtrl && Key == EKeys::Y) { Redo(); return true; }
 	if (bCtrl && Key == EKeys::N) { Action(TEXT("newmap")); return true; }
@@ -857,6 +869,7 @@ bool UWbGame::ClickWorld()
 	if (Ti.depot) { OpenPanel(EWbPanel::Depot, Ti.depot); return true; }
 	if (Ti.station) { OpenPanel(EWbPanel::Station, Ti.station); return true; }
 	if (const uint32 Wk = CoreSim->works_at(T.HoverTile.X, T.HoverTile.Y)) { OpenPanel(EWbPanel::Works, Wk); return true; }     // 2a ui-panels: a camp or a sawmill
+	if (Ti.house && Ti.town) { Action(FName(*FString::Printf(TEXT("open_town_%u"), Ti.town))); return true; }     // game-age 2b: a house: its town's card (ui-age's open_town_<id>)
 	return false;
 }
 

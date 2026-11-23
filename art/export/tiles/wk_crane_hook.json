@@ -1,0 +1,23 @@
+{
+ "id": "wk_crane_hook",
+ "glb": "tiles/wk_crane_hook.glb",
+ "tris": 130,
+ "bounds_m": {
+  "min": [
+   -0.13,
+   -0.1,
+   -0.6479
+  ],
+  "max": [
+   0.13,
+   0.1,
+   -0.02
+  ]
+ },
+ "slots": [
+  "wk_red",
+  "wk_iron"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "its top (the chain's lower end); 0.6 m tall, a load hangs 0.6 m under this point"
+}

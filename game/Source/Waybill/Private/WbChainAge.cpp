@@ -1,0 +1,851 @@
+// Step 2b: the first age's views (WbChain.h, "2b"; the notes of step 2b-first-age, the notes of step 2b): towns, fuel
+// and the crawl, passengers, goods on the move as events with a place, the age and its gate, what the life helpers
+// read, the guide. Read from the core through the facade; where the core's age is not in yet the views hold stand-in
+// data (IsAgeStandIn()).
+#include "WbChain.h"
+#include "WbCamera.h"
+#include "WbChainDraw.h"
+#include "WbCommon.h"
+#include "WbGame.h"
+#include "WbLand.h"
+#include "WbTools.h"
+#include "WbTune.h"
+
+#include <algorithm>
+#include <initializer_list>
+
+/** What the 2b fill remembers between frames. */
+struct FWbAgeState
+{
+	bool bPrimed = false;                   // the first fill after a reset posts no events
+	TMap<uint32, int64> Made;               // works -> units made
+	TMap<uint64, int32> Aboard;             // train * 256 + good -> amount aboard
+	TMap<int32, int64> StockWas;            // good -> the stock's count
+	int32 ExecSeen = 0;
+	TSet<uint32> CrawlWas;
+	TMap<uint32, bool> WorkingWas;
+	TMap<uint32, bool> DormantWas;
+	TMap<uint64, double> LoadingSince;      // train * 256 + good
+	TMap<uint32, uint32> LastStation;       // train -> the station it last stood at
+	TMap<uint32, double> GrewAt, TierAt, WokeAt;
+	TMap<uint32, FIntPoint> GrewTile;
+	TMap<uint64, int64> Delivered;          // town * 256 + good -> delivered in all
+	TMap<uint64, double> DeliveredAt;
+	FName StepWas;
+	double StepSince = 0.0;
+	double Began = 0.0;                     // FPlatformTime::Seconds() of the reset
+	uint64 EventSeq = 0;                    // the core's chain events seen here (the age's kinds)
+	int32 BurnOwed = 0;                     // coal burnt and not yet shown as an event
+	double BurnShownAt = 0.0;
+	int32 BurnTurn = 0;
+	TSet<FName> NodeOpenWas;
+	double StarvedSince = -1.0;
+	bool bCoalNews = false;
+};
+
+class FWbAgeImpl
+{
+public:
+	static FVector TileWorld(const UWbGame* G, double X, double Y, double Up = 0.0)
+	{
+		const double Z = G->GetLand() ? G->GetLand()->SurfaceLevel(X, Y) : 0.0;
+		return Wb::ToUE(X, Y, Z) + FVector(0, 0, Up);
+	}
+
+	static FName GoodPic(const FWbChain& Ch, int32 Gi)
+	{
+		const FWbGood* Gd = Ch.Good(Gi);
+		return Gd ? Gd->Picture : FName(TEXT("good_none"));
+	}
+
+	static const TCHAR* TierPicture(EWbTownTier T)
+	{
+		return T == EWbTownTier::City ? TEXT("town_city") : T == EWbTownTier::Town ? TEXT("town_town") : T == EWbTownTier::Village ? TEXT("town_village") : TEXT("town_hamlet");
+	}
+	static const TCHAR* TierName(EWbTownTier T)
+	{
+		return T == EWbTownTier::City ? TEXT("City") : T == EWbTownTier::Town ? TEXT("Town") : T == EWbTownTier::Village ? TEXT("Village") : TEXT("Hamlet");
+	}
+	static const TCHAR* StallPicture(EWbStall S)
+	{
+		switch (S)
+		{
+		case EWbStall::NoStation: return TEXT("stall_no_station");
+		case EWbStall::PileFull: return TEXT("stall_pile_full");
+		case EWbStall::NoInput: return TEXT("stall_no_input");
+		case EWbStall::ReachesNothing: return TEXT("stall_reaches_nothing");
+		case EWbStall::NothingFits: return TEXT("stall_nothing_fits");
+		case EWbStall::WaitsTurn: return TEXT("stall_waits_turn");
+		case EWbStall::Dormant: return TEXT("stall_dormant");
+		case EWbStall::LacksInput: return TEXT("stall_lacks_input");
+		case EWbStall::NoFuel: return TEXT("stall_no_fuel");
+		default: return TEXT("");
+		}
+	}
+	/** The front of a house on an edge (0 W, 1 E, 2 S, 3 N), as wbg::House::yaw_deg has it. */
+	static float FacingYaw(uint8 Facing)
+	{
+		static const float Yaw[4] = { 180.f, 0.f, 270.f, 90.f };
+		return Yaw[Facing & 3];
+	}
+};
+
+void FWbChain::ResetAge()
+{
+	AgeState = MakeShared<FWbAgeState>();
+	AgeState->Began = FPlatformTime::Seconds();
+	TownsV.Reset();
+	VehiclesV.Reset();
+	CrawlingV.Reset();
+	AgesV.Reset();
+	LoadingV.Reset();
+	PlatformsV.Reset();
+	GuideV = FWbGuide();
+	HoursV = 0.0;     // a loaded game sets its own after the load (WbSave.cpp)
+	HousesBuilt = 0; SitesBegun = 0; GateEvents = 0;
+	AgeV = 0; bAgeDone = false; bAgeEvent = false;
+	// the events keep their sequence over a new map (a reader remembers the last it showed); the lists start empty
+	GoodsEventsV.Reset();
+	WorldEventsV.Reset();
+}
+
+int32 FWbChain::GoodIndex(FName Id) const
+{
+	for (const FWbGood& G : GoodsV) { if (G.Id == Id) { return G.Index; } }
+	return -1;
+}
+
+const FWbTown* FWbChain::Town(uint32 Id) const
+{
+	for (const FWbTown& T : TownsV) { if (T.Id == Id) { return &T; } }
+	return nullptr;
+}
+
+const FWbTown* FWbChain::TownAt(int32 X, int32 Y) const
+{
+	if (!Game || X < 0 || Y < 0 || X >= Game->Core().width() || Y >= Game->Core().height()) { return nullptr; }
+	const wbg::Tile T = Game->Core().tile(X, Y);
+	return T.town && (T.house || T.road) ? Town(T.town) : nullptr;
+}
+
+const FWbVehicleInfo* FWbChain::Vehicle(uint8 Kind) const
+{
+	for (const FWbVehicleInfo& V : VehiclesV) { if (V.Kind == Kind) { return &V; } }
+	return nullptr;
+}
+
+const FWbPlatformPeople* FWbChain::PlatformPeople(uint32 Station) const
+{
+	for (const FWbPlatformPeople& P : PlatformsV) { if (P.Station == Station) { return &P; } }
+	return nullptr;
+}
+
+void FWbChain::PostGoods(EWbGoodsEventKind Kind, int32 InGood, int32 Count, int32 InStock, FIntPoint Tile, const FVector& World, uint32 Train, uint32 Station, uint32 Works, uint32 InTown)
+{
+	if (Count <= 0) { return; }
+	FWbGoodsEvent E;
+	E.Seq = ++GoodsSeq; E.Kind = Kind; E.Good = InGood; E.Picture = FWbAgeImpl::GoodPic(*this, InGood); E.Count = Count; E.Stock = InStock;
+	E.Tile = Tile; E.World = World; E.At = FPlatformTime::Seconds(); E.Train = Train; E.Station = Station; E.Works = Works; E.Town = InTown;
+	GoodsEventsV.Add(E);
+	if (Tile.X >= 0) { GoodsEventCounts.FindOrAdd(int32(Kind) * 256 + InGood) += 1; }
+	if (GoodsEventsV.Num() > 96) { GoodsEventsV.RemoveAt(0, GoodsEventsV.Num() - 96); }
+	UE_LOG(LogWb, Verbose, TEXT("LogWb: goods event %d: %d x %s at %d,%d (stock %+d)"), int32(Kind), Count, *E.Picture.ToString(), Tile.X, Tile.Y, InStock);
+}
+
+void FWbChain::PostWorld(EWbWorldEventKind Kind, uint32 Id, FName Picture, FIntPoint Tile, const FVector& World)
+{
+	FWbWorldEvent E;
+	E.Seq = ++WorldSeq; E.Kind = Kind; E.Id = Id; E.Picture = Picture; E.Tile = Tile; E.World = World; E.At = FPlatformTime::Seconds();
+	WorldEventsV.Add(E);
+	if (WorldEventsV.Num() > 32) { WorldEventsV.RemoveAt(0, WorldEventsV.Num() - 32); }
+	UE_LOG(LogWb, Display, TEXT("LogWb: world event %d id %u (%s) at %d,%d"), int32(Kind), Id, *Picture.ToString(), Tile.X, Tile.Y);
+}
+
+void FWbChain::FillAge(float Dt)
+{
+	if (!Game) { return; }
+	if (!AgeState.IsValid()) { ResetAge(); }
+	FWbAgeState& St = *AgeState;
+	const wbg::Core& C = Game->Core();
+	const double Now = FPlatformTime::Seconds();
+	const bool bAge = C.age_rules();
+	const FVector Focus = Game->GetRig() ? Game->GetRig()->Target().Focus : FVector::ZeroVector;
+
+	// ---- every site: the 2b fields the 2a fill does not set, and what changed at it ----
+	for (FWbSite& S : SitesV)
+	{
+		S.StallPicture = FWbAgeImpl::StallPicture(EWbStall(S.Stall));
+		if (S.Kind == EWbSiteKind::Station)
+		{
+			S.KindId = TEXT("station");
+			if (bAge)
+			{
+				const wbg::StationPeopleInfo P = C.station_people(S.Id);
+				S.Town = P.town; S.Passengers = P.waiting; S.PassengerCap = P.town ? P.cap : 0;
+				for (uint8 G : P.town_takes) { S.TakesGoods.AddUnique(G); }
+			}
+			continue;
+		}
+		if (double* W = St.WokeAt.Find(S.Id)) { S.WokeAt = *W; }
+		if (bool* Was = St.DormantWas.Find(S.Id))
+		{
+			if (*Was && !S.bDormant && St.bPrimed) { S.WokeAt = Now; St.WokeAt.Add(S.Id, Now); PostWorld(EWbWorldEventKind::SourceWoke, S.Id, S.Picture, S.Tiles.Min, S.Anchor); }
+			*Was = S.bDormant;
+		}
+		else { St.DormantWas.Add(S.Id, S.bDormant); }
+		if (bool* Was = St.WorkingWas.Find(S.Id))
+		{
+			if (*Was != S.bWorking && St.bPrimed && S.Kind == EWbSiteKind::Works) { PostWorld(S.bWorking ? EWbWorldEventKind::WorksStarted : EWbWorldEventKind::WorksStopped, S.Id, S.Picture, S.Tiles.Min, S.Anchor); }
+			*Was = S.bWorking;
+		}
+		else
+		{
+			St.WorkingWas.Add(S.Id, S.bWorking);
+			if (St.bPrimed && S.Kind == EWbSiteKind::Works) { PostWorld(EWbWorldEventKind::WorksPlaced, S.Id, S.Picture, S.Tiles.Min, S.Anchor); }
+		}
+	}
+
+	// ---- vehicles ----
+	if (VehiclesV.Num() == 0)
+	{
+		for (const wbg::VehicleModel& M : wbg::Core::vehicle_models())
+		{
+			FWbVehicleInfo V;
+			FString Key = UTF8_TO_TCHAR(M.key.c_str());
+			Key.RemoveFromStart(TEXT("vehicle_"));
+			V.Kind = uint8(M.kind); V.Id = FName(*Key); V.Name = UTF8_TO_TCHAR(M.name.c_str());
+			V.Picture = FName(*(FString(TEXT("veh_")) + Key));
+			V.bEngine = M.engine; V.TopSpeedKmh = M.top_speed_kmh; V.PowerKw = M.power_kw;
+			uint8 G = 0; int32 Cap = 0;
+			if (!M.engine && wbg::Core::vehicle_carries(M.kind, G, Cap)) { V.Good = G; V.GoodPicture = FWbAgeImpl::GoodPic(*this, G); V.Capacity = Cap; V.bPeople = wbg::Core::good_people(G); }
+			const int32 Burn = M.engine ? wbg::Core::fuel_per_100_tiles(M.kind, 0) : 0;
+			if (Burn > 0) { V.bBurns = true; V.FuelGood = GoodIndex(TEXT("coal")); V.FuelPicture = TEXT("good_coal"); V.BurnPer100Tiles = float(Burn); }
+			VehiclesV.Add(V);
+		}
+		VehiclesV.StableSort([](const FWbVehicleInfo& A, const FWbVehicleInfo& B) { return A.bEngine && !B.bEngine; });
+	}
+	for (FWbVehicleInfo& V : VehiclesV)
+	{
+		const FWbLock L = Lock(FName(*FString::Printf(TEXT("buy_%d"), int32(V.Kind))));
+		V.bLocked = L.bLocked; V.LockedBy = L.Node; V.LockedPicture = L.NodePicture;
+		// the age's vehicles are not offered on a map without the age (step 2a's game)
+		V.bInAge = bAge || bSandbox || V.Kind <= 5;
+	}
+
+	// ---- goods on the move: what works made, what trains took on and set down ----
+	TMap<int32, int32> Explained;     // good -> what the events below did to the stock
+	for (FWbSite& S : SitesV)
+	{
+		if (S.Kind == EWbSiteKind::Station) { continue; }
+		int64& Was = St.Made.FindOrAdd(S.Id, int64(S.Made));
+		const int32 D = int32(int64(S.Made) - Was);
+		Was = S.Made;
+		if (D <= 0 || !St.bPrimed) { continue; }
+		S.LastMadeAt = Now;
+		if (S.Kind != EWbSiteKind::Works) { continue; }     // a source's goods count when a train takes them
+		const int32 G = S.Makes.Num() ? S.Makes[0].Good : GoodIndex(TEXT("timber"));
+		PostGoods(EWbGoodsEventKind::Made, G, D, D, FIntPoint((S.Tiles.Min.X + S.Tiles.Max.X) / 2, (S.Tiles.Min.Y + S.Tiles.Max.Y) / 2), S.Anchor, 0, 0, S.Id);
+		Explained.FindOrAdd(G) += D;
+	}
+	LoadingV.Reset();
+	CrawlingV.Reset();
+	TSet<uint64> SeenAboard;
+	const std::vector<wbg::TrainInfo> Infos = C.train_infos();
+	TArray<uint32> Burners;     // trains under way whose engine burns coal
+	for (const wbg::TrainInfo& I : Infos)
+	{
+		if (!I.has_engine) { continue; }
+		if (I.crawling) { CrawlingV.Add(I.id); }
+		if (bAge && !I.depot && !I.standing && !I.stopped && C.train_fuel(I.id).burns) { Burners.Add(I.id); }
+		const wbg::TrainLoad L = C.train_cargo(I.id);
+		TMap<int32, int32> Tot;
+		for (const wbg::VehicleLoad& V : L.vehicles) { if (V.carries) { Tot.FindOrAdd(V.good) += V.amount; } }
+		// the station it stands at; a load that changed while it has already pulled out (the clock on Fast) is still
+		// that station's: the one it stood at last
+		uint32 StationId = I.standing ? I.status_station : 0;
+		if (StationId) { St.LastStation.Add(I.id, StationId); }
+		const uint32 EventStation = StationId ? StationId : St.LastStation.FindRef(I.id);
+		const FWbSite* StSite = StationId ? Site(EWbSiteKind::Station, StationId) : nullptr;
+		const FWbSite* EvSite = EventStation ? Site(EWbSiteKind::Station, EventStation) : nullptr;
+		for (const auto& KV : Tot)
+		{
+			const uint64 Key = uint64(I.id) * 256ull + uint64(KV.Key);
+			SeenAboard.Add(Key);
+			int32* Was = St.Aboard.Find(Key);
+			const int32 D = Was ? KV.Value - *Was : 0;
+			if (Was) { *Was = KV.Value; } else { St.Aboard.Add(Key, KV.Value); }
+			const FWbGood* Gd = Good(KV.Key);
+			const bool bPeople = Gd && Gd->bPeople;
+			if (D != 0 && St.bPrimed && EvSite)
+			{
+				const bool bCounts = Gd && Gd->bRaw && Gd->bStock;     // a raw stock good (coal) counts in the stock when loaded
+				const FIntPoint Tile((EvSite->Tiles.Min.X + EvSite->Tiles.Max.X) / 2, (EvSite->Tiles.Min.Y + EvSite->Tiles.Max.Y) / 2);
+				if (D > 0) { PostGoods(bPeople ? EWbGoodsEventKind::Boarded : EWbGoodsEventKind::Loaded, KV.Key, D, bCounts ? D : 0, Tile, EvSite->Anchor, I.id, EventStation, 0, EvSite->Town); if (bCounts) { Explained.FindOrAdd(KV.Key) += D; } }
+				else { PostGoods(bPeople ? EWbGoodsEventKind::Alighted : EWbGoodsEventKind::Unloaded, KV.Key, -D, 0, Tile, EvSite->Anchor, I.id, EventStation, 0, EvSite->Town); }
+			}
+			// what the crane and the men at the loading bank read
+			if (StSite && (L.loading || L.unloading) && (D != 0 || St.LoadingSince.Contains(Key)))
+			{
+				FWbLoadingAt A;
+				A.Train = I.id; A.Station = StationId; A.Good = KV.Key; A.bLoading = D > 0 || (D == 0 && L.loading && !L.unloading);
+				A.Since = St.LoadingSince.FindOrAdd(Key, Now);
+				double Best = 1e18;
+				const wbg::StationView Sv = C.station_view(StationId);
+				for (int32 J : StSite->Linked)
+				{
+					if (!SitesV.IsValidIndex(J) || bPeople) { continue; }
+					const FWbSite& W = SitesV[J];
+					bool bFits = false;
+					for (const FWbGoodCount& X : (A.bLoading ? W.Outputs : W.Inputs)) { bFits |= X.Good == KV.Key; }
+					if (!bFits) { continue; }
+					A.Site = J;
+					const FVector2D Wc((W.Tiles.Min.X + W.Tiles.Max.X) * 0.5, (W.Tiles.Min.Y + W.Tiles.Max.Y) * 0.5);
+					for (const wbg::PlatformView& P : Sv.tiles)
+					{
+						const double Dd = FVector2D::DistSquared(Wc, FVector2D(P.x + 0.5, P.y + 0.5));
+						if (Dd < Best) { Best = Dd; A.Tile = FIntPoint(P.x, P.y); }
+					}
+				}
+				if (A.Tile.X < 0) { A.Tile = FIntPoint((StSite->Tiles.Min.X + StSite->Tiles.Max.X) / 2, (StSite->Tiles.Min.Y + StSite->Tiles.Max.Y) / 2); }
+				A.World = FWbAgeImpl::TileWorld(Game, A.Tile.X + 0.5, A.Tile.Y + 0.5);
+				A.WagonTile = A.Tile;
+				LoadingV.Add(A);
+			}
+			else { St.LoadingSince.Remove(Key); }
+		}
+	}
+	for (auto It = St.Aboard.CreateIterator(); It; ++It) { if (!SeenAboard.Contains(It.Key())) { It.RemoveCurrent(); } }
+	// where a train is now (the crawl's events, the coal it burns)
+	auto TrainWorld = [&C](uint32 Id, FVector& Out, FIntPoint& OutTile)
+	{
+		for (const wbg::Train& T : C.trains(0.0f))
+		{
+			if (T.id != Id || T.vehicles.empty()) { continue; }
+			const wbg::Vehicle& V = T.vehicles[0];
+			Out = Wb::ToUE(V.x, V.y, V.z) + FVector(0, 0, 350.0); OutTile = FIntPoint(T.head_x, T.head_y);
+			return true;
+		}
+		return false;
+	};
+	for (uint32 T : CrawlingV)
+	{
+		if (St.CrawlWas.Contains(T) || !St.bPrimed) { continue; }
+		FVector W = Focus; FIntPoint Tile(-1, -1);
+		TrainWorld(T, W, Tile);
+		PostWorld(EWbWorldEventKind::CrawlBegan, T, TEXT("stall_no_fuel"), Tile, W);
+	}
+	for (uint32 T : St.CrawlWas)
+	{
+		if (CrawlingV.Contains(T) || !St.bPrimed) { continue; }
+		FVector W = Focus; FIntPoint Tile(-1, -1);
+		TrainWorld(T, W, Tile);
+		PostWorld(EWbWorldEventKind::CrawlEnded, T, TEXT("good_coal"), Tile, W);
+	}
+	St.CrawlWas = CrawlingV;
+
+	// ---- the stock: what the events above do not explain was spent (a build), given back (undo) or burnt (fuel) ----
+	const FWbTools& Tl = Game->Tools();
+	const bool bExec = Tl.ExecCount != St.ExecSeen;
+	St.ExecSeen = Tl.ExecCount;
+	for (const FWbGood& Gd : GoodsV)
+	{
+		if (Gd.Index >= wbg::Core::good_count()) { continue; }
+		const int64 Have = C.stock(uint8(Gd.Index));
+		int64* Was = St.StockWas.Find(Gd.Index);
+		const int64 D = Was ? Have - *Was : 0;
+		if (Was) { *Was = Have; } else { St.StockWas.Add(Gd.Index, Have); }
+		if (!St.bPrimed || !Gd.bStock) { continue; }
+		const int32 Rest = int32(D) - Explained.FindRef(Gd.Index);
+		const FIntPoint Tile = Tl.HoverTile.X >= 0 ? Tl.HoverTile : FIntPoint(-1, -1);
+		const FVector Where = Tl.HoverTile.X >= 0 ? FWbAgeImpl::TileWorld(Game, Tl.HoverTile.X + 0.5, Tl.HoverTile.Y + 0.5, 200.0) : Focus;
+		if (Rest < 0 && (bExec || !Gd.bFuel)) { PostGoods(EWbGoodsEventKind::Spent, Gd.Index, -Rest, Rest, Tile, Where); }
+		else if (Rest < 0) { St.BurnOwed += -Rest; }
+		else if (Rest > 0) { PostGoods(EWbGoodsEventKind::Refund, Gd.Index, Rest, Rest, Tile, Where); }
+	}
+	// coal burnt: shown a few at a time, from the strip to an engine that burns it (each in its turn)
+	if (St.BurnOwed > 0 && (St.BurnOwed >= 3 || Now - St.BurnShownAt > 4.0))
+	{
+		FVector W = Focus; FIntPoint Tile(-1, -1);
+		uint32 Who = 0;
+		if (Burners.Num()) { Who = Burners[St.BurnTurn++ % Burners.Num()]; TrainWorld(Who, W, Tile); }
+		PostGoods(EWbGoodsEventKind::Burned, GoodIndex(TEXT("coal")), St.BurnOwed, -St.BurnOwed, Tile, W, Who);
+		St.BurnOwed = 0; St.BurnShownAt = Now;
+	}
+	// the strip's 2b fields
+	const wbg::FuelInfo Fuel = bAge ? C.fuel() : wbg::FuelInfo();
+	for (FWbStockChip& Chip : StockV)
+	{
+		if (!Chip.bFuel || Chip.bLocked) { continue; }
+		Chip.BurnPerMinute = float(Fuel.burn_per_minute);
+		Chip.MadePerMinute = Fuel.loaded_recent / 5.0f;
+		Chip.MinutesLeft = float(Fuel.minutes_left);     // the core's: at the last five minutes' rate with nothing coming in
+		Chip.bEmpty = Fuel.out;
+		Chip.bLow = Fuel.low || Fuel.out;
+	}
+
+	// ---- the core's events of the age: towns, the gate, coal, sources ----
+	TArray<wbg::ChainEventInfo> TownEvents;
+	for (const wbg::ChainEventInfo& E : C.chain_events(St.EventSeq))
+	{
+		St.EventSeq = FMath::Max<uint64>(St.EventSeq, E.seq);
+		if (!St.bPrimed || E.kind < 3) { continue; }
+		if (E.kind == 3 || E.kind == 4 || E.kind == 9 || E.kind == 10) { TownEvents.Add(E); }
+		else if (E.kind == 11)
+		{
+			PostNews(EWbNewsKind::CoalLow, TEXT("good_coal"), TEXT("Coal runs low"), FIntPoint(E.x, E.y), E.train);
+			if (NewsV.Num()) { NewsV[0].Good = GoodIndex(TEXT("coal")); }
+		}
+		else if (E.kind == 6 && !St.bCoalNews)
+		{
+			St.bCoalNews = true;
+			PostNews(EWbNewsKind::TrainCrawls, TEXT("stall_no_fuel"), TEXT("Out of coal: trains crawl"), FIntPoint(E.x, E.y), E.train);
+			if (NewsV.Num()) { NewsV[0].Good = GoodIndex(TEXT("coal")); }
+		}
+		else if (E.kind == 7) { St.bCoalNews = false; }
+		else if (E.kind == 8)
+		{
+			// one icon for all the sources that woke: the camera goes to the one nearest the view
+			bool bHave = false;
+			for (const FWbNews& N : NewsV) { bHave |= N.Kind == EWbNewsKind::SourceWoke && Now - N.PostedAt < 2.0; }
+			if (!bHave)
+			{
+				const FWbSite* Best = nullptr; double Bd = 1e30;
+				uint8 Kind = 0;
+				for (const wbg::WorksInfo& W : C.works()) { if (W.id == E.works) { Kind = W.kind; } }
+				for (const FWbSite& S : SitesV)
+				{
+					if (S.Kind != EWbSiteKind::Source || S.Source != (Kind == 3 ? 2 : 1)) { continue; }
+					const double D = FVector::DistSquared2D(S.Anchor, Focus);
+					if (D < Bd) { Bd = D; Best = &S; }
+				}
+				PostNews(EWbNewsKind::SourceWoke, Kind == 3 ? TEXT("site_mine") : TEXT("site_pit"), Kind == 3 ? TEXT("The ore mines are open") : TEXT("The coal pits are open"),
+					Best ? FIntPoint((Best->Tiles.Min.X + Best->Tiles.Max.X) / 2, (Best->Tiles.Min.Y + Best->Tiles.Max.Y) / 2) : FIntPoint(E.x, E.y));
+			}
+		}
+	}
+
+	// ---- towns ----
+	{
+		TownsV.Reset();
+		auto StationIndex = [this](uint32 Id) { for (int32 J = 0; J < SitesV.Num(); ++J) { if (SitesV[J].Kind == EWbSiteKind::Station && SitesV[J].Id == Id) { return J; } } return -1; };
+		const std::vector<wbg::Town> Ts = C.towns();
+		const std::vector<wbg::TownGrowthInfo> Gs = bAge ? C.town_growths() : std::vector<wbg::TownGrowthInfo>();
+		for (const wbg::Town& T : Ts)
+		{
+			FWbTown W;
+			W.Id = T.id; W.Name = UTF8_TO_TCHAR(T.name.c_str()); W.Centre = FIntPoint(T.cx, T.cy);
+			W.Tiles = FIntRect(T.lo_x, T.lo_y, T.hi_x + 1, T.hi_y + 1);
+			W.Anchor = Wb::ToUE(T.label_x, T.label_y, T.label_z);
+			W.Houses = T.houses; W.Size = T.houses;
+			W.Tier = EWbTownTier(FMath::Clamp<int32>(wbg::Core::town_tier(uint32(FMath::Max(0, T.houses))), 0, 3));
+			const wbg::TownGrowthInfo* G = nullptr;
+			for (const wbg::TownGrowthInfo& X : Gs) { if (X.id == T.id) { G = &X; } }
+			if (G)
+			{
+				W.Houses = int32(G->houses); W.Size = W.Houses;
+				W.Tier = EWbTownTier(FMath::Clamp<int32>(G->tier, 0, 3));
+				W.NextTierAt = int32(G->next_tier_houses);
+				W.TierProgress = G->next_tier_houses > G->tier_from ? FMath::Clamp(float(G->houses - G->tier_from) / float(G->next_tier_houses - G->tier_from), 0.0f, 1.0f) : 1.0f;
+				W.Growth = G->growth_need > 0 ? FMath::Clamp(float(G->growth) / float(G->growth_need), 0.0f, 1.0f) : 0.0f;
+				// its pace: how many houses' worth of points it got in the last five minutes
+				const float Worth = G->growth_need > 0 ? float(G->growth_recent) / float(G->growth_need) : 0.0f;
+				W.Pace = !G->growing ? 0 : Worth >= 1.5f ? 3 : Worth >= 0.5f ? 2 : 1;
+				W.bServed = !G->stations.empty();
+				for (uint32 Sid : G->stations) { const int32 J = StationIndex(Sid); if (J >= 0) { W.Stations.Add(J); W.Waiting += SitesV[J].Passengers; } }
+				W.Left = G->passengers_out; W.Arrived = G->passengers_in;
+				W.PassengersPerMinute = G->passengers_recent / 5.0f;
+				W.bLinked = G->passengers_in > 0 || G->passengers_out > 0;
+				for (const wbg::TownWantInfo& X : G->wants)
+				{
+					FWbTownWant Wt;
+					Wt.Good = X.good; Wt.Picture = FWbAgeImpl::GoodPic(*this, X.good);
+					Wt.bOpen = G->wants_locked_by == 0;
+					for (const FWbNode& N : NodesV) { if (G->wants_locked_by && N.CoreId == G->wants_locked_by) { Wt.LockedBy = N.Id; Wt.LockedPicture = N.Picture; } }
+					Wt.Got = X.delivered;
+					Wt.Fed = FMath::Clamp(X.recent / FWbTune::Get().F(TEXT("town.fed_full"), 60.0f), 0.0f, 1.0f);
+					const uint64 Key = uint64(T.id) * 256ull + X.good;
+					int64& Was = St.Delivered.FindOrAdd(Key, X.delivered);
+					if (X.delivered > Was && St.bPrimed)
+					{
+						St.DeliveredAt.Add(Key, Now);
+						// used up there: from the station to the town (the stock does not change)
+						FVector At = FWbAgeImpl::TileWorld(Game, T.cx + 0.5, T.cy + 0.5, 300.0);
+						uint32 Sid = 0;
+						if (W.Stations.Num()) { At = SitesV[W.Stations[0]].Anchor; Sid = SitesV[W.Stations[0]].Id; }
+						PostGoods(EWbGoodsEventKind::Delivered, X.good, int32(X.delivered - Was), 0, W.Centre, At, 0, Sid, 0, T.id);
+					}
+					Was = X.delivered;
+					if (const double* A = St.DeliveredAt.Find(Key)) { Wt.GotAt = *A; }
+					W.Wants.Add(Wt);
+				}
+				for (const wbg::SiteInfo& X : G->sites)
+				{
+					FWbBuildSite B;
+					B.Id = uint32(X.y) * 4096u + uint32(X.x) + 1u; B.Town = T.id; B.Tile = FIntPoint(X.x, X.y);
+					B.World = FWbAgeImpl::TileWorld(Game, X.x + 0.5, X.y + 0.5);
+					const bool bLarge = X.house == 1 || X.house == 2 || X.house == 3 || X.house == 5 || X.house == 6;     // terrace, shop, inn, church, town hall
+					B.Kind = X.kind == 1 ? 2 : bLarge ? 1 : 0;
+					B.Size = bLarge ? 1 : 0;
+					B.YawDeg = FWbAgeImpl::FacingYaw(X.facing);
+					B.Turn = X.facing == 1 ? 0 : X.facing == 3 ? 1 : X.facing == 0 ? 2 : 3;
+					// between the core's whole per cent: by the ticks left
+					B.Progress = FMath::Clamp(X.progress / 100.0f, 0.0f, 1.0f);
+					B.StartedAt = Now - double(C.tick() - X.started_tick) / 30.0;
+					W.Sites.Add(B);
+				}
+			}
+			W.Picture = FWbAgeImpl::TierPicture(W.Tier); W.TierName = FWbAgeImpl::TierName(W.Tier);
+			for (const wbg::ChainEventInfo& E : TownEvents)
+			{
+				if (E.town != T.id) { continue; }
+				const FVector At = FWbAgeImpl::TileWorld(Game, E.x + 0.5, E.y + 0.5, 200.0);
+				if (E.kind == 9) { ++SitesBegun; PostWorld(EWbWorldEventKind::HouseStarted, T.id, TEXT("pic_site"), FIntPoint(E.x, E.y), At); }
+				else if (E.kind == 10) { St.GrewAt.Add(T.id, Now); St.GrewTile.Add(T.id, FIntPoint(E.x, E.y)); PostWorld(EWbWorldEventKind::HouseBuilt, T.id, W.Picture, FIntPoint(E.x, E.y), At); }     // rebuilt larger
+				else if (E.kind == 4) { ++HousesBuilt; St.GrewAt.Add(T.id, Now); St.GrewTile.Add(T.id, FIntPoint(E.x, E.y)); PostWorld(EWbWorldEventKind::HouseBuilt, T.id, W.Picture, FIntPoint(E.x, E.y), At); }
+				else if (E.kind == 3)
+				{
+					St.TierAt.Add(T.id, Now);
+					PostWorld(EWbWorldEventKind::TownTier, T.id, W.Picture, W.Centre, W.Anchor);
+					PostNews(EWbNewsKind::TownGrew, W.Picture, FString::Printf(TEXT("%s is a %s now"), *W.Name, *W.TierName.ToLower()), W.Centre);
+					if (NewsV.Num()) { NewsV[0].Town = T.id; }
+				}
+			}
+			if (const double* A = St.GrewAt.Find(T.id)) { W.GrewAt = *A; }
+			if (const double* A = St.TierAt.Find(T.id)) { W.TierAt = *A; }
+			if (const FIntPoint* P = St.GrewTile.Find(T.id)) { W.GrewTile = *P; }
+			TownsV.Add(W);
+		}
+	}
+	BuildSitesV.Reset();
+	for (const FWbTown& T : TownsV) { BuildSitesV.Append(T.Sites); }
+	// a station being placed: the houses it would reach, the town it would serve
+	GhostHousesV = 0; GhostTownV = 0;
+	if (bAge && Game->Tools().GetTool() == EWbTool::Station && !Game->Tools().IsRemove() && Game->GetChainDraw() && Game->GetChainDraw()->IsReachShown())
+	{
+		const FIntRect A = Game->GetChainDraw()->ReachArea;
+		GhostHousesV = C.houses_in_reach(A.Min.X, A.Min.Y, A.Max.X - 1, A.Max.Y - 1, &GhostTownV);
+		for (FWbTown& T : TownsV) { T.bLit = GhostHousesV > 0 && T.Id == GhostTownV; }
+	}
+	MaxWagonsV = C.max_wagons();
+	MaxStationTilesV = int32(FMath::Min<int64>(C.max_station_tiles(), 100000));
+	// a town-size deed: the town nearest to it now
+	for (FWbNode& N : NodesV)
+	{
+		for (FWbDeed& D : N.Deeds)
+		{
+			if (D.Kind != EWbDeedKind::TownSize) { continue; }
+			int32 Best = -1;
+			for (const FWbTown& T : TownsV) { if (T.bServed && T.Houses > Best) { Best = T.Houses; D.Town = T.Id; } }
+		}
+	}
+
+	// ---- passengers behind the people on platforms ----
+	PlatformsV.Reset();
+	const int32 Pg = GoodIndex(TEXT("passengers"));
+	for (const FWbSite& S : SitesV)
+	{
+		if (S.Kind != EWbSiteKind::Station) { continue; }
+		FWbPlatformPeople P;
+		P.Station = S.Id; P.Town = S.Town; P.Waiting = S.Passengers; P.Cap = S.PassengerCap;
+		for (const wbg::PlatformView& V : C.station_view(S.Id).tiles) { P.Tiles.Add(FIntPoint(V.x, V.y)); }
+		for (const FWbLoadingAt& A : LoadingV) { if (A.Station == S.Id && A.Good == Pg) { P.Train = A.Train; (A.bLoading ? P.bBoarding : P.bAlighting) = true; } }
+		for (int32 I = GoodsEventsV.Num() - 1; I >= 0 && Now - GoodsEventsV[I].At < 8.0; --I)
+		{
+			const FWbGoodsEvent& E = GoodsEventsV[I];
+			if (E.Station == S.Id && E.Kind == EWbGoodsEventKind::Alighted) { P.JustAlighted += E.Count; P.ChangedAt = FMath::Max(P.ChangedAt, E.At); }
+		}
+		PlatformsV.Add(P);
+	}
+
+	// ---- the age ----
+	if (AgesV.Num() == 0)
+	{
+		static const TCHAR* Names[6] = { TEXT("The first age"), TEXT("The second age"), TEXT("The third age"), TEXT("The fourth age"), TEXT("The fifth age"), TEXT("The sixth age") };
+		for (int32 I = 0; I < 6; ++I)
+		{
+			FWbAge A;
+			A.Index = I; A.Id = FName(*FString::Printf(TEXT("age_%d"), I + 1)); A.Picture = A.Id; A.Name = Names[I];
+			A.bInGame = I == 0;
+			AgesV.Add(A);
+		}
+	}
+	{
+		FWbAge& A = AgesV[0];
+		A.bCurrent = true; A.NodesOpen = 0; A.NodesTotal = 0; A.Gate = -1;
+		for (const FWbNode& N : NodesV)
+		{
+			if (N.Age != 0 || N.State == EWbNodeState::Later) { continue; }
+			++A.NodesTotal; A.NodesOpen += N.State == EWbNodeState::Open ? 1 : 0;
+			if (N.bGate) { A.Gate = N.Index; }
+		}
+		const bool bWas = A.bDone;
+		A.bDone = bAge && C.age_closed();
+		if (A.bDone && !bWas && St.bPrimed)
+		{
+			A.DoneAt = Now; bAgeEvent = true; ++GateEvents;
+			PostWorld(EWbWorldEventKind::GateOpened, uint32(FMath::Max(0, A.Gate)), TEXT("age_2"), FIntPoint(-1, -1), Focus);
+			PostNews(EWbNewsKind::AgeDone, TEXT("age_2"), TEXT("The first age is done"), FIntPoint(-1, -1));
+		}
+		bAgeDone = A.bDone;
+		AgeV = 0;
+	}
+	// a node that opened: the world's event (the gate's own is bigger, above)
+	for (const FWbNode& N : NodesV)
+	{
+		if (N.State != EWbNodeState::Open || St.NodeOpenWas.Contains(N.Id)) { continue; }
+		St.NodeOpenWas.Add(N.Id);
+		if (St.bPrimed && !N.bGate) { PostWorld(EWbWorldEventKind::NodeOpened, uint32(N.Index), N.Picture, FIntPoint(-1, -1), Focus); }
+	}
+
+	// ---- a works that lacks an input for a while: one icon ----
+	{
+		const FWbSite* Starved = nullptr;
+		for (const FWbSite& S : SitesV) { if (S.Kind == EWbSiteKind::Works && S.Stall == uint8(EWbStall::LacksInput) && S.Lacks.Num()) { Starved = &S; } }
+		if (!Starved) { St.StarvedSince = -1.0; }
+		else if (St.StarvedSince < 0.0) { St.StarvedSince = Now; }
+		else if (St.StarvedSince > 0.0 && Now - St.StarvedSince > FWbTune::Get().F(TEXT("news.starved_after_s"), 90.0f))
+		{
+			St.StarvedSince = 0.0;     // said once until it works again
+			const FWbGood* Gd = Good(Starved->Lacks[0]);
+			PostNews(EWbNewsKind::WorksStarved, Starved->Picture, FString::Printf(TEXT("%s needs %s"), *Starved->Name, Gd ? *Gd->Name.ToLower() : TEXT("goods")),
+				FIntPoint((Starved->Tiles.Min.X + Starved->Tiles.Max.X) / 2, (Starved->Tiles.Min.Y + Starved->Tiles.Max.Y) / 2));
+			if (NewsV.Num()) { NewsV[0].Good = Starved->Lacks[0]; }
+		}
+	}
+
+	FillGuide();
+	if (GuideV.Step != St.StepWas)
+	{
+		St.StepWas = GuideV.Step; St.StepSince = Now;
+		UE_LOG(LogWb, Display, TEXT("LogWb: guide: %s (button %s, tile %s, %d rings)"), *GuideV.Step.ToString(), *GuideV.Button.ToString(), *GuideV.Tile.ToString(), GuideV.Rings.Num());
+	}
+	GuideV.Since = St.StepSince;
+	// never nagging: after three minutes with no answer the step goes quiet until it changes
+	GuideV.bQuiet = !GuideV.Step.IsNone() && Now - St.StepSince > FWbTune::Get().F(TEXT("guide.quiet_after_s"), 180.0f);
+	if (GuideV.bQuiet) { PulseV = NAME_None; }
+
+	St.bPrimed = true;
+}
+
+bool FWbChain::ActionAge(const FString& Id)
+{
+	if (!Game) { return false; }
+	if (Id.StartsWith(TEXT("go_town_")) || Id.StartsWith(TEXT("go_site_")))
+	{
+		const uint32 N = uint32(FCString::Atoi(*Id.RightChop(8)));
+		FVector P = FVector::ZeroVector; bool bFound = false;
+		if (Id.StartsWith(TEXT("go_town_"))) { if (const FWbTown* T = Town(N)) { P = Wb::ToUE(T->Centre.X + 0.5, T->Centre.Y + 0.5, 0.0); bFound = true; } }
+		else { for (const FWbSite& X : SitesV) { if (X.Kind != EWbSiteKind::Station && X.Id == N) { P = X.Anchor; bFound = true; } } }
+		if (bFound && Game->GetRig()) { Game->GetRig()->Target().Focus.X = P.X; Game->GetRig()->Target().Focus.Y = P.Y; }
+		return true;
+	}
+	if (Id == TEXT("age_continue")) { bAgeEvent = false; return true; }
+	return false;
+}
+
+// ------------------------------------------------------------------------------------------------ the guide
+
+void FWbChain::FillGuide()
+{
+	// Show, don't tell, past the first timber: one thing at a time. The pulse (FillPulse, step 2a's) says which bar
+	// button the first chain needs; here it is carried on into the age: what the selected node's next deed needs (a
+	// second camp, a town to link, a coal pit, the ironworks' missing input), with a ring in the world round the thing
+	// it is about.
+	FWbGuide Gd;
+	Gd.Node = SelectedV;
+	if (!Game || bSandbox) { PulseV = NAME_None; GuideV = Gd; return; }
+	const wbg::Core& C = Game->Core();
+	const FVector Focus = Game->GetRig() ? Game->GetRig()->Target().Focus : FVector::ZeroVector;
+	auto Ring = [&Gd](const FWbSite& S, const TCHAR* Kind)
+	{
+		FWbGuideRing R;
+		R.Kind = Kind; R.Picture = S.Picture; R.Id = S.Id; R.Tiles = S.Tiles;
+		R.World = S.Anchor; R.World.Z -= S.Kind == EWbSiteKind::Works ? 2000.0 : 900.0;
+		R.RadiusUU = float(FMath::Max(S.Tiles.Width(), S.Tiles.Height()) * Wb::TileUU * 0.75);
+		Gd.Rings.Add(R);
+	};
+	auto TownRing = [&Gd, this](const FWbTown& T)
+	{
+		FWbGuideRing R;
+		R.Kind = TEXT("town"); R.Picture = T.Picture; R.Id = T.Id; R.Tiles = T.Tiles;
+		R.World = FWbAgeImpl::TileWorld(Game, T.Centre.X + 0.5, T.Centre.Y + 0.5);
+		R.RadiusUU = float(FMath::Clamp(FMath::Max(T.Tiles.Width(), T.Tiles.Height()) * 0.5, 2.0, 6.0) * Wb::TileUU);
+		Gd.Rings.Add(R);
+	};
+	auto Nearest = [&](TFunctionRef<bool(const FWbSite&)> Want) -> const FWbSite*
+	{
+		const FWbSite* Best = nullptr; double Bd = 1e30;
+		for (const FWbSite& S : SitesV) { if (Want(S)) { const double D = FVector::DistSquared2D(S.Anchor, Focus); if (D < Bd) { Bd = D; Best = &S; } } }
+		return Best;
+	};
+	auto NearestTown = [&](TFunctionRef<bool(const FWbTown&)> Want) -> const FWbTown*
+	{
+		const FWbTown* Best = nullptr; double Bd = 1e30;
+		for (const FWbTown& T : TownsV) { if (Want(T)) { const double D = FVector::DistSquared2D(T.Anchor, Focus); if (D < Bd) { Bd = D; Best = &T; } } }
+		return Best;
+	};
+	const std::vector<wbg::DepotView> Ds = C.depots();
+	const FName OpenDepot = Ds.empty() ? FName(TEXT("tool_depot")) : FName(*FString::Printf(TEXT("open_depot_%u"), Ds[0].id));
+	auto DepotRing = [&]()
+	{
+		if (Ds.empty()) { return; }
+		FWbGuideRing R;
+		R.Kind = TEXT("depot"); R.Picture = TEXT("depot"); R.Id = Ds[0].id; R.Tiles = FIntRect(Ds[0].x, Ds[0].y, Ds[0].x + 1, Ds[0].y + 1);
+		R.World = FWbAgeImpl::TileWorld(Game, Ds[0].x + 0.5, Ds[0].y + 0.5); R.RadiusUU = 1100.0f;
+		Gd.Rings.Add(R);
+	};
+	// a train that carries a good (a wagon of a kind that takes it), anywhere
+	const std::vector<wbg::TrainInfo> Infos = C.train_infos();
+	auto HasWagonFor = [&](int32 G)
+	{
+		for (const wbg::TrainInfo& I : Infos)
+		{
+			if (!I.has_engine) { continue; }
+			for (wbg::VehicleKind K : I.vehicles) { uint8 Cg = 0; int32 Cap = 0; if (wbg::Core::vehicle_carries(K, Cg, Cap) && int32(Cg) == G) { return true; } }
+		}
+		return false;
+	};
+	auto BuyTile = [this](int32 G) -> FName
+	{
+		for (const FWbVehicleInfo& V : VehiclesV) { if (!V.bEngine && V.Good == G) { return FName(*FString::Printf(TEXT("buy_%d"), int32(V.Kind))); } }
+		return NAME_None;
+	};
+	// a source of a good to serve, and a train for it: the two steps every raw good needs
+	auto NeedGood = [&](int32 G, const TCHAR* ServeStep, const TCHAR* TrainStep) -> bool
+	{
+		bool bAnyServed = false;
+		for (const FWbSite& S : SitesV) { if (S.Kind == EWbSiteKind::Source && !S.bDormant && S.bServed && S.Outputs.Num() && S.Outputs[0].Good == G) { bAnyServed = true; } }
+		if (!bAnyServed)
+		{
+			const FWbSite* S = Nearest([G](const FWbSite& X) { return X.Kind == EWbSiteKind::Source && !X.bDormant && !X.bServed && X.Outputs.Num() && X.Outputs[0].Good == G; });
+			if (!S) { return false; }
+			Gd.Step = ServeStep; Gd.Button = TEXT("tool_station"); Ring(*S, TEXT("source"));
+			return true;
+		}
+		if (!HasWagonFor(G)) { Gd.Step = TrainStep; Gd.Button = OpenDepot; Gd.Tile = BuyTile(G); DepotRing(); return true; }
+		return false;
+	};
+	const int32 Coal = GoodIndex(TEXT("coal")), Ore = GoodIndex(TEXT("iron_ore")), People = GoodIndex(TEXT("passengers"));
+
+	// 1. the first chain's own steps (FillPulse): a camp, the sawmill, its station, a depot, the first train
+	const FString B = PulseV.ToString();
+	bool bCampServed = false, bWorks = false, bWorksServed = false;
+	int32 Engines = 0;
+	for (const FWbSite& S : SitesV)
+	{
+		if (S.Kind == EWbSiteKind::Source && S.Source == 0) { bCampServed |= S.bServed; }
+		if (S.Kind == EWbSiteKind::Works) { bWorks = true; bWorksServed |= S.bServed; }
+	}
+	for (const wbg::TrainInfo& I : Infos) { Engines += I.has_engine ? 1 : 0; }
+	if (B == TEXT("research_open")) { Gd.Step = TEXT("choose_node"); Gd.Button = PulseV; }
+	else if (!bCampServed) { Gd.Step = TEXT("serve_camp"); Gd.Button = TEXT("tool_station"); if (const FWbSite* S = Nearest([](const FWbSite& X) { return X.Kind == EWbSiteKind::Source && X.Source == 0 && !X.bServed; })) { Ring(*S, TEXT("source")); } }
+	else if (!bWorks) { Gd.Step = TEXT("place_sawmill"); Gd.Button = TEXT("tool_works"); Gd.Tile = TEXT("works_kind_0"); }
+	else if (!bWorksServed) { Gd.Step = TEXT("serve_works"); Gd.Button = TEXT("tool_station"); if (const FWbSite* S = Nearest([](const FWbSite& X) { return X.Kind == EWbSiteKind::Works && !X.bServed; })) { Ring(*S, TEXT("works")); } }
+	else if (Ds.empty()) { Gd.Step = TEXT("build_depot"); Gd.Button = TEXT("tool_depot"); }
+	else if (Engines == 0) { Gd.Step = TEXT("buy_train"); Gd.Button = OpenDepot; DepotRing(); }
+	// 2. engines out of coal: coal first
+	else if (CrawlingV.Num() > 0 && Coal >= 0 && NeedGood(Coal, TEXT("feed_engines"), TEXT("feed_engines"))) {}
+	// 3. what the selected node's next deed needs
+	else if (NodesV.IsValidIndex(SelectedV))
+	{
+		const FWbNode& N = NodesV[SelectedV];
+		for (int32 I = 0; I < N.Deeds.Num() && Gd.Step.IsNone(); ++I)
+		{
+			const FWbDeed& D = N.Deeds[I];
+			if (D.bDone) { continue; }
+			Gd.Deed = I;
+			if (D.Good >= 0) { Gd.Good = D.Picture; }
+			switch (D.Kind)
+			{
+			case EWbDeedKind::TrainsRunning: case EWbDeedKind::TrainsOwned: Gd.Step = TEXT("second_train"); Gd.Button = OpenDepot; DepotRing(); break;
+			case EWbDeedKind::Stations: Gd.Step = TEXT("more_stations"); Gd.Button = TEXT("tool_station"); break;
+			case EWbDeedKind::TownsLinked:
+			{
+				Gd.Step = TEXT("link_towns"); Gd.Button = TEXT("tool_track");
+				TArray<const FWbTown*> By;
+				for (const FWbTown& T : TownsV) { By.Add(&T); }
+				By.Sort([&Focus](const FWbTown& A, const FWbTown& Bb) { return FVector::DistSquared2D(A.Anchor, Focus) < FVector::DistSquared2D(Bb.Anchor, Focus); });
+				for (int32 K = 0; K < By.Num() && K < 2; ++K) { TownRing(*By[K]); }
+				break;
+			}
+			case EWbDeedKind::SourcesServed:
+			{
+				// another source of that kind (a second camp)
+				const int32 Src = D.Picture == TEXT("site_pit") ? 1 : D.Picture == TEXT("site_mine") ? 2 : 0;
+				if (const FWbSite* S = Nearest([Src](const FWbSite& X) { return X.Kind == EWbSiteKind::Source && X.Source == Src && !X.bDormant && !X.bServed; }))
+				{
+					Gd.Step = Src == 0 ? TEXT("second_camp") : Src == 1 ? TEXT("serve_pit") : TEXT("serve_mine"); Gd.Button = TEXT("tool_station"); Ring(*S, TEXT("source"));
+				}
+				else { Gd.Step = Src == 0 ? TEXT("second_camp") : Src == 1 ? TEXT("coal_train") : TEXT("ore_train"); Gd.Button = OpenDepot; DepotRing(); }     // stations stand: a train must take the goods
+				break;
+			}
+			case EWbDeedKind::Loaded:
+				if (D.Good == Coal) { NeedGood(Coal, TEXT("serve_pit"), TEXT("coal_train")); }
+				else if (D.Good == Ore) { NeedGood(Ore, TEXT("serve_mine"), TEXT("ore_train")); }
+				break;
+			case EWbDeedKind::Made:
+			{
+				// a made good: its works placed, served, and fed with every input
+				int32 Kind = -1;
+				for (const FWbWorksKind& K : WorksKindsV) { if (K.Makes.Contains(D.Good)) { Kind = K.Index; } }
+				if (Kind < 0 || WorksKindsV[Kind].bLocked) { break; }
+				const FWbSite* Works = Nearest([Kind](const FWbSite& X) { return X.Kind == EWbSiteKind::Works && X.WorksKind == Kind; });
+				const bool bIron = WorksKindsV[Kind].Id == TEXT("ironworks");
+				if (!Works) { Gd.Step = bIron ? TEXT("place_ironworks") : TEXT("place_sawmill"); Gd.Button = TEXT("tool_works"); Gd.Tile = FName(*FString::Printf(TEXT("works_kind_%d"), Kind)); }
+				else if (!Works->bServed) { Gd.Step = TEXT("serve_works"); Gd.Button = TEXT("tool_station"); Ring(*Works, TEXT("works")); }
+				else if (bIron && !Works->bWorking)
+				{
+					// which input it lacks: that good's source and train (ore first, as the works lists them)
+					TArray<int32> Lacks = Works->Lacks;
+					if (Lacks.Num() == 0) { for (const FWbGoodCount& X : Works->Inputs) { if (X.Count == 0) { Lacks.Add(X.Good); } } }
+					for (int32 G : Lacks)
+					{
+						if (NeedGood(G, G == Ore ? TEXT("serve_mine") : TEXT("serve_pit"), G == Ore ? TEXT("ore_train") : TEXT("coal_train"))) { break; }
+					}
+					if (Gd.Step.IsNone() && Lacks.Num())
+					{
+						// trains exist: the works itself is where the goods must come (its station on a train's orders)
+						Gd.Step = Lacks[0] == Ore ? TEXT("feed_ironworks_ore") : TEXT("feed_ironworks_coal"); Ring(*Works, TEXT("works"));
+						if (const FWbGood* Lg = Good(Lacks[0])) { Gd.Good = Lg->Picture; }
+					}
+				}
+				break;
+			}
+			case EWbDeedKind::PassengersCarried: case EWbDeedKind::TownsServed:
+			{
+				int32 Served = 0;
+				for (const FWbTown& T : TownsV) { Served += T.bServed ? 1 : 0; }
+				if (Served < 2)
+				{
+					// a station at a town (the nearest without one; with one served, the next one for the other end)
+					if (const FWbTown* T = NearestTown([](const FWbTown& X) { return !X.bServed; })) { Gd.Step = TEXT("serve_town"); Gd.Button = TEXT("tool_station"); TownRing(*T); }
+				}
+				else if (People >= 0 && !HasWagonFor(People)) { Gd.Step = TEXT("passenger_train"); Gd.Button = OpenDepot; Gd.Tile = BuyTile(People); DepotRing(); }
+				break;
+			}
+			case EWbDeedKind::TownSize:
+			{
+				const FWbTown* Best = nullptr;
+				for (const FWbTown& T : TownsV) { if (T.bServed && (!Best || T.Houses > Best->Houses)) { Best = &T; } }
+				if (!Best)
+				{
+					if (const FWbTown* T = NearestTown([](const FWbTown& X) { return !X.bServed; })) { Gd.Step = TEXT("serve_town"); Gd.Button = TEXT("tool_station"); TownRing(*T); }
+				}
+				else if (People >= 0 && !HasWagonFor(People)) { Gd.Step = TEXT("passenger_train"); Gd.Button = OpenDepot; Gd.Tile = BuyTile(People); DepotRing(); }
+				else if (Best->Pace == 0) { Gd.Step = TEXT("grow_town"); TownRing(*Best); }     // nobody travels: the town to carry people to and from
+				break;
+			}
+			default: break;
+			}
+		}
+	}
+	else
+	{
+		bool bAny = false;
+		for (const FWbNode& N : NodesV) { bAny |= N.State == EWbNodeState::Ready; }
+		if (bAny) { Gd.Step = TEXT("choose_node"); Gd.Button = TEXT("research_open"); }
+	}
+	if (Gd.Rings.Num() > 2) { Gd.Rings.SetNum(2); }
+	PulseV = Gd.Button;
+	GuideV = Gd;
+}

@@ -46,6 +46,8 @@ public:
 	int32 MapW() const { return W; }
 	/** world-game: the land's material (river banks are drawn in it). */
 	UMaterialInterface* GroundMaterial() const;
+	/** game-age 2b: the water's material as the land draws it (the surround beyond the map's edge uses the same). */
+	UMaterialInterface* WaterMaterialUsed() const;
 	/** look-c: the lakes' water material with the water.mat.* tune overrides (the rivers use it too), or null. */
 	UMaterialInterface* TunedWater() const { return ArtWater.Get(); }
 	int32 MapH() const { return H; }

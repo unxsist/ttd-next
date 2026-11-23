@@ -21,6 +21,7 @@ namespace wbg
 		bool world_towns = true, world_rivers = true;   // world: the map maker's options for the next new_game
 		bool world_fields = true;                       // fields: with towns
 		bool world_camps = false;                       // 2a: camps, and the map starts as a game
+		bool world_mines = false;                       // 2b: pits and mines, and the first age's rules
 		// world-game's drawing test (debug_fake_world): per tile kind 0 none, 1 river, 2 road, 3 house
 		struct Fake { u8 kind = 0, links = 0, out = 0xFF, facing = 1, hkind = 0, variant = 0, rocks = 0; bool rapid = false; u32 town = 0; };
 		std::vector<Fake> fake;
@@ -80,6 +81,7 @@ namespace wbg
 			o.depot = t.depot; o.depot_moving = t.depot_moving; o.current_order = t.current_order; o.order_count = t.order_count;
 			o.stops = t.stops; o.top_speed_kmh = t.top_speed_kmh; o.power_kw = t.power_kw; o.weight_t = t.weight_t; o.value = t.value;
 			o.status = TrainStatus(u8(t.status.key)); o.status_station = t.status.station; o.status_depot = t.status.depot;
+			o.crawling = t.crawling;     // 2b
 			return o;
 		}
 
@@ -199,6 +201,7 @@ namespace wbg
 		mo.rivers = impl->world_rivers;
 		mo.fields = impl->world_fields;
 		mo.camps = impl->world_camps;     // 2a
+		mo.mines = impl->world_camps && impl->world_mines;     // 2b
 		impl->sim.new_game(seed, w, h, mo);
 		if (impl->fake_on) { debug_fake_world(true); }
 	}
@@ -656,6 +659,7 @@ namespace wbg
 		const wb::present::HouseView v = wb::present::house_view(impl->sim, T(x, y));
 		if (!v.valid) { return o; }
 		o.kind = HouseKind(u8(v.kind)); o.facing = u8(v.facing); o.yaw_deg = v.yaw_deg; o.z = v.z; o.town = v.town; o.variant = v.variant; o.zone = v.zone;
+		o.site = v.site; o.site_progress = v.site_progress;     // 2b
 		return o;
 	}
 	void Core::set_world_fields(bool fields) { impl->world_fields = fields; }
@@ -826,6 +830,8 @@ namespace wbg
 			o.id = w.id; o.kind = u8(w.kind); o.x = w.tile.x; o.y = w.tile.y; o.w = w.w; o.h = w.h; o.rotated = w.rotated; o.level = w.level;
 			o.input = Goods(w.input); o.output = Goods(w.output); o.working = w.working; o.made = w.made; o.stations = w.stations; o.sends_to = w.sends_to;
 			o.stall = u8(w.stall);     // ui-panels
+			o.locked_by = w.locked_by; o.per_minute = w.per_minute; o.served = w.served;     // 2b
+			for (wb::Good g : w.lacks) { o.lacks.push_back(u8(g)); }
 			return o;
 		}
 	}
@@ -888,7 +894,8 @@ namespace wbg
 			NodeInfo x;
 			x.id = n.id; x.key = n.key; x.name = n.name; x.state = u8(n.state); x.col = n.col; x.row = n.row; x.after = n.after; x.opened_tick = n.opened_tick;
 			for (wb::Unlock u : n.opens) { x.opens.push_back(u8(u)); }
-			for (const wb::DeedView& d : n.deeds) { x.deeds.push_back(DeedInfo{ u8(d.kind), u8(d.good), d.target, d.progress, d.done }); }
+			for (const wb::DeedView& d : n.deeds) { x.deeds.push_back(DeedInfo{ u8(d.kind), u8(d.good), d.target, d.progress, d.done, u8(d.works), u8(d.tier) }); }
+			x.age = n.age; x.gate = n.gate;     // 2b
 			o.push_back(x);
 		}
 		return o;
@@ -903,10 +910,93 @@ namespace wbg
 		std::vector<ChainEventInfo> o;
 		for (const wb::ChainEvent& e : wb::chain_events(impl->sim, after_seq))
 		{
-			o.push_back(ChainEventInfo{ e.seq, e.tick, u8(e.kind), u8(e.good), e.station, e.works, e.node, e.train, e.tile.x, e.tile.y });
+			o.push_back(ChainEventInfo{ e.seq, e.tick, u8(e.kind), u8(e.good), e.station, e.works, e.node, e.train, e.tile.x, e.tile.y, e.town, u8(e.tier) });
 		}
 		return o;
 	}
 	bool Core::sandbox() const { return wb::sandbox(impl->sim); }
 	i32 Core::reach() { return wb::kReach; }
+
+	// ---- 2b: the first age (core/include/wb/age.h) ----
+	void Core::set_world_mines(bool mines) { impl->world_mines = mines; }
+	bool Core::world_mines() const { return impl->sim.map_options().mines; }
+	bool Core::age_rules() const { return wb::age_rules(impl->sim); }
+	bool Core::good_spent(u8 good) { return good < wb::kGoodCount && wb::good_info(wb::Good(good)).spent; }
+	bool Core::good_people(u8 good) { return good < wb::kGoodCount && wb::good_info(wb::Good(good)).people; }
+	std::vector<StripChipInfo> Core::stock_strip() const
+	{
+		std::vector<StripChipInfo> o;
+		for (const wb::StripChip& c : wb::stock_strip(impl->sim)) { o.push_back(StripChipInfo{ u8(c.good), c.amount, c.locked_by, c.low }); }
+		return o;
+	}
+	u32 Core::works_locked_by(u8 kind) const { return kind < wb::kWorksKindCount ? wb::works_locked_by(impl->sim, wb::WorksKind(kind)) : 0; }
+	std::vector<u8> Core::player_works() { std::vector<u8> o; for (wb::WorksKind k : wb::player_works()) { o.push_back(u8(k)); } return o; }
+	std::vector<GoodCount> Core::works_cost(u8 kind) const { return kind < wb::kWorksKindCount ? Goods(wb::works_cost(impl->sim, wb::WorksKind(kind))) : std::vector<GoodCount>(); }
+	i32 Core::max_wagons() const { return wb::max_wagons(impl->sim); }
+	i64 Core::max_station_tiles() const { return wb::max_station_tiles(impl->sim); }
+	i32 Core::fuel_per_100_tiles(VehicleKind engine, i32 wagons) { return wb::fuel_per_100_tiles(wb::VehicleKind(u8(engine)), wagons); }
+	TrainFuelInfo Core::train_fuel(u32 train) const
+	{
+		const wb::TrainFuel f = wb::train_fuel(impl->sim, train);
+		return TrainFuelInfo{ f.burns, u8(f.good), f.per_100_tiles, f.crawling, f.burnt };
+	}
+	FuelInfo Core::fuel() const
+	{
+		const wb::FuelView f = wb::fuel(impl->sim);
+		return FuelInfo{ f.coal, f.engines, f.crawling, f.burnt_recent, f.loaded_recent, f.low, f.out, f.minutes_left, f.burn_per_minute };
+	}
+	StationPeopleInfo Core::station_people(u32 station) const
+	{
+		const wb::StationPeople p = wb::station_people(impl->sim, station);
+		StationPeopleInfo o;
+		o.station = p.station; o.town = p.town; o.houses = p.houses; o.per_minute = p.per_minute; o.waiting = p.waiting; o.cap = p.cap;
+		for (wb::Good g : p.town_takes) { o.town_takes.push_back(u8(g)); }
+		return o;
+	}
+	i32 Core::houses_in_reach(i32 x0, i32 y0, i32 x1, i32 y1, u32* town) const { uint32_t t = 0; const i32 n = wb::houses_in_reach(impl->sim, T(x0, y0), T(x1, y1), &t); if (town) { *town = t; } return n; }
+	std::vector<TownGrowthInfo> Core::town_growths() const
+	{
+		std::vector<TownGrowthInfo> o;
+		for (const wb::TownGrowth& g : wb::town_growths(impl->sim))
+		{
+			TownGrowthInfo x;
+			x.id = g.id; x.name = g.name; x.cx = g.centre.x; x.cy = g.centre.y; x.tier = u8(g.tier); x.houses = g.houses; x.tier_from = g.tier_from; x.next_tier_houses = g.next_tier_houses;
+			x.growth = g.growth; x.growth_need = g.growth_need; x.growth_recent = g.growth_recent; x.growing = g.growing; x.blocked = g.blocked;
+			x.passengers_in = g.passengers_in; x.passengers_out = g.passengers_out; x.passengers_recent = g.passengers_recent;
+			for (const wb::TownWant& w : g.wants) { x.wants.push_back(TownWantInfo{ u8(w.good), w.wanted, w.delivered, w.recent }); }
+			x.wants_locked_by = g.wants_locked_by; x.stations = g.stations;
+			for (const wb::SiteView& s : g.sites) { x.sites.push_back(SiteInfo{ s.tile.x, s.tile.y, u8(s.kind), u8(s.house), u8(s.facing), s.progress, s.ticks_left, s.started_tick }); }
+			x.built = g.built; x.grew_tick = g.grew_tick;
+			o.push_back(x);
+		}
+		return o;
+	}
+	u64 Core::towns_revision() const { return wb::towns_revision(impl->sim); }
+	u8 Core::town_tier(u32 houses) { return u8(wb::town_tier(houses)); }
+	u32 Core::tier_houses(u8 tier) { return wb::tier_houses(wb::TownSize(tier > 3 ? 3 : tier)); }
+	int Core::unlock_count() { return wb::kUnlockCount; }
+	std::string Core::unlock_key(u8 unlock) { return unlock < wb::kUnlockCount ? wb::unlock_key(wb::Unlock(unlock)) : ""; }
+	i32 Core::age_number() const { return wb::age_number(impl->sim); }
+	bool Core::age_closed() const { return wb::age_closed(impl->sim); }
+	u64 Core::age_closed_tick() const { return wb::age_closed_tick(impl->sim); }
+	AgeTotalsInfo Core::age_totals() const
+	{
+		const wb::AgeTotals t = wb::age_totals(impl->sim);
+		AgeTotalsInfo o;
+		o.ticks = t.ticks; for (int i = 0; i < wb::kGoodCount; ++i) { o.made.push_back(t.made[i]); }
+		o.nodes_open = t.nodes_open; o.nodes_total = t.nodes_total; o.trains = t.trains; o.stations = t.stations;
+		o.largest_town = t.largest_town; o.largest_houses = t.largest_houses; o.houses_built = t.houses_built; o.coal_burnt = t.coal_burnt;
+		return o;
+	}
+	SaveFacts Core::save_info(const std::vector<u8>& bytes)
+	{
+		const wb::SaveInfo i = wb::save_info(bytes);
+		SaveFacts o;
+		o.ok = i.ok; o.format = i.format; o.seed = i.seed; o.w = i.w; o.h = i.h; o.ticks = i.ticks; o.sandbox = i.sandbox; o.age = i.age; o.age_number = i.age_number; o.age_closed = i.age_closed;
+		o.nodes_open = i.nodes_open; o.nodes_total = i.nodes_total; o.trains = i.trains; o.stations = i.stations; o.towns = i.towns;
+		o.stock = Goods(i.stock); o.largest_town = i.largest_town; o.largest_houses = i.largest_houses;
+		return o;
+	}
+	i32 Core::crawl_percent() { return wb::kCrawlPercent; }
+	i32 Core::input_pile_shown() { return wb::kInputPileShown; }
 }

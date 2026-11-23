@@ -1,0 +1,29 @@
+{
+ "id": "wk_crane_jib",
+ "glb": "tiles/wk_crane_jib.glb",
+ "tris": 506,
+ "bounds_m": {
+  "min": [
+   -2.28,
+   -1.1,
+   0.5
+  ],
+  "max": [
+   4.9315,
+   1.1,
+   6.24
+  ]
+ },
+ "slots": [
+  "tw_wood",
+  "wk_iron",
+  "wk_red"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "the pillar's axis at the foot of the plinth: turns about Z; the jib along +X",
+ "tip": [
+  4.6,
+  0.0,
+  5.6
+ ]
+}

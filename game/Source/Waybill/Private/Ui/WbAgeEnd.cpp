@@ -156,11 +156,11 @@ void FWbHud::AgeEnd(float Dt)
 		const FWbRect Nr(Dr.X + Dr.W * 0.5f - 32.0f, Dr.Y + 26.0f, 64.0f, 64.0f);
 		D.Fill(Nr, L.Accent, 32.0f);
 		D.TextBox(Nr.X, Nr.Y, Nr.H, GAgeRoman[FMath::Clamp(AgeCardAge, 0, 5)], L.Number(28.0f), FWbCol(1, 1, 1, 1), Nr.W, 0.5f);
-		if (Gate) { D.PictureOr(Gate->Picture, TEXT("flag"), FWbRect(Dr.X + 30.0f, Nr.B() + 6.0f, Dr.W - 60.0f, 92.0f)); }
+		if (Gate) { D.PictureOr(Gate->Picture, TEXT("flag"), FWbRect(Dr.X + 36.0f, Nr.B() + 4.0f, Dr.W - 72.0f, 80.0f)); }
 		// the nodes: their pictures in small round wells, each ticked as the card opens
 		const float Ds = 30.0f, G = 6.0f;
 		const int32 PerRow = 5, Nn = Others.Num();
-		float Y = Nr.B() + 108.0f;
+		float Y = Nr.B() + 92.0f;
 		for (int32 i = 0; i < Nn; ++i)
 		{
 			const int32 Rw = i / PerRow, InRow = FMath::Min(PerRow, Nn - Rw * PerRow);

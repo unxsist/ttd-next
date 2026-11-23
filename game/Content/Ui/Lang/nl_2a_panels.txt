@@ -69,3 +69,28 @@ nl: Baksteen en natuursteen
 
 en: The next age
 nl: Het volgende tijdperk
+
+# round 3: why a place is idle (the marks' lines) and the camp's and sawmill's card
+en: No station in reach
+nl: Geen station binnen bereik
+
+en: Full: no train takes it
+nl: Vol: geen trein haalt het op
+
+en: No logs come in
+nl: Er komen geen stammen binnen
+
+en: Reaches nothing
+nl: Bereikt niets
+
+en: Nothing here fits its wagons
+nl: Niets hier past in zijn wagons
+
+en: Waits its turn
+nl: Wacht op zijn beurt
+
+en: Takes and makes, a minute
+nl: Neemt en maakt, per minuut
+
+en: Makes, a minute
+nl: Maakt, per minuut

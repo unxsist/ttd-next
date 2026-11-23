@@ -7,6 +7,7 @@
 #include "WbTools.h"
 #include "WbTune.h"
 #include "WbTrains.h"
+#include "WbWarmup.h"
 
 #include "Components/PrimitiveComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
@@ -190,6 +191,15 @@ bool FWbChain::ScriptRun(const TArray<FString>& A, FString& OutError)
 		Game->Tools().LastExec = R; Game->Tools().bLastExecOk = R.ok;
 		return true;
 	}
+	if (C == TEXT("newmap_player") && Game->GetWarmup())
+	{
+		// the player's New map (the title's and the Esc menu's): the loading screen, the map, the first view as the player gets
+		// it. newmap_player [SEED] (none: a seed from the clock, as the menu does)
+		const uint64 Seed = A.Num() > 1 ? FCString::Strtoui64(*A[1], nullptr, 10) : uint64(FDateTime::UtcNow().GetTicks() % 1000000007ull);
+		UE_LOG(LogWb, Display, TEXT("LogWb: script: the player's New map, seed %llu"), (unsigned long long)Seed);
+		Game->GetWarmup()->Begin(Seed, true);
+		return true;
+	}
 	if (C == TEXT("chain") && Arg == TEXT("plan"))
 	{
 		FString Why;
@@ -297,6 +307,20 @@ bool FWbChain::ScriptExpect(const TArray<FString>& A, bool& bOk, FString& Found)
 	if (W == TEXT("node_events_min")) { const int32 N = Game->GetChainDraw() ? Game->GetChainDraw()->NodeEvents : 0; bOk = N >= I(2); Found = FString::FromInt(N); return true; }
 	if (W == TEXT("plan")) { bOk = Plan.Contains(S(2) + TEXT("works")); Found = bOk ? TEXT("planned") : TEXT("no plan"); return true; }
 	if (W == TEXT("standin")) { bOk = bStandIn == (S(2) != TEXT("off")); Found = bStandIn ? TEXT("stand-in") : TEXT("the core's chain"); return true; }
+	if (W == TEXT("lit_min")) { int32 N = 0; for (const FWbSite& X : SitesV) { N += X.bLit ? 1 : 0; } bOk = N >= I(2); Found = FString::FromInt(N); return true; }
+	if (W == TEXT("camp_in_view"))
+	{
+		// a camp's middle on the screen, inside the view's middle 90 percent
+		bOk = false;
+		for (const FWbSite& X : SitesV)
+		{
+			if (X.Kind != EWbSiteKind::Camp || !Game->GetRig()) { continue; }
+			FVector2f Px;
+			if (Game->GetRig()->Project(X.Anchor, Px) && Px.X > Game->ViewSize.X * 0.05f && Px.X < Game->ViewSize.X * 0.95f && Px.Y > Game->ViewSize.Y * 0.05f && Px.Y < Game->ViewSize.Y * 0.95f) { bOk = true; }
+		}
+		Found = bOk ? TEXT("a camp in view") : TEXT("no camp in view");
+		return true;
+	}
 	if (W == TEXT("reach")) { const bool b = Game->GetChainDraw() && Game->GetChainDraw()->IsReachShown(); bOk = b == (S(2) != TEXT("off")); Found = b ? TEXT("shown") : TEXT("hidden"); return true; }
 	if (W == TEXT("default_materials_max"))
 	{
@@ -371,7 +395,7 @@ bool FWbChain::ScriptUntil(const FString& What, uint32 A, int32 N, bool& bMet) c
 	return false;
 }
 
-bool FWbChain::FrameCamp(const UWbGame* Game, const FVector2D& Near, FVector2D& InOutBest)
+bool FWbChain::FrameCamp(const UWbGame* Game, const FVector2D& Near, FVector2D& InOutBest, double* InOutYawDeg)
 {
 	// 2a: a newcomer finds a camp without being told what one is: the first view holds one (and its chip), with the
 	// town beside it when both fit the view (about 40 tiles across)
@@ -392,6 +416,19 @@ bool FWbChain::FrameCamp(const UWbGame* Game, const FVector2D& Near, FVector2D& 
 	const FVector2D D = Camp - Near;
 	const double Share = FWbTune::Get().F(TEXT("first.camp_share_tiles"), 24.0f);
 	InOutBest = D.Size() <= Share ? Near + D * 0.5 : Camp - D.GetSafeNormal() * FMath::Min(6.0, D.Size() * 0.25);
+	// both in view: the camera turned so the camp and the town lie across the screen (the wide way), the turn nearest
+	// the one it had
+	if (InOutYawDeg && D.Size() <= Share && D.Size() > 2.0)
+	{
+		double BestYaw = *InOutYawDeg, BestDiff = 1e9;
+		for (const FVector2D Dir : { FVector2D(-D.Y, D.X), FVector2D(D.Y, -D.X) })
+		{
+			const double Yaw = FMath::RoundToDouble(FMath::RadiansToDegrees(FMath::Atan2(-Dir.Y, Dir.X)) / 15.0) * 15.0;
+			const double Diff = FMath::Abs(FMath::FindDeltaAngleDegrees(*InOutYawDeg, Yaw));
+			if (Diff < BestDiff) { BestDiff = Diff; BestYaw = Yaw; }
+		}
+		*InOutYawDeg = BestYaw;
+	}
 	InOutBest.X = FMath::Clamp(InOutBest.X, 16.0, C.width() - 16.0);
 	InOutBest.Y = FMath::Clamp(InOutBest.Y, 16.0, C.height() - 16.0);
 	UE_LOG(LogWb, Display, TEXT("LogWb: first view: the camp at %.0f,%.0f, %.0f tiles from the town"), Camp.X, Camp.Y, D.Size());

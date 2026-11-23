@@ -305,9 +305,9 @@ bool FWbScript::Run(const FString& Raw)
 		if (!bPlace && Pt.Num() >= 2) { Tl = FVector2D(FCString::Atod(*Pt[0]), FCString::Atod(*Pt[1])); }
 		if (bPlace || Pt.Num() >= 2)
 		{
-			const FVector At = Wb::ToUE(Tl.X, Tl.Y, Game->GetLand() ? Game->GetLand()->SurfaceLevel(Tl.X, Tl.Y) : 0.0);
-			if (Arg == TEXT("out")) { Game->Hud().FlyFromStock(FCString::Atoi(*A[2]), FCString::Atoi(*A[3]), At); }
-			else { Game->Hud().FlyToStock(FCString::Atoi(*A[2]), FCString::Atoi(*A[3]), At); }
+			const FVector Where = Wb::ToUE(Tl.X, Tl.Y, Game->GetLand() ? Game->GetLand()->SurfaceLevel(Tl.X, Tl.Y) : 0.0);
+			if (Arg == TEXT("out")) { Game->Hud().FlyFromStock(FCString::Atoi(*A[2]), FCString::Atoi(*A[3]), Where); }
+			else { Game->Hud().FlyToStock(FCString::Atoi(*A[2]), FCString::Atoi(*A[3]), Where); }
 		}
 	}
 	else if (C == TEXT("filmui") && A.Num() >= 4)

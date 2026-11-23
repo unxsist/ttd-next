@@ -701,8 +701,9 @@ void AWbChainDraw::NodeEvent(float Dt)
 		if (!R.bSparked && Game->GetFx())
 		{
 			R.bSparked = true;
-			Game->GetFx()->Puff(R.Pos + FVector(0, 0, 120.0), 8, 0 /* dust */, 1.2f * R.Scale);
-			Game->GetFx()->Puff(R.Pos + FVector(0, 0, 400.0), 8, 2 /* crumbs: sparks */, 1.0f);
+			// a little dust at its foot and sparks rising: light, not a cloud (the gate's wide rings raised a mound of dust)
+			Game->GetFx()->Puff(R.Pos + FVector(0, 0, 120.0), 4, 0 /* dust */, FMath::Min(1.4f, 1.1f * R.Scale));
+			Game->GetFx()->Puff(R.Pos + FVector(0, 0, 400.0), 8 + FMath::RoundToInt(3.0f * R.Scale), 2 /* crumbs: sparks */, 1.0f);
 		}
 		AddRings(R.Pos, u, R.Scale);
 	}

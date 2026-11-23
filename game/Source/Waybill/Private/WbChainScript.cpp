@@ -70,6 +70,14 @@ bool FWbChain::ScriptTile(const FString& Tok, FVector2D& Out) const
 		Out = FVector2D(TownsV[N].Centre.X + 0.5, TownsV[N].Centre.Y + 0.5);
 		return true;
 	}
+	if (Tok.StartsWith(TEXT("ring:")))     // the guide's n-th ring (the middle of what it rings)
+	{
+		const int32 N = FCString::Atoi(*Tok.Mid(5));
+		if (!GuideV.Rings.IsValidIndex(N)) { return false; }
+		const FIntRect& R = GuideV.Rings[N].Tiles;
+		Out = FVector2D((R.Min.X + R.Max.X) * 0.5, (R.Min.Y + R.Max.Y) * 0.5);
+		return true;
+	}
 	if (Tok.StartsWith(TEXT("townof:")))     // the town a station serves
 	{
 		const FWbSite* St = Site(EWbSiteKind::Station, uint32(FCString::Atoi(*Tok.Mid(7))));

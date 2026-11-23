@@ -213,6 +213,15 @@ void FWbHud::GoalCard()
 		const float Bx = Dx + Is + 10.0f, Bw = Dw - Is - 10.0f;
 		const FString Num = FWbDraw::Num(D.M.Roll(WbKey(TEXT("goal_num"), N->Index, i), FMath::Min(Dd.Have, Dd.Need))) + TEXT(" / ") + FWbDraw::Num(Dd.Need);     // ui-alive: the count rolls
 		D.TextBox(Bx, Y + 4.0f, 16.0f, Num, L.Number(L.FsNum - 1.0f), Dd.bDone ? L.Accent : L.Ink, Bw, 1.0f);
+		// ui-alive: a deed done keeps a small teal tick at the start of its line; it pops in when the deed is made
+		const float Tick = D.M.Spring(WbKey(TEXT("goal_tick"), N->Index, i), Dd.bDone ? 1.0f : 0.0f, 6.0f, 0.6f);
+		if (Tick > 0.02f)
+		{
+			const float Ts = 13.0f;
+			D.PushXf(FVector2f(0.0f, 0.0f), FMath::Clamp(Tick, 0.0f, 1.3f), FVector2f(Bx + Ts * 0.5f, Y + 4.0f + 8.0f), FMath::Clamp(Tick, 0.0f, 1.0f));
+			D.IconBold(FName(TEXT("check")), Bx, Y + 4.0f + 8.0f - Ts * 0.5f, Ts, L.Accent, 0.6f);
+			D.PopXf();
+		}
 		// ui-alive: the bar eases to its value, a light runs along it when the deed advances, it flashes when it fills
 		D.Progress(FWbRect(Bx, Y + 24.0f, Bw, L.ProgressH), Dd.Need > 0 ? float(Dd.Have) / float(Dd.Need) : 1.0f, 1.0f, WbKey(TEXT("goal_deed"), N->Index, i));
 		const FWbRect RowR(Dx, Y, Dw, Row);

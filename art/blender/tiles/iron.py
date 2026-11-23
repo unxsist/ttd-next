@@ -314,7 +314,7 @@ def stockyard_walls(g, bay, rng):
     """A bay for ore or coal: stone walls on three sides, open towards the furnace (+X), a sleeper kerb at its mouth."""
     x0, y0, x1, y1 = bay
     for (a, b, c, d) in ((x0 - 0.5, y0 - 0.5, x0, y1 + 0.5), (x0 - 0.5, y0 - 0.5, x1, y0), (x0 - 0.5, y1, x1, y1 + 0.5)):
-        box(g, a, b, -0.4, c, d, 2.4, "tw_stone")
+        box(g, a, b, -0.4, c, d, 2.4, "tw_brick")
         box(g, a - 0.06, b - 0.06, 2.4, c + 0.06, d + 0.06, 2.56, "tw_dressing")
 
 
@@ -345,13 +345,69 @@ def boundary_wall(g, p0, p1, h=2.2, t=0.4, gaps=()):
             box(g, px - 0.42, py - 0.42, h + 0.35, px + 0.42, py + 0.42, h + 0.5, "tw_dressing")
 
 
+def narrow_track(g, x, y0, y1, rng, gauge=0.6):
+    """A tub way on the ground along Y: two light rails on short sleepers."""
+    for s in (-1, 1):
+        box(g, x + s * gauge / 2 - 0.03, y0, 0.1, x + s * gauge / 2 + 0.03, y1, 0.18, "wk_iron", bottom=True)
+    for y in np.arange(y0 + 0.3, y1, 0.85):
+        box(g, x - 0.55, y - 0.09, 0.03, x + 0.55, y + 0.09, 0.11, "tk_sleeper", col=tone(rng, 0.12))
+
+
+def yard_life(g, rng, bh):
+    """What fills the yard, so it is a works and not a square of ash: a workshop, setts before the casting shed, the
+    moulding sand, tub ways from the bays to the skip, a gallery along the stoves, lamps, iron waiting on the bank."""
+    # the workshop and stores between the coal bay and the casting shed: long, low, brick under slate, a smithy chimney
+    wx0, wx1, wy0, wy1 = -15.4, -2.6, -17.6, -10.8
+    ws, zf = AG.brick_house(g, wx0, wx1, wy0, wy1, 3.8, rng, pitch=32.0, axis="x", ends=("gable", "gable"), door=("-y", 0.5, 2.4, 2.8),
+                            windows=(("-y", 0.14), ("-y", 0.3), ("-y", 0.7), ("-y", 0.86), ("+y", 0.2), ("+y", 0.5), ("+y", 0.8), ("+x", 0.5)), win=(1.2, 1.7))
+    k = math.tan(math.radians(32.0))
+    for x, sgn in ((wx0, -1), (wx1, 1)):
+        TW.opoly(g, [(x, wy0, 3.8), (x, wy1, 3.8), (x, (wy0 + wy1) / 2, 3.8 + k * (wy1 - wy0) / 2)], "tw_brick", np.array([sgn, 0, 0.0]))
+    TW.chimney(g, wx0 + 1.6, (wy0 + wy1) / 2 + 1.2, 4.0, 7.4, w=0.8, d=0.8, pots=1, rng=rng)
+    # setts in front of the casting shed's arches and down to the bank
+    x0, y0, x1, y1 = CAST
+    box(g, x0 - 1.5, y0 - 4.6, -0.2, x1 + 1.6, y0, 0.07, "tw_setts")
+    box(g, 7.5, -20.4, -0.2, 12.5, y0 - 4.6, 0.07, "tw_setts")
+    # the moulding sand: a pale heap in a sleeper bay, a barrow's planks
+    AG.sleeper_wall(g, (17.2, -10.4), (21.4, -10.4), h=0.8, rng=rng)
+    AG.mound(g, 17.3, -10.2, 21.3, -6.4, 1.2, "wk_sand", 131, cell=0.6, run=1.5, walls=("-y",), tone_a=0.06)
+    # tub ways from the bays' mouths to the skip pit, a tub on each
+    tx = SKIP_FOOT[0] - 1.2
+    narrow_track(g, tx, 3.8, 15.0, rng)
+    narrow_track(g, tx, -11.0, 0.2, rng)
+    AG.tub(g, tx, 8.6, 0.18, load="wk_ore", rng=rng, along="y")
+    AG.tub(g, tx, -5.2, 0.18, load="vh_coal", rng=rng, along="y")
+    # the gallery along the stoves' fronts near their tops: a red deck on brackets with a rail, a ladder up to it
+    gx0, gx1, gy0, gy1, gz = STOVES[0][0] - 2.3, STOVES[-1][0] + 2.6, 12.3, 13.45, 11.6
+    box(g, gx0, gy0, gz - 0.14, gx1, gy1, gz, "rd_plank", bottom=True)
+    for y in (gy0 + 0.05, gy1 - 0.05):
+        box(g, gx0, y - 0.07, gz - 0.38, gx1, y + 0.07, gz - 0.14, "wk_red", bottom=True)
+    AG.railing(g, (gx0, gy0 + 0.05, gz), (gx1, gy0 + 0.05, gz), h=1.0, step=1.5, slot="wk_red", w=0.07)
+    for cx, cy in STOVES:
+        for dxx in (-1.2, 1.2):
+            bar(g, (cx + dxx, gy0 + 0.1, gz - 0.3), (cx + dxx, cy - 2.0, gz - 1.9), 0.1, 0.12, "wk_red")
+    lx = gx1 - 0.35
+    for s in (-1, 1):
+        box(g, lx + s * 0.28 - 0.04, 12.0, 0.0, lx + s * 0.28 + 0.04, 12.08, gz + 1.0, "wk_red")
+    for z in np.arange(0.4, gz, 0.4):
+        box(g, lx - 0.28, 12.0, z, lx + 0.28, 12.08, z + 0.05, "wk_red", bottom=True)
+    # lamps where men work at night
+    for (x, y) in ((-1.0, -9.6), (22.0, -11.6), (-18.6, -2.6), (11.5, 8.6), (-20.5, -19.6)):
+        TW.street_lamp(g, x, y, h=3.8)
+    # iron waiting on the bank by the crane, a hand cart
+    iron_stack(g, 21.0, -22.1, 5, rng, size=1.9, z0=bh + 0.02)
+    iron_stack(g, 18.4, -22.1, 3, rng, size=1.9, z0=bh + 0.02)
+    iron_stack(g, 15.8, -22.1, 7, rng, size=1.9, z0=bh + 0.02)
+
+
 @part("wk_ironworks")
 def ironworks():
     g = C.Geo()
     rng = np.random.default_rng(111)
     # the yard: ash, lighter along the ways between the bank, the bays and the iron yard
-    way = lambda x, y: max(0.0, 0.5 - abs(y + 19.0) / 4.0) + max(0.0, 0.4 - abs(x + 18.0) / 5.0) + (0.2 if x > 21 else 0.0)
-    WK.ground_patch(g, -31.6, -20.6, 31.6, 23.6, 51, slot="wk_cinder", cell=2.4, rough=0.06, light=way)
+    way = lambda x, y: (max(0.0, 0.6 - abs(y + 19.3) / 3.0) + max(0.0, 0.5 - abs(x + 18.0) / 4.0) + (0.3 if x > 21 else 0.0)
+                        + 0.25 * math.sin(x * 0.31 + 1.0) * math.sin(y * 0.27) - (0.4 if y > 8 else 0.0))
+    WK.ground_patch(g, -31.6, -20.6, 31.6, 23.6, 51, slot="wk_cinder", cell=1.9, rough=0.06, light=way)
     # the loading bank along -Y: stone faced, a plank top, ramps at both ends (as the sawmill's)
     by0, by1, bh = -23.7, -20.4, 1.1
     box(g, -28.0, by0, -0.4, 28.0, by1, bh - 0.1, "tw_stone")
@@ -382,7 +438,7 @@ def ironworks():
     # the stockyards' walls and the skip's loading floor between them
     stockyard_walls(g, ORE_BAY, rng)
     stockyard_walls(g, COAL_BAY, rng)
-    # the iron yard: bearers in rows (the stacks are the fill levels)
+    yard_life(g, rng, bh)
     # the wall round the back and the sides, gate piers at the yard's cart gate
     boundary_wall(g, (-31.5, 23.5), (31.5, 23.5))
     boundary_wall(g, (-31.5, 23.5), (-31.5, 22.3))
@@ -612,7 +668,7 @@ def review(quick=False):
     put("wk_sawmill_timber_3", 0.0, 6.0 * T)
     WK.forest(-250.0, -200.0, -150.0, 200.0, 5, density=0.25)
     WK.forest(-140.0, 130.0, 240.0, 210.0, 6, density=0.2)
-    line = [(x, -1.5) for x in range(-9, 12)]
+    line = [(x, -2.0) for x in range(-9, 12)]
     R.place(R.layout([line], h))
     y = -2.0 * T
     for i, (kind, load) in enumerate((("veh_wagon_empty", "veh_load_ore"), ("veh_wagon_empty", "veh_load_ore"), ("veh_wagon_empty", "veh_load_coal"),

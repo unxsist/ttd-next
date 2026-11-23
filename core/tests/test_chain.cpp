@@ -98,7 +98,7 @@ TEST(chain_tables) {
   int32_t cap = 0;
   CHECK(vehicle_carries(VehicleKind::LogWagon, g, cap) && g == Good::Logs && cap == 20);
   CHECK(!vehicle_carries(VehicleKind::TankEngine, g, cap));
-  CHECK(!vehicle_carries(VehicleKind::Coach, g, cap));
+  CHECK(vehicle_carries(VehicleKind::Coach, g, cap) && g == Good::Passengers && cap == kCoachSeats);  // 2b
   CHECK(std::strcmp(vehicle_model(VehicleKind::LogWagon).key, "vehicle_log_wagon") == 0);
   CHECK_EQ(int(research_nodes(Sim()).size()), 5);
 }

@@ -157,6 +157,12 @@ void FWbScript::Expect(const TArray<FString>& A)
 	else if (W == TEXT("hints_min")) { const int32 N = int32(C.hints().size()); Check(N >= I(2), Line, FString::FromInt(N)); }
 	else if (W == TEXT("cards_min")) { const int32 N = Game->Hud().Cards.Num(); Check(N >= I(2), Line, FString::FromInt(N)); }
 	else if (W == TEXT("suggest_known")) { Check(T.Suggestion.known && T.Suggestion.signals.size() > 0, Line, FString::Printf(TEXT("%s, %d signals: %s"), T.Suggestion.known ? TEXT("known") : TEXT("unknown"), int32(T.Suggestion.signals.size()), UTF8_TO_TCHAR(T.Suggestion.text.c_str()))); }
+	// signals-2 (2b): the helper's proposal in hand (platform tiles and track pieces at least), whether a tray icon's
+	// suggestion is held on screen, a station's platform tiles
+	else if (W == TEXT("suggest_builds_min")) { Check(T.Suggestion.known && T.Suggestion.builds && int32(T.Suggestion.platforms.size()) >= I(2) && int32(T.Suggestion.track.size()) >= I(3), Line, FString::Printf(TEXT("layout %d, %s, %d platform tiles, %d track pieces: %s"), int32(T.Suggestion.layout), T.Suggestion.known ? TEXT("known") : TEXT("unknown"), int32(T.Suggestion.platforms.size()), int32(T.Suggestion.track.size()), UTF8_TO_TCHAR(T.Suggestion.text.c_str()))); }
+	else if (W == TEXT("suggest_layout")) { Check(int32(T.Suggestion.layout) == I(2), Line, FString::Printf(TEXT("layout %d: %s"), int32(T.Suggestion.layout), UTF8_TO_TCHAR(T.Suggestion.text.c_str()))); }
+	else if (W == TEXT("pinned")) { Check((T.PinnedSuggest.X >= 0) == (I(2) != 0), Line, FString::Printf(TEXT("%d,%d"), T.PinnedSuggest.X, T.PinnedSuggest.Y)); }
+	else if (W == TEXT("station_tiles")) { const int32 N = int32(C.station_view(uint32(I(2))).tiles.size()); Check(N == I(3), Line, FString::FromInt(N)); }
 	else if (W == TEXT("stations")) { Check(int32(C.stations().size()) == I(2), Line, FString::FromInt(int32(C.stations().size()))); }
 	else if (W == TEXT("depots")) { Check(int32(C.depots().size()) == I(2), Line, FString::FromInt(int32(C.depots().size()))); }
 	else if (W == TEXT("orders")) { const int32 N = int32(C.orders(uint32(I(2))).size()); Check(N == I(3), Line, FString::FromInt(N)); }
@@ -171,7 +177,7 @@ void FWbScript::Expect(const TArray<FString>& A)
 	else if (W == TEXT("panel"))
 	{
 		const EWbPanel P = Game->Panel;
-		const FString Name = P == EWbPanel::Train ? TEXT("train") : P == EWbPanel::Depot ? TEXT("depot") : P == EWbPanel::Station ? TEXT("station") : P == EWbPanel::TrainList ? TEXT("trains") : P == EWbPanel::Works ? TEXT("works") : TEXT("none");
+		const FString Name = P == EWbPanel::Train ? TEXT("train") : P == EWbPanel::Depot ? TEXT("depot") : P == EWbPanel::Station ? TEXT("station") : P == EWbPanel::TrainList ? TEXT("trains") : P == EWbPanel::Works ? TEXT("works") : P == EWbPanel::Town ? TEXT("town") /* 2b ui-age */ : TEXT("none");
 		Check(Name == (A.Num() > 2 ? A[2] : FString()), Line, Name + FString::Printf(TEXT(" %u"), Game->PanelId));
 	}
 	else { Check(false, Line, TEXT("unknown check")); }
@@ -291,6 +297,39 @@ bool FWbScript::Run(const FString& Raw)
 		FilmFrame = 0;
 		FApp::SetUseFixedTimeStep(true);
 		FApp::SetFixedDeltaTime(1.0 / Fps);
+	}
+	// ui-alive: the flourishes and the flights by hand (films and measuring): `cheer deed|first|town|node|age`,
+	// `fly in|out GOOD COUNT tile:X,Y`, `motion on|off` (the Motion setting, not saved)
+	else if (C == TEXT("cheer")) { Game->Hud().ScriptCheer(Arg); }
+	else if (C == TEXT("uibusy")) { Game->Hud().ScriptBusy(FCString::Atof(*Arg)); }
+	else if (C == TEXT("motion")) { Game->Settings().bUiMotion = Arg != TEXT("off"); }
+	else if (C == TEXT("fly") && A.Num() >= 5)
+	{
+		FVector2D Tl;
+		TArray<FString> Pt;
+		A[4].RightChop(A[4].StartsWith(TEXT("tile:")) ? 5 : 0).ParseIntoArray(Pt, TEXT(","));
+		const bool bPlace = Game->Chain().ScriptTile(A[4], Tl);
+		if (!bPlace && Pt.Num() >= 2) { Tl = FVector2D(FCString::Atod(*Pt[0]), FCString::Atod(*Pt[1])); }
+		if (bPlace || Pt.Num() >= 2)
+		{
+			const FVector Where = Wb::ToUE(Tl.X, Tl.Y, Game->GetLand() ? Game->GetLand()->SurfaceLevel(Tl.X, Tl.Y) : 0.0);
+			if (Arg == TEXT("out")) { Game->Hud().FlyFromStock(FCString::Atoi(*A[2]), FCString::Atoi(*A[3]), Where); }
+			else { Game->Hud().FlyToStock(FCString::Atoi(*A[2]), FCString::Atoi(*A[3]), Where); }
+		}
+	}
+	else if (C == TEXT("filmui") && A.Num() >= 4)
+	{
+		// ui-alive: a film of the interface: `filmui NAME SECONDS FPS`. The game runs on a fixed step of 1/FPS and a JPG
+		// is saved every frame (<out>/film/NAME_0000.jpg ...) while the script goes on: hovers, clicks and waits are
+		// filmed as they happen. The camera is left alone.
+		UiFilmName = Arg;
+		const double Fps = FMath::Max(1.0, FCString::Atod(*A[3]));
+		UiFilmFrames = FMath::Max(1, int32(FCString::Atod(*A[2]) * Fps));
+		UiFilmFrame = 0;
+		UiFilmStep = 1.0 / Fps;
+		bUiFilmWait = false;
+		FApp::SetUseFixedTimeStep(true);
+		FApp::SetFixedDeltaTime(UiFilmStep);
 	}
 	else if (C == TEXT("shot") || C == TEXT("jshot"))
 	{
@@ -435,6 +474,37 @@ void FWbScript::Tick(float Dt)
 	++Frames;
 	for (auto It = Holds.CreateIterator(); It; ++It) { if (--It.Value() <= 0) { It.RemoveCurrent(); } }
 	if (!PerfName.IsEmpty()) { PerfFrame(); }
+	// ui-alive: a film of the interface (filmui): a still every frame while the script's lines go on below
+	if (UiFilmFrame >= 0)
+	{
+		// Every still is exactly one step of 1/FPS: after a still is asked for, frames pass no time (and no script
+		// line runs) until it has arrived; then one step passes and the next still is taken. So the film shows every
+		// step of the motion, however long a still takes to save.
+		if (bUiFilmWait)
+		{
+			if (bShotPending) { return; }
+			bUiFilmWait = false;
+			FApp::SetFixedDeltaTime(UiFilmStep);
+			return;
+		}
+		if (UiFilmFrame >= UiFilmFrames)
+		{
+			UiFilmFrame = -1;
+			FApp::SetUseFixedTimeStep(false);
+			UE_LOG(LogWb, Display, TEXT("LogWb: filmui %s: %d frames"), *UiFilmName, UiFilmFrames);
+		}
+		else if (!bShotPending)
+		{
+			PendingShot = FString::Printf(TEXT("%s_%04d"), *UiFilmName, UiFilmFrame);
+			bShotJpg = true;
+			bShotPending = true;
+			bUiFilmShot = true;
+			FScreenshotRequest::RequestScreenshot(true);
+			++UiFilmFrame;
+			bUiFilmWait = true;
+			FApp::SetFixedDeltaTime(1.0e-6);
+		}
+	}
 	// film (look-c): one still a frame on the fixed time step, the camera eased along its path
 	if (FilmFrame >= 0 && !bShotPending)
 	{
@@ -501,7 +571,7 @@ void FWbScript::Tick(float Dt)
 		++DragFrame;
 		return;
 	}
-	if (bShotPending || !PerfName.IsEmpty() || TourUntil > 0.0 || BuildUntil > 0.0) { return; }
+	if ((bShotPending && !bUiFilmShot) || !PerfName.IsEmpty() || TourUntil > 0.0 || BuildUntil > 0.0) { return; }     // ui-alive: filmui's own still does not hold the script
 	if (Wait > 0) { --Wait; return; }
 	if (!UntilWhat.IsEmpty())
 	{
@@ -516,7 +586,7 @@ void FWbScript::Tick(float Dt)
 		LineNo = At + 1;
 		const FString L = Lines[At++];
 		if (!Run(L)) { return; }
-		if (Wait > 0 || WaitUntil > 0.0 || bShotPending || !PerfName.IsEmpty() || DragFrame >= 0 || TourUntil > 0.0 || !UntilWhat.IsEmpty() || FilmFrame >= 0) { return; }
+		if (Wait > 0 || WaitUntil > 0.0 || (bShotPending && !bUiFilmShot) || !PerfName.IsEmpty() || DragFrame >= 0 || TourUntil > 0.0 || !UntilWhat.IsEmpty() || FilmFrame >= 0) { return; }
 	}
 	Finish();
 }
@@ -546,9 +616,11 @@ bool FWbScript::OnShot(int32 Width, int32 Height, const TArray<FColor>& Pixels)
 	if (bShotJpg) { FImageUtils::CompressImage(Data, TEXT("jpg"), FImageView(Opaque.GetData(), Width, Height), 88); }
 	else { FImageUtils::PNGCompressImageArray(Width, Height, TArrayView64<const FColor>(Opaque.GetData(), Opaque.Num()), Data); }
 	// a film's frames go to <out>/film (run.sh fetches <out>/ui only)
-	const FString File = Wb::OutDir() / (FilmFrame >= 0 ? TEXT("film") : TEXT("ui")) / (PendingShot + (bShotJpg ? TEXT(".jpg") : TEXT(".png")));
+	const bool bFilm = FilmFrame >= 0 || bUiFilmShot;     // ui-alive: filmui's frames too
+	bUiFilmShot = false;
+	const FString File = Wb::OutDir() / (bFilm ? TEXT("film") : TEXT("ui")) / (PendingShot + (bShotJpg ? TEXT(".jpg") : TEXT(".png")));
 	FFileHelper::SaveArrayToFile(Data, *File);
-	if (FilmFrame < 0) { UE_LOG(LogWb, Display, TEXT("LogWb: still %s (%d x %d), animation clock %.3f s"), *File, Width, Height, AWbBuildFx::Clock); }
+	if (!bFilm) { UE_LOG(LogWb, Display, TEXT("LogWb: still %s (%d x %d), animation clock %.3f s"), *File, Width, Height, AWbBuildFx::Clock); }
 	return true;
 }
 

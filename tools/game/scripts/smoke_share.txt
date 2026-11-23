@@ -1,0 +1,229 @@
+# Step 2b, signals-2: two trains share the first line, the natural play through the real input (seed 7, the playtest's
+# line: Yarby to Bramcombe, one platform each; findings 20 and 22 of the notes of step 2a-playtest). One line, a second
+# train bought and held in its depot, Signalling opens, the held train's icon in the tray leads to the helper's answer
+# (a second platform at the camp's station, shown as a ghost with its signals and its cost), a click places it, Suggest
+# at the other end places the second, both trains run ten game minutes: no deadlock, no crash, both stop at stations.
+#   tools/game/run.sh share tools/game/scripts/smoke_share.txt --res 3440x1440 [--packaged]
+preset 3
+world camps 1
+seed 7
+play
+speed 0
+chain plan
+expect plan
+bail
+chain cam plan:mid -35 30
+wait 20
+tool station
+xdrag plan:a0 plan:a1 20
+xdrag plan:b0 plan:b1 20
+tool track
+xdrag plan:line0 plan:line1 30
+action tool_works
+xmouse plan:works
+wait 6
+xclick
+tool depot
+xmouse plan:depot
+wait 4
+xclick
+expect depots 1
+xkey Escape
+wait 4
+# the first train, through the depot's card
+xmouse plan:depot
+wait 4
+xclick
+wait 6
+expect panel depot
+xmouse ui:depot_new
+xclick
+wait 4
+xmouse ui:buy_0
+xclick
+wait 4
+xmouse ui:buy_5
+xclick
+wait 2
+xclick
+wait 2
+xclick
+wait 4
+xmouse ui:depot_open
+xclick
+wait 6
+xmouse ui:order_add
+xclick
+wait 4
+xmouse plan:a0+1,0
+wait 4
+xclick
+wait 4
+xmouse plan:b0+1,0
+wait 4
+xclick
+wait 4
+expect orders 1 2
+bail
+xmouse ui:order_full_load_0
+xclick
+wait 4
+xmouse ui:train_go
+xclick
+wait 4
+# Add stop's pick off, then the card closed (two Esc: one for each)
+xkey Escape
+xkey Escape
+wait 4
+expect screen none
+expect tick
+speed 4
+until stock 1 125 600
+expect tick
+speed 1
+# the second train: the depot's card again (Train 1 is out on the line)
+chain cam plan:depot -40 22
+wait 10
+xmouse plan:depot
+wait 4
+xclick
+wait 8
+expect panel depot
+xmouse ui:depot_new
+xclick
+wait 4
+xmouse ui:buy_0
+wait 30
+xclick
+wait 4
+xmouse ui:buy_5
+xclick
+wait 2
+xclick
+wait 2
+xclick
+wait 4
+expect trains 2
+xmouse ui:depot_open
+xclick
+wait 6
+expect panel train
+xmouse ui:order_add
+xclick
+wait 4
+chain cam plan:mid -35 30
+wait 6
+xmouse plan:a0+1,0
+wait 4
+xclick
+wait 4
+xmouse plan:b0+1,0
+wait 4
+xclick
+wait 4
+expect orders 2 2
+xmouse ui:order_full_load_0
+xclick
+wait 4
+xmouse ui:train_go
+xclick
+wait 6
+xkey Escape
+xkey Escape
+speed 4
+waitsec 6
+speed 1
+chain cam plan:depot -40 22
+wait 30
+expect news_min 1
+xmouse 1720 500
+wait 4
+expect tick
+speed 4
+until node 0 0 600
+expect tick
+speed 1
+wait 4
+# Signalling is open and Train 2 is still held: its icon is posted again and is the newest in the tray
+wait 20
+expect news_min 1
+xmouse ui:news_top
+wait 30
+jshot share_01_held_icon
+# a click on the icon: the signal tool in Suggest mode, the camera on the proposal, its ghost showing
+xclick
+wait 40
+expect tool signal
+expect pinned 1
+expect suggest_builds_min 4 2
+expect suggest_layout 3
+jshot share_02_proposal_terminus
+# the pointer on the land beside it: the cost at the pointer; a click on the map places all of it
+xmouse plan:a0+1,-4
+wait 12
+expect preview_ok
+jshot share_03_proposal_cost
+xclick
+wait 20
+expect exec_ok
+expect pinned 0
+expect station_tiles 1 8
+expect signals_min 2
+wait 20
+jshot share_04_platform_built
+# one undo step takes all of it away, redo brings it back
+undo
+wait 6
+expect station_tiles 1 4
+expect signals 0
+redo
+wait 6
+expect station_tiles 1 8
+expect signals_min 2
+# the other end, with Suggest still in hand: pointing at the far station
+chain cam plan:b0 -35 18
+wait 10
+xmouse plan:b0+1,0
+wait 12
+expect suggest_builds_min 4 2
+expect preview_ok
+jshot share_05_proposal_far_end
+xclick
+wait 20
+expect exec_ok
+expect station_tiles 2 8
+expect signals_min 3
+# asked on the line now: everything is in place, nothing is offered twice (the train's card is closed first: the
+# pointer must be on the map; Esc drops the tool, and the tool picked again starts with Suggest off: U)
+xkey Escape
+chain cam plan:mid -35 18
+wait 10
+xmouse ui:tool_signal
+xclick
+wait 6
+expect tool signal
+xkey U
+wait 4
+xmouse plan:mid
+wait 12
+expect preview_refused
+jshot share_06_in_place
+xkey Escape
+xkey Escape
+# both trains on the line for ten game minutes
+chain cam plan:mid -35 30
+expect tick
+speed 4
+waitsec 60
+jshot share_07_running_4min
+waitsec 90
+speed 1
+expect tick
+expect deadlocks 0
+expect crashes 0
+expect stops_min 1 6
+expect stops_min 2 3
+wait 20
+jshot share_08_after_ten_minutes
+expect stand_ins_max 0
+quit

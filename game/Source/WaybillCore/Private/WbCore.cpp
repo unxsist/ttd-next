@@ -525,6 +525,11 @@ namespace wbg
 		for (const wb::SuggestedSignal& s : g.signals) { o.signals.push_back(SuggestedSignal{ CopySig(s.signal), u8(s.why), wb::suggest_why_text(s.why), s.exists }); }
 		for (const wb::SignalAt& a : g.remove) { o.remove.push_back(CopySig(a)); }
 		for (const wb::TileXY& t : g.area) { o.area.push_back(TileRef{ t.x, t.y }); }
+		// signals-2 (2b): the passing place it would build, or what is in its way
+		for (const wb::SuggestedPiece& q : g.track) { o.track.push_back(PieceRef{ q.tile.x, q.tile.y, u8(q.piece), 0 }); }
+		for (const wb::SuggestedPiece& q : g.platforms) { o.platforms.push_back(PieceRef{ q.tile.x, q.tile.y, u8(q.piece), 0 }); }
+		o.station = g.station; o.builds = g.builds();
+		if (g.layout == wb::Layout::SingleLine) { o.blocked_key = wb::reason_key(g.blocked); o.blocked_text = wb::reason_text(g.blocked); o.blocked_x = g.blocked_at.x; o.blocked_y = g.blocked_at.y; }
 		return o;
 	}
 	std::vector<Hint> Core::hints() const
@@ -943,7 +948,7 @@ namespace wbg
 	FuelInfo Core::fuel() const
 	{
 		const wb::FuelView f = wb::fuel(impl->sim);
-		return FuelInfo{ f.coal, f.engines, f.crawling, f.burnt_recent, f.loaded_recent, f.low, f.out };
+		return FuelInfo{ f.coal, f.engines, f.crawling, f.burnt_recent, f.loaded_recent, f.low, f.out, f.minutes_left, f.burn_per_minute };
 	}
 	StationPeopleInfo Core::station_people(u32 station) const
 	{
@@ -995,6 +1000,14 @@ namespace wbg
 		o.ok = i.ok; o.format = i.format; o.seed = i.seed; o.w = i.w; o.h = i.h; o.ticks = i.ticks; o.sandbox = i.sandbox; o.age = i.age; o.age_number = i.age_number; o.age_closed = i.age_closed;
 		o.nodes_open = i.nodes_open; o.nodes_total = i.nodes_total; o.trains = i.trains; o.stations = i.stations; o.towns = i.towns;
 		o.stock = Goods(i.stock); o.largest_town = i.largest_town; o.largest_houses = i.largest_houses;
+		return o;
+	}
+	NextStepInfo Core::next_step(u32 node) const
+	{
+		const wb::NextStep s = wb::next_step(impl->sim, node);
+		NextStepInfo o;
+		o.kind = u8(s.kind); o.node = s.node; o.deed = s.deed; o.works = s.works; o.works_kind = u8(s.works_kind); o.good = u8(s.good);
+		o.town = s.town; o.town2 = s.town2; o.other_node = s.other_node; o.x = s.tile.x; o.y = s.tile.y; o.have = s.have; o.need = s.need;
 		return o;
 	}
 	i32 Core::crawl_percent() { return wb::kCrawlPercent; }

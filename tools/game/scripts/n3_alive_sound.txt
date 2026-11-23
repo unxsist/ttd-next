@@ -1,0 +1,38 @@
+# ui-alive: the interface's sounds are asked for where they should be (sound-3's UWbAudio::Ui). A short run with the
+# sound on and recorded quietly; the recording's .csv lists every sound played with its time:
+#   tools/game/run.sh alive-sound tools/game/scripts/n3_alive_sound.txt --res 3440x1440 --sound -wbaudioquiet=40 -wbaudiorec=C:/ttd/captures/alive-sound/mix.wav
+world camps 1
+seed 1
+play
+speed 0
+chain plan
+bail
+chain cam plan:camp -40 22
+wait 60
+# a tray folds out and in; a locked thing pressed
+xmouse ui:group_land
+xclick
+wait 60
+xkey Escape
+wait 60
+xmouse ui:tool_tunnel
+xclick
+wait 60
+xkey Escape
+wait 30
+# goods fly in and out; flourishes
+fly in 1 12 plan:camp
+wait 90
+fly out 1 30 plan:camp
+wait 90
+cheer deed
+wait 90
+cheer first
+wait 90
+cheer node
+wait 150
+cheer town
+wait 90
+cheer age
+wait 240
+quit

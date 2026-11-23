@@ -262,7 +262,7 @@ FString FWbFeedback::Context()
 			Game->Tools().IsRemove() ? TEXT("true") : TEXT("false"), *Q(Game->Tools().Hint), *Stand);
 		// 1b: which panel was open, and the selected train with its status and orders
 		const EWbPanel P = Game->Panel;
-		const TCHAR* PanelName = P == EWbPanel::Train ? TEXT("train") : P == EWbPanel::Depot ? TEXT("depot") : P == EWbPanel::Station ? TEXT("station") : P == EWbPanel::TrainList ? TEXT("trains") : TEXT("none");
+		const TCHAR* PanelName = P == EWbPanel::Train ? TEXT("train") : P == EWbPanel::Depot ? TEXT("depot") : P == EWbPanel::Station ? TEXT("station") : P == EWbPanel::TrainList ? TEXT("trains") : P == EWbPanel::Works ? TEXT("works") : P == EWbPanel::Town ? TEXT("town") : TEXT("none");
 		J += FString::Printf(TEXT(",\n  \"panel\": {\"open\": \"%s\", \"id\": %u, \"order_line\": %d}"), PanelName, Game->PanelId, Game->SelOrder);
 		if (P == EWbPanel::Train)
 		{

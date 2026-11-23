@@ -1,5 +1,6 @@
 // Step 2a: the scripted player's commands and checks for the chain (WbChain.h, WbScript.h).
 #include "WbChain.h"
+#include "Misc/FileHelper.h"
 #include "WbWorld.h"
 #include "WbCamera.h"
 #include "WbChainDraw.h"
@@ -257,6 +258,24 @@ bool FWbChain::ScriptRun(const TArray<FString>& A, FString& OutError)
 		FString Why;
 		const FName Id = Arg == TEXT("latest") ? FName(TEXT("latest")) : FName(*(Arg + TEXT("_") + (A.Num() > 2 ? A[2] : FString(TEXT("0")))));
 		if (!LoadFrom(Id, &Why)) { OutError = Why; }
+		return true;
+	}
+	if (C == TEXT("loadhex") && A.Num() > 1)     // loadhex NAME: a save kept as hex text in Content/Data (an older build's)
+	{
+		FString Text;
+		if (!FFileHelper::LoadFileToString(Text, *(Wb::DataDir() / Arg))) { OutError = TEXT("no such file"); return true; }
+		TArray<uint8> Bytes;
+		TArray<FString> Lines;
+		Text.ParseIntoArrayLines(Lines);
+		auto Nib = [](TCHAR Ch) { return uint8(Ch <= TEXT('9') ? Ch - TEXT('0') : (Ch | 0x20) - TEXT('a') + 10); };
+		for (const FString& L : Lines)
+		{
+			if (L.StartsWith(TEXT("#"))) { continue; }
+			for (int32 i = 0; i + 1 < L.Len(); i += 2) { Bytes.Add(uint8(Nib(L[i]) << 4 | Nib(L[i + 1]))); }
+		}
+		const FString File = Wb::OutDir() / TEXT("saves") / TEXT("from_hex.wbsave");
+		if (!FFileHelper::SaveArrayToFile(Bytes, *File) || !Game->LoadGame(File)) { OutError = TEXT("the save was refused"); return true; }
+		Game->EnterGame();
 		return true;
 	}
 	if (C == TEXT("chain") && Arg == TEXT("plan"))

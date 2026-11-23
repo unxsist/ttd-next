@@ -1,0 +1,98 @@
+# Night of 2026-11-23, signals-2: two trains share the playtest's line (seed 7, Yarby to Bramcombe, nine tiles of
+# single track between two stations of one platform; findings 20 and 22 of the notes of step 2a-playtest).
+#   wb_headless --seed 7 --towns 1 --rivers 1 --fields 1 --camps 1 --script core/tests/scripts/share-seed7.txt
+# The second train is held in its depot; Signalling opens; the helper's proposal is accepted at each place it offers
+# (the held train's hint leads to the first); ten game minutes with both trains delivering, then a third train.
+station 105 65 108 65 WE
+track 109 65 WE 117 65
+station 118 65 121 65 WE
+works 118 66 sawmill
+depot 111 66 S
+expect ok
+buy 1 tank
+buy 1 log
+buy 1 log
+buy 1 log
+order 1 add station 1
+order 1 fullload 0 1
+order 1 add station 2
+start 1
+mark
+untilstock timber 120 18000
+buy 1 tank
+expect ok
+buy 1 log
+buy 1 log
+buy 1 log
+order 2 add station 1
+order 2 fullload 0 1
+order 2 add station 2
+start 2
+tick 600
+hints
+expect depot 2 1
+expect hints hint_depot 1
+# before Signalling the proposal is shown but locked
+suggest 111 66
+expect builds 111 66 4 3
+placesuggested 111 66
+expect lockedby 1
+untilnode 1 40000
+clock Signalling opens
+untilstock timber 30 6000
+# the held train's hint leads to the depot: the nearest station that lacks a platform (Yarby)
+suggest 111 66
+expect builds 111 66 4 3
+placesuggested 111 66
+expect ok
+expect cost timber 10
+expect signals 2
+undo
+expect signals 0
+redo
+expect signals 2
+# asked again there: Yarby is done. The other end (Bramcombe; the sawmill lies north of it, and the land south of the
+# line's second tile is taken, so the new platform joins on the first tile past the old one: one signal)
+suggest 111 66
+suggest 120 65
+expect builds 120 65 4 2
+placesuggested 120 65
+expect ok
+expect cost timber 5
+expect signals 3
+# all in place: on the line, at the stations, at the depot
+suggest 113 65
+expect suggest 113 65 layout_terminus 0
+expect suggest 106 65 layout_terminus 0
+expect suggest 120 65 layout_terminus 0
+sigs 100 60 125 70
+stock
+watch 18000
+expect watch deadlocks 0
+expect watch crashes 0
+expect watch lost 0
+expect watch minstops 3
+expect hints hint_depot 0
+# both deliver: the camp makes 200 logs in ten minutes and the two trains take all of it
+expect stock logs 450
+stock
+clock two trains, ten minutes
+# a third train
+untilstock timber 120 18000
+buy 1 tank
+expect ok
+buy 1 log
+buy 1 log
+buy 1 log
+order 3 add station 1
+order 3 fullload 0 1
+order 3 add station 2
+start 3
+watch 18000
+expect watch deadlocks 0
+expect watch crashes 0
+expect watch lost 0
+expect watch minstops 2
+expect stock logs 650
+stock
+status

@@ -294,6 +294,60 @@ audio.start_toot = 0.45
 audio.crash = 1.0
 audio.crash_floor = 0.3
 audio.hint = 0.7
+# step 2b (the notes of step 2b-sound, sound-3): the interface's sounds (UWbAudio::Ui, group audio.ui), each barely there;
+# the world at work (UWbAudio::Works, group audio.works): heard only zoomed in near the view's middle (audio.works_min_gain
+# as the signals), each place with its own uneven pause (silence between events, the lesson of the birds), at most one
+# works sound in audio.works_gap seconds; audio.works_gap_mul stretches every pause. Measured (tools/audio/measure_2b.py,
+# the sounds levelled by loudness as heard): at these levels the frequent interface sounds play at about -40 to -43 LUFS
+# (momentary), the celebrations -29 to -33, the age's close -25, the works -35 to -37 at 24 tiles near the view's middle;
+# a train run at 20 tiles is about -29, the ambience about -32
+audio.ui_tray = 0.31
+audio.ui_button = 0.55
+audio.ui_locked = 0.55
+audio.ui_chip = 0.62
+audio.ui_bar = 0.4
+audio.ui_deed = 0.56
+audio.ui_node = 0.63
+audio.ui_age = 1.0
+audio.ui_low = 0.87
+audio.ui_saved = 0.4
+audio.ui_town = 0.5
+audio.ui_first = 0.56
+audio.ui_pan = 0.6
+audio.works = 1.0
+audio.works_min_gain = 0.06
+audio.works_gap = 0.6
+audio.works_gap_mul = 1.0
+audio.w_mill_saw = 0.2
+audio.w_axe = 0.28
+audio.w_camp_saw = 0.18
+audio.w_tree_fall = 0.26
+audio.w_pit_wheel = 0.39
+audio.w_mine_cart = 0.2
+audio.w_blast = 0.23
+audio.w_hammer = 0.21
+audio.w_crane = 0.28
+audio.w_load = 0.31
+audio.w_unload = 0.22
+audio.w_site = 0.54
+audio.w_house_done = 0.84
+# a train crawling for want of coal: its chuff at audio.crawl of the normal, a beat missing now and then (audio.crawl_skip)
+# the listener: WbAudio reads the chain's goods and world events and the places at work (game-age's views) and plays the
+# works, loading, building-site, house and save sounds itself; 0 leaves them to callers only (a kind another caller
+# sends stands aside for a minute anyway)
+audio.listen = 1
+# measuring only: a script marks a stretch of a recording with `console wb.Set audio.mark <n>` (tools/audio/scripts)
+audio.mark = 0
+audio.crawl = 0.6
+audio.crawl_skip = 0.25
+# music (a first try, pulled forward as scenery; the plan gives music its own step): audio.music 0 switches it off;
+# audio.music_level its level under the game (0.5: about -36 LUFS with the player's default 60 %, 6 to 7 LU under a
+# train run, measured) (the player's Music volume in Settings scales it, M mutes all); the title
+# tune loops, the game tune plays through and rests audio.music_rest_s seconds before it comes again
+audio.music = 1
+audio.music_level = 0.5
+audio.music_fade_in_s = 2.0
+audio.music_rest_s = 40
 
 # world scenery (world-game, the notes of step night-world): the new map's options (0 or 1) and how the scenery is drawn
 world.towns = 1

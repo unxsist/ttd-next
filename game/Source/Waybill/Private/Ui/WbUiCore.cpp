@@ -853,6 +853,13 @@ void FWbDraw::Begin(float InScale, FWbUiFonts* InFonts, FWbUiIcons* InIcons, FWb
 	LineSets.Reset();
 	Cursor = CursorEnd = INDEX_NONE;
 	Now = FPlatformTime::Seconds();
+	// ui-alive
+	for (auto& KV : Groups) { KV.Value.bSeen = false; }
+	ArriveStack.Reset();
+	Ctl = FCtlMotion();
+	CtlDepth = 0;
+	bCtlXf = bCtlOn = false;
+	bNoLeaving = false;
 }
 
 FWbDraw::FCmd& FWbDraw::Add(EType Type)
@@ -1015,7 +1022,7 @@ void FWbDraw::PopXf() { Add(EType::XfPop); }
 
 namespace
 {
-	struct FWbXf { FVector2f Off = FVector2f::ZeroVector; float Scale = 1.0f; FVector2f Pivot = FVector2f::ZeroVector; float Alpha = 1.0f; };
+	struct FWbXf { float K = 1.0f; FVector2f T = FVector2f::ZeroVector; float Alpha = 1.0f; };     // ui-alive: p' = p * K + T
 
 	inline float WbSnap(float V) { return FMath::FloorToFloat(V + 0.5f); }
 
@@ -1072,16 +1079,34 @@ void FWbDraw::Flush(FSlateWindowElementList& Out, int32& Layer, const FVector2f&
 			WhiteUV = FVector2f(Proxy->StartUV) + FVector2f(Proxy->SizeUV) * 0.5f;
 		}
 	}
-	TArray<FWbXf, TInlineAllocator<4>> Stack;
+	// ui-alive: the motion transform is a uniform scale K and a move T in device pixels (p' = p * K + T), composed
+	// down the stack. While K is 1 everything snaps to device pixels as before (crisp, moving in whole pixels); while
+	// a thing is scaled (a press, a card arriving) it is drawn unsnapped, so it moves evenly, and is crisp again the
+	// moment it rests.
+	TArray<FWbXf, TInlineAllocator<8>> Stack;
 	FWbXf Xf;
 	const float S = Scale;
-	// Reference pixels to device pixels through the current motion transform, unsnapped.
-	auto Dev = [&](float X, float Y) { FVector2f P(X * S, Y * S); P = Xf.Pivot + (P - Xf.Pivot) * Xf.Scale + Xf.Off; return P; };
+	auto Dev = [&](float X, float Y) { return FVector2f(X * S, Y * S) * Xf.K + Xf.T; };
+	auto Sn = [&](float V) { return Xf.K != 1.0f ? V : WbSnap(V); };
+	auto Fx = [&]() { return Xf.K != 1.0f ? ESlateDrawEffect::NoPixelSnapping : ESlateDrawEffect::None; };
 	auto Geo = [&](float X0, float Y0, float X1, float Y1) { return FPaintGeometry(FVector2f(X0, Y0) + Origin, FVector2f(X1 - X0, Y1 - Y0), 1.0f); };
+	auto PushXfDev = [&](const FVector2f& OffRef, float K, const FVector2f& PivRef, float Alpha)
+	{
+		Stack.Add(Xf);
+		FVector2f O(OffRef.X * S, OffRef.Y * S);
+		if (K == 1.0f) { O = FVector2f(WbSnap(O.X), WbSnap(O.Y)); }
+		const FVector2f C(PivRef.X * S, PivRef.Y * S);
+		FWbXf N;
+		N.K = Xf.K * K;
+		N.T = (C * (1.0f - K) + O) * Xf.K + Xf.T;
+		N.Alpha = Xf.Alpha * Alpha;
+		Xf = N;
+	};
 	auto SetRound = [&](FSlateBrush& B, const FVector4f& Radii, const FWbCol* Outline, float Width)
 	{
+		const float Rk = S * Xf.K;
 		B.DrawAs = ESlateBrushDrawType::RoundedBox;
-		B.OutlineSettings.CornerRadii = FVector4(Radii.X * S * Xf.Scale, Radii.Y * S * Xf.Scale, Radii.Z * S * Xf.Scale, Radii.W * S * Xf.Scale);
+		B.OutlineSettings.CornerRadii = FVector4(Radii.X * Rk, Radii.Y * Rk, Radii.Z * Rk, Radii.W * Rk);
 		B.OutlineSettings.RoundingType = ESlateBrushRoundingType::FixedRadius;
 		B.OutlineSettings.bUseBrushTransparency = false;
 		B.OutlineSettings.Width = Width;
@@ -1089,23 +1114,39 @@ void FWbDraw::Flush(FSlateWindowElementList& Out, int32& Layer, const FVector2f&
 	};
 	bool bPictures = false;   // art-icons: upload newly rasterised pictures after the list
 	WbPicturesTest(*this, S);  // art-icons: wb.PicturesTest
-	for (FCmd& Cmd : Cmds)
+
+	// ui-alive: the cards that arrive and leave. One begun this frame keeps a copy of what it drew; one no longer
+	// begun leaves: its copy is replayed, fading the way it came, until it is gone.
+	for (auto It = Groups.CreateIterator(); It; ++It)
+	{
+		FGroup& G = It.Value();
+		if (G.bSeen)
+		{
+			G.Cmds.Reset();
+			G.Lines.Reset();
+			if (G.Start >= 0 && G.End > G.Start && G.End <= Cmds.Num())
+			{
+				G.Cmds.Append(Cmds.GetData() + G.Start, G.End - G.Start);
+				for (FCmd& C : G.Cmds) { if (C.Type == EType::Lines && LineSets.IsValidIndex(C.Ref)) { C.Ref = G.Lines.Add(LineSets[C.Ref]); } }
+			}
+		}
+		else
+		{
+			G.P -= G.P * (1.0f - FMath::Pow(2.0f, -M.Dt * 1000.0f / 26.0f));
+			if (!M.bOn || bNoLeaving || G.P < 0.04f || G.Cmds.Num() == 0) { It.RemoveCurrent(); }
+		}
+	}
+
+	auto Exec = [&](FCmd& Cmd, const TArray<TArray<FVector2f>>& Sets)
 	{
 		switch (Cmd.Type)
 		{
 		case EType::Nop:
+		case EType::Leaving:
 			break;
 		case EType::XfPush:
-		{
-			Stack.Add(Xf);
-			FWbXf N;
-			N.Off = Xf.Off + FVector2f(WbSnap(Cmd.R.X * S), WbSnap(Cmd.R.Y * S));
-			N.Scale = Xf.Scale * Cmd.P0;
-			N.Pivot = FVector2f(Cmd.R.W * S, Cmd.R.H * S);
-			N.Alpha = Xf.Alpha * Cmd.P1;
-			Xf = N;
+			PushXfDev(FVector2f(Cmd.R.X, Cmd.R.Y), Cmd.P0, FVector2f(Cmd.R.W, Cmd.R.H), Cmd.P1);
 			break;
-		}
 		case EType::XfPop:
 			if (Stack.Num() > 0) { Xf = Stack.Pop(); }
 			break;
@@ -1124,7 +1165,7 @@ void FWbDraw::Flush(FSlateWindowElementList& Out, int32& Layer, const FVector2f&
 		case EType::Fill:
 		{
 			const FVector2f A = Dev(Cmd.R.X, Cmd.R.Y), B = Dev(Cmd.R.R(), Cmd.R.B());
-			float X0 = WbSnap(A.X), Y0 = WbSnap(A.Y), X1 = WbSnap(B.X), Y1 = WbSnap(B.Y);
+			float X0 = Sn(A.X), Y0 = Sn(A.Y), X1 = Sn(B.X), Y1 = Sn(B.Y);
 			// Something a pixel thin in the design never disappears at a small scale.
 			if (X1 <= X0) { X1 = X0 + 1.0f; }
 			if (Y1 <= Y0) { Y1 = Y0 + 1.0f; }
@@ -1133,36 +1174,36 @@ void FWbDraw::Flush(FSlateWindowElementList& Out, int32& Layer, const FVector2f&
 			if (bRound)
 			{
 				SetRound(RoundBrush, Cmd.Radii, nullptr, 0.0f);
-				FSlateDrawElement::MakeBox(Out, ++Layer, Geo(X0, Y0, X1, Y1), &RoundBrush, ESlateDrawEffect::None, Tint);
+				FSlateDrawElement::MakeBox(Out, ++Layer, Geo(X0, Y0, X1, Y1), &RoundBrush, Fx(), Tint);
 			}
 			else
 			{
-				FSlateDrawElement::MakeBox(Out, ++Layer, Geo(X0, Y0, X1, Y1), &BoxBrush, ESlateDrawEffect::None, Tint);
+				FSlateDrawElement::MakeBox(Out, ++Layer, Geo(X0, Y0, X1, Y1), &BoxBrush, Fx(), Tint);
 			}
 			break;
 		}
 		case EType::Stroke:
 		{
 			const FVector2f A = Dev(Cmd.R.X, Cmd.R.Y), B = Dev(Cmd.R.R(), Cmd.R.B());
-			const float X0 = WbSnap(A.X), Y0 = WbSnap(A.Y), X1 = WbSnap(B.X), Y1 = WbSnap(B.Y);
+			const float X0 = Sn(A.X), Y0 = Sn(A.Y), X1 = Sn(B.X), Y1 = Sn(B.Y);
 			const float Width = Cmd.P1 > 0.5f ? FMath::Max(1.0f, FMath::RoundToFloat(Cmd.P0)) : FMath::Max(1.0f, FMath::RoundToFloat(Cmd.P0 * S));
 			SetRound(RoundBrush, Cmd.Radii, &Cmd.C, Width);
-			FSlateDrawElement::MakeBox(Out, ++Layer, Geo(X0, Y0, X1, Y1), &RoundBrush, ESlateDrawEffect::None, FLinearColor(0.0f, 0.0f, 0.0f, 0.0f));
+			FSlateDrawElement::MakeBox(Out, ++Layer, Geo(X0, Y0, X1, Y1), &RoundBrush, Fx(), FLinearColor(0.0f, 0.0f, 0.0f, 0.0f));
 			break;
 		}
 		case EType::Shadow:
 		{
 			const FVector2f A = Dev(Cmd.R.X, Cmd.R.Y), B = Dev(Cmd.R.R(), Cmd.R.B());
-			const float X0 = WbSnap(A.X), Y0 = WbSnap(A.Y), X1 = WbSnap(B.X), Y1 = WbSnap(B.Y);
-			const float Sigma = FMath::Max(0.5f, Cmd.P2 * S * 0.5f);
-			const float OffX = Cmd.P0 * S, OffY = Cmd.P1 * S;
-			const float Round = FMath::Min(Cmd.Radii.X * S * Xf.Scale, 0.5f * FMath::Min(X1 - X0, Y1 - Y0));
+			const float X0 = Sn(A.X), Y0 = Sn(A.Y), X1 = Sn(B.X), Y1 = Sn(B.Y);
+			const float Sigma = FMath::Max(0.5f, Cmd.P2 * S * Xf.K * 0.5f);
+			const float OffX = Cmd.P0 * S * Xf.K, OffY = Cmd.P1 * S * Xf.K;
+			const float Round = FMath::Min(Cmd.Radii.X * S * Xf.K, 0.5f * FMath::Min(X1 - X0, Y1 - Y0));
 			TArray<float> Xs, Ys;
 			WbShadowAxis(X0 + OffX, X1 + OffX, X0, X1, Sigma, Xs, Round);
 			WbShadowAxis(Y0 + OffY, Y1 + OffY, Y0, Y1, Sigma, Ys, Round);
-			TArray<float> Fx, Fy;
-			for (float X : Xs) { Fx.Add(WbShadowProfile(X, X0 + OffX, X1 + OffX, Sigma)); }
-			for (float Y : Ys) { Fy.Add(WbShadowProfile(Y, Y0 + OffY, Y1 + OffY, Sigma)); }
+			TArray<float> Fxs, Fys;
+			for (float X : Xs) { Fxs.Add(WbShadowProfile(X, X0 + OffX, X1 + OffX, Sigma)); }
+			for (float Y : Ys) { Fys.Add(WbShadowProfile(Y, Y0 + OffY, Y1 + OffY, Sigma)); }
 			// How much shadow shows at a point: none inside the box's rounded shape (a pane is see-through), all outside.
 			const float Cx = 0.5f * (X0 + X1), Cy = 0.5f * (Y0 + Y1), Hx = 0.5f * (X1 - X0) - Round, Hy = 0.5f * (Y1 - Y0) - Round;
 			auto Outside = [&](float X, float Y)
@@ -1184,9 +1225,9 @@ void FWbDraw::Flush(FSlateWindowElementList& Out, int32& Layer, const FVector2f&
 			{
 				for (int32 i = 0; i < Xs.Num(); ++i)
 				{
-					const float M = Outside(Xs[i], Ys[j]);
-					Mask.Add(M);
-					const FColor Col(uint8(FMath::RoundToInt(Cmd.C.R * 255.0f)), uint8(FMath::RoundToInt(Cmd.C.G * 255.0f)), uint8(FMath::RoundToInt(Cmd.C.B * 255.0f)), uint8(FMath::Clamp(FMath::RoundToInt(Fx[i] * Fy[j] * M * Alpha * 255.0f), 0, 255)));
+					const float Mk = Outside(Xs[i], Ys[j]);
+					Mask.Add(Mk);
+					const FColor Col(uint8(FMath::RoundToInt(Cmd.C.R * 255.0f)), uint8(FMath::RoundToInt(Cmd.C.G * 255.0f)), uint8(FMath::RoundToInt(Cmd.C.B * 255.0f)), uint8(FMath::Clamp(FMath::RoundToInt(Fxs[i] * Fys[j] * Mk * Alpha * 255.0f), 0, 255)));
 					Verts.Add(FSlateVertex::Make<ESlateVertexRounding::Disabled>(Identity, FVector2f(Xs[i], Ys[j]) + Origin, WhiteUV, Col));
 				}
 			}
@@ -1211,6 +1252,42 @@ void FWbDraw::Flush(FSlateWindowElementList& Out, int32& Layer, const FVector2f&
 			{
 				FSlateDrawElement::MakeCustomVerts(Out, ++Layer, White, Verts, Indices, nullptr, 0, 0);
 			}
+			break;
+		}
+		case EType::Glint:
+		{
+			// ui-alive: a soft band of light crossing the rectangle once, leaning a little, cut to the rectangle
+			const FVector2f A = Dev(Cmd.R.X, Cmd.R.Y), B = Dev(Cmd.R.R(), Cmd.R.B());
+			const float X0 = A.X, Y0 = A.Y, X1 = B.X, Y1 = B.Y;
+			if (X1 - X0 < 2.0f || Y1 - Y0 < 2.0f || !White.IsValid()) { break; }
+			const float T = FMath::Clamp(Cmd.P0, 0.0f, 1.0f);
+			const float Half = FMath::Max(6.0f * S, 0.3f * FMath::Min(X1 - X0, 4.0f * (Y1 - Y0)));
+			const float Lean = 0.45f * (Y1 - Y0);
+			const float Mid = FMath::Lerp(X0 - Half - Lean, X1 + Half + Lean, T);
+			const uint8 Al = uint8(FMath::Clamp(FMath::RoundToInt(Cmd.C.A * Xf.Alpha * FMath::Sqrt(FMath::Sin(T * PI)) * 255.0f), 0, 255));
+			const FColor Lit(uint8(FMath::RoundToInt(Cmd.C.R * 255.0f)), uint8(FMath::RoundToInt(Cmd.C.G * 255.0f)), uint8(FMath::RoundToInt(Cmd.C.B * 255.0f)), Al);
+			const FColor Dark(Lit.R, Lit.G, Lit.B, 0);
+			const FSlateRenderTransform Identity;
+			TArray<FSlateVertex> Verts;
+			TArray<SlateIndex> Indices;
+			const float Xs[3] = { Mid - Half, Mid, Mid + Half };
+			for (int32 j = 0; j < 2; ++j)
+			{
+				for (int32 i = 0; i < 3; ++i)
+				{
+					Verts.Add(FSlateVertex::Make<ESlateVertexRounding::Disabled>(Identity, FVector2f(Xs[i] + (j == 0 ? Lean : -Lean), j == 0 ? Y0 : Y1) + Origin, WhiteUV, i == 1 ? Lit : Dark));
+				}
+			}
+			for (int32 i = 0; i < 2; ++i)
+			{
+				const SlateIndex V0 = SlateIndex(i), V1 = V0 + 1, V2 = SlateIndex(3 + i), V3 = V2 + 1;
+				Indices.Add(V0); Indices.Add(V1); Indices.Add(V3);
+				Indices.Add(V0); Indices.Add(V3); Indices.Add(V2);
+			}
+			const float Cx0 = FMath::Max(0.0f, FMath::CeilToFloat(X0)), Cy0 = FMath::Max(0.0f, FMath::CeilToFloat(Y0));
+			Out.PushClip(FSlateClippingZone(FSlateRect(Cx0 + Origin.X, Cy0 + Origin.Y, FMath::Max(Cx0 + 1.0f, FMath::FloorToFloat(X1)) + Origin.X, FMath::Max(Cy0 + 1.0f, FMath::FloorToFloat(Y1)) + Origin.Y)));
+			FSlateDrawElement::MakeCustomVerts(Out, ++Layer, White, Verts, Indices, nullptr, 0, 0);
+			Out.PopClip();
 			break;
 		}
 		case EType::Blur:
@@ -1247,15 +1324,19 @@ void FWbDraw::Flush(FSlateWindowElementList& Out, int32& Layer, const FVector2f&
 		case EType::Text:
 		{
 			if (!Cmd.Run.IsValid()) { break; }
-			if (bOwnGlyphs && Glyphs && Glyphs->IsReady() && Xf.Scale == 1.0f)
+			const bool bFree = Xf.K != 1.0f;
+			if (bOwnGlyphs && Glyphs && Glyphs->IsReady())
 			{
-				// Each glyph on the quarter pixel nearest its place in the linear layout, as a browser does it.
-				const FVector2f Start = Dev(Cmd.R.X - Cmd.P0 * (Cmd.Run->Width / S), Cmd.R.Y);
-				const float BaseY = WbSnap(Start.Y);
+				// Each glyph on the quarter pixel nearest its place in the linear layout, as a browser does it. ui-alive:
+				// while the text is scaled it is laid out as it rests and its glyphs are moved and sized as a whole,
+				// so a card that arrives does not change its type.
+				const FVector2f Base(Cmd.R.X * S - Cmd.P0 * Cmd.Run->Width, Cmd.R.Y * S);
+				const FVector2f Org = bFree ? Base : Base + Xf.T;
+				const float BaseY = WbSnap(Org.Y);
 				const EWbFace Face = EWbFace(FMath::Clamp(int32(Cmd.P1), 0, int32(EWbFace::Num) - 1));
 				const FLinearColor Tint = WbToLinear(Cmd.C.MulA(Xf.Alpha));
 				GlyphBrush.DrawAs = ESlateBrushDrawType::Image;
-				float Pen = Start.X;
+				float Pen = Org.X;
 				++Layer;
 				for (int32 i = 0; i < Cmd.Run->Glyphs.Num(); ++i)
 				{
@@ -1267,11 +1348,13 @@ void FWbDraw::Flush(FSlateWindowElementList& Out, int32& Layer, const FVector2f&
 						const FWbUiGlyphs::FGlyph Slot = Glyphs->Get(Face, Cmd.P2, G.GlyphIndex, FMath::Clamp(FMath::FloorToInt32((Gx - Ix) * 4.0f), 0, 3));
 						if (Slot.bValid && Slot.W > 0 && Glyphs->Texture())
 						{
-							const float X0 = Ix + float(Slot.Left), Y0 = BaseY - float(Slot.Top) + float(G.YOffset);
+							FVector2f Q0(Ix + float(Slot.Left), BaseY - float(Slot.Top) + float(G.YOffset));
+							FVector2f Q1 = Q0 + FVector2f(float(Slot.W), float(Slot.H));
+							if (bFree) { Q0 = Q0 * Xf.K + Xf.T; Q1 = Q1 * Xf.K + Xf.T; }
 							GlyphBrush.SetResourceObject(Glyphs->Texture());
 							GlyphBrush.ImageSize = FVector2f(float(Slot.W), float(Slot.H));
 							GlyphBrush.SetUVRegion(Slot.UV);
-							FSlateDrawElement::MakeBox(Out, Layer, Geo(X0, Y0, X0 + float(Slot.W), Y0 + float(Slot.H)), &GlyphBrush, ESlateDrawEffect::None, Tint);
+							FSlateDrawElement::MakeBox(Out, Layer, Geo(Q0.X, Q0.Y, Q1.X, Q1.Y), &GlyphBrush, Fx(), Tint);
 						}
 					}
 					Pen += Cmd.Run->Advance[i];
@@ -1291,15 +1374,15 @@ void FWbDraw::Flush(FSlateWindowElementList& Out, int32& Layer, const FVector2f&
 		case EType::Icon:
 		{
 			const FVector2f A = Dev(Cmd.R.X, Cmd.R.Y);
-			const int32 Px = FMath::Max(2, FMath::RoundToInt(Cmd.R.W * S));
+			const int32 Px = FMath::Max(2, FMath::RoundToInt(Cmd.R.W * S));     // made at its resting size, stretched while it moves
 			const FWbUiIcons::FSlot Slot = Icons->Get(Cmd.Name, Px);
 			if (!Slot.bValid || !Icons->Texture()) { break; }
-			const float X0 = WbSnap(A.X), Y0 = WbSnap(A.Y);
+			const float X0 = Sn(A.X), Y0 = Sn(A.Y), Dw = float(Px) * Xf.K;
 			ImageBrush.DrawAs = ESlateBrushDrawType::Image;
 			ImageBrush.SetResourceObject(Icons->Texture());
 			ImageBrush.ImageSize = FVector2f(float(Px), float(Px));
 			ImageBrush.SetUVRegion(Slot.UV);
-			FSlateDrawElement::MakeBox(Out, ++Layer, Geo(X0, Y0, X0 + Px, Y0 + Px), &ImageBrush, ESlateDrawEffect::None, WbToLinear(Cmd.C.MulA(Xf.Alpha)));
+			FSlateDrawElement::MakeBox(Out, ++Layer, Geo(X0, Y0, X0 + Dw, Y0 + Dw), &ImageBrush, Fx(), WbToLinear(Cmd.C.MulA(Xf.Alpha)));
 			break;
 		}
 		case EType::Image:
@@ -1307,7 +1390,7 @@ void FWbDraw::Flush(FSlateWindowElementList& Out, int32& Layer, const FVector2f&
 			UTexture* Tex = Cmd.Texture.Get();
 			if (!Tex) { break; }
 			const FVector2f A = Dev(Cmd.R.X, Cmd.R.Y), B = Dev(Cmd.R.R(), Cmd.R.B());
-			const float X0 = WbSnap(A.X), Y0 = WbSnap(A.Y), X1 = WbSnap(B.X), Y1 = WbSnap(B.Y);
+			const float X0 = Sn(A.X), Y0 = Sn(A.Y), X1 = Sn(B.X), Y1 = Sn(B.Y);
 			const bool bRound = Cmd.Radii.X > 0.0f || Cmd.Radii.Y > 0.0f || Cmd.Radii.Z > 0.0f || Cmd.Radii.W > 0.0f;
 			if (bRound) { SetRound(ImageBrush, Cmd.Radii, nullptr, 0.0f); }
 			else { ImageBrush.DrawAs = ESlateBrushDrawType::Image; }
@@ -1315,15 +1398,17 @@ void FWbDraw::Flush(FSlateWindowElementList& Out, int32& Layer, const FVector2f&
 			ImageBrush.ImageSize = FVector2f(X1 - X0, Y1 - Y0);
 			ImageBrush.SetUVRegion(Cmd.UV);
 			// A picture is content: its colours are sRGB already and pass through untouched.
-			FSlateDrawElement::MakeBox(Out, ++Layer, Geo(X0, Y0, X1, Y1), &ImageBrush, Cmd.P0 > 0.5f ? ESlateDrawEffect::IgnoreTextureAlpha : ESlateDrawEffect::None, FLinearColor(Cmd.C.R, Cmd.C.G, Cmd.C.B, Cmd.C.A * Xf.Alpha));
+			FSlateDrawElement::MakeBox(Out, ++Layer, Geo(X0, Y0, X1, Y1), &ImageBrush, (Cmd.P0 > 0.5f ? ESlateDrawEffect::IgnoreTextureAlpha : ESlateDrawEffect::None) | Fx(), FLinearColor(Cmd.C.R, Cmd.C.G, Cmd.C.B, Cmd.C.A * Xf.Alpha));
 			break;
 		}
 		case EType::Picture:
 		{
-			// art-icons: rasterised at its exact device size (Request, before the loop), drawn pixel for pixel.
-			const FVector2f A = Dev(Cmd.R.X, Cmd.R.Y), B = Dev(Cmd.R.R(), Cmd.R.B());
-			const float X0 = WbSnap(A.X), Y0 = WbSnap(A.Y);
-			const int32 Pw = FMath::Max(2, FMath::RoundToInt(B.X - A.X)), Ph = FMath::Max(2, FMath::RoundToInt(B.Y - A.Y));
+			// art-icons: rasterised at its exact device size (Request, before the loop), drawn pixel for pixel. ui-alive:
+			// at its resting size, whatever the motion's scale (a moving picture is the resting one stretched: no new
+			// size is made for every frame of a move).
+			const FVector2f A = Dev(Cmd.R.X, Cmd.R.Y);
+			const float X0 = Sn(A.X), Y0 = Sn(A.Y);
+			const int32 Pw = FMath::Max(2, FMath::RoundToInt(Cmd.R.W * S)), Ph = FMath::Max(2, FMath::RoundToInt(Cmd.R.H * S));
 			FWbUiPictures& Pics = FWbUiPictures::Get();
 			const FWbUiPictures::FSlot Slot = Pics.Request(Cmd.Name, Pw, Ph, Cmd.P0 > 0.5f ? 1 : 0);
 			if (!Slot.bValid) { break; }
@@ -1336,21 +1421,360 @@ void FWbDraw::Flush(FSlateWindowElementList& Out, int32& Layer, const FVector2f&
 			// ui-panels: a mirrored picture reads its slot right to left
 			ImageBrush.SetUVRegion(Cmd.P1 > 0.5f ? FBox2f(FVector2f(Slot.UV.Max.X, Slot.UV.Min.Y), FVector2f(Slot.UV.Min.X, Slot.UV.Max.Y)) : Slot.UV);
 			// Like Image: a picture's colours are sRGB already and pass through untouched; the tint multiplies.
-			FSlateDrawElement::MakeBox(Out, ++Layer, Geo(X0, Y0, X0 + Pw, Y0 + Ph), &ImageBrush, ESlateDrawEffect::None, FLinearColor(Cmd.C.R, Cmd.C.G, Cmd.C.B, Cmd.C.A * Xf.Alpha));
+			FSlateDrawElement::MakeBox(Out, ++Layer, Geo(X0, Y0, X0 + float(Pw) * Xf.K, Y0 + float(Ph) * Xf.K), &ImageBrush, Fx(), FLinearColor(Cmd.C.R, Cmd.C.G, Cmd.C.B, Cmd.C.A * Xf.Alpha));
 			break;
 		}
 		case EType::Lines:
 		{
-			if (!LineSets.IsValidIndex(Cmd.Ref)) { break; }
+			if (!Sets.IsValidIndex(Cmd.Ref)) { break; }
 			TArray<FVector2f> Pts;
-			Pts.Reserve(LineSets[Cmd.Ref].Num());
-			for (const FVector2f& Pt : LineSets[Cmd.Ref]) { Pts.Add(Dev(Pt.X, Pt.Y)); }
-			FSlateDrawElement::MakeLines(Out, ++Layer, FPaintGeometry(Origin, FVector2f(1.0f, 1.0f), 1.0f), MoveTemp(Pts), ESlateDrawEffect::None, WbToLinear(Cmd.C.MulA(Xf.Alpha)), true, FMath::Max(1.0f, Cmd.P0 * S));
+			Pts.Reserve(Sets[Cmd.Ref].Num());
+			for (const FVector2f& Pt : Sets[Cmd.Ref]) { Pts.Add(Dev(Pt.X, Pt.Y)); }
+			FSlateDrawElement::MakeLines(Out, ++Layer, FPaintGeometry(Origin, FVector2f(1.0f, 1.0f), 1.0f), MoveTemp(Pts), ESlateDrawEffect::None, WbToLinear(Cmd.C.MulA(Xf.Alpha)), true, FMath::Max(1.0f, Cmd.P0 * S * Xf.K));
 			break;
 		}
 		}
+	};
+	bool bLeavingDrawn = false;
+	auto DrawLeaving = [&]()
+	{
+		bLeavingDrawn = true;
+		for (auto& KV : Groups)
+		{
+			FGroup& G = KV.Value;
+			if (G.bSeen || G.Cmds.Num() == 0) { continue; }
+			if (const FGroup* Parent = G.Parent ? Groups.Find(G.Parent) : nullptr) { if (!Parent->bSeen) { continue; } }     // it leaves inside its parent's copy
+			FVector2f Off, Piv; float Sc = 1.0f, Al = 1.0f;
+			GroupXf(G, Off, Sc, Piv, Al);
+			const int32 Depth = Stack.Num();
+			PushXfDev(Off, Sc, Piv, Al);
+			for (FCmd& C : G.Cmds) { Exec(C, G.Lines); }
+			while (Stack.Num() > Depth) { Xf = Stack.Pop(); }
+		}
+	};
+	for (FCmd& Cmd : Cmds)
+	{
+		if (Cmd.Type == EType::Leaving) { if (!bLeavingDrawn) { DrawLeaving(); } continue; }
+		Exec(Cmd, LineSets);
 	}
+	if (!bLeavingDrawn) { DrawLeaving(); }
 	if (bPictures) { FWbUiPictures::Get().Update(); }
+}
+
+// ------------------------------------------------------------------------------------------------ ui-alive: motion
+// (n3-ui-alive, the night of 2026-11-23; the calls are described in WbUiCore.h and the notes of step 2b)
+
+namespace
+{
+	inline uint64 WbMix(uint64 X)
+	{
+		X += 0x9E3779B97F4A7C15ull;
+		X = (X ^ (X >> 30)) * 0xBF58476D1CE4E5B9ull;
+		X = (X ^ (X >> 27)) * 0x94D049BB133111EBull;
+		return X ^ (X >> 31);
+	}
+	// what a control's key is turned into for each of its values
+	const uint64 KHover = 0x484F564552ull, KPress = 0x5052455353ull, KWas = 0x574153ull, KWake = 0x57414B45ull, KGlint = 0x474C494E54ull, KDone = 0x444F4E45ull;
+}
+
+uint64 WbKey(const TCHAR* Name, int64 A, int64 B)
+{
+	uint64 H = 0x57424B45ull;
+	for (const TCHAR* C = Name; C && *C; ++C) { H = WbMix(H ^ uint64(*C)); }
+	return WbMix(WbMix(H ^ uint64(A)) ^ uint64(B)) | 1ull;     // never 0 (0 means "no key")
+}
+
+uint64 WbKey(FName Name, int64 A, int64 B)
+{
+	return WbMix(WbMix(WbMix(uint64(GetTypeHash(Name)) ^ 0x4E414D45ull) ^ uint64(A)) ^ uint64(B)) | 1ull;
+}
+
+void FWbUiMotion::Tick(float InDt)
+{
+	Dt = FMath::Clamp(InDt, 0.0f, 0.1f);
+	Now += Dt;
+	++Frame;
+	bBusy = false;
+	if (Now - PrunedAt > 5.0)
+	{
+		PrunedAt = Now;
+		for (auto It = Vals.CreateIterator(); It; ++It) { if (Now - It.Value().Used > 10.0) { It.RemoveCurrent(); } }
+		for (auto It = Shots.CreateIterator(); It; ++It) { if (Now - It.Value() > 30.0) { It.RemoveCurrent(); } }
+	}
+}
+
+FWbUiMotion::FVal& FWbUiMotion::Val(uint64 Key, float Start, bool& bFresh)
+{
+	FVal* V = Vals.Find(Key);
+	bFresh = !V || Now - V->Used > 0.25;
+	if (!V) { V = &Vals.Add(Key); }
+	if (bFresh) { V->X = Start; V->V = 0.0f; V->Frame = 0; }
+	V->Used = Now;
+	return *V;
+}
+
+float FWbUiMotion::From(uint64 Key, float Start, float Target, float HalfMs)
+{
+	bool bFresh = false;
+	FVal& V = Val(Key, Start, bFresh);
+	V.Target = Target;
+	if (!bOn) { V.X = Target; return Target; }
+	if (V.Frame != Frame)
+	{
+		V.Frame = Frame;
+		V.X += (double(Target) - V.X) * (1.0 - FMath::Pow(2.0, -double(Dt) * 1000.0 / double(FMath::Max(1.0f, HalfMs))));
+		if (FMath::Abs(double(Target) - V.X) < 0.01) { V.X = Target; }
+	}
+	if (V.X != double(Target)) { bBusy = true; }
+	return float(V.X);
+}
+
+float FWbUiMotion::To(uint64 Key, float Target, float HalfMs) { return From(Key, Target, Target, HalfMs); }
+
+float FWbUiMotion::Spring(uint64 Key, float Target, float Hz, float Damp)
+{
+	bool bFresh = false;
+	FVal& V = Val(Key, Target, bFresh);
+	V.Target = Target;
+	if (!bOn) { V.X = Target; V.V = 0.0f; return Target; }
+	if (V.Frame != Frame)
+	{
+		V.Frame = Frame;
+		const float W = 2.0f * PI * Hz;
+		float X = float(V.X), Left = Dt;
+		while (Left > 0.0f)
+		{
+			const float H = FMath::Min(Left, 0.004f);
+			V.V += (-W * W * (X - Target) - 2.0f * Damp * W * V.V) * H;
+			X += V.V * H;
+			Left -= H;
+		}
+		if (FMath::Abs(X - Target) < 0.002f && FMath::Abs(V.V) < 0.05f) { X = Target; V.V = 0.0f; }
+		V.X = X;
+	}
+	if (V.X != double(Target)) { bBusy = true; }
+	return float(V.X);
+}
+
+void FWbUiMotion::Kick(uint64 Key, float Velocity)
+{
+	if (!bOn) { return; }
+	FVal* V = Vals.Find(Key);
+	if (!V) { V = &Vals.Add(Key); }
+	if (Now - V->Used > 0.25) { V->X = V->Target; V->V = 0.0f; V->Frame = 0; }
+	V->Used = Now;
+	V->V += Velocity;
+}
+
+void FWbUiMotion::Set(uint64 Key, float Value)
+{
+	bool bFresh = false;
+	FVal& V = Val(Key, Value, bFresh);
+	V.X = Value; V.V = 0.0f; V.Target = Value;
+}
+
+int64 FWbUiMotion::Roll(uint64 Key, int64 Value)
+{
+	bool bFresh = false;
+	FVal& V = Val(Key, 0.0f, bFresh);
+	if (bFresh || !bOn) { V.X = double(Value); return Value; }
+	if (V.Frame != Frame)
+	{
+		V.Frame = Frame;
+		const double D = double(Value) - V.X;
+		double Step = D * (1.0 - FMath::Pow(2.0, -double(Dt) * 1000.0 / 70.0));
+		const double Least = double(Dt) / 0.03;     // at least a unit every 30 ms, so it ends
+		if (FMath::Abs(Step) < Least) { Step = FMath::Sign(D) * FMath::Min(FMath::Abs(D), Least); }
+		V.X += Step;
+		if (FMath::Abs(double(Value) - V.X) < 0.5) { V.X = double(Value); }
+	}
+	if (V.X != double(Value)) { bBusy = true; }
+	return int64(FMath::RoundToDouble(V.X));
+}
+
+float FWbUiMotion::Last(uint64 Key, float Value)
+{
+	bool bFresh = false;
+	FVal& V = Val(Key, Value, bFresh);
+	const float Was = float(V.X);
+	V.X = Value;
+	return Was;
+}
+
+void FWbUiMotion::Fire(uint64 Key) { if (bOn) { Shots.Add(Key, Now); } }
+
+float FWbUiMotion::Since(uint64 Key) const
+{
+	const double* T = Shots.Find(Key);
+	return T ? float(Now - *T) : 1e9f;
+}
+
+float FWbUiMotion::Shot(uint64 Key, float Ms) const
+{
+	if (!bOn) { return 1.0f; }
+	return FMath::Clamp(Since(Key) * 1000.0f / FMath::Max(1.0f, Ms), 0.0f, 1.0f);
+}
+
+// The live window's source (Ui/WbLiveView.cpp sets it): the picture of a thing in the world at a device size, and how
+// far it is faded in. Null: no live windows.
+UTexture* (*GWbLiveViewAsk)(EWbLive What, uint32 Id, int32 DeviceW, int32 DeviceH, float& OutAlpha) = nullptr;
+
+uint64 FWbDraw::ControlKey(FName Id, const FWbRect& R)
+{
+	return WbKey(Id, int64(FMath::RoundToInt(R.X)), int64(FMath::RoundToInt(R.Y)));
+}
+
+void FWbDraw::Touch(uint64 Key, const FWbRect& R, bool bHover, bool bPressed, bool bLocked)
+{
+	Ctl.Key = Key; Ctl.R = R; Ctl.bLocked = bLocked;
+	const bool bLift = bHover && !bLocked;
+	Ctl.bOver = bLift;
+	if (bLift && M.Last(Key ^ KWas, 1.0f) < 0.5f) { M.Fire(Key ^ KWake); }     // the pointer came onto it: its picture wakes
+	else if (!bLift) { M.Last(Key ^ KWas, 0.0f); }
+	Ctl.Hover = M.To(Key ^ KHover, bLift ? 1.0f : 0.0f, 28.0f);
+	Ctl.Press = M.To(Key ^ KPress, bPressed && !bLocked ? 1.0f : 0.0f, 16.0f);
+	// a click shorter than a frame still shows: the release kicks a small spring that dips the control once
+	Ctl.Press = FMath::Clamp(FMath::Max(Ctl.Press, M.Spring(ClickKey(Key), 0.0f, 8.0f, 0.75f)), 0.0f, 1.0f);
+}
+
+void FWbDraw::BeginControl(const FWbRect& R)
+{
+	if (CtlDepth++ > 0) { return; }
+	bCtlXf = false;
+	bCtlOn = Ctl.Key != 0 && Ctl.R.X == R.X && Ctl.R.Y == R.Y && Ctl.R.W == R.W && Ctl.R.H == R.H;
+	if (!bCtlOn || !M.bOn || (Ctl.Hover <= 0.0f && Ctl.Press <= 0.0f)) { return; }     // Motion off: no lift, no dip (the still look)
+	// under the pointer: two device pixels up (in whole pixels, so it stays crisp); pressed: down and a little smaller
+	const float Up = 2.0f / FMath::Max(Scale, 0.01f);
+	PushXf(FVector2f(0.0f, -Up * Ctl.Hover + (Up + 1.0f) * Ctl.Press), 1.0f - 0.04f * Ctl.Press, FVector2f(R.X + R.W * 0.5f, R.Y + R.H * 0.5f), 1.0f);
+	bCtlXf = true;
+}
+
+void FWbDraw::EndControl()
+{
+	if (CtlDepth <= 0) { CtlDepth = 0; return; }
+	if (--CtlDepth > 0) { return; }
+	if (bCtlXf) { PopXf(); }
+	bCtlXf = false;
+	bCtlOn = false;
+}
+
+void FWbDraw::GroupXf(const FGroup& G, FVector2f& Off, float& Sc, FVector2f& Piv, float& Al) const
+{
+	const float P = FMath::Clamp(G.P, 0.0f, 1.0f), Q = 1.0f - P;
+	Off = FVector2f::ZeroVector;
+	Sc = 1.0f;
+	Piv = FVector2f(G.R.X + G.R.W * 0.5f, G.R.Y + G.R.H * 0.5f);
+	Al = FMath::Clamp(P * 1.3f, 0.0f, 1.0f);
+	if (P >= 1.0f) { return; }
+	switch (G.How)
+	{
+	case EWbArrive::Rise: Off.Y = 14.0f * Q; Sc = 1.0f - 0.035f * Q; Piv.Y = G.R.B(); break;
+	case EWbArrive::Drop: Off.Y = -14.0f * Q; Sc = 1.0f - 0.035f * Q; Piv.Y = G.R.Y; break;
+	case EWbArrive::FromLeft: Off.X = -18.0f * Q; break;
+	case EWbArrive::FromRight: Off.X = 18.0f * Q; break;
+	case EWbArrive::Pop: Sc = 0.6f + 0.4f * WbEase::Back(P); break;
+	default: break;
+	}
+}
+
+void FWbDraw::BeginArrive(uint64 Key, const FWbRect& R, EWbArrive How)
+{
+	const uint64 Parent = ArriveStack.Num() > 0 ? ArriveStack.Last() : 0;
+	FGroup& G = Groups.FindOrAdd(Key);
+	G.R = R; G.How = How; G.Parent = Parent;
+	if (!M.bOn) { G.P = 1.0f; }
+	else if (!G.bSeen)     // once a frame
+	{
+		G.P += (1.0f - G.P) * (1.0f - FMath::Pow(2.0f, -M.Dt * 1000.0f / (How == EWbArrive::Fade ? 28.0f : 38.0f)));
+		if (G.P > 0.985f) { G.P = 1.0f; }
+	}
+	G.bSeen = true;
+	FVector2f Off, Piv; float Sc = 1.0f, Al = 1.0f;
+	GroupXf(G, Off, Sc, Piv, Al);
+	PushXf(Off, Sc, Piv, Al);
+	G.Start = Cmds.Num();
+	G.End = G.Start;
+	ArriveStack.Add(Key);
+}
+
+void FWbDraw::EndArrive()
+{
+	if (ArriveStack.Num() == 0) { return; }
+	if (FGroup* G = Groups.Find(ArriveStack.Pop())) { G->End = Cmds.Num(); }
+	PopXf();
+}
+
+float FWbDraw::Arrived(uint64 Key) const
+{
+	const FGroup* G = Groups.Find(Key);
+	return G ? G->P : 1.0f;
+}
+
+void FWbDraw::Leaving() { Add(EType::Leaving); }
+
+void FWbDraw::Glint(const FWbRect& R, float T, float Alpha)
+{
+	if (T <= 0.0f || T >= 1.0f || Alpha <= 0.0f || R.W <= 0.0f || R.H <= 0.0f) { return; }
+	FCmd& Cmd = Add(EType::Glint);
+	Cmd.R = R; Cmd.C = FWbCol(1.0f, 0.99f, 0.94f, Alpha); Cmd.P0 = T;
+}
+
+void FWbDraw::Ripple(float Cx, float Cy, float Radius0, float Radius1, float T, const FWbCol& C)
+{
+	if (T <= 0.0f || T >= 1.0f) { return; }
+	const float R = FMath::Lerp(Radius0, Radius1, WbEase::Out(T));
+	const float A = FMath::Pow(1.0f - T, 1.5f);
+	Stroke(FWbRect(Cx - R, Cy - R, 2.0f * R, 2.0f * R), C.MulA(A), R, FMath::Lerp(2.5f, 1.0f, T), false);
+}
+
+void FWbDraw::Sparkle(float Cx, float Cy, float Radius, float T, const FWbCol& C, int32 Rays)
+{
+	if (T <= 0.0f || T >= 1.0f || Rays <= 0) { return; }
+	const float Open = WbEase::Out(T), A = FMath::Pow(1.0f - T, 1.2f);
+	for (int32 i = 0; i < Rays; ++i)
+	{
+		const float Ang = (float(i) + 0.5f * float(i & 1) * 0.3f) * 2.0f * PI / float(Rays) - PI * 0.5f;
+		const bool bLong = (i & 1) == 0;
+		const float R0 = Radius * (0.5f + 0.5f * Open), R1 = R0 + Radius * (bLong ? 0.34f : 0.2f) * (1.0f - 0.6f * T);
+		const FVector2f Dir(FMath::Cos(Ang), FMath::Sin(Ang));
+		Lines({ FVector2f(Cx, Cy) + Dir * R0, FVector2f(Cx, Cy) + Dir * R1 }, C.MulA(A), bLong ? 1.8f : 1.3f);
+	}
+}
+
+bool FWbDraw::LiveView(const FWbRect& R, EWbLive What, uint32 Id, FName Fallback, float Radius)
+{
+	const float Rd = Radius < 0.0f ? L.RadiusWell : Radius;
+	float A = 0.0f;
+	UTexture* Tex = GWbLiveViewAsk ? GWbLiveViewAsk(What, Id, FMath::RoundToInt(R.W * Scale), FMath::RoundToInt(R.H * Scale), A) : nullptr;
+	if ((!Tex || A < 1.0f) && !Fallback.IsNone()) { Picture(Fallback, R); }
+	if (!Tex || A <= 0.0f) { return false; }
+	Image(Tex, R, FWbCol(1.0f, 1.0f, 1.0f, A), FBox2f(FVector2f(0, 0), FVector2f(1, 1)), FVector4f(Rd, Rd, Rd, Rd), true);
+	Stroke(R, L.Edge.MulA(A), Rd, 1.0f);
+	return A >= 1.0f;
+}
+
+/** art-age's loops: pictures <name>~0 .. ~7, ten a second (the notes of step 2b). The frame to show Seconds after
+ *  the pointer came; the picture itself when it has no loop. A picture <name>~once: played once, the last frame held. */
+static FName WbLoopFrame(FName Pic, float Seconds)
+{
+	static TMap<FName, int32> Counts;
+	FWbUiPictures& P = FWbUiPictures::Get();
+	if (!P.IsLoaded() || Pic.IsNone()) { return Pic; }
+	int32* C = Counts.Find(Pic);
+	if (!C)
+	{
+		const FString Base = Pic.ToString();
+		int32 N = 0;
+		while (N < 32 && P.Has(FName(*FString::Printf(TEXT("%s~%d"), *Base, N)))) { ++N; }
+		if (N < 2) { N = 0; }
+		else if (P.Has(FName(*(Base + TEXT("~once"))))) { N = -N; }
+		C = &Counts.Add(Pic, N);
+	}
+	if (*C == 0) { return Pic; }
+	const int32 N = FMath::Abs(*C);
+	int32 F = FMath::Max(0, int32(Seconds * 10.0f));
+	F = *C < 0 ? FMath::Min(F, N - 1) : F % N;
+	return FName(*FString::Printf(TEXT("%s~%d"), *Pic.ToString(), F));
 }
 
 // ------------------------------------------------------------------------------------------------ ui-shell: the look of step 2a
@@ -1404,15 +1828,26 @@ void FWbDraw::Card(const FWbRect& R, float Radius, bool bLift, float Alpha)
 
 void FWbDraw::Well(const FWbRect& R, EWbLook S, float Radius)
 {
+	BeginControl(R);
 	const float Rd = Radius < 0.0f ? L.RadiusWell : Radius;
 	const float Px1 = 1.0f / FMath::Max(Scale, 0.01f);
-	const FWbCol Fc = S == EWbLook::Hover ? L.WellHover : S == EWbLook::Pressed ? L.WellPress : S == EWbLook::Active ? L.WellActive : S == EWbLook::Locked ? L.Well.MulA(0.55f) : L.Well;
-	// a small crafted tile on the card: a faint short shadow under it (the mock-up's wells), not under a pressed one
-	if (S != EWbLook::Pressed && S != EWbLook::Locked) { for (const FWbShadowLayer& Layer : L.ShadowTight) { Shadow(R, Layer.C.A > 0.0f ? FWbShadowLayer{ Layer.X, Layer.Y, Layer.Blur, Layer.C.MulA(0.7f) } : Layer, Rd); } }
+	// ui-alive: the hover and the press ease in and out (the control's springs) instead of switching
+	const bool bEase = bCtlOn && M.bOn && (S == EWbLook::Normal || S == EWbLook::Hover || S == EWbLook::Pressed);
+	const float Hv = bEase ? Ctl.Hover : S == EWbLook::Hover ? 1.0f : 0.0f;
+	const float Pr = bEase ? Ctl.Press : S == EWbLook::Pressed ? 1.0f : 0.0f;
+	FWbCol Fc = S == EWbLook::Active ? L.WellActive : S == EWbLook::Locked ? L.Well.MulA(0.55f) : FWbCol::Mix(FWbCol::Mix(L.Well, L.WellHover, Hv), L.WellPress, Pr);
+	// a small crafted tile on the card: a faint short shadow under it (the mock-up's wells), not under a pressed one;
+	// a lifted one throws a longer, softer shadow
+	if (S != EWbLook::Locked && Pr < 1.0f)
+	{
+		for (const FWbShadowLayer& Layer : L.ShadowTight) { Shadow(R, FWbShadowLayer{ Layer.X, Layer.Y + 1.5f * Hv, Layer.Blur + 3.0f * Hv, Layer.C.MulA(0.7f * (1.0f - Pr)) }, Rd); }
+		if (Hv > 0.0f) { Shadow(R, FWbShadowLayer{ 0.0f, 3.0f, 9.0f, FWbCol::Hex(0x3C2A14, 0.16f * Hv * (1.0f - Pr)) }, Rd); }
+	}
 	Fill(R, Fc, Rd);
 	// slightly recessed: a soft darker line along the top inside, the edge all round
-	if (S != EWbLook::Hover) { Fill(FWbRect(R.X + Rd * 0.5f, R.Y + Px1, R.W - Rd, Px1), L.WellEdge.MulA(S == EWbLook::Pressed ? 1.4f : 0.8f)); }
-	Stroke(R, S == EWbLook::Hover ? L.WellEdge.MulA(1.5f) : S == EWbLook::Locked ? L.WellEdge.MulA(0.6f) : L.WellEdge, Rd, 1.0f);
+	if (Hv < 1.0f) { Fill(FWbRect(R.X + Rd * 0.5f, R.Y + Px1, R.W - Rd, Px1), L.WellEdge.MulA((0.8f + 0.6f * Pr) * (1.0f - Hv))); }
+	Stroke(R, S == EWbLook::Locked ? L.WellEdge.MulA(0.6f) : L.WellEdge.MulA(1.0f + 0.5f * Hv), Rd, 1.0f);
+	EndControl();
 }
 
 void FWbDraw::PictureOr(FName Pic, FName FallbackIcon, const FWbRect& R, bool bDimmed, float Alpha)
@@ -1440,6 +1875,28 @@ void FWbDraw::IconBold(FName Name, float X, float Y, float Size, const FWbCol& C
 	Icon(Name, X, Y + O, Size, C);
 }
 
+void FWbDraw::WakePicture(FName Pic, FName FallbackIcon, const FWbRect& Pr, const FWbRect& WellR, bool bLocked)
+{
+	// ui-alive: a picture wakes under the pointer: it grows a little, a light crosses it once, and art-age's loop for
+	// it plays when the atlas has one. While it grows it is the resting picture stretched; grown, it is made at that
+	// size, so it is crisp at rest in both states.
+	const bool bWake = bCtlOn && M.bOn && !bLocked && Ctl.Hover > 0.0f;
+	if (!bWake) { PictureOr(Pic, FallbackIcon, Pr, bLocked); return; }
+	const FName Shown = WbLoopFrame(Pic, M.Since(Ctl.Key ^ KWake));
+	const float Grow = 0.06f;
+	if (Ctl.Hover < 1.0f)
+	{
+		PushXf(FVector2f(0.0f, 0.0f), 1.0f + Grow * Ctl.Hover, FVector2f(Pr.X + Pr.W * 0.5f, Pr.Y + Pr.H * 0.5f), 1.0f);
+		// the pointer has gone: the loop's frame fades back into the still while the picture settles
+		if (!Ctl.bOver && Shown != Pic) { PictureOr(Pic, FallbackIcon, Pr, false); PictureOr(Shown, FallbackIcon, Pr, false, Ctl.Hover); }
+		else { PictureOr(Shown, FallbackIcon, Pr, false); }
+		PopXf();
+	}
+	else { PictureOr(Shown, FallbackIcon, Pr.Inset(-Pr.W * Grow * 0.5f, -Pr.H * Grow * 0.5f, -Pr.W * Grow * 0.5f, -Pr.H * Grow * 0.5f), false); }
+	const float G = M.Shot(Ctl.Key ^ KWake, 420.0f);
+	if (G < 1.0f) { Glint(WellR.Inset(2.0f), G, 0.3f); }
+}
+
 void FWbDraw::PictureButton(const FWbRect& R, FName Pic, EWbLook S, float Pulse, FName FallbackIcon)
 {
 	if (Pulse > 0.0f)
@@ -1447,9 +1904,10 @@ void FWbDraw::PictureButton(const FWbRect& R, FName Pic, EWbLook S, float Pulse,
 		for (FWbShadowLayer Layer : L.PulseGlow) { Layer.C = Layer.C.MulA(Pulse); Shadow(R, Layer, L.RadiusWell); }
 		Stroke(R.Inset(-2.0f), L.Accent.MulA(0.25f + 0.55f * Pulse), L.RadiusWell + 2.0f, 1.5f, false);
 	}
+	BeginControl(R);
 	Well(R, S);
 	const float In = FMath::Max(2.0f, FMath::RoundToFloat(R.W * 0.035f));     // the models fill their squares (art-icons)
-	PictureOr(Pic, FallbackIcon, R.Inset(In), S == EWbLook::Locked);
+	WakePicture(Pic, FallbackIcon, R.Inset(In), R, S == EWbLook::Locked);
 	if (S == EWbLook::Locked)
 	{
 		// the picture greyed but recognisable; a small padlock in the corner (the mock-up's tray)
@@ -1457,7 +1915,8 @@ void FWbDraw::PictureButton(const FWbRect& R, FName Pic, EWbLook S, float Pulse,
 		const float Ps = FMath::RoundToFloat(R.W * 0.2f);
 		Padlock(R.R() - Ps * 0.75f - 3.0f, R.B() - Ps * 0.75f - 3.0f, Ps);
 	}
-	if (S == EWbLook::Active) { Fill(FWbRect(R.X + 5.0f, R.B() - 3.0f, R.W - 10.0f, 3.0f), L.Accent, 1.5f); }
+	if (S == EWbLook::Active && !bNoActiveLine) { Fill(FWbRect(R.X + 5.0f, R.B() - 3.0f, R.W - 10.0f, 3.0f), L.Accent, 1.5f); }
+	EndControl();
 }
 
 void FWbDraw::Tile(const FWbRect& R, FName Pic, EWbLook S, const TArray<FWbChipPart>& Cost, float Pulse, FName FallbackIcon)
@@ -1467,11 +1926,12 @@ void FWbDraw::Tile(const FWbRect& R, FName Pic, EWbLook S, const TArray<FWbChipP
 		for (FWbShadowLayer Layer : L.PulseGlow) { Layer.C = Layer.C.MulA(Pulse); Shadow(R, Layer, L.RadiusWell); }
 		Stroke(R.Inset(-2.0f), L.Accent.MulA(0.25f + 0.55f * Pulse), L.RadiusWell + 2.0f, 1.5f, false);
 	}
+	BeginControl(R);
 	Well(R, S);
 	const bool bCost = Cost.Num() > 0;
 	const float PicH = bCost ? FMath::Min(L.TilePic * R.H / L.TileH, R.H - 26.0f) : R.H;
 	const FWbRect Pr(R.X + 3.0f, R.Y + 3.0f, R.W - 6.0f, PicH - 5.0f);     // the pictures fill their squares (art-icons)
-	PictureOr(Pic, FallbackIcon, Pr, S == EWbLook::Locked);
+	WakePicture(Pic, FallbackIcon, Pr, FWbRect(R.X, R.Y, R.W, PicH), S == EWbLook::Locked);
 	if (bCost)
 	{
 		const float Px1 = 1.0f / FMath::Max(Scale, 0.01f);
@@ -1487,6 +1947,7 @@ void FWbDraw::Tile(const FWbRect& R, FName Pic, EWbLook S, const TArray<FWbChipP
 		Padlock(Pr.R() - Ps * 0.75f - 2.0f, Pr.B() - Ps * 0.75f - 2.0f, Ps);
 	}
 	if (S == EWbLook::Active) { Fill(FWbRect(R.X + 6.0f, R.B() - 3.0f, R.W - 12.0f, 3.0f), L.Accent, 1.5f); }
+	EndControl();
 }
 
 namespace
@@ -1505,25 +1966,25 @@ namespace
 
 float FWbDraw::ChipsW(float H, const TArray<FWbChipPart>& Parts, EWbChip Style) const
 {
-	const FWbChipMetrics M = WbChipMetrics(L, H, Style);
-	const FWbFont F = L.Number(M.Font);
+	const FWbChipMetrics Cm = WbChipMetrics(L, H, Style);
+	const FWbFont F = L.Number(Cm.Font);
 	float W = 0.0f;
 	for (int32 i = 0; i < Parts.Num(); ++i)
 	{
 		const FWbChipPart& P = Parts[i];
-		if (i > 0) { W += M.Between; }
-		if (P.Text.IsEmpty()) { W += Style == EWbChip::Card ? H * 1.8f : M.Pic; continue; }     // the dimmed chip with a padlock
+		if (i > 0) { W += Cm.Between; }
+		if (P.Text.IsEmpty()) { W += Style == EWbChip::Card ? H * 1.8f : Cm.Pic; continue; }     // the dimmed chip with a padlock
 		const float Tw = TextW(P.Text, F);
-		W += (Style == EWbChip::Card ? M.Pad + M.PadR : 0.0f) + (P.Picture.IsNone() ? 0.0f : M.Pic + M.Gap) + Tw;
+		W += (Style == EWbChip::Card ? Cm.Pad + Cm.PadR : 0.0f) + (P.Picture.IsNone() ? 0.0f : Cm.Pic + Cm.Gap) + Tw;
 	}
-	if (Style == EWbChip::Small && Parts.Num() > 0) { W += M.Pad + M.PadR; }
+	if (Style == EWbChip::Small && Parts.Num() > 0) { W += Cm.Pad + Cm.PadR; }
 	return W;
 }
 
 float FWbDraw::Chips(float X, float Y, float H, const TArray<FWbChipPart>& Parts, EWbChip Style, float Alpha)
 {
-	const FWbChipMetrics M = WbChipMetrics(L, H, Style);
-	const FWbFont F = L.Number(M.Font);
+	const FWbChipMetrics Cm = WbChipMetrics(L, H, Style);
+	const FWbFont F = L.Number(Cm.Font);
 	const float X0 = X;
 	if (Style == EWbChip::Small && Parts.Num() > 0)
 	{
@@ -1532,16 +1993,16 @@ float FWbDraw::Chips(float X, float Y, float H, const TArray<FWbChipPart>& Parts
 		for (FWbShadowLayer Layer : L.Shadow) { Layer.C = Layer.C.MulA(Alpha); Shadow(R, Layer, 4.0f); }
 		Fill(R, L.CardSolid.MulA(Alpha), 4.0f);
 		Stroke(R, L.Edge.MulA(Alpha), 4.0f, 1.0f);
-		X += M.Pad;
+		X += Cm.Pad;
 	}
 	for (int32 i = 0; i < Parts.Num(); ++i)
 	{
 		const FWbChipPart& P = Parts[i];
-		if (i > 0) { X += M.Between; }
+		if (i > 0) { X += Cm.Between; }
 		if (P.Text.IsEmpty())
 		{
 			// the next good: a dimmed chip with a padlock and no number
-			const float W = Style == EWbChip::Card ? H * 1.8f : M.Pic;
+			const float W = Style == EWbChip::Card ? H * 1.8f : Cm.Pic;
 			const FWbRect R(X, Y, W, H);
 			if (Style == EWbChip::Card)
 			{
@@ -1557,41 +2018,50 @@ float FWbDraw::Chips(float X, float Y, float H, const TArray<FWbChipPart>& Parts
 			continue;
 		}
 		const float Tw = TextW(P.Text, F);
-		const float W = (Style == EWbChip::Card ? M.Pad + M.PadR : 0.0f) + (P.Picture.IsNone() ? 0.0f : M.Pic + M.Gap) + Tw;
+		const float W = (Style == EWbChip::Card ? Cm.Pad + Cm.PadR : 0.0f) + (P.Picture.IsNone() ? 0.0f : Cm.Pic + Cm.Gap) + Tw;
 		if (Style == EWbChip::Card) { Card(FWbRect(X, Y, W, H), -1.0f, false, Alpha); }
-		float Cx = X + (Style == EWbChip::Card ? M.Pad : 0.0f);
+		float Cx = X + (Style == EWbChip::Card ? Cm.Pad : 0.0f);
 		if (!P.Picture.IsNone())
 		{
-			PictureOr(P.Picture, NAME_None, FWbRect(Cx, Y + (H - M.Pic) * 0.5f, M.Pic, M.Pic), false, Alpha);
-			Cx += M.Pic + M.Gap;
+			PictureOr(P.Picture, NAME_None, FWbRect(Cx, Y + (H - Cm.Pic) * 0.5f, Cm.Pic, Cm.Pic), false, Alpha);
+			Cx += Cm.Pic + Cm.Gap;
 		}
 		TextBox(Cx, Y, H, P.Text, F, (P.bShort ? L.Neg : L.Ink).MulA(Alpha));
 		X += W;
 	}
-	return X - X0 + (Style == EWbChip::Small && Parts.Num() > 0 ? M.PadR : 0.0f);
+	return X - X0 + (Style == EWbChip::Small && Parts.Num() > 0 ? Cm.PadR : 0.0f);
 }
 
 void FWbDraw::RoundButton(const FWbRect& R, FName IconName, EWbLook S, const FWbCol* Ink)
 {
+	BeginControl(R);
 	const float Rd = R.W * 0.5f;
+	// ui-alive: the hover and the press ease (the control's springs); a lifted button's shadow grows
+	const bool bEase = bCtlOn && M.bOn;
+	const float Hv = bEase ? Ctl.Hover : S == EWbLook::Hover ? 1.0f : 0.0f;
+	const float Pr = bEase ? Ctl.Press : S == EWbLook::Pressed ? 1.0f : 0.0f;
 	// a short tight shadow (they sit inside a card; the card's own shadow made a grey halo round each)
-	for (const FWbShadowLayer& Layer : L.ShadowTight) { Shadow(R, Layer, Rd); }
-	Fill(R, S == EWbLook::Hover ? L.WellHover : L.CardSolid, Rd);
-	Stroke(R, L.Edge, Rd, 1.0f);
-	if (S == EWbLook::Hover) { Stroke(R, L.Edge.MulA(1.4f), Rd, 1.0f); }
-	else if (S == EWbLook::Pressed) { Fill(R.Inset(1.0f), L.WellPress, Rd - 1.0f); }
-	else if (S == EWbLook::Active) { Fill(R.Inset(1.0f), L.AccentWash, Rd - 1.0f); Stroke(R, L.Accent.MulA(0.7f), Rd, 1.5f, false); }
+	for (const FWbShadowLayer& Layer : L.ShadowTight) { Shadow(R, FWbShadowLayer{ Layer.X, Layer.Y + 1.5f * Hv, Layer.Blur + 2.5f * Hv, Layer.C.MulA(1.0f - 0.6f * Pr) }, Rd); }
+	Fill(R, FWbCol::Mix(L.CardSolid, L.WellHover, Hv), Rd);
+	Stroke(R, L.Edge.MulA(1.0f + 0.4f * Hv), Rd, 1.0f);
+	if (Pr > 0.0f) { Fill(R.Inset(1.0f), L.WellPress.MulA(Pr), Rd - 1.0f); }
+	if (S == EWbLook::Active) { Fill(R.Inset(1.0f), L.AccentWash, Rd - 1.0f); Stroke(R, L.Accent.MulA(0.7f), Rd, 1.5f, false); }
 	const float Is = FMath::RoundToFloat(R.W * 0.46f);
 	const FWbCol C = Ink ? *Ink : S == EWbLook::Active ? L.Accent : S == EWbLook::Locked ? L.Ink3 : L.Ink;
 	IconBold(IconName, R.X + (R.W - Is) * 0.5f, R.Y + (R.H - Is) * 0.5f, Is, C);
+	EndControl();
 }
 
 void FWbDraw::RoundPicture(const FWbRect& R, FName Pic, EWbLook S, bool bNew, bool bAlert, float Alpha, FName FallbackIcon)
 {
+	BeginControl(R);
 	const float Rd = R.W * 0.5f;
-	Card(R, Rd, S == EWbLook::Hover, Alpha);
-	if (S == EWbLook::Hover) { Fill(R.Inset(1.0f), L.WellHover.MulA(0.6f * Alpha), Rd - 1.0f); }
-	else if (S == EWbLook::Pressed) { Fill(R.Inset(1.0f), L.WellPress.MulA(Alpha), Rd - 1.0f); }
+	const bool bEase = bCtlOn && M.bOn;
+	const float Hv = bEase ? Ctl.Hover : S == EWbLook::Hover ? 1.0f : 0.0f;
+	const float Pr = bEase ? Ctl.Press : S == EWbLook::Pressed ? 1.0f : 0.0f;
+	Card(R, Rd, Hv > 0.5f, Alpha);
+	if (Hv > 0.0f) { Fill(R.Inset(1.0f), L.WellHover.MulA(0.6f * Alpha * Hv), Rd - 1.0f); }
+	if (Pr > 0.0f) { Fill(R.Inset(1.0f), L.WellPress.MulA(Alpha * Pr), Rd - 1.0f); }
 	PictureOr(Pic, FallbackIcon, R.Inset(R.W * 0.17f), S == EWbLook::Locked, Alpha);
 	const float Dr = FMath::RoundToFloat(R.W * 0.12f);
 	const float Dx = R.R() - R.W * 0.13f, Dy = R.Y + R.W * 0.13f;
@@ -1602,19 +2072,51 @@ void FWbDraw::RoundPicture(const FWbRect& R, FName Pic, EWbLook S, bool bNew, bo
 		TextBox(Dx - Dr, Dy - Dr, 2.0f * Dr, TEXT("!"), FWbFont::W(700, FMath::RoundToFloat(Dr * 1.5f)), FWbCol(1.0f, 0.98f, 0.94f, Alpha), 2.0f * Dr, 0.5f);
 	}
 	else if (bNew) { NewDot(Dx, Dy, Dr, Alpha); }
+	EndControl();
 }
 
-void FWbDraw::Progress(const FWbRect& R, float T, float Alpha)
+void FWbDraw::Progress(const FWbRect& R, float T, float Alpha, uint64 Key)
 {
-	const float Rd = R.H * 0.5f;
-	Fill(R, L.Trough.MulA(Alpha), Rd);
 	const float Tc = FMath::Clamp(T, 0.0f, 1.0f);
-	if (Tc > 0.0f) { Fill(FWbRect(R.X, R.Y, FMath::Max(R.H, R.W * Tc), R.H), L.Accent.MulA(Alpha), Rd); }
+	const bool bLive = Key != 0 && M.bOn;
+	float Shown = Tc, Done = 1.0f;
+	FWbRect Rr = R;
+	if (bLive)
+	{
+		// ui-alive: the teal part eases to its value (from empty when first shown); a light runs along it when it
+		// grows; when it fills it swells once and flashes
+		const float Was = M.Last(Key ^ KWas, Tc);
+		if (Tc > Was + 1e-4f)
+		{
+			M.Fire(Key ^ KGlint);
+			if (Tc >= 1.0f) { M.Fire(Key ^ KDone); }
+		}
+		Shown = M.From(Key, 0.0f, Tc, 60.0f);
+		Done = M.Shot(Key ^ KDone, 520.0f);
+		if (Done < 1.0f) { const float Sw = WbEase::Bump(Done) * 0.3f; Rr = FWbRect(R.X, R.Y - R.H * Sw, R.W, R.H * (1.0f + 2.0f * Sw)); }
+	}
+	const float Rd = Rr.H * 0.5f;
+	Fill(Rr, L.Trough.MulA(Alpha), Rd);
+	if (Shown <= 0.0f) { return; }
+	const FWbRect Fr(Rr.X, Rr.Y, FMath::Max(Rr.H, Rr.W * Shown), Rr.H);
+	if (bLive && Done < 1.0f) { Shadow(Fr, FWbShadowLayer{ 0.0f, 0.0f, 9.0f, L.Accent.MulA(0.7f * WbEase::Bump(Done) * Alpha) }, 0.0f); }
+	Fill(Fr, L.Accent.MulA(Alpha), Rd);
+	if (bLive)
+	{
+		if (Done < 1.0f) { Fill(Fr, FWbCol(1.0f, 1.0f, 0.96f, 0.4f * (1.0f - Done) * Alpha), Rd); }
+		Glint(FWbRect(Fr.X + Rd * 0.5f, Fr.Y + 0.5f, Fr.W - Rd, Fr.H - 1.0f), M.Shot(Key ^ KGlint, 620.0f), 0.65f * Alpha);
+	}
 }
 
 void FWbDraw::Padlock(float Cx, float Cy, float Size, float Alpha)
 {
 	const float D = Size * 1.5f;
+	if (bCtlOn && M.bOn)
+	{
+		// ui-alive: a locked thing pressed shakes its padlock once (FWbHud::Mouse fires it)
+		const float T = M.Since(ShakeKey(Ctl.Key)) / 0.38f;
+		if (T < 1.0f) { Cx += 4.5f * FMath::Sin(T * 2.0f * PI * 3.0f) * FMath::Square(1.0f - T); }
+	}
 	Fill(FWbRect(Cx - D * 0.5f, Cy - D * 0.5f, D, D), L.CardSolid.MulA(0.9f * Alpha), D * 0.5f);
 	Stroke(FWbRect(Cx - D * 0.5f, Cy - D * 0.5f, D, D), L.Edge.MulA(0.7f * Alpha), D * 0.5f, 1.0f);
 	IconBold(FName(TEXT("lock")), Cx - Size * 0.5f, Cy - Size * 0.5f, Size, L.Ink.MulA(Alpha), 0.4f);

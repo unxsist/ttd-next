@@ -1,5 +1,6 @@
 #include "WbAudio.h"
 #include "WbCamera.h"
+#include "WbChain.h"
 #include "WbCommon.h"
 #include "WbCore.h"
 #include "WbGame.h"
@@ -68,6 +69,78 @@ namespace
 		B.Append(reinterpret_cast<const uint8*>("data"), 4); U32(Bytes);
 		return B;
 	}
+}
+
+// ------------------------------------------------------------------------------------------------ the listener (2b)
+// The world's working sounds without anyone calling: WbAudio reads game-age's chain views (FWbChain: goods events,
+// world events, the sites, the crawl) and calls its own hooks. Found at compile time, so this file builds before and
+// after those views are in main. Off with audio.listen 0; a kind that another caller sends stands aside for a minute.
+namespace
+{
+	// 2b: the listener (TickListen): true while it calls Works itself; when each kind last came from another caller
+	bool GListening = false;
+	double GExternalAt[int32(EWbWorldSound::Count)] = { -1e9, -1e9, -1e9, -1e9, -1e9, -1e9, -1e9, -1e9, -1e9, -1e9, -1e9, -1e9, -1e9 };
+
+	template <typename T> auto ListenBuildSites(int, const T& C) -> decltype((void)C.BuildSites(), void())
+	{
+		for (const auto& B : C.BuildSites()) { if (B.Progress < 1.0f) { UWbAudio::Works(EWbWorldSound::Site, B.World, B.Id); } }
+	}
+	template <typename T> void ListenBuildSites(long, const T&) {}
+
+	template <typename T> auto WbCrawls(int, const T& C, uint32 Train) -> decltype((void)C.IsCrawling(Train), bool()) { return C.IsCrawling(Train); }
+	template <typename T> bool WbCrawls(long, const T&, uint32) { return false; }
+
+	struct FWbListenState { uint64 Goods = 0, World = 0; bool bPrimed = false; double SitesAt = 0.0; };
+	FWbListenState GListen;
+
+	FName WbGoodName(const FWbChain& C, int32 Good) { const FWbGood* G = C.Good(Good); return G ? G->Id : NAME_None; }
+
+	template <typename T> auto WbListen(int, const T& C, double Now) -> decltype((void)C.GoodsEvents(), (void)C.WorldEvents(), (void)C.Sites()[0].LastMadeAt, (void)C.Sites()[0].KindId, void())
+	{
+		if (!GListen.bPrimed) { GListen.Goods = C.GoodsEventSeq(); GListen.World = C.WorldEventSeq(); GListen.bPrimed = true; return; }
+		GListening = true;
+		// goods moving between a wagon and a platform (kinds: 1 loaded, 2 unloaded, 6 delivered to a town)
+		for (const auto& E : C.GoodsEvents())
+		{
+			if (E.Seq <= GListen.Goods) { continue; }
+			const int32 K = int32(E.Kind);
+			if (K == 1) { UWbAudio::Works(EWbWorldSound::Load, E.World, E.Station, WbGoodName(C, E.Good)); }
+			else if (K == 2 || K == 6) { UWbAudio::Works(EWbWorldSound::Unload, E.World, E.Station, WbGoodName(C, E.Good)); }
+		}
+		GListen.Goods = FMath::Max(GListen.Goods, C.GoodsEventSeq());
+		// the world (kinds: 4 a building site begun, 5 a house built, 9 saved: Id 1 by hand)
+		for (const auto& E : C.WorldEvents())
+		{
+			if (E.Seq <= GListen.World) { continue; }
+			const int32 K = int32(E.Kind);
+			if (K == 4) { UWbAudio::Works(EWbWorldSound::Site, E.World, E.Id); }
+			else if (K == 5) { UWbAudio::Works(EWbWorldSound::HouseDone, E.World, E.Id); }
+			else if (K == 9) { UWbAudio::Ui(EWbUiSound::Saved, NAME_None, E.Id == 1 ? 1 : 0); }
+		}
+		GListen.World = FMath::Max(GListen.World, C.WorldEventSeq());
+		// the places at work, four times a second (each place keeps its own pauses in PlayWorks)
+		if (Now >= GListen.SitesAt)
+		{
+			GListen.SitesAt = Now + 0.25;
+			const double Wall = FPlatformTime::Seconds();
+			for (const auto& S : C.Sites())
+			{
+				const bool bWorking = S.bWorking || Wall - S.LastMadeAt < 6.0;
+				if (!bWorking) { continue; }
+				const FString K = S.KindId.ToString();
+				const uint32 P = S.Id * 8u + uint32(S.Source + 1);
+				if (K == TEXT("camp")) { UWbAudio::Works(EWbWorldSound::Axe, S.Anchor, P); UWbAudio::Works(EWbWorldSound::CampSaw, S.Anchor, P); UWbAudio::Works(EWbWorldSound::TreeFall, S.Anchor, P); }
+				else if (K == TEXT("pit")) { UWbAudio::Works(EWbWorldSound::PitWheel, S.Anchor, P); }
+				else if (K == TEXT("mine")) { UWbAudio::Works(EWbWorldSound::MineCart, S.Anchor, P); }
+				else if (K == TEXT("sawmill")) { UWbAudio::Works(EWbWorldSound::MillSaw, S.Anchor, P); }
+				else if (K == TEXT("ironworks")) { UWbAudio::Works(EWbWorldSound::Blast, S.Anchor, P); UWbAudio::Works(EWbWorldSound::Hammer, S.Anchor, P); }
+			}
+			// building sites at work (kept sparse by Site's own pauses)
+			ListenBuildSites(0, C);
+		}
+		GListening = false;
+	}
+	template <typename T> void WbListen(long, const T&, double) {}
 }
 
 // ------------------------------------------------------------------------------------------------ life
@@ -534,6 +607,7 @@ void UWbAudio::Tick(float DeltaTime)
 	TickTrains(Dt);
 	TickMusic(Dt);
 	TickTour(Dt);
+	TickListen();
 }
 
 void UWbAudio::Survey()
@@ -670,7 +744,7 @@ void UWbAudio::TickTrains(float Dt)
 		{
 			E.Phase = FMath::Fmod(E.Phase, 1.0f);
 			const float Accent = (E.Beat++ % 4 == 0) ? 1.0f : 0.8f;
-			if (Crawling.Contains(Tr.id))
+			if (Crawling.Contains(Tr.id) || WbCrawls(0, Game->Chain(), Tr.id))
 			{
 				// 2b: no coal: a weak, wheezing beat (its own sound when made, else the normal one, low and thin), now and then
 				// a beat missing
@@ -817,6 +891,9 @@ void UWbAudio::Works(EWbWorldSound S, const FVector& At, uint32 Place, FName Goo
 {
 	UWbAudio* A = GAudio;
 	if (!A || !A->bOn || !A->bHaveDevice || !A->Game.IsValid() || int32(S) >= int32(EWbWorldSound::Count)) { return; }
+	// a caller of its own (life-works' animations): the listener below stands aside for this kind for a minute
+	if (!GListening) { GExternalAt[int32(S)] = A->Now; }
+	else if (A->Now - GExternalAt[int32(S)] < 60.0) { return; }
 	A->PlayWorks(S, At, Place, Good);
 }
 
@@ -983,4 +1060,10 @@ void UWbAudio::TickTour(float Dt)
 			else { PlayWorks(EWbWorldSound(K.Kind), AtTile(K.Dx, K.Dy), K.Place, FName(TEXT("timber"))); }
 		}
 	}
+}
+
+void UWbAudio::TickListen()
+{
+	if (!Game.IsValid() || !Game->InGame() || FWbTune::Get().F(TEXT("audio.listen"), 1.0f) <= 0.5f) { return; }
+	WbListen(0, Game->Chain(), Now);
 }

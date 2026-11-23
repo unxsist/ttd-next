@@ -196,6 +196,7 @@ private:
 	// -wbaudiotour (measuring, the notes of step 2b-sound): every new sound in turn at the view's middle, then two minutes of
 	// simulated callers at busy cadences, each step marked in the recording's events
 	void TickTour(float Dt);
+	void TickListen();
 	double TourT = -1.0;
 	int32 TourStep = -1;
 	TMap<FString, double> TourNext;

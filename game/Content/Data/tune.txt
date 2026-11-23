@@ -332,6 +332,10 @@ audio.w_unload = 0.22
 audio.w_site = 0.54
 audio.w_house_done = 0.84
 # a train crawling for want of coal: its chuff at audio.crawl of the normal, a beat missing now and then (audio.crawl_skip)
+# the listener: WbAudio reads the chain's goods and world events and the places at work (game-age's views) and plays the
+# works, loading, building-site, house and save sounds itself; 0 leaves them to callers only (a kind another caller
+# sends stands aside for a minute anyway)
+audio.listen = 1
 audio.crawl = 0.6
 audio.crawl_skip = 0.25
 # music (a first try, pulled forward as scenery; the plan gives music its own step): audio.music 0 switches it off;

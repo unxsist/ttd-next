@@ -266,6 +266,12 @@ namespace
 			C.Spots.Add(Spot(Hammerer, FVector3f(6.48f, -1.6f, 1.97f), FVector2f::ZeroVector, 180.0f, 0.9f));
 			C.Spots.Add(Spot(Lifter, FVector3f(3.95f, -5.1f, 1.97f), FVector2f::ZeroVector, 90.0f, 0.22f, 0.3f));
 			C.Spots.Add(Spot(Shoveler, FVector3f(-0.2f, -0.4f, 0.0f), FVector2f::ZeroVector, 180.0f, 0.4f, 0.6f));
+			// a man with a barrow between the gap in the road's rail and the sand, along the plot's free side
+			FLoop B;
+			B.MeshA = Barrow; B.Speed = 1.0f;
+			B.Pts = { FVector3f(7.0f, 5.9f, 0), FVector3f(0.0f, 5.9f, 0), FVector3f(-2.6f, 5.6f, 0), FVector3f(-2.0f, 6.3f, 0), FVector3f(0.0f, 6.45f, 0), FVector3f(6.6f, 6.45f, 0) };
+			B.Stops = { Stop(0, 3.0f, -1, -1, true), Stop(2, 3.0f, -1, -1) };
+			C.Loops.Add(B);
 		}
 		else
 		{
@@ -843,6 +849,7 @@ void AWbWorksLife::Step(float Dt)
 	{
 		C.Fade = FMath::FInterpConstantTo(C.Fade, C.FadeTo, Dt, 0.8f);
 		for (FSpot& S : C.Spots) { StepSpot(C, S, C.FadeTo > 0.5f, Dt, St->SMan); if (S.Amt > 0.5f) { ++Working; } }
+		for (FLoop& L : C.Loops) { StepLoop(L, C.FadeTo > 0.5f, Dt, 1.0f); }
 	}
 	St->Counts.Z = Working;
 	St->Counts.W = Swinging;
@@ -1000,7 +1007,9 @@ void AWbWorksLife::Tick(float Dt)
 	if (!St || !Game || !Game->GetLand()) { return; }
 	if (Ism.Num() != NMesh) { Comp(0); }
 	Dt = FMath::Clamp(Dt, 0.0f, 0.1f);
-	St->Clock += Dt;
+	// the game paused: the men and the machines stand still in mid-stroke, as the trains do
+	const float SimDt = Game->GetSpeed() == 0 ? 0.0f : Dt;
+	St->Clock += SimDt;
 	const FWbTune& T = FWbTune::Get();
 	// nothing pops: the men fade out as the view widens while still a few pixels tall, and are drawn a little bigger
 	// at the wider zooms, exactly as the people of the towns (their keys)
@@ -1015,6 +1024,6 @@ void AWbWorksLife::Tick(float Dt)
 	Rebuild();
 	St->PollClock -= Dt;
 	if (St->PollClock <= 0.0f) { St->PollClock = 0.2f; Activity(); }
-	Step(Dt);
+	Step(SimDt);
 	Draw();
 }

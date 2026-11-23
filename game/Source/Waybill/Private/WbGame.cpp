@@ -263,6 +263,7 @@ void UWbGame::Deinitialize()
 	if (Root.IsValid() && GEngine && GEngine->GameViewport) { GEngine->GameViewport->RemoveViewportWidgetContent(Root.ToSharedRef()); }
 	Root.Reset();
 	UGameViewportClient::OnScreenshotCaptured().Remove(ShotHandle);
+	if (ChainPtr && bStarted) { ChainPtr->SaveOnQuit(); }     // game-age 2b: the autosave at quit
 	delete ScriptPtr; ScriptPtr = nullptr;
 	delete FeedbackPtr; FeedbackPtr = nullptr;
 	delete ChainPtr; ChainPtr = nullptr;     // 2a
@@ -696,6 +697,7 @@ bool UWbGame::OnKey(const FKey& Key, bool bDown, bool bCtrl, bool bShift, bool b
 		else { SetScreen(EWbScreen::Menu); }
 		return true;
 	}
+	if (bCtrl && Key == EKeys::S && bInGame && Screen == EWbScreen::None) { Held.Remove(Key); Action(TEXT("save_quick")); return true; }     // game-age 2b: Ctrl+S saves (never pans)
 	if (bCtrl && Key == EKeys::Z) { if (bShift) { Redo(); } else { Undo(); } return true; }
 	if (bCtrl && Key == EKeys::Y) { Redo(); return true; }
 	if (bCtrl && Key == EKeys::N) { Action(TEXT("newmap")); return true; }
@@ -853,6 +855,7 @@ bool UWbGame::ClickWorld()
 	const wbg::Tile Ti = CoreSim->tile(T.HoverTile.X, T.HoverTile.Y);
 	if (Ti.depot) { OpenPanel(EWbPanel::Depot, Ti.depot); return true; }
 	if (Ti.station) { OpenPanel(EWbPanel::Station, Ti.station); return true; }
+	if (const uint32 Wk = CoreSim->works_at(T.HoverTile.X, T.HoverTile.Y)) { OpenPanel(EWbPanel::Works, Wk); return true; }     // 2a ui-panels: a camp or a sawmill
 	return false;
 }
 
@@ -882,6 +885,7 @@ void UWbGame::Action(FName Id)
 	else if (S == TEXT("dock_close")) { ClosePanel(); }
 	else if (S.StartsWith(TEXT("open_train_"))) { OpenPanel(EWbPanel::Train, uint32(FCString::Atoi(*S.RightChop(11)))); }
 	else if (S.StartsWith(TEXT("open_station_"))) { OpenPanel(EWbPanel::Station, uint32(FCString::Atoi(*S.RightChop(13)))); }
+	else if (S.StartsWith(TEXT("open_works_"))) { OpenPanel(EWbPanel::Works, uint32(FCString::Atoi(*S.RightChop(11)))); }     // 2a ui-panels
 	else if (S.StartsWith(TEXT("open_depot_"))) { OpenPanel(EWbPanel::Depot, uint32(FCString::Atoi(*S.RightChop(11)))); }
 	else if (S.StartsWith(TEXT("depot_sel_"))) { DepotSel = uint32(FCString::Atoi(*S.RightChop(10))); }
 	else if (S == TEXT("depot_new")) { bBuyList = !bBuyList; }

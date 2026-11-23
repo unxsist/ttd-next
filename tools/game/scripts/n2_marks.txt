@@ -1,0 +1,114 @@
+# step 2a ui-panels round 3: why a place is idle, as marks on the map (wb::Stall), and the camp's and sawmill's card.
+# A fresh camps map (seed 7, game-chain's plan), played so each stall shows in turn:
+#   tools/game/run.sh n2-marks tools/game/scripts/n2_marks.txt --res 3440x1440
+world camps 1
+seed 7
+play
+speed 0
+chain plan
+expect plan
+preset 3
+xmouse 4 720
+# a camp with logs and no station in reach: its chip carries a station with a plus; at the first view's zoom too
+chain cam plan:camp -40 40
+wait 30
+jshot n2m_camp_nostation40
+chain cam plan:camp -40 20
+wait 6
+jshot n2m_camp_nostation20
+# a click on the camp opens its card
+xmouse plan:camp
+wait 2
+xclick
+wait 4
+expect panel works
+jshot n2m_card_camp_nostation
+close
+xmouse 4 720
+# station A by the camp; station B away from it (it reaches nothing until the sawmill stands)
+tool station
+xmouse plan:a0
+xpress
+xmouse plan:a1
+wait 4
+# the ghost would reach the camp: its chip lights up
+chain cam plan:camp -40 24
+wait 4
+jshot n2m_station_ghost_lit
+xrelease
+expect stations 1
+xdrag plan:b0 plan:b1 20
+expect stations 2
+tool none
+xmouse 4 720
+chain cam plan:b0 -35 20
+wait 6
+jshot n2m_station_reaches_nothing
+tool track
+chain cam plan:mid -35 30
+wait 4
+xdrag plan:line0 plan:line1 30
+expect exec_ok
+# the sawmill with no logs coming
+action tool_works
+chain cam plan:works -40 22
+wait 4
+xmouse plan:works
+wait 6
+xclick
+expect works 1
+tool none
+xmouse 4 720
+wait 10
+jshot n2m_sawmill_noinput
+xmouse plan:works
+wait 2
+xclick
+wait 4
+expect panel works
+jshot n2m_card_sawmill
+close
+xmouse 4 720
+# a train of an engine and a coach with a full-load order at A: nothing there fits its wagons
+tool depot
+xmouse plan:depot
+wait 4
+xclick
+expect depots 1
+tool none
+xmouse 4 720
+cmd buy 1 0
+cmd buy 1 2
+cmd order 1 station 1
+cmd order 1 station 2
+open train 1
+action order_full_load_0
+close
+cmd start 1
+speed 4
+until status 1 train_standing 120
+waitsec 2
+speed 1
+chain cam plan:a0 -35 18
+open train 1
+waitsec 2
+jshot n2m_train_nothing_fits
+open trains 0
+waitsec 1
+jshot n2m_list_nothing_fits
+close
+# the camp's pile and the station fill and no train takes the logs: a train with a plus, warm after a while
+speed 4
+until waiting 1 100 400
+waitsec 30
+speed 1
+chain cam plan:camp -40 22
+waitsec 3
+jshot n2m_camp_pile_full
+xmouse plan:camp
+wait 2
+xclick
+wait 4
+expect panel works
+jshot n2m_card_camp_full
+quit

@@ -1,0 +1,782 @@
+// The first age (step 2b): the stock strip, fuel, passengers at stations, what towns take, the age's gate, the views.
+// The rules: docs/rules/18-fuel.md, 19-passengers-and-towns.md, 20-the-first-age.md. Towns growing: towngrow.cpp.
+// All integer, deterministic, no unordered iteration. Everything here runs only on a map made with
+// MapOptions::mines (age_rules): older maps and saves play exactly as they did.
+#include "wb/age.h"
+
+#include <algorithm>
+#include <cstdlib>
+
+#include "state.h"
+
+namespace wb {
+
+using namespace detail;
+
+namespace {
+const State& st(const Sim& sim) { return sim.state(); }
+
+bool node_open(const State& s, uint32_t id) {
+  return s.nodes.size() >= id && s.nodes[id - 1].state == uint8_t(NodeState::Open);
+}
+
+const TownGrow* grow_of(const State& s, size_t index) { return index < s.grow.size() ? &s.grow[index] : nullptr; }
+size_t town_index(const State& s, uint32_t town) {
+  for (size_t i = 0; i < s.towns.size(); ++i)
+    if (s.towns[i].id == town) return i;
+  return s.towns.size();
+}
+
+bool engine_burns(VehicleKind k) { return k == VehicleKind::TenderEngine || k == VehicleKind::GoodsEngine; }
+int wagons_of(const Train& tr) {
+  int n = 0;
+  for (uint8_t v : tr.vehicles) n += is_engine(VehicleKind(v)) ? 0 : 1;
+  return n;
+}
+bool train_burns(const State& s, const Train& tr) {
+  return s.opts.mines && !s.sandbox && !tr.vehicles.empty() && engine_burns(VehicleKind(tr.vehicles[0])) && !tr.wreck;
+}
+}  // namespace
+
+// ---- "recent" counts (views only) ----
+
+namespace detail {
+void Recent::add(uint64_t tick, int32_t n) {
+  const uint64_t m = tick / uint64_t(kTicksPerSecond * 60);
+  if (m != minute) {
+    const uint64_t shift = m > minute ? m - minute : uint64_t(kBuckets);
+    for (int i = kBuckets - 1; i >= 0; --i) b[i] = uint64_t(i) >= shift ? b[size_t(i) - size_t(shift)] : 0;
+    minute = m;
+  }
+  b[0] += n;
+}
+int32_t Recent::sum(uint64_t tick) const {
+  const uint64_t m = tick / uint64_t(kTicksPerSecond * 60);
+  int32_t r = 0;
+  for (int i = 0; i < kBuckets; ++i)
+    if (m >= minute && m - minute + uint64_t(i) < uint64_t(kBuckets)) r += b[i];
+  return r;
+}
+}  // namespace detail
+
+// ---- public reading ----
+
+bool age_rules(const Sim& sim) { return st(sim).opts.mines; }
+
+std::vector<StripChip> stock_strip(const Sim& sim) {
+  const State& s = st(sim);
+  std::vector<StripChip> r;
+  auto chip = [&](Good g, uint32_t lock) {
+    StripChip c;
+    c.good = g;
+    c.amount = s.stock[size_t(g)];
+    c.locked_by = lock;
+    r.push_back(c);
+  };
+  chip(Good::Timber, 0);
+  if (!s.opts.mines) return r;
+  chip(Good::Coal, unlock_locked_by(s, Unlock::CoalPits));
+  r.back().low = fuel(sim).low;
+  chip(Good::Iron, unlock_locked_by(s, Unlock::Ironworks));
+  return r;
+}
+
+uint32_t works_locked_by(const Sim& sim, WorksKind k) {
+  return k == WorksKind::Ironworks ? unlock_locked_by(st(sim), Unlock::Ironworks) : 0;
+}
+std::vector<WorksKind> player_works() {
+  std::vector<WorksKind> r;
+  for (int k = 0; k < kWorksKindCount; ++k)
+    if (!works_kind_info(WorksKind(k)).source) r.push_back(WorksKind(k));
+  return r;
+}
+std::vector<GoodAmount> works_cost(const Sim& sim, WorksKind k) {
+  (void)sim;
+  (void)k;
+  return {};
+}
+int max_wagons(const Sim& sim) {
+  const State& s = st(sim);
+  return s.opts.mines && unlock_locked_by(s, Unlock::LongTrains) ? kWagonsStart : kMaxWagons;
+}
+int64_t max_station_tiles(const Sim& sim) {
+  const State& s = st(sim);
+  if (!s.opts.mines) return int64_t(kMaxStationSpread) * kMaxStationSpread;
+  if (unlock_locked_by(s, Unlock::BigStations)) return kStationTilesStart;
+  if (unlock_locked_by(s, Unlock::GrandStations)) return kStationTilesBig;
+  return int64_t(kMaxStationSpread) * kMaxStationSpread;
+}
+
+// ---- fuel ----
+
+int32_t fuel_per_100_tiles(VehicleKind engine, int wagons) {
+  const int32_t base = engine == VehicleKind::TenderEngine ? kFuelTenderPer100Tiles
+                       : engine == VehicleKind::GoodsEngine ? kFuelGoodsPer100Tiles : 0;
+  return base ? base + kFuelWagonPer100Tiles * std::max(0, wagons) : 0;
+}
+
+TrainFuel train_fuel(const Sim& sim, uint32_t train) {
+  const State& s = st(sim);
+  TrainFuel f;
+  const Train* tr = s.find_train(train);
+  if (!tr) return f;
+  f.burnt = tr->burnt;
+  if (!train_burns(s, *tr)) return f;
+  f.burns = true;
+  f.per_100_tiles = fuel_per_100_tiles(VehicleKind(tr->vehicles[0]), wagons_of(*tr));
+  f.crawling = tr->crawl != 0;
+  if (f.crawling) f.stall = Stall::NoCoal;
+  return f;
+}
+
+FuelView fuel(const Sim& sim) {
+  const State& s = st(sim);
+  FuelView f;
+  f.coal = s.stock[size_t(Good::Coal)];
+  for (const Train& tr : s.trains) {
+    if (!train_burns(s, tr)) continue;
+    ++f.engines;
+    if (tr.crawl) ++f.crawling;
+  }
+  f.burnt_recent = s.coal_burnt_recent.sum(s.tick);
+  f.loaded_recent = s.coal_loaded_recent.sum(s.tick);
+  f.out = f.engines > 0 && f.coal <= 0;
+  f.low = f.engines > 0 && f.coal < kCoalLowPerEngine * f.engines;
+  return f;
+}
+
+// ---- passengers at stations ----
+
+namespace detail {
+// The houses within kReach of the tiles lo..hi (per town, into `per_town` by town index).
+static void count_houses(const State& s, const std::vector<uint32_t>& tiles, std::vector<int32_t>& per_town) {
+  per_town.assign(s.towns.size(), 0);
+  if (tiles.empty() || s.towns.empty()) return;
+  TileXY lo = s.txy(tiles.front()), hi = lo;
+  for (uint32_t ti : tiles) {
+    const TileXY t = s.txy(ti);
+    lo = {std::min(lo.x, t.x), std::min(lo.y, t.y)};
+    hi = {std::max(hi.x, t.x), std::max(hi.y, t.y)};
+  }
+  for (int y = std::max(0, lo.y - kReach); y <= std::min(s.h - 1, hi.y + kReach); ++y)
+    for (int x = std::max(0, lo.x - kReach); x <= std::min(s.w - 1, hi.x + kReach); ++x) {
+      const TileData& d = s.td({x, y});
+      if (!d.house || !d.town || (d.house_info & kHouseSite)) continue;
+      if (d.house == uint8_t(HouseKind::Square) + 1) continue;  // the square is no house
+      bool in = false;
+      for (uint32_t ti : tiles) {
+        const TileXY t = s.txy(ti);
+        if (std::max(std::abs(t.x - x), std::abs(t.y - y)) <= kReach) {
+          in = true;
+          break;
+        }
+      }
+      if (!in) continue;
+      const size_t k = town_index(s, d.town);
+      if (k < per_town.size()) ++per_town[k];
+    }
+}
+
+std::pair<uint32_t, int32_t> station_town(const State& s, uint32_t station) {
+  if (s.people_rev != s.revision) {
+    s.people_rev = s.revision;
+    s.people.clear();
+    std::vector<int32_t> per;
+    for (const auto& [id, tiles] : s.station_tiles) {
+      count_houses(s, tiles, per);
+      uint32_t town = 0;
+      int32_t best = 0, all = 0;
+      for (size_t k = 0; k < per.size(); ++k) {
+        all += per[k];
+        if (per[k] > best) best = per[k], town = s.towns[k].id;
+      }
+      s.people[id] = {town, all};
+    }
+  }
+  auto it = s.people.find(station);
+  return it == s.people.end() ? std::pair<uint32_t, int32_t>{0, 0} : it->second;
+}
+
+int64_t towns_served(const State& s) {
+  int64_t n = 0;
+  for (const TownGrow& g : s.grow) n += g.pass_in > 0 ? 1 : 0;
+  return n;
+}
+// The houses of the largest town the company serves (passengers set down there).
+int64_t largest_town_houses(const State& s) {
+  int64_t n = 0;
+  for (size_t i = 0; i < s.towns.size() && i < s.grow.size(); ++i)
+    if (s.grow[i].pass_in > 0) n = std::max<int64_t>(n, s.towns[i].houses);
+  return n;
+}
+int64_t sources_served(const State& s, WorksKind k) {
+  int64_t n = 0;
+  for (const WorksData& w : s.works) n += (WorksKind(w.kind) == k && w.served) ? 1 : 0;
+  return n;
+}
+bool source_asleep(const State& s, const WorksData& w, uint32_t* node) {
+  uint32_t lock = 0;
+  if (WorksKind(w.kind) == WorksKind::CoalPit) lock = unlock_locked_by(s, Unlock::CoalPits);
+  else if (WorksKind(w.kind) == WorksKind::OreMine) lock = unlock_locked_by(s, Unlock::OreMines);
+  if (node) *node = lock;
+  return lock != 0;
+}
+}  // namespace detail
+
+StationPeople station_people(const Sim& sim, uint32_t station) {
+  const State& s = st(sim);
+  StationPeople p;
+  p.station = station;
+  p.cap = kPassengerWaitCap;
+  if (!s.opts.mines || !s.find_station(station)) return p;
+  const auto [town, houses] = station_town(s, station);
+  p.town = town;
+  p.houses = houses;
+  p.waiting = waiting_at(s, station, Good::Passengers);
+  p.per_minute = p.waiting >= p.cap ? 0 : int32_t(int64_t(houses) * kTicksPerSecond * 60 / kPassengerTicksPerHouse);
+  if (town) {
+    p.town_takes.push_back(Good::Passengers);
+    if (!unlock_locked_by(s, Unlock::TownSupplies)) {
+      p.town_takes.push_back(Good::Timber);
+      p.town_takes.push_back(Good::Coal);
+    }
+    std::sort(p.town_takes.begin(), p.town_takes.end());
+  }
+  return p;
+}
+
+int32_t houses_in_reach(const Sim& sim, TileXY a, TileXY b, uint32_t* town) {
+  const State& s = st(sim);
+  if (town) *town = 0;
+  const TileXY lo{std::max(0, std::min(a.x, b.x)), std::max(0, std::min(a.y, b.y))};
+  const TileXY hi{std::min(s.w - 1, std::max(a.x, b.x)), std::min(s.h - 1, std::max(a.y, b.y))};
+  std::vector<uint32_t> tiles;
+  for (int y = lo.y; y <= hi.y; ++y)
+    for (int x = lo.x; x <= hi.x; ++x) tiles.push_back(s.ti({x, y}));
+  // the station it would join (a platform next to the rectangle's edge) counts too
+  for (int y = lo.y - 1; y <= hi.y + 1; ++y)
+    for (int x = lo.x - 1; x <= hi.x + 1; ++x) {
+      const bool corner = (x < lo.x || x > hi.x) && (y < lo.y || y > hi.y);
+      if (corner || !s.in_map({x, y}) || (x >= lo.x && x <= hi.x && y >= lo.y && y <= hi.y)) continue;
+      const TileData& d = s.td({x, y});
+      if (d.structure != Structure::Station) continue;
+      auto it = s.station_tiles.find(d.structure_id);
+      if (it != s.station_tiles.end())
+        for (uint32_t ti : it->second)
+          if (std::find(tiles.begin(), tiles.end(), ti) == tiles.end()) tiles.push_back(ti);
+    }
+  std::vector<int32_t> per;
+  count_houses(s, tiles, per);
+  int32_t best = 0, all = 0;
+  for (size_t k = 0; k < per.size(); ++k) {
+    all += per[k];
+    if (per[k] > best) {
+      best = per[k];
+      if (town) *town = s.towns[k].id;
+    }
+  }
+  return all;
+}
+
+// ---- towns ----
+
+TownSize town_tier(uint32_t houses) {
+  return houses >= kCityHouses ? TownSize::City : houses >= kTownHouses ? TownSize::Town
+         : houses >= kVillageHouses ? TownSize::Village : TownSize::Hamlet;
+}
+uint32_t tier_houses(TownSize tier) {
+  switch (tier) {
+    case TownSize::Hamlet: return 0;
+    case TownSize::Village: return kVillageHouses;
+    case TownSize::Town: return kTownHouses;
+    case TownSize::City: return kCityHouses;
+  }
+  return 0;
+}
+const char* town_tier_key(TownSize tier) {
+  switch (tier) {
+    case TownSize::Hamlet: return "hamlet";
+    case TownSize::Village: return "village";
+    case TownSize::Town: return "town";
+    case TownSize::City: return "city";
+  }
+  return "";
+}
+
+namespace {
+int32_t house_need(uint32_t houses) { return kHousePointsBase + kHousePointsPerHouse * int32_t(houses); }
+
+TownGrowth make_town(const State& s, size_t i) {
+  const Town& tw = s.towns[i];
+  TownGrowth v;
+  v.id = tw.id;
+  v.name = tw.name;
+  v.centre = tw.centre;
+  v.tier = tw.size;
+  v.houses = tw.houses;
+  v.tier_from = std::min(tier_houses(tw.size), tw.houses);
+  v.next_tier_houses = tw.size == TownSize::City ? 0 : tier_houses(TownSize(uint8_t(tw.size) + 1));
+  v.growth_need = house_need(tw.houses);
+  const uint32_t lock = s.opts.mines ? unlock_locked_by(s, Unlock::TownSupplies) : 0;
+  v.wants_locked_by = lock;
+  for (const auto& [sid, tiles] : s.station_tiles) {
+    (void)tiles;
+    if (station_town(s, sid).first == tw.id) v.stations.push_back(sid);
+  }
+  const TownGrow* g = grow_of(s, i);
+  for (int k = 0; k < 2; ++k) {
+    TownWant w;
+    w.good = k == 0 ? Good::Timber : Good::Coal;
+    w.wanted = s.opts.mines && !lock && !v.stations.empty();
+    w.delivered = g ? g->got[k] : 0;
+    w.recent = i < s.town_got[k].size() ? s.town_got[k][i].sum(s.tick) : 0;
+    v.wants.push_back(w);
+  }
+  v.growth_recent = i < s.town_points.size() ? s.town_points[i].sum(s.tick) : 0;
+  v.growing = v.growth_recent > 0;
+  v.passengers_recent = i < s.town_people.size() ? s.town_people[i].sum(s.tick) : 0;
+  if (!g) return v;
+  v.growth = std::min(g->growth, v.growth_need);
+  v.blocked = g->blocked != 0;
+  v.passengers_in = g->pass_in;
+  v.passengers_out = g->pass_out;
+  v.built = g->built;
+  v.grew_tick = g->grew_tick;
+  if (g->site_ticks > 0) {
+    SiteView sv;
+    sv.tile = g->site;
+    sv.kind = SiteKind(g->site_kind);
+    const TileData& d = s.td(g->site);
+    if (d.house) sv.house = HouseKind(d.house - 1);
+    sv.facing = Edge(d.house_info & 3);
+    sv.ticks_left = g->site_ticks;
+    sv.progress = std::clamp(100 - g->site_ticks * 100 / kSiteTicks, 0, 100);
+    sv.started_tick = g->site_start;
+    v.sites.push_back(sv);
+  }
+  return v;
+}
+}  // namespace
+
+std::vector<TownGrowth> town_growths(const Sim& sim) {
+  const State& s = st(sim);
+  std::vector<TownGrowth> r;
+  for (size_t i = 0; i < s.towns.size(); ++i) r.push_back(make_town(s, i));
+  return r;
+}
+bool town_growth(const Sim& sim, uint32_t id, TownGrowth& out) {
+  const State& s = st(sim);
+  const size_t i = town_index(s, id);
+  if (i >= s.towns.size()) return false;
+  out = make_town(s, i);
+  return true;
+}
+uint64_t towns_revision(const Sim& sim) { return st(sim).towns_rev; }
+
+// ---- the age ----
+
+int age_number(const Sim& sim) {
+  (void)sim;
+  return 1;
+}
+bool age_closed(const Sim& sim) {
+  const State& s = st(sim);
+  return s.opts.mines && node_open(s, kNodeNextAge);
+}
+uint64_t age_closed_tick(const Sim& sim) {
+  const State& s = st(sim);
+  return age_closed(sim) ? s.nodes[kNodeNextAge - 1].opened_tick : 0;
+}
+
+AgeTotals age_totals(const Sim& sim) {
+  const State& s = st(sim);
+  AgeTotals t;
+  t.ticks = s.tick;
+  for (int g = 0; g < kGoodCount; ++g) t.made[g] = size_t(g) < s.made.size() ? s.made[size_t(g)] : 0;
+  for (const NodeView& n : research_nodes(sim)) {
+    if (n.state == NodeState::Later) continue;
+    ++t.nodes_total;
+    if (n.state == NodeState::Open) ++t.nodes_open;
+  }
+  for (const Train& tr : s.trains)
+    if (!tr.vehicles.empty() && is_engine(VehicleKind(tr.vehicles[0])) && !tr.wreck) ++t.trains;
+  t.stations = int32_t(s.stations.size());
+  for (const Town& tw : s.towns)
+    if (tw.houses > t.largest_houses) t.largest_houses = tw.houses, t.largest_town = tw.id;
+  for (const TownGrow& g : s.grow) t.houses_built += g.built;
+  t.coal_burnt = s.coal_burnt;
+  return t;
+}
+
+SaveInfo save_info(const uint8_t* data, size_t size) {
+  SaveInfo i;
+  Sim sim;
+  if (!data || !sim.load(data, size)) return i;
+  const State& s = st(sim);
+  i.ok = true;
+  i.format = s.opts.mines ? 4u : (s.opts.camps || !s.sandbox || !s.works.empty()) ? 3u : !s.sigs.empty() ? 2u : 1u;
+  i.seed = s.seed;
+  i.w = s.w;
+  i.h = s.h;
+  i.ticks = s.tick;
+  i.sandbox = s.sandbox;
+  i.age = s.opts.mines;
+  i.age_number = age_number(sim);
+  i.age_closed = age_closed(sim);
+  const AgeTotals t = age_totals(sim);
+  i.nodes_open = t.nodes_open;
+  i.nodes_total = t.nodes_total;
+  i.trains = t.trains;
+  i.stations = t.stations;
+  i.towns = int32_t(s.towns.size());
+  for (const StripChip& c : stock_strip(sim)) i.stock.push_back({c.good, c.amount});
+  if (const Town* tw = s.find_town(t.largest_town)) i.largest_town = tw->name;
+  i.largest_houses = t.largest_houses;
+  return i;
+}
+
+// ---- the rules ----
+
+namespace detail {
+
+// A research node opened (chain.cpp): its sources wake with a full pile; the gate closes the age.
+void node_opened(State& s, uint32_t id) {
+  if (!s.opts.mines) return;
+  for (WorksData& w : s.works) {
+    const WorksKindInfo& k = works_kind_info(WorksKind(w.kind));
+    if (!k.source) continue;
+    const bool wakes = (WorksKind(w.kind) == WorksKind::CoalPit && id == kNodeCoal) ||
+                       (WorksKind(w.kind) == WorksKind::OreMine && id == kNodeIron);
+    if (!wakes) continue;
+    for (int32_t& v : w.out) v = k.pile_cap;
+    w.timer = 0;
+    ChainEvent ev;
+    ev.kind = ChainEventKind::SourceWoke;
+    ev.works = w.id;
+    ev.tile = w.tile;
+    ev.good = k.makes.empty() ? Good::Coal : k.makes[0].good;
+    push_chain_event(s, ev);
+  }
+  ++s.works_rev;
+  ++s.stock_rev;  // a chip of the strip comes into play
+  if (id == kNodeNextAge) {
+    ChainEvent ev;
+    ev.kind = ChainEventKind::AgeClosed;
+    ev.node = id;
+    push_chain_event(s, ev);
+  }
+}
+
+// A train loaded n of g at a station: the sources that send g there are served; coal loaded is counted for the view.
+void goods_taken(State& s, uint32_t station, Good g, int32_t n) {
+  if (g == Good::Coal) s.coal_loaded_recent.add(s.tick, n);
+  for (WorksData& w : s.works) {
+    if (w.served) continue;
+    const WorksKindInfo& k = works_kind_info(WorksKind(w.kind));
+    if (!k.source || k.makes.empty() || k.makes[0].good != g) continue;
+    // its goods go to the nearest station that reaches it (ties: the lower id): chain.cpp's rule
+    uint32_t best = 0;
+    int bd = 0;
+    const TileXY hi{w.tile.x + w.w() - 1, w.tile.y + w.h() - 1};
+    for (const auto& [sid, tiles] : s.station_tiles) {
+      int d = -1;
+      for (uint32_t ti : tiles) {
+        const TileXY t = s.txy(ti);
+        const int dx = std::max({w.tile.x - t.x, 0, t.x - hi.x}), dy = std::max({w.tile.y - t.y, 0, t.y - hi.y});
+        const int dd = std::max(dx, dy);
+        if (dd <= kReach && (d < 0 || dd < d)) d = dd;
+      }
+      if (d >= 0 && (!best || d < bd)) best = sid, bd = d;
+    }
+    if (best == station) {
+      w.served = 1;
+      ++s.works_rev;
+      if (!s.sandbox) ++s.research_rev;
+    }
+  }
+}
+
+// ---- fuel (docs/rules/18-fuel.md) ----
+
+// A coal's worth of running: 100 tiles times the burn rate's unit.
+constexpr int64_t kCoalRun = int64_t(100) * kTrackUnit;
+
+// trains.cpp: the train ran `moved` track units this tick. A burning engine counts the distance times its rate; at a
+// coal's worth it takes one from the stock, or crawls while there is none.
+void fuel_run(State& s, Train& tr, int64_t moved) {
+  if (!train_burns(s, tr)) {
+    if (tr.crawl) tr.crawl = 0;
+    return;
+  }
+  const int32_t rate = fuel_per_100_tiles(VehicleKind(tr.vehicles[0]), wagons_of(tr));
+  if (!tr.crawl) tr.fuel_acc += moved * rate;
+  int64_t& coal = s.stock[size_t(Good::Coal)];
+  while (tr.fuel_acc >= kCoalRun) {
+    if (coal <= 0) {
+      tr.fuel_acc = kCoalRun;  // it takes the next coal the moment there is one
+      if (!tr.crawl) {
+        tr.crawl = 1;
+        if (!s.coal_out) {
+          s.coal_out = 1;
+          ChainEvent ev;
+          ev.kind = ChainEventKind::CoalOut;
+          ev.train = tr.id;
+          ev.good = Good::Coal;
+          if (!tr.path.empty()) ev.tile = {tr.path.back().x, tr.path.back().y};
+          push_chain_event(s, ev);
+        }
+      }
+      return;
+    }
+    --coal;
+    ++tr.burnt;
+    ++s.coal_burnt;
+    ++s.stock_rev;
+    s.coal_burnt_recent.add(s.tick, 1);
+    tr.fuel_acc -= kCoalRun;
+    tr.crawl = 0;
+  }
+}
+
+int32_t crawl_limit(const State& s, const Train& tr, int32_t top) {
+  (void)s;
+  return tr.crawl ? std::max(1, top * kCrawlPercent / 100) : top;
+}
+
+void age_tick(State& s) {
+  if (s.tick % uint64_t(kLoadStepTicks) != 0) return;
+  // passengers gather: every house in a station's reach sends one every kPassengerTicksPerHouse, up to the cap. The
+  // count for this half second comes from the tick alone (no state of its own): the whole passengers due by the end
+  // of this step minus those due by its start.
+  if (!s.towns.empty() && !s.station_tiles.empty()) {
+    const int64_t k = int64_t(s.tick / uint64_t(kLoadStepTicks));
+    bool any = false;
+    for (const auto& [sid, tiles] : s.station_tiles) {
+      (void)tiles;
+      const int32_t houses = station_town(s, sid).second;
+      if (houses <= 0) continue;
+      const int64_t due = (int64_t(houses) * (k + 1) * kLoadStepTicks) / kPassengerTicksPerHouse -
+                          (int64_t(houses) * k * kLoadStepTicks) / kPassengerTicksPerHouse;
+      const int32_t room = kPassengerWaitCap - waiting_at(s, sid, Good::Passengers);
+      const int32_t n = int32_t(std::min<int64_t>(due, room));
+      if (n <= 0) continue;
+      waiting_add(s, sid, Good::Passengers, n);
+      any = true;
+    }
+    if (any) {
+      ++s.works_rev;
+      ++s.towns_rev;
+    }
+  }
+  grow_towns(s);  // towngrow.cpp
+  // coal is back: no train crawls and the stock has some (an event for the tray; not game state)
+  if (s.coal_out && s.stock[size_t(Good::Coal)] > 0) {
+    bool any = false;
+    for (const Train& tr : s.trains) any = any || tr.crawl;
+    if (!any) {
+      s.coal_out = 0;
+      ChainEvent ev;
+      ev.kind = ChainEventKind::CoalBack;
+      ev.good = Good::Coal;
+      push_chain_event(s, ev);
+    }
+  }
+}
+
+// One growth record per town, and the views' recent counts (those are not game state).
+static void town_lists(State& s) {
+  if (s.grow.size() != s.towns.size()) s.grow.resize(s.towns.size());
+  if (s.town_points.size() != s.towns.size()) {
+    s.town_points.assign(s.towns.size(), Recent{});
+    s.town_people.assign(s.towns.size(), Recent{});
+    s.town_got[0].assign(s.towns.size(), Recent{});
+    s.town_got[1].assign(s.towns.size(), Recent{});
+  }
+}
+
+// What a station's town takes off a train (chain.cpp's unloading step): passengers who boarded in another town;
+// timber and coal once towns want them. Returns how many of the n it takes (all or none).
+int32_t town_takes(State& s, uint32_t station, Good g, uint32_t from_station, int32_t n, bool test_only) {
+  const uint32_t town = station_town(s, station).first;
+  if (!town || n <= 0) return 0;
+  const size_t i = town_index(s, town);
+  if (i >= s.towns.size()) return 0;
+  town_lists(s);
+  if (g == Good::Passengers) {
+    const uint32_t origin = from_station && s.find_station(from_station) ? station_town(s, from_station).first : 0;
+    if (origin == town) return 0;  // they want another town
+    if (test_only) return n;
+    s.made[size_t(Good::Passengers)] += n;  // passengers carried (DeedKind::Carried)
+    s.grow[i].pass_in += n;
+    if (i < s.town_people.size()) s.town_people[i].add(s.tick, n);
+    town_points(s, town, n * kGrowthPerPassenger);
+    const size_t o = town_index(s, origin);
+    if (o < s.towns.size()) {
+      s.grow[o].pass_out += n;
+      if (o < s.town_people.size()) s.town_people[o].add(s.tick, n);
+      town_points(s, origin, n * kGrowthPerPassenger);
+    }
+    if (!s.sandbox) ++s.research_rev;
+    return n;
+  }
+  if (g != Good::Timber && g != Good::Coal) return 0;
+  if (unlock_locked_by(s, Unlock::TownSupplies)) return 0;  // towns do not want them yet
+  if (test_only) return n;
+  const int k = g == Good::Timber ? 0 : 1;
+  if (kTownsUseTimber && g == Good::Timber && s.stock[size_t(g)] > 0) {  // the town builds with the company's timber
+    s.stock[size_t(g)] = std::max<int64_t>(0, s.stock[size_t(g)] - n);
+    ++s.stock_rev;
+  }
+  s.grow[i].got[k] += n;
+  if (i < s.town_got[k].size()) s.town_got[k][i].add(s.tick, n);
+  town_points(s, town, n * (k == 0 ? kGrowthPerTimber : kGrowthPerCoal));
+  return n;
+}
+
+void town_points(State& s, uint32_t town, int32_t points) {
+  const size_t i = town_index(s, town);
+  if (i >= s.towns.size() || points <= 0) return;
+  town_lists(s);
+  s.grow[i].growth += points;
+  if (i < s.town_points.size()) s.town_points[i].add(s.tick, points);
+  ++s.towns_rev;
+}
+
+// ---- saving: the AGE1 block, only on a map with MapOptions::mines (docs/rules/20-the-first-age.md) ----
+
+namespace {
+void w8(std::vector<uint8_t>& b, uint32_t v) { b.push_back(uint8_t(v)); }
+void w32(std::vector<uint8_t>& b, uint32_t v) {
+  for (int i = 0; i < 4; ++i) b.push_back(uint8_t(v >> (8 * i)));
+}
+void w64(std::vector<uint8_t>& b, uint64_t v) {
+  for (int i = 0; i < 8; ++i) b.push_back(uint8_t(v >> (8 * i)));
+}
+struct Rd {
+  const uint8_t* p;
+  size_t n;
+  size_t& at;
+  bool bad = false;
+  bool need(size_t k) {
+    if (at + k > n) bad = true;
+    return !bad;
+  }
+  uint32_t u8() { return need(1) ? p[at++] : 0; }
+  uint32_t u32() {
+    if (!need(4)) return 0;
+    uint32_t v = 0;
+    for (int i = 0; i < 4; ++i) v |= uint32_t(p[at++]) << (8 * i);
+    return v;
+  }
+  uint64_t u64() {
+    if (!need(8)) return 0;
+    uint64_t v = 0;
+    for (int i = 0; i < 8; ++i) v |= uint64_t(p[at++]) << (8 * i);
+    return v;
+  }
+};
+}  // namespace
+
+// The block: "AGE1", its length in bytes (so a later build can add to its end and an older one can tell it is too
+// new), then the sections in order. Every count is written, never assumed.
+void save_age(const State& s, std::vector<uint8_t>& b) {
+  if (!s.opts.mines) return;
+  for (char c : {'A', 'G', 'E', '1'}) w8(b, uint8_t(c));
+  const size_t len_at = b.size();
+  w32(b, 0);
+  w64(b, uint64_t(s.coal_burnt));
+  // sources served
+  uint32_t n = 0;
+  for (const WorksData& w : s.works) n += w.served ? 1u : 0u;
+  w32(b, n);
+  for (const WorksData& w : s.works)
+    if (w.served) w32(b, w.id);
+  // trains: fuel
+  n = 0;
+  for (const Train& tr : s.trains) n += (tr.fuel_acc || tr.crawl || tr.burnt) ? 1u : 0u;
+  w32(b, n);
+  for (const Train& tr : s.trains) {
+    if (!(tr.fuel_acc || tr.crawl || tr.burnt)) continue;
+    w32(b, tr.id);
+    w64(b, uint64_t(tr.fuel_acc));
+    w8(b, tr.crawl);
+    w64(b, uint64_t(tr.burnt));
+  }
+  // towns: growth
+  w32(b, uint32_t(s.grow.size()));
+  for (const TownGrow& g : s.grow) {
+    w32(b, uint32_t(g.growth));
+    w64(b, uint64_t(g.pass_in));
+    w64(b, uint64_t(g.pass_out));
+    w64(b, uint64_t(g.got[0]));
+    w64(b, uint64_t(g.got[1]));
+    w32(b, g.built);
+    w64(b, g.grew_tick);
+    w32(b, uint32_t(g.site.x));
+    w32(b, uint32_t(g.site.y));
+    w8(b, g.site_kind);
+    w32(b, uint32_t(g.site_ticks));
+    w64(b, g.site_start);
+    w8(b, g.blocked);
+    w32(b, g.tries);
+    w8(b, g.grid);
+  }
+  const uint32_t len = uint32_t(b.size() - len_at - 4);
+  for (int i = 0; i < 4; ++i) b[len_at + size_t(i)] = uint8_t(len >> (8 * i));
+}
+
+bool load_age(State& s, const uint8_t* p, size_t n, size_t& at) {
+  Rd r{p, n, at};
+  if (r.u8() != 'A' || r.u8() != 'G' || r.u8() != 'E' || r.u8() != '1') return false;
+  const uint32_t len = r.u32();
+  if (r.bad || at + len > n) return false;
+  const size_t end = at + len;
+  s.opts.mines = true;
+  s.coal_burnt = int64_t(r.u64());
+  uint32_t k = r.u32();
+  if (r.bad || k > s.works.size()) return false;
+  for (uint32_t i = 0; i < k && !r.bad; ++i) {
+    const uint32_t id = r.u32();
+    auto it = std::lower_bound(s.works.begin(), s.works.end(), id,
+                               [](const WorksData& w, uint32_t v) { return w.id < v; });
+    if (it == s.works.end() || it->id != id) return false;
+    it->served = 1;
+  }
+  k = r.u32();
+  if (r.bad || k > s.trains.size()) return false;
+  for (uint32_t i = 0; i < k && !r.bad; ++i) {
+    Train* tr = s.find_train(r.u32());
+    if (!tr) return false;
+    tr->fuel_acc = int64_t(r.u64());
+    tr->crawl = uint8_t(r.u8());
+    tr->burnt = int64_t(r.u64());
+  }
+  k = r.u32();
+  if (r.bad || k > s.towns.size()) return false;
+  s.grow.assign(k, TownGrow{});
+  for (uint32_t i = 0; i < k && !r.bad; ++i) {
+    TownGrow& g = s.grow[i];
+    g.growth = int32_t(r.u32());
+    g.pass_in = int64_t(r.u64());
+    g.pass_out = int64_t(r.u64());
+    g.got[0] = int64_t(r.u64());
+    g.got[1] = int64_t(r.u64());
+    g.built = r.u32();
+    g.grew_tick = r.u64();
+    g.site.x = int32_t(r.u32());
+    g.site.y = int32_t(r.u32());
+    g.site_kind = uint8_t(r.u8());
+    g.site_ticks = int32_t(r.u32());
+    g.site_start = r.u64();
+    g.blocked = uint8_t(r.u8());
+    g.tries = r.u32();
+    g.grid = uint8_t(r.u8());
+    if (g.site_ticks > 0 && !s.in_map(g.site)) return false;
+  }
+  if (r.bad || at > end) return false;
+  at = end;  // a later build's additions at the block's end are skipped
+  return true;
+}
+
+}  // namespace detail
+}  // namespace wb

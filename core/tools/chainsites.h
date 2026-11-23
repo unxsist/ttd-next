@@ -291,4 +291,181 @@ inline LinkSite feed_site(const wb::Sim& sim, uint32_t camp, uint32_t works) {
   return r;
 }
 
+// A place for a works of this kind within reach of a station, away from every other station's reach of it.
+inline bool works_site(const wb::Sim& sim, wb::WorksKind kind, uint32_t station, wb::TileXY& at, bool& turned) {
+  const std::vector<wb::TileXY> tiles = sim.station_tiles(station);
+  if (tiles.empty()) return false;
+  for (int rot = 0; rot < 2; ++rot)
+    for (int dy = -8; dy <= 8; ++dy)
+      for (int dx = -8; dx <= 8; ++dx) {
+        const wb::TileXY t{tiles.front().x + dx, tiles.front().y + dy};
+        wb::Sim s = sim;
+        const wb::Outcome o = s.exec(wb::BuildWorks{t, kind, rot == 1});
+        if (!o.ok || o.works_added.empty()) continue;
+        wb::WorksView w;
+        if (!wb::works_view(s, o.works_added[0].id, w) || w.stations.empty() || w.stations.front() != station) continue;
+        at = t;
+        turned = rot == 1;
+        return true;
+      }
+  return false;
+}
+
+// ---- 2b: a line between two anchors (the first age's scripted players) ----
+// An anchor is a works to reach (`w<id>`), a town to serve with at least `min` houses in reach (`t<id>:<min>`), or a
+// place (`p<x>,<y>`). The line: station A (WE, 4 tiles) at the first anchor, track along x, a corner, track along y
+// into station B (SN, 4 tiles) at the second, and a depot beside the x leg. Only over tiles without track; neither
+// station may touch another station. Returns the first that builds whole.
+struct Anchor {
+  char kind = 'p';
+  uint32_t id = 0;
+  int min = 0;
+  int x = 0, y = 0;
+};
+inline bool parse_anchor(const std::string& spec, Anchor& a) {
+  if (spec.size() < 2) return false;
+  a.kind = spec[0];
+  const std::string rest = spec.substr(1);
+  if (a.kind == 'w') a.id = unsigned(std::atoi(rest.c_str()));
+  else if (a.kind == 't') {
+    a.id = unsigned(std::atoi(rest.c_str()));
+    const size_t c = rest.find(':');
+    a.min = c == std::string::npos ? 1 : std::atoi(rest.c_str() + c + 1);
+  } else if (a.kind == 'p') {
+    const size_t c = rest.find(',');
+    if (c == std::string::npos) return false;
+    a.x = std::atoi(rest.c_str());
+    a.y = std::atoi(rest.c_str() + c + 1);
+  } else return false;
+  return true;
+}
+// fit: a works kind that must find a place within station B's reach (-1: none); its place is added as a line.
+inline LinkSite route_site(const wb::Sim& sim, const Anchor& A, const Anchor& B, int fit = -1) {
+  LinkSite r;
+  auto centre = [&](const Anchor& a, int& cx, int& cy, int& R) {
+    R = wb::kReach + 3;
+    if (a.kind == 'w') {
+      wb::WorksView w;
+      if (!wb::works_view(sim, a.id, w)) return false;
+      cx = w.tile.x + w.w / 2, cy = w.tile.y + w.h / 2;
+    } else if (a.kind == 't') {
+      const wb::Town* t = sim.town(a.id);
+      if (!t) return false;
+      cx = t->centre.x, cy = t->centre.y;
+      R = 9;
+    } else {
+      cx = a.x, cy = a.y;
+      R = 4;
+    }
+    return true;
+  };
+  auto fits = [](const wb::Sim& s, wb::TileXY st, const Anchor& a) {
+    const uint32_t id = s.station_at(st);
+    if (!id) return false;
+    if (a.kind == 'w') {
+      for (uint32_t x : wb::station_goods(s, id).reaches)
+        if (x == a.id) return true;
+      return false;
+    }
+    if (a.kind == 't') {
+      const wb::StationPeople p = wb::station_people(s, id);
+      return p.town == a.id && p.houses >= a.min;
+    }
+    return true;
+  };
+  // a new station of exactly four tiles: it joined nothing
+  auto fresh = [](const wb::Sim& s, wb::TileXY st) { return s.station_tiles(s.station_at(st)).size() == 4; };
+  auto clear = [&](int x0, int y0, int x1, int y1) {  // no track on the tiles of a leg
+    for (int y = std::min(y0, y1); y <= std::max(y0, y1); ++y)
+      for (int x = std::min(x0, x1); x <= std::max(x0, x1); ++x)
+        if (!sim.in_map({x, y}) || sim.tile({x, y}).pieces || sim.tile({x, y}).road.sides) return false;
+    return true;
+  };
+  int acx = 0, acy = 0, aR = 0, bcx = 0, bcy = 0, bR = 0;
+  if (!centre(A, acx, acy, aR) || !centre(B, bcx, bcy, bR)) return r;
+  for (int sx : {bcx >= acx ? 1 : -1, bcx >= acx ? -1 : 1})
+    for (int sy : {bcy >= acy ? 1 : -1, bcy >= acy ? -1 : 1})
+      for (int ay = acy - aR; ay <= acy + aR; ++ay)
+        for (int ax = acx - aR; ax <= acx + aR; ++ax) {
+          const int a0 = std::min(ax, ax + 3 * sx), a1 = std::max(ax, ax + 3 * sx);
+          if (a0 < 3 || a1 > sim.width() - 4 || ay < 3 || ay > sim.height() - 4) continue;
+          wb::Sim s = sim;
+          if (!s.exec(wb::BuildStation{{a0, ay}, {a1, ay}, wb::Axis::X}).ok || !fresh(s, {a0, ay}) || !fits(s, {a0, ay}, A))
+            continue;
+          const int tx0 = (sx > 0 ? a1 : a0) + sx;
+          for (int bx = bcx - bR; bx <= bcx + bR; ++bx) {
+            if ((bx - tx0) * sx < 2 || bx < 3 || bx > sim.width() - 4) continue;
+            if (!clear(tx0, ay, bx, ay)) continue;
+            const wb::Outcome tx = s.test(wb::BuildTrack{{tx0, ay}, wb::Piece::WE, {bx - sx, ay}});
+            if (!tx.ok || int(tx.pieces_added.size()) != std::abs(bx - sx - tx0) + 1 || !tx.crossings_added.empty()) continue;
+            for (int by = bcy - bR; by <= bcy + bR; ++by) {
+              const int b0 = std::min(by, by - 3 * sy), b1 = std::max(by, by - 3 * sy);
+              const int near_end = sy > 0 ? b0 : b1;
+              const int ty1 = near_end - sy;
+              if ((ty1 - ay) * sy < 1 || b0 < 3 || b1 > sim.height() - 4) continue;
+              if (!clear(bx, ay + sy, bx, ty1)) continue;
+              wb::Sim t = s;
+              const wb::Outcome lx = t.exec(wb::BuildTrack{{tx0, ay}, wb::Piece::WE, {bx - sx, ay}});
+              if (!lx.ok || int(lx.pieces_added.size()) != std::abs(bx - sx - tx0) + 1) continue;
+              const wb::Piece cp =
+                  sx > 0 ? (sy > 0 ? wb::Piece::NW : wb::Piece::SW) : (sy > 0 ? wb::Piece::NE : wb::Piece::SE);
+              const wb::Outcome lc = t.exec(wb::BuildTrack{{bx, ay}, cp, {bx, ay}});
+              if (!lc.ok || lc.pieces_added.size() != 1) continue;
+              const wb::Outcome ly = t.exec(wb::BuildTrack{{bx, ay + sy}, wb::Piece::SN, {bx, ty1}});
+              if (!ly.ok || int(ly.pieces_added.size()) != std::abs(ty1 - ay) || !ly.crossings_added.empty()) continue;
+              if (!t.exec(wb::BuildStation{{bx, b0}, {bx, b1}, wb::Axis::Y}).ok || !fresh(t, {bx, b0}) || !fits(t, {bx, b0}, B))
+                continue;
+              if (!fits(t, {a0, ay}, A)) continue;
+              // a works anchor's station must not reach the other end's works too (goods would not move)
+              if (A.kind == 'w' && B.kind == 'w' && (fits(t, {bx, b0}, A) || fits(t, {a0, ay}, B))) continue;
+              bool dep = false;
+              wb::TileXY dp;
+              for (int k = 1; k < std::abs(bx - tx0) && !dep; ++k)
+                for (int dy : {1, -1}) {
+                  wb::Sim d = t;
+                  const wb::TileXY dt{tx0 + sx * k, ay + dy};
+                  if (!d.exec(wb::BuildDepot{dt, dy > 0 ? wb::Edge::S : wb::Edge::N}).ok) continue;
+                  dep = true, dp = dt;
+                  break;
+                }
+              if (!dep) continue;
+              wb::TileXY wat;
+              bool wturned = false;
+              if (fit >= 0) {  // room for the works by station B (placed in a sandbox copy: it may be locked now)
+                wb::Sim f = t;
+                f.exec(wb::BuildDepot{dp, dp.y > ay ? wb::Edge::S : wb::Edge::N});
+                f.exec(wb::SetSandbox{true});
+                if (!works_site(f, wb::WorksKind(fit), f.station_at({bx, b0}), wat, wturned)) continue;
+              }
+              char buf[160];
+              r.found = true;
+              r.station_a = {a0, ay};
+              r.station_b = {bx, b0};
+              r.depot = dp;
+              std::snprintf(buf, sizeof buf, "station %d %d %d %d WE", a0, ay, a1, ay);
+              r.lines.push_back(buf);
+              std::snprintf(buf, sizeof buf, "track %d %d WE %d %d", tx0, ay, bx - sx, ay);
+              r.lines.push_back(buf);
+              std::snprintf(buf, sizeof buf, "track %d %d %s %d %d", bx, ay, piece_name(cp), bx, ay);
+              r.lines.push_back(buf);
+              if (ty1 != ay) {
+                std::snprintf(buf, sizeof buf, "track %d %d SN %d %d", bx, ay + sy, bx, ty1);
+                r.lines.push_back(buf);
+              }
+              std::snprintf(buf, sizeof buf, "station %d %d %d %d SN", bx, b0, bx, b1);
+              r.lines.push_back(buf);
+              std::snprintf(buf, sizeof buf, "depot %d %d %s", dp.x, dp.y, dp.y > ay ? "S" : "N");
+              r.lines.push_back(buf);
+              if (fit >= 0) {
+                std::snprintf(buf, sizeof buf, "works %d %d %s%s", wat.x, wat.y, wb::works_kind_info(wb::WorksKind(fit)).key,
+                              wturned ? " turned" : "");
+                r.lines.push_back(buf);
+              }
+              return r;
+            }
+          }
+        }
+  return r;
+}
+
 }  // namespace wbsites

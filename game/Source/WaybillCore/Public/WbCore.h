@@ -86,8 +86,9 @@ namespace wbg
 	struct TunnelView { u32 id = 0; u8 axis = 0; TunnelPortalView portals[2]; i32 length = 0; };
 
 	/** One vehicle of a train, posed on the rounded line (wb::present): the middle of the vehicle on the formation. */
-	enum class VehicleKind : u8 { TankEngine = 0, OpenWagon = 1, Coach = 2, TenderEngine = 3, CoveredVan = 4, LogWagon = 5 /* 2a */, Count = 6 };
-	inline bool is_engine(VehicleKind k) { return k == VehicleKind::TankEngine || k == VehicleKind::TenderEngine; }
+	enum class VehicleKind : u8 { TankEngine = 0, OpenWagon = 1, Coach = 2, TenderEngine = 3, CoveredVan = 4, LogWagon = 5 /* 2a */,
+		CoalWagon = 6, OreWagon = 7, FlatWagon = 8, GoodsEngine = 9 /* 2b */, Count = 10 };
+	inline bool is_engine(VehicleKind k) { return k == VehicleKind::TankEngine || k == VehicleKind::TenderEngine || k == VehicleKind::GoodsEngine; }
 	/** in_depot: behind the depot's doors (drawn hidden). travelled: tiles the train has run (wheels and rods). */
 	struct Vehicle { VehicleKind kind = VehicleKind::TankEngine; float x = 0, y = 0, z = 0; float yaw_deg = 0, pitch_deg = 0; bool in_depot = false; float travelled = 0; float roll_deg = 0; /* 1c: a wreck tipped over */ };
 	struct Train { u32 id = 0; std::vector<Vehicle> vehicles; float speed_tiles_per_s = 0; i32 head_x = 0, head_y = 0; u32 depot = 0; };
@@ -119,6 +120,7 @@ namespace wbg
 		i64 value = 0;
 		TrainStatus status = TrainStatus::NoOrders;
 		u32 status_station = 0, status_depot = 0;
+		bool crawling = false;              // 2b: out of coal, at a fraction of its speed
 	};
 	struct VehicleModel { VehicleKind kind = VehicleKind::TankEngine; std::string key, name; bool engine = false; i64 price = 0; i32 top_speed_kmh = 0, power_kw = 0, weight_t = 0; };
 
@@ -149,7 +151,8 @@ namespace wbg
 		u8 variant = 0;
 	};
 	enum class HouseKind : u8 { Cottage = 0, Terrace = 1, Shop = 2, Inn = 3, Farm = 4, Church = 5, TownHall = 6, Square = 7, Count = 8 };
-	struct House { i32 x = 0, y = 0; HouseKind kind = HouseKind::Cottage; u8 facing = 1; float yaw_deg = 0, z = 0; u32 town = 0; u32 variant = 0; u8 zone = 0; };
+	struct House { i32 x = 0, y = 0; HouseKind kind = HouseKind::Cottage; u8 facing = 1; float yaw_deg = 0, z = 0; u32 town = 0; u32 variant = 0; u8 zone = 0;
+		bool site = false; float site_progress = 0; /* 2b: a building site: kind is what it becomes, progress 0..1 */ };
 	/** fields (docs/rules/12-fields.md): a farm field on a land tile. crop: 0 wheat, 1 barley, 2 green, 3 ploughed, 4 hay,
 	 *  5 pasture. edge[e] by edge (0 W, 1 E, 2 S, 3 N): 0 none, 1 hedge, 2 fence, 3 wall, 4 gate (each shared edge is given
 	 *  to one tile only). */
@@ -287,18 +290,45 @@ namespace wbg
 		u32 id = 0; u8 kind = 0; i32 x = 0, y = 0; u8 w = 2, h = 2; bool rotated = false; i32 level = 0;
 		std::vector<GoodCount> input, output; bool working = false; i64 made = 0;
 		std::vector<u32> stations; u32 sends_to = 0;
+		// 2b: a source asleep until this node opens; the goods a works has none of; its rate; a source a train has served
+		u32 locked_by = 0; std::vector<u8> lacks; i32 per_minute = 0; bool served = false;
 		u8 stall = 0;     // ui-panels (2a): wb::Stall, why nothing happens here (1 no station, 2 pile full, 3 no input)
 	};
 	struct StationCargo { u32 station = 0; std::vector<GoodCount> waiting; std::vector<u32> reaches; std::vector<u8> gives, takes; u8 stall = 0; /* ui-panels: 4 reaches nothing */ };
 	struct VehicleLoad { VehicleKind kind = VehicleKind::TankEngine; bool carries = false; u8 good = 0; i32 amount = 0, capacity = 0; };
 	struct TrainLoad { std::vector<VehicleLoad> vehicles; bool unloading = false, loading = false, waiting_full_load = false; bool waiting_turn = false; u8 stall = 0; /* ui-panels: 5 nothing fits, 6 waits its turn */ };
 	/** kind: 0 made, 1 trains running, 2 towns linked, 3 stations, 4 trains owned. */
-	struct DeedInfo { u8 kind = 0; u8 good = 1; i64 target = 0, progress = 0; bool done = false; };
+	struct DeedInfo { u8 kind = 0; u8 good = 1; i64 target = 0, progress = 0; bool done = false; u8 works = 0; u8 tier = 0; /* 2b: SourcesServed: the kind of source; TownHouses: the class */ };
 	/** state: 0 later, 1 waiting (can be selected), 2 selected, 3 open. opens: wb::Unlock (0 signals, 1 tender engine,
 	 *  2 long bridges, 3 tunnels). */
-	struct NodeInfo { u32 id = 0; std::string key, name; u8 state = 0; i32 col = 0, row = 0; std::vector<u32> after; std::vector<u8> opens; std::vector<DeedInfo> deeds; u64 opened_tick = 0; };
+	struct NodeInfo { u32 id = 0; std::string key, name; u8 state = 0; i32 col = 0, row = 0; std::vector<u32> after; std::vector<u8> opens; std::vector<DeedInfo> deeds; u64 opened_tick = 0; u8 age = 1; bool gate = false; /* 2b */ };
 	/** kind: 0 first arrival of a good at a station, 1 a works' first unit, 2 a node opened. */
-	struct ChainEventInfo { u64 seq = 0, tick = 0; u8 kind = 0; u8 good = 0; u32 station = 0, works = 0, node = 0, train = 0; i32 x = 0, y = 0; };
+	struct ChainEventInfo { u64 seq = 0, tick = 0; u8 kind = 0; u8 good = 0; u32 station = 0, works = 0, node = 0, train = 0; i32 x = 0, y = 0; u32 town = 0; u8 tier = 0; /* 2b */ };
+
+	// ---- 2b: the first age (core/include/wb/age.h; docs/rules/18-fuel.md, 19-passengers-and-towns.md, 20-the-first-age.md) ----
+	/** A chip of the stock strip: locked_by the node that brings the good into play (0: in play); low: coal nearly gone. */
+	struct StripChipInfo { u8 good = 1; i64 amount = 0; u32 locked_by = 0; bool low = false; };
+	struct TrainFuelInfo { bool burns = false; u8 good = 2; i32 per_100_tiles = 0; bool crawling = false; i64 burnt = 0; };
+	struct FuelInfo { i64 coal = 0; i32 engines = 0, crawling = 0, burnt_recent = 0, loaded_recent = 0; bool low = false, out = false; };
+	struct StationPeopleInfo { u32 station = 0, town = 0; i32 houses = 0, per_minute = 0, waiting = 0, cap = 0; std::vector<u8> town_takes; };
+	/** A town's building site. kind: 0 a house, 1 a piece of street. facing: the edge of the road it fronts (0 W, 1 E, 2 S, 3 N). */
+	struct SiteInfo { i32 x = 0, y = 0; u8 kind = 0; u8 house = 0; u8 facing = 1; i32 progress = 0, ticks_left = 0; u64 started_tick = 0; };
+	struct TownWantInfo { u8 good = 1; bool wanted = false; i64 delivered = 0; i32 recent = 0; };
+	struct TownGrowthInfo
+	{
+		u32 id = 0; std::string name; i32 cx = 0, cy = 0; u8 tier = 0; u32 houses = 0, tier_from = 0, next_tier_houses = 0;
+		i32 growth = 0, growth_need = 0, growth_recent = 0; bool growing = false, blocked = false;
+		i64 passengers_in = 0, passengers_out = 0; i32 passengers_recent = 0;
+		std::vector<TownWantInfo> wants; u32 wants_locked_by = 0; std::vector<u32> stations; std::vector<SiteInfo> sites;
+		u32 built = 0; u64 grew_tick = 0;
+	};
+	struct AgeTotalsInfo { u64 ticks = 0; std::vector<i64> made; i32 nodes_open = 0, nodes_total = 0, trains = 0, stations = 0; u32 largest_town = 0, largest_houses = 0; i64 houses_built = 0, coal_burnt = 0; };
+	/** What a save holds, without loading it. */
+	struct SaveFacts
+	{
+		bool ok = false; u32 format = 0; u64 seed = 0; i32 w = 0, h = 0; u64 ticks = 0; bool sandbox = false, age = false; i32 age_number = 1; bool age_closed = false;
+		i32 nodes_open = 0, nodes_total = 0, trains = 0, stations = 0, towns = 0; std::vector<GoodCount> stock; std::string largest_town; u32 largest_houses = 0;
+	};
 
 	/** Changes since a revision: the tiles to draw again. */
 	struct Changes { u64 revision = 0; bool all = false; std::vector<TileRef> tiles; bool structures = false; };
@@ -452,6 +482,39 @@ namespace wbg
 		std::vector<ChainEventInfo> chain_events(u64 after_seq) const;
 		bool sandbox() const;
 		static i32 reach();
+
+		// ---- 2b: the first age ----
+		/** The map maker's coal pits and ore mines for the next new_game, and with them the first age's rules (only with camps). */
+		void set_world_mines(bool mines);
+		bool world_mines() const;
+		/** The first age's rules run (a map made with mines). */
+		bool age_rules() const;
+		static bool good_spent(u8 good);
+		static bool good_people(u8 good);
+		std::vector<StripChipInfo> stock_strip() const;
+		u32 works_locked_by(u8 kind) const;
+		static std::vector<u8> player_works();
+		std::vector<GoodCount> works_cost(u8 kind) const;
+		i32 max_wagons() const;
+		i64 max_station_tiles() const;
+		static i32 fuel_per_100_tiles(VehicleKind engine, i32 wagons);
+		TrainFuelInfo train_fuel(u32 train) const;
+		FuelInfo fuel() const;
+		StationPeopleInfo station_people(u32 station) const;
+		i32 houses_in_reach(i32 x0, i32 y0, i32 x1, i32 y1, u32* town = nullptr) const;
+		std::vector<TownGrowthInfo> town_growths() const;
+		u64 towns_revision() const;
+		static u8 town_tier(u32 houses);
+		static u32 tier_houses(u8 tier);
+		static int unlock_count();
+		static std::string unlock_key(u8 unlock);
+		i32 age_number() const;
+		bool age_closed() const;
+		u64 age_closed_tick() const;
+		AgeTotalsInfo age_totals() const;
+		static SaveFacts save_info(const std::vector<u8>& bytes);
+		static i32 crawl_percent();
+		static i32 input_pile_shown();
 
 		/** A line describing a tile for F8's debug.json (heights, pieces, what is above, trains on it): JSON object text. */
 		std::string describe(i32 x, i32 y) const;

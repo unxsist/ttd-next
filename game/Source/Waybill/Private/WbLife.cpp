@@ -176,6 +176,8 @@ void AWbLife::BuildFlat(UProceduralMeshComponent* C, UMaterialInterface* M, cons
 	C->SetMaterial(0, M);
 }
 
+TSet<uint32> AWbLife::ThinSteam;     // game-age 2b
+
 bool AWbLife::Steam(float Dt, const TMap<uint32, FTransform>& Chimneys, const TMap<uint32, float>& Speeds, TFunctionRef<double(double, double)> GroundZ,
 	const TArray<FVector>* Bodies)
 {
@@ -313,9 +315,11 @@ bool AWbLife::Steam(float Dt, const TMap<uint32, FTransform>& Chimneys, const TM
 			while (E.Run >= Beat && Guard++ < 3)
 			{
 				E.Run -= Beat;
-				const float K = 1.0f + (StartK - 1.0f) * St;
-				const float Up = BeatRise * (0.7f + 0.3f * Vigour + 0.4f * St);
-				for (int32 k = 0; k < BeatPuffs + (St > 0.3f ? 1 : 0); ++k)
+				// game-age 2b: out of coal the beat is thin: small, faint, one puff, hardly lifting
+				const float Thin = ThinSteam.Contains(C.Key) ? T.F(TEXT("steam.crawl"), 0.42f) : 1.0f;
+				const float K = (1.0f + (StartK - 1.0f) * St) * Thin;
+				const float Up = BeatRise * (0.7f + 0.3f * Vigour + 0.4f * St) * (Thin < 1.0f ? 0.55f : 1.0f);
+				for (int32 k = 0; k < (Thin < 1.0f ? 1 : BeatPuffs + (St > 0.3f ? 1 : 0)); ++k)
 				{
 					// the chimney's frame turns with the body; up is world up as the body barely pitches
 					Puff(0, C.Value, Jit(Spread) + FVector(0, 0, Rng.FRandRange(0.0f, Spread)), FVector(Rng.FRandRange(-90.f, 90.f), Rng.FRandRange(-90.f, 90.f), Up * Rng.FRandRange(0.8f, 1.2f)),
@@ -323,7 +327,7 @@ bool AWbLife::Steam(float Dt, const TMap<uint32, FTransform>& Chimneys, const TM
 				}
 			}
 			E.Run = FMath::Min(E.Run, Beat);
-			if (E.StartRun < CocksM)
+			if (E.StartRun < CocksM && !ThinSteam.Contains(C.Key))
 			{
 				const float Cs = 1.0f - E.StartRun / CocksM;
 				E.Cocks += Dt * CocksHz;

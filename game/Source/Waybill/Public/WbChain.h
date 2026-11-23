@@ -129,7 +129,7 @@ struct FWbSite
 	int32 TicksPerUnit = 0; // one unit every this many ticks while it works (30 ticks a second)
 	uint32 SendsTo = 0;     // a camp: the station its goods go to
 	// ---- 2b ----
-	FName KindId;           // "camp", "coal_pit", "ore_mine", "sawmill", "ironworks", "station"
+	FName KindId;           // "camp", "pit", "mine", "sawmill", "ironworks", "station" (its model is wk_<KindId>)
 	int32 Source = -1;      // a source on the map: 0 camp, 1 coal pit, 2 ore mine (-1: not a source)
 	bool bDormant = false;  // a source whose node has not opened: drawn asleep, a padlock on its chip
 	FName LockedBy;         // a dormant source: the node that wakes it (FWbNode::Id) ...
@@ -526,7 +526,7 @@ struct FWbPlatformPeople
 struct FWbGuideRing
 {
 	FName Kind;             // "source", "works", "town", "station", "depot", "train"
-	FName Picture;          // what it is ("site_coal_pit", "town_village", ...)
+	FName Picture;          // what it is ("site_pit", "town_village", ...)
 	uint32 Id = 0;          // the core's id of that thing
 	FIntRect Tiles;         // its footprint
 	FVector World = FVector::ZeroVector;    // the middle, on the land
@@ -725,6 +725,12 @@ public:
 	bool LoadFrom(FName Id, FString* Why = nullptr);
 	/** At quit and when leaving a game: an autosave if anything was played since the last. */
 	void SaveOnQuit();
+	/** A screenshot of the world arrived (UWbGame::OnScreenshot); true when it was a save's picture. */
+	bool OnShot(int32 Width, int32 Height, const TArray<FColor>& Pixels);
+	/** What scripts count (since the map began): houses towns built, building sites begun, saves written, pictures. */
+	int32 HousesBuilt = 0, SitesBegun = 0, SavesWritten = 0, PicturesWritten = 0, GateEvents = 0;
+	/** Scripts: the game's clock runs this many times faster than Normal while it is above 1 (`warp N`). */
+	int32 ScriptWarp = 1;
 
 	// ---- the scripted player (WbScript.cpp hands these over; docs in WbScript.h) ----
 	/** A chain command line (sandbox, action, works, research, fullload, chain plan|cam); false when not one. */
@@ -772,6 +778,7 @@ private:
 	friend class FWbAgeImpl;
 	friend class FWbSaveImpl;
 	void FillAge(float Dt);     // after Fill: towns, fuel, passengers, events, the age, life, the guide
+	void FillGuide();           // the pulse carried on into the age, with its rings
 	void ResetAge();
 	bool ActionAge(const FString& Id);
 	void TickSaves(float Dt);

@@ -85,3 +85,15 @@ nodes come within the hour only when the player joins a second and a third camp.
 Each node's state and the tick it opened, the selected node, and the totals made since the game began, in the `CHN3`
 block (`16-goods-and-stock.md`). An older block (CHN1, CHN2) loads with the totals taken from the stock for raw goods
 (they are never spent) and from what the works have made for made goods.
+
+## The first age (step 2b)
+
+On a map made with `MapOptions::mines` research has ten nodes and a gate instead of the five above; a map without it
+keeps exactly this file's three. The table of nodes, the new deed kinds (passengers carried, towns served, a served
+town of a size, sources served, nodes open), the gate and the modelled pace are in `20-the-first-age.md`. What stays
+as written here: one selected node for the goal card; every deed counts what was done since the game began, for every
+node at once; a node opens the moment all its deeds hold; locks refuse with `Locked` and `Outcome::locked_by`; nothing
+is locked in a sandbox. When the selected node opens, the next waiting node in tree order is selected: columns left to
+right, rows top to bottom. A stronger engine keeps its id and its "two towns linked" but asks for coal loaded (700)
+instead of timber made; Signalling and Bridges and tunnels are unchanged. Saved as before (the `CHN3` block: a state
+and an opening tick per node, the totals per good including passengers carried).

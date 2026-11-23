@@ -95,6 +95,11 @@ HouseView house_view(const Sim& sim, TileXY tile) {
   v.z = float(shape_of(s, tile).base);
   v.town = d.town;
   v.variant = d.variant;
+  if (d.house_info & kHouseSite) {
+    const TileInfo ti = sim.tile(tile);
+    v.site = true;
+    v.site_progress = float(ti.house.site_progress) / 100.0f;
+  }
   return v;
 }
 

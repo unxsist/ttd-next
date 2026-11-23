@@ -49,6 +49,9 @@ public:
 	void Puff(const FVector& At, int32 Count, uint8 Type, float Scale = 1.0f);
 	/** Times a works was seen landing (the settle) and nodes opened (the event): scripts check them. */
 	int32 Landings = 0, NodeEvents = 0;
+	/** 2b: the gate's event (the age is done: rings and sparks over the view and at every town and works), sources
+	 *  that woke and towns that rose a tier, as seen (scripts check them). */
+	int32 GateEvents = 0, WokeEvents = 0, TierEvents = 0;
 
 private:
 	UInstancedStaticMeshComponent* Comp(TMap<FName, TObjectPtr<UInstancedStaticMeshComponent>>& Set, FName Mesh, bool bGhost);
@@ -75,6 +78,10 @@ private:
 	TMap<FName, double> NodeOpenSeen;
 	double EventAt = -1e9;
 	FVector EventPos = FVector::ZeroVector;
+	// 2b: more rings at once (the gate, sources waking, a town's new tier): where, from when, how wide, how long
+	struct FRing { FVector Pos = FVector::ZeroVector; double At = 0.0; float Scale = 1.0f; float Dur = 1.8f; bool bSparked = false; };
+	TArray<FRing> Rings;
+	uint64 WorldSeqSeen = 0;
 	UPROPERTY(Transient) TObjectPtr<UInstancedStaticMeshComponent> EventComp;
 	UPROPERTY(Transient) TObjectPtr<UProceduralMeshComponent> ReachComp;
 	UPROPERTY(Transient) TObjectPtr<UProceduralMeshComponent> SurroundComp;

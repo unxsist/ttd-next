@@ -13,6 +13,7 @@
 #include "WbCommon.h"
 #include "WbGame.h"
 #include "WbLand.h"
+#include "WbTune.h"
 
 namespace
 {
@@ -323,8 +324,18 @@ void FWbHud::GuideMarkOne(const FVector& MarkAt, const FIntRect& MarkTiles, int3
 	const float Rr = Ring.H * 0.5f;
 	D.Stroke(Ring.Inset(-1.5f), FWbCol(1.0f, 1.0f, 1.0f, 0.35f + 0.25f * B), Rr, 4.0f, false);
 	D.Stroke(Ring, L.Accent.WithA(0.65f + 0.35f * B), Rr, 2.5f, false);
-	// a chevron over it, bobbing gently
-	const float Cs = 26.0f, Cy = Ring.Y - 40.0f - 6.0f * B;
+	// a chevron over it, bobbing gently. Above the place's chip when it has one (the note of 00:55: the
+	// chevron sat on the camp's chip and hid its count): the chip hangs over the place's anchor (WbWorldChips.cpp).
+	float Top = Ring.Y;
+	if (const FWbSite* Site = Game->Chain().SiteAt(MarkTiles.Min.X, MarkTiles.Min.Y))
+	{
+		FVector2f Cp;
+		if (Site->Kind != EWbSiteKind::Station && Game->GetRig()->Project(Site->Anchor + FVector(0.0, 0.0, FWbTune::Get().F(TEXT("chips.lift_m"), 9.0f) * 100.0f), Cp))
+		{
+			Top = FMath::Min(Top, Cp.Y / Scale - 28.0f - 6.0f - 6.0f);
+		}
+	}
+	const float Cs = 26.0f, Cy = Top - 40.0f - 6.0f * B;
 	const FWbRect Disc(P.X - 17.0f, Cy - 4.0f, 34.0f, 34.0f);
 	for (const FWbShadowLayer& Sh : L.ShadowTight) { D.Shadow(Disc, Sh, 17.0f); }
 	D.Fill(Disc, L.CardSolid, 17.0f);
@@ -334,36 +345,36 @@ void FWbHud::GuideMarkOne(const FVector& MarkAt, const FIntRect& MarkTiles, int3
 
 void FWbHud::Recipe()
 {
-	// How a good is made, in pictures only: where its raw good comes from, the wagon that carries it, the works that
-	// makes it, the good. WbChain.h names the works' inputs and outputs (FWbWorksKind::Takes, Makes); which source gives
-	// a raw good and which wagon carries a good are not in the views, so they follow rule 16 here (camps give logs, the
-	// log wagon carries them): asked of game-chain in the notes of step 2a.
+	// How a good is made, in pictures only: where each raw good comes from, the wagon that carries it, the works that
+	// makes it, the good; a works with two inputs (the ironworks) shows both, joined by a plus. From the chain's own
+	// tables (FWbGood::SourcePicture, MadeAtPicture, MadeFrom, WagonPictures: game-age, on main).
 	if (RecipeGood < 0) { return; }
 	FWbChain& Ch = Game->Chain();
 	const FWbGood* G = Ch.Good(RecipeGood);
 	if (!G) { return; }
-	auto Source = [&]() -> FName { for (const FWbSite& S : Ch.Sites()) { if (S.Kind == EWbSiteKind::Camp && !S.Picture.IsNone()) { return S.Picture; } } return TEXT("site_camp"); };
-	auto Wagon = [&](int32 Good) -> FName
+	auto Wagon = [&](const FWbGood& In) -> FName
 	{
-		const FWbGood* In = Ch.Good(Good);
-		if (!In || In->Id != FName(TEXT("logs"))) { return NAME_None; }
-		return FWbUiPictures::Get().Has(TEXT("pic_veh_log_wagon_loaded")) ? FName(TEXT("pic_veh_log_wagon_loaded")) : FName(TEXT("veh_log_wagon"));
+		if (In.WagonPictures.Num() == 0) { return NAME_None; }
+		// the loaded wagon's picture where the atlas has it, else the wagon, else the side picture
+		const FString W0 = In.WagonPictures[0].ToString();
+		for (const FString& Try : { TEXT("pic_") + W0 + TEXT("_loaded"), TEXT("pic_") + W0, W0 }) { if (FWbUiPictures::Get().Has(FName(*Try))) { return FName(*Try); } }
+		return In.WagonPictures[0];
 	};
 	TArray<FName> Steps;
-	if (G->bRaw) { Steps = { Source(), G->Picture }; }
+	TArray<bool> Plus;     // per step: joined to the one before by a plus (another input), not an arrow
+	auto Add = [&](FName Pic, bool bPlus = false) { if (!Pic.IsNone()) { Steps.Add(Pic); Plus.Add(bPlus && Steps.Num() > 1); } };
+	if (G->bRaw) { Add(G->SourcePicture.IsNone() ? FName(TEXT("site_camp")) : G->SourcePicture); Add(G->Picture); }
 	else
 	{
-		for (const FWbWorksKind& K : Ch.WorksKinds())
+		for (int32 i = 0; i < G->MadeFrom.Num(); ++i)
 		{
-			if (!K.Makes.Contains(RecipeGood)) { continue; }
-			const int32 In = K.Takes.Num() > 0 ? K.Takes[0] : -1;
-			const FWbGood* Gi = Ch.Good(In);
-			if (Gi && Gi->bRaw) { Steps.Add(Source()); }
-			if (In >= 0 && !Wagon(In).IsNone()) { Steps.Add(Wagon(In)); }
-			Steps.Add(K.Picture);
-			break;
+			const FWbGood* In = Ch.Good(G->MadeFrom[i]);
+			if (!In) { continue; }
+			Add(In->bRaw && !In->SourcePicture.IsNone() ? In->SourcePicture : In->Picture, i > 0);
+			Add(Wagon(*In));
 		}
-		Steps.Add(G->Picture);
+		Add(G->MadeAtPicture);
+		Add(G->Picture);
 	}
 	if (Steps.Num() < 2) { return; }
 	const FWbLook& L = D.L;
@@ -380,7 +391,7 @@ void FWbHud::Recipe()
 	{
 		if (i > 0)
 		{
-			D.IconBold(FName(TEXT("arrow_right")), Cx + Gap, R.Y + (Ht - As) * 0.5f, As, L.Ink2, 0.5f);
+			D.IconBold(FName(Plus.IsValidIndex(i) && Plus[i] ? TEXT("plus") : TEXT("arrow_right")), Cx + Gap, R.Y + (Ht - As) * 0.5f, As, L.Ink2, 0.5f);
 			Cx += As + 2.0f * Gap;
 		}
 		D.PictureOr(Steps[i], TEXT("goods"), FWbRect(Cx, R.Y + (Ht - Ps) * 0.5f, Ps, Ps));

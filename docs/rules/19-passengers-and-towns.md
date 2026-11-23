@@ -27,7 +27,7 @@ A town gathers **growth points**:
 | What | Points |
 |---|---|
 | A passenger set down | 1 to the town reached **and** 1 to the town left |
-| A timber delivered to a town that wants it | 2 |
+| A timber delivered to a town that wants it | 3 |
 | A coal delivered to a town that wants it | 2 |
 
 - **Towns want timber and coal once the Town supplies node opens.** A train sets them down at a station of the town
@@ -46,8 +46,8 @@ A town gathers **growth points**:
 
 ## How a town grows
 
-- **A new house needs 60 points plus 4 for every house the town has** (`kHousePointsBase`, `kHousePointsPerHouse`): a
-  hamlet of 8 grows for 92 points, a town of 40 for 220.
+- **A new house needs 60 points plus 3 for every house the town has** (`kHousePointsBase`, `kHousePointsPerHouse`): a
+  hamlet of 8 grows for 84 points, a town of 40 for 180.
 - When a town has the points it starts **one building site** (one at a time): the points are spent, the site stands
   20 seconds (`kSiteTicks`), then the house does. A site is a house tile marked as being built (`HouseInfo::site`); it
   takes no passengers and counts as no house until it stands.

@@ -98,6 +98,8 @@ bool FWbHud::ControlAt(FName Id, FVector2f& Out) const
 {
 	// 2a: "news_top" is the newest icon of the tray, whatever its id (scripts do not know the news ids)
 	const bool bNewsTop = Id == FName(TEXT("news_top"));
+	// n5-first: "chip_first" is the first chip over the world (a camp's on a new map)
+	if (Id == FName(TEXT("chip_first"))) { for (const FCtl& C : PrevCtls) { if (C.Id.ToString().StartsWith(TEXT("open_works_"))) { Out = FVector2f(C.R.X + C.R.W * 0.5f, C.R.Y + C.R.H * 0.5f) * Scale; return true; } } return false; }
 	// n5-first: "news_stuck" is the tray's icon of a train that cannot do its job
 	if (Id == FName(TEXT("news_stuck")))
 	{

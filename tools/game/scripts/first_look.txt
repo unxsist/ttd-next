@@ -60,7 +60,9 @@ chain cam plan:mid -40 40
 waitsec 2
 jshot n5_first_look_camp_mill_40
 # the camp's chip under the pointer
-xmouse ui:open_works_1
+chain cam plan:camp -40 22
+waitsec 2
+xmouse ui:chip_first
 wait 30
 jshot n5_first_look_chip_hover
 quit

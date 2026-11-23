@@ -27,7 +27,7 @@ expect screen none
 screen none
 chain cam mine:2 -40 16
 wait 30
-xmouse mine:2
+xmouse tile:105,63
 wait 8
 xclick
 wait 30
@@ -51,9 +51,9 @@ xkey Escape
 wait 8
 expect screen none
 screen none
-chain cam town:0 -40 26
+cam 112 86 -40 26
 wait 30
-xmouse town:0
+xmouse ui:open_town_3
 wait 8
 xclick
 wait 30
@@ -75,7 +75,7 @@ wait 8
 expect screen none
 screen none
 # F8 with a town's card open
-xmouse town:0
+xmouse ui:open_town_3
 wait 8
 xclick
 wait 30
@@ -100,9 +100,9 @@ expect stations 12
 expect works 3
 speed 1
 # the town the passengers go to: its card, the live window a second apart
-chain cam townof:4 -40 30
+cam 112 86 -40 30
 wait 30
-xmouse townof:4
+xmouse ui:open_town_3
 wait 8
 xclick
 wait 40
@@ -288,9 +288,9 @@ jshot c_49_tree_nl
 xkey Escape
 wait 12
 screen none
-chain cam townof:4 -40 30
+cam 112 86 -40 30
 wait 20
-xmouse townof:4
+xmouse ui:open_town_3
 wait 8
 xclick
 wait 40

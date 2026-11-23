@@ -128,7 +128,6 @@ expect screen none
 expect trains 1
 expect orders 1 2
 expect fullload 1 0 1
-bail
 log == train 1 started (the model's minute 0)
 expect tick
 expect stock timber >= 0
@@ -200,7 +199,6 @@ wait 12
 expect depots 2
 xkey Escape
 wait 6
-bail
 wait 24
 jshot p2_04_town_line_built
 log == town line built; waiting for 120 timber
@@ -292,7 +290,6 @@ wait 6
 expect screen none
 expect trains 2
 expect orders 2 2
-bail
 speed 1
 warp 60
 until carried 0 30 600
@@ -353,7 +350,6 @@ wait 12
 expect depots 3
 xkey Escape
 wait 6
-bail
 log == second camp's line built; waiting for 120 timber
 expect tick
 expect stock timber >= 0
@@ -431,7 +427,6 @@ wait 6
 expect screen none
 expect trains 3
 expect orders 3 2
-bail
 speed 1
 warp 100
 until nodeid 1 0 900
@@ -530,7 +525,6 @@ wait 12
 expect depots 4
 xkey Escape
 wait 6
-bail
 log == coal line built; waiting for 120 timber
 expect tick
 expect stock timber >= 0
@@ -611,7 +605,6 @@ wait 6
 expect screen none
 expect trains 4
 expect orders 4 2
-bail
 log == coal train started
 expect tick
 expect stock timber >= 0
@@ -653,7 +646,6 @@ jshot p2_21_engine_open
 speed 0
 chain plan 3
 expect plan 3
-bail
 chain cam plan:3mid -35 30
 wait 10
 xmouse ui:tool_station
@@ -700,7 +692,6 @@ wait 12
 expect depots 5
 xkey Escape
 wait 6
-bail
 log == third camp's line built; saving for the tender engine (600 timber)
 expect tick
 expect stock timber >= 0
@@ -780,7 +771,6 @@ wait 6
 expect trains 5
 expect burns 5 1
 expect burns 1 0
-bail
 log == tender engine started
 expect tick
 expect stock timber >= 0
@@ -821,11 +811,9 @@ chain cam townof:4 -40 26
 wait 20
 wait 24
 jshot p2_27_town_before
-xmouse town:0
-wait 6
 chain cam townof:4 -40 26
 wait 10
-xmouse townof:4
+xmouse ui:open_town_3
 wait 8
 xclick
 wait 20
@@ -880,7 +868,7 @@ expect houses_built >= 1
 expect goods_event delivered timber
 chain cam townof:4 -40 26
 wait 10
-xmouse townof:4
+xmouse ui:open_town_3
 wait 8
 xclick
 wait 20
@@ -930,6 +918,21 @@ expect bridges 1
 wait 24
 jshot p2_38_long_bridge_built
 xkey Escape
+log == long bridge paid; saving for the tunnel
+expect tick
+expect stock timber >= 0
+expect stock coal >= 0
+expect stock iron >= 0
+speed 1
+warp 200
+until stock 1 900 1800
+warp 1
+log == 900 timber for the tunnel
+expect tick
+expect stock timber >= 0
+expect stock coal >= 0
+expect stock iron >= 0
+speed 0
 cam 71 31 -45 20
 wait 20
 xmouse ui:tool_tunnel
@@ -1078,7 +1081,6 @@ wait 12
 expect depots 6
 xkey Escape
 wait 6
-bail
 speed 1
 warp 100
 until stock 1 120 900
@@ -1154,7 +1156,6 @@ wait 6
 expect screen none
 expect trains 6
 expect orders 6 2
-bail
 log == ore train started
 expect tick
 expect stock timber >= 0

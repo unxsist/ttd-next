@@ -269,8 +269,12 @@ int64_t trains_running(const State& s) {
 // Union-find over track pieces: the most towns joined by track in one piece of network (a town counts when a
 // station lies within kTownLinkReach of its centre). Cached by the network hash.
 int64_t towns_linked(const State& s) {
-  if (s.link_net == s.net_hash) return s.link_count;
+  // 2b: on an age map a station that serves the town counts too (the town with most houses in its reach), so the
+  // cache also follows the houses (State::revision)
+  const uint64_t stamp = s.opts.mines ? s.revision : 0;
+  if (s.link_net == s.net_hash && s.link_stations == stamp) return s.link_count;
   s.link_net = s.net_hash;
+  s.link_stations = stamp;
   std::vector<uint64_t> keys;  // ti * 8 + piece, sorted
   for (uint32_t i = 0; i < uint32_t(s.tiles.size()); ++i)
     for (int p = 0; p < kPieceCount; ++p)
@@ -319,8 +323,9 @@ int64_t towns_linked(const State& s) {
   std::map<uint32_t, std::vector<uint32_t>> comp_towns;
   for (const Town& tw : s.towns)
     for (const auto& [sid, tiles] : s.station_tiles) {
-      bool near = false;
+      bool near = s.opts.mines && station_town(s, sid).first == tw.id;
       for (uint32_t ti : tiles) {
+        if (near) break;
         const TileXY t = s.txy(ti);
         if (std::max(std::abs(t.x - tw.centre.x), std::abs(t.y - tw.centre.y)) <= kTownLinkReach) {
           near = true;

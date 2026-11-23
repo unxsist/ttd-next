@@ -417,6 +417,15 @@ inline LinkSite route_site(const wb::Sim& sim, const Anchor& A, const Anchor& B,
               if (!t.exec(wb::BuildStation{{bx, b0}, {bx, b1}, wb::Axis::Y}).ok || !fresh(t, {bx, b0}) || !fits(t, {bx, b0}, B))
                 continue;
               if (!fits(t, {a0, ay}, A)) continue;
+              {  // neither new station may take a served source's goods away from the station it sends them to
+                bool steals = false;
+                for (const wb::WorksView& w0 : wb::works(sim)) {
+                  if (!w0.sends_to) continue;
+                  wb::WorksView w1;
+                  if (wb::works_view(t, w0.id, w1) && w1.sends_to != w0.sends_to) steals = true;
+                }
+                if (steals) continue;
+              }
               // a works anchor's station must not reach the other end's works too (goods would not move)
               if (A.kind == 'w' && B.kind == 'w' && (fits(t, {bx, b0}, A) || fits(t, {a0, ay}, B))) continue;
               bool dep = false;

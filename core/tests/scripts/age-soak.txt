@@ -58,11 +58,13 @@ routebuild t2:8 t3:10
 linetrain tender coach 4 open 2
 # ---- coal pit 8 to a station with the first ironworks; ore mine 14 to it ----
 routebuild w8 p122,99 fit ironworks
+lineworks ironworks
 linetrain goods coal 5 full
 routebuild w14 w17
 linetrain tender ore 5 full
 # ---- ore mines 15 and 12 to a second ironworks (works 18: it gets no coal and says so); coal pit 9 to a plain station ----
 routebuild w15 p104,44 fit ironworks
+lineworks ironworks
 linetrain tank ore 3 full
 routebuild w12 w18
 linetrain tank ore 3 full
@@ -70,15 +72,20 @@ routebuild w9 p76,44
 linetrain tender coal 5 full
 # ---- ore mine 13 to a third ironworks (works 19) ----
 routebuild w13 p50,98 fit ironworks
+lineworks ironworks
 linetrain tank ore 3 full
 # ---- the other camps, each with a sawmill of its own ----
 routebuild w2 p90,22 fit sawmill
+lineworks sawmill
 linetrain tank log 3 full
 routebuild w4 p46,112 fit sawmill
+lineworks sawmill
 linetrain tank log 3 full
 routebuild w5 p16,104 fit sawmill
+lineworks sawmill
 linetrain tank log 3 full
 routebuild w6 p125,56 fit sawmill
+lineworks sawmill
 linetrain tank log 3 full
 # ---- the other pits: coal to towns ----
 routebuild w10 t5:2

@@ -515,12 +515,75 @@ int main(int argc, char** argv) {
     int lineno = 0;
     uint64_t mark_tick = 0;  // 2a: `mark` and `clock`
     uint32_t line_a = 0, line_b = 0, line_depot = 0;  // 2b: the stations and depot of the last `routebuild`
+    struct LineRec {
+      uint32_t a = 0, b = 0, depot = 0, train = 0;
+    };
+    std::vector<LineRec> lines;  // every line routebuild made (`line <n>` picks one again)
+    int cur_line = -1;
+    wb::TileXY focus{-1, -1};    // where "nearest" anchors measure from (`home`, `focus x y`; else the first line's end)
+    std::map<unsigned, bool> handled;  // nodes whose `on <node>` block is done
+    bool soft_pending = false;         // `try`: the line's failures are forgotten at the next line
+    int soft_failed = 0;
     while (std::getline(in, ln)) {
       ++lineno;
       if (const size_t hp = ln.find('#'); hp != std::string::npos) ln.resize(hp);
       std::istringstream ss(ln);
       std::string op;
       if (!(ss >> op)) continue;
+      if (soft_pending) {  // the line before was a `try`: its failure does not count
+        failed = soft_failed;
+        soft_pending = false;
+      }
+      // 2b: `on <node> <line>`: the line runs only once that node is open and its block is not done yet; `on <node>
+      // done` ends the block. With `untilany` a script answers the nodes in whatever order a map opens them.
+      if (op == "on") {
+        unsigned n = 0;
+        ss >> n;
+        wb::NodeView nv;
+        const bool open = wb::research_node(sim, n, nv) && nv.state == wb::NodeState::Open;
+        std::string rest;
+        std::getline(ss, rest);
+        if (!open || handled.count(n)) continue;
+        std::istringstream probe(rest);
+        std::string first;
+        probe >> first;
+        if (first == "done") {
+          handled[n] = true;
+          continue;
+        }
+        ss.clear();
+        ss.str(rest);
+        if (!(ss >> op)) continue;
+      }
+      // `ifnocoal <line>`: only when an ironworks has a station but no train with coal wagons calls at any station
+      // that reaches it. `try <line>`: the line may fail without failing the script.
+      for (int pass = 0; pass < 2 && (op == "ifnocoal" || op == "try"); ++pass) {
+        if (op == "ifnocoal") {
+          bool dry = false;
+          for (const wb::WorksView& iw : wb::works(sim)) {
+            if (iw.kind != wb::WorksKind::Ironworks || iw.stations.empty()) continue;
+            bool coal = false;
+            for (const wb::TrainInfo& ti : sim.trains()) {
+              bool wagon = false;
+              for (wb::VehicleKind vk : ti.vehicles) wagon = wagon || vk == wb::VehicleKind::CoalWagon;
+              if (!wagon) continue;
+              for (const wb::Order& o : sim.orders(ti.id))
+                coal = coal || (o.kind == wb::OrderKind::Station &&
+                                std::find(iw.stations.begin(), iw.stations.end(), o.target) != iw.stations.end());
+            }
+            dry = dry || !coal;
+          }
+          if (!dry) {
+            op.clear();
+            break;
+          }
+        } else {
+          soft_pending = true;
+          soft_failed = failed;
+        }
+        if (!(ss >> op)) op.clear();
+      }
+      if (op.empty()) continue;
       auto run = [&](const wb::Command& c) {
         const wb::Outcome t = sim.test(c);
         last = sim.exec(c);
@@ -1335,49 +1398,293 @@ int main(int argc, char** argv) {
                       l.station_a.y, l.station_b.x, l.station_b.y, l.depot.x, l.depot.y);
           for (const std::string& x : l.lines) std::printf("  %s\n", x.c_str());
         }
-      } else if (op == "routebuild") {  // 2b: routebuild <anchor> <anchor> [fit <works kind>]: find a line and build it
+      } else if (op == "home") {
+        // 2b: home: where a player would start: the camp with towns, another camp, a pit and a mine nearest (the sum
+        // of the distances to its two nearest towns and its nearest other camp, pit and mine). Sets the focus that
+        // "nearest" anchors measure from.
+        const std::vector<wb::WorksView> all = wb::works(sim);
+        long best = -1;
+        for (const wb::WorksView& c : all) {
+          if (c.kind != wb::WorksKind::Camp) continue;
+          auto dist = [&](wb::TileXY t) { return long(std::max(std::abs(t.x - c.tile.x), std::abs(t.y - c.tile.y))); };
+          std::vector<long> towns;
+          for (const wb::Town& tw : sim.towns()) towns.push_back(dist(tw.centre));
+          std::sort(towns.begin(), towns.end());
+          long score = (towns.size() > 0 ? towns[0] : 60) + (towns.size() > 1 ? towns[1] : 60);
+          for (wb::WorksKind k : {wb::WorksKind::Camp, wb::WorksKind::CoalPit, wb::WorksKind::OreMine}) {
+            long near = 200;
+            for (const wb::WorksView& o : all)
+              if (o.kind == k && o.id != c.id) near = std::min(near, dist(o.tile));
+            score += near;
+          }
+          // not in a corner of the map: a start needs room on every side
+          const int edge = std::min({c.tile.x, c.tile.y, sim.width() - 1 - c.tile.x, sim.height() - 1 - c.tile.y});
+          if (edge < 24) score += 2 * (24 - edge);
+          if (best < 0 || score < best) best = score, focus = c.tile;
+        }
+        std::printf("home: camp at %d %d\n", focus.x, focus.y);
+      } else if (op == "focus") {
+        ss >> focus.x >> focus.y;
+      } else if (op == "untilany") {  // 2b: untilany <maxticks> <node>...: until one of them is open and not done yet
+        int maxt = 0, k2 = 0;
+        ss >> maxt;
+        std::vector<unsigned> ids;
+        unsigned id = 0;
+        while (ss >> id) ids.push_back(id);
+        auto any = [&]() {
+          for (unsigned n : ids) {
+            wb::NodeView nv;
+            if (!handled.count(n) && wb::research_node(sim, n, nv) && nv.state == wb::NodeState::Open) return true;
+          }
+          return false;
+        };
+        while (k2 < maxt && !any()) {
+          sim.step();
+          ++k2;
+        }
+        if (!any()) {
+          std::printf("untilany NOT REACHED after %d ticks\n", k2);
+          ++failed;
+        }
+      } else if (op == "useline") {  // 2b: useline <n>: the n-th line built by routebuild becomes the current one
+        int n = 0;
+        ss >> n;
+        if (n < 1 || n > int(lines.size())) {
+          std::printf("line %d: there is no line %d\n", lineno, n);
+          ++failed;
+          continue;
+        }
+        cur_line = n - 1;
+        line_a = lines[size_t(cur_line)].a, line_b = lines[size_t(cur_line)].b, line_depot = lines[size_t(cur_line)].depot;
+      } else if (op == "routebuild") {
+        // 2b: routebuild <anchor> <anchor> [fit <works kind>]: find a line between two anchors and build it; it becomes
+        // the current line. Anchors: w<works id>, t<town id>:<min houses in reach>, p<x>,<y>, and by nearness to the
+        // focus: c (the nearest camp no station reaches; c2 the second nearest), k (coal pit), m (ore mine),
+        // T<n>:<min> (the n-th nearest town), W<kind> (the nearest works of that kind), a<tiles> (a place about that
+        // far from the first anchor, towards the focus first). Alternatives for the second anchor: `Wsawmill|a16`.
+        // `fit <kind>`: room for that works by the second station (only for a place; it is not built).
         std::string sa, sb, fit_s, fit_kind;
         ss >> sa >> sb;
         int fit = -1;
         if (ss >> fit_s >> fit_kind)
           for (int q = 0; q < wb::kWorksKindCount; ++q)
             if (fit_kind == wb::works_kind_info(wb::WorksKind(q)).key) fit = q;
-        wbsites::Anchor A, B;
         line_a = line_b = line_depot = 0;
-        if (!wbsites::parse_anchor(sa, A) || !wbsites::parse_anchor(sb, B)) {
-          std::printf("line %d: routebuild w<id>|t<id>:<min>|p<x>,<y> twice\n", lineno);
+        auto cheb = [](wb::TileXY a, wb::TileXY b) { return std::max(std::abs(a.x - b.x), std::abs(a.y - b.y)); };
+        auto centre = [&](const wbsites::Anchor& a) {
+          wb::TileXY t{a.x, a.y};
+          wb::WorksView wv;
+          if (a.kind == 'w' && wb::works_view(sim, a.id, wv)) t = {wv.tile.x + wv.w / 2, wv.tile.y + wv.h / 2};
+          if (a.kind == 't' && sim.town(a.id)) t = sim.town(a.id)->centre;
+          return t;
+        };
+        // the candidates a spec stands for, nearest the reference first
+        auto resolve = [&](const std::string& spec, wb::TileXY ref, bool& ok) {
+          std::vector<wbsites::Anchor> out;
+          ok = true;
+          if (spec.empty()) {
+            ok = false;
+            return out;
+          }
+          const char k = spec[0];
+          if (k == 'c' || k == 'k' || k == 'm' || k == 'W') {
+            wb::WorksKind kind = k == 'c' ? wb::WorksKind::Camp : k == 'k' ? wb::WorksKind::CoalPit : wb::WorksKind::OreMine;
+            if (k == 'W')
+              for (int q = 0; q < wb::kWorksKindCount; ++q)
+                if (spec.substr(1) == wb::works_kind_info(wb::WorksKind(q)).key) kind = wb::WorksKind(q);
+            std::vector<std::pair<int, uint32_t>> v;
+            const bool newest = k == 'W' && spec == "Wlast";  // the works placed last
+            for (const wb::WorksView& w : wb::works(sim)) {
+              if (newest) {
+                if (!wb::works_kind_info(w.kind).source) v.assign(1, {0, w.id});
+                continue;
+              }
+              if (w.kind == kind && (k == 'W' || w.stations.empty())) v.push_back({cheb(w.tile, ref), w.id});
+            }
+            std::sort(v.begin(), v.end());
+            const int skip = k == 'W' ? 0 : std::max(0, std::atoi(spec.c_str() + 1) - 1);
+            for (size_t q = size_t(skip); q < v.size(); ++q) {
+              wbsites::Anchor a;
+              a.kind = 'w';
+              a.id = v[q].second;
+              out.push_back(a);
+            }
+          } else if (k == 'T') {
+            std::vector<std::pair<int, uint32_t>> v;
+            for (const wb::Town& tw : sim.towns()) v.push_back({cheb(tw.centre, ref), tw.id});
+            std::sort(v.begin(), v.end());
+            const int n = std::max(1, std::atoi(spec.c_str() + 1));
+            const size_t colon = spec.find(':');
+            const int min = colon == std::string::npos ? 1 : std::atoi(spec.c_str() + colon + 1);
+            if (size_t(n) <= v.size())
+              for (int m = min; m >= 1; --m) {  // fewer houses in reach if it must be, one at a time
+                wbsites::Anchor a;
+                a.kind = 't';
+                a.id = v[size_t(n) - 1].second;
+                a.min = m;
+                a.x = 1;  // one of a ladder of levels (see the pairing below)
+                out.push_back(a);
+              }
+          } else if (k == 'a') {
+            wbsites::Anchor a;  // a marker: the places are worked out once the first anchor is known
+            a.kind = 'a';
+            a.min = std::max(6, std::atoi(spec.c_str() + 1));
+            out.push_back(a);
+          } else {
+            wbsites::Anchor a;
+            ok = wbsites::parse_anchor(spec, a);
+            if (ok) out.push_back(a);
+          }
+          return out;
+        };
+        const wb::TileXY ref = focus.x >= 0 ? focus : wb::TileXY{sim.width() / 2, sim.height() / 2};
+        bool ok_a = true;
+        const std::vector<wbsites::Anchor> as = resolve(sa, ref, ok_a);
+        std::vector<std::string> alts;  // the second anchor's alternatives, split at '|'
+        for (size_t at = 0; at <= sb.size();) {
+          const size_t bar = sb.find('|', at);
+          alts.push_back(sb.substr(at, bar == std::string::npos ? std::string::npos : bar - at));
+          if (bar == std::string::npos) break;
+          at = bar + 1;
+        }
+        wbsites::LinkSite l;
+        bool bad = !ok_a || as.empty();
+        for (size_t qa = 0; qa < as.size() && !l.found && !bad; ++qa) {
+          const wb::TileXY ca = centre(as[qa]);
+          for (const std::string& alt : alts) {
+            bool ok_b = true;
+            std::vector<wbsites::Anchor> bs = resolve(alt, ca, ok_b);
+            if (!ok_b) {
+              bad = true;
+              break;
+            }
+            if (!bs.empty() && bs[0].kind == 'a') {  // places about that far from the first anchor, nearest the focus first
+              const int d0 = bs[0].min;
+              std::vector<std::pair<int, wb::TileXY>> pts;
+              for (int d : {d0, d0 + 4, d0 - 4, d0 + 8})
+                for (int dy = -1; dy <= 1; ++dy)
+                  for (int dx = -1; dx <= 1; ++dx) {
+                    if (!dx || !dy) continue;  // an L of track wants both a row and a column
+                    const wb::TileXY pt{ca.x + dx * d, ca.y + dy * (d * 2 / 3)};
+                    if (pt.x < 8 || pt.y < 8 || pt.x > sim.width() - 9 || pt.y > sim.height() - 9) continue;
+                    pts.push_back({cheb(pt, ref) * 4 + int(pts.size()), pt});
+                  }
+              std::sort(pts.begin(), pts.end(), [](const auto& x, const auto& y) { return x.first < y.first; });
+              bs.clear();
+              for (const auto& pp : pts) {
+                wbsites::Anchor a;
+                a.kind = 'p';
+                a.x = pp.second.x, a.y = pp.second.y;
+                bs.push_back(a);
+              }
+            }
+            for (size_t qb = 0; qb < bs.size() && !l.found; ++qb) {
+              // two towns: both ends give way together (6 and 6 houses, then 5 and 5, ...), never one end alone
+              if (as[qa].kind == 't' && bs[qb].kind == 't' && as[qa].x == 1 && bs[qb].x == 1 && as[qa].min != bs[qb].min)
+                continue;
+              if (as[qa].kind == 'w' && bs[qb].kind == 'w' && as[qa].id == bs[qb].id) continue;
+              if (as[qa].kind == 't' && bs[qb].kind == 't' && as[qa].id == bs[qb].id) continue;
+              l = wbsites::route_site(sim, as[qa], bs[qb], bs[qb].kind == 'p' ? fit : -1);
+              if (!l.found) {  // the other way round: a station along the column at the first anchor
+                l = wbsites::route_site(sim, bs[qb], as[qa], -1);
+                if (l.found && bs[qb].kind == 'p' && fit >= 0) {  // room for the works by what is now the first station
+                  wb::Sim f = sim;
+                  f.exec(wb::SetSandbox{true});
+                  for (const wb::Command& c : l.commands) f.exec(c);
+                  wb::TileXY wat;
+                  bool wturned = false;
+                  if (!wbsites::works_site(f, wb::WorksKind(fit), f.station_at(l.station_a), wat, wturned)) l.found = false;
+                }
+                if (l.found) std::swap(l.station_a, l.station_b);  // first anchor's station first, as asked
+              }
+            }
+            if (l.found) break;
+          }
+        }
+        if (bad) {
+          std::printf("line %d: routebuild: bad anchor (w<id>, t<id>:<min>, p<x>,<y>, c, k, m, T<n>:<min>, W<kind>, a<tiles>)\n", lineno);
           ++failed;
           continue;
         }
-        const wbsites::LinkSite l = wbsites::route_site(sim, A, B, fit);
         if (!l.found) {
           std::printf("line %d: routebuild %s %s: NONE\n", lineno, sa.c_str(), sb.c_str());
           ++failed;
           continue;
         }
         bool all = true;
-        for (const wb::Command& c : l.commands) all = sim.exec(c).ok && all;
+        for (const wb::Command& c : l.commands) {
+          if (std::holds_alternative<wb::BuildWorks>(c)) continue;  // `fit` only makes sure there is room
+          all = sim.exec(c).ok && all;
+        }
         line_a = sim.station_at(l.station_a);
         line_b = sim.station_at(l.station_b);
         line_depot = sim.depot_at(l.depot);
-        std::printf("routebuild %s %s: stations %u and %u, depot %u%s\n", sa.c_str(), sb.c_str(), line_a, line_b,
-                    line_depot, all ? "" : " (NOT ALL BUILT)");
-        for (const std::string& x : l.lines) std::printf("  %s\n", x.c_str());
+        lines.push_back({line_a, line_b, line_depot, 0});
+        cur_line = int(lines.size()) - 1;
+        if (focus.x < 0) focus = sim.station_tiles(line_b).empty() ? l.station_b : sim.station_tiles(line_b).front();
+        std::printf("routebuild %s %s: line %zu, stations %u and %u, depot %u%s\n", sa.c_str(), sb.c_str(), lines.size(),
+                    line_a, line_b, line_depot, all ? "" : " (NOT ALL BUILT)");
+        for (const std::string& x : l.lines)
+          if (x.rfind("works", 0) != 0) std::printf("  %s\n", x.c_str());
         if (!all || !line_a || !line_b || !line_depot) ++failed;
-      } else if (op == "linetrain") {
-        // 2b: linetrain <engine> <wagon> <count> [full] [<wagon> <count>]: a train on the last routebuild's line, from
-        // its first station (a full load there when `full`) to its second
+      } else if (op == "lineworks") {
+        // 2b: lineworks <kind>: place a works of that kind within reach of the current line's second station (its
+        // first when there is no room there)
+        std::string kind;
+        ss >> kind;
+        wb::WorksKind wk = wb::WorksKind::Sawmill;
+        for (int q = 0; q < wb::kWorksKindCount; ++q)
+          if (kind == wb::works_kind_info(wb::WorksKind(q)).key) wk = wb::WorksKind(q);
+        bool there = false;  // the line's second station reaches one already: nothing to do
+        for (uint32_t wid : wb::station_goods(sim, line_b).reaches) {
+          wb::WorksView wv;
+          there = there || (wb::works_view(sim, wid, wv) && wv.kind == wk);
+        }
+        if (there) {
+          std::printf("lineworks %s: station %u reaches one already\n", kind.c_str(), line_b);
+          last = wb::Outcome{};
+          last.ok = true;
+          continue;
+        }
+        wb::TileXY at;
+        bool turned = false;
+        if (!line_b || !(wbsites::works_site(sim, wk, line_b, at, turned) || wbsites::works_site(sim, wk, line_a, at, turned))) {
+          std::printf("line %d: lineworks %s: NO ROOM\n", lineno, kind.c_str());
+          ++failed;
+          continue;
+        }
+        run(wb::BuildWorks{at, wk, turned});
+        if (!last.ok) ++failed;
+      } else if (op == "linetrain" || op == "lineswap") {
+        // 2b: linetrain <engine> <wagon> <count> [full] [<wagon> <count>]: a train on the current line, from its first
+        // station (a full load there when `full`) to its second. lineswap: the line's train goes to the depot and is
+        // sold first (the new one takes its place).
         std::string es, ws, word;
         int n = 0;
         ss >> es >> ws >> n;
         wb::VehicleKind ek, wk;
         if (!parse_kind(es, ek) || !parse_kind(ws, wk) || !line_depot) {
-          std::printf("line %d: linetrain <engine> <wagon> <count> [full] after a routebuild\n", lineno);
+          std::printf("line %d: %s <engine> <wagon> <count> [full] after a routebuild\n", lineno, op.c_str());
           ++failed;
           continue;
         }
+        if (op == "lineswap" && cur_line >= 0 && lines[size_t(cur_line)].train) {
+          const uint32_t old = lines[size_t(cur_line)].train;
+          sim.exec(wb::SendToDepot{old});
+          int k2 = 0;
+          while (k2 < 12000 && !sim.train(old).depot) {
+            sim.step();
+            ++k2;
+          }
+          if (!sim.exec(wb::SellVehicle{old, false}).ok) {
+            std::printf("line %d: lineswap: train %u did not reach its depot\n", lineno, old);
+            ++failed;
+            continue;
+          }
+        }
         const wb::Outcome be = sim.exec(wb::BuyVehicle{line_depot, ek});
         bool ok = be.ok;
+        if (!ok) std::printf("  (the engine: %s)\n", wb::reason_key(be.reason));
         const uint32_t tid = be.train;
         for (int q = 0; q < n && ok; ++q) ok = sim.exec(wb::BuyVehicle{line_depot, wk}).ok;
         bool full = false;
@@ -1395,7 +1702,8 @@ int main(int argc, char** argv) {
         if (ok && full) ok = sim.exec(wb::SetOrderFullLoad{tid, 0, true}).ok;
         ok = ok && sim.exec(wb::AddOrder{tid, -1, wb::OrderKind::Station, line_b}).ok;
         ok = ok && sim.exec(wb::StartStopTrain{tid, false}).ok;
-        std::printf("linetrain %s: train %u between stations %u and %u%s\n", es.c_str(), tid, line_a, line_b,
+        if (cur_line >= 0) lines[size_t(cur_line)].train = tid;
+        std::printf("%s %s: train %u between stations %u and %u%s\n", op.c_str(), es.c_str(), tid, line_a, line_b,
                     ok ? "" : " FAILED");
         if (!ok) ++failed;
       } else if (op == "soak") {

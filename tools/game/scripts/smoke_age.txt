@@ -361,7 +361,7 @@ chain cam townof:3 -40 26
 wait 20
 jshot n3_game_town_before
 speed 1
-warp 1500
+warp 300
 until sites 0 1 600
 warp 1
 speed 0
@@ -374,7 +374,7 @@ speed 0
 wait 6
 jshot n3_game_town_site
 speed 1
-warp 600
+warp 200
 until built 0 1 300
 warp 1
 waitsec 0.25

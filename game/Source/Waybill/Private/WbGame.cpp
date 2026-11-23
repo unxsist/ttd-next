@@ -703,7 +703,7 @@ bool UWbGame::OnKey(const FKey& Key, bool bDown, bool bCtrl, bool bShift, bool b
 	if (bCtrl && Key == EKeys::Z) { if (bShift) { Redo(); } else { Undo(); } return true; }
 	if (bCtrl && Key == EKeys::Y) { Redo(); return true; }
 	if (bCtrl && Key == EKeys::N) { Action(TEXT("newmap")); return true; }
-	if (Key == EKeys::Enter && Screen == EWbScreen::Menu) { Action(bDemo && !bInGame ? TEXT("menu_newmap") : TEXT("menu_continue")); return true; }     // first-view: Enter plays (title-demo: over the demo, a new map)
+	if (Key == EKeys::Enter && Screen == EWbScreen::Menu) { Action(!bInGame && ChainPtr && ChainPtr->CanContinue() ? TEXT("save_continue") : bDemo && !bInGame ? TEXT("menu_newmap") : TEXT("menu_continue")); return true; }     // ui-alive (2b): with a save, Enter continues it     // first-view: Enter plays (title-demo: over the demo, a new map)
 	if (Key == EKeys::E && Screen == EWbScreen::Menu && bDemo && !bInGame) { Action(TEXT("menu_explore")); return true; }     // title-demo
 	if (Key == EKeys::F10) { SetScreen(Screen == EWbScreen::Settings ? ScreenBack : EWbScreen::Settings); return true; }
 	if (Screen != EWbScreen::None) { return true; }
@@ -1012,5 +1012,6 @@ void UWbGame::Action(FName Id)
 	else if (S == TEXT("set_90_on") || S == TEXT("set_90_off")) { Set.bAllow90 = S == TEXT("set_90_on"); ApplySettings(); SaveSettings(); }
 	else if (S == TEXT("set_adjust_on") || S == TEXT("set_adjust_off")) { Set.bAdjustLand = S == TEXT("set_adjust_on"); ApplySettings(); SaveSettings(); }     // land adjusts
 	else if (S.StartsWith(TEXT("set_scale_"))) { Set.UiScalePct = FCString::Atoi(*S.RightChop(10)); ApplySettings(); SaveSettings(); }
+	else if (S == TEXT("set_motion_on") || S == TEXT("set_motion_off")) { Set.bUiMotion = S == TEXT("set_motion_on"); SaveSettings(); }     // ui-alive: the interface's motion
 	else { UE_LOG(LogWb, Warning, TEXT("LogWb: no action %s"), *S); }
 }

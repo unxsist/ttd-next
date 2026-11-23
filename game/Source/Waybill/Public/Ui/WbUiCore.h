@@ -316,6 +316,90 @@ struct FWbChipPart
 WAYBILL_API void WbApplyLook(const FWbUiTheme& Theme, FWbLook& Out);
 // ---- end ui-shell look ----
 
+// ---- ui-alive (n3-ui-alive, the night of 2026-11-23): motion. One small spring and tween store for the whole
+// interface, kept in the draw list (D.M), so every panel moves in one manner and nobody animates on their own.
+// Values are keyed: a key is stable while the same thing is meant (WbKey("dock", panel, id)). A value that was not
+// asked for a quarter of a second starts afresh. Time is the interface's own clock (the sum of the frames' Dt), so a
+// film on a fixed time step shows the motion as it is. bOn false (Settings: Motion off): every value is at its target
+// at once, nothing arrives, leaves, flies or flourishes. Published in the notes of step 2b ("ui-alive"). ----
+
+/** A stable key from a name and up to two numbers. */
+WAYBILL_API uint64 WbKey(const TCHAR* Name, int64 A = 0, int64 B = 0);
+WAYBILL_API uint64 WbKey(FName Name, int64 A = 0, int64 B = 0);
+
+namespace WbEase
+{
+	inline float Out(float T) { T = FMath::Clamp(T, 0.0f, 1.0f); const float U = 1.0f - T; return 1.0f - U * U * U; }
+	inline float In(float T) { T = FMath::Clamp(T, 0.0f, 1.0f); return T * T * T; }
+	inline float InOut(float T) { T = FMath::Clamp(T, 0.0f, 1.0f); return T < 0.5f ? 4.0f * T * T * T : 1.0f - 4.0f * (1.0f - T) * (1.0f - T) * (1.0f - T); }
+	/** Out with one small overshoot (about 6 %): a thing that pops into place. */
+	inline float Back(float T) { T = FMath::Clamp(T, 0.0f, 1.0f); const float U = T - 1.0f; return 1.0f + 2.1f * U * U * U + 1.1f * U * U; }
+	/** 0, up to 1 in the middle, 0 again: a bump. */
+	inline float Bump(float T) { T = FMath::Clamp(T, 0.0f, 1.0f); return FMath::Sin(T * PI); }
+}
+
+class WAYBILL_API FWbUiMotion
+{
+public:
+	/** Settings: Motion. Off: To, From, Spring and Roll give the target, Shot gives 1. */
+	bool bOn = true;
+	/** The interface's clock in seconds and this frame's step. */
+	double Now = 0.0;
+	float Dt = 0.0f;
+	/** Once a frame before anything is drawn (FWbHud::Paint). */
+	void Tick(float InDt);
+
+	/** Eases to Target without overshoot: the value for this frame. HalfMs: the time to cover half of what is left
+	 *  (45: there in about 150 ms). First asked: at Target. Asked twice in a frame: the same value. */
+	float To(uint64 Key, float Target, float HalfMs = 45.0f);
+	/** As To, but first asked it starts at Start (a bar that fills from 0, a card's presence from 0). */
+	float From(uint64 Key, float Start, float Target, float HalfMs = 45.0f);
+	/** A spring with a little life: reaches Target with one small overshoot (Damp 0.7: about 5 %), in about 150 ms. */
+	float Spring(uint64 Key, float Target, float Hz = 6.5f, float Damp = 0.7f);
+	/** Pushes a Spring value (units a second): a bump that swings back to its target. */
+	void Kick(uint64 Key, float Velocity);
+	/** Puts a value somewhere at once. */
+	void Set(uint64 Key, float Value);
+	/** A count that rolls to Value: what to show this frame (there within about 350 ms). */
+	int64 Roll(uint64 Key, int64 Value);
+	/** Remembers Value under Key and returns what was remembered before (first asked: Value). For "did it change". */
+	float Last(uint64 Key, float Value);
+
+	/** A one-shot: starts now. */
+	void Fire(uint64 Key);
+	/** Seconds since Fire (very large when never). */
+	float Since(uint64 Key) const;
+	/** 0..1 over Ms since Fire, linear (1 when never fired, when over, or with motion off). Ease it with WbEase. */
+	float Shot(uint64 Key, float Ms) const;
+	/** True while anything moved this frame (a value not at its target, a one-shot under way). */
+	bool IsBusy() const { return bBusy; }
+
+private:
+	struct FVal { double X = 0.0; float V = 0.0f; float Target = 0.0f; double Used = -1.0; uint64 Frame = 0; };
+	FVal& Val(uint64 Key, float Start, bool& bFresh);
+	TMap<uint64, FVal> Vals;
+	TMap<uint64, double> Shots;
+	uint64 Frame = 0;
+	double PrunedAt = 0.0;
+	bool bBusy = false;
+};
+
+/** How a card arrives (and leaves, the same way back): a fade alone, rising out of what is below it (a tray out of the
+ *  bar), dropping from above, sliding from an edge, or popping from its middle (a tray icon). */
+enum class EWbArrive : uint8 { Fade, Rise, Drop, FromLeft, FromRight, Pop };
+
+/** What a live window looks at (FWbDraw::LiveView): the id is the core's (a train, a station, a depot), the site's
+ *  (FWbSite::Id of a camp or a works) or a town's index. */
+enum class EWbLive : uint8 { Train, Camp, Works, Station, Depot, Town };
+/** The live window's source (Ui/WbLiveView.cpp sets it): the picture of a thing in the world at a device size and
+ *  how far it is faded in (0..1). Null: no live windows. */
+WAYBILL_API extern UTexture* (*GWbLiveViewAsk)(EWbLive What, uint32 Id, int32 DeviceW, int32 DeviceH, float& OutAlpha);
+/** The live windows look into this game's world (FWbHud::Init calls it; Ui/WbLiveView.cpp). */
+WAYBILL_API void WbLiveViewBind(class UWbGame* Game);
+/** How many pictures the live window has taken since the game began (measuring). */
+WAYBILL_API int32 WbLiveViewTaken();
+// ---- end ui-alive motion ----
+
 /** The display list. Coordinates are reference pixels; Flush snaps to device pixels. */
 class WAYBILL_API FWbDraw
 {
@@ -386,8 +470,9 @@ public:
 	/** A round card holding a picture (the icon tray): bNew puts the teal dot at its top right, bAlert a small "!" on
 	 *  a red disc there instead (a crash, a train that cannot leave). */
 	void RoundPicture(const FWbRect& R, FName Picture, EWbLook S, bool bNew = false, bool bAlert = false, float Alpha = 1.0f, FName FallbackIcon = NAME_None);
-	/** A thin progress bar: the trough and the teal part (T 0..1). */
-	void Progress(const FWbRect& R, float T, float Alpha = 1.0f);
+	/** A thin progress bar: the trough and the teal part (T 0..1). ui-alive: with a Key the teal part eases to T (from
+	 *  empty when first shown), a light runs along it when it grows, and it swells and flashes once when it fills. */
+	void Progress(const FWbRect& R, float T, float Alpha = 1.0f, uint64 Key = 0);
 	/** The padlock symbol at a centre, on a soft pale disc so it reads over a picture. */
 	void Padlock(float Cx, float Cy, float Size, float Alpha = 1.0f);
 	/** The teal "new" dot with an ivory ring. */
@@ -404,6 +489,47 @@ public:
 	/** A count as text: thousands grouped as the language writes them ("1,400" / "1.400"). */
 	static FString Num(int64 V);
 
+	// ---- ui-alive: motion (see FWbUiMotion above; the manner is the same everywhere) ----
+	/** The springs and one-shots. */
+	FWbUiMotion M;
+	/** PictureButton leaves out an active button's teal line (the bar draws one line that glides between its tools). */
+	bool bNoActiveLine = false;
+	/** A card, a tray or a tray icon that arrives and leaves softly: everything drawn until EndArrive belongs to it.
+	 *  While it arrives it fades in and moves the last few pixels into place (How); when it is no longer drawn it
+	 *  leaves the same way back by itself (the list replays what it last drew, fading, for about 120 ms: the caller
+	 *  does nothing). Controls are registered at their final place at once: a click never waits for the motion.
+	 *  R: the card's rectangle (the pivot of the motion). Not inside FillHole. Nesting is allowed. */
+	void BeginArrive(uint64 Key, const FWbRect& R, EWbArrive How = EWbArrive::Rise);
+	void EndArrive();
+	/** 0..1: how far a card is in (1: fully there; also 1 with motion off or when never begun). */
+	float Arrived(uint64 Key) const;
+	/** Where what is leaving is drawn in the order (the HUD calls it once, under the bar; never called: at the end). */
+	void Leaving();
+	/** Nothing leaves softly this frame: what is gone is gone (a screen change, the clean picture of a note). */
+	void NoLeaving() { bNoLeaving = true; }
+	/** A control's motion. FWbHud::Hit calls Touch; the look's calls drawn right after with the same rectangle
+	 *  (Well, PictureButton, Tile, RoundButton, RoundPicture) then lift under the pointer and dip when pressed.
+	 *  What a caller draws over a control itself (a symbol on a RoundButton, a number in a Well) goes between
+	 *  BeginControl(R) and EndControl() with the look's call, so it moves with it. */
+	void Touch(uint64 Key, const FWbRect& R, bool bHover, bool bPressed, bool bLocked);
+	void BeginControl(const FWbRect& R);
+	void EndControl();
+	/** The key Touch was last given for R (0: none): a locked control's padlock shakes on M.Fire(ShakeKey(key)). */
+	static uint64 ControlKey(FName Id, const FWbRect& R);
+	static uint64 ShakeKey(uint64 ControlKey) { return ControlKey ^ 0x5348414B45ull; }
+	/** A light that runs once across R, left to right (T 0..1): a picture waking, a bar that advanced. */
+	void Glint(const FWbRect& R, float T, float Alpha = 0.5f);
+	/** A ring of short rays opening round a point and fading (T 0..1): the flourish's sparkle. */
+	void Sparkle(float Cx, float Cy, float Radius, float T, const FWbCol& C, int32 Rays = 10);
+	/** A soft ring that widens from Radius0 to Radius1 and fades (T 0..1): a button waking, a chip that took goods. */
+	void Ripple(float Cx, float Cy, float Radius0, float Radius1, float T, const FWbCol& C);
+	/** A small live window on a thing in the world (a second camera, lit as the game, never the interface), fitted
+	 *  into R with rounded corners (Radius < 0: the look's well radius). One window is live at a time: the first asked
+	 *  for in a frame; it renders only while asked for, at a modest rate. While it is not ready, or with live windows
+	 *  off (the setting, the Low preset), Fallback is drawn instead (a picture's name; none: nothing) and false is
+	 *  returned. */
+	bool LiveView(const FWbRect& R, EWbLive What, uint32 Id, FName Fallback = NAME_None, float Radius = -1.0f);
+
 	void Flush(FSlateWindowElementList& Out, int32& Layer, const FVector2f& WindowOrigin);
 	int32 NumCommands() const { return Cmds.Num(); }
 	float GetScale() const { return Scale; }
@@ -419,7 +545,7 @@ public:
 	bool bOwnGlyphs = true;
 
 private:
-	enum class EType : uint8 { Nop, Fill, Stroke, Shadow, Blur, Text, Icon, Image, Lines, ClipPush, ClipPop, XfPush, XfPop, Picture };
+	enum class EType : uint8 { Nop, Fill, Stroke, Shadow, Blur, Text, Icon, Image, Lines, ClipPush, ClipPop, XfPush, XfPop, Picture, Glint, Leaving };
 	struct FCmd
 	{
 		EType Type = EType::Nop;
@@ -444,4 +570,36 @@ private:
 	FWbUiGlyphs* Glyphs = nullptr;
 	FSlateBrush BoxBrush, RoundBrush, ImageBrush, GlyphBrush;
 	double Now = 0.0;
+	// ui-alive: the control being drawn (Touch), the cards that arrive and leave
+	struct FCtlMotion { uint64 Key = 0; FWbRect R; float Hover = 0.0f, Press = 0.0f; bool bLocked = false; };
+	void WakePicture(FName Pic, FName FallbackIcon, const FWbRect& Pr, const FWbRect& WellR, bool bLocked);
+	FCtlMotion Ctl;
+	int32 CtlDepth = 0;
+	bool bCtlXf = false, bCtlOn = false;     // bCtlOn: drawing the control Touch was given
+	bool bNoLeaving = false;
+	struct FGroup
+	{
+		FWbRect R;
+		EWbArrive How = EWbArrive::Fade;
+		uint64 Parent = 0;              // the card it was begun inside
+		float P = 0.0f;                 // 0 gone .. 1 there
+		bool bSeen = false;             // begun this frame
+		int32 Start = 0, End = 0, XfAt = INDEX_NONE;
+		TArray<FCmd> Cmds;              // what it last drew (replayed while it leaves)
+		TArray<TArray<FVector2f>> Lines;
+	};
+	TMap<uint64, FGroup> Groups;
+	TArray<uint64> ArriveStack;
+	void GroupXf(const FGroup& G, FVector2f& OutOffset, float& OutScale, FVector2f& OutPivot, float& OutAlpha) const;
+};
+
+/** ui-alive: BeginArrive now, EndArrive when it goes out of scope (a card drawn by a function with several ways out):
+ *  `const FWbArrive Arrive(D, WbKey(TEXT("dock"), int(Panel), Id), R, EWbArrive::FromRight);` */
+struct FWbArrive
+{
+	FWbDraw& Draw;
+	FWbArrive(FWbDraw& InDraw, uint64 Key, const FWbRect& R, EWbArrive How = EWbArrive::Rise) : Draw(InDraw) { Draw.BeginArrive(Key, R, How); }
+	~FWbArrive() { Draw.EndArrive(); }
+	FWbArrive(const FWbArrive&) = delete;
+	FWbArrive& operator=(const FWbArrive&) = delete;
 };

@@ -31,6 +31,14 @@ struct FWbCard
 	double Born = 0.0;
 };
 
+/** ui-alive: sound-3's EWbUiSound by number (WbAudio.h on n3-sound; the order is its). */
+namespace WbUiSnd { enum : int32 { TrayOpen, TrayClose, Button, Locked, ChipIn, ChipOut, BarFull, DeedDone, NodeOpen, AgeClosed, LowCoal, Saved, TownGrown, First }; }
+
+/** ui-alive (n3): how large a flourish is. Deed: a deed done (a sparkle at its row). First: the first of anything (the
+ *  tray icon rings). Town: a town grew a size. Node: a research node opened (its picture grows, then travels to the bar
+ *  button it unlocks, which wakes). Age: the age closes (the large one). */
+enum class EWbCheer : uint8 { Deed, First, Town, Node, Age };
+
 class WAYBILL_API FWbHud
 {
 public:
@@ -69,6 +77,29 @@ public:
 	/** 1c: the cards' data (no longer drawn, see FWbCard); AWbSignals fills them every frame (newest first). */
 	TArray<FWbCard> Cards;
 
+	// ---- ui-alive (n3-ui-alive): the world and the interface answer each other (Ui/WbAlive.cpp). All of it draws
+	// nothing and does nothing with motion off (FWbSettings::bUiMotion), is never a pane and never takes a click. ----
+	/** A small picture flies over the screen from one place to another (reference pixels) along a soft arc in about
+	 *  half a second. Delay (seconds) staggers a row of them. Landing kicks the spring Bump (D.M.Spring(Bump, 0)). */
+	void Fly(FName Picture, const FVector2f& From, const FVector2f& To, float Size = 26.0f, float Delay = 0.0f, uint64 Bump = 0);
+	/** Goods made or unloaded at a place in the world fly to their chip in the stock strip (one to five pictures by
+	 *  Count), and the chip bumps and ticks as each lands. World: Unreal units. */
+	void FlyToStock(int32 Good, int32 Count, const FVector& World);
+	/** Goods paid fly from their chip to the place in the world where the thing was built. */
+	void FlyFromStock(int32 Good, int32 Count, const FVector& World);
+	/** A short flourish with its sound. From: where it starts on screen (a deed's row, a tray icon, a card). */
+	void Cheer(EWbCheer Kind, FName Picture, const FWbRect& From);
+	/** Scripts (`cheer deed|first|town|node|age`, WbScript.cpp): the flourish as the game would start it, from the goal
+	 *  card or the tray, with the selected node's picture. */
+	void ScriptCheer(const FString& Kind);
+	/** Scripts (`uibusy SECONDS`): a busy interface for measuring: the pointer sweeps the bar (every button lifts and
+	 *  wakes in turn), goods fly every third of a second, a flourish every two seconds. */
+	void ScriptBusy(float Seconds) { BusyLeft = Seconds; }
+	/** A stock chip's rectangle by good (last frame; false while it is not shown). */
+	bool StockChipRect(int32 Good, FWbRect& Out) const { const FWbRect* R = StockRects.Find(Good); if (R) { Out = *R; } return R != nullptr; }
+	/** The spring a stock chip bumps on (kick it to bump the chip). */
+	static uint64 StockBumpKey(int32 Good) { return WbKey(TEXT("stock_bump"), Good); }
+
 private:
 	struct FCtl { FName Id; FWbRect R; bool bLocked = false; bool bInert = false; };     // bLocked: a click opens the research screen; bInert: only hovered (scripts find it)
 	struct FTip { FString Title, Key, Text; FName Picture; };          // Picture: a locked thing's node
@@ -95,6 +126,10 @@ private:
 	 *  new map to the first timber (then it stops for good on that map). Once a frame before the bar. */
 	void Guide();
 	void GuideMark();     // the marked place in the world: a soft teal ring and a bobbing chevron
+	void GuideMarkOne(const FVector& At, const FIntRect& Tiles, int32 Index);
+	struct FGuideRing { FVector At = FVector::ZeroVector; FIntRect Tiles; };
+	TArray<FGuideRing> GuideRings;     // 2b: at most two places ringed (game-age's FWbGuide::Rings, or the first chain's own)
+	FName GuideTile;                   // 2b: the tile in the pulsing button's tray
 	/** The recipe strip: how a good is made, in pictures (camp, wagon, works, good), over the hovered chip or deed. */
 	void Recipe();
 	FName GuidePulse;
@@ -153,6 +188,44 @@ private:
 	// 1c: the signal helper's reasons at its ghost signals, the suggestion's area (Ui/WbHud.cpp)
 	void SignalTags();
 	float BarBottom = 0.0f;     // the top of the screen's free area (no bar at the top since 2a: 0)
+	// ---- ui-alive (n3): flights, flourishes, what changed since last frame (Ui/WbAlive.cpp) ----
+	struct FFly { FName Picture; FVector2f From, To; float Size = 26.0f, Age = 0.0f, Delay = 0.0f, Dur = 0.55f; uint64 Bump = 0; int32 Good = -1; int32 Amount = 0; bool bIn = true; bool bWorldTo = false; FVector World = FVector::ZeroVector; float Arc = 0.0f; };
+	TArray<FFly> Flies;
+	struct FPuff { FVector2f At; float Age = 0.0f; };
+	TArray<FPuff> Puffs;                   // where a paid good landed: a small ring
+	TMap<int32, int64> StockHeld;          // per good: what is still flying to its chip (the chip's number waits for it)
+	TArray<FName> JustUnlocked;
+	struct FCheer { EWbCheer Kind = EWbCheer::Deed; FName Picture; FWbRect From; float Age = 0.0f; FName WakeId; TArray<FName> Wake; bool bFlown = false; };
+	struct FPending { int32 Good = 0; int32 Count = 0; FVector World = FVector::ZeroVector; double Since = 0.0, Sent = -100.0; };
+	TMap<uint64, FPending> Pending;        // per place and good: what was made and waits a moment to fly together
+	uint64 AliveGoodsSeq = 0, AliveWorldSeq = 0;
+	TMap<int32, bool> SeenLow;             // per good: its chip warned last frame
+	TArray<FCheer> Cheers;
+	TMap<int32, FWbRect> StockRects;
+	/** A sound of the interface (EWbUiSound of WbAudio.h as a number; sound-3's hook), panned by X (reference px, < 0: the middle). */
+	void UiSound(int32 Sound, FName Good = NAME_None, int32 Amount = 1, float X = -1.0f);
+	void Alive(float Dt);          // watches the chain's views for what happened, starts flights and flourishes
+	void AliveDraw(float Dt);      // draws them over everything but the hover name
+	bool bAliveSeen = false;
+	uint64 AliveSeed = ~0ull;
+	TMap<uint32, int32> SeenMade;          // per works: goods made in all (a rise flies to the stock)
+	TMap<int32, int64> SeenStock;          // per good: the count (a fall flies to the last build)
+	TMap<int32, uint8> SeenNode;           // per node: its state (a node that opens: the flourish)
+	TMap<uint64, uint8> SeenDeed;          // per node and deed: done
+	TSet<uint32> SeenNews;
+	TMap<FName, bool> SeenLock;            // per bar button: locked (a button that unlocks wakes)
+	TMap<FName, double> WokeAt;            // per bar button: when it woke (the interface's clock)
+	FWbRect GoalRect, GoalPicRect;
+	TArray<FWbRect> GoalDeedRects;
+	TMap<uint32, FWbRect> NewsRects;
+	FVector LastBuildAt = FVector::ZeroVector;
+	bool bHaveBuildAt = false;
+	bool bTrayWasOpen = false;
+	FName TrayAnchor;
+	float BarLineX = -1.0f, BarLineAlpha = 0.0f;     // the teal line under the tool in hand
+	float BusyLeft = 0.0f, BusyClock = 0.0f;     // uibusy (measuring)
+	int32 BusyStep = 0;
+
 	// ---- ui-panels (2a): the context panel, the research tree and the world chips are drawn by FWbPanels (Ui/WbPanels.h:
 	// Ui/WbDock.cpp, Ui/WbResearchUi.cpp, Ui/WbWorldChips.cpp), a view onto the HUD made where it draws ----
 	friend struct FWbPanels;

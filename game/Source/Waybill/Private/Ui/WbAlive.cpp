@@ -1,0 +1,465 @@
+// ui-alive (the night of 2026-11-23, the notes of step 2b-first-age section 5): the world and the interface answer each
+// other. Goods made or unloaded fly as small pictures from their place on the map to their chip in the stock strip,
+// which bumps and ticks as each lands; goods paid fly from the chip to the build. A deed done sparkles at its row; a
+// node that opens grows into a medallion over the goal card, then travels to the bar button it unlocks, which wakes;
+// the first of anything rings its tray icon; the age's close is the large one. Nothing here is a pane or takes a
+// click, and with Motion off (FWbSettings::bUiMotion) none of it is drawn.
+//
+// What happened comes from the chain (WbChain.h): game-age's goods events (each with its place and count) and world
+// events, and the views compared with last frame's for a node's state, a deed done and new news.
+#include "Ui/WbHud.h"
+#include "WbAudio.h"
+#include "WbCamera.h"
+#include "WbChain.h"
+#include "WbCommon.h"
+#include "WbGame.h"
+#include "WbLand.h"
+#include "WbTools.h"
+
+namespace
+{
+	// sound-3's hook, called only when the audio has it (UWbAudio::Ui, n3-sound): found at compile time, so this file
+	// builds before and after that branch is merged, and the sounds play from the merge on.
+	template <typename E, typename... A> void WbCallUi(void (*Fn)(E, A...), int32 S, A... Args) { Fn(static_cast<E>(S), Args...); }
+	template <typename T> auto WbUi(int, int32 S, FName Good, int32 Amount, float X01) -> decltype((void)&T::Ui) { WbCallUi(&T::Ui, S, Good, Amount, X01); }
+	template <typename T> void WbUi(long, int32, FName, int32, float) {}
+
+	/** How many pictures stand for a count: one for a few, five for a wagon load and more. */
+	int32 Pictures(int32 Count) { return Count <= 3 ? 1 : Count <= 8 ? 2 : Count <= 20 ? 3 : Count <= 50 ? 4 : 5; }
+
+	/** The bar button a thing a node opens belongs to (FWbNode::Opens names pictures: tool_signal, sig_path,
+	 *  veh_tender_engine, tool_tunnel, bridge_long, works_...). */
+	FName BarButtonFor(FName Opens)
+	{
+		const FString S = Opens.ToString();
+		if (S.Contains(TEXT("sig")) || S.Contains(TEXT("suggest"))) { return TEXT("tool_signal"); }
+		if (S.Contains(TEXT("tunnel"))) { return TEXT("tool_tunnel"); }
+		if (S.Contains(TEXT("bridge"))) { return TEXT("tool_bridge"); }
+		if (S.Contains(TEXT("veh")) || S.Contains(TEXT("engine")) || S.Contains(TEXT("wagon"))) { return TEXT("trains"); }
+		if (S.Contains(TEXT("station"))) { return TEXT("tool_station"); }
+		if (S.Contains(TEXT("works")) || S.Contains(TEXT("mine")) || S.Contains(TEXT("pit")) || S.Contains(TEXT("good"))) { return TEXT("tool_works"); }
+		if (S.Contains(TEXT("depot"))) { return TEXT("tool_depot"); }
+		return TEXT("research_open");
+	}
+}
+
+void FWbHud::UiSound(int32 Sound, FName Good, int32 Amount, float X)
+{
+	WbUi<UWbAudio>(0, Sound, Good, Amount, X < 0.0f || W <= 0.0f ? 0.5f : FMath::Clamp(X / W, 0.0f, 1.0f));
+}
+
+void FWbHud::Fly(FName Picture, const FVector2f& From, const FVector2f& To, float Size, float Delay, uint64 Bump)
+{
+	if (!D.M.bOn || Flies.Num() >= 48) { if (Bump) { D.M.Kick(Bump, 5.0f); } return; }
+	FFly F;
+	F.Picture = Picture; F.From = From; F.To = To; F.Size = Size; F.Age = -FMath::Max(0.0f, Delay); F.Bump = Bump;
+	const float Dist = FVector2f::Distance(From, To);
+	F.Dur = FMath::Clamp(0.34f + Dist / 3200.0f, 0.38f, 0.7f);
+	F.Arc = FMath::Clamp(Dist * 0.14f, 18.0f, 110.0f);
+	Flies.Add(F);
+}
+
+void FWbHud::FlyToStock(int32 Good, int32 Count, const FVector& World)
+{
+	const FWbGood* G = Game->Chain().Good(Good);
+	FWbRect Chip;
+	if (!G || Count <= 0 || !StockChipRect(Good, Chip)) { return; }
+	const uint64 Bump = StockBumpKey(Good);
+	FVector2f P;
+	const bool bSeen = D.M.bOn && Game->GetRig() && Game->GetRig()->Project(World, P) && P.X > 0.0f && P.Y > 0.0f && P.X < W * Scale && P.Y < H * Scale;
+	if (!bSeen)
+	{
+		// made out of view: no flight; the chip takes it with one soft bump and a tick
+		D.M.Kick(Bump, 3.5f);
+		UiSound(WbUiSnd::ChipIn, G->Id, Count, Chip.X);
+		return;
+	}
+	P /= Scale;
+	const int32 N = Pictures(Count);
+	const FVector2f To(Chip.X + Chip.H * 0.2f + Chip.H * 0.37f, Chip.Y + Chip.H * 0.5f);     // the chip's own picture
+	int32 Left = Count;
+	for (int32 i = 0; i < N; ++i)
+	{
+		const float Jx = float((i * 37 + Good * 11) % 21) - 10.0f, Jy = float((i * 53 + 7) % 13) - 6.0f;
+		const int32 Before = Flies.Num();
+		Fly(G->Picture, P + FVector2f(Jx, Jy - 14.0f), To, 26.0f, 0.07f * float(i), Bump);
+		if (Flies.Num() == Before) { break; }     // too many in the air: the rest arrives unseen
+		FFly& F = Flies.Last();
+		F.Good = Good;
+		F.Amount = i == N - 1 ? Left : Count / N;     // its share of the count: the chip's number goes up by it on landing
+		Left -= F.Amount;
+		F.bIn = true;
+		StockHeld.FindOrAdd(Good) += F.Amount;
+	}
+}
+
+void FWbHud::FlyFromStock(int32 Good, int32 Count, const FVector& World)
+{
+	const FWbGood* G = Game->Chain().Good(Good);
+	FWbRect Chip;
+	if (!G || Count <= 0 || !StockChipRect(Good, Chip)) { return; }
+	D.M.Kick(StockBumpKey(Good), -4.0f);     // the chip gives: it dips
+	UiSound(WbUiSnd::ChipOut, G->Id, Count, Chip.X);
+	FVector2f P;
+	if (!D.M.bOn || !Game->GetRig() || !Game->GetRig()->Project(World, P) || P.X < 0.0f || P.Y < 0.0f || P.X > W * Scale || P.Y > H * Scale) { return; }
+	P /= Scale;
+	const int32 N = Pictures(Count);
+	const FVector2f From(Chip.X + Chip.H * 0.2f + Chip.H * 0.37f, Chip.Y + Chip.H * 0.5f);
+	for (int32 i = 0; i < N; ++i)
+	{
+		const int32 Before = Flies.Num();
+		Fly(G->Picture, From, P, 26.0f, 0.06f * float(i), 0);
+		if (Flies.Num() == Before) { break; }
+		FFly& F = Flies.Last();
+		F.Good = Good; F.bIn = false; F.bWorldTo = true; F.World = World;
+		F.To += FVector2f(float((i * 29) % 17) - 8.0f, float((i * 41) % 11) - 5.0f);
+	}
+}
+
+void FWbHud::Cheer(EWbCheer Kind, FName Picture, const FWbRect& From)
+{
+	// the sound plays with motion off too: the deed is still done
+	const float X = From.X + From.W * 0.5f;
+	switch (Kind)
+	{
+	case EWbCheer::Deed: UiSound(WbUiSnd::DeedDone, NAME_None, 1, X); break;
+	case EWbCheer::First: UiSound(WbUiSnd::First, NAME_None, 1, X); break;
+	case EWbCheer::Town: UiSound(WbUiSnd::TownGrown, NAME_None, 1, X); break;
+	case EWbCheer::Node: UiSound(WbUiSnd::NodeOpen, NAME_None, 1, X); break;
+	case EWbCheer::Age: UiSound(WbUiSnd::AgeClosed, NAME_None, 1, X); break;
+	}
+	if (!D.M.bOn) { return; }
+	FCheer C;
+	C.Kind = Kind; C.Picture = Picture; C.From = From;
+	if (Cheers.Num() >= 8) { Cheers.RemoveAt(0); }
+	Cheers.Add(C);
+}
+
+// ------------------------------------------------------------------------------------------------ what happened
+
+void FWbHud::Alive(float Dt)
+{
+	FWbChain& Ch = Game->Chain();
+	const bool bFresh = !bAliveSeen || Game->GetSeed() != AliveSeed || !Game->InGame();
+	if (bFresh)
+	{
+		// a new map, a loaded game, the title: learn the state without a word
+		bAliveSeen = Game->InGame();
+		AliveSeed = Game->GetSeed();
+		SeenNode.Reset(); SeenDeed.Reset(); SeenNews.Reset(); SeenLow.Reset();
+		StockHeld.Reset(); Flies.Reset(); Cheers.Reset(); WokeAt.Reset(); JustUnlocked.Reset();
+	}
+	// measuring (`uibusy`): goods fly every third of a second from the middle of the view, a flourish every two seconds
+	if (BusyLeft > 0.0f)
+	{
+		BusyLeft -= Dt;
+		BusyClock += Dt;
+		const int32 Step = int32(BusyClock / 0.33f);
+		if (Step != BusyStep)
+		{
+			BusyStep = Step;
+			const FVector2f Mid(W * (0.35f + 0.3f * FMath::Frac(Step * 0.37f)), H * (0.4f + 0.25f * FMath::Frac(Step * 0.61f)));
+			for (int32 i = 0; i < 3; ++i) { Fly(Step % 2 == 0 ? FName(TEXT("good_timber")) : FName(TEXT("good_logs")), Mid, FVector2f(60.0f + 20.0f * i, 50.0f), 26.0f, 0.07f * i, StockBumpKey(Step % 2)); }
+			if (Step % 6 == 0) { ScriptCheer(Step % 12 == 0 ? TEXT("node") : TEXT("deed")); }
+			if (Step % 6 == 3) { ScriptCheer(TEXT("first")); }
+		}
+	}
+
+	// goods on the move (game-age's events, each with its place and count): what raises the stock flies from its place
+	// to the chip; what the stock pays flies from the chip to the place. Fuel burnt is a steady trickle: no flight, the
+	// number just rolls. A busy works would send a picture every second or two for ever, so each place gathers what
+	// it made for a moment and sends it together.
+	const uint64 Seq = Ch.GoodsEventSeq();
+	if (bFresh || Seq < AliveGoodsSeq) { AliveGoodsSeq = Seq; Pending.Reset(); }
+	for (const FWbGoodsEvent& E : Ch.GoodsEvents())
+	{
+		if (E.Seq <= AliveGoodsSeq || E.Count <= 0) { continue; }
+		if (E.Stock > 0)
+		{
+			const uint64 Key = (uint64(E.Good) << 48) ^ (uint64(E.Works) << 32) ^ (uint64(E.Station) << 16) ^ uint64(E.Train);
+			FPending& Pn = Pending.FindOrAdd(Key);
+			if (Pn.Count == 0) { Pn.Since = D.M.Now; }
+			Pn.Good = E.Good; Pn.Count += E.Count; Pn.World = E.World;
+			StockHeld.FindOrAdd(E.Good) += E.Count;     // the chip's number waits for the pictures
+		}
+		else if (E.Stock < 0 && E.Kind != EWbGoodsEventKind::Burned) { FlyFromStock(E.Good, E.Count, E.World); }
+	}
+	AliveGoodsSeq = Seq;
+	for (auto It = Pending.CreateIterator(); It; ++It)
+	{
+		FPending& Pn = It.Value();
+		if (Pn.Count > 0 && D.M.Now - Pn.Sent >= 1.1 && D.M.Now - Pn.Since >= 0.12)
+		{
+			if (int64* Held = StockHeld.Find(Pn.Good)) { *Held = FMath::Max<int64>(0, *Held - Pn.Count); }     // FlyToStock holds what it flies
+			FlyToStock(Pn.Good, Pn.Count, Pn.World);
+			Pn.Count = 0;
+			Pn.Sent = D.M.Now;
+		}
+		else if (Pn.Count == 0 && D.M.Now - Pn.Sent > 10.0) { It.RemoveCurrent(); }
+	}
+
+	// what happened in the world: a town grew a tier (its tray icon rings; game-age draws the world's part)
+	const uint64 Wseq = Ch.WorldEventSeq();
+	if (bFresh || Wseq < AliveWorldSeq) { AliveWorldSeq = Wseq; }
+	for (const FWbWorldEvent& E : Ch.WorldEvents())
+	{
+		if (E.Seq <= AliveWorldSeq) { continue; }
+		if (E.Kind == EWbWorldEventKind::TownTier)
+		{
+			const float Ds = D.L.Round;
+			Cheer(EWbCheer::Town, E.Picture, FWbRect(W - D.L.Margin - Ds, D.L.Margin, Ds, Ds));
+		}
+	}
+	AliveWorldSeq = Wseq;
+
+	// the coal chip's warning begins: its sound, once
+	for (const FWbStockChip& C : Ch.Stock())
+	{
+		const bool bWarn = !C.bLocked && (C.bLow || C.bEmpty);
+		bool& bWas = SeenLow.FindOrAdd(C.Good, false);
+		if (bWarn && !bWas && !bFresh) { FWbRect R; UiSound(WbUiSnd::LowCoal, NAME_None, 1, StockChipRect(C.Good, R) ? R.X : -1.0f); }
+		bWas = bWarn;
+	}
+
+	// research: a deed done, a node opened
+	for (const FWbNode& N : Ch.Nodes())
+	{
+		const uint8* Was = SeenNode.Find(N.Index);
+		const bool bOpened = Was && *Was != uint8(EWbNodeState::Open) && N.State == EWbNodeState::Open;
+		SeenNode.Add(N.Index, uint8(N.State));
+		bool bSelected = Ch.SelectedNode() == &N;
+		for (int32 i = 0; i < N.Deeds.Num(); ++i)
+		{
+			const uint64 Key = (uint64(N.Index) << 8) | uint64(i);
+			const uint8* WasDone = SeenDeed.Find(Key);
+			const bool bNow = N.Deeds[i].bDone;
+			if (WasDone && !*WasDone && bNow && !bFresh && bSelected && !bOpened && GoalDeedRects.IsValidIndex(i))
+			{
+				Cheer(EWbCheer::Deed, N.Deeds[i].Picture, GoalDeedRects[i]);
+			}
+			SeenDeed.Add(Key, bNow ? 1 : 0);
+		}
+		if (bOpened && !bFresh)
+		{
+			const FName Pic = FWbUiPictures::Get().Has(N.Picture) || N.Opens.Num() == 0 ? N.Picture : N.Opens[0];
+			Cheer(N.bGate ? EWbCheer::Age : EWbCheer::Node, Pic, GoalPicRect.W > 0.0f ? GoalPicRect : FWbRect(W * 0.5f - 40.0f, H * 0.6f, 80.0f, 80.0f));
+			if (D.M.bOn && Cheers.Num() > 0)
+			{
+				// the bar buttons it wakes: game-age names them (FWbNode::Buttons); else by what it opens
+				FCheer& C = Cheers.Last();
+				for (const FName& B : N.Buttons) { C.Wake.AddUnique(B); }
+				if (C.Wake.Num() == 0) { C.Wake.Add(N.Opens.Num() > 0 ? BarButtonFor(N.Opens[0]) : FName(TEXT("research_open"))); }
+				C.WakeId = C.Wake[0];
+			}
+		}
+	}
+
+	// a button that lost its padlock without a node's flourish (a sandbox, a loaded game) just is unlocked
+	bool bNodeCheer = false;
+	for (const FCheer& C : Cheers) { bNodeCheer |= C.Kind == EWbCheer::Node || C.Kind == EWbCheer::Age; }
+	if (!bNodeCheer) { JustUnlocked.Reset(); }
+
+	// the tray: the first of anything rings its icon as it arrives
+	for (const FWbNews& N : Ch.News())
+	{
+		if (SeenNews.Contains(N.Id)) { continue; }
+		SeenNews.Add(N.Id);
+		if (bFresh) { continue; }
+		if (N.Kind == EWbNewsKind::FirstArrival || N.Kind == EWbNewsKind::FirstMade)
+		{
+			const float Ds = D.L.Round;
+			Cheer(EWbCheer::First, N.Picture, FWbRect(W - D.L.Margin - Ds, D.L.Margin, Ds, Ds));     // it arrives on top
+		}
+	}
+	if (SeenNews.Num() > 256) { SeenNews.Reset(); for (const FWbNews& N : Ch.News()) { SeenNews.Add(N.Id); } }
+}
+
+// ------------------------------------------------------------------------------------------------ drawing them
+
+void FWbHud::AliveDraw(float Dt)
+{
+	const FWbLook& L = D.L;
+	AWbCameraRig* Rig = Game->GetRig();
+
+	// ---- the flights
+	for (int32 i = 0; i < Flies.Num(); ++i)
+	{
+		FFly& F = Flies[i];
+		F.Age += Dt;
+		if (F.Age < 0.0f) { continue; }
+		if (F.bWorldTo && Rig)
+		{
+			FVector2f P;
+			if (Rig->Project(F.World, P)) { F.To = P / Scale; }     // the build stays where it is while the camera moves
+		}
+		const float T = F.Age / F.Dur;
+		if (T >= 1.0f)
+		{
+			// landed: the chip bumps, ticks, and its number takes this picture's share
+			if (F.bIn)
+			{
+				if (F.Bump) { D.M.Kick(F.Bump, 5.5f); }
+				if (int64* Held = StockHeld.Find(F.Good)) { *Held = FMath::Max<int64>(0, *Held - F.Amount); }
+				if (const FWbGood* G = Game->Chain().Good(F.Good)) { UiSound(WbUiSnd::ChipIn, G->Id, F.Amount, F.To.X); }
+				D.M.Fire(WbKey(TEXT("stock_land"), F.Good));
+			}
+			else { D.M.Fire(WbKey(TEXT("fly_puff"), int64(F.To.X), int64(F.To.Y))); Puffs.Add({ F.To, 0.0f }); }
+			Flies.RemoveAt(i--);
+			continue;
+		}
+		// a soft arc, bowing upwards; quick off the mark, gentle into place
+		const float E = WbEase::InOut(T);
+		const FVector2f Dir = F.To - F.From;
+		const float Len = FMath::Max(1.0f, Dir.Size());
+		FVector2f Nrm(-Dir.Y / Len, Dir.X / Len);
+		if (Nrm.Y > 0.0f) { Nrm = -Nrm; }
+		const FVector2f Mid = (F.From + F.To) * 0.5f + Nrm * F.Arc;
+		auto At = [&](float U) { const float V = 1.0f - U; return F.From * (V * V) + Mid * (2.0f * V * U) + F.To * (U * U); };
+		// small where it leaves, largest on the way, a little smaller where it lands
+		const float Grow = FMath::Clamp(T / 0.18f, 0.0f, 1.0f);
+		const float Sc = (0.55f + 0.45f * WbEase::Out(Grow)) * (1.0f + 0.22f * FMath::Sin(T * PI)) * (F.bIn ? 1.0f : 1.0f - 0.35f * WbEase::In(T));
+		const float Al = FMath::Clamp(T / 0.1f, 0.0f, 1.0f) * (F.bIn ? 1.0f : 1.0f - WbEase::In(FMath::Clamp((T - 0.75f) / 0.25f, 0.0f, 1.0f)));
+		const FWbRect Base(0.0f, 0.0f, F.Size, F.Size);
+		auto Draw = [&](const FVector2f& P, float S, float A)
+		{
+			// the resting picture, moved and scaled by the list (one size in the atlas, however it flies)
+			D.PushXf(P - FVector2f(F.Size * 0.5f, F.Size * 0.5f), S, FVector2f(F.Size * 0.5f, F.Size * 0.5f), A);
+			D.PictureOr(F.Picture, TEXT("goods"), Base);
+			D.PopXf();
+		};
+		if (E > 0.08f) { Draw(At(FMath::Max(0.0f, E - 0.07f)), Sc * 0.9f, Al * 0.22f); }     // a short trail
+		Draw(At(E), Sc, Al);
+	}
+	// a paid good's landing: a small ring where the build took it
+	for (int32 i = Puffs.Num() - 1; i >= 0; --i)
+	{
+		FPuff& P = Puffs[i];
+		P.Age += Dt;
+		const float T = P.Age / 0.35f;
+		if (T >= 1.0f) { Puffs.RemoveAt(i); continue; }
+		D.Ripple(P.At.X, P.At.Y, 4.0f, 20.0f, T, L.CardSolid.WithA(0.9f));
+	}
+
+	// ---- the flourishes
+	for (int32 i = 0; i < Cheers.Num(); ++i)
+	{
+		FCheer& C = Cheers[i];
+		C.Age += Dt;
+		const FVector2f O(C.From.X + C.From.W * 0.5f, C.From.Y + C.From.H * 0.5f);
+		const FWbCol Gold = FWbCol::Hex(0xE2A93B), Teal = L.Accent;
+		if (C.Kind == EWbCheer::Deed)
+		{
+			// a deed done: a ring and a sparkle at its picture, a light along its row
+			const float T = C.Age / 0.7f;
+			if (T >= 1.0f) { Cheers.RemoveAt(i--); continue; }
+			const FVector2f P(C.From.X + 14.0f, O.Y);
+			D.Ripple(P.X, P.Y, 8.0f, 30.0f, T, Teal);
+			D.Sparkle(P.X, P.Y, 26.0f, FMath::Clamp(T * 1.15f, 0.0f, 0.999f), Gold, 8);
+			D.Glint(C.From, FMath::Clamp(T * 1.4f, 0.0f, 1.0f), 0.5f);
+		}
+		else if (C.Kind == EWbCheer::First || C.Kind == EWbCheer::Town)
+		{
+			// the tray icon rings twice and sparkles
+			const float T = C.Age / 1.0f;
+			if (T >= 1.0f) { Cheers.RemoveAt(i--); continue; }
+			const float R0 = C.From.W * 0.5f;
+			D.Ripple(O.X, O.Y, R0, R0 + 26.0f, FMath::Clamp(T / 0.6f, 0.0f, 1.0f), Teal);
+			D.Ripple(O.X, O.Y, R0, R0 + 34.0f, FMath::Clamp((T - 0.22f) / 0.7f, 0.0f, 1.0f), Gold);
+			D.Sparkle(O.X, O.Y, R0 + 22.0f, FMath::Clamp((T - 0.05f) / 0.8f, 0.0f, 1.0f), Gold, C.Kind == EWbCheer::Town ? 14 : 10);
+		}
+		else
+		{
+			// a node opens (the age: the same, larger and longer): its picture rises out of the goal card into a round
+			// medallion with a ring that draws shut and a turning sparkle, holds a breath, then travels to the bar
+			// button it unlocks, which wakes
+			const bool bAge = C.Kind == EWbCheer::Age;
+			const float Rise = 0.32f, Hold = bAge ? 1.9f : 0.85f, Flight = 0.5f;
+			const float Big = bAge ? 190.0f : 112.0f;
+			const FVector2f Up = bAge ? FVector2f(W * 0.5f, H * 0.4f) : FVector2f(FMath::Max(O.X, Big * 0.5f + 20.0f), C.From.Y - Big * 0.5f - 34.0f);
+			FVector2f To = Up;
+			if (JustUnlocked.Num() > 0 && BarButtons.Contains(JustUnlocked[0]) && !C.Wake.Contains(JustUnlocked[0])) { C.WakeId = JustUnlocked[0]; }     // the bar button that lost its padlock
+			if (const FWbRect* B = BarButtons.Find(C.WakeId)) { To = FVector2f(B->X + B->W * 0.5f, B->Y + B->H * 0.5f); }
+			else if (const FWbRect* B2 = BarButtons.Find(FName(TEXT("research_open")))) { To = FVector2f(B2->X + B2->W * 0.5f, B2->Y + B2->H * 0.5f); }
+			const float A = C.Age;
+			if (A >= Rise + Hold + Flight)
+			{
+				// landed: the button wakes (the bar draws it)
+				const FName Id = BarButtons.Contains(C.WakeId) ? C.WakeId : FName(TEXT("research_open"));
+				WokeAt.Add(Id, D.M.Now);
+				for (const FName& J : JustUnlocked) { WokeAt.Add(J, D.M.Now); }     // every button it unlocked wakes
+				for (const FName& J : C.Wake) { if (BarButtons.Contains(J)) { WokeAt.Add(J, D.M.Now); } }
+				JustUnlocked.Reset();
+				Cheers.RemoveAt(i--);
+				continue;
+			}
+			FVector2f P; float Size; float Ring = 0.0f, Shine = 0.0f;
+			if (A < Rise) { const float U = WbEase::Out(A / Rise); P = FMath::Lerp(O, Up, U); Size = FMath::Lerp(FMath::Min(C.From.W, C.From.H) * 0.8f, Big, WbEase::Back(A / Rise)); Ring = A / Rise * 0.3f; }
+			else if (A < Rise + Hold) { const float U = (A - Rise) / Hold; P = Up + FVector2f(0.0f, -3.0f * FMath::Sin(U * PI)); Size = Big * (1.0f + 0.03f * FMath::Sin(U * PI)); Ring = 0.3f + 0.7f * FMath::Clamp(U / 0.45f, 0.0f, 1.0f); Shine = U; }
+			else
+			{
+				const float U = (A - Rise - Hold) / Flight, E = WbEase::InOut(U);
+				const FVector2f Mid = (Up + To) * 0.5f + FVector2f(0.0f, -60.0f);
+				P = Up * ((1.0f - E) * (1.0f - E)) + Mid * (2.0f * (1.0f - E) * E) + To * (E * E);
+				Size = FMath::Lerp(Big, 40.0f, E); Ring = 1.0f;
+			}
+			if (bAge && A < Rise + Hold)
+			{
+				// the age's close: a soft light over the whole screen, breathing out
+				const float V = FMath::Clamp(A / 0.4f, 0.0f, 1.0f) * FMath::Clamp((Rise + Hold - A) / 0.5f, 0.0f, 1.0f);
+				D.Fill(FWbRect(0.0f, 0.0f, W, H), FWbCol::Hex(0xFFF6DC, 0.2f * V));
+			}
+			const FWbRect M(P.X - Size * 0.5f, P.Y - Size * 0.5f, Size, Size);
+			const float Rd = Size * 0.5f;
+			// rays behind, turning slowly
+			if (A >= Rise * 0.6f && A < Rise + Hold)
+			{
+				const float U = (A - Rise * 0.6f) / (Hold + Rise * 0.4f);
+				const int32 Rays = bAge ? 18 : 12;
+				for (int32 k = 0; k < Rays; ++k)
+				{
+					const float Ang = float(k) * 2.0f * PI / float(Rays) + U * 0.5f;
+					const float R0 = Rd + 6.0f, R1 = Rd + (k % 2 == 0 ? 0.42f : 0.26f) * Size * FMath::Sin(FMath::Clamp(U * 1.1f, 0.0f, 1.0f) * PI);
+					const FVector2f Dir(FMath::Cos(Ang), FMath::Sin(Ang));
+					if (R1 > R0) { D.Lines({ P + Dir * R0, P + Dir * R1 }, Gold.WithA(0.75f * FMath::Sin(FMath::Clamp(U, 0.0f, 1.0f) * PI)), k % 2 == 0 ? 2.2f : 1.4f); }
+				}
+			}
+			D.Card(M, Rd, true);
+			D.Fill(M.Inset(3.0f), L.CardSolid, Rd - 3.0f);
+			// the picture, the resting one scaled by the list
+			{
+				const float Ps = Big * 0.72f;
+				D.PushXf(P - FVector2f(Ps * 0.5f, Ps * 0.5f), Size / Big, FVector2f(Ps * 0.5f, Ps * 0.5f), 1.0f);
+				D.PictureOr(C.Picture, TEXT("diagram"), FWbRect(0.0f, 0.0f, Ps, Ps));
+				D.PopXf();
+			}
+			// the teal ring: opens as arcs of dots round the rim until it is whole
+			if (Ring > 0.0f)
+			{
+				const int32 Dots = bAge ? 56 : 40;
+				const int32 Lit = FMath::Clamp(FMath::RoundToInt(Ring * Dots), 0, Dots);
+				TArray<FVector2f> Arc;
+				for (int32 k = 0; k <= Lit; ++k) { const float Ang = -PI * 0.5f + float(k) * 2.0f * PI / float(Dots); Arc.Add(P + FVector2f(FMath::Cos(Ang), FMath::Sin(Ang)) * (Rd - 2.5f)); }
+				D.Lines(Arc, Teal, FMath::Max(2.0f, Size * 0.028f));
+			}
+			if (Shine > 0.0f && Shine < 0.6f) { D.Glint(M.Inset(Size * 0.12f), Shine / 0.6f, 0.5f); }
+			if (A > Rise && A < Rise + 0.6f) { D.Ripple(P.X, P.Y, Rd, Rd + (bAge ? 90.0f : 44.0f), (A - Rise) / 0.6f, Teal); }
+			if (bAge && A > Rise + 0.3f && A < Rise + 1.1f) { D.Ripple(P.X, P.Y, Rd, Rd + 140.0f, (A - Rise - 0.3f) / 0.8f, Gold); }
+		}
+	}
+}
+
+void FWbHud::ScriptCheer(const FString& Kind)
+{
+	const FWbNode* N = Game->Chain().SelectedNode();
+	const FName Pic = N ? (FWbUiPictures::Get().Has(N->Picture) || N->Opens.Num() == 0 ? N->Picture : N->Opens[0]) : FName(TEXT("pic_research"));
+	const float Ds = D.L.Round;
+	const FWbRect Tray(W - D.L.Margin - Ds, D.L.Margin, Ds, Ds);
+	if (Kind == TEXT("deed")) { Cheer(EWbCheer::Deed, Pic, GoalDeedRects.Num() > 0 ? GoalDeedRects[0] : GoalRect); }
+	else if (Kind == TEXT("first")) { Cheer(EWbCheer::First, Pic, Tray); }
+	else if (Kind == TEXT("town")) { Cheer(EWbCheer::Town, Pic, Tray); }
+	else
+	{
+		Cheer(Kind == TEXT("age") ? EWbCheer::Age : EWbCheer::Node, Pic, GoalPicRect.W > 0.0f ? GoalPicRect : FWbRect(60.0f, H - 160.0f, 120.0f, 120.0f));
+		if (Cheers.Num() > 0) { Cheers.Last().WakeId = N && N->Opens.Num() > 0 ? FName(*FString(TEXT("tool_signal"))) : FName(TEXT("research_open")); }
+	}
+}

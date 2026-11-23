@@ -723,38 +723,38 @@ namespace
 	struct FUiDef { const TCHAR* Name; const TCHAR* Key; float Vol; float Gap; };
 	const FUiDef UiDefs[int32(EWbUiSound::Count)] =
 	{
-		{ TEXT("ui2/tray_open"),  TEXT("audio.ui_tray"),   0.5f,  0.08f },
-		{ TEXT("ui2/tray_close"), TEXT("audio.ui_tray"),   0.45f, 0.08f },
-		{ TEXT("ui2/button"),     TEXT("audio.click"),     0.6f,  0.05f },
-		{ TEXT("ui2/locked"),     TEXT("audio.ui_locked"), 0.6f,  0.35f },
-		{ TEXT("ui2/chip_in"),    TEXT("audio.ui_chip"),   0.35f, 0.12f },
-		{ TEXT("ui2/chip_out"),   TEXT("audio.ui_chip"),   0.3f,  0.12f },
-		{ TEXT("ui2/bar_full"),   TEXT("audio.ui_bar"),    0.5f,  0.6f },
-		{ TEXT("ui2/deed"),       TEXT("audio.ui_deed"),   0.7f,  1.2f },
-		{ TEXT("ui2/node"),       TEXT("audio.ui_node"),   0.8f,  1.5f },
+		{ TEXT("ui2/tray_open"),  TEXT("audio.ui_tray"),   0.31f,  0.08f },
+		{ TEXT("ui2/tray_close"), TEXT("audio.ui_tray"),   0.31f, 0.08f },
+		{ TEXT("ui2/button"),     TEXT("audio.ui_button"), 0.55f, 0.05f },
+		{ TEXT("ui2/locked"),     TEXT("audio.ui_locked"), 0.55f,  0.35f },
+		{ TEXT("ui2/chip_in"),    TEXT("audio.ui_chip"),   0.62f, 0.2f },
+		{ TEXT("ui2/chip_out"),   TEXT("audio.ui_chip"),   0.62f, 0.2f },
+		{ TEXT("ui2/bar_full"),   TEXT("audio.ui_bar"),    0.4f,  0.6f },
+		{ TEXT("ui2/deed"),       TEXT("audio.ui_deed"),   0.56f,  1.2f },
+		{ TEXT("ui2/node"),       TEXT("audio.ui_node"),   0.63f,  1.5f },
 		{ TEXT("ui2/age"),        TEXT("audio.ui_age"),    1.0f,  8.0f },
-		{ TEXT("ui2/low_coal"),   TEXT("audio.ui_low"),    0.5f,  90.0f },
+		{ TEXT("ui2/low_coal"),   TEXT("audio.ui_low"),    0.87f,  90.0f },
 		{ TEXT("ui2/saved"),      TEXT("audio.ui_saved"),  0.4f,  2.0f },
-		{ TEXT("ui2/town"),       TEXT("audio.ui_town"),   0.6f,  3.0f },
-		{ TEXT("ui2/first"),      TEXT("audio.ui_first"),  0.75f, 2.0f },
+		{ TEXT("ui2/town"),       TEXT("audio.ui_town"),   0.5f,  3.0f },
+		{ TEXT("ui2/first"),      TEXT("audio.ui_first"),  0.56f, 2.0f },
 	};
 	// The world at work: name, level key and default, the pause per place, the pause between any two of the kind.
 	struct FWorksDef { const TCHAR* Name; const TCHAR* Key; float Vol; float PlaceGap; float KindGap; };
 	const FWorksDef WorksDefs[int32(EWbWorldSound::Count)] =
 	{
-		{ TEXT("works/mill_saw"),   TEXT("audio.w_mill_saw"),   0.5f,  7.0f,  3.0f },
-		{ TEXT("works/axe"),        TEXT("audio.w_axe"),        0.4f,  9.0f,  3.0f },
-		{ TEXT("works/camp_saw"),   TEXT("audio.w_camp_saw"),   0.35f, 12.0f, 5.0f },
-		{ TEXT("works/tree_fall"),  TEXT("audio.w_tree_fall"),  0.45f, 45.0f, 20.0f },
-		{ TEXT("works/pit_wheel"),  TEXT("audio.w_pit_wheel"),  0.45f, 14.0f, 5.0f },
-		{ TEXT("works/mine_cart"),  TEXT("audio.w_mine_cart"),  0.45f, 12.0f, 5.0f },
-		{ TEXT("works/blast"),      TEXT("audio.w_blast"),      0.5f,  16.0f, 6.0f },
-		{ TEXT("works/hammer"),     TEXT("audio.w_hammer"),     0.45f, 7.0f,  2.5f },
-		{ TEXT("works/crane"),      TEXT("audio.w_crane"),      0.4f,  8.0f,  3.0f },
-		{ TEXT("works/load"),       TEXT("audio.w_load"),       0.45f, 2.0f,  0.7f },
-		{ TEXT("works/unload"),     TEXT("audio.w_unload"),     0.4f,  2.0f,  0.7f },
-		{ TEXT("works/site"),       TEXT("audio.w_site"),       0.35f, 9.0f,  3.5f },
-		{ TEXT("works/house_done"), TEXT("audio.w_house_done"), 0.45f, 4.0f,  2.0f },
+		{ TEXT("works/mill_saw"),   TEXT("audio.w_mill_saw"),   0.2f,  7.0f,  3.0f },
+		{ TEXT("works/axe"),        TEXT("audio.w_axe"),        0.28f,  9.0f,  3.0f },
+		{ TEXT("works/camp_saw"),   TEXT("audio.w_camp_saw"),   0.18f, 12.0f, 5.0f },
+		{ TEXT("works/tree_fall"),  TEXT("audio.w_tree_fall"),  0.26f, 45.0f, 20.0f },
+		{ TEXT("works/pit_wheel"),  TEXT("audio.w_pit_wheel"),  0.39f, 14.0f, 5.0f },
+		{ TEXT("works/mine_cart"),  TEXT("audio.w_mine_cart"),  0.2f, 12.0f, 5.0f },
+		{ TEXT("works/blast"),      TEXT("audio.w_blast"),      0.23f,  16.0f, 6.0f },
+		{ TEXT("works/hammer"),     TEXT("audio.w_hammer"),     0.21f, 7.0f,  2.5f },
+		{ TEXT("works/crane"),      TEXT("audio.w_crane"),      0.28f,  8.0f,  3.0f },
+		{ TEXT("works/load"),       TEXT("audio.w_load"),       0.31f, 2.0f,  0.7f },
+		{ TEXT("works/unload"),     TEXT("audio.w_unload"),     0.22f,  2.0f,  0.7f },
+		{ TEXT("works/site"),       TEXT("audio.w_site"),       0.54f, 9.0f,  3.5f },
+		{ TEXT("works/house_done"), TEXT("audio.w_house_done"), 0.84f, 4.0f,  2.0f },
 	};
 	float GoodPitch(FName Good)
 	{
@@ -870,8 +870,8 @@ void UWbAudio::TickMusic(float Dt)
 		Want = G->InGame() ? TEXT("music/game") : TEXT("music/title");
 	}
 	if (Now >= DuckUntil) { DuckDepth = 0.0f; }
-	const float Set = G ? FMath::Square(G->Settings().MusicPct / 100.0f) : 0.0f;
-	float Target = Want.IsEmpty() ? 0.0f : T.F(TEXT("audio.music_level"), 0.25f) * Set * (1.0f - DuckDepth);
+	const float Set = G ? FMath::Square(G->Settings().MusicPct / 100.0f) : 0.0f;     // 60 % (the default): 0.36
+	float Target = Want.IsEmpty() ? 0.0f : T.F(TEXT("audio.music_level"), 0.5f) * Set * (1.0f - DuckDepth);
 	if (Want != MusicNow) { Target = 0.0f; }
 	// fades: out quickly when the tune changes or under a duck, in slowly
 	MusicVol = Smooth(MusicVol, Target, Dt, Target < MusicVol ? (Want != MusicNow ? 0.6f : 0.35f) : T.F(TEXT("audio.music_fade_in_s"), 2.0f));

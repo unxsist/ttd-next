@@ -396,7 +396,7 @@ def screens(g, rng):
     TW.roof(g, xc - 0.6, xc + 0.6, y0 + 1.5, y1 - 1.5, zt + 0.5, 30.0, axis="y", over=0.35, og=0.3, slot="tw_slate", ridge="tw_ridge_slate", thick=0.1,
             gutter=False, rng=rng)
     for y in (-6.5, -0.5):
-        chute(g, x1 + 0.02, y, fl + 0.25)
+        chute(g, x1 + 0.02, y, fl + 0.25, reach=0.5, drop=0.5)
     # the chute to the heap from the +Y gable: a trough on a trestle
     bar(g, (12.3, y1, fl + 0.7), (10.6, 7.6, 3.3), 1.1, 0.12, "tw_timber")
     for s in (-1, 1):

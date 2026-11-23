@@ -222,11 +222,11 @@ def site_l():
     # rafters over the finished half
     zr = rafters(g, [y0 + 0.4, y0 + 1.4, y0 + 2.4, y0 + 3.4, y0 + 4.4], x0, x1, ze, 36.0, rng)
     # scaffolding along the whole front: two lifts on the high half, one on the low half; a ladder; the hoist
-    spots = scaffold(g, (x1 + 0.2, y0 + 0.2), (x1 + 0.2, -0.2), (1, 0), [3.0, 5.0], 7.0, rng)
-    spots += scaffold(g, (x1 + 0.2, 0.2), (x1 + 0.2, y1 - 0.2), (1, 0), [3.0], 4.8, rng)
+    spots = scaffold(g, (x1 + 0.2, y0 + 0.5), (x1 + 0.2, -0.3), (1, 0), [3.0, 5.0], 7.0, rng)
+    spots += scaffold(g, (x1 + 0.2, 0.3), (x1 + 0.2, y1 - 0.5), (1, 0), [3.0], 4.8, rng)
     ladder(g, (x1 + 2.5, 4.4, 0.0), (x1 + 1.45, 4.4, 3.6))
     ladder(g, (x1 + 0.9, -1.8, 3.1), (x1 + 0.9, -3.4, 5.6), w=0.4)
-    hx, hy = x1 + 1.45, -4.1
+    hx, hy = x1 + 1.2, -4.1
     g.cylinder((hx - 0.2, hy, 7.2), (hx + 1.0, hy, 7.5), 0.06, "tw_pole", n=6)                            # the hoist's arm
     g.lathe([(0.0, -0.04), (0.2, -0.04), (0.2, 0.04), (0.0, 0.04)], "wk_iron", axis="y", center=(hx + 0.9, hy, 7.3), n=10, smooth=False)
     bar(g, (hx + 0.9, hy, 7.2), (hx + 0.9, hy, 1.4), 0.03, 0.03, "vh_rope")

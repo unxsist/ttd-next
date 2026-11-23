@@ -109,6 +109,32 @@ wait 20
 jshot n3a_save_mark
 waitsec 1
 jshot n3a_save_mark_done''',
+ 'expect default_materials_max 0': '''# ui-age: an ironworks beside the coal line's far station (in a sandbox, so it is open): coal comes, ore does not
+sandbox on
+works kind 1
+cam 122 97 -40 30
+wait 6
+xmouse tile:123.5,96.5
+wait 8
+xclick
+wait 10
+tool none
+xmouse 4 720
+speed 1
+warp 600
+waitsec 25
+warp 1
+speed 0
+chain cam works:1 -40 20
+wait 20
+jshot n3a_map_ironworks
+xmouse works:1
+wait 4
+xclick
+wait 12
+jshot n3a_card_ironworks
+close
+xmouse 4 720''',
  'expect world_event house': '''# ui-age: a town that grows: its card; the tree as far as this slice plays
 action go_town_1
 action open_town_1
@@ -122,9 +148,14 @@ action research_close''',
 }
 out=[]
 used=set()
+seen_first_bail=False
 for l in src:
-    out.append(l)
     k=l.strip()
+    # a capture goes on past one failed check of the smoke (the first bail, after the map's own checks, stays)
+    if k=='bail':
+        if seen_first_bail: continue
+        seen_first_bail=True
+    out.append(l)
     if k in ins and k not in used:
         used.add(k); out.extend(ins[k].split('\n'))
 missing=set(ins)-used

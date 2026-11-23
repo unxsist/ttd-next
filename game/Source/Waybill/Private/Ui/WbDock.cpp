@@ -1185,31 +1185,44 @@ void FWbPanels::TownCard(const FWbRect& R, float& Y)
 	Y += 12.0f;
 	Y += Portrait(FWbRect(X, Y, Wd, 132.0f), T.Picture.IsNone() ? FName(TEXT("pic_town")) : T.Picture, 4, T.Id) + 10.0f;
 	Header(R, Y0 + 17.0f);
-	// the name; its size as a row of four pictures, small to large
+	// the name; beside it its houses as a number (and its people, where the game counts them apart)
 	{
 		D.TextBox(X, Y, 26.0f, T.Name, F(700, 18.0f), D.L.Ink);
+		const FWbFont Nf = D.L.Number(16.0f);
+		float Rx = X + Wd;
+		auto Count = [&](FName Icon, const TCHAR* Key, int64 V, const TCHAR* TipName)
+		{
+			const FString Nm = FWbDraw::Num(Roll(Key, T.Id, V));
+			const float Nw = D.TextW(FWbDraw::Num(V), Nf);
+			D.TextBox(Rx - Nw, Y, 26.0f, Nm, Nf, D.L.Ink, Nw, 1.0f);
+			BoldIcon(Icon, Rx - Nw - 24.0f, Y + 4.0f, 18.0f, D.L.Ink2);
+			Hint(FWbRect(Rx - Nw - 26.0f, Y, Nw + 26.0f, 26.0f), FName(Key), TipName);
+			Rx -= Nw + 40.0f;
+		};
+		if (T.People != T.Houses) { Count(TEXT("passengers"), TEXT("town_people"), T.People, TEXT("People")); }
+		Count(TEXT("home"), TEXT("town_houses"), T.Houses, TEXT("Houses"));
+		Y += 26.0f + 8.0f;
+	}
+	// its size as a picture: hamlet, village, town, city in a row; the one it is has the teal edge, those it has
+	// outgrown stay in colour, those to come are pale
+	{
 		const FName Pics[4] = { TEXT("town_hamlet"), TEXT("town_village"), TEXT("town_town"), TEXT("town_city") };
 		const TCHAR* Names[4] = { TEXT("Hamlet"), TEXT("Village"), TEXT("Town"), TEXT("City") };
-		const float Sz[4] = { 20.0f, 23.0f, 26.0f, 30.0f };
-		float Hx = X + Wd;
-		for (int32 i = 3; i >= 0; --i) { Hx -= Sz[i] + 3.0f; }
+		const float Gp = 16.0f, Tw = (Wd - 3 * Gp) / 4.0f, Th = 52.0f;
 		for (int32 i = 0; i < 4; ++i)
 		{
-			const bool bOn = i <= T.Size;
-			const FWbRect Pr(Hx, Y + 28.0f - Sz[i], Sz[i], Sz[i]);
-			Pic(Pics[i], Pr, bOn ? 1.0f : 0.5f, false, !bOn);
-			if (i == T.Size) { D.Fill(FWbRect(Pr.X + 2.0f, Pr.B() + 1.0f, Pr.W - 4.0f, 2.5f), D.L.Accent, 1.25f); }
-			Hint(Pr, FName(*FString::Printf(TEXT("town_size_%d"), i)), Names[i]);
-			Hx += Sz[i] + 3.0f;
+			const FWbRect Tr(X + i * (Tw + Gp), Y, Tw, Th);
+			const bool bNow = i == T.Size, bOn = i <= T.Size;
+			D.Fill(Tr, bNow ? D.L.WellActive : D.L.Well, D.L.RadiusWell + 1.0f);
+			if (bNow) { D.Fill(Tr, D.L.AccentWash, D.L.RadiusWell + 1.0f); D.Stroke(Tr, D.L.Accent, D.L.RadiusWell + 1.0f, 2.0f, false); }
+			else { D.Stroke(Tr, D.L.Edge, D.L.RadiusWell + 1.0f); }
+			D.PushClip(Tr.Inset(1.0f));
+			Pic(Pics[i], FWbRect(Tr.X + (Tr.W - 62.0f) * 0.5f, Tr.Y + (Tr.H - 62.0f) * 0.5f, 62.0f, 62.0f), bOn ? 1.0f : 0.55f, false, !bOn);
+			D.PopClip();
+			if (i < 3) { BoldIcon(TEXT("chevron_right"), Tr.R() + (Gp - 12.0f) * 0.5f, Tr.Y + (Th - 12.0f) * 0.5f, 12.0f, i < T.Size ? D.L.Accent : D.L.Ink3); }
+			Hint(Tr, FName(*FString::Printf(TEXT("town_size_%d"), i)), Names[i]);
 		}
-		Y += 28.0f + 8.0f;
-	}
-	// houses and people
-	{
-		const float G = 7.0f, Fw = (Wd - G) / 2.0f;
-		Fact(FWbRect(X, Y, Fw, 38.0f), TEXT("home"), FWbDraw::Num(Roll(TEXT("town_houses"), T.Id, T.Houses)), TEXT("Houses"));
-		Fact(FWbRect(X + Fw + G, Y, Fw, 38.0f), TEXT("passengers"), FWbDraw::Num(Roll(TEXT("town_people"), T.Id, T.People)), TEXT("People"));
-		Y += 38.0f + 10.0f;
+		Y += Th + 10.0f;
 	}
 	// growth: toward the next size, and how fast (three arrows: asleep, slow, steady, fast). Served now: a light runs
 	// along the bar. Under it the next house filling (a building site while one is being built).
@@ -1222,7 +1235,7 @@ void FWbPanels::TownCard(const FWbRect& R, float& Y)
 		const float Nw = D.TextW(Nums, Nf);
 		const float Pw = 3 * 9.0f + 6.0f;      // the pace arrows
 		const float Bx = X + 26.0f, Bw = Wd - 26.0f - Nw - 10.0f - Pw - 6.0f;
-		BoldIcon(TEXT("passengers"), X, Y + 3.0f, 18.0f, D.L.Ink2);
+		BoldIcon(T.People != T.Houses ? FName(TEXT("passengers")) : FName(TEXT("home")), X, Y + 3.0f, 18.0f, D.L.Ink2);
 		const FWbRect Br(Bx, Y + (24.0f - Bh) * 0.5f, Bw, Bh);
 		const float Shown = Ease(TEXT("town_tier"), T.Id, 0.0f, Fr, 90.0f);
 		D.Fill(Br, D.L.Trough, Bh * 0.5f);
@@ -1247,12 +1260,12 @@ void FWbPanels::TownCard(const FWbRect& R, float& Y)
 			D.Lines({ FVector2f(Ax, Ay + 3.5f), FVector2f(Ax + 4.0f, Ay - 3.5f), FVector2f(Ax + 8.0f, Ay + 3.5f) }, bOn ? D.L.Accent : D.L.Ink3.MulA(0.45f), 2.2f);
 		}
 		Hint(FWbRect(X, Y, Wd, 24.0f), TEXT("town_growth"), TEXT("Growth"));
-		Y += 24.0f + 3.0f;
+		Y += 24.0f + 4.0f;
 		// the next house
-		Pic(TEXT("pic_site"), FWbRect(X - 2.0f, Y - 6.0f, 22.0f, 22.0f), T.Building > 0 ? 1.0f : 0.6f, true, T.Building == 0);
-		Bar(FWbRect(Bx, Y + 2.0f, Bw, 6.0f), FMath::Clamp(T.Growth, 0.0f, 1.0f), TEXT("town_house"), T.Id, 0, T.bGrowing ? 1.0f : 0.6f);
-		if (T.Building > 0) { D.TextBox(Bx + Bw + 10.0f, Y - 5.0f, 20.0f, FString::Printf(TEXT("+%d"), T.Building), Nf, D.L.Accent); }
-		Hint(FWbRect(X, Y - 6.0f, Wd, 22.0f), TEXT("town_house"), TEXT("The next house"));
+		Pic(TEXT("pic_site"), FWbRect(X - 3.0f, Y - 8.0f, 24.0f, 24.0f), T.Building > 0 ? 1.0f : 0.7f, true, T.Building == 0);
+		Bar(FWbRect(Bx, Y + 1.0f, Bw, 6.0f), FMath::Clamp(T.Growth, 0.0f, 1.0f), TEXT("town_house"), T.Id, 0, T.bGrowing ? 1.0f : 0.6f);
+		if (T.Building > 0) { D.TextBox(Bx + Bw + 10.0f, Y - 6.0f, 20.0f, FString::Printf(TEXT("+%d"), T.Building), Nf, D.L.Accent); }
+		Hint(FWbRect(X, Y - 8.0f, Wd, 24.0f), TEXT("town_house"), TEXT("The next house"));
 		Y += 10.0f + 12.0f;
 	}
 	// what it wants: a slot per want (passengers, then goods). It comes: a teal tick and under it how well it is
@@ -1286,26 +1299,32 @@ void FWbPanels::TownCard(const FWbRect& R, float& Y)
 		}
 		Y += Ls + 11.0f + 8.0f;
 	}
-	// its passengers: waiting at its stations; got off here and left from here in all; both ways a minute
+	// its passengers, three groups: waiting at its stations; got off here in all (an arrow into the houses); left
+	// from here in all (an arrow out of them)
 	if (T.Stations.Num() > 0)
 	{
 		const FName Pp = T.Wants.Num() > 0 ? T.Wants[0].Picture : FName(TEXT("good_passengers"));
 		const FWbFont Nf = D.L.Number(14.0f);
-		float Cx = X;
-		BoldIcon(TEXT("cargo_waiting"), Cx, Y + 5.0f, 16.0f, D.L.Ink2);
-		Cx += 20.0f;
-		Cx += Chip(Cx, Y, 26.0f, Pp, FWbDraw::Num(T.PaxWaiting)) + 12.0f;
-		// in: an arrow into the town's picture; out: an arrow out of it
-		BoldIcon(TEXT("arrow_right"), Cx, Y + 4.0f, 18.0f, D.L.Accent);
-		Cx += 19.0f;
-		BoldIcon(TEXT("home"), Cx, Y + 5.0f, 16.0f, D.L.Ink2);
-		Cx += 20.0f;
-		Cx += D.TextBox(Cx, Y, 26.0f, FWbDraw::Num(Roll(TEXT("town_in"), T.Id, T.PaxIn)), Nf, D.L.Ink) + 12.0f;
-		BoldIcon(TEXT("home"), Cx, Y + 5.0f, 16.0f, D.L.Ink2);
-		Cx += 18.0f;
-		BoldIcon(TEXT("arrow_right"), Cx, Y + 4.0f, 18.0f, D.L.Ink2);
-		Cx += 21.0f;
-		D.TextBox(Cx, Y, 26.0f, FWbDraw::Num(Roll(TEXT("town_out"), T.Id, T.PaxOut)), Nf, D.L.Ink);
+		const float Gw = Wd / 3.0f;
+		// waiting
+		BoldIcon(TEXT("cargo_waiting"), X, Y + 5.0f, 16.0f, D.L.Ink2);
+		Chip(X + 20.0f, Y, 26.0f, Pp, FWbDraw::Num(T.PaxWaiting));
+		// in
+		{
+			const float Gx = X + Gw + 6.0f;
+			BoldIcon(TEXT("arrow_right"), Gx, Y + 4.0f, 18.0f, D.L.Accent);
+			BoldIcon(TEXT("home"), Gx + 19.0f, Y + 4.0f, 18.0f, D.L.Ink);
+			D.TextBox(Gx + 44.0f, Y, 26.0f, FWbDraw::Num(Roll(TEXT("town_in"), T.Id, T.PaxIn)), Nf, D.L.Ink);
+		}
+		// out
+		{
+			const float Gx = X + 2 * Gw + 6.0f;
+			BoldIcon(TEXT("home"), Gx, Y + 4.0f, 18.0f, D.L.Ink);
+			BoldIcon(TEXT("arrow_right"), Gx + 19.0f, Y + 4.0f, 18.0f, D.L.Ink2);
+			D.TextBox(Gx + 44.0f, Y, 26.0f, FWbDraw::Num(Roll(TEXT("town_out"), T.Id, T.PaxOut)), Nf, D.L.Ink);
+		}
+		D.Fill(FWbRect(X + Gw - 4.0f, Y + 4.0f, 1.0f, 18.0f), D.L.Divider);
+		D.Fill(FWbRect(X + 2 * Gw - 4.0f, Y + 4.0f, 1.0f, 18.0f), D.L.Divider);
 		Hint(FWbRect(X, Y, Wd, 26.0f), TEXT("town_pax"), TEXT("Passengers: waiting, arrived, left"));
 		Y += 26.0f + 8.0f;
 	}

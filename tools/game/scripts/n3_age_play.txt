@@ -91,7 +91,6 @@ cmd order 1 station 2
 fullload 1 0 on
 cmd start 1
 expect trains 1
-bail
 
 # ---- two towns linked: stations 3 and 4 with houses in reach, depot 2 ----
 cam 96 89 -40 56
@@ -137,7 +136,6 @@ cmd order 2 station 3
 cmd order 2 station 4
 cmd start 2
 expect trains 2
-bail
 speed 1
 warp 400
 until carried 0 30 300
@@ -215,7 +213,6 @@ cmd order 3 station 6
 fullload 3 0 on
 cmd start 3
 expect trains 3
-bail
 
 # ---- Signalling, then Coal: the pits wake, coal comes into the strip ----
 speed 1
@@ -231,7 +228,6 @@ expect strip coal open
 expect vehicle 6 open
 expect news woke
 expect world_event woke
-bail
 chain cam site:8 -40 14
 wait 30
 jshot n3_game_pit_awake
@@ -291,7 +287,6 @@ cmd order 4 station 8
 fullload 4 0 on
 cmd start 4
 expect trains 4
-bail
 speed 1
 warp 400
 until load 4 30 300
@@ -319,7 +314,6 @@ warp 400
 until stock 2 60 300
 expect stock coal >= 60
 expect goods_event loaded coal
-bail
 
 # ---- A stronger engine opens (coal loaded, two towns linked): a tender engine on a third camp's line ----
 warp 1500
@@ -332,7 +326,6 @@ expect vehicle 3 burns
 cmd stop 4
 chain plan 3
 expect plan 3
-bail
 tool station
 chain cam plan:3mid -35 30
 wait 4
@@ -367,7 +360,6 @@ expect trains 5
 expect burns 5 1
 expect burns 1 0
 expect crawl 5 0
-bail
 speed 1
 warp 200
 waitsec 2
@@ -399,7 +391,6 @@ expect strip coal low
 expect news crawl
 expect world_event crawl
 expect goods_event burned coal
-bail
 chain cam train:5 -35 10
 wait 40
 jshot n3_game_crawl
@@ -422,7 +413,6 @@ warp 1
 expect crawl 5 0
 expect world_event fed
 speed 0
-bail
 
 # ---- a save by hand with its picture; played on; loaded back to the same state ----
 cam 96 90 -40 44
@@ -471,7 +461,6 @@ wait 20
 jshot n3a_save_mark
 waitsec 1
 jshot n3a_save_mark_done
-bail
 
 # ---- passengers: a house built in a town the trains serve ----
 speed 1
@@ -491,9 +480,34 @@ action research_open
 waitsec 1
 jshot n3a_tree_late
 action research_close
-bail
 
 # nothing drawn without its art, nothing in the engine's default material
 expect stand_ins_max 0
 expect default_materials_max 0
+# ui-age: an ironworks beside the coal line's far station (in a sandbox, so it is open): coal comes, ore does not
+sandbox on
+works kind 1
+cam 122 97 -40 30
+wait 6
+xmouse tile:123.5,96.5
+wait 8
+xclick
+wait 10
+tool none
+xmouse 4 720
+speed 1
+warp 600
+waitsec 25
+warp 1
+speed 0
+chain cam works:1 -40 20
+wait 20
+jshot n3a_map_ironworks
+xmouse works:1
+wait 4
+xclick
+wait 12
+jshot n3a_card_ironworks
+close
+xmouse 4 720
 quit

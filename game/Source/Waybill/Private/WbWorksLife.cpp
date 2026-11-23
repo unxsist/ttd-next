@@ -166,14 +166,14 @@ namespace
 		C.Spots.Add(Spot(Lifter, FVector3f(13.6f, -3.0f, 1.12f), FVector2f::ZeroVector, 180.0f, 0.22f, 0.1f));
 		// a man on the bank at the crane, working with it
 		C.Spots.Add(Spot(Lifter, FVector3f(14.7f, 3.4f, 1.12f), FVector2f::ZeroVector, 0.0f, 0.2f, -0.25f, 1));
-		// the horse: hitched at the wood's edge, drags the log past the hut to the pile, leaves it there, comes back
+		// the horse: hitched at the wood's edge, drags the log along the camp's south side (clear of the hut, the cart and
+		// the saw bench) to the pile's end, leaves it there, turns and comes back; its man walks at its head
 		FLoop H;
 		H.MeshA = Horse; H.Trailer = DragLog; H.Companion = ManB;
 		H.Speed = 0.95f; H.Stride = 1.9f; H.Turn = 3.5f;
-		H.Pts = { FVector3f(-14.0f, 5.9f, 0), FVector3f(-4.5f, 5.9f, 0), FVector3f(-0.8f, 5.9f, 0), FVector3f(1.2f, 6.8f, 0), FVector3f(2.0f, 8.2f, 0), FVector3f(2.0f, 9.8f, 0),
-			FVector3f(1.6f, 10.7f, 0), FVector3f(0.6f, 10.8f, 0), FVector3f(-0.4f, 9.8f, 0), FVector3f(-0.9f, 7.6f, 0), FVector3f(-2.2f, 5.8f, 0), FVector3f(-4.5f, 5.3f, 0),
-			FVector3f(-13.2f, 5.3f, 0), FVector3f(-15.0f, 5.0f, 0), FVector3f(-15.6f, 5.5f, 0), FVector3f(-15.1f, 5.9f, 0) };
-		H.Stops = { Stop(0, 4.0f, -1, 1, true), Stop(5, 4.5f, -1, 0) };
+		H.Pts = { FVector3f(-14.0f, -12.6f, 0), FVector3f(-2.0f, -12.6f, 0), FVector3f(5.0f, -12.3f, 0), FVector3f(9.0f, -12.2f, 0), FVector3f(10.6f, -12.4f, 0), FVector3f(11.1f, -13.2f, 0),
+			FVector3f(10.4f, -13.9f, 0), FVector3f(-13.5f, -13.8f, 0), FVector3f(-15.2f, -13.7f, 0), FVector3f(-15.7f, -13.1f, 0), FVector3f(-15.2f, -12.6f, 0) };
+		H.Stops = { Stop(0, 4.0f, -1, 1, true), Stop(3, 4.5f, -1, 0) };
 		C.Loops.Add(H);
 		C.Crane.bHas = true; C.Crane.Pivot = FVector3f(14.0f, 6.0f, 1.1f); C.Crane.Out = 0.0f; C.Crane.Rest = 150.0f; C.Crane.Bank = 90.0f;
 	}

@@ -1,0 +1,104 @@
+# life-works: the cost. Seed 1 with camps, the first chain laid (a camp, a sawmill, a log train), then every place set
+# to work and every crane to swing (life.works_force 1: eleven places, about sixty men and horses, eleven cranes), Top
+# preset at 3440 x 1440: the life on and off three times at the camp close up (14 tiles) and at the normal zoom with camp
+# and mill in view (40 tiles). Run alone on the GPU:
+#   UE_SLOT_EXCLUSIVE=1 tools/game/run.sh life-works-perf tools/game/scripts/n3_life_perf.txt --res 3440x1440 [--packaged]
+world camps 1
+seed 1
+play
+speed 0
+preset 3
+chain plan
+expect plan
+bail
+tool station
+xdrag plan:a0 plan:a1 20
+xdrag plan:b0 plan:b1 20
+tool track
+chain cam plan:mid -35 30
+wait 4
+xdrag plan:line0 plan:line1 30
+action tool_works
+chain cam plan:works -40 22
+wait 4
+xmouse plan:works
+wait 6
+xclick
+expect works 1
+tool depot
+xmouse plan:depot
+wait 4
+xclick
+tool none
+cmd buy 1 0
+cmd buy 1 5
+cmd buy 1 5
+cmd buy 1 5
+cmd order 1 station 1
+cmd order 1 station 2
+cmd start 1
+bail
+hud off
+speed 1
+console wb.Set life.works_force 1
+fps free
+chain cam plan:camp -40 14
+waitsec 12
+jshot n3p_camp14_forced
+perf n3p_14_on1 8
+console wb.Set life.works 0
+waitsec 2
+perf n3p_14_off1 8
+console wb.Set life.works 1
+waitsec 3
+perf n3p_14_on2 8
+console wb.Set life.works 0
+waitsec 2
+perf n3p_14_off2 8
+console wb.Set life.works 1
+waitsec 3
+perf n3p_14_on3 8
+console wb.Set life.works 0
+waitsec 2
+perf n3p_14_off3 8
+console wb.Set life.works 1
+chain cam plan:mid -35 40
+waitsec 5
+jshot n3p_mid40_forced
+perf n3p_40_on1 8
+console wb.Set life.works 0
+waitsec 2
+perf n3p_40_off1 8
+console wb.Set life.works 1
+waitsec 3
+perf n3p_40_on2 8
+console wb.Set life.works 0
+waitsec 2
+perf n3p_40_off2 8
+console wb.Set life.works 1
+waitsec 3
+perf n3p_40_on3 8
+console wb.Set life.works 0
+waitsec 2
+perf n3p_40_off3 8
+console wb.Set life.works 1
+# the horse's round at the camp, a frame every second and a half
+console wb.Set life.works_force 0
+chain cam plan:camp -40 12
+waitsec 4
+jshot n3p_horse_a
+waitsec 1.5
+jshot n3p_horse_b
+waitsec 1.5
+jshot n3p_horse_c
+waitsec 1.5
+jshot n3p_horse_d
+waitsec 1.5
+jshot n3p_horse_e
+waitsec 1.5
+jshot n3p_horse_f
+waitsec 1.5
+jshot n3p_horse_g
+waitsec 1.5
+jshot n3p_horse_h
+quit

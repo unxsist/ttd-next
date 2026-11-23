@@ -127,9 +127,12 @@ void FWbPanels::WorldChips()
 		// the chip: the place's picture small, then a chip per good waiting (a works with nothing yet shows its
 		// picture alone, so it is still found)
 		const FWbAgeSite Ag = WbAge::Site(Game->Chain(), S);
+		// what the chip counts: a works' inputs in its yard (2b: the ironworks has two; the one it lacks reads in red),
+		// a source's own pile; before the age's views: what waits
+		const TArray<FWbGoodCount>& Shown = S.Kind == EWbSiteKind::Works ? (S.Inputs.Num() > 0 ? S.Inputs : S.Waiting) : (S.Outputs.Num() > 0 ? S.Outputs : S.Waiting);
 		float Wd = 4.0f + PicW(S.Picture, Ht - 2.0f) + 4.0f;
 		if (Ag.bDormant) { Wd += 18.0f; }
-		else { for (const FWbGoodCount& G : S.Waiting) { Wd += ChipW(G.Picture, FString::FromInt(G.Count), Ht - 4.0f) + 3.0f; } }
+		else { for (const FWbGoodCount& G : Shown) { Wd += ChipW(G.Picture, FString::FromInt(G.Count), Ht - 4.0f) + 3.0f; } }
 		const uint64 Key = (uint64(S.Kind) << 40) | (uint64(S.Id) << 8) | S.Stall;
 		FMark Mk = Ag.bDormant ? FMark() : MarkFor(S.Stall);
 		// a works standing for want of one input: that input's own picture, hollow, with the arrow
@@ -168,7 +171,7 @@ void FWbPanels::WorldChips()
 		float X = R.X + 4.0f;
 		X += Pic(S.Picture, FWbRect(X, R.Y + 3.0f, PicW(S.Picture, Ht - 2.0f), Ht - 2.0f), Ag.bDormant ? 0.7f : S.bServed || S.Kind == EWbSiteKind::Works ? 1.0f : 0.85f, true, Ag.bDormant).W + 4.0f;
 		if (Ag.bDormant) { D.Padlock(X + 7.0f, R.Y + R.H * 0.5f, 15.0f); }
-		else { for (const FWbGoodCount& G : S.Waiting) { X += Chip(X, R.Y + 4.0f, Ht - 4.0f, G.Picture, FString::FromInt(G.Count)) + 3.0f; } }
+		else { for (const FWbGoodCount& G : Shown) { X += Chip(X, R.Y + 4.0f, Ht - 4.0f, G.Picture, FString::FromInt(G.Count), S.Kind == EWbSiteKind::Works && S.Lacks.Contains(G.Good)) + 3.0f; } }
 		// why it is idle, as a mark on the chip's end
 		if (!Mk.Line.IsEmpty()) { Mark(Mk, X + Ht * 0.5f, R.Y + R.H * 0.5f, Ht, Key, FName(*FString::Printf(TEXT("mark_%d_%u"), int32(S.Kind), S.Id))); }
 		// a little stalk down to the place

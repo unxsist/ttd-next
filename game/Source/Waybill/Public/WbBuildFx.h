@@ -74,6 +74,7 @@ private:
 	struct FEase { float From = 0; float Age = 0; };
 
 	void AddItems(const TArray<FWbPart>& Parts, uint8 Bits, const FIntPoint& Tile, uint8 Kind, double Dist, int32 Bridge, int32 Tunnel, double PivotZ);
+	friend class AWbChainDraw;     // 2a: the node event's sparks
 	void Puff(const FVector& At, int32 Count, uint8 Type, float Scale = 1.0f);
 	void DrawMeshes();
 	void DrawParticles(float Dt);

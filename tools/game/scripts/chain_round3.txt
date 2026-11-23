@@ -1,0 +1,58 @@
+# 2a round 3 (game-chain): the player's New map on six maps (a camp and its chip in the first view), the map's edge,
+# the chips a station being placed lights up, the node event. One run.
+#   tools/game/run.sh r3 tools/game/scripts/chain_round3.txt --res 3440x1440
+world camps 1
+play
+speed 1
+newmap_player 1
+waitsec 6
+expect camp_in_view
+jshot n2B_first_view_s1
+newmap_player 3
+waitsec 6
+expect camp_in_view
+jshot n2B_first_view_s3
+newmap_player 7
+waitsec 6
+expect camp_in_view
+jshot n2B_first_view_s7
+newmap_player 36
+waitsec 6
+expect camp_in_view
+jshot n2B_first_view_s36
+newmap_player 90210
+waitsec 6
+expect camp_in_view
+jshot n2B_first_view_r1
+newmap_player
+waitsec 6
+expect camp_in_view
+jshot n2B_first_view_r2
+# the edge: near a corner, wide
+speed 0
+cam 6 6 -45 40
+wait 20
+jshot n2B_edge_corner
+cam 64 4 -10 60
+wait 20
+jshot n2B_edge_side
+# a station being placed by the camp lights its chip
+newmap_player 1
+waitsec 6
+chain plan
+tool station
+xmouse plan:a0
+xpress
+xmouse plan:a1
+wait 6
+expect lit_min 1
+chain cam plan:camp -40 24
+wait 4
+xmouse plan:a1
+wait 4
+expect lit_min 1
+jshot n2B_station_lights_camp
+xrelease
+tool none
+expect default_materials_max 0
+quit

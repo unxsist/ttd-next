@@ -216,6 +216,9 @@ struct HouseView {
   uint32_t town = 0;
   uint8_t variant = 0;
   uint8_t zone = 0;           // 0 the centre .. 3 the edge
+  // 2b (age.h): a building site: draw the site, not the house; site_progress runs 0..1 as it is built
+  bool site = false;
+  float site_progress = 0;
 };
 HouseView house_view(const Sim& sim, TileXY tile);
 

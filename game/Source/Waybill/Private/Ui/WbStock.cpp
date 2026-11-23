@@ -233,7 +233,7 @@ void FWbHud::StockStrip(float Dt)
 	const FWbRect Tray(L.Margin, L.Margin, Pad * 2.0f - (Cw - Ws) + Wells * Cw, Th);
 	D.Card(Tray);
 	Panes.Add(Tray);
-	const float SomeAt = FWbTune::Get().F(TEXT("ui.stock_pile_some"), 100.0f), MuchAt = FWbTune::Get().F(TEXT("ui.stock_pile_much"), 500.0f);
+	const float SomeAt = FWbTune::Get().F(TEXT("ui.stock_pile_some"), 100.0f), MuchAt = FWbTune::Get().F(TEXT("ui.stock_pile_much"), 800.0f);
 	const FWbFont CountF = FWbFont::W(700, 14.0f), TrendF = FWbFont::W(600, 10.5f);
 	float X = Tray.X + Pad;
 	const float Y = Tray.Y + Pad;
@@ -458,7 +458,7 @@ void FWbHud::StockPanelDraw(const FWbRect& Tray, const FWbRect& MoreWell)
 				const float Tx = Cr.X + (Cell - Tw - Dot) * 0.5f;
 				D.TextBox(Tx, Wr.B() + 2.0f, 14.0f, Num, NumF, C.bEmpty ? L.Neg : C.bLow ? ColAmber : L.Ink, Tw, 0.0f);
 				if (Dot > 0.0f) { D.Fill(FWbRect(Tx + Tw + 2.0f, Wr.B() + 2.0f + 6.0f, 4.0f, 4.0f), C.bEmpty ? L.Neg : ColAmber, 2.0f); }
-				if (Cr.Contains(MouseRef)) { StockCardGood = C.Good; StockCardAnchor = Cr; bStockCardSide = true; }
+				if (Cr.Contains(MouseRef)) { StockCardGood = C.Good; StockCardAnchor = FWbRect(P.X, Cr.Y, P.W, Cr.H); bStockCardSide = true; }     // beside the panel, level with the good
 			}
 			else
 			{

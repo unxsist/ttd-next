@@ -647,6 +647,6 @@ life.works_force = 0
 # many seconds after its last change before another recently changed good may take it.
 ui.stock_slots = 5
 ui.stock_pile_some = 100
-ui.stock_pile_much = 500
+ui.stock_pile_much = 800
 ui.stock_trend_minutes = 3
 ui.stock_keep_s = 30

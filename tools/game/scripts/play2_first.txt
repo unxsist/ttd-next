@@ -1,0 +1,223 @@
+# Playtest 2a, session 1: the first ten minutes, cold (the notes of step 2a-playtest). Through the game's own input only
+# (xmouse / xclick / xdrag / xkey on the real controls); the tiles come from `chain plan` (it stands in for the
+# player's eyes: a camp, room for a station by it, a line, a sawmill). A frame after every step.
+#   tools/game/run.sh pt-first tools/game/scripts/play2_first.txt --res 3440x1440
+preset 3
+wait 60
+jshot p1_00_title
+world camps 1
+seed 7
+play
+speed 1
+wait 90
+jshot p1_01_first_view
+# what the screen offers: hover the bar's buttons one by one
+xmouse ui:tool_track
+wait 30
+jshot p1_02_hover_track
+xmouse ui:tool_works
+wait 30
+jshot p1_03_hover_works
+xmouse ui:tool_signal
+wait 30
+jshot p1_04_hover_signal_locked
+xmouse ui:research_open
+wait 30
+jshot p1_05_hover_goal
+xmouse 1720 600
+wait 4
+expect sandbox off
+chain plan
+expect plan
+bail
+# zoom out a little to look for camps: the chips
+chain cam plan:camp -40 60
+wait 40
+jshot p1_06_chips_60
+chain cam plan:camp -40 22
+wait 30
+jshot p1_07_camp_22
+xmouse plan:camp
+wait 10
+jshot p1_08_camp_hover
+
+# station by the camp, through the bar button
+xmouse ui:tool_station
+xclick
+wait 6
+jshot p1_09_station_tool
+xmouse plan:a0
+xpress
+xmouse plan:a1
+wait 8
+jshot p1_10_station_preview
+xrelease
+expect exec_ok
+wait 20
+jshot p1_11_station_built
+# the sawmill: the Works button and its tray
+xmouse ui:tool_works
+xclick
+wait 10
+jshot p1_12_works_tray
+chain cam plan:works -40 22
+wait 6
+xmouse plan:works
+wait 10
+jshot p1_13_works_ghost
+xclick
+expect exec_ok
+expect works 1
+waitsec 1.5
+jshot p1_14_works_placed
+# its station
+xmouse ui:tool_station
+xclick
+wait 4
+xmouse plan:b0
+xpress
+xmouse plan:b1
+wait 8
+jshot p1_15_station_b_preview
+xrelease
+expect exec_ok
+expect stations 2
+# the line
+xmouse ui:tool_track
+xclick
+chain cam plan:mid -35 30
+wait 6
+xmouse plan:line0
+xpress
+xmouse plan:line1
+wait 10
+jshot p1_16_track_preview
+xrelease
+expect exec_ok
+wait 20
+jshot p1_17_line_built
+# the depot
+xmouse ui:tool_depot
+xclick
+wait 4
+xmouse plan:depot
+wait 8
+jshot p1_18_depot_preview
+xclick
+expect exec_ok
+expect depots 1
+# put the tool down and open the depot by clicking it
+xkey Escape
+wait 4
+xmouse plan:depot
+xclick
+wait 10
+jshot p1_19_depot_panel
+expect panel depot
+xmouse ui:depot_new
+xclick
+wait 8
+jshot p1_20_buy_list
+xmouse ui:buy_0
+wait 30
+jshot p1_21_buy_hover_engine
+xclick
+wait 4
+xmouse ui:buy_5
+xclick
+wait 2
+xclick
+wait 2
+xclick
+wait 8
+expect trains 1
+jshot p1_22_bought
+# orders: the Orders button of the depot panel, then Add stop and the stations on the map
+xmouse ui:depot_open
+xclick
+wait 8
+jshot p1_23_train_panel
+expect panel train
+xmouse ui:order_add
+xclick
+wait 4
+chain cam plan:mid -35 30
+wait 6
+xmouse plan:a0+1,0
+wait 6
+jshot p1_24_pick_station_a
+xclick
+wait 4
+expect orders 1 1
+expect tool pick
+xmouse plan:b0+1,0
+wait 6
+jshot p1_24b_pick_station_b
+xclick
+wait 8
+expect orders 1 2
+bail
+jshot p1_25_orders
+xmouse ui:order_full_load_0
+wait 6
+jshot p1_26_fullload_hover
+xclick
+wait 4
+expect fullload 1 0 1
+jshot p1_27_fullload_on
+xmouse ui:train_go
+xclick
+wait 10
+jshot p1_28_started
+expect tick
+# watch: logs load, the train run, the sawmill work, timber in the stock, the goal card
+chain cam plan:a0 -35 16
+speed 4
+waitsec 6
+jshot p1_29_loading
+until load 1 30 120
+jshot p1_30_loading_half
+until load 1 60 160
+expect tick
+jshot p1_31_full
+xmouse ui:news_top
+wait 30
+jshot p1_31b_news_hover
+xclick
+wait 20
+jshot p1_31c_news_click
+xmouse 1720 600
+waitsec 2
+speed 1
+chain cam train:1 -35 12
+wait 30
+jshot p1_32_running
+speed 4
+until unload 1 0 200
+expect tick
+speed 1
+chain cam plan:works -40 22
+wait 30
+jshot p1_33_unloaded
+speed 4
+until stock 1 10 200
+expect tick
+speed 1
+wait 20
+jshot p1_34_timber
+xmouse ui:news_top
+wait 30
+jshot p1_35_news_hover
+speed 4
+waitsec 30
+speed 1
+wait 10
+jshot p1_36_later
+xmouse ui:research_open
+xclick
+wait 20
+jshot p1_37_research
+xkey Escape
+wait 10
+jshot p1_38_after_esc
+quit

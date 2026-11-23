@@ -559,6 +559,16 @@ void FWbTools::Press(bool bCtrl)
 	if (Tool == EWbTool::Pick)
 	{
 		// Add stop: a click on a station (its platforms or its sign) or a depot adds it to the train's orders.
+		// playtest 2a: what lies under the pointer now, not what Tick saw last frame (a click right after a move
+		// picked the station the pointer had just left: two orders for one station)
+		PickStation = Game->Hud().SignUnder(Game->Pointer);
+		PickDepot = 0;
+		if (!PickStation && bHover)
+		{
+			const wbg::Tile T = Game->Core().tile(HoverTile.X, HoverTile.Y);
+			PickStation = T.station;
+			PickDepot = T.depot;
+		}
 		if (PickStation || PickDepot) { Game->AddOrderPicked(PickStation, PickDepot); }
 		return;
 	}

@@ -1,0 +1,167 @@
+# Playtest 2a, session 4: every control of the new interface once, on the title and the demo railway (a sandbox),
+# then New map. Run with -wbdemo (the game opens on the demo as without a script):
+#   tools/game/run.sh pt-controls tools/game/scripts/play2_controls.txt --res 3440x1440 -wbdemo
+preset 3
+world camps 1
+title
+wait 40
+jshot p4_00_title
+xmouse ui:menu_newmap
+wait 30
+jshot p4_01_title_hover_new
+xmouse ui:menu_settings
+xclick
+wait 20
+jshot p4_02_settings
+xmouse ui:set_lang_nl
+xclick
+wait 20
+jshot p4_03_settings_nl
+xmouse ui:set_lang_en
+xclick
+wait 10
+xmouse ui:set_close
+xclick
+wait 10
+xmouse ui:menu_explore
+xclick
+wait 40
+expect screen none
+expect sandbox on
+jshot p4_04_explore
+# the bar, button by button: hover (name and key), click (its tray or tool)
+xmouse ui:tool_signal
+wait 30
+jshot p4_05_hover_signal
+xclick
+wait 20
+jshot p4_06_signal_tray
+xmouse ui:tool_works
+wait 30
+jshot p4_07_hover_works
+xclick
+wait 20
+jshot p4_08_works_tray
+xmouse ui:group_land
+xclick
+wait 20
+jshot p4_09_land_tray
+xkey Escape
+xmouse ui:trains
+xclick
+wait 20
+jshot p4_10_train_list
+expect panel trains
+# a train's panel from the list
+xmouse ui:open_train_1
+xclick
+wait 20
+jshot p4_11_train_panel
+expect panel train
+xmouse ui:order_sel_0
+xclick
+wait 10
+xmouse ui:order_nonstop_0
+wait 30
+jshot p4_12_nonstop_hover
+xmouse ui:train_follow
+wait 30
+jshot p4_13_follow_hover
+xclick
+waitsec 3
+jshot p4_14_following
+xmouse ui:train_clone
+wait 30
+jshot p4_15_clone_hover
+xmouse ui:dock_close
+xclick
+wait 10
+# the stock strip and the icon tray
+xmouse 120 70
+wait 30
+jshot p4_16_stock_hover
+xmouse ui:news_top
+wait 30
+jshot p4_17_news_hover
+# the research tree: open, scroll, Esc
+xmouse ui:research_open
+wait 30
+jshot p4_18_research_hover
+xclick
+wait 20
+jshot p4_19_research
+xwheel -3
+wait 10
+jshot p4_20_research_scrolled
+xkey Escape
+wait 10
+expect screen none
+jshot p4_21_research_closed
+# a station's panel by clicking its sign
+xmouse sign:1
+xclick
+wait 20
+jshot p4_22_station_panel
+xkey Escape
+# undo and redo of a build (free in the sandbox)
+tool track
+cam 60 60 -40 30
+wait 20
+xdrag tile:58.5,70.5 tile:66.5,70.5 20
+wait 20
+jshot p4_23_built
+xkey Z ctrl
+wait 20
+jshot p4_24_undone
+xkey Y ctrl
+wait 20
+jshot p4_25_redone
+xkey Escape
+# F8 in play
+xkey F8
+waitsec 1.5
+jshot p4_26_f8
+xtype playtest_controls
+xkey Enter
+waitsec 1
+jshot p4_27_f8_saved
+# speed keys as shown on hover
+xmouse ui:speed_4
+wait 30
+jshot p4_28_speed_hover
+xmouse ui:speed_0
+wait 30
+jshot p4_29_pause_hover
+xclick
+wait 10
+# Esc and New map from the game
+xkey Escape
+wait 20
+jshot p4_30_menu_in_game
+expect screen menu
+xmouse ui:menu_newmap
+xclick
+wait 60
+expect screen none
+expect sandbox off
+expect camps_min 6
+jshot p4_31_new_map
+xmouse ui:research_open
+xclick
+wait 20
+jshot p4_32_research_fresh
+xmouse ui:research_select_1
+wait 30
+jshot p4_33_node_hover
+xclick
+wait 20
+jshot p4_34_node_switched
+expect node 1 selected
+xmouse ui:research_select_0
+xclick
+wait 20
+expect node 0 selected
+xkey Escape
+wait 10
+jshot p4_35_back
+quit

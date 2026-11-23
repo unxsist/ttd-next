@@ -157,22 +157,24 @@ trains share the line; two minutes more for the town link; a minute and a half m
 same sawmill on its own line (signalled by Suggest); after A stronger engine, a minute and a half for a third camp
 with a sawmill of its own.
 
-| What | Minutes |
-|---|---|
-| The first timber | 0.7 |
-| A short river bridge (60 timber) can be paid | 1.3 |
-| A second engine (120 timber, about two round trips) can be paid | 4.1 |
-| The second train bought and waiting in its depot | 4.6 |
-| Signalling opens | 10.1 |
-| Both trains share the signalled line | 11.6 |
-| The second camp's train starts | 15.1 |
-| A stronger engine opens | 25.3 |
-| The third camp's train starts | 26.8 |
-| Bridges and tunnels opens | 45.7 (about 1,500 timber in hand: a long bridge of ten tiles costs 800, a six-tile tunnel 720) |
+| What | Minutes | Timber in the stock |
+|---|---|---|
+| The first timber | 0.7 | 1 |
+| A short river bridge (60 timber) can be paid | 1.3 | 60 |
+| A second engine (120 timber, about two round trips) can be paid | 4.1 | 120 |
+| The second train bought and waiting in its depot | 4.6 | 0 |
+| Signalling opens (240 made in all) | 10.1 | 120 |
+| Both trains share the signalled line | 11.6 | 95 |
+| The second camp's train starts (its line costs only the engine) | 15.1 | 25 |
+| A stronger engine opens (700 made in all) | 24.8 | 425 (the tender engine is 300) |
+| The third camp's train starts | 26.3 | 385 |
+| Bridges and tunnels opens (1,550 made in all) | 39.3 | 1,155 (a ten-tile long bridge is 800, a six-tile tunnel 720) |
 
-The test holds each time in a window (a short bridge within 4 minutes, the second engine 2 to 7, Signalling 9 to 11.5,
-A stronger engine 21 to 29, Bridges and tunnels 39 to 51), so a change of the numbers that breaks the pace shows at
-once.
+The research deeds count everything made since the game began (rule 17, changed). The test holds each time in a
+window (a short bridge within 4 minutes, the second engine 2 to 7, Signalling 9 to 11.5, A stronger engine 21 to 27,
+Bridges and tunnels 37 to 43), and checks that the second camp's line costs nothing but its engine, so a change of
+the numbers that breaks the pace shows at once. With the first camp alone (`chain-first.txt`) the nodes open at about
+10, 34 and 76 minutes.
 
 ## Sandbox
 

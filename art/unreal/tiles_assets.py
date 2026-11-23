@@ -194,6 +194,8 @@ def livery_tex(slot, st):
 TEXTURED.update({"dc_rock": ("tex_stone", 1.6, True, 0.8)})
 # step 2a (art-works): the works' trodden yards (world projected, so neighbouring parts meet) and the huts' boarded roofs
 TEXTURED.update({"wk_ground": ("tex_road_gravel", 3.0, True, 0.6), "wk_felt": ("tex_weatherboard", 1.5, False, 0.8)})
+# step 2b (art-age): the pit's and the ironworks' ash yard, the mine's crag; the ironworks' casting floor glows
+TEXTURED.update({"wk_cinder": ("tex_road_gravel", 3.0, True, 0.6), "wk_rock": ("tex_stone", 3.0, True, 0.6)})
 MP = unreal.MaterialProperty
 SS = unreal.MaterialSamplerType
 

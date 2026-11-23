@@ -256,6 +256,7 @@ def roof_boards(g, x0, x1, y0, y1, ze, pitch, slot="wk_felt", over=0.3):
 # ------------------------------------------------------------------ the woodcutters' camp
 
 CAMP_PILE = (3.2, 11.4)      # x range of the log pile (along the bank)
+CAMP_CRANE = (14.0, 6.0, 1.1)   # 2b: where the yard crane stands on the bank
 
 
 def log_hut(g, x0, y0, x1, y1, rng, door_side="+x", h=2.3):
@@ -369,20 +370,7 @@ def camp():
     # skids from the pile up onto the bank, for rolling logs
     for y in (-8.5, -3.0, 3.0, 8.5):
         bar(g, (CAMP_PILE[1] - 0.3, y, 0.05), (bx0 + 0.6, y, bh + 0.02), 0.2, 0.16, "wk_sticker", col=tone(rng))
-    # a timber derrick on the bank: a guyed mast with a boom swung over the pile (the camp's silhouette from far)
-    mx, my, mz = 14.0, 6.0, bh
-    top = (mx, my, mz + 7.5)
-    cyl(g, (mx, my, mz), top, 0.16, "tw_timber", n=8, r1=0.11)
-    box(g, mx - 0.5, my - 0.5, mz, mx + 0.5, my + 0.5, mz + 0.2, "tw_timber")
-    tip = (8.2, 2.8, mz + 5.6)
-    cyl(g, (mx - 0.2, my, mz + 1.0), tip, 0.12, "tw_timber", n=8, r1=0.08)
-    bar(g, top, tip, 0.03, 0.03, "vh_rope")                                   # the topping lift
-    bar(g, tip, (tip[0], tip[1], 2.4), 0.03, 0.03, "wk_iron")                 # the hook's chain
-    box(g, tip[0] - 0.12, tip[1] - 0.12, 2.25, tip[0] + 0.12, tip[1] + 0.12, 2.4, "wk_iron")
-    for gx, gy in ((15.6, 15.2), (15.6, -3.0), (5.0, 13.5)):                  # guy ropes to stakes
-        bar(g, top, (gx, gy, 0.15 if gx < 12 else mz + 0.1), 0.025, 0.025, "vh_rope")
-        box(g, gx - 0.08, gy - 0.08, -0.2 if gx < 12 else mz - 0.2, gx + 0.08, gy + 0.08, (0.35 if gx < 12 else mz + 0.25), "tw_timber")
-    cyl(g, (mx + 0.35, my - 0.4, mz + 0.9), (mx + 0.35, my + 0.4, mz + 0.9), 0.18, "tw_wood", n=10)    # its winch drum
+    # (2b: the derrick left this mesh; the yard crane wk_crane_* stands at CAMP_CRANE, the notes of step 2b-assets section 6)
     # a hand winch on the bank: a timber frame with a drum and handles (for hauling logs up)
     hx, hy = 14.0, 11.0
     for dy in (-0.6, 0.6):
@@ -454,7 +442,8 @@ def camp():
     box(g, -3.45, 7.92, 0.58, -3.3, 8.08, 0.72, "wk_steel")
     TW.barrel(g, -3.6, 10.2, h=0.9, r=0.3)
     TW.barrel(g, -2.9, 10.6, h=0.9, r=0.3)
-    META["wk_camp"] = {"origin": "the centre of the 2 x 2 footprint on the ground; +X the open side (the loading bank)", "smoke": smoke}
+    META["wk_camp"] = {"origin": "the centre of the 2 x 2 footprint on the ground; +X the open side (the loading bank)", "smoke": smoke,
+                       "points": {"crane": list(CAMP_CRANE)}, "parts": {"crane": {"at": list(CAMP_CRANE), "out_deg": 0, "rest_deg": 150}}}
     return g
 
 
@@ -534,13 +523,7 @@ def saw_frame(g, x, y, rng):
         box(g, x - 0.22, y + dy - 0.18, z0 - 0.5, x + 0.22, y + dy + 0.18, z0 + 3.6, "wk_engine")
         box(g, x - 0.3, y + dy - 0.26, z0 + 3.4, x + 0.3, y + dy + 0.26, z0 + 3.7, "wk_iron")
     box(g, x - 0.25, y - 1.4, z0 + 3.6, x + 0.25, y + 1.4, z0 + 3.95, "wk_engine")         # the top beam
-    box(g, x - 0.1, y - 0.85, z0 + 0.75, x + 0.1, y + 0.85, z0 + 0.95, "wk_iron")         # the sash
-    box(g, x - 0.1, y - 0.85, z0 + 2.4, x + 0.1, y + 0.85, z0 + 2.6, "wk_iron")
-    for k in range(6):
-        yy = y - 0.6 + k * 0.24
-        box(g, x - 0.06, yy - 0.006, z0 + 0.95, x + 0.06, yy + 0.006, z0 + 2.4, "wk_steel")
-    # the flywheel beside the frame (half under the floor, the upper half shows)
-    wheel(g, (x + 0.9, y + 1.65, z0 + 0.4), 1.1, 0.08, "wk_engine", spokes=6)
+    # (2b: the sash with its blades is wk_sawmill_saw, the flywheel wk_sawmill_wheel outside the shed: sawmill_saw, sawmill_wheel)
     # the carriage rails along x and the carriage with a log, half sawn
     for dy in (-0.5, 0.5):
         box(g, SHED[0] + 0.6, y + dy - 0.04, z0, SHED[1] - 4.0, y + dy + 0.04, z0 + 0.08, "wk_iron")
@@ -640,7 +623,8 @@ def sawmill():
         TW.opoly(g, [(x, by0, bh), (x, by1, bh), (x + s * 3.0, by1, 0.0), (x + s * 3.0, by0, 0.0)], "tw_stone", np.array([s, 0, 1.0]))
         TW.opoly(g, [(x, by0, bh), (x + s * 3.0, by0, 0.0), (x, by0, 0.0)], "tw_stone", np.array([0, -1, 0.0]))
         TW.opoly(g, [(x, by1, bh), (x + s * 3.0, by1, 0.0), (x, by1, 0.0)], "tw_stone", np.array([0, 1, 0.0]))
-    hand_crane(g, 2.0, -13.4, rng)
+    # (2b: the hand crane left this mesh; the yard crane wk_crane_* stands at MILL_CRANE)
+    flywheel_frame(g)
     # bollards / a few sacks of sawdust and a barrow on the bank
     for k in range(3):
         g.box((-6.0 + k * 0.7, -13.2, bh + 0.3), (0.55, 0.4, 0.5), "vh_sack", yaw=float(rng.uniform(-0.2, 0.2)), col=tone(rng))
@@ -689,7 +673,62 @@ def sawmill():
     TW.paling(g, (-11.0, 15.6), (23.6, 15.6), h=1.1, gaps=((4.0, 7.5),), slot="tw_fence")
     TW.paling(g, (23.6, 15.6), (23.6, -11.8), h=1.1, slot="tw_fence")
     META["wk_sawmill"] = {"origin": "the centre of the 3 x 2 footprint on the ground; logs in at -X, timber out at +X, the loading bank along -Y",
-                          "smoke": [list(SMOKE)], "smoke_name": "wk_sawmill.smoke"}
+                          "smoke": [list(SMOKE)], "smoke_name": "wk_sawmill.smoke",
+                          "points": {"crane": list(MILL_CRANE), "wheel": list(MILL_WHEEL), "saw": [SAW_AT[0], SAW_AT[1], FLOOR + 1.675]},
+                          "parts": {"crane": {"at": list(MILL_CRANE), "out_deg": -90, "rest_deg": 60},
+                                    "wk_sawmill_wheel": {"turns": "about Y", "at": list(MILL_WHEEL)},
+                                    "wk_sawmill_saw": {"slides": [0, 0, 0.3], "note": "in place; up and down by +-0.3"}}}
+    return g
+
+
+
+SAW_AT = (-1.0, 1.0)             # the saw frame in the shed
+MILL_WHEEL = (-0.1, -4.75, 1.9)  # 2b: the saw's flywheel, outside the shed's bank side where the game camera sees it
+MILL_CRANE = (14.0, -13.9, 1.1)  # 2b: where the yard crane stands on the bank
+
+
+def flywheel_frame(g):
+    """The flywheel's outer bearing on a timber A-frame beside the shed, its shaft into the shed, a low guard rail."""
+    wx, wy, wz = MILL_WHEEL
+    yo = wy - 0.42
+    for sx in (-1, 1):
+        bar(g, (wx + sx * 0.95, yo, 0.0), (wx, yo, wz + 0.05), 0.2, 0.2, "tw_timber")
+    box(g, wx - 1.2, yo - 0.2, -0.3, wx + 1.2, yo + 0.2, 0.16, "tw_stone")
+    box(g, wx - 0.2, yo - 0.14, wz - 0.16, wx + 0.2, yo + 0.14, wz + 0.2, "wk_iron")
+    cyl(g, (wx, yo, wz), (wx, SHED[2] + 0.6, wz), 0.07, "wk_iron", n=8)
+    for sx in (-1, 1):                                             # the guard: posts and a rail on the open side
+        box(g, wx + sx * 1.75 - 0.06, yo - 0.5, 0.0, wx + sx * 1.75 + 0.06, yo - 0.38, 1.1, "tw_timber")
+    bar(g, (wx - 1.75, yo - 0.44, 1.05), (wx + 1.75, yo - 0.44, 1.05), 0.08, 0.08, "tw_timber")
+
+
+@part("wk_sawmill_saw", origin="as wk_sawmill (in place): slides up and down by +-0.3 m")
+def sawmill_saw():
+    """The saw's sash: two crossheads and the blades between them, running in the frame's columns."""
+    g = C.Geo()
+    x, y = SAW_AT
+    z0 = FLOOR
+    box(g, x - 0.1, y - 0.85, z0 + 0.75, x + 0.1, y + 0.85, z0 + 0.95, "wk_iron", bottom=True)
+    box(g, x - 0.1, y - 0.85, z0 + 2.4, x + 0.1, y + 0.85, z0 + 2.6, "wk_iron", bottom=True)
+    for s in (-1, 1):
+        box(g, x - 0.07, y + s * 0.85 - 0.05, z0 + 0.75, x + 0.07, y + s * 0.85 + 0.05, z0 + 2.6, "wk_iron")
+    for k in range(6):
+        yy = y - 0.6 + k * 0.24
+        box(g, x - 0.07, yy - 0.008, z0 + 0.95, x + 0.07, yy + 0.008, z0 + 2.4, "wk_steel")
+    return g
+
+
+@part("wk_sawmill_wheel", origin="on the axle, the axle along Y: turn about Y", place=list(MILL_WHEEL))
+def sawmill_wheel():
+    """The flywheel, 2.8 m across: a heavy rim, six curved-looking spokes, a hub; engine green with a bright rim."""
+    g = C.Geo()
+    r = 1.4
+    g.lathe([(r - 0.2, -0.12), (r, -0.12), (r, 0.12), (r - 0.2, 0.12), (r - 0.2, -0.12)], "wk_engine", axis="y", n=28, smooth=False, cap0=False, cap1=False)
+    g.lathe([(r + 0.005, -0.09), (r + 0.005, 0.09)], "wk_steel", axis="y", n=28, smooth=False, cap0=False, cap1=False)
+    for k in range(6):
+        a = 2 * math.pi * k / 6
+        bar(g, (0.2 * math.sin(a), 0, 0.2 * math.cos(a)), ((r - 0.15) * math.sin(a), 0, (r - 0.15) * math.cos(a)), 0.12, 0.14, "wk_engine")
+    g.lathe([(0.0, -0.2), (0.3, -0.2), (0.3, 0.2), (0.0, 0.2)], "wk_engine", axis="y", n=12, smooth=False)
+    box(g, -0.12, -0.14, r - 0.5, 0.12, 0.14, r - 0.2, "vh_brass", bottom=True)      # a brass oiler on one spoke: the turn shows
     return g
 
 

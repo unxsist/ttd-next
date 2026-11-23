@@ -75,8 +75,13 @@ struct FuelView {
   int32_t crawling = 0;       // trains crawling now
   int32_t burnt_recent = 0;   // coal burnt in the last kRecentTicks (five game minutes)
   int32_t loaded_recent = 0;  // coal loaded onto trains in the last kRecentTicks
-  bool low = false;           // engines burn coal and less than kCoalLowPerEngine per engine is left
+  bool low = false;           // engines burn coal and little is left: less than kCoalLowPerEngine per engine, or
+                              // less than they burnt in the last kCoalLowMinutes (the chip's warning)
   bool out = false;           // engines burn coal and none is left
+  // round 2
+  int32_t minutes_left = -1;  // game minutes the coal lasts at the rate of the last five minutes with nothing
+                              // coming in (-1: nothing burnt lately)
+  int32_t burn_per_minute = 0;  // coal burnt a game minute over the last five
 };
 FuelView fuel(const Sim& sim);
 

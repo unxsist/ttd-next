@@ -965,6 +965,11 @@ int main(int argc, char** argv) {
             if (!id || tw.id == id) have = std::max<long long>(have, tw.houses);
           good = have >= std::atoll(v2.c_str());
           if (!good) std::printf("  (%lld houses)\n", have);
+        } else if (what == "coallow") {  // round 2: expect coallow 0|1 (the chip's warning)
+          good = wb::fuel(sim).low == (std::atoi(arg.c_str()) != 0);
+          if (!good) std::printf("  (coal %lld, %d a minute)\n", (long long)wb::fuel(sim).coal, wb::fuel(sim).burn_per_minute);
+        } else if (what == "crawling") {  // expect crawling <at least this many trains>
+          good = wb::fuel(sim).crawling >= std::atoi(arg.c_str());
         } else if (what == "ageclosed") {
           good = wb::age_closed(sim) == (std::atoi(arg.c_str()) != 0);
         } else if (what == "asleep") {  // expect asleep <works> 0|1
@@ -1297,9 +1302,9 @@ int main(int argc, char** argv) {
         if (!ok) ++failed;
       } else if (op == "fuel") {  // 2b: the coal, the engines, each burning train
         const wb::FuelView f = wb::fuel(sim);
-        std::printf("fuel: coal %lld, engines %d, crawling %d, burnt recently %d, loaded recently %d%s%s\n",
-                    (long long)f.coal, f.engines, f.crawling, f.burnt_recent, f.loaded_recent, f.low ? ", low" : "",
-                    f.out ? ", out" : "");
+        std::printf("fuel: coal %lld, engines %d, crawling %d, burnt recently %d, loaded recently %d, minutes left %d%s%s\n",
+                    (long long)f.coal, f.engines, f.crawling, f.burnt_recent, f.loaded_recent, f.minutes_left,
+                    f.low ? ", low" : "", f.out ? ", out" : "");
         for (const wb::TrainInfo& ti : sim.trains()) {
           const wb::TrainFuel tf = wb::train_fuel(sim, ti.id);
           if (tf.burns)

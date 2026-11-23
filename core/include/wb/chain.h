@@ -67,11 +67,12 @@ constexpr int32_t kIronTicksPerIron = 45;     // an ironworks smelts one ore and
 constexpr int32_t kIronPile = 60;             // the iron shown in its yard
 constexpr int32_t kInputPileShown = 120;      // a works' input pile is drawn full at this many (it takes any amount)
 // fuel (the tank engine burns nothing, ever)
-constexpr int32_t kFuelTenderPer100Tiles = 12; // coal a tender engine burns over 100 tiles, running alone
-constexpr int32_t kFuelGoodsPer100Tiles = 18;  // coal a goods engine burns over 100 tiles, running alone
+constexpr int32_t kFuelTenderPer100Tiles = 16; // coal a tender engine burns over 100 tiles, running alone
+constexpr int32_t kFuelGoodsPer100Tiles = 22;  // coal a goods engine burns over 100 tiles, running alone
 constexpr int32_t kFuelWagonPer100Tiles = 2;   // more for every wagon behind a burning engine
 constexpr int32_t kCrawlPercent = 30;         // out of coal: this share of its top speed
-constexpr int64_t kCoalLowPerEngine = 15;     // the coal chip warns below this much coal per burning engine
+constexpr int64_t kCoalLowPerEngine = 30;     // the coal chip warns below this much coal per burning engine ...
+constexpr int32_t kCoalLowMinutes = 5;        // ... or below what the engines burnt in the last five game minutes
 // passengers
 constexpr int32_t kCoachSeats = 30;           // passengers in a coach
 constexpr int32_t kPassengerTicksPerHouse = 1200;  // each house in a station's reach sends one passenger every 40 seconds
@@ -102,7 +103,7 @@ constexpr int kWagonsStart = 6;               // a train of more than six wagons
 // research deeds of the age (Signalling and Bridges and tunnels keep the amounts above)
 constexpr int64_t kDeedCoalTimber = 700;          // Coal: timber made ...
 constexpr int64_t kDeedCoalCamps = 2;             // ... and camps served
-constexpr int64_t kDeedEngineCoal = 700;          // A stronger engine (on an age map): coal loaded ... (and kDeedEngineTowns)
+constexpr int64_t kDeedEngineCoal = 300;          // A stronger engine (on an age map): coal loaded ... (and kDeedEngineTowns)
 constexpr int64_t kDeedPassengerCarried = 2250;    // Passenger service: passengers carried ...
 constexpr int64_t kDeedPassengerHouses = 12;      // ... and a served town of this many houses (a village)
 constexpr int64_t kDeedSuppliesCarried = 3000;    // Town supplies: passengers carried ...
@@ -429,6 +430,7 @@ enum class ChainEventKind : uint8_t {
   SourceWoke = 8,    // source `works` woke (its node opened); `tile` its south-west tile
   SiteStarted = 9,   // a building site began in `town` at `tile` (a house or a piece of street)
   HouseRebuilt = 10, // round 2: a house in `town` at `tile` stands again, rebuilt larger (or as a landmark)
+  CoalLow = 11,      // round 2: the coal chip's warning came on (FuelView::low): engines burn and little is left
 };
 struct ChainEvent {
   uint64_t seq = 0;

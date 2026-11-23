@@ -48,9 +48,12 @@ add_test(NAME chain_pace COMMAND wb_headless --seed 1 --towns 1 --rivers 1 --fie
 # 2b (core-age): the first age on a fresh world map with pits and mines, played lean: coal, passengers, towns that
 # grow, the ironworks, the ten nodes, a save loaded back in the middle, the gate (4 h 18 min of game time, 5 s)
 add_test(NAME age_first COMMAND wb_headless --seed 1 --towns 1 --rivers 1 --fields 1 --camps 1 --mines 1 --script ${CMAKE_CURRENT_SOURCE_DIR}/tests/scripts/age-first.txt)
-# 2b: the pace of the whole age at normal speed, played the natural way (Signalling about 10 minutes, a node about
-# every 15 to 20 minutes, the gate at about three hours), each node in a window
-add_test(NAME age_pace COMMAND wb_headless --seed 1 --towns 1 --rivers 1 --fields 1 --camps 1 --mines 1 --script ${CMAKE_CURRENT_SOURCE_DIR}/tests/scripts/age-pace-seed1.txt)
+# 2b: the pace of the whole age at normal speed, played the natural way with a layout the script finds itself
+# (Signalling within about 10 minutes, a node about every 15 to 20 minutes, the gate at about three hours), on
+# several maps
+foreach(seed 1 3)
+  add_test(NAME age_pace_${seed} COMMAND wb_headless --seed ${seed} --towns 1 --rivers 1 --fields 1 --camps 1 --mines 1 --script ${CMAKE_CURRENT_SOURCE_DIR}/tests/scripts/age-pace.txt)
+endforeach()
 # 2b: the soak: twenty trains on the age map, ten game hours, saved and loaded back every five game minutes beside a
 # copy that never is; the two must agree at every save (about a minute: most of it finding the lines)
 add_test(NAME age_soak COMMAND wb_headless --seed 1 --towns 1 --rivers 1 --fields 1 --camps 1 --mines 1 --script ${CMAKE_CURRENT_SOURCE_DIR}/tests/scripts/age-soak.txt)

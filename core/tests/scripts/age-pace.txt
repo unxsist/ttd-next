@@ -51,8 +51,6 @@ routebuild k a12 fit ironworks
 untilstock timber 120 30000
 linetrain tank coal 3 full
 clock the coal train starts
-untilnode 3 200000
-clock Bridges and tunnels opens
 untilnode 2 200000
 clock A stronger engine opens
 # ---- a minute, then the passenger train becomes a tender engine with five coaches ----
@@ -60,6 +58,8 @@ tick 1800
 useline 3
 lineswap tender coach 5
 clock the tender engine runs the passengers
+untilnode 3 200000
+clock Bridges and tunnels opens
 untilnode 7 300000
 clock Passenger service opens
 # ---- Town supplies, Iron and A goods engine in whatever order the map opens them (`on <node>` runs once it is open) ----

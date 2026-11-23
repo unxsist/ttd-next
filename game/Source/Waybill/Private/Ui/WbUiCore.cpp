@@ -2027,12 +2027,12 @@ FString FWbDraw::Num(int64 V)
 	return bNeg ? TEXT("-") + Out : Out;
 }
 
-void FWbDraw::Ticket(const FWbRect& R, const FWbCol& FillC, float NotchR, const FWbCol& EdgeC, int32 Rules, float Alpha, float Inset, float RuleAlpha)
+void FWbDraw::Ticket(const FWbRect& R, const FWbCol& FillC, float NotchR, const FWbCol& EdgeC, int32 Rules, float Alpha, float Inset, float RuleAlpha, const FWbCol* RuleC)
 {
 	if (Alpha <= 0.0f || R.W <= 0.0f || R.H <= 0.0f) { return; }
 	FCmd& Cmd = Add(EType::Ticket);
 	Cmd.R = R; Cmd.C = FillC.MulA(Alpha); Cmd.C2 = EdgeC.MulA(Alpha);
-	Cmd.C3 = L.Rule.WithA((RuleAlpha < 0.0f ? L.RuleA : RuleAlpha) * Alpha);
+	Cmd.C3 = (RuleC ? *RuleC : L.Rule).WithA((RuleAlpha < 0.0f ? L.RuleA : RuleAlpha) * Alpha);
 	Cmd.Radii = FVector4f(FMath::Max(0.0f, NotchR), 0, 0, 0);
 	Cmd.P0 = float(Rules); Cmd.P1 = Inset < 0.0f ? L.RuleInset : Inset; Cmd.P2 = L.RuleGap;
 }
@@ -2060,6 +2060,21 @@ void FWbDraw::Stamp(float Cx, float Cy, float Size, float Alpha)
 	if (FWbUiPictures::Get().Has(FName(TEXT("mark_stamp")))) { Picture(FName(TEXT("mark_stamp")), R, FWbCol(1, 1, 1, Alpha)); return; }
 	Stroke(R.Inset(Size * 0.06f), L.Stamp.MulA(Alpha), Size * 0.44f, FMath::Max(1.5f, Size * 0.09f), false);
 	IconBold(FName(TEXT("check")), R.X + Size * 0.22f, R.Y + Size * 0.22f, Size * 0.56f, L.Stamp.MulA(Alpha));
+}
+
+void FWbDraw::Tag(const FWbRect& R, const FWbCol& FillC, const FWbCol& EdgeC, float Alpha, const FWbCol* RuleC)
+{
+	if (!GWbTicket) { Fill(R, FillC.MulA(Alpha), 4.0f); Stroke(R, EdgeC.MulA(Alpha), 4.0f); return; }
+	const bool bRule = R.H >= 22.0f;
+	Ticket(R, FillC, FMath::Min(3.5f, R.H * 0.16f), EdgeC, bRule ? 1 : 0, Alpha, 2.0f, RuleC ? 0.55f : 0.28f, RuleC);
+	if (!RuleC) { Paper(R.Inset(1.0f), Alpha); }
+}
+
+void FWbDraw::Label(const FWbRect& R, float Alpha)
+{
+	if (!GWbTicket) { Fill(R, L.Well.MulA(Alpha), L.RadiusWell); Stroke(R, L.Edge.MulA(Alpha), L.RadiusWell); return; }
+	Ticket(R, L.Well, L.NotchWell, L.WellEdge, FMath::Min(R.W, R.H) >= 22.0f ? 1 : 0, Alpha, 2.5f, L.FrameA);
+	Paper(R.Inset(1.0f), 0.8f * Alpha);
 }
 
 void FWbDraw::Eyelet(float Cx, float Cy, float Radius, float Alpha)

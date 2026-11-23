@@ -300,7 +300,7 @@ struct FWbLook
 	FWbCol Stamp = FWbCol::Hex(0x8E2A22);
 	float RuleA = 0.42f, FrameA = 0.26f, LeaderA = 0.42f;   // a card's double rule, a well's label frame, a leader's dots
 	float Notch = 6.0f, NotchWell = 2.5f;                  // the concave cut of a card's corners, of a well's
-	float RuleInset = 3.5f, RuleGap = 2.0f;                // the double rule: how far inside the edge, the gap between
+	float RuleInset = 2.5f, RuleGap = 1.8f;                // the double rule: how far inside the edge, the gap between
 	float PaperA = 0.85f;                                  // how strongly the paper's grain shows (tune ui.paper)
 	TArray<FWbShadowLayer> Shadow = { { 0.0f, 3.0f, 9.0f, FWbCol::Hex(0x3C2A14, 0.24f) }, { 0.0f, 1.0f, 2.0f, FWbCol::Hex(0x3C2A14, 0.12f) } };
 	TArray<FWbShadowLayer> ShadowLift = { { 0.0f, 5.0f, 14.0f, FWbCol::Hex(0x3C2A14, 0.24f) }, { 0.0f, 1.0f, 3.0f, FWbCol::Hex(0x3C2A14, 0.14f) } };
@@ -318,6 +318,9 @@ struct FWbLook
 	FWbFont Name(float Size = 0.0f) const { return FWbFont::W(500, Size > 0.0f ? Size : FsName); }
 	FWbFont Title() const { return GWbTicket ? FWbFont::Tight(FsTitle + 1.0f, 0.0f, 600).Caps(0.04f) : FWbFont::W(600, FsTitle); }
 	FWbFont Key() const { return FWbFont::Tight(FsKey); }
+	/** A card's heading at a size (a train's, a station's, a town's name): ticket: the condensed face in capitals, a little
+	 *  larger (capitals read smaller); else bold. */
+	FWbFont Head(float Size) const { return GWbTicket ? FWbFont::Tight(Size + 1.0f, 0.0f, 600).Caps(0.035f) : FWbFont::W(700, Size); }
 	/** ticket: a small label in capitals with wide spacing (a timetable's column heads). */
 	FWbFont Label(float Size = 10.0f) const { return FWbFont::W(600, Size).Caps(0.1f); }
 };
@@ -510,12 +513,17 @@ public:
 	void Leader(float X0, float X1, float Y, float Alpha = 1.0f);
 	/** A ticket's shape: corners cut in a small concave notch (Notch reference px; 0: square), the fill, a hair-thin
 	 *  edge, and Rules printed rules inside (0, 1 or 2: a double rule at the look's inset). One draw call. */
-	void Ticket(const FWbRect& R, const FWbCol& FillC, float Notch, const FWbCol& EdgeC, int32 Rules = 0, float Alpha = 1.0f, float Inset = -1.0f, float RuleAlpha = -1.0f);
+	void Ticket(const FWbRect& R, const FWbCol& FillC, float Notch, const FWbCol& EdgeC, int32 Rules = 0, float Alpha = 1.0f, float Inset = -1.0f, float RuleAlpha = -1.0f, const FWbCol* RuleC = nullptr);
 	/** The paper's fine grain laid over R (Content/Ui/paper.png, tiled; ui.paper). Alpha multiplies the look's PaperA. */
 	void Paper(const FWbRect& R, float Alpha = 1.0f);
 	/** The round ink stamp of a finished thing (the picture mark_stamp; a ring with a tick in the stamp's ink where the
 	 *  atlas lacks it), Size reference px across. */
 	void Stamp(float Cx, float Cy, float Size, float Alpha = 1.0f);
+	/** A tag in the world (a station's sign, a works' chip, a town's chip, a train's name): a slip of ticket card with a
+	 *  hair-thin edge and, when tall enough, one printed rule inside. bDark: a dark card with cream print (a town's name). */
+	void Tag(const FWbRect& R, const FWbCol& FillC, const FWbCol& EdgeC, float Alpha = 1.0f, const FWbCol* RuleC = nullptr);
+	/** A label that is not a control (a fact, a box of figures): the well's look at rest. */
+	void Label(const FWbRect& R, float Alpha = 1.0f);
 	/** A small punched eyelet (a luggage label's hole) at a centre. */
 	void Eyelet(float Cx, float Cy, float Radius, float Alpha = 1.0f);
 	/** Well draws the eyelet at its top (the stock tray's wells set it round their wells). */

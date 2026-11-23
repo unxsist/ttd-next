@@ -1,0 +1,89 @@
+# n5-ticket: frames of the ticket office look on every screen, on the playtest's own save from the middle of the first
+# age (session 7: C:\ttd\captures\pt3-age7\saves\slot_3.*, copied into this run's saves first). Run twice: once as it
+# is, once with -tune=<a file holding "ui.ticket = 0"> for the same frames in step 2a's look (the "before").
+#   UE_SLOT_SHARE=1 tools/game/run.sh ticket-frames tools/game/scripts/n5_ticket_frames.txt --res 3440x1440
+preset 3
+wait 90
+jshot n5_ticket_title
+loadgame slot 3
+play
+preset 3
+speed 1
+wait 90
+xmouse 1700 900
+waitsec 6
+jshot n5_ticket_world
+# a train's card, as in the screenshot
+open train 1
+wait 40
+expect panel train
+jshot n5_ticket_train
+# the stock tray and the card under the pointer
+xmouse ui:stock_2
+wait 40
+jshot n5_ticket_stock_card
+xmouse 1700 900
+close
+wait 20
+# the bar with a tray folded out, and a hover on a tile
+xmouse ui:group_land
+wait 4
+xclick
+wait 30
+jshot n5_ticket_bar_land
+xmouse ui:tool_raise
+wait 30
+jshot n5_ticket_hover
+xkey Escape
+wait 10
+xmouse ui:tool_works
+wait 4
+xclick
+wait 30
+jshot n5_ticket_bar_works
+xkey Escape
+xmouse 1700 900
+wait 20
+# a depot's card
+open depot 1
+wait 30
+jshot n5_ticket_depot
+close
+wait 10
+# the research tree
+action research_open
+wait 40
+jshot n5_ticket_research
+action research_close
+wait 10
+# the saves screen
+action saves_save
+wait 30
+jshot n5_ticket_saves
+action saves_close
+wait 10
+# settings
+screen settings
+wait 30
+jshot n5_ticket_settings
+xkey F8
+waitsec 1.5
+jshot n5_ticket_f8_settings
+xkey Escape
+waitsec 1
+screen none
+wait 10
+# the F8 note in play
+xkey F8
+waitsec 1.5
+jshot n5_ticket_f8
+xkey Escape
+waitsec 1
+# Dutch
+lang nl
+open train 1
+wait 40
+jshot n5_ticket_train_nl
+close
+lang en
+quit

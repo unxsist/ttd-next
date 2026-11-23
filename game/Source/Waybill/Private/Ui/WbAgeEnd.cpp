@@ -142,7 +142,7 @@ void FWbHud::AgeEnd(float Dt)
 	const FWbArrive Arrive(D, WbKey(TEXT("age_card"), AgeCardAge), R, EWbArrive::Rise);
 	D.Card(R, -1.0f, true);
 	Panes.Add(R);
-	D.TextBox(R.X, R.Y + 24.0f, 36.0f, A ? A->Name + TEXT(" is done") : FString(TEXT("The age is done")), FWbFont::W(700, 26.0f), L.Ink, R.W, 0.5f);
+	D.TextBox(R.X, R.Y + 24.0f, 36.0f, A ? A->Name + TEXT(" is done") : FString(TEXT("The age is done")), L.Head(26.0f), L.Ink, R.W, 0.5f);
 	const float By = R.Y + 84.0f;
 
 	// the door of the age: an arch in teal, its numeral, the gate's picture, every node of the age ticked one by one

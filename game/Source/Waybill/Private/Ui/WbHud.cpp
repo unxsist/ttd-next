@@ -321,7 +321,7 @@ void FWbHud::Settings()
 	const FWbRect R(FMath::RoundToFloat((W - Pw) * 0.5f), FMath::RoundToFloat(FMath::Max(40.0f, (H - Ph) * 0.5f)), Pw, Ph);
 	const FWbArrive Arrive(D, WbKey(TEXT("settings")), R, EWbArrive::Rise);     // ui-alive
 	D.Card(R, -1.0f, true);
-	D.Fill(R, L.CardSolid.WithA(0.6f), L.Radius);
+	if (!GWbTicket) { D.Fill(R, L.CardSolid.WithA(0.6f), L.Radius); }     // ticket: the card is solid enough
 	D.TextBox(R.X + 22.0f, R.Y + 16.0f, 24.0f, TEXT("Settings"), L.Title(), L.Ink);
 	{
 		const FWbRect Cr(R.R() - 16.0f - 30.0f, R.Y + 13.0f, 30.0f, 30.0f);
@@ -330,10 +330,10 @@ void FWbHud::Settings()
 		Tip(FName(TEXT("set_close")), Cr, TEXT("Close"), TEXT("Esc"));
 	}
 	float Y = R.Y + 58.0f;
-	D.Fill(FWbRect(R.X + 22.0f, Y - 8.0f, Pw - 44.0f, 1.0f / FMath::Max(Scale, 0.01f)), L.Divider);
+	D.Leader(R.X + 22.0f, R.R() - 22.0f, Y - 8.0f);     // ticket: a dotted rule
 	auto Row = [&](const TCHAR* Label, const TArray<TPair<FString, FString>>& Options, int32 Chosen)
 	{
-		D.TextBox(R.X + 22.0f, Y, 28.0f, Label, L.Name(12.5f), L.Ink2);
+		D.TextBox(R.X + 22.0f, Y, 28.0f, Label, GWbTicket ? L.Label(11.0f) : L.Name(12.5f), L.Ink2);     // ticket: a small label in spaced capitals
 		float X = R.X + 196.0f;
 		for (int32 i = 0; i < Options.Num(); ++i)
 		{
@@ -345,7 +345,7 @@ void FWbHud::Settings()
 			D.BeginControl(Br);
 			D.Well(Br, St);
 			const float OnT = D.M.To(WbKey(FName(*Options[i].Key)), bOn ? 1.0f : 0.0f, 40.0f);
-			if (OnT > 0.0f) { D.Fill(Br, L.AccentWash.MulA(OnT), L.RadiusWell); D.Stroke(Br, L.Accent.WithA(0.7f * OnT), L.RadiusWell, 1.0f); }
+			if (OnT > 0.0f) { const float Rw = GWbTicket ? 0.0f : L.RadiusWell; D.Fill(Br.Inset(GWbTicket ? 1.0f : 0.0f), L.AccentWash.MulA(OnT), Rw); D.Stroke(Br, L.Accent.WithA(0.7f * OnT), Rw, 1.0f); }
 			D.TextBox(Br.X, Br.Y, Br.H, Options[i].Value, F(bOn ? 600 : 500, 12.0f), FWbCol::Mix(L.Ink, L.Accent, OnT), Br.W, 0.5f);
 			D.EndControl();
 			X += Wd + 5.0f;
@@ -365,7 +365,7 @@ void FWbHud::Settings()
 	// ui-alive: the interface's motion (one setting for all of it)
 	Row(TEXT("Motion"), { { TEXT("set_motion_on"), TEXT("On") }, { TEXT("set_motion_off"), TEXT("Off") } }, S.bUiMotion ? 0 : 1);
 	Y += 4.0f;
-	D.Fill(FWbRect(R.X + 22.0f, Y, Pw - 44.0f, 1.0f / FMath::Max(Scale, 0.01f)), L.Divider);
+	D.Leader(R.X + 22.0f, R.R() - 22.0f, Y);
 	Y += 12.0f;
 	D.Icon(FName(TEXT("keyboard")), R.X + 22.0f, Y + 1.0f, 16.0f, L.Ink2);
 	Y += 26.0f;

@@ -125,7 +125,8 @@ void FWbPanels::SaveScreen()
 			D.Fill(R, D.L.CardSolid, Sz * 0.5f);
 			D.Stroke(R, bAuto ? D.L.Edge : D.L.Accent, Sz * 0.5f, bAuto ? 1.0f : 1.5f, bAuto);
 			const bool bDone = Since > 0.9;
-			BoldIcon(bDone ? FName(TEXT("check")) : FName(TEXT("save")), R.X + Sz * 0.25f, R.Y + Sz * 0.25f, Sz * 0.5f, bDone || !bAuto ? D.L.Accent : D.L.Ink2);
+			if (bDone && GWbTicket) { D.Stamp(R.X + Sz * 0.5f, R.Y + Sz * 0.5f, Sz * 0.66f); }     // ticket: saved, stamped
+			else { BoldIcon(bDone ? FName(TEXT("check")) : FName(TEXT("save")), R.X + Sz * 0.25f, R.Y + Sz * 0.25f, Sz * 0.5f, bDone || !bAuto ? D.L.Accent : D.L.Ink2); }
 			D.PopXf();
 		}
 	}
@@ -165,8 +166,12 @@ void FWbPanels::SaveScreen()
 	const FWbRect Cr((H.W - Cw) * 0.5f, FMath::RoundToFloat((H.H - Chh) * 0.46f), Cw, Chh);
 	ArriveBegin(TEXT("saves_card"), GSaving ? 1 : 0, 0, Cr, 1);
 	D.Card(Cr, -1.0f, true);
-	D.Fill(Cr.Inset(1.0f), D.L.CardSolid, D.L.Radius - 1.0f);
-	D.FillR(FWbRect(Cr.X + 1.0f, Cr.Y + HeadH - 10.0f, Cr.W - 2.0f, Cr.H - HeadH + 9.0f), D.L.WellPress.MulA(0.55f), FVector4f(0.0f, 0.0f, D.L.Radius - 1.0f, D.L.Radius - 1.0f));
+	if (GWbTicket) { D.Leader(Cr.X + Pad, Cr.R() - Pad, Cr.Y + HeadH - 10.0f); }     // ticket: the head ends in a dotted rule
+	else
+	{
+		D.Fill(Cr.Inset(1.0f), D.L.CardSolid, D.L.Radius - 1.0f);
+		D.FillR(FWbRect(Cr.X + 1.0f, Cr.Y + HeadH - 10.0f, Cr.W - 2.0f, Cr.H - HeadH + 9.0f), D.L.WellPress.MulA(0.55f), FVector4f(0.0f, 0.0f, D.L.Radius - 1.0f, D.L.Radius - 1.0f));
+	}
 	// the head: what this screen does as its symbol on a teal disc (the disc: save; the play triangle: load), the
 	// time played in this game while saving, the close button
 	{
@@ -193,7 +198,7 @@ void FWbPanels::SaveScreen()
 	{
 		const FWbRect R(Ox + (i % Cols) * (CardW + Gap), Oy + (i / Cols) * (CardH + Gap), CardW, CardH);
 		if (R.B() < Cr.Y + HeadH - 10.0f || R.Y > Cr.B()) { continue; }
-		const float Rad = D.L.Radius;
+		const float Rad = GWbTicket ? 0.0f : D.L.Radius;     // ticket: square pictures inside a notched card
 		const FWbAgeSave& Sv = Rows[i];
 		const FName Id(*FString::Printf(TEXT("saves_pick_%d"), Sv.Slot));
 		if (!Sv.bUsed)
@@ -203,8 +208,12 @@ void FWbPanels::SaveScreen()
 			const bool bHov = S == EWbLook::Hover || S == EWbLook::Pressed;
 			CtlBegin(R);
 			for (const FWbShadowLayer& L : bHov ? D.L.ShadowLift : D.L.Shadow) { D.Shadow(R, L, Rad); }
-			D.Fill(R, bHov ? D.L.WellHover : D.L.Card, Rad);
-			D.Stroke(R, bHov ? D.L.Accent : D.L.Edge, Rad, bHov ? 2.0f : 1.0f, !bHov);
+			if (GWbTicket) { D.Ticket(R, bHov ? D.L.WellHover : D.L.Card, D.L.Notch, D.L.Edge, 1, 1.0f, 3.0f, 0.3f); D.Paper(R.Inset(1.0f)); if (bHov) { D.Stroke(R.Inset(-1.0f), D.L.Accent, 0.0f, 2.0f, false); } }
+			else
+			{
+				D.Fill(R, bHov ? D.L.WellHover : D.L.Card, Rad);
+				D.Stroke(R, bHov ? D.L.Accent : D.L.Edge, Rad, bHov ? 2.0f : 1.0f, !bHov);
+			}
 			const FWbRect Pd(R.X + R.W * 0.5f - 34.0f, R.Y + R.H * 0.5f - 34.0f, 68.0f, 68.0f);
 			D.Fill(Pd, bHov ? D.L.Accent : D.L.AccentWash, 34.0f);
 			BoldIcon(TEXT("plus"), Pd.X + 18.0f, Pd.Y + 18.0f, 32.0f, bHov ? FWbCol(1, 1, 1, 1) : D.L.Accent);
@@ -218,9 +227,11 @@ void FWbPanels::SaveScreen()
 		const bool bHov = !bAsk && (S == EWbLook::Hover || S == EWbLook::Pressed);
 		CtlBegin(R);
 		for (const FWbShadowLayer& L : bHov || bAsk ? D.L.ShadowLift : D.L.Shadow) { D.Shadow(R, L, Rad); }
-		D.Fill(R, bHov ? D.L.WellHover : D.L.CardSolid, Rad);
-		// the picture of the map at that time (cover-fit); none: two towns on a pale well
-		const FWbRect Pr(R.X, R.Y, R.W, PicH);
+		if (GWbTicket) { D.Ticket(R, bHov ? D.L.WellHover : D.L.CardSolid, D.L.Notch, D.L.Edge, 0); D.Paper(R.Inset(1.0f)); }     // ticket: a card ticket
+		else { D.Fill(R, bHov ? D.L.WellHover : D.L.CardSolid, Rad); }
+		// the picture of the map at that time (cover-fit); none: two towns on a pale well. ticket: printed on the card,
+		// a little inside its edge
+		const FWbRect Pr = GWbTicket ? FWbRect(R.X + 5.0f, R.Y + 5.0f, R.W - 10.0f, PicH - 5.0f) : FWbRect(R.X, R.Y, R.W, PicH);
 		if (UTexture2D* Tex = Sv.Tex)
 		{
 			const float Pa = float(Tex->GetSizeX()) / FMath::Max(1, Tex->GetSizeY()), Sa = Pr.W / Pr.H;
@@ -240,11 +251,19 @@ void FWbPanels::SaveScreen()
 			const FWbFont Nf = FWbFont::W(600, 13.5f, 0.04f);
 			const float Nw = D.TextW(Sv.Name, Nf);
 			const FWbRect Nr(Pr.X + 8.0f, Pr.B() - 28.0f, Nw + 16.0f, 21.0f);
-			D.Fill(Nr, FWbCol(0.08f, 0.06f, 0.04f, 0.46f), 10.5f);
+			D.Fill(Nr, FWbCol(0.08f, 0.06f, 0.04f, 0.46f), GWbTicket ? 0.0f : 10.5f);
 			D.TextBox(Nr.X + 8.0f, Nr.Y, Nr.H, Sv.Name, Nf, FWbCol::Hex(0xFBF7EE, 0.98f));
 		}
-		D.Fill(FWbRect(R.X, Pr.B(), R.W, 1.0f), D.L.Edge);
-		D.Stroke(R, bHov ? D.L.Accent : D.L.Edge, Rad, bHov ? 2.0f : 1.0f, !bHov);
+		if (GWbTicket)
+		{
+			D.Stroke(Pr, D.L.Edge.MulA(1.3f), 0.0f);     // the picture's own hair edge
+			if (bHov) { D.Stroke(R.Inset(-1.0f), D.L.Accent, 0.0f, 2.0f, false); }
+		}
+		else
+		{
+			D.Fill(FWbRect(R.X, Pr.B(), R.W, 1.0f), D.L.Edge);
+			D.Stroke(R, bHov ? D.L.Accent : D.L.Edge, Rad, bHov ? 2.0f : 1.0f, !bHov);
+		}
 		// on the picture: the game's own save (turning arrows) top left; the latest a teal dot beside it; a save from a
 		// newer build cannot be loaded: a padlock
 		{
@@ -265,8 +284,8 @@ void FWbPanels::SaveScreen()
 			const float By = Pr.B() + 1.0f, Bh = InfoH - 1.0f;
 			const int32 Age = FMath::Clamp(Sv.Age, 0, 5);
 			const FWbRect Ap(R.X + 12.0f, By + (Bh - 28.0f) * 0.5f, 40.0f, 28.0f);
-			D.Fill(Ap, D.L.AccentWash, 14.0f);
-			D.Stroke(Ap, D.L.Accent, 14.0f, 1.5f, false);
+			D.Fill(Ap, D.L.AccentWash, GWbTicket ? 0.0f : 14.0f);     // ticket: a stamped box
+			D.Stroke(Ap, D.L.Accent, GWbTicket ? 0.0f : 14.0f, 1.5f, false);
 			D.TextBox(Ap.X, Ap.Y, Ap.H, Roman[Age], D.L.Number(15.0f), D.L.Accent, Ap.W, 0.5f);
 			Tip(FName(*FString::Printf(TEXT("saves_age_%d"), Sv.Slot)), Ap, FString::Printf(TEXT("Age %s"), Roman[Age]), FString());
 			const FWbFont Nf = D.L.Number(14.5f);
@@ -283,7 +302,7 @@ void FWbPanels::SaveScreen()
 		// what the company had: the stock's goods as small chips, and its trains
 		{
 			const float Sy = Pr.B() + InfoH;
-			D.Fill(FWbRect(R.X + 12.0f, Sy, R.W - 24.0f, 1.0f), D.L.Divider);
+			D.Leader(R.X + 12.0f, R.R() - 12.0f, Sy);
 			float Cx = R.X + 10.0f;
 			for (int32 k = 0; k < 3; ++k)
 			{
@@ -301,8 +320,12 @@ void FWbPanels::SaveScreen()
 		{
 			const float A = FMath::Clamp(float((1.6 - (NowS - GSavedAt)) / 0.4), 0.0f, 1.0f);
 			const FWbRect Td(Pr.X + Pr.W * 0.5f - 30.0f, Pr.Y + Pr.H * 0.5f - 30.0f, 60.0f, 60.0f);
-			D.Fill(Td, D.L.Accent.MulA(A), 30.0f);
-			BoldIcon(TEXT("check"), Td.X + 16.0f, Td.Y + 16.0f, 28.0f, FWbCol(1, 1, 1, A));
+			if (GWbTicket) { D.Fill(Td.Inset(-6.0f), D.L.CardSolid.MulA(0.85f * A), 36.0f); D.Stamp(Td.X + 30.0f, Td.Y + 30.0f, 60.0f, A); }     // ticket: stamped
+			else
+			{
+				D.Fill(Td, D.L.Accent.MulA(A), 30.0f);
+				BoldIcon(TEXT("check"), Td.X + 16.0f, Td.Y + 16.0f, 28.0f, FWbCol(1, 1, 1, A));
+			}
 		}
 		else if (!bAsk && bHov)
 		{
@@ -316,7 +339,7 @@ void FWbPanels::SaveScreen()
 		{
 			// the one question, on the card itself: the picture quiet, the bin (or the disc: write over it), a tick and a cross
 			D.FillR(Pr, D.L.CardSolid.WithA(0.84f), FVector4f(Rad, Rad, 0.0f, 0.0f));
-			D.Stroke(R, GAskDelete ? D.L.Neg : D.L.Accent, Rad, 2.0f, false);
+			D.Stroke(GWbTicket ? R.Inset(-1.0f) : R, GAskDelete ? D.L.Neg : D.L.Accent, Rad, 2.0f, false);
 			const float Cy = Pr.Y + Pr.H * 0.5f;
 			const FWbCol Qc = GAskDelete ? D.L.Neg : D.L.Accent;
 			BoldIcon(GAskDelete ? FName(TEXT("trash")) : FName(TEXT("save")), Pr.X + Pr.W * 0.5f - 22.0f, Cy - 56.0f, 44.0f, Qc);

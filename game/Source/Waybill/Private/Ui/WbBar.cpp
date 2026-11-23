@@ -160,7 +160,7 @@ void FWbHud::Bar()
 		}
 		BarLineAlpha = D.M.To(Ka, ActiveX >= 0.0f ? 1.0f : 0.0f, 30.0f);
 		const float Lx = D.M.To(Kx, BarLineX, 32.0f);
-		if (BarLineAlpha > 0.0f && BarLineX >= 0.0f) { D.Fill(FWbRect(Lx + 5.0f, Y + Bh - 3.0f, Bw - 10.0f, 3.0f), L.Accent.MulA(BarLineAlpha), 1.5f); }
+		if (BarLineAlpha > 0.0f && BarLineX >= 0.0f) { D.Fill(FWbRect(Lx + 5.0f, Y + Bh - (GWbTicket ? 4.0f : 3.0f), Bw - 10.0f, GWbTicket ? 2.0f : 3.0f), L.Accent.MulA(BarLineAlpha), GWbTicket ? 0.0f : 1.5f); }     // ticket: an ink underline
 	}
 	X += 14.0f - Gap;
 	D.Divider(X - 7.0f, R.Y + 14.0f, R.H - 28.0f);
@@ -192,7 +192,7 @@ void FWbHud::Bar()
 		// bold and dark as the mock-up's; the running speed in teal
 		const float Is = FMath::RoundToFloat(Sp * 0.6f);
 		const float OnT = D.M.To(WbKey(TEXT("speed_on"), i), Sm[i].bOn ? 1.0f : 0.0f, 40.0f);
-		if (OnT > 0.0f) { D.Fill(Br.Inset(1.0f), L.AccentWash.MulA(OnT), L.RadiusWell - 1.0f); }
+		if (OnT > 0.0f) { D.Fill(Br.Inset(GWbTicket ? 2.0f : 1.0f), L.AccentWash.MulA(OnT), GWbTicket ? 0.0f : L.RadiusWell - 1.0f); }
 		const FWbCol Ink = !Sm[i].bEnabled ? L.Ink3.MulA(0.7f) : FWbCol::Mix(L.Ink, L.Accent, OnT);
 		D.IconBold(FName(Sm[i].Icon), Br.X + (Sp - Is) * 0.5f, Br.Y + (Sp - Is) * 0.5f, Is, Ink, 0.7f);
 		D.EndControl();

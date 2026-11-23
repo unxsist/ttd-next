@@ -259,7 +259,7 @@ void FWbHud::Recipe()
 	const FWbRect R(X, Y, Wd, Ht);
 	const FWbArrive Arrive(D, WbKey(TEXT("recipe"), RecipeGood, bRecipeBelow ? 1 : 0), R, bRecipeBelow ? EWbArrive::Drop : EWbArrive::Rise);     // ui-alive
 	D.Card(R, -1.0f, true);
-	D.Fill(R, L.CardSolid.WithA(0.5f), L.Radius);
+	if (!GWbTicket) { D.Fill(R, L.CardSolid.WithA(0.5f), L.Radius); }     // ticket: the card is solid enough
 	float Cx = R.X + Pad;
 	for (int32 i = 0; i < Steps.Num(); ++i)
 	{

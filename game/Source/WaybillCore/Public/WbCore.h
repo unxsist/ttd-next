@@ -304,7 +304,7 @@ namespace wbg
 		u8 stall = 0;     // ui-panels (2a): wb::Stall, why nothing happens here (1 no station, 2 pile full, 3 no input)
 	};
 	struct StationCargo { u32 station = 0; std::vector<GoodCount> waiting; std::vector<u32> reaches; std::vector<u8> gives, takes; u8 stall = 0; /* ui-panels: 4 reaches nothing */ };
-	struct VehicleLoad { VehicleKind kind = VehicleKind::TankEngine; bool carries = false; u8 good = 0; i32 amount = 0, capacity = 0; };
+	struct VehicleLoad { VehicleKind kind = VehicleKind::TankEngine; bool carries = false; u8 good = 0; i32 amount = 0, capacity = 0; u32 from = 0; /* n5-first: the station its load was taken on at (never unloaded there); 0 empty */ };
 	struct TrainLoad { std::vector<VehicleLoad> vehicles; bool unloading = false, loading = false, waiting_full_load = false; bool waiting_turn = false; u8 stall = 0; /* ui-panels: 5 nothing fits, 6 waits its turn */ };
 	/** kind: 0 made, 1 trains running, 2 towns linked, 3 stations, 4 trains owned. */
 	struct DeedInfo { u8 kind = 0; u8 good = 1; i64 target = 0, progress = 0; bool done = false; u8 works = 0; u8 tier = 0; /* 2b: SourcesServed: the kind of source; TownHouses: the class */ };

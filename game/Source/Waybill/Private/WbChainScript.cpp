@@ -70,6 +70,22 @@ bool FWbChain::ScriptTile(const FString& Tok, FVector2D& Out) const
 		Out = FVector2D(TownsV[N].Centre.X + 0.5, TownsV[N].Centre.Y + 0.5);
 		return true;
 	}
+	if (Tok.StartsWith(TEXT("ghost:")))     // n5-first: the middle of the guide's ghost (ghost:0)
+	{
+		if (!GuideV.bGhost) { return false; }
+		const FIntRect& R = GuideV.GhostTiles;
+		Out = FVector2D((R.Min.X + R.Max.X) * 0.5, (R.Min.Y + R.Max.Y) * 0.5);
+		return true;
+	}
+	if (Tok.StartsWith(TEXT("station:")))     // n5-first: a station's platforms, their middle (station:<id>)
+	{
+		const wbg::StationView V = Game ? Game->Core().station_view(uint32(FCString::Atoi(*Tok.Mid(8)))) : wbg::StationView();
+		if (!V.id || V.tiles.empty()) { return false; }
+		double Sx = 0, Sy = 0;
+		for (const wbg::PlatformView& P : V.tiles) { Sx += P.x + 0.5; Sy += P.y + 0.5; }
+		Out = FVector2D(Sx / V.tiles.size(), Sy / V.tiles.size());
+		return true;
+	}
 	if (Tok.StartsWith(TEXT("ring:")))     // the guide's n-th ring (the middle of what it rings)
 	{
 		const int32 N = FCString::Atoi(*Tok.Mid(5));
@@ -382,9 +398,9 @@ bool FWbChain::ScriptExpect(const TArray<FString>& A, bool& bOk, FString& Found)
 	if (W == TEXT("news_min")) { bOk = NewsV.Num() >= I(2); Found = FString::FromInt(NewsV.Num()); return true; }
 	if (W == TEXT("news"))     // expect news arrival|node|crash|wait|depot|made
 	{
-		static const TCHAR* Names[] = { TEXT("arrival"), TEXT("node"), TEXT("crash"), TEXT("wait"), TEXT("depot"), TEXT("made"), TEXT("crawl"), TEXT("coal"), TEXT("town"), TEXT("starved"), TEXT("age"), TEXT("woke") };
+		static const TCHAR* Names[] = { TEXT("arrival"), TEXT("node"), TEXT("crash"), TEXT("wait"), TEXT("depot"), TEXT("made"), TEXT("crawl"), TEXT("coal"), TEXT("town"), TEXT("starved"), TEXT("age"), TEXT("woke"), TEXT("stuck") };
 		bOk = false;
-		for (const FWbNews& N : NewsV) { if (S(2) == Names[FMath::Clamp(int32(N.Kind), 0, 11)]) { bOk = true; } }
+		for (const FWbNews& N : NewsV) { if (S(2) == Names[FMath::Clamp(int32(N.Kind), 0, 12)]) { bOk = true; } }
 		Found = FString::Printf(TEXT("%d news"), NewsV.Num());
 		return true;
 	}
@@ -440,6 +456,46 @@ bool FWbChain::ScriptExpect(const TArray<FString>& A, bool& bOk, FString& Found)
 		return true;
 	}
 	if (W == TEXT("pulse")) { bOk = PulseV == FName(*S(2)); Found = PulseV.ToString(); return true; }
+	// ---- n5-first: trains in trouble, the first chain ----
+	if (W == TEXT("trouble"))     // expect trouble TRAIN none|stuck|nothing|route [GOOD]
+	{
+		static const TCHAR* Kinds[] = { TEXT("none"), TEXT("stuck"), TEXT("nothing"), TEXT("route") };
+		const FWbTrainTrouble* T = TroublesV.Find(uint32(I(2)));
+		const int32 K = T ? int32(T->Kind) : 0;
+		const FWbGood* Gg = T ? Good(T->Good) : nullptr;
+		bOk = S(3) == Kinds[FMath::Clamp(K, 0, 3)] && (S(4).IsEmpty() || (Gg && (Gg->Id == FName(*S(4)) || FString::FromInt(Gg->Index) == S(4))));
+		Found = FString::Printf(TEXT("%s%s, good %s, cure works %d at station %u, wagon %d, %d aboard"), Kinds[FMath::Clamp(K, 0, 3)], T && T->bShown ? TEXT(" (shown)") : TEXT(""), Gg ? *Gg->Id.ToString() : TEXT("-"),
+			T ? T->CureWorksKind : -1, T ? T->CureStation : 0, T ? int32(T->CureWagon) : -1, T ? T->Aboard : 0);
+		return true;
+	}
+	if (W == TEXT("first"))     // expect first on|off: the first chain is being led (the goal card's row)
+	{
+		FString Links;
+		for (int32 i = 0; i < GuideV.Links.Num(); ++i) { Links += FString::Printf(TEXT("%s%s%s%s "), *GuideV.Links[i].Id.ToString(), GuideV.Links[i].bDone ? TEXT("+") : TEXT("-"), GuideV.Links[i].bTrouble ? TEXT("!") : TEXT(""), i == GuideV.Present ? TEXT("*") : TEXT("")); }
+		bOk = GuideV.bFirst == (S(2) == TEXT("on"));
+		Found = FString::Printf(TEXT("%s, done %d, step %s: %s"), GuideV.bFirst ? TEXT("on") : TEXT("off"), bFirstDone ? 1 : 0, *GuideV.Step.ToString(), *Links);
+		return true;
+	}
+	if (W == TEXT("present"))     // expect present LINK: the goal card's present link
+	{
+		const FName P = GuideV.Links.IsValidIndex(GuideV.Present) ? GuideV.Links[GuideV.Present].Id : NAME_None;
+		bOk = P == FName(*S(2)); Found = P.ToString();
+		return true;
+	}
+	if (W == TEXT("ghost"))     // expect ghost on|off [STATION]: the guide's ghost of a works (beside that station)
+	{
+		bOk = GuideV.bGhost == (S(2) != TEXT("off")) && (S(3).IsEmpty() || GuideV.GhostStation == uint32(I(3)));
+		Found = GuideV.bGhost ? FString::Printf(TEXT("kind %d at %d,%d turn %d beside station %u"), GuideV.GhostKind, GuideV.GhostX, GuideV.GhostY, GuideV.GhostTurn, GuideV.GhostStation) : FString(TEXT("none"));
+		return true;
+	}
+	if (W == TEXT("glow"))     // expect glow ID: the guide points at that panel button or tile
+	{
+		bOk = GuideV.Glow.Contains(FName(*S(2))) || GuideV.Tile == FName(*S(2)) || GuideV.Button == FName(*S(2));
+		FString All = GuideV.Button.ToString() + TEXT(" ") + GuideV.Tile.ToString();
+		for (const FName& G : GuideV.Glow) { All += TEXT(" ") + G.ToString(); }
+		Found = All;
+		return true;
+	}
 	// ---- 2b: the first age ----
 	if (W == TEXT("guide")) { bOk = GuideV.Step == FName(*S(2)); Found = FString::Printf(TEXT("%s (button %s, %d rings)"), *GuideV.Step.ToString(), *GuideV.Button.ToString(), GuideV.Rings.Num()); return true; }
 	if (W == TEXT("scenery_people_min")) { bOk = SceneryPeopleEvents >= I(2); Found = FString::FromInt(SceneryPeopleEvents); return true; }     // expect scenery_people_min N
@@ -569,6 +625,8 @@ bool FWbChain::ScriptExpect(const TArray<FString>& A, bool& bOk, FString& Found)
 
 bool FWbChain::ScriptUntil(const FString& What, uint32 A, int32 N, bool& bMet) const
 {
+	if (What == TEXT("trouble")) { const FWbTrainTrouble* T = TroublesV.Find(A); bMet = T ? (T->bShown && int32(T->Kind) == N) : N == 0; return true; }     // n5-first: until trouble TRAIN KIND SEC (0 none, 1 stuck, 2 nothing, 3 route)
+	if (What == TEXT("aboard")) { const FWbTrainCargo T = TrainCargo(A); int32 V = 0; for (const FWbGoodCount& G : T.Totals) { V += G.Count; } bMet = V <= N; return true; }     // n5-first: until aboard TRAIN N SEC (at most N aboard)
 	if (What == TEXT("stock")) { bMet = StockOf(int32(A)) >= N; return true; }
 	if (What == TEXT("load"))
 	{

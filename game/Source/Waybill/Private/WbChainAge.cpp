@@ -748,6 +748,7 @@ void FWbChain::FillAge(float Dt)
 		}
 	}
 
+	FillTroubles();  // n5-first: trains that cannot do their job (WbChainFirst.cpp)
 	FillGuide();
 	if (GuideV.Step != St.StepWas)
 	{
@@ -756,7 +757,8 @@ void FWbChain::FillAge(float Dt)
 	}
 	GuideV.Since = St.StepSince;
 	// never nagging: after three minutes with no answer the step goes quiet until it changes
-	GuideV.bQuiet = !GuideV.Step.IsNone() && Now - St.StepSince > FWbTune::Get().F(TEXT("guide.quiet_after_s"), 180.0f);
+	// n5-first: never while the first chain is not complete, nor while a train cannot do its job
+	GuideV.bQuiet = !GuideV.Step.IsNone() && !GuideV.bFirst && GuideV.Train == 0 && Now - St.StepSince > FWbTune::Get().F(TEXT("guide.quiet_after_s"), 180.0f);
 	if (GuideV.bQuiet) { PulseV = NAME_None; }
 
 	St.bPrimed = true;
@@ -789,6 +791,15 @@ void FWbChain::FillGuide()
 	FWbGuide Gd;
 	Gd.Node = SelectedV;
 	if (!Game || bSandbox) { PulseV = NAME_None; GuideV = Gd; return; }
+	// n5-first: the first chain led by the hand, and a train's cure, before everything else (WbChainFirst.cpp)
+	FillFirst(Gd);
+	if (!Gd.Step.IsNone())
+	{
+		if (Gd.Rings.Num() > 2) { Gd.Rings.SetNum(2); }
+		PulseV = Gd.Button;
+		GuideV = Gd;
+		return;
+	}
 	const wbg::Core& C = Game->Core();
 	const FVector Focus = Game->GetRig() ? Game->GetRig()->Target().Focus : FVector::ZeroVector;
 	auto Ring = [&Gd](const FWbSite& S, const TCHAR* Kind)

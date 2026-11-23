@@ -284,6 +284,7 @@ bool FWbTools::CommandNow(wbg::Cmd& C, TArray<wbg::PieceRef>& ExtraRed) const
 		const FIntRect R = WorksTiles();
 		C.kind = wbg::CmdKind::PlaceWorks; C.x = R.Min.X; C.y = R.Min.Y; C.dir = uint8(WorksTurn & 1);
 		C.target = Game->Chain().WorksKinds().IsValidIndex(Game->Chain().GetWorksKind()) ? Game->Chain().WorksKinds()[Game->Chain().GetWorksKind()].CoreKind : 1;
+		if (OnGuideGhost()) { const FWbGuide& Gd = Game->Chain().Guide(); C.x = Gd.GhostX; C.y = Gd.GhostY; C.dir = uint8(Gd.GhostTurn & 1); }     // n5-first: it snaps to the guide's ghost
 		return true;
 	}
 	case EWbTool::Train:
@@ -523,9 +524,23 @@ void FWbTools::ClearShown()
 	if (AWbChainDraw* Cd = Game->GetChainDraw()) { Cd->ShowGhost(false); Cd->ShowReach(false); }     // 2a
 }
 
+bool FWbTools::OnGuideGhost() const
+{
+	// n5-first: the Works tool over the guide's ghost (a tile round it counts: a tall ghost puts its roof under the
+	// pointer a tile from its footprint), of the same kind
+	const FWbGuide& Gd = Game->Chain().Guide();
+	if (!Gd.bGhost || !bHover || Gd.bQuiet) { return false; }
+	const TArray<FWbWorksKind>& K = Game->Chain().WorksKinds();
+	const int32 Kind = Game->Chain().GetWorksKind();
+	if (!K.IsValidIndex(Kind) || int32(K[Kind].CoreKind) != Gd.GhostKind) { return false; }
+	const FIntRect Near(Gd.GhostTiles.Min - FIntPoint(1, 1), Gd.GhostTiles.Max + FIntPoint(1, 1));
+	return Near.Contains(HoverTile);
+}
+
 FIntRect FWbTools::WorksTiles() const
 {
 	// 2a: the works' size turned, round the tile under the pointer (3 x 2 tiles for the sawmill)
+	if (OnGuideGhost()) { return Game->Chain().Guide().GhostTiles; }     // n5-first
 	const TArray<FWbWorksKind>& K = Game->Chain().WorksKinds();
 	const int32 Kind = Game->Chain().GetWorksKind();
 	FIntPoint Size = K.IsValidIndex(Kind) ? K[Kind].Size : FIntPoint(3, 2);
@@ -547,7 +562,7 @@ void FWbTools::Show(const wbg::Cmd& C, const TArray<wbg::PieceRef>& ExtraRed)
 		FString Name = TEXT("Sawmill");
 		if (bPlace) { for (const FWbWorksKind& K : Game->Chain().WorksKinds()) { if (K.CoreKind == C.target) { Name = K.Name; } } }
 		else if (Gone) { Name = Gone->Name; }
-		if (bPlace) { Game->GetChainDraw()->ShowGhost(true, int32(C.target), WorksTiles(), WorksTurn, Preview.ok); }
+		if (bPlace) { Game->GetChainDraw()->ShowGhost(true, int32(C.target), WorksTiles(), int32(C.dir), Preview.ok); }
 		else if (Gone && Gone->Kind == EWbSiteKind::Works) { Game->GetChainDraw()->ShowGhost(true, Gone->KindId == TEXT("ironworks") ? 4 : 1, Gone->Tiles, Gone->Turn, false); Game->GetChainDraw()->ShowReach(false); }
 		else { Game->GetChainDraw()->ShowGhost(false); }
 		UpdateHint();

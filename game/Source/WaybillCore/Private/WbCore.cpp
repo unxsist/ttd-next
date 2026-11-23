@@ -886,7 +886,7 @@ namespace wbg
 	{
 		const wb::TrainCargo c = wb::train_cargo(impl->sim, train);
 		TrainLoad o;
-		for (const wb::VehicleLoad& v : c.vehicles) { o.vehicles.push_back(VehicleLoad{ VehicleKind(u8(v.kind)), v.carries, u8(v.good), v.amount, v.capacity }); }
+		for (const wb::VehicleLoad& v : c.vehicles) { o.vehicles.push_back(VehicleLoad{ VehicleKind(u8(v.kind)), v.carries, u8(v.good), v.amount, v.capacity, v.from }); }
 		o.unloading = c.unloading; o.loading = c.loading; o.waiting_full_load = c.waiting_full_load;
 		o.waiting_turn = c.waiting_turn; o.stall = u8(c.stall);     // ui-panels
 		return o;

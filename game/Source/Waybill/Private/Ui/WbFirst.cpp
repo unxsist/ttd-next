@@ -1,0 +1,167 @@
+// n5-first (2026-11-23 evening): what the first chain and a train in trouble look like (WbChainFirst.cpp fills them).
+//   - the goal card's chain: camp, station, train, station, sawmill, timber as a row of pictures over the goal card;
+//     a link that stands is ticked, the present one ringed in teal with a small chevron over it, a link that stands
+//     but does not do its part carries the red mark; "go there" at its end moves the camera;
+//   - the cue on the next button: a steady teal ring and a small chevron bobbing over it (the breath alone was missed);
+//   - a train that cannot do its job: a round mark over its engine in the world (the good it is about, the red "!"),
+//     the same on its card; a click leads to the cure.
+// Pictures, not words: a hover is a name.
+#include "Ui/WbHud.h"
+#include "Ui/WbPanels.h"
+#include "Ui/WbUiLang.h"
+#include "WbCamera.h"
+#include "WbChain.h"
+#include "WbChainDraw.h"
+#include "WbCommon.h"
+#include "WbGame.h"
+#include "WbTools.h"
+#include "WbTrains.h"
+#include "WbTune.h"
+
+namespace
+{
+	FString TroubleLine(const FWbTrainTrouble& T)
+	{
+		const TCHAR* What = T.Kind == EWbTrouble::StuckGoods ? TEXT("nowhere to unload") : T.Kind == EWbTrouble::NothingToCarry ? TEXT("nothing to load") : TEXT("no route");
+		return FString::Printf(TEXT("Train %u: %s"), T.Train, What);
+	}
+	const TCHAR* LinkName(FName Id)
+	{
+		if (Id == TEXT("camp")) { return TEXT("Camp"); }
+		if (Id == TEXT("train")) { return TEXT("Log train"); }
+		if (Id == TEXT("works")) { return TEXT("Sawmill"); }
+		if (Id == TEXT("timber")) { return TEXT("Timber"); }
+		return TEXT("Station");
+	}
+}
+
+void FWbHud::GuideCue(const FWbRect& R, float Radius, int32 Index)
+{
+	// the next button, plain but unmistakable: a soft glow, a steady teal ring and a small chevron bobbing over it
+	const FWbLook& L = D.L;
+	const float B = 0.5f + 0.5f * FMath::Sin(float(Now) * 2.0f * PI / 1.4f + float(Index) * 1.1f);
+	const float Rd = Radius >= 0.0f ? Radius : L.RadiusWell;
+	for (FWbShadowLayer Layer : L.PulseGlow) { Layer.C = Layer.C.MulA(0.55f + 0.45f * B); D.Shadow(R, Layer, Rd); }
+	D.Stroke(R.Inset(-3.0f), L.Accent.WithA(0.9f), Rd + 3.0f, 2.0f, false);
+	const float Cs = 18.0f, Cx = R.X + R.W * 0.5f, Cy = R.Y - 13.0f - 5.0f * B;
+	D.IconBold(FName(TEXT("chevron_down")), Cx - Cs * 0.5f, Cy - Cs * 0.5f, Cs, L.Accent, 0.8f);
+}
+
+void FWbHud::FirstRow()
+{
+	FirstRowRect = FWbRect();
+	const FWbGuide& Gd = Game->Chain().Guide();
+	if (!Gd.bFirst || Gd.Links.Num() == 0 || Game->Chain().IsSandbox() || !Game->InGame()) { return; }
+	const FWbLook& L = D.L;
+	const float Ps = 40.0f, As = 14.0f, Gap = 5.0f, Pad = 10.0f, Bs = 30.0f;
+	const int32 N = Gd.Links.Num();
+	const float Wd = Pad * 2.0f + N * Ps + (N - 1) * (As + 2.0f * Gap) + 12.0f + Bs, Ht = Ps + 2.0f * Pad + 6.0f;
+	const float Bottom = GoalRect.W > 0.0f ? GoalRect.Y - 10.0f : H - L.BarBottom - 150.0f;
+	const FWbRect R(L.Margin - 6.0f, FMath::RoundToFloat(Bottom - Ht), Wd, Ht);
+	FirstRowRect = R;
+	const FWbArrive Arrive(D, WbKey(TEXT("first_row"), 1), R, EWbArrive::FromLeft);
+	D.Card(R);
+	Panes.Add(R);
+	float Cx = R.X + Pad;
+	const float Py = R.Y + Pad + 3.0f;
+	for (int32 i = 0; i < N; ++i)
+	{
+		const FWbChainLink& Lk = Gd.Links[i];
+		if (i > 0)
+		{
+			// the arrow between two links: teal when both stand
+			const bool bOn = Gd.Links[i - 1].bDone && Lk.bDone;
+			D.IconBold(FName(TEXT("arrow_right")), Cx + Gap, Py + (Ps - As) * 0.5f, As, bOn ? L.Accent : L.Ink3, 0.5f);
+			Cx += As + 2.0f * Gap;
+		}
+		const FWbRect Pr(Cx, Py, Ps, Ps);
+		const bool bPresent = i == Gd.Present;
+		if (bPresent)
+		{
+			// the present link: a teal ring round it and the chevron over it
+			const float B = 0.5f + 0.5f * FMath::Sin(float(Now) * 2.0f * PI / 1.4f);
+			D.Fill(Pr.Inset(-4.0f), L.AccentWash, 8.0f);
+			D.Stroke(Pr.Inset(-4.0f), L.Accent.WithA(0.7f + 0.3f * B), 8.0f, 2.0f, false);
+		}
+		D.PictureOr(Lk.Picture, TEXT("goods"), Pr, !Lk.bDone && !bPresent, Lk.bDone || bPresent ? 1.0f : 0.45f);
+		// a small mark in its corner: ticked when it stands, red when it stands and does not do its part
+		const float Mr = 8.0f, Mx = Pr.R() - 2.0f, My = Pr.B() - 2.0f;
+		if (Lk.bTrouble)
+		{
+			D.Fill(FWbRect(Mx - Mr - 1.5f, My - Mr - 1.5f, 2.0f * Mr + 3.0f, 2.0f * Mr + 3.0f), L.CardSolid, Mr + 1.5f);
+			D.Fill(FWbRect(Mx - Mr, My - Mr, 2.0f * Mr, 2.0f * Mr), L.Neg, Mr);
+			D.TextBox(Mx - Mr, My - Mr, 2.0f * Mr, TEXT("!"), FWbFont::W(700, 12.0f), FWbCol(1.0f, 0.98f, 0.94f, 1.0f), 2.0f * Mr, 0.5f);
+		}
+		else if (Lk.bDone)
+		{
+			D.Fill(FWbRect(Mx - Mr - 1.5f, My - Mr - 1.5f, 2.0f * Mr + 3.0f, 2.0f * Mr + 3.0f), L.CardSolid, Mr + 1.5f);
+			D.Fill(FWbRect(Mx - Mr, My - Mr, 2.0f * Mr, 2.0f * Mr), L.Accent, Mr);
+			D.IconBold(FName(TEXT("check")), Mx - 6.0f, My - 6.0f, 12.0f, FWbCol(1, 1, 1, 1), 0.7f);
+		}
+		const FName LinkId(*FString::Printf(TEXT("first_link_%d"), i));
+		Ctls.Add({ LinkId, Pr, false, true });
+		Tip(LinkId, Pr, LinkName(Lk.Id), FString());
+		if (bPresent)
+		{
+			const float B = 0.5f + 0.5f * FMath::Sin(float(Now) * 2.0f * PI / 1.4f);
+			D.IconBold(FName(TEXT("chevron_down")), Pr.X + Ps * 0.5f - 8.0f, R.Y - 12.0f - 4.0f * B, 16.0f, L.Accent, 0.8f);
+		}
+		Cx += Ps;
+	}
+	// "go there": the camera to the present step's place
+	if (Gd.bGoTo)
+	{
+		D.Divider(Cx + 6.0f, R.Y + 12.0f, R.H - 24.0f);
+		const FWbRect Br(Cx + 12.0f, R.Y + (R.H - Bs) * 0.5f, Bs, Bs);
+		const FName Id(TEXT("guide_go"));
+		const EWbLook S = Hit(Id, Br);
+		D.RoundButton(Br, FName(TEXT("eye")), S);
+		Tip(Id, Br, TEXT("Go there"), FString());
+	}
+}
+
+void FWbHud::TroubleMarks()
+{
+	// a round mark over the engine of a train that cannot do its job (the good it is about, the red "!"); a click: the cure
+	if (!Game->GetTrains() || !Game->GetRig() || Game->Chain().IsSandbox()) { return; }
+	for (const TPair<uint32, FWbTrainTrouble>& Kv : Game->Chain().Troubles())
+	{
+		const FWbTrainTrouble& T = Kv.Value;
+		if (!T.bShown) { continue; }
+		FVector P;
+		if (!Game->GetTrains()->EnginePos(T.Train, P)) { continue; }
+		FVector2f S;
+		if (!Game->GetRig()->Project(P + FVector(0, 0, FWbTune::Get().F(TEXT("first.mark_up_m"), 16.0f) * 100.0f), S)) { continue; }
+		S /= Scale;
+		if (S.X < -40.0f || S.Y < -40.0f || S.X > W + 40.0f || S.Y > H + 40.0f) { continue; }
+		TroubleBadge(T, S.X, S.Y - 18.0f, 36.0f, FName(*FString::Printf(TEXT("cure_%u"), T.Train)));
+		// a small pointer down to the engine
+		D.Lines({ FVector2f(S.X - 4.0f, S.Y), FVector2f(S.X, S.Y + 5.0f), FVector2f(S.X + 4.0f, S.Y) }, D.L.Neg, 2.0f);
+	}
+}
+
+void FWbHud::TroubleBadge(const FWbTrainTrouble& T, float Cx, float Cy, float Size, FName Id)
+{
+	const FWbRect R(Cx - Size * 0.5f, Cy - Size * 0.5f, Size, Size);
+	const EWbLook S = Hit(Id, R);
+	const FName Pic = T.Kind == EWbTrouble::NoRoute ? FName(TEXT("pic_station")) : T.Picture;
+	D.RoundPicture(R, Pic, S, false, true, 1.0f, TEXT("warning"));
+	Tip(Id, R, TroubleLine(T), FString());
+	Panes.Add(R);
+}
+
+void FWbHud::GuideGhost()
+{
+	// the guide's ghost in the world (a sawmill where it fits): the chain's drawing shows it; hidden while the Works
+	// tool's own ghost stands on it (they are one and the same then)
+	AWbChainDraw* Cd = Game->GetChainDraw();
+	if (!Cd) { return; }
+	const FWbGuide& Gd = Game->Chain().Guide();
+	bool bShow = Gd.bGhost && !Gd.bQuiet && Game->InGame() && !Game->Chain().IsSandbox();
+	const FWbTools& T = Game->Tools();
+	if (bShow && T.GetTool() == EWbTool::Works && T.bHover && Gd.GhostTiles.Contains(T.HoverTile)) { bShow = false; }
+	const uint64 Key = bShow ? (uint64(uint32(Gd.GhostX)) << 40) ^ (uint64(uint32(Gd.GhostY)) << 16) ^ (uint64(Gd.GhostTurn) << 8) ^ uint64(Gd.GhostKind) ^ 1ull : 0ull;
+	if (Key == GhostShownKey) { return; }
+	GhostShownKey = Key;
+	Cd->ShowSuggest(bShow, Gd.GhostKind, Gd.GhostTiles, Gd.GhostTurn);
+}

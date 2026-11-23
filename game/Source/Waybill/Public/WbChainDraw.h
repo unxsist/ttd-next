@@ -31,6 +31,9 @@ public:
 	/** The Works tool's ghost: a works of a kind on a footprint (tiles, Min inclusive), turned (0..3), fine or refused;
 	 *  the reach it would have is outlined. bShow false hides it. */
 	void ShowGhost(bool bShow, int32 Kind = 0, FIntRect Tiles = FIntRect(), int32 Turn = 0, bool bOk = true);
+	/** n5-first: the guide's ghost of a works where it fits (a sawmill beside a train's station): drawn like the Works
+	 *  tool's ghost, in the guide's teal, until it is built or the step moves on. bShow false hides it. */
+	void ShowSuggest(bool bShow, int32 Kind = 1, FIntRect Tiles = FIntRect(), int32 Turn = 0);
 	/** The mesh of a chain part: the art's (the notes of step 2a-assets) or a stand-in of the right size built here. */
 	static UStaticMesh* PartMesh(UWbGame* Game, FName Name);
 	/** The reach of a works or a station being placed: a thin outline round every tile within kReach of Area (tiles,
@@ -62,6 +65,8 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UWbGame> Game;
 	TMap<FName, TObjectPtr<UInstancedStaticMeshComponent>> Sites;     // camps, works, piles, platform goods
 	TMap<FName, TObjectPtr<UInstancedStaticMeshComponent>> Ghost;     // the Works tool
+	TMap<FName, TObjectPtr<UInstancedStaticMeshComponent>> SuggestSet;     // n5-first: the guide's ghost
+	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> SuggestMid;
 	TMap<FName, TObjectPtr<UInstancedStaticMeshComponent>> SurroundSet;     // 2b: the woods carried on beyond the map's edge
 	UPROPERTY(Transient) TArray<TObjectPtr<UInstancedStaticMeshComponent>> AllComponents;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> GhostMid;

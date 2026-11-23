@@ -766,6 +766,36 @@ void AWbChainDraw::ShowGhost(bool bShow, int32 Kind, FIntRect Tiles, int32 Turn,
 	}
 }
 
+void AWbChainDraw::ShowSuggest(bool bShow, int32 Kind, FIntRect Tiles, int32 Turn)
+{
+	// n5-first: the guide's ghost, its own instances (the Works tool's ghost may stand elsewhere at the same time)
+	for (auto& KV : SuggestSet) { if (KV.Value) { KV.Value->ClearInstances(); } }
+	if (!bShow || !SafeGhost() || !Game) { return; }
+	if (!SuggestMid)
+	{
+		SuggestMid = UMaterialInstanceDynamic::Create(SafeGhost(), this);
+		SuggestMid->SetVectorParameterValue(TEXT("Color"), FWbTune::Get().C(TEXT("ghost.suggest"), FLinearColor(0.55f, 0.95f, 0.88f)));
+		SuggestMid->SetScalarParameterValue(TEXT("Opacity"), FWbTune::Get().F(TEXT("ghost.suggest_opacity"), 0.55f));
+	}
+	const FName Mesh(Kind == 4 ? TEXT("wk_ironworks") : TEXT("wk_sawmill"));
+	TObjectPtr<UInstancedStaticMeshComponent>& C = SuggestSet.FindOrAdd(Mesh);
+	if (!C)
+	{
+		C = NewObject<UInstancedStaticMeshComponent>(this);
+		C->SetupAttachment(RootComponent);
+		C->SetStaticMesh(PartMesh(Game, Mesh));
+		C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		C->SetCastShadow(false);
+		C->bDisallowNanite = true;
+		C->SetMobility(EComponentMobility::Movable);
+		for (int32 i = 0; i < FMath::Max(1, C->GetNumMaterials()); ++i) { C->SetMaterial(i, SuggestMid.Get()); }
+		C->SetTranslucentSortPriority(9);
+		C->RegisterComponent();
+		AllComponents.Add(C);
+	}
+	C->AddInstance(SiteXf(Tiles, Turn), true);
+}
+
 void AWbChainDraw::BuildSurround()
 {
 	// The world beyond the map's last tiles (playtest finding 8: a black void at the edge; the frames of

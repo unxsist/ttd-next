@@ -1,0 +1,69 @@
+# n5-camp frames: first_look.txt's steps exactly (the view of n5_first_camp_mill_40 and its 12-tile shots), with the
+# camp and the sawmill remade; plus the works tray while placing, the chain row at the start, the camp's chip hover.
+#   tools/game/run.sh camp-look tools/game/scripts/camp_look.txt --res 3440x1440
+preset 3
+world camps 1
+world mines 1
+seed 1
+play
+speed 1
+chain plan
+bail
+chain cam plan:camp -40 40
+waitsec 2
+jshot n5_camp_look_start
+# the station's reach card: by the camp (logs in), then out in the field (nothing)
+tool station
+xmouse plan:a0
+xpress
+xmouse plan:a1
+wait 10
+jshot n5_camp_look_reach_camp
+xrelease
+expect exec_ok
+xmouse plan:mid+0,-5
+xpress
+xmouse plan:mid+3,-5
+wait 10
+jshot n5_camp_look_reach_none
+xmouse plan:a0+0,-30
+xrelease
+tool none
+# the guide's ghost of the first sawmill (no train yet: a short line off)
+expect guide place_sawmill
+expect ghost on
+chain cam ghost:0 -40 30
+waitsec 2
+jshot n5_camp_look_ghost
+# a sawmill beside the camp's line, as the plan has it
+tool none
+action works_kind_0
+chain cam plan:works -40 22
+wait 4
+xmouse plan:works
+wait 6
+jshot n5_camp_look_tray
+xclick
+expect exec_ok
+tool none
+waitsec 3
+# the two side by side at 12 and at 40 tiles
+chain cam plan:mid -40 12
+waitsec 2
+jshot n5_camp_look_camp_mill_12a
+chain cam plan:camp -40 12
+waitsec 2
+jshot n5_camp_look_camp_12
+chain cam plan:works -40 12
+waitsec 2
+jshot n5_camp_look_mill_12
+chain cam plan:mid -40 40
+waitsec 2
+jshot n5_camp_look_camp_mill_40
+# the camp's chip under the pointer
+chain cam plan:camp -40 22
+waitsec 2
+xmouse ui:chip_first
+wait 30
+jshot n5_camp_look_chip_hover
+quit

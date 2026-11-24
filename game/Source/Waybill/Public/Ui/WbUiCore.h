@@ -301,7 +301,7 @@ struct FWbLook
 	// a dotted leader), used at the alphas below. Stamp: the oxblood of the ink stamp and of warnings.
 	FWbCol Rule = FWbCol::Hex(0x34372A, 1.0f);
 	FWbCol Stamp = FWbCol::Hex(0x8E2A22);
-	float RuleA = 0.8f, FrameA = 0.58f, LeaderA = 0.6f;     // round 2: the painting's dark, plainly double rule   // a card's double rule, a well's label frame, a leader's dots
+	float RuleA = 0.85f, FrameA = 0.58f, LeaderA = 0.6f;     // round 2: the painting's dark, plainly double rule   // a card's double rule, a well's label frame, a leader's dots
 	float Notch = 10.0f, NotchWell = 4.0f;                 // the concave cut of a card's corners, of a well's
 	float RuleInset = 3.5f, RuleGap = 2.6f;               // the double rule: how far inside the edge, the gap between
 	float PaperA = 1.0f;                                  // how strongly the paper's grain shows (tune ui.paper)
@@ -323,7 +323,7 @@ struct FWbLook
 	FWbFont Key() const { return FWbFont::Tight(FsKey); }
 	/** A card's heading at a size (a train's, a station's, a town's name): ticket: the condensed face in capitals, a little
 	 *  larger (capitals read smaller); else bold. */
-	FWbFont Head(float Size) const { return GWbTicket ? FWbFont::Tight(Size + 2.5f, 0.0f, 600).Caps(0.03f) : FWbFont::W(700, Size); }
+	FWbFont Head(float Size) const { return GWbTicket ? FWbFont::Tight(Size + 2.5f, 0.0f, 600).Caps(0.06f) : FWbFont::W(700, Size); }
 	/** ticket: a small label in capitals with wide spacing (a timetable's column heads). */
 	FWbFont Label(float Size = 10.0f) const { return FWbFont::W(600, Size).Caps(0.1f); }
 };

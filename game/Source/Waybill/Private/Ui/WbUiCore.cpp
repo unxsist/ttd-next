@@ -2001,11 +2001,11 @@ void WbApplyLook(const FWbUiTheme& Theme, FWbLook& L)
 		// ticket (n5-ticket): cream ticket card, dark green-black ink, the teal kept as the one accent, oxblood for
 		// warnings and stamps (the painting art/2d/ui3/char_ticket). The card is sturdier (less see-through) than 2a's.
 		// round 2: the painting's warmer, slightly deeper cream; the edges dark ink
-		L.Card = FWbCol::Hex(0xEFE2C3, 0.98f);
-		L.CardSolid = FWbCol::Hex(0xF1E6CB, 0.99f);
+		L.Card = FWbCol::Hex(0xEEDFBC, 0.98f);
+		L.CardSolid = FWbCol::Hex(0xF0E3C5, 0.99f);
 		L.Edge = FWbCol::Hex(0x3B3828, 0.72f);
 		L.EdgeIn = FWbCol::Hex(0xFFFDF6, 0.0f);
-		L.Well = FWbCol::Hex(0xF5EBD2, 0.95f);
+		L.Well = FWbCol::Hex(0xF4E9CD, 0.95f);
 		L.WellEdge = FWbCol::Hex(0x3B3828, 0.62f);
 		L.WellHover = FWbCol::Hex(0xFAF3E0);
 		L.WellPress = FWbCol::Hex(0xE5D8BB);

@@ -114,5 +114,10 @@ open train 1
 wait 40
 jshot n5_ticket_train_nl
 close
+screen settings
+wait 30
+jshot n5_ticket_settings_nl
+screen none
+wait 10
 lang en
 quit

@@ -397,6 +397,7 @@ FName AWbWorld::HouseMeshAged(wbg::HouseKind Kind, uint32 Variant, int32 Age) co
 		case wbg::HouseKind::Terrace: N = FName(*FString::Printf(TEXT("house_terrace2_%s"), Ab[Variant % 2])); break;
 		case wbg::HouseKind::Shop: N = FName(*FString::Printf(TEXT("house_shop2_%s"), Ab[Variant % 2])); break;
 		case wbg::HouseKind::Inn: N = TEXT("house_hotel"); break;     // the inn's place in the second age (s3-art-c)
+		case wbg::HouseKind::TownHall: N = TEXT("house_townhall2"); break;     // the decision: the stone town hall (s3-art-e)
 		default: break;
 		}
 		if (!N.IsNone())
@@ -639,7 +640,10 @@ bool AWbWorld::HouseInstance(int32 X, int32 Y, FName& OutKey, FTransform& OutXf,
 	if (Hs.site) { return false; }
 	// the model by kind, variant and (step 3) the age it was built in; its colours by the variant's other bits (four
 	// livery sets a model)
-	const FName Mn = HouseMeshAged(Hs.kind, Hs.variant, AgeOverride > 0 ? AgeOverride : int32(Hs.age));
+	// step 3: a town re-dressed at the turn has the second age's town hall (the core keeps the hall's own age at 1)
+	int32 Age = AgeOverride > 0 ? AgeOverride : int32(Hs.age);
+	if (AgeOverride <= 0 && Age < 2 && Hs.kind == wbg::HouseKind::TownHall && TownIsAge2(Hs.town)) { Age = 2; }
+	const FName Mn = HouseMeshAged(Hs.kind, Hs.variant, Age);
 	const int32 Sets = FMath::Clamp(int32(FWbTune::Get().F(TEXT("town.livery_sets"), 4.0f)), 1, 8);
 	OutKey = Game->Assets().HasArt(Mn) ? FName(*FString::Printf(TEXT("%s#%d"), *Mn.ToString(), int32((Hs.variant >> 2) % uint32(Sets)))) : Mn;
 	// mirrored across its own X axis by one more bit (the art's note: no lettering, ends joinable)
@@ -751,6 +755,31 @@ void AWbWorld::TickGrow()
 	}
 }
 
+bool AWbWorld::TownIsAge2(uint32 Town) const
+{
+	// any house of the town in the second age's manner (the re-dress, or built since the turn); asked again when the
+	// towns change
+	const wbg::Core& Core = Game->Core();
+	if (Core.towns_revision() != Age2TownsRev) { Age2TownsRev = Core.towns_revision(); Age2Towns.Reset(); }
+	if (const bool* B = Age2Towns.Find(Town)) { return *B; }
+	bool bAny = false;
+	for (const FWbTownLabel& L : Labels)
+	{
+		if (L.Id != Town) { continue; }
+		for (int32 Y = L.Lo.Y; Y <= L.Hi.Y && !bAny; ++Y)
+		{
+			for (int32 X = L.Lo.X; X <= L.Hi.X && !bAny; ++X)
+			{
+				if (X < 0 || Y < 0 || X >= W || Y >= H || !Core.tile(X, Y).house) { continue; }
+				const wbg::House Hx = Core.house(X, Y);
+				bAny = Hx.town == Town && Hx.age >= 2;
+			}
+		}
+	}
+	Age2Towns.Add(Town, bAny);
+	return bAny;
+}
+
 void AWbWorld::TickTurnHouses(TMap<FName, TArray<FTransform>>& B)
 {
 	const FWbTurn& Tn = Game->Chain().Turn();
@@ -760,6 +789,7 @@ void AWbWorld::TickTurnHouses(TMap<FName, TArray<FTransform>>& B)
 	{
 		// a turn began: every re-dressed house is taken out of its chunk and drawn here, the old one until its moment
 		TurnSerial = Tn.Serial;
+		Age2Towns.Reset();     // (the town halls of the towns that re-dressed)
 		for (const auto& KV : TurnHouses) { QueueChunk(KV.Key); }
 		TurnHouses.Reset(); bTurnHeld = false; TurnReleasedAt = -1.0;
 		if (Tn.bOn)

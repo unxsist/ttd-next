@@ -284,8 +284,11 @@ void AWbRail::AddBridge(const wbg::Core& C, const wbg::BridgeView& B, TMap<FName
 		{
 			const wbg::BridgeSpanView& S = B.span[i];
 			const FVector2D Start = B.axis == 0 ? FVector2D(S.x, S.y + 0.5) : FVector2D(S.x + 0.5, S.y);
-			Out.FindOrAdd(TEXT("bridge_viaduct_span")).Add(At(Start.X, Start.Y, B.deck_z, Yaw));
-			if (i == 0 || !Piers.Contains(FIntPoint(S.x, S.y))) { continue; }
+			// (s3-art-e: a span carries a slim middle pier; where the core leaves no pier, track or a road below, the open
+			// span: one wide arch)
+			const bool bPier = Piers.Contains(FIntPoint(S.x, S.y));
+			Out.FindOrAdd(bPier ? TEXT("bridge_viaduct_span") : TEXT("bridge_viaduct_span_open")).Add(At(Start.X, Start.Y, B.deck_z, Yaw));
+			if (i == 0 || !bPier) { continue; }
 			const int32 G = B.axis == 0 ? FMath::Min(C.point(S.x, S.y), C.point(S.x, S.y + 1)) : FMath::Min(C.point(S.x, S.y), C.point(S.x + 1, S.y));
 			for (int32 k = G; k <= D - 2; ++k) { Out.FindOrAdd(TEXT("bridge_viaduct_pier")).Add(At(Start.X, Start.Y, k, Yaw)); }
 			Out.FindOrAdd(TEXT("bridge_viaduct_pier_top")).Add(At(Start.X, Start.Y, D - 1, Yaw));

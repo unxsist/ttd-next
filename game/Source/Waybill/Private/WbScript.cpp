@@ -409,7 +409,7 @@ bool FWbScript::Run(const FString& Raw)
 	}
 	else if (C == TEXT("open") && A.Num() > 2)
 	{
-		const uint32 Id = uint32(FCString::Atoi(*A[2]));
+		const uint32 Id = A[2] == TEXT("guide") ? Game->Chain().Guide().Train : uint32(FCString::Atoi(*A[2]));     // step 3: open train guide (the train the guide points at)
 		Game->OpenPanel(Arg == TEXT("train") ? EWbPanel::Train : Arg == TEXT("depot") ? EWbPanel::Depot : Arg == TEXT("station") ? EWbPanel::Station : EWbPanel::TrainList, Id);
 		Wait = 2;
 	}

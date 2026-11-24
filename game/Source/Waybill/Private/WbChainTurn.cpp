@@ -53,7 +53,8 @@ void FWbChain::TurnBegin(int32 NewAge, bool bReal)
 				const wbg::House H = C.house(X, Y);
 				if (H.site || H.town != T.Id) { continue; }
 				const bool bKind = H.kind == wbg::HouseKind::Cottage || H.kind == wbg::HouseKind::Terrace || H.kind == wbg::HouseKind::Shop;
-				const bool bTurns = bReal ? H.age >= 2 : (bKind && int32(H.zone) < Zones);
+				// (the town hall of a town that re-dresses turns too: the stone one, the decision)
+				const bool bTurns = (bReal ? H.age >= 2 : (bKind && int32(H.zone) < Zones)) || (H.kind == wbg::HouseKind::TownHall && Zones > 0);
 				if (!bTurns) { continue; }
 				const int32 D = FMath::Max(FMath::Abs(X - T.Centre.X), FMath::Abs(Y - T.Centre.Y));
 				Tn.Houses.Add(FIntPoint(X, Y), Wave0 + Ring * float(FMath::Min(D, MaxRing)));

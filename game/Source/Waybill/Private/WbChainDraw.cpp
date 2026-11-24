@@ -445,7 +445,7 @@ void AWbChainDraw::TickDraw(float Dt)
 		// step 3: the brickworks' one tall chimney from the kiln's middle (28 m), the steelworks' two slender ones; the
 		// art's smoke points come with s3-art (the sidecars), these follow the plan's sizes until then
 		else if (S.KindId == TEXT("brickworks")) { Chimneys.Add(SiteXf(S.Tiles, S.Turn).TransformPosition(FVector(0.0, 470.0, 2800.0))); }
-		else if (S.KindId == TEXT("steelworks")) { const FTransform Sx = SiteXf(S.Tiles, S.Turn); Chimneys.Add(Sx.TransformPosition(FVector(100.0, -1860.0, 2800.0))); Chimneys.Add(Sx.TransformPosition(FVector(700.0, -1860.0, 2800.0))); }
+		else if (S.KindId == TEXT("steelworks")) { const FTransform Sx = SiteXf(S.Tiles, S.Turn); Chimneys.Add(Sx.TransformPosition(FVector(100.0, -1860.0, 2800.0))); Chimneys.Add(Sx.TransformPosition(FVector(700.0, -1860.0, 2800.0))); Chimneys.Add(Sx.TransformPosition(FVector(300.0, 0.0, 2220.0))); }     // s3-art-e: the clerestory's steam too
 		else if (S.KindId == TEXT("clay_pit")) { Chimneys.Add(SiteXf(S.Tiles, S.Turn).TransformPosition(FVector(1260.0, 1340.0, 520.0))); }     // the drum shed's stove pipe
 	}
 	Smoke(Chimneys);

@@ -217,13 +217,7 @@ wait 4
 xclick
 expect exec_ok
 wait 4
-expect guide build_depot
-expect cmdghost depot
-xmouse ghost:0
-wait 4
-xclick
-expect exec_ok
-wait 4
+# (the fixture has a depot by the ironworks' station already: the guide goes on to the train)
 expect guide buy_train
 xmouse ring:0
 xclick
@@ -276,9 +270,8 @@ expect guide feed_steelworks_coal
 chain cam takesst:iron -40 30
 waitsec 2
 jshot age2_smoke_steelworks_lacks_coal
-# the coal train's orders get the steelworks' station (its card through the guide's ring on it)
-xmouse ring:1
-xclick
+# the coal train's orders get the steelworks' station (its card: the guide's ring is on it, off this view)
+open train guide
 wait 6
 expect panel train
 xmouse ui:order_add

@@ -42,11 +42,10 @@ FWbUiGlyphs::~FWbUiGlyphs()
 bool FWbUiGlyphs::Init()
 {
 #if WITH_FREETYPE
-	static const TCHAR* Names[int32(EWbFace::Num)] = { TEXT("Inter-Regular.ttf"), TEXT("Inter-Medium.ttf"), TEXT("Inter-SemiBold.ttf"), TEXT("Inter-Bold.ttf"), TEXT("InterDisplay-Medium.ttf"), TEXT("InterDisplay-SemiBold.ttf") };
 	if (FT_Init_FreeType(&Impl->Library) != 0) { return false; }
 	for (int32 i = 0; i < int32(EWbFace::Num); ++i)
 	{
-		const FString Path = FWbUiTheme::Dir() / TEXT("Fonts") / Names[i];
+		const FString Path = FWbUiTheme::Dir() / TEXT("Fonts") / WbFaceFile(EWbFace(i));     // ticket: the type in force
 		if (!FFileHelper::LoadFileToArray(Impl->Files[i], *Path) || FT_New_Memory_Face(Impl->Library, Impl->Files[i].GetData(), FT_Long(Impl->Files[i].Num()), 0, &Impl->Faces[i]) != 0)
 		{
 			UE_LOG(LogWb, Warning, TEXT("LogWb: interface glyphs: cannot open %s"), *Path);

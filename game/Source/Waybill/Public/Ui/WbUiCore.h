@@ -49,12 +49,29 @@ struct FWbRect
 
 enum class EWbFace : uint8 { Regular, Medium, SemiBold, Bold, TightMedium, TightSemiBold, Num };
 
+// ---- ticket (n5-ticket, 2026-11-23): the interface as the printed paper of a railway around 1900 (tickets, luggage
+// labels, waybills, timetables; art/2d/ui3/char_ticket/char_ticket.png, the painting the player chose). The six faces are
+// Archivo cut semi-condensed (Regular .. Bold) and condensed (the two Tight faces), with tabular figures
+// (tools/ui/ticket_fonts.py, Content/Ui/Fonts/ArchivoTicket-*.ttf, SIL OFL). Tune key ui.ticket 0: Inter and the look of
+// step 2a's mock-up, for comparison (read once, when the interface starts). ----
+/** The ticket look and its type are on (FWbHud::Init sets it from ui.ticket before the fonts load). */
+WAYBILL_API extern bool GWbTicket;
+/** ticket, for measuring only (tune ui.ticket_dbg, read every frame): 1 cards and labels as plain boxes, 2 no dotted
+ *  lines, 4 no printed rules inside cards. 0: as designed. */
+WAYBILL_API extern int32 GWbTicketDbg;
+/** Archivo's x-height is a little lower than Inter's: its type is drawn this much larger, so it reads as large. */
+WAYBILL_API float WbTypeScale();
+/** The font file of a face in the type in force. */
+WAYBILL_API const TCHAR* WbFaceFile(EWbFace Face);
+
 /** A text style: face, size in reference pixels, letter spacing in em. */
 struct FWbFont
 {
 	EWbFace Face = EWbFace::Regular;
 	float Size = 13.0f;
 	float Spacing = 0.0f;
+	/** ticket: drawn in capitals (after the language's table), as a timetable prints titles and small labels. */
+	bool bCaps = false;
 	FWbFont() = default;
 	FWbFont(EWbFace InFace, float InSize, float InSpacing = 0.0f) : Face(InFace), Size(InSize), Spacing(InSpacing) {}
 	/** Weight 400, 500, 600, 700 of Inter at a size. */
@@ -64,6 +81,8 @@ struct FWbFont
 	}
 	/** Inter Display 500 / 600: the tighter face (hotkey chips, badges, line codes). */
 	static FWbFont Tight(float Size = 10.0f, float Spacing = 0.0f, int32 Weight = 600) { return FWbFont(Weight >= 600 ? EWbFace::TightSemiBold : EWbFace::TightMedium, Size, Spacing); }
+	/** ticket: the same style in capitals with a little letter spacing (with the ticket look off: unchanged). */
+	FWbFont Caps(float Track = 0.05f) const { FWbFont F = *this; if (GWbTicket) { F.bCaps = true; F.Spacing = Track; } return F; }
 };
 
 struct FWbShadowLayer { float X = 0, Y = 0, Blur = 0; FWbCol C; };
@@ -278,6 +297,14 @@ struct FWbLook
 	FWbCol Divider = FWbCol::Hex(0x6E5638, 0.2f);
 	FWbCol Trough = FWbCol::Hex(0x6E5638, 0.13f);        // a progress bar's empty part
 	FWbCol Scrim = FWbCol::Hex(0x281E14, 0.28f);         // behind a screen over the game (Settings)
+	// ticket (n5-ticket): the printed paper. Rule: the dark ink of a printed line (a card's double rule, a well's frame,
+	// a dotted leader), used at the alphas below. Stamp: the oxblood of the ink stamp and of warnings.
+	FWbCol Rule = FWbCol::Hex(0x24302A, 1.0f);
+	FWbCol Stamp = FWbCol::Hex(0x8E2A22);
+	float RuleA = 0.5f, FrameA = 0.3f, LeaderA = 0.48f;   // a card's double rule, a well's label frame, a leader's dots
+	float Notch = 6.0f, NotchWell = 2.5f;                  // the concave cut of a card's corners, of a well's
+	float RuleInset = 2.5f, RuleGap = 1.8f;                // the double rule: how far inside the edge, the gap between
+	float PaperA = 0.85f;                                  // how strongly the paper's grain shows (tune ui.paper)
 	TArray<FWbShadowLayer> Shadow = { { 0.0f, 3.0f, 9.0f, FWbCol::Hex(0x3C2A14, 0.24f) }, { 0.0f, 1.0f, 2.0f, FWbCol::Hex(0x3C2A14, 0.12f) } };
 	TArray<FWbShadowLayer> ShadowLift = { { 0.0f, 5.0f, 14.0f, FWbCol::Hex(0x3C2A14, 0.24f) }, { 0.0f, 1.0f, 3.0f, FWbCol::Hex(0x3C2A14, 0.14f) } };
 	TArray<FWbShadowLayer> ShadowTight = { { 0.0f, 1.0f, 3.0f, FWbCol::Hex(0x3C2A14, 0.22f) }, { 0.0f, 0.5f, 1.0f, FWbCol::Hex(0x3C2A14, 0.12f) } };     // round buttons inside a card
@@ -292,8 +319,13 @@ struct FWbLook
 	/** The fonts: numbers are semi-bold (Inter), names medium. */
 	FWbFont Number(float Size) const { return FWbFont::W(600, Size); }
 	FWbFont Name(float Size = 0.0f) const { return FWbFont::W(500, Size > 0.0f ? Size : FsName); }
-	FWbFont Title() const { return FWbFont::W(600, FsTitle); }
+	FWbFont Title() const { return GWbTicket ? FWbFont::Tight(FsTitle + 1.0f, 0.0f, 600).Caps(0.04f) : FWbFont::W(600, FsTitle); }
 	FWbFont Key() const { return FWbFont::Tight(FsKey); }
+	/** A card's heading at a size (a train's, a station's, a town's name): ticket: the condensed face in capitals, a little
+	 *  larger (capitals read smaller); else bold. */
+	FWbFont Head(float Size) const { return GWbTicket ? FWbFont::Tight(Size + 1.0f, 0.0f, 600).Caps(0.035f) : FWbFont::W(700, Size); }
+	/** ticket: a small label in capitals with wide spacing (a timetable's column heads). */
+	FWbFont Label(float Size = 10.0f) const { return FWbFont::W(600, Size).Caps(0.1f); }
 };
 
 /** The state a control is drawn in (FWbHud::Hit gives it from the pointer). */
@@ -477,8 +509,34 @@ public:
 	void Padlock(float Cx, float Cy, float Size, float Alpha = 1.0f);
 	/** The teal "new" dot with an ivory ring. */
 	void NewDot(float Cx, float Cy, float Radius = 6.0f, float Alpha = 1.0f);
-	/** A thin vertical divider. */
+	/** A thin vertical divider (ticket: a column of fine dots). */
 	void Divider(float X, float Y, float H);
+	// ---- ticket (n5-ticket): the printed marks ----
+	/** A dotted leader from X0 to X1 at Y (a timetable's dots between a name and its figures; a divider in a card). */
+	void Leader(float X0, float X1, float Y, float Alpha = 1.0f);
+	/** A ticket's shape: corners cut in a small concave notch (Notch reference px; 0: square), the fill, a hair-thin
+	 *  edge, and Rules printed rules inside (0, 1 or 2: a double rule at the look's inset). One draw call. */
+	void Ticket(const FWbRect& R, const FWbCol& FillC, float Notch, const FWbCol& EdgeC, int32 Rules = 0, float Alpha = 1.0f, float Inset = -1.0f, float RuleAlpha = -1.0f, const FWbCol* RuleC = nullptr);
+	/** The paper's fine grain laid over R (Content/Ui/paper.png, tiled; ui.paper). Alpha multiplies the look's PaperA. */
+	void Paper(const FWbRect& R, float Alpha = 1.0f);
+	/** The round ink stamp of a finished thing (the picture mark_stamp; a ring with a tick in the stamp's ink where the
+	 *  atlas lacks it), Size reference px across. */
+	void Stamp(float Cx, float Cy, float Size, float Alpha = 1.0f);
+	/** A tag in the world (a station's sign, a works' chip, a town's chip, a train's name): a slip of ticket card with a
+	 *  hair-thin edge and, when tall enough, one printed rule inside. bDark: a dark card with cream print (a town's name). */
+	void Tag(const FWbRect& R, const FWbCol& FillC, const FWbCol& EdgeC, float Alpha = 1.0f, const FWbCol* RuleC = nullptr);
+	/** A label that is not a control (a fact, a box of figures): the well's look at rest. */
+	void Label(const FWbRect& R, float Alpha = 1.0f);
+	/** The mark of a finished thing at a centre, Radius reference px (ticket: the ink stamp on a cream disc; else a teal
+	 *  disc with a tick). Every "done" tick goes through this. */
+	void DoneMark(float Cx, float Cy, float Radius, float Alpha = 1.0f);
+	/** The mark of trouble at a centre (a cream ring, a red disc, a "!"; ticket: oxblood and the condensed face). Every
+	 *  "!" goes through this. */
+	void TroubleMark(float Cx, float Cy, float Radius, float Alpha = 1.0f);
+	/** A small punched eyelet (a luggage label's hole) at a centre. */
+	void Eyelet(float Cx, float Cy, float Radius, float Alpha = 1.0f);
+	/** Well draws the eyelet at its top (the stock tray's wells set it round their wells). */
+	bool bEyelet = false;
 	/** The hover name: a small card with a name and its key letter, above (bAbove) or below Anchor, kept on screen
 	 *  (ScreenW, ScreenH in reference pixels). Nothing longer than a name and a key. */
 	void NameTip(const FWbRect& Anchor, const FString& Name, const FString& Key, bool bAbove, float ScreenW, float ScreenH);
@@ -549,12 +607,12 @@ public:
 	bool bOwnGlyphs = true;
 
 private:
-	enum class EType : uint8 { Nop, Fill, Stroke, Shadow, Blur, Text, Icon, Image, Lines, ClipPush, ClipPop, XfPush, XfPop, Picture, Glint, Leaving };
+	enum class EType : uint8 { Nop, Fill, Stroke, Shadow, Blur, Text, Icon, Image, Lines, ClipPush, ClipPop, XfPush, XfPop, Picture, Glint, Leaving, Ticket, Dots, Paper };
 	struct FCmd
 	{
 		EType Type = EType::Nop;
 		FWbRect R;
-		FWbCol C;
+		FWbCol C, C2, C3;     // ticket: the edge's and the rules' colours
 		FVector4f Radii = FVector4f(0, 0, 0, 0);
 		float P0 = 0, P1 = 0, P2 = 0;
 		int32 Ref = INDEX_NONE;
@@ -572,7 +630,7 @@ private:
 	FWbUiFonts* Fonts = nullptr;
 	FWbUiIcons* Icons = nullptr;
 	FWbUiGlyphs* Glyphs = nullptr;
-	FSlateBrush BoxBrush, RoundBrush, ImageBrush, GlyphBrush;
+	FSlateBrush BoxBrush, RoundBrush, ImageBrush, GlyphBrush, PaperBrush;
 	double Now = 0.0;
 	// ui-alive: the control being drawn (Touch), the cards that arrive and leave
 	struct FCtlMotion { uint64 Key = 0; FWbRect R; float Hover = 0.0f, Press = 0.0f; bool bLocked = false; bool bOver = false; /* the pointer is on it now */ };

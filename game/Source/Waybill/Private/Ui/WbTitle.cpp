@@ -60,16 +60,16 @@ void FWbHud::Title()
 	D.Card(C, -1.0f, true);
 	const float X = C.X + 28.0f, Iw = Cw - 56.0f;
 	float Y = C.Y + 30.0f;
-	D.TextBox(X - 1.0f, Y, 48.0f, TEXT("Freightbound"), FWbFont::W(600, 36.0f, -0.01f), L.Ink);
+	D.TextBox(X - 1.0f, Y, 48.0f, TEXT("Freightbound"), GWbTicket ? FWbFont::Tight(36.0f, 0.0f, 600).Caps(0.05f) : FWbFont::W(600, 36.0f, -0.01f), L.Ink);     // ticket: printed capitals
 	Y += 56.0f;
-	D.Fill(FWbRect(X, Y, 32.0f * D.M.From(WbKey(TEXT("title_rule")), 0.0f, 1.0f, 90.0f), 2.0f), L.Accent, 1.0f);     // ui-alive: the rule draws itself
+	D.Fill(FWbRect(X, Y, 32.0f * D.M.From(WbKey(TEXT("title_rule")), 0.0f, 1.0f, 90.0f), 2.0f), L.Accent, GWbTicket ? 0.0f : 1.0f);     // ui-alive: the rule draws itself
 	Y += 12.0f;
 	D.TextBox(X, Y, 16.0f, StepLine, FWbFont::W(400, 11.0f), L.Ink3);
 	Y += 34.0f;
 	for (int32 i = 0; i < Nb; ++i)
 	{
 		const FB& B = Rows[i];
-		if (i == Rule) { Y += 8.0f; D.Fill(FWbRect(X, Y - 6.0f, Iw, 1.0f / FMath::Max(Scale, 0.01f)), L.Divider); }
+		if (i == Rule) { Y += 8.0f; D.Leader(X, X + Iw, Y - 6.0f); }     // ticket: a dotted rule
 		const FWbRect Br(X - 10.0f, Y, Iw + 20.0f, Rh);
 		const bool bFirst = i == 0;
 		const EWbLook St = Hit(FName(B.Id), Br);
@@ -83,7 +83,8 @@ void FWbHud::Title()
 		{
 			const float Kw = FMath::Max(22.0f, D.TextW(B.Key, L.Key()) + 10.0f);
 			const FWbRect K(Br.R() - 10.0f - Kw, Br.Y + (Rh - 20.0f) * 0.5f, Kw, 20.0f);
-			D.Fill(K, L.Trough, 3.0f);
+			if (GWbTicket) { D.Stroke(K, L.Rule.WithA(0.42f), 0.0f, 1.0f); }     // ticket: the key in a small printed box
+			else { D.Fill(K, L.Trough, 3.0f); }
 			D.TextBox(K.X, K.Y, K.H, B.Key, L.Key(), L.Ink2, K.W, 0.5f);
 		}
 		else if (bSaves && i == 0)
@@ -103,8 +104,8 @@ void FWbHud::Title()
 				{
 					const float Ph = Rh - 10.0f, Pw = Ph * 1.6f;
 					const FWbRect Pr(Rx - Pw, Br.Y + 5.0f, Pw, Ph);
-					D.Image(Pic, Pr, FWbCol(1, 1, 1, 1), FBox2f(FVector2f(0, 0), FVector2f(1, 1)), FVector4f(3, 3, 3, 3), true);
-					D.Stroke(Pr, L.Edge, 3.0f, 1.0f);
+					D.Image(Pic, Pr, FWbCol(1, 1, 1, 1), FBox2f(FVector2f(0, 0), FVector2f(1, 1)), GWbTicket ? FVector4f(0, 0, 0, 0) : FVector4f(3, 3, 3, 3), true);
+					D.Stroke(Pr, L.Edge, GWbTicket ? 0.0f : 3.0f, 1.0f);
 				}
 			}
 		}
@@ -154,7 +155,7 @@ void FWbHud::Loading()
 		D.Fill(FWbRect(0, Cy - 92.0f, W, 1.0f), Rule.MulA(A));
 		D.Fill(FWbRect(0, Cy + 80.0f, W, 1.0f), Rule.MulA(A));
 	}
-	D.TextBox(0.0f, Cy - 58.0f, 46.0f, TEXT("Freightbound"), FWbFont::W(600, 34.0f, -0.01f), Ink1.MulA(A), W, 0.5f);
+	D.TextBox(0.0f, Cy - 58.0f, 46.0f, TEXT("Freightbound"), GWbTicket ? FWbFont::Tight(34.0f, 0.0f, 600).Caps(0.05f) : FWbFont::W(600, 34.0f, -0.01f), Ink1.MulA(A), W, 0.5f);
 	const float Lw = 320.0f;
 	const FWbRect Line((W - Lw) * 0.5f, Cy + 8.0f, Lw, 2.0f);
 	D.Fill(Line, Rule.MulA(A), 1.0f);

@@ -75,9 +75,13 @@ void FWbHud::AgeMark()
 	D.TextBox(Dr.X, Dr.Y + 18.0f, 30.0f, GAgeRoman[FMath::Clamp(Ai, 0, 5)], L.Number(22.0f), L.Accent, Dr.W, 0.5f);
 	// the tick badge on the door
 	const FWbRect Bd(Dr.R() - 14.0f, Dr.B() - 22.0f, 24.0f, 24.0f);
-	D.Fill(Bd, L.Accent, 12.0f);
-	D.Stroke(Bd, L.CardSolid, 12.0f, 2.0f, false);
-	D.IconBold(TEXT("check"), Bd.X + 4.0f, Bd.Y + 4.0f, 16.0f, FWbCol(1, 1, 1, 1));
+	if (GWbTicket) { D.Fill(Bd.Inset(-1.0f), L.CardSolid, 13.0f); D.Stamp(Bd.X + 12.0f, Bd.Y + 12.0f, 26.0f); }     // ticket: the age stamped done
+	else
+	{
+		D.Fill(Bd, L.Accent, 12.0f);
+		D.Stroke(Bd, L.CardSolid, 12.0f, 2.0f, false);
+		D.IconBold(TEXT("check"), Bd.X + 4.0f, Bd.Y + 4.0f, 16.0f, FWbCol(1, 1, 1, 1));
+	}
 	// 10 / 10 and a full bar
 	const FWbAge* A = AgeAt(Ch, Ai);
 	const int32 Open = A ? A->NodesOpen : 0, Total = A ? FMath::Max(A->NodesTotal, A->NodesOpen) : 0;
@@ -142,7 +146,7 @@ void FWbHud::AgeEnd(float Dt)
 	const FWbArrive Arrive(D, WbKey(TEXT("age_card"), AgeCardAge), R, EWbArrive::Rise);
 	D.Card(R, -1.0f, true);
 	Panes.Add(R);
-	D.TextBox(R.X, R.Y + 24.0f, 36.0f, A ? A->Name + TEXT(" is done") : FString(TEXT("The age is done")), FWbFont::W(700, 26.0f), L.Ink, R.W, 0.5f);
+	D.TextBox(R.X, R.Y + 24.0f, 36.0f, A ? A->Name + TEXT(" is done") : FString(TEXT("The age is done")), L.Head(26.0f), L.Ink, R.W, 0.5f);
 	const float By = R.Y + 84.0f;
 
 	// the door of the age: an arch in teal, its numeral, the gate's picture, every node of the age ticked one by one
@@ -168,6 +172,21 @@ void FWbHud::AgeEnd(float Dt)
 			const FWbRect Cr(Dr.X + (Dr.W - (InRow * Ds + (InRow - 1) * G)) * 0.5f + (i % PerRow) * (Ds + G), Y + Rw * (Ds + G), Ds, Ds);
 			const float Tk = FMath::Clamp((T - 0.25f - 0.06f * float(i)) / 0.22f, 0.0f, 1.0f);
 			const bool bOn = Others[i]->State == EWbNodeState::Open;
+			if (GWbTicket)
+			{
+				// ticket: each node's picture in its small round well, stamped done in ink one after another
+				D.Fill(Cr, L.Well, Ds * 0.5f);
+				D.Stroke(Cr, L.Edge, Ds * 0.5f, 1.0f);
+				D.Picture(Others[i]->Picture, Cr.Inset(3.0f), FWbCol(1, 1, 1, bOn && Tk > 0.0f ? 0.55f : 1.0f), !bOn);
+				if (bOn && Tk > 0.0f)
+				{
+					D.PushXf(FVector2f(0.0f, 0.0f), 1.5f - 0.5f * WbEase::Out(Tk), FVector2f(Cr.X + Ds * 0.5f, Cr.Y + Ds * 0.5f), Tk);
+					D.Stamp(Cr.X + Ds * 0.5f, Cr.Y + Ds * 0.5f, Ds * 0.92f);
+					D.PopXf();
+				}
+			}
+			else
+			{
 			D.Fill(Cr, bOn && Tk > 0.0f ? FWbCol::Mix(L.Well, L.Accent, Tk) : L.Well, Ds * 0.5f);
 			D.Stroke(Cr, bOn ? L.Accent : L.Edge, Ds * 0.5f, 1.0f);
 			if (bOn && Tk > 0.0f)
@@ -177,6 +196,7 @@ void FWbHud::AgeEnd(float Dt)
 				D.PopXf();
 			}
 			else { D.Picture(Others[i]->Picture, Cr.Inset(3.0f), FWbCol(1, 1, 1, 1), !bOn); }
+			}
 			Tip(FName(*FString::Printf(TEXT("age_card_node_%d"), Others[i]->Index)), Cr, Others[i]->Name, FString());
 		}
 		const int32 Rows = (Nn + PerRow - 1) / PerRow;
@@ -195,8 +215,7 @@ void FWbHud::AgeEnd(float Dt)
 			const float In = FMath::Clamp((T - 0.15f - 0.07f * float(i)) / 0.25f, 0.0f, 1.0f);
 			const float Count = WbEase::Out(FMath::Clamp((T - 0.25f - 0.07f * float(i)) / 0.9f, 0.0f, 1.0f));
 			D.PushXf(FVector2f(0.0f, 8.0f * (1.0f - WbEase::Out(In))), 1.0f, FVector2f(Tr.X, Tr.Y), In);
-			D.Fill(Tr, L.Well, L.RadiusWell);
-			D.Stroke(Tr, L.Edge, L.RadiusWell);
+			D.Label(Tr);     // ticket: a luggage label
 			const FWbRect Pr(Tr.X + 14.0f, Tr.Y + 12.0f, Tr.W - 28.0f, 78.0f);
 			if (F.bTime) { D.IconBold(TEXT("time"), Pr.X + Pr.W * 0.5f - 26.0f, Pr.Y + 13.0f, 52.0f, L.Ink2, 0.8f); }
 			else { D.PictureOr(F.Picture, F.Icon, Pr); }
@@ -217,8 +236,12 @@ void FWbHud::AgeEnd(float Dt)
 	// the next age, as the tree shows it: its numeral and picture, pale under a padlock (it is not in the game yet)
 	{
 		const FWbRect Nr(R.R() - Pad - NextW, By + 30.0f, NextW, BodyH - 60.0f);
-		D.Fill(Nr, L.Card, L.Radius);
-		D.Stroke(Nr, L.Edge, L.Radius, 1.0f);
+		if (GWbTicket) { D.Ticket(Nr, L.Card, L.Notch, L.Edge, 1, 1.0f, 3.0f, 0.3f); }     // ticket: the next age's ticket, not yet valid
+		else
+		{
+			D.Fill(Nr, L.Card, L.Radius);
+			D.Stroke(Nr, L.Edge, L.Radius, 1.0f);
+		}
 		const FWbRect Cr(Nr.X + Nr.W * 0.5f - 26.0f, Nr.Y + 18.0f, 52.0f, 52.0f);
 		D.Fill(Cr, L.CardSolid, 26.0f);
 		D.Stroke(Cr, L.Edge, 26.0f, 1.5f, false);

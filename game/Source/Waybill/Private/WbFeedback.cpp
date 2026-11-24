@@ -337,9 +337,9 @@ void FWbFeedback::Paint(FWbDraw& D, float Scale, float W, float H)
 	const float Ph = 92.0f + Row + 8.0f + (Rows > 0 ? 18.0f + Rows * (Row + 4.0f) : 22.0f) + 46.0f;
 	PanelR = FWbRect(Px0, Py, Pw, Ph);
 	D.Card(PanelR, -1.0f, true);
-	D.Fill(PanelR, PaneC, D.L.Radius);
+	if (!GWbTicket) { D.Fill(PanelR, PaneC, D.L.Radius); }     // ticket: the card is solid enough
 	float Y = Py + 12.0f;
-	D.TextBox(Px0 + 14.0f, Y, 18.0f, TEXT("Note"), FWbFont::W(600, 14.0f), Text1);
+	D.TextBox(Px0 + 14.0f, Y, 18.0f, TEXT("Note"), GWbTicket ? D.L.Head(14.0f) : FWbFont::W(600, 14.0f), Text1);
 	D.TextBox(Px0 + 14.0f, Y, 18.0f, TEXT("game stopped"), FWbFont::W(500, 11.0f), BoxCol, Pw - 28.0f, 1.0f);
 	Y += 22.0f;
 	D.TextBox(Px0 + 14.0f, Y, 16.0f, TEXT("Drag on the picture to mark a part. Right-click a box to remove it."), FWbFont::W(400, 11.0f), Text3);
@@ -349,8 +349,9 @@ void FWbFeedback::Paint(FWbDraw& D, float Scale, float W, float H)
 	Fields.Reset();
 	auto Field = [&](const FWbRect& R, const FString& Value, const TCHAR* Placeholder, bool bOn)
 	{
-		D.Fill(R, Well, 4.0f); D.Stroke(R, D.L.WellEdge, 4.0f, 1.0f);
-		if (bOn) { D.Stroke(R, Accent, 4.0f, 1.5f, false); }
+		if (GWbTicket) { D.Ticket(R, Well, D.L.NotchWell, D.L.WellEdge, 0); }     // ticket: a label to write on
+		else { D.Fill(R, Well, 4.0f); D.Stroke(R, D.L.WellEdge, 4.0f, 1.0f); }
+		if (bOn) { D.Stroke(R, Accent, GWbTicket ? 0.0f : 4.0f, 1.5f, false); }
 		const FWbFont F = FWbFont::W(400, 12.0f);
 		FString Shown = Value;
 		while (Shown.Len() > 1 && D.TextW(Shown, F) > R.W - 16.0f) { Shown.RightChopInline(FMath::Max(1, Shown.Len() / 12)); }
@@ -362,7 +363,7 @@ void FWbFeedback::Paint(FWbDraw& D, float Scale, float W, float H)
 			D.Fill(FWbRect(R.X + 8.0f + Tw, R.Y + 6.0f, 1.0f, R.H - 12.0f), Text1);
 		}
 	};
-	D.TextBox(Px0 + 14.0f, Y, 14.0f, TEXT("WHAT IS WRONG OR GOOD HERE"), FWbFont::W(600, 10.0f, 0.06f), Text3);
+	D.TextBox(Px0 + 14.0f, Y, 14.0f, TEXT("WHAT IS WRONG OR GOOD HERE"), GWbTicket ? D.L.Label(10.0f) : FWbFont::W(600, 10.0f, 0.06f), Text3);
 	Y += 16.0f;
 	const FWbRect GeneralR(Px0 + 14.0f, Y, Pw - 28.0f, Row);
 	Field(GeneralR, General, TEXT("A general note (optional)"), Focus < 0);
@@ -371,7 +372,7 @@ void FWbFeedback::Paint(FWbDraw& D, float Scale, float W, float H)
 	if (Rows == 0) { D.TextBox(Px0 + 14.0f, Y, 16.0f, TEXT("No boxes yet."), FWbFont::W(400, 11.0f), Text3); Y += 22.0f; }
 	else
 	{
-		D.TextBox(Px0 + 14.0f, Y, 14.0f, TEXT("MARKED"), FWbFont::W(600, 10.0f, 0.06f), Text3);
+		D.TextBox(Px0 + 14.0f, Y, 14.0f, TEXT("MARKED"), GWbTicket ? D.L.Label(10.0f) : FWbFont::W(600, 10.0f, 0.06f), Text3);
 		Y += 18.0f;
 		for (int32 i = 0; i < Rows; ++i)
 		{
@@ -388,9 +389,20 @@ void FWbFeedback::Paint(FWbDraw& D, float Scale, float W, float H)
 	const FWbFont Fbt = FWbFont::W(600, 12.0f);
 	SaveR = FWbRect(Px0 + Pw - 14.0f - 110.0f, Y, 110.0f, 30.0f);
 	CancelR = FWbRect(SaveR.X - 8.0f - 96.0f, Y, 96.0f, 30.0f);
-	D.Fill(SaveR, Accent, 4.0f);
-	D.TextBox(SaveR.X, Y, 30.0f, TEXT("Save  Enter"), Fbt, FWbCol(1, 1, 1, 1), SaveR.W, 0.5f);
-	D.Fill(CancelR, Well, 4.0f); D.Stroke(CancelR, D.L.WellEdge, 4.0f, 1.0f);
+	if (GWbTicket)
+	{
+		// ticket: a teal slip and a label, cut as the cards are
+		const FWbCol Cream = FWbCol::Hex(0xF3EAD6);
+		D.Ticket(SaveR, Accent, 3.0f, Accent, 1, 1.0f, 2.0f, 0.45f, &Cream);
+		D.TextBox(SaveR.X, Y, 30.0f, TEXT("Save  Enter"), Fbt, Cream, SaveR.W, 0.5f);
+		D.Label(CancelR);
+	}
+	else
+	{
+		D.Fill(SaveR, Accent, 4.0f);
+		D.TextBox(SaveR.X, Y, 30.0f, TEXT("Save  Enter"), Fbt, FWbCol(1, 1, 1, 1), SaveR.W, 0.5f);
+		D.Fill(CancelR, Well, 4.0f); D.Stroke(CancelR, D.L.WellEdge, 4.0f, 1.0f);
+	}
 	D.TextBox(CancelR.X, Y, 30.0f, TEXT("Cancel  Esc"), Fbt, Text1, CancelR.W, 0.5f);
 	D.TextBox(Px0 + 14.0f, Y, 30.0f, FString::Printf(TEXT("%d marked"), Rows), FWbFont::W(400, 11.0f), Text3);
 	(void)H;

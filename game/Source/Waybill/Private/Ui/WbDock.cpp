@@ -26,6 +26,9 @@ namespace
 	const FWbShadowLayer CardShadow{ 0.0f, 2.0f, 9.0f, FWbCol(0.16f, 0.11f, 0.05f, 0.22f) };
 }
 
+/** A station's sign's name (ticket: the condensed face in capitals, as the painting's "LINDACH EAST"). */
+static FWbFont WbSignFont() { return GWbTicket ? FWbFont::Tight(14.0f, 0.0f, 600).Caps(0.05f) : FWbFont::W(600, 13.0f); }
+
 // ------------------------------------------------------------------------------------------------ the pictures' names
 
 namespace WbPic
@@ -145,8 +148,7 @@ void FWbPanels::BoldIcon(FName Icon, float X, float Y, float Size, const FWbCol&
 
 void FWbPanels::Fact(const FWbRect& R, FName Icon, const FString& Num, const FString& Tip)
 {
-	D.Fill(R, D.L.Well, D.L.RadiusWell);
-	D.Stroke(R, D.L.Edge, D.L.RadiusWell);
+	D.Label(R);     // ticket: a luggage label
 	const FWbFont Ft = D.L.Number(17.0f);
 	const float Is = 22.0f, Tw = D.TextW(Num, Ft), X = R.X + (R.W - Is - 8.0f - Tw) * 0.5f;
 	BoldIcon(Icon, X, R.Y + (R.H - Is) * 0.5f, Is, D.L.Ink);
@@ -210,8 +212,9 @@ void FWbPanels::Progress(const FWbRect& R, float T)
 bool FWbPanels::Row(FName Id, const FWbRect& R, bool bSel, const FString& TipName)
 {
 	const EWbLook S = H.Hit(Id, R, bSel, false);
-	if (bSel) { D.Fill(R, D.L.AccentWash, D.L.RadiusWell); }
-	else if (S == EWbLook::Hover || S == EWbLook::Pressed) { D.Fill(R, S == EWbLook::Pressed ? RowPress() : RowHover(), D.L.RadiusWell); }
+	const float Rw = GWbTicket ? 0.0f : D.L.RadiusWell;     // ticket: rows are square, as a timetable's
+	if (bSel) { D.Fill(R, D.L.AccentWash, Rw); }
+	else if (S == EWbLook::Hover || S == EWbLook::Pressed) { D.Fill(R, S == EWbLook::Pressed ? RowPress() : RowHover(), Rw); }
 	H.Tip(Id, R, TipName, FString());
 	return S == EWbLook::Hover || S == EWbLook::Pressed;
 }
@@ -369,7 +372,8 @@ void FWbPanels::Route(float X, float Y, float Wd, const wbg::TrainInfo& T, const
 {
 	// The orders' stations as dots on a line, the train's own place between the one it left and the one it heads for.
 	const int32 N = int32(O.size());
-	const FWbFont Fn = F(600, 12.5f);
+	// ticket: the stops' names in condensed capitals, as a timetable's line
+	const FWbFont Fn = GWbTicket ? FWbFont::Tight(12.5f, 0.0f, 600).Caps(0.04f) : F(600, 12.5f);
 	auto Name = [&](int32 i) { return O[i].kind == wbg::OrderKind::Depot ? FString(TEXT("Depot")) : Game->StationName(O[i].target); };
 	auto PlaceOf = [&](int32 i, FVector& Out)
 	{
@@ -403,19 +407,19 @@ void FWbPanels::Route(float X, float Y, float Wd, const wbg::TrainInfo& T, const
 		Dx = { X + 4.0f, X + Wd - 4.0f };
 		D.TextBox(X + 12.0f, Ly - 9.0f, 18.0f, N0, Fn, D.L.Ink);
 		D.TextBox(X + Wd - 12.0f - W1, Ly - 9.0f, 18.0f, N1, Fn, D.L.Ink);
-		D.Fill(FWbRect(X + 18.0f + W0, Ly - 0.5f, Wd - 36.0f - W0 - W1, 1.5f), D.L.Ink3, 0.5f);
+		D.Fill(FWbRect(X + 18.0f + W0, Ly - 0.5f, Wd - 36.0f - W0 - W1, GWbTicket ? 1.0f : 1.5f), GWbTicket ? D.L.Ink2 : D.L.Ink3, GWbTicket ? 0.0f : 0.5f);     // ticket: a printed rule
 		Lo = X + 18.0f + W0 + 36.0f; Hi = X + Wd - 18.0f - W1 - 36.0f;
 	}
 	else
 	{
 		for (int32 i = 0; i < N; ++i) { Dx.Add(X + 4.0f + (Wd - 8.0f) * i / FMath::Max(1, N - 1)); }
-		D.Fill(FWbRect(Dx[0], Ly - 0.5f, Dx.Last() - Dx[0], 1.5f), D.L.Ink3, 0.5f);
+		D.Fill(FWbRect(Dx[0], Ly - 0.5f, Dx.Last() - Dx[0], GWbTicket ? 1.0f : 1.5f), GWbTicket ? D.L.Ink2 : D.L.Ink3, GWbTicket ? 0.0f : 0.5f);
 		Lo = Dx[0] + 17.0f; Hi = Dx.Last() - 17.0f;
 		// n5-sharp (play note 2026-11-23, four names ran into each other): a dot for every stop, a name only where it
 		// fits: the stop it heads for first, then the first and the last, then the others from the left; a name that
 		// would run into one already placed is left out (the order list below names them all, and every dot names its
 		// stop on hover). The first name starts at its dot, the last ends at its dot, the others are centred on theirs.
-		const FWbFont Fs = F(600, 11.0f);
+		const FWbFont Fs = GWbTicket ? FWbFont::Tight(11.0f, 0.0f, 600).Caps(0.05f) : F(600, 11.0f);
 		const int32 Cur = T.depot ? -1 : FMath::Clamp(T.current_order, 0, N - 1);
 		TArray<int32> Pick;
 		if (Cur >= 0) { Pick.Add(Cur); }
@@ -502,7 +506,7 @@ void FWbPanels::Train(const FWbRect& R, float& Y)
 	// the name, the state as a symbol (the reason on hover), the stops made
 	bool bWarn = false;
 	const FName St = StateIcon(T, bWarn);
-	const FWbFont Ft = F(700, 19.0f);
+	const FWbFont Ft = D.L.Head(19.0f);
 	const float Nw = D.TextBox(X, Y, 24.0f, TrainName(T.id), Ft, D.L.Ink);
 	const FWbRect Sr(X + Nw + 8.0f, Y + 3.0f, 18.0f, 18.0f);
 	if (FuelMark(T.id, Sr.X + 12.0f, Sr.Y + 9.5f, 26.0f, TEXT("train_fuel_mark"))) {}
@@ -597,8 +601,7 @@ void FWbPanels::Train(const FWbRect& R, float& Y)
 	{
 		const float Rh = 40.0f;
 		const FWbRect Box(X, Y, Wd, Rh * O.size() + 4.0f);
-		D.Fill(Box, D.L.Well, D.L.Radius);
-		D.Stroke(Box, D.L.Edge, D.L.Radius);
+		D.Label(Box);
 		Y += 2.0f;
 		for (int32 i = 0; i < int32(O.size()); ++i)
 		{
@@ -606,9 +609,10 @@ void FWbPanels::Train(const FWbRect& R, float& Y)
 			const bool bCur = i == T.current_order && T.order_count > 0;
 			const FWbRect Rr(X + 2.0f, Y, Wd - 4.0f, Rh);
 			Row(FName(*FString::Printf(TEXT("order_sel_%d"), i)), Rr, Game->SelOrder == i);
-			if (i > 0) { D.Fill(FWbRect(X + 8.0f, Y, Wd - 16.0f, 1.0f), D.L.Edge); }
+			if (i > 0) { if (GWbTicket) { D.Leader(X + 8.0f, X + Wd - 8.0f, Y); } else { D.Fill(FWbRect(X + 8.0f, Y, Wd - 16.0f, 1.0f), D.L.Edge); } }
 			Pic(bDepot ? WbPic::Depot() : WbPic::Station(), FWbRect(X + 6.0f, Y + Rh * 0.5f - 29.0f, 58.0f, 58.0f));
-			D.TextBox(X + 72.0f, Y, Rh, bDepot ? FString(TEXT("Depot")) : Game->StationName(O[i].target), F(600, 13.5f), D.L.Ink);
+			// ticket: a timetable row: the station's name in condensed capitals, a dotted leader to its buttons
+			const float OrderNw = D.TextBox(X + 72.0f, Y, Rh, bDepot ? FString(TEXT("Depot")) : Game->StationName(O[i].target), GWbTicket ? FWbFont::Tight(14.0f, 0.0f, 600).Caps(0.04f) : F(600, 13.5f), D.L.Ink);
 			// the flags, right to left: where it heads now, non-stop, full load
 			float Fx = X + Wd - 26.0f;
 			if (bCur) { BoldIcon(TEXT("arrow_right"), Fx + 1.0f, Y + (Rh - 18.0f) * 0.5f, 18.0f, D.L.Accent); }
@@ -621,7 +625,13 @@ void FWbPanels::Train(const FWbRect& R, float& Y)
 					const FWbRect Fr(Fx, Y + (Rh - 28.0f) * 0.5f, 28.0f, 28.0f);
 					const EWbLook Fs = H.Hit(Id, Fr, bSet, false);
 					const bool bHov = Fs == EWbLook::Hover || Fs == EWbLook::Pressed;
-					if (bSet) { D.Fill(Fr, bHov ? D.L.Accent.MulA(0.85f) : D.L.Accent, 6.0f); }
+					if (GWbTicket)
+					{
+						// ticket: set, a teal slip; not set, a quiet label
+						if (bSet) { D.Ticket(Fr, bHov ? D.L.Accent.MulA(0.85f) : D.L.Accent, 2.5f, D.L.Accent, 0); }
+						else { D.Ticket(Fr, bHov ? D.L.WellHover : D.L.CardSolid.MulA(0.6f), 2.5f, D.L.Edge, 0); }
+					}
+					else if (bSet) { D.Fill(Fr, bHov ? D.L.Accent.MulA(0.85f) : D.L.Accent, 6.0f); }
 					else { D.Fill(Fr, bHov ? D.L.WellHover : D.L.CardSolid.MulA(0.6f), 6.0f); D.Stroke(Fr, D.L.Edge, 6.0f); }
 					BoldIcon(Icon, Fr.X + 5.0f, Fr.Y + 5.0f, 18.0f, bSet ? FWbCol(1, 1, 1, 1) : bHov ? D.L.Ink2 : D.L.Ink3);
 					Tip(Id, Fr, TipName, FString());
@@ -631,7 +641,8 @@ void FWbPanels::Train(const FWbRect& R, float& Y)
 				const FWbOrderFlags Fl = Game->Chain().OrderFlags(T.id, i);
 				if (Fl.bCanFullLoad) { Flag(FName(*FString::Printf(TEXT("order_full_load_%d"), i)), TEXT("full_load"), Fl.bFullLoad, TEXT("Full load")); }
 			}
-			if (bCur) { D.Fill(FWbRect(X + 2.0f, Y + 7.0f, 2.5f, Rh - 14.0f), D.L.Accent, 1.0f); }
+			if (GWbTicket) { D.Leader(X + 72.0f + OrderNw + 8.0f, Fx + 34.0f - 8.0f, Y + Rh * 0.5f + 4.0f); }
+			if (bCur) { D.Fill(FWbRect(X + 2.0f, Y + 7.0f, 2.5f, Rh - 14.0f), D.L.Accent, GWbTicket ? 0.0f : 1.0f); }
 			Y += Rh;
 		}
 		Y += 2.0f + 6.0f;
@@ -654,7 +665,7 @@ void FWbPanels::Train(const FWbRect& R, float& Y)
 		Y += 2 * Rr + 10.0f;
 	}
 	// the round buttons: stop or start, turn, to the depot, follow, clone
-	D.Fill(FWbRect(X, Y, Wd, 1.0f), D.L.Edge);
+	D.Leader(X, X + Wd, Y);     // ticket: a dotted rule (else the hair line)
 	Y += 10.0f;
 	{
 		const bool bStopped = T.stopped || T.depot != 0;
@@ -682,7 +693,7 @@ void FWbPanels::Depot(const FWbRect& R, float& Y)
 	Y += 10.0f;
 	// the depot's picture and its number, the trains inside as a count
 	Pic(WbPic::Depot(), FWbRect(X - 4.0f, Y + 16.0f - 30.0f, 60.0f, 60.0f), 1.0f, true);
-	D.TextBox(X + 60.0f, Y + 4.0f, 24.0f, FString::Printf(TEXT("Depot %u"), Dv.id), F(700, 18.0f), D.L.Ink);
+	D.TextBox(X + 60.0f, Y + 4.0f, 24.0f, FString::Printf(TEXT("Depot %u"), Dv.id), D.L.Head(18.0f), D.L.Ink);
 	Y += 32.0f + 10.0f;
 	uint32 Sel = 0;
 	for (uint32 Id : In) { if (Id == Game->DepotSel) { Sel = Id; } }
@@ -711,7 +722,7 @@ void FWbPanels::Depot(const FWbRect& R, float& Y)
 	{
 	// the buy tray: a picture tile per vehicle, its cost in goods chips under it (nothing when free), a padlock on
 	// what research has not opened
-	D.Fill(FWbRect(X, Y, Wd, 1.0f), D.L.Edge);
+	D.Leader(X, X + Wd, Y);
 	Y += 10.0f;
 	const int32 Cols = 3;
 	const float G = 8.0f, Tw = (Wd - G * (Cols - 1)) / Cols, Th = D.L.TileH;
@@ -761,8 +772,7 @@ void FWbPanels::Depot(const FWbRect& R, float& Y)
 	{
 		const float Rh = 42.0f;
 		const FWbRect Box(X, Y, Wd, Rh * In.size() + 4.0f);
-		D.Fill(Box, D.L.Well, D.L.Radius);
-		D.Stroke(Box, D.L.Edge, D.L.Radius);
+		D.Label(Box);
 		Y += 2.0f;
 		for (uint32 Id : In)
 		{
@@ -896,7 +906,7 @@ void FWbPanels::Station(const FWbRect& R, float& Y)
 	}
 	else
 	{
-		const float Nw = D.TextBox(X + 58.0f, Y + 4.0f, 24.0f, Game->StationName(Id), F(700, 18.0f), D.L.Ink);
+		const float Nw = D.TextBox(X + 58.0f, Y + 4.0f, 24.0f, Game->StationName(Id), D.L.Head(18.0f), D.L.Ink);
 		Round(FName(TEXT("station_rename")), FMath::Min(X + 58.0f + Nw + 18.0f, X + Wd - 40.0f), Y + 16.0f, 10.0f, TEXT("edit"), false, true, TEXT("Rename"));
 	}
 	Y += 32.0f + 8.0f;
@@ -938,8 +948,7 @@ void FWbPanels::Station(const FWbRect& R, float& Y)
 			if (!All.IsValidIndex(L)) { continue; }
 			const FWbSite& S = All[L];
 			const FWbRect Tr(Cx, Y, 64.0f, 36.0f);
-			D.Fill(Tr, D.L.Well, D.L.RadiusWell);
-			D.Stroke(Tr, D.L.Edge, D.L.RadiusWell);
+			D.Label(Tr);     // ticket: a luggage label
 			Pic(S.Picture, FWbRect(Tr.X + 4.0f, Tr.Y + Tr.H * 0.5f - 28.0f, Tr.W - 8.0f, 56.0f));
 			Hint(Tr, FName(*FString::Printf(TEXT("st_site_%d"), L)), S.Name);
 			Cx += 70.0f;
@@ -972,7 +981,7 @@ void FWbPanels::Station(const FWbRect& R, float& Y)
 	const std::vector<uint32> Calling = C.trains_calling_at(Id);
 	if (Calling.size() > 0)
 	{
-		D.Fill(FWbRect(X, Y, Wd, 1.0f), D.L.Edge);
+		D.Leader(X, X + Wd, Y);
 		Y += 6.0f;
 		for (uint32 Tid : Calling)
 		{
@@ -997,7 +1006,7 @@ float FWbPanels::Portrait(const FWbRect& R, FName Picture, int32 Kind, uint32 Id
 {
 	// the card's picture: a wide window on the thing itself (ui-alive's live window where it has one for this thing; the
 	// model's still picture until then), in a well with the hair edge
-	D.Fill(R, D.L.Well, D.L.Radius - 2.0f);
+	D.Fill(R, D.L.Well, GWbTicket ? 0.0f : D.L.Radius - 2.0f);
 	{
 		const float S = FMath::Min(R.H * 1.18f, R.W);
 		D.PushClip(R);
@@ -1005,7 +1014,13 @@ float FWbPanels::Portrait(const FWbRect& R, FName Picture, int32 Kind, uint32 Id
 		D.PopClip();
 	}
 	LiveWindow(R, Kind, Id);
-	D.Stroke(R, D.L.Edge, D.L.Radius - 2.0f);
+	if (GWbTicket)
+	{
+		// ticket: the window framed as a picture printed on the card: a dark hair edge and a printed rule round it
+		D.Stroke(R, D.L.Edge.MulA(1.4f), 0.0f);
+		D.Stroke(R.Inset(-3.0f), D.L.Rule.WithA(0.32f), 0.0f);
+	}
+	else { D.Stroke(R, D.L.Edge, D.L.Radius - 2.0f); }
 	return R.H;
 }
 
@@ -1030,15 +1045,14 @@ bool FWbPanels::Link(const FWbRect& R, FName Picture, bool bThere, FName TipId, 
 	const bool bClick = !bThere && !ClickId.IsNone();
 	const EWbLook Ls = bClick ? H.Hit(ClickId, R, false, false) : EWbLook::Normal;
 	const bool bHov = Ls == EWbLook::Hover || Ls == EWbLook::Pressed;
-	const float Rw = D.L.RadiusWell + 1.0f;
+	const float Rw = GWbTicket ? 2.0f : D.L.RadiusWell + 1.0f;     // n5-ticket: cut corners
 	if (bThere)
 	{
 		D.Fill(R, D.L.Well, Rw);
 		D.Stroke(R, D.L.Edge, Rw);
 		Pic(Picture, R.Inset(3.0f));
 		const FWbRect Td(R.R() - 13.0f, R.B() - 13.0f, 16.0f, 16.0f);
-		D.Fill(Td, D.L.Accent, 8.0f);
-		BoldIcon(TEXT("check"), Td.X + 3.0f, Td.Y + 3.0f, 10.0f, FWbCol(1, 1, 1, 1));
+		D.DoneMark(Td.X + 8.0f, Td.Y + 8.0f, 8.0f);     // n5-ticket: the shared mark
 	}
 	else
 	{
@@ -1071,7 +1085,7 @@ void FWbPanels::WorksCard(const FWbRect& R, float& Y)
 	const FWbAgeSite Ag = WbAge::Site(Ch, *S);
 	// its name; working: the running mark in teal; dormant: a padlock (the node that wakes it on hover)
 	{
-		const FWbFont Ft = F(700, 18.0f);
+		const FWbFont Ft = D.L.Head(18.0f);
 		const float Nw = D.TextBox(X, Y, 24.0f, S->Name, Ft, D.L.Ink);
 		if (Ag.bDormant)
 		{
@@ -1088,8 +1102,7 @@ void FWbPanels::WorksCard(const FWbRect& R, float& Y)
 	{
 		const float Ch_ = 30.0f;
 		const FWbRect Rr(X, Y, Wd, Ch_ + 12.0f);
-		D.Fill(Rr, D.L.Well, D.L.Radius - 2.0f);
-		D.Stroke(Rr, D.L.Edge, D.L.Radius - 2.0f);
+		D.Label(Rr);
 		float W0 = 0.0f;
 		for (const FWbGoodCount& G : S->Takes) { W0 += ChipW(G.Picture, FString::FromInt(PerMin(G.Count)), Ch_) + 4.0f; }
 		if (S->Takes.Num() > 0) { W0 += 30.0f; }
@@ -1139,17 +1152,16 @@ void FWbPanels::WorksCard(const FWbRect& R, float& Y)
 		// asleep: the node that wakes it, its picture and its deeds as picture, bar and numbers; a click shows it in the tree
 		const FWbNode* N = nullptr;
 		for (const FWbNode& Nd : Ch.Nodes()) { if (Nd.Id == Ag.LockNode) { N = &Nd; } }
-		D.Fill(FWbRect(X, Y, Wd, 1.0f), D.L.Edge);
+		D.Leader(X, X + Wd, Y);
 		Y += 10.0f;
 		const int32 Nd = N ? FMath::Min(N->Deeds.Num(), 3) : 0;
 		const float Bh = FMath::Max(76.0f, 26.0f + Nd * 28.0f);
 		const FWbRect Br(X, Y, Wd, Bh);
 		const EWbLook Ls = H.Hit(TEXT("works_node"), Br, false, true);
 		if (Br.Contains(H.MouseRef)) { GWbResearchFocus = Ag.LockNode; GWbResearchFocusAt = FPlatformTime::Seconds(); }
-		if (Ls == EWbLook::Hover || Ls == EWbLook::Pressed) { D.Fill(Br.Inset(-4.0f, -3.0f, -4.0f, -3.0f), RowHover(), D.L.RadiusWell); }
+		if (Ls == EWbLook::Hover || Ls == EWbLook::Pressed) { D.Fill(Br.Inset(-4.0f, -3.0f, -4.0f, -3.0f), RowHover(), GWbTicket ? 0.0f : D.L.RadiusWell); }
 		const FWbRect Pw(X, Y + (Bh - 72.0f) * 0.5f, 72.0f, 72.0f);
-		D.Fill(Pw, D.L.Well, D.L.RadiusWell + 1.0f);
-		D.Stroke(Pw, D.L.Edge, D.L.RadiusWell + 1.0f);
+		D.Label(Pw);
 		Pic(N ? N->Picture : Ag.LockPicture, Pw.Inset(4.0f));
 		D.Padlock(Pw.R() - 8.0f, Pw.B() - 8.0f, 16.0f);
 		const float Tx = Pw.R() + 12.0f, Tw = X + Wd - Tx;
@@ -1172,7 +1184,7 @@ void FWbPanels::WorksCard(const FWbRect& R, float& Y)
 	}
 	if (!Ag.bDormant)
 	{
-		D.Fill(FWbRect(X, Y, Wd, 1.0f), D.L.Edge);
+		D.Leader(X, X + Wd, Y);
 		Y += 10.0f;
 		const float Ls = 48.0f;
 		struct FL { FName Pic; bool bThere; FString Line; FName Click; };
@@ -1204,7 +1216,7 @@ void FWbPanels::WorksCard(const FWbRect& R, float& Y)
 				const EWbLook Ss = H.Hit(Sid, Lr, false, false);
 				CtlBegin(Lr);
 				Link(Lr, Links[i].Pic, true, NAME_None, FString());
-				if (Ss == EWbLook::Hover || Ss == EWbLook::Pressed) { D.Stroke(Lr, D.L.Accent, D.L.RadiusWell + 1.0f, 1.5f, false); }
+				if (Ss == EWbLook::Hover || Ss == EWbLook::Pressed) { D.Stroke(Lr, D.L.Accent, GWbTicket ? 0.0f : D.L.RadiusWell + 1.0f, 1.5f, false); }
 				CtlEnd();
 				Tip(Sid, Lr, Serving->Name, FString());
 			}
@@ -1223,7 +1235,7 @@ bool FWbPanels::LiveWindow(const FWbRect& R, int32 Kind, uint32 Id)
 	// comes in (true once it is fully there)
 #if WB_UI_ALIVE
 	const EWbLive What = Kind == 1 ? EWbLive::Works : Kind == 2 ? EWbLive::Station : Kind == 3 ? EWbLive::Train : Kind == 4 ? EWbLive::Town : Kind == 5 ? EWbLive::Depot : EWbLive::Camp;
-	return D.LiveView(R, What, Id, NAME_None, D.L.Radius - 2.0f);
+	return D.LiveView(R, What, Id, NAME_None, GWbTicket ? 0.0f : D.L.Radius - 2.0f);
 #else
 	return false;
 #endif
@@ -1244,8 +1256,7 @@ bool FWbPanels::FuelMark(uint32 Train, float Cx, float Cy, float Size, FName Tip
 	Pic(Ag.FuelPicture.IsNone() ? FName(TEXT("good_coal")) : Ag.FuelPicture, R.Inset(Size * 0.12f), 0.9f);
 	const float Sr = FMath::Max(6.0f, Size * 0.27f);
 	const FWbRect Sd(R.R() - Sr * 2.0f + 3.0f, R.B() - Sr * 2.0f + 3.0f, Sr * 2.0f, Sr * 2.0f);
-	D.Fill(Sd, D.L.Neg, Sr);
-	D.TextBox(Sd.X, Sd.Y, Sd.H, TEXT("!"), FWbFont::W(700, Sr * 1.5f), FWbCol(1, 1, 1, 1), Sd.W, 0.5f);
+	D.TroubleMark(Sd.X + Sr, Sd.Y + Sr, Sr);     // n5-ticket: the shared mark
 	if (!TipId.IsNone()) { Tip(TipId, R, TEXT("Out of coal: it crawls"), FString()); }
 	return true;
 }
@@ -1264,7 +1275,7 @@ void FWbPanels::TownCard(const FWbRect& R, float& Y)
 	Header(R, Y0 + 17.0f);
 	// the name; beside it its houses as a number (and its people, where the game counts them apart)
 	{
-		D.TextBox(X, Y, 26.0f, T.Name, F(700, 18.0f), D.L.Ink);
+		D.TextBox(X, Y, 26.0f, T.Name, D.L.Head(18.0f), D.L.Ink);
 		const FWbFont Nf = D.L.Number(16.0f);
 		float Rx = X + Wd;
 		auto Count = [&](FName Icon, const TCHAR* Key, int64 V, const TCHAR* TipName)
@@ -1290,9 +1301,17 @@ void FWbPanels::TownCard(const FWbRect& R, float& Y)
 		{
 			const FWbRect Tr(X + i * (Tw + Gp), Y, Tw, Th);
 			const bool bNow = i == T.Size, bOn = i <= T.Size;
-			D.Fill(Tr, bNow ? D.L.WellActive : D.L.Well, D.L.RadiusWell + 1.0f);
-			if (bNow) { D.Fill(Tr, D.L.AccentWash, D.L.RadiusWell + 1.0f); D.Stroke(Tr, D.L.Accent, D.L.RadiusWell + 1.0f, 2.0f, false); }
-			else { D.Stroke(Tr, D.L.Edge, D.L.RadiusWell + 1.0f); }
+			if (GWbTicket)
+			{
+				D.Label(Tr);     // ticket: a luggage label; the present one washed and ruled in teal
+				if (bNow) { D.Fill(Tr.Inset(1.0f), D.L.AccentWash); D.Stroke(Tr, D.L.Accent, 0.0f, 2.0f, false); }
+			}
+			else
+			{
+				D.Fill(Tr, bNow ? D.L.WellActive : D.L.Well, D.L.RadiusWell + 1.0f);
+				if (bNow) { D.Fill(Tr, D.L.AccentWash, D.L.RadiusWell + 1.0f); D.Stroke(Tr, D.L.Accent, D.L.RadiusWell + 1.0f, 2.0f, false); }
+				else { D.Stroke(Tr, D.L.Edge, D.L.RadiusWell + 1.0f); }
+			}
 			D.PushClip(Tr.Inset(1.0f));
 			Pic(Pics[i], FWbRect(Tr.X + (Tr.W - 62.0f) * 0.5f, Tr.Y + (Tr.H - 62.0f) * 0.5f, 62.0f, 62.0f), bOn ? 1.0f : 0.55f, false, !bOn);
 			D.PopClip();
@@ -1350,7 +1369,7 @@ void FWbPanels::TownCard(const FWbRect& R, float& Y)
 	// hover)
 	if (T.Wants.Num() > 0)
 	{
-		D.Fill(FWbRect(X, Y, Wd, 1.0f), D.L.Edge);
+		D.Leader(X, X + Wd, Y);
 		Y += 10.0f;
 		const float Ls = 52.0f, Gap = (Wd - T.Wants.Num() * Ls) / float(T.Wants.Num() + 1);
 		float Lx = X + Gap;
@@ -1361,8 +1380,7 @@ void FWbPanels::TownCard(const FWbRect& R, float& Y)
 			const FName Tid(*FString::Printf(TEXT("town_want_%d"), i));
 			if (Wn.bLocked)
 			{
-				D.Fill(Lr, D.L.Well, D.L.RadiusWell + 1.0f);
-				D.Stroke(Lr, D.L.Edge, D.L.RadiusWell + 1.0f);
+				D.Label(Lr);
 				Pic(Wn.Picture, Lr.Inset(4.0f), 0.6f, false, true);
 				D.Padlock(Lr.R() - 9.0f, Lr.B() - 9.0f, 16.0f);
 				H.Tip(Tid, Lr, Wn.LockName, FString(), Wn.LockPicture);
@@ -1400,8 +1418,8 @@ void FWbPanels::TownCard(const FWbRect& R, float& Y)
 			BoldIcon(TEXT("arrow_right"), Gx + 19.0f, Y + 4.0f, 18.0f, D.L.Ink2);
 			D.TextBox(Gx + 44.0f, Y, 26.0f, FWbDraw::Num(Roll(TEXT("town_out"), T.Id, T.PaxOut)), Nf, D.L.Ink);
 		}
-		D.Fill(FWbRect(X + Gw - 4.0f, Y + 4.0f, 1.0f, 18.0f), D.L.Divider);
-		D.Fill(FWbRect(X + 2 * Gw - 4.0f, Y + 4.0f, 1.0f, 18.0f), D.L.Divider);
+		D.Divider(X + Gw - 4.0f, Y + 4.0f, 18.0f);
+		D.Divider(X + 2 * Gw - 4.0f, Y + 4.0f, 18.0f);
 		Hint(FWbRect(X, Y, Wd, 26.0f), TEXT("town_pax"), TEXT("Passengers: waiting, arrived, left"));
 		Y += 26.0f + 8.0f;
 	}
@@ -1410,7 +1428,7 @@ void FWbPanels::TownCard(const FWbRect& R, float& Y)
 	for (uint32 Sid : T.Stations)
 	{
 		const FWbSite* St = Game->Chain().Site(EWbSiteKind::Station, Sid);
-		if (Shown == 0) { D.Fill(FWbRect(X, Y, Wd, 1.0f), D.L.Edge); Y += 6.0f; }
+		if (Shown == 0) { D.Leader(X, X + Wd, Y); Y += 6.0f; }
 		const float Rh = 42.0f;
 		const FString Name = Game->StationName(Sid);
 		Row(FName(*FString::Printf(TEXT("open_station_%u"), Sid)), FWbRect(X - 4.0f, Y, Wd + 8.0f, Rh), false, Name);
@@ -1424,7 +1442,7 @@ void FWbPanels::TownCard(const FWbRect& R, float& Y)
 	if (Shown == 0)
 	{
 		// no station yet: the one thing to add, as the ghost
-		D.Fill(FWbRect(X, Y, Wd, 1.0f), D.L.Edge);
+		D.Leader(X, X + Wd, Y);
 		Y += 10.0f;
 		Link(FWbRect(X + (Wd - 48.0f) * 0.5f, Y, 48.0f, 48.0f), WbPic::Station(), false, TEXT("town_station"), TEXT("No station in reach"), FName(TEXT("link_station")));
 		Y += 48.0f + 6.0f;
@@ -1543,7 +1561,7 @@ void FWbHud::Signs()
 		P /= Scale;
 		const FString Name = UTF8_TO_TCHAR(V.name.c_str());
 		// round 3: a step larger, so it reads at the first view (40 tiles)
-		const FWbFont Ft = FWbFont::W(600, 13.0f);
+		const FWbFont Ft = WbSignFont();
 		float Cw = 0.0f;
 		if (!bChipsOff)
 		{
@@ -1568,12 +1586,11 @@ void FWbHud::Signs()
 	{
 		const bool bLit = S.Id == SignHover || (bPick && S.Id == T.PickStation) || (Game->Panel == EWbPanel::Station && Game->PanelId == S.Id);
 		D.Shadow(S.R, FWbShadowLayer{ 0.0f, 1.0f, 4.0f, FWbCol(0.16f, 0.11f, 0.05f, 0.26f) }, 4.0f);
-		D.Fill(S.R, bLit ? FWbCol::Hex(0xFFFDF8, 0.98f) : D.L.Card.WithA(0.92f), 4.0f);
-		D.Stroke(S.R, bLit ? D.L.Accent : D.L.Edge, 4.0f, 1.0f);
+		D.Tag(S.R, bLit ? FWbCol::Hex(0xFFFDF8, 0.98f) : D.L.Card.WithA(0.95f), bLit ? D.L.Accent : D.L.Edge);     // ticket: a slip of card
 		Pn.BoldIcon(FName(TEXT("station")), S.R.X + 7.0f, S.R.Y + 5.0f, 14.0f, bLit ? D.L.Accent : D.L.Ink2);
 		FString Name;
 		for (const wbg::StationView& V : Views) { if (V.id == S.Id) { Name = UTF8_TO_TCHAR(V.name.c_str()); } }
-		const float Nw = D.TextBox(S.R.X + 25.0f, S.R.Y, S.R.H, Name, FWbFont::W(600, 13.0f), bLit ? D.L.Accent : D.L.Ink);
+		const float Nw = D.TextBox(S.R.X + 25.0f, S.R.Y, S.R.H, Name, WbSignFont(), bLit ? D.L.Accent : D.L.Ink);
 		const float* Cw = ChipWidth.Find(S.Id);
 		if (Cw && *Cw > 0.0f)
 		{
@@ -1616,7 +1633,7 @@ void FWbHud::TrainMark()
 	if (!Game->GetRig()->Project(P + FVector(0, 0, 900.0), S)) { return; }
 	S /= Scale;
 	const FString Name = FString::Printf(TEXT("Train %u"), Game->PanelId);
-	const FWbFont Ft = FWbFont::W(600, 11.0f);
+	const FWbFont Ft = GWbTicket ? FWbFont::Tight(12.0f, 0.0f, 600).Caps(0.06f) : FWbFont::W(600, 11.0f);     // ticket: condensed capitals
 	// 1c: a train that waits shows a small symbol beside its name; the reason on hover
 	const bool bWaits = !Game->Core().wait_text(Game->PanelId).empty();
 	const bool bWreck = Game->Core().train_wrecked(Game->PanelId);
@@ -1628,8 +1645,9 @@ void FWbHud::TrainMark()
 		if (R.X < Sg.R.R() && R.R() > Sg.R.X && R.Y < Sg.R.B() && R.B() > Sg.R.Y) { R.Y = Sg.R.Y - R.H - 6.0f; }
 	}
 	D.Shadow(R, FWbShadowLayer{ 0.0f, 1.0f, 4.0f, FWbCol(0, 0, 0, 0.25f) }, 4.0f);
-	D.Fill(R, D.L.Accent, 4.0f);
-	D.TextBox(R.X + 7.0f, R.Y, R.H, Name, Ft, FWbCol(1, 1, 1, 1));
+	if (GWbTicket) { D.Ticket(R, D.L.Accent, 3.0f, D.L.Accent, 0); }     // ticket: a teal slip
+	else { D.Fill(R, D.L.Accent, 4.0f); }
+	D.TextBox(R.X + 7.0f, R.Y, R.H, Name, Ft, GWbTicket ? FWbCol::Hex(0xF6EFDF) : FWbCol(1, 1, 1, 1));
 	if (bWaits)
 	{
 		D.Icon(bWreck ? FName(TEXT("broken")) : FName(TEXT("waiting")), R.R() - 19.0f, R.Y + 2.5f, 13.0f, FWbCol(1, 1, 1, 0.95f));

@@ -761,6 +761,9 @@ public:
 	/** The research screen is open (research_open / research_close / Escape). */
 	bool IsResearchOpen() const { return bResearchOpen; }
 	void SetResearchOpen(bool bOpen) { bResearchOpen = bOpen; }
+	/** Step 3: the tree has a page for each age played (0 the first); the page shown (the age being played until the
+	 *  player turns to another: research_page_<n>, research_page_prev / _next, PageUp / PageDown). */
+	int32 ResearchPage() const { return ResearchPageV < 0 ? AgeV : FMath::Clamp(ResearchPageV, 0, AgeV); }
 
 	// ---- locks ----
 	/** Whether the thing an action id stands for is locked, and by which node. Unknown ids are never locked. */
@@ -906,6 +909,7 @@ private:
 	bool bStandIn = false;
 	bool bSandbox = false;
 	bool bResearchOpen = false;
+	int32 ResearchPageV = -1;   // step 3: -1 the age being played
 	int32 WorksKind = 0;
 	int32 SelectedV = -1;
 	uint32 NextNewsId = 1;

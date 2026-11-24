@@ -64,16 +64,16 @@ void FWbHud::TurnTicket(const FWbRect& R, int32 Face, float Stamps)
 	if (Face == 0)
 	{
 		// the closed age: its name in small capitals, its nodes in a row, each stamped as the run passes it
-		D.TextBox(Tx, R.Y + 12.0f, 18.0f, GTurnName[Age], L.Label(11.0f), L.Ink2, Tw, 0.0f);
+		D.TextBox(Tx, R.Y + 14.0f, 18.0f, GTurnName[Age], L.Label(12.0f), L.Ink2, Tw, 0.0f);
 		TArray<const FWbNode*> Nodes;
 		for (const FWbNode& N : Ch.Nodes()) { if (N.Age == Age && (N.State != EWbNodeState::Later || N.bGate)) { Nodes.Add(&N); } }
 		const int32 Nn = Nodes.Num();
 		if (Nn > 0)
 		{
-			const float Gap = 4.0f, Ds = FMath::Min(30.0f, (Tw - (Nn - 1) * Gap) / Nn);
+			const float Gap = 5.0f, Ds = FMath::Min(36.0f, (Tw - (Nn - 1) * Gap) / Nn);
 			for (int32 i = 0; i < Nn; ++i)
 			{
-				const FWbRect Cr(Tx + i * (Ds + Gap), R.Y + 36.0f, Ds, Ds);
+				const FWbRect Cr(Tx + i * (Ds + Gap), R.Y + 42.0f, Ds, Ds);
 				D.Fill(Cr, L.Well, Ds * 0.5f);
 				D.Stroke(Cr, L.Edge, Ds * 0.5f, 1.0f);
 				D.Picture(Nodes[i]->Picture, Cr.Inset(2.5f), FWbCol(1, 1, 1, 0.6f));
@@ -91,8 +91,8 @@ void FWbHud::TurnTicket(const FWbRect& R, int32 Face, float Stamps)
 	{
 		// the new age: its name in one line, the condensed capitals of a card's heading; a printed rule under it with
 		// the goods the age brings, small
-		D.TextBox(Tx, R.Y + 14.0f, 30.0f, GTurnName[Age], L.Head(22.0f), L.Ink, Tw, 0.0f);
-		D.Leader(Tx, Tx + Tw, R.Y + 50.0f, 0.8f);
+		D.TextBox(Tx, R.Y + 16.0f, 32.0f, GTurnName[Age], L.Head(25.0f), L.Ink, Tw, 0.0f);
+		D.Leader(Tx, Tx + Tw, R.Y + 56.0f, 0.8f);
 		TArray<FName> Goods;
 		AgeGoods(Age, Goods);
 		float Gx = Tx;
@@ -103,8 +103,8 @@ void FWbHud::TurnTicket(const FWbRect& R, int32 Face, float Stamps)
 			const int32 Gi = Ch.GoodIndex(G);
 			const FWbGood* Gd = Ch.Good(Gi);
 			if (!Gd) { continue; }
-			D.Picture(Gd->Picture, FWbRect(Gx, R.Y + 56.0f, 22.0f, 22.0f));
-			Gx += 28.0f;
+			D.Picture(Gd->Picture, FWbRect(Gx, R.Y + 63.0f, 26.0f, 26.0f));
+			Gx += 32.0f;
 		}
 	}
 }
@@ -163,7 +163,7 @@ void FWbHud::AgeTurn(float Dt)
 	if (Tn.bSkipped) { return; }
 
 	// ---- the ticket
-	const float Tw = 470.0f, Th = 86.0f;
+	const float Tw = 560.0f, Th = 100.0f;
 	const FVector2f Home(FMath::RoundToFloat(W * 0.5f), FMath::RoundToFloat(L.Margin + Th * 0.5f));
 	const FWbNode* GateN = nullptr;
 	if (Ch.Ages().IsValidIndex(Tn.Age - 1)) { const int32 Gi = Ch.Ages()[Tn.Age - 1].Gate; if (Ch.Nodes().IsValidIndex(Gi)) { GateN = &Ch.Nodes()[Gi]; } }

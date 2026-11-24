@@ -687,8 +687,12 @@ bool FWbChain::Action(const FString& Id)
 	if (!Game) { return false; }
 	if (ActionAge(Id) || ActionSave(Id)) { return true; }     // 2b: towns, sites, the age; saving
 	if (ActionFirst(Id)) { return true; }     // n5-first: guide_go, ghost_build, cure_<train>
-	if (Id == TEXT("research_open")) { bResearchOpen = !bResearchOpen; return true; }
+	if (Id == TEXT("research_open")) { bResearchOpen = !bResearchOpen; ResearchPageV = -1; return true; }
 	if (Id == TEXT("research_close")) { bResearchOpen = false; return true; }
+	// step 3: the tree's pages, one an age played
+	if (Id == TEXT("research_page_prev")) { ResearchPageV = FMath::Max(0, ResearchPage() - 1); bResearchOpen = true; return true; }
+	if (Id == TEXT("research_page_next")) { ResearchPageV = FMath::Min(AgeV, ResearchPage() + 1); bResearchOpen = true; return true; }
+	if (Id.StartsWith(TEXT("research_page_"))) { ResearchPageV = FMath::Clamp(FCString::Atoi(*Id.RightChop(14)), 0, AgeV); bResearchOpen = true; return true; }
 	if (Id.StartsWith(TEXT("research_select_")))
 	{
 		const int32 I = FCString::Atoi(*Id.RightChop(16));

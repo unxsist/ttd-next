@@ -750,6 +750,7 @@ bool UWbGame::OnKey(const FKey& Key, bool bDown, bool bCtrl, bool bShift, bool b
 	else if (Key == EKeys::V) { Action(TEXT("tool_train")); }
 	else if (Key == EKeys::K) { Action(TEXT("tool_works")); }     // 2a: the Works tool (the bar's works button)
 	else if (Key == EKeys::H) { Action(TEXT("research_open")); }     // 2a: the research screen
+	else if ((Key == EKeys::PageUp || Key == EKeys::PageDown) && ChainPtr && ChainPtr->IsResearchOpen()) { Action(Key == EKeys::PageUp ? TEXT("research_page_prev") : TEXT("research_page_next")); }     // step 3: the tree's pages
 	else if (Key == EKeys::C) { Action(TEXT("stock_more")); }     // n4-stock: the stock panel
 	else if (Key == EKeys::G) { SetGrid(!bGrid); }
 	else if (Key == EKeys::M) { Action(TEXT("audio_mute")); }
@@ -1048,6 +1049,7 @@ void UWbGame::Action(FName Id)
 	else if (S == TEXT("set_90_on") || S == TEXT("set_90_off")) { Set.bAllow90 = S == TEXT("set_90_on"); ApplySettings(); SaveSettings(); }
 	else if (S == TEXT("set_adjust_on") || S == TEXT("set_adjust_off")) { Set.bAdjustLand = S == TEXT("set_adjust_on"); ApplySettings(); SaveSettings(); }     // land adjusts
 	else if (S.StartsWith(TEXT("set_scale_"))) { Set.UiScalePct = FCString::Atoi(*S.RightChop(10)); ApplySettings(); SaveSettings(); }
+	else if (S.StartsWith(TEXT("age_card_open_"))) { if (HudPtr) { HudPtr->AgeCard(true, FCString::Atoi(*S.RightChop(14))); } }     // step 3: the tree's page of a closed age opens its card
 	else if (S == TEXT("age_card_open") || S == TEXT("age_card_close")) { if (HudPtr) { HudPtr->AgeCard(S == TEXT("age_card_open")); } if (S == TEXT("age_card_close") && ChainPtr) { ChainPtr->Action(TEXT("age_continue")); } }     // ui-alive: the end of the age's card
 	else if (S == TEXT("set_motion_on") || S == TEXT("set_motion_off")) { Set.bUiMotion = S == TEXT("set_motion_on"); SaveSettings(); }     // ui-alive: the interface's motion
 	else { UE_LOG(LogWb, Warning, TEXT("LogWb: no action %s"), *S); }

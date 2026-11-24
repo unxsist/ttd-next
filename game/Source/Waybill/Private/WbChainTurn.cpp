@@ -97,7 +97,7 @@ void FWbChain::TickTurn(float Dt)
 	if (TurnPending > 0) { const int32 A = TurnPending; TurnPending = 0; TurnBegin(A - 1, true); }
 	if (!Tn.bOn) { return; }
 	const float Was = Tn.T;
-	Tn.T += FMath::Clamp(Dt, 0.0f, 0.1f);     // a long frame (a load, a hitch) does not jump half the event
+	Tn.T += FMath::Clamp(Dt, 0.0f, 0.5f);     // a long frame (a load) does not jump half the event (a film's step of 1/2 s still counts whole)
 	// the towns' bells: one peal each, from the towns in view, as their wave begins
 	if (!Tn.bSkipped && Game && Game->GetRig())
 	{

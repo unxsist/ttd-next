@@ -101,7 +101,7 @@ public:
 	void ScriptBusy(float Seconds) { BusyLeft = Seconds; }
 	/** ui-alive (2b, the end of the age): the card that says the age is done (opens by itself after the gate's medallion;
 	 *  the closed-age mark in the goal card's place opens it again; Esc and its button close it). */
-	void AgeCard(bool bOpen);
+	void AgeCard(bool bOpen, int32 Age = -1);     // step 3: Age, the age it is about (-1: the last done)
 	bool IsAgeCardOpen() const { return bAgeCard; }
 	/** A stock chip's rectangle by good (last frame; false while it is not shown). */
 	bool StockChipRect(int32 Good, FWbRect& Out) const { const FWbRect* R = StockRects.Find(Good); if (R) { Out = *R; } return R != nullptr; }

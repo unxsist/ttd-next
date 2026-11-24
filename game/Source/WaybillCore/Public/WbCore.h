@@ -75,7 +75,7 @@ namespace wbg
 	};
 
 	/** Heads a (west or south) and b; axis 0 along x, 1 along y. ramp: that head is a flat tile at deck-1 carrying a ramp. */
-	struct Bridge { u32 id = 0; i32 ax = 0, ay = 0, bx = 0, by = 0; u8 axis = 0; i32 deck = 0; bool ramp_a = false, ramp_b = false; };
+	struct Bridge { u32 id = 0; i32 ax = 0, ay = 0, bx = 0, by = 0; u8 axis = 0; i32 deck = 0; bool ramp_a = false, ramp_b = false; u8 kind = 0; /* step 3: 0 girder, 1 brick viaduct */ };
 	struct Tunnel { u32 id = 0; i32 ax = 0, ay = 0, bx = 0, by = 0; u8 axis = 0; i32 level = 0; };
 
 	/** A bridge as drawn (wb::present::bridge_view). Directions are Dir8: 0 E, 1 NE, 2 N, ... counter-clockwise. */
@@ -87,8 +87,11 @@ namespace wbg
 
 	/** One vehicle of a train, posed on the rounded line (wb::present): the middle of the vehicle on the formation. */
 	enum class VehicleKind : u8 { TankEngine = 0, OpenWagon = 1, Coach = 2, TenderEngine = 3, CoveredVan = 4, LogWagon = 5 /* 2a */,
-		CoalWagon = 6, OreWagon = 7, FlatWagon = 8, GoodsEngine = 9 /* 2b */, Count = 10 };
-	inline bool is_engine(VehicleKind k) { return k == VehicleKind::TankEngine || k == VehicleKind::TenderEngine || k == VehicleKind::GoodsEngine; }
+		CoalWagon = 6, OreWagon = 7, FlatWagon = 8, GoodsEngine = 9 /* 2b */,
+		ClayWagon = 10, ExpressEngine = 11, ExpressTender = 12, HeavyEngine = 13, HeavyTender = 14 /* step 3 */, Count = 15 };
+	inline bool is_engine(VehicleKind k) { return k == VehicleKind::TankEngine || k == VehicleKind::TenderEngine || k == VehicleKind::GoodsEngine || k == VehicleKind::ExpressEngine || k == VehicleKind::HeavyEngine; }
+	/** Step 3: a tender (the Lapwing's, the Heron's): a vehicle of its own, always right behind its engine; not a wagon. */
+	inline bool is_tender(VehicleKind k) { return k == VehicleKind::ExpressTender || k == VehicleKind::HeavyTender; }
 	/** in_depot: behind the depot's doors (drawn hidden). travelled: tiles the train has run (wheels and rods). */
 	struct Vehicle { VehicleKind kind = VehicleKind::TankEngine; float x = 0, y = 0, z = 0; float yaw_deg = 0, pitch_deg = 0; bool in_depot = false; float travelled = 0; float roll_deg = 0; /* 1c: a wreck tipped over */ };
 	struct Train { u32 id = 0; std::vector<Vehicle> vehicles; float speed_tiles_per_s = 0; i32 head_x = 0, head_y = 0; u32 depot = 0; };
@@ -289,12 +292,15 @@ namespace wbg
 		// already there is changed to that kind and facing. BuildSignals: the drag from (x, y) towards (x1, y1) along the
 		// line that starts with piece, every index tiles. RemoveSignal(s) the same. PlaceSuggested: the helper at (x, y).
 		u8 sig_kind = 0;
+		u8 bridge_kind = 0;             // step 3: BuildBridge's kind (0 a girder bridge, 1 a brick viaduct)
 	};
 
 	// ---- 2a: the chain (core/include/wb/chain.h, docs/rules/16-goods-and-stock.md, 17-research.md) ----
 	/** A kind of works: 0 the woodcutters' camp (a source on the map), 1 the sawmill (placed by the player). */
 	struct WorksKindInfo { u8 kind = 0; std::string key, name; bool source = false; u8 w = 2, h = 2; std::vector<GoodCount> takes, makes; i32 ticks_per_unit = 0; i32 pile_cap = 0; };
 	/** A camp or works: input (goods delivered, waiting to be worked), output (its own pile), stations that reach it. */
+	/** Step 3 (rule 22): one input of a works, for the chip's wells: lacking (less than a unit), recent (set down lately). */
+	struct InputInfo { u8 good = 0; i32 pile = 0; bool recent = false, lacking = false; };
 	struct WorksInfo
 	{
 		u32 id = 0; u8 kind = 0; i32 x = 0, y = 0; u8 w = 2, h = 2; bool rotated = false; i32 level = 0;
@@ -303,12 +309,13 @@ namespace wbg
 		// 2b: a source asleep until this node opens; the goods a works has none of; its rate; a source a train has served
 		u32 locked_by = 0; std::vector<u8> lacks; i32 per_minute = 0; bool served = false;
 		u8 stall = 0;     // ui-panels (2a): wb::Stall, why nothing happens here (1 no station, 2 pile full, 3 no input)
+		std::vector<InputInfo> inputs; bool hands_on = false; u8 age = 1;     // step 3
 	};
 	struct StationCargo { u32 station = 0; std::vector<GoodCount> waiting; std::vector<u32> reaches; std::vector<u8> gives, takes; u8 stall = 0; /* ui-panels: 4 reaches nothing */ };
 	struct VehicleLoad { VehicleKind kind = VehicleKind::TankEngine; bool carries = false; u8 good = 0; i32 amount = 0, capacity = 0; u32 from = 0; /* n5-first: the station its load was taken on at (never unloaded there); 0 empty */ };
 	struct TrainLoad { std::vector<VehicleLoad> vehicles; bool unloading = false, loading = false, waiting_full_load = false; bool waiting_turn = false; u8 stall = 0; /* ui-panels: 5 nothing fits, 6 waits its turn */ };
 	/** kind: 0 made, 1 trains running, 2 towns linked, 3 stations, 4 trains owned. */
-	struct DeedInfo { u8 kind = 0; u8 good = 1; i64 target = 0, progress = 0; bool done = false; u8 works = 0; u8 tier = 0; /* 2b: SourcesServed: the kind of source; TownHouses: the class */ };
+	struct DeedInfo { u8 kind = 0; u8 good = 1; i64 target = 0, progress = 0; bool done = false; u8 works = 0; u8 tier = 0; /* 2b: SourcesServed: the kind of source; TownHouses: the class */ bool since_age = false; /* step 3 */ };
 	/** state: 0 later, 1 waiting (can be selected), 2 selected, 3 open. opens: wb::Unlock (0 signals, 1 tender engine,
 	 *  2 long bridges, 3 tunnels). */
 	struct NodeInfo { u32 id = 0; std::string key, name; u8 state = 0; i32 col = 0, row = 0; std::vector<u32> after; std::vector<u8> opens; std::vector<DeedInfo> deeds; u64 opened_tick = 0; u8 age = 1; bool gate = false; /* 2b */ };
@@ -316,7 +323,7 @@ namespace wbg
 	enum ChainEv : u8 { EvFirstArrival = 0, EvFirstMade = 1, EvNodeOpened = 2, EvTownGrew = 3, EvHouseBuilt = 4, EvAgeClosed = 5, EvCoalOut = 6, EvCoalBack = 7,
 		EvSourceWoke = 8, EvSiteStarted = 9, EvHouseRebuilt = 10, EvCoalLow = 11, /* step 3 */ EvAgeBegan = 12, EvTownRedressed = 13 };
 	/** kind: 0 first arrival of a good at a station, 1 a works' first unit, 2 a node opened. */
-	struct ChainEventInfo { u64 seq = 0, tick = 0; u8 kind = 0; u8 good = 0; u32 station = 0, works = 0, node = 0, train = 0; i32 x = 0, y = 0; u32 town = 0; u8 tier = 0; /* 2b */ };
+	struct ChainEventInfo { u64 seq = 0, tick = 0; u8 kind = 0; u8 good = 0; u32 station = 0, works = 0, node = 0, train = 0; i32 x = 0, y = 0; u32 town = 0; u8 tier = 0; /* 2b */ u8 age = 0; i32 count = 0; /* step 3 */ };
 
 	// ---- 2b: the first age (core/include/wb/age.h; docs/rules/18-fuel.md, 19-passengers-and-towns.md, 20-the-first-age.md) ----
 	/** A chip of the stock strip: locked_by the node that brings the good into play (0: in play); low: coal nearly gone. */
@@ -535,6 +542,26 @@ namespace wbg
 		NextStepInfo next_step(u32 node) const;
 		static i32 crawl_percent();
 		static i32 input_pile_shown();
+
+		// ---- step 3: the second age (docs/rules/22 to 24; the core's status the notes of step 3) ----
+		/** The present age's gate is open (age_closed keeps speaking of the first age's). */
+		bool present_age_closed() const;
+		u64 age_began_tick() const;
+		/** Seconds of game time since the present age began; -1 in the first age. */
+		i64 seconds_since_age_began() const;
+		/** One age's nodes open and in all (age 1, 2). */
+		AgeTotalsInfo age_totals_of(int age) const;
+		/** What a vehicle kind carries in this game now (the covered van bricks from Brick and stone, 30 with Steel wagons). */
+		bool vehicle_carries_now(VehicleKind k, u8& good, i32& capacity) const;
+		/** The node that opens building a kind of bridge (0 girder, 1 viaduct); 0 when open. */
+		u32 bridge_kind_locked_by(u8 kind) const;
+		/** The tiles of a viaduct where the game draws a brick pier (empty for a girder bridge). */
+		std::vector<TileRef> viaduct_piers(u32 bridge) const;
+		/** Test hooks for the game's scripts only (never in play): goods into the stock; a node opened at once. */
+		void test_grant_stock(u8 good, i64 n);
+		/** The core's test fixture saves by name ("m11": step 2b's save five game minutes before its gate), as bytes. */
+		static std::vector<u8> test_fixture(const std::string& which);
+		bool test_open_node(u32 node);
 
 		/** A line describing a tile for F8's debug.json (heights, pieces, what is above, trains on it): JSON object text. */
 		std::string describe(i32 x, i32 y) const;

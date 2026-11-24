@@ -260,6 +260,17 @@ void FWbChain::FillAge(float Dt)
 		V.bLocked = L.bLocked; V.LockedBy = L.Node; V.LockedPicture = L.NodePicture;
 		// the age's vehicles are not offered on a map without the age (step 2a's game)
 		V.bInAge = bAge || bSandbox || V.Kind <= 5;
+		// step 3: a tender is never bought alone (it comes with its engine); a vehicle a later age's node opens is not
+		// offered before that age has begun (the first age's tray stays as it was); what a wagon carries now (the
+		// covered van bricks from Brick and stone on, 30 with Steel wagons)
+		if (wbg::is_tender(wbg::VehicleKind(V.Kind))) { V.bInAge = false; }
+		if (V.bLocked && !bSandbox) { for (const FWbNode& N : NodesV) { if (N.Id == V.LockedBy && N.Age > AgeV) { V.bInAge = false; } } }
+		if (V.bLocked && !bSandbox && !V.LockedBy.IsNone() && !NodesV.ContainsByPredicate([&](const FWbNode& N) { return N.Id == V.LockedBy; })) { V.bInAge = false; }     // its node is not even listed yet
+		if (!V.bEngine)
+		{
+			uint8 G = 0; int32 Cap = 0;
+			if (C.vehicle_carries_now(wbg::VehicleKind(V.Kind), G, Cap)) { V.Good = G; V.GoodPicture = FWbAgeImpl::GoodPic(*this, G); V.Capacity = Cap; V.bPeople = wbg::Core::good_people(G); }
+		}
 	}
 
 	// ---- goods on the move: what works made, what trains took on and set down ----

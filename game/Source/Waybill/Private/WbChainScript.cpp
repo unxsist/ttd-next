@@ -2,6 +2,7 @@
 #include "WbChain.h"
 #include "WbAudio.h"
 #include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
 #include "WbWorld.h"
 #include "WbCamera.h"
 #include "WbChainDraw.h"
@@ -64,6 +65,20 @@ bool FWbChain::ScriptTile(const FString& Tok, FVector2D& Out) const
 	if (Tok.StartsWith(TEXT("works:"))) { return Nth(EWbSiteKind::Works, FCString::Atoi(*Tok.Mid(6)), Out); }
 	if (Tok.StartsWith(TEXT("pit:"))) { return Nth(EWbSiteKind::Source, FCString::Atoi(*Tok.Mid(4)), Out, 1); }
 	if (Tok.StartsWith(TEXT("mine:"))) { return Nth(EWbSiteKind::Source, FCString::Atoi(*Tok.Mid(5)), Out, 2); }
+	if (Tok == TEXT("town:big"))     // step 3: the largest town (its centre)
+	{
+		const FWbTown* Big = nullptr;
+		for (const FWbTown& T : TownsV) { if (!Big || T.Houses > Big->Houses) { Big = &T; } }
+		if (!Big) { return false; }
+		Out = FVector2D(Big->Centre.X + 0.5, Big->Centre.Y + 0.5);
+		return true;
+	}
+	if (Tok.StartsWith(TEXT("claypit:")))     // step 3: the n-th clay pit
+	{
+		int32 K = FCString::Atoi(*Tok.Mid(8));
+		for (const FWbSite& S : SitesV) { if (S.KindId == TEXT("clay_pit") && K-- == 0) { Out = FVector2D((S.Tiles.Min.X + S.Tiles.Max.X) * 0.5, (S.Tiles.Min.Y + S.Tiles.Max.Y) * 0.5); return true; } }
+		return false;
+	}
 	if (Tok.StartsWith(TEXT("town:")))
 	{
 		const int32 N = FCString::Atoi(*Tok.Mid(5));
@@ -344,6 +359,22 @@ bool FWbChain::ScriptRun(const TArray<FString>& A, FString& OutError)
 		if (Arg == TEXT("select") && A.Num() > 2) { Game->Action(FName(*(TEXT("research_select_") + A[2]))); }
 		else if (Arg == TEXT("open")) { bResearchOpen = true; }
 		else if (Arg == TEXT("close")) { bResearchOpen = false; }
+		return true;
+	}
+	if (C == TEXT("fixture") && A.Num() > 1)
+	{
+		// step 3: `fixture m11` loads the core's fixture save (step 2b's M11 game, five game minutes before its gate)
+		const std::vector<uint8> B = wbg::Core::test_fixture(TCHAR_TO_UTF8(*Arg));
+		const FString Path = FPaths::ProjectSavedDir() / FString::Printf(TEXT("fixture_%s.wbsave"), *Arg);
+		if (B.empty() || !FFileHelper::SaveArrayToFile(TArrayView<const uint8>(B.data(), int32(B.size())), *Path) || !Game->LoadGame(Path)) { OutError = TEXT("fixture: no such fixture, or it did not load"); }
+		return true;
+	}
+	if (C == TEXT("hook") && A.Num() > 2)
+	{
+		// step 3: the core's test hooks (scripts only, never in play): `hook grant GOOD N`, `hook open NODE` (a core id)
+		if (Arg == TEXT("grant") && A.Num() > 3) { const int32 G = GoodIndex(FName(*A[2])); if (G < 0) { OutError = TEXT("hook grant: no such good"); } else { Game->Core().test_grant_stock(uint8(G), FCString::Atoi64(*A[3])); } }
+		else if (Arg == TEXT("open")) { if (!Game->Core().test_open_node(uint32(FCString::Atoi(*A[2])))) { OutError = TEXT("hook open: refused"); } }
+		else { OutError = TEXT("hook grant GOOD N | hook open NODE"); }
 		return true;
 	}
 	if (C == TEXT("turn") && A.Num() > 1)
@@ -773,6 +804,7 @@ bool FWbChain::ScriptUntil(const FString& What, uint32 A, int32 N, bool& bMet) c
 	if (What == TEXT("trouble")) { const FWbTrainTrouble* T = TroublesV.Find(A); bMet = T ? (T->bShown && int32(T->Kind) == N) : N == 0; return true; }     // n5-first: until trouble TRAIN KIND SEC (0 none, 1 stuck, 2 nothing, 3 route)
 	if (What == TEXT("aboard")) { const FWbTrainCargo T = TrainCargo(A); int32 V = 0; for (const FWbGoodCount& G : T.Totals) { V += G.Count; } bMet = V <= N; return true; }     // n5-first: until aboard TRAIN N SEC (at most N aboard)
 	if (What == TEXT("stock")) { bMet = StockOf(int32(A)) >= N; return true; }
+	if (What == TEXT("age")) { bMet = AgeV + 1 >= int32(A); return true; }     // step 3: until age AGE 0 SEC (the age being played reached AGE)
 	if (What == TEXT("load"))
 	{
 		const FWbTrainCargo T = TrainCargo(A);

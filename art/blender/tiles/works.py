@@ -430,13 +430,14 @@ def brush_heap(g, x, y, r, rng):
         a = float(rng.uniform(0, 2 * math.pi))
         ln = float(rng.uniform(1.2, 2.4)) * r
         z0 = float(rng.uniform(0.05, 0.35)) * r
-        p0 = (x - math.cos(a) * ln * 0.4, y - math.sin(a) * ln * 0.4, z0)
-        p1 = (x + math.cos(a) * ln * 0.6, y + math.sin(a) * ln * 0.6, z0 + float(rng.uniform(-0.1, 0.4)) * r)
+        cl = lambda v: float(np.clip(v, -15.6, 15.6))          # inside the camp's 2 x 2 tiles
+        p0 = (cl(x - math.cos(a) * ln * 0.4), cl(y - math.sin(a) * ln * 0.4), z0)
+        p1 = (cl(x + math.cos(a) * ln * 0.6), cl(y + math.sin(a) * ln * 0.6), z0 + float(rng.uniform(-0.1, 0.4)) * r)
         bar(g, p0, p1, 0.07, 0.07, "wk_bark", col=tuple(c * 0.7 for c in warm(rng, 0.25)))
     for k in range(11):
         a = float(rng.uniform(0, 2 * math.pi))
         rr = float(np.sqrt(rng.uniform(0, 1))) * r * 0.9
-        cx, cy = x + math.cos(a) * rr, y + math.sin(a) * rr
+        cx, cy = float(np.clip(x + math.cos(a) * rr, -15.0, 15.0)), float(np.clip(y + math.sin(a) * rr, -15.0, 15.0))
         h = 0.35 * r * (1.0 - rr / r) + 0.12
         brown = k % 4 == 0
         col = (0.95, 0.72, 0.5) if brown else (float(rng.uniform(0.55, 0.8)),) * 3
@@ -623,7 +624,7 @@ def camp():
         if any(math.hypot(x - px, y - py) < 1.6 for px, py in placed):
             continue
         placed.append((x, y))
-        stump(g, x, y, rng, dark=CAMP_DARK)
+        stump(g, max(x, -14.9), min(y, 14.9), rng, dark=CAMP_DARK)      # root flares inside the footprint
     META["wk_camp"] = {"origin": "the centre of the 2 x 2 footprint on the ground; +X the open side (the loading bank)", "smoke": smoke,
                        "points": {"crane": list(CAMP_CRANE), "fire": [CAMP_FIRE[0], CAMP_FIRE[1], 0.2]},
                        "parts": {"crane": {"at": list(CAMP_CRANE), "out_deg": 0, "rest_deg": 150}}}

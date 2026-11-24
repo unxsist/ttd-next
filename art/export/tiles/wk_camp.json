@@ -1,10 +1,10 @@
 {
  "id": "wk_camp",
  "glb": "tiles/wk_camp.glb",
- "tris": 9776,
+ "tris": 11876,
  "bounds_m": {
   "min": [
-   -15.6115,
+   -15.6281,
    -16.0,
    -0.3
   ],
@@ -15,26 +15,22 @@
   ]
  },
  "slots": [
+  "wk_moss",
   "wk_ground",
   "tw_timber",
   "tw_board",
-  "wk_sticker",
-  "tw_wood",
-  "wk_iron",
   "wk_bark",
+  "wk_iron",
   "wk_logend",
   "wk_felt",
   "tw_door",
   "tw_trim",
   "tw_glass",
-  "wk_steel",
+  "tw_wood",
   "tw_stone",
-  "wk_engine",
-  "vh_brass",
-  "vh_copper",
-  "wk_belt",
-  "wk_plank",
-  "wk_sawdust",
+  "gd_coal",
+  "tw_hedge",
+  "wk_steel",
   "tw_iron"
  ],
  "axes": "Blender: metres, +X along, +Y left, +Z up",
@@ -44,11 +40,6 @@
    -9.5,
    8.0,
    4.022
-  ],
-  [
-   0.05,
-   0.6,
-   3.12
   ]
  ],
  "points": {
@@ -56,6 +47,11 @@
    14.0,
    6.0,
    1.1
+  ],
+  "fire": [
+   -1.2,
+   3.4,
+   0.2
   ]
  },
  "parts": {

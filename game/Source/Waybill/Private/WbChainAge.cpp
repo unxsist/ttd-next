@@ -540,6 +540,12 @@ void FWbChain::FillAge(float Dt)
 					Wt.Good = X.good; Wt.Picture = FWbAgeImpl::GoodPic(*this, X.good);
 					Wt.bOpen = G->wants_locked_by == 0;
 					for (const FWbNode& N : NodesV) { if (G->wants_locked_by && N.CoreId == G->wants_locked_by) { Wt.LockedBy = N.Id; Wt.LockedPicture = N.Picture; } }
+					// step 3: bricks are wanted from Brick towns on (their own lock, node 12), whatever the first age's goods say
+					if (GoodsV.IsValidIndex(X.good) && GoodsV[X.good].Id == TEXT("bricks"))
+					{
+						Wt.bOpen = X.wanted; Wt.LockedBy = NAME_None; Wt.LockedPicture = NAME_None;
+						if (!X.wanted) { for (const FWbNode& N : NodesV) { if (N.CoreId == 12) { Wt.LockedBy = N.Id; Wt.LockedPicture = N.Picture; } } }
+					}
 					Wt.Got = X.delivered;
 					Wt.Fed = FMath::Clamp(X.recent / FWbTune::Get().F(TEXT("town.fed_full"), 60.0f), 0.0f, 1.0f);
 					const uint64 Key = uint64(T.id) * 256ull + X.good;

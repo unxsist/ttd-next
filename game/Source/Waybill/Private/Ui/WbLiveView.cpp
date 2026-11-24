@@ -2,14 +2,15 @@
 // of a train's, a works', a camp's, a station's or a town's card is a small window on that thing in the world: a second
 // camera rendering into a small target, lit as the game, never the interface (the interface is Slate; a scene capture
 // does not see it). Cheap by being small, by rendering only while a card asks for it (FWbDraw::LiveView, every frame it
-// is drawn) and only every few frames (ui.live_every), and by being one: the first window asked for in a frame is the
+// is drawn) and only every other frame (ui.live_every), and by being one: the first window asked for in a frame is the
 // live one. Asked no more, the camera and its target are let go after two seconds.
 //
 // A train is followed from its front quarter, the camera turning gently with the line, so the engine stays in the
 // picture and the land goes by. A place is looked at from the game camera's side, swaying a little.
 //
-// Tune (game/Content/Data/tune.txt): ui.live 0 switches it off; ui.live_every (frames between pictures, 3; doubled
-// while the frame is tight unless ui.live_yield 0);
+// Tune (game/Content/Data/tune.txt): ui.live 0 switches it off; ui.live_every (frames between pictures, 2; never a
+// multiple of 3: the notes of step 2b, sharp round 2), ui.live_every_tight (5, while the frame is tight unless
+// ui.live_yield 0);
 // ui.live_scale (target pixels per device pixel, 1.25); ui.live_train_tiles, ui.live_pitch; for measuring, ui.live_gi
 // (0: no bounce light in the window) and ui.live_far (tiles: nothing drawn beyond). With Motion off in
 // Settings, or on the Low preset, there are no live windows (FWbDraw::LiveView draws its fallback picture).
@@ -249,6 +250,10 @@ namespace
 		const bool bGi = Tune.F(TEXT("ui.live_gi"), 1.0f) > 0.5f;
 		C->ShowFlags.SetLumenGlobalIllumination(bGi);
 		C->ShowFlags.SetLumenReflections(bGi);
+		// n5-sharp (measuring the window's slow frames): its shadows, its clouds, its kept history
+		C->ShowFlags.SetDynamicShadows(Tune.F(TEXT("ui.live_shadows"), 1.0f) > 0.5f);
+		C->ShowFlags.SetCloud(Tune.F(TEXT("ui.live_clouds"), 1.0f) > 0.5f);
+		C->bAlwaysPersistRenderingState = Tune.F(TEXT("ui.live_persist"), 1.0f) > 0.5f;
 		const float Far = Tune.F(TEXT("ui.live_far"), 0.0f);
 		C->MaxViewDistanceOverride = Far > 0.0f ? Far * float(Wb::TileUU) : -1.0f;
 
@@ -325,9 +330,17 @@ namespace
 			// its rate rather than take the frame under 60. The GPU's time, not the frame's length: under a frame cap
 			// (the player plays capped just under the screen's 60) a frame is long while the card has room. (A card that does
 			// not report its time reads 0: the window then never yields.)
+			// n5-sharp (round 2): every second frame; every fifth when the frame is tight. A picture every third frame (the
+			// old default, and every sixth too) made the game's slow frames with a train's card open (the F8
+			// 2026-11-23): the window's view waited 45 ms for its occlusion results from the GPU
+			// (OcclusionCullPipe > GPUBound_WaitingForGPUForOcclusionQueries) while a GPU memory pool was made. Measured on
+			// the save from a fresh load over the same 24 s of the route, twice each, at a 60 cap: every 3rd frame p99
+			// 18.5 / 24.1 ms, every 6th 18.6 / 17.7, every 2nd 16.69 / 16.69 with no frame over 16.8 ms. A rate that is a
+			// multiple of 3 lines up with something (the occlusion queries' frames, by every sign); not proved. The
+			// tight rate (5, ui.live_every_tight) is not a multiple of 3 but was not measured that way.
 			Live().FrameS += (FPlatformTime::ToMilliseconds(RHIGetGPUFrameCycles(0)) * 0.001 - Live().FrameS) * 0.05;
-			int32 Every = FMath::Clamp(int32(Tune.F(TEXT("ui.live_every"), 3.0f)), 1, 12);
-			if (Live().FrameS > 0.015 && Tune.F(TEXT("ui.live_yield"), 1.0f) > 0.5f) { Every *= 2; }
+			int32 Every = FMath::Clamp(int32(Tune.F(TEXT("ui.live_every"), 2.0f)), 1, 12);
+			if (Live().FrameS > 0.015 && Tune.F(TEXT("ui.live_yield"), 1.0f) > 0.5f) { Every = FMath::Clamp(int32(Tune.F(TEXT("ui.live_every_tight"), 5.0f)), 1, 12); }
 			if (Live().Pictures < 4 || GFrameCounter % uint64(Every) == 0)
 			{
 				C->CaptureSceneDeferred();

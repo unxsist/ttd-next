@@ -110,7 +110,7 @@ struct Coal {
 }  // namespace
 
 TEST(age_tables) {
-  CHECK_EQ(kGoodCount, 6);
+  CHECK_EQ(kGoodCount, 9);  // 3: clay, bricks, steel appended
   CHECK(std::strcmp(good_key(Good::Coal), "coal") == 0);
   CHECK(std::strcmp(good_key(Good::IronOre), "iron_ore") == 0);
   CHECK(good_info(Good::Coal).raw && good_info(Good::Coal).spent);
@@ -1015,10 +1015,12 @@ TEST(age_deeds_count_what_was_done) {
   open_node(sim, kNodeGrand);
   for (int i = 0; i < 60; ++i) sim.step();
   CHECK(node(sim, kNodeNextAge).state == NodeState::Open);
-  CHECK(age_closed(sim) && age_closed_tick(sim) != 0);
-  CHECK(has_event(sim, ChainEventKind::AgeClosed));
-  CHECK_EQ(age_number(sim), 1);
-  const AgeTotals tot = age_totals(sim);
+  // 3: the age turns in the gate's tick: the second age's gate is the present one now
+  CHECK(has_event(sim, ChainEventKind::AgeClosed) && has_event(sim, ChainEventKind::AgeBegan));
+  CHECK_EQ(age_number(sim), 2);
+  CHECK(age_closed(sim) && age_closed_tick(sim) != 0);  // the first age's gate, as in step 2b
+  CHECK(!present_age_closed(sim) && present_age_closed_tick(sim) == 0);
+  const AgeTotals tot = age_totals(sim, 1);
   CHECK_EQ(tot.nodes_open, 10);
   CHECK_EQ(tot.nodes_total, 10);
   CHECK(tot.made[size_t(Good::Passengers)] == 30 && tot.largest_houses == kCityHouses);
@@ -1210,7 +1212,7 @@ TEST(age_save_info_and_bad_bytes) {
   longer.push_back(0);
   CHECK(!other.load(longer));
   // the age block can grow at its end in a later build: an older reader skips what it does not know
-  const std::string tag = "AGE2";
+  const std::string tag = "AGE3";
   auto it = std::search(longer.begin(), longer.end(), tag.begin(), tag.end());
   CHECK(it != longer.end());
   if (it != longer.end()) {

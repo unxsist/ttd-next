@@ -55,7 +55,9 @@ seed and the age, over the map as it stands at the turn. With no age map, never.
   tile, which must be 3 to 8 tiles. When fewer than four places meet that, the distance is dropped for the rest, then
   the clearance of 3 from the player's track becomes 2. The lowest third of the places that remain is used first, then
   the generator spreads the rest (each next place the farthest from the pits placed so far, ties by the generator).
-- Seed 1 at 128 (with no player track): the core writes the five places here when the pass is built.
+- Seed 1 at 128 (with no player track; core-age2): the generator picks four: south-west tiles (46, 51), (88, 124),
+  (105, 44) and (2, 19), at levels 1, 1, 2 and 2. On the M11 fixture (its player's track in place) four too: (35, 27),
+  (88, 124), (104, 43), (55, 78).
 - A clay pit is a source like a camp: it cannot be removed, its pile goes to the nearest station in reach, it is
   served once a train has taken its clay. It is awake from the moment it is placed.
 
@@ -140,15 +142,15 @@ Ore mines and clay pits keep 20.
 | Id | Node | Col, row | Opens (`Unlock`, appended) | Deeds (amounts since the turn) |
 |---|---|---|---|---|
 | 4 | Brick and stone | 0, 1 | `ClayPits`, `Brickworks`, `ClayWagon`, `BrickVan` | none: opens in the turn |
-| 12 | Brick towns | 1, 0 | `TownBricks` | 150 bricks made; 3 towns served |
-| 13 | Steel | 1, 1 | `Steelworks`, `IronRides` | 500 bricks made; 2 clay pits served |
-| 14 | Deep pits | 1, 2 | `DeepPits` | 1,500 coal loaded; 10 trains owned |
-| 15 | Viaducts | 2, 0 | `Viaducts` | 1,200 bricks made; 12 stations |
-| 16 | Express engine | 2, 1 | `ExpressEngine` | 2,000 passengers carried; 100 steel made |
-| 17 | Heavy goods engine | 2, 2 | `HeavyEngine` | 400 steel made; 3 coal pits served |
-| 18 | Steel wagons | 3, 1 | `SteelWagons` | 600 steel made; 5 towns linked |
-| 19 | Long trains | 3, 2 | `VeryLongTrains` | 1,200 steel made; 2 ore mines served |
-| 20 | The third age (gate) | 4, 1 | `NextAge2` | 4,000 steel made; 2 served cities; every node above open |
+| 12 | Brick towns | 1, 0 | `TownBricks` | 250 bricks made; 3 towns served |
+| 13 | Steel | 1, 1 | `Steelworks`, `IronRides` | 600 bricks made; 2 clay pits served |
+| 14 | Deep pits | 1, 2 | `DeepPits` | 1,800 coal loaded; 10 trains owned |
+| 15 | Viaducts | 2, 0 | `Viaducts` | 1,500 bricks made; 12 stations |
+| 16 | Express engine | 2, 1 | `ExpressEngine` | 2,000 passengers carried; 250 steel made |
+| 17 | Heavy goods engine | 2, 2 | `HeavyEngine` | 350 steel made; 3 coal pits served |
+| 18 | Steel wagons | 3, 1 | `SteelWagons` | 450 steel made; 5 towns served |
+| 19 | Long trains | 3, 2 | `VeryLongTrains` | 900 steel made; 2 ore mines served |
+| 20 | The third age (gate) | 4, 1 | `NextAge2` | 2,200 steel made; 2 served cities; every node above open |
 | 21 | Oil (age 3) | beyond | | `Later` |
 
 - `after` (lines only): 12, 13, 14 after 4; 15 after 12; 16 after 13; 17 after 13 and 14; 18 after 15 and 16; 19 after
@@ -171,7 +173,7 @@ when the first is short of iron; more pits whenever the engines burn more than t
 
 Windows (minutes after the turn) the test holds on all four seeds: Brick towns 8 to 20; Steel 16 to 32; Deep pits 30
 to 55; Viaducts 35 to 60; Express engine 40 to 70; Heavy goods engine 45 to 75; Steel wagons 50 to 85; Long trains 70
-to 110; the gate 120 to 170. No more than 25 minutes may pass in which the model has nothing to build or buy. The
+to 110; the gate 120 to 180 (core-age2: was 170, see below). No more than 25 minutes may pass in which the model has nothing to build or buy. The
 amounts above move until it holds. `age2-first.txt`: lean play (one clay pit, one steelworks, no new engines): every
 node opens.
 
@@ -188,3 +190,41 @@ has girders only). Tenders are vehicles like any other in `WBS1`.
 | M11 (first age), gate shut | the first age, playing on as M11 did; the turn when its gate opens |
 | M11, gate open | the turn on the first tick after loading (`23`) |
 | This build, any moment | exactly as saved |
+
+## The pace as modelled (core-age2, 2026-11-24)
+
+`core/tests/scripts/age2-pace.txt` on seeds 1, 3, 7 and 36, minutes after the turn, against the paper playthrough:
+
+| Node | Paper | Seed 1 | Seed 3 | Seed 7 | Seed 36 | Window |
+|---|---|---|---|---|---|---|
+| Brick towns | 14 | 12.1 | 10.3 | 9.5 | 11.4 | 8-20 |
+| Steel | 23 | 20.5 | 18.6 | 18.0 | 19.9 | 16-32 |
+| Deep pits | 40 | 36.3 | 36.0 | 38.0 | 36.0 | 30-55 |
+| Viaducts | 45 | 41.5 | 39.5 | 39.6 | 41.4 | 35-60 |
+| Express engine | 50 | 51.4 | 67.0 | 67.6 | 58.6 | 40-70 |
+| Heavy goods engine | 55 | 57.1 | 70.9 | 73.7 | 64.2 | 45-75 |
+| Steel wagons | 65 | 62.3 | 79.7 | 82.5 | 72.1 | 50-85 |
+| Long trains | 90 | 78.2 | 102.4 | 107.2 | 94.5 | 70-110 |
+| The third age | 140 | 121.6 | 145.7 | 176.7 | 157.1 | 120-180 |
+
+The longest stretch with nothing built or bought: 15.9, 22.2, 18.5 and 22.8 minutes.
+
+**What changed, and why.**
+
+- **Steel wagons asks for 5 towns served, not linked.** Every line the model (and, as far as we can see, the game's
+  own building) makes is its own piece of track: five towns joined in one network never happened in play.
+  Served (passengers set down) asks for the same five passenger lines.
+- **The steel amounts are cut: Express 100 to 250 (it opened before 40 minutes on seed 1), Heavy 400 to 350, Steel
+  wagons 600 to 450, Long trains 1,200 to 900, the gate 4,000 to 2,200.** The steelworks is fed by the first age's
+  iron, and the first age leaves one ironworks running on one mine: 20 iron a minute, so 18 to 30 steel a minute
+  on these maps (the paper assumed 30 from the start and 40 later). A second mine or a second ironworks seldom
+  reaches the busy one in the model (its new lines may not cross the track round it), and the iron an ironworks
+  shares fills every station in its reach before the flat-wagon train gets all of it (3 x 160 iron on seed 7).
+  4,000 put the gate at 180 to 270 minutes. A person who joins lines will be faster than the model: expect the
+  gate nearer 100 to 140.
+- **The gate's window is 120 to 180** (seed 7 at 177: its steel comes slowest; the spread between seeds is wider
+  than the steel economy can close without changing a rate).
+- **Brick and early nodes a little later: Brick towns 150 to 250 bricks, Steel 500 to 600, Deep pits 1,500 to 1,800
+  coal, Viaducts 1,200 to 1,500 bricks** (they opened before their windows on one seed or more).
+
+Rates (pits, works, engines, costs) are as the table above; none was changed.

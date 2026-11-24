@@ -27,12 +27,11 @@ size_t town_index(const State& s, uint32_t town) {
   return s.towns.size();
 }
 
-bool engine_burns(VehicleKind k) { return k == VehicleKind::TenderEngine || k == VehicleKind::GoodsEngine; }
-int wagons_of(const Train& tr) {
-  int n = 0;
-  for (uint8_t v : tr.vehicles) n += is_engine(VehicleKind(v)) ? 0 : 1;
-  return n;
+bool engine_burns(VehicleKind k) {
+  return k == VehicleKind::TenderEngine || k == VehicleKind::GoodsEngine || k == VehicleKind::ExpressEngine ||
+         k == VehicleKind::HeavyEngine;
 }
+int wagons_of(const Train& tr) { return int(wagons_in(tr)); }  // 3: tenders are no wagons
 bool train_burns(const State& s, const Train& tr) {
   return s.opts.mines && !s.sandbox && !tr.vehicles.empty() && engine_burns(VehicleKind(tr.vehicles[0])) && !tr.wreck;
 }
@@ -83,11 +82,23 @@ std::vector<StripChip> stock_strip(const Sim& sim) {
   chip(Good::Coal, unlock_locked_by(s, Unlock::CoalPits));
   r.back().low = fuel(sim).low;
   chip(Good::Iron, unlock_locked_by(s, Unlock::Ironworks));
+  if (s.age >= 2) {  // 3: bricks from the turn, steel padlocked until Steel
+    chip(Good::Bricks, unlock_locked_by(s, Unlock::Brickworks));
+    chip(Good::Steel, unlock_locked_by(s, Unlock::Steelworks));
+  }
   return r;
 }
 
 uint32_t works_locked_by(const Sim& sim, WorksKind k) {
-  return k == WorksKind::Ironworks ? unlock_locked_by(st(sim), Unlock::Ironworks) : 0;
+  const State& s = st(sim);
+  if (k == WorksKind::Ironworks) return unlock_locked_by(s, Unlock::Ironworks);
+  // 3: the second age's works (behind the first age's gate on a map without the age)
+  if (k == WorksKind::Brickworks || k == WorksKind::Steelworks) {
+    if (!s.opts.mines) return s.sandbox ? 0 : kNodeNextAge;
+    if (s.age < 2 && !s.sandbox) return k == WorksKind::Brickworks ? kNodeBrickStone : kNodeSteel;
+    return unlock_locked_by(s, k == WorksKind::Brickworks ? Unlock::Brickworks : Unlock::Steelworks);
+  }
+  return 0;
 }
 std::vector<WorksKind> player_works() {
   std::vector<WorksKind> r;
@@ -97,12 +108,10 @@ std::vector<WorksKind> player_works() {
 }
 std::vector<GoodAmount> works_cost(const Sim& sim, WorksKind k) {
   if (k == WorksKind::Ironworks && !st(sim).sandbox) return {{Good::Timber, kCostIronworks}};
+  if (k == WorksKind::Steelworks && !st(sim).sandbox) return {{Good::Bricks, kCostSteelworks}};  // 3
   return {};
 }
-int max_wagons(const Sim& sim) {
-  const State& s = st(sim);
-  return s.opts.mines && unlock_locked_by(s, Unlock::LongTrains) ? kWagonsStart : kMaxWagons;
-}
+int max_wagons(const Sim& sim) { return max_wagons_now(st(sim)); }
 int64_t max_station_tiles(const Sim& sim) {
   const State& s = st(sim);
   if (!s.opts.mines) return int64_t(kMaxStationSpread) * kMaxStationSpread;
@@ -115,7 +124,9 @@ int64_t max_station_tiles(const Sim& sim) {
 
 int32_t fuel_per_minute(VehicleKind engine, int wagons) {
   const int32_t base = engine == VehicleKind::TenderEngine ? kFuelTenderPerMinute
-                       : engine == VehicleKind::GoodsEngine ? kFuelGoodsPerMinute : 0;
+                       : engine == VehicleKind::GoodsEngine ? kFuelGoodsPerMinute
+                       : engine == VehicleKind::ExpressEngine ? kFuelExpressPerMinute  // 3
+                       : engine == VehicleKind::HeavyEngine ? kFuelHeavyPerMinute : 0;
   return base ? base + std::max(0, wagons) / kFuelWagonsPerCoal : 0;
 }
 int32_t fuel_per_100_tiles(VehicleKind engine, int wagons) {
@@ -256,6 +267,7 @@ StationPeople station_people(const Sim& sim, uint32_t station) {
       p.town_takes.push_back(Good::Timber);
       p.town_takes.push_back(Good::Coal);
     }
+    if (age2_open(s, Unlock::TownBricks)) p.town_takes.push_back(Good::Bricks);  // 3
     std::sort(p.town_takes.begin(), p.town_takes.end());
   }
   return p;
@@ -340,10 +352,11 @@ TownGrowth make_town(const State& s, size_t i) {
     if (station_town(s, sid).first == tw.id) v.stations.push_back(sid);
   }
   const TownGrow* g = grow_of(s, i);
-  for (int k = 0; k < 2; ++k) {
+  // 3: bricks too once the second age has begun (wanted from Brick towns on)
+  for (int k = 0; k < (s.age >= 2 ? 3 : 2); ++k) {
     TownWant w;
-    w.good = k == 0 ? Good::Timber : Good::Coal;
-    w.wanted = s.opts.mines && !lock && !v.stations.empty();
+    w.good = k == 0 ? Good::Timber : k == 1 ? Good::Coal : Good::Bricks;
+    w.wanted = s.opts.mines && !v.stations.empty() && (k == 2 ? age2_open(s, Unlock::TownBricks) : !lock);
     w.delivered = g ? g->got[k] : 0;
     w.recent = i < s.town_got[k].size() ? s.town_got[k][i].sum(s.tick) : 0;
     v.wants.push_back(w);
@@ -391,10 +404,12 @@ uint64_t towns_revision(const Sim& sim) { return st(sim).towns_rev; }
 
 // ---- the age ----
 
-int age_number(const Sim& sim) {
-  (void)sim;
-  return 1;
-}
+int age_number(const Sim& sim) { return st(sim).age; }
+namespace {
+uint32_t present_gate(const State& s) { return s.age >= 2 ? kNodeThirdAge : kNodeNextAge; }
+}  // namespace
+// (3: these keep their meaning of step 2b, the first age's gate, so a game built against M11 reads them as before;
+// present_age_closed() speaks of the present age's gate)
 bool age_closed(const Sim& sim) {
   const State& s = st(sim);
   return s.opts.mines && node_open(s, kNodeNextAge);
@@ -403,14 +418,29 @@ uint64_t age_closed_tick(const Sim& sim) {
   const State& s = st(sim);
   return age_closed(sim) ? s.nodes[kNodeNextAge - 1].opened_tick : 0;
 }
+bool present_age_closed(const Sim& sim) {
+  const State& s = st(sim);
+  return s.opts.mines && node_open(s, present_gate(s));
+}
+uint64_t present_age_closed_tick(const Sim& sim) {
+  const State& s = st(sim);
+  return present_age_closed(sim) ? s.nodes[present_gate(s) - 1].opened_tick : 0;
+}
+uint64_t age_began_tick(const Sim& sim) { return st(sim).age_began; }
+int64_t seconds_since_age_began(const Sim& sim) {
+  const State& s = st(sim);
+  if (s.age < 2 || !s.age_began) return -1;
+  return int64_t((s.tick + 1 - s.age_began) / uint64_t(kTicksPerSecond));
+}
 
-AgeTotals age_totals(const Sim& sim) {
+AgeTotals age_totals(const Sim& sim) { return age_totals(sim, 1); }
+AgeTotals age_totals(const Sim& sim, int age) {
   const State& s = st(sim);
   AgeTotals t;
   t.ticks = s.tick;
   for (int g = 0; g < kGoodCount; ++g) t.made[g] = size_t(g) < s.made.size() ? s.made[size_t(g)] : 0;
   for (const NodeView& n : research_nodes(sim)) {
-    if (n.state == NodeState::Later) continue;
+    if (n.state == NodeState::Later || n.age != age) continue;
     ++t.nodes_total;
     if (n.state == NodeState::Open) ++t.nodes_open;
   }
@@ -525,11 +555,18 @@ std::vector<NextStep> next_steps(const Sim& sim, uint32_t node) {
     switch (d.kind) {
       case DeedKind::Made: {
         // the source kind and the works kind this good needs, and the node that wakes its source
-        const WorksKind src = d.good == Good::Coal ? WorksKind::CoalPit : d.good == Good::Iron ? WorksKind::OreMine : WorksKind::Camp;
+        // 3: bricks from clay pits at a brickworks; steel at a steelworks fed by iron (riding on) and coal
+        const WorksKind src = d.good == Good::Coal ? WorksKind::CoalPit
+                              : (d.good == Good::Iron || d.good == Good::Steel) ? WorksKind::OreMine
+                              : (d.good == Good::Bricks || d.good == Good::Clay) ? WorksKind::ClayPit : WorksKind::Camp;
         const uint32_t lock = d.good == Good::Coal ? unlock_locked_by(s, Unlock::CoalPits)
-                              : d.good == Good::Iron ? unlock_locked_by(s, Unlock::Ironworks) : 0;
-        const WorksKind mill = d.good == Good::Iron ? WorksKind::Ironworks : WorksKind::Sawmill;
-        const bool needs_works = d.good == Good::Timber || d.good == Good::Iron;
+                              : d.good == Good::Iron ? unlock_locked_by(s, Unlock::Ironworks)
+                              : d.good == Good::Bricks ? unlock_locked_by(s, Unlock::Brickworks)
+                              : d.good == Good::Steel ? unlock_locked_by(s, Unlock::Steelworks) : 0;
+        const WorksKind mill = d.good == Good::Iron ? WorksKind::Ironworks : d.good == Good::Bricks ? WorksKind::Brickworks
+                               : d.good == Good::Steel ? WorksKind::Steelworks : WorksKind::Sawmill;
+        const bool needs_works = d.good == Good::Timber || d.good == Good::Iron || d.good == Good::Bricks ||
+                                 d.good == Good::Steel;
         if (lock && lock != node) {
           st2.kind = StepKind::OpenNode;
           st2.other_node = lock;
@@ -539,14 +576,30 @@ std::vector<NextStep> next_steps(const Sim& sim, uint32_t node) {
         if (needs_works && !w) {
           st2.kind = StepKind::PlaceWorks;
           st2.works_kind = mill;
+          if (mill == WorksKind::Brickworks) {  // 3: by the nearest clay pit
+            bool reached = false;
+            if (const WorksView* cp = source(WorksKind::ClayPit, reached)) st2.tile = cp->tile;
+            else
+              for (const WorksView& o : all)
+                if (o.kind == WorksKind::ClayPit && (st2.tile.x < 0 || dist(o.tile) < dist(st2.tile))) st2.tile = o.tile;
+          }
           break;
         }
-        if (w && d.good == Good::Iron && !w->lacks.empty() && !w->working) {  // the ironworks is short of one input
+        // a works of two inputs short of one (an ironworks; 3: a steelworks)
+        if (w && (d.good == Good::Iron || d.good == Good::Steel) && !w->lacks.empty() && !w->working) {
           st2.kind = StepKind::Deliver;
           st2.works = w->id;
           st2.works_kind = w->kind;
           st2.good = w->lacks.front();
           st2.tile = w->tile;
+          if (d.good == Good::Steel && st2.good == Good::Iron) {  // iron rides from the nearest ironworks
+            for (const WorksView& o : all)
+              if (o.kind == WorksKind::Ironworks) {
+                st2.tile = o.tile;
+                break;
+              }
+            break;
+          }
           // when no source of that good is served yet, the source is the thing to go to
           bool reached = false;
           const WorksKind need_src = st2.good == Good::Coal ? WorksKind::CoalPit : WorksKind::OreMine;
@@ -603,10 +656,13 @@ std::vector<NextStep> next_steps(const Sim& sim, uint32_t node) {
         break;
       case DeedKind::Carried:
       case DeedKind::TownsServed: passengers(st2); break;
+      case DeedKind::ServedCities:  // 3: grow the largest served town that is not a city yet (bricks feed it best)
       case DeedKind::TownHouses: {
         uint32_t best = 0, houses = 0;
+        const bool cities = d.kind == DeedKind::ServedCities;
         for (size_t k = 0; k < s.towns.size() && k < s.grow.size(); ++k)
-          if (s.grow[k].pass_in > 0 && s.towns[k].houses >= houses) best = s.towns[k].id, houses = s.towns[k].houses;
+          if (s.grow[k].pass_in > 0 && s.towns[k].houses >= houses && !(cities && s.towns[k].houses >= kCityHouses))
+            best = s.towns[k].id, houses = s.towns[k].houses;
         if (!best) {
           passengers(st2);
           break;
@@ -614,6 +670,7 @@ std::vector<NextStep> next_steps(const Sim& sim, uint32_t node) {
         st2.kind = StepKind::GrowTown;
         st2.town = best;
         st2.have = houses;
+        if (cities) st2.need = kCityHouses;
         if (const Town* tw = s.find_town(best)) st2.tile = tw->centre;
         break;
       }
@@ -645,7 +702,7 @@ SaveInfo save_info(const uint8_t* data, size_t size) {
   if (!data || !sim.load(data, size)) return i;
   const State& s = st(sim);
   i.ok = true;
-  i.format = s.opts.mines ? 4u : (s.opts.camps || !s.sandbox || !s.works.empty()) ? 3u : !s.sigs.empty() ? 2u : 1u;
+  i.format = s.opts.mines ? 5u : (s.opts.camps || !s.sandbox || !s.works.empty()) ? 3u : !s.sigs.empty() ? 2u : 1u;
   i.seed = s.seed;
   i.w = s.w;
   i.h = s.h;
@@ -653,10 +710,11 @@ SaveInfo save_info(const uint8_t* data, size_t size) {
   i.sandbox = s.sandbox;
   i.age = s.opts.mines;
   i.age_number = age_number(sim);
-  i.age_closed = age_closed(sim);
+  i.age_closed = age_closed(sim);  // the first age's gate, as in step 2b (age_number says which age it is)
   const AgeTotals t = age_totals(sim);
-  i.nodes_open = t.nodes_open;
-  i.nodes_total = t.nodes_total;
+  const AgeTotals tp = age_totals(sim, i.age_number);  // the present age's nodes
+  i.nodes_open = tp.nodes_open;
+  i.nodes_total = tp.nodes_total;
   i.trains = t.trains;
   i.stations = t.stations;
   i.towns = int32_t(s.towns.size());
@@ -688,9 +746,14 @@ void node_opened(State& s, uint32_t id) {
     ev.good = k.makes.empty() ? Good::Coal : k.makes[0].good;
     push_chain_event(s, ev);
   }
+  // 3 (rule 22): from Steel on an ironworks shares its next iron; its yard pile is not dumped onto the platform
+  if (id == kNodeSteel)
+    for (WorksData& w : s.works)
+      if (WorksKind(w.kind) == WorksKind::Ironworks)
+        for (int32_t& v : w.out) v = 0;
   ++s.works_rev;
   ++s.stock_rev;  // a chip of the strip comes into play
-  if (id == kNodeNextAge) {
+  if (id == kNodeNextAge || id == kNodeThirdAge) {
     ChainEvent ev;
     ev.kind = ChainEventKind::AgeClosed;
     ev.node = id;
@@ -844,8 +907,7 @@ static void town_lists(State& s) {
   if (s.town_points.size() != s.towns.size()) {
     s.town_points.assign(s.towns.size(), Recent{});
     s.town_people.assign(s.towns.size(), Recent{});
-    s.town_got[0].assign(s.towns.size(), Recent{});
-    s.town_got[1].assign(s.towns.size(), Recent{});
+    for (auto& v : s.town_got) v.assign(s.towns.size(), Recent{});
   }
 }
 
@@ -874,17 +936,21 @@ int32_t town_takes(State& s, uint32_t station, Good g, uint32_t from_station, in
     if (!s.sandbox) ++s.research_rev;
     return n;
   }
-  if (g != Good::Timber && g != Good::Coal) return 0;
-  if (unlock_locked_by(s, Unlock::TownSupplies)) return 0;  // towns do not want them yet
+  if (g == Good::Bricks) {  // 3: from Brick towns on, spent like timber (rule 24)
+    if (!age2_open(s, Unlock::TownBricks)) return 0;
+  } else {
+    if (g != Good::Timber && g != Good::Coal) return 0;
+    if (unlock_locked_by(s, Unlock::TownSupplies)) return 0;  // towns do not want them yet
+  }
   if (test_only) return n;
-  const int k = g == Good::Timber ? 0 : 1;
-  if (kTownsUseTimber && g == Good::Timber && s.stock[size_t(g)] > 0) {  // the town builds with the company's timber
-    s.stock[size_t(g)] = std::max<int64_t>(0, s.stock[size_t(g)] - n);
+  const int k = g == Good::Timber ? 0 : g == Good::Coal ? 1 : 2;
+  if (((kTownsUseTimber && g == Good::Timber) || g == Good::Bricks) && s.stock[size_t(g)] > 0) {
+    s.stock[size_t(g)] = std::max<int64_t>(0, s.stock[size_t(g)] - n);  // the town builds with the company's stock
     ++s.stock_rev;
   }
   s.grow[i].got[k] += n;
   if (i < s.town_got[k].size()) s.town_got[k][i].add(s.tick, n);
-  town_points(s, town, n * (k == 0 ? kGrowthPerTimber : kGrowthPerCoal));
+  town_points(s, town, n * (k == 0 ? kGrowthPerTimber : k == 1 ? kGrowthPerCoal : kGrowthPerBrick));
   return n;
 }
 
@@ -936,7 +1002,10 @@ struct Rd {
 // new), then the sections in order. Every count is written, never assumed.
 void save_age(const State& s, std::vector<uint8_t>& b) {
   if (!s.opts.mines) return;
-  for (char c : {'A', 'G', 'E', '2'}) w8(b, uint8_t(c));  // 2: an engine's fuel counter is in time (round 3), not distance
+  // 2: an engine's fuel counter is in time (round 3), not distance. 3: the second age (docs/rules/23, "Saving"): the
+  // age, the tick it began, the totals at each turn, bricks delivered to each town, after AGE2's sections. A build
+  // that knows no AGE3 refuses the save whole. (Houses of the second age are a bit of their tile in WLD.)
+  for (char c : {'A', 'G', 'E', '3'}) w8(b, uint8_t(c));
   const size_t len_at = b.size();
   w32(b, 0);
   w64(b, uint64_t(s.coal_burnt));
@@ -976,6 +1045,16 @@ void save_age(const State& s, std::vector<uint8_t>& b) {
     w32(b, g.tries);
     w8(b, g.grid);
   }
+  // AGE3
+  w8(b, s.age);
+  w64(b, s.age_began);
+  w32(b, uint32_t(s.turn_made.size()));
+  for (const std::vector<int64_t>& t : s.turn_made) {
+    w32(b, uint32_t(t.size()));
+    for (int64_t v : t) w64(b, uint64_t(v));
+  }
+  w32(b, uint32_t(s.grow.size()));
+  for (const TownGrow& g : s.grow) w64(b, uint64_t(g.got[2]));
   const uint32_t len = uint32_t(b.size() - len_at - 4);
   for (int i = 0; i < 4; ++i) b[len_at + size_t(i)] = uint8_t(len >> (8 * i));
 }
@@ -984,7 +1063,7 @@ bool load_age(State& s, const uint8_t* p, size_t n, size_t& at) {
   Rd r{p, n, at};
   if (r.u8() != 'A' || r.u8() != 'G' || r.u8() != 'E') return false;
   const uint32_t ver = r.u8();
-  if (ver != '1' && ver != '2') return false;
+  if (ver != '1' && ver != '2' && ver != '3') return false;
   const uint32_t len = r.u32();
   if (r.bad || at + len > n) return false;
   const size_t end = at + len;
@@ -1031,6 +1110,29 @@ bool load_age(State& s, const uint8_t* p, size_t n, size_t& at) {
     g.tries = r.u32();
     g.grid = uint8_t(r.u8());
     if (g.site_ticks > 0 && !s.in_map(g.site)) return false;
+  }
+  if (ver >= '3') {  // the second age
+    s.age = uint8_t(r.u8());
+    s.age_began = r.u64();
+    const uint32_t nt = r.u32();
+    if (r.bad || s.age < 1 || s.age > 6 || nt > 8 || nt != uint32_t(s.age - 1) || (s.age >= 2) != (s.age_began != 0) ||
+        s.age_began > s.tick + 1)
+      return false;
+    s.turn_made.assign(nt, {});
+    for (uint32_t t = 0; t < nt && !r.bad; ++t) {
+      const uint32_t ng = r.u32();
+      if (r.bad || ng > 256) return false;
+      s.turn_made[t].assign(size_t(kGoodCount), 0);
+      for (uint32_t g = 0; g < ng; ++g) {
+        const int64_t v = int64_t(r.u64());
+        if (g < uint32_t(kGoodCount)) s.turn_made[t][g] = v;
+      }
+    }
+    const uint32_t ng = r.u32();
+    if (r.bad || ng != s.grow.size()) return false;
+    for (uint32_t i = 0; i < ng; ++i) s.grow[i].got[2] = int64_t(r.u64());
+    // the research list of the age (a save of the second age holds its 21 nodes)
+    if (s.age >= 2 && s.nodes.size() != research_node_count(s)) return false;
   }
   if (r.bad || at > end) return false;
   at = end;  // a later build's additions at the block's end are skipped

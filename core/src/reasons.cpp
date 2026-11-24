@@ -100,6 +100,9 @@ constexpr ReasonRow kReasons[] = {
     {"no_such_node", "There is no such research."},
     {"node_later", "That research comes later."},
     {"node_open", "That research is done already."},
+    // 3
+    {"tender_with_engine", "A tender goes with its engine."},
+    {"train_full_long", "A train can have at most 22 wagons."},
 };
 static_assert(sizeof(kReasons) / sizeof(kReasons[0]) == size_t(Reason::Count), "one row per reason");
 }  // namespace

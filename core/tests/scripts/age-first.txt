@@ -174,10 +174,11 @@ clock Iron bridges and big stations opens
 towns
 untilnode 5 900000
 clock The next age opens
-expect ageclosed 1
+# 3: the gate turns the age in its tick (docs/rules/23): the second age begins, Brick and stone opens with it
+expect age 2
 expect houses 0 70
 expect node 5 open
-expect node 4 later
+expect node 4 open
 research
 towns
 fuel

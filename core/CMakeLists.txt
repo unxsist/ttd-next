@@ -26,7 +26,7 @@ target_compile_options(wb_tests PRIVATE ${WB_WARNINGS})
 
 add_executable(wb_headless ${CMAKE_CURRENT_SOURCE_DIR}/tools/wb_headless.cpp)
 target_link_libraries(wb_headless PRIVATE wb_core)
-target_include_directories(wb_headless PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+target_include_directories(wb_headless PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src ${CMAKE_CURRENT_SOURCE_DIR}/tests)
 target_compile_options(wb_headless PRIVATE ${WB_WARNINGS})
 
 enable_testing()
@@ -48,11 +48,18 @@ add_test(NAME chain_pace COMMAND wb_headless --seed 1 --towns 1 --rivers 1 --fie
 # 2b (core-age): the first age on a fresh world map with pits and mines, played lean: coal, passengers, towns that
 # grow, the ironworks, the ten nodes, a save loaded back in the middle, the gate (4 h 18 min of game time, 5 s)
 add_test(NAME age_first COMMAND wb_headless --seed 1 --towns 1 --rivers 1 --fields 1 --camps 1 --mines 1 --script ${CMAKE_CURRENT_SOURCE_DIR}/tests/scripts/age-first.txt)
+# 3: the second age played lean after the lean first age (docs/rules/24-the-second-age.md): every node opens
+add_test(NAME age2_first COMMAND wb_headless --seed 1 --towns 1 --rivers 1 --fields 1 --camps 1 --mines 1 --script ${CMAKE_CURRENT_SOURCE_DIR}/tests/scripts/age2-first.txt)
 # 2b: the pace of the whole age at normal speed, played the natural way with a layout the script finds itself
 # (Signalling within about 10 minutes, a node about every 15 to 20 minutes, the gate at about three hours), on
 # several maps
 foreach(seed 1 3 7 36)
   add_test(NAME age_pace_${seed} COMMAND wb_headless --seed ${seed} --towns 1 --rivers 1 --fields 1 --camps 1 --mines 1 --script ${CMAKE_CURRENT_SOURCE_DIR}/tests/scripts/age-pace.txt)
+endforeach()
+# 3: the pace of the second age after the first age's (docs/rules/24-the-second-age.md, "The pace"): every node in its
+# window, never more than 25 minutes without something to build or buy
+foreach(seed 1 3 7 36)
+  add_test(NAME age2_pace_${seed} COMMAND wb_headless --seed ${seed} --towns 1 --rivers 1 --fields 1 --camps 1 --mines 1 --script ${CMAKE_CURRENT_SOURCE_DIR}/tests/scripts/age2-pace.txt)
 endforeach()
 # 2b: the soak: twenty trains on the age map, ten game hours, saved and loaded back every five game minutes beside a
 # copy that never is; the two must agree at every save (about a minute: most of it finding the lines)

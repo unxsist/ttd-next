@@ -20,6 +20,7 @@
 #include <vector>
 
 #include "wb/chain.h"
+#include "wb/commands.h"
 #include "wb/types.h"
 
 namespace wb {
@@ -173,6 +174,23 @@ uint64_t towns_revision(const Sim& sim);
 int age_number(const Sim& sim);
 bool age_closed(const Sim& sim);
 uint64_t age_closed_tick(const Sim& sim);  // tick + 1 the gate opened (0: not yet)
+// 3 (docs/rules/23-the-step-into-an-age.md): the age turns on the tick its gate opens (or, for a save whose gate is
+// open and whose age has not turned, on the first tick after loading): age_number() becomes 2, ChainEvent AgeBegan
+// is sent, clay pits are placed, towns re-dress, Brick and stone opens. age_closed() and age_closed_tick() keep
+// speaking of the first age's gate (a game of step 2b reads them so); these speak of the present age's gate (the
+// second age's, kNodeThirdAge, once it has begun):
+bool present_age_closed(const Sim& sim);
+uint64_t present_age_closed_tick(const Sim& sim);
+uint64_t age_began_tick(const Sim& sim);   // tick + 1 the present age began (0: the first age, from the start)
+// Seconds of game time since the present age began (the event's clock: it plays ten seconds); -1 in the first age.
+// At normal speed a second is kTicksPerSecond ticks; at Fast the game runs more ticks per second, so the game times
+// the event on its own clock from the AgeBegan event and uses this only on a load.
+int64_t seconds_since_age_began(const Sim& sim);
+// The tiles between a viaduct's heads where the game draws a brick pier: open ground (land, trees, water, river);
+// none over track, a road, a tunnel mouth or a station. Empty for a girder bridge or no bridge.
+std::vector<TileXY> viaduct_piers(const Sim& sim, uint32_t bridge);
+// The node that opens building this kind of bridge (0: open). A girder bridge's lock depends on its length (Outcome).
+uint32_t bridge_kind_locked_by(const Sim& sim, BridgeKind kind);
 // Totals since the game began, for the gate's event and the save slots.
 struct AgeTotals {
   uint64_t ticks = 0;             // game ticks played (kTicksPerSecond a second at normal speed)
@@ -184,7 +202,8 @@ struct AgeTotals {
   int64_t houses_built = 0;       // by all towns since the game began
   int64_t coal_burnt = 0;
 };
-AgeTotals age_totals(const Sim& sim);
+AgeTotals age_totals(const Sim& sim);  // the first age's nodes (as in step 2b)
+AgeTotals age_totals(const Sim& sim, int age);  // 3: nodes_open and nodes_total of that age's nodes
 
 // ---- the next step (round 2; docs/rules/17-research.md, "No dead ends") ----
 
@@ -228,7 +247,8 @@ NextStep next_step(const Sim& sim, uint32_t node);
 
 // Sim::save() gives the bytes and Sim::load() reads them (every save of an older build loads; a save from a newer
 // build is refused). The format number goes up whenever a block is added or changed.
-constexpr uint32_t kSaveFormat = 4;  // 1: 1b, 2: signals, 3: the first chain (CHN1-3), 4: the first age (CHN4, AGE1)
+// 5: the second age (AGE3: the age, the turn's totals, bricks to towns; BRG1: viaducts; houses of age 2 in WLD)
+constexpr uint32_t kSaveFormat = 5;  // 1: 1b, 2: signals, 3: the first chain (CHN1-3), 4: the first age (CHN4, AGE1)
 // What a save holds, without loading it into the game (for the title's Continue and the slots).
 struct SaveInfo {
   bool ok = false;         // the bytes are a save this build can load
@@ -239,7 +259,7 @@ struct SaveInfo {
   bool sandbox = false;
   bool age = false;        // an age map (MapOptions::mines)
   int age_number = 1;
-  bool age_closed = false;
+  bool age_closed = false;  // the first age's gate is open (as in step 2b; age_number says which age it is)
   int32_t nodes_open = 0, nodes_total = 0;
   int32_t trains = 0, stations = 0, towns = 0;
   std::vector<GoodAmount> stock;  // the strip's goods

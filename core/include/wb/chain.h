@@ -128,13 +128,71 @@ constexpr int64_t kDeedGrandIron = 300;          // Iron bridges and big station
 constexpr int64_t kDeedGrandStations = 5;         // ... and stations
 constexpr int64_t kDeedGateIron = 400;           // The next age: iron made, a served city (kCityHouses), every other node open
 
+// ---- the numbers of the second age (step 3; docs/rules/22-works-that-feed-works.md, 23-the-step-into-an-age.md,
+// 24-the-second-age.md) ----
+// They apply on a map made with MapOptions::mines once its first age has turned (age_number() 2). Modelled pace on
+// four seeds (core/tests/scripts/age2-pace.txt): see the notes of step 3. Read them from here.
+
+// sources and works
+constexpr int32_t kClayTicksPerClay = 90;     // a clay pit digs a clay every 3 seconds (20 a minute)
+constexpr int32_t kClayPile = 60;             // its pile (full when the turn places it)
+constexpr int32_t kBrickTicksPerBrick = 30;   // a brickworks fires a brick of one clay every second (60 a minute: three pits)
+constexpr int32_t kBrickPile = 60;            // the bricks shown in its yard
+constexpr int32_t kSteelTicksPerSteel = 60;   // a steelworks makes a steel of one iron and one coal every 2 seconds
+constexpr int32_t kSteelPile = 60;            // the steel shown in its yard
+constexpr int32_t kInputRecentTicks = 300;    // an input "has come lately" (WorksView::inputs): set down in the last 10 s
+constexpr int32_t kDeepPitTicksPerCoal = 60;  // Deep pits: every coal pit digs a coal every 2 seconds (30 a minute)
+// costs
+constexpr int64_t kCostSteelworks = 300;      // bricks
+constexpr int64_t kCostViaductSpan = 12;      // bricks per tile between a viaduct's heads, any length
+constexpr int32_t kViaductMin = 3;            // a viaduct's length head to head ...
+constexpr int32_t kViaductMax = 64;           // ... (the girder bridge's longest)
+constexpr int64_t kCostExpressEngine = 200;   // steel
+constexpr int64_t kCostHeavyEngine = 300;     // steel
+// fuel (coal a game minute in steam, plus one for every kFuelWagonsPerCoal wagons; tenders are not wagons)
+constexpr int32_t kFuelExpressPerMinute = 9;
+constexpr int32_t kFuelHeavyPerMinute = 15;
+// wagons and trains
+constexpr int32_t kWagonCapacitySteel = 30;   // every goods wagon with Steel wagons (coaches stay kCoachSeats)
+constexpr int kWagonsLong = 22;               // wagons a train may have with Long trains (an engine, its tender, 22)
+// towns
+constexpr int32_t kGrowthPerBrick = 4;        // growth points per brick set down in a town that wants it (spent)
+// the clay pits the turn places (24, "Clay pits on the map")
+constexpr int kClayPitsMin = 4, kClayPitsMax = 6;  // on a 128 x 128 map (in proportion elsewhere, at least one)
+constexpr int kClayWaterNear = 3, kClayWaterFar = 8;  // tiles to the nearest river or lake
+constexpr int kClayClearTrack = 3;            // no track, station or depot this near (2 when places are few)
+constexpr int kClayClearTown = 4;             // no road or house this near
+constexpr int kClaySpacing = 12;              // tiles from every other source
+// research deeds of the second age (amounts count from the turn)
+constexpr int64_t kDeedBrickTownsBricks = 250;   // Brick towns: bricks made ...
+constexpr int64_t kDeedBrickTownsTowns = 3;      // ... and towns served
+constexpr int64_t kDeedSteelBricks = 600;        // Steel: bricks made ...
+constexpr int64_t kDeedSteelPits = 2;            // ... and clay pits served
+constexpr int64_t kDeedDeepCoal = 1800;          // Deep pits: coal loaded ...
+constexpr int64_t kDeedDeepTrains = 10;          // ... and trains owned
+constexpr int64_t kDeedViaductBricks = 1500;     // Viaducts: bricks made ...
+constexpr int64_t kDeedViaductStations = 12;     // ... and stations
+constexpr int64_t kDeedExpressPassengers = 2000; // Express engine: passengers carried ...
+constexpr int64_t kDeedExpressSteel = 250;       // ... and steel made
+constexpr int64_t kDeedHeavySteel = 350;         // Heavy goods engine: steel made ...
+constexpr int64_t kDeedHeavyPits = 3;            // ... and coal pits served
+constexpr int64_t kDeedWagonsSteel = 450;        // Steel wagons: steel made ...
+constexpr int64_t kDeedWagonsTowns = 5;          // ... and towns served (was "linked": separate lines never join
+                                                 // five towns in one network; served asks for the same five lines)
+constexpr int64_t kDeedLongSteel = 900;         // Long trains: steel made ...
+constexpr int64_t kDeedLongMines = 2;            // ... and ore mines served
+constexpr int64_t kDeedGate2Steel = 2200;        // The third age: steel made ...
+constexpr int64_t kDeedGate2Cities = 2;          // ... served cities (kCityHouses), and every node above open
+
 // ---- goods ----
 
 // Every good the game knows. Ids are stable and never reused; new goods are appended (dozens by the last age).
 // 2b: coal (raw; counts in the stock when loaded; burnt as fuel), iron ore (raw), iron (made), passengers (people, not
 // a thing in the stock: they wait at stations and ride in coaches like a good, so the same lists carry them).
-enum class Good : uint8_t { Logs = 0, Timber = 1, Coal = 2, IronOre = 3, Iron = 4, Passengers = 5 };
-constexpr int kGoodCount = 6;
+// 3: clay (raw; counts when loaded; not in the tray), bricks and steel (made; in the tray, spent).
+enum class Good : uint8_t { Logs = 0, Timber = 1, Coal = 2, IronOre = 3, Iron = 4, Passengers = 5, Clay = 6, Bricks = 7,
+                            Steel = 8 };
+constexpr int kGoodCount = 9;
 struct GoodInfo {
   Good good = Good::Logs;
   const char* key = "";   // language and picture key: "logs", "timber", "coal", "iron_ore", "iron", "passengers"
@@ -174,8 +232,11 @@ uint64_t stock_revision(const Sim& sim);
 
 // Raw sources lie on the map (the map maker places them); works the player places. One table of kinds.
 // 2b: the coal pit and the ore mine (sources, asleep until their node opens), the ironworks (two inputs).
-enum class WorksKind : uint8_t { Camp = 0, Sawmill = 1, CoalPit = 2, OreMine = 3, Ironworks = 4 };
-constexpr int kWorksKindCount = 5;
+// 3: the clay pit (a source the turn places, awake), the brickworks (clay into bricks), the steelworks (iron and coal
+// into steel; 4 x 3).
+enum class WorksKind : uint8_t { Camp = 0, Sawmill = 1, CoalPit = 2, OreMine = 3, Ironworks = 4, ClayPit = 5,
+                                 Brickworks = 6, Steelworks = 7 };
+constexpr int kWorksKindCount = 8;
 struct WorksKindInfo {
   WorksKind kind = WorksKind::Camp;
   const char* key = "";   // "camp", "sawmill", "coal_pit", "ore_mine", "ironworks" (language key "works_<key>",
@@ -210,6 +271,13 @@ enum class Stall : uint8_t {
 };
 const char* stall_key(Stall s);  // "stall_no_station", "stall_pile_full", ... ("" for None)
 
+// 3 (docs/rules/22): one input of a works, for the chip's wells.
+struct InputView {
+  Good good = Good::Logs;
+  int32_t pile = 0;       // waiting to be worked (drawn full at kInputPileShown)
+  bool recent = false;    // some was set down in the last kInputRecentTicks
+  bool lacking = false;   // its pile holds less than one unit takes (draw it red only then)
+};
 struct WorksView {
   uint32_t id = 0;
   WorksKind kind = WorksKind::Camp;
@@ -230,6 +298,10 @@ struct WorksView {
   std::vector<Good> lacks; // a works: the goods it takes and has none of now (empty while it has all it needs)
   int32_t per_minute = 0;  // units a game minute while it works (1,800 ticks / its kind's ticks per unit)
   bool served = false;     // a source: a train has taken its goods at least once (DeedKind::SourcesServed)
+  // 3
+  std::vector<InputView> inputs;  // a works: every good it takes, in its kind's order (empty for a source)
+  bool hands_on = false;   // a works: what it makes goes to the stations that reach it (iron from Steel on, ...)
+  uint8_t age = 1;         // the age its kind belongs to (clay pits, brickworks, steelworks: 2)
 };
 std::vector<WorksView> works(const Sim& sim);  // by id
 bool works_view(const Sim& sim, uint32_t id, WorksView& out);
@@ -270,6 +342,9 @@ std::vector<uint32_t> works_in_reach(const Sim& sim, TileXY a, TileXY b);
 // (On a map without MapOptions::mines no passengers, coal, ore or iron exist, and TrainCargo::carries is false for
 // those wagons, as in 2a.)
 bool vehicle_carries(VehicleKind k, Good& good, int32_t& capacity);
+// 3: what a vehicle kind carries in this game now: the covered van carries bricks from Brick and stone on, every goods
+// wagon 30 with Steel wagons; on a map without the age the older wagons only (as TrainCargo shows them).
+bool vehicle_carries(const Sim& sim, VehicleKind k, Good& good, int32_t& capacity);
 struct VehicleLoad {
   VehicleKind kind = VehicleKind::TankEngine;
   bool carries = false;
@@ -318,11 +393,28 @@ enum class Unlock : uint8_t {
   IronBridges = 14,   // bridges longer than kLongBridgeMax tiles head to head (paid in iron)
   GrandStations = 15, // stations of more than kStationTilesBig platform tiles (the tiles beyond paid in iron)
   NextAge = 16,       // the age's gate: opening it closes the first age (age.h: age_closed)
+  // 3: the second age (docs/rules/24-the-second-age.md)
+  ClayPits = 17,      // Brick and stone: clay counts in the stock (the pits are placed by the turn, awake)
+  Brickworks = 18,
+  ClayWagon = 19,
+  BrickVan = 20,      // the covered van carries bricks
+  TownBricks = 21,    // Brick towns: towns want bricks
+  Steelworks = 22,    // Steel
+  IronRides = 23,     // Steel: an ironworks hands its iron to the stations that reach it
+  DeepPits = 24,      // coal pits dig kDeepPitTicksPerCoal
+  Viaducts = 25,      // the brick viaduct (BridgeKind::Viaduct)
+  ExpressEngine = 26,
+  HeavyEngine = 27,
+  SteelWagons = 28,   // goods wagons carry kWagonCapacitySteel
+  VeryLongTrains = 29,// trains of up to kWagonsLong wagons
+  NextAge2 = 30,      // the second age's gate
 };
-constexpr int kUnlockCount = 17;
+constexpr int kUnlockCount = 31;
 // "signals", "tender_engine", "long_bridges", "tunnels", "coal_pits", "coal_wagon", "big_stations", "town_supplies",
 // "ore_mines", "ironworks", "ore_wagon", "flat_wagon", "goods_engine", "long_trains", "iron_bridges",
-// "grand_stations", "next_age"
+// "grand_stations", "next_age"; 3: "clay_pits", "brickworks", "clay_wagon", "brick_van", "town_bricks", "steelworks",
+// "iron_rides", "deep_pits", "viaducts", "express_engine", "heavy_engine", "steel_wagons", "very_long_trains",
+// "next_age2"
 const char* unlock_key(Unlock u);
 
 enum class DeedKind : uint8_t {
@@ -339,10 +431,12 @@ enum class DeedKind : uint8_t {
                       // largest served town's houses; `tier`: the class a town of `target` houses is)
   SourcesServed = 8,  // `target` sources of kind `works` whose goods a train has taken
   NodesOpen = 9,      // `target` of the age's other nodes open (the gate: all of them)
+  // 3
+  ServedCities = 10,  // `target` towns the company serves (passengers set down there) with kCityHouses houses or more
 };
 const char* deed_key(DeedKind k);  // "deed_made", "deed_trains_running", "deed_towns_linked", "deed_stations",
                                    // "deed_trains_owned", "deed_carried", "deed_towns_served", "deed_town_houses",
-                                   // "deed_sources_served", "deed_nodes_open"
+                                   // "deed_sources_served", "deed_nodes_open"; 3: "deed_served_cities"
 struct DeedView {
   DeedKind kind = DeedKind::Made;
   Good good = Good::Timber;  // Made
@@ -353,6 +447,8 @@ struct DeedView {
   // 2b
   WorksKind works = WorksKind::Camp;   // SourcesServed: the kind of source
   TownSize tier = TownSize::Hamlet;    // TownHouses: the class a town of `target` houses is (for the picture)
+  // 3
+  bool since_age = false;  // Made and Carried of a node of the second age: counted since its age began (the hover)
 };
 enum class NodeState : uint8_t {
   Later = 0,      // shown locked: comes in a later step, cannot be selected
@@ -371,7 +467,8 @@ struct NodeView {
   std::vector<DeedView> deeds;
   uint64_t opened_tick = 0;         // Open: the tick it opened (a new value is the event)
   // 2b
-  uint8_t age = 1;                  // the age it belongs to (1; the Later node beyond the gate: 2)
+  uint8_t age = 1;                  // the age it belongs to (1; the Later node beyond the gate: 2). 3: after the turn
+                                    // the second age's nodes are listed too (age 2), Oil beyond its gate (age 3)
   bool gate = false;                // the age's gate (The next age): opening it closes the age
 };
 constexpr uint32_t kNodeSignalling = 1;
@@ -386,6 +483,18 @@ constexpr uint32_t kNodeTownSupplies = 8;
 constexpr uint32_t kNodeIron = 9;
 constexpr uint32_t kNodeGoodsEngine = 10;
 constexpr uint32_t kNodeGrand = 11;      // Iron bridges and big stations
+// 3: the second age's nodes (listed once the age has turned; before it research_nodes() is the first age's eleven).
+// Brick and stone (kNodeBrickStone, 4) is its first node: it opens in the turn.
+constexpr uint32_t kNodeBrickTowns = 12;
+constexpr uint32_t kNodeSteel = 13;
+constexpr uint32_t kNodeDeepPits = 14;
+constexpr uint32_t kNodeViaducts = 15;
+constexpr uint32_t kNodeExpress = 16;
+constexpr uint32_t kNodeHeavy = 17;
+constexpr uint32_t kNodeSteelWagons = 18;
+constexpr uint32_t kNodeLongTrains2 = 19;
+constexpr uint32_t kNodeThirdAge = 20;   // the second age's gate
+constexpr uint32_t kNodeOil = 21;        // Later: the third age, shown beyond the gate
 std::vector<NodeView> research_nodes(const Sim& sim);  // by id
 bool research_node(const Sim& sim, uint32_t id, NodeView& out);
 uint32_t selected_node(const Sim& sim);  // 0: none
@@ -443,6 +552,10 @@ enum class ChainEventKind : uint8_t {
   SiteStarted = 9,   // a building site began in `town` at `tile` (a house or a piece of street)
   HouseRebuilt = 10, // round 2: a house in `town` at `tile` stands again, rebuilt larger (or as a landmark)
   CoalLow = 11,      // round 2: the coal chip's warning came on (FuelView::low): engines burn and little is left
+  // 3 (docs/rules/23-the-step-into-an-age.md): sent in the turn's tick, after the gate's NodeOpened and AgeClosed:
+  AgeBegan = 12,     // the age `age` began (the event plays); then a SourceWoke per new source, a TownRedressed per
+                     // town, and NodeOpened for the age's first node
+  TownRedressed = 13,// `town` re-dressed `count` houses in the new age's manner (`tile`: its centre)
 };
 struct ChainEvent {
   uint64_t seq = 0;
@@ -454,6 +567,9 @@ struct ChainEvent {
   // 2b
   uint32_t town = 0;
   TownSize tier = TownSize::Hamlet;
+  // 3
+  uint8_t age = 0;      // AgeBegan: the age that began
+  int32_t count = 0;    // TownRedressed: houses re-dressed
 };
 std::vector<ChainEvent> chain_events(const Sim& sim, uint64_t after_seq);
 

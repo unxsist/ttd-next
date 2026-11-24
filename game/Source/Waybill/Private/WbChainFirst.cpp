@@ -212,7 +212,16 @@ public:
 							const int32 La = Dir > 0 ? U1 + 1 : U0 - 1, Lb = Dir > 0 ? U1 + L : U0 - L;
 							const int32 Bu0 = Dir > 0 ? Lb + 1 : Lb - 4, Bu1 = Bu0 + 3;
 							bool bFree = true;
-							for (int32 U = FMath::Min(La, Lb); U <= FMath::Max(La, Lb) && bFree; ++U) { const FIntPoint T = P(Axis, U, V); bFree = FreeTile(C, T.X, T.Y); }
+							// step 3: from a station that stands on a line (the ironworks' through-station), the new line may run
+							// on over the old line's plain track (a junction, as in TTD); the core's test of the drag decides
+							auto LineTile = [&C, FixedA](const FIntPoint& T)
+							{
+								if (FreeTile(C, T.X, T.Y)) { return true; }
+								if (!FixedA) { return false; }
+								const wbg::Tile Tt = C.tile(T.X, T.Y);
+								return Tt.pieces && !Tt.station && !Tt.depot && !Tt.bridge_head && !Tt.tunnel_mouth && !Tt.works && !Tt.house;
+							};
+							for (int32 U = FMath::Min(La, Lb); U <= FMath::Max(La, Lb) && bFree; ++U) { const FIntPoint T = P(Axis, U, V); bFree = LineTile(T); }
 							for (int32 U = Bu0; U <= Bu1 && bFree; ++U) { const FIntPoint T = P(Axis, U, V); bFree = FreeTile(C, T.X, T.Y); }
 							if (!bFree) { continue; }
 							const FIntRect Br = R(Axis, Bu0, Bu1, V, V);

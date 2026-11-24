@@ -211,7 +211,6 @@ void FWbHud::GuideHintLine()
 	// land between their nearest ends (it builds nothing; the track tool lays it)
 	const FWbGuide& Gd = Game->Chain().Guide();
 	if (!Gd.bHintLine || Gd.bQuiet || !Game->GetRig() || !Game->GetLand()) { return; }
-	const FWbLook& L = D.L;
 	const double Len = FVector2D::Distance(Gd.HintA, Gd.HintB);
 	const int32 N = FMath::Clamp(FMath::RoundToInt(Len * 2.0), 2, 400);
 	const float Phase = float(FMath::Fmod(Now * 1.2, 1.0));
@@ -222,8 +221,6 @@ void FWbHud::GuideHintLine()
 		FVector2f S;
 		if (!Game->GetRig()->Project(Wb::ToUE(M.X, M.Y, Game->GetLand()->SurfaceLevel(M.X, M.Y)), S)) { continue; }
 		S /= Scale;
-		const float Rr = 3.5f;
-		D.Fill(FWbRect(S.X - Rr - 1.5f, S.Y - Rr - 1.5f, 2.0f * Rr + 3.0f, 2.0f * Rr + 3.0f), L.CardSolid.WithA(0.85f), Rr + 1.5f);
-		D.Fill(FWbRect(S.X - Rr, S.Y - Rr, 2.0f * Rr, 2.0f * Rr), L.Accent, Rr);
+		D.NewDot(S.X, S.Y, 3.5f);     // the shared teal dot with its ivory ring (ticket's look)
 	}
 }

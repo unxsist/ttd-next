@@ -1,7 +1,7 @@
 {
  "id": "wk_steelworks",
  "glb": "tiles/wk_steelworks.glb",
- "tris": 15460,
+ "tris": 17256,
  "bounds_m": {
   "min": [
    -31.92,
@@ -26,8 +26,10 @@
   "wk_dark",
   "wk_sheet_roof",
   "tw_iron",
+  "st_hall_glass",
   "wk_glow",
   "wk_iron",
+  "wk_red",
   "tw_board",
   "tw_door",
   "tw_gold",
@@ -36,7 +38,7 @@
   "tw_ridge",
   "tw_brick",
   "tw_pot",
-  "wk_red",
+  "gd_iron",
   "tw_setts",
   "tw_lamp_glass",
   "wk_sticker",
@@ -90,8 +92,41 @@
    25.0,
    -21.9,
    1.1
+  ],
+  "apron": [
+   3.0,
+   -17.6,
+   1.6
+  ],
+  "steam": [
+   3.0,
+   -17.6,
+   4.5
+  ],
+  "steam2": [
+   3.0,
+   0.0,
+   22.2
   ]
  },
+ "steam": [
+  [
+   3.0,
+   -17.6,
+   4.5
+  ],
+  [
+   3.0,
+   0.0,
+   22.2
+  ]
+ ],
+ "steam_name": "wk_steelworks.steam",
+ "glow2": [
+  3.0,
+  -17.6,
+  1.6
+ ],
  "parts": {
   "wk_steelworks_converter": {
    "turns": "about Y",

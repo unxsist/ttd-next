@@ -1,17 +1,17 @@
 {
  "id": "house_villa2_a",
  "glb": "tiles/house_villa2_a.glb",
- "tris": 6396,
+ "tris": 7191,
  "bounds_m": {
   "min": [
-   -7.9825,
-   -7.9825,
+   -7.915,
+   -8.235,
    -0.1
   ],
   "max": [
-   7.89,
-   7.9825,
-   9.8696
+   7.95,
+   8.13,
+   12.1381
   ]
  },
  "slots": [
@@ -24,72 +24,75 @@
   "tw_rooftile",
   "tw_board",
   "tw_slate",
+  "tw_wood",
+  "tw_veg",
+  "tw_flower_r",
   "tw_iron",
   "tw_ridge_slate",
+  "tw_brick_dark",
   "tw_pot",
-  "tw_fence",
-  "tw_hedge",
-  "tw_lead",
-  "tw_wood",
-  "tw_cloth",
-  "tw_cloth_b",
-  "tw_cloth_r",
-  "tw_soil",
-  "tw_veg",
-  "tw_veg_blue",
-  "tw_bark",
-  "tw_leaf",
-  "tw_apple",
   "tw_flags",
-  "tw_brick",
-  "tw_flower_r",
+  "tw_hedge",
+  "tw_soil",
   "tw_flower_y",
   "tw_flower_p",
-  "tw_flower_w"
+  "tw_flower_w",
+  "tw_brick",
+  "tw_setts"
  ],
  "axes": "Blender: metres, +X along, +Y left, +Z up",
  "origin": "the tile's centre on the ground; front (door, shopfront) towards +X (the road)",
  "age": 2,
  "chimneys": [
   [
-   2.25,
-   -0.225,
-   9.748
+   -0.4,
+   -7.73,
+   12.101
   ],
   [
-   2.25,
-   -0.075,
-   9.776
+   -0.4,
+   -7.47,
+   12.031
   ],
   [
-   2.25,
-   0.075,
-   9.87
+   -0.4,
+   -0.595,
+   12.138
   ],
   [
-   2.25,
-   0.225,
-   9.713
+   -0.4,
+   -0.465,
+   12.126
   ],
   [
-   1.425,
-   -6.0,
-   9.175
+   -0.4,
+   -0.335,
+   12.008
   ],
   [
-   1.875,
-   -6.0,
-   9.278
+   -0.4,
+   -0.205,
+   12.048
   ],
   [
-   1.425,
-   6.0,
-   9.219
+   -0.7,
+   7.47,
+   11.249
   ],
   [
-   1.875,
-   6.0,
-   9.186
+   -0.7,
+   7.73,
+   11.241
+  ],
+  [
+   -5.9,
+   -5.85,
+   5.004
+  ],
+  [
+   -6.2,
+   5.85,
+   4.972
   ]
  ]
 }

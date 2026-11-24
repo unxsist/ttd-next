@@ -1,17 +1,17 @@
 {
  "id": "wk_claypit_clay_1",
  "glb": "tiles/wk_claypit_clay_1.glb",
- "tris": 270,
+ "tris": 238,
  "bounds_m": {
   "min": [
-   2.4,
-   10.0895,
+   7.8,
+   10.395,
    0.0
   ],
   "max": [
-   6.9,
-   15.2,
-   1.1359
+   10.95,
+   15.3,
+   1.135
   ]
  },
  "slots": [

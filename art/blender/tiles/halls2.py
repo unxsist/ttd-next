@@ -22,12 +22,12 @@ import town as TW  # noqa: E402
 import station as STN  # noqa: E402,F401
 
 C.PALETTE.update({
-    "wk_girder": ((0.33, 0.38, 0.45), 0.58, 0.1),          # as age2.py: steelwork painted grey-blue
     "wk_dark": ((0.035, 0.035, 0.04), 1.0, 0.0),           # as age.py
-    "st_hall_glass": ((0.70, 0.76, 0.78), 0.5, 0.0),      # the shed's glazing seen from outside: light, a little blue
+    "st_hall_glass": ((0.78, 0.83, 0.84), 0.5, 0.0),      # the shed's glazing seen from outside: light, a little blue
     "wk_sheet_roof": ((0.26, 0.30, 0.36), 0.62, 0.05),     # as age2.py
 })
 bar, box = TW.bar, TW.box
+IRON = "st_paint_green"      # the shed's ironwork in the station kit's green paint, as painting (a)
 COL_Y = 7.7               # columns on the platforms' outer edges
 EAVES = 5.6
 CROWN = 11.2
@@ -50,22 +50,22 @@ def rib(g, x, heavy=False):
     w = 0.22 if heavy else 0.16
     inner = [(y * (r - d) / r, zc + (z - zc) * (r - d) / r) for y, z in pts]
     for k in range(len(pts) - 1):
-        bar(g, (x, pts[k][0], pts[k][1]), (x, pts[k + 1][0], pts[k + 1][1]), w, 0.1, "wk_girder")
-        bar(g, (x, inner[k][0], inner[k][1]), (x, inner[k + 1][0], inner[k + 1][1]), w, 0.1, "wk_girder")
+        bar(g, (x, pts[k][0], pts[k][1]), (x, pts[k + 1][0], pts[k + 1][1]), w, 0.1, IRON)
+        bar(g, (x, inner[k][0], inner[k][1]), (x, inner[k + 1][0], inner[k + 1][1]), w, 0.1, IRON)
         a, b = (pts[k], inner[k + 1]) if k % 2 else (inner[k], pts[k + 1])
-        bar(g, (x, a[0], a[1]), (x, b[0], b[1]), w * 0.6, 0.06, "wk_girder")
-    bar(g, (x, -COL_Y, EAVES + 0.1), (x, COL_Y, EAVES + 0.1), 0.05, 0.05, "wk_girder")                  # the tie
+        bar(g, (x, a[0], a[1]), (x, b[0], b[1]), w * 0.6, 0.06, IRON)
+    bar(g, (x, -COL_Y, EAVES + 0.1), (x, COL_Y, EAVES + 0.1), 0.05, 0.05, IRON)                  # the tie
     for y in (-3.8, 0.0, 3.8):
         z = zc + math.sqrt(max(0.0, (r - d) ** 2 - y * y))
-        bar(g, (x, y, EAVES + 0.1), (x, y, z), 0.04, 0.04, "wk_girder")
+        bar(g, (x, y, EAVES + 0.1), (x, y, z), 0.04, 0.04, IRON)
     for s in (-1, 1):                                                                                 # spandrel brackets
-        bar(g, (x, s * COL_Y, EAVES - 1.2), (x, s * (COL_Y - 1.4), EAVES + 0.4), 0.12, 0.08, "wk_girder")
+        bar(g, (x, s * COL_Y, EAVES - 1.2), (x, s * (COL_Y - 1.4), EAVES + 0.4), 0.12, 0.08, IRON)
 
 
 def column(g, x, y):
-    g.cylinder((x, y, 0.95), (x, y, EAVES - 0.4), 0.14, "wk_girder", n=12)
-    g.cylinder((x, y, 0.95), (x, y, 1.6), 0.2, "wk_girder", n=12)                    # the base
-    g.lathe([(0.15, EAVES - 0.4), (0.3, EAVES - 0.15), (0.3, EAVES)], "wk_girder", axis="z", center=(x, y, 0), n=12, cap0=False, cap1=True)
+    g.cylinder((x, y, 0.95), (x, y, EAVES - 0.4), 0.14, IRON, n=12)
+    g.cylinder((x, y, 0.95), (x, y, 1.6), 0.2, IRON, n=12)                    # the base
+    g.lathe([(0.15, EAVES - 0.4), (0.3, EAVES - 0.15), (0.3, EAVES)], IRON, axis="z", center=(x, y, 0), n=12, cap0=False, cap1=True)
 
 
 def roof(g, x0, x1, rng):
@@ -82,26 +82,26 @@ def roof(g, x0, x1, rng):
         mid = np.array([0.0, (ya + yb) / 2, (za + zb) / 2 - zc])
         nrm = np.cross(np.subtract(q[1], q[0]), np.subtract(q[3], q[0]))
         g.poly(q if np.dot(nrm, mid) > 0 else q[::-1], slot)
-        g.poly(q[::-1] if np.dot(nrm, mid) > 0 else q, "wk_girder", col=(0.55, 0.55, 0.58))        # the underside
+        g.poly(q[::-1] if np.dot(nrm, mid) > 0 else q, IRON, col=(0.55, 0.55, 0.58))        # the underside
         if slot == "st_hall_glass":
             for x in np.arange(x0 + 0.3, x1, 0.6):                                                   # glazing bars
-                bar(g, (x, ya, za + 0.05), (x, yb, zb + 0.05), 0.04, 0.04, "wk_girder")
-        bar(g, (x0, ya, za + 0.06), (x1, ya, za + 0.06), 0.08, 0.06, "wk_girder")                     # purlins
+                bar(g, (x, ya, za + 0.05), (x, yb, zb + 0.05), 0.04, 0.04, IRON)
+        bar(g, (x0, ya, za + 0.06), (x1, ya, za + 0.06), 0.08, 0.06, IRON)                     # purlins
     # the ventilator along the crown: a raised narrow roof on louvred sides
     vw = 1.4
     zt = CROWN + 0.02
     for s in (-1, 1):
         TW.opoly(g, [(x0, s * vw / 2, zt), (x1, s * vw / 2, zt), (x1, s * vw / 2, zt + 0.7), (x0, s * vw / 2, zt + 0.7)], "wk_dark", np.array([0, s, 0.0]))
         for x in np.arange(x0 + 0.2, x1, 0.4):
-            box(g, x - 0.03, s * vw / 2 - 0.02, zt, x + 0.03, s * vw / 2 + 0.02, zt + 0.7, "wk_girder")
+            box(g, x - 0.03, s * vw / 2 - 0.02, zt, x + 0.03, s * vw / 2 + 0.02, zt + 0.7, IRON)
         TW.opoly(g, [(x0, 0.0, zt + 1.1), (x1, 0.0, zt + 1.1), (x1, s * (vw / 2 + 0.4), zt + 0.65), (x0, s * (vw / 2 + 0.4), zt + 0.65)], "wk_sheet_roof",
                  np.array([0, s * 0.5, 1.0]))
     for s in (-1, 1):
         y = s * COL_Y
-        box(g, x0, y - 0.18, EAVES - 0.45, x1, y + 0.18, EAVES + 0.05, "wk_girder")                    # eaves girder
-        box(g, x0, y + s * 0.18 - 0.12, EAVES - 0.05, x1, y + s * 0.18 + 0.12, EAVES + 0.12, "wk_girder", col=(0.8, 0.8, 0.8))   # gutter
+        box(g, x0, y - 0.18, EAVES - 0.45, x1, y + 0.18, EAVES + 0.05, IRON)                    # eaves girder
+        box(g, x0, y + s * 0.18 - 0.12, EAVES - 0.05, x1, y + s * 0.18 + 0.12, EAVES + 0.12, IRON, col=(0.8, 0.8, 0.8))   # gutter
         for k in range(int(x1 - x0)):                                                                  # rivet heads read as a band
-            box(g, x0 + k + 0.45, y + s * 0.19 - 0.01, EAVES - 0.3, x0 + k + 0.55, y + s * 0.19 + 0.01, EAVES - 0.2, "wk_girder", col=(1.2, 1.2, 1.2))
+            box(g, x0 + k + 0.45, y + s * 0.19 - 0.01, EAVES - 0.3, x0 + k + 0.55, y + s * 0.19 + 0.01, EAVES - 0.2, IRON, col=(1.2, 1.2, 1.2))
 
 
 def hall(end=False):
@@ -128,13 +128,13 @@ def hall(end=False):
         q = [np.array([xe + 0.05, y, z]) for y, z in poly]
         g.poly(q if np.cross(q[1] - q[0], q[2] - q[0])[0] > 0 else q[::-1], "st_hall_glass")
         g.poly(q[::-1] if np.cross(q[1] - q[0], q[2] - q[0])[0] > 0 else q, "st_hall_glass", col=(0.6, 0.6, 0.62))
-        bar(g, (xe + 0.08, -ys, zs), (xe + 0.08, ys, zs), 0.1, 0.12, "wk_girder")
+        bar(g, (xe + 0.08, -ys, zs), (xe + 0.08, ys, zs), 0.1, 0.12, IRON)
         for k in range(1, 8):
             a = math.pi * k / 8
             yy = (r - 0.4) * math.cos(a)
             zz = zc + (r - 0.4) * math.sin(a)
             if zz > zs:
-                bar(g, (xe + 0.09, 0.0, zs), (xe + 0.09, yy, zz), 0.05, 0.05, "wk_girder")
+                bar(g, (xe + 0.09, 0.0, zs), (xe + 0.09, yy, zz), 0.05, 0.05, IRON)
         # the valance: boards hanging 1.1 m under the arch, each with a pointed foot
         for k in range(len(pts) - 1):
             for j in range(2):

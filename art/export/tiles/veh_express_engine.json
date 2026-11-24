@@ -1,7 +1,7 @@
 {
  "id": "veh_express_engine",
  "glb": "tiles/veh_express_engine.glb",
- "tris": 4366,
+ "tris": 4438,
  "bounds_m": {
   "min": [
    -3.96,

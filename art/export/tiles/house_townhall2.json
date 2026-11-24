@@ -1,0 +1,65 @@
+{
+ "id": "house_townhall2",
+ "glb": "tiles/house_townhall2.glb",
+ "tris": 14326,
+ "bounds_m": {
+  "min": [
+   -8.0825,
+   -7.9601,
+   -0.08
+  ],
+  "max": [
+   7.95,
+   7.9601,
+   30.88
+  ]
+ },
+ "slots": [
+  "tw_ashlar",
+  "tw_stone",
+  "tw_dressing",
+  "tw_glass",
+  "tw_trim",
+  "tw_brick_dark",
+  "tw_slate",
+  "tw_iron",
+  "tw_ridge_slate",
+  "tw_pot",
+  "tw_door",
+  "tw_gold",
+  "wk_dark",
+  "tw_clock",
+  "tw_flags",
+  "tw_lamp_glass",
+  "tw_wood",
+  "tw_bark",
+  "tw_leaf",
+  "tw_path",
+  "tw_hedge"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "the tile's centre on the ground; front (door, shopfront) towards +X (the road)",
+ "age": 2,
+ "chimneys": [
+  [
+   0.45,
+   -6.15,
+   15.742
+  ],
+  [
+   0.45,
+   -5.85,
+   15.848
+  ],
+  [
+   0.45,
+   5.85,
+   15.851
+  ],
+  [
+   0.45,
+   6.15,
+   15.816
+  ]
+ ]
+}

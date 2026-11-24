@@ -67,7 +67,7 @@ if batch in ("b", "c"):
     open(f"art/review/s3_art_{batch}.txt", "w").write("\n".join(L) + "\n")
     print(len(L), "lines")
     sys.exit(0)
-CP = (13.0, 39.0)        # clay pit 2 x 2
+CP = (16.0, 36.0)        # clay pit 2 x 2
 BW = (16.5, 39.5)        # brickworks 3 x 3
 IW = (26.0, 39.5)        # the first age's ironworks 4 x 3, for the family
 SW = (21.0, 39.5)        # steelworks 4 x 3
@@ -79,11 +79,11 @@ w("expect exec_ok")
 w("xdrag tile:20.5,37.5 tile:29.5,37.5 20")
 w("expect exec_ok")
 w("tool track")
-clear(12, 14, 38, 40)
+clear(15, 17, 35, 37)
 clear(15, 18, 38, 41)
 clear(19, 23, 38, 41)
 clear(24, 28, 38, 41)
-clear(12, 20, 34, 36)
+clear(20, 26, 34, 36)
 w("tool none")
 w("xmouse 4 720")
 w("waitsec 3")
@@ -138,20 +138,20 @@ if batch != "a0":
     for i in range(3):
         wagon(27.5 - i * 0.5, 37.5, "veh_wagon_empty", "veh_load_clay")
 # goods, platform piles, tray piles, crane loads in a row at y 18 (on the ground)
-x = 12.6
+x = 20.6
 for k in ("st_goods_clay_3_l", "st_goods_bricks_3_l", "st_goods_steel_3_l"):
     prop(k, x, 34.6, 0, -95)
     x += 0.35
-x = 12.6
+x = 20.6
 for k in ("gd_clay", "gd_bricks", "gd_steel", "gd_iron", "gd_pile_clay_3", "gd_pile_bricks_3", "gd_pile_steel_3"):
     prop(k, x, 35.6, 0, 0)
     x += 0.16
-prop("wk_crane_load_clay", 14.4, 35.4, 0, 250)
-prop("wk_crane_load_bricks", 14.7, 35.4, 0, 250)
-shots = [("claypit_12", 13.2, 39, -30, 12), ("brick_12", 16.5, 39.5, -30, 12), ("steel_12", 21, 39.5, -30, 12),
+prop("wk_crane_load_clay", 22.4, 35.4, 0, 250)
+prop("wk_crane_load_bricks", 22.7, 35.4, 0, 250)
+shots = [("claypit_12", 16.2, 36, -30, 12), ("brick_12", 16.5, 39.5, -30, 12), ("steel_12", 21, 39.5, -30, 12),
          ("steel_iron_20", 23.5, 39.5, -30, 20), ("works_20", 17, 39, -30, 20),
-         ("claypit_12_turned", 13.2, 39, 150, 12), ("brick_12_turned", 16.5, 39.5, 150, 12), ("steel_12_turned", 21, 39.5, 150, 12),
-         ("steel_open_12", 21.2, 38.4, -60, 12), ("goods_12", 13.8, 35.3, -30, 12),
+         ("claypit_12_turned", 16.2, 36, 150, 12), ("claypit_40", 18, 37, -45, 40), ("brick_12_turned", 16.5, 39.5, 150, 12), ("steel_12_turned", 21, 39.5, 150, 12),
+         ("steel_open_12", 21.2, 38.4, -60, 12), ("goods_12", 21.8, 35.3, -30, 12),
          ("engines_12", 25.5, 37.6, -30, 12), ("engines_12_turned", 25.5, 37.6, 150, 12), ("all_40", 20, 39, -45, 40), ("all_40_turned", 20, 39, 135, 40)]
 for name, sx, sy, yaw, tiles in shots:
     w(f"cam {sx} {sy} {yaw} {tiles}")

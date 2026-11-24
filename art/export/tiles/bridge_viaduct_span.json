@@ -1,16 +1,16 @@
 {
  "id": "bridge_viaduct_span",
  "glb": "tiles/bridge_viaduct_span.glb",
- "tris": 1916,
+ "tris": 2596,
  "bounds_m": {
   "min": [
    -0.01,
-   -2.91,
-   -4.0
+   -3.1,
+   -45.0
   ],
   "max": [
    16.01,
-   2.91,
+   3.1,
    1.25
   ]
  },
@@ -18,6 +18,7 @@
   "st_brick",
   "st_brick_dark",
   "tw_dressing",
+  "st_stone_dark",
   "tk_ballast",
   "tk_sleeper",
   "tk_chair",
@@ -27,6 +28,7 @@
  "axes": "Blender: metres, +X along, +Y left, +Z up",
  "length_m": 16.0,
  "place": "origin on the formation at the span's start edge middle, deck level D: z = 5 D",
- "springing_m": -4.0,
- "crown_m": -1.0
+ "springing_m": -4.175,
+ "crown_m": -1.0,
+ "middle_pier": "at x 7.3 .. 8.7, down to 45 m under the formation: draw bridge_viaduct_span_open where the tile under the span has track, a road or a tunnel mouth"
 }

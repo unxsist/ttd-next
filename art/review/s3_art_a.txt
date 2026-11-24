@@ -13,13 +13,13 @@ expect exec_ok
 xdrag tile:20.5,37.5 tile:29.5,37.5 20
 expect exec_ok
 tool track
-cam 13.0 39.0 -30 16
+cam 16.0 36.0 -30 16
 wait 20
-xdrag tile:12.5,38.5 tile:13.5,38.5 20
-xdrag tile:12.5,39.5 tile:13.5,39.5 20
+xdrag tile:15.5,35.5 tile:16.5,35.5 20
+xdrag tile:15.5,36.5 tile:16.5,36.5 20
 remove on
-xdrag tile:12.5,38.5 tile:13.5,38.5 20
-xdrag tile:12.5,39.5 tile:13.5,39.5 20
+xdrag tile:15.5,35.5 tile:16.5,35.5 20
+xdrag tile:15.5,36.5 tile:16.5,36.5 20
 remove off
 cam 16.5 39.5 -30 16
 wait 20
@@ -51,24 +51,24 @@ xdrag tile:24.5,38.5 tile:27.5,38.5 20
 xdrag tile:24.5,39.5 tile:27.5,39.5 20
 xdrag tile:24.5,40.5 tile:27.5,40.5 20
 remove off
-cam 16.0 35.0 -30 16
+cam 23.0 35.0 -30 16
 wait 20
-xdrag tile:12.5,34.5 tile:19.5,34.5 20
-xdrag tile:12.5,35.5 tile:19.5,35.5 20
+xdrag tile:20.5,34.5 tile:25.5,34.5 20
+xdrag tile:20.5,35.5 tile:25.5,35.5 20
 remove on
-xdrag tile:12.5,34.5 tile:19.5,34.5 20
-xdrag tile:12.5,35.5 tile:19.5,35.5 20
+xdrag tile:20.5,34.5 tile:25.5,34.5 20
+xdrag tile:20.5,35.5 tile:25.5,35.5 20
 remove off
 tool none
 xmouse 4 720
 waitsec 3
-prop wk_claypit 13.0000 39.0000 0
-prop wk_claypit_clay_3 13.0000 39.0000 0
-prop wk_claypit_tub 13.4612 39.0000 0 201
-prop wk_crane_base 13.8375 39.7875 0 0
-prop wk_crane_jib 13.8375 39.7875 210 0
-prop wk_crane_chain 13.5885 39.6438 210 560 0 0 2.5
-prop wk_crane_hook 13.5885 39.6438 210 310
+prop wk_claypit 16.0000 36.0000 0
+prop wk_claypit_clay_3 16.0000 36.0000 0
+prop wk_claypit_tub 16.4612 36.0000 0 201
+prop wk_crane_base 16.8375 36.7875 0 0
+prop wk_crane_jib 16.8375 36.7875 210 0
+prop wk_crane_chain 16.5885 36.6438 210 560 0 0 2.5
+prop wk_crane_hook 16.5885 36.6438 210 310
 prop wk_brickworks 16.5000 39.5000 0
 prop wk_brickworks_clay_3 16.5000 39.5000 0
 prop wk_brickworks_bricks_3 16.5000 39.5000 0
@@ -167,19 +167,19 @@ prop veh_wagon_empty 26.5000 37.5000 0 rail
 prop veh_load_clay 26.5000 37.5000 0 rail
 prop veh_wheelset_small 26.3813 37.5000 0 rail 46
 prop veh_wheelset_small 26.6187 37.5000 0 rail 46
-prop st_goods_clay_3_l 12.6000 34.6000 0 -95
-prop st_goods_bricks_3_l 12.9500 34.6000 0 -95
-prop st_goods_steel_3_l 13.3000 34.6000 0 -95
-prop gd_clay 12.6000 35.6000 0 0
-prop gd_bricks 12.7600 35.6000 0 0
-prop gd_steel 12.9200 35.6000 0 0
-prop gd_iron 13.0800 35.6000 0 0
-prop gd_pile_clay_3 13.2400 35.6000 0 0
-prop gd_pile_bricks_3 13.4000 35.6000 0 0
-prop gd_pile_steel_3 13.5600 35.6000 0 0
-prop wk_crane_load_clay 14.4000 35.4000 0 250
-prop wk_crane_load_bricks 14.7000 35.4000 0 250
-cam 13.2 39 -30 12
+prop st_goods_clay_3_l 20.6000 34.6000 0 -95
+prop st_goods_bricks_3_l 20.9500 34.6000 0 -95
+prop st_goods_steel_3_l 21.3000 34.6000 0 -95
+prop gd_clay 20.6000 35.6000 0 0
+prop gd_bricks 20.7600 35.6000 0 0
+prop gd_steel 20.9200 35.6000 0 0
+prop gd_iron 21.0800 35.6000 0 0
+prop gd_pile_clay_3 21.2400 35.6000 0 0
+prop gd_pile_bricks_3 21.4000 35.6000 0 0
+prop gd_pile_steel_3 21.5600 35.6000 0 0
+prop wk_crane_load_clay 22.4000 35.4000 0 250
+prop wk_crane_load_bricks 22.7000 35.4000 0 250
+cam 16.2 36 -30 12
 waitsec 2
 jshot s3_art_a_claypit_12
 cam 16.5 39.5 -30 12
@@ -194,9 +194,12 @@ jshot s3_art_a_steel_iron_20
 cam 17 39 -30 20
 waitsec 2
 jshot s3_art_a_works_20
-cam 13.2 39 150 12
+cam 16.2 36 150 12
 waitsec 2
 jshot s3_art_a_claypit_12_turned
+cam 18 37 -45 40
+waitsec 2
+jshot s3_art_a_claypit_40
 cam 16.5 39.5 150 12
 waitsec 2
 jshot s3_art_a_brick_12_turned
@@ -206,7 +209,7 @@ jshot s3_art_a_steel_12_turned
 cam 21.2 38.4 -60 12
 waitsec 2
 jshot s3_art_a_steel_open_12
-cam 13.8 35.3 -30 12
+cam 21.8 35.3 -30 12
 waitsec 2
 jshot s3_art_a_goods_12
 cam 25.5 37.6 -30 12

@@ -35,7 +35,7 @@ L = C.LEVEL
 PIER_HX = 0.95           # the pier's half thickness along the line
 WALL_Y = 2.75            # the spandrel walls' outer face from the line
 WALL_T = 0.5
-SPRING = -4.0            # the arches spring this far under the formation
+SPRING = -4.175          # the arches spring this far under the formation (second pass: two round arches a span)
 CROWN = -1.0             # the arch's intrados at its crown
 BRICK, BRICK_D, STONE = "st_brick", "st_brick_dark", "tw_dressing"
 
@@ -77,51 +77,98 @@ def deck_track(g, x0, x1, rng):
     g.extend(sub, xf=lambda q: np.array([q[0] + x0, q[1], q[2]]))
 
 
-def span(length=T, n_arch=20):
-    """One arch between piers at x = 0 and x = length (a pier's half at each end belongs to the pier meshes below the
-    impost; above it the span's spandrels cover the pier's top)."""
+MID_HX = 0.7             # the slim middle pier of a two-arch span (half its thickness along the line)
+DEEP = -45.0             # a middle pier runs this far down: the land hides what is under the ground at every deck
+
+
+def arch_round(xa, xb, crown, n=14):
+    """A semicircular arch (the intrados) between xa and xb with its crown at `crown`: points and (xc, zc, r)."""
+    r = (xb - xa) / 2
+    xc, zc = (xa + xb) / 2, crown - r
+    return [(xc - r * math.cos(math.pi * k / n), zc + r * math.sin(math.pi * k / n)) for k in range(n + 1)], (xc, zc, r)
+
+
+def span(length=T, arches=2, n_arch=14):
+    """A span between piers at x = 0 and x = length: `arches` round-headed arches side by side on slim middle piers
+    that run down into the ground; brick spandrels, arch rings of headers with a stone keystone, impost bands, pilasters
+    over the piers, a string course, parapets with a stone coping, the track on ballast."""
     g = C.Geo()
-    rng = np.random.default_rng(int(length) + 7)
-    xa, xb = PIER_HX, length - PIER_HX
-    crown = CROWN if length <= T else CROWN - 0.3
-    arch, (xc, zc, r) = arch_pts(xa, xb, SPRING, crown, n_arch)
-    ring_t = 0.62                                            # the arch ring's depth (two rings of headers)
-    top = -0.15                                              # the spandrels' top, under the string course
+    rng = np.random.default_rng(int(length) + 7 * arches)
+    crown = CROWN
+    bays = []
+    if arches == 1:
+        bays = [(PIER_HX, length - PIER_HX)]
+    else:
+        clear = (length - 2 * PIER_HX - (arches - 1) * 2 * MID_HX) / arches
+        x = PIER_HX
+        for k in range(arches):
+            bays.append((x, x + clear))
+            x += clear + 2 * MID_HX
+    top = -0.15
+    ring_t = 0.5
+    rings = [arch_round(a, b, crown, n_arch) for a, b in bays]
+    spring = rings[0][1][1]                                    # the springing (where the arch's round starts)
     for s in (-1, 1):
         for y, out in ((s * WALL_Y, s), (s * (WALL_Y - WALL_T), -s)):
-            # spandrel: the wall face above the arch, from the pier faces up to the deck
-            pts = [(0.0, SPRING), (xa, SPRING)] + arch + [(xb, SPRING), (length, SPRING), (length, top), (0.0, top)]
-            # triangulate as a strip: arch points to the top edge
-            for k in range(len(arch) - 1):
-                (x0_, z0_), (x1_, z1_) = arch[k], arch[k + 1]
-                side_poly(g, [(x0_, z0_), (x1_, z1_), (x1_, top), (x0_, top)], y, BRICK, out)
-            side_poly(g, [(0.0, SPRING), (xa, SPRING), (xa, top), (0.0, top)], y, BRICK, out)
-            side_poly(g, [(xb, SPRING), (length, SPRING), (length, top), (xb, top)], y, BRICK, out)
-        # the arch ring proud of the face: voussoirs in a darker brick, a keystone in stone
+            # spandrels over each arch, the walls over the piers between and at the ends
+            for pts, (xc, zc, r) in rings:
+                for k in range(len(pts) - 1):
+                    (x0_, z0_), (x1_, z1_) = pts[k], pts[k + 1]
+                    side_poly(g, [(x0_, z0_), (x1_, z1_), (x1_, top), (x0_, top)], y, BRICK, out)
+            edges = [0.0] + [v for ab in bays for v in ab] + [length]
+            for xa_, xb_ in zip(edges[0::2], edges[1::2]):
+                zlow = spring if (xa_ == 0.0 or xb_ == length) else spring
+                side_poly(g, [(xa_, zlow), (xb_, zlow), (xb_, top), (xa_, top)], y, BRICK, out)
         y = s * (WALL_Y + 0.05)
-        nv = n_arch
-        for k in range(nv):
-            (x0_, z0_), (x1_, z1_) = arch[k], arch[k + 1]
-            m0 = np.array([x0_ - xc, z0_ - zc]) / r
-            m1 = np.array([x1_ - xc, z1_ - zc]) / r
-            slot = STONE if k in (nv // 2 - 1, nv // 2) else (BRICK_D if k % 2 else BRICK)
-            pts = [(x0_, z0_), (x1_, z1_), (x1_ + m1[0] * ring_t, z1_ + m1[1] * ring_t), (x0_ + m0[0] * ring_t, z0_ + m0[1] * ring_t)]
-            q_out = [np.array([px, y, pz]) for px, pz in pts]
-            q_in = [np.array([px, s * WALL_Y, pz]) for px, pz in pts]
-            g.prism(q_in, q_out, slot, cap_lo=False) if s > 0 else g.prism(q_out, q_in, slot, cap_hi=False)
-        # the impost course where the arch springs, and pilasters over the piers carrying the string course
-        for xx0, xx1 in ((0.0, xa + 0.3), (xb - 0.3, length)):
-            g.box(((xx0 + xx1) / 2, s * (WALL_Y + 0.04), SPRING + 0.12), (xx1 - xx0, 0.12, 0.24), STONE)
-        for xx in (0.25, length - 0.25):                     # each span draws its own half of the pilaster: no double faces
-            g.box((xx, s * (WALL_Y + 0.08), (SPRING + top) / 2), (0.5, 0.16, top - SPRING), BRICK_D)
-    # the soffit: the arch's underside across the width
-    for k in range(n_arch):
-        (x0_, z0_), (x1_, z1_) = arch[k], arch[k + 1]
-        q = [np.array(p) for p in ((x0_, -WALL_Y, z0_), (x1_, -WALL_Y, z1_), (x1_, WALL_Y, z1_), (x0_, WALL_Y, z0_))]
-        n = np.cross(q[1] - q[0], q[3] - q[0])
-        mid = np.array([(x0_ + x1_) / 2 - xc, 0.0, (z0_ + z1_) / 2 - zc])
-        g.poly(q if np.dot(n, mid) < 0 else q[::-1], BRICK_D, col=(0.8, 0.8, 0.8))
-    # the deck: string course, parapets with a stone coping, refuges' piers over the piers
+        for pts, (xc, zc, r) in rings:
+            nv = len(pts) - 1
+            for k in range(nv):
+                (x0_, z0_), (x1_, z1_) = pts[k], pts[k + 1]
+                m0 = np.array([x0_ - xc, z0_ - zc]) / r
+                m1 = np.array([x1_ - xc, z1_ - zc]) / r
+                slot = STONE if k in (nv // 2 - 1, nv // 2) else (BRICK_D if k % 2 else BRICK)
+                tk = ring_t + (0.12 if slot == STONE else 0.0)
+                q = [(x0_, z0_), (x1_, z1_), (x1_ + m1[0] * tk, z1_ + m1[1] * tk), (x0_ + m0[0] * tk, z0_ + m0[1] * tk)]
+                q_out = [np.array([px, y, pz]) for px, pz in q]
+                q_in = [np.array([px, s * WALL_Y, pz]) for px, pz in q]
+                if s > 0:
+                    g.prism(q_in, q_out, slot, cap_lo=False)
+                else:
+                    g.prism(q_out, q_in, slot, cap_hi=False)
+            for xx in (pts[0][0], pts[-1][0]):                 # the impost band at each springing
+                g.box((xx, s * (WALL_Y + 0.04), spring - 0.1), (0.9, 0.12, 0.2), STONE)
+        # pilasters: half ones at the span's ends (each span draws its own half), full ones over the middle piers
+        for xx in (0.25, length - 0.25):
+            g.box((xx, s * (WALL_Y + 0.08), (spring + top) / 2), (0.5, 0.16, top - spring), BRICK_D)
+        for a_, b_ in zip(bays[:-1], bays[1:]):
+            xm = (a_[1] + b_[0]) / 2
+            g.box((xm, s * (WALL_Y + 0.08), (spring + top) / 2), (0.9, 0.16, top - spring), BRICK_D)
+    # the soffits
+    for pts, (xc, zc, r) in rings:
+        for k in range(len(pts) - 1):
+            (x0_, z0_), (x1_, z1_) = pts[k], pts[k + 1]
+            q = [np.array(p) for p in ((x0_, -WALL_Y, z0_), (x1_, -WALL_Y, z1_), (x1_, WALL_Y, z1_), (x0_, WALL_Y, z0_))]
+            n = np.cross(q[1] - q[0], q[3] - q[0])
+            mid = np.array([(x0_ + x1_) / 2 - xc, 0.0, (z0_ + z1_) / 2 - zc])
+            g.poly(q if np.dot(n, mid) < 0 else q[::-1], BRICK_D, col=(0.8, 0.8, 0.8))
+    # the middle piers, from the springing down into the ground (the land hides the rest at every deck height)
+    hy = WALL_Y + 0.1
+    for a_, b_ in zip(bays[:-1], bays[1:]):
+        x0_, x1_ = a_[1], b_[0]
+        ring = lambda z, bb: [np.array([x0_ - bb, -hy - bb, z]), np.array([x1_ + bb, -hy - bb, z]), np.array([x1_ + bb, hy + bb, z]), np.array([x0_ - bb, hy + bb, z])]
+        zs = [spring] + [-L * lv for lv in range(1, 10) if -L * lv > DEEP] + [DEEP]       # in 5 m pieces, so a cut keeps only what shows
+        for za_, zb_ in zip(zs[1:], zs[:-1]):
+            ba = 0.25 * min(1.0, (spring - za_) / (spring - DEEP))
+            bb = 0.25 * min(1.0, (spring - zb_) / (spring - DEEP))
+            g.prism(ring(za_, ba), ring(zb_, bb), BRICK, cap_lo=False, cap_hi=False)
+        for z in np.arange(spring - 0.6, spring - 4.5, -1.0):              # quoins near the top, where they are seen
+            for sx in (x0_ + 0.12, x1_ - 0.12):
+                for sy in (-1, 1):
+                    g.box((sx, sy * (hy - 0.2), z), (0.28, 0.46, 0.28), "st_stone_dark")
+        for lv in range(1, 9):                                               # a band at every level, as the stacked piers have
+            zb = -L * lv - 0.1
+            g.box(((x0_ + x1_) / 2, 0, zb), (x1_ - x0_ + 0.16 + 0.25 * min(1.0, (-zb + spring) / 40), 2 * hy + 0.16, 0.14), BRICK_D)
+    # the deck: string course, parapets with a stone coping, refuges over the piers
     for s in (-1, 1):
         g.box((length / 2, s * (WALL_Y - 0.1), -0.05), (length, 0.5, 0.2), STONE)
         g.box((length / 2, s * (WALL_Y + 0.02), -0.06), (length, 0.14, 0.24), STONE)
@@ -206,9 +253,11 @@ def head(level):
 
 def export_all(only=None):
     parts = {
-        "bridge_viaduct_span": (lambda: span(T), {"length_m": T, "place": "origin on the formation at the span's start edge middle, deck level D: z = 5 D",
-                                                    "springing_m": SPRING, "crown_m": CROWN}),
-        "bridge_viaduct_span2": (lambda: span(2 * T, 28), {"length_m": 2 * T, "place": "as bridge_viaduct_span, covering two tiles: where a pier is left out"}),
+        "bridge_viaduct_span": (lambda: span(T, 2), {"length_m": T, "place": "origin on the formation at the span's start edge middle, deck level D: z = 5 D",
+                                                       "springing_m": SPRING, "crown_m": CROWN,
+                                                       "middle_pier": "at x 7.3 .. 8.7, down to 45 m under the formation: draw bridge_viaduct_span_open where the tile under the span has track, a road or a tunnel mouth"}),
+        "bridge_viaduct_span_open": (lambda: span(T, 1, 20), {"length_m": T, "place": "as bridge_viaduct_span, on a tile with track, a road or water under it (no middle pier): one wide round arch"}),
+        "bridge_viaduct_span2": (lambda: span(2 * T, 3, 14), {"length_m": 2 * T, "place": "as bridge_viaduct_span, covering two tiles: where a pier is left out"}),
         "bridge_viaduct_pier": (lambda: pier(False), {"height_m": 5.0, "buried_m": 2.0, "place": "as bridge_pier: foot at a multiple of 5 m, stacked; under every edge between two span tiles where the ground is open"}),
         "bridge_viaduct_pier_top": (lambda: pier(True), {"height_m": 4.55, "buried_m": 2.0, "place": "as bridge_pier_top: the stack's top module, foot at 5 (D - 1)"}),
         "bridge_viaduct_head_ramp": (lambda: head(False), {"rise_m": 5.0, "place": "as bridge_head_ramp: origin on the formation at the head's outer edge middle, z = 5 (D - 1), +X to the span"}),
@@ -253,10 +302,10 @@ def review():
             put("vh_head", lambda: head(False), (-4 * T, y0, (D - 1) * L))
             put("vh_head", lambda: head(False), (3 * T, y0, (D - 1) * L), math.pi)
             for tx in range(-3, 2):
-                if tx == -1:
+                if tx == 0:
+                    put("vh_span_open", lambda: span(T, 1, 20), (tx * T, y0, D * L))
                     continue
                 put("vh_span", span, (tx * T, y0, D * L))
-            put("vh_span", span, (-1 * T, y0, D * L))
             for tx in (-3, -2, -1, 0, 1, 2):
                 for lv in range(max(h(tx, 0), h(tx - 1, 0)), D - 1):
                     put("vh_pier", lambda: pier(False), (tx * T, y0, lv * L))
@@ -271,7 +320,7 @@ def review():
                     put("bp", lambda: BR.pier(False), (tx * T, y0, lv * L))
                 put("bpt", lambda: BR.pier(True), (tx * T, y0, (D - 1) * L))
     # a long span over a track at the near end
-    put("vh_span2", lambda: span(2 * T, 28), (-1 * T, 7.0 * T, D * L))
+    put("vh_span2", lambda: span(2 * T, 3, 14), (-1 * T, 7.0 * T, D * L))
     for tx in (-1, 1):
         put("vh_pier", lambda: pier(False), (tx * T, 7.0 * T, 0.0))
         put("vh_pier_top", lambda: pier(True), (tx * T, 7.0 * T, (D - 1) * L))

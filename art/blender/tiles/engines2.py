@@ -23,6 +23,7 @@ import vehicles as VH  # noqa: E402
 import goods_engine as GE  # noqa: E402
 
 C.PALETTE.update({"vh_lining_red": ((0.66, 0.14, 0.10), 0.4, 0.0),
+                  "vh_crimson": ((0.36, 0.11, 0.10), 0.4, 0.0),   # the express's wheel centres: the livery maroon's own colour
                   "wk_coal": ((0.075, 0.075, 0.082), 0.68, 0.0)})        # coal heaped on the big tenders: the matte heap slot (vh_coal flashed white facets)
 
 
@@ -49,6 +50,14 @@ HV_ROD_AXLE = HV_COUPLED[1]
 HV_CHIMNEY = (3.05, 0.0, TOP)
 HV_CYL_Y = 1.08
 HV_TENDER_AXLES = [2.95, 1.95, -1.95, -2.95]
+
+
+def express_wheelset():
+    """The express's driving wheels: crimson right through (disc and spokes), so the two big wheels read in the body's
+    colour under their splashers; iron tyres, the crank bosses and counterweights as every engine's."""
+    g = VH.wheelset(EX_R, 18, "vh_crimson", counterweight=True)
+    g.f = [(f[0], "vh_crimson" if f[1] == "vh_black" else f[1]) + tuple(f[2:]) for f in g.f]
+    return g
 
 
 def check_size(g, name):
@@ -78,7 +87,7 @@ def splasher(g, x, r, zc, zf, y, w, slot, bead="vh_brass", n=14):
         ys = y + w / 2 if y > 0 else y - w / 2
         bar_from, bar_to = (p0[0], ys, p0[1]), (p1[0], ys, p1[1])
         import town as TW
-        TW.bar(g, bar_from, bar_to, 0.03, 0.05, bead)
+        TW.bar(g, bar_from, bar_to, 0.045, 0.07, bead)
 
 
 def smokebox(g, x0, x1, bz, r, slot="vh_black"):
@@ -99,7 +108,7 @@ def front_end(g, zf, beam_slot="vh_red", lamp_z=None):
         g.box((3.75, y, lz), (0.01, 0.13, 0.13), "vh_lamp")
 
 
-def cab(g, cx0, cx1, zf, zt, width, P, line_fn, spectacles=((-0.62, 3.05), (0.62, 3.05)), cut=2.45):
+def cab(g, cx0, cx1, zf, zt, width, P, line_fn, spectacles=((-0.62, 3.05), (0.62, 3.05)), cut=2.45, closed=False):
     """A cab: front plate with round windows, side sheets with a cut-out, a roof reaching back, a backhead inside."""
     hw = width / 2
     g.box((cx1 - 0.03, 0, (zf + zt) / 2), (0.06, width, zt - zf), P)
@@ -111,6 +120,10 @@ def cab(g, cx0, cx1, zf, zt, width, P, line_fn, spectacles=((-0.62, 3.05), (0.62
         g.box(((cx0 + cx1) / 2, y, (zf + cut) / 2), (cx1 - cx0, 0.05, cut - zf), P)
         g.box((cx1 - 0.2, y, (cut + zt) / 2), (0.4, 0.05, zt - cut), P)
         g.box((cx0 + 0.07, y, (cut + zt) / 2), (0.14, 0.05, zt - cut), P)
+        if closed:                                                   # a closed cab: the side sheet carried up, a window in it
+            g.box(((cx0 + cx1) / 2 - 0.1, y, (cut + zt) / 2), (cx1 - cx0 - 0.6, 0.05, zt - cut), P)
+            g.box(((cx0 + cx1) / 2 - 0.1, y + s * 0.03, cut + 0.62), (0.6, 0.012, 0.56), "vh_brass")
+            g.box(((cx0 + cx1) / 2 - 0.1, y + s * 0.036, cut + 0.62), (0.52, 0.006, 0.48), "vh_window")
         g.box(((cx0 + cx1) / 2, y, zt - 0.06), (cx1 - cx0, 0.05, 0.12), P)
         g.box(((cx0 + cx1) / 2, y + s * 0.03, cut + 0.01), (cx1 - cx0, 0.03, 0.05), "vh_wood")
         g.box((cx1 - 0.2, y + s * 0.028, cut + 0.55), (0.3, 0.012, 0.52), "vh_brass")
@@ -157,7 +170,7 @@ def express_engine():
     # the splashers over the drivers, brass-beaded: the express's signature from the side
     for x in EX_DRIVERS:
         for s in (-1, 1):
-            splasher(g, x, EX_R + 0.07, EX_R, zf, s * 1.03, 0.36, P)
+            splasher(g, x, EX_R + 0.08, EX_R, zf, s * 1.0, 0.44, P)
     # smokebox on its saddle, boiler with brass bands, a slender round-topped firebox
     g.box((2.9, 0, (zf + bz) / 2), (0.7, 0.9, bz - zf), "vh_black")
     smokebox(g, 2.55, 3.32, bz, br + 0.05)
@@ -182,7 +195,7 @@ def express_engine():
             center=(-1.45, 0, 0), n=16, cap0=False, cap1=False)
     g.cylinder((-1.75, -0.2, bz + br), (-1.75, -0.2, bz + br + 0.45), 0.04, "vh_brass", n=8)
     # the cab: roomy, its front over the rear driver
-    cab(g, -3.6, -2.05, zf, 3.62, 2.66, P, VH.lining, spectacles=((-0.62, 3.1), (0.62, 3.1)))
+    cab(g, -3.6, -2.05, zf, 3.62, 2.66, P, VH.lining, spectacles=((-0.62, 3.1), (0.62, 3.1)), closed=True)
     # rear: drag beam (the tender is its own vehicle), a fall plate
     g.box((-3.85, 0, 1.0), (0.1, 2.2, 0.36), "vh_red")
     g.box((-3.86, 0, 0.92), (0.16, 0.08, 0.12), "vh_iron")
@@ -383,7 +396,7 @@ def export_all():
     C.export_asset(tn.to_object("veh_express_tender"), "veh_express_tender", {
         "origin": ORIGIN, "length_over_buffers_m": 8.0, "axles_x": EX_TENDER_AXLES,
         "wheelsets": [{"mesh": "veh_wheelset_small", "x": x, "radius": VH.WAGON_WHEEL_R} for x in EX_TENDER_AXLES], "liveries": "eng_paint, as its engine"})
-    ws = VH.wheelset(EX_R, 18, "vh_maroon", counterweight=True)
+    ws = express_wheelset()
     C.export_asset(ws.to_object("veh_wheelset_express"), "veh_wheelset_express", {"origin": "on the axle, the axle along Y; turn about Y", "wheel_radius": EX_R})
     rd = rod(EX_DRIVERS, EX_ROD_AXLE)
     C.export_asset(rd.to_object("veh_express_rod"), "veh_express_rod", {
@@ -475,7 +488,7 @@ def review():
     C.clear_scene()
     R.ground(-3, -2, 7, 5, lambda px, py: 0)
     R.place(R.layout([[(x, .5) for x in range(-3, 4)], [(x, 1.5) for x in range(-3, 4)], [(x, 2.5) for x in range(-3, 4)]], lambda px, py: 0))
-    exw = ("veh_wheelset_express", lambda: VH.wheelset(EX_R, 18, "vh_maroon", counterweight=True))
+    exw = ("veh_wheelset_express", express_wheelset)
     hvw = ("veh_wheelset_heavy", lambda: VH.wheelset(HV_R, 12, "vh_red", counterweight=True))
     assemble(express_engine, "veh_express_engine", EX_DRIVERS, EX_R, exw, EX_BOGIE, EX_ROD_AXLE, lambda: rod(EX_DRIVERS, EX_ROD_AXLE), 12.0, 24.0, 0.6, "maroon")
     assemble(express_tender, "veh_express_tender", [], 0.46, None, EX_TENDER_AXLES, 0, None, 4.0, 24.0, 0.6, "maroon")

@@ -8,13 +8,13 @@ preset 3
 speed 4
 until age 0 1 900
 speed 1
-wait 40
+waitsec 6
 jshot n5_ticket_end_stamping
-wait 60
+waitsec 6
 jshot n5_ticket_end_card
 xmouse ui:age_card_close
 wait 4
 xclick
-wait 30
+waitsec 2
 jshot n5_ticket_end_mark
 quit

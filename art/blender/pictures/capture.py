@@ -737,7 +737,7 @@ def ground_patch(p, x0, x1, y0, y1, rgb=(0.66, 0.55, 0.40), r=2.5, t=0.35):
     me = bpy.data.meshes.new("patch")
     bm.to_mesh(me)
     bm.free()
-    me.materials.append(mat("pic_yard", rgb, 0.95))
+    me.materials.append(mat("pic_yard" if rgb == (0.66, 0.55, 0.40) else "pic_yard_%.2f_%.2f_%.2f" % tuple(rgb), rgb, 0.95))
     link(p, me, "patch")
 
 
@@ -753,12 +753,13 @@ def smoke(p, at, t, n=4, rise=3.2, drift=(1.6, 0.6), size=1.5):
 @recipe("pic_sawmill", "pic_works", "pic_brickworks", "node_brick")
 def r_sawmill(p, t=None):
     if find("wk_sawmill"):
-        # the saw shed with its boiler house and chimney, and the log deck at its intake; not the timber yard, the
-        # pond's water, the office or the bank's far ends
-        p.put("wk_sawmill", keep=(-12.0, 16.5, -10.3, 12.0), floor=0.18, drop=((-24.0, -8.5, -1.0, 16.0),))
-        if find("wk_sawmill_logs_4"):
-            p.put("wk_sawmill_logs_4", 4.0, 0, 0, keep=(-19.5, -9.0, -15.0, -2.0), floor=0.05)
-        ground_patch(p, -16.5, 17.5, -12.0, 10.5)
+        # the saw shed with its boiler house and chimney, the boards drying behind it (n5-camp) and the log deck at its
+        # intake; not the timber yard, the pond's water, the office or the bank's far ends
+        p.put("wk_sawmill", keep=(-12.0, 18.6, -10.3, 14.0), floor=0.18, drop=((-24.0, -10.9, -1.0, 16.0),))
+        # n5-camp: its sawn timber in front (the yard's first stacks), not the log deck: logs are the camp's sign
+        if find("wk_sawmill_timber_4"):
+            p.put("wk_sawmill_timber_4", keep=(11.0, 18.6, -11.2, -0.5), floor=0.05)
+        ground_patch(p, -12.5, 19.0, -12.0, 14.2)
         if find("wk_sawmill_wheel"):
             p.put("wk_sawmill_wheel", -0.1, -4.75, 1.9, pitch=0.0 if t is None else 360.0 * t)
         if t is not None:
@@ -771,11 +772,12 @@ def r_sawmill(p, t=None):
 @recipe("pic_camp")
 def r_camp(p):
     if find("wk_camp"):
-        # the hut and one big log stack (with the winch between them); not the trodden patch or the loading bank
+        # the hut, the bark shelter by the fire and one big stack of dark logs (n5-camp: a clearing in the wood, no
+        # works); not the trodden ground or the loading bank. On a patch of the wood's own mossy floor
         p.put("wk_camp", keep=(-12.5, 11.0, 0.6, 13.0), floor=0.12, thin=0.09, ceil=5.5)
         if find("wk_camp_logs_4"):
             p.put("wk_camp_logs_4", keep=(-12.5, 11.5, 0.6, 13.0), floor=0.05, thin=0.09)
-        ground_patch(p, -13.0, 12.5, -0.5, 13.5)
+        ground_patch(p, -13.0, 12.5, -0.5, 13.5, rgb=(0.30, 0.33, 0.19))
     else:
         works_or_standin(p, "wk_camp", "tw_farm_a")
     return {"az": -62, "el": 24, **WORKS_LOOK}

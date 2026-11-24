@@ -28,14 +28,36 @@ for _ in range(count):
     order.append(name)
     at = end
 tail = b[at:]                      # the aliases, as they were
+# n5-camp: a frame loop's still and its frames share one crop (the union of their bounds, as pack.py makes it); a
+# still named here whose frames are in the folder takes that crop and its frames <of>~0 .. ~7 are put in too
+crop, frames = {}, []
+for name, kind, of in pack.loops():
+    if name not in want and of not in want:
+        continue
+    files = [os.path.join(src, f"{of}~{k}.png") for k in range(pack.FRAMES)]
+    if not all(os.path.exists(f) for f in files) or not os.path.exists(os.path.join(src, of + ".png")):
+        continue
+    if of not in crop:
+        bs = [pack.bounds(f) for f in files + [os.path.join(src, of + ".png")]]
+        crop[of] = (min(q[0] for q in bs), min(q[1] for q in bs), max(q[2] for q in bs), max(q[3] for q in bs))
+        frames += [(f"{of}~{k}", files[k], crop[of]) for k in range(pack.FRAMES)]
+    crop[name] = crop[of]
 for name in want:
     shape = shapes[name]
-    w, h, px = pack.load_png(os.path.join(src, name + ".png"), shape, pack.shared_crop(src, name))
+    w, h, px = pack.load_png(os.path.join(src, name + ".png"), shape, crop.get(name) or pack.shared_crop(src, name))
     nb = name.encode("ascii")
     z = zlib.compress(px, 9)
     entries[name] = struct.pack("<H", len(nb)) + nb + struct.pack("<HHfI", w, h, 0.0, len(z)) + z
     if name not in order:
         order.append(name)
+for name, path, box in frames:
+    if name not in order:
+        sys.exit(f"{name}: a frame the atlas does not have yet (its aliases and marks need pack.py)")
+    w, h, px = pack.load_png(path, "sq", box, (pack.FRAME_PX, pack.FRAME_PX))
+    nb = name.encode("ascii")
+    z = zlib.compress(px, 9)
+    entries[name] = struct.pack("<H", len(nb)) + nb + struct.pack("<HHfI", w, h, 0.0, len(z)) + z
+    print("frame", name)
 blob = b"WBPC" + struct.pack("<II", ver, len(order)) + b"".join(entries[n] for n in order) + tail
 open(pack.OUT, "wb").write(blob)
 print(f"pictures.bin: {len(order)} pictures ({len(order) - count} new), {len(blob) // 1024} KB")

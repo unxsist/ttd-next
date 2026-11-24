@@ -129,11 +129,29 @@ enum class VehicleKind : uint8_t {
   OreWagon = 7,
   FlatWagon = 8,
   GoodsEngine = 9,
+  // 3 (docs/rules/24-the-second-age.md): the clay wagon; the two engines that come with their own tender. A tender
+  // is a vehicle of its own (half a tile, as every vehicle), always right behind its engine; it is not a wagon.
+  ClayWagon = 10,
+  ExpressEngine = 11,  // Lapwing express engine
+  ExpressTender = 12,  // its tender
+  HeavyEngine = 13,    // Heron heavy goods engine
+  HeavyTender = 14,    // its tender
 };
-constexpr int kVehicleKindCount = 10;
+constexpr int kVehicleKindCount = 15;
 constexpr bool is_engine(VehicleKind k) {
-  return k == VehicleKind::TankEngine || k == VehicleKind::TenderEngine || k == VehicleKind::GoodsEngine;
+  return k == VehicleKind::TankEngine || k == VehicleKind::TenderEngine || k == VehicleKind::GoodsEngine ||
+         k == VehicleKind::ExpressEngine || k == VehicleKind::HeavyEngine;
 }
+// 3: a tender (never bought alone; it goes with its engine and is not counted as a wagon)
+constexpr bool is_tender(VehicleKind k) { return k == VehicleKind::ExpressTender || k == VehicleKind::HeavyTender; }
+// 3: the tender an engine brings with it; false for an engine without one (and for every other vehicle)
+constexpr bool tender_of(VehicleKind engine, VehicleKind& tender) {
+  if (engine == VehicleKind::ExpressEngine) return tender = VehicleKind::ExpressTender, true;
+  if (engine == VehicleKind::HeavyEngine) return tender = VehicleKind::HeavyTender, true;
+  return false;
+}
+// 3: a wagon (not an engine, not a tender)
+constexpr bool is_wagon(VehicleKind k) { return !is_engine(k) && !is_tender(k); }
 // The edge a heading leaves through for the four axis headings (E, N, W, S).
 constexpr Axis edge_axis(Edge e) { return (e == Edge::W || e == Edge::E) ? Axis::X : Axis::Y; }
 

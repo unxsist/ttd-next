@@ -95,6 +95,9 @@ struct HouseInfo {
   // 2b (age.h): a building site: the house is being built (`kind` is what it becomes). site_progress runs 0..100.
   bool site = false;
   uint8_t site_progress = 0;
+  // 3 (docs/rules/24-the-second-age.md): the age it was built (or re-dressed) in: 2 draws a cottage, terrace or shop
+  // in the second age's manner (farmhouses, churches, inns, the town hall and the square keep the first age's models)
+  uint8_t age = 1;
 };
 // world: a town. 2b: with MapOptions::mines towns grow (age.h's TownGrowth has the rest): `size`, `houses`, `lo`, `hi`
 // follow.

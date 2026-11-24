@@ -228,7 +228,8 @@ std::vector<uint8_t> save_state(const State& s) {
   }
   save_signals(s, w.b);  // 1c: the SIG1 block, only when there is anything (signals.cpp)
   save_chain(s, w.b);    // 2a: the CHN1 block, only when anything is not default (chain.cpp)
-  save_age(s, w.b);      // 2b: the AGE1 block, only on a map with the first age (age.cpp)
+  save_age(s, w.b);      // 2b: the AGE1 block, only on a map with the first age (age.cpp); 3: AGE3
+  save_bridges(s, w.b);  // 3: the BRG1 block, only when a viaduct stands (age2.cpp)
   return std::move(w.b);
 }
 
@@ -303,7 +304,7 @@ bool load_state(State& s, const uint8_t* data, size_t size) {
     Train tr;
     tr.id = r.u32();
     const uint32_t nv = r.u32();
-    if (r.bad || nv == 0 || nv > uint32_t(kMaxWagons + 1)) return false;
+    if (r.bad || nv == 0 || nv > uint32_t(kWagonsLong + 2)) return false;  // 3: an engine, its tender, 22 wagons
     for (uint32_t k = 0; k < nv; ++k) {
       const uint32_t v = r.u8();
       if (v >= uint32_t(kVehicleKindCount)) return false;
@@ -423,6 +424,7 @@ bool load_state(State& s, const uint8_t* data, size_t size) {
   if (!r.bad && r.at != r.n && data[r.at] == 'S' && !load_signals(n, data, size, r.at)) return false;  // 1c
   if (!r.bad && r.at != r.n && data[r.at] == 'C' && !load_chain(n, data, size, r.at)) return false;    // 2a
   if (!r.bad && r.at != r.n && data[r.at] == 'A' && !load_age(n, data, size, r.at)) return false;      // 2b
+  if (!r.bad && r.at != r.n && data[r.at] == 'B' && !load_bridges(n, data, size, r.at)) return false;  // 3
   if (r.bad || r.at != r.n) return false;
   s = std::move(n);
   return true;

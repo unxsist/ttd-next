@@ -52,6 +52,9 @@
 //   expect signals N | expect crashes N (crashes so far) | expect wait id key|none | expect wrecked id 0|1
 //   expect hints kind_key N | expect suggest x y layout_key N (N signals not yet there) | expect reserved id N
 // Every command prints one line: what it did (ok or the reason) and the price.
+#include "wb/testhooks.h"
+#include "save_m11_fixture.h"  // 3: core/tests (writefixture)
+
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -384,6 +387,11 @@ bool parse_kind(const std::string& s, wb::VehicleKind& k) {
   else if (s == "ore") k = wb::VehicleKind::OreWagon;
   else if (s == "flat") k = wb::VehicleKind::FlatWagon;
   else if (s == "goods") k = wb::VehicleKind::GoodsEngine;
+  else if (s == "clay") k = wb::VehicleKind::ClayWagon;  // 3
+  else if (s == "express") k = wb::VehicleKind::ExpressEngine;
+  else if (s == "heavy") k = wb::VehicleKind::HeavyEngine;
+  else if (s == "expresstender") k = wb::VehicleKind::ExpressTender;
+  else if (s == "heavytender") k = wb::VehicleKind::HeavyTender;
   else return false;
   return true;
 }
@@ -757,8 +765,38 @@ int main(int argc, char** argv) {
         else run(wb::RemoveTrack{{x, y}, pc, {ex, ey}});
       } else if (op == "bridge") {
         int ax, ay, bx, by;
-        ss >> ax >> ay >> bx >> by;
-        run(wb::BuildBridge{{ax, ay}, {bx, by}});
+        std::string kind;
+        ss >> ax >> ay >> bx >> by >> kind;  // 3: "viaduct" for a brick viaduct
+        run(wb::BuildBridge{{ax, ay}, {bx, by}, kind == "viaduct" ? wb::BridgeKind::Viaduct : wb::BridgeKind::Girder});
+      } else if (op == "writefixture") {  // 3: writefixture m11 <path>: the M11 save of core/tests/save_m11_fixture.h
+        std::string which, f;
+        ss >> which >> f;
+        std::vector<uint8_t> b;
+        auto nib = [](char c) { return uint8_t(c <= '9' ? c - '0' : c - 'a' + 10); };
+        for (const char* l : wbt::kSaveM11Hex)
+          for (size_t i = 0; l[i] && l[i + 1]; i += 2) b.push_back(uint8_t(nib(l[i]) << 4 | nib(l[i + 1])));
+        std::ofstream o(f, std::ios::binary);
+        o.write(reinterpret_cast<const char*>(b.data()), std::streamsize(b.size()));
+        o.close();
+        if (which != "m11" || !o || b.size() != wbt::kSaveM11Size) {
+          std::printf("line %d: writefixture %s %s FAILED\n", lineno, which.c_str(), f.c_str());
+          ++failed;
+        } else {
+          std::printf("wrote the M11 fixture: %zu bytes\n", b.size());
+        }
+      } else if (op == "grant") {  // 3: the test hook (testhooks.h): grant <good> <n>
+        std::string gs;
+        long long n = 0;
+        ss >> gs >> n;
+        for (int q = 0; q < wb::kGoodCount; ++q)
+          if (gs == wb::good_key(wb::Good(q))) wb::testhook::grant_stock(sim, wb::Good(q), n);
+      } else if (op == "opennode") {  // 3: the test hook: opennode <id>
+        unsigned n = 0;
+        ss >> n;
+        if (!wb::testhook::open_node(sim, n)) {
+          std::printf("line %d: opennode %u refused\n", lineno, n);
+          ++failed;
+        }
       } else if (op == "unbridge") {
         int x, y;
         ss >> x >> y;
@@ -1138,6 +1176,8 @@ int main(int argc, char** argv) {
           good = wb::fuel(sim).crawling >= std::atoi(arg.c_str());
         } else if (what == "ageclosed") {
           good = wb::age_closed(sim) == (std::atoi(arg.c_str()) != 0);
+        } else if (what == "age") {  // 3: expect age <n> (the age turns on the tick its gate opens)
+          good = wb::age_number(sim) == std::atoi(arg.c_str());
         } else if (what == "asleep") {  // expect asleep <works> 0|1
           std::string v2;
           ss >> v2;

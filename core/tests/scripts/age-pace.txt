@@ -264,7 +264,8 @@ stock
 # before that the gate stood at about three hours). The stretch from Iron to A goods engine is this model's own: it
 # sends all its timber to the towns and has to save for the ironworks; a player with timber in the stock is through
 # it in a few minutes ----
-expect ageclosed 1
+# 3: the gate turns the age in its tick (docs/rules/23): the second age is the present one
+expect age 2
 expect nodeat 1 6 9
 expect nodeat 6 17 21
 expect nodeat 2 23 28

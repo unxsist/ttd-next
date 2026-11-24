@@ -18,6 +18,12 @@ const std::vector<VehicleModel>& vehicle_models() {
       {VehicleKind::OreWagon, "vehicle_ore_wagon", "Ore wagon", false, 700, 0, 0, 13},
       {VehicleKind::FlatWagon, "vehicle_flat_wagon", "Flat wagon", false, 600, 0, 0, 10},
       {VehicleKind::GoodsEngine, "vehicle_goods_engine", "Bittern goods engine", true, 12500, 80, 1300, 104},
+      // 3 (docs/rules/24-the-second-age.md): the engines and their tenders (a tender: no power, never bought alone)
+      {VehicleKind::ClayWagon, "vehicle_clay_wagon", "Clay wagon", false, 600, 0, 0, 12},
+      {VehicleKind::ExpressEngine, "vehicle_express_engine", "Lapwing express engine", true, 15000, 130, 1100, 70},
+      {VehicleKind::ExpressTender, "vehicle_express_tender", "Lapwing's tender", false, 0, 0, 0, 45},
+      {VehicleKind::HeavyEngine, "vehicle_heavy_engine", "Heron heavy goods engine", true, 18000, 90, 2200, 100},
+      {VehicleKind::HeavyTender, "vehicle_heavy_tender", "Heron's tender", false, 0, 0, 0, 60},
   };
   return models;
 }

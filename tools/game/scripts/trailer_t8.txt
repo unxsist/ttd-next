@@ -1,0 +1,62 @@
+# tr-footage t8: the sound pass of the world and cargo shots (W3, W1, C2, C5, W5_b on the stage; W4, B6_pass on the demo):
+# the same camera paths in real time, each film line an audio mark (tools/trailer/sound.sh cuts them)
+#   tools/trailer/run.sh tr-t8 tools/game/scripts/trailer_t8.txt
+preset 3
+play
+console t.MaxFPS 60
+filmsound on
+loadfile C:/ttd/trailer/stage/tr_s2_hero.sav
+waitsec 8
+speed 1
+hud on
+cam 85 89.5 -40 14
+until unload 1 0 900
+until load 1 1 900
+until at 1 83.5,88,1.0 600
+film C2 10 60 84.5 89.5 -40 13 84 89.5 -46 12
+filmend
+until load 5 1 900
+cam 82 71 -30 16
+until at 5 81,70,1.0 600
+open train 5
+action train_follow
+wait 40
+filmui C5 11 60
+filmend
+action train_follow
+close
+loadfile C:/ttd/trailer/stage/tr_s5_late.sav
+waitsec 8
+speed 1
+hud off
+cam 78 97 -40 15
+wait 60
+film W3 10 60 78 97.5 -36 15 82 93.5 -46 13
+filmend
+console wb.Set cam.tilt 22
+cam 71 79 -150 20
+wait 60
+film W1 12 60 71 79 -150 20 65 82 -158 17
+filmend
+console wb.Set cam.tilt 18
+cam 119 74 -84 26
+until unload 6 0 900
+until load 6 1 900
+until at 6 116,59,0.8 300
+film W5_b 15 60 119 74 -84 26 119 74.6 -86 28
+filmend
+console wb.Set cam.tilt 38
+loadfile demo.wbsave
+waitsec 8
+screen none
+speed 1
+hud off
+cam 80 58 -50 46
+wait 120
+film W4 14 60 80 58 -50 46 80 60 -62 68
+filmend
+cam 61 81 -40 18
+until at 7 61,76,3 900
+film B6_pass 14 60 61 80 -36 18 61 81.5 -44 16
+filmend
+quit

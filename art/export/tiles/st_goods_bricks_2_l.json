@@ -1,0 +1,23 @@
+{
+ "id": "st_goods_bricks_2_l",
+ "glb": "tiles/st_goods_bricks_2_l.glb",
+ "tris": 1512,
+ "bounds_m": {
+  "min": [
+   0.8205,
+   4.0205,
+   0.95
+  ],
+  "max": [
+   3.2694,
+   6.4613,
+   1.896
+  ]
+ },
+ "slots": [
+  "wk_sticker",
+  "gd_brick"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "the platform tile's centre on the formation, +X along the station; authored on the front-left half (_r mirrored)"
+}

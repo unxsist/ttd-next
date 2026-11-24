@@ -1,0 +1,24 @@
+{
+ "id": "wk_crane_load_clay",
+ "glb": "tiles/wk_crane_load_clay.glb",
+ "tris": 300,
+ "bounds_m": {
+  "min": [
+   -0.52,
+   -0.5361,
+   -1.52
+  ],
+  "max": [
+   0.52,
+   0.5361,
+   0.0119
+  ]
+ },
+ "slots": [
+  "wk_iron",
+  "wk_red",
+  "wk_clay"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "the hook's point (its top): draw it 0.6 m under the hook's pivot"
+}

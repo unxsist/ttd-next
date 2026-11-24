@@ -136,7 +136,7 @@ const std::vector<NodeDef>& age2_node_defs() {
          {{DeedKind::Made, S, kDeedHeavySteel}, {DeedKind::SourcesServed, T, kDeedHeavyPits, WorksKind::CoalPit}}, 2},
         {kNodeSteelWagons, "node_steel_wagons", "Steel wagons", false, 3, 1, {kNodeViaducts, kNodeExpress},
          {Unlock::SteelWagons},
-         {{DeedKind::Made, S, kDeedWagonsSteel}, {DeedKind::TownsLinked, T, kDeedWagonsTowns}}, 2},
+         {{DeedKind::Made, S, kDeedWagonsSteel}, {DeedKind::TownsServed, T, kDeedWagonsTowns}}, 2},
         {kNodeLongTrains2, "node_long_trains2", "Long trains", false, 3, 2, {kNodeHeavy}, {Unlock::VeryLongTrains},
          {{DeedKind::Made, S, kDeedLongSteel}, {DeedKind::SourcesServed, T, kDeedLongMines, WorksKind::OreMine}}, 2},
         {kNodeThirdAge, "node_age3", "The third age", false, 4, 1, {kNodeSteelWagons, kNodeLongTrains2},

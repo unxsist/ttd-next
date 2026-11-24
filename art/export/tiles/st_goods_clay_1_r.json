@@ -1,0 +1,23 @@
+{
+ "id": "st_goods_clay_1_r",
+ "glb": "tiles/st_goods_clay_1_r.glb",
+ "tris": 350,
+ "bounds_m": {
+  "min": [
+   0.42,
+   -6.63,
+   0.95
+  ],
+  "max": [
+   4.28,
+   -3.52,
+   1.75
+  ]
+ },
+ "slots": [
+  "tw_timber",
+  "wk_clay"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "the platform tile's centre on the formation, +X along the station; authored on the front-left half (_r mirrored)"
+}

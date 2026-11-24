@@ -58,6 +58,21 @@ for name, path, box in frames:
     z = zlib.compress(px, 9)
     entries[name] = struct.pack("<H", len(nb)) + nb + struct.pack("<HHfI", w, h, 0.0, len(z)) + z
     print("frame", name)
+# s3-art (2026-11-24): aliases named in names.txt that the atlas does not have yet are added after the old ones (whose
+# bytes stay as they were), when their picture is in the atlas; nothing else of the tail changes
+(na,) = struct.unpack("<I", tail[:4])
+at2, have = 4, set()
+for _ in range(na):
+    (n1,) = struct.unpack("<H", tail[at2:at2 + 2])
+    have.add(tail[at2 + 2:at2 + 2 + n1].decode("ascii"))
+    at2 += 2 + n1
+    (n2,) = struct.unpack("<H", tail[at2:at2 + 2])
+    at2 += 2 + n2
+new = [(al, t) for al, t in pack.aliases() if al not in have and t in order and al not in order]
+if new:
+    extra = b"".join(struct.pack("<H", len(al)) + al.encode("ascii") + struct.pack("<H", len(t)) + t.encode("ascii") for al, t in new)
+    tail = struct.pack("<I", na + len(new)) + tail[4:at2] + extra + tail[at2:]
+    print("aliases added:", " ".join(f"{al}>{t}" for al, t in new))
 blob = b"WBPC" + struct.pack("<II", ver, len(order)) + b"".join(entries[n] for n in order) + tail
 open(pack.OUT, "wb").write(blob)
 print(f"pictures.bin: {len(order)} pictures ({len(order) - count} new), {len(blob) // 1024} KB")

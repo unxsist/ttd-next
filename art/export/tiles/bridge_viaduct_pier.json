@@ -1,0 +1,26 @@
+{
+ "id": "bridge_viaduct_pier",
+ "glb": "tiles/bridge_viaduct_pier.glb",
+ "tris": 262,
+ "bounds_m": {
+  "min": [
+   -1.03,
+   -2.93,
+   -2.0
+  ],
+  "max": [
+   1.03,
+   2.93,
+   5.0
+  ]
+ },
+ "slots": [
+  "st_brick",
+  "tw_dressing",
+  "st_brick_dark"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "height_m": 5.0,
+ "buried_m": 2.0,
+ "place": "as bridge_pier: foot at a multiple of 5 m, stacked; under every edge between two span tiles where the ground is open"
+}

@@ -56,6 +56,11 @@ add_test(NAME age2_first COMMAND wb_headless --seed 1 --towns 1 --rivers 1 --fie
 foreach(seed 1 3 7 36)
   add_test(NAME age_pace_${seed} COMMAND wb_headless --seed ${seed} --towns 1 --rivers 1 --fields 1 --camps 1 --mines 1 --script ${CMAKE_CURRENT_SOURCE_DIR}/tests/scripts/age-pace.txt)
 endforeach()
+# 3: the pace of the second age after the first age's (docs/rules/24-the-second-age.md, "The pace"): every node in its
+# window, never more than 25 minutes without something to build or buy
+foreach(seed 1 3 7 36)
+  add_test(NAME age2_pace_${seed} COMMAND wb_headless --seed ${seed} --towns 1 --rivers 1 --fields 1 --camps 1 --mines 1 --script ${CMAKE_CURRENT_SOURCE_DIR}/tests/scripts/age2-pace.txt)
+endforeach()
 # 2b: the soak: twenty trains on the age map, ten game hours, saved and loaded back every five game minutes beside a
 # copy that never is; the two must agree at every save (about a minute: most of it finding the lines)
 add_test(NAME age_soak COMMAND wb_headless --seed 1 --towns 1 --rivers 1 --fields 1 --camps 1 --mines 1 --script ${CMAKE_CURRENT_SOURCE_DIR}/tests/scripts/age-soak.txt)

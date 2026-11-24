@@ -130,6 +130,11 @@ private:
 	int32 FilmPhase = 0;
 	double FilmStep = 1.0 / 60.0, FilmSeconds = 1.0, FilmClock = 0.0;
 	bool bFilmSound = false;
+	// tr-footage: in the sound pass every film, filmtrain and filmui sets the next audio mark (`audio.mark`, the recording's
+	// csv) and logs "sound mark N NAME SECONDS"; filmend waits for the clip's seconds of real time
+	int32 SoundMark = 0;
+	double SoundUntil = 0.0;
+	void SoundMarkFor(const FString& Name, double Seconds);
 	// ui-alive: filmui (a film of the interface while the script goes on)
 	FString UiFilmName;
 	int32 UiFilmFrame = -1, UiFilmFrames = 0;

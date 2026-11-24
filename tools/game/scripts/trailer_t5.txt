@@ -1,0 +1,107 @@
+# tr-footage t5: research and the age (R1, R2, R3) from saves 20 s before Coal, Iron and the gate open (moments.txt);
+# a town alive (W3, W3_b) and the morning country (W1, W1_b) on the late stage
+#   tools/trailer/run.sh tr-t5 tools/game/scripts/trailer_t5.txt
+preset 3
+play
+uiscale 120
+console wb.FilmQuality 95
+# ---- R1: the research screen opened, Coal's deed completing, the stamp ----
+loadfile C:/ttd/trailer/stage/tr_m1_precoal.sav
+speed 0
+waitsec 7
+hud on
+console wb.CapturePointer 54
+cam 62 88 -40 22
+xmouse 2200 560
+wait 30
+speed 1
+waitsec 9
+filmui R1 15 60
+wait 70
+xglide ui:research_open 34
+wait 6
+xclick
+wait 20
+xglide 1720 520 50
+filmend
+expect node 6 open
+xkey Escape
+wait 6
+# ---- R2: Iron opens, the works button wakes, the ironworks placed at once ----
+loadfile C:/ttd/trailer/stage/tr_m2_preiron.sav
+speed 0
+waitsec 7
+cam 122 96 -40 24
+xmouse 2300 480
+wait 30
+speed 1
+waitsec 11
+filmui R2 19 60
+wait 600
+xglide ui:tool_works 34
+wait 6
+xclick
+wait 16
+xglide ui:works_kind_1 26
+wait 6
+xclick
+wait 10
+xglide tile:123.6,95.5 40
+wait 14
+xclick
+wait 10
+expect exec_ok
+filmend
+xkey Escape
+console wb.CapturePointer 0
+# ---- R3: the age's gate opens, the card with its stamps ----
+loadfile C:/ttd/trailer/stage/tr_m3_pregate.sav
+speed 0
+waitsec 7
+cam 84 90 -40 34
+wait 30
+speed 1
+waitsec 14
+filmui R3 18 60
+wait 1080
+filmend
+jshot r3_after
+# ---- W3: a town alive, a slow drift over the roofs toward its station (hud off) ----
+loadfile C:/ttd/trailer/stage/tr_s5_late.sav
+waitsec 8
+speed 1
+hud off
+cam 78 97 -40 15
+wait 60
+film W3 10 60 78 97.5 -36 15 82 93.5 -46 13
+cam 115 89 -40 15
+wait 60
+film W3_b 10 60 115 89.5 -36 15 110 85 -46 13
+# ---- W1: morning country, a low glide over the meadow toward the river and woods ----
+console wb.Set cam.tilt 22
+cam 71 79 -150 20
+wait 60
+film W1 12 60 71 79 -150 20 65 82 -158 17
+cam 74 84 -120 22
+wait 60
+film W1_b 12 60 74 84 -120 22 68 87 -128 18
+console wb.Set cam.tilt 38
+# ---- B6 (part one): a row of signals dragged along the hero line ----
+hud on
+console wb.CapturePointer 54
+cam 78.5 70.5 -40 18
+xmouse 2400 500
+wait 40
+filmui B6 9 60
+wait 80
+xglide ui:tool_signal 32
+wait 8
+xclick
+wait 14
+xglide tile:84.5,70.5 40
+wait 8
+xdrag tile:84.5,70.5 tile:72.5,70.5 50 ease
+expect exec_ok
+filmend
+xkey Escape
+quit

@@ -12,6 +12,7 @@
 #include "WbWorld.h"     // world-game: `world`, site:, expect world
 #include "WbSignals.h"     // 1c
 #include "WbChain.h"     // 2a
+#include "WbTune.h"     // tr-footage
 #include "Ui/WbHud.h"
 
 #include "HAL/FileManager.h"
@@ -328,7 +329,7 @@ bool FWbScript::Run(const FString& Raw)
 		FilmStep = 1.0 / Fps;
 		FilmClock = 0.0;
 		FilmPhase = 1;
-		if (bFilmSound) { FilmCamera(0.0); }
+		if (bFilmSound) { SoundMarkFor(FilmName, FilmSeconds); FilmCamera(0.0); }
 		else
 		{
 			// tr-footage: the first still is the moment the line runs: frozen until it is taken
@@ -336,7 +337,7 @@ bool FWbScript::Run(const FString& Raw)
 			FApp::SetFixedDeltaTime(1.0e-6);
 		}
 	}
-	else if (C == TEXT("filmend")) { if (UiFilmFrame >= 0 || FilmFrame >= 0) { --At; Wait = 1; } }     // tr-footage: wait for the film to end
+	else if (C == TEXT("filmend")) { if (UiFilmFrame >= 0 || FilmFrame >= 0 || FPlatformTime::Seconds() < SoundUntil) { --At; Wait = 1; } }     // tr-footage: wait for the film to end
 	else if (C == TEXT("uiscale")) { Game->Settings().UiScalePct = FMath::Clamp(FCString::Atoi(*Arg), 90, 140); Game->ApplySettings(); Wait = 3; }     // tr-footage: the player's interface size (Settings, 90..140 %)
 	else if (C == TEXT("filmsound")) { bFilmSound = Arg != TEXT("off"); }
 	// ui-alive: the flourishes and the flights by hand (films and measuring): `cheer deed|first|town|node|age`,
@@ -360,6 +361,7 @@ bool FWbScript::Run(const FString& Raw)
 	}
 	else if (C == TEXT("filmui") && A.Num() >= 4)
 	{
+		if (bFilmSound) { SoundMarkFor(Arg, FCString::Atod(*A[2])); return true; }     // tr-footage: the sound pass
 		// ui-alive: a film of the interface: `filmui NAME SECONDS FPS`. The game runs on a fixed step of 1/FPS and a JPG
 		// is saved every frame (<out>/film/NAME_0000.jpg ...) while the script goes on: hovers, clicks and waits are
 		// filmed as they happen. The camera is left alone.
@@ -656,6 +658,14 @@ void FWbScript::Tick(float Dt)
 		if (Wait > 0 || WaitUntil > 0.0 || (bShotPending && !bUiFilmShot) || !PerfName.IsEmpty() || DragFrame >= 0 || TourUntil > 0.0 || !UntilWhat.IsEmpty() || FilmFrame >= 0) { return; }
 	}
 	Finish();
+}
+
+void FWbScript::SoundMarkFor(const FString& Name, double Seconds)
+{
+	++SoundMark;
+	FWbTune::Get().Set(TEXT("audio.mark"), FString::FromInt(SoundMark));
+	SoundUntil = FPlatformTime::Seconds() + Seconds;
+	UE_LOG(LogWb, Display, TEXT("LogWb: sound mark %d %s %.2f"), SoundMark, *Name, Seconds);
 }
 
 void FWbScript::FilmCamera(double T)

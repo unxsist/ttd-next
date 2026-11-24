@@ -66,7 +66,8 @@
  ],
  "rods": {
   "mesh": "veh_heavy_rod",
-  "origin_axle_x": 0.88,
+  "middle_axle_x": 0.88,
+  "note": "middle_axle_x is the axle under the rod's origin",
   "side_y": 1.0,
   "crank_radius": 0.28,
   "crank_at_rest_deg": {

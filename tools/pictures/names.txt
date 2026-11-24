@@ -228,3 +228,4 @@ alias bridge_viaduct         pic_viaduct
 alias pic_bridge_girder      node_iron_bridges
 alias bridge_girder          node_iron_bridges
 alias deed_cities_served     deed_cities
+age_ticket_2         sq   node

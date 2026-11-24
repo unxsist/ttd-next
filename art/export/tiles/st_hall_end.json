@@ -1,0 +1,31 @@
+{
+ "id": "st_hall_end",
+ "glb": "tiles/st_hall_end.glb",
+ "tris": 6722,
+ "bounds_m": {
+  "min": [
+   0.0,
+   -8.0,
+   0.95
+  ],
+  "max": [
+   8.15,
+   8.0,
+   12.32
+  ]
+ },
+ "slots": [
+  "wk_girder",
+  "wk_sheet_roof",
+  "st_hall_glass",
+  "wk_dark",
+  "st_wood"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "the tile's centre on the track formation, +X along the station; the FRONT half (x 0 .. 8); the back half turned 180 degrees",
+ "spans_y_m": [
+  -8.0,
+  8.0
+ ],
+ "note": "st_hall_end: the shed's open end at x = 8 of this half; st_hall_mid inside the shed"
+}

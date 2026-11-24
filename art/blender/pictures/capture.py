@@ -1268,7 +1268,7 @@ def r_long_trains2(p):
 def r_age3(p):
     """The third age's gate: a city of the second age (its town hall among brick terraces and shops) with steel stacked
     before it: the steel and the cities it asks for."""
-    p.put("tw_townhall", 0, 0, 0, 0)
+    p.put("house_townhall2", 0, 0, 0, 0)
     p.put("house_shop2_b", 0, -16, 0, 0)
     p.put("house_terrace2_a", 0, 16, 0, 0)
     p.put("house_terrace2_b", -16, -16, 0, 180)
@@ -1288,7 +1288,7 @@ def r_oil(p):
 def r_cities(p):
     """Two cities served: two compact brick cities, each round its town hall, one beside the other (as pic_city twice)."""
     for cx, cy in ((-20.0, 12.0), (20.0, -12.0)):
-        p.put("tw_townhall", cx + 8, cy - 8, 0, 0)
+        p.put("house_townhall2", cx + 8, cy - 8, 0, 0)
         p.put("house_terrace2_a", cx + 8, cy + 8, 0, 0)
         p.put("house_shop2_a", cx - 8, cy - 8, 0, 180)
         p.put("house_terrace2_b", cx - 8, cy + 8, 0, 180)

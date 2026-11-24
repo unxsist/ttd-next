@@ -57,6 +57,11 @@ def wagon(x, y, body, load=None):
         prop("veh_wheelset_small", x + ax / T, y, 0, "rail", 46)
 
 
+if batch == "town":
+    exec(open("art/review/s3_art_gen_town.py").read())
+    open(f"art/review/s3_art_{batch}.txt", "w").write("\n".join(L) + "\n")
+    print(len(L), "lines")
+    sys.exit(0)
 if batch in ("b", "c"):
     exec(open("art/review/s3_art_gen_bc.py").read())
     open(f"art/review/s3_art_{batch}.txt", "w").write("\n".join(L) + "\n")

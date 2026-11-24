@@ -16,6 +16,7 @@ sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 import common as C  # noqa: E402
 import town as TW  # noqa: E402
 import station as STN  # noqa: E402,F401  (st_brick: textured brick in the game)
+import street2 as S2  # noqa: E402
 
 C.PALETTE.update({
     "wk_girder": ((0.33, 0.38, 0.45), 0.58, 0.1),          # as age2.py: ironwork painted grey-blue
@@ -25,157 +26,231 @@ C.PALETTE.update({
 
 FRONT = TW.FRONT
 box, bar = TW.box, TW.bar
+cyl, tone = TW.cyl, TW.tone
+UP = np.array([0.0, 0.0, 1.0])
 BRICK = "st_brick"
 
 
 def terrace2_a():
-    """Three houses of three storeys in red brick under slate: stone sills, lintels and string courses, canted bays on
-    the ground floor, fanlit doors with hoods; a continuous street front."""
+    """Four houses of the second age, each its own: three storeys with a dormer, three with a canted bay and stone quoins,
+    two with a gable to the street, three behind a parapet; red and darker brick, stone bands, sills and lintels."""
     g = C.Geo()
     rng = np.random.default_rng(211)
-    TW.terrace_block(g, rng, ze=9.3, floors=3, wall=BRICK, roof_slot="tw_slate", pitch=34, houses=3, bay=True, hood="flat", arch=False, depth=6.2)
+    S2.block(g, rng, [S2.Unit(4.2, 3, "door", "ridge", "st_brick", dormers=1, depth=6.4),
+                      S2.Unit(3.8, 3, "bay", "ridge", "tw_brick", quoins=True, depth=6.8, hood="gable"),
+                      S2.Unit(4.2, 2, "bay", "gable", "st_brick", depth=6.2, setback=0.15, bay_up=True),
+                      S2.Unit(3.8, 3, "door", "parapet", "tw_brick", depth=6.6, quoins=True)])
     return g
 
 
 def terrace2_b():
-    """Two tall brick houses: arched heads in brick, dormers in the slate, gabled door hoods; a darker brick."""
+    """Three tall houses: a brick one with a bay carried up two floors and two dormers, a gabled one between, a
+    rendered one with a portico and moulded surrounds."""
     g = C.Geo()
     rng = np.random.default_rng(212)
-    TW.terrace_block(g, rng, ze=9.0, floors=3, wall="tw_brick", roof_slot="tw_slate", pitch=38, houses=2, bay=True, hood="gable", dormer=True,
-                     arch=True, depth=6.4)
+    S2.block(g, rng, [S2.Unit(5.4, 3, "bay", "ridge", "tw_brick", dormers=2, bay_up=True, hood="gable", depth=6.6),
+                      S2.Unit(5.0, 2, "door", "gable", "st_brick", quoins=True, depth=6.2, setback=0.2),
+                      S2.Unit(5.6, 3, "bay", "ridge", "tw_render", dormers=1, bay_up=True, hood="portico", depth=7.0)])
     return g
 
 
 def shop2_a():
-    """Two brick shops with large windows, fascias and awnings, two storeys of rooms over them under slate."""
+    """Three shops under three roofs: an oriel over a red-awninged shop, a gabled shop with a green awning, a lower one
+    with two dormers and an ochre awning."""
     g = C.Geo()
     rng = np.random.default_rng(221)
-    TW.shop_block(g, rng, ze=9.6, floors=3, wall=BRICK, roof_slot="tw_slate", pitch=34, units=2, render_trim=False)
+    S2.block(g, rng, [S2.Unit(5.6, 3, "shop", "ridge", "st_brick", oriel=True, awning="aw_red", dormers=1, depth=6.6),
+                      S2.Unit(4.6, 3, "shop", "gable", "tw_brick", awning="tw_awning", depth=6.2, setback=0.1),
+                      S2.Unit(5.8, 2, "shop", "ridge", "st_brick", dormers=2, awning="aw_ochre", quoins=True, depth=6.8)])
     return g
 
 
 def shop2_b():
-    """Three narrow brick shops in a row with stone surrounds and shutters above, dormers in the slate."""
+    """The corner block: three shops, a parapet with a blue awning, a lower one with an oriel and dormers, and a tall
+    corner shop with quoins and a round turret under a slate spire."""
     g = C.Geo()
     rng = np.random.default_rng(222)
-    TW.shop_block(g, rng, ze=9.4, floors=3, wall="tw_brick", roof_slot="tw_slate", pitch=40, units=3, render_trim=True, dormer=True)
+    S2.block(g, rng, [S2.Unit(4.8, 3, "shop", "parapet", "tw_brick", awning="aw_blue", depth=6.4),
+                      S2.Unit(5.4, 2, "shop", "ridge", "st_brick", dormers=2, awning="aw_ochre", oriel=True, depth=6.8),
+                      S2.Unit(5.8, 3, "shop", "ridge", "st_brick", awning="tw_awning", quoins=True, depth=7.0)], turret=True)
     return g
 
 
 def villa2_a():
-    """A semi-detached pair in red brick: two storeys under a hipped slate roof, a canted bay each side, doors at the
-    outer ends under hoods, stone sills and lintels, a shared stack on the party wall and stacks at the ends; front
-    gardens behind a dwarf wall with railings, back gardens with a hedge and a shed (the cottage's place in town)."""
+    """A semi-detached pair in red brick behind front gardens, the halves told apart: one with a gable to the street
+    over a bay of two storeys, the other under a ridge with a bay, a dormer and a porch."""
     g = C.Geo()
     rng = np.random.default_rng(231)
-    x0, x1, y0, y1, ze = -1.0, FRONT, -6.6, 6.6, 6.2
-    ws = TW.walls(g, x0, x1, y0, y1, 0, ze, BRICK)
-    TW.bands(ws, ("+x", "-x", "+y", "-y"), 0, 0.5, "tw_dressing", d=0.04)
-    TW.bands(ws, ("+x", "+y", "-y"), 3.05, 3.2, "tw_dressing", d=0.04)
-    TW.bands(ws, ("+x", "-x", "+y", "-y"), ze - 0.3, ze - 0.08, "tw_dressing", d=0.06)
-    f = ws["+x"]
-    L = f.L
-    for s_door, s_bay in ((1.2, 4.1), (L - 1.2, L - 4.1)):              # each house: door at its outer end, a bay inside it
-        TW.door(f, s_door, dw=1.0, dh=2.25, fan=True, hood="gable")
-        TW.bay_window(g, f, s_bay, 0.0, 2.4, 2.6, "tw_slate")
-        TW.window(f, s_bay, 3.7, 1.2, 1.6, panes=(2, 4), head="lintel")
-        TW.window(f, s_door, 3.7, 0.9, 1.4, panes=(2, 2), head="lintel")
-    for side in ("+y", "-y"):
-        w = ws[side]
-        TW.window(w, w.L * 0.35, 0.95, 1.0, 1.5, panes=(2, 3), head="lintel")
-        TW.window(w, w.L * 0.35, 3.7, 1.0, 1.4, panes=(2, 3), head="lintel")
-        TW.window(w, w.L * 0.75, 3.7, 0.8, 1.1, panes=(2, 2), head="lintel")
-    b = ws["-x"]
-    for s_ in (2.2, 5.0, b.L - 5.0, b.L - 2.2):
-        TW.window(b, s_, 0.95, 0.9, 1.3, panes=(2, 2), head="lintel")
-        TW.window(b, s_, 3.7, 0.9, 1.3, panes=(2, 2), head="lintel")
-    z = TW.roof(g, x0, x1, y0, y1, ze, 32, axis="y", ends=("hip", "hip"), over=0.45, og=0.4, slot="tw_slate", ridge="tw_ridge_slate", rng=rng)
-    xm = (x0 + x1) / 2
-    TW.chimney(g, xm, 0.0, ze - 0.5, z.ridge + 1.0, w=0.7, d=1.2, pots=4, pot_axis="y", slot=BRICK, rng=rng)
-    for yy in (y0 + 0.6, y1 - 0.6):
-        TW.chimney(g, xm - 0.6, yy, ze - 0.5, z.ridge + 0.4, w=1.0, d=0.6, pots=2, slot=BRICK, rng=rng)
-    # back: a lean-to scullery each, a party fence between the gardens, a hedge at the end, a shed, washing
-    for (ey0, ey1, sg) in ((y0 + 0.4, y0 + 3.6, -1), (y1 - 3.6, y1 - 0.4, 1)):
-        ew = TW.walls(g, x0 - 2.8, x0, ey0, ey1, 0, 2.7, BRICK, skip=("+x",))
-        TW.window(ew["-x"], ew["-x"].L / 2, 0.9, 0.8, 0.9, panes=(2, 2), head=None)
-        TW.lean_to(g, x0 - 2.8, x0, ey0, ey1, 2.7, 3.5, "-x", "tw_slate", over=0.15, thick=0.1)
-        for yy, s2 in ((ey0, -1), (ey1, 1)):
-            TW.opoly(g, [(x0 - 2.8, yy, 2.7), (x0, yy, 2.7), (x0, yy, 3.5)], BRICK, np.array([0, s2, 0.0]))
-    TW.paling(g, (-7.6, 0.0), (x0 - 0.1, 0.0), h=1.4)
-    TW.hedge(g, (-7.6, -7.6), (-7.6, 7.6), rng=rng, h=1.5)
-    TW.hedge(g, (-7.6, -7.6), (x0 - 0.5, -7.6), rng=rng, h=1.4)
-    TW.hedge(g, (-7.6, 7.6), (x0 - 0.5, 7.6), rng=rng, h=1.4)
-    TW.shed(g, -7.0, -4.6, -5.4, -2.8, 2.0, door_side="+x", wall="tw_board", roof_slot="tw_lead", slope_to="-x")
-    TW.washing(g, (-6.6, 3.0), (-4.4, 6.6), rng)
-    TW.veg_bed(g, -6.8, -6.8, -4.2, -5.2, rng)
-    TW.fruit_tree(g, -5.6, 5.2, 1.0, rng)
-    # front: a dwarf wall with railings and two gates, tiled paths to the doors, a bed and shrubs each side
-    gaps = []
-    for s_door in (1.2, L - 1.2):
-        y = y0 + s_door
-        gaps.append((y + 7.6 - 0.6, y + 7.6 + 0.6))
-        TW.path(g, x1 + 0.3, y - 0.55, 7.6, y + 0.55, "tw_flags")
-    TW.low_wall(g, (7.7, -7.9), (7.7, 7.9), h=0.5, t=0.3, slot=BRICK, coping="tw_dressing", gaps=gaps)
-    TW.railings(g, (7.7, -7.9), (7.7, 7.9), gaps=gaps)
-    TW.low_wall(g, (x1 + 0.1, 0.0), (7.6, 0.0), h=0.5, t=0.25, slot=BRICK, coping="tw_dressing")
-    for (sx, sy, r) in ((6.9, -3.2, 0.6), (6.9, 3.2, 0.6), (6.6, -1.2, 0.4), (6.6, 1.2, 0.45)):
-        TW.shrub(g, sx, sy, r, rng, flowers="tw_flower_r" if r > 0.5 else None)
-    TW.flower_border(g, x1 + 1.0, -5.0, x1 + 1.4, -2.3, rng)
-    TW.flower_border(g, x1 + 1.0, 2.3, x1 + 1.4, 5.0, rng)
+    S2.block(g, rng, [S2.Unit(8.0, 2, "bay", "gable", "st_brick", bay_up=True, quoins=True, depth=7.2, hood="gable", setback=0.3),
+                      S2.Unit(8.0, 2, "bay", "ridge", "st_brick", dormers=1, depth=7.2, hood="portico", pitch=40)], garden=True)
     return g
 
 
+IRON = "st_paint_green"       # cast iron in the station kit's green paint
+
+
 def market_hall():
-    """A city's market hall: brick walls with an arcade of tall arched windows, a great arched glazed window in the gable
-    to the street, an iron-and-glass roof with a louvred lantern along its ridge, stalls under awnings before it."""
+    """A city's market hall of iron and glass filling its tile: rows of slender green cast-iron columns under a glazed
+    roof with a raised lantern along the ridge, glazed gable ends with a fan of glazing bars, open sides with stalls and
+    striped awnings inside and before it, a low brick plinth and a pavement."""
     g = C.Geo()
     rng = np.random.default_rng(241)
-    x0, x1, y0, y1, ze = -7.2, FRONT + 0.6, -7.2, 7.2, 6.6
-    box(g, x0 - 0.15, y0 - 0.15, -0.3, x1 + 0.15, y1 + 0.15, 0.45, "tw_stone")
-    ws = TW.walls(g, x0, x1, y0, y1, 0.45, ze, BRICK)
-    TW.bands(ws, ("+x", "-x", "+y", "-y"), 3.6, 3.78, "tw_dressing", d=0.05)
-    TW.bands(ws, ("+x", "-x", "+y", "-y"), ze - 0.35, ze - 0.1, "tw_dressing", d=0.07)
-    for side in ("+y", "-y"):
-        w = ws[side]
-        for k in range(5):
-            sx = w.L * (k + 0.5) / 5
-            TW.window(w, sx, 1.0, 1.5, 4.1, panes=(3, 7), head="arch", rng=rng)
-            if k:
-                w.rect(w.L * k / 5 - 0.3, 0.45, w.L * k / 5 + 0.3, ze - 0.35, 0.0, 0.14, "st_brick_dark")      # pilasters
-    f = ws["+x"]
-    TW.window(f, f.L / 2, 2.8, 5.2, 3.2, panes=(6, 5), head="arch", rng=rng, surround=True)
-    for sd in (2.0, f.L - 2.0):
-        TW.door(f, sd, dw=1.6, dh=2.6, z0=0.45, fan=True, hood=None)
-    TW.window(ws["-x"], ws["-x"].L / 2, 1.2, 2.0, 2.6, panes=(3, 4), head="arch", rng=rng)
-    pitch = 34.0
+    x0, x1, y0, y1 = -7.4, FRONT + 1.1, -7.4, 7.4
+    ze, pitch = 6.2, 28.0
     k = math.tan(math.radians(pitch))
-    for xx, sg in ((x0, -1), (x1, 1)):                                                         # brick gables with a round window
-        zt = ze + k * (y1 - y0) / 2
-        TW.opoly(g, [(xx, y0, ze), (xx, y1, ze), (xx, 0.0, zt)], BRICK, np.array([sg, 0, 0.0]))
-        TW.opoly(g, [(xx + sg * 0.03, 1.1 * math.cos(a), ze + 2.0 + 1.1 * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 16, endpoint=False)],
-                 "st_hall_glass", np.array([sg, 0, 0.0]))
-        box(g, xx - 0.12, y0 - 0.1, ze - 0.05, xx + 0.12, y1 + 0.1, ze + 0.1, "tw_dressing")
-    # the roof: glazing over the middle of each slope between slated eaves, iron glazing bars, the lantern
-    TW.roof(g, x0, x1, y0, y1, ze, pitch, axis="x", ends=("gable", "gable"), over=0.4, og=0.3, slot="tw_slate", ridge="tw_ridge_slate", rng=rng)
+    hw = (y1 - y0) / 2
+    zr = ze + k * hw
+    TW.ground_slab(g, -7.9, -7.9, 7.95, 7.95, 0.06, "tw_flags")
+    # columns: a grid along both long sides and down the middle aisle, with capitals and brackets
+    xs = np.linspace(x0, x1, 5)
+    for x in xs:
+        for y in (y0, -2.4, 2.4, y1):
+            g.cylinder((x, y, 0.06), (x, y, ze), 0.13, IRON, n=10)
+            g.cylinder((x, y, 0.06), (x, y, 0.5), 0.2, IRON, n=10)
+            g.lathe([(0.14, ze - 0.4), (0.3, ze - 0.1), (0.3, ze)], IRON, axis="z", center=(x, y, 0), n=10, cap0=False, cap1=True)
+        for y0_, y1_ in ((y0, -2.4), (-2.4, 2.4), (2.4, y1)):
+            bar(g, (x, y0_, ze), (x, y1_, ze), 0.14, 0.3, IRON)                                     # cross girders
+            for t in (0.2, 0.8):                                                                  # arched brackets
+                ym = y0_ + (y1_ - y0_) * t
+                bar(g, (x, y0_ if t < 0.5 else y1_, ze - 1.2), (x, ym, ze - 0.05), 0.07, 0.07, IRON)
+    for y in (y0, -2.4, 2.4, y1):
+        bar(g, (x0, y, ze), (x1, y, ze), 0.14, 0.3, IRON)                                           # eaves and aisle girders
+    # the roof: glazing between iron rafters, a slated strip at the eaves, the lantern with louvred sides
     for sg in (-1, 1):
-        ya, yb = sg * 1.6, sg * 5.4
-        za, zb = ze + k * (7.2 - 1.6) + 0.04, ze + k * (7.2 - 5.4) + 0.04
-        q = [(x0 + 0.8, ya, za), (x1 - 0.8, ya, za), (x1 - 0.8, yb, zb), (x0 + 0.8, yb, zb)]
+        ya, yb = sg * (hw + 0.4), sg * 1.4
+        za, zb = ze - 0.4 * k, zr - 1.4 * k
+        q = [(x0 - 0.4, ya, za), (x1 + 0.4, ya, za), (x1 + 0.4, yb, zb), (x0 - 0.4, yb, zb)]
         TW.opoly(g, q, "st_hall_glass", np.array([0, sg * 0.5, 1.0]))
-        for xx in np.arange(x0 + 1.0, x1 - 0.7, 0.7):
-            bar(g, (xx, ya, za + 0.03), (xx, yb, zb + 0.03), 0.04, 0.04, "wk_girder")
-    zr = ze + k * 7.2
-    lx0, lx1 = x0 + 1.5, x1 - 1.5
+        TW.opoly(g, q, IRON, np.array([0, -sg * 0.5, -1.0]), col=(0.7, 0.7, 0.7))
+        yc = sg * (hw + 0.4 - 1.2)
+        q2 = [(x0 - 0.4, ya, za + 0.02), (x1 + 0.4, ya, za + 0.02), (x1 + 0.4, yc, ze - (abs(yc) - hw) * k + 0.02), (x0 - 0.4, yc, ze - (abs(yc) - hw) * k + 0.02)]
+        TW.opoly(g, q2, "tw_slate", np.array([0, sg * 0.5, 1.0]))
+        for x in np.arange(x0 - 0.4, x1 + 0.45, 0.8):
+            bar(g, (x, ya, za + 0.04), (x, yb, zb + 0.04), 0.06, 0.06, IRON)
+        bar(g, (x0 - 0.4, ya, za), (x1 + 0.4, ya, za), 0.1, 0.12, IRON)
+    lw, lz = 1.4, zr - 1.4 * k
     for sg in (-1, 1):
-        TW.opoly(g, [(lx0, sg * 0.9, zr - 0.3), (lx1, sg * 0.9, zr - 0.3), (lx1, sg * 0.9, zr + 0.8), (lx0, sg * 0.9, zr + 0.8)], "wk_dark", np.array([0, sg, 0.0]))
-        for xx in np.arange(lx0 + 0.2, lx1, 0.45):
-            box(g, xx - 0.04, sg * 0.9 - 0.03, zr - 0.3, xx + 0.04, sg * 0.9 + 0.03, zr + 0.8, "wk_girder")
-    TW.roof(g, lx0, lx1, -0.9, 0.9, zr + 0.8, pitch, axis="x", ends=("gable", "gable"), over=0.35, og=0.3, slot="tw_slate", ridge="tw_ridge_slate", thick=0.1,
-            gutter=False, rng=rng)
-    TW.ground_slab(g, x1 + 0.15, -7.95, 7.95, 7.95, 0.06, "tw_flags")
-    for i, yy in enumerate((-5.2, 5.2)):
-        TW.stall(g, 6.9, yy, math.pi / 2, rng, i)
-    TW.street_lamp(g, 7.4, 0.0, h=3.6)
+        TW.opoly(g, [(x0, sg * lw, lz), (x1, sg * lw, lz), (x1, sg * lw, lz + 1.1), (x0, sg * lw, lz + 1.1)], "wk_dark", np.array([0, sg, 0.0]))
+        for x in np.arange(x0 + 0.2, x1, 0.4):
+            box(g, x - 0.04, sg * lw - 0.03, lz, x + 0.04, sg * lw + 0.03, lz + 1.1, IRON)
+        TW.opoly(g, [(x0 - 0.3, 0.0, lz + 1.9), (x1 + 0.3, 0.0, lz + 1.9), (x1 + 0.3, sg * (lw + 0.5), lz + 1.05), (x0 - 0.3, sg * (lw + 0.5), lz + 1.05)],
+                 "st_hall_glass", np.array([0, sg * 0.5, 1.0]))
+    cyl(g, (x0 - 0.3, 0, lz + 1.92), (x1 + 0.3, 0, lz + 1.92), 0.08, IRON, n=6)
+    # the gable ends: glazed, a fan of bars, a round window, a crest with a finial
+    for xx, sg in ((x0, -1), (x1, 1)):
+        tri = [(xx, y0, ze), (xx, y1, ze), (xx, 0.0, zr)]
+        TW.opoly(g, tri, "st_hall_glass", np.array([sg, 0, 0.0]))
+        for t in np.linspace(-0.9, 0.9, 9):
+            bar(g, (xx + sg * 0.03, t * hw, ze), (xx + sg * 0.03, 0.0, zr - 0.1), 0.05, 0.05, IRON)
+        bar(g, (xx + sg * 0.05, y0 - 0.2, ze - 0.05), (xx + sg * 0.05, 0.0, zr + 0.15), 0.12, 0.2, IRON)
+        bar(g, (xx + sg * 0.05, y1 + 0.2, ze - 0.05), (xx + sg * 0.05, 0.0, zr + 0.15), 0.12, 0.2, IRON)
+        bar(g, (xx + sg * 0.05, y0, ze), (xx + sg * 0.05, y1, ze), 0.14, 0.25, IRON)
+        TW.ico(g, (xx + sg * 0.05, 0.0, zr + 0.45), 0.22, "tw_gold")
+    # a low brick plinth wall on the back and the far side, the open fronts to the streets
+    box(g, x0 - 0.2, y1 - 0.15, 0.0, x1 + 0.2, y1 + 0.15, 0.9, "st_brick")
+    box(g, x0 - 0.15, y0, 0.0, x0 + 0.15, y1, 0.9, "st_brick")
+    # stalls inside under the roof and two before it, each under a striped awning of its own colour
+    for i, (sx, sy) in enumerate(((-4.6, -4.8), (-4.6, 0.0), (-4.6, 4.8), (0.2, -4.8), (0.2, 4.8), (3.6, 0.0))):
+        TW.stall(g, sx, sy, math.pi / 2 if i % 2 else 0.0, rng, i)
+    for i, yy in enumerate((-5.4, 5.4)):
+        TW.stall(g, 7.0, yy, math.pi / 2, rng, i + 2)
+    for (bx, by) in ((-1.5, -1.0), (-2.2, 1.6), (2.0, 2.2)):
+        for k2 in range(3):
+            box(g, bx + k2 * 0.5, by, 0.06, bx + k2 * 0.5 + 0.42, by + 0.36, 0.4, "tw_wood", col=tone(rng, 0.1))
+    TW.street_lamp(g, 7.5, 0.0, h=3.6)
+    return g
+
+
+def townhall2():
+    """The second age's town hall, the painting's centre piece: three storeys of pale ashlar over a rusticated ground
+    floor, five bays a side of the centre, a hipped slate roof with dormers, and a clock tower rising from the centre of
+    the front: a belfry stage with arched openings, clock faces on three sides, a slated spire with a gilded finial; a
+    porch up a flight of steps, a forecourt with lamps."""
+    g = C.Geo()
+    rng = np.random.default_rng(271)
+    x0, x1, y0, y1, ze = -4.2, FRONT - 0.4, -7.4, 7.4, 11.2
+    ws = TW.walls(g, x0, x1, y0, y1, 0, ze, "tw_ashlar")
+    TW.bands(ws, ("+x", "-x", "+y", "-y"), 0, 1.0, "tw_stone", d=0.08)
+    for zb in (4.0, 7.6):
+        TW.bands(ws, ("+x", "-x", "+y", "-y"), zb, zb + 0.2, "tw_dressing", d=0.08)
+    TW.bands(ws, ("+x", "-x", "+y", "-y"), ze - 0.55, ze, "tw_dressing", d=0.18)
+    for zr_ in np.arange(1.3, 3.8, 0.5):                                                     # rustication on the ground floor
+        TW.bands(ws, ("+x", "+y", "-y"), zr_, zr_ + 0.04, "tw_stone", d=0.02)
+    for w in ws.values():
+        TW.quoins(w, 1.0, ze - 0.55, at_end=True, slot="tw_dressing")
+    f = ws["+x"]
+    for s_ in (1.4, 3.6, 5.6, f.L - 5.6, f.L - 3.6, f.L - 1.4):
+        TW.window(f, s_, 1.5, 1.15, 2.1, panes=(2, 4), head="arch", surround=True)
+        TW.window(f, s_, 4.7, 1.15, 2.2, panes=(2, 4), head="hood", surround=True)
+        TW.window(f, s_, 8.3, 1.05, 1.8, panes=(2, 4), head="lintel", surround=True)
+    for side in ("+y", "-y", "-x"):
+        w = ws[side]
+        n = 3 if side != "-x" else 6
+        for i in range(n):
+            s_ = w.L * (i + 0.5) / n
+            for z0, hh in ((1.5, 2.1), (4.7, 2.2), (8.3, 1.8)):
+                TW.window(w, s_, z0, 1.05, hh, panes=(2, 4), head="lintel", surround=True)
+    z = TW.roof(g, x0, x1, y0, y1, ze, 34, axis="y", ends=("hip", "hip"), over=0.5, slot="tw_slate", gable_slot="tw_ashlar", rng=rng, edge_slot="tw_dressing",
+                edge_col=1.0, dormers=[(-5.0, -1, 1.3), (5.0, -1, 1.3)], dormer_slot="tw_ashlar")
+    for yy in (-6.0, 6.0):
+        TW.chimney(g, (x0 + x1) / 2, yy, ze + 0.5, z.ridge + 0.9, w=0.7, d=1.2, slot="tw_ashlar", pots=2, pot_axis="y")
+    # the tower: from the ground at the front's centre, stepping forward
+    tw, tx0, tx1 = 1.75, x1 - 1.6, x1 + 0.9
+    ty0, ty1 = -tw, tw
+    top = ze + 6.0
+    tws = TW.walls(g, tx0, tx1, ty0, ty1, 0, top, "tw_ashlar")
+    TW.bands(tws, ("+x", "+y", "-y"), 0, 1.0, "tw_stone", d=0.1)
+    for zb in (4.0, 7.6, ze - 0.55):
+        TW.bands(tws, ("+x", "+y", "-y"), zb, zb + 0.22, "tw_dressing", d=0.1)
+    for w in tws.values():
+        TW.quoins(w, 1.0, top, at_end=True, slot="tw_dressing")
+    tf = tws["+x"]
+    TW.door(tf, tf.L / 2, dw=1.6, dh=3.0, z0=1.0, fan=True, hood=None, step=False)
+    TW.window(tf, tf.L / 2, 4.8, 1.2, 2.3, panes=(2, 4), head="arch", surround=True)
+    TW.window(tf, tf.L / 2, 8.4, 1.0, 1.9, panes=(2, 4), head="arch", surround=True)
+    for i in range(5):                                                                        # the steps
+        tf.rect(-0.9, 0.2 * i, tf.L + 0.9, 0.2 * i + 0.2, 0.0, 1.5 - 0.28 * i, "tw_dressing", col=tone(rng, 0.03))
+    for s_ in (-0.35, tf.L + 0.35):                                                           # porch columns and entablature
+        c = tf.p(s_, 1.0, 1.05)
+        g.lathe([(0.25, 1.0), (0.18, 1.3), (0.17, 3.7), (0.24, 3.9)], "tw_dressing", axis="z", center=(c[0], c[1], 0), n=12, cap0=False, cap1=False)
+    tf.rect(-0.6, 3.9, tf.L + 0.6, 4.35, 0.0, 1.35, "tw_dressing")
+    # the belfry stage: arched openings on all four sides, then the clock stage
+    bz0, bz1 = top, top + 3.2
+    for side, w in tws.items():
+        pass
+    bw = TW.walls(g, tx0 + 0.2, tx1 - 0.2, ty0 + 0.2, ty1 - 0.2, bz0, bz1, "tw_ashlar")
+    for w in bw.values():
+        for s_ in (w.L * 0.3, w.L * 0.7):
+            w.rect(s_ - 0.38, bz0 + 0.5, s_ + 0.38, bz1 - 0.7, 0.0, 0.03, "wk_dark")
+            w.slab([(s_ - 0.38, bz1 - 0.7), (s_ + 0.38, bz1 - 0.7), (s_, bz1 - 0.32)], 0.0, 0.03, "wk_dark")
+        TW.quoins(w, bz0, bz1, at_end=True, slot="tw_dressing")
+    box(g, tx0 + 0.05, ty0 + 0.05, bz1, tx1 - 0.05, ty1 - 0.05, bz1 + 0.3, "tw_dressing")
+    cz0, cz1 = bz1 + 0.3, bz1 + 2.8
+    box(g, tx0 + 0.25, ty0 + 0.25, cz0, tx1 - 0.25, ty1 - 0.25, cz1, "tw_ashlar")
+    box(g, tx0 + 0.1, ty0 + 0.1, cz1, tx1 - 0.1, ty1 - 0.1, cz1 + 0.28, "tw_dressing")
+    tcx, tcy = (tx0 + tx1) / 2, 0.0
+    hwt = (tx1 - tx0) / 2 - 0.25
+    for nvec in (np.array([1.0, 0, 0]), np.array([0, 1.0, 0]), np.array([0, -1.0, 0])):
+        c = np.array([tcx, tcy, (cz0 + cz1) / 2]) + nvec * (hwt + 0.01)
+        TW.disc(g, c, nvec, 0.85, "tw_clock")
+        TW.disc(g, c + nvec * 0.02, nvec, 0.92, "tw_gold", ring=0.08)
+        TW.hand(g, c + nvec * 0.04, nvec, 0.6, 0.62)
+        TW.hand(g, c + nvec * 0.04, nvec, 3.4, 0.45)
+    # the spire: slate, with lucarnes, a gilded finial and a vane
+    sz0 = cz1 + 0.28
+    g.lathe([(hwt + 0.35, sz0), (hwt + 0.35, sz0 + 0.2), (0.12, sz0 + 6.0), (0.04, sz0 + 6.4)], "tw_slate", axis="z", center=(tcx, tcy, 0), n=4, cap0=True,
+            cap1=False, smooth=False)
+    TW.ico(g, (tcx, tcy, sz0 + 6.55), 0.18, "tw_gold")
+    cyl(g, (tcx, tcy, sz0 + 6.4), (tcx, tcy, sz0 + 7.4), 0.03, "tw_iron", n=4)
+    box(g, tcx - 0.03, tcy - 0.4, sz0 + 7.05, tcx + 0.03, tcy + 0.4, sz0 + 7.2, "tw_gold")
+    # the forecourt
+    TW.ground_slab(g, x1, -7.9, 7.95, 7.9, 0.06, "tw_flags")
+    for yy in (-3.6, 3.6):
+        TW.street_lamp(g, 7.2, yy, h=3.8)
+    for yy in (-6.6, 6.6):
+        TW.tub_tree(g, 7.0, yy, rng)
+    TW.ground_slab(g, -7.6, -7.6, x0, 7.6, 0.04, "tw_path")
+    TW.hedge(g, (-7.7, -7.6), (-7.7, 7.6), rng=rng, h=1.4)
     return g
 
 
@@ -194,7 +269,6 @@ def hotel():
     TW.quoins(ws["+x"], 0, ze, at_end=False)
     f = ws["+x"]
     L = f.L
-    TW.door(f, L / 2, dw=1.5, dh=2.6, fan=True, hood="portico")
     for s_ in (2.0, 4.6, L - 4.6, L - 2.0):
         TW.window(f, s_, 0.9, 1.4, 2.0, panes=(2, 4), head="lintel", surround=True)
     for z0 in (4.0, 7.2):
@@ -210,7 +284,34 @@ def hotel():
     for z0 in (0.9, 4.0, 7.2):
         for s_ in (2.0, 5.5, b.L - 5.5, b.L - 2.0):
             TW.window(b, s_, z0, 0.9, 1.3, panes=(2, 2), head="lintel")
-    dorm = [(-4.5, -1, 1.4), (0.0, -1, 1.4), (4.5, -1, 1.4)]
+    # the centre steps forward under a shaped gable of its own, with a balcony over the porch and a stone panel
+    cx0, cx1, cy0, cy1 = x1, x1 + 0.7, -2.3, 2.3
+    cw = TW.walls(g, cx0, cx1, cy0, cy1, 0, ze, BRICK, skip=("-x",))
+    TW.bands(cw, ("+x", "+y", "-y"), 0, 0.55, "tw_dressing", d=0.04)
+    for zb in (3.4, 6.6):
+        TW.bands(cw, ("+x", "+y", "-y"), zb, zb + 0.16, "tw_dressing", d=0.05)
+    cf = cw["+x"]
+    TW.quoins(cf, 0.55, ze, at_end=True)
+    TW.door(cf, cf.L / 2, dw=1.5, dh=2.6, fan=True, hood="portico")
+    TW.quoins(cf, 0.55, ze, at_end=False)
+    for z0 in (4.0, 7.2):
+        TW.window(cf, cf.L / 2, z0, 1.4, 1.8 if z0 < 6 else 1.6, panes=(3, 4), head="lintel", surround=True)
+    pk = 1.0
+    gz = ze + cf.L / 2 * pk
+    cf.slab([(-0.1, ze), (cf.L + 0.1, ze), (cf.L + 0.1, ze + 0.6), (cf.L / 2 + 0.6, gz - 0.2), (cf.L / 2 + 0.6, gz + 0.3), (cf.L / 2 - 0.6, gz + 0.3),
+             (cf.L / 2 - 0.6, gz - 0.2), (-0.1, ze + 0.6)], 0, 0.3, BRICK)
+    cf.rect(cf.L / 2 - 0.75, gz + 0.3, cf.L / 2 + 0.75, gz + 0.45, 0.0, 0.36, "tw_dressing")
+    TW.window(cf, cf.L / 2, ze + 0.5, 0.9, 1.2, panes=(2, 2), head="arch")
+    for sg in (-1, 1):
+        TW.opoly(g, [cf.p(cf.L / 2 + sg * (cf.L / 2 + 0.1), ze + 0.6, 0.3), cf.p(cf.L / 2 + sg * 0.6, gz - 0.2, 0.3), cf.p(cf.L / 2 + sg * 0.6, gz - 0.2, -2.0),
+                     cf.p(cf.L / 2 + sg * (cf.L / 2 + 0.1), ze + 0.6, -2.0)], "tw_slate", UP + cf.u * sg * 0.5)
+    cf.rect(cf.L / 2 - 1.6, 3.45, cf.L / 2 + 1.6, 3.6, 0.0, 1.3, "tw_dressing")                 # the balcony over the porch
+    for sv in np.linspace(cf.L / 2 - 1.5, cf.L / 2 + 1.5, 11):
+        cf.rect(sv - 0.03, 3.6, sv + 0.03, 4.4, 1.2, 1.26, "tw_iron")
+    cf.rect(cf.L / 2 - 1.6, 4.4, cf.L / 2 + 1.6, 4.46, 1.18, 1.28, "tw_iron")
+    for s_ in (cf.L / 2 - 1.8, cf.L / 2 + 1.8):
+        TW.street_lamp(g, cf.p(s_, 0, 1.6)[0], cf.p(s_, 0, 1.6)[1], h=3.0)
+    dorm = [(-5.0, -1, 1.4), (5.0, -1, 1.4)]
     z = TW.roof(g, x0, x1, y0, y1, ze, 32, axis="y", ends=("hip", "hip"), over=0.5, og=0.45, slot="tw_slate", ridge="tw_ridge_slate", dormers=dorm,
                 dormer_slot=BRICK, rng=rng)
     for yy in (-5.0, 5.0):
@@ -288,7 +389,7 @@ def site2_large():
 
 
 PARTS = {"house_terrace2_a": terrace2_a, "house_terrace2_b": terrace2_b, "house_shop2_a": shop2_a, "house_shop2_b": shop2_b,
-         "house_villa2_a": villa2_a, "house_market_hall": market_hall, "house_hotel": hotel,
+         "house_villa2_a": villa2_a, "house_market_hall": market_hall, "house_hotel": hotel, "house_townhall2": townhall2,
          "site2_large": site2_large}
 
 
@@ -307,11 +408,12 @@ def export_all(only=None):
 
 
 def review():
-    """A street of the second age beside one of the first: the new houses facing a road, first-age cottages beyond."""
+    """Streets of the second age as the game builds them: blocks side by side on both sides of a road, the first age's
+    houses at the far end for the family; at the game camera's 12 tiles and closer."""
     import bpy
     import review as R
     C.clear_scene()
-    R.ground(-4, -4, 8, 8, lambda px, py: 0)
+    R.ground(-5, -5, 10, 10, lambda px, py: 0)
     cache = {}
 
     def put(name, x, y, yaw):
@@ -324,20 +426,21 @@ def review():
         o.location = (x, y, 0.0)
         o.rotation_euler = (0, 0, yaw)
         bpy.context.scene.collection.objects.link(o)
-    row = ["house_terrace2_a", "house_shop2_a", "house_villa2_a", "house_terrace2_b", "house_shop2_b"]
-    for i, n in enumerate(row):
-        put(n, -8.0, (i - 2) * 16.0, 0.0)
-    for i, n in enumerate(["tw_cottage_a", "tw_terrace_a", "tw_shop_a", "tw_cottage_b", "tw_terrace_c"]):
-        put(n, 24.0, (i - 2) * 16.0, math.pi)
+    south = ["house_terrace2_a", "house_shop2_a", "house_terrace2_b", "house_shop2_b", "house_terrace2_a", "house_villa2_a"]
+    north = ["house_shop2_b", "house_terrace2_b", "house_townhall2", "house_market_hall", "house_hotel", "site2_large"]
+    for i, n in enumerate(south):
+        put(n, (i - 2.5) * 16.0, -8.0 - 8.0, math.pi / 2)
+    for i, n in enumerate(north):
+        put(n, (i - 2.5) * 16.0, 8.0 + 8.0, -math.pi / 2)
     road = C.Geo()
-    road.poly([(0.0, -48.0, 0.03), (16.0, -48.0, 0.03), (16.0, 48.0, 0.03), (0.0, 48.0, 0.03)], "tw_setts")
+    road.poly([(-56.0, -8.0, 0.03), (56.0, -8.0, 0.03), (56.0, 8.0, 0.03), (-56.0, 8.0, 0.03)], "tw_setts")
     road.to_object("road")
-    C.review_world()
+    C.review_world(sun_el=34.0, sun_az=140.0)
     out = os.path.join(C.OUT, "age2")
-    for name, tgt, w, yaw in (("houses_12", (8.0, 0.0, 4.0), 12 * 16.0, -30.0), ("houses_5", (0.0, -8.0, 5.0), 5 * 16.0, -30.0),
-                              ("houses_front", (0.0, 0.0, 5.0), 6 * 16.0, -10.0), ("houses_back", (-8.0, 0.0, 5.0), 6 * 16.0, 170.0)):
+    for name, tgt, w, yaw in (("street_12", (0.0, 0.0, 4.0), 12 * 16.0, -30.0), ("street_5", (-8.0, 0.0, 5.0), 5 * 16.0, -30.0),
+                              ("street_5b", (8.0, 0.0, 5.0), 5 * 16.0, 150.0), ("street_40", (0.0, 0.0, 0.0), 40 * 16.0, -45.0)):
         C.game_camera(tgt, w, yaw=yaw)
-        C.render_still(os.path.join(out, name + ".jpg"), samples=64, label="s3-art")
+        C.render_still(os.path.join(out, name + ".jpg"), samples=48, label="s3-art")
 
 
 if __name__ == "__main__":

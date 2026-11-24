@@ -16,7 +16,6 @@
  },
  "slots": [
   "vh_iron",
-  "vh_black",
   "vh_maroon"
  ],
  "axes": "Blender: metres, +X along, +Y left, +Z up",

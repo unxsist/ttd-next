@@ -884,7 +884,7 @@ void FWbChain::FillGuide()
 		for (const wbg::TrainInfo& I : Infos)
 		{
 			if (!I.has_engine) { continue; }
-			for (wbg::VehicleKind K : I.vehicles) { uint8 Cg = 0; int32 Cap = 0; if (wbg::Core::vehicle_carries(K, Cg, Cap) && int32(Cg) == G) { return true; } }
+			for (wbg::VehicleKind K : I.vehicles) { uint8 Cg = 0; int32 Cap = 0; if (C.vehicle_carries_now(K, Cg, Cap) && int32(Cg) == G) { return true; } }
 		}
 		return false;
 	};
@@ -945,25 +945,59 @@ void FWbChain::FillGuide()
 			for (const FWbWorksKind& K : WorksKindsV)
 			{
 				if (K.CoreKind != Ns.works_kind) { continue; }
-				Gd.Step = K.Id == TEXT("ironworks") ? TEXT("place_ironworks") : TEXT("place_sawmill"); Gd.Button = TEXT("tool_works"); Gd.Tile = FName(*FString::Printf(TEXT("works_kind_%d"), K.Index));
+				Gd.Step = K.Id == TEXT("ironworks") ? TEXT("place_ironworks") : K.Id == TEXT("brickworks") ? TEXT("place_brickworks") : K.Id == TEXT("steelworks") ? TEXT("place_steelworks") : TEXT("place_sawmill");
+				Gd.Button = TEXT("tool_works"); Gd.Tile = FName(*FString::Printf(TEXT("works_kind_%d"), K.Index));
+				if (K.Id == TEXT("steelworks"))
+				{
+					// step 3 (the plan, section 9): a ghost of the steelworks beside the far station of a coal line, else a
+					// short line off from the ironworks' station
+					uint32 Far = 0;
+					for (const wbg::TrainInfo& I : Infos)
+					{
+						if (Far || !I.has_engine || Coal < 0) { continue; }
+						bool bCoal = false;
+						for (wbg::VehicleKind Vk : I.vehicles) { uint8 Cg = 0; int32 Cap = 0; bCoal |= C.vehicle_carries_now(Vk, Cg, Cap) && int32(Cg) == Coal; }
+						if (!bCoal) { continue; }
+						for (const wbg::Order& O : C.orders(I.id)) { const FWbSite* Ss = O.kind == wbg::OrderKind::Station ? Site(EWbSiteKind::Station, O.target) : nullptr; if (Ss && !Ss->GivesGoods.Contains(Coal)) { Far = O.target; break; } }
+					}
+					bool bGhost = Far && GhostWorks(K.Index, Far, FIntRect(), Gd);
+					if (!bGhost)
+					{
+						const FWbSite* Iw = Nearest([](const FWbSite& X) { return X.Kind == EWbSiteKind::Works && X.KindId == TEXT("ironworks"); });
+						const FWbSite* IwSt = Iw && Iw->Linked.Num() && SitesV.IsValidIndex(Iw->Linked[0]) ? &SitesV[Iw->Linked[0]] : nullptr;
+						if (IwSt) { GhostWorks(K.Index, 0, IwSt->Tiles, Gd); } else if (Iw) { GhostWorks(K.Index, 0, Iw->Tiles, Gd); }
+					}
+				}
 			}
 			break;
 		case 2:     // a station by a source nobody serves
-			Gd.Step = !Sw || Sw->Source == 0 ? (bCampServed ? TEXT("second_camp") : TEXT("serve_camp")) : Sw->Source == 1 ? TEXT("serve_pit") : TEXT("serve_mine");
+			Gd.Step = !Sw || Sw->Source == 0 ? (bCampServed ? TEXT("second_camp") : TEXT("serve_camp")) : Sw->Source == 1 ? TEXT("serve_pit") : Sw->Source == 3 ? TEXT("serve_clay") : TEXT("serve_mine");
 			Gd.Button = TEXT("tool_station");
 			if (Sw) { Ring(*Sw, TEXT("source")); }
 			break;
 		case 3:     // a train with the right wagons for a source that has its station
-			Gd.Step = !Sw || Sw->Source == 0 ? TEXT("second_train") : Sw->Source == 1 ? TEXT("coal_train") : TEXT("ore_train");
+			Gd.Step = !Sw || Sw->Source == 0 ? TEXT("second_train") : Sw->Source == 1 ? TEXT("coal_train") : Sw->Source == 3 ? TEXT("clay_train") : TEXT("ore_train");
 			Gd.Button = OpenDepot;
 			if (Sw && Sw->Outputs.Num()) { Gd.Tile = BuyTile(Sw->Outputs[0].Good); }
 			DepotRing();
 			if (Sw) { Ring(*Sw, TEXT("source")); }
 			break;
 		case 4:     // a works short of a good: bring it (its source and train first, when there is none)
-			if (!NeedGood(Ns.good, Ns.good == Ore ? TEXT("serve_mine") : TEXT("serve_pit"), Ns.good == Ore ? TEXT("ore_train") : TEXT("coal_train")))
+			if (Ns.good == GoodIndex(TEXT("iron")))
 			{
-				Gd.Step = Ns.good == Ore ? TEXT("feed_ironworks_ore") : TEXT("feed_ironworks_coal");
+				// step 3: iron rides on from an ironworks' station: a flat-wagon train from there (the core's tile is the
+				// ironworks it rides from), then to the steelworks
+				const FWbSite* Iw = nullptr;
+				for (const FWbSite& X : SitesV) { if (X.Kind == EWbSiteKind::Works && X.KindId == TEXT("ironworks") && X.Tiles.Contains(FIntPoint(Ns.x, Ns.y))) { Iw = &X; } }
+				if (!Iw) { Iw = Nearest([](const FWbSite& X) { return X.Kind == EWbSiteKind::Works && X.KindId == TEXT("ironworks"); }); }
+				if (!HasWagonFor(Ns.good)) { Gd.Step = TEXT("iron_train"); Gd.Button = OpenDepot; Gd.Tile = BuyTile(Ns.good); DepotRing(); }
+				else { Gd.Step = TEXT("feed_steelworks_iron"); if (Sw) { Ring(*Sw, TEXT("works")); } }
+				if (Iw) { Ring(*Iw, TEXT("works")); }
+			}
+			else if (!NeedGood(Ns.good, Ns.good == Ore ? TEXT("serve_mine") : TEXT("serve_pit"), Ns.good == Ore ? TEXT("ore_train") : TEXT("coal_train")))
+			{
+				const bool bSteel = Sw && Sw->KindId == TEXT("steelworks");
+				Gd.Step = Ns.good == Ore ? TEXT("feed_ironworks_ore") : bSteel ? TEXT("feed_steelworks_coal") : TEXT("feed_ironworks_coal");
 				if (Sw) { Ring(*Sw, TEXT("works")); }
 			}
 			if (const FWbGood* Lg = Good(Ns.good)) { Gd.Good = Lg->Picture; }

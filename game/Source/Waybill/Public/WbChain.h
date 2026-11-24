@@ -944,9 +944,11 @@ private:
 	void FillTroubles();        // every train's trouble, the tray's icon for it
 	void FillFirst(FWbGuide& Gd);   // the first chain's links and step (FillGuide calls it first; true when it set a step)
 	bool ActionFirst(const FString& Id);
+	bool GhostWorks(int32 KindIndex, uint32 Station, const FIntRect& Near, FWbGuide& Gd);     // step 3 (WbChainFirst.cpp)
 	TMap<uint32, FWbTrainTrouble> TroublesV;
 	bool bFirstDone = false;
 	bool bBrickDone = false;    // step 3: the second age's first chain is done (bricks have been made)
+	bool bSteelDone = false;    // step 3: ... and the steel chain (steel has been made)
 	TSharedPtr<struct FWbFirstState> FirstState;
 	void ResetAge();
 	bool ActionAge(const FString& Id);

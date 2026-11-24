@@ -1,0 +1,175 @@
+# The step 3 smoke (the notes of step 3-second-age section 12): the second age from the core's M11 fixture (step 2b's game,
+# five game minutes before its gate), through the real input where a player would use it.
+#   1. Fast until the gate opens: the turn (age 2, Brick and stone open, 4 to 6 clay pits, every village or larger
+#      re-dressed, a bricks well in the tray, the tree on page II, the goal card on Brick towns)
+#   2. Esc one second into the event: its end state at once, the bar takes a click
+#   3. the brick chain by clicking the guide's ghosts (the brickworks, the pit's station, the works' station, the line,
+#      a depot), then the train through the glowing buttons (a tank engine, four clay wagons, orders, start): bricks;
+#      Brick towns opens at 150 bricks
+#   4. Steel (the research hook: its second deed asks for two pits served), the steelworks by its ghost (bricks granted
+#      by the test hook if short), its station, the line, a flat-wagon train from the ironworks: LacksInput, coal named;
+#      the coal train gets the steelworks' station: steel within a minute
+#   5. the other nodes by the research hook; a Lapwing (its tender right behind, 200 steel spent), a Heron with 22
+#      wagons (a 23rd refused), a 14-tile viaduct (144 bricks) with its piers
+#   6. save, load: the same stock, nodes, house ages, trains
+#   7. no stand-in (package.sh checks standins.txt); F8 opens and writes
+#   tools/game/run.sh age2 tools/game/scripts/smoke_age2.txt --res 3440x1440 [--packaged]
+fixture m11
+play
+speed 1
+expect age_now = 1
+expect sandbox off
+expect nodeid 5 selected
+chain cam town:big -40 40
+waitsec 3
+jshot age2_smoke_before
+# ---- 1. Fast until the gate opens (about 80 s at Fast) ----
+speed 4
+until age 2 0 400
+speed 1
+# ---- 2. Esc one second into the event ----
+waitsec 1
+expect turn on = 1
+jshot age2_smoke_event_1s
+xkey Escape
+wait 3
+expect turn skipped = 1
+wait 3
+expect turn on = 0
+expect screen none
+jshot age2_smoke_skipped
+xmouse ui:tool_track
+wait 3
+xclick
+wait 3
+expect tool track
+xkey Escape
+wait 3
+expect tool none
+# ---- 1. the state after the turn ----
+expect age_now = 2
+expect nodeid 4 open
+expect nodeid 12 selected
+expect selectedid 12
+expect sources clay >= 4
+expect sources clay <= 6
+expect redressed
+expect stock_ui intray bricks 1
+expect stock_ui slots = 6
+expect cue music/age_turn >= 1
+action research_open
+wait 6
+expect research_page = 2
+jshot age2_smoke_tree2
+action research_close
+wait 4
+bail
+# ---- 3. the brick chain by its ghosts ----
+expect guide place_brickworks
+expect ghostkind 6
+chain cam ghost:0 -40 36
+waitsec 2
+jshot age2_smoke_brickworks_ghost
+tool none
+xmouse ghost:0
+wait 4
+xclick
+expect exec_ok
+wait 4
+expect guide serve_camp
+expect cmdghost station
+chain cam ghost:0 -40 30
+waitsec 2
+jshot age2_smoke_pit_station_ghost
+xmouse ghost:0
+wait 4
+xclick
+expect exec_ok
+wait 4
+expect guide serve_works
+expect cmdghost station
+chain cam ghost:0 -40 30
+waitsec 2
+xmouse ghost:0
+wait 4
+xclick
+expect exec_ok
+wait 4
+expect guide lay_track
+expect cmdghost track
+chain cam ghost:0 -40 40
+waitsec 2
+jshot age2_smoke_line_ghost
+xmouse ghost:0
+wait 4
+xclick
+expect exec_ok
+wait 4
+expect guide build_depot
+expect cmdghost depot
+chain cam ghost:0 -40 26
+waitsec 2
+xmouse ghost:0
+wait 4
+xclick
+expect exec_ok
+wait 4
+expect guide buy_train
+xmouse ring:0
+xclick
+wait 6
+expect panel depot
+xmouse ui:depot_new
+xclick
+wait 4
+xmouse ui:buy_0
+xclick
+wait 4
+expect guide add_wagons
+expect glow buy_10
+xmouse ui:buy_10
+xclick
+wait 3
+xclick
+wait 3
+xclick
+wait 3
+xclick
+wait 3
+expect glow depot_open
+xmouse ui:depot_open
+xclick
+wait 6
+xmouse ui:order_add
+xclick
+wait 4
+xmouse givesst:clay
+wait 4
+xclick
+wait 4
+xmouse takesst:clay
+wait 4
+xclick
+wait 4
+xkey Escape
+wait 2
+expect guide start_train
+xmouse ui:train_go
+xclick
+wait 4
+jshot age2_smoke_clay_train
+speed 4
+warp 20
+until made 7 1 300
+warp 1
+speed 1
+chain cam takesst:clay -40 30
+waitsec 2
+jshot age2_smoke_first_bricks
+speed 4
+warp 20
+until nodeid 12 0 600
+warp 1
+speed 1
+expect nodeid 12 open
+quit

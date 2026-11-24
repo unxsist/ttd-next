@@ -65,6 +65,18 @@ bool FWbChain::ScriptTile(const FString& Tok, FVector2D& Out) const
 	if (Tok.StartsWith(TEXT("works:"))) { return Nth(EWbSiteKind::Works, FCString::Atoi(*Tok.Mid(6)), Out); }
 	if (Tok.StartsWith(TEXT("pit:"))) { return Nth(EWbSiteKind::Source, FCString::Atoi(*Tok.Mid(4)), Out, 1); }
 	if (Tok.StartsWith(TEXT("mine:"))) { return Nth(EWbSiteKind::Source, FCString::Atoi(*Tok.Mid(5)), Out, 2); }
+	if (Tok.StartsWith(TEXT("givesst:")) || Tok.StartsWith(TEXT("takesst:")))     // step 3: the station that gives (or takes) a good: givesst:clay
+	{
+		const bool bGives = Tok.StartsWith(TEXT("givesst:"));
+		const int32 G = GoodIndex(FName(*Tok.Mid(8)));
+		for (const FWbSite& S : SitesV)
+		{
+			if (S.Kind != EWbSiteKind::Station || !(bGives ? S.GivesGoods : S.TakesGoods).Contains(G)) { continue; }
+			Out = FVector2D((S.Tiles.Min.X + S.Tiles.Max.X) * 0.5, (S.Tiles.Min.Y + S.Tiles.Max.Y) * 0.5);
+			return true;
+		}
+		return false;
+	}
 	if (Tok == TEXT("town:big"))     // step 3: the largest town (its centre)
 	{
 		const FWbTown* Big = nullptr;
@@ -357,6 +369,7 @@ bool FWbChain::ScriptRun(const TArray<FString>& A, FString& OutError)
 	if (C == TEXT("research") && A.Num() > 1)
 	{
 		if (Arg == TEXT("select") && A.Num() > 2) { Game->Action(FName(*(TEXT("research_select_") + A[2]))); }
+		else if (Arg == TEXT("selectid") && A.Num() > 2) { for (const FWbNode& N : NodesV) { if (N.CoreId == uint32(FCString::Atoi(*A[2]))) { Game->Action(FName(*FString::Printf(TEXT("research_select_%d"), N.Index))); } } }     // step 3: by the core's id
 		else if (Arg == TEXT("open")) { bResearchOpen = true; }
 		else if (Arg == TEXT("close")) { bResearchOpen = false; }
 		return true;
@@ -556,6 +569,41 @@ bool FWbChain::ScriptExpect(const TArray<FString>& A, bool& bOk, FString& Found)
 		return true;
 	}
 	if (W == TEXT("selected")) { bOk = SelectedV == I(2); Found = FString::FromInt(SelectedV); return true; }
+	// ---- step 3 ----
+	if (W == TEXT("nodeid"))     // expect nodeid CORE_ID ready|selected|open|later (by the core's id: 4 Brick and stone, 12 Brick towns ...)
+	{
+		const FWbNode* N = nullptr;
+		for (const FWbNode& X : NodesV) { if (X.CoreId == uint32(I(2))) { N = &X; } }
+		bOk = N && S(3) == StateName(N->State); Found = N ? StateName(N->State) : TEXT("no such node");
+		return true;
+	}
+	if (W == TEXT("selectedid")) { const FWbNode* N = SelectedNode(); bOk = N && N->CoreId == uint32(I(2)); Found = N ? FString::FromInt(int32(N->CoreId)) : TEXT("none"); return true; }     // expect selectedid CORE_ID
+	if (W == TEXT("research_page")) { bOk = Compare(ResearchPage() + 1, S(2), I(3)); Found = FString::FromInt(ResearchPage() + 1); return true; }     // expect research_page OP N (1: page I)
+	if (W == TEXT("redressed"))     // expect redressed: every village or larger has houses of the second age
+	{
+		const wbg::Core& Cc = Game->Core();
+		int32 Towns = 0, With = 0;
+		for (const FWbTown& T : TownsV)
+		{
+			if (T.Tier < EWbTownTier::Village) { continue; }
+			++Towns;
+			bool bAny = false;
+			for (int32 Y = T.Tiles.Min.Y; Y <= T.Tiles.Max.Y && !bAny; ++Y) { for (int32 X = T.Tiles.Min.X; X <= T.Tiles.Max.X && !bAny; ++X) { if (X >= 0 && Y >= 0 && X < Cc.width() && Y < Cc.height() && Cc.tile(X, Y).house) { const wbg::House H = Cc.house(X, Y); bAny = H.town == T.Id && H.age >= 2; } } }
+			With += bAny ? 1 : 0;
+		}
+		bOk = Towns > 0 && With == Towns; Found = FString::Printf(TEXT("%d of %d villages or larger"), With, Towns);
+		return true;
+	}
+	if (W == TEXT("ghostkind")) { bOk = GuideV.bGhost && GuideV.GhostKind == I(2); Found = GuideV.bGhost ? FString::FromInt(GuideV.GhostKind) : TEXT("no ghost"); return true; }     // expect ghostkind CORE_KIND (6 brickworks, 7 steelworks)
+	if (W == TEXT("lacks"))     // expect lacks works:N GOOD 0|1 (the n-th works lacks the good: its chip's well red)
+	{
+		int32 Nth = FCString::Atoi(*S(2).Mid(6)); const FWbSite* Ws = nullptr;
+		for (const FWbSite& X : SitesV) { if (X.Kind == EWbSiteKind::Works && Nth-- == 0) { Ws = &X; } }
+		const int32 G = ScriptGood(*this, S(3));
+		const bool b = Ws && Ws->Lacks.Contains(G);
+		bOk = b == (I(4) != 0); Found = Ws ? FString::Printf(TEXT("stall %d, lacks %d goods"), int32(Ws->Stall), Ws->Lacks.Num()) : TEXT("no such works");
+		return true;
+	}
 	if (W == TEXT("deed"))     // expect deed NODE INDEX OP N: its progress
 	{
 		const FWbNode* N = NodesV.IsValidIndex(I(2)) ? &NodesV[I(2)] : nullptr;
@@ -695,7 +743,7 @@ bool FWbChain::ScriptExpect(const TArray<FString>& A, bool& bOk, FString& Found)
 	if (W == TEXT("age")) { const bool b = Game->Core().age_rules(); bOk = S(2) == TEXT("done") ? bAgeDone : S(2) == TEXT("on") ? b : S(2) == TEXT("off") ? !b : !bAgeDone; Found = !b ? TEXT("step 2a's rules") : bAgeDone ? TEXT("done") : TEXT("open"); return true; }
 	if (W == TEXT("sources"))     // expect sources pit|mine OP N [asleep|awake|served]
 	{
-		const int32 Src = S(2) == TEXT("mine") ? 2 : S(2) == TEXT("pit") ? 1 : 0;
+		const int32 Src = S(2) == TEXT("mine") ? 2 : S(2) == TEXT("pit") ? 1 : S(2) == TEXT("clay") ? 3 : 0;     // step 3: clay pits
 		int32 N = 0;
 		for (const FWbSite& X : SitesV)
 		{
@@ -804,6 +852,8 @@ bool FWbChain::ScriptUntil(const FString& What, uint32 A, int32 N, bool& bMet) c
 	if (What == TEXT("trouble")) { const FWbTrainTrouble* T = TroublesV.Find(A); bMet = T ? (T->bShown && int32(T->Kind) == N) : N == 0; return true; }     // n5-first: until trouble TRAIN KIND SEC (0 none, 1 stuck, 2 nothing, 3 route)
 	if (What == TEXT("aboard")) { const FWbTrainCargo T = TrainCargo(A); int32 V = 0; for (const FWbGoodCount& G : T.Totals) { V += G.Count; } bMet = V <= N; return true; }     // n5-first: until aboard TRAIN N SEC (at most N aboard)
 	if (What == TEXT("stock")) { bMet = StockOf(int32(A)) >= N; return true; }
+	if (What == TEXT("nodeid")) { bMet = false; for (const FWbNode& Nd : NodesV) { bMet |= Nd.CoreId == A && Nd.State == EWbNodeState::Open; } return true; }     // step 3: until nodeid CORE_ID 0 SEC (it opened)
+	if (What == TEXT("made")) { const int32 G = int32(A); int64 V = 0; for (const FWbSite& Sx : SitesV) { if (Sx.Kind == EWbSiteKind::Works) { for (const FWbGoodCount& Mk : Sx.Makes) { if (Mk.Good == G) { V += Sx.Made; } } } } bMet = V >= N; return true; }     // step 3: until made GOOD_INDEX N SEC (made by the works)
 	if (What == TEXT("age")) { bMet = AgeV + 1 >= int32(A); return true; }     // step 3: until age AGE 0 SEC (the age being played reached AGE)
 	if (What == TEXT("load"))
 	{

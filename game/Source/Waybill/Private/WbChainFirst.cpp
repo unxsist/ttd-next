@@ -132,7 +132,8 @@ public:
 		for (int32 i = 0; i < Cands.Num() && i < MaxTests; ++i)
 		{
 			wbg::Cmd Cm; Cm.kind = wbg::CmdKind::PlaceWorks; Cm.x = Cands[i].X; Cm.y = Cands[i].Y; Cm.dir = uint8(Cands[i].Turn); Cm.target = K.CoreKind;
-			if (!C.test(Cm).ok) { continue; }
+			const wbg::Result Rt = C.test(Cm);
+			if (!Rt.ok && Rt.missing.empty()) { continue; }     // step 3: a works the stock cannot pay yet (the steelworks' bricks) still stands as a ghost
 			const FIntPoint Size = Cands[i].Turn ? FIntPoint(K.Size.Y, K.Size.X) : K.Size;
 			OutX = Cands[i].X; OutY = Cands[i].Y; OutTurn = Cands[i].Turn;
 			OutTiles = FIntRect(FIntPoint(OutX, OutY), FIntPoint(OutX, OutY) + Size);
@@ -592,9 +593,22 @@ void FWbChain::FillFirst(FWbGuide& Gd)
 		if (StockOf(Bricks) > 0) { bBrickDone = true; }
 		for (const FWbSite& S : SitesV) { if (S.Kind == EWbSiteKind::Works && S.KindId == TEXT("brickworks") && S.Made > 0) { bBrickDone = true; } }
 	}
-	const int32 Logs = bBrick ? Clay : Logs0, Timber = bBrick ? Bricks : Timber0;     // the raw good and the made one of this chain
-	const int32 SrcKind = bBrick ? 3 : 0;     // FWbSite::Source of its source (0 a camp, 3 a clay pit)
-	const bool bChainDone = bBrick ? bBrickDone : bFirstDone;
+	// step 3: then the age's new idea led the same way, iron riding on: the ironworks (the chain's source), its
+	// station, a flat-wagon train, a station, the steelworks, steel; once Steel is open, until the first steel
+	const int32 Iron = GoodIndex(TEXT("iron")), SteelG = GoodIndex(TEXT("steel"));
+	bool bSteelOpen = false;
+	for (const FWbWorksKind& K : WorksKindsV) { bSteelOpen |= K.Id == TEXT("steelworks") && !K.bLocked; }
+	const bool bSteel = bBrick && bBrickDone && bSteelOpen && Iron >= 0 && SteelG >= 0;
+	if (bSteel && !bSteelDone)
+	{
+		if (StockOf(SteelG) > 0) { bSteelDone = true; }
+		for (const FWbSite& S : SitesV) { if (S.Kind == EWbSiteKind::Works && S.KindId == TEXT("steelworks") && S.Made > 0) { bSteelDone = true; } }
+	}
+	const int32 Logs = bSteel ? Iron : bBrick ? Clay : Logs0, Timber = bSteel ? SteelG : bBrick ? Bricks : Timber0;     // the raw good and the made one of this chain
+	const int32 SrcKind = bBrick ? 3 : 0;     // FWbSite::Source of its source (0 a camp, 3 a clay pit; the steel chain's source is the ironworks)
+	const bool bChainDone = bSteel ? bSteelDone : bBrick ? bBrickDone : bFirstDone;
+	const bool bLater = bBrick;     // a chain of the second age: the works first, the first age's trains and depots left alone
+	auto IsSrc = [bSteel, SrcKind](const FWbSite& X) { return bSteel ? X.Kind == EWbSiteKind::Works && X.KindId == TEXT("ironworks") : X.Kind == EWbSiteKind::Source && X.Source == SrcKind; };
 	int32 SawKind = -1;
 	for (const FWbWorksKind& K : WorksKindsV) { if (K.Makes.Contains(Timber)) { SawKind = K.Index; } }
 	const int32 SawKindForPlan = SawKind;
@@ -691,17 +705,26 @@ void FWbChain::FillFirst(FWbGuide& Gd)
 	bool bCampServed = false, bSaw = false, bSawServed = false;
 	for (const FWbSite& S : SitesV)
 	{
-		if (S.Kind == EWbSiteKind::Source && S.Source == SrcKind) { bCampServed |= S.bServed; }
+		if (IsSrc(S)) { bCampServed |= S.bServed; }
 		if (S.Kind == EWbSiteKind::Works && S.WorksKind == SawKind) { bSaw = true; bSawServed |= S.bServed; }
 	}
 	// the log train: an engine with a log wagon (the one with the best route first)
 	auto CarriesLogs = [&](const wbg::TrainInfo& I) { for (wbg::VehicleKind K : I.vehicles) { uint8 G = 0; int32 Cap = 0; if (C.vehicle_carries_now(K, G, Cap) && int32(G) == Logs) { return true; } } return false; };
 	const wbg::TrainInfo* LogTrain = nullptr;
 	const wbg::TrainInfo* AnyEngine = nullptr;
+	// step 3: in the brick chain the trains of the first age are busy elsewhere: only an engine standing in a depot with
+	// no wagons (or only this chain's) is the one to give wagons to
+	auto FreeEngine = [&](const wbg::TrainInfo& I)
+	{
+		if (!bLater) { return true; }
+		if (!I.depot) { return false; }
+		for (wbg::VehicleKind K : I.vehicles) { uint8 G = 0; int32 Cap = 0; if (!wbg::is_engine(K) && !wbg::is_tender(K) && !(C.vehicle_carries_now(K, G, Cap) && int32(G) == Logs)) { return false; } }
+		return true;
+	};
 	for (const wbg::TrainInfo& I : Infos)
 	{
 		if (!I.has_engine) { continue; }
-		if (!AnyEngine) { AnyEngine = &I; }
+		if (!AnyEngine && FreeEngine(I)) { AnyEngine = &I; }
 		if (!CarriesLogs(I)) { continue; }
 		if (!LogTrain || (TroublesV.Contains(LogTrain->id) && !TroublesV.Contains(I.id))) { LogTrain = &I; }
 	}
@@ -712,12 +735,19 @@ void FWbChain::FillFirst(FWbGuide& Gd)
 	if (!bChainDone)
 	{
 		auto Link = [&Gd](const TCHAR* Id, const TCHAR* Pic, bool bDone, bool bTrouble = false) { FWbChainLink L; L.Id = Id; L.Picture = Pic; L.bDone = bDone; L.bTrouble = bTrouble; Gd.Links.Add(L); };
-		Link(TEXT("camp"), bBrick ? TEXT("works_clay_pit") : TEXT("site_camp"), true);
+		Link(TEXT("camp"), bSteel ? TEXT("works_ironworks") : bBrick ? TEXT("works_clay_pit") : TEXT("site_camp"), true);
 		Link(TEXT("camp_station"), TEXT("pic_station"), bCampServed);
-		Link(TEXT("train"), bBrick ? TEXT("pic_veh_open_wagon_clay") : TEXT("pic_veh_log_wagon_loaded"), bLogLine && !LogTrain->lost && LogTrain->status != wbg::TrainStatus::NoWay, LogTrain && (LogTrouble || LogTrain->lost || LogTrain->status == wbg::TrainStatus::NoWay));
+		Link(TEXT("train"), bSteel ? TEXT("pic_veh_log_wagon_iron") : bBrick ? TEXT("pic_veh_open_wagon_clay") : TEXT("pic_veh_log_wagon_loaded"), bLogLine && !LogTrain->lost && LogTrain->status != wbg::TrainStatus::NoWay, LogTrain && (LogTrouble || LogTrain->lost || LogTrain->status == wbg::TrainStatus::NoWay));
 		Link(TEXT("works_station"), TEXT("pic_station"), bSawServed);
-		Link(TEXT("works"), bBrick ? TEXT("works_brickworks") : TEXT("works_sawmill"), bSaw);
-		Link(TEXT("timber"), bBrick ? TEXT("good_bricks") : TEXT("good_timber"), false);
+		Link(TEXT("works"), bSteel ? TEXT("works_steelworks") : bBrick ? TEXT("works_brickworks") : TEXT("works_sawmill"), bSaw);
+		if (bSteel)
+		{
+			// the second arm: coal into the same station (the coal well of the steelworks' chip, red until it comes)
+			bool bCoalIn = false;
+			for (const FWbSite& S : SitesV) { if (S.Kind == EWbSiteKind::Works && S.KindId == TEXT("steelworks")) { for (const FWbGoodCount& G : S.Inputs) { const FWbGood* Gg = Good(G.Good); bCoalIn |= Gg && Gg->Id == TEXT("coal") && G.Count > 0; } } }
+			Link(TEXT("coal"), TEXT("good_coal"), bCoalIn, bSaw && !bCoalIn && bLogLine);
+		}
+		Link(TEXT("timber"), bSteel ? TEXT("good_steel") : bBrick ? TEXT("good_bricks") : TEXT("good_timber"), false);
 		Gd.bFirst = true;
 	}
 	auto Present = [&Gd](const TCHAR* Id) { for (int32 i = 0; i < Gd.Links.Num(); ++i) { if (Gd.Links[i].Id == FName(Id)) { Gd.Present = i; } } };
@@ -777,27 +807,28 @@ void FWbChain::FillFirst(FWbGuide& Gd)
 	if (bChainDone) { return; }
 
 	// ---- the first chain, whatever was built first ----
-	const FWbSite* Camp = Nearest([SrcKind](const FWbSite& X) { return X.Kind == EWbSiteKind::Source && X.Source == SrcKind && !X.bDormant; });
+	const FWbSite* Camp = Nearest([&IsSrc](const FWbSite& X) { return IsSrc(X) && !X.bDormant; });
 	// step 3: the brick chain begins with the brickworks (the turn's ghost): beside the far end of a line from the
 	// nearest clay pit (the plan's), one click builds it; then the pit's station, the line, the train as in the first
-	if (bBrick && !bSaw && SawKind >= 0)
+	if (bLater && !bSaw && SawKind >= 0)
 	{
-		Gd.Step = TEXT("place_brickworks"); Gd.Button = TEXT("tool_works");
+		Gd.Step = bSteel ? TEXT("place_steelworks") : TEXT("place_brickworks"); Gd.Button = TEXT("tool_works");
 		Gd.Tile = FName(*FString::Printf(TEXT("works_kind_%d"), SawKind));
-		if (const FWbSite* Pit = Nearest([SrcKind](const FWbSite& X) { return X.Kind == EWbSiteKind::Source && X.Source == SrcKind && !X.bDormant; }))
+		if (const FWbSite* Pit = Nearest([&IsSrc](const FWbSite& X) { return IsSrc(X) && !X.bDormant; }))
 		{
 			const FWbSite* PitSt = nullptr;
 			for (int32 Li : Pit->Linked) { if (SitesV.IsValidIndex(Li) && SitesV[Li].Kind == EWbSiteKind::Station) { PitSt = &SitesV[Li]; break; } }
 			const FWbFirstState::FPlan* Pp = GetPlan(*Pit, PitSt ? PitSt->Id : 0);
 			wbg::Cmd Pw; Pw.kind = wbg::CmdKind::PlaceWorks;
 			if (Pp) { Pw.x = Pp->WorksX; Pw.y = Pp->WorksY; Pw.dir = uint8(Pp->WorksTurn); Pw.target = WorksKindsV[SawKind].CoreKind; }
-			if (Pp && C.test(Pw).ok)
+			const wbg::Result Pr = Pp ? C.test(Pw) : wbg::Result();
+			if (Pp && (Pr.ok || !Pr.missing.empty()))     // (the steelworks: shown before its bricks are saved)
 			{
 				Gd.bGhost = true; Gd.GhostKind = int32(Pw.target); Gd.GhostX = Pw.x; Gd.GhostY = Pw.y; Gd.GhostTurn = Pw.dir; Gd.GhostTiles = Pp->Works; Gd.GhostStation = 0;
 				Gd.GoTo = FWbFirstImpl::TileWorld(Game, (Pp->Works.Min.X + Pp->Works.Max.X) * 0.5, (Pp->Works.Min.Y + Pp->Works.Max.Y) * 0.5); Gd.bGoTo = true;
 			}
 			else { Ghost(SawKind, 0, Pit->Tiles); }
-			SiteRing(*Pit, TEXT("source"));
+			SiteRing(*Pit, bSteel ? TEXT("works") : TEXT("source"));
 		}
 		Present(TEXT("works"));
 		return;
@@ -805,7 +836,7 @@ void FWbChain::FillFirst(FWbGuide& Gd)
 	if (!bCampServed)
 	{
 		Gd.Step = TEXT("serve_camp"); Gd.Button = TEXT("tool_station");
-		if (const FWbSite* S = Nearest([SrcKind](const FWbSite& X) { return X.Kind == EWbSiteKind::Source && X.Source == SrcKind && !X.bServed && !X.bDormant; }))
+		if (const FWbSite* S = Nearest([&IsSrc](const FWbSite& X) { return IsSrc(X) && !X.bServed && !X.bDormant; }))
 		{
 			SiteRing(*S, TEXT("source"));
 			// round 2: a ghost of the station, where the first line has room (else simply by the camp)
@@ -834,7 +865,7 @@ void FWbChain::FillFirst(FWbGuide& Gd)
 		if (const FWbSite* S = Nearest([](const FWbSite& X) { return X.Kind == EWbSiteKind::Station && X.GivesGoods.Num() == 0 && X.TakesGoods.Num() == 0 && X.Town == 0; })) { RouteStation = S->Id; }
 	}
 	// the station by the camp (the line's start) and the plan from it
-	const FWbSite* Served = Nearest([SrcKind](const FWbSite& X) { return X.Kind == EWbSiteKind::Source && X.Source == SrcKind && X.bServed; });
+	const FWbSite* Served = Nearest([&IsSrc](const FWbSite& X) { return IsSrc(X) && X.bServed; });
 	const FWbSite* CampSt = Nearest([Logs](const FWbSite& X) { return X.Kind == EWbSiteKind::Station && X.GivesGoods.Contains(Logs); });
 	const FWbFirstState::FPlan* Pl = Served && CampSt ? GetPlan(*Served, CampSt->Id) : nullptr;
 	FIntRect CampStRect; int32 CampStAxis = 0;
@@ -921,7 +952,20 @@ void FWbChain::FillFirst(FWbGuide& Gd)
 			return;
 		}
 	}
-	if (Ds.empty())
+	// step 3: the line's depot: in the first chain any depot; in the brick chain one near the line (the first age's
+	// depots stand on other lines)
+	const wbg::DepotView* LineDepot = Ds.empty() ? nullptr : &Ds[0];
+	if (bLater)
+	{
+		LineDepot = nullptr;
+		FIntRect Area = bCampStRect ? CampStRect : FIntRect();
+		FIntRect Rw;
+		if (WorksSt && FWbFirstImpl::StationRect(C, WorksSt->Id, Rw)) { if (bCampStRect) { Area.Union(Rw); } else { Area = Rw; } }
+		Area = FIntRect(Area.Min - FIntPoint(3, 3), Area.Max + FIntPoint(3, 3));
+		for (const wbg::DepotView& Dv : Ds) { if (Area.Contains(FIntPoint(Dv.x, Dv.y))) { LineDepot = &Dv; break; } }
+		if (LineDepot && AnyEngine && AnyEngine->depot != LineDepot->id) { AnyEngine = nullptr; }
+	}
+	if (!LineDepot)
 	{
 		Gd.Step = TEXT("build_depot"); Gd.Button = TEXT("tool_depot");
 		// round 2: a ghost of the depot beside the line (the plan's, else beside straight track near the camp's station)
@@ -944,7 +988,7 @@ void FWbChain::FillFirst(FWbGuide& Gd)
 	{
 		Gd.Step = TEXT("buy_train"); Gd.Glow.Add(TEXT("depot_new")); Gd.Glow.Add(TEXT("buy_0"));
 		const bool bDepotOpen = Game->Panel == EWbPanel::Depot;
-		if (!bDepotOpen) { DepotRing(Ds[0]); }
+		if (!bDepotOpen) { DepotRing(*LineDepot); }
 		Present(TEXT("train"));
 		return;
 	}
@@ -994,11 +1038,56 @@ void FWbChain::FillFirst(FWbGuide& Gd)
 		Present(TEXT("train"));
 		return;
 	}
+	// step 3: the steel chain's second arm: coal into the steelworks' station (the coal train's orders get it)
+	if (bSteel)
+	{
+		const FWbSite* Sw = Nearest([](const FWbSite& X) { return X.Kind == EWbSiteKind::Works && X.KindId == TEXT("steelworks"); });
+		const int32 CoalG = GoodIndex(TEXT("coal"));
+		if (Sw && Sw->Lacks.Contains(CoalG))
+		{
+			Gd.Step = TEXT("feed_steelworks_coal"); Gd.Good = TEXT("good_coal");
+			SiteRing(*Sw, TEXT("works"));
+			for (const wbg::TrainInfo& I : Infos)
+			{
+				if (!I.has_engine || Gd.Train) { continue; }
+				for (wbg::VehicleKind K : I.vehicles) { uint8 G = 0; int32 Cap = 0; if (C.vehicle_carries_now(K, G, Cap) && int32(G) == CoalG) { Gd.Train = I.id; } }
+			}
+			if (Gd.Train)
+			{
+				Gd.Glow.Add(TEXT("order_add"));
+				if (!(Game->Panel == EWbPanel::Train && Game->PanelId == Gd.Train)) { Gd.Button = TEXT("trains"); TrainRing(Gd.Train); }
+			}
+			Present(TEXT("coal"));
+			return;
+		}
+	}
 	// all there: the logs are on their way; the timber link is the present one (no button: the train does it)
 	Gd.Step = TEXT("first_wait"); Present(TEXT("timber"));
 	FVector Ep;
 	if (Game->GetTrains() && Game->GetTrains()->EnginePos(LogTrain->id, Ep)) { Gd.GoTo = Ep; Gd.bGoTo = true; }
 	(void)Camp;
+}
+
+bool FWbChain::GhostWorks(int32 KindIndex, uint32 Station, const FIntRect& Near, FWbGuide& Gd)
+{
+	// step 3: the guide's ghost of a works for the age's steps (the steelworks beside a coal line's far station, or a
+	// short line off from the ironworks' station), found again only when what it is for or the map changed
+	if (!FirstState.IsValid()) { FirstState = MakeShared<FWbFirstState>(); }
+	FWbFirstState& St = *FirstState;
+	if (!Game || !WorksKindsV.IsValidIndex(KindIndex)) { return false; }
+	const FWbWorksKind& K = WorksKindsV[KindIndex];
+	const uint64 Key = (uint64(Station) << 32) ^ (uint64(uint32(KindIndex)) << 24) ^ uint64(uint32(Near.Min.X * 1024 + Near.Min.Y)) ^ 0x5733ull;
+	const uint64 Rev = Game->Core().revision();
+	const double Now = FPlatformTime::Seconds();
+	if (Key != St.GhostKey || (Rev != St.GhostRev && Now - St.GhostAt > 0.5))
+	{
+		St.GhostKey = Key; St.GhostRev = Rev; St.GhostAt = Now;
+		St.bGhostOk = FWbFirstImpl::FindWorksSite(Game, *this, Station, Near, K, St.Gx, St.Gy, St.Gt, St.GTiles);
+	}
+	if (!St.bGhostOk) { return false; }
+	Gd.bGhost = true; Gd.GhostKind = K.CoreKind; Gd.GhostX = St.Gx; Gd.GhostY = St.Gy; Gd.GhostTurn = St.Gt; Gd.GhostTiles = St.GTiles; Gd.GhostStation = Station;
+	Gd.GoTo = FWbFirstImpl::TileWorld(Game, (St.GTiles.Min.X + St.GTiles.Max.X) * 0.5, (St.GTiles.Min.Y + St.GTiles.Max.Y) * 0.5); Gd.bGoTo = true;
+	return true;
 }
 
 bool FWbChain::ActionFirst(const FString& Id)

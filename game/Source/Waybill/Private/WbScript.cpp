@@ -60,7 +60,8 @@ bool FWbScript::Place(const FString& Tok, FVector2f& Out) const
 		return Game->GetRig()->Project(Wb::ToUE(M.X, M.Y, Game->GetLand()->SurfaceLevel(M.X, M.Y)), Out);
 	}
 	// 2a: camp:<n>, works:<n>, plan:<name>[+dx,dy] (FWbChain::ScriptTile)
-	if (Tok.StartsWith(TEXT("camp:")) || Tok.StartsWith(TEXT("works:")) || Tok.StartsWith(TEXT("plan:")) || Tok.StartsWith(TEXT("ghost:")) || Tok.StartsWith(TEXT("station:")) || Tok.StartsWith(TEXT("ring:")))     // n5-first: ghost:, station:, ring:
+	if (Tok.StartsWith(TEXT("camp:")) || Tok.StartsWith(TEXT("works:")) || Tok.StartsWith(TEXT("plan:")) || Tok.StartsWith(TEXT("ghost:")) || Tok.StartsWith(TEXT("station:")) || Tok.StartsWith(TEXT("ring:"))     // n5-first: ghost:, station:, ring:
+		|| Tok.StartsWith(TEXT("givesst:")) || Tok.StartsWith(TEXT("takesst:")) || Tok.StartsWith(TEXT("depot:")) || Tok.StartsWith(TEXT("claypit:")) || Tok.StartsWith(TEXT("town:")) || Tok.StartsWith(TEXT("pit:")) || Tok.StartsWith(TEXT("mine:")))     // step 3
 	{
 		FVector2D M;
 		if (!Game->GetRig() || !Game->GetLand() || !Game->Chain().ScriptTile(Tok, M)) { return false; }

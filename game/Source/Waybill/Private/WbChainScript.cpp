@@ -72,8 +72,8 @@ bool FWbChain::ScriptTile(const FString& Tok, FVector2D& Out) const
 	}
 	if (Tok.StartsWith(TEXT("ghost:")))     // n5-first: the middle of the guide's ghost (ghost:0)
 	{
-		if (!GuideV.bGhost) { return false; }
-		const FIntRect& R = GuideV.GhostTiles;
+		if (!GuideV.bGhost && GuideV.CmdKind == 0) { return false; }
+		const FIntRect& R = GuideV.bGhost ? GuideV.GhostTiles : GuideV.CmdTiles;     // round 2: or the station, line or depot
 		Out = FVector2D((R.Min.X + R.Max.X) * 0.5, (R.Min.Y + R.Max.Y) * 0.5);
 		return true;
 	}
@@ -596,6 +596,13 @@ bool FWbChain::ScriptExpect(const TArray<FString>& A, bool& bOk, FString& Found)
 		Found = GuideV.bGhost ? FString::Printf(TEXT("kind %d at %d,%d turn %d beside station %u"), GuideV.GhostKind, GuideV.GhostX, GuideV.GhostY, GuideV.GhostTurn, GuideV.GhostStation) : FString(TEXT("none"));
 		return true;
 	}
+	if (W == TEXT("cmdghost"))     // expect cmdghost station|track|depot|none (round 2), or hint: the dotted line
+	{
+		const FString Want = S(2);
+		bOk = Want == TEXT("hint") ? GuideV.bHintLine : Want == TEXT("none") ? GuideV.CmdKind == 0 : GuideV.CmdGhost == FName(*Want);
+		Found = FString::Printf(TEXT("%s %d,%d-%d,%d%s"), *GuideV.CmdGhost.ToString(), GuideV.CmdX, GuideV.CmdY, GuideV.CmdX1, GuideV.CmdY1, GuideV.bHintLine ? TEXT(" (a dotted line)") : TEXT(""));
+		return true;
+	}
 	if (W == TEXT("glow"))     // expect glow ID: the guide points at that panel button or tile
 	{
 		bOk = GuideV.Glow.Contains(FName(*S(2))) || GuideV.Tile == FName(*S(2)) || GuideV.Button == FName(*S(2));
@@ -767,6 +774,9 @@ bool FWbChain::ScriptUntil(const FString& What, uint32 A, int32 N, bool& bMet) c
 	if (What == TEXT("houses")) { const FWbTown* T = Town(A); bMet = T && T->Houses >= N; return true; }     // until houses TOWN N SEC
 	if (What == TEXT("built")) { bMet = HousesBuilt >= N; return true; }     // until built 0 N SEC: houses built by all towns
 	if (What == TEXT("sites")) { bMet = BuildSitesV.Num() >= N; return true; }     // until sites 0 N SEC: building sites standing now
+	// until begun 0 N SEC: building sites begun since this map was started or loaded (a site already standing in a loaded
+	// save does not count: the count starts at the load)
+	if (What == TEXT("begun")) { bMet = SitesBegun >= N; return true; }
 	if (What == TEXT("carried")) { int64 V = 0; for (const FWbTown& T : TownsV) { V += T.Arrived; } bMet = V >= N; return true; }     // until carried 0 N SEC
 	if (What == TEXT("people")) { const FWbSite* S = Site(EWbSiteKind::Station, A); bMet = S && S->Passengers >= N; return true; }     // until people STATION N SEC
 	if (What == TEXT("age")) { bMet = bAgeDone; return true; }

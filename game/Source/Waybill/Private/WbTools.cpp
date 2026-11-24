@@ -140,6 +140,15 @@ bool FWbTools::CommandNow(wbg::Cmd& C, TArray<wbg::PieceRef>& ExtraRed) const
 	wbg::Cmd& Out = C;
 	// signals-2: a suggestion held on screen (a tray icon led here) shows also while the pointer is over the interface
 	const bool bPinned = Tool == EWbTool::Signal && bSuggest && !bRemove && PinnedSuggest.X >= 0;
+	// n5-first round 2: no tool in hand, and the first chain's present step is a station, the line or the depot: its
+	// ghost is this preview (a click on it builds it, UWbGame::ClickWorld)
+	if (Tool == EWbTool::None)
+	{
+		const FWbGuide& Gd = Game->Chain().Guide();
+		if (Gd.CmdKind == 0 || Gd.bQuiet || !Game->InGame()) { return false; }
+		Out = wbg::Cmd(); Out.kind = wbg::CmdKind(Gd.CmdKind); Out.x = Gd.CmdX; Out.y = Gd.CmdY; Out.x1 = Gd.CmdX1; Out.y1 = Gd.CmdY1; Out.dir = uint8(Gd.CmdDir); Out.piece = uint8(Gd.CmdPiece);
+		return true;
+	}
 	if (Tool == EWbTool::None || (!bHover && !bPinned)) { return false; }
 	if (!bHover) { return SignalCommand(Out); }
 	const wbg::Core& Core = Game->Core();

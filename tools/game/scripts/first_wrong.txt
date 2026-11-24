@@ -1,7 +1,8 @@
 # n5-first: the wrong starts of the plan (the notes of step 2b, "first"), each on a fresh map (seed 1, the age),
 # built through the real input, then cured by following only what the guide shows, to timber in the stock with 0
 # timber to spend. A: coaches only. B: an engine with no wagons. C: the first engine sold again. D: a sawmill out of
-# reach of every station. E: two stations with no track between them.
+# reach of every station. E: two stations with no track between them. F (round 2): the own sawmill, then the
+# guide's ghosts of the station by it, the line and the depot.
 #   tools/game/run.sh first-wrong tools/game/scripts/first_wrong.txt --res 3440x1440
 world camps 1
 world mines 1
@@ -452,6 +453,7 @@ xclick
 expect exec_ok
 expect works 2
 tool none
+until trouble 1 0 10
 expect trouble 1 none
 speed 4
 warp 20
@@ -562,4 +564,97 @@ expect first off
 chain cam train:1 -40 30
 waitsec 1
 jshot n5_first_notrack_timber
+
+# ======== F: the own sawmill, then the guide's ghosts (station, line, depot) ========
+seed 1
+play
+speed 0
+chain plan
+expect first on
+expect cmdghost station
+tool none
+xmouse ghost:0
+wait 4
+xclick
+expect exec_ok
+expect stations 1
+action works_kind_0
+chain cam plan:works -40 22
+wait 4
+xmouse plan:works
+wait 6
+xclick
+expect exec_ok
+expect works 1
+tool none
+wait 4
+expect guide serve_works
+expect cmdghost station
+xmouse ghost:0
+wait 4
+xclick
+expect exec_ok
+expect stations 2
+wait 4
+expect guide lay_track
+chain cam ghost:0 -40 40
+waitsec 2
+jshot n5_first2_own_sawmill_line
+expect cmdghost track
+xmouse ghost:0
+wait 4
+xclick
+expect exec_ok
+wait 4
+expect cmdghost depot
+xmouse ghost:0
+wait 4
+xclick
+expect exec_ok
+expect depots 1
+wait 4
+xmouse ring:0
+xclick
+wait 6
+xmouse ui:depot_new
+xclick
+wait 4
+xmouse ui:buy_0
+xclick
+wait 4
+xmouse ui:buy_5
+xclick
+wait 3
+xclick
+wait 3
+xmouse ui:depot_open
+xclick
+wait 6
+xmouse ui:order_add
+xclick
+wait 4
+xmouse station:1
+wait 4
+xclick
+wait 4
+xmouse station:2
+wait 4
+xclick
+wait 4
+expect orders 1 2
+xkey Escape
+wait 2
+xmouse ui:train_go
+xclick
+wait 4
+speed 4
+warp 20
+until stock 1 1 300
+warp 1
+speed 1
+expect stock timber >= 1
+expect first off
+chain cam train:1 -40 30
+waitsec 1
+jshot n5_first2_own_sawmill_timber
 quit

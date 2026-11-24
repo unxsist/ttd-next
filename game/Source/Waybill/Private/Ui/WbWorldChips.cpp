@@ -203,7 +203,9 @@ void FWbPanels::WorldChips()
 			if (Ag.bDormant && R.Contains(H.MouseRef)) { GWbResearchFocus = Ag.LockNode; }
 		}
 		if (Ag.bDormant) { H.Tip(FName(*FString::Printf(TEXT("chip_%d_%u"), int32(S.Kind), S.Id)), R, S.Name, FString(), Ag.LockPicture); }
-		else if (Mk.Line.IsEmpty() || !FWbRect(X, R.Y, Ht, R.H).Contains(H.MouseRef)) { Hint(R, FName(*FString::Printf(TEXT("chip_%d_%u"), int32(S.Kind), S.Id)), S.Name); }
+		// (round 2: a source whose recipe row shows over its chip gives no name tag: it lay over the row's first picture,
+		// and the row's first picture is the source itself)
+		else if ((Mk.Line.IsEmpty() || !FWbRect(X, R.Y, Ht, R.H).Contains(H.MouseRef)) && !(Becomes >= 0 && R.Contains(H.MouseRef))) { Hint(R, FName(*FString::Printf(TEXT("chip_%d_%u"), int32(S.Kind), S.Id)), S.Name); }
 		// n5-first: over a source's chip, the recipe row of what its good becomes (camp, log wagon, sawmill, timber)
 		if (Becomes >= 0 && R.Contains(H.MouseRef)) { H.ChipRecipeGood = Becomes; H.ChipRecipeAnchor = R; }
 	}

@@ -885,6 +885,9 @@ bool UWbGame::ClickWorld()
 		const FWbGuide& Gd = ChainPtr->Guide();
 		const FIntRect Near(Gd.GhostTiles.Min - FIntPoint(1, 1), Gd.GhostTiles.Max + FIntPoint(1, 1));
 		if (Gd.bGhost && !Gd.bQuiet && Near.Contains(T.HoverTile) && !Ti.depot && !Ti.station) { Action(TEXT("ghost_build")); return true; }
+		// round 2: the station, line or depot ghost (a tile round it counts)
+		const FIntRect NearCmd(Gd.CmdTiles.Min - FIntPoint(1, 1), Gd.CmdTiles.Max + FIntPoint(1, 1));
+		if (Gd.CmdKind != 0 && !Gd.bQuiet && NearCmd.Contains(T.HoverTile) && !Ti.depot && !Ti.station) { Action(TEXT("ghost_build")); return true; }
 	}
 	if (Ti.depot) { OpenPanel(EWbPanel::Depot, Ti.depot); return true; }
 	if (Ti.station) { OpenPanel(EWbPanel::Station, Ti.station); return true; }

@@ -608,6 +608,16 @@ struct FWbGuide
 	/** The bar buttons and panel buttons to glow besides Button and Tile ("depot_new", "buy_5", "order_add",
 	 *  "depot_go", "train_depot", "depot_sell_last"). */
 	TArray<FName> Glow;
+	/** n5-first round 2: a ghost of a rail command for the first chain's present step (a station by the camp or by the
+	 *  sawmill, the line between them, the depot beside it): drawn by the tools' own preview while no tool is in hand,
+	 *  built by one click on it. CmdKind: wbg::CmdKind as a number (0: none). Never after the first timber. */
+	FName CmdGhost;         // "station", "track", "depot"; None
+	int32 CmdKind = 0;
+	int32 CmdX = 0, CmdY = 0, CmdX1 = 0, CmdY1 = 0, CmdDir = 0, CmdPiece = 0;
+	FIntRect CmdTiles;      // what it covers (Max exclusive)
+	/** No line could be suggested: a dotted line between the two stations' nearest ends (map tiles), builds nothing. */
+	bool bHintLine = false;
+	FVector2D HintA = FVector2D::ZeroVector, HintB = FVector2D::ZeroVector;
 	uint32 Train = 0;       // the train the step is about (orders, wagons), 0 none
 	FVector GoTo = FVector::ZeroVector;     // where "go there" takes the camera (the ghost, the ring, the train)
 	bool bGoTo = false;

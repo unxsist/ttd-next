@@ -39,6 +39,8 @@ C.PALETTE.update({
     "wk_felt": ((0.42, 0.36, 0.30), 0.9, 0.0),          # boarded roofs on the huts, weathered silver-brown
     # n5-camp: the camp's forest floor (moss, needles, leaf litter: the wood floor's texture in the game)
     "wk_moss": ((0.40, 0.43, 0.25), 0.95, 0.0),
+    # n5-camp: the sawmill's hall roof, a clear terracotta of its own (the town's tw_rooftile takes the houses' paints)
+    "wk_roof": ((0.64, 0.35, 0.25), 0.85, 0.0),
     "wk_iron": ((0.20, 0.21, 0.22), 0.55, 0.4),
     "wk_steel": ((0.62, 0.63, 0.64), 0.35, 0.8),         # saw blades
     "wk_engine": ((0.18, 0.30, 0.22), 0.5, 0.0),         # the portable engine's green
@@ -52,7 +54,8 @@ C.PALETTE.update({
     "gd_plinth": ((0.78, 0.75, 0.69), 0.9, 0.0),
     "gd_brick": ((0.66, 0.34, 0.25), 0.9, 0.0),
 })
-C.REVIEW_TEX.update({"wk_ground": ("tex_road_gravel", 3.0, 0.6), "wk_felt": ("tex_weatherboard", 1.5, 0.8), "wk_moss": ("tex_needles", 3.0, 0.6)})
+C.REVIEW_TEX.update({"wk_ground": ("tex_road_gravel", 3.0, 0.6), "wk_felt": ("tex_weatherboard", 1.5, 0.8), "wk_moss": ("tex_needles", 3.0, 0.6),
+                     "wk_roof": ("tex_rooftile", 2.0)})
 
 META = {}          # id -> extra sidecar fields
 PARTS = {}
@@ -651,7 +654,7 @@ for _lv in range(5):
 # ------------------------------------------------------------------ the sawmill
 
 SMOKE = (13.0, 6.0, 17.0)
-SHED = (-9.0, 9.0, -4.0, 6.0)         # x0, x1, y0, y1
+SHED = (-10.5, 9.0, -4.0, 8.0)        # x0, x1, y0, y1 (n5-camp: 19.5 x 12 m, was 18 x 10: more hall from far)
 FLOOR = 0.9
 
 
@@ -684,7 +687,7 @@ def shed_frame(g, rng):
     wb = TW.Wall(g, (x1, y1 + 0.06), (0, 1), x1 - x0)
     wb.rect(0.0, FLOOR, x1 - x0, ze - 0.3, -0.12, 0.0, "tw_board", col=(0.82, 0.82, 0.82))
     for k in range(6):
-        s0 = 1.6 + k * 3.0
+        s0 = 1.9 + k * 3.1
         wb.rect(s0 - 0.08, FLOOR + 2.55, s0 + 1.28, FLOOR + 3.85, 0.0, 0.05, "tw_trim", col=(0.72, 0.7, 0.66))
         wb.rect(s0, FLOOR + 2.65, s0 + 1.2, FLOOR + 3.75, 0.0, 0.07, "tw_glass")
     for x, nrm, door in ((x0 - 0.06, (-1, 0), (1.0 - 1.4, 1.0 + 1.4)), (x1 + 0.06, (1, 0), (-3.6, -1.2))):
@@ -710,7 +713,7 @@ def shed_frame(g, rng):
         TW.opoly(g, pts, "tw_board", np.array([s, 0, 0.0]))
     # the roof: red tiles (n5-camp: slate read as a dark smudge from 40 tiles; the town's red reads as a building), with a
     # raised louvre along the ridge (the sawmill's tell-tale)
-    zr = TW.roof(g, x0, x1, y0, y1, ze, pitch, axis="x", ends=("gable", "gable"), over=0.6, og=0.5, slot="tw_rooftile", ridge="tw_ridge",
+    zr = TW.roof(g, x0, x1, y0, y1, ze, pitch, axis="x", ends=("gable", "gable"), over=0.6, og=0.5, slot="wk_roof", ridge="tw_ridge",
                  thick=0.14, gutter=True, rng=rng)
     zt = ze + k * hw
     lx0, lx1, lw = x0 + 2.0, x1 - 2.0, 1.1
@@ -718,7 +721,7 @@ def shed_frame(g, rng):
     for x in np.arange(lx0 + 0.3, lx1, 0.45):                                  # louvre slats
         for s in (-1, 1):
             box(g, x - 0.04, (y0 + y1) / 2 + s * (lw / 2 + 0.01) - 0.02, zt, x + 0.04, (y0 + y1) / 2 + s * (lw / 2 + 0.01) + 0.02, zt + 0.5, "tw_timber")
-    TW.roof(g, lx0, lx1, (y0 + y1) / 2 - lw / 2, (y0 + y1) / 2 + lw / 2, zt + 0.55, pitch, axis="x", over=0.35, og=0.25, slot="tw_rooftile",
+    TW.roof(g, lx0, lx1, (y0 + y1) / 2 - lw / 2, (y0 + y1) / 2 + lw / 2, zt + 0.55, pitch, axis="x", over=0.35, og=0.25, slot="wk_roof",
             ridge="tw_ridge", thick=0.1, gutter=False, rng=rng)
     return ze
 
@@ -875,10 +878,10 @@ def sawmill():
     for k in range(9):
         a = float(rng.uniform(-0.25, 0.25))
         bar(g, (6.9 + k * 0.05, 9.0 + k * 0.32, 0.12 + (k % 3) * 0.12), (9.4 + k * 0.05, 9.0 + k * 0.32 + a, 0.12 + (k % 3) * 0.12), 0.28, 0.08, "wk_bark", col=warm(rng, 0.2))
-    # n5-camp: sawn boards stickered to dry behind the shed, always there (the stock's timber is the yard at +x): the
-    # pale square stacks that say "sawmill" from far, whatever the yard holds
-    for i, (x, y) in enumerate(((-8.4, 9.4), (-8.4, 12.6), (-4.0, 9.4), (-4.0, 12.6))):
-        plank_stack(g, x, y, 3.4, 1.9, (18, 26, 22, 14)[i], rng, along="x", roof=(i % 2 == 0))
+    # n5-camp: sawn boards stickered to dry behind the shed and on the cart way in front, always there (the stock's
+    # timber is the yard at +x): the pale square stacks that say "sawmill" from far, whatever the yard holds
+    for i, (x, y) in enumerate(((-8.4, 10.3), (-8.4, 13.4), (-4.0, 10.3), (-4.0, 13.4), (-7.4, -6.9), (-3.9, -6.9))):
+        plank_stack(g, x, y, 3.4 if i < 4 else 3.0, 1.9, (18, 26, 22, 14, 20, 15)[i], rng, along="x", roof=(i in (0, 2, 4)))
     # a cart way along the front: a gravel strip (the patch already covers it), and a timber cart waiting
     cx, cy = -6.0, -10.2
     for wx in (-1.3, 1.3):

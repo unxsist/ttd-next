@@ -198,6 +198,8 @@ TEXTURED.update({"wk_ground": ("tex_road_gravel", 3.0, True, 0.6), "wk_felt": ("
 TEXTURED.update({"wk_cinder": ("tex_road_gravel", 3.0, True, 0.6), "wk_rock": ("tex_stone", 3.0, True, 0.6)})
 # n5-camp: the woodcutters' camp stands on the wood's own floor (moss, needles, leaf litter; world projected)
 TEXTURED.update({"wk_moss": ("tex_woodfloor", 4.0, True, 0.8)})
+# n5-camp: the sawmill hall's own terracotta roof (tw_rooftile takes the houses' paints)
+TEXTURED.update({"wk_roof": ("tex_rooftile", 2.0, False, 1.25)})
 MP = unreal.MaterialProperty
 SS = unreal.MaterialSamplerType
 

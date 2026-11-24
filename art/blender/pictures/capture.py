@@ -755,7 +755,7 @@ def r_sawmill(p, t=None):
     if find("wk_sawmill"):
         # the saw shed with its boiler house and chimney, the boards drying behind it (n5-camp) and the log deck at its
         # intake; not the timber yard, the pond's water, the office or the bank's far ends
-        p.put("wk_sawmill", keep=(-12.0, 18.6, -10.3, 14.0), floor=0.18, drop=((-24.0, -10.3, -1.0, 16.0),))
+        p.put("wk_sawmill", keep=(-12.0, 18.6, -10.3, 14.0), floor=0.18, drop=((-24.0, -10.9, -1.0, 16.0),))
         # n5-camp: its sawn timber in front (the yard's first stacks), not the log deck: logs are the camp's sign
         if find("wk_sawmill_timber_4"):
             p.put("wk_sawmill_timber_4", keep=(11.0, 18.6, -11.2, -0.5), floor=0.05)

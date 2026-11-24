@@ -472,7 +472,7 @@ void FWbHud::Paint(FSlateWindowElementList& Out, int32& Layer, const FVector2f& 
 			TownLabels(); Signs(); TrainMark(); SignalTags(); FloatTexts(Dt); Pointer();
 			// 2a: the corners, then the context panel and the research screen (ui-panels), then the bar over all
 			RecipeGood = ChipRecipeGood; RecipeAnchor = ChipRecipeAnchor; bRecipeBelow = false; ChipRecipeGood = -1;     // n5-first: a source's chip shows what its good becomes
-			Guide(); GuideMark(); TroubleMarks(); GuideGhost();     // n5-first: the marks of trains in trouble, the guide's ghost
+			Guide(); GuideMark(); TroubleMarks(); GuideGhost(); GuideHintLine();     // n5-first: the marks of trains in trouble, the guide's ghost
 			Alive(Dt);     // ui-alive: what happened in the world since last frame (flights, flourishes)
 			StockStrip(Dt); NewsTray(); GoalCard();
 			Dock();

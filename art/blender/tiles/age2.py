@@ -38,11 +38,13 @@ META = AG.META
 # Registered at import (a slot made later exports flat). Metal stays at 0.15 or less: metal slots go black in the game.
 C.PALETTE.update({
     "wk_clay": ((0.57, 0.55, 0.50), 0.95, 0.0),          # pale grey-ochre clay: the pit's faces, heaps, loads
-    "wk_puddle": ((0.28, 0.31, 0.31), 0.14, 0.0),        # rainwater in the pit's floor: small, so its glints read as wet
+    "wk_puddle": ((0.28, 0.31, 0.31), 0.14, 0.0),
+    "wk_pond": ((0.20, 0.27, 0.29), 0.05, 0.0),         # the clay pit's pond: dark, smooth, so it catches the sky and the sun        # rainwater in the pit's floor: small, so its glints read as wet
     "gd_greenbrick": ((0.82, 0.73, 0.60), 0.92, 0.0),    # unfired bricks drying on the racks: pale buff
     "wk_girder": ((0.33, 0.38, 0.45), 0.58, 0.1),        # steelwork painted grey-blue: frames, gantry, chimneys
     "wk_sheet": ((0.60, 0.61, 0.62), 0.62, 0.05),
-    "wk_sheet_roof": ((0.26, 0.30, 0.36), 0.62, 0.05),    # the sheeted roofs: darker than the walls, so the shed has a lid        # galvanised corrugated sheeting, walls and roof
+    "wk_sheet_roof": ((0.26, 0.30, 0.36), 0.62, 0.05),
+    "st_hall_glass": ((0.78, 0.83, 0.84), 0.5, 0.0),      # as halls2.py: glazing seen from outside (opaque in the game)    # the sheeted roofs: darker than the walls, so the shed has a lid        # galvanised corrugated sheeting, walls and roof
     "gd_steel": ((0.35, 0.38, 0.43), 0.48, 0.12),        # rolled steel: girders and rails, darker and bluer than iron bars
 })
 
@@ -114,14 +116,16 @@ def lamp_row(g, pts, h=3.8):
 
 # ================================================================== the clay pit (2 x 2, a source)
 
-PIT_C = (-7.0, 0.0)                    # the pit's centre
-PIT_HALF = (8.6, 15.6)                 # its outline: a rounded rectangle at ground level
-PIT_R = 5.0
-# (inward distance from the outline, height): the grassed outer bank, the rim, three stepped faces, the floor
-PIT_PROFILE = [(0.0, 0.0), (1.5, 2.7), (1.9, 2.75), (2.35, 1.85), (3.25, 1.8), (3.7, 0.95), (4.6, 0.9), (5.05, 0.14)]
+PIT_C = (-4.2, 0.0)                    # the pit's centre (second pass: the hollow takes most of the footprint)
+PIT_HALF = (11.6, 15.7)                # its outline: a rounded rectangle at ground level, x -15.8 .. 7.4
+PIT_R = 6.0
+# (inward distance from the outline, height): a narrow grassed outer bank, the rim, four broad stepped terraces of
+# clay (a face 0.45 m across, a bench 1.2 m), the floor. The ground cannot be dug: the hollow is a raised rim
+PIT_PROFILE = [(0.0, 0.0), (0.9, 3.1), (1.3, 3.12), (1.75, 2.38), (2.95, 2.34), (3.4, 1.62), (4.6, 1.58), (5.05, 0.86), (6.25, 0.82), (6.7, 0.14)]
+POND = (-4.0, 3.6, 3.4, 5.0)           # the pond in the bottom: centre x, y, half sizes
 CP_STAGE = (8.6, 15.3, -9.8, 1.4)      # the loading stage on posts at the +X edge: x0, x1, y0, y1
 CP_DECK = 4.6
-CP_HEAP = (2.4, 4.0, 12.4, 15.2)       # the clay heap on the ground by the stage
+CP_HEAP = (7.8, 4.4, 14.8, 15.3)       # the clay heap on the ground by the stage, under the crane's reach (second pass: was x 2.4 .. 12.4)
 CP_SMOKE = (12.6, -13.4, 5.2)          # the drum shed's stove pipe
 CP_CRANE = (13.4, 12.6, 0.0)
 CP_DRUM = (11.6, -12.9, 1.9)           # the winding drum's axle, along X
@@ -213,17 +217,29 @@ def clay_pit_bowl(g, rng):
         t = float(rng.uniform(0.6, 0.72))
         TW.opoly(g, [(px + r * float(rng.uniform(0.6, 1.2)) * math.cos(a), py + r * float(rng.uniform(0.6, 1.2)) * math.sin(a), hf + 0.012)
                      for a in np.linspace(0, 2 * math.pi, 9, endpoint=False)], "wk_clay", UP, col=(t, t * 0.98, t * 0.96))
-    # puddles: irregular flat pools a hair above the floor
-    for (px, py, r) in ((-8.4, 6.6, 1.5), (-5.6, -6.2, 1.1), (-9.6, -2.2, 0.8), (-6.8, 8.9, 0.7)):
-        pts = []
-        for k in range(10):
-            a = 2 * math.pi * k / 10
-            rr = r * float(rng.uniform(0.7, 1.15))
-            pts.append((px + rr * math.cos(a) * 1.3, py + rr * math.sin(a), hf + 0.025))
+    # the pond in the bottom: rainwater over most of the floor's far half, a darker damp margin, reeds at one end
+    px, py, hx, hy = POND
+    ring = []
+    for k in range(28):
+        a = 2 * math.pi * k / 28
+        wob = 1.0 + 0.08 * math.sin(3 * a + 0.4) + 0.05 * math.sin(7 * a)
+        ring.append((px + hx * wob * math.cos(a), py + hy * wob * math.sin(a)))
+    TW.opoly(g, [(x + (px - x) * -0.12, y + (py - y) * -0.12, hf + 0.012) for x, y in ring], "wk_clay", UP, col=(0.55, 0.53, 0.5))
+    TW.opoly(g, [(x, y, hf + 0.03) for x, y in ring], "wk_pond", UP)
+    for k in range(14):
+        a = float(rng.uniform(-0.6, 0.6)) + math.pi / 2
+        rx, ry = px + hx * 0.95 * math.cos(a), py + hy * 0.97 * math.sin(a)
+        for j in range(4):
+            bx, by = rx + float(rng.uniform(-0.3, 0.3)), ry + float(rng.uniform(-0.3, 0.3))
+            bar(g, (bx, by, hf), (bx + float(rng.uniform(-0.1, 0.1)), by + float(rng.uniform(-0.1, 0.1)), hf + float(rng.uniform(0.6, 1.1))), 0.03, 0.03,
+                "tw_hedge")
+    for (qx, qy, r) in ((-1.5, -9.5, 0.8), (-7.5, -7.0, 0.6)):           # two puddles on the near side
+        pts = [(qx + r * float(rng.uniform(0.7, 1.15)) * math.cos(a) * 1.3, qy + r * float(rng.uniform(0.7, 1.15)) * math.sin(a), hf + 0.025)
+               for a in np.linspace(0, 2 * math.pi, 10, endpoint=False)]
         TW.opoly(g, pts, "wk_puddle", UP)
     # cut clay in the floor: a few spits of fresh face, blocks lying ready, a spade stuck in
     for k in range(10):
-        x, y = float(rng.uniform(-10.4, -4.0)), float(rng.uniform(-9.0, 9.0))
+        x, y = float(rng.uniform(-8.6, 0.2)), float(rng.uniform(-8.5, -1.0))
         if abs(y - INC_Y) < 1.4:
             continue
         s = float(rng.uniform(0.3, 0.5))
@@ -259,13 +275,14 @@ def incline(g, rng):
         box(g, top[0] - 0.14, top[1] - 1.15, top[2] - 0.25, top[0] + 0.14, top[1] + 1.15, top[2], "tw_timber")
         if top[2] - gz > 2.0:
             bar(g, (top[0], top[1] - 0.95, gz + 0.3), (top[0], top[1] + 0.95, top[2] - 0.4), 0.08, 0.18, "tw_timber")
-    # the tub way on the floor from the foot to the face
+    # the tub way on the floor from the foot to the face being dug (south), two tubs on it
+    x = INC_FOOT[0] + 0.6
     for e in (-0.3, 0.3):
-        box(g, -12.6, INC_Y + e - 0.03, 0.14, INC_FOOT[0] + 0.4, INC_Y + e + 0.03, 0.22, "wk_iron", bottom=True)
-    for x in np.arange(-12.4, INC_FOOT[0], 0.8):
-        box(g, x - 0.09, INC_Y - 0.55, 0.1, x + 0.09, INC_Y + 0.55, 0.16, "tk_sleeper", col=tone(rng, 0.12))
-    AG.tub(g, -11.6, INC_Y, 0.2, rng=rng)
-    AG.tub(g, -10.0, INC_Y + 3.2, 0.14, load="wk_clay", rng=rng, along="y")
+        box(g, x + e - 0.03, -8.6, 0.14, x + e + 0.03, INC_Y - 0.4, 0.22, "wk_iron", bottom=True)
+    for y in np.arange(-8.4, INC_Y - 0.4, 0.8):
+        box(g, x - 0.55, y - 0.09, 0.1, x + 0.55, y + 0.09, 0.16, "tk_sleeper", col=tone(rng, 0.12))
+    AG.tub(g, x, -7.6, 0.2, rng=rng, along="y")
+    AG.tub(g, x, -6.0, 0.2, load="wk_clay", rng=rng, along="y")
     return ln, u
 
 
@@ -348,7 +365,7 @@ def claypit():
     rng = np.random.default_rng(301)
     # the yard east of the pit: trodden clay, lighter along the ways to the stage and the heap
     way = lambda x, y: max(0.0, 0.5 - abs(y - INC_Y) / 6.0) + (0.25 if x > 9 else 0.0)
-    WK.ground_patch(g, 1.0, -15.6, 15.7, 15.6, 303, slot="wk_ground", cell=1.6, rough=0.12, light=way, tint=(1.02, 1.0, 0.95))
+    WK.ground_patch(g, 6.6, -15.6, 15.7, 15.6, 303, slot="wk_ground", cell=1.5, rough=0.1, light=way, tint=(1.02, 1.0, 0.95))
     clay_pit_bowl(g, rng)
     incline(g, rng)
     stage(g, rng)
@@ -357,32 +374,23 @@ def claypit():
     x0, y0, x1, y1 = CP_HEAP
     AG.sleeper_wall(g, (x0 - 0.2, y1 + 0.2), (x1 + 0.1, y1 + 0.2), h=1.0, rng=rng)
     AG.sleeper_wall(g, (x0 - 0.2, y0), (x0 - 0.2, y1 + 0.2), h=1.0, rng=rng)
-    # a tool hut and the yard's small things: barrows, planks, spades in a rack, a lamp
-    hx0, hx1, hy0, hy1 = 2.4, 5.8, -15.2, -12.2
-    box(g, hx0 - 0.1, hy0 - 0.1, -0.3, hx1 + 0.1, hy1 + 0.1, 0.25, "tw_stone")
-    hw = TW.walls(g, hx0, hx1, hy0, hy1, 0.25, 2.5, "tw_board")
-    TW.door(hw["+y"], hw["+y"].L * 0.35, dw=0.9, dh=1.9, z0=0.25, fan=False)
-    TW.window(hw["+x"], hw["+x"].L * 0.5, 1.2, 0.8, 0.8, panes=(2, 2), rng=rng)
-    TW.roof(g, hx0, hx1, hy0, hy1, 2.5, 32.0, axis="x", ends=("gable", "gable"), over=0.3, og=0.25, slot="wk_felt", ridge="wk_felt", gable_slot="tw_board",
-            thick=0.1, gutter=False, rng=rng)
-    WK.plank_stack(g, 4.4, -9.6, 2.6, 0.9, 4, rng, along="x")
-    for k in range(5):                                            # spades leaning on a rail
-        x = 2.6 + k * 0.32
-        bar(g, (x, -11.6, 0.0), (x + 0.12, -11.75, 1.15), 0.04, 0.04, "tw_timber")
-        box(g, x - 0.1, -11.66, 0.0, x + 0.1, -11.56, 0.3, "wk_iron")
-    box(g, 2.4, -11.8, 1.0, 4.2, -11.7, 1.08, "tw_timber")
-    for (bx, by, yaw) in ((6.6, -11.4, 0.4), (3.2, 2.6, -0.8)):     # barrows of clay
+    # on the benches and the floor: barrows of clay, spades stuck in, planks across a face, a tub waiting
+    for (bx, by, bz, yaw) in ((-2.0, -6.8, 0.14, 0.4), (-12.5, 2.0, 1.58, -0.8), (0.6, 9.5, 2.34, 2.0)):
         sub = C.Geo()
         sub.cylinder((0.62, -0.05, 0.22), (0.62, 0.05, 0.22), 0.22, "tw_timber", n=10)
         sub.prism([np.array(p) for p in ((-0.2, -0.3, 0.32), (0.45, -0.28, 0.3), (0.45, 0.28, 0.3), (-0.2, 0.3, 0.32))],
                   [np.array(p) for p in ((-0.4, -0.38, 0.62), (0.55, -0.34, 0.6), (0.55, 0.34, 0.6), (-0.4, 0.38, 0.62))], "tw_board", cap_hi=False)
         AG.mound(sub, -0.36, -0.32, 0.5, 0.32, 0.18, "wk_clay", 41, cell=0.2, run=0.25, z0=0.56)
-        for s in (-1, 1):
-            bar(sub, (-0.3, s * 0.3, 0.4), (-1.05, s * 0.34, 0.55), 0.05, 0.05, "tw_timber")
-            bar(sub, (-0.25, s * 0.3, 0.3), (-0.3, s * 0.3, 0.0), 0.05, 0.05, "tw_timber")
-        g.extend(sub, xf=lambda p, bx=bx, by=by, yaw=yaw: np.array([bx + p[0] * math.cos(yaw) - p[1] * math.sin(yaw), by + p[0] * math.sin(yaw) + p[1] * math.cos(yaw), p[2]]))
-    TW.street_lamp(g, 7.6, -1.2, h=3.6)
-    TW.street_lamp(g, 1.6, 12.6, h=3.6)
+        for s_ in (-1, 1):
+            bar(sub, (-0.3, s_ * 0.3, 0.4), (-1.05, s_ * 0.34, 0.55), 0.05, 0.05, "tw_timber")
+            bar(sub, (-0.25, s_ * 0.3, 0.3), (-0.3, s_ * 0.3, 0.0), 0.05, 0.05, "tw_timber")
+        g.extend(sub, xf=lambda p, bx=bx, by=by, bz=bz, yaw=yaw: np.array([bx + p[0] * math.cos(yaw) - p[1] * math.sin(yaw), by + p[0] * math.sin(yaw) + p[1] * math.cos(yaw), bz + p[2]]))
+    for k, (sx, sy, sz) in enumerate(((-3.0, -7.6, 0.14), (-2.6, -7.9, 0.14), (-12.0, 3.0, 1.58))):
+        bar(g, (sx, sy, sz), (sx + 0.12, sy - 0.15, sz + 1.15), 0.04, 0.04, "tw_timber")
+        box(g, sx - 0.1, sy - 0.05, sz, sx + 0.1, sy + 0.05, sz + 0.3, "wk_iron")
+    WK.plank_stack(g, 10.2, 2.8, 2.4, 0.9, 4, rng, along="y")
+    TW.street_lamp(g, 8.0, 2.6, h=3.6)
+    TW.street_lamp(g, 15.0, 3.4, h=3.6)
     META["wk_claypit"] = {
         "origin": "the centre of the 2 x 2 footprint on the ground; +X the open side (the loading stage and its chutes)",
         "smoke": [list(CP_SMOKE)], "smoke_name": "wk_claypit.smoke",
@@ -641,6 +649,8 @@ SW_SHED = (-8.0, 14.0, -15.0, 13.0)    # x0, x1, y0, y1: the converter shed, its
 SW_EAVES = 13.0
 SW_CONV = (3.0, -9.0, 4.4)             # the converter's trunnion axis (along Y)
 SW_GLOW = (3.0, -11.6, 1.2)
+SW_APRON = (3.0, -17.6)                # second pass: the casting apron before the open end, where a ladle pours in the open
+SW_STEAM = ((3.0, -17.6, 4.5), (3.0, 0.0, 22.2))      # steam off the apron's moulds; heat off the clerestory
 SW_SMOKE = ((1.0, 18.6, 28.0), (7.0, 18.6, 28.0))
 SW_CRANE = (25.0, -21.9, 1.1)
 SW_IRON = (-30.5, 5.0, -19.5, 20.5)    # the iron bay (input)
@@ -723,6 +733,20 @@ def steel_frame_shed(g, x0, x1, y0, y1, ze, pitch, rng, open_end="-y", bay=4.0, 
     # the roof: sheeting, a clerestory with glazed sides along the ridge
     TW.roof(g, x0 - 0.3, x1 + 0.3, y0 - 0.25, y1 + 0.25, ze + 0.25, pitch, axis="y", ends=("gable", "gable"), over=0.5, og=0.5, slot="wk_sheet_roof",
             ridge="wk_girder", gable_slot="wk_sheet", thick=0.12, gutter=True, rng=rng)
+    # roof lights: a glazed panel in each bay of both slopes (light strips in the dark sheeting, seen from above)
+    rz = lambda x: ze + 0.25 + k * (W / 2 + 0.3 - abs(x - xc)) + 0.07
+    for sgn in (-1, 1):
+        xa_, xb_ = xc + sgn * 2.2, xc + sgn * 4.6
+        for yb_ in ys[:-1]:
+            ya_, yz_ = yb_ + 0.7, yb_ + bay - 0.7
+            TW.opoly(g, [(xa_, ya_, rz(xa_)), (xb_, ya_, rz(xb_)), (xb_, yz_, rz(xb_)), (xa_, yz_, rz(xa_))], "st_hall_glass", np.array([sgn * 0.4, 0, 1.0]))
+            for t in np.linspace(0.15, 0.85, 4):
+                x_ = xa_ + (xb_ - xa_) * t
+                bar(g, (x_, ya_, rz(x_) + 0.02), (x_, yz_, rz(x_) + 0.02), 0.05, 0.04, "wk_girder")
+    if not clerestory:
+        for yv in np.linspace(y0 + 2.5, y1 - 2.5, 3):                                         # cowl ventilators on the ridge
+            g.cylinder((xc, yv, zr), (xc, yv, zr + 1.2), 0.35, "wk_girder", n=10)
+            g.lathe([(0.55, zr + 1.2), (0.55, zr + 1.35), (0.0, zr + 1.75)], "wk_sheet_roof", axis="z", center=(xc, yv, 0), n=10, cap0=True, cap1=False)
     if clerestory:
         cw = 2.8
         zt = ze + 0.25 + k * (W / 2 + 0.3)
@@ -776,7 +800,11 @@ def gantry(g, x0, x1, y, h, rng):
         for e in (-0.73, 0.73):
             box(g, x - 0.04, y + e - 0.03, h - 0.4, x + 0.04, y + e + 0.03, h + 0.9, "wk_girder", col=(0.8, 0.8, 0.8))
     cx = (x0 + x1) / 2 - 2.5
-    box(g, cx - 1.0, y - 0.9, h + 1.0, cx + 1.0, y + 0.9, h + 1.9, "wk_girder", col=(0.9, 0.9, 0.95))   # the crab
+    box(g, cx - 1.0, y - 0.9, h + 1.0, cx + 1.0, y + 0.9, h + 1.9, "wk_red")                     # the crab, in red oxide
+    for e in (-0.45, 0.45):                                                                    # a bundle of iron bars on the hook
+        box(g, cx - 1.1, y + e - 0.2, 3.0, cx + 1.1, y + e + 0.2, 3.35, "gd_iron", col=tone(rng, 0.1))
+    bar(g, (cx, y, 3.6), (cx - 0.8, y, 3.35), 0.03, 0.03, "wk_iron")
+    bar(g, (cx, y, 3.6), (cx + 0.8, y, 3.35), 0.03, 0.03, "wk_iron")
     box(g, cx - 0.7, y - 0.95, h + 1.9, cx + 0.7, y + 0.95, h + 2.0, "wk_dark")
     bar(g, (cx, y, h - 0.3), (cx, y, 3.6), 0.04, 0.04, "wk_iron")
     g.lathe([(0.0, 3.0), (0.25, 3.05), (0.25, 3.6), (0.0, 3.65)], "wk_red", axis="z", center=(cx, y, 0), n=8, smooth=False)
@@ -860,6 +888,40 @@ def sw_steel(level):
     return g
 
 
+def casting_apron(g, rng):
+    """Before the open end, in the open where the game camera sees it: a row of ingot moulds on a cast-iron floor, half
+    of them filled and glowing, a ladle hung from a small travelling crane pouring a glowing stream into one, a spill of
+    hot slag on the floor; steam rises here (SW_STEAM)."""
+    ax, ay = SW_APRON
+    box(g, ax - 9.0, ay - 1.9, -0.2, ax + 8.0, ay + 1.9, 0.1, "wk_iron", col=(0.8, 0.8, 0.82))
+    for i in range(10):
+        x = ax - 8.0 + i * 1.6
+        hot = i in (2, 3, 4, 5, 6)
+        g.box((x, ay - 0.4, 0.9), (0.85, 0.85, 1.6), "wk_iron", col=tone(rng, 0.1))
+        g.box((x, ay - 0.4, 1.71), (0.6, 0.6, 0.04), "wk_glow" if hot else "wk_dark")
+    # the crane: two portal legs, a beam along the row, a red crab, the ladle hanging and tipped
+    for xx in (ax - 8.6, ax + 7.6):
+        for e in (-1.6, 1.6):
+            bar(g, (xx, ay + e, 0.1), (xx, ay + e * 0.4, 7.2), 0.26, 0.26, "wk_girder")
+        bar(g, (xx, ay - 1.6, 2.5), (xx, ay + 1.6, 2.5), 0.14, 0.14, "wk_girder")
+    for e in (-0.35, 0.35):
+        box(g, ax - 9.0, ay + e - 0.18, 7.2, ax + 8.0, ay + e + 0.18, 7.9, "wk_girder")
+    lx = ax - 1.6
+    box(g, lx - 0.8, ay - 0.7, 7.9, lx + 0.8, ay + 0.7, 8.6, "wk_red")
+    for e in (-0.9, 0.9):
+        bar(g, (lx, ay + e * 0.5, 7.2), (lx, ay + e, 4.2), 0.05, 0.05, "wk_iron")
+    sub = C.Geo()
+    sub.lathe([(0.0, -1.0), (0.75, -1.0), (0.95, -0.7), (1.05, 0.5), (1.1, 0.6)], "wk_iron", axis="z", n=16, cap0=True, cap1=False)
+    sub.lathe([(0.0, 0.45), (0.98, 0.45)], "wk_glow", axis="z", n=16, cap0=False, cap1=False)
+    sub.cylinder((0, -1.2, 0.0), (0, 1.2, 0.0), 0.12, "wk_iron", n=8)
+    a = math.radians(32.0)
+    ca, sa = math.cos(a), math.sin(a)
+    g.extend(sub, xf=lambda p: np.array([lx + p[0] * ca + p[2] * sa, ay + p[1], 4.2 - p[0] * sa + p[2] * ca]))
+    lip = (lx + 1.1 * ca + 0.6 * sa, ay, 4.2 - 1.1 * sa + 0.6 * ca)
+    g.cylinder(lip, (lip[0] + 0.15, ay - 0.4, 1.74), 0.11, "wk_glow", n=8)                      # the stream
+    TW.opoly(g, [(ax + 4.5 + 0.9 * math.cos(t), ay + 1.2 + 0.5 * math.sin(t), 0.13) for t in np.linspace(0, 2 * math.pi, 10, endpoint=False)], "wk_glow", UP)
+
+
 @part("wk_steelworks")
 def steelworks():
     g = C.Geo()
@@ -888,6 +950,7 @@ def steelworks():
         g.box((x, y0 + 2.4, 0.75), (0.7, 0.7, 1.5), "wk_iron", col=tone(rng, 0.1))
         g.box((x, y0 + 2.4, 1.52), (0.46, 0.46, 0.04), "wk_glow" if hot else "wk_dark")
     box(g, x0 + 1.6, y0 + 1.6, 0.0, x1 - 6.0, y0 + 3.2, 0.08, "wk_iron")
+    casting_apron(g, rng)
     for e in (-0.5, 0.5):                                        # a short track out of the open end to the yard
         box(g, x0 + 0.6, y0 + 4.2 + e - 0.04, 0.0, 31.0, y0 + 4.2 + e + 0.04, 0.14, "wk_iron", bottom=True)
     # a cupola (the iron's melting furnace) against the shed's -X side: a steel stack on legs with a charging stage
@@ -953,7 +1016,9 @@ def steelworks():
     META["wk_steelworks"] = {
         "origin": "the centre of the 4 x 3 footprint on the ground; iron and coal in at -X, steel out at +X, the loading bank along -Y",
         "smoke": [list(p) for p in SW_SMOKE], "smoke_name": "wk_steelworks.smoke", "glow": [list(SW_GLOW)], "glow_name": "wk_steelworks.glow",
-        "points": {"smoke": list(SW_SMOKE[0]), "smoke2": list(SW_SMOKE[1]), "glow": list(SW_GLOW), "converter": list(SW_CONV), "crane": list(SW_CRANE)},
+        "points": {"smoke": list(SW_SMOKE[0]), "smoke2": list(SW_SMOKE[1]), "glow": list(SW_GLOW), "converter": list(SW_CONV), "crane": list(SW_CRANE),
+                   "apron": [SW_APRON[0], SW_APRON[1], 1.6], "steam": list(SW_STEAM[0]), "steam2": list(SW_STEAM[1])},
+        "steam": [list(p) for p in SW_STEAM], "steam_name": "wk_steelworks.steam", "glow2": [SW_APRON[0], SW_APRON[1], 1.6],
         "parts": {"wk_steelworks_converter": {"turns": "about Y", "at": list(SW_CONV), "note": "upright at 0; tilts to pour, about +-80 degrees"},
                   "crane": {"at": list(SW_CRANE), "out_deg": -90, "rest_deg": 60}}}
     return g

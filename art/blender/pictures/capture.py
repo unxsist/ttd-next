@@ -179,7 +179,7 @@ def tex_image(name):
     return TEX_IMG[name]
 
 
-ICON_LIFT = {"eng_paint": 2.2, "vh_black": 1.6, "tk_ballast": (0.80, 0.62, 0.45), "st_stone": 0.8,
+ICON_LIFT = {"eng_paint": 2.2, "vh_black": 1.6, "vh_crimson": 2.0, "tk_ballast": (0.80, 0.62, 0.45), "st_stone": 0.8,
              # the track and bridge as signs: bright rail heads, dark sleepers, warm ballast; lighter girders
              "tk_railhead": 2.0, "tk_sleeper": 0.55, "br_steel": 1.15, "br_steel_dark": 1.15}
 
@@ -1207,7 +1207,7 @@ VEH.update({"express_engine": ("veh_express_engine", None, None), "express_tende
 
 def viaduct_spans(p, n=3, x0=-24.0):
     for k in range(n):
-        p.put("bridge_viaduct_span", x0 + 16.0 * k, 0, 5)
+        p.put("bridge_viaduct_span", x0 + 16.0 * k, 0, 5, floor=-7.0)
     for k in range(n + 1):
         p.put("bridge_viaduct_pier_top", x0 + 16.0 * k, 0, 0, keep=(-5, 5, -6, 6), floor=-0.05)
 

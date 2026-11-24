@@ -1,0 +1,30 @@
+{
+ "id": "bridge_viaduct_span_open",
+ "glb": "tiles/bridge_viaduct_span_open.glb",
+ "tris": 1916,
+ "bounds_m": {
+  "min": [
+   -0.01,
+   -2.91,
+   -8.25
+  ],
+  "max": [
+   16.01,
+   2.91,
+   1.25
+  ]
+ },
+ "slots": [
+  "st_brick",
+  "st_brick_dark",
+  "tw_dressing",
+  "tk_ballast",
+  "tk_sleeper",
+  "tk_chair",
+  "tk_rail",
+  "tk_railhead"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "length_m": 16.0,
+ "place": "as bridge_viaduct_span, on a tile with track, a road or water under it (no middle pier): one wide round arch"
+}

@@ -23,19 +23,19 @@ xdrag tile:13.5,32.5 tile:22.5,32.5 20
 xdrag tile:13.5,33.5 tile:22.5,33.5 20
 xdrag tile:13.5,34.5 tile:22.5,34.5 20
 remove off
-cam 16.0 45.5 -30 16
+cam 17.5 45.5 -30 16
 wait 20
-xdrag tile:12.5,43.5 tile:19.5,43.5 20
-xdrag tile:12.5,44.5 tile:19.5,44.5 20
-xdrag tile:12.5,45.5 tile:19.5,45.5 20
-xdrag tile:12.5,46.5 tile:19.5,46.5 20
-xdrag tile:12.5,47.5 tile:19.5,47.5 20
+xdrag tile:12.5,43.5 tile:22.5,43.5 20
+xdrag tile:12.5,44.5 tile:22.5,44.5 20
+xdrag tile:12.5,45.5 tile:22.5,45.5 20
+xdrag tile:12.5,46.5 tile:22.5,46.5 20
+xdrag tile:12.5,47.5 tile:22.5,47.5 20
 remove on
-xdrag tile:12.5,43.5 tile:19.5,43.5 20
-xdrag tile:12.5,44.5 tile:19.5,44.5 20
-xdrag tile:12.5,45.5 tile:19.5,45.5 20
-xdrag tile:12.5,46.5 tile:19.5,46.5 20
-xdrag tile:12.5,47.5 tile:19.5,47.5 20
+xdrag tile:12.5,43.5 tile:22.5,43.5 20
+xdrag tile:12.5,44.5 tile:22.5,44.5 20
+xdrag tile:12.5,45.5 tile:22.5,45.5 20
+xdrag tile:12.5,46.5 tile:22.5,46.5 20
+xdrag tile:12.5,47.5 tile:22.5,47.5 20
 remove off
 tool none
 xmouse 4 720
@@ -142,32 +142,32 @@ prop tw_terrace_c 17.5000 46.5000 -90 0
 prop tw_shop_b 18.5000 46.5000 -90 0
 cam 21.5 37.6 -30 12
 waitsec 2
-jshot s3_art_b_engines_12
+jshot s3_art_f_engines_12
 cam 21.5 37.6 150 12
 waitsec 2
-jshot s3_art_b_engines_12_turned
+jshot s3_art_f_engines_12_turned
 cam 24.0 37.6 -60 12
 waitsec 2
-jshot s3_art_b_express_12
+jshot s3_art_f_express_12
 cam 18.0 33.0 -30 12
 waitsec 2
-jshot s3_art_b_viaduct_12
+jshot s3_art_f_viaduct_12
 cam 18.0 33.0 -80 12
 waitsec 2
-jshot s3_art_b_viaduct_12_side
+jshot s3_art_f_viaduct_12_side
 cam 18.0 33.0 -30 20
 waitsec 2
-jshot s3_art_b_viaduct_20
+jshot s3_art_f_viaduct_20
 cam 16.0 45.5 -30 12
 waitsec 2
-jshot s3_art_b_houses_12
+jshot s3_art_f_houses_12
 cam 16.0 45.5 150 12
 waitsec 2
-jshot s3_art_b_houses_12_turned
+jshot s3_art_f_houses_12_turned
 cam 16.0 45.0 120 12
 waitsec 2
-jshot s3_art_b_houses_12_front
+jshot s3_art_f_houses_12_front
 cam 20 39 -45 40
 waitsec 2
-jshot s3_art_b_all_40
+jshot s3_art_f_all_40
 quit

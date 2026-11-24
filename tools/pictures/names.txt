@@ -177,3 +177,6 @@ pile_iron_1          sq   good
 pile_iron_2          sq   good
 pile_iron_3          sq   good
 pic_store            sq   good
+# n5-ticket (2026-11-23): the round ink stamp that marks a finished thing (GPT image, art/2d/ui3/ticket_stamp;
+# lifted off its white by tools/ui/ticket_stamp.py)
+mark_stamp           sq   node

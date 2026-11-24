@@ -24,10 +24,10 @@ void FWbHud::TownLabels()
 		P /= Scale;
 		// hamlet, village, small town: 14, 16.5, 20 px; capitals, a little letter spacing
 		const float Size = L.Size >= 2 ? 20.0f : L.Size == 1 ? 16.5f : 14.0f;
-		const FWbFont Ft = FWbFont::W(L.Size >= 2 ? 700 : 600, Size, 0.08f);     // spacing in ems
+		const FWbFont Ft = GWbTicket ? FWbFont::Tight(Size, 0.06f, 600) : FWbFont::W(L.Size >= 2 ? 700 : 600, Size, 0.08f);     // spacing in ems; ticket: condensed
 		const FString Name = L.Name.ToUpper();
 		const float Tw = D.TextW(Name, Ft);
-		const FWbRect R(P.X - Tw * 0.5f - 10.0f, P.Y - Size * 0.75f - 4.0f, Tw + 20.0f, Size * 1.5f + 8.0f);
+		const FWbRect R(P.X - Tw * 0.5f - 10.0f, P.Y - Size * 0.75f - 4.0f, Tw + 20.0f, Size * (GWbTicket ? 1.35f : 1.5f) + 8.0f);
 		if (R.R() < 0 || R.X > W || R.B() < BarBottom || R.Y > H) { continue; }
 		bool bUnder = false;
 		for (const FWbRect& Pn : PrevPanes) { if (R.X < Pn.R() && R.R() > Pn.X && R.Y < Pn.B() && R.B() > Pn.Y) { bUnder = true; break; } }
@@ -41,6 +41,16 @@ void FWbHud::TownLabels()
 			if (bInTown || T.IsDragging()) { Alpha = 0.22f; }
 		}
 		if (R.Inset(-24.0f).Contains(MouseRef)) { Alpha = FMath::Min(Alpha, 0.22f); }
+		if (GWbTicket)
+		{
+			// ticket: the town's name printed in cream on a small plate of dark green-black card with a cream rule (the
+			// painting's LINDACH): reads over grass, roofs and water alike
+			const FWbCol Cream = FWbCol::Hex(0xF3EAD6);
+			D.Shadow(R, FWbShadowLayer{ 0.0f, 1.5f, 5.0f, FWbCol(0.06f, 0.05f, 0.03f, 0.35f * Alpha) }, 2.0f);
+			D.Tag(R, FWbCol::Hex(0x22302A, 0.94f), FWbCol::Hex(0x111A15, 0.7f), Alpha, &Cream);
+			D.TextBox(R.X, R.Y, R.H, Name, Ft, Cream.WithA(0.97f * Alpha), R.W, 0.5f);
+			continue;
+		}
 		// a soft dark cloud behind light lettering: reads over grass, roofs and water alike
 		D.Shadow(R, FWbShadowLayer{ 0.0f, 0.0f, 16.0f, FWbCol(0.02f, 0.03f, 0.02f, 0.30f * Alpha) }, R.H * 0.5f);
 		D.TextBox(R.X + 1.0f, R.Y + 1.5f, R.H, Name, Ft, FWbCol(0.0f, 0.0f, 0.0f, 0.45f * Alpha), R.W, 0.5f);

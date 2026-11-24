@@ -2,6 +2,7 @@
 #include "Ui/WbUiLang.h"
 #include "Ui/WbUiGlyphs.h"
 #include "WbCommon.h"
+#include "WbTune.h"
 
 #include "Brushes/SlateColorBrush.h"
 #include "Brushes/SlateRoundedBoxBrush.h"
@@ -10,6 +11,9 @@
 #include "Fonts/CompositeFont.h"
 #include "Framework/Application/SlateApplication.h"
 #include "HAL/IConsoleManager.h"
+#include "IImageWrapper.h"
+#include "IImageWrapperModule.h"
+#include "Modules/ModuleManager.h"
 #include "Misc/Compression.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
@@ -25,6 +29,10 @@
 #include <cmath>
 
 int32 GWbUiGammaMode = 0;
+bool GWbTicket = true;
+int32 GWbTicketDbg = 0;
+
+float WbTypeScale() { return GWbTicket ? 1.05f : 1.0f; }
 
 FLinearColor WbToLinear(const FWbCol& C)
 {
@@ -216,6 +224,14 @@ float FWbUiTheme::Ease(const TCHAR* Name, float T) const
 
 static const TCHAR* GWbFaceNames[int32(EWbFace::Num)] = { TEXT("Regular"), TEXT("Medium"), TEXT("SemiBold"), TEXT("Bold"), TEXT("TightMedium"), TEXT("TightSemiBold") };
 static const TCHAR* GWbFaceFiles[int32(EWbFace::Num)] = { TEXT("Inter-Regular.ttf"), TEXT("Inter-Medium.ttf"), TEXT("Inter-SemiBold.ttf"), TEXT("Inter-Bold.ttf"), TEXT("InterDisplay-Medium.ttf"), TEXT("InterDisplay-SemiBold.ttf") };
+// ticket: Archivo semi-condensed for the four weights, condensed for the two tight faces (tools/ui/ticket_fonts.py)
+static const TCHAR* GWbTicketFiles[int32(EWbFace::Num)] = { TEXT("ArchivoTicket-Regular.ttf"), TEXT("ArchivoTicket-Medium.ttf"), TEXT("ArchivoTicket-SemiBold.ttf"), TEXT("ArchivoTicket-Bold.ttf"), TEXT("ArchivoTicket-CondMedium.ttf"), TEXT("ArchivoTicket-CondSemiBold.ttf") };
+
+const TCHAR* WbFaceFile(EWbFace Face)
+{
+	const int32 i = FMath::Clamp(int32(Face), 0, int32(EWbFace::Num) - 1);
+	return GWbTicket ? GWbTicketFiles[i] : GWbFaceFiles[i];
+}
 
 void FWbUiFonts::Init()
 {
@@ -235,7 +251,7 @@ void FWbUiFonts::SetHinting(int32 Mode)
 		const FString Dir = FWbUiTheme::Dir() / TEXT("Fonts");
 		for (int32 i = 0; i < int32(EWbFace::Num); ++i)
 		{
-			F->DefaultTypeface.AppendFont(FName(GWbFaceNames[i]), Dir / GWbFaceFiles[i], H, EFontLoadingPolicy::LazyLoad);
+			F->DefaultTypeface.AppendFont(FName(GWbFaceNames[i]), Dir / WbFaceFile(EWbFace(i)), H, EFontLoadingPolicy::LazyLoad);
 		}
 		GWbComposites[Hinting] = F;
 	}
@@ -256,7 +272,7 @@ FSlateFontInfo FWbUiFonts::Info(EWbFace Face, float DevicePx) const
 
 TSharedPtr<FWbTextRun> FWbUiFonts::Run(const FString& Text, const FWbFont& F, float Scale)
 {
-	const float DevicePx = F.Size * Scale;
+	const float DevicePx = F.Size * Scale * WbTypeScale();
 	uint32 Key = GetTypeHash(Text);
 	Key = HashCombine(Key, uint32(F.Face));
 	Key = HashCombine(Key, uint32(FMath::RoundToInt(DevicePx * 64.0f)));
@@ -309,7 +325,7 @@ TSharedPtr<FWbTextRun> FWbUiFonts::Run(const FString& Text, const FWbFont& F, fl
 float FWbUiFonts::SlateWidth(const FString& Text, const FWbFont& F, float Scale)
 {
 	const TSharedRef<FSlateFontCache> Cache = FSlateApplication::Get().GetRenderer()->GetFontCache();
-	const FShapedGlyphSequenceRef Base = Cache->ShapeBidirectionalText(Text, Info(F.Face, F.Size * Scale), 1.0f, TextBiDi::ETextDirection::LeftToRight, ETextShapingMethod::FullShaping);
+	const FShapedGlyphSequenceRef Base = Cache->ShapeBidirectionalText(Text, Info(F.Face, F.Size * Scale * WbTypeScale()), 1.0f, TextBiDi::ETextDirection::LeftToRight, ETextShapingMethod::FullShaping);
 	return float(Base->GetMeasuredWidth());
 }
 
@@ -942,14 +958,16 @@ void FWbDraw::Blur(const FWbRect& R, float Radius, float Sigma)
 float FWbDraw::TextW(const FString& S0, const FWbFont& F) const
 {
 	FString Tr;      // night 4: every text the interface draws is looked up in the language's table (WbUiLang.h)
-	const FString& S = WbTrDraw(S0, Tr) ? Tr : S0;
+	const FString& S1 = WbTrDraw(S0, Tr) ? Tr : S0;
+	const FString& S = F.bCaps ? (Tr = S1.ToUpper()) : S1;     // ticket: capitals after the language's table
 	return S.IsEmpty() ? 0.0f : Fonts->Width(S, F, Scale);
 }
 
 float FWbDraw::Text(float X, float BaselineY, const FString& S0, const FWbFont& F, const FWbCol& C, float Align)
 {
 	FString Tr;
-	const FString& S = WbTrDraw(S0, Tr) ? Tr : S0;
+	const FString& S1 = WbTrDraw(S0, Tr) ? Tr : S0;
+	const FString& S = F.bCaps ? (Tr = S1.ToUpper()) : S1;     // ticket: capitals after the language's table
 	if (S.IsEmpty()) { return 0.0f; }
 	TSharedPtr<FWbTextRun> Run = Fonts->Run(S, F, Scale);
 	if (C.A > 0.0f)
@@ -960,15 +978,17 @@ float FWbDraw::Text(float X, float BaselineY, const FString& S0, const FWbFont& 
 		Cmd.Run = Run;
 		Cmd.P0 = Align;
 		Cmd.P1 = float(int32(F.Face));
-		Cmd.P2 = F.Size * Scale;
+		Cmd.P2 = F.Size * Scale * WbTypeScale();
 	}
 	return Run->Width / Scale;
 }
 
 float FWbDraw::Baseline(float Top, float LineH, float Size)
 {
-	// Inter's line metrics: ascent 0.969 em, descent 0.241 em (hhea 1984 / 494 of 2048).
-	const float Asc = FMath::RoundToFloat(Size * 0.969f), Desc = FMath::RoundToFloat(Size * 0.241f);
+	// Inter's line metrics: ascent 0.969 em, descent 0.241 em (hhea 1984 / 494 of 2048). ticket: Archivo's, 0.878 and
+	// 0.21 of an em drawn WbTypeScale larger (its capitals then sit in the middle of the line box as Inter's did).
+	const float Sz = Size * WbTypeScale();
+	const float Asc = FMath::RoundToFloat(Sz * (GWbTicket ? 0.878f : 0.969f)), Desc = FMath::RoundToFloat(Sz * (GWbTicket ? 0.21f : 0.241f));
 	return Top + FMath::FloorToFloat((LineH - (Asc + Desc)) * 0.5f) + Asc;
 }
 
@@ -1063,6 +1083,35 @@ namespace
 			if (Out[i] - Out[i - 1] < 0.01f) { Out.RemoveAt(i); }
 		}
 	}
+}
+
+/** ticket: the paper's grain (Content/Ui/paper.png, made by tools/ui/ticket_paper.py from GPT image's tile), loaded on first
+ *  use and kept for the whole run (rooted: the interface's draw lists are plain classes). Null when the file is missing. */
+static UTexture2D* WbPaperTexture()
+{
+	static UTexture2D* Tex = nullptr;
+	static bool bTried = false;
+	if (bTried) { return Tex; }
+	bTried = true;
+	TArray<uint8> File;
+	if (!FFileHelper::LoadFileToArray(File, *(FWbUiTheme::Dir() / TEXT("paper.png")))) { UE_LOG(LogWb, Warning, TEXT("LogWb: ticket: no paper.png")); return nullptr; }
+	IImageWrapperModule& Module = FModuleManager::LoadModuleChecked<IImageWrapperModule>(TEXT("ImageWrapper"));
+	TSharedPtr<IImageWrapper> W = Module.CreateImageWrapper(EImageFormat::PNG);
+	TArray<uint8> Raw;
+	if (!W.IsValid() || !W->SetCompressed(File.GetData(), File.Num()) || !W->GetRaw(ERGBFormat::BGRA, 8, Raw)) { return nullptr; }
+	Tex = UTexture2D::CreateTransient(int32(W->GetWidth()), int32(W->GetHeight()), PF_B8G8R8A8, TEXT("WbUiPaper"), TConstArrayView64<uint8>(Raw.GetData(), Raw.Num()));
+	if (Tex)
+	{
+		Tex->SRGB = true;
+		Tex->Filter = TF_Bilinear;
+		Tex->AddressX = TA_Wrap;
+		Tex->AddressY = TA_Wrap;
+		Tex->LODGroup = TEXTUREGROUP_UI;
+		Tex->NeverStream = true;
+		Tex->UpdateResource();
+		Tex->AddToRoot();
+	}
+	return Tex;
 }
 
 void FWbDraw::Flush(FSlateWindowElementList& Out, int32& Layer, const FVector2f& Origin)
@@ -1252,6 +1301,145 @@ void FWbDraw::Flush(FSlateWindowElementList& Out, int32& Layer, const FVector2f&
 			{
 				FSlateDrawElement::MakeCustomVerts(Out, ++Layer, White, Verts, Indices, nullptr, 0, 0);
 			}
+			break;
+		}
+		case EType::Ticket:
+		{
+			// ticket: a card or a label cut from ticket card. One set of vertices: the fill (a fan over the outline with
+			// its four concave corner cuts), the hair-thin edge and the printed rules inside it. Straight lines lie on
+			// whole device pixels (crisp); the small arcs of the cuts are drawn with a soft one-pixel edge.
+			if (!White.IsValid()) { break; }
+			const FVector2f A = Dev(Cmd.R.X, Cmd.R.Y), B = Dev(Cmd.R.R(), Cmd.R.B());
+			const float X0 = Sn(A.X), Y0 = Sn(A.Y), X1 = Sn(B.X), Y1 = Sn(B.Y);
+			if (X1 - X0 < 3.0f || Y1 - Y0 < 3.0f) { break; }
+			const float K = S * Xf.K;
+			const float N = FMath::Clamp(Cmd.Radii.X * K, 0.0f, 0.3f * FMath::Min(X1 - X0, Y1 - Y0));
+			const FSlateRenderTransform Identity;
+			TArray<FSlateVertex> V;
+			TArray<SlateIndex> I;
+			V.Reserve(256); I.Reserve(512);
+			auto Col = [&](const FWbCol& C, float Mul = 1.0f)
+			{
+				return FColor(uint8(FMath::Clamp(FMath::RoundToInt(C.R * 255.0f), 0, 255)), uint8(FMath::Clamp(FMath::RoundToInt(C.G * 255.0f), 0, 255)), uint8(FMath::Clamp(FMath::RoundToInt(C.B * 255.0f), 0, 255)),
+					uint8(FMath::Clamp(FMath::RoundToInt(C.A * Mul * Xf.Alpha * 255.0f), 0, 255)));
+			};
+			auto Vt = [&](float X, float Y, const FColor& C) { V.Add(FSlateVertex::Make<ESlateVertexRounding::Disabled>(Identity, FVector2f(X, Y) + Origin, WhiteUV, C)); return SlateIndex(V.Num() - 1); };
+			auto Quad = [&](SlateIndex Q0, SlateIndex Q1, SlateIndex Q2, SlateIndex Q3) { I.Add(Q0); I.Add(Q1); I.Add(Q2); I.Add(Q0); I.Add(Q2); I.Add(Q3); };
+			auto Rect = [&](float Ax, float Ay, float Bx, float By, const FColor& C) { if (Bx - Ax < 0.01f || By - Ay < 0.01f) { return; } Quad(Vt(Ax, Ay, C), Vt(Bx, Ay, C), Vt(Bx, By, C), Vt(Ax, By, C)); };
+			// the corners in the outline's order (clockwise on the screen): centre and the signs towards the inside
+			const float Cx[4] = { X0, X1, X1, X0 }, Cy[4] = { Y0, Y0, Y1, Y1 }, Sx[4] = { 1, -1, -1, 1 }, Sy[4] = { 1, 1, -1, -1 };
+			const int32 Seg = FMath::Clamp(FMath::CeilToInt32(N * 0.9f), 2, 10);
+			// an arc of a corner at inset D (from the outer edge to the line's middle): from where it leaves one side to
+			// where it meets the next, in the outline's order
+			auto Arc = [&](int32 c, float D, TArray<FVector2f>& Out)
+			{
+				if (N <= 0.0f) { Out.Add(FVector2f(Cx[c] + Sx[c] * D, Cy[c] + Sy[c] * D)); return; }
+				const float Rr = N + D;
+				const float T0 = FMath::Asin(FMath::Clamp(D / Rr, 0.0f, 1.0f)), T1 = FMath::Acos(FMath::Clamp(D / Rr, 0.0f, 1.0f));
+				const bool bDown = (c == 0 || c == 2);       // top left and bottom right run from the side edge to the top/bottom edge
+				for (int32 k = 0; k <= Seg; ++k)
+				{
+					const float U = float(k) / Seg;
+					const float T = bDown ? FMath::Lerp(T1, T0, U) : FMath::Lerp(T0, T1, U);
+					Out.Add(FVector2f(Cx[c] + Sx[c] * Rr * FMath::Cos(T), Cy[c] + Sy[c] * Rr * FMath::Sin(T)));
+				}
+			};
+			// the fill
+			{
+				TArray<FVector2f> P;
+				for (int32 c = 0; c < 4; ++c) { Arc(c, 0.0f, P); }
+				const FColor Fc = Col(Cmd.C);
+				const SlateIndex Mid = Vt(0.5f * (X0 + X1), 0.5f * (Y0 + Y1), Fc);
+				const SlateIndex First = SlateIndex(V.Num());
+				for (const FVector2f& Q : P) { Vt(Q.X, Q.Y, Fc); }
+				for (int32 k = 0; k < P.Num(); ++k) { I.Add(Mid); I.Add(First + SlateIndex(k)); I.Add(First + SlateIndex((k + 1) % P.Num())); }
+			}
+			// a line along the outline at inset D (to its middle), one device pixel wide
+			auto Line = [&](float D, const FWbCol& C)
+			{
+				if (C.A <= 0.0f) { return; }
+				const FColor Lc = Col(C), Lz = Col(C, 0.0f);
+				TArray<FVector2f> Ends[4];
+				for (int32 c = 0; c < 4; ++c) { Arc(c, D, Ends[c]); }
+				// the straight sides between the corners' arcs, on whole pixels
+				const float H = 0.5f;
+				if (N <= 0.0f)
+				{
+					Rect(X0 + D - H, Y0 + D - H, X1 - D + H, Y0 + D + H, Lc);
+					Rect(X0 + D - H, Y1 - D - H, X1 - D + H, Y1 - D + H, Lc);
+					Rect(X0 + D - H, Y0 + D + H, X0 + D + H, Y1 - D - H, Lc);
+					Rect(X1 - D - H, Y0 + D + H, X1 - D + H, Y1 - D - H, Lc);
+					return;
+				}
+				Rect(Ends[0].Last().X, Y0 + D - H, Ends[1][0].X, Y0 + D + H, Lc);           // top
+				Rect(X1 - D - H, Ends[1].Last().Y, X1 - D + H, Ends[2][0].Y, Lc);           // right
+				Rect(Ends[3][0].X, Y1 - D - H, Ends[2].Last().X, Y1 - D + H, Lc);           // bottom
+				Rect(X0 + D - H, Ends[0][0].Y, X0 + D + H, Ends[3].Last().Y, Lc);           // left
+				// the arcs: a strip one pixel either side of the line, full in the middle, fading to nothing
+				for (int32 c = 0; c < 4; ++c)
+				{
+					const TArray<FVector2f>& P = Ends[c];
+					const FVector2f O(Cx[c], Cy[c]);
+					SlateIndex Prev[3] = { 0, 0, 0 };
+					for (int32 k = 0; k < P.Num(); ++k)
+					{
+						const FVector2f Dir = (P[k] - O).GetSafeNormal();
+						const SlateIndex In = Vt(P[k].X - Dir.X, P[k].Y - Dir.Y, Lz), At = Vt(P[k].X, P[k].Y, Lc), Ou = Vt(P[k].X + Dir.X, P[k].Y + Dir.Y, Lz);
+						if (k > 0) { Quad(Prev[0], Prev[1], At, In); Quad(Prev[1], Prev[2], Ou, At); }
+						Prev[0] = In; Prev[1] = At; Prev[2] = Ou;
+					}
+				}
+			};
+			Line(0.5f, Cmd.C2);
+			const int32 Rules = int32(Cmd.P0 + 0.5f);
+			if (Rules > 0)
+			{
+				const float In0 = FMath::Max(1.0f, FMath::RoundToFloat(Cmd.P1 * K)) + 0.5f;
+				Line(In0, Cmd.C3);
+				if (Rules > 1) { Line(In0 + FMath::Max(2.0f, FMath::RoundToFloat(Cmd.P2 * K)), Cmd.C3); }
+			}
+			FSlateDrawElement::MakeCustomVerts(Out, ++Layer, White, V, I, nullptr, 0, 0);
+			break;
+		}
+		case EType::Dots:
+		{
+			// ticket: a dotted leader (R.H 0) or a dotted column (R.W 0): one-pixel dots on whole pixels, every P0 device px
+			if (!White.IsValid()) { break; }
+			const FVector2f A = Dev(Cmd.R.X, Cmd.R.Y), B = Dev(Cmd.R.R(), Cmd.R.B());
+			const bool bRow = Cmd.R.H <= 0.0f;
+			const float Pitch = FMath::Max(2.0f, Cmd.P0);
+			const float Dot = FMath::Max(1.0f, FMath::RoundToFloat(Cmd.P1));
+			const float From = WbSnap(bRow ? A.X : A.Y), To = bRow ? B.X : B.Y, Fixed = FMath::FloorToFloat(bRow ? A.Y : A.X);
+			const FColor Dc(uint8(FMath::RoundToInt(Cmd.C.R * 255.0f)), uint8(FMath::RoundToInt(Cmd.C.G * 255.0f)), uint8(FMath::RoundToInt(Cmd.C.B * 255.0f)), uint8(FMath::Clamp(FMath::RoundToInt(Cmd.C.A * Xf.Alpha * 255.0f), 0, 255)));
+			const FSlateRenderTransform Identity;
+			TArray<FSlateVertex> V;
+			TArray<SlateIndex> I;
+			for (float P = From; P + Dot <= To + 0.01f && V.Num() < 4000; P += Pitch)
+			{
+				const float Ax = bRow ? P : Fixed, Ay = bRow ? Fixed : P;
+				const SlateIndex Q0 = SlateIndex(V.Num());
+				V.Add(FSlateVertex::Make<ESlateVertexRounding::Disabled>(Identity, FVector2f(Ax, Ay) + Origin, WhiteUV, Dc));
+				V.Add(FSlateVertex::Make<ESlateVertexRounding::Disabled>(Identity, FVector2f(Ax + Dot, Ay) + Origin, WhiteUV, Dc));
+				V.Add(FSlateVertex::Make<ESlateVertexRounding::Disabled>(Identity, FVector2f(Ax + Dot, Ay + Dot) + Origin, WhiteUV, Dc));
+				V.Add(FSlateVertex::Make<ESlateVertexRounding::Disabled>(Identity, FVector2f(Ax, Ay + Dot) + Origin, WhiteUV, Dc));
+				I.Add(Q0); I.Add(Q0 + 1); I.Add(Q0 + 2); I.Add(Q0); I.Add(Q0 + 2); I.Add(Q0 + 3);
+			}
+			if (I.Num() > 0) { FSlateDrawElement::MakeCustomVerts(Out, ++Layer, White, V, I, nullptr, 0, 0); }
+			break;
+		}
+		case EType::Paper:
+		{
+			// ticket: the paper's grain, tiled at one texel a device pixel from the rectangle's corner
+			UTexture2D* Tex = WbPaperTexture();
+			if (!Tex) { break; }
+			const FVector2f A = Dev(Cmd.R.X, Cmd.R.Y), B = Dev(Cmd.R.R(), Cmd.R.B());
+			const float X0 = Sn(A.X), Y0 = Sn(A.Y), X1 = Sn(B.X), Y1 = Sn(B.Y);
+			if (X1 - X0 < 1.0f || Y1 - Y0 < 1.0f) { break; }
+			PaperBrush.DrawAs = ESlateBrushDrawType::Image;
+			PaperBrush.Tiling = ESlateBrushTileType::Both;
+			PaperBrush.SetResourceObject(Tex);
+			PaperBrush.ImageSize = FVector2f(float(Tex->GetSizeX()) * Xf.K, float(Tex->GetSizeY()) * Xf.K);
+			FSlateDrawElement::MakeBox(Out, ++Layer, Geo(X0, Y0, X1, Y1), &PaperBrush, Fx(), FLinearColor(1.0f, 1.0f, 1.0f, Cmd.C.A * Xf.Alpha));
 			break;
 		}
 		case EType::Glint:
@@ -1798,6 +1986,31 @@ void WbApplyLook(const FWbUiTheme& Theme, FWbLook& L)
 	Px(TEXT("round"), L.Round); Px(TEXT("round-gap"), L.RoundGap); Px(TEXT("round-small"), L.RoundSmall);
 	Px(TEXT("progress-h"), L.ProgressH);
 	Px(TEXT("fs-stock"), L.FsStock); Px(TEXT("fs-num"), L.FsNum); Px(TEXT("fs-name"), L.FsName); Px(TEXT("fs-title"), L.FsTitle); Px(TEXT("fs-key"), L.FsKey);
+	if (GWbTicket)
+	{
+		// ticket (n5-ticket): cream ticket card, dark green-black ink, the teal kept as the one accent, oxblood for
+		// warnings and stamps (the painting art/2d/ui3/char_ticket). The card is sturdier (less see-through) than 2a's.
+		L.Card = FWbCol::Hex(0xF3EAD6, 0.97f);
+		L.CardSolid = FWbCol::Hex(0xF5EDDB, 0.99f);
+		L.Edge = FWbCol::Hex(0x2E3329, 0.46f);
+		L.EdgeIn = FWbCol::Hex(0xFFFDF6, 0.0f);
+		L.Well = FWbCol::Hex(0xF8F2E3, 0.92f);
+		L.WellEdge = FWbCol::Hex(0x2E3329, 0.36f);
+		L.WellHover = FWbCol::Hex(0xFCF8EE);
+		L.WellPress = FWbCol::Hex(0xE8DEC6);
+		L.WellActive = FWbCol::Hex(0xFBF6EA);
+		L.Ink = FWbCol::Hex(0x1F2A24);
+		L.Ink2 = FWbCol::Hex(0x4A5148);
+		L.Ink3 = FWbCol::Hex(0x8C8A7B);
+		L.Neg = FWbCol::Hex(0x962E22);
+		L.Locked = FWbCol::Hex(0xECE4D2, 0.5f);
+		L.Divider = FWbCol::Hex(0x24302A, 0.3f);
+		L.Trough = FWbCol::Hex(0x24302A, 0.08f);
+		L.Shadow = { { 0.0f, 2.0f, 6.0f, FWbCol::Hex(0x30281A, 0.26f) }, { 0.0f, 0.5f, 1.5f, FWbCol::Hex(0x30281A, 0.16f) } };
+		L.ShadowLift = { { 0.0f, 4.0f, 11.0f, FWbCol::Hex(0x30281A, 0.26f) }, { 0.0f, 1.0f, 2.0f, FWbCol::Hex(0x30281A, 0.16f) } };
+		L.ShadowTight = { { 0.0f, 1.0f, 2.0f, FWbCol::Hex(0x30281A, 0.16f) } };
+		L.PaperA = FWbTune::Get().F(TEXT("ui.paper"), L.PaperA);
+	}
 }
 
 FString FWbDraw::Num(int64 V)
@@ -1815,15 +2028,110 @@ FString FWbDraw::Num(int64 V)
 	return bNeg ? TEXT("-") + Out : Out;
 }
 
+void FWbDraw::Ticket(const FWbRect& R, const FWbCol& FillC, float NotchR, const FWbCol& EdgeC, int32 Rules, float Alpha, float Inset, float RuleAlpha, const FWbCol* RuleC)
+{
+	if (Alpha <= 0.0f || R.W <= 0.0f || R.H <= 0.0f) { return; }
+	if (GWbTicketDbg & 1) { Fill(R, FillC.MulA(Alpha)); Stroke(R, EdgeC.MulA(Alpha)); return; }
+	FCmd& Cmd = Add(EType::Ticket);
+	Cmd.R = R; Cmd.C = FillC.MulA(Alpha); Cmd.C2 = EdgeC.MulA(Alpha);
+	Cmd.C3 = (RuleC ? *RuleC : L.Rule).WithA((RuleAlpha < 0.0f ? L.RuleA : RuleAlpha) * Alpha);
+	Cmd.Radii = FVector4f(FMath::Max(0.0f, NotchR), 0, 0, 0);
+	Cmd.P0 = float((GWbTicketDbg & 4) ? 0 : Rules); Cmd.P1 = Inset < 0.0f ? L.RuleInset : Inset; Cmd.P2 = L.RuleGap;
+}
+
+void FWbDraw::Paper(const FWbRect& R, float Alpha)
+{
+	const float A = L.PaperA * Alpha;
+	if (!GWbTicket || A <= 0.0f || R.W <= 0.0f || R.H <= 0.0f) { return; }
+	FCmd& Cmd = Add(EType::Paper);
+	Cmd.R = R; Cmd.C = FWbCol(1, 1, 1, A);
+}
+
+void FWbDraw::Leader(float X0, float X1, float Y, float Alpha)
+{
+	if (X1 - X0 < 2.0f || Alpha <= 0.0f) { return; }
+	if (!GWbTicket) { Fill(FWbRect(X0, Y, X1 - X0, 1.0f / FMath::Max(Scale, 0.01f)), L.Divider.MulA(Alpha)); return; }
+	if (GWbTicketDbg & 2) { return; }
+	FCmd& Cmd = Add(EType::Dots);
+	Cmd.R = FWbRect(X0, Y, X1 - X0, 0.0f); Cmd.C = L.Rule.WithA(L.LeaderA * Alpha);
+	Cmd.P0 = FMath::RoundToFloat(2.4f * Scale); Cmd.P1 = 1.0f;
+}
+
+void FWbDraw::Stamp(float Cx, float Cy, float Size, float Alpha)
+{
+	const FWbRect R(Cx - Size * 0.5f, Cy - Size * 0.5f, Size, Size);
+	if (FWbUiPictures::Get().Has(FName(TEXT("mark_stamp")))) { Picture(FName(TEXT("mark_stamp")), R, FWbCol(0.86f, 0.8f, 0.8f, Alpha)); return; }     // a touch deeper: oxblood, not signal red
+	Stroke(R.Inset(Size * 0.06f), L.Stamp.MulA(Alpha), Size * 0.44f, FMath::Max(1.5f, Size * 0.09f), false);
+	IconBold(FName(TEXT("check")), R.X + Size * 0.22f, R.Y + Size * 0.22f, Size * 0.56f, L.Stamp.MulA(Alpha));
+}
+
+void FWbDraw::Tag(const FWbRect& R, const FWbCol& FillC, const FWbCol& EdgeC, float Alpha, const FWbCol* RuleC)
+{
+	if (!GWbTicket) { Fill(R, FillC.MulA(Alpha), 4.0f); Stroke(R, EdgeC.MulA(Alpha), 4.0f); return; }
+	const bool bRule = R.H >= 22.0f;
+	Ticket(R, FillC, FMath::Min(3.5f, R.H * 0.16f), EdgeC, bRule ? 1 : 0, Alpha, 2.0f, RuleC ? 0.55f : 0.28f, RuleC);
+	if (!RuleC) { Paper(R.Inset(1.0f), Alpha); }
+}
+
+void FWbDraw::Label(const FWbRect& R, float Alpha)
+{
+	if (!GWbTicket) { Fill(R, L.Well.MulA(Alpha), L.RadiusWell); Stroke(R, L.Edge.MulA(Alpha), L.RadiusWell); return; }
+	Ticket(R, L.Well, L.NotchWell, L.WellEdge, FMath::Min(R.W, R.H) >= 22.0f ? 1 : 0, Alpha, 2.5f, L.FrameA);
+	Paper(R.Inset(1.0f), 0.8f * Alpha);
+}
+
+void FWbDraw::DoneMark(float Cx, float Cy, float Radius, float Alpha)
+{
+	const float Ring = FMath::Max(1.5f, Radius * 0.18f);
+	Fill(FWbRect(Cx - Radius - Ring, Cy - Radius - Ring, 2.0f * (Radius + Ring), 2.0f * (Radius + Ring)), L.CardSolid.MulA(Alpha), Radius + Ring);
+	if (GWbTicket) { Stamp(Cx, Cy, 2.0f * Radius * 1.12f, Alpha); return; }
+	Fill(FWbRect(Cx - Radius, Cy - Radius, 2.0f * Radius, 2.0f * Radius), L.Accent.MulA(Alpha), Radius);
+	const float Is = Radius * 1.5f;
+	IconBold(FName(TEXT("check")), Cx - Is * 0.5f, Cy - Is * 0.5f, Is, FWbCol(1, 1, 1, Alpha), 0.7f);
+}
+
+void FWbDraw::TroubleMark(float Cx, float Cy, float Radius, float Alpha)
+{
+	const float Ring = FMath::Max(1.5f, Radius * 0.18f);
+	Fill(FWbRect(Cx - Radius - Ring, Cy - Radius - Ring, 2.0f * (Radius + Ring), 2.0f * (Radius + Ring)), L.CardSolid.MulA(Alpha), Radius + Ring);
+	const FWbCol C = GWbTicket ? L.Stamp : L.Neg;     // ticket: trouble takes the stamp's oxblood
+	Fill(FWbRect(Cx - Radius, Cy - Radius, 2.0f * Radius, 2.0f * Radius), C.MulA(Alpha), Radius);
+	const FWbFont F = GWbTicket ? FWbFont::Tight(FMath::RoundToFloat(Radius * 1.55f), 0.0f, 600) : FWbFont::W(700, FMath::RoundToFloat(Radius * 1.5f));
+	TextBox(Cx - Radius, Cy - Radius, 2.0f * Radius, TEXT("!"), F, FWbCol(1.0f, 0.98f, 0.94f, Alpha), 2.0f * Radius, 0.5f);
+}
+
+void FWbDraw::Eyelet(float Cx, float Cy, float Radius, float Alpha)
+{
+	// a small punched hole with its printed ring: a ring of ink round a slightly darker disc (what lies behind the label)
+	const FWbRect O(Cx - Radius, Cy - Radius, 2.0f * Radius, 2.0f * Radius);
+	Fill(O, L.Rule.WithA(0.10f * Alpha), Radius);
+	const FWbRect H = O.Inset(Radius * 0.42f);
+	Fill(H, FWbCol::Hex(0x5B5446, 0.55f * Alpha), H.W * 0.5f);
+	Stroke(O, L.Rule.WithA(0.45f * Alpha), Radius, 1.0f);
+}
+
 void FWbDraw::Card(const FWbRect& R, float Radius, bool bLift, float Alpha)
 {
 	if (Alpha <= 0.0f || R.W <= 0.0f || R.H <= 0.0f) { return; }
 	const float Rd = Radius < 0.0f ? L.Radius : Radius;
+	if (GWbTicket && Rd < 0.45f * FMath::Min(R.W, R.H))
+	{
+		// ticket: sturdy cream card, its corners cut in a small concave notch, a hair-thin edge, a printed double rule just
+		// inside (a single one on a small card, none on a chip), the paper's fine grain
+		const float N = Radius < 0.0f ? L.Notch : FMath::Min(Rd, L.Notch);
+		for (FWbShadowLayer Layer : (bLift ? L.ShadowLift : L.Shadow)) { Layer.C = Layer.C.MulA(Alpha); Shadow(R, Layer, N * 0.5f); }
+		const float Mn = FMath::Min(R.W, R.H);
+		const int32 Rules = Mn >= 56.0f ? 2 : Mn >= 30.0f ? 1 : 0;
+		Ticket(R, L.Card, N, L.Edge, Rules, Alpha, Rules == 1 ? 2.5f : -1.0f, Rules == 1 ? 0.3f : -1.0f);
+		Paper(R.Inset(1.0f), Alpha);
+		return;
+	}
 	for (FWbShadowLayer Layer : (bLift ? L.ShadowLift : L.Shadow)) { Layer.C = Layer.C.MulA(Alpha); Shadow(R, Layer, Rd); }
 	Fill(R, L.Card.MulA(Alpha), Rd);
 	Stroke(R, L.Edge.MulA(Alpha), Rd, 1.0f);
 	const float Px1 = 1.0f / FMath::Max(Scale, 0.01f);
 	Stroke(R.Inset(Px1), L.EdgeIn.MulA(Alpha), FMath::Max(0.0f, Rd - Px1), 1.0f);
+	if (GWbTicket && R.W >= 24.0f) { Stroke(R.Inset(2.5f), L.Rule.WithA(0.24f * Alpha), FMath::Max(0.0f, Rd - 2.5f), 1.0f); }     // ticket: a printed ring
 }
 
 void FWbDraw::Well(const FWbRect& R, EWbLook S, float Radius)
@@ -1842,6 +2150,18 @@ void FWbDraw::Well(const FWbRect& R, EWbLook S, float Radius)
 	{
 		for (const FWbShadowLayer& Layer : L.ShadowTight) { Shadow(R, FWbShadowLayer{ Layer.X, Layer.Y + 1.5f * Hv, Layer.Blur + 3.0f * Hv, Layer.C.MulA(0.7f * (1.0f - Pr)) }, Rd); }
 		if (Hv > 0.0f) { Shadow(R, FWbShadowLayer{ 0.0f, 3.0f, 9.0f, FWbCol::Hex(0x3C2A14, 0.16f * Hv * (1.0f - Pr)) }, Rd); }
+	}
+	if (GWbTicket)
+	{
+		// ticket: a small luggage label: lighter card, the tiny corner cut, a hair-thin edge and a hair-thin printed frame
+		// inside it; the grain; an eyelet at the top where the caller asks (the stock tray)
+		const float Fa = S == EWbLook::Locked ? 0.6f : 1.0f;
+		Ticket(R, Fc, L.NotchWell, L.WellEdge.MulA((S == EWbLook::Locked ? 0.6f : 1.0f + 0.5f * Hv)), FMath::Min(R.W, R.H) >= 22.0f ? 1 : 0, 1.0f, 2.5f, L.FrameA * Fa);
+		Paper(R.Inset(1.0f), 0.8f);
+		if (Pr > 0.0f) { Fill(R.Inset(1.0f), L.Rule.WithA(0.05f * Pr)); }
+		if (bEyelet) { Eyelet(R.X + R.W * 0.5f, R.Y + 5.5f, 2.4f, Fa); }
+		EndControl();
+		return;
 	}
 	Fill(R, Fc, Rd);
 	// slightly recessed: a soft darker line along the top inside, the edge all round
@@ -1915,7 +2235,7 @@ void FWbDraw::PictureButton(const FWbRect& R, FName Pic, EWbLook S, float Pulse,
 		const float Ps = FMath::RoundToFloat(R.W * 0.2f);
 		Padlock(R.R() - Ps * 0.75f - 3.0f, R.B() - Ps * 0.75f - 3.0f, Ps);
 	}
-	if (S == EWbLook::Active && !bNoActiveLine) { Fill(FWbRect(R.X + 5.0f, R.B() - 3.0f, R.W - 10.0f, 3.0f), L.Accent, 1.5f); }
+	if (S == EWbLook::Active && !bNoActiveLine) { Fill(FWbRect(R.X + 5.0f, R.B() - 3.0f, R.W - 10.0f, GWbTicket ? 2.0f : 3.0f), L.Accent, GWbTicket ? 0.0f : 1.5f); }     // ticket: an ink underline, square
 	EndControl();
 }
 
@@ -1935,7 +2255,7 @@ void FWbDraw::Tile(const FWbRect& R, FName Pic, EWbLook S, const TArray<FWbChipP
 	if (bCost)
 	{
 		const float Px1 = 1.0f / FMath::Max(Scale, 0.01f);
-		Fill(FWbRect(R.X + 8.0f, R.Y + PicH, R.W - 16.0f, Px1), L.Divider);
+		if (GWbTicket) { Leader(R.X + 8.0f, R.R() - 8.0f, R.Y + PicH); } else { Fill(FWbRect(R.X + 8.0f, R.Y + PicH, R.W - 16.0f, Px1), L.Divider); }
 		const float Ch = FMath::Min(20.0f, R.B() - (R.Y + PicH) - 4.0f);
 		const float Cw = ChipsW(Ch, Cost, EWbChip::Flat);
 		Chips(R.X + (R.W - Cw) * 0.5f, R.Y + PicH + (R.B() - (R.Y + PicH) - Ch) * 0.5f, Ch, Cost, EWbChip::Flat, S == EWbLook::Locked ? 0.5f : 1.0f);
@@ -1946,7 +2266,7 @@ void FWbDraw::Tile(const FWbRect& R, FName Pic, EWbLook S, const TArray<FWbChipP
 		const float Ps = FMath::RoundToFloat(FMath::Min(Pr.W, Pr.H) * 0.16f);
 		Padlock(Pr.R() - Ps * 0.75f - 2.0f, Pr.B() - Ps * 0.75f - 2.0f, Ps);
 	}
-	if (S == EWbLook::Active) { Fill(FWbRect(R.X + 6.0f, R.B() - 3.0f, R.W - 12.0f, 3.0f), L.Accent, 1.5f); }
+	if (S == EWbLook::Active) { Fill(FWbRect(R.X + 6.0f, R.B() - 3.0f, R.W - 12.0f, GWbTicket ? 2.0f : 3.0f), L.Accent, GWbTicket ? 0.0f : 1.5f); }
 	EndControl();
 }
 
@@ -1991,8 +2311,12 @@ float FWbDraw::Chips(float X, float Y, float H, const TArray<FWbChipPart>& Parts
 		const float W = ChipsW(H, Parts, Style);
 		const FWbRect R(X, Y - 3.0f, W, H + 6.0f);
 		for (FWbShadowLayer Layer : L.Shadow) { Layer.C = Layer.C.MulA(Alpha); Shadow(R, Layer, 4.0f); }
-		Fill(R, L.CardSolid.MulA(Alpha), 4.0f);
-		Stroke(R, L.Edge.MulA(Alpha), 4.0f, 1.0f);
+		if (GWbTicket) { Ticket(R, L.CardSolid, 3.0f, L.Edge, 0, Alpha); Paper(R.Inset(1.0f), Alpha); }     // ticket: a slip of card
+		else
+		{
+			Fill(R, L.CardSolid.MulA(Alpha), 4.0f);
+			Stroke(R, L.Edge.MulA(Alpha), 4.0f, 1.0f);
+		}
 		X += Cm.Pad;
 	}
 	for (int32 i = 0; i < Parts.Num(); ++i)
@@ -2008,9 +2332,13 @@ float FWbDraw::Chips(float X, float Y, float H, const TArray<FWbChipPart>& Parts
 			{
 				// pale and a little greyer than a chip in play (the mock-up's dimmed chip), still a card
 				for (FWbShadowLayer Layer : L.Shadow) { Layer.C = Layer.C.MulA(0.6f * Alpha); Shadow(R, Layer, L.Radius); }
-				Fill(R, L.Card.MulA(0.9f * Alpha), L.Radius);
-				Fill(R, FWbCol(L.Ink3.R, L.Ink3.G, L.Ink3.B, 0.16f * Alpha), L.Radius);
-				Stroke(R, L.Edge.MulA(0.8f * Alpha), L.Radius, 1.0f);
+				if (GWbTicket) { Ticket(R, FWbCol::Mix(L.Card, L.Ink3, 0.16f), L.Notch, L.Edge.MulA(0.8f), 1, 0.9f * Alpha, 2.5f, 0.2f); }
+				else
+				{
+					Fill(R, L.Card.MulA(0.9f * Alpha), L.Radius);
+					Fill(R, FWbCol(L.Ink3.R, L.Ink3.G, L.Ink3.B, 0.16f * Alpha), L.Radius);
+					Stroke(R, L.Edge.MulA(0.8f * Alpha), L.Radius, 1.0f);
+				}
 			}
 			const float Ls = FMath::RoundToFloat(H * (Style == EWbChip::Card ? 0.5f : 0.7f));
 			Icon(FName(TEXT("lock")), R.X + (W - Ls) * 0.5f, R.Y + (H - Ls) * 0.5f, Ls, L.Ink2.MulA(0.8f * Alpha));
@@ -2045,6 +2373,7 @@ void FWbDraw::RoundButton(const FWbRect& R, FName IconName, EWbLook S, const FWb
 	Fill(R, FWbCol::Mix(L.CardSolid, L.WellHover, Hv), Rd);
 	Stroke(R, L.Edge.MulA(1.0f + 0.4f * Hv), Rd, 1.0f);
 	if (Pr > 0.0f) { Fill(R.Inset(1.0f), L.WellPress.MulA(Pr), Rd - 1.0f); }
+	if (GWbTicket && R.W >= 20.0f) { Stroke(R.Inset(2.5f), L.Rule.WithA(0.26f), Rd - 2.5f, 1.0f); }     // ticket: a printed ring inside
 	if (S == EWbLook::Active) { Fill(R.Inset(1.0f), L.AccentWash, Rd - 1.0f); Stroke(R, L.Accent.MulA(0.7f), Rd, 1.5f, false); }
 	const float Is = FMath::RoundToFloat(R.W * 0.46f);
 	const FWbCol C = Ink ? *Ink : S == EWbLook::Active ? L.Accent : S == EWbLook::Locked ? L.Ink3 : L.Ink;
@@ -2065,12 +2394,7 @@ void FWbDraw::RoundPicture(const FWbRect& R, FName Pic, EWbLook S, bool bNew, bo
 	PictureOr(Pic, FallbackIcon, R.Inset(R.W * 0.17f), S == EWbLook::Locked, Alpha);
 	const float Dr = FMath::RoundToFloat(R.W * 0.12f);
 	const float Dx = R.R() - R.W * 0.13f, Dy = R.Y + R.W * 0.13f;
-	if (bAlert)
-	{
-		Fill(FWbRect(Dx - Dr - 1.5f, Dy - Dr - 1.5f, 2.0f * Dr + 3.0f, 2.0f * Dr + 3.0f), L.CardSolid.MulA(Alpha), Dr + 1.5f);
-		Fill(FWbRect(Dx - Dr, Dy - Dr, 2.0f * Dr, 2.0f * Dr), L.Neg.MulA(Alpha), Dr);
-		TextBox(Dx - Dr, Dy - Dr, 2.0f * Dr, TEXT("!"), FWbFont::W(700, FMath::RoundToFloat(Dr * 1.5f)), FWbCol(1.0f, 0.98f, 0.94f, Alpha), 2.0f * Dr, 0.5f);
-	}
+	if (bAlert) { TroubleMark(Dx, Dy, Dr, Alpha); }
 	else if (bNew) { NewDot(Dx, Dy, Dr, Alpha); }
 	EndControl();
 }
@@ -2095,10 +2419,23 @@ void FWbDraw::Progress(const FWbRect& R, float T, float Alpha, uint64 Key)
 		Done = M.Shot(Key ^ KDone, 520.0f);
 		if (Done < 1.0f) { const float Sw = WbEase::Bump(Done) * 0.3f; Rr = FWbRect(R.X, R.Y - R.H * Sw, R.W, R.H * (1.0f + 2.0f * Sw)); }
 	}
-	const float Rd = Rr.H * 0.5f;
-	Fill(Rr, L.Trough.MulA(Alpha), Rd);
-	if (Shown <= 0.0f) { return; }
-	const FWbRect Fr(Rr.X, Rr.Y, FMath::Max(Rr.H, Rr.W * Shown), Rr.H);
+	float Rd = Rr.H * 0.5f;
+	FWbRect Fr(Rr.X, Rr.Y, FMath::Max(Rr.H, Rr.W * Shown), Rr.H);
+	if (GWbTicket)
+	{
+		// ticket: a thin ruled track (a hair-thin printed frame) filled with ink, square at its ends
+		Fill(Rr, L.Trough.MulA(Alpha));
+		Stroke(Rr, L.Rule.WithA(0.5f * Alpha), 0.0f, 1.0f);
+		if (Shown <= 0.0f) { return; }
+		const FWbRect In = Rr.Inset(FMath::Min(2.0f, Rr.H * 0.22f));
+		Fr = FWbRect(In.X, In.Y, FMath::Max(1.0f, In.W * Shown), In.H);
+		Rd = 0.0f;
+	}
+	else
+	{
+		Fill(Rr, L.Trough.MulA(Alpha), Rd);
+		if (Shown <= 0.0f) { return; }
+	}
 	if (bLive && Done < 1.0f) { Shadow(Fr, FWbShadowLayer{ 0.0f, 0.0f, 9.0f, L.Accent.MulA(0.7f * WbEase::Bump(Done) * Alpha) }, 0.0f); }
 	Fill(Fr, L.Accent.MulA(Alpha), Rd);
 	if (bLive)
@@ -2131,6 +2468,15 @@ void FWbDraw::NewDot(float Cx, float Cy, float Radius, float Alpha)
 
 void FWbDraw::Divider(float X, float Y, float H)
 {
+	if (GWbTicket && (GWbTicketDbg & 2)) { return; }
+	if (GWbTicket && H > 2.0f)
+	{
+		// ticket: a column of fine dots, as a timetable divides its columns
+		FCmd& Cmd = Add(EType::Dots);
+		Cmd.R = FWbRect(X, Y, 0.0f, H); Cmd.C = L.Rule.WithA(L.LeaderA);
+		Cmd.P0 = FMath::RoundToFloat(2.4f * Scale); Cmd.P1 = 1.0f;
+		return;
+	}
 	Fill(FWbRect(X, Y, 1.0f / FMath::Max(Scale, 0.01f), H), L.Divider);
 }
 
@@ -2145,14 +2491,22 @@ void FWbDraw::NameTip(const FWbRect& Anchor, const FString& Name, const FString&
 	const float Y = bAbove ? FMath::Max(6.0f, Anchor.Y - H - 8.0f) : FMath::Min(ScreenH - H - 6.0f, Anchor.B() + 8.0f);
 	const FWbRect R(X, Y, W, H);
 	for (const FWbShadowLayer& Layer : L.ShadowLift) { Shadow(R, Layer, 5.0f); }
-	Fill(R, L.CardSolid, 5.0f);
-	Stroke(R, L.Edge, 5.0f, 1.0f);
+	if (GWbTicket) { Ticket(R, L.CardSolid, 3.5f, L.Edge, 0); Paper(R.Inset(1.0f)); }     // ticket: a slip of card
+	else
+	{
+		Fill(R, L.CardSolid, 5.0f);
+		Stroke(R, L.Edge, 5.0f, 1.0f);
+	}
 	TextBox(X + 10.0f, Y, H, Name, Fn, L.Ink);
 	if (Kw > 0.0f)
 	{
 		const FWbRect K(X + 10.0f + Nw + 8.0f, Y + 5.0f, Kw, H - 10.0f);
-		Fill(K, L.Trough, 3.0f);
-		Stroke(K, L.Edge.MulA(0.7f), 3.0f, 1.0f);
+		if (GWbTicket) { Stroke(K, L.Rule.WithA(0.45f), 0.0f, 1.0f); }     // ticket: the key in a small printed box
+		else
+		{
+			Fill(K, L.Trough, 3.0f);
+			Stroke(K, L.Edge.MulA(0.7f), 3.0f, 1.0f);
+		}
 		TextBox(K.X, K.Y, K.H, Key, Fk, L.Ink2, K.W, 0.5f);
 	}
 }

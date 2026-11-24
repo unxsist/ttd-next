@@ -277,7 +277,9 @@ void FWbHud::StockStrip(float Dt)
 		D.Touch(WbKey(TEXT("stock_chip"), Good), Wr, bHov, false, false);
 		D.BeginControl(Wr);
 		if (bBump) { D.PushXf(FVector2f(0.0f, 0.0f), 1.0f + FMath::Clamp(Bump, -0.12f, 0.16f), FVector2f(Wr.X + Wr.W * 0.5f, Wr.Y + Wr.H * 0.5f), 1.0f); }
+		D.bEyelet = true;     // ticket: the tray's wells are luggage labels with an eyelet
 		D.Well(Wr, bHov ? EWbLook::Hover : EWbLook::Normal);
+		D.bEyelet = false;
 		const FName Pile = PileName(*G, Size);
 		const float Have = D.M.To(WbKey(TEXT("stock_have"), Good), Show > 0 ? 1.0f : 0.3f, 90.0f);     // nothing in stock: the little pile faint
 		if (!Pile.IsNone()) { D.Picture(Pile, Wr.Inset(2.0f), FWbCol(1.0f, 1.0f, 1.0f, Have)); }
@@ -323,8 +325,17 @@ void FWbHud::StockStrip(float Dt)
 			const FWbRect Lr(Wr.X, Cy + CountH + 2.0f, Ws, LineH);
 			const float T = Dd->Need > 0 ? FMath::Clamp(float(Dd->Have) / float(Dd->Need), 0.0f, 1.0f) : 1.0f;
 			const float Te = D.M.To(WbKey(TEXT("stock_deed"), Good), T, 60.0f);
-			D.Fill(Lr, L.Trough, LineH * 0.5f);
-			if (Te > 0.0f) { D.Fill(FWbRect(Lr.X, Lr.Y, FMath::Max(LineH, Lr.W * Te), LineH), FWbCol::Mix(L.Accent, WarnC, Warn), LineH * 0.5f); }
+			if (GWbTicket)
+			{
+				// ticket: a thin ruled track filled with ink
+				D.Stroke(Lr.Inset(-1.0f), L.Rule.WithA(0.4f), 0.0f, 1.0f);
+				if (Te > 0.0f) { D.Fill(FWbRect(Lr.X, Lr.Y, FMath::Max(1.0f, Lr.W * Te), LineH), FWbCol::Mix(L.Accent, WarnC, Warn)); }
+			}
+			else
+			{
+				D.Fill(Lr, L.Trough, LineH * 0.5f);
+				if (Te > 0.0f) { D.Fill(FWbRect(Lr.X, Lr.Y, FMath::Max(LineH, Lr.W * Te), LineH), FWbCol::Mix(L.Accent, WarnC, Warn), LineH * 0.5f); }
+			}
 		}
 		Panes.Add(Col);
 		Ctls.Add({ FName(*FString::Printf(TEXT("stock_%d"), Good)), Col, false, true });     // hover only (scripts: ui:stock_<good>)
@@ -426,7 +437,7 @@ void FWbHud::StockPanelDraw(const FWbRect& Tray, const FWbRect& MoreWell)
 	for (int32 A = 0; A < Rows.Num(); ++A)
 	{
 		if (Rows[A].Num() == 0) { continue; }
-		if (Drawn++ > 0) { D.Fill(FWbRect(P.X + Pad, Y - 5.0f, P.W - 2.0f * Pad, 1.0f / FMath::Max(Scale, 0.01f)), L.Divider); }
+		if (Drawn++ > 0) { D.Leader(P.X + Pad, P.R() - Pad, Y - 5.0f); }
 		D.TextBox(P.X + Pad, Y, Wc, Roman(A + 1), FWbFont::W(600, 12.0f), L.Ink3, NumW - 4.0f, 0.0f);
 		float X = P.X + Pad + NumW;
 		for (const FWbStockChip* Cp : Rows[A])
@@ -541,7 +552,7 @@ void FWbHud::StockCard()
 	const FWbRect R(X, Y, Wd, Ht);
 	const FWbArrive Arrive(D, WbKey(TEXT("stock_card"), StockCardGood), R, bStockCardSide ? EWbArrive::FromLeft : EWbArrive::Drop);
 	D.Card(R, -1.0f, true);
-	D.Fill(R, L.CardSolid.WithA(0.5f), L.Radius);
+	if (!GWbTicket) { D.Fill(R, L.CardSolid.WithA(0.5f), L.Radius); }     // ticket: the card is solid enough
 	if (!bStockCardSide)
 	{
 		const float Nx = FMath::Clamp(A.X + A.W * 0.5f, R.X + 12.0f, R.R() - 12.0f);
@@ -562,7 +573,7 @@ void FWbHud::StockCard()
 		D.Icon(TEXT("time"), R.R() - Pad - Ew - 19.0f, Cy + (HeadH - 15.0f) * 0.5f, 15.0f, L.Ink2);
 	}
 	Cy += HeadH;
-	auto Rule = [&]() { D.Fill(FWbRect(R.X + Pad, Cy + 3.0f, R.W - 2.0f * Pad, 1.0f / FMath::Max(Scale, 0.01f)), L.Divider); };
+	auto Rule = [&]() { D.Leader(R.X + Pad, R.R() - Pad, Cy + 3.0f); };     // ticket: a dotted rule
 	// in and out a minute
 	if (bFlow)
 	{

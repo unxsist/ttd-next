@@ -444,29 +444,38 @@ void AWbChainDraw::TickDraw(float Dt)
 		else if (S.KindId == TEXT("ironworks")) { Chimneys.Add(SiteXf(S.Tiles, S.Turn).TransformPosition(FVector(900.0, -1600.0, 3000.0))); }
 		// step 3: the brickworks' one tall chimney from the kiln's middle (28 m), the steelworks' two slender ones; the
 		// art's smoke points come with s3-art (the sidecars), these follow the plan's sizes until then
-		else if (S.KindId == TEXT("brickworks")) { Chimneys.Add(SiteXf(S.Tiles, S.Turn).TransformPosition(FVector(0.0, 0.0, 2800.0))); }
-		else if (S.KindId == TEXT("steelworks")) { const FTransform Sx = SiteXf(S.Tiles, S.Turn); Chimneys.Add(Sx.TransformPosition(FVector(-1600.0, 1200.0, 2800.0))); Chimneys.Add(Sx.TransformPosition(FVector(-800.0, 1200.0, 2800.0))); }
+		else if (S.KindId == TEXT("brickworks")) { Chimneys.Add(SiteXf(S.Tiles, S.Turn).TransformPosition(FVector(0.0, 470.0, 2800.0))); }
+		else if (S.KindId == TEXT("steelworks")) { const FTransform Sx = SiteXf(S.Tiles, S.Turn); Chimneys.Add(Sx.TransformPosition(FVector(100.0, -1860.0, 2800.0))); Chimneys.Add(Sx.TransformPosition(FVector(700.0, -1860.0, 2800.0))); }
+		else if (S.KindId == TEXT("clay_pit")) { Chimneys.Add(SiteXf(S.Tiles, S.Turn).TransformPosition(FVector(1260.0, 1340.0, 520.0))); }     // the drum shed's stove pipe
 	}
 	Smoke(Chimneys);
 	// 2b: the ironworks' casting floor glows while one works and dims to nothing when all stand (the art's emissive
-	// slot wk_glow, its parameter Glow; one material for all of them)
+	// slot wk_glow, its parameter Glow; one material a kind). Step 3: the brickworks' wickets and the steelworks'
+	// converter pit the same, each kind by its own works
 	{
-		bool bIron = false;
-		for (const FWbSite& S : Ch.Sites()) { bIron |= S.KindId == TEXT("ironworks") && S.bWorking; }
-		GlowNow = FMath::FInterpTo(GlowNow, bIron ? 1.0f : 0.0f, Dt, 1.2f);
-		if (!GlowMid)
-		{
-			if (const TObjectPtr<UInstancedStaticMeshComponent>* Iw = Sites.Find(TEXT("wk_ironworks")))
-			{
-				const int32 Slot = *Iw ? (*Iw)->GetMaterialIndex(TEXT("wk_glow")) : INDEX_NONE;
-				if (Slot != INDEX_NONE) { GlowMid = (*Iw)->CreateDynamicMaterialInstance(Slot); }
-			}
-		}
+		static const TCHAR* const GlowKinds[3] = { TEXT("ironworks"), TEXT("brickworks"), TEXT("steelworks") };
 		// life-works (one line in game-age's file, 2b-status.md): the glow breathes as iron runs, a slow swell with a
 		// quicker flicker on it (life.works_glow_pulse: how deep, 0 steady)
 		const double GlowT = FPlatformTime::Seconds();
 		const float GlowPulse = 1.0f - FWbTune::Get().F(TEXT("life.works_glow_pulse"), 0.3f) * (0.5f + 0.33f * float(FMath::Sin(GlowT * 1.7)) + 0.17f * float(FMath::Sin(GlowT * 7.3)));
-		if (GlowMid) { GlowMid->SetScalarParameterValue(TEXT("Glow"), GlowNow * GlowPulse); }
+		for (int32 k = 0; k < 3; ++k)
+		{
+			bool bOn = false;
+			for (const FWbSite& S : Ch.Sites()) { bOn |= S.KindId == GlowKinds[k] && S.bWorking; }
+			float& Now2 = GlowNowK[k];
+			Now2 = FMath::FInterpTo(Now2, bOn ? 1.0f : 0.0f, Dt, 1.2f);
+			TObjectPtr<UMaterialInstanceDynamic>& Mid = k == 0 ? GlowMid : GlowMidK[k];
+			if (!Mid)
+			{
+				if (const TObjectPtr<UInstancedStaticMeshComponent>* Iw = Sites.Find(FName(*(FString(TEXT("wk_")) + GlowKinds[k]))))
+				{
+					const int32 Slot = *Iw ? (*Iw)->GetMaterialIndex(TEXT("wk_glow")) : INDEX_NONE;
+					if (Slot != INDEX_NONE) { Mid = (*Iw)->CreateDynamicMaterialInstance(Slot); }
+				}
+			}
+			if (Mid) { Mid->SetScalarParameterValue(TEXT("Glow"), Now2 * GlowPulse); }
+		}
+		GlowNow = GlowNowK[0];
 	}
 	NodeEvent(Dt);
 	if (Key == LastKey && !bSettling) { return; }
@@ -522,13 +531,13 @@ void AWbChainDraw::TickDraw(float Dt)
 		{
 			// step 3: the clay pit, its heap by the stage by what waits (art-age2's wk_claypit)
 			Part(TEXT("wk_claypit")); Part(TEXT("wk_claypit_clay"), In);
-			CraneAt = FVector(1340.0, 1260.0, 0.0);
+			CraneAt = FVector(1340.0, -1260.0, 0.0);
 		}
 		else if (S.KindId == TEXT("brickworks"))
 		{
 			// step 3: the brickworks: its clay heap (in) and its stacks of bricks on pallets (out)
 			Part(TEXT("wk_brickworks")); Part(TEXT("wk_brickworks_clay"), In); Part(TEXT("wk_brickworks_bricks"), FMath::Clamp(S.Stack, 0, 4));
-			CraneAt = FVector(1900.0, 2000.0, 110.0);
+			CraneAt = FVector(1900.0, 2190.0, 110.0);
 		}
 		else if (S.KindId == TEXT("steelworks"))
 		{

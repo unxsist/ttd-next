@@ -1,0 +1,87 @@
+# tr-footage t11 (round 2 finals): H1 the hero close up, W5_c the end shot over the inlet bridge, B6_c signals placed
+# close and passed at once (one train cycle each, on the hero line), the sound of H1 and W5_c, W4b_b the time lapse
+#   tools/trailer/run.sh tr-t11 tools/game/scripts/trailer_t11.txt
+preset 3
+play
+console wb.FilmQuality 95
+loadfile C:/ttd/trailer/stage/tr_s2_hero.sav
+waitsec 8
+speed 1
+hud off
+console wb.Set cam.min_tiles 3
+# ---- H1: close and low with the loaded log train along the round lake (tilt 12, 5 -> 4.5 tiles, a slight orbit) ----
+console wb.Set cam.tilt 12
+cam 86 70.5 -115 5
+until unload 5 0 900
+until load 5 1 900
+until at 5 85.5,70,0.8 600
+filmtrain H1 12 60 5 1.1 0.35 -118 5 1.0 0.3 -102 4.5
+# ---- W5_c: from behind, the loaded train steams away west over the inlet bridge (tilt 18) ----
+console wb.Set cam.tilt 18
+cam 63.5 70.5 180 13
+until unload 5 0 900
+until load 5 1 900
+until at 5 74,70,0.8 600
+film W5_c 14 60 63.5 70.5 180 13 63 70.5 180 14.5
+# ---- B6_c: signals dragged close beside the line, the loaded train passes them at once ----
+console wb.Set cam.tilt 24
+console wb.Set cam.min_tiles 12
+console wb.Set cam.min_tiles 3
+cam 79.5 70.6 -100 9
+hud on
+uiscale 120
+console wb.CapturePointer 54
+xmouse 2300 300
+until unload 5 0 900
+until load 5 1 900
+until at 5 86,73,0.8 600
+filmui B6_c 11 60
+wait 20
+xglide ui:tool_signal 28
+wait 6
+xclick
+wait 8
+sigkind 0
+wait 4
+xglide tile:82.5,70.5 30
+wait 6
+xdrag tile:82.5,70.5 tile:77.5,70.5 36 ease
+expect exec_ok
+xglide 2300 300 40
+filmend
+xkey Escape
+console wb.CapturePointer 0
+hud off
+# ---- the sound of H1 and W5_c: the same paths in real time on the next cycles ----
+console t.MaxFPS 60
+filmsound on
+console wb.Set cam.tilt 12
+until unload 5 0 900
+until load 5 1 900
+until at 5 85.5,70,0.8 600
+filmtrain H1 12 60 5 1.1 0.35 -118 5 1.0 0.3 -102 4.5
+filmend
+console wb.Set cam.tilt 18
+until unload 5 0 900
+until load 5 1 900
+until at 5 74,70,0.8 600
+film W5_c 14 60 63.5 70.5 180 13 63 70.5 180 14.5
+filmend
+filmsound off
+console t.MaxFPS 0
+console wb.Set cam.min_tiles 12
+# ---- W4b_b: the time lapse, lower over Norria's throat and the junction, game speed 4 and warp 16 (16x) ----
+loadfile demo.wbsave
+waitsec 8
+screen none
+hud off
+speed 4
+console wb.Set cam.tilt 32
+cam 77 52.5 -40 22
+wait 60
+warp 16
+film W4b_b 12 60 77 52.5 -38 22 77.5 52.8 -46 20.5
+warp 1
+speed 1
+console wb.Set cam.tilt 38
+quit

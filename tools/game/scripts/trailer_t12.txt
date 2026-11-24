@@ -1,0 +1,40 @@
+# tr-footage t12: W5_d, W5_e: the end shot with the track off-centre (upper middle left calm for the title), on two
+# loaded crossings of the inlet bridge; then the sound of the end shot (W5_d's path)
+#   tools/trailer/run.sh tr-t12 tools/game/scripts/trailer_t12.txt
+preset 3
+play
+console wb.FilmQuality 95
+loadfile C:/ttd/trailer/stage/tr_s2_hero.sav
+waitsec 8
+speed 1
+hud off
+console wb.Set cam.tilt 18
+cam 62 67.6 172 14
+wait 30
+jshot w5d_frame
+cam 62 73.4 188 14
+wait 30
+jshot w5e_frame
+# W5_d: focus north of the line, turned a little: the track runs from the lower right toward the upper right
+cam 63.5 67.6 172 13
+until unload 5 0 900
+until load 5 1 900
+until at 5 74,70,0.8 600
+film W5_d 14 60 63.5 67.6 172 13 63 67.4 172 14.5
+# W5_e: the mirror: focus south of the line, the track on the left
+cam 63.5 73.4 188 13
+until unload 5 0 900
+until load 5 1 900
+until at 5 74,70,0.8 600
+film W5_e 14 60 63.5 73.4 188 13 63 73.6 188 14.5
+# the sound of the end shot (the same train, real time)
+console t.MaxFPS 60
+filmsound on
+until unload 5 0 900
+until load 5 1 900
+until at 5 74,70,0.8 600
+film W5_d 14 60 63.5 67.6 172 13 63 67.4 172 14.5
+filmend
+filmsound off
+console wb.Set cam.tilt 38
+quit

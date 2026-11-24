@@ -65,6 +65,8 @@ action research_close
 wait 4
 bail
 # ---- 3. the brick chain by its ghosts ----
+# (a second tank engine costs timber and the fixture holds 31: granted by the test hook)
+hook grant timber 300
 expect guide place_brickworks
 expect ghostkind 6
 chain cam ghost:0 -40 36

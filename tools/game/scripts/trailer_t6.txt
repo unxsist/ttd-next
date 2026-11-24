@@ -1,0 +1,30 @@
+# tr-footage t6: the demo railway (the notes of step demo-railway): the network from high (W4), as a time lapse (W4b), and
+# two trains passing at the signalled loop on the Sallia branch (B6_pass)
+#   tools/trailer/run.sh tr-t6 tools/game/scripts/trailer_t6.txt
+preset 3
+play
+console wb.FilmQuality 95
+loadfile demo.wbsave
+waitsec 8
+screen none
+speed 1
+hud off
+cam 80 58 -50 46
+wait 120
+film W4 14 60 80 58 -50 46 80 60 -62 68
+speed 1
+cam 80 58 -50 46
+wait 60
+warp 6
+film W4b 14 60 80 58 -50 46 80 60 -62 68
+warp 1
+# ---- B6_pass: the two branch trains meet at the passing loop (column 61, rows 79-83) ----
+cam 61 81 -40 18
+until at 7 61,76,3 900
+until at 8 61,86,10 60
+film B6_pass 14 60 61 80 -36 18 61 81.5 -44 16
+cam 61 81 -40 18
+until at 8 61,76,3 900
+until at 7 61,86,10 60
+film B6_pass_b 14 60 61 80 -36 18 61 81.5 -44 16
+quit

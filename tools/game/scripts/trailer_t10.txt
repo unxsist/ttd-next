@@ -1,0 +1,90 @@
+# tr-footage t10 (round 2 tests): cloud shadows off/on/strong at wide zooms; W5_c framings; H1 heights and distances
+# (short filmtrains on the loaded hero train along the round lake); the time lapse's speed on the demo
+#   tools/trailer/run.sh tr-t10 tools/game/scripts/trailer_t10.txt
+preset 3
+play
+console wb.FilmQuality 95
+loadfile C:/ttd/trailer/stage/tr_s5_late.sav
+waitsec 8
+speed 1
+hud off
+cam 90 80 -45 60
+wait 40
+console wb.Set cloud.shadows 0
+wait 20
+jshot cs60_off
+console wb.Set cloud.shadows 1
+wait 20
+jshot cs60_on
+console wb.Set cloud.shadow 0.95
+console wb.Set cloud.shadow_coverage 0.5
+console wb.Set cloud.shadow_softness 0.08
+wait 20
+jshot cs60_strong
+cam 70 70 -45 110
+wait 40
+jshot cs110_strong
+console wb.Set cloud.shadow 0.6
+console wb.Set cloud.shadow_coverage 0.42
+console wb.Set cloud.shadow_softness 0.22
+wait 20
+jshot cs110_on
+console wb.Set cloud.shadows 0
+wait 20
+jshot cs110_off
+console wb.Set cloud.shadows 1
+# W5_c framings
+console wb.Set cam.tilt 18
+cam 119 74 -90 14
+wait 30
+jshot w5c_ore_t18_14
+console wb.Set cam.tilt 14
+cam 119 72 -90 14
+wait 30
+jshot w5c_ore_t14_14
+console wb.Set cam.tilt 18
+cam 74 70.5 0 14
+wait 30
+jshot w5c_lake_east_t18
+cam 66 70.5 180 14
+wait 30
+jshot w5c_bridge_west_t18
+cam 86 74 -90 14
+wait 30
+jshot w5c_camp3_north_t18
+console wb.Set cam.tilt 38
+# H1 trials on the loaded hero train (train 5) along the round lake, heading west on row 70
+loadfile C:/ttd/trailer/stage/tr_s2_hero.sav
+waitsec 8
+speed 1
+console wb.Set cam.min_tiles 3
+until unload 5 0 900
+until load 5 1 900
+until at 5 85,70,1.0 600
+console wb.Set cam.tilt 30
+filmtrain H1a 1.5 60 5 1.3 0.6 -100 9 1.3 0.6 -100 9
+console wb.Set cam.tilt 22
+filmtrain H1b 1.5 60 5 1.2 0.5 -105 7 1.2 0.5 -105 7
+console wb.Set cam.tilt 16
+filmtrain H1c 1.5 60 5 1.1 0.4 -110 5.5 1.1 0.4 -110 5.5
+console wb.Set cam.tilt 12
+filmtrain H1d 1.5 60 5 1.0 0.3 -115 4.5 1.0 0.3 -115 4.5
+console wb.Set cam.tilt 38
+console wb.Set cam.min_tiles 12
+# the time lapse on the demo: Norria's throat and the junction
+loadfile demo.wbsave
+waitsec 8
+screen none
+speed 1
+console wb.Set cam.tilt 34
+cam 78 53 -40 24
+wait 60
+speed 4
+warp 8
+film TLa 3 60 78 53 -40 24 78 53 -40 24
+warp 16
+film TLb 3 60 78 53 -40 24 78 53 -40 24
+warp 1
+speed 1
+console wb.Set cam.tilt 38
+quit

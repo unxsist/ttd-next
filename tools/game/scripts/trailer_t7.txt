@@ -1,0 +1,294 @@
+# tr-footage t7: the sound pass of the building and research shots (B3_b, B1_b, B7, B4_b, B5_b, B5_leave, R1, R2, R3, B2,
+# B6): the same lines as their films, in real time at 60 frames a second, each film line only an audio mark
+# (tools/trailer/sound.sh cuts them); then C1_b, a film of the loaded log train pulling out of the camp's station
+#   tools/trailer/run.sh tr-t7 tools/game/scripts/trailer_t7.txt
+preset 3
+world camps 1
+world mines 1
+seed 1
+play
+speed 1
+waitsec 4
+uiscale 120
+console wb.FilmQuality 95
+console wb.CapturePointer 54
+console t.MaxFPS 60
+filmsound on
+
+chain plan
+expect plan
+# ---- B3_b: the station beside the camp, where the guide's ghost stands ----
+chain cam plan:camp -40 20
+xmouse 2300 640
+wait 40
+filmui B3_b 9 60
+wait 100
+xglide ui:tool_station 32
+wait 10
+xclick
+wait 14
+xglide plan:a0 34
+wait 8
+xdrag plan:a0 plan:a1 36 ease
+expect exec_ok
+filmend
+chain cam plan:mid -35 34
+wait 10
+xdrag plan:b0 plan:b1 20
+expect exec_ok
+xkey Escape
+wait 6
+# ---- B1_b: the line, one long eased drag ----
+chain cam plan:mid -38 26
+xmouse 2500 500
+wait 40
+filmui B1_b 10 60
+wait 90
+xglide ui:tool_track 30
+wait 8
+xclick
+wait 12
+xglide plan:line0 40
+wait 10
+xdrag plan:line0 plan:line1 80 ease
+expect exec_ok
+filmend
+xkey Escape
+wait 6
+# ---- B7: the sawmill placed from the works tray ----
+chain cam plan:works -40 20
+xmouse 2400 560
+wait 40
+filmui B7 8 60
+wait 80
+xglide ui:tool_works 30
+wait 6
+xclick
+wait 16
+xglide ui:works_kind_0 24
+wait 4
+xclick
+wait 10
+xglide plan:works 36
+wait 12
+xclick
+expect exec_ok
+filmend
+xkey Escape
+wait 6
+expect works 1
+# ---- B4_b: the depot and the picture list ----
+chain cam plan:depot -40 16
+xmouse 2400 520
+wait 40
+filmui B4_b 13 60
+wait 80
+xglide ui:tool_depot 30
+wait 8
+xclick
+wait 10
+xglide plan:depot 30
+wait 10
+xclick
+wait 30
+expect depots 1
+xkey Escape
+wait 10
+xglide plan:depot 16
+wait 4
+xclick
+wait 22
+xglide ui:depot_new 26
+wait 4
+xclick
+wait 18
+xglide ui:buy_0 26
+wait 4
+xclick
+wait 16
+xglide ui:buy_5 26
+wait 4
+xclick
+wait 12
+xclick
+wait 12
+xclick
+wait 12
+xclick
+wait 60
+filmend
+# ---- B5_b: orders by clicking the two stations; B5_leave: the train out of the depot, close ----
+chain cam plan:mid -38 30
+wait 30
+filmui B5_b 11 60
+wait 60
+xglide ui:depot_open 26
+wait 4
+xclick
+wait 18
+xglide ui:order_add 26
+wait 4
+xclick
+wait 12
+xglide plan:a0 40
+wait 6
+xclick
+wait 14
+xglide plan:b1 44
+wait 6
+xclick
+wait 14
+xglide ui:order_full_load_0 34
+wait 4
+xclick
+wait 12
+xglide ui:train_go 26
+wait 4
+xclick
+wait 40
+filmend
+xkey Escape
+xkey Escape
+console wb.CapturePointer 0
+chain cam plan:depot -40 13
+filmui B5_leave 9 60
+wait 540
+filmend
+expect trains 1
+# ---- R1: the research screen opened, Coal's deed completing, the stamp ----
+loadfile C:/ttd/trailer/stage/tr_m1_precoal.sav
+speed 0
+waitsec 7
+hud on
+console wb.CapturePointer 54
+cam 62 88 -40 22
+xmouse 2200 560
+wait 30
+speed 1
+waitsec 9
+filmui R1 15 60
+wait 70
+xglide ui:research_open 34
+wait 6
+xclick
+wait 20
+xglide 1720 520 50
+filmend
+expect node 6 open
+xkey Escape
+wait 6
+# ---- R2: Iron opens, the works button wakes, the ironworks placed at once ----
+loadfile C:/ttd/trailer/stage/tr_m2_preiron.sav
+speed 0
+waitsec 7
+cam 122 96 -40 24
+xmouse 2300 480
+wait 30
+speed 1
+waitsec 11
+filmui R2 19 60
+wait 600
+xglide ui:tool_works 34
+wait 6
+xclick
+wait 16
+xglide ui:works_kind_1 26
+wait 6
+xclick
+wait 10
+xglide tile:123.6,95.5 40
+wait 14
+xclick
+wait 10
+expect exec_ok
+filmend
+xkey Escape
+console wb.CapturePointer 0
+# ---- R3: the age's gate opens, the card with its stamps ----
+loadfile C:/ttd/trailer/stage/tr_m3_pregate.sav
+speed 0
+waitsec 7
+cam 84 90 -40 34
+wait 30
+speed 1
+waitsec 14
+filmui R3 18 60
+wait 1080
+filmend
+jshot r3_after
+# ---- B2 = C4: a bridge over the round lake, dragged with the bridge tool, the stock paying timber ----
+loadfile C:/ttd/trailer/stage/tr_s5_late.sav
+waitsec 8
+speed 1
+hud on
+console wb.CapturePointer 54
+cam 82.5 67.5 -40 20
+xmouse 2500 520
+wait 40
+filmui B2 10 60
+wait 90
+xglide ui:tool_bridge 30
+wait 8
+xclick
+wait 12
+xglide tile:78.5,67.5 40
+wait 8
+xdrag tile:78.5,67.5 tile:87.5,67.5 50 ease
+expect exec_ok
+filmend
+xkey Escape
+console wb.CapturePointer 0
+# ---- B6 (part one): a row of signals dragged along the hero line ----
+hud on
+console wb.CapturePointer 54
+cam 78.5 70.5 -40 16
+xmouse 2400 500
+wait 40
+filmui B6_b 9 60
+wait 80
+xglide ui:tool_signal 32
+wait 8
+xclick
+wait 14
+xglide tile:81.5,70.5 40
+wait 8
+xdrag tile:81.5,70.5 tile:75.5,70.5 50 ease
+expect exec_ok
+filmend
+xkey Escape
+filmsound off
+console t.MaxFPS 0
+# ---- C1_b: the loaded log train pulls out of the camp's station, the logs on its wagons ----
+loadfile C:/ttd/trailer/stage/tr_s2_hero.sav
+waitsec 8
+speed 1
+hud on
+console wb.CapturePointer 0
+cam 66 88.5 -40 12
+until unload 1 0 900
+until load 1 1 900
+until status 1 train_heading 900
+film C1_b 10 60 65.5 88.6 -38 11.5 67.5 88.6 -46 12
+# ---- B6_b: the signal drag again, filmed ----
+loadfile C:/ttd/trailer/stage/tr_s5_late.sav
+waitsec 8
+speed 1
+# ---- B6 (part one): a row of signals dragged along the hero line ----
+hud on
+console wb.CapturePointer 54
+cam 78.5 70.5 -40 16
+xmouse 2400 500
+wait 40
+filmui B6_b 9 60
+wait 80
+xglide ui:tool_signal 32
+wait 8
+xclick
+wait 14
+xglide tile:81.5,70.5 40
+wait 8
+xdrag tile:81.5,70.5 tile:75.5,70.5 50 ease
+expect exec_ok
+filmend
+xkey Escape
+quit

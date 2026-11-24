@@ -1,0 +1,66 @@
+# tr-footage t13: B6_d: signals placed close beside the line, seen along the track (their faces), the sun behind, the
+# loaded train passing them at once; then the same lines again on a reload with filmsound on (its sound)
+#   tools/trailer/run.sh tr-t13 tools/game/scripts/trailer_t13.txt
+preset 3
+play
+console wb.FilmQuality 95
+uiscale 120
+loadfile C:/ttd/trailer/stage/tr_s2_hero.sav
+waitsec 8
+speed 1
+console wb.Set cam.min_tiles 3
+console wb.Set cam.tilt 26
+hud off
+cam 79.5 70.7 20 8
+wait 30
+jshot b6d_frame
+hud on
+console wb.CapturePointer 54
+xmouse 2300 300
+until unload 5 0 900
+until load 5 1 900
+until at 5 86,73,0.8 600
+filmui B6_d 11 60
+wait 20
+xglide ui:tool_signal 28
+wait 6
+xclick
+wait 8
+sigkind 0
+wait 4
+xglide tile:83.5,70.5 30
+wait 6
+xdrag tile:83.5,70.5 tile:79.5,70.5 36 ease
+expect exec_ok
+xglide 2300 300 40
+filmend
+xkey Escape
+# the sound: the same lines in real time on a reload
+loadfile C:/ttd/trailer/stage/tr_s2_hero.sav
+waitsec 8
+speed 1
+cam 79.5 70.7 20 8
+console t.MaxFPS 60
+filmsound on
+xmouse 2300 300
+until unload 5 0 900
+until load 5 1 900
+until at 5 86,73,0.8 600
+filmui B6_d 11 60
+wait 20
+xglide ui:tool_signal 28
+wait 6
+xclick
+wait 8
+sigkind 0
+wait 4
+xglide tile:83.5,70.5 30
+wait 6
+xdrag tile:83.5,70.5 tile:79.5,70.5 36 ease
+xglide 2300 300 40
+filmend
+filmsound off
+console wb.CapturePointer 0
+console wb.Set cam.tilt 38
+console wb.Set cam.min_tiles 12
+quit

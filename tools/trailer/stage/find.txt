@@ -1,0 +1,224 @@
+# tr-footage: the trailer's stage on seed 1 (world: towns, rivers, fields, camps, mines), played as core/tests/scripts/age-first.txt
+# plus a hero log line from camp 3 west over the lake's inlet on a 10-tile bridge to a second sawmill, saved at several moments.
+#   tools/trailer/core.sh tools/trailer/stage/stage.txt --seed 1 --towns 1 --rivers 1 --fields 1 --camps 1 --mines 1
+expect sandbox 0
+expect works 15
+expect camps 6
+expect selected 1
+expect node 6 waiting
+expect node 5 waiting
+expect node 4 later
+expect asleep 8 1
+expect asleep 14 1
+strip
+# ---- the log line by camp 1 (66 91) ----
+station 61 88 64 88 WE
+track 65 88 WE 82 88
+station 83 88 86 88 WE
+works 82 89 sawmill
+expect ok
+depot 67 89 S
+# the ironworks cannot be placed yet (node 9, Iron), nor a coal wagon bought (node 6, Coal), nor an ore wagon
+works 122 94 ironworks
+expect lockedby 9
+buy 1 coal
+expect lockedby 6
+buy 1 ore
+expect lockedby 9
+buy 1 goods
+expect lockedby 10
+buy 1 tank
+expect ok
+buy 1 log
+buy 1 log
+buy 1 log
+order 1 add station 1
+order 1 fullload 0 1
+order 1 add station 2
+start 1
+# ---- two towns linked (Barrek, Kellholm), each station with houses in reach; passengers gather at once ----
+station 82 92 85 92 WE
+track 86 92 WE 107 92
+track 108 92 SW 108 92
+track 108 91 SN 108 86
+station 108 82 108 85 SN
+expect ok
+depot 87 93 S
+people 3
+people 4
+tick 1200
+expect waiting 3 passengers 9
+expect waiting 4 passengers 10
+untilstock timber 120 18000
+buy 2 tank
+expect ok
+expect cost timber 120
+buy 2 coach
+expect ok
+expect cost timber 0
+buy 2 coach
+buy 2 coach
+order 2 add station 3
+order 2 add station 4
+start 2
+# passengers get off in the other town; both towns gather growth
+untilmade passengers 60 9000
+towns
+# ---- the second camp (camp 3 at 83 79) joined to the same sawmill ----
+station 82 76 85 76 WE
+track 81 76 WE 80 76
+track 79 76 NE 79 76
+track 79 77 SN 79 82
+station 79 83 79 86 SN
+expect ok
+depot 80 77 S
+untilstock timber 120 18000
+buy 3 tank
+expect ok
+buy 3 log
+buy 3 log
+buy 3 log
+order 3 add station 5
+order 3 fullload 0 1
+order 3 add station 6
+start 3
+untilnode 1 90000
+clock Signalling opens
+untilnode 6 120000
+clock Coal opens
+expect asleep 8 0
+expect asleep 14 1
+strip
+# ---- the coal line: pit 8 (119 105) to a station that reaches nothing: the coal is set down there all the same ----
+station 114 102 117 102 WE
+track 118 102 WE 119 102
+track 120 102 SW 120 102
+track 120 101 SN 120 99
+station 120 95 120 98 SN
+expect ok
+depot 119 103 S
+untilstock timber 120 18000
+buy 4 tank
+expect ok
+buy 4 coal
+expect ok
+expect cost timber 0
+buy 4 coal
+buy 4 coal
+order 4 add station 7
+order 4 fullload 0 1
+order 4 add station 8
+start 4
+untilstock coal 60 9000
+untilstock coal 120 12000
+untilnode 3 200000
+clock Bridges and tunnels opens
+untilnode 2 200000
+clock A stronger engine opens
+hash
+untilnode 9 60000
+clock iron opens here
+# ---- tr-footage: the hero line (camp 3, east station, down to the round lake, west along its shore, over the inlet) ----
+save core/out/tr_s1_engine.sav
+untilstock timber 1800 200000
+clock hero: timber for the bridge and the tender engine
+station 86 77 86 80 SN
+expect ok
+track 86 76 SN 86 71
+track 86 70 NW 86 70
+track 85 70 WE 68 70
+expect ok
+bridge 67 70 59 70
+expect ok
+track 58 70 WE 53 70
+station 49 70 52 70 WE
+expect ok
+works 48 71 sawmill
+expect ok
+depot 87 76 W
+expect ok
+buy 5 tender
+expect ok
+buy 5 log
+buy 5 log
+buy 5 log
+buy 5 log
+order 5 add station 9
+order 5 fullload 0 1
+order 5 add station 10
+start 5
+order 3 fullload 0 0
+status
+stock
+tick 5400
+save core/out/tr_s2_hero.sav
+clock hero line running
+# ---- a save in the middle of the age is loaded back; the game goes on as it was ----
+save age-first.sav
+tick 600
+load age-first.sav
+expect stations 10
+expect trains 5
+expect node 2 open
+expect node 6 open
+expect stock coal 300
+untilnode 7 300000
+clock Passenger service opens
+untilnode 8 300000
+clock Town supplies opens
+untilnode 9 300000
+clock Iron opens
+save core/out/tr_s3_iron.sav
+expect asleep 14 0
+strip
+# ---- the ironworks by the coal station (free), and an ore line from mine 14 (104 62) ----
+works 122 94 ironworks
+expect ok
+expect cost timber 400
+station 99 59 102 59 WE
+track 103 59 WE 118 59
+track 119 59 NW 119 59
+track 119 60 SN 119 87
+station 119 88 119 91 SN
+expect ok
+depot 104 60 S
+untilstock timber 120 18000
+buy 6 tank
+expect ok
+buy 6 ore
+expect ok
+buy 6 ore
+buy 6 ore
+order 6 add station 11
+order 6 fullload 0 1
+order 6 add station 12
+start 6
+untilmade iron 1 30000
+clock the first iron
+works
+untilnode 10 300000
+clock A goods engine opens
+save core/out/tr_s4_goods.sav
+# the goods engine costs iron
+untilstock iron 300 30000
+buy 4 goods
+expect ok
+expect cost iron 300
+sell 7
+untilnode 11 300000
+clock Iron bridges and big stations opens
+save core/out/tr_s5_late.sav
+towns
+untilnode 5 900000
+clock The next age opens
+save core/out/tr_s6_gate.sav
+expect ageclosed 1
+expect houses 0 70
+expect node 5 open
+expect node 4 later
+research
+towns
+fuel
+stock
+status
+

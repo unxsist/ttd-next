@@ -1,0 +1,23 @@
+# tr-footage t9: C3_b, the stock tray while timber arrives, at the 140 % interface, the second sawmill near the screen's
+# middle so the goods' flight to the tray crosses the picture; with its sound in the same run (a second unloading)
+#   tools/trailer/run.sh tr-t9 tools/game/scripts/trailer_t9.txt
+preset 3
+play
+uiscale 140
+console wb.FilmQuality 95
+loadfile C:/ttd/trailer/stage/tr_s2_hero.sav
+waitsec 8
+speed 1
+hud on
+cam 52 74 -40 13
+until load 5 1 900
+until at 5 54,70,1.0 600
+film C3_b 12 60 52 74 -40 13 51.5 73.8 -40 12.5
+console t.MaxFPS 60
+filmsound on
+until load 5 1 900
+until at 5 54,70,1.0 600
+console wb.Set audio.mark 0
+film C3_b 12 60 52 74 -40 13 51.5 73.8 -40 12.5
+filmend
+quit

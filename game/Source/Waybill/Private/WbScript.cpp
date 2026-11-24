@@ -12,15 +12,20 @@
 #include "WbWorld.h"     // world-game: `world`, site:, expect world
 #include "WbSignals.h"     // 1c
 #include "WbChain.h"     // 2a
+#include "WbTune.h"     // tr-footage
 #include "Ui/WbHud.h"
 
 #include "HAL/FileManager.h"
+#include "HAL/IConsoleManager.h"     // tr-footage
 #include "ImageUtils.h"
 #include "Misc/App.h"
 #include "Misc/FileHelper.h"
 #include "RenderTimer.h"
 #include "RHI.h"
 #include "UnrealClient.h"
+
+// tr-footage: a film's stills at a higher JPG quality (they are encoded again for the trailer); 0: as every still (88)
+static TAutoConsoleVariable<int32> CVarWbFilmQuality(TEXT("wb.FilmQuality"), 0, TEXT("tr-footage: JPG quality of film stills (0: 88, as every still)."));
 
 FWbScript::FWbScript(UWbGame* InGame, const FString& File) : Game(InGame)
 {
@@ -245,6 +250,19 @@ bool FWbScript::Run(const FString& Raw)
 		Game->bPointerIn = true;
 		Send(0, -1, Game->bCtrlHeld);
 	}
+	else if (C == TEXT("xglide") && A.Num() >= 2)
+	{
+		// tr-footage: the pointer glides to a place over some frames, eased, as a hand moves it
+		FVector2f P;
+		const bool bPx = A.Num() > 3 && !Arg.Contains(TEXT(":"));
+		if (bPx) { P = FVector2f(FCString::Atof(*A[1]), FCString::Atof(*A[2])); }
+		else if (!Place(Arg, P)) { Check(false, Raw, TEXT("no such place on screen")); return true; }
+		GlideFrom = Game->bPointerIn ? Game->Pointer : P;
+		GlideTo = P;
+		GlideFrames = FMath::Max(1, FCString::Atoi(*A[bPx ? 3 : 2]));
+		GlideFrame = 0;
+		Wait = GlideFrames + 1;
+	}
 	else if (C == TEXT("xpress") || C == TEXT("xclick"))
 	{
 		const int32 B = Arg == TEXT("r") ? 1 : Arg == TEXT("m") ? 2 : 0;
@@ -267,6 +285,7 @@ bool FWbScript::Run(const FString& Raw)
 		{
 			DragFrames = A.Num() > 3 && FChar::IsDigit(A[3][0]) ? FMath::Max(2, FCString::Atoi(*A[3])) : 40;
 			bDragCtrl = Has(TEXT("ctrl"));
+			bDragEase = Has(TEXT("ease"));     // tr-footage
 			DragFrame = 0;
 			Wait = DragFrames + 8;
 			const int32 Pk = A.IndexOfByKey(FString(TEXT("perf")));
@@ -296,16 +315,31 @@ bool FWbScript::Run(const FString& Raw)
 	else if (C == TEXT("speed")) { Game->SetSpeed(FCString::Atoi(*Arg)); }
 	else if (C == TEXT("undo")) { Game->Undo(); Wait = 2; }
 	else if (C == TEXT("redo")) { Game->Redo(); Wait = 2; }
-	else if (C == TEXT("film") && A.Num() >= 12)
+	else if ((C == TEXT("film") && A.Num() >= 12) || (C == TEXT("filmtrain") && A.Num() >= 13))
 	{
+		// tr-footage: filmtrain carries the train's id before the two views (their X Y are an offset from its engine)
+		const int32 V0 = C == TEXT("filmtrain") ? 5 : 4;
+		FilmTrain = C == TEXT("filmtrain") ? uint32(FCString::Atoi(*A[4])) : 0;
 		FilmName = Arg;
 		const double Fps = FMath::Max(1.0, FCString::Atod(*A[3]));
-		FilmFrames = FMath::Max(1, int32(FCString::Atod(*A[2]) * Fps));
-		for (int32 k = 0; k < 8; ++k) { FilmView[k / 4][k % 4] = FCString::Atod(*A[4 + k]); }
+		FilmSeconds = FMath::Max(0.05, FCString::Atod(*A[2]));
+		FilmFrames = FMath::Max(1, int32(FilmSeconds * Fps));
+		for (int32 k = 0; k < 8; ++k) { FilmView[k / 4][k % 4] = FCString::Atod(*A[V0 + k]); }
 		FilmFrame = 0;
-		FApp::SetUseFixedTimeStep(true);
-		FApp::SetFixedDeltaTime(1.0 / Fps);
+		FilmStep = 1.0 / Fps;
+		FilmClock = 0.0;
+		FilmPhase = 1;
+		if (bFilmSound) { SoundMarkFor(FilmName, FilmSeconds); FilmCamera(0.0); }
+		else
+		{
+			// tr-footage: the first still is the moment the line runs: frozen until it is taken
+			FApp::SetUseFixedTimeStep(true);
+			FApp::SetFixedDeltaTime(1.0e-6);
+		}
 	}
+	else if (C == TEXT("filmend")) { if (UiFilmFrame >= 0 || FilmFrame >= 0 || FPlatformTime::Seconds() < SoundUntil) { --At; Wait = 1; } }     // tr-footage: wait for the film to end
+	else if (C == TEXT("uiscale")) { Game->Settings().UiScalePct = FMath::Clamp(FCString::Atoi(*Arg), 90, 140); Game->ApplySettings(); Wait = 3; }     // tr-footage: the player's interface size (Settings, 90..140 %)
+	else if (C == TEXT("filmsound")) { bFilmSound = Arg != TEXT("off"); }
 	// ui-alive: the flourishes and the flights by hand (films and measuring): `cheer deed|first|town|node|age`,
 	// `fly in|out GOOD COUNT tile:X,Y`, `motion on|off` (the Motion setting, not saved)
 	else if (C == TEXT("cheer")) { Game->Hud().ScriptCheer(Arg); }
@@ -327,6 +361,7 @@ bool FWbScript::Run(const FString& Raw)
 	}
 	else if (C == TEXT("filmui") && A.Num() >= 4)
 	{
+		if (bFilmSound) { SoundMarkFor(Arg, FCString::Atod(*A[2])); return true; }     // tr-footage: the sound pass
 		// ui-alive: a film of the interface: `filmui NAME SECONDS FPS`. The game runs on a fixed step of 1/FPS and a JPG
 		// is saved every frame (<out>/film/NAME_0000.jpg ...) while the script goes on: hovers, clicks and waits are
 		// filmed as they happen. The camera is left alone.
@@ -520,9 +555,23 @@ void FWbScript::Tick(float Dt)
 			FApp::SetFixedDeltaTime(1.0e-6);
 		}
 	}
-	// film (look-c): one still a frame on the fixed time step, the camera eased along its path
-	if (FilmFrame >= 0 && !bShotPending)
+	// film (look-c), filmtrain (tr-footage): one still a step, the camera eased along its path. tr-footage: every still is
+	// exactly one step of 1/FPS (it was a step a rendered frame, and a still can take more than one frame to arrive, so
+	// the world ran ahead of the camera unevenly): a frame passes the step, the next ones are frozen while the camera is
+	// placed and the still taken, then the next step.
+	if (FilmFrame >= 0)
 	{
+		if (bFilmSound)
+		{
+			// the sound pass: real time, no stills, the same path by the game's own clock
+			FilmClock += Dt;
+			if (FilmClock >= FilmSeconds) { FilmFrame = -1; UE_LOG(LogWb, Display, TEXT("LogWb: film %s (sound pass): %.2f s"), *FilmName, FilmClock); }
+			else { FilmCamera(FilmClock / FilmSeconds); }
+			return;
+		}
+		if (FilmPhase == 0) { FApp::SetFixedDeltaTime(FilmStep); FilmPhase = 1; return; }
+		if (FilmPhase == 1) { FApp::SetFixedDeltaTime(1.0e-6); FilmPhase = 2; return; }
+		if (FilmPhase == 3) { if (!bShotPending) { FilmPhase = 0; } return; }
 		if (FilmFrame >= FilmFrames)
 		{
 			FilmFrame = -1;
@@ -531,21 +580,16 @@ void FWbScript::Tick(float Dt)
 		}
 		else
 		{
-			if (AWbCameraRig* Rig = Game->GetRig())
-			{
-				const double U = FMath::SmoothStep(0.0, 1.0, double(FilmFrame) / FMath::Max(1, FilmFrames - 1));
-				auto L = [&](int32 k) { return FMath::Lerp(FilmView[0][k], FilmView[1][k], U); };
-				Rig->Place(FVector2D(L(0), L(1)), L(2), FMath::Exp(FMath::Lerp(FMath::Loge(FilmView[0][3]), FMath::Loge(FilmView[1][3]), U)));
-			}
+			FilmCamera(double(FilmFrame) / FMath::Max(1, FilmFrames - 1));
 			PendingShot = FString::Printf(TEXT("%s_%04d"), *FilmName, FilmFrame);
 			bShotJpg = true;
 			bShotPending = true;
 			FScreenshotRequest::RequestScreenshot(true);
 			++FilmFrame;
+			FilmPhase = 3;
 		}
 		return;
 	}
-	if (FilmFrame >= 0) { return; }
 	if (TourUntil > 0.0)
 	{
 		const double T = FPlatformTime::Seconds() - TourStart;
@@ -576,7 +620,8 @@ void FWbScript::Tick(float Dt)
 	if (DragFrame >= 0)
 	{
 		// The drag: press at the start, glide (the world moves under a still camera), let go at the end.
-		const float A = float(DragFrame) / float(DragFrames);
+		float A = float(DragFrame) / float(DragFrames);
+		if (bDragEase) { A = FMath::SmoothStep(0.0f, 1.0f, FMath::Min(A, 1.0f)); }     // tr-footage
 		const FVector2D P = FMath::Lerp(DragFrom, DragTo, FMath::Min(A, 1.0f));
 		FVector2f Px;
 		if (Place(FString::Printf(TEXT("tile:%f,%f"), P.X, P.Y), Px)) { Game->Pointer = Px; Game->bPointerIn = true; }
@@ -585,6 +630,15 @@ void FWbScript::Tick(float Dt)
 		else { Send(0, -1, bDragCtrl); }
 		++DragFrame;
 		return;
+	}
+	if (GlideFrame >= 0)
+	{
+		// tr-footage: xglide, a frame of the pointer's eased move (the script waits for it with Wait)
+		const float U = FMath::SmoothStep(0.0f, 1.0f, float(GlideFrame + 1) / float(GlideFrames));
+		Game->Pointer = FMath::Lerp(GlideFrom, GlideTo, U);
+		Game->bPointerIn = true;
+		Send(0, -1, Game->bCtrlHeld);
+		if (++GlideFrame >= GlideFrames) { GlideFrame = -1; }
 	}
 	if ((bShotPending && !bUiFilmShot) || !PerfName.IsEmpty() || TourUntil > 0.0 || BuildUntil > 0.0) { return; }     // ui-alive: filmui's own still does not hold the script
 	if (Wait > 0) { --Wait; return; }
@@ -606,6 +660,32 @@ void FWbScript::Tick(float Dt)
 	Finish();
 }
 
+void FWbScript::SoundMarkFor(const FString& Name, double Seconds)
+{
+	++SoundMark;
+	FWbTune::Get().Set(TEXT("audio.mark"), FString::FromInt(SoundMark));
+	SoundUntil = FPlatformTime::Seconds() + Seconds;
+	UE_LOG(LogWb, Display, TEXT("LogWb: sound mark %d %s %.2f"), SoundMark, *Name, Seconds);
+}
+
+void FWbScript::FilmCamera(double T)
+{
+	// tr-footage: the view at the film's fraction T, eased in and out (the zoom in log space); filmtrain: around the
+	// engine as it is drawn this frame
+	AWbCameraRig* Rig = Game->GetRig();
+	if (!Rig) { return; }
+	const double U = FMath::SmoothStep(0.0, 1.0, FMath::Clamp(T, 0.0, 1.0));
+	auto L = [&](int32 k) { return FMath::Lerp(FilmView[0][k], FilmView[1][k], U); };
+	FVector2D Mid(L(0), L(1));
+	if (FilmTrain)
+	{
+		FVector P;
+		if (!Game->GetTrains() || !Game->GetTrains()->EnginePos(FilmTrain, P)) { return; }
+		Mid += FVector2D(P.X / Wb::TileUU, -P.Y / Wb::TileUU);
+	}
+	Rig->Place(Mid, L(2), FMath::Exp(FMath::Lerp(FMath::Loge(FilmView[0][3]), FMath::Loge(FilmView[1][3]), U)));
+}
+
 bool FWbScript::UntilMet() const
 {
 	static const TCHAR* Keys[] = { TEXT("train_no_orders"), TEXT("train_heading"), TEXT("train_standing"), TEXT("train_stopped"), TEXT("train_in_depot"), TEXT("train_no_way"), TEXT("train_heading_depot"), TEXT("train_no_way_depot") };
@@ -614,6 +694,14 @@ bool FWbScript::UntilMet() const
 	if (UntilWhat == TEXT("crash")) { return Game->GetSignals() && Game->GetSignals()->CrashesSeen() >= int32(UntilTrain); }
 	if (UntilWhat == TEXT("wait")) { return !Game->Core().wait_text(UntilTrain).empty(); }
 	if (UntilWhat == TEXT("go")) { return Game->Core().wait_text(UntilTrain).empty(); }
+	if (UntilWhat == TEXT("at"))     // tr-footage: until at TRAIN X,Y,R SEC: the engine (as drawn) within R tiles of X Y
+	{
+		TArray<FString> P;
+		UntilKey.ParseIntoArray(P, TEXT(","));
+		FVector E;
+		if (P.Num() < 3 || !Game->GetTrains() || !Game->GetTrains()->EnginePos(UntilTrain, E)) { return false; }
+		return FVector2D(E.X / Wb::TileUU - FCString::Atod(*P[0]), -E.Y / Wb::TileUU - FCString::Atod(*P[1])).Size() <= FCString::Atod(*P[2]);
+	}
 	if (UntilWhat == TEXT("anywait")) { for (const wbg::TrainInfo& T : Game->Core().train_infos()) { if (!Game->Core().wait_text(T.id).empty()) { return true; } } return false; }
 	const wbg::TrainInfo T = Game->Core().train(UntilTrain);
 	if (!T.id) { return false; }
@@ -628,7 +716,9 @@ bool FWbScript::OnShot(int32 Width, int32 Height, const TArray<FColor>& Pixels)
 	TArray<FColor> Opaque(Pixels);
 	for (FColor& Cl : Opaque) { Cl.A = 255; }
 	TArray64<uint8> Data;
-	if (bShotJpg) { FImageUtils::CompressImage(Data, TEXT("jpg"), FImageView(Opaque.GetData(), Width, Height), 88); }
+	const int32 FilmQ = CVarWbFilmQuality.GetValueOnGameThread();     // tr-footage
+	const bool bFilmStill = FilmFrame >= 0 || bUiFilmShot;
+	if (bShotJpg) { FImageUtils::CompressImage(Data, TEXT("jpg"), FImageView(Opaque.GetData(), Width, Height), bFilmStill && FilmQ > 0 ? FilmQ : 88); }
 	else { FImageUtils::PNGCompressImageArray(Width, Height, TArrayView64<const FColor>(Opaque.GetData(), Opaque.Num()), Data); }
 	// a film's frames go to <out>/film (run.sh fetches <out>/ui only)
 	const bool bFilm = FilmFrame >= 0 || bUiFilmShot;     // ui-alive: filmui's frames too

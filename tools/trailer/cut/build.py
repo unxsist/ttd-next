@@ -127,12 +127,11 @@ def probe(path):
 
 
 def find_clip(cid):
-    """The clip's file: <ID>_b.mp4 (the better second take) when it exists, else <ID>.mp4; None when not landed."""
-    for name in (cid + "_b", cid):
-        p = os.path.join(CLIPS, name + ".mp4")
-        # a file still being written (the footage helper's take in progress) is not a clip yet
-        if os.path.exists(p) and os.path.getsize(p) > 100000 and time.time() - os.path.getmtime(p) > 90:
-            return name, p
+    """The clip's file, exactly as the edit list names it (W2_b, B6_pass ...); None when it has not landed."""
+    p = os.path.join(CLIPS, cid + ".mp4")
+    # a file still being written (the footage helper's take in progress) is not a clip yet
+    if os.path.exists(p) and os.path.getsize(p) > 100000 and time.time() - os.path.getmtime(p) > 90:
+        return cid, p
     return None, None
 
 
@@ -149,7 +148,8 @@ def chain(sh, info, src_in, length, label_in, label_out):
     if sh.get("zoom"):
         z0, z1 = [float(v) for v in sh["zoom"].split(">")]
         fx, fy = [float(v) for v in sh.get("focus", "0.5,0.5").split(",")]
-        z = f"({z0}+({z1}-{z0})*min(t/{length:.4f},1))"
+        u = f"min(t/{length:.4f},1)"
+        z = f"({z0}+({z1}-{z0})*(3*pow({u},2)-2*pow({u},3)))"        # eased in and out
         f.append(f"scale=w='trunc({W}*{z}/2)*2':h='trunc({H}*{z}/2)*2':eval=frame:flags=bicubic")
         f.append(f"crop={W}:{H}:x='(in_w-{W})*{fx}':y='(in_h-{H})*{fy}'")
     if sh.get("blur"):
@@ -215,7 +215,7 @@ def segments(ev, grid, best):
                        "-frames:v", n, "-an", "-c:v", "libx264", "-preset", "veryfast", "-crf", "12", "-g", "60", out]
             key_src = f"{path}|{os.path.getsize(path)}|{os.path.getmtime(path)}"
             prev = {"sh": sh, "info": info, "path": path, "src_out": src_out}
-            sh["_audio"] = (name, src_in, sp)
+            sh["_audio"] = (name, src_in + float(sh.get("slip", 0)), sp)     # slip: the sound runs that much late
         else:
             cmd = standin(sh, cid, n, out)
             key_src, note = "standin", "MISSING"

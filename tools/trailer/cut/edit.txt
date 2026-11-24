@@ -1,72 +1,80 @@
-# The trailer's edit list (tr-cut). build.py reads it; tools/trailer/cut/README in docs/trailer/README.md says more.
+# The trailer's edit list (tr-cut), version 2: the real footage. build.py reads it; docs/trailer/README.md says more.
 #
 # Times are beats on the music's grid: t = grid + b * beat (b 0 is the film's start, 0 s). "12.5s" is seconds.
 #   music <file> grid=<s> beat=<s> vol=<dB> [lift=<b>:<dB>]   the take, its first beat, the beat length
-#   shot <clip> b=<from>-<to> [in=best|<s>|best+<s>] [speed=1] [crop=x,y,w,h] [zoom=1>1.04] [focus=0.5,0.5]
-#        [xf=<s>] [blur=<px>] [dim=<0..1>] [vol=<dB>|mute] [what="..."]
-#      in: where in the clip the shot starts (best: the board's best in, else 2 s, the handle); crop: a region of the
-#      clip in its own pixels shown full frame (a push-in to read the interface); zoom: a slow push over the shot;
-#      xf: a dissolve from the shot before over the first xf seconds; vol: the clip's own sound (the game's), dB.
+#   shot <clip> b=<from>-<to> [in=<s>|cont] [speed=1] [crop=x,y,w,h] [zoom=1>1.04] [focus=0.5,0.5]
+#        [xf=<s>] [blur=<px>] [dim=<0..1>] [vol=<dB>|mute] [slip=<s>] [what="..."]
+#      clip: the file's name as on the board (W2_b, B6_pass); in: where in the clip the shot starts (cont: where
+#      the last shot of the same clip ended); crop: a region of the clip in its own pixels shown full frame (keep
+#      it 43:18); zoom: an eased push over the shot towards focus (0..1 of the frame); xf: a dissolve from the shot
+#      before over the first xf seconds; vol: the clip's own sound (the game's real-time replay), dB; slip: how
+#      much later than the picture that sound runs (measured: tools/trailer/cut/onsets.py against frame strips).
 #   card <name> b=<from>-<to>             a title ticket laid over the picture (cards.py: card_<name>.png)
 #   over <png> b=<from>-<to> [fade=<s>]   any full-frame overlay (the age prints, the title)
-#   sfx <file> b=<at> [vol=<dB>]          a sound of the game's own at a beat
+#   sfx <file> b=<at> [vol=<dB>]          a sound of the game's own at a beat (or at "<s>s")
 #   fade in=<s> out=<s>                   from black at the start, to black at the end
 #   end <b>                               the film's length
 
-music music_t2.mp3 grid=0.275 beat=0.625 vol=0 lift=104:1.5
+music music_t2.mp3 grid=0.275 beat=0.625 vol=0 lift=108:1.5
 fade in=0.8 out=1.6
 end 151.2
 
-# 1. The world, no interface (music small: solo guitar)
-shot W1 b=0-8    in=best vol=-14 what="the world, wide, no interface"
-shot W2 b=8-16   in=best xf=0.6 vol=-14 what="the world, closer, alive"
+# 1. The world, no interface (the music small: solo guitar). H1 (the camera riding with a loaded train) opens the
+#    film here when it lands, in W1's place.
+shot W1 b=0-8 in=3.0 vol=-2 what="morning country, a low glide"
+shot W2_b b=8-16 in=2.0 xf=0.6 vol=-4 what="the log train over the inlet bridge"
 
-# 2. Building, on the beat (the band enters at b16)
+# 2. Building, on the beat (the band enters at b16). Each card lies over the shot's quiet start: the action begins
+#    after it has gone (B1_b: the drag starts at 2.9 s).
 card build b=16-19
 sfx ui2_saved.wav b=16 vol=-12
-shot B1 b=16-24  in=best vol=-12 what="laying track: a drag and its preview"
-shot B2 b=24-29  in=best vol=-12 what="building"
-shot B3 b=29-34  in=best vol=-12 what="building"
-shot B4 b=34-39  in=best vol=-12 what="building"
-shot B5 b=39-44  in=best vol=-12 what="building"
-shot B6 b=44-52  in=best vol=-12 what="building: the first train leaves"
+shot B1_b b=16-24 in=0.9 vol=5 slip=0.07 what="the track tool: one drag, the preview, the release, the puffs"
+shot B3_b b=24-28 in=3.4 vol=5 slip=0.06 what="the station on the guide's ghost"
+shot B7 b=28-32 in=3.6 vol=mute what="the sawmill placed from the works tray (after its red flash at 3.3)"
+shot B4_b b=32-39 in=5.0 crop=1050,440,2390,1000 vol=5 slip=0.12 what="the depot's picture list: engine and wagons bought"
+shot B5_leave b=39-43 in=3.5 vol=2 what="the first train runs in"
+shot B6_b b=43-47 in=3.6 vol=4 what="signals placed along the line (B6_c replaces it)"
+shot B6_pass b=47-52 in=7.5 vol=mute what="two trains pass at the signalled loop"
 
-# 3. Cargo and the stock
+# 3. Cargo and the stock: no money, the stock pays (B2: the bridge paid with 800 timber)
 card cargo b=52-55
 sfx ui2_saved.wav b=52 vol=-12
-shot C1 b=52-60  in=best vol=-12 what="cargo"
-shot C5 b=60-65  in=best vol=-12 what="cargo"
-shot C2 b=65-70  in=best vol=-12 what="cargo and the stock"
-shot C3 b=70-75  in=best vol=-12 what="cargo and the stock"
-shot C4 b=75-80  in=best vol=-12 what="cargo and the stock"
+shot C1_b b=52-59 in=2.4 vol=mute what="the loaded log train pulls out (from 4.5 s)"
+shot C5 b=59-64 in=7.0 vol=-1 what="following the hero train onto the inlet bridge"
+shot C2 b=64-68 in=3.5 vol=0 what="unloading at the sawmill in Barrek"
+shot C3_b b=68-74 in=6.0 crop=0,0,2458,1029 zoom=1>2.0 focus=0,0 vol=mute what="the stock tray: timber flies to the chip, the count rolls"
+shot B2 b=74-80 in=3.0 zoom=1>1.06 vol=4 slip=0.18 what="a bridge over the lake, paid from the stock"
 
-# 4. Research and a town
+# 4. Research: the goal of the game. R1 full (3 s clear after the card), then pushed in on Coal as its stamp lands
+#    (10.5 s in the clip); R3 the age's card held 4.4 s
 card invent b=80-83
 sfx ui2_saved.wav b=80 vol=-12
-shot R1 b=80-88  in=best vol=-12 what="research: a deed done"
-shot R2 b=88-94  in=best vol=-12 what="research: a node opens"
-shot W3 b=94-100 in=best vol=-12 what="a town grows"
-shot R3 b=100-104 in=best vol=-12 what="research"
+shot R1 b=80-88 in=0.0 vol=mute what="the research screen opens: ten nodes, deeds as bars"
+shot R1 b=88-93 in=8.6 crop=0,335,1720,720 zoom=1>1.3 focus=0.22,0.5 vol=mute what="Coal's deed fills, the stamp"
+sfx ui2_node.wav b=57.175s vol=-6
+shot R2 b=93-98 in=12.4 vol=5 what="the ironworks placed at once (after its red flash at 12.2)"
+shot W3 b=98-101 in=3.0 vol=2 what="a town alive"
+shot R3 b=101-108 in=8.2 crop=722,289,2000,837 zoom=1>1.06 vol=mute what="the first age is done: ten stamps"
 
-# 5. The network (the music lifts)
-shot W4 b=104-119 in=best vol=-14 what="the network, wide"
-card ages b=116-119
-sfx ui2_saved.wav b=116 vol=-12
+# 5. The network (the music lifts). W4b_b (the time lapse) takes the second half when it lands.
+shot W4 b=108-117 in=2.0 vol=1 what="the network from high"
 
-# 6. Six ages: the later ages as printed picture cards dealt onto the network, quickening; the launch held
-shot W4 b=119-134 in=cont blur=28 dim=0.72 vol=mute what="the network, behind the prints"
-over age_2.png b=119-134 fade=0.07
-sfx ui2_saved.wav b=119 vol=-14
-over age_3.png b=121-134 fade=0.07
-sfx ui2_saved.wav b=121 vol=-14
-over age_4.png b=123-134 fade=0.07
-sfx ui2_saved.wav b=123 vol=-15
-over age_5.png b=124-134 fade=0.07
-sfx ui2_saved.wav b=124 vol=-15
-over age_6.png b=125-134 fade=0.07
-sfx ui2_saved.wav b=125 vol=-13
+# 6. Six ages: the card over the network blurred, the prints dealt on the beats, about a second each, the launch held
+shot W4 b=117-134 in=cont speed=0.5 blur=28 dim=0.72 vol=mute what="the network, behind the prints"
+card ages b=117-120
+sfx ui2_saved.wav b=117 vol=-12
+over age_2.png b=120-134 fade=0.07
+sfx ui2_saved.wav b=120 vol=-14
+over age_3.png b=122-134 fade=0.07
+sfx ui2_saved.wav b=122 vol=-14
+over age_4.png b=124-134 fade=0.07
+sfx ui2_saved.wav b=124 vol=-14
+over age_5.png b=126-134 fade=0.07
+sfx ui2_saved.wav b=126 vol=-14
+over age_6.png b=128-134 fade=0.07
+sfx ui2_saved.wav b=128 vol=-13
 
-# 7. The end shot, the title on the last bars, a whistle, the last chord (b143/144) rings out
-shot W5 b=134-151.2 in=best xf=0.5 vol=-14 what="the end shot"
+# 7. The end shot, the title on the last bars, a whistle, the last chord (b143/144) rings out. W5_c replaces W5_b.
+shot W5_b b=134-151.2 in=2.0 xf=0.5 vol=2 what="the ore train steams away into the low sun"
 over title.png b=138-151.2 fade=0.25
 sfx train_whistle.wav b=140.5 vol=-16

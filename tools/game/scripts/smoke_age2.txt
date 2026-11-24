@@ -174,9 +174,13 @@ waitsec 2
 jshot age2_smoke_first_bricks
 speed 4
 warp 20
-until nodeid 12 0 600
+until made 7 150 600
 warp 1
 speed 1
+expect deedid 12 0 done
+# (Brick towns' second deed, three towns served, the fixture's game has two: the research hook opens it)
+hook open 12
+wait 6
 expect nodeid 12 open
 # ---- 4. Steel, the steelworks and iron riding on ----
 # (Steel's second deed asks for two clay pits served: the research hook opens it; its bricks granted if short)
@@ -323,6 +327,13 @@ expect lasttrain at 0 11
 expect lasttrain at 1 12
 expect lasttrain len = 2
 jshot age2_smoke_lapwing
+xkey Escape
+wait 4
+xmouse depot:last
+wait 4
+xclick
+wait 6
+expect panel depot
 xmouse ui:depot_new
 xclick
 wait 4

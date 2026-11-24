@@ -923,17 +923,27 @@ void FWbChain::FillFirst(FWbGuide& Gd)
 				{ const wbg::StationView V = C.station_view(CampSt->Id); Aa = V.tiles.empty() ? 0 : V.tiles[0].axis; }
 				{ const wbg::StationView V = C.station_view(WorksSt->Id); Ab = V.tiles.empty() ? 0 : V.tiles[0].axis; }
 				bool bLine = false;
-				if (Aa == Ab && Ra.Height() == 1 && Rb.Height() == 1 && Aa == 0 && Ra.Min.Y == Rb.Min.Y)
+				// step 3: a station of several tracks (the ironworks' of the first age) is in line with a one-track station
+				// on any of its rows
+				auto RowOf = [](const FIntRect& P, const FIntRect& Q, int32 Axis, int32& Out)
+				{
+					const int32 Pa = Axis == 0 ? P.Min.Y : P.Min.X, Pb = Axis == 0 ? P.Max.Y : P.Max.X, Qa = Axis == 0 ? Q.Min.Y : Q.Min.X, Qb = Axis == 0 ? Q.Max.Y : Q.Max.X;
+					if (Qb - Qa == 1 && Qa >= Pa && Qa < Pb) { Out = Qa; return true; }
+					if (Pb - Pa == 1 && Pa >= Qa && Pa < Qb) { Out = Pa; return true; }
+					return false;
+				};
+				int32 Row = 0;
+				if (Aa == Ab && Aa == 0 && RowOf(Ra, Rb, 0, Row))
 				{
 					const bool bAWest = Ra.Max.X <= Rb.Min.X;
 					const int32 X0 = bAWest ? Ra.Max.X : Rb.Max.X, X1 = bAWest ? Rb.Min.X - 1 : Ra.Min.X - 1;
-					if (X1 >= X0) { bLine = CmdGhost(TEXT("track"), FWbFirstImpl::TrackCmd(FIntPoint(X0, Ra.Min.Y), FIntPoint(X1, Ra.Min.Y), 0), FIntRect(X0, Ra.Min.Y, X1 + 1, Ra.Min.Y + 1)); }
+					if (X1 >= X0) { bLine = CmdGhost(TEXT("track"), FWbFirstImpl::TrackCmd(FIntPoint(X0, Row), FIntPoint(X1, Row), 0), FIntRect(X0, Row, X1 + 1, Row + 1)); }
 				}
-				else if (Aa == Ab && Ra.Width() == 1 && Rb.Width() == 1 && Aa == 1 && Ra.Min.X == Rb.Min.X)
+				else if (Aa == Ab && Aa == 1 && RowOf(Ra, Rb, 1, Row))
 				{
 					const bool bASouth = Ra.Max.Y <= Rb.Min.Y;
 					const int32 Y0 = bASouth ? Ra.Max.Y : Rb.Max.Y, Y1 = bASouth ? Rb.Min.Y - 1 : Ra.Min.Y - 1;
-					if (Y1 >= Y0) { bLine = CmdGhost(TEXT("track"), FWbFirstImpl::TrackCmd(FIntPoint(Ra.Min.X, Y0), FIntPoint(Ra.Min.X, Y1), 1), FIntRect(Ra.Min.X, Y0, Ra.Min.X + 1, Y1 + 1)); }
+					if (Y1 >= Y0) { bLine = CmdGhost(TEXT("track"), FWbFirstImpl::TrackCmd(FIntPoint(Row, Y0), FIntPoint(Row, Y1), 1), FIntRect(Row, Y0, Row + 1, Y1 + 1)); }
 				}
 				if (!bLine)
 				{

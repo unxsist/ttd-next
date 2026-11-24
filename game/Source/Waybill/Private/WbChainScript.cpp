@@ -614,6 +614,14 @@ bool FWbChain::ScriptExpect(const TArray<FString>& A, bool& bOk, FString& Found)
 		bOk = N && S(3) == StateName(N->State); Found = N ? StateName(N->State) : TEXT("no such node");
 		return true;
 	}
+	if (W == TEXT("deedid"))     // step 3: expect deedid NODE_ID DEED done|open (a node's deed done or not)
+	{
+		const FWbNode* N = nullptr;
+		for (const FWbNode& X : NodesV) { if (X.CoreId == uint32(I(2))) { N = &X; } }
+		const FWbDeed* Dd = N && N->Deeds.IsValidIndex(I(3)) ? &N->Deeds[I(3)] : nullptr;
+		bOk = Dd && Dd->bDone == (S(4) == TEXT("done")); Found = Dd ? FString::Printf(TEXT("%d / %d"), Dd->Have, Dd->Need) : TEXT("no such deed");
+		return true;
+	}
 	if (W == TEXT("selectedid")) { const FWbNode* N = SelectedNode(); bOk = N && N->CoreId == uint32(I(2)); Found = N ? FString::FromInt(int32(N->CoreId)) : TEXT("none"); return true; }     // expect selectedid CORE_ID
 	if (W == TEXT("research_page")) { bOk = Compare(ResearchPage() + 1, S(2), I(3)); Found = FString::FromInt(ResearchPage() + 1); return true; }     // expect research_page OP N (1: page I)
 	if (W == TEXT("redressed"))     // expect redressed: every village or larger has houses of the second age

@@ -149,7 +149,7 @@ void FWbPanels::BoldIcon(FName Icon, float X, float Y, float Size, const FWbCol&
 void FWbPanels::Fact(const FWbRect& R, FName Icon, const FString& Num, const FString& Tip)
 {
 	D.Label(R);     // ticket: a luggage label
-	const FWbFont Ft = D.L.Number(17.0f);
+	const FWbFont Ft = D.L.Number(GWbTicket ? 20.0f : 17.0f);     // round 2: tall narrow figures in the framed box
 	const float Is = 22.0f, Tw = D.TextW(Num, Ft), X = R.X + (R.W - Is - 8.0f - Tw) * 0.5f;
 	BoldIcon(Icon, X, R.Y + (R.H - Is) * 0.5f, Is, D.L.Ink);
 	D.TextBox(X + Is + 8.0f, R.Y, R.H, Num, Ft, D.L.Ink);
@@ -506,7 +506,7 @@ void FWbPanels::Train(const FWbRect& R, float& Y)
 	// the name, the state as a symbol (the reason on hover), the stops made
 	bool bWarn = false;
 	const FName St = StateIcon(T, bWarn);
-	const FWbFont Ft = D.L.Head(19.0f);
+	const FWbFont Ft = D.L.Head(GWbTicket ? 21.0f : 19.0f);     // round 2: the painting's tall stamped name
 	const float Nw = D.TextBox(X, Y, 24.0f, TrainName(T.id), Ft, D.L.Ink);
 	const FWbRect Sr(X + Nw + 8.0f, Y + 3.0f, 18.0f, 18.0f);
 	if (FuelMark(T.id, Sr.X + 12.0f, Sr.Y + 9.5f, 26.0f, TEXT("train_fuel_mark"))) {}
@@ -1017,8 +1017,9 @@ float FWbPanels::Portrait(const FWbRect& R, FName Picture, int32 Kind, uint32 Id
 	if (GWbTicket)
 	{
 		// ticket: the window framed as a picture printed on the card: a dark hair edge and a printed rule round it
-		D.Stroke(R, D.L.Edge.MulA(1.4f), 0.0f);
-		D.Stroke(R.Inset(-3.0f), D.L.Rule.WithA(0.32f), 0.0f);
+		// round 2: a heavier double frame, as the painting's (a dark line on the picture, a band of card, a second line)
+		D.Stroke(R, D.L.Rule.WithA(0.85f), 0.0f, 1.5f, false);
+		D.Stroke(R.Inset(-4.0f), D.L.Rule.WithA(0.7f), 0.0f);
 	}
 	else { D.Stroke(R, D.L.Edge, D.L.Radius - 2.0f); }
 	return R.H;

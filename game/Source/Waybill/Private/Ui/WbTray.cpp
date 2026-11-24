@@ -128,7 +128,7 @@ void FWbHud::GoalCard()
 			FWbRect(Dx, Y + (Row - Is) * 0.5f, Is, Is));
 		const float Bx = Dx + Is + 10.0f, Bw = Dw - Is - 10.0f;
 		const FString Num = FWbDraw::Num(D.M.Roll(WbKey(TEXT("goal_num"), N->Index, i), FMath::Min(Dd.Have, Dd.Need))) + TEXT(" / ") + FWbDraw::Num(Dd.Need);     // ui-alive: the count rolls
-		D.TextBox(Bx, Y + 4.0f, 16.0f, Num, L.Number(L.FsNum - 1.0f), Dd.bDone ? L.Accent : L.Ink, Bw, 1.0f);
+		D.TextBox(Bx, Y + 4.0f, 16.0f, Num, L.Number(GWbTicket ? L.FsNum + 1.5f : L.FsNum - 1.0f), Dd.bDone ? L.Accent : L.Ink, Bw, 1.0f);
 		// ui-alive: a deed done keeps a small teal tick at the start of its line; it pops in when the deed is made
 		const float Tick = D.M.Spring(WbKey(TEXT("goal_tick"), N->Index, i), Dd.bDone ? 1.0f : 0.0f, 6.0f, 0.6f);
 		if (Tick > 0.02f)

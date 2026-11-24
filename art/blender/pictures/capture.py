@@ -1106,6 +1106,49 @@ LOOP = {"pic_veh_tank_engine": "loop", "pic_veh_tender_engine": "loop", "pic_veh
         "pic_sawmill": "loop", "pic_ironworks": "loop", "pic_pit": "loop", "pic_station": "once", "pic_depot": "once", "pic_track": "once"}
 FRAMES = 8
 
+# ------------------------------------------------------------------ step 3: the second age (the notes of step 3)
+
+for _g in ("clay", "steel"):
+    SQ[f"good_{_g}"] = (goods(f"gd_{_g}"), {})
+for _g in ("clay", "bricks", "steel"):
+    for _n in (1, 2, 3):
+        SQ[f"pile_{_g}_{_n}"] = (pile(_g, _n), {})
+VEH.update({"open_wagon_clay": ("veh_wagon_empty", "veh_load_clay", None)})
+SQ["pic_veh_open_wagon_clay"] = (wagon(*VEH["open_wagon_clay"]), {})
+
+
+@recipe("works_clay_pit")
+def r_claypit(p, t=None):
+    """The clay pit as a sign: the stepped pale pit with its incline, the stage and the heap; not the tool hut."""
+    p.put("wk_claypit", keep=(-16.0, 16.0, -11.0, 16.0), floor=0.05)
+    p.put("wk_claypit_clay_4")
+    p.put("wk_claypit_tub", 16.4 * 0.5, 0, 4.46 * 0.5)
+    return {"az": 36, "el": 30, **WORKS_LOOK}
+
+
+@recipe("pic_brickworks", "node_brick")
+def r_brickworks(p, t=None):
+    """The brickworks: the long kiln with its glowing arches, the one tall square chimney, red bricks stacked by it;
+    not the drying sheds, the moulding shed or the office."""
+    p.put("wk_brickworks", keep=(-14.5, 22.0, -16.0, 2.5), floor=0.12)
+    p.put("wk_brickworks_bricks_4", keep=(14.0, 22.0, -19.5, 4.0))
+    ground_patch(p, -14.5, 22.5, -16.0, 3.0, rgb=(0.52, 0.47, 0.42))
+    if t is not None:
+        smoke(p, (0.0, -4.7, 28.0), t, rise=3.6, drift=(-2.2, 0.4), size=2.0)
+    return {"az": -42, "el": 24, **WORKS_LOOK}
+
+
+@recipe("works_steelworks")
+def r_steelworks(p, t=None):
+    """The steelworks: the grey sheeted shed open at its end where the converter glows, the two slender steel stacks;
+    not the stockyard, the gantry or the yard."""
+    p.put("wk_steelworks", keep=(-9.0, 15.0, -16.0, 21.0), floor=0.12)
+    p.put("wk_steelworks_converter", 3.0, -9.0, 4.4, pitch=-35.0)
+    ground_patch(p, -9.5, 15.5, -16.5, 21.0, rgb=(0.44, 0.44, 0.45))
+    return {"az": -38, "el": 22, **WORKS_LOOK}
+
+
+
 def mat(name, rgb, rough=0.9, metal=0.0):
     m = bpy.data.materials.get(name)
     if m is None:

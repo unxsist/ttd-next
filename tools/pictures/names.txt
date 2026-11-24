@@ -180,3 +180,28 @@ pic_store            sq   good
 # n5-ticket (2026-11-23): the round ink stamp that marks a finished thing (GPT image, art/2d/ui3/ticket_stamp;
 # lifted off its white by tools/ui/ticket_stamp.py)
 mark_stamp           sq   node
+# s3-art (2026-11-24): the second age (the notes of step 3)
+works_clay_pit       sq   works
+works_steelworks     sq   works
+good_clay            sq   good
+good_steel           sq   good
+pile_clay_1          sq   good
+pile_clay_2          sq   good
+pile_clay_3          sq   good
+pile_bricks_1        sq   good
+pile_bricks_2        sq   good
+pile_bricks_3        sq   good
+pile_steel_1         sq   good
+pile_steel_2         sq   good
+pile_steel_3         sq   good
+pic_veh_open_wagon_clay      sq   veh
+side_veh_open_wagon_clay     side veh
+alias site_clay_pit          works_clay_pit
+alias pic_clay_pit           works_clay_pit
+alias pic_steelworks         works_steelworks
+alias node_steel             works_steelworks
+alias pic_veh_covered_van_bricks   pic_veh_covered_van
+alias side_veh_covered_van_bricks  side_veh_covered_van
+alias veh_clay_wagon         pic_veh_open_wagon_clay
+alias pic_veh_clay_wagon     pic_veh_open_wagon_clay
+alias side_veh_clay_wagon    side_veh_open_wagon_clay

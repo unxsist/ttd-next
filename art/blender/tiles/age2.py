@@ -37,12 +37,13 @@ META = AG.META
 
 # Registered at import (a slot made later exports flat). Metal stays at 0.15 or less: metal slots go black in the game.
 C.PALETTE.update({
-    "wk_clay": ((0.70, 0.65, 0.55), 0.93, 0.0),          # pale grey-ochre clay: the pit's faces, heaps, loads
-    "wk_puddle": ((0.33, 0.38, 0.40), 0.14, 0.0),        # rainwater in the pit's floor: small, so its glints read as wet
+    "wk_clay": ((0.60, 0.55, 0.46), 0.95, 0.0),          # pale grey-ochre clay: the pit's faces, heaps, loads
+    "wk_puddle": ((0.28, 0.31, 0.31), 0.14, 0.0),        # rainwater in the pit's floor: small, so its glints read as wet
     "gd_greenbrick": ((0.82, 0.73, 0.60), 0.92, 0.0),    # unfired bricks drying on the racks: pale buff
-    "wk_girder": ((0.40, 0.46, 0.54), 0.58, 0.1),        # steelwork painted grey-blue: frames, gantry, chimneys
-    "wk_sheet": ((0.62, 0.65, 0.68), 0.62, 0.05),        # galvanised corrugated sheeting, walls and roof
-    "gd_steel": ((0.34, 0.39, 0.46), 0.48, 0.12),        # rolled steel: girders and rails, darker and bluer than iron bars
+    "wk_girder": ((0.33, 0.38, 0.45), 0.58, 0.1),        # steelwork painted grey-blue: frames, gantry, chimneys
+    "wk_sheet": ((0.60, 0.61, 0.62), 0.62, 0.05),
+    "wk_sheet_roof": ((0.36, 0.38, 0.41), 0.6, 0.05),    # the sheeted roofs: darker than the walls, so the shed has a lid        # galvanised corrugated sheeting, walls and roof
+    "gd_steel": ((0.35, 0.38, 0.43), 0.48, 0.12),        # rolled steel: girders and rails, darker and bluer than iron bars
 })
 
 # ------------------------------------------------------------------ small parts shared by the three works
@@ -206,8 +207,12 @@ def clay_pit_bowl(g, rng):
     hf = PIT_PROFILE[-1][1]
     mid = g.vert((cx + 0.3, cy, hf))
     for k in range(N):
-        t = float(rng.uniform(0.74, 0.84))
-        g.face([rings[-1][k], rings[-1][(k + 1) % N], mid], "wk_clay", col=(t, t * 0.99, t * 0.98))
+        g.face([rings[-1][k], rings[-1][(k + 1) % N], mid], "wk_clay", col=(0.8, 0.79, 0.78))
+    for k in range(9):                                       # damp and trodden patches: darker, ragged
+        px, py, r = float(rng.uniform(-10.0, -4.2)), float(rng.uniform(-9.0, 9.0)), float(rng.uniform(0.8, 1.8))
+        t = float(rng.uniform(0.6, 0.72))
+        TW.opoly(g, [(px + r * float(rng.uniform(0.6, 1.2)) * math.cos(a), py + r * float(rng.uniform(0.6, 1.2)) * math.sin(a), hf + 0.012)
+                     for a in np.linspace(0, 2 * math.pi, 9, endpoint=False)], "wk_clay", UP, col=(t, t * 0.98, t * 0.96))
     # puddles: irregular flat pools a hair above the floor
     for (px, py, r) in ((-8.4, 6.6, 1.5), (-5.6, -6.2, 1.1), (-9.6, -2.2, 0.8), (-6.8, 8.9, 0.7)):
         pts = []
@@ -716,7 +721,7 @@ def steel_frame_shed(g, x0, x1, y0, y1, ze, pitch, rng, open_end="-y", bay=4.0, 
     for x, sgn in ((x0 + 0.25, 1), (x1 - 0.25, -1)):
         TW.opoly(g, [(x, y0, 0.0), (x, y1, 0.0), (x, y1, ze), (x, y0, ze)], "wk_sheet", np.array([sgn, 0, 0.0]), col=(0.42, 0.42, 0.44))
     # the roof: sheeting, a clerestory with glazed sides along the ridge
-    TW.roof(g, x0 - 0.3, x1 + 0.3, y0 - 0.25, y1 + 0.25, ze + 0.25, pitch, axis="y", ends=("gable", "gable"), over=0.5, og=0.5, slot="wk_sheet",
+    TW.roof(g, x0 - 0.3, x1 + 0.3, y0 - 0.25, y1 + 0.25, ze + 0.25, pitch, axis="y", ends=("gable", "gable"), over=0.5, og=0.5, slot="wk_sheet_roof",
             ridge="wk_girder", gable_slot="wk_sheet", thick=0.12, gutter=True, rng=rng)
     if clerestory:
         cw = 2.8
@@ -729,7 +734,7 @@ def steel_frame_shed(g, x0, x1, y0, y1, ze, pitch, rng, open_end="-y", bay=4.0, 
         for y, sgn in ((cy0, -1), (cy1, 1)):
             TW.opoly(g, [(xc - cw / 2, y, zt - 0.8), (xc + cw / 2, y, zt - 0.8), (xc + cw / 2, y, zt + 1.4), (xc - cw / 2, y, zt + 1.4)], "wk_sheet",
                      np.array([0, sgn, 0.0]))
-        TW.roof(g, xc - cw / 2, xc + cw / 2, cy0, cy1, zt + 1.4, pitch, axis="y", ends=("gable", "gable"), over=0.4, og=0.3, slot="wk_sheet",
+        TW.roof(g, xc - cw / 2, xc + cw / 2, cy0, cy1, zt + 1.4, pitch, axis="y", ends=("gable", "gable"), over=0.4, og=0.3, slot="wk_sheet_roof",
                 ridge="wk_girder", gable_slot="wk_sheet", thick=0.1, gutter=False, rng=rng)
     return zr
 

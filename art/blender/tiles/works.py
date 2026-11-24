@@ -38,7 +38,7 @@ C.PALETTE.update({
     "wk_sawdust": ((0.88, 0.76, 0.56), 0.97, 0.0),
     "wk_felt": ((0.42, 0.36, 0.30), 0.9, 0.0),          # boarded roofs on the huts, weathered silver-brown
     # n5-camp: the camp's forest floor (moss, needles, leaf litter: the wood floor's texture in the game)
-    "wk_moss": ((0.36, 0.38, 0.24), 0.95, 0.0),
+    "wk_moss": ((0.40, 0.43, 0.25), 0.95, 0.0),
     "wk_iron": ((0.20, 0.21, 0.22), 0.55, 0.4),
     "wk_steel": ((0.62, 0.63, 0.64), 0.35, 0.8),         # saw blades
     "wk_engine": ((0.18, 0.30, 0.22), 0.5, 0.0),         # the portable engine's green
@@ -392,7 +392,7 @@ def walk_dist(x, y):
     return min(_seg_dist(x, y, w[k], w[k + 1]) for w in CAMP_WALKS for k in range(len(w) - 1))
 
 
-def trodden_way(g, pts, w, rng, z=0.055, slot="wk_ground", base=0.5):
+def trodden_way(g, pts, w, rng, z=0.055, slot="wk_ground", base=0.44):
     """A trodden way along a polyline: a ragged strip of dark earth, a little wider at the bends, tapering at the ends."""
     pts = [np.array(p, float) for p in pts]
     dense = []
@@ -414,7 +414,7 @@ def trodden_way(g, pts, w, rng, z=0.055, slot="wk_ground", base=0.5):
         left.append(g.vert((p[0] + nrm[0] * hl, p[1] + nrm[1] * hl, z)))
         right.append(g.vert((p[0] - nrm[0] * hr, p[1] - nrm[1] * hr, z)))
         v = base + float(rng.uniform(-0.05, 0.05))
-        cols.append((v, v * 0.86, v * 0.7))            # brown earth, not the grey of the gravel
+        cols.append((v, v * 0.9, v * 0.78))            # brown earth, not the grey of the gravel (nor orange clay)
     for i in range(m - 1):
         c = tuple((np.array(cols[i]) + np.array(cols[i + 1])) / 2)
         g.face([right[i], right[i + 1], left[i + 1], left[i]], slot, col=c)
@@ -522,19 +522,23 @@ def camp():
     # the floor: moss, needles and leaf litter (the wood floor's texture), patchy; dark trodden ways over it; the ground
     # by the pile and the bank trodden bare
     ground_patch(g, -15.6, -15.6, 15.6, 15.6, 5, slot="wk_moss", cell=1.6, base=0.86, var=0.12, hue=0.12, rough=0.3)
-    ground_patch(g, 1.8, -11.6, 13.0, 11.0, 6, z=0.045, cell=1.4, base=0.56, var=0.07, rough=0.6, tint=(1.0, 0.86, 0.7))
+    # trodden bare only at the bank's foot, where the logs are rolled up the skids; moss runs on under the stacks
+    ground_patch(g, 10.4, -11.0, 13.0, 10.6, 6, z=0.045, cell=1.2, base=0.48, var=0.07, rough=0.8, tint=(1.0, 0.9, 0.78))
     for k, w in enumerate(CAMP_WALKS):
         trodden_way(g, w, 2.2 if w[0][0] < -15.0 else 1.3, rng)     # the horse's drag way is wider
-    ground_patch(g, CAMP_FIRE[0] - 2.4, CAMP_FIRE[1] - 2.3, CAMP_FIRE[0] + 2.4, CAMP_FIRE[1] + 2.2, 9, z=0.05, cell=0.8, base=0.5, var=0.05, rough=0.9, tint=(1.0, 0.86, 0.7))
+    ground_patch(g, CAMP_FIRE[0] - 2.4, CAMP_FIRE[1] - 2.3, CAMP_FIRE[0] + 2.4, CAMP_FIRE[1] + 2.2, 9, z=0.05, cell=0.8, base=0.46, var=0.05, rough=0.9, tint=(1.0, 0.9, 0.78))
     # the loading bank along +x: timber faced on the open side, an earth top, sloping back down to the pile
     bx0, bx1, bh = 12.6, 15.5, 1.1
-    earth = (0.55, 0.47, 0.38)
+    earth = (0.5, 0.45, 0.39)
     box(g, bx0, -13.0, -0.3, bx1, 13.0, bh, "wk_ground", col=earth)
     for y in np.arange(-13.0, 13.01, 1.3):                                   # posts on the face
         box(g, bx1, y - 0.09, -0.3, bx1 + 0.18, y + 0.09, bh + 0.05, "tw_timber", col=tone(rng))
     for z in np.arange(-0.1, bh, 0.26):                                       # planks behind the posts
         box(g, bx1 - 0.02, -13.0, z, bx1 + 0.06, 13.0, z + 0.24, "tw_board", col=tone(rng, 0.12))
     box(g, bx1 - 0.25, -13.0, bh, bx1 + 0.2, 13.0, bh + 0.08, "tw_timber")     # the kerb on top
+    # a grassed-over top (moss) with a trodden line along it where the men walk to the crane
+    ground_patch(g, bx0 - 0.05, -13.0, bx1 - 0.25, 13.0, 11, slot="wk_moss", z=bh + 0.015, cell=1.3, base=0.8, var=0.1, hue=0.1, rough=0.0)
+    trodden_way(g, [(13.7, -12.6), (13.8, 0.0), (13.7, 12.6)], 1.0, rng, z=bh + 0.03)
     for y, s in ((-13.0, -1), (13.0, 1)):                                    # earth ramps down at the ends
         TW.opoly(g, [(bx0, y, bh), (bx1, y, bh), (bx1, y + s * 3.0, -0.05), (bx0, y + s * 3.0, -0.05)], "wk_ground", np.array([0, s, 1.0]), col=earth)
         for xx in (bx0, bx1):

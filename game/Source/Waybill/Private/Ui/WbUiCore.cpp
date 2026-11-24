@@ -2070,10 +2070,19 @@ void FWbDraw::Leader(float X0, float X1, float Y, float Alpha)
 
 void FWbDraw::Stamp(float Cx, float Cy, float Size, float Alpha)
 {
+	// round 2 : red is trouble and nothing else. A finished thing is stamped in the
+	// dark green-black ink (the picture is inked so: tools/ui/ticket_stamp.py ... 1F2A24); where it is small (under 22
+	// px) a ring and a tick would read as a red "!" mark's twin, so it is a plain inked tick there
 	const FWbRect R(Cx - Size * 0.5f, Cy - Size * 0.5f, Size, Size);
-	if (FWbUiPictures::Get().Has(FName(TEXT("mark_stamp")))) { Picture(FName(TEXT("mark_stamp")), R, FWbCol(0.86f, 0.8f, 0.8f, Alpha)); return; }     // a touch deeper: oxblood, not signal red
-	Stroke(R.Inset(Size * 0.06f), L.Stamp.MulA(Alpha), Size * 0.44f, FMath::Max(1.5f, Size * 0.09f), false);
-	IconBold(FName(TEXT("check")), R.X + Size * 0.22f, R.Y + Size * 0.22f, Size * 0.56f, L.Stamp.MulA(Alpha));
+	if (Size < 22.0f)
+	{
+		const float Is = FMath::RoundToFloat(Size * 0.9f);
+		IconBold(FName(TEXT("check")), Cx - Is * 0.5f, Cy - Is * 0.5f, Is, L.Ink.MulA(Alpha), 0.8f);
+		return;
+	}
+	if (FWbUiPictures::Get().Has(FName(TEXT("mark_stamp")))) { Picture(FName(TEXT("mark_stamp")), R, FWbCol(1, 1, 1, Alpha)); return; }
+	Stroke(R.Inset(Size * 0.06f), L.Ink.MulA(Alpha), Size * 0.44f, FMath::Max(1.5f, Size * 0.09f), false);
+	IconBold(FName(TEXT("check")), R.X + Size * 0.22f, R.Y + Size * 0.22f, Size * 0.56f, L.Ink.MulA(Alpha));
 }
 
 void FWbDraw::Tag(const FWbRect& R, const FWbCol& FillC, const FWbCol& EdgeC, float Alpha, const FWbCol* RuleC)

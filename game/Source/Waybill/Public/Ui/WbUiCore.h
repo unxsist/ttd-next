@@ -520,8 +520,8 @@ public:
 	void Ticket(const FWbRect& R, const FWbCol& FillC, float Notch, const FWbCol& EdgeC, int32 Rules = 0, float Alpha = 1.0f, float Inset = -1.0f, float RuleAlpha = -1.0f, const FWbCol* RuleC = nullptr, float Gap = -1.0f);
 	/** The paper's fine grain laid over R (Content/Ui/paper.png, tiled; ui.paper). Alpha multiplies the look's PaperA. */
 	void Paper(const FWbRect& R, float Alpha = 1.0f);
-	/** The round ink stamp of a finished thing (the picture mark_stamp; a ring with a tick in the stamp's ink where the
-	 *  atlas lacks it), Size reference px across. */
+	/** The round ink stamp of a finished thing, in the dark ink (the picture mark_stamp), Size reference px across; under
+	 *  22 px a plain inked tick. Red is for trouble alone (TroubleMark). */
 	void Stamp(float Cx, float Cy, float Size, float Alpha = 1.0f);
 	/** A tag in the world (a station's sign, a works' chip, a town's chip, a train's name): a slip of ticket card with a
 	 *  hair-thin edge and, when tall enough, one printed rule inside. bDark: a dark card with cream print (a town's name). */

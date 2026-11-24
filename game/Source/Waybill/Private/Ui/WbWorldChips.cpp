@@ -173,10 +173,9 @@ void FWbPanels::WorldChips()
 		if (A <= 0.02f) { continue; }
 		D.PushXf(FVector2f(0, 0), 1.0f, FVector2f(0, 0), A);
 		D.Shadow(R, FWbShadowLayer{ 0.0f, 1.0f, 4.0f, FWbCol(0.16f, 0.11f, 0.05f, 0.26f) }, 4.0f);
-		D.Fill(R, D.L.Card.WithA(0.93f), 4.0f);
-		D.Stroke(R, D.L.Edge, 4.0f);
+		D.Tag(R, D.L.Card.WithA(0.95f), D.L.Edge);     // ticket: a slip of card
 		// a station being placed would reach it: the chip lights up in teal (playtest 2a, finding 3)
-		if (S.bLit) { D.Fill(R, D.L.AccentWash, 4.0f); D.Stroke(R, D.L.Accent, 4.0f, 2.0f, false); }
+		if (S.bLit) { D.Fill(R.Inset(GWbTicket ? 1.0f : 0.0f), D.L.AccentWash, GWbTicket ? 0.0f : 4.0f); D.Stroke(R, D.L.Accent, GWbTicket ? 0.0f : 4.0f, 2.0f, false); }
 		float X = R.X + 4.0f;
 		X += Pic(S.Picture, FWbRect(X, R.Y + 3.0f, PicW(S.Picture, Ht - 2.0f), Ht - 2.0f), Ag.bDormant ? 0.7f : S.bServed || S.Kind == EWbSiteKind::Works ? 1.0f : 0.85f, true, Ag.bDormant).W + 4.0f;
 		if (Ag.bDormant) { D.Padlock(X + 7.0f, R.Y + R.H * 0.5f, 15.0f); }
@@ -199,7 +198,7 @@ void FWbPanels::WorldChips()
 			const EWbLook Ls = H.Hit(Id, R, Game->Panel == EWbPanel::Works && Game->PanelId == S.Id, false);
 			H.Panes.Add(R);
 			GChipPanesNow.Add(R);
-			if (Ls == EWbLook::Hover || Ls == EWbLook::Active) { D.Stroke(R, D.L.Accent.MulA(Ls == EWbLook::Active ? 0.9f : 0.5f), 4.0f, 1.5f, false); }
+			if (Ls == EWbLook::Hover || Ls == EWbLook::Active) { D.Stroke(R, D.L.Accent.MulA(Ls == EWbLook::Active ? 0.9f : 0.5f), GWbTicket ? 0.0f : 4.0f, 1.5f, false); }
 			// a dormant source: the hover names its node (WbDock's locked things do the same), so the tree opens on it
 			if (Ag.bDormant && R.Contains(H.MouseRef)) { GWbResearchFocus = Ag.LockNode; }
 		}
@@ -265,8 +264,12 @@ void FWbPanels::WorldChips()
 		const bool bOpen = Game->Panel == EWbPanel::Town && Game->PanelId == Tn.Id;
 		D.PushXf(FVector2f(0, 0), 1.0f, FVector2f(0, 0), A);
 		D.Shadow(R, FWbShadowLayer{ 0.0f, 1.0f, 4.0f, FWbCol(0.16f, 0.11f, 0.05f, 0.26f) }, Th * 0.5f);
-		D.Fill(R, D.L.Card.WithA(0.93f), Th * 0.5f);
-		D.Stroke(R, bOpen ? D.L.Accent : D.L.Edge, Th * 0.5f, bOpen ? 1.5f : 1.0f, !bOpen);
+		if (GWbTicket) { D.Tag(R, D.L.Card.WithA(0.95f), bOpen ? D.L.Accent : D.L.Edge); }     // ticket: a slip of card
+		else
+		{
+			D.Fill(R, D.L.Card.WithA(0.93f), Th * 0.5f);
+			D.Stroke(R, bOpen ? D.L.Accent : D.L.Edge, Th * 0.5f, bOpen ? 1.5f : 1.0f, !bOpen);
+		}
 		float X = R.X + 8.0f;
 		BoldIcon(TEXT("home"), X, R.Y + 4.5f, 15.0f, D.L.Ink2);
 		X += 19.0f;
@@ -275,9 +278,11 @@ void FWbPanels::WorldChips()
 		{
 			const float Fr = Tn.NextAt <= 0 && Tn.Size >= 3 ? 1.0f : FMath::Clamp(Tn.TierProgress, 0.0f, 1.0f);
 			const FWbRect Br(X, R.Y + (Th - 6.0f) * 0.5f, Bw, 6.0f);
-			D.Fill(Br, D.L.Trough, 3.0f);
+			const float Rb = GWbTicket ? 0.0f : 3.0f;     // ticket: a ruled track, square
+			D.Fill(Br, D.L.Trough, Rb);
+			if (GWbTicket) { D.Stroke(Br, D.L.Rule.WithA(0.45f), 0.0f, 1.0f); }
 			const float Fw = FMath::Max(6.0f, Br.W * Fr);
-			D.Fill(FWbRect(Br.X, Br.Y, Fw, 6.0f), Tn.bGrowing ? D.L.Accent : D.L.Accent.MulA(0.55f), 3.0f);
+			D.Fill(GWbTicket ? FWbRect(Br.X + 1.5f, Br.Y + 1.5f, FMath::Max(1.0f, Fw - 3.0f), 3.0f) : FWbRect(Br.X, Br.Y, Fw, 6.0f), Tn.bGrowing ? D.L.Accent : D.L.Accent.MulA(0.55f), Rb);
 			if (Tn.bGrowing)
 			{
 				const float Ph = FMath::Fmod(float(H.Now) * (0.35f + 0.25f * Tn.Pace), 1.0f);
@@ -302,7 +307,7 @@ void FWbPanels::WorldChips()
 			const EWbLook Ls = H.Hit(Id, R, bOpen, false);
 			H.Panes.Add(R);
 			GChipPanesNow.Add(R);
-			if (Ls == EWbLook::Hover) { D.Stroke(R, D.L.Accent.MulA(0.5f), Th * 0.5f, 1.5f, false); }
+			if (Ls == EWbLook::Hover) { D.Stroke(R, D.L.Accent.MulA(0.5f), GWbTicket ? 0.0f : Th * 0.5f, 1.5f, false); }
 			if (Unmet.Num() == 0 || !FWbRect(X - Unmet.Num() * (Th + 2.0f), R.Y, Unmet.Num() * (Th + 2.0f), Th).Contains(H.MouseRef)) { Tip(Id, R, Tn.Name, FString()); }
 		}
 	}

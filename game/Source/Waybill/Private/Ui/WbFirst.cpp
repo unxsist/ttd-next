@@ -40,7 +40,7 @@ void FWbHud::GuideCue(const FWbRect& R, float Radius, int32 Index, bool bChevron
 	// the next button, plain but unmistakable: a soft glow, a steady teal ring and a small chevron bobbing over it
 	const FWbLook& L = D.L;
 	const float B = 0.5f + 0.5f * FMath::Sin(float(Now) * 2.0f * PI / 1.4f + float(Index) * 1.1f);
-	const float Rd = Radius >= 0.0f ? Radius : L.RadiusWell;
+	const float Rd = Radius >= 0.0f ? Radius : GWbTicket ? 2.0f : L.RadiusWell;     // n5-ticket: round the label's cut corners
 	for (FWbShadowLayer Layer : L.PulseGlow) { Layer.C = Layer.C.MulA(0.55f + 0.45f * B); D.Shadow(R, Layer, Rd); }
 	D.Stroke(R.Inset(-3.0f), L.Accent.WithA(0.9f), Rd + 3.0f, 2.0f, false);
 	if (!bChevron) { return; }
@@ -86,25 +86,16 @@ void FWbHud::FirstRow()
 		{
 			// the present link: a teal ring round it and the chevron over it
 			const float B = 0.5f + 0.5f * FMath::Sin(float(Now) * 2.0f * PI / 1.4f);
-			D.Fill(Pr.Inset(-4.0f), L.AccentWash, 8.0f);
-			D.Stroke(Pr.Inset(-4.0f), L.Accent.WithA(0.7f + 0.3f * B), 8.0f, 2.0f, false);
+			const float Rp = GWbTicket ? 2.5f : 8.0f;     // n5-ticket: the present link's ring cut square, as a punched ticket
+			D.Fill(Pr.Inset(-4.0f), L.AccentWash, Rp);
+			D.Stroke(Pr.Inset(-4.0f), L.Accent.WithA(0.7f + 0.3f * B), Rp, 2.0f, false);
 		}
 		const bool bStands = Lk.bDone || Lk.bTrouble || bPresent;
 		D.PictureOr(Lk.Picture, TEXT("goods"), Pr, !bStands, bStands ? 1.0f : 0.5f);
 		// a small mark in its corner: ticked when it stands, red when it stands and does not do its part
 		const float Mr = 8.0f, Mx = Pr.R() - 2.0f, My = Pr.B() - 2.0f;
-		if (Lk.bTrouble)
-		{
-			D.Fill(FWbRect(Mx - Mr - 1.5f, My - Mr - 1.5f, 2.0f * Mr + 3.0f, 2.0f * Mr + 3.0f), L.CardSolid, Mr + 1.5f);
-			D.Fill(FWbRect(Mx - Mr, My - Mr, 2.0f * Mr, 2.0f * Mr), L.Neg, Mr);
-			D.TextBox(Mx - Mr, My - Mr, 2.0f * Mr, TEXT("!"), FWbFont::W(700, 12.0f), FWbCol(1.0f, 0.98f, 0.94f, 1.0f), 2.0f * Mr, 0.5f);
-		}
-		else if (Lk.bDone)
-		{
-			D.Fill(FWbRect(Mx - Mr - 1.5f, My - Mr - 1.5f, 2.0f * Mr + 3.0f, 2.0f * Mr + 3.0f), L.CardSolid, Mr + 1.5f);
-			D.Fill(FWbRect(Mx - Mr, My - Mr, 2.0f * Mr, 2.0f * Mr), L.Accent, Mr);
-			D.IconBold(FName(TEXT("check")), Mx - 6.0f, My - 6.0f, 12.0f, FWbCol(1, 1, 1, 1), 0.7f);
-		}
+		if (Lk.bTrouble) { D.TroubleMark(Mx, My, Mr); }     // n5-ticket: the shared marks (oxblood "!"; the ink stamp)
+		else if (Lk.bDone) { D.DoneMark(Mx, My, Mr); }
 		const FName LinkId(*FString::Printf(TEXT("first_link_%d"), i));
 		Ctls.Add({ LinkId, Pr, false, true });
 		Tip(LinkId, Pr, LinkName(Lk.Id), FString());

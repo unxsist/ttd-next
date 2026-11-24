@@ -408,7 +408,7 @@ void FWbPanels::Research()
 				D.TextBox(R.R() - In - Nw, Y, Dh, Nums, Nf, bDone ? D.L.Accent : D.L.Ink);
 				if (bDone && GWbTicket) { if (!bOpen) { D.Stamp(R.R() - In - 8.0f, Y + Dh * 0.5f, 18.0f); } }     // ticket: a deed done, stamped (an open node has its one stamp at the top: red stays sparing)
 				else if (bDone) { BoldIcon(TEXT("check"), R.R() - In - 16.0f, Y + (Dh - 16.0f) * 0.5f, 16.0f, D.L.Accent); }
-				Tip(FName(*FString::Printf(TEXT("deed_%d_%d"), N.Index, Di)), FWbRect(R.X + 8.0f, Y, R.W - 16.0f, Dh), Dd.Text, FString());
+				Tip(FName(*FString::Printf(TEXT("deed_%d_%d"), N.Index, Di)), FWbRect(R.X + 8.0f, Y, R.W - 16.0f, Dh), Dd.Text, Dd.bSinceAge ? FString(TEXT("Since this age began")) : FString());     // step 3
 				Y += Dh + (bTight ? 4.0f : 6.0f);
 			}
 		}

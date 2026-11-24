@@ -168,7 +168,7 @@ void FWbHud::GoalCard()
 		if (Dd.Good >= 0 && RowR.Contains(MouseRef)) { RecipeGood = Dd.Good; RecipeAnchor = R; bRecipeBelow = false; }     // how it is made
 		else
 		{
-			Tip(DeedId, RowR, Dd.Text, FString());
+			Tip(DeedId, RowR, Dd.Text, Dd.bSinceAge ? FString(TEXT("Since this age began")) : FString());     // step 3
 			if (bHoverTip && HoverId == DeedId) { HoverRect = R; }     // above the card, not over the row above
 		}
 		Y += Row;

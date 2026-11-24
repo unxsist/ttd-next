@@ -270,6 +270,7 @@ enum class EWbDeedKind : uint8
 	TownSize = 9,           // a town of a size (Need: the size; Have: the largest town's): "deed_town_size"
 	SourcesServed = 10,     // sources of a kind served by a station (Good: what they give): "deed_sources"
 	NodesOpen = 11,         // the gate: every other node of the age open: "deed_nodes"
+	CitiesServed = 12,      // step 3: served towns of a city's size (70 houses): "deed_cities"
 };
 
 struct FWbDeed
@@ -289,6 +290,7 @@ struct FWbDeed
 	float PerMinute = 0.0f; // bCounts: how fast it went over the last few minutes, per minute at normal speed (0: standing
 	                        // or not measured yet)
 	float MinutesLeft = -1.0f;  // bCounts: at that rate, minutes at normal speed until Need (-1: unknown; 0: done)
+	bool bSinceAge = false; // step 3: counted since its age began (its hover: "Since this age began")
 };
 
 /** Open: done, its things can be built. Ready: can be selected. Selected: being worked on (one at a time).
@@ -944,6 +946,7 @@ private:
 	bool ActionFirst(const FString& Id);
 	TMap<uint32, FWbTrainTrouble> TroublesV;
 	bool bFirstDone = false;
+	bool bBrickDone = false;    // step 3: the second age's first chain is done (bricks have been made)
 	TSharedPtr<struct FWbFirstState> FirstState;
 	void ResetAge();
 	bool ActionAge(const FString& Id);

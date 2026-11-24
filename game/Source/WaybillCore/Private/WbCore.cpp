@@ -298,6 +298,8 @@ namespace wbg
 			o.heads[i].toward_span = u8(v.heads[i].toward_span); o.heads[i].z_outer = v.heads[i].z_outer;
 		}
 		for (const wb::present::BridgeSpanView& s : v.span) { o.span.push_back(BridgeSpanView{ s.tile.x, s.tile.y, s.ground_low, s.ground_high, s.water }); }
+		o.kind = u8(b->kind);     // step 3
+		if (b->kind == wb::BridgeKind::Viaduct) { for (const wb::TileXY& t : wb::viaduct_piers(impl->sim, id)) { o.piers.push_back({ t.x, t.y }); } }
 		return o;
 	}
 

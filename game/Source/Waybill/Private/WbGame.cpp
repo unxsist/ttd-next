@@ -1011,6 +1011,7 @@ void UWbGame::Action(FName Id)
 		if (PanelExec(C).ok) { bRenaming = false; }
 	}
 	else if (S == TEXT("rename_cancel")) { bRenaming = false; }
+	else if (S.StartsWith(TEXT("bridge_kind_"))) { ToolsPtr->BridgeKind = uint8(FMath::Clamp(FCString::Atoi(*S.RightChop(12)), 0, 1)); if (ToolsPtr->GetTool() != EWbTool::Bridge) { ToolsPtr->SetTool(EWbTool::Bridge); } ToolsPtr->Invalidate(); }     // step 3: the bridge tool's kind
 	else if (S == TEXT("undo")) { Undo(); }
 	else if (S == TEXT("redo")) { Redo(); }
 	else if (S == TEXT("speed_0")) { SetSpeed(0); }

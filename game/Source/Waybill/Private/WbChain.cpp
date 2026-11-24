@@ -116,7 +116,7 @@ FWbChain::FWbChain(UWbGame* InGame) : Game(InGame)
 
 void FWbChain::Reset()
 {
-	TroublesV.Reset(); bFirstDone = false; FirstState.Reset();     // n5-first
+	TroublesV.Reset(); bFirstDone = false; bBrickDone = false; FirstState.Reset();     // n5-first; step 3
 	GoodsV.Reset();
 	StockV.Reset();
 	SitesV.Reset();
@@ -331,14 +331,16 @@ void FWbChain::Fill()
 				break;
 			case 8:
 				W.Kind = EWbDeedKind::SourcesServed;
-				W.Picture = D.works == 2 ? TEXT("site_pit") : D.works == 3 ? TEXT("site_mine") : TEXT("site_camp");
-				W.Text = D.works == 2 ? TEXT("coal pits served") : D.works == 3 ? TEXT("ore mines served") : TEXT("camps served");
+				W.Picture = D.works == 2 ? TEXT("site_pit") : D.works == 3 ? TEXT("site_mine") : D.works == 5 ? TEXT("works_clay_pit") : TEXT("site_camp");
+				W.Text = D.works == 2 ? TEXT("coal pits served") : D.works == 3 ? TEXT("ore mines served") : D.works == 5 ? TEXT("clay pits served") : TEXT("camps served");     // step 3: clay pits
 				{ const wbg::WorksKindInfo Wk = wbg::Core::works_kind(D.works); if (Wk.makes.size()) { W.Good = Wk.makes[0].good; } }
 				break;
 			case 9: W.Kind = EWbDeedKind::NodesOpen; W.Picture = TEXT("deed_nodes"); W.Text = TEXT("everything researched"); break;
+			case 10: W.Kind = EWbDeedKind::CitiesServed; W.Picture = TEXT("deed_cities"); W.Text = TEXT("cities served"); break;     // step 3: served cities
 			default: W.Kind = EWbDeedKind::Stations; W.Picture = TEXT("deed_stations"); W.Text = TEXT("stations"); break;
 			}
-			if (W.Text.Len()) { W.Text[0] = FChar::ToUpper(W.Text[0]); }     // playtest 2a: the hover is a name ("Trains", "Timber made"), not a lowercase word
+			if (W.Text.Len()) { W.Text[0] = FChar::ToUpper(W.Text[0]); }
+			W.bSinceAge = D.since_age;     // step 3: counted since its age began (the hover says so)     // playtest 2a: the hover is a name ("Trains", "Timber made"), not a lowercase word
 			Sum += W.Need > 0 ? FMath::Min(1.0f, float(W.Have) / float(W.Need)) : 1.0f;
 			N.Deeds.Add(W);
 		}

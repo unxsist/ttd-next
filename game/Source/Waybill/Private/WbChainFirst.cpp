@@ -226,8 +226,10 @@ public:
 								for (int32 Wu : { Bu0, Bu0 + 1 })
 								{
 									if (bWorks) { break; }
-									const int32 Wv0 = Side > 0 ? V + 1 : V - 2;
-									const FIntRect Wr = R(Axis, Wu, Wu + 2, Wv0, Wv0 + 1);
+									// step 3: by the kind's size (the sawmill 3 x 2, the brickworks 3 x 3)
+									const int32 Sa = FMath::Max(1, Saw.Size.X), Sc = FMath::Max(1, Saw.Size.Y);
+									const int32 Wv0 = Side > 0 ? V + 1 : V - Sc;
+									const FIntRect Wr = R(Axis, Wu, Wu + Sa - 1, Wv0, Wv0 + Sc - 1);
 									bool bWf = true;
 									for (int32 Y = Wr.Min.Y; Y < Wr.Max.Y && bWf; ++Y) { for (int32 X = Wr.Min.X; X < Wr.Max.X && bWf; ++X) { bWf = FreeTile(C, X, Y); } }
 									if (!bWf) { continue; }
@@ -573,14 +575,26 @@ void FWbChain::FillFirst(FWbGuide& Gd)
 	FWbFirstState& St = *FirstState;
 	if (!Game || bSandbox || bStandIn) { return; }
 	const wbg::Core& C = Game->Core();
-	const int32 Logs = GoodIndex(TEXT("logs")), Timber = GoodIndex(TEXT("timber"));
-	if (Logs < 0 || Timber < 0) { return; }
+	const int32 Logs0 = GoodIndex(TEXT("logs")), Timber0 = GoodIndex(TEXT("timber"));
+	if (Logs0 < 0 || Timber0 < 0) { return; }
 	// done for good once timber has been made (a sawmill's count is kept in the save) or is in the stock
 	if (!bFirstDone)
 	{
-		if (StockOf(Timber) > 0) { bFirstDone = true; }
+		if (StockOf(Timber0) > 0) { bFirstDone = true; }
 		for (const FWbSite& S : SitesV) { if (S.Kind == EWbSiteKind::Works && S.Made > 0) { bFirstDone = true; } }
 	}
+	// step 3: the second age's first chain, led the same way: a clay pit, its station, a clay train, a station, the
+	// brickworks, bricks (the plan, section 9), until the first bricks; the first age's chain until the first timber
+	const int32 Clay = GoodIndex(TEXT("clay")), Bricks = GoodIndex(TEXT("bricks"));
+	const bool bBrick = bFirstDone && AgeV >= 1 && Clay >= 0 && Bricks >= 0;
+	if (bBrick && !bBrickDone)
+	{
+		if (StockOf(Bricks) > 0) { bBrickDone = true; }
+		for (const FWbSite& S : SitesV) { if (S.Kind == EWbSiteKind::Works && S.KindId == TEXT("brickworks") && S.Made > 0) { bBrickDone = true; } }
+	}
+	const int32 Logs = bBrick ? Clay : Logs0, Timber = bBrick ? Bricks : Timber0;     // the raw good and the made one of this chain
+	const int32 SrcKind = bBrick ? 3 : 0;     // FWbSite::Source of its source (0 a camp, 3 a clay pit)
+	const bool bChainDone = bBrick ? bBrickDone : bFirstDone;
 	int32 SawKind = -1;
 	for (const FWbWorksKind& K : WorksKindsV) { if (K.Makes.Contains(Timber)) { SawKind = K.Index; } }
 	const int32 SawKindForPlan = SawKind;
@@ -677,11 +691,11 @@ void FWbChain::FillFirst(FWbGuide& Gd)
 	bool bCampServed = false, bSaw = false, bSawServed = false;
 	for (const FWbSite& S : SitesV)
 	{
-		if (S.Kind == EWbSiteKind::Source && S.Source == 0) { bCampServed |= S.bServed; }
+		if (S.Kind == EWbSiteKind::Source && S.Source == SrcKind) { bCampServed |= S.bServed; }
 		if (S.Kind == EWbSiteKind::Works && S.WorksKind == SawKind) { bSaw = true; bSawServed |= S.bServed; }
 	}
 	// the log train: an engine with a log wagon (the one with the best route first)
-	auto CarriesLogs = [&](const wbg::TrainInfo& I) { for (wbg::VehicleKind K : I.vehicles) { uint8 G = 0; int32 Cap = 0; if (wbg::Core::vehicle_carries(K, G, Cap) && int32(G) == Logs) { return true; } } return false; };
+	auto CarriesLogs = [&](const wbg::TrainInfo& I) { for (wbg::VehicleKind K : I.vehicles) { uint8 G = 0; int32 Cap = 0; if (C.vehicle_carries_now(K, G, Cap) && int32(G) == Logs) { return true; } } return false; };
 	const wbg::TrainInfo* LogTrain = nullptr;
 	const wbg::TrainInfo* AnyEngine = nullptr;
 	for (const wbg::TrainInfo& I : Infos)
@@ -695,15 +709,15 @@ void FWbChain::FillFirst(FWbGuide& Gd)
 	const bool bLogLine = LogTrain && !LogTrouble && C.orders(LogTrain->id).size() >= 2;
 
 	// ---- the links, for the goal card ----
-	if (!bFirstDone)
+	if (!bChainDone)
 	{
 		auto Link = [&Gd](const TCHAR* Id, const TCHAR* Pic, bool bDone, bool bTrouble = false) { FWbChainLink L; L.Id = Id; L.Picture = Pic; L.bDone = bDone; L.bTrouble = bTrouble; Gd.Links.Add(L); };
-		Link(TEXT("camp"), TEXT("site_camp"), true);
+		Link(TEXT("camp"), bBrick ? TEXT("works_clay_pit") : TEXT("site_camp"), true);
 		Link(TEXT("camp_station"), TEXT("pic_station"), bCampServed);
-		Link(TEXT("train"), TEXT("pic_veh_log_wagon_loaded"), bLogLine && !LogTrain->lost && LogTrain->status != wbg::TrainStatus::NoWay, LogTrain && (LogTrouble || LogTrain->lost || LogTrain->status == wbg::TrainStatus::NoWay));
+		Link(TEXT("train"), bBrick ? TEXT("pic_veh_open_wagon_clay") : TEXT("pic_veh_log_wagon_loaded"), bLogLine && !LogTrain->lost && LogTrain->status != wbg::TrainStatus::NoWay, LogTrain && (LogTrouble || LogTrain->lost || LogTrain->status == wbg::TrainStatus::NoWay));
 		Link(TEXT("works_station"), TEXT("pic_station"), bSawServed);
-		Link(TEXT("works"), TEXT("works_sawmill"), bSaw);
-		Link(TEXT("timber"), TEXT("good_timber"), false);
+		Link(TEXT("works"), bBrick ? TEXT("works_brickworks") : TEXT("works_sawmill"), bSaw);
+		Link(TEXT("timber"), bBrick ? TEXT("good_bricks") : TEXT("good_timber"), false);
 		Gd.bFirst = true;
 	}
 	auto Present = [&Gd](const TCHAR* Id) { for (int32 i = 0; i < Gd.Links.Num(); ++i) { if (Gd.Links[i].Id == FName(Id)) { Gd.Present = i; } } };
@@ -711,7 +725,7 @@ void FWbChain::FillFirst(FWbGuide& Gd)
 	// ---- a train in trouble: its cure is the step (in the first chain and after it) ----
 	const FWbTrainTrouble* Tr = nullptr;
 	for (const TPair<uint32, FWbTrainTrouble>& Kv : TroublesV) { if (Kv.Value.bShown && (!Tr || Kv.Key < Tr->Train)) { Tr = &Kv.Value; } }
-	if (!Tr && LogTrouble && !bFirstDone) { Tr = LogTrouble; }     // in the first chain, the log train's trouble at once (even in its depot)
+	if (!Tr && LogTrouble && !bChainDone) { Tr = LogTrouble; }     // in the first chain, the log train's trouble at once (even in its depot)
 	const bool bPanelOf = [&]() { return Tr && Game->Panel == EWbPanel::Train && Game->PanelId == Tr->Train; }();
 	if (Tr)
 	{
@@ -760,14 +774,38 @@ void FWbChain::FillFirst(FWbGuide& Gd)
 		}
 		if (!I.id || !I.depot) { St.CuredTrain = 0; }
 	}
-	if (bFirstDone) { return; }
+	if (bChainDone) { return; }
 
 	// ---- the first chain, whatever was built first ----
-	const FWbSite* Camp = Nearest([](const FWbSite& X) { return X.Kind == EWbSiteKind::Source && X.Source == 0 && !X.bDormant; });
+	const FWbSite* Camp = Nearest([SrcKind](const FWbSite& X) { return X.Kind == EWbSiteKind::Source && X.Source == SrcKind && !X.bDormant; });
+	// step 3: the brick chain begins with the brickworks (the turn's ghost): beside the far end of a line from the
+	// nearest clay pit (the plan's), one click builds it; then the pit's station, the line, the train as in the first
+	if (bBrick && !bSaw && SawKind >= 0)
+	{
+		Gd.Step = TEXT("place_brickworks"); Gd.Button = TEXT("tool_works");
+		Gd.Tile = FName(*FString::Printf(TEXT("works_kind_%d"), SawKind));
+		if (const FWbSite* Pit = Nearest([SrcKind](const FWbSite& X) { return X.Kind == EWbSiteKind::Source && X.Source == SrcKind && !X.bDormant; }))
+		{
+			const FWbSite* PitSt = nullptr;
+			for (int32 Li : Pit->Linked) { if (SitesV.IsValidIndex(Li) && SitesV[Li].Kind == EWbSiteKind::Station) { PitSt = &SitesV[Li]; break; } }
+			const FWbFirstState::FPlan* Pp = GetPlan(*Pit, PitSt ? PitSt->Id : 0);
+			wbg::Cmd Pw; Pw.kind = wbg::CmdKind::PlaceWorks;
+			if (Pp) { Pw.x = Pp->WorksX; Pw.y = Pp->WorksY; Pw.dir = uint8(Pp->WorksTurn); Pw.target = WorksKindsV[SawKind].CoreKind; }
+			if (Pp && C.test(Pw).ok)
+			{
+				Gd.bGhost = true; Gd.GhostKind = int32(Pw.target); Gd.GhostX = Pw.x; Gd.GhostY = Pw.y; Gd.GhostTurn = Pw.dir; Gd.GhostTiles = Pp->Works; Gd.GhostStation = 0;
+				Gd.GoTo = FWbFirstImpl::TileWorld(Game, (Pp->Works.Min.X + Pp->Works.Max.X) * 0.5, (Pp->Works.Min.Y + Pp->Works.Max.Y) * 0.5); Gd.bGoTo = true;
+			}
+			else { Ghost(SawKind, 0, Pit->Tiles); }
+			SiteRing(*Pit, TEXT("source"));
+		}
+		Present(TEXT("works"));
+		return;
+	}
 	if (!bCampServed)
 	{
 		Gd.Step = TEXT("serve_camp"); Gd.Button = TEXT("tool_station");
-		if (const FWbSite* S = Nearest([](const FWbSite& X) { return X.Kind == EWbSiteKind::Source && X.Source == 0 && !X.bServed && !X.bDormant; }))
+		if (const FWbSite* S = Nearest([SrcKind](const FWbSite& X) { return X.Kind == EWbSiteKind::Source && X.Source == SrcKind && !X.bServed && !X.bDormant; }))
 		{
 			SiteRing(*S, TEXT("source"));
 			// round 2: a ghost of the station, where the first line has room (else simply by the camp)
@@ -796,7 +834,7 @@ void FWbChain::FillFirst(FWbGuide& Gd)
 		if (const FWbSite* S = Nearest([](const FWbSite& X) { return X.Kind == EWbSiteKind::Station && X.GivesGoods.Num() == 0 && X.TakesGoods.Num() == 0 && X.Town == 0; })) { RouteStation = S->Id; }
 	}
 	// the station by the camp (the line's start) and the plan from it
-	const FWbSite* Served = Nearest([](const FWbSite& X) { return X.Kind == EWbSiteKind::Source && X.Source == 0 && X.bServed; });
+	const FWbSite* Served = Nearest([SrcKind](const FWbSite& X) { return X.Kind == EWbSiteKind::Source && X.Source == SrcKind && X.bServed; });
 	const FWbSite* CampSt = Nearest([Logs](const FWbSite& X) { return X.Kind == EWbSiteKind::Station && X.GivesGoods.Contains(Logs); });
 	const FWbFirstState::FPlan* Pl = Served && CampSt ? GetPlan(*Served, CampSt->Id) : nullptr;
 	FIntRect CampStRect; int32 CampStAxis = 0;

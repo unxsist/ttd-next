@@ -233,6 +233,7 @@ void FWbHud::BarTray()
 	struct FTile { FString Id; FName Picture; FName Fallback; FString Name; FString Key; bool bOn; FWbLock Lock; TArray<FWbChipPart> Cost; FString Number; };
 	TArray<FTile> Tiles;
 	FName Anchor;
+	bool BridgeGlow = false;     // step 3
 	if (Tool == EWbTool::Signal)
 	{
 		Anchor = TEXT("tool_signal");
@@ -269,6 +270,16 @@ void FWbHud::BarTray()
 		// the works a later node brings, shown locked so the tray visibly goes on
 		const FWbLock Brick = Ch.Lock(TEXT("good_bricks"));
 		if (Brick.bLocked) { Tiles.Add({ TEXT("research_open"), TEXT("pic_brickworks"), TEXT("industry"), TEXT("Brickworks"), FString(), false, Brick }); }
+	}
+	else if (Tool == EWbTool::Bridge && Ch.Age() >= 1 && !Ch.IsSandbox())
+	{
+		// step 3: the bridge tool's fold-out: the girder bridge, the brick viaduct (locked until Viaducts). While a girder
+		// drag runs longer than 10 tiles and the viaduct is open, its tile glows: it is cheaper there
+		Anchor = TEXT("tool_bridge");
+		const FWbLock Vl = Ch.Lock(TEXT("bridge_kind_1"));
+		Tiles.Add({ TEXT("bridge_kind_0"), FWbUiPictures::Get().Has(TEXT("pic_bridge_girder")) ? FName(TEXT("pic_bridge_girder")) : FName(TEXT("pic_bridge")), TEXT("bridge"), TEXT("Girder bridge"), FString(), T.BridgeKind == 0, FWbLock() });
+		Tiles.Add({ TEXT("bridge_kind_1"), TEXT("pic_viaduct"), TEXT("bridge"), TEXT("Brick viaduct"), FString(), T.BridgeKind == 1, Vl });
+		if (!Vl.bLocked && T.BridgeKind == 0 && T.IsDragging() && T.bHover && FMath::Max(FMath::Abs(T.HoverTile.X - T.DragStartTile().X), FMath::Abs(T.HoverTile.Y - T.DragStartTile().Y)) > 10) { GuideGlows.Add(TEXT("bridge_kind_1")); BridgeGlow = true; }
 	}
 	// ui-alive: a tray folding out or in is heard (once, as the motion starts)
 	const bool bOpen = !Anchor.IsNone() && Tiles.Num() > 0 && BarButtons.Contains(Anchor);
@@ -310,7 +321,7 @@ void FWbHud::BarTray()
 		}
 		else
 		{
-			const float Pulse = (GuidePulse == Id || GuideTile == Id) && !Tl.bOn && !Tl.Lock.bLocked ? Breath(Now) : 0.0f;
+			const float Pulse = (GuidePulse == Id || GuideTile == Id || (BridgeGlow && Id == TEXT("bridge_kind_1"))) && !Tl.bOn && !Tl.Lock.bLocked ? Breath(Now) : 0.0f;
 			D.Tile(Tr, Tl.Picture, S, Tl.Cost, Pulse, Tl.Fallback);
 			if (Pulse > 0.0f && bGuideStrong) { GuideCue(Tr, -1.0f, 1, false); }     // n5-first
 			// raise and lower are land blocks that look alike: their symbol in a corner tells them apart

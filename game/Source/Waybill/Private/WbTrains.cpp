@@ -27,12 +27,12 @@ namespace
 	// the notes of step 1a-assets and 1b-assets.md: the bodies carry no wheels; wheelsets sit on their axles at their radius
 	// above the rail top and turn by distance / radius; the engines have two coupling rods on their crank pins.
 	enum EMesh { Engine, Wagon, Coach, WheelEngine, WheelSmall, WheelCoach, Rod, Tender, Van, ConRod, Crosshead, WagonTarp, WagonTimber, WagonCrates, LogWagon, LoadLogs, LoadTimber, WagonEmpty,
-		GoodsEngine, WheelGoods, GoodsRod, LoadCoal, LoadOre, LoadIron, NumMeshes };     // 2a: the chain's wagon and loads; 2b (game-age): the goods engine, coal, ore and iron as loads
+		GoodsEngine, WheelGoods, GoodsRod, LoadCoal, LoadOre, LoadIron, LoadClay, NumMeshes };     // 2a: the chain's wagon and loads; 2b (game-age): the goods engine, coal, ore and iron as loads
 	const TCHAR* const Names[NumMeshes] = { TEXT("veh_tank_engine"), TEXT("veh_wagon_coal"), TEXT("veh_coach"), TEXT("veh_wheelset_engine"),
 		TEXT("veh_wheelset_small"), TEXT("veh_wheelset_coach"), TEXT("veh_tank_rod"), TEXT("veh_tender_engine"), TEXT("veh_covered_van"),
 		TEXT("veh_con_rod"), TEXT("veh_crosshead"), TEXT("veh_wagon_tarp"), TEXT("veh_wagon_timber"), TEXT("veh_wagon_crates"),
 		TEXT("veh_wagon_log"), TEXT("veh_load_logs"), TEXT("veh_load_timber"), TEXT("veh_wagon_empty"),
-		TEXT("veh_goods_engine"), TEXT("veh_wheelset_goods"), TEXT("veh_goods_rod"), TEXT("veh_load_coal"), TEXT("veh_load_ore"), TEXT("veh_load_iron") };
+		TEXT("veh_goods_engine"), TEXT("veh_wheelset_goods"), TEXT("veh_goods_rod"), TEXT("veh_load_coal"), TEXT("veh_load_ore"), TEXT("veh_load_iron"), TEXT("veh_load_clay") /* step 3 */ };
 
 	// Liveries (1a-assets.md "Liveries", 1b-assets.md van_paint): livery 0 is the mesh's own colours; the others swap
 	// painted slots for MI_<slot>__<livery>. Up to two slots a livery.
@@ -287,7 +287,7 @@ void AWbTrains::Draw(float Alpha)
 			DoorVeh.Add(FVector(V.x, V.y, V.yaw_deg));
 			// 2b (game-age): the coal and the ore wagon are the open wagon with their load, the flat wagon is the bolster
 			// wagon with iron (the notes of step 2b-assets section 4); the goods engine is its own
-			const bool bOpenKind = V.kind == wbg::VehicleKind::OpenWagon || V.kind == wbg::VehicleKind::CoalWagon || V.kind == wbg::VehicleKind::OreWagon;
+			const bool bOpenKind = V.kind == wbg::VehicleKind::OpenWagon || V.kind == wbg::VehicleKind::CoalWagon || V.kind == wbg::VehicleKind::OreWagon || V.kind == wbg::VehicleKind::ClayWagon;     // step 3: the clay wagon is the open wagon with its clay
 			const bool bBolster = V.kind == wbg::VehicleKind::LogWagon || V.kind == wbg::VehicleKind::FlatWagon;
 			const int32 K = V.kind == wbg::VehicleKind::TankEngine ? Engine : bOpenKind ? Wagon : V.kind == wbg::VehicleKind::TenderEngine ? Tender
 				: V.kind == wbg::VehicleKind::GoodsEngine ? GoodsEngine : V.kind == wbg::VehicleKind::CoveredVan ? Van : bBolster ? LogWagon /* 2a */ : Coach;
@@ -306,9 +306,9 @@ void AWbTrains::Draw(float Alpha)
 			if (K == Wagon || K == LogWagon)
 			{
 				// 2b: the load by the good aboard (in a sandbox, where nothing is carried, by the wagon's kind, for show)
-				static const int32 ByGood[6] = { LoadLogs, LoadTimber, LoadCoal, LoadOre, LoadIron, -1 };
+				static const int32 ByGood[9] = { LoadLogs, LoadTimber, LoadCoal, LoadOre, LoadIron, -1, LoadClay, -1, -1 };     // step 3: clay (bricks ride in the closed van)
 				int32 Load = -1;
-				if (Amount > 0) { const uint8 G = Cargo.vehicles[i].good; Load = G < 6 ? ByGood[G] : -1; }
+				if (Amount > 0) { const uint8 G = Cargo.vehicles[i].good; Load = G < 9 ? ByGood[G] : -1; }
 				else if (!bCargo && V.kind == wbg::VehicleKind::OreWagon) { BodyMesh = WagonEmpty; Load = LoadOre; }
 				else if (!bCargo && V.kind == wbg::VehicleKind::FlatWagon) { Load = LoadIron; }
 				else if (!bCargo && V.kind == wbg::VehicleKind::LogWagon) { Load = LoadLogs; }

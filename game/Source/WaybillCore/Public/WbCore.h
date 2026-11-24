@@ -81,7 +81,7 @@ namespace wbg
 	/** A bridge as drawn (wb::present::bridge_view). Directions are Dir8: 0 E, 1 NE, 2 N, ... counter-clockwise. */
 	struct BridgeHeadView { i32 x = 0, y = 0; bool ramp = false; u8 toward_span = 0; float z_outer = 0; };
 	struct BridgeSpanView { i32 x = 0, y = 0; float ground_low = 0, ground_high = 0; bool water = false; };
-	struct BridgeView { u32 id = 0; u8 axis = 0; float deck_z = 0; BridgeHeadView heads[2]; std::vector<BridgeSpanView> span; };
+	struct BridgeView { u32 id = 0; u8 axis = 0; float deck_z = 0; BridgeHeadView heads[2]; std::vector<BridgeSpanView> span; u8 kind = 0; /* step 3: 1 a brick viaduct */ std::vector<std::pair<i32, i32>> piers; /* step 3: a viaduct's pier tiles (x, y) */ };
 	struct TunnelPortalView { i32 x = 0, y = 0; u8 facing = 0; float z = 0; };
 	struct TunnelView { u32 id = 0; u8 axis = 0; TunnelPortalView portals[2]; i32 length = 0; };
 

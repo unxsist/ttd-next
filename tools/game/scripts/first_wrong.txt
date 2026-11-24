@@ -453,6 +453,7 @@ xclick
 expect exec_ok
 expect works 2
 tool none
+until trouble 1 0 10
 expect trouble 1 none
 speed 4
 warp 20

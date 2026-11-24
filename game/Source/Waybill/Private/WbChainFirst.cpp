@@ -456,6 +456,8 @@ void FWbChain::FillTroubles()
 			// 1. goods aboard that no other station of its orders takes (the player's: 80 logs between two camps)
 			const wbg::TrainLoad L = C.train_cargo(I.id);
 			int32 AboardAll = 0;
+			uint32 StuckFrom = 0;    // where the goods that go nowhere were taken on (not any wagon's: a train topped up
+			                         // elsewhere carries logs from two stations, and only one lot goes nowhere)
 			for (const wbg::VehicleLoad& V : L.vehicles)
 			{
 				if (!V.carries || V.amount <= 0) { continue; }
@@ -463,7 +465,7 @@ void FWbChain::FillTroubles()
 				if (T.Kind != EWbTrouble::None) { if (T.Good == int32(V.good)) { T.Aboard += V.amount; } continue; }
 				if (Taker(int32(V.good), V.from)) { continue; }
 				if (FWbFirstImpl::WorksTaking(*this, int32(V.good)) < 0) { continue; }    // no works could take it yet: nothing to cure
-				T.Kind = EWbTrouble::StuckGoods; T.Good = int32(V.good); T.Aboard = V.amount;
+				T.Kind = EWbTrouble::StuckGoods; T.Good = int32(V.good); T.Aboard = V.amount; StuckFrom = V.from;
 			}
 			// 2. goods it loads on its route that no station of its orders takes at all (it will carry them for ever). A
 			// route that takes them somewhere is left alone until goods really are aboard with nowhere to go (1.): two
@@ -505,8 +507,7 @@ void FWbChain::FillTroubles()
 				T.CureWorksKind = FWbFirstImpl::WorksTaking(*this, T.Good);
 				// beside a station of its orders other than where the goods came from, one that does not give them itself
 				// first (else what it loads there goes nowhere in turn), the nearest to the train
-				uint32 From = 0;
-				for (const wbg::VehicleLoad& V : L.vehicles) { if (V.carries && V.amount > 0 && int32(V.good) == T.Good) { From = V.from; } }
+				uint32 From = StuckFrom;
 				if (!From)
 				{
 					// nothing aboard yet: it loads next where it heads now, so the works goes by another of its stations
@@ -523,7 +524,7 @@ void FWbChain::FillTroubles()
 				for (uint32 S : Stations)
 				{
 					const FWbSite* Ss = StationSite(S);
-					if (!Ss || S == From) { continue; }
+					if (!Ss || S == From || Ss->TakesGoods.Contains(T.Good)) { continue; }     // one that takes it already cures nothing
 					double Score = (bEp ? FVector::Dist2D(Ss->Anchor, Ep) : 0.0) + (Ss->GivesGoods.Contains(T.Good) ? 1e7 : 0.0) + double(S);
 					if (Score < Best) { Best = Score; T.CureStation = S; }
 				}
@@ -986,6 +987,8 @@ bool FWbChain::ActionFirst(const FString& Id)
 		if (T.LastExec.ok && T.GetTool() == EWbTool::Works) { T.QuietTile = T.HoverTile; T.QuietReach = 3; }
 		if (T.LastExec.ok && FirstState.IsValid()) { FirstState->GhostKey = ~0ull; }
 		Fill();
+		FillTroubles();     // a cure built: the alert goes at once, not on the next frame
+		FillGuide();
 		return true;
 	}
 	if (Id.StartsWith(TEXT("cure_")))

@@ -111,6 +111,7 @@ expect guide start_train
 xmouse ui:train_go
 xclick
 wait 4
+until trouble 1 0 10
 expect trouble 1 none
 speed 4
 warp 20
@@ -257,6 +258,7 @@ xclick
 expect exec_ok
 expect works 1
 xkey Escape
+until trouble 1 0 10
 expect trouble 1 none
 waitsec 2
 jshot n5_first_cured
@@ -288,6 +290,7 @@ xclick
 expect exec_ok
 expect works 2
 xkey Escape
+until trouble 1 0 10
 expect trouble 1 none
 bail
 
@@ -321,6 +324,7 @@ xclick
 expect exec_ok
 expect works 1
 xkey Escape
+until trouble 1 0 10
 expect trouble 1 none
 # the 80 logs aboard are taken off where the new sawmill's station is, and sawn
 speed 4

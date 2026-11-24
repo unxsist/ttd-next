@@ -1200,6 +1200,7 @@ def engine2_pic(body, tender, chimney):
 
 SQ["pic_veh_express_engine"] = (engine2_pic("veh_express_engine", "veh_express_tender", (2.98, 0.0, 3.98)), {})
 SQ["pic_veh_heavy_engine"] = (engine2_pic("veh_heavy_engine", "veh_heavy_tender", (3.05, 0.0, 3.98)), {})
+LOOP.update({"pic_veh_express_engine": "loop", "pic_veh_heavy_engine": "loop", "pic_brickworks": "loop"})
 VEH.update({"express_engine": ("veh_express_engine", None, None), "express_tender": ("veh_express_tender", None, None),
             "heavy_engine": ("veh_heavy_engine", None, None), "heavy_tender": ("veh_heavy_tender", None, None)})
 

@@ -1,0 +1,8691 @@
+{
+ "cover_bramble_a": {
+  "path": "/Game/Tiles/Cover/SM_cover_bramble_a",
+  "slots": [
+   "fo2_leaf_haw",
+   "fo2_blossom"
+  ],
+  "tris": 2428,
+  "min_cm": [
+   -204.4,
+   -175.7,
+   -11.9
+  ],
+  "max_cm": [
+   187.1,
+   180.8,
+   100.4
+  ],
+  "nanite": true
+ },
+ "cover_bramble_b": {
+  "path": "/Game/Tiles/Cover/SM_cover_bramble_b",
+  "slots": [
+   "fo2_leaf_haw",
+   "fo2_blossom"
+  ],
+  "tris": 2272,
+  "min_cm": [
+   -171.9,
+   -209.4,
+   -20.9
+  ],
+  "max_cm": [
+   137.0,
+   157.1,
+   80.0
+  ],
+  "nanite": true
+ },
+ "cover_log_a": {
+  "path": "/Game/Tiles/Cover/SM_cover_log_a",
+  "slots": [
+   "fo2_bark",
+   "dc_wood",
+   "fo2_fern",
+   "fo2_flower"
+  ],
+  "tris": 346,
+  "min_cm": [
+   -263.3,
+   -55.0,
+   -4.6
+  ],
+  "max_cm": [
+   262.7,
+   31.5,
+   99.7
+  ],
+  "nanite": true
+ },
+ "cover_log_b": {
+  "path": "/Game/Tiles/Cover/SM_cover_log_b",
+  "slots": [
+   "fo2_bark",
+   "dc_wood",
+   "fo2_fern",
+   "fo2_flower"
+  ],
+  "tris": 307,
+  "min_cm": [
+   -183.2,
+   -46.1,
+   -3.5
+  ],
+  "max_cm": [
+   182.7,
+   47.6,
+   83.7
+  ],
+  "nanite": true
+ },
+ "cover_molehills_a": {
+  "path": "/Game/Tiles/Cover/SM_cover_molehills_a",
+  "slots": [
+   "dc_earth"
+  ],
+  "tris": 398,
+  "min_cm": [
+   -75.7,
+   -68.3,
+   -2.0
+  ],
+  "max_cm": [
+   96.3,
+   102.1,
+   9.0
+  ],
+  "nanite": true
+ },
+ "cover_rock_a": {
+  "path": "/Game/Tiles/Cover/SM_cover_rock_a",
+  "slots": [
+   "dc_rock"
+  ],
+  "tris": 638,
+  "min_cm": [
+   -95.9,
+   -82.5,
+   -39.3
+  ],
+  "max_cm": [
+   136.6,
+   80.4,
+   53.5
+  ],
+  "nanite": true
+ },
+ "cover_rock_b": {
+  "path": "/Game/Tiles/Cover/SM_cover_rock_b",
+  "slots": [
+   "dc_rock"
+  ],
+  "tris": 318,
+  "min_cm": [
+   -55.3,
+   -56.2,
+   -30.1
+  ],
+  "max_cm": [
+   61.5,
+   50.9,
+   48.6
+  ],
+  "nanite": true
+ },
+ "cover_rock_c": {
+  "path": "/Game/Tiles/Cover/SM_cover_rock_c",
+  "slots": [
+   "dc_rock"
+  ],
+  "tris": 958,
+  "min_cm": [
+   -63.0,
+   -96.2,
+   -23.6
+  ],
+  "max_cm": [
+   122.5,
+   62.3,
+   26.6
+  ],
+  "nanite": true
+ },
+ "cover_rock_stones": {
+  "path": "/Game/Tiles/Cover/SM_cover_rock_stones",
+  "slots": [
+   "dc_rock"
+  ],
+  "tris": 794,
+  "min_cm": [
+   -50.2,
+   -77.9,
+   -6.3
+  ],
+  "max_cm": [
+   177.2,
+   111.3,
+   6.6
+  ],
+  "nanite": true
+ },
+ "cover_stump_a": {
+  "path": "/Game/Tiles/Cover/SM_cover_stump_a",
+  "slots": [
+   "fo2_bark",
+   "dc_wood",
+   "fo2_flower",
+   "fo2_grass"
+  ],
+  "tris": 256,
+  "min_cm": [
+   -85.8,
+   -101.4,
+   -10.0
+  ],
+  "max_cm": [
+   75.8,
+   75.7,
+   47.8
+  ],
+  "nanite": true
+ },
+ "cover_stump_b": {
+  "path": "/Game/Tiles/Cover/SM_cover_stump_b",
+  "slots": [
+   "fo2_bark",
+   "dc_wood",
+   "fo2_flower",
+   "fo2_grass"
+  ],
+  "tris": 263,
+  "min_cm": [
+   -71.9,
+   -66.5,
+   -10.0
+  ],
+  "max_cm": [
+   79.8,
+   53.3,
+   50.2
+  ],
+  "nanite": true
+ },
+ "shore_lily_a": {
+  "path": "/Game/Tiles/Cover/SM_shore_lily_a",
+  "slots": [
+   "fo2_lily",
+   "fo2_flower"
+  ],
+  "tris": 294,
+  "min_cm": [
+   -302.4,
+   -205.4,
+   1.5
+  ],
+  "max_cm": [
+   208.1,
+   387.6,
+   9.2
+  ],
+  "nanite": true
+ },
+ "shore_lily_b": {
+  "path": "/Game/Tiles/Cover/SM_shore_lily_b",
+  "slots": [
+   "fo2_lily",
+   "fo2_flower"
+  ],
+  "tris": 358,
+  "min_cm": [
+   -371.6,
+   -290.9,
+   1.5
+  ],
+  "max_cm": [
+   320.7,
+   347.4,
+   9.2
+  ],
+  "nanite": true
+ },
+ "shore_reeds_a": {
+  "path": "/Game/Tiles/Cover/SM_shore_reeds_a",
+  "slots": [
+   "fo2_reed",
+   "fo2_bark"
+  ],
+  "tris": 1379,
+  "min_cm": [
+   -321.1,
+   -201.6,
+   -5.0
+  ],
+  "max_cm": [
+   309.6,
+   283.5,
+   265.0
+  ],
+  "nanite": true
+ },
+ "shore_reeds_b": {
+  "path": "/Game/Tiles/Cover/SM_shore_reeds_b",
+  "slots": [
+   "fo2_reed",
+   "fo2_bark"
+  ],
+  "tris": 1307,
+  "min_cm": [
+   -276.4,
+   -242.3,
+   -5.0
+  ],
+  "max_cm": [
+   233.2,
+   208.4,
+   267.2
+  ],
+  "nanite": true
+ },
+ "tree2_birch_a": {
+  "path": "/Game/Tiles/Trees/SM_tree2_birch_a",
+  "slots": [
+   "fo2_bark_birch",
+   "fo2_bark",
+   "fo2_leaf_birch"
+  ],
+  "tris": 9404,
+  "min_cm": [
+   -272.9,
+   -255.9,
+   -28.5
+  ],
+  "max_cm": [
+   269.0,
+   266.1,
+   1096.0
+  ],
+  "nanite": true
+ },
+ "tree2_birch_b": {
+  "path": "/Game/Tiles/Trees/SM_tree2_birch_b",
+  "slots": [
+   "fo2_bark_birch",
+   "fo2_bark",
+   "fo2_leaf_birch"
+  ],
+  "tris": 6705,
+  "min_cm": [
+   -203.1,
+   -221.7,
+   -28.0
+  ],
+  "max_cm": [
+   219.4,
+   201.9,
+   893.0
+  ],
+  "nanite": true
+ },
+ "tree2_birch_c": {
+  "path": "/Game/Tiles/Trees/SM_tree2_birch_c",
+  "slots": [
+   "fo2_bark_birch",
+   "fo2_bark",
+   "fo2_leaf_birch"
+  ],
+  "tris": 4036,
+  "min_cm": [
+   -188.1,
+   -179.0,
+   -31.0
+  ],
+  "max_cm": [
+   177.2,
+   178.5,
+   703.0
+  ],
+  "nanite": true
+ },
+ "tree2_fruit_a": {
+  "path": "/Game/Tiles/Trees/SM_tree2_fruit_a",
+  "slots": [
+   "fo2_bark",
+   "fo2_leaf_fruit",
+   "fo2_blossom"
+  ],
+  "tris": 11487,
+  "min_cm": [
+   -360.9,
+   -298.2,
+   -31.5
+  ],
+  "max_cm": [
+   301.5,
+   319.3,
+   620.0
+  ],
+  "nanite": true
+ },
+ "tree2_fruit_b": {
+  "path": "/Game/Tiles/Trees/SM_tree2_fruit_b",
+  "slots": [
+   "fo2_bark",
+   "fo2_leaf_fruit",
+   "fo2_blossom"
+  ],
+  "tris": 7859,
+  "min_cm": [
+   -280.6,
+   -268.5,
+   -30.2
+  ],
+  "max_cm": [
+   282.0,
+   254.2,
+   540.0
+  ],
+  "nanite": true
+ },
+ "tree2_fruit_c": {
+  "path": "/Game/Tiles/Trees/SM_tree2_fruit_c",
+  "slots": [
+   "fo2_bark",
+   "fo2_leaf_fruit",
+   "fo2_blossom"
+  ],
+  "tris": 4545,
+  "min_cm": [
+   -211.0,
+   -182.1,
+   -29.8
+  ],
+  "max_cm": [
+   229.0,
+   223.2,
+   398.0
+  ],
+  "nanite": true
+ },
+ "tree2_hawthorn_a": {
+  "path": "/Game/Tiles/Trees/SM_tree2_hawthorn_a",
+  "slots": [
+   "fo2_bark",
+   "fo2_leaf_haw",
+   "fo2_blossom"
+  ],
+  "tris": 9041,
+  "min_cm": [
+   -312.9,
+   -266.1,
+   -29.0
+  ],
+  "max_cm": [
+   276.0,
+   293.9,
+   545.0
+  ],
+  "nanite": true
+ },
+ "tree2_hawthorn_b": {
+  "path": "/Game/Tiles/Trees/SM_tree2_hawthorn_b",
+  "slots": [
+   "fo2_bark",
+   "fo2_leaf_haw",
+   "fo2_blossom"
+  ],
+  "tris": 6076,
+  "min_cm": [
+   -210.5,
+   -222.1,
+   -29.6
+  ],
+  "max_cm": [
+   221.9,
+   234.5,
+   437.0
+  ],
+  "nanite": true
+ },
+ "tree2_hawthorn_c": {
+  "path": "/Game/Tiles/Trees/SM_tree2_hawthorn_c",
+  "slots": [
+   "fo2_bark",
+   "fo2_leaf_haw",
+   "fo2_blossom"
+  ],
+  "tris": 4514,
+  "min_cm": [
+   -177.3,
+   -157.1,
+   -31.3
+  ],
+  "max_cm": [
+   148.3,
+   176.7,
+   345.0
+  ],
+  "nanite": true
+ },
+ "tree2_lime_a": {
+  "path": "/Game/Tiles/Trees/SM_tree2_lime_a",
+  "slots": [
+   "fo2_bark",
+   "fo2_leaf_lime"
+  ],
+  "tris": 15154,
+  "min_cm": [
+   -445.4,
+   -490.2,
+   -31.6
+  ],
+  "max_cm": [
+   487.0,
+   471.8,
+   1174.0
+  ],
+  "nanite": true
+ },
+ "tree2_lime_b": {
+  "path": "/Game/Tiles/Trees/SM_tree2_lime_b",
+  "slots": [
+   "fo2_bark",
+   "fo2_leaf_lime"
+  ],
+  "tris": 12191,
+  "min_cm": [
+   -423.2,
+   -420.1,
+   -36.7
+  ],
+  "max_cm": [
+   459.4,
+   451.0,
+   1037.0
+  ],
+  "nanite": true
+ },
+ "tree2_lime_c": {
+  "path": "/Game/Tiles/Trees/SM_tree2_lime_c",
+  "slots": [
+   "fo2_bark",
+   "fo2_leaf_lime"
+  ],
+  "tris": 7801,
+  "min_cm": [
+   -333.3,
+   -324.8,
+   -31.8
+  ],
+  "max_cm": [
+   275.4,
+   321.4,
+   814.0
+  ],
+  "nanite": true
+ },
+ "tree2_oak_a": {
+  "path": "/Game/Tiles/Trees/SM_tree2_oak_a",
+  "slots": [
+   "fo2_bark",
+   "fo2_leaf_oak"
+  ],
+  "tris": 11916,
+  "min_cm": [
+   -619.8,
+   -548.7,
+   -33.0
+  ],
+  "max_cm": [
+   576.1,
+   639.7,
+   1053.0
+  ],
+  "nanite": true
+ },
+ "tree2_oak_b": {
+  "path": "/Game/Tiles/Trees/SM_tree2_oak_b",
+  "slots": [
+   "fo2_bark",
+   "fo2_leaf_oak"
+  ],
+  "tris": 8078,
+  "min_cm": [
+   -498.2,
+   -469.0,
+   -30.1
+  ],
+  "max_cm": [
+   461.6,
+   433.8,
+   814.0
+  ],
+  "nanite": true
+ },
+ "tree2_oak_c": {
+  "path": "/Game/Tiles/Trees/SM_tree2_oak_c",
+  "slots": [
+   "fo2_bark",
+   "fo2_leaf_oak"
+  ],
+  "tris": 5530,
+  "min_cm": [
+   -379.2,
+   -350.4,
+   -32.1
+  ],
+  "max_cm": [
+   411.7,
+   405.2,
+   665.0
+  ],
+  "nanite": true
+ },
+ "tree2_spruce_a": {
+  "path": "/Game/Tiles/Trees/SM_tree2_spruce_a",
+  "slots": [
+   "fo2_bark",
+   "fo2_needle"
+  ],
+  "tris": 7248,
+  "min_cm": [
+   -306.8,
+   -330.2,
+   -131.9
+  ],
+  "max_cm": [
+   334.8,
+   364.9,
+   1203.0
+  ],
+  "nanite": true
+ },
+ "tree2_spruce_b": {
+  "path": "/Game/Tiles/Trees/SM_tree2_spruce_b",
+  "slots": [
+   "fo2_bark",
+   "fo2_needle"
+  ],
+  "tris": 5427,
+  "min_cm": [
+   -256.5,
+   -277.4,
+   -92.1
+  ],
+  "max_cm": [
+   270.6,
+   260.9,
+   966.0
+  ],
+  "nanite": true
+ },
+ "tree2_spruce_c": {
+  "path": "/Game/Tiles/Trees/SM_tree2_spruce_c",
+  "slots": [
+   "fo2_bark",
+   "fo2_needle"
+  ],
+  "tris": 4333,
+  "min_cm": [
+   -221.0,
+   -200.0,
+   -81.6
+  ],
+  "max_cm": [
+   205.6,
+   221.0,
+   758.0
+  ],
+  "nanite": true
+ },
+ "cover_flowers_a": {
+  "path": "/Game/Tiles/Cover/SM_cover_flowers_a",
+  "slots": [
+   "fo2_grass",
+   "fo2_flower"
+  ],
+  "tris": 2296,
+  "min_cm": [
+   -223.5,
+   -240.9,
+   -2.0
+  ],
+  "max_cm": [
+   230.4,
+   211.6,
+   99.0
+  ],
+  "nanite": true
+ },
+ "cover_flowers_b": {
+  "path": "/Game/Tiles/Cover/SM_cover_flowers_b",
+  "slots": [
+   "fo2_grass",
+   "fo2_flower"
+  ],
+  "tris": 2300,
+  "min_cm": [
+   -231.2,
+   -219.7,
+   -2.0
+  ],
+  "max_cm": [
+   222.9,
+   235.1,
+   104.2
+  ],
+  "nanite": true
+ },
+ "cover_flowers_c": {
+  "path": "/Game/Tiles/Cover/SM_cover_flowers_c",
+  "slots": [
+   "fo2_grass",
+   "fo2_flower"
+  ],
+  "tris": 2427,
+  "min_cm": [
+   -190.8,
+   -227.8,
+   -2.0
+  ],
+  "max_cm": [
+   210.4,
+   197.3,
+   96.8
+  ],
+  "nanite": true
+ },
+ "tree2_poplar_a": {
+  "path": "/Game/Tiles/Trees/SM_tree2_poplar_a",
+  "slots": [
+   "fo2_bark",
+   "fo2_leaf_poplar"
+  ],
+  "tris": 9186,
+  "min_cm": [
+   -272.5,
+   -204.8,
+   -32.5
+  ],
+  "max_cm": [
+   198.5,
+   276.1,
+   1427.0
+  ],
+  "nanite": true
+ },
+ "tree2_poplar_b": {
+  "path": "/Game/Tiles/Trees/SM_tree2_poplar_b",
+  "slots": [
+   "fo2_bark",
+   "fo2_leaf_poplar"
+  ],
+  "tris": 7430,
+  "min_cm": [
+   -256.6,
+   -154.9,
+   -29.4
+  ],
+  "max_cm": [
+   179.2,
+   194.3,
+   1124.0
+  ],
+  "nanite": true
+ },
+ "tree2_poplar_c": {
+  "path": "/Game/Tiles/Trees/SM_tree2_poplar_c",
+  "slots": [
+   "fo2_bark",
+   "fo2_leaf_poplar"
+  ],
+  "tris": 4987,
+  "min_cm": [
+   -217.7,
+   -189.2,
+   -29.3
+  ],
+  "max_cm": [
+   163.9,
+   197.6,
+   938.0
+  ],
+  "nanite": true
+ },
+ "cover_sapling_a": {
+  "path": "/Game/Tiles/Cover/SM_cover_sapling_a",
+  "slots": [
+   "fo2_bark",
+   "fo2_leaf_oak"
+  ],
+  "tris": 3377,
+  "min_cm": [
+   -196.4,
+   -192.2,
+   -30.2
+  ],
+  "max_cm": [
+   251.9,
+   209.9,
+   380.5
+  ],
+  "nanite": true
+ },
+ "cover_sapling_b": {
+  "path": "/Game/Tiles/Cover/SM_cover_sapling_b",
+  "slots": [
+   "fo2_bark_birch",
+   "fo2_bark",
+   "fo2_leaf_birch"
+  ],
+  "tris": 4844,
+  "min_cm": [
+   -111.0,
+   -100.9,
+   -30.1
+  ],
+  "max_cm": [
+   94.8,
+   102.7,
+   411.7
+  ],
+  "nanite": true
+ },
+ "cover_sapling_c": {
+  "path": "/Game/Tiles/Cover/SM_cover_sapling_c",
+  "slots": [
+   "fo2_bark",
+   "fo2_leaf_lime"
+  ],
+  "tris": 5280,
+  "min_cm": [
+   -173.7,
+   -197.6,
+   -30.0
+  ],
+  "max_cm": [
+   195.1,
+   180.6,
+   451.2
+  ],
+  "nanite": true
+ },
+ "tree2_pine_a": {
+  "path": "/Game/Tiles/Trees/SM_tree2_pine_a",
+  "slots": [
+   "fo2_bark_pine",
+   "fo2_needle_pine"
+  ],
+  "tris": 2992,
+  "min_cm": [
+   -224.4,
+   -361.5,
+   -30.1
+  ],
+  "max_cm": [
+   182.0,
+   222.4,
+   1313.9
+  ],
+  "nanite": true
+ },
+ "tree2_pine_b": {
+  "path": "/Game/Tiles/Trees/SM_tree2_pine_b",
+  "slots": [
+   "fo2_bark_pine",
+   "fo2_needle_pine"
+  ],
+  "tris": 2519,
+  "min_cm": [
+   -225.2,
+   -239.8,
+   -30.4
+  ],
+  "max_cm": [
+   303.8,
+   240.2,
+   1084.3
+  ],
+  "nanite": true
+ },
+ "tree2_pine_c": {
+  "path": "/Game/Tiles/Trees/SM_tree2_pine_c",
+  "slots": [
+   "fo2_bark_pine",
+   "fo2_needle_pine"
+  ],
+  "tris": 1804,
+  "min_cm": [
+   -169.3,
+   -199.5,
+   -30.2
+  ],
+  "max_cm": [
+   192.1,
+   200.5,
+   862.2
+  ],
+  "nanite": true
+ },
+ "bridge_deck": {
+  "path": "/Game/Tiles/Bridge/SM_bridge_deck",
+  "slots": [
+   "br_steel",
+   "br_steel_dark",
+   "tk_sleeper",
+   "tk_chair",
+   "br_deck",
+   "tk_rail",
+   "tk_railhead"
+  ],
+  "tris": 1887,
+  "min_cm": [
+   0.0,
+   -262.5,
+   -57.0
+  ],
+  "max_cm": [
+   1600.0,
+   262.5,
+   145.0
+  ],
+  "nanite": true
+ },
+ "bridge_head_level": {
+  "path": "/Game/Tiles/Bridge/SM_bridge_head_level",
+  "slots": [
+   "st_stone",
+   "st_stone_dark",
+   "land"
+  ],
+  "tris": 252,
+  "min_cm": [
+   0.0,
+   -340.0,
+   -1100.0
+  ],
+  "max_cm": [
+   1665.0,
+   340.0,
+   62.0
+  ],
+  "nanite": true
+ },
+ "bridge_head_ramp": {
+  "path": "/Game/Tiles/Bridge/SM_bridge_head_ramp",
+  "slots": [
+   "st_stone",
+   "st_stone_dark",
+   "land"
+  ],
+  "tris": 252,
+  "min_cm": [
+   0.0,
+   -340.0,
+   -600.0
+  ],
+  "max_cm": [
+   1665.0,
+   340.0,
+   562.0
+  ],
+  "nanite": true
+ },
+ "bridge_pier": {
+  "path": "/Game/Tiles/Bridge/SM_bridge_pier",
+  "slots": [
+   "st_stone",
+   "st_stone_dark"
+  ],
+  "tris": 34,
+  "min_cm": [
+   -101.0,
+   -355.0,
+   -200.0
+  ],
+  "max_cm": [
+   101.0,
+   355.0,
+   500.0
+  ],
+  "nanite": true
+ },
+ "bridge_pier_top": {
+  "path": "/Game/Tiles/Bridge/SM_bridge_pier_top",
+  "slots": [
+   "st_stone",
+   "st_stone_dark"
+  ],
+  "tris": 34,
+  "min_cm": [
+   -110.0,
+   -355.0,
+   -200.0
+  ],
+  "max_cm": [
+   110.0,
+   355.0,
+   455.0
+  ],
+  "nanite": true
+ },
+ "cover_bush_a": {
+  "path": "/Game/Tiles/Cover/SM_cover_bush_a",
+  "slots": [
+   "fo2_bark",
+   "fo2_leaf_haw"
+  ],
+  "tris": 2261,
+  "min_cm": [
+   -84.9,
+   -93.7,
+   -11.4
+  ],
+  "max_cm": [
+   101.1,
+   86.8,
+   159.2
+  ],
+  "nanite": true
+ },
+ "cover_bush_b": {
+  "path": "/Game/Tiles/Cover/SM_cover_bush_b",
+  "slots": [
+   "fo2_bark",
+   "fo2_leaf_haw"
+  ],
+  "tris": 3227,
+  "min_cm": [
+   -150.7,
+   -102.2,
+   -11.8
+  ],
+  "max_cm": [
+   135.0,
+   110.3,
+   195.8
+  ],
+  "nanite": true
+ },
+ "cover_bush_c": {
+  "path": "/Game/Tiles/Cover/SM_cover_bush_c",
+  "slots": [
+   "fo2_bark",
+   "fo2_leaf_haw"
+  ],
+  "tris": 4893,
+  "min_cm": [
+   -181.9,
+   -143.7,
+   -11.5
+  ],
+  "max_cm": [
+   166.9,
+   137.9,
+   257.6
+  ],
+  "nanite": true
+ },
+ "cover_fern_a": {
+  "path": "/Game/Tiles/Cover/SM_cover_fern_a",
+  "slots": [
+   "fo2_fern"
+  ],
+  "tris": 352,
+  "min_cm": [
+   -99.6,
+   -111.4,
+   2.0
+  ],
+  "max_cm": [
+   92.7,
+   113.7,
+   71.6
+  ],
+  "nanite": true
+ },
+ "cover_fern_b": {
+  "path": "/Game/Tiles/Cover/SM_cover_fern_b",
+  "slots": [
+   "fo2_fern"
+  ],
+  "tris": 461,
+  "min_cm": [
+   -105.0,
+   -110.2,
+   2.0
+  ],
+  "max_cm": [
+   108.1,
+   95.9,
+   70.0
+  ],
+  "nanite": true
+ },
+ "cover_grass_a": {
+  "path": "/Game/Tiles/Cover/SM_cover_grass_a",
+  "slots": [
+   "fo2_grass"
+  ],
+  "tris": 2457,
+  "min_cm": [
+   -204.6,
+   -241.2,
+   -2.0
+  ],
+  "max_cm": [
+   233.6,
+   245.8,
+   107.4
+  ],
+  "nanite": true
+ },
+ "cover_grass_b": {
+  "path": "/Game/Tiles/Cover/SM_cover_grass_b",
+  "slots": [
+   "fo2_grass"
+  ],
+  "tris": 2399,
+  "min_cm": [
+   -226.6,
+   -221.4,
+   -2.0
+  ],
+  "max_cm": [
+   253.3,
+   215.4,
+   105.9
+  ],
+  "nanite": true
+ },
+ "cover_grass_c": {
+  "path": "/Game/Tiles/Cover/SM_cover_grass_c",
+  "slots": [
+   "fo2_grass"
+  ],
+  "tris": 2479,
+  "min_cm": [
+   -233.2,
+   -223.6,
+   -2.0
+  ],
+  "max_cm": [
+   254.1,
+   232.0,
+   98.2
+  ],
+  "nanite": true
+ },
+ "depot_shed": {
+  "path": "/Game/Tiles/Station/SM_depot_shed",
+  "slots": [
+   "dp_yard",
+   "st_floor_dark",
+   "st_brick_dark",
+   "st_iron",
+   "tk_railhead",
+   "st_wood",
+   "st_brick",
+   "st_whitewash",
+   "st_dressing",
+   "st_window",
+   "st_slate",
+   "st_paint_cream",
+   "st_ridge",
+   "st_rooflight",
+   "dp_ash",
+   "st_paint_green",
+   "vh_coal",
+   "st_lamp_glass"
+  ],
+  "tris": 2150,
+  "min_cm": [
+   -790.0,
+   -790.0,
+   -60.0
+  ],
+  "max_cm": [
+   790.0,
+   790.0,
+   692.0
+  ],
+  "nanite": true
+ },
+ "fx_steam_puff": {
+  "path": "/Game/Tiles/Fx/SM_fx_steam_puff",
+  "slots": [
+   "fx_steam"
+  ],
+  "tris": 320,
+  "min_cm": [
+   -101.3,
+   -106.9,
+   -93.2
+  ],
+  "max_cm": [
+   103.9,
+   104.3,
+   95.2
+  ],
+  "nanite": false
+ },
+ "rd_cart": {
+  "path": "/Game/Tiles/Town/SM_rd_cart",
+  "slots": [
+   "tw_wood",
+   "tw_iron",
+   "tw_hay"
+  ],
+  "tris": 698,
+  "min_cm": [
+   -132.5,
+   -95.2,
+   0.0
+  ],
+  "max_cm": [
+   331.3,
+   95.0,
+   198.0
+  ],
+  "nanite": true
+ },
+ "rd_crossing": {
+  "path": "/Game/Tiles/Town/SM_rd_crossing",
+  "slots": [
+   "rd_plank",
+   "rd_gravel",
+   "rd_white",
+   "tw_wood",
+   "rd_red"
+  ],
+  "tris": 416,
+  "min_cm": [
+   -801.0,
+   -627.5,
+   -10.0
+  ],
+  "max_cm": [
+   801.0,
+   627.5,
+   252.0
+  ],
+  "nanite": true
+ },
+ "rd_lamp": {
+  "path": "/Game/Tiles/Town/SM_rd_lamp",
+  "slots": [
+   "tw_iron",
+   "tw_lamp_glass"
+  ],
+  "tris": 170,
+  "min_cm": [
+   -32.0,
+   -25.0,
+   0.0
+  ],
+  "max_cm": [
+   32.0,
+   25.0,
+   390.0
+  ],
+  "nanite": true
+ },
+ "rd_signpost": {
+  "path": "/Game/Tiles/Town/SM_rd_signpost",
+  "slots": [
+   "tw_dressing",
+   "rd_white",
+   "tw_iron"
+  ],
+  "tris": 154,
+  "min_cm": [
+   -97.1,
+   -107.0,
+   0.0
+  ],
+  "max_cm": [
+   108.0,
+   50.8,
+   310.2
+  ],
+  "nanite": true
+ },
+ "rd_trough": {
+  "path": "/Game/Tiles/Town/SM_rd_trough",
+  "slots": [
+   "tw_stone",
+   "tw_water",
+   "tw_iron"
+  ],
+  "tris": 132,
+  "min_cm": [
+   -100.0,
+   -35.0,
+   0.0
+  ],
+  "max_cm": [
+   175.9,
+   35.0,
+   160.0
+  ],
+  "nanite": true
+ },
+ "rv_world_roads": {
+  "path": "/Game/Tiles/Review/SM_rv_world_roads",
+  "slots": [
+   "rv_road_town",
+   "rv_road"
+  ],
+  "tris": 250,
+  "min_cm": [
+   500.0,
+   -21900.0,
+   3.0
+  ],
+  "max_cm": [
+   28300.0,
+   -500.0,
+   3.1
+  ],
+  "nanite": true
+ },
+ "sc_rock_a": {
+  "path": "/Game/Tiles/Scenery/SM_sc_rock_a",
+  "slots": [
+   "sc_rock",
+   "sc_grass",
+   "sc_fern"
+  ],
+  "tris": 2008,
+  "min_cm": [
+   -428.4,
+   -424.7,
+   -103.1
+  ],
+  "max_cm": [
+   552.5,
+   578.8,
+   162.9
+  ],
+  "nanite": true
+ },
+ "sc_rock_b": {
+  "path": "/Game/Tiles/Scenery/SM_sc_rock_b",
+  "slots": [
+   "sc_rock",
+   "sc_grass",
+   "sc_fern"
+  ],
+  "tris": 1626,
+  "min_cm": [
+   -500.1,
+   -499.5,
+   -126.4
+  ],
+  "max_cm": [
+   464.5,
+   530.9,
+   258.6
+  ],
+  "nanite": true
+ },
+ "sc_rock_c": {
+  "path": "/Game/Tiles/Scenery/SM_sc_rock_c",
+  "slots": [
+   "sc_rock",
+   "sc_grass",
+   "sc_fern"
+  ],
+  "tris": 2204,
+  "min_cm": [
+   -384.4,
+   -516.2,
+   -78.4
+  ],
+  "max_cm": [
+   519.3,
+   543.0,
+   126.1
+  ],
+  "nanite": true
+ },
+ "sc_rock_d": {
+  "path": "/Game/Tiles/Scenery/SM_sc_rock_d",
+  "slots": [
+   "sc_rock",
+   "sc_grass",
+   "sc_fern"
+  ],
+  "tris": 1940,
+  "min_cm": [
+   -427.3,
+   -496.2,
+   -72.6
+  ],
+  "max_cm": [
+   491.7,
+   519.3,
+   151.8
+  ],
+  "nanite": true
+ },
+ "shore_rushes_a": {
+  "path": "/Game/Tiles/Cover/SM_shore_rushes_a",
+  "slots": [
+   "fo2_reed"
+  ],
+  "tris": 356,
+  "min_cm": [
+   -119.2,
+   -128.1,
+   -5.0
+  ],
+  "max_cm": [
+   94.3,
+   111.1,
+   159.9
+  ],
+  "nanite": true
+ },
+ "shore_rushes_b": {
+  "path": "/Game/Tiles/Cover/SM_shore_rushes_b",
+  "slots": [
+   "fo2_reed"
+  ],
+  "tris": 356,
+  "min_cm": [
+   -106.6,
+   -78.4,
+   -5.0
+  ],
+  "max_cm": [
+   116.2,
+   86.9,
+   151.5
+  ],
+  "nanite": true
+ },
+ "st_bench_l": {
+  "path": "/Game/Tiles/Station/SM_st_bench_l",
+  "slots": [
+   "st_iron",
+   "st_wood",
+   "st_hedge",
+   "st_flower_w",
+   "st_flower",
+   "st_brick_dark"
+  ],
+  "tris": 650,
+  "min_cm": [
+   13.0,
+   -687.5,
+   94.9
+  ],
+  "max_cm": [
+   446.5,
+   -362.0,
+   210.0
+  ],
+  "nanite": true
+ },
+ "st_bench_r": {
+  "path": "/Game/Tiles/Station/SM_st_bench_r",
+  "slots": [
+   "st_iron",
+   "st_wood",
+   "st_hedge",
+   "st_flower_w",
+   "st_flower",
+   "st_brick_dark"
+  ],
+  "tris": 650,
+  "min_cm": [
+   13.0,
+   362.0,
+   94.9
+  ],
+  "max_cm": [
+   446.5,
+   687.5,
+   210.0
+  ],
+  "nanite": true
+ },
+ "st_board_l": {
+  "path": "/Game/Tiles/Station/SM_st_board_l",
+  "slots": [
+   "st_paint_green",
+   "st_paint_cream"
+  ],
+  "tris": 144,
+  "min_cm": [
+   94.0,
+   -750.0,
+   95.0
+  ],
+  "max_cm": [
+   346.0,
+   -735.5,
+   300.0
+  ],
+  "nanite": true
+ },
+ "st_board_r": {
+  "path": "/Game/Tiles/Station/SM_st_board_r",
+  "slots": [
+   "st_paint_green",
+   "st_paint_cream"
+  ],
+  "tris": 144,
+  "min_cm": [
+   94.0,
+   735.5,
+   95.0
+  ],
+  "max_cm": [
+   346.0,
+   750.0,
+   300.0
+  ],
+  "nanite": true
+ },
+ "st_building_l": {
+  "path": "/Game/Tiles/Station/SM_st_building_l",
+  "slots": [
+   "st_dressing",
+   "st_brick",
+   "st_slate",
+   "st_paint_cream",
+   "st_iron",
+   "st_ridge",
+   "st_paint_green",
+   "st_clock_face",
+   "st_gold",
+   "st_window",
+   "st_brick_dark",
+   "st_terracotta",
+   "st_canopy_roof",
+   "st_lamp_glass",
+   "st_wood",
+   "st_poster",
+   "st_hedge",
+   "st_flower"
+  ],
+  "tris": 5133,
+  "min_cm": [
+   -704.5,
+   -796.0,
+   94.7
+  ],
+  "max_cm": [
+   704.0,
+   -252.5,
+   980.0
+  ],
+  "nanite": true
+ },
+ "st_building_r": {
+  "path": "/Game/Tiles/Station/SM_st_building_r",
+  "slots": [
+   "st_dressing",
+   "st_brick",
+   "st_slate",
+   "st_paint_cream",
+   "st_iron",
+   "st_ridge",
+   "st_paint_green",
+   "st_clock_face",
+   "st_gold",
+   "st_window",
+   "st_brick_dark",
+   "st_terracotta",
+   "st_canopy_roof",
+   "st_lamp_glass",
+   "st_wood",
+   "st_poster",
+   "st_hedge",
+   "st_flower"
+  ],
+  "tris": 5125,
+  "min_cm": [
+   -704.5,
+   252.5,
+   94.7
+  ],
+  "max_cm": [
+   704.0,
+   796.0,
+   980.0
+  ],
+  "nanite": true
+ },
+ "st_canopy_l": {
+  "path": "/Game/Tiles/Station/SM_st_canopy_l",
+  "slots": [
+   "st_paint_green",
+   "st_canopy_roof",
+   "st_glazing",
+   "st_paint_cream"
+  ],
+  "tris": 1651,
+  "min_cm": [
+   0.0,
+   -800.7,
+   95.0
+  ],
+  "max_cm": [
+   800.0,
+   -257.0,
+   508.0
+  ],
+  "nanite": true
+ },
+ "st_canopy_r": {
+  "path": "/Game/Tiles/Station/SM_st_canopy_r",
+  "slots": [
+   "st_paint_green",
+   "st_canopy_roof",
+   "st_glazing",
+   "st_paint_cream"
+  ],
+  "tris": 1653,
+  "min_cm": [
+   0.0,
+   257.0,
+   95.0
+  ],
+  "max_cm": [
+   800.0,
+   800.7,
+   508.0
+  ],
+  "nanite": true
+ },
+ "st_fence_end_l": {
+  "path": "/Game/Tiles/Station/SM_st_fence_end_l",
+  "slots": [
+   "st_paint_green",
+   "st_paint_cream",
+   "st_hedge"
+  ],
+  "tris": 1049,
+  "min_cm": [
+   0.0,
+   -796.1,
+   12.4
+  ],
+  "max_cm": [
+   801.3,
+   -722.5,
+   221.0
+  ],
+  "nanite": true
+ },
+ "st_fence_end_r": {
+  "path": "/Game/Tiles/Station/SM_st_fence_end_r",
+  "slots": [
+   "st_paint_green",
+   "st_paint_cream",
+   "st_hedge"
+  ],
+  "tris": 1048,
+  "min_cm": [
+   0.0,
+   722.5,
+   12.4
+  ],
+  "max_cm": [
+   801.3,
+   796.1,
+   221.0
+  ],
+  "nanite": true
+ },
+ "st_fence_l": {
+  "path": "/Game/Tiles/Station/SM_st_fence_l",
+  "slots": [
+   "st_paint_green",
+   "st_paint_cream",
+   "st_hedge"
+  ],
+  "tris": 1036,
+  "min_cm": [
+   0.0,
+   -796.1,
+   92.5
+  ],
+  "max_cm": [
+   800.0,
+   -722.5,
+   221.0
+  ],
+  "nanite": true
+ },
+ "st_fence_r": {
+  "path": "/Game/Tiles/Station/SM_st_fence_r",
+  "slots": [
+   "st_paint_green",
+   "st_paint_cream",
+   "st_hedge"
+  ],
+  "tris": 1000,
+  "min_cm": [
+   0.0,
+   722.5,
+   92.5
+  ],
+  "max_cm": [
+   800.0,
+   796.1,
+   221.0
+  ],
+  "nanite": true
+ },
+ "st_lamp_l": {
+  "path": "/Game/Tiles/Station/SM_st_lamp_l",
+  "slots": [
+   "st_paint_green",
+   "st_lamp_glass"
+  ],
+  "tris": 256,
+  "min_cm": [
+   466.0,
+   -650.0,
+   95.0
+  ],
+  "max_cm": [
+   514.0,
+   -590.0,
+   423.0
+  ],
+  "nanite": true
+ },
+ "st_lamp_r": {
+  "path": "/Game/Tiles/Station/SM_st_lamp_r",
+  "slots": [
+   "st_paint_green",
+   "st_lamp_glass"
+  ],
+  "tris": 256,
+  "min_cm": [
+   466.0,
+   590.0,
+   95.0
+  ],
+  "max_cm": [
+   514.0,
+   650.0,
+   423.0
+  ],
+  "nanite": true
+ },
+ "st_mid_clock_l": {
+  "path": "/Game/Tiles/Station/SM_st_mid_clock_l",
+  "slots": [
+   "st_dressing",
+   "st_soil",
+   "st_flower",
+   "st_flower_w",
+   "st_flower_y",
+   "st_paint_green",
+   "st_clock_face",
+   "st_iron"
+  ],
+  "tris": 712,
+  "min_cm": [
+   110.0,
+   -600.0,
+   95.0
+  ],
+  "max_cm": [
+   290.0,
+   -420.0,
+   445.0
+  ],
+  "nanite": true
+ },
+ "st_mid_clock_r": {
+  "path": "/Game/Tiles/Station/SM_st_mid_clock_r",
+  "slots": [
+   "st_dressing",
+   "st_soil",
+   "st_flower",
+   "st_flower_w",
+   "st_flower_y",
+   "st_paint_green",
+   "st_clock_face",
+   "st_iron"
+  ],
+  "tris": 712,
+  "min_cm": [
+   110.0,
+   420.0,
+   95.0
+  ],
+  "max_cm": [
+   290.0,
+   600.0,
+   445.0
+  ],
+  "nanite": true
+ },
+ "st_mid_flowers_l": {
+  "path": "/Game/Tiles/Station/SM_st_mid_flowers_l",
+  "slots": [
+   "st_dressing",
+   "st_soil",
+   "st_hedge",
+   "st_flower",
+   "st_flower_w",
+   "st_flower_b",
+   "st_flower_y"
+  ],
+  "tris": 970,
+  "min_cm": [
+   45.0,
+   -620.0,
+   95.0
+  ],
+  "max_cm": [
+   345.0,
+   -460.0,
+   235.0
+  ],
+  "nanite": true
+ },
+ "st_mid_flowers_r": {
+  "path": "/Game/Tiles/Station/SM_st_mid_flowers_r",
+  "slots": [
+   "st_dressing",
+   "st_soil",
+   "st_hedge",
+   "st_flower",
+   "st_flower_w",
+   "st_flower_b",
+   "st_flower_y"
+  ],
+  "tris": 970,
+  "min_cm": [
+   45.0,
+   460.0,
+   95.0
+  ],
+  "max_cm": [
+   345.0,
+   620.0,
+   235.0
+  ],
+  "nanite": true
+ },
+ "st_mid_goods_l": {
+  "path": "/Game/Tiles/Station/SM_st_mid_goods_l",
+  "slots": [
+   "st_wood",
+   "st_iron",
+   "st_dressing",
+   "st_poster"
+  ],
+  "tris": 1224,
+  "min_cm": [
+   44.0,
+   -660.0,
+   95.0
+  ],
+  "max_cm": [
+   350.0,
+   -408.0,
+   205.0
+  ],
+  "nanite": true
+ },
+ "st_mid_goods_r": {
+  "path": "/Game/Tiles/Station/SM_st_mid_goods_r",
+  "slots": [
+   "st_wood",
+   "st_iron",
+   "st_dressing",
+   "st_poster"
+  ],
+  "tris": 1234,
+  "min_cm": [
+   44.0,
+   408.0,
+   95.0
+  ],
+  "max_cm": [
+   350.0,
+   660.0,
+   205.0
+  ],
+  "nanite": true
+ },
+ "st_mid_luggage_l": {
+  "path": "/Game/Tiles/Station/SM_st_mid_luggage_l",
+  "slots": [
+   "st_wood",
+   "st_iron",
+   "st_brick_dark",
+   "st_paint_green",
+   "st_poster"
+  ],
+  "tris": 606,
+  "min_cm": [
+   38.0,
+   -685.0,
+   95.0
+  ],
+  "max_cm": [
+   358.0,
+   -392.0,
+   215.4
+  ],
+  "nanite": true
+ },
+ "st_mid_luggage_r": {
+  "path": "/Game/Tiles/Station/SM_st_mid_luggage_r",
+  "slots": [
+   "st_wood",
+   "st_iron",
+   "st_brick_dark",
+   "st_paint_green",
+   "st_poster"
+  ],
+  "tris": 606,
+  "min_cm": [
+   38.0,
+   392.0,
+   95.0
+  ],
+  "max_cm": [
+   358.0,
+   685.0,
+   215.4
+  ],
+  "nanite": true
+ },
+ "st_mid_posters_l": {
+  "path": "/Game/Tiles/Station/SM_st_mid_posters_l",
+  "slots": [
+   "st_paint_green",
+   "st_poster",
+   "st_wood",
+   "st_iron",
+   "st_paint_cream",
+   "st_clock_face"
+  ],
+  "tris": 255,
+  "min_cm": [
+   32.5,
+   -678.5,
+   95.0
+  ],
+  "max_cm": [
+   362.5,
+   -535.0,
+   285.0
+  ],
+  "nanite": true
+ },
+ "st_mid_posters_r": {
+  "path": "/Game/Tiles/Station/SM_st_mid_posters_r",
+  "slots": [
+   "st_paint_green",
+   "st_poster",
+   "st_wood",
+   "st_iron",
+   "st_paint_cream",
+   "st_clock_face"
+  ],
+  "tris": 255,
+  "min_cm": [
+   32.5,
+   535.0,
+   95.0
+  ],
+  "max_cm": [
+   362.5,
+   678.5,
+   285.0
+  ],
+  "nanite": true
+ },
+ "st_mid_shelter_l": {
+  "path": "/Game/Tiles/Station/SM_st_mid_shelter_l",
+  "slots": [
+   "st_paint_green",
+   "st_window",
+   "st_paint_cream",
+   "st_canopy_roof",
+   "st_wood",
+   "st_iron"
+  ],
+  "tris": 476,
+  "min_cm": [
+   30.0,
+   -690.4,
+   95.0
+  ],
+  "max_cm": [
+   370.0,
+   -462.5,
+   389.0
+  ],
+  "nanite": true
+ },
+ "st_mid_shelter_r": {
+  "path": "/Game/Tiles/Station/SM_st_mid_shelter_r",
+  "slots": [
+   "st_paint_green",
+   "st_window",
+   "st_paint_cream",
+   "st_canopy_roof",
+   "st_wood",
+   "st_iron"
+  ],
+  "tris": 474,
+  "min_cm": [
+   30.0,
+   462.5,
+   95.0
+  ],
+  "max_cm": [
+   370.0,
+   690.4,
+   389.0
+  ],
+  "nanite": true
+ },
+ "st_mid_water_l": {
+  "path": "/Game/Tiles/Station/SM_st_mid_water_l",
+  "slots": [
+   "st_paint_green",
+   "st_iron",
+   "vh_coal"
+  ],
+  "tris": 364,
+  "min_cm": [
+   24.0,
+   -442.5,
+   94.7
+  ],
+  "max_cm": [
+   341.5,
+   -265.8,
+   399.5
+  ],
+  "nanite": true
+ },
+ "st_mid_water_r": {
+  "path": "/Game/Tiles/Station/SM_st_mid_water_r",
+  "slots": [
+   "st_paint_green",
+   "st_iron",
+   "vh_coal"
+  ],
+  "tris": 364,
+  "min_cm": [
+   24.0,
+   265.8,
+   94.7
+  ],
+  "max_cm": [
+   341.5,
+   442.5,
+   399.5
+  ],
+  "nanite": true
+ },
+ "st_plat_end_l": {
+  "path": "/Game/Tiles/Station/SM_st_plat_end_l",
+  "slots": [
+   "st_plat_body",
+   "st_coping",
+   "st_dressing",
+   "st_brick",
+   "st_brick_dark",
+   "st_edge_line"
+  ],
+  "tris": 160,
+  "min_cm": [
+   0.0,
+   -800.0,
+   -30.0
+  ],
+  "max_cm": [
+   800.0,
+   -175.0,
+   96.0
+  ],
+  "nanite": true
+ },
+ "st_plat_end_r": {
+  "path": "/Game/Tiles/Station/SM_st_plat_end_r",
+  "slots": [
+   "st_plat_body",
+   "st_coping",
+   "st_dressing",
+   "st_brick",
+   "st_brick_dark",
+   "st_edge_line"
+  ],
+  "tris": 160,
+  "min_cm": [
+   0.0,
+   175.0,
+   -30.0
+  ],
+  "max_cm": [
+   800.0,
+   800.0,
+   96.0
+  ],
+  "nanite": true
+ },
+ "st_plat_half_l": {
+  "path": "/Game/Tiles/Station/SM_st_plat_half_l",
+  "slots": [
+   "st_plat_body",
+   "st_coping",
+   "st_dressing",
+   "st_brick",
+   "st_brick_dark",
+   "st_edge_line"
+  ],
+  "tris": 130,
+  "min_cm": [
+   0.0,
+   -800.0,
+   -30.0
+  ],
+  "max_cm": [
+   800.0,
+   -175.0,
+   96.0
+  ],
+  "nanite": true
+ },
+ "st_plat_half_r": {
+  "path": "/Game/Tiles/Station/SM_st_plat_half_r",
+  "slots": [
+   "st_plat_body",
+   "st_coping",
+   "st_dressing",
+   "st_brick",
+   "st_brick_dark",
+   "st_edge_line"
+  ],
+  "tris": 130,
+  "min_cm": [
+   0.0,
+   175.0,
+   -30.0
+  ],
+  "max_cm": [
+   800.0,
+   800.0,
+   96.0
+  ],
+  "nanite": true
+ },
+ "track_buffer": {
+  "path": "/Game/Tiles/Track/SM_track_buffer",
+  "slots": [
+   "tk_buffer_iron",
+   "tk_rail",
+   "tk_buffer_wood",
+   "tk_sleeper",
+   "tk_ballast"
+  ],
+  "tris": 256,
+  "min_cm": [
+   216.4,
+   -212.0,
+   -6.0
+  ],
+  "max_cm": [
+   480.0,
+   212.0,
+   183.5
+  ],
+  "nanite": true
+ },
+ "track_core_diag": {
+  "path": "/Game/Tiles/Track/SM_track_core_diag",
+  "slots": [
+   "tk_ballast",
+   "tk_rail",
+   "tk_railhead",
+   "tk_sleeper",
+   "tk_chair"
+  ],
+  "tris": 269,
+  "min_cm": [
+   0.0,
+   -212.0,
+   -6.0
+  ],
+  "max_cm": [
+   331.4,
+   212.0,
+   53.5
+  ],
+  "nanite": true
+ },
+ "track_core_straight": {
+  "path": "/Game/Tiles/Track/SM_track_core_straight",
+  "slots": [
+   "tk_ballast",
+   "tk_rail",
+   "tk_railhead",
+   "tk_sleeper",
+   "tk_chair"
+  ],
+  "tris": 295,
+  "min_cm": [
+   0.0,
+   -212.0,
+   -6.0
+  ],
+  "max_cm": [
+   800.0,
+   212.0,
+   53.5
+  ],
+  "nanite": true
+ },
+ "track_core_straight_dn": {
+  "path": "/Game/Tiles/Track/SM_track_core_straight_dn",
+  "slots": [
+   "tk_ballast",
+   "tk_rail",
+   "tk_railhead",
+   "tk_sleeper",
+   "tk_chair"
+  ],
+  "tris": 289,
+  "min_cm": [
+   0.0,
+   -212.0,
+   -256.0
+  ],
+  "max_cm": [
+   800.0,
+   212.0,
+   53.5
+  ],
+  "nanite": true
+ },
+ "track_core_straight_up": {
+  "path": "/Game/Tiles/Track/SM_track_core_straight_up",
+  "slots": [
+   "tk_ballast",
+   "tk_rail",
+   "tk_railhead",
+   "tk_sleeper",
+   "tk_chair"
+  ],
+  "tris": 295,
+  "min_cm": [
+   0.0,
+   -212.0,
+   -6.0
+  ],
+  "max_cm": [
+   800.0,
+   212.0,
+   303.5
+  ],
+  "nanite": true
+ },
+ "track_h0": {
+  "path": "/Game/Tiles/Track/SM_track_h0",
+  "slots": [
+   "tk_ballast",
+   "tk_rail",
+   "tk_railhead",
+   "tk_sleeper",
+   "tk_chair"
+  ],
+  "tris": 307,
+  "min_cm": [
+   0.0,
+   -212.0,
+   -6.0
+  ],
+  "max_cm": [
+   400.0,
+   212.0,
+   53.5
+  ],
+  "nanite": true
+ },
+ "track_h0_dn": {
+  "path": "/Game/Tiles/Track/SM_track_h0_dn",
+  "slots": [
+   "tk_ballast",
+   "tk_rail",
+   "tk_railhead",
+   "tk_sleeper",
+   "tk_chair"
+  ],
+  "tris": 255,
+  "min_cm": [
+   0.0,
+   -212.0,
+   -131.0
+  ],
+  "max_cm": [
+   400.0,
+   212.0,
+   53.5
+  ],
+  "nanite": true
+ },
+ "track_h0_up": {
+  "path": "/Game/Tiles/Track/SM_track_h0_up",
+  "slots": [
+   "tk_ballast",
+   "tk_rail",
+   "tk_railhead",
+   "tk_sleeper",
+   "tk_chair"
+  ],
+  "tris": 255,
+  "min_cm": [
+   0.0,
+   -212.0,
+   -6.0
+  ],
+  "max_cm": [
+   400.0,
+   212.0,
+   178.5
+  ],
+  "nanite": true
+ },
+ "track_h45_l": {
+  "path": "/Game/Tiles/Track/SM_track_h45_l",
+  "slots": [
+   "tk_ballast",
+   "tk_rail",
+   "tk_railhead",
+   "tk_sleeper",
+   "tk_chair"
+  ],
+  "tris": 1118,
+  "min_cm": [
+   0.0,
+   -269.4,
+   -6.0
+  ],
+  "max_cm": [
+   450.7,
+   212.0,
+   53.5
+  ],
+  "nanite": true
+ },
+ "track_h45_l_dn": {
+  "path": "/Game/Tiles/Track/SM_track_h45_l_dn",
+  "slots": [
+   "tk_ballast",
+   "tk_rail",
+   "tk_railhead",
+   "tk_sleeper",
+   "tk_chair"
+  ],
+  "tris": 933,
+  "min_cm": [
+   0.0,
+   -269.4,
+   -131.0
+  ],
+  "max_cm": [
+   450.7,
+   212.0,
+   53.5
+  ],
+  "nanite": true
+ },
+ "track_h45_l_up": {
+  "path": "/Game/Tiles/Track/SM_track_h45_l_up",
+  "slots": [
+   "tk_ballast",
+   "tk_rail",
+   "tk_railhead",
+   "tk_sleeper",
+   "tk_chair"
+  ],
+  "tris": 932,
+  "min_cm": [
+   0.0,
+   -269.4,
+   -6.0
+  ],
+  "max_cm": [
+   450.7,
+   212.0,
+   178.5
+  ],
+  "nanite": true
+ },
+ "track_h45_r": {
+  "path": "/Game/Tiles/Track/SM_track_h45_r",
+  "slots": [
+   "tk_ballast",
+   "tk_rail",
+   "tk_railhead",
+   "tk_sleeper",
+   "tk_chair"
+  ],
+  "tris": 1114,
+  "min_cm": [
+   0.0,
+   -212.0,
+   -6.0
+  ],
+  "max_cm": [
+   450.7,
+   269.4,
+   53.5
+  ],
+  "nanite": true
+ },
+ "track_h45_r_dn": {
+  "path": "/Game/Tiles/Track/SM_track_h45_r_dn",
+  "slots": [
+   "tk_ballast",
+   "tk_rail",
+   "tk_railhead",
+   "tk_sleeper",
+   "tk_chair"
+  ],
+  "tris": 934,
+  "min_cm": [
+   0.0,
+   -212.0,
+   -131.0
+  ],
+  "max_cm": [
+   450.7,
+   269.4,
+   53.5
+  ],
+  "nanite": true
+ },
+ "track_h45_r_up": {
+  "path": "/Game/Tiles/Track/SM_track_h45_r_up",
+  "slots": [
+   "tk_ballast",
+   "tk_rail",
+   "tk_railhead",
+   "tk_sleeper",
+   "tk_chair"
+  ],
+  "tris": 936,
+  "min_cm": [
+   0.0,
+   -212.0,
+   -6.0
+  ],
+  "max_cm": [
+   450.7,
+   269.4,
+   178.5
+  ],
+  "nanite": true
+ },
+ "track_h90_l": {
+  "path": "/Game/Tiles/Track/SM_track_h90_l",
+  "slots": [
+   "tk_ballast",
+   "tk_rail",
+   "tk_railhead",
+   "tk_sleeper",
+   "tk_chair"
+  ],
+  "tris": 1605,
+  "min_cm": [
+   0.0,
+   -267.1,
+   -6.0
+  ],
+  "max_cm": [
+   432.7,
+   212.0,
+   53.5
+  ],
+  "nanite": true
+ },
+ "track_h90_r": {
+  "path": "/Game/Tiles/Track/SM_track_h90_r",
+  "slots": [
+   "tk_ballast",
+   "tk_rail",
+   "tk_railhead",
+   "tk_sleeper",
+   "tk_chair"
+  ],
+  "tris": 1605,
+  "min_cm": [
+   0.0,
+   -212.0,
+   -6.0
+  ],
+  "max_cm": [
+   432.7,
+   267.1,
+   53.5
+  ],
+  "nanite": true
+ },
+ "tree_birch_l": {
+  "path": "/Game/Tiles/Trees/SM_tree_birch_l",
+  "slots": [
+   "fo_leaf_birch",
+   "fo_bark_birch",
+   "fo_bark"
+  ],
+  "tris": 5668,
+  "min_cm": [
+   -201.0,
+   -203.0,
+   -30.0
+  ],
+  "max_cm": [
+   232.8,
+   228.8,
+   840.7
+  ],
+  "nanite": true
+ },
+ "tree_birch_s": {
+  "path": "/Game/Tiles/Trees/SM_tree_birch_s",
+  "slots": [
+   "fo_leaf_birch",
+   "fo_bark_birch",
+   "fo_bark"
+  ],
+  "tris": 5887,
+  "min_cm": [
+   -138.3,
+   -123.4,
+   -30.0
+  ],
+  "max_cm": [
+   131.6,
+   142.1,
+   530.2
+  ],
+  "nanite": true
+ },
+ "tree_lime_l": {
+  "path": "/Game/Tiles/Trees/SM_tree_lime_l",
+  "slots": [
+   "fo_leaf_lime",
+   "fo_bark"
+  ],
+  "tris": 6197,
+  "min_cm": [
+   -259.9,
+   -307.8,
+   -30.0
+  ],
+  "max_cm": [
+   322.1,
+   299.5,
+   967.8
+  ],
+  "nanite": true
+ },
+ "tree_lime_s": {
+  "path": "/Game/Tiles/Trees/SM_tree_lime_s",
+  "slots": [
+   "fo_leaf_lime",
+   "fo_bark"
+  ],
+  "tris": 5506,
+  "min_cm": [
+   -199.7,
+   -193.4,
+   -30.0
+  ],
+  "max_cm": [
+   196.2,
+   172.8,
+   565.1
+  ],
+  "nanite": true
+ },
+ "tree_oak_l": {
+  "path": "/Game/Tiles/Trees/SM_tree_oak_l",
+  "slots": [
+   "fo_leaf_oak",
+   "fo_bark"
+  ],
+  "tris": 5766,
+  "min_cm": [
+   -280.3,
+   -357.1,
+   -30.0
+  ],
+  "max_cm": [
+   473.0,
+   331.3,
+   832.5
+  ],
+  "nanite": true
+ },
+ "tree_oak_s": {
+  "path": "/Game/Tiles/Trees/SM_tree_oak_s",
+  "slots": [
+   "fo_leaf_oak",
+   "fo_bark"
+  ],
+  "tris": 5258,
+  "min_cm": [
+   -216.6,
+   -240.2,
+   -30.0
+  ],
+  "max_cm": [
+   221.1,
+   179.3,
+   481.3
+  ],
+  "nanite": true
+ },
+ "tree_spruce_l": {
+  "path": "/Game/Tiles/Trees/SM_tree_spruce_l",
+  "slots": [
+   "fo_needle",
+   "fo_bark"
+  ],
+  "tris": 6126,
+  "min_cm": [
+   -280.9,
+   -281.8,
+   -30.0
+  ],
+  "max_cm": [
+   289.7,
+   290.3,
+   972.8
+  ],
+  "nanite": true
+ },
+ "tree_spruce_s": {
+  "path": "/Game/Tiles/Trees/SM_tree_spruce_s",
+  "slots": [
+   "fo_needle",
+   "fo_bark"
+  ],
+  "tris": 5328,
+  "min_cm": [
+   -186.9,
+   -203.5,
+   -30.0
+  ],
+  "max_cm": [
+   177.9,
+   177.4,
+   593.9
+  ],
+  "nanite": true
+ },
+ "tunnel_portal": {
+  "path": "/Game/Tiles/Bridge/SM_tunnel_portal",
+  "slots": [
+   "land",
+   "st_stone",
+   "st_stone_dark",
+   "st_tunnel_dark"
+  ],
+  "tris": 300,
+  "min_cm": [
+   0.0,
+   -800.0,
+   -60.0
+  ],
+  "max_cm": [
+   2980.0,
+   800.0,
+   631.0
+  ],
+  "nanite": true
+ },
+ "tw_church": {
+  "path": "/Game/Tiles/Town/SM_tw_church",
+  "slots": [
+   "tw_stone",
+   "tw_glass",
+   "tw_dressing",
+   "tw_iron",
+   "tw_slate",
+   "tw_ridge_slate",
+   "tw_door",
+   "tw_board",
+   "tw_clock",
+   "tw_gold",
+   "tw_timber",
+   "tw_rooftile",
+   "tw_ridge",
+   "tw_flags",
+   "tw_path",
+   "tw_grave",
+   "tw_bark",
+   "tw_yew",
+   "tw_leaf"
+  ],
+  "tris": 1465,
+  "min_cm": [
+   -806.5,
+   -806.5,
+   -10.0
+  ],
+  "max_cm": [
+   806.5,
+   806.5,
+   2300.0
+  ],
+  "nanite": true
+ },
+ "tw_cottage_a": {
+  "path": "/Game/Tiles/Town/SM_tw_cottage_a",
+  "slots": [
+   "tw_render",
+   "tw_brick_dark",
+   "tw_door",
+   "tw_gold",
+   "tw_trim",
+   "tw_dressing",
+   "tw_glass",
+   "tw_wood",
+   "tw_veg",
+   "tw_flower_w",
+   "tw_flower_r",
+   "tw_thatch",
+   "tw_thatch_ridge",
+   "tw_brick",
+   "tw_pot",
+   "tw_flags",
+   "tw_fence",
+   "tw_hedge",
+   "tw_soil",
+   "tw_flower_y",
+   "tw_flower_p",
+   "tw_veg_blue",
+   "tw_path",
+   "tw_bark",
+   "tw_leaf",
+   "tw_apple",
+   "tw_blossom",
+   "tw_iron",
+   "tw_cloth",
+   "tw_cloth_b",
+   "tw_cloth_r"
+  ],
+  "tris": 2183,
+  "min_cm": [
+   -798.2,
+   -798.2,
+   -8.5
+  ],
+  "max_cm": [
+   795.0,
+   798.2,
+   698.8
+  ],
+  "nanite": true
+ },
+ "tw_cottage_b": {
+  "path": "/Game/Tiles/Town/SM_tw_cottage_b",
+  "slots": [
+   "tw_brick",
+   "tw_brick_dark",
+   "tw_door",
+   "tw_gold",
+   "tw_trim",
+   "tw_dressing",
+   "tw_rooftile",
+   "tw_board",
+   "tw_glass",
+   "tw_wood",
+   "tw_veg",
+   "tw_flower_y",
+   "tw_flower_r",
+   "tw_iron",
+   "tw_ridge",
+   "tw_render",
+   "tw_pot",
+   "tw_path",
+   "tw_fence",
+   "tw_hedge",
+   "tw_soil",
+   "tw_flower_p",
+   "tw_flower_w",
+   "tw_veg_blue",
+   "tw_lead",
+   "tw_bark",
+   "tw_leaf",
+   "tw_blossom",
+   "tw_apple"
+  ],
+  "tris": 2846,
+  "min_cm": [
+   -798.2,
+   -798.2,
+   -8.5
+  ],
+  "max_cm": [
+   795.0,
+   765.5,
+   710.3
+  ],
+  "nanite": true
+ },
+ "tw_cottage_c": {
+  "path": "/Game/Tiles/Town/SM_tw_cottage_c",
+  "slots": [
+   "tw_stone",
+   "tw_door",
+   "tw_gold",
+   "tw_trim",
+   "tw_dressing",
+   "tw_glass",
+   "tw_wood",
+   "tw_veg",
+   "tw_flower_w",
+   "tw_flower_p",
+   "tw_slate",
+   "tw_iron",
+   "tw_ridge_slate",
+   "tw_lead",
+   "tw_pot",
+   "tw_flower_y",
+   "tw_flower_r",
+   "tw_board",
+   "tw_hedge",
+   "tw_flags",
+   "tw_water",
+   "tw_rooftile",
+   "tw_soil",
+   "tw_bark",
+   "tw_leaf",
+   "tw_apple",
+   "tw_blossom",
+   "tw_cloth",
+   "tw_cloth_b",
+   "tw_cloth_r"
+  ],
+  "tris": 1712,
+  "min_cm": [
+   -798.2,
+   -798.2,
+   -10.0
+  ],
+  "max_cm": [
+   795.0,
+   784.0,
+   657.2
+  ],
+  "nanite": true
+ },
+ "tw_farm_a": {
+  "path": "/Game/Tiles/Town/SM_tw_farm_a",
+  "slots": [
+   "tw_brick",
+   "tw_brick_dark",
+   "tw_door",
+   "tw_gold",
+   "tw_glass",
+   "tw_trim",
+   "tw_dressing",
+   "tw_wood",
+   "tw_veg",
+   "tw_flower_r",
+   "tw_slate",
+   "tw_iron",
+   "tw_board",
+   "tw_ridge_slate",
+   "tw_pot",
+   "tw_rooftile",
+   "tw_path",
+   "tw_hay",
+   "tw_thatch",
+   "tw_stone",
+   "tw_water",
+   "tw_soil",
+   "tw_veg_blue",
+   "tw_bark",
+   "tw_leaf",
+   "tw_blossom",
+   "tw_apple"
+  ],
+  "tris": 2476,
+  "min_cm": [
+   -788.5,
+   -786.5,
+   -8.5
+  ],
+  "max_cm": [
+   795.0,
+   793.2,
+   845.3
+  ],
+  "nanite": true
+ },
+ "tw_farm_b": {
+  "path": "/Game/Tiles/Town/SM_tw_farm_b",
+  "slots": [
+   "tw_render",
+   "tw_brick",
+   "tw_timber",
+   "tw_door",
+   "tw_gold",
+   "tw_trim",
+   "tw_dressing",
+   "tw_rooftile",
+   "tw_board",
+   "tw_glass",
+   "tw_wood",
+   "tw_veg",
+   "tw_flower_y",
+   "tw_flower_r",
+   "tw_iron",
+   "tw_ridge",
+   "tw_pot",
+   "tw_brick_dark",
+   "tw_hay",
+   "tw_soil",
+   "tw_path",
+   "tw_veg_blue",
+   "tw_stone",
+   "tw_water",
+   "tw_bark",
+   "tw_leaf",
+   "tw_blossom",
+   "tw_apple",
+   "tw_hedge",
+   "tw_cloth",
+   "tw_cloth_b",
+   "tw_cloth_r"
+  ],
+  "tris": 2720,
+  "min_cm": [
+   -786.5,
+   -831.4,
+   -10.0
+  ],
+  "max_cm": [
+   798.2,
+   818.2,
+   906.5
+  ],
+  "nanite": true
+ },
+ "tw_inn": {
+  "path": "/Game/Tiles/Town/SM_tw_inn",
+  "slots": [
+   "tw_render",
+   "tw_brick_dark",
+   "tw_timber",
+   "tw_door",
+   "tw_gold",
+   "tw_glass",
+   "tw_trim",
+   "tw_dressing",
+   "tw_rooftile",
+   "tw_shutter",
+   "tw_wood",
+   "tw_veg",
+   "tw_flower_w",
+   "tw_flower_r",
+   "tw_iron",
+   "tw_ridge",
+   "tw_brick",
+   "tw_pot",
+   "tw_board",
+   "tw_slate",
+   "tw_ridge_slate",
+   "tw_setts",
+   "tw_bark",
+   "tw_leaf",
+   "tw_cloth",
+   "tw_cloth_b",
+   "tw_cloth_r"
+  ],
+  "tris": 1630,
+  "min_cm": [
+   -799.0,
+   -803.5,
+   -10.0
+  ],
+  "max_cm": [
+   790.0,
+   799.0,
+   1001.7
+  ],
+  "nanite": true
+ },
+ "tw_shop_a": {
+  "path": "/Game/Tiles/Town/SM_tw_shop_a",
+  "slots": [
+   "tw_brick",
+   "tw_dressing",
+   "tw_brick_dark",
+   "tw_door",
+   "tw_trim",
+   "tw_glass_lit",
+   "tw_awning_w",
+   "tw_glass",
+   "tw_gold",
+   "tw_awning",
+   "tw_iron",
+   "tw_wood",
+   "tw_veg",
+   "tw_flower_p",
+   "tw_flower_r",
+   "tw_slate",
+   "tw_ridge_slate",
+   "tw_pot",
+   "tw_setts",
+   "tw_flags"
+  ],
+  "tris": 805,
+  "min_cm": [
+   -796.5,
+   -811.0,
+   -10.0
+  ],
+  "max_cm": [
+   795.0,
+   811.0,
+   1057.8
+  ],
+  "nanite": true
+ },
+ "tw_shop_b": {
+  "path": "/Game/Tiles/Town/SM_tw_shop_b",
+  "slots": [
+   "tw_render",
+   "tw_dressing",
+   "tw_door",
+   "tw_trim",
+   "tw_glass_lit",
+   "tw_awning_w",
+   "tw_glass",
+   "tw_gold",
+   "tw_awning",
+   "tw_iron",
+   "tw_shutter",
+   "tw_wood",
+   "tw_veg",
+   "tw_flower_p",
+   "tw_flower_r",
+   "tw_rooftile",
+   "tw_ridge",
+   "tw_brick",
+   "tw_pot",
+   "tw_slate",
+   "tw_setts",
+   "tw_brick_dark",
+   "tw_flags"
+  ],
+  "tris": 708,
+  "min_cm": [
+   -796.5,
+   -811.0,
+   -10.0
+  ],
+  "max_cm": [
+   795.0,
+   811.0,
+   1267.0
+  ],
+  "nanite": true
+ },
+ "tw_square": {
+  "path": "/Game/Tiles/Town/SM_tw_square",
+  "slots": [
+   "tw_setts",
+   "tw_dressing",
+   "tw_flags",
+   "tw_ashlar",
+   "tw_water",
+   "tw_wood",
+   "tw_awning_w",
+   "tw_awning",
+   "tw_apple",
+   "tw_veg",
+   "tw_veg_blue",
+   "tw_flower_y",
+   "tw_hay",
+   "tw_flower_r",
+   "tw_flower_w",
+   "tw_iron",
+   "tw_lamp_glass",
+   "tw_bark",
+   "tw_leaf"
+  ],
+  "tris": 1622,
+  "min_cm": [
+   -805.0,
+   -805.0,
+   -3.0
+  ],
+  "max_cm": [
+   805.0,
+   805.0,
+   390.0
+  ],
+  "nanite": true
+ },
+ "tw_terrace_a": {
+  "path": "/Game/Tiles/Town/SM_tw_terrace_a",
+  "slots": [
+   "tw_brick",
+   "tw_brick_dark",
+   "tw_dressing",
+   "tw_door",
+   "tw_gold",
+   "tw_glass",
+   "tw_trim",
+   "tw_slate",
+   "tw_wood",
+   "tw_veg",
+   "tw_flower_r",
+   "tw_iron",
+   "tw_ridge_slate",
+   "tw_pot",
+   "tw_cloth",
+   "tw_cloth_b",
+   "tw_flags",
+   "tw_hedge",
+   "tw_flower_w"
+  ],
+  "tris": 1312,
+  "min_cm": [
+   -786.5,
+   -806.0,
+   -10.0
+  ],
+  "max_cm": [
+   789.0,
+   806.0,
+   974.6
+  ],
+  "nanite": true
+ },
+ "tw_terrace_b": {
+  "path": "/Game/Tiles/Town/SM_tw_terrace_b",
+  "slots": [
+   "tw_render",
+   "tw_dressing",
+   "tw_door",
+   "tw_gold",
+   "tw_glass",
+   "tw_trim",
+   "tw_wood",
+   "tw_veg",
+   "tw_flower_r",
+   "tw_slate",
+   "tw_iron",
+   "tw_ridge_slate",
+   "tw_brick",
+   "tw_pot",
+   "tw_cloth",
+   "tw_cloth_b",
+   "tw_brick_dark",
+   "tw_flags",
+   "tw_hedge",
+   "tw_flower_w"
+  ],
+  "tris": 1694,
+  "min_cm": [
+   -786.5,
+   -806.0,
+   -10.0
+  ],
+  "max_cm": [
+   789.0,
+   806.0,
+   1240.2
+  ],
+  "nanite": true
+ },
+ "tw_terrace_c": {
+  "path": "/Game/Tiles/Town/SM_tw_terrace_c",
+  "slots": [
+   "tw_brick",
+   "tw_brick_dark",
+   "tw_dressing",
+   "tw_door",
+   "tw_gold",
+   "tw_glass",
+   "tw_trim",
+   "tw_rooftile",
+   "tw_board",
+   "tw_wood",
+   "tw_veg",
+   "tw_flower_r",
+   "tw_iron",
+   "tw_ridge",
+   "tw_pot",
+   "tw_slate",
+   "tw_cloth",
+   "tw_cloth_b",
+   "tw_flags",
+   "tw_hedge",
+   "tw_flower_w"
+  ],
+  "tris": 1176,
+  "min_cm": [
+   -786.5,
+   -806.0,
+   -10.0
+  ],
+  "max_cm": [
+   789.0,
+   806.0,
+   993.0
+  ],
+  "nanite": true
+ },
+ "tw_townhall": {
+  "path": "/Game/Tiles/Town/SM_tw_townhall",
+  "slots": [
+   "tw_ashlar",
+   "tw_stone",
+   "tw_dressing",
+   "tw_glass",
+   "tw_trim",
+   "tw_door",
+   "tw_gold",
+   "tw_slate",
+   "tw_iron",
+   "tw_ridge_slate",
+   "tw_pot",
+   "tw_clock",
+   "tw_lead",
+   "tw_flags",
+   "tw_lamp_glass",
+   "tw_wood",
+   "tw_bark",
+   "tw_leaf",
+   "tw_brick",
+   "tw_hedge",
+   "tw_path"
+  ],
+  "tris": 1974,
+  "min_cm": [
+   -808.3,
+   -790.0,
+   -10.0
+  ],
+  "max_cm": [
+   799.0,
+   790.0,
+   1798.1
+  ],
+  "nanite": true
+ },
+ "veh_coach": {
+  "path": "/Game/Tiles/Vehicles/SM_veh_coach",
+  "slots": [
+   "vh_black",
+   "vh_iron",
+   "vh_buffer",
+   "coach_lower",
+   "coach_upper",
+   "vh_wood",
+   "vh_window",
+   "vh_brass",
+   "vh_green_line",
+   "vh_roof"
+  ],
+  "tris": 2387,
+  "min_cm": [
+   -400.0,
+   -139.5,
+   34.5
+  ],
+  "max_cm": [
+   400.0,
+   139.5,
+   399.5
+  ],
+  "nanite": true
+ },
+ "veh_covered_van": {
+  "path": "/Game/Tiles/Vehicles/SM_veh_covered_van",
+  "slots": [
+   "vh_black",
+   "vh_iron",
+   "vh_buffer",
+   "vh_wood",
+   "van_paint",
+   "vh_roof"
+  ],
+  "tris": 3474,
+  "min_cm": [
+   -400.0,
+   -135.0,
+   31.0
+  ],
+  "max_cm": [
+   400.0,
+   135.0,
+   342.8
+  ],
+  "nanite": true
+ },
+ "veh_tank_engine": {
+  "path": "/Game/Tiles/Vehicles/SM_veh_tank_engine",
+  "slots": [
+   "vh_black",
+   "vh_red",
+   "vh_iron",
+   "vh_buffer",
+   "vh_lamp",
+   "eng_paint",
+   "vh_brass",
+   "vh_copper",
+   "vh_lining",
+   "vh_window",
+   "vh_wood",
+   "vh_coal"
+  ],
+  "tris": 2024,
+  "min_cm": [
+   -400.0,
+   -137.0,
+   37.5
+  ],
+  "max_cm": [
+   400.0,
+   137.0,
+   394.0
+  ],
+  "nanite": true
+ },
+ "veh_tank_rod": {
+  "path": "/Game/Tiles/Vehicles/SM_veh_tank_rod",
+  "slots": [
+   "vh_iron",
+   "vh_brass"
+  ],
+  "tris": 272,
+  "min_cm": [
+   -167.0,
+   -9.0,
+   -8.3
+  ],
+  "max_cm": [
+   167.0,
+   3.0,
+   8.3
+  ],
+  "nanite": true
+ },
+ "veh_tender_engine": {
+  "path": "/Game/Tiles/Vehicles/SM_veh_tender_engine",
+  "slots": [
+   "vh_black",
+   "vh_red",
+   "vh_iron",
+   "vh_buffer",
+   "vh_lamp",
+   "eng_paint",
+   "vh_brass",
+   "vh_copper",
+   "vh_window",
+   "vh_wood",
+   "vh_lining",
+   "vh_coal"
+  ],
+  "tris": 2398,
+  "min_cm": [
+   -400.0,
+   -131.0,
+   33.0
+  ],
+  "max_cm": [
+   400.0,
+   131.0,
+   398.0
+  ],
+  "nanite": true
+ },
+ "veh_wagon_coal": {
+  "path": "/Game/Tiles/Vehicles/SM_veh_wagon_coal",
+  "slots": [
+   "wagon_paint",
+   "vh_iron",
+   "vh_buffer",
+   "vh_wood",
+   "vh_coal"
+  ],
+  "tris": 1986,
+  "min_cm": [
+   -400.0,
+   -123.5,
+   31.0
+  ],
+  "max_cm": [
+   400.0,
+   123.5,
+   253.2
+  ],
+  "nanite": true
+ },
+ "veh_wagon_empty": {
+  "path": "/Game/Tiles/Vehicles/SM_veh_wagon_empty",
+  "slots": [
+   "wagon_paint",
+   "vh_iron",
+   "vh_buffer",
+   "vh_wood"
+  ],
+  "tris": 1236,
+  "min_cm": [
+   -400.0,
+   -123.5,
+   31.0
+  ],
+  "max_cm": [
+   400.0,
+   123.5,
+   217.0
+  ],
+  "nanite": true
+ },
+ "veh_wheelset_coach": {
+  "path": "/Game/Tiles/Vehicles/SM_veh_wheelset_coach",
+  "slots": [
+   "vh_iron",
+   "vh_black",
+   "vh_wood"
+  ],
+  "tris": 1439,
+  "min_cm": [
+   -51.0,
+   -93.0,
+   -51.0
+  ],
+  "max_cm": [
+   51.0,
+   93.0,
+   51.0
+  ],
+  "nanite": true
+ },
+ "veh_wheelset_engine": {
+  "path": "/Game/Tiles/Vehicles/SM_veh_wheelset_engine",
+  "slots": [
+   "vh_iron",
+   "vh_black",
+   "eng_paint"
+  ],
+  "tris": 1625,
+  "min_cm": [
+   -68.5,
+   -93.0,
+   -68.5
+  ],
+  "max_cm": [
+   68.5,
+   93.0,
+   68.5
+  ],
+  "nanite": true
+ },
+ "veh_wheelset_small": {
+  "path": "/Game/Tiles/Vehicles/SM_veh_wheelset_small",
+  "slots": [
+   "vh_iron",
+   "vh_black"
+  ],
+  "tris": 1392,
+  "min_cm": [
+   -49.5,
+   -93.0,
+   -49.5
+  ],
+  "max_cm": [
+   49.5,
+   93.0,
+   49.5
+  ],
+  "nanite": true
+ },
+ "rd_crossing_gate_l": {
+  "path": "/Game/Tiles/Town/SM_rd_crossing_gate_l",
+  "slots": [
+   "rd_white",
+   "rd_red",
+   "tw_iron"
+  ],
+  "tris": 132,
+  "min_cm": [
+   -305.0,
+   -10.0,
+   30.0
+  ],
+  "max_cm": [
+   5.0,
+   10.0,
+   180.0
+  ],
+  "nanite": true
+ },
+ "rd_crossing_gate_r": {
+  "path": "/Game/Tiles/Town/SM_rd_crossing_gate_r",
+  "slots": [
+   "rd_white",
+   "rd_red",
+   "tw_iron"
+  ],
+  "tris": 132,
+  "min_cm": [
+   -5.0,
+   -10.0,
+   30.0
+  ],
+  "max_cm": [
+   305.0,
+   10.0,
+   180.0
+  ],
+  "nanite": true
+ },
+ "sc_duck_f": {
+  "path": "/Game/Tiles/Scenery/SM_sc_duck_f",
+  "slots": [
+   "sc_bird"
+  ],
+  "tris": 208,
+  "min_cm": [
+   -33.0,
+   -13.0,
+   -0.1
+  ],
+  "max_cm": [
+   37.0,
+   13.0,
+   32.0
+  ],
+  "nanite": true
+ },
+ "sc_duck_m": {
+  "path": "/Game/Tiles/Scenery/SM_sc_duck_m",
+  "slots": [
+   "sc_bird"
+  ],
+  "tris": 208,
+  "min_cm": [
+   -33.0,
+   -13.0,
+   -0.1
+  ],
+  "max_cm": [
+   37.0,
+   13.0,
+   32.0
+  ],
+  "nanite": true
+ },
+ "sc_swan": {
+  "path": "/Game/Tiles/Scenery/SM_sc_swan",
+  "slots": [
+   "sc_bird"
+  ],
+  "tris": 289,
+  "min_cm": [
+   -78.0,
+   -27.0,
+   -4.1
+  ],
+  "max_cm": [
+   88.0,
+   27.0,
+   97.9
+  ],
+  "nanite": true
+ },
+ "fd_fence": {
+  "path": "/Game/Tiles/Fields/SM_fd_fence",
+  "slots": [
+   "tw_wood",
+   "fd_hedge"
+  ],
+  "tris": 486,
+  "min_cm": [
+   -806.5,
+   -40.7,
+   -8.9
+  ],
+  "max_cm": [
+   806.5,
+   47.2,
+   115.0
+  ],
+  "nanite": true
+ },
+ "fd_gate": {
+  "path": "/Game/Tiles/Fields/SM_fd_gate",
+  "slots": [
+   "fd_hedge_dark",
+   "fd_hedge",
+   "tw_flower_w",
+   "tw_wood",
+   "tw_path"
+  ],
+  "tris": 1852,
+  "min_cm": [
+   -884.7,
+   -160.0,
+   -30.6
+  ],
+  "max_cm": [
+   875.5,
+   160.0,
+   187.9
+  ],
+  "nanite": true
+ },
+ "fd_haystack": {
+  "path": "/Game/Tiles/Fields/SM_fd_haystack",
+  "slots": [
+   "tw_hay",
+   "tw_thatch",
+   "tw_wood"
+  ],
+  "tris": 108,
+  "min_cm": [
+   -220.0,
+   -214.5,
+   0.0
+  ],
+  "max_cm": [
+   220.0,
+   214.5,
+   430.0
+  ],
+  "nanite": true
+ },
+ "fd_hedge": {
+  "path": "/Game/Tiles/Fields/SM_fd_hedge",
+  "slots": [
+   "fd_hedge_dark",
+   "fd_hedge",
+   "tw_flower_w"
+  ],
+  "tris": 2278,
+  "min_cm": [
+   -869.2,
+   -89.2,
+   -30.3
+  ],
+  "max_cm": [
+   864.3,
+   97.4,
+   220.9
+  ],
+  "nanite": true
+ },
+ "fd_hedge_tree": {
+  "path": "/Game/Tiles/Fields/SM_fd_hedge_tree",
+  "slots": [
+   "tw_bark",
+   "tw_leaf"
+  ],
+  "tris": 864,
+  "min_cm": [
+   -340.6,
+   -388.5,
+   0.0
+  ],
+  "max_cm": [
+   371.5,
+   326.4,
+   880.8
+  ],
+  "nanite": true
+ },
+ "fd_stook": {
+  "path": "/Game/Tiles/Fields/SM_fd_stook",
+  "slots": [
+   "tw_hay"
+  ],
+  "tris": 240,
+  "min_cm": [
+   -68.8,
+   -63.7,
+   -5.1
+  ],
+  "max_cm": [
+   68.5,
+   64.2,
+   157.5
+  ],
+  "nanite": true
+ },
+ "fd_wall": {
+  "path": "/Game/Tiles/Fields/SM_fd_wall",
+  "slots": [
+   "tw_stone"
+  ],
+  "tris": 1010,
+  "min_cm": [
+   -800.0,
+   -31.0,
+   0.0
+  ],
+  "max_cm": [
+   800.0,
+   31.0,
+   123.7
+  ],
+  "nanite": true
+ },
+ "rd_milestone": {
+  "path": "/Game/Tiles/Town/SM_rd_milestone",
+  "slots": [
+   "tw_stone",
+   "tw_dressing",
+   "tw_iron"
+  ],
+  "tris": 100,
+  "min_cm": [
+   -14.0,
+   -22.0,
+   0.0
+  ],
+  "max_cm": [
+   20.0,
+   22.0,
+   75.9
+  ],
+  "nanite": true
+ },
+ "tw_cottage_d": {
+  "path": "/Game/Tiles/Town/SM_tw_cottage_d",
+  "slots": [
+   "tw_brick",
+   "tw_brick_dark",
+   "tw_timber",
+   "tw_door",
+   "tw_gold",
+   "tw_trim",
+   "tw_dressing",
+   "tw_rooftile",
+   "tw_board",
+   "tw_glass",
+   "tw_wood",
+   "tw_veg",
+   "tw_flower_p",
+   "tw_flower_r",
+   "tw_iron",
+   "tw_ridge",
+   "tw_render",
+   "tw_pot",
+   "tw_hedge",
+   "tw_fence",
+   "tw_soil",
+   "tw_flower_y",
+   "tw_flower_w",
+   "tw_veg_blue",
+   "tw_stone",
+   "tw_water",
+   "tw_bark",
+   "tw_leaf",
+   "tw_blossom",
+   "tw_apple"
+  ],
+  "tris": 2473,
+  "min_cm": [
+   -760.0,
+   -765.5,
+   -8.5
+  ],
+  "max_cm": [
+   798.2,
+   798.2,
+   757.3
+  ],
+  "nanite": true
+ },
+ "tw_green": {
+  "path": "/Game/Tiles/Town/SM_tw_green",
+  "slots": [
+   "tw_path",
+   "tw_flags",
+   "tw_iron",
+   "tw_stone",
+   "tw_wood",
+   "tw_water",
+   "tw_veg",
+   "tw_trim",
+   "tw_lamp_glass",
+   "tw_board",
+   "tw_hedge"
+  ],
+  "tris": 605,
+  "min_cm": [
+   -810.0,
+   -800.0,
+   -25.9
+  ],
+  "max_cm": [
+   810.0,
+   801.9,
+   390.0
+  ],
+  "nanite": true
+ },
+ "tw_plot_allot": {
+  "path": "/Game/Tiles/Town/SM_tw_plot_allot",
+  "slots": [
+   "tw_wood",
+   "tw_path",
+   "tw_soil",
+   "tw_veg",
+   "tw_veg_blue",
+   "tw_board",
+   "tw_door",
+   "tw_lead",
+   "tw_iron",
+   "tw_glasshouse"
+  ],
+  "tris": 5747,
+  "min_cm": [
+   -756.5,
+   -756.5,
+   -8.5
+  ],
+  "max_cm": [
+   790.0,
+   756.5,
+   240.0
+  ],
+  "nanite": true
+ },
+ "tw_plot_gardens_a": {
+  "path": "/Game/Tiles/Town/SM_tw_plot_gardens_a",
+  "slots": [
+   "tw_fence",
+   "tw_hedge",
+   "tw_path",
+   "tw_soil",
+   "tw_veg",
+   "tw_wood",
+   "tw_veg_blue",
+   "tw_flower_r",
+   "tw_flower_y",
+   "tw_flower_p",
+   "tw_flower_w",
+   "tw_bark",
+   "tw_leaf",
+   "tw_apple",
+   "tw_blossom",
+   "tw_board",
+   "tw_door",
+   "tw_lead",
+   "tw_glasshouse",
+   "tw_iron",
+   "tw_cloth",
+   "tw_cloth_b",
+   "tw_cloth_r"
+  ],
+  "tris": 3060,
+  "min_cm": [
+   -798.2,
+   -740.0,
+   -8.5
+  ],
+  "max_cm": [
+   775.0,
+   740.0,
+   342.2
+  ],
+  "nanite": true
+ },
+ "tw_plot_gardens_b": {
+  "path": "/Game/Tiles/Town/SM_tw_plot_gardens_b",
+  "slots": [
+   "tw_hedge",
+   "tw_fence",
+   "tw_flags",
+   "tw_path",
+   "tw_veg",
+   "tw_flower_r",
+   "tw_flower_y",
+   "tw_flower_p",
+   "tw_flower_w",
+   "tw_brick",
+   "tw_trim",
+   "tw_glasshouse",
+   "tw_soil",
+   "tw_veg_blue",
+   "tw_wood",
+   "tw_bark",
+   "tw_leaf",
+   "tw_apple",
+   "tw_blossom",
+   "tw_iron"
+  ],
+  "tris": 2159,
+  "min_cm": [
+   -798.2,
+   -798.2,
+   -8.5
+  ],
+  "max_cm": [
+   780.0,
+   765.5,
+   379.3
+  ],
+  "nanite": true
+ },
+ "tw_plot_orchard": {
+  "path": "/Game/Tiles/Town/SM_tw_plot_orchard",
+  "slots": [
+   "tw_hedge",
+   "tw_wood",
+   "tw_bark",
+   "tw_leaf",
+   "tw_blossom",
+   "tw_apple",
+   "tw_board",
+   "tw_lead",
+   "tw_cloth_r",
+   "tw_cloth",
+   "tw_fence",
+   "tw_path"
+  ],
+  "tris": 2082,
+  "min_cm": [
+   -798.2,
+   -756.5,
+   -8.5
+  ],
+  "max_cm": [
+   780.0,
+   798.2,
+   466.8
+  ],
+  "nanite": true
+ },
+ "tw_plot_paddock": {
+  "path": "/Game/Tiles/Town/SM_tw_plot_paddock",
+  "slots": [
+   "tw_wood",
+   "tw_hedge",
+   "tw_board",
+   "tw_lead",
+   "tw_stone",
+   "tw_water",
+   "tw_hay",
+   "tw_thatch",
+   "tw_bark",
+   "tw_leaf",
+   "tw_apple",
+   "tw_path"
+  ],
+  "tris": 1146,
+  "min_cm": [
+   -798.2,
+   -746.5,
+   -8.5
+  ],
+  "max_cm": [
+   785.0,
+   759.3,
+   485.4
+  ],
+  "nanite": true
+ },
+ "tw_plot_yard": {
+  "path": "/Game/Tiles/Town/SM_tw_plot_yard",
+  "slots": [
+   "tw_setts",
+   "tw_path",
+   "tw_brick",
+   "tw_dressing",
+   "tw_hedge",
+   "tw_board",
+   "tw_door",
+   "tw_slate",
+   "tw_wood",
+   "tw_iron",
+   "tw_hay",
+   "tw_stone",
+   "tw_water",
+   "tw_bark",
+   "tw_leaf",
+   "tw_apple",
+   "tw_blossom",
+   "tw_soil",
+   "tw_veg",
+   "tw_cloth",
+   "tw_cloth_b",
+   "tw_cloth_r"
+  ],
+  "tris": 1806,
+  "min_cm": [
+   -781.5,
+   -798.2,
+   -10.0
+  ],
+  "max_cm": [
+   760.0,
+   760.0,
+   403.1
+  ],
+  "nanite": true
+ },
+ "tw_villa": {
+  "path": "/Game/Tiles/Town/SM_tw_villa",
+  "slots": [
+   "tw_render",
+   "tw_dressing",
+   "tw_door",
+   "tw_gold",
+   "tw_glass",
+   "tw_trim",
+   "tw_slate",
+   "tw_shutter",
+   "tw_iron",
+   "tw_ridge_slate",
+   "tw_brick",
+   "tw_pot",
+   "tw_path",
+   "tw_hedge",
+   "tw_fence",
+   "tw_flower_p",
+   "tw_soil",
+   "tw_veg",
+   "tw_flower_r",
+   "tw_flower_y",
+   "tw_flower_w",
+   "tw_bark",
+   "tw_leaf",
+   "tw_apple",
+   "tw_wood"
+  ],
+  "tris": 2115,
+  "min_cm": [
+   -798.2,
+   -765.5,
+   -11.9
+  ],
+  "max_cm": [
+   795.0,
+   798.2,
+   943.8
+  ],
+  "nanite": true
+ },
+ "sg_block_arm": {
+  "path": "/Game/Tiles/Signals/SM_sg_block_arm",
+  "slots": [
+   "sg_red",
+   "sg_red_back",
+   "sg_black",
+   "sg_white",
+   "sg_iron",
+   "sg_green_glass"
+  ],
+  "tris": 738,
+  "min_cm": [
+   -7.0,
+   -61.5,
+   -25.0
+  ],
+  "max_cm": [
+   5.0,
+   215.0,
+   48.3
+  ],
+  "nanite": true
+ },
+ "sg_block_post": {
+  "path": "/Game/Tiles/Signals/SM_sg_block_post",
+  "slots": [
+   "sg_stone",
+   "sg_black",
+   "sg_cream",
+   "sg_lens",
+   "sg_iron"
+  ],
+  "tris": 574,
+  "min_cm": [
+   -40.0,
+   199.0,
+   -60.0
+  ],
+  "max_cm": [
+   40.0,
+   300.0,
+   697.0
+  ],
+  "nanite": true
+ },
+ "sg_combo_post": {
+  "path": "/Game/Tiles/Signals/SM_sg_combo_post",
+  "slots": [
+   "sg_stone",
+   "sg_black",
+   "sg_cream",
+   "sg_blue",
+   "sg_yellow",
+   "sg_lens",
+   "sg_iron",
+   "sg_white"
+  ],
+  "tris": 968,
+  "min_cm": [
+   -40.0,
+   199.0,
+   -60.0
+  ],
+  "max_cm": [
+   40.0,
+   311.0,
+   697.0
+  ],
+  "nanite": true
+ },
+ "sg_entry_post": {
+  "path": "/Game/Tiles/Signals/SM_sg_entry_post",
+  "slots": [
+   "sg_stone",
+   "sg_black",
+   "sg_cream",
+   "sg_yellow",
+   "sg_lens",
+   "sg_iron"
+  ],
+  "tris": 880,
+  "min_cm": [
+   -40.0,
+   199.0,
+   -60.0
+  ],
+  "max_cm": [
+   40.0,
+   311.0,
+   697.0
+  ],
+  "nanite": true
+ },
+ "sg_exit_post": {
+  "path": "/Game/Tiles/Signals/SM_sg_exit_post",
+  "slots": [
+   "sg_stone",
+   "sg_black",
+   "sg_cream",
+   "sg_blue",
+   "sg_lens",
+   "sg_iron",
+   "sg_white"
+  ],
+  "tris": 662,
+  "min_cm": [
+   -40.0,
+   199.0,
+   -60.0
+  ],
+  "max_cm": [
+   40.0,
+   306.0,
+   697.0
+  ],
+  "nanite": true
+ },
+ "sg_lamp_green": {
+  "path": "/Game/Tiles/Signals/SM_sg_lamp_green",
+  "slots": [
+   "sg_lamp_green"
+  ],
+  "tris": 126,
+  "min_cm": [
+   -30.0,
+   203.0,
+   548.0
+  ],
+  "max_cm": [
+   -18.5,
+   227.0,
+   572.0
+  ],
+  "nanite": true
+ },
+ "sg_lamp_red": {
+  "path": "/Game/Tiles/Signals/SM_sg_lamp_red",
+  "slots": [
+   "sg_lamp_red"
+  ],
+  "tris": 126,
+  "min_cm": [
+   -30.0,
+   203.0,
+   548.0
+  ],
+  "max_cm": [
+   -18.5,
+   227.0,
+   572.0
+  ],
+  "nanite": true
+ },
+ "sg_path_arm": {
+  "path": "/Game/Tiles/Signals/SM_sg_path_arm",
+  "slots": [
+   "sg_white",
+   "sg_black",
+   "sg_iron",
+   "sg_red",
+   "sg_green_glass"
+  ],
+  "tris": 774,
+  "min_cm": [
+   -7.0,
+   -61.5,
+   -25.4
+  ],
+  "max_cm": [
+   5.0,
+   223.4,
+   48.3
+  ],
+  "nanite": true
+ },
+ "sg_path_oneway_post": {
+  "path": "/Game/Tiles/Signals/SM_sg_path_oneway_post",
+  "slots": [
+   "sg_stone",
+   "sg_iron",
+   "sg_green",
+   "sg_cream",
+   "sg_black",
+   "sg_gilt",
+   "sg_lens",
+   "sg_white",
+   "sg_red"
+  ],
+  "tris": 1648,
+  "min_cm": [
+   -102.0,
+   196.0,
+   -60.0
+  ],
+  "max_cm": [
+   111.2,
+   315.0,
+   776.0
+  ],
+  "nanite": true
+ },
+ "sg_path_post": {
+  "path": "/Game/Tiles/Signals/SM_sg_path_post",
+  "slots": [
+   "sg_stone",
+   "sg_iron",
+   "sg_green",
+   "sg_cream",
+   "sg_black",
+   "sg_gilt",
+   "sg_lens"
+  ],
+  "tris": 1578,
+  "min_cm": [
+   -47.5,
+   196.0,
+   -60.0
+  ],
+  "max_cm": [
+   53.2,
+   307.5,
+   764.0
+  ],
+  "nanite": true
+ },
+ "depot_door_l": {
+  "path": "/Game/Tiles/Station/SM_depot_door_l",
+  "slots": [
+   "dp_door",
+   "st_paint_cream",
+   "st_iron"
+  ],
+  "tris": 208,
+  "min_cm": [
+   -4.6,
+   -4.0,
+   0.0
+  ],
+  "max_cm": [
+   9.5,
+   192.8,
+   430.0
+  ],
+  "nanite": true
+ },
+ "depot_door_r": {
+  "path": "/Game/Tiles/Station/SM_depot_door_r",
+  "slots": [
+   "dp_door",
+   "st_paint_cream",
+   "st_iron"
+  ],
+  "tris": 208,
+  "min_cm": [
+   -4.6,
+   -192.8,
+   0.0
+  ],
+  "max_cm": [
+   9.5,
+   4.0,
+   430.0
+  ],
+  "nanite": true
+ },
+ "veh_con_rod": {
+  "path": "/Game/Tiles/Vehicles/SM_veh_con_rod",
+  "slots": [
+   "vh_rod",
+   "vh_brass"
+  ],
+  "tris": 144,
+  "min_cm": [
+   -10.0,
+   -6.0,
+   -9.7
+  ],
+  "max_cm": [
+   176.5,
+   3.5,
+   9.7
+  ],
+  "nanite": true
+ },
+ "veh_crosshead": {
+  "path": "/Game/Tiles/Vehicles/SM_veh_crosshead",
+  "slots": [
+   "vh_iron",
+   "vh_rod"
+  ],
+  "tris": 84,
+  "min_cm": [
+   -13.0,
+   -8.0,
+   -8.0
+  ],
+  "max_cm": [
+   105.0,
+   8.0,
+   8.0
+  ],
+  "nanite": true
+ },
+ "veh_wagon_crates": {
+  "path": "/Game/Tiles/Vehicles/SM_veh_wagon_crates",
+  "slots": [
+   "wagon_paint",
+   "vh_iron",
+   "vh_buffer",
+   "vh_wood",
+   "vh_crate",
+   "vh_barrel",
+   "vh_sack"
+  ],
+  "tris": 1924,
+  "min_cm": [
+   -400.0,
+   -123.5,
+   31.0
+  ],
+  "max_cm": [
+   400.0,
+   123.5,
+   226.8
+  ],
+  "nanite": true
+ },
+ "veh_wagon_tarp": {
+  "path": "/Game/Tiles/Vehicles/SM_veh_wagon_tarp",
+  "slots": [
+   "wagon_paint",
+   "vh_iron",
+   "vh_buffer",
+   "vh_wood",
+   "vh_tarp",
+   "vh_rope"
+  ],
+  "tris": 1492,
+  "min_cm": [
+   -400.0,
+   -126.0,
+   31.0
+  ],
+  "max_cm": [
+   400.0,
+   126.0,
+   280.6
+  ],
+  "nanite": true
+ },
+ "veh_wagon_timber": {
+  "path": "/Game/Tiles/Vehicles/SM_veh_wagon_timber",
+  "slots": [
+   "wagon_paint",
+   "vh_iron",
+   "vh_buffer",
+   "vh_wood",
+   "vh_timber"
+  ],
+  "tris": 2046,
+  "min_cm": [
+   -400.0,
+   -123.5,
+   31.0
+  ],
+  "max_cm": [
+   400.0,
+   123.5,
+   264.5
+  ],
+  "nanite": true
+ },
+ "gd_bricks": {
+  "path": "/Game/Tiles/Goods/SM_gd_bricks",
+  "slots": [
+   "gd_plinth",
+   "wk_sticker",
+   "gd_brick"
+  ],
+  "tris": 1358,
+  "min_cm": [
+   -80.0,
+   -80.0,
+   0.0
+  ],
+  "max_cm": [
+   80.0,
+   80.0,
+   79.8
+  ],
+  "nanite": true
+ },
+ "gd_coal": {
+  "path": "/Game/Tiles/Goods/SM_gd_coal",
+  "slots": [
+   "gd_plinth",
+   "gd_coal"
+  ],
+  "tris": 1516,
+  "min_cm": [
+   -80.0,
+   -80.0,
+   0.0
+  ],
+  "max_cm": [
+   80.0,
+   80.0,
+   60.8
+  ],
+  "nanite": true
+ },
+ "gd_iron": {
+  "path": "/Game/Tiles/Goods/SM_gd_iron",
+  "slots": [
+   "gd_plinth",
+   "gd_iron"
+  ],
+  "tris": 438,
+  "min_cm": [
+   -80.0,
+   -80.0,
+   0.0
+  ],
+  "max_cm": [
+   80.0,
+   80.0,
+   68.6
+  ],
+  "nanite": true
+ },
+ "gd_logs": {
+  "path": "/Game/Tiles/Goods/SM_gd_logs",
+  "slots": [
+   "gd_plinth",
+   "wk_bark",
+   "wk_logend"
+  ],
+  "tris": 886,
+  "min_cm": [
+   -80.0,
+   -80.0,
+   0.0
+  ],
+  "max_cm": [
+   80.0,
+   80.0,
+   119.6
+  ],
+  "nanite": true
+ },
+ "gd_timber": {
+  "path": "/Game/Tiles/Goods/SM_gd_timber",
+  "slots": [
+   "gd_plinth",
+   "wk_plank",
+   "wk_sticker"
+  ],
+  "tris": 518,
+  "min_cm": [
+   -80.0,
+   -80.0,
+   0.0
+  ],
+  "max_cm": [
+   80.0,
+   80.0,
+   68.0
+  ],
+  "nanite": true
+ },
+ "sg_band": {
+  "path": "/Game/Tiles/Signals/SM_sg_band",
+  "slots": [
+   "wk_band"
+  ],
+  "tris": 14,
+  "min_cm": [
+   -50.0,
+   -135.0,
+   0.0
+  ],
+  "max_cm": [
+   50.0,
+   135.0,
+   0.0
+  ],
+  "nanite": true
+ },
+ "sg_lamp_back": {
+  "path": "/Game/Tiles/Signals/SM_sg_lamp_back",
+  "slots": [
+   "wk_lamp_case"
+  ],
+  "tris": 188,
+  "min_cm": [
+   -30.0,
+   193.5,
+   538.5
+  ],
+  "max_cm": [
+   -13.5,
+   236.5,
+   581.5
+  ],
+  "nanite": true
+ },
+ "st_goods_logs_1_l": {
+  "path": "/Game/Tiles/Station/SM_st_goods_logs_1_l",
+  "slots": [
+   "wk_sticker",
+   "wk_bark",
+   "wk_logend"
+  ],
+  "tris": 224,
+  "min_cm": [
+   35.4,
+   -670.0,
+   95.0
+  ],
+  "max_cm": [
+   431.7,
+   -280.0,
+   176.2
+  ],
+  "nanite": true
+ },
+ "st_goods_logs_1_r": {
+  "path": "/Game/Tiles/Station/SM_st_goods_logs_1_r",
+  "slots": [
+   "wk_sticker",
+   "wk_bark",
+   "wk_logend"
+  ],
+  "tris": 224,
+  "min_cm": [
+   35.4,
+   280.0,
+   95.0
+  ],
+  "max_cm": [
+   431.7,
+   670.0,
+   176.2
+  ],
+  "nanite": true
+ },
+ "st_goods_logs_2_l": {
+  "path": "/Game/Tiles/Station/SM_st_goods_logs_2_l",
+  "slots": [
+   "wk_sticker",
+   "wk_bark",
+   "wk_logend"
+  ],
+  "tris": 520,
+  "min_cm": [
+   28.7,
+   -670.0,
+   95.0
+  ],
+  "max_cm": [
+   425.2,
+   -280.0,
+   228.0
+  ],
+  "nanite": true
+ },
+ "st_goods_logs_2_r": {
+  "path": "/Game/Tiles/Station/SM_st_goods_logs_2_r",
+  "slots": [
+   "wk_sticker",
+   "wk_bark",
+   "wk_logend"
+  ],
+  "tris": 512,
+  "min_cm": [
+   28.7,
+   280.0,
+   95.0
+  ],
+  "max_cm": [
+   425.2,
+   670.0,
+   228.0
+  ],
+  "nanite": true
+ },
+ "st_goods_logs_3_l": {
+  "path": "/Game/Tiles/Station/SM_st_goods_logs_3_l",
+  "slots": [
+   "wk_sticker",
+   "wk_bark",
+   "wk_logend"
+  ],
+  "tris": 678,
+  "min_cm": [
+   29.0,
+   -670.0,
+   95.0
+  ],
+  "max_cm": [
+   442.2,
+   -280.0,
+   280.6
+  ],
+  "nanite": true
+ },
+ "st_goods_logs_3_r": {
+  "path": "/Game/Tiles/Station/SM_st_goods_logs_3_r",
+  "slots": [
+   "wk_sticker",
+   "wk_bark",
+   "wk_logend"
+  ],
+  "tris": 618,
+  "min_cm": [
+   29.0,
+   280.0,
+   95.0
+  ],
+  "max_cm": [
+   442.2,
+   670.0,
+   280.6
+  ],
+  "nanite": true
+ },
+ "st_goods_timber_1_l": {
+  "path": "/Game/Tiles/Station/SM_st_goods_timber_1_l",
+  "slots": [
+   "wk_sticker",
+   "wk_plank"
+  ],
+  "tris": 538,
+  "min_cm": [
+   47.1,
+   -540.0,
+   95.0
+  ],
+  "max_cm": [
+   422.6,
+   -380.0,
+   166.0
+  ],
+  "nanite": true
+ },
+ "st_goods_timber_1_r": {
+  "path": "/Game/Tiles/Station/SM_st_goods_timber_1_r",
+  "slots": [
+   "wk_sticker",
+   "wk_plank"
+  ],
+  "tris": 538,
+  "min_cm": [
+   47.1,
+   380.0,
+   95.0
+  ],
+  "max_cm": [
+   422.6,
+   540.0,
+   166.0
+  ],
+  "nanite": true
+ },
+ "st_goods_timber_2_l": {
+  "path": "/Game/Tiles/Station/SM_st_goods_timber_2_l",
+  "slots": [
+   "wk_sticker",
+   "wk_plank"
+  ],
+  "tris": 1168,
+  "min_cm": [
+   40.0,
+   -540.0,
+   95.0
+  ],
+  "max_cm": [
+   430.0,
+   -380.0,
+   228.0
+  ],
+  "nanite": true
+ },
+ "st_goods_timber_2_r": {
+  "path": "/Game/Tiles/Station/SM_st_goods_timber_2_r",
+  "slots": [
+   "wk_sticker",
+   "wk_plank"
+  ],
+  "tris": 1168,
+  "min_cm": [
+   40.0,
+   380.0,
+   95.0
+  ],
+  "max_cm": [
+   430.0,
+   540.0,
+   228.0
+  ],
+  "nanite": true
+ },
+ "st_goods_timber_3_l": {
+  "path": "/Game/Tiles/Station/SM_st_goods_timber_3_l",
+  "slots": [
+   "wk_sticker",
+   "wk_plank"
+  ],
+  "tris": 1798,
+  "min_cm": [
+   40.0,
+   -650.0,
+   95.0
+  ],
+  "max_cm": [
+   430.0,
+   -285.0,
+   233.5
+  ],
+  "nanite": true
+ },
+ "st_goods_timber_3_r": {
+  "path": "/Game/Tiles/Station/SM_st_goods_timber_3_r",
+  "slots": [
+   "wk_sticker",
+   "wk_plank"
+  ],
+  "tris": 1798,
+  "min_cm": [
+   40.0,
+   285.0,
+   95.0
+  ],
+  "max_cm": [
+   430.0,
+   650.0,
+   233.5
+  ],
+  "nanite": true
+ },
+ "veh_load_logs": {
+  "path": "/Game/Tiles/Vehicles/SM_veh_load_logs",
+  "slots": [
+   "wk_bark",
+   "wk_logend",
+   "vh_iron"
+  ],
+  "tris": 454,
+  "min_cm": [
+   -368.7,
+   -113.6,
+   121.8
+  ],
+  "max_cm": [
+   367.7,
+   113.6,
+   267.3
+  ],
+  "nanite": true
+ },
+ "veh_load_timber": {
+  "path": "/Game/Tiles/Vehicles/SM_veh_load_timber",
+  "slots": [
+   "vh_timber",
+   "vh_wood",
+   "vh_iron"
+  ],
+  "tris": 890,
+  "min_cm": [
+   -337.9,
+   -122.0,
+   104.0
+  ],
+  "max_cm": [
+   340.6,
+   122.0,
+   264.5
+  ],
+  "nanite": true
+ },
+ "veh_wagon_log": {
+  "path": "/Game/Tiles/Vehicles/SM_veh_wagon_log",
+  "slots": [
+   "wagon_paint",
+   "vh_iron",
+   "vh_buffer",
+   "vh_wood",
+   "vh_cream"
+  ],
+  "tris": 1026,
+  "min_cm": [
+   -400.0,
+   -124.0,
+   31.0
+  ],
+  "max_cm": [
+   400.0,
+   124.0,
+   220.0
+  ],
+  "nanite": true
+ },
+ "wk_camp": {
+  "path": "/Game/Tiles/Works/SM_wk_camp",
+  "slots": [
+   "wk_moss",
+   "wk_ground",
+   "tw_timber",
+   "tw_board",
+   "wk_bark",
+   "wk_iron",
+   "wk_logend",
+   "wk_felt",
+   "tw_door",
+   "tw_trim",
+   "tw_glass",
+   "tw_wood",
+   "tw_stone",
+   "gd_coal",
+   "tw_hedge",
+   "wk_steel",
+   "tw_iron"
+  ],
+  "tris": 5176,
+  "min_cm": [
+   -1562.8,
+   -1600.0,
+   -30.0
+  ],
+  "max_cm": [
+   1570.0,
+   1600.0,
+   409.2
+  ],
+  "nanite": true
+ },
+ "wk_camp_logs_0": {
+  "path": "/Game/Tiles/Works/SM_wk_camp_logs_0",
+  "slots": [
+   "wk_bark"
+  ],
+  "tris": 60,
+  "min_cm": [
+   320.0,
+   -861.0,
+   0.0
+  ],
+  "max_cm": [
+   1140.0,
+   961.0,
+   20.0
+  ],
+  "nanite": true
+ },
+ "wk_camp_logs_1": {
+  "path": "/Game/Tiles/Works/SM_wk_camp_logs_1",
+  "slots": [
+   "wk_bark",
+   "wk_logend"
+  ],
+  "tris": 256,
+  "min_cm": [
+   320.0,
+   -861.0,
+   0.0
+  ],
+  "max_cm": [
+   1140.0,
+   1060.9,
+   81.4
+  ],
+  "nanite": true
+ },
+ "wk_camp_logs_2": {
+  "path": "/Game/Tiles/Works/SM_wk_camp_logs_2",
+  "slots": [
+   "wk_bark",
+   "wk_logend"
+  ],
+  "tris": 986,
+  "min_cm": [
+   320.0,
+   -964.5,
+   0.0
+  ],
+  "max_cm": [
+   1140.0,
+   1068.3,
+   179.9
+  ],
+  "nanite": true
+ },
+ "wk_camp_logs_3": {
+  "path": "/Game/Tiles/Works/SM_wk_camp_logs_3",
+  "slots": [
+   "wk_bark",
+   "wk_logend"
+  ],
+  "tris": 2394,
+  "min_cm": [
+   320.0,
+   -970.6,
+   0.0
+  ],
+  "max_cm": [
+   1140.0,
+   1064.9,
+   228.5
+  ],
+  "nanite": true
+ },
+ "wk_camp_logs_4": {
+  "path": "/Game/Tiles/Works/SM_wk_camp_logs_4",
+  "slots": [
+   "wk_bark",
+   "wk_logend"
+  ],
+  "tris": 4186,
+  "min_cm": [
+   320.0,
+   -970.3,
+   0.0
+  ],
+  "max_cm": [
+   1142.5,
+   1073.4,
+   330.9
+  ],
+  "nanite": true
+ },
+ "wk_sawmill": {
+  "path": "/Game/Tiles/Works/SM_wk_sawmill",
+  "slots": [
+   "wk_ground",
+   "tw_stone",
+   "tw_dressing",
+   "rd_plank",
+   "tw_timber",
+   "wk_iron",
+   "vh_sack",
+   "wk_water",
+   "wk_bark",
+   "wk_logend",
+   "tw_board",
+   "tw_trim",
+   "tw_glass",
+   "wk_roof",
+   "tw_iron",
+   "tw_ridge",
+   "wk_engine",
+   "wk_sticker",
+   "wk_plank",
+   "tw_wood",
+   "wk_steel",
+   "wk_belt",
+   "tw_brick",
+   "tw_door",
+   "tw_gold",
+   "tw_brick_dark",
+   "tw_slate",
+   "tw_ridge_slate",
+   "wk_lamp_case",
+   "vh_coal",
+   "tw_rooftile",
+   "tw_pot",
+   "wk_sawdust",
+   "tw_fence"
+  ],
+  "tris": 2866,
+  "min_cm": [
+   -2353.5,
+   -1565.5,
+   -40.0
+  ],
+  "max_cm": [
+   2368.9,
+   1576.0,
+   1700.0
+  ],
+  "nanite": true
+ },
+ "wk_sawmill_logs_0": {
+  "path": "/Game/Tiles/Works/SM_wk_sawmill_logs_0",
+  "slots": [
+   "wk_sticker"
+  ],
+  "tris": 30,
+  "min_cm": [
+   -2300.0,
+   429.0,
+   0.0
+  ],
+  "max_cm": [
+   -1100.0,
+   1091.0,
+   20.0
+  ],
+  "nanite": true
+ },
+ "wk_sawmill_logs_1": {
+  "path": "/Game/Tiles/Works/SM_wk_sawmill_logs_1",
+  "slots": [
+   "wk_sticker",
+   "wk_bark",
+   "wk_logend"
+  ],
+  "tris": 256,
+  "min_cm": [
+   -2300.0,
+   344.4,
+   0.0
+  ],
+  "max_cm": [
+   -1096.7,
+   1166.7,
+   78.0
+  ],
+  "nanite": true
+ },
+ "wk_sawmill_logs_2": {
+  "path": "/Game/Tiles/Works/SM_wk_sawmill_logs_2",
+  "slots": [
+   "wk_sticker",
+   "wk_bark",
+   "wk_logend"
+  ],
+  "tris": 764,
+  "min_cm": [
+   -2300.0,
+   347.5,
+   0.0
+  ],
+  "max_cm": [
+   -1089.1,
+   1179.6,
+   129.2
+  ],
+  "nanite": true
+ },
+ "wk_sawmill_logs_3": {
+  "path": "/Game/Tiles/Works/SM_wk_sawmill_logs_3",
+  "slots": [
+   "wk_sticker",
+   "wk_bark",
+   "wk_logend"
+  ],
+  "tris": 2140,
+  "min_cm": [
+   -2300.0,
+   343.2,
+   0.0
+  ],
+  "max_cm": [
+   -1087.1,
+   1185.9,
+   227.7
+  ],
+  "nanite": true
+ },
+ "wk_sawmill_logs_4": {
+  "path": "/Game/Tiles/Works/SM_wk_sawmill_logs_4",
+  "slots": [
+   "wk_sticker",
+   "wk_bark",
+   "wk_logend"
+  ],
+  "tris": 3388,
+  "min_cm": [
+   -2300.0,
+   345.0,
+   0.0
+  ],
+  "max_cm": [
+   -1085.1,
+   1185.4,
+   329.4
+  ],
+  "nanite": true
+ },
+ "wk_sawmill_timber_0": {
+  "path": "/Game/Tiles/Works/SM_wk_sawmill_timber_0",
+  "slots": [
+   "wk_sticker"
+  ],
+  "tris": 718,
+  "min_cm": [
+   1148.0,
+   -1335.0,
+   0.0
+  ],
+  "max_cm": [
+   2322.0,
+   1095.0,
+   22.0
+  ],
+  "nanite": true
+ },
+ "wk_sawmill_timber_1": {
+  "path": "/Game/Tiles/Works/SM_wk_sawmill_timber_1",
+  "slots": [
+   "wk_sticker",
+   "wk_plank"
+  ],
+  "tris": 1170,
+  "min_cm": [
+   1105.0,
+   -1335.0,
+   0.0
+  ],
+  "max_cm": [
+   2322.0,
+   1095.0,
+   80.5
+  ],
+  "nanite": true
+ },
+ "wk_sawmill_timber_2": {
+  "path": "/Game/Tiles/Works/SM_wk_sawmill_timber_2",
+  "slots": [
+   "wk_sticker",
+   "wk_plank"
+  ],
+  "tris": 2455,
+  "min_cm": [
+   1105.0,
+   -1335.0,
+   0.0
+  ],
+  "max_cm": [
+   2322.0,
+   1095.0,
+   129.0
+  ],
+  "nanite": true
+ },
+ "wk_sawmill_timber_3": {
+  "path": "/Game/Tiles/Works/SM_wk_sawmill_timber_3",
+  "slots": [
+   "wk_sticker",
+   "wk_plank"
+  ],
+  "tris": 4808,
+  "min_cm": [
+   1105.0,
+   -1335.0,
+   0.0
+  ],
+  "max_cm": [
+   2322.0,
+   1095.0,
+   187.0
+  ],
+  "nanite": true
+ },
+ "wk_sawmill_timber_4": {
+  "path": "/Game/Tiles/Works/SM_wk_sawmill_timber_4",
+  "slots": [
+   "wk_sticker",
+   "wk_plank"
+  ],
+  "tris": 10422,
+  "min_cm": [
+   1105.0,
+   -1335.0,
+   0.0
+  ],
+  "max_cm": [
+   2365.0,
+   1095.0,
+   263.5
+  ],
+  "nanite": true
+ },
+ "gd_ore": {
+  "path": "/Game/Tiles/Goods/SM_gd_ore",
+  "slots": [
+   "gd_plinth",
+   "wk_ore"
+  ],
+  "tris": 1028,
+  "min_cm": [
+   -80.0,
+   -80.0,
+   0.0
+  ],
+  "max_cm": [
+   80.0,
+   80.0,
+   66.6
+  ],
+  "nanite": true
+ },
+ "st_goods_coal_1_l": {
+  "path": "/Game/Tiles/Station/SM_st_goods_coal_1_l",
+  "slots": [
+   "tw_timber",
+   "wk_coal"
+  ],
+  "tris": 345,
+  "min_cm": [
+   42.0,
+   -663.0,
+   95.0
+  ],
+  "max_cm": [
+   428.0,
+   -352.0,
+   175.0
+  ],
+  "nanite": true
+ },
+ "st_goods_coal_1_r": {
+  "path": "/Game/Tiles/Station/SM_st_goods_coal_1_r",
+  "slots": [
+   "tw_timber",
+   "wk_coal"
+  ],
+  "tris": 345,
+  "min_cm": [
+   42.0,
+   352.0,
+   95.0
+  ],
+  "max_cm": [
+   428.0,
+   663.0,
+   175.0
+  ],
+  "nanite": true
+ },
+ "st_goods_coal_2_l": {
+  "path": "/Game/Tiles/Station/SM_st_goods_coal_2_l",
+  "slots": [
+   "tw_timber",
+   "wk_coal"
+  ],
+  "tris": 507,
+  "min_cm": [
+   42.0,
+   -663.0,
+   95.0
+  ],
+  "max_cm": [
+   428.0,
+   -352.0,
+   195.8
+  ],
+  "nanite": true
+ },
+ "st_goods_coal_2_r": {
+  "path": "/Game/Tiles/Station/SM_st_goods_coal_2_r",
+  "slots": [
+   "tw_timber",
+   "wk_coal"
+  ],
+  "tris": 507,
+  "min_cm": [
+   42.0,
+   352.0,
+   95.0
+  ],
+  "max_cm": [
+   428.0,
+   663.0,
+   195.8
+  ],
+  "nanite": true
+ },
+ "st_goods_coal_3_l": {
+  "path": "/Game/Tiles/Station/SM_st_goods_coal_3_l",
+  "slots": [
+   "tw_timber",
+   "wk_coal"
+  ],
+  "tris": 625,
+  "min_cm": [
+   42.0,
+   -663.0,
+   95.0
+  ],
+  "max_cm": [
+   428.0,
+   -330.0,
+   234.8
+  ],
+  "nanite": true
+ },
+ "st_goods_coal_3_r": {
+  "path": "/Game/Tiles/Station/SM_st_goods_coal_3_r",
+  "slots": [
+   "tw_timber",
+   "wk_coal"
+  ],
+  "tris": 625,
+  "min_cm": [
+   42.0,
+   330.0,
+   95.0
+  ],
+  "max_cm": [
+   428.0,
+   663.0,
+   234.8
+  ],
+  "nanite": true
+ },
+ "st_goods_iron_1_l": {
+  "path": "/Game/Tiles/Station/SM_st_goods_iron_1_l",
+  "slots": [
+   "wk_sticker",
+   "gd_iron"
+  ],
+  "tris": 200,
+  "min_cm": [
+   61.4,
+   -548.0,
+   95.0
+  ],
+  "max_cm": [
+   238.6,
+   -372.1,
+   150.8
+  ],
+  "nanite": true
+ },
+ "st_goods_iron_1_r": {
+  "path": "/Game/Tiles/Station/SM_st_goods_iron_1_r",
+  "slots": [
+   "wk_sticker",
+   "gd_iron"
+  ],
+  "tris": 200,
+  "min_cm": [
+   61.4,
+   372.1,
+   95.0
+  ],
+  "max_cm": [
+   238.6,
+   548.0,
+   150.8
+  ],
+  "nanite": true
+ },
+ "st_goods_iron_2_l": {
+  "path": "/Game/Tiles/Station/SM_st_goods_iron_2_l",
+  "slots": [
+   "wk_sticker",
+   "gd_iron"
+  ],
+  "tris": 638,
+  "min_cm": [
+   61.5,
+   -549.0,
+   95.0
+  ],
+  "max_cm": [
+   433.3,
+   -371.2,
+   204.4
+  ],
+  "nanite": true
+ },
+ "st_goods_iron_2_r": {
+  "path": "/Game/Tiles/Station/SM_st_goods_iron_2_r",
+  "slots": [
+   "wk_sticker",
+   "gd_iron"
+  ],
+  "tris": 638,
+  "min_cm": [
+   61.5,
+   371.2,
+   95.0
+  ],
+  "max_cm": [
+   433.3,
+   549.0,
+   204.4
+  ],
+  "nanite": true
+ },
+ "st_goods_iron_3_l": {
+  "path": "/Game/Tiles/Station/SM_st_goods_iron_3_l",
+  "slots": [
+   "wk_sticker",
+   "gd_iron"
+  ],
+  "tris": 1318,
+  "min_cm": [
+   61.2,
+   -678.5,
+   95.0
+  ],
+  "max_cm": [
+   433.2,
+   -301.1,
+   231.2
+  ],
+  "nanite": true
+ },
+ "st_goods_iron_3_r": {
+  "path": "/Game/Tiles/Station/SM_st_goods_iron_3_r",
+  "slots": [
+   "wk_sticker",
+   "gd_iron"
+  ],
+  "tris": 1318,
+  "min_cm": [
+   61.2,
+   301.1,
+   95.0
+  ],
+  "max_cm": [
+   433.2,
+   678.5,
+   231.2
+  ],
+  "nanite": true
+ },
+ "st_goods_ore_1_l": {
+  "path": "/Game/Tiles/Station/SM_st_goods_ore_1_l",
+  "slots": [
+   "tw_timber",
+   "wk_ore"
+  ],
+  "tris": 345,
+  "min_cm": [
+   42.0,
+   -663.0,
+   95.0
+  ],
+  "max_cm": [
+   428.0,
+   -352.0,
+   175.0
+  ],
+  "nanite": true
+ },
+ "st_goods_ore_1_r": {
+  "path": "/Game/Tiles/Station/SM_st_goods_ore_1_r",
+  "slots": [
+   "tw_timber",
+   "wk_ore"
+  ],
+  "tris": 345,
+  "min_cm": [
+   42.0,
+   352.0,
+   95.0
+  ],
+  "max_cm": [
+   428.0,
+   663.0,
+   175.0
+  ],
+  "nanite": true
+ },
+ "st_goods_ore_2_l": {
+  "path": "/Game/Tiles/Station/SM_st_goods_ore_2_l",
+  "slots": [
+   "tw_timber",
+   "wk_ore"
+  ],
+  "tris": 507,
+  "min_cm": [
+   42.0,
+   -663.0,
+   95.0
+  ],
+  "max_cm": [
+   428.0,
+   -352.0,
+   192.0
+  ],
+  "nanite": true
+ },
+ "st_goods_ore_2_r": {
+  "path": "/Game/Tiles/Station/SM_st_goods_ore_2_r",
+  "slots": [
+   "tw_timber",
+   "wk_ore"
+  ],
+  "tris": 507,
+  "min_cm": [
+   42.0,
+   352.0,
+   95.0
+  ],
+  "max_cm": [
+   428.0,
+   663.0,
+   192.0
+  ],
+  "nanite": true
+ },
+ "st_goods_ore_3_l": {
+  "path": "/Game/Tiles/Station/SM_st_goods_ore_3_l",
+  "slots": [
+   "tw_timber",
+   "wk_ore"
+  ],
+  "tris": 625,
+  "min_cm": [
+   42.0,
+   -663.0,
+   95.0
+  ],
+  "max_cm": [
+   428.0,
+   -330.0,
+   235.3
+  ],
+  "nanite": true
+ },
+ "st_goods_ore_3_r": {
+  "path": "/Game/Tiles/Station/SM_st_goods_ore_3_r",
+  "slots": [
+   "tw_timber",
+   "wk_ore"
+  ],
+  "tris": 625,
+  "min_cm": [
+   42.0,
+   330.0,
+   95.0
+  ],
+  "max_cm": [
+   428.0,
+   663.0,
+   235.3
+  ],
+  "nanite": true
+ },
+ "tw_site_l": {
+  "path": "/Game/Tiles/Town/SM_tw_site_l",
+  "slots": [
+   "tw_path",
+   "tw_stone",
+   "tw_soil",
+   "tw_newbrick",
+   "tw_dressing",
+   "wk_plank",
+   "tw_pole",
+   "wk_iron",
+   "vh_rope",
+   "tw_wood",
+   "wk_sticker",
+   "wk_sand",
+   "tw_mortar",
+   "tw_iron"
+  ],
+  "tris": 4147,
+  "min_cm": [
+   -689.0,
+   -800.0,
+   -30.0
+  ],
+  "max_cm": [
+   786.0,
+   800.0,
+   821.5
+  ],
+  "nanite": true
+ },
+ "tw_site_s": {
+  "path": "/Game/Tiles/Town/SM_tw_site_s",
+  "slots": [
+   "tw_path",
+   "tw_stone",
+   "tw_soil",
+   "tw_newbrick",
+   "tw_dressing",
+   "wk_plank",
+   "tw_pole",
+   "wk_sticker",
+   "wk_sand",
+   "tw_wood",
+   "tw_mortar",
+   "tw_iron"
+  ],
+  "tris": 2236,
+  "min_cm": [
+   -677.8,
+   -746.5,
+   -30.0
+  ],
+  "max_cm": [
+   783.3,
+   746.5,
+   497.1
+  ],
+  "nanite": true
+ },
+ "veh_goods_engine": {
+  "path": "/Game/Tiles/Vehicles/SM_veh_goods_engine",
+  "slots": [
+   "vh_red",
+   "vh_black",
+   "eng_paint",
+   "vh_lining",
+   "vh_iron",
+   "vh_buffer",
+   "vh_lamp",
+   "vh_wood",
+   "vh_brass",
+   "vh_copper",
+   "vh_window",
+   "vh_coal"
+  ],
+  "tris": 3368,
+  "min_cm": [
+   -400.0,
+   -140.0,
+   33.0
+  ],
+  "max_cm": [
+   400.0,
+   140.0,
+   398.0
+  ],
+  "nanite": true
+ },
+ "veh_goods_rod": {
+  "path": "/Game/Tiles/Vehicles/SM_veh_goods_rod",
+  "slots": [
+   "vh_rod",
+   "vh_brass"
+  ],
+  "tris": 362,
+  "min_cm": [
+   -135.0,
+   -10.0,
+   -9.7
+  ],
+  "max_cm": [
+   257.0,
+   3.0,
+   9.7
+  ],
+  "nanite": true
+ },
+ "veh_load_coal": {
+  "path": "/Game/Tiles/Vehicles/SM_veh_load_coal",
+  "slots": [
+   "vh_coal"
+  ],
+  "tris": 766,
+  "min_cm": [
+   -333.0,
+   -113.5,
+   195.0
+  ],
+  "max_cm": [
+   333.0,
+   113.5,
+   253.2
+  ],
+  "nanite": true
+ },
+ "veh_load_iron": {
+  "path": "/Game/Tiles/Vehicles/SM_veh_load_iron",
+  "slots": [
+   "gd_iron",
+   "wk_sticker",
+   "vh_iron"
+  ],
+  "tris": 478,
+  "min_cm": [
+   -341.3,
+   -113.7,
+   122.5
+  ],
+  "max_cm": [
+   341.5,
+   113.7,
+   178.8
+  ],
+  "nanite": true
+ },
+ "veh_load_ore": {
+  "path": "/Game/Tiles/Vehicles/SM_veh_load_ore",
+  "slots": [
+   "wk_ore"
+  ],
+  "tris": 866,
+  "min_cm": [
+   -330.0,
+   -112.0,
+   172.0
+  ],
+  "max_cm": [
+   330.0,
+   112.0,
+   229.7
+  ],
+  "nanite": true
+ },
+ "veh_wheelset_goods": {
+  "path": "/Game/Tiles/Vehicles/SM_veh_wheelset_goods",
+  "slots": [
+   "vh_iron",
+   "vh_black",
+   "vh_red"
+  ],
+  "tris": 1544,
+  "min_cm": [
+   -59.5,
+   -93.0,
+   -59.5
+  ],
+  "max_cm": [
+   59.5,
+   93.0,
+   59.5
+  ],
+  "nanite": true
+ },
+ "wk_crane_base": {
+  "path": "/Game/Tiles/Works/SM_wk_crane_base",
+  "slots": [
+   "tw_stone",
+   "tw_dressing",
+   "wk_iron"
+  ],
+  "tris": 174,
+  "min_cm": [
+   -90.0,
+   -90.0,
+   -30.0
+  ],
+  "max_cm": [
+   90.0,
+   90.0,
+   356.0
+  ],
+  "nanite": true
+ },
+ "wk_crane_chain": {
+  "path": "/Game/Tiles/Works/SM_wk_crane_chain",
+  "slots": [
+   "wk_iron"
+  ],
+  "tris": 20,
+  "min_cm": [
+   -3.5,
+   -4.0,
+   -100.0
+  ],
+  "max_cm": [
+   3.5,
+   4.0,
+   0.0
+  ],
+  "nanite": true
+ },
+ "wk_crane_hook": {
+  "path": "/Game/Tiles/Works/SM_wk_crane_hook",
+  "slots": [
+   "wk_red",
+   "wk_iron"
+  ],
+  "tris": 110,
+  "min_cm": [
+   -13.0,
+   -10.0,
+   -64.8
+  ],
+  "max_cm": [
+   13.0,
+   10.0,
+   -2.0
+  ],
+  "nanite": true
+ },
+ "wk_crane_jib": {
+  "path": "/Game/Tiles/Works/SM_wk_crane_jib",
+  "slots": [
+   "tw_wood",
+   "wk_iron",
+   "wk_red"
+  ],
+  "tris": 380,
+  "min_cm": [
+   -228.0,
+   -110.0,
+   50.0
+  ],
+  "max_cm": [
+   493.1,
+   110.0,
+   624.0
+  ],
+  "nanite": true
+ },
+ "wk_crane_load_coal": {
+  "path": "/Game/Tiles/Works/SM_wk_crane_load_coal",
+  "slots": [
+   "wk_iron",
+   "wk_red",
+   "wk_coal"
+  ],
+  "tris": 301,
+  "min_cm": [
+   -52.0,
+   -53.6,
+   -152.0
+  ],
+  "max_cm": [
+   52.0,
+   53.6,
+   1.2
+  ],
+  "nanite": true
+ },
+ "wk_crane_load_iron": {
+  "path": "/Game/Tiles/Works/SM_wk_crane_load_iron",
+  "slots": [
+   "wk_iron",
+   "gd_iron"
+  ],
+  "tris": 132,
+  "min_cm": [
+   -110.0,
+   -36.0,
+   -112.0
+  ],
+  "max_cm": [
+   110.0,
+   36.0,
+   1.1
+  ],
+  "nanite": true
+ },
+ "wk_crane_load_logs": {
+  "path": "/Game/Tiles/Works/SM_wk_crane_load_logs",
+  "slots": [
+   "wk_iron",
+   "wk_bark",
+   "wk_logend"
+  ],
+  "tris": 200,
+  "min_cm": [
+   -121.0,
+   -52.0,
+   -149.5
+  ],
+  "max_cm": [
+   121.0,
+   52.0,
+   1.3
+  ],
+  "nanite": true
+ },
+ "wk_crane_load_ore": {
+  "path": "/Game/Tiles/Works/SM_wk_crane_load_ore",
+  "slots": [
+   "wk_iron",
+   "wk_red",
+   "wk_ore"
+  ],
+  "tris": 301,
+  "min_cm": [
+   -52.0,
+   -53.6,
+   -152.0
+  ],
+  "max_cm": [
+   52.0,
+   53.6,
+   1.2
+  ],
+  "nanite": true
+ },
+ "wk_crane_load_timber": {
+  "path": "/Game/Tiles/Works/SM_wk_crane_load_timber",
+  "slots": [
+   "wk_iron",
+   "wk_plank"
+  ],
+  "tris": 262,
+  "min_cm": [
+   -124.8,
+   -39.0,
+   -122.0
+  ],
+  "max_cm": [
+   120.0,
+   39.0,
+   1.2
+  ],
+  "nanite": true
+ },
+ "wk_ironworks": {
+  "path": "/Game/Tiles/Works/SM_wk_ironworks",
+  "slots": [
+   "wk_cinder",
+   "tw_stone",
+   "tw_dressing",
+   "rd_plank",
+   "tw_brick",
+   "tw_brick_dark",
+   "tw_lead",
+   "wk_dark",
+   "wk_glow",
+   "wk_iron",
+   "wk_stove",
+   "wk_red",
+   "tw_door",
+   "tw_gold",
+   "tw_glass",
+   "tw_trim",
+   "tw_slate",
+   "tw_iron",
+   "tw_ridge_slate",
+   "wk_sand",
+   "tw_board",
+   "tw_timber",
+   "gd_iron",
+   "tw_pot",
+   "tw_setts",
+   "tk_sleeper",
+   "wk_ore",
+   "wk_coal",
+   "tw_lamp_glass",
+   "wk_sticker",
+   "tw_rooftile",
+   "tw_ridge",
+   "tw_wood",
+   "vh_sack"
+  ],
+  "tris": 4386,
+  "min_cm": [
+   -3192.0,
+   -2392.0,
+   -89.3
+  ],
+  "max_cm": [
+   3192.0,
+   2376.0,
+   3000.0
+  ],
+  "nanite": true
+ },
+ "wk_ironworks_coal_0": {
+  "path": "/Game/Tiles/Works/SM_wk_ironworks_coal_0",
+  "slots": [
+   "wk_coal"
+  ],
+  "tris": 118,
+  "min_cm": [
+   -3008.2,
+   425.2,
+   -30.0
+  ],
+  "max_cm": [
+   -2138.1,
+   1723.8,
+   5.9
+  ],
+  "nanite": true
+ },
+ "wk_ironworks_coal_1": {
+  "path": "/Game/Tiles/Works/SM_wk_ironworks_coal_1",
+  "slots": [
+   "wk_coal"
+  ],
+  "tris": 581,
+  "min_cm": [
+   -3050.0,
+   400.0,
+   0.0
+  ],
+  "max_cm": [
+   -2610.0,
+   1750.0,
+   117.5
+  ],
+  "nanite": true
+ },
+ "wk_ironworks_coal_2": {
+  "path": "/Game/Tiles/Works/SM_wk_ironworks_coal_2",
+  "slots": [
+   "wk_coal"
+  ],
+  "tris": 1021,
+  "min_cm": [
+   -3051.1,
+   400.0,
+   0.0
+  ],
+  "max_cm": [
+   -2390.0,
+   1750.0,
+   201.6
+  ],
+  "nanite": true
+ },
+ "wk_ironworks_coal_3": {
+  "path": "/Game/Tiles/Works/SM_wk_ironworks_coal_3",
+  "slots": [
+   "wk_coal"
+  ],
+  "tris": 1495,
+  "min_cm": [
+   -3050.0,
+   400.0,
+   0.0
+  ],
+  "max_cm": [
+   -2170.0,
+   1750.0,
+   282.6
+  ],
+  "nanite": true
+ },
+ "wk_ironworks_coal_4": {
+  "path": "/Game/Tiles/Works/SM_wk_ironworks_coal_4",
+  "slots": [
+   "wk_coal"
+  ],
+  "tris": 2019,
+  "min_cm": [
+   -3056.4,
+   400.0,
+   0.0
+  ],
+  "max_cm": [
+   -1950.0,
+   1750.0,
+   361.5
+  ],
+  "nanite": true
+ },
+ "wk_ironworks_iron_0": {
+  "path": "/Game/Tiles/Works/SM_wk_ironworks_iron_0",
+  "slots": [
+   "wk_sticker"
+  ],
+  "tris": 478,
+  "min_cm": [
+   2295.0,
+   -568.0,
+   0.0
+  ],
+  "max_cm": [
+   3065.0,
+   1713.0,
+   16.0
+  ],
+  "nanite": true
+ },
+ "wk_ironworks_iron_1": {
+  "path": "/Game/Tiles/Works/SM_wk_ironworks_iron_1",
+  "slots": [
+   "wk_sticker",
+   "gd_iron"
+  ],
+  "tris": 1598,
+  "min_cm": [
+   2291.6,
+   -568.0,
+   0.0
+  ],
+  "max_cm": [
+   3065.5,
+   1748.8,
+   69.2
+  ],
+  "nanite": true
+ },
+ "wk_ironworks_iron_2": {
+  "path": "/Game/Tiles/Works/SM_wk_ironworks_iron_2",
+  "slots": [
+   "wk_sticker",
+   "gd_iron"
+  ],
+  "tris": 5278,
+  "min_cm": [
+   2291.0,
+   -568.0,
+   0.0
+  ],
+  "max_cm": [
+   3069.0,
+   1748.6,
+   109.4
+  ],
+  "nanite": true
+ },
+ "wk_ironworks_iron_3": {
+  "path": "/Game/Tiles/Works/SM_wk_ironworks_iron_3",
+  "slots": [
+   "wk_sticker",
+   "gd_iron"
+  ],
+  "tris": 12558,
+  "min_cm": [
+   2291.0,
+   -568.0,
+   0.0
+  ],
+  "max_cm": [
+   3068.7,
+   1748.9,
+   149.6
+  ],
+  "nanite": true
+ },
+ "wk_ironworks_iron_4": {
+  "path": "/Game/Tiles/Works/SM_wk_ironworks_iron_4",
+  "slots": [
+   "wk_sticker",
+   "gd_iron"
+  ],
+  "tris": 22398,
+  "min_cm": [
+   2291.0,
+   -603.9,
+   0.0
+  ],
+  "max_cm": [
+   3069.0,
+   1749.0,
+   203.2
+  ],
+  "nanite": true
+ },
+ "wk_ironworks_ore_0": {
+  "path": "/Game/Tiles/Works/SM_wk_ironworks_ore_0",
+  "slots": [
+   "wk_ore"
+  ],
+  "tris": 118,
+  "min_cm": [
+   -3016.6,
+   -2111.7,
+   -30.0
+  ],
+  "max_cm": [
+   -2055.4,
+   -856.0,
+   5.9
+  ],
+  "nanite": true
+ },
+ "wk_ironworks_ore_1": {
+  "path": "/Game/Tiles/Works/SM_wk_ironworks_ore_1",
+  "slots": [
+   "wk_ore"
+  ],
+  "tris": 580,
+  "min_cm": [
+   -3050.0,
+   -2151.6,
+   0.0
+  ],
+  "max_cm": [
+   -2610.0,
+   -800.0,
+   121.1
+  ],
+  "nanite": true
+ },
+ "wk_ironworks_ore_2": {
+  "path": "/Game/Tiles/Works/SM_wk_ironworks_ore_2",
+  "slots": [
+   "wk_ore"
+  ],
+  "tris": 1020,
+  "min_cm": [
+   -3050.0,
+   -2150.0,
+   0.0
+  ],
+  "max_cm": [
+   -2389.7,
+   -800.0,
+   201.1
+  ],
+  "nanite": true
+ },
+ "wk_ironworks_ore_3": {
+  "path": "/Game/Tiles/Works/SM_wk_ironworks_ore_3",
+  "slots": [
+   "wk_ore"
+  ],
+  "tris": 1500,
+  "min_cm": [
+   -3050.0,
+   -2150.0,
+   0.0
+  ],
+  "max_cm": [
+   -2170.0,
+   -799.6,
+   283.1
+  ],
+  "nanite": true
+ },
+ "wk_ironworks_ore_4": {
+  "path": "/Game/Tiles/Works/SM_wk_ironworks_ore_4",
+  "slots": [
+   "wk_ore"
+  ],
+  "tris": 2018,
+  "min_cm": [
+   -3050.0,
+   -2150.0,
+   0.0
+  ],
+  "max_cm": [
+   -1950.0,
+   -800.0,
+   361.7
+  ],
+  "nanite": true
+ },
+ "wk_ironworks_skip": {
+  "path": "/Game/Tiles/Works/SM_wk_ironworks_skip",
+  "slots": [
+   "wk_iron",
+   "wk_red",
+   "wk_ore"
+  ],
+  "tris": 428,
+  "min_cm": [
+   -1852.9,
+   -292.0,
+   28.5
+  ],
+  "max_cm": [
+   -1650.9,
+   -108.0,
+   274.1
+  ],
+  "nanite": true
+ },
+ "wk_mine": {
+  "path": "/Game/Tiles/Works/SM_wk_mine",
+  "slots": [
+   "wk_cinder",
+   "wk_rock",
+   "sc_rock",
+   "tw_hedge",
+   "tw_flower_p",
+   "tw_stone",
+   "wk_dark",
+   "tw_timber",
+   "rd_plank",
+   "wk_iron",
+   "tw_board",
+   "wk_red",
+   "tw_door",
+   "tw_gold",
+   "tw_trim",
+   "tw_dressing",
+   "tw_slate",
+   "tw_iron",
+   "tw_ridge_slate",
+   "tw_glass",
+   "wk_felt",
+   "wk_bark",
+   "wk_logend",
+   "tw_wood",
+   "wk_sticker",
+   "wk_ore"
+  ],
+  "tris": 6016,
+  "min_cm": [
+   -1580.0,
+   -1560.0,
+   -30.0
+  ],
+  "max_cm": [
+   1594.0,
+   1500.0,
+   764.3
+  ],
+  "nanite": true
+ },
+ "wk_mine_ore_0": {
+  "path": "/Game/Tiles/Works/SM_wk_mine_ore_0",
+  "slots": [
+   "tw_timber"
+  ],
+  "tris": 190,
+  "min_cm": [
+   224.0,
+   -1516.0,
+   -20.0
+  ],
+  "max_cm": [
+   1106.0,
+   -544.0,
+   112.0
+  ],
+  "nanite": true
+ },
+ "wk_mine_ore_1": {
+  "path": "/Game/Tiles/Works/SM_wk_mine_ore_1",
+  "slots": [
+   "tw_timber",
+   "wk_ore"
+  ],
+  "tris": 846,
+  "min_cm": [
+   224.0,
+   -1516.0,
+   -20.0
+  ],
+  "max_cm": [
+   1508.0,
+   588.0,
+   323.7
+  ],
+  "nanite": true
+ },
+ "wk_mine_ore_2": {
+  "path": "/Game/Tiles/Works/SM_wk_mine_ore_2",
+  "slots": [
+   "tw_timber",
+   "wk_ore"
+  ],
+  "tris": 1292,
+  "min_cm": [
+   224.0,
+   -1516.0,
+   -20.0
+  ],
+  "max_cm": [
+   1508.0,
+   588.0,
+   365.3
+  ],
+  "nanite": true
+ },
+ "wk_mine_ore_3": {
+  "path": "/Game/Tiles/Works/SM_wk_mine_ore_3",
+  "slots": [
+   "tw_timber",
+   "wk_ore"
+  ],
+  "tris": 1822,
+  "min_cm": [
+   224.0,
+   -1516.0,
+   -20.0
+  ],
+  "max_cm": [
+   1508.0,
+   588.0,
+   412.7
+  ],
+  "nanite": true
+ },
+ "wk_mine_ore_4": {
+  "path": "/Game/Tiles/Works/SM_wk_mine_ore_4",
+  "slots": [
+   "tw_timber",
+   "wk_ore"
+  ],
+  "tris": 2416,
+  "min_cm": [
+   224.0,
+   -1516.0,
+   -20.0
+  ],
+  "max_cm": [
+   1508.0,
+   588.0,
+   459.3
+  ],
+  "nanite": true
+ },
+ "wk_mine_shut": {
+  "path": "/Game/Tiles/Works/SM_wk_mine_shut",
+  "slots": [
+   "tw_fence"
+  ],
+  "tris": 868,
+  "min_cm": [
+   -417.0,
+   -1545.5,
+   0.0
+  ],
+  "max_cm": [
+   1580.5,
+   1545.5,
+   639.2
+  ],
+  "nanite": true
+ },
+ "wk_mine_tub": {
+  "path": "/Game/Tiles/Works/SM_wk_mine_tub",
+  "slots": [
+   "wk_iron",
+   "tw_timber",
+   "wk_red",
+   "wk_ore"
+  ],
+  "tris": 214,
+  "min_cm": [
+   -365.9,
+   158.8,
+   407.8
+  ],
+  "max_cm": [
+   -234.1,
+   241.2,
+   530.9
+  ],
+  "nanite": true
+ },
+ "wk_pit": {
+  "path": "/Game/Tiles/Works/SM_wk_pit",
+  "slots": [
+   "wk_cinder",
+   "tw_stone",
+   "tw_board",
+   "tw_door",
+   "tw_timber",
+   "rd_plank",
+   "wk_iron",
+   "wk_red",
+   "wk_coal",
+   "tw_glass",
+   "tw_trim",
+   "tw_dressing",
+   "wk_dark",
+   "tw_slate",
+   "tw_iron",
+   "tw_ridge_slate",
+   "tw_brick",
+   "tw_gold",
+   "tw_brick_dark",
+   "wk_felt",
+   "tw_wood",
+   "wk_sticker",
+   "wk_bark",
+   "wk_logend",
+   "wk_spoil"
+  ],
+  "tris": 3856,
+  "min_cm": [
+   -1520.0,
+   -1528.9,
+   -40.0
+  ],
+  "max_cm": [
+   1594.0,
+   1520.0,
+   1300.0
+  ],
+  "nanite": true
+ },
+ "wk_pit_coal_0": {
+  "path": "/Game/Tiles/Works/SM_wk_pit_coal_0",
+  "slots": [
+   "tw_timber",
+   "wk_coal"
+  ],
+  "tris": 332,
+  "min_cm": [
+   144.0,
+   -1516.0,
+   -30.0
+  ],
+  "max_cm": [
+   1366.0,
+   -464.0,
+   112.0
+  ],
+  "nanite": true
+ },
+ "wk_pit_coal_1": {
+  "path": "/Game/Tiles/Works/SM_wk_pit_coal_1",
+  "slots": [
+   "tw_timber",
+   "wk_coal"
+  ],
+  "tris": 1008,
+  "min_cm": [
+   144.0,
+   -1516.0,
+   -30.0
+  ],
+  "max_cm": [
+   1366.0,
+   -464.0,
+   116.5
+  ],
+  "nanite": true
+ },
+ "wk_pit_coal_2": {
+  "path": "/Game/Tiles/Works/SM_wk_pit_coal_2",
+  "slots": [
+   "tw_timber",
+   "wk_coal"
+  ],
+  "tris": 1868,
+  "min_cm": [
+   144.0,
+   -1516.0,
+   -30.0
+  ],
+  "max_cm": [
+   1366.0,
+   -464.0,
+   199.6
+  ],
+  "nanite": true
+ },
+ "wk_pit_coal_3": {
+  "path": "/Game/Tiles/Works/SM_wk_pit_coal_3",
+  "slots": [
+   "tw_timber",
+   "wk_coal"
+  ],
+  "tris": 2795,
+  "min_cm": [
+   144.0,
+   -1516.0,
+   -30.0
+  ],
+  "max_cm": [
+   1366.0,
+   -464.0,
+   280.5
+  ],
+  "nanite": true
+ },
+ "wk_pit_coal_4": {
+  "path": "/Game/Tiles/Works/SM_wk_pit_coal_4",
+  "slots": [
+   "tw_timber",
+   "wk_coal"
+  ],
+  "tris": 3697,
+  "min_cm": [
+   144.0,
+   -1516.0,
+   -30.0
+  ],
+  "max_cm": [
+   1366.0,
+   -464.0,
+   350.4
+  ],
+  "nanite": true
+ },
+ "wk_pit_shut": {
+  "path": "/Game/Tiles/Works/SM_wk_pit_shut",
+  "slots": [
+   "tw_fence"
+  ],
+  "tris": 882,
+  "min_cm": [
+   -1292.2,
+   -1545.5,
+   0.0
+  ],
+  "max_cm": [
+   1580.5,
+   1545.5,
+   658.9
+  ],
+  "nanite": true
+ },
+ "wk_pit_wheel": {
+  "path": "/Game/Tiles/Works/SM_wk_pit_wheel",
+  "slots": [
+   "wk_red",
+   "wk_iron"
+  ],
+  "tris": 390,
+  "min_cm": [
+   -150.0,
+   -85.0,
+   -150.0
+  ],
+  "max_cm": [
+   150.0,
+   85.0,
+   150.0
+  ],
+  "nanite": true
+ },
+ "wk_sawmill_saw": {
+  "path": "/Game/Tiles/Works/SM_wk_sawmill_saw",
+  "slots": [
+   "wk_iron",
+   "wk_steel"
+  ],
+  "tris": 104,
+  "min_cm": [
+   -110.0,
+   -190.0,
+   165.0
+  ],
+  "max_cm": [
+   -90.0,
+   -10.0,
+   350.0
+  ],
+  "nanite": true
+ },
+ "wk_sawmill_wheel": {
+  "path": "/Game/Tiles/Works/SM_wk_sawmill_wheel",
+  "slots": [
+   "wk_engine",
+   "wk_steel",
+   "vh_brass"
+  ],
+  "tris": 406,
+  "min_cm": [
+   -140.5,
+   -20.0,
+   -140.5
+  ],
+  "max_cm": [
+   140.5,
+   20.0,
+   140.5
+  ],
+  "nanite": true
+ },
+ "gd_clay": {
+  "path": "/Game/Tiles/Goods/SM_gd_clay",
+  "slots": [
+   "gd_plinth",
+   "wk_clay",
+   "tw_timber",
+   "wk_iron"
+  ],
+  "tris": 602,
+  "min_cm": [
+   -80.0,
+   -80.0,
+   0.0
+  ],
+  "max_cm": [
+   80.0,
+   80.0,
+   96.1
+  ],
+  "nanite": true
+ },
+ "gd_pile_bricks_1": {
+  "path": "/Game/Tiles/Goods/SM_gd_pile_bricks_1",
+  "slots": [
+   "wk_sticker",
+   "gd_brick"
+  ],
+  "tris": 454,
+  "min_cm": [
+   -34.8,
+   -34.8,
+   0.0
+  ],
+  "max_cm": [
+   34.8,
+   34.8,
+   30.3
+  ],
+  "nanite": true
+ },
+ "gd_pile_bricks_2": {
+  "path": "/Game/Tiles/Goods/SM_gd_pile_bricks_2",
+  "slots": [
+   "wk_sticker",
+   "gd_brick"
+  ],
+  "tris": 946,
+  "min_cm": [
+   -52.8,
+   -70.8,
+   0.0
+  ],
+  "max_cm": [
+   66.8,
+   52.8,
+   47.1
+  ],
+  "nanite": true
+ },
+ "gd_pile_bricks_3": {
+  "path": "/Game/Tiles/Goods/SM_gd_pile_bricks_3",
+  "slots": [
+   "wk_sticker",
+   "gd_brick"
+  ],
+  "tris": 2074,
+  "min_cm": [
+   -75.0,
+   -75.0,
+   0.0
+  ],
+  "max_cm": [
+   75.0,
+   75.0,
+   73.0
+  ],
+  "nanite": true
+ },
+ "gd_pile_clay_1": {
+  "path": "/Game/Tiles/Goods/SM_gd_pile_clay_1",
+  "slots": [
+   "wk_clay"
+  ],
+  "tris": 170,
+  "min_cm": [
+   -45.0,
+   -44.3,
+   -1.8
+  ],
+  "max_cm": [
+   45.0,
+   49.5,
+   24.0
+  ],
+  "nanite": true
+ },
+ "gd_pile_clay_2": {
+  "path": "/Game/Tiles/Goods/SM_gd_pile_clay_2",
+  "slots": [
+   "wk_clay"
+  ],
+  "tris": 250,
+  "min_cm": [
+   -65.0,
+   -64.0,
+   0.0
+  ],
+  "max_cm": [
+   65.0,
+   64.0,
+   47.0
+  ],
+  "nanite": true
+ },
+ "gd_pile_clay_3": {
+  "path": "/Game/Tiles/Goods/SM_gd_pile_clay_3",
+  "slots": [
+   "wk_clay"
+  ],
+  "tris": 328,
+  "min_cm": [
+   -84.0,
+   -82.7,
+   0.0
+  ],
+  "max_cm": [
+   84.0,
+   82.7,
+   72.4
+  ],
+  "nanite": true
+ },
+ "gd_pile_steel_1": {
+  "path": "/Game/Tiles/Goods/SM_gd_pile_steel_1",
+  "slots": [
+   "wk_sticker",
+   "gd_steel"
+  ],
+  "tris": 164,
+  "min_cm": [
+   -84.0,
+   -80.0,
+   0.0
+  ],
+  "max_cm": [
+   84.0,
+   80.0,
+   30.0
+  ],
+  "nanite": true
+ },
+ "gd_pile_steel_2": {
+  "path": "/Game/Tiles/Goods/SM_gd_pile_steel_2",
+  "slots": [
+   "wk_sticker",
+   "gd_steel"
+  ],
+  "tris": 270,
+  "min_cm": [
+   -84.0,
+   -80.0,
+   0.0
+  ],
+  "max_cm": [
+   84.0,
+   80.0,
+   50.0
+  ],
+  "nanite": true
+ },
+ "gd_pile_steel_3": {
+  "path": "/Game/Tiles/Goods/SM_gd_pile_steel_3",
+  "slots": [
+   "wk_sticker",
+   "gd_steel"
+  ],
+  "tris": 522,
+  "min_cm": [
+   -84.0,
+   -80.0,
+   0.0
+  ],
+  "max_cm": [
+   84.0,
+   80.0,
+   90.0
+  ],
+  "nanite": true
+ },
+ "gd_steel": {
+  "path": "/Game/Tiles/Goods/SM_gd_steel",
+  "slots": [
+   "gd_plinth",
+   "gd_steel"
+  ],
+  "tris": 430,
+  "min_cm": [
+   -80.0,
+   -80.0,
+   0.0
+  ],
+  "max_cm": [
+   80.0,
+   80.0,
+   53.0
+  ],
+  "nanite": true
+ },
+ "st_goods_bricks_1_l": {
+  "path": "/Game/Tiles/Station/SM_st_goods_bricks_1_l",
+  "slots": [
+   "wk_sticker",
+   "gd_brick"
+  ],
+  "tris": 502,
+  "min_cm": [
+   82.1,
+   -517.9,
+   95.0
+  ],
+  "max_cm": [
+   197.9,
+   -402.1,
+   171.6
+  ],
+  "nanite": true
+ },
+ "st_goods_bricks_1_r": {
+  "path": "/Game/Tiles/Station/SM_st_goods_bricks_1_r",
+  "slots": [
+   "wk_sticker",
+   "gd_brick"
+  ],
+  "tris": 502,
+  "min_cm": [
+   82.1,
+   402.1,
+   95.0
+  ],
+  "max_cm": [
+   197.9,
+   517.9,
+   171.6
+  ],
+  "nanite": true
+ },
+ "st_goods_bricks_2_l": {
+  "path": "/Game/Tiles/Station/SM_st_goods_bricks_2_l",
+  "slots": [
+   "wk_sticker",
+   "gd_brick"
+  ],
+  "tris": 1510,
+  "min_cm": [
+   82.1,
+   -646.1,
+   95.0
+  ],
+  "max_cm": [
+   326.9,
+   -402.1,
+   189.6
+  ],
+  "nanite": true
+ },
+ "st_goods_bricks_2_r": {
+  "path": "/Game/Tiles/Station/SM_st_goods_bricks_2_r",
+  "slots": [
+   "wk_sticker",
+   "gd_brick"
+  ],
+  "tris": 1510,
+  "min_cm": [
+   82.1,
+   402.1,
+   95.0
+  ],
+  "max_cm": [
+   326.9,
+   646.1,
+   189.6
+  ],
+  "nanite": true
+ },
+ "st_goods_bricks_3_l": {
+  "path": "/Game/Tiles/Station/SM_st_goods_bricks_3_l",
+  "slots": [
+   "wk_sticker",
+   "gd_brick"
+  ],
+  "tris": 3646,
+  "min_cm": [
+   81.3,
+   -702.1,
+   95.0
+  ],
+  "max_cm": [
+   458.8,
+   -331.2,
+   198.6
+  ],
+  "nanite": true
+ },
+ "st_goods_bricks_3_r": {
+  "path": "/Game/Tiles/Station/SM_st_goods_bricks_3_r",
+  "slots": [
+   "wk_sticker",
+   "gd_brick"
+  ],
+  "tris": 3646,
+  "min_cm": [
+   81.3,
+   331.2,
+   95.0
+  ],
+  "max_cm": [
+   458.8,
+   702.1,
+   198.6
+  ],
+  "nanite": true
+ },
+ "st_goods_clay_1_l": {
+  "path": "/Game/Tiles/Station/SM_st_goods_clay_1_l",
+  "slots": [
+   "tw_timber",
+   "wk_clay"
+  ],
+  "tris": 329,
+  "min_cm": [
+   42.0,
+   -663.0,
+   95.0
+  ],
+  "max_cm": [
+   428.0,
+   -352.0,
+   175.0
+  ],
+  "nanite": true
+ },
+ "st_goods_clay_1_r": {
+  "path": "/Game/Tiles/Station/SM_st_goods_clay_1_r",
+  "slots": [
+   "tw_timber",
+   "wk_clay"
+  ],
+  "tris": 329,
+  "min_cm": [
+   42.0,
+   352.0,
+   95.0
+  ],
+  "max_cm": [
+   428.0,
+   663.0,
+   175.0
+  ],
+  "nanite": true
+ },
+ "st_goods_clay_2_l": {
+  "path": "/Game/Tiles/Station/SM_st_goods_clay_2_l",
+  "slots": [
+   "tw_timber",
+   "wk_clay"
+  ],
+  "tris": 475,
+  "min_cm": [
+   42.0,
+   -663.0,
+   95.0
+  ],
+  "max_cm": [
+   428.0,
+   -352.0,
+   196.0
+  ],
+  "nanite": true
+ },
+ "st_goods_clay_2_r": {
+  "path": "/Game/Tiles/Station/SM_st_goods_clay_2_r",
+  "slots": [
+   "tw_timber",
+   "wk_clay"
+  ],
+  "tris": 475,
+  "min_cm": [
+   42.0,
+   352.0,
+   95.0
+  ],
+  "max_cm": [
+   428.0,
+   663.0,
+   196.0
+  ],
+  "nanite": true
+ },
+ "st_goods_clay_3_l": {
+  "path": "/Game/Tiles/Station/SM_st_goods_clay_3_l",
+  "slots": [
+   "tw_timber",
+   "wk_clay"
+  ],
+  "tris": 578,
+  "min_cm": [
+   42.0,
+   -663.0,
+   95.0
+  ],
+  "max_cm": [
+   428.0,
+   -330.0,
+   235.3
+  ],
+  "nanite": true
+ },
+ "st_goods_clay_3_r": {
+  "path": "/Game/Tiles/Station/SM_st_goods_clay_3_r",
+  "slots": [
+   "tw_timber",
+   "wk_clay"
+  ],
+  "tris": 577,
+  "min_cm": [
+   42.0,
+   330.0,
+   95.0
+  ],
+  "max_cm": [
+   428.0,
+   663.0,
+   235.3
+  ],
+  "nanite": true
+ },
+ "st_goods_steel_1_l": {
+  "path": "/Game/Tiles/Station/SM_st_goods_steel_1_l",
+  "slots": [
+   "wk_sticker",
+   "gd_steel"
+  ],
+  "tris": 210,
+  "min_cm": [
+   48.6,
+   -545.0,
+   95.0
+  ],
+  "max_cm": [
+   433.2,
+   -375.0,
+   143.0
+  ],
+  "nanite": true
+ },
+ "st_goods_steel_1_r": {
+  "path": "/Game/Tiles/Station/SM_st_goods_steel_1_r",
+  "slots": [
+   "wk_sticker",
+   "gd_steel"
+  ],
+  "tris": 210,
+  "min_cm": [
+   48.6,
+   375.0,
+   95.0
+  ],
+  "max_cm": [
+   433.2,
+   545.0,
+   143.0
+  ],
+  "nanite": true
+ },
+ "st_goods_steel_2_l": {
+  "path": "/Game/Tiles/Station/SM_st_goods_steel_2_l",
+  "slots": [
+   "wk_sticker",
+   "gd_steel"
+  ],
+  "tris": 998,
+  "min_cm": [
+   46.5,
+   -685.0,
+   95.0
+  ],
+  "max_cm": [
+   432.9,
+   -315.0,
+   181.0
+  ],
+  "nanite": true
+ },
+ "st_goods_steel_2_r": {
+  "path": "/Game/Tiles/Station/SM_st_goods_steel_2_r",
+  "slots": [
+   "wk_sticker",
+   "gd_steel"
+  ],
+  "tris": 998,
+  "min_cm": [
+   46.5,
+   315.0,
+   95.0
+  ],
+  "max_cm": [
+   432.9,
+   685.0,
+   181.0
+  ],
+  "nanite": true
+ },
+ "st_goods_steel_3_l": {
+  "path": "/Game/Tiles/Station/SM_st_goods_steel_3_l",
+  "slots": [
+   "wk_sticker",
+   "gd_steel"
+  ],
+  "tris": 1938,
+  "min_cm": [
+   45.1,
+   -685.0,
+   95.0
+  ],
+  "max_cm": [
+   434.4,
+   -315.0,
+   249.0
+  ],
+  "nanite": true
+ },
+ "st_goods_steel_3_r": {
+  "path": "/Game/Tiles/Station/SM_st_goods_steel_3_r",
+  "slots": [
+   "wk_sticker",
+   "gd_steel"
+  ],
+  "tris": 1938,
+  "min_cm": [
+   45.1,
+   315.0,
+   95.0
+  ],
+  "max_cm": [
+   434.4,
+   685.0,
+   249.0
+  ],
+  "nanite": true
+ },
+ "veh_load_clay": {
+  "path": "/Game/Tiles/Vehicles/SM_veh_load_clay",
+  "slots": [
+   "wk_clay"
+  ],
+  "tris": 706,
+  "min_cm": [
+   -330.0,
+   -112.0,
+   172.0
+  ],
+  "max_cm": [
+   330.0,
+   112.0,
+   238.2
+  ],
+  "nanite": true
+ },
+ "wk_brickworks": {
+  "path": "/Game/Tiles/Works/SM_wk_brickworks",
+  "slots": [
+   "wk_ground",
+   "tw_stone",
+   "tw_dressing",
+   "rd_plank",
+   "st_brick",
+   "wk_dark",
+   "st_brick_dark",
+   "wk_glow",
+   "st_slate",
+   "tw_iron",
+   "tw_ridge_slate",
+   "tw_board",
+   "tw_timber",
+   "wk_iron",
+   "tw_door",
+   "tw_gold",
+   "tw_glass",
+   "tw_trim",
+   "tw_brick_dark",
+   "gd_greenbrick",
+   "tw_brick",
+   "tw_setts",
+   "tw_rooftile",
+   "tw_ridge",
+   "tw_pot",
+   "wk_sticker",
+   "gd_brick",
+   "tw_wood",
+   "tw_lamp_glass"
+  ],
+  "tris": 6896,
+  "min_cm": [
+   -2400.0,
+   -2392.0,
+   -40.0
+  ],
+  "max_cm": [
+   2400.0,
+   2376.0,
+   2801.0
+  ],
+  "nanite": true
+ },
+ "wk_brickworks_bricks_0": {
+  "path": "/Game/Tiles/Works/SM_wk_brickworks_bricks_0",
+  "slots": [
+   "wk_sticker"
+  ],
+  "tris": 1678,
+  "min_cm": [
+   1505.0,
+   -313.0,
+   0.0
+  ],
+  "max_cm": [
+   2140.0,
+   1887.0,
+   10.0
+  ],
+  "nanite": true
+ },
+ "wk_brickworks_bricks_1": {
+  "path": "/Game/Tiles/Works/SM_wk_brickworks_bricks_1",
+  "slots": [
+   "wk_sticker",
+   "gd_brick"
+  ],
+  "tris": 5254,
+  "min_cm": [
+   1502.2,
+   -313.0,
+   0.0
+  ],
+  "max_cm": [
+   2143.3,
+   1898.3,
+   67.6
+  ],
+  "nanite": true
+ },
+ "wk_brickworks_bricks_2": {
+  "path": "/Game/Tiles/Works/SM_wk_brickworks_bricks_2",
+  "slots": [
+   "wk_sticker",
+   "gd_brick"
+  ],
+  "tris": 12202,
+  "min_cm": [
+   1501.9,
+   -313.0,
+   0.0
+  ],
+  "max_cm": [
+   2142.5,
+   1897.1,
+   85.6
+  ],
+  "nanite": true
+ },
+ "wk_brickworks_bricks_3": {
+  "path": "/Game/Tiles/Works/SM_wk_brickworks_bricks_3",
+  "slots": [
+   "wk_sticker",
+   "gd_brick"
+  ],
+  "tris": 21610,
+  "min_cm": [
+   1502.4,
+   -313.0,
+   0.0
+  ],
+  "max_cm": [
+   2143.2,
+   1897.5,
+   103.6
+  ],
+  "nanite": true
+ },
+ "wk_brickworks_bricks_4": {
+  "path": "/Game/Tiles/Works/SM_wk_brickworks_bricks_4",
+  "slots": [
+   "wk_sticker",
+   "gd_brick"
+  ],
+  "tris": 30214,
+  "min_cm": [
+   1501.7,
+   -324.1,
+   0.0
+  ],
+  "max_cm": [
+   2143.2,
+   1897.7,
+   112.6
+  ],
+  "nanite": true
+ },
+ "wk_brickworks_clay_0": {
+  "path": "/Game/Tiles/Works/SM_wk_brickworks_clay_0",
+  "slots": [
+   "wk_clay"
+  ],
+  "tris": 76,
+  "min_cm": [
+   -2256.1,
+   943.2,
+   -30.0
+  ],
+  "max_cm": [
+   -1513.8,
+   1892.6,
+   5.9
+  ],
+  "nanite": true
+ },
+ "wk_brickworks_clay_1": {
+  "path": "/Game/Tiles/Works/SM_wk_brickworks_clay_1",
+  "slots": [
+   "wk_clay"
+  ],
+  "tris": 496,
+  "min_cm": [
+   -2302.3,
+   900.0,
+   0.0
+  ],
+  "max_cm": [
+   -1940.0,
+   1920.0,
+   122.5
+  ],
+  "nanite": true
+ },
+ "wk_brickworks_clay_2": {
+  "path": "/Game/Tiles/Works/SM_wk_brickworks_clay_2",
+  "slots": [
+   "wk_clay"
+  ],
+  "tris": 912,
+  "min_cm": [
+   -2300.0,
+   900.0,
+   0.0
+  ],
+  "max_cm": [
+   -1760.0,
+   1920.0,
+   199.5
+  ],
+  "nanite": true
+ },
+ "wk_brickworks_clay_3": {
+  "path": "/Game/Tiles/Works/SM_wk_brickworks_clay_3",
+  "slots": [
+   "wk_clay"
+  ],
+  "tris": 1297,
+  "min_cm": [
+   -2300.0,
+   900.0,
+   0.0
+  ],
+  "max_cm": [
+   -1573.9,
+   1920.0,
+   282.8
+  ],
+  "nanite": true
+ },
+ "wk_brickworks_clay_4": {
+  "path": "/Game/Tiles/Works/SM_wk_brickworks_clay_4",
+  "slots": [
+   "wk_clay"
+  ],
+  "tris": 1793,
+  "min_cm": [
+   -2300.0,
+   900.0,
+   0.0
+  ],
+  "max_cm": [
+   -1399.4,
+   1924.6,
+   362.3
+  ],
+  "nanite": true
+ },
+ "wk_claypit": {
+  "path": "/Game/Tiles/Works/SM_wk_claypit",
+  "slots": [
+   "wk_ground",
+   "land",
+   "wk_clay",
+   "wk_puddle",
+   "tw_timber",
+   "wk_iron",
+   "tk_sleeper",
+   "vh_rope",
+   "wk_dark",
+   "tw_stone",
+   "rd_plank",
+   "tw_board",
+   "wk_red",
+   "st_brick",
+   "tw_glass",
+   "tw_trim",
+   "tw_dressing",
+   "tw_door",
+   "tw_gold",
+   "wk_felt",
+   "wk_sticker",
+   "wk_plank",
+   "tw_iron",
+   "tw_lamp_glass"
+  ],
+  "tris": 4606,
+  "min_cm": [
+   -1560.0,
+   -1560.0,
+   -30.0
+  ],
+  "max_cm": [
+   1594.0,
+   1575.0,
+   640.0
+  ],
+  "nanite": true
+ },
+ "wk_claypit_clay_0": {
+  "path": "/Game/Tiles/Works/SM_wk_claypit_clay_0",
+  "slots": [
+   "wk_clay"
+  ],
+  "tris": 118,
+  "min_cm": [
+   264.4,
+   -1501.5,
+   -30.0
+  ],
+  "max_cm": [
+   1031.2,
+   -486.8,
+   6.0
+  ],
+  "nanite": true
+ },
+ "wk_claypit_clay_1": {
+  "path": "/Game/Tiles/Works/SM_wk_claypit_clay_1",
+  "slots": [
+   "wk_clay"
+  ],
+  "tris": 256,
+  "min_cm": [
+   240.0,
+   -1520.0,
+   0.0
+  ],
+  "max_cm": [
+   690.0,
+   -1008.9,
+   113.6
+  ],
+  "nanite": true
+ },
+ "wk_claypit_clay_2": {
+  "path": "/Game/Tiles/Works/SM_wk_claypit_clay_2",
+  "slots": [
+   "wk_clay"
+  ],
+  "tris": 738,
+  "min_cm": [
+   240.0,
+   -1523.8,
+   0.0
+  ],
+  "max_cm": [
+   1508.0,
+   848.0,
+   557.7
+  ],
+  "nanite": true
+ },
+ "wk_claypit_clay_3": {
+  "path": "/Game/Tiles/Works/SM_wk_claypit_clay_3",
+  "slots": [
+   "wk_clay"
+  ],
+  "tris": 1057,
+  "min_cm": [
+   240.0,
+   -1520.0,
+   0.0
+  ],
+  "max_cm": [
+   1508.0,
+   848.0,
+   595.2
+  ],
+  "nanite": true
+ },
+ "wk_claypit_clay_4": {
+  "path": "/Game/Tiles/Works/SM_wk_claypit_clay_4",
+  "slots": [
+   "wk_clay"
+  ],
+  "tris": 1337,
+  "min_cm": [
+   240.0,
+   -1520.0,
+   0.0
+  ],
+  "max_cm": [
+   1508.0,
+   848.0,
+   632.7
+  ],
+  "nanite": true
+ },
+ "wk_claypit_tub": {
+  "path": "/Game/Tiles/Works/SM_wk_claypit_tub",
+  "slots": [
+   "wk_iron",
+   "tw_timber",
+   "wk_red",
+   "wk_clay"
+  ],
+  "tris": 214,
+  "min_cm": [
+   -868.6,
+   378.8,
+   12.2
+  ],
+  "max_cm": [
+   -731.6,
+   461.2,
+   147.6
+  ],
+  "nanite": true
+ },
+ "wk_crane_load_bricks": {
+  "path": "/Game/Tiles/Works/SM_wk_crane_load_bricks",
+  "slots": [
+   "wk_iron",
+   "wk_sticker",
+   "gd_brick"
+  ],
+  "tris": 562,
+  "min_cm": [
+   -53.3,
+   -55.0,
+   -152.0
+  ],
+  "max_cm": [
+   53.3,
+   55.0,
+   1.0
+  ],
+  "nanite": true
+ },
+ "wk_crane_load_clay": {
+  "path": "/Game/Tiles/Works/SM_wk_crane_load_clay",
+  "slots": [
+   "wk_iron",
+   "wk_red",
+   "wk_clay"
+  ],
+  "tris": 269,
+  "min_cm": [
+   -52.0,
+   -53.6,
+   -152.0
+  ],
+  "max_cm": [
+   52.0,
+   53.6,
+   1.2
+  ],
+  "nanite": true
+ },
+ "wk_steelworks": {
+  "path": "/Game/Tiles/Works/SM_wk_steelworks",
+  "slots": [
+   "wk_cinder",
+   "tw_stone",
+   "tw_dressing",
+   "rd_plank",
+   "wk_girder",
+   "st_brick",
+   "wk_sheet",
+   "tw_glass",
+   "wk_dark",
+   "wk_sheet_roof",
+   "tw_iron",
+   "wk_glow",
+   "wk_iron",
+   "tw_board",
+   "tw_door",
+   "tw_gold",
+   "tw_trim",
+   "tw_rooftile",
+   "tw_ridge",
+   "tw_brick",
+   "tw_pot",
+   "wk_red",
+   "tw_setts",
+   "tw_lamp_glass",
+   "wk_sticker",
+   "gd_steel"
+  ],
+  "tris": 4514,
+  "min_cm": [
+   -3192.0,
+   -2392.0,
+   -40.0
+  ],
+  "max_cm": [
+   3192.0,
+   2376.0,
+   2800.0
+  ],
+  "nanite": true
+ },
+ "wk_steelworks_coal_0": {
+  "path": "/Game/Tiles/Works/SM_wk_steelworks_coal_0",
+  "slots": [
+   "wk_coal"
+  ],
+  "tris": 118,
+  "min_cm": [
+   -3010.3,
+   365.4,
+   -30.0
+  ],
+  "max_cm": [
+   -2067.8,
+   1724.6,
+   5.9
+  ],
+  "nanite": true
+ },
+ "wk_steelworks_coal_1": {
+  "path": "/Game/Tiles/Works/SM_wk_steelworks_coal_1",
+  "slots": [
+   "wk_coal"
+  ],
+  "tris": 607,
+  "min_cm": [
+   -3050.0,
+   300.0,
+   0.0
+  ],
+  "max_cm": [
+   -2610.0,
+   1750.0,
+   119.9
+  ],
+  "nanite": true
+ },
+ "wk_steelworks_coal_2": {
+  "path": "/Game/Tiles/Works/SM_wk_steelworks_coal_2",
+  "slots": [
+   "wk_coal"
+  ],
+  "tris": 1059,
+  "min_cm": [
+   -3050.0,
+   300.0,
+   0.0
+  ],
+  "max_cm": [
+   -2390.0,
+   1750.0,
+   196.9
+  ],
+  "nanite": true
+ },
+ "wk_steelworks_coal_3": {
+  "path": "/Game/Tiles/Works/SM_wk_steelworks_coal_3",
+  "slots": [
+   "wk_coal"
+  ],
+  "tris": 1555,
+  "min_cm": [
+   -3050.0,
+   300.0,
+   0.0
+  ],
+  "max_cm": [
+   -2170.0,
+   1750.0,
+   281.4
+  ],
+  "nanite": true
+ },
+ "wk_steelworks_coal_4": {
+  "path": "/Game/Tiles/Works/SM_wk_steelworks_coal_4",
+  "slots": [
+   "wk_coal"
+  ],
+  "tris": 2087,
+  "min_cm": [
+   -3050.0,
+   300.0,
+   0.0
+  ],
+  "max_cm": [
+   -1950.0,
+   1750.0,
+   362.2
+  ],
+  "nanite": true
+ },
+ "wk_steelworks_converter": {
+  "path": "/Game/Tiles/Works/SM_wk_steelworks_converter",
+  "slots": [
+   "wk_stove",
+   "wk_dark",
+   "wk_glow",
+   "wk_girder",
+   "wk_iron"
+  ],
+  "tris": 597,
+  "min_cm": [
+   -185.0,
+   -275.0,
+   -220.0
+  ],
+  "max_cm": [
+   185.0,
+   245.0,
+   260.0
+  ],
+  "nanite": true
+ },
+ "wk_steelworks_iron_0": {
+  "path": "/Game/Tiles/Works/SM_wk_steelworks_iron_0",
+  "slots": [
+   "wk_sticker"
+  ],
+  "tris": 478,
+  "min_cm": [
+   -3000.0,
+   -2030.0,
+   0.0
+  ],
+  "max_cm": [
+   -2010.0,
+   -590.0,
+   16.0
+  ],
+  "nanite": true
+ },
+ "wk_steelworks_iron_1": {
+  "path": "/Game/Tiles/Works/SM_wk_steelworks_iron_1",
+  "slots": [
+   "wk_sticker",
+   "gd_iron"
+  ],
+  "tris": 1388,
+  "min_cm": [
+   -3003.6,
+   -2030.0,
+   0.0
+  ],
+  "max_cm": [
+   -2009.5,
+   -556.0,
+   69.2
+  ],
+  "nanite": true
+ },
+ "wk_steelworks_iron_2": {
+  "path": "/Game/Tiles/Works/SM_wk_steelworks_iron_2",
+  "slots": [
+   "wk_sticker",
+   "gd_iron"
+  ],
+  "tris": 4468,
+  "min_cm": [
+   -3003.8,
+   -2030.0,
+   0.0
+  ],
+  "max_cm": [
+   -2006.7,
+   -556.1,
+   109.4
+  ],
+  "nanite": true
+ },
+ "wk_steelworks_iron_3": {
+  "path": "/Game/Tiles/Works/SM_wk_steelworks_iron_3",
+  "slots": [
+   "wk_sticker",
+   "gd_iron"
+  ],
+  "tris": 10068,
+  "min_cm": [
+   -3004.0,
+   -2030.0,
+   0.0
+  ],
+  "max_cm": [
+   -2006.2,
+   -556.2,
+   149.6
+  ],
+  "nanite": true
+ },
+ "wk_steelworks_iron_4": {
+  "path": "/Game/Tiles/Works/SM_wk_steelworks_iron_4",
+  "slots": [
+   "wk_sticker",
+   "gd_iron"
+  ],
+  "tris": 19518,
+  "min_cm": [
+   -3004.0,
+   -2064.0,
+   0.0
+  ],
+  "max_cm": [
+   -2006.1,
+   -556.0,
+   189.8
+  ],
+  "nanite": true
+ },
+ "wk_steelworks_steel_0": {
+  "path": "/Game/Tiles/Works/SM_wk_steelworks_steel_0",
+  "slots": [
+   "wk_sticker"
+  ],
+  "tris": 658,
+  "min_cm": [
+   2012.8,
+   -625.0,
+   0.0
+  ],
+  "max_cm": [
+   3007.2,
+   1795.0,
+   18.0
+  ],
+  "nanite": true
+ },
+ "wk_steelworks_steel_1": {
+  "path": "/Game/Tiles/Works/SM_wk_steelworks_steel_1",
+  "slots": [
+   "wk_sticker",
+   "gd_steel"
+  ],
+  "tris": 1458,
+  "min_cm": [
+   1945.4,
+   -625.0,
+   0.0
+  ],
+  "max_cm": [
+   3069.7,
+   1795.0,
+   86.0
+  ],
+  "nanite": true
+ },
+ "wk_steelworks_steel_2": {
+  "path": "/Game/Tiles/Works/SM_wk_steelworks_steel_2",
+  "slots": [
+   "wk_sticker",
+   "gd_steel"
+  ],
+  "tris": 4636,
+  "min_cm": [
+   1945.2,
+   -625.0,
+   0.0
+  ],
+  "max_cm": [
+   3074.7,
+   1795.0,
+   116.0
+  ],
+  "nanite": true
+ },
+ "wk_steelworks_steel_3": {
+  "path": "/Game/Tiles/Works/SM_wk_steelworks_steel_3",
+  "slots": [
+   "wk_sticker",
+   "gd_steel"
+  ],
+  "tris": 10788,
+  "min_cm": [
+   1945.0,
+   -625.0,
+   0.0
+  ],
+  "max_cm": [
+   3075.0,
+   1795.0,
+   184.0
+  ],
+  "nanite": true
+ },
+ "wk_steelworks_steel_4": {
+  "path": "/Game/Tiles/Works/SM_wk_steelworks_steel_4",
+  "slots": [
+   "wk_sticker",
+   "gd_steel"
+  ],
+  "tris": 17972,
+  "min_cm": [
+   1945.2,
+   -625.0,
+   0.0
+  ],
+  "max_cm": [
+   3074.9,
+   1795.0,
+   222.0
+  ],
+  "nanite": true
+ },
+ "bridge_viaduct_head_level": {
+  "path": "/Game/Tiles/Bridge/SM_bridge_viaduct_head_level",
+  "slots": [
+   "st_brick",
+   "tw_dressing",
+   "st_brick_dark",
+   "land"
+  ],
+  "tris": 252,
+  "min_cm": [
+   0.0,
+   -310.0,
+   -1100.0
+  ],
+  "max_cm": [
+   1698.0,
+   310.0,
+   123.0
+  ],
+  "nanite": true
+ },
+ "bridge_viaduct_head_ramp": {
+  "path": "/Game/Tiles/Bridge/SM_bridge_viaduct_head_ramp",
+  "slots": [
+   "st_brick",
+   "tw_dressing",
+   "st_brick_dark",
+   "land"
+  ],
+  "tris": 251,
+  "min_cm": [
+   0.0,
+   -310.0,
+   -600.0
+  ],
+  "max_cm": [
+   1698.0,
+   310.0,
+   623.0
+  ],
+  "nanite": true
+ },
+ "bridge_viaduct_pier": {
+  "path": "/Game/Tiles/Bridge/SM_bridge_viaduct_pier",
+  "slots": [
+   "st_brick",
+   "st_stone_dark",
+   "st_brick_dark"
+  ],
+  "tris": 260,
+  "min_cm": [
+   -103.0,
+   -293.0,
+   -200.0
+  ],
+  "max_cm": [
+   103.0,
+   293.0,
+   500.0
+  ],
+  "nanite": true
+ },
+ "bridge_viaduct_pier_top": {
+  "path": "/Game/Tiles/Bridge/SM_bridge_viaduct_pier_top",
+  "slots": [
+   "st_brick",
+   "st_stone_dark",
+   "tw_dressing"
+  ],
+  "tris": 214,
+  "min_cm": [
+   -105.0,
+   -295.0,
+   -200.0
+  ],
+  "max_cm": [
+   105.0,
+   295.0,
+   455.0
+  ],
+  "nanite": true
+ },
+ "bridge_viaduct_span": {
+  "path": "/Game/Tiles/Bridge/SM_bridge_viaduct_span",
+  "slots": [
+   "st_brick",
+   "st_brick_dark",
+   "tw_dressing",
+   "tk_ballast",
+   "tk_sleeper",
+   "tk_chair",
+   "tk_rail",
+   "tk_railhead"
+  ],
+  "tris": 1121,
+  "min_cm": [
+   -1.0,
+   -291.0,
+   -400.0
+  ],
+  "max_cm": [
+   1601.0,
+   291.0,
+   125.0
+  ],
+  "nanite": true
+ },
+ "bridge_viaduct_span2": {
+  "path": "/Game/Tiles/Bridge/SM_bridge_viaduct_span2",
+  "slots": [
+   "st_brick",
+   "st_brick_dark",
+   "tw_dressing",
+   "tk_ballast",
+   "tk_sleeper",
+   "tk_chair",
+   "tk_rail",
+   "tk_railhead"
+  ],
+  "tris": 1410,
+  "min_cm": [
+   -1.0,
+   -291.0,
+   -400.0
+  ],
+  "max_cm": [
+   3201.0,
+   291.0,
+   125.0
+  ],
+  "nanite": true
+ },
+ "veh_express_engine": {
+  "path": "/Game/Tiles/Vehicles/SM_veh_express_engine",
+  "slots": [
+   "vh_black",
+   "eng_paint",
+   "vh_lining",
+   "vh_red",
+   "vh_iron",
+   "vh_buffer",
+   "vh_lamp",
+   "vh_wood",
+   "vh_brass",
+   "vh_copper",
+   "vh_window"
+  ],
+  "tris": 2290,
+  "min_cm": [
+   -396.0,
+   -138.0,
+   35.0
+  ],
+  "max_cm": [
+   400.0,
+   138.0,
+   398.0
+  ],
+  "nanite": true
+ },
+ "veh_express_rod": {
+  "path": "/Game/Tiles/Vehicles/SM_veh_express_rod",
+  "slots": [
+   "vh_rod",
+   "vh_brass"
+  ],
+  "tris": 188,
+  "min_cm": [
+   -223.0,
+   -10.0,
+   -9.7
+  ],
+  "max_cm": [
+   13.0,
+   3.0,
+   9.7
+  ],
+  "nanite": true
+ },
+ "veh_express_tender": {
+  "path": "/Game/Tiles/Vehicles/SM_veh_express_tender",
+  "slots": [
+   "vh_black",
+   "vh_red",
+   "vh_iron",
+   "vh_buffer",
+   "eng_paint",
+   "vh_brass",
+   "vh_lining",
+   "wk_coal"
+  ],
+  "tris": 1308,
+  "min_cm": [
+   -400.0,
+   -138.2,
+   33.0
+  ],
+  "max_cm": [
+   394.0,
+   138.2,
+   305.4
+  ],
+  "nanite": true
+ },
+ "veh_heavy_engine": {
+  "path": "/Game/Tiles/Vehicles/SM_veh_heavy_engine",
+  "slots": [
+   "vh_black",
+   "eng_paint",
+   "vh_lining_red",
+   "vh_red",
+   "vh_iron",
+   "vh_buffer",
+   "vh_lamp",
+   "vh_wood",
+   "vh_rod",
+   "vh_brass",
+   "vh_window"
+  ],
+  "tris": 2132,
+  "min_cm": [
+   -396.0,
+   -140.0,
+   33.0
+  ],
+  "max_cm": [
+   400.0,
+   140.0,
+   398.0
+  ],
+  "nanite": true
+ },
+ "veh_heavy_rod": {
+  "path": "/Game/Tiles/Vehicles/SM_veh_heavy_rod",
+  "slots": [
+   "vh_rod",
+   "vh_brass"
+  ],
+  "tris": 362,
+  "min_cm": [
+   -257.0,
+   -10.0,
+   -9.7
+  ],
+  "max_cm": [
+   135.0,
+   3.0,
+   9.7
+  ],
+  "nanite": true
+ },
+ "veh_heavy_tender": {
+  "path": "/Game/Tiles/Vehicles/SM_veh_heavy_tender",
+  "slots": [
+   "vh_black",
+   "vh_red",
+   "vh_iron",
+   "vh_buffer",
+   "eng_paint",
+   "vh_lining_red",
+   "wk_coal"
+  ],
+  "tris": 1182,
+  "min_cm": [
+   -400.0,
+   -139.0,
+   33.0
+  ],
+  "max_cm": [
+   394.0,
+   139.0,
+   342.0
+  ],
+  "nanite": true
+ },
+ "veh_wheelset_express": {
+  "path": "/Game/Tiles/Vehicles/SM_veh_wheelset_express",
+  "slots": [
+   "vh_iron",
+   "vh_black",
+   "vh_maroon"
+  ],
+  "tris": 1684,
+  "min_cm": [
+   -98.5,
+   -93.0,
+   -98.5
+  ],
+  "max_cm": [
+   98.5,
+   93.0,
+   98.5
+  ],
+  "nanite": true
+ },
+ "veh_wheelset_heavy": {
+  "path": "/Game/Tiles/Vehicles/SM_veh_wheelset_heavy",
+  "slots": [
+   "vh_iron",
+   "vh_black",
+   "vh_red"
+  ],
+  "tris": 1570,
+  "min_cm": [
+   -61.5,
+   -93.0,
+   -61.5
+  ],
+  "max_cm": [
+   61.5,
+   93.0,
+   61.5
+  ],
+  "nanite": true
+ },
+ "gd_oil": {
+  "path": "/Game/Tiles/Goods/SM_gd_oil",
+  "slots": [
+   "gd_plinth",
+   "tw_timber",
+   "vh_barrel",
+   "wk_iron",
+   "wk_coal"
+  ],
+  "tris": 632,
+  "min_cm": [
+   -80.0,
+   -80.0,
+   0.0
+  ],
+  "max_cm": [
+   80.0,
+   80.0,
+   172.0
+  ],
+  "nanite": true
+ },
+ "house_shop2_a": {
+  "path": "/Game/Tiles/Misc/SM_house_shop2_a",
+  "slots": [
+   "st_brick",
+   "tw_dressing",
+   "tw_brick_dark",
+   "tw_door",
+   "tw_trim",
+   "tw_glass_lit",
+   "tw_awning_w",
+   "tw_glass",
+   "tw_gold",
+   "tw_awning",
+   "tw_iron",
+   "tw_wood",
+   "tw_veg",
+   "tw_flower_p",
+   "tw_flower_r",
+   "tw_slate",
+   "tw_ridge_slate",
+   "tw_brick",
+   "tw_pot",
+   "tw_setts",
+   "tw_flags"
+  ],
+  "tris": 898,
+  "min_cm": [
+   -796.5,
+   -811.0,
+   -10.0
+  ],
+  "max_cm": [
+   795.0,
+   811.0,
+   1335.4
+  ],
+  "nanite": true
+ },
+ "house_shop2_b": {
+  "path": "/Game/Tiles/Misc/SM_house_shop2_b",
+  "slots": [
+   "tw_brick",
+   "tw_dressing",
+   "tw_door",
+   "tw_trim",
+   "tw_glass_lit",
+   "tw_awning_w",
+   "tw_glass",
+   "tw_gold",
+   "tw_awning",
+   "tw_iron",
+   "tw_shutter",
+   "tw_wood",
+   "tw_veg",
+   "tw_flower_p",
+   "tw_flower_r",
+   "tw_slate",
+   "tw_ridge_slate",
+   "tw_pot",
+   "tw_setts",
+   "tw_brick_dark",
+   "tw_flags"
+  ],
+  "tris": 1031,
+  "min_cm": [
+   -796.5,
+   -811.0,
+   -10.0
+  ],
+  "max_cm": [
+   795.0,
+   811.0,
+   1364.8
+  ],
+  "nanite": true
+ },
+ "house_terrace2_a": {
+  "path": "/Game/Tiles/Misc/SM_house_terrace2_a",
+  "slots": [
+   "st_brick",
+   "tw_dressing",
+   "tw_brick_dark",
+   "tw_door",
+   "tw_gold",
+   "tw_glass",
+   "tw_trim",
+   "tw_slate",
+   "tw_wood",
+   "tw_veg",
+   "tw_flower_r",
+   "tw_iron",
+   "tw_ridge_slate",
+   "tw_brick",
+   "tw_pot",
+   "tw_cloth",
+   "tw_cloth_b",
+   "tw_flags",
+   "tw_hedge",
+   "tw_flower_w"
+  ],
+  "tris": 1714,
+  "min_cm": [
+   -786.5,
+   -806.0,
+   -10.0
+  ],
+  "max_cm": [
+   789.0,
+   806.0,
+   1301.7
+  ],
+  "nanite": true
+ },
+ "house_terrace2_b": {
+  "path": "/Game/Tiles/Misc/SM_house_terrace2_b",
+  "slots": [
+   "tw_brick",
+   "tw_brick_dark",
+   "tw_dressing",
+   "tw_door",
+   "tw_gold",
+   "tw_glass",
+   "tw_trim",
+   "tw_rooftile",
+   "tw_board",
+   "tw_slate",
+   "tw_wood",
+   "tw_veg",
+   "tw_flower_r",
+   "tw_iron",
+   "tw_ridge_slate",
+   "tw_pot",
+   "tw_cloth",
+   "tw_cloth_b",
+   "tw_flags",
+   "tw_hedge",
+   "tw_flower_w"
+  ],
+  "tris": 1312,
+  "min_cm": [
+   -786.5,
+   -806.0,
+   -10.0
+  ],
+  "max_cm": [
+   789.0,
+   806.0,
+   1309.8
+  ],
+  "nanite": true
+ },
+ "house_villa2_a": {
+  "path": "/Game/Tiles/Misc/SM_house_villa2_a",
+  "slots": [
+   "st_brick",
+   "tw_dressing",
+   "tw_door",
+   "tw_gold",
+   "tw_glass",
+   "tw_trim",
+   "tw_rooftile",
+   "tw_board",
+   "tw_slate",
+   "tw_iron",
+   "tw_ridge_slate",
+   "tw_pot",
+   "tw_fence",
+   "tw_hedge",
+   "tw_lead",
+   "tw_wood",
+   "tw_cloth",
+   "tw_cloth_b",
+   "tw_cloth_r",
+   "tw_soil",
+   "tw_veg",
+   "tw_veg_blue",
+   "tw_bark",
+   "tw_leaf",
+   "tw_apple",
+   "tw_flags",
+   "tw_brick",
+   "tw_flower_r",
+   "tw_flower_y",
+   "tw_flower_p",
+   "tw_flower_w"
+  ],
+  "tris": 1975,
+  "min_cm": [
+   -798.2,
+   -798.2,
+   -10.0
+  ],
+  "max_cm": [
+   789.0,
+   798.2,
+   987.0
+  ],
+  "nanite": true
+ },
+ "veh_load_steel": {
+  "path": "/Game/Tiles/Vehicles/SM_veh_load_steel",
+  "slots": [
+   "gd_steel",
+   "wk_sticker",
+   "vh_iron"
+  ],
+  "tris": 682,
+  "min_cm": [
+   -339.7,
+   -113.7,
+   122.5
+  ],
+  "max_cm": [
+   338.7,
+   113.7,
+   220.3
+  ],
+  "nanite": true
+ },
+ "house_hotel": {
+  "path": "/Game/Tiles/Misc/SM_house_hotel",
+  "slots": [
+   "st_brick",
+   "tw_dressing",
+   "tw_door",
+   "tw_gold",
+   "tw_glass",
+   "tw_trim",
+   "tw_slate",
+   "tw_iron",
+   "tw_ridge_slate",
+   "tw_pot",
+   "tw_setts",
+   "tw_wood",
+   "tw_flags"
+  ],
+  "tris": 1131,
+  "min_cm": [
+   -798.5,
+   -795.0,
+   -10.0
+  ],
+  "max_cm": [
+   795.0,
+   795.0,
+   1389.0
+  ],
+  "nanite": true
+ },
+ "house_market_hall": {
+  "path": "/Game/Tiles/Misc/SM_house_market_hall",
+  "slots": [
+   "tw_stone",
+   "st_brick",
+   "tw_dressing",
+   "tw_glass",
+   "tw_trim",
+   "tw_brick_dark",
+   "st_brick_dark",
+   "tw_door",
+   "tw_gold",
+   "st_hall_glass",
+   "tw_slate",
+   "tw_iron",
+   "tw_ridge_slate",
+   "wk_girder",
+   "wk_dark",
+   "tw_flags",
+   "tw_wood",
+   "tw_awning_w",
+   "tw_awning",
+   "tw_apple",
+   "tw_veg",
+   "tw_veg_blue",
+   "tw_flower_y",
+   "tw_lamp_glass"
+  ],
+  "tris": 1017,
+  "min_cm": [
+   -755.0,
+   -795.0,
+   -30.0
+  ],
+  "max_cm": [
+   795.0,
+   795.0,
+   1299.0
+  ],
+  "nanite": true
+ },
+ "site2_large": {
+  "path": "/Game/Tiles/Misc/SM_site2_large",
+  "slots": [
+   "tw_path",
+   "tw_stone",
+   "tw_newbrick",
+   "tw_dressing",
+   "wk_plank",
+   "tw_pole",
+   "wk_iron",
+   "vh_rope",
+   "wk_sticker",
+   "gd_brick",
+   "wk_sand",
+   "tw_wood",
+   "tw_mortar",
+   "tw_iron"
+  ],
+  "tris": 4002,
+  "min_cm": [
+   -697.1,
+   -800.0,
+   -30.0
+  ],
+  "max_cm": [
+   783.4,
+   800.0,
+   1127.3
+  ],
+  "nanite": true
+ },
+ "st_hall_end": {
+  "path": "/Game/Tiles/Station/SM_st_hall_end",
+  "slots": [
+   "wk_girder",
+   "wk_sheet_roof",
+   "st_hall_glass",
+   "wk_dark",
+   "st_wood"
+  ],
+  "tris": 3858,
+  "min_cm": [
+   0.0,
+   -800.0,
+   95.0
+  ],
+  "max_cm": [
+   815.0,
+   800.0,
+   1232.0
+  ],
+  "nanite": true
+ },
+ "st_hall_mid": {
+  "path": "/Game/Tiles/Station/SM_st_hall_mid",
+  "slots": [
+   "wk_girder",
+   "wk_sheet_roof",
+   "st_hall_glass",
+   "wk_dark"
+  ],
+  "tris": 2642,
+  "min_cm": [
+   0.0,
+   -800.0,
+   95.0
+  ],
+  "max_cm": [
+   800.0,
+   800.0,
+   1232.0
+  ],
+  "nanite": true
+ }
+}

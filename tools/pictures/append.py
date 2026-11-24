@@ -52,7 +52,11 @@ for name in want:
         order.append(name)
 for name, path, box in frames:
     if name not in order:
-        sys.exit(f"{name}: a frame the atlas does not have yet (its aliases and marks need pack.py)")
+        # s3-art: a new picture's "loop" frames are added (a loop needs no mark and no alias); "once" still needs pack.py
+        kind = next((k for n, k, o in pack.loops() if f"{o}~" in name and n == o), None)
+        if kind != "loop":
+            sys.exit(f"{name}: a frame the atlas does not have yet (its aliases and marks need pack.py)")
+        order.append(name)
     w, h, px = pack.load_png(path, "sq", box, (pack.FRAME_PX, pack.FRAME_PX))
     nb = name.encode("ascii")
     z = zlib.compress(px, 9)

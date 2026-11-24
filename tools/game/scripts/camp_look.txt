@@ -1,0 +1,54 @@
+# n5-camp frames: the camp and the sawmill from the game camera at 40 and 12 tiles (the view of n5_first_camp_mill_40),
+# the chain row over the goal card, the works tray while placing, the camp's chip and its hover (the new pictures).
+#   tools/game/run.sh camp-look tools/game/scripts/camp_look.txt --res 3440x1440
+preset 3
+world camps 1
+world mines 1
+seed 1
+play
+speed 1
+chain plan
+bail
+chain cam plan:camp -40 40
+waitsec 2
+jshot n5_camp_look_start
+chain cam plan:camp -40 12
+waitsec 2
+jshot n5_camp_look_camp_alone_12
+chain cam plan:camp -40 4
+waitsec 2
+jshot n5_camp_look_camp_4
+# a sawmill beside the camp's line, as the plan has it (the tray open while placing)
+tool none
+action works_kind_0
+chain cam plan:works -40 22
+wait 4
+xmouse plan:works
+wait 6
+jshot n5_camp_look_tray
+xclick
+expect exec_ok
+tool none
+waitsec 3
+chain cam plan:mid -40 12
+waitsec 2
+jshot n5_camp_look_camp_mill_12a
+chain cam plan:camp -40 12
+waitsec 2
+jshot n5_camp_look_camp_12
+chain cam plan:works -40 12
+waitsec 2
+jshot n5_camp_look_mill_12
+chain cam plan:works -40 4
+waitsec 2
+jshot n5_camp_look_mill_4
+chain cam plan:mid -40 40
+waitsec 2
+jshot n5_camp_look_camp_mill_40
+# the camp's chip under the pointer
+chain cam plan:camp -40 22
+waitsec 2
+xmouse ui:chip_first
+wait 30
+jshot n5_camp_look_chip_hover
+quit

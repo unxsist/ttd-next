@@ -372,7 +372,8 @@ CAMP_DARK = 0.64            # the camp's bark: damp and dark beside the sawmill'
 CAMP_WALKS = [
     [(-12.0, -8.8), (-8.5, -8.9), (-4.6, -8.9), (-4.4, -6.2), (-5.5, 2.0), (-4.6, 5.0), (-4.0, 7.2), (-4.35, 9.0)],
     [(-12.0, -4.9), (-7.4, -4.6), (-6.6, 2.0), (-4.8, 5.0), (-4.0, 7.2)],
-    [(-4.35, 9.0), (-2.8, 5.6), (-1.6, 3.2), (1.0, 1.2), (3.0, 0.2)],          # hut door, fire, to the pile
+    [(-4.35, 9.0), (-3.3, 6.0)],                                                # hut door to the fire
+    [(0.6, 1.8), (3.0, 0.4)],                                                   # the fire to the pile
     [(-15.6, -13.0), (-2.0, -12.9), (5.0, -12.7), (11.0, -12.9)],               # the horse's drag way
 ]
 CAMP_FIRE = (-1.2, 3.4)
@@ -523,7 +524,7 @@ def camp():
     ground_patch(g, -15.6, -15.6, 15.6, 15.6, 5, slot="wk_moss", cell=1.6, base=0.86, var=0.12, hue=0.12, rough=0.3)
     ground_patch(g, 1.8, -11.6, 13.0, 11.0, 6, z=0.045, cell=1.4, base=0.56, var=0.07, rough=0.6, tint=(1.0, 0.86, 0.7))
     for k, w in enumerate(CAMP_WALKS):
-        trodden_way(g, w, 2.2 if k == 3 else 1.3, rng)
+        trodden_way(g, w, 2.2 if w[0][0] < -15.0 else 1.3, rng)     # the horse's drag way is wider
     ground_patch(g, CAMP_FIRE[0] - 2.4, CAMP_FIRE[1] - 2.3, CAMP_FIRE[0] + 2.4, CAMP_FIRE[1] + 2.2, 9, z=0.05, cell=0.8, base=0.5, var=0.05, rough=0.9, tint=(1.0, 0.86, 0.7))
     # the loading bank along +x: timber faced on the open side, an earth top, sloping back down to the pile
     bx0, bx1, bh = 12.6, 15.5, 1.1
@@ -596,13 +597,13 @@ def camp():
             px, py = x0 + (x1 - x0) * f, y0 + (y1 - y0) * f
             a = float(rng.uniform(0.6, 2.4)) * (1 if k % 2 else -1)
             bar(g, (px, py, r * 1.2), (px + 0.2, py + math.cos(a) * 0.6, r + 0.5), 0.07, 0.07, "wk_bark", col=(0.7, 0.7, 0.7))
-    for (x, y, r) in ((-8.9, 14.4, 1.3), (-14.4, 8.6, 1.5), (-14.6, -10.0, 1.2), (-3.4, 13.6, 1.1), (-14.8, 0.2, 1.0)):
+    for (x, y, r) in ((-8.9, 14.4, 1.3), (-14.4, 8.6, 1.5), (-14.3, -9.5, 1.2), (-3.4, 13.6, 1.1), (-14.8, 0.2, 1.0)):
         brush_heap(g, x, y, r, rng)
     keep_out = [(-11.6, -3.4, 6.0, 12.4), (-12.6, -7.6, -4.2, 2.2), (-8.0, -3.9, -11.6, -9.2), (CAMP_SHELTER[0] - 2.1, CAMP_SHELTER[0] + 2.1, 6.2, 11.2),
                 (CAMP_FIRE[0] - 2.4, CAMP_FIRE[0] + 2.4, CAMP_FIRE[1] - 2.4, CAMP_FIRE[1] + 2.4), (-1.6, 2.2, -5.6, -3.0), (1.8, 16.0, -16.0, 16.0),
-                (-15.6, -15.6, -12.0, -12.0)]
+                (-14.8, -4.6, -9.2, -4.4)]                  # the sawyers and the axeman at the first trunk (WbWorksLife.cpp)
     trunks = (((-14.5, -6.5), (-5.0, -7.5)), ((-13.5, 4.0), (-7.5, 3.0)), ((-15.4, 14.3), (-10.2, 13.5)))
-    heaps = ((-8.9, 14.4, 1.6), (-14.4, 8.6, 1.8), (-14.6, -10.0, 1.5), (-3.4, 13.6, 1.4), (-14.8, 0.2, 1.3))
+    heaps = ((-8.9, 14.4, 1.6), (-14.4, 8.6, 1.8), (-14.3, -9.5, 1.5), (-3.4, 13.6, 1.4), (-14.8, 0.2, 1.3))
     placed = []
     tries = 0
     while len(placed) < 26 and tries < 4000:

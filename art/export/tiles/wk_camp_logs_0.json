@@ -15,7 +15,7 @@
   ]
  },
  "slots": [
-  "wk_sticker"
+  "wk_bark"
  ],
  "axes": "Blender: metres, +X along, +Y left, +Z up",
  "origin": "as wk_camp (in place)",

@@ -1,7 +1,7 @@
 {
  "id": "wk_sawmill",
  "glb": "tiles/wk_sawmill.glb",
- "tris": 11112,
+ "tris": 21276,
  "bounds_m": {
   "min": [
    -23.5353,
@@ -26,9 +26,11 @@
   "wk_bark",
   "wk_logend",
   "tw_board",
-  "tw_slate",
+  "tw_trim",
+  "tw_glass",
+  "wk_roof",
   "tw_iron",
-  "tw_ridge_slate",
+  "tw_ridge",
   "wk_engine",
   "wk_sticker",
   "wk_plank",
@@ -38,13 +40,12 @@
   "tw_brick",
   "tw_door",
   "tw_gold",
-  "tw_glass",
-  "tw_trim",
   "tw_brick_dark",
+  "tw_slate",
+  "tw_ridge_slate",
   "wk_lamp_case",
   "vh_coal",
   "tw_rooftile",
-  "tw_ridge",
   "tw_pot",
   "wk_sawdust",
   "tw_fence"

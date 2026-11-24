@@ -37,6 +37,10 @@ C.PALETTE.update({
     "wk_ground": ((0.62, 0.57, 0.50), 0.97, 0.0),
     "wk_sawdust": ((0.88, 0.76, 0.56), 0.97, 0.0),
     "wk_felt": ((0.42, 0.36, 0.30), 0.9, 0.0),          # boarded roofs on the huts, weathered silver-brown
+    # n5-camp: the camp's forest floor (moss, needles, leaf litter: the wood floor's texture in the game)
+    "wk_moss": ((0.40, 0.43, 0.25), 0.95, 0.0),
+    # n5-camp: the sawmill's hall roof, a clear terracotta of its own (the town's tw_rooftile takes the houses' paints)
+    "wk_roof": ((0.64, 0.35, 0.25), 0.85, 0.0),
     "wk_iron": ((0.20, 0.21, 0.22), 0.55, 0.4),
     "wk_steel": ((0.62, 0.63, 0.64), 0.35, 0.8),         # saw blades
     "wk_engine": ((0.18, 0.30, 0.22), 0.5, 0.0),         # the portable engine's green
@@ -50,7 +54,8 @@ C.PALETTE.update({
     "gd_plinth": ((0.78, 0.75, 0.69), 0.9, 0.0),
     "gd_brick": ((0.66, 0.34, 0.25), 0.9, 0.0),
 })
-C.REVIEW_TEX.update({"wk_ground": ("tex_road_gravel", 3.0, 0.6), "wk_felt": ("tex_weatherboard", 1.5, 0.8)})
+C.REVIEW_TEX.update({"wk_ground": ("tex_road_gravel", 3.0, 0.6), "wk_felt": ("tex_weatherboard", 1.5, 0.8), "wk_moss": ("tex_needles", 3.0, 0.6),
+                     "wk_roof": ("tex_rooftile", 2.0)})
 
 META = {}          # id -> extra sidecar fields
 PARTS = {}
@@ -77,8 +82,9 @@ def warm(rng, a=0.1):
 
 # ------------------------------------------------------------------ logs, planks, piles
 
-def log(g, p0, p1, r, rng, n=9, r1=None, ends=True):
-    """A log from p0 to p1: bark sides (smooth, a little irregular), light cut ends with a darker ring of bark."""
+def log(g, p0, p1, r, rng, n=9, r1=None, ends=True, dark=1.0):
+    """A log from p0 to p1: bark sides (smooth, a little irregular), light cut ends with a darker ring of bark. dark < 1:
+    a felled trunk in the wood (n5-camp): darker, damp bark and greyed, weathered ends, never the pale of sawn wood."""
     p0, p1 = np.asarray(p0, float), np.asarray(p1, float)
     ax = p1 - p0
     ax /= np.linalg.norm(ax)
@@ -89,6 +95,8 @@ def log(g, p0, p1, r, rng, n=9, r1=None, ends=True):
     a0 = float(rng.uniform(0, 2 * math.pi))
     wob = [float(rng.uniform(0.92, 1.06)) for _ in range(n)]
     bark = warm(rng, 0.22)
+    if dark != 1.0:
+        bark = (bark[0] * dark, bark[1] * dark * 1.01, bark[2] * dark * 0.97)
 
     def ring(c, rr):
         return [g.vert(c + rr * wob[k] * (math.cos(a0 + 2 * math.pi * k / n) * t + math.sin(a0 + 2 * math.pi * k / n) * u)) for k in range(n)]
@@ -98,6 +106,8 @@ def log(g, p0, p1, r, rng, n=9, r1=None, ends=True):
         g.face([a[k], a[k2], b[k2], b[k]], "wk_bark", col=bark, smooth=True)
     if ends:
         e = warm(rng, 0.12)
+        if dark != 1.0:
+            e = (e[0] * 0.62, e[1] * 0.61, e[2] * 0.66)
         for ring_ids, c, rr, sgn in ((a, p0, r, -1), (b, p1, r1, 1)):
             # the bark rim, then the light face, a hair proud of the rim
             inner = [g.vert(c + sgn * ax * 0.01 + rr * 0.86 * wob[k] * (math.cos(a0 + 2 * math.pi * k / n) * t + math.sin(a0 + 2 * math.pi * k / n) * u)) for k in range(n)]
@@ -108,7 +118,7 @@ def log(g, p0, p1, r, rng, n=9, r1=None, ends=True):
             g.face(inner if sgn > 0 else inner[::-1], "wk_logend", col=e)
 
 
-def log_stack(g, x0, y_mid, length, base_n, layers, rng, r=0.28, along="y", z0=0.0, x_dir=1, steps=True):
+def log_stack(g, x0, y_mid, length, base_n, layers, rng, r=0.28, along="y", z0=0.0, x_dir=1, steps=True, dark=1.0):
     """Logs lying `along` y (or x), stacked as a pyramid: base_n logs on the bottom row starting at x0 and going
     x_dir, each layer one fewer, nesting in the hollows. Returns the top z."""
     top = z0
@@ -126,7 +136,7 @@ def log_stack(g, x0, y_mid, length, base_n, layers, rng, r=0.28, along="y", z0=0
                 p0, p1 = (c, y_mid - ln / 2 + off, z), (c, y_mid + ln / 2 + off, z)
             else:
                 p0, p1 = (y_mid - ln / 2 + off, c, z), (y_mid + ln / 2 + off, c, z)
-            log(g, p0, p1, rr, rng, r1=rr * float(rng.uniform(0.85, 0.95)))
+            log(g, p0, p1, rr, rng, r1=rr * float(rng.uniform(0.85, 0.95)), dark=dark)
             top = max(top, z + rr)
     return top
 
@@ -186,7 +196,7 @@ def plank_stack(g, cx, cy, length, width, layers, rng, along="x", z0=0.0, board=
     return z
 
 
-def ground_patch(g, x0, y0, x1, y1, seed, slot="wk_ground", z=0.025, cell=1.6, light=None, rough=0.18):
+def ground_patch(g, x0, y0, x1, y1, seed, slot="wk_ground", z=0.025, cell=1.6, light=None, rough=0.18, base=0.68, var=0.06, hue=0.0, tint=None):
     """An irregular patch of trodden ground over a rectangle (ragged edges so grass shows round it), a vertex tone per
     corner; light(x, y) -> 0..1 lightens towards wood chips. Raised z, skirts to -0.3 so it never floats."""
     rng = np.random.default_rng(seed)
@@ -205,10 +215,15 @@ def ground_patch(g, x0, y0, x1, y1, seed, slot="wk_ground", z=0.025, cell=1.6, l
                 x += float(rng.uniform(-0.3, 0.3)) * cell
                 y += float(rng.uniform(-0.3, 0.3)) * cell
             ids[i, j] = g.vert((x, y, z + (0 if edge else float(rng.uniform(0, 0.02)))))
-            v = 0.68 + float(rng.uniform(-0.06, 0.06))
+            v = base + float(rng.uniform(-var, var))
             if light:
                 v = v + (1.0 - v) * float(np.clip(light(x, y), 0, 1))
             cols[i, j] = (v, v * float(rng.uniform(0.97, 1.0)), v * float(rng.uniform(0.94, 1.0)))
+            if hue:           # n5-camp: a forest floor goes greener (moss) and browner (needles, leaf litter) in patches
+                hh = float(rng.uniform(-hue, hue))
+                cols[i, j] = (cols[i, j][0] * (1 + hh), cols[i, j][1], cols[i, j][2] * (1 + hh * 0.6))
+            if tint:
+                cols[i, j] = tuple(cols[i, j][k] * tint[k] for k in range(3))
     for i in range(nx):
         for j in range(ny):
             # one tone a cell (corner colours would need per-corner faces; the cell tone carries the patchiness)
@@ -222,16 +237,16 @@ def ground_patch(g, x0, y0, x1, y1, seed, slot="wk_ground", z=0.025, cell=1.6, l
         g.face([b, a, g.vert((pa[0], pa[1], -0.3)), g.vert((pb[0], pb[1], -0.3))], slot, col=(0.6, 0.6, 0.6))
 
 
-def stump(g, x, y, rng, r=None):
+def stump(g, x, y, rng, r=None, dark=1.0):
     r = r or float(rng.uniform(0.25, 0.42))
     h = float(rng.uniform(0.3, 0.65))
     tilt = float(rng.uniform(-0.04, 0.04))
-    log(g, (x, y, -0.2), (x + tilt, y, h), r * 1.15, rng, n=9, r1=r)
+    log(g, (x, y, -0.2), (x + tilt, y, h), r * 1.15, rng, n=9, r1=r, dark=dark)
     # a few root flares
     for k in range(3):
         a = float(rng.uniform(0, 2 * math.pi))
         bar(g, (x + math.cos(a) * r * 0.6, y + math.sin(a) * r * 0.6, 0.18), (x + math.cos(a) * r * 1.6, y + math.sin(a) * r * 1.6, -0.05), r * 0.45, r * 0.35,
-            "wk_bark", col=warm(rng, 0.2))
+            "wk_bark", col=tuple(c * dark for c in warm(rng, 0.2)))
 
 
 def wheel(g, c, r, w, slot, spokes=8, axis="y", hub=None):
@@ -349,66 +364,223 @@ def _saw_bench(g, x, y, rng, L, W):
     cyl(g, (x + 0.2, y - 0.6, 0.45), (x + 0.2, y - 0.5, 0.45), 0.2, "wk_iron", n=10)
 
 
+# n5-camp (2026-11-24): the camp is where trees are felled, not where wood is sawn. the player took a camp for the mill;
+# the portable engine, the saw bench, the sawn boards and the sawdust left the camp and live only at the sawmill. A
+# clearing in the wood: a mossy floor (wk_moss, the wood floor's own texture) with dark trodden ways where the men and
+# the horse walk, stumps, felled trunks in their bark, brush heaps, the log hut, a bark shelter by a fire, a sawbuck
+# with the two-man saw, axes in a block, the timber cart; dark logs waiting by the bank. Nothing pale, no chimney.
+CAMP_DARK = 0.64            # the camp's bark: damp and dark beside the sawmill's fresh logs
+
+# where the men walk (game/Source/Waybill/Private/WbWorksLife.cpp BuildCamp: the sawyers' ways home, the horse's drag)
+CAMP_WALKS = [
+    [(-12.0, -8.8), (-8.5, -8.9), (-4.6, -8.9), (-4.4, -6.2), (-5.5, 2.0), (-4.6, 5.0), (-4.0, 7.2), (-4.35, 9.0)],
+    [(-12.0, -4.9), (-7.4, -4.6), (-6.6, 2.0), (-4.8, 5.0), (-4.0, 7.2)],
+    [(-4.35, 9.0), (-3.3, 6.0)],                                                # hut door to the fire
+    [(0.6, 1.8), (3.0, 0.4)],                                                   # the fire to the pile
+    [(-15.6, -13.0), (-2.0, -12.9), (5.0, -12.7), (11.0, -12.9)],               # the horse's drag way
+]
+CAMP_FIRE = (-1.2, 3.4)
+CAMP_SHELTER = (-0.4, 6.9, 10.6)        # x middle, y front (open, towards the fire), y back
+
+
+def _seg_dist(px, py, a, b):
+    ax, ay = a
+    bx, by = b
+    dx, dy = bx - ax, by - ay
+    t = max(0.0, min(1.0, ((px - ax) * dx + (py - ay) * dy) / max(dx * dx + dy * dy, 1e-9)))
+    return math.hypot(px - ax - t * dx, py - ay - t * dy)
+
+
+def walk_dist(x, y):
+    return min(_seg_dist(x, y, w[k], w[k + 1]) for w in CAMP_WALKS for k in range(len(w) - 1))
+
+
+def trodden_way(g, pts, w, rng, z=0.055, slot="wk_ground", base=0.44):
+    """A trodden way along a polyline: a ragged strip of dark earth, a little wider at the bends, tapering at the ends."""
+    pts = [np.array(p, float) for p in pts]
+    dense = []
+    for k in range(len(pts) - 1):
+        a, b = pts[k], pts[k + 1]
+        n = max(1, int(np.linalg.norm(b - a) / 0.9))
+        for i in range(n):
+            dense.append(a + (b - a) * i / n)
+    dense.append(pts[-1])
+    left, right, cols = [], [], []
+    m = len(dense)
+    for i, p in enumerate(dense):
+        d = dense[min(i + 1, m - 1)] - dense[max(i - 1, 0)]
+        d /= max(np.linalg.norm(d), 1e-6)
+        nrm = np.array([-d[1], d[0]])
+        taper = min(1.0, 0.45 + 0.55 * min(i, m - 1 - i) / 2.0)
+        hl = w / 2 * taper * float(rng.uniform(0.75, 1.2))
+        hr = w / 2 * taper * float(rng.uniform(0.75, 1.2))
+        left.append(g.vert((p[0] + nrm[0] * hl, p[1] + nrm[1] * hl, z)))
+        right.append(g.vert((p[0] - nrm[0] * hr, p[1] - nrm[1] * hr, z)))
+        v = base + float(rng.uniform(-0.05, 0.05))
+        cols.append((v, v * 0.9, v * 0.78))            # brown earth, not the grey of the gravel (nor orange clay)
+    for i in range(m - 1):
+        c = tuple((np.array(cols[i]) + np.array(cols[i + 1])) / 2)
+        g.face([right[i], right[i + 1], left[i + 1], left[i]], slot, col=c)
+
+
+def brush_heap(g, x, y, r, rng):
+    """Lopped branches in a loose heap (what is left when a trunk is limbed): grey-brown sticks and dark needle sprays,
+    some of them browned."""
+    for k in range(16):
+        a = float(rng.uniform(0, 2 * math.pi))
+        ln = float(rng.uniform(1.2, 2.4)) * r
+        z0 = float(rng.uniform(0.05, 0.35)) * r
+        cl = lambda v: float(np.clip(v, -15.6, 15.6))          # inside the camp's 2 x 2 tiles
+        p0 = (cl(x - math.cos(a) * ln * 0.4), cl(y - math.sin(a) * ln * 0.4), z0)
+        p1 = (cl(x + math.cos(a) * ln * 0.6), cl(y + math.sin(a) * ln * 0.6), z0 + float(rng.uniform(-0.1, 0.4)) * r)
+        bar(g, p0, p1, 0.07, 0.07, "wk_bark", col=tuple(c * 0.7 for c in warm(rng, 0.25)))
+    for k in range(11):
+        a = float(rng.uniform(0, 2 * math.pi))
+        rr = float(np.sqrt(rng.uniform(0, 1))) * r * 0.9
+        cx, cy = float(np.clip(x + math.cos(a) * rr, -15.0, 15.0)), float(np.clip(y + math.sin(a) * rr, -15.0, 15.0))
+        h = 0.35 * r * (1.0 - rr / r) + 0.12
+        brown = k % 4 == 0
+        col = (0.95, 0.72, 0.5) if brown else (float(rng.uniform(0.55, 0.8)),) * 3
+        TW.ico(g, (cx, cy, h), float(rng.uniform(0.35, 0.6)) * r * 0.7, "tw_hedge", col=col, squash=0.45, rng=rng, jitter=0.3)
+
+
+def fire_place(g, x, y, rng):
+    """A ring of stones, ash and charred ends, a tripod with the kettle, three logs to sit on."""
+    for k in range(10):
+        a = 2 * math.pi * k / 10 + float(rng.uniform(-0.1, 0.1))
+        TW.ico(g, (x + math.cos(a) * 0.75, y + math.sin(a) * 0.75, 0.08), float(rng.uniform(0.14, 0.2)), "tw_stone", col=tone(rng, 0.2),
+               squash=0.7, rng=rng, jitter=0.2)
+    g.lathe([(0.66, 0.04), (0.4, 0.1), (0.0, 0.13)], "gd_coal", axis="z", center=(x, y, 0.0), n=12, col=(0.55, 0.55, 0.55), cap0=False)
+    for k in range(3):
+        a = 2 * math.pi * k / 3 + 0.4
+        log(g, (x + math.cos(a) * 0.55, y + math.sin(a) * 0.55, 0.12), (x + math.cos(a) * 0.08, y + math.sin(a) * 0.08, 0.2), 0.07, rng, n=6, dark=0.35)
+    top = (x, y, 1.45)
+    for k in range(3):
+        a = 2 * math.pi * k / 3 + 0.9
+        bar(g, (x + math.cos(a) * 0.95, y + math.sin(a) * 0.95, 0.0), top, 0.05, 0.05, "tw_timber")
+    bar(g, (x, y, 1.42), (x, y, 0.85), 0.015, 0.015, "wk_iron")
+    g.lathe([(0.0, 0.42), (0.2, 0.45), (0.24, 0.6), (0.21, 0.78), (0.12, 0.84), (0.0, 0.84)], "wk_iron", axis="z", center=(x, y, 0.0), n=12)
+    for k, a in enumerate((2.2, 3.5, 4.9)):
+        cx, cy = x + math.cos(a) * 1.9, y + math.sin(a) * 1.9
+        t = np.array([-math.sin(a), math.cos(a)]) * 0.75
+        log(g, (cx - t[0], cy - t[1], 0.2), (cx + t[0], cy + t[1], 0.2), 0.2, rng, dark=CAMP_DARK)
+
+
+def bark_shelter(g, cx, y0, y1, rng, hw=1.6, h=2.0):
+    """An A-frame of poles thatched with bark slabs, open at y0 towards the fire, closed at the back; brush to lie on."""
+    n = int((y1 - y0) / 0.42)
+    for s in (-1, 1):
+        for k in range(n):
+            ya = y0 + k * (y1 - y0) / n - 0.04
+            yb = ya + (y1 - y0) / n + 0.08
+            lo = 0.04 + float(rng.uniform(-0.03, 0.03))
+            d = 0.06 * (k % 2)
+            col = tuple(c * 0.62 for c in warm(rng, 0.25))
+            TW.opoly(g, [(cx + s * (hw + d), ya, lo), (cx + s * (hw + d), yb, lo), (cx + s * 0.02, yb, h + d), (cx + s * 0.02, ya, h + d)], "wk_bark",
+                     np.array([s, 0, hw / h]), col=col)
+            TW.opoly(g, [(cx + s * (hw + d - 0.05), ya, lo), (cx + s * 0.04, ya, h + d - 0.07), (cx + s * 0.04, yb, h + d - 0.07), (cx + s * (hw + d - 0.05), yb, lo)],
+                     "wk_bark", np.array([-s, 0, -hw / h]), col=tuple(c * 0.5 for c in col))
+    TW.opoly(g, [(cx - hw, y1, 0.0), (cx + hw, y1, 0.0), (cx, y1, h)], "wk_bark", np.array([0, 1, 0.0]), col=(0.45, 0.42, 0.4))
+    TW.opoly(g, [(cx - hw + 0.1, y1 - 0.05, 0.0), (cx, y1 - 0.05, h - 0.1), (cx + hw - 0.1, y1 - 0.05, 0.0)], "wk_bark", np.array([0, -1, 0.0]), col=(0.3, 0.28, 0.27))
+    for yy in (y0 - 0.1, y1 + 0.05):                 # crossed poles at both ends, poking out over the ridge
+        for s in (-1, 1):
+            bar(g, (cx + s * (hw + 0.1), yy, -0.05), (cx - s * 0.35, yy, h + 0.45), 0.08, 0.08, "tw_timber")
+    bar(g, (cx, y0 - 0.3, h + 0.05), (cx, y1 + 0.3, h + 0.05), 0.09, 0.09, "tw_timber")
+    for k in range(5):                                # spruce brush laid on the floor inside
+        TW.ico(g, (cx + float(rng.uniform(-0.7, 0.7)), y0 + 0.6 + k * (y1 - y0 - 1.0) / 4, 0.08), 0.5, "tw_hedge", col=(0.62, 0.62, 0.62),
+               squash=0.25, rng=rng, jitter=0.25)
+
+
+def sawbuck(g, x, y, rng):
+    """A sawbuck (two X trestles and a rail) with a short trunk on it, the two-man crosscut saw leaning against it, wedges
+    and a maul in the chips at its foot."""
+    for dx in (-0.7, 0.7):
+        for s in (-1, 1):
+            bar(g, (x + dx, y - s * 0.55, 0.0), (x + dx, y + s * 0.45, 1.25), 0.09, 0.09, "tw_wood", col=(0.72, 0.72, 0.72))
+    bar(g, (x - 0.9, y, 0.42), (x + 0.9, y, 0.42), 0.08, 0.08, "tw_wood", col=(0.7, 0.7, 0.7))
+    log(g, (x - 1.7, y, 1.05), (x + 1.5, y + 0.1, 1.05), 0.27, rng, dark=CAMP_DARK)
+    # the crosscut saw: a long blade with its teeth down, two upright handles, leaning on the near trestle
+    sx, sy = x + 0.05, y - 0.75
+    box(g, sx - 0.9, sy - 0.006, 0.55, sx + 0.9, sy + 0.006, 0.72, "wk_steel")
+    box(g, sx - 0.8, sy - 0.006, 0.5, sx + 0.8, sy + 0.006, 0.55, "wk_iron")
+    for e in (-1, 1):
+        bar(g, (sx + e * 0.98, sy, 0.45), (sx + e * 0.98, sy, 1.0), 0.05, 0.05, "tw_wood")
+    for k in range(3):
+        box(g, x + 1.2 + k * 0.16, y - 0.6, 0.0, x + 1.28 + k * 0.16, y - 0.5, 0.12, "wk_iron")
+    bar(g, (x - 1.4, y - 0.7, 0.05), (x - 0.6, y - 1.1, 0.05), 0.04, 0.04, "tw_wood")
+    box(g, x - 1.5, y - 0.75, 0.0, x - 1.3, y - 0.6, 0.14, "wk_iron")
+
+
+def chopping_block(g, x, y, rng, axe=True):
+    log(g, (x, y, 0.0), (x, y, 0.6), 0.32, rng, dark=CAMP_DARK)
+    if axe:
+        bar(g, (x, y, 0.62), (x + 0.55, y + 0.35, 0.95), 0.04, 0.04, "tw_wood")
+        box(g, x - 0.05, y - 0.08, 0.58, x + 0.1, y + 0.08, 0.72, "wk_steel")
+
+
 @part("wk_camp")
 def camp():
     g = C.Geo()
     rng = np.random.default_rng(21)
     smoke = []
-    # the ground: trodden earth over most of the camp, lighter (chips) round the saw bench, the pile and the bank
-    light = lambda x, y: max(1.0 - math.hypot(x + 0.5, y + 4.5) / 5.0, 1.0 - math.hypot(x - 7.5, y) / 9.0 * 1.2 + 0.25, 0) * 0.9
-    ground_patch(g, -13.5, -14.0, 15.6, 14.0, 5, light=light)
+    # the floor: moss, needles and leaf litter (the wood floor's texture), patchy; dark trodden ways over it; the ground
+    # by the pile and the bank trodden bare
+    ground_patch(g, -15.6, -15.6, 15.6, 15.6, 5, slot="wk_moss", cell=1.6, base=0.86, var=0.12, hue=0.12, rough=0.3)
+    # trodden bare only at the bank's foot, where the logs are rolled up the skids; moss runs on under the stacks
+    ground_patch(g, 10.4, -11.0, 13.0, 10.6, 6, z=0.045, cell=1.2, base=0.48, var=0.07, rough=0.8, tint=(1.0, 0.9, 0.78))
+    for k, w in enumerate(CAMP_WALKS):
+        trodden_way(g, w, 2.2 if w[0][0] < -15.0 else 1.3, rng)     # the horse's drag way is wider
+    ground_patch(g, CAMP_FIRE[0] - 2.4, CAMP_FIRE[1] - 2.3, CAMP_FIRE[0] + 2.4, CAMP_FIRE[1] + 2.2, 9, z=0.05, cell=0.8, base=0.46, var=0.05, rough=0.9, tint=(1.0, 0.9, 0.78))
     # the loading bank along +x: timber faced on the open side, an earth top, sloping back down to the pile
     bx0, bx1, bh = 12.6, 15.5, 1.1
-    box(g, bx0, -13.0, -0.3, bx1, 13.0, bh, "wk_ground", col=(0.62, 0.58, 0.52))
+    earth = (0.5, 0.45, 0.39)
+    box(g, bx0, -13.0, -0.3, bx1, 13.0, bh, "wk_ground", col=earth)
     for y in np.arange(-13.0, 13.01, 1.3):                                   # posts on the face
         box(g, bx1, y - 0.09, -0.3, bx1 + 0.18, y + 0.09, bh + 0.05, "tw_timber", col=tone(rng))
     for z in np.arange(-0.1, bh, 0.26):                                       # planks behind the posts
         box(g, bx1 - 0.02, -13.0, z, bx1 + 0.06, 13.0, z + 0.24, "tw_board", col=tone(rng, 0.12))
     box(g, bx1 - 0.25, -13.0, bh, bx1 + 0.2, 13.0, bh + 0.08, "tw_timber")     # the kerb on top
+    # a grassed-over top (moss) with a trodden line along it where the men walk to the crane
+    ground_patch(g, bx0 - 0.05, -13.0, bx1 - 0.25, 13.0, 11, slot="wk_moss", z=bh + 0.015, cell=1.3, base=0.8, var=0.1, hue=0.1, rough=0.0)
+    trodden_way(g, [(13.7, -12.6), (13.8, 0.0), (13.7, 12.6)], 1.0, rng, z=bh + 0.03)
     for y, s in ((-13.0, -1), (13.0, 1)):                                    # earth ramps down at the ends
-        TW.opoly(g, [(bx0, y, bh), (bx1, y, bh), (bx1, y + s * 3.0, -0.05), (bx0, y + s * 3.0, -0.05)], "wk_ground", np.array([0, s, 1.0]), col=(0.62, 0.58, 0.52))
+        TW.opoly(g, [(bx0, y, bh), (bx1, y, bh), (bx1, y + s * 3.0, -0.05), (bx0, y + s * 3.0, -0.05)], "wk_ground", np.array([0, s, 1.0]), col=earth)
         for xx in (bx0, bx1):
-            TW.opoly(g, [(xx, y, bh), (xx, y + s * 3.0, -0.05), (xx, y, -0.05)], "wk_ground", np.array([1 if xx == bx1 else -1, 0, 0.0]), col=(0.6, 0.56, 0.5))
+            TW.opoly(g, [(xx, y, bh), (xx, y + s * 3.0, -0.05), (xx, y, -0.05)], "wk_ground", np.array([1 if xx == bx1 else -1, 0, 0.0]), col=earth)
     # skids from the pile up onto the bank, for rolling logs
     for y in (-8.5, -3.0, 3.0, 8.5):
-        bar(g, (CAMP_PILE[1] - 0.3, y, 0.05), (bx0 + 0.6, y, bh + 0.02), 0.2, 0.16, "wk_sticker", col=tone(rng))
+        bar(g, (CAMP_PILE[1] - 0.3, y, 0.05), (bx0 + 0.6, y, bh + 0.02), 0.2, 0.16, "wk_bark", col=(0.55, 0.55, 0.55))
     # (2b: the derrick left this mesh; the yard crane wk_crane_* stands at CAMP_CRANE, the notes of step 2b-assets section 6)
     # a hand winch on the bank: a timber frame with a drum and handles (for hauling logs up)
     hx, hy = 14.0, 11.0
     for dy in (-0.6, 0.6):
         box(g, hx - 0.08, hy + dy - 0.08, bh, hx + 0.08, hy + dy + 0.08, bh + 1.3, "tw_timber")
-    cyl(g, (hx, hy - 0.6, bh + 1.0), (hx, hy + 0.6, bh + 1.0), 0.18, "tw_wood", n=10)
+    cyl(g, (hx, hy - 0.6, bh + 1.0), (hx, hy + 0.6, bh + 1.0), 0.18, "tw_timber", n=10)
     cyl(g, (hx, hy - 0.75, bh + 1.0), (hx, hy + 0.75, bh + 1.0), 0.04, "wk_iron", n=6)
-    # the log hut (living), the tool lean-to, the saw bench and the portable engine
+    # the log hut the men live in, its firewood, a bark shelter by the fire
     smoke.append(log_hut(g, -10.5, 6.5, -4.5, 11.5, rng, door_side="+x"))
     TW.woodpile(g, -7.5, 12.6, 0.0, rng, ln=3.0)
-    # an open lean-to for tools and the grindstone
+    fire_place(g, CAMP_FIRE[0], CAMP_FIRE[1], rng)
+    bark_shelter(g, CAMP_SHELTER[0], CAMP_SHELTER[1], CAMP_SHELTER[2], rng)
+    # an open lean-to for the tools: axes, saws and a peavey on the back wall, a grindstone under its eaves
     lx0, lx1, ly0, ly1 = -12.0, -8.0, -3.5, 1.5
     for x in (lx0, lx1):
         for y in (ly0, ly1):
             box(g, x - 0.1, y - 0.1, 0, x + 0.1, y + 0.1, 2.6 if x == lx0 else 2.1, "tw_timber")
-    TW.walls(g, lx0, lx0 + 0.08, ly0, ly1, 0, 2.6, "tw_board", skip=("+x",))
+    TW.walls(g, lx0, lx0 + 0.08, ly0, ly1, 0, 2.6, "tw_board", skip=("+x",), col=(0.75, 0.75, 0.75))
     TW.lean_to(g, lx0, lx1, ly0, ly1, 2.1, 2.7, "+x", slot="wk_felt", over=0.3, thick=0.08)
     for k, y in enumerate(np.linspace(ly0 + 0.6, ly1 - 0.6, 5)):            # saws and axes on the back wall
         box(g, lx0 + 0.1, y - 0.04, 1.0, lx0 + 0.13, y + 0.04, 2.0, "wk_steel" if k % 2 == 0 else "tw_wood")
-    # a grindstone in a frame
-    gx, gy = -9.2, 3.0
+    gx, gy = -9.0, -2.4
     g.lathe([(0.0, -0.08), (0.45, -0.08), (0.45, 0.08), (0.0, 0.08)], "tw_stone", axis="y", center=(gx, gy, 0.85), n=16, smooth=False)
     for dy in (-0.3, 0.3):
         bar(g, (gx - 0.4, gy + dy, 0.0), (gx, gy + dy, 0.85), 0.08, 0.08, "tw_wood")
         bar(g, (gx + 0.4, gy + dy, 0.0), (gx, gy + dy, 0.85), 0.08, 0.08, "tw_wood")
-    # saw bench driven by the portable engine
-    saw_bench(g, -0.5, -4.5, rng)
-    smoke.append(portable_engine(g, -1.2, 0.6, 0.0, rng))
-    bar(g, (-0.3, -4.0, 0.47), (-1.9, -0.05, 1.55), 0.12, 0.012, "wk_belt")   # the belt, a thin strap
-    bar(g, (-0.3, -4.0, 0.43), (-1.9, -0.05, 1.0), 0.12, 0.012, "wk_belt")
-    # boards cut at the bench, a short stack, and slabs (offcuts) in a heap
-    plank_stack(g, 2.0, -9.0, 3.0, 1.2, 6, rng, along="x")
-    for k in range(7):
-        a = float(rng.uniform(-0.3, 0.3))
-        bar(g, (-4.0 + k * 0.1, -8.6 + k * 0.18, 0.1 + k * 0.04), (-1.2 + k * 0.1, -8.4 + k * 0.18 + a, 0.1 + k * 0.04), 0.22, 0.06, "wk_bark", col=warm(rng, 0.2))
-    # a sawdust heap by the bench
-    g.lathe([(1.4, 0.0), (1.0, 0.35), (0.45, 0.6), (0.0, 0.68)], "wk_sawdust", axis="z", center=(2.8, -5.4, 0.0), n=14, cap0=False)
+    # the sawbuck with the crosscut saw, and blocks with their axes
+    sawbuck(g, 0.4, -4.2, rng)
+    chopping_block(g, -3.4, 8.0, rng)
+    chopping_block(g, -1.9, -7.2, rng)
+    TW.barrel(g, -3.6, 10.2, h=0.9, r=0.3)
     # the timber cart: four wheels, a frame, a pole, two logs chained on
     cx, cy = -6.0, -10.5
     for wx in (-1.3, 1.3):
@@ -419,33 +591,43 @@ def camp():
         box(g, cx + wx - 0.12, cy - 0.85, 0.88, cx + wx + 0.12, cy + 0.85, 1.05, "tw_timber")
     bar(g, (cx + 1.8, cy, 0.8), (cx + 4.0, cy, 0.25), 0.1, 0.1, "tw_wood")
     for dy in (-0.3, 0.3):
-        log(g, (cx - 2.6, cy + dy, 1.32), (cx + 2.4, cy + dy, 1.32), 0.27, rng)
-    log(g, (cx - 2.4, cy, 1.78), (cx + 2.2, cy, 1.78), 0.24, rng)
+        log(g, (cx - 2.6, cy + dy, 1.32), (cx + 2.4, cy + dy, 1.32), 0.27, rng, dark=CAMP_DARK)
+    log(g, (cx - 2.4, cy, 1.78), (cx + 2.2, cy, 1.78), 0.24, rng, dark=CAMP_DARK)
     for wx in (-1.0, 1.0):
         bar(g, (cx + wx, cy - 0.62, 1.05), (cx + wx, cy, 2.04), 0.03, 0.03, "wk_iron")
         bar(g, (cx + wx, cy + 0.62, 1.05), (cx + wx, cy, 2.04), 0.03, 0.03, "wk_iron")
-    # felled trunks waiting to be cut, on the wood side, and stumps where trees stood
-    for (x0, y0, x1, y1, r) in ((-14.5, -6.5, -5.0, -7.5, 0.36), (-14.0, -1.0, -6.5, -2.2, 0.3), (-13.5, 4.0, -7.5, 3.0, 0.28)):
-        log(g, (x0, y0, r), (x1, y1, r * 0.8), r, rng, r1=r * 0.7)
+    # felled trunks in their bark with the stubs of their branches (the first is the sawyers' and the axeman's:
+    # WbWorksLife.cpp), brush heaps where they were limbed, and stumps where the trees stood
+    for (x0, y0, x1, y1, r) in ((-14.5, -6.5, -5.0, -7.5, 0.36), (-13.5, 4.0, -7.5, 3.0, 0.28), (-15.4, 14.3, -10.2, 13.5, 0.32)):
+        log(g, (x0, y0, r), (x1, y1, r * 0.8), r, rng, r1=r * 0.7, dark=CAMP_DARK)
         for k in range(3):                                       # branch stubs
             f = 0.3 + 0.2 * k
             px, py = x0 + (x1 - x0) * f, y0 + (y1 - y0) * f
             a = float(rng.uniform(0.6, 2.4)) * (1 if k % 2 else -1)
-            bar(g, (px, py, r * 1.2), (px + 0.2, py + math.cos(a) * 0.6, r + 0.5), 0.07, 0.07, "wk_bark")
-    for k in range(16):
-        while True:
-            x, y = float(rng.uniform(-15.4, -4.0)), float(rng.uniform(-15.0, 15.0))
-            if not (-11.5 < x < -3.5 and 5.5 < y < 13.5) and not (-12.5 < x < -7.5 and -4.0 < y < 4.0) and abs(y + 10.5) > 1.6 and min(abs(y + 7.0), abs(y + 1.6), abs(y - 3.5)) > 1.0:
-                break
-        stump(g, x, y, rng)
-    # a chopping block with an axe, two barrels, a grind of firewood by the hut
-    log(g, (-3.4, 8.0, 0.0), (-3.4, 8.0, 0.6), 0.32, rng)
-    bar(g, (-3.4, 8.0, 0.62), (-2.85, 8.35, 0.95), 0.04, 0.04, "tw_wood")
-    box(g, -3.45, 7.92, 0.58, -3.3, 8.08, 0.72, "wk_steel")
-    TW.barrel(g, -3.6, 10.2, h=0.9, r=0.3)
-    TW.barrel(g, -2.9, 10.6, h=0.9, r=0.3)
+            bar(g, (px, py, r * 1.2), (px + 0.2, py + math.cos(a) * 0.6, r + 0.5), 0.07, 0.07, "wk_bark", col=(0.7, 0.7, 0.7))
+    for (x, y, r) in ((-8.9, 14.4, 1.3), (-14.4, 8.6, 1.5), (-14.3, -9.5, 1.2), (-3.4, 13.6, 1.1), (-14.8, 0.2, 1.0)):
+        brush_heap(g, x, y, r, rng)
+    keep_out = [(-11.6, -3.4, 6.0, 12.4), (-12.6, -7.6, -4.2, 2.2), (-8.0, -3.9, -11.6, -9.2), (CAMP_SHELTER[0] - 2.1, CAMP_SHELTER[0] + 2.1, 6.2, 11.2),
+                (CAMP_FIRE[0] - 2.4, CAMP_FIRE[0] + 2.4, CAMP_FIRE[1] - 2.4, CAMP_FIRE[1] + 2.4), (-1.6, 2.2, -5.6, -3.0), (1.8, 16.0, -16.0, 16.0),
+                (-14.8, -4.6, -9.2, -4.4)]                  # the sawyers and the axeman at the first trunk (WbWorksLife.cpp)
+    trunks = (((-14.5, -6.5), (-5.0, -7.5)), ((-13.5, 4.0), (-7.5, 3.0)), ((-15.4, 14.3), (-10.2, 13.5)))
+    heaps = ((-8.9, 14.4, 1.6), (-14.4, 8.6, 1.8), (-14.3, -9.5, 1.5), (-3.4, 13.6, 1.4), (-14.8, 0.2, 1.3))
+    placed = []
+    tries = 0
+    while len(placed) < 26 and tries < 4000:
+        tries += 1
+        x, y = float(rng.uniform(-15.2, 1.6)), float(rng.uniform(-11.4, 15.2))
+        if any(a < x < b and c < y < d for a, b, c, d in keep_out):
+            continue
+        if walk_dist(x, y) < 1.2 or any(_seg_dist(x, y, a, b) < 0.9 for a, b in trunks) or any(math.hypot(x - hx_, y - hy_) < hr for hx_, hy_, hr in heaps):
+            continue
+        if any(math.hypot(x - px, y - py) < 1.6 for px, py in placed):
+            continue
+        placed.append((x, y))
+        stump(g, max(x, -14.9), min(y, 14.9), rng, dark=CAMP_DARK)      # root flares inside the footprint
     META["wk_camp"] = {"origin": "the centre of the 2 x 2 footprint on the ground; +X the open side (the loading bank)", "smoke": smoke,
-                       "points": {"crane": list(CAMP_CRANE)}, "parts": {"crane": {"at": list(CAMP_CRANE), "out_deg": 0, "rest_deg": 150}}}
+                       "points": {"crane": list(CAMP_CRANE), "fire": [CAMP_FIRE[0], CAMP_FIRE[1], 0.2]},
+                       "parts": {"crane": {"at": list(CAMP_CRANE), "out_deg": 0, "rest_deg": 150}}}
     return g
 
 
@@ -456,11 +638,12 @@ def camp_logs(level):
     x0 = CAMP_PILE[0]
     bays = ((-6.0, 9.0), (5.5, 8.0))              # (y middle, log length)
     for ym, ln in bays:
-        bearers(g, [ym - ln / 2 + 1.0, ym, ym + ln / 2 - 1.0], x0, CAMP_PILE[1], along="x", rng=rng)
+        bearers(g, [ym - ln / 2 + 1.0, ym, ym + ln / 2 - 1.0], x0, CAMP_PILE[1], along="x", rng=rng, slot="wk_bark")
     fill = {0: (), 1: ((0, 5, 1),), 2: ((0, 9, 3), (1, 5, 1)), 3: ((0, 13, 4), (1, 10, 3)), 4: ((0, 14, 6), (1, 14, 5))}[level]
     for bay, base_n, layers in fill:
         ym, ln = bays[bay]
-        log_stack(g, x0 + (CAMP_PILE[1] - x0 - base_n * 0.55) * 0.5 if base_n * 0.55 < CAMP_PILE[1] - x0 else x0, ym, ln, base_n, layers, rng, r=0.29, along="y", z0=0.2)
+        log_stack(g, x0 + (CAMP_PILE[1] - x0 - base_n * 0.55) * 0.5 if base_n * 0.55 < CAMP_PILE[1] - x0 else x0, ym, ln, base_n, layers, rng, r=0.29, along="y", z0=0.2,
+                  dark=CAMP_DARK)
     return g
 
 
@@ -472,8 +655,11 @@ for _lv in range(5):
 # ------------------------------------------------------------------ the sawmill
 
 SMOKE = (13.0, 6.0, 17.0)
-SHED = (-9.0, 9.0, -4.0, 6.0)         # x0, x1, y0, y1
+SHED = (-10.5, 9.0, -4.0, 8.0)        # x0, x1, y0, y1 (n5-camp: 19.5 x 12 m, was 18 x 10: more hall from far)
 FLOOR = 0.9
+
+
+SHED_H = 5.4          # n5-camp: eaves 5.4 m over the floor (was 4.2): a hall that stands up from the yard
 
 
 def shed_frame(g, rng):
@@ -481,7 +667,7 @@ def shed_frame(g, rng):
     # stone footing and the timber floor
     box(g, x0 - 0.2, y0 - 0.2, -0.4, x1 + 0.2, y1 + 0.2, FLOOR - 0.12, "tw_stone")
     box(g, x0 - 0.1, y0 - 0.1, FLOOR - 0.12, x1 + 0.1, y1 + 0.1, FLOOR, "rd_plank")
-    ze = FLOOR + 4.2
+    ze = FLOOR + SHED_H
     posts_x = np.linspace(x0, x1, 7)
     for x in posts_x:
         for y in (y0, y1):
@@ -494,8 +680,31 @@ def shed_frame(g, rng):
         box(g, x - 0.1, y0, ze - 0.3, x + 0.1, y1, ze, "tw_timber")
     for y in (y0, y1):
         box(g, x0 - 0.15, y - 0.16, ze - 0.3, x1 + 0.15, y + 0.16, ze, "tw_timber")       # wall plates
-        # a low boarded skirt along the sides (waist high), open above: an open-sided shed
-        box(g, x0, y - 0.05, FLOOR, x1, y + 0.05, FLOOR + 0.9, "tw_board", col=(0.85, 0.85, 0.85))
+        # a low boarded skirt along the bank side (waist high), open above, so the saw shows; the far side boarded up
+        if y == y0:
+            box(g, x0, y - 0.05, FLOOR, x1, y + 0.05, FLOOR + 0.9, "tw_board", col=(0.85, 0.85, 0.85))
+    # n5-camp: the far side (+y) and the two ends boarded to the plate, with a row of small windows and the doors the
+    # logs come in by (-x, the slip at y 1) and the planks go out by (+x, y -3.6 .. -1.2)
+    wb = TW.Wall(g, (x1, y1 + 0.06), (0, 1), x1 - x0)
+    wb.rect(0.0, FLOOR, x1 - x0, ze - 0.3, -0.12, 0.0, "tw_board", col=(0.82, 0.82, 0.82))
+    for k in range(6):
+        s0 = 1.9 + k * 3.1
+        wb.rect(s0 - 0.08, FLOOR + 2.55, s0 + 1.28, FLOOR + 3.85, 0.0, 0.05, "tw_trim", col=(0.72, 0.7, 0.66))
+        wb.rect(s0, FLOOR + 2.65, s0 + 1.2, FLOOR + 3.75, 0.0, 0.07, "tw_glass")
+    for x, nrm, door in ((x0 - 0.06, (-1, 0), (1.0 - 1.4, 1.0 + 1.4)), (x1 + 0.06, (1, 0), (-3.6, -1.2))):
+        # the end wall in pieces round its door (s runs along the wall to the right seen from outside)
+        if nrm[0] < 0:
+            w = TW.Wall(g, (x, y1), nrm, y1 - y0)
+            d0, d1 = y1 - door[1], y1 - door[0]
+        else:
+            w = TW.Wall(g, (x, y0), nrm, y1 - y0)
+            d0, d1 = door[0] - y0, door[1] - y0
+        w.rect(0.0, FLOOR, d0, ze - 0.3, -0.12, 0.0, "tw_board", col=(0.82, 0.82, 0.82))
+        w.rect(d1, FLOOR, y1 - y0, ze - 0.3, -0.12, 0.0, "tw_board", col=(0.82, 0.82, 0.82))
+        w.rect(d0, FLOOR + 3.4, d1, ze - 0.3, -0.12, 0.0, "tw_board", col=(0.82, 0.82, 0.82))
+        w.rect(d0 - 0.12, FLOOR, d0, FLOOR + 3.5, 0.0, 0.08, "tw_timber")
+        w.rect(d1, FLOOR, d1 + 0.12, FLOOR + 3.5, 0.0, 0.08, "tw_timber")
+        w.rect(d0 - 0.12, FLOOR + 3.4, d1 + 0.12, FLOOR + 3.55, 0.0, 0.08, "tw_timber")
     # boarded gable ends above the tie beams, with a hoist door at -x for the logs to come in under
     pitch = 30.0
     k = math.tan(math.radians(pitch))
@@ -503,8 +712,9 @@ def shed_frame(g, rng):
     for x, s in ((x0, -1), (x1, 1)):
         pts = [(x, y0, ze), (x, y1, ze), (x, (y0 + y1) / 2, ze + k * hw)]
         TW.opoly(g, pts, "tw_board", np.array([s, 0, 0.0]))
-    # the roof: slate, with a raised louvre along the ridge (the sawmill's tell-tale)
-    zr = TW.roof(g, x0, x1, y0, y1, ze, pitch, axis="x", ends=("gable", "gable"), over=0.6, og=0.5, slot="tw_slate", ridge="tw_ridge_slate",
+    # the roof: red tiles (n5-camp: slate read as a dark smudge from 40 tiles; the town's red reads as a building), with a
+    # raised louvre along the ridge (the sawmill's tell-tale)
+    zr = TW.roof(g, x0, x1, y0, y1, ze, pitch, axis="x", ends=("gable", "gable"), over=0.6, og=0.5, slot="wk_roof", ridge="tw_ridge",
                  thick=0.14, gutter=True, rng=rng)
     zt = ze + k * hw
     lx0, lx1, lw = x0 + 2.0, x1 - 2.0, 1.1
@@ -512,8 +722,8 @@ def shed_frame(g, rng):
     for x in np.arange(lx0 + 0.3, lx1, 0.45):                                  # louvre slats
         for s in (-1, 1):
             box(g, x - 0.04, (y0 + y1) / 2 + s * (lw / 2 + 0.01) - 0.02, zt, x + 0.04, (y0 + y1) / 2 + s * (lw / 2 + 0.01) + 0.02, zt + 0.5, "tw_timber")
-    TW.roof(g, lx0, lx1, (y0 + y1) / 2 - lw / 2, (y0 + y1) / 2 + lw / 2, zt + 0.55, pitch, axis="x", over=0.35, og=0.25, slot="tw_slate",
-            ridge="tw_ridge_slate", thick=0.1, gutter=False, rng=rng)
+    TW.roof(g, lx0, lx1, (y0 + y1) / 2 - lw / 2, (y0 + y1) / 2 + lw / 2, zt + 0.55, pitch, axis="x", over=0.35, og=0.25, slot="wk_roof",
+            ridge="tw_ridge", thick=0.1, gutter=False, rng=rng)
     return ze
 
 
@@ -566,16 +776,21 @@ def boiler_house(g, rng):
     TW.roof(g, x0, x1, y0, y1, h, 35.0, axis="x", ends=("hip", "hip"), over=0.35, og=0.3, slot="tw_slate", ridge="tw_ridge_slate", rng=rng)
     # the chimney: a square plinth, a round tapering shaft with oversailing courses near the top, an iron band or two
     cx, cy, top = SMOKE
-    box(g, cx - 1.2, cy - 1.2, -0.4, cx + 1.2, cy + 1.2, 2.2, "tw_brick")
-    box(g, cx - 1.3, cy - 1.3, 2.2, cx + 1.3, cy + 1.3, 2.45, "tw_dressing")
-    g.lathe([(0.95, 2.45), (0.62, top - 1.2), (0.62, top - 1.0)], "tw_brick", axis="z", center=(cx, cy, 0), n=16, cap0=False, cap1=False)
-    g.lathe([(0.62, top - 1.0), (0.78, top - 0.85), (0.78, top - 0.4), (0.68, top - 0.25), (0.68, top), (0.5, top)], "tw_brick_dark", axis="z",
-            center=(cx, cy, 0), n=16, cap0=False, cap1=False)
-    g.lathe([(0.5, top), (0.5, top - 0.6)], "wk_lamp_case", axis="z", center=(cx, cy, 0), n=16, cap0=False, cap1=False)    # the dark flue inside
-    TW.opoly(g, [(cx + 0.5 * math.cos(a), cy + 0.5 * math.sin(a), top - 0.6) for a in np.linspace(0, 2 * math.pi, 16, endpoint=False)], "wk_lamp_case", UP)
-    for zb in (6.5, 10.5):
-        r = 0.95 + (0.62 - 0.95) * (zb - 2.45) / (top - 1.2 - 2.45)
-        g.lathe([(r + 0.03, zb), (r + 0.03, zb + 0.12)], "wk_iron", axis="z", center=(cx, cy, 0), n=16, cap0=False, cap1=False)
+    # n5-camp: stouter (1.3 m at the foot, was 0.95) with a pale stone cap that catches the light from far; the top
+    # stays at 17 m, where the game puts the smoke (WbChainDraw.cpp)
+    rb, rt = 1.3, 0.82
+    box(g, cx - 1.6, cy - 1.6, -0.4, cx + 1.6, cy + 1.6, 2.6, "tw_brick")
+    box(g, cx - 1.72, cy - 1.72, 2.6, cx + 1.72, cy + 1.72, 2.9, "tw_dressing")
+    g.lathe([(rb, 2.9), (rt, top - 1.2), (rt, top - 1.0)], "tw_brick", axis="z", center=(cx, cy, 0), n=20, cap0=False, cap1=False)
+    g.lathe([(rt, top - 1.0), (rt + 0.2, top - 0.85), (rt + 0.2, top - 0.4), (rt + 0.08, top - 0.25)], "tw_brick_dark", axis="z",
+            center=(cx, cy, 0), n=20, cap0=False, cap1=False)
+    g.lathe([(rt + 0.08, top - 0.25), (rt + 0.1, top - 0.25), (rt + 0.1, top), (rt - 0.2, top)], "tw_dressing", axis="z", center=(cx, cy, 0), n=20,
+            cap0=False, cap1=False)
+    g.lathe([(rt - 0.2, top), (rt - 0.2, top - 0.6)], "wk_lamp_case", axis="z", center=(cx, cy, 0), n=20, cap0=False, cap1=False)    # the dark flue inside
+    TW.opoly(g, [(cx + (rt - 0.2) * math.cos(a), cy + (rt - 0.2) * math.sin(a), top - 0.6) for a in np.linspace(0, 2 * math.pi, 20, endpoint=False)], "wk_lamp_case", UP)
+    for zb in (6.5, 10.5, 13.5):
+        r = rb + (rt - rb) * (zb - 2.9) / (top - 1.2 - 2.9)
+        g.lathe([(r + 0.03, zb), (r + 0.03, zb + 0.12)], "wk_iron", axis="z", center=(cx, cy, 0), n=20, cap0=False, cap1=False)
     # a coal heap and a barrow by the boiler house door
     box(g, 14.4, 5.3, -0.2, 16.6, 8.2, 0.05, "tw_stone")
     VH.coal_heap(g, 14.5, 16.5, 5.4, 8.1, 0.05, 0.8, seed=9, nx=12, ny=10)
@@ -613,7 +828,8 @@ def sawmill():
     g = C.Geo()
     rng = np.random.default_rng(33)
     # the yard: gravel and chips over most of the site, lighter round the shed and the timber yard
-    light = lambda x, y: (0.55 if (SHED[0] - 2 < x < SHED[1] + 2 and SHED[2] - 3 < y < SHED[3] + 2) else 0.0) + (0.35 if x > 15 else 0.0)
+    # (n5-camp: paler all over, sawdust and chips: the camp's floor is dark moss, the mill's yard is light)
+    light = lambda x, y: 0.4 + (0.3 if (SHED[0] - 2 < x < SHED[1] + 2 and SHED[2] - 3 < y < SHED[3] + 2) else 0.0) + (0.2 if x > 15 else 0.0)
     ground_patch(g, -11.5, -12.4, 23.7, 15.2, 7, light=light, cell=2.0, rough=0.1)
     ground_patch(g, -23.6, -12.4, -11.5, -2.0, 8, light=lambda x, y: 0.3, cell=2.0, rough=0.1)
     # the loading bank along -y: stone faced on the track side, a plank top, ramps at both ends
@@ -653,7 +869,7 @@ def sawmill():
     ze = shed_frame(g, rng)
     saw_frame(g, -1.0, 1.0, rng)
     saw_bench(g, 5.5, 4.2, rng, z0=FLOOR)
-    line_shaft(g, 3.4, FLOOR + 4.2, SHED[0] + 1.0, SHED[1] - 0.5, [(-0.1, 2.65, FLOOR + 0.4), (5.7, 3.6, FLOOR + 0.45)])
+    line_shaft(g, 3.4, ze, SHED[0] + 1.0, SHED[1] - 0.5, [(-0.1, 2.65, FLOOR + 0.4), (5.7, 3.6, FLOOR + 0.45)])
     # the boiler house and chimney at the +x end, the steam pipe into the shed
     boiler_house(g, rng)
     cyl(g, (10.0, 2.5, 3.6), (SHED[1] - 0.2, 2.5, 3.6), 0.09, "wk_iron", n=8)
@@ -662,7 +878,11 @@ def sawmill():
     g.lathe([(2.6, 0.0), (2.0, 0.8), (1.0, 1.5), (0.0, 1.7)], "wk_sawdust", axis="z", center=(4.0, 10.8, 0.0), n=18, cap0=False)
     for k in range(9):
         a = float(rng.uniform(-0.25, 0.25))
-        bar(g, (-4.0 + k * 0.05, 9.4 + k * 0.32, 0.12 + (k % 3) * 0.12), (0.2 + k * 0.05, 9.4 + k * 0.32 + a, 0.12 + (k % 3) * 0.12), 0.28, 0.08, "wk_bark", col=warm(rng, 0.2))
+        bar(g, (6.9 + k * 0.05, 9.0 + k * 0.32, 0.12 + (k % 3) * 0.12), (9.4 + k * 0.05, 9.0 + k * 0.32 + a, 0.12 + (k % 3) * 0.12), 0.28, 0.08, "wk_bark", col=warm(rng, 0.2))
+    # n5-camp: sawn boards stickered to dry behind the shed and on the cart way in front, always there (the stock's
+    # timber is the yard at +x): the pale square stacks that say "sawmill" from far, whatever the yard holds
+    for i, (x, y) in enumerate(((-8.4, 10.3), (-8.4, 13.4), (-4.0, 10.3), (-4.0, 13.4), (-7.4, -6.9), (-3.9, -6.9))):
+        plank_stack(g, x, y, 3.4 if i < 4 else 3.0, 1.9, (18, 26, 22, 14, 20, 15)[i], rng, along="x", roof=(i in (0, 2, 4)))
     # a cart way along the front: a gravel strip (the patch already covers it), and a timber cart waiting
     cx, cy = -6.0, -10.2
     for wx in (-1.3, 1.3):
@@ -1147,7 +1367,7 @@ def review(quick=False):
     # a goods gallery off to the side: the platform piles and the goods models
     for i, k in enumerate(["st_goods_logs_1_l", "st_goods_logs_2_l", "st_goods_logs_3_l", "st_goods_timber_1_l", "st_goods_timber_2_l", "st_goods_timber_3_l"]):
         put(k, (6.5 + i) * T, 9.5 * T)
-    for i, k in enumerate(["gd_logs", "gd_timber", "gd_coal", "gd_iron"]):
+    for i, k in enumerate([n for n in ("gd_logs", "gd_timber", "gd_coal") if n in PARTS]):
         put(k, 6.4 * T + i * 2.6, 11.5 * T)
     C.review_world(sun_el=38.0, sun_az=140.0)
     lens = 36.0 / (2 * math.tan(math.radians(9.0)))

@@ -144,6 +144,8 @@ expect glow depot_open
 xmouse ui:depot_open
 xclick
 wait 6
+chain cam takesst:clay -40 48
+wait 8
 xmouse ui:order_add
 xclick
 wait 4
@@ -241,6 +243,8 @@ wait 3
 xmouse ui:depot_open
 xclick
 wait 6
+chain cam takesst:iron -40 48
+wait 8
 xmouse ui:order_add
 xclick
 wait 4

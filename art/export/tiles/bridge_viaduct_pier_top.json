@@ -16,6 +16,7 @@
  },
  "slots": [
   "st_brick",
+  "st_stone_dark",
   "tw_dressing"
  ],
  "axes": "Blender: metres, +X along, +Y left, +Z up",

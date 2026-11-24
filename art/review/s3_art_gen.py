@@ -57,6 +57,11 @@ def wagon(x, y, body, load=None):
         prop("veh_wheelset_small", x + ax / T, y, 0, "rail", 46)
 
 
+if batch in ("b", "c"):
+    exec(open("art/review/s3_art_gen_bc.py").read())
+    open(f"art/review/s3_art_{batch}.txt", "w").write("\n".join(L) + "\n")
+    print(len(L), "lines")
+    sys.exit(0)
 CP = (13.0, 39.0)        # clay pit 2 x 2
 BW = (16.5, 39.5)        # brickworks 3 x 3
 IW = (26.0, 39.5)        # the first age's ironworks 4 x 3, for the family

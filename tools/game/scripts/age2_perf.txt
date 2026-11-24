@@ -1,0 +1,22 @@
+# game-age2 (step 3): the frame rate on the turn of the age and in a second-age town, Top, 3440x1440, on a package with
+# the slot to itself. The M11 fixture; the largest town at the game's first-view distance; the gate opened by the test
+# hook; ten seconds measured through the whole event; then the same town re-dressed, ten seconds, and a tour.
+#   UE_SLOT_EXCLUSIVE=1 tools/game/run.sh age2-perf tools/game/scripts/age2_perf.txt --res 3440x1440 --packaged
+fixture m11
+play
+speed 1
+chain cam town:big -40 34
+waitsec 8
+perf age2_m11_town 8
+hook open 5
+perf age2_turn 10
+waitsec 2
+expect age_now = 2
+jshot age2_perf_after
+perf age2_town 10
+chain cam town:big -40 20
+waitsec 3
+perf age2_town_close 8
+chain cam town:big -40 34
+perf age2_town_tour 20 tour
+quit

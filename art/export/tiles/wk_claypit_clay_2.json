@@ -1,0 +1,23 @@
+{
+ "id": "wk_claypit_clay_2",
+ "glb": "tiles/wk_claypit_clay_2.glb",
+ "tris": 802,
+ "bounds_m": {
+  "min": [
+   2.4,
+   -8.48,
+   0.0
+  ],
+  "max": [
+   15.08,
+   15.2379,
+   5.5769
+  ]
+ },
+ "slots": [
+  "wk_clay"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "as wk_claypit (in place)",
+ "level": 2
+}

@@ -1,0 +1,24 @@
+{
+ "id": "wk_steelworks_iron_4",
+ "glb": "tiles/wk_steelworks_iron_4.glb",
+ "tris": 19520,
+ "bounds_m": {
+  "min": [
+   -30.0399,
+   5.5604,
+   0.0
+  ],
+  "max": [
+   -20.0607,
+   20.6396,
+   1.898
+  ]
+ },
+ "slots": [
+  "wk_sticker",
+  "gd_iron"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "as wk_steelworks (in place)",
+ "level": 4
+}

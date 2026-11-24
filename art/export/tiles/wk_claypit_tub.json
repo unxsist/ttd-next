@@ -1,0 +1,30 @@
+{
+ "id": "wk_claypit_tub",
+ "glb": "tiles/wk_claypit_tub.glb",
+ "tris": 214,
+ "bounds_m": {
+  "min": [
+   -8.6856,
+   -4.6118,
+   0.1221
+  ],
+  "max": [
+   -7.3158,
+   -3.7882,
+   1.4765
+  ]
+ },
+ "slots": [
+  "wk_iron",
+  "tw_timber",
+  "wk_red",
+  "wk_clay"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "as wk_claypit (in place, at the incline's foot): slides by t x the sidecar's slides",
+ "slides": [
+  16.4,
+  0.0,
+  4.46
+ ]
+}

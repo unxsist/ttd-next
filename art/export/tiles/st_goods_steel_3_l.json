@@ -1,0 +1,23 @@
+{
+ "id": "st_goods_steel_3_l",
+ "glb": "tiles/st_goods_steel_3_l.glb",
+ "tris": 1940,
+ "bounds_m": {
+  "min": [
+   0.4509,
+   3.15,
+   0.95
+  ],
+  "max": [
+   4.344,
+   6.85,
+   2.49
+  ]
+ },
+ "slots": [
+  "wk_sticker",
+  "gd_steel"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "the platform tile's centre on the formation, +X along the station; authored on the front-left half (_r mirrored)"
+}

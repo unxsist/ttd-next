@@ -1,0 +1,24 @@
+{
+ "id": "wk_crane_load_bricks",
+ "glb": "tiles/wk_crane_load_bricks.glb",
+ "tris": 564,
+ "bounds_m": {
+  "min": [
+   -0.5329,
+   -0.55,
+   -1.52
+  ],
+  "max": [
+   0.5329,
+   0.55,
+   0.0097
+  ]
+ },
+ "slots": [
+  "wk_iron",
+  "wk_sticker",
+  "gd_brick"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "the hook's point (its top): draw it 0.6 m under the hook's pivot"
+}

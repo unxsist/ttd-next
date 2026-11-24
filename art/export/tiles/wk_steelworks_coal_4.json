@@ -1,0 +1,23 @@
+{
+ "id": "wk_steelworks_coal_4",
+ "glb": "tiles/wk_steelworks_coal_4.glb",
+ "tris": 2138,
+ "bounds_m": {
+  "min": [
+   -30.5,
+   -17.5,
+   0.0
+  ],
+  "max": [
+   -19.5,
+   -3.0,
+   3.6218
+  ]
+ },
+ "slots": [
+  "wk_coal"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "as wk_steelworks (in place)",
+ "level": 4
+}

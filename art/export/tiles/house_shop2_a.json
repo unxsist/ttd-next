@@ -1,0 +1,90 @@
+{
+ "id": "house_shop2_a",
+ "glb": "tiles/house_shop2_a.glb",
+ "tris": 4308,
+ "bounds_m": {
+  "min": [
+   -7.965,
+   -8.11,
+   -0.1
+  ],
+  "max": [
+   7.95,
+   8.11,
+   13.354
+  ]
+ },
+ "slots": [
+  "st_brick",
+  "tw_dressing",
+  "tw_brick_dark",
+  "tw_door",
+  "tw_trim",
+  "tw_glass_lit",
+  "tw_awning_w",
+  "tw_glass",
+  "tw_gold",
+  "tw_awning",
+  "tw_iron",
+  "tw_wood",
+  "tw_veg",
+  "tw_flower_p",
+  "tw_flower_r",
+  "tw_slate",
+  "tw_ridge_slate",
+  "tw_brick",
+  "tw_pot",
+  "tw_setts",
+  "tw_flags"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "the tile's centre on the ground; front (door, shopfront) towards +X (the road)",
+ "age": 2,
+ "chimneys": [
+  [
+   2.4,
+   -7.733,
+   13.156
+  ],
+  [
+   2.4,
+   -7.55,
+   13.354
+  ],
+  [
+   2.4,
+   -7.367,
+   13.311
+  ],
+  [
+   2.4,
+   -0.183,
+   13.353
+  ],
+  [
+   2.4,
+   0.0,
+   13.211
+  ],
+  [
+   2.4,
+   0.183,
+   13.169
+  ],
+  [
+   2.4,
+   7.367,
+   13.313
+  ],
+  [
+   2.4,
+   7.55,
+   13.221
+  ],
+  [
+   2.4,
+   7.733,
+   13.323
+  ]
+ ]
+}

@@ -1,0 +1,23 @@
+{
+ "id": "wk_brickworks_clay_3",
+ "glb": "tiles/wk_brickworks_clay_3.glb",
+ "tris": 1330,
+ "bounds_m": {
+  "min": [
+   -23.0,
+   -19.2,
+   0.0
+  ],
+  "max": [
+   -15.7393,
+   -9.0,
+   2.8279
+  ]
+ },
+ "slots": [
+  "wk_clay"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "as wk_brickworks (in place)",
+ "level": 3
+}

@@ -1,0 +1,27 @@
+{
+ "id": "veh_express_rod",
+ "glb": "tiles/veh_express_rod.glb",
+ "tris": 188,
+ "bounds_m": {
+  "min": [
+   -2.23,
+   -0.03,
+   -0.0975
+  ],
+  "max": [
+   0.13,
+   0.1,
+   0.0975
+  ]
+ },
+ "slots": [
+  "vh_rod",
+  "vh_brass"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "on the leading driver's crank pin; place at (0.15 + R sin(a), side y, 0.95 + R cos(a)) in the engine's frame, no rotation",
+ "pins_x": [
+  0.0,
+  -2.1
+ ]
+}

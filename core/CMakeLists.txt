@@ -48,6 +48,8 @@ add_test(NAME chain_pace COMMAND wb_headless --seed 1 --towns 1 --rivers 1 --fie
 # 2b (core-age): the first age on a fresh world map with pits and mines, played lean: coal, passengers, towns that
 # grow, the ironworks, the ten nodes, a save loaded back in the middle, the gate (4 h 18 min of game time, 5 s)
 add_test(NAME age_first COMMAND wb_headless --seed 1 --towns 1 --rivers 1 --fields 1 --camps 1 --mines 1 --script ${CMAKE_CURRENT_SOURCE_DIR}/tests/scripts/age-first.txt)
+# 3: the second age played lean after the lean first age (docs/rules/24-the-second-age.md): every node opens
+add_test(NAME age2_first COMMAND wb_headless --seed 1 --towns 1 --rivers 1 --fields 1 --camps 1 --mines 1 --script ${CMAKE_CURRENT_SOURCE_DIR}/tests/scripts/age2-first.txt)
 # 2b: the pace of the whole age at normal speed, played the natural way with a layout the script finds itself
 # (Signalling within about 10 minutes, a node about every 15 to 20 minutes, the gate at about three hours), on
 # several maps

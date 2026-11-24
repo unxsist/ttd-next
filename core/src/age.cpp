@@ -555,11 +555,18 @@ std::vector<NextStep> next_steps(const Sim& sim, uint32_t node) {
     switch (d.kind) {
       case DeedKind::Made: {
         // the source kind and the works kind this good needs, and the node that wakes its source
-        const WorksKind src = d.good == Good::Coal ? WorksKind::CoalPit : d.good == Good::Iron ? WorksKind::OreMine : WorksKind::Camp;
+        // 3: bricks from clay pits at a brickworks; steel at a steelworks fed by iron (riding on) and coal
+        const WorksKind src = d.good == Good::Coal ? WorksKind::CoalPit
+                              : (d.good == Good::Iron || d.good == Good::Steel) ? WorksKind::OreMine
+                              : (d.good == Good::Bricks || d.good == Good::Clay) ? WorksKind::ClayPit : WorksKind::Camp;
         const uint32_t lock = d.good == Good::Coal ? unlock_locked_by(s, Unlock::CoalPits)
-                              : d.good == Good::Iron ? unlock_locked_by(s, Unlock::Ironworks) : 0;
-        const WorksKind mill = d.good == Good::Iron ? WorksKind::Ironworks : WorksKind::Sawmill;
-        const bool needs_works = d.good == Good::Timber || d.good == Good::Iron;
+                              : d.good == Good::Iron ? unlock_locked_by(s, Unlock::Ironworks)
+                              : d.good == Good::Bricks ? unlock_locked_by(s, Unlock::Brickworks)
+                              : d.good == Good::Steel ? unlock_locked_by(s, Unlock::Steelworks) : 0;
+        const WorksKind mill = d.good == Good::Iron ? WorksKind::Ironworks : d.good == Good::Bricks ? WorksKind::Brickworks
+                               : d.good == Good::Steel ? WorksKind::Steelworks : WorksKind::Sawmill;
+        const bool needs_works = d.good == Good::Timber || d.good == Good::Iron || d.good == Good::Bricks ||
+                                 d.good == Good::Steel;
         if (lock && lock != node) {
           st2.kind = StepKind::OpenNode;
           st2.other_node = lock;
@@ -569,14 +576,30 @@ std::vector<NextStep> next_steps(const Sim& sim, uint32_t node) {
         if (needs_works && !w) {
           st2.kind = StepKind::PlaceWorks;
           st2.works_kind = mill;
+          if (mill == WorksKind::Brickworks) {  // 3: by the nearest clay pit
+            bool reached = false;
+            if (const WorksView* cp = source(WorksKind::ClayPit, reached)) st2.tile = cp->tile;
+            else
+              for (const WorksView& o : all)
+                if (o.kind == WorksKind::ClayPit && (st2.tile.x < 0 || dist(o.tile) < dist(st2.tile))) st2.tile = o.tile;
+          }
           break;
         }
-        if (w && d.good == Good::Iron && !w->lacks.empty() && !w->working) {  // the ironworks is short of one input
+        // a works of two inputs short of one (an ironworks; 3: a steelworks)
+        if (w && (d.good == Good::Iron || d.good == Good::Steel) && !w->lacks.empty() && !w->working) {
           st2.kind = StepKind::Deliver;
           st2.works = w->id;
           st2.works_kind = w->kind;
           st2.good = w->lacks.front();
           st2.tile = w->tile;
+          if (d.good == Good::Steel && st2.good == Good::Iron) {  // iron rides from the nearest ironworks
+            for (const WorksView& o : all)
+              if (o.kind == WorksKind::Ironworks) {
+                st2.tile = o.tile;
+                break;
+              }
+            break;
+          }
           // when no source of that good is served yet, the source is the thing to go to
           bool reached = false;
           const WorksKind need_src = st2.good == Good::Coal ? WorksKind::CoalPit : WorksKind::OreMine;
@@ -633,10 +656,13 @@ std::vector<NextStep> next_steps(const Sim& sim, uint32_t node) {
         break;
       case DeedKind::Carried:
       case DeedKind::TownsServed: passengers(st2); break;
+      case DeedKind::ServedCities:  // 3: grow the largest served town that is not a city yet (bricks feed it best)
       case DeedKind::TownHouses: {
         uint32_t best = 0, houses = 0;
+        const bool cities = d.kind == DeedKind::ServedCities;
         for (size_t k = 0; k < s.towns.size() && k < s.grow.size(); ++k)
-          if (s.grow[k].pass_in > 0 && s.towns[k].houses >= houses) best = s.towns[k].id, houses = s.towns[k].houses;
+          if (s.grow[k].pass_in > 0 && s.towns[k].houses >= houses && !(cities && s.towns[k].houses >= kCityHouses))
+            best = s.towns[k].id, houses = s.towns[k].houses;
         if (!best) {
           passengers(st2);
           break;
@@ -644,6 +670,7 @@ std::vector<NextStep> next_steps(const Sim& sim, uint32_t node) {
         st2.kind = StepKind::GrowTown;
         st2.town = best;
         st2.have = houses;
+        if (cities) st2.need = kCityHouses;
         if (const Town* tw = s.find_town(best)) st2.tile = tw->centre;
         break;
       }

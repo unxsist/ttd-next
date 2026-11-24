@@ -146,7 +146,7 @@ Ore mines and clay pits keep 20.
 | 15 | Viaducts | 2, 0 | `Viaducts` | 1,200 bricks made; 12 stations |
 | 16 | Express engine | 2, 1 | `ExpressEngine` | 2,000 passengers carried; 100 steel made |
 | 17 | Heavy goods engine | 2, 2 | `HeavyEngine` | 400 steel made; 3 coal pits served |
-| 18 | Steel wagons | 3, 1 | `SteelWagons` | 600 steel made; 5 towns linked |
+| 18 | Steel wagons | 3, 1 | `SteelWagons` | 600 steel made; 5 towns served (core-age2: was "linked", see the pace below) |
 | 19 | Long trains | 3, 2 | `VeryLongTrains` | 1,200 steel made; 2 ore mines served |
 | 20 | The third age (gate) | 4, 1 | `NextAge2` | 4,000 steel made; 2 served cities; every node above open |
 | 21 | Oil (age 3) | beyond | | `Later` |

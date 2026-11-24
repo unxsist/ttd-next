@@ -63,6 +63,7 @@
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <functional>
 #include <iterator>
 #include <map>
 #include <sstream>
@@ -606,11 +607,32 @@ int main(int argc, char** argv) {
   describe_map(sim, seed, make_ms);
   int failed = 0;
   if (!script.empty()) {
-    std::ifstream in(script);
-    if (!in) {
+    // 3: `include <path>` (relative to the including script) pastes another script's lines in place
+    std::string script_text;
+    std::function<bool(const std::filesystem::path&, int)> read_script = [&](const std::filesystem::path& p, int depth) {
+      std::ifstream f(p);
+      if (!f || depth > 4) return false;
+      std::string l;
+      while (std::getline(f, l)) {
+        std::istringstream ls(l);
+        std::string w, inc;
+        if (ls >> w && w == "include" && ls >> inc) {
+          if (!read_script(p.parent_path() / inc, depth + 1)) {
+            std::fprintf(stderr, "cannot read %s\n", (p.parent_path() / inc).string().c_str());
+            return false;
+          }
+          continue;
+        }
+        script_text += l;
+        script_text += '\n';
+      }
+      return true;
+    };
+    if (!read_script(script, 0)) {
       std::fprintf(stderr, "cannot read %s\n", script.c_str());
       return 2;
     }
+    std::istringstream in(script_text);
     std::string ln;
     wb::Outcome last;
     struct WatchStats {
@@ -1743,8 +1765,9 @@ int main(int argc, char** argv) {
             return out;
           }
           const char k = spec[0];
-          if (k == 'c' || k == 'k' || k == 'm' || k == 'W') {
-            wb::WorksKind kind = k == 'c' ? wb::WorksKind::Camp : k == 'k' ? wb::WorksKind::CoalPit : wb::WorksKind::OreMine;
+          if (k == 'c' || k == 'k' || k == 'm' || k == 'W' || k == 'y') {  // 3: y, the nearest clay pit no station reaches
+            wb::WorksKind kind = k == 'c' ? wb::WorksKind::Camp : k == 'k' ? wb::WorksKind::CoalPit
+                                 : k == 'y' ? wb::WorksKind::ClayPit : wb::WorksKind::OreMine;
             const size_t hash_at = spec.find(':');  // W<kind>:<n>: the n-th nearest works of that kind only
             const std::string wkey = spec.substr(1, hash_at == std::string::npos ? std::string::npos : hash_at - 1);
             if (k == 'W')

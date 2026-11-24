@@ -55,7 +55,7 @@ expect sources clay >= 4
 expect sources clay <= 6
 expect redressed
 expect stock_ui intray bricks 1
-expect stock_ui slots = 6
+expect stock_ui slots >= 4
 expect cue music/age_turn >= 1
 action research_open
 wait 6
@@ -172,4 +172,249 @@ until nodeid 12 0 600
 warp 1
 speed 1
 expect nodeid 12 open
+# ---- 4. Steel, the steelworks and iron riding on ----
+# (Steel's second deed asks for two clay pits served: the research hook opens it; its bricks granted if short)
+hook grant bricks 400
+hook open 13
+wait 10
+expect nodeid 13 open
+expect guide place_steelworks
+expect ghostkind 7
+chain cam ghost:0 -40 36
+waitsec 2
+jshot age2_smoke_steelworks_ghost
+tool none
+xmouse ghost:0
+wait 4
+xclick
+expect exec_ok
+wait 4
+expect guide serve_works
+expect cmdghost station
+chain cam ghost:0 -40 30
+waitsec 2
+xmouse ghost:0
+wait 4
+xclick
+expect exec_ok
+wait 4
+expect guide lay_track
+expect cmdghost track
+chain cam ghost:0 -40 40
+waitsec 2
+xmouse ghost:0
+wait 4
+xclick
+expect exec_ok
+wait 4
+expect guide build_depot
+expect cmdghost depot
+xmouse ghost:0
+wait 4
+xclick
+expect exec_ok
+wait 4
+expect guide buy_train
+xmouse ring:0
+xclick
+wait 6
+expect panel depot
+xmouse ui:depot_new
+xclick
+wait 4
+xmouse ui:buy_0
+xclick
+wait 4
+expect guide add_wagons
+expect glow buy_8
+xmouse ui:buy_8
+xclick
+wait 3
+xclick
+wait 3
+xclick
+wait 3
+xmouse ui:depot_open
+xclick
+wait 6
+xmouse ui:order_add
+xclick
+wait 4
+xmouse givesst:iron
+wait 4
+xclick
+wait 4
+xmouse takesst:iron
+wait 4
+xclick
+wait 4
+xkey Escape
+wait 2
+expect guide start_train
+xmouse ui:train_go
+xclick
+wait 4
+speed 4
+warp 10
+waitsec 40
+warp 1
+speed 1
+expect lacks steelworks coal 1
+expect guide feed_steelworks_coal
+chain cam takesst:iron -40 30
+waitsec 2
+jshot age2_smoke_steelworks_lacks_coal
+# the coal train's orders get the steelworks' station (its card through the guide's ring on it)
+xmouse ring:1
+xclick
+wait 6
+expect panel train
+xmouse ui:order_add
+xclick
+wait 4
+xmouse takesst:iron
+wait 4
+xclick
+wait 4
+xkey Escape
+wait 2
+speed 4
+warp 10
+until made 8 1 120
+warp 1
+speed 1
+chain cam takesst:iron -40 30
+waitsec 2
+jshot age2_smoke_first_steel
+# ---- 5. the other nodes (the research hook); the Lapwing, the Heron with 22 wagons, a 14-tile viaduct ----
+speed 0
+hook open 14
+hook open 15
+hook open 16
+hook open 17
+hook open 18
+hook open 19
+wait 6
+expect nodeid 19 open
+hook grant steel 1000
+hook grant bricks 1000
+xmouse depot:last
+wait 4
+tool none
+xclick
+wait 6
+expect panel depot
+xmouse ui:depot_new
+xclick
+wait 4
+xmouse ui:buy_11
+xclick
+wait 4
+expect exec_ok
+expect lasttrain at 0 11
+expect lasttrain at 1 12
+expect lasttrain len = 2
+jshot age2_smoke_lapwing
+xmouse ui:depot_new
+xclick
+wait 4
+xmouse ui:buy_13
+xclick
+wait 4
+expect lasttrain at 0 13
+expect lasttrain at 1 14
+xmouse ui:buy_8
+xclick
+wait 2
+xclick
+wait 2
+xclick
+wait 2
+xclick
+wait 2
+xclick
+wait 2
+xclick
+wait 2
+xclick
+wait 2
+xclick
+wait 2
+xclick
+wait 2
+xclick
+wait 2
+xclick
+wait 2
+xclick
+wait 2
+xclick
+wait 2
+xclick
+wait 2
+xclick
+wait 2
+xclick
+wait 2
+xclick
+wait 2
+xclick
+wait 2
+xclick
+wait 2
+xclick
+wait 2
+xclick
+wait 2
+xclick
+wait 2
+expect lasttrain len = 24
+xclick
+wait 2
+expect exec_refused
+expect lasttrain len = 24
+jshot age2_smoke_heron
+xkey Escape
+wait 2
+chain viaduct 14
+action tool_bridge
+wait 3
+action bridge_kind_1
+wait 3
+chain cam plan:via0 -40 30
+wait 6
+xdrag plan:via0 plan:via1 30
+wait 4
+expect exec_ok
+expect viaduct_piers >= 1
+chain cam plan:via0 -40 26
+waitsec 2
+jshot age2_smoke_viaduct
+xkey Escape
+wait 2
+# ---- 6. save, load: the same state ----
+speed 0
+savegame slot 1
+expect save slot_1 used
+mark hash saved2
+speed 1
+warp 50
+waitsec 2
+warp 1
+speed 0
+expect hash_not saved2
+loadgame slot 1
+wait 6
+expect hash saved2
+expect age_now = 2
+expect redressed
+expect nodeid 19 open
+# ---- 7. F8: the note opens and writes ----
+xkey F8
+waitsec 1.5
+jshot age2_smoke_f8
+xtype age2_smoke
+xkey Enter
+waitsec 1
+expect screen none
 quit

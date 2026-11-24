@@ -77,6 +77,12 @@ bool FWbChain::ScriptTile(const FString& Tok, FVector2D& Out) const
 		}
 		return false;
 	}
+	if (Tok == TEXT("depot:last"))     // step 3: the newest depot
+	{
+		uint32 Best = 0;
+		for (const wbg::DepotView& Dv : Game->Core().depots()) { if (Dv.id > Best) { Best = Dv.id; Out = FVector2D(Dv.x + 0.5, Dv.y + 0.5); } }
+		return Best != 0;
+	}
 	if (Tok == TEXT("town:big"))     // step 3: the largest town (its centre)
 	{
 		const FWbTown* Big = nullptr;
@@ -459,6 +465,37 @@ bool FWbChain::ScriptRun(const TArray<FString>& A, FString& OutError)
 		Game->EnterGame();
 		return true;
 	}
+	if (C == TEXT("chain") && Arg == TEXT("viaduct") && A.Num() > 2)
+	{
+		// step 3: `chain viaduct LEN`: a place for a brick viaduct LEN tiles head to head, over a river or water where one
+		// is (its piers then show), asked of the core as the map stands; plan:via0 and plan:via1 are its heads
+		const wbg::Core& Cc = Game->Core();
+		const int32 Len = FMath::Clamp(FCString::Atoi(*A[2]), 3, 64);
+		int32 Best = -1; FIntPoint Ba, Bb;
+		for (int32 Y = 2; Y < Cc.height() - 2; ++Y)
+		{
+			for (int32 X = 2; X < Cc.width() - 2; ++X)
+			{
+				for (int32 Ax = 0; Ax < 2; ++Ax)
+				{
+					const FIntPoint Ha(X, Y), Hb = Ax == 0 ? FIntPoint(X + Len - 1, Y) : FIntPoint(X, Y + Len - 1);
+					if (Hb.X >= Cc.width() - 1 || Hb.Y >= Cc.height() - 1) { continue; }
+					int32 Wet = 0;
+					for (int32 K = 1; K < Len - 1; ++K) { const wbg::Tile T = Cc.tile(Ax == 0 ? X + K : X, Ax == 0 ? Y : Y + K); Wet += T.river || T.water ? 1 : 0; }
+					if (Wet <= Best) { continue; }
+					wbg::Cmd B; B.kind = wbg::CmdKind::BuildBridge; B.x = Ha.X; B.y = Ha.Y; B.x1 = Hb.X; B.y1 = Hb.Y; B.bridge_kind = 1;
+					const wbg::Result R = Cc.test(B);
+					if (!R.ok && R.missing.empty()) { continue; }
+					Best = Wet; Ba = Ha; Bb = Hb;
+				}
+			}
+		}
+		if (Best < 0) { OutError = TEXT("chain viaduct: no place"); return true; }
+		Plan.Add(TEXT("via0"), FVector2D(Ba.X + 0.5, Ba.Y + 0.5));
+		Plan.Add(TEXT("via1"), FVector2D(Bb.X + 0.5, Bb.Y + 0.5));
+		UE_LOG(LogWb, Display, TEXT("LogWb: script: a viaduct of %d from %d,%d to %d,%d (%d tiles over water)"), Len, Ba.X, Ba.Y, Bb.X, Bb.Y, Best);
+		return true;
+	}
 	if (C == TEXT("chain") && Arg == TEXT("plan") && A.Num() > 2 && A[2] == TEXT("pair"))
 	{
 		FString Why;
@@ -594,11 +631,31 @@ bool FWbChain::ScriptExpect(const TArray<FString>& A, bool& bOk, FString& Found)
 		bOk = Towns > 0 && With == Towns; Found = FString::Printf(TEXT("%d of %d villages or larger"), With, Towns);
 		return true;
 	}
+	if (W == TEXT("lasttrain"))     // step 3: expect lasttrain len OP N | lasttrain at INDEX KIND (the newest train's vehicles)
+	{
+		const wbg::Core& Cc = Game->Core();
+		wbg::TrainInfo Last; for (const wbg::TrainInfo& Ti : Cc.train_infos()) { if (Ti.id > Last.id) { Last = Ti; } }
+		const int32 N = int32(Last.vehicles.size());
+		if (S(2) == TEXT("len")) { bOk = Compare(N, S(3), I(4)); Found = FString::FromInt(N); return true; }
+		const int32 At = I(3);
+		const int32 K = At >= 0 && At < N ? int32(Last.vehicles[At]) : -1;
+		bOk = K == I(4); Found = FString::FromInt(K);
+		return true;
+	}
+	if (W == TEXT("viaduct_piers"))     // step 3: expect viaduct_piers OP N (piers of every viaduct)
+	{
+		const wbg::Core& Cc = Game->Core();
+		int32 N = 0, V = 0;
+		for (const wbg::Bridge& B : Cc.bridges()) { if (B.kind == 1) { ++V; N += int32(Cc.bridge_view(B.id).piers.size()); } }
+		bOk = V > 0 && Compare(N, S(2), I(3)); Found = FString::Printf(TEXT("%d piers on %d viaducts"), N, V);
+		return true;
+	}
 	if (W == TEXT("ghostkind")) { bOk = GuideV.bGhost && GuideV.GhostKind == I(2); Found = GuideV.bGhost ? FString::FromInt(GuideV.GhostKind) : TEXT("no ghost"); return true; }     // expect ghostkind CORE_KIND (6 brickworks, 7 steelworks)
 	if (W == TEXT("lacks"))     // expect lacks works:N GOOD 0|1 (the n-th works lacks the good: its chip's well red)
 	{
 		int32 Nth = FCString::Atoi(*S(2).Mid(6)); const FWbSite* Ws = nullptr;
-		for (const FWbSite& X : SitesV) { if (X.Kind == EWbSiteKind::Works && Nth-- == 0) { Ws = &X; } }
+		if (S(2).StartsWith(TEXT("works:"))) { for (const FWbSite& X : SitesV) { if (X.Kind == EWbSiteKind::Works && Nth-- == 0) { Ws = &X; } } }
+		else { for (const FWbSite& X : SitesV) { if (X.Kind == EWbSiteKind::Works && X.KindId == FName(*S(2))) { Ws = &X; } } }     // by its kind: steelworks
 		const int32 G = ScriptGood(*this, S(3));
 		const bool b = Ws && Ws->Lacks.Contains(G);
 		bOk = b == (I(4) != 0); Found = Ws ? FString::Printf(TEXT("stall %d, lacks %d goods"), int32(Ws->Stall), Ws->Lacks.Num()) : TEXT("no such works");

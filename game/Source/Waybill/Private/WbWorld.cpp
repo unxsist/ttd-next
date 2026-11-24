@@ -396,13 +396,14 @@ FName AWbWorld::HouseMeshAged(wbg::HouseKind Kind, uint32 Variant, int32 Age) co
 		case wbg::HouseKind::Cottage: N = FName(*FString::Printf(TEXT("house_villa2_%s"), Ab[Variant % 2])); break;
 		case wbg::HouseKind::Terrace: N = FName(*FString::Printf(TEXT("house_terrace2_%s"), Ab[Variant % 2])); break;
 		case wbg::HouseKind::Shop: N = FName(*FString::Printf(TEXT("house_shop2_%s"), Ab[Variant % 2])); break;
+		case wbg::HouseKind::Inn: N = TEXT("house_hotel"); break;     // the inn's place in the second age (s3-art-c)
 		default: break;
 		}
 		if (!N.IsNone())
 		{
 			if (Game->Assets().HasArt(N)) { return N; }
-			const FString Sa = N.ToString().LeftChop(1) + TEXT("a");     // only the a variant made yet
-			if (Game->Assets().HasArt(FName(*Sa))) { return FName(*Sa); }
+			const FString Ns = N.ToString();
+			if (Ns.EndsWith(TEXT("_b"))) { const FString Sa = Ns.LeftChop(1) + TEXT("a"); if (Game->Assets().HasArt(FName(*Sa))) { return FName(*Sa); } }     // only the a variant made
 		}
 	}
 	return HouseMesh(Kind, Variant);

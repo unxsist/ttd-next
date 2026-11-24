@@ -439,7 +439,27 @@ void FWbHud::Paint(FSlateWindowElementList& Out, int32& Layer, const FVector2f& 
 	Icons.Update();
 	Fonts.Trim(Now);
 	D.Begin(Scale, &Fonts, &Icons, &Glyphs);
-	if (GWbTicket && Game) { static uint32 TuneRev = 0; if (TuneRev != FWbTune::Get().Revision) { TuneRev = FWbTune::Get().Revision; D.L.PaperA = FWbTune::Get().F(TEXT("ui.paper"), 0.85f); GWbTicketDbg = int32(FWbTune::Get().F(TEXT("ui.ticket_dbg"), 0.0f)); } }     // ticket: the grain's strength, live
+	// ticket round 2: ui.ticket switches the look live (the fonts, the glyphs and the look's tokens made again), so the two
+	// looks can be measured in one run
+	if (Game)
+	{
+		static uint32 LookRev = 0;
+		if (LookRev != FWbTune::Get().Revision)
+		{
+			LookRev = FWbTune::Get().Revision;
+			const bool bWant = FWbTune::Get().F(TEXT("ui.ticket"), 1.0f) > 0.5f;
+			if (bWant != GWbTicket)
+			{
+				GWbTicket = bWant;
+				D.L = FWbLook();
+				WbApplyLook(Theme, D.L);
+				Fonts.SetHinting(Fonts.GetHinting());
+				Glyphs.Reload();
+				UE_LOG(LogWb, Display, TEXT("LogWb: ticket: the look switched %s"), bWant ? TEXT("on") : TEXT("off"));
+			}
+		}
+	}
+	if (GWbTicket && Game) { static uint32 TuneRev = 0; if (TuneRev != FWbTune::Get().Revision) { TuneRev = FWbTune::Get().Revision; D.L.PaperA = FWbTune::Get().F(TEXT("ui.paper"), 1.0f); GWbTicketDbg = int32(FWbTune::Get().F(TEXT("ui.ticket_dbg"), 0.0f)); } }     // ticket: the grain's strength, live
 	PrevCtls = MoveTemp(Ctls); Ctls.Reset();
 	PrevPanes = MoveTemp(Panes); Panes.Reset();
 	bHoverTip = false;

@@ -299,12 +299,12 @@ struct FWbLook
 	FWbCol Scrim = FWbCol::Hex(0x281E14, 0.28f);         // behind a screen over the game (Settings)
 	// ticket (n5-ticket): the printed paper. Rule: the dark ink of a printed line (a card's double rule, a well's frame,
 	// a dotted leader), used at the alphas below. Stamp: the oxblood of the ink stamp and of warnings.
-	FWbCol Rule = FWbCol::Hex(0x24302A, 1.0f);
+	FWbCol Rule = FWbCol::Hex(0x34372A, 1.0f);
 	FWbCol Stamp = FWbCol::Hex(0x8E2A22);
-	float RuleA = 0.5f, FrameA = 0.3f, LeaderA = 0.48f;   // a card's double rule, a well's label frame, a leader's dots
-	float Notch = 6.0f, NotchWell = 2.5f;                  // the concave cut of a card's corners, of a well's
-	float RuleInset = 2.5f, RuleGap = 1.8f;                // the double rule: how far inside the edge, the gap between
-	float PaperA = 0.85f;                                  // how strongly the paper's grain shows (tune ui.paper)
+	float RuleA = 0.8f, FrameA = 0.58f, LeaderA = 0.6f;     // round 2: the painting's dark, plainly double rule   // a card's double rule, a well's label frame, a leader's dots
+	float Notch = 10.0f, NotchWell = 4.0f;                 // the concave cut of a card's corners, of a well's
+	float RuleInset = 3.5f, RuleGap = 2.6f;               // the double rule: how far inside the edge, the gap between
+	float PaperA = 1.0f;                                  // how strongly the paper's grain shows (tune ui.paper)
 	TArray<FWbShadowLayer> Shadow = { { 0.0f, 3.0f, 9.0f, FWbCol::Hex(0x3C2A14, 0.24f) }, { 0.0f, 1.0f, 2.0f, FWbCol::Hex(0x3C2A14, 0.12f) } };
 	TArray<FWbShadowLayer> ShadowLift = { { 0.0f, 5.0f, 14.0f, FWbCol::Hex(0x3C2A14, 0.24f) }, { 0.0f, 1.0f, 3.0f, FWbCol::Hex(0x3C2A14, 0.14f) } };
 	TArray<FWbShadowLayer> ShadowTight = { { 0.0f, 1.0f, 3.0f, FWbCol::Hex(0x3C2A14, 0.22f) }, { 0.0f, 0.5f, 1.0f, FWbCol::Hex(0x3C2A14, 0.12f) } };     // round buttons inside a card
@@ -317,13 +317,13 @@ struct FWbLook
 	float ProgressH = 9.0f;
 	float FsStock = 23.0f, FsNum = 13.0f, FsName = 12.5f, FsTitle = 16.0f, FsKey = 10.5f;
 	/** The fonts: numbers are semi-bold (Inter), names medium. */
-	FWbFont Number(float Size) const { return FWbFont::W(600, Size); }
+	FWbFont Number(float Size) const { return GWbTicket ? FWbFont::Tight(FMath::RoundToFloat(Size * 1.12f * 2.0f) * 0.5f, 0.0f, 600) : FWbFont::W(600, Size); }     // ticket: tall narrow figures, as if stamped
 	FWbFont Name(float Size = 0.0f) const { return FWbFont::W(500, Size > 0.0f ? Size : FsName); }
 	FWbFont Title() const { return GWbTicket ? FWbFont::Tight(FsTitle + 1.0f, 0.0f, 600).Caps(0.04f) : FWbFont::W(600, FsTitle); }
 	FWbFont Key() const { return FWbFont::Tight(FsKey); }
 	/** A card's heading at a size (a train's, a station's, a town's name): ticket: the condensed face in capitals, a little
 	 *  larger (capitals read smaller); else bold. */
-	FWbFont Head(float Size) const { return GWbTicket ? FWbFont::Tight(Size + 1.0f, 0.0f, 600).Caps(0.035f) : FWbFont::W(700, Size); }
+	FWbFont Head(float Size) const { return GWbTicket ? FWbFont::Tight(Size + 2.5f, 0.0f, 600).Caps(0.03f) : FWbFont::W(700, Size); }
 	/** ticket: a small label in capitals with wide spacing (a timetable's column heads). */
 	FWbFont Label(float Size = 10.0f) const { return FWbFont::W(600, Size).Caps(0.1f); }
 };
@@ -514,9 +514,10 @@ public:
 	// ---- ticket (n5-ticket): the printed marks ----
 	/** A dotted leader from X0 to X1 at Y (a timetable's dots between a name and its figures; a divider in a card). */
 	void Leader(float X0, float X1, float Y, float Alpha = 1.0f);
-	/** A ticket's shape: corners cut in a small concave notch (Notch reference px; 0: square), the fill, a hair-thin
+	/** A ticket's shape: corners cut in a small concave notch (Notch reference px; 0: square; negative: a straight
+	 *  chamfered cut of that size, as a framed box), the fill, a hair-thin
 	 *  edge, and Rules printed rules inside (0, 1 or 2: a double rule at the look's inset). One draw call. */
-	void Ticket(const FWbRect& R, const FWbCol& FillC, float Notch, const FWbCol& EdgeC, int32 Rules = 0, float Alpha = 1.0f, float Inset = -1.0f, float RuleAlpha = -1.0f, const FWbCol* RuleC = nullptr);
+	void Ticket(const FWbRect& R, const FWbCol& FillC, float Notch, const FWbCol& EdgeC, int32 Rules = 0, float Alpha = 1.0f, float Inset = -1.0f, float RuleAlpha = -1.0f, const FWbCol* RuleC = nullptr, float Gap = -1.0f);
 	/** The paper's fine grain laid over R (Content/Ui/paper.png, tiled; ui.paper). Alpha multiplies the look's PaperA. */
 	void Paper(const FWbRect& R, float Alpha = 1.0f);
 	/** The round ink stamp of a finished thing (the picture mark_stamp; a ring with a tick in the stamp's ink where the

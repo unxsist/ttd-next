@@ -234,7 +234,7 @@ void FWbHud::StockStrip(float Dt)
 	D.Card(Tray);
 	Panes.Add(Tray);
 	const float SomeAt = FWbTune::Get().F(TEXT("ui.stock_pile_some"), 100.0f), MuchAt = FWbTune::Get().F(TEXT("ui.stock_pile_much"), 800.0f);
-	const FWbFont CountF = FWbFont::W(700, 14.0f), TrendF = FWbFont::W(600, 10.5f);
+	const FWbFont CountF = GWbTicket ? L.Number(14.0f) : FWbFont::W(700, 14.0f), TrendF = FWbFont::W(600, 10.5f);     // ticket round 2: stamped figures
 	float X = Tray.X + Pad;
 	const float Y = Tray.Y + Pad;
 	auto PileName = [&](const FWbGood& G, int32 Size) -> FName
@@ -562,7 +562,7 @@ void FWbHud::StockCard()
 	float Cy = R.Y + Pad;
 	D.PictureOr(G->Picture, TEXT("goods"), FWbRect(R.X + Pad, Cy, HeadH, HeadH));     // the good's own picture, filling its square
 	const FString Num = FWbDraw::Num(FMath::Max<int64>(0, C->Count - StockHeld.FindRef(StockCardGood)));
-	D.TextBox(R.X + Pad + HeadH + 8.0f, Cy, HeadH, Num, FWbFont::W(700, 16.0f), C->bEmpty ? L.Neg : C->bLow ? ColAmber : L.Ink);
+	D.TextBox(R.X + Pad + HeadH + 8.0f, Cy, HeadH, Num, GWbTicket ? L.Number(16.0f) : FWbFont::W(700, 16.0f), C->bEmpty ? L.Neg : C->bLow ? ColAmber : L.Ink);
 	if (bShrinks)
 	{
 		const int32 Mn = FMath::Max(1, FMath::RoundToInt(C->MinutesLeft));

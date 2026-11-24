@@ -239,12 +239,13 @@ void FWbUiFonts::Init()
 }
 
 /** One composite font per hinting mode, made once and never destroyed: Slate's font cache keeps pointers to them. */
-static TSharedPtr<FStandaloneCompositeFont> GWbComposites[4];
+static TSharedPtr<FStandaloneCompositeFont> GWbComposites[2][4];     // ticket round 2: [the ticket type?][hinting]
 
 void FWbUiFonts::SetHinting(int32 Mode)
 {
 	Hinting = FMath::Clamp(Mode, 0, 3);
-	if (!GWbComposites[Hinting].IsValid())
+	TSharedPtr<FStandaloneCompositeFont>& Slot = GWbComposites[GWbTicket ? 1 : 0][Hinting];
+	if (!Slot.IsValid())
 	{
 		const EFontHinting H = Hinting == 0 ? EFontHinting::None : Hinting == 1 ? EFontHinting::AutoLight : Hinting == 2 ? EFontHinting::Auto : EFontHinting::Default;
 		TSharedRef<FStandaloneCompositeFont> F = MakeShared<FStandaloneCompositeFont>();
@@ -253,9 +254,9 @@ void FWbUiFonts::SetHinting(int32 Mode)
 		{
 			F->DefaultTypeface.AppendFont(FName(GWbFaceNames[i]), Dir / WbFaceFile(EWbFace(i)), H, EFontLoadingPolicy::LazyLoad);
 		}
-		GWbComposites[Hinting] = F;
+		Slot = F;
 	}
-	Composite = GWbComposites[Hinting];
+	Composite = Slot;
 	Runs.Reset();
 }
 
@@ -1314,6 +1315,7 @@ void FWbDraw::Flush(FSlateWindowElementList& Out, int32& Layer, const FVector2f&
 			if (X1 - X0 < 3.0f || Y1 - Y0 < 3.0f) { break; }
 			const float K = S * Xf.K;
 			const float N = FMath::Clamp(Cmd.Radii.X * K, 0.0f, 0.3f * FMath::Min(X1 - X0, Y1 - Y0));
+			const bool bChamfer = Cmd.Radii.Y > 0.5f;     // ticket round 2: a straight cut (a framed box) instead of the concave notch
 			const FSlateRenderTransform Identity;
 			TArray<FSlateVertex> V;
 			TArray<SlateIndex> I;
@@ -1334,6 +1336,14 @@ void FWbDraw::Flush(FSlateWindowElementList& Out, int32& Layer, const FVector2f&
 			auto Arc = [&](int32 c, float D, TArray<FVector2f>& Out)
 			{
 				if (N <= 0.0f) { Out.Add(FVector2f(Cx[c] + Sx[c] * D, Cy[c] + Sy[c] * D)); return; }
+				if (bChamfer)
+				{
+					// the cut x + y = N moved in by D: it meets the inset sides at A along each
+					const float A = FMath::Max(D, N + D * (1.41421356f - 1.0f));
+					const FVector2f Top(Cx[c] + Sx[c] * A, Cy[c] + Sy[c] * D), Side(Cx[c] + Sx[c] * D, Cy[c] + Sy[c] * A);
+					if (c == 0 || c == 2) { Out.Add(Side); Out.Add(Top); } else { Out.Add(Top); Out.Add(Side); }
+					return;
+				}
 				const float Rr = N + D;
 				const float T0 = FMath::Asin(FMath::Clamp(D / Rr, 0.0f, 1.0f)), T1 = FMath::Acos(FMath::Clamp(D / Rr, 0.0f, 1.0f));
 				const bool bDown = (c == 0 || c == 2);       // top left and bottom right run from the side edge to the top/bottom edge
@@ -1383,7 +1393,7 @@ void FWbDraw::Flush(FSlateWindowElementList& Out, int32& Layer, const FVector2f&
 					SlateIndex Prev[3] = { 0, 0, 0 };
 					for (int32 k = 0; k < P.Num(); ++k)
 					{
-						const FVector2f Dir = (P[k] - O).GetSafeNormal();
+						const FVector2f Dir = bChamfer ? FVector2f(Sx[c], Sy[c]) * 0.70710678f : (P[k] - O).GetSafeNormal();
 						const SlateIndex In = Vt(P[k].X - Dir.X, P[k].Y - Dir.Y, Lz), At = Vt(P[k].X, P[k].Y, Lc), Ou = Vt(P[k].X + Dir.X, P[k].Y + Dir.Y, Lz);
 						if (k > 0) { Quad(Prev[0], Prev[1], At, In); Quad(Prev[1], Prev[2], Ou, At); }
 						Prev[0] = In; Prev[1] = At; Prev[2] = Ou;
@@ -1990,15 +2000,16 @@ void WbApplyLook(const FWbUiTheme& Theme, FWbLook& L)
 	{
 		// ticket (n5-ticket): cream ticket card, dark green-black ink, the teal kept as the one accent, oxblood for
 		// warnings and stamps (the painting art/2d/ui3/char_ticket). The card is sturdier (less see-through) than 2a's.
-		L.Card = FWbCol::Hex(0xF3EAD6, 0.97f);
-		L.CardSolid = FWbCol::Hex(0xF5EDDB, 0.99f);
-		L.Edge = FWbCol::Hex(0x2E3329, 0.46f);
+		// round 2: the painting's warmer, slightly deeper cream; the edges dark ink
+		L.Card = FWbCol::Hex(0xEFE2C3, 0.98f);
+		L.CardSolid = FWbCol::Hex(0xF1E6CB, 0.99f);
+		L.Edge = FWbCol::Hex(0x3B3828, 0.72f);
 		L.EdgeIn = FWbCol::Hex(0xFFFDF6, 0.0f);
-		L.Well = FWbCol::Hex(0xF8F2E3, 0.92f);
-		L.WellEdge = FWbCol::Hex(0x2E3329, 0.36f);
-		L.WellHover = FWbCol::Hex(0xFCF8EE);
-		L.WellPress = FWbCol::Hex(0xE8DEC6);
-		L.WellActive = FWbCol::Hex(0xFBF6EA);
+		L.Well = FWbCol::Hex(0xF5EBD2, 0.95f);
+		L.WellEdge = FWbCol::Hex(0x3B3828, 0.62f);
+		L.WellHover = FWbCol::Hex(0xFAF3E0);
+		L.WellPress = FWbCol::Hex(0xE5D8BB);
+		L.WellActive = FWbCol::Hex(0xF9F1DD);
 		L.Ink = FWbCol::Hex(0x1F2A24);
 		L.Ink2 = FWbCol::Hex(0x4A5148);
 		L.Ink3 = FWbCol::Hex(0x8C8A7B);
@@ -2028,15 +2039,15 @@ FString FWbDraw::Num(int64 V)
 	return bNeg ? TEXT("-") + Out : Out;
 }
 
-void FWbDraw::Ticket(const FWbRect& R, const FWbCol& FillC, float NotchR, const FWbCol& EdgeC, int32 Rules, float Alpha, float Inset, float RuleAlpha, const FWbCol* RuleC)
+void FWbDraw::Ticket(const FWbRect& R, const FWbCol& FillC, float NotchR, const FWbCol& EdgeC, int32 Rules, float Alpha, float Inset, float RuleAlpha, const FWbCol* RuleC, float Gap)
 {
 	if (Alpha <= 0.0f || R.W <= 0.0f || R.H <= 0.0f) { return; }
 	if (GWbTicketDbg & 1) { Fill(R, FillC.MulA(Alpha)); Stroke(R, EdgeC.MulA(Alpha)); return; }
 	FCmd& Cmd = Add(EType::Ticket);
 	Cmd.R = R; Cmd.C = FillC.MulA(Alpha); Cmd.C2 = EdgeC.MulA(Alpha);
 	Cmd.C3 = (RuleC ? *RuleC : L.Rule).WithA((RuleAlpha < 0.0f ? L.RuleA : RuleAlpha) * Alpha);
-	Cmd.Radii = FVector4f(FMath::Max(0.0f, NotchR), 0, 0, 0);
-	Cmd.P0 = float((GWbTicketDbg & 4) ? 0 : Rules); Cmd.P1 = Inset < 0.0f ? L.RuleInset : Inset; Cmd.P2 = L.RuleGap;
+	Cmd.Radii = FVector4f(FMath::Abs(NotchR), NotchR < 0.0f ? 1.0f : 0.0f, 0, 0);     // a negative notch: a straight (chamfered) cut
+	Cmd.P0 = float((GWbTicketDbg & 4) ? 0 : Rules); Cmd.P1 = Inset < 0.0f ? L.RuleInset : Inset; Cmd.P2 = Gap < 0.0f ? L.RuleGap : Gap;
 }
 
 void FWbDraw::Paper(const FWbRect& R, float Alpha)
@@ -2069,14 +2080,16 @@ void FWbDraw::Tag(const FWbRect& R, const FWbCol& FillC, const FWbCol& EdgeC, fl
 {
 	if (!GWbTicket) { Fill(R, FillC.MulA(Alpha), 4.0f); Stroke(R, EdgeC.MulA(Alpha), 4.0f); return; }
 	const bool bRule = R.H >= 22.0f;
-	Ticket(R, FillC, FMath::Min(3.5f, R.H * 0.16f), EdgeC, bRule ? 1 : 0, Alpha, 2.0f, RuleC ? 0.55f : 0.28f, RuleC);
+	Ticket(R, FillC, FMath::Min(4.0f, R.H * 0.17f), EdgeC, bRule ? 1 : 0, Alpha, 2.0f, RuleC ? 0.6f : 0.42f, RuleC);
 	if (!RuleC) { Paper(R.Inset(1.0f), Alpha); }
 }
 
 void FWbDraw::Label(const FWbRect& R, float Alpha)
 {
 	if (!GWbTicket) { Fill(R, L.Well.MulA(Alpha), L.RadiusWell); Stroke(R, L.Edge.MulA(Alpha), L.RadiusWell); return; }
-	Ticket(R, L.Well, L.NotchWell, L.WellEdge, FMath::Min(R.W, R.H) >= 22.0f ? 1 : 0, Alpha, 2.5f, L.FrameA);
+	// round 2: a framed box as the painting's facts: its corners cut straight, a dark edge and a printed frame inside
+	const float Mn = FMath::Min(R.W, R.H);
+	Ticket(R, L.Well, -FMath::Min(L.NotchWell + 1.0f, Mn * 0.18f), L.WellEdge, Mn >= 22.0f ? 1 : 0, Alpha, 2.5f, L.FrameA);
 	Paper(R.Inset(1.0f), 0.8f * Alpha);
 }
 
@@ -2118,11 +2131,14 @@ void FWbDraw::Card(const FWbRect& R, float Radius, bool bLift, float Alpha)
 	{
 		// ticket: sturdy cream card, its corners cut in a small concave notch, a hair-thin edge, a printed double rule just
 		// inside (a single one on a small card, none on a chip), the paper's fine grain
-		const float N = Radius < 0.0f ? L.Notch : FMath::Min(Rd, L.Notch);
-		for (FWbShadowLayer Layer : (bLift ? L.ShadowLift : L.Shadow)) { Layer.C = Layer.C.MulA(Alpha); Shadow(R, Layer, N * 0.5f); }
+		// round 2: the notch a shape seen at once (smaller on a narrow card, so it never reaches what the card holds), the
+		// double rule dark and plainly double (a narrow card with little padding takes it a little closer to the edge)
 		const float Mn = FMath::Min(R.W, R.H);
+		const float N = Radius < 0.0f ? FMath::Min(L.Notch, FMath::Max(4.0f, Mn * 0.1f)) : FMath::Min(Rd, L.Notch);
+		for (FWbShadowLayer Layer : (bLift ? L.ShadowLift : L.Shadow)) { Layer.C = Layer.C.MulA(Alpha); Shadow(R, Layer, N * 0.5f); }
 		const int32 Rules = Mn >= 56.0f ? 2 : Mn >= 30.0f ? 1 : 0;
-		Ticket(R, L.Card, N, L.Edge, Rules, Alpha, Rules == 1 ? 2.5f : -1.0f, Rules == 1 ? 0.3f : -1.0f);
+		const bool bTight = Mn < 100.0f;
+		Ticket(R, L.Card, N, L.Edge, Rules, Alpha, Rules == 1 ? 2.5f : bTight ? 2.2f : -1.0f, Rules == 1 ? 0.5f : -1.0f, nullptr, bTight ? 2.0f : -1.0f);
 		Paper(R.Inset(1.0f), Alpha);
 		return;
 	}
@@ -2156,7 +2172,7 @@ void FWbDraw::Well(const FWbRect& R, EWbLook S, float Radius)
 		// ticket: a small luggage label: lighter card, the tiny corner cut, a hair-thin edge and a hair-thin printed frame
 		// inside it; the grain; an eyelet at the top where the caller asks (the stock tray)
 		const float Fa = S == EWbLook::Locked ? 0.6f : 1.0f;
-		Ticket(R, Fc, L.NotchWell, L.WellEdge.MulA((S == EWbLook::Locked ? 0.6f : 1.0f + 0.5f * Hv)), FMath::Min(R.W, R.H) >= 22.0f ? 1 : 0, 1.0f, 2.5f, L.FrameA * Fa);
+		Ticket(R, Fc, FMath::Min(L.NotchWell, FMath::Min(R.W, R.H) * 0.1f), L.WellEdge.MulA((S == EWbLook::Locked ? 0.6f : 1.0f + 0.5f * Hv)), FMath::Min(R.W, R.H) >= 22.0f ? 1 : 0, 1.0f, 2.5f, L.FrameA * Fa);
 		Paper(R.Inset(1.0f), 0.8f);
 		if (Pr > 0.0f) { Fill(R.Inset(1.0f), L.Rule.WithA(0.05f * Pr)); }
 		if (bEyelet) { Eyelet(R.X + R.W * 0.5f, R.Y + 5.5f, 2.4f, Fa); }

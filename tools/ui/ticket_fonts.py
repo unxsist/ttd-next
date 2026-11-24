@@ -20,8 +20,8 @@ CUTS = [  # file, width, weight, style name: one for each of the interface's six
     ("ArchivoTicket-Medium.ttf", 87.5, 500, "SemiCondensed Medium"),
     ("ArchivoTicket-SemiBold.ttf", 87.5, 600, "SemiCondensed SemiBold"),
     ("ArchivoTicket-Bold.ttf", 87.5, 700, "SemiCondensed Bold"),
-    ("ArchivoTicket-CondMedium.ttf", 75.0, 520, "Condensed Medium"),
-    ("ArchivoTicket-CondSemiBold.ttf", 75.0, 620, "Condensed SemiBold"),
+    ("ArchivoTicket-CondMedium.ttf", 72.0, 560, "Condensed Medium"),
+    ("ArchivoTicket-CondSemiBold.ttf", 68.0, 690, "Condensed SemiBold"),
 ]
 
 

@@ -373,7 +373,7 @@ void FWbPanels::Route(float X, float Y, float Wd, const wbg::TrainInfo& T, const
 	// The orders' stations as dots on a line, the train's own place between the one it left and the one it heads for.
 	const int32 N = int32(O.size());
 	// ticket: the stops' names in condensed capitals, as a timetable's line
-	const FWbFont Fn = GWbTicket ? FWbFont::Tight(12.5f, 0.0f, 600).Caps(0.04f) : F(600, 12.5f);
+	const FWbFont Fn = GWbTicket ? D.L.Label(11.0f) : F(600, 12.5f);     // round 2: small capitals, wide spacing (the painting's line)
 	auto Name = [&](int32 i) { return O[i].kind == wbg::OrderKind::Depot ? FString(TEXT("Depot")) : Game->StationName(O[i].target); };
 	auto PlaceOf = [&](int32 i, FVector& Out)
 	{
@@ -419,7 +419,7 @@ void FWbPanels::Route(float X, float Y, float Wd, const wbg::TrainInfo& T, const
 		// fits: the stop it heads for first, then the first and the last, then the others from the left; a name that
 		// would run into one already placed is left out (the order list below names them all, and every dot names its
 		// stop on hover). The first name starts at its dot, the last ends at its dot, the others are centred on theirs.
-		const FWbFont Fs = GWbTicket ? FWbFont::Tight(11.0f, 0.0f, 600).Caps(0.05f) : F(600, 11.0f);
+		const FWbFont Fs = GWbTicket ? D.L.Label(10.0f) : F(600, 11.0f);
 		const int32 Cur = T.depot ? -1 : FMath::Clamp(T.current_order, 0, N - 1);
 		TArray<int32> Pick;
 		if (Cur >= 0) { Pick.Add(Cur); }

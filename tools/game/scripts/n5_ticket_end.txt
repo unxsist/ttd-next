@@ -1,0 +1,20 @@
+# n5-ticket round 2: the end of the age in the ticket look: the playtest's save from just before the gate (session 2,
+# C:\ttd\captures\pt3-age\saves\Slot_3.*, copied into this run's saves as slot_3) plays on to the gate: the card that
+# stays (its nodes stamped one by one), then the closed-age mark in the goal card's place.
+#   UE_SLOT_SHARE=1 tools/game/run.sh ticket-end tools/game/scripts/n5_ticket_end.txt --res 3440x1440
+loadgame slot 3
+play
+preset 3
+speed 4
+until age 0 1 900
+speed 1
+wait 40
+jshot n5_ticket_end_stamping
+wait 60
+jshot n5_ticket_end_card
+xmouse ui:age_card_close
+wait 4
+xclick
+wait 30
+jshot n5_ticket_end_mark
+quit

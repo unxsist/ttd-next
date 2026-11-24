@@ -60,6 +60,26 @@ bool FWbUiGlyphs::Init()
 #endif
 }
 
+bool FWbUiGlyphs::Reload()
+{
+#if WITH_FREETYPE
+	if (!Impl->Library) { return Init(); }
+	for (FT_Face& Face : Impl->Faces) { if (Face) { FT_Done_Face(Face); Face = nullptr; } }
+	bReady = false;
+	for (int32 i = 0; i < int32(EWbFace::Num); ++i)
+	{
+		const FString Path = FWbUiTheme::Dir() / TEXT("Fonts") / WbFaceFile(EWbFace(i));
+		Impl->Files[i].Reset();
+		if (!FFileHelper::LoadFileToArray(Impl->Files[i], *Path) || FT_New_Memory_Face(Impl->Library, Impl->Files[i].GetData(), FT_Long(Impl->Files[i].Num()), 0, &Impl->Faces[i]) != 0) { return false; }
+	}
+	Reset();
+	bReady = true;
+	return true;
+#else
+	return false;
+#endif
+}
+
 void FWbUiGlyphs::Reset()
 {
 	Slots.Reset();

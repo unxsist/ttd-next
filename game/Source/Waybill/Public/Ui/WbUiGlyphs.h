@@ -29,6 +29,8 @@ public:
 	void Upload();
 	UTexture2D* Texture() const { return Atlas.Get(); }
 	void Reset();
+	/** ticket round 2: the faces opened again (the type in force changed) and every glyph made anew. */
+	bool Reload();
 	int32 NumGlyphs() const { return Slots.Num(); }
 
 private:

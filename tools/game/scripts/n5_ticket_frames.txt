@@ -61,6 +61,30 @@ wait 40
 jshot n5_ticket_research
 action research_close
 wait 10
+# F8 over the research tree (round 2)
+action research_open
+wait 30
+xkey F8
+waitsec 1.5
+jshot n5_ticket_f8_research
+xkey Escape
+waitsec 1
+action research_close
+wait 10
+# the stock panel with more goods than wells (round 2)
+console wb.Set ui.stock_slots 2
+wait 10
+xkey C
+wait 30
+jshot n5_ticket_stock_panel
+xmouse ui:stock_pin_4
+wait 30
+jshot n5_ticket_stock_panel_card
+xmouse 1700 900
+xkey Escape
+wait 10
+console wb.Set ui.stock_slots 5
+wait 10
 # the saves screen
 action saves_save
 wait 30

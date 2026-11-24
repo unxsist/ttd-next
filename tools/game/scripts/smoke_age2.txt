@@ -125,6 +125,8 @@ wait 4
 xmouse ui:buy_0
 xclick
 wait 4
+expect exec_ok
+jshot age2_smoke_depot_engine
 expect guide add_wagons
 expect glow buy_10
 xmouse ui:buy_10

@@ -89,8 +89,12 @@ void FWbPanels::Research()
 		// the stretch after the age being played is the long one (its nodes are ticks on it); the others are short
 		const float X0 = Cr.X + Pad + 86.0f, X5 = Cr.R() - Pad - 70.0f;
 		const float Long = Age < 5 ? FMath::Max(5.0f, (X5 - X0) / 64.0f - 4.0f) : 1.0f;
-		const float Unit = (X5 - X0) / (4.0f + Long);
-		auto StopX = [&](int32 A) { return X0 + Unit * (A + (A > Age ? Long - 1.0f : 0.0f)); };
+		// step 3: the ages behind sit close together at the left, then the plate of the age being played (it is wide:
+		// a stop behind it would hide under it), then the long stretch of this age and the ages ahead
+		const float Past = 58.0f, PlateGap = Age > 0 ? 70.0f : 0.0f;
+		const float Xa = X0 + Age * Past + PlateGap;
+		const float Unit = (X5 - Xa) / FMath::Max(1.0f, (5.0f - Age) - 1.0f + Long);
+		auto StopX = [&](int32 A) { return A < Age ? X0 + A * Past : Xa + Unit * ((A - Age) + (A > Age ? Long - 1.0f : 0.0f)); };
 		// the road: a quiet line through all six; the part behind the player teal; the stretch of this age filled by its
 		// open nodes, with a tick for each node
 		const float RoadR = GWbTicket ? 0.0f : 2.0f;     // ticket: a ruled road, square

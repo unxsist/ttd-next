@@ -963,7 +963,9 @@ void FWbChain::FillFirst(FWbGuide& Gd)
 		if (WorksSt && FWbFirstImpl::StationRect(C, WorksSt->Id, Rw)) { if (bCampStRect) { Area.Union(Rw); } else { Area = Rw; } }
 		Area = FIntRect(Area.Min - FIntPoint(3, 3), Area.Max + FIntPoint(3, 3));
 		for (const wbg::DepotView& Dv : Ds) { if (Area.Contains(FIntPoint(Dv.x, Dv.y))) { LineDepot = &Dv; break; } }
-		if (LineDepot && AnyEngine && AnyEngine->depot != LineDepot->id) { AnyEngine = nullptr; }
+		// the engine to give wagons to: one standing in the line's depot (an idle engine of the first age elsewhere is not it)
+		AnyEngine = nullptr;
+		if (LineDepot) { for (const wbg::TrainInfo& I : Infos) { if (I.has_engine && I.depot == LineDepot->id && FreeEngine(I) && !AnyEngine) { AnyEngine = &I; } } }
 	}
 	if (!LineDepot)
 	{

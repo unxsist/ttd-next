@@ -37,7 +37,7 @@ META = AG.META
 
 # Registered at import (a slot made later exports flat). Metal stays at 0.15 or less: metal slots go black in the game.
 C.PALETTE.update({
-    "wk_clay": ((0.60, 0.55, 0.46), 0.95, 0.0),          # pale grey-ochre clay: the pit's faces, heaps, loads
+    "wk_clay": ((0.57, 0.55, 0.50), 0.95, 0.0),          # pale grey-ochre clay: the pit's faces, heaps, loads
     "wk_puddle": ((0.28, 0.31, 0.31), 0.14, 0.0),        # rainwater in the pit's floor: small, so its glints read as wet
     "gd_greenbrick": ((0.82, 0.73, 0.60), 0.92, 0.0),    # unfired bricks drying on the racks: pale buff
     "wk_girder": ((0.33, 0.38, 0.45), 0.58, 0.1),        # steelwork painted grey-blue: frames, gantry, chimneys

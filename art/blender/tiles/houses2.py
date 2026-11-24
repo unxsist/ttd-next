@@ -19,7 +19,7 @@ import station as STN  # noqa: E402,F401  (st_brick: textured brick in the game)
 
 C.PALETTE.update({
     "wk_girder": ((0.33, 0.38, 0.45), 0.58, 0.1),          # as age2.py: ironwork painted grey-blue
-    "st_hall_glass": ((0.70, 0.76, 0.78), 0.5, 0.0),      # as halls2.py: glazing seen from outside (opaque in the game)
+    "st_hall_glass": ((0.78, 0.83, 0.84), 0.5, 0.0),      # as halls2.py: glazing seen from outside (opaque in the game)
     "wk_dark": ((0.035, 0.035, 0.04), 1.0, 0.0),           # as age.py
 })
 

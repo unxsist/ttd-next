@@ -37,6 +37,8 @@ namespace
 		TEXT("veh_express_engine"), TEXT("veh_express_tender"), TEXT("veh_wheelset_express"), TEXT("veh_express_rod"),
 		TEXT("veh_heavy_engine"), TEXT("veh_heavy_tender"), TEXT("veh_wheelset_heavy"), TEXT("veh_heavy_rod") };
 
+	static_assert(NumMeshes == 33, "AWbTrains::Xf (WbTrains.h) holds NumMeshes * MaxLiveries: change both together");
+
 	// Liveries (1a-assets.md "Liveries", 1b-assets.md van_paint): livery 0 is the mesh's own colours; the others swap
 	// painted slots for MI_<slot>__<livery>. Up to two slots a livery.
 	constexpr int32 MaxLiveries = 4;

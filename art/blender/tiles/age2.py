@@ -42,7 +42,7 @@ C.PALETTE.update({
     "gd_greenbrick": ((0.82, 0.73, 0.60), 0.92, 0.0),    # unfired bricks drying on the racks: pale buff
     "wk_girder": ((0.33, 0.38, 0.45), 0.58, 0.1),        # steelwork painted grey-blue: frames, gantry, chimneys
     "wk_sheet": ((0.60, 0.61, 0.62), 0.62, 0.05),
-    "wk_sheet_roof": ((0.36, 0.38, 0.41), 0.6, 0.05),    # the sheeted roofs: darker than the walls, so the shed has a lid        # galvanised corrugated sheeting, walls and roof
+    "wk_sheet_roof": ((0.26, 0.30, 0.36), 0.62, 0.05),    # the sheeted roofs: darker than the walls, so the shed has a lid        # galvanised corrugated sheeting, walls and roof
     "gd_steel": ((0.35, 0.38, 0.43), 0.48, 0.12),        # rolled steel: girders and rails, darker and bluer than iron bars
 })
 
@@ -981,6 +981,51 @@ def load_clay():
     """Clay heaped in the open wagon: pale grey-ochre, in lumps and spits, heaped a little higher than ore."""
     g = C.Geo()
     AG.mound(g, -3.3, -1.12, 3.3, 1.12, 0.5, "wk_clay", 71, cell=0.3, run=0.8, z0=1.72, lumps=50, lump_r=(0.1, 0.18), tone_a=0.14)
+    return g
+
+
+@part("veh_load_steel", origin="as veh_wagon_log (the middle of the vehicle on the rail top); draw at the bolster wagon's transform")
+def load_steel():
+    """Steel on the bolster wagon: I-girders in three layers between the stanchions, packing between, two chains over
+    (made for the pictures of Steel wagons; the plan carries steel in no wagon)."""
+    g = C.Geo()
+    rng = np.random.default_rng(73)
+    z = 1.225
+    for l in range(3):
+        n = 5 if l < 2 else 4
+        for k in range(n):
+            y = -(n - 1) * 0.21 + k * 0.42
+            i_beam(g, (-3.3 + float(rng.uniform(-0.1, 0.1)), y, z), (3.3 + float(rng.uniform(-0.1, 0.1)), y, z), 0.26, 0.2, col=tone(rng, 0.12))
+        z += 0.27
+        for x in (-2.6, 0.0, 2.6):
+            box(g, x - 0.06, -1.0, z, x + 0.06, 1.0, z + 0.05, "wk_sticker", bottom=True)
+        z += 0.05
+    for x in (-1.3, 1.3):
+        for (ya, za), (yb, zb) in zip([(-1.12, 1.3), (-1.0, z), (1.0, z)], [(-1.0, z), (1.0, z), (1.12, 1.3)]):
+            bar(g, (x, ya, za), (x, yb, zb), 0.035, 0.035, "vh_iron")
+    return g
+
+
+@part("gd_oil", origin=WK.GD_ORIGIN)
+def gd_oil():
+    """Oil, for the locked node beyond the third age's gate: a small timber derrick, barrels at its foot, on the plinth."""
+    g = C.Geo()
+    WK.plinth(g)
+    rng = np.random.default_rng(611)
+    h, b0, b1 = 1.55, 0.36, 0.08
+    for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
+        bar(g, (-0.2 + sx * b0, -0.15 + sy * b0, 0.12), (-0.2 + sx * b1, -0.15 + sy * b1, 0.12 + h), 0.035, 0.035, "tw_timber")
+    for f in (0.2, 0.45, 0.7):
+        bb = b0 + (b1 - b0) * f
+        z = 0.12 + h * f
+        for (ax, ay), (bx, by) in (((-1, -1), (1, -1)), ((1, -1), (1, 1)), ((1, 1), (-1, 1)), ((-1, 1), (-1, -1))):
+            bar(g, (-0.2 + ax * bb, -0.15 + ay * bb, z), (-0.2 + bx * bb, -0.15 + by * bb, z), 0.025, 0.025, "tw_timber")
+    box(g, -0.32, -0.27, 0.12 + h, -0.08, -0.03, 0.12 + h + 0.05, "tw_timber")
+    for (x, y) in ((0.38, 0.28), (0.5, -0.12), (0.18, 0.5), (0.52, 0.22)):
+        g.cylinder((x, y, 0.12), (x, y, 0.42), 0.12, "vh_barrel", n=12, col=warm(rng, 0.1))
+        g.lathe([(0.122, 0.2), (0.122, 0.22)], "wk_iron", axis="z", center=(x, y, 0), n=12, cap0=False, cap1=False)
+        g.lathe([(0.122, 0.33), (0.122, 0.35)], "wk_iron", axis="z", center=(x, y, 0), n=12, cap0=False, cap1=False)
+    TW.opoly(g, [(-0.05 + 0.4 * math.cos(a), 0.35 + 0.22 * math.sin(a), 0.122) for a in np.linspace(0, 2 * math.pi, 10, endpoint=False)], "wk_coal", UP)
     return g
 
 

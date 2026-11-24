@@ -179,7 +179,7 @@ def tex_image(name):
     return TEX_IMG[name]
 
 
-ICON_LIFT = {"eng_paint": 2.2, "vh_black": 1.6, "tk_ballast": (0.80, 0.62, 0.45), "st_stone": 0.8,
+ICON_LIFT = {"eng_paint": 2.2, "vh_black": 1.6, "vh_crimson": 2.0, "tk_ballast": (0.80, 0.62, 0.45), "st_stone": 0.8,
              # the track and bridge as signs: bright rail heads, dark sleepers, warm ballast; lighter girders
              "tk_railhead": 2.0, "tk_sleeper": 0.55, "br_steel": 1.15, "br_steel_dark": 1.15}
 
@@ -1105,6 +1105,196 @@ def r_iron_bridges(p):
 LOOP = {"pic_veh_tank_engine": "loop", "pic_veh_tender_engine": "loop", "pic_veh_goods_engine": "loop", "pic_signal": "once",
         "pic_sawmill": "loop", "pic_ironworks": "loop", "pic_pit": "loop", "pic_station": "once", "pic_depot": "once", "pic_track": "once"}
 FRAMES = 8
+
+# ------------------------------------------------------------------ step 3: the second age (the notes of step 3)
+
+for _g in ("clay", "steel"):
+    SQ[f"good_{_g}"] = (goods(f"gd_{_g}"), {})
+for _g in ("clay", "bricks", "steel"):
+    for _n in (1, 2, 3):
+        SQ[f"pile_{_g}_{_n}"] = (pile(_g, _n), {})
+VEH.update({"open_wagon_clay": ("veh_wagon_empty", "veh_load_clay", None)})
+SQ["pic_veh_open_wagon_clay"] = (wagon(*VEH["open_wagon_clay"]), {})
+
+
+@recipe("works_clay_pit")
+def r_claypit(p, t=None):
+    """The clay pit as a sign: the stepped pale pit with its incline, the stage and the heap; not the tool hut."""
+    p.put("wk_claypit", keep=(-16.0, 16.0, -11.0, 16.0), floor=0.05)
+    p.put("wk_claypit_clay_4")
+    p.put("wk_claypit_tub", 16.4 * 0.5, 0, 4.46 * 0.5)
+    return {"az": 36, "el": 30, **WORKS_LOOK}
+
+
+@recipe("pic_brickworks", "node_brick")
+def r_brickworks(p, t=None):
+    """The brickworks: the long kiln with its glowing arches, the one tall square chimney, red bricks stacked by it;
+    not the drying sheds, the moulding shed or the office."""
+    p.put("wk_brickworks", keep=(-14.5, 22.0, -16.0, 2.5), floor=0.12)
+    p.put("wk_brickworks_bricks_4", keep=(14.0, 22.0, -19.5, 4.0))
+    ground_patch(p, -14.5, 22.5, -16.0, 3.0, rgb=(0.52, 0.47, 0.42))
+    if t is not None:
+        smoke(p, (0.0, -4.7, 28.0), t, rise=3.6, drift=(-2.2, 0.4), size=2.0)
+    return {"az": -42, "el": 24, **WORKS_LOOK}
+
+
+@recipe("works_steelworks")
+def r_steelworks(p, t=None):
+    """The steelworks: the grey sheeted shed open at its end where the converter glows, the two slender steel stacks;
+    not the stockyard, the gantry or the yard."""
+    p.put("wk_steelworks", keep=(-9.0, 15.0, -16.0, 21.0), floor=0.12)
+    p.put("wk_steelworks_converter", 3.0, -9.0, 4.4, pitch=-35.0)
+    ground_patch(p, -9.5, 15.5, -16.5, 21.0, rgb=(0.44, 0.44, 0.45))
+    return {"az": -38, "el": 22, **WORKS_LOOK}
+
+
+
+# s3-art: the second age's engines are drawn in their own liveries (the game: MI_eng_paint__maroon, __black); a picture
+# shows the same, its tint lifted a little as ICON_LIFT lifts the green, so a 58 px sign keeps its colour
+LIVERY_OF = {"veh_express_engine": "maroon", "veh_express_tender": "maroon", "veh_heavy_engine": "black", "veh_heavy_tender": "black"}
+LIVERY_LIFT = {"maroon": 2.0, "black": 2.2}
+_put = Pic.put
+
+
+def _put_livery(self, asset, *a, **kw):
+    n0 = len(self.objs)
+    _put(self, asset, *a, **kw)
+    liv = LIVERY_OF.get(asset)
+    if not liv:
+        return
+    col = T["LIVERIES"]["eng_paint"][liv]
+    tint = [min(1.0, c * LIVERY_LIFT[liv]) for c in lin(col)]
+    for o in self.objs[n0:]:
+        for i, ms in enumerate(o.material_slots):
+            m = ms.material
+            if m is None or m.name.split(".")[0] != "eng_paint":
+                continue
+            key = f"eng_paint__{liv}"
+            mm = bpy.data.materials.get(key)
+            if mm is None:
+                mm = m.copy()
+                mm.name = key
+                for n in mm.node_tree.nodes:
+                    if n.type == "MIX" and getattr(n, "data_type", "") == "RGBA" and n.inputs[7].is_linked:
+                        n.inputs[6].default_value = (*tint, 1)
+                        break
+            ms.link = "OBJECT"
+            ms.material = mm
+
+
+Pic.put = _put_livery
+
+
+def engine2_pic(body, tender, chimney):
+    """A second-age engine with its own tender behind it (two vehicles, one tile), seen from the engine's front side."""
+    def f(p, t=None):
+        p.engine(body, turn=0.0 if t is None else 2 * math.pi * t)
+        p.vehicle(tender, -8.0)
+        for x in (-12.0, -4.0, 4.0):
+            p.put("track_core_straight", x - 4.0, keep=(-0.5, 8.5, -3.0, 3.0))
+        if t is not None:
+            steam(p, chimney, t)
+        return {"az": 180 - 40, "el": 26}
+    return f
+
+
+SQ["pic_veh_express_engine"] = (engine2_pic("veh_express_engine", "veh_express_tender", (2.98, 0.0, 3.98)), {})
+SQ["pic_veh_heavy_engine"] = (engine2_pic("veh_heavy_engine", "veh_heavy_tender", (3.05, 0.0, 3.98)), {})
+LOOP.update({"pic_veh_express_engine": "loop", "pic_veh_heavy_engine": "loop", "pic_brickworks": "loop"})
+VEH.update({"express_engine": ("veh_express_engine", None, None), "express_tender": ("veh_express_tender", None, None),
+            "heavy_engine": ("veh_heavy_engine", None, None), "heavy_tender": ("veh_heavy_tender", None, None)})
+
+
+def viaduct_spans(p, n=3, x0=-24.0):
+    for k in range(n):
+        p.put("bridge_viaduct_span", x0 + 16.0 * k, 0, 5, floor=-7.0)
+    for k in range(n + 1):
+        p.put("bridge_viaduct_pier_top", x0 + 16.0 * k, 0, 0, keep=(-5, 5, -6, 6), floor=-0.05)
+
+
+@recipe("pic_viaduct")
+def r_viaduct(p):
+    """The brick viaduct: three arches on their piers over water."""
+    viaduct_spans(p)
+    water(p, -25.5, 25.5, -5.0, 5.0, -1.7)
+    return {"az": -30, "el": 18, "margin": 0.02}
+
+
+@recipe("node_brick_towns")
+def r_brick_towns(p):
+    """Brick towns: a street of the second age (a tall terrace, a shop) with bricks set down before it."""
+    p.put("house_terrace2_a", 0, -8, 0, 0)
+    p.put("house_shop2_a", 0, 8, 0, 0)
+    p.put("st_goods_bricks_3_l", 8.4, -12.0, -0.95)
+    p.put("st_goods_bricks_2_l", 8.4, 3.0, -0.95)
+    return {"az": 50, "el": 28, "margin": 0.03}
+
+
+@recipe("node_deep_pits")
+def r_deep_pits(p):
+    """Deep pits: the coal pit's headframe and the clay pit's stepped faces, each with a full heap."""
+    p.put("wk_pit", 14.0, -10.0, keep=(-8.3, 16.0, -10.0, 3.3), floor=0.16)
+    p.put("wk_pit_coal_4", 14.0, -10.0)
+    p.put("wk_pit_wheel", 12.0, -13.0, 11.2)
+    p.put("wk_claypit", -8.0, 8.0, keep=(-16.0, 16.0, -11.0, 16.0), floor=0.05)
+    p.put("wk_claypit_clay_4", -8.0, 8.0)
+    return {"az": 40, "el": 30, "margin": 0.03}
+
+
+@recipe("node_steel_wagons")
+def r_steel_wagons(p):
+    """Steel wagons: a flat wagon of girders and an open wagon heaped with clay behind it."""
+    p.vehicle("veh_wagon_log", 4.0, load_mesh="veh_load_steel")
+    p.vehicle("veh_wagon_empty", -4.0, load_mesh="veh_load_clay")
+    for x in (-8.0, 0.0):
+        p.put("track_core_straight", x)
+    return {"az": 180 - 40, "el": 30, "margin": 0.03}
+
+
+@recipe("node_long_trains2")
+def r_long_trains2(p):
+    """Long trains: the heavy goods engine and its tender with a long rake of wagons, seen along the train."""
+    p.engine("veh_heavy_engine", 28.0)
+    p.vehicle("veh_heavy_tender", 20.0)
+    for i, (body, load) in enumerate((("veh_wagon_empty", "veh_load_clay"), ("veh_wagon_empty", "veh_load_clay"), ("veh_covered_van", None),
+                                      ("veh_wagon_log", "veh_load_iron"), ("veh_wagon_empty", "veh_load_coal"), ("veh_covered_van", None))):
+        p.vehicle(body, 12.0 - 8.0 * i, load_mesh=load)
+    for x in range(-36, 36, 8):
+        p.put("track_core_straight", x)
+    return {"az": 180 - 66, "el": 17, "margin": 0.02}
+
+
+@recipe("node_age3")
+def r_age3(p):
+    """The third age's gate: a city of the second age (its town hall among brick terraces and shops) with steel stacked
+    before it: the steel and the cities it asks for."""
+    p.put("house_townhall2", 0, 0, 0, 0)
+    p.put("house_shop2_b", 0, -16, 0, 0)
+    p.put("house_terrace2_a", 0, 16, 0, 0)
+    p.put("house_terrace2_b", -16, -16, 0, 180)
+    p.put("house_shop2_a", -16, 16, 0, 180)
+    p.put("st_goods_steel_3_l", 8.4, -10.0, -0.95)
+    p.put("st_goods_steel_3_l", 8.4, 5.0, -0.95)
+    return {"az": 52, "el": 36}
+
+
+@recipe("node_oil")
+def r_oil(p):
+    p.put("gd_oil")
+    return {"az": -40, "el": 30, "margin": 0.04}
+
+
+@recipe("deed_cities")
+def r_cities(p):
+    """Two cities served: two compact brick cities, each round its town hall, one beside the other (as pic_city twice)."""
+    for cx, cy in ((-20.0, 12.0), (20.0, -12.0)):
+        p.put("house_townhall2", cx + 8, cy - 8, 0, 0)
+        p.put("house_terrace2_a", cx + 8, cy + 8, 0, 0)
+        p.put("house_shop2_a", cx - 8, cy - 8, 0, 180)
+        p.put("house_terrace2_b", cx - 8, cy + 8, 0, 180)
+    return {"az": 40, "el": 38, "margin": 0.03}
+
+
 
 def mat(name, rgb, rough=0.9, metal=0.0):
     m = bpy.data.materials.get(name)

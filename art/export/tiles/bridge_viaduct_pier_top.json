@@ -1,0 +1,26 @@
+{
+ "id": "bridge_viaduct_pier_top",
+ "glb": "tiles/bridge_viaduct_pier_top.glb",
+ "tris": 214,
+ "bounds_m": {
+  "min": [
+   -1.05,
+   -2.95,
+   -2.0
+  ],
+  "max": [
+   1.05,
+   2.95,
+   4.55
+  ]
+ },
+ "slots": [
+  "st_brick",
+  "st_stone_dark",
+  "tw_dressing"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "height_m": 4.55,
+ "buried_m": 2.0,
+ "place": "as bridge_pier_top: the stack's top module, foot at 5 (D - 1)"
+}

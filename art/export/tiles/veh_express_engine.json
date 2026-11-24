@@ -1,0 +1,81 @@
+{
+ "id": "veh_express_engine",
+ "glb": "tiles/veh_express_engine.glb",
+ "tris": 4438,
+ "bounds_m": {
+  "min": [
+   -3.96,
+   -1.38,
+   0.35
+  ],
+  "max": [
+   4.0,
+   1.38,
+   3.98
+  ]
+ },
+ "slots": [
+  "vh_black",
+  "eng_paint",
+  "vh_lining",
+  "vh_red",
+  "vh_iron",
+  "vh_buffer",
+  "vh_lamp",
+  "vh_wood",
+  "vh_brass",
+  "vh_copper",
+  "vh_window"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "the middle of the vehicle on the rail top (0.535 m above the formation); +X front",
+ "length_over_buffers_m": 8.0,
+ "axles_x": [
+  0.15,
+  -1.95,
+  3.02,
+  2.02
+ ],
+ "wheelsets": [
+  {
+   "mesh": "veh_wheelset_express",
+   "x": 0.15,
+   "radius": 0.95
+  },
+  {
+   "mesh": "veh_wheelset_express",
+   "x": -1.95,
+   "radius": 0.95
+  },
+  {
+   "mesh": "veh_wheelset_small",
+   "x": 3.02,
+   "radius": 0.46
+  },
+  {
+   "mesh": "veh_wheelset_small",
+   "x": 2.02,
+   "radius": 0.46
+  }
+ ],
+ "rods": {
+  "mesh": "veh_express_rod",
+  "middle_axle_x": 0.15,
+  "note": "middle_axle_x is the axle under the rod's origin",
+  "side_y": 1.0,
+  "crank_radius": 0.28,
+  "crank_at_rest_deg": {
+   "+Y": 90,
+   "-Y": 0
+  },
+  "place": "as the goods engine's rod: (0.15 + R sin(a0 + t), +-1.0, 0.95 + R cos(a0 + t)) for wheel turn t; the -Y rod is the same mesh turned 180 degrees about Z"
+ },
+ "cylinders": "inside: no connecting rod or crosshead",
+ "chimney": [
+  2.98,
+  0.0,
+  3.98
+ ],
+ "tender": "veh_express_tender, right behind",
+ "liveries": "eng_paint; meant to run in `maroon` (crimson lake)"
+}

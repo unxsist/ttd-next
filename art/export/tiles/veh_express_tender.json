@@ -1,0 +1,53 @@
+{
+ "id": "veh_express_tender",
+ "glb": "tiles/veh_express_tender.glb",
+ "tris": 1720,
+ "bounds_m": {
+  "min": [
+   -4.0,
+   -1.382,
+   0.33
+  ],
+  "max": [
+   3.94,
+   1.382,
+   3.0535
+  ]
+ },
+ "slots": [
+  "vh_black",
+  "vh_red",
+  "vh_iron",
+  "vh_buffer",
+  "eng_paint",
+  "vh_brass",
+  "vh_lining",
+  "wk_coal"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "the middle of the vehicle on the rail top (0.535 m above the formation); +X front",
+ "length_over_buffers_m": 8.0,
+ "axles_x": [
+  2.45,
+  0.0,
+  -2.45
+ ],
+ "wheelsets": [
+  {
+   "mesh": "veh_wheelset_small",
+   "x": 2.45,
+   "radius": 0.46
+  },
+  {
+   "mesh": "veh_wheelset_small",
+   "x": 0.0,
+   "radius": 0.46
+  },
+  {
+   "mesh": "veh_wheelset_small",
+   "x": -2.45,
+   "radius": 0.46
+  }
+ ],
+ "liveries": "eng_paint, as its engine"
+}

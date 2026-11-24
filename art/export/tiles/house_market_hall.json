@@ -1,0 +1,41 @@
+{
+ "id": "house_market_hall",
+ "glb": "tiles/house_market_hall.glb",
+ "tris": 7888,
+ "bounds_m": {
+  "min": [
+   -7.9,
+   -7.9,
+   -0.06
+  ],
+  "max": [
+   8.05,
+   7.95,
+   11.3795
+  ]
+ },
+ "slots": [
+  "tw_flags",
+  "st_paint_green",
+  "st_hall_glass",
+  "tw_slate",
+  "wk_dark",
+  "tw_gold",
+  "st_brick",
+  "tw_wood",
+  "tw_awning_w",
+  "tw_awning",
+  "tw_apple",
+  "tw_veg",
+  "tw_veg_blue",
+  "tw_flower_y",
+  "tw_hay",
+  "tw_flower_r",
+  "tw_flower_w",
+  "tw_iron",
+  "tw_lamp_glass"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "the tile's centre on the ground; front (door, shopfront) towards +X (the road)",
+ "age": 2
+}

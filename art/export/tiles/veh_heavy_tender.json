@@ -1,0 +1,58 @@
+{
+ "id": "veh_heavy_tender",
+ "glb": "tiles/veh_heavy_tender.glb",
+ "tris": 1484,
+ "bounds_m": {
+  "min": [
+   -4.0,
+   -1.39,
+   0.33
+  ],
+  "max": [
+   3.94,
+   1.39,
+   3.42
+  ]
+ },
+ "slots": [
+  "vh_black",
+  "vh_red",
+  "vh_iron",
+  "vh_buffer",
+  "eng_paint",
+  "vh_lining_red",
+  "wk_coal"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "the middle of the vehicle on the rail top (0.535 m above the formation); +X front",
+ "length_over_buffers_m": 8.0,
+ "axles_x": [
+  2.95,
+  1.95,
+  -1.95,
+  -2.95
+ ],
+ "wheelsets": [
+  {
+   "mesh": "veh_wheelset_small",
+   "x": 2.95,
+   "radius": 0.46
+  },
+  {
+   "mesh": "veh_wheelset_small",
+   "x": 1.95,
+   "radius": 0.46
+  },
+  {
+   "mesh": "veh_wheelset_small",
+   "x": -1.95,
+   "radius": 0.46
+  },
+  {
+   "mesh": "veh_wheelset_small",
+   "x": -2.95,
+   "radius": 0.46
+  }
+ ],
+ "liveries": "eng_paint, as its engine"
+}

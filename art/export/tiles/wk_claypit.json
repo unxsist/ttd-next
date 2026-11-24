@@ -1,0 +1,96 @@
+{
+ "id": "wk_claypit",
+ "glb": "tiles/wk_claypit.glb",
+ "tris": 8055,
+ "bounds_m": {
+  "min": [
+   -15.8,
+   -15.75,
+   -0.3
+  ],
+  "max": [
+   15.94,
+   15.7,
+   6.4
+  ]
+ },
+ "slots": [
+  "wk_ground",
+  "land",
+  "wk_clay",
+  "wk_pond",
+  "tw_hedge",
+  "wk_puddle",
+  "tw_timber",
+  "wk_iron",
+  "tk_sleeper",
+  "vh_rope",
+  "wk_dark",
+  "tw_stone",
+  "rd_plank",
+  "tw_board",
+  "wk_red",
+  "st_brick",
+  "tw_glass",
+  "tw_trim",
+  "tw_dressing",
+  "tw_door",
+  "tw_gold",
+  "wk_felt",
+  "wk_sticker",
+  "wk_plank",
+  "tw_iron",
+  "tw_lamp_glass"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "the centre of the 2 x 2 footprint on the ground; +X the open side (the loading stage and its chutes)",
+ "smoke": [
+  [
+   12.6,
+   -13.4,
+   5.2
+  ]
+ ],
+ "smoke_name": "wk_claypit.smoke",
+ "points": {
+  "smoke": [
+   12.6,
+   -13.4,
+   5.2
+  ],
+  "crane": [
+   13.4,
+   12.6,
+   0.0
+  ],
+  "tub": [
+   -7.8,
+   -4.2,
+   0.14
+  ],
+  "drum": [
+   11.6,
+   -12.9,
+   1.9
+  ]
+ },
+ "parts": {
+  "wk_claypit_tub": {
+   "slides": [
+    16.4,
+    0.0,
+    4.46
+   ],
+   "note": "in place at the incline's foot; offset = t x slides"
+  },
+  "crane": {
+   "at": [
+    13.4,
+    12.6,
+    0.0
+   ],
+   "out_deg": 0,
+   "rest_deg": 210
+  }
+ }
+}

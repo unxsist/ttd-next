@@ -15,3 +15,7 @@ pic_pit                loop
 pic_station            once
 pic_depot              once
 pic_track              once
+# s3-art (2026-11-24): the second age
+pic_veh_express_engine loop
+pic_veh_heavy_engine   loop
+pic_brickworks         loop

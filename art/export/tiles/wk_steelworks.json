@@ -1,0 +1,150 @@
+{
+ "id": "wk_steelworks",
+ "glb": "tiles/wk_steelworks.glb",
+ "tris": 17256,
+ "bounds_m": {
+  "min": [
+   -31.92,
+   -23.76,
+   -0.4
+  ],
+  "max": [
+   31.92,
+   23.92,
+   28.0
+  ]
+ },
+ "slots": [
+  "wk_cinder",
+  "tw_stone",
+  "tw_dressing",
+  "rd_plank",
+  "wk_girder",
+  "st_brick",
+  "wk_sheet",
+  "tw_glass",
+  "wk_dark",
+  "wk_sheet_roof",
+  "tw_iron",
+  "st_hall_glass",
+  "wk_glow",
+  "wk_iron",
+  "wk_red",
+  "tw_board",
+  "tw_door",
+  "tw_gold",
+  "tw_trim",
+  "tw_rooftile",
+  "tw_ridge",
+  "tw_brick",
+  "tw_pot",
+  "gd_iron",
+  "tw_setts",
+  "tw_lamp_glass",
+  "wk_sticker",
+  "gd_steel"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "the centre of the 4 x 3 footprint on the ground; iron and coal in at -X, steel out at +X, the loading bank along -Y",
+ "smoke": [
+  [
+   1.0,
+   18.6,
+   28.0
+  ],
+  [
+   7.0,
+   18.6,
+   28.0
+  ]
+ ],
+ "smoke_name": "wk_steelworks.smoke",
+ "glow": [
+  [
+   3.0,
+   -11.6,
+   1.2
+  ]
+ ],
+ "glow_name": "wk_steelworks.glow",
+ "points": {
+  "smoke": [
+   1.0,
+   18.6,
+   28.0
+  ],
+  "smoke2": [
+   7.0,
+   18.6,
+   28.0
+  ],
+  "glow": [
+   3.0,
+   -11.6,
+   1.2
+  ],
+  "converter": [
+   3.0,
+   -9.0,
+   4.4
+  ],
+  "crane": [
+   25.0,
+   -21.9,
+   1.1
+  ],
+  "apron": [
+   3.0,
+   -17.6,
+   1.6
+  ],
+  "steam": [
+   3.0,
+   -17.6,
+   4.5
+  ],
+  "steam2": [
+   3.0,
+   0.0,
+   22.2
+  ]
+ },
+ "steam": [
+  [
+   3.0,
+   -17.6,
+   4.5
+  ],
+  [
+   3.0,
+   0.0,
+   22.2
+  ]
+ ],
+ "steam_name": "wk_steelworks.steam",
+ "glow2": [
+  3.0,
+  -17.6,
+  1.6
+ ],
+ "parts": {
+  "wk_steelworks_converter": {
+   "turns": "about Y",
+   "at": [
+    3.0,
+    -9.0,
+    4.4
+   ],
+   "note": "upright at 0; tilts to pour, about +-80 degrees"
+  },
+  "crane": {
+   "at": [
+    25.0,
+    -21.9,
+    1.1
+   ],
+   "out_deg": -90,
+   "rest_deg": 60
+  }
+ }
+}

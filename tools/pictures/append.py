@@ -52,12 +52,31 @@ for name in want:
         order.append(name)
 for name, path, box in frames:
     if name not in order:
-        sys.exit(f"{name}: a frame the atlas does not have yet (its aliases and marks need pack.py)")
+        # s3-art: a new picture's "loop" frames are added (a loop needs no mark and no alias); "once" still needs pack.py
+        kind = next((k for n, k, o in pack.loops() if f"{o}~" in name and n == o), None)
+        if kind != "loop":
+            sys.exit(f"{name}: a frame the atlas does not have yet (its aliases and marks need pack.py)")
+        order.append(name)
     w, h, px = pack.load_png(path, "sq", box, (pack.FRAME_PX, pack.FRAME_PX))
     nb = name.encode("ascii")
     z = zlib.compress(px, 9)
     entries[name] = struct.pack("<H", len(nb)) + nb + struct.pack("<HHfI", w, h, 0.0, len(z)) + z
     print("frame", name)
+# s3-art (2026-11-24): aliases named in names.txt that the atlas does not have yet are added after the old ones (whose
+# bytes stay as they were), when their picture is in the atlas; nothing else of the tail changes
+(na,) = struct.unpack("<I", tail[:4])
+at2, have = 4, set()
+for _ in range(na):
+    (n1,) = struct.unpack("<H", tail[at2:at2 + 2])
+    have.add(tail[at2 + 2:at2 + 2 + n1].decode("ascii"))
+    at2 += 2 + n1
+    (n2,) = struct.unpack("<H", tail[at2:at2 + 2])
+    at2 += 2 + n2
+new = [(al, t) for al, t in pack.aliases() if al not in have and t in order and al not in order]
+if new:
+    extra = b"".join(struct.pack("<H", len(al)) + al.encode("ascii") + struct.pack("<H", len(t)) + t.encode("ascii") for al, t in new)
+    tail = struct.pack("<I", na + len(new)) + tail[4:at2] + extra + tail[at2:]
+    print("aliases added:", " ".join(f"{al}>{t}" for al, t in new))
 blob = b"WBPC" + struct.pack("<II", ver, len(order)) + b"".join(entries[n] for n in order) + tail
 open(pack.OUT, "wb").write(blob)
 print(f"pictures.bin: {len(order)} pictures ({len(order) - count} new), {len(blob) // 1024} KB")

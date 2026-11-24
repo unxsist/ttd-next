@@ -1,0 +1,146 @@
+{
+ "id": "house_terrace2_a",
+ "glb": "tiles/house_terrace2_a.glb",
+ "tris": 10448,
+ "bounds_m": {
+  "min": [
+   -7.915,
+   -8.13,
+   -0.1
+  ],
+  "max": [
+   7.95,
+   8.13,
+   13.6424
+  ]
+ },
+ "slots": [
+  "st_brick",
+  "tw_dressing",
+  "tw_door",
+  "tw_gold",
+  "tw_glass",
+  "tw_trim",
+  "tw_slate",
+  "tw_iron",
+  "tw_ridge_slate",
+  "tw_brick",
+  "tw_rooftile",
+  "tw_board",
+  "tw_wood",
+  "tw_veg",
+  "tw_flower_r",
+  "tw_brick_dark",
+  "tw_pot",
+  "tw_flags",
+  "tw_lamp_glass",
+  "tw_setts",
+  "tw_cloth",
+  "tw_cloth_b"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "the tile's centre on the ground; front (door, shopfront) towards +X (the road)",
+ "age": 2,
+ "chimneys": [
+  [
+   1.9,
+   -7.73,
+   13.345
+  ],
+  [
+   1.9,
+   -7.47,
+   13.418
+  ],
+  [
+   1.7,
+   -3.595,
+   13.497
+  ],
+  [
+   1.7,
+   -3.465,
+   13.628
+  ],
+  [
+   1.7,
+   -3.335,
+   13.569
+  ],
+  [
+   1.7,
+   -3.205,
+   13.642
+  ],
+  [
+   1.7,
+   -0.595,
+   13.586
+  ],
+  [
+   1.7,
+   -0.465,
+   13.533
+  ],
+  [
+   1.7,
+   -0.335,
+   13.616
+  ],
+  [
+   1.7,
+   -0.205,
+   13.575
+  ],
+  [
+   1.8,
+   4.405,
+   12.539
+  ],
+  [
+   1.8,
+   4.535,
+   12.617
+  ],
+  [
+   1.8,
+   4.665,
+   12.445
+  ],
+  [
+   1.8,
+   4.795,
+   12.432
+  ],
+  [
+   1.8,
+   7.47,
+   12.478
+  ],
+  [
+   1.8,
+   7.73,
+   12.628
+  ],
+  [
+   -3.2,
+   -6.705,
+   5.097
+  ],
+  [
+   -3.6,
+   -1.205,
+   5.072
+  ],
+  [
+   -2.85,
+   1.295,
+   5.044
+  ],
+  [
+   -3.4,
+   6.795,
+   5.05
+  ]
+ ]
+}

@@ -1,0 +1,24 @@
+{
+ "id": "wk_brickworks_bricks_3",
+ "glb": "tiles/wk_brickworks_bricks_3.glb",
+ "tris": 21612,
+ "bounds_m": {
+  "min": [
+   15.0243,
+   -18.9748,
+   0.0
+  ],
+  "max": [
+   21.4319,
+   3.13,
+   1.036
+  ]
+ },
+ "slots": [
+  "wk_sticker",
+  "gd_brick"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "as wk_brickworks (in place)",
+ "level": 3
+}

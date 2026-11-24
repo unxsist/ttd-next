@@ -1,0 +1,26 @@
+{
+ "id": "gd_oil",
+ "glb": "tiles/gd_oil.glb",
+ "tris": 898,
+ "bounds_m": {
+  "min": [
+   -0.8,
+   -0.8,
+   0.0
+  ],
+  "max": [
+   0.8,
+   0.8,
+   1.72
+  ]
+ },
+ "slots": [
+  "gd_plinth",
+  "tw_timber",
+  "vh_barrel",
+  "wk_iron",
+  "wk_coal"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "the centre of the round plinth, underneath; the goods on it inside x and y -0.8 .. 0.8"
+}

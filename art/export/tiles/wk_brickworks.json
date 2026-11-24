@@ -1,0 +1,94 @@
+{
+ "id": "wk_brickworks",
+ "glb": "tiles/wk_brickworks.glb",
+ "tris": 18402,
+ "bounds_m": {
+  "min": [
+   -24.0,
+   -23.76,
+   -0.4
+  ],
+  "max": [
+   24.0,
+   23.92,
+   28.01
+  ]
+ },
+ "slots": [
+  "wk_ground",
+  "tw_stone",
+  "tw_dressing",
+  "rd_plank",
+  "st_brick",
+  "wk_dark",
+  "st_brick_dark",
+  "wk_glow",
+  "st_slate",
+  "tw_iron",
+  "tw_ridge_slate",
+  "tw_board",
+  "tw_timber",
+  "wk_iron",
+  "tw_door",
+  "tw_gold",
+  "tw_glass",
+  "tw_trim",
+  "tw_brick_dark",
+  "gd_greenbrick",
+  "tw_brick",
+  "tw_setts",
+  "tw_rooftile",
+  "tw_ridge",
+  "tw_pot",
+  "wk_sticker",
+  "gd_brick",
+  "tw_wood",
+  "tw_lamp_glass"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "the centre of the 3 x 3 footprint on the ground; clay in at -X, bricks out at +X, the loading bank along -Y",
+ "smoke": [
+  [
+   0.0,
+   -4.7,
+   28.0
+  ]
+ ],
+ "smoke_name": "wk_brickworks.smoke",
+ "glow": [
+  [
+   -1.6,
+   -10.6,
+   1.0
+  ]
+ ],
+ "glow_name": "wk_brickworks.glow",
+ "points": {
+  "smoke": [
+   0.0,
+   -4.7,
+   28.0
+  ],
+  "glow": [
+   -1.6,
+   -10.6,
+   1.0
+  ],
+  "crane": [
+   19.0,
+   -21.9,
+   1.1
+  ]
+ },
+ "parts": {
+  "crane": {
+   "at": [
+    19.0,
+    -21.9,
+    1.1
+   ],
+   "out_deg": -90,
+   "rest_deg": 60
+  }
+ }
+}

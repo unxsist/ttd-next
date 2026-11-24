@@ -1,0 +1,181 @@
+# tr-footage t3: building through the real input on a fresh seed-1 map (B3, B1, B4, B5), the W2 sound pass, W5 try
+#   tools/trailer/run.sh tr-t3 tools/game/scripts/trailer_t3.txt
+preset 3
+world camps 1
+world mines 1
+seed 1
+play
+speed 1
+waitsec 4
+console wb.FilmQuality 95
+console wb.CapturePointer 40
+# ---- B3: a station beside the logging camp ----
+cam 64.5 89.5 -40 22
+xmouse 2300 640
+wait 40
+filmui B3 9 60
+wait 100
+xglide ui:tool_station 32
+wait 10
+xclick
+wait 14
+xglide tile:61.5,88.5 34
+wait 8
+xdrag tile:61.5,88.5 tile:64.5,88.5 36 ease
+expect exec_ok
+filmend
+# the sawmill and its station, unfilmed
+xmouse ui:tool_works
+wait 3
+xclick
+wait 10
+xmouse ui:works_kind_0
+wait 3
+xclick
+wait 6
+xmouse tile:83.5,89.5
+wait 10
+xclick
+wait 20
+expect works 1
+xmouse ui:tool_station
+wait 3
+xclick
+wait 8
+xdrag tile:83.5,88.5 tile:86.5,88.5 16
+wait 10
+expect stations 2
+xkey Escape
+wait 6
+# ---- B1: one long drag of track over uneven land ----
+cam 74 88.5 -40 28
+xmouse 2500 500
+wait 40
+filmui B1 10 60
+wait 90
+xglide ui:tool_track 30
+wait 8
+xclick
+wait 12
+xglide tile:65.5,88.5 40
+wait 10
+xdrag tile:65.5,88.5 tile:82.5,88.5 80 ease
+expect exec_ok
+filmend
+xkey Escape
+wait 6
+# ---- B4: the depot and the picture list: an engine and log wagons bought ----
+cam 68.5 89.5 -40 18
+xmouse 2400 520
+wait 40
+filmui B4 13 60
+wait 80
+xglide ui:tool_depot 30
+wait 8
+xclick
+wait 10
+xglide tile:67.5,89.2 30
+wait 8
+xclick
+wait 30
+expect depots 1
+xkey Escape
+wait 10
+xglide tile:67.5,89.2 16
+wait 4
+xclick
+wait 22
+xglide ui:depot_new 26
+wait 4
+xclick
+wait 18
+xglide ui:buy_0 26
+wait 4
+xclick
+wait 16
+xglide ui:buy_5 26
+wait 4
+xclick
+wait 12
+xclick
+wait 12
+xclick
+wait 12
+xclick
+wait 70
+filmend
+# ---- B5: orders by clicking the two stations, the train leaves the depot ----
+cam 74 88.5 -40 30
+wait 30
+filmui B5 13 60
+wait 60
+xglide ui:depot_open 26
+wait 4
+xclick
+wait 18
+expect panel train
+xglide ui:order_add 26
+wait 4
+xclick
+wait 12
+xglide tile:62.5,88.5 40
+wait 6
+xclick
+wait 14
+xglide tile:84.5,88.5 44
+wait 6
+xclick
+wait 14
+xglide ui:order_full_load_0 34
+wait 4
+xclick
+wait 12
+xglide ui:train_go 26
+wait 4
+xclick
+wait 14
+xkey Escape
+xkey Escape
+xglide 2500 420 40
+filmend
+expect trains 1
+expect orders 1 2
+console wb.CapturePointer 0
+# ---- W2 sound pass on the stage: a fresh loaded crossing, real time, the same camera path as W2_b ----
+loadfile C:/ttd/trailer/stage/tr_s2_hero.sav
+waitsec 8
+speed 1
+hud off
+filmsound on
+cam 72 70 100 14
+until unload 5 0 600
+until load 5 1 900
+until at 5 70.5,70,0.8 300
+console wb.Set audio.mark 1
+filmtrain W2_b 11 60 5 -1 -1.5 100 14 -1.2 -1.5 80 12.5
+console wb.Set audio.mark 2
+filmsound off
+# ---- W5 try: the ore train heading north into the low sun, on the late stage ----
+loadfile C:/ttd/trailer/stage/tr_s5_late.sav
+waitsec 8
+speed 1
+hud off
+cam 119 70 -90 24
+wait 30
+jshot w5_ore_t38
+console wb.Set cam.tilt 26
+cam 119 70 -90 24
+wait 30
+jshot w5_ore_t26
+console wb.Set cam.tilt 18
+cam 119 70 -90 30
+wait 30
+jshot w5_ore_t18
+console wb.Set cam.tilt 30
+cam 119 66 -90 16
+until unload 6 0 900
+until load 6 1 900
+until at 6 119,62,0.8 300
+film W5 14 60 119 66 -90 16 119 73 -90 26
+console wb.Set cam.tilt 38
+quit

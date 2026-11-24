@@ -1,0 +1,213 @@
+# tr-footage t4: building retakes on the guide's plan at the 120 % interface (B3_b, B1_b, B7, B4_b, B5_b, B5_leave),
+# cargo on the stage (C1, C2, C3, C5), a bridge over the round lake paid from the stock (B2 = C4), W5_b at tilt 18
+#   tools/trailer/run.sh tr-t4 tools/game/scripts/trailer_t4.txt
+preset 3
+world camps 1
+world mines 1
+seed 1
+play
+speed 1
+waitsec 4
+uiscale 120
+console wb.FilmQuality 95
+console wb.CapturePointer 54
+chain plan
+expect plan
+# ---- B3_b: the station beside the camp, where the guide's ghost stands ----
+chain cam plan:camp -40 20
+xmouse 2300 640
+wait 40
+filmui B3_b 9 60
+wait 100
+xglide ui:tool_station 32
+wait 10
+xclick
+wait 14
+xglide plan:a0 34
+wait 8
+xdrag plan:a0 plan:a1 36 ease
+expect exec_ok
+filmend
+chain cam plan:mid -35 34
+wait 10
+xdrag plan:b0 plan:b1 20
+expect exec_ok
+xkey Escape
+wait 6
+# ---- B1_b: the line, one long eased drag ----
+chain cam plan:mid -38 26
+xmouse 2500 500
+wait 40
+filmui B1_b 10 60
+wait 90
+xglide ui:tool_track 30
+wait 8
+xclick
+wait 12
+xglide plan:line0 40
+wait 10
+xdrag plan:line0 plan:line1 80 ease
+expect exec_ok
+filmend
+xkey Escape
+wait 6
+# ---- B7: the sawmill placed from the works tray ----
+chain cam plan:works -40 20
+xmouse 2400 560
+wait 40
+filmui B7 8 60
+wait 80
+xglide ui:tool_works 30
+wait 6
+xclick
+wait 16
+xglide ui:works_kind_0 24
+wait 4
+xclick
+wait 10
+xglide plan:works 36
+wait 12
+xclick
+expect exec_ok
+filmend
+xkey Escape
+wait 6
+expect works 1
+# ---- B4_b: the depot and the picture list ----
+chain cam plan:depot -40 16
+xmouse 2400 520
+wait 40
+filmui B4_b 13 60
+wait 80
+xglide ui:tool_depot 30
+wait 8
+xclick
+wait 10
+xglide plan:depot 30
+wait 10
+xclick
+wait 30
+expect depots 1
+xkey Escape
+wait 10
+xglide plan:depot 16
+wait 4
+xclick
+wait 22
+xglide ui:depot_new 26
+wait 4
+xclick
+wait 18
+xglide ui:buy_0 26
+wait 4
+xclick
+wait 16
+xglide ui:buy_5 26
+wait 4
+xclick
+wait 12
+xclick
+wait 12
+xclick
+wait 12
+xclick
+wait 60
+filmend
+# ---- B5_b: orders by clicking the two stations; B5_leave: the train out of the depot, close ----
+chain cam plan:mid -38 30
+wait 30
+filmui B5_b 11 60
+wait 60
+xglide ui:depot_open 26
+wait 4
+xclick
+wait 18
+xglide ui:order_add 26
+wait 4
+xclick
+wait 12
+xglide plan:a0 40
+wait 6
+xclick
+wait 14
+xglide plan:b1 44
+wait 6
+xclick
+wait 14
+xglide ui:order_full_load_0 34
+wait 4
+xclick
+wait 12
+xglide ui:train_go 26
+wait 4
+xclick
+wait 40
+filmend
+xkey Escape
+xkey Escape
+console wb.CapturePointer 0
+chain cam plan:depot -40 13
+filmui B5_leave 9 60
+wait 540
+filmend
+expect trains 1
+# ---- the cargo, on the stage ----
+loadfile C:/ttd/trailer/stage/tr_s2_hero.sav
+waitsec 8
+speed 1
+hud on
+cam 63 89 -40 14
+until unload 1 0 900
+until at 1 63.5,88,1.0 600
+film C1 10 60 62.5 89 -40 12 62.8 89 -34 11
+until load 1 1 900
+cam 85 89.5 -40 14
+until at 1 83.5,88,1.0 600
+film C2 10 60 84.5 89.5 -40 13 84 89.5 -46 12
+cam 54 72 -40 20
+until load 5 1 900
+until at 5 53,70,1.0 600
+film C3 10 60 54 72 -40 20 54.5 72 -40 19
+until load 5 1 900
+cam 82 71 -30 16
+until at 5 81,70,1.0 600
+open train 5
+action train_follow
+wait 40
+filmui C5 11 60
+wait 660
+filmend
+action train_follow
+close
+# ---- B2 = C4: a bridge over the round lake, dragged with the bridge tool, the stock paying timber ----
+loadfile C:/ttd/trailer/stage/tr_s5_late.sav
+waitsec 8
+speed 1
+hud on
+console wb.CapturePointer 54
+cam 82.5 67.5 -40 20
+xmouse 2500 520
+wait 40
+filmui B2 10 60
+wait 90
+xglide ui:tool_bridge 30
+wait 8
+xclick
+wait 12
+xglide tile:78.5,67.5 40
+wait 8
+xdrag tile:78.5,67.5 tile:87.5,67.5 50 ease
+expect exec_ok
+filmend
+xkey Escape
+console wb.CapturePointer 0
+# ---- W5_b: the ore train steaming away north into the low sun, tilt 18, the camera nearly still ----
+hud off
+console wb.Set cam.tilt 18
+cam 119 74 -84 26
+until unload 6 0 900
+until load 6 1 900
+until at 6 116,59,0.8 300
+film W5_b 15 60 119 74 -84 26 119 74.6 -86 28
+console wb.Set cam.tilt 38
+quit

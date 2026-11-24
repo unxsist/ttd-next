@@ -1,0 +1,9 @@
+load core/out/tr_s5_late.sav
+look 74 58 90 70
+bridge 78 67 87 67
+undo
+bridge 78 68 87 68
+undo
+bridge 82 70 82 61
+undo
+bridge 81 70 81 62

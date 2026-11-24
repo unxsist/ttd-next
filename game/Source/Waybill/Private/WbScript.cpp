@@ -249,6 +249,19 @@ bool FWbScript::Run(const FString& Raw)
 		Game->bPointerIn = true;
 		Send(0, -1, Game->bCtrlHeld);
 	}
+	else if (C == TEXT("xglide") && A.Num() >= 2)
+	{
+		// tr-footage: the pointer glides to a place over some frames, eased, as a hand moves it
+		FVector2f P;
+		const bool bPx = A.Num() > 3 && !Arg.Contains(TEXT(":"));
+		if (bPx) { P = FVector2f(FCString::Atof(*A[1]), FCString::Atof(*A[2])); }
+		else if (!Place(Arg, P)) { Check(false, Raw, TEXT("no such place on screen")); return true; }
+		GlideFrom = Game->bPointerIn ? Game->Pointer : P;
+		GlideTo = P;
+		GlideFrames = FMath::Max(1, FCString::Atoi(*A[bPx ? 3 : 2]));
+		GlideFrame = 0;
+		Wait = GlideFrames + 1;
+	}
 	else if (C == TEXT("xpress") || C == TEXT("xclick"))
 	{
 		const int32 B = Arg == TEXT("r") ? 1 : Arg == TEXT("m") ? 2 : 0;
@@ -271,6 +284,7 @@ bool FWbScript::Run(const FString& Raw)
 		{
 			DragFrames = A.Num() > 3 && FChar::IsDigit(A[3][0]) ? FMath::Max(2, FCString::Atoi(*A[3])) : 40;
 			bDragCtrl = Has(TEXT("ctrl"));
+			bDragEase = Has(TEXT("ease"));     // tr-footage
 			DragFrame = 0;
 			Wait = DragFrames + 8;
 			const int32 Pk = A.IndexOfByKey(FString(TEXT("perf")));
@@ -322,6 +336,8 @@ bool FWbScript::Run(const FString& Raw)
 			FApp::SetFixedDeltaTime(1.0e-6);
 		}
 	}
+	else if (C == TEXT("filmend")) { if (UiFilmFrame >= 0 || FilmFrame >= 0) { --At; Wait = 1; } }     // tr-footage: wait for the film to end
+	else if (C == TEXT("uiscale")) { Game->Settings().UiScalePct = FMath::Clamp(FCString::Atoi(*Arg), 90, 140); Game->ApplySettings(); Wait = 3; }     // tr-footage: the player's interface size (Settings, 90..140 %)
 	else if (C == TEXT("filmsound")) { bFilmSound = Arg != TEXT("off"); }
 	// ui-alive: the flourishes and the flights by hand (films and measuring): `cheer deed|first|town|node|age`,
 	// `fly in|out GOOD COUNT tile:X,Y`, `motion on|off` (the Motion setting, not saved)
@@ -602,7 +618,8 @@ void FWbScript::Tick(float Dt)
 	if (DragFrame >= 0)
 	{
 		// The drag: press at the start, glide (the world moves under a still camera), let go at the end.
-		const float A = float(DragFrame) / float(DragFrames);
+		float A = float(DragFrame) / float(DragFrames);
+		if (bDragEase) { A = FMath::SmoothStep(0.0f, 1.0f, FMath::Min(A, 1.0f)); }     // tr-footage
 		const FVector2D P = FMath::Lerp(DragFrom, DragTo, FMath::Min(A, 1.0f));
 		FVector2f Px;
 		if (Place(FString::Printf(TEXT("tile:%f,%f"), P.X, P.Y), Px)) { Game->Pointer = Px; Game->bPointerIn = true; }
@@ -611,6 +628,15 @@ void FWbScript::Tick(float Dt)
 		else { Send(0, -1, bDragCtrl); }
 		++DragFrame;
 		return;
+	}
+	if (GlideFrame >= 0)
+	{
+		// tr-footage: xglide, a frame of the pointer's eased move (the script waits for it with Wait)
+		const float U = FMath::SmoothStep(0.0f, 1.0f, float(GlideFrame + 1) / float(GlideFrames));
+		Game->Pointer = FMath::Lerp(GlideFrom, GlideTo, U);
+		Game->bPointerIn = true;
+		Send(0, -1, Game->bCtrlHeld);
+		if (++GlideFrame >= GlideFrames) { GlideFrame = -1; }
 	}
 	if ((bShotPending && !bUiFilmShot) || !PerfName.IsEmpty() || TourUntil > 0.0 || BuildUntil > 0.0) { return; }     // ui-alive: filmui's own still does not hold the script
 	if (Wait > 0) { --Wait; return; }

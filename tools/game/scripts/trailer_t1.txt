@@ -1,0 +1,61 @@
+# tr-footage: first test on the stage (tools/trailer/stage/stage.txt, tr_s2_hero.sav): scouting stills and a W2 attempt
+#   UE_SLOT_SHARE=1 tools/game/run.sh tr-t1 tools/game/scripts/trailer_t1.txt --res 3440x1440 (env: tools/trailer/env.sh)
+preset 3
+loadfile C:/ttd/trailer/stage/tr_s2_hero.sav
+waitsec 8
+speed 1
+hud off
+console wb.FilmQuality 95
+# scouting stills
+cam 63 70 135 30
+wait 30
+jshot sc_inlet_135_30
+cam 63 70 -45 30
+wait 30
+jshot sc_inlet_m45_30
+cam 63 70 90 18
+wait 30
+jshot sc_inlet_90_18
+cam 78 72 120 40
+wait 30
+jshot sc_shore_120_40
+cam 82 92 -45 30
+wait 30
+jshot sc_barrek_m45_30
+cam 82 92 135 30
+wait 30
+jshot sc_barrek_135_30
+cam 110 85 -45 30
+wait 30
+jshot sc_kellholm_m45_30
+cam 63 89 -45 24
+wait 30
+jshot sc_camp1_m45_24
+cam 52 72 135 26
+wait 30
+jshot sc_westmill_135_26
+cam 120 96 -45 26
+wait 30
+jshot sc_ironworks_m45_26
+cam 85 82 -45 90
+wait 30
+jshot sc_wide_m45_90
+cam 85 82 135 90
+wait 30
+jshot sc_wide_135_90
+# W2: the hero train over the inlet bridge
+cam 76 70 120 18
+until at 5 77,70,1.2 400
+log W2 start
+filmtrain W2 11 60 5 -1.5 -2 115 17 -2.5 -2 145 14
+wait 10
+hud on
+console wb.CapturePointer 40
+xmouse 1700 700
+wait 20
+jshot ptr_arrow
+tool track
+xmouse 1700 700
+wait 20
+jshot ptr_cross
+quit

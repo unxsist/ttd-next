@@ -1,0 +1,39 @@
+# tr-footage t2: W2 retake side-on, the sun's direction for W5, the sound pass of W2 (run with --sound, see tools/trailer/run.sh)
+preset 3
+loadfile C:/ttd/trailer/stage/tr_s2_hero.sav
+waitsec 8
+speed 1
+hud off
+console wb.FilmQuality 95
+cam 63 70 0 34
+wait 30
+jshot sun_yaw0
+cam 63 70 90 34
+wait 30
+jshot sun_yaw90
+cam 63 70 180 34
+wait 30
+jshot sun_yaw180
+cam 63 70 -90 34
+wait 30
+jshot sun_yawm90
+cam 52 70 180 22
+wait 30
+jshot w5_west_180_22
+cam 52 70 -150 22
+wait 30
+jshot w5_west_m150_22
+cam 72 70 100 14
+until at 5 70.5,70,0.8 400
+filmtrain W2_b 11 60 5 -1 -1.5 100 14 -1.2 -1.5 80 12.5
+wait 10
+# W2 sound pass: the next loaded crossing, in real time, the same path
+filmsound on
+cam 72 70 100 14
+until at 5 74,70,0.8 600
+until at 5 70.5,70,0.8 60
+console wb.Set audio.mark 1
+filmtrain W2_b 11 60 5 -1 -1.5 100 14 -1.2 -1.5 80 12.5
+console wb.Set audio.mark 2
+wait 30
+quit

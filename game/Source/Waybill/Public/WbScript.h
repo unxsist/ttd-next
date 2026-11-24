@@ -30,7 +30,11 @@
 //                          a JPG every frame (<out>/film/NAME_0000.jpg ...), the camera eased from the first view to the second
 //   filmtrain NAME SECONDS FPS TRAIN DX0 DY0 YAW0 TILES0 DX1 DY1 YAW1 TILES1    (tr-footage) a film riding with a train: the
 //                          view's middle is the engine (as drawn) plus an offset in tiles, eased with the turn and zoom
+//   xglide TARGET FRAMES   (tr-footage) the pointer glides to TARGET (as xmouse takes it) over FRAMES, eased in and out
+//   xdrag A B FRAMES ease  (tr-footage) the drag eased in and out, as a hand drags
 //   until at TRAIN X,Y,R SEC   (tr-footage) until the train's engine is within R tiles of X Y
+//   filmend                (tr-footage) waits until the film running ends
+//   uiscale PCT            (tr-footage) the interface size setting a player has (90..140 %)
 //   filmsound on|off       (tr-footage) film and filmtrain run their camera in real time and take no stills (the sound pass)
 //   filmui NAME SECONDS FPS  (ui-alive) a film of the interface: the game on a fixed step of 1/FPS, a JPG every frame
 //                          (<out>/film/NAME_0000.jpg ...) while the script's next lines run (hovers, clicks, waits)
@@ -94,6 +98,10 @@ private:
 	int32 DragFrame = -1, DragFrames = 0;
 	FVector2D DragFrom, DragTo;
 	bool bDragCtrl = false;
+	bool bDragEase = false;     // tr-footage: xdrag ... ease (a hand's drag: slow, fast, slow)
+	// tr-footage: xglide TARGET FRAMES, the pointer moved like a hand (eased), no button
+	int32 GlideFrame = -1, GlideFrames = 0;
+	FVector2f GlideFrom, GlideTo;
 	// keys held
 	TMap<FKey, int32> Holds;
 	// measurement

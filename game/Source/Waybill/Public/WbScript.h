@@ -28,6 +28,10 @@
 //       animstep SECONDS                every frame moves the build animation on by exactly that (0: real time)
 //   film NAME SECONDS FPS X0 Y0 YAW0 TILES0 X1 Y1 YAW1 TILES1    (look-c) a clip: the game on a fixed time step of 1/FPS,
 //                          a JPG every frame (<out>/film/NAME_0000.jpg ...), the camera eased from the first view to the second
+//   filmtrain NAME SECONDS FPS TRAIN DX0 DY0 YAW0 TILES0 DX1 DY1 YAW1 TILES1    (tr-footage) a film riding with a train: the
+//                          view's middle is the engine (as drawn) plus an offset in tiles, eased with the turn and zoom
+//   until at TRAIN X,Y,R SEC   (tr-footage) until the train's engine is within R tiles of X Y
+//   filmsound on|off       (tr-footage) film and filmtrain run their camera in real time and take no stills (the sound pass)
 //   filmui NAME SECONDS FPS  (ui-alive) a film of the interface: the game on a fixed step of 1/FPS, a JPG every frame
 //                          (<out>/film/NAME_0000.jpg ...) while the script's next lines run (hovers, clicks, waits)
 //   2a (the chain, FWbChain::ScriptRun / ScriptExpect / ScriptUntil, WbChainScript.cpp):
@@ -110,6 +114,14 @@ private:
 	FString FilmName;
 	int32 FilmFrame = -1, FilmFrames = 0;
 	double FilmView[2][4] = {};
+	// tr-footage (the trailer): every still exactly one step (advance, freeze, place the camera, shoot); filmtrain rides
+	// with a train (the view is the engine plus an eased offset); filmsound on: the same paths in real time, no stills,
+	// for recording the game's sound of the same moment
+	void FilmCamera(double U);
+	uint32 FilmTrain = 0;
+	int32 FilmPhase = 0;
+	double FilmStep = 1.0 / 60.0, FilmSeconds = 1.0, FilmClock = 0.0;
+	bool bFilmSound = false;
 	// ui-alive: filmui (a film of the interface while the script goes on)
 	FString UiFilmName;
 	int32 UiFilmFrame = -1, UiFilmFrames = 0;

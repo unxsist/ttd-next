@@ -1,0 +1,21 @@
+sandbox on
+station 86 77 86 80 SN
+expect ok
+track 86 76 SN 86 71
+expect ok
+track 86 70 NW 86 70
+expect ok
+track 85 70 WE 69 70
+expect ok
+bridge 68 70 58 70
+expect ok
+track 57 70 WE 53 70
+expect ok
+station 49 70 52 70 WE
+expect ok
+works 48 71 sawmill
+expect ok
+depot 87 76 W
+expect ok
+works
+look 44 66 90 80

@@ -21,6 +21,11 @@ namespace
 
 // ui-alive: wb.LiveTest N: a live window on a thing, drawn in a card at the bottom right (a check and a measure of the
 // live window before the cards use it). 1: the open train (or train 1), 2: works 1, 3: camp 1, 4: station 1, 5: town 1.
+// tr-footage (the trailer, dev tooling): a capture has no system pointer, so a script can draw the game's own pointer
+// pictures (images.bin: cursor_arrow, cursor_build) where the pointer is, at this size in device pixels; 0 (the default):
+// not drawn. The picture follows the system pointer's rule (OnCursorQuery in WbGame.cpp): the cross while a tool is in
+// hand on the map, else the arrow.
+static TAutoConsoleVariable<int32> CVarWbCapturePointer(TEXT("wb.CapturePointer"), 0, TEXT("tr-footage: draw the pointer in captures at this size in device px (0: off)."));
 static TAutoConsoleVariable<int32> CVarWbLiveTest(TEXT("wb.LiveTest"), 0, TEXT("ui-alive: 1..5 draws a live window (train, works, camp, station, town) in a test card."));
 
 bool FWbHud::Init(FString& OutError)
@@ -506,6 +511,19 @@ if (Lt == 5 && Game->Chain().Towns().Num() > 0) { Id = Game->Chain().Towns()[0].
 	else { D.NoLeaving(); }     // ui-alive: nothing fades over a clean picture or the loading screen
 	Loading();     // first-view: the loading screen and its fade (Ui/WbTitle.cpp)
 	Game->PaintOverlay(D);
+	if (const int32 Cp = CVarWbCapturePointer.GetValueOnGameThread(); Cp > 0 && Game->bPointerIn && !bHidden && !bLoading)
+	{
+		// tr-footage: the pointer in captures (off by default)
+		const bool bCross = Game->GetScreen() == EWbScreen::None && Game->Tools().GetTool() != EWbTool::None;
+		const FString Name = bCross ? TEXT("cursor_build_2x") : TEXT("cursor_arrow_2x");
+		if (UTexture2D* Tex = Images.Get(Name))
+		{
+			const float K = float(Cp) / 64.0f;     // the 2x pictures are 64 px with their hot spot at (4, 4) or (32, 32)
+			const FVector2f Hot = bCross ? FVector2f(32.0f, 32.0f) : FVector2f(4.0f, 4.0f);
+			const FVector2f At = (Game->Pointer - Hot * K) / Scale;
+			D.Image(Tex, FWbRect(At.X, At.Y, float(Cp) / Scale, float(Cp) / Scale));
+		}
+	}
 	D.Flush(Out, Layer, Origin);
 	Glyphs.Upload();
 }

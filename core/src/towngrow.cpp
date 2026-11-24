@@ -516,7 +516,7 @@ void start_site(State& s, Town& tw, TownGrow& g) {
     TileData& d = s.td(at);
     const int zone = std::min(3, cheb(at, tw.centre) * 4 / (std::max(2, reach_of(tw.size)) + 2));
     d.house = uint8_t(uint8_t(kind) + 1);
-    d.house_info = uint8_t((d.house_info & 3) | (zone << 2) | kHouseSite);
+    d.house_info = uint8_t((d.house_info & 3) | (zone << 2) | kHouseSite | (s.age >= 2 ? kHouseAge2 : 0));  // 3
     s.mark_tile(s.ti(at));
     g.growth -= need / kRebuildShare;
     g.site = at;
@@ -538,7 +538,7 @@ void start_site(State& s, Town& tw, TownGrow& g) {
     claim(s, pl.tile, id);
     TileData& d = s.td(pl.tile);
     d.house = uint8_t(uint8_t(k) + 1);
-    d.house_info = uint8_t(uint8_t(pl.facing) | (zone << 2) | kHouseSite);
+    d.house_info = uint8_t(uint8_t(pl.facing) | (zone << 2) | kHouseSite | (s.age >= 2 ? kHouseAge2 : 0));  // 3
     d.variant = uint8_t(hash64(s.seed * 0x9e3779b97f4a7c15ull + s.ti(pl.tile) * 0x632be59bd9b4e019ull + 7) & 255);
     grow_box(tw, pl.tile);
     g.growth -= need;
@@ -603,6 +603,33 @@ void grow_towns(State& s) {
     }
     start_site(s, tw, g);
   }
+}
+
+// 3 (docs/rules/24-the-second-age.md, "Towns in the second age"): at the turn, the cottages, terraces and shops in
+// the rings where the town's class rebuilds (a village the innermost, a town two, a city three: best_rebuild's
+// zones) take the second age's manner at once. No points, no site; the count of houses stays. Hamlets keep theirs.
+int redress_town(State& s, Town& tw) {
+  if (tw.size == TownSize::Hamlet) return 0;
+  const int rings = tw.size == TownSize::Village ? 1 : tw.size == TownSize::Town ? 2 : 3;
+  const int r = std::max(2, reach_of(tw.size));
+  int n = 0;
+  for (int y = tw.lo.y; y <= tw.hi.y; ++y)
+    for (int x = tw.lo.x; x <= tw.hi.x; ++x) {
+      const TileXY t{x, y};
+      if (!s.in_map(t)) continue;
+      TileData& d = s.td(t);
+      if (d.town != tw.id || !d.house || (d.house_info & (kHouseSite | kHouseAge2))) continue;
+      const HouseKind k = HouseKind(d.house - 1);
+      if (k != HouseKind::Cottage && k != HouseKind::Terrace && k != HouseKind::Shop) continue;
+      if (std::min(3, cheb(t, tw.centre) * 4 / (r + 2)) >= rings) continue;
+      if (!n) s.bump();  // a new revision first: the change log lists the tiles under it
+      forget_undo(s, s.ti(t));
+      d.house_info = uint8_t(d.house_info | kHouseAge2);
+      s.mark_tile(s.ti(t));
+      ++n;
+    }
+  if (n) ++s.towns_rev;
+  return n;
 }
 
 }  // namespace wb::detail

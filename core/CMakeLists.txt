@@ -26,7 +26,7 @@ target_compile_options(wb_tests PRIVATE ${WB_WARNINGS})
 
 add_executable(wb_headless ${CMAKE_CURRENT_SOURCE_DIR}/tools/wb_headless.cpp)
 target_link_libraries(wb_headless PRIVATE wb_core)
-target_include_directories(wb_headless PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+target_include_directories(wb_headless PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src ${CMAKE_CURRENT_SOURCE_DIR}/tests)
 target_compile_options(wb_headless PRIVATE ${WB_WARNINGS})
 
 enable_testing()

@@ -50,6 +50,7 @@ Outcome done(uint32_t train) {
 Outcome plan_buy_vehicle(const State& s, const BuyVehicle& c, UndoEntry* e) {
   if (uint8_t(c.kind) >= kVehicleKindCount) return refused(Reason::BadCommand);
   if (!s.find_depot(c.depot)) return refused(Reason::NoDepot);
+  if (is_tender(c.kind)) return refused(Reason::TenderWithEngine);  // 3: it comes with its engine
   const VehicleModel& m = vehicle_model(c.kind);
   Outcome o;
   o.price.vehicles = m.price;
@@ -58,10 +59,12 @@ Outcome plan_buy_vehicle(const State& s, const BuyVehicle& c, UndoEntry* e) {
     Train tr;
     tr.id = s.free_train_id();
     tr.vehicles = {uint8_t(c.kind)};
+    VehicleKind tender;
+    if (tender_of(c.kind, tender)) tr.vehicles.push_back(uint8_t(tender));  // 3: right behind it, as one
     tr.depot = c.depot;
     tr.depot_seq = s.depot_seq + 1;
     tr.stopped = 1;
-    if (const Train* row = newest_in_depot(s, c.depot, true); row && int(row->vehicles.size()) <= kMaxWagons) {
+    if (const Train* row = newest_in_depot(s, c.depot, true); row && int(row->vehicles.size()) <= wagons_cap(s)) {
       tr.vehicles.insert(tr.vehicles.end(), row->vehicles.begin(), row->vehicles.end());
       if (e) e->trains.push_back({row->id, std::nullopt});
     }
@@ -73,8 +76,8 @@ Outcome plan_buy_vehicle(const State& s, const BuyVehicle& c, UndoEntry* e) {
     return o;
   }
   if (const Train* last = newest_in_depot(s, c.depot, false)) {
-    const int wagons = int(last->vehicles.size()) - (has_engine(*last) ? 1 : 0);
-    if (wagons >= kMaxWagons) return refused(Reason::TrainFull);
+    const int wagons = int(wagons_in(*last));  // 3: tenders are no wagons
+    if (wagons >= wagons_cap(s)) return refused(wagons_cap(s) > kMaxWagons ? Reason::TrainFullLong : Reason::TrainFull);
     Train tr = *last;
     tr.vehicles.push_back(uint8_t(c.kind));
     put(e, tr);
@@ -103,6 +106,14 @@ Outcome plan_sell_vehicle(const State& s, const SellVehicle& c, UndoEntry* e) {
   if (!tr->depot || !tr->stopped) return refused(Reason::NotInDepot);
   Outcome o = done(tr->id);
   if (!c.last_only || tr->vehicles.size() <= 1) {
+    o.price.vehicles = -vehicles_price(tr->vehicles);
+    o.trains_removed.push_back(tr->id);
+    if (e) e->trains.push_back({tr->id, std::nullopt});
+    return o;
+  }
+  // 3: a tender goes with its engine: selling it when it is the last sells the engine too (nothing else is behind)
+  if (is_tender(VehicleKind(tr->vehicles.back()))) {
+    if (tr->vehicles.size() != 2 || !has_engine(*tr)) return refused(Reason::TenderWithEngine);
     o.price.vehicles = -vehicles_price(tr->vehicles);
     o.trains_removed.push_back(tr->id);
     if (e) e->trains.push_back({tr->id, std::nullopt});

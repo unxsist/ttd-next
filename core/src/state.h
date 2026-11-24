@@ -55,6 +55,7 @@ constexpr uint8_t kRiverMouth = 0x40;
 constexpr uint8_t kRoadLane = 0x10;
 constexpr uint8_t kRoadSides = 0x0f;
 constexpr uint8_t kHouseSite = 0x10;  // 2b: house_info bit: a building site (the house is being built)
+constexpr uint8_t kHouseAge2 = 0x20;  // 3: house_info bit: built (or re-dressed) in the second age's manner
 constexpr uint8_t kFieldCrop = 0x07;
 constexpr uint8_t kFieldRowsY = 0x08;
 constexpr uint8_t kFieldGate = 0x40;
@@ -78,7 +79,9 @@ struct Seg {
   }
 };
 
-constexpr int32_t kDepotInside = 8;  // tiles of track inside a depot behind its back wall (the longest train)
+// tiles of track inside a depot behind its back wall (the longest train). 3: 12 (an engine, its tender and 22 wagons;
+// was 8: a save's trains keep the inside they entered with)
+constexpr int32_t kDepotInside = 12;
 
 struct Train {
   uint32_t id = 0;
@@ -198,6 +201,8 @@ struct WorksData {
   int64_t made = 0;
   uint64_t last_made = 0;    // tick + 1 of the last unit made (0: never)
   uint8_t served = 0;        // 2b: a source: a train has taken its goods (saved in the AGE1 block)
+  std::vector<uint64_t> in_tick;  // 3: per input, tick + 1 some was last set down (WorksView::inputs; not saved,
+                                  // not game state: a view's "lately")
   uint8_t w() const;
   uint8_t h() const;
   friend bool operator==(const WorksData& a, const WorksData& b) {
@@ -212,7 +217,7 @@ struct TownGrow {
   int32_t growth = 0;             // points gathered towards the next house
   int64_t pass_in = 0;            // passengers set down here
   int64_t pass_out = 0;           // passengers from here set down elsewhere
-  int64_t got[2] = {0, 0};        // timber, coal delivered
+  int64_t got[3] = {0, 0, 0};     // timber, coal delivered; 3: bricks (saved in AGE3)
   uint32_t built = 0;             // houses built since the game began
   uint64_t grew_tick = 0;         // tick + 1 the last house was finished
   // the building site (site_ticks > 0): a house being built on `site`, or a piece of street just laid there
@@ -225,7 +230,7 @@ struct TownGrow {
   uint8_t grid = 0;               // its street grid's spacing (3 or 4), found at its first growth step
   friend bool operator==(const TownGrow& a, const TownGrow& b) {
     return a.growth == b.growth && a.pass_in == b.pass_in && a.pass_out == b.pass_out && a.got[0] == b.got[0] &&
-           a.got[1] == b.got[1] && a.built == b.built && a.grew_tick == b.grew_tick && a.site == b.site &&
+           a.got[1] == b.got[1] && a.got[2] == b.got[2] && a.built == b.built && a.grew_tick == b.grew_tick && a.site == b.site &&
            a.site_kind == b.site_kind && a.site_ticks == b.site_ticks && a.site_start == b.site_start &&
            a.blocked == b.blocked && a.tries == b.tries && a.grid == b.grid;
   }
@@ -321,6 +326,10 @@ struct State {
   // 2b the first age: saved in an AGE1 block after the chain's, only on a map with MapOptions::mines
   std::vector<TownGrow> grow;        // one per town (empty: none has anything yet)
   int64_t coal_burnt = 0;            // by all engines since the game began
+  // 3 the second age (docs/rules/23-the-step-into-an-age.md): saved in the AGE3 block
+  uint8_t age = 1;                   // the present age
+  uint64_t age_began = 0;            // tick + 1 the present age began (0: the first age)
+  std::vector<std::vector<int64_t>> turn_made;  // per turn (into age 2, 3, ...): State::made at the turn, per good
 
   // ---- not saved ----
   std::vector<UndoEntry> undo, redo;
@@ -357,7 +366,7 @@ struct State {
   // 2b: a revision for the town views, the views' recent counts, and a cache of each station's town and houses
   uint64_t towns_rev = 1;
   std::vector<Recent> town_points, town_people;        // per town
-  std::vector<Recent> town_got[2];                     // per town: timber, coal
+  std::vector<Recent> town_got[3];                     // per town: timber, coal; 3: bricks
   Recent coal_burnt_recent, coal_loaded_recent;
   uint8_t coal_out = 0;              // the CoalOut event was sent and CoalBack not yet
   uint8_t coal_low = 0;              // the warning is on (the CoalLow event was sent)
@@ -638,6 +647,23 @@ void goods_taken(State& s, uint32_t station, Good g, int32_t n);  // a train loa
 void grow_towns(State& s);                    // towngrow.cpp: building sites, houses, streets
 void save_age(const State& s, std::vector<uint8_t>& out);
 bool load_age(State& s, const uint8_t* p, size_t n, size_t& at);
+
+// ---- 3 the second age (age2.cpp; docs/rules/22 to 24) ----
+// Is an unlock of the age open: a map of the ages, and its node open (in sandbox: always, on a map of the ages)?
+bool age2_open(const State& s, Unlock u);
+uint8_t age_of_kind(WorksKind k);             // the age a works kind belongs to (1 or 2)
+void run_turn(State& s);                      // the step into the next age (rule 23), in this tick
+void age2_tick(State& s);                     // the turn for a loaded save whose gate is open (chain_tick, first)
+void make_clay_pits(State& s, std::vector<uint32_t>* placed);  // the turn's pass (rule 24, "Clay pits on the map")
+int redress_town(State& s, Town& tw);         // the turn: a town's inner rings become the second age's (the count)
+int32_t wagons_in(const Train& tr);           // wagons (not engines, not tenders)
+int max_wagons_now(const State& s);           // the most wagons a train may have now (6, 15 or 22)
+int wagons_cap(const State& s);               // the most ever on this map in this age (15, or 22 in the second age)
+void turn_research(State& s);                 // chain.cpp: rule 23 steps 5 and 6
+size_t research_node_count(const State& s);
+bool test_open_node(State& s, uint32_t id);   // chain.cpp: testhook::open_node   // chain.cpp: the nodes of this map's research in its present age
+void save_bridges(const State& s, std::vector<uint8_t>& out);   // BRG1: viaducts, only when there is one
+bool load_bridges(State& s, const uint8_t* p, size_t n, size_t& at);
 
 template <class F> void seg_pieces(const State& s, const Seg& g, F f) {
   if (g.worm == 1) {

@@ -45,8 +45,12 @@ struct RemoveTrack {
   Piece piece = Piece::WE;
   TileXY end;
 };
+// 3 (docs/rules/24-the-second-age.md): a bridge's kind. Every placing rule is the same; the kind sets its price and
+// lock (a girder bridge as before; a brick viaduct: kCostViaductSpan bricks a tile, Unlock::Viaducts).
+enum class BridgeKind : uint8_t { Girder = 0, Viaduct = 1 };
 struct BuildBridge {
   TileXY a, b;  // the two head tiles, on one row or column
+  BridgeKind kind = BridgeKind::Girder;  // 3
 };
 struct RemoveBridge {
   TileXY tile;  // either head
@@ -259,6 +263,9 @@ enum class Reason : uint8_t {
   NoSuchNode,         // "There is no such research."
   NodeLater,          // "That research comes later."
   NodeOpen,           // "That research is done already."
+  // 3
+  TenderWithEngine,   // "A tender goes with its engine."
+  TrainFullLong,      // "A train can have at most 22 wagons."
   Count
 };
 // One English sentence per reason; the game translates the whole sentence.
@@ -296,6 +303,7 @@ struct Bridge {
   Axis axis = Axis::X;
   uint8_t deck = 0;  // deck level D
   bool ramp_a = false, ramp_b = false;  // head is a flat tile at D-1 carrying a ramp (else an incline, level at D)
+  BridgeKind kind = BridgeKind::Girder;  // 3: a girder bridge or a brick viaduct
 };
 struct Tunnel {
   uint32_t id = 0;

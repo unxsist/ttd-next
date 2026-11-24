@@ -646,7 +646,25 @@ life.works_force = 0
 # over (payments for building kept out). ui.stock_keep_s: a good the tray took for a recent change keeps its well this
 # many seconds after its last change before another recently changed good may take it.
 ui.stock_slots = 5
+# step 3 (the decision of 2026-11-24): from the second age on the tray has six wells, never more
+ui.stock_slots_age2 = 6
 ui.stock_pile_some = 100
 ui.stock_pile_much = 800
 ui.stock_trend_minutes = 3
 ui.stock_keep_s = 30
+
+# ---- step 3 (game-age2): the turn of an age (WbChainTurn.cpp, Ui/WbAgeTurn.cpp; the notes of step 3-second-age section 8) ----
+# turn.length_s: the event's length. turn.wave_at_s, turn.wave_ring_s, turn.wave_end_s: the towns' re-dressed houses
+# rebuild from each centre outwards, a ring every wave_ring_s from wave_at_s, the last ring by wave_end_s.
+# turn.sources_at_s, turn.sources_end_s: the new clay pits appear one after another, nearest the view first.
+# turn.whistle_at_s, turn.whistle_end_s: the engines in view whistle once each with a burst of steam.
+# turn.ring_s: how long the teal ring round each new pit breathes.
+turn.length_s = 10
+turn.wave_at_s = 2
+turn.wave_ring_s = 0.25
+turn.wave_end_s = 6
+turn.sources_at_s = 3
+turn.sources_end_s = 5
+turn.whistle_at_s = 4
+turn.whistle_end_s = 6.5
+turn.ring_s = 30

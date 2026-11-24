@@ -643,6 +643,8 @@ bool UWbGame::OnMouse(int32 Kind, int32 Button, const FVector2f& Px, bool bCtrl,
 	if (Screen != EWbScreen::None) { return true; }
 	if (Kind == 1)
 	{
+		// step 3: a left click on the world while the turn of an age plays skips it to its end (and does what it does)
+		if (Button == 0 && ChainPtr && ChainPtr->Turn().bOn) { ChainPtr->TurnSkip(); }
 		if (Button == 0) { if (ToolsPtr->GetTool() == EWbTool::None) { ClickWorld(); } else { ToolsPtr->Press(bCtrl); } }
 		else if (Button == 1) { bRightDrag = true; DragFrom = Px; DragMoved = 0.0f; Rig->BeginGrab(Px); bFollow = false; }
 		else if (Button == 2) { bMiddleDrag = true; Rig->BeginTurn(Px); }
@@ -708,7 +710,8 @@ bool UWbGame::OnKey(const FKey& Key, bool bDown, bool bCtrl, bool bShift, bool b
 	if (FWbSaveUi::Key(this, Key, bCtrl, bShift)) { Held.Remove(Key); return true; }     // 2b ui-age: Ctrl+Shift+S (the slots); Esc and Enter while the screen of saves is up
 	if (Key == EKeys::Escape)
 	{
-		if (Screen == EWbScreen::None && HudPtr && HudPtr->IsStockPanelOpen()) { HudPtr->StockPanelOpen(false); }     // n4-stock: the stock panel first
+		if (Screen == EWbScreen::None && ChainPtr && ChainPtr->Turn().bOn && !ChainPtr->Turn().bSkipped) { ChainPtr->TurnSkip(); }     // step 3: the turn of an age first (its end state at once)
+		else if (Screen == EWbScreen::None && HudPtr && HudPtr->IsStockPanelOpen()) { HudPtr->StockPanelOpen(false); }     // n4-stock: the stock panel first
 		else if (Screen == EWbScreen::Settings) { SetScreen(ScreenBack); }
 		else if (Screen == EWbScreen::Menu) { if (bInGame) { SetScreen(EWbScreen::None); } }
 		else if (HudPtr && HudPtr->IsAgeCardOpen()) { Action(TEXT("age_card_close")); }     // ui-alive: the end of the age's card, first

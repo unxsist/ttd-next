@@ -1,5 +1,6 @@
 // Step 2a: the scripted player's commands and checks for the chain (WbChain.h, WbScript.h).
 #include "WbChain.h"
+#include "WbAudio.h"
 #include "Misc/FileHelper.h"
 #include "WbWorld.h"
 #include "WbCamera.h"
@@ -345,6 +346,16 @@ bool FWbChain::ScriptRun(const TArray<FString>& A, FString& OutError)
 		else if (Arg == TEXT("close")) { bResearchOpen = false; }
 		return true;
 	}
+	if (C == TEXT("turn") && A.Num() > 1)
+	{
+		// step 3: `turn stage [AGE]` plays the turn of an age's event without the core turning (the interface's and
+		// the world's staging, filming before the core's turn exists: the towns' inner rings re-dress as the core would);
+		// `turn skip` is the player's Esc
+		if (Arg == TEXT("stage")) { TurnBegin(A.Num() > 2 ? FCString::Atoi(*A[2]) : 1, false); }
+		else if (Arg == TEXT("skip")) { TurnSkip(); }
+		else { OutError = TEXT("turn stage [AGE] | turn skip"); }
+		return true;
+	}
 	if (C == TEXT("fullload") && A.Num() > 3)
 	{
 		wbg::Cmd X; X.kind = wbg::CmdKind::SetFullLoad; X.id = uint32(FCString::Atoi(*A[1])); X.index = FCString::Atoi(*A[2]); X.flag = A[3] != TEXT("off");
@@ -438,6 +449,25 @@ bool FWbChain::ScriptExpect(const TArray<FString>& A, bool& bOk, FString& Found)
 	{
 		const int64 V = StockOf(ScriptGood(*this, S(2)));
 		bOk = Compare(V, S(3), I(4)); Found = FString::Printf(TEXT("%lld"), (long long)V);
+		return true;
+	}
+	if (W == TEXT("turn"))     // step 3: expect turn on|skipped|t|houses|sources|towns|age|serial OP N
+	{
+		const FString K = S(2);
+		const double V = K == TEXT("on") ? (TurnV.bOn ? 1 : 0) : K == TEXT("skipped") ? (TurnV.bSkipped ? 1 : 0) : K == TEXT("t") ? TurnV.T : K == TEXT("houses") ? TurnV.Houses.Num()
+			: K == TEXT("sources") ? TurnV.Sources.Num() : K == TEXT("towns") ? TurnV.Towns.Num() : K == TEXT("age") ? TurnV.Age : K == TEXT("serial") ? double(TurnV.Serial) : -1.0;
+		bOk = Compare(int64(V), S(3), I(4)); Found = FString::Printf(TEXT("%.2f"), V);
+		return true;
+	}
+	if (W == TEXT("cue"))     // step 3: expect cue NAME OP N (a named sound asked for, made or not yet)
+	{
+		const int32 V = UWbAudio::CueCount(S(2));
+		bOk = Compare(V, S(3), I(4)); Found = FString::FromInt(V);
+		return true;
+	}
+	if (W == TEXT("age_now"))     // step 3: expect age_now OP N (the age being played: 1 the first)
+	{
+		bOk = Compare(AgeV + 1, S(2), I(3)); Found = FString::FromInt(AgeV + 1);
 		return true;
 	}
 	if (W == TEXT("camps_min") || W == TEXT("works") || W == TEXT("works_min"))

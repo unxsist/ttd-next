@@ -123,6 +123,9 @@ void FWbChain::ResetAge()
 	HoursV = 0.0;     // a loaded game sets its own after the load (WbSave.cpp)
 	HousesBuilt = 0; SitesBegun = 0; GateEvents = 0;
 	AgeV = 0; bAgeDone = false; bAgeEvent = false;
+	// step 3: a turn playing when the map changed ends with it (its houses and pits belong to that map)
+	TurnPending = 0; AgeSeenNumber = 0;
+	{ const uint64 Serial = TurnV.Serial; TurnV = FWbTurn(); TurnV.Serial = Serial; }
 	// the events keep their sequence over a new map (a reader remembers the last it showed); the lists start empty
 	GoodsEventsV.Reset();
 	WorldEventsV.Reset();
@@ -443,6 +446,9 @@ void FWbChain::FillAge(float Dt)
 	for (const wbg::ChainEventInfo& E : C.chain_events(St.EventSeq))
 	{
 		St.EventSeq = FMath::Max<uint64>(St.EventSeq, E.seq);
+		// step 3: the age began. A save whose gate was open turns on the first tick after it is loaded (rule 23): its
+		// event comes before or with the first fill, and plays all the same when it is that fresh
+		if (E.kind == wbg::EvAgeBegan && (St.bPrimed || C.tick() <= E.tick + 3)) { TurnPending = FMath::Max(2, C.age_number()); continue; }
 		if (!St.bPrimed || E.kind < 3) { continue; }
 		if (E.kind == 3 || E.kind == 4 || E.kind == 9 || E.kind == 10) { TownEvents.Add(E); }
 		else if (E.kind == 11)
@@ -663,6 +669,7 @@ void FWbChain::FillAge(float Dt)
 	}
 
 	// ---- the age ----
+	// step 3: the ages the game has (the first and the second), the one being played from the core's age number
 	if (AgesV.Num() == 0)
 	{
 		static const TCHAR* Names[6] = { TEXT("The first age"), TEXT("The second age"), TEXT("The third age"), TEXT("The fourth age"), TEXT("The fifth age"), TEXT("The sixth age") };
@@ -670,29 +677,37 @@ void FWbChain::FillAge(float Dt)
 		{
 			FWbAge A;
 			A.Index = I; A.Id = FName(*FString::Printf(TEXT("age_%d"), I + 1)); A.Picture = A.Id; A.Name = Names[I];
-			A.bInGame = I == 0;
 			AgesV.Add(A);
 		}
 	}
 	{
-		FWbAge& A = AgesV[0];
-		A.bCurrent = true; A.NodesOpen = 0; A.NodesTotal = 0; A.Gate = -1;
-		for (const FWbNode& N : NodesV)
+		const int32 Number = bAge ? FMath::Clamp(C.age_number(), 1, 6) : 1;
+		AgeV = Number - 1;
+		int32 MaxAge = 0;
+		for (const FWbNode& N : NodesV) { if (N.State != EWbNodeState::Later || N.bGate) { MaxAge = FMath::Max(MaxAge, N.Age); } }
+		for (FWbAge& A : AgesV)
 		{
-			if (N.Age != 0 || N.State == EWbNodeState::Later) { continue; }
-			++A.NodesTotal; A.NodesOpen += N.State == EWbNodeState::Open ? 1 : 0;
-			if (N.bGate) { A.Gate = N.Index; }
+			A.bCurrent = A.Index == AgeV;
+			A.bInGame = A.Index <= FMath::Max(AgeV, MaxAge);
+			A.NodesOpen = 0; A.NodesTotal = 0; A.Gate = -1;
+			for (const FWbNode& N : NodesV)
+			{
+				if (N.Age != A.Index || (N.State == EWbNodeState::Later && !N.bGate)) { continue; }
+				++A.NodesTotal; A.NodesOpen += N.State == EWbNodeState::Open ? 1 : 0;
+				if (N.bGate) { A.Gate = N.Index; }
+			}
+			const bool bWas = A.bDone;
+			A.bDone = bAge && (A.Index < AgeV || (A.Index == AgeV && C.age_closed()));
+			if (A.bDone && !bWas && St.bPrimed && A.Index >= AgeV - 1 && AgeSeenNumber > 0)
+			{
+				A.DoneAt = Now; bAgeEvent = true; ++GateEvents;
+				const FName Next(*FString::Printf(TEXT("age_%d"), A.Index + 2));
+				PostWorld(EWbWorldEventKind::GateOpened, uint32(FMath::Max(0, A.Gate)), Next, FIntPoint(-1, -1), Focus);
+				PostNews(EWbNewsKind::AgeDone, Next, FString::Printf(TEXT("%s is done"), *A.Name), FIntPoint(-1, -1));
+			}
 		}
-		const bool bWas = A.bDone;
-		A.bDone = bAge && C.age_closed();
-		if (A.bDone && !bWas && St.bPrimed)
-		{
-			A.DoneAt = Now; bAgeEvent = true; ++GateEvents;
-			PostWorld(EWbWorldEventKind::GateOpened, uint32(FMath::Max(0, A.Gate)), TEXT("age_2"), FIntPoint(-1, -1), Focus);
-			PostNews(EWbNewsKind::AgeDone, TEXT("age_2"), TEXT("The first age is done"), FIntPoint(-1, -1));
-		}
-		bAgeDone = A.bDone;
-		AgeV = 0;
+		bAgeDone = AgesV[AgeV].bDone;
+		AgeSeenNumber = Number;
 	}
 	// a node that opened: the world's event (the gate's own is bigger, above)
 	for (const FWbNode& N : NodesV)

@@ -518,6 +518,36 @@ struct FWbAge
 	double DoneAt = -1e9;   // FPlatformTime::Seconds() when the gate opened
 };
 
+// ------------------------------------------------------------------------------------------------ step 3: the turn of an age
+
+/** Step 3 (the notes of step 3-second-age section 8, docs/rules/23-the-step-into-an-age.md): the step into an age as the
+ *  game plays it. The core turns the age in one tick (the age, its sources, the towns' new houses, the tree); the game
+ *  draws that over ten seconds, and everything that draws a part of it (the world's houses, the new sources, the
+ *  engines, the tray, the bar, the goal card, the guide) reads its beat from here. The world and the bar stay live;
+ *  Esc or a click on the world skips to the end (FWbChain::TurnSkip). Nothing here is game state. */
+struct FWbTurn
+{
+	bool bOn = false;           // playing now (from the turn's tick until Length, or a skip)
+	uint64 Serial = 0;          // grows with every turn begun (a reader remembers the last it saw)
+	int32 Age = 1;              // the age it steps into (FWbAge::Index: 1 the second)
+	bool bReal = false;         // the core turned (false: a script's staging of the event, `turn stage`)
+	float T = 100.0f;           // seconds since it began; Length or more once done or skipped
+	float Length = 10.0f;
+	bool bSkipped = false;
+	double SkippedAt = -1e9;    // FPlatformTime::Seconds()
+	FVector2D Focus = FVector2D::ZeroVector;   // the view's middle when it began (map tiles)
+	/** Each re-dressed house (its tile): the second it rebuilds, a ring every 0.25 s from its town's centre. */
+	TMap<FIntPoint, float> Houses;
+	/** Each source the turn placed (a clay pit, by the core's works id): the second it appears. */
+	TMap<uint32, float> Sources;
+	/** The towns whose centres re-dressed (the core's ids), with the second their wave starts (their bells). */
+	TMap<uint32, float> Towns;
+	/** 0 before At, rising to 1 over Dur seconds after; 1 once done or skipped (or when no turn plays). */
+	float Beat(float At, float Dur) const { return bOn ? FMath::Clamp((T - At) / FMath::Max(0.001f, Dur), 0.0f, 1.0f) : 1.0f; }
+	/** True while the turn plays and its clock has not reached At. */
+	bool Before(float At) const { return bOn && T < At; }
+};
+
 // ------------------------------------------------------------------------------------------------ 2b: life (for WbPeople, WbWorksLife)
 
 /** A train taking goods on or setting them down, with the works or source they go to or come from: the crane swings
@@ -796,6 +826,12 @@ public:
 	bool IsAgeDone() const { return bAgeDone; }
 	/** The gate's event is on screen (from the gate opening until age_continue). */
 	bool IsAgeEventShown() const { return bAgeEvent; }
+	// ---- step 3: the turn of an age (FWbTurn) ----
+	const FWbTurn& Turn() const { return TurnV; }
+	/** Begins the event (the core's AgeBegan; or a script's staging with bReal false). */
+	void TurnBegin(int32 NewAge, bool bReal);
+	/** Esc or a click on the world while it plays: everything at its end state at once. */
+	void TurnSkip();
 
 	// ---- life ----
 	const TArray<FWbLoadingAt>& Loading() const { return LoadingV; }
@@ -935,5 +971,9 @@ private:
 	float AutosaveInV = 300.0f;
 	double HoursV = 0.0;
 	TSharedPtr<struct FWbAgeState> AgeState;    // what the 2b fill remembers between frames
+	FWbTurn TurnV;              // step 3 (WbChainTurn.cpp)
+	int32 TurnPending = 0;      // the core's AgeBegan seen: the age it began (the event begins after the fill)
+	int32 AgeSeenNumber = 0;    // the core's age number at the last fill (0: none seen since the reset)
+	void TickTurn(float Dt);
 	TSharedPtr<struct FWbSaveState> SaveState;
 };

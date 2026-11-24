@@ -8,6 +8,7 @@
 #include "WbTools.h"
 #include "WbChainDraw.h"
 #include "WbTune.h"
+#include "Ui/WbUiCore.h"     // step 3: FWbUiPictures (a picture the atlas has)
 
 #include <algorithm>
 
@@ -150,6 +151,7 @@ void FWbChain::Tick(float Dt)
 	Fill();
 	FillAge(Dt);     // 2b: towns, fuel, passengers, goods on the move, the age, the guide
 	}
+	TickTurn(Dt);    // step 3: the turn of an age, as it plays (WbChainTurn.cpp)
 	TickSaves(Dt);   // 2b: the autosave
 	const double Now = FPlatformTime::Seconds();
 	for (int32 I = NewsV.Num() - 1; I >= 0; --I)
@@ -376,12 +378,14 @@ void FWbChain::Fill()
 		S.Kind = bCamp ? EWbSiteKind::Source : EWbSiteKind::Works;
 		S.Id = W.id; S.WorksKind = -1;
 		for (const FWbWorksKind& Wk : WorksKindsV) { if (!bCamp && Wk.CoreKind == W.kind) { S.WorksKind = Wk.Index; } }
-		S.Source = W.kind == 0 ? 0 : W.kind == 2 ? 1 : W.kind == 3 ? 2 : -1;
+		S.Source = W.kind == 0 ? 0 : W.kind == 2 ? 1 : W.kind == 3 ? 2 : W.kind == 5 ? 3 /* step 3: a clay pit */ : -1;
 		S.KindId = W.kind == 0 ? FName(TEXT("camp")) : W.kind == 2 ? FName(TEXT("pit")) : W.kind == 3 ? FName(TEXT("mine")) : FName(UTF8_TO_TCHAR(Kd.key.c_str()));
 		S.Picture = bCamp ? FName(*(FString(TEXT("site_")) + S.KindId.ToString())) : FName(*(FString(TEXT("works_")) + S.KindId.ToString()));
+		// step 3: the clay pit's picture is the art's works_clay_pit (no site_ picture of its own)
+		if (bCamp && !FWbUiPictures::Get().Has(S.Picture)) { const FName Wp(*(FString(TEXT("works_")) + S.KindId.ToString())); if (FWbUiPictures::Get().Has(Wp)) { S.Picture = Wp; } }
 		S.Name = W.kind == 0 ? FString(TEXT("Camp")) : FString(UTF8_TO_TCHAR(Kd.name.c_str()));
 		S.Tiles = FIntRect(W.x, W.y, W.x + W.w, W.y + W.h);
-		S.Anchor = Anchor(S.Tiles, bCamp ? (W.kind == 2 ? 1500.0 : 900.0) : (W.kind == 4 ? 3200.0 : 2000.0));
+		S.Anchor = Anchor(S.Tiles, bCamp ? (W.kind == 2 ? 1500.0 : 900.0) : (W.kind == 4 || W.kind == 6 || W.kind == 7 ? 3200.0 : 2000.0));     // step 3: the brickworks' and steelworks' chimneys are tall
 		const int32 Cap = Kd.pile_cap;
 		const int32 InCap = W.kind == 1 ? FMath::Max(Cap, 60) : wbg::Core::input_pile_shown();
 		for (const wbg::GoodCount& G : W.input) { S.Inputs.Add(Count(G.good, G.count, InCap)); }

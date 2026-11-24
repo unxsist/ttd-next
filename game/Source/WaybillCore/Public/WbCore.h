@@ -152,7 +152,8 @@ namespace wbg
 	};
 	enum class HouseKind : u8 { Cottage = 0, Terrace = 1, Shop = 2, Inn = 3, Farm = 4, Church = 5, TownHall = 6, Square = 7, Count = 8 };
 	struct House { i32 x = 0, y = 0; HouseKind kind = HouseKind::Cottage; u8 facing = 1; float yaw_deg = 0, z = 0; u32 town = 0; u32 variant = 0; u8 zone = 0;
-		bool site = false; float site_progress = 0; /* 2b: a building site: kind is what it becomes, progress 0..1 */ };
+		bool site = false; float site_progress = 0; /* 2b: a building site: kind is what it becomes, progress 0..1 */
+		u8 age = 1; /* step 3: the age it was built (or re-dressed) in: 2 the second age's look (HouseInfo::age) */ };
 	/** fields (docs/rules/12-fields.md): a farm field on a land tile. crop: 0 wheat, 1 barley, 2 green, 3 ploughed, 4 hay,
 	 *  5 pasture. edge[e] by edge (0 W, 1 E, 2 S, 3 N): 0 none, 1 hedge, 2 fence, 3 wall, 4 gate (each shared edge is given
 	 *  to one tile only). */
@@ -311,6 +312,9 @@ namespace wbg
 	/** state: 0 later, 1 waiting (can be selected), 2 selected, 3 open. opens: wb::Unlock (0 signals, 1 tender engine,
 	 *  2 long bridges, 3 tunnels). */
 	struct NodeInfo { u32 id = 0; std::string key, name; u8 state = 0; i32 col = 0, row = 0; std::vector<u32> after; std::vector<u8> opens; std::vector<DeedInfo> deeds; u64 opened_tick = 0; u8 age = 1; bool gate = false; /* 2b */ };
+	/** The core's chain event kinds (wb::ChainEventKind) by name, as ChainEventInfo::kind carries them. */
+	enum ChainEv : u8 { EvFirstArrival = 0, EvFirstMade = 1, EvNodeOpened = 2, EvTownGrew = 3, EvHouseBuilt = 4, EvAgeClosed = 5, EvCoalOut = 6, EvCoalBack = 7,
+		EvSourceWoke = 8, EvSiteStarted = 9, EvHouseRebuilt = 10, EvCoalLow = 11, /* step 3 */ EvAgeBegan = 12, EvTownRedressed = 13 };
 	/** kind: 0 first arrival of a good at a station, 1 a works' first unit, 2 a node opened. */
 	struct ChainEventInfo { u64 seq = 0, tick = 0; u8 kind = 0; u8 good = 0; u32 station = 0, works = 0, node = 0, train = 0; i32 x = 0, y = 0; u32 town = 0; u8 tier = 0; /* 2b */ };
 

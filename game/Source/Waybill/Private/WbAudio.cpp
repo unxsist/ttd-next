@@ -997,13 +997,17 @@ void UWbAudio::TickMusic(float Dt)
 	if (T.F(TEXT("audio.music"), 1.0f) > 0.5f && G && G->Settings().MusicPct > 0 && !(G->GetWarmup() && G->GetWarmup()->IsBusy()))
 	{
 		Want = G->InGame() ? TEXT("music/game") : TEXT("music/title");
+		// step 3: the turn's own short piece over the game tune while it plays (only when the piece exists: else the
+		// game tune goes on as it was)
+		if (bTurnMusic && G->InGame() && Wave(TEXT("music/age_turn"), true)) { Want = TEXT("music/age_turn"); }
 	}
 	if (Now >= DuckUntil) { DuckDepth = 0.0f; }
 	const float Set = G ? FMath::Square(G->Settings().MusicPct / 100.0f) : 0.0f;     // 60 % (the default): 0.36
 	float Target = Want.IsEmpty() ? 0.0f : T.F(TEXT("audio.music_level"), 0.5f) * Set * (1.0f - DuckDepth);
 	if (Want != MusicNow) { Target = 0.0f; }
 	// fades: out quickly when the tune changes or under a duck, in slowly
-	MusicVol = Smooth(MusicVol, Target, Dt, Target < MusicVol ? (Want != MusicNow ? 0.6f : 0.35f) : T.F(TEXT("audio.music_fade_in_s"), 2.0f));
+	const bool bTurnPiece = Want == TEXT("music/age_turn") || MusicNow == TEXT("music/age_turn");
+	MusicVol = Smooth(MusicVol, Target, Dt, Target < MusicVol ? (Want != MusicNow ? (bTurnPiece ? 0.15f : 0.6f) : 0.35f) : (bTurnPiece ? 0.1f : T.F(TEXT("audio.music_fade_in_s"), 2.0f)));
 	auto Rest = [&]() { return MusicNow.EndsWith(TEXT("title")) ? T.F(TEXT("audio.music_title_rest_s"), 25.0f) : T.F(TEXT("audio.music_rest_s"), 40.0f); };
 	if (Want != MusicNow && MusicVol < 0.005f)
 	{
@@ -1036,6 +1040,45 @@ void UWbAudio::TickMusic(float Dt)
 		}
 	}
 	if (MusicComp) { MusicComp->SetVolumeMultiplier(FMath::Max(0.001f, MusicVol)); }
+}
+
+// ------------------------------------------------------------------------------------------------ step 3: named cues
+
+namespace { TMap<FString, int32> GCueCounts; }
+
+void UWbAudio::Cue(const FString& Name, const FVector& At, float Vol, uint32 Place)
+{
+	++GCueCounts.FindOrAdd(Name);
+	UWbAudio* A = GAudio;
+	if (!A || !A->bOn || !A->bHaveDevice || !A->Wave(Name, true)) { return; }
+	if (!A->Due(FString::Printf(TEXT("%s#%u"), *Name, Place), 0.25)) { return; }
+	const float Heard = A->ViewGain(At);
+	if (Heard <= 0.01f) { return; }
+	A->Play(Name, Vol * Heard, A->Rng.FRandRange(0.96f, 1.04f), &At, TEXT("works"));
+}
+
+void UWbAudio::CueUi(const FString& Name, float Vol)
+{
+	++GCueCounts.FindOrAdd(Name);
+	UWbAudio* A = GAudio;
+	if (!A || !A->bOn || !A->bHaveDevice || !A->Wave(Name, true)) { return; }
+	if (!A->Due(Name, 0.08)) { return; }
+	A->Play(Name, Vol, A->Rng.FRandRange(0.97f, 1.03f), nullptr, TEXT("ui"));
+}
+
+void UWbAudio::TurnMusic(bool bOn)
+{
+	if (bOn) { ++GCueCounts.FindOrAdd(TEXT("music/age_turn")); }
+	UWbAudio* A = GAudio;
+	if (!A) { return; }
+	A->bTurnMusic = bOn;
+	A->TurnMusicSince = FPlatformTime::Seconds();
+}
+
+int32 UWbAudio::CueCount(const FString& Name)
+{
+	const int32* N = GCueCounts.Find(Name);
+	return N ? *N : 0;
 }
 
 // ------------------------------------------------------------------------------------------------ the tour (measuring)

@@ -486,6 +486,7 @@ void FWbHud::Paint(FSlateWindowElementList& Out, int32& Layer, const FVector2f& 
 			Recipe();     // round 2: how a good is made, over the hovered chip or deed
 			StockCard();     // n4-stock: the card of the good under the pointer (Ui/WbStock.cpp)
 			AliveDraw(Dt);     // ui-alive: the flying pictures and the flourishes, over all but a hover's name
+			AgeTurn(Dt);    // step 3: the turn of an age (Ui/WbAgeTurn.cpp)
 			AgeEnd(Dt);     // ui-alive: the end of the age, the card that stays (Ui/WbAgeEnd.cpp)
 			if (const int32 Lt = CVarWbLiveTest.GetValueOnGameThread())
 			{

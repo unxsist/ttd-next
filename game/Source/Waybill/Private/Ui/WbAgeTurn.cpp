@@ -1,0 +1,263 @@
+// Step 3 (game-age2): the turn of an age in the interface (the notes of step 3-second-age section 8, FWbTurn in WbChain.h).
+//
+// Second by second, in the ticket office character (art/2d/ui3/char_ticket), never a pop-up and never a dim over the
+// world: the gate's medallion lifts from the goal card (0.0), becomes the closed age's ticket and its nodes print as
+// stamps in one quick run (0.4 to 1.2), the ticket turns like a page and shows the new age, its numeral and its name in
+// one line at the top centre (1.2 to 2.0); the stock tray grows the age's wells (4.0, WbStock.cpp holds them until
+// then); the bar wakes (5.5 the Works button with what is in it, 6.0 the research button's numeral turns, 6.5 the
+// bridge button shows the viaduct under its padlock); the goal card comes back as a page with the new node (7.0,
+// WbTray.cpp); the guide's ghost and its ring on the Works button come at 9.0 (WbTray.cpp, WbFirst.cpp) while the
+// ticket slides into the research button. The bar and the world take every click throughout; Esc or a click on the
+// world skips to the end state (FWbChain::TurnSkip: no ticket, no ring left).
+#include "Ui/WbHud.h"
+#include "Ui/WbUiLang.h"
+#include "WbAudio.h"
+#include "WbChain.h"
+#include "WbCommon.h"
+#include "WbCore.h"
+#include "WbGame.h"
+#include "WbLand.h"
+#include "WbCamera.h"
+#include "WbTune.h"
+
+namespace
+{
+	const TCHAR* GTurnRoman[] = { TEXT("I"), TEXT("II"), TEXT("III"), TEXT("IV"), TEXT("V"), TEXT("VI") };
+	/** The line on the new age's ticket: its number and its name (English; the language table has the Dutch). */
+	const TCHAR* GTurnName[] = { TEXT("The first age"), TEXT("The second age: steel"), TEXT("The third age"), TEXT("The fourth age"), TEXT("The fifth age"), TEXT("The sixth age") };
+
+	/** The goods an age brings into the stock tray: their wells come in at 4.0 s (bricks to spend, steel locked). */
+	void AgeGoods(int32 Age, TArray<FName>& Out)
+	{
+		if (Age == 1) { Out = { FName(TEXT("bricks")), FName(TEXT("steel")) }; }
+	}
+}
+
+bool FWbHud::TurnHidesGood(int32 Good) const
+{
+	return Game && Game->Chain().Turn().Before(4.0f) && TurnGoods.Contains(Good);
+}
+
+void FWbHud::TurnTicket(const FWbRect& R, int32 Face, float Stamps)
+{
+	const FWbLook& L = D.L;
+	const FWbChain& Ch = Game->Chain();
+	const FWbTurn& Tn = Ch.Turn();
+	const int32 Age = FMath::Clamp(Face == 0 ? Tn.Age - 1 : Tn.Age, 0, 5);
+	// the card: a ticket with its double rule and the paper's grain
+	for (const FWbShadowLayer& Sl : L.ShadowLift) { D.Shadow(R, Sl, 4.0f); }
+	D.Ticket(R, L.CardSolid, L.Notch, L.Edge, 2);
+	D.Paper(R.Inset(2.0f));
+	// the numeral in its ring at the left (the new age: teal, or the age's own printed ticket when the art has it)
+	const float Rs = R.H - 26.0f;
+	const FWbRect Nr(R.X + 16.0f, R.Y + 13.0f, Rs, Rs);
+	const FName Art(*FString::Printf(TEXT("age_ticket_%d"), Age + 1));
+	if (Face == 1 && FWbUiPictures::Get().Has(Art)) { D.Picture(Art, Nr.Inset(-4.0f)); }
+	else
+	{
+		D.Fill(Nr, Face == 1 ? L.Accent : L.CardSolid, Rs * 0.5f);
+		D.Stroke(Nr, Face == 1 ? L.Accent : L.Rule.MulA(0.8f), Rs * 0.5f, 2.0f, false);
+		D.Stroke(Nr.Inset(3.5f), Face == 1 ? FWbCol::Hex(0xEEDFBC, 0.85f) : L.Rule.MulA(0.45f), Rs * 0.5f - 3.5f, 1.0f, false);
+		D.TextBox(Nr.X, Nr.Y, Nr.H, GTurnRoman[Age], L.Number(Rs * 0.46f), Face == 1 ? FWbCol::Hex(0xF4E9CD) : L.Ink, Nr.W, 0.5f);
+	}
+	const float Tx = Nr.R() + 16.0f, Tw = R.R() - 18.0f - Tx;
+	if (Face == 0)
+	{
+		// the closed age: its name in small capitals, its nodes in a row, each stamped as the run passes it
+		D.TextBox(Tx, R.Y + 12.0f, 18.0f, GTurnName[Age], L.Label(11.0f), L.Ink2, Tw, 0.0f);
+		TArray<const FWbNode*> Nodes;
+		for (const FWbNode& N : Ch.Nodes()) { if (N.Age == Age && (N.State != EWbNodeState::Later || N.bGate)) { Nodes.Add(&N); } }
+		const int32 Nn = Nodes.Num();
+		if (Nn > 0)
+		{
+			const float Gap = 4.0f, Ds = FMath::Min(30.0f, (Tw - (Nn - 1) * Gap) / Nn);
+			for (int32 i = 0; i < Nn; ++i)
+			{
+				const FWbRect Cr(Tx + i * (Ds + Gap), R.Y + 36.0f, Ds, Ds);
+				D.Fill(Cr, L.Well, Ds * 0.5f);
+				D.Stroke(Cr, L.Edge, Ds * 0.5f, 1.0f);
+				D.Picture(Nodes[i]->Picture, Cr.Inset(2.5f), FWbCol(1, 1, 1, 0.6f));
+				const float K = FMath::Clamp(Stamps * float(Nn + 2) - float(i), 0.0f, 1.0f);     // one after another
+				if (K > 0.0f)
+				{
+					D.PushXf(FVector2f(0.0f, 0.0f), 1.6f - 0.6f * WbEase::Out(K), FVector2f(Cr.X + Ds * 0.5f, Cr.Y + Ds * 0.5f), K);
+					D.Stamp(Cr.X + Ds * 0.5f, Cr.Y + Ds * 0.5f, Ds * 0.95f);
+					D.PopXf();
+				}
+			}
+		}
+	}
+	else
+	{
+		// the new age: its name in one line, the condensed capitals of a card's heading; a printed rule under it with
+		// the goods the age brings, small
+		D.TextBox(Tx, R.Y + 14.0f, 30.0f, GTurnName[Age], L.Head(22.0f), L.Ink, Tw, 0.0f);
+		D.Leader(Tx, Tx + Tw, R.Y + 50.0f, 0.8f);
+		TArray<FName> Goods;
+		AgeGoods(Age, Goods);
+		float Gx = Tx;
+		const int32 Clay = Ch.GoodIndex(TEXT("clay"));
+		if (Clay >= 0) { Goods.Insert(TEXT("clay"), 0); }
+		for (const FName& G : Goods)
+		{
+			const int32 Gi = Ch.GoodIndex(G);
+			const FWbGood* Gd = Ch.Good(Gi);
+			if (!Gd) { continue; }
+			D.Picture(Gd->Picture, FWbRect(Gx, R.Y + 56.0f, 22.0f, 22.0f));
+			Gx += 28.0f;
+		}
+	}
+}
+
+void FWbHud::AgeTurn(float Dt)
+{
+	FWbChain& Ch = Game->Chain();
+	const FWbTurn& Tn = Ch.Turn();
+	const FWbLook& L = D.L;
+	if (Tn.Serial != TurnSeen)
+	{
+		// a turn began: learn what it brings; the closed age's card no longer pops (it is the ticket's first face, and the
+		// tree's page I keeps it), and the gate's medallion is the ticket's
+		TurnSeen = Tn.Serial; TurnShownT = -1.0f; TurnGoods.Reset(); TurnRingAt.Reset();
+		TArray<FName> Ids;
+		AgeGoods(Tn.Age, Ids);
+		for (const FName& Id : Ids) { const int32 G = Ch.GoodIndex(Id); if (G >= 0) { TurnGoods.Add(G); } }
+		if (Tn.bOn) { bAgeCard = false; bAgeCardPending = false; Cheers.RemoveAll([](const FCheer& C) { return C.Kind == EWbCheer::Age; }); }
+	}
+	// each new source a teal ring on the ground as it appears, breathing for turn.ring_s (30 s); a skip takes them away
+	if (Tn.bSkipped) { TurnRingAt.Reset(); }
+	else if (Tn.bOn) { for (const auto& KV : Tn.Sources) { if (Tn.T >= KV.Value && !TurnRingAt.Contains(KV.Key)) { TurnRingAt.Add(KV.Key, D.M.Now); } } }
+	TurnRings();
+	if (!Tn.bOn || !Game->InGame()) { TurnShownT = -1.0f; return; }
+	const float T = Tn.T;
+	auto Passed = [&](float At) { return !Tn.bSkipped && TurnShownT < At && T >= At; };
+	// ---- the beats that start something elsewhere, each once as the clock passes it
+	if (Passed(4.0f))
+	{
+		// the tray grows its new wells (WbStock.cpp shows them from now): each bumps as it comes
+		for (int32 G : TurnGoods) { D.M.Kick(StockBumpKey(G), 320.0f); }
+		UiSound(WbUiSnd::TrayOpen);
+		UWbAudio::CueUi(TEXT("ui/well_new"));
+	}
+	if (Passed(5.5f))
+	{
+		// the Works button wakes: it lifts, rings spread, and what the age put in it pops over it
+		WokeAt.Add(TEXT("tool_works"), D.M.Now);
+		FUnlocked U; U.Button = TEXT("tool_works");
+		for (const FWbWorksKind& K : Ch.WorksKinds()) { if (!K.bLocked && (K.Id == TEXT("brickworks"))) { U.Pictures.Add(K.Picture); } }
+		if (U.Pictures.Num() == 0) { U.Pictures.Add(TEXT("works_brickworks")); }
+		U.Life = 3.2f;
+		Unlocked.Add(U);
+		UWbAudio::CueUi(TEXT("ui/button_wake"));
+	}
+	if (Passed(6.0f)) { UWbAudio::CueUi(TEXT("ui/button_wake"), 0.7f); }     // the research button's numeral turns (WbBar.cpp draws it)
+	if (Passed(6.5f))
+	{
+		// the bridge button: the viaduct the age brings, under its padlock, over it for a moment
+		FUnlocked U; U.Button = TEXT("tool_bridge"); U.Pictures.Add(FWbUiPictures::Get().Has(TEXT("pic_viaduct")) ? FName(TEXT("pic_viaduct")) : FName(TEXT("pic_bridge"))); U.bLocked = true; U.Life = 2.4f;
+		Unlocked.Add(U);
+		UWbAudio::CueUi(TEXT("ui/button_wake"), 0.7f);
+	}
+	if (Passed(7.0f)) { UiSound(WbUiSnd::TrayOpen); }     // the goal card comes back as a page (WbTray.cpp)
+	TurnShownT = T;
+	if (Tn.bSkipped) { return; }
+
+	// ---- the ticket
+	const float Tw = 470.0f, Th = 86.0f;
+	const FVector2f Home(FMath::RoundToFloat(W * 0.5f), FMath::RoundToFloat(L.Margin + Th * 0.5f));
+	const FWbNode* GateN = nullptr;
+	if (Ch.Ages().IsValidIndex(Tn.Age - 1)) { const int32 Gi = Ch.Ages()[Tn.Age - 1].Gate; if (Ch.Nodes().IsValidIndex(Gi)) { GateN = &Ch.Nodes()[Gi]; } }
+	if (T < 0.45f)
+	{
+		// the gate's medallion lifts from where the goal card stood to the top centre
+		const float U = WbEase::InOut(FMath::Clamp(T / 0.45f, 0.0f, 1.0f));
+		const FVector2f From = GoalPicRect.W > 0.0f ? FVector2f(GoalPicRect.X + GoalPicRect.W * 0.5f, GoalPicRect.Y + GoalPicRect.H * 0.5f) : FVector2f(L.Margin + 70.0f, H - L.BarBottom - 70.0f);
+		const FVector2f To(Home.X - Tw * 0.5f + 16.0f + (Th - 26.0f) * 0.5f, Home.Y);
+		const FVector2f Mid = (From + To) * 0.5f + FVector2f(0.0f, -80.0f);
+		const FVector2f P = From * ((1.0f - U) * (1.0f - U)) + Mid * (2.0f * (1.0f - U) * U) + To * (U * U);
+		const float Size = FMath::Lerp(96.0f, Th - 26.0f, U);
+		const FWbRect M(P.X - Size * 0.5f, P.Y - Size * 0.5f, Size, Size);
+		for (const FWbShadowLayer& Sl : L.ShadowLift) { D.Shadow(M, Sl, Size * 0.5f); }
+		D.Fill(M, L.CardSolid, Size * 0.5f);
+		D.Stroke(M, L.Rule.MulA(0.8f), Size * 0.5f, 2.0f, false);
+		if (GateN) { D.Picture(GateN->Picture, M.Inset(Size * 0.16f)); }
+		return;
+	}
+	// the ticket unfolds from the medallion (0.45 to 0.75), its stamps print (0.6 to 1.2), it turns (1.2 to 2.0)
+	float Wn = Tw;
+	if (T < 0.75f) { Wn = FMath::Lerp(Th, Tw, WbEase::Out((T - 0.45f) / 0.3f)); }
+	int32 Face = 0;
+	float Squash = 1.0f;
+	if (T >= 1.2f)
+	{
+		const float U = FMath::Clamp((T - 1.2f) / 0.8f, 0.0f, 1.0f);
+		Face = U < 0.5f ? 0 : 1;
+		Squash = FMath::Max(0.02f, FMath::Abs(FMath::Cos(U * PI)));
+	}
+	const FWbRect Full(Home.X - Tw * 0.5f, Home.Y - Th * 0.5f, Tw, Th);
+	// 9.0 to 10.0: it slides into the research button and is gone
+	float Alpha = 1.0f, Shrink = 1.0f;
+	FVector2f Off(0.0f, 0.0f);
+	if (T >= 9.0f)
+	{
+		const float U = WbEase::InOut(FMath::Clamp((T - 9.0f) / 0.9f, 0.0f, 1.0f));
+		const FWbRect* Rb = BarButtons.Find(TEXT("research_open"));
+		const FVector2f To = Rb ? FVector2f(Rb->X + Rb->W * 0.5f, Rb->Y + Rb->H * 0.5f) : FVector2f(W * 0.5f, H - 40.0f);
+		Off = (To - Home) * U;
+		Shrink = FMath::Lerp(1.0f, 0.1f, U);
+		Alpha = 1.0f - FMath::Clamp((U - 0.75f) / 0.25f, 0.0f, 1.0f);
+		if (Alpha <= 0.0f) { return; }
+	}
+	D.PushXf(Off, Shrink, Home, Alpha);
+	// the turn: the card narrows to its edge and opens again on its other face (the content is cut by its edges)
+	const float Vw = Wn * Squash;
+	const FWbRect Vis(Home.X - Vw * 0.5f, Full.Y, Vw, Th);
+	FWbRect Draw = Full;
+	if (T < 0.75f) { Draw = FWbRect(Home.X - Wn * 0.5f, Full.Y, Wn, Th); }
+	if (Squash < 1.0f || T < 0.75f)
+	{
+		D.PushClip(FWbRect(Vis.X, Vis.Y - 24.0f, Vis.W, Vis.H + 48.0f));
+	}
+	TurnTicket(Draw, Face, FMath::Clamp((T - 0.6f) / 0.6f, 0.0f, 1.0f));
+	if (Squash < 1.0f)
+	{
+		// the edge that turns catches the light
+		const float Shade = 1.0f - Squash;
+		D.Fill(FWbRect(Vis.X, Vis.Y, Vis.W, Vis.H), FWbCol::Hex(0x34372A, 0.25f * Shade));
+	}
+	if (Squash < 1.0f || T < 0.75f) { D.PopClip(); }
+	D.PopXf();
+}
+
+void FWbHud::TurnRings()
+{
+	if (TurnRingAt.Num() == 0 || !Game->GetRig() || !Game->InGame()) { return; }
+	const float Life = FWbTune::Get().F(TEXT("turn.ring_s"), 30.0f);
+	const FWbLook& L = D.L;
+	for (auto It = TurnRingAt.CreateIterator(); It; ++It)
+	{
+		const float Age = float(D.M.Now - It.Value());
+		const FWbSite* S = Game->Chain().Site(EWbSiteKind::Source, It.Key());
+		if (Age > Life || !S) { It.RemoveCurrent(); continue; }
+		// lying on the ground round its footprint (its four corners projected), breathing slowly; it widens in as it
+		// comes and fades over its last five seconds
+		const FIntRect& T = S->Tiles;
+		FVector2f Lo(1e9f, 1e9f), Hi(-1e9f, -1e9f);
+		int32 In = 0;
+		for (const FIntPoint& Cn : { T.Min, FIntPoint(T.Max.X, T.Min.Y), T.Max, FIntPoint(T.Min.X, T.Max.Y) })
+		{
+			FVector2f Q;
+			const FVector At = Wb::ToUE(Cn.X, Cn.Y, Game->GetLand() ? Game->GetLand()->SurfaceLevel(Cn.X, Cn.Y) : 0.0);
+			if (Game->GetRig()->Project(At, Q)) { Q /= Scale; Lo = FVector2f(FMath::Min(Lo.X, Q.X), FMath::Min(Lo.Y, Q.Y)); Hi = FVector2f(FMath::Max(Hi.X, Q.X), FMath::Max(Hi.Y, Q.Y)); ++In; }
+		}
+		if (In < 4) { continue; }
+		const float B = 0.5f + 0.5f * FMath::Sin(float(D.M.Now) * 2.0f * PI / 2.2f + float(It.Key() % 7));
+		const float Come = WbEase::Out(FMath::Clamp(Age / 0.6f, 0.0f, 1.0f));
+		const float Fade = FMath::Clamp((Life - Age) / 5.0f, 0.0f, 1.0f) * Come;
+		const float Grow = (16.0f + 6.0f * B) + 40.0f * (1.0f - Come);
+		const FWbRect Ring(Lo.X - Grow, Lo.Y - Grow * 0.6f, Hi.X - Lo.X + 2.0f * Grow, Hi.Y - Lo.Y + 1.2f * Grow);
+		const float Rr = Ring.H * 0.5f;
+		D.Stroke(Ring.Inset(-1.5f), FWbCol(1.0f, 1.0f, 1.0f, (0.3f + 0.2f * B) * Fade), Rr, 4.0f, false);
+		D.Stroke(Ring, L.Accent.WithA((0.6f + 0.35f * B) * Fade), Rr, 2.5f, false);
+	}
+}

@@ -10,6 +10,8 @@
 #include "WbRail.h"
 
 #include "WbTune.h"
+#include "WbAudio.h"     // step 3: the turn's whistles
+#include "WbChain.h"
 
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Misc/App.h"
@@ -394,6 +396,28 @@ void AWbTrains::Draw(float Alpha)
 		}
 	}
 	// 2b (game-age): a train out of coal crawls with thin steam (told apart at a glance): the steam is told which
+	// step 3: the turn of an age: every engine in view gives one whistle and a burst of steam, one after another between
+	// turn.whistle_at_s and turn.whistle_end_s (each engine its own moment, by its id)
+	{
+		const FWbTurn& Tn = Game->Chain().Turn();
+		if (Tn.Serial != TurnSerialSeen) { TurnSerialSeen = Tn.Serial; TurnWhistled.Reset(); }
+		if (Tn.bOn && !Tn.bSkipped && Game->GetRig())
+		{
+			const float W0 = FWbTune::Get().F(TEXT("turn.whistle_at_s"), 4.0f), W1 = FWbTune::Get().F(TEXT("turn.whistle_end_s"), 6.5f);
+			const FVector Focus = Game->GetRig()->GetView().Focus;
+			const double Near = Game->GetRig()->TilesAcross() * Wb::TileUU * 0.6;
+			for (const auto& E : Engines)
+			{
+				if (TurnWhistled.Contains(E.Key) || FVector::Dist2D(E.Value, Focus) > Near) { continue; }
+				const float At = W0 + (W1 - W0 - 0.4f) * float((E.Key * 2654435761u) % 1000u) / 1000.0f;
+				if (Tn.T < At) { continue; }
+				TurnWhistled.Add(E.Key);
+				UWbAudio::Cue(TEXT("train/steam_whistle"), E.Value, 0.8f, E.Key);
+				UWbAudio::Cue(TEXT("age2/steam_burst"), E.Value, 0.7f, E.Key);
+				AWbLife::Burst.Add(E.Key, FPlatformTime::Seconds() + 0.8);
+			}
+		}
+	}
 	AWbLife::ThinSteam.Reset();
 	for (const wbg::TrainInfo& Ti : Core.train_infos()) { if (Ti.crawling) { AWbLife::ThinSteam.Add(Ti.id); } }
 	Steam(DtSteam, Chimneys, Speeds);

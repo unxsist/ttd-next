@@ -38,6 +38,8 @@ private:
 	UPROPERTY(Transient) TArray<TObjectPtr<UInstancedStaticMeshComponent>> Kinds;
 	TArray<FTransform> Xf[24 * 4];      // NumMeshes * MaxLiveries in WbTrains.cpp (hero-3: 14 with the wagon loads; 2a: 18 with the chain's wagon and loads)
 	TMap<uint32, FVector> Engines;
+	uint64 TurnSerialSeen = 0;     // step 3: the turn of an age whose whistles are blown ...
+	TSet<uint32> TurnWhistled;     // ... and the engines that have
 	int32 Drawn = 0;
 	// fix-2a: motion vectors. Each instance's key (train id, vehicle, part) beside Xf, and each component's last frame
 	TArray<TArray<uint64>> XfKeys;

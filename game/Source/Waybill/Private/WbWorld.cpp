@@ -384,6 +384,30 @@ FName AWbWorld::HouseMesh(wbg::HouseKind Kind, uint32 Variant)
 	}
 }
 
+FName AWbWorld::HouseMeshAged(wbg::HouseKind Kind, uint32 Variant, int32 Age) const
+{
+	if (Age >= 2 && Game)
+	{
+		// step 3: the second age's houses (art-age2: the notes of step 3-second-age section 13), a and b where the art has both
+		static const TCHAR* const Ab[2] = { TEXT("a"), TEXT("b") };
+		FName N;
+		switch (Kind)
+		{
+		case wbg::HouseKind::Cottage: N = FName(*FString::Printf(TEXT("house_villa2_%s"), Ab[Variant % 2])); break;
+		case wbg::HouseKind::Terrace: N = FName(*FString::Printf(TEXT("house_terrace2_%s"), Ab[Variant % 2])); break;
+		case wbg::HouseKind::Shop: N = FName(*FString::Printf(TEXT("house_shop2_%s"), Ab[Variant % 2])); break;
+		default: break;
+		}
+		if (!N.IsNone())
+		{
+			if (Game->Assets().HasArt(N)) { return N; }
+			const FString Sa = N.ToString().LeftChop(1) + TEXT("a");     // only the a variant made yet
+			if (Game->Assets().HasArt(FName(*Sa))) { return FName(*Sa); }
+		}
+	}
+	return HouseMesh(Kind, Variant);
+}
+
 // -------------------------------------------------------------------------------------------------------- the town's fabric
 
 namespace
@@ -556,6 +580,7 @@ void AWbWorld::RebuildAll()
 {
 	PendingWorld.Reset(); PendingFields.Reset();     // fix-2a: all of it is drawn now
 	Rising.Reset(); SitesDrawn.Reset(); bGrowPrimed = false;     // 2b: a new map or a loaded game: nothing settles
+	TurnHouses.Reset(); bTurnHeld = false; TurnReleasedAt = -1.0;     // step 3 (a turn that is under way keeps its serial: it is not begun again)
 	W = Game->Core().width();
 	H = Game->Core().height();
 	ChunksX = (W + Chunk - 1) / Chunk;
@@ -605,14 +630,15 @@ void AWbWorld::Rebuild(const TArray<FIntPoint>& Tiles)
 	QueuedFrame = GFrameCounter;
 }
 
-bool AWbWorld::HouseInstance(int32 X, int32 Y, FName& OutKey, FTransform& OutXf) const
+bool AWbWorld::HouseInstance(int32 X, int32 Y, FName& OutKey, FTransform& OutXf, int32 AgeOverride) const
 {
 	const wbg::Core& Core = Game->Core();
 	if (X < 0 || Y < 0 || X >= W || Y >= H || !Core.tile(X, Y).house) { return false; }
 	const wbg::House Hs = Core.house(X, Y);
 	if (Hs.site) { return false; }
-	// the model by kind and variant; its colours by the variant's other bits (four livery sets a model)
-	const FName Mn = HouseMesh(Hs.kind, Hs.variant);
+	// the model by kind, variant and (step 3) the age it was built in; its colours by the variant's other bits (four
+	// livery sets a model)
+	const FName Mn = HouseMeshAged(Hs.kind, Hs.variant, AgeOverride > 0 ? AgeOverride : int32(Hs.age));
 	const int32 Sets = FMath::Clamp(int32(FWbTune::Get().F(TEXT("town.livery_sets"), 4.0f)), 1, 8);
 	OutKey = Game->Assets().HasArt(Mn) ? FName(*FString::Printf(TEXT("%s#%d"), *Mn.ToString(), int32((Hs.variant >> 2) % uint32(Sets)))) : Mn;
 	// mirrored across its own X axis by one more bit (the art's note: no lettering, ends joinable)
@@ -682,6 +708,7 @@ void AWbWorld::TickGrow()
 		X.SetScale3D(FVector(1.0, 1.0, FMath::Max(0.02, Sz)));
 		B.FindOrAdd(G.Mesh).Add(X);
 	}
+	TickTurnHouses(B);     // step 3: the turn's wave
 	for (auto It = Rising.CreateIterator(); It; ++It)
 	{
 		FGrowHouse& Hh = It.Value();
@@ -721,6 +748,76 @@ void AWbWorld::TickGrow()
 		if (Comp->GetInstanceCount() == KV.Value.Num()) { Comp->BatchUpdateInstancesTransforms(0, KV.Value, true, true, true); }
 		else { Comp->ClearInstances(); Comp->AddInstances(KV.Value, false, true, false); }
 	}
+}
+
+void AWbWorld::TickTurnHouses(TMap<FName, TArray<FTransform>>& B)
+{
+	const FWbTurn& Tn = Game->Chain().Turn();
+	const wbg::Core& Core = Game->Core();
+	auto QueueChunk = [this](const FIntPoint& T) { PendingWorld.AddUnique((T.Y / Chunk) * ChunksX + T.X / Chunk); QueuedFrame = GFrameCounter - 1; };
+	if (Tn.Serial != TurnSerial)
+	{
+		// a turn began: every re-dressed house is taken out of its chunk and drawn here, the old one until its moment
+		TurnSerial = Tn.Serial;
+		for (const auto& KV : TurnHouses) { QueueChunk(KV.Key); }
+		TurnHouses.Reset(); bTurnHeld = false; TurnReleasedAt = -1.0;
+		if (Tn.bOn)
+		{
+			for (const auto& KV : Tn.Houses)
+			{
+				FTurnHouse Th;
+				Th.At = KV.Value;
+				FTransform Xn;
+				if (!HouseInstance(KV.Key.X, KV.Key.Y, Th.OldKey, Th.Xf, 1) || !HouseInstance(KV.Key.X, KV.Key.Y, Th.NewKey, Xn, Tn.bReal ? 0 : 2)) { continue; }
+				TurnHouses.Add(KV.Key, Th);
+				QueueChunk(KV.Key);
+			}
+			bTurnHeld = TurnHouses.Num() > 0;
+			UE_LOG(LogWb, Display, TEXT("LogWb: turn: %d houses re-dress in a wave"), TurnHouses.Num());
+		}
+	}
+	if (TurnHouses.Num() == 0) { return; }
+	const double Now = FPlatformTime::Seconds();
+	if (!Tn.bOn && bTurnHeld)
+	{
+		// the turn is over: the chunks draw the houses again; this layer lets go once they have (a moment later)
+		bTurnHeld = false;
+		TurnReleasedAt = Now;
+		for (const auto& KV : TurnHouses) { QueueChunk(KV.Key); }
+	}
+	if (!bTurnHeld && (PendingWorld.Num() == 0 && Now - TurnReleasedAt > 0.5)) { TurnHouses.Reset(); return; }
+	const FWbTune& Tune = FWbTune::Get();
+	const float SettleS = Tune.F(TEXT("town.house_settle_s"), 0.5f);
+	for (auto& KV : TurnHouses)
+	{
+		FTurnHouse& Th = KV.Value;
+		if (!bTurnHeld || Tn.bSkipped) { B.FindOrAdd(Th.NewKey).Add(Th.Xf); continue; }     // the end state (a skip: at once)
+		if (Tn.T < Th.At) { B.FindOrAdd(Th.OldKey).Add(Th.Xf); continue; }
+		const float U = FMath::Clamp((Tn.T - Th.At) / SettleS, 0.0f, 1.0f);
+		if (!Th.bPuffed)
+		{
+			// the moment it rebuilds: a puff of brick dust, the scaffolding flickers up and away
+			Th.bPuffed = true;
+			if (AWbChainDraw* Cd = Game->GetChainDraw()) { Cd->Puff(Th.Xf.GetLocation() + FVector(0, 0, 120.0), 7, 2, 1.5f); }
+		}
+		// the scaffolding: up in a tenth of a second, away by the time the house has landed
+		const float Sc = U < 0.2f ? U / 0.2f : FMath::Max(0.0f, 1.0f - (U - 0.2f) / 0.5f);
+		if (Sc > 0.02f)
+		{
+			FTransform Sx = Th.Xf;
+			Sx.SetScale3D(FVector(1.0, 1.0, Sc));
+			B.FindOrAdd(TEXT("tw_site_s")).Add(Sx);
+		}
+		// the new house drops in and settles with a small overshoot, as a town's new house does
+		FTransform X = Th.Xf;
+		const double Drop = (1.0 - U) * (1.0 - U) * 420.0;
+		const double Squash = 1.0 + 0.07 * FMath::Sin(FMath::Clamp((U - 0.55) / 0.45, 0.0, 1.0) * PI);
+		X.AddToTranslation(FVector(0, 0, Drop));
+		const FVector Sc3 = X.GetScale3D();
+		X.SetScale3D(FVector(Sc3.X, Sc3.Y, Sc3.Z * (U < 1.0f ? FMath::Min(1.0, 0.25 + 0.75 * U / 0.55) / Squash : 1.0)));
+		B.FindOrAdd(Th.NewKey).Add(X);
+	}
+	(void)Core;
 }
 
 void AWbWorld::DrainRebuilds()
@@ -883,7 +980,8 @@ void AWbWorld::BuildChunk(int32 Cx, int32 Cy)
 				// finished is settling in (TickGrow draws it until it stands, then this chunk does)
 				FName M; FTransform Hx;
 				const FGrowHouse* Rise = Rising.Find(FIntPoint(X, Y));
-				if ((!Rise || Rise->bDone) && HouseInstance(X, Y, M, Hx)) { Inst.FindOrAdd(M).Add(Hx); }
+				const bool bTurn = bTurnHeld && TurnHouses.Contains(FIntPoint(X, Y));     // step 3: the turn's wave draws it
+				if ((!Rise || Rise->bDone) && !bTurn && HouseInstance(X, Y, M, Hx)) { Inst.FindOrAdd(M).Add(Hx); }
 			}
 
 			// ---- rocks: a cluster by the tile's hash

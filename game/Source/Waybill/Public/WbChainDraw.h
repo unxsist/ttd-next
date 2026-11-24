@@ -77,6 +77,8 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UNiagaraSystem> SmokeSystem;
 	UPROPERTY(Transient) TArray<TObjectPtr<UNiagaraComponent>> SmokeFx;
 	uint32 LastKey = 0;
+	uint64 TurnSerialSeen = 0;      // step 3: the turn whose sources are coming in
+	TSet<uint32> TurnLanded;        // ... and those that have landed
 	bool bGhostShown = false;
 	/** Works seen last frame and when each one landed (the settle animation). */
 	TMap<uint32, double> LandedAt;

@@ -142,32 +142,32 @@ prop tw_terrace_c 17.5000 46.5000 -90 0
 prop tw_shop_b 18.5000 46.5000 -90 0
 cam 21.5 37.6 -30 12
 waitsec 2
-jshot s3_art_f_engines_12
+jshot s3_art_b_engines_12
 cam 21.5 37.6 150 12
 waitsec 2
-jshot s3_art_f_engines_12_turned
+jshot s3_art_b_engines_12_turned
 cam 24.0 37.6 -60 12
 waitsec 2
-jshot s3_art_f_express_12
+jshot s3_art_b_express_12
 cam 18.0 33.0 -30 12
 waitsec 2
-jshot s3_art_f_viaduct_12
+jshot s3_art_b_viaduct_12
 cam 18.0 33.0 -80 12
 waitsec 2
-jshot s3_art_f_viaduct_12_side
+jshot s3_art_b_viaduct_12_side
 cam 18.0 33.0 -30 20
 waitsec 2
-jshot s3_art_f_viaduct_20
+jshot s3_art_b_viaduct_20
 cam 16.0 45.5 -30 12
 waitsec 2
-jshot s3_art_f_houses_12
+jshot s3_art_b_houses_12
 cam 16.0 45.5 150 12
 waitsec 2
-jshot s3_art_f_houses_12_turned
+jshot s3_art_b_houses_12_turned
 cam 16.0 45.0 120 12
 waitsec 2
-jshot s3_art_f_houses_12_front
+jshot s3_art_b_houses_12_front
 cam 20 39 -45 40
 waitsec 2
-jshot s3_art_f_all_40
+jshot s3_art_b_all_40
 quit

@@ -46,7 +46,7 @@ CARDS = {   # name: (text, stamp)
     "ages": ("SIX AGES", None),
 }
 DEAL = {2: (-60, 14, -1.6), 3: (48, -18, 1.1), 4: (-28, 22, -0.7), 5: (56, 6, 1.4), 6: (0, -6, 0.0)}
-AGES = {2: ("age2_steel", "II"), 3: ("age3_diesel", "III"), 4: ("age4_electric", "IV"), 5: ("age5_modern", "V"),
+AGES = {2: ("age2_steel", "II"), 3: ("age3_diesel", "III"), 4: ("age4_electric_b", "IV"), 5: ("age5_modern", "V"),
         6: ("age6_launch", "VI")}
 
 

@@ -22,6 +22,7 @@ import re
 import shlex
 import subprocess
 import sys
+import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CLIPS = os.environ.get("TR_CLIPS", r"C:\ttd\trailer\clips")
@@ -129,7 +130,8 @@ def find_clip(cid):
     """The clip's file: <ID>_b.mp4 (the better second take) when it exists, else <ID>.mp4; None when not landed."""
     for name in (cid + "_b", cid):
         p = os.path.join(CLIPS, name + ".mp4")
-        if os.path.exists(p) and os.path.getsize(p) > 100000:
+        # a file still being written (the footage helper's take in progress) is not a clip yet
+        if os.path.exists(p) and os.path.getsize(p) > 100000 and time.time() - os.path.getmtime(p) > 90:
             return name, p
     return None, None
 
@@ -328,7 +330,7 @@ def film(ev, grid, end, fade_in, fade_out):
 
 def small(src, end):
     out = src.replace(".mp4", "_small.mp4")
-    kbps = int((38.5 * 8 * 1024) / end - 192)        # 38.5 MB over the film, the sound at 192 kb/s
+    kbps = int((36.5 * 8 * 1024) / end - 192)        # 36.5 MB over the film, the sound at 192 kb/s
     vf = "scale=1920:804:flags=lanczos"
     base = ["ffmpeg", "-y", "-v", "error", "-i", src, "-vf", vf, "-c:v", "libx264", "-profile:v", "high", "-preset",
             "slow", "-b:v", f"{kbps}k", "-pix_fmt", "yuv420p", "-passlogfile", "small2pass"]

@@ -260,9 +260,20 @@ void FWbHud::AgeEnd(float Dt)
 		const FWbRect Br(FMath::RoundToFloat(R.X + R.W * 0.5f - 100.0f), R.B() - 28.0f - 56.0f, 200.0f, 56.0f);
 		const EWbLook S = Hit(Id, Br);
 		D.BeginControl(Br);
-		for (const FWbShadowLayer& Sl : (S == EWbLook::Hover ? L.ShadowLift : L.Shadow)) { D.Shadow(Br, Sl, Br.H * 0.5f); }
-		D.Fill(Br, S == EWbLook::Hover ? FWbCol::Mix(L.Accent, FWbCol(1, 1, 1, 1), 0.08f) : L.Accent, Br.H * 0.5f);
-		D.IconBold(TEXT("play"), Br.X + Br.W * 0.5f - 15.0f, Br.Y + Br.H * 0.5f - 15.0f, 30.0f, FWbCol(1, 1, 1, 1), 0.9f);
+		const FWbCol Bc = S == EWbLook::Hover ? FWbCol::Mix(L.Accent, FWbCol(1, 1, 1, 1), 0.08f) : L.Accent;
+		for (const FWbShadowLayer& Sl : (S == EWbLook::Hover ? L.ShadowLift : L.Shadow)) { D.Shadow(Br, Sl, GWbTicket ? 4.0f : Br.H * 0.5f); }
+		if (GWbTicket)
+		{
+			// round 2: a teal ticket with a cream printed rule, the play mark in cream
+			const FWbCol Cream = FWbCol::Hex(0xF3EAD6);
+			D.Ticket(Br, Bc, 8.0f, Bc, 1, 1.0f, 3.0f, 0.6f, &Cream);
+			D.IconBold(TEXT("play"), Br.X + Br.W * 0.5f - 15.0f, Br.Y + Br.H * 0.5f - 15.0f, 30.0f, Cream, 0.9f);
+		}
+		else
+		{
+			D.Fill(Br, Bc, Br.H * 0.5f);
+			D.IconBold(TEXT("play"), Br.X + Br.W * 0.5f - 15.0f, Br.Y + Br.H * 0.5f - 15.0f, 30.0f, FWbCol(1, 1, 1, 1), 0.9f);
+		}
 		D.EndControl();
 		Tip(Id, Br, TEXT("Play on"), TEXT("Esc"));
 	}

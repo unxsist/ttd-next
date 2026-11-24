@@ -777,3 +777,38 @@ TEST(age2_a_save_on_the_turns_tick) {
   CHECK_EQ(seconds_since_age_began(back), 20);
   CHECK_EQ(count_events(back, ChainEventKind::AgeBegan), 0);
 }
+
+TEST(age2_the_guide_and_undo_at_the_turn) {
+  Sim sim = m11_at_gate();
+  // undo does not cross the turn
+  CHECK(!sim.exec(Undo{}).ok);
+  // the guide: Brick towns wants bricks made, so a brickworks, by the nearest clay pit
+  const NextStep st = next_step(sim, kNodeBrickTowns);
+  CHECK(st.kind == StepKind::PlaceWorks && st.works_kind == WorksKind::Brickworks);
+  bool by_pit = false;
+  for (const WorksView& w : works(sim)) by_pit = by_pit || (w.kind == WorksKind::ClayPit && w.tile == st.tile);
+  CHECK(by_pit);
+  // Steel's second deed: a clay pit to serve
+  const std::vector<NextStep> steps = next_steps(sim, kNodeSteel);
+  bool serve = false;
+  for (const NextStep& x : steps) serve = serve || ((x.kind == StepKind::ServeSource || x.kind == StepKind::RunTrain) &&
+                                                    x.works_kind == WorksKind::ClayPit);
+  CHECK(serve);
+  // the gate of the second age asks for steel: Steel first
+  const NextStep g = next_step(sim, kNodeThirdAge);
+  CHECK(g.kind == StepKind::OpenNode && g.other_node == kNodeSteel);
+}
+
+TEST(age2_no_clay_pit_no_dead_end) {
+  Line2 l;
+  Sim& sim = l.sim;
+  place_src(sim, WorksKind::Camp, {30, 40});  // a map the map maker made (camps): the no-dead-end rule applies
+  // track everywhere: no free four tiles for a pit
+  for (int y = 1; y < 63; ++y) CHECK(build(sim, 1, y, Piece::WE, 62, y).ok || true);
+  first_age_done(sim);
+  if (!pit_tiles(sim).empty()) clear_pits(sim);
+  const NodeView steel = node2(sim, kNodeSteel);
+  CHECK(steel.deeds[0].target == 0 && steel.deeds[1].target == 0);  // bricks made, clay pits served: not asked
+  CHECK(node2(sim, kNodeBrickTowns).deeds[0].target == 0);
+  CHECK(node2(sim, kNodeThirdAge).deeds[0].target == 0);  // steel: not asked
+}

@@ -478,6 +478,7 @@ int64_t deed_target(const State& s, const DeedDef& d, uint8_t age = 1) {
   };
   if (d.kind == DeedKind::SourcesServed) {
     const int64_t n = count(d.works);
+    if (!n && d.works == WorksKind::ClayPit) return 0;  // 3: the turn found no place for a pit (rule 23: no dead ends)
     return n ? std::min<int64_t>(d.target, n) : d.target;
   }
   // (only on a map with camps: a map the map maker made. Should its pass have found no place for a pit or a mine,

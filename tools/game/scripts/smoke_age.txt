@@ -364,7 +364,9 @@ wait 20
 jshot n3_game_town_before
 speed 1
 warp 300
-until sites 0 1 600
+# a site that begins after the load above (a site already standing in the save would meet "until sites" at once, while
+# the count of sites begun starts again at the load: the old flake at the lines below)
+until begun 0 1 900
 warp 1
 speed 0
 expect sites_begun >= 1

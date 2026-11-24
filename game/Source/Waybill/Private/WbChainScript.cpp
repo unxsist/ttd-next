@@ -774,6 +774,9 @@ bool FWbChain::ScriptUntil(const FString& What, uint32 A, int32 N, bool& bMet) c
 	if (What == TEXT("houses")) { const FWbTown* T = Town(A); bMet = T && T->Houses >= N; return true; }     // until houses TOWN N SEC
 	if (What == TEXT("built")) { bMet = HousesBuilt >= N; return true; }     // until built 0 N SEC: houses built by all towns
 	if (What == TEXT("sites")) { bMet = BuildSitesV.Num() >= N; return true; }     // until sites 0 N SEC: building sites standing now
+	// until begun 0 N SEC: building sites begun since this map was started or loaded (a site already standing in a loaded
+	// save does not count: the count starts at the load)
+	if (What == TEXT("begun")) { bMet = SitesBegun >= N; return true; }
 	if (What == TEXT("carried")) { int64 V = 0; for (const FWbTown& T : TownsV) { V += T.Arrived; } bMet = V >= N; return true; }     // until carried 0 N SEC
 	if (What == TEXT("people")) { const FWbSite* S = Site(EWbSiteKind::Station, A); bMet = S && S->Passengers >= N; return true; }     // until people STATION N SEC
 	if (What == TEXT("age")) { bMet = bAgeDone; return true; }

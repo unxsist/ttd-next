@@ -9,6 +9,10 @@ third age") and may be retuned by the pace model; read them from there.
 player knows the fuel line (coal, `18`) and the one-input works (the sawmill); new is only that his fuel comes out of a
 works he feeds.
 
+**Ids.** Every id below (goods, `WorksKind`, `VehicleKind`, `Unlock`, `BridgeKind`, nodes) is "the next free one" as of
+main at `earlier`. Rule 25, written tonight, may append its own first (the Founding node and its `Unlock`); then the
+core shifts this file's ids up in the same order and corrects the numbers here. Oil keeps id 21 (it exists as `Later`).
+
 ## Goods (appended; ids never reused)
 
 | Id | Key | Good | NL | Kind | Counts in the stock | In the tray |

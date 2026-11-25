@@ -201,6 +201,15 @@ expect exec_ok
 wait 4
 # its station by the guide's ghost (beside it, or the station of the coal line it stands by): then both its wells red
 # (nothing has come yet: NoInput); the chip and the card show it
+expect guide serve_works
+expect cmdghost station
+chain cam ghost:0 -40 30
+waitsec 2
+xmouse ghost:0
+wait 4
+xclick
+expect exec_ok
+wait 6
 chain cam works:steelworks -40 30
 waitsec 2
 jshot age2_smoke_steelworks_built

@@ -216,7 +216,7 @@ void FWbPanels::WorldChips()
 			D.Stroke(MarkR.Inset(-2.0f - Bl * 2.0f), D.L.Neg.WithA(0.9f), Ht * 0.5f + 3.0f, 2.0f, false);
 		}
 		// step 3 (the plan, section 9): a clay pit nobody serves yet carries a small teal dot
-		if (S.KindId == TEXT("clay_pit") && !S.bServed) { D.NewDot(R.R() - 2.0f, R.Y + 2.0f, 4.5f); }
+		if ((S.KindId == TEXT("clay_pit") || S.KindId == TEXT("oil_well")) && !S.bServed) { D.NewDot(R.R() - 2.0f, R.Y + 2.0f, 4.5f); }
 		// a little stalk down to the place
 		D.Lines({ FVector2f(P.X, R.B()), FVector2f(P.X, P.Y) }, D.L.Edge.WithA(0.5f), 1.0f);
 		D.PopXf();

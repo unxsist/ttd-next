@@ -78,7 +78,22 @@ namespace
 			{ TEXT("veh_heavy_engine"), nullptr, TEXT("buy_13"), TEXT("trains") },                    // 27 the Heron
 			{ TEXT("veh_open_wagon"), TEXT("good_steel"), nullptr, nullptr },                         // 28 steel wagons
 			{ TEXT("train_long"), nullptr, nullptr, nullptr },                                        // 29 trains of 22 wagons
-			{ TEXT("age_3"), nullptr, nullptr, nullptr } };                                           // 30 the third age
+			{ TEXT("age_3"), nullptr, nullptr, nullptr },                                             // 30 the third age
+			{ TEXT("tool_works"), nullptr, TEXT("tool_works"), TEXT("tool_works") },                  // 31 founding (3b)
+			// step 4a: the third age (core Unlock 32..44, rule 26 shifted by Founding)
+			{ TEXT("works_oil_well"), TEXT("good_oil"), nullptr, nullptr },                           // 32 oil wells
+			{ TEXT("works_refinery"), TEXT("good_diesel"), nullptr, nullptr },                        // 33 refineries
+			{ TEXT("veh_tank_wagon"), nullptr, TEXT("buy_20"), TEXT("trains") },                      // 34 the tank wagon
+			{ TEXT("veh_wagtail"), nullptr, TEXT("buy_15"), TEXT("trains") },                         // 35 the Wagtail
+			{ TEXT("works_cement_works"), TEXT("good_cement"), nullptr, nullptr },                    // 36 the cement works wake
+			{ TEXT("node_deep_wells"), TEXT("good_oil"), nullptr, nullptr },                          // 37 deep wells
+			{ TEXT("town_wants"), TEXT("good_cement"), nullptr, nullptr },                            // 38 towns want cement
+			{ TEXT("veh_cement_hopper"), nullptr, TEXT("buy_21"), TEXT("trains") },                   // 39 the cement hopper
+			{ TEXT("veh_swift"), nullptr, TEXT("buy_16"), TEXT("trains") },                           // 40 the Swift
+			{ TEXT("veh_godwit"), nullptr, TEXT("buy_18"), TEXT("trains") },                          // 41 the Godwit
+			{ TEXT("pic_bridge_concrete"), nullptr, TEXT("bridge_kind_2"), TEXT("tool_bridge") },     // 42 the concrete viaduct
+			{ TEXT("node_bogie_wagons"), nullptr, nullptr, nullptr },                                  // 43 bogie wagons
+			{ TEXT("age_4"), nullptr, nullptr, nullptr } };                                           // 44 the fourth age
 		return U < UE_ARRAY_COUNT(Rows) ? &Rows[U] : nullptr;
 	}
 	void UnlockPictures(uint8 U, TArray<FName>& Out)

@@ -39,8 +39,10 @@ META = AG.META
 C.PALETTE.update({
     "wk_clay": ((0.57, 0.55, 0.50), 0.95, 0.0),          # pale grey-ochre clay: the pit's faces, heaps, loads
     "wk_puddle": ((0.28, 0.31, 0.31), 0.14, 0.0),
-    "wk_pond": ((0.20, 0.27, 0.29), 0.05, 0.0),         # the clay pit's pond: dark, smooth, so it catches the sky and the sun        # rainwater in the pit's floor: small, so its glints read as wet
+    "wk_pond": ((0.20, 0.27, 0.29), 0.05, 0.0),
+    "wk_spoil_pale": ((0.74, 0.72, 0.66), 0.95, 0.0),   # third pass: the clay pit's spoil heap, pale grey         # the clay pit's pond: dark, smooth, so it catches the sky and the sun        # rainwater in the pit's floor: small, so its glints read as wet
     "gd_greenbrick": ((0.82, 0.73, 0.60), 0.92, 0.0),    # unfired bricks drying on the racks: pale buff
+    "wk_kilntile": ((0.62, 0.30, 0.20), 0.85, 0.0),      # third pass: the kiln's roof in red clay tile, seen from above
     "wk_girder": ((0.33, 0.38, 0.45), 0.58, 0.1),        # steelwork painted grey-blue: frames, gantry, chimneys
     "wk_sheet": ((0.60, 0.61, 0.62), 0.62, 0.05),
     "wk_sheet_roof": ((0.26, 0.30, 0.36), 0.62, 0.05),
@@ -128,7 +130,7 @@ CP_DECK = 4.6
 CP_HEAP = (7.8, 4.4, 14.8, 15.3)       # the clay heap on the ground by the stage, under the crane's reach (second pass: was x 2.4 .. 12.4)
 CP_SMOKE = (12.6, -13.4, 5.2)          # the drum shed's stove pipe
 CP_CRANE = (13.4, 12.6, 0.0)
-CP_DRUM = (11.6, -12.9, 1.9)           # the winding drum's axle, along X
+CP_DRUM = (10.6, -12.9, 2.7)           # the winding drum's axle, along X (third pass: in the open on its frame, larger)
 INC_Y = -4.2                           # the incline's centre line
 INC_FOOT = np.array([-9.0, INC_Y, 0.14])
 INC_HEAD = np.array([8.6, INC_Y, CP_DECK])
@@ -181,13 +183,18 @@ def clay_pit_bowl(g, rng):
     N = 120
     ts = [2 * math.pi * k / N for k in range(N)]
     wob = [0.28 * math.sin(3 * t + 0.7) + 0.2 * math.sin(7 * t + 2.1) + float(rng.uniform(-0.08, 0.08)) for t in ts]
+    # third pass: an irregular, rounded outline (never a square from above): every ring scaled in and out round the
+    # centre by the same slow wave, the north-west corner pulled in for the spoil heap
+    shape = [0.87 + 0.08 * math.sin(2 * t + 0.8) + 0.06 * math.sin(3 * t + 2.4) + 0.03 * math.sin(5 * t + 2.0) for t in ts]
     rings = []
     for (d, h) in PIT_PROFILE:
         ring = []
         for k, t in enumerate(ts):
             dd = d + (wob[k] * min(1.0, d / 1.5) if d > 0 else 0.0)
             x, y = rr_point(cx, cy, max(hx - dd, 0.5), max(hy - dd, 0.5), max(PIT_R - dd, 0.6), t)
-            x = min(x, 15.8)
+            x, y = cx + (x - cx) * shape[k], cy + (y - cy) * shape[k]
+            x = min(max(x, -15.8), 15.8)
+            y = min(max(y, -15.8), 15.8)
             jit = float(rng.uniform(-0.06, 0.06)) if 0 < d < PIT_PROFILE[-1][0] else 0.0
             ring.append(g.vert((x, y, h + jit if d > 0 else -0.25)))
         rings.append(ring)
@@ -203,15 +210,18 @@ def clay_pit_bowl(g, rng):
             if i == 1:                                       # the rim: trodden turf at the lip
                 g.face(q, "land", col=tuple(c * 0.92 for c in C.GRASS_VC))
                 continue
-            # the dug faces: strata, lighter at the top of each face; benches flatter and greyer
-            band = (1.06, 1.0, 0.94) if (i // 2) % 2 else (0.95, 0.96, 0.98)
-            t = float(rng.uniform(0.92, 1.06)) * (0.88 if face else 1.0)
-            g.face(q, "wk_clay", col=(t * band[0], t * band[1], t * band[2]))
+            # third pass: the steps read from above: every bench pale, every face clearly darker
+            t = float(rng.uniform(0.94, 1.0))
+            if face:
+                t *= 0.56
+                g.face(q, "wk_clay", col=(t * 1.02, t, t * 0.96))
+            else:
+                g.face(q, "wk_clay", col=(t * 1.0, t * 0.99, t * 0.95))
     # the floor: a fan from the innermost ring's centre, damp and darker
     hf = PIT_PROFILE[-1][1]
     mid = g.vert((cx + 0.3, cy, hf))
     for k in range(N):
-        g.face([rings[-1][k], rings[-1][(k + 1) % N], mid], "wk_clay", col=(0.8, 0.79, 0.78))
+        g.face([rings[-1][k], rings[-1][(k + 1) % N], mid], "wk_clay", col=(0.74, 0.72, 0.69))
     for k in range(9):                                       # damp and trodden patches: darker, ragged
         px, py, r = float(rng.uniform(-10.0, -4.2)), float(rng.uniform(-9.0, 9.0)), float(rng.uniform(0.8, 1.8))
         t = float(rng.uniform(0.6, 0.72))
@@ -333,30 +343,32 @@ def stage(g, rng):
 
 
 def drum_shed(g, rng):
-    """The winding-drum shed by the stage: boarded walls on a brick sill, a felt roof, open to the incline so the drum
-    and its rope show, a stove pipe."""
-    x0, x1, y0, y1, h = 8.8, 15.2, -15.4, -10.6, 3.4
+    """The winding engine (third pass: seen from above): a small boarded engine house with a felt roof and a stove pipe,
+    and in the open beside it, on a timber frame, the large red winding drum with its rope wound on, the rope running
+    to the incline's head."""
+    x0, x1, y0, y1, h = 12.4, 15.4, -15.4, -10.6, 3.2
     box(g, x0 - 0.1, y0 - 0.1, -0.3, x1 + 0.1, y1 + 0.1, 0.5, "st_brick")
-    ws = TW.walls(g, x0, x1, y0, y1, 0.5, h, "tw_board", skip=("-x",))
+    ws = TW.walls(g, x0, x1, y0, y1, 0.5, h, "tw_board")
     TW.window(ws["+x"], ws["+x"].L * 0.5, 1.4, 1.0, 1.0, panes=(2, 2), rng=rng)
-    TW.window(ws["-y"], ws["-y"].L * 0.7, 1.4, 1.0, 1.0, panes=(2, 2), rng=rng)
-    TW.door(ws["+y"], ws["+y"].L * 0.75, dw=1.0, dh=2.1, z0=0.5, fan=False)
-    # inside the open -X side: the dark, the drum on its frame
-    box(g, x0 + 0.05, y0 + 0.1, 0.5, x0 + 0.1, y1 - 0.1, h, "wk_dark")
-    dx, dy, dz = CP_DRUM
-    g.lathe([(0.0, -1.0), (0.85, -1.0), (0.85, -0.92), (0.7, -0.9), (0.7, 0.9), (0.85, 0.92), (0.85, 1.0), (0.0, 1.0)], "wk_red", axis="x",
-            center=(dx - 2.6, dy, dz), n=16, smooth=False)
-    for k in range(5):
-        g.lathe([(0.72, -0.8 + k * 0.36), (0.72, -0.66 + k * 0.36)], "vh_rope", axis="x", center=(dx - 2.6, dy, dz), n=12, cap0=False, cap1=False)
-    for s in (-1, 1):
-        box(g, dx - 2.6 + s * 1.15 - 0.12, dy - 0.5, 0.5, dx - 2.6 + s * 1.15 + 0.12, dy + 0.5, dz + 0.15, "wk_iron")
-    # the boiler's stub and the stove pipe through the roof
+    TW.door(ws["+y"], ws["+y"].L * 0.5, dw=1.0, dh=2.1, z0=0.5, fan=False)
     cyl(g, (CP_SMOKE[0], CP_SMOKE[1], h - 0.4), (CP_SMOKE[0], CP_SMOKE[1], CP_SMOKE[2] - 0.15), 0.14, "wk_iron", n=8)
     g.cylinder((CP_SMOKE[0], CP_SMOKE[1], CP_SMOKE[2] - 0.18), (CP_SMOKE[0], CP_SMOKE[1], CP_SMOKE[2]), 0.22, "wk_iron", n=8)
     TW.roof(g, x0, x1, y0, y1, h, 30.0, axis="x", ends=("gable", "gable"), over=0.35, og=0.3, slot="wk_felt", ridge="wk_felt", gable_slot="tw_board",
             thick=0.1, gutter=False, rng=rng)
-    # the rope from the drum's foot to the incline's head
-    bar(g, (dx - 1.8, dy + 0.6, dz + 0.6), (INC_HEAD[0], INC_Y, INC_HEAD[2] + 0.1), 0.03, 0.03, "vh_rope")
+    dx, dy, dz = CP_DRUM
+    r = 1.25
+    for sx in (-1.55, 1.55):                                     # the frame: two A-trestles carrying the axle
+        for e in (-1.2, 1.2):
+            bar(g, (dx + sx, dy + e, 0.0), (dx + sx, dy, dz + 0.1), 0.24, 0.24, "tw_timber")
+        bar(g, (dx + sx, dy - 0.9, 0.9), (dx + sx, dy + 0.9, 0.9), 0.14, 0.14, "tw_timber")
+        box(g, dx + sx - 0.3, dy - 1.5, -0.3, dx + sx + 0.3, dy + 1.5, 0.15, "tw_stone")
+    g.lathe([(0.0, -1.3), (r + 0.18, -1.3), (r + 0.18, -1.15), (r, -1.12), (r, 1.12), (r + 0.18, 1.15), (r + 0.18, 1.3), (0.0, 1.3)], "wk_red", axis="x",
+            center=(dx, dy, dz), n=20, smooth=False)
+    for k in range(7):
+        g.lathe([(r + 0.04, -1.0 + k * 0.32), (r + 0.04, -0.86 + k * 0.32)], "vh_rope", axis="x", center=(dx, dy, dz), n=16, cap0=False, cap1=False)
+    g.cylinder((dx - 1.8, dy, dz), (dx + 1.8, dy, dz), 0.12, "wk_iron", n=8)
+    g.lathe([(0.0, -0.08), (0.9, -0.08), (0.9, 0.08), (0.0, 0.08)], "wk_iron", axis="x", center=(dx + 1.95, dy, dz), n=16, smooth=False)   # the gear wheel
+    bar(g, (dx, dy + r * 0.7, dz + r * 0.7), (INC_HEAD[0], INC_Y, INC_HEAD[2] + 0.1), 0.035, 0.035, "vh_rope")
 
 
 @part("wk_claypit")
@@ -370,6 +382,17 @@ def claypit():
     incline(g, rng)
     stage(g, rng)
     drum_shed(g, rng)
+    # third pass: tubs of clay on the incline, a pale spoil heap at the pit's north-west corner
+    d = INC_HEAD - INC_FOOT
+    a_ = math.atan2(d[2], d[0])
+    ca, sa = math.cos(a_), math.sin(a_)
+    for f in (0.18, 0.62, 0.86):
+        sub = C.Geo()
+        AG.tub(sub, 0.0, 0.0, 0.0, slot="wk_red", load="wk_clay", rng=rng)
+        p0 = TUB_FOOT + (INC_HEAD - INC_FOOT - np.array([1.2, 0, 0])) * f
+        g.extend(sub, xf=lambda p, p0=p0: p0 + np.array([p[0] * ca - p[2] * sa, p[1], p[0] * sa + p[2] * ca + 0.08]))
+    AG.mound(g, -15.7, 9.6, -7.2, 15.7, 2.6, "wk_spoil_pale", 377, cell=0.6, run=2.8, tone_a=0.14, lumps=40, lump_r=(0.12, 0.28))
+    AG.tub(g, -8.4, 9.4, 0.6, load="wk_spoil_pale", rng=rng, along="y")
     # the clay heap's stance: sleeper walls at its back (-X) and +Y
     x0, y0, x1, y1 = CP_HEAP
     AG.sleeper_wall(g, (x0 - 0.2, y1 + 0.2), (x1 + 0.1, y1 + 0.2), h=1.0, rng=rng)
@@ -450,6 +473,7 @@ BW_CLAY = (-23.0, -19.2, -14.0, -9.0)  # the clay bay (input): x0, y0, x1, y1
 BW_YARD = (14.6, -19.4, 23.4, 4.6)     # the brick stacks (output)
 BW_MOULD = (-22.6, -15.6, -6.6, 5.4)   # the moulding shed: x0, x1, y0, y1
 BW_SHEDS = ((-21.0, 6.0, 7.0, 12.8), (-21.0, 6.0, 15.4, 21.2))
+BW_WISPS = tuple((x, -4.7) for x in (-10.0, -6.5, -3.0, 3.0, 6.5, 10.0))    # third pass: the kiln's fire-hole cowls on its ridge
 
 
 def kiln(g, rng):
@@ -491,17 +515,16 @@ def kiln(g, rng):
             s = 1.2 + (k + 0.5) * (L - 2.4) / (n - 1)
             w.rect(s - 0.25, 3.45, s + 0.25, 3.85, 0.0, 0.03, "wk_dark")
             w.rect(s - 0.32, 3.38, s + 0.32, 3.45, 0.0, 0.06, "tw_dressing")
-    TW.roof(g, x0, x1, y0, y1, ze, 27.0, axis="x", ends=("hip", "hip"), over=0.45, og=0.4, slot="st_slate", ridge="tw_ridge_slate", rng=rng)
+    TW.roof(g, x0, x1, y0, y1, ze, 27.0, axis="x", ends=("hip", "hip"), over=0.45, og=0.4, slot="wk_kilntile", ridge="tw_ridge", rng=rng)
     k = math.tan(math.radians(27.0))
     yc = (y0 + y1) / 2
     zt = ze + k * (y1 - y0) / 2
-    for (lx0, lx1) in ((x0 + 3.0, BW_CHIM[0] - 2.4), (BW_CHIM[0] + 2.4, x1 - 3.0)):   # vent louvres either side of the chimney
-        box(g, lx0, yc - 0.55, zt - 0.5, lx1, yc + 0.55, zt + 0.45, "tw_board", col=(0.6, 0.6, 0.6))
-        for x in np.arange(lx0 + 0.25, lx1, 0.45):
-            for s in (-1, 1):
-                box(g, x - 0.04, yc + s * 0.56 - 0.02, zt - 0.1, x + 0.04, yc + s * 0.56 + 0.02, zt + 0.42, "tw_timber")
-        TW.roof(g, lx0, lx1, yc - 0.55, yc + 0.55, zt + 0.45, 27.0, axis="x", over=0.3, og=0.25, slot="st_slate", ridge="tw_ridge_slate", thick=0.08,
-                gutter=False, rng=rng)
+    # third pass: the fire holes along the ridge, the kiln's sign from above: a brick cowl over each chamber, its mouth
+    # glowing, a wisp from each (BW_WISPS)
+    for (cx_, cy_) in BW_WISPS:
+        box(g, cx_ - 0.55, cy_ - 0.55, zt - 0.6, cx_ + 0.55, cy_ + 0.55, zt + 0.75, "st_brick")
+        box(g, cx_ - 0.65, cy_ - 0.65, zt + 0.75, cx_ + 0.65, cy_ + 0.65, zt + 0.9, "tw_dressing")
+        box(g, cx_ - 0.38, cy_ - 0.38, zt + 0.78, cx_ + 0.38, cy_ + 0.38, zt + 0.92, "wk_glow")
     return ze
 
 
@@ -517,8 +540,20 @@ def drying_shed(g, x0, x1, y0, y1, rng):
     for y in (y0 + 0.2, y1 - 0.2):
         box(g, x0, y - 0.15, h - 0.3, x1, y + 0.15, h, "tw_timber")
     box(g, x0 + 0.1, y0 + 0.1, -0.2, x1 - 0.1, y1 - 0.1, 0.06, "wk_ground", col=(0.85, 0.82, 0.78))
-    TW.roof(g, x0, x1, y0, y1, h, 26.0, axis="x", ends=("gable", "gable"), over=0.5, og=0.45, slot="st_slate", ridge="tw_ridge_slate", gable_slot="tw_board",
-            thick=0.1, gutter=False, rng=rng)
+    # third pass: an open slatted roof (louvre boards with wide gaps, a ridge board) so the racks show from above
+    k = math.tan(math.radians(26.0))
+    yc = (y0 + y1) / 2
+    hw = (y1 - y0) / 2 + 0.4
+    for x in list(xs) + [x1 - 0.2]:
+        for sg in (-1, 1):
+            bar(g, (x, yc + sg * hw, h - 0.2), (x, yc, h + k * hw), 0.12, 0.16, "tw_timber")
+    for sg in (-1, 1):
+        for j in range(7):
+            f = (j + 0.5) / 7
+            yy = yc + sg * hw * (1 - f)
+            zz = h + k * hw * f
+            box(g, x0 - 0.4, yy - 0.2, zz - 0.04, x1 + 0.4, yy + 0.2, zz + 0.04, "tw_board", col=tone(rng, 0.1))
+    box(g, x0 - 0.4, yc - 0.25, h + k * hw - 0.05, x1 + 0.4, yc + 0.25, h + k * hw + 0.1, "tw_timber")
     # the hacks: long rows a brick high at a time, each column of bricks its own tone, a gap every metre for the air
     for y in np.arange(y0 + 1.1, y1 - 0.8, 1.15):
         x = x0 + 0.8
@@ -528,7 +563,6 @@ def drying_shed(g, x0, x1, y0, y1, rng):
             for c in range(3):
                 t = float(rng.uniform(0.88, 1.06))
                 box(g, x + c * ln / 3 + 0.01, y - 0.22, 0.06, x + (c + 1) * ln / 3 - 0.01, y + 0.22, 0.06 + hh, "gd_greenbrick", col=(t, t * 0.98, t * 0.95))
-            box(g, x, y - 0.26, 0.06 + hh, x + ln, y + 0.26, 0.1 + hh, "tw_board", col=(0.8, 0.8, 0.8))       # a board over each hack
             x += ln + 0.12
 
 
@@ -622,6 +656,14 @@ def brickworks():
     IR.boundary_wall(g, (-23.5, 23.5), (23.5, 23.5))
     IR.boundary_wall(g, (23.5, 23.5), (23.5, 6.6), gaps=((7.0, 11.0),))
     IR.boundary_wall(g, (-23.5, 23.5), (-23.5, 7.0))
+    # third pass: fired bricks always standing in the yard before the kiln, stacked on pallets in rows (the output's
+    # fill levels add to the stacks in the brick yard at +X)
+    for j, yy in enumerate((-18.9, -17.6, -14.4)):
+        for i in range(9):
+            xx = -11.6 + i * 1.45
+            if j == 2 and i in (3, 4):
+                continue
+            brick_pallet(g, xx, yy, 7 + int(rng.integers(0, 5)), rng, yaw=float(rng.uniform(-0.04, 0.04)))
     # fired bricks waiting by the crane, a barrow, barrels, lamps
     for k, x in enumerate((13.2, 14.6, 16.0, 11.8)):
         brick_pallet(g, x, -21.9, 6 + k % 3, rng, z0=bh + 0.02, scale=0.9)
@@ -631,6 +673,7 @@ def brickworks():
     META["wk_brickworks"] = {
         "origin": "the centre of the 3 x 3 footprint on the ground; clay in at -X, bricks out at +X, the loading bank along -Y",
         "smoke": [list(BW_SMOKE)], "smoke_name": "wk_brickworks.smoke", "glow": [list(BW_GLOW)], "glow_name": "wk_brickworks.glow",
+        "wisps": [[x, y, round(4.4 + math.tan(math.radians(27.0)) * 5.5 + 0.95, 2)] for x, y in BW_WISPS], "wisps_name": "wk_brickworks.wisp",
         "points": {"smoke": list(BW_SMOKE), "glow": list(BW_GLOW), "crane": list(BW_CRANE)},
         "parts": {"crane": {"at": list(BW_CRANE), "out_deg": -90, "rest_deg": 60}}}
     return g

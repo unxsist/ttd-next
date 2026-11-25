@@ -1,7 +1,7 @@
 {
  "id": "wk_brickworks",
  "glb": "tiles/wk_brickworks.glb",
- "tris": 18402,
+ "tris": 29718,
  "bounds_m": {
   "min": [
    -24.0,
@@ -23,22 +23,23 @@
   "wk_dark",
   "st_brick_dark",
   "wk_glow",
-  "st_slate",
+  "wk_kilntile",
   "tw_iron",
-  "tw_ridge_slate",
-  "tw_board",
-  "tw_timber",
+  "tw_ridge",
   "wk_iron",
   "tw_door",
   "tw_gold",
   "tw_glass",
   "tw_trim",
   "tw_brick_dark",
+  "st_slate",
+  "tw_ridge_slate",
+  "tw_timber",
+  "tw_board",
   "gd_greenbrick",
   "tw_brick",
   "tw_setts",
   "tw_rooftile",
-  "tw_ridge",
   "tw_pot",
   "wk_sticker",
   "gd_brick",
@@ -63,6 +64,39 @@
   ]
  ],
  "glow_name": "wk_brickworks.glow",
+ "wisps": [
+  [
+   -10.0,
+   -4.7,
+   8.15
+  ],
+  [
+   -6.5,
+   -4.7,
+   8.15
+  ],
+  [
+   -3.0,
+   -4.7,
+   8.15
+  ],
+  [
+   3.0,
+   -4.7,
+   8.15
+  ],
+  [
+   6.5,
+   -4.7,
+   8.15
+  ],
+  [
+   10.0,
+   -4.7,
+   8.15
+  ]
+ ],
+ "wisps_name": "wk_brickworks.wisp",
  "points": {
   "smoke": [
    0.0,

@@ -7,7 +7,7 @@
 loadhex save_s3_steel.hex
 waitsec 8
 speed 1
-expect age_now 2
+expect age_now = 2
 expect guide place_steelworks
 jshot st_loaded
 # ---- the steelworks by its ghost

@@ -796,6 +796,7 @@ void FWbChain::FillAge(float Dt)
 	{
 		const double G0 = FPlatformTime::Seconds();
 		FillGuide();
+		LetGo();        // 3b: lead, then let go
 		GuardPay();     // 3b: never a dead end
 		// step 3 round 2 (the newcomer's finding 4): the glow never flips between two buttons from one second to the
 		// next: a new step is shown once it has held for guide.steady_s, at once after the player built or bought
@@ -835,6 +836,32 @@ void FWbChain::FillAge(float Dt)
 	if (GuideV.bQuiet) { PulseV = NAME_None; }
 
 	St.bPrimed = true;
+}
+
+void FWbChain::LetGo()
+{
+	// 3b (M14: "it plays itself"): the first line is shown act by act (ghosts, pins); the second only at its two ends
+	// (pins on the places, no ghost, the player finds his own way); from the third the goal row alone. The lines are
+	// counted by the trains that run between two stations.
+	FWbGuide& Gd = GuideV;
+	if (!Game) { return; }
+	const wbg::Core& C = Game->Core();
+	int32 Lines = 0;
+	for (const wbg::TrainInfo& I : C.train_infos())
+	{
+		if (!I.has_engine) { continue; }
+		int32 Stops = 0;
+		for (const wbg::Order& O : C.orders(I.id)) { Stops += O.kind == wbg::OrderKind::Station ? 1 : 0; }
+		Lines += Stops >= 2 ? 1 : 0;
+	}
+	Gd.LineNo = !bFirstDone && Lines == 0 ? 1 : Lines <= 1 ? 2 : 3;
+	if (Gd.LineNo >= 2)
+	{
+		// no ghost of a station, a line or a depot after the first line (a works' ghost stays: placing it is one act of
+		// the tool, and with works on the map it goes)
+		Gd.CmdKind = 0; Gd.CmdGhost = NAME_None; Gd.CmdTiles = FIntRect();
+		Gd.bHintLine = false; Gd.HintCmds.Reset();
+	}
 }
 
 void FWbChain::GuardPay()

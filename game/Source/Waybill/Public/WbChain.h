@@ -672,6 +672,10 @@ struct FWbGuide
 	/** 3b (never a dead end): the lead's own click was tested and the stock is short: the step became "wait_goods",
 	 *  nothing glows that would be refused; PayFor is the control it would have lit (its chip shows the good and
 	 *  PayHave / PayNeed), PayStep the step it waits to give. PayGood -1: payable (or nothing to pay). */
+	/** 3b (lead, then let go): which line the player is on. 1: the first line, every act shown as a ghost and pinned
+	 *  (the ghost never builds: the player builds it with the tool); 2: the second line, only the two ends pinned, no
+	 *  ghosts; 3: from the third, the goal row alone (the pins come back after guide.pin_idle_s with nothing done). */
+	int32 LineNo = 1;
 	int32 PayGood = -1;
 	int64 PayHave = 0, PayNeed = 0;
 	FName PayFor, PayStep;
@@ -911,6 +915,8 @@ public:
 	int32 ShortGoodV = -1;
 	/** 3b: the guide's lead tested against the stock (GuardPay, WbChainAge.cpp): a click that would be refused never glows. */
 	void GuardPay();
+	/** 3b: lead, then let go (LineNo): the guide's ghosts only on the first line. */
+	void LetGo();
 	/** At quit and when leaving a game: an autosave if anything was played since the last. */
 	void SaveOnQuit();
 	/** A screenshot of the world arrived (UWbGame::OnScreenshot); true when it was a save's picture. */

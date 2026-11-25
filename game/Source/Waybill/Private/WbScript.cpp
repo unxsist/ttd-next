@@ -61,7 +61,7 @@ bool FWbScript::Place(const FString& Tok, FVector2f& Out) const
 	}
 	// 2a: camp:<n>, works:<n>, plan:<name>[+dx,dy] (FWbChain::ScriptTile)
 	if (Tok.StartsWith(TEXT("camp:")) || Tok.StartsWith(TEXT("works:")) || Tok.StartsWith(TEXT("plan:")) || Tok.StartsWith(TEXT("ghost:")) || Tok.StartsWith(TEXT("station:")) || Tok.StartsWith(TEXT("ring:"))     // n5-first: ghost:, station:, ring:
-		|| Tok.StartsWith(TEXT("hint:")) || Tok.StartsWith(TEXT("givesst:")) || Tok.StartsWith(TEXT("takesst:")) || Tok.StartsWith(TEXT("depot:")) || Tok.StartsWith(TEXT("claypit:")) || Tok.StartsWith(TEXT("town:")) || Tok.StartsWith(TEXT("pit:")) || Tok.StartsWith(TEXT("mine:")))     // step 3
+		|| Tok.StartsWith(TEXT("hint:")) || Tok.StartsWith(TEXT("hintend:")) || Tok.StartsWith(TEXT("ghostend:")) || Tok.StartsWith(TEXT("hintcurve:")) || Tok.StartsWith(TEXT("givesst:")) || Tok.StartsWith(TEXT("takesst:")) || Tok.StartsWith(TEXT("depot:")) || Tok.StartsWith(TEXT("claypit:")) || Tok.StartsWith(TEXT("town:")) || Tok.StartsWith(TEXT("pit:")) || Tok.StartsWith(TEXT("mine:")))     // step 3
 	{
 		FVector2D M;
 		if (!Game->GetRig() || !Game->GetLand() || !Game->Chain().ScriptTile(Tok, M)) { return false; }
@@ -312,13 +312,25 @@ bool FWbScript::Run(const FString& Raw)
 		}
 		else if (Gd.CmdKind != 0)
 		{
+			// 3b: the ghost never builds: with its tool in hand the newcomer builds it as the tool builds, over the ghost
 			if (!T.IsCmdGhostTool()) { Glowing(); Why = TEXT("the ghost: its glowing button"); }
-			else { World(TEXT("ghost:0")); Why = TEXT("the ghost"); }
+			else if (wbg::CmdKind(Gd.CmdKind) == wbg::CmdKind::BuildDepot) { World(TEXT("ghost:0")); Why = TEXT("the depot's ghost: a click on its tile"); }
+			else
+			{
+				Do.Append({ TEXT("chain cam ghost:0 -40 34"), TEXT("waitsec 1.5"), TEXT("xdrag ghostend:0 ghostend:1 16"), TEXT("wait 8") });
+				Why = TEXT("the ghost: a drag over it, end to end");
+			}
 		}
 		else if (Gd.HintCmds.Num() > 0)
 		{
 			if (Tool != EWbTool::Track) { Glowing(); Why = TEXT("the dotted way: the glowing Track button"); }
-			else { World(TEXT("hint:0")); Why = TEXT("the dotted way"); }
+			else
+			{
+				const FWbGuideCmd& H0 = Gd.HintCmds[0];
+				const bool bRun = H0.X != H0.X1 || H0.Y != H0.Y1 || H0.Piece == wbg::PieceWE || H0.Piece == wbg::PieceSN;
+				if (bRun) { Do.Append({ TEXT("chain cam hint:0 -40 34"), TEXT("waitsec 1.5"), TEXT("xdrag hintend:0:0 hintend:0:1 16"), TEXT("wait 8") }); Why = TEXT("the dotted way: a drag along its first run"); }
+				else { Do.Append({ TEXT("chain cam hint:0 -40 30"), TEXT("waitsec 1.5"), TEXT("xmouse hintcurve:0"), TEXT("wait 4"), TEXT("xclick"), TEXT("wait 8") }); Why = TEXT("the dotted way: a click on its curve"); }
+			}
 		}
 		else if (TrainRing >= 0 && !(Game->Panel == EWbPanel::Train && Game->PanelId == Gd.Rings[TrainRing].Id)) { World(FString::Printf(TEXT("ring:%d"), TrainRing)); Why = TEXT("the ringed train"); }
 		else if (DepotRing >= 0 && !(Game->Panel == EWbPanel::Depot && Game->PanelId == Gd.Rings[DepotRing].Id)) { World(FString::Printf(TEXT("ring:%d"), DepotRing)); Why = TEXT("the ringed depot"); }

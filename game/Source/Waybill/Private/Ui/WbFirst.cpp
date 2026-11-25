@@ -376,7 +376,9 @@ void FWbHud::GuideToolTarget()
 	// step 3 round 2 (the newcomer's finding 1): the ghost's own tool is in hand and the pointer is elsewhere: the ghost
 	// stays marked where it stands (its ring and chevron), the target of the tool; over it the tool's preview becomes it
 	const FWbTools& T = Game->Tools();
-	if (!T.IsCmdGhostTool() || T.OnCmdGhost() || T.IsDragging()) { return; }
+	// 3b: the ghost stays shown (its tiles outlined, the pin) all the while its tool is in hand, also during a drag: the
+	// drag goes over it, piece by piece
+	if (!T.IsCmdGhostTool()) { return; }
 	const FWbGuide& Gd = Game->Chain().Guide();
 	const FIntRect& R = Gd.CmdTiles;
 	const double Cx = (R.Min.X + R.Max.X) * 0.5, Cy = (R.Min.Y + R.Max.Y) * 0.5;

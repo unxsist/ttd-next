@@ -946,14 +946,19 @@ bool UWbGame::ClickWorld()
 	if (!T.bHover) { return false; }
 	const wbg::Tile Ti = CoreSim->tile(T.HoverTile.X, T.HoverTile.Y);
 	{
-		// n5-first: one click on the guide's ghost builds it (a tile round its footprint counts: a tall ghost)
+		// 3b (M14: "it plays itself"): a ghost never builds. A click on it with no tool in hand picks the tool that builds
+		// it (the works' kind with it); the player then builds it piece by piece, as the tool really builds
 		const FWbGuide& Gd = ChainPtr->Guide();
 		const FIntRect Near(Gd.GhostTiles.Min - FIntPoint(1, 1), Gd.GhostTiles.Max + FIntPoint(1, 1));
-		if (Gd.bGhost && !Gd.bQuiet && Near.Contains(T.HoverTile) && !Ti.depot && !Ti.station) { Action(TEXT("ghost_build")); return true; }
-		// round 2: the station, line or depot ghost (a tile round it counts)
+		if (Gd.bGhost && !Gd.bQuiet && Near.Contains(T.HoverTile) && !Ti.depot && !Ti.station) { Action(TEXT("tool_works")); return true; }
 		const FIntRect NearCmd(Gd.CmdTiles.Min - FIntPoint(1, 1), Gd.CmdTiles.Max + FIntPoint(1, 1));
-		if (Gd.CmdKind != 0 && !Gd.bQuiet && NearCmd.Contains(T.HoverTile) && !Ti.depot && !Ti.station) { Action(TEXT("ghost_build")); return true; }
-		if (T.OnHintLine() && !Ti.depot && !Ti.station) { Action(TEXT("hint_build")); return true; }     // step 3 round 2: the dotted way
+		if (Gd.CmdKind != 0 && !Gd.bQuiet && NearCmd.Contains(T.HoverTile) && !Ti.depot && !Ti.station)
+		{
+			const wbg::CmdKind K = wbg::CmdKind(Gd.CmdKind);
+			Action(K == wbg::CmdKind::BuildStation ? FName(TEXT("tool_station")) : K == wbg::CmdKind::BuildDepot ? FName(TEXT("tool_depot")) : FName(TEXT("tool_track")));
+			return true;
+		}
+		if (T.OnHintLine() && !Ti.depot && !Ti.station) { Action(TEXT("tool_track")); return true; }     // the dotted way: the Track tool
 	}
 	if (Ti.depot) { OpenPanel(EWbPanel::Depot, Ti.depot); return true; }
 	if (Ti.station) { OpenPanel(EWbPanel::Station, Ti.station); return true; }

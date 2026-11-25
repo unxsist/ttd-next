@@ -1162,6 +1162,39 @@ void FWbChain::FillFirst(FWbGuide& Gd)
 					// step 3 round 2 (the newcomer's finding 2): the dotted way is a ghost too: the straight runs and curves
 					// between the two ends, found once a map change, built by one click on the dots
 					const uint64 Hk = (uint64(CampSt->Id) << 32) | WorksSt->Id;
+					// 3b: the player lays the way himself, in several drags: on a change of the map the pieces already laid
+					// drop off the way and the rest stays (planned again only when the rest no longer fits)
+					if (Hk == St.HintKey && C.revision() != St.HintRev && St.HintCmds.Num() > 0)
+					{
+						auto Laid = [&C](const wbg::Cmd& X)
+						{
+							const int32 Dx = FMath::Sign(X.x1 - X.x), Dy = FMath::Sign(X.y1 - X.y), N = FMath::Max(FMath::Abs(X.x1 - X.x), FMath::Abs(X.y1 - X.y));
+							for (int32 k = 0; k <= N; ++k) { if (!(C.tile(X.x + Dx * k, X.y + Dy * k).pieces & (1 << X.piece))) { return false; } }
+							return true;
+						};
+						TArray<wbg::Cmd> Rest;
+						bool bFits = true;
+						for (const wbg::Cmd& X : St.HintCmds)
+						{
+							if (Laid(X)) { continue; }
+							// a run laid in part: its tiles still bare, one by one
+							const int32 Dx = FMath::Sign(X.x1 - X.x), Dy = FMath::Sign(X.y1 - X.y), N = FMath::Max(FMath::Abs(X.x1 - X.x), FMath::Abs(X.y1 - X.y));
+							int32 k0 = -1;
+							for (int32 k = 0; k <= N + 1; ++k)
+							{
+								const bool bBare = k <= N && !(C.tile(X.x + Dx * k, X.y + Dy * k).pieces & (1 << X.piece));
+								if (bBare && k0 < 0) { k0 = k; }
+								if (!bBare && k0 >= 0)
+								{
+									wbg::Cmd Y = X; Y.x = X.x + Dx * k0; Y.y = X.y + Dy * k0; Y.x1 = X.x + Dx * (k - 1); Y.y1 = X.y + Dy * (k - 1);
+									bFits &= C.test(Y).ok;
+									Rest.Add(Y);
+									k0 = -1;
+								}
+							}
+						}
+						if (bFits) { St.HintCmds = Rest; St.HintRev = C.revision(); }
+					}
 					if (Hk != St.HintKey || C.revision() != St.HintRev)
 					{
 						St.HintKey = Hk; St.HintRev = C.revision(); St.HintCmds.Reset();

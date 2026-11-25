@@ -12,6 +12,7 @@
 #include "WbCamera.h"
 #include "WbCommon.h"
 #include "WbGame.h"
+#include "WbTools.h"
 #include "WbLand.h"
 #include "WbTune.h"
 
@@ -210,6 +211,14 @@ void FWbHud::Guide()
 	if (Ch.Turn().Before(9.0f)) { return; }     // step 3: the turn of an age shows the guide at its end (9.0 s), nothing before
 	const FWbGuide& Gd = Ch.Guide();
 	if (Gd.Step.IsNone() || Gd.bQuiet) { return; }
+	// 3b: from the third line the goal row alone; the pins come back when nothing has been done for a while (a train in
+	// trouble and a wait for goods are always shown)
+	{
+		const uint32 Act = uint32(Game->ExecSerial) + uint32(Game->Panel) * 7919u + uint32(Game->Tools().GetTool()) * 104729u;
+		if (Act != LastActKey) { LastActKey = Act; LastActAt = Now; }
+		const bool bTrouble = Gd.Train != 0 && Game->Chain().Troubles().Contains(Gd.Train);
+		if (Gd.LineNo >= 3 && !bTrouble && Gd.PayGood < 0 && Now - LastActAt < FWbTune::Get().F(TEXT("guide.pin_idle_s"), 45.0f)) { return; }
+	}
 	GuidePulse = Gd.Button;
 	GuideTile = Gd.Tile;
 	// n5-first: the panel buttons it points at, and the plain cue while the first chain or a train's cure is shown

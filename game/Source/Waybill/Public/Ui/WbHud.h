@@ -68,6 +68,8 @@ public:
 	void ShortPopDraw();
 	/** 3b: the guide's lead waits for goods: beside the control it would light, the good's picture and the count filling. */
 	void GuidePayChip();
+	uint32 LastActKey = 0;
+	double LastActAt = 0.0;     // 3b: the player's last act (a command, a panel, a tool): the third line's pins wait for quiet
 	void GuideCaption();     // 3b: the age's leads: what the step is for, over the goal card
 	bool Init(FString& OutError);
 	/** One frame: lays out and draws everything (device size in pixels), then hands the list to Slate. */

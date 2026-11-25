@@ -1,0 +1,29 @@
+{
+ "id": "bus_1955",
+ "glb": "tiles/bus_1955.glb",
+ "tris": 1604,
+ "bounds_m": {
+  "min": [
+   -4.58,
+   -1.28,
+   0.012
+  ],
+  "max": [
+   4.58,
+   1.28,
+   3.0
+  ]
+ },
+ "slots": [
+  "car_cream",
+  "car_red",
+  "car_chrome",
+  "car_glass",
+  "car_dark",
+  "car_lamp",
+  "car_tyre"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "the ground under the middle; front to +X",
+ "age": 3
+}

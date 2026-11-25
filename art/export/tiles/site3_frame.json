@@ -1,0 +1,65 @@
+{
+ "id": "site3_frame",
+ "glb": "tiles/site3_frame.glb",
+ "tris": 3244,
+ "bounds_m": {
+  "min": [
+   -7.6,
+   -7.855,
+   -0.6
+  ],
+  "max": [
+   7.855,
+   7.8,
+   18.5147
+  ]
+ },
+ "slots": [
+  "wk_gravel",
+  "wk_concrete",
+  "tw_render3",
+  "tw_board",
+  "tw_timber",
+  "crane_yellow",
+  "wk_iron",
+  "wk_sticker",
+  "gd_sack",
+  "tractor_red",
+  "wk_plank",
+  "tw_door",
+  "tw_gold",
+  "tw_trim",
+  "tw_dressing",
+  "tw_lead",
+  "tw_fence"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "the tile's centre on the ground; front towards +X (the road)",
+ "age": 3,
+ "workers": [
+  [
+   -1.0,
+   -3.0,
+   3.15,
+   0.0
+  ],
+  [
+   3.0,
+   2.0,
+   6.15,
+   180.0
+  ],
+  [
+   6.0,
+   2.6,
+   0.0,
+   180.0
+  ],
+  [
+   -6.0,
+   -5.0,
+   0.0,
+   90.0
+  ]
+ ]
+}

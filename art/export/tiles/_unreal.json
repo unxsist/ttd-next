@@ -8313,12 +8313,11 @@
   "path": "/Game/Tiles/Goods/SM_gd_oil",
   "slots": [
    "gd_plinth",
-   "tw_timber",
-   "vh_barrel",
+   "gd_drum_k",
    "wk_iron",
-   "wk_coal"
+   "wk_oil"
   ],
-  "tris": 632,
+  "tris": 418,
   "min_cm": [
    -80.0,
    -80.0,
@@ -8327,7 +8326,7 @@
   "max_cm": [
    80.0,
    80.0,
-   172.0
+   115.0
   ],
   "nanite": true
  },
@@ -9337,18 +9336,19 @@
  "veh_load_cement": {
   "path": "/Game/Tiles/Vehicles/SM_veh_load_cement",
   "slots": [
+   "wk_dark",
    "gd_cement"
   ],
-  "tris": 156,
+  "tris": 452,
   "min_cm": [
-   -260.0,
-   -32.0,
-   364.0
+   -345.0,
+   -55.0,
+   336.0
   ],
   "max_cm": [
-   260.0,
-   32.0,
-   383.2
+   345.0,
+   55.0,
+   397.2
   ],
   "nanite": true
  },
@@ -9357,16 +9357,16 @@
   "slots": [
    "wk_oil"
   ],
-  "tris": 156,
+  "tris": 258,
   "min_cm": [
-   -56.0,
-   -105.4,
-   210.3
+   -96.0,
+   -121.0,
+   179.3
   ],
   "max_cm": [
-   56.0,
-   105.4,
-   334.0
+   75.0,
+   121.0,
+   324.0
   ],
   "nanite": true
  },
@@ -9378,13 +9378,13 @@
    "vh_buffer",
    "vh_bellows",
    "eng_paint",
-   "vh_window",
    "vh_roof3",
+   "vh_window",
    "vh_lamp",
    "vh_cream",
    "vh_grille"
   ],
-  "tris": 669,
+  "tris": 673,
   "min_cm": [
    -399.8,
    -140.0,
@@ -10282,6 +10282,423 @@
    59.5,
    93.0,
    59.5
+  ],
+  "nanite": true
+ },
+ "veh_cement_hopper": {
+  "path": "/Game/Tiles/Vehicles/SM_veh_cement_hopper",
+  "slots": [
+   "vh_black",
+   "vh_iron",
+   "vh_buffer",
+   "vh_hopper",
+   "vh_grille"
+  ],
+  "tris": 980,
+  "min_cm": [
+   -400.0,
+   -136.0,
+   33.0
+  ],
+  "max_cm": [
+   400.0,
+   136.0,
+   364.0
+  ],
+  "nanite": true
+ },
+ "veh_tank_wagon": {
+  "path": "/Game/Tiles/Vehicles/SM_veh_tank_wagon",
+  "slots": [
+   "vh_black",
+   "vh_iron",
+   "vh_buffer",
+   "vh_tank",
+   "vh_cream"
+  ],
+  "tris": 1164,
+  "min_cm": [
+   -400.0,
+   -122.5,
+   33.0
+  ],
+  "max_cm": [
+   400.0,
+   122.5,
+   385.7
+  ],
+  "nanite": true
+ },
+ "bridge_concrete_head_level": {
+  "path": "/Game/Tiles/Bridge/SM_bridge_concrete_head_level",
+  "slots": [
+   "br_concrete",
+   "br_concrete_dk",
+   "land"
+  ],
+  "tris": 252,
+  "min_cm": [
+   0.0,
+   -310.0,
+   -1100.0
+  ],
+  "max_cm": [
+   1698.0,
+   310.0,
+   123.0
+  ],
+  "nanite": true
+ },
+ "bridge_concrete_head_ramp": {
+  "path": "/Game/Tiles/Bridge/SM_bridge_concrete_head_ramp",
+  "slots": [
+   "br_concrete",
+   "br_concrete_dk",
+   "land"
+  ],
+  "tris": 252,
+  "min_cm": [
+   0.0,
+   -310.0,
+   -600.0
+  ],
+  "max_cm": [
+   1698.0,
+   310.0,
+   623.0
+  ],
+  "nanite": true
+ },
+ "bridge_concrete_pier": {
+  "path": "/Game/Tiles/Bridge/SM_bridge_concrete_pier",
+  "slots": [
+   "br_concrete",
+   "br_concrete_dk"
+  ],
+  "tris": 44,
+  "min_cm": [
+   -60.0,
+   -232.5,
+   -200.0
+  ],
+  "max_cm": [
+   60.0,
+   232.5,
+   500.0
+  ],
+  "nanite": true
+ },
+ "bridge_concrete_pier_top": {
+  "path": "/Game/Tiles/Bridge/SM_bridge_concrete_pier_top",
+  "slots": [
+   "br_concrete",
+   "br_concrete_dk"
+  ],
+  "tris": 56,
+  "min_cm": [
+   -105.0,
+   -235.0,
+   -200.0
+  ],
+  "max_cm": [
+   105.0,
+   235.0,
+   455.0
+  ],
+  "nanite": true
+ },
+ "bridge_concrete_span": {
+  "path": "/Game/Tiles/Bridge/SM_bridge_concrete_span",
+  "slots": [
+   "br_concrete",
+   "br_concrete_dk",
+   "br_rail3",
+   "tk_ballast",
+   "tk_sleeper",
+   "tk_chair",
+   "tk_rail",
+   "tk_railhead"
+  ],
+  "tris": 1023,
+  "min_cm": [
+   0.0,
+   -272.0,
+   -360.0
+  ],
+  "max_cm": [
+   1600.0,
+   272.0,
+   135.6
+  ],
+  "nanite": true
+ },
+ "gd_electricity": {
+  "path": "/Game/Tiles/Goods/SM_gd_electricity",
+  "slots": [
+   "gd_plinth",
+   "wk_pipe_g",
+   "gd_drum_r",
+   "wk_iron"
+  ],
+  "tris": 570,
+  "min_cm": [
+   -80.0,
+   -80.0,
+   0.0
+  ],
+  "max_cm": [
+   80.0,
+   80.0,
+   157.5
+  ],
+  "nanite": true
+ },
+ "house_flats3_a": {
+  "path": "/Game/Tiles/Misc/SM_house_flats3_a",
+  "slots": [
+   "tw_lawn3",
+   "tw_render3g",
+   "tw_concrete3",
+   "tw_glass",
+   "tw_frame3",
+   "tw_door3",
+   "tw_tile3g",
+   "tw_iron",
+   "tw_ridge",
+   "tw_brick3",
+   "tw_dressing",
+   "tw_pot",
+   "tw_flags",
+   "tw_bark",
+   "tw_leaf",
+   "tw_wood",
+   "tw_cloth",
+   "tw_cloth_b"
+  ],
+  "tris": 1511,
+  "min_cm": [
+   -795.0,
+   -795.0,
+   -15.0
+  ],
+  "max_cm": [
+   795.0,
+   795.0,
+   1473.2
+  ],
+  "nanite": true
+ },
+ "house_flats3_b": {
+  "path": "/Game/Tiles/Misc/SM_house_flats3_b",
+  "slots": [
+   "tw_lawn3",
+   "tw_render3",
+   "tw_concrete3",
+   "tw_glass",
+   "tw_frame3",
+   "tw_door3",
+   "tw_tile3",
+   "tw_iron",
+   "tw_ridge",
+   "tw_brick3",
+   "tw_dressing",
+   "tw_pot",
+   "tw_flags",
+   "tw_bark",
+   "tw_leaf",
+   "tw_wood",
+   "tw_cloth",
+   "tw_cloth_b"
+  ],
+  "tris": 1515,
+  "min_cm": [
+   -795.0,
+   -795.0,
+   -15.0
+  ],
+  "max_cm": [
+   795.0,
+   795.0,
+   1471.4
+  ],
+  "nanite": true
+ },
+ "house_row3_a": {
+  "path": "/Game/Tiles/Misc/SM_house_row3_a",
+  "slots": [
+   "tw_render3",
+   "tw_brick3",
+   "tw_frame3",
+   "tw_door3b",
+   "tw_glass",
+   "tw_concrete3",
+   "tw_tile3",
+   "tw_iron",
+   "tw_ridge",
+   "tw_render3g",
+   "tw_door3",
+   "tw_dressing",
+   "tw_pot",
+   "tw_lawn3",
+   "tw_flags",
+   "tw_hedge",
+   "tw_soil",
+   "tw_veg",
+   "tw_flower_r",
+   "tw_flower_y",
+   "tw_flower_p",
+   "tw_flower_w",
+   "tw_fence",
+   "tw_board",
+   "tw_door",
+   "tw_lead",
+   "tw_veg_blue",
+   "tw_wood",
+   "tw_cloth",
+   "tw_cloth_b"
+  ],
+  "tris": 2044,
+  "min_cm": [
+   -770.6,
+   -791.0,
+   -15.0
+  ],
+  "max_cm": [
+   795.0,
+   791.0,
+   926.1
+  ],
+  "nanite": true
+ },
+ "house_semi3_a": {
+  "path": "/Game/Tiles/Misc/SM_house_semi3_a",
+  "slots": [
+   "tw_render3",
+   "tw_brick3",
+   "tw_frame3",
+   "tw_door3",
+   "tw_glass",
+   "tw_concrete3",
+   "tw_door3b",
+   "tw_tile3",
+   "tw_iron",
+   "tw_ridge",
+   "tw_dressing",
+   "tw_pot",
+   "tw_lawn3",
+   "tw_flags",
+   "tw_hedge",
+   "tw_soil",
+   "tw_veg",
+   "tw_flower_r",
+   "tw_flower_y",
+   "tw_flower_p",
+   "tw_flower_w",
+   "tw_fence",
+   "tw_board",
+   "tw_door",
+   "tw_lead",
+   "tw_veg_blue",
+   "tw_wood",
+   "tw_cloth",
+   "tw_cloth_b",
+   "tw_bark",
+   "tw_leaf",
+   "tw_blossom"
+  ],
+  "tris": 1408,
+  "min_cm": [
+   -770.6,
+   -795.0,
+   -15.0
+  ],
+  "max_cm": [
+   795.0,
+   780.0,
+   913.3
+  ],
+  "nanite": true
+ },
+ "house_semi3_b": {
+  "path": "/Game/Tiles/Misc/SM_house_semi3_b",
+  "slots": [
+   "tw_render3g",
+   "tw_brick3",
+   "tw_frame3",
+   "tw_door3",
+   "tw_glass",
+   "tw_concrete3",
+   "tw_door3b",
+   "tw_tile3g",
+   "tw_iron",
+   "tw_ridge",
+   "tw_dressing",
+   "tw_pot",
+   "tw_lawn3",
+   "tw_flags",
+   "tw_hedge",
+   "tw_soil",
+   "tw_veg",
+   "tw_flower_r",
+   "tw_flower_y",
+   "tw_flower_p",
+   "tw_flower_w",
+   "tw_fence",
+   "tw_board",
+   "tw_door",
+   "tw_lead",
+   "tw_veg_blue",
+   "tw_wood",
+   "tw_cloth",
+   "tw_cloth_b",
+   "tw_cloth_r"
+  ],
+  "tris": 1438,
+  "min_cm": [
+   -770.6,
+   -795.0,
+   -15.0
+  ],
+  "max_cm": [
+   795.0,
+   780.0,
+   901.7
+  ],
+  "nanite": true
+ },
+ "house_shop3_a": {
+  "path": "/Game/Tiles/Misc/SM_house_shop3_a",
+  "slots": [
+   "tw_render3",
+   "tw_concrete3",
+   "tw_glass_lit",
+   "tw_frame3",
+   "tw_door3",
+   "aw_blue3",
+   "tw_glass",
+   "tw_door3b",
+   "aw_rust3",
+   "aw_olive3",
+   "tw_tile3g",
+   "tw_brick3",
+   "tw_dressing",
+   "tw_pot",
+   "tw_setts",
+   "tw_wood",
+   "tw_flags",
+   "tw_iron",
+   "tw_lamp_glass"
+  ],
+  "tris": 661,
+  "min_cm": [
+   -796.5,
+   -795.0,
+   -10.0
+  ],
+  "max_cm": [
+   795.0,
+   795.0,
+   904.6
   ],
   "nanite": true
  }

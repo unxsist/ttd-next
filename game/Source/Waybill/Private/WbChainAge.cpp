@@ -723,7 +723,7 @@ void FWbChain::FillAge(float Dt)
 				PostNews(EWbNewsKind::AgeDone, Next, FString::Printf(TEXT("%s is done"), *A.Name), FIntPoint(-1, -1));
 			}
 		}
-		bAgeDone = AgesV[AgeV].bDone;
+		bAgeDone = AgesV[AgeV].bDone || AgeV > 0;     // an age's gate has opened in this game (since s3-core-c the first gate turns the age at once)
 		AgeSeenNumber = Number;
 	}
 	// a node that opened: the world's event (the gate's own is bigger, above)

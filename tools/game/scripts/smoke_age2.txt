@@ -217,6 +217,23 @@ wait 4
 xclick
 expect exec_ok
 wait 4
+# the steel line joins the ironworks' line, where the coal trains run: signals by the helper, ringed at the junction
+expect guide signal_line
+action tool_signal
+wait 3
+action sig_suggest
+wait 3
+chain cam ring:0 -40 24
+waitsec 2
+xmouse ring:0
+wait 6
+jshot age2_smoke_steel_signal_hint
+xclick
+wait 4
+expect exec_ok
+jshot age2_smoke_steel_signals
+xkey Escape
+wait 3
 # (the fixture has a depot by the ironworks' station already: the guide goes on to the train)
 expect guide buy_train
 xmouse ring:0

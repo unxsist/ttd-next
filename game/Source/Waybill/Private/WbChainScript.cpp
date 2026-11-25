@@ -642,7 +642,8 @@ bool FWbChain::ScriptExpect(const TArray<FString>& A, bool& bOk, FString& Found)
 	if (W == TEXT("lasttrain"))     // step 3: expect lasttrain len OP N | lasttrain at INDEX KIND (the newest train's vehicles)
 	{
 		const wbg::Core& Cc = Game->Core();
-		wbg::TrainInfo Last; for (const wbg::TrainInfo& Ti : Cc.train_infos()) { if (Ti.id > Last.id) { Last = Ti; } }
+		// the train of the last command (a buy makes or changes it; the core may give a new train a freed id)
+		const wbg::TrainInfo Last = Game->Tools().LastExec.train ? Cc.train(Game->Tools().LastExec.train) : wbg::TrainInfo();
 		const int32 N = int32(Last.vehicles.size());
 		if (S(2) == TEXT("len")) { bOk = Compare(N, S(3), I(4)); Found = FString::FromInt(N); return true; }
 		const int32 At = I(3);

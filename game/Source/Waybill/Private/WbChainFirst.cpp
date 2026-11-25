@@ -971,6 +971,24 @@ void FWbChain::FillFirst(FWbGuide& Gd)
 			return;
 		}
 	}
+	// step 3: the steel line joins the ironworks' line, where the coal trains run: without signals the trains meet and
+	// crash (TTD's rule, the player's own signals of the first age). Once the line stands, the signal tool's helper,
+	// ringed at the junction: one click places what it suggests there
+	if (bSteel && Pl && CampSt && WorksSt && FWbFirstImpl::Joined(C, CampSt->Id, WorksSt->Id))
+	{
+		bool bSignals = false;
+		for (int32 Dy = -4; Dy <= 4 && !bSignals; ++Dy) { for (int32 Dx = -4; Dx <= 4 && !bSignals; ++Dx) { bSignals = !C.signals_on(Pl->L0.X + Dx, Pl->L0.Y + Dy).empty(); } }
+		if (!bSignals)
+		{
+			Gd.Step = TEXT("signal_line"); Gd.Button = TEXT("tool_signal"); Gd.Tile = TEXT("sig_suggest");
+			FWbGuideRing Rg; Rg.Kind = TEXT("track"); Rg.Picture = TEXT("pic_suggest"); Rg.Tiles = FIntRect(Pl->L0 - FIntPoint(1, 1), Pl->L0 + FIntPoint(2, 2));
+			Rg.World = FWbFirstImpl::TileWorld(Game, Pl->L0.X + 0.5, Pl->L0.Y + 0.5); Rg.RadiusUU = 900.0f;
+			Gd.Rings.Add(Rg);
+			Gd.GoTo = Rg.World; Gd.bGoTo = true;
+			Present(TEXT("train"));
+			return;
+		}
+	}
 	// step 3: the line's depot: in the first chain any depot; in the brick chain one near the line (the first age's
 	// depots stand on other lines)
 	const wbg::DepotView* LineDepot = Ds.empty() ? nullptr : &Ds[0];

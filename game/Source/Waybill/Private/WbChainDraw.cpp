@@ -670,7 +670,9 @@ void AWbChainDraw::NodeEvent(float Dt)
 		if (N.State != EWbNodeState::Open) { continue; }
 		if (NodeOpenSeen.Contains(N.Id)) { continue; }
 		NodeOpenSeen.Add(N.Id, Now);
-		if (N.OpenedAt > Now - 5.0)
+		// step 3: the nodes that open with the turn of an age (Brick and stone, the gate) make no ring of their own: the
+		// turn's wave is the world's event then
+		if (N.OpenedAt > Now - 5.0 && !(Game->Chain().Turn().bOn && Game->Chain().Turn().T < 1.0f))
 		{
 			++NodeEvents;
 			EventAt = Now;

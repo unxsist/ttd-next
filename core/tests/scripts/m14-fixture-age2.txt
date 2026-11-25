@@ -1,0 +1,77 @@
+# The M14 fixture of the second age (docs/rules/25-works-on-the-map.md, "Old saves"): run with M14's core (main
+# earlier, before works stood on the map), seed 1, world, camps, mines:
+#   wb_headless --seed 1 --towns 1 --rivers 1 --fields 1 --camps 1 --mines 1 --script <this file>
+# age2-pace.txt's first 76 lines (the first age to its gate, the turn, two clay pits to a brickworks, the steelworks
+# and its first steel: a brickworks and a steelworks the player placed), three minutes on, saved; then nine thousand
+# ticks on, with what that build reached printed for the test.
+stopat 5
+include age-pace.txt
+resume
+# ==== the second age ====
+expect age 2
+expect node 4 open
+mark
+clock the second age begins
+# ---- a minute to look; the timber trains to the towns are held: timber pays for the age's engines now ----
+linestop timber1
+linestop timber2
+tick 1800
+untilstock timber 120 30000
+routebuild y a14 fit brickworks
+nameline clay1
+lineworks brickworks
+expect ok
+linetrain tank clay 4 full
+clock the first clay train starts
+# ---- the second pit when the first line runs ----
+untilmade bricks 20 30000
+tick 1800
+untilstock timber 120 30000
+routebuild y Pbrickworks|a14 fit brickworks
+nameline clay2
+lineworks brickworks
+untilstock timber 120 30000
+linetrain tank clay 4 full
+clock the second clay train starts
+# ---- a third town: passengers to a town no station serves yet ----
+tick 1800
+untilstock timber 120 30000
+try routebuild U:6 S:6
+ifroute nameline people2
+untilstock timber 120 30000
+ifroute try linetrain tank coach 3
+untilnode 12 200000
+clock Brick towns opens
+untilnode 13 200000
+clock Steel opens
+# ---- the steelworks: 300 bricks saved; at the far end of a new coal line from a pit near the busiest ironworks;
+# iron rides from that ironworks on a flat-wagon train ----
+tick 1800
+untilstock bricks 300 60000
+untilstock timber 120 30000
+focusworks ironworks
+routebuild k a12 fit steelworks
+nameline coal2
+lineworks steelworks
+expect ok
+linetrain tank coal 3 full
+tick 900
+untilstock timber 120 30000
+routebuild Pironworks Wsteelworks
+nameline iron
+linetrain tank flat 3 full
+home
+try untilmade steel 1 60000
+clock the first steel
+tick 5400
+save core/out/m14_age2.wbsave
+hash
+stock
+research
+works
+tick 9000
+hash
+stock
+research
+works
+trains

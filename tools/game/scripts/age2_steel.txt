@@ -51,7 +51,7 @@ xfollow
 jshot st_after_follow
 speed 4
 warp 20
-until made 8 1 1200
+until made 8 1 300
 warp 1
 speed 1
 waitsec 2

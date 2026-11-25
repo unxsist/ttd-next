@@ -1,0 +1,40 @@
+# game-age2 (step 3): the second age in Dutch: the turn's ticket, the tree's page II and page I, the works tray, the
+# bridge tool's fold-out, the buy tray; every text the table misses is logged "untranslated (nl)" (the run's summary).
+#   tools/game/run.sh age2-nl tools/game/scripts/age2_nl.txt --res 3440x1440
+fixture m11
+play
+screen settings
+wait 5
+xmouse ui:set_lang_nl
+xclick
+wait 5
+screen none
+wait 5
+chain cam town:big -40 34
+waitsec 2
+hook open 5
+waitsec 2.6
+jshot age2_nl_ticket
+waitsec 9
+action research_open
+waitsec 2
+jshot age2_nl_tree2
+action research_page_0
+waitsec 1.5
+jshot age2_nl_tree1
+action research_close
+wait 4
+action tool_works
+waitsec 1.5
+jshot age2_nl_works
+xkey Escape
+hook open 12
+hook open 15
+wait 4
+action tool_bridge
+waitsec 1.5
+xmouse ui:bridge_kind_1
+waitsec 2
+jshot age2_nl_bridge
+xkey Escape
+quit

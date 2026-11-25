@@ -102,6 +102,7 @@ void FWbScript::Expect(const TArray<FString>& A)
 	wbg::Core& C = Game->Core();
 	FWbTools& T = Game->Tools();
 	{ bool bChainOk = false; FString Found; if (Game->Chain().ScriptExpect(A, bChainOk, Found)) { Check(bChainOk, Line, Found); return; } }     // 2a
+	if (W == TEXT("control")) { FVector2f P; const bool bOn = A.Num() > 2 && Game->Hud().ControlAt(FName(*A[2]), P); Check(bOn, Line, bOn ? TEXT("on screen") : TEXT("not on screen")); return; }     // step 3 round 2: expect control ID
 	if (W == TEXT("tick")) { Check(true, Line, FString::Printf(TEXT("tick %llu"), (unsigned long long)C.tick())); }     // playtest: the game's time (30 ticks a second) for pacing
 	else if (W == TEXT("exec_ok")) { Check(T.bLastExecOk, Line, T.bLastExecOk ? TEXT("ok") : FString(UTF8_TO_TCHAR(T.LastExec.text.c_str()))); }
 	else if (W == TEXT("exec_refused")) { Check(!T.bLastExecOk, Line, T.bLastExecOk ? TEXT("ok") : FString(UTF8_TO_TCHAR(T.LastExec.text.c_str()))); }

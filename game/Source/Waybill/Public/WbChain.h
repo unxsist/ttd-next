@@ -890,6 +890,11 @@ public:
 	/** Saving and loading themselves (the actions call these; false and Why when refused). */
 	bool SaveTo(FName Id, FString* Why = nullptr);
 	bool LoadFrom(FName Id, FString* Why = nullptr);
+	/** step 3 round 2 : the shipped game "The first age, at its gate": step 2b's M11 game,
+	 *  a few game minutes before the first age's gate (the core's fixture bytes), loaded from its own file outside the
+	 *  player's saves (Saved/Ready), never saved into; the camera on its largest town. Fast brings the turn. */
+	bool LoadReadyGate(FString* Why = nullptr);
+	bool bReadyCamPending = false;
 	/** At quit and when leaving a game: an autosave if anything was played since the last. */
 	void SaveOnQuit();
 	/** A screenshot of the world arrived (UWbGame::OnScreenshot); true when it was a save's picture. */

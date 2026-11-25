@@ -921,7 +921,46 @@ void FWbChain::FillGuide()
 			for (wbg::VehicleKind K : I.vehicles) { uint8 Cg = 0; int32 Cap = 0; if (C.vehicle_carries_now(K, Cg, Cap) && int32(Cg) == G) { return true; } }
 		}
 		return false;
+	};	// step 3 round 2 (the newcomer's finding 3): another train wanted: its cure, for the age's step and a node's deed alike
+	auto MoreTrains = [&]()
+	{
+		// step 3 round 2 (the newcomer's finding 3): another train: the quickest cure is a clone of a train that
+		// runs (its orders come with it): its card's clone button glows, the train ringed until its card is open;
+		// a clone standing in its depot then glows its start
+		const wbg::TrainInfo* Run = nullptr;
+		const wbg::TrainInfo* Idle = nullptr;
+		for (const wbg::TrainInfo& I : Infos)
+		{
+			if (!I.has_engine) { continue; }
+			const size_t No = C.orders(I.id).size();
+			if (I.depot && I.stopped && No >= 2 && !Idle) { Idle = &I; }
+			if (!I.depot && !I.stopped && No >= 2 && !Run) { Run = &I; }
+		}
+		if (Idle)
+		{
+			Gd.Step = TEXT("start_train"); Gd.Train = Idle->id; Gd.Glow.Add(TEXT("depot_go")); Gd.Glow.Add(TEXT("train_go"));
+			if (!(Game->Panel == EWbPanel::Train && Game->PanelId == Idle->id) && !(Game->Panel == EWbPanel::Depot && Game->PanelId == Idle->depot)) { Gd.Button = TEXT("trains"); DepotRing(); }
+		}
+		else if (Run)
+		{
+			Gd.Step = TEXT("second_train"); Gd.Train = Run->id; Gd.Glow.Add(TEXT("train_clone"));
+			if (!(Game->Panel == EWbPanel::Train && Game->PanelId == Run->id))
+			{
+				Gd.Button = TEXT("trains");
+				FVector Ep;
+				if (Game->GetTrains() && Game->GetTrains()->EnginePos(Run->id, Ep))
+				{
+					const FVector M = Wb::ToMap(Ep);
+					FWbGuideRing R; R.Kind = TEXT("train"); R.Picture = TEXT("veh_tank_engine"); R.Id = Run->id;
+					R.Tiles = FIntRect(FMath::FloorToInt(M.X) - 1, FMath::FloorToInt(M.Y) - 1, FMath::FloorToInt(M.X) + 2, FMath::FloorToInt(M.Y) + 2);
+					R.World = Ep; R.RadiusUU = 900.0f;
+					Gd.Rings.Add(R);
+				}
+			}
+		}
+		else { Gd.Step = TEXT("second_train"); Gd.Button = OpenDepot; DepotRing(); }
 	};
+
 	auto BuyTile = [this](int32 G) -> FName
 	{
 		for (const FWbVehicleInfo& V : VehiclesV) { if (!V.bEngine && V.Good == G) { return FName(*FString::Printf(TEXT("buy_%d"), int32(V.Kind))); } }
@@ -1057,45 +1096,7 @@ void FWbChain::FillGuide()
 				if (bWants && Br >= 0 && !HasWagonFor(Br)) { Gd.Step = TEXT("bricks_to_town"); Gd.Button = OpenDepot; Gd.Tile = BuyTile(Br); DepotRing(); Gd.Good = TEXT("good_bricks"); }
 			}
 			break;
-		case 8:
-		{
-			// step 3 round 2 (the newcomer's finding 3): another train: the quickest cure is a clone of a train that
-			// runs (its orders come with it): its card's clone button glows, the train ringed until its card is open;
-			// a clone standing in its depot then glows its start
-			const wbg::TrainInfo* Run = nullptr;
-			const wbg::TrainInfo* Idle = nullptr;
-			for (const wbg::TrainInfo& I : Infos)
-			{
-				if (!I.has_engine) { continue; }
-				const size_t No = C.orders(I.id).size();
-				if (I.depot && I.stopped && No >= 2 && !Idle) { Idle = &I; }
-				if (!I.depot && !I.stopped && No >= 2 && !Run) { Run = &I; }
-			}
-			if (Idle)
-			{
-				Gd.Step = TEXT("start_train"); Gd.Train = Idle->id; Gd.Glow.Add(TEXT("depot_go")); Gd.Glow.Add(TEXT("train_go"));
-				if (!(Game->Panel == EWbPanel::Train && Game->PanelId == Idle->id) && !(Game->Panel == EWbPanel::Depot && Game->PanelId == Idle->depot)) { Gd.Button = TEXT("trains"); DepotRing(); }
-			}
-			else if (Run)
-			{
-				Gd.Step = TEXT("second_train"); Gd.Train = Run->id; Gd.Glow.Add(TEXT("train_clone"));
-				if (!(Game->Panel == EWbPanel::Train && Game->PanelId == Run->id))
-				{
-					Gd.Button = TEXT("trains");
-					FVector Ep;
-					if (Game->GetTrains() && Game->GetTrains()->EnginePos(Run->id, Ep))
-					{
-						const FVector M = Wb::ToMap(Ep);
-						FWbGuideRing R; R.Kind = TEXT("train"); R.Picture = TEXT("veh_tank_engine"); R.Id = Run->id;
-						R.Tiles = FIntRect(FMath::FloorToInt(M.X) - 1, FMath::FloorToInt(M.Y) - 1, FMath::FloorToInt(M.X) + 2, FMath::FloorToInt(M.Y) + 2);
-						R.World = Ep; R.RadiusUU = 900.0f;
-						Gd.Rings.Add(R);
-					}
-				}
-			}
-			else { Gd.Step = TEXT("second_train"); Gd.Button = OpenDepot; DepotRing(); }
-			break;
-		}
+		case 8: MoreTrains(); break;
 		case 9: Gd.Step = TEXT("more_stations"); Gd.Button = TEXT("tool_station"); break;
 		case 10:    // another node first
 			Gd.Step = TEXT("choose_node"); Gd.Button = TEXT("research_open");
@@ -1115,7 +1116,7 @@ void FWbChain::FillGuide()
 			if (D.Good >= 0) { Gd.Good = D.Picture; }
 			switch (D.Kind)
 			{
-			case EWbDeedKind::TrainsRunning: case EWbDeedKind::TrainsOwned: Gd.Step = TEXT("second_train"); Gd.Button = OpenDepot; DepotRing(); break;
+			case EWbDeedKind::TrainsRunning: case EWbDeedKind::TrainsOwned: MoreTrains(); break;     // step 3 round 2: the same cure as the age's step
 			case EWbDeedKind::Stations: Gd.Step = TEXT("more_stations"); Gd.Button = TEXT("tool_station"); break;
 			case EWbDeedKind::TownsLinked:
 			{

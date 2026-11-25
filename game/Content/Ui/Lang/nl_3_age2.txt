@@ -107,3 +107,6 @@ nl: Tijdperk II
 
 en: Age III
 nl: Tijdperk III
+
+en: The first age, at its gate
+nl: Het eerste tijdperk, bij zijn poort

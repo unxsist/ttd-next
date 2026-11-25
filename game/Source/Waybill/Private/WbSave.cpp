@@ -354,6 +354,24 @@ bool FWbChain::LoadFrom(FName Id, FString* Why)
 	return true;
 }
 
+bool FWbChain::LoadReadyGate(FString* Why)
+{
+	if (!Game) { return false; }
+	const std::vector<uint8> B = wbg::Core::test_fixture("m11");
+	const FString File = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / TEXT("Ready") / TEXT("first_age_gate.wbsave"));
+	if (B.empty() || !FFileHelper::SaveArrayToFile(TArrayView<const uint8>(B.data(), int32(B.size())), *File)) { if (Why) { *Why = TEXT("This save cannot be read."); } return false; }
+	if (!Game->LoadGame(File)) { if (Why) { *Why = TEXT("This save cannot be read."); } return false; }
+	if (Game->GetWarmup()) { Game->GetWarmup()->EndTitle(); }
+	FWbSaveState& St = FWbSaveImpl::State(*this);
+	St.SinceAuto = 0.0;
+	St.TickAtSave = Game->Core().tick(); St.bHaveTick = true;
+	bSaveOpen = false;
+	bReadyCamPending = true;
+	Game->EnterGame();
+	UE_LOG(LogWb, Display, TEXT("LogWb: loaded the ready game: the first age, at its gate"));
+	return true;
+}
+
 bool FWbChain::OnShot(int32 Width, int32 Height, const TArray<FColor>& Pixels)
 {
 	FWbSaveState& St = FWbSaveImpl::State(*this);
@@ -410,6 +428,14 @@ void FWbChain::TickSaves(float Dt)
 	if (!Game) { return; }
 	FWbSaveState& St = FWbSaveImpl::State(*this);
 	if (!St.bScanned) { FWbSaveImpl::Scan(*this); }
+	// the ready game: once its towns are known, the camera on the largest (trains running through it)
+	if (bReadyCamPending && TownsV.Num() > 0 && Game->GetRig())
+	{
+		bReadyCamPending = false;
+		const FWbTown* Big = nullptr;
+		for (const FWbTown& T : TownsV) { if (!Big || T.Houses > Big->Houses) { Big = &T; } }
+		if (Big) { const FVector F = Wb::ToUE(Big->Centre.X + 0.5, Big->Centre.Y + 0.5, 0.0); Game->GetRig()->Target().Focus.X = F.X; Game->GetRig()->Target().Focus.Y = F.Y; }
+	}
 	// a new map: nothing of it is saved yet
 	const uint64 TickNow = Game->Core().tick();
 	if (TickNow < St.LastTick && !(St.bHaveTick && St.TickAtSave == TickNow)) { St.bHaveTick = false; St.SinceAuto = 0.0; }
@@ -445,6 +471,7 @@ bool FWbChain::ActionSave(const FString& Id)
 	if (Id == TEXT("save_auto")) { SaveTo(TEXT("auto_0")); return true; }
 	if (Id.StartsWith(TEXT("save_slot_"))) { SaveTo(FName(*Id.RightChop(5))); return true; }
 	if (Id == TEXT("save_continue")) { LoadFrom(TEXT("latest")); return true; }
+	if (Id == TEXT("load_ready_gate")) { LoadReadyGate(); return true; }
 	if (Id.StartsWith(TEXT("load_slot_")) || Id.StartsWith(TEXT("load_auto_"))) { LoadFrom(FName(*Id.RightChop(5))); return true; }
 	if (Id.StartsWith(TEXT("save_delete_")))
 	{

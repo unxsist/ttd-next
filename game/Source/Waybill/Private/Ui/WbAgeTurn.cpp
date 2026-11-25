@@ -109,8 +109,8 @@ void FWbHud::TurnTicket(const FWbRect& R, int32 Face, float Stamps)
 			const int32 Gi = Ch.GoodIndex(G);
 			const FWbGood* Gd = Ch.Good(Gi);
 			if (!Gd) { continue; }
-			D.Picture(Gd->Picture, FWbRect(Gx, R.Y + 63.0f, 26.0f, 26.0f));
-			Gx += 32.0f;
+			D.Picture(Gd->Picture, FWbRect(Gx, R.Y + 64.0f, 40.0f, 40.0f));
+			Gx += 48.0f;
 		}
 	}
 }
@@ -175,7 +175,7 @@ void FWbHud::AgeTurn(float Dt)
 	if (Tn.bSkipped) { return; }
 
 	// ---- the ticket
-	const float Tw = 560.0f, Th = 100.0f;
+	const float Tw = 560.0f, Th = 118.0f;     // round 2 (the second tester): room for the goods at 40 px
 	const FVector2f Home(FMath::RoundToFloat(W * 0.5f), FMath::RoundToFloat(L.Margin + Th * 0.5f));
 	const FWbNode* GateN = nullptr;
 	if (Ch.Ages().IsValidIndex(Tn.Age - 1)) { const int32 Gi = Ch.Ages()[Tn.Age - 1].Gate; if (Ch.Nodes().IsValidIndex(Gi)) { GateN = &Ch.Nodes()[Gi]; } }

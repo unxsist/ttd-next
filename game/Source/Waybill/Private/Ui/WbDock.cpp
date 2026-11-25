@@ -803,7 +803,14 @@ void FWbPanels::Depot(const FWbRect& R, float& Y)
 			uint8 Good = 0; int32 Capacity = 0;
 			if (wbg::Core::vehicle_carries(M.kind, Good, Capacity) && Capacity > 0)
 			{
-				if (const FWbGood* Gd = Game->Chain().Good(Good)) { Pic(Gd->Picture, FWbRect(Tr.X + 6.0f, Tr.Y + 6.0f, 26.0f, 26.0f), 1.0f, true, Lk.bLocked); }
+				// round 2 (the second tester's moment 4: clay wagons read as open wagons, ore as clay): larger, on a light disc
+				if (const FWbGood* Gd = Game->Chain().Good(Good))
+				{
+					const FWbRect Gr(Tr.X + 4.0f, Tr.Y + 4.0f, 36.0f, 36.0f);
+					D.Fill(Gr, D.L.CardSolid.WithA(0.9f), 18.0f);
+					D.Stroke(Gr, D.L.Edge, 18.0f, 1.0f, false);
+					Pic(Gd->Picture, Gr.Inset(3.0f), 1.0f, true, Lk.bLocked);
+				}
 			}
 			// an engine that burns a good from the stock: the flame and the fuel's picture in the same corner
 			FName FuelPic;

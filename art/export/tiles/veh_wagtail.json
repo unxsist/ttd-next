@@ -1,0 +1,73 @@
+{
+ "id": "veh_wagtail",
+ "glb": "tiles/veh_wagtail.glb",
+ "tris": 2828,
+ "bounds_m": {
+  "min": [
+   -4.0,
+   -1.4,
+   0.475
+  ],
+  "max": [
+   4.0,
+   1.4,
+   3.82
+  ]
+ },
+ "slots": [
+  "vh_black",
+  "eng_paint",
+  "vh_cream",
+  "vh_iron",
+  "vh_buffer",
+  "vh_bellows",
+  "vh_grille",
+  "vh_roof3",
+  "vh_lamp",
+  "vh_window"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "the middle of the vehicle on the rail top (0.535 m above the formation); +X front",
+ "length_over_buffers_m": 8.0,
+ "liveries": "eng_paint: the default (green) is the Wagtail's",
+ "bogies": [
+  {
+   "mesh": "veh_bogie_2axle",
+   "x": 2.05,
+   "axles": [
+    {
+     "mesh": "veh_wheelset_diesel",
+     "dx": -1.0,
+     "radius": 0.5
+    },
+    {
+     "mesh": "veh_wheelset_diesel",
+     "dx": 1.0,
+     "radius": 0.5
+    }
+   ]
+  },
+  {
+   "mesh": "veh_bogie_2axle",
+   "x": -2.05,
+   "axles": [
+    {
+     "mesh": "veh_wheelset_diesel",
+     "dx": -1.0,
+     "radius": 0.5
+    },
+    {
+     "mesh": "veh_wheelset_diesel",
+     "dx": 1.0,
+     "radius": 0.5
+    }
+   ]
+  }
+ ],
+ "exhaust": [
+  2.45,
+  0.0,
+  2.95
+ ],
+ "note": "a bogie turns about Z at (x, 0, 0) with the track; its wheelsets at (x + dx, 0, radius) turn about Y"
+}

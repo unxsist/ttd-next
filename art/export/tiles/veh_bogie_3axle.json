@@ -1,0 +1,30 @@
+{
+ "id": "veh_bogie_3axle",
+ "glb": "tiles/veh_bogie_3axle.glb",
+ "tris": 516,
+ "bounds_m": {
+  "min": [
+   -2.4,
+   -1.1412,
+   0.3
+  ],
+  "max": [
+   2.4,
+   1.1412,
+   0.93
+  ]
+ },
+ "slots": [
+  "vh_black",
+  "vh_iron"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "the bogie's centre on the rail top: turn about Z with the track",
+ "axles_dx": [
+  -1.65,
+  0.0,
+  1.65
+ ],
+ "wheel_radius": 0.5,
+ "note": "the Godwit's wheelsets sit at dx +-1.70 with radius 0.56 in the same frame"
+}

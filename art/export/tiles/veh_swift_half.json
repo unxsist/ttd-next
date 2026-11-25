@@ -1,0 +1,67 @@
+{
+ "id": "veh_swift_half",
+ "glb": "tiles/veh_swift_half.glb",
+ "tris": 1513,
+ "bounds_m": {
+  "min": [
+   -3.998,
+   -1.4,
+   0.4931
+  ],
+  "max": [
+   4.0,
+   1.4,
+   3.985
+  ]
+ },
+ "slots": [
+  "vh_black",
+  "vh_iron",
+  "vh_buffer",
+  "vh_bellows",
+  "eng_paint",
+  "vh_roof3",
+  "vh_window",
+  "vh_lamp",
+  "vh_cream",
+  "vh_grille"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "the middle of the vehicle on the rail top (0.535 m above the formation); +X front (the cab's end)",
+ "length_over_buffers_m": 8.0,
+ "liveries": "eng_paint: draw in `blue` (dusty blue)",
+ "twin": {
+  "front": "Swift (16): this mesh as it is",
+  "rear": "SwiftRear (17): the same mesh turned 180 degrees about Z, right behind (its origin 8 m back)",
+  "inner_end_x": -4.0,
+  "note": "the two halves meet at their inner ends (x -4.0 each) with the gangway; they bend at that point on curves"
+ },
+ "bogies": [
+  {
+   "mesh": "veh_bogie_3axle",
+   "x": 0.9,
+   "axles": [
+    {
+     "mesh": "veh_wheelset_diesel",
+     "dx": -1.65,
+     "radius": 0.5
+    },
+    {
+     "mesh": "veh_wheelset_diesel",
+     "dx": 0.0,
+     "radius": 0.5
+    },
+    {
+     "mesh": "veh_wheelset_diesel",
+     "dx": 1.65,
+     "radius": 0.5
+    }
+   ]
+  }
+ ],
+ "exhaust": [
+  -0.6,
+  0.0,
+  3.95
+ ]
+}

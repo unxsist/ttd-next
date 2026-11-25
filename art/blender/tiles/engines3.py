@@ -24,14 +24,14 @@ C.PALETTE.update({
     "vh_roof3": ((0.66, 0.67, 0.66), 0.6, 0.0),        # the diesels' pale grey roofs and the Godwit's lower band
     "vh_grille": ((0.14, 0.15, 0.16), 0.6, 0.0),       # grilles and louvres: dark slats
     "vh_bellows": ((0.12, 0.12, 0.12), 0.85, 0.0),     # the gangway's concertina
-    "vh_tank": ((0.77, 0.78, 0.79), 0.42, 0.12),       # the tank wagon's silver-grey tank
-    "vh_hopper": ((0.71, 0.71, 0.69), 0.75, 0.0),      # the cement hopper's pale grey
+    "vh_tank": ((0.62, 0.64, 0.66), 0.42, 0.12),       # the tank wagon's silver-grey tank
+    "vh_hopper": ((0.58, 0.59, 0.58), 0.75, 0.0),      # the cement hopper: mid grey, so the powder reads
 })
 P = "eng_paint"
 TOP = 3.98
 BOGIE_R = 0.5          # veh_wheelset_diesel
 BOGIE_R_L = 0.56       # veh_wheelset_diesel_l (the Godwit's larger wheels)
-TANK_R, TANK_ZC = 1.05, 2.25
+TANK_R, TANK_ZC = 1.05, 2.15
 HOPPER_TOP = 3.62
 
 
@@ -216,10 +216,21 @@ def swift_half():
         lo = [np.array([xa, y, z]) for y, z in sa]
         hi = [np.array([xb, y, z]) for y, z in sb]
         g.prism(lo, hi, P, cap_lo=False, cap_hi=(xb == xs[-1]))
-    # the cab's windscreens: two, set in the leaning nose; a pale grey surround; the headlamp below, marker lamps
-    for y in (-0.48, 0.48):
-        q = [(3.38, y - 0.4, 2.62), (3.38, y + 0.4, 2.62), (3.2, y + 0.38, 3.2), (3.2, y - 0.38, 3.2)]
-        TW.opoly(g, [np.array(p) + np.array([0.08, 0, 0]) for p in q], "vh_window", np.array([1.0, 0, 0.4]))
+    # the cab's windscreens: two, laid on the nose's sloping top just proud of it (seen from the camera and from above);
+    # a pale grey frame round them, a cream panel under them
+    def nose_top(x, y):
+        t = ((x - 2.6) / 1.18) ** 1.5 * 0.35
+        f = 1.0 - ((x - 2.6) / 1.18) ** 2 * 0.28
+        yy = min(abs(y) / f, hw * 0.98)
+        a = math.acos(min(1.0, yy / (hw * 0.98)))
+        zsec = zs + (zr - zs) * math.sin(a) if a > 0.25 else zs + (zr - zs) * math.sin(0.25) * (1 - (yy - hw * 0.98 * math.cos(0.25)) / (hw * 0.02 + 1e-6))
+        return z0 + (zsec - z0) * (1 - t * (zsec - z0) / (zr - z0))
+    for (ya, yb) in ((-0.95, -0.12), (0.12, 0.95)):
+        xa, xb = 3.36, 3.7
+        for slot, inset, lift in (("vh_roof3", 0.0, 0.02), ("vh_window", 0.06, 0.035)):
+            q = [(xa + inset, ya + inset, nose_top(xa + inset, ya + inset) + lift), (xa + inset, yb - inset, nose_top(xa + inset, yb - inset) + lift),
+                 (xb - inset, yb - inset, nose_top(xb - inset, yb - inset) + lift), (xb - inset, ya + inset, nose_top(xb - inset, ya + inset) + lift)]
+            TW.opoly(g, q, slot, np.array([0.6, 0, 1.0]))
     headlamp(g, 3.76, 0.0, 2.05)
     for y in (-0.75, 0.75):
         headlamp(g, 3.8, y, 1.5)
@@ -257,7 +268,7 @@ def godwit_half():
     lower band and roof; taller and squarer than the Swift."""
     g = C.Geo()
     z0, zs, zr = 1.16, 3.55, 3.97
-    hw = 1.39
+    hw = 1.37
     underframe(g, -3.95, 3.8, z=1.1, w=2.72)
     end_beam(g, 3.78, 1)
     sec = [(hw, z0), (hw, zs), (hw - 0.25, zr - 0.06), (hw - 0.55, zr), (-hw + 0.55, zr), (-hw + 0.25, zr - 0.06), (-hw, zs), (-hw, z0)]
@@ -345,13 +356,13 @@ def tank_wagon():
              (TANK_R * 0.6, L + 0.2), (0.0, L + 0.25)], "vh_tank", axis="x", center=(0, 0, TANK_ZC), n=24)
     for x in (-2.4, 0.0, 2.4):
         g.lathe([(TANK_R + 0.02, x - 0.06), (TANK_R + 0.02, x + 0.06)], "vh_black", axis="x", center=(0, 0, TANK_ZC), n=24, cap0=False, cap1=False)
-    g.lathe([(0.45, TANK_ZC + TANK_R - 0.1), (0.45, TANK_ZC + TANK_R + 0.3), (0.5, TANK_ZC + TANK_R + 0.34), (0.0, TANK_ZC + TANK_R + 0.4)], "vh_tank", axis="z",
+    g.lathe([(0.45, TANK_ZC + TANK_R - 0.1), (0.45, TANK_ZC + TANK_R + 0.24), (0.5, TANK_ZC + TANK_R + 0.28), (0.0, TANK_ZC + TANK_R + 0.33)], "vh_tank", axis="z",
             center=(0, 0, 0), n=16, cap0=False, cap1=False, col=(0.94, 0.94, 0.95))
     g.box((0, 0, TANK_ZC + TANK_R + 0.02), (1.8, 1.2, 0.05), "vh_black")
     for s in (-1, 1):
         for x in (-0.9, 0.9):
-            g.box((x, s * 0.6, TANK_ZC + TANK_R + 0.45), (0.03, 0.03, 0.9), "vh_cream")
-        g.cylinder((-0.9, s * 0.6, TANK_ZC + TANK_R + 0.9), (0.9, s * 0.6, TANK_ZC + TANK_R + 0.9), 0.02, "vh_cream", n=6)
+            g.box((x, s * 0.6, TANK_ZC + TANK_R + 0.32), (0.03, 0.03, 0.64), "vh_cream")
+        g.cylinder((-0.9, s * 0.6, TANK_ZC + TANK_R + 0.64), (0.9, s * 0.6, TANK_ZC + TANK_R + 0.64), 0.02, "vh_cream", n=6)
     for x in (-0.18, 0.18):
         g.box((x, -1.16, (1.0 + TANK_ZC + 0.9) / 2), (0.03, 0.03, TANK_ZC - 0.1), "vh_black")
     for z in np.arange(1.2, TANK_ZC + 0.9, 0.3):

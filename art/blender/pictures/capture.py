@@ -1287,7 +1287,7 @@ def r_age3(p):
 
 @recipe("node_oil")
 def r_oil(p):
-    p.put("gd_oil")
+    p.put("gd_oil_derrick" if find("gd_oil_derrick") else "gd_oil")
     return {"az": -40, "el": 30, "margin": 0.04}
 
 

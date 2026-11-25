@@ -267,3 +267,5 @@ alias veh_swift              pic_veh_swift
 alias veh_godwit             pic_veh_godwit
 alias veh_tank_wagon         pic_veh_tank_wagon
 alias veh_cement_hopper      pic_veh_cement_hopper
+alias side_veh_swift          side_veh_swift_half
+alias side_veh_godwit         side_veh_godwit_half

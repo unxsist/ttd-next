@@ -1,0 +1,24 @@
+{
+ "id": "wk_crane_load_oil",
+ "glb": "tiles/wk_crane_load_oil.glb",
+ "tris": 530,
+ "bounds_m": {
+  "min": [
+   -0.61,
+   -0.62,
+   -1.57
+  ],
+  "max": [
+   0.61,
+   0.62,
+   0.0102
+  ]
+ },
+ "slots": [
+  "wk_iron",
+  "wk_sticker",
+  "gd_drum_k"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "the hook's point (its top): draw it 0.6 m under the hook's pivot"
+}

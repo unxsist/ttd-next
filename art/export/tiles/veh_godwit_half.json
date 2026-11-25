@@ -1,0 +1,65 @@
+{
+ "id": "veh_godwit_half",
+ "glb": "tiles/veh_godwit_half.glb",
+ "tris": 2380,
+ "bounds_m": {
+  "min": [
+   -3.998,
+   -1.39,
+   0.45
+  ],
+  "max": [
+   4.0,
+   1.39,
+   4.0
+  ]
+ },
+ "slots": [
+  "vh_black",
+  "vh_iron",
+  "vh_buffer",
+  "vh_bellows",
+  "eng_paint",
+  "vh_window",
+  "vh_roof3",
+  "vh_lamp",
+  "vh_grille"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "the middle of the vehicle on the rail top (0.535 m above the formation); +X front (the cab's end)",
+ "length_over_buffers_m": 8.0,
+ "liveries": "eng_paint: draw in `maroon`",
+ "twin": {
+  "front": "Godwit (18): this mesh as it is",
+  "rear": "GodwitRear (19): the same mesh turned 180 degrees about Z, right behind (its origin 8 m back)",
+  "inner_end_x": -4.0
+ },
+ "bogies": [
+  {
+   "mesh": "veh_bogie_3axle",
+   "x": 0.9,
+   "axles": [
+    {
+     "mesh": "veh_wheelset_diesel_l",
+     "dx": -1.7,
+     "radius": 0.56
+    },
+    {
+     "mesh": "veh_wheelset_diesel_l",
+     "dx": 0.0,
+     "radius": 0.56
+    },
+    {
+     "mesh": "veh_wheelset_diesel_l",
+     "dx": 1.7,
+     "radius": 0.56
+    }
+   ]
+  }
+ ],
+ "exhaust": [
+  -0.2,
+  0.0,
+  3.98
+ ]
+}

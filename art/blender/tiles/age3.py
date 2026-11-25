@@ -49,8 +49,8 @@ C.PALETTE.update({
     "gd_drum_k": ((0.10, 0.10, 0.11), 0.55, 0.0),        # oil drums: black, a soft sheen
     "gd_drum_r": ((0.58, 0.22, 0.17), 0.55, 0.0),        # diesel drums: dusty red
     "gd_cream": ((0.88, 0.82, 0.66), 0.6, 0.0),          # their cream band
-    "gd_sack": ((0.71, 0.70, 0.67), 0.95, 0.0),          # cement sacks: pale grey paper
-    "gd_cement": ((0.74, 0.74, 0.72), 0.97, 0.0),        # cement powder
+    "gd_sack": ((0.60, 0.60, 0.58), 0.95, 0.0),          # cement sacks: grey paper
+    "gd_cement": ((0.84, 0.83, 0.80), 0.97, 0.0),        # cement powder: paler than the hopper, so its heap reads
     "wk_clay": ((0.57, 0.55, 0.50), 0.95, 0.0),
     "wk_oil": ((0.05, 0.05, 0.05), 0.2, 0.0),            # an oil sheen (small: a drop, a dome's ring)
 })
@@ -631,17 +631,17 @@ def load_oil():
     g.lathe([(0.42, zc + r + 0.02), (0.56, zc + r + 0.02), (0.56, zc + r + 0.04), (0.42, zc + r + 0.04)], "wk_oil", axis="z", center=(0.0, 0, 0), n=16,
             smooth=False)
     for s in (-1, 1):
-        pts = []
-        for k in range(9):
-            a = math.radians(80 - k * 11)
-            yy, zz = s * r * math.cos(a) * 1.005, zc + r * math.sin(a) * 1.005
-            pts.append((yy, zz))
-        for k in range(len(pts) - 1):
-            w = 0.18 - k * 0.012
-            (ya, za), (yb, zb) = pts[k], pts[k + 1]
-            q = [(-w, ya, za), (w, ya, za), (w * 0.9, yb, zb), (-w * 0.9, yb, zb)]
-            nrm = np.array([0.0, (ya + yb) / 2, (za + zb) / 2 - zc])
-            TW.opoly(g, q, "wk_oil", nrm)
+        for (x0, w0, n) in ((-0.15, 0.34, 9), (0.55, 0.2, 6), (-0.8, 0.16, 5)):     # three dark runs down each side from the dome
+            pts = []
+            for k in range(n + 1):
+                a = math.radians(84 - k * 10)
+                pts.append((s * r * math.cos(a) * 1.006, zc + r * math.sin(a) * 1.006))
+            for k in range(n):
+                w = w0 * (1.0 - 0.6 * k / n)
+                (ya, za), (yb, zb) = pts[k], pts[k + 1]
+                q = [(x0 - w, ya, za), (x0 + w, ya, za), (x0 + w * 0.85, yb, zb), (x0 - w * 0.85, yb, zb)]
+                TW.opoly(g, q, "wk_oil", np.array([0.0, (ya + yb) / 2, (za + zb) / 2 - zc]))
+            TW.ico(g, (x0, pts[-1][0], pts[-1][1] - 0.04), w0 * 0.55, "wk_oil", squash=1.3)
     return g
 
 
@@ -650,7 +650,10 @@ def load_cement():
     """The hopper's load mark: pale grey powder heaped at its open roof hatch."""
     g = C.Geo()
     import engines3 as E3
-    AG.mound(g, -2.6, -0.32, 2.6, 0.32, 0.18, "gd_cement", 501, cell=0.2, run=0.2, z0=E3.HOPPER_TOP + 0.02, tone_a=0.06)
+    box(g, -2.8, -0.3, E3.HOPPER_TOP - 0.02, 2.8, 0.3, E3.HOPPER_TOP + 0.01, "wk_dark")          # the hatch open
+    AG.mound(g, -2.7, -0.55, 2.7, 0.55, 0.32, "gd_cement", 501, cell=0.2, run=0.35, z0=E3.HOPPER_TOP + 0.01, tone_a=0.1)
+    for x in (-3.3, 3.3):                                                                     # spilt powder on the end platforms
+        AG.mound(g, x - 0.15, -0.5, x + 0.15, 0.5, 0.06, "gd_cement", 502 + int(x), cell=0.1, run=0.1, z0=3.36, tone_a=0.1)
     return g
 
 

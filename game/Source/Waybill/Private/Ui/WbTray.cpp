@@ -225,9 +225,11 @@ void FWbHud::Guide()
 	for (const FName& G : Gd.Glow) { GuideGlows.Add(G); }
 	if (!Gd.Tile.IsNone()) { GuideGlows.Add(Gd.Tile); }
 	bGuideStrong = Gd.bFirst || Gd.Train != 0;
+	// 3b (one sign): with the ghost's own tool in hand only the ghost is pinned (GuideToolTarget), not the place too
+	const bool bToolOnGhost = Game->Tools().IsCmdGhostTool();
 	for (const FWbGuideRing& Rg : Gd.Rings)
 	{
-		if (GuideRings.Num() >= 2) { break; }
+		if (GuideRings.Num() >= 2 || bToolOnGhost) { break; }
 		// a depot's ring stands while its panel is shut (the click that is wanted opens it)
 		if (Rg.Kind == FName(TEXT("depot")) && Game->Panel == EWbPanel::Depot) { continue; }
 		GuideRings.Add({ Rg.World, Rg.Tiles });

@@ -779,6 +779,13 @@ void FWbTools::Press(bool bCtrl)
 	}
 	if (!bHover || Tool == EWbTool::None) { return; }
 	// step 3 round 2 (the newcomer's finding 1): a click on the guide's ghost with its own tool builds exactly the ghost
+	// step 3 round 2: the Depot tool on a depot that stands opens it (the guide rings it for its trains; a refusal "A
+	// depot is in the way" answered an obvious wish)
+	if (Tool == EWbTool::Depot && !bRemove && bHover)
+	{
+		const wbg::Tile Td = Game->Core().tile(HoverTile.X, HoverTile.Y);
+		if (Td.depot) { SetTool(EWbTool::None); Game->OpenPanel(EWbPanel::Depot, Td.depot); return; }
+	}
 	if (OnCmdGhost() || (Tool == EWbTool::Works && OnGuideGhost())) { Game->Action(TEXT("ghost_build")); return; }
 	if (OnHintLine()) { Game->Action(TEXT("hint_build")); return; }     // (the newcomer's finding 2: the dotted way, one click)
 	bDragging = true;

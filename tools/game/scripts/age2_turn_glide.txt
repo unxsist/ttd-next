@@ -1,0 +1,61 @@
+# Step 3 round 2 (game-age2): the turn at the default camera, with the camera's glide (turn.camera 1) and without it
+# (turn.camera 0): the M11 fixture, no tool in hand, the gate opened by the test hook; stills at 0.8, 1.6, 4, 7.5 and
+# 9 s of the turn, then the frame rate through a second turn of each kind.
+#   tools/game/run.sh glide tools/game/scripts/age2_turn_glide.txt --res 3440x1440
+tune turn.camera 1
+fixture m11
+play
+speed 1
+waitsec 6
+jshot glide1_before
+hook open 5
+waitsec 0.8
+jshot glide1_t08
+waitsec 0.8
+jshot glide1_t16
+waitsec 2.4
+jshot glide1_t40
+waitsec 3.5
+jshot glide1_t75
+waitsec 1.5
+jshot glide1_t90
+waitsec 3
+jshot glide1_after
+expect age_now = 2
+tune turn.camera 0
+fixture m11
+play
+speed 1
+waitsec 6
+jshot glide0_before
+hook open 5
+waitsec 0.8
+jshot glide0_t08
+waitsec 0.8
+jshot glide0_t16
+waitsec 2.4
+jshot glide0_t40
+waitsec 3.5
+jshot glide0_t75
+waitsec 1.5
+jshot glide0_t90
+waitsec 3
+jshot glide0_after
+expect age_now = 2
+tune turn.camera 1
+fixture m11
+play
+speed 1
+waitsec 6
+hook open 5
+perf glide1_turn 10
+waitsec 2
+tune turn.camera 0
+fixture m11
+play
+speed 1
+waitsec 6
+hook open 5
+perf glide0_turn 10
+waitsec 2
+quit

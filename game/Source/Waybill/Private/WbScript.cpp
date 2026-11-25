@@ -270,6 +270,7 @@ bool FWbScript::Run(const FString& Raw)
 		Send(1, B, Has(TEXT("ctrl")));
 		if (C == TEXT("xclick")) { Send(2, B, Has(TEXT("ctrl"))); Game->bCtrlHeld = false; Wait = 3; }
 	}
+	else if (C == TEXT("tune") && A.Num() > 2) { FWbTune::Get().Set(A[1], A[2]); }     // step 3 round 2: tune KEY VALUE for the rest of the run (turn.camera 0/1)
 	else if (C == TEXT("xfollow"))
 	{
 		// step 3 round 2: one step of a newcomer who follows only what glows or stands as a ghost: the glowing button first

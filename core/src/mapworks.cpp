@@ -495,14 +495,7 @@ void place_age_works(State& s, uint8_t age, std::vector<uint32_t>* placed) {
     };
     const int want = how_many(s, row.per128);
     std::vector<uint32_t> more;
-    if (have_fresh) {
-      // the first by its fresh source, its other inputs as far as they must ride (the inputs' reach waived)
-      more = place_kind(s, row.kind, age, 1, rng, true, value, 1);
-      const std::vector<uint32_t> rest = place_kind(s, row.kind, age, want - int(more.size()), rng, true, value);
-      more.insert(more.end(), rest.begin(), rest.end());
-    } else {
-      more = place_kind(s, row.kind, age, want, rng, true, value);
-    }
+    more = place_kind(s, row.kind, age, want, rng, true, value);  // within reach of `by`, by a fresh source if it can
     ids.insert(ids.end(), more.begin(), more.end());
   }
   for (uint32_t id : ids)

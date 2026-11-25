@@ -36,17 +36,18 @@ linetrain tank clay 4 full
 untilnode 13 300000
 clock Steel opens
 expect node 13 open
-focusworks steelworks
-untilstock timber 120 30000
-routebuild k Wsteelworks
-nameline coal3
-linetrain tank coal 3 full
-untilstock timber 120 30000
-try routebuild Pironworks Rsteelworks
-ifnone try routebuild Fironworks Rsteelworks
-ifnone routebuild Pironworks Wsteelworks
+focusworks ironworks
+routebuild Pironworks Wsteelworks
 nameline iron
 linetrain tank flat 3 full
+tick 900
+untilstock timber 120 30000
+focusline
+try routebuild k Rsteelworks
+ifnone try routebuild k2 Rsteelworks
+ifnone routebuild K Rsteelworks
+nameline coal3
+linetrain tank coal 3 full
 untilmade steel 1 60000
 clock the first steel
 save age2-first.sav
@@ -58,6 +59,8 @@ home
 untilstock timber 120 30000
 try routebuild m Liron_ore|Pironworks
 ifnone try routebuild m2 Liron_ore|Pironworks
+ifnone try routebuild Zironworks m
+ifnone try routebuild m Wironworks
 ifroute nameline ore2
 ifroute linetrain tank ore 3 full
 untilstock timber 120 30000
@@ -73,12 +76,28 @@ untilstock timber 120 30000
 try routebuild U:2 S:2
 ifnone try routebuild U:2 U:2
 ifnone try routebuild V:2 S:2
+ifnone try routebuild S:2 V:2
+ifnone try routebuild V:1 S:1
 ifroute nameline people4
 ifroute linetrain tank coach 3
 untilstock timber 120 30000
 try routebuild Pbrickworks G:3
 ifroute nameline bricks
 ifroute linetrain tank van 4 full
+untilstock timber 120 30000
+try routebuild V:2 S:2
+ifnone try routebuild S:2 V:2
+ifnone try routebuild V:1 S:1
+ifnone try routebuild S:1 V:1
+ifroute nameline people5
+ifroute linetrain tank coach 3
+untilstock timber 120 30000
+try routebuild V:2 S:2
+ifnone try routebuild S:2 V:2
+ifnone try routebuild V:1 S:1
+ifnone try routebuild S:1 V:1
+ifroute nameline people6
+ifroute linetrain tank coach 3
 untilnode 14 400000
 clock Deep pits opens
 untilnode 15 400000

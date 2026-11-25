@@ -42,7 +42,7 @@ Every place must meet all of these:
   or not, whichever fits): no track, station, depot, works, bridge head or span over it, tunnel under it, road, house,
   water, river or field; inside the map's inner area; corners within one level, levelled to one height without
   breaking the one-level rule round it; no water or river within one tile (never at the water's edge).
-- **Clear of towns:** no road or house within two tiles (a town keeps room to grow round it).
+- **Clear of towns:** no road or house within three tiles (a station and its track fit between a town and a works; changed from two, when a hamlet hemmed in by an ironworks and a steelworks could not be given a station).
 - **Clear of the player** (the turn only; a new map has no track): no track, station, depot, bridge or tunnel within
   two tiles.
 - **Never in one station's reach of its inputs:** at least **8 tiles** (the larger of the x and y distances, footprint
@@ -56,7 +56,7 @@ Every place must meet all of these:
   crowd.
 - **At least 20 tiles from every other works of its kind**, so each has its own sources and later lines differ.
 
-When no place meets all that, the inputs' reach of 24 is dropped first; then the 6 tiles become 3, the towns' 2 become
+When no place meets all that, the inputs' reach of 24 is dropped first; then the 6 tiles become 3, the towns' 3 become
 1, and the 20 apart becomes "the farthest from the others of its kind". The 8 tiles from its inputs always hold.
 
 Among the places that meet all that, the pass prefers, in this order:
@@ -102,6 +102,20 @@ Ties go by the pass's own generator (a shuffle before sorting).
   works is otherwise a works like any: its station's chip shows what it takes.
 - It makes, shares and hands on as every works (`16`, `20`, `22`); the stock counts what it makes at once.
 
+## Sources share (decided by the core, 2026-11-25)
+
+On a works map **a source shares its pile among every station that reaches it**, one each in turn, as far as each
+has room: exactly as a works already shares what it makes (`20`). Rule 16 gave a source's goods to the nearest
+station only.
+
+- Why: with works fixed on the map, a works often needs a good from a source another line already serves (the
+  steelworks' coal: by the second age every pit near an ironworks is served). Under "the nearest station only" a
+  second station at that pit gets nothing, for no reason the player can see: a mysterious refusal in all but name
+  (the project notes, rule 3). TTD shares a source's cargo among the stations that serve it; this is the TTD answer without
+  ratings. It gives the steelworks (and the third age's cement works) "a coal train of its own" from any pit.
+- A station still takes only up to `kStationWaitCap` of a good; what does not fit waits in the pile.
+- Old saves (no works on the map) keep "the nearest station only", so they play on exactly as M14.
+
 ## Founding
 
 - A research node of the first age: **Founding** (id 22, key `node_founding`), opens `Unlock::Founding` (31,
@@ -145,11 +159,13 @@ and then the steelworks**. In the turn's order:
 
 - The brickworks are placed beside the clay pits: the first about 14 tiles from the clay pit nearest the company's
   stations, the second by the general rule (20 apart, near the company).
-- The steelworks: the first about 14 tiles from **the coal pit nobody serves yet that lies nearest the ironworks
-  that has made the most**, then as near that ironworks as it allows: its coal comes on a train of its own from a
-  fresh pit (never a stop added to another coal train: a train sets down all its coal at the first station that
-  takes it), its iron from the busiest ironworks. With no unserved pit: about 14 tiles from that ironworks. The second
-  by the general rule. A later age adds its kinds to the same table (`age_works_table` in `mapworks.cpp`).
+- The steelworks: the first about 14 tiles from **the ironworks that has made the most** (its iron rides from
+  there), within the inputs' reach like every works, and among those places the one nearest 14 tiles from **the
+  coal pit nobody serves yet that lies nearest that ironworks**: a coal train of its own from a fresh pit where there
+  is one (never a stop added to another coal train: a train sets down all its coal at the first station that takes
+  it). Where every pit is served, its coal comes from a pit another station also reaches: sources share ("Sources
+  share" above). The second by the general rule. A later age adds its kinds to the same table (`age_works_table` in
+  `mapworks.cpp`).
 - Each sends `ChainEvent::WorksAppeared` (14) with `works`, `tile` (its south-west tile) and `good` (what it makes),
   after the clay pits' `SourceWoke`s. `WorksView::placed_age` is 2. **The turn's glide ends on the nearest new works**
   (the game's choice: the one nearest the camera, or `turn_works(sim)`'s first, the brickworks nearest the company's

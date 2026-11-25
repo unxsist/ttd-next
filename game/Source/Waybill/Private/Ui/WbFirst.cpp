@@ -244,6 +244,32 @@ void FWbHud::StationReachCard(float X, float& Y)
 	Y = R.B() + 6.0f;
 }
 
+void FWbHud::OpenEndMarks()
+{
+	// step 3 round 2 (the newcomer's finding 2): with the Track tool in hand, every platform's open end carries a small
+	// teal chevron pointing out of it (a drag that ends within a tile of it joins it)
+	const FWbTools& T = Game->Tools();
+	if (T.GetTool() != EWbTool::Track || T.IsRemove() || !Game->GetRig() || !Game->GetLand()) { return; }
+	const float B = 0.5f + 0.5f * FMath::Sin(float(FPlatformTime::Seconds()) * 2.0f * PI / 1.4f);
+	for (const FWbTools::FOpenEnd& E : T.OpenEnds())
+	{
+		const double Cx = E.Tile.X + 0.5, Cy = E.Tile.Y + 0.5;
+		FVector2f P, Q;
+		if (!Game->GetRig()->Project(Wb::ToUE(Cx, Cy, Game->GetLand()->SurfaceLevel(Cx, Cy)), P)) { continue; }
+		if (!Game->GetRig()->Project(Wb::ToUE(Cx + E.Dir.X * 0.5, Cy + E.Dir.Y * 0.5, Game->GetLand()->SurfaceLevel(Cx + E.Dir.X * 0.5, Cy + E.Dir.Y * 0.5)), Q)) { continue; }
+		P /= Scale; Q /= Scale;
+		if (P.X < -20.0f || P.Y < -20.0f || P.X > W + 20.0f || P.Y > H + 20.0f) { continue; }
+		FVector2f Dv = Q - P;
+		if (Dv.SizeSquared() < 1e-3f) { continue; }
+		Dv.Normalize();
+		const FVector2f Nv(-Dv.Y, Dv.X);
+		const float Sz = 9.0f;
+		const FVector2f Tip = P + Dv * (Sz + 3.0f * B);
+		D.Lines({ Tip - Dv * Sz + Nv * Sz * 0.8f, Tip, Tip - Dv * Sz - Nv * Sz * 0.8f }, D.L.Accent.WithA(0.9f), 3.0f);
+		D.Fill(FWbRect(P.X - 3.5f, P.Y - 3.5f, 7.0f, 7.0f), D.L.Accent.WithA(0.9f), 3.5f);
+	}
+}
+
 void FWbHud::GuideToolTarget()
 {
 	// step 3 round 2 (the newcomer's finding 1): the ghost's own tool is in hand and the pointer is elsewhere: the ghost

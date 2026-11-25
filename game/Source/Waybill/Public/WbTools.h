@@ -42,6 +42,10 @@ public:
 	/** ... the pointer is on the guide's dotted way (a tile round it counts), with no tool or the Track tool: one click
 	 *  builds it (the newcomer's finding 2). */
 	bool OnHintLine() const;
+	/** step 3 round 2 (the newcomer's finding 2): the platforms' open ends: the tile beyond each platform's end along its
+	 *  axis with no track there along that axis (Dir: the way out, as a tile step). Kept per map revision. */
+	struct FOpenEnd { FIntPoint Tile; FIntPoint Dir; };
+	const TArray<FOpenEnd>& OpenEnds() const;
 	/** Add stop: the station or depot under the pointer (0 none) while picking orders. */
 	uint32 PickStation = 0, PickDepot = 0;
 	/** 1c: the signal tool's kind (path first and default), the Suggest mode, the drag's spacing in tiles. */
@@ -128,4 +132,6 @@ private:
 	wbg::Cmd Last;
 	uint64 LastRevision = 0;
 	bool bLastValid = false;
+	mutable TArray<FOpenEnd> OpenEndsV;
+	mutable uint64 OpenEndsRev = ~0ull;
 };

@@ -245,13 +245,31 @@ void FWbHud::Pointer()
 		// the refusal, as one short plain line (TTD's "why not")
 		const FString Why = WbT(T.Hint);
 		const FWbFont Ft = L.Name(12.5f);
-		const float Tw = D.TextW(Why, Ft) + 34.0f;
-		const FWbRect R(FMath::Min(X, W - Tw - 6.0f), Y, Tw, 26.0f);
+		// step 3 round 2 (the newcomer's finding 2): what is in the way, as its picture crossed in red, before the words
+		const FString Key = UTF8_TO_TCHAR(T.Preview.key.c_str());
+		FName BPic, BIcon;
+		if (Key.StartsWith(TEXT("station"))) { BPic = TEXT("pic_station_small"); BIcon = TEXT("station"); }
+		else if (Key.StartsWith(TEXT("depot"))) { BPic = TEXT("depot"); BIcon = TEXT("depot"); }
+		else if (Key.StartsWith(TEXT("works"))) { BPic = TEXT("works_sawmill"); BIcon = TEXT("industry"); }
+		else if (Key.StartsWith(TEXT("road"))) { BIcon = TEXT("road"); }
+		else if (Key.StartsWith(TEXT("bridge"))) { BIcon = TEXT("bridge"); }
+		else if (Key.StartsWith(TEXT("tunnel"))) { BIcon = TEXT("tunnel"); }
+		const float Pw = BIcon.IsNone() ? 0.0f : 24.0f;
+		const float Tw = D.TextW(Why, Ft) + 34.0f + Pw;
+		const FWbRect R(FMath::Min(X, W - Tw - 6.0f), Y, Tw, 28.0f);
 		for (const FWbShadowLayer& Sh : L.Shadow) { D.Shadow(R, Sh, 4.0f); }
 		D.Fill(R, L.CardSolid, 4.0f);
 		D.Stroke(R, L.Edge, 4.0f, 1.0f);
-		D.Fill(FWbRect(R.X + 10.0f, R.Y + 9.0f, 8.0f, 8.0f), L.Neg, 4.0f);
-		D.TextBox(R.X + 24.0f, R.Y, R.H, Why, Ft, L.Ink);
+		if (Pw > 0.0f)
+		{
+			const FWbRect Pr(R.X + 6.0f, R.Y + 3.0f, 22.0f, 22.0f);
+			if (BPic.IsNone()) { D.IconBold(BIcon, Pr.X + 2.0f, Pr.Y + 2.0f, 18.0f, L.Ink2, 0.6f); } else { D.PictureOr(BPic, BIcon, Pr); }
+			const FWbRect Cx = Pr.Inset(3.0f);
+			D.Lines({ FVector2f(Cx.X, Cx.Y), FVector2f(Cx.R(), Cx.B()) }, L.Neg, 2.0f);
+			D.Lines({ FVector2f(Cx.X, Cx.B()), FVector2f(Cx.R(), Cx.Y) }, L.Neg, 2.0f);
+		}
+		else { D.Fill(FWbRect(R.X + 10.0f, R.Y + 10.0f, 8.0f, 8.0f), L.Neg, 4.0f); }
+		D.TextBox(R.X + 24.0f + Pw, R.Y, R.H, Why, Ft, L.Ink);
 	}
 }
 
@@ -490,7 +508,7 @@ void FWbHud::Paint(FSlateWindowElementList& Out, int32& Layer, const FVector2f& 
 			TownLabels(); Signs(); TrainMark(); SignalTags(); FloatTexts(Dt); Pointer();
 			// 2a: the corners, then the context panel and the research screen (ui-panels), then the bar over all
 			RecipeGood = ChipRecipeGood; RecipeAnchor = ChipRecipeAnchor; bRecipeBelow = false; ChipRecipeGood = -1;     // n5-first: a source's chip shows what its good becomes
-			Guide(); GuideMark(); TroubleMarks(); GuideGhost(); GuideHintLine(); GuideToolTarget();     // n5-first: the marks of trains in trouble, the guide's ghost
+			Guide(); GuideMark(); TroubleMarks(); GuideGhost(); GuideHintLine(); GuideToolTarget(); OpenEndMarks();     // n5-first: the marks of trains in trouble, the guide's ghost
 			Alive(Dt);     // ui-alive: what happened in the world since last frame (flights, flourishes)
 			StockStrip(Dt); NewsTray(); GoalCard();
 			Dock();

@@ -176,6 +176,15 @@ bool FWbTools::CommandNow(wbg::Cmd& C, TArray<wbg::PieceRef>& ExtraRed) const
 		if (bDragging && !(bRem && Tx == DragStart.X && Ty == DragStart.Y))
 		{
 			C.x = DragStart.X; C.y = DragStart.Y; C.x1 = Tx; C.y1 = Ty;
+			// step 3 round 2 (the newcomer's finding 2): a drag that ends within a tile of a platform's open end joins it
+			if (!bRem)
+			{
+				for (const FOpenEnd& E : OpenEnds())
+				{
+					if (FMath::Max(FMath::Abs(E.Tile.X - Tx), FMath::Abs(E.Tile.Y - Ty)) <= 1 && E.Tile != DragStart) { C.x1 = E.Tile.X; C.y1 = E.Tile.Y; break; }
+				}
+				if (C.x1 != Tx || C.y1 != Ty) { C.piece = Core.drag_piece(DragStart.X, DragStart.Y, DragFx, DragFy, C.x1, C.y1); return true; }
+			}
 			C.piece = Core.drag_piece(DragStart.X, DragStart.Y, DragFx, DragFy, Tx, Ty);
 		}
 		else
@@ -852,6 +861,13 @@ void FWbTools::UpdateHint()
 		bHintIsReason = true;
 		return;
 	}
+	// step 3 round 2 (the newcomer's finding 2 and section 5): a red drag always says why at the pointer
+	if (bHasPreview && (!Preview.ok || !Preview.pieces_refused.empty()) && Preview.text.empty())
+	{
+		Hint = TEXT("The track cannot go there.");
+		bHintIsReason = true;
+		return;
+	}
 	if (bHasPreview && Preview.ok && !Preview.points_refused.empty())
 	{
 		Hint = UTF8_TO_TCHAR(Preview.text.c_str());
@@ -914,4 +930,32 @@ void FWbTools::UpdateHint()
 		break;
 	default: Hint = TEXT("Pick a tool in the bar at the top. Right-drag moves the map, the wheel zooms, Q and E turn."); break;
 	}
+}
+
+const TArray<FWbTools::FOpenEnd>& FWbTools::OpenEnds() const
+{
+	const wbg::Core& C = Game->Core();
+	if (OpenEndsRev == C.revision()) { return OpenEndsV; }
+	OpenEndsRev = C.revision();
+	OpenEndsV.Reset();
+	for (const wbg::StationView& V : C.station_views())
+	{
+		for (const wbg::PlatformView& P : V.tiles)
+		{
+			if (!P.end_back && !P.end_front) { continue; }
+			for (const int32 S : { -1, 1 })
+			{
+				const FIntPoint D = P.axis == 0 ? FIntPoint(S, 0) : FIntPoint(0, S);
+				const FIntPoint N(P.x + D.X, P.y + D.Y);
+				if (N.X < 0 || N.Y < 0 || N.X >= C.width() || N.Y >= C.height()) { continue; }
+				const wbg::Tile T = C.tile(N.X, N.Y);
+				if (T.station || T.depot || T.house || T.works) { continue; }
+				if (T.pieces & (P.axis == 0 ? 0x1 : 0x2)) { continue; }     // track along the axis there: joined
+				bool bHave = false;
+				for (const FOpenEnd& E : OpenEndsV) { bHave |= E.Tile == N; }
+				if (!bHave) { OpenEndsV.Add({ N, D }); }
+			}
+		}
+	}
+	return OpenEndsV;
 }

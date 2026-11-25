@@ -781,7 +781,12 @@ void FWbChain::FillAge(float Dt)
 	}
 
 	FillTroubles();  // n5-first: trains that cannot do their job (WbChainFirst.cpp)
-	FillGuide();
+	{
+		const double G0 = FPlatformTime::Seconds();
+		FillGuide();
+		const double Gms = (FPlatformTime::Seconds() - G0) * 1000.0;
+		if (Gms > 6.0) { UE_LOG(LogWb, Display, TEXT("LogWb: a slow guide: %.1f ms (%s)"), Gms, *GuideV.Step.ToString()); }     // step 3: measuring
+	}
 	if (GuideV.Step != St.StepWas)
 	{
 		St.StepWas = GuideV.Step; St.StepSince = Now;

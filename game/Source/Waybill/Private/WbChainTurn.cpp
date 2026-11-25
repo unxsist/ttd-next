@@ -95,7 +95,13 @@ void FWbChain::TurnSkip()
 void FWbChain::TickTurn(float Dt)
 {
 	FWbTurn& Tn = TurnV;
-	if (TurnPending > 0) { const int32 A = TurnPending; TurnPending = 0; TurnBegin(A - 1, true); }
+	if (TurnPending > 0)
+	{
+		const int32 A = TurnPending; TurnPending = 0;
+		const double B0 = FPlatformTime::Seconds();
+		TurnBegin(A - 1, true);
+		UE_LOG(LogWb, Display, TEXT("LogWb: turn: begun in %.1f ms"), (FPlatformTime::Seconds() - B0) * 1000.0);
+	}
 	if (!Tn.bOn) { return; }
 	const float Was = Tn.T;
 	// measuring: every slow frame of the turn, with its moment (turn.log_slow_ms; 0 off)

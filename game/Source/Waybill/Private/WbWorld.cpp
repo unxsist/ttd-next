@@ -790,6 +790,7 @@ void AWbWorld::TickTurnHouses(TMap<FName, TArray<FTransform>>& B)
 	{
 		// a turn began: every re-dressed house is taken out of its chunk and drawn here, the old one until its moment
 		TurnSerial = Tn.Serial;
+		const double TurnT0 = FPlatformTime::Seconds();
 		Age2Towns.Reset();     // (the town halls of the towns that re-dressed)
 		for (const auto& KV : TurnHouses) { QueueChunk(KV.Key); }
 		TurnHouses.Reset(); bTurnHeld = false; TurnReleasedAt = -1.0;
@@ -805,7 +806,7 @@ void AWbWorld::TickTurnHouses(TMap<FName, TArray<FTransform>>& B)
 				QueueChunk(KV.Key);
 			}
 			bTurnHeld = TurnHouses.Num() > 0;
-			UE_LOG(LogWb, Display, TEXT("LogWb: turn: %d houses re-dress in a wave"), TurnHouses.Num());
+			UE_LOG(LogWb, Display, TEXT("LogWb: turn: %d houses re-dress in a wave (%.1f ms)"), TurnHouses.Num(), (FPlatformTime::Seconds() - TurnT0) * 1000.0);
 		}
 	}
 	if (TurnHouses.Num() == 0) { return; }

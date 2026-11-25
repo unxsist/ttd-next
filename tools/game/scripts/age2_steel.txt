@@ -12,8 +12,7 @@ expect guide place_steelworks
 jshot st_loaded
 # ---- the steelworks by its ghost
 xfollow
-xfollow
-expect guide place_steelworks
+expect tool works
 xfollow
 expect exec_ok
 jshot st_steelworks

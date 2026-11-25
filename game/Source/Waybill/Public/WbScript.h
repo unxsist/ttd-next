@@ -84,6 +84,7 @@ private:
 	int32 At = 0;
 	int32 Wait = 0;
 	double WaitUntil = 0.0;
+	double GrabSince = 0.0;     // s3b-sharp: grabend gives up after 60 s
 	bool bActive = false;
 	int32 LineNo = 0;
 	FString PendingShot;

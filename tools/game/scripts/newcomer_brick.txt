@@ -13,6 +13,13 @@ speed 1
 waitsec 11
 jshot ncb_after_turn
 expect guide place_brickworks
+# ---- the chain by its glows up to the train; its engine costs 120 timber: the newcomer waits for it (Fast)
+xfollowto buy_train 30
+expect guide buy_train
+jshot ncb_buy_train
+speed 4
+until stock 1 120 300
+speed 1
 xfollow
 xfollow
 xfollow

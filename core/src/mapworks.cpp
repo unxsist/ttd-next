@@ -1,0 +1,664 @@
+// Works on the map (step 3b; docs/rules/25-works-on-the-map.md): the map maker's sawmills and ironworks, the start
+// camp and the start sawmill, a later age's works at its turn (brickworks, steelworks), a sandbox's every age, works
+// of the map asleep or quiet, the WKS1 save block. Only on a map made with MapOptions::works: without it nothing here
+// runs and a map, its hash and its rules are exactly M14's. All integer, deterministic, no unordered iteration; every
+// pass has its own generator, so the land, towns and sources of a seed never move.
+#include <algorithm>
+#include <cstdlib>
+#include <deque>
+
+#include "state.h"
+#include "wb/age.h"
+#include "wb/chain.h"
+
+namespace wb {
+
+using namespace detail;
+
+namespace detail {
+
+namespace {
+constexpr int kFar = 99;
+
+struct Rect {
+  TileXY lo, hi;  // inclusive
+};
+Rect rect_of(const WorksData& w) { return {w.tile, {w.tile.x + w.w() - 1, w.tile.y + w.h() - 1}}; }
+// The larger of the x and y distances between the nearest tiles of two footprints (0: they touch or overlap).
+int gap(const Rect& a, const Rect& b) {
+  const int dx = std::max({0, b.lo.x - a.hi.x, a.lo.x - b.hi.x});
+  const int dy = std::max({0, b.lo.y - a.hi.y, a.lo.y - b.hi.y});
+  return std::max(dx, dy);
+}
+
+// The distance (the larger of x and y, capped at kFar) from every tile to the nearest tile where `is` holds.
+template <class F>
+std::vector<uint8_t> distance_map(const State& s, F is) {
+  std::vector<uint8_t> d(s.tiles.size(), uint8_t(kFar));
+  std::deque<uint32_t> q;
+  for (uint32_t i = 0; i < uint32_t(s.tiles.size()); ++i)
+    if (is(s.txy(i))) {
+      d[i] = 0;
+      q.push_back(i);
+    }
+  while (!q.empty()) {
+    const uint32_t i = q.front();
+    q.pop_front();
+    if (d[i] + 1 >= kFar) continue;
+    const TileXY t = s.txy(i);
+    for (int dy = -1; dy <= 1; ++dy)
+      for (int dx = -1; dx <= 1; ++dx) {
+        const TileXY n{t.x + dx, t.y + dy};
+        if ((!dx && !dy) || !s.in_map(n)) continue;
+        const uint32_t ni = s.ti(n);
+        if (d[ni] > d[i] + 1) {
+          d[ni] = uint8_t(d[i] + 1);
+          q.push_back(ni);
+        }
+      }
+  }
+  return d;
+}
+int foot_min(const std::vector<uint8_t>& d, const State& s, const Rect& r) {
+  int m = kFar;
+  for (int y = r.lo.y; y <= r.hi.y; ++y)
+    for (int x = r.lo.x; x <= r.hi.x; ++x) m = std::min(m, int(d[s.ti({x, y})]));
+  return m;
+}
+
+// Free land for a works: nothing built, no road, house, river, water or field, not under a bridge or over a tunnel.
+bool tile_free(const State& s, TileXY t) {
+  if (!s.in_inner(t)) return false;
+  const TileData& d = s.td(t);
+  if (d.structure != Structure::None || d.pieces || d.house || (d.road & kRoadSides) || (d.river & kRiverBit) || d.field)
+    return false;
+  const uint32_t i = s.ti(t);
+  if ((!s.over_x.empty() && (s.over_x[i] || s.over_y[i])) || (!s.under.empty() && s.under[i])) return false;
+  for (int c = 0; c < 4; ++c)
+    if (s.ch(t, Corner(c)) == 0) return false;
+  return true;
+}
+// Can the points of a w x h footprint at `t` all go to level `lv` without breaking the one-level rule round it?
+bool level_ok(const State& s, TileXY t, int w, int h, int lv) {
+  for (int y = t.y - 1; y <= t.y + h + 1; ++y)
+    for (int x = t.x - 1; x <= t.x + w + 1; ++x) {
+      if (x < 0 || y < 0 || x > s.w || y > s.h) return false;
+      const bool inside = x >= t.x && x <= t.x + w && y >= t.y && y <= t.y + h;
+      if (inside) continue;
+      const bool next = (x >= t.x && x <= t.x + w) || (y >= t.y && y <= t.y + h);
+      if (next && std::abs(s.ph({x, y}) - lv) > 1) return false;
+    }
+  return true;
+}
+
+// The kinds whose goods a works kind takes (its inputs' sources: rule 25, "never in one station's reach").
+std::vector<WorksKind> input_kinds(WorksKind k) {
+  switch (k) {
+    case WorksKind::Sawmill: return {WorksKind::Camp};
+    case WorksKind::Ironworks: return {WorksKind::CoalPit, WorksKind::OreMine};
+    case WorksKind::Brickworks: return {WorksKind::ClayPit};
+    case WorksKind::Steelworks: return {WorksKind::CoalPit, WorksKind::Ironworks};
+    default: return {};
+  }
+}
+
+struct Cand {
+  TileXY t;
+  bool rotated = false;
+  int level = 0;
+  int score = 0;  // in thirds of a point: lower is better
+  Rect r;
+};
+
+struct Maps {
+  std::vector<uint8_t> water, town, player;
+  bool towns = false;
+};
+Maps make_maps(const State& s) {
+  Maps m;
+  m.water = distance_map(s, [&](TileXY t) { return s.is_water(t) || s.is_river(t); });
+  m.town = distance_map(s, [&](TileXY t) { return s.td(t).house || (s.td(t).road & kRoadSides); });
+  m.player = distance_map(s, [&](TileXY t) {
+    const TileData& d = s.td(t);
+    const uint32_t i = s.ti(t);
+    return d.pieces || d.structure == Structure::Station || d.structure == Structure::Depot ||
+           d.structure == Structure::BridgeHead || d.structure == Structure::TunnelMouth ||
+           (!s.over_x.empty() && (s.over_x[i] || s.over_y[i])) || (!s.under.empty() && s.under[i]);
+  });
+  for (uint8_t v : m.town) m.towns = m.towns || v == 0;
+  return m;
+}
+
+// Every place a works of kind k may stand at this stage (0: every rule; 1: its inputs' reach dropped; 2: the spacing
+// and the towns' clearance halved). The input gap (kWorksInputGap) always holds.
+std::vector<Cand> candidates(const State& s, const Maps& m, WorksKind k, int stage) {
+  const WorksKindInfo& info = works_kind_info(k);
+  const std::vector<WorksKind> ins = input_kinds(k);
+  const int spacing = stage >= 2 ? kWorksSpacing / 2 : kWorksSpacing;
+  const int town_clear = stage >= 2 ? kWorksTownClear - 1 : kWorksTownClear;
+  std::vector<Rect> others;  // every source and works standing
+  std::vector<std::pair<WorksKind, Rect>> inputs;
+  for (const WorksData& w : s.works) {
+    others.push_back(rect_of(w));
+    for (WorksKind ik : ins)
+      if (WorksKind(w.kind) == ik) inputs.push_back({ik, rect_of(w)});
+  }
+  std::vector<Cand> out;
+  for (int turned = 0; turned < (info.w == info.h ? 1 : 2); ++turned) {
+    const int w = turned ? info.h : info.w, h = turned ? info.w : info.h;
+    for (int y = 2; y + h + 2 < s.h; ++y)
+      for (int x = 2; x + w + 2 < s.w; ++x) {
+        const Rect r{{x, y}, {x + w - 1, y + h - 1}};
+        bool ok = true;
+        for (int yy = y; yy < y + h && ok; ++yy)
+          for (int xx = x; xx < x + w && ok; ++xx) ok = tile_free(s, {xx, yy});
+        if (!ok) continue;
+        if (foot_min(m.water, s, r) < 2) continue;  // never at the water's edge
+        const int td = foot_min(m.town, s, r);
+        if (td <= town_clear) continue;
+        if (foot_min(m.player, s, r) <= kWorksTrackClear) continue;
+        // the inputs: never within the gap; the nearest of each within reach (stage 0)
+        int score = 0;
+        for (const auto& [ik, ir] : inputs)
+          if (gap(r, ir) < kWorksInputGap) ok = false;
+        if (!ok) continue;
+        for (WorksKind ik : ins) {
+          int best = kFar * 4;
+          for (const auto& [k2, ir] : inputs)
+            if (k2 == ik) best = std::min(best, gap(r, ir));
+          if (stage == 0 && best > kWorksInputReach) ok = false;
+          score += std::abs(std::min(best, kFar) - kWorksInputBest);
+        }
+        if (!ok) continue;
+        for (const Rect& o : others)
+          if (gap(r, o) < spacing) ok = false;
+        if (!ok) continue;
+        // a works belongs to people: a road or house within kWorksTownNear scores best
+        if (m.towns && td > kWorksTownNear) score += 3 * std::min(td - kWorksTownNear, 30);
+        int hmin = 99, hmax = -1;
+        for (int py = y; py <= y + h; ++py)
+          for (int px = x; px <= x + w; ++px) {
+            hmin = std::min(hmin, s.ph({px, py}));
+            hmax = std::max(hmax, s.ph({px, py}));
+          }
+        if (hmax - hmin > 1 || hmin < 1) continue;
+        int lv = -1;
+        if (level_ok(s, {x, y}, w, h, hmax)) lv = hmax;
+        else if (level_ok(s, {x, y}, w, h, hmin)) lv = hmin;
+        if (lv < 1) continue;
+        Cand c;
+        c.t = {x, y};
+        c.rotated = turned != 0;
+        c.level = lv;
+        c.score = score;
+        c.r = r;
+        out.push_back(c);
+      }
+  }
+  return out;
+}
+
+// Still free: nothing placed since the candidates were gathered stands in its way (spacing, gap to inputs).
+bool still_ok(const State& s, const Cand& c, WorksKind k, int stage) {
+  const std::vector<WorksKind> ins = input_kinds(k);
+  const int spacing = stage >= 2 ? kWorksSpacing / 2 : kWorksSpacing;
+  for (const WorksData& w : s.works) {
+    const int g = gap(c.r, rect_of(w));
+    if (g < spacing) return false;
+    for (WorksKind ik : ins)
+      if (WorksKind(w.kind) == ik && g < kWorksInputGap) return false;
+  }
+  return true;
+}
+
+// Place a works of the map: the land levelled, trees, rocks and fields cleared (plan_place_works), marked as the map's.
+uint32_t put(State& s, const Cand& c, WorksKind k, uint8_t age, bool live) {
+  const WorksKindInfo& info = works_kind_info(k);
+  const int w = c.rotated ? info.h : info.w, h = c.rotated ? info.w : info.h;
+  std::vector<int8_t> before;
+  for (int py = c.t.y; py <= c.t.y + h; ++py)
+    for (int px = c.t.x; px <= c.t.x + w; ++px) {
+      before.push_back(s.heights[s.pi({px, py})]);
+      s.heights[s.pi({px, py})] = int8_t(c.level);
+    }
+  UndoEntry e;
+  const Outcome o = plan_place_works(s, k, c.t, c.rotated, true, &e);
+  if (!o.ok) {  // cannot happen: the tiles were checked; the land goes back
+    size_t q = 0;
+    for (int py = c.t.y; py <= c.t.y + h; ++py)
+      for (int px = c.t.x; px <= c.t.x + w; ++px) s.heights[s.pi({px, py})] = before[q++];
+    return 0;
+  }
+  if (live) {
+    s.bump();
+    for (int py = c.t.y; py <= c.t.y + h; ++py)
+      for (int px = c.t.x; px <= c.t.x + w; ++px) s.mark_point(s.pi({px, py}));
+  }
+  for (auto& [ti, nd] : e.tiles) {
+    s.tiles[ti] = nd;
+    if (live) s.mark_tile(ti);
+  }
+  uint32_t id = 0;
+  for (auto& [wid, wd] : e.works)
+    if (wd) {
+      wd->map_age = age;
+      auto it = std::lower_bound(s.works.begin(), s.works.end(), wd->id,
+                                 [](const WorksData& a, uint32_t v) { return a.id < v; });
+      s.works.insert(it, *wd);
+      id = wid;
+    }
+  ++s.next_works;
+  return id;
+}
+
+// How many of a kind on this map: n per 128 x 128, in proportion to the area, at least one.
+int how_many(const State& s, int n) {
+  return std::clamp(int(int64_t(s.w) * int64_t(s.h) * n / 16384), 1, 200);
+}
+
+// The general rule: `want` works of kind k by `value(c, first)` (lowest wins; first: none of its kind stands yet),
+// each next at least kWorksApart from every works of its kind (stages 0 and 1; at stage 2 the farthest), among the
+// best third by score first. Returns the ids, in order.
+template <class F>
+std::vector<uint32_t> place_kind(State& s, WorksKind k, uint8_t age, int want, Rng& rng, bool live, F value,
+                                 int first_stage = 0) {
+  std::vector<uint32_t> ids;
+  int placed = 0;
+  for (int stage = first_stage; stage < 3 && placed < want; ++stage) {
+    const Maps m = make_maps(s);
+    std::vector<Cand> cands = candidates(s, m, k, stage);
+    for (size_t i = cands.size(); i > 1; --i) std::swap(cands[i - 1], cands[rng.below(uint32_t(i))]);
+    std::stable_sort(cands.begin(), cands.end(), [](const Cand& a, const Cand& b) { return a.score < b.score; });
+    const size_t best = (cands.size() + 2) / 3;
+    std::vector<uint8_t> used(cands.size(), 0);
+    while (placed < want) {
+      std::vector<Rect> same;
+      for (const WorksData& w : s.works)
+        if (WorksKind(w.kind) == k) same.push_back(rect_of(w));
+      size_t pick = cands.size();
+      long pick_v = 0;
+      for (int pool = 0; pool < 2 && pick == cands.size(); ++pool)
+        for (size_t i = pool ? best : 0; i < (pool ? cands.size() : best); ++i) {
+          if (used[i]) continue;
+          if (!still_ok(s, cands[i], k, stage)) {
+            used[i] = 1;  // the works placed since only add: it never comes back
+            continue;
+          }
+          int far = kFar * 4;  // from the works of its kind
+          for (const Rect& r : same) far = std::min(far, gap(cands[i].r, r));
+          long v;
+          if (same.empty() || stage < 2) {
+            if (!same.empty() && far < kWorksApart) continue;  // far enough apart that its lines differ
+            v = value(cands[i], same.empty());  // lowest first
+          } else {
+            v = -long(far);  // stage 2: the farthest from the works of its kind
+          }
+          if (pick == cands.size() || v < pick_v) pick = i, pick_v = v;
+        }
+      if (pick == cands.size()) break;
+      used[pick] = 1;
+      const uint32_t id = put(s, cands[pick], k, age, live);
+      if (!id) continue;
+      ids.push_back(id);
+      ++placed;
+    }
+  }
+  bool any = false;  // never stuck: Founding is open for a kind the map holds none of
+  for (const WorksData& w : s.works) any = any || (WorksKind(w.kind) == k && w.map_age);
+  if (!any) s.founding_free |= 1u << unsigned(k);
+  return ids;
+}
+
+TileXY centre_of(const Rect& r) { return {(r.lo.x + r.hi.x) / 2, (r.lo.y + r.hi.y) / 2}; }
+
+// The cost of the land on the straight line between two footprints' middles (rule 25, "The start"): -1 when it
+// crosses water or a river (the first line needs no bridge).
+int line_cost(const State& s, const Rect& a, const Rect& b) {
+  const TileXY p = centre_of(a), q = centre_of(b);
+  int x = p.x, y = p.y;
+  const int dx = std::abs(q.x - p.x), dy = -std::abs(q.y - p.y);
+  const int sx = p.x < q.x ? 1 : -1, sy = p.y < q.y ? 1 : -1;
+  int err = dx + dy, cost = 0;
+  for (;;) {
+    const TileXY t{x, y};
+    const bool in_a = x >= a.lo.x && x <= a.hi.x && y >= a.lo.y && y <= a.hi.y;
+    const bool in_b = x >= b.lo.x && x <= b.hi.x && y >= b.lo.y && y <= b.hi.y;
+    if (!in_a && !in_b && s.in_map(t)) {
+      if (s.is_water(t) || s.is_river(t)) return -1;
+      const TileData& d = s.td(t);
+      if (d.house) cost += 3;
+      const TileShape sh = shape_of(s, t);
+      if (sh.steep) cost += 2;
+      else if (sh.raised) cost += 1;
+      if (d.rocks) cost += 2;
+    }
+    if (x == q.x && y == q.y) break;
+    const int e2 = 2 * err;
+    if (e2 >= dy) err += dy, x += sx;
+    if (e2 <= dx) err += dx, y += sy;
+  }
+  return cost;
+}
+
+// The pace model's `home`, now the core's: the sum of the distances to the two nearest towns and the nearest other
+// camp, pit and mine, two more for each tile nearer the map's edge than 24. Lower is better.
+long home_score(const State& s, const WorksData& c) {
+  auto dist = [&](TileXY t) { return long(std::max(std::abs(t.x - c.tile.x), std::abs(t.y - c.tile.y))); };
+  std::vector<long> towns;
+  for (const Town& tw : s.towns) towns.push_back(dist(tw.centre));
+  std::sort(towns.begin(), towns.end());
+  long score = (towns.size() > 0 ? towns[0] : 60) + (towns.size() > 1 ? towns[1] : 60);
+  for (WorksKind k : {WorksKind::Camp, WorksKind::CoalPit, WorksKind::OreMine}) {
+    long nearest = 200;
+    for (const WorksData& o : s.works)
+      if (WorksKind(o.kind) == k && o.id != c.id) nearest = std::min(nearest, dist(o.tile));
+    score += nearest;
+  }
+  const int edge = std::min({c.tile.x, c.tile.y, s.w - 1 - c.tile.x, s.h - 1 - c.tile.y});
+  if (edge < 24) score += 2 * (24 - edge);
+  return score;
+}
+}  // namespace
+
+// ---- the map maker's pass ----
+
+void make_map_works(State& s) {
+  s.rebuild_caches();
+  // the start camp: the best home that has a place for the start sawmill over easy land
+  std::vector<std::pair<long, uint32_t>> homes;
+  for (const WorksData& w : s.works)
+    if (WorksKind(w.kind) == WorksKind::Camp) homes.push_back({home_score(s, w), w.id});
+  std::sort(homes.begin(), homes.end());
+  Rng rng;
+  rng.seed(s.seed ^ 0x7361776d696c6c31ull);  // the sawmills' own generator
+  const int sawmills = how_many(s, kMapSawmills);
+  std::vector<uint32_t> ids;
+  {
+    const Maps m = make_maps(s);
+    std::vector<Cand> cands = candidates(s, m, WorksKind::Sawmill, 0);
+    for (size_t i = cands.size(); i > 1; --i) std::swap(cands[i - 1], cands[rng.below(uint32_t(i))]);
+    for (const auto& [score, camp] : homes) {
+      (void)score;
+      const WorksData* c = s.find_works(camp);
+      const Rect cr = rect_of(*c);
+      size_t pick = cands.size();
+      long pick_v = 0;
+      for (size_t i = 0; i < cands.size(); ++i) {
+        const int g = gap(cands[i].r, cr);
+        if (g < kStartSawmillMin || g > kStartSawmillMax) continue;
+        const int lc = line_cost(s, cands[i].r, cr);
+        if (lc < 0) continue;
+        const long v = long(lc) * 1000 + long(std::abs(g - kWorksInputBest)) * 30 + cands[i].score;
+        if (pick == cands.size() || v < pick_v) pick = i, pick_v = v;
+      }
+      if (pick == cands.size()) continue;
+      s.start_camp = camp;
+      if (const uint32_t id = put(s, cands[pick], WorksKind::Sawmill, 1, false)) {
+        s.start_works = id;
+        ids.push_back(id);
+      }
+      break;
+    }
+  }
+  if (!s.start_camp && !homes.empty()) s.start_camp = homes.front().second;
+  Rect start{};
+  if (const WorksData* c = s.find_works(s.start_camp)) start = rect_of(*c);
+  const bool have_start = s.start_camp != 0;
+  // the other sawmills (all of them, when the start had no place): the first nearest the start camp, then far apart
+  place_kind(s, WorksKind::Sawmill, 1, sawmills - int(ids.size()), rng, false, [&](const Cand& c, bool first) {
+    return have_start ? long(gap(c.r, start)) * (first ? 3 : 1) + c.score : long(c.score);
+  });
+  if (!s.start_works)
+    for (const WorksData& w : s.works)
+      if (WorksKind(w.kind) == WorksKind::Sawmill && w.map_age) {
+        s.start_works = w.id;  // the first the general rule placed: the nearest the start camp
+        break;
+      }
+  // the ironworks: the first by its score and the start camp's nearness (the first age's chain grows round the
+  // start), then far apart
+  Rng irng;
+  irng.seed(s.seed ^ 0x69726f6e77726b31ull);
+  place_kind(s, WorksKind::Ironworks, 1, how_many(s, kMapIronworks), irng, false, [&](const Cand& c, bool first) {
+    (void)first;
+    return have_start ? long(gap(c.r, start)) + c.score : long(c.score);
+  });
+  s.map_passes |= 1u << 1;
+}
+
+// ---- a later age's works (the turn; a sandbox's every age) ----
+
+// A later age's works, in the order its turn places them (rule 25, "The turn"). Each kind's first one stands by `by`:
+// the one of that kind nearest the company's stations (busiest false) or the one that has made most (busiest true);
+// the rest far apart. `fresh`: the first also likes a source of that kind nobody serves yet at about kWorksInputBest
+// (a line of its own to build: the steelworks' coal). A later age adds its rows here (and its inputs in input_kinds).
+struct AgeWorks {
+  uint8_t age;
+  WorksKind kind;
+  int per128;        // on a 128 x 128 map
+  WorksKind by;
+  bool busiest;
+  bool has_fresh;
+  WorksKind fresh;
+  uint64_t salt;     // its own generator (with the map's seed and the age)
+};
+const std::vector<AgeWorks>& age_works_table() {
+  static const std::vector<AgeWorks> t = {
+      {2, WorksKind::Brickworks, kMapBrickworks, WorksKind::ClayPit, false, false, WorksKind::Camp, 0x627269636b776b32ull},
+      {2, WorksKind::Steelworks, kMapSteelworks, WorksKind::Ironworks, true, true, WorksKind::CoalPit,
+       0x737465656c776b32ull},
+  };
+  return t;
+}
+
+void place_age_works(State& s, uint8_t age, std::vector<uint32_t>* placed) {
+  if (!s.opts.works || age < 2 || age > 7 || (s.map_passes & (1u << age))) return;
+  s.map_passes |= uint8_t(1u << age);
+  s.rebuild_caches();
+  // the company's middle: the middle of its stations' tiles (the map's middle while it has none)
+  int64_t sx = 0, sy = 0, n = 0;
+  for (const auto& [sid, tiles] : s.station_tiles) {
+    (void)sid;
+    for (uint32_t ti : tiles) {
+      const TileXY t = s.txy(ti);
+      sx += t.x, sy += t.y, ++n;
+    }
+  }
+  const TileXY mid = n ? TileXY{int(sx / n), int(sy / n)} : TileXY{s.w / 2, s.h / 2};
+  auto cheb = [](TileXY a, TileXY b) { return std::max(std::abs(a.x - b.x), std::abs(a.y - b.y)); };
+  std::vector<uint32_t> ids;
+  for (const AgeWorks& row : age_works_table()) {
+    if (row.age != age) continue;
+    const WorksData* by = nullptr;
+    for (const WorksData& w : s.works) {
+      if (WorksKind(w.kind) != row.by) continue;
+      if (!by || (row.busiest ? w.made > by->made : cheb(w.tile, mid) < cheb(by->tile, mid))) by = &w;
+    }
+    const Rect br = by ? rect_of(*by) : Rect{};
+    const bool have_by = by != nullptr;
+    // the source of `fresh` nobody serves yet nearest `by` (the steelworks' own coal pit): the first stands by it
+    const WorksData* fresh = nullptr;
+    if (row.has_fresh && by)
+      for (const WorksData& w : s.works)
+        if (WorksKind(w.kind) == row.fresh && !w.served && (!fresh || gap(rect_of(w), br) < gap(rect_of(*fresh), br)))
+          fresh = &w;
+    const Rect fr = fresh ? rect_of(*fresh) : Rect{};
+    const bool have_fresh = fresh != nullptr;
+    Rng rng;
+    rng.seed(s.seed ^ row.salt ^ (uint64_t(age) << 56));
+    const Rect mr{mid, mid};
+    auto value = [&](const Cand& c, bool first) {
+      if (first && have_fresh)  // by its own fresh source first, then as near `by` as that allows
+        return long(std::abs(gap(c.r, fr) - kWorksInputBest)) * 3 + long(std::abs(gap(c.r, br) - kWorksInputBest)) +
+               c.score;
+      if (first && have_by) return long(std::abs(gap(c.r, br) - kWorksInputBest)) * 3 + c.score;
+      return long(gap(c.r, mr)) + c.score;  // the rest: as near the company as their spacing lets them
+    };
+    const int want = how_many(s, row.per128);
+    std::vector<uint32_t> more;
+    if (have_fresh) {
+      // the first by its fresh source, its other inputs as far as they must ride (the inputs' reach waived)
+      more = place_kind(s, row.kind, age, 1, rng, true, value, 1);
+      const std::vector<uint32_t> rest = place_kind(s, row.kind, age, want - int(more.size()), rng, true, value);
+      more.insert(more.end(), rest.begin(), rest.end());
+    } else {
+      more = place_kind(s, row.kind, age, want, rng, true, value);
+    }
+    ids.insert(ids.end(), more.begin(), more.end());
+  }
+  for (uint32_t id : ids)
+    if (const WorksData* w = s.find_works(id)) {
+      ChainEvent e;
+      e.kind = ChainEventKind::WorksAppeared;
+      e.works = id;
+      e.tile = w->tile;
+      const WorksKindInfo& k = works_kind_info(WorksKind(w->kind));
+      e.good = k.makes.empty() ? Good::Logs : k.makes[0].good;
+      push_chain_event(s, e);
+    }
+  ++s.works_rev;
+  if (placed) placed->insert(placed->end(), ids.begin(), ids.end());
+}
+
+void sandbox_ages(State& s) {
+  if (!s.opts.works || !s.sandbox) return;
+  if (!(s.map_passes & (1u << 2))) {
+    // the second age's clay pits by the turn's own pass (seeded with age 2), then its works
+    const uint8_t keep = s.age;
+    s.age = 2;
+    std::vector<uint32_t> pits;
+    make_clay_pits(s, &pits);
+    s.age = keep;
+    for (uint32_t id : pits)
+      if (const WorksData* w = s.find_works(id)) {
+        ChainEvent e;
+        e.kind = ChainEventKind::SourceWoke;
+        e.works = id;
+        e.tile = w->tile;
+        e.good = Good::Clay;
+        push_chain_event(s, e);
+      }
+    place_age_works(s, 2, nullptr);
+  }
+}
+
+bool every_age(const State& s) { return s.sandbox && s.opts.works; }
+
+bool works_asleep(const State& s, const WorksData& w, uint32_t* node) {
+  uint32_t lock = 0;
+  if (w.map_age) {
+    if (WorksKind(w.kind) == WorksKind::Ironworks) lock = unlock_locked_by(s, Unlock::Ironworks);
+    else if (WorksKind(w.kind) == WorksKind::Steelworks) lock = unlock_locked_by(s, Unlock::Steelworks);
+  }
+  if (node) *node = lock;
+  return lock != 0;
+}
+
+bool works_quiet(const WorksData& w) {
+  if (!w.map_age || w.made || w.timer) return false;
+  for (int32_t v : w.in)
+    if (v) return false;
+  return true;
+}
+
+uint32_t founding_lock(const State& s, WorksKind k) {
+  if (!s.opts.works || s.sandbox || works_kind_info(k).source) return 0;
+  if (s.founding_free & (1u << unsigned(k))) return 0;  // never stuck: no place for the kind on the map
+  return unlock_locked_by(s, Unlock::Founding);
+}
+
+std::vector<GoodAmount> founding_price(const State& s, WorksKind k) {
+  if (!s.opts.works || s.sandbox) return {};
+  bool stands = false;  // the first of a kind is free (never stuck)
+  for (const WorksData& w : s.works) stands = stands || WorksKind(w.kind) == k;
+  if (!stands) return {};
+  switch (k) {
+    case WorksKind::Sawmill: return {{Good::Timber, kCostFoundSawmill}};
+    case WorksKind::Ironworks: return {{Good::Timber, kCostFoundIronworks}};
+    case WorksKind::Brickworks: return {{Good::Timber, kCostFoundBrickworks}};
+    case WorksKind::Steelworks: return {{Good::Bricks, kCostFoundSteelworks}};
+    default: return {};
+  }
+}
+
+// ---- the WKS1 block (only on a works map) ----
+
+namespace {
+void w8(std::vector<uint8_t>& b, uint32_t v) { b.push_back(uint8_t(v)); }
+void w32(std::vector<uint8_t>& b, uint32_t v) {
+  for (int i = 0; i < 4; ++i) b.push_back(uint8_t(v >> (8 * i)));
+}
+}  // namespace
+
+void save_map_works(const State& s, std::vector<uint8_t>& b) {
+  if (!s.opts.works) return;
+  for (char c : {'W', 'K', 'S', '1'}) w8(b, uint8_t(c));
+  w32(b, s.start_camp);
+  w32(b, s.start_works);
+  w8(b, s.map_passes);
+  w32(b, s.founding_free);
+  uint32_t n = 0;
+  for (const WorksData& w : s.works) n += w.map_age ? 1u : 0u;
+  w32(b, n);
+  for (const WorksData& w : s.works)
+    if (w.map_age) {
+      w32(b, w.id);
+      w8(b, w.map_age);
+    }
+}
+
+bool load_map_works(State& s, const uint8_t* p, size_t n, size_t& at) {
+  auto u8 = [&](bool& bad) -> uint32_t {
+    if (at >= n) {
+      bad = true;
+      return 0;
+    }
+    return p[at++];
+  };
+  auto u32 = [&](bool& bad) -> uint32_t {
+    if (at + 4 > n) {
+      bad = true;
+      return 0;
+    }
+    uint32_t v = 0;
+    for (int i = 0; i < 4; ++i) v |= uint32_t(p[at++]) << (8 * i);
+    return v;
+  };
+  bool bad = false;
+  if (u8(bad) != 'W' || u8(bad) != 'K' || u8(bad) != 'S' || u8(bad) != '1' || bad) return false;
+  if (!s.opts.mines) return false;  // works on the map come with the ages
+  s.opts.works = true;
+  s.start_camp = u32(bad);
+  s.start_works = u32(bad);
+  s.map_passes = uint8_t(u8(bad));
+  s.founding_free = u32(bad);
+  const uint32_t k = u32(bad);
+  if (bad || k > s.works.size()) return false;
+  for (uint32_t i = 0; i < k; ++i) {
+    const uint32_t id = u32(bad);
+    const uint32_t age = u8(bad);
+    if (bad || !age || age > 6) return false;
+    auto it = std::lower_bound(s.works.begin(), s.works.end(), id,
+                               [](const WorksData& a, uint32_t v) { return a.id < v; });
+    if (it == s.works.end() || it->id != id || works_kind_info(WorksKind(it->kind)).source || it->map_age) return false;
+    it->map_age = uint8_t(age);
+  }
+  if (s.start_camp && !s.find_works(s.start_camp)) return false;
+  if (s.start_works && !s.find_works(s.start_works)) return false;
+  return true;
+}
+
+}  // namespace detail
+
+// ---- public reading ----
+
+bool works_map(const Sim& sim) { return sim.state().opts.works; }
+uint32_t start_camp(const Sim& sim) { return sim.state().opts.works ? sim.state().start_camp : 0; }
+uint32_t start_works(const Sim& sim) { return sim.state().opts.works ? sim.state().start_works : 0; }
+std::vector<uint32_t> map_works(const Sim& sim, uint8_t age) {
+  std::vector<uint32_t> r;
+  for (const WorksData& w : sim.state().works)
+    if (w.map_age == age) r.push_back(w.id);
+  return r;  // by id: the order each pass placed them in
+}
+
+}  // namespace wb

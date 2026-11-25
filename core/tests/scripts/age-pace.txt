@@ -1,6 +1,11 @@
 # Step 2b: the pace of the whole first age at normal speed on any map: the natural play, with a layout the script
 # finds itself (docs/rules/20-the-first-age.md, "The pace"):
-#   wb_headless --seed N --towns 1 --rivers 1 --fields 1 --camps 1 --mines 1 --script core/tests/scripts/age-pace.txt
+#   wb_headless --seed N --towns 1 --rivers 1 --fields 1 --camps 1 --mines 1 --works 1 --script core/tests/scripts/age-pace.txt
+# 3b: with works on the map (docs/rules/25-works-on-the-map.md): every line goes to a works of the map, the model
+# never founds one (M14's model, where the player placed the works: age-pace-m14.txt, without --works):
+#   line 1 the start camp to the nearest sawmill (the start sawmill); line 2 the next camp to its nearest sawmill;
+#   line 4 the nearest pit to its nearest ironworks (asleep until Iron: the coal is set down as anywhere);
+#   Iron: the nearest mine to the ironworks the coal line reaches; timber to towns only from fed sawmills.
 # `home` picks where a player would start (the camp with towns, a second camp, a pit and a mine nearest); every line is
 # an L of track between two anchors found by `routebuild` (the nearest camp, pit, mine, town or works; a place a
 # little way off with room for a works). A minute or two of building between steps, as a person builds.
@@ -19,9 +24,7 @@ expect sandbox 0
 paths on
 home
 # ---- line 1: the home camp and a sawmill ----
-routebuild c a16 fit sawmill
-lineworks sawmill
-expect ok
+routebuild c Wsawmill
 linetrain tank log 3 full
 mark
 untilstock timber 1 9000
@@ -30,9 +33,7 @@ untilstock timber 120 30000
 clock a second engine can be paid
 # ---- half a minute, then line 2: a second camp, a second train ----
 tick 900
-routebuild c Wsawmill|a16 fit sawmill
-lineworks sawmill
-expect ok
+routebuild c Wsawmill
 linetrain tank log 3 full
 clock the second camp's train starts
 untilnode 1 60000
@@ -50,7 +51,7 @@ untilnode 6 120000
 clock Coal opens
 # ---- a minute and a half, then line 4: the nearest pit to a station with room for an ironworks ----
 tick 2700
-routebuild k a12 fit ironworks
+routebuild k Wironworks|a12
 nameline coal
 untilstock timber 120 30000
 linetrain tank coal 3 full
@@ -81,11 +82,11 @@ clock a tender engine hauls the logs
 untilany 400000 8 9 10
 on 8 clock Town supplies opens
 on 8 tick 2700
-on 8 try routebuild Wsawmill:1 T1:4|T2:4|T1:1|T2:1
+on 8 try routebuild Fsawmill:1 T1:4|T2:4|T1:1|T2:1
 on 8 nameline timber1
 on 8 untilstock timber 120 30000
 on 8 try linetrain tank open 3 full
-on 8 try routebuild Wsawmill:2 T1:4|T2:4|T1:1|T2:1
+on 8 try routebuild Fsawmill:2 T1:4|T2:4|T1:1|T2:1
 on 8 nameline timber2
 on 8 linestop timber1
 on 8 untilstock timber 120 30000
@@ -97,17 +98,14 @@ on 9 clock Iron opens
 on 9 tick 3600
 on 9 linestop timber1
 on 9 linestop timber2
-on 9 untilstock timber 520 60000
 on 9 useline coal
-on 9 lineworks ironworks
-on 9 routebuild m Wironworks|a14 fit ironworks
+on 9 routebuild m Rironworks|Wironworks
 on 9 nameline ore
 on 9 untilstock timber 400 30000
-on 9 lineworks ironworks
 on 9 try linetrain tender ore 5 full
 on 9 iftrainless untilstock timber 120 30000
 on 9 iftrainless linetrain tank ore 3 full
-on 9 ifnocoal routebuild k Wlast
+on 9 ifnocoal try routebuild k Rironworks
 on 9 ifnocoal untilstock timber 120 30000
 on 9 ifnocoal linetrain tank coal 3 full
 on 9 linestart timber1
@@ -117,11 +115,11 @@ on 9 done
 untilany 400000 8 9 10
 on 8 clock Town supplies opens
 on 8 tick 2700
-on 8 try routebuild Wsawmill:1 T1:4|T2:4|T1:1|T2:1
+on 8 try routebuild Fsawmill:1 T1:4|T2:4|T1:1|T2:1
 on 8 nameline timber1
 on 8 untilstock timber 120 30000
 on 8 try linetrain tank open 3 full
-on 8 try routebuild Wsawmill:2 T1:4|T2:4|T1:1|T2:1
+on 8 try routebuild Fsawmill:2 T1:4|T2:4|T1:1|T2:1
 on 8 nameline timber2
 on 8 linestop timber1
 on 8 untilstock timber 120 30000
@@ -133,17 +131,14 @@ on 9 clock Iron opens
 on 9 tick 3600
 on 9 linestop timber1
 on 9 linestop timber2
-on 9 untilstock timber 520 60000
 on 9 useline coal
-on 9 lineworks ironworks
-on 9 routebuild m Wironworks|a14 fit ironworks
+on 9 routebuild m Rironworks|Wironworks
 on 9 nameline ore
 on 9 untilstock timber 400 30000
-on 9 lineworks ironworks
 on 9 try linetrain tender ore 5 full
 on 9 iftrainless untilstock timber 120 30000
 on 9 iftrainless linetrain tank ore 3 full
-on 9 ifnocoal routebuild k Wlast
+on 9 ifnocoal try routebuild k Rironworks
 on 9 ifnocoal untilstock timber 120 30000
 on 9 ifnocoal linetrain tank coal 3 full
 on 9 linestart timber1
@@ -166,11 +161,11 @@ on 10 done
 untilany 400000 8 9 10
 on 8 clock Town supplies opens
 on 8 tick 2700
-on 8 try routebuild Wsawmill:1 T1:4|T2:4|T1:1|T2:1
+on 8 try routebuild Fsawmill:1 T1:4|T2:4|T1:1|T2:1
 on 8 nameline timber1
 on 8 untilstock timber 120 30000
 on 8 try linetrain tank open 3 full
-on 8 try routebuild Wsawmill:2 T1:4|T2:4|T1:1|T2:1
+on 8 try routebuild Fsawmill:2 T1:4|T2:4|T1:1|T2:1
 on 8 nameline timber2
 on 8 linestop timber1
 on 8 untilstock timber 120 30000
@@ -182,17 +177,14 @@ on 9 clock Iron opens
 on 9 tick 3600
 on 9 linestop timber1
 on 9 linestop timber2
-on 9 untilstock timber 520 60000
 on 9 useline coal
-on 9 lineworks ironworks
-on 9 routebuild m Wironworks|a14 fit ironworks
+on 9 routebuild m Rironworks|Wironworks
 on 9 nameline ore
 on 9 untilstock timber 400 30000
-on 9 lineworks ironworks
 on 9 try linetrain tender ore 5 full
 on 9 iftrainless untilstock timber 120 30000
 on 9 iftrainless linetrain tank ore 3 full
-on 9 ifnocoal routebuild k Wlast
+on 9 ifnocoal try routebuild k Rironworks
 on 9 ifnocoal untilstock timber 120 30000
 on 9 ifnocoal linetrain tank coal 3 full
 on 9 linestart timber1
@@ -273,9 +265,10 @@ expect nodeat 8 19 33
 expect nodeat 3 29 34
 expect nodeat 7 35 68
 expect nodeat 9 37 43
-expect nodeat 10 60 78
-expect nodeat 11 66 88
-expect nodeat 5 74 101
+expect nodeat 10 48 66
+expect nodeat 22 50 66
+expect nodeat 11 52 70
+expect nodeat 5 58 86
 # what is held unspent: never more than about a quarter of an hour of iron; timber while its sawmills have a line to a town
 expect most iron 400
 expect most timber 1200

@@ -145,22 +145,16 @@ speed 1
 waitsec 3
 expect guide second_train
 jshot nc_f3_one_left
-xmouse ring:0
-xclick
-wait 8
+# (round 4: what glows, as everywhere else: the train's card is open from its Start, so Clone glows on it; a blind
+# click on a ring that was not there landed on the card)
 expect panel train
 expect glow train_clone
 jshot nc_f3_clone_glows
-xmouse ui:train_clone
+xmouse ui:glowing
+wait 3
 xclick
 wait 8
-expect guide start_train
-xmouse ui:train_go
-xclick
-wait 4
-xmouse ui:depot_go
-xclick
-wait 4
+# (the clone, standing in its depot, is the second train the deed counts: the node opens at once; nothing to start)
 speed 4
 warp 10
 until nodeid 1 0 600

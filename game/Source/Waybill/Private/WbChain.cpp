@@ -734,6 +734,12 @@ bool FWbChain::Action(const FString& Id)
 	{
 		FWbTools& T = Game->Tools();
 		T.SetTool(T.GetTool() == EWbTool::Works && !T.IsRemove() ? EWbTool::None : EWbTool::Works);
+		// step 3 round 2 (the newcomer's finding 1): the guide's works ghost is the target of its own tool: picking the
+		// tool takes the ghost's kind (the tray's glowing tile need not be found first)
+		if (T.GetTool() == EWbTool::Works && GuideV.bGhost && !GuideV.bQuiet)
+		{
+			for (const FWbWorksKind& K : WorksKindsV) { if (int32(K.CoreKind) == GuideV.GhostKind && !K.bLocked) { WorksKind = K.Index; } }
+		}
 		return true;
 	}
 	if (Id.StartsWith(TEXT("works_kind_")))

@@ -622,6 +622,7 @@ struct FWbGuide
 	int32 Deed = -1;
 	FName Good;             // the good it is about (its picture), None
 	bool bQuiet = false;    // shown long enough: draw nothing until Step changes
+	bool bOneLeft = false;  // step 3 round 2: one deed of the selected node is left (its row on the goal card glows; never quiet)
 	double Since = 0.0;     // FPlatformTime::Seconds() when Step became this
 	// 2b (playtest findings 1 and 7): Step "wait_faster": the selected deed only counts by itself and nothing was built
 	// for a minute: Rings[0] is what makes it go faster (an unserved camp, pit or mine of that good, a town without a

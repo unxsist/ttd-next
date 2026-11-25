@@ -392,6 +392,7 @@ namespace
 
 wbg::Result UWbGame::Exec(const wbg::Cmd& Cmd)
 {
+	++ExecSerial;
 	// The build animation's ripple starts at the command's first tile (a drag's start, the first point of a land drag).
 	const FVector2D Origin = (Cmd.kind == wbg::CmdKind::Raise || Cmd.kind == wbg::CmdKind::Lower) && Cmd.points.size() > 0
 		? FVector2D(Cmd.points[0].x - 0.5, Cmd.points[0].y - 0.5) : FVector2D(Cmd.x, Cmd.y);

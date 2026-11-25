@@ -3,6 +3,7 @@
 // read, the guide. Read from the core through the facade; where the core's age is not in yet the views hold stand-in
 // data (IsAgeStandIn()).
 #include "WbChain.h"
+#include "WbTrains.h"     // step 3 round 2: a train to ring
 #include "WbAudio.h"
 #include "WbCamera.h"
 #include "WbChainDraw.h"
@@ -40,6 +41,10 @@ struct FWbAgeState
 	double BurnShownAt = 0.0;
 	int32 BurnTurn = 0;
 	TSet<FName> NodeOpenWas;
+	FWbGuide ShownGuide;                    // step 3 round 2: the guide as shown, and the step waiting to be shown
+	FName CandStep, CandButton;
+	double CandSince = 0.0;
+	int32 ShownExec = -1;
 	// read again only when the core says they changed (they change twice a second at most): every frame costs
 	std::vector<wbg::Town> TownsRead;
 	std::vector<wbg::TownGrowthInfo> GrowthsRead;
@@ -784,6 +789,19 @@ void FWbChain::FillAge(float Dt)
 	{
 		const double G0 = FPlatformTime::Seconds();
 		FillGuide();
+		// step 3 round 2 (the newcomer's finding 4): the glow never flips between two buttons from one second to the
+		// next: a new step is shown once it has held for guide.steady_s, at once after the player built or bought
+		{
+			const int32 Ex = Game->ExecSerial + int32(Game->Panel) * 7919 + int32(Game->PanelId) * 31;     // a command, or a panel opened or shut
+			if (GuideV.Step != St.ShownGuide.Step || GuideV.Button != St.ShownGuide.Button)
+			{
+				if (GuideV.Step != St.CandStep || GuideV.Button != St.CandButton) { St.CandStep = GuideV.Step; St.CandButton = GuideV.Button; St.CandSince = Now; }
+				const bool bAccept = Ex != St.ShownExec || Now - St.CandSince >= FWbTune::Get().F(TEXT("guide.steady_s"), 0.6f) || St.ShownGuide.Step.IsNone();
+				if (bAccept) { St.ShownGuide = GuideV; St.ShownExec = Ex; }
+				else { GuideV = St.ShownGuide; }
+			}
+			else { St.ShownGuide = GuideV; St.ShownExec = Ex; }
+		}
 		const double Gms = (FPlatformTime::Seconds() - G0) * 1000.0;
 		if (Gms > 6.0) { UE_LOG(LogWb, Display, TEXT("LogWb: a slow guide: %.1f ms (%s)"), Gms, *GuideV.Step.ToString()); }     // step 3: measuring
 	}
@@ -795,7 +813,12 @@ void FWbChain::FillAge(float Dt)
 	GuideV.Since = St.StepSince;
 	// never nagging: after three minutes with no answer the step goes quiet until it changes
 	// n5-first: never while the first chain is not complete, nor while a train cannot do its job
-	GuideV.bQuiet = !GuideV.Step.IsNone() && !GuideV.bFirst && GuideV.Train == 0 && Now - St.StepSince > FWbTune::Get().F(TEXT("guide.quiet_after_s"), 180.0f);
+	// step 3 round 2 (the newcomer's finding 3): never while one deed of the goal is left: the guide points at its cure
+	// until it holds, and the goal card glows that deed
+	int32 OpenDeeds = 0;
+	if (const FWbNode* Sn = SelectedNode()) { for (const FWbDeed& Dd : Sn->Deeds) { OpenDeeds += Dd.bDone ? 0 : 1; } }
+	GuideV.bOneLeft = OpenDeeds == 1;
+	GuideV.bQuiet = !GuideV.Step.IsNone() && !GuideV.bFirst && GuideV.Train == 0 && !GuideV.bOneLeft && Now - St.StepSince > FWbTune::Get().F(TEXT("guide.quiet_after_s"), 180.0f);
 	if (GuideV.bQuiet) { PulseV = NAME_None; }
 
 	St.bPrimed = true;
@@ -1034,7 +1057,45 @@ void FWbChain::FillGuide()
 				if (bWants && Br >= 0 && !HasWagonFor(Br)) { Gd.Step = TEXT("bricks_to_town"); Gd.Button = OpenDepot; Gd.Tile = BuyTile(Br); DepotRing(); Gd.Good = TEXT("good_bricks"); }
 			}
 			break;
-		case 8: Gd.Step = TEXT("second_train"); Gd.Button = OpenDepot; DepotRing(); break;
+		case 8:
+		{
+			// step 3 round 2 (the newcomer's finding 3): another train: the quickest cure is a clone of a train that
+			// runs (its orders come with it): its card's clone button glows, the train ringed until its card is open;
+			// a clone standing in its depot then glows its start
+			const wbg::TrainInfo* Run = nullptr;
+			const wbg::TrainInfo* Idle = nullptr;
+			for (const wbg::TrainInfo& I : Infos)
+			{
+				if (!I.has_engine) { continue; }
+				const size_t No = C.orders(I.id).size();
+				if (I.depot && I.stopped && No >= 2 && !Idle) { Idle = &I; }
+				if (!I.depot && !I.stopped && No >= 2 && !Run) { Run = &I; }
+			}
+			if (Idle)
+			{
+				Gd.Step = TEXT("start_train"); Gd.Train = Idle->id; Gd.Glow.Add(TEXT("depot_go")); Gd.Glow.Add(TEXT("train_go"));
+				if (!(Game->Panel == EWbPanel::Train && Game->PanelId == Idle->id) && !(Game->Panel == EWbPanel::Depot && Game->PanelId == Idle->depot)) { Gd.Button = TEXT("trains"); DepotRing(); }
+			}
+			else if (Run)
+			{
+				Gd.Step = TEXT("second_train"); Gd.Train = Run->id; Gd.Glow.Add(TEXT("train_clone"));
+				if (!(Game->Panel == EWbPanel::Train && Game->PanelId == Run->id))
+				{
+					Gd.Button = TEXT("trains");
+					FVector Ep;
+					if (Game->GetTrains() && Game->GetTrains()->EnginePos(Run->id, Ep))
+					{
+						const FVector M = Wb::ToMap(Ep);
+						FWbGuideRing R; R.Kind = TEXT("train"); R.Picture = TEXT("veh_tank_engine"); R.Id = Run->id;
+						R.Tiles = FIntRect(FMath::FloorToInt(M.X) - 1, FMath::FloorToInt(M.Y) - 1, FMath::FloorToInt(M.X) + 2, FMath::FloorToInt(M.Y) + 2);
+						R.World = Ep; R.RadiusUU = 900.0f;
+						Gd.Rings.Add(R);
+					}
+				}
+			}
+			else { Gd.Step = TEXT("second_train"); Gd.Button = OpenDepot; DepotRing(); }
+			break;
+		}
 		case 9: Gd.Step = TEXT("more_stations"); Gd.Button = TEXT("tool_station"); break;
 		case 10:    // another node first
 			Gd.Step = TEXT("choose_node"); Gd.Button = TEXT("research_open");

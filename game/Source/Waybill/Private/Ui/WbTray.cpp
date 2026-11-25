@@ -163,6 +163,8 @@ void FWbHud::GoalCard()
 		D.Progress(FWbRect(Bx, Y + 24.0f, BarW, L.ProgressH), Dd.Need > 0 ? float(Dd.Have) / float(Dd.Need) : 1.0f, 1.0f, WbKey(TEXT("goal_deed"), N->Index, i));
 		const FWbRect RowR(Dx, Y, Dw, Row);
 		GoalDeedRects.Add(RowR);
+		// step 3 round 2 (the newcomer's finding 3): the one deed left glows, as the next button does
+		if (Game->Chain().Guide().bOneLeft && !Dd.bDone && !Game->Chain().Guide().bFirst) { GuideCue(RowR.Inset(-3.0f), 0.0f, 2, false); }
 		const FName DeedId(*FString::Printf(TEXT("goal_deed_%d"), i));
 		Ctls.Add({ DeedId, RowR, false, true });
 		if (Dd.Good >= 0 && RowR.Contains(MouseRef)) { RecipeGood = Dd.Good; RecipeAnchor = R; bRecipeBelow = false; }     // how it is made

@@ -813,7 +813,7 @@ int main(int argc, char** argv) {
         } else if (op == "ifnocoal") {
           bool dry = false;
           for (const wb::WorksView& iw : wb::works(sim)) {
-            if (iw.kind != wb::WorksKind::Ironworks || iw.stations.empty()) continue;
+            if (iw.kind != wb::WorksKind::Ironworks || iw.stations.empty() || iw.quiet) continue;  // 3b: fed ones only
             bool coal = false;
             for (const wb::TrainInfo& ti : sim.trains()) {
               bool wagon = false;

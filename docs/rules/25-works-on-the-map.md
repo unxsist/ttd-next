@@ -43,6 +43,9 @@ Every place must meet all of these:
   water, river or field; inside the map's inner area; corners within one level, levelled to one height without
   breaking the one-level rule round it; no water or river within one tile (never at the water's edge).
 - **Clear of towns:** no road or house within three tiles (a station and its track fit between a town and a works; changed from two, when a hamlet hemmed in by an ironworks and a steelworks could not be given a station).
+- **Clear of hamlets:** no house or road of a hamlet within 6 tiles (added 23:40: on seed 1 an ironworks and a
+  steelworks stood 5 and 8 tiles from a six-house hamlet, and no line could reach it; a hamlet keeps room for its
+  station and track).
 - **Clear of the player** (the turn only; a new map has no track): no track, station, depot, bridge or tunnel within
   two tiles.
 - **Never in one station's reach of its inputs:** at least **8 tiles** (the larger of the x and y distances, footprint

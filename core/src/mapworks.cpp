@@ -111,7 +111,7 @@ struct Cand {
 };
 
 struct Maps {
-  std::vector<uint8_t> water, town, player;
+  std::vector<uint8_t> water, town, player, hamlet;
   bool towns = false;
 };
 Maps make_maps(const State& s) {
@@ -126,6 +126,14 @@ Maps make_maps(const State& s) {
            (!s.over_x.empty() && (s.over_x[i] || s.over_y[i])) || (!s.under.empty() && s.under[i]);
   });
   for (uint8_t v : m.town) m.towns = m.towns || v == 0;
+  // a hamlet's houses and roads: a works keeps kWorksHamletClear from them (a hamlet must keep room for a station)
+  std::vector<uint32_t> hamlets;
+  for (const Town& tw : s.towns)
+    if (tw.size == TownSize::Hamlet) hamlets.push_back(tw.id);
+  m.hamlet = distance_map(s, [&](TileXY t) {
+    const TileData& d = s.td(t);
+    return (d.house || (d.road & kRoadSides)) && std::find(hamlets.begin(), hamlets.end(), uint32_t(d.town)) != hamlets.end();
+  });
   return m;
 }
 
@@ -156,6 +164,7 @@ std::vector<Cand> candidates(const State& s, const Maps& m, WorksKind k, int sta
         if (foot_min(m.water, s, r) < 2) continue;  // never at the water's edge
         const int td = foot_min(m.town, s, r);
         if (td <= town_clear) continue;
+        if (stage < 2 && foot_min(m.hamlet, s, r) <= kWorksHamletClear) continue;
         if (foot_min(m.player, s, r) <= kWorksTrackClear) continue;
         // the inputs: never within the gap; the nearest of each within reach (stage 0)
         int score = 0;
@@ -265,7 +274,7 @@ std::vector<uint32_t> place_kind(State& s, WorksKind k, uint8_t age, int want, R
   std::vector<uint32_t> ids;
   int placed = 0;
   for (int stage = first_stage; stage < 3 && placed < want; ++stage) {
-    const Maps m = make_maps(s);
+    Maps m = make_maps(s);
     std::vector<Cand> cands = candidates(s, m, k, stage);
     for (size_t i = cands.size(); i > 1; --i) std::swap(cands[i - 1], cands[rng.below(uint32_t(i))]);
     std::stable_sort(cands.begin(), cands.end(), [](const Cand& a, const Cand& b) { return a.score < b.score; });

@@ -670,3 +670,8 @@ turn.whistle_end_s = 6.5
 turn.ring_s = 30
 # turn.log_slow_ms: measuring: every frame of the turn slower than this is logged (0 off)
 turn.log_slow_ms = 25
+# turn.camera: 1 the camera glides to the nearest town that re-dresses at the turn (no tool in hand), holds through the
+# wave and glides back as the goal card returns; any camera move, key or click cancels it. 0 none.
+# turn.camera_zoom: how much closer than the view was (its distance times this)
+turn.camera = 1
+turn.camera_zoom = 0.72

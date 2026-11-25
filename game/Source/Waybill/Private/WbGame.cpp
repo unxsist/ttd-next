@@ -645,6 +645,7 @@ bool UWbGame::OnMouse(int32 Kind, int32 Button, const FVector2f& Px, bool bCtrl,
 		if (bMiddleDrag) { Rig->Turn(Px); }
 		return false;
 	}
+	if (Kind == 1 && ChainPtr) { ChainPtr->TurnCameraCancel(); }     // step 3 round 2: a click cancels the turn's camera glide
 	// The interface first: a press on a pane is the interface's, and so is its release.
 	if (HudPtr->Mouse(Kind, Button, Px)) { return true; }
 	if (Screen != EWbScreen::None) { return true; }
@@ -713,6 +714,7 @@ bool UWbGame::OnKey(const FKey& Key, bool bDown, bool bCtrl, bool bShift, bool b
 		return true;
 	}
 	Held.Add(Key);
+	if (ChainPtr) { ChainPtr->TurnCameraCancel(); }     // step 3 round 2: a key cancels the turn's camera glide
 	if (bRepeat) { return true; }
 	if (FWbSaveUi::Key(this, Key, bCtrl, bShift)) { Held.Remove(Key); return true; }     // 2b ui-age: Ctrl+Shift+S (the slots); Esc and Enter while the screen of saves is up
 	if (Key == EKeys::Escape)

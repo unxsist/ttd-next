@@ -262,8 +262,36 @@ void FWbHud::TurnRings()
 			const FVector At = Wb::ToUE(Cn.X, Cn.Y, Game->GetLand() ? Game->GetLand()->SurfaceLevel(Cn.X, Cn.Y) : 0.0);
 			if (Game->GetRig()->Project(At, Q)) { Q /= Scale; Lo = FVector2f(FMath::Min(Lo.X, Q.X), FMath::Min(Lo.Y, Q.Y)); Hi = FVector2f(FMath::Max(Hi.X, Q.X), FMath::Max(Hi.Y, Q.Y)); ++In; }
 		}
-		if (In < 4) { continue; }
 		const float B = 0.5f + 0.5f * FMath::Sin(float(D.M.Now) * 2.0f * PI / 2.2f + float(It.Key() % 7));
+		// step 3 round 2: a pit that landed off the screen: a small mark at the screen's edge, its picture and a chevron
+		// pointing at it, for its ring's time
+		const bool bOff = In < 4 || Hi.X < 0.0f || Lo.X > W || Hi.Y < 0.0f || Lo.Y > H;
+		if (bOff)
+		{
+			FVector2f P;
+			const FVector Mid = S->Anchor;
+			const FVector2f C(W * 0.5f, H * 0.5f);
+			FVector2f Dir(0.0f, 1.0f);
+			if (Game->GetRig()->Project(Mid, P)) { Dir = P / Scale - C; }
+			else { const FVector2f Q = Game->GetRig()->Project(Mid, P) ? P : FVector2f(0.0f, 0.0f); Dir = C - Q; }
+			if (Dir.SizeSquared() < 1.0f) { continue; }
+			const float Mx = W * 0.5f - 46.0f, My = H * 0.5f - 46.0f - L.BarBottom;
+			const float Kd = FMath::Min(Mx / FMath::Max(1e-3f, FMath::Abs(Dir.X)), My / FMath::Max(1e-3f, FMath::Abs(Dir.Y)));
+			const FVector2f E = C + Dir * Kd;
+			const float Fade = FMath::Clamp((Life - Age) / 5.0f, 0.0f, 1.0f) * WbEase::Out(FMath::Clamp(Age / 0.4f, 0.0f, 1.0f));
+			const FWbRect Mk(E.X - 22.0f, E.Y - 22.0f, 44.0f, 44.0f);
+			D.PushXf(FVector2f(0.0f, 0.0f), 1.0f, FVector2f(E.X, E.Y), Fade);
+			for (const FWbShadowLayer& Sl : L.ShadowTight) { D.Shadow(Mk, Sl, 22.0f); }
+			D.Fill(Mk, L.CardSolid, 22.0f);
+			D.Stroke(Mk, L.Accent.WithA(0.6f + 0.35f * B), 22.0f, 2.0f, false);
+			D.Picture(S->Picture, Mk.Inset(6.0f));
+			// the chevron: two strokes pointing along Dir, just outside the mark
+			const FVector2f Un = Dir.GetSafeNormal(), Pr(-Un.Y, Un.X);
+			const FVector2f Tip = E + Un * 34.0f, Bk = E + Un * 26.0f;
+			D.Lines({ Bk + Pr * 7.0f, Tip, Bk - Pr * 7.0f }, L.Accent, 3.0f);
+			D.PopXf();
+			continue;
+		}
 		const float Come = WbEase::Out(FMath::Clamp(Age / 0.6f, 0.0f, 1.0f));
 		const float Fade = FMath::Clamp((Life - Age) / 5.0f, 0.0f, 1.0f) * Come;
 		const float Grow = (16.0f + 6.0f * B) + 40.0f * (1.0f - Come);

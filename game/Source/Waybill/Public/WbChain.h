@@ -544,6 +544,13 @@ struct FWbTurn
 	TMap<uint32, float> Sources;
 	/** The towns whose centres re-dressed (the core's ids), with the second their wave starts (their bells). */
 	TMap<uint32, float> Towns;
+	/** Step 3 round 2: the camera's glide to the nearest town that re-dresses (turn.camera): on while it glides or holds;
+	 *  any camera move, key or click of the player cancels it where the camera is. */
+	bool bCam = false;
+	FVector CamFocus0 = FVector::ZeroVector, CamFocus1 = FVector::ZeroVector;
+	double CamDist0 = 0.0, CamDist1 = 0.0;
+	FVector CamWrote = FVector::ZeroVector;
+	double CamWroteDist = 0.0;
 	/** 0 before At, rising to 1 over Dur seconds after; 1 once done or skipped (or when no turn plays). */
 	float Beat(float At, float Dur) const { return bOn ? FMath::Clamp((T - At) / FMath::Max(0.001f, Dur), 0.0f, 1.0f) : 1.0f; }
 	/** True while the turn plays and its clock has not reached At. */
@@ -842,6 +849,8 @@ public:
 	void TurnBegin(int32 NewAge, bool bReal);
 	/** Esc or a click on the world while it plays: everything at its end state at once. */
 	void TurnSkip();
+	/** The player moved the camera, pressed a key or clicked: the turn's camera glide stops where the camera is. */
+	void TurnCameraCancel() { if (TurnV.bCam) { TurnV.bCam = false; } }
 
 	// ---- life ----
 	const TArray<FWbLoadingAt>& Loading() const { return LoadingV; }

@@ -16,7 +16,10 @@ using namespace detail;
 
 namespace detail {
 
-bool age2_open(const State& s, Unlock u) { return s.opts.mines && s.age >= 2 && !unlock_locked_by(s, u); }
+// 3b: in a sandbox on a works map every age is there (docs/rules/25-works-on-the-map.md, "The sandbox")
+bool age2_open(const State& s, Unlock u) {
+  return s.opts.mines && (s.age >= 2 || every_age(s)) && !unlock_locked_by(s, u);
+}
 
 uint8_t age_of_kind(WorksKind k) {
   return (k == WorksKind::ClayPit || k == WorksKind::Brickworks || k == WorksKind::Steelworks) ? 2 : 1;
@@ -27,11 +30,11 @@ int32_t wagons_in(const Train& tr) {
   for (uint8_t v : tr.vehicles) n += is_wagon(VehicleKind(v)) ? 1 : 0;
   return n;
 }
-int wagons_cap(const State& s) { return s.opts.mines && s.age >= 2 ? kWagonsLong : kMaxWagons; }
+int wagons_cap(const State& s) { return s.opts.mines && (s.age >= 2 || every_age(s)) ? kWagonsLong : kMaxWagons; }
 int max_wagons_now(const State& s) {
   if (!s.opts.mines) return kMaxWagons;
   if (unlock_locked_by(s, Unlock::LongTrains)) return kWagonsStart;
-  if (s.age < 2 || unlock_locked_by(s, Unlock::VeryLongTrains)) return kMaxWagons;
+  if ((s.age < 2 && !every_age(s)) || unlock_locked_by(s, Unlock::VeryLongTrains)) return kMaxWagons;
   return kWagonsLong;
 }
 
@@ -256,6 +259,8 @@ void run_turn(State& s) {
       e.good = Good::Clay;
       push_chain_event(s, e);
     }
+  // 3b: and the new age's works (brickworks, steelworks) on a works map (mapworks.cpp; rule 25)
+  place_age_works(s, 2, nullptr);
   // 4. towns re-dress
   for (Town& tw : s.towns) {
     const int n = redress_town(s, tw);

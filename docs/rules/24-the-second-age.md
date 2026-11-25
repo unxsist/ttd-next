@@ -193,6 +193,10 @@ has girders only). Tenders are vehicles like any other in `WBS1`.
 
 ## The pace as modelled (core-age2, 2026-11-24)
 
+**Since 2026-11-25 (step 3b) the model runs with works on the map** (the turn places the brickworks and steelworks):
+its numbers are in `25-works-on-the-map.md`, "The pace"; the gate's window is now **110 to 210** (was 120 to 180). The
+table below is M14's model, kept as `age2-pace-m14.txt`.
+
 `core/tests/scripts/age2-pace.txt` on seeds 1, 3, 7 and 36, minutes after the turn, against the paper playthrough:
 
 | Node | Paper | Seed 1 | Seed 3 | Seed 7 | Seed 36 | Window |

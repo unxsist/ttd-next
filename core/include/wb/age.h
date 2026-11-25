@@ -237,6 +237,10 @@ struct NextStep {
   uint32_t other_node = 0;  // OpenNode
   TileXY tile;              // where to point: the source's tile, the town's centre, the works' tile ({-1, -1}: nowhere)
   int64_t have = 0, need = 0;
+  // 3b (a works map, docs/rules/25-works-on-the-map.md): ServeSource and RunTrain of a source whose good a works of
+  // the map takes: the works its line goes to (the nearest of that kind to the source; 0: none), and its tile
+  uint32_t to_works = 0;
+  TileXY to_tile{-1, -1};
 };
 // One step per deed of the node that does not hold yet, in deed order (empty: the node is open or all its deeds hold).
 std::vector<NextStep> next_steps(const Sim& sim, uint32_t node);
@@ -248,7 +252,8 @@ NextStep next_step(const Sim& sim, uint32_t node);
 // Sim::save() gives the bytes and Sim::load() reads them (every save of an older build loads; a save from a newer
 // build is refused). The format number goes up whenever a block is added or changed.
 // 5: the second age (AGE3: the age, the turn's totals, bricks to towns; BRG1: viaducts; houses of age 2 in WLD)
-constexpr uint32_t kSaveFormat = 5;  // 1: 1b, 2: signals, 3: the first chain (CHN1-3), 4: the first age (CHN4, AGE1)
+// 6: works on the map (WKS1: the start camp and sawmill, the passes run, the map's works; docs/rules/25)
+constexpr uint32_t kSaveFormat = 6;  // 1: 1b, 2: signals, 3: the first chain (CHN1-3), 4: the first age (CHN4, AGE1)
 // What a save holds, without loading it into the game (for the title's Continue and the slots).
 struct SaveInfo {
   bool ok = false;         // the bytes are a save this build can load
@@ -258,6 +263,7 @@ struct SaveInfo {
   uint64_t ticks = 0;      // game ticks played
   bool sandbox = false;
   bool age = false;        // an age map (MapOptions::mines)
+  bool works = false;      // 3b: works on the map (MapOptions::works; Founding in the tree)
   int age_number = 1;
   bool age_closed = false;  // the first age's gate is open (as in step 2b; age_number says which age it is)
   int32_t nodes_open = 0, nodes_total = 0;

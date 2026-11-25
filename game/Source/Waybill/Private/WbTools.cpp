@@ -150,6 +150,13 @@ bool FWbTools::CommandNow(wbg::Cmd& C, TArray<wbg::PieceRef>& ExtraRed) const
 		return true;
 	}
 	if (Tool == EWbTool::None || (!bHover && !bPinned)) { return false; }
+	// step 3 round 2: the guide's ghost is the target of its own tool: over it, the preview is exactly the ghost
+	if (OnCmdGhost())
+	{
+		const FWbGuide& Gd = Game->Chain().Guide();
+		Out = wbg::Cmd(); Out.kind = wbg::CmdKind(Gd.CmdKind); Out.x = Gd.CmdX; Out.y = Gd.CmdY; Out.x1 = Gd.CmdX1; Out.y1 = Gd.CmdY1; Out.dir = uint8(Gd.CmdDir); Out.piece = uint8(Gd.CmdPiece);
+		return true;
+	}
 	if (!bHover) { return SignalCommand(Out); }
 	const wbg::Core& Core = Game->Core();
 	const int32 Tx = HoverTile.X, Ty = HoverTile.Y;
@@ -534,6 +541,35 @@ void FWbTools::ClearShown()
 	if (AWbChainDraw* Cd = Game->GetChainDraw()) { Cd->ShowGhost(false); Cd->ShowReach(false); }     // 2a
 }
 
+bool FWbTools::IsCmdGhostTool() const
+{
+	const FWbGuide& Gd = Game->Chain().Guide();
+	if (Gd.CmdKind == 0 || Gd.bQuiet || bRemove || !Game->InGame()) { return false; }
+	const wbg::CmdKind K = wbg::CmdKind(Gd.CmdKind);
+	return (K == wbg::CmdKind::BuildStation && Tool == EWbTool::Station) || (K == wbg::CmdKind::BuildTrack && Tool == EWbTool::Track) || (K == wbg::CmdKind::BuildDepot && Tool == EWbTool::Depot);
+}
+
+bool FWbTools::OnCmdGhost() const
+{
+	if (!bHover || bDragging || !IsCmdGhostTool()) { return false; }
+	const FWbGuide& Gd = Game->Chain().Guide();
+	const FIntRect Near(Gd.CmdTiles.Min - FIntPoint(1, 1), Gd.CmdTiles.Max + FIntPoint(1, 1));
+	return Near.Contains(HoverTile);
+}
+
+bool FWbTools::OnHintLine() const
+{
+	const FWbGuide& Gd = Game->Chain().Guide();
+	if (!Gd.bHintLine || Gd.HintCmds.Num() == 0 || Gd.bQuiet || !bHover || bDragging || bRemove) { return false; }
+	if (Tool != EWbTool::None && Tool != EWbTool::Track) { return false; }
+	for (const FWbGuideCmd& G : Gd.HintCmds)
+	{
+		const FIntRect R(FIntPoint(FMath::Min(G.X, G.X1) - 1, FMath::Min(G.Y, G.Y1) - 1), FIntPoint(FMath::Max(G.X, G.X1) + 2, FMath::Max(G.Y, G.Y1) + 2));
+		if (R.Contains(HoverTile)) { return true; }
+	}
+	return false;
+}
+
 bool FWbTools::OnGuideGhost() const
 {
 	// n5-first: the Works tool over the guide's ghost (a tile round it counts: a tall ghost puts its roof under the
@@ -733,6 +769,9 @@ void FWbTools::Press(bool bCtrl)
 		return;
 	}
 	if (!bHover || Tool == EWbTool::None) { return; }
+	// step 3 round 2 (the newcomer's finding 1): a click on the guide's ghost with its own tool builds exactly the ghost
+	if (OnCmdGhost() || (Tool == EWbTool::Works && OnGuideGhost())) { Game->Action(TEXT("ghost_build")); return; }
+	if (OnHintLine()) { Game->Action(TEXT("hint_build")); return; }     // (the newcomer's finding 2: the dotted way, one click)
 	bDragging = true;
 	bCtrlDrag = bCtrl;
 	DragStart = HoverTile;

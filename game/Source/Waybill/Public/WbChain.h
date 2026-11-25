@@ -584,6 +584,9 @@ struct FWbPlatformPeople
 // ------------------------------------------------------------------------------------------------ 2b: the guide
 
 /** A ring in the world round what the next step is about. */
+/** Step 3 round 2: a rail command of the guide as plain numbers (wbg::Cmd's kind, places and first piece). */
+struct FWbGuideCmd { int32 Kind = 0, X = 0, Y = 0, X1 = 0, Y1 = 0, Piece = 0; };
+
 struct FWbGuideRing
 {
 	FName Kind;             // "source", "works", "town", "station", "depot", "train"
@@ -650,6 +653,7 @@ struct FWbGuide
 	/** No line could be suggested: a dotted line between the two stations' nearest ends (map tiles), builds nothing. */
 	bool bHintLine = false;
 	FVector2D HintA = FVector2D::ZeroVector, HintB = FVector2D::ZeroVector;
+	TArray<FWbGuideCmd> HintCmds;   // step 3 round 2: the runs and curves of the dotted way (one click on it builds them); empty: none fits
 	uint32 Train = 0;       // the train the step is about (orders, wagons), 0 none
 	FVector GoTo = FVector::ZeroVector;     // where "go there" takes the camera (the ghost, the ring, the train)
 	bool bGoTo = false;

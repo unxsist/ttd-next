@@ -34,6 +34,14 @@ public:
 	FIntRect WorksTiles() const;
 	/** n5-first: the Works tool points at the guide's ghost (its click builds the ghost where it stands). */
 	bool OnGuideGhost() const;
+	/** Step 3 round 2 (the newcomer's finding 1): the tool in hand is the guide's ghost's own (the Station tool for a
+	 *  station ghost, Track for the line, Depot for the depot) ... */
+	bool IsCmdGhostTool() const;
+	/** ... and the pointer is on the ghost (a tile round it counts): the preview is the ghost, one click builds it. */
+	bool OnCmdGhost() const;
+	/** ... the pointer is on the guide's dotted way (a tile round it counts), with no tool or the Track tool: one click
+	 *  builds it (the newcomer's finding 2). */
+	bool OnHintLine() const;
 	/** Add stop: the station or depot under the pointer (0 none) while picking orders. */
 	uint32 PickStation = 0, PickDepot = 0;
 	/** 1c: the signal tool's kind (path first and default), the Suggest mode, the drag's spacing in tiles. */

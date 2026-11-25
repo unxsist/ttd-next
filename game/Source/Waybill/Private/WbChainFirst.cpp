@@ -52,6 +52,7 @@ struct FWbFirstState
 	uint64 StationKey = ~0ull, StationRev = ~0ull; bool bStationOk = false; FIntRect StationTiles; int32 StationAxis = 0;
 	uint64 DepotKey = ~0ull, DepotRev = ~0ull; bool bDepotOk = false; FIntPoint DepotAt; int32 DepotExitAt = 3;
 	uint64 LinkRev = ~0ull; uint64 LinkKey = ~0ull; bool bLinked = false;
+	uint64 HintKey = ~0ull, HintRev = ~0ull; TArray<wbg::Cmd> HintCmds;     // step 3 round 2: the dotted way's pieces
 };
 
 class FWbFirstImpl
@@ -167,6 +168,51 @@ public:
 		wbg::Cmd T; T.kind = wbg::CmdKind::BuildTrack; T.x = A.X; T.y = A.Y; T.x1 = B.X; T.y1 = B.Y; T.piece = Axis == 0 ? wbg::PieceWE : wbg::PieceSN;
 		return T;
 	}
+	/** Step 3 round 2 (the newcomer's finding 2): a way of straight runs and curves from the tile beyond one platform end
+	 *  (A, leaving along axis Aa away from its station: DirA) to the tile beyond another (B, Ab, DirB): an L when the axes
+	 *  differ, a Z when they are the same; each piece asked of the core as the map is. False: no such way. */
+	static bool PathCmds(const wbg::Core& C, FIntPoint A, int32 Aa, int32 DirA, FIntPoint B, int32 Ab, int32 DirB, TArray<wbg::Cmd>& Out)
+	{
+		Out.Reset();
+		auto Curve = [](FIntPoint In, FIntPoint OutD) -> uint8
+		{
+			// enters against its motion, leaves along the new one: W 1 E 2 S 4 N 8 as bits, then the piece of the pair
+			const int32 Entry = In.X > 0 ? 1 : In.X < 0 ? 2 : In.Y > 0 ? 4 : 8;
+			const int32 Exit = OutD.X > 0 ? 2 : OutD.X < 0 ? 1 : OutD.Y > 0 ? 8 : 4;
+			const int32 M = Entry | Exit;
+			return uint8(M == (4 | 1) ? wbg::PieceSW : M == (4 | 2) ? wbg::PieceSE : M == (8 | 1) ? wbg::PieceNW : wbg::PieceNE);
+		};
+		auto Run = [&](FIntPoint P0, FIntPoint P1, int32 Axis) { Out.Add(TrackCmd(P0, P1, Axis)); };
+		auto Step = [](int32 Axis, int32 D) { return Axis == 0 ? FIntPoint(D, 0) : FIntPoint(0, D); };
+		auto Along = [](FIntPoint P, int32 Axis) { return Axis == 0 ? P.X : P.Y; };
+		if (Aa != Ab)
+		{
+			const FIntPoint Cn = Aa == 0 ? FIntPoint(B.X, A.Y) : FIntPoint(A.X, B.Y);
+			const int32 L1 = Along(Cn, Aa) - Along(A, Aa), L2 = Along(Cn, Ab) - Along(B, Ab);
+			if (L1 * DirA < 0 || L2 * DirB < 0 || L1 == 0 || L2 == 0) { return false; }
+			const FIntPoint D1 = Step(Aa, L1 > 0 ? 1 : -1), D2 = Step(Ab, L2 > 0 ? -1 : 1);     // the motion along each leg
+			Run(A, Cn - D1, Aa);
+			wbg::Cmd K; K.kind = wbg::CmdKind::BuildTrack; K.x = K.x1 = Cn.X; K.y = K.y1 = Cn.Y; K.piece = Curve(D1, D2); Out.Add(K);
+			Run(Cn + D2, B, Ab);
+		}
+		else
+		{
+			const int32 Ax = Aa, Cross = 1 - Aa;
+			const int32 La = Along(B, Ax) - Along(A, Ax), Lc = Along(B, Cross) - Along(A, Cross);
+			if (La * DirA <= 0 || -La * DirB <= 0 || FMath::Abs(La) < 3 || Lc == 0) { return false; }
+			const int32 Mid = Along(A, Ax) + La / 2;
+			const FIntPoint C1 = Ax == 0 ? FIntPoint(Mid, A.Y) : FIntPoint(A.X, Mid), C2 = Ax == 0 ? FIntPoint(Mid, B.Y) : FIntPoint(B.X, Mid);
+			const FIntPoint D1 = Step(Ax, La > 0 ? 1 : -1), Dc = Step(Cross, Lc > 0 ? 1 : -1);
+			Run(A, C1 - D1, Ax);
+			wbg::Cmd K1; K1.kind = wbg::CmdKind::BuildTrack; K1.x = K1.x1 = C1.X; K1.y = K1.y1 = C1.Y; K1.piece = Curve(D1, Dc); Out.Add(K1);
+			if (FMath::Abs(Lc) > 1) { Run(C1 + Dc, C2 - Dc, Cross); }
+			wbg::Cmd K2; K2.kind = wbg::CmdKind::BuildTrack; K2.x = K2.x1 = C2.X; K2.y = K2.y1 = C2.Y; K2.piece = Curve(Dc, D1); Out.Add(K2);
+			Run(C2 + D1, B, Ax);
+		}
+		for (const wbg::Cmd& X : Out) { if (!C.test(X).ok) { Out.Reset(); return false; } }
+		return Out.Num() > 0;
+	}
+
 	static wbg::Cmd DepotCmd(FIntPoint At, int32 Exit) { wbg::Cmd D; D.kind = wbg::CmdKind::BuildDepot; D.x = At.X; D.y = At.Y; D.dir = uint8(Exit); return D; }
 	/** The exit edge of a depot at Across (the v of the depot) beside a line at V: towards the line. */
 	static int32 ExitTowards(int32 Axis, int32 DepotV, int32 LineV) { return Axis == 0 ? (DepotV < LineV ? 3 : 2) : (DepotV < LineV ? 1 : 0); }
@@ -998,6 +1044,19 @@ void FWbChain::FillFirst(FWbGuide& Gd)
 					double Bd = 1e30;
 					for (const FVector2D& Ea : Ends(Ra, Aa)) { for (const FVector2D& Eb : Ends(Rb, Ab)) { const double D = FVector2D::Distance(Ea, Eb); if (D < Bd) { Bd = D; Gd.HintA = Ea; Gd.HintB = Eb; } } }
 					Gd.bHintLine = true;
+					// step 3 round 2 (the newcomer's finding 2): the dotted way is a ghost too: the straight runs and curves
+					// between the two ends, found once a map change, built by one click on the dots
+					const uint64 Hk = (uint64(CampSt->Id) << 32) | WorksSt->Id;
+					if (Hk != St.HintKey || C.revision() != St.HintRev)
+					{
+						St.HintKey = Hk; St.HintRev = C.revision(); St.HintCmds.Reset();
+						const FIntPoint Ta(FMath::FloorToInt(Gd.HintA.X), FMath::FloorToInt(Gd.HintA.Y)), Tb(FMath::FloorToInt(Gd.HintB.X), FMath::FloorToInt(Gd.HintB.Y));
+						const int32 Da = Aa == 0 ? (Ta.X >= Ra.Max.X ? 1 : -1) : (Ta.Y >= Ra.Max.Y ? 1 : -1);
+						const int32 Db = Ab == 0 ? (Tb.X >= Rb.Max.X ? 1 : -1) : (Tb.Y >= Rb.Max.Y ? 1 : -1);
+						FWbFirstImpl::PathCmds(C, Ta, Aa, Da, Tb, Ab, Db, St.HintCmds);
+					}
+					Gd.HintCmds.Reset();
+					for (const wbg::Cmd& X : St.HintCmds) { FWbGuideCmd G; G.Kind = int32(X.kind); G.X = X.x; G.Y = X.y; G.X1 = X.x1; G.Y1 = X.y1; G.Piece = X.piece; Gd.HintCmds.Add(G); }
 				}
 			}
 			Present(TEXT("train"));
@@ -1179,6 +1238,20 @@ bool FWbChain::ActionFirst(const FString& Id)
 	{
 		// "go there": the camera to the present step's place
 		if (GuideV.bGoTo && Game->GetRig()) { Game->GetRig()->Target().Focus.X = GuideV.GoTo.X; Game->GetRig()->Target().Focus.Y = GuideV.GoTo.Y; }
+		return true;
+	}
+	if (Id == TEXT("hint_build"))
+	{
+		// step 3 round 2: one click on the dotted way builds its runs and curves (it stops at the first the core refuses)
+		FWbTools& T = Game->Tools();
+		for (const FWbGuideCmd& G : GuideV.HintCmds)
+		{
+			wbg::Cmd Cm; Cm.kind = wbg::CmdKind(G.Kind); Cm.x = G.X; Cm.y = G.Y; Cm.x1 = G.X1; Cm.y1 = G.Y1; Cm.piece = uint8(G.Piece);
+			T.LastExec = Game->Exec(Cm); T.bLastExecOk = T.LastExec.ok; ++T.ExecCount;
+			if (!T.LastExec.ok) { break; }
+		}
+		if (FirstState.IsValid()) { FirstState->HintRev = ~0ull; }
+		Fill(); FillTroubles(); FillGuide();
 		return true;
 	}
 	if (Id == TEXT("ghost_build"))

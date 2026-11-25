@@ -205,22 +205,43 @@ void FWbHud::StationReachCard(float X, float& Y)
 	Y = R.B() + 6.0f;
 }
 
+void FWbHud::GuideToolTarget()
+{
+	// step 3 round 2 (the newcomer's finding 1): the ghost's own tool is in hand and the pointer is elsewhere: the ghost
+	// stays marked where it stands (its ring and chevron), the target of the tool; over it the tool's preview becomes it
+	const FWbTools& T = Game->Tools();
+	if (!T.IsCmdGhostTool() || T.OnCmdGhost() || T.IsDragging()) { return; }
+	const FWbGuide& Gd = Game->Chain().Guide();
+	const FIntRect& R = Gd.CmdTiles;
+	const double Cx = (R.Min.X + R.Max.X) * 0.5, Cy = (R.Min.Y + R.Max.Y) * 0.5;
+	GuideMarkOne(Wb::ToUE(Cx, Cy, Game->GetLand() ? Game->GetLand()->SurfaceLevel(Cx, Cy) : 0.0), R, 3);
+}
+
 void FWbHud::GuideHintLine()
 {
 	// n5-first round 2: no line could be suggested between the camp's station and the sawmill's: a dotted line on the
 	// land between their nearest ends (it builds nothing; the track tool lays it)
 	const FWbGuide& Gd = Game->Chain().Guide();
 	if (!Gd.bHintLine || Gd.bQuiet || !Game->GetRig() || !Game->GetLand()) { return; }
-	const double Len = FVector2D::Distance(Gd.HintA, Gd.HintB);
-	const int32 N = FMath::Clamp(FMath::RoundToInt(Len * 2.0), 2, 400);
+	// step 3 round 2 (the newcomer's finding 2): along the way's own runs and curves when one fits (one click on it builds
+	// them: under the pointer the dots grow and brighten); else the straight line between the two ends, as before
+	const bool bOn = Game->Tools().OnHintLine();
 	const float Phase = float(FMath::Fmod(Now * 1.2, 1.0));
-	for (int32 i = 0; i < N; ++i)
+	TArray<TPair<FVector2D, FVector2D>> Segs;
+	for (const FWbGuideCmd& G : Gd.HintCmds) { Segs.Add({ FVector2D(G.X + 0.5, G.Y + 0.5), FVector2D(G.X1 + 0.5, G.Y1 + 0.5) }); }
+	if (Segs.Num() == 0) { Segs.Add({ Gd.HintA, Gd.HintB }); }
+	for (const TPair<FVector2D, FVector2D>& Sg : Segs)
 	{
-		const double T = (double(i) + Phase) / double(N);
-		const FVector2D M = FMath::Lerp(Gd.HintA, Gd.HintB, T);
-		FVector2f S;
-		if (!Game->GetRig()->Project(Wb::ToUE(M.X, M.Y, Game->GetLand()->SurfaceLevel(M.X, M.Y)), S)) { continue; }
-		S /= Scale;
-		D.NewDot(S.X, S.Y, 3.5f);     // the shared teal dot with its ivory ring (ticket's look)
+		const double Len = FVector2D::Distance(Sg.Key, Sg.Value);
+		const int32 N = FMath::Clamp(FMath::RoundToInt(Len * 2.0), 1, 400);
+		for (int32 i = 0; i < N; ++i)
+		{
+			const double T = (double(i) + Phase) / double(N);
+			const FVector2D M = FMath::Lerp(Sg.Key, Sg.Value, T);
+			FVector2f S;
+			if (!Game->GetRig()->Project(Wb::ToUE(M.X, M.Y, Game->GetLand()->SurfaceLevel(M.X, M.Y)), S)) { continue; }
+			S /= Scale;
+			D.NewDot(S.X, S.Y, bOn ? 5.5f : 3.5f);     // the shared teal dot with its ivory ring (ticket's look)
+		}
 	}
 }

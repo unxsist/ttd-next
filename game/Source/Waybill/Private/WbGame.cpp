@@ -898,6 +898,7 @@ bool UWbGame::ClickWorld()
 		// round 2: the station, line or depot ghost (a tile round it counts)
 		const FIntRect NearCmd(Gd.CmdTiles.Min - FIntPoint(1, 1), Gd.CmdTiles.Max + FIntPoint(1, 1));
 		if (Gd.CmdKind != 0 && !Gd.bQuiet && NearCmd.Contains(T.HoverTile) && !Ti.depot && !Ti.station) { Action(TEXT("ghost_build")); return true; }
+		if (T.OnHintLine() && !Ti.depot && !Ti.station) { Action(TEXT("hint_build")); return true; }     // step 3 round 2: the dotted way
 	}
 	if (Ti.depot) { OpenPanel(EWbPanel::Depot, Ti.depot); return true; }
 	if (Ti.station) { OpenPanel(EWbPanel::Station, Ti.station); return true; }

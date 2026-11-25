@@ -1,6 +1,8 @@
 // Step 2a: the scripted player's commands and checks for the chain (WbChain.h, WbScript.h).
 #include "WbChain.h"
+#include "WbAudio.h"
 #include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
 #include "WbWorld.h"
 #include "WbCamera.h"
 #include "WbChainDraw.h"
@@ -60,9 +62,46 @@ bool FWbChain::ScriptTile(const FString& Tok, FVector2D& Out) const
 		return false;
 	};
 	if (Tok.StartsWith(TEXT("camp:"))) { return Nth(EWbSiteKind::Camp, FCString::Atoi(*Tok.Mid(5)), Out); }
+	if (Tok.StartsWith(TEXT("works:")) && !Tok.Mid(6).IsNumeric())     // step 3: works:steelworks, a works by its kind
+	{
+		for (const FWbSite& S : SitesV) { if (S.Kind == EWbSiteKind::Works && S.KindId == FName(*Tok.Mid(6))) { Out = FVector2D((S.Tiles.Min.X + S.Tiles.Max.X) * 0.5, (S.Tiles.Min.Y + S.Tiles.Max.Y) * 0.5); return true; } }
+		return false;
+	}
 	if (Tok.StartsWith(TEXT("works:"))) { return Nth(EWbSiteKind::Works, FCString::Atoi(*Tok.Mid(6)), Out); }
 	if (Tok.StartsWith(TEXT("pit:"))) { return Nth(EWbSiteKind::Source, FCString::Atoi(*Tok.Mid(4)), Out, 1); }
 	if (Tok.StartsWith(TEXT("mine:"))) { return Nth(EWbSiteKind::Source, FCString::Atoi(*Tok.Mid(5)), Out, 2); }
+	if (Tok.StartsWith(TEXT("givesst:")) || Tok.StartsWith(TEXT("takesst:")))     // step 3: the station that gives (or takes) a good: givesst:clay
+	{
+		const bool bGives = Tok.StartsWith(TEXT("givesst:"));
+		const int32 G = GoodIndex(FName(*Tok.Mid(8)));
+		for (const FWbSite& S : SitesV)
+		{
+			if (S.Kind != EWbSiteKind::Station || !(bGives ? S.GivesGoods : S.TakesGoods).Contains(G)) { continue; }
+			Out = FVector2D((S.Tiles.Min.X + S.Tiles.Max.X) * 0.5, (S.Tiles.Min.Y + S.Tiles.Max.Y) * 0.5);
+			return true;
+		}
+		return false;
+	}
+	if (Tok == TEXT("depot:last"))     // step 3: the newest depot
+	{
+		uint32 Best = 0;
+		for (const wbg::DepotView& Dv : Game->Core().depots()) { if (Dv.id > Best) { Best = Dv.id; Out = FVector2D(Dv.x + 0.5, Dv.y + 0.5); } }
+		return Best != 0;
+	}
+	if (Tok == TEXT("town:big"))     // step 3: the largest town (its centre)
+	{
+		const FWbTown* Big = nullptr;
+		for (const FWbTown& T : TownsV) { if (!Big || T.Houses > Big->Houses) { Big = &T; } }
+		if (!Big) { return false; }
+		Out = FVector2D(Big->Centre.X + 0.5, Big->Centre.Y + 0.5);
+		return true;
+	}
+	if (Tok.StartsWith(TEXT("claypit:")))     // step 3: the n-th clay pit
+	{
+		int32 K = FCString::Atoi(*Tok.Mid(8));
+		for (const FWbSite& S : SitesV) { if (S.KindId == TEXT("clay_pit") && K-- == 0) { Out = FVector2D((S.Tiles.Min.X + S.Tiles.Max.X) * 0.5, (S.Tiles.Min.Y + S.Tiles.Max.Y) * 0.5); return true; } }
+		return false;
+	}
 	if (Tok.StartsWith(TEXT("town:")))
 	{
 		const int32 N = FCString::Atoi(*Tok.Mid(5));
@@ -341,8 +380,35 @@ bool FWbChain::ScriptRun(const TArray<FString>& A, FString& OutError)
 	if (C == TEXT("research") && A.Num() > 1)
 	{
 		if (Arg == TEXT("select") && A.Num() > 2) { Game->Action(FName(*(TEXT("research_select_") + A[2]))); }
+		else if (Arg == TEXT("selectid") && A.Num() > 2) { for (const FWbNode& N : NodesV) { if (N.CoreId == uint32(FCString::Atoi(*A[2]))) { Game->Action(FName(*FString::Printf(TEXT("research_select_%d"), N.Index))); } } }     // step 3: by the core's id
 		else if (Arg == TEXT("open")) { bResearchOpen = true; }
 		else if (Arg == TEXT("close")) { bResearchOpen = false; }
+		return true;
+	}
+	if (C == TEXT("fixture") && A.Num() > 1)
+	{
+		// step 3: `fixture m11` loads the core's fixture save (step 2b's M11 game, five game minutes before its gate)
+		const std::vector<uint8> B = wbg::Core::test_fixture(TCHAR_TO_UTF8(*Arg));
+		const FString Path = FPaths::ProjectSavedDir() / FString::Printf(TEXT("fixture_%s.wbsave"), *Arg);
+		if (B.empty() || !FFileHelper::SaveArrayToFile(TArrayView<const uint8>(B.data(), int32(B.size())), *Path) || !Game->LoadGame(Path)) { OutError = TEXT("fixture: no such fixture, or it did not load"); }
+		return true;
+	}
+	if (C == TEXT("hook") && A.Num() > 2)
+	{
+		// step 3: the core's test hooks (scripts only, never in play): `hook grant GOOD N`, `hook open NODE` (a core id)
+		if (Arg == TEXT("grant") && A.Num() > 3) { const int32 G = GoodIndex(FName(*A[2])); if (G < 0) { OutError = TEXT("hook grant: no such good"); } else { Game->Core().test_grant_stock(uint8(G), FCString::Atoi64(*A[3])); } }
+		else if (Arg == TEXT("open")) { if (!Game->Core().test_open_node(uint32(FCString::Atoi(*A[2])))) { OutError = TEXT("hook open: refused"); } }
+		else { OutError = TEXT("hook grant GOOD N | hook open NODE"); }
+		return true;
+	}
+	if (C == TEXT("turn") && A.Num() > 1)
+	{
+		// step 3: `turn stage [AGE]` plays the turn of an age's event without the core turning (the interface's and
+		// the world's staging, filming before the core's turn exists: the towns' inner rings re-dress as the core would);
+		// `turn skip` is the player's Esc
+		if (Arg == TEXT("stage")) { TurnBegin(A.Num() > 2 ? FCString::Atoi(*A[2]) : 1, false); }
+		else if (Arg == TEXT("skip")) { TurnSkip(); }
+		else { OutError = TEXT("turn stage [AGE] | turn skip"); }
 		return true;
 	}
 	if (C == TEXT("fullload") && A.Num() > 3)
@@ -404,6 +470,37 @@ bool FWbChain::ScriptRun(const TArray<FString>& A, FString& OutError)
 		Game->EnterGame();
 		return true;
 	}
+	if (C == TEXT("chain") && Arg == TEXT("viaduct") && A.Num() > 2)
+	{
+		// step 3: `chain viaduct LEN`: a place for a brick viaduct LEN tiles head to head, over a river or water where one
+		// is (its piers then show), asked of the core as the map stands; plan:via0 and plan:via1 are its heads
+		const wbg::Core& Cc = Game->Core();
+		const int32 Len = FMath::Clamp(FCString::Atoi(*A[2]), 3, 64);
+		int32 Best = -1; FIntPoint Ba(0, 0), Bb(0, 0);
+		for (int32 Y = 2; Y < Cc.height() - 2; ++Y)
+		{
+			for (int32 X = 2; X < Cc.width() - 2; ++X)
+			{
+				for (int32 Ax = 0; Ax < 2; ++Ax)
+				{
+					const FIntPoint Ha(X, Y), Hb = Ax == 0 ? FIntPoint(X + Len - 1, Y) : FIntPoint(X, Y + Len - 1);
+					if (Hb.X >= Cc.width() - 1 || Hb.Y >= Cc.height() - 1) { continue; }
+					int32 Wet = 0;
+					for (int32 K = 1; K < Len - 1; ++K) { const wbg::Tile T = Cc.tile(Ax == 0 ? X + K : X, Ax == 0 ? Y : Y + K); Wet += T.river || T.water ? 1 : 0; }
+					if (Wet <= Best) { continue; }
+					wbg::Cmd B; B.kind = wbg::CmdKind::BuildBridge; B.x = Ha.X; B.y = Ha.Y; B.x1 = Hb.X; B.y1 = Hb.Y; B.bridge_kind = 1;
+					const wbg::Result R = Cc.test(B);
+					if (!R.ok && R.missing.empty()) { continue; }
+					Best = Wet; Ba = Ha; Bb = Hb;
+				}
+			}
+		}
+		if (Best < 0) { OutError = TEXT("chain viaduct: no place"); return true; }
+		Plan.Add(TEXT("via0"), FVector2D(Ba.X + 0.5, Ba.Y + 0.5));
+		Plan.Add(TEXT("via1"), FVector2D(Bb.X + 0.5, Bb.Y + 0.5));
+		UE_LOG(LogWb, Display, TEXT("LogWb: script: a viaduct of %d from %d,%d to %d,%d (%d tiles over water)"), Len, Ba.X, Ba.Y, Bb.X, Bb.Y, Best);
+		return true;
+	}
 	if (C == TEXT("chain") && Arg == TEXT("plan") && A.Num() > 2 && A[2] == TEXT("pair"))
 	{
 		FString Why;
@@ -438,6 +535,25 @@ bool FWbChain::ScriptExpect(const TArray<FString>& A, bool& bOk, FString& Found)
 	{
 		const int64 V = StockOf(ScriptGood(*this, S(2)));
 		bOk = Compare(V, S(3), I(4)); Found = FString::Printf(TEXT("%lld"), (long long)V);
+		return true;
+	}
+	if (W == TEXT("turn"))     // step 3: expect turn on|skipped|t|houses|sources|towns|age|serial OP N
+	{
+		const FString K = S(2);
+		const double V = K == TEXT("on") ? (TurnV.bOn ? 1 : 0) : K == TEXT("skipped") ? (TurnV.bSkipped ? 1 : 0) : K == TEXT("t") ? TurnV.T : K == TEXT("houses") ? TurnV.Houses.Num()
+			: K == TEXT("sources") ? TurnV.Sources.Num() : K == TEXT("towns") ? TurnV.Towns.Num() : K == TEXT("age") ? TurnV.Age : K == TEXT("serial") ? double(TurnV.Serial) : -1.0;
+		bOk = Compare(int64(V), S(3), I(4)); Found = FString::Printf(TEXT("%.2f"), V);
+		return true;
+	}
+	if (W == TEXT("cue"))     // step 3: expect cue NAME OP N (a named sound asked for, made or not yet)
+	{
+		const int32 V = UWbAudio::CueCount(S(2));
+		bOk = Compare(V, S(3), I(4)); Found = FString::FromInt(V);
+		return true;
+	}
+	if (W == TEXT("age_now"))     // step 3: expect age_now OP N (the age being played: 1 the first)
+	{
+		bOk = Compare(AgeV + 1, S(2), I(3)); Found = FString::FromInt(AgeV + 1);
 		return true;
 	}
 	if (W == TEXT("camps_min") || W == TEXT("works") || W == TEXT("works_min"))
@@ -495,6 +611,74 @@ bool FWbChain::ScriptExpect(const TArray<FString>& A, bool& bOk, FString& Found)
 		return true;
 	}
 	if (W == TEXT("selected")) { bOk = SelectedV == I(2); Found = FString::FromInt(SelectedV); return true; }
+	// ---- step 3 ----
+	if (W == TEXT("nodeid"))     // expect nodeid CORE_ID ready|selected|open|later (by the core's id: 4 Brick and stone, 12 Brick towns ...)
+	{
+		const FWbNode* N = nullptr;
+		for (const FWbNode& X : NodesV) { if (X.CoreId == uint32(I(2))) { N = &X; } }
+		bOk = N && S(3) == StateName(N->State); Found = N ? StateName(N->State) : TEXT("no such node");
+		return true;
+	}
+	if (W == TEXT("deedid"))     // step 3: expect deedid NODE_ID DEED done|open (a node's deed done or not)
+	{
+		const FWbNode* N = nullptr;
+		for (const FWbNode& X : NodesV) { if (X.CoreId == uint32(I(2))) { N = &X; } }
+		const FWbDeed* Dd = N && N->Deeds.IsValidIndex(I(3)) ? &N->Deeds[I(3)] : nullptr;
+		bOk = Dd && Dd->bDone == (S(4) == TEXT("done")); Found = Dd ? FString::Printf(TEXT("%d / %d"), Dd->Have, Dd->Need) : TEXT("no such deed");
+		return true;
+	}
+	if (W == TEXT("selectedid")) { const FWbNode* N = SelectedNode(); bOk = N && N->CoreId == uint32(I(2)); Found = N ? FString::FromInt(int32(N->CoreId)) : TEXT("none"); return true; }     // expect selectedid CORE_ID
+	if (W == TEXT("research_page")) { bOk = Compare(ResearchPage() + 1, S(2), I(3)); Found = FString::FromInt(ResearchPage() + 1); return true; }     // expect research_page OP N (1: page I)
+	if (W == TEXT("redressed"))     // expect redressed: every village or larger has houses of the second age
+	{
+		const wbg::Core& Cc = Game->Core();
+		int32 Towns = 0, With = 0;
+		for (const FWbTown& T : TownsV)
+		{
+			if (T.Tier < EWbTownTier::Village) { continue; }
+			++Towns;
+			bool bAny = false;
+			for (int32 Y = T.Tiles.Min.Y; Y <= T.Tiles.Max.Y && !bAny; ++Y) { for (int32 X = T.Tiles.Min.X; X <= T.Tiles.Max.X && !bAny; ++X) { if (X >= 0 && Y >= 0 && X < Cc.width() && Y < Cc.height() && Cc.tile(X, Y).house) { const wbg::House H = Cc.house(X, Y); bAny = H.town == T.Id && H.age >= 2; } } }
+			With += bAny ? 1 : 0;
+		}
+		bOk = Towns > 0 && With == Towns; Found = FString::Printf(TEXT("%d of %d villages or larger"), With, Towns);
+		return true;
+	}
+	if (W == TEXT("lasttrain"))     // step 3: expect lasttrain len OP N | lasttrain at INDEX KIND (the newest train's vehicles)
+	{
+		const wbg::Core& Cc = Game->Core();
+		// the train of the last command (a buy makes or changes it; the core may give a new train a freed id)
+		wbg::TrainInfo Last = Game->Tools().LastExec.train ? Cc.train(Game->Tools().LastExec.train) : wbg::TrainInfo();
+		if (!Last.id && Game->Panel == EWbPanel::Depot)     // (a wagon bought names no train: the longest in the open depot)
+		{
+			for (uint32 T : Cc.trains_in_depot(Game->PanelId)) { const wbg::TrainInfo Ti = Cc.train(T); if (Ti.vehicles.size() > Last.vehicles.size()) { Last = Ti; } }
+		}
+		const int32 N = int32(Last.vehicles.size());
+		if (S(2) == TEXT("len")) { bOk = Compare(N, S(3), I(4)); Found = FString::FromInt(N); return true; }
+		const int32 At = I(3);
+		const int32 K = At >= 0 && At < N ? int32(Last.vehicles[At]) : -1;
+		bOk = K == I(4); Found = FString::FromInt(K);
+		return true;
+	}
+	if (W == TEXT("viaduct_piers"))     // step 3: expect viaduct_piers OP N (piers of every viaduct)
+	{
+		const wbg::Core& Cc = Game->Core();
+		int32 N = 0, V = 0;
+		for (const wbg::Bridge& B : Cc.bridges()) { if (B.kind == 1) { ++V; N += int32(Cc.bridge_view(B.id).piers.size()); } }
+		bOk = V > 0 && Compare(N, S(2), I(3)); Found = FString::Printf(TEXT("%d piers on %d viaducts"), N, V);
+		return true;
+	}
+	if (W == TEXT("ghostkind")) { bOk = GuideV.bGhost && GuideV.GhostKind == I(2); Found = GuideV.bGhost ? FString::FromInt(GuideV.GhostKind) : TEXT("no ghost"); return true; }     // expect ghostkind CORE_KIND (6 brickworks, 7 steelworks)
+	if (W == TEXT("lacksgood"))     // step 3: expect lacksgood works:N|KIND GOOD 0|1 (the n-th works lacks the good: its chip's well red)
+	{
+		int32 Nth = FCString::Atoi(*S(2).Mid(6)); const FWbSite* Ws = nullptr;
+		if (S(2).StartsWith(TEXT("works:"))) { for (const FWbSite& X : SitesV) { if (X.Kind == EWbSiteKind::Works && Nth-- == 0) { Ws = &X; } } }
+		else { for (const FWbSite& X : SitesV) { if (X.Kind == EWbSiteKind::Works && X.KindId == FName(*S(2))) { Ws = &X; } } }     // by its kind: steelworks
+		const int32 G = ScriptGood(*this, S(3));
+		const bool b = Ws && Ws->Lacks.Contains(G);
+		bOk = b == (I(4) != 0); Found = Ws ? FString::Printf(TEXT("stall %d, lacks %d goods"), int32(Ws->Stall), Ws->Lacks.Num()) : TEXT("no such works");
+		return true;
+	}
 	if (W == TEXT("deed"))     // expect deed NODE INDEX OP N: its progress
 	{
 		const FWbNode* N = NodesV.IsValidIndex(I(2)) ? &NodesV[I(2)] : nullptr;
@@ -634,7 +818,7 @@ bool FWbChain::ScriptExpect(const TArray<FString>& A, bool& bOk, FString& Found)
 	if (W == TEXT("age")) { const bool b = Game->Core().age_rules(); bOk = S(2) == TEXT("done") ? bAgeDone : S(2) == TEXT("on") ? b : S(2) == TEXT("off") ? !b : !bAgeDone; Found = !b ? TEXT("step 2a's rules") : bAgeDone ? TEXT("done") : TEXT("open"); return true; }
 	if (W == TEXT("sources"))     // expect sources pit|mine OP N [asleep|awake|served]
 	{
-		const int32 Src = S(2) == TEXT("mine") ? 2 : S(2) == TEXT("pit") ? 1 : 0;
+		const int32 Src = S(2) == TEXT("mine") ? 2 : S(2) == TEXT("pit") ? 1 : S(2) == TEXT("clay") ? 3 : 0;     // step 3: clay pits
 		int32 N = 0;
 		for (const FWbSite& X : SitesV)
 		{
@@ -743,6 +927,8 @@ bool FWbChain::ScriptUntil(const FString& What, uint32 A, int32 N, bool& bMet) c
 	if (What == TEXT("trouble")) { const FWbTrainTrouble* T = TroublesV.Find(A); bMet = T ? (T->bShown && int32(T->Kind) == N) : N == 0; return true; }     // n5-first: until trouble TRAIN KIND SEC (0 none, 1 stuck, 2 nothing, 3 route)
 	if (What == TEXT("aboard")) { const FWbTrainCargo T = TrainCargo(A); int32 V = 0; for (const FWbGoodCount& G : T.Totals) { V += G.Count; } bMet = V <= N; return true; }     // n5-first: until aboard TRAIN N SEC (at most N aboard)
 	if (What == TEXT("stock")) { bMet = StockOf(int32(A)) >= N; return true; }
+	if (What == TEXT("made")) { const int32 G = int32(A); int64 V = 0; for (const FWbSite& Sx : SitesV) { if (Sx.Kind == EWbSiteKind::Works) { for (const FWbGoodCount& Mk : Sx.Makes) { if (Mk.Good == G) { V += Sx.Made; } } } } bMet = V >= N; return true; }     // step 3: until made GOOD_INDEX N SEC (made by the works)
+	if (What == TEXT("agenow")) { bMet = AgeV + 1 >= int32(A); return true; }     // step 3: until agenow AGE 0 SEC (the age being played reached AGE)
 	if (What == TEXT("load"))
 	{
 		const FWbTrainCargo T = TrainCargo(A);

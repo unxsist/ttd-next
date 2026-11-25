@@ -402,6 +402,27 @@ void AWbChainDraw::TickDraw(float Dt)
 	SeenWorks = Works;
 	bFirstFill = false;
 	bool bSettling = false;
+	// step 3: the turn of an age brings its sources (the clay pits) in one after another (FWbTurn::Sources): each is
+	// left out until its moment, then lands with the settle, a puff and a soft thump
+	const FWbTurn& Tn = Ch.Turn();
+	TSet<uint32> TurnHidden;
+	if (Tn.Serial != TurnSerialSeen) { TurnSerialSeen = Tn.Serial; TurnLanded.Reset(); }
+	if (Tn.bOn && !Tn.bSkipped)
+	{
+		for (const auto& KV : Tn.Sources)
+		{
+			if (Tn.T < KV.Value) { TurnHidden.Add(KV.Key); bSettling = true; continue; }
+			if (TurnLanded.Contains(KV.Key)) { continue; }
+			TurnLanded.Add(KV.Key);
+			const FWbSite* S = Ch.Site(EWbSiteKind::Source, KV.Key);
+			if (!S) { continue; }
+			LandedAt.Add(S->Id, Now);
+			++Landings;
+			const FTransform X = SiteXf(S->Tiles, S->Turn);
+			Puff(X.GetLocation() + FVector(0, 0, 120.0), 12, 0, 1.8f);
+			UWbAudio::Cue(TEXT("age2/pit_thump"), X.GetLocation(), 0.9f, S->Id);
+		}
+	}
 	for (auto It = LandedAt.CreateIterator(); It; ++It) { if (Now - It.Value() > 0.6) { It.RemoveCurrent(); } else { bSettling = true; } }
 
 	// a key of what is drawn: rebuild the instances only when it changes (or while something settles)
@@ -412,6 +433,7 @@ void AWbChainDraw::TickDraw(float Dt)
 		for (const FWbGoodCount& G : S.Waiting) { Key = HashCombineFast(Key, uint32(G.Good) * 977u + uint32(G.Count)); }
 	}
 	Key = HashCombineFast(Key, uint32(C.revision()));
+	Key = HashCombineFast(Key, uint32(TurnHidden.Num()) * 0x9E3779B1u);     // step 3: a pit that comes in redraws
 	TArray<FVector> Chimneys;
 	for (const FWbSite& S : Ch.Sites())
 	{
@@ -420,27 +442,52 @@ void AWbChainDraw::TickDraw(float Dt)
 		if (S.KindId == TEXT("sawmill")) { Chimneys.Add(SiteXf(S.Tiles, S.Turn).TransformPosition(FVector(1300.0, -600.0, 1700.0))); }
 		else if (S.KindId == TEXT("pit")) { Chimneys.Add(SiteXf(S.Tiles, S.Turn).TransformPosition(FVector(-1200.0, -450.0, 1300.0))); }
 		else if (S.KindId == TEXT("ironworks")) { Chimneys.Add(SiteXf(S.Tiles, S.Turn).TransformPosition(FVector(900.0, -1600.0, 3000.0))); }
+		// step 3: the brickworks' one tall chimney from the kiln's middle (28 m), the steelworks' two slender ones; the
+		// art's smoke points come with s3-art (the sidecars), these follow the plan's sizes until then
+		else if (S.KindId == TEXT("brickworks")) { Chimneys.Add(SiteXf(S.Tiles, S.Turn).TransformPosition(FVector(0.0, 470.0, 2800.0))); }
+		else if (S.KindId == TEXT("steelworks")) { const FTransform Sx = SiteXf(S.Tiles, S.Turn); Chimneys.Add(Sx.TransformPosition(FVector(100.0, -1860.0, 2800.0))); Chimneys.Add(Sx.TransformPosition(FVector(700.0, -1860.0, 2800.0))); Chimneys.Add(Sx.TransformPosition(FVector(300.0, 0.0, 2220.0))); }     // s3-art-e: the clerestory's steam too
+		else if (S.KindId == TEXT("clay_pit")) { Chimneys.Add(SiteXf(S.Tiles, S.Turn).TransformPosition(FVector(1260.0, 1340.0, 520.0))); }     // the drum shed's stove pipe
 	}
 	Smoke(Chimneys);
-	// 2b: the ironworks' casting floor glows while one works and dims to nothing when all stand (the art's emissive
-	// slot wk_glow, its parameter Glow; one material for all of them)
+	// step 3: the second age's works are heard while they work (the cues age2/loop_brickworks, _steelworks, _claypit:
+	// another helper's sounds; nothing plays until they are made), each place every few seconds, as the view hears it
+	for (const FWbSite& S : Ch.Sites())
 	{
-		bool bIron = false;
-		for (const FWbSite& S : Ch.Sites()) { bIron |= S.KindId == TEXT("ironworks") && S.bWorking; }
-		GlowNow = FMath::FInterpTo(GlowNow, bIron ? 1.0f : 0.0f, Dt, 1.2f);
-		if (!GlowMid)
-		{
-			if (const TObjectPtr<UInstancedStaticMeshComponent>* Iw = Sites.Find(TEXT("wk_ironworks")))
-			{
-				const int32 Slot = *Iw ? (*Iw)->GetMaterialIndex(TEXT("wk_glow")) : INDEX_NONE;
-				if (Slot != INDEX_NONE) { GlowMid = (*Iw)->CreateDynamicMaterialInstance(Slot); }
-			}
-		}
+		if (!S.bWorking || S.Kind == EWbSiteKind::Station) { continue; }
+		const TCHAR* Cue = S.KindId == TEXT("brickworks") ? TEXT("age2/loop_brickworks") : S.KindId == TEXT("steelworks") ? TEXT("age2/loop_steelworks") : S.KindId == TEXT("clay_pit") ? TEXT("age2/loop_claypit") : nullptr;
+		if (!Cue) { continue; }
+		double& Next = LoopAt.FindOrAdd(S.Id, 0.0);
+		if (Now < Next) { continue; }
+		Next = Now + 5.0 + double(S.Id % 3);
+		UWbAudio::Cue(Cue, SiteXf(S.Tiles, S.Turn).GetLocation(), 0.7f, S.Id);
+	}
+	// 2b: the ironworks' casting floor glows while one works and dims to nothing when all stand (the art's emissive
+	// slot wk_glow, its parameter Glow; one material a kind). Step 3: the brickworks' wickets and the steelworks'
+	// converter pit the same, each kind by its own works
+	{
+		static const TCHAR* const GlowKinds[3] = { TEXT("ironworks"), TEXT("brickworks"), TEXT("steelworks") };
 		// life-works (one line in game-age's file, 2b-status.md): the glow breathes as iron runs, a slow swell with a
 		// quicker flicker on it (life.works_glow_pulse: how deep, 0 steady)
 		const double GlowT = FPlatformTime::Seconds();
 		const float GlowPulse = 1.0f - FWbTune::Get().F(TEXT("life.works_glow_pulse"), 0.3f) * (0.5f + 0.33f * float(FMath::Sin(GlowT * 1.7)) + 0.17f * float(FMath::Sin(GlowT * 7.3)));
-		if (GlowMid) { GlowMid->SetScalarParameterValue(TEXT("Glow"), GlowNow * GlowPulse); }
+		for (int32 k = 0; k < 3; ++k)
+		{
+			bool bOn = false;
+			for (const FWbSite& S : Ch.Sites()) { bOn |= S.KindId == GlowKinds[k] && S.bWorking; }
+			float& Now2 = GlowNowK[k];
+			Now2 = FMath::FInterpTo(Now2, bOn ? 1.0f : 0.0f, Dt, 1.2f);
+			TObjectPtr<UMaterialInstanceDynamic>& Mid = k == 0 ? GlowMid : GlowMidK[k];
+			if (!Mid)
+			{
+				if (const TObjectPtr<UInstancedStaticMeshComponent>* Iw = Sites.Find(FName(*(FString(TEXT("wk_")) + GlowKinds[k]))))
+				{
+					const int32 Slot = *Iw ? (*Iw)->GetMaterialIndex(TEXT("wk_glow")) : INDEX_NONE;
+					if (Slot != INDEX_NONE) { Mid = (*Iw)->CreateDynamicMaterialInstance(Slot); }
+				}
+			}
+			if (Mid) { Mid->SetScalarParameterValue(TEXT("Glow"), Now2 * GlowPulse); }
+		}
+		GlowNow = GlowNowK[0];
 	}
 	NodeEvent(Dt);
 	if (Key == LastKey && !bSettling) { return; }
@@ -450,9 +497,9 @@ void AWbChainDraw::TickDraw(float Dt)
 	auto Level = [](int32 Count, int32 Cap) { return Count <= 0 ? 0 : FMath::Clamp(FMath::RoundToInt(4.0f * Count / FMath::Max(1, Cap)), 1, 4); };
 	for (const FWbSite& S : Ch.Sites())
 	{
-		if (S.Kind == EWbSiteKind::Station) { continue; }
+		if (S.Kind == EWbSiteKind::Station || TurnHidden.Contains(S.Id)) { continue; }
 		FTransform X = SiteXf(S.Tiles, S.Turn);
-		if (const double* T0 = S.Kind == EWbSiteKind::Works ? LandedAt.Find(S.Id) : nullptr)
+		if (const double* T0 = LandedAt.Find(S.Id))     // a works placed, or (step 3) a source the turn brought
 		{
 			// drops in and settles with a small overshoot, as everything built does
 			const double t = FMath::Clamp((Now - *T0) / 0.35, 0.0, 1.0);
@@ -490,6 +537,33 @@ void AWbChainDraw::TickDraw(float Dt)
 				else if (Gd && Gd->Id == TEXT("coal")) { CoalL = Level(G.Count, G.Cap); }
 			}
 			Part(TEXT("wk_ironworks_ore"), OreL); Part(TEXT("wk_ironworks_coal"), CoalL); Part(TEXT("wk_ironworks_iron"), FMath::Clamp(S.Stack, 0, 4));
+			CraneAt = FVector(2500.0, 2190.0, 110.0);
+		}
+		else if (S.KindId == TEXT("clay_pit"))
+		{
+			// step 3: the clay pit, its heap by the stage by what waits (art-age2's wk_claypit)
+			Part(TEXT("wk_claypit")); Part(TEXT("wk_claypit_clay"), In);
+			CraneAt = FVector(1340.0, -1260.0, 0.0);
+		}
+		else if (S.KindId == TEXT("brickworks"))
+		{
+			// step 3: the brickworks: its clay heap (in) and its stacks of bricks on pallets (out)
+			Part(TEXT("wk_brickworks")); Part(TEXT("wk_brickworks_clay"), In); Part(TEXT("wk_brickworks_bricks"), FMath::Clamp(S.Stack, 0, 4));
+			CraneAt = FVector(1900.0, 2190.0, 110.0);
+		}
+		else if (S.KindId == TEXT("steelworks"))
+		{
+			// step 3: the steelworks: the iron bay and the coal bay, each by its own input (the empty one shows what is
+			// missing, as the ironworks' bays do), the girders and rails made
+			Part(TEXT("wk_steelworks"));
+			int32 IronL = 0, CoalL = 0;
+			for (const FWbGoodCount& G : S.Inputs)
+			{
+				const FWbGood* Gd = Ch.Good(G.Good);
+				if (Gd && Gd->Id == TEXT("iron")) { IronL = Level(G.Count, G.Cap); }
+				else if (Gd && Gd->Id == TEXT("coal")) { CoalL = Level(G.Count, G.Cap); }
+			}
+			Part(TEXT("wk_steelworks_iron"), IronL); Part(TEXT("wk_steelworks_coal"), CoalL); Part(TEXT("wk_steelworks_steel"), FMath::Clamp(S.Stack, 0, 4));
 			CraneAt = FVector(2500.0, 2190.0, 110.0);
 		}
 		else
@@ -596,7 +670,9 @@ void AWbChainDraw::NodeEvent(float Dt)
 		if (N.State != EWbNodeState::Open) { continue; }
 		if (NodeOpenSeen.Contains(N.Id)) { continue; }
 		NodeOpenSeen.Add(N.Id, Now);
-		if (N.OpenedAt > Now - 5.0)
+		// step 3: the nodes that open with the turn of an age (Brick and stone, the gate) make no ring of their own: the
+		// turn's wave is the world's event then
+		if (N.OpenedAt > Now - 5.0 && !(Game->Chain().Turn().bOn && Game->Chain().Turn().T < 1.0f))
 		{
 			++NodeEvents;
 			EventAt = Now;
@@ -729,7 +805,7 @@ void AWbChainDraw::ShowGhost(bool bShow, int32 Kind, FIntRect Tiles, int32 Turn,
 	bGhostShown = true;
 	TMap<FName, TArray<FTransform>> B;
 	const FTransform X = SiteXf(Tiles, Turn);
-	const TCHAR* Model = Kind == 4 ? TEXT("wk_ironworks") : TEXT("wk_sawmill");     // the core's works kind (1 sawmill, 4 ironworks)
+	const TCHAR* Model = Kind == 4 ? TEXT("wk_ironworks") : Kind == 6 ? TEXT("wk_brickworks") : Kind == 7 ? TEXT("wk_steelworks") : TEXT("wk_sawmill");     // the core's works kind (1 sawmill, 4 ironworks; step 3: 6 brickworks, 7 steelworks)
 	B.FindOrAdd(bOk ? FName(Model) : FName(*(FString(Model) + TEXT("#red")))).Add(X);
 	// the reach it would have: an outline on the land (ShowReach)
 	ShowReach(true, Tiles);
@@ -777,7 +853,7 @@ void AWbChainDraw::ShowSuggest(bool bShow, int32 Kind, FIntRect Tiles, int32 Tur
 		SuggestMid->SetVectorParameterValue(TEXT("Color"), FWbTune::Get().C(TEXT("ghost.suggest"), FLinearColor(0.55f, 0.95f, 0.88f)));
 		SuggestMid->SetScalarParameterValue(TEXT("Opacity"), FWbTune::Get().F(TEXT("ghost.suggest_opacity"), 0.55f));
 	}
-	const FName Mesh(Kind == 4 ? TEXT("wk_ironworks") : TEXT("wk_sawmill"));
+	const FName Mesh(Kind == 4 ? TEXT("wk_ironworks") : Kind == 6 ? TEXT("wk_brickworks") : Kind == 7 ? TEXT("wk_steelworks") : TEXT("wk_sawmill"));     // step 3: the brickworks and the steelworks
 	TObjectPtr<UInstancedStaticMeshComponent>& C = SuggestSet.FindOrAdd(Mesh);
 	if (!C)
 	{

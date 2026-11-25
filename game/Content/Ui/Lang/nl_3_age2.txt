@@ -1,0 +1,109 @@
+# Dutch for step 3, the second age (game-age2; the plan the notes of step 3-second-age section 13). Same format as nl.txt.
+
+en: Clay
+nl: Klei
+
+en: Steel
+nl: Staal
+
+en: Clay pit
+nl: Kleiput
+
+en: Steelworks
+nl: Staalfabriek
+
+en: Lapwing express engine
+nl: Lapwing-sneltreinloc
+
+en: Heron heavy goods engine
+nl: Heron-goederenloc
+
+en: Clay wagon
+nl: Kleiwagen
+
+en: Girder bridge
+nl: Liggerbrug
+
+en: Brick viaduct
+nl: Bakstenen viaduct
+
+en: Brick towns
+nl: Stenen steden
+
+en: Deep pits
+nl: Diepe putten
+
+en: Viaducts
+nl: Viaducten
+
+en: Express engine
+nl: Sneltreinloc
+
+en: Heavy goods engine
+nl: Zware goederenloc
+
+en: Steel wagons
+nl: Stalen wagens
+
+en: Long trains
+nl: Lange treinen
+
+en: The third age
+nl: Het derde tijdperk
+
+en: Oil
+nl: Olie
+
+en: The second age: steel
+nl: Het tweede tijdperk: staal
+
+en: The second age is done
+nl: Het tweede tijdperk is voltooid
+
+en: Cities served
+nl: Grote steden bediend
+
+en: Since this age began
+nl: Sinds dit tijdperk begon
+
+en: No iron comes in
+nl: Er komt geen ijzer binnen
+
+en: No clay comes in
+nl: Er komt geen klei binnen
+
+en: No coal comes in
+nl: Er komt geen kolen binnen
+
+en: Wants bricks
+nl: Wil bakstenen
+
+en: Tender
+nl: Tender
+
+en: Clay loaded
+nl: Klei geladen
+
+en: Bricks made
+nl: Bakstenen gemaakt
+
+en: Steel made
+nl: Staal gemaakt
+
+en: Clay pits served
+nl: Kleiputten bediend
+
+en: A tender goes with its engine
+nl: Een tender hoort bij zijn loc
+
+en: A train can have at most 22 wagons
+nl: Een trein kan hoogstens 22 wagens hebben
+
+en: Age I
+nl: Tijdperk I
+
+en: Age II
+nl: Tijdperk II
+
+en: Age III
+nl: Tijdperk III

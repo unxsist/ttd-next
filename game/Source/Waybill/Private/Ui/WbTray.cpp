@@ -90,6 +90,10 @@ void FWbHud::GoalCard()
 {
 	const FWbLook& L = D.L;
 	const FWbNode* N = Game->Chain().SelectedNode();
+	// step 3: the turn of an age took the goal card's picture up as its ticket; the card comes back at 7.0 s with the new
+	// age's node, laid down like a page from its left edge
+	const FWbTurn& Tn = Game->Chain().Turn();
+	if (Tn.Before(7.0f)) { GoalRect = FWbRect(); AgeMarkRect = FWbRect(); return; }
 	if (!N) { GoalRect = FWbRect(); AgeMark(); FirstRow(); return; }     // ui-alive: after the age's gate its place holds the closed-age mark
 	AgeMarkRect = FWbRect();
 	const int32 Nd = FMath::Clamp(N->Deeds.Num(), 1, 3);
@@ -106,6 +110,9 @@ void FWbHud::GoalCard()
 	// the whole card lifts under the pointer (a click opens the research tree)
 	struct FCtl2 { FWbDraw& Draw; FCtl2(FWbDraw& InDraw, const FWbRect& Rc) : Draw(InDraw) { Draw.BeginControl(Rc); } ~FCtl2() { Draw.EndControl(); } };
 	const FCtl2 Lift(D, R);
+	const float PageU = Tn.bOn ? WbEase::InOut(Tn.Beat(7.0f, 0.7f)) : 1.0f;
+	struct FPage { FWbDraw& Draw; bool bOn; FPage(FWbDraw& InDraw, const FWbRect& Rc, float U) : Draw(InDraw), bOn(U < 1.0f) { if (bOn) { Draw.PushClip(FWbRect(Rc.X - 30.0f, Rc.Y - 30.0f, (Rc.W + 30.0f) * U + 30.0f, Rc.H + 60.0f)); } } ~FPage() { if (bOn) { Draw.PopClip(); } } };
+	const FPage Page(D, R, PageU);
 	D.Card(R, -1.0f, S == EWbLook::Hover);
 	Panes.Add(R);
 	// the node's own picture (what it is about), dimmed with a padlock until the deeds are done; what it opens when the
@@ -161,7 +168,7 @@ void FWbHud::GoalCard()
 		if (Dd.Good >= 0 && RowR.Contains(MouseRef)) { RecipeGood = Dd.Good; RecipeAnchor = R; bRecipeBelow = false; }     // how it is made
 		else
 		{
-			Tip(DeedId, RowR, Dd.Text, FString());
+			Tip(DeedId, RowR, Dd.Text, Dd.bSinceAge ? FString(TEXT("Since this age began")) : FString());     // step 3
 			if (bHoverTip && HoverId == DeedId) { HoverRect = R; }     // above the card, not over the row above
 		}
 		Y += Row;
@@ -186,6 +193,7 @@ void FWbHud::Guide()
 	GuideGlows.Reset();
 	bGuideStrong = false;
 	if (Ch.IsSandbox() || !Game->InGame()) { return; }
+	if (Ch.Turn().Before(9.0f)) { return; }     // step 3: the turn of an age shows the guide at its end (9.0 s), nothing before
 	const FWbGuide& Gd = Ch.Guide();
 	if (Gd.Step.IsNone() || Gd.bQuiet) { return; }
 	GuidePulse = Gd.Button;

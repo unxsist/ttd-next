@@ -270,6 +270,9 @@ void FWbHud::Alive(float Dt)
 			}
 			SeenDeed.Add(Key, bNow ? 1 : 0);
 		}
+		// step 3: the turn of an age plays its own beats (the ticket, the bar waking in time): the gate's card and the
+		// nodes that open with the turn (Brick and stone) make no flourish of their own
+		if (bOpened && !bFresh && Ch.Turn().bOn && Ch.Turn().T < 1.0f) { continue; }
 		if (bOpened && !bFresh)
 		{
 			if (N.bGate) { bAgeCardPending = true; AgeCardAge = N.Age; }     // the end of the age: its card opens when the medallion lands
@@ -500,7 +503,7 @@ void FWbHud::AliveDraw(float Dt)
 		FUnlocked& U = Unlocked[i];
 		U.Age += Dt;
 		const FWbRect* B = BarButtons.Find(U.Button);
-		if (U.Age > 2.6f || !B) { Unlocked.RemoveAt(i--); continue; }     // (the list takes the tray out softly)
+		if (U.Age > U.Life || !B) { Unlocked.RemoveAt(i--); continue; }     // (the list takes the tray out softly)
 		const int32 Np = FMath::Min(U.Pictures.Num(), 5);
 		const float Ts = 50.0f, Gap = 5.0f, Pad = 7.0f;
 		const float Wd = 2.0f * Pad + Np * Ts + (Np - 1) * Gap, Ht = Ts + 2.0f * Pad;
@@ -514,7 +517,8 @@ void FWbHud::AliveDraw(float Dt)
 			const FWbRect Tr(R.X + Pad + k * (Ts + Gap), R.Y + Pad, Ts, Ts);
 			D.PushXf(FVector2f(0.0f, 0.0f), 0.55f + 0.45f * WbEase::Back(T), FVector2f(Tr.X + Ts * 0.5f, Tr.Y + Ts * 0.5f), T);
 			D.Well(Tr, EWbLook::Normal);
-			D.PictureOr(U.Pictures[k], TEXT("diagram"), Tr.Inset(3.0f));
+			D.PictureOr(U.Pictures[k], TEXT("diagram"), Tr.Inset(3.0f), U.bLocked);
+			if (U.bLocked) { D.Padlock(Tr.R() - 9.0f, Tr.Y + 9.0f, 15.0f); }     // step 3: what the age brings later, shown locked
 			D.PopXf();
 			if (T > 0.0f && T < 1.0f) { D.Ripple(Tr.X + Ts * 0.5f, Tr.Y + Ts * 0.5f, Ts * 0.4f, Ts * 0.75f, T, L.Accent); }
 		}

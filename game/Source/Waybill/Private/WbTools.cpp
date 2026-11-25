@@ -208,6 +208,7 @@ bool FWbTools::CommandNow(wbg::Cmd& C, TArray<wbg::PieceRef>& ExtraRed) const
 			if (B != DragStart)
 			{
 				C.kind = wbg::CmdKind::BuildBridge; C.x = DragStart.X; C.y = DragStart.Y; C.x1 = B.X; C.y1 = B.Y;
+				C.bridge_kind = BridgeKind;     // step 3: the girder bridge or the brick viaduct
 				return true;
 			}
 		}

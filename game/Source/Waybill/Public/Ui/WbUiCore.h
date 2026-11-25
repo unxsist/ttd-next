@@ -263,6 +263,10 @@ private:
 	int32 AtlasW = 2048, AtlasH = 2048, PenX = 1, PenY = 1, RowH = 0;
 	TStrongObjectPtr<UTexture2D> Atlas;
 	bool bDirty = false, bTried = false, bLoaded = false;
+	// step 3 (game-age2): what changed since the last upload; only that region goes to the GPU (a whole 2048 x 2048
+	// upload a new picture cost about 25 ms: the turn of an age showed many new pictures and stuttered)
+	bool bFullDirty = true;
+	int32 DirtyX0 = 0, DirtyY0 = 0, DirtyX1 = 0, DirtyY1 = 0;
 };
 // ---- end art-icons ----
 

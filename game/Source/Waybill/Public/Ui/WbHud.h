@@ -101,7 +101,7 @@ public:
 	void ScriptBusy(float Seconds) { BusyLeft = Seconds; }
 	/** ui-alive (2b, the end of the age): the card that says the age is done (opens by itself after the gate's medallion;
 	 *  the closed-age mark in the goal card's place opens it again; Esc and its button close it). */
-	void AgeCard(bool bOpen);
+	void AgeCard(bool bOpen, int32 Age = -1);     // step 3: Age, the age it is about (-1: the last done)
 	bool IsAgeCardOpen() const { return bAgeCard; }
 	/** A stock chip's rectangle by good (last frame; false while it is not shown). */
 	bool StockChipRect(int32 Good, FWbRect& Out) const { const FWbRect* R = StockRects.Find(Good); if (R) { Out = *R; } return R != nullptr; }
@@ -267,6 +267,16 @@ private:
 	void Alive(float Dt);          // watches the chain's views for what happened, starts flights and flourishes
 	void AliveDraw(float Dt);      // draws them over everything but the hover name
 	void AgeEnd(float Dt);         // the end of the age: the card that stays (Ui/WbAgeEnd.cpp)
+	// ---- step 3 (game-age2): the turn of an age (Ui/WbAgeTurn.cpp; FWbTurn in WbChain.h) ----
+	void AgeTurn(float Dt);        // the age's ticket at the top, the bar waking, the tray's new well, in time with the world
+	void TurnTicket(const FWbRect& R, int32 Face, float Stamps);   // the ticket's face: 0 the age that closed, 1 the new one
+	/** The goods the turn brings into the tray (their wells come at 4.0 s): hidden until then. */
+	bool TurnHidesGood(int32 Good) const;
+	uint64 TurnSeen = 0;           // the last turn's serial this interface began to show
+	float TurnShownT = -1.0f;      // its clock at the last frame (beats fire once as it passes them)
+	TSet<int32> TurnGoods;         // the goods the turn brought into the tray
+	TMap<uint32, double> TurnRingAt;   // each new source's teal ring: when it appeared (the interface's clock), for turn.ring_s
+	void TurnRings();
 	void AgeMark();                // ... and the closed-age mark in the goal card's place
 	bool bAgeCard = false, bAgeCardPending = false;
 	int32 AgeCardAge = 0;          // the age it is about (FWbAge::Index)
@@ -291,7 +301,7 @@ private:
 	float BarLineX = -1.0f, BarLineAlpha = 0.0f;     // the teal line under the tool in hand
 	uint64 PaintedFrame = ~0ull;                    // the frame last painted (a frame painted twice passes its time once)
 	int32 ShownSpeed = -1;                          // the speed the bar last showed (a change by key dips its button)
-	struct FUnlocked { FName Button; TArray<FName> Pictures; float Age = 0.0f; };
+	struct FUnlocked { FName Button; TArray<FName> Pictures; float Age = 0.0f; bool bLocked = false; /* step 3: shown under a padlock (what the age brings later) */ float Life = 2.6f; };
 	TArray<FUnlocked> Unlocked;                     // what a node just opened, shown over its bar button for a moment
 	TMap<uint64, double> PeopleSent;                // per station and train: when passengers last flew (the interface's clock)
 	float BusyLeft = 0.0f, BusyClock = 0.0f;     // uibusy (measuring)

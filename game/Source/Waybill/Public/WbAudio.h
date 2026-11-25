@@ -129,6 +129,18 @@ public:
 
 	/** The player's volume and mute changed (or the settings were loaded). */
 	void ApplyVolume();
+	// ---- step 3 (game-age2): named cues for the second age's sounds (the notes of step 3, "Audio cues"). Each
+	//      plays the SoundWave of its name under /Game/Sound when there is one, and nothing (silently) when not yet:
+	//      the sounds are made by another helper. Every call is counted (CueCount), sound or not, so scripts can check.
+	/** A one-shot cue: "age2/bells_town", "age2/pit_thump", "age2/whistle_express", "age2/steam_burst", "ui/well_new",
+	 *  "ui/button_wake". At: Unreal units (null: the interface, not placed). Place: as in Works (its own pause). */
+	static void Cue(const FString& Name, const FVector& At, float Vol = 1.0f, uint32 Place = 0);
+	static void CueUi(const FString& Name, float Vol = 1.0f);
+	/** The turn's music ("music/age_turn", ten seconds): on at the turn (the game tune fades out quickly under it),
+	 *  off when it ends or is skipped (it fades in half a second). */
+	static void TurnMusic(bool bOn);
+	/** How many times a cue was asked for since the start (scripts: `expect cue NAME MIN`). */
+	static int32 CueCount(const FString& Name);
 
 private:
 	struct FEar
@@ -194,6 +206,8 @@ private:
 	double MusicGapUntil = 0.0;
 	double DuckUntil = 0.0;
 	float DuckDepth = 0.0f;
+	bool bTurnMusic = false;          // step 3: the turn's music is wanted
+	double TurnMusicSince = 0.0;
 	// -wbaudiotour (measuring, the notes of step 2b-sound): every new sound in turn at the view's middle, then two minutes of
 	// simulated callers at busy cadences, each step marked in the recording's events
 	void TickTour(float Dt);

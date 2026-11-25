@@ -1,0 +1,31 @@
+# game-age2 (step 3): the turn of an age staged on a first-age map before the core's turn exists (`turn stage`): the
+# interface's ticket, the tray, the bar, the goal card, the towns' wave, the engines' whistles, second by second.
+#   tools/game/run.sh age2-stage tools/game/scripts/age2_turn_stage.txt --res 3440x1440
+world camps 1
+world mines 1
+seed 1
+play
+speed 1
+expect age on
+chain cam town:0 -40 34
+waitsec 3
+jshot age2_stage_before
+expect turn on = 0
+filmui turn 11 2
+turn stage 1
+waitsec 12
+expect turn on = 0
+expect turn houses >= 1
+expect cue music/age_turn >= 1
+jshot age2_stage_after
+# a skip: Esc one second in, the end state at once
+turn stage 1
+waitsec 1
+xkey Escape
+wait 2
+expect turn skipped = 1
+jshot age2_stage_skipped
+wait 4
+expect turn on = 0
+expect screen none
+quit

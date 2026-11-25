@@ -8,6 +8,7 @@
 #include "WbTools.h"
 #include "WbChainDraw.h"
 #include "WbTune.h"
+#include "Ui/WbUiCore.h"     // step 3: FWbUiPictures (a picture the atlas has)
 
 #include <algorithm>
 
@@ -61,7 +62,23 @@ namespace
 			{ TEXT("train_long"), nullptr, nullptr, nullptr },                                        // 13 longer trains
 			{ TEXT("bridge_iron"), nullptr, TEXT("bridge_iron"), TEXT("tool_bridge") },               // 14 iron bridges
 			{ TEXT("station_large"), nullptr, TEXT("station_large"), TEXT("tool_station") },          // 15 the largest stations
-			{ TEXT("age_2"), nullptr, nullptr, nullptr } };                                           // 16 the next age
+			{ TEXT("age_2"), nullptr, nullptr, nullptr },                                             // 16 the next age
+			// step 3: the second age (core Unlock 17..30). Works kinds by their place in the Works tool (sawmill 0,
+			// ironworks 1, brickworks 2, steelworks 3); vehicles by kind (buy_<kind>)
+			{ TEXT("works_clay_pit"), TEXT("good_clay"), nullptr, nullptr },                          // 17 clay pits
+			{ TEXT("works_brickworks"), TEXT("good_bricks"), TEXT("works_kind_2"), TEXT("tool_works") }, // 18 the brickworks
+			{ TEXT("veh_clay_wagon"), nullptr, TEXT("buy_10"), TEXT("trains") },                      // 19 the clay wagon
+			{ TEXT("veh_covered_van"), TEXT("good_bricks"), TEXT("buy_4"), TEXT("trains") },          // 20 bricks in the covered van
+			{ TEXT("town_wants"), TEXT("good_bricks"), nullptr, nullptr },                            // 21 towns want bricks
+			{ TEXT("works_steelworks"), TEXT("good_steel"), TEXT("works_kind_3"), TEXT("tool_works") }, // 22 the steelworks
+			{ TEXT("veh_flat_wagon"), TEXT("good_iron"), TEXT("buy_8"), TEXT("trains") },             // 23 iron rides on
+			{ TEXT("site_pit"), TEXT("good_coal"), nullptr, nullptr },                                // 24 deep pits
+			{ TEXT("pic_viaduct"), nullptr, TEXT("bridge_kind_1"), TEXT("tool_bridge") },             // 25 the brick viaduct
+			{ TEXT("veh_express_engine"), nullptr, TEXT("buy_11"), TEXT("trains") },                  // 26 the Lapwing
+			{ TEXT("veh_heavy_engine"), nullptr, TEXT("buy_13"), TEXT("trains") },                    // 27 the Heron
+			{ TEXT("veh_open_wagon"), TEXT("good_steel"), nullptr, nullptr },                         // 28 steel wagons
+			{ TEXT("train_long"), nullptr, nullptr, nullptr },                                        // 29 trains of 22 wagons
+			{ TEXT("age_3"), nullptr, nullptr, nullptr } };                                           // 30 the third age
 		return U < UE_ARRAY_COUNT(Rows) ? &Rows[U] : nullptr;
 	}
 	void UnlockPictures(uint8 U, TArray<FName>& Out)
@@ -99,7 +116,7 @@ FWbChain::FWbChain(UWbGame* InGame) : Game(InGame)
 
 void FWbChain::Reset()
 {
-	TroublesV.Reset(); bFirstDone = false; FirstState.Reset();     // n5-first
+	TroublesV.Reset(); bFirstDone = false; bBrickDone = false; bSteelDone = false; FirstState.Reset();     // n5-first; step 3
 	GoodsV.Reset();
 	StockV.Reset();
 	SitesV.Reset();
@@ -150,6 +167,7 @@ void FWbChain::Tick(float Dt)
 	Fill();
 	FillAge(Dt);     // 2b: towns, fuel, passengers, goods on the move, the age, the guide
 	}
+	TickTurn(Dt);    // step 3: the turn of an age, as it plays (WbChainTurn.cpp)
 	TickSaves(Dt);   // 2b: the autosave
 	const double Now = FPlatformTime::Seconds();
 	for (int32 I = NewsV.Num() - 1; I >= 0; --I)
@@ -194,11 +212,11 @@ void FWbChain::Fill()
 		if (!Has(TEXT("iron_ore"))) { Add(TEXT("iron_ore"), TEXT("Iron ore"), true); }
 		if (!Has(TEXT("iron"))) { Add(TEXT("iron"), TEXT("Iron"), false); }
 		if (!Has(TEXT("passengers"))) { Add(TEXT("passengers"), TEXT("Passengers"), false); }
-		Add(TEXT("bricks"), TEXT("Bricks"), false);
+		if (!Has(TEXT("bricks"))) { Add(TEXT("bricks"), TEXT("Bricks"), false); }     // (step 3: the core has bricks, clay and steel)
 		GGoodPictures.Reset();
 		for (FWbGood& X : GoodsV)
 		{
-			X.bStock = X.Id == TEXT("timber") || X.Id == TEXT("coal") || X.Id == TEXT("iron");
+			X.bStock = X.Id == TEXT("timber") || X.Id == TEXT("coal") || X.Id == TEXT("iron") || X.Id == TEXT("bricks") || X.Id == TEXT("steel");     // step 3: bricks and steel
 			X.bFuel = X.Id == TEXT("coal");
 			X.bPeople = X.Id == TEXT("passengers");
 			GGoodPictures.Add(X.Picture);
@@ -209,7 +227,7 @@ void FWbChain::Fill()
 			const wbg::WorksKindInfo Wk = wbg::Core::works_kind(K);
 			if (Wk.key.empty()) { break; }
 			const FString WkKey = UTF8_TO_TCHAR(Wk.key.c_str());
-			const FName Pic = Wk.source ? (K == 2 ? FName(TEXT("site_pit")) : K == 3 ? FName(TEXT("site_mine")) : FName(*(FString(TEXT("site_")) + WkKey))) : FName(*(FString(TEXT("works_")) + WkKey));     // 2b: site_camp, site_pit, site_mine
+			const FName Pic = Wk.source ? (K == 2 ? FName(TEXT("site_pit")) : K == 3 ? FName(TEXT("site_mine")) : K == 5 ? FName(TEXT("works_clay_pit")) : FName(*(FString(TEXT("site_")) + WkKey))) : FName(*(FString(TEXT("works_")) + WkKey));     // 2b: site_camp, site_pit, site_mine; step 3: the clay pit's picture
 			for (const wbg::GoodCount& M : Wk.makes)
 			{
 				if (!GoodsV.IsValidIndex(M.good)) { continue; }
@@ -225,6 +243,10 @@ void FWbChain::Fill()
 			GoodsV[Gd].Wagons.Add(K);
 			GoodsV[Gd].WagonPictures.Add(VehiclePictureName(K));
 		}
+		// step 3: the covered van carries bricks once the second age has begun (the core's static table has it carry
+		// nothing: the first age's)
+		const int32 Bricks = GoodsV.IndexOfByPredicate([](const FWbGood& X) { return X.Id == TEXT("bricks"); });
+		if (Bricks >= 0 && !GoodsV[Bricks].Wagons.Contains(uint8(wbg::VehicleKind::CoveredVan))) { GoodsV[Bricks].Wagons.Add(uint8(wbg::VehicleKind::CoveredVan)); GoodsV[Bricks].WagonPictures.Add(VehiclePictureName(uint8(wbg::VehicleKind::CoveredVan))); }
 	}
 	for (FWbGood& G : GoodsV) { G.bInPlay = std::find(InPlay.begin(), InPlay.end(), uint8(G.Index)) != InPlay.end(); }
 	const bool bAge = C.age_rules();
@@ -309,14 +331,16 @@ void FWbChain::Fill()
 				break;
 			case 8:
 				W.Kind = EWbDeedKind::SourcesServed;
-				W.Picture = D.works == 2 ? TEXT("site_pit") : D.works == 3 ? TEXT("site_mine") : TEXT("site_camp");
-				W.Text = D.works == 2 ? TEXT("coal pits served") : D.works == 3 ? TEXT("ore mines served") : TEXT("camps served");
+				W.Picture = D.works == 2 ? TEXT("site_pit") : D.works == 3 ? TEXT("site_mine") : D.works == 5 ? TEXT("works_clay_pit") : TEXT("site_camp");
+				W.Text = D.works == 2 ? TEXT("coal pits served") : D.works == 3 ? TEXT("ore mines served") : D.works == 5 ? TEXT("clay pits served") : TEXT("camps served");     // step 3: clay pits
 				{ const wbg::WorksKindInfo Wk = wbg::Core::works_kind(D.works); if (Wk.makes.size()) { W.Good = Wk.makes[0].good; } }
 				break;
 			case 9: W.Kind = EWbDeedKind::NodesOpen; W.Picture = TEXT("deed_nodes"); W.Text = TEXT("everything researched"); break;
+			case 10: W.Kind = EWbDeedKind::CitiesServed; W.Picture = TEXT("deed_cities"); W.Text = TEXT("cities served"); break;     // step 3: served cities
 			default: W.Kind = EWbDeedKind::Stations; W.Picture = TEXT("deed_stations"); W.Text = TEXT("stations"); break;
 			}
-			if (W.Text.Len()) { W.Text[0] = FChar::ToUpper(W.Text[0]); }     // playtest 2a: the hover is a name ("Trains", "Timber made"), not a lowercase word
+			if (W.Text.Len()) { W.Text[0] = FChar::ToUpper(W.Text[0]); }
+			W.bSinceAge = D.since_age;     // step 3: counted since its age began (the hover says so)     // playtest 2a: the hover is a name ("Trains", "Timber made"), not a lowercase word
 			Sum += W.Need > 0 ? FMath::Min(1.0f, float(W.Have) / float(W.Need)) : 1.0f;
 			N.Deeds.Add(W);
 		}
@@ -338,6 +362,7 @@ void FWbChain::Fill()
 		for (uint8 Ck : wbg::Core::player_works())
 		{
 			if (Ck != 1 && !bAge && !bSandbox) { continue; }
+			if ((Ck == 6 || Ck == 7) && C.age_number() < 2) { continue; }     // step 3: the second age's works only once it has begun (M11's tray unchanged)
 			const wbg::WorksKindInfo K = wbg::Core::works_kind(Ck);
 			if (!WorksKindsV.IsValidIndex(At)) { WorksKindsV.AddDefaulted(); }
 			FWbWorksKind& W = WorksKindsV[At];
@@ -376,12 +401,14 @@ void FWbChain::Fill()
 		S.Kind = bCamp ? EWbSiteKind::Source : EWbSiteKind::Works;
 		S.Id = W.id; S.WorksKind = -1;
 		for (const FWbWorksKind& Wk : WorksKindsV) { if (!bCamp && Wk.CoreKind == W.kind) { S.WorksKind = Wk.Index; } }
-		S.Source = W.kind == 0 ? 0 : W.kind == 2 ? 1 : W.kind == 3 ? 2 : -1;
+		S.Source = W.kind == 0 ? 0 : W.kind == 2 ? 1 : W.kind == 3 ? 2 : W.kind == 5 ? 3 /* step 3: a clay pit */ : -1;
 		S.KindId = W.kind == 0 ? FName(TEXT("camp")) : W.kind == 2 ? FName(TEXT("pit")) : W.kind == 3 ? FName(TEXT("mine")) : FName(UTF8_TO_TCHAR(Kd.key.c_str()));
 		S.Picture = bCamp ? FName(*(FString(TEXT("site_")) + S.KindId.ToString())) : FName(*(FString(TEXT("works_")) + S.KindId.ToString()));
+		// step 3: the clay pit's picture is the art's works_clay_pit (no site_ picture of its own)
+		if (bCamp && !FWbUiPictures::Get().Has(S.Picture)) { const FName Wp(*(FString(TEXT("works_")) + S.KindId.ToString())); if (FWbUiPictures::Get().Has(Wp)) { S.Picture = Wp; } }
 		S.Name = W.kind == 0 ? FString(TEXT("Camp")) : FString(UTF8_TO_TCHAR(Kd.name.c_str()));
 		S.Tiles = FIntRect(W.x, W.y, W.x + W.w, W.y + W.h);
-		S.Anchor = Anchor(S.Tiles, bCamp ? (W.kind == 2 ? 1500.0 : 900.0) : (W.kind == 4 ? 3200.0 : 2000.0));
+		S.Anchor = Anchor(S.Tiles, bCamp ? (W.kind == 2 ? 1500.0 : 900.0) : (W.kind == 4 || W.kind == 6 || W.kind == 7 ? 3200.0 : 2000.0));     // step 3: the brickworks' and steelworks' chimneys are tall
 		const int32 Cap = Kd.pile_cap;
 		const int32 InCap = W.kind == 1 ? FMath::Max(Cap, 60) : wbg::Core::input_pile_shown();
 		for (const wbg::GoodCount& G : W.input) { S.Inputs.Add(Count(G.good, G.count, InCap)); }
@@ -647,6 +674,8 @@ FWbLock FWbChain::Lock(FName ActionId) const
 	const FString S = ActionId.ToString();
 	uint8 Kind = 0;
 	uint32 Node = 0;
+	if (S == TEXT("good_bricks") && GoodsV.ContainsByPredicate([](const FWbGood& G) { return G.Id == TEXT("bricks") && G.bInPlay; })) { return L; }     // step 3: bricks are in play from the turn
+	if (S == TEXT("bridge_kind_1")) { Node = Game->Core().bridge_kind_locked_by(1); if (!Node) { return L; } L.bLocked = true; for (const FWbNode& N : NodesV) { if (N.CoreId == Node) { L.Node = N.Id; L.NodePicture = N.Picture; } } return L; }     // step 3: the viaduct
 	if (S == TEXT("good_bricks")) { L.bLocked = true; L.Node = TEXT("brick_stone"); L.NodePicture = TEXT("node_brick_stone"); for (const FWbNode& N : NodesV) { if (N.Id.ToString().StartsWith(TEXT("brick"))) { L.Node = N.Id; L.NodePicture = N.Picture; } } return L; }
 	const int32 U = UnlockOf(S, Kind);
 	if (U >= 0) { Node = Game->Core().locked_by(uint8(U)); }
@@ -683,8 +712,12 @@ bool FWbChain::Action(const FString& Id)
 	if (!Game) { return false; }
 	if (ActionAge(Id) || ActionSave(Id)) { return true; }     // 2b: towns, sites, the age; saving
 	if (ActionFirst(Id)) { return true; }     // n5-first: guide_go, ghost_build, cure_<train>
-	if (Id == TEXT("research_open")) { bResearchOpen = !bResearchOpen; return true; }
+	if (Id == TEXT("research_open")) { bResearchOpen = !bResearchOpen; ResearchPageV = -1; return true; }
 	if (Id == TEXT("research_close")) { bResearchOpen = false; return true; }
+	// step 3: the tree's pages, one an age played
+	if (Id == TEXT("research_page_prev")) { ResearchPageV = FMath::Max(0, ResearchPage() - 1); bResearchOpen = true; return true; }
+	if (Id == TEXT("research_page_next")) { ResearchPageV = FMath::Min(AgeV, ResearchPage() + 1); bResearchOpen = true; return true; }
+	if (Id.StartsWith(TEXT("research_page_"))) { ResearchPageV = FMath::Clamp(FCString::Atoi(*Id.RightChop(14)), 0, AgeV); bResearchOpen = true; return true; }
 	if (Id.StartsWith(TEXT("research_select_")))
 	{
 		const int32 I = FCString::Atoi(*Id.RightChop(16));

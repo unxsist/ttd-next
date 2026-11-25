@@ -131,7 +131,11 @@ void FWbPanels::WorldChips()
 		// a source's own pile; before the age's views: what waits
 		const TArray<FWbGoodCount>& Shown = S.Kind == EWbSiteKind::Works ? (S.Inputs.Num() > 0 ? S.Inputs : S.Waiting) : (S.Outputs.Num() > 0 ? S.Outputs : S.Waiting);
 		float Wd = 4.0f + PicW(S.Picture, Ht - 2.0f) + 4.0f;
+		// step 3 (the plan, section 9): a works with two inputs shows one small well per input, side by side, each with
+		// its fill; the one that lacks drawn empty with a red ring and its picture greyed, the other ticked
+		const bool bWells = S.Kind == EWbSiteKind::Works && S.Inputs.Num() >= 2;
 		if (Ag.bDormant) { Wd += 18.0f; }
+		else if (bWells) { Wd += S.Inputs.Num() * (Ht + 2.0f); }
 		else { for (const FWbGoodCount& G : Shown) { Wd += ChipW(G.Picture, FString::FromInt(G.Count), Ht - 4.0f) + 3.0f; } }
 		const uint64 Key = (uint64(S.Kind) << 40) | (uint64(S.Id) << 8) | S.Stall;
 		FMark Mk = Ag.bDormant ? FMark() : MarkFor(S.Stall);
@@ -179,6 +183,21 @@ void FWbPanels::WorldChips()
 		float X = R.X + 4.0f;
 		X += Pic(S.Picture, FWbRect(X, R.Y + 3.0f, PicW(S.Picture, Ht - 2.0f), Ht - 2.0f), Ag.bDormant ? 0.7f : S.bServed || S.Kind == EWbSiteKind::Works ? 1.0f : 0.85f, true, Ag.bDormant).W + 4.0f;
 		if (Ag.bDormant) { D.Padlock(X + 7.0f, R.Y + R.H * 0.5f, 15.0f); }
+		else if (bWells)
+		{
+			for (const FWbGoodCount& G : S.Inputs)
+			{
+				const bool bLacks = S.Lacks.Contains(G.Good);
+				const FWbRect Wr(X, R.Y + 3.0f, Ht - 2.0f, Ht - 2.0f);
+				D.Fill(Wr, D.L.Well, 3.0f);
+				const float Fill = G.Cap > 0 ? FMath::Clamp(float(G.Count) / float(G.Cap), 0.0f, 1.0f) : 0.0f;
+				if (Fill > 0.0f) { D.Fill(FWbRect(Wr.X + 1.0f, Wr.B() - 1.0f - (Wr.H - 2.0f) * Fill, Wr.W - 2.0f, (Wr.H - 2.0f) * Fill), D.L.AccentWash.MulA(1.6f), 2.0f); }
+				Pic(G.Picture, Wr.Inset(2.0f), bLacks ? 0.55f : 1.0f, true, bLacks);
+				D.Stroke(Wr, bLacks ? D.L.Neg : D.L.Edge, 3.0f, bLacks ? 2.0f : 1.0f, false);
+				if (!bLacks && G.Count > 0) { D.DoneMark(Wr.R() - 3.0f, Wr.Y + 3.0f, 5.5f); }
+				X += Wr.W + 4.0f;
+			}
+		}
 		else { for (const FWbGoodCount& G : Shown) { X += Chip(X, R.Y + 4.0f, Ht - 4.0f, G.Picture, FString::FromInt(G.Count), S.Kind == EWbSiteKind::Works && S.Lacks.Contains(G.Good)) + 3.0f; } }
 		if (Taker)
 		{
@@ -188,6 +207,8 @@ void FWbPanels::WorldChips()
 		}
 		// why it is idle, as a mark on the chip's end
 		if (!Mk.Line.IsEmpty()) { Mark(Mk, X + Ht * 0.5f, R.Y + R.H * 0.5f, Ht, Key, FName(*FString::Printf(TEXT("mark_%d_%u"), int32(S.Kind), S.Id))); }
+		// step 3 (the plan, section 9): a clay pit nobody serves yet carries a small teal dot
+		if (S.KindId == TEXT("clay_pit") && !S.bServed) { D.NewDot(R.R() - 2.0f, R.Y + 2.0f, 4.5f); }
 		// a little stalk down to the place
 		D.Lines({ FVector2f(P.X, R.B()), FVector2f(P.X, P.Y) }, D.L.Edge.WithA(0.5f), 1.0f);
 		D.PopXf();

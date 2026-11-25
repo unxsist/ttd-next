@@ -273,6 +273,34 @@ void AWbRail::AddBridge(const wbg::Core& C, const wbg::BridgeView& B, TMap<FName
 	// stacked from the edge's lower corner up, the capped module at D - 1; each head at its outer edge middle.
 	const double Yaw = B.axis == 0 ? 0.0 : 90.0;
 	const int32 D = FMath::RoundToInt32(B.deck_z);
+	if (B.kind == 1)
+	{
+		// step 3: the brick viaduct (art-age2's bridge_viaduct_*): an arched brick span on every tile between the heads,
+		// a brick pier where the core says the ground is open (viaduct_piers: never over track, a road or a mouth),
+		// stacked from the ground up to the capped module at D - 1, at the tile's start edge as the girder's; brick heads
+		TSet<FIntPoint> Piers;
+		for (const std::pair<int32_t, int32_t>& T : B.piers) { Piers.Add(FIntPoint(T.first, T.second)); }
+		for (int32 i = 0; i < int32(B.span.size()); ++i)
+		{
+			const wbg::BridgeSpanView& S = B.span[i];
+			const FVector2D Start = B.axis == 0 ? FVector2D(S.x, S.y + 0.5) : FVector2D(S.x + 0.5, S.y);
+			// (s3-art-e: a span carries a slim middle pier; where the core leaves no pier, track or a road below, the open
+			// span: one wide arch)
+			const bool bPier = Piers.Contains(FIntPoint(S.x, S.y));
+			Out.FindOrAdd(bPier ? TEXT("bridge_viaduct_span") : TEXT("bridge_viaduct_span_open")).Add(At(Start.X, Start.Y, B.deck_z, Yaw));
+			if (i == 0 || !bPier) { continue; }
+			const int32 G = B.axis == 0 ? FMath::Min(C.point(S.x, S.y), C.point(S.x, S.y + 1)) : FMath::Min(C.point(S.x, S.y), C.point(S.x + 1, S.y));
+			for (int32 k = G; k <= D - 2; ++k) { Out.FindOrAdd(TEXT("bridge_viaduct_pier")).Add(At(Start.X, Start.Y, k, Yaw)); }
+			Out.FindOrAdd(TEXT("bridge_viaduct_pier_top")).Add(At(Start.X, Start.Y, D - 1, Yaw));
+		}
+		for (const wbg::BridgeHeadView& Hd : B.heads)
+		{
+			const FVector2D Dv = Dir8Vec(Hd.toward_span);
+			const FVector2D Outer = FVector2D(Hd.x + 0.5, Hd.y + 0.5) - Dv * 0.5;
+			Out.FindOrAdd(Hd.ramp ? TEXT("bridge_viaduct_head_ramp") : TEXT("bridge_viaduct_head_level")).Add(At(Outer.X, Outer.Y, Hd.ramp ? Hd.z_outer : B.deck_z, 45.0 * Hd.toward_span));
+		}
+		return;
+	}
 	for (int32 i = 0; i < int32(B.span.size()); ++i)
 	{
 		const wbg::BridgeSpanView& S = B.span[i];

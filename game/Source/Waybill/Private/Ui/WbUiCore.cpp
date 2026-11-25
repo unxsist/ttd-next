@@ -709,6 +709,7 @@ void FWbUiPictures::Reset()
 	Pixels.SetNumZeroed(AtlasW * AtlasH * 4);
 	PenX = 1; PenY = 1; RowH = 0;
 	bDirty = true;
+	bFullDirty = true;
 }
 
 float FWbUiPictures::Aspect(FName Name) const
@@ -814,6 +815,8 @@ FWbUiPictures::FSlot FWbUiPictures::Request(FName Name, int32 W, int32 H, int32 
 	Slot.W = W; Slot.H = H; Slot.bValid = true;
 	Slot.UV = FBox2f(FVector2f(float(PenX) / AtlasW, float(PenY) / AtlasH), FVector2f(float(PenX + W) / AtlasW, float(PenY + H) / AtlasH));
 	Slots.Add(Key, Slot);
+	if (!bDirty || bFullDirty) { DirtyX0 = PenX; DirtyY0 = PenY; DirtyX1 = PenX + W; DirtyY1 = PenY + H; }
+	else { DirtyX0 = FMath::Min(DirtyX0, PenX); DirtyY0 = FMath::Min(DirtyY0, PenY); DirtyX1 = FMath::Max(DirtyX1, PenX + W); DirtyY1 = FMath::Max(DirtyY1, PenY + H); }
 	PenX += W + 1;
 	RowH = FMath::Max(RowH, H);
 	bDirty = true;
@@ -838,6 +841,14 @@ void FWbUiPictures::Update()
 {
 	if (!bDirty || !bLoaded) { return; }
 	bDirty = false;
+	// step 3: only the region that changed, once the texture stands (the CPU copy stays whole and outlives the copy)
+	if (Atlas.IsValid() && !bFullDirty && Atlas->GetResource() && DirtyX1 > DirtyX0 && DirtyY1 > DirtyY0)
+	{
+		FUpdateTextureRegion2D* Region = new FUpdateTextureRegion2D(DirtyX0, DirtyY0, DirtyX0, DirtyY0, DirtyX1 - DirtyX0, DirtyY1 - DirtyY0);
+		Atlas->UpdateTextureRegions(0, 1, Region, uint32(AtlasW * 4), 4, Pixels.GetData(), [](uint8*, const FUpdateTextureRegion2D* R) { delete R; });
+		return;
+	}
+	bFullDirty = false;
 	if (!Atlas.IsValid())
 	{
 		UTexture2D* T = UTexture2D::CreateTransient(AtlasW, AtlasH, PF_B8G8R8A8, TEXT("WbUiPictureAtlas"));

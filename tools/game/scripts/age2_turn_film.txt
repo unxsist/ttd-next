@@ -1,0 +1,29 @@
+# game-age2 (step 3): the real turn of the age on the core's M11 fixture: the gate opened by the test hook at the largest
+# town, filmed at 4 frames a second; then the turn on its own at Fast (the fixture again), and the state after it.
+#   tools/game/run.sh age2-film tools/game/scripts/age2_turn_film.txt --res 3440x1440
+fixture m11
+play
+speed 1
+expect age_now = 1
+chain cam town:big -40 34
+waitsec 4
+jshot age2_film_before
+filmui turn 11.5 4
+hook open 5
+waitsec 12.5
+expect age_now = 2
+expect turn houses >= 1
+expect turn sources >= 4
+expect cue music/age_turn >= 1
+jshot age2_film_after
+action research_open
+waitsec 2
+jshot age2_film_tree2
+action research_page_0
+waitsec 1.5
+jshot age2_film_tree1
+action research_close
+chain cam claypit:0 -40 30
+waitsec 2
+jshot age2_film_claypit
+quit

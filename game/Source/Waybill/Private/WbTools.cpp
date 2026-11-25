@@ -733,6 +733,20 @@ void FWbTools::Tick()
 			const wbg::Tile T = Game->Core().tile(HoverTile.X, HoverTile.Y);
 			PickStation = T.station;
 			PickDepot = T.depot;
+			// step 3 round 2 (the second tester's moment 5): a click just past a platform's end (the land beside the
+			// last tile, under a roof seen from the camera) still takes the station: the nearest one within a tile
+			if (!PickStation && !PickDepot)
+			{
+				for (int32 Dy = -1; Dy <= 1 && !PickStation; ++Dy)
+				{
+					for (int32 Dx = -1; Dx <= 1 && !PickStation; ++Dx)
+					{
+						const int32 X = HoverTile.X + Dx, Y = HoverTile.Y + Dy;
+						if (X < 0 || Y < 0 || X >= Game->Core().width() || Y >= Game->Core().height()) { continue; }
+						PickStation = Game->Core().tile(X, Y).station;
+					}
+				}
+			}
 		}
 		if (bHasPreview) { ClearShown(); }
 		UpdateHint();

@@ -24,6 +24,7 @@ struct FWbAgeState
 	TMap<uint64, int32> Aboard;             // train * 256 + good -> amount aboard
 	TMap<int32, int64> StockWas;            // good -> the stock's count
 	int32 ExecSeen = 0;
+	int32 SerialSeen = 0;     // step 3 round 2: UWbGame::ExecSerial last frame
 	TSet<uint32> CrawlWas;
 	TMap<uint32, bool> WorkingWas;
 	TMap<uint32, bool> DormantWas;
@@ -418,8 +419,10 @@ void FWbChain::FillAge(float Dt)
 
 	// ---- the stock: what the events above do not explain was spent (a build), given back (undo) or burnt (fuel) ----
 	const FWbTools& Tl = Game->Tools();
-	const bool bExec = Tl.ExecCount != St.ExecSeen;
+	// (every command of the player's counts: the tools', a panel's, a script's; UWbGame::Exec counts them all)
+	const bool bExec = Tl.ExecCount != St.ExecSeen || Game->ExecSerial != St.SerialSeen;
 	St.ExecSeen = Tl.ExecCount;
+	St.SerialSeen = Game->ExecSerial;
 	if (bExec) { St.ActAt = Now; }
 	for (const FWbGood& Gd : GoodsV)
 	{
@@ -800,7 +803,7 @@ void FWbChain::FillAge(float Dt)
 			// turned): a real change of the goal, never a flicker
 			int32 Open = 0;
 			for (const FWbNode& Nn : NodesV) { Open += Nn.State == EWbNodeState::Open ? 1 : 0; }
-			const uint32 Ex = uint32(Game->ExecSerial) + uint32(Game->Panel) * 7919u + uint32(Game->PanelId) * 31u + uint32(Open) * 104729u + uint32(SelectedV) * 15485863u + uint32(AgeV) * 179424673u;
+			const uint32 Ex = uint32(Game->ExecSerial) + uint32(Game->Panel) * 7919u + uint32(Game->PanelId) * 31u + uint32(Open) * 104729u + uint32(SelectedV) * 15485863u + uint32(AgeV) * 179424673u + (bFirstDone ? 1u : 0u) * 2654435761u + (bBrickDone ? 1u : 0u) * 40503u + (bSteelDone ? 1u : 0u) * 69069u;     // (a chain done: the first planks, bricks, steel)
 			if (GuideV.Step != St.ShownGuide.Step || GuideV.Button != St.ShownGuide.Button)
 			{
 				if (GuideV.Step != St.CandStep || GuideV.Button != St.CandButton) { St.CandStep = GuideV.Step; St.CandButton = GuideV.Button; St.CandSince = Now; }

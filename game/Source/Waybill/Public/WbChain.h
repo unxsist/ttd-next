@@ -551,6 +551,12 @@ struct FWbTurn
 	double CamDist0 = 0.0, CamDist1 = 0.0;
 	FVector CamWrote = FVector::ZeroVector;
 	double CamWroteDist = 0.0;
+	/** step 3 round 2 (the second tester): at the goal card's return the camera goes on to the guide's first thing to
+	 *  build (the brickworks' ghost with its clay pit in view) and stays there; none: back to where it was. */
+	bool bCam2 = false, bCam2Set = false;
+	FVector CamFocus2 = FVector::ZeroVector;
+	double CamDist2 = 0.0;
+	double CamAcross0 = 40.0;     // tiles across the view when the turn began
 	/** 0 before At, rising to 1 over Dur seconds after; 1 once done or skipped (or when no turn plays). */
 	float Beat(float At, float Dur) const { return bOn ? FMath::Clamp((T - At) / FMath::Max(0.001f, Dur), 0.0f, 1.0f) : 1.0f; }
 	/** True while the turn plays and its clock has not reached At. */

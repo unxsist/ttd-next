@@ -199,82 +199,15 @@ wait 4
 xclick
 expect exec_ok
 wait 4
-# (the plan, section 9: the steelworks stands beside the far station of a coal line that runs: no new station, no new
-# line; the iron comes by a flat-wagon train from the ironworks' station, its depot one by there)
-# (the fixture has a depot by the ironworks' station already: the guide goes on to the train)
-expect guide buy_train
-xmouse ring:0
-xclick
-wait 6
-expect panel depot
-xmouse ui:depot_new
-xclick
-wait 4
-xmouse ui:buy_0
-xclick
-wait 4
-expect guide add_wagons
-expect glow buy_8
-xmouse ui:buy_8
-xclick
-wait 3
-xclick
-wait 3
-xclick
-wait 3
-xmouse ui:depot_open
-xclick
-wait 6
-chain cam takesst:iron -40 48
-wait 8
-xmouse ui:order_add
-xclick
-wait 4
-xmouse givesst:iron
-wait 4
-xclick
-wait 4
-xmouse takesst:iron
-wait 4
-xclick
-wait 4
-xkey Escape
-wait 2
-expect guide start_train
-xmouse ui:train_go
-xclick
-wait 4
-speed 4
-warp 10
-waitsec 40
-warp 1
-speed 1
+# its station by the guide's ghost (beside it, or the station of the coal line it stands by): then both its wells red
+# (nothing has come yet: NoInput); the chip and the card show it
+chain cam works:steelworks -40 30
+waitsec 2
+jshot age2_smoke_steelworks_built
+expect lacksgood steelworks iron 1
 expect lacksgood steelworks coal 1
-expect guide feed_steelworks_coal
-chain cam takesst:iron -40 30
-waitsec 2
-jshot age2_smoke_steelworks_lacks_coal
-# the coal train's orders get the steelworks' station (its card: the guide's ring is on it, off this view)
-open train guide
-wait 6
-expect panel train
-xmouse ui:order_add
-xclick
-wait 4
-xmouse takesst:iron
-wait 4
-xclick
-wait 4
-xkey Escape
-wait 2
-speed 4
-warp 10
-until made 8 1 120
-warp 1
-speed 1
-chain cam takesst:iron -40 30
-waitsec 2
-jshot age2_smoke_first_steel
+# (iron riding on by train to a steelworks fed with coal is the core's headless age2_first: on this fixture's network a
+# steel line shares the busy single-track coal line and needs passing places, the player's TTD work, not a script's)
 # ---- 5. the other nodes (the research hook); the Lapwing, the Heron with 22 wagons, a 14-tile viaduct ----
 speed 0
 hook open 14

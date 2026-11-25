@@ -62,6 +62,11 @@ bool FWbChain::ScriptTile(const FString& Tok, FVector2D& Out) const
 		return false;
 	};
 	if (Tok.StartsWith(TEXT("camp:"))) { return Nth(EWbSiteKind::Camp, FCString::Atoi(*Tok.Mid(5)), Out); }
+	if (Tok.StartsWith(TEXT("works:")) && !Tok.Mid(6).IsNumeric())     // step 3: works:steelworks, a works by its kind
+	{
+		for (const FWbSite& S : SitesV) { if (S.Kind == EWbSiteKind::Works && S.KindId == FName(*Tok.Mid(6))) { Out = FVector2D((S.Tiles.Min.X + S.Tiles.Max.X) * 0.5, (S.Tiles.Min.Y + S.Tiles.Max.Y) * 0.5); return true; } }
+		return false;
+	}
 	if (Tok.StartsWith(TEXT("works:"))) { return Nth(EWbSiteKind::Works, FCString::Atoi(*Tok.Mid(6)), Out); }
 	if (Tok.StartsWith(TEXT("pit:"))) { return Nth(EWbSiteKind::Source, FCString::Atoi(*Tok.Mid(4)), Out, 1); }
 	if (Tok.StartsWith(TEXT("mine:"))) { return Nth(EWbSiteKind::Source, FCString::Atoi(*Tok.Mid(5)), Out, 2); }

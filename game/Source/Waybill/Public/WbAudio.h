@@ -147,6 +147,7 @@ private:
 	{
 		float LastTrav = -1.0f, Phase = 0.0f, JointAcc = 0.0f, LastSpeed = 0.0f, Gain = 0.0f;
 		bool bStanding = false, bBraked = false, bKnown = false, bInDepot = false, bEngine = false;
+		bool bDiesel = false, bCrawl = false;     // s3b: the third age's diesels (their engine note, their horn)
 		double WhistleAt = -100.0, TootAt = -100.0;
 		int32 Beat = 0;
 		FVector Pos = FVector::ZeroVector;
@@ -184,6 +185,9 @@ private:
 	TArray<float> BedVol;
 	TArray<float> HissVol;
 	TArray<uint32> HissTrain;
+	UPROPERTY(Transient) TArray<TObjectPtr<UAudioComponent>> Run;     // s3b: a diesel's engine note per voice
+	TArray<float> RunVol;
+	TArray<bool> RunCrawl;
 	TMap<FString, int32> LastPick;
 	TMap<FString, double> LastPlayed;
 	TMap<uint32, FEar> Ears;

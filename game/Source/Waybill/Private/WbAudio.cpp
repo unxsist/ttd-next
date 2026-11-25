@@ -48,6 +48,17 @@ public:
 	virtual const FString& GetListenerName() const override { static const FString N(TEXT("WbAudioTap")); return N; }
 };
 
+namespace
+{
+	// s3b, stage c (the third age): a diesel engine. wbg::is_diesel (s4a-game's core) when the core has it, found by
+	// argument-dependent lookup at compile time; else the kinds s4a-game gave (Wagtail 15, Swift 16 and 17, Godwit 18 and
+	// 19). The Wagtail is the small one (its own short horn).
+	template <typename K> auto WbDieselImpl(int, K Kind) -> decltype(bool(is_diesel(Kind))) { return is_diesel(Kind); }
+	template <typename K> bool WbDieselImpl(long, K Kind) { const int32 N = int32(Kind); return N >= 15 && N <= 19; }
+	bool WbIsDiesel(wbg::VehicleKind Kind) { return WbDieselImpl(0, Kind); }
+	bool WbIsSmallDiesel(wbg::VehicleKind Kind) { return WbIsDiesel(Kind) && int32(Kind) == 15; }
+}
+
 namespace { TMap<FString, int32>& GCueCountsRef() { static TMap<FString, int32> M; return M; } int32& GCueCountsRef(const TCHAR* Name) { return GCueCountsRef().FindOrAdd(Name); } }     // step 3: the named cues asked for
 
 namespace
@@ -224,6 +235,16 @@ void UWbAudio::OnWorldBeginPlay(UWorld& InWorld)
 		}
 		Hiss.Add(C);
 		HissVol.Add(0.0f);
+		// s3b (the third age): a diesel's engine note, one loop per voice beside the hiss (made only when the sound exists)
+		UAudioComponent* R = nullptr;
+		if (USoundWave* RW = Wave(TEXT("age3/diesel_run_loop"), true))
+		{
+			R = UGameplayStatics::CreateSound2D(&InWorld, RW, 0.001f, 1.0f, 0.0f, nullptr, false, false);
+			if (R) { R->bIsUISound = false; R->bAllowSpatialization = true; R->AttenuationSettings = Spatial; }
+		}
+		Run.Add(R);
+		RunVol.Add(0.0f);
+		RunCrawl.Add(false);
 		HissTrain.Add(0);
 	}
 
@@ -299,6 +320,7 @@ void UWbAudio::Deinitialize()
 	if (GAudio == this) { GAudio = nullptr; }
 	for (UAudioComponent* C : BedComps) { if (C) { C->Stop(); } }
 	for (UAudioComponent* C : Hiss) { if (C) { C->Stop(); } }
+	for (UAudioComponent* C : Run) { if (C) { C->Stop(); } }
 	if (MusicComp) { MusicComp->Stop(); }
 	Super::Deinitialize();
 }
@@ -521,6 +543,12 @@ void UWbAudio::OnTrainStart(uint32 TrainId, const FVector& At)
 	const float G = A->ViewGain(At);
 	if (G < FWbTune::Get().F(TEXT("audio.train_min_gain"), 0.03f)) { return; }
 	E.TootAt = A->Now;
+	if (E.bDiesel)
+	{
+		// s3b (the third age): a diesel starting from a signal: its short horn, quietly (nothing until it exists)
+		if (A->Wave(TEXT("age3/diesel_horn_small_01"), true)) { A->Play(TEXT("age3/diesel_horn_small"), FWbTune::Get().F(TEXT("audio.start_toot"), 0.45f) * FWbTune::Get().F(TEXT("audio.diesel_horn"), 0.5f) * G, A->Rng.FRandRange(0.97f, 1.03f), &At, TEXT("trains")); }
+		return;
+	}
 	A->Play(TEXT("train/start_toot"), FWbTune::Get().F(TEXT("audio.start_toot"), 0.45f) * G, A->Rng.FRandRange(0.96f, 1.04f), &At, TEXT("trains"));
 }
 
@@ -734,6 +762,8 @@ void UWbAudio::TickTrains(float Dt)
 		const float Speed = Tr.speed_tiles_per_s;
 		const bool bEngine = wbg::is_engine(V.kind);
 		E.bEngine = bEngine;
+		const bool bDiesel = bEngine && WbIsDiesel(V.kind);
+		E.bDiesel = bDiesel;
 		const wbg::TrainInfo Info = C.train(Tr.id);
 		const bool bStanding = Info.standing;
 		const bool bAudible = E.Gain > T.F(TEXT("audio.train_min_gain"), 0.03f) && !E.bInDepot;
@@ -750,7 +780,15 @@ void UWbAudio::TickTrains(float Dt)
 					// step 3: the Lapwing's own higher whistle (age2/whistle_express) when it is made
 					const bool bExpress = V.kind == wbg::VehicleKind::ExpressEngine && Wave(TEXT("age2/whistle_express"), true);
 					if (V.kind == wbg::VehicleKind::ExpressEngine) { ++GCueCountsRef(TEXT("age2/whistle_express")); }
-					Play(bExpress ? TEXT("age2/whistle_express") : TEXT("train/steam_whistle"), 0.5f * E.Gain, Rng.FRandRange(0.97f, 1.03f), &E.Pos, TEXT("trains"));
+					if (bDiesel)
+					{
+						// s3b (the third age): a diesel's horn, the Wagtail's short one; nothing until the horns exist (never a
+						// steam whistle on a diesel)
+						const TCHAR* Horn = WbIsSmallDiesel(V.kind) ? TEXT("age3/diesel_horn_small") : TEXT("age3/diesel_horn");
+						++GCueCountsRef(Horn);
+						if (Wave(FString(Horn) + TEXT("_01"), true) || Wave(Horn, true)) { Play(Horn, T.F(TEXT("audio.diesel_horn"), 0.5f) * E.Gain, Rng.FRandRange(0.98f, 1.02f), &E.Pos, TEXT("trains")); }
+					}
+					else { Play(bExpress ? TEXT("age2/whistle_express") : TEXT("train/steam_whistle"), 0.5f * E.Gain, Rng.FRandRange(0.97f, 1.03f), &E.Pos, TEXT("trains")); }
 					E.WhistleAt = Now;
 				}
 				E.bBraked = false;
@@ -765,10 +803,12 @@ void UWbAudio::TickTrains(float Dt)
 		E.bKnown = true;
 		const float SpeedN = FMath::Clamp(Speed / T.F(TEXT("audio.train_fast_tps"), 3.0f), 0.0f, 1.0f);
 		E.LastSpeed = Speed;
+		E.bCrawl = bEngine && (Crawling.Contains(Tr.id) || WbCrawls(0, Game->Chain(), Tr.id));
 		if (!bAudible || !bRunning || !bEngine || Speed < 0.03f) { continue; }
-		// the exhaust: beats at a rate that follows the speed; hard pulling away, softer at speed
+		// the exhaust: beats at a rate that follows the speed; hard pulling away, softer at speed (s3b: a diesel has no
+		// beats: its engine note is a loop of the voices below; only the wheels over the joints)
 		const float Rate = FMath::Min(T.F(TEXT("audio.chuff_max"), 7.0f), T.F(TEXT("audio.chuff_min"), 1.6f) + T.F(TEXT("audio.chuff_per_tps"), 2.4f) * Speed);
-		E.Phase += Rate * Dt;
+		E.Phase += bDiesel ? 0.0f : Rate * Dt;
 		if (E.Phase >= 1.0f)
 		{
 			E.Phase = FMath::Fmod(E.Phase, 1.0f);
@@ -814,7 +854,39 @@ void UWbAudio::TickTrains(float Dt)
 			const FEar& E = Ears.FindChecked(Order[v].Value);
 			if (HissTrain[v] != Order[v].Value) { HissTrain[v] = Order[v].Value; }
 			Hc->SetWorldLocation(E.Pos);
-			if (!E.bInDepot && E.bEngine) { Target = E.Gain * (E.LastSpeed < 0.05f ? 1.0f : T.F(TEXT("audio.hiss_running"), 0.15f)); }
+			if (!E.bInDepot && E.bEngine && !E.bDiesel) { Target = E.Gain * (E.LastSpeed < 0.05f ? 1.0f : T.F(TEXT("audio.hiss_running"), 0.15f)); }
+			// s3b (the third age): a diesel's engine note: idling standing, rising in pitch and level with the speed; a low
+			// uneven labouring idle while it crawls for want of diesel
+			if (v < Run.Num() && Run[v])
+			{
+				UAudioComponent* Rc = Run[v];
+				float RT = 0.0f, Pitch = 1.0f;
+				if (!E.bInDepot && E.bDiesel && bRunning)
+				{
+					const float SpeedN = FMath::Clamp(E.LastSpeed / T.F(TEXT("audio.train_fast_tps"), 3.0f), 0.0f, 1.0f);
+					RT = E.Gain * (E.LastSpeed < 0.05f ? T.F(TEXT("audio.diesel_idle"), 0.5f) : FMath::Lerp(0.75f, 1.0f, SpeedN)) * (E.bCrawl ? T.F(TEXT("audio.crawl"), 0.6f) : 1.0f);
+					Pitch = E.bCrawl ? 0.9f : (E.LastSpeed < 0.05f ? 0.85f : FMath::Lerp(0.9f, 1.3f, SpeedN));
+				}
+				const bool bWantCrawl = E.bCrawl && Wave(TEXT("age3/diesel_crawl_loop"), true);
+				if (bWantCrawl != RunCrawl[v] && RunVol[v] < 0.01f)
+				{
+					RunCrawl[v] = bWantCrawl;
+					if (USoundWave* W = Wave(bWantCrawl ? TEXT("age3/diesel_crawl_loop") : TEXT("age3/diesel_run_loop"), true)) { Rc->Stop(); Rc->SetSound(W); }
+				}
+				if (bWantCrawl != RunCrawl[v]) { RT = 0.0f; }     // fade out, then the other loop
+				Rc->SetWorldLocation(E.Pos);
+				RunVol[v] = Smooth(RunVol[v], RT, Dt, 0.5f);
+				Rc->SetPitchMultiplier(Pitch);
+				Rc->SetVolumeMultiplier(FMath::Max(0.001f, RunVol[v] * GroupGain(TEXT("trains")) * T.F(TEXT("audio.diesel_run"), 0.3f)));
+				if (RunVol[v] > 0.002f && !Rc->IsPlaying()) { Rc->Play(Rng.FRandRange(0.0f, 2.0f)); }
+				else if (RunVol[v] <= 0.002f && Rc->IsPlaying()) { Rc->Stop(); }
+			}
+		}
+		else if (v < Run.Num() && Run[v])
+		{
+			RunVol[v] = Smooth(RunVol[v], 0.0f, Dt, 0.5f);
+			Run[v]->SetVolumeMultiplier(FMath::Max(0.001f, RunVol[v] * GroupGain(TEXT("trains")) * T.F(TEXT("audio.diesel_run"), 0.3f)));
+			if (RunVol[v] <= 0.002f && Run[v]->IsPlaying()) { Run[v]->Stop(); }
 		}
 		HissVol[v] = Smooth(HissVol[v], Target, Dt, 0.4f);
 		Hc->SetVolumeMultiplier(FMath::Max(0.001f, HissVol[v] * Gain));

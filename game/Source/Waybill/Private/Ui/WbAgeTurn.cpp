@@ -50,9 +50,15 @@ void FWbHud::TurnTicket(const FWbRect& R, int32 Face, float Stamps)
 	D.Paper(R.Inset(2.0f));
 	// the numeral in its ring at the left (the new age: teal, or the age's own printed ticket when the art has it)
 	const float Rs = R.H - 26.0f;
-	const FWbRect Nr(R.X + 16.0f, R.Y + 13.0f, Rs, Rs);
+	FWbRect Nr(R.X + 16.0f, R.Y + 13.0f, Rs, Rs);
 	const FName Art(*FString::Printf(TEXT("age_ticket_%d"), Age + 1));
-	if (Face == 1 && FWbUiPictures::Get().Has(Art)) { D.Picture(Art, Nr.Inset(-4.0f)); }
+	if (Face == 1 && FWbUiPictures::Get().Has(Art))
+	{
+		// the art's own ticket of the age (s3-art-c), at its own shape and the card's height
+		const float Ph = R.H - 16.0f, Pw = FMath::Min(R.W * 0.4f, Ph * FMath::Max(0.5f, FWbDraw::PictureAspect(Art)));
+		Nr = FWbRect(R.X + 10.0f, R.Y + 8.0f, Pw, Ph);
+		D.Picture(Art, Nr);
+	}
 	else
 	{
 		D.Fill(Nr, Face == 1 ? L.Accent : L.CardSolid, Rs * 0.5f);

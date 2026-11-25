@@ -55,7 +55,7 @@ namespace
 {
 	/** 3b (M14): what each guide step is for, at most five words, never what to click. Dutch through
 	 * WbT (Content/Ui/Lang/nl_3b_guide.txt). The table is the status file's (the notes of step 3b). */
-	FString WbCaptionFor(const FWbGuide& Gd, const FWbChain& Ch)
+	FString WbCaptionFor(const FWbGuide& Gd, const FWbChain& Ch, bool bWorksMap)
 	{
 		static const TMap<FName, const TCHAR*> Captions = {
 			{ TEXT("serve_camp"), TEXT("Logs load here") }, { TEXT("place_sawmill"), TEXT("Logs become planks here") },
@@ -82,8 +82,12 @@ namespace
 		{
 			// the wait: the good it waits for coming in (its name: the stock's own word)
 			const FWbGood* G = Ch.Good(Gd.PayGood);
-			return G ? FString::Printf(TEXT("%s %s"), *WbT(G->Name), *WbT(TEXT("coming in"))) : WbT(TEXT("Goods coming in"));
+			// (the verb with the good: planks, coal, bricks and people are many; iron, ore, clay, steel one)
+			const bool bMany = G && (G->Id == TEXT("timber") || G->Id == TEXT("coal") || G->Id == TEXT("bricks") || G->Id == TEXT("passengers") || G->Id == TEXT("logs"));
+			return G ? FString::Printf(TEXT("%s %s"), *WbT(G->Name), *WbT(bMany ? TEXT("are coming in") : TEXT("is coming in"))) : WbT(TEXT("Goods coming in"));
 		}
+		// 3b (rule 25): on a map with works on it the first line's sawmill stands there: what it is
+		if (bWorksMap && Gd.LineNo == 1 && Gd.Step == FName(TEXT("serve_works"))) { return WbT(TEXT("Planks are made here")); }
 		if (const TCHAR* const* C = Captions.Find(Gd.Step)) { return WbT(*C); }
 		return FString();
 	}
@@ -97,7 +101,7 @@ void FWbHud::FirstRow()
 	const FWbLook& L = D.L;
 	const float Ps = 40.0f, As = 14.0f, Gap = 5.0f, Pad = 10.0f, Bs = 30.0f;
 	const int32 N = Gd.Links.Num();
-	const FString Cap = WbCaptionFor(Gd, Game->Chain());
+	const FString Cap = WbCaptionFor(Gd, Game->Chain(), Game->Core().works_map());
 	const float CapH = Cap.IsEmpty() ? 0.0f : 24.0f;     // 3b: the caption under the row
 	const float Wd = Pad * 2.0f + N * Ps + (N - 1) * (As + 2.0f * Gap) + 12.0f + Bs, Ht = Ps + 2.0f * Pad + 6.0f + CapH;
 	const float Bottom = GoalRect.W > 0.0f ? GoalRect.Y - 10.0f : H - L.BarBottom - 150.0f;
@@ -419,7 +423,7 @@ void FWbHud::GuideCaption()
 	// 3b: the age's leads (no chain row): the caption as a slip on the goal card's top edge
 	const FWbGuide& Gd = Game->Chain().Guide();
 	if (Gd.bFirst || Gd.Step.IsNone() || Gd.bQuiet || GoalRect.W <= 0.0f || Game->Chain().IsSandbox()) { return; }
-	const FString Cap = WbCaptionFor(Gd, Game->Chain());
+	const FString Cap = WbCaptionFor(Gd, Game->Chain(), Game->Core().works_map());
 	if (Cap.IsEmpty()) { return; }
 	const FWbLook& L = D.L;
 	const FWbFont F = L.Name(14.0f);

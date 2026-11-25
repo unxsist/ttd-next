@@ -1587,6 +1587,8 @@ void FWbHud::Signs()
 	{
 		const bool bLit = S.Id == SignHover || (bPick && S.Id == T.PickStation) || (Game->Panel == EWbPanel::Station && Game->PanelId == S.Id);
 		D.Shadow(S.R, FWbShadowLayer{ 0.0f, 1.0f, 4.0f, FWbCol(0.16f, 0.11f, 0.05f, 0.26f) }, 4.0f);
+		// step 3 round 2 (the newcomer's finding 7): while stops are picked every station is ringed: these are what a click takes
+		if (bPick) { const float Br = 0.5f + 0.5f * FMath::Sin(float(FPlatformTime::Seconds()) * 4.0f); D.Stroke(S.R.Inset(-4.0f), D.L.Accent.WithA(0.45f + 0.45f * Br), 3.0f, 2.5f, false); }
 		D.Tag(S.R, bLit ? FWbCol::Hex(0xFFFDF8, 0.98f) : D.L.Card.WithA(0.95f), bLit ? D.L.Accent : D.L.Edge);     // ticket: a slip of card
 		Pn.BoldIcon(FName(TEXT("station")), S.R.X + 7.0f, S.R.Y + 5.0f, 14.0f, bLit ? D.L.Accent : D.L.Ink2);
 		FString Name;

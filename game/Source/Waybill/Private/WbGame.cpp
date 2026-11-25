@@ -718,6 +718,7 @@ bool UWbGame::OnKey(const FKey& Key, bool bDown, bool bCtrl, bool bShift, bool b
 	if (Key == EKeys::Escape)
 	{
 		if (Screen == EWbScreen::None && ChainPtr && ChainPtr->Turn().bOn && !ChainPtr->Turn().bSkipped) { ChainPtr->TurnSkip(); }     // step 3: the turn of an age first (its end state at once)
+		else if (Screen == EWbScreen::None && FPlatformTime::Seconds() - PickEndedAt < 1.5) { PickEndedAt = -1e9; }     // step 3 round 2: the Esc meant for the picking that has just ended by itself
 		else if (Screen == EWbScreen::None && HudPtr && HudPtr->IsStockPanelOpen()) { HudPtr->StockPanelOpen(false); }     // n4-stock: the stock panel first
 		else if (Screen == EWbScreen::Settings) { SetScreen(ScreenBack); }
 		else if (Screen == EWbScreen::Menu) { if (bInGame) { SetScreen(EWbScreen::None); } }
@@ -828,8 +829,12 @@ void UWbGame::AddOrderPicked(uint32 Station, uint32 Depot)
 	C.index = SelOrder;   // insert before the selected line, else at the end
 	C.flag = Depot != 0;
 	C.target = Depot ? Depot : Station;
+	const size_t Before = CoreSim->orders(PanelId).size();
 	const wbg::Result R = PanelExec(C);
 	if (R.ok && SelOrder >= 0) { ++SelOrder; }
+	// step 3 round 2 (the newcomer's finding 7): a new train's second stop ends the picking by itself (a further click
+	// on the map added a third stop); an Esc pressed just after does nothing more (the card stays open)
+	if (R.ok && Before == 1 && ToolsPtr->GetTool() == EWbTool::Pick) { ToolsPtr->SetTool(EWbTool::None); PickEndedAt = FPlatformTime::Seconds(); }
 }
 
 FString UWbGame::StationName(uint32 Id) const

@@ -1,0 +1,171 @@
+# Step 3 round 2 (game-age2): the newcomer's first chain as she played it (the notes of step 3-newcomer): seed 7 through the
+# player's New map, real input only, following only what glows or stands as a ghost, picking the glowing button first
+# each time, the sawmill's station placed two tiles off on purpose (beyond the ghost's snap), to the first research node.
+#   tools/game/run.sh nc tools/game/scripts/newcomer_first.txt --res 3440x1440
+world camps 1
+world mines 1
+newmap_player 7
+waitsec 10
+speed 1
+jshot nc_first_screen
+# ---- the station by the camp: the glowing button first, then the ghost it points at (it stays, ringed, the target)
+expect guide serve_camp
+expect pulse tool_station
+xmouse ui:tool_station
+xclick
+wait 6
+expect tool station
+expect cmdghost station
+chain cam ghost:0 -40 30
+waitsec 1.5
+xmouse 1700 300
+wait 6
+jshot nc_f1_tool_keeps_ghost
+xmouse ghost:0
+wait 6
+jshot nc_f1_ghost_lit_under_tool
+xclick
+expect exec_ok
+expect stations 1
+wait 6
+# ---- the sawmill: the glowing button, the glowing tile in its tray, the ghost
+expect guide place_sawmill
+expect pulse tool_works
+xmouse ui:tool_works
+xclick
+wait 6
+xmouse ui:works_kind_0
+xclick
+wait 4
+chain cam ghost:0 -40 34
+waitsec 1.5
+xmouse ghost:0
+wait 6
+xclick
+expect exec_ok
+expect works 1
+wait 6
+# ---- the sawmill's station, placed two tiles off on purpose (her own way)
+expect guide serve_works
+expect pulse tool_station
+xmouse ui:tool_station
+xclick
+wait 6
+chain offghost 2
+chain cam plan:off0 -40 30
+waitsec 1.5
+xdrag plan:off0 plan:off1 16
+expect exec_ok
+expect stations 2
+wait 6
+jshot nc_f6_station_placed_off
+xkey Escape
+wait 4
+# ---- the line: the dotted way is a ghost: the glowing Track button, then one click on the dots
+expect guide lay_track
+expect cmdghost hint
+expect pulse tool_track
+xmouse ui:tool_track
+xclick
+wait 6
+chain cam hint:0 -40 40
+waitsec 1.5
+xmouse hint:0
+wait 6
+jshot nc_f2_dotted_way_lit
+xclick
+expect exec_ok
+wait 8
+xkey Escape
+wait 4
+# ---- the depot
+expect guide build_depot
+expect pulse tool_depot
+xmouse ui:tool_depot
+xclick
+wait 6
+chain cam ghost:0 -40 26
+waitsec 1.5
+xmouse ghost:0
+wait 6
+xclick
+expect exec_ok
+expect depots 1
+xkey Escape
+wait 6
+# ---- the train, by the glowing buttons
+expect guide buy_train
+xmouse ring:0
+xclick
+wait 8
+expect panel depot
+xmouse ui:depot_new
+xclick
+wait 4
+xmouse ui:buy_0
+xclick
+wait 4
+expect guide add_wagons
+xmouse ui:buy_5
+xclick
+wait 3
+xclick
+wait 3
+xmouse ui:depot_open
+xclick
+wait 8
+chain cam takesst:logs -40 44
+wait 8
+xmouse ui:order_add
+xclick
+wait 4
+xmouse givesst:logs
+wait 4
+xclick
+wait 4
+xmouse takesst:logs
+wait 4
+xclick
+wait 6
+jshot nc_f7_picking_ended
+expect tool none
+xkey Escape
+wait 3
+expect panel train
+expect guide start_train
+xmouse ui:train_go
+xclick
+wait 4
+# ---- the planks deed fills (Fast); then one deed is left: the guide points at its cure
+speed 4
+warp 20
+until made 1 240 900
+warp 1
+speed 1
+waitsec 3
+expect guide second_train
+jshot nc_f3_one_left
+xmouse ring:0
+xclick
+wait 8
+expect panel train
+expect glow train_clone
+jshot nc_f3_clone_glows
+xmouse ui:train_clone
+xclick
+wait 8
+expect guide start_train
+xmouse ui:train_go
+xclick
+wait 4
+xmouse ui:depot_go
+xclick
+wait 4
+speed 4
+warp 10
+until nodeid 1 0 600
+warp 1
+speed 1
+expect nodeid 1 open
+jshot nc_signalling_open
+quit

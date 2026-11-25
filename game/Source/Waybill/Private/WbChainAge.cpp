@@ -1027,7 +1027,15 @@ void FWbChain::FillGuide()
 		const FWbSite* Sw = Ns.works ? SiteById(Ns.works) : nullptr;
 		const FWbTown* T1 = Ns.town ? Town(Ns.town) : nullptr;
 		const FWbTown* T2 = Ns.town2 ? Town(Ns.town2) : nullptr;
-		switch (Ns.kind)
+		// round 4 (the newcomer proof): one deed left and it wants trains: its cure (a clone of the running train, then
+		// its Start) answers before the age's own lead (its case 3 glowed the depot button there)
+		{
+			int32 OpenN = 0;
+			const FWbDeed* One = nullptr;
+			for (const FWbDeed& Dd : NodesV[SelectedV].Deeds) { if (!Dd.bDone) { ++OpenN; One = &Dd; } }
+			if (OpenN == 1 && One && (One->Kind == EWbDeedKind::TrainsRunning || One->Kind == EWbDeedKind::TrainsOwned)) { MoreTrains(-1); }
+		}
+		if (Gd.Step.IsNone()) switch (Ns.kind)
 		{
 		case 1:     // place a works
 			for (const FWbWorksKind& K : WorksKindsV)

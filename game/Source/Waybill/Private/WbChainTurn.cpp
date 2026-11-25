@@ -176,7 +176,10 @@ void FWbChain::TickTurn(float Dt)
 					Tn.CamDist2 = FMath::Min(Tn.CamDist0, Tn.CamDist0 * FMath::Clamp(Span * 1.6, 18.0, 40.0) / FMath::Max(1.0, Tn.CamAcross0));
 				}
 			}
-			const float Out = WbTurnEase(FMath::Clamp(Tn.T / 1.5f, 0.0f, 1.0f)), Back = WbTurnEase(FMath::Clamp((Tn.T - 7.0f) / 1.5f, 0.0f, 1.0f));
+			// (round 4: the second leg, town to the guide's ghost, is a long way: 2.5 s, turn.camera_leg2_s, so it does not
+			// read as a quick pan; the way back when there is no ghost keeps its 1.5 s)
+			const float Leg2 = Tn.bCam2 ? FWbTune::Get().F(TEXT("turn.camera_leg2_s"), 2.5f) : 1.5f;
+			const float Out = WbTurnEase(FMath::Clamp(Tn.T / 1.5f, 0.0f, 1.0f)), Back = WbTurnEase(FMath::Clamp((Tn.T - 7.0f) / Leg2, 0.0f, 1.0f));
 			FVector F; double Dd;
 			if (Tn.bCam2)
 			{
@@ -192,7 +195,7 @@ void FWbChain::TickTurn(float Dt)
 			Tg.Focus.X = F.X; Tg.Focus.Y = F.Y;
 			Tg.Dist = Dd;
 			Tn.CamWrote = Tg.Focus; Tn.CamWroteDist = Tg.Dist;
-			if (Tn.T >= 8.5f) { Tn.bCam = false; }
+			if (Tn.T >= 7.0f + Leg2) { Tn.bCam = false; }
 		}
 	}
 	if (Tn.T >= Tn.Length)

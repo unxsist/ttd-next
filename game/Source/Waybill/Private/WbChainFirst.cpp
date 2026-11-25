@@ -1348,6 +1348,8 @@ void FWbChain::FillFirst(FWbGuide& Gd)
 			{
 				Gd.Glow.Add(TEXT("order_add"));
 				if (!(Game->Panel == EWbPanel::Train && Game->PanelId == Gd.Train)) { Gd.Button = TEXT("trains"); TrainRing(Gd.Train); }
+				// round 4: with its card open, the steelworks' station ringed: the stop to pick (it had nothing to aim at)
+				else if (WorksSt) { Gd.Rings.Reset(); SiteRing(*WorksSt, TEXT("station")); }
 			}
 			Present(TEXT("coal"));
 			return;

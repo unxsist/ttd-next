@@ -1,4 +1,4 @@
-# Step 3b (game-guide): the newcomer's first line, as a newcomer plays it: seed 7 through the player's New map, real
+# Step 3b (game-guide): the newcomer's first line, as a newcomer plays it: seed 7 with works on the map (rule 25), real
 # input only, following only what the guide pins (xfollow: the pinned button first; then with the tool in hand the
 # real acts: a drag over the station's ghost end to end, a drag along each run of the way, a click on each curve, a
 # click on the depot's tile; the ringed depot, the glowing tiles and buttons of the depot and train). A still before
@@ -6,6 +6,7 @@
 #   tools/game/run.sh nc tools/game/scripts/newcomer_first.txt --res 3440x1440
 world camps 1
 world mines 1
+world works 1
 newmap_player 7
 waitsec 10
 speed 1

@@ -188,6 +188,7 @@ void FWbHud::GoalCard()
 	}
 	if (R.Contains(MouseRef) && !bHoverTip && RecipeGood < 0) { Tip(Id, R, N->Name, TEXT("H")); }
 	FirstRow();     // n5-first: the first chain as a row of pictures over the card
+	if (FirstRowRect.W <= 0.0f) { GuideCaption(); }
 }
 
 // ------------------------------------------------------------------------------------------------ round 2: show, don't tell
@@ -292,24 +293,25 @@ bool FWbHud::GuidePinAt(int32 I, FVector& Out) const
 	return true;
 }
 
-void FWbHud::Pin(FVector2f Tip, int32 Index, float Alpha)
+void FWbHud::Pin(FVector2f Tip, int32 Index, float Alpha, bool bUp)
 {
 	const FWbLook& L = D.L;
 	const float B = 0.5f + 0.5f * FMath::Sin(float(Now) * 2.0f * PI / 1.2f + float(Index) * 1.1f);
+	const float Sg = bUp ? -1.0f : 1.0f;     // down the screen is +y: a pin pointing up has its head below
 	const float Bob = 7.0f * B;
-	const FVector2f T(Tip.X, Tip.Y - Bob);
+	const FVector2f T(Tip.X, Tip.Y - Bob * Sg);
 	const float Hr = 11.0f, Stem = 16.0f;
-	const FVector2f Hc(T.X, T.Y - Stem - Hr);
+	const FVector2f Hc(T.X, T.Y - (Stem + Hr) * Sg);
 	D.PushXf(FVector2f(0, 0), 1.0f, FVector2f(0, 0), Alpha);
 	// its shadow on what it points at, smaller as it rises
 	const float Sw = 10.0f - 4.0f * B;
-	D.Fill(FWbRect(Tip.X - Sw, Tip.Y - 2.0f, 2.0f * Sw, 4.0f), FWbCol(0.1f, 0.08f, 0.05f, 0.25f), 2.0f);
-	// the stem: a tapering wedge from the head down to the tip
+	if (!bUp) { D.Fill(FWbRect(Tip.X - Sw, Tip.Y - 2.0f, 2.0f * Sw, 4.0f), FWbCol(0.1f, 0.08f, 0.05f, 0.25f), 2.0f); }
+	// the stem: a tapering wedge from the head to the tip
 	for (int32 k = 0; k < 6; ++k)
 	{
 		const float U = float(k) / 6.0f;
 		const float Wd = (1.0f - U) * 7.0f + 1.5f;
-		const float Y0 = Hc.Y + Hr * 0.6f + (Stem + Hr * 0.4f) * U;
+		const float Y0 = Hc.Y + (Hr * 0.6f + (Stem + Hr * 0.4f) * U) * Sg;
 		D.Lines({ FVector2f(T.X - Wd * 0.5f, Y0), FVector2f(T.X + Wd * 0.5f, Y0) }, L.Accent, 3.4f);
 	}
 	D.Lines({ FVector2f(T.X, Hc.Y), T }, L.Accent, 2.0f);

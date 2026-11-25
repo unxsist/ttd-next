@@ -51,6 +51,44 @@ void FWbHud::GuideCue(const FWbRect& R, float Radius, int32 Index, bool bChevron
 	Pin(FVector2f(R.X + R.W * 0.5f, R.Y - 2.0f), Index);
 }
 
+namespace
+{
+	/** 3b (M14): what each guide step is for, at most five words, never what to click. Dutch through
+	 * WbT (Content/Ui/Lang/nl_3b_guide.txt). The table is the status file's (the notes of step 3b). */
+	FString WbCaptionFor(const FWbGuide& Gd, const FWbChain& Ch)
+	{
+		static const TMap<FName, const TCHAR*> Captions = {
+			{ TEXT("serve_camp"), TEXT("Logs load here") }, { TEXT("place_sawmill"), TEXT("Logs become planks here") },
+			{ TEXT("serve_works"), TEXT("The sawmill takes logs here") }, { TEXT("lay_track"), TEXT("Trains need a way") },
+			{ TEXT("build_depot"), TEXT("Trains are bought here") }, { TEXT("buy_train"), TEXT("An engine pulls the wagons") },
+			{ TEXT("add_wagons"), TEXT("Wagons carry the logs") }, { TEXT("set_orders"), TEXT("Where the train goes") },
+			{ TEXT("cure_orders"), TEXT("A train needs two stops") }, { TEXT("start_train"), TEXT("Send it on its way") },
+			{ TEXT("first_wait"), TEXT("Planks pay for building") }, { TEXT("second_train"), TEXT("More trains, more planks") },
+			{ TEXT("cure_works"), TEXT("These logs need a sawmill") }, { TEXT("cure_to_depot"), TEXT("Wrong wagons: to the depot") },
+			{ TEXT("cure_wagons"), TEXT("Wagons that fit the load") }, { TEXT("signal_line"), TEXT("Signals keep trains apart") },
+			{ TEXT("second_camp"), TEXT("More camps, more logs") }, { TEXT("serve_pit"), TEXT("Coal loads here") },
+			{ TEXT("coal_train"), TEXT("Coal feeds the engines") }, { TEXT("serve_mine"), TEXT("Ore loads here") },
+			{ TEXT("ore_train"), TEXT("Ore for the ironworks") }, { TEXT("place_ironworks"), TEXT("Ore and coal make iron") },
+			{ TEXT("feed_ironworks_ore"), TEXT("The ironworks needs ore") }, { TEXT("feed_ironworks_coal"), TEXT("The ironworks needs coal") },
+			{ TEXT("serve_town"), TEXT("People board here") }, { TEXT("link_towns"), TEXT("People travel between towns") },
+			{ TEXT("passenger_train"), TEXT("Coaches carry the people") }, { TEXT("grow_town"), TEXT("Goods make towns grow") },
+			{ TEXT("more_stations"), TEXT("Reach more places") }, { TEXT("wait_faster"), TEXT("This speeds up the goal") },
+			{ TEXT("choose_node"), TEXT("Choose what comes next") }, { TEXT("serve_clay"), TEXT("Clay loads here") },
+			{ TEXT("place_brickworks"), TEXT("Clay becomes bricks here") }, { TEXT("clay_train"), TEXT("Clay for the brickworks") },
+			{ TEXT("bricks_to_town"), TEXT("Bricks make towns grow") }, { TEXT("place_steelworks"), TEXT("Iron and coal make steel") },
+			{ TEXT("iron_train"), TEXT("Iron for the steelworks") }, { TEXT("feed_steelworks_coal"), TEXT("The steelworks needs coal") },
+		};
+		if (Gd.Step == FName(TEXT("wait_goods")))
+		{
+			// the wait: the good it waits for coming in (its name: the stock's own word)
+			const FWbGood* G = Ch.Good(Gd.PayGood);
+			return G ? FString::Printf(TEXT("%s %s"), *WbT(G->Name), *WbT(TEXT("coming in"))) : WbT(TEXT("Goods coming in"));
+		}
+		if (const TCHAR* const* C = Captions.Find(Gd.Step)) { return WbT(*C); }
+		return FString();
+	}
+}
+
 void FWbHud::FirstRow()
 {
 	FirstRowRect = FWbRect();
@@ -59,7 +97,9 @@ void FWbHud::FirstRow()
 	const FWbLook& L = D.L;
 	const float Ps = 40.0f, As = 14.0f, Gap = 5.0f, Pad = 10.0f, Bs = 30.0f;
 	const int32 N = Gd.Links.Num();
-	const float Wd = Pad * 2.0f + N * Ps + (N - 1) * (As + 2.0f * Gap) + 12.0f + Bs, Ht = Ps + 2.0f * Pad + 6.0f;
+	const FString Cap = WbCaptionFor(Gd, Game->Chain());
+	const float CapH = Cap.IsEmpty() ? 0.0f : 24.0f;     // 3b: the caption under the row
+	const float Wd = Pad * 2.0f + N * Ps + (N - 1) * (As + 2.0f * Gap) + 12.0f + Bs, Ht = Ps + 2.0f * Pad + 6.0f + CapH;
 	const float Bottom = GoalRect.W > 0.0f ? GoalRect.Y - 10.0f : H - L.BarBottom - 150.0f;
 	const FWbRect R(L.Margin - 6.0f, FMath::RoundToFloat(Bottom - Ht), Wd, Ht);
 	FirstRowRect = R;
@@ -97,23 +137,19 @@ void FWbHud::FirstRow()
 		const FName LinkId(*FString::Printf(TEXT("first_link_%d"), i));
 		Ctls.Add({ LinkId, Pr, false, true });
 		Tip(LinkId, Pr, LinkName(Lk.Id), FString());
-		if (bPresent)
-		{
-			const float B = 0.5f + 0.5f * FMath::Sin(float(Now) * 2.0f * PI / 1.4f);
-			const float Dr = 11.0f, Cx2 = Pr.X + Ps * 0.5f, Cy2 = R.Y - 14.0f - 4.0f * B;
-			const FWbRect Disc(Cx2 - Dr, Cy2 - Dr, 2.0f * Dr, 2.0f * Dr);
-			for (const FWbShadowLayer& Sh : L.ShadowTight) { D.Shadow(Disc, Sh, Dr); }
-			D.Fill(Disc, L.CardSolid, Dr);
-			D.Stroke(Disc, L.Accent.WithA(0.8f), Dr, 1.5f, false);
-			D.IconBold(FName(TEXT("chevron_down")), Cx2 - 7.5f, Cy2 - 6.5f, 15.0f, L.Accent, 0.8f);
-		}
 		Cx += Ps;
+	}
+	// 3b: what the step is for, in at most five words, under the row (the link in hand is lit above it)
+	if (!Cap.IsEmpty())
+	{
+		D.Leader(R.X + Pad, R.R() - Pad, R.B() - CapH - 2.0f);
+		D.TextBox(R.X + Pad, R.B() - CapH - 1.0f, CapH, Cap, L.Name(14.0f), L.Ink, R.W - 2.0f * Pad, 0.0f);
 	}
 	// "go there": the camera to the present step's place
 	if (Gd.bGoTo)
 	{
-		D.Divider(Cx + 6.0f, R.Y + 12.0f, R.H - 24.0f);
-		const FWbRect Br(Cx + 12.0f, R.Y + (R.H - Bs) * 0.5f, Bs, Bs);
+		D.Divider(Cx + 6.0f, R.Y + 12.0f, R.H - CapH - 24.0f);
+		const FWbRect Br(Cx + 12.0f, R.Y + (R.H - CapH - Bs) * 0.5f, Bs, Bs);
 		const FName Id(TEXT("guide_go"));
 		const EWbLook S = Hit(Id, Br);
 		D.RoundButton(Br, FName(TEXT("eye")), S);
@@ -284,7 +320,7 @@ void FWbHud::GuidePayChip()
 	const FWbGood* G = Game->Chain().Good(Gd.PayGood);
 	if (!G) { return; }
 	// the wait teaches the stock: the pin on the good's well while it fills
-	if (const FWbRect* Wr = StockRects.Find(Gd.PayGood)) { Pin(FVector2f(Wr->X + Wr->W * 0.5f, Wr->B() + 34.0f), 3); }
+	if (const FWbRect* Wr = StockRects.Find(Gd.PayGood)) { Pin(FVector2f(Wr->X + Wr->W * 0.5f, Wr->B() + 22.0f), 3, 1.0f, true); }     // under the well's count, pointing up
 	for (const FCtl& C : PrevCtls)
 	{
 		if (C.Id != Gd.PayFor) { continue; }
@@ -374,4 +410,20 @@ void FWbHud::GuideHintLine()
 			D.NewDot(S.X, S.Y, bOn ? 5.5f : 3.5f);     // the shared teal dot with its ivory ring (ticket's look)
 		}
 	}
+}
+
+void FWbHud::GuideCaption()
+{
+	// 3b: the age's leads (no chain row): the caption as a slip on the goal card's top edge
+	const FWbGuide& Gd = Game->Chain().Guide();
+	if (Gd.bFirst || Gd.Step.IsNone() || Gd.bQuiet || GoalRect.W <= 0.0f || Game->Chain().IsSandbox()) { return; }
+	const FString Cap = WbCaptionFor(Gd, Game->Chain());
+	if (Cap.IsEmpty()) { return; }
+	const FWbLook& L = D.L;
+	const FWbFont F = L.Name(14.0f);
+	const float Tw = D.TextW(Cap, F) + 24.0f;
+	const FWbRect R(GoalRect.X, GoalRect.Y - 32.0f, Tw, 28.0f);
+	D.Card(R, 4.0f);
+	D.Fill(FWbRect(R.X + 8.0f, R.Y + 11.0f, 6.0f, 6.0f), L.Accent, 3.0f);
+	D.TextBox(R.X + 18.0f, R.Y, R.H, Cap, F, L.Ink);
 }

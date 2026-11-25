@@ -1,0 +1,124 @@
+# Dutch for step 3b, the guide's captions (game-guide; the table in the notes of step 3b). Same format as nl.txt.
+
+en: Logs load here
+nl: Hier gaat het hout de trein in
+
+en: Logs become planks here
+nl: Hier wordt hout tot planken
+
+en: The sawmill takes logs here
+nl: Hier neemt de zagerij hout
+
+en: Trains need a way
+nl: Treinen hebben spoor nodig
+
+en: Trains are bought here
+nl: Hier koop je treinen
+
+en: An engine pulls the wagons
+nl: Een loc trekt de wagons
+
+en: Wagons carry the logs
+nl: Wagons vervoeren het hout
+
+en: Where the train goes
+nl: Waar de trein heen rijdt
+
+en: A train needs two stops
+nl: Een trein heeft twee haltes
+
+en: Send it on its way
+nl: Laat hem rijden
+
+en: Planks pay for building
+nl: Planken betalen het bouwen
+
+en: Planks are coming in
+nl: De planken komen binnen
+
+en: More trains, more planks
+nl: Meer treinen, meer planken
+
+en: These logs need a sawmill
+nl: Dit hout zoekt een zagerij
+
+en: Wrong wagons: to the depot
+nl: Verkeerde wagons: naar de remise
+
+en: Wagons that fit the load
+nl: Wagons die bij de lading passen
+
+en: Signals keep trains apart
+nl: Seinen houden treinen uit elkaar
+
+en: More camps, more logs
+nl: Meer kampen, meer hout
+
+en: Coal loads here
+nl: Hier gaat de kolen de trein in
+
+en: Coal feeds the engines
+nl: Kolen voeden de locs
+
+en: Ore loads here
+nl: Hier gaat het erts de trein in
+
+en: Ore for the ironworks
+nl: Erts voor de ijzergieterij
+
+en: Ore and coal make iron
+nl: Erts en kolen worden ijzer
+
+en: The ironworks needs ore
+nl: De ijzergieterij wil erts
+
+en: The ironworks needs coal
+nl: De ijzergieterij wil kolen
+
+en: People board here
+nl: Hier stappen mensen in
+
+en: People travel between towns
+nl: Mensen reizen tussen steden
+
+en: Coaches carry the people
+nl: Rijtuigen vervoeren de mensen
+
+en: Goods make towns grow
+nl: Goederen laten steden groeien
+
+en: Reach more places
+nl: Meer plaatsen bereiken
+
+en: This speeds up the goal
+nl: Dit versnelt het doel
+
+en: Choose what comes next
+nl: Kies wat er komt
+
+en: Clay loads here
+nl: Hier gaat de klei de trein in
+
+en: Clay becomes bricks here
+nl: Hier wordt klei baksteen
+
+en: Clay for the brickworks
+nl: Klei voor de steenbakkerij
+
+en: Bricks make towns grow
+nl: Bakstenen laten steden groeien
+
+en: Iron and coal make steel
+nl: IJzer en kolen worden staal
+
+en: Iron for the steelworks
+nl: IJzer voor de staalfabriek
+
+en: The steelworks needs coal
+nl: De staalfabriek wil kolen
+
+en: coming in
+nl: komt binnen
+
+en: Goods coming in
+nl: Goederen komen binnen

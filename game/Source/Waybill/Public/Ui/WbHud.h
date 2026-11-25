@@ -68,6 +68,7 @@ public:
 	void ShortPopDraw();
 	/** 3b: the guide's lead waits for goods: beside the control it would light, the good's picture and the count filling. */
 	void GuidePayChip();
+	void GuideCaption();     // 3b: the age's leads: what the step is for, over the goal card
 	bool Init(FString& OutError);
 	/** One frame: lays out and draws everything (device size in pixels), then hands the list to Slate. */
 	void Paint(FSlateWindowElementList& Out, int32& Layer, const FVector2f& Origin, const FVector2f& DeviceSize, float Dt);
@@ -174,7 +175,7 @@ private:
 	void GuideMarkOne(const FVector& At, const FIntRect& Tiles, int32 Index);
 	/** 3b: the one sign of the guide: a small bright pin bobbing with its tip at Tip (screen, ref px). Engine styling:
 	 *  a teal head with a cream rim and a tapering stem, its shadow on what it points at. */
-	void Pin(FVector2f Tip, int32 Index, float Alpha = 1.0f);
+	void Pin(FVector2f Tip, int32 Index, float Alpha = 1.0f, bool bUp = false);     // bUp: the head below, the tip pointing up (at the tray)
 	/** 3b: a pin at the screen's edge for a place off screen, an arrow pointing at it; a click flies there (Id). */
 	void PinEdge(FVector2f Toward, FName Id, int32 Index);
 	struct FGuideRing { FVector At = FVector::ZeroVector; FIntRect Tiles; };

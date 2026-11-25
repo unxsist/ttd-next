@@ -1,0 +1,28 @@
+{
+ "id": "van_1955",
+ "glb": "tiles/van_1955.glb",
+ "tris": 1136,
+ "bounds_m": {
+  "min": [
+   -2.37,
+   -0.93,
+   0.0083
+  ],
+  "max": [
+   2.37,
+   0.93,
+   2.1
+  ]
+ },
+ "slots": [
+  "car_blue",
+  "car_cream",
+  "car_glass",
+  "car_chrome",
+  "car_lamp",
+  "car_tyre"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "the ground under the middle; front to +X",
+ "age": 3
+}

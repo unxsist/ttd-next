@@ -69,9 +69,9 @@ def diesel(x, y, body, bogies, bogie_mesh, axles, wmesh, r, yaw=0):
 OW = (14.0, 36.0)        # oil well 2 x 2: tiles 13 .. 15, 35 .. 37
 RF = (20.0, 37.5)        # refinery 4 x 3: tiles 18 .. 22, 36 .. 39
 CW = (27.5, 38.0)        # cement works 3 x 4: tiles 26 .. 29, 36 .. 40
-if batch == "b":
+if batch in ("b", "c"):
     OW, RF, CW = (14.0, 36.0), (20.0, 37.5), (27.5, 38.0)
-    exec(open("art/review/s4a_art_gen_b.py").read())
+    exec(open(f"art/review/s4a_art_gen_{batch}.py").read())
     for name, sx, sy, yaw, tiles in shots:
         w(f"cam {sx} {sy} {yaw} {tiles}")
         w("waitsec 2")

@@ -1,0 +1,40 @@
+{
+ "id": "sig_light_lamp_red",
+ "glb": "tiles/sig_light_lamp_red.glb",
+ "tris": 142,
+ "bounds_m": {
+  "min": [
+   -0.32,
+   -2.255,
+   4.845
+  ],
+  "max": [
+   -0.23,
+   -2.045,
+   5.055
+  ]
+ },
+ "slots": [
+  "sg_lamp_red"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "post frame (as sg_*_post): track centre line on the formation, +X the direction of travel governed; post at y = -2.60",
+ "lamps": {
+  "red": [
+   -0.24,
+   -2.15,
+   4.95
+  ],
+  "yellow": [
+   -0.24,
+   -2.15,
+   4.7
+  ],
+  "green": [
+   -0.24,
+   -2.15,
+   4.45
+  ]
+ },
+ "note": "in place in the post frame: draw at the post's transform while that aspect shows (emissive slot sg_lamp_<colour>)"
+}

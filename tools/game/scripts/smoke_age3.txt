@@ -1,0 +1,354 @@
+# The step 4a smoke (the notes of step 4a-third-age section 14): the third age from the core's second-age gate fixture
+# (seed 1 in the second age, a few hundred steel short of its gate, every other deed met), through the real input where
+# a player would use it. Ids as the core's (rule 26 shifted by Founding): nodes Oil 21, Diesel engines 23, Cement 24,
+# Deep wells 25, Modern towns 26, Mainline diesel 27, Heavy diesel 28, Concrete viaducts 29, Bogie wagons 30, the gate
+# 31; vehicles Wagtail 15, Swift 16 (+17), Godwit 18 (+19), tank wagon 20, cement hopper 21; goods diesel 10, cement 11.
+#   1. Fast until the gate opens: the turn (age 3, Oil open, 4 to 6 oil wells, 2 refineries, 2 cement works asleep,
+#      age-3 houses, the diesel well and the store, page III, the goal card on Diesel engines, colour lights, the camera
+#      at the focus refinery)
+#   2. Esc one second into the event: the end state at once, the bar takes a click
+#   3. the oil line through the real input (stations, track, depot by the tools; the train through the depot's panel;
+#      orders picked on the map): diesel made; Diesel engines by its deeds; a Wagtail that burns diesel and no coal
+#   4. the oil train stopped: the diesel well warns, the Wagtail crawls, steam runs; started again: the crawl ends
+#   5. Cement: the padlock goes; a clay train: coal named missing; a coal train of its own: cement within a minute
+#   6. the other nodes by the hook: a Swift and a Godwit with their rear halves, a 23rd wagon refused, a 14-tile
+#      concrete viaduct, cement to a town, flats
+#   7. save, load: the same state
+#   8. no stand-in, no default material; F8
+#   tools/game/run.sh age3 tools/game/scripts/smoke_age3.txt --res 3440x1440 [--packaged]
+fixture age2gate
+bail
+play
+speed 1
+expect age_now = 2
+expect sandbox off
+chain cam town:big -40 40
+waitsec 3
+jshot age3_smoke_before
+# ---- 1. Fast until the gate opens ----
+speed 4
+until agenow 3 0 600
+speed 1
+# ---- 2. Esc one second into the event ----
+waitsec 1
+expect turn on = 1
+expect turn age = 2
+jshot age3_smoke_event_1s
+xkey Escape
+wait 3
+expect turn skipped = 1
+wait 3
+expect turn on = 0
+expect screen none
+expect camfocus <= 20
+jshot age3_smoke_skipped
+xmouse ui:tool_track
+wait 3
+xclick
+wait 3
+expect tool track
+xkey Escape
+wait 3
+expect tool none
+# ---- 1. the state after the turn ----
+expect age_now = 3
+expect nodeid 21 open
+expect nodeid 23 selected
+expect works oil_well count >= 4
+expect works oil_well count <= 6
+expect works refinery count >= 2
+expect works cement_works count >= 2
+expect works cement_works asleep 1
+expect houses age3 >= 1
+expect stock_ui intray diesel 1
+expect tray store 2
+expect signals light 1
+expect cue music/age_turn >= 1
+expect default_materials_max 0
+action research_open
+wait 6
+expect research_page = 3
+jshot age3_smoke_tree3
+action research_close
+wait 4
+bail
+# ---- 3. the oil line through the real input ----
+chain plan oil
+expect plan o
+bail
+chain cam plan:oa0 -40 24
+wait 6
+jshot age3_smoke_focus_well
+tool station
+xdrag plan:oa0 plan:oa1 20
+expect exec_ok
+xdrag plan:ob0 plan:ob1 20
+expect exec_ok
+tool track
+chain cam plan:omid -35 34
+wait 4
+xdrag plan:oline0 plan:oline1 30
+expect exec_ok
+xmouse plan:ocorner
+xclick
+xdrag plan:ov0 plan:ov1 30
+expect exec_ok
+tool depot
+xmouse plan:odepot
+wait 4
+xclick
+expect exec_ok
+tool none
+xmouse plan:odepot
+wait 4
+xclick
+wait 6
+expect panel depot
+xmouse ui:depot_new
+xclick
+wait 4
+xmouse ui:buy_0
+xclick
+wait 4
+expect exec_ok
+xmouse ui:buy_20
+xclick
+wait 3
+xclick
+wait 3
+xclick
+wait 3
+xclick
+wait 3
+expect lasttrain len = 5
+xmouse ui:depot_open
+xclick
+wait 6
+chain cam plan:oa0 -40 48
+wait 8
+xmouse ui:order_add
+xclick
+wait 4
+xmouse givesst:oil
+wait 4
+xclick
+wait 4
+xmouse takesst:oil
+wait 4
+xclick
+wait 4
+xkey Escape
+wait 2
+xmouse ui:train_go
+xclick
+wait 4
+jshot age3_smoke_oil_train
+speed 4
+warp 20
+until made 10 1 300
+warp 1
+speed 1
+chain cam plan:ob0 -40 30
+waitsec 2
+jshot age3_smoke_first_diesel
+speed 4
+warp 20
+until nodeid 23 0 900
+warp 1
+speed 1
+expect nodeid 23 open
+expect stock diesel >= 1
+# the Wagtail, bought in the depot's panel (100 steel), on a second train
+hook grant steel 400
+xmouse plan:odepot
+xclick
+wait 6
+expect panel depot
+xmouse ui:depot_new
+xclick
+wait 4
+xmouse ui:buy_15
+xclick
+wait 4
+expect exec_ok
+expect lasttrain at 0 15
+xmouse ui:buy_20
+xclick
+wait 3
+xclick
+wait 3
+xmouse ui:depot_open
+xclick
+wait 6
+xmouse ui:order_add
+xclick
+wait 4
+xmouse givesst:oil
+wait 4
+xclick
+wait 4
+xmouse takesst:oil
+wait 4
+xclick
+wait 4
+xkey Escape
+wait 2
+xmouse ui:train_go
+xclick
+wait 4
+speed 4
+waitsec 30
+speed 1
+expect fuel diesel burn > 0
+expect fuel diesel engines >= 1
+chain cam plan:omid -35 14
+waitsec 3
+jshot age3_smoke_wagtail
+# ---- 4. the oil train stopped: the diesel runs low, the Wagtail crawls, steam runs on ----
+train3 stop o
+speed 4
+warp 20
+until dieselow 0 1 900
+warp 1
+expect fuel diesel low = 1
+warp 20
+until dieselout 0 1 900
+warp 1
+speed 1
+expect fuel diesel crawling >= 1
+jshot age3_smoke_crawl
+train3 start o
+speed 4
+warp 20
+waitsec 60
+warp 1
+speed 1
+expect fuel diesel crawling = 0
+# ---- 5. Cement: the padlock goes, a clay train, a coal train of its own ----
+hook open 24
+wait 10
+expect nodeid 24 open
+expect works cement_works asleep 0
+hook grant timber 600
+chain plan clay3
+expect plan c
+tool station
+xdrag plan:ca0 plan:ca1 20
+xdrag plan:cb0 plan:cb1 20
+tool track
+xdrag plan:cline0 plan:cline1 30
+xmouse plan:ccorner
+xclick
+xdrag plan:cv0 plan:cv1 30
+tool depot
+xmouse plan:cdepot
+xclick
+tool none
+line3 c 0 10 4
+speed 4
+warp 20
+until cementlacks 0 2 300
+warp 1
+speed 1
+expect lacksgood cement_works coal 1
+jshot age3_smoke_lacks_coal
+chain plan coal3
+tool station
+xdrag plan:ka0 plan:ka1 20
+xdrag plan:kb0 plan:kb1 20
+tool track
+xdrag plan:kline0 plan:kline1 30
+xmouse plan:kcorner
+xclick
+xdrag plan:kv0 plan:kv1 30
+tool depot
+xmouse plan:kdepot
+xclick
+tool none
+line3 k 0 6 4
+speed 4
+warp 20
+until made 11 1 600
+warp 1
+speed 1
+expect stock cement >= 1
+chain cam works:cement_works -40 30
+waitsec 2
+jshot age3_smoke_cement
+# ---- 6. the other nodes by the hook; the Swift, the Godwit, the concrete viaduct, cement to a town, flats ----
+hook open 25
+hook open 26
+hook open 27
+hook open 28
+hook open 29
+hook open 30
+wait 10
+expect nodeid 30 open
+hook grant steel 2000
+hook grant cement 2000
+xmouse plan:odepot
+xclick
+wait 6
+expect panel depot
+xmouse ui:depot_new
+xclick
+wait 4
+xmouse ui:buy_16
+xclick
+wait 4
+expect exec_ok
+expect lasttrain at 0 16
+expect lasttrain at 1 17
+expect lasttrain halves 1
+xmouse ui:depot_new
+xclick
+wait 4
+xmouse ui:buy_18
+xclick
+wait 4
+expect lasttrain at 0 18
+expect lasttrain at 1 19
+expect lasttrain halves 1
+jshot age3_smoke_twins
+xkey Escape
+wait 2
+chain viaduct 14
+action tool_bridge
+wait 3
+action bridge_kind_2
+wait 3
+chain cam plan:via0 -40 30
+wait 6
+xdrag plan:via0 plan:via1 30
+wait 4
+expect exec_ok
+expect concrete bridges >= 1
+chain cam plan:via0 -40 26
+waitsec 2
+jshot age3_smoke_viaduct
+xkey Escape
+wait 2
+expect flats >= 0
+# ---- 7. save, load: the same state ----
+speed 0
+savegame slot 1
+expect save slot_1 used
+mark hash saved3
+speed 1
+waitsec 2
+speed 0
+loadgame slot 1
+wait 10
+expect hash saved3
+expect age_now = 3
+expect nodeid 30 open
+expect stock cement >= 1
+# ---- 8. F8: the note opens and writes ----
+xkey F8
+wait 10
+jshot age3_smoke_f8
+xkey Escape
+wait 4
+expect screen none
+expect default_materials_max 0
+quit

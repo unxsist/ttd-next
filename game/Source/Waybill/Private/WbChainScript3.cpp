@@ -37,10 +37,166 @@ namespace
 	}
 }
 
+bool FWbChain::PlanBetween(const FWbSite& Si, const FWbSite& Sj, const FString& Pre, FString& OutWhy)
+{
+	// As PlanPair (WbChainScript.cpp) between any two places: station A (W-E, four tiles) on a row beside I, track along
+	// that row towards J, a corner, track along J's column into station B (S-N, four tiles) within reach of J, a depot
+	// beside the row's track; A never reaches J nor B I. Every part asked of the core. Names <Pre>a0, a1, line0, line1,
+	// corner, v0, v1, b0, b1, depot, mid.
+	const wbg::Core& C = Game->Core();
+	const int32 Reach = wbg::Core::reach();
+	auto Ok = [&C](const wbg::Cmd& X) { return C.test(X).ok; };
+	auto Gap = [](const FIntRect& A, const FIntRect& B)
+	{
+		const int32 Dx = FMath::Max3(0, B.Min.X - (A.Max.X - 1), A.Min.X - (B.Max.X - 1));
+		const int32 Dy = FMath::Max3(0, B.Min.Y - (A.Max.Y - 1), A.Min.Y - (B.Max.Y - 1));
+		return FMath::Max(Dx, Dy);
+	};
+	const FIntRect Fi = Si.Tiles, Fj = Sj.Tiles;
+	const int32 Dir = (Fj.Min.X + Fj.Max.X) > (Fi.Min.X + Fi.Max.X) ? 1 : -1;
+	for (int32 Ya : { Fi.Min.Y - 1, Fi.Max.Y, Fi.Min.Y - 2, Fi.Max.Y + 1, Fi.Min.Y - 3, Fi.Max.Y + 2 })
+	{
+		const int32 V = (Fj.Min.Y + Fj.Max.Y) > 2 * Ya ? 1 : -1;
+		for (int32 Xa : { Fi.Min.X - 1, Fi.Min.X - 2, Fi.Min.X, Fi.Min.X + 1, Fi.Min.X - 3 })
+		{
+			const int32 A0 = Xa, A1 = Xa + 3;
+			for (int32 Xb : { Fj.Min.X - 1, Fj.Max.X, Fj.Min.X - 2, Fj.Max.X + 1, Fj.Min.X - 3, Fj.Max.X + 2 })
+			{
+				if (Dir > 0 ? Xb - A1 < 4 : A0 - Xb < 4) { continue; }
+				if (FMath::Abs(Xb - Xa) > 50) { continue; }
+				for (int32 K = 0; K < 10; ++K)
+				{
+					const int32 B0 = V > 0 ? Fj.Min.Y - 4 - Reach + K : Fj.Max.Y + Reach - K;
+					const int32 B1 = B0 + 3;
+					if (V > 0 ? B0 < Ya + 3 : B1 > Ya - 3) { continue; }
+					if (Gap(FIntRect(Xb, B0, Xb + 1, B1 + 1), Fj) > Reach) { continue; }
+					if (FMath::Abs(B0 - Ya) > 36) { continue; }
+					wbg::Cmd Sa; Sa.kind = wbg::CmdKind::BuildStation; Sa.x = A0; Sa.y = Ya; Sa.x1 = A1; Sa.y1 = Ya; Sa.dir = 0;
+					wbg::Cmd Sb; Sb.kind = wbg::CmdKind::BuildStation; Sb.x = Xb; Sb.y = B0; Sb.x1 = Xb; Sb.y1 = B1; Sb.dir = 1;
+					wbg::Cmd Tx; Tx.kind = wbg::CmdKind::BuildTrack; Tx.piece = wbg::PieceWE; Tx.y = Tx.y1 = Ya;
+					if (Dir > 0) { Tx.x = A1 + 1; Tx.x1 = Xb - 1; } else { Tx.x = A0 - 1; Tx.x1 = Xb + 1; }
+					wbg::Cmd Ty; Ty.kind = wbg::CmdKind::BuildTrack; Ty.piece = wbg::PieceSN; Ty.x = Ty.x1 = Xb;
+					if (V > 0) { Ty.y = Ya + 1; Ty.y1 = B0 - 1; } else { Ty.y = B1 + 1; Ty.y1 = Ya - 1; }
+					wbg::Cmd Tc; Tc.kind = wbg::CmdKind::BuildTrack; Tc.x = Tc.x1 = Xb; Tc.y = Tc.y1 = Ya;
+					Tc.piece = Dir > 0 ? (V > 0 ? wbg::PieceNW : wbg::PieceSW) : (V > 0 ? wbg::PieceNE : wbg::PieceSE);
+					if (!Ok(Sa) || !Ok(Sb) || !Ok(Tx) || !Ok(Ty) || !Ok(Tc)) { continue; }
+					if (Gap(FIntRect(A0, Ya, A1 + 1, Ya + 1), Fi) > Reach) { continue; }
+					if (Gap(FIntRect(A0, Ya, A1 + 1, Ya + 1), Fj) <= Reach || Gap(FIntRect(Xb, B0, Xb + 1, B1 + 1), Fi) <= Reach) { continue; }
+					FIntPoint Dp(-1, -1); int32 De = 3;
+					for (int32 Side : { -1, 1 })
+					{
+						for (int32 X = FMath::Min(Tx.x, Tx.x1) + 1; X <= FMath::Max(Tx.x, Tx.x1) - 1 && Dp.X < 0; ++X)
+						{
+							wbg::Cmd D; D.kind = wbg::CmdKind::BuildDepot; D.x = X; D.y = Ya + Side; D.dir = uint8(Side < 0 ? 3 : 2);
+							if (Fi.Contains(FIntPoint(X, Ya + Side)) || Fj.Contains(FIntPoint(X, Ya + Side))) { continue; }
+							if (Ok(D)) { Dp = FIntPoint(X, Ya + Side); De = D.dir; }
+						}
+						if (Dp.X >= 0) { break; }
+					}
+					if (Dp.X < 0) { continue; }
+					auto Put = [&](const TCHAR* N, const FVector2D& P) { Plan.Add(FString(Pre) + N, P); };
+					Put(TEXT("a0"), FVector2D(A0 + 0.5, Ya + 0.5)); Put(TEXT("a1"), FVector2D(A1 + 0.5, Ya + 0.5));
+					Put(TEXT("line0"), FVector2D(Tx.x + 0.5, Ya + 0.5)); Put(TEXT("line1"), FVector2D(Tx.x1 + 0.5, Ya + 0.5));
+					Put(TEXT("corner"), FVector2D(Xb + (Dir > 0 ? 0.25 : 0.75), Ya + (V > 0 ? 0.75 : 0.25)));
+					Put(TEXT("v0"), FVector2D(Xb + 0.5, Ty.y + 0.5)); Put(TEXT("v1"), FVector2D(Xb + 0.5, Ty.y1 + 0.5));
+					Put(TEXT("b0"), FVector2D(Xb + 0.5, B0 + 0.5)); Put(TEXT("b1"), FVector2D(Xb + 0.5, B1 + 0.5));
+					Put(TEXT("depot"), FVector2D(Dp.X + 0.5, Dp.Y + (De == 3 ? 0.8 : 0.2)));
+					Put(TEXT("mid"), FVector2D((A0 + Xb) * 0.5, (Ya + B0) * 0.5));
+					Put(TEXT("works"), FVector2D((Fj.Min.X + Fj.Max.X) * 0.5, (Fj.Min.Y + Fj.Max.Y) * 0.5));     // (expect plan <Pre>)
+					UE_LOG(LogWb, Display, TEXT("LogWb: chain plan %s: %u to %u; station A %d..%d row %d; corner %d,%d; station B column %d rows %d..%d; depot %d,%d"),
+						*Pre, Si.Id, Sj.Id, A0, A1, Ya, Xb, Ya, Xb, B0, B1, Dp.X, Dp.Y);
+					return true;
+				}
+			}
+		}
+	}
+	OutWhy = FString::Printf(TEXT("no room for a line from %u to %u"), Si.Id, Sj.Id);
+	return false;
+}
+
 bool FWbChain::ScriptRun3(const TArray<FString>& A, FString& OutError)
 {
 	const FString C = A.Num() > 0 ? A[0] : FString();
 	const FString Arg = A.Num() > 1 ? A[1] : FString();
+	if (C == TEXT("chain") && Arg == TEXT("plan") && A.Num() > 2 && (A[2] == TEXT("oil") || A[2] == TEXT("clay3") || A[2] == TEXT("coal3")))
+	{
+		// step 4a: `chain plan oil`: a line from the turn's focus well (else the well nearest a refinery) to its refinery
+		// (names o<part>: plan:oa0, plan:odepot ...); `chain plan clay3` / `coal3`: from the clay pit with the most loaded
+		// (any clay pit) / the nearest coal pit to the nearest cement works (names c<part>, k<part>)
+		auto Mid = [](const FWbSite& X) { return FVector2D((X.Tiles.Min.X + X.Tiles.Max.X) * 0.5, (X.Tiles.Min.Y + X.Tiles.Max.Y) * 0.5); };
+		const FWbSite* From = nullptr; const FWbSite* To = nullptr;
+		if (A[2] == TEXT("oil"))
+		{
+			To = TurnV.FocusWorks ? Site(EWbSiteKind::Works, TurnV.FocusWorks) : nullptr;
+			From = TurnV.FocusSource ? Site(EWbSiteKind::Source, TurnV.FocusSource) : nullptr;
+			if (!To) { for (const FWbSite& X : SitesV) { if (X.KindId == TEXT("refinery")) { To = &X; break; } } }
+			if (To && !From) { double Bd = 1e18; for (const FWbSite& X : SitesV) { if (X.KindId == TEXT("oil_well") && !X.bServed) { const double D = FVector2D::Distance(Mid(X), Mid(*To)); if (D < Bd) { Bd = D; From = &X; } } } }
+		}
+		else
+		{
+			const FName Src = A[2] == TEXT("clay3") ? FName(TEXT("clay_pit")) : FName(TEXT("pit"));
+			double Bd = 1e18;
+			for (const FWbSite& W : SitesV)
+			{
+				if (W.KindId != TEXT("cement_works")) { continue; }
+				for (const FWbSite& X : SitesV) { if (X.Kind == EWbSiteKind::Source && X.KindId == Src && !X.bDormant) { const double D = FVector2D::Distance(Mid(X), Mid(W)); if (D < Bd && D > 6.0) { Bd = D; From = &X; To = &W; } } }
+			}
+		}
+		if (!From || !To) { OutError = TEXT("chain plan: no such places"); return true; }
+		FString Why;
+		if (!PlanBetween(*From, *To, A[2] == TEXT("oil") ? TEXT("o") : A[2] == TEXT("clay3") ? TEXT("c") : TEXT("k"), Why)) { OutError = Why; }
+		return true;
+	}
+	if (C == TEXT("line3") && A.Num() > 4)
+	{
+		// `line3 PRE ENGINE WAGON N`: the train of a planned line straight through the core's commands (the smoke's second
+		// and third lines, not the guide's first): a train in the depot at plan:<PRE>depot, ENGINE and N WAGONs (vehicle
+		// kinds), orders: the station at plan:<PRE>a0, then plan:<PRE>b0; started. `train3 stop|start PRE` later
+		const wbg::Core& Cc = Game->Core();
+		auto Near = [&](const FString& Name, bool bDepot) -> uint32
+		{
+			const FVector2D* P = Plan.Find(Name);
+			if (!P) { return 0; }
+			uint32 Best = 0; double Bd = 4.0;
+			if (bDepot) { for (const wbg::DepotView& Dv : Cc.depots()) { const double D = FVector2D::Distance(FVector2D(Dv.x + 0.5, Dv.y + 0.5), *P); if (D < Bd) { Bd = D; Best = Dv.id; } } }
+			else { for (const FWbSite& S : SitesV) { if (S.Kind != EWbSiteKind::Station) { continue; } const FVector2D M((S.Tiles.Min.X + S.Tiles.Max.X) * 0.5, (S.Tiles.Min.Y + S.Tiles.Max.Y) * 0.5); const double D = FVector2D::Distance(M, *P); if (D < Bd + 2.0) { Bd = D - 2.0; Best = S.Id; } } }
+			return Best;
+		};
+		const FString Pre = A[1];
+		const uint32 Depot = Near(Pre + TEXT("depot"), true), Sa = Near(Pre + TEXT("a0"), false), Sb = Near(Pre + TEXT("b0"), false);
+		if (!Depot || !Sa || !Sb) { OutError = FString::Printf(TEXT("line3: depot %u, stations %u and %u"), Depot, Sa, Sb); return true; }
+		wbg::Cmd X; X.kind = wbg::CmdKind::BuyVehicle; X.id = Depot; X.target = uint32(FCString::Atoi(*A[2]));
+		wbg::Result R = Game->Exec(X);
+		const uint32 Tr = R.train;
+		if (!R.ok || !Tr) { OutError = TEXT("line3: the engine was refused"); return true; }
+		for (int32 k = 0; k < FCString::Atoi(*A[4]); ++k) { wbg::Cmd Wg; Wg.kind = wbg::CmdKind::BuyVehicle; Wg.id = Depot; Wg.target = uint32(FCString::Atoi(*A[3])); Game->Exec(Wg); }
+		for (const uint32 St : { Sa, Sb }) { wbg::Cmd O; O.kind = wbg::CmdKind::AddOrder; O.id = Tr; O.flag = false; O.target = St; Game->Exec(O); }
+		wbg::Cmd Go; Go.kind = wbg::CmdKind::StartStopTrain; Go.id = Tr; Go.flag = false; Game->Exec(Go);
+		LineTrains3.Add(Pre, Tr);
+		UE_LOG(LogWb, Display, TEXT("LogWb: script: line3 %s: train %u from depot %u, stations %u to %u"), *Pre, Tr, Depot, Sa, Sb);
+		return true;
+	}
+	if (C == TEXT("train3") && A.Num() > 2)
+	{
+		// `train3 stop|start PRE`: the line's train (line3, or the first train calling at plan:<PRE>a0's station)
+		uint32 Tr = LineTrains3.FindRef(A[2]);
+		if (!Tr)
+		{
+			const FVector2D* P = Plan.Find(A[2] + TEXT("a0"));
+			for (const wbg::TrainInfo& T : Game->Core().train_infos())
+			{
+				if (Tr || !P) { break; }
+				for (const wbg::Order& O : Game->Core().orders(T.id))
+				{
+					const FWbSite* S = Site(EWbSiteKind::Station, O.target);
+					if (S && FVector2D::Distance(FVector2D((S->Tiles.Min.X + S->Tiles.Max.X) * 0.5, (S->Tiles.Min.Y + S->Tiles.Max.Y) * 0.5), *P) < 4.0) { Tr = T.id; break; }
+				}
+			}
+		}
+		if (!Tr) { OutError = TEXT("train3: no such train"); return true; }
+		wbg::Cmd Go; Go.kind = wbg::CmdKind::StartStopTrain; Go.id = Tr; Go.flag = Arg == TEXT("stop"); Game->Exec(Go);
+		return true;
+	}
 	if (C == TEXT("fixture") && (Arg == TEXT("age2gate") || Arg == TEXT("age3")))
 	{
 		// `fixture age2gate`: the core's save of seed 1 in the second age a few hundred steel short of its gate (14)
@@ -61,6 +217,16 @@ bool FWbChain::ScriptRun3(const TArray<FString>& A, FString& OutError)
 		Game->GetRig()->Place(P, -40.0, A.Num() > 3 ? FCString::Atod(*A[3]) : 18.0);
 		return true;
 	}
+	return false;
+}
+
+bool FWbChain::ScriptUntil3(const FString& What, uint32 A, int32 N, bool& bMet) const
+{
+	// step 4a: until dieselow 0 1 SEC (the diesel well warns) | until dieselout 0 1 SEC (it is empty, diesels crawl) |
+	// until cementlacks 0 GOOD_INDEX SEC (a cement works names that good missing)
+	if (What == TEXT("dieselow")) { const wbg::FuelInfo F = Game->Core().fuel_of(1); bMet = F.low || F.out; return true; }
+	if (What == TEXT("dieselout")) { const wbg::FuelInfo F = Game->Core().fuel_of(1); bMet = F.out || F.crawling > 0; return true; }
+	if (What == TEXT("cementlacks")) { bMet = false; for (const FWbSite& S : SitesV) { if (S.KindId == TEXT("cement_works") && S.Lacks.Contains(N)) { bMet = true; } } return true; }
 	return false;
 }
 
@@ -158,6 +324,15 @@ bool FWbChain::ScriptExpect3(const TArray<FString>& A, bool& bOk, FString& Found
 		const int64 V = K == TEXT("works") ? TurnV.Works.Num() : K == TEXT("focus") ? (TurnV.FocusWorks || TurnV.FocusSource ? 1 : 0) : K == TEXT("signals") ? (TurnV.bSignals ? 1 : 0)
 			: K == TEXT("cut") ? (TurnV.bCut ? 1 : 0) : -1;
 		bOk = Cmp3(V, S(3), I(4)); Found = FString::Printf(TEXT("%lld"), (long long)V);
+		return true;
+	}
+	if (W == TEXT("concrete"))
+	{
+		// expect concrete bridges|piers OP N: the concrete viaducts built (kind 2) and their piers
+		int32 N = 0, P = 0;
+		for (const wbg::Bridge& B : Cc.bridges()) { if (B.kind == 2) { ++N; P += int32(Cc.bridge_view(B.id).piers.size()); } }
+		const int64 V = S(2) == TEXT("piers") ? P : N;
+		bOk = Cmp3(V, S(3), I(4)); Found = FString::Printf(TEXT("%d concrete viaducts, %d piers"), N, P);
 		return true;
 	}
 	if (W == TEXT("camfocus"))

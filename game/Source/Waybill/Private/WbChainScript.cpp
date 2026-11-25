@@ -955,6 +955,7 @@ bool FWbChain::ScriptExpect(const TArray<FString>& A, bool& bOk, FString& Found)
 
 bool FWbChain::ScriptUntil(const FString& What, uint32 A, int32 N, bool& bMet) const
 {
+	if (ScriptUntil3(What, A, N, bMet)) { return true; }     // step 4a
 	if (What == TEXT("trouble")) { const FWbTrainTrouble* T = TroublesV.Find(A); bMet = T ? (T->bShown && int32(T->Kind) == N) : N == 0; return true; }     // n5-first: until trouble TRAIN KIND SEC (0 none, 1 stuck, 2 nothing, 3 route)
 	if (What == TEXT("aboard")) { const FWbTrainCargo T = TrainCargo(A); int32 V = 0; for (const FWbGoodCount& G : T.Totals) { V += G.Count; } bMet = V <= N; return true; }     // n5-first: until aboard TRAIN N SEC (at most N aboard)
 	if (What == TEXT("stock")) { bMet = StockOf(int32(A)) >= N; return true; }

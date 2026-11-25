@@ -21,8 +21,9 @@ namespace
 	// art/blender/tiles/life.py: people (0..10), carts and the rider (11..13), animals (14..16)
 	const TCHAR* GMeshes[] = { TEXT("lf_man_a"), TEXT("lf_man_b"), TEXT("lf_man_c"), TEXT("lf_man_d"), TEXT("lf_man_e"), TEXT("lf_woman_a"), TEXT("lf_woman_b"),
 		TEXT("lf_woman_c"), TEXT("lf_woman_d"), TEXT("lf_child_a"), TEXT("lf_child_b"), TEXT("lf_cart_goods"), TEXT("lf_cart_hay"), TEXT("lf_rider"),
-		TEXT("lf_cow_a"), TEXT("lf_cow_b"), TEXT("lf_sheep_a") };
-	constexpr int32 NPeople = 11, CartGoods = 11, CartHay = 12, Rider = 13, CowA = 14, CowB = 15, Sheep = 16;
+		TEXT("lf_cow_a"), TEXT("lf_cow_b"), TEXT("lf_sheep_a"),
+		TEXT("car_1955_a"), TEXT("car_1955_b"), TEXT("car_1955_c"), TEXT("bus_1955"), TEXT("van_1955") };     // step 4a: the third age's streets (the notes of step 4a-third-age section 9)
+	constexpr int32 NPeople = 11, CartGoods = 11, CartHay = 12, Rider = 13, CowA = 14, CowB = 15, Sheep = 16, CarA = 17, CarB = 18, CarC = 19, Bus = 20, Van = 21;
 
 	// edges as the core: 0 W, 1 E, 2 S, 3 N
 	FVector2D Edge(int32 E) { return E == 0 ? FVector2D(-1, 0) : E == 1 ? FVector2D(1, 0) : E == 2 ? FVector2D(0, -1) : FVector2D(0, 1); }
@@ -267,7 +268,11 @@ void AWbPeople::Populate(bool bPlatformsOnly)
 			const TArray<FIntPoint>* Rd = Roads.Find(Tw.id);
 			if (T.F(TEXT("life.carts"), 1.0f) > 0.5f && Rd && Rd->Num() > 0)
 			{
-				const int32 N = FMath::Clamp(1 + Tw.houses / int32(FMath::Max(1.0f, T.F(TEXT("life.carts_houses"), 22.0f))), 1, 4);
+				// step 4a: from the third age the towns' streets have rounded cars of the 1950s, a van, and in a town of 32
+				// houses or more one bus, instead of the horse carts (the carts keep the farm tracks); only once the art's
+				// cars are imported (the carts stay until then)
+				const bool bCars = bCarsAge && Avail(CarA);
+				const int32 N = FMath::Clamp(1 + Tw.houses / int32(FMath::Max(1.0f, T.F(TEXT("life.carts_houses"), 22.0f))) + (bCars ? 1 : 0), 1, bCars ? 5 : 4);
 				for (int32 i = 0; i < N; ++i)
 				{
 					FMover Mv;
@@ -275,9 +280,14 @@ void AWbPeople::Populate(bool bPlatformsOnly)
 					Mv.Rng = Mix(Tw.id * 977u + uint32(i), 0xCA27u);
 					const float Pick = Rand(Mv.Rng);
 					Mv.Mesh = Pick < 0.45f ? CartGoods : Pick < 0.75f ? CartHay : Rider;
+					if (bCars)
+					{
+						Mv.Mesh = i == 0 && Tw.houses >= int32(T.F(TEXT("life.bus_houses"), 32.0f)) && Avail(Bus) ? Bus : Pick < 0.3f ? CarA : Pick < 0.6f ? CarB : Pick < 0.85f ? CarC : Van;
+						if (!Avail(Mv.Mesh)) { Mv.Mesh = CarA; }
+					}
 					if (!Avail(Mv.Mesh)) { continue; }
-					Mv.Scale = T.F(TEXT("life.carts_scale"), 1.15f);
-					Mv.Speed = Mv.Mesh == Rider ? 175.0f : FMath::Lerp(140.0f, 160.0f, Rand(Mv.Rng));
+					Mv.Scale = bCars ? T.F(TEXT("life.cars_scale"), 1.1f) : T.F(TEXT("life.carts_scale"), 1.15f);
+					Mv.Speed = bCars ? (Mv.Mesh == Bus ? 260.0f : FMath::Lerp(300.0f, 380.0f, Rand(Mv.Rng))) : Mv.Mesh == Rider ? 175.0f : FMath::Lerp(140.0f, 160.0f, Rand(Mv.Rng));
 					Mv.Stride = 190.0f;
 					Mv.Lane = T.F(TEXT("life.carts_lane_m"), 1.45f);
 					PlaceOnRoad(Mv, *Rd);
@@ -837,8 +847,13 @@ void AWbPeople::Tick(float Dt)
 	}
 	Dt = FMath::Clamp(Dt, 0.0f, 0.1f);
 	// a switch or a count changed (wb.Set in the console): everyone placed again
-	const FString Sig = FString::Printf(TEXT("%g %g %g %g %g %g %g"), T.F(TEXT("life.people"), 1.0f), T.F(TEXT("life.carts"), 1.0f), T.F(TEXT("life.farm"), 1.0f),
-		T.F(TEXT("life.people_per_house"), 2.5f), T.F(TEXT("life.people_max_town"), 150.0f), T.F(TEXT("life.farm_share"), 0.7f), T.F(TEXT("life.carts_houses"), 22.0f));
+	// step 4a: the third age's cars come with the turn's wave (the streets are placed again then)
+	{
+		const FWbTurn& Tn = Game->Chain().Turn();
+		bCarsAge = Game->Chain().IsAge() && !Game->Chain().IsSandbox() && Game->Chain().Age() >= 2 && !(Tn.bOn && !Tn.bSkipped && Tn.T < Tn.B.WaveAt + 1.0f);
+	}
+	const FString Sig = FString::Printf(TEXT("%g %g %g %g %g %g %g %d"), T.F(TEXT("life.people"), 1.0f), T.F(TEXT("life.carts"), 1.0f), T.F(TEXT("life.farm"), 1.0f),
+		T.F(TEXT("life.people_per_house"), 2.5f), T.F(TEXT("life.people_max_town"), 150.0f), T.F(TEXT("life.farm_share"), 0.7f), T.F(TEXT("life.carts_houses"), 22.0f), bCarsAge ? 1 : 0);
 	if (Sig != Settings) { Settings = Sig; bScanned = false; }
 	Scan();
 	TrainClock -= Dt;

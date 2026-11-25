@@ -85,6 +85,8 @@ void FWbChain::TurnBegin(int32 NewAge, bool bReal)
 	{
 		const int32 Zones = RedressZones(T.Tier);
 		bool bAny = false;
+		TArray<TPair<FIntPoint, int32>> Mine;
+		int32 MinD = MAX_int32;
 		for (int32 Y = T.Tiles.Min.Y; Y <= T.Tiles.Max.Y; ++Y)
 		{
 			for (int32 X = T.Tiles.Min.X; X <= T.Tiles.Max.X; ++X)
@@ -101,10 +103,14 @@ void FWbChain::TurnBegin(int32 NewAge, bool bReal)
 				else { bTurns = bReal ? int32(H.age) == NewNumber && bKind : (bKind && H.age <= 1 && Zones > 0); }
 				if (!bTurns) { continue; }
 				const int32 D = FMath::Max(FMath::Abs(X - T.Centre.X), FMath::Abs(Y - T.Centre.Y));
-				Tn.Houses.Add(FIntPoint(X, Y), Wave0 + Ring * float(FMath::Min(D, MaxRing)));
+				Mine.Add({ FIntPoint(X, Y), D });
+				MinD = FMath::Min(MinD, D);
 				bAny = true;
 			}
 		}
+		// step 4a: into the third age the brick heart stays, so the wave starts at the brick edge (its first ring at
+		// WaveAt) and runs outwards; into the second it starts at the centre as before
+		for (const TPair<FIntPoint, int32>& Hm : Mine) { Tn.Houses.Add(Hm.Key, Wave0 + Ring * float(FMath::Min(NewNumber >= 3 ? Hm.Value - MinD : Hm.Value, MaxRing))); }
 		if (bAny) { Tn.Towns.Add(T.Id, Wave0 + 0.35f * float(Ti++ % 6)); }     // (each town's peal heard on its own)
 	}
 	// ---- the new sources (the second age's clay pits, the third's oil wells) and the works the turn placed (the third

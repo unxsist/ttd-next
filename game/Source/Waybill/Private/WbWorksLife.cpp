@@ -274,8 +274,8 @@ namespace
 			C.Parts.Add(Beam);
 		}
 		// a man at the rack while a train loads (the crane contract's rack at +X)
-		C.Crane.bHas = true; C.Crane.Pivot = FVector3f(13.4f, -12.6f, 0.0f); C.Crane.Out = 0.0f; C.Crane.Rest = 150.0f; C.Crane.Bank = 90.0f;
-		C.Spots.Add(Spot(Lifter, FVector3f(12.0f, -10.0f, 0.0f), FVector2f::ZeroVector, 0.0f, 0.2f, -0.25f, 1));
+		C.Crane.bHas = true; C.Crane.Pivot = FVector3f(13.4f, 12.6f, 0.0f); C.Crane.Out = 0.0f; C.Crane.Rest = 210.0f; C.Crane.Bank = 270.0f;     // (s4a-art: as the ore mine's)
+		C.Spots.Add(Spot(Lifter, FVector3f(14.8f, 14.2f, 0.0f), FVector2f::ZeroVector, -90.0f, 0.2f, -0.25f, 1));
 	}
 	void BuildRefinery(FCrew& C)
 	{

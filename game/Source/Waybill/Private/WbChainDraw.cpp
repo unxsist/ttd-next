@@ -510,12 +510,12 @@ void AWbChainDraw::TickDraw(float Dt)
 	// slot wk_glow, its parameter Glow; one material a kind). Step 3: the brickworks' wickets and the steelworks'
 	// converter pit the same, each kind by its own works
 	{
-		static const TCHAR* const GlowKinds[4] = { TEXT("ironworks"), TEXT("brickworks"), TEXT("steelworks"), TEXT("refinery") };     // step 4a: the refinery's flare tip and lamps
+		static const TCHAR* const GlowKinds[5] = { TEXT("ironworks"), TEXT("brickworks"), TEXT("steelworks"), TEXT("refinery"), TEXT("cement_works") };     // step 4a: the refinery's flare, the kiln's firing end
 		// life-works (one line in game-age's file, 2b-status.md): the glow breathes as iron runs, a slow swell with a
 		// quicker flicker on it (life.works_glow_pulse: how deep, 0 steady)
 		const double GlowT = FPlatformTime::Seconds();
 		const float GlowPulse = 1.0f - FWbTune::Get().F(TEXT("life.works_glow_pulse"), 0.3f) * (0.5f + 0.33f * float(FMath::Sin(GlowT * 1.7)) + 0.17f * float(FMath::Sin(GlowT * 7.3)));
-		for (int32 k = 0; k < 4; ++k)
+		for (int32 k = 0; k < 5; ++k)
 		{
 			bool bOn = false;
 			for (const FWbSite& S : Ch.Sites()) { bOn |= S.KindId == GlowKinds[k] && S.bWorking; }

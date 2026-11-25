@@ -81,8 +81,8 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> ReachMid;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> GlowMid;     // 2b: the ironworks' casting floor (slot wk_glow, parameter Glow)
 	float GlowNow = 0.0f;
-	float GlowNowK[4] = { 0.0f, 0.0f, 0.0f, 0.0f };     // step 3: ironworks, brickworks, steelworks; step 4a: the refinery
-	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> GlowMidK[4];
+	float GlowNowK[5] = { 0.0f, 0.0f, 0.0f, 0.0f, 0.0f };     // step 3: ironworks, brickworks, steelworks; step 4a: the refinery, the cement works
+	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> GlowMidK[5];
 	UPROPERTY(Transient) TObjectPtr<UNiagaraSystem> SmokeSystem;
 	UPROPERTY(Transient) TArray<TObjectPtr<UNiagaraComponent>> SmokeFx;
 	uint32 LastKey = 0;

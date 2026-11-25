@@ -835,7 +835,28 @@ void FWbChain::FillFirst(FWbGuide& Gd)
 	{
 		Gd.Step = bSteel ? TEXT("place_steelworks") : TEXT("place_brickworks"); Gd.Button = TEXT("tool_works");
 		Gd.Tile = FName(*FString::Printf(TEXT("works_kind_%d"), SawKind));
-		if (const FWbSite* Pit = Nearest([&IsSrc](const FWbSite& X) { return IsSrc(X) && !X.bDormant; }))
+		// the steelworks (the plan, section 9): beside the far station of a coal line that stands (coal comes there
+		// already; only iron needs a train, from the ironworks' station); else at the end of a new line from there
+		bool bBeside = false;
+		if (bSteel)
+		{
+			const int32 CoalG = GoodIndex(TEXT("coal")), OreG = GoodIndex(TEXT("iron_ore"));
+			for (const wbg::TrainInfo& I : Infos)
+			{
+				if (bBeside || !I.has_engine) { continue; }
+				bool bCoal = false;
+				for (wbg::VehicleKind K : I.vehicles) { uint8 G = 0; int32 Cap = 0; bCoal |= C.vehicle_carries_now(K, G, Cap) && int32(G) == CoalG; }
+				if (!bCoal) { continue; }
+				for (const wbg::Order& O : C.orders(I.id))
+				{
+					const FWbSite* Ss = O.kind == wbg::OrderKind::Station ? Site(EWbSiteKind::Station, O.target) : nullptr;
+					if (!Ss || Ss->GivesGoods.Contains(CoalG) || Ss->TakesGoods.Contains(OreG)) { continue; }     // not the pit's, not the ironworks'
+					if (GhostWorks(SawKind, O.target, FIntRect(), Gd)) { bBeside = true; SiteRing(*Ss, TEXT("station")); break; }
+				}
+			}
+		}
+		if (bBeside) {}
+		else if (const FWbSite* Pit = Nearest([&IsSrc](const FWbSite& X) { return IsSrc(X) && !X.bDormant; }))
 		{
 			const FWbSite* PitSt = nullptr;
 			for (int32 Li : Pit->Linked) { if (SitesV.IsValidIndex(Li) && SitesV[Li].Kind == EWbSiteKind::Station) { PitSt = &SitesV[Li]; break; } }
@@ -1009,7 +1030,8 @@ void FWbChain::FillFirst(FWbGuide& Gd)
 		LineDepot = nullptr;
 		FIntRect Area = bCampStRect ? CampStRect : FIntRect();
 		FIntRect Rw;
-		if (WorksSt && FWbFirstImpl::StationRect(C, WorksSt->Id, Rw)) { if (bCampStRect) { Area.Union(Rw); } else { Area = Rw; } }
+		// (the steel chain's train starts at the ironworks' station: its depot is one by there; the works' station may be far)
+		if (!bSteel && WorksSt && FWbFirstImpl::StationRect(C, WorksSt->Id, Rw)) { if (bCampStRect) { Area.Union(Rw); } else { Area = Rw; } }
 		Area = FIntRect(Area.Min - FIntPoint(3, 3), Area.Max + FIntPoint(3, 3));
 		for (const wbg::DepotView& Dv : Ds) { if (Area.Contains(FIntPoint(Dv.x, Dv.y))) { LineDepot = &Dv; break; } }
 		// the engine to give wagons to: one standing in the line's depot (an idle engine of the first age elsewhere is not it)

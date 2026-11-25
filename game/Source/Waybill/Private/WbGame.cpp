@@ -525,7 +525,13 @@ void UWbGame::StepClock(float Dt)
 	TickDebt += FMath::Clamp(Dt, 0.0f, 0.1f) * Speed;
 	const double TickS = 1.0 / 30.0;
 	int32 Steps = 0;
-	while (TickDebt >= TickS && Steps < 16) { CoreSim->step(); TickDebt -= TickS; ++Steps; }
+	while (TickDebt >= TickS && Steps < 16)
+	{
+		const double S0 = FPlatformTime::Seconds();
+		CoreSim->step(); TickDebt -= TickS; ++Steps;
+		const double Ms = (FPlatformTime::Seconds() - S0) * 1000.0;
+		if (Ms > 8.0) { UE_LOG(LogWb, Display, TEXT("LogWb: a slow core tick: %.1f ms (tick %llu)"), Ms, (unsigned long long)CoreSim->tick()); }     // step 3: measuring (the turn's tick)
+	}
 	if (Steps >= 16) { TickDebt = 0.0; }
 }
 

@@ -98,6 +98,8 @@ void FWbChain::TickTurn(float Dt)
 	if (TurnPending > 0) { const int32 A = TurnPending; TurnPending = 0; TurnBegin(A - 1, true); }
 	if (!Tn.bOn) { return; }
 	const float Was = Tn.T;
+	// measuring: every slow frame of the turn, with its moment (turn.log_slow_ms; 0 off)
+	if (const float SlowMs = FWbTune::Get().F(TEXT("turn.log_slow_ms"), 25.0f); SlowMs > 0.0f && Dt * 1000.0f > SlowMs) { UE_LOG(LogWb, Display, TEXT("LogWb: turn: slow frame %.1f ms at %.2f s"), Dt * 1000.0f, Tn.T); }
 	Tn.T += FMath::Clamp(Dt, 0.0f, 0.5f);     // a long frame (a load) does not jump half the event (a film's step of 1/2 s still counts whole)
 	// the towns' bells: one peal each, from the towns in view, as their wave begins
 	if (!Tn.bSkipped && Game && Game->GetRig())

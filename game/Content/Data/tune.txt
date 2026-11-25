@@ -668,3 +668,5 @@ turn.sources_end_s = 5
 turn.whistle_at_s = 4
 turn.whistle_end_s = 6.5
 turn.ring_s = 30
+# turn.log_slow_ms: measuring: every frame of the turn slower than this is logged (0 off)
+turn.log_slow_ms = 25

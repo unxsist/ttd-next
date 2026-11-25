@@ -17,6 +17,7 @@
 #include "Misc/CommandLine.h"
 #include "ProceduralMeshComponent.h"
 #include "UObject/StrongObjectPtr.h"
+#include "Misc/ScopeExit.h"
 
 namespace
 {
@@ -870,6 +871,8 @@ void AWbWorld::DrainRebuilds()
 	const double Budget = FWbTune::Get().F(TEXT("world.rebuild_budget_ms"), 3.0f) / 1000.0;
 	const double T0 = FPlatformTime::Seconds();
 	int32 Done = 0;
+	const bool bLogTurn = Game && Game->Chain().Turn().bOn;     // measuring the turn's chunk rebuilds
+	ON_SCOPE_EXIT { if (bLogTurn && Done > 0) { UE_LOG(LogWb, Display, TEXT("LogWb: turn: %d chunks rebuilt in %.1f ms at %.2f s"), Done, (FPlatformTime::Seconds() - T0) * 1000.0, Game->Chain().Turn().T); } };
 	while (HasPendingRebuilds() && (Done == 0 || FPlatformTime::Seconds() - T0 < Budget))
 	{
 		if (PendingWorld.Num()) { const int32 C = PendingWorld[0]; PendingWorld.RemoveAt(0); BuildChunk(C % ChunksX, C / ChunksX); }

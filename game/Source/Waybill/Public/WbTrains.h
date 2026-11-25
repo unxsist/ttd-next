@@ -36,8 +36,9 @@ private:
 	/** The instanced component of a mesh and livery (index mesh * 4 + livery), made when first needed. */
 	UInstancedStaticMeshComponent* Comp(int32 Index);
 	UPROPERTY(Transient) TArray<TObjectPtr<UInstancedStaticMeshComponent>> Kinds;
-	TArray<FTransform> Xf[33 * 4];      // NumMeshes * MaxLiveries in WbTrains.cpp (step 3: 33 with the clay load, the Lapwing and the Heron; WbTrains.cpp checks it) (hero-3: 14 with the wagon loads; 2a: 18 with the chain's wagon and loads)
+	TArray<FTransform> Xf[44 * 4];      // NumMeshes * MaxLiveries in WbTrains.cpp (step 4a: 44 with the wheelsets, load marks, the diesels, bogies, tank wagon, cement hopper; step 3: 33 with the clay load, the Lapwing and the Heron; WbTrains.cpp checks it) (hero-3: 14 with the wagon loads; 2a: 18 with the chain's wagon and loads)
 	TMap<uint32, FVector> Engines;
+	TSet<uint32> SteamEngines;     // step 4a: the trains drawn this frame whose engine has a chimney
 	uint64 TurnSerialSeen = 0;     // step 3: the turn of an age whose whistles are blown ...
 	TSet<uint32> TurnWhistled;     // ... and the engines that have
 	int32 Drawn = 0;

@@ -130,6 +130,8 @@ struct FWbSite
 	uint32 SendsTo = 0;     // a camp: the station its goods go to
 	// ---- 2b ----
 	FName KindId;           // "camp", "pit", "mine", "sawmill", "ironworks", "station" (its model is wk_<KindId>)
+	int32 KindAge = 1;      // step 4a: the age its kind belongs to (2 clay pits, brickworks, steelworks; 3 oil wells, refineries, cement works)
+	int32 PlacedAge = 0;    // step 4a (rule 25): a works of the map: the age whose pass placed it; 0 founded by the player
 	int32 Source = -1;      // a source on the map: 0 camp, 1 coal pit, 2 ore mine (-1: not a source)
 	bool bDormant = false;  // a source whose node has not opened: drawn asleep, a padlock on its chip
 	FName LockedBy;         // a dormant source: the node that wakes it (FWbNode::Id) ...
@@ -527,8 +529,41 @@ struct FWbAge
  *  draws that over ten seconds, and everything that draws a part of it (the world's houses, the new sources, the
  *  engines, the tray, the bar, the goal card, the guide) reads its beat from here. The world and the bar stay live;
  *  Esc or a click on the world skips to the end (FWbChain::TurnSkip). Nothing here is game state. */
+/** Step 4a (game-age3): when each thing of a turn happens, seconds from its start. One table an age: the second age's
+ * as step 3 built it (turn.* tune keys), the third's as the notes of step 4a-third-age section 10 (turn3.*). A beat that
+ *  an age does not have is negative. Every drawer reads its moment from here, never a number of its own. */
+struct FWbTurnBeats
+{
+	float WaveAt = 2.0f, WaveEnd = 6.0f;        // the re-dressed houses, a ring every WaveRing from each town's centre
+	float WaveRing = 0.25f;
+	float SignalsAt = -1.0f, SignalsEnd = -1.0f; // the signals in view flick to colour lights, one after another
+	float SourcesAt = 3.0f, SourcesEnd = 5.0f;   // the new sources and works land, nearest the view first
+	float WhistleAt = 4.0f, WhistleEnd = 6.5f;   // every steam engine in view whistles once
+	float WellsAt = 4.0f;                        // the tray grows the age's wells
+	float WorksAt = 5.5f;                        // the Works button wakes (negative: not this age)
+	float DepotAt = -1.0f;                       // the depot button lifts with the age's first engine under its padlock
+	float ResearchAt = 6.0f;                     // the research button's numeral turns
+	float BridgeAt = 6.5f;                       // the bridge button shows the age's bridge under its padlock
+	float GoalAt = 7.0f;                         // the goal card comes back as a page
+	float GuideAt = 9.0f;                        // the guide's sign (pin, ghost) comes
+	float TicketGoneAt = 9.0f;                   // the ticket slides into the research button
+	// the camera: leg 1 from 0 to Leg1S to the town; leg 2 from Leg2At for Leg2S on to the focus (or back)
+	float Leg1S = 1.5f, Leg2At = 7.0f, Leg2S = 2.5f;
+	float TownTiles = 16.0f, FocusTiles = 0.0f;  // tiles across at the town; at the focus (0: from what must be in view)
+};
+
 struct FWbTurn
 {
+	FWbTurnBeats B;             // step 4a: this turn's moments (by its age)
+	/** Step 4a: the turn's focus as the core names it (the third age: the first refinery and its well, the served town
+	 *  nearest them); 0 none (the second age: the camera finds its own town and the guide's ghost). */
+	uint32 FocusWorks = 0, FocusSource = 0, FocusTown = 0;
+	/** Step 4a: each works the turn placed on the map (the core's works id): the second it lands. */
+	TMap<uint32, float> Works;
+	/** Step 4a: the signals flick to colour lights in this turn (the third age: every signal, look only). */
+	bool bSignals = false;
+	/** Step 4a: a long way from the town to the focus: the second leg is a cut behind a short fade (FadeAt its middle). */
+	bool bCut = false;
 	bool bOn = false;           // playing now (from the turn's tick until Length, or a skip)
 	uint64 Serial = 0;          // grows with every turn begun (a reader remembers the last it saw)
 	int32 Age = 1;              // the age it steps into (FWbAge::Index: 1 the second)
@@ -900,7 +935,12 @@ public:
 	 *  a few game minutes before the first age's gate (the core's fixture bytes), loaded from its own file outside the
 	 *  player's saves (Saved/Ready), never saved into; the camera on its largest town. Fast brings the turn. */
 	bool LoadReadyGate(FString* Why = nullptr, bool bLate = false);     // bLate: "The second age, its engines" (Content/Data/save_s3_age2_late.hex)
+	/** Step 4a: the third age's ready games (section 14): 3 "The third age begins" (save_s4a_age3_turn.hex), 4 "The third
+	 *  age" (save_s4a_age3_town.hex); each loads from Saved/Ready, never the player's saves. */
+	bool LoadReady3(int32 Which, FString* Why = nullptr);
+	static bool HasReady3(int32 Which);
 	bool bReadyCamPending = false;
+	int32 ReadyCamKind = 0;     // step 4a: 0 the largest town; 3 the focus town at 30 tiles; 4 the largest city and its station at 20
 	/** step 3 round 2: the good the guide's next purchase lacks (its tray well pulses red); -1 none. Set by the guide. */
 	int32 ShortGoodV = -1;
 	/** At quit and when leaving a game: an autosave if anything was played since the last. */
@@ -920,6 +960,9 @@ public:
 	bool ScriptRun(const TArray<FString>& A, FString& OutError);
 	/** An `expect` of the chain; false when the word is not one of them. */
 	bool ScriptExpect(const TArray<FString>& A, bool& bOk, FString& Found) const;
+	/** Step 4a: the third age's script words (WbChainScript3.cpp), asked before the older ones. */
+	bool ScriptRun3(const TArray<FString>& A, FString& OutError);
+	bool ScriptExpect3(const TArray<FString>& A, bool& bOk, FString& Found) const;
 	/** A place token: camp:<n>, works:<n>, plan:<name> (map tiles, the tile's middle). */
 	bool ScriptTile(const FString& Tok, FVector2D& Out) const;
 	/** `until <what> A N SECONDS` of the chain: stock GOOD N, load TRAIN N, waiting STATION N, node NODE 0, made 0 N;

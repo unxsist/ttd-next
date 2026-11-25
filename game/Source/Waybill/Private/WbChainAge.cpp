@@ -3,6 +3,7 @@
 // read, the guide. Read from the core through the facade; where the core's age is not in yet the views hold stand-in
 // data (IsAgeStandIn()).
 #include "WbChain.h"
+#include "Ui/WbUiCore.h"     // step 4a: the fuel pictures
 #include "WbTrains.h"     // step 3 round 2: a train to ring
 #include "WbAudio.h"
 #include "WbCamera.h"
@@ -39,6 +40,7 @@ struct FWbAgeState
 	double Began = 0.0;                     // FPlatformTime::Seconds() of the reset
 	uint64 EventSeq = 0;                    // the core's chain events seen here (the age's kinds)
 	int32 BurnOwed = 0;                     // coal burnt and not yet shown as an event
+	int32 BurnOwedDiesel = 0;               // step 4a: diesel burnt, the same way
 	double BurnShownAt = 0.0;
 	int32 BurnTurn = 0;
 	TSet<FName> NodeOpenWas;
@@ -255,7 +257,14 @@ void FWbChain::FillAge(float Dt)
 			uint8 G = 0; int32 Cap = 0;
 			if (!M.engine && wbg::Core::vehicle_carries(M.kind, G, Cap)) { V.Good = G; V.GoodPicture = FWbAgeImpl::GoodPic(*this, G); V.Capacity = Cap; V.bPeople = wbg::Core::good_people(G); }
 			const int32 Burn = M.engine ? wbg::Core::fuel_per_minute(M.kind, 0) : 0;
-			if (Burn > 0) { V.bBurns = true; V.FuelGood = GoodIndex(TEXT("coal")); V.FuelPicture = TEXT("good_coal"); V.BurnPerMinute = float(Burn); }
+			if (Burn > 0)
+			{
+				// step 4a (rule 27): a diesel burns diesel, from its own well; the buy tile and the card show the diesel can
+				const bool bDiesel = wbg::is_diesel(M.kind);
+				V.bBurns = true; V.FuelGood = GoodIndex(bDiesel ? TEXT("diesel") : TEXT("coal"));
+				V.FuelPicture = bDiesel ? (FWbUiPictures::Get().Has(TEXT("fuel_diesel")) ? FName(TEXT("fuel_diesel")) : FName(TEXT("good_diesel"))) : FName(TEXT("good_coal"));
+				V.BurnPerMinute = float(Burn);
+			}
 			VehiclesV.Add(V);
 		}
 		VehiclesV.StableSort([](const FWbVehicleInfo& A, const FWbVehicleInfo& B) { return A.bEngine && !B.bEngine; });
@@ -300,12 +309,13 @@ void FWbChain::FillAge(float Dt)
 	const std::vector<wbg::TrainInfo> Infos = C.train_infos();
 	const int32 People = GoodIndex(TEXT("passengers"));
 	TArray<uint32> Burners;     // trains under way whose engine burns coal
+	TArray<uint32> BurnersDiesel;     // step 4a: ... diesel
 	for (const wbg::TrainInfo& I : Infos)
 	{
 		if (!I.has_engine) { continue; }
 		if (I.crawling) { CrawlingV.Add(I.id); }
 		UWbAudio::OnTrainCrawl(I.id, I.crawling);     // sound-3: its chuff wheezes while it crawls
-		if (bAge && !I.depot && !I.standing && !I.stopped && C.train_fuel(I.id).burns) { Burners.Add(I.id); }
+		if (bAge && !I.depot && !I.standing && !I.stopped) { const wbg::TrainFuelInfo Tf = C.train_fuel(I.id); if (Tf.burns) { (int32(Tf.good) == wbg::Core::fuel_good(1) ? BurnersDiesel : Burners).Add(I.id); } }     // step 4a: by fuel
 		// playtest 2b (ui-alive's passenger flights at the demo's stops): on a map without the age the core's coaches carry
 		// nobody, so nothing boarded or alighted. As scenery only: when a coach train comes to stand at a station, some
 		// alight and some board (a few per coach, fixed by the train and the station), Stock 0, counted nowhere.
@@ -436,7 +446,7 @@ void FWbChain::FillAge(float Dt)
 		const FIntPoint Tile = Tl.HoverTile.X >= 0 ? Tl.HoverTile : FIntPoint(-1, -1);
 		const FVector Where = Tl.HoverTile.X >= 0 ? FWbAgeImpl::TileWorld(Game, Tl.HoverTile.X + 0.5, Tl.HoverTile.Y + 0.5, 200.0) : Focus;
 		if (Rest < 0 && bExec) { PostGoods(EWbGoodsEventKind::Spent, Gd.Index, -Rest, Rest, Tile, Where); }
-		else if (Rest < 0 && Gd.bFuel) { St.BurnOwed += -Rest; }
+		else if (Rest < 0 && Gd.bFuel) { (Gd.Id == TEXT("diesel") ? St.BurnOwedDiesel : St.BurnOwed) += -Rest; }
 		// step 3 round 2 (the second tester's moment 1): goods the core spent with no build of the player's (a town on
 		// a timber line builds with the company's planks, core/src/age.cpp) are not the player's payment: no picture
 		// at the pointer, and the tray's trend counts them (it showed a rise while the planks fell)
@@ -452,11 +462,22 @@ void FWbChain::FillAge(float Dt)
 		PostGoods(EWbGoodsEventKind::Burned, GoodIndex(TEXT("coal")), St.BurnOwed, -St.BurnOwed, Tile, W, Who);
 		St.BurnOwed = 0; St.BurnShownAt = Now;
 	}
+	if (St.BurnOwedDiesel > 0 && (St.BurnOwedDiesel >= 3 || Now - St.BurnShownAt > 4.0))
+	{
+		FVector W = Focus; FIntPoint Tile(-1, -1);
+		uint32 Who = 0;
+		if (BurnersDiesel.Num()) { Who = BurnersDiesel[St.BurnTurn++ % BurnersDiesel.Num()]; TrainWorld(Who, W, Tile); }
+		PostGoods(EWbGoodsEventKind::Burned, GoodIndex(TEXT("diesel")), St.BurnOwedDiesel, -St.BurnOwedDiesel, Tile, W, Who);
+		St.BurnOwedDiesel = 0; St.BurnShownAt = Now;
+	}
 	// the strip's 2b fields
-	const wbg::FuelInfo Fuel = bAge ? C.fuel() : wbg::FuelInfo();
+	const wbg::FuelInfo CoalFuel = bAge ? C.fuel() : wbg::FuelInfo();
+	const wbg::FuelInfo DieselFuel = bAge ? C.fuel_of(1) : wbg::FuelInfo();     // step 4a (rule 27): the diesel well's own view
+	const int32 DieselGood = wbg::Core::fuel_good(1);
 	for (FWbStockChip& Chip : StockV)
 	{
 		if (!Chip.bFuel || Chip.bLocked) { continue; }
+		const wbg::FuelInfo& Fuel = Chip.Good == DieselGood ? DieselFuel : CoalFuel;
 		Chip.BurnPerMinute = float(Fuel.burn_per_minute);
 		Chip.MadePerMinute = Fuel.loaded_recent / 5.0f;
 		Chip.MinutesLeft = float(Fuel.minutes_left);     // the core's: at the last five minutes' rate with nothing coming in

@@ -24,18 +24,23 @@ namespace
 {
 	const TCHAR* GTurnRoman[] = { TEXT("I"), TEXT("II"), TEXT("III"), TEXT("IV"), TEXT("V"), TEXT("VI") };
 	/** The line on the new age's ticket: its number and its name (English; the language table has the Dutch). */
-	const TCHAR* GTurnName[] = { TEXT("The first age"), TEXT("The second age: steel"), TEXT("The third age"), TEXT("The fourth age"), TEXT("The fifth age"), TEXT("The sixth age") };
+	const TCHAR* GTurnName[] = { TEXT("The first age"), TEXT("The second age: steel"), TEXT("The third age: diesel"), TEXT("The fourth age"), TEXT("The fifth age"), TEXT("The sixth age") };
 
 	/** The goods an age brings into the stock tray: their wells come in at 4.0 s (bricks to spend, steel locked). */
 	void AgeGoods(int32 Age, TArray<FName>& Out)
 	{
 		if (Age == 1) { Out = { FName(TEXT("bricks")), FName(TEXT("steel")) }; }
+		else if (Age == 2) { Out = { FName(TEXT("diesel")), FName(TEXT("cement")) }; }     // step 4a: cement's well waits under its padlock
 	}
+	/** Step 4a: the raw good an age brings, shown first on its ticket (clay, oil): never a well of the tray. */
+	FName AgeRawGood(int32 Age) { return Age == 1 ? FName(TEXT("clay")) : Age == 2 ? FName(TEXT("oil")) : NAME_None; }
+	/** Step 4a: the size of the goods on the new age's ticket (section 10: the third age's at least 64 px). */
+	float AgeGoodPx(int32 Age) { return Age >= 2 ? 64.0f : 40.0f; }
 }
 
 bool FWbHud::TurnHidesGood(int32 Good) const
 {
-	return Game && Game->Chain().Turn().Before(4.0f) && TurnGoods.Contains(Good);
+	return Game && Game->Chain().Turn().Before(Game->Chain().Turn().B.WellsAt) && TurnGoods.Contains(Good);
 }
 
 void FWbHud::TurnTicket(const FWbRect& R, int32 Face, float Stamps)
@@ -102,15 +107,16 @@ void FWbHud::TurnTicket(const FWbRect& R, int32 Face, float Stamps)
 		TArray<FName> Goods;
 		AgeGoods(Age, Goods);
 		float Gx = Tx;
-		const int32 Clay = Ch.GoodIndex(TEXT("clay"));
-		if (Clay >= 0) { Goods.Insert(TEXT("clay"), 0); }
+		const FName Raw = AgeRawGood(Age);
+		if (!Raw.IsNone() && Ch.GoodIndex(Raw) >= 0) { Goods.Insert(Raw, 0); }
+		const float Gp = AgeGoodPx(Age);
 		for (const FName& G : Goods)
 		{
 			const int32 Gi = Ch.GoodIndex(G);
 			const FWbGood* Gd = Ch.Good(Gi);
 			if (!Gd) { continue; }
-			D.Picture(Gd->Picture, FWbRect(Gx, R.Y + 64.0f, 40.0f, 40.0f));
-			Gx += 48.0f;
+			D.Picture(Gd->Picture, FWbRect(Gx, R.Y + 64.0f, Gp, Gp));
+			Gx += Gp + 8.0f;
 		}
 	}
 }
@@ -144,14 +150,15 @@ void FWbHud::AgeTurn(float Dt)
 	const float T = Tn.T;
 	auto Passed = [&](float At) { return !Tn.bSkipped && TurnShownT < At && T >= At; };
 	// ---- the beats that start something elsewhere, each once as the clock passes it
-	if (Passed(4.0f))
+	const FWbTurnBeats& Bt = Tn.B;
+	if (Passed(Bt.WellsAt))
 	{
 		// the tray grows its new wells (WbStock.cpp shows them from now): each bumps as it comes
 		for (int32 G : TurnGoods) { D.M.Kick(StockBumpKey(G), 320.0f); }
 		UiSound(WbUiSnd::TrayOpen);
 		UWbAudio::CueUi(TEXT("ui/well_new"));
 	}
-	if (Passed(5.5f))
+	if (Bt.WorksAt >= 0.0f && Passed(Bt.WorksAt))
 	{
 		// the Works button wakes: it lifts, rings spread, and what the age put in it pops over it
 		WokeAt.Add(TEXT("tool_works"), D.M.Now);
@@ -162,20 +169,38 @@ void FWbHud::AgeTurn(float Dt)
 		Unlocked.Add(U);
 		UWbAudio::CueUi(TEXT("ui/button_wake"));
 	}
-	if (Passed(6.0f)) { UWbAudio::CueUi(TEXT("ui/button_wake"), 0.7f); }     // the research button's numeral turns (WbBar.cpp draws it)
-	if (Passed(6.5f))
+	if (Bt.DepotAt >= 0.0f && Passed(Bt.DepotAt))
 	{
-		// the bridge button: the viaduct the age brings, under its padlock, over it for a moment
-		FUnlocked U; U.Button = TEXT("tool_bridge"); U.Pictures.Add(FWbUiPictures::Get().Has(TEXT("pic_viaduct")) ? FName(TEXT("pic_viaduct")) : FName(TEXT("pic_bridge"))); U.bLocked = true; U.Life = 2.4f;
+		// step 4a: the depot button lifts with the age's first engine in it, under its padlock (the Wagtail)
+		WokeAt.Add(TEXT("tool_depot"), D.M.Now);
+		FUnlocked U; U.Button = TEXT("tool_depot");
+		U.Pictures.Add(FWbUiPictures::Get().Has(TEXT("pic_veh_wagtail")) ? FName(TEXT("pic_veh_wagtail")) : FName(TEXT("veh_wagtail")));
+		U.bLocked = true; U.Life = 3.0f;
+		Unlocked.Add(U);
+		UWbAudio::CueUi(TEXT("ui/button_wake"));
+	}
+	if (Passed(Bt.ResearchAt)) { UWbAudio::CueUi(TEXT("ui/button_wake"), 0.7f); }     // the research button's numeral turns (WbBar.cpp draws it)
+	if (Passed(Bt.BridgeAt))
+	{
+		// the bridge button: the bridge the age brings (the brick viaduct, step 4a the concrete one), under its padlock
+		const FName Want = Tn.Age >= 2 ? FName(TEXT("pic_bridge_concrete")) : FName(TEXT("pic_viaduct"));
+		FUnlocked U; U.Button = TEXT("tool_bridge"); U.Pictures.Add(FWbUiPictures::Get().Has(Want) ? Want : FName(TEXT("pic_bridge"))); U.bLocked = true; U.Life = 2.4f;
 		Unlocked.Add(U);
 		UWbAudio::CueUi(TEXT("ui/button_wake"), 0.7f);
 	}
-	if (Passed(7.0f)) { UiSound(WbUiSnd::TrayOpen); }     // the goal card comes back as a page (WbTray.cpp)
+	if (Passed(Bt.GoalAt)) { UiSound(WbUiSnd::TrayOpen); }     // the goal card comes back as a page (WbTray.cpp)
 	TurnShownT = T;
 	if (Tn.bSkipped) { return; }
+	// step 4a: a focus far from the town is reached by a cut behind a short fade (FWbTurn::bCut; the camera jumps at
+	// its middle, WbChainTurn.cpp)
+	if (Tn.bCut && Tn.bCam)
+	{
+		const float Fd = 1.0f - FMath::Clamp(FMath::Abs(T - (Bt.Leg2At + 0.15f)) / 0.15f, 0.0f, 1.0f);
+		if (Fd > 0.0f) { D.Fill(FWbRect(0.0f, 0.0f, W, H), FWbCol::Hex(0x1A1C16, Fd)); }
+	}
 
 	// ---- the ticket
-	const float Tw = 560.0f, Th = 118.0f;     // round 2 (the second tester): room for the goods at 40 px
+	const float Tw = 560.0f, Th = 54.0f + AgeGoodPx(Tn.Age) + 14.0f;     // round 2 (the second tester): room for the goods at 40 px; step 4a: 64 px
 	const FVector2f Home(FMath::RoundToFloat(W * 0.5f), FMath::RoundToFloat(L.Margin + Th * 0.5f));
 	const FWbNode* GateN = nullptr;
 	if (Ch.Ages().IsValidIndex(Tn.Age - 1)) { const int32 Gi = Ch.Ages()[Tn.Age - 1].Gate; if (Ch.Nodes().IsValidIndex(Gi)) { GateN = &Ch.Nodes()[Gi]; } }
@@ -210,9 +235,9 @@ void FWbHud::AgeTurn(float Dt)
 	// 9.0 to 10.0: it slides into the research button and is gone
 	float Alpha = 1.0f, Shrink = 1.0f;
 	FVector2f Off(0.0f, 0.0f);
-	if (T >= 9.0f)
+	if (T >= Bt.TicketGoneAt)
 	{
-		const float U = WbEase::InOut(FMath::Clamp((T - 9.0f) / 0.9f, 0.0f, 1.0f));
+		const float U = WbEase::InOut(FMath::Clamp((T - Bt.TicketGoneAt) / 0.9f, 0.0f, 1.0f));
 		const FWbRect* Rb = BarButtons.Find(TEXT("research_open"));
 		const FVector2f To = Rb ? FVector2f(Rb->X + Rb->W * 0.5f, Rb->Y + Rb->H * 0.5f) : FVector2f(W * 0.5f, H - 40.0f);
 		Off = (To - Home) * U;

@@ -46,6 +46,8 @@ class WAYBILL_API AWbWorld : public AActor
 	GENERATED_BODY()
 
 public:
+	/** Step 4a: a terrace of the third age drawn as a block of flats (the core's word, else rule 26 from the town). */
+	bool IsFlats(const wbg::House& Hs) const;
 	AWbWorld();
 	void Init(UWbGame* InGame);
 	void RebuildAll();
@@ -94,7 +96,7 @@ public:
 	static FName HouseMesh(wbg::HouseKind Kind, uint32 Variant);
 	/** Step 3: the mesh name of a house of an age: the second age's brick houses where the art has them (cottages become
 	 *  villas, terraces and shops their brick kin), the first age's model otherwise (farms, churches, inns, the hall). */
-	FName HouseMeshAged(wbg::HouseKind Kind, uint32 Variant, int32 Age) const;
+	FName HouseMeshAged(wbg::HouseKind Kind, uint32 Variant, int32 Age, bool bFlats = false) const;     // step 4a: the third age's houses, flats
 	/** town-look (day 2026-11-22): the town's fabric. A free flat tile inside a town (behind or between houses, a gap on
 	 *  a street) carries a drawn plot: 0 none, 1 back gardens, 2 a large garden, 3 allotments, 4 an orchard, 5 a yard,
 	 *  6 the green (one a town, the free tile on a street nearest its centre, within its reach), 7 a paddock; only within

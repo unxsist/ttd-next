@@ -217,7 +217,7 @@ void FWbChain::Fill()
 		for (FWbGood& X : GoodsV)
 		{
 			X.bStock = X.Id == TEXT("timber") || X.Id == TEXT("coal") || X.Id == TEXT("iron") || X.Id == TEXT("bricks") || X.Id == TEXT("steel");     // step 3: bricks and steel
-			X.bFuel = X.Id == TEXT("coal");
+			X.bFuel = X.Id == TEXT("coal") || X.Id == TEXT("diesel");     // step 4a: diesel, the second fuel (rule 27)
 			X.bPeople = X.Id == TEXT("passengers");
 			GGoodPictures.Add(X.Picture);
 		}
@@ -236,7 +236,7 @@ void FWbChain::Fill()
 				else { G.MadeAtPicture = Pic; for (const wbg::GoodCount& T : Wk.takes) { G.MadeFrom.AddUnique(T.good); } }
 			}
 		}
-		for (uint8 K = 0; K < uint8(wbg::VehicleKind::Count); ++K)
+		for (uint8 K = 0; K < uint8(FMath::Min(int32(wbg::VehicleKind::Count), wbg::Core::vehicle_kind_count())); ++K)
 		{
 			uint8 Gd = 0; int32 Cap = 0;
 			if (!wbg::Core::vehicle_carries(wbg::VehicleKind(K), Gd, Cap) || !GoodsV.IsValidIndex(Gd)) { continue; }
@@ -403,12 +403,14 @@ void FWbChain::Fill()
 		for (const FWbWorksKind& Wk : WorksKindsV) { if (!bCamp && Wk.CoreKind == W.kind) { S.WorksKind = Wk.Index; } }
 		S.Source = W.kind == 0 ? 0 : W.kind == 2 ? 1 : W.kind == 3 ? 2 : W.kind == 5 ? 3 /* step 3: a clay pit */ : -1;
 		S.KindId = W.kind == 0 ? FName(TEXT("camp")) : W.kind == 2 ? FName(TEXT("pit")) : W.kind == 3 ? FName(TEXT("mine")) : FName(UTF8_TO_TCHAR(Kd.key.c_str()));
+		S.KindAge = W.age; S.PlacedAge = W.placed_age;     // step 4a
+		if (S.Source < 0 && bCamp && S.KindId == TEXT("oil_well")) { S.Source = 4; }     // step 4a: an oil well
 		S.Picture = bCamp ? FName(*(FString(TEXT("site_")) + S.KindId.ToString())) : FName(*(FString(TEXT("works_")) + S.KindId.ToString()));
 		// step 3: the clay pit's picture is the art's works_clay_pit (no site_ picture of its own)
 		if (bCamp && !FWbUiPictures::Get().Has(S.Picture)) { const FName Wp(*(FString(TEXT("works_")) + S.KindId.ToString())); if (FWbUiPictures::Get().Has(Wp)) { S.Picture = Wp; } }
 		S.Name = W.kind == 0 ? FString(TEXT("Camp")) : FString(UTF8_TO_TCHAR(Kd.name.c_str()));
 		S.Tiles = FIntRect(W.x, W.y, W.x + W.w, W.y + W.h);
-		S.Anchor = Anchor(S.Tiles, bCamp ? (W.kind == 2 ? 1500.0 : 900.0) : (W.kind == 4 || W.kind == 6 || W.kind == 7 ? 3200.0 : 2000.0));     // step 3: the brickworks' and steelworks' chimneys are tall
+		S.Anchor = Anchor(S.Tiles, bCamp ? (W.kind == 2 ? 1500.0 : 900.0) : (W.kind == 4 || W.kind == 6 || W.kind == 7 || W.kind == 9 || W.kind == 10 ? 3200.0 : 2000.0));     // step 3: the brickworks' and steelworks' chimneys are tall
 		const int32 Cap = Kd.pile_cap;
 		const int32 InCap = W.kind == 1 ? FMath::Max(Cap, 60) : wbg::Core::input_pile_shown();
 		for (const wbg::GoodCount& G : W.input) { S.Inputs.Add(Count(G.good, G.count, InCap)); }
@@ -675,6 +677,7 @@ FWbLock FWbChain::Lock(FName ActionId) const
 	uint8 Kind = 0;
 	uint32 Node = 0;
 	if (S == TEXT("good_bricks") && GoodsV.ContainsByPredicate([](const FWbGood& G) { return G.Id == TEXT("bricks") && G.bInPlay; })) { return L; }     // step 3: bricks are in play from the turn
+	if (S == TEXT("bridge_kind_2")) { Node = Game->Core().bridge_kind_locked_by(2); if (!Node) { return L; } L.bLocked = true; for (const FWbNode& N : NodesV) { if (N.CoreId == Node) { L.Node = N.Id; L.NodePicture = N.Picture; } } return L; }     // step 4a: the concrete viaduct
 	if (S == TEXT("bridge_kind_1")) { Node = Game->Core().bridge_kind_locked_by(1); if (!Node) { return L; } L.bLocked = true; for (const FWbNode& N : NodesV) { if (N.CoreId == Node) { L.Node = N.Id; L.NodePicture = N.Picture; } } return L; }     // step 3: the viaduct
 	if (S == TEXT("good_bricks")) { L.bLocked = true; L.Node = TEXT("brick_stone"); L.NodePicture = TEXT("node_brick_stone"); for (const FWbNode& N : NodesV) { if (N.Id.ToString().StartsWith(TEXT("brick"))) { L.Node = N.Id; L.NodePicture = N.Picture; } } return L; }
 	const int32 U = UnlockOf(S, Kind);

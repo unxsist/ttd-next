@@ -23,13 +23,15 @@ namespace
 	enum EMesh : int32
 	{
 		Axeman, SawyerA, SawyerB, Crosscut, Lifter, Shoveler, Hammerer, Poler, Carrier, Porter, Barrow, Horse, DragLog, ManB, ManD, NFig,
-		CraneJib = NFig, CraneChain, CraneHook, LoadLogs, LoadTimber, LoadCoal, LoadOre, LoadIron, MillSaw, MillWheel, PitWheel, MineTub, IronSkip, NMesh
+		CraneJib = NFig, CraneChain, CraneHook, LoadLogs, LoadTimber, LoadCoal, LoadOre, LoadIron, MillSaw, MillWheel, PitWheel, MineTub, IronSkip,
+		OilBeam, KilnDrum, LoadOil, LoadCement, NMesh     // step 4a: the pump jack's beam, the cement kiln's drum, the crane's oil drums and cement sacks
 	};
 	const TCHAR* GNames[NMesh] = {
 		TEXT("lf_wk_axeman"), TEXT("lf_wk_sawyer_a"), TEXT("lf_wk_sawyer_b"), TEXT("lf_wk_crosscut"), TEXT("lf_wk_lifter"), TEXT("lf_wk_shoveler"), TEXT("lf_wk_hammerer"),
 		TEXT("lf_wk_poler"), TEXT("lf_wk_carrier"), TEXT("lf_wk_porter"), TEXT("lf_wk_barrow"), TEXT("lf_wk_horse"), TEXT("lf_wk_draglog"), TEXT("lf_man_b"), TEXT("lf_man_d"),
 		TEXT("wk_crane_jib"), TEXT("wk_crane_chain"), TEXT("wk_crane_hook"), TEXT("wk_crane_load_logs"), TEXT("wk_crane_load_timber"), TEXT("wk_crane_load_coal"),
-		TEXT("wk_crane_load_ore"), TEXT("wk_crane_load_iron"), TEXT("wk_sawmill_saw"), TEXT("wk_sawmill_wheel"), TEXT("wk_pit_wheel"), TEXT("wk_mine_tub"), TEXT("wk_ironworks_skip") };
+		TEXT("wk_crane_load_ore"), TEXT("wk_crane_load_iron"), TEXT("wk_sawmill_saw"), TEXT("wk_sawmill_wheel"), TEXT("wk_pit_wheel"), TEXT("wk_mine_tub"), TEXT("wk_ironworks_skip"),
+		TEXT("wk_oilwell_beam"), TEXT("wk_cementworks_drum"), TEXT("wk_crane_load_oil"), TEXT("wk_crane_load_cement") };
 	bool IsBig(int32 M) { return M == Horse || M == DragLog; }
 	bool IsMan(int32 M) { return M < NFig && M != Crosscut && M != Horse && M != DragLog; }
 
@@ -86,12 +88,15 @@ namespace
 	};
 
 	/** A rigid part the game moves. Kind 0: turns about its own axle (along Y) at At. 1: slides, made in place, to and fro
-	 *  along Travel as a sine. 2: slides from its place to + Travel and back, waiting at both ends. 3: turns to and fro. */
+	 *  along Travel as a sine. 2: slides from its place to + Travel and back, waiting at both ends. 3: turns to and fro.
+	 *  Step 4a: 4: turns about the axis Travel (Blender, unit) through At, its origin (the kiln drum). */
 	struct FPart
 	{
 		int32 Mesh = MillWheel, Kind = 0;
 		FVector3f At = FVector3f::ZeroVector, Travel = FVector3f::ZeroVector;
 		float Rate = 1.0f;
+		bool bAlways = false;   // step 4a: moves whenever its place is awake, not only while it works (the oil wells nod)
+		float Phase = 0.0f;     // step 4a: where in its stroke it begins (two pump jacks never nod in step)
 		// state
 		float Speed = 0.0f, T = 0.0f;
 	};
@@ -250,6 +255,47 @@ namespace
 		B.Pts = { FVector3f(-18.1f, -6.0f, 0), FVector3f(-18.1f, 0.0f, 0), FVector3f(-18.5f, 0.6f, 0), FVector3f(-18.9f, 0.0f, 0), FVector3f(-18.9f, -6.0f, 0), FVector3f(-18.5f, -6.6f, 0) };
 		B.Stops = { Stop(0, 3.0f, -1, -1, true), Stop(2, 2.5f, -1, -1) };
 		C.Loops.Add(B);
+	}
+
+	// ---- step 4a: the third age's works (the notes of step 4a-third-age section 15; the art's pivots in 4a-status-art.md,
+	// read through life.oil_beam_* and life.kiln_* until they are known: Blender metres in the works' frame) ----
+	void BuildOilWell(FCrew& C)
+	{
+		// two pump jacks, each beam rocking about its A-frame's top, about 6 s a nod, never in step
+		const FWbTune& T = FWbTune::Get();
+		// (s4a-art's sidecar wk_oilwell.json: the beams' pivots, swing 11 degrees: more and the horse head dips into the wellhead)
+		const FLinearColor A = T.C(TEXT("life.oil_beam_a_m"), FLinearColor(-5.5f, 7.0f, 7.02f)), B = T.C(TEXT("life.oil_beam_b_m"), FLinearColor(-5.5f, -7.5f, 7.02f));
+		const float Swing = FMath::DegreesToRadians(T.F(TEXT("life.oil_beam_deg"), 11.0f)), Rate = 1.0f / FMath::Max(1.0f, T.F(TEXT("life.oil_nod_s"), 6.0f));
+		for (int32 k = 0; k < 2; ++k)
+		{
+			const FLinearColor& P = k == 0 ? A : B;
+			FPart Beam; Beam.Mesh = OilBeam; Beam.Kind = 3; Beam.At = FVector3f(P.R, P.G, P.B); Beam.Travel = FVector3f(Swing, 0, 0); Beam.Rate = Rate * (k == 0 ? 1.0f : 1.07f);
+			Beam.bAlways = true; Beam.Phase = k == 0 ? 0.0f : 0.37f + 0.1f * float(C.Id % 5u);
+			C.Parts.Add(Beam);
+		}
+		// a man at the rack while a train loads (the crane contract's rack at +X)
+		C.Crane.bHas = true; C.Crane.Pivot = FVector3f(13.4f, -12.6f, 0.0f); C.Crane.Out = 0.0f; C.Crane.Rest = 150.0f; C.Crane.Bank = 90.0f;
+		C.Spots.Add(Spot(Lifter, FVector3f(12.0f, -10.0f, 0.0f), FVector2f::ZeroVector, 0.0f, 0.2f, -0.25f, 1));
+	}
+	void BuildRefinery(FCrew& C)
+	{
+		// men on the loading bank along -Y and at the control house; the crane at the bank
+		C.Crane.bHas = true; C.Crane.Pivot = FVector3f(25.0f, -21.9f, 1.1f); C.Crane.Out = -90.0f; C.Crane.Rest = 60.0f; C.Crane.Bank = -180.0f;
+		C.Spots.Add(Spot(Lifter, FVector3f(22.6f, -21.6f, 1.12f), FVector2f::ZeroVector, -90.0f, 0.2f, -0.25f, 1));
+		C.Spots.Add(Spot(Hammerer, FVector3f(-8.0f, -12.0f, 0.0f), FVector2f::ZeroVector, 90.0f, 0.5f, 0.3f));
+	}
+	void BuildCement(FCrew& C)
+	{
+		// the kiln drum turns slowly while it works; men shovelling at the clay and the coal bay; the crane at the shed
+		const FWbTune& T = FWbTune::Get();
+		// (s4a-art's contract: the drum at (-4, 4, 4.6), along +Y rising about 5 degrees; about 20 s a round)
+		const FLinearColor K = T.C(TEXT("life.kiln_m"), FLinearColor(-4.0f, 4.0f, 4.6f));
+		FPart Drum; Drum.Mesh = KilnDrum; Drum.Kind = 4; Drum.At = FVector3f(K.R, K.G, K.B); Drum.Travel = FVector3f(0.0f, 0.9961f, 0.0885f); Drum.Rate = 1.0f / FMath::Max(1.0f, T.F(TEXT("life.kiln_turn_s"), 20.0f));
+		C.Parts.Add(Drum);
+		C.Crane.bHas = true; C.Crane.Pivot = FVector3f(19.0f, -29.9f, 1.1f); C.Crane.Out = -90.0f; C.Crane.Rest = 60.0f; C.Crane.Bank = -180.0f;
+		C.Spots.Add(Spot(Shoveler, FVector3f(-18.6f, 14.5f, 0.0f), FVector2f::ZeroVector, 180.0f, 0.4f));
+		C.Spots.Add(Spot(Shoveler, FVector3f(-18.6f, -10.5f, 0.0f), FVector2f::ZeroVector, 180.0f, 0.36f, 0.5f));
+		C.Spots.Add(Spot(Lifter, FVector3f(16.6f, -29.6f, 1.12f), FVector2f::ZeroVector, -90.0f, 0.2f, -0.25f, 1));
 	}
 
 	// ---- step 3: the second age's works (s3-art's contract, the notes of step 3: cranes and bays) ----
@@ -515,6 +561,9 @@ void AWbWorksLife::Rebuild()
 			else if (C.Model == TEXT("clay_pit")) { BuildClay(C); }     // step 3
 			else if (C.Model == TEXT("brickworks")) { BuildBrick(C); }
 			else if (C.Model == TEXT("steelworks")) { BuildSteel(C); }
+			else if (C.Model == TEXT("oil_well")) { BuildOilWell(C); }     // step 4a
+			else if (C.Model == TEXT("refinery")) { BuildRefinery(C); }
+			else if (C.Model == TEXT("cement_works")) { BuildCement(C); }
 			C.Fade = C.FadeTo = S.bDormant ? 0.0f : 1.0f;      // a source asleep: nobody there
 			St->Crews.Add(MoveTemp(C));
 		}
@@ -788,6 +837,7 @@ namespace
 
 	void StepPart(FPart& P, bool bBusy, float Dt)
 	{
+		if (P.Kind == 3 && P.bAlways && bBusy) { P.Speed = 1.0f; P.T += P.Rate * Dt; return; }     // step 4a: a pump jack nods steadily
 		// machines run up and run down
 		P.Speed = FMath::FInterpConstantTo(P.Speed, bBusy ? 1.0f : 0.0f, Dt, 0.5f);
 		if (P.Kind == 2 || P.Kind == 3)
@@ -883,7 +933,7 @@ void AWbWorksLife::Step(float Dt)
 			StepLoop(L, bBusy, Dt, IsBig(L.MeshA) ? St->SBig : 1.0f);
 			if (L.Mode != 0) { ++Working; }
 		}
-		for (FPart& P : C.Parts) { StepPart(P, bBusy, Dt); }
+		for (FPart& P : C.Parts) { StepPart(P, P.bAlways ? (bOn && C.FadeTo > 0.5f) || bBusy : bBusy, Dt); }
 	}
 	for (FCrew& C : St->Builds)
 	{
@@ -977,7 +1027,7 @@ void AWbWorksLife::Draw()
 			int32 k = 0;
 			auto Kept = [this, &C, &k](int32 Mesh) { if (Comp(Mesh) && C.PartXf.IsValidIndex(k)) { St->X[Mesh].Add(C.PartXf[k]); } ++k; };
 			for (const FPart& P : C.Parts) { Kept(P.Mesh); }
-			if (C.Crane.bHas) { for (int32 Lm : { int32(CraneJib), int32(CraneChain), int32(CraneHook), int32(LoadLogs), int32(LoadTimber), int32(LoadCoal), int32(LoadOre), int32(LoadIron) }) { Kept(Lm); } }
+			if (C.Crane.bHas) { for (int32 Lm : { int32(CraneJib), int32(CraneChain), int32(CraneHook), int32(LoadLogs), int32(LoadTimber), int32(LoadCoal), int32(LoadOre), int32(LoadIron), int32(LoadOil), int32(LoadCement) }) { Kept(Lm); } }
 			continue;
 		}
 		C.PartXf.Reset();
@@ -985,7 +1035,13 @@ void AWbWorksLife::Draw()
 		for (const FPart& P : C.Parts)
 		{
 			if (P.Kind == 0) { Part(P.Mesh, FTransform(FQuat(FVector::YAxisVector, double(P.T) * 2.0 * PI), FVector(P.At.X * 100.0, -P.At.Y * 100.0, P.At.Z * 100.0)) * C.Xf); }
-			else if (P.Kind == 3) { Part(P.Mesh, FTransform(FQuat(FVector::YAxisVector, double(P.Travel.X) * FMath::Sin(double(P.T) * 2.0 * PI)), FVector(P.At.X * 100.0, -P.At.Y * 100.0, P.At.Z * 100.0)) * C.Xf); }
+			else if (P.Kind == 3) { Part(P.Mesh, FTransform(FQuat(FVector::YAxisVector, double(P.Travel.X) * FMath::Sin(double(P.T + P.Phase) * 2.0 * PI)), FVector(P.At.X * 100.0, -P.At.Y * 100.0, P.At.Z * 100.0)) * C.Xf); }
+			else if (P.Kind == 4)
+			{
+				// step 4a: the kiln drum turns about its own axis (authored along it: no extra rotation)
+				const FVector Axis = FVector(P.Travel.X, -P.Travel.Y, P.Travel.Z).GetSafeNormal();
+				Part(P.Mesh, FTransform(FQuat(Axis.IsNearlyZero() ? FVector::XAxisVector : Axis, double(P.T) * 2.0 * PI), FVector(P.At.X * 100.0, -P.At.Y * 100.0, P.At.Z * 100.0)) * C.Xf);
+			}
 			else
 			{
 				float F = FMath::Sin(P.T * 2.0f * PI) * P.Speed;
@@ -1003,10 +1059,11 @@ void AWbWorksLife::Draw()
 			Part(CraneChain, FTransform(Along, Tip, FVector(1.0, 1.0, FMath::Max(0.05f, K.Drop))));
 			const FVector Hook = Tip - FVector(0, 0, K.Drop * 100.0);
 			Part(CraneHook, FTransform(Along, Hook));
-			static const int32 Loads[5] = { LoadLogs, LoadTimber, LoadCoal, LoadOre, LoadIron };
+			static const int32 Loads[7] = { LoadLogs, LoadTimber, LoadCoal, LoadOre, LoadIron, LoadOil, LoadCement };     // step 4a: oil drums, cement sacks
 			const FWbGood* G = Game->Chain().Good(K.Good);
 			const FString Id = G ? G->Id.ToString() : FString();
-			const int32 LoadMesh = Id == TEXT("timber") ? LoadTimber : Id == TEXT("coal") ? LoadCoal : Id.Contains(TEXT("ore")) ? LoadOre : Id == TEXT("iron") ? LoadIron : LoadLogs;
+			int32 LoadMesh = Id == TEXT("timber") ? LoadTimber : Id == TEXT("coal") ? LoadCoal : Id.Contains(TEXT("ore")) ? LoadOre : Id == TEXT("iron") ? LoadIron : LoadLogs;
+			if (Id == TEXT("oil") || Id == TEXT("diesel")) { LoadMesh = LoadOil; } else if (Id == TEXT("cement")) { LoadMesh = LoadCement; }     // step 4a
 			for (int32 Lm : Loads)
 			{
 				// one of each load per crane, the others folded away under the ground (a count that never changes: no

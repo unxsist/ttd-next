@@ -1,0 +1,46 @@
+# game-age3 (step 4a): the turn into the third age staged on a second-age game before the core's third age exists
+# (`turn stage 2`): the beats of the notes of step 4a-third-age section 10 on the general turn (FWbTurn::B), the wave of the
+# first-age houses, the signals flicking (stand-in lights: signal.lights 1 until the art's sig_light_* are in), the
+# ticket III, the tray, the bar. Then the second age's own turn once more (staged) to see nothing of it changed.
+#   tools/game/run.sh age3-stage tools/game/scripts/age3_turn_stage.txt --res 3440x1440
+fixture m11
+play
+speed 3
+hook open 5
+waitsec 6
+turn skip
+waitsec 2
+speed 1
+expect age_now = 2
+tune signal.lights 1
+chain cam town:big -40 34
+waitsec 3
+jshot age3_stage_before
+filmui turn3 11 2
+turn stage 2
+waitsec 12
+expect turn on = 0
+expect turn age = 2
+expect turn houses >= 1
+expect turn3 signals = 1
+expect signals light 1
+jshot age3_stage_after
+# a skip: Esc one second in, the end state at once
+turn stage 2
+waitsec 1
+xkey Escape
+wait 2
+expect turn skipped = 1
+jshot age3_stage_skipped
+wait 4
+expect turn on = 0
+expect screen none
+# the second age's turn still plays on its old beats
+tune signal.lights 0
+turn stage 1
+waitsec 4.5
+expect turn t >= 4
+jshot age3_stage_age2_again
+waitsec 7
+expect turn on = 0
+quit

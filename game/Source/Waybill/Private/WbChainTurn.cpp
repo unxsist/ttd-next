@@ -29,6 +29,36 @@ namespace
 	{
 		return Tier == EWbTownTier::City ? 3 : Tier == EWbTownTier::Town ? 2 : Tier == EWbTownTier::Village ? 1 : 0;
 	}
+
+	/** Step 4a: the moments of a turn into an age (Age: FWbAge::Index, 1 the second). The second age keeps step 3's
+	 * (turn.*); the third and later follow the notes of step 4a-third-age section 10 (turn3.*). */
+	FWbTurnBeats TurnBeats(int32 Age)
+	{
+		const FWbTune& Tu = FWbTune::Get();
+		FWbTurnBeats B;
+		if (Age <= 1)
+		{
+			B.WaveAt = Tu.F(TEXT("turn.wave_at_s"), 2.0f); B.WaveEnd = Tu.F(TEXT("turn.wave_end_s"), 6.0f); B.WaveRing = Tu.F(TEXT("turn.wave_ring_s"), 0.25f);
+			B.SourcesAt = Tu.F(TEXT("turn.sources_at_s"), 3.0f); B.SourcesEnd = Tu.F(TEXT("turn.sources_end_s"), 5.0f);
+			B.WhistleAt = Tu.F(TEXT("turn.whistle_at_s"), 4.0f); B.WhistleEnd = Tu.F(TEXT("turn.whistle_end_s"), 6.5f);
+			B.Leg2S = Tu.F(TEXT("turn.camera_leg2_s"), 2.5f);
+			B.TownTiles = Tu.F(TEXT("turn.camera_tiles"), 16.0f);
+			return B;
+		}
+		auto K = [&Tu](const TCHAR* Key, float Def) { return Tu.F(*FString::Printf(TEXT("turn3.%s"), Key), Def); };
+		B.Leg1S = K(TEXT("camera_leg1_s"), 2.5f);
+		B.WaveAt = K(TEXT("wave_at_s"), 2.5f); B.WaveEnd = K(TEXT("wave_end_s"), 5.5f); B.WaveRing = K(TEXT("wave_ring_s"), 0.25f);
+		B.SignalsAt = K(TEXT("signals_at_s"), 3.0f); B.SignalsEnd = K(TEXT("signals_end_s"), 4.5f);
+		B.Leg2At = K(TEXT("camera_leg2_at_s"), 5.0f); B.Leg2S = K(TEXT("camera_leg2_s"), 2.5f);
+		B.SourcesAt = K(TEXT("sources_at_s"), 5.2f); B.SourcesEnd = K(TEXT("sources_end_s"), 7.5f);
+		B.WhistleAt = K(TEXT("whistle_at_s"), 6.0f); B.WhistleEnd = K(TEXT("whistle_end_s"), 7.5f);
+		B.WellsAt = K(TEXT("wells_at_s"), 6.0f);
+		B.WorksAt = -1.0f;
+		B.DepotAt = K(TEXT("depot_at_s"), 7.0f); B.ResearchAt = K(TEXT("research_at_s"), 7.5f); B.BridgeAt = K(TEXT("bridge_at_s"), 8.0f);
+		B.GoalAt = K(TEXT("goal_at_s"), 8.0f); B.GuideAt = K(TEXT("guide_at_s"), 9.0f); B.TicketGoneAt = K(TEXT("ticket_gone_at_s"), 9.0f);
+		B.TownTiles = K(TEXT("camera_town_tiles"), 16.0f); B.FocusTiles = K(TEXT("camera_focus_tiles"), 18.0f);
+		return B;
+	}
 }
 
 void FWbChain::TurnBegin(int32 NewAge, bool bReal)
@@ -41,9 +71,14 @@ void FWbChain::TurnBegin(int32 NewAge, bool bReal)
 	FWbTurn& Tn = TurnV;
 	Tn.bOn = true; Tn.Serial = Serial; Tn.Age = FMath::Clamp(NewAge, 1, 5); Tn.bReal = bReal; Tn.T = 0.0f;
 	Tn.Length = Tu.F(TEXT("turn.length_s"), 10.0f);
+	Tn.B = TurnBeats(Tn.Age);
+	const FWbTurnBeats& Bt = Tn.B;
+	const int32 NewNumber = Tn.Age + 1;     // the core's age number of the age it steps into (2, 3)
+	Tn.bSignals = NewNumber >= 3;           // step 4a: every signal turns to a colour light (look only, rule 26)
+	if (bReal && NewNumber >= 3) { const wbg::Core::TurnFocusInfo Fo = C.turn_focus(); Tn.FocusWorks = Fo.works; Tn.FocusSource = Fo.source; Tn.FocusTown = Fo.town; }
 	if (AWbCameraRig* Rig = Game->GetRig()) { const FVector M = Wb::ToMap(Rig->Target().Focus); Tn.Focus = FVector2D(M.X, M.Y); }
 	// ---- the wave: every re-dressed house rebuilds from its town's centre outwards, a ring every 0.25 s, 2.0 to 6.0 s
-	const float Wave0 = Tu.F(TEXT("turn.wave_at_s"), 2.0f), Ring = Tu.F(TEXT("turn.wave_ring_s"), 0.25f), WaveEnd = Tu.F(TEXT("turn.wave_end_s"), 6.0f);
+	const float Wave0 = Bt.WaveAt, Ring = Bt.WaveRing, WaveEnd = Bt.WaveEnd;
 	const int32 MaxRing = FMath::Max(1, FMath::FloorToInt((WaveEnd - Wave0) / FMath::Max(0.05f, Ring)));
 	int32 Ti = 0;
 	for (const FWbTown& T : TownsV)
@@ -58,8 +93,12 @@ void FWbChain::TurnBegin(int32 NewAge, bool bReal)
 				const wbg::House H = C.house(X, Y);
 				if (H.site || H.town != T.Id) { continue; }
 				const bool bKind = H.kind == wbg::HouseKind::Cottage || H.kind == wbg::HouseKind::Terrace || H.kind == wbg::HouseKind::Shop;
-				// (the town hall of a town that re-dresses turns too: the stone one, the decision)
-				const bool bTurns = (bReal ? H.age >= 2 : (bKind && int32(H.zone) < Zones)) || (H.kind == wbg::HouseKind::TownHall && Zones > 0);
+				// (the town hall of a town that re-dresses into the second age turns too: the stone one, the
+				// decision). Step 4a: into the third age every first-age house of a village or larger turns (rule 26), the
+				// brick ones of the second age stay; the staging takes the same houses
+				bool bTurns;
+				if (NewNumber <= 2) { bTurns = (bReal ? H.age >= 2 : (bKind && int32(H.zone) < Zones)) || (H.kind == wbg::HouseKind::TownHall && Zones > 0); }
+				else { bTurns = bReal ? int32(H.age) == NewNumber && bKind : (bKind && H.age <= 1 && Zones > 0); }
 				if (!bTurns) { continue; }
 				const int32 D = FMath::Max(FMath::Abs(X - T.Centre.X), FMath::Abs(Y - T.Centre.Y));
 				Tn.Houses.Add(FIntPoint(X, Y), Wave0 + Ring * float(FMath::Min(D, MaxRing)));
@@ -68,30 +107,44 @@ void FWbChain::TurnBegin(int32 NewAge, bool bReal)
 		}
 		if (bAny) { Tn.Towns.Add(T.Id, Wave0 + 0.35f * float(Ti++ % 6)); }     // (each town's peal heard on its own)
 	}
-	// ---- the new sources (the clay pits): 3.0 to 5.0 s, nearest the view first
+	// ---- the new sources (the second age's clay pits, the third's oil wells) and the works the turn placed (the third
+	// age's refineries and cement works): one after another between SourcesAt and SourcesEnd, nearest the focus first
+	// (the focus: the view's middle, or in the third age the focus refinery the camera glides on to)
 	{
-		const float S0 = Tu.F(TEXT("turn.sources_at_s"), 3.0f), S1 = Tu.F(TEXT("turn.sources_end_s"), 5.0f);
-		TArray<TPair<double, uint32>> New;
+		const float S0 = Bt.SourcesAt, S1 = Bt.SourcesEnd;
+		FVector2D From = Tn.Focus;
+		if (const FWbSite* Fw = Tn.FocusWorks ? Site(EWbSiteKind::Works, Tn.FocusWorks) : nullptr) { From = FVector2D((Fw->Tiles.Min.X + Fw->Tiles.Max.X) * 0.5, (Fw->Tiles.Min.Y + Fw->Tiles.Max.Y) * 0.5); }
+		TArray<TPair<double, uint32>> New, NewWorks;
 		for (const FWbSite& S : SitesV)
 		{
-			if (S.Kind != EWbSiteKind::Source || S.KindId != TEXT("clay_pit")) { continue; }
+			// a source of the new age; a works of the new age the turn placed on the map (works of the map, rule 25)
+			const bool bSrc = S.Kind == EWbSiteKind::Source && (NewNumber <= 2 ? S.KindId == TEXT("clay_pit") : S.KindAge == NewNumber);
+			const bool bWk = S.Kind == EWbSiteKind::Works && S.KindAge == NewNumber && (bReal ? S.PlacedAge == NewNumber : NewNumber >= 3);
+			if (!bSrc && !bWk) { continue; }
 			const FVector2D Mid((S.Tiles.Min.X + S.Tiles.Max.X) * 0.5, (S.Tiles.Min.Y + S.Tiles.Max.Y) * 0.5);
-			New.Add({ FVector2D::Distance(Mid, Tn.Focus), S.Id });
+			(bSrc ? New : NewWorks).Add({ FVector2D::Distance(Mid, From), S.Id });
+			// (the new ground: the cover there drawn again, so no tree of before stands in a pit or a refinery)
+			if (bReal && Game->GetLand() && Game->GetLand()->GetCover()) { Game->GetLand()->GetCover()->RebuildArea(S.Tiles); }
 		}
-		New.Sort([](const TPair<double, uint32>& A, const TPair<double, uint32>& B) { return A.Key < B.Key; });
-		// (the new pits' ground: the cover there drawn again, so no tree of before stands in a pit)
-		if (bReal && Game->GetLand() && Game->GetLand()->GetCover()) { for (const FWbSite& S : SitesV) { if (S.Kind == EWbSiteKind::Source && S.KindId == TEXT("clay_pit")) { Game->GetLand()->GetCover()->RebuildArea(S.Tiles); } } }
-		for (int32 I = 0; I < New.Num(); ++I) { Tn.Sources.Add(New[I].Value, New.Num() > 1 ? S0 + (S1 - S0) * float(I) / float(New.Num() - 1) : S0); }
+		auto Spread = [S0, S1](TArray<TPair<double, uint32>>& L, TMap<uint32, float>& Out, float Lag)
+		{
+			L.Sort([](const TPair<double, uint32>& A, const TPair<double, uint32>& B) { return A.Key < B.Key; });
+			for (int32 I = 0; I < L.Num(); ++I) { Out.Add(L[I].Value, FMath::Min(S1, (L.Num() > 1 ? S0 + (S1 - S0) * float(I) / float(L.Num() - 1) : S0) + Lag)); }
+		};
+		Spread(New, Tn.Sources, 0.0f);
+		Spread(NewWorks, Tn.Works, -0.2f);     // (a works a moment before the wells beside it)
 	}
-	UE_LOG(LogWb, Display, TEXT("LogWb: turn %llu into age %d (%s): %d houses in %d towns, %d new sources"), Tn.Serial, Tn.Age + 1, bReal ? TEXT("the core's") : TEXT("staged"),
-		Tn.Houses.Num(), Tn.Towns.Num(), Tn.Sources.Num());
+	UE_LOG(LogWb, Display, TEXT("LogWb: turn %llu into age %d (%s): %d houses in %d towns, %d new sources, %d new works, focus works %u source %u town %u"), Tn.Serial, Tn.Age + 1, bReal ? TEXT("the core's") : TEXT("staged"),
+		Tn.Houses.Num(), Tn.Towns.Num(), Tn.Sources.Num(), Tn.Works.Num(), Tn.FocusWorks, Tn.FocusSource, Tn.FocusTown);
 	// step 3 round 2 : with no tool in hand the camera glides to the nearest town that
 	// re-dresses, a little closer than the view was, holds through the wave and glides back as the goal card returns
 	if (Tu.F(TEXT("turn.camera"), 1.0f) > 0.5f && Game->Tools().GetTool() == EWbTool::None && Game->GetRig() && Tn.Towns.Num() > 0)
 	{
-		// the town the gate's wave is biggest in (the largest that re-dresses: the rings and the bells play there)
-		const FWbTown* Best = nullptr; int32 Bh = -1;
-		for (const auto& KV : Tn.Towns) { if (const FWbTown* T = Town(KV.Key)) { if (T->Houses > Bh) { Bh = T->Houses; Best = T; } } }
+		// the town the gate's wave is biggest in (the largest that re-dresses: the rings and the bells play there); step
+		// 4a: the core's focus town (the served town nearest the focus refinery) when it names one
+		const FWbTown* Best = Tn.FocusTown && Tn.Towns.Contains(Tn.FocusTown) ? Town(Tn.FocusTown) : nullptr;
+		int32 Bh = -1;
+		if (!Best) { for (const auto& KV : Tn.Towns) { if (const FWbTown* T = Town(KV.Key)) { if (T->Houses > Bh) { Bh = T->Houses; Best = T; } } } }
 		if (Best)
 		{
 			AWbCameraRig* Rig = Game->GetRig();
@@ -100,12 +153,63 @@ void FWbChain::TurnBegin(int32 NewAge, bool bReal)
 			Tn.CamFocus1 = Wb::ToUE(Best->Centre.X + 0.5, Best->Centre.Y + 0.5, 0.0); Tn.CamFocus1.Z = Tn.CamFocus0.Z;
 			// about 16 tiles across for the wave (turn.camera_tiles), never further out than the view was
 			const double Across0 = FMath::Max(1.0, Rig->TilesAcross());
-			Tn.CamDist1 = FMath::Min(Tn.CamDist0, Tn.CamDist0 * Tu.F(TEXT("turn.camera_tiles"), 16.0f) / Across0);
+			Tn.CamDist1 = FMath::Min(Tn.CamDist0, Tn.CamDist0 * Bt.TownTiles / Across0);
 			Tn.CamAcross0 = Across0;
 			Tn.CamWrote = Tn.CamFocus0; Tn.CamWroteDist = Tn.CamDist0;
 		}
 	}
-	UWbAudio::TurnMusic(true);
+	// step 4a (section 10): in the third age the camera goes to the event even when no town re-dresses in reach, and
+	// its second leg ends on the core's focus (the first refinery and its well in one frame), known from the start
+	if (NewNumber >= 3 && Tu.F(TEXT("turn.camera"), 1.0f) > 0.5f && Game->Tools().GetTool() == EWbTool::None && Game->GetRig())
+	{
+		AWbCameraRig* Rig = Game->GetRig();
+		if (!Tn.bCam)
+		{
+			Tn.bCam = true;
+			Tn.CamFocus0 = Rig->Target().Focus; Tn.CamDist0 = Rig->Target().Dist;
+			Tn.CamFocus1 = Tn.CamFocus0; Tn.CamDist1 = Tn.CamDist0;
+			Tn.CamAcross0 = FMath::Max(1.0, Rig->TilesAcross());
+			Tn.CamWrote = Tn.CamFocus0; Tn.CamWroteDist = Tn.CamDist0;
+		}
+		const FWbSite* Fw = Tn.FocusWorks ? Site(EWbSiteKind::Works, Tn.FocusWorks) : nullptr;
+		const FWbSite* Fs = Tn.FocusSource ? Site(EWbSiteKind::Source, Tn.FocusSource) : nullptr;
+		if (!Fw && !Fs && Tn.Works.Num())
+		{
+			// (no focus named: the first works the turn placed, the one the wells come in nearest to)
+			uint32 First = 0; float At = 1e9f;
+			for (const auto& KV : Tn.Works) { if (KV.Value < At) { At = KV.Value; First = KV.Key; } }
+			Fw = Site(EWbSiteKind::Works, First);
+		}
+		if (!Fs && Fw && Tn.Sources.Num())
+		{
+			const FVector2D Wm((Fw->Tiles.Min.X + Fw->Tiles.Max.X) * 0.5, (Fw->Tiles.Min.Y + Fw->Tiles.Max.Y) * 0.5);
+			double Bd = 1e18;
+			for (const auto& KV : Tn.Sources)
+			{
+				const FWbSite* S = Site(EWbSiteKind::Source, KV.Key);
+				if (!S) { continue; }
+				const double Dd = FVector2D::Distance(Wm, FVector2D((S->Tiles.Min.X + S->Tiles.Max.X) * 0.5, (S->Tiles.Min.Y + S->Tiles.Max.Y) * 0.5));
+				if (Dd < Bd) { Bd = Dd; Fs = S; }
+			}
+		}
+		if (Fw || Fs)
+		{
+			const FWbSite* A = Fw ? Fw : Fs;
+			const FWbSite* Bs = Fs ? Fs : Fw;
+			auto MidOf = [](const FWbSite* S) { return FVector2D((S->Tiles.Min.X + S->Tiles.Max.X) * 0.5, (S->Tiles.Min.Y + S->Tiles.Max.Y) * 0.5); };
+			const FVector2D M = (MidOf(A) + MidOf(Bs)) * 0.5;
+			const double Span = FVector2D::Distance(MidOf(A), MidOf(Bs)) + 8.0;
+			const double Across = FMath::Max(double(Bt.FocusTiles), FMath::Min(40.0, Span * 1.5));
+			Tn.bCam2 = true; Tn.bCam2Set = true;
+			const FVector Ue = Wb::ToUE(M.X, M.Y, 0.0);
+			Tn.CamFocus2 = FVector(Ue.X, Ue.Y, Tn.CamFocus0.Z);
+			Tn.CamDist2 = Tn.CamDist0 * Across / Tn.CamAcross0;
+			Tn.FocusWorks = Fw ? Fw->Id : 0; Tn.FocusSource = Fs ? Fs->Id : 0;
+			// far from the town: a cut behind a short fade instead of a long glide (section 10)
+			Tn.bCut = FVector::Dist2D(Tn.CamFocus1, Tn.CamFocus2) / Wb::TileUU > Tu.F(TEXT("turn3.camera_cut_tiles"), 60.0f);
+		}
+	}
+	UWbAudio::TurnMusic(true);     // (the piece by the turn's age: WbAudio reads Turn().Age, music/age_turn3 for the third)
 }
 
 void FWbChain::TurnSkip()
@@ -115,6 +219,12 @@ void FWbChain::TurnSkip()
 	Tn.bSkipped = true;
 	Tn.SkippedAt = FPlatformTime::Seconds();
 	Tn.T = Tn.Length;
+	// step 4a: the end state has the camera at the focus (the first refinery and its well), as the event would end
+	if (Tn.bCam && Game && Game->GetRig())
+	{
+		if (Tn.bCam2) { FWbView& Tg = Game->GetRig()->Target(); Tg.Focus.X = Tn.CamFocus2.X; Tg.Focus.Y = Tn.CamFocus2.Y; Tg.Dist = Tn.CamDist2; }
+		Tn.bCam = false;
+	}
 	UWbAudio::TurnMusic(false);     // fades in half a second
 	UE_LOG(LogWb, Display, TEXT("LogWb: turn %llu skipped"), Tn.Serial);
 }
@@ -156,7 +266,7 @@ void FWbChain::TickTurn(float Dt)
 		{
 			// at the goal card's return: on to the guide's first thing to build, the ghost and its source both in view,
 			// and the camera stays there (none: back to where it was)
-			if (!Tn.bCam2Set && Tn.T >= 6.9f)
+			if (!Tn.bCam2Set && Tn.T >= Tn.B.Leg2At - 0.1f)
 			{
 				Tn.bCam2Set = true;
 				const FWbGuide& Gd = GuideV;
@@ -178,8 +288,10 @@ void FWbChain::TickTurn(float Dt)
 			}
 			// (round 4: the second leg, town to the guide's ghost, is a long way: 2.5 s, turn.camera_leg2_s, so it does not
 			// read as a quick pan; the way back when there is no ghost keeps its 1.5 s)
-			const float Leg2 = Tn.bCam2 ? FWbTune::Get().F(TEXT("turn.camera_leg2_s"), 2.5f) : 1.5f;
-			const float Out = WbTurnEase(FMath::Clamp(Tn.T / 1.5f, 0.0f, 1.0f)), Back = WbTurnEase(FMath::Clamp((Tn.T - 7.0f) / Leg2, 0.0f, 1.0f));
+			const float Leg2 = Tn.bCam2 ? Tn.B.Leg2S : 1.5f;
+			const float Out = WbTurnEase(FMath::Clamp(Tn.T / FMath::Max(0.1f, Tn.B.Leg1S), 0.0f, 1.0f));
+			float Back = WbTurnEase(FMath::Clamp((Tn.T - Tn.B.Leg2At) / Leg2, 0.0f, 1.0f));
+			if (Tn.bCut) { Back = Tn.T >= Tn.B.Leg2At + 0.15f ? 1.0f : 0.0f; }     // the cut, in the middle of the fade (WbAgeTurn.cpp)
 			FVector F; double Dd;
 			if (Tn.bCam2)
 			{
@@ -195,7 +307,7 @@ void FWbChain::TickTurn(float Dt)
 			Tg.Focus.X = F.X; Tg.Focus.Y = F.Y;
 			Tg.Dist = Dd;
 			Tn.CamWrote = Tg.Focus; Tn.CamWroteDist = Tg.Dist;
-			if (Tn.T >= 7.0f + Leg2) { Tn.bCam = false; }
+			if (Tn.T >= Tn.B.Leg2At + Leg2) { Tn.bCam = false; }
 		}
 	}
 	if (Tn.T >= Tn.Length)

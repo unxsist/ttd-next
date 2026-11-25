@@ -379,6 +379,7 @@ bool FWbChain::PlanPair(FString& OutWhy)
 
 bool FWbChain::ScriptRun(const TArray<FString>& A, FString& OutError)
 {
+	if (ScriptRun3(A, OutError)) { return true; }     // step 4a: the third age's words first (WbChainScript3.cpp)
 	if (A.Num() == 0) { return false; }
 	const FString& C = A[0];
 	const FString Arg = A.Num() > 1 ? A[1] : FString();
@@ -557,6 +558,7 @@ bool FWbChain::ScriptRun(const TArray<FString>& A, FString& OutError)
 
 bool FWbChain::ScriptExpect(const TArray<FString>& A, bool& bOk, FString& Found) const
 {
+	if (ScriptExpect3(A, bOk, Found)) { return true; }     // step 4a
 	const FString W = A.Num() > 1 ? A[1] : FString();
 	auto S = [&](int32 k) { return A.Num() > k ? A[k] : FString(); };
 	auto I = [&](int32 k) { return A.Num() > k ? FCString::Atoi(*A[k]) : 0; };

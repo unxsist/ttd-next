@@ -959,6 +959,11 @@ namespace wbg
 		const wb::FuelView f = wb::fuel(impl->sim);
 		return FuelInfo{ f.coal, f.engines, f.crawling, f.burnt_recent, f.loaded_recent, f.low, f.out, f.minutes_left, f.burn_per_minute };
 	}
+	// ---- step 4a: the third age. Until the core's third age lands these answer "none" (wired with s4a-core) ----
+	int Core::vehicle_kind_count() { return wb::kVehicleKindCount; }
+	Core::TurnFocusInfo Core::turn_focus() const { return TurnFocusInfo(); }
+	FuelInfo Core::fuel_of(u8 which) const { return which == 0 ? fuel() : FuelInfo(); }
+	i32 Core::fuel_good(u8 which) { return which == 0 ? i32(wb::Good::Coal) : -1; }
 	StationPeopleInfo Core::station_people(u32 station) const
 	{
 		const wb::StationPeople p = wb::station_people(impl->sim, station);
@@ -1009,7 +1014,11 @@ namespace wbg
 		good = u8(g); capacity = c;
 		return b;
 	}
-	u32 Core::bridge_kind_locked_by(u8 kind) const { return wb::bridge_kind_locked_by(impl->sim, kind == 1 ? wb::BridgeKind::Viaduct : wb::BridgeKind::Girder); }
+	u32 Core::bridge_kind_locked_by(u8 kind) const
+	{
+		if (kind >= 2) { return ~0u; }     // step 4a: the concrete viaduct, locked until the core's third age lands (wired with s4a-core)
+		return wb::bridge_kind_locked_by(impl->sim, kind == 1 ? wb::BridgeKind::Viaduct : wb::BridgeKind::Girder);
+	}
 	std::vector<TileRef> Core::viaduct_piers(u32 bridge) const { std::vector<TileRef> o; for (const wb::TileXY& t : wb::viaduct_piers(impl->sim, bridge)) { o.push_back(TileRef{ t.x, t.y }); } return o; }
 	void Core::test_grant_stock(u8 good, i64 n) { if (good < wb::kGoodCount) { wb::testhook::grant_stock(impl->sim, wb::Good(good), n); } }
 	bool Core::test_open_node(u32 node) { return wb::testhook::open_node(impl->sim, node); }

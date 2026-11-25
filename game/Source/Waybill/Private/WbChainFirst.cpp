@@ -947,20 +947,7 @@ void FWbChain::FillFirst(FWbGuide& Gd)
 		Present(TEXT("works"));
 		return;
 	}
-	if (!bCampServed && bSteel)
-	{
-		// the iron's own station: a ghost by the ironworks on free land (off its busy line)
-		Gd.Step = TEXT("serve_camp"); Gd.Button = TEXT("tool_station");
-		if (const FWbSite* S = Nearest([&IsSrc](const FWbSite& X) { return IsSrc(X) && !X.bDormant; }))
-		{
-			SiteRing(*S, TEXT("works"));
-			FIntRect Sr; int32 Ax = 0;
-			if (FWbFirstImpl::StationByCamp(Game, S->Tiles, Sr, Ax)) { CmdGhost(TEXT("station"), FWbFirstImpl::StationCmd(Sr, Ax), Sr); }
-		}
-		Present(TEXT("camp_station"));
-		return;
-	}
-	if (!bCampServed)
+	if (!bCampServed && !bSteel)
 	{
 		Gd.Step = TEXT("serve_camp"); Gd.Button = TEXT("tool_station");
 		if (const FWbSite* S = Nearest([&IsSrc](const FWbSite& X) { return IsSrc(X) && !X.bServed && !X.bDormant; }))
@@ -1031,6 +1018,20 @@ void FWbChain::FillFirst(FWbGuide& Gd)
 			if (!bShown && FWbFirstImpl::StationBeside(Game, *this, S->Tiles, bCampStRect ? &CampStRect : nullptr, CampStAxis, Sr, Ax)) { CmdGhost(TEXT("station"), FWbFirstImpl::StationCmd(Sr, Ax), Sr); }
 		}
 		Present(TEXT("works_station"));
+		return;
+	}
+	// round 3: the steel chain: after the works' station, the iron's own station by the ironworks
+	if (!bCampServed && bSteel)
+	{
+		// the iron's own station: a ghost by the ironworks on free land (off its busy line)
+		Gd.Step = TEXT("serve_camp"); Gd.Button = TEXT("tool_station");
+		if (const FWbSite* S = Nearest([&IsSrc](const FWbSite& X) { return IsSrc(X) && !X.bDormant; }))
+		{
+			SiteRing(*S, TEXT("works"));
+			FIntRect Sr; int32 Ax = 0;
+			if (FWbFirstImpl::StationByCamp(Game, S->Tiles, Sr, Ax)) { CmdGhost(TEXT("station"), FWbFirstImpl::StationCmd(Sr, Ax), Sr); }
+		}
+		Present(TEXT("camp_station"));
 		return;
 	}
 	// round 2: the line between the camp's station and the sawmill's: a ghost of it when the two stand in line, else a

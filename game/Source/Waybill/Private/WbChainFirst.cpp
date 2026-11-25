@@ -853,6 +853,13 @@ void FWbChain::FillFirst(FWbGuide& Gd)
 			break;
 		default:
 			Gd.Step = TEXT("cure_orders"); Gd.Button = bPanelOf || I.depot ? FName(NAME_None) : FName(TEXT("trains")); Gd.Glow.Add(TEXT("order_add")); Gd.Glow.Add(TEXT("depot_open"));
+			// step 3 round 2 (the brick proof): with its card open, the two stations of the chain ringed, as when its orders
+			// are first set (picking had nothing to aim at)
+			if (bPanelOf)
+			{
+				if (const FWbSite* S = Nearest([Logs](const FWbSite& X) { return X.Kind == EWbSiteKind::Station && X.GivesGoods.Contains(Logs); })) { SiteRing(*S, TEXT("station")); }
+				if (const FWbSite* S = Nearest([Logs](const FWbSite& X) { return X.Kind == EWbSiteKind::Station && X.TakesGoods.Contains(Logs); })) { SiteRing(*S, TEXT("station")); }
+			}
 			if (I.depot) { for (const wbg::DepotView& Dv : Ds) { if (Dv.id == I.depot && Game->Panel != EWbPanel::Depot && !bPanelOf) { DepotRing(Dv); } } }
 			else if (!bPanelOf) { TrainRing(Tr->Train); }
 			Present(TEXT("train"));

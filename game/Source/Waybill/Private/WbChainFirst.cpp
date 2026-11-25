@@ -394,6 +394,77 @@ public:
 		return Best != INT32_MAX;
 	}
 
+	/** Round 3: the way between two platform ends when an L or a Z does not fit (the steel chain's iron line among the
+	 *  first age's lines): a breadth-first search over free tiles, straight pieces and quarter curves, each piece asked
+	 *  of the core; at most MaxNodes tiles looked at, inside the two ends' box widened by 10. Single-tile commands. */
+	static bool SearchCmds(const wbg::Core& C, FIntPoint A, int32 Aa, int32 DirA, FIntPoint B, int32 Ab, int32 DirB, TArray<wbg::Cmd>& Out)
+	{
+		Out.Reset();
+		static const FIntPoint Dirs[4] = { FIntPoint(1, 0), FIntPoint(-1, 0), FIntPoint(0, 1), FIntPoint(0, -1) };     // E W N S (y north)
+		auto DirIx = [](FIntPoint D) { return D.X > 0 ? 0 : D.X < 0 ? 1 : D.Y > 0 ? 2 : 3; };
+		// the piece for entering moving In and leaving moving OutD (edge bits W 1 E 2 S 4 N 8)
+		auto PieceOf = [](FIntPoint In, FIntPoint OutD) -> uint8
+		{
+			const int32 Entry = In.X > 0 ? 1 : In.X < 0 ? 2 : In.Y > 0 ? 4 : 8;
+			const int32 Exit = OutD.X > 0 ? 2 : OutD.X < 0 ? 1 : OutD.Y > 0 ? 8 : 4;
+			const int32 M = Entry | Exit;
+			return uint8(M == 3 ? wbg::PieceWE : M == 12 ? wbg::PieceSN : M == (4 | 1) ? wbg::PieceSW : M == (4 | 2) ? wbg::PieceSE : M == (8 | 1) ? wbg::PieceNW : wbg::PieceNE);
+		};
+		const FIntPoint H0 = Aa == 0 ? FIntPoint(DirA, 0) : FIntPoint(0, DirA);
+		const FIntPoint HB = Ab == 0 ? FIntPoint(-DirB, 0) : FIntPoint(0, -DirB);     // into platform B
+		const FIntRect Box(FIntPoint(FMath::Min(A.X, B.X) - 10, FMath::Min(A.Y, B.Y) - 10), FIntPoint(FMath::Max(A.X, B.X) + 11, FMath::Max(A.Y, B.Y) + 11));
+		if (Box.Width() > 90 || Box.Height() > 90) { return false; }
+		const int32 W = Box.Width(), Hh = Box.Height();
+		auto Key = [&](FIntPoint P, int32 D) { return ((P.Y - Box.Min.Y) * W + (P.X - Box.Min.X)) * 4 + D; };
+		TArray<int32> Prev; Prev.Init(-2, W * Hh * 4);
+		TArray<uint8> PieceAt; PieceAt.Init(0xFF, W * Hh * 4);
+		TArray<int32> Queue;
+		const int32 K0 = Key(A, DirIx(H0));
+		Prev[K0] = -1;
+		Queue.Add(K0);
+		int32 Found = -1, Head = 0, Looked = 0;
+		uint8 FinalPc = 0xFF;
+		while (Head < Queue.Num() && Found < 0 && Looked < 4000)
+		{
+			const int32 K = Queue[Head++];
+			++Looked;
+			const int32 Cell = K / 4, Dk = K % 4;
+			const FIntPoint P(Box.Min.X + Cell % W, Box.Min.Y + Cell / W);
+			if (!FreeTile(C, P.X, P.Y) && P != A && P != B) { continue; }
+			for (int32 Turn = 0; Turn < 3; ++Turn)
+			{
+				const FIntPoint In = Dirs[Dk];
+				const FIntPoint OutD = Turn == 0 ? In : Turn == 1 ? FIntPoint(-In.Y, In.X) : FIntPoint(In.Y, -In.X);
+				const uint8 Pc = PieceOf(In, OutD);
+				wbg::Cmd T; T.kind = wbg::CmdKind::BuildTrack; T.x = P.X; T.y = P.Y; T.x1 = P.X; T.y1 = P.Y; T.piece = Pc;
+				if (!C.test(T).ok) { continue; }
+				if (P == B) { if (OutD == HB) { FinalPc = Pc; Found = K; break; } continue; }
+				const FIntPoint N = P + OutD;
+				if (!Box.Contains(N)) { continue; }
+				const int32 Kn = Key(N, DirIx(OutD));
+				if (Prev[Kn] != -2) { continue; }
+				Prev[Kn] = K;
+				PieceAt[Kn] = Pc;     // the piece laid on P to reach this state
+				Queue.Add(Kn);
+			}
+		}
+		if (Found < 0) { return false; }
+		// walk back: each state's piece is the one laid on its predecessor tile
+		TArray<wbg::Cmd> Rev;
+		{
+			wbg::Cmd T; const int32 Cell = Found / 4; T.kind = wbg::CmdKind::BuildTrack; T.x = T.x1 = Box.Min.X + Cell % W; T.y = T.y1 = Box.Min.Y + Cell / W; T.piece = FinalPc;
+			Rev.Add(T);
+		}
+		for (int32 K = Found; Prev[K] >= 0; K = Prev[K])
+		{
+			const int32 Pk = Prev[K], Cell = Pk / 4;
+			wbg::Cmd T; T.kind = wbg::CmdKind::BuildTrack; T.x = T.x1 = Box.Min.X + Cell % W; T.y = T.y1 = Box.Min.Y + Cell / W; T.piece = PieceAt[K];
+			Rev.Add(T);
+		}
+		for (int32 i = Rev.Num() - 1; i >= 0; --i) { Out.Add(Rev[i]); }
+		return Out.Num() > 0;
+	}
+
 	/** A depot beside straight track within Area, its doors to the track (the core joins it). */
 	static bool DepotBeside(const UWbGame* G, const FIntRect& Area, FIntPoint Near, FIntPoint& Out, int32& OutExit)
 	{
@@ -1102,6 +1173,19 @@ void FWbChain::FillFirst(FWbGuide& Gd)
 							St.HintCmds.Reset();
 							if (FWbFirstImpl::PathCmds(C, Ta, Aa, Da, Tb, Ab, Db, St.HintCmds) && St.HintCmds.Num() > 0) { St.HintA = Pr.Value.Key; St.HintB = Pr.Value.Value; break; }
 							St.HintCmds.Reset();
+						}
+						// round 3: no L or Z fits (the steel chain's iron line among the first age's lines): a searched way,
+						// nearest pair first
+						if (St.HintCmds.Num() == 0)
+						{
+							for (const auto& Pr : Pairs)
+							{
+								const FIntPoint Ta(FMath::FloorToInt(Pr.Value.Key.X), FMath::FloorToInt(Pr.Value.Key.Y)), Tb(FMath::FloorToInt(Pr.Value.Value.X), FMath::FloorToInt(Pr.Value.Value.Y));
+								const int32 Da = Aa == 0 ? (Ta.X >= Ra.Max.X ? 1 : -1) : (Ta.Y >= Ra.Max.Y ? 1 : -1);
+								const int32 Db = Ab == 0 ? (Tb.X >= Rb.Max.X ? 1 : -1) : (Tb.Y >= Rb.Max.Y ? 1 : -1);
+								if (FWbFirstImpl::SearchCmds(C, Ta, Aa, Da, Tb, Ab, Db, St.HintCmds)) { St.HintA = Pr.Value.Key; St.HintB = Pr.Value.Value; break; }
+								St.HintCmds.Reset();
+							}
 						}
 					}
 					if (St.HintCmds.Num() > 0) { Gd.HintA = St.HintA; Gd.HintB = St.HintB; }

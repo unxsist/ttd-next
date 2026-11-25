@@ -1012,7 +1012,7 @@ void UWbAudio::TickMusic(float Dt)
 	}
 	if (Now >= DuckUntil) { DuckDepth = 0.0f; }
 	const float Set = G ? FMath::Square(G->Settings().MusicPct / 100.0f) : 0.0f;     // 60 % (the default): 0.36
-	float Target = Want.IsEmpty() ? 0.0f : T.F(TEXT("audio.music_level"), 0.5f) * Set * (1.0f - DuckDepth);
+	float Target = Want.IsEmpty() ? 0.0f : T.F(TEXT("audio.music_level"), 0.5f) * Set * (1.0f - (bTurnMusic ? 0.0f : DuckDepth));     // step 3: no duck under the turn's piece
 	if (Want != MusicNow) { Target = 0.0f; }
 	// fades: out quickly when the tune changes or under a duck, in slowly
 	const bool bTurnPiece = Want == TEXT("music/age_turn") || MusicNow == TEXT("music/age_turn");

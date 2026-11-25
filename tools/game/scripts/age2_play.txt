@@ -9,7 +9,7 @@ speed 1
 chain cam town:big -40 34
 waitsec 3
 speed 4
-until age 2 0 400
+until agenow 2 0 400
 speed 1
 filmui play_turn 11 2
 waitsec 11.5

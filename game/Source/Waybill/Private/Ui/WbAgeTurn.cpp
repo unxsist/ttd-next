@@ -122,7 +122,13 @@ void FWbHud::AgeTurn(float Dt)
 		TArray<FName> Ids;
 		AgeGoods(Tn.Age, Ids);
 		for (const FName& Id : Ids) { const int32 G = Ch.GoodIndex(Id); if (G >= 0) { TurnGoods.Add(G); } }
-		if (Tn.bOn) { bAgeCard = false; bAgeCardPending = false; Cheers.RemoveAll([](const FCheer& C) { return C.Kind == EWbCheer::Age; }); }
+		if (Tn.bOn)
+		{
+			bAgeCard = false; bAgeCardPending = false; Cheers.RemoveAll([](const FCheer& C) { return C.Kind == EWbCheer::Age; });
+			// the gate's chord is the turn's first beat (the medallion lifting); the music does not duck under it while
+			// the turn's own piece plays (WbAudio.cpp)
+			if (!Tn.bSkipped) { UiSound(WbUiSnd::AgeClosed); }
+		}
 	}
 	// each new source a teal ring on the ground as it appears, breathing for turn.ring_s (30 s); a skip takes them away
 	if (Tn.bSkipped) { TurnRingAt.Reset(); }

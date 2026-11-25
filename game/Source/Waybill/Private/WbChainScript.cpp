@@ -659,7 +659,7 @@ bool FWbChain::ScriptExpect(const TArray<FString>& A, bool& bOk, FString& Found)
 		return true;
 	}
 	if (W == TEXT("ghostkind")) { bOk = GuideV.bGhost && GuideV.GhostKind == I(2); Found = GuideV.bGhost ? FString::FromInt(GuideV.GhostKind) : TEXT("no ghost"); return true; }     // expect ghostkind CORE_KIND (6 brickworks, 7 steelworks)
-	if (W == TEXT("lacks"))     // expect lacks works:N GOOD 0|1 (the n-th works lacks the good: its chip's well red)
+	if (W == TEXT("lacksgood"))     // step 3: expect lacksgood works:N|KIND GOOD 0|1 (the n-th works lacks the good: its chip's well red)
 	{
 		int32 Nth = FCString::Atoi(*S(2).Mid(6)); const FWbSite* Ws = nullptr;
 		if (S(2).StartsWith(TEXT("works:"))) { for (const FWbSite& X : SitesV) { if (X.Kind == EWbSiteKind::Works && Nth-- == 0) { Ws = &X; } } }
@@ -917,9 +917,8 @@ bool FWbChain::ScriptUntil(const FString& What, uint32 A, int32 N, bool& bMet) c
 	if (What == TEXT("trouble")) { const FWbTrainTrouble* T = TroublesV.Find(A); bMet = T ? (T->bShown && int32(T->Kind) == N) : N == 0; return true; }     // n5-first: until trouble TRAIN KIND SEC (0 none, 1 stuck, 2 nothing, 3 route)
 	if (What == TEXT("aboard")) { const FWbTrainCargo T = TrainCargo(A); int32 V = 0; for (const FWbGoodCount& G : T.Totals) { V += G.Count; } bMet = V <= N; return true; }     // n5-first: until aboard TRAIN N SEC (at most N aboard)
 	if (What == TEXT("stock")) { bMet = StockOf(int32(A)) >= N; return true; }
-	if (What == TEXT("nodeid")) { bMet = false; for (const FWbNode& Nd : NodesV) { bMet |= Nd.CoreId == A && Nd.State == EWbNodeState::Open; } return true; }     // step 3: until nodeid CORE_ID 0 SEC (it opened)
 	if (What == TEXT("made")) { const int32 G = int32(A); int64 V = 0; for (const FWbSite& Sx : SitesV) { if (Sx.Kind == EWbSiteKind::Works) { for (const FWbGoodCount& Mk : Sx.Makes) { if (Mk.Good == G) { V += Sx.Made; } } } } bMet = V >= N; return true; }     // step 3: until made GOOD_INDEX N SEC (made by the works)
-	if (What == TEXT("age")) { bMet = AgeV + 1 >= int32(A); return true; }     // step 3: until age AGE 0 SEC (the age being played reached AGE)
+	if (What == TEXT("agenow")) { bMet = AgeV + 1 >= int32(A); return true; }     // step 3: until agenow AGE 0 SEC (the age being played reached AGE)
 	if (What == TEXT("load"))
 	{
 		const FWbTrainCargo T = TrainCargo(A);

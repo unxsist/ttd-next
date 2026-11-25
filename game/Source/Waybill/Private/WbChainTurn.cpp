@@ -61,7 +61,7 @@ void FWbChain::TurnBegin(int32 NewAge, bool bReal)
 				bAny = true;
 			}
 		}
-		if (bAny) { Tn.Towns.Add(T.Id, Wave0 + 0.12f * float(Ti++ % 6)); }
+		if (bAny) { Tn.Towns.Add(T.Id, Wave0 + 0.35f * float(Ti++ % 6)); }     // (each town's peal heard on its own)
 	}
 	// ---- the new sources (the clay pits): 3.0 to 5.0 s, nearest the view first
 	{
@@ -108,7 +108,7 @@ void FWbChain::TickTurn(float Dt)
 			if (!(Was < KV.Value && Tn.T >= KV.Value)) { continue; }
 			const FWbTown* T = Town(KV.Key);
 			if (!T || FVector2D::Distance(FVector2D(T->Centre.X, T->Centre.Y), Tn.Focus) > Across * 0.75) { continue; }
-			UWbAudio::Cue(TEXT("bells_town"), Wb::ToUE(T->Centre.X + 0.5, T->Centre.Y + 0.5, 1.0), 0.8f, KV.Key);
+			UWbAudio::Cue(TEXT("age2/bells_town"), Wb::ToUE(T->Centre.X + 0.5, T->Centre.Y + 0.5, 1.0), 0.8f, KV.Key);
 		}
 	}
 	if (Tn.T >= Tn.Length)

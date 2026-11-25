@@ -207,6 +207,8 @@ void FWbPanels::WorldChips()
 		}
 		// why it is idle, as a mark on the chip's end
 		if (!Mk.Line.IsEmpty()) { Mark(Mk, X + Ht * 0.5f, R.Y + R.H * 0.5f, Ht, Key, FName(*FString::Printf(TEXT("mark_%d_%u"), int32(S.Kind), S.Id))); }
+		// step 3 (the plan, section 9): a clay pit nobody serves yet carries a small teal dot
+		if (S.KindId == TEXT("clay_pit") && !S.bServed) { D.NewDot(R.R() - 2.0f, R.Y + 2.0f, 4.5f); }
 		// a little stalk down to the place
 		D.Lines({ FVector2f(P.X, R.B()), FVector2f(P.X, P.Y) }, D.L.Edge.WithA(0.5f), 1.0f);
 		D.PopXf();

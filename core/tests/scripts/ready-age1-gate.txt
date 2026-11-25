@@ -1,0 +1,10 @@
+# Step 3b (M15): the first ready save, "The first age, at its gate", a game on a works map: the first age's natural
+# play with works on the map (age-pace.txt) on seed 1, a few minutes before its gate opens (a save every game minute
+# kept, the oldest of six written when the gate opens), as M11's fixture was made.
+#   wb_headless --seed 1 --towns 1 --rivers 1 --fields 1 --camps 1 --mines 1 --works 1 --script core/tests/scripts/ready-age1-gate.txt
+# Its bytes as hex text: game/Content/Data/save_s3b_age1_gate.hex.
+savering 1800 6
+stopat 5
+include age-pace.txt
+resume
+writering core/out/ready_age1_gate.wbsave

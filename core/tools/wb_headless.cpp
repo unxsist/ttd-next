@@ -63,6 +63,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <deque>
 #include <filesystem>
 #include <fstream>
 #include <functional>
@@ -700,8 +701,17 @@ int main(int argc, char** argv) {
     struct Interrupt {};
     unsigned stop_node = 0;
     bool skipping = false;
+    // 3b: `savering <every> <keep>`: keep the last <keep> saves, one every <every> ticks; `writering <path>` writes the
+    // oldest (the ready saves: a game a few minutes before a node, as M11's fixture was made)
+    uint64_t ring_every = 0;
+    size_t ring_keep = 0;
+    std::deque<std::vector<uint8_t>> ring;
     auto tick1 = [&]() {
       sim.step();
+      if (ring_every && sim.tick() % ring_every == 0) {
+        ring.push_back(sim.save());
+        while (ring.size() > ring_keep) ring.pop_front();
+      }
       observe();
       if (stop_node && !skipping) {
         wb::NodeView nv;
@@ -898,6 +908,28 @@ int main(int argc, char** argv) {
         } else {
           std::printf("wrote the %s fixture: %zu bytes\n", which.c_str(), b.size());
         }
+      } else if (op == "savering") {
+        unsigned long long every = 0, keep = 0;
+        ss >> every >> keep;
+        ring_every = every;
+        ring_keep = size_t(keep);
+        ring.clear();
+      } else if (op == "writering") {
+        std::string f;
+        ss >> f;
+        if (ring.empty()) {
+          std::printf("line %d: writering: the ring is empty\n", lineno);
+          ++failed;
+          continue;
+        }
+        wb::Sim probe;
+        const bool ok = probe.load(ring.front());
+        std::ofstream o(f, std::ios::binary);
+        o.write(reinterpret_cast<const char*>(ring.front().data()), std::streamsize(ring.front().size()));
+        o.close();
+        std::printf("writering: %zu bytes at tick %llu (%s)\n", ring.front().size(), (unsigned long long)probe.tick(),
+                    ok && o ? "ok" : "FAILED");
+        if (!ok || !o) ++failed;
       } else if (op == "grant") {  // 3: the test hook (testhooks.h): grant <good> <n>
         std::string gs;
         long long n = 0;

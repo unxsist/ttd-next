@@ -1,0 +1,36 @@
+# Step 3 round 3 (game-age2): the turn's final glide filmed through, from the shipped save "The first age, at its gate"
+# loaded from the load screen, at Fast; the gate opened by the test hook at a known moment so both passes match. Pass 1:
+# 13 s at 60 stills a second (fixed step); pass 2: the same again in real time with the game's sound recorded.
+#   tools/game/run.sh turnfilm tools/game/scripts/age2_turn_final_film.txt --res 3440x1440 --sound -wbaudioquiet=40 '-wbaudiorec=C:\ttd\captures\turnfilm\mix.wav' -wbaudiorecmark
+console wb.FilmQuality 92
+action menu_load
+waitsec 1.5
+xmouse ui:saves_ready_gate
+wait 4
+xclick
+waitsec 8
+speed 4
+xmouse 1720 700
+waitsec 2
+filmui turn 13 60
+hook open 5
+filmend
+expect age_now = 2
+jshot turnfilm_end
+console t.MaxFPS 60
+filmsound on
+action menu_load
+waitsec 1.5
+xmouse ui:saves_ready_gate
+wait 4
+xclick
+waitsec 8
+speed 4
+xmouse 1720 700
+waitsec 2
+console wb.Set audio.mark 0
+filmui turn 13 60
+hook open 5
+waitsec 13.5
+filmend
+quit

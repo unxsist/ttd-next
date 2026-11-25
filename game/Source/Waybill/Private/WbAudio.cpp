@@ -1042,7 +1042,14 @@ void UWbAudio::TickMusic(float Dt)
 		Want = G->InGame() ? FString::Printf(TEXT("game@%d"), G->Chain().Age()) : FString(TEXT("music/title"));
 		// step 3: the turn's own short piece over the game tune while it plays (only when the piece exists: else the
 		// game tune goes on as it was)
-		if (bTurnMusic && G->InGame() && Wave(TEXT("music/age_turn"), true)) { Want = TEXT("music/age_turn"); }
+		// s3b (s4a-game's ask): the piece of the age turned into, music/age_turn<N> (age_turn3 for the third), when made;
+		// else the second age's music/age_turn
+		if (bTurnMusic && G->InGame())
+		{
+			const FString Own = FString::Printf(TEXT("music/age_turn%d"), G->Chain().Turn().Age + 1);
+			if (G->Chain().Turn().Age >= 2 && Wave(Own, true)) { Want = Own; }
+			else if (Wave(TEXT("music/age_turn"), true)) { Want = TEXT("music/age_turn"); }
+		}
 	}
 	if (!Want.StartsWith(TEXT("game@"))) { bMusicFirstDone = false; }     // s3b: back in a game, an own tune first
 	const bool bList = Want.StartsWith(TEXT("game@"));
@@ -1053,7 +1060,7 @@ void UWbAudio::TickMusic(float Dt)
 	float Target = Want.IsEmpty() ? 0.0f : Level * Set * (1.0f - (bTurnMusic ? 0.0f : DuckDepth));     // step 3: no duck under the turn's piece
 	if (Want != MusicNow) { Target = 0.0f; }
 	// fades: out quickly when the tune changes or under a duck, in slowly
-	const bool bTurnPiece = Want == TEXT("music/age_turn") || MusicNow == TEXT("music/age_turn");
+	const bool bTurnPiece = Want.StartsWith(TEXT("music/age_turn")) || MusicNow.StartsWith(TEXT("music/age_turn"));
 	MusicVol = Smooth(MusicVol, Target, Dt, Target < MusicVol ? (Want != MusicNow ? (bTurnPiece ? 0.15f : 0.6f) : 0.35f) : (bTurnPiece ? 0.1f : T.F(TEXT("audio.music_fade_in_s"), 2.0f)));
 	auto Rest = [&]() { return MusicNow.EndsWith(TEXT("title")) ? T.F(TEXT("audio.music_title_rest_s"), 25.0f) : T.F(TEXT("audio.music_rest_s"), 40.0f); };
 	auto Next = [&]() { return bList ? PickTune(Age) : Pick(Want); };
@@ -1146,6 +1153,8 @@ void UWbAudio::TurnMusic(bool bOn)
 	if (bOn) { ++GCueCountsRef().FindOrAdd(TEXT("music/age_turn")); }
 	UWbAudio* A = GAudio;
 	if (!A) { return; }
+	// s3b: also counted by the age turned into (`expect cue music/age_turn3 >= 1` for the third)
+	if (bOn && A->Game.IsValid() && A->Game->Chain().Turn().Age >= 2) { ++GCueCountsRef().FindOrAdd(FString::Printf(TEXT("music/age_turn%d"), A->Game->Chain().Turn().Age + 1)); }
 	A->bTurnMusic = bOn;
 	A->TurnMusicSince = FPlatformTime::Seconds();
 }

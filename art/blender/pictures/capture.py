@@ -1365,6 +1365,78 @@ def r_cementworks(p, t=None):
 
 
 
+@recipe("node_diesel_engines")
+def r_node_diesel(p):
+    """Diesel engines: the Wagtail with a tank wagon of oil behind it."""
+    p.vehicle("veh_wagtail", 4.0)
+    p.vehicle("veh_tank_wagon", -4.0, load_mesh="veh_load_oil")
+    for x in (-8.0, 0.0):
+        p.put("track_core_straight", x)
+    return {"az": 180 - 40, "el": 28, "margin": 0.03}
+
+
+@recipe("node_deep_wells")
+def r_deep_wells(p):
+    """Deep wells: the oil well's two jacks with full stacks of oil drums."""
+    p.put("wk_oilwell", keep=(-12.5, 16.0, -16.0, 13.5), floor=0.06)
+    p.put("wk_oilwell_oil_4")
+    for (x, y), pt in (((-5.5, 7.0), 10.0), ((-5.5, -7.5), -9.0)):
+        p.put("wk_oilwell_beam", x, y, 7.02, pitch=pt)
+    return {"az": 30, "el": 34, **WORKS_LOOK}
+
+
+@recipe("node_modern_towns")
+def r_modern_towns(p):
+    """Modern towns: a block of flats and a row of shops of about 1950, cement set down before them."""
+    p.put("house_flats3_a", 0, -8, 0, 0)
+    p.put("house_shop3_a", 0, 8, 0, 0)
+    p.put("st_goods_cement_3_l", 8.4, -12.0, -0.95)
+    p.put("st_goods_cement_2_l", 8.4, 3.0, -0.95)
+    return {"az": 50, "el": 30, "margin": 0.03}
+
+
+def concrete_spans(p, n=3, x0=-24.0):
+    for k in range(n):
+        p.put("bridge_concrete_span", x0 + 16.0 * k, 0, 5, floor=-7.0)
+    for k in range(n + 1):
+        p.put("bridge_concrete_pier_top", x0 + 16.0 * k, 0, 0, keep=(-5, 5, -6, 6), floor=-0.05)
+
+
+@recipe("pic_bridge_concrete")
+def r_bridge_concrete(p):
+    """The concrete viaduct: three shallow arches on slim piers over water."""
+    concrete_spans(p)
+    water(p, -25.5, 25.5, -5.0, 5.0, -1.7)
+    return {"az": -30, "el": 18, "margin": 0.02}
+
+
+@recipe("node_bogie_wagons")
+def r_bogie_wagons(p):
+    """Bogie wagons: a tank wagon of oil and a cement hopper heaped full, side by side on the line."""
+    p.vehicle("veh_cement_hopper", 4.0, load_mesh="veh_load_cement")
+    p.vehicle("veh_tank_wagon", -4.0, load_mesh="veh_load_oil")
+    for x in (-8.0, 0.0):
+        p.put("track_core_straight", x)
+    return {"az": 180 - 40, "el": 30, "margin": 0.03}
+
+
+@recipe("node_age4")
+def r_age4(p):
+    """The fourth age's gate: a town of three ages, the clock-towered town hall among flats and semis of about 1950."""
+    p.put("house_townhall2", 0, 0, 0, 0)
+    p.put("house_flats3_a", 0, -16, 0, 0)
+    p.put("house_shop3_a", 0, 16, 0, 0)
+    p.put("house_flats3_b", -16, -16, 0, 180)
+    p.put("house_semi3_a", -16, 16, 0, 180)
+    return {"az": 52, "el": 36}
+
+
+@recipe("node_electricity")
+def r_electricity(p):
+    p.put("gd_electricity")
+    return {"az": -40, "el": 26, "margin": 0.04}
+
+
 def mat(name, rgb, rough=0.9, metal=0.0):
     m = bpy.data.materials.get(name)
     if m is None:

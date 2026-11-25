@@ -1,0 +1,25 @@
+{
+ "id": "bridge_concrete_head_ramp",
+ "glb": "tiles/bridge_concrete_head_ramp.glb",
+ "tris": 428,
+ "bounds_m": {
+  "min": [
+   0.0,
+   -3.1,
+   -6.0
+  ],
+  "max": [
+   16.98,
+   3.1,
+   6.23
+  ]
+ },
+ "slots": [
+  "br_concrete",
+  "br_concrete_dk",
+  "land"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "rise_m": 5.0,
+ "place": "as bridge_viaduct_head_ramp"
+}

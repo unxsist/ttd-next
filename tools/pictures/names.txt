@@ -269,3 +269,17 @@ alias veh_tank_wagon         pic_veh_tank_wagon
 alias veh_cement_hopper      pic_veh_cement_hopper
 alias side_veh_swift          side_veh_swift_half
 alias side_veh_godwit         side_veh_godwit_half
+node_diesel_engines  sq   node
+node_deep_wells      sq   node
+node_modern_towns    sq   node
+node_bogie_wagons    sq   node
+node_age4            sq   node
+node_electricity     sq   node
+pic_bridge_concrete  sq   tool
+age_ticket_3         sq   node
+alias node_cement            works_cement_works
+alias node_mainline_diesel   pic_veh_swift
+alias node_heavy_diesel      pic_veh_godwit
+alias node_concrete_viaducts pic_bridge_concrete
+alias bridge_concrete        pic_bridge_concrete
+alias store_well             pic_store

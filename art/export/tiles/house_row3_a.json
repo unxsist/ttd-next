@@ -1,0 +1,84 @@
+{
+ "id": "house_row3_a",
+ "glb": "tiles/house_row3_a.glb",
+ "tris": 5106,
+ "bounds_m": {
+  "min": [
+   -7.706,
+   -7.9101,
+   -0.15
+  ],
+  "max": [
+   7.95,
+   7.9101,
+   9.2611
+  ]
+ },
+ "slots": [
+  "tw_render3",
+  "tw_brick3",
+  "tw_frame3",
+  "tw_door3b",
+  "tw_glass",
+  "tw_concrete3",
+  "tw_tile3",
+  "tw_iron",
+  "tw_ridge",
+  "tw_render3g",
+  "tw_door3",
+  "tw_dressing",
+  "tw_pot",
+  "tw_lawn3",
+  "tw_flags",
+  "tw_hedge",
+  "tw_soil",
+  "tw_veg",
+  "tw_flower_r",
+  "tw_flower_y",
+  "tw_flower_p",
+  "tw_flower_w",
+  "tw_fence",
+  "tw_board",
+  "tw_door",
+  "tw_lead",
+  "tw_veg_blue",
+  "tw_wood",
+  "tw_cloth",
+  "tw_cloth_b"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "the tile's centre on the ground; front (door, shopfront) towards +X (the road)",
+ "age": 3,
+ "chimneys": [
+  [
+   0.65,
+   -3.8,
+   9.21
+  ],
+  [
+   0.65,
+   -3.6,
+   9.261
+  ],
+  [
+   0.65,
+   -0.1,
+   9.092
+  ],
+  [
+   0.65,
+   0.1,
+   9.216
+  ],
+  [
+   1.25,
+   3.6,
+   9.248
+  ],
+  [
+   1.25,
+   3.8,
+   9.24
+  ]
+ ]
+}

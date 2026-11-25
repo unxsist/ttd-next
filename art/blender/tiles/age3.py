@@ -36,7 +36,7 @@ META = AG.META
 C.PALETTE.update({
     "wk_concrete": ((0.76, 0.74, 0.69), 0.92, 0.0),      # pale concrete of about 1950: silos, piers, the control house
     "wk_concrete_dk": ((0.60, 0.59, 0.56), 0.92, 0.0),   # its shaded, weathered-in parts: plinths, bands (never dirt)
-    "wk_tank": ((0.80, 0.81, 0.82), 0.42, 0.12),         # silver-painted tanks and columns: light, a soft sheen
+    "wk_tank": ((0.68, 0.72, 0.77), 0.38, 0.12),         # silver-painted tanks and columns: cool blue-grey, never cream in the low sun
     "wk_tank_white": ((0.90, 0.90, 0.88), 0.6, 0.0),     # the oil well's small white tank
     "wk_pipe_y": ((0.80, 0.64, 0.30), 0.55, 0.0),        # dusty yellow pipes and handrails
     "wk_pipe_g": ((0.64, 0.66, 0.68), 0.55, 0.05),       # pale grey pipe racks
@@ -185,16 +185,16 @@ def pump_jack(g, x, y, rng):
 def beam_geo(g):
     """The nodding beam in its own frame: the pivot (the Samson post's bearing) at the origin, the beam along X, the horse
     head at -X over the wellhead (3.0 m out), the tail at +X where the pitman arms hang."""
-    box(g, -2.6, -0.2, -0.25, 3.1, 0.2, 0.25, "wk_jack")                       # the walking beam
-    box(g, -2.6, -0.24, -0.27, 3.1, 0.24, -0.21, "wk_jack_dk")
-    box(g, -2.6, -0.24, 0.21, 3.1, 0.24, 0.27, "wk_jack_dk")
+    box(g, -2.6, -0.3, -0.33, 3.1, 0.3, 0.33, "wk_jack")                       # the walking beam (thick: it must read from far)
+    box(g, -2.6, -0.34, -0.36, 3.1, 0.34, -0.28, "wk_jack_dk")
+    box(g, -2.6, -0.34, 0.28, 3.1, 0.34, 0.36, "wk_jack_dk")
     # the horse head: a curved plate front, its cheeks, the bridle wires down to the rod
     pts = [(-2.6 - 0.9 * math.sin(a), 0.9 * math.cos(a) - 0.1) for a in np.linspace(-0.9, 1.4, 10)]
     for s in (-1, 1):
-        q = [np.array([-2.5, s * 0.28, 0.6]), np.array([-2.5, s * 0.28, -0.9])] + [np.array([px, s * 0.28, pz]) for px, pz in pts[::-1]]
+        q = [np.array([-2.5, s * 0.36, 0.6]), np.array([-2.5, s * 0.36, -0.9])] + [np.array([px, s * 0.36, pz]) for px, pz in pts[::-1]]
         TW.opoly(g, q, "wk_jack", np.array([0, s, 0.0]))
     for (a, b) in zip(pts[:-1], pts[1:]):
-        q = [(a[0], -0.28, a[1]), (b[0], -0.28, b[1]), (b[0], 0.28, b[1]), (a[0], 0.28, a[1])]
+        q = [(a[0], -0.36, a[1]), (b[0], -0.36, b[1]), (b[0], 0.36, b[1]), (a[0], 0.36, a[1])]
         mid = np.array([(a[0] + b[0]) / 2 + 2.6, 0.0, (a[1] + b[1]) / 2 + 0.1])
         nrm = np.cross(np.subtract(q[1], q[0]), np.subtract(q[3], q[0]))
         g.poly(q if np.dot(nrm, mid) > 0 else q[::-1], "wk_jack")
@@ -765,6 +765,28 @@ def gd_cement():
     for (x, y, yaw) in ((-0.2, -0.22, 0.1), (0.15, 0.2, -0.2)):
         TW.ico(g, (x, y, 0.27), 0.35, "gd_sack", col=tone(rng, 0.05), squash=0.42, rng=rng, jitter=0.05, sub=1)
     TW.ico(g, (0.05, 0.0, 0.52), 0.3, "gd_sack", col=tone(rng, 0.05), squash=0.45, rng=rng, jitter=0.05, sub=1)
+    return g
+
+
+@part("gd_electricity", origin=WK.GD_ORIGIN)
+def gd_electricity():
+    """Electricity, for the locked node beyond the fourth age's gate: a small lattice catenary mast with its arm, an
+    insulator string and the contact wire, on the plinth."""
+    g = C.Geo()
+    WK.plinth(g)
+    h = 1.45
+    for sx in (-0.08, 0.08):
+        for sy in (-0.08, 0.08):
+            g.cylinder((-0.3 + sx, sy, 0.12), (-0.3 + sx * 0.6, sy * 0.6, 0.12 + h), 0.018, "wk_pipe_g", n=6)
+    for k in range(8):
+        z0, z1 = 0.12 + h * k / 8, 0.12 + h * (k + 1) / 8
+        bar(g, (-0.38, -0.08, z0), (-0.22, 0.08, z1), 0.012, 0.012, "wk_pipe_g")
+        bar(g, (-0.22, -0.08, z0), (-0.38, 0.08, z1), 0.012, 0.012, "wk_pipe_g")
+    bar(g, (-0.3, 0.0, 0.12 + h - 0.1), (0.55, 0.0, 0.12 + h - 0.05), 0.04, 0.05, "wk_pipe_g")
+    bar(g, (-0.3, 0.0, 0.12 + h - 0.45), (0.45, 0.0, 0.12 + h - 0.1), 0.025, 0.025, "wk_pipe_g")
+    for k in range(4):
+        TW.ico(g, (0.45, 0.0, 0.12 + h - 0.15 - k * 0.07), 0.04, "gd_drum_r")
+    g.cylinder((0.45, -0.75, 0.12 + h - 0.42), (0.45, 0.75, 0.12 + h - 0.42), 0.012, "wk_iron", n=6)
     return g
 
 

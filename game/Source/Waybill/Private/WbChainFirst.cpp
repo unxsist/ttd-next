@@ -214,12 +214,14 @@ public:
 							bool bFree = true;
 							// step 3: from a station that stands on a line (the ironworks' through-station), the new line may run
 							// on over the old line's plain track (a junction, as in TTD); the core's test of the drag decides
-							auto LineTile = [&C, FixedA](const FIntPoint& T)
+							// (only along its own direction: never across another line, which would make a flat crossing)
+							auto LineTile = [&C, FixedA, Axis](const FIntPoint& T)
 							{
 								if (FreeTile(C, T.X, T.Y)) { return true; }
 								if (!FixedA) { return false; }
 								const wbg::Tile Tt = C.tile(T.X, T.Y);
-								return Tt.pieces && !Tt.station && !Tt.depot && !Tt.bridge_head && !Tt.tunnel_mouth && !Tt.works && !Tt.house;
+								const uint8 Along = uint8(1u << (Axis == 0 ? wbg::PieceWE : wbg::PieceSN));
+								return Tt.pieces == Along && !Tt.station && !Tt.depot && !Tt.bridge_head && !Tt.tunnel_mouth && !Tt.works && !Tt.house;
 							};
 							for (int32 U = FMath::Min(La, Lb); U <= FMath::Max(La, Lb) && bFree; ++U) { const FIntPoint T = P(Axis, U, V); bFree = LineTile(T); }
 							for (int32 U = Bu0; U <= Bu1 && bFree; ++U) { const FIntPoint T = P(Axis, U, V); bFree = FreeTile(C, T.X, T.Y); }
@@ -1003,6 +1005,7 @@ void FWbChain::FillFirst(FWbGuide& Gd)
 		// the engine to give wagons to: one standing in the line's depot (an idle engine of the first age elsewhere is not it)
 		AnyEngine = nullptr;
 		if (LineDepot) { for (const wbg::TrainInfo& I : Infos) { if (I.has_engine && I.depot == LineDepot->id && FreeEngine(I) && !AnyEngine) { AnyEngine = &I; } } }
+		if (LogTrain) { AnyEngine = LogTrain; }     // the chain's own train, wherever it runs now
 	}
 	if (!LineDepot)
 	{

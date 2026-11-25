@@ -22,6 +22,7 @@
 #include "Ui/WbUiLang.h"
 
 #include "Engine/Engine.h"
+#include "HAL/IConsoleManager.h"     // s3b-sharp
 #include "Engine/GameViewportClient.h"
 #include "Engine/World.h"
 #include "Framework/Application/IInputProcessor.h"
@@ -547,6 +548,20 @@ void UWbGame::ApplySettings()
 
 void UWbGame::SaveSettings() const { Set.Save(); }
 
+void UWbGame::CycleMotionCheck()
+{
+	// s3b-sharp (the notes of step 3b): 1 anti-aliasing off (the game's frames of a moving train are then as sharp
+	// as a standing one's, measured: a smear that stays is made after the game, by the screen or the driver), 2 the steam
+	// off (its trail lies over the wagons), then back to the preset. Not saved: a new start is always the normal picture.
+	MotionCheck = (MotionCheck + 1) % 3;
+	FWbTune::Get().Set(TEXT("steam.hide"), MotionCheck == 2 ? TEXT("1") : TEXT("0"));
+	ApplySettings();
+	if (MotionCheck == 1) { if (IConsoleVariable* V = IConsoleManager::Get().FindConsoleVariable(TEXT("r.AntiAliasingMethod"))) { V->Set(0, ECVF_SetByCode); } }
+	static const TCHAR* Says[3] = { TEXT("Motion check off"), TEXT("Motion check 1 of 2: anti-aliasing off"), TEXT("Motion check 2 of 2: steam off") };
+	if (HudPtr) { HudPtr->Toast(Says[MotionCheck], 4.0f); }
+	UE_LOG(LogWb, Display, TEXT("LogWb: motion check %d (%s)"), MotionCheck, Says[MotionCheck]);
+}
+
 // ------------------------------------------------------------------------------------------------ the frame
 
 void UWbGame::StepClock(float Dt)
@@ -766,6 +781,8 @@ bool UWbGame::OnKey(const FKey& Key, bool bDown, bool bCtrl, bool bShift, bool b
 	if (bCtrl && Key == EKeys::N) { Action(TEXT("newmap")); return true; }
 	if (Key == EKeys::Enter && Screen == EWbScreen::Menu) { Action(!bInGame && ChainPtr && ChainPtr->CanContinue() ? TEXT("save_continue") : bDemo && !bInGame ? TEXT("menu_newmap") : TEXT("menu_continue")); return true; }     // ui-alive (2b): with a save, Enter continues it     // first-view: Enter plays (title-demo: over the demo, a new map)
 	if (Key == EKeys::E && Screen == EWbScreen::Menu && bDemo && !bInGame) { Action(TEXT("menu_explore")); return true; }     // title-demo
+	// s3b-sharp: F7, the motion check, a minute's test of where a moving train's smear comes from while one runs
+	if (Key == EKeys::F7 && !bCtrl && !bAlt && bInGame) { CycleMotionCheck(); return true; }
 	if (Key == EKeys::F10) { SetScreen(Screen == EWbScreen::Settings ? ScreenBack : EWbScreen::Settings); return true; }
 	if (Screen != EWbScreen::None) { return true; }
 	if (bCtrl || bAlt) { return false; }

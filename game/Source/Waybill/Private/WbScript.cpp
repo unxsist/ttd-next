@@ -548,6 +548,7 @@ bool FWbScript::Run(const FString& Raw)
 		if (FWbFrameGrab::IfAny() && FWbFrameGrab::IfAny()->IsBusy() && FPlatformTime::Seconds() - GrabSince < 60.0) { --At; Wait = 1; }
 		else if (FWbFrameGrab::IfAny() && FWbFrameGrab::IfAny()->IsBusy()) { Check(false, TEXT("grabend"), TEXT("the grab did not finish in 60 s")); }
 	}
+	else if (C == TEXT("campan") && A.Num() >= 3) { PanTilesS = FVector2D(FCString::Atod(*A[1]), FCString::Atod(*A[2])); }     // tiles a second; campan 0 0 stops
 	else if (C == TEXT("camtrain") && A.Num() >= 4 && Game->GetRig() && Game->GetTrains())
 	{
 		FVector P;
@@ -661,6 +662,13 @@ void FWbScript::Tick(float Dt)
 			FilmPhase = 3;
 		}
 		return;
+	}
+	// s3b-sharp: campan, an even pan of the view (a standing train moved over the screen by the camera, as a moving one is)
+	if (!PanTilesS.IsZero() && Game->GetRig())
+	{
+		AWbCameraRig* Rig = Game->GetRig();
+		const FVector F = Rig->GetView().Focus;
+		Rig->Place(FVector2D(F.X / Wb::TileUU, -F.Y / Wb::TileUU) + PanTilesS * Dt, Rig->GetView().Yaw, Rig->TilesAcross());
 	}
 	if (TourUntil > 0.0)
 	{

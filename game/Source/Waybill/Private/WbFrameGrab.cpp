@@ -2,6 +2,7 @@
 #include "WbCommon.h"
 
 #include "Async/Async.h"
+#include "Async/ParallelFor.h"
 #include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
 #include "HAL/FileManager.h"
@@ -207,13 +208,15 @@ void FWbFrameGrab::TickGame()
 	{
 		IFileManager::Get().MakeDirectory(*Dir, true);
 		FString Csv = FString::Printf(TEXT("# %s; dropped %d\nindex,frame,t,x0,y0,w,h,note\n"), *OutFormat, OutDropped);
-		for (FShot& S : Out)
+		for (const FShot& S : Out) { Csv += FString::Printf(TEXT("%d,%u,%.6f,%d,%d,%d,%d,%s\n"), S.Req.Index, S.Req.FrameNumber, S.Req.T, S.Req.Origin.X, S.Req.Origin.Y, OutSize.X, OutSize.Y, *S.Req.Note); }
+		// the PNGs on every core (one at a time took 17 s for 150 crops, and the game went on meanwhile)
+		ParallelFor(Out.Num(), [&Out, &Dir, &OutName, OutSize](int32 i)
 		{
-			Csv += FString::Printf(TEXT("%d,%u,%.6f,%d,%d,%d,%d,%s\n"), S.Req.Index, S.Req.FrameNumber, S.Req.T, S.Req.Origin.X, S.Req.Origin.Y, OutSize.X, OutSize.Y, *S.Req.Note);
+			const FShot& S = Out[i];
 			TArray64<uint8> Png;
 			FImageUtils::PNGCompressImageArray(OutSize.X, OutSize.Y, TArrayView64<const FColor>(S.Px.GetData(), S.Px.Num()), Png);
 			FFileHelper::SaveArrayToFile(Png, *(Dir / FString::Printf(TEXT("%s_%04d.png"), *OutName, S.Req.Index)));
-		}
+		});
 		FFileHelper::SaveStringToFile(Csv, *(Dir / TEXT("grab.csv")));
 		UE_LOG(LogWb, Display, TEXT("LogWb: grab %s: written to %s"), *OutName, *Dir);
 		FScopeLock L(&Lock);

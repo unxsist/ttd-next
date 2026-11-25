@@ -1,0 +1,10 @@
+# Dutch for the motion check (s3b-sharp, F7: where a moving train's smear comes from). Same format as nl.txt.
+
+en: Motion check off
+nl: Bewegingstest uit
+
+en: Motion check 1 of 2: anti-aliasing off
+nl: Bewegingstest 1 van 2: anti-aliasing uit
+
+en: Motion check 2 of 2: steam off
+nl: Bewegingstest 2 van 2: stoom uit

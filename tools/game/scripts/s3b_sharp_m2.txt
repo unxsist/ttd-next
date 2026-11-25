@@ -1,0 +1,168 @@
+# s3b-sharp: the suspects one at a time, real-time grabs (see s3b_sharp_m1.txt), the second wagon at 12 tiles
+# (and 24): moving for 2 s, then paused 5 s. steam.hide 1 hides the engine's steam trail (it drifts over the wagons).
+# UE_SLOT_EXCLUSIVE=1 tools/game/run.sh s3b-m2 tools/game/scripts/s3b_sharp_m2.txt --res 3440x1440 --packaged -wbcap=60
+console t.MaxFPS 60
+console wb.Set train.trace 1
+console wb.Set train.grab_vehicle 2
+log === base_close
+load C:/ttd/saves/2026-11-25_m14_auto0.wbsave
+play
+preset 3
+hud on
+close
+speed 1
+console wb.Set train.trace_part 1
+cam 103.5 33 -45 12
+waitsec 2
+until at 1 102.5,33,0.7 120
+grab base_close 420 640 400
+waitsec 2
+speed 0
+grabend
+log === nosteam_close
+load C:/ttd/saves/2026-11-25_m14_auto0.wbsave
+hud on
+close
+speed 1
+console wb.Set train.trace_part 2
+console wb.Set steam.hide 1
+cam 103.5 33 -45 12
+waitsec 2
+until at 1 102.5,33,0.7 120
+grab nosteam_close 420 640 400
+waitsec 2
+speed 0
+grabend
+console wb.Set steam.hide 0
+log === nosteam_noaa
+load C:/ttd/saves/2026-11-25_m14_auto0.wbsave
+hud on
+close
+speed 1
+console wb.Set train.trace_part 3
+console wb.Set steam.hide 1
+console r.AntiAliasingMethod 0
+cam 103.5 33 -45 12
+waitsec 2
+until at 1 102.5,33,0.7 120
+grab nosteam_noaa 420 640 400
+waitsec 2
+speed 0
+grabend
+console wb.Set steam.hide 0
+console r.AntiAliasingMethod 4
+log === nosteam_mv0
+load C:/ttd/saves/2026-11-25_m14_auto0.wbsave
+hud on
+close
+speed 1
+console wb.Set train.trace_part 4
+console wb.Set steam.hide 1
+console wb.Set fix.motion_vectors 0
+cam 103.5 33 -45 12
+waitsec 2
+until at 1 102.5,33,0.7 120
+grab nosteam_mv0 420 640 400
+waitsec 2
+speed 0
+grabend
+console wb.Set steam.hide 0
+console wb.Set fix.motion_vectors 1
+log === nosteam_nodof
+load C:/ttd/saves/2026-11-25_m14_auto0.wbsave
+hud on
+close
+speed 1
+console wb.Set train.trace_part 5
+console wb.Set steam.hide 1
+console r.DepthOfFieldQuality 0
+cam 103.5 33 -45 12
+waitsec 2
+until at 1 102.5,33,0.7 120
+grab nosteam_nodof 420 640 400
+waitsec 2
+speed 0
+grabend
+console wb.Set steam.hide 0
+console r.DepthOfFieldQuality 2
+log === nosteam_h100
+load C:/ttd/saves/2026-11-25_m14_auto0.wbsave
+hud on
+close
+speed 1
+console wb.Set train.trace_part 6
+console wb.Set steam.hide 1
+console r.TSR.History.ScreenPercentage 100
+cam 103.5 33 -45 12
+waitsec 2
+until at 1 102.5,33,0.7 120
+grab nosteam_h100 420 640 400
+waitsec 2
+speed 0
+grabend
+console wb.Set steam.hide 0
+console r.TSR.History.ScreenPercentage 200
+log === nosteam_noflick
+load C:/ttd/saves/2026-11-25_m14_auto0.wbsave
+hud on
+close
+speed 1
+console wb.Set train.trace_part 7
+console wb.Set steam.hide 1
+console r.TSR.ShadingRejection.Flickering 0
+cam 103.5 33 -45 12
+waitsec 2
+until at 1 102.5,33,0.7 120
+grab nosteam_noflick 420 640 400
+waitsec 2
+speed 0
+grabend
+console wb.Set steam.hide 0
+console r.TSR.ShadingRejection.Flickering 1
+log === nosteam_taa
+load C:/ttd/saves/2026-11-25_m14_auto0.wbsave
+hud on
+close
+speed 1
+console wb.Set train.trace_part 8
+console wb.Set steam.hide 1
+console r.AntiAliasingMethod 2
+cam 103.5 33 -45 12
+waitsec 2
+until at 1 102.5,33,0.7 120
+grab nosteam_taa 420 640 400
+waitsec 2
+speed 0
+grabend
+console wb.Set steam.hide 0
+console r.AntiAliasingMethod 4
+log === nosteam_default
+load C:/ttd/saves/2026-11-25_m14_auto0.wbsave
+hud on
+close
+speed 1
+console wb.Set train.trace_part 9
+console wb.Set steam.hide 1
+cam 103.5 33 -45 24
+waitsec 2
+until at 1 102.5,33,0.7 120
+grab nosteam_default 420 640 400
+waitsec 2
+speed 0
+grabend
+console wb.Set steam.hide 0
+log === base_default
+load C:/ttd/saves/2026-11-25_m14_auto0.wbsave
+hud on
+close
+speed 1
+console wb.Set train.trace_part 10
+cam 103.5 33 -45 24
+waitsec 2
+until at 1 102.5,33,0.7 120
+grab base_default 420 640 400
+waitsec 2
+speed 0
+grabend
+console wb.Set train.trace 0
+quit

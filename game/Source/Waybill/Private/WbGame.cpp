@@ -411,6 +411,16 @@ wbg::Result UWbGame::Exec(const wbg::Cmd& Cmd)
 	const wbg::Result R = CoreSim->exec(Cmd);
 	const double TExec1 = FPlatformTime::Seconds();
 	UWbAudio::OnExec(Cmd, R);
+	if (!R.ok && !R.missing.empty() && HudPtr)
+	{
+		// 3b (never a dead end, everywhere): a click refused for want of goods answers at the pointer with the missing
+		// goods' pictures and numbers, and their wells on the tray pulse
+		HudPtr->ShortPop.Reset();
+		HudPtr->ShortGoods.Reset();
+		for (const wbg::GoodShort& Gs : R.missing) { HudPtr->ShortPop.Add({ int32(Gs.good), Gs.have, Gs.need }); HudPtr->ShortGoods.Add(int32(Gs.good)); }
+		HudPtr->ShortPopAt = Pointer;
+		HudPtr->ShortPopTime = HudPtr->ShortAt = FPlatformTime::Seconds();
+	}
 	const double TExec2 = FPlatformTime::Seconds();
 	if (R.ok && IsUndoStep(Cmd))
 	{
@@ -845,7 +855,7 @@ wbg::Result UWbGame::PanelExec(const wbg::Cmd& Cmd)
 		for (const wbg::GoodShort& Gs : R.missing) { HudPtr->ShortGoods.Add(int32(Gs.good)); }
 		HudPtr->ShortAt = FPlatformTime::Seconds();
 	}
-	else if (!R.ok) { HudPtr->Toast(FString(UTF8_TO_TCHAR(R.text.c_str())), 2.5f); }
+	else if (!R.ok && R.missing.empty()) { HudPtr->Toast(FString(UTF8_TO_TCHAR(R.text.c_str())), 2.5f); }
 	else if (!FWbTools::CostText(R).IsEmpty())
 	{
 		// 2a: the goods it cost rise from the depot as a build's do from the pointer (no money any more)

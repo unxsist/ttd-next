@@ -247,6 +247,70 @@ void FWbHud::StationReachCard(float X, float& Y)
 	Y = R.B() + 6.0f;
 }
 
+namespace
+{
+	/** 3b: a small card of goods: each good's picture, "have / need" (the need in the refusal tone while short) and a thin
+	 *  bar of how full it is. Engine styling only (the card, the bar); the pictures are the goods' own. */
+	FWbRect WbShortCard(FWbDraw& D, const FWbLook& L, float X, float Y, const TArray<TPair<FName, TPair<int64, int64>>>& Items, float Alpha)
+	{
+		const FWbFont Nf = L.Number(13.0f);
+		const float Ps = 24.0f;
+		float W = 8.0f;
+		TArray<FString> Txt;
+		for (const auto& It : Items) { Txt.Add(FWbDraw::Num(It.Value.Key) + TEXT(" / ") + FWbDraw::Num(It.Value.Value)); W += Ps + 4.0f + D.TextW(Txt.Last(), Nf) + 10.0f; }
+		const FWbRect R(X, Y, W, Ps + 14.0f);
+		D.PushXf(FVector2f(0, 0), 1.0f, FVector2f(0, 0), Alpha);
+		for (const FWbShadowLayer& Sh : L.ShadowTight) { D.Shadow(R, Sh, 4.0f); }
+		D.Fill(R, L.CardSolid, 4.0f);
+		D.Stroke(R, L.Neg.MulA(0.8f), 4.0f, 1.5f, false);
+		float Cx = R.X + 8.0f;
+		for (int32 i = 0; i < Items.Num(); ++i)
+		{
+			D.PictureOr(Items[i].Key, TEXT("goods"), FWbRect(Cx, R.Y + 4.0f, Ps, Ps));
+			Cx += Ps + 4.0f;
+			const float Tw = D.TextW(Txt[i], Nf);
+			D.TextBox(Cx, R.Y + 4.0f, Ps, Txt[i], Nf, L.Ink, Tw + 1.0f, 0.0f);
+			const float Fr = Items[i].Value.Value > 0 ? FMath::Clamp(float(Items[i].Value.Key) / float(Items[i].Value.Value), 0.0f, 1.0f) : 1.0f;
+			const FWbRect Bg(Cx, R.B() - 7.0f, Tw, 3.0f);
+			D.Fill(Bg, L.Neg.MulA(0.18f), 1.5f);
+			D.Fill(FWbRect(Bg.X, Bg.Y, Bg.W * Fr, Bg.H), L.Neg, 1.5f);
+			Cx += Tw + 10.0f;
+		}
+		D.PopXf();
+		return R;
+	}
+}
+
+void FWbHud::GuidePayChip()
+{
+	const FWbGuide& Gd = Game->Chain().Guide();
+	if (Gd.PayGood < 0 || Gd.PayFor.IsNone()) { return; }
+	const FWbGood* G = Game->Chain().Good(Gd.PayGood);
+	if (!G) { return; }
+	for (const FCtl& C : PrevCtls)
+	{
+		if (C.Id != Gd.PayFor) { continue; }
+		// under the control (above it when it sits low on the screen)
+		const float Y = C.R.B() + 46.0f > H - 10.0f ? C.R.Y - 44.0f : C.R.B() + 6.0f;
+		TArray<TPair<FName, TPair<int64, int64>>> Items;
+		Items.Add(TPair<FName, TPair<int64, int64>>(G->Picture, TPair<int64, int64>(Gd.PayHave, Gd.PayNeed)));
+		WbShortCard(D, D.L, FMath::Clamp(C.R.X + C.R.W * 0.5f - 60.0f, 6.0f, W - 180.0f), Y, Items, 1.0f);
+		return;
+	}
+}
+
+void FWbHud::ShortPopDraw()
+{
+	const float Age = float(FPlatformTime::Seconds() - ShortPopTime);
+	if (Age > 2.6f || ShortPop.Num() == 0) { return; }
+	TArray<TPair<FName, TPair<int64, int64>>> Items;
+	for (const FShortPop& P : ShortPop) { if (const FWbGood* G = Game->Chain().Good(P.Good)) { Items.Add(TPair<FName, TPair<int64, int64>>(G->Picture, TPair<int64, int64>(P.Have, P.Need))); } }
+	if (Items.Num() == 0) { return; }
+	const FVector2f P = ShortPopAt / Scale;
+	const float A = FMath::Clamp((2.6f - Age) / 0.4f, 0.0f, 1.0f) * FMath::Clamp(Age / 0.08f, 0.0f, 1.0f);
+	WbShortCard(D, D.L, FMath::Min(P.X + 18.0f, W - 200.0f), FMath::Clamp(P.Y - 52.0f, 6.0f, H - 50.0f), Items, A);
+}
+
 void FWbHud::OpenEndMarks()
 {
 	// step 3 round 2 (the newcomer's finding 2): with the Track tool in hand, every platform's open end carries a small

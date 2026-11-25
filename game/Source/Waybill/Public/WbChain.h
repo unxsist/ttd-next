@@ -669,6 +669,12 @@ struct FWbGuide
 	FVector2D HintA = FVector2D::ZeroVector, HintB = FVector2D::ZeroVector;
 	TArray<FWbGuideCmd> HintCmds;   // step 3 round 2: the runs and curves of the dotted way (one click on it builds them); empty: none fits
 	uint32 Train = 0;       // the train the step is about (orders, wagons), 0 none
+	/** 3b (never a dead end): the lead's own click was tested and the stock is short: the step became "wait_goods",
+	 *  nothing glows that would be refused; PayFor is the control it would have lit (its chip shows the good and
+	 *  PayHave / PayNeed), PayStep the step it waits to give. PayGood -1: payable (or nothing to pay). */
+	int32 PayGood = -1;
+	int64 PayHave = 0, PayNeed = 0;
+	FName PayFor, PayStep;
 	FVector GoTo = FVector::ZeroVector;     // where "go there" takes the camera (the ghost, the ring, the train)
 	bool bGoTo = false;
 };
@@ -903,6 +909,8 @@ public:
 	bool bReadyCamPending = false;
 	/** step 3 round 2: the good the guide's next purchase lacks (its tray well pulses red); -1 none. Set by the guide. */
 	int32 ShortGoodV = -1;
+	/** 3b: the guide's lead tested against the stock (GuardPay, WbChainAge.cpp): a click that would be refused never glows. */
+	void GuardPay();
 	/** At quit and when leaving a game: an autosave if anything was played since the last. */
 	void SaveOnQuit();
 	/** A screenshot of the world arrived (UWbGame::OnScreenshot); true when it was a save's picture. */

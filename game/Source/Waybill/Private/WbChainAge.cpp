@@ -796,6 +796,7 @@ void FWbChain::FillAge(float Dt)
 	{
 		const double G0 = FPlatformTime::Seconds();
 		FillGuide();
+		GuardPay();     // 3b: never a dead end
 		// step 3 round 2 (the newcomer's finding 4): the glow never flips between two buttons from one second to the
 		// next: a new step is shown once it has held for guide.steady_s, at once after the player built or bought
 		{
@@ -834,6 +835,78 @@ void FWbChain::FillAge(float Dt)
 	if (GuideV.bQuiet) { PulseV = NAME_None; }
 
 	St.bPrimed = true;
+}
+
+void FWbChain::GuardPay()
+{
+	// 3b (never a dead end; M14: Clone glowed and was refused fourteen times for 100 timber of 120): the click the lead
+	// asks for is asked of the core first. Short of goods: the lead becomes the wait. Nothing glows that would be
+	// refused; the control it would light carries the good's picture and the count filling; the good's well on the tray
+	// pulses; the glow comes back by itself once the stock can pay.
+	FWbGuide& Gd = GuideV;
+	Gd.PayGood = -1; Gd.PayHave = Gd.PayNeed = 0; Gd.PayFor = NAME_None; Gd.PayStep = NAME_None;
+	if (!Game || Gd.Step.IsNone() || bSandbox) { return; }
+	const wbg::Core& C = Game->Core();
+	const std::vector<wbg::DepotView> Ds = C.depots();
+	auto DepotFor = [&]() -> uint32
+	{
+		if (Game->Panel == EWbPanel::Depot) { return Game->PanelId; }
+		for (const FWbGuideRing& R : Gd.Rings) { if (R.Kind == FName(TEXT("depot"))) { return R.Id; } }
+		if (Gd.Train) { const wbg::TrainInfo T = C.train(Gd.Train); if (T.depot) { return T.depot; } }
+		return Ds.empty() ? 0u : Ds[0].id;
+	};
+	wbg::Cmd Cm;
+	FName For;
+	auto Consider = [&](const FName& G)
+	{
+		const FString S = G.ToString();
+		if (S.StartsWith(TEXT("buy_")))
+		{
+			Cm = wbg::Cmd(); Cm.kind = wbg::CmdKind::BuyVehicle; Cm.id = DepotFor(); Cm.target = uint32(FCString::Atoi(*S.RightChop(4))); For = G;
+		}
+		else if (S == TEXT("train_clone") || S == TEXT("depot_clone"))
+		{
+			const uint32 Tr = S == TEXT("depot_clone") && Game->Panel == EWbPanel::Depot ? Game->DepotSel : Gd.Train ? Gd.Train : (Game->Panel == EWbPanel::Train ? Game->PanelId : 0u);
+			if (!Tr) { return; }
+			Cm = wbg::Cmd(); Cm.kind = wbg::CmdKind::CloneTrain; Cm.id = Tr; Cm.target = 0;
+			if (!C.train(Tr).depot)
+			{
+				for (const wbg::Order& O : C.orders(Tr)) { if (O.kind == wbg::OrderKind::Depot && !Cm.target) { Cm.target = O.target; } }
+				if (!Cm.target && !Ds.empty()) { Cm.target = Ds[0].id; }
+			}
+			For = G;
+		}
+	};
+	for (const FName& G : Gd.Glow) { Consider(G); }
+	if (For.IsNone() && !Gd.Tile.IsNone()) { Consider(Gd.Tile); }
+	if (For.IsNone() && Gd.CmdKind != 0)
+	{
+		Cm = wbg::Cmd(); Cm.kind = wbg::CmdKind(Gd.CmdKind); Cm.x = Gd.CmdX; Cm.y = Gd.CmdY; Cm.x1 = Gd.CmdX1; Cm.y1 = Gd.CmdY1; Cm.dir = uint8(Gd.CmdDir); Cm.piece = uint8(Gd.CmdPiece);
+		For = Gd.Button.IsNone() ? FName(TEXT("ghost")) : Gd.Button;
+	}
+	if (For.IsNone() && Gd.HintCmds.Num() > 0)
+	{
+		const FWbGuideCmd& H0 = Gd.HintCmds[0];
+		Cm = wbg::Cmd(); Cm.kind = wbg::CmdKind(H0.Kind); Cm.x = H0.X; Cm.y = H0.Y; Cm.x1 = H0.X1; Cm.y1 = H0.Y1; Cm.piece = uint8(H0.Piece);
+		For = Gd.Button.IsNone() ? FName(TEXT("hint")) : Gd.Button;
+	}
+	if (For.IsNone() && Gd.bGhost)
+	{
+		Cm = wbg::Cmd(); Cm.kind = wbg::CmdKind::PlaceWorks; Cm.x = Gd.GhostX; Cm.y = Gd.GhostY; Cm.dir = uint8(Gd.GhostTurn); Cm.target = uint32(Gd.GhostKind);
+		For = Gd.Tile.IsNone() ? Gd.Button : Gd.Tile;
+	}
+	if (For.IsNone()) { return; }
+	const wbg::Result R = C.test(Cm);
+	if (R.ok || R.missing.empty()) { return; }
+	const wbg::GoodShort& M = R.missing[0];
+	Gd.PayGood = int32(M.good); Gd.PayHave = M.have; Gd.PayNeed = M.need; Gd.PayFor = For; Gd.PayStep = Gd.Step;
+	Gd.Step = TEXT("wait_goods");
+	Gd.Glow.Remove(For);
+	if (Gd.Tile == For) { Gd.Tile = NAME_None; }
+	if (Gd.Button == For) { Gd.Button = NAME_None; }
+	if (const FWbGood* Gg = Good(Gd.PayGood)) { Gd.Good = Gg->Picture; }
+	ShortGoodV = Gd.PayGood;
+	PulseV = Gd.Button;
 }
 
 bool FWbChain::ActionAge(const FString& Id)

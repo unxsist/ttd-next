@@ -57,6 +57,15 @@ public:
 	 *  wells pulse red for a moment. */
 	TArray<int32> ShortGoods;
 	double ShortAt = -1e9;
+	/** 3b: a click refused for want of goods, anywhere: at the pointer where it was clicked, each missing good's picture
+	 *  and "have / need" for a moment (ShortPopAt), never a sentence. */
+	struct FShortPop { int32 Good = 0; int64 Have = 0, Need = 0; };
+	TArray<FShortPop> ShortPop;
+	FVector2f ShortPopAt = FVector2f::ZeroVector;
+	double ShortPopTime = -1e9;
+	void ShortPopDraw();
+	/** 3b: the guide's lead waits for goods: beside the control it would light, the good's picture and the count filling. */
+	void GuidePayChip();
 	bool Init(FString& OutError);
 	/** One frame: lays out and draws everything (device size in pixels), then hands the list to Slate. */
 	void Paint(FSlateWindowElementList& Out, int32& Layer, const FVector2f& Origin, const FVector2f& DeviceSize, float Dt);

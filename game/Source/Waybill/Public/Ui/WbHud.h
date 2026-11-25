@@ -44,6 +44,8 @@ class WAYBILL_API FWbHud
 {
 public:
 	explicit FWbHud(UWbGame* InGame) : Game(InGame) {}
+	/** 3b: where the guide's pin number I points (for its edge pin's click); false: none. */
+	bool GuidePinAt(int32 I, FVector& Out) const;
 	/** step 3 round 2 (the newcomer's finding 6): a station was built that does not reach the place the guide meant (its
 	 *  badge rings red for a while). */
 	double ReachMissAt = -1e9;
@@ -170,6 +172,11 @@ private:
 	void Guide();
 	void GuideMark();     // the marked place in the world: a soft teal ring and a bobbing chevron
 	void GuideMarkOne(const FVector& At, const FIntRect& Tiles, int32 Index);
+	/** 3b: the one sign of the guide: a small bright pin bobbing with its tip at Tip (screen, ref px). Engine styling:
+	 *  a teal head with a cream rim and a tapering stem, its shadow on what it points at. */
+	void Pin(FVector2f Tip, int32 Index, float Alpha = 1.0f);
+	/** 3b: a pin at the screen's edge for a place off screen, an arrow pointing at it; a click flies there (Id). */
+	void PinEdge(FVector2f Toward, FName Id, int32 Index);
 	struct FGuideRing { FVector At = FVector::ZeroVector; FIntRect Tiles; };
 	TArray<FGuideRing> GuideRings;     // 2b: at most two places ringed (game-age's FWbGuide::Rings, or the first chain's own)
 	FName GuideTile;                   // 2b: the tile in the pulsing button's tray

@@ -45,14 +45,10 @@ void FWbHud::GuideCue(const FWbRect& R, float Radius, int32 Index, bool bChevron
 	const float Rd = Radius >= 0.0f ? Radius : GWbTicket ? 2.0f : L.RadiusWell;     // n5-ticket: round the label's cut corners
 	for (FWbShadowLayer Layer : L.PulseGlow) { Layer.C = Layer.C.MulA(0.55f + 0.45f * B); D.Shadow(R, Layer, Rd); }
 	D.Stroke(R.Inset(-3.0f), L.Accent.WithA(0.9f), Rd + 3.0f, 2.0f, false);
+	(void)B;
+	// 3b: the one sign: the pin, its tip on the button's top edge (none on a tile in a grid: it would sit on the one above)
 	if (!bChevron) { return; }
-	// the chevron in a small cream disc, so it reads over grass and water as over a card
-	const float Cs = 16.0f, Dr = 12.0f, Cx = R.X + R.W * 0.5f, Cy = R.Y - 18.0f - 5.0f * B;
-	const FWbRect Disc(Cx - Dr, Cy - Dr, 2.0f * Dr, 2.0f * Dr);
-	for (const FWbShadowLayer& Sh : L.ShadowTight) { D.Shadow(Disc, Sh, Dr); }
-	D.Fill(Disc, L.CardSolid, Dr);
-	D.Stroke(Disc, L.Accent.WithA(0.8f), Dr, 1.5f, false);
-	D.IconBold(FName(TEXT("chevron_down")), Cx - Cs * 0.5f, Cy - Cs * 0.5f + 1.0f, Cs, L.Accent, 0.8f);
+	Pin(FVector2f(R.X + R.W * 0.5f, R.Y - 2.0f), Index);
 }
 
 void FWbHud::FirstRow()
@@ -287,6 +283,8 @@ void FWbHud::GuidePayChip()
 	if (Gd.PayGood < 0 || Gd.PayFor.IsNone()) { return; }
 	const FWbGood* G = Game->Chain().Good(Gd.PayGood);
 	if (!G) { return; }
+	// the wait teaches the stock: the pin on the good's well while it fills
+	if (const FWbRect* Wr = StockRects.Find(Gd.PayGood)) { Pin(FVector2f(Wr->X + Wr->W * 0.5f, Wr->B() + 34.0f), 3); }
 	for (const FCtl& C : PrevCtls)
 	{
 		if (C.Id != Gd.PayFor) { continue; }

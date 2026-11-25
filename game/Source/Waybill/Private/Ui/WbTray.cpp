@@ -233,45 +233,115 @@ void FWbHud::GuideMark()
 
 void FWbHud::GuideMarkOne(const FVector& MarkAt, const FIntRect& MarkTiles, int32 Index)
 {
-	if (!Game->GetRig()) { return; }
-	FVector2f P;
-	if (!Game->GetRig()->Project(MarkAt, P)) { return; }
-	P /= Scale;
+	// 3b (M14: "the highlighting on the map (largo oval) is somewhat weird"): no ring on the ground any more. The thing's
+	// own tiles outlined on the land, and the pin bobbing above it; off the screen, the pin waits at the edge with an
+	// arrow and a click on it flies there.
+	if (!Game->GetRig() || !Game->GetLand()) { return; }
 	const FWbLook& L = D.L;
 	const float B = 0.5f + 0.5f * FMath::Sin(float(Now) * 2.0f * PI / 1.7f + float(Index) * 1.3f);
-	const FWbArrive Arrive(D, WbKey(TEXT("guide_ring"), MarkTiles.Min.X * 1024 + MarkTiles.Min.Y), FWbRect(P.X - 30.0f, P.Y - 30.0f, 60.0f, 60.0f), EWbArrive::Pop);
-	// round the footprint: its four corners on the ground, projected, and a little room
-	FVector2f Lo(P), Hi(P);
-	const double Z = MarkAt.Z;
 	const FIntRect& T = MarkTiles;
-	for (const FIntPoint& Cn : { T.Min, FIntPoint(T.Max.X, T.Min.Y), T.Max, FIntPoint(T.Min.X, T.Max.Y) })
+	auto Ground = [this](double X, double Y) { return Wb::ToUE(X, Y, Game->GetLand()->SurfaceLevel(X, Y)) + FVector(0, 0, 40.0); };
+	FVector2f P;
+	const bool bOn = Game->GetRig()->Project(MarkAt, P) && P.X / Scale > 30.0f && P.X / Scale < W - 30.0f && P.Y / Scale > 30.0f && P.Y / Scale < H - 30.0f;
+	if (!bOn)
 	{
 		FVector2f Q;
-		FVector At = Wb::ToUE(Cn.X, Cn.Y, 0.0); At.Z = Z;
-		if (Game->GetRig()->Project(At, Q)) { Q /= Scale; Lo = FVector2f(FMath::Min(Lo.X, Q.X), FMath::Min(Lo.Y, Q.Y)); Hi = FVector2f(FMath::Max(Hi.X, Q.X), FMath::Max(Hi.Y, Q.Y)); }
+		const bool bProj = Game->GetRig()->Project(MarkAt, Q);
+		const FVector2f C(W * 0.5f, H * 0.5f);
+		const FVector2f Dir = bProj ? Q / Scale - C : FVector2f(0.0f, -1.0f);
+		PinEdge(Dir, FName(*FString::Printf(TEXT("pin_go_%d"), Index)), Index);
+		return;
 	}
-	const float Grow = 12.0f + 5.0f * B;
-	const FWbRect Ring(Lo.X - Grow, Lo.Y - Grow * 0.6f, Hi.X - Lo.X + 2.0f * Grow, Hi.Y - Lo.Y + 1.2f * Grow);     // lying on the ground
-	const float Rr = Ring.H * 0.5f;
-	D.Stroke(Ring.Inset(-1.5f), FWbCol(1.0f, 1.0f, 1.0f, 0.35f + 0.25f * B), Rr, 4.0f, false);
-	D.Stroke(Ring, L.Accent.WithA(0.65f + 0.35f * B), Rr, 2.5f, false);
-	// a chevron over it, bobbing gently. Above the place's chip when it has one (the note of 00:55: the
-	// chevron sat on the camp's chip and hid its count): the chip hangs over the place's anchor (WbWorldChips.cpp).
-	float Top = Ring.Y;
-	if (const FWbSite* Site = Game->Chain().SiteAt(MarkTiles.Min.X, MarkTiles.Min.Y))
+	P /= Scale;
+	const FWbArrive Arrive(D, WbKey(TEXT("guide_pin"), T.Min.X * 1024 + T.Min.Y), FWbRect(P.X - 20.0f, P.Y - 20.0f, 40.0f, 40.0f), EWbArrive::Pop);
+	// the outline: each tile edge of the footprint's border on the land (it follows the slopes)
+	FVector2f Top(P.X, 1e9f);
+	if (T.Width() > 0 && T.Height() > 0 && T.Width() <= 8 && T.Height() <= 8)
+	{
+		auto Edge = [&](double X0, double Y0, double X1, double Y1)
+		{
+			FVector2f A, Bq;
+			if (Game->GetRig()->Project(Ground(X0, Y0), A) && Game->GetRig()->Project(Ground(X1, Y1), Bq))
+			{
+				A /= Scale; Bq /= Scale;
+				D.Lines({ A, Bq }, FWbCol(1.0f, 1.0f, 1.0f, 0.55f), 4.0f);
+				D.Lines({ A, Bq }, L.Accent.WithA(0.75f + 0.25f * B), 2.0f);
+				if (A.Y < Top.Y) { Top = A; } if (Bq.Y < Top.Y) { Top = Bq; }
+			}
+		};
+		for (int32 X = T.Min.X; X < T.Max.X; ++X) { Edge(X, T.Min.Y, X + 1, T.Min.Y); Edge(X, T.Max.Y, X + 1, T.Max.Y); }
+		for (int32 Y = T.Min.Y; Y < T.Max.Y; ++Y) { Edge(T.Min.X, Y, T.Min.X, Y + 1); Edge(T.Max.X, Y, T.Max.X, Y + 1); }
+	}
+	// the pin above the thing: over its chip when it has one (the chip hangs over the place)
+	float TipY = FMath::Min(P.Y, Top.Y < 1e8f ? Top.Y : P.Y) - 30.0f;
+	if (const FWbSite* Site = Game->Chain().SiteAt(T.Min.X, T.Min.Y))
 	{
 		FVector2f Cp;
 		if (Site->Kind != EWbSiteKind::Station && Game->GetRig()->Project(Site->Anchor + FVector(0.0, 0.0, FWbTune::Get().F(TEXT("chips.lift_m"), 9.0f) * 100.0f), Cp))
 		{
-			Top = FMath::Min(Top, Cp.Y / Scale - 28.0f - 6.0f - 6.0f);
+			TipY = FMath::Min(TipY, Cp.Y / Scale - 28.0f - 10.0f);
 		}
 	}
-	const float Cs = 26.0f, Cy = Top - 40.0f - 6.0f * B;
-	const FWbRect Disc(P.X - 17.0f, Cy - 4.0f, 34.0f, 34.0f);
-	for (const FWbShadowLayer& Sh : L.ShadowTight) { D.Shadow(Disc, Sh, 17.0f); }
-	D.Fill(Disc, L.CardSolid, 17.0f);
-	D.Stroke(Disc, L.Accent.WithA(0.8f), 17.0f, 1.5f, false);
-	D.IconBold(FName(TEXT("chevron_down")), P.X - Cs * 0.5f, Cy + 13.0f - Cs * 0.5f, Cs, L.Accent, 0.6f);
+	Pin(FVector2f(P.X, TipY), Index);
+}
+
+bool FWbHud::GuidePinAt(int32 I, FVector& Out) const
+{
+	if (!GuideRings.IsValidIndex(I)) { return false; }
+	Out = GuideRings[I].At;
+	return true;
+}
+
+void FWbHud::Pin(FVector2f Tip, int32 Index, float Alpha)
+{
+	const FWbLook& L = D.L;
+	const float B = 0.5f + 0.5f * FMath::Sin(float(Now) * 2.0f * PI / 1.2f + float(Index) * 1.1f);
+	const float Bob = 7.0f * B;
+	const FVector2f T(Tip.X, Tip.Y - Bob);
+	const float Hr = 11.0f, Stem = 16.0f;
+	const FVector2f Hc(T.X, T.Y - Stem - Hr);
+	D.PushXf(FVector2f(0, 0), 1.0f, FVector2f(0, 0), Alpha);
+	// its shadow on what it points at, smaller as it rises
+	const float Sw = 10.0f - 4.0f * B;
+	D.Fill(FWbRect(Tip.X - Sw, Tip.Y - 2.0f, 2.0f * Sw, 4.0f), FWbCol(0.1f, 0.08f, 0.05f, 0.25f), 2.0f);
+	// the stem: a tapering wedge from the head down to the tip
+	for (int32 k = 0; k < 6; ++k)
+	{
+		const float U = float(k) / 6.0f;
+		const float Wd = (1.0f - U) * 7.0f + 1.5f;
+		const float Y0 = Hc.Y + Hr * 0.6f + (Stem + Hr * 0.4f) * U;
+		D.Lines({ FVector2f(T.X - Wd * 0.5f, Y0), FVector2f(T.X + Wd * 0.5f, Y0) }, L.Accent, 3.4f);
+	}
+	D.Lines({ FVector2f(T.X, Hc.Y), T }, L.Accent, 2.0f);
+	// the head: a cream rim, the teal disc, a bright dot
+	const FWbRect Rim(Hc.X - Hr - 2.0f, Hc.Y - Hr - 2.0f, 2.0f * Hr + 4.0f, 2.0f * Hr + 4.0f);
+	for (const FWbShadowLayer& Sh : L.ShadowTight) { D.Shadow(Rim, Sh, Hr + 2.0f); }
+	D.Fill(Rim, L.CardSolid, Hr + 2.0f);
+	D.Fill(FWbRect(Hc.X - Hr, Hc.Y - Hr, 2.0f * Hr, 2.0f * Hr), L.Accent, Hr);
+	D.Fill(FWbRect(Hc.X - 3.5f, Hc.Y - 3.5f, 7.0f, 7.0f), FWbCol(1.0f, 1.0f, 1.0f, 0.95f), 3.5f);
+	D.PopXf();
+}
+
+void FWbHud::PinEdge(FVector2f Toward, FName Id, int32 Index)
+{
+	if (Toward.SizeSquared() < 1.0f) { return; }
+	const FWbLook& L = D.L;
+	const FVector2f C(W * 0.5f, H * 0.5f);
+	const float Mx = W * 0.5f - 56.0f, My = H * 0.5f - 56.0f - L.BarBottom * 0.5f;
+	const float K = FMath::Min(Mx / FMath::Max(1e-3f, FMath::Abs(Toward.X)), My / FMath::Max(1e-3f, FMath::Abs(Toward.Y)));
+	const FVector2f E = C + Toward * K;
+	FVector2f Dv = Toward; Dv.Normalize();
+	const FVector2f Nv(-Dv.Y, Dv.X);
+	const FWbRect Disc(E.X - 22.0f, E.Y - 22.0f, 44.0f, 44.0f);
+	const EWbLook S = Hit(Id, Disc);
+	for (const FWbShadowLayer& Sh : L.ShadowTight) { D.Shadow(Disc, Sh, 22.0f); }
+	D.Fill(Disc, S == EWbLook::Hover ? L.WellHover : L.CardSolid, 22.0f);
+	D.Stroke(Disc, L.Accent, 22.0f, 2.0f, false);
+	// the arrow toward the place, outside the disc
+	const FVector2f A = E + Dv * 30.0f;
+	D.Lines({ A - Dv * 9.0f + Nv * 8.0f, A, A - Dv * 9.0f - Nv * 8.0f }, L.Accent, 3.0f);
+	Pin(FVector2f(E.X, E.Y + 14.0f), Index, 1.0f);
+	Panes.Add(Disc);
 }
 
 void FWbHud::Recipe()

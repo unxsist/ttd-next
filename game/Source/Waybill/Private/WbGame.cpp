@@ -991,6 +991,12 @@ void UWbGame::Action(FName Id)
 	else if (S == TEXT("dock_close")) { ClosePanel(); }
 	else if (S.StartsWith(TEXT("open_train_"))) { OpenPanel(EWbPanel::Train, uint32(FCString::Atoi(*S.RightChop(11)))); }
 	else if (S.StartsWith(TEXT("open_station_"))) { OpenPanel(EWbPanel::Station, uint32(FCString::Atoi(*S.RightChop(13)))); }
+	else if (S.StartsWith(TEXT("pin_go_")) && Rig && HudPtr)     // 3b: a guide pin at the screen's edge: the camera there
+	{
+		const int32 I = FCString::Atoi(*S.RightChop(7));
+		FVector At;
+		if (HudPtr->GuidePinAt(I, At)) { Rig->Target().Focus.X = At.X; Rig->Target().Focus.Y = At.Y; }
+	}
 	else if (S.StartsWith(TEXT("pit_go_")) && Rig)     // step 3 round 2: a new clay pit's mark at the screen's edge: the camera there
 	{
 		TArray<FString> P; S.RightChop(7).ParseIntoArray(P, TEXT("_"));

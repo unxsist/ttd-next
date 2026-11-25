@@ -1,0 +1,138 @@
+# Step 3b (M15): the second ready save, "The second age, its engines", a game on a works map: the lean play with
+# works on the map (age-first.txt, age2-first.txt up to Heavy goods engine), then the new engines on the lines: an
+# express engine with its tender on the first passenger line, a heavy goods engine on the iron line, six minutes on.
+#   wb_headless --seed 1 --towns 1 --rivers 1 --fields 1 --camps 1 --mines 1 --works 1 --script core/tests/scripts/ready-age2-engines.txt
+# Its bytes as hex text: game/Content/Data/save_s3b_age2_engines.hex.
+include age-first.txt
+expect age 2
+expect node 4 open
+expect node 12 selected
+expect node 21 later
+expect node 13 waiting
+mark
+works
+strip
+home
+paths on
+untilstock timber 120 30000
+routebuild y Wbrickworks
+nameline clay1
+linetrain tank clay 4 full
+untilmade bricks 1 30000
+clock the first bricks
+untilstock timber 120 30000
+try routebuild U:6 S:6
+ifnone try routebuild U:3 S:3
+ifroute nameline people2
+ifroute linetrain tank coach 3
+# every town early, while the land between them is open
+untilstock timber 120 30000
+try routebuild V:3 S:3
+ifnone try routebuild S:3 V:3
+ifnone try routebuild V:1 S:1
+ifnone try routebuild S:1 V:1
+ifnone try routebuild V:1 V:1
+ifroute nameline people2b
+ifroute linetrain tank coach 3
+untilstock timber 120 30000
+try routebuild V:3 S:3
+ifnone try routebuild S:3 V:3
+ifnone try routebuild V:1 S:1
+ifnone try routebuild S:1 V:1
+ifnone try routebuild V:1 V:1
+ifroute nameline people2c
+ifroute linetrain tank coach 3
+untilnode 12 200000
+clock Brick towns opens
+untilstock timber 120 30000
+routebuild y Pbrickworks|Wbrickworks
+nameline clay2
+untilstock timber 120 30000
+linetrain tank clay 4 full
+untilnode 13 300000
+clock Steel opens
+expect node 13 open
+focusworks ironworks
+routebuild Pironworks Wsteelworks
+nameline iron
+linetrain tank flat 3 full
+tick 900
+untilstock timber 120 30000
+focusline
+try routebuild k Rsteelworks
+ifnone try routebuild k2 Rsteelworks
+ifnone routebuild K Rsteelworks
+nameline coal3
+linetrain tank coal 3 full
+untilmade steel 1 60000
+clock the first steel
+save age2-first.sav
+tick 600
+load age2-first.sav
+expect age 2
+expect node 13 open
+home
+untilstock timber 120 30000
+try routebuild m Liron_ore|Pironworks
+ifnone try routebuild m2 Liron_ore|Pironworks
+ifnone try routebuild Zironworks m
+ifnone try routebuild m Wironworks
+ifnone try routebuild m a12
+ifroute nameline ore2
+ifroute linetrain tank ore 3 full
+untilstock timber 120 30000
+try routebuild k Lcoal|Wsteelworks
+ifroute nameline coal4
+ifroute linetrain tank coal 3 full
+untilstock timber 120 30000
+try routebuild U:3 S:3
+ifnone try routebuild U:2 S:2
+ifroute nameline people3
+ifroute linetrain tank coach 3
+untilstock timber 120 30000
+try routebuild U:2 S:2
+ifnone try routebuild U:2 U:2
+ifnone try routebuild V:2 S:2
+ifnone try routebuild S:2 V:2
+ifnone try routebuild V:1 S:1
+ifnone try routebuild V:1 V:1
+ifroute nameline people4
+ifroute linetrain tank coach 3
+untilstock timber 120 30000
+try routebuild Pbrickworks G:3
+ifroute nameline bricks
+ifroute linetrain tank van 4 full
+untilstock timber 120 30000
+try routebuild V:2 S:2
+ifnone try routebuild S:2 V:2
+ifnone try routebuild V:1 S:1
+ifnone try routebuild V:1 V:1
+ifnone try routebuild S:1 V:1
+ifroute nameline people5
+ifroute linetrain tank coach 3
+untilstock timber 120 30000
+try routebuild V:2 S:2
+ifnone try routebuild S:2 V:2
+ifnone try routebuild V:1 S:1
+ifnone try routebuild V:1 V:1
+ifnone try routebuild S:1 V:1
+ifroute nameline people6
+ifroute linetrain tank coach 3
+untilnode 14 400000
+clock Deep pits opens
+untilnode 15 400000
+clock Viaducts opens
+untilnode 16 600000
+clock Express engine opens
+untilnode 17 600000
+clock Heavy goods engine opens
+# ---- the new engines on the lines
+useline people2
+untilstock steel 300 200000
+lineswap express coach 4
+useline iron
+untilstock steel 300 200000
+lineswap heavy flat 4 full
+tick 6000
+expect age 2
+save core/out/ready_age2_engines.wbsave

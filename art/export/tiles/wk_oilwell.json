@@ -1,0 +1,85 @@
+{
+ "id": "wk_oilwell",
+ "glb": "tiles/wk_oilwell.glb",
+ "tris": 6558,
+ "bounds_m": {
+  "min": [
+   -15.565,
+   -15.565,
+   -0.3
+  ],
+  "max": [
+   15.69,
+   15.565,
+   9.2745
+  ]
+ },
+ "slots": [
+  "wk_gravel",
+  "tw_wood",
+  "wk_concrete",
+  "wk_jack_dk",
+  "wk_jack",
+  "wk_pipe_g",
+  "wk_pipe_y",
+  "wk_iron",
+  "wk_tank_white",
+  "tw_door",
+  "tw_gold",
+  "tw_trim",
+  "tw_dressing",
+  "tw_glass",
+  "wk_concrete_dk",
+  "tw_iron",
+  "tw_lamp_glass"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "the centre of the 2 x 2 footprint on the ground; +X the open side (the loading rack over the siding)",
+ "points": {
+  "crane": [
+   13.4,
+   12.6,
+   0.0
+  ],
+  "beams": [
+   [
+    -5.5,
+    7.0,
+    7.0200000000000005
+   ],
+   [
+    -5.5,
+    -7.5,
+    7.0200000000000005
+   ]
+  ]
+ },
+ "parts": {
+  "wk_oilwell_beam": {
+   "turns": "about Y",
+   "at": [
+    [
+     -5.5,
+     7.0,
+     7.0200000000000005
+    ],
+    [
+     -5.5,
+     -7.5,
+     7.0200000000000005
+    ]
+   ],
+   "swing_deg": 11.0,
+   "note": "draw the same beam at each point; rock it about Y by +-swing (about 6 s a nod); still while asleep"
+  },
+  "crane": {
+   "at": [
+    13.4,
+    12.6,
+    0.0
+   ],
+   "out_deg": 0,
+   "rest_deg": 210
+  }
+ }
+}

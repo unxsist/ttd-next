@@ -1,0 +1,26 @@
+{
+ "id": "wk_refinery_diesel_2",
+ "glb": "tiles/wk_refinery_diesel_2.glb",
+ "tris": 9992,
+ "bounds_m": {
+  "min": [
+   19.75,
+   -18.25,
+   0.0
+  ],
+  "max": [
+   30.53,
+   -9.67,
+   1.03
+  ]
+ },
+ "slots": [
+  "wk_sticker",
+  "gd_drum_r",
+  "wk_iron",
+  "gd_cream"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "as wk_refinery (in place)",
+ "level": 2
+}

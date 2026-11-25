@@ -1,0 +1,25 @@
+{
+ "id": "gd_electricity",
+ "glb": "tiles/gd_electricity.glb",
+ "tris": 716,
+ "bounds_m": {
+  "min": [
+   -0.8,
+   -0.8,
+   0.0
+  ],
+  "max": [
+   0.8,
+   0.8,
+   1.5747
+  ]
+ },
+ "slots": [
+  "gd_plinth",
+  "wk_pipe_g",
+  "gd_drum_r",
+  "wk_iron"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "the centre of the round plinth, underneath; the goods on it inside x and y -0.8 .. 0.8"
+}

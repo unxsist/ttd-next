@@ -1,0 +1,44 @@
+{
+ "id": "veh_tank_wagon",
+ "glb": "tiles/veh_tank_wagon.glb",
+ "tris": 1740,
+ "bounds_m": {
+  "min": [
+   -4.0,
+   -1.225,
+   0.33
+  ],
+  "max": [
+   4.0,
+   1.225,
+   3.8573
+  ]
+ },
+ "slots": [
+  "vh_black",
+  "vh_iron",
+  "vh_buffer",
+  "vh_tank",
+  "vh_cream"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "the middle of the vehicle on the rail top (0.535 m above the formation); +X front",
+ "length_over_buffers_m": 8.0,
+ "axles_x": [
+  -1.9,
+  1.9
+ ],
+ "wheelsets": [
+  {
+   "mesh": "veh_wheelset_small",
+   "x": -1.9,
+   "radius": 0.46
+  },
+  {
+   "mesh": "veh_wheelset_small",
+   "x": 1.9,
+   "radius": 0.46
+  }
+ ],
+ "load": "veh_load_oil at the wagon's transform while it carries its good (the load mark)"
+}

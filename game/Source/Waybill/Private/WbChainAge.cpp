@@ -859,6 +859,8 @@ void FWbChain::LetGo()
 	{
 		// no ghost of a station, a line or a depot after the first line (a works' ghost stays: placing it is one act of
 		// the tool, and with works on the map it goes)
+		Gd.HidKind = Gd.CmdKind; Gd.HidX = Gd.CmdX; Gd.HidY = Gd.CmdY; Gd.HidX1 = Gd.CmdX1; Gd.HidY1 = Gd.CmdY1; Gd.HidDir = Gd.CmdDir; Gd.HidPiece = Gd.CmdPiece;
+		Gd.HidHint = Gd.HintCmds;
 		Gd.CmdKind = 0; Gd.CmdGhost = NAME_None; Gd.CmdTiles = FIntRect();
 		Gd.bHintLine = false; Gd.HintCmds.Reset();
 	}

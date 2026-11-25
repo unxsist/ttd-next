@@ -61,7 +61,7 @@ bool FWbScript::Place(const FString& Tok, FVector2f& Out) const
 	}
 	// 2a: camp:<n>, works:<n>, plan:<name>[+dx,dy] (FWbChain::ScriptTile)
 	if (Tok.StartsWith(TEXT("camp:")) || Tok.StartsWith(TEXT("works:")) || Tok.StartsWith(TEXT("plan:")) || Tok.StartsWith(TEXT("ghost:")) || Tok.StartsWith(TEXT("station:")) || Tok.StartsWith(TEXT("ring:"))     // n5-first: ghost:, station:, ring:
-		|| Tok.StartsWith(TEXT("hint:")) || Tok.StartsWith(TEXT("hintend:")) || Tok.StartsWith(TEXT("ghostend:")) || Tok.StartsWith(TEXT("hintcurve:")) || Tok.StartsWith(TEXT("givesst:")) || Tok.StartsWith(TEXT("takesst:")) || Tok.StartsWith(TEXT("depot:")) || Tok.StartsWith(TEXT("claypit:")) || Tok.StartsWith(TEXT("town:")) || Tok.StartsWith(TEXT("pit:")) || Tok.StartsWith(TEXT("mine:")))     // step 3
+		|| Tok.StartsWith(TEXT("hint:")) || Tok.StartsWith(TEXT("hintend:")) || Tok.StartsWith(TEXT("ghostend:")) || Tok.StartsWith(TEXT("hidden:")) || Tok.StartsWith(TEXT("hidhintend:")) || Tok.StartsWith(TEXT("hidcurve:")) || Tok.StartsWith(TEXT("hintcurve:")) || Tok.StartsWith(TEXT("givesst:")) || Tok.StartsWith(TEXT("takesst:")) || Tok.StartsWith(TEXT("depot:")) || Tok.StartsWith(TEXT("claypit:")) || Tok.StartsWith(TEXT("town:")) || Tok.StartsWith(TEXT("pit:")) || Tok.StartsWith(TEXT("mine:")))     // step 3
 	{
 		FVector2D M;
 		if (!Game->GetRig() || !Game->GetLand() || !Game->Chain().ScriptTile(Tok, M)) { return false; }
@@ -281,6 +281,33 @@ bool FWbScript::Run(const FString& Raw)
 		{
 			const int32 N = 99 - Left;
 			Lines.Insert({ FString::Printf(TEXT("jshot %s_%02d_%s"), *A[1], N, *Step.ToString()), TEXT("xfollow"), FString::Printf(TEXT("xfollowshot %s %s %d"), *A[1], *A[2], Left - 1) }, At);
+		}
+	}
+	else if (C == TEXT("xplanto") && A.Num() > 2)
+	{
+		// 3b: xplanto STEP MAX: the second and later lines show no ghost; a script builds where the guide's own (kept)
+		// plan has it, with the real tools: the tool picked, a drag over the planned station, the way run by run (a drag a
+		// run, a click a curve), a click on the depot's tile. Until the guide's step is STEP (at most MAX acts).
+		const int32 Left = FCString::Atoi(*A[2]);
+		const FWbGuide& Gd = Game->Chain().Guide();
+		if (Gd.Step != FName(*A[1]) && Left > 0)
+		{
+			TArray<FString> Do;
+			const wbg::CmdKind K = wbg::CmdKind(Gd.HidKind);
+			if (Gd.HidKind != 0 && K == wbg::CmdKind::BuildStation) { Do = { TEXT("tool station"), TEXT("chain cam hidden:0 -40 34"), TEXT("waitsec 1"), TEXT("xdrag hidden:0 hidden:1 16"), TEXT("wait 8") }; }
+			else if (Gd.HidKind != 0 && K == wbg::CmdKind::BuildDepot) { Do = { TEXT("tool depot"), TEXT("chain cam hidden:0 -40 26"), TEXT("waitsec 1"), TEXT("xmouse hidden:0"), TEXT("wait 4"), TEXT("xclick"), TEXT("wait 8") }; }
+			else if (Gd.HidKind != 0) { Do = { TEXT("tool track"), TEXT("chain cam hidden:0 -40 40"), TEXT("waitsec 1"), TEXT("xdrag hidden:0 hidden:1 30"), TEXT("wait 8") }; }
+			else if (Gd.HidHint.Num() > 0)
+			{
+				const FWbGuideCmd& H0 = Gd.HidHint[0];
+				const bool bRun = H0.X != H0.X1 || H0.Y != H0.Y1 || H0.Piece == wbg::PieceWE || H0.Piece == wbg::PieceSN;
+				Do = { TEXT("tool track"), TEXT("chain cam hidhintend:0:0 -40 34"), TEXT("waitsec 1") };
+				if (bRun) { Do.Append({ TEXT("xdrag hidhintend:0:0 hidhintend:0:1 16"), TEXT("wait 8") }); }
+				else { Do.Append({ TEXT("xmouse hidcurve:0"), TEXT("wait 4"), TEXT("xclick"), TEXT("wait 8") }); }
+			}
+			else { Do = { TEXT("xfollow") }; }     // nothing planned: what glows (a works' ghost, a depot, a button)
+			Do.Add(FString::Printf(TEXT("xplanto %s %d"), *A[1], Left - 1));
+			Lines.Insert(Do, At);
 		}
 	}
 	else if (C == TEXT("xfollowto") && A.Num() > 2)

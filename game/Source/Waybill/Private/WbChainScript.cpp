@@ -82,6 +82,24 @@ bool FWbChain::ScriptTile(const FString& Tok, FVector2D& Out) const
 		}
 		return false;
 	}
+	if (Tok.StartsWith(TEXT("hidden:")))     // 3b: hidden:E, the guide's kept (not shown) command's start (0) or end (1) tile
+	{
+		if (GuideV.HidKind == 0) { return false; }
+		Out = Tok.Mid(7) == TEXT("1") ? FVector2D(GuideV.HidX1 + 0.5, GuideV.HidY1 + 0.5) : FVector2D(GuideV.HidX + 0.5, GuideV.HidY + 0.5);
+		return true;
+	}
+	if (Tok.StartsWith(TEXT("hidhintend:")) || Tok.StartsWith(TEXT("hidcurve:")))     // 3b: as hintend:/hintcurve: on the kept way
+	{
+		const bool bEnd = Tok.StartsWith(TEXT("hidhintend:"));
+		TArray<FString> P; Tok.Mid(bEnd ? 11 : 9).ParseIntoArray(P, TEXT(":"));
+		const int32 N = P.Num() > 0 ? FCString::Atoi(*P[0]) : 0, E = P.Num() > 1 ? FCString::Atoi(*P[1]) : 0;
+		if (!GuideV.HidHint.IsValidIndex(N)) { return false; }
+		const FWbGuideCmd& G = GuideV.HidHint[N];
+		if (bEnd) { Out = E == 0 ? FVector2D(G.X + 0.5, G.Y + 0.5) : FVector2D(G.X1 + 0.5, G.Y1 + 0.5); return true; }
+		const bool bE = G.Piece == wbg::PieceSE || G.Piece == wbg::PieceNE, bN = G.Piece == wbg::PieceNW || G.Piece == wbg::PieceNE;
+		Out = FVector2D(G.X + (bE ? 0.75 : 0.25), G.Y + (bN ? 0.75 : 0.25));
+		return true;
+	}
 	if (Tok.StartsWith(TEXT("ghostend:")))     // 3b: ghostend:E, the guide's command ghost's start (0) or end (1) tile
 	{
 		if (GuideV.CmdKind == 0) { return false; }

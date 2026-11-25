@@ -678,6 +678,10 @@ struct FWbGuide
 	 *  (the ghost never builds: the player builds it with the tool); 2: the second line, only the two ends pinned, no
 	 *  ghosts; 3: from the third, the goal row alone (the pins come back after guide.pin_idle_s with nothing done). */
 	int32 LineNo = 1;
+	/** 3b: after the first line the guide's own plan is not shown, but kept (scripts build at it: `xplan`): the command
+	 *  ghost and the dotted way it would have shown. */
+	int32 HidKind = 0, HidX = 0, HidY = 0, HidX1 = 0, HidY1 = 0, HidDir = 0, HidPiece = 0;
+	TArray<FWbGuideCmd> HidHint;
 	int32 PayGood = -1;
 	int64 PayHave = 0, PayNeed = 0;
 	FName PayFor, PayStep;

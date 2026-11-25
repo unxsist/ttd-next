@@ -271,6 +271,17 @@ bool FWbScript::Run(const FString& Raw)
 		Send(1, B, Has(TEXT("ctrl")));
 		if (C == TEXT("xclick")) { Send(2, B, Has(TEXT("ctrl"))); Game->bCtrlHeld = false; Wait = 3; }
 	}
+	else if (C == TEXT("xfollowshot") && A.Num() > 3)
+	{
+		// 3b: xfollowshot PREFIX STEP MAX: as xfollowto, a still (PREFIX_NN_<step>) before each step taken
+		const int32 Left = FCString::Atoi(*A[3]);
+		const FName Step = Game->Chain().Guide().Step;
+		if (Step != FName(*A[2]) && Left > 0)
+		{
+			const int32 N = 99 - Left;
+			Lines.Insert({ FString::Printf(TEXT("jshot %s_%02d_%s"), *A[1], N, *Step.ToString()), TEXT("xfollow"), FString::Printf(TEXT("xfollowshot %s %s %d"), *A[1], *A[2], Left - 1) }, At);
+		}
+	}
 	else if (C == TEXT("xfollowto") && A.Num() > 2)
 	{
 		// step 3 round 2: xfollowto STEP MAX: xfollow until the guide's step is STEP (at most MAX steps)

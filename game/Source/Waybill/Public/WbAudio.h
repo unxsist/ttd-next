@@ -207,6 +207,13 @@ private:
 	double DuckUntil = 0.0;
 	float DuckDepth = 0.0f;
 	bool bTurnMusic = false;          // step 3: the turn's music is wanted
+	// s3b: the playlists per age (PickTune); the tune last played (never twice running); the first tune after entering a
+	// game is the age's own; when the tune started (measuring) and the next music line of the recording
+	USoundWave* PickTune(int32 Age);
+	FString LastTune;
+	bool bMusicFirstDone = false;
+	double MusicStartedAt = 0.0;
+	double MusicLogAt = 0.0;
 	double TurnMusicSince = 0.0;
 	// -wbaudiotour (measuring, the notes of step 2b-sound): every new sound in turn at the view's middle, then two minutes of
 	// simulated callers at busy cadences, each step marked in the recording's events

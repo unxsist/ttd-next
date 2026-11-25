@@ -346,16 +346,24 @@ audio.listen = 1
 audio.mark = 0
 audio.crawl = 0.6
 audio.crawl_skip = 0.25
-# music (a first try, pulled forward as scenery; the plan gives music its own step): audio.music 0 switches it off;
-# audio.music_level its level under the game (0.5: about -36 LUFS with the player's default 60 %, 6 to 7 LU under a
-# train run, measured) (the player's Music volume in Settings scales it, M mutes all); the title
-# tune loops, the game tune plays through and rests audio.music_rest_s seconds before it comes again
+# music (2b, sound-3; s3b, the notes of step 3b-early-game A3): audio.music 0 switches it off. Measured
+# (tools/audio/measure_newgame.py, main at M14): in a new game at 0.5 the music sat -37 to -40 LUFS against the
+# world's -31 to -33 (median 6.5 LU under; the music plays 5 dB under its designed level in the mix). 1.1: about level
+# with a quiet scene (-31 to -32). audio.music_level: its level in a game (the player's Music volume in Settings
+# scales it, squared; M mutes all); audio.music_title_level the title's (over the demo railway). s3b: each age has a
+# playlist (UWbAudio::PickTune): its own upbeat tunes (music/age<N>_01, _02) weighted audio.music_own_w, the calm
+# game_01 and game_02 audio.music_calm_w, an earlier age's tunes audio.music_earlier_w; never the same tune twice
+# running; the first tune after entering a game is the age's own. Between tunes audio.music_rest_s seconds of the
+# world alone; the title rests audio.music_title_rest_s before it plays again
 audio.music = 1
-audio.music_level = 0.5
+audio.music_level = 1.1
+audio.music_title_level = 1.0
 audio.music_fade_in_s = 2.0
-audio.music_rest_s = 40
-# the title tune plays to its end (a 4 s fade over its last bars), then the demo railway alone for this long, then again
-audio.music_title_rest_s = 25
+audio.music_rest_s = 3
+audio.music_title_rest_s = 4
+audio.music_own_w = 3
+audio.music_calm_w = 1
+audio.music_earlier_w = 0.75
 
 # world scenery (world-game, the notes of step night-world): the new map's options (0 or 1) and how the scenery is drawn
 world.towns = 1

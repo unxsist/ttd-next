@@ -997,58 +997,115 @@ void UWbAudio::DuckMusic(float Seconds, float Depth)
 	A->DuckUntil = FMath::Max(A->DuckUntil, A->Now + double(Seconds));
 }
 
+USoundWave* UWbAudio::PickTune(int32 Age)
+{
+	// s3b (the notes of step 3b-early-game A3): each age plays its own upbeat tunes most (music/age<N>_01, _02...), the calm
+	// game_01 and game_02 now and then as the quieter ones, an earlier age's tunes now and then after it; never the same
+	// tune twice running. The first tune after entering a game (a new game, a load, the turn's piece) is one of the
+	// age's own, so the first thing heard is the catchy one. An age without tunes of its own plays the latest age that has.
+	const FWbTune& T = FWbTune::Get();
+	auto Tunes = [&](int32 A) { TArray<FString> L; for (int32 k = 1; k <= 9; ++k) { const FString N = FString::Printf(TEXT("music/age%d_%02d"), A + 1, k); if (!Wave(N, true)) { break; } L.Add(N); } return L; };
+	int32 Own = FMath::Clamp(Age, 0, 9);
+	while (Own > 0 && Tunes(Own).Num() == 0) { --Own; }
+	TArray<TPair<FString, float>> C;
+	for (const FString& N : Tunes(Own)) { C.Add({ N, T.F(TEXT("audio.music_own_w"), 3.0f) }); }
+	if (!bMusicFirstDone || C.Num() == 0)
+	{
+		if (C.Num() == 0) { for (const TCHAR* N : { TEXT("music/game_01"), TEXT("music/game_02") }) { if (Wave(N, true)) { C.Add({ N, 1.0f }); } } }
+	}
+	else
+	{
+		for (const TCHAR* N : { TEXT("music/game_01"), TEXT("music/game_02") }) { if (Wave(N, true)) { C.Add({ N, T.F(TEXT("audio.music_calm_w"), 1.0f) }); } }
+		for (int32 A = 0; A < Own; ++A) { for (const FString& N : Tunes(A)) { C.Add({ N, T.F(TEXT("audio.music_earlier_w"), 0.75f) }); } }
+	}
+	if (C.Num() > 1) { C.RemoveAll([&](const TPair<FString, float>& P) { return P.Key == LastTune; }); }
+	float Sum = 0.0f;
+	for (const auto& P : C) { Sum += P.Value; }
+	if (C.Num() == 0 || Sum <= 0.0f) { return Pick(TEXT("music/game")); }
+	float R = Rng.FRandRange(0.0f, Sum);
+	FString Chosen = C.Last().Key;
+	for (const auto& P : C) { if (R < P.Value) { Chosen = P.Key; break; } R -= P.Value; }
+	LastTune = Chosen;
+	bMusicFirstDone = true;
+	return Wave(Chosen, true);
+}
+
 void UWbAudio::TickMusic(float Dt)
 {
 	const FWbTune& T = FWbTune::Get();
 	UWbGame* G = Game.Get();
-	// what should play: nothing behind the loading screen, the title tune on the title, the game tune in a game
+	// what should play: nothing behind the loading screen, the title tune on the title, the age's playlist in a game
+	// (s3b: "game@<age>", so the turn changes the list)
 	FString Want;
 	if (T.F(TEXT("audio.music"), 1.0f) > 0.5f && G && G->Settings().MusicPct > 0 && !(G->GetWarmup() && G->GetWarmup()->IsBusy()))
 	{
-		Want = G->InGame() ? TEXT("music/game") : TEXT("music/title");
+		Want = G->InGame() ? FString::Printf(TEXT("game@%d"), G->Chain().Age()) : FString(TEXT("music/title"));
 		// step 3: the turn's own short piece over the game tune while it plays (only when the piece exists: else the
 		// game tune goes on as it was)
 		if (bTurnMusic && G->InGame() && Wave(TEXT("music/age_turn"), true)) { Want = TEXT("music/age_turn"); }
 	}
+	if (!Want.StartsWith(TEXT("game@"))) { bMusicFirstDone = false; }     // s3b: back in a game, an own tune first
+	const bool bList = Want.StartsWith(TEXT("game@"));
+	const int32 Age = bList ? FCString::Atoi(*Want.RightChop(5)) : 0;
 	if (Now >= DuckUntil) { DuckDepth = 0.0f; }
 	const float Set = G ? FMath::Square(G->Settings().MusicPct / 100.0f) : 0.0f;     // 60 % (the default): 0.36
-	float Target = Want.IsEmpty() ? 0.0f : T.F(TEXT("audio.music_level"), 0.5f) * Set * (1.0f - (bTurnMusic ? 0.0f : DuckDepth));     // step 3: no duck under the turn's piece
+	const float Level = Want == TEXT("music/title") ? T.F(TEXT("audio.music_title_level"), T.F(TEXT("audio.music_level"), 0.5f)) : T.F(TEXT("audio.music_level"), 0.5f);
+	float Target = Want.IsEmpty() ? 0.0f : Level * Set * (1.0f - (bTurnMusic ? 0.0f : DuckDepth));     // step 3: no duck under the turn's piece
 	if (Want != MusicNow) { Target = 0.0f; }
 	// fades: out quickly when the tune changes or under a duck, in slowly
 	const bool bTurnPiece = Want == TEXT("music/age_turn") || MusicNow == TEXT("music/age_turn");
 	MusicVol = Smooth(MusicVol, Target, Dt, Target < MusicVol ? (Want != MusicNow ? (bTurnPiece ? 0.15f : 0.6f) : 0.35f) : (bTurnPiece ? 0.1f : T.F(TEXT("audio.music_fade_in_s"), 2.0f)));
 	auto Rest = [&]() { return MusicNow.EndsWith(TEXT("title")) ? T.F(TEXT("audio.music_title_rest_s"), 25.0f) : T.F(TEXT("audio.music_rest_s"), 40.0f); };
-	if (Want != MusicNow && MusicVol < 0.005f)
+	auto Next = [&]() { return bList ? PickTune(Age) : Pick(Want); };
+	// s3b: a new game or a load leaves the title quickly (its fade was 0.6 s and waited for silence; now the switch
+	// happens from a quieter level, so the age's first tune begins about a second after the map is up)
+	if (Want != MusicNow && MusicVol < (bTurnPiece ? 0.005f : 0.02f))
 	{
 		if (MusicComp) { MusicComp->Stop(); }
 		MusicNow = Want;
 		MusicGapUntil = 0.0;
+		MusicVol = 0.0f;
 		if (!Want.IsEmpty())
 		{
-			if (USoundWave* W = Pick(Want))
+			if (USoundWave* W = Next())
 			{
-				// each tune plays through to its end, then the world alone for a while (the title audio.music_title_rest_s,
-				// the game tunes audio.music_rest_s), then again (2b, last round: the title no longer restarts at once)
+				// each tune plays through to its end, then the world alone for a moment (the title audio.music_title_rest_s,
+				// the game's tunes audio.music_rest_s; s3b: seconds, no longer 40), then the next
 				W->bLooping = Rest() <= 0.0f;
 				if (!MusicComp) { MusicComp = UGameplayStatics::CreateSound2D(GetWorld(), W, 0.001f, 1.0f, 0.0f, nullptr, true, false); }
-				if (MusicComp) { MusicComp->bIsUISound = true; MusicComp->SetSound(W); MusicComp->Play(); Log(W->GetName(), Target, TEXT("music")); }
+				if (MusicComp) { MusicComp->bIsUISound = true; MusicComp->SetSound(W); MusicComp->Play(); Log(W->GetName(), Level * Set, TEXT("music")); }
 				MusicGapUntil = W->bLooping ? 0.0 : Now + W->Duration + Rest();
+				MusicStartedAt = Now;
 			}
 		}
 	}
 	else if (MusicComp && !Want.IsEmpty() && MusicGapUntil > 0.0 && Now >= MusicGapUntil)
 	{
-		// the rest is over: the game tune again (another take when there are several)
-		if (USoundWave* W = Pick(Want))
+		// the rest is over: the next tune of the list (the title again)
+		if (USoundWave* W = Next())
 		{
 			W->bLooping = false;
 			MusicComp->SetSound(W);
 			MusicComp->Play();
 			Log(W->GetName(), Target, TEXT("music"));
 			MusicGapUntil = Now + W->Duration + Rest();
+			MusicStartedAt = Now;
 		}
 	}
 	if (MusicComp) { MusicComp->SetVolumeMultiplier(FMath::Max(0.001f, MusicVol)); }
+	// measuring (s3b): the music's own level once a second in the recording's events, so a measure can tell the music
+	// from the world in the mix (tools/audio/measure_newgame.py): what plays, how far into it, at what volume
+	if (Tap.IsValid() && Now >= MusicLogAt)
+	{
+		MusicLogAt = Now + 0.5;
+		const bool bPlaying = MusicComp && MusicComp->IsPlaying() && MusicComp->Sound;
+		// the recording's own clock too (seconds of samples so far): an offscreen run starves the mixer now and then, so
+		// the samples run behind the wall clock that times the events
+		double RecS = 0.0;
+		{ FScopeLock L(&Tap->Lock); const int32 Ch = FMath::Max(1, Tap->Channels), Rt = FMath::Max(1, Tap->Rate); RecS = (double(TapBytes) / 4.0 + Tap->Data.Num()) / double(Ch * Rt); }
+		Events.Add(FString::Printf(TEXT("%.3f,musicvol %s %.3f %.3f,%.4f,musicvol"), FPlatformTime::Seconds() - TapStart,
+			bPlaying ? *MusicComp->Sound->GetName() : TEXT("-"), bPlaying ? float(Now - MusicStartedAt) : 0.0f, RecS, bPlaying ? MusicVol : 0.0f));
+	}
 }
 
 // ------------------------------------------------------------------------------------------------ step 3: named cues

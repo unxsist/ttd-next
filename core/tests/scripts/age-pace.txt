@@ -107,7 +107,7 @@ on 9 iftrainless untilstock timber 120 30000
 on 9 iftrainless linetrain tank ore 3 full
 on 9 ifnocoal try routebuild k Rironworks
 on 9 ifnocoal untilstock timber 120 30000
-on 9 ifnocoal linetrain tank coal 3 full
+on 9 ifnocoal ifroute try linetrain tank coal 3 full
 on 9 linestart timber1
 on 9 linestart timber2
 on 9 clock the ore train starts
@@ -140,7 +140,7 @@ on 9 iftrainless untilstock timber 120 30000
 on 9 iftrainless linetrain tank ore 3 full
 on 9 ifnocoal try routebuild k Rironworks
 on 9 ifnocoal untilstock timber 120 30000
-on 9 ifnocoal linetrain tank coal 3 full
+on 9 ifnocoal ifroute try linetrain tank coal 3 full
 on 9 linestart timber1
 on 9 linestart timber2
 on 9 clock the ore train starts
@@ -186,7 +186,7 @@ on 9 iftrainless untilstock timber 120 30000
 on 9 iftrainless linetrain tank ore 3 full
 on 9 ifnocoal try routebuild k Rironworks
 on 9 ifnocoal untilstock timber 120 30000
-on 9 ifnocoal linetrain tank coal 3 full
+on 9 ifnocoal ifroute try linetrain tank coal 3 full
 on 9 linestart timber1
 on 9 linestart timber2
 on 9 clock the ore train starts

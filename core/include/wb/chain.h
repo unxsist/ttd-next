@@ -198,6 +198,7 @@ constexpr int kWorksSpacing = 6;              // at least this far from every ot
 constexpr int kWorksApart = 20;               // a works at least this far from every other of its kind
 constexpr int kWorksTownClear = 2;            // no road or house within this many tiles
 constexpr int kWorksTownNear = 6;             // ... and a road or house within this many scores best
+constexpr int kWorksHamletClear = 6;          // no house or road of a hamlet within this many (room for its station)
 constexpr int kWorksTrackClear = 2;           // the turn: no track, station or depot within this many tiles
 constexpr int kStartSawmillMin = 10;          // the start sawmill: this many to ...
 constexpr int kStartSawmillMax = 18;          // ... this many tiles from the start camp, over easy land

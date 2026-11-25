@@ -456,3 +456,37 @@ TEST(works_saves_refuse_bad_bytes) {
       for (int i = 0; i < 10; ++i) t.step();
   }
 }
+
+// Rule 25, "Sources share": on a works map a source shares its pile among every station that reaches it (an old
+// save's map gives it to the nearest only).
+TEST(works_sources_share_among_their_stations) {
+  for (bool works_on : {true, false}) {
+    Sim sim;
+    sim.new_game(1, 128, 128, works_opts(works_on));
+    WorksView camp;
+    CHECK(works_view(sim, works_on ? start_camp(sim) : 1, camp));
+    std::vector<uint32_t> st;
+    for (int dy = -3; dy <= 4 && st.size() < 2; ++dy)
+      for (int dx = -3; dx <= 4 && st.size() < 2; ++dx) {
+        const TileXY t{camp.tile.x + dx, camp.tile.y + dy};
+        if (!st.empty()) {  // not beside the first: two stations
+          const std::vector<TileXY> first = sim.station_tiles(st[0]);
+          bool beside = false;
+          for (TileXY f : first) beside = beside || std::max(std::abs(f.x - t.x), std::abs(f.y - t.y)) <= 2;
+          if (beside) continue;
+        }
+        const Outcome o = sim.exec(BuildStation{t, t, Axis::X});
+        if (o.ok) st.push_back(o.station);
+      }
+    CHECK_EQ(st.size(), size_t(2));
+    if (st.size() < 2) continue;
+    for (int i = 0; i < 3600; ++i) sim.step();  // the full pile and forty more logs
+    auto logs = [&](uint32_t id) {
+      for (const GoodAmount& g : station_goods(sim, id).waiting)
+        if (g.good == Good::Logs) return g.amount;
+      return int64_t(0);
+    };
+    if (works_on) CHECK(logs(st[0]) > 0 && logs(st[1]) > 0 && std::abs(logs(st[0]) - logs(st[1])) <= 2);  // in turn
+    else CHECK((logs(st[0]) > 0) != (logs(st[1]) > 0));
+  }
+}

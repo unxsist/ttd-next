@@ -624,10 +624,14 @@ void works_tick(State& s) {
         if (w.out[i] <= 0 || (!k.source && !good_wanted(s, g))) continue;
         const std::vector<uint32_t> r = reaching(s, w);
         if (r.empty()) continue;
-        if (!k.source && r.size() > 1) {
+        if ((!k.source || s.opts.works) && r.size() > 1) {
           // 2b: a works shares what it makes among every station that reaches it: one each in turn (the turn moves
-          // on with the clock), as far as each station has room
-          const size_t first = size_t((s.tick / uint64_t(kLoadStepTicks)) % r.size());
+          // on with the clock), as far as each station has room. 3b: on a works map a source shares its pile too
+          // (rule 25, "Sources share")
+          // 3b: on a works map the turn follows the units it has made, so a source whose beat is a multiple of the
+          // step does not hand every unit to the same station (the clock's turn did: M14 keeps it, old saves too)
+          const size_t first = s.opts.works ? size_t(uint64_t(w.made) % r.size())
+                                            : size_t((s.tick / uint64_t(kLoadStepTicks)) % r.size());
           for (bool moved = true; moved && w.out[i] > 0;) {
             moved = false;
             for (size_t q = 0; q < r.size() && w.out[i] > 0; ++q) {
@@ -835,7 +839,7 @@ StationGoods station_goods(const Sim& sim, uint32_t station) {
       if (!asleep && std::find(r.takes.begin(), r.takes.end(), a.good) == r.takes.end()) r.takes.push_back(a.good);
     const std::vector<uint32_t> rr = reaching(s, w);
     // a source sends its goods to the nearest station; a works shares what it makes among all that reach it (2b)
-    if (!rr.empty() && (rr.front() == station || !k.source))
+    if (!rr.empty() && (rr.front() == station || !k.source || s.opts.works))
       for (const GoodAmount& a : k.makes)
         if ((k.source ? !source_asleep(s, w) : good_wanted(s, a.good)) &&
             std::find(r.gives.begin(), r.gives.end(), a.good) == r.gives.end())

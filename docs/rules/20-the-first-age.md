@@ -155,6 +155,10 @@ timber trains back while it saves for the ironworks.
 
 ## The pace (modelled on four maps, `core/tests/scripts/age-pace.txt`, ctests `age_pace_1`, `_3`, `_7`, `_36`)
 
+**Since 2026-11-25 (step 3b) the model runs with works on the map**: its numbers are in `25-works-on-the-map.md`, "The
+pace" (the first 40 minutes as below; from Iron on 15 to 23 minutes faster; Founding at 53 to 57; the gate at 64 to
+72). The table below is M14's model, kept as `age-pace-m14.txt`.
+
 The same natural play on seeds 1, 3, 7 and 36 with the world, camps and mines, at normal speed, minutes after the
 first log train starts, **with a layout the script finds itself** (headless `home` picks the camp a player would start
 at; `routebuild` lays each line between the nearest camp, pit, mine, town or works: an L of track where one fits, a

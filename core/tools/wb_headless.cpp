@@ -761,8 +761,24 @@ int main(int argc, char** argv) {
       }
       // `ifnocoal <line>`: only when an ironworks has a station but no train with coal wagons calls at any station
       // that reaches it. `try <line>`: the line may fail without failing the script.
+      // 3b: a works of `kind` with a station that no train with coal wagons calls at (ifnocoal: ironworks;
+      // ifnocoalsteel: steelworks), and the `N<kind>` anchor below
+      auto coal_starved = [&](const wb::WorksView& iw) {
+        if (iw.stations.empty()) return false;
+        for (const wb::TrainInfo& ti : sim.trains()) {
+          bool wagon = false;
+          for (wb::VehicleKind vk : ti.vehicles) wagon = wagon || vk == wb::VehicleKind::CoalWagon;
+          if (!wagon) continue;
+          for (const wb::Order& o : sim.orders(ti.id))
+            if (o.kind == wb::OrderKind::Station &&
+                std::find(iw.stations.begin(), iw.stations.end(), o.target) != iw.stations.end())
+              return false;
+        }
+        return true;
+      };
       for (int pass = 0; pass < 3 && (op == "ifnocoal" || op == "try" || op == "iftrainless" || op == "iflow" ||
-                                      op == "ifdraining" || op == "ifnone" || op == "ifroute"); ++pass) {
+                                      op == "ifdraining" || op == "ifnone" || op == "ifroute" || op == "ifnocoalsteel");
+           ++pass) {
         if (op == "ifnone" || op == "ifroute") {  // 3: only when the last routebuild found nothing / built its line
           if ((op == "ifnone") == route_ok) {
             op.clear();
@@ -786,10 +802,18 @@ int main(int argc, char** argv) {
             op.clear();
             break;
           }
+        } else if (op == "ifnocoalsteel") {
+          bool dry = false;
+          for (const wb::WorksView& iw : wb::works(sim))
+            dry = dry || (iw.kind == wb::WorksKind::Steelworks && coal_starved(iw));
+          if (!dry) {
+            op.clear();
+            break;
+          }
         } else if (op == "ifnocoal") {
           bool dry = false;
           for (const wb::WorksView& iw : wb::works(sim)) {
-            if (iw.kind != wb::WorksKind::Ironworks || iw.stations.empty()) continue;
+            if (iw.kind != wb::WorksKind::Ironworks || iw.stations.empty() || iw.quiet) continue;  // 3b: fed ones only
             bool coal = false;
             for (const wb::TrainInfo& ti : sim.trains()) {
               bool wagon = false;
@@ -1874,7 +1898,7 @@ int main(int argc, char** argv) {
             return out;
           }
           const char k = spec[0];
-          if (k == 'R' || k == 'Z' || k == 'F') {
+          if (k == 'R' || k == 'Z' || k == 'F' || k == 'N') {
             // 3b (works on the map): R<kind> the works of that kind a station of the current line reaches; Z<kind> the
             // quiet ones (nobody has fed them); F<kind>[:n] the fed ones (n: the n-th nearest only); nearest first
             const size_t colon = spec.find(':');
@@ -1888,6 +1912,7 @@ int main(int argc, char** argv) {
                 for (uint32_t st : w.stations) in = in || (st && (st == was_a || st == was_b));
               if (k == 'Z') in = w.quiet;
               if (k == 'F') in = !w.quiet;
+              if (k == 'N') in = coal_starved(w);  // a station, and no coal train calls there
               if (in) v.push_back({cheb(w.tile, ref), w.id});
             }
             std::sort(v.begin(), v.end());
@@ -1898,8 +1923,9 @@ int main(int argc, char** argv) {
               a.id = v[q].second;
               out.push_back(a);
             }
-          } else if (k == 'c' || k == 'k' || k == 'm' || k == 'W' || k == 'y') {  // 3: y, the nearest clay pit no station reaches
-            wb::WorksKind kind = k == 'c' ? wb::WorksKind::Camp : k == 'k' ? wb::WorksKind::CoalPit
+          } else if (k == 'c' || k == 'k' || k == 'm' || k == 'W' || k == 'y' || k == 'K') {  // 3: y, the nearest clay pit no station reaches
+            // 3b: K, the nearest coal pit whether a station reaches it or not (a works map: sources share)
+            wb::WorksKind kind = k == 'c' ? wb::WorksKind::Camp : (k == 'k' || k == 'K') ? wb::WorksKind::CoalPit
                                  : k == 'y' ? wb::WorksKind::ClayPit : wb::WorksKind::OreMine;
             const size_t hash_at = spec.find(':');  // W<kind>:<n>: the n-th nearest works of that kind only
             const std::string wkey = spec.substr(1, hash_at == std::string::npos ? std::string::npos : hash_at - 1);
@@ -1913,7 +1939,7 @@ int main(int argc, char** argv) {
                 if (!wb::works_kind_info(w.kind).source) v.assign(1, {0, w.id});
                 continue;
               }
-              if (w.kind == kind && (k == 'W' || w.stations.empty())) v.push_back({cheb(w.tile, ref), w.id});
+              if (w.kind == kind && (k == 'W' || k == 'K' || w.stations.empty())) v.push_back({cheb(w.tile, ref), w.id});
             }
             std::sort(v.begin(), v.end());
             const int nth = k == 'W' && hash_at != std::string::npos ? std::atoi(spec.c_str() + hash_at + 1) : 0;

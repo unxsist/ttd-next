@@ -59,17 +59,18 @@ clock Steel opens
 # iron rides from that ironworks on a flat-wagon train ----
 tick 1800
 untilstock timber 120 30000
-focusworks steelworks
-routebuild k Wsteelworks
-nameline coal2
-linetrain tank coal 3 full
-tick 900
-untilstock timber 120 30000
-try routebuild Pironworks Rsteelworks
-ifnone try routebuild Fironworks Rsteelworks
-ifnone routebuild Pironworks Wsteelworks
+focusworks ironworks
+routebuild Pironworks Wsteelworks
 nameline iron
 linetrain tank flat 3 full
+tick 900
+untilstock timber 120 30000
+focusline
+try routebuild k Rsteelworks
+ifnone try routebuild k2 Rsteelworks
+ifnone routebuild K Rsteelworks
+nameline coal2
+linetrain tank coal 3 full
 home
 try untilmade steel 1 60000
 clock the first steel
@@ -79,6 +80,9 @@ untilstock timber 120 30000
 try routebuild m Liron_ore|Pironworks
 ifnone try routebuild m2 Liron_ore|Pironworks
 ifnone try routebuild m3 Liron_ore|Pironworks
+ifnone try routebuild Zironworks m
+ifnone try routebuild m Wironworks
+ifnone try routebuild m a12
 ifroute nameline ore2
 ifroute try linetrain tank ore 4 full
 # ---- iron that waits at another ironworks rides to the steelworks too ----
@@ -100,6 +104,9 @@ try routebuild U:4 S:6
 ifnone try routebuild U:2 S:2
 ifnone try routebuild U:2 U:2
 ifnone try routebuild V:2 S:2
+ifnone try routebuild S:2 V:2
+ifnone try routebuild V:1 S:1
+ifnone try routebuild V:1 V:1
 ifroute nameline people3
 untilstock timber 120 30000
 ifroute try linetrain tank coach 3
@@ -108,6 +115,7 @@ tick 1800
 untilstock timber 120 30000
 try routebuild k Lcoal:ironworks|Pironworks
 ifnone try routebuild k2 Lcoal:ironworks|Pironworks
+ifnone try routebuild K Lcoal:ironworks|Pironworks
 ifroute nameline coal4
 ifroute try linetrain tank coal 4 full
 # ---- the last towns ----
@@ -116,6 +124,9 @@ untilstock timber 120 30000
 try routebuild U:2 S:2
 ifnone try routebuild U:2 U:2
 ifnone try routebuild V:2 S:2
+ifnone try routebuild S:2 V:2
+ifnone try routebuild V:1 S:1
+ifnone try routebuild V:1 V:1
 ifroute nameline people4
 untilstock timber 120 30000
 ifroute try linetrain tank coach 3
@@ -130,6 +141,7 @@ on 14 ifroute nameline clay3
 on 14 ifroute try linetrain tank clay 4 full
 on 14 untilstock timber 120 30000
 on 14 try routebuild k Lcoal|Wsteelworks|a12
+on 14 ifnone try routebuild K Lcoal|Wsteelworks
 on 14 ifroute nameline coal3
 on 14 ifroute try linetrain tank coal 4 full
 on 14 done
@@ -142,12 +154,15 @@ on 16 done
 on 17 clock Heavy goods engine opens
 on 17 untilstock steel 300 60000
 on 17 useline coal2
-on 17 try lineswap heavy coal 10 full
+on 17 try lineswap heavy coal 6 full
 on 17 clock a Heron hauls coal to the steelworks
 on 17 tick 1800
 on 17 untilstock timber 120 60000
 on 17 try routebuild Zironworks m
 on 17 ifnone try routebuild Zironworks m2
+on 17 ifnone try routebuild m Zironworks
+on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
@@ -185,6 +200,7 @@ on 14 ifroute nameline clay3
 on 14 ifroute try linetrain tank clay 4 full
 on 14 untilstock timber 120 30000
 on 14 try routebuild k Lcoal|Wsteelworks|a12
+on 14 ifnone try routebuild K Lcoal|Wsteelworks
 on 14 ifroute nameline coal3
 on 14 ifroute try linetrain tank coal 4 full
 on 14 done
@@ -197,12 +213,15 @@ on 16 done
 on 17 clock Heavy goods engine opens
 on 17 untilstock steel 300 60000
 on 17 useline coal2
-on 17 try lineswap heavy coal 10 full
+on 17 try lineswap heavy coal 6 full
 on 17 clock a Heron hauls coal to the steelworks
 on 17 tick 1800
 on 17 untilstock timber 120 60000
 on 17 try routebuild Zironworks m
 on 17 ifnone try routebuild Zironworks m2
+on 17 ifnone try routebuild m Zironworks
+on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
@@ -241,6 +260,7 @@ on 14 ifroute nameline clay3
 on 14 ifroute try linetrain tank clay 4 full
 on 14 untilstock timber 120 30000
 on 14 try routebuild k Lcoal|Wsteelworks|a12
+on 14 ifnone try routebuild K Lcoal|Wsteelworks
 on 14 ifroute nameline coal3
 on 14 ifroute try linetrain tank coal 4 full
 on 14 done
@@ -253,12 +273,15 @@ on 16 done
 on 17 clock Heavy goods engine opens
 on 17 untilstock steel 300 60000
 on 17 useline coal2
-on 17 try lineswap heavy coal 10 full
+on 17 try lineswap heavy coal 6 full
 on 17 clock a Heron hauls coal to the steelworks
 on 17 tick 1800
 on 17 untilstock timber 120 60000
 on 17 try routebuild Zironworks m
 on 17 ifnone try routebuild Zironworks m2
+on 17 ifnone try routebuild m Zironworks
+on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
@@ -296,6 +319,7 @@ on 14 ifroute nameline clay3
 on 14 ifroute try linetrain tank clay 4 full
 on 14 untilstock timber 120 30000
 on 14 try routebuild k Lcoal|Wsteelworks|a12
+on 14 ifnone try routebuild K Lcoal|Wsteelworks
 on 14 ifroute nameline coal3
 on 14 ifroute try linetrain tank coal 4 full
 on 14 done
@@ -308,12 +332,15 @@ on 16 done
 on 17 clock Heavy goods engine opens
 on 17 untilstock steel 300 60000
 on 17 useline coal2
-on 17 try lineswap heavy coal 10 full
+on 17 try lineswap heavy coal 6 full
 on 17 clock a Heron hauls coal to the steelworks
 on 17 tick 1800
 on 17 untilstock timber 120 60000
 on 17 try routebuild Zironworks m
 on 17 ifnone try routebuild Zironworks m2
+on 17 ifnone try routebuild m Zironworks
+on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
@@ -351,6 +378,7 @@ on 14 ifroute nameline clay3
 on 14 ifroute try linetrain tank clay 4 full
 on 14 untilstock timber 120 30000
 on 14 try routebuild k Lcoal|Wsteelworks|a12
+on 14 ifnone try routebuild K Lcoal|Wsteelworks
 on 14 ifroute nameline coal3
 on 14 ifroute try linetrain tank coal 4 full
 on 14 done
@@ -363,12 +391,15 @@ on 16 done
 on 17 clock Heavy goods engine opens
 on 17 untilstock steel 300 60000
 on 17 useline coal2
-on 17 try lineswap heavy coal 10 full
+on 17 try lineswap heavy coal 6 full
 on 17 clock a Heron hauls coal to the steelworks
 on 17 tick 1800
 on 17 untilstock timber 120 60000
 on 17 try routebuild Zironworks m
 on 17 ifnone try routebuild Zironworks m2
+on 17 ifnone try routebuild m Zironworks
+on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
@@ -406,6 +437,7 @@ on 14 ifroute nameline clay3
 on 14 ifroute try linetrain tank clay 4 full
 on 14 untilstock timber 120 30000
 on 14 try routebuild k Lcoal|Wsteelworks|a12
+on 14 ifnone try routebuild K Lcoal|Wsteelworks
 on 14 ifroute nameline coal3
 on 14 ifroute try linetrain tank coal 4 full
 on 14 done
@@ -418,12 +450,15 @@ on 16 done
 on 17 clock Heavy goods engine opens
 on 17 untilstock steel 300 60000
 on 17 useline coal2
-on 17 try lineswap heavy coal 10 full
+on 17 try lineswap heavy coal 6 full
 on 17 clock a Heron hauls coal to the steelworks
 on 17 tick 1800
 on 17 untilstock timber 120 60000
 on 17 try routebuild Zironworks m
 on 17 ifnone try routebuild Zironworks m2
+on 17 ifnone try routebuild m Zironworks
+on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
@@ -462,6 +497,7 @@ on 14 ifroute nameline clay3
 on 14 ifroute try linetrain tank clay 4 full
 on 14 untilstock timber 120 30000
 on 14 try routebuild k Lcoal|Wsteelworks|a12
+on 14 ifnone try routebuild K Lcoal|Wsteelworks
 on 14 ifroute nameline coal3
 on 14 ifroute try linetrain tank coal 4 full
 on 14 done
@@ -474,12 +510,15 @@ on 16 done
 on 17 clock Heavy goods engine opens
 on 17 untilstock steel 300 60000
 on 17 useline coal2
-on 17 try lineswap heavy coal 10 full
+on 17 try lineswap heavy coal 6 full
 on 17 clock a Heron hauls coal to the steelworks
 on 17 tick 1800
 on 17 untilstock timber 120 60000
 on 17 try routebuild Zironworks m
 on 17 ifnone try routebuild Zironworks m2
+on 17 ifnone try routebuild m Zironworks
+on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
@@ -517,6 +556,7 @@ on 14 ifroute nameline clay3
 on 14 ifroute try linetrain tank clay 4 full
 on 14 untilstock timber 120 30000
 on 14 try routebuild k Lcoal|Wsteelworks|a12
+on 14 ifnone try routebuild K Lcoal|Wsteelworks
 on 14 ifroute nameline coal3
 on 14 ifroute try linetrain tank coal 4 full
 on 14 done
@@ -529,12 +569,15 @@ on 16 done
 on 17 clock Heavy goods engine opens
 on 17 untilstock steel 300 60000
 on 17 useline coal2
-on 17 try lineswap heavy coal 10 full
+on 17 try lineswap heavy coal 6 full
 on 17 clock a Heron hauls coal to the steelworks
 on 17 tick 1800
 on 17 untilstock timber 120 60000
 on 17 try routebuild Zironworks m
 on 17 ifnone try routebuild Zironworks m2
+on 17 ifnone try routebuild m Zironworks
+on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
@@ -572,6 +615,7 @@ on 14 ifroute nameline clay3
 on 14 ifroute try linetrain tank clay 4 full
 on 14 untilstock timber 120 30000
 on 14 try routebuild k Lcoal|Wsteelworks|a12
+on 14 ifnone try routebuild K Lcoal|Wsteelworks
 on 14 ifroute nameline coal3
 on 14 ifroute try linetrain tank coal 4 full
 on 14 done
@@ -584,12 +628,15 @@ on 16 done
 on 17 clock Heavy goods engine opens
 on 17 untilstock steel 300 60000
 on 17 useline coal2
-on 17 try lineswap heavy coal 10 full
+on 17 try lineswap heavy coal 6 full
 on 17 clock a Heron hauls coal to the steelworks
 on 17 tick 1800
 on 17 untilstock timber 120 60000
 on 17 try routebuild Zironworks m
 on 17 ifnone try routebuild Zironworks m2
+on 17 ifnone try routebuild m Zironworks
+on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
@@ -627,6 +674,7 @@ on 14 ifroute nameline clay3
 on 14 ifroute try linetrain tank clay 4 full
 on 14 untilstock timber 120 30000
 on 14 try routebuild k Lcoal|Wsteelworks|a12
+on 14 ifnone try routebuild K Lcoal|Wsteelworks
 on 14 ifroute nameline coal3
 on 14 ifroute try linetrain tank coal 4 full
 on 14 done
@@ -639,12 +687,15 @@ on 16 done
 on 17 clock Heavy goods engine opens
 on 17 untilstock steel 300 60000
 on 17 useline coal2
-on 17 try lineswap heavy coal 10 full
+on 17 try lineswap heavy coal 6 full
 on 17 clock a Heron hauls coal to the steelworks
 on 17 tick 1800
 on 17 untilstock timber 120 60000
 on 17 try routebuild Zironworks m
 on 17 ifnone try routebuild Zironworks m2
+on 17 ifnone try routebuild m Zironworks
+on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
@@ -682,6 +733,7 @@ on 14 ifroute nameline clay3
 on 14 ifroute try linetrain tank clay 4 full
 on 14 untilstock timber 120 30000
 on 14 try routebuild k Lcoal|Wsteelworks|a12
+on 14 ifnone try routebuild K Lcoal|Wsteelworks
 on 14 ifroute nameline coal3
 on 14 ifroute try linetrain tank coal 4 full
 on 14 done
@@ -694,12 +746,15 @@ on 16 done
 on 17 clock Heavy goods engine opens
 on 17 untilstock steel 300 60000
 on 17 useline coal2
-on 17 try lineswap heavy coal 10 full
+on 17 try lineswap heavy coal 6 full
 on 17 clock a Heron hauls coal to the steelworks
 on 17 tick 1800
 on 17 untilstock timber 120 60000
 on 17 try routebuild Zironworks m
 on 17 ifnone try routebuild Zironworks m2
+on 17 ifnone try routebuild m Zironworks
+on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
@@ -737,6 +792,7 @@ on 14 ifroute nameline clay3
 on 14 ifroute try linetrain tank clay 4 full
 on 14 untilstock timber 120 30000
 on 14 try routebuild k Lcoal|Wsteelworks|a12
+on 14 ifnone try routebuild K Lcoal|Wsteelworks
 on 14 ifroute nameline coal3
 on 14 ifroute try linetrain tank coal 4 full
 on 14 done
@@ -749,12 +805,15 @@ on 16 done
 on 17 clock Heavy goods engine opens
 on 17 untilstock steel 300 60000
 on 17 useline coal2
-on 17 try lineswap heavy coal 10 full
+on 17 try lineswap heavy coal 6 full
 on 17 clock a Heron hauls coal to the steelworks
 on 17 tick 1800
 on 17 untilstock timber 120 60000
 on 17 try routebuild Zironworks m
 on 17 ifnone try routebuild Zironworks m2
+on 17 ifnone try routebuild m Zironworks
+on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
@@ -792,6 +851,7 @@ on 14 ifroute nameline clay3
 on 14 ifroute try linetrain tank clay 4 full
 on 14 untilstock timber 120 30000
 on 14 try routebuild k Lcoal|Wsteelworks|a12
+on 14 ifnone try routebuild K Lcoal|Wsteelworks
 on 14 ifroute nameline coal3
 on 14 ifroute try linetrain tank coal 4 full
 on 14 done
@@ -804,12 +864,15 @@ on 16 done
 on 17 clock Heavy goods engine opens
 on 17 untilstock steel 300 60000
 on 17 useline coal2
-on 17 try lineswap heavy coal 10 full
+on 17 try lineswap heavy coal 6 full
 on 17 clock a Heron hauls coal to the steelworks
 on 17 tick 1800
 on 17 untilstock timber 120 60000
 on 17 try routebuild Zironworks m
 on 17 ifnone try routebuild Zironworks m2
+on 17 ifnone try routebuild m Zironworks
+on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
@@ -847,6 +910,7 @@ on 14 ifroute nameline clay3
 on 14 ifroute try linetrain tank clay 4 full
 on 14 untilstock timber 120 30000
 on 14 try routebuild k Lcoal|Wsteelworks|a12
+on 14 ifnone try routebuild K Lcoal|Wsteelworks
 on 14 ifroute nameline coal3
 on 14 ifroute try linetrain tank coal 4 full
 on 14 done
@@ -859,12 +923,15 @@ on 16 done
 on 17 clock Heavy goods engine opens
 on 17 untilstock steel 300 60000
 on 17 useline coal2
-on 17 try lineswap heavy coal 10 full
+on 17 try lineswap heavy coal 6 full
 on 17 clock a Heron hauls coal to the steelworks
 on 17 tick 1800
 on 17 untilstock timber 120 60000
 on 17 try routebuild Zironworks m
 on 17 ifnone try routebuild Zironworks m2
+on 17 ifnone try routebuild m Zironworks
+on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
@@ -902,6 +969,7 @@ on 14 ifroute nameline clay3
 on 14 ifroute try linetrain tank clay 4 full
 on 14 untilstock timber 120 30000
 on 14 try routebuild k Lcoal|Wsteelworks|a12
+on 14 ifnone try routebuild K Lcoal|Wsteelworks
 on 14 ifroute nameline coal3
 on 14 ifroute try linetrain tank coal 4 full
 on 14 done
@@ -914,12 +982,15 @@ on 16 done
 on 17 clock Heavy goods engine opens
 on 17 untilstock steel 300 60000
 on 17 useline coal2
-on 17 try lineswap heavy coal 10 full
+on 17 try lineswap heavy coal 6 full
 on 17 clock a Heron hauls coal to the steelworks
 on 17 tick 1800
 on 17 untilstock timber 120 60000
 on 17 try routebuild Zironworks m
 on 17 ifnone try routebuild Zironworks m2
+on 17 ifnone try routebuild m Zironworks
+on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
@@ -957,6 +1028,7 @@ on 14 ifroute nameline clay3
 on 14 ifroute try linetrain tank clay 4 full
 on 14 untilstock timber 120 30000
 on 14 try routebuild k Lcoal|Wsteelworks|a12
+on 14 ifnone try routebuild K Lcoal|Wsteelworks
 on 14 ifroute nameline coal3
 on 14 ifroute try linetrain tank coal 4 full
 on 14 done
@@ -969,12 +1041,15 @@ on 16 done
 on 17 clock Heavy goods engine opens
 on 17 untilstock steel 300 60000
 on 17 useline coal2
-on 17 try lineswap heavy coal 10 full
+on 17 try lineswap heavy coal 6 full
 on 17 clock a Heron hauls coal to the steelworks
 on 17 tick 1800
 on 17 untilstock timber 120 60000
 on 17 try routebuild Zironworks m
 on 17 ifnone try routebuild Zironworks m2
+on 17 ifnone try routebuild m Zironworks
+on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
@@ -1012,6 +1087,7 @@ on 14 ifroute nameline clay3
 on 14 ifroute try linetrain tank clay 4 full
 on 14 untilstock timber 120 30000
 on 14 try routebuild k Lcoal|Wsteelworks|a12
+on 14 ifnone try routebuild K Lcoal|Wsteelworks
 on 14 ifroute nameline coal3
 on 14 ifroute try linetrain tank coal 4 full
 on 14 done
@@ -1024,12 +1100,15 @@ on 16 done
 on 17 clock Heavy goods engine opens
 on 17 untilstock steel 300 60000
 on 17 useline coal2
-on 17 try lineswap heavy coal 10 full
+on 17 try lineswap heavy coal 6 full
 on 17 clock a Heron hauls coal to the steelworks
 on 17 tick 1800
 on 17 untilstock timber 120 60000
 on 17 try routebuild Zironworks m
 on 17 ifnone try routebuild Zironworks m2
+on 17 ifnone try routebuild m Zironworks
+on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
@@ -1067,6 +1146,7 @@ on 14 ifroute nameline clay3
 on 14 ifroute try linetrain tank clay 4 full
 on 14 untilstock timber 120 30000
 on 14 try routebuild k Lcoal|Wsteelworks|a12
+on 14 ifnone try routebuild K Lcoal|Wsteelworks
 on 14 ifroute nameline coal3
 on 14 ifroute try linetrain tank coal 4 full
 on 14 done
@@ -1079,12 +1159,15 @@ on 16 done
 on 17 clock Heavy goods engine opens
 on 17 untilstock steel 300 60000
 on 17 useline coal2
-on 17 try lineswap heavy coal 10 full
+on 17 try lineswap heavy coal 6 full
 on 17 clock a Heron hauls coal to the steelworks
 on 17 tick 1800
 on 17 untilstock timber 120 60000
 on 17 try routebuild Zironworks m
 on 17 ifnone try routebuild Zironworks m2
+on 17 ifnone try routebuild m Zironworks
+on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
@@ -1122,6 +1205,7 @@ on 14 ifroute nameline clay3
 on 14 ifroute try linetrain tank clay 4 full
 on 14 untilstock timber 120 30000
 on 14 try routebuild k Lcoal|Wsteelworks|a12
+on 14 ifnone try routebuild K Lcoal|Wsteelworks
 on 14 ifroute nameline coal3
 on 14 ifroute try linetrain tank coal 4 full
 on 14 done
@@ -1134,12 +1218,15 @@ on 16 done
 on 17 clock Heavy goods engine opens
 on 17 untilstock steel 300 60000
 on 17 useline coal2
-on 17 try lineswap heavy coal 10 full
+on 17 try lineswap heavy coal 6 full
 on 17 clock a Heron hauls coal to the steelworks
 on 17 tick 1800
 on 17 untilstock timber 120 60000
 on 17 try routebuild Zironworks m
 on 17 ifnone try routebuild Zironworks m2
+on 17 ifnone try routebuild m Zironworks
+on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
@@ -1177,6 +1264,7 @@ on 14 ifroute nameline clay3
 on 14 ifroute try linetrain tank clay 4 full
 on 14 untilstock timber 120 30000
 on 14 try routebuild k Lcoal|Wsteelworks|a12
+on 14 ifnone try routebuild K Lcoal|Wsteelworks
 on 14 ifroute nameline coal3
 on 14 ifroute try linetrain tank coal 4 full
 on 14 done
@@ -1189,12 +1277,15 @@ on 16 done
 on 17 clock Heavy goods engine opens
 on 17 untilstock steel 300 60000
 on 17 useline coal2
-on 17 try lineswap heavy coal 10 full
+on 17 try lineswap heavy coal 6 full
 on 17 clock a Heron hauls coal to the steelworks
 on 17 tick 1800
 on 17 untilstock timber 120 60000
 on 17 try routebuild Zironworks m
 on 17 ifnone try routebuild Zironworks m2
+on 17 ifnone try routebuild m Zironworks
+on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
@@ -1232,6 +1323,7 @@ on 14 ifroute nameline clay3
 on 14 ifroute try linetrain tank clay 4 full
 on 14 untilstock timber 120 30000
 on 14 try routebuild k Lcoal|Wsteelworks|a12
+on 14 ifnone try routebuild K Lcoal|Wsteelworks
 on 14 ifroute nameline coal3
 on 14 ifroute try linetrain tank coal 4 full
 on 14 done
@@ -1244,12 +1336,15 @@ on 16 done
 on 17 clock Heavy goods engine opens
 on 17 untilstock steel 300 60000
 on 17 useline coal2
-on 17 try lineswap heavy coal 10 full
+on 17 try lineswap heavy coal 6 full
 on 17 clock a Heron hauls coal to the steelworks
 on 17 tick 1800
 on 17 untilstock timber 120 60000
 on 17 try routebuild Zironworks m
 on 17 ifnone try routebuild Zironworks m2
+on 17 ifnone try routebuild m Zironworks
+on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
@@ -1287,6 +1382,7 @@ on 14 ifroute nameline clay3
 on 14 ifroute try linetrain tank clay 4 full
 on 14 untilstock timber 120 30000
 on 14 try routebuild k Lcoal|Wsteelworks|a12
+on 14 ifnone try routebuild K Lcoal|Wsteelworks
 on 14 ifroute nameline coal3
 on 14 ifroute try linetrain tank coal 4 full
 on 14 done
@@ -1299,12 +1395,15 @@ on 16 done
 on 17 clock Heavy goods engine opens
 on 17 untilstock steel 300 60000
 on 17 useline coal2
-on 17 try lineswap heavy coal 10 full
+on 17 try lineswap heavy coal 6 full
 on 17 clock a Heron hauls coal to the steelworks
 on 17 tick 1800
 on 17 untilstock timber 120 60000
 on 17 try routebuild Zironworks m
 on 17 ifnone try routebuild Zironworks m2
+on 17 ifnone try routebuild m Zironworks
+on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
@@ -1342,6 +1441,7 @@ on 14 ifroute nameline clay3
 on 14 ifroute try linetrain tank clay 4 full
 on 14 untilstock timber 120 30000
 on 14 try routebuild k Lcoal|Wsteelworks|a12
+on 14 ifnone try routebuild K Lcoal|Wsteelworks
 on 14 ifroute nameline coal3
 on 14 ifroute try linetrain tank coal 4 full
 on 14 done
@@ -1354,12 +1454,15 @@ on 16 done
 on 17 clock Heavy goods engine opens
 on 17 untilstock steel 300 60000
 on 17 useline coal2
-on 17 try lineswap heavy coal 10 full
+on 17 try lineswap heavy coal 6 full
 on 17 clock a Heron hauls coal to the steelworks
 on 17 tick 1800
 on 17 untilstock timber 120 60000
 on 17 try routebuild Zironworks m
 on 17 ifnone try routebuild Zironworks m2
+on 17 ifnone try routebuild m Zironworks
+on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
@@ -1397,6 +1500,7 @@ on 14 ifroute nameline clay3
 on 14 ifroute try linetrain tank clay 4 full
 on 14 untilstock timber 120 30000
 on 14 try routebuild k Lcoal|Wsteelworks|a12
+on 14 ifnone try routebuild K Lcoal|Wsteelworks
 on 14 ifroute nameline coal3
 on 14 ifroute try linetrain tank coal 4 full
 on 14 done
@@ -1409,12 +1513,15 @@ on 16 done
 on 17 clock Heavy goods engine opens
 on 17 untilstock steel 300 60000
 on 17 useline coal2
-on 17 try lineswap heavy coal 10 full
+on 17 try lineswap heavy coal 6 full
 on 17 clock a Heron hauls coal to the steelworks
 on 17 tick 1800
 on 17 untilstock timber 120 60000
 on 17 try routebuild Zironworks m
 on 17 ifnone try routebuild Zironworks m2
+on 17 ifnone try routebuild m Zironworks
+on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
@@ -1453,6 +1560,7 @@ on 14 ifroute nameline clay3
 on 14 ifroute try linetrain tank clay 4 full
 on 14 untilstock timber 120 30000
 on 14 try routebuild k Lcoal|Wsteelworks|a12
+on 14 ifnone try routebuild K Lcoal|Wsteelworks
 on 14 ifroute nameline coal3
 on 14 ifroute try linetrain tank coal 4 full
 on 14 done
@@ -1465,12 +1573,15 @@ on 16 done
 on 17 clock Heavy goods engine opens
 on 17 untilstock steel 300 60000
 on 17 useline coal2
-on 17 try lineswap heavy coal 10 full
+on 17 try lineswap heavy coal 6 full
 on 17 clock a Heron hauls coal to the steelworks
 on 17 tick 1800
 on 17 untilstock timber 120 60000
 on 17 try routebuild Zironworks m
 on 17 ifnone try routebuild Zironworks m2
+on 17 ifnone try routebuild m Zironworks
+on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
@@ -1508,6 +1619,7 @@ on 14 ifroute nameline clay3
 on 14 ifroute try linetrain tank clay 4 full
 on 14 untilstock timber 120 30000
 on 14 try routebuild k Lcoal|Wsteelworks|a12
+on 14 ifnone try routebuild K Lcoal|Wsteelworks
 on 14 ifroute nameline coal3
 on 14 ifroute try linetrain tank coal 4 full
 on 14 done
@@ -1520,12 +1632,15 @@ on 16 done
 on 17 clock Heavy goods engine opens
 on 17 untilstock steel 300 60000
 on 17 useline coal2
-on 17 try lineswap heavy coal 10 full
+on 17 try lineswap heavy coal 6 full
 on 17 clock a Heron hauls coal to the steelworks
 on 17 tick 1800
 on 17 untilstock timber 120 60000
 on 17 try routebuild Zironworks m
 on 17 ifnone try routebuild Zironworks m2
+on 17 ifnone try routebuild m Zironworks
+on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
@@ -1564,6 +1679,7 @@ on 14 ifroute nameline clay3
 on 14 ifroute try linetrain tank clay 4 full
 on 14 untilstock timber 120 30000
 on 14 try routebuild k Lcoal|Wsteelworks|a12
+on 14 ifnone try routebuild K Lcoal|Wsteelworks
 on 14 ifroute nameline coal3
 on 14 ifroute try linetrain tank coal 4 full
 on 14 done
@@ -1576,12 +1692,15 @@ on 16 done
 on 17 clock Heavy goods engine opens
 on 17 untilstock steel 300 60000
 on 17 useline coal2
-on 17 try lineswap heavy coal 10 full
+on 17 try lineswap heavy coal 6 full
 on 17 clock a Heron hauls coal to the steelworks
 on 17 tick 1800
 on 17 untilstock timber 120 60000
 on 17 try routebuild Zironworks m
 on 17 ifnone try routebuild Zironworks m2
+on 17 ifnone try routebuild m Zironworks
+on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
@@ -1619,6 +1738,7 @@ on 14 ifroute nameline clay3
 on 14 ifroute try linetrain tank clay 4 full
 on 14 untilstock timber 120 30000
 on 14 try routebuild k Lcoal|Wsteelworks|a12
+on 14 ifnone try routebuild K Lcoal|Wsteelworks
 on 14 ifroute nameline coal3
 on 14 ifroute try linetrain tank coal 4 full
 on 14 done
@@ -1631,12 +1751,15 @@ on 16 done
 on 17 clock Heavy goods engine opens
 on 17 untilstock steel 300 60000
 on 17 useline coal2
-on 17 try lineswap heavy coal 10 full
+on 17 try lineswap heavy coal 6 full
 on 17 clock a Heron hauls coal to the steelworks
 on 17 tick 1800
 on 17 untilstock timber 120 60000
 on 17 try routebuild Zironworks m
 on 17 ifnone try routebuild Zironworks m2
+on 17 ifnone try routebuild m Zironworks
+on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
@@ -1674,6 +1797,7 @@ on 14 ifroute nameline clay3
 on 14 ifroute try linetrain tank clay 4 full
 on 14 untilstock timber 120 30000
 on 14 try routebuild k Lcoal|Wsteelworks|a12
+on 14 ifnone try routebuild K Lcoal|Wsteelworks
 on 14 ifroute nameline coal3
 on 14 ifroute try linetrain tank coal 4 full
 on 14 done
@@ -1686,12 +1810,15 @@ on 16 done
 on 17 clock Heavy goods engine opens
 on 17 untilstock steel 300 60000
 on 17 useline coal2
-on 17 try lineswap heavy coal 10 full
+on 17 try lineswap heavy coal 6 full
 on 17 clock a Heron hauls coal to the steelworks
 on 17 tick 1800
 on 17 untilstock timber 120 60000
 on 17 try routebuild Zironworks m
 on 17 ifnone try routebuild Zironworks m2
+on 17 ifnone try routebuild m Zironworks
+on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
@@ -1729,6 +1856,7 @@ on 14 ifroute nameline clay3
 on 14 ifroute try linetrain tank clay 4 full
 on 14 untilstock timber 120 30000
 on 14 try routebuild k Lcoal|Wsteelworks|a12
+on 14 ifnone try routebuild K Lcoal|Wsteelworks
 on 14 ifroute nameline coal3
 on 14 ifroute try linetrain tank coal 4 full
 on 14 done
@@ -1741,12 +1869,15 @@ on 16 done
 on 17 clock Heavy goods engine opens
 on 17 untilstock steel 300 60000
 on 17 useline coal2
-on 17 try lineswap heavy coal 10 full
+on 17 try lineswap heavy coal 6 full
 on 17 clock a Heron hauls coal to the steelworks
 on 17 tick 1800
 on 17 untilstock timber 120 60000
 on 17 try routebuild Zironworks m
 on 17 ifnone try routebuild Zironworks m2
+on 17 ifnone try routebuild m Zironworks
+on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
@@ -1785,6 +1916,7 @@ on 14 ifroute nameline clay3
 on 14 ifroute try linetrain tank clay 4 full
 on 14 untilstock timber 120 30000
 on 14 try routebuild k Lcoal|Wsteelworks|a12
+on 14 ifnone try routebuild K Lcoal|Wsteelworks
 on 14 ifroute nameline coal3
 on 14 ifroute try linetrain tank coal 4 full
 on 14 done
@@ -1797,12 +1929,15 @@ on 16 done
 on 17 clock Heavy goods engine opens
 on 17 untilstock steel 300 60000
 on 17 useline coal2
-on 17 try lineswap heavy coal 10 full
+on 17 try lineswap heavy coal 6 full
 on 17 clock a Heron hauls coal to the steelworks
 on 17 tick 1800
 on 17 untilstock timber 120 60000
 on 17 try routebuild Zironworks m
 on 17 ifnone try routebuild Zironworks m2
+on 17 ifnone try routebuild m Zironworks
+on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
@@ -1840,6 +1975,7 @@ on 14 ifroute nameline clay3
 on 14 ifroute try linetrain tank clay 4 full
 on 14 untilstock timber 120 30000
 on 14 try routebuild k Lcoal|Wsteelworks|a12
+on 14 ifnone try routebuild K Lcoal|Wsteelworks
 on 14 ifroute nameline coal3
 on 14 ifroute try linetrain tank coal 4 full
 on 14 done
@@ -1852,12 +1988,15 @@ on 16 done
 on 17 clock Heavy goods engine opens
 on 17 untilstock steel 300 60000
 on 17 useline coal2
-on 17 try lineswap heavy coal 10 full
+on 17 try lineswap heavy coal 6 full
 on 17 clock a Heron hauls coal to the steelworks
 on 17 tick 1800
 on 17 untilstock timber 120 60000
 on 17 try routebuild Zironworks m
 on 17 ifnone try routebuild Zironworks m2
+on 17 ifnone try routebuild m Zironworks
+on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
@@ -1895,6 +2034,7 @@ on 14 ifroute nameline clay3
 on 14 ifroute try linetrain tank clay 4 full
 on 14 untilstock timber 120 30000
 on 14 try routebuild k Lcoal|Wsteelworks|a12
+on 14 ifnone try routebuild K Lcoal|Wsteelworks
 on 14 ifroute nameline coal3
 on 14 ifroute try linetrain tank coal 4 full
 on 14 done
@@ -1907,12 +2047,15 @@ on 16 done
 on 17 clock Heavy goods engine opens
 on 17 untilstock steel 300 60000
 on 17 useline coal2
-on 17 try lineswap heavy coal 10 full
+on 17 try lineswap heavy coal 6 full
 on 17 clock a Heron hauls coal to the steelworks
 on 17 tick 1800
 on 17 untilstock timber 120 60000
 on 17 try routebuild Zironworks m
 on 17 ifnone try routebuild Zironworks m2
+on 17 ifnone try routebuild m Zironworks
+on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
@@ -1950,6 +2093,7 @@ on 14 ifroute nameline clay3
 on 14 ifroute try linetrain tank clay 4 full
 on 14 untilstock timber 120 30000
 on 14 try routebuild k Lcoal|Wsteelworks|a12
+on 14 ifnone try routebuild K Lcoal|Wsteelworks
 on 14 ifroute nameline coal3
 on 14 ifroute try linetrain tank coal 4 full
 on 14 done
@@ -1962,12 +2106,15 @@ on 16 done
 on 17 clock Heavy goods engine opens
 on 17 untilstock steel 300 60000
 on 17 useline coal2
-on 17 try lineswap heavy coal 10 full
+on 17 try lineswap heavy coal 6 full
 on 17 clock a Heron hauls coal to the steelworks
 on 17 tick 1800
 on 17 untilstock timber 120 60000
 on 17 try routebuild Zironworks m
 on 17 ifnone try routebuild Zironworks m2
+on 17 ifnone try routebuild m Zironworks
+on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
@@ -2005,6 +2152,7 @@ on 14 ifroute nameline clay3
 on 14 ifroute try linetrain tank clay 4 full
 on 14 untilstock timber 120 30000
 on 14 try routebuild k Lcoal|Wsteelworks|a12
+on 14 ifnone try routebuild K Lcoal|Wsteelworks
 on 14 ifroute nameline coal3
 on 14 ifroute try linetrain tank coal 4 full
 on 14 done
@@ -2017,12 +2165,15 @@ on 16 done
 on 17 clock Heavy goods engine opens
 on 17 untilstock steel 300 60000
 on 17 useline coal2
-on 17 try lineswap heavy coal 10 full
+on 17 try lineswap heavy coal 6 full
 on 17 clock a Heron hauls coal to the steelworks
 on 17 tick 1800
 on 17 untilstock timber 120 60000
 on 17 try routebuild Zironworks m
 on 17 ifnone try routebuild Zironworks m2
+on 17 ifnone try routebuild m Zironworks
+on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
@@ -2060,6 +2211,7 @@ on 14 ifroute nameline clay3
 on 14 ifroute try linetrain tank clay 4 full
 on 14 untilstock timber 120 30000
 on 14 try routebuild k Lcoal|Wsteelworks|a12
+on 14 ifnone try routebuild K Lcoal|Wsteelworks
 on 14 ifroute nameline coal3
 on 14 ifroute try linetrain tank coal 4 full
 on 14 done
@@ -2072,12 +2224,15 @@ on 16 done
 on 17 clock Heavy goods engine opens
 on 17 untilstock steel 300 60000
 on 17 useline coal2
-on 17 try lineswap heavy coal 10 full
+on 17 try lineswap heavy coal 6 full
 on 17 clock a Heron hauls coal to the steelworks
 on 17 tick 1800
 on 17 untilstock timber 120 60000
 on 17 try routebuild Zironworks m
 on 17 ifnone try routebuild Zironworks m2
+on 17 ifnone try routebuild m Zironworks
+on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
@@ -2115,6 +2270,7 @@ on 14 ifroute nameline clay3
 on 14 ifroute try linetrain tank clay 4 full
 on 14 untilstock timber 120 30000
 on 14 try routebuild k Lcoal|Wsteelworks|a12
+on 14 ifnone try routebuild K Lcoal|Wsteelworks
 on 14 ifroute nameline coal3
 on 14 ifroute try linetrain tank coal 4 full
 on 14 done
@@ -2127,12 +2283,15 @@ on 16 done
 on 17 clock Heavy goods engine opens
 on 17 untilstock steel 300 60000
 on 17 useline coal2
-on 17 try lineswap heavy coal 10 full
+on 17 try lineswap heavy coal 6 full
 on 17 clock a Heron hauls coal to the steelworks
 on 17 tick 1800
 on 17 untilstock timber 120 60000
 on 17 try routebuild Zironworks m
 on 17 ifnone try routebuild Zironworks m2
+on 17 ifnone try routebuild m Zironworks
+on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
@@ -2170,6 +2329,7 @@ on 14 ifroute nameline clay3
 on 14 ifroute try linetrain tank clay 4 full
 on 14 untilstock timber 120 30000
 on 14 try routebuild k Lcoal|Wsteelworks|a12
+on 14 ifnone try routebuild K Lcoal|Wsteelworks
 on 14 ifroute nameline coal3
 on 14 ifroute try linetrain tank coal 4 full
 on 14 done
@@ -2182,12 +2342,15 @@ on 16 done
 on 17 clock Heavy goods engine opens
 on 17 untilstock steel 300 60000
 on 17 useline coal2
-on 17 try lineswap heavy coal 10 full
+on 17 try lineswap heavy coal 6 full
 on 17 clock a Heron hauls coal to the steelworks
 on 17 tick 1800
 on 17 untilstock timber 120 60000
 on 17 try routebuild Zironworks m
 on 17 ifnone try routebuild Zironworks m2
+on 17 ifnone try routebuild m Zironworks
+on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
@@ -2225,6 +2388,7 @@ on 14 ifroute nameline clay3
 on 14 ifroute try linetrain tank clay 4 full
 on 14 untilstock timber 120 30000
 on 14 try routebuild k Lcoal|Wsteelworks|a12
+on 14 ifnone try routebuild K Lcoal|Wsteelworks
 on 14 ifroute nameline coal3
 on 14 ifroute try linetrain tank coal 4 full
 on 14 done
@@ -2237,12 +2401,15 @@ on 16 done
 on 17 clock Heavy goods engine opens
 on 17 untilstock steel 300 60000
 on 17 useline coal2
-on 17 try lineswap heavy coal 10 full
+on 17 try lineswap heavy coal 6 full
 on 17 clock a Heron hauls coal to the steelworks
 on 17 tick 1800
 on 17 untilstock timber 120 60000
 on 17 try routebuild Zironworks m
 on 17 ifnone try routebuild Zironworks m2
+on 17 ifnone try routebuild m Zironworks
+on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
@@ -2280,6 +2447,7 @@ on 14 ifroute nameline clay3
 on 14 ifroute try linetrain tank clay 4 full
 on 14 untilstock timber 120 30000
 on 14 try routebuild k Lcoal|Wsteelworks|a12
+on 14 ifnone try routebuild K Lcoal|Wsteelworks
 on 14 ifroute nameline coal3
 on 14 ifroute try linetrain tank coal 4 full
 on 14 done
@@ -2292,12 +2460,15 @@ on 16 done
 on 17 clock Heavy goods engine opens
 on 17 untilstock steel 300 60000
 on 17 useline coal2
-on 17 try lineswap heavy coal 10 full
+on 17 try lineswap heavy coal 6 full
 on 17 clock a Heron hauls coal to the steelworks
 on 17 tick 1800
 on 17 untilstock timber 120 60000
 on 17 try routebuild Zironworks m
 on 17 ifnone try routebuild Zironworks m2
+on 17 ifnone try routebuild m Zironworks
+on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
@@ -2335,6 +2506,7 @@ on 14 ifroute nameline clay3
 on 14 ifroute try linetrain tank clay 4 full
 on 14 untilstock timber 120 30000
 on 14 try routebuild k Lcoal|Wsteelworks|a12
+on 14 ifnone try routebuild K Lcoal|Wsteelworks
 on 14 ifroute nameline coal3
 on 14 ifroute try linetrain tank coal 4 full
 on 14 done
@@ -2347,12 +2519,15 @@ on 16 done
 on 17 clock Heavy goods engine opens
 on 17 untilstock steel 300 60000
 on 17 useline coal2
-on 17 try lineswap heavy coal 10 full
+on 17 try lineswap heavy coal 6 full
 on 17 clock a Heron hauls coal to the steelworks
 on 17 tick 1800
 on 17 untilstock timber 120 60000
 on 17 try routebuild Zironworks m
 on 17 ifnone try routebuild Zironworks m2
+on 17 ifnone try routebuild m Zironworks
+on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
@@ -2390,6 +2565,7 @@ on 14 ifroute nameline clay3
 on 14 ifroute try linetrain tank clay 4 full
 on 14 untilstock timber 120 30000
 on 14 try routebuild k Lcoal|Wsteelworks|a12
+on 14 ifnone try routebuild K Lcoal|Wsteelworks
 on 14 ifroute nameline coal3
 on 14 ifroute try linetrain tank coal 4 full
 on 14 done
@@ -2402,12 +2578,15 @@ on 16 done
 on 17 clock Heavy goods engine opens
 on 17 untilstock steel 300 60000
 on 17 useline coal2
-on 17 try lineswap heavy coal 10 full
+on 17 try lineswap heavy coal 6 full
 on 17 clock a Heron hauls coal to the steelworks
 on 17 tick 1800
 on 17 untilstock timber 120 60000
 on 17 try routebuild Zironworks m
 on 17 ifnone try routebuild Zironworks m2
+on 17 ifnone try routebuild m Zironworks
+on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
@@ -2445,6 +2624,7 @@ on 14 ifroute nameline clay3
 on 14 ifroute try linetrain tank clay 4 full
 on 14 untilstock timber 120 30000
 on 14 try routebuild k Lcoal|Wsteelworks|a12
+on 14 ifnone try routebuild K Lcoal|Wsteelworks
 on 14 ifroute nameline coal3
 on 14 ifroute try linetrain tank coal 4 full
 on 14 done
@@ -2457,12 +2637,15 @@ on 16 done
 on 17 clock Heavy goods engine opens
 on 17 untilstock steel 300 60000
 on 17 useline coal2
-on 17 try lineswap heavy coal 10 full
+on 17 try lineswap heavy coal 6 full
 on 17 clock a Heron hauls coal to the steelworks
 on 17 tick 1800
 on 17 untilstock timber 120 60000
 on 17 try routebuild Zironworks m
 on 17 ifnone try routebuild Zironworks m2
+on 17 ifnone try routebuild m Zironworks
+on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
@@ -2500,6 +2683,7 @@ on 14 ifroute nameline clay3
 on 14 ifroute try linetrain tank clay 4 full
 on 14 untilstock timber 120 30000
 on 14 try routebuild k Lcoal|Wsteelworks|a12
+on 14 ifnone try routebuild K Lcoal|Wsteelworks
 on 14 ifroute nameline coal3
 on 14 ifroute try linetrain tank coal 4 full
 on 14 done
@@ -2512,12 +2696,15 @@ on 16 done
 on 17 clock Heavy goods engine opens
 on 17 untilstock steel 300 60000
 on 17 useline coal2
-on 17 try lineswap heavy coal 10 full
+on 17 try lineswap heavy coal 6 full
 on 17 clock a Heron hauls coal to the steelworks
 on 17 tick 1800
 on 17 untilstock timber 120 60000
 on 17 try routebuild Zironworks m
 on 17 ifnone try routebuild Zironworks m2
+on 17 ifnone try routebuild m Zironworks
+on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
@@ -2555,6 +2742,7 @@ on 14 ifroute nameline clay3
 on 14 ifroute try linetrain tank clay 4 full
 on 14 untilstock timber 120 30000
 on 14 try routebuild k Lcoal|Wsteelworks|a12
+on 14 ifnone try routebuild K Lcoal|Wsteelworks
 on 14 ifroute nameline coal3
 on 14 ifroute try linetrain tank coal 4 full
 on 14 done
@@ -2567,12 +2755,15 @@ on 16 done
 on 17 clock Heavy goods engine opens
 on 17 untilstock steel 300 60000
 on 17 useline coal2
-on 17 try lineswap heavy coal 10 full
+on 17 try lineswap heavy coal 6 full
 on 17 clock a Heron hauls coal to the steelworks
 on 17 tick 1800
 on 17 untilstock timber 120 60000
 on 17 try routebuild Zironworks m
 on 17 ifnone try routebuild Zironworks m2
+on 17 ifnone try routebuild m Zironworks
+on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
@@ -2610,6 +2801,7 @@ on 14 ifroute nameline clay3
 on 14 ifroute try linetrain tank clay 4 full
 on 14 untilstock timber 120 30000
 on 14 try routebuild k Lcoal|Wsteelworks|a12
+on 14 ifnone try routebuild K Lcoal|Wsteelworks
 on 14 ifroute nameline coal3
 on 14 ifroute try linetrain tank coal 4 full
 on 14 done
@@ -2622,12 +2814,15 @@ on 16 done
 on 17 clock Heavy goods engine opens
 on 17 untilstock steel 300 60000
 on 17 useline coal2
-on 17 try lineswap heavy coal 10 full
+on 17 try lineswap heavy coal 6 full
 on 17 clock a Heron hauls coal to the steelworks
 on 17 tick 1800
 on 17 untilstock timber 120 60000
 on 17 try routebuild Zironworks m
 on 17 ifnone try routebuild Zironworks m2
+on 17 ifnone try routebuild m Zironworks
+on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
@@ -2665,6 +2860,7 @@ on 14 ifroute nameline clay3
 on 14 ifroute try linetrain tank clay 4 full
 on 14 untilstock timber 120 30000
 on 14 try routebuild k Lcoal|Wsteelworks|a12
+on 14 ifnone try routebuild K Lcoal|Wsteelworks
 on 14 ifroute nameline coal3
 on 14 ifroute try linetrain tank coal 4 full
 on 14 done
@@ -2677,12 +2873,15 @@ on 16 done
 on 17 clock Heavy goods engine opens
 on 17 untilstock steel 300 60000
 on 17 useline coal2
-on 17 try lineswap heavy coal 10 full
+on 17 try lineswap heavy coal 6 full
 on 17 clock a Heron hauls coal to the steelworks
 on 17 tick 1800
 on 17 untilstock timber 120 60000
 on 17 try routebuild Zironworks m
 on 17 ifnone try routebuild Zironworks m2
+on 17 ifnone try routebuild m Zironworks
+on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
@@ -2720,6 +2919,7 @@ on 14 ifroute nameline clay3
 on 14 ifroute try linetrain tank clay 4 full
 on 14 untilstock timber 120 30000
 on 14 try routebuild k Lcoal|Wsteelworks|a12
+on 14 ifnone try routebuild K Lcoal|Wsteelworks
 on 14 ifroute nameline coal3
 on 14 ifroute try linetrain tank coal 4 full
 on 14 done
@@ -2732,12 +2932,15 @@ on 16 done
 on 17 clock Heavy goods engine opens
 on 17 untilstock steel 300 60000
 on 17 useline coal2
-on 17 try lineswap heavy coal 10 full
+on 17 try lineswap heavy coal 6 full
 on 17 clock a Heron hauls coal to the steelworks
 on 17 tick 1800
 on 17 untilstock timber 120 60000
 on 17 try routebuild Zironworks m
 on 17 ifnone try routebuild Zironworks m2
+on 17 ifnone try routebuild m Zironworks
+on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
@@ -2777,7 +2980,7 @@ expect nodeat 16 40 70
 expect nodeat 17 45 75
 expect nodeat 18 50 85
 expect nodeat 19 70 110
-expect nodeat 20 120 180
+expect nodeat 20 110 210
 expect idle 25
 research
 towns

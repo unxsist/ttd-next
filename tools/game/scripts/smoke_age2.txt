@@ -5,7 +5,7 @@
 #   2. Esc one second into the event: its end state at once, the bar takes a click
 #   3. the brick chain by clicking the guide's ghosts (the brickworks, the pit's station, the works' station, the line,
 #      a depot), then the train through the glowing buttons (a tank engine, four clay wagons, orders, start): bricks;
-#      Brick towns opens at 150 bricks
+#      Brick towns opens at its bricks (250 since s3-core-c)
 #   4. Steel (the research hook: its second deed asks for two pits served), the steelworks by its ghost (bricks granted
 #      by the test hook if short), its station, the line, a flat-wagon train from the ironworks: LacksInput, coal named;
 #      the coal train gets the steelworks' station: steel within a minute
@@ -174,7 +174,7 @@ waitsec 2
 jshot age2_smoke_first_bricks
 speed 4
 warp 20
-until made 7 150 600
+until made 7 250 900
 warp 1
 speed 1
 expect deedid 12 0 done

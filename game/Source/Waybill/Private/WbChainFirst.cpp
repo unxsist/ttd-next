@@ -24,6 +24,7 @@
 /** What the first chain's fill remembers between frames. */
 struct FWbFirstState
 {
+	FVector2D HintA = FVector2D::ZeroVector, HintB = FVector2D::ZeroVector;     // round 3: the ends the dotted way joins
 	bool bFastSeen = false;                 // step 3 round 2 (finding 10): Fast was on once in this game: its glow is not shown again
 	TMap<uint32, uint8> KindWas;            // train -> the trouble's kind last frame
 	TMap<uint32, double> Since;             // train -> since when it holds
@@ -777,6 +778,22 @@ void FWbChain::FillFirst(FWbGuide& Gd)
 		if (IsSrc(S)) { bCampServed |= S.bServed; }
 		if (S.Kind == EWbSiteKind::Works && S.WorksKind == SawKind) { bSaw = true; bSawServed |= S.bServed; }
 	}
+	// step 3 round 3: the steel chain's iron leaves from a station of its own by the ironworks, one no other train calls
+	// at: its line never touches the ironworks' busy line (where the coal and ore trains run), so it needs no junction
+	// and no signals
+	auto OwnIronSt = [&](const FWbSite& X)
+	{
+		if (X.Kind != EWbSiteKind::Station || !X.GivesGoods.Contains(Logs)) { return false; }
+		for (uint32 T : C.trains_calling_at(X.Id))
+		{
+			const wbg::TrainInfo Ti = C.train(T);
+			bool bIron = false;
+			for (wbg::VehicleKind K : Ti.vehicles) { uint8 G = 0; int32 Cap = 0; bIron |= C.vehicle_carries_now(K, G, Cap) && int32(G) == Logs; }
+			if (!bIron) { return false; }
+		}
+		return true;
+	};
+	if (bSteel) { bCampServed = false; for (const FWbSite& S : SitesV) { bCampServed |= OwnIronSt(S); } }
 	// the log train: an engine with a log wagon (the one with the best route first)
 	auto CarriesLogs = [&](const wbg::TrainInfo& I) { for (wbg::VehicleKind K : I.vehicles) { uint8 G = 0; int32 Cap = 0; if (C.vehicle_carries_now(K, G, Cap) && int32(G) == Logs) { return true; } } return false; };
 	const wbg::TrainInfo* LogTrain = nullptr;
@@ -930,6 +947,19 @@ void FWbChain::FillFirst(FWbGuide& Gd)
 		Present(TEXT("works"));
 		return;
 	}
+	if (!bCampServed && bSteel)
+	{
+		// the iron's own station: a ghost by the ironworks on free land (off its busy line)
+		Gd.Step = TEXT("serve_camp"); Gd.Button = TEXT("tool_station");
+		if (const FWbSite* S = Nearest([&IsSrc](const FWbSite& X) { return IsSrc(X) && !X.bDormant; }))
+		{
+			SiteRing(*S, TEXT("works"));
+			FIntRect Sr; int32 Ax = 0;
+			if (FWbFirstImpl::StationByCamp(Game, S->Tiles, Sr, Ax)) { CmdGhost(TEXT("station"), FWbFirstImpl::StationCmd(Sr, Ax), Sr); }
+		}
+		Present(TEXT("camp_station"));
+		return;
+	}
 	if (!bCampServed)
 	{
 		Gd.Step = TEXT("serve_camp"); Gd.Button = TEXT("tool_station");
@@ -963,7 +993,7 @@ void FWbChain::FillFirst(FWbGuide& Gd)
 	}
 	// the station by the camp (the line's start) and the plan from it
 	const FWbSite* Served = Nearest([&IsSrc](const FWbSite& X) { return IsSrc(X) && X.bServed; });
-	const FWbSite* CampSt = Nearest([Logs](const FWbSite& X) { return X.Kind == EWbSiteKind::Station && X.GivesGoods.Contains(Logs); });
+	const FWbSite* CampSt = bSteel ? Nearest(OwnIronSt) : Nearest([Logs](const FWbSite& X) { return X.Kind == EWbSiteKind::Station && X.GivesGoods.Contains(Logs); });
 	const FWbFirstState::FPlan* Pl = Served && CampSt ? GetPlan(*Served, CampSt->Id) : nullptr;
 	FIntRect CampStRect; int32 CampStAxis = 0;
 	const bool bCampStRect = CampSt && FWbFirstImpl::StationRect(C, CampSt->Id, CampStRect);
@@ -1050,8 +1080,12 @@ void FWbChain::FillFirst(FWbGuide& Gd)
 						if (Ax == 0) { const double Y = (Rr.Min.Y + Rr.Max.Y) * 0.5; return { FVector2D(Rr.Min.X - 0.5, Y), FVector2D(Rr.Max.X + 0.5, Y) }; }
 						const double X = (Rr.Min.X + Rr.Max.X) * 0.5; return { FVector2D(X, Rr.Min.Y - 0.5), FVector2D(X, Rr.Max.Y + 0.5) };
 					};
-					double Bd = 1e30;
-					for (const FVector2D& Ea : Ends(Ra, Aa)) { for (const FVector2D& Eb : Ends(Rb, Ab)) { const double D = FVector2D::Distance(Ea, Eb); if (D < Bd) { Bd = D; Gd.HintA = Ea; Gd.HintB = Eb; } } }
+					// round 3: every pair of ends, nearest first; the dotted way takes the first pair a way can be laid
+					// between (an end where another line already leaves is passed over)
+					TArray<TPair<double, TPair<FVector2D, FVector2D>>> Pairs;
+					for (const FVector2D& Ea : Ends(Ra, Aa)) { for (const FVector2D& Eb : Ends(Rb, Ab)) { Pairs.Add(TPair<double, TPair<FVector2D, FVector2D>>(FVector2D::Distance(Ea, Eb), TPair<FVector2D, FVector2D>(Ea, Eb))); } }
+					Pairs.Sort([](const auto& A, const auto& B) { return A.Key < B.Key; });
+					if (Pairs.Num()) { Gd.HintA = Pairs[0].Value.Key; Gd.HintB = Pairs[0].Value.Value; }
 					Gd.bHintLine = true;
 					// step 3 round 2 (the newcomer's finding 2): the dotted way is a ghost too: the straight runs and curves
 					// between the two ends, found once a map change, built by one click on the dots
@@ -1059,11 +1093,17 @@ void FWbChain::FillFirst(FWbGuide& Gd)
 					if (Hk != St.HintKey || C.revision() != St.HintRev)
 					{
 						St.HintKey = Hk; St.HintRev = C.revision(); St.HintCmds.Reset();
-						const FIntPoint Ta(FMath::FloorToInt(Gd.HintA.X), FMath::FloorToInt(Gd.HintA.Y)), Tb(FMath::FloorToInt(Gd.HintB.X), FMath::FloorToInt(Gd.HintB.Y));
-						const int32 Da = Aa == 0 ? (Ta.X >= Ra.Max.X ? 1 : -1) : (Ta.Y >= Ra.Max.Y ? 1 : -1);
-						const int32 Db = Ab == 0 ? (Tb.X >= Rb.Max.X ? 1 : -1) : (Tb.Y >= Rb.Max.Y ? 1 : -1);
-						FWbFirstImpl::PathCmds(C, Ta, Aa, Da, Tb, Ab, Db, St.HintCmds);
+						for (const auto& Pr : Pairs)
+						{
+							const FIntPoint Ta(FMath::FloorToInt(Pr.Value.Key.X), FMath::FloorToInt(Pr.Value.Key.Y)), Tb(FMath::FloorToInt(Pr.Value.Value.X), FMath::FloorToInt(Pr.Value.Value.Y));
+							const int32 Da = Aa == 0 ? (Ta.X >= Ra.Max.X ? 1 : -1) : (Ta.Y >= Ra.Max.Y ? 1 : -1);
+							const int32 Db = Ab == 0 ? (Tb.X >= Rb.Max.X ? 1 : -1) : (Tb.Y >= Rb.Max.Y ? 1 : -1);
+							St.HintCmds.Reset();
+							if (FWbFirstImpl::PathCmds(C, Ta, Aa, Da, Tb, Ab, Db, St.HintCmds) && St.HintCmds.Num() > 0) { St.HintA = Pr.Value.Key; St.HintB = Pr.Value.Value; break; }
+							St.HintCmds.Reset();
+						}
 					}
+					if (St.HintCmds.Num() > 0) { Gd.HintA = St.HintA; Gd.HintB = St.HintB; }
 					Gd.HintCmds.Reset();
 					for (const wbg::Cmd& X : St.HintCmds) { FWbGuideCmd G; G.Kind = int32(X.kind); G.X = X.x; G.Y = X.y; G.X1 = X.x1; G.Y1 = X.y1; G.Piece = X.piece; Gd.HintCmds.Add(G); }
 				}
@@ -1075,7 +1115,9 @@ void FWbChain::FillFirst(FWbGuide& Gd)
 	// step 3: the steel line joins the ironworks' line, where the coal trains run: without signals the trains meet and
 	// crash (TTD's rule, the player's own signals of the first age). Once the line stands, the signal tool's helper,
 	// ringed at the junction: one click places what it suggests there
-	if (bSteel && Pl && CampSt && WorksSt && FWbFirstImpl::Joined(C, CampSt->Id, WorksSt->Id))
+	// (round 3: the iron's line is its own now, off the busy line: no junction to signal; kept for a line the player
+	// joined to the ironworks' station by hand, which OwnIronSt never takes)
+	if (false && bSteel && Pl && CampSt && WorksSt && FWbFirstImpl::Joined(C, CampSt->Id, WorksSt->Id))
 	{
 		bool bSignals = false;
 		for (int32 Dy = -4; Dy <= 4 && !bSignals; ++Dy) { for (int32 Dx = -4; Dx <= 4 && !bSignals; ++Dx) { bSignals = !C.signals_on(Pl->L0.X + Dx, Pl->L0.Y + Dy).empty(); } }
@@ -1170,8 +1212,10 @@ void FWbChain::FillFirst(FWbGuide& Gd)
 		const bool bOpen = Game->Panel == EWbPanel::Train && Game->PanelId == LogTrain->id;
 		if (!bOpen) { Gd.Button = TEXT("trains"); TrainRing(LogTrain->id); }
 		// the two stations it should call at: the camp's and the sawmill's
-		if (const FWbSite* S = Nearest([Logs](const FWbSite& X) { return X.Kind == EWbSiteKind::Station && X.GivesGoods.Contains(Logs); })) { SiteRing(*S, TEXT("station")); }
-		if (const FWbSite* S = Nearest([Logs](const FWbSite& X) { return X.Kind == EWbSiteKind::Station && X.TakesGoods.Contains(Logs); })) { SiteRing(*S, TEXT("station")); }
+		if (CampSt) { SiteRing(*CampSt, TEXT("station")); }     // round 3: the chain's own stations (the steel chain's iron station is its own)
+		else if (const FWbSite* S = Nearest([Logs](const FWbSite& X) { return X.Kind == EWbSiteKind::Station && X.GivesGoods.Contains(Logs); })) { SiteRing(*S, TEXT("station")); }
+		if (WorksSt) { SiteRing(*WorksSt, TEXT("station")); }
+		else if (const FWbSite* S = Nearest([Logs](const FWbSite& X) { return X.Kind == EWbSiteKind::Station && X.TakesGoods.Contains(Logs); })) { SiteRing(*S, TEXT("station")); }
 		Present(TEXT("train"));
 		return;
 	}

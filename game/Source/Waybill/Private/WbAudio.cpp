@@ -1065,6 +1065,7 @@ void UWbAudio::TickMusic(float Dt)
 		MusicNow = Want;
 		MusicGapUntil = 0.0;
 		MusicVol = 0.0f;
+		bMusicAwaitEnd = false;
 		if (!Want.IsEmpty())
 		{
 			if (USoundWave* W = Next())
@@ -1076,10 +1077,18 @@ void UWbAudio::TickMusic(float Dt)
 				if (MusicComp) { MusicComp->bIsUISound = true; MusicComp->SetSound(W); MusicComp->Play(); Log(W->GetName(), Level * Set, TEXT("music")); }
 				MusicGapUntil = W->bLooping ? 0.0 : Now + W->Duration + Rest();
 				MusicStartedAt = Now;
+				bMusicAwaitEnd = !W->bLooping;
 			}
 		}
 	}
-	else if (MusicComp && !Want.IsEmpty() && MusicGapUntil > 0.0 && Now >= MusicGapUntil)
+	else if (MusicComp && bMusicAwaitEnd && Now - MusicStartedAt > 1.0 && !MusicComp->IsPlaying())
+	{
+		// s3b: the rest counts from the tune's real end: the game's clock may run ahead of the music when the audio
+		// stalls (a hitch, a loading screen), and the next tune then cut the last ten seconds of the one playing
+		bMusicAwaitEnd = false;
+		MusicGapUntil = Now + Rest();
+	}
+	else if (MusicComp && !Want.IsEmpty() && MusicGapUntil > 0.0 && Now >= MusicGapUntil && (!bMusicAwaitEnd || Now >= MusicGapUntil + 60.0))
 	{
 		// the rest is over: the next tune of the list (the title again)
 		if (USoundWave* W = Next())
@@ -1090,6 +1099,7 @@ void UWbAudio::TickMusic(float Dt)
 			Log(W->GetName(), Target, TEXT("music"));
 			MusicGapUntil = Now + W->Duration + Rest();
 			MusicStartedAt = Now;
+			bMusicAwaitEnd = true;
 		}
 	}
 	if (MusicComp) { MusicComp->SetVolumeMultiplier(FMath::Max(0.001f, MusicVol)); }

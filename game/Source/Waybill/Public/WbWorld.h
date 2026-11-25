@@ -92,6 +92,9 @@ public:
 	static UStaticMesh* PartMesh(UWbGame* Game, FName Name);
 	/** The mesh name of a house (kind, variant). */
 	static FName HouseMesh(wbg::HouseKind Kind, uint32 Variant);
+	/** Step 3: the mesh name of a house of an age: the second age's brick houses where the art has them (cottages become
+	 *  villas, terraces and shops their brick kin), the first age's model otherwise (farms, churches, inns, the hall). */
+	FName HouseMeshAged(wbg::HouseKind Kind, uint32 Variant, int32 Age) const;
 	/** town-look (day 2026-11-22): the town's fabric. A free flat tile inside a town (behind or between houses, a gap on
 	 *  a street) carries a drawn plot: 0 none, 1 back gardens, 2 a large garden, 3 allotments, 4 an orchard, 5 a yard,
 	 *  6 the green (one a town, the free tile on a street nearest its centre, within its reach), 7 a paddock; only within
@@ -112,7 +115,20 @@ public:
 private:
 	/** The instance of the house on a tile as BuildChunk draws it: its component key ("<mesh>#<livery set>") and its
 	 *  transform; false when no finished house stands there. */
-	bool HouseInstance(int32 X, int32 Y, FName& OutKey, FTransform& OutXf) const;
+	bool HouseInstance(int32 X, int32 Y, FName& OutKey, FTransform& OutXf, int32 AgeOverride = 0) const;
+	/** Step 3: the turn of an age re-dresses the towns' centres in a wave (FWbTurn::Houses): each house is drawn here,
+	 *  the old one until its moment, then the new one settling with a puff and a flicker of scaffolding; the chunks
+	 *  leave these tiles out until the turn ends, then draw them again. */
+	struct FTurnHouse { FName OldKey, NewKey; FTransform Xf; float At = 0.0f; bool bPuffed = false; };
+	TMap<FIntPoint, FTurnHouse> TurnHouses;
+	uint64 TurnSerial = 0;
+	bool bTurnHeld = false;       // the chunks leave TurnHouses' tiles out
+	double TurnReleasedAt = -1.0; // the turn ended: the chunks draw them again; the grow layer lets go a moment later
+	void TickTurnHouses(TMap<FName, TArray<FTransform>>& B);
+	/** Step 3: a town with houses of the second age (its town hall is the stone one then). */
+	bool TownIsAge2(uint32 Town) const;
+	mutable TMap<uint32, bool> Age2Towns;
+	mutable uint64 Age2TownsRev = ~0ull;
 	struct FGrowHouse { FName Key; FTransform Xf; double T0 = 0.0; bool bDone = false; double DoneAt = 0.0; };
 	struct FGrowSite { FName Mesh; FTransform Xf; double T0 = 0.0; double GoneAt = -1.0; int32 Kind = 0; };
 	TMap<FIntPoint, FGrowHouse> Rising;

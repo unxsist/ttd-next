@@ -212,6 +212,7 @@ void FWbHud::StockStrip(float Dt)
 	{
 		// ui-alive: a good that comes into play (its padlock goes) opens with a ring and a light
 		if (D.M.Last(WbKey(TEXT("stock_locked"), C.Good), C.bLocked ? 1.0f : 0.0f) > 0.5f && !C.bLocked) { D.M.Fire(WbKey(TEXT("stock_open"), C.Good)); }
+		if (TurnHidesGood(C.Good)) { continue; }     // step 3: the turn of an age brings its wells in at 4.0 s (Ui/WbAgeTurn.cpp)
 		if (!C.bLocked) { InPlay.Add(C.Good); if (!StockAgeOf.Contains(C.Good)) { StockAgeOf.Add(C.Good, Ch.Age()); } }
 		else
 		{
@@ -220,7 +221,10 @@ void FWbHud::StockStrip(float Dt)
 			if (!bNextAge && !StockAgeOf.Contains(C.Good)) { StockAgeOf.Add(C.Good, Ch.Age()); }
 		}
 	}
-	const int32 Slots = FMath::Clamp(FMath::RoundToInt(FWbTune::Get().F(TEXT("ui.stock_slots"), 5.0f)), 1, 12);
+	// step 3 (the decision of 2026-11-24): six wells from the second age on, never more (ui.stock_slots_age2); the
+	// rest one click away in the panel. The sixth well comes with the turn's new wells (4.0 s)
+	const bool bAge2 = Ch.Age() >= 1 && !Ch.Turn().Before(4.0f);
+	const int32 Slots = FMath::Clamp(FMath::RoundToInt(FWbTune::Get().F(bAge2 ? TEXT("ui.stock_slots_age2") : TEXT("ui.stock_slots"), bAge2 ? 6.0f : 5.0f)), 1, 12);
 	StockChoose(InPlay, Slots);
 	StockMoreN = InPlay.Num() - StockSlotsV.Num();
 	if (StockMoreN <= 0) { bStockPanel = false; StockMoreN = 0; }

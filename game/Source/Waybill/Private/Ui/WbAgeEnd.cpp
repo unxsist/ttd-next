@@ -31,11 +31,12 @@ namespace
 	}
 }
 
-void FWbHud::AgeCard(bool bOpen)
+void FWbHud::AgeCard(bool bOpen, int32 Age)
 {
 	if (bOpen)
 	{
-		const int32 A = DoneAge(Game->Chain());
+		const int32 Last = DoneAge(Game->Chain());
+		const int32 A = Age >= 0 && Age <= Last ? Age : Last;
 		if (A < 0) { return; }
 		AgeCardAge = A;
 		if (!bAgeCard) { AgeCardT = 0.0f; UiSound(WbUiSnd::TrayOpen); }

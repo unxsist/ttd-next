@@ -1,0 +1,122 @@
+# game-age2 (step 3): played as the player would, with no test hook: the M11 fixture at Fast to its gate, the turn watched to its
+# end (filmed at 2 a second), then the guide followed for twenty game minutes (the brickworks' ghost, the pit's station,
+# the works' station, the line, a depot, a tank engine when the timber is there, clay wagons, orders, start), a still at
+# full size every few minutes.
+#   tools/game/run.sh age2-play tools/game/scripts/age2_play.txt --res 3440x1440
+fixture m11
+play
+speed 1
+chain cam town:big -40 34
+waitsec 3
+speed 4
+until age 2 0 400
+speed 1
+filmui play_turn 11 2
+waitsec 11.5
+jshot play_after_turn
+expect guide place_brickworks
+chain cam ghost:0 -40 36
+waitsec 2
+jshot play_brickworks_ghost
+tool none
+xmouse ghost:0
+wait 4
+xclick
+wait 6
+jshot play_brickworks_built
+chain cam ghost:0 -40 30
+waitsec 2
+xmouse ghost:0
+wait 4
+xclick
+wait 6
+chain cam ghost:0 -40 30
+waitsec 2
+xmouse ghost:0
+wait 4
+xclick
+wait 6
+chain cam ghost:0 -40 40
+waitsec 2
+jshot play_line_ghost
+xmouse ghost:0
+wait 4
+xclick
+wait 6
+chain cam ghost:0 -40 26
+waitsec 2
+xmouse ghost:0
+wait 4
+xclick
+wait 6
+jshot play_depot
+expect guide buy_train
+# the timber for a second tank engine (120; the fixture's stock has 31, the sawmills bring about 30 a minute)
+speed 4
+until stock 1 120 300
+speed 1
+xmouse ring:0
+xclick
+wait 6
+xmouse ui:depot_new
+xclick
+wait 4
+xmouse ui:buy_0
+xclick
+wait 4
+xmouse ui:buy_10
+xclick
+wait 3
+xclick
+wait 3
+xclick
+wait 3
+xclick
+wait 3
+jshot play_depot_train
+xmouse ui:depot_open
+xclick
+wait 6
+chain cam takesst:clay -40 48
+wait 8
+xmouse ui:order_add
+xclick
+wait 4
+xmouse givesst:clay
+wait 4
+xclick
+wait 4
+xmouse takesst:clay
+wait 4
+xclick
+wait 4
+xkey Escape
+wait 2
+xmouse ui:train_go
+xclick
+wait 4
+jshot play_clay_train
+chain cam givesst:clay -40 30
+speed 4
+waitsec 60
+speed 1
+jshot play_5min
+chain cam takesst:clay -40 30
+waitsec 2
+jshot play_brickworks_working
+speed 4
+waitsec 90
+speed 1
+jshot play_12min
+chain cam town:big -40 34
+waitsec 2
+jshot play_town
+action research_open
+waitsec 2
+jshot play_tree
+action research_close
+speed 4
+waitsec 90
+speed 1
+jshot play_20min
+quit

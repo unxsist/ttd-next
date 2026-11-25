@@ -30,6 +30,25 @@ void FWbPanels::Research()
 	const FWbChain& Ch = Game->Chain();
 	const TArray<FWbNode>& Nodes = Ch.Nodes();
 	const FWbAgeTree Tree = WbAge::Tree(Ch);
+	// step 3: one page an age (the second age's tree on its own page, the notes of step 3-second-age section 6). A page holds
+	// its age's nodes and, beyond its gate, the next age's first node as a locked teaser; the stops of the road turn the
+	// pages (PageUp, PageDown), the page slides in from the side it comes from
+	const int32 Page = FMath::Clamp(Ch.ResearchPage(), 0, 5);
+	int32 PGate = -1;
+	for (const FWbNode& N : Nodes) { if (N.bGate && N.Age == Page) { PGate = N.Index; } }
+	if (PGate < 0 && Page == Tree.Age) { PGate = Tree.Gate; }
+	const FIntPoint GateCell = Nodes.IsValidIndex(PGate) ? Nodes[PGate].Cell : FIntPoint(0, 0);
+	auto OnPage = [&](const FWbNode& N)
+	{
+		if (N.Age == Page) { return true; }
+		// the teaser: a later node of the next age that comes straight after this page's gate (or after nothing)
+		return N.State == EWbNodeState::Later && !N.bGate && N.Age == Page + 1 && (N.After.Num() == 0 || N.After.Contains(PGate));
+	};
+	auto CellOf = [&](const FWbNode& N) { return N.Age == Page ? N.Cell : FIntPoint(GateCell.X + 1, GateCell.Y); };
+	static int32 LastPage = -1;
+	const uint64 SlideKey = WbKey(TEXT("research_page_slide"));
+	if (LastPage != Page) { if (LastPage >= 0) { D.M.Set(SlideKey, Page > LastPage ? 380.0f : -380.0f); } else { D.M.Set(SlideKey, 0.0f); } LastPage = Page; }
+	const float Slide = D.M.To(SlideKey, 0.0f, 55.0f);
 	// the world stays in view, quieter: a scrim over the whole screen, as the settings and the saves have; the bar is
 	// drawn after it, so it stays free (its research button closes). n5-sharp (play note 2026-11-23): the scrim
 	// stopped at the bar's top and cut the goal card in the corner in two, its top half dimmed, its bottom half bright
@@ -39,12 +58,12 @@ void FWbPanels::Research()
 	H.Panes.Add(Screen);
 	// the tree's extent from the nodes' cells; the tiles as tall as the screen allows, the card fits them
 	int32 Cols = 1, Rows = 1;
-	for (const FWbNode& N : Nodes) { Cols = FMath::Max(Cols, N.Cell.X + 1); Rows = FMath::Max(Rows, N.Cell.Y + 1); }
+	for (const FWbNode& N : Nodes) { if (!OnPage(N)) { continue; } Cols = FMath::Max(Cols, CellOf(N).X + 1); Rows = FMath::Max(Rows, CellOf(N).Y + 1); }
 	const float AvailH = BarTop - 2 * 16.0f - HeadH - Pad;
 	const float NodeH = FMath::Clamp(FMath::FloorToFloat((AvailH - (Rows - 1) * RowGap) / Rows), 200.0f, NodeHMax);
 	const float PicH = FMath::Clamp(NodeH - 176.0f, 52.0f, 112.0f);
 	const bool bTight = PicH < 100.0f;
-	auto ColW = [&](int32 C) { return C == Tree.GateCol ? GateW : NodeW; };
+	auto ColW = [&](int32 C) { return C == GateCell.X && PGate >= 0 ? GateW : NodeW; };
 	TArray<float> ColX;
 	float TreeW = 0.0f;
 	for (int32 C = 0; C < Cols; ++C) { ColX.Add(TreeW); TreeW += ColW(C) + (C + 1 < Cols ? ColGap : 0.0f); }
@@ -70,8 +89,12 @@ void FWbPanels::Research()
 		// the stretch after the age being played is the long one (its nodes are ticks on it); the others are short
 		const float X0 = Cr.X + Pad + 86.0f, X5 = Cr.R() - Pad - 70.0f;
 		const float Long = Age < 5 ? FMath::Max(5.0f, (X5 - X0) / 64.0f - 4.0f) : 1.0f;
-		const float Unit = (X5 - X0) / (4.0f + Long);
-		auto StopX = [&](int32 A) { return X0 + Unit * (A + (A > Age ? Long - 1.0f : 0.0f)); };
+		// step 3: the ages behind sit close together at the left, then the plate of the age being played (it is wide:
+		// a stop behind it would hide under it), then the long stretch of this age and the ages ahead
+		const float Past = 58.0f, PlateGap = Age > 0 ? 70.0f : 0.0f;
+		const float Xa = X0 + Age * Past + PlateGap;
+		const float Unit = (X5 - Xa) / FMath::Max(1.0f, (5.0f - Age) - 1.0f + Long);
+		auto StopX = [&](int32 A) { return A < Age ? X0 + A * Past : Xa + Unit * ((A - Age) + (A > Age ? Long - 1.0f : 0.0f)); };
 		// the road: a quiet line through all six; the part behind the player teal; the stretch of this age filled by its
 		// open nodes, with a tick for each node
 		const float RoadR = GWbTicket ? 0.0f : 2.0f;     // ticket: a ruled road, square
@@ -108,7 +131,11 @@ void FWbPanels::Research()
 				D.Stroke(Now, D.L.Accent, NowR, 2.0f, false);
 				Pic(Tree.AgePicture[A].IsNone() || !FWbUiPictures::Get().Has(Tree.AgePicture[A]) ? FName(TEXT("side_veh_tank_engine")) : Tree.AgePicture[A], FWbRect(Now.X + 14.0f, Now.Y + 5.0f, 84.0f, 46.0f));
 				D.TextBox(Now.X + 100.0f, Now.Y, Now.H, Roman[A], D.L.Number(24.0f), D.L.Accent, 44.0f, 0.5f);
-				Tip(Tid, Now, FString::Printf(TEXT("Age %s"), Roman[A]), FString());
+				// step 3: its page (another page shown: a click turns back to it)
+				const FName Pid(*FString::Printf(TEXT("research_page_%d"), A));
+				if (A > 0) { Hit(Pid, Now, Page == A, true); }
+				if (Page == A && A > 0) { D.Fill(FWbRect(Now.X + 20.0f, Now.B() + 5.0f, Now.W - 40.0f, 3.0f), D.L.Accent); }
+				Tip(A > 0 ? Pid : Tid, Now, FString::Printf(TEXT("Age %s"), Roman[A]), A > 0 ? FString(TEXT("PageDown")) : FString());
 			}
 			else
 			{
@@ -122,7 +149,15 @@ void FWbPanels::Research()
 				D.Stroke(Sr, bDone ? D.L.Accent : D.L.Edge, Rr, 1.5f, false);
 				D.TextBox(Sr.X, Sr.Y, Sr.H, Roman[A], D.L.Number(A == Age + 1 ? 16.0f : 13.5f), bDone ? FWbCol(1, 1, 1, 1) : A == Age + 1 ? D.L.Ink2 : D.L.Ink3, Sr.W, 0.5f);
 				if (!bDone) { D.Padlock(Sr.R() - 3.0f, Sr.Y + 3.0f, 13.0f); }
-				Tip(Tid, Sr, FString::Printf(TEXT("Age %s"), Roman[A]), FString());
+				// step 3: an age played before has its page: a click turns to it; the page shown is underlined
+				if (A < Age)
+				{
+					const FName Pid(*FString::Printf(TEXT("research_page_%d"), A));
+					Hit(Pid, Sr.Inset(-6.0f), Page == A, true);
+					if (Page == A) { D.Fill(FWbRect(Sr.X + 4.0f, Sr.B() + 5.0f, Sr.W - 8.0f, 3.0f), D.L.Accent); }
+					Tip(Pid, Sr, FString::Printf(TEXT("Age %s"), Roman[A]), TEXT("PageUp"));
+				}
+				else { Tip(Tid, Sr, FString::Printf(TEXT("Age %s"), Roman[A]), FString()); }
 			}
 		}
 		Round(FName(TEXT("research_close")), Cr.R() - 26.0f, Cr.Y + 26.0f, 14.0f, TEXT("close"), false, true, TEXT("Close"), TEXT("Esc"));
@@ -132,17 +167,17 @@ void FWbPanels::Research()
 	const float Room = Cr.W - 2 * Pad;
 	const double NowS = FPlatformTime::Seconds();
 	const bool bFocus = NowS - GWbResearchFocusAt < 4.0;
-	auto Base = [&](const FWbNode& N) { return FVector2f(ColX.IsValidIndex(N.Cell.X) ? ColX[N.Cell.X] : 0.0f, N.Cell.Y * (NodeH + RowGap)); };
+	auto Base = [&](const FWbNode& N) { const FIntPoint Cl = CellOf(N); return FVector2f(ColX.IsValidIndex(Cl.X) ? ColX[Cl.X] : 0.0f, Cl.Y * (NodeH + RowGap)); };
 	if (bFocus)
 	{
 		// a locked thing was clicked: its node into view
 		for (const FWbNode& N : Nodes) { if (N.Id == GWbResearchFocus) { GWbResearchScroll = Base(N).X + NodeW * 0.5f - Room * 0.5f; } }
 	}
 	GWbResearchScroll = FMath::Clamp(GWbResearchScroll, 0.0f, FMath::Max(0.0f, TreeW - Room));
-	const float Ox = Cr.X + Pad + FMath::Max(0.0f, (Room - TreeW) * 0.5f) - GWbResearchScroll, Oy = Cr.Y + HeadH;
+	const float Ox = Cr.X + Pad + FMath::Max(0.0f, (Room - TreeW) * 0.5f) - GWbResearchScroll + Slide, Oy = Cr.Y + HeadH;
 	// the door's dots: one per other node of the age, in rows
 	int32 GateOthers = 0;
-	for (const FWbNode& N : Nodes) { if (N.Index != Tree.Gate && N.Age == Tree.Age && N.State != EWbNodeState::Later) { ++GateOthers; } }
+	for (const FWbNode& N : Nodes) { if (N.Index != PGate && N.Age == Page && N.State != EWbNodeState::Later) { ++GateOthers; } }
 	const int32 DotsPerRow = FMath::Max(1, int32((GateW - 36.0f + 6.0f) / 28.0f));
 	const float GateDots = GateOthers > 0 ? ((GateOthers + DotsPerRow - 1) / DotsPerRow) * 28.0f + 6.0f : 0.0f;
 	auto NodeRect = [&](const FWbNode& N)
@@ -150,7 +185,7 @@ void FWbPanels::Research()
 		const FVector2f B = Base(N);
 		// the gate is a door as tall as the whole tree
 		// the gate is a door as tall as the whole tree (the age's tiles lead up to it; nothing beside it stands empty)
-		if (N.Index == Tree.Gate) { return FWbRect(Ox + B.X, Oy, GateW, TreeH); }
+		if (N.Index == PGate) { return FWbRect(Ox + B.X, Oy, GateW, TreeH); }
 		FWbRect R(Ox + B.X, Oy + B.Y, NodeW, NodeH);
 		// a later node holds only its picture, name and what it opens: its tile is that tall, in the middle of its row
 		if (N.State == EWbNodeState::Later)
@@ -165,18 +200,19 @@ void FWbPanels::Research()
 	// the gap before the later node (each source row turns at its own place in the gap, so two paths never share a line)
 	for (const FWbNode& N : Nodes)
 	{
+		if (!OnPage(N)) { continue; }
 		const FWbRect B = NodeRect(N);
 		const int32 Na = N.After.Num();
 		int32 Slot = 0;
 		for (int32 Ai : N.After)
 		{
-			if (!Nodes.IsValidIndex(Ai)) { continue; }
+			if (!Nodes.IsValidIndex(Ai) || !OnPage(Nodes[Ai])) { continue; }
 			const FWbNode& From = Nodes[Ai];
 			const FWbRect A = NodeRect(From);
 			// into a tile: spread over its left edge; into the gate: level with where each path comes from
-			const float InY = N.Index == Tree.Gate ? FMath::Clamp(A.Y + A.H * 0.5f, B.Y + GateW * 0.5f + 64.0f, B.B() - 40.0f) : B.Y + B.H * 0.5f + (Slot - (Na - 1) * 0.5f) * 14.0f;
+			const float InY = N.Index == PGate ? FMath::Clamp(A.Y + A.H * 0.5f, B.Y + GateW * 0.5f + 64.0f, B.B() - 40.0f) : B.Y + B.H * 0.5f + (Slot - (Na - 1) * 0.5f) * 14.0f;
 			const FVector2f P0(A.R(), A.Y + A.H * 0.5f), P3(B.X, InY);
-			const float Mx = B.X - ColGap * (0.3f + 0.4f * ((From.Cell.Y % 3) / 2.0f));
+			const float Mx = B.X - ColGap * (0.3f + 0.4f * ((CellOf(From).Y % 3) / 2.0f));
 			const bool bLit = From.State == EWbNodeState::Open;
 			const FWbCol C = bLit ? D.L.Accent : D.L.Ink3.MulA(0.75f);
 			if (FMath::Abs(P0.Y - P3.Y) < 1.0f) { D.Lines({ P0, P3 }, C, 3.0f); }
@@ -189,8 +225,9 @@ void FWbPanels::Research()
 	}
 	for (const FWbNode& N : Nodes)
 	{
+		if (!OnPage(N)) { continue; }
 		const FWbRect R = NodeRect(N);
-		const bool bGate = N.Index == Tree.Gate;
+		const bool bGate = N.Index == PGate;
 		const bool bOpen = N.State == EWbNodeState::Open, bSel = N.State == EWbNodeState::Selected, bLater = N.State == EWbNodeState::Later;
 		const FName Id(*FString::Printf(TEXT("research_select_%d"), N.Index));
 		// a Ready or Selected node takes the click; an open or later one does not
@@ -251,7 +288,7 @@ void FWbPanels::Research()
 		if (bGate)
 		{
 			// the next age over the door: its numeral in the arch, then the door's picture large
-			const int32 Next = FMath::Clamp(Tree.Age + 1, 0, 5);
+			const int32 Next = FMath::Clamp(Page + 1, 0, 5);
 			const FWbRect Nr(R.X + R.W * 0.5f - 38.0f, R.Y + 40.0f, 76.0f, 76.0f);
 			D.Fill(Nr, bOpen ? D.L.Accent : D.L.CardSolid, 38.0f);
 			D.Stroke(Nr, bOpen || bSel ? D.L.Accent : D.L.Edge, 38.0f, 2.0f, false);
@@ -329,7 +366,7 @@ void FWbPanels::Research()
 		{
 			// every node of the age as a small dot in the door: teal once open (the gate asks for all of them)
 			TArray<const FWbNode*> Others;
-			for (const FWbNode& O : Nodes) { if (O.Index != Tree.Gate && O.Age == N.Age && O.State != EWbNodeState::Later) { Others.Add(&O); } }
+			for (const FWbNode& O : Nodes) { if (O.Index != PGate && O.Age == N.Age && O.State != EWbNodeState::Later) { Others.Add(&O); } }
 			if (Others.Num() > 0)
 			{
 				const float Ds = 22.0f, G = 6.0f;
@@ -375,12 +412,20 @@ void FWbPanels::Research()
 				D.TextBox(R.R() - In - Nw, Y, Dh, Nums, Nf, bDone ? D.L.Accent : D.L.Ink);
 				if (bDone && GWbTicket) { if (!bOpen) { D.Stamp(R.R() - In - 8.0f, Y + Dh * 0.5f, 18.0f); } }     // ticket: a deed done, stamped (an open node has its one stamp at the top: red stays sparing)
 				else if (bDone) { BoldIcon(TEXT("check"), R.R() - In - 16.0f, Y + (Dh - 16.0f) * 0.5f, 16.0f, D.L.Accent); }
-				Tip(FName(*FString::Printf(TEXT("deed_%d_%d"), N.Index, Di)), FWbRect(R.X + 8.0f, Y, R.W - 16.0f, Dh), Dd.Text, FString());
+				Tip(FName(*FString::Printf(TEXT("deed_%d_%d"), N.Index, Di)), FWbRect(R.X + 8.0f, Y, R.W - 16.0f, Dh), Dd.Text, Dd.bSinceAge ? FString(TEXT("Since this age began")) : FString());     // step 3
 				Y += Dh + (bTight ? 4.0f : 6.0f);
 			}
 		}
 		if (bClick) { CtlEnd(); }
-		Tip(FName(*FString::Printf(TEXT("node_%d"), N.Index)), Pr, N.Name, FString());
+		// step 3: the gate of an age that is done opens that age's card again (the end of the age, the turn's first page)
+		if (bGate && bOpen && Page < Tree.Age)
+		{
+			const FName Cid(*FString::Printf(TEXT("age_card_open_%d"), Page));
+			const EWbLook Cs = Hit(Cid, Pr, false, true);
+			if (Cs == EWbLook::Hover) { D.Stroke(Pr.Inset(-3.0f), D.L.Accent, 4.0f, 2.0f, false); }
+			Tip(Cid, Pr, Page == 0 ? TEXT("The first age is done") : TEXT("The second age is done"), FString());
+		}
+		else { Tip(FName(*FString::Printf(TEXT("node_%d"), N.Index)), Pr, N.Name, FString()); }
 		// brought here by a locked thing's click: a teal ring that pulses round the tile
 		if (bFocused)
 		{

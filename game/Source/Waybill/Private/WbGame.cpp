@@ -643,6 +643,8 @@ bool UWbGame::OnMouse(int32 Kind, int32 Button, const FVector2f& Px, bool bCtrl,
 	if (Screen != EWbScreen::None) { return true; }
 	if (Kind == 1)
 	{
+		// step 3: a left click on the world while the turn of an age plays skips it to its end (and does what it does)
+		if (Button == 0 && ChainPtr && ChainPtr->Turn().bOn) { ChainPtr->TurnSkip(); }
 		if (Button == 0) { if (ToolsPtr->GetTool() == EWbTool::None) { ClickWorld(); } else { ToolsPtr->Press(bCtrl); } }
 		else if (Button == 1) { bRightDrag = true; DragFrom = Px; DragMoved = 0.0f; Rig->BeginGrab(Px); bFollow = false; }
 		else if (Button == 2) { bMiddleDrag = true; Rig->BeginTurn(Px); }
@@ -708,7 +710,8 @@ bool UWbGame::OnKey(const FKey& Key, bool bDown, bool bCtrl, bool bShift, bool b
 	if (FWbSaveUi::Key(this, Key, bCtrl, bShift)) { Held.Remove(Key); return true; }     // 2b ui-age: Ctrl+Shift+S (the slots); Esc and Enter while the screen of saves is up
 	if (Key == EKeys::Escape)
 	{
-		if (Screen == EWbScreen::None && HudPtr && HudPtr->IsStockPanelOpen()) { HudPtr->StockPanelOpen(false); }     // n4-stock: the stock panel first
+		if (Screen == EWbScreen::None && ChainPtr && ChainPtr->Turn().bOn && !ChainPtr->Turn().bSkipped) { ChainPtr->TurnSkip(); }     // step 3: the turn of an age first (its end state at once)
+		else if (Screen == EWbScreen::None && HudPtr && HudPtr->IsStockPanelOpen()) { HudPtr->StockPanelOpen(false); }     // n4-stock: the stock panel first
 		else if (Screen == EWbScreen::Settings) { SetScreen(ScreenBack); }
 		else if (Screen == EWbScreen::Menu) { if (bInGame) { SetScreen(EWbScreen::None); } }
 		else if (HudPtr && HudPtr->IsAgeCardOpen()) { Action(TEXT("age_card_close")); }     // ui-alive: the end of the age's card, first
@@ -747,6 +750,7 @@ bool UWbGame::OnKey(const FKey& Key, bool bDown, bool bCtrl, bool bShift, bool b
 	else if (Key == EKeys::V) { Action(TEXT("tool_train")); }
 	else if (Key == EKeys::K) { Action(TEXT("tool_works")); }     // 2a: the Works tool (the bar's works button)
 	else if (Key == EKeys::H) { Action(TEXT("research_open")); }     // 2a: the research screen
+	else if ((Key == EKeys::PageUp || Key == EKeys::PageDown) && ChainPtr && ChainPtr->IsResearchOpen()) { Action(Key == EKeys::PageUp ? TEXT("research_page_prev") : TEXT("research_page_next")); }     // step 3: the tree's pages
 	else if (Key == EKeys::C) { Action(TEXT("stock_more")); }     // n4-stock: the stock panel
 	else if (Key == EKeys::G) { SetGrid(!bGrid); }
 	else if (Key == EKeys::M) { Action(TEXT("audio_mute")); }
@@ -1007,6 +1011,7 @@ void UWbGame::Action(FName Id)
 		if (PanelExec(C).ok) { bRenaming = false; }
 	}
 	else if (S == TEXT("rename_cancel")) { bRenaming = false; }
+	else if (S.StartsWith(TEXT("bridge_kind_"))) { ToolsPtr->BridgeKind = uint8(FMath::Clamp(FCString::Atoi(*S.RightChop(12)), 0, 1)); if (ToolsPtr->GetTool() != EWbTool::Bridge) { ToolsPtr->SetTool(EWbTool::Bridge); } ToolsPtr->Invalidate(); }     // step 3: the bridge tool's kind
 	else if (S == TEXT("undo")) { Undo(); }
 	else if (S == TEXT("redo")) { Redo(); }
 	else if (S == TEXT("speed_0")) { SetSpeed(0); }
@@ -1045,6 +1050,7 @@ void UWbGame::Action(FName Id)
 	else if (S == TEXT("set_90_on") || S == TEXT("set_90_off")) { Set.bAllow90 = S == TEXT("set_90_on"); ApplySettings(); SaveSettings(); }
 	else if (S == TEXT("set_adjust_on") || S == TEXT("set_adjust_off")) { Set.bAdjustLand = S == TEXT("set_adjust_on"); ApplySettings(); SaveSettings(); }     // land adjusts
 	else if (S.StartsWith(TEXT("set_scale_"))) { Set.UiScalePct = FCString::Atoi(*S.RightChop(10)); ApplySettings(); SaveSettings(); }
+	else if (S.StartsWith(TEXT("age_card_open_"))) { if (HudPtr) { HudPtr->AgeCard(true, FCString::Atoi(*S.RightChop(14))); } }     // step 3: the tree's page of a closed age opens its card
 	else if (S == TEXT("age_card_open") || S == TEXT("age_card_close")) { if (HudPtr) { HudPtr->AgeCard(S == TEXT("age_card_open")); } if (S == TEXT("age_card_close") && ChainPtr) { ChainPtr->Action(TEXT("age_continue")); } }     // ui-alive: the end of the age's card
 	else if (S == TEXT("set_motion_on") || S == TEXT("set_motion_off")) { Set.bUiMotion = S == TEXT("set_motion_on"); SaveSettings(); }     // ui-alive: the interface's motion
 	else { UE_LOG(LogWb, Warning, TEXT("LogWb: no action %s"), *S); }

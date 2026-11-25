@@ -40,6 +40,10 @@ public:
 	wbg::SignalKind SignalKind = wbg::SignalKind::Path;
 	bool bSuggest = false;
 	int32 SignalEvery = 4;
+	/** Step 3: the bridge tool's kind (0 a girder bridge, 1 a brick viaduct), chosen in its fold-out before the drag. */
+	uint8 BridgeKind = 0;
+	/** The tile a drag began on (-1, -1 when none). */
+	FIntPoint DragStartTile() const { return DragStart; }
 	/** The strip's controls of the signal tool (sig_kind_N, sig_suggest, sig_every). True when it was one. */
 	bool SignalAction(const FString& Id);
 	/** The helper's suggestion under the pointer (Suggest mode). */

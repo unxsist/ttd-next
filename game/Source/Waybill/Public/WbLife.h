@@ -35,6 +35,8 @@ public:
 	 */
 	/** game-age 2b: engines (by the id given in Chimneys) whose steam is thin: a train out of coal, crawling. */
 	static TSet<uint32> ThinSteam;
+	/** Step 3: engines (by the id given in Chimneys) that blow a burst of steam until a time (FPlatformTime::Seconds()). */
+	static TMap<uint32, double> Burst;
 	bool Steam(float Dt, const TMap<uint32, FTransform>& Chimneys, const TMap<uint32, float>& Speeds, TFunctionRef<double(double, double)> GroundZ,
 		const TArray<FVector>* Bodies = nullptr);
 	// hero-3: Bodies are the drawn vehicles as pairs (middle at half height, half its length along it), so the steam

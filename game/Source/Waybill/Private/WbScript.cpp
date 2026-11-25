@@ -60,7 +60,8 @@ bool FWbScript::Place(const FString& Tok, FVector2f& Out) const
 		return Game->GetRig()->Project(Wb::ToUE(M.X, M.Y, Game->GetLand()->SurfaceLevel(M.X, M.Y)), Out);
 	}
 	// 2a: camp:<n>, works:<n>, plan:<name>[+dx,dy] (FWbChain::ScriptTile)
-	if (Tok.StartsWith(TEXT("camp:")) || Tok.StartsWith(TEXT("works:")) || Tok.StartsWith(TEXT("plan:")) || Tok.StartsWith(TEXT("ghost:")) || Tok.StartsWith(TEXT("station:")) || Tok.StartsWith(TEXT("ring:")))     // n5-first: ghost:, station:, ring:
+	if (Tok.StartsWith(TEXT("camp:")) || Tok.StartsWith(TEXT("works:")) || Tok.StartsWith(TEXT("plan:")) || Tok.StartsWith(TEXT("ghost:")) || Tok.StartsWith(TEXT("station:")) || Tok.StartsWith(TEXT("ring:"))     // n5-first: ghost:, station:, ring:
+		|| Tok.StartsWith(TEXT("givesst:")) || Tok.StartsWith(TEXT("takesst:")) || Tok.StartsWith(TEXT("depot:")) || Tok.StartsWith(TEXT("claypit:")) || Tok.StartsWith(TEXT("town:")) || Tok.StartsWith(TEXT("pit:")) || Tok.StartsWith(TEXT("mine:")))     // step 3
 	{
 		FVector2D M;
 		if (!Game->GetRig() || !Game->GetLand() || !Game->Chain().ScriptTile(Tok, M)) { return false; }
@@ -408,7 +409,7 @@ bool FWbScript::Run(const FString& Raw)
 	}
 	else if (C == TEXT("open") && A.Num() > 2)
 	{
-		const uint32 Id = uint32(FCString::Atoi(*A[2]));
+		const uint32 Id = A[2] == TEXT("guide") ? Game->Chain().Guide().Train : uint32(FCString::Atoi(*A[2]));     // step 3: open train guide (the train the guide points at)
 		Game->OpenPanel(Arg == TEXT("train") ? EWbPanel::Train : Arg == TEXT("depot") ? EWbPanel::Depot : Arg == TEXT("station") ? EWbPanel::Station : EWbPanel::TrainList, Id);
 		Wait = 2;
 	}

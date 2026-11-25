@@ -1,0 +1,432 @@
+# The step 3 smoke (the notes of step 3-second-age section 12): the second age from the core's M11 fixture (step 2b's game,
+# five game minutes before its gate), through the real input where a player would use it.
+#   1. Fast until the gate opens: the turn (age 2, Brick and stone open, 4 to 6 clay pits, every village or larger
+#      re-dressed, a bricks well in the tray, the tree on page II, the goal card on Brick towns)
+#   2. Esc one second into the event: its end state at once, the bar takes a click
+#   3. the brick chain by clicking the guide's ghosts (the brickworks, the pit's station, the works' station, the line,
+#      a depot), then the train through the glowing buttons (a tank engine, four clay wagons, orders, start): bricks;
+#      Brick towns opens at its bricks (250 since s3-core-c)
+#   4. Steel (the research hook: its second deed asks for two pits served), the steelworks by its ghost (bricks granted
+#      by the test hook if short), its station, the line, a flat-wagon train from the ironworks: LacksInput, coal named;
+#      the coal train gets the steelworks' station: steel within a minute
+#   5. the other nodes by the research hook; a Lapwing (its tender right behind, 200 steel spent), a Heron with 22
+#      wagons (a 23rd refused), a 14-tile viaduct (144 bricks) with its piers
+#   6. save, load: the same stock, nodes, house ages, trains
+#   7. no stand-in (package.sh checks standins.txt); F8 opens and writes
+#   tools/game/run.sh age2 tools/game/scripts/smoke_age2.txt --res 3440x1440 [--packaged]
+fixture m11
+play
+speed 1
+expect age_now = 1
+expect sandbox off
+expect nodeid 5 selected
+chain cam town:big -40 40
+waitsec 3
+jshot age2_smoke_before
+# ---- 1. Fast until the gate opens (about 80 s at Fast) ----
+speed 4
+until age 2 0 400
+speed 1
+# ---- 2. Esc one second into the event ----
+waitsec 1
+expect turn on = 1
+jshot age2_smoke_event_1s
+xkey Escape
+wait 3
+expect turn skipped = 1
+wait 3
+expect turn on = 0
+expect screen none
+jshot age2_smoke_skipped
+xmouse ui:tool_track
+wait 3
+xclick
+wait 3
+expect tool track
+xkey Escape
+wait 3
+expect tool none
+# ---- 1. the state after the turn ----
+expect age_now = 2
+expect nodeid 4 open
+expect nodeid 12 selected
+expect selectedid 12
+expect sources clay >= 4
+expect sources clay <= 6
+expect redressed
+expect stock_ui intray bricks 1
+expect stock_ui slots >= 4
+expect cue music/age_turn >= 1
+action research_open
+wait 6
+expect research_page = 2
+jshot age2_smoke_tree2
+action research_close
+wait 4
+bail
+# ---- 3. the brick chain by its ghosts ----
+# (a second tank engine costs timber and the fixture holds 31: granted by the test hook)
+hook grant timber 300
+expect guide place_brickworks
+expect ghostkind 6
+chain cam ghost:0 -40 36
+waitsec 2
+jshot age2_smoke_brickworks_ghost
+tool none
+xmouse ghost:0
+wait 4
+xclick
+expect exec_ok
+wait 4
+expect guide serve_camp
+expect cmdghost station
+chain cam ghost:0 -40 30
+waitsec 2
+jshot age2_smoke_pit_station_ghost
+xmouse ghost:0
+wait 4
+xclick
+expect exec_ok
+wait 4
+expect guide serve_works
+expect cmdghost station
+chain cam ghost:0 -40 30
+waitsec 2
+xmouse ghost:0
+wait 4
+xclick
+expect exec_ok
+wait 4
+expect guide lay_track
+expect cmdghost track
+chain cam ghost:0 -40 40
+waitsec 2
+jshot age2_smoke_line_ghost
+xmouse ghost:0
+wait 4
+xclick
+expect exec_ok
+wait 4
+expect guide build_depot
+expect cmdghost depot
+chain cam ghost:0 -40 26
+waitsec 2
+xmouse ghost:0
+wait 4
+xclick
+expect exec_ok
+wait 4
+expect guide buy_train
+xmouse ring:0
+xclick
+wait 6
+expect panel depot
+xmouse ui:depot_new
+xclick
+wait 4
+xmouse ui:buy_0
+xclick
+wait 4
+expect exec_ok
+jshot age2_smoke_depot_engine
+expect guide add_wagons
+expect glow buy_10
+xmouse ui:buy_10
+xclick
+wait 3
+xclick
+wait 3
+xclick
+wait 3
+xclick
+wait 3
+expect glow depot_open
+xmouse ui:depot_open
+xclick
+wait 6
+chain cam takesst:clay -40 48
+wait 8
+xmouse ui:order_add
+xclick
+wait 4
+xmouse givesst:clay
+wait 4
+xclick
+wait 4
+xmouse takesst:clay
+wait 4
+xclick
+wait 4
+xkey Escape
+wait 2
+expect guide start_train
+xmouse ui:train_go
+xclick
+wait 4
+jshot age2_smoke_clay_train
+speed 4
+warp 20
+until made 7 1 300
+warp 1
+speed 1
+chain cam takesst:clay -40 30
+waitsec 2
+jshot age2_smoke_first_bricks
+speed 4
+warp 20
+until made 7 250 900
+warp 1
+speed 1
+expect deedid 12 0 done
+# (Brick towns' second deed, three towns served, the fixture's game has two: the research hook opens it)
+hook open 12
+wait 6
+expect nodeid 12 open
+# ---- 4. Steel, the steelworks and iron riding on ----
+# (Steel's second deed asks for two clay pits served: the research hook opens it; its bricks granted if short)
+hook grant bricks 400
+hook open 13
+wait 10
+expect nodeid 13 open
+expect guide place_steelworks
+expect ghostkind 7
+chain cam ghost:0 -40 36
+waitsec 2
+jshot age2_smoke_steelworks_ghost
+tool none
+xmouse ghost:0
+wait 4
+xclick
+expect exec_ok
+wait 4
+expect guide serve_works
+expect cmdghost station
+chain cam ghost:0 -40 30
+waitsec 2
+xmouse ghost:0
+wait 4
+xclick
+expect exec_ok
+wait 4
+expect guide lay_track
+expect cmdghost track
+chain cam ghost:0 -40 40
+waitsec 2
+xmouse ghost:0
+wait 4
+xclick
+expect exec_ok
+wait 4
+# (the fixture has a depot by the ironworks' station already: the guide goes on to the train)
+expect guide buy_train
+xmouse ring:0
+xclick
+wait 6
+expect panel depot
+xmouse ui:depot_new
+xclick
+wait 4
+xmouse ui:buy_0
+xclick
+wait 4
+expect guide add_wagons
+expect glow buy_8
+xmouse ui:buy_8
+xclick
+wait 3
+xclick
+wait 3
+xclick
+wait 3
+xmouse ui:depot_open
+xclick
+wait 6
+chain cam takesst:iron -40 48
+wait 8
+xmouse ui:order_add
+xclick
+wait 4
+xmouse givesst:iron
+wait 4
+xclick
+wait 4
+xmouse takesst:iron
+wait 4
+xclick
+wait 4
+xkey Escape
+wait 2
+expect guide start_train
+xmouse ui:train_go
+xclick
+wait 4
+speed 4
+warp 10
+waitsec 40
+warp 1
+speed 1
+expect lacks steelworks coal 1
+expect guide feed_steelworks_coal
+chain cam takesst:iron -40 30
+waitsec 2
+jshot age2_smoke_steelworks_lacks_coal
+# the coal train's orders get the steelworks' station (its card: the guide's ring is on it, off this view)
+open train guide
+wait 6
+expect panel train
+xmouse ui:order_add
+xclick
+wait 4
+xmouse takesst:iron
+wait 4
+xclick
+wait 4
+xkey Escape
+wait 2
+speed 4
+warp 10
+until made 8 1 120
+warp 1
+speed 1
+chain cam takesst:iron -40 30
+waitsec 2
+jshot age2_smoke_first_steel
+# ---- 5. the other nodes (the research hook); the Lapwing, the Heron with 22 wagons, a 14-tile viaduct ----
+speed 0
+hook open 14
+hook open 15
+hook open 16
+hook open 17
+hook open 18
+hook open 19
+wait 6
+expect nodeid 19 open
+hook grant steel 1000
+hook grant bricks 1000
+xmouse depot:last
+wait 4
+tool none
+xclick
+wait 6
+expect panel depot
+xmouse ui:depot_new
+xclick
+wait 4
+xmouse ui:buy_11
+xclick
+wait 4
+expect exec_ok
+expect lasttrain at 0 11
+expect lasttrain at 1 12
+expect lasttrain len = 2
+jshot age2_smoke_lapwing
+xkey Escape
+wait 4
+xmouse depot:last
+wait 4
+xclick
+wait 6
+expect panel depot
+xmouse ui:depot_new
+xclick
+wait 4
+xmouse ui:buy_13
+xclick
+wait 4
+expect lasttrain at 0 13
+expect lasttrain at 1 14
+xmouse ui:buy_8
+xclick
+wait 2
+xclick
+wait 2
+xclick
+wait 2
+xclick
+wait 2
+xclick
+wait 2
+xclick
+wait 2
+xclick
+wait 2
+xclick
+wait 2
+xclick
+wait 2
+xclick
+wait 2
+xclick
+wait 2
+xclick
+wait 2
+xclick
+wait 2
+xclick
+wait 2
+xclick
+wait 2
+xclick
+wait 2
+xclick
+wait 2
+xclick
+wait 2
+xclick
+wait 2
+xclick
+wait 2
+xclick
+wait 2
+xclick
+wait 2
+expect lasttrain len = 24
+xclick
+wait 2
+expect exec_refused
+expect lasttrain len = 24
+jshot age2_smoke_heron
+xkey Escape
+wait 2
+chain viaduct 14
+action tool_bridge
+wait 3
+action bridge_kind_1
+wait 3
+chain cam plan:via0 -40 30
+wait 6
+xdrag plan:via0 plan:via1 30
+wait 4
+expect exec_ok
+expect viaduct_piers >= 1
+chain cam plan:via0 -40 26
+waitsec 2
+jshot age2_smoke_viaduct
+xkey Escape
+wait 2
+# ---- 6. save, load: the same state ----
+speed 0
+savegame slot 1
+expect save slot_1 used
+mark hash saved2
+speed 1
+warp 50
+waitsec 2
+warp 1
+speed 0
+expect hash_not saved2
+loadgame slot 1
+wait 6
+expect hash saved2
+expect age_now = 2
+expect redressed
+expect nodeid 19 open
+# ---- 7. F8: the note opens and writes ----
+xkey F8
+waitsec 1.5
+jshot age2_smoke_f8
+xtype age2_smoke
+xkey Enter
+waitsec 1
+expect screen none
+quit

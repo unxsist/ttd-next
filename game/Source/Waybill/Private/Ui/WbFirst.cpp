@@ -161,7 +161,7 @@ void FWbHud::GuideGhost()
 	AWbChainDraw* Cd = Game->GetChainDraw();
 	if (!Cd) { return; }
 	const FWbGuide& Gd = Game->Chain().Guide();
-	bool bShow = Gd.bGhost && !Gd.bQuiet && Game->InGame() && !Game->Chain().IsSandbox();
+	bool bShow = Gd.bGhost && !Gd.bQuiet && Game->InGame() && !Game->Chain().IsSandbox() && !Game->Chain().Turn().Before(9.0f);     // step 3: the turn shows its ghost at 9.0 s
 	const FWbTools& T = Game->Tools();
 	if (bShow && T.GetTool() == EWbTool::Works && T.bHover && Gd.GhostTiles.Contains(T.HoverTile)) { bShow = false; }
 	const uint64 Key = bShow ? (uint64(uint32(Gd.GhostX)) << 40) ^ (uint64(uint32(Gd.GhostY)) << 16) ^ (uint64(Gd.GhostTurn) << 8) ^ uint64(Gd.GhostKind) ^ 1ull : 0ull;

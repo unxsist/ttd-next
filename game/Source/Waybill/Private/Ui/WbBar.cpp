@@ -133,6 +133,26 @@ void FWbHud::Bar()
 		const bool bPop = Wt < 0.45f;
 		if (bPop) { D.PushXf(FVector2f(0.0f, -5.0f * WbEase::Bump(Wt / 0.45f)), 1.0f + 0.12f * WbEase::Bump(Wt / 0.45f), FVector2f(Br.X + Br.W * 0.5f, Br.Y + Br.H * 0.5f), 1.0f); }
 		D.PictureButton(Br, FName(B.Picture), S, Pulse, FName(B.Fallback));
+		if (Id == TEXT("research_open") && Ch.IsAge() && !Ch.IsSandbox())
+		{
+			// step 3: the age being played, a small numeral slip on the research button; at the turn of an age it turns
+			// over to the new numeral (6.0 s)
+			static const TCHAR* Roman[] = { TEXT("I"), TEXT("II"), TEXT("III"), TEXT("IV"), TEXT("V"), TEXT("VI") };
+			const FWbTurn& Tn = Ch.Turn();
+			int32 Ai = Ch.Age();
+			float K = 1.0f;
+			if (Tn.bOn && !Tn.bSkipped && Tn.T < 6.4f)
+			{
+				const float U = FMath::Clamp((Tn.T - 6.0f) / 0.4f, 0.0f, 1.0f);
+				Ai = U < 0.5f ? Tn.Age - 1 : Tn.Age;
+				K = U > 0.0f ? FMath::Max(0.05f, FMath::Abs(1.0f - 2.0f * U)) : 1.0f;
+			}
+			const FWbRect Nr(Br.R() - 21.0f, Br.B() - 16.0f, 19.0f, 14.0f);
+			D.PushXf(FVector2f(0.0f, 0.0f), K, FVector2f(Nr.X + Nr.W * 0.5f, Nr.Y + Nr.H * 0.5f), 1.0f);
+			D.Ticket(Nr, L.CardSolid, 2.0f, L.Edge, 0);
+			D.TextBox(Nr.X, Nr.Y, Nr.H, Roman[FMath::Clamp(Ai, 0, 5)], L.Number(10.0f), L.Ink, Nr.W, 0.5f);
+			D.PopXf();
+		}
 		if (Pulse > 0.0f && bGuideStrong) { GuideCue(Br); }     // n5-first: plain to see while the first chain is led
 		if (Wt < 0.6f) { D.Glint(Br.Inset(2.0f), Wt / 0.6f, 0.6f); }
 		if (bPop) { D.PopXf(); }
@@ -213,6 +233,7 @@ void FWbHud::BarTray()
 	struct FTile { FString Id; FName Picture; FName Fallback; FString Name; FString Key; bool bOn; FWbLock Lock; TArray<FWbChipPart> Cost; FString Number; };
 	TArray<FTile> Tiles;
 	FName Anchor;
+	bool BridgeGlow = false;     // step 3
 	if (Tool == EWbTool::Signal)
 	{
 		Anchor = TEXT("tool_signal");
@@ -249,6 +270,16 @@ void FWbHud::BarTray()
 		// the works a later node brings, shown locked so the tray visibly goes on
 		const FWbLock Brick = Ch.Lock(TEXT("good_bricks"));
 		if (Brick.bLocked) { Tiles.Add({ TEXT("research_open"), TEXT("pic_brickworks"), TEXT("industry"), TEXT("Brickworks"), FString(), false, Brick }); }
+	}
+	else if (Tool == EWbTool::Bridge && Ch.Age() >= 1 && !Ch.IsSandbox())
+	{
+		// step 3: the bridge tool's fold-out: the girder bridge, the brick viaduct (locked until Viaducts). While a girder
+		// drag runs longer than 10 tiles and the viaduct is open, its tile glows: it is cheaper there
+		Anchor = TEXT("tool_bridge");
+		const FWbLock Vl = Ch.Lock(TEXT("bridge_kind_1"));
+		Tiles.Add({ TEXT("bridge_kind_0"), FWbUiPictures::Get().Has(TEXT("pic_bridge_girder")) ? FName(TEXT("pic_bridge_girder")) : FName(TEXT("pic_bridge")), TEXT("bridge"), TEXT("Girder bridge"), FString(), T.BridgeKind == 0, FWbLock() });
+		Tiles.Add({ TEXT("bridge_kind_1"), TEXT("pic_viaduct"), TEXT("bridge"), TEXT("Brick viaduct"), FString(), T.BridgeKind == 1, Vl });
+		if (!Vl.bLocked && T.BridgeKind == 0 && T.IsDragging() && T.bHover && FMath::Max(FMath::Abs(T.HoverTile.X - T.DragStartTile().X), FMath::Abs(T.HoverTile.Y - T.DragStartTile().Y)) > 10) { GuideGlows.Add(TEXT("bridge_kind_1")); BridgeGlow = true; }
 	}
 	// ui-alive: a tray folding out or in is heard (once, as the motion starts)
 	const bool bOpen = !Anchor.IsNone() && Tiles.Num() > 0 && BarButtons.Contains(Anchor);
@@ -290,7 +321,7 @@ void FWbHud::BarTray()
 		}
 		else
 		{
-			const float Pulse = (GuidePulse == Id || GuideTile == Id) && !Tl.bOn && !Tl.Lock.bLocked ? Breath(Now) : 0.0f;
+			const float Pulse = (GuidePulse == Id || GuideTile == Id || (BridgeGlow && Id == TEXT("bridge_kind_1"))) && !Tl.bOn && !Tl.Lock.bLocked ? Breath(Now) : 0.0f;
 			D.Tile(Tr, Tl.Picture, S, Tl.Cost, Pulse, Tl.Fallback);
 			if (Pulse > 0.0f && bGuideStrong) { GuideCue(Tr, -1.0f, 1, false); }     // n5-first
 			// raise and lower are land blocks that look alike: their symbol in a corner tells them apart

@@ -252,6 +252,34 @@ namespace
 		C.Loops.Add(B);
 	}
 
+	// ---- step 3: the second age's works (s3-art's contract, the notes of step 3: cranes and bays) ----
+	void BuildClay(FCrew& C)
+	{
+		// the clay pit: the crane at the loading stage (as the ore mine's), a man digging on the clay face, one at the crane
+		C.Crane.bHas = true; C.Crane.Pivot = FVector3f(13.4f, 12.6f, 0.0f); C.Crane.Out = 0.0f; C.Crane.Rest = 210.0f; C.Crane.Bank = 270.0f;
+		C.Spots.Add(Spot(Shoveler, FVector3f(-8.0f, 4.0f, 0.0f), FVector2f::ZeroVector, 180.0f, 0.4f));
+		C.Spots.Add(Spot(Shoveler, FVector3f(-6.5f, -5.0f, 0.0f), FVector2f::ZeroVector, 200.0f, 0.36f, 0.5f));
+		C.Spots.Add(Spot(Lifter, FVector3f(14.8f, 14.2f, 0.0f), FVector2f::ZeroVector, -90.0f, 0.2f, -0.25f, 1));
+	}
+	void BuildBrick(FCrew& C)
+	{
+		// the brickworks: the crane on the loading bank, men at the clay bay and stacking the fired bricks
+		C.Crane.bHas = true; C.Crane.Pivot = FVector3f(19.0f, -21.9f, 1.1f); C.Crane.Out = -90.0f; C.Crane.Rest = 60.0f; C.Crane.Bank = -180.0f;
+		C.Spots.Add(Spot(Shoveler, FVector3f(-13.2f, -14.0f, 0.0f), FVector2f::ZeroVector, 180.0f, 0.4f));
+		C.Spots.Add(Spot(Lifter, FVector3f(14.2f, -6.0f, 0.0f), FVector2f::ZeroVector, 0.0f, 0.22f, 0.3f));
+		C.Spots.Add(Spot(Lifter, FVector3f(16.6f, -21.6f, 1.12f), FVector2f::ZeroVector, -90.0f, 0.2f, -0.25f, 1));
+	}
+	void BuildSteel(FCrew& C)
+	{
+		// the steelworks: the gantry crane's place on the bank (the ironworks'), men at the iron and the coal bay, one at
+		// the converter's pit
+		C.Crane.bHas = true; C.Crane.Pivot = FVector3f(25.0f, -21.9f, 1.1f); C.Crane.Out = -90.0f; C.Crane.Rest = 60.0f; C.Crane.Bank = -180.0f;
+		C.Spots.Add(Spot(Shoveler, FVector3f(-18.6f, 12.5f, 0.0f), FVector2f::ZeroVector, 180.0f, 0.4f));
+		C.Spots.Add(Spot(Shoveler, FVector3f(-18.6f, -10.5f, 0.0f), FVector2f::ZeroVector, 180.0f, 0.36f, 0.5f));
+		C.Spots.Add(Spot(Hammerer, FVector3f(3.0f, -13.6f, 0.0f), FVector2f::ZeroVector, 90.0f, 0.8f, 0.2f));
+		C.Spots.Add(Spot(Lifter, FVector3f(22.6f, -21.6f, 1.12f), FVector2f::ZeroVector, -90.0f, 0.2f, -0.25f, 1));
+	}
+
 	// ---- a town's building site (tw_site_s, tw_site_l: the places are their sidecars' "workers"; a piece of street has
 	// no model): a few men until the house stands ----
 	void BuildSite(FCrew& C, int32 Kind, int32 Size)
@@ -484,6 +512,9 @@ void AWbWorksLife::Rebuild()
 			else if (C.Model == TEXT("pit")) { BuildPit(C); }
 			else if (C.Model == TEXT("mine")) { BuildMine(C); }
 			else if (C.Model == TEXT("ironworks")) { BuildIron(C); }
+			else if (C.Model == TEXT("clay_pit")) { BuildClay(C); }     // step 3
+			else if (C.Model == TEXT("brickworks")) { BuildBrick(C); }
+			else if (C.Model == TEXT("steelworks")) { BuildSteel(C); }
 			C.Fade = C.FadeTo = S.bDormant ? 0.0f : 1.0f;      // a source asleep: nobody there
 			St->Crews.Add(MoveTemp(C));
 		}

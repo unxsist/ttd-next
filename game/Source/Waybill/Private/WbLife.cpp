@@ -177,6 +177,7 @@ void AWbLife::BuildFlat(UProceduralMeshComponent* C, UMaterialInterface* M, cons
 }
 
 TSet<uint32> AWbLife::ThinSteam;     // game-age 2b
+TMap<uint32, double> AWbLife::Burst;     // step 3: engines that blow a burst of steam until a time (the turn of an age)
 
 bool AWbLife::Steam(float Dt, const TMap<uint32, FTransform>& Chimneys, const TMap<uint32, float>& Speeds, TFunctionRef<double(double, double)> GroundZ,
 	const TArray<FVector>* Bodies)
@@ -283,6 +284,22 @@ bool AWbLife::Steam(float Dt, const TMap<uint32, FTransform>& Chimneys, const TM
 		const float Speed = Speeds.FindRef(C.Key);
 		const float Vigour = FMath::Clamp(Speed / FullSpeed, 0.0f, 1.0f);
 		const FVector Fwd = C.Value.GetRotation().GetForwardVector();
+		// step 3: the turn of an age: one whistle and a burst of steam, a tall white column out of the chimney and the
+		// safety valve for most of a second
+		if (const double* Until = Burst.Find(C.Key))
+		{
+			if (FPlatformTime::Seconds() > *Until) { Burst.Remove(C.Key); }
+			else
+			{
+				for (int32 k = 0; k < 2; ++k)
+				{
+					Puff(0, C.Value, Jit(8.0f), FVector(Rng.FRandRange(-40.f, 40.f), Rng.FRandRange(-40.f, 40.f), Rng.FRandRange(520.f, 700.f)), Fwd * Speed * 0.3f,
+						BeatSize * 1.1f, BeatGrow, BeatLife * 1.2f, BeatAlpha, BeatDrag, 1.0f, BeatBuoy, BeatKz, BeatFade);
+				}
+				Puff(2, C.Value, ValveAt + Jit(4.0f) * FVector(1, 1, 0), FVector(Rng.FRandRange(-20.f, 20.f), Rng.FRandRange(-20.f, 20.f), Rng.FRandRange(600.f, 800.f)), FVector::ZeroVector,
+					22.0f, 3.0f, 1.5f, ValveAlpha * 1.8f, 1.4f, 0.7f, 90.0f, 2.5f, 1.6f);
+			}
+		}
 		if (!bBeats)
 		{
 			if (Speed > 40.0f)

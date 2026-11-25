@@ -449,6 +449,18 @@ void AWbChainDraw::TickDraw(float Dt)
 		else if (S.KindId == TEXT("clay_pit")) { Chimneys.Add(SiteXf(S.Tiles, S.Turn).TransformPosition(FVector(1260.0, 1340.0, 520.0))); }     // the drum shed's stove pipe
 	}
 	Smoke(Chimneys);
+	// step 3: the second age's works are heard while they work (the cues age2/loop_brickworks, _steelworks, _claypit:
+	// another helper's sounds; nothing plays until they are made), each place every few seconds, as the view hears it
+	for (const FWbSite& S : Ch.Sites())
+	{
+		if (!S.bWorking || S.Kind == EWbSiteKind::Station) { continue; }
+		const TCHAR* Cue = S.KindId == TEXT("brickworks") ? TEXT("age2/loop_brickworks") : S.KindId == TEXT("steelworks") ? TEXT("age2/loop_steelworks") : S.KindId == TEXT("clay_pit") ? TEXT("age2/loop_claypit") : nullptr;
+		if (!Cue) { continue; }
+		double& Next = LoopAt.FindOrAdd(S.Id, 0.0);
+		if (Now < Next) { continue; }
+		Next = Now + 5.0 + double(S.Id % 3);
+		UWbAudio::Cue(Cue, SiteXf(S.Tiles, S.Turn).GetLocation(), 0.7f, S.Id);
+	}
 	// 2b: the ironworks' casting floor glows while one works and dims to nothing when all stand (the art's emissive
 	// slot wk_glow, its parameter Glow; one material a kind). Step 3: the brickworks' wickets and the steelworks'
 	// converter pit the same, each kind by its own works

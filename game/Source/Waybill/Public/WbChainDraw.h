@@ -81,6 +81,7 @@ private:
 	uint32 LastKey = 0;
 	uint64 TurnSerialSeen = 0;      // step 3: the turn whose sources are coming in
 	TSet<uint32> TurnLanded;        // ... and those that have landed
+	TMap<uint32, double> LoopAt;    // step 3: per works, when its working sound is next asked for
 	bool bGhostShown = false;
 	/** Works seen last frame and when each one landed (the settle animation). */
 	TMap<uint32, double> LandedAt;

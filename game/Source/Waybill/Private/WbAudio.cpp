@@ -48,6 +48,8 @@ public:
 	virtual const FString& GetListenerName() const override { static const FString N(TEXT("WbAudioTap")); return N; }
 };
 
+namespace { TMap<FString, int32>& GCueCountsRef() { static TMap<FString, int32> M; return M; } int32& GCueCountsRef(const TCHAR* Name) { return GCueCountsRef().FindOrAdd(Name); } }     // step 3: the named cues asked for
+
 namespace
 {
 	UWbAudio* GAudio = nullptr;
@@ -745,7 +747,10 @@ void UWbAudio::TickTrains(float Dt)
 			{
 				if (Ht.station && Now - E.TootAt > 1.5)
 				{
-					Play(TEXT("train/steam_whistle"), 0.5f * E.Gain, Rng.FRandRange(0.97f, 1.03f), &E.Pos, TEXT("trains"));
+					// step 3: the Lapwing's own higher whistle (age2/whistle_express) when it is made
+					const bool bExpress = V.kind == wbg::VehicleKind::ExpressEngine && Wave(TEXT("age2/whistle_express"), true);
+					if (V.kind == wbg::VehicleKind::ExpressEngine) { ++GCueCountsRef(TEXT("age2/whistle_express")); }
+					Play(bExpress ? TEXT("age2/whistle_express") : TEXT("train/steam_whistle"), 0.5f * E.Gain, Rng.FRandRange(0.97f, 1.03f), &E.Pos, TEXT("trains"));
 					E.WhistleAt = Now;
 				}
 				E.bBraked = false;
@@ -778,7 +783,11 @@ void UWbAudio::TickTrains(float Dt)
 					Rng.FRandRange(0.9f, 1.0f) * (bOwn ? 1.0f : 0.82f), &E.Pos, TEXT("trains"));
 				continue;
 			}
-			Play(TEXT("train/chuff"), T.F(TEXT("audio.chuff"), 0.7f) * E.Gain * Accent * FMath::Lerp(1.0f, 0.55f, SpeedN), Rng.FRandRange(0.94f, 1.04f) * FMath::Lerp(0.95f, 1.08f, SpeedN), &E.Pos, TEXT("trains"));
+			// step 3: the Heron's deep slow chuff (age2/chuff_heavy) when it is made, else the chuff a little lower
+			const bool bHeavy = V.kind == wbg::VehicleKind::HeavyEngine;
+			if (bHeavy) { ++GCueCountsRef(TEXT("age2/chuff_heavy")); }
+			const bool bHeavyOwn = bHeavy && Wave(TEXT("age2/chuff_heavy"), true);
+			Play(bHeavyOwn ? TEXT("age2/chuff_heavy") : TEXT("train/chuff"), T.F(TEXT("audio.chuff"), 0.7f) * E.Gain * Accent * FMath::Lerp(1.0f, 0.55f, SpeedN), Rng.FRandRange(0.94f, 1.04f) * FMath::Lerp(0.95f, 1.08f, SpeedN) * (bHeavy && !bHeavyOwn ? 0.88f : 1.0f), &E.Pos, TEXT("trains"));
 		}
 		// the wheels over the rail joints
 		E.JointAcc += Moved;
@@ -1044,11 +1053,10 @@ void UWbAudio::TickMusic(float Dt)
 
 // ------------------------------------------------------------------------------------------------ step 3: named cues
 
-namespace { TMap<FString, int32> GCueCounts; }
 
 void UWbAudio::Cue(const FString& Name, const FVector& At, float Vol, uint32 Place)
 {
-	++GCueCounts.FindOrAdd(Name);
+	++GCueCountsRef().FindOrAdd(Name);
 	UWbAudio* A = GAudio;
 	if (!A || !A->bOn || !A->bHaveDevice || !A->Wave(Name, true)) { return; }
 	if (!A->Due(FString::Printf(TEXT("%s#%u"), *Name, Place), 0.25)) { return; }
@@ -1059,7 +1067,7 @@ void UWbAudio::Cue(const FString& Name, const FVector& At, float Vol, uint32 Pla
 
 void UWbAudio::CueUi(const FString& Name, float Vol)
 {
-	++GCueCounts.FindOrAdd(Name);
+	++GCueCountsRef().FindOrAdd(Name);
 	UWbAudio* A = GAudio;
 	if (!A || !A->bOn || !A->bHaveDevice || !A->Wave(Name, true)) { return; }
 	if (!A->Due(Name, 0.08)) { return; }
@@ -1068,7 +1076,7 @@ void UWbAudio::CueUi(const FString& Name, float Vol)
 
 void UWbAudio::TurnMusic(bool bOn)
 {
-	if (bOn) { ++GCueCounts.FindOrAdd(TEXT("music/age_turn")); }
+	if (bOn) { ++GCueCountsRef().FindOrAdd(TEXT("music/age_turn")); }
 	UWbAudio* A = GAudio;
 	if (!A) { return; }
 	A->bTurnMusic = bOn;
@@ -1077,7 +1085,7 @@ void UWbAudio::TurnMusic(bool bOn)
 
 int32 UWbAudio::CueCount(const FString& Name)
 {
-	const int32* N = GCueCounts.Find(Name);
+	const int32* N = GCueCountsRef().Find(Name);
 	return N ? *N : 0;
 }
 

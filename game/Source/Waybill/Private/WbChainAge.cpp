@@ -714,7 +714,7 @@ void FWbChain::FillAge(float Dt)
 				if (N.bGate) { A.Gate = N.Index; }
 			}
 			const bool bWas = A.bDone;
-			A.bDone = bAge && (A.Index < AgeV || (A.Index == AgeV && C.age_closed()));
+			A.bDone = bAge && (A.Index < AgeV || (A.Index == AgeV && C.present_age_closed()));     // (age_closed speaks of the first age's gate for ever)
 			if (A.bDone && !bWas && St.bPrimed && A.Index >= AgeV - 1 && AgeSeenNumber > 0)
 			{
 				A.DoneAt = Now; bAgeEvent = true; ++GateEvents;
@@ -1019,6 +1019,15 @@ void FWbChain::FillGuide()
 		case 7:     // the town to grow: carry its people, bring what it wants
 			Gd.Step = TEXT("grow_town");
 			if (T1) { TownRing(*T1); }
+			// step 3 (the plan, section 9): bricks are a town's best food: with no train carrying them yet, the depot's
+			// covered van glows
+			if (T1)
+			{
+				const int32 Br = GoodIndex(TEXT("bricks"));
+				bool bWants = false;
+				for (const FWbTownWant& Wt : T1->Wants) { bWants |= Wt.Good == Br && Wt.bOpen; }
+				if (bWants && Br >= 0 && !HasWagonFor(Br)) { Gd.Step = TEXT("bricks_to_town"); Gd.Button = OpenDepot; Gd.Tile = BuyTile(Br); DepotRing(); Gd.Good = TEXT("good_bricks"); }
+			}
 			break;
 		case 8: Gd.Step = TEXT("second_train"); Gd.Button = OpenDepot; DepotRing(); break;
 		case 9: Gd.Step = TEXT("more_stations"); Gd.Button = TEXT("tool_station"); break;

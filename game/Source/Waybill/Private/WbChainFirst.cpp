@@ -1068,11 +1068,19 @@ void FWbChain::FillFirst(FWbGuide& Gd)
 		{
 			Gd.Step = TEXT("feed_steelworks_coal"); Gd.Good = TEXT("good_coal");
 			SiteRing(*Sw, TEXT("works"));
+			// a coal train, the one that already calls at the ironworks' station first (its line reaches the steelworks)
+			Gd.Train = 0;
+			uint32 Any = 0;
 			for (const wbg::TrainInfo& I : Infos)
 			{
 				if (!I.has_engine || Gd.Train) { continue; }
-				for (wbg::VehicleKind K : I.vehicles) { uint8 G = 0; int32 Cap = 0; if (C.vehicle_carries_now(K, G, Cap) && int32(G) == CoalG) { Gd.Train = I.id; } }
+				bool bCoal = false;
+				for (wbg::VehicleKind K : I.vehicles) { uint8 G = 0; int32 Cap = 0; bCoal |= C.vehicle_carries_now(K, G, Cap) && int32(G) == CoalG; }
+				if (!bCoal) { continue; }
+				if (!Any) { Any = I.id; }
+				for (const wbg::Order& O : C.orders(I.id)) { if (CampSt && O.kind == wbg::OrderKind::Station && O.target == CampSt->Id) { Gd.Train = I.id; } }
 			}
+			if (!Gd.Train) { Gd.Train = Any; }
 			if (Gd.Train)
 			{
 				Gd.Glow.Add(TEXT("order_add"));

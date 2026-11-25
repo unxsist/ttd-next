@@ -29,7 +29,7 @@ namespace
 	enum EMesh { Engine, Wagon, Coach, WheelEngine, WheelSmall, WheelCoach, Rod, Tender, Van, ConRod, Crosshead, WagonTarp, WagonTimber, WagonCrates, LogWagon, LoadLogs, LoadTimber, WagonEmpty,
 		GoodsEngine, WheelGoods, GoodsRod, LoadCoal, LoadOre, LoadIron, LoadClay,
 		ExpressEngine, ExpressTender, WheelExpress, ExpressRod, HeavyEngine, HeavyTender, WheelHeavy, HeavyRod,
-		Wagtail, SwiftHalf, GodwitHalf, Bogie2, Bogie3, TankWagon, CementHopper, WheelDiesel, WheelDieselL, LoadOil, LoadCement, NumMeshes };     // step 4a: the diesels (the twin units' halves), their bogies, the tank wagon, the cement hopper     // step 3: the Lapwing and the Heron with their tenders     // 2a: the chain's wagon and loads; 2b (game-age): the goods engine, coal, ore and iron as loads
+		Wagtail, SwiftHalf, GodwitHalf, Bogie2, Bogie3, TankWagon, CementHopper, WheelDiesel, WheelDieselL, LoadOil, LoadCement, Coach3, NumMeshes };     // step 4a: the Swift's steel coach     // step 4a: the diesels (the twin units' halves), their bogies, the tank wagon, the cement hopper     // step 3: the Lapwing and the Heron with their tenders     // 2a: the chain's wagon and loads; 2b (game-age): the goods engine, coal, ore and iron as loads
 	const TCHAR* const Names[NumMeshes] = { TEXT("veh_tank_engine"), TEXT("veh_wagon_coal"), TEXT("veh_coach"), TEXT("veh_wheelset_engine"),
 		TEXT("veh_wheelset_small"), TEXT("veh_wheelset_coach"), TEXT("veh_tank_rod"), TEXT("veh_tender_engine"), TEXT("veh_covered_van"),
 		TEXT("veh_con_rod"), TEXT("veh_crosshead"), TEXT("veh_wagon_tarp"), TEXT("veh_wagon_timber"), TEXT("veh_wagon_crates"),
@@ -38,9 +38,9 @@ namespace
 		TEXT("veh_express_engine"), TEXT("veh_express_tender"), TEXT("veh_wheelset_express"), TEXT("veh_express_rod"),
 		TEXT("veh_heavy_engine"), TEXT("veh_heavy_tender"), TEXT("veh_wheelset_heavy"), TEXT("veh_heavy_rod"),
 		TEXT("veh_wagtail"), TEXT("veh_swift_half"), TEXT("veh_godwit_half"), TEXT("veh_bogie_2axle"), TEXT("veh_bogie_3axle"), TEXT("veh_tank_wagon"), TEXT("veh_cement_hopper"),
-		TEXT("veh_wheelset_diesel"), TEXT("veh_wheelset_diesel_l"), TEXT("veh_load_oil"), TEXT("veh_load_cement") };
+		TEXT("veh_wheelset_diesel"), TEXT("veh_wheelset_diesel_l"), TEXT("veh_load_oil"), TEXT("veh_load_cement"), TEXT("veh_coach3") };
 
-	static_assert(NumMeshes == 44, "AWbTrains::Xf (WbTrains.h) holds NumMeshes * MaxLiveries: change both together");
+	static_assert(NumMeshes == 45, "AWbTrains::Xf (WbTrains.h) holds NumMeshes * MaxLiveries: change both together");
 
 	// Liveries (1a-assets.md "Liveries", 1b-assets.md van_paint): livery 0 is the mesh's own colours; the others swap
 	// painted slots for MI_<slot>__<livery>. Up to two slots a livery.
@@ -338,6 +338,8 @@ void AWbTrains::Draw(float Alpha)
 				else if (!bCargo && V.kind == wbg::VehicleKind::LogWagon) { Load = LoadLogs; }
 				if (Load >= 0) { Xf[Load * MaxLiveries].Add(Body); }
 			}
+			// step 4a: a Swift's coaches are the steel coaches in its blue and cream (once the art has them)
+			if (K == Coach && !T.vehicles.empty() && T.vehicles[0].kind == wbg::VehicleKind::Swift && Game->Assets().HasArt(FName(Names[Coach3]))) { BodyMesh = Coach3; }
 			if ((K == TankWagon || K == CementHopper) && Amount > 0) { Xf[(K == TankWagon ? LoadOil : LoadCement) * MaxLiveries].Add(Body); }     // step 4a: its load mark while loaded
 			Xf[BodyMesh * MaxLiveries + LiveryOf(BodyMesh, T.id, i)].Add(Body);
 			// hero-3: the body as the steam's clear view sees it: its middle at half height, half its length along it

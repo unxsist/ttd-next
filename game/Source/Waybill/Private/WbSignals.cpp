@@ -549,13 +549,14 @@ void AWbSignals::DrawHeads(float Dt)
 		}
 		if (bLight)
 		{
-			// the colour light: its post and head, no arm; the aspect's lamp lit at the head (step 4a), the flick's blink
-			// a moment of green a little larger
-			const FVector Lc = LightLampC();
+			// the colour light (s4a-art's contract): its post and head, no arm; the aspect's own lit lamp mesh
+			// (sig_light_lamp_red / _green) at the post's frame, grown about its lens face as the view widens so it reads
+			// from far, as the semaphores' lamp; the flick's blink a moment of green a little larger
+			const bool bG = H.bGreen || Blink > 0.0f;
+			const FVector Lc = bG ? FVector(-24.0, 215.0, 445.0) : FVector(-24.0, 215.0, 495.0);
 			Xf.FindOrAdd(LightNames[H.Kind % 6]).Add(Post);
-			const float Ls = LampScale * (1.0f + 0.6f * Blink);
-			((H.bGreen || Blink > 0.0f) ? Green : Red).Add(FTransform(-Lc) * FTransform(FRotator::ZeroRotator, Lc, FVector(Ls)) * Post);
-			Back.Add(FTransform(-Lc) * FTransform(FRotator::ZeroRotator, Lc, FVector(Ls * 1.12f)) * Post);
+			const float Ls = FMath::Max(1.0f, LampScale * FWbTune::Get().F(TEXT("signal.light_lamp_k"), 0.6f)) * (1.0f + 0.6f * Blink);
+			Xf.FindOrAdd(bG ? TEXT("sig_light_lamp_green") : TEXT("sig_light_lamp_red")).Add(FTransform(-Lc) * FTransform(FRotator::ZeroRotator, Lc, FVector(Ls)) * Post);
 			continue;
 		}
 		Xf.FindOrAdd(PostNames[H.Kind % 6]).Add(Post);
@@ -565,7 +566,7 @@ void AWbSignals::DrawHeads(float Dt)
 		Back.Add(FTransform(-LampC) * FTransform(FRotator::ZeroRotator, LampC, FVector(LampScale * 1.12f)) * Post);
 	}
 	for (const TCHAR* N : PostNames) { Xf.FindOrAdd(N); }
-	if (bLights) { for (const TCHAR* N : LightNames) { Xf.FindOrAdd(N); } }
+	if (bLights) { for (const TCHAR* N : LightNames) { Xf.FindOrAdd(N); } Xf.FindOrAdd(TEXT("sig_light_lamp_red")); Xf.FindOrAdd(TEXT("sig_light_lamp_green")); }
 	Xf.FindOrAdd(TEXT("sg_block_arm"));
 	Xf.FindOrAdd(TEXT("sg_path_arm"));
 	for (auto& KV : Xf) { SetAll(Comp(KV.Key, Main, nullptr, true), KV.Value); }

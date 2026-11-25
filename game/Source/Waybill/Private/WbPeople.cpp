@@ -22,8 +22,8 @@ namespace
 	const TCHAR* GMeshes[] = { TEXT("lf_man_a"), TEXT("lf_man_b"), TEXT("lf_man_c"), TEXT("lf_man_d"), TEXT("lf_man_e"), TEXT("lf_woman_a"), TEXT("lf_woman_b"),
 		TEXT("lf_woman_c"), TEXT("lf_woman_d"), TEXT("lf_child_a"), TEXT("lf_child_b"), TEXT("lf_cart_goods"), TEXT("lf_cart_hay"), TEXT("lf_rider"),
 		TEXT("lf_cow_a"), TEXT("lf_cow_b"), TEXT("lf_sheep_a"),
-		TEXT("car_1955_a"), TEXT("car_1955_b"), TEXT("car_1955_c"), TEXT("bus_1955"), TEXT("van_1955") };     // step 4a: the third age's streets (the notes of step 4a-third-age section 9)
-	constexpr int32 NPeople = 11, CartGoods = 11, CartHay = 12, Rider = 13, CowA = 14, CowB = 15, Sheep = 16, CarA = 17, CarB = 18, CarC = 19, Bus = 20, Van = 21;
+		TEXT("car_1955_a"), TEXT("car_1955_b"), TEXT("car_1955_c"), TEXT("bus_1955"), TEXT("van_1955"), TEXT("car_1955_d") };     // step 4a: the third age's streets (the notes of step 4a-third-age section 9)
+	constexpr int32 NPeople = 11, CartGoods = 11, CartHay = 12, Rider = 13, CowA = 14, CowB = 15, Sheep = 16, CarA = 17, CarB = 18, CarC = 19, Bus = 20, Van = 21, CarD = 22;
 
 	// edges as the core: 0 W, 1 E, 2 S, 3 N
 	FVector2D Edge(int32 E) { return E == 0 ? FVector2D(-1, 0) : E == 1 ? FVector2D(1, 0) : E == 2 ? FVector2D(0, -1) : FVector2D(0, 1); }
@@ -282,7 +282,7 @@ void AWbPeople::Populate(bool bPlatformsOnly)
 					Mv.Mesh = Pick < 0.45f ? CartGoods : Pick < 0.75f ? CartHay : Rider;
 					if (bCars)
 					{
-						Mv.Mesh = i == 0 && Tw.houses >= int32(T.F(TEXT("life.bus_houses"), 32.0f)) && Avail(Bus) ? Bus : Pick < 0.3f ? CarA : Pick < 0.6f ? CarB : Pick < 0.85f ? CarC : Van;
+						Mv.Mesh = i == 0 && Tw.houses >= int32(T.F(TEXT("life.bus_houses"), 32.0f)) && Avail(Bus) ? Bus : Pick < 0.25f ? CarA : Pick < 0.5f ? CarB : Pick < 0.7f ? CarC : Pick < 0.86f ? CarD : Van;
 						if (!Avail(Mv.Mesh)) { Mv.Mesh = CarA; }
 					}
 					if (!Avail(Mv.Mesh)) { continue; }

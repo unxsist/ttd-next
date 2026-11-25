@@ -139,6 +139,45 @@ void FWbHud::TroubleMarks()
 		S /= Scale;
 		if (S.X < -40.0f || S.Y < -40.0f || S.X > W + 40.0f || S.Y > H + 40.0f) { continue; }
 		TroubleBadge(T, S.X, S.Y - 18.0f, 36.0f, FName(*FString::Printf(TEXT("cure_%u"), T.Train)));
+		// step 3 round 2 (the newcomer's finding 5): wrong wagons: beside the mark, the wrong wagon crossed in red, an
+		// arrow, and the right wagon as a ghost ("this train cannot carry logs", not "logs are missing")
+		if (T.Kind == EWbTrouble::NothingToCarry && T.CureWagon != 0xFF)
+		{
+			const FWbChain& Ch = Game->Chain();
+			const wbg::TrainInfo Ti = Game->Core().train(T.Train);
+			FName Wrong, Right;
+			for (const FWbVehicleInfo& V : Ch.Vehicles()) { if (V.Kind == T.CureWagon) { Right = FName(*(TEXT("side_") + V.Picture.ToString())); } }
+			for (wbg::VehicleKind K : Ti.vehicles)
+			{
+				for (const FWbVehicleInfo& V : Ch.Vehicles()) { if (Wrong.IsNone() && V.Kind == uint8(K) && !V.bEngine && V.Good != T.Good) { Wrong = FName(*(TEXT("side_") + V.Picture.ToString())); } }
+			}
+			const float Ph = 22.0f, Aw = 12.0f;
+			const FWbUiPictures& Pics = FWbUiPictures::Get();
+			const float Ww = Wrong.IsNone() ? 0.0f : Ph * Pics.Aspect(Wrong), Rw = Right.IsNone() ? 0.0f : Ph * Pics.Aspect(Right);
+			if (Rw > 0.0f)
+			{
+				const float Wd = 8.0f + (Ww > 0.0f ? Ww + 4.0f + Aw + 4.0f : 0.0f) + Rw + 8.0f;
+				const FWbRect Cr(S.X + 22.0f, S.Y - 18.0f - (Ph + 8.0f) * 0.5f, Wd, Ph + 8.0f);
+				D.Shadow(Cr, FWbShadowLayer{ 0.0f, 1.0f, 3.0f, FWbCol(0.16f, 0.11f, 0.05f, 0.3f) }, 4.0f);
+				D.Card(Cr, 4.0f);
+				float Px = Cr.X + 8.0f;
+				if (Ww > 0.0f)
+				{
+					const FWbRect Wr(Px, Cr.Y + 4.0f, Ww, Ph);
+					D.PictureOr(Wrong, TEXT("goods"), Wr);
+					const FWbRect C = Wr.Inset(3.0f);
+					D.Lines({ FVector2f(C.X, C.Y), FVector2f(C.R(), C.B()) }, D.L.Neg, 2.5f);
+					D.Lines({ FVector2f(C.X, C.B()), FVector2f(C.R(), C.Y) }, D.L.Neg, 2.5f);
+					Px += Ww + 4.0f;
+					D.IconBold(FName(TEXT("arrow_right")), Px, Cr.Y + (Cr.H - Aw) * 0.5f, Aw, D.L.Ink2, 0.5f);
+					Px += Aw + 4.0f;
+				}
+				const FWbRect Rr(Px, Cr.Y + 4.0f, Rw, Ph);
+				D.PictureOr(Right, TEXT("goods"), Rr, false, 0.5f);
+				D.Stroke(Rr.Inset(-1.5f), D.L.Accent, 3.0f, 1.5f, false);
+				Panes.Add(Cr);
+			}
+		}
 		// a small pointer down to the engine
 		D.Lines({ FVector2f(S.X - 4.0f, S.Y), FVector2f(S.X, S.Y + 5.0f), FVector2f(S.X + 4.0f, S.Y) }, D.L.Neg, 2.0f);
 	}

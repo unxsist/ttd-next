@@ -242,8 +242,28 @@ UMaterialInterface* AWbChainDraw::SafeGhost() const
 	return Game && Game->Assets().GhostMaterial() ? Game->Assets().GhostMaterial() : nullptr;
 }
 
+void AWbChainDraw::FlashReach(FIntRect Area, bool bRed)
+{
+	FlashArea = Area;
+	bFlashRed = bRed;
+	FlashUntil = FPlatformTime::Seconds() + FWbTune::Get().F(bRed ? TEXT("chain.reach_flash_red_s") : TEXT("chain.reach_flash_s"), bRed ? 4.0f : 2.5f);
+	ReachShown = FIntRect(0, 0, 0, 0);     // drawn afresh
+	ShowReach(false);
+}
+
 void AWbChainDraw::ShowReach(bool bShow, FIntRect Area)
 {
+	// step 3 round 2: a station just built shows its reach for a moment, whenever nothing else is being placed
+	bool bRed = false;
+	if (!bShow && FPlatformTime::Seconds() < FlashUntil && FlashArea.Area() > 0) { bShow = true; Area = FlashArea; bRed = bFlashRed; }
+	if (bShow && ReachMid && ReachLineMid && bRed != bReachRed)
+	{
+		bReachRed = bRed;
+		const FWbTune& Tu = FWbTune::Get();
+		ReachMid->SetVectorParameterValue(TEXT("Color"), bRed ? Tu.C(TEXT("chain.reach_red_color"), FLinearColor(0.80f, 0.22f, 0.16f)) : Tu.C(TEXT("chain.reach_color"), FLinearColor(0.30f, 0.78f, 0.74f)));
+		ReachLineMid->SetVectorParameterValue(TEXT("Color"), bRed ? Tu.C(TEXT("chain.reach_red_color"), FLinearColor(0.80f, 0.22f, 0.16f)) : Tu.C(TEXT("chain.reach_line_color"), FLinearColor(0.36f, 0.86f, 0.80f)));
+		ReachMid->SetScalarParameterValue(TEXT("Opacity"), Tu.F(TEXT("chain.reach_opacity"), 0.07f) * (bRed ? 2.0f : 1.0f));
+	}
 	if (!bShow || !SafeGhost())
 	{
 		if (ReachComp && ReachComp->GetNumSections() > 0) { ReachComp->ClearAllMeshSections(); }
@@ -381,6 +401,12 @@ void AWbChainDraw::TickDraw(float Dt)
 {
 	if (!Game) { return; }
 	if (bSurroundDirty) { bSurroundDirty = false; BuildSurround(); }
+	// step 3 round 2: a station's reach flash: on while it lasts, gone after (unless a tool shows a reach of its own)
+	if (FlashArea.Area() > 0)
+	{
+		if (FPlatformTime::Seconds() >= FlashUntil) { const bool bMine = ReachArea == FlashArea; FlashArea = FIntRect(0, 0, 0, 0); if (bMine) { ShowReach(false); } }
+		else if (!IsReachShown()) { ShowReach(false); }
+	}
 	const FWbChain& Ch = Game->Chain();
 	const wbg::Core& C = Game->Core();
 	const double Now = FPlatformTime::Seconds();

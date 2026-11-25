@@ -23,6 +23,7 @@
 /** What the first chain's fill remembers between frames. */
 struct FWbFirstState
 {
+	bool bFastSeen = false;                 // step 3 round 2 (finding 10): Fast was on once in this game: its glow is not shown again
 	TMap<uint32, uint8> KindWas;            // train -> the trouble's kind last frame
 	TMap<uint32, double> Since;             // train -> since when it holds
 	TMap<uint32, uint32> NewsOf;            // train -> the news id told for it
@@ -1204,6 +1205,9 @@ void FWbChain::FillFirst(FWbGuide& Gd)
 	}
 	// all there: the logs are on their way; the timber link is the present one (no button: the train does it)
 	Gd.Step = TEXT("first_wait"); Present(TEXT("timber"));
+	// step 3 round 2 (the newcomer's finding 10): Fast glows once, while the first train makes its first trip
+	if (Game->GetSpeed() >= 4) { St.bFastSeen = true; }
+	if (!St.bFastSeen) { Gd.Glow.Add(TEXT("speed_4")); }
 	FVector Ep;
 	if (Game->GetTrains() && Game->GetTrains()->EnginePos(LogTrain->id, Ep)) { Gd.GoTo = Ep; Gd.bGoTo = true; }
 	(void)Camp;
@@ -1238,6 +1242,17 @@ bool FWbChain::ActionFirst(const FString& Id)
 	{
 		// "go there": the camera to the present step's place
 		if (GuideV.bGoTo && Game->GetRig()) { Game->GetRig()->Target().Focus.X = GuideV.GoTo.X; Game->GetRig()->Target().Focus.Y = GuideV.GoTo.Y; }
+		return true;
+	}
+	if (Id.StartsWith(TEXT("badge_station_")))
+	{
+		// step 3 round 2 (the newcomer's finding 6): the + on a works' "No station in reach" mark starts the Station tool;
+		// when the guide's station ghost is for that place, the camera goes to it (the tool then snaps onto it)
+		FWbTools& T = Game->Tools();
+		if (T.IsRemove()) { T.SetRemove(false); }
+		if (T.GetTool() != EWbTool::Station) { T.SetTool(EWbTool::Station); }
+		FillGuide();
+		if (GuideV.CmdKind == int32(wbg::CmdKind::BuildStation) && GuideV.bGoTo && Game->GetRig()) { Game->GetRig()->Target().Focus.X = GuideV.GoTo.X; Game->GetRig()->Target().Focus.Y = GuideV.GoTo.Y; }
 		return true;
 	}
 	if (Id == TEXT("hint_build"))

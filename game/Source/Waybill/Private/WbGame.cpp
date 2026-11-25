@@ -397,6 +397,16 @@ wbg::Result UWbGame::Exec(const wbg::Cmd& Cmd)
 	const FVector2D Origin = (Cmd.kind == wbg::CmdKind::Raise || Cmd.kind == wbg::CmdKind::Lower) && Cmd.points.size() > 0
 		? FVector2D(Cmd.points[0].x - 0.5, Cmd.points[0].y - 0.5) : FVector2D(Cmd.x, Cmd.y);
 	Fx->SetNext(Origin, 1.0f, false);
+	// step 3 round 2 (the newcomer's finding 6): a station built where the guide wanted one: the place it was to serve
+	uint32 WantSite = 0;
+	EWbSiteKind WantKind = EWbSiteKind::Works;
+	if (Cmd.kind == wbg::CmdKind::BuildStation && ChainPtr)
+	{
+		for (const FWbGuideRing& Rg : ChainPtr->Guide().Rings)
+		{
+			if (!WantSite && (Rg.Kind == FName(TEXT("source")) || Rg.Kind == FName(TEXT("works")))) { WantSite = Rg.Id; WantKind = Rg.Kind == FName(TEXT("source")) ? EWbSiteKind::Source : EWbSiteKind::Works; }
+		}
+	}
 	const double TExec0 = FPlatformTime::Seconds();     // fix-2a: what a build costs on the game thread, step by step
 	const wbg::Result R = CoreSim->exec(Cmd);
 	const double TExec1 = FPlatformTime::Seconds();
@@ -414,6 +424,25 @@ wbg::Result UWbGame::Exec(const wbg::Cmd& Cmd)
 	const double TExec3 = FPlatformTime::Seconds();
 	ToolsPtr->Invalidate();
 	const double TExec4 = FPlatformTime::Seconds();
+	if (R.ok && Cmd.kind == wbg::CmdKind::BuildStation && ChainDraw)
+	{
+		// its reach flashes on the land (red when the place the guide meant lies outside it; that place's badge rings red)
+		const FIntRect Area(FMath::Min(Cmd.x, Cmd.x1), FMath::Min(Cmd.y, Cmd.y1), FMath::Max(Cmd.x, Cmd.x1) + 1, FMath::Max(Cmd.y, Cmd.y1) + 1);
+		const int32 Rc = int32(wbg::Core::reach());
+		const FIntRect Reach(Area.Min - FIntPoint(Rc, Rc), Area.Max + FIntPoint(Rc, Rc));
+		bool bMiss = false;
+		if (WantSite && ChainPtr)
+		{
+			for (const FWbSite& St : ChainPtr->Sites())
+			{
+				if (St.Id != WantSite || St.Kind != WantKind) { continue; }
+				bMiss = !(St.Tiles.Min.X < Reach.Max.X && St.Tiles.Max.X > Reach.Min.X && St.Tiles.Min.Y < Reach.Max.Y && St.Tiles.Max.Y > Reach.Min.Y);
+			}
+		}
+		ChainDraw->FlashReach(Area, bMiss);
+		if (bMiss && HudPtr) { HudPtr->ReachMissAt = FPlatformTime::Seconds(); HudPtr->ReachMissWorks = WantSite; HudPtr->ReachMissKind = uint8(WantKind); }
+		UE_LOG(LogWb, Display, TEXT("LogWb: station built: its reach flashes%s"), bMiss ? TEXT(" red (the place the guide meant is outside it)") : TEXT(""));
+	}
 	if (R.ok)
 	{
 		UE_LOG(LogWb, Display, TEXT("LogWb: build cost %.1f ms: core %.1f, sound %.1f, redraw %.1f (%s), tools %.1f"), (TExec4 - TExec0) * 1000.0, (TExec1 - TExec0) * 1000.0,

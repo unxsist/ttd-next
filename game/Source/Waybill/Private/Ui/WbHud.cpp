@@ -106,6 +106,19 @@ bool FWbHud::ControlAt(FName Id, FVector2f& Out) const
 	const bool bNewsTop = Id == FName(TEXT("news_top"));
 	// n5-first: "chip_first" is the first chip over the world (a camp's on a new map)
 	if (Id == FName(TEXT("chip_first"))) { for (const FCtl& C : PrevCtls) { if (C.Id.ToString().StartsWith(TEXT("open_works_"))) { Out = FVector2f(C.R.X + C.R.W * 0.5f, C.R.Y + C.R.H * 0.5f) * Scale; return true; } } return false; }
+	// step 3 round 2: "glowing" is what the guide makes glow, as a newcomer picks it: the last of the bar button, its tray
+	// tile and the panel buttons that is on the screen (the tile once the tray is open, the + until the tray is open)
+	if (Id == FName(TEXT("glowing")))
+	{
+		const FWbGuide& Gd = Game->Chain().Guide();
+		TArray<FName> Order;
+		if (!Gd.Button.IsNone()) { Order.Add(Gd.Button); }
+		if (!Gd.Tile.IsNone()) { Order.Add(Gd.Tile); }
+		Order.Append(Gd.Glow);
+		bool bFound = false;
+		for (const FName& G : Order) { for (const FCtl& C : PrevCtls) { if (C.Id == G) { Out = FVector2f(C.R.X + C.R.W * 0.5f, C.R.Y + C.R.H * 0.5f) * Scale; bFound = true; } } }
+		return bFound;
+	}
 	// n5-first: "news_stuck" is the tray's icon of a train that cannot do its job
 	if (Id == FName(TEXT("news_stuck")))
 	{

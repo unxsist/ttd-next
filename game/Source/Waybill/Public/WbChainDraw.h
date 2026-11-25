@@ -40,6 +40,12 @@ public:
 	 *  Min inclusive) and a faint wash over them, laid on the land. bShow false hides it. Only while placing. */
 	void ShowReach(bool bShow, FIntRect Area = FIntRect());
 	bool IsReachShown() const { return ReachShown.Area() > 0; }
+	/** step 3 round 2: a station just built: its reach shows for a moment (red: it misses what the guide meant). */
+	void FlashReach(FIntRect Area, bool bRed);
+	FIntRect FlashArea = FIntRect(0, 0, 0, 0);
+	double FlashUntil = -1e9;
+	bool bFlashRed = false;
+	bool bReachRed = false;     // the reach drawn in red now
 	/** The area whose reach is shown (a station's platforms or a works' footprint being placed). */
 	FIntRect ReachArea = FIntRect(0, 0, 0, 0);
 	/** ~23:45: the world beyond the map's last tiles (its meadow, woods' colour and sea carried on into the haze): built

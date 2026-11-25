@@ -44,6 +44,11 @@ class WAYBILL_API FWbHud
 {
 public:
 	explicit FWbHud(UWbGame* InGame) : Game(InGame) {}
+	/** step 3 round 2 (the newcomer's finding 6): a station was built that does not reach the place the guide meant (its
+	 *  badge rings red for a while). */
+	double ReachMissAt = -1e9;
+	uint32 ReachMissWorks = 0;
+	uint8 ReachMissKind = 0;     // EWbSiteKind
 	bool Init(FString& OutError);
 	/** One frame: lays out and draws everything (device size in pixels), then hands the list to Slate. */
 	void Paint(FSlateWindowElementList& Out, int32& Layer, const FVector2f& Origin, const FVector2f& DeviceSize, float Dt);

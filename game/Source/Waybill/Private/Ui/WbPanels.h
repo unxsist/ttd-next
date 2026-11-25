@@ -154,7 +154,11 @@ struct FWbPanels
 	/** A hover area with a tooltip and no action. */
 	bool Hint(const FWbRect& R, FName Key, const FString& Tip);
 	/** A train's vehicles, side pictures in a row, head first, fitted into the width. Returns the width used. */
-	float Strip(float X, float Y, float Ht, const TArray<FName>& V, float MaxW, float Alpha = 1.0f, bool bMirror = false);
+	float Strip(float X, float Y, float Ht, const TArray<FName>& V, float MaxW, float Alpha = 1.0f, bool bMirror = false, TArray<FWbRect>* OutRects = nullptr);
+	/** step 3 round 2 (the newcomer's finding 5): a train whose wagons carry nothing its stations give: each wrong
+	 *  wagon in its strip (Rects, head first, as Strip gave them) crossed in red, and a ghost of the right wagon after
+	 *  the strip when bGhost. Returns false when the train has no such trouble. */
+	bool WrongWagons(const wbg::TrainInfo& T, const TArray<FWbRect>& Rects, bool bGhost, bool bShownOnly);
 	float StripW(const TArray<FName>& V, float Ht) const;
 	/** A train's side pictures, head first (loaded wagons with their load). */
 	TArray<FName> SidePics(const wbg::TrainInfo& T) const;

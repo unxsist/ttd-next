@@ -206,7 +206,15 @@ void FWbPanels::WorldChips()
 			X += Pic(Taker->Picture, FWbRect(X, R.Y + 4.0f, PicW(Taker->Picture, Ht - 4.0f), Ht - 4.0f), Taker->bLocked ? 0.55f : 0.9f, true, Taker->bLocked).W + 3.0f;
 		}
 		// why it is idle, as a mark on the chip's end
+		const FWbRect MarkR(X, R.Y, Ht, R.H);
 		if (!Mk.Line.IsEmpty()) { Mark(Mk, X + Ht * 0.5f, R.Y + R.H * 0.5f, Ht, Key, FName(*FString::Printf(TEXT("mark_%d_%u"), int32(S.Kind), S.Id))); }
+		// step 3 round 2 (the newcomer's finding 6): a station placed lately that does not reach this works keeps the
+		// mark ringed in red for a while
+		if (S.Stall == 1 && !Mk.Line.IsEmpty() && FPlatformTime::Seconds() - H.ReachMissAt < 6.0 && H.ReachMissWorks == S.Id && H.ReachMissKind == uint8(S.Kind))
+		{
+			const float Bl = 0.5f + 0.5f * FMath::Sin(float(FPlatformTime::Seconds()) * 2.0f * PI / 0.9f);
+			D.Stroke(MarkR.Inset(-2.0f - Bl * 2.0f), D.L.Neg.WithA(0.9f), Ht * 0.5f + 3.0f, 2.0f, false);
+		}
 		// step 3 (the plan, section 9): a clay pit nobody serves yet carries a small teal dot
 		if (S.KindId == TEXT("clay_pit") && !S.bServed) { D.NewDot(R.R() - 2.0f, R.Y + 2.0f, 4.5f); }
 		// a little stalk down to the place
@@ -220,6 +228,13 @@ void FWbPanels::WorldChips()
 			H.Panes.Add(R);
 			GChipPanesNow.Add(R);
 			if (Ls == EWbLook::Hover || Ls == EWbLook::Active) { D.Stroke(R, D.L.Accent.MulA(Ls == EWbLook::Active ? 0.9f : 0.5f), GWbTicket ? 0.0f : 4.0f, 1.5f, false); }
+			// the + of "No station in reach" is a button of its own (registered after the chip: the later control wins): the Station tool, with the ghost if the guide has one
+			if (S.Stall == 1 && !Mk.Line.IsEmpty())
+			{
+				const FName Bid(*FString::Printf(TEXT("badge_station_%u"), S.Id));
+				const EWbLook Lb = H.Hit(Bid, MarkR, false, false);
+				if (Lb == EWbLook::Hover || Lb == EWbLook::Active) { D.Stroke(MarkR.Inset(1.0f), D.L.Accent, Ht * 0.5f, 1.5f, false); }
+			}
 			// a dormant source: the hover names its node (WbDock's locked things do the same), so the tree opens on it
 			if (Ag.bDormant && R.Contains(H.MouseRef)) { GWbResearchFocus = Ag.LockNode; }
 		}

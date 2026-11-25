@@ -82,7 +82,7 @@ std::vector<StripChip> stock_strip(const Sim& sim) {
   chip(Good::Coal, unlock_locked_by(s, Unlock::CoalPits));
   r.back().low = fuel(sim).low;
   chip(Good::Iron, unlock_locked_by(s, Unlock::Ironworks));
-  if (s.age >= 2) {  // 3: bricks from the turn, steel padlocked until Steel
+  if (s.age >= 2 || every_age(s)) {  // 3: bricks from the turn, steel padlocked until Steel; 3b: a works sandbox
     chip(Good::Bricks, unlock_locked_by(s, Unlock::Brickworks));
     chip(Good::Steel, unlock_locked_by(s, Unlock::Steelworks));
   }
@@ -91,6 +91,13 @@ std::vector<StripChip> stock_strip(const Sim& sim) {
 
 uint32_t works_locked_by(const Sim& sim, WorksKind k) {
   const State& s = st(sim);
+  if (s.opts.works) {  // 3b (docs/rules/25-works-on-the-map.md): the kind's own node, then Founding
+    uint32_t l = 0;
+    if (k == WorksKind::Ironworks) l = unlock_locked_by(s, Unlock::Ironworks);
+    if (k == WorksKind::Brickworks) l = s.age < 2 && !s.sandbox ? kNodeBrickStone : unlock_locked_by(s, Unlock::Brickworks);
+    if (k == WorksKind::Steelworks) l = s.age < 2 && !s.sandbox ? kNodeSteel : unlock_locked_by(s, Unlock::Steelworks);
+    return l ? l : founding_lock(s, k);
+  }
   if (k == WorksKind::Ironworks) return unlock_locked_by(s, Unlock::Ironworks);
   // 3: the second age's works (behind the first age's gate on a map without the age)
   if (k == WorksKind::Brickworks || k == WorksKind::Steelworks) {
@@ -107,6 +114,7 @@ std::vector<WorksKind> player_works() {
   return r;
 }
 std::vector<GoodAmount> works_cost(const Sim& sim, WorksKind k) {
+  if (st(sim).opts.works) return founding_price(st(sim), k);  // 3b: founding it (free while none of its kind stands)
   if (k == WorksKind::Ironworks && !st(sim).sandbox) return {{Good::Timber, kCostIronworks}};
   if (k == WorksKind::Steelworks && !st(sim).sandbox) return {{Good::Bricks, kCostSteelworks}};  // 3
   return {};
@@ -503,10 +511,29 @@ std::vector<NextStep> next_steps(const Sim& sim, uint32_t node) {
     }
     return best;
   };
+  // 3b: on a works map the one the player feeds (not quiet) comes first, then the nearest; elsewhere the first
   auto works_of = [&](WorksKind k) -> const WorksView* {
-    for (const WorksView& w : all)
-      if (w.kind == k) return &w;
-    return nullptr;
+    const WorksView* best = nullptr;
+    for (const WorksView& w : all) {
+      if (w.kind != k) continue;
+      if (!s.opts.works) return &w;
+      if (!best || (best->quiet && !w.quiet) || (best->quiet == w.quiet && dist(w.tile) < dist(best->tile))) best = &w;
+    }
+    return best;
+  };
+  // 3b: the works of the map a source's line goes to: the nearest that takes its good
+  auto line_to = [&](NextStep& st2, const WorksView& src) {
+    if (!s.opts.works || src.output.empty()) return;
+    const WorksView* best = nullptr;
+    auto gap = [&](const WorksView& w) {
+      return std::max(std::abs(w.tile.x - src.tile.x), std::abs(w.tile.y - src.tile.y));
+    };
+    for (const WorksView& w : all) {
+      bool takes = false;
+      for (const InputView& in : w.inputs) takes = takes || in.good == src.output[0].good;
+      if (takes && (!best || gap(w) < gap(*best))) best = &w;
+    }
+    if (best) st2.to_works = best->id, st2.to_tile = best->tile;
   };
   // towns: which have a station that serves them; the nearest without
   std::vector<uint32_t> with_station;
@@ -622,6 +649,7 @@ std::vector<NextStep> next_steps(const Sim& sim, uint32_t node) {
           st2.works = sw->id;
           st2.works_kind = sw->kind;
           st2.tile = sw->tile;
+          if (needs_works) line_to(st2, *sw);
           break;
         }
         st2.kind = StepKind::Wait;  // it counts up while the trains run; another source would speed it up
@@ -635,6 +663,7 @@ std::vector<NextStep> next_steps(const Sim& sim, uint32_t node) {
           st2.works = sw->id;
           st2.works_kind = sw->kind;
           st2.tile = sw->tile;
+          if (d.works == WorksKind::Camp || d.works == WorksKind::ClayPit) line_to(st2, *sw);
         }
         break;
       }
@@ -702,13 +731,14 @@ SaveInfo save_info(const uint8_t* data, size_t size) {
   if (!data || !sim.load(data, size)) return i;
   const State& s = st(sim);
   i.ok = true;
-  i.format = s.opts.mines ? 5u : (s.opts.camps || !s.sandbox || !s.works.empty()) ? 3u : !s.sigs.empty() ? 2u : 1u;
+  i.format = s.opts.works ? 6u : s.opts.mines ? 5u : (s.opts.camps || !s.sandbox || !s.works.empty()) ? 3u : !s.sigs.empty() ? 2u : 1u;
   i.seed = s.seed;
   i.w = s.w;
   i.h = s.h;
   i.ticks = s.tick;
   i.sandbox = s.sandbox;
   i.age = s.opts.mines;
+  i.works = s.opts.works;  // 3b
   i.age_number = age_number(sim);
   i.age_closed = age_closed(sim);  // the first age's gate, as in step 2b (age_number says which age it is)
   const AgeTotals t = age_totals(sim);
@@ -1132,7 +1162,9 @@ bool load_age(State& s, const uint8_t* p, size_t n, size_t& at) {
     if (r.bad || ng != s.grow.size()) return false;
     for (uint32_t i = 0; i < ng; ++i) s.grow[i].got[2] = int64_t(r.u64());
     // the research list of the age (a save of the second age holds its 21 nodes)
-    if (s.age >= 2 && s.nodes.size() != research_node_count(s)) return false;
+    // (3b: a works map keeps one more, Founding: its WKS1 block comes later, and load_state checks the count then)
+    if (s.age >= 2 && s.nodes.size() != research_node_count(s) && s.nodes.size() != research_node_count(s) + 1)
+      return false;
   }
   if (r.bad || at > end) return false;
   at = end;  // a later build's additions at the block's end are skipped

@@ -266,6 +266,7 @@ enum class Reason : uint8_t {
   // 3
   TenderWithEngine,   // "A tender goes with its engine."
   TrainFullLong,      // "A train can have at most 22 wagons."
+  WorksOfMap,         // 3b: "This works belongs to the map." (a works of the map cannot be removed)
   Count
 };
 // One English sentence per reason; the game translates the whole sentence.

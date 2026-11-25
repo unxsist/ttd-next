@@ -36,6 +36,7 @@ void Sim::new_game(uint64_t seed, int w, int h, const MapOptions& options) {
   if (options.towns && options.fields) make_fields(fresh);  // the very last pass (docs/rules/12-fields.md)
   // 2a: woodcutters' camps after everything else, and a game instead of a sandbox (chain.cpp, mapchain.cpp)
   if (!options.camps) fresh.opts.mines = false;  // the first age comes with the first chain (age.h)
+  if (!fresh.opts.mines) fresh.opts.works = false;  // 3b: works on the map come with the ages
   if (options.camps) {
     fresh.rebuild_caches();
     make_camps(fresh);
@@ -43,6 +44,7 @@ void Sim::new_game(uint64_t seed, int w, int h, const MapOptions& options) {
       make_mines(fresh);
       fresh.grow.assign(fresh.towns.size(), TownGrow{});
     }
+    if (fresh.opts.works) make_map_works(fresh);  // 3b: sawmills and ironworks, the very last pass (mapworks.cpp)
     fresh.sandbox = false;
     init_research(fresh);
   }

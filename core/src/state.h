@@ -201,6 +201,7 @@ struct WorksData {
   int64_t made = 0;
   uint64_t last_made = 0;    // tick + 1 of the last unit made (0: never)
   uint8_t served = 0;        // 2b: a source: a train has taken its goods (saved in the AGE1 block)
+  uint8_t map_age = 0;       // 3b: a works (not a source) of the map: the age whose pass placed it; 0 founded (WKS1)
   std::vector<uint64_t> in_tick;  // 3: per input, tick + 1 some was last set down (WorksView::inputs; not saved,
                                   // not game state: a view's "lately")
   uint8_t w() const;
@@ -208,7 +209,7 @@ struct WorksData {
   friend bool operator==(const WorksData& a, const WorksData& b) {
     return a.id == b.id && a.kind == b.kind && a.tile == b.tile && a.rotated == b.rotated && a.level == b.level &&
            a.in == b.in && a.out == b.out && a.timer == b.timer && a.made == b.made && a.last_made == b.last_made &&
-           a.served == b.served;
+           a.served == b.served && a.map_age == b.map_age;
   }
 };
 // ---- 2b the first age (age.cpp, towngrow.cpp; docs/rules/19-passengers-and-towns.md) ----
@@ -330,6 +331,10 @@ struct State {
   uint8_t age = 1;                   // the present age
   uint64_t age_began = 0;            // tick + 1 the present age began (0: the first age)
   std::vector<std::vector<int64_t>> turn_made;  // per turn (into age 2, 3, ...): State::made at the turn, per good
+  // 3b works on the map (docs/rules/25-works-on-the-map.md): saved in the WKS1 block, only with MapOptions::works
+  uint32_t start_camp = 0, start_works = 0;  // the camp a player begins at, the start sawmill
+  uint8_t map_passes = 0;            // bit (1 << age): that age's map pass has run (1 the map maker, 2 the turn's)
+  uint32_t founding_free = 0;        // bit (1 << WorksKind): a pass found no place for that kind: Founding is open for it
 
   // ---- not saved ----
   std::vector<UndoEntry> undo, redo;
@@ -628,6 +633,19 @@ void credit_stock(State& s, Good g, int64_t n);   // the stock and the total mad
 
 // ---- 2b the first age (age.cpp, towngrow.cpp, mapchain.cpp) ----
 void make_mines(State& s);                    // the map maker's pass (MapOptions::mines): coal pits and ore mines
+// ---- 3b works on the map (mapworks.cpp; docs/rules/25-works-on-the-map.md) ----
+void make_map_works(State& s);               // the map maker's pass (MapOptions::works): sawmills and ironworks
+// A later age's works (2: brickworks, then steelworks) by their pass, once per map (State::map_passes); the ids placed,
+// in order. The turn calls it after the clay pits; a sandbox for every later age at once.
+void place_age_works(State& s, uint8_t age, std::vector<uint32_t>* placed);
+void sandbox_ages(State& s);                 // SetSandbox{on} on a works map: every later age's sources and works
+bool every_age(const State& s);              // a sandbox on a works map: every age's works take and make
+bool works_asleep(const State& s, const WorksData& w, uint32_t* node = nullptr);  // a map works before its node
+bool works_quiet(const WorksData& w);        // a map works nobody has fed yet
+uint32_t founding_lock(const State& s, WorksKind k);           // Founding while it shuts placing this kind (0: open)
+std::vector<GoodAmount> founding_price(const State& s, WorksKind k);  // what founding one costs now (empty: free)
+void save_map_works(const State& s, std::vector<uint8_t>& out);              // WKS1
+bool load_map_works(State& s, const uint8_t* p, size_t n, size_t& at);
 void age_tick(State& s);                      // passengers gather, towns grow, fuel events (after chain_tick's works)
 void fuel_run(State& s, Train& tr, int64_t moved);  // (until round 3: burning by distance; no longer called)
 void fuel_tick(State& s);                     // every tick: engines in steam burn by time

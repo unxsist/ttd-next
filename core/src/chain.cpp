@@ -168,14 +168,49 @@ const std::vector<NodeDef>& chain_node_defs() {
   };
   return n;
 }
-const std::vector<NodeDef>& node_defs(const State& s) {
-  return !s.opts.mines ? chain_node_defs() : s.age >= 2 ? age2_node_defs() : age_node_defs();
+// 3b: on a works map (MapOptions::works; docs/rules/25-works-on-the-map.md) the first age has Founding too (id 22,
+// col 3 row 2, after Iron), and its gate waits for it. These lists are in id order but no longer one entry per id
+// (the first age's skips 12 to 21): look a node up by id (node_def), never by index.
+NodeDef founding_def() {
+  return {kNodeFounding, "node_founding", "Founding", false, 3, 2, {kNodeIron}, {Unlock::Founding},
+          {{DeedKind::Made, Good::Iron, kDeedFoundingIron}, {DeedKind::TrainsOwned, Good::Timber, kDeedFoundingTrains}}};
 }
+const std::vector<NodeDef>& works_age_node_defs() {
+  static const std::vector<NodeDef> n = [] {
+    std::vector<NodeDef> v = age_node_defs();
+    v[kNodeNextAge - 1].after.push_back(kNodeFounding);
+    v.push_back(founding_def());
+    return v;
+  }();
+  return n;
+}
+const std::vector<NodeDef>& works_age2_node_defs() {
+  static const std::vector<NodeDef> n = [] {
+    std::vector<NodeDef> v = age2_node_defs();
+    v[kNodeNextAge - 1].after.push_back(kNodeFounding);
+    v.push_back(founding_def());
+    return v;
+  }();
+  return n;
+}
+const std::vector<NodeDef>& defs_for(const MapOptions& o, uint8_t age) {
+  if (!o.mines) return chain_node_defs();
+  if (o.works) return age >= 2 ? works_age2_node_defs() : works_age_node_defs();
+  return age >= 2 ? age2_node_defs() : age_node_defs();
+}
+const std::vector<NodeDef>& node_defs(const State& s) { return defs_for(s.opts, s.age); }
 // Every node whose opening a lock may wait for (3: on a map of the ages the second age's are known before the turn).
-const std::vector<NodeDef>& lock_defs(const State& s) { return s.opts.mines ? age2_node_defs() : chain_node_defs(); }
+const std::vector<NodeDef>& lock_defs(const State& s) { return defs_for(s.opts, 2); }
 const NodeDef* node_def(const State& s, uint32_t id) {
-  const std::vector<NodeDef>& n = node_defs(s);
-  return id >= 1 && id <= n.size() ? &n[id - 1] : nullptr;
+  for (const NodeDef& d : node_defs(s))
+    if (d.id == id) return &d;
+  return nullptr;
+}
+// The node slots the state keeps (State::nodes is by id - 1): the highest id of the list.
+size_t node_slots(const std::vector<NodeDef>& defs) {
+  size_t n = 0;
+  for (const NodeDef& d : defs) n = std::max<size_t>(n, d.id);
+  return n;
 }
 
 const State& st(const Sim& sim) { return sim.state(); }
@@ -259,6 +294,7 @@ uint32_t taker_at(const State& s, uint32_t station, Good g) {
   int bd = 0;
   for (const WorksData& w : s.works) {
     if (!kind_takes(works_kind_info(WorksKind(w.kind)), g)) continue;
+    if (w.map_age && works_asleep(s, w)) continue;  // 3b: a works of the map asleep takes nothing
     const int d = station_reach(s, station, w);
     if (d >= 0 && (!best || d < bd)) best = w.id, bd = d;
   }
@@ -552,6 +588,7 @@ void works_tick(State& s) {
   for (WorksData& w : s.works) {
     const WorksKindInfo& k = works_kind_info(WorksKind(w.kind));
     if (k.source && s.opts.mines && source_asleep(s, w)) continue;  // 2b: a pit or mine whose node is not open
+    if (w.map_age && works_asleep(s, w)) continue;                   // 3b: a works of the map before its node
     bool have = true;
     for (size_t i = 0; i < k.takes.size(); ++i)
       if (i >= w.in.size() || w.in[i] < k.takes[i].amount) have = false;
@@ -687,6 +724,7 @@ std::vector<WorksKind> placeable_works(const Sim& sim) {
     if (k.kind == WorksKind::Ironworks && (!s.opts.mines || unlock_locked_by(s, Unlock::Ironworks))) continue;
     if (k.kind == WorksKind::Brickworks && !age2_open(s, Unlock::Brickworks)) continue;  // 3
     if (k.kind == WorksKind::Steelworks && !age2_open(s, Unlock::Steelworks)) continue;
+    if (founding_lock(s, k.kind)) continue;  // 3b: a works map: Founding opens the Works tool
     r.push_back(k.kind);
   }
   return r;
@@ -724,8 +762,17 @@ WorksView make_view(const State& s, const WorksData& w) {
   }
   v.hands_on = !k.source && !k.makes.empty() && good_wanted(s, k.makes[0].good);
   if (k.source && !v.stations.empty()) v.sends_to = v.stations.front();
+  // 3b (docs/rules/25-works-on-the-map.md): a works of the map or one the player founded; quiet until fed
+  v.founded = !k.source && !w.map_age;
+  v.placed_age = w.map_age;
+  v.quiet = works_quiet(w);
   if (k.source && source_asleep(s, w, &v.locked_by)) {
     v.stall = Stall::Asleep;
+    return v;
+  }
+  if (w.map_age && works_asleep(s, w, &v.locked_by)) {
+    v.stall = Stall::Asleep;
+    v.hands_on = false;
     return v;
   }
   if (!k.source && k.takes.size() > 1) {
@@ -783,8 +830,9 @@ StationGoods station_goods(const Sim& sim, uint32_t station) {
     if (station_reach(s, station, w) < 0) continue;
     r.reaches.push_back(w.id);
     const WorksKindInfo& k = works_kind_info(WorksKind(w.kind));
+    const bool asleep = w.map_age && works_asleep(s, w);  // 3b: a works of the map before its node takes nothing
     for (const GoodAmount& a : k.takes)
-      if (std::find(r.takes.begin(), r.takes.end(), a.good) == r.takes.end()) r.takes.push_back(a.good);
+      if (!asleep && std::find(r.takes.begin(), r.takes.end(), a.good) == r.takes.end()) r.takes.push_back(a.good);
     const std::vector<uint32_t> rr = reaching(s, w);
     // a source sends its goods to the nearest station; a works shares what it makes among all that reach it (2b)
     if (!rr.empty() && (rr.front() == station || !k.source))
@@ -951,6 +999,7 @@ const char* unlock_key(Unlock u) {
     case Unlock::SteelWagons: return "steel_wagons";
     case Unlock::VeryLongTrains: return "very_long_trains";
     case Unlock::NextAge2: return "next_age2";
+    case Unlock::Founding: return "founding";
   }
   return "";
 }
@@ -1072,7 +1121,7 @@ const WorksData* State::find_works(uint32_t id) const {
 }
 
 void init_research(State& s) {
-  s.nodes.assign(node_defs(s).size(), NodeData{});
+  s.nodes.assign(node_slots(node_defs(s)), NodeData{});  // 3b: slots no node of this list uses stay Later
   for (const NodeDef& d : node_defs(s)) {
     NodeData& nd = s.nodes[d.id - 1];
     nd.state = uint8_t(d.later ? NodeState::Later : NodeState::Waiting);
@@ -1257,12 +1306,16 @@ void push_chain_event(State& s, ChainEvent ev) { push_event(s, ev); }
 // Later, and the first waiting node of the new age (tree order) is selected.
 void turn_research(State& s) {
   const std::vector<NodeDef>& defs = node_defs(s);  // the new age's list (s.age is already the new age)
-  const size_t before = s.nodes.size();
-  s.nodes.resize(defs.size());
-  for (size_t i = before; i < defs.size(); ++i) {
-    s.nodes[i] = NodeData{};
-    s.nodes[i].state = uint8_t(defs[i].later ? NodeState::Later : NodeState::Waiting);
-    s.nodes[i].counted.assign(defs[i].deeds.size(), 0);
+  const std::vector<NodeDef>& old = defs_for(s.opts, uint8_t(s.age - 1));
+  s.nodes.resize(std::max(s.nodes.size(), node_slots(defs)));
+  for (const NodeDef& d : defs) {  // every node the old age's list did not have
+    bool had = false;
+    for (const NodeDef& o : old) had = had || o.id == d.id;
+    if (had) continue;
+    NodeData& nd = s.nodes[d.id - 1];
+    nd = NodeData{};
+    nd.state = uint8_t(d.later ? NodeState::Later : NodeState::Waiting);
+    nd.counted.assign(d.deeds.size(), 0);
   }
   for (const NodeDef& d : defs)  // the age's first node (Brick and stone was Later beyond the old gate)
     if (d.age == s.age && !d.later && d.deeds.empty() && s.nodes[d.id - 1].state != uint8_t(NodeState::Open)) {
@@ -1283,7 +1336,7 @@ void turn_research(State& s) {
   }
   ++s.research_rev;
 }
-size_t research_node_count(const State& s) { return node_defs(s).size(); }
+size_t research_node_count(const State& s) { return node_slots(node_defs(s)); }
 // testhook::open_node (testhooks.h): never reachable in play
 bool test_open_node(State& s, uint32_t id) {
   const NodeDef* d = node_def(s, id);
@@ -1413,13 +1466,21 @@ void chain_price(const State& s, const Command& cmd, Outcome& o, UndoEntry* e) {
       if (s.opts.mines && wagons > kWagonsStart && !lock) lock = unlock_node(s, Unlock::LongTrains);
       if (s.opts.mines && wagons > kMaxWagons && !lock) lock = unlock_node(s, Unlock::VeryLongTrains);
     }
-  } else if (auto* bw = std::get_if<BuildWorks>(&cmd)) {
-    if (bw->kind == WorksKind::Ironworks) {  // 2b; round 2: it costs timber
+  } else if (auto* bw = std::get_if<BuildWorks>(&cmd); bw && s.opts.works) {
+    // 3b (docs/rules/25-works-on-the-map.md): the kind's own node, then Founding; a founding price, free while no
+    // works of its kind stands
+    lock = bw->kind == WorksKind::Ironworks ? unlock_node(s, Unlock::Ironworks)
+           : bw->kind == WorksKind::Brickworks ? unlock_node(s, Unlock::Brickworks)
+           : bw->kind == WorksKind::Steelworks ? unlock_node(s, Unlock::Steelworks) : 0;
+    if (!lock) lock = founding_lock(s, bw->kind);
+    for (const GoodAmount& a : founding_price(s, bw->kind)) add_cost(cost, a.good, a.amount);
+  } else if (auto* bw2 = std::get_if<BuildWorks>(&cmd)) {  // M14's rules (no works on the map)
+    if (bw2->kind == WorksKind::Ironworks) {  // 2b; round 2: it costs timber
       lock = unlock_node(s, Unlock::Ironworks);
       add_cost(cost, Good::Timber, kCostIronworks);
-    } else if (bw->kind == WorksKind::Brickworks) {  // 3: free in its age
+    } else if (bw2->kind == WorksKind::Brickworks) {  // 3: free in its age
       lock = unlock_node(s, Unlock::Brickworks);
-    } else if (bw->kind == WorksKind::Steelworks) {
+    } else if (bw2->kind == WorksKind::Steelworks) {
       lock = unlock_node(s, Unlock::Steelworks);
       add_cost(cost, Good::Bricks, kCostSteelworks);
     }
@@ -1592,6 +1653,11 @@ Outcome plan_remove_works(const State& s, const RemoveWorks& c, UndoEntry* e) {
     o.tiles_refused.push_back(c.tile);
     return o;
   }
+  if (w->map_age) {  // 3b: a works of the map stays
+    Outcome o = refused_r(Reason::WorksOfMap);
+    o.tiles_refused.push_back(c.tile);
+    return o;
+  }
   Outcome o;
   o.ok = true;
   for (int y = w->tile.y; y < w->tile.y + w->h(); ++y)
@@ -1649,6 +1715,7 @@ void exec_select_node(State& s, uint32_t node) {
 void exec_set_sandbox(State& s, bool on) {
   s.sandbox = on;
   if (!on && s.nodes.empty()) init_research(s);
+  if (on) sandbox_ages(s);  // 3b: a works map: every later age's sources and works, once (mapworks.cpp)
   ++s.research_rev;
   ++s.stock_rev;
 }

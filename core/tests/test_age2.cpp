@@ -217,7 +217,7 @@ TEST(age2_saves_round_trip_and_refuse_bad_bytes) {
   }
   CHECK_EQ(back.state_hash(), sim.state_hash());
   const SaveInfo info = save_info(bytes);
-  CHECK(info.ok && info.format == kSaveFormat && info.age_number == 2 && info.nodes_total == 10 && info.nodes_open == 1);
+  CHECK(info.ok && info.format == 5u && !info.works && info.age_number == 2 && info.nodes_total == 10 && info.nodes_open == 1);
   // cut and flipped bytes: refused or loaded, never a crash
   detail::Rng rng;
   rng.seed(7);

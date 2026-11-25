@@ -70,6 +70,9 @@ public:
 	uint64 GetSeed() const { return Seed; }
 	/** Sends a command: runs it in the core, redraws what changed. Returns the outcome. */
 	wbg::Result Exec(const wbg::Cmd& Cmd);
+	/** Step 3 round 2: every command sent to the core counts here (the guide shows its next step at once after one). */
+	int32 ExecSerial = 0;
+	double PickEndedAt = -1e9;     // step 3 round 2: when order picking last ended by itself
 	bool Undo();
 	bool Redo();
 

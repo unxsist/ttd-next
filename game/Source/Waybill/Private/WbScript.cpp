@@ -61,7 +61,7 @@ bool FWbScript::Place(const FString& Tok, FVector2f& Out) const
 	}
 	// 2a: camp:<n>, works:<n>, plan:<name>[+dx,dy] (FWbChain::ScriptTile)
 	if (Tok.StartsWith(TEXT("camp:")) || Tok.StartsWith(TEXT("works:")) || Tok.StartsWith(TEXT("plan:")) || Tok.StartsWith(TEXT("ghost:")) || Tok.StartsWith(TEXT("station:")) || Tok.StartsWith(TEXT("ring:"))     // n5-first: ghost:, station:, ring:
-		|| Tok.StartsWith(TEXT("givesst:")) || Tok.StartsWith(TEXT("takesst:")) || Tok.StartsWith(TEXT("depot:")) || Tok.StartsWith(TEXT("claypit:")) || Tok.StartsWith(TEXT("town:")) || Tok.StartsWith(TEXT("pit:")) || Tok.StartsWith(TEXT("mine:")))     // step 3
+		|| Tok.StartsWith(TEXT("hint:")) || Tok.StartsWith(TEXT("givesst:")) || Tok.StartsWith(TEXT("takesst:")) || Tok.StartsWith(TEXT("depot:")) || Tok.StartsWith(TEXT("claypit:")) || Tok.StartsWith(TEXT("town:")) || Tok.StartsWith(TEXT("pit:")) || Tok.StartsWith(TEXT("mine:")))     // step 3
 	{
 		FVector2D M;
 		if (!Game->GetRig() || !Game->GetLand() || !Game->Chain().ScriptTile(Tok, M)) { return false; }
@@ -102,6 +102,7 @@ void FWbScript::Expect(const TArray<FString>& A)
 	wbg::Core& C = Game->Core();
 	FWbTools& T = Game->Tools();
 	{ bool bChainOk = false; FString Found; if (Game->Chain().ScriptExpect(A, bChainOk, Found)) { Check(bChainOk, Line, Found); return; } }     // 2a
+	if (W == TEXT("control")) { FVector2f P; const bool bOn = A.Num() > 2 && Game->Hud().ControlAt(FName(*A[2]), P); Check(bOn, Line, bOn ? TEXT("on screen") : TEXT("not on screen")); return; }     // step 3 round 2: expect control ID
 	if (W == TEXT("tick")) { Check(true, Line, FString::Printf(TEXT("tick %llu"), (unsigned long long)C.tick())); }     // playtest: the game's time (30 ticks a second) for pacing
 	else if (W == TEXT("exec_ok")) { Check(T.bLastExecOk, Line, T.bLastExecOk ? TEXT("ok") : FString(UTF8_TO_TCHAR(T.LastExec.text.c_str()))); }
 	else if (W == TEXT("exec_refused")) { Check(!T.bLastExecOk, Line, T.bLastExecOk ? TEXT("ok") : FString(UTF8_TO_TCHAR(T.LastExec.text.c_str()))); }
@@ -269,6 +270,61 @@ bool FWbScript::Run(const FString& Raw)
 		const int32 B = Arg == TEXT("r") ? 1 : Arg == TEXT("m") ? 2 : 0;
 		Send(1, B, Has(TEXT("ctrl")));
 		if (C == TEXT("xclick")) { Send(2, B, Has(TEXT("ctrl"))); Game->bCtrlHeld = false; Wait = 3; }
+	}
+	else if (C == TEXT("xfollowto") && A.Num() > 2)
+	{
+		// step 3 round 2: xfollowto STEP MAX: xfollow until the guide's step is STEP (at most MAX steps)
+		const int32 Left = FCString::Atoi(*A[2]);
+		if (Game->Chain().Guide().Step != FName(*A[1]) && Left > 0) { Lines.Insert({ TEXT("xfollow"), FString::Printf(TEXT("xfollowto %s %d"), *A[1], Left - 1) }, At); }
+	}
+	else if (C == TEXT("tune") && A.Num() > 2) { FWbTune::Get().Set(A[1], A[2]); }     // step 3 round 2: tune KEY VALUE for the rest of the run (turn.camera 0/1)
+	else if (C == TEXT("xfollow"))
+	{
+		// step 3 round 2: one step of a newcomer who follows only what glows or stands as a ghost: the glowing button first
+		// when the ghost's tool is not in hand, then the ghost (the camera brought to it, as the eye button does); a ring
+		// on a train or a depot whose panel is not open is clicked; picking orders, the ringed stations not yet called
+		// at. The step is written out as plain lines (xmouse, xclick) run next, so it is the real input.
+		const FWbGuide& Gd = Game->Chain().Guide();
+		const FWbTools& T = Game->Tools();
+		const EWbTool Tool = T.GetTool();
+		TArray<FString> Do;
+		FString Why;
+		auto World = [&Do](const FString& Tok) { Do.Append({ FString::Printf(TEXT("chain cam %s -40 34"), *Tok), TEXT("waitsec 1.5"), FString::Printf(TEXT("xmouse %s"), *Tok), TEXT("wait 6"), TEXT("xclick"), TEXT("wait 8") }); };
+		auto Glowing = [&Do]() { Do.Append({ TEXT("xmouse ui:glowing"), TEXT("wait 3"), TEXT("xclick"), TEXT("wait 8") }); };
+		int32 TrainRing = -1, DepotRing = -1;
+		for (int32 i = 0; i < Gd.Rings.Num(); ++i)
+		{
+			if (Gd.Rings[i].Kind == FName(TEXT("train")) && TrainRing < 0) { TrainRing = i; }
+			if (Gd.Rings[i].Kind == FName(TEXT("depot")) && DepotRing < 0) { DepotRing = i; }
+		}
+		if (Tool == EWbTool::Pick)
+		{
+			// picking: the ringed stations, in order, that the train does not call at yet
+			TSet<uint32> Calls;
+			for (const wbg::Order& O : Game->Core().orders(Game->PanelId)) { if (O.kind == wbg::OrderKind::Station) { Calls.Add(O.target); } }
+			for (int32 i = 0; i < Gd.Rings.Num() && Do.Num() == 0; ++i) { if (Gd.Rings[i].Kind == FName(TEXT("station")) && !Calls.Contains(Gd.Rings[i].Id)) { World(FString::Printf(TEXT("ring:%d"), i)); Why = FString::Printf(TEXT("pick the ringed station %u"), Gd.Rings[i].Id); } }
+			if (Do.Num() == 0) { Do.Add(TEXT("xkey Escape")); Why = TEXT("no ringed station left: Esc"); }
+		}
+		else if (Gd.bGhost && !Gd.bQuiet)
+		{
+			if (Tool != EWbTool::Works) { Glowing(); Why = TEXT("the works ghost: its glowing button"); }
+			else { World(TEXT("ghost:0")); Why = TEXT("the works ghost"); }
+		}
+		else if (Gd.CmdKind != 0)
+		{
+			if (!T.IsCmdGhostTool()) { Glowing(); Why = TEXT("the ghost: its glowing button"); }
+			else { World(TEXT("ghost:0")); Why = TEXT("the ghost"); }
+		}
+		else if (Gd.HintCmds.Num() > 0)
+		{
+			if (Tool != EWbTool::Track) { Glowing(); Why = TEXT("the dotted way: the glowing Track button"); }
+			else { World(TEXT("hint:0")); Why = TEXT("the dotted way"); }
+		}
+		else if (TrainRing >= 0 && !(Game->Panel == EWbPanel::Train && Game->PanelId == Gd.Rings[TrainRing].Id)) { World(FString::Printf(TEXT("ring:%d"), TrainRing)); Why = TEXT("the ringed train"); }
+		else if (DepotRing >= 0 && !(Game->Panel == EWbPanel::Depot && Game->PanelId == Gd.Rings[DepotRing].Id)) { World(FString::Printf(TEXT("ring:%d"), DepotRing)); Why = TEXT("the ringed depot"); }
+		else { FVector2f P; if (Game->Hud().ControlAt(FName(TEXT("glowing")), P)) { Glowing(); Why = TEXT("the glowing button"); } else { Why = TEXT("nothing glows"); } }
+		UE_LOG(LogWb, Display, TEXT("LogWb: xfollow: guide %s (tool %d, panel %d): %s"), *Gd.Step.ToString(), int32(Tool), int32(Game->Panel), *Why);
+		Lines.Insert(Do, At);
 	}
 	else if (C == TEXT("xrelease")) { Send(2, Arg == TEXT("r") ? 1 : Arg == TEXT("m") ? 2 : 0, Game->bCtrlHeld); Game->bCtrlHeld = false; Wait = 2; }
 	else if (C == TEXT("xdrag") && A.Num() >= 3)

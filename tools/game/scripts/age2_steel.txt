@@ -1,0 +1,60 @@
+# Step 3 round 2 (game-age2): iron to a coal-fed steelworks through the real input, from a save of the second age
+# where the steelworks may be built (game/Content/Data/save_s3_steel.hex: seed 1, Steel open, 320 bricks; made by the
+# core's headless from tools/game/saves/steel_ready.txt). Every step is `xfollow`: a newcomer who follows only what
+# glows or stands as a ghost (the glowing button first, then the ghost; a ringed train or depot; the ringed stations
+# while picking orders), through the mouse. Until the first steel.
+#   tools/game/run.sh steel tools/game/scripts/age2_steel.txt --res 3440x1440
+loadhex save_s3_steel.hex
+waitsec 8
+speed 1
+expect age_now = 2
+expect guide place_steelworks
+jshot st_loaded
+# ---- the steelworks by its ghost
+xfollow
+expect tool works
+xfollow
+expect exec_ok
+jshot st_steelworks
+# ---- then whatever the guide leads to: its station, the line, a depot, an engine and flat wagons, orders, start
+xfollow
+xfollow
+xfollow
+xfollow
+xfollow
+xfollow
+xfollow
+xfollow
+xfollow
+xfollow
+xfollow
+xfollow
+xfollow
+xfollow
+xfollow
+xfollow
+xfollow
+xfollow
+jshot st_mid
+xfollow
+xfollow
+xfollow
+xfollow
+xfollow
+xfollow
+xfollow
+xfollow
+xfollow
+xfollow
+xfollow
+xfollow
+jshot st_after_follow
+speed 4
+warp 20
+until made 8 1 1200
+warp 1
+speed 1
+waitsec 2
+jshot st_first_steel
+expect stock steel >= 1
+quit

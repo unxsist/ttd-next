@@ -544,6 +544,19 @@ struct FWbTurn
 	TMap<uint32, float> Sources;
 	/** The towns whose centres re-dressed (the core's ids), with the second their wave starts (their bells). */
 	TMap<uint32, float> Towns;
+	/** Step 3 round 2: the camera's glide to the nearest town that re-dresses (turn.camera): on while it glides or holds;
+	 *  any camera move, key or click of the player cancels it where the camera is. */
+	bool bCam = false;
+	FVector CamFocus0 = FVector::ZeroVector, CamFocus1 = FVector::ZeroVector;
+	double CamDist0 = 0.0, CamDist1 = 0.0;
+	FVector CamWrote = FVector::ZeroVector;
+	double CamWroteDist = 0.0;
+	/** step 3 round 2 (the second tester): at the goal card's return the camera goes on to the guide's first thing to
+	 *  build (the brickworks' ghost with its clay pit in view) and stays there; none: back to where it was. */
+	bool bCam2 = false, bCam2Set = false;
+	FVector CamFocus2 = FVector::ZeroVector;
+	double CamDist2 = 0.0;
+	double CamAcross0 = 40.0;     // tiles across the view when the turn began
 	/** 0 before At, rising to 1 over Dur seconds after; 1 once done or skipped (or when no turn plays). */
 	float Beat(float At, float Dur) const { return bOn ? FMath::Clamp((T - At) / FMath::Max(0.001f, Dur), 0.0f, 1.0f) : 1.0f; }
 	/** True while the turn plays and its clock has not reached At. */
@@ -584,6 +597,9 @@ struct FWbPlatformPeople
 // ------------------------------------------------------------------------------------------------ 2b: the guide
 
 /** A ring in the world round what the next step is about. */
+/** Step 3 round 2: a rail command of the guide as plain numbers (wbg::Cmd's kind, places and first piece). */
+struct FWbGuideCmd { int32 Kind = 0, X = 0, Y = 0, X1 = 0, Y1 = 0, Piece = 0; };
+
 struct FWbGuideRing
 {
 	FName Kind;             // "source", "works", "town", "station", "depot", "train"
@@ -619,6 +635,7 @@ struct FWbGuide
 	int32 Deed = -1;
 	FName Good;             // the good it is about (its picture), None
 	bool bQuiet = false;    // shown long enough: draw nothing until Step changes
+	bool bOneLeft = false;  // step 3 round 2: one deed of the selected node is left (its row on the goal card glows; never quiet)
 	double Since = 0.0;     // FPlatformTime::Seconds() when Step became this
 	// 2b (playtest findings 1 and 7): Step "wait_faster": the selected deed only counts by itself and nothing was built
 	// for a minute: Rings[0] is what makes it go faster (an unserved camp, pit or mine of that good, a town without a
@@ -650,6 +667,7 @@ struct FWbGuide
 	/** No line could be suggested: a dotted line between the two stations' nearest ends (map tiles), builds nothing. */
 	bool bHintLine = false;
 	FVector2D HintA = FVector2D::ZeroVector, HintB = FVector2D::ZeroVector;
+	TArray<FWbGuideCmd> HintCmds;   // step 3 round 2: the runs and curves of the dotted way (one click on it builds them); empty: none fits
 	uint32 Train = 0;       // the train the step is about (orders, wagons), 0 none
 	FVector GoTo = FVector::ZeroVector;     // where "go there" takes the camera (the ghost, the ring, the train)
 	bool bGoTo = false;
@@ -837,6 +855,8 @@ public:
 	void TurnBegin(int32 NewAge, bool bReal);
 	/** Esc or a click on the world while it plays: everything at its end state at once. */
 	void TurnSkip();
+	/** The player moved the camera, pressed a key or clicked: the turn's camera glide stops where the camera is. */
+	void TurnCameraCancel() { if (TurnV.bCam) { TurnV.bCam = false; } }
 
 	// ---- life ----
 	const TArray<FWbLoadingAt>& Loading() const { return LoadingV; }
@@ -876,6 +896,13 @@ public:
 	/** Saving and loading themselves (the actions call these; false and Why when refused). */
 	bool SaveTo(FName Id, FString* Why = nullptr);
 	bool LoadFrom(FName Id, FString* Why = nullptr);
+	/** step 3 round 2 : the shipped game "The first age, at its gate": step 2b's M11 game,
+	 *  a few game minutes before the first age's gate (the core's fixture bytes), loaded from its own file outside the
+	 *  player's saves (Saved/Ready), never saved into; the camera on its largest town. Fast brings the turn. */
+	bool LoadReadyGate(FString* Why = nullptr, bool bLate = false);     // bLate: "The second age, its engines" (Content/Data/save_s3_age2_late.hex)
+	bool bReadyCamPending = false;
+	/** step 3 round 2: the good the guide's next purchase lacks (its tray well pulses red); -1 none. Set by the guide. */
+	int32 ShortGoodV = -1;
 	/** At quit and when leaving a game: an autosave if anything was played since the last. */
 	void SaveOnQuit();
 	/** A screenshot of the world arrived (UWbGame::OnScreenshot); true when it was a save's picture. */
@@ -944,7 +971,9 @@ private:
 	void FillTroubles();        // every train's trouble, the tray's icon for it
 	void FillFirst(FWbGuide& Gd);   // the first chain's links and step (FillGuide calls it first; true when it set a step)
 	bool ActionFirst(const FString& Id);
-	bool GhostWorks(int32 KindIndex, uint32 Station, const FIntRect& Near, FWbGuide& Gd);     // step 3 (WbChainFirst.cpp)
+	bool GhostWorks(int32 KindIndex, uint32 Station, const FIntRect& Near, FWbGuide& Gd);
+	/** step 3 round 2: a ghost of a station by a town (the guide's serve_town; one click builds it). False: none fits. */
+	bool StationGhostByTown(const FWbTown& T, FWbGuide& Gd) const;     // step 3 (WbChainFirst.cpp)
 	TMap<uint32, FWbTrainTrouble> TroublesV;
 	bool bFirstDone = false;
 	bool bBrickDone = false;    // step 3: the second age's first chain is done (bricks have been made)

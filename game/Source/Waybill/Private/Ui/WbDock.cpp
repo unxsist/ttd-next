@@ -252,8 +252,9 @@ float FWbPanels::StripW(const TArray<FName>& V, float Ht) const
 	return Want;
 }
 
-float FWbPanels::Strip(float X, float Y, float Ht, const TArray<FName>& V0, float MaxW, float Alpha, bool bMirror)
+float FWbPanels::Strip(float X, float Y, float Ht, const TArray<FName>& V0, float MaxW, float Alpha, bool bMirror, TArray<FWbRect>* OutRects)
 {
+	if (OutRects) { OutRects->Reset(); OutRects->SetNum(V0.Num()); }
 	// running right: the train drawn the other way round, engine on the right, every picture mirrored
 	TArray<FName> V = V0;
 	if (bMirror) { Algo::Reverse(V); }
@@ -272,9 +273,43 @@ float FWbPanels::Strip(float X, float Y, float Ht, const TArray<FName>& V0, floa
 			return Px + 24.0f - X;
 		}
 		Pic(V[i], FWbRect(Px, Y + (Ht - Hs), Pw, Hs), Alpha, false, false, bMirror);
+		if (OutRects) { (*OutRects)[bMirror ? V.Num() - 1 - i : i] = FWbRect(Px, Y + (Ht - Hs), Pw, Hs); }
 		Px += Pw;
 	}
 	return Px - X;
+}
+
+bool FWbPanels::WrongWagons(const wbg::TrainInfo& T, const TArray<FWbRect>& Rects, bool bGhost, bool bShownOnly)
+{
+	const FWbChain& Ch = Game->Chain();
+	const FWbTrainTrouble* Tr = Ch.Troubles().Find(T.id);
+	if (!Tr || Tr->Kind != EWbTrouble::NothingToCarry || Tr->CureWagon == 0xFF || (bShownOnly && !Tr->bShown)) { return false; }
+	const FWbVehicleInfo* Right = nullptr;
+	for (const FWbVehicleInfo& V : Ch.Vehicles()) { if (V.Kind == Tr->CureWagon) { Right = &V; } }
+	float EndX = -1.0f, EndY = 0.0f, EndH = 0.0f;
+	for (int32 k = 0; k < int32(T.vehicles.size()) && k < Rects.Num(); ++k)
+	{
+		const FWbRect& R = Rects[k];
+		if (R.W <= 0.0f) { continue; }
+		if (R.R() > EndX) { EndX = R.R(); EndY = R.Y; EndH = R.H; }
+		const FWbVehicleInfo* V = nullptr;
+		for (const FWbVehicleInfo& X : Ch.Vehicles()) { if (X.Kind == uint8(T.vehicles[k])) { V = &X; } }
+		if (!V || V->bEngine || V->Good == Tr->Good) { continue; }
+		// the wrong wagon: a red cross over its picture (marked for selling)
+		const FWbRect C = R.Inset(FMath::Min(R.W, R.H) * 0.12f);
+		D.Lines({ FVector2f(C.X, C.Y), FVector2f(C.R(), C.B()) }, D.L.Neg, 2.5f);
+		D.Lines({ FVector2f(C.X, C.B()), FVector2f(C.R(), C.Y) }, D.L.Neg, 2.5f);
+	}
+	if (bGhost && Right && EndX > 0.0f)
+	{
+		// the right wagon as a ghost after the train: its side picture faint, in a dashed teal outline
+		const FName Side(*(TEXT("side_") + Right->Picture.ToString()));
+		const float Pw = PicW(Side, EndH);
+		const FWbRect G(EndX + 6.0f, EndY, Pw, EndH);
+		Pic(Side, G, 0.45f);
+		D.Stroke(G.Inset(-2.0f), D.L.Accent, 3.0f, 1.5f, false);
+	}
+	return true;
 }
 
 bool FWbPanels::TrainStall(uint32 Train, float Cx, float Cy, float Size, FName TipId)
@@ -500,7 +535,10 @@ void FWbPanels::Train(const FWbRect& R, float& Y)
 		const std::vector<wbg::Order> Od = C.orders(T.id);
 		const int32 No = int32(Od.size());
 		const bool bRight = !T.depot && No >= 2 && FMath::Clamp(T.current_order, 0, No - 1) > (FMath::Clamp(T.current_order, 0, No - 1) + No - 1) % No;
-		Strip(X + (Room - Sw) * 0.5f, Y, Sh, Side, Room, 1.0f, bRight);
+		const float Gw = Game->Chain().Troubles().Contains(T.id) ? Sh * 1.6f : 0.0f;     // room for the right wagon's ghost
+		TArray<FWbRect> Rects;
+		Strip(X + (Room - FMath::Min(Sw + Gw, Room)) * 0.5f, Y, Sh, Side, Room - Gw, 1.0f, bRight, &Rects);
+		WrongWagons(T, Rects, true, false);
 	}
 	Y += Sh + 12.0f;
 	// the name, the state as a symbol (the reason on hover), the stops made
@@ -742,16 +780,37 @@ void FWbPanels::Depot(const FWbRect& R, float& Y)
 		const FWbLock Lk = Game->Chain().Lock(Id);
 		TArray<FWbChipPart> Parts;
 		const FWbCost Cost = Game->Chain().VehicleCost(uint8(M.kind));
-		if (Cost.bValid && !Cost.bFree) { for (const FWbGoodCount& Nd : Cost.Needs) { Parts.Add(FWbChipPart(Nd.Picture, FWbDraw::Num(Nd.Count), Nd.Cap < Nd.Count)); } }
+		// step 3 round 2 (the newcomer's finding 9): a locked vehicle shows the research it waits for (the node's
+		// picture), not a price that reads as one to pay
+		if (Lk.bLocked && !Lk.NodePicture.IsNone()) { Parts.Add(FWbChipPart(Lk.NodePicture, FString())); }
+		else if (Cost.bValid && !Cost.bFree) { for (const FWbGoodCount& Nd : Cost.Needs) { Parts.Add(FWbChipPart(Nd.Picture, FWbDraw::Num(Nd.Count), Nd.Cap < Nd.Count)); } }
 		const FWbRect Tr(Tx, RowY, Tw, Th);
 		// the hover is a card of pictures (BuyCard), not a line of words
 		if (Tile(Id, Tr, FName(*(TEXT("pic_") + WbPic::Vehicle(M.kind).ToString())), false, Lk.bLocked, FString(), Parts)) { HoverM = &M; HoverLk = Lk; HoverR = Tr; }
+		// step 3 round 2 (the second tester's moment 1): a price the stock cannot pay: how much of it the stock holds, as
+		// a red bar along the tile's foot (51 of 120: a bar 43 % full), and the short good's well on the tray pulses
+		if (!Lk.bLocked && Cost.bValid && !Cost.bAffordable)
+		{
+			float Fr = 1.0f;
+			for (const FWbGoodCount& Nd : Cost.Needs) { if (Nd.Count > 0) { Fr = FMath::Min(Fr, float(Nd.Cap) / float(Nd.Count)); } }
+			const FWbRect Bg(Tr.X + 8.0f, Tr.B() - 6.0f, Tr.W - 16.0f, 3.0f);
+			D.Fill(Bg, D.L.Neg.MulA(0.18f), 1.5f);
+			D.Fill(FWbRect(Bg.X, Bg.Y, Bg.W * FMath::Clamp(Fr, 0.0f, 1.0f), Bg.H), D.L.Neg, 1.5f);
+			if (Tr.Contains(H.MouseRef)) { H.ShortGoods.Reset(); for (const FWbGoodCount& Ms : Cost.Missing) { H.ShortGoods.Add(Ms.Good); } H.ShortAt = FPlatformTime::Seconds() - 2.0; }
+		}
 		{
 			// what a wagon carries, as the good's picture in the tile's corner (playtest 2a, finding 5)
 			uint8 Good = 0; int32 Capacity = 0;
 			if (wbg::Core::vehicle_carries(M.kind, Good, Capacity) && Capacity > 0)
 			{
-				if (const FWbGood* Gd = Game->Chain().Good(Good)) { Pic(Gd->Picture, FWbRect(Tr.X + 6.0f, Tr.Y + 6.0f, 26.0f, 26.0f), 1.0f, true, Lk.bLocked); }
+				// round 2 (the second tester's moment 4: clay wagons read as open wagons, ore as clay): larger, on a light disc
+				if (const FWbGood* Gd = Game->Chain().Good(Good))
+				{
+					const FWbRect Gr(Tr.X + 4.0f, Tr.Y + 4.0f, 36.0f, 36.0f);
+					D.Fill(Gr, D.L.CardSolid.WithA(0.9f), 18.0f);
+					D.Stroke(Gr, D.L.Edge, 18.0f, 1.0f, false);
+					Pic(Gd->Picture, Gr.Inset(3.0f), 1.0f, true, Lk.bLocked);
+				}
 			}
 			// an engine that burns a good from the stock: the flame and the fuel's picture in the same corner
 			FName FuelPic;
@@ -779,7 +838,9 @@ void FWbPanels::Depot(const FWbRect& R, float& Y)
 			const wbg::TrainInfo T = C.train(Id);
 			const FWbRect Rr(X + 2.0f, Y, Wd - 4.0f, Rh);
 			Row(FName(*FString::Printf(TEXT("depot_sel_%u"), Id)), Rr, Id == Sel, T.has_engine ? TrainName(Id) : FString(TEXT("Wagons")));
-			Strip(X + 10.0f, Y + 6.0f, Rh - 12.0f, SidePics(T), Wd - 56.0f, T.has_engine ? 1.0f : 0.55f);
+			TArray<FWbRect> Rects;
+			Strip(X + 10.0f, Y + 6.0f, Rh - 12.0f, SidePics(T), Wd - 56.0f - (Game->Chain().Troubles().Contains(Id) ? 48.0f : 0.0f), T.has_engine ? 1.0f : 0.55f, false, &Rects);
+			WrongWagons(T, Rects, true, false);
 			if (T.has_engine)
 			{
 				bool bWarn = false;
@@ -1517,6 +1578,26 @@ void FWbPanels::Dock()
 	D.EndHole();
 	ArriveEnd();
 	LastH = Full.H;
+	// step 3 round 2 (the newcomer's finding 8): the first time a depot's panel opens, a thin teal line runs from the
+	// depot to its panel for a few seconds (on a wide screen the eye does not travel there by itself)
+	static bool bDepotLineDone = false;
+	static double DepotLineUntil = -1e9;
+	static uint32 DepotLineId = 0;
+	if (Game->Panel == EWbPanel::Depot && !bDepotLineDone) { bDepotLineDone = true; DepotLineUntil = H.Now + FWbTune::Get().F(TEXT("ui.depot_line_s"), 4.0f); DepotLineId = Game->PanelId; }
+	if (Game->Panel == EWbPanel::Depot && Game->PanelId == DepotLineId && H.Now < DepotLineUntil && Game->GetRig())
+	{
+		const wbg::DepotView Dv = Game->Core().depot_view(DepotLineId);
+		FVector2f P;
+		if (Dv.id && Game->GetRig()->Project(Wb::ToUE(Dv.x + 0.5, Dv.y + 0.5, double(Game->Core().point(Dv.x, Dv.y))) + FVector(0, 0, 600.0), P))
+		{
+			P /= H.Scale;
+			const float A = FMath::Clamp(float(DepotLineUntil - H.Now) / 0.8f, 0.0f, 1.0f);
+			const FVector2f E(R.X - 4.0f, R.Y + 30.0f);
+			D.Lines({ P, E }, D.L.Accent.WithA(0.85f * A), 2.0f);
+			const FWbRect Dot(P.X - 5.0f, P.Y - 5.0f, 10.0f, 10.0f);
+			D.Fill(Dot, D.L.Accent.WithA(A), 5.0f);
+		}
+	}
 }
 
 void FWbHud::Dock()
@@ -1587,6 +1668,8 @@ void FWbHud::Signs()
 	{
 		const bool bLit = S.Id == SignHover || (bPick && S.Id == T.PickStation) || (Game->Panel == EWbPanel::Station && Game->PanelId == S.Id);
 		D.Shadow(S.R, FWbShadowLayer{ 0.0f, 1.0f, 4.0f, FWbCol(0.16f, 0.11f, 0.05f, 0.26f) }, 4.0f);
+		// step 3 round 2 (the newcomer's finding 7): while stops are picked every station is ringed: these are what a click takes
+		if (bPick) { const float Br = 0.5f + 0.5f * FMath::Sin(float(FPlatformTime::Seconds()) * 4.0f); D.Stroke(S.R.Inset(-4.0f), D.L.Accent.WithA(0.45f + 0.45f * Br), 3.0f, 2.5f, false); }
 		D.Tag(S.R, bLit ? FWbCol::Hex(0xFFFDF8, 0.98f) : D.L.Card.WithA(0.95f), bLit ? D.L.Accent : D.L.Edge);     // ticket: a slip of card
 		Pn.BoldIcon(FName(TEXT("station")), S.R.X + 7.0f, S.R.Y + 5.0f, 14.0f, bLit ? D.L.Accent : D.L.Ink2);
 		FString Name;

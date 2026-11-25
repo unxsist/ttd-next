@@ -295,6 +295,19 @@ void FWbHud::StockStrip(float Dt)
 			D.PictureOr(C.Picture, TEXT("goods"), FWbRect(Wr.X + (Ws - S) * 0.5f, Wr.B() - 3.0f - S, S, S), false, Have);
 		}
 		if (Warn > 0.0f) { D.Stroke(Wr, WarnC.MulA(0.8f * Warn), L.RadiusWell, 1.5f, false); }
+		// step 3 round 2 (the second tester's moment 1): the good a purchase was refused for, or the one the guide's
+		// next purchase lacks: the well pulses red
+		{
+			const double Ns = FPlatformTime::Seconds();
+			const bool bShortNow = (Ns - ShortAt < 3.0 && ShortGoods.Contains(Good)) || Ch.ShortGoodV == Good;
+			const float Sh = D.M.To(WbKey(TEXT("stock_short"), Good), bShortNow ? 1.0f : 0.0f, 120.0f);
+			if (Sh > 0.0f)
+			{
+				const float Br = 0.5f + 0.5f * FMath::Sin(float(Ns) * 2.0f * PI / 0.8f);
+				D.Shadow(Wr, FWbShadowLayer{ 0.0f, 0.0f, 10.0f, L.Neg.MulA(Sh * (0.3f + 0.4f * Br)) }, L.RadiusWell);
+				D.Stroke(Wr.Inset(-1.0f), L.Neg.MulA(Sh), L.RadiusWell, 2.0f, false);
+			}
+		}
 		// a picture landed: a light crosses the well and a ring leaves it; a good that came into play rings wider
 		const float Land = D.M.Shot(WbKey(TEXT("stock_land"), Good), 380.0f);
 		D.Glint(Wr.Inset(2.0f), Land, 0.5f);

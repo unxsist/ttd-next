@@ -392,10 +392,21 @@ namespace
 
 wbg::Result UWbGame::Exec(const wbg::Cmd& Cmd)
 {
+	++ExecSerial;
 	// The build animation's ripple starts at the command's first tile (a drag's start, the first point of a land drag).
 	const FVector2D Origin = (Cmd.kind == wbg::CmdKind::Raise || Cmd.kind == wbg::CmdKind::Lower) && Cmd.points.size() > 0
 		? FVector2D(Cmd.points[0].x - 0.5, Cmd.points[0].y - 0.5) : FVector2D(Cmd.x, Cmd.y);
 	Fx->SetNext(Origin, 1.0f, false);
+	// step 3 round 2 (the newcomer's finding 6): a station built where the guide wanted one: the place it was to serve
+	uint32 WantSite = 0;
+	EWbSiteKind WantKind = EWbSiteKind::Works;
+	if (Cmd.kind == wbg::CmdKind::BuildStation && ChainPtr)
+	{
+		for (const FWbGuideRing& Rg : ChainPtr->Guide().Rings)
+		{
+			if (!WantSite && (Rg.Kind == FName(TEXT("source")) || Rg.Kind == FName(TEXT("works")))) { WantSite = Rg.Id; WantKind = Rg.Kind == FName(TEXT("source")) ? EWbSiteKind::Source : EWbSiteKind::Works; }
+		}
+	}
 	const double TExec0 = FPlatformTime::Seconds();     // fix-2a: what a build costs on the game thread, step by step
 	const wbg::Result R = CoreSim->exec(Cmd);
 	const double TExec1 = FPlatformTime::Seconds();
@@ -413,6 +424,25 @@ wbg::Result UWbGame::Exec(const wbg::Cmd& Cmd)
 	const double TExec3 = FPlatformTime::Seconds();
 	ToolsPtr->Invalidate();
 	const double TExec4 = FPlatformTime::Seconds();
+	if (R.ok && Cmd.kind == wbg::CmdKind::BuildStation && ChainDraw)
+	{
+		// its reach flashes on the land (red when the place the guide meant lies outside it; that place's badge rings red)
+		const FIntRect Area(FMath::Min(Cmd.x, Cmd.x1), FMath::Min(Cmd.y, Cmd.y1), FMath::Max(Cmd.x, Cmd.x1) + 1, FMath::Max(Cmd.y, Cmd.y1) + 1);
+		const int32 Rc = int32(wbg::Core::reach());
+		const FIntRect Reach(Area.Min - FIntPoint(Rc, Rc), Area.Max + FIntPoint(Rc, Rc));
+		bool bMiss = false;
+		if (WantSite && ChainPtr)
+		{
+			for (const FWbSite& St : ChainPtr->Sites())
+			{
+				if (St.Id != WantSite || St.Kind != WantKind) { continue; }
+				bMiss = !(St.Tiles.Min.X < Reach.Max.X && St.Tiles.Max.X > Reach.Min.X && St.Tiles.Min.Y < Reach.Max.Y && St.Tiles.Max.Y > Reach.Min.Y);
+			}
+		}
+		ChainDraw->FlashReach(Area, bMiss);
+		if (bMiss && HudPtr) { HudPtr->ReachMissAt = FPlatformTime::Seconds(); HudPtr->ReachMissWorks = WantSite; HudPtr->ReachMissKind = uint8(WantKind); }
+		UE_LOG(LogWb, Display, TEXT("LogWb: station built: its reach flashes%s"), bMiss ? TEXT(" red (the place the guide meant is outside it)") : TEXT(""));
+	}
 	if (R.ok)
 	{
 		UE_LOG(LogWb, Display, TEXT("LogWb: build cost %.1f ms: core %.1f, sound %.1f, redraw %.1f (%s), tools %.1f"), (TExec4 - TExec0) * 1000.0, (TExec1 - TExec0) * 1000.0,
@@ -644,6 +674,7 @@ bool UWbGame::OnMouse(int32 Kind, int32 Button, const FVector2f& Px, bool bCtrl,
 		if (bMiddleDrag) { Rig->Turn(Px); }
 		return false;
 	}
+	if (Kind == 1 && ChainPtr) { ChainPtr->TurnCameraCancel(); }     // step 3 round 2: a click cancels the turn's camera glide
 	// The interface first: a press on a pane is the interface's, and so is its release.
 	if (HudPtr->Mouse(Kind, Button, Px)) { return true; }
 	if (Screen != EWbScreen::None) { return true; }
@@ -712,11 +743,13 @@ bool UWbGame::OnKey(const FKey& Key, bool bDown, bool bCtrl, bool bShift, bool b
 		return true;
 	}
 	Held.Add(Key);
+	if (ChainPtr) { ChainPtr->TurnCameraCancel(); }     // step 3 round 2: a key cancels the turn's camera glide
 	if (bRepeat) { return true; }
 	if (FWbSaveUi::Key(this, Key, bCtrl, bShift)) { Held.Remove(Key); return true; }     // 2b ui-age: Ctrl+Shift+S (the slots); Esc and Enter while the screen of saves is up
 	if (Key == EKeys::Escape)
 	{
 		if (Screen == EWbScreen::None && ChainPtr && ChainPtr->Turn().bOn && !ChainPtr->Turn().bSkipped) { ChainPtr->TurnSkip(); }     // step 3: the turn of an age first (its end state at once)
+		else if (Screen == EWbScreen::None && FPlatformTime::Seconds() - PickEndedAt < 1.5) { PickEndedAt = -1e9; }     // step 3 round 2: the Esc meant for the picking that has just ended by itself
 		else if (Screen == EWbScreen::None && HudPtr && HudPtr->IsStockPanelOpen()) { HudPtr->StockPanelOpen(false); }     // n4-stock: the stock panel first
 		else if (Screen == EWbScreen::Settings) { SetScreen(ScreenBack); }
 		else if (Screen == EWbScreen::Menu) { if (bInGame) { SetScreen(EWbScreen::None); } }
@@ -804,7 +837,15 @@ wbg::Result UWbGame::PanelExec(const wbg::Cmd& Cmd)
 	ToolsPtr->bLastExecOk = R.ok;
 	++ToolsPtr->ExecCount;
 	if (R.ok && Cmd.kind == wbg::CmdKind::CloneTrain && R.train) { Depot = CoreSim->train(R.train).depot; }
-	if (!R.ok) { HudPtr->Toast(FString(UTF8_TO_TCHAR(R.text.c_str())), 2.5f); }
+	if (!R.ok && !R.missing.empty())
+	{
+		// step 3 round 2 (the second tester's moment 1): refused for want of goods: no sentence; the wells of the goods
+		// that are short pulse red on the tray, and the tile shows how much of its price the stock holds
+		HudPtr->ShortGoods.Reset();
+		for (const wbg::GoodShort& Gs : R.missing) { HudPtr->ShortGoods.Add(int32(Gs.good)); }
+		HudPtr->ShortAt = FPlatformTime::Seconds();
+	}
+	else if (!R.ok) { HudPtr->Toast(FString(UTF8_TO_TCHAR(R.text.c_str())), 2.5f); }
 	else if (!FWbTools::CostText(R).IsEmpty())
 	{
 		// 2a: the goods it cost rise from the depot as a build's do from the pointer (no money any more)
@@ -827,8 +868,12 @@ void UWbGame::AddOrderPicked(uint32 Station, uint32 Depot)
 	C.index = SelOrder;   // insert before the selected line, else at the end
 	C.flag = Depot != 0;
 	C.target = Depot ? Depot : Station;
+	const size_t Before = CoreSim->orders(PanelId).size();
 	const wbg::Result R = PanelExec(C);
 	if (R.ok && SelOrder >= 0) { ++SelOrder; }
+	// step 3 round 2 (the newcomer's finding 7): a new train's second stop ends the picking by itself (a further click
+	// on the map added a third stop); an Esc pressed just after does nothing more (the card stays open)
+	if (R.ok && Before == 1 && ToolsPtr->GetTool() == EWbTool::Pick) { ToolsPtr->SetTool(EWbTool::None); PickEndedAt = FPlatformTime::Seconds(); }
 }
 
 FString UWbGame::StationName(uint32 Id) const
@@ -898,6 +943,7 @@ bool UWbGame::ClickWorld()
 		// round 2: the station, line or depot ghost (a tile round it counts)
 		const FIntRect NearCmd(Gd.CmdTiles.Min - FIntPoint(1, 1), Gd.CmdTiles.Max + FIntPoint(1, 1));
 		if (Gd.CmdKind != 0 && !Gd.bQuiet && NearCmd.Contains(T.HoverTile) && !Ti.depot && !Ti.station) { Action(TEXT("ghost_build")); return true; }
+		if (T.OnHintLine() && !Ti.depot && !Ti.station) { Action(TEXT("hint_build")); return true; }     // step 3 round 2: the dotted way
 	}
 	if (Ti.depot) { OpenPanel(EWbPanel::Depot, Ti.depot); return true; }
 	if (Ti.station) { OpenPanel(EWbPanel::Station, Ti.station); return true; }
@@ -935,6 +981,11 @@ void UWbGame::Action(FName Id)
 	else if (S == TEXT("dock_close")) { ClosePanel(); }
 	else if (S.StartsWith(TEXT("open_train_"))) { OpenPanel(EWbPanel::Train, uint32(FCString::Atoi(*S.RightChop(11)))); }
 	else if (S.StartsWith(TEXT("open_station_"))) { OpenPanel(EWbPanel::Station, uint32(FCString::Atoi(*S.RightChop(13)))); }
+	else if (S.StartsWith(TEXT("pit_go_")) && Rig)     // step 3 round 2: a new clay pit's mark at the screen's edge: the camera there
+	{
+		TArray<FString> P; S.RightChop(7).ParseIntoArray(P, TEXT("_"));
+		if (P.Num() == 2) { Rig->Target().Focus.X = FCString::Atod(*P[0]); Rig->Target().Focus.Y = FCString::Atod(*P[1]); }
+	}
 	else if (S.StartsWith(TEXT("open_works_"))) { OpenPanel(EWbPanel::Works, uint32(FCString::Atoi(*S.RightChop(11)))); }     // 2a ui-panels
 	else if (S == TEXT("link_station")) { if (T.GetTool() != EWbTool::Station || T.IsRemove()) { T.SetRemove(false); T.SetTool(EWbTool::Station); } }     // 2b ui-age: a card's missing station is the button for it
 	else if (S.StartsWith(TEXT("open_town_"))) { OpenPanel(EWbPanel::Town, uint32(FCString::Atoi(*S.RightChop(10)))); }     // 2b ui-age: a town's card

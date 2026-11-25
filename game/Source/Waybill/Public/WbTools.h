@@ -34,6 +34,18 @@ public:
 	FIntRect WorksTiles() const;
 	/** n5-first: the Works tool points at the guide's ghost (its click builds the ghost where it stands). */
 	bool OnGuideGhost() const;
+	/** Step 3 round 2 (the newcomer's finding 1): the tool in hand is the guide's ghost's own (the Station tool for a
+	 *  station ghost, Track for the line, Depot for the depot) ... */
+	bool IsCmdGhostTool() const;
+	/** ... and the pointer is on the ghost (a tile round it counts): the preview is the ghost, one click builds it. */
+	bool OnCmdGhost() const;
+	/** ... the pointer is on the guide's dotted way (a tile round it counts), with no tool or the Track tool: one click
+	 *  builds it (the newcomer's finding 2). */
+	bool OnHintLine() const;
+	/** step 3 round 2 (the newcomer's finding 2): the platforms' open ends: the tile beyond each platform's end along its
+	 *  axis with no track there along that axis (Dir: the way out, as a tile step). Kept per map revision. */
+	struct FOpenEnd { FIntPoint Tile; FIntPoint Dir; };
+	const TArray<FOpenEnd>& OpenEnds() const;
 	/** Add stop: the station or depot under the pointer (0 none) while picking orders. */
 	uint32 PickStation = 0, PickDepot = 0;
 	/** 1c: the signal tool's kind (path first and default), the Suggest mode, the drag's spacing in tiles. */
@@ -112,6 +124,7 @@ private:
 	bool bRemove = false;
 	bool bCtrlDrag = false;
 	bool bDragging = false;
+	int32 GhostPress = 0;     // step 3 round 2: the press was on the guide's ghost (1) or its dotted way (2): a click there builds it
 	FIntPoint DragStart = FIntPoint(-1, -1);
 	int32 DragFx = 128, DragFy = 128;
 	TArray<FIntPoint> DragPoints;     // raise and lower: the points passed
@@ -120,4 +133,6 @@ private:
 	wbg::Cmd Last;
 	uint64 LastRevision = 0;
 	bool bLastValid = false;
+	mutable TArray<FOpenEnd> OpenEndsV;
+	mutable uint64 OpenEndsRev = ~0ull;
 };

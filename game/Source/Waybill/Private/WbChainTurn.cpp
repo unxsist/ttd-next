@@ -13,11 +13,16 @@
 #include "WbChain.h"
 #include "WbCommon.h"
 #include "WbCore.h"
+#include "WbCover.h"
+#include "WbLand.h"
 #include "WbGame.h"
 #include "WbTune.h"
+#include "WbTools.h"
 
 namespace
 {
+	float WbTurnEase(float X) { return X * X * (3.0f - 2.0f * X); }     // smooth in and out
+
 	/** How many inner rings of a town re-dress (rule 24: a village one, a town two, a city three; a hamlet none), as
 	 *  the core's house zones count them (0 the centre). Used only by the staging (the core decides in a real turn). */
 	int32 RedressZones(EWbTownTier Tier)
@@ -74,10 +79,32 @@ void FWbChain::TurnBegin(int32 NewAge, bool bReal)
 			New.Add({ FVector2D::Distance(Mid, Tn.Focus), S.Id });
 		}
 		New.Sort([](const TPair<double, uint32>& A, const TPair<double, uint32>& B) { return A.Key < B.Key; });
+		// (the new pits' ground: the cover there drawn again, so no tree of before stands in a pit)
+		if (bReal && Game->GetLand() && Game->GetLand()->GetCover()) { for (const FWbSite& S : SitesV) { if (S.Kind == EWbSiteKind::Source && S.KindId == TEXT("clay_pit")) { Game->GetLand()->GetCover()->RebuildArea(S.Tiles); } } }
 		for (int32 I = 0; I < New.Num(); ++I) { Tn.Sources.Add(New[I].Value, New.Num() > 1 ? S0 + (S1 - S0) * float(I) / float(New.Num() - 1) : S0); }
 	}
 	UE_LOG(LogWb, Display, TEXT("LogWb: turn %llu into age %d (%s): %d houses in %d towns, %d new sources"), Tn.Serial, Tn.Age + 1, bReal ? TEXT("the core's") : TEXT("staged"),
 		Tn.Houses.Num(), Tn.Towns.Num(), Tn.Sources.Num());
+	// step 3 round 2 : with no tool in hand the camera glides to the nearest town that
+	// re-dresses, a little closer than the view was, holds through the wave and glides back as the goal card returns
+	if (Tu.F(TEXT("turn.camera"), 1.0f) > 0.5f && Game->Tools().GetTool() == EWbTool::None && Game->GetRig() && Tn.Towns.Num() > 0)
+	{
+		// the town the gate's wave is biggest in (the largest that re-dresses: the rings and the bells play there)
+		const FWbTown* Best = nullptr; int32 Bh = -1;
+		for (const auto& KV : Tn.Towns) { if (const FWbTown* T = Town(KV.Key)) { if (T->Houses > Bh) { Bh = T->Houses; Best = T; } } }
+		if (Best)
+		{
+			AWbCameraRig* Rig = Game->GetRig();
+			Tn.bCam = true;
+			Tn.CamFocus0 = Rig->Target().Focus; Tn.CamDist0 = Rig->Target().Dist;
+			Tn.CamFocus1 = Wb::ToUE(Best->Centre.X + 0.5, Best->Centre.Y + 0.5, 0.0); Tn.CamFocus1.Z = Tn.CamFocus0.Z;
+			// about 16 tiles across for the wave (turn.camera_tiles), never further out than the view was
+			const double Across0 = FMath::Max(1.0, Rig->TilesAcross());
+			Tn.CamDist1 = FMath::Min(Tn.CamDist0, Tn.CamDist0 * Tu.F(TEXT("turn.camera_tiles"), 16.0f) / Across0);
+			Tn.CamAcross0 = Across0;
+			Tn.CamWrote = Tn.CamFocus0; Tn.CamWroteDist = Tn.CamDist0;
+		}
+	}
 	UWbAudio::TurnMusic(true);
 }
 
@@ -117,6 +144,55 @@ void FWbChain::TickTurn(float Dt)
 			const FWbTown* T = Town(KV.Key);
 			if (!T || FVector2D::Distance(FVector2D(T->Centre.X, T->Centre.Y), Tn.Focus) > Across * 0.75) { continue; }
 			UWbAudio::Cue(TEXT("age2/bells_town"), Wb::ToUE(T->Centre.X + 0.5, T->Centre.Y + 0.5, 1.0), 0.8f, KV.Key);
+		}
+	}
+	// the camera's glide: out in 1.5 s, held through the wave, back from the goal card's return (7.0 s) in 1.5 s; the
+	// player's own move (the target no longer where it was put) cancels it there
+	if (Tn.bCam && Game && Game->GetRig())
+	{
+		FWbView& Tg = Game->GetRig()->Target();
+		if (Tn.bSkipped || FVector::Dist2D(Tg.Focus, Tn.CamWrote) > 1.0 || FMath::Abs(Tg.Dist - Tn.CamWroteDist) > 1.0) { Tn.bCam = false; }
+		else
+		{
+			// at the goal card's return: on to the guide's first thing to build, the ghost and its source both in view,
+			// and the camera stays there (none: back to where it was)
+			if (!Tn.bCam2Set && Tn.T >= 6.9f)
+			{
+				Tn.bCam2Set = true;
+				const FWbGuide& Gd = GuideV;
+				if ((Gd.bGhost || Gd.CmdKind != 0) && Gd.bGoTo)
+				{
+					FVector C2 = Gd.GoTo;
+					double Span = 10.0;     // tiles between what must be in view
+					for (const FWbGuideRing& Rg : Gd.Rings)
+					{
+						if (Rg.Kind != FName(TEXT("source")) && Rg.Kind != FName(TEXT("works"))) { continue; }
+						Span = FMath::Max(Span, FVector::Dist2D(Rg.World, Gd.GoTo) / Wb::TileUU + 8.0);
+						C2 = (Gd.GoTo + Rg.World) * 0.5;
+						break;
+					}
+					Tn.bCam2 = true;
+					Tn.CamFocus2 = FVector(C2.X, C2.Y, Tn.CamFocus0.Z);
+					Tn.CamDist2 = FMath::Min(Tn.CamDist0, Tn.CamDist0 * FMath::Clamp(Span * 1.6, 18.0, 40.0) / FMath::Max(1.0, Tn.CamAcross0));
+				}
+			}
+			const float Out = WbTurnEase(FMath::Clamp(Tn.T / 1.5f, 0.0f, 1.0f)), Back = WbTurnEase(FMath::Clamp((Tn.T - 7.0f) / 1.5f, 0.0f, 1.0f));
+			FVector F; double Dd;
+			if (Tn.bCam2)
+			{
+				F = FMath::Lerp(FMath::Lerp(Tn.CamFocus0, Tn.CamFocus1, double(Out)), Tn.CamFocus2, double(Back));
+				Dd = FMath::Lerp(FMath::Lerp(Tn.CamDist0, Tn.CamDist1, double(Out)), Tn.CamDist2, double(Back));
+			}
+			else
+			{
+				const float K = Out * (1.0f - Back);
+				F = FMath::Lerp(Tn.CamFocus0, Tn.CamFocus1, double(K));
+				Dd = FMath::Lerp(Tn.CamDist0, Tn.CamDist1, double(K));
+			}
+			Tg.Focus.X = F.X; Tg.Focus.Y = F.Y;
+			Tg.Dist = Dd;
+			Tn.CamWrote = Tg.Focus; Tn.CamWroteDist = Tg.Dist;
+			if (Tn.T >= 8.5f) { Tn.bCam = false; }
 		}
 	}
 	if (Tn.T >= Tn.Length)

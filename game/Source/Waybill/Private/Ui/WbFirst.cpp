@@ -15,6 +15,7 @@
 #include "WbCommon.h"
 #include "WbGame.h"
 #include "WbLand.h"
+#include "WbCover.h"
 #include "WbTools.h"
 #include "WbTrains.h"
 #include "WbTune.h"
@@ -139,6 +140,45 @@ void FWbHud::TroubleMarks()
 		S /= Scale;
 		if (S.X < -40.0f || S.Y < -40.0f || S.X > W + 40.0f || S.Y > H + 40.0f) { continue; }
 		TroubleBadge(T, S.X, S.Y - 18.0f, 36.0f, FName(*FString::Printf(TEXT("cure_%u"), T.Train)));
+		// step 3 round 2 (the newcomer's finding 5): wrong wagons: beside the mark, the wrong wagon crossed in red, an
+		// arrow, and the right wagon as a ghost ("this train cannot carry logs", not "logs are missing")
+		if (T.Kind == EWbTrouble::NothingToCarry && T.CureWagon != 0xFF)
+		{
+			const FWbChain& Ch = Game->Chain();
+			const wbg::TrainInfo Ti = Game->Core().train(T.Train);
+			FName Wrong, Right;
+			for (const FWbVehicleInfo& V : Ch.Vehicles()) { if (V.Kind == T.CureWagon) { Right = FName(*(TEXT("side_") + V.Picture.ToString())); } }
+			for (wbg::VehicleKind K : Ti.vehicles)
+			{
+				for (const FWbVehicleInfo& V : Ch.Vehicles()) { if (Wrong.IsNone() && V.Kind == uint8(K) && !V.bEngine && V.Good != T.Good) { Wrong = FName(*(TEXT("side_") + V.Picture.ToString())); } }
+			}
+			const float Ph = 22.0f, Aw = 12.0f;
+			const FWbUiPictures& Pics = FWbUiPictures::Get();
+			const float Ww = Wrong.IsNone() ? 0.0f : Ph * Pics.Aspect(Wrong), Rw = Right.IsNone() ? 0.0f : Ph * Pics.Aspect(Right);
+			if (Rw > 0.0f)
+			{
+				const float Wd = 8.0f + (Ww > 0.0f ? Ww + 4.0f + Aw + 4.0f : 0.0f) + Rw + 8.0f;
+				const FWbRect Cr(S.X + 22.0f, S.Y - 18.0f - (Ph + 8.0f) * 0.5f, Wd, Ph + 8.0f);
+				D.Shadow(Cr, FWbShadowLayer{ 0.0f, 1.0f, 3.0f, FWbCol(0.16f, 0.11f, 0.05f, 0.3f) }, 4.0f);
+				D.Card(Cr, 4.0f);
+				float Px = Cr.X + 8.0f;
+				if (Ww > 0.0f)
+				{
+					const FWbRect Wr(Px, Cr.Y + 4.0f, Ww, Ph);
+					D.PictureOr(Wrong, TEXT("goods"), Wr);
+					const FWbRect C = Wr.Inset(3.0f);
+					D.Lines({ FVector2f(C.X, C.Y), FVector2f(C.R(), C.B()) }, D.L.Neg, 2.5f);
+					D.Lines({ FVector2f(C.X, C.B()), FVector2f(C.R(), C.Y) }, D.L.Neg, 2.5f);
+					Px += Ww + 4.0f;
+					D.IconBold(FName(TEXT("arrow_right")), Px, Cr.Y + (Cr.H - Aw) * 0.5f, Aw, D.L.Ink2, 0.5f);
+					Px += Aw + 4.0f;
+				}
+				const FWbRect Rr(Px, Cr.Y + 4.0f, Rw, Ph);
+				D.PictureOr(Right, TEXT("goods"), Rr, false, 0.5f);
+				D.Stroke(Rr.Inset(-1.5f), D.L.Accent, 3.0f, 1.5f, false);
+				Panes.Add(Cr);
+			}
+		}
 		// a small pointer down to the engine
 		D.Lines({ FVector2f(S.X - 4.0f, S.Y), FVector2f(S.X, S.Y + 5.0f), FVector2f(S.X + 4.0f, S.Y) }, D.L.Neg, 2.0f);
 	}
@@ -168,6 +208,8 @@ void FWbHud::GuideGhost()
 	if (Key == GhostShownKey) { return; }
 	GhostShownKey = Key;
 	Cd->ShowSuggest(bShow, Gd.GhostKind, Gd.GhostTiles, Gd.GhostTurn);
+	// step 3 round 2 (the second tester's moment 8): the trees on the ghost's tiles go while it stands (building clears them)
+	if (Game->GetLand() && Game->GetLand()->GetCover()) { Game->GetLand()->GetCover()->SetHidden(bShow ? Gd.GhostTiles : FIntRect(0, 0, 0, 0)); }
 }
 
 void FWbHud::StationReachCard(float X, float& Y)
@@ -205,22 +247,69 @@ void FWbHud::StationReachCard(float X, float& Y)
 	Y = R.B() + 6.0f;
 }
 
+void FWbHud::OpenEndMarks()
+{
+	// step 3 round 2 (the newcomer's finding 2): with the Track tool in hand, every platform's open end carries a small
+	// teal chevron pointing out of it (a drag that ends within a tile of it joins it)
+	const FWbTools& T = Game->Tools();
+	if (T.GetTool() != EWbTool::Track || T.IsRemove() || !Game->GetRig() || !Game->GetLand()) { return; }
+	const float B = 0.5f + 0.5f * FMath::Sin(float(FPlatformTime::Seconds()) * 2.0f * PI / 1.4f);
+	for (const FWbTools::FOpenEnd& E : T.OpenEnds())
+	{
+		const double Cx = E.Tile.X + 0.5, Cy = E.Tile.Y + 0.5;
+		FVector2f P, Q;
+		if (!Game->GetRig()->Project(Wb::ToUE(Cx, Cy, Game->GetLand()->SurfaceLevel(Cx, Cy)), P)) { continue; }
+		if (!Game->GetRig()->Project(Wb::ToUE(Cx + E.Dir.X * 0.5, Cy + E.Dir.Y * 0.5, Game->GetLand()->SurfaceLevel(Cx + E.Dir.X * 0.5, Cy + E.Dir.Y * 0.5)), Q)) { continue; }
+		P /= Scale; Q /= Scale;
+		if (P.X < -20.0f || P.Y < -20.0f || P.X > W + 20.0f || P.Y > H + 20.0f) { continue; }
+		FVector2f Dv = Q - P;
+		if (Dv.SizeSquared() < 1e-3f) { continue; }
+		Dv.Normalize();
+		const FVector2f Nv(-Dv.Y, Dv.X);
+		const float Sz = 9.0f;
+		const FVector2f Tip = P + Dv * (Sz + 3.0f * B);
+		D.Lines({ Tip - Dv * Sz + Nv * Sz * 0.8f, Tip, Tip - Dv * Sz - Nv * Sz * 0.8f }, D.L.Accent.WithA(0.9f), 3.0f);
+		D.Fill(FWbRect(P.X - 3.5f, P.Y - 3.5f, 7.0f, 7.0f), D.L.Accent.WithA(0.9f), 3.5f);
+	}
+}
+
+void FWbHud::GuideToolTarget()
+{
+	// step 3 round 2 (the newcomer's finding 1): the ghost's own tool is in hand and the pointer is elsewhere: the ghost
+	// stays marked where it stands (its ring and chevron), the target of the tool; over it the tool's preview becomes it
+	const FWbTools& T = Game->Tools();
+	if (!T.IsCmdGhostTool() || T.OnCmdGhost() || T.IsDragging()) { return; }
+	const FWbGuide& Gd = Game->Chain().Guide();
+	const FIntRect& R = Gd.CmdTiles;
+	const double Cx = (R.Min.X + R.Max.X) * 0.5, Cy = (R.Min.Y + R.Max.Y) * 0.5;
+	GuideMarkOne(Wb::ToUE(Cx, Cy, Game->GetLand() ? Game->GetLand()->SurfaceLevel(Cx, Cy) : 0.0), R, 3);
+}
+
 void FWbHud::GuideHintLine()
 {
 	// n5-first round 2: no line could be suggested between the camp's station and the sawmill's: a dotted line on the
 	// land between their nearest ends (it builds nothing; the track tool lays it)
 	const FWbGuide& Gd = Game->Chain().Guide();
 	if (!Gd.bHintLine || Gd.bQuiet || !Game->GetRig() || !Game->GetLand()) { return; }
-	const double Len = FVector2D::Distance(Gd.HintA, Gd.HintB);
-	const int32 N = FMath::Clamp(FMath::RoundToInt(Len * 2.0), 2, 400);
+	// step 3 round 2 (the newcomer's finding 2): along the way's own runs and curves when one fits (one click on it builds
+	// them: under the pointer the dots grow and brighten); else the straight line between the two ends, as before
+	const bool bOn = Game->Tools().OnHintLine();
 	const float Phase = float(FMath::Fmod(Now * 1.2, 1.0));
-	for (int32 i = 0; i < N; ++i)
+	TArray<TPair<FVector2D, FVector2D>> Segs;
+	for (const FWbGuideCmd& G : Gd.HintCmds) { Segs.Add({ FVector2D(G.X + 0.5, G.Y + 0.5), FVector2D(G.X1 + 0.5, G.Y1 + 0.5) }); }
+	if (Segs.Num() == 0) { Segs.Add({ Gd.HintA, Gd.HintB }); }
+	for (const TPair<FVector2D, FVector2D>& Sg : Segs)
 	{
-		const double T = (double(i) + Phase) / double(N);
-		const FVector2D M = FMath::Lerp(Gd.HintA, Gd.HintB, T);
-		FVector2f S;
-		if (!Game->GetRig()->Project(Wb::ToUE(M.X, M.Y, Game->GetLand()->SurfaceLevel(M.X, M.Y)), S)) { continue; }
-		S /= Scale;
-		D.NewDot(S.X, S.Y, 3.5f);     // the shared teal dot with its ivory ring (ticket's look)
+		const double Len = FVector2D::Distance(Sg.Key, Sg.Value);
+		const int32 N = FMath::Clamp(FMath::RoundToInt(Len * 2.0), 1, 400);
+		for (int32 i = 0; i < N; ++i)
+		{
+			const double T = (double(i) + Phase) / double(N);
+			const FVector2D M = FMath::Lerp(Sg.Key, Sg.Value, T);
+			FVector2f S;
+			if (!Game->GetRig()->Project(Wb::ToUE(M.X, M.Y, Game->GetLand()->SurfaceLevel(M.X, M.Y)), S)) { continue; }
+			S /= Scale;
+			D.NewDot(S.X, S.Y, bOn ? 5.5f : 3.5f);     // the shared teal dot with its ivory ring (ticket's look)
+		}
 	}
 }

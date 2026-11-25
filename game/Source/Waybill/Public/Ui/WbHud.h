@@ -44,6 +44,19 @@ class WAYBILL_API FWbHud
 {
 public:
 	explicit FWbHud(UWbGame* InGame) : Game(InGame) {}
+	/** step 3 round 2 (the newcomer's finding 6): a station was built that does not reach the place the guide meant (its
+	 *  badge rings red for a while). */
+	double ReachMissAt = -1e9;
+	uint32 ReachMissWorks = 0;
+	uint8 ReachMissKind = 0;     // EWbSiteKind
+	/** step 3 round 2: the nearest clay pit off the screen during the turn's rings (the eye button flies there). */
+	FVector TurnPitGo = FVector::ZeroVector;
+	float TurnPitGoDist = 0.0f;
+	double TurnPitGoAt = -1e9;
+	/** step 3 round 2 (the second tester's moment 1): goods a purchase or build was refused for, and when: their tray
+	 *  wells pulse red for a moment. */
+	TArray<int32> ShortGoods;
+	double ShortAt = -1e9;
 	bool Init(FString& OutError);
 	/** One frame: lays out and draws everything (device size in pixels), then hands the list to Slate. */
 	void Paint(FSlateWindowElementList& Out, int32& Layer, const FVector2f& Origin, const FVector2f& DeviceSize, float Dt);
@@ -161,6 +174,8 @@ private:
 	void TroubleMarks();          // a mark over each train that cannot do its job (a click: its cure)
 	void GuideGhost();            // the guide's ghost of a works in the world (AWbChainDraw::ShowSuggest)
 	void GuideHintLine();         // round 2: a dotted line between two stations when no line could be suggested
+	void GuideToolTarget();     // step 3 round 2: the ghost marked while its own tool is in hand and the pointer elsewhere
+	void OpenEndMarks();     // step 3 round 2: the platforms' open ends while the Track tool is in hand
 	/** The next button: a soft glow, a steady teal ring and a chevron bobbing over it. Radius: the button's corner. */
 	void GuideCue(const FWbRect& R, float Radius = -1.0f, int32 Index = 0, bool bChevron = true);     // bChevron false: a tile in a grid (the chevron would sit on the tile above)
 	void TroubleBadge(const FWbTrainTrouble& T, float Cx, float Cy, float Size, FName Id);

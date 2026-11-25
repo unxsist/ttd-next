@@ -355,4 +355,34 @@ xtype age2_smoke
 xkey Enter
 waitsec 1
 expect screen none
+# ---- 8. the shipped game "The first age, at its gate" : listed first on the load screen,
+# it loads (the first age), and at Fast its gate opens: the turn within about two minutes ----
+action menu_load
+waitsec 1.5
+expect control saves_ready_gate
+expect control saves_ready_late
+jshot age2_smoke_ready_listed
+xmouse ui:saves_ready_gate
+wait 4
+xclick
+waitsec 3
+expect age_now = 1
+expect screen none
+speed 4
+until agenow 2 0 150
+speed 1
+expect age_now = 2
+expect turn on = 1
+jshot age2_smoke_ready_turn
+# the second shipped game, "The second age, its engines": listed, it loads into the second age with its trains
+waitsec 9
+action menu_load
+waitsec 1.5
+xmouse ui:saves_ready_late
+wait 4
+xclick
+waitsec 4
+expect age_now = 2
+expect screen none
+jshot age2_smoke_ready_late
 quit

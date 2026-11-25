@@ -1,0 +1,31 @@
+# Step 3 round 2 (game-age2): a save for the game's own iron-to-steel play (smoke script age2_steel.txt). The second
+# age played lean as core/tests/scripts/age2-first.txt does, stopped where the steelworks may be built: Steel open,
+# 300 bricks and timber for two tank engines in the stock, no steelworks yet. Written as hex text to
+# game/Content/Data/save_s3_steel.hex (tools/game/saves/make_steel_ready.sh).
+#   wb_headless --seed 1 --towns 1 --rivers 1 --fields 1 --camps 1 --mines 1 --script tools/game/saves/steel_ready.txt
+include ../../../core/tests/scripts/age-first.txt
+expect age 2
+focus 100 90
+untilstock timber 120 30000
+routebuild y a12 fit brickworks
+nameline clay1
+lineworks brickworks
+expect ok
+linetrain tank clay 4 full
+untilmade bricks 1 30000
+untilstock timber 120 30000
+routebuild t1:8 t2:8
+nameline people2
+linetrain tank coach 3
+untilnode 12 200000
+untilstock timber 120 30000
+routebuild y Wbrickworks|a12 fit brickworks
+nameline clay2
+lineworks brickworks
+untilstock timber 120 30000
+linetrain tank clay 4 full
+untilnode 13 300000
+expect node 13 open
+untilstock bricks 320 60000
+untilstock timber 260 60000
+save steel_ready.sav

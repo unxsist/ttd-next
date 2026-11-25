@@ -46,6 +46,12 @@ public:
 	void RebuildAll();
 	/** One block of Block x Block tiles. */
 	void RebuildBlock(int32 Bx, int32 By);
+	/** step 3 round 2: the blocks under an area of tiles again (a source that came with the turn of an age). */
+	void RebuildArea(const FIntRect& Tiles);
+	/** step 3 round 2 (the second tester's moment 8): nothing grows on these tiles while a guide's works ghost stands
+	 *  there, as building will clear them (an empty rect: none). Rebuilds the blocks it touches when it changes. */
+	void SetHidden(const FIntRect& Tiles);
+	FIntRect Hidden = FIntRect(0, 0, 0, 0);
 	/** Pushes the wind and the cover's fade distances from tune.txt into MPC_Wind. */
 	void ApplyWind();
 	virtual void Tick(float DeltaSeconds) override;

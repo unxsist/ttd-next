@@ -354,6 +354,38 @@ bool FWbChain::LoadFrom(FName Id, FString* Why)
 	return true;
 }
 
+bool FWbChain::LoadReadyGate(FString* Why, bool bLate)
+{
+	if (!Game) { return false; }
+	std::vector<uint8> B;
+	if (!bLate) { B = wbg::Core::test_fixture("m11"); }
+	else
+	{
+		// the second one: a save kept as hex text in Content/Data (written by the core's headless,
+		// tools/game/saves/age2_late.txt)
+		FString Text;
+		if (FFileHelper::LoadFileToString(Text, *(Wb::DataDir() / TEXT("save_s3_age2_late.hex"))))
+		{
+			TArray<FString> Lines;
+			Text.ParseIntoArrayLines(Lines);
+			auto Nib = [](TCHAR Ch) { return uint8(Ch <= TEXT('9') ? Ch - TEXT('0') : (Ch | 0x20) - TEXT('a') + 10); };
+			for (const FString& L : Lines) { if (L.StartsWith(TEXT("#"))) { continue; } for (int32 i = 0; i + 1 < L.Len(); i += 2) { B.push_back(uint8(Nib(L[i]) << 4 | Nib(L[i + 1]))); } }
+		}
+	}
+	const FString File = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / TEXT("Ready") / (bLate ? TEXT("second_age_engines.wbsave") : TEXT("first_age_gate.wbsave")));
+	if (B.empty() || !FFileHelper::SaveArrayToFile(TArrayView<const uint8>(B.data(), int32(B.size())), *File)) { if (Why) { *Why = TEXT("This save cannot be read."); } return false; }
+	if (!Game->LoadGame(File)) { if (Why) { *Why = TEXT("This save cannot be read."); } return false; }
+	if (Game->GetWarmup()) { Game->GetWarmup()->EndTitle(); }
+	FWbSaveState& St = FWbSaveImpl::State(*this);
+	St.SinceAuto = 0.0;
+	St.TickAtSave = Game->Core().tick(); St.bHaveTick = true;
+	bSaveOpen = false;
+	bReadyCamPending = true;
+	Game->EnterGame();
+	UE_LOG(LogWb, Display, TEXT("LogWb: loaded the ready game: %s"), bLate ? TEXT("the second age, its engines") : TEXT("the first age, at its gate"));
+	return true;
+}
+
 bool FWbChain::OnShot(int32 Width, int32 Height, const TArray<FColor>& Pixels)
 {
 	FWbSaveState& St = FWbSaveImpl::State(*this);
@@ -410,6 +442,14 @@ void FWbChain::TickSaves(float Dt)
 	if (!Game) { return; }
 	FWbSaveState& St = FWbSaveImpl::State(*this);
 	if (!St.bScanned) { FWbSaveImpl::Scan(*this); }
+	// the ready game: once its towns are known, the camera on the largest (trains running through it)
+	if (bReadyCamPending && TownsV.Num() > 0 && Game->GetRig())
+	{
+		bReadyCamPending = false;
+		const FWbTown* Big = nullptr;
+		for (const FWbTown& T : TownsV) { if (!Big || T.Houses > Big->Houses) { Big = &T; } }
+		if (Big) { const FVector F = Wb::ToUE(Big->Centre.X + 0.5, Big->Centre.Y + 0.5, 0.0); Game->GetRig()->Target().Focus.X = F.X; Game->GetRig()->Target().Focus.Y = F.Y; }
+	}
 	// a new map: nothing of it is saved yet
 	const uint64 TickNow = Game->Core().tick();
 	if (TickNow < St.LastTick && !(St.bHaveTick && St.TickAtSave == TickNow)) { St.bHaveTick = false; St.SinceAuto = 0.0; }
@@ -445,6 +485,8 @@ bool FWbChain::ActionSave(const FString& Id)
 	if (Id == TEXT("save_auto")) { SaveTo(TEXT("auto_0")); return true; }
 	if (Id.StartsWith(TEXT("save_slot_"))) { SaveTo(FName(*Id.RightChop(5))); return true; }
 	if (Id == TEXT("save_continue")) { LoadFrom(TEXT("latest")); return true; }
+	if (Id == TEXT("load_ready_gate")) { LoadReadyGate(); return true; }
+	if (Id == TEXT("load_ready_late")) { LoadReadyGate(nullptr, true); return true; }
 	if (Id.StartsWith(TEXT("load_slot_")) || Id.StartsWith(TEXT("load_auto_"))) { LoadFrom(FName(*Id.RightChop(5))); return true; }
 	if (Id.StartsWith(TEXT("save_delete_")))
 	{

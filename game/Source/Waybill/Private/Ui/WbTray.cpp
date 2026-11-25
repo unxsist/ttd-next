@@ -123,6 +123,17 @@ void FWbHud::GoalCard()
 	// the node being worked on, in full colour and large; a small padlock until it opens (only later nodes are dimmed)
 	D.PictureOr(Pic, TEXT("diagram"), Pr, N->State == EWbNodeState::Later);
 	if (N->State != EWbNodeState::Open) { D.Padlock(Pr.R() - 14.0f, Pr.B() - 14.0f, 14.0f); }
+	// step 3 round 2 (the newcomer's finding 9): the research button's own picture, small, in the picture's top corner:
+	// this card is the research's (a click opens the board); it glows when the node is done
+	{
+		const float Mr = 13.0f;
+		const FWbRect Mk(Pr.X + 2.0f, Pr.Y + 2.0f, 2.0f * Mr, 2.0f * Mr);
+		for (const FWbShadowLayer& Sh : L.ShadowTight) { D.Shadow(Mk, Sh, Mr); }
+		D.Fill(Mk, L.CardSolid, Mr);
+		D.Stroke(Mk, N->State == EWbNodeState::Open ? L.Accent : L.Edge, Mr, N->State == EWbNodeState::Open ? 1.5f : 1.0f, false);
+		D.PictureOr(TEXT("pic_research"), TEXT("diagram"), Mk.Inset(3.0f));
+		if (N->State == EWbNodeState::Open) { GuideCue(Mk.Inset(-2.0f), 0.0f, 2, false); }
+	}
 	D.Divider(R.X + Pw, R.Y + 14.0f, R.H - 28.0f);
 	// each deed: picture, numbers, bar
 	const float Dx = R.X + Pw + 14.0f, Dw = R.R() - 16.0f - Dx;
@@ -163,6 +174,8 @@ void FWbHud::GoalCard()
 		D.Progress(FWbRect(Bx, Y + 24.0f, BarW, L.ProgressH), Dd.Need > 0 ? float(Dd.Have) / float(Dd.Need) : 1.0f, 1.0f, WbKey(TEXT("goal_deed"), N->Index, i));
 		const FWbRect RowR(Dx, Y, Dw, Row);
 		GoalDeedRects.Add(RowR);
+		// step 3 round 2 (the newcomer's finding 3): the one deed left glows, as the next button does
+		if (Game->Chain().Guide().bOneLeft && !Dd.bDone && !Game->Chain().Guide().bFirst) { GuideCue(RowR.Inset(-3.0f), 0.0f, 2, false); }
 		const FName DeedId(*FString::Printf(TEXT("goal_deed_%d"), i));
 		Ctls.Add({ DeedId, RowR, false, true });
 		if (Dd.Good >= 0 && RowR.Contains(MouseRef)) { RecipeGood = Dd.Good; RecipeAnchor = R; bRecipeBelow = false; }     // how it is made

@@ -82,6 +82,14 @@ bool FWbChain::ScriptTile(const FString& Tok, FVector2D& Out) const
 		}
 		return false;
 	}
+	if (Tok.StartsWith(TEXT("hint:")))     // step 3 round 2: hint:N, the middle of the N-th run of the guide's dotted way
+	{
+		const int32 N = FCString::Atoi(*Tok.Mid(5));
+		if (!GuideV.HintCmds.IsValidIndex(N)) { return false; }
+		const FWbGuideCmd& G = GuideV.HintCmds[N];
+		Out = FVector2D((G.X + G.X1) * 0.5 + 0.5, (G.Y + G.Y1) * 0.5 + 0.5);
+		return true;
+	}
 	if (Tok == TEXT("depot:last"))     // step 3: the newest depot
 	{
 		uint32 Best = 0;
@@ -468,6 +476,27 @@ bool FWbChain::ScriptRun(const TArray<FString>& A, FString& OutError)
 		const FString File = Wb::OutDir() / TEXT("saves") / TEXT("from_hex.wbsave");
 		if (!FFileHelper::SaveArrayToFile(Bytes, *File) || !Game->LoadGame(File)) { OutError = TEXT("the save was refused"); return true; }
 		Game->EnterGame();
+		return true;
+	}
+	if (C == TEXT("chain") && Arg == TEXT("offghost") && A.Num() > 2)
+	{
+		// step 3 round 2: `chain offghost N`: the guide's station ghost moved N tiles across its platform (a newcomer's
+		// station placed beside where the game meant), its two ends as plan:off0 and plan:off1 for a drag
+		if (GuideV.CmdKind != int32(wbg::CmdKind::BuildStation)) { OutError = TEXT("chain offghost: no station ghost"); return true; }
+		const int32 N = FCString::Atoi(*A[2]);
+		const FIntRect& R = GuideV.CmdTiles;
+		const bool bX = R.Width() >= R.Height();     // the platform runs along x
+		// (the side where the core takes it: away from the works, a road, the water)
+		FIntPoint Off = bX ? FIntPoint(0, N) : FIntPoint(N, 0);
+		for (const int32 Tn : { N, -N, N + 1, -(N + 1) })
+		{
+			const FIntPoint O = bX ? FIntPoint(0, Tn) : FIntPoint(Tn, 0);
+			wbg::Cmd Cm; Cm.kind = wbg::CmdKind::BuildStation; Cm.x = GuideV.CmdX + O.X; Cm.y = GuideV.CmdY + O.Y; Cm.x1 = GuideV.CmdX1 + O.X; Cm.y1 = GuideV.CmdY1 + O.Y; Cm.dir = uint8(GuideV.CmdDir);
+			if (Game->Core().test(Cm).ok) { Off = O; break; }
+		}
+		const FIntPoint P0 = R.Min + Off, P1 = R.Max - FIntPoint(1, 1) + Off;
+		Plan.Add(TEXT("off0"), FVector2D(P0.X + 0.5, P0.Y + 0.5));
+		Plan.Add(TEXT("off1"), FVector2D(P1.X + 0.5, P1.Y + 0.5));
 		return true;
 	}
 	if (C == TEXT("chain") && Arg == TEXT("viaduct") && A.Num() > 2)

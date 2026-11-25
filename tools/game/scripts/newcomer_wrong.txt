@@ -1,0 +1,88 @@
+# Step 3 round 2 (game-age2): stills of the newcomer's findings 5, 8, 9 and the red drag (the notes of step 3-newcomer):
+# seed 7 through the player's New map, the first chain by its glows (xfollowto) up to the train; then the planned wrong
+# start (an engine and a coach, orders between the camp's station and the sawmill's), the wrong train's marks over the
+# train, in its panel and in the depot; a red track drag into the sawmill.
+#   tools/game/run.sh nw tools/game/scripts/newcomer_wrong.txt --res 3440x1440
+world camps 1
+world mines 1
+newmap_player 7
+waitsec 10
+speed 1
+xfollowto buy_train 30
+expect guide buy_train
+jshot nw_f9_goal_research_mark
+# ---- the depot: its panel, a line to it the first time; the buy tray: locked vehicles show their node
+xmouse ring:0
+xclick
+wait 6
+jshot nw_f8_depot_line
+xmouse ui:depot_new
+xclick
+wait 6
+jshot nw_f9_locked_show_node
+# ---- the wrong train: an engine and a coach
+xmouse ui:buy_0
+xclick
+wait 4
+xmouse ui:buy_2
+xclick
+wait 4
+xmouse ui:depot_open
+xclick
+wait 8
+chain cam takesst:logs -40 44
+wait 8
+xmouse ui:order_add
+xclick
+wait 4
+xmouse givesst:logs
+wait 4
+xclick
+wait 4
+xmouse takesst:logs
+wait 4
+xclick
+wait 8
+xmouse ui:train_go
+xclick
+wait 4
+speed 4
+waitsec 25
+speed 1
+expect trouble 1 nothing
+waitsec 2
+chain cam train:1 -40 30
+waitsec 2
+jshot nw_f5_wrong_over_train
+expect panel train
+jshot nw_f5_wrong_in_panel
+xfollow
+waitsec 1
+speed 4
+waitsec 30
+speed 1
+expect guide cure_wagons
+xfollow
+waitsec 1
+xfollow
+waitsec 1
+jshot nw_f5_wrong_in_depot
+xkey Escape
+wait 4
+# ---- a red track drag into the sawmill: what is in the way, crossed, at the pointer
+xmouse ui:tool_track
+xclick
+wait 6
+chain cam takesst:logs -40 30
+waitsec 1.5
+jshot nw_f2_open_ends
+xmouse takesst:logs
+wait 4
+xpress
+wait 4
+xmouse works:0
+wait 6
+jshot nw_f2_red_drag_reason
+xrelease
+wait 4
+quit

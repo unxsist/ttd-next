@@ -11,6 +11,7 @@
 // The interface draws it (Ui/WbFirst.cpp). Nothing here changes the game's state but through the player's own
 // commands (a click on the ghost is the Works tool's click).
 #include "WbChain.h"
+#include "Ui/WbHud.h"     // step 3 round 2: the turn's nearest new pit (guide_go)
 #include "WbCamera.h"
 #include "WbChainDraw.h"
 #include "WbCommon.h"
@@ -23,6 +24,7 @@
 /** What the first chain's fill remembers between frames. */
 struct FWbFirstState
 {
+	bool bFastSeen = false;                 // step 3 round 2 (finding 10): Fast was on once in this game: its glow is not shown again
 	TMap<uint32, uint8> KindWas;            // train -> the trouble's kind last frame
 	TMap<uint32, double> Since;             // train -> since when it holds
 	TMap<uint32, uint32> NewsOf;            // train -> the news id told for it
@@ -52,6 +54,7 @@ struct FWbFirstState
 	uint64 StationKey = ~0ull, StationRev = ~0ull; bool bStationOk = false; FIntRect StationTiles; int32 StationAxis = 0;
 	uint64 DepotKey = ~0ull, DepotRev = ~0ull; bool bDepotOk = false; FIntPoint DepotAt; int32 DepotExitAt = 3;
 	uint64 LinkRev = ~0ull; uint64 LinkKey = ~0ull; bool bLinked = false;
+	uint64 HintKey = ~0ull, HintRev = ~0ull; TArray<wbg::Cmd> HintCmds;     // step 3 round 2: the dotted way's pieces
 };
 
 class FWbFirstImpl
@@ -167,6 +170,51 @@ public:
 		wbg::Cmd T; T.kind = wbg::CmdKind::BuildTrack; T.x = A.X; T.y = A.Y; T.x1 = B.X; T.y1 = B.Y; T.piece = Axis == 0 ? wbg::PieceWE : wbg::PieceSN;
 		return T;
 	}
+	/** Step 3 round 2 (the newcomer's finding 2): a way of straight runs and curves from the tile beyond one platform end
+	 *  (A, leaving along axis Aa away from its station: DirA) to the tile beyond another (B, Ab, DirB): an L when the axes
+	 *  differ, a Z when they are the same; each piece asked of the core as the map is. False: no such way. */
+	static bool PathCmds(const wbg::Core& C, FIntPoint A, int32 Aa, int32 DirA, FIntPoint B, int32 Ab, int32 DirB, TArray<wbg::Cmd>& Out)
+	{
+		Out.Reset();
+		auto Curve = [](FIntPoint In, FIntPoint OutD) -> uint8
+		{
+			// enters against its motion, leaves along the new one: W 1 E 2 S 4 N 8 as bits, then the piece of the pair
+			const int32 Entry = In.X > 0 ? 1 : In.X < 0 ? 2 : In.Y > 0 ? 4 : 8;
+			const int32 Exit = OutD.X > 0 ? 2 : OutD.X < 0 ? 1 : OutD.Y > 0 ? 8 : 4;
+			const int32 M = Entry | Exit;
+			return uint8(M == (4 | 1) ? wbg::PieceSW : M == (4 | 2) ? wbg::PieceSE : M == (8 | 1) ? wbg::PieceNW : wbg::PieceNE);
+		};
+		auto Run = [&](FIntPoint P0, FIntPoint P1, int32 Axis) { Out.Add(TrackCmd(P0, P1, Axis)); };
+		auto Step = [](int32 Axis, int32 D) { return Axis == 0 ? FIntPoint(D, 0) : FIntPoint(0, D); };
+		auto Along = [](FIntPoint P, int32 Axis) { return Axis == 0 ? P.X : P.Y; };
+		if (Aa != Ab)
+		{
+			const FIntPoint Cn = Aa == 0 ? FIntPoint(B.X, A.Y) : FIntPoint(A.X, B.Y);
+			const int32 L1 = Along(Cn, Aa) - Along(A, Aa), L2 = Along(Cn, Ab) - Along(B, Ab);
+			if (L1 * DirA < 0 || L2 * DirB < 0 || L1 == 0 || L2 == 0) { return false; }
+			const FIntPoint D1 = Step(Aa, L1 > 0 ? 1 : -1), D2 = Step(Ab, L2 > 0 ? -1 : 1);     // the motion along each leg
+			Run(A, Cn - D1, Aa);
+			wbg::Cmd K; K.kind = wbg::CmdKind::BuildTrack; K.x = K.x1 = Cn.X; K.y = K.y1 = Cn.Y; K.piece = Curve(D1, D2); Out.Add(K);
+			Run(Cn + D2, B, Ab);
+		}
+		else
+		{
+			const int32 Ax = Aa, Cross = 1 - Aa;
+			const int32 La = Along(B, Ax) - Along(A, Ax), Lc = Along(B, Cross) - Along(A, Cross);
+			if (La * DirA <= 0 || -La * DirB <= 0 || FMath::Abs(La) < 3 || Lc == 0) { return false; }
+			const int32 Mid = Along(A, Ax) + La / 2;
+			const FIntPoint C1 = Ax == 0 ? FIntPoint(Mid, A.Y) : FIntPoint(A.X, Mid), C2 = Ax == 0 ? FIntPoint(Mid, B.Y) : FIntPoint(B.X, Mid);
+			const FIntPoint D1 = Step(Ax, La > 0 ? 1 : -1), Dc = Step(Cross, Lc > 0 ? 1 : -1);
+			Run(A, C1 - D1, Ax);
+			wbg::Cmd K1; K1.kind = wbg::CmdKind::BuildTrack; K1.x = K1.x1 = C1.X; K1.y = K1.y1 = C1.Y; K1.piece = Curve(D1, Dc); Out.Add(K1);
+			if (FMath::Abs(Lc) > 1) { Run(C1 + Dc, C2 - Dc, Cross); }
+			wbg::Cmd K2; K2.kind = wbg::CmdKind::BuildTrack; K2.x = K2.x1 = C2.X; K2.y = K2.y1 = C2.Y; K2.piece = Curve(Dc, D1); Out.Add(K2);
+			Run(C2 + D1, B, Ax);
+		}
+		for (const wbg::Cmd& X : Out) { if (!C.test(X).ok) { Out.Reset(); return false; } }
+		return Out.Num() > 0;
+	}
+
 	static wbg::Cmd DepotCmd(FIntPoint At, int32 Exit) { wbg::Cmd D; D.kind = wbg::CmdKind::BuildDepot; D.x = At.X; D.y = At.Y; D.dir = uint8(Exit); return D; }
 	/** The exit edge of a depot at Across (the v of the depot) beside a line at V: towards the line. */
 	static int32 ExitTowards(int32 Axis, int32 DepotV, int32 LineV) { return Axis == 0 ? (DepotV < LineV ? 3 : 2) : (DepotV < LineV ? 1 : 0); }
@@ -805,6 +853,13 @@ void FWbChain::FillFirst(FWbGuide& Gd)
 			break;
 		default:
 			Gd.Step = TEXT("cure_orders"); Gd.Button = bPanelOf || I.depot ? FName(NAME_None) : FName(TEXT("trains")); Gd.Glow.Add(TEXT("order_add")); Gd.Glow.Add(TEXT("depot_open"));
+			// step 3 round 2 (the brick proof): with its card open, the two stations of the chain ringed, as when its orders
+			// are first set (picking had nothing to aim at)
+			if (bPanelOf)
+			{
+				if (const FWbSite* S = Nearest([Logs](const FWbSite& X) { return X.Kind == EWbSiteKind::Station && X.GivesGoods.Contains(Logs); })) { SiteRing(*S, TEXT("station")); }
+				if (const FWbSite* S = Nearest([Logs](const FWbSite& X) { return X.Kind == EWbSiteKind::Station && X.TakesGoods.Contains(Logs); })) { SiteRing(*S, TEXT("station")); }
+			}
 			if (I.depot) { for (const wbg::DepotView& Dv : Ds) { if (Dv.id == I.depot && Game->Panel != EWbPanel::Depot && !bPanelOf) { DepotRing(Dv); } } }
 			else if (!bPanelOf) { TrainRing(Tr->Train); }
 			Present(TEXT("train"));
@@ -998,6 +1053,19 @@ void FWbChain::FillFirst(FWbGuide& Gd)
 					double Bd = 1e30;
 					for (const FVector2D& Ea : Ends(Ra, Aa)) { for (const FVector2D& Eb : Ends(Rb, Ab)) { const double D = FVector2D::Distance(Ea, Eb); if (D < Bd) { Bd = D; Gd.HintA = Ea; Gd.HintB = Eb; } } }
 					Gd.bHintLine = true;
+					// step 3 round 2 (the newcomer's finding 2): the dotted way is a ghost too: the straight runs and curves
+					// between the two ends, found once a map change, built by one click on the dots
+					const uint64 Hk = (uint64(CampSt->Id) << 32) | WorksSt->Id;
+					if (Hk != St.HintKey || C.revision() != St.HintRev)
+					{
+						St.HintKey = Hk; St.HintRev = C.revision(); St.HintCmds.Reset();
+						const FIntPoint Ta(FMath::FloorToInt(Gd.HintA.X), FMath::FloorToInt(Gd.HintA.Y)), Tb(FMath::FloorToInt(Gd.HintB.X), FMath::FloorToInt(Gd.HintB.Y));
+						const int32 Da = Aa == 0 ? (Ta.X >= Ra.Max.X ? 1 : -1) : (Ta.Y >= Ra.Max.Y ? 1 : -1);
+						const int32 Db = Ab == 0 ? (Tb.X >= Rb.Max.X ? 1 : -1) : (Tb.Y >= Rb.Max.Y ? 1 : -1);
+						FWbFirstImpl::PathCmds(C, Ta, Aa, Da, Tb, Ab, Db, St.HintCmds);
+					}
+					Gd.HintCmds.Reset();
+					for (const wbg::Cmd& X : St.HintCmds) { FWbGuideCmd G; G.Kind = int32(X.kind); G.X = X.x; G.Y = X.y; G.X1 = X.x1; G.Y1 = X.y1; G.Piece = X.piece; Gd.HintCmds.Add(G); }
 				}
 			}
 			Present(TEXT("train"));
@@ -1060,7 +1128,20 @@ void FWbChain::FillFirst(FWbGuide& Gd)
 	}
 	if (!AnyEngine)
 	{
-		Gd.Step = TEXT("buy_train"); Gd.Glow.Add(TEXT("depot_new")); Gd.Glow.Add(TEXT("buy_0"));
+		Gd.Step = TEXT("buy_train"); Gd.Glow.Add(TEXT("depot_new"));
+		// step 3 round 2 (the second tester's moment 1): the engine the stock can pay for now, the tank engine first;
+		// none: the tank engine, and the good it lacks named (its well on the tray pulses red, Ui/WbStock.cpp)
+		{
+			int32 Pay = -1;
+			for (const FWbVehicleInfo& V : VehiclesV)
+			{
+				if (Pay >= 0 || !V.bEngine || V.bLocked || !V.bInAge || wbg::is_tender(wbg::VehicleKind(V.Kind))) { continue; }
+				const FWbCost Cv = VehicleCost(V.Kind);
+				if (!Cv.bLocked && Cv.bAffordable) { Pay = V.Kind; }
+			}
+			Gd.Glow.Add(FName(*FString::Printf(TEXT("buy_%d"), Pay >= 0 ? Pay : 0)));
+			if (Pay < 0) { const FWbCost C0 = VehicleCost(0); if (C0.Missing.Num() > 0) { if (const FWbGood* Gs = Good(C0.Missing[0].Good)) { Gd.Good = Gs->Picture; ShortGoodV = C0.Missing[0].Good; } } }
+		}
 		const bool bDepotOpen = Game->Panel == EWbPanel::Depot;
 		if (!bDepotOpen) { DepotRing(*LineDepot); }
 		Present(TEXT("train"));
@@ -1145,9 +1226,25 @@ void FWbChain::FillFirst(FWbGuide& Gd)
 	}
 	// all there: the logs are on their way; the timber link is the present one (no button: the train does it)
 	Gd.Step = TEXT("first_wait"); Present(TEXT("timber"));
+	// step 3 round 2 (the newcomer's finding 10): Fast glows once, while the first train makes its first trip
+	if (Game->GetSpeed() >= 4) { St.bFastSeen = true; }
+	if (!St.bFastSeen) { Gd.Glow.Add(TEXT("speed_4")); }
 	FVector Ep;
 	if (Game->GetTrains() && Game->GetTrains()->EnginePos(LogTrain->id, Ep)) { Gd.GoTo = Ep; Gd.bGoTo = true; }
 	(void)Camp;
+}
+
+bool FWbChain::StationGhostByTown(const FWbTown& T, FWbGuide& Gd) const
+{
+	if (!Game) { return false; }
+	FIntRect Sr; int32 Ax = 0;
+	if (!FWbFirstImpl::StationByCamp(Game, T.Tiles, Sr, Ax)) { return false; }
+	const wbg::Cmd Cm = FWbFirstImpl::StationCmd(Sr, Ax);
+	if (!Game->Core().test(Cm).ok) { return false; }
+	Gd.CmdGhost = TEXT("station"); Gd.CmdKind = int32(Cm.kind); Gd.CmdX = Cm.x; Gd.CmdY = Cm.y; Gd.CmdX1 = Cm.x1; Gd.CmdY1 = Cm.y1; Gd.CmdDir = Cm.dir; Gd.CmdPiece = Cm.piece;
+	Gd.CmdTiles = Sr;
+	Gd.GoTo = FWbFirstImpl::TileWorld(Game, (Sr.Min.X + Sr.Max.X) * 0.5, (Sr.Min.Y + Sr.Max.Y) * 0.5); Gd.bGoTo = true;
+	return true;
 }
 
 bool FWbChain::GhostWorks(int32 KindIndex, uint32 Station, const FIntRect& Near, FWbGuide& Gd)
@@ -1177,8 +1274,35 @@ bool FWbChain::ActionFirst(const FString& Id)
 	if (!Game) { return false; }
 	if (Id == TEXT("guide_go"))
 	{
-		// "go there": the camera to the present step's place
-		if (GuideV.bGoTo && Game->GetRig()) { Game->GetRig()->Target().Focus.X = GuideV.GoTo.X; Game->GetRig()->Target().Focus.Y = GuideV.GoTo.Y; }
+		// "go there": the camera to the present step's place; step 3 round 2: while a new clay pit's mark stands at the
+		// screen's edge (the turn's rings), to the nearest of them
+		if (Game->GetRig() && FPlatformTime::Seconds() - Game->Hud().TurnPitGoAt < 0.5) { Game->GetRig()->Target().Focus.X = Game->Hud().TurnPitGo.X; Game->GetRig()->Target().Focus.Y = Game->Hud().TurnPitGo.Y; }
+		else if (GuideV.bGoTo && Game->GetRig()) { Game->GetRig()->Target().Focus.X = GuideV.GoTo.X; Game->GetRig()->Target().Focus.Y = GuideV.GoTo.Y; }
+		return true;
+	}
+	if (Id.StartsWith(TEXT("badge_station_")))
+	{
+		// step 3 round 2 (the newcomer's finding 6): the + on a works' "No station in reach" mark starts the Station tool;
+		// when the guide's station ghost is for that place, the camera goes to it (the tool then snaps onto it)
+		FWbTools& T = Game->Tools();
+		if (T.IsRemove()) { T.SetRemove(false); }
+		if (T.GetTool() != EWbTool::Station) { T.SetTool(EWbTool::Station); }
+		FillGuide();
+		if (GuideV.CmdKind == int32(wbg::CmdKind::BuildStation) && GuideV.bGoTo && Game->GetRig()) { Game->GetRig()->Target().Focus.X = GuideV.GoTo.X; Game->GetRig()->Target().Focus.Y = GuideV.GoTo.Y; }
+		return true;
+	}
+	if (Id == TEXT("hint_build"))
+	{
+		// step 3 round 2: one click on the dotted way builds its runs and curves (it stops at the first the core refuses)
+		FWbTools& T = Game->Tools();
+		for (const FWbGuideCmd& G : GuideV.HintCmds)
+		{
+			wbg::Cmd Cm; Cm.kind = wbg::CmdKind(G.Kind); Cm.x = G.X; Cm.y = G.Y; Cm.x1 = G.X1; Cm.y1 = G.Y1; Cm.piece = uint8(G.Piece);
+			T.LastExec = Game->Exec(Cm); T.bLastExecOk = T.LastExec.ok; ++T.ExecCount;
+			if (!T.LastExec.ok) { break; }
+		}
+		if (FirstState.IsValid()) { FirstState->HintRev = ~0ull; }
+		Fill(); FillTroubles(); FillGuide();
 		return true;
 	}
 	if (Id == TEXT("ghost_build"))

@@ -217,6 +217,7 @@ void FWbHud::Bar()
 		const FWbCol Ink = !Sm[i].bEnabled ? L.Ink3.MulA(0.7f) : FWbCol::Mix(L.Ink, L.Accent, OnT);
 		D.IconBold(FName(Sm[i].Icon), Br.X + (Sp - Is) * 0.5f, Br.Y + (Sp - Is) * 0.5f, Is, Ink, 0.7f);
 		D.EndControl();
+		if (Sm[i].bEnabled && !Sm[i].bOn && GuideGlows.Contains(Id)) { GuideCue(Br, -1.0f, 3, false); }     // step 3 round 2: Fast during the first trip
 		Tip(Id, Br, Sm[i].Name, Sm[i].Key);
 		X += Sp + 4.0f;
 	}

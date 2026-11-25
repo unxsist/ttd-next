@@ -150,6 +150,13 @@ bool FWbTools::CommandNow(wbg::Cmd& C, TArray<wbg::PieceRef>& ExtraRed) const
 		return true;
 	}
 	if (Tool == EWbTool::None || (!bHover && !bPinned)) { return false; }
+	// step 3 round 2: the guide's ghost is the target of its own tool: over it, the preview is exactly the ghost
+	if (OnCmdGhost())
+	{
+		const FWbGuide& Gd = Game->Chain().Guide();
+		Out = wbg::Cmd(); Out.kind = wbg::CmdKind(Gd.CmdKind); Out.x = Gd.CmdX; Out.y = Gd.CmdY; Out.x1 = Gd.CmdX1; Out.y1 = Gd.CmdY1; Out.dir = uint8(Gd.CmdDir); Out.piece = uint8(Gd.CmdPiece);
+		return true;
+	}
 	if (!bHover) { return SignalCommand(Out); }
 	const wbg::Core& Core = Game->Core();
 	const int32 Tx = HoverTile.X, Ty = HoverTile.Y;
@@ -169,6 +176,15 @@ bool FWbTools::CommandNow(wbg::Cmd& C, TArray<wbg::PieceRef>& ExtraRed) const
 		if (bDragging && !(bRem && Tx == DragStart.X && Ty == DragStart.Y))
 		{
 			C.x = DragStart.X; C.y = DragStart.Y; C.x1 = Tx; C.y1 = Ty;
+			// step 3 round 2 (the newcomer's finding 2): a drag that ends within a tile of a platform's open end joins it
+			if (!bRem)
+			{
+				for (const FOpenEnd& E : OpenEnds())
+				{
+					if (FMath::Max(FMath::Abs(E.Tile.X - Tx), FMath::Abs(E.Tile.Y - Ty)) <= 1 && E.Tile != DragStart) { C.x1 = E.Tile.X; C.y1 = E.Tile.Y; break; }
+				}
+				if (C.x1 != Tx || C.y1 != Ty) { C.piece = Core.drag_piece(DragStart.X, DragStart.Y, DragFx, DragFy, C.x1, C.y1); return true; }
+			}
 			C.piece = Core.drag_piece(DragStart.X, DragStart.Y, DragFx, DragFy, Tx, Ty);
 		}
 		else
@@ -534,6 +550,38 @@ void FWbTools::ClearShown()
 	if (AWbChainDraw* Cd = Game->GetChainDraw()) { Cd->ShowGhost(false); Cd->ShowReach(false); }     // 2a
 }
 
+bool FWbTools::IsCmdGhostTool() const
+{
+	const FWbGuide& Gd = Game->Chain().Guide();
+	if (Gd.CmdKind == 0 || Gd.bQuiet || bRemove || !Game->InGame()) { return false; }
+	const wbg::CmdKind K = wbg::CmdKind(Gd.CmdKind);
+	return (K == wbg::CmdKind::BuildStation && Tool == EWbTool::Station) || (K == wbg::CmdKind::BuildTrack && Tool == EWbTool::Track) || (K == wbg::CmdKind::BuildDepot && Tool == EWbTool::Depot);
+}
+
+bool FWbTools::OnCmdGhost() const
+{
+	if (!bHover || (bDragging && !(GhostPress == 1 && HoverTile == DragStart)) || !IsCmdGhostTool()) { return false; }
+	const FWbGuide& Gd = Game->Chain().Guide();
+	// a tile round a station or a line counts; a depot's ghost only on its own tile (a depot is one tile: the player's
+	// own depot beside it is built where it is clicked)
+	const int32 M = Gd.CmdKind == int32(wbg::CmdKind::BuildDepot) ? 0 : 1;
+	const FIntRect Near(Gd.CmdTiles.Min - FIntPoint(M, M), Gd.CmdTiles.Max + FIntPoint(M, M));
+	return Near.Contains(HoverTile);
+}
+
+bool FWbTools::OnHintLine() const
+{
+	const FWbGuide& Gd = Game->Chain().Guide();
+	if (!Gd.bHintLine || Gd.HintCmds.Num() == 0 || Gd.bQuiet || !bHover || bDragging || bRemove) { return false; }
+	if (Tool != EWbTool::None && Tool != EWbTool::Track) { return false; }
+	for (const FWbGuideCmd& G : Gd.HintCmds)
+	{
+		const FIntRect R(FIntPoint(FMath::Min(G.X, G.X1) - 1, FMath::Min(G.Y, G.Y1) - 1), FIntPoint(FMath::Max(G.X, G.X1) + 2, FMath::Max(G.Y, G.Y1) + 2));
+		if (R.Contains(HoverTile)) { return true; }
+	}
+	return false;
+}
+
 bool FWbTools::OnGuideGhost() const
 {
 	// n5-first: the Works tool over the guide's ghost (a tile round it counts: a tall ghost puts its roof under the
@@ -685,6 +733,20 @@ void FWbTools::Tick()
 			const wbg::Tile T = Game->Core().tile(HoverTile.X, HoverTile.Y);
 			PickStation = T.station;
 			PickDepot = T.depot;
+			// step 3 round 2 (the second tester's moment 5): a click just past a platform's end (the land beside the
+			// last tile, under a roof seen from the camera) still takes the station: the nearest one within a tile
+			if (!PickStation && !PickDepot)
+			{
+				for (int32 Dy = -1; Dy <= 1 && !PickStation; ++Dy)
+				{
+					for (int32 Dx = -1; Dx <= 1 && !PickStation; ++Dx)
+					{
+						const int32 X = HoverTile.X + Dx, Y = HoverTile.Y + Dy;
+						if (X < 0 || Y < 0 || X >= Game->Core().width() || Y >= Game->Core().height()) { continue; }
+						PickStation = Game->Core().tile(X, Y).station;
+					}
+				}
+			}
 		}
 		if (bHasPreview) { ClearShown(); }
 		UpdateHint();
@@ -733,6 +795,18 @@ void FWbTools::Press(bool bCtrl)
 		return;
 	}
 	if (!bHover || Tool == EWbTool::None) { return; }
+	// step 3 round 2 (the newcomer's finding 1): a click on the guide's ghost with its own tool builds exactly the ghost
+	// step 3 round 2: the Depot tool on a depot that stands opens it (the guide rings it for its trains; a refusal "A
+	// depot is in the way" answered an obvious wish)
+	if (Tool == EWbTool::Depot && !bRemove && bHover)
+	{
+		const wbg::Tile Td = Game->Core().tile(HoverTile.X, HoverTile.Y);
+		if (Td.depot) { SetTool(EWbTool::None); Game->OpenPanel(EWbPanel::Depot, Td.depot); return; }
+	}
+	if (Tool == EWbTool::Works && OnGuideGhost()) { Game->Action(TEXT("ghost_build")); return; }
+	// the station, line or depot ghost and the dotted way: a click on them builds them (on release, on the tile pressed);
+	// a drag that starts beside them stays the player's own drag
+	GhostPress = OnCmdGhost() ? 1 : OnHintLine() ? 2 : 0;
 	bDragging = true;
 	bCtrlDrag = bCtrl;
 	DragStart = HoverTile;
@@ -755,6 +829,18 @@ void FWbTools::Release()
 {
 	if (!bDragging) { return; }
 	UpdateHover();
+	if (GhostPress != 0 && HoverTile == DragStart)
+	{
+		const int32 Gp = GhostPress;
+		GhostPress = 0;
+		bDragging = false;
+		DragPoints.Reset();
+		ClearShown();
+		bHaveLast = false;
+		Game->Action(Gp == 1 ? FName(TEXT("ghost_build")) : FName(TEXT("hint_build")));
+		return;
+	}
+	GhostPress = 0;
 	wbg::Cmd C;
 	TArray<wbg::PieceRef> ExtraRed;
 	const bool bCmd = CommandNow(C, ExtraRed);
@@ -810,6 +896,13 @@ void FWbTools::UpdateHint()
 	if (bHasPreview && Preview.ok && !Preview.pieces_refused.empty() && !Preview.text.empty())
 	{
 		Hint = UTF8_TO_TCHAR(Preview.text.c_str());
+		bHintIsReason = true;
+		return;
+	}
+	// step 3 round 2 (the newcomer's finding 2 and section 5): a red drag always says why at the pointer
+	if (bHasPreview && (!Preview.ok || !Preview.pieces_refused.empty()) && Preview.text.empty())
+	{
+		Hint = TEXT("The track cannot go there.");
 		bHintIsReason = true;
 		return;
 	}
@@ -875,4 +968,32 @@ void FWbTools::UpdateHint()
 		break;
 	default: Hint = TEXT("Pick a tool in the bar at the top. Right-drag moves the map, the wheel zooms, Q and E turn."); break;
 	}
+}
+
+const TArray<FWbTools::FOpenEnd>& FWbTools::OpenEnds() const
+{
+	const wbg::Core& C = Game->Core();
+	if (OpenEndsRev == C.revision()) { return OpenEndsV; }
+	OpenEndsRev = C.revision();
+	OpenEndsV.Reset();
+	for (const wbg::StationView& V : C.station_views())
+	{
+		for (const wbg::PlatformView& P : V.tiles)
+		{
+			if (!P.end_back && !P.end_front) { continue; }
+			for (const int32 S : { -1, 1 })
+			{
+				const FIntPoint D = P.axis == 0 ? FIntPoint(S, 0) : FIntPoint(0, S);
+				const FIntPoint N(P.x + D.X, P.y + D.Y);
+				if (N.X < 0 || N.Y < 0 || N.X >= C.width() || N.Y >= C.height()) { continue; }
+				const wbg::Tile T = C.tile(N.X, N.Y);
+				if (T.station || T.depot || T.house || T.works) { continue; }
+				if (T.pieces & (P.axis == 0 ? 0x1 : 0x2)) { continue; }     // track along the axis there: joined
+				bool bHave = false;
+				for (const FOpenEnd& E : OpenEndsV) { bHave |= E.Tile == N; }
+				if (!bHave) { OpenEndsV.Add({ N, D }); }
+			}
+		}
+	}
+	return OpenEndsV;
 }

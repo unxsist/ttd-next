@@ -1,7 +1,7 @@
 {
  "id": "wk_claypit",
  "glb": "tiles/wk_claypit.glb",
- "tris": 8055,
+ "tris": 9777,
  "bounds_m": {
   "min": [
    -15.8,
@@ -37,6 +37,7 @@
   "tw_door",
   "tw_gold",
   "wk_felt",
+  "wk_spoil_pale",
   "wk_sticker",
   "wk_plank",
   "tw_iron",
@@ -69,9 +70,9 @@
    0.14
   ],
   "drum": [
-   11.6,
+   10.6,
    -12.9,
-   1.9
+   2.7
   ]
  },
  "parts": {

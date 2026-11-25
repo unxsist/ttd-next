@@ -246,7 +246,8 @@ UMaterialInterface* AWbChainDraw::SafeGhost() const
 bool AWbChainDraw::IsReachShown() const
 {
 	// while a station's flash plays (after it is built) only a reach being dragged out counts as one being placed
-	if (FlashArea.Area() > 0 && FPlatformTime::Seconds() < FlashUntil && !(Game && Game->Tools().IsDragging())) { return false; }
+	if (FlashArea.Area() > 0 && FPlatformTime::Seconds() < FlashUntil && Game && !Game->Tools().IsDragging()
+		&& (ReachArea == FlashArea || Game->Tools().GetTool() == EWbTool::Station)) { return false; }
 	return ReachShown.Area() > 0;
 }
 

@@ -44,7 +44,7 @@ struct FWbAgeState
 	FWbGuide ShownGuide;                    // step 3 round 2: the guide as shown, and the step waiting to be shown
 	FName CandStep, CandButton;
 	double CandSince = 0.0;
-	int32 ShownExec = -1;
+	uint32 ShownExec = ~0u;
 	// read again only when the core says they changed (they change twice a second at most): every frame costs
 	std::vector<wbg::Town> TownsRead;
 	std::vector<wbg::TownGrowthInfo> GrowthsRead;
@@ -792,7 +792,11 @@ void FWbChain::FillAge(float Dt)
 		// step 3 round 2 (the newcomer's finding 4): the glow never flips between two buttons from one second to the
 		// next: a new step is shown once it has held for guide.steady_s, at once after the player built or bought
 		{
-			const int32 Ex = Game->ExecSerial + int32(Game->Panel) * 7919 + int32(Game->PanelId) * 31;     // a command, or a panel opened or shut
+			// a command, or a panel opened or shut; or the research moved on (a node opened, another chosen, the age
+			// turned): a real change of the goal, never a flicker
+			int32 Open = 0;
+			for (const FWbNode& Nn : NodesV) { Open += Nn.State == EWbNodeState::Open ? 1 : 0; }
+			const uint32 Ex = uint32(Game->ExecSerial) + uint32(Game->Panel) * 7919u + uint32(Game->PanelId) * 31u + uint32(Open) * 104729u + uint32(SelectedV) * 15485863u + uint32(AgeV) * 179424673u;
 			if (GuideV.Step != St.ShownGuide.Step || GuideV.Button != St.ShownGuide.Button)
 			{
 				if (GuideV.Step != St.CandStep || GuideV.Button != St.CandButton) { St.CandStep = GuideV.Step; St.CandButton = GuideV.Button; St.CandSince = Now; }

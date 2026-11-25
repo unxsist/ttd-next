@@ -498,6 +498,8 @@ std::vector<NextStep> next_steps(const Sim& sim, uint32_t node) {
     }
     if (n) mid = {int32_t(sx / n), int32_t(sy / n)};
   }
+  if (s.station_tiles.empty() && s.opts.works)  // 3b: a works map with nothing built yet: the start camp
+    if (const WorksData* sc = s.find_works(s.start_camp)) mid = sc->tile;
   auto dist = [&](TileXY t) { return std::max(std::abs(t.x - mid.x), std::abs(t.y - mid.y)); };
   const std::vector<WorksView> all = works(sim);
   // the nearest source of a kind that still wants something: not served; `reached` says whether a station reaches it
@@ -524,6 +526,11 @@ std::vector<NextStep> next_steps(const Sim& sim, uint32_t node) {
   // 3b: the works of the map a source's line goes to: the nearest that takes its good
   auto line_to = [&](NextStep& st2, const WorksView& src) {
     if (!s.opts.works || src.output.empty()) return;
+    if (src.id == s.start_camp && s.find_works(s.start_works)) {  // the first line: to the start sawmill
+      st2.to_works = s.start_works;
+      st2.to_tile = s.find_works(s.start_works)->tile;
+      return;
+    }
     const WorksView* best = nullptr;
     auto gap = [&](const WorksView& w) {
       return std::max(std::abs(w.tile.x - src.tile.x), std::abs(w.tile.y - src.tile.y));

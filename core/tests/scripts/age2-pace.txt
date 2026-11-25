@@ -59,16 +59,17 @@ clock Steel opens
 # iron rides from that ironworks on a flat-wagon train ----
 tick 1800
 untilstock timber 120 30000
-focusworks ironworks
-routebuild Pironworks Wsteelworks
-nameline iron
-linetrain tank flat 3 full
-tick 900
-untilstock timber 120 30000
-focusline
-routebuild k Rsteelworks|Wsteelworks
+focusworks steelworks
+routebuild k Wsteelworks
 nameline coal2
 linetrain tank coal 3 full
+tick 900
+untilstock timber 120 30000
+try routebuild Pironworks Rsteelworks
+ifnone try routebuild Fironworks Rsteelworks
+ifnone routebuild Pironworks Wsteelworks
+nameline iron
+linetrain tank flat 3 full
 home
 try untilmade steel 1 60000
 clock the first steel
@@ -98,6 +99,7 @@ untilstock timber 120 30000
 try routebuild U:4 S:6
 ifnone try routebuild U:2 S:2
 ifnone try routebuild U:2 U:2
+ifnone try routebuild V:2 S:2
 ifroute nameline people3
 untilstock timber 120 30000
 ifroute try linetrain tank coach 3
@@ -113,6 +115,7 @@ tick 1800
 untilstock timber 120 30000
 try routebuild U:2 S:2
 ifnone try routebuild U:2 U:2
+ifnone try routebuild V:2 S:2
 ifroute nameline people4
 untilstock timber 120 30000
 ifroute try linetrain tank coach 3

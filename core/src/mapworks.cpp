@@ -260,10 +260,11 @@ int how_many(const State& s, int n) {
 // each next at least kWorksApart from every works of its kind (stages 0 and 1; at stage 2 the farthest), among the
 // best third by score first. Returns the ids, in order.
 template <class F>
-std::vector<uint32_t> place_kind(State& s, WorksKind k, uint8_t age, int want, Rng& rng, bool live, F value) {
+std::vector<uint32_t> place_kind(State& s, WorksKind k, uint8_t age, int want, Rng& rng, bool live, F value,
+                                 int first_stage = 0) {
   std::vector<uint32_t> ids;
   int placed = 0;
-  for (int stage = 0; stage < 3 && placed < want; ++stage) {
+  for (int stage = first_stage; stage < 3 && placed < want; ++stage) {
     const Maps m = make_maps(s);
     std::vector<Cand> cands = candidates(s, m, k, stage);
     for (size_t i = cands.size(); i > 1; --i) std::swap(cands[i - 1], cands[rng.below(uint32_t(i))]);
@@ -474,26 +475,34 @@ void place_age_works(State& s, uint8_t age, std::vector<uint32_t>* placed) {
     }
     const Rect br = by ? rect_of(*by) : Rect{};
     const bool have_by = by != nullptr;
-    std::vector<Rect> fresh;  // sources of `fresh` nobody serves yet
-    if (row.has_fresh)
+    // the source of `fresh` nobody serves yet nearest `by` (the steelworks' own coal pit): the first stands by it
+    const WorksData* fresh = nullptr;
+    if (row.has_fresh && by)
       for (const WorksData& w : s.works)
-        if (WorksKind(w.kind) == row.fresh && !w.served) fresh.push_back(rect_of(w));
+        if (WorksKind(w.kind) == row.fresh && !w.served && (!fresh || gap(rect_of(w), br) < gap(rect_of(*fresh), br)))
+          fresh = &w;
+    const Rect fr = fresh ? rect_of(*fresh) : Rect{};
+    const bool have_fresh = fresh != nullptr;
     Rng rng;
     rng.seed(s.seed ^ row.salt ^ (uint64_t(age) << 56));
     const Rect mr{mid, mid};
-    const std::vector<uint32_t> more =
-        place_kind(s, row.kind, age, how_many(s, row.per128), rng, true, [&](const Cand& c, bool first) {
-          if (first && have_by) {
-            long v = long(std::abs(gap(c.r, br) - kWorksInputBest)) * 3 + c.score;
-            if (!fresh.empty()) {
-              int g = kFar * 4;
-              for (const Rect& f : fresh) g = std::min(g, gap(c.r, f));
-              v += long(std::abs(g - kWorksInputBest)) * 3;
-            }
-            return v;
-          }
-          return long(gap(c.r, mr)) + c.score;  // the rest: as near the company as their spacing lets them
-        });
+    auto value = [&](const Cand& c, bool first) {
+      if (first && have_fresh)  // by its own fresh source first, then as near `by` as that allows
+        return long(std::abs(gap(c.r, fr) - kWorksInputBest)) * 3 + long(std::abs(gap(c.r, br) - kWorksInputBest)) +
+               c.score;
+      if (first && have_by) return long(std::abs(gap(c.r, br) - kWorksInputBest)) * 3 + c.score;
+      return long(gap(c.r, mr)) + c.score;  // the rest: as near the company as their spacing lets them
+    };
+    const int want = how_many(s, row.per128);
+    std::vector<uint32_t> more;
+    if (have_fresh) {
+      // the first by its fresh source, its other inputs as far as they must ride (the inputs' reach waived)
+      more = place_kind(s, row.kind, age, 1, rng, true, value, 1);
+      const std::vector<uint32_t> rest = place_kind(s, row.kind, age, want - int(more.size()), rng, true, value);
+      more.insert(more.end(), rest.begin(), rest.end());
+    } else {
+      more = place_kind(s, row.kind, age, want, rng, true, value);
+    }
     ids.insert(ids.end(), more.begin(), more.end());
   }
   for (uint32_t id : ids)

@@ -54,6 +54,10 @@ Every place must meet all of these:
   tiles** away. (Dropped for a kind when no place meets it: then anywhere free.)
 - **At least 6 tiles** from every other source and works (footprint to footprint), so the map's buildings do not
   crowd.
+- **At least 20 tiles from every other works of its kind**, so each has its own sources and later lines differ.
+
+When no place meets all that, the inputs' reach of 24 is dropped first; then the 6 tiles become 3, the towns' 2 become
+1, and the 20 apart becomes "the farthest from the others of its kind". The 8 tiles from its inputs always hold.
 
 Among the places that meet all that, the pass prefers, in this order:
 
@@ -61,9 +65,13 @@ Among the places that meet all that, the pass prefers, in this order:
    tile. (On a map without towns every place scores alike.)
 2. **Inputs at a fair distance:** a tile's difference from 14 tiles to its nearest input counts too (a third of a
    point a tile, so a town's edge weighs more than the exact distance).
-3. **Far apart:** after the first of a kind, each next one is the place, among the best third by the score above,
-   that lies farthest from the works of its kind already standing (then the rest of the places). So later lines
-   differ: one sawmill is not the next one's neighbour.
+3. **Near where the player is:** the map maker's works as near the start camp as the rules above let them stand
+   (a third of a point a tile), the turn's as near the company's stations. Among the best third by score first.
+
+(Changed after the first pace run, 2026-11-25: the works of a kind were first spread as far apart as the map
+allows. On seed 1 that put the second sawmill at the map's edge; the second camp's line ran 40 tiles through a town,
+boxed it in, and the first age's gate came at 150 minutes instead of 93. Twenty tiles apart, then near the start,
+keeps the lines different and the first age's chain round its start.)
 
 Ties go by the pass's own generator (a shuffle before sorting).
 
@@ -135,9 +143,13 @@ Ties go by the pass's own generator (a shuffle before sorting).
 At the turn into the second age (`23`), step 3 places the clay pits and then, by this file's rules, **the brickworks
 and then the steelworks**. In the turn's order:
 
-- The brickworks are placed beside the clay pits: the first one nearest (its inputs' distance nearest 14) the clay
-  pit nearest the company's stations, the second far from it.
-- The steelworks: the first by the ironworks that has made the most (it is the one fed), the second far from it.
+- The brickworks are placed beside the clay pits: the first about 14 tiles from the clay pit nearest the company's
+  stations, the second by the general rule (20 apart, near the company).
+- The steelworks: the first about 14 tiles from **the coal pit nobody serves yet that lies nearest the ironworks
+  that has made the most**, then as near that ironworks as it allows: its coal comes on a train of its own from a
+  fresh pit (never a stop added to another coal train: a train sets down all its coal at the first station that
+  takes it), its iron from the busiest ironworks. With no unserved pit: about 14 tiles from that ironworks. The second
+  by the general rule. A later age adds its kinds to the same table (`age_works_table` in `mapworks.cpp`).
 - Each sends `ChainEvent::WorksAppeared` (14) with `works`, `tile` (its south-west tile) and `good` (what it makes),
   after the clay pits' `SourceWoke`s. `WorksView::placed_age` is 2. **The turn's glide ends on the nearest new works**
   (the game's choice: the one nearest the camera, or `turn_works(sim)`'s first, the brickworks nearest the company's

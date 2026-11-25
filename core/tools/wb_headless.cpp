@@ -1769,7 +1769,7 @@ int main(int argc, char** argv) {
         std::string kind;
         ss >> kind;
         long long best = -1;
-        for (const wb::WorksView& wv : wb::works(sim))
+        for (const wb::WorksView& wv : wb::works(sim))  // (none made yet: the first by id, a pass's first)
           if (kind == wb::works_kind_info(wv.kind).key && (long long)wv.made > best)
             best = (long long)wv.made, focus = {wv.tile.x + wv.w / 2, wv.tile.y + wv.h / 2};
         std::printf("focus %d %d\n", focus.x, focus.y);
@@ -1854,7 +1854,8 @@ int main(int argc, char** argv) {
         if (ss >> fit_s >> fit_kind)
           for (int q = 0; q < wb::kWorksKindCount; ++q)
             if (fit_kind == wb::works_kind_info(wb::WorksKind(q)).key) fit = q;
-        const uint32_t was_a = line_a, was_b = line_b;  // 3b: the R anchor reads the line before this one
+        // 3b: the R anchor reads the current line (the last one built; a failed routebuild does not change it)
+        const uint32_t was_a = cur_line >= 0 ? lines[size_t(cur_line)].a : 0, was_b = cur_line >= 0 ? lines[size_t(cur_line)].b : 0;
         line_a = line_b = line_depot = 0;
         auto cheb = [](wb::TileXY a, wb::TileXY b) { return std::max(std::abs(a.x - b.x), std::abs(a.y - b.y)); };
         auto centre = [&](const wbsites::Anchor& a) {
@@ -1993,7 +1994,7 @@ int main(int argc, char** argv) {
               a.id = id;
               out.push_back(a);
             }
-          } else if (k == 'G' || k == 'U' || k == 'S') {
+          } else if (k == 'G' || k == 'U' || k == 'S' || k == 'V') {
             // 3: towns by service: G:<min> the largest served town that is not a city (then the next), U:<min> the
             // towns no passenger has reached yet, S:<min> the served towns; U and S nearest the reference first
             std::vector<std::pair<long long, uint32_t>> v;
@@ -2004,6 +2005,7 @@ int main(int argc, char** argv) {
               if (k == 'G' && served && g.houses < wb::kCityHouses) v.push_back({-(long long)g.houses, g.id});
               if (k == 'U' && !served && g.stations.empty()) v.push_back({cheb(t->centre, ref), g.id});
               if (k == 'S' && served) v.push_back({cheb(t->centre, ref), g.id});
+              if (k == 'V' && !served) v.push_back({cheb(t->centre, ref), g.id});  // 3b: U, station or not
             }
             std::sort(v.begin(), v.end());
             const size_t colon = spec.find(':');

@@ -36,16 +36,17 @@ linetrain tank clay 4 full
 untilnode 13 300000
 clock Steel opens
 expect node 13 open
-focusworks ironworks
+focusworks steelworks
 untilstock timber 120 30000
-routebuild Pironworks Wsteelworks
-nameline iron
-linetrain tank flat 3 full
-untilstock timber 120 30000
-focusline
-routebuild k Rsteelworks|Wsteelworks
+routebuild k Wsteelworks
 nameline coal3
 linetrain tank coal 3 full
+untilstock timber 120 30000
+try routebuild Pironworks Rsteelworks
+ifnone try routebuild Fironworks Rsteelworks
+ifnone routebuild Pironworks Wsteelworks
+nameline iron
+linetrain tank flat 3 full
 untilmade steel 1 60000
 clock the first steel
 save age2-first.sav
@@ -71,6 +72,7 @@ ifroute linetrain tank coach 3
 untilstock timber 120 30000
 try routebuild U:2 S:2
 ifnone try routebuild U:2 U:2
+ifnone try routebuild V:2 S:2
 ifroute nameline people4
 ifroute linetrain tank coach 3
 untilstock timber 120 30000

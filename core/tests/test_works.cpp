@@ -361,10 +361,11 @@ TEST(works_next_step_points_at_the_line) {
   Sim sim;
   sim.new_game(1, 128, 128, works_opts());
   const NextStep st = next_step(sim, kNodeSignalling);
-  CHECK(st.kind == StepKind::ServeSource && st.works_kind == WorksKind::Camp);
+  CHECK(st.kind == StepKind::ServeSource && st.works_kind == WorksKind::Camp && st.works == start_camp(sim));
   WorksView to;
   CHECK(st.to_works && works_view(sim, st.to_works, to) && to.kind == WorksKind::Sawmill);
   CHECK(st.to_tile == to.tile);
+  CHECK_EQ(st.to_works, start_works(sim));  // the start sawmill is the start camp's nearest
 }
 
 // The M14 saves (written by main earlier's core, before works stood on the map): they load with M14's rules and

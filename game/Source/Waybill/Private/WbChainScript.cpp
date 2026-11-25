@@ -471,7 +471,7 @@ bool FWbChain::ScriptRun(const TArray<FString>& A, FString& OutError)
 		// is (its piers then show), asked of the core as the map stands; plan:via0 and plan:via1 are its heads
 		const wbg::Core& Cc = Game->Core();
 		const int32 Len = FMath::Clamp(FCString::Atoi(*A[2]), 3, 64);
-		int32 Best = -1; FIntPoint Ba, Bb;
+		int32 Best = -1; FIntPoint Ba(0, 0), Bb(0, 0);
 		for (int32 Y = 2; Y < Cc.height() - 2; ++Y)
 		{
 			for (int32 X = 2; X < Cc.width() - 2; ++X)

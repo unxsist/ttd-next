@@ -1085,11 +1085,18 @@ void UWbAudio::TickMusic(float Dt)
 				MusicGapUntil = W->bLooping ? 0.0 : Now + W->Duration + Rest();
 				MusicStartedAt = Now;
 				bMusicAwaitEnd = !W->bLooping;
+				bMusicSeenPlaying = false;
 			}
 		}
 	}
-	else if (MusicComp && bMusicAwaitEnd && Now - MusicStartedAt > 1.0 && !MusicComp->IsPlaying())
+	else if (MusicComp && bMusicAwaitEnd && MusicComp->IsPlaying())
 	{
+		bMusicSeenPlaying = true;
+	}
+	else if (MusicComp && bMusicAwaitEnd && bMusicSeenPlaying && Now - MusicStartedAt > 1.0 && !MusicComp->IsPlaying())
+	{
+		// (only after it was seen playing: a stalled audio device reports a tune just started as not playing, and the
+		// piece of the turn was started twice in a recording on the build PC)
 		// s3b: the rest counts from the tune's real end: the game's clock may run ahead of the music when the audio
 		// stalls (a hitch, a loading screen), and the next tune then cut the last ten seconds of the one playing
 		bMusicAwaitEnd = false;
@@ -1107,6 +1114,7 @@ void UWbAudio::TickMusic(float Dt)
 			MusicGapUntil = Now + W->Duration + Rest();
 			MusicStartedAt = Now;
 			bMusicAwaitEnd = true;
+			bMusicSeenPlaying = false;
 		}
 	}
 	if (MusicComp) { MusicComp->SetVolumeMultiplier(FMath::Max(0.001f, MusicVol)); }

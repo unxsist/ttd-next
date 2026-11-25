@@ -213,6 +213,7 @@ private:
 	FString LastTune;
 	bool bMusicFirstDone = false;
 	bool bMusicAwaitEnd = false;      // s3b: the rest begins when the tune has really ended
+	bool bMusicSeenPlaying = false;   // ... and was seen playing first
 	double MusicStartedAt = 0.0;
 	double MusicLogAt = 0.0;
 	double TurnMusicSince = 0.0;

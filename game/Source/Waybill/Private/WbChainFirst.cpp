@@ -368,7 +368,7 @@ public:
 	}
 
 	/** A station by a camp (four tiles, either axis), within its reach. */
-	static bool StationByCamp(const UWbGame* G, const FIntRect& Camp, FIntRect& Out, int32& OutAxis)
+	static bool StationByCamp(const UWbGame* G, const FIntRect& Camp, FIntRect& Out, int32& OutAxis, const FVector2D* Toward = nullptr)
 	{
 		const wbg::Core& C = G->Core();
 		const int32 Reach = wbg::Core::reach();
@@ -382,7 +382,8 @@ public:
 					const FIntRect St = Axis == 0 ? FIntRect(X, Y, X + 4, Y + 1) : FIntRect(X, Y, X + 1, Y + 4);
 					const int32 Gp = Gap(St, Camp);
 					if (Gp < 1 || Gp > Reach) { continue; }
-					const int32 Score = Gp * 4 + Axis;
+					// 3b: on the side toward where its line goes (the map's sawmill), when that is known
+					const int32 Score = Gp * 4 + Axis + (Toward ? int32(FVector2D::Distance(FVector2D((St.Min.X + St.Max.X) * 0.5, (St.Min.Y + St.Max.Y) * 0.5), *Toward) * 2.0) : 0);
 					if (Score >= Best) { continue; }
 					bool bFree = true;
 					for (int32 Ty = St.Min.Y; Ty < St.Max.Y && bFree; ++Ty) { for (int32 Tx = St.Min.X; Tx < St.Max.X && bFree; ++Tx) { bFree = FreeTile(C, Tx, Ty); } }
@@ -1018,6 +1019,25 @@ void FWbChain::FillFirst(FWbGuide& Gd)
 		Present(TEXT("works"));
 		return;
 	}
+	// 3b (rule 25): on a map with works on it the first line runs from the core's start camp to its start sawmill
+	const bool bWorksMap = C.works_map();
+	const FWbSite* StartCampS = nullptr;
+	const FWbSite* StartWorksS = nullptr;
+	if (bWorksMap && !bLater)
+	{
+		const uint32 Sc = C.start_camp(), Sw = C.start_works();
+		for (const FWbSite& X : SitesV) { if (X.Kind != EWbSiteKind::Station && X.Id == Sc && Sc) { StartCampS = &X; } if (X.Kind == EWbSiteKind::Works && X.Id == Sw && Sw) { StartWorksS = &X; } }
+	}
+	if (!bCampServed && !bSteel && bWorksMap && StartCampS && !StartCampS->bServed)
+	{
+		Gd.Step = TEXT("serve_camp"); Gd.Button = TEXT("tool_station");
+		SiteRing(*StartCampS, TEXT("source"));
+		const FVector2D To = StartWorksS ? FVector2D((StartWorksS->Tiles.Min.X + StartWorksS->Tiles.Max.X) * 0.5, (StartWorksS->Tiles.Min.Y + StartWorksS->Tiles.Max.Y) * 0.5) : FVector2D::ZeroVector;
+		FIntRect Sr; int32 Ax = 0;
+		if (FWbFirstImpl::StationByCamp(Game, StartCampS->Tiles, Sr, Ax, StartWorksS ? &To : nullptr)) { CmdGhost(TEXT("station"), FWbFirstImpl::StationCmd(Sr, Ax), Sr); }
+		Present(TEXT("camp_station"));
+		return;
+	}
 	if (!bCampServed && !bSteel)
 	{
 		Gd.Step = TEXT("serve_camp"); Gd.Button = TEXT("tool_station");
@@ -1078,7 +1098,8 @@ void FWbChain::FillFirst(FWbGuide& Gd)
 	if (!bSawServed)
 	{
 		Gd.Step = TEXT("serve_works"); Gd.Button = TEXT("tool_station");
-		if (const FWbSite* S = Nearest([SawKind](const FWbSite& X) { return X.Kind == EWbSiteKind::Works && X.WorksKind == SawKind && !X.bServed; }))
+		// (3b: on a map with works on it, the start sawmill of the map: the pin shows it)
+		if (const FWbSite* S = StartWorksS && !StartWorksS->bServed ? StartWorksS : Nearest([SawKind](const FWbSite& X) { return X.Kind == EWbSiteKind::Works && X.WorksKind == SawKind && !X.bServed; }))
 		{
 			SiteRing(*S, TEXT("works"));
 			// round 2: a ghost of its station: the plan's when the sawmill stands where the plan has it, else beside it,

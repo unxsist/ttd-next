@@ -1045,8 +1045,23 @@ bool FWbChain::FrameCamp(const UWbGame* Game, const FVector2D& Near, FVector2D& 
 	const wbg::Core& C = Game->Core();
 	double BestD = 1e18;
 	FVector2D Camp(0, 0);
+	// 3b (rule 25): on a map with works on it, the core's start camp, and its start sawmill beside it in the view (it
+	// stands where "the town" would: both across the screen)
+	FVector2D NearUse = Near;
+	if (C.works_map() && C.start_camp())
+	{
+		for (const wbg::WorksInfo& W : C.works())
+		{
+			if (W.id == C.start_works()) { NearUse = FVector2D(W.x + W.w * 0.5, W.y + W.h * 0.5); }
+		}
+		for (const wbg::WorksInfo& W : C.works())
+		{
+			if (W.id == C.start_camp()) { Camp = FVector2D(W.x + W.w * 0.5, W.y + W.h * 0.5); BestD = 0.0; }
+		}
+	}
 	for (const wbg::WorksInfo& W : C.works())
 	{
+		if (BestD == 0.0) { break; }
 		if (W.kind != 0) { continue; }
 		const FVector2D P(W.x + W.w * 0.5, W.y + W.h * 0.5);
 		// a camp near the map's edge would put the edge in the first view: those only when there is no other
@@ -1055,9 +1070,9 @@ bool FWbChain::FrameCamp(const UWbGame* Game, const FVector2D& Near, FVector2D& 
 		if (D < BestD) { BestD = D; Camp = P; }
 	}
 	if (BestD > 1e17) { return false; }
-	const FVector2D D = Camp - Near;
+	const FVector2D D = Camp - NearUse;
 	const double Share = FWbTune::Get().F(TEXT("first.camp_share_tiles"), 24.0f);
-	InOutBest = D.Size() <= Share ? Near + D * 0.5 : Camp - D.GetSafeNormal() * FMath::Min(6.0, D.Size() * 0.25);
+	InOutBest = D.Size() <= Share ? NearUse + D * 0.5 : Camp - D.GetSafeNormal() * FMath::Min(6.0, D.Size() * 0.25);
 	// both in view: the camera turned so the camp and the town lie across the screen (the wide way), the turn nearest
 	// the one it had
 	if (InOutYawDeg && D.Size() <= Share && D.Size() > 2.0)

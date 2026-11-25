@@ -114,6 +114,8 @@ struct FWbSite
 	TArray<FWbGoodCount> Waiting;
 	bool bServed = false;   // a camp or works within reach of a station's platform; a station that reaches one
 	bool bWorking = false;  // a works turning logs into timber right now (smoke, saw)
+	bool bQuiet = false;    // 3b (rule 25): a works of the map nobody has fed yet: no smoke, no crew, no sound
+	bool bOfMap = false;    // 3b: a works of the map (not founded: cannot be removed)
 	int32 Made = 0;         // a works: goods made in all (its stack grows with it, capped in the drawing)
 	/** Who reaches whom: for a camp or works the stations that serve it; for a station the camps and works it reaches
 	 *  (as FWbSite indices into Sites(), -1 when not in the list). */

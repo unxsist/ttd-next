@@ -358,13 +358,14 @@ bool FWbChain::LoadReadyGate(FString* Why, bool bLate)
 {
 	if (!Game) { return false; }
 	std::vector<uint8> B;
-	if (!bLate) { B = wbg::Core::test_fixture("m11"); }
+	// 3b: both kept as hex text in Content/Data, written by the core's headless on a map with works on it
+	// (tools/game/saves/ready_gate.txt, age2_late.txt); the first falls back on step 2b's M11 game when its file is missing
+	const FString HexName = bLate ? TEXT("save_s3_age2_late.hex") : TEXT("save_s3b_gate.hex");
+	if (!bLate && !FPaths::FileExists(Wb::DataDir() / HexName)) { B = wbg::Core::test_fixture("m11"); }
 	else
 	{
-		// the second one: a save kept as hex text in Content/Data (written by the core's headless,
-		// tools/game/saves/age2_late.txt)
 		FString Text;
-		if (FFileHelper::LoadFileToString(Text, *(Wb::DataDir() / TEXT("save_s3_age2_late.hex"))))
+		if (FFileHelper::LoadFileToString(Text, *(Wb::DataDir() / HexName)))
 		{
 			TArray<FString> Lines;
 			Text.ParseIntoArrayLines(Lines);

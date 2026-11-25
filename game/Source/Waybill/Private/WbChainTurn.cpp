@@ -13,6 +13,8 @@
 #include "WbChain.h"
 #include "WbCommon.h"
 #include "WbCore.h"
+#include "WbCover.h"
+#include "WbLand.h"
 #include "WbGame.h"
 #include "WbTune.h"
 #include "WbTools.h"
@@ -77,6 +79,8 @@ void FWbChain::TurnBegin(int32 NewAge, bool bReal)
 			New.Add({ FVector2D::Distance(Mid, Tn.Focus), S.Id });
 		}
 		New.Sort([](const TPair<double, uint32>& A, const TPair<double, uint32>& B) { return A.Key < B.Key; });
+		// (the new pits' ground: the cover there drawn again, so no tree of before stands in a pit)
+		if (bReal && Game->GetLand() && Game->GetLand()->GetCover()) { for (const FWbSite& S : SitesV) { if (S.Kind == EWbSiteKind::Source && S.KindId == TEXT("clay_pit")) { Game->GetLand()->GetCover()->RebuildArea(S.Tiles); } } }
 		for (int32 I = 0; I < New.Num(); ++I) { Tn.Sources.Add(New[I].Value, New.Num() > 1 ? S0 + (S1 - S0) * float(I) / float(New.Num() - 1) : S0); }
 	}
 	UE_LOG(LogWb, Display, TEXT("LogWb: turn %llu into age %d (%s): %d houses in %d towns, %d new sources"), Tn.Serial, Tn.Age + 1, bReal ? TEXT("the core's") : TEXT("staged"),

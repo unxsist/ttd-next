@@ -298,6 +298,21 @@ void AWbCover::RebuildAll()
 	UE_LOG(LogWb, Display, TEXT("LogWb: cover drawn in %.1f ms: %d instances"), (FPlatformTime::Seconds() - T0) * 1000.0, Count);
 }
 
+void AWbCover::RebuildArea(const FIntRect& Tiles)
+{
+	if (Tiles.Area() <= 0) { return; }
+	for (int32 By = (Tiles.Min.Y - 1) / Block; By <= (Tiles.Max.Y + 1) / Block; ++By) { for (int32 Bx = (Tiles.Min.X - 1) / Block; Bx <= (Tiles.Max.X + 1) / Block; ++Bx) { RebuildBlock(FMath::Max(0, Bx), FMath::Max(0, By)); } }
+}
+
+void AWbCover::SetHidden(const FIntRect& Tiles)
+{
+	if (Tiles == Hidden) { return; }
+	const FIntRect Was = Hidden;
+	Hidden = Tiles;
+	RebuildArea(Was);
+	RebuildArea(Tiles);
+}
+
 void AWbCover::RebuildBlock(int32 Bx, int32 By)
 {
 	if (Bx < 0 || By < 0 || Bx >= BlocksX || By >= BlocksY || !Land) { return; }
@@ -432,6 +447,7 @@ void AWbCover::RebuildBlock(int32 Bx, int32 By)
 				}
 			}
 			if (Built(T) || AWbWorld::IsPlot(Game, X, Y)) { continue; }     // town-look: the town's drawn plots (gardens, the green)
+			if (Hidden.Area() > 0 && X >= Hidden.Min.X - 1 && X < Hidden.Max.X + 1 && Y >= Hidden.Min.Y - 1 && Y < Hidden.Max.Y + 1) { continue; }     // step 3 round 2: a works ghost stands here (and its crowns' reach)
 
 			// The trees the core counts. One or two: scattered from the tile's number, room between them (as 1a). Three or
 			// four: a closed wood, the trees spread over the tile's four quarters and grown to old trees, so their crowns

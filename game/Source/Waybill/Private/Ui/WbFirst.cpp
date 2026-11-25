@@ -15,6 +15,7 @@
 #include "WbCommon.h"
 #include "WbGame.h"
 #include "WbLand.h"
+#include "WbCover.h"
 #include "WbTools.h"
 #include "WbTrains.h"
 #include "WbTune.h"
@@ -207,6 +208,8 @@ void FWbHud::GuideGhost()
 	if (Key == GhostShownKey) { return; }
 	GhostShownKey = Key;
 	Cd->ShowSuggest(bShow, Gd.GhostKind, Gd.GhostTiles, Gd.GhostTurn);
+	// step 3 round 2 (the second tester's moment 8): the trees on the ghost's tiles go while it stands (building clears them)
+	if (Game->GetLand() && Game->GetLand()->GetCover()) { Game->GetLand()->GetCover()->SetHidden(bShow ? Gd.GhostTiles : FIntRect(0, 0, 0, 0)); }
 }
 
 void FWbHud::StationReachCard(float X, float& Y)

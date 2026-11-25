@@ -354,11 +354,25 @@ bool FWbChain::LoadFrom(FName Id, FString* Why)
 	return true;
 }
 
-bool FWbChain::LoadReadyGate(FString* Why)
+bool FWbChain::LoadReadyGate(FString* Why, bool bLate)
 {
 	if (!Game) { return false; }
-	const std::vector<uint8> B = wbg::Core::test_fixture("m11");
-	const FString File = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / TEXT("Ready") / TEXT("first_age_gate.wbsave"));
+	std::vector<uint8> B;
+	if (!bLate) { B = wbg::Core::test_fixture("m11"); }
+	else
+	{
+		// the second one: a save kept as hex text in Content/Data (written by the core's headless,
+		// tools/game/saves/age2_late.txt)
+		FString Text;
+		if (FFileHelper::LoadFileToString(Text, *(Wb::DataDir() / TEXT("save_s3_age2_late.hex"))))
+		{
+			TArray<FString> Lines;
+			Text.ParseIntoArrayLines(Lines);
+			auto Nib = [](TCHAR Ch) { return uint8(Ch <= TEXT('9') ? Ch - TEXT('0') : (Ch | 0x20) - TEXT('a') + 10); };
+			for (const FString& L : Lines) { if (L.StartsWith(TEXT("#"))) { continue; } for (int32 i = 0; i + 1 < L.Len(); i += 2) { B.push_back(uint8(Nib(L[i]) << 4 | Nib(L[i + 1]))); } }
+		}
+	}
+	const FString File = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / TEXT("Ready") / (bLate ? TEXT("second_age_engines.wbsave") : TEXT("first_age_gate.wbsave")));
 	if (B.empty() || !FFileHelper::SaveArrayToFile(TArrayView<const uint8>(B.data(), int32(B.size())), *File)) { if (Why) { *Why = TEXT("This save cannot be read."); } return false; }
 	if (!Game->LoadGame(File)) { if (Why) { *Why = TEXT("This save cannot be read."); } return false; }
 	if (Game->GetWarmup()) { Game->GetWarmup()->EndTitle(); }
@@ -368,7 +382,7 @@ bool FWbChain::LoadReadyGate(FString* Why)
 	bSaveOpen = false;
 	bReadyCamPending = true;
 	Game->EnterGame();
-	UE_LOG(LogWb, Display, TEXT("LogWb: loaded the ready game: the first age, at its gate"));
+	UE_LOG(LogWb, Display, TEXT("LogWb: loaded the ready game: %s"), bLate ? TEXT("the second age, its engines") : TEXT("the first age, at its gate"));
 	return true;
 }
 
@@ -472,6 +486,7 @@ bool FWbChain::ActionSave(const FString& Id)
 	if (Id.StartsWith(TEXT("save_slot_"))) { SaveTo(FName(*Id.RightChop(5))); return true; }
 	if (Id == TEXT("save_continue")) { LoadFrom(TEXT("latest")); return true; }
 	if (Id == TEXT("load_ready_gate")) { LoadReadyGate(); return true; }
+	if (Id == TEXT("load_ready_late")) { LoadReadyGate(nullptr, true); return true; }
 	if (Id.StartsWith(TEXT("load_slot_")) || Id.StartsWith(TEXT("load_auto_"))) { LoadFrom(FName(*Id.RightChop(5))); return true; }
 	if (Id.StartsWith(TEXT("save_delete_")))
 	{

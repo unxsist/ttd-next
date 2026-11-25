@@ -899,7 +899,7 @@ public:
 	/** step 3 round 2 : the shipped game "The first age, at its gate": step 2b's M11 game,
 	 *  a few game minutes before the first age's gate (the core's fixture bytes), loaded from its own file outside the
 	 *  player's saves (Saved/Ready), never saved into; the camera on its largest town. Fast brings the turn. */
-	bool LoadReadyGate(FString* Why = nullptr);
+	bool LoadReadyGate(FString* Why = nullptr, bool bLate = false);     // bLate: "The second age, its engines" (Content/Data/save_s3_age2_late.hex)
 	bool bReadyCamPending = false;
 	/** step 3 round 2: the good the guide's next purchase lacks (its tray well pulses red); -1 none. Set by the guide. */
 	int32 ShortGoodV = -1;

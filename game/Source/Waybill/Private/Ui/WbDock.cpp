@@ -1557,7 +1557,32 @@ void FWbPanels::Dock()
 	if (Game->Chain().IsResearchOpen()) { Research(); return; }     // the tree covers the panel
 	if (Game->Panel == EWbPanel::None) { return; }
 	// on the right edge, a little above the middle, under the icon tray (as the mock-up)
-	const FWbRect R(H.W - DockW - D.L.Margin, FMath::Max(H.BarBottom + 8.0f, 300.0f), DockW, 0.0f);
+	FWbRect R(H.W - DockW - D.L.Margin, FMath::Max(H.BarBottom + 8.0f, 300.0f), DockW, 0.0f);
+	// 3b (M14's open point, the newcomer's finding 8): the depot's panel opens beside its depot, not at the far right of
+	// a wide screen: just right of it (left of it near the right edge), where it was when it opened (it does not follow
+	// the camera after)
+	{
+		static uint32 PlacedFor = 0; static FVector2f PlacedAt(-1.0f, -1.0f);
+		if (Game->Panel == EWbPanel::Depot && Game->GetRig() && FWbTune::Get().F(TEXT("ui.depot_panel_near"), 1.0f) > 0.5f)
+		{
+			if (PlacedFor != Game->PanelId)
+			{
+				PlacedFor = Game->PanelId; PlacedAt = FVector2f(-1.0f, -1.0f);
+				const wbg::DepotView Dv = Game->Core().depot_view(Game->PanelId);
+				FVector2f P;
+				if (Dv.id && Game->GetRig()->Project(Wb::ToUE(Dv.x + 0.5, Dv.y + 0.5, double(Game->Core().point(Dv.x, Dv.y))), P)) { PlacedAt = P / H.Scale; }
+			}
+			if (PlacedAt.X >= 0.0f)
+			{
+				const float Gap = 140.0f;
+				float X = PlacedAt.X + Gap;
+				if (X + DockW > H.W - D.L.Margin) { X = PlacedAt.X - Gap - DockW; }
+				R.X = FMath::Clamp(X, D.L.Margin, H.W - DockW - D.L.Margin);
+				R.Y = FMath::Clamp(PlacedAt.Y - 220.0f, H.BarBottom + 8.0f, H.H - 640.0f);
+			}
+		}
+		else { PlacedFor = 0; }
+	}
 	// the card goes behind content whose height is known only once it is laid out: commands kept for it
 	static float LastH = 300.0f;
 	ArriveBegin(TEXT("dock"), int64(Game->Panel), Game->PanelId, FWbRect(R.X, R.Y, R.W, LastH), 4);

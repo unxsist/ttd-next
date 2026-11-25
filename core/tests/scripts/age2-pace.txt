@@ -82,6 +82,7 @@ ifnone try routebuild m2 Liron_ore|Pironworks
 ifnone try routebuild m3 Liron_ore|Pironworks
 ifnone try routebuild Zironworks m
 ifnone try routebuild m Wironworks
+ifnone try routebuild m a12
 ifroute nameline ore2
 ifroute try linetrain tank ore 4 full
 # ---- iron that waits at another ironworks rides to the steelworks too ----
@@ -105,6 +106,7 @@ ifnone try routebuild U:2 U:2
 ifnone try routebuild V:2 S:2
 ifnone try routebuild S:2 V:2
 ifnone try routebuild V:1 S:1
+ifnone try routebuild V:1 V:1
 ifroute nameline people3
 untilstock timber 120 30000
 ifroute try linetrain tank coach 3
@@ -124,6 +126,7 @@ ifnone try routebuild U:2 U:2
 ifnone try routebuild V:2 S:2
 ifnone try routebuild S:2 V:2
 ifnone try routebuild V:1 S:1
+ifnone try routebuild V:1 V:1
 ifroute nameline people4
 untilstock timber 120 30000
 ifroute try linetrain tank coach 3
@@ -159,6 +162,7 @@ on 17 try routebuild Zironworks m
 on 17 ifnone try routebuild Zironworks m2
 on 17 ifnone try routebuild m Zironworks
 on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
@@ -217,6 +221,7 @@ on 17 try routebuild Zironworks m
 on 17 ifnone try routebuild Zironworks m2
 on 17 ifnone try routebuild m Zironworks
 on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
@@ -276,6 +281,7 @@ on 17 try routebuild Zironworks m
 on 17 ifnone try routebuild Zironworks m2
 on 17 ifnone try routebuild m Zironworks
 on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
@@ -334,6 +340,7 @@ on 17 try routebuild Zironworks m
 on 17 ifnone try routebuild Zironworks m2
 on 17 ifnone try routebuild m Zironworks
 on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
@@ -392,6 +399,7 @@ on 17 try routebuild Zironworks m
 on 17 ifnone try routebuild Zironworks m2
 on 17 ifnone try routebuild m Zironworks
 on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
@@ -450,6 +458,7 @@ on 17 try routebuild Zironworks m
 on 17 ifnone try routebuild Zironworks m2
 on 17 ifnone try routebuild m Zironworks
 on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
@@ -509,6 +518,7 @@ on 17 try routebuild Zironworks m
 on 17 ifnone try routebuild Zironworks m2
 on 17 ifnone try routebuild m Zironworks
 on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
@@ -567,6 +577,7 @@ on 17 try routebuild Zironworks m
 on 17 ifnone try routebuild Zironworks m2
 on 17 ifnone try routebuild m Zironworks
 on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
@@ -625,6 +636,7 @@ on 17 try routebuild Zironworks m
 on 17 ifnone try routebuild Zironworks m2
 on 17 ifnone try routebuild m Zironworks
 on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
@@ -683,6 +695,7 @@ on 17 try routebuild Zironworks m
 on 17 ifnone try routebuild Zironworks m2
 on 17 ifnone try routebuild m Zironworks
 on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
@@ -741,6 +754,7 @@ on 17 try routebuild Zironworks m
 on 17 ifnone try routebuild Zironworks m2
 on 17 ifnone try routebuild m Zironworks
 on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
@@ -799,6 +813,7 @@ on 17 try routebuild Zironworks m
 on 17 ifnone try routebuild Zironworks m2
 on 17 ifnone try routebuild m Zironworks
 on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
@@ -857,6 +872,7 @@ on 17 try routebuild Zironworks m
 on 17 ifnone try routebuild Zironworks m2
 on 17 ifnone try routebuild m Zironworks
 on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
@@ -915,6 +931,7 @@ on 17 try routebuild Zironworks m
 on 17 ifnone try routebuild Zironworks m2
 on 17 ifnone try routebuild m Zironworks
 on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
@@ -973,6 +990,7 @@ on 17 try routebuild Zironworks m
 on 17 ifnone try routebuild Zironworks m2
 on 17 ifnone try routebuild m Zironworks
 on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
@@ -1031,6 +1049,7 @@ on 17 try routebuild Zironworks m
 on 17 ifnone try routebuild Zironworks m2
 on 17 ifnone try routebuild m Zironworks
 on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
@@ -1089,6 +1108,7 @@ on 17 try routebuild Zironworks m
 on 17 ifnone try routebuild Zironworks m2
 on 17 ifnone try routebuild m Zironworks
 on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
@@ -1147,6 +1167,7 @@ on 17 try routebuild Zironworks m
 on 17 ifnone try routebuild Zironworks m2
 on 17 ifnone try routebuild m Zironworks
 on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
@@ -1205,6 +1226,7 @@ on 17 try routebuild Zironworks m
 on 17 ifnone try routebuild Zironworks m2
 on 17 ifnone try routebuild m Zironworks
 on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
@@ -1263,6 +1285,7 @@ on 17 try routebuild Zironworks m
 on 17 ifnone try routebuild Zironworks m2
 on 17 ifnone try routebuild m Zironworks
 on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
@@ -1321,6 +1344,7 @@ on 17 try routebuild Zironworks m
 on 17 ifnone try routebuild Zironworks m2
 on 17 ifnone try routebuild m Zironworks
 on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
@@ -1379,6 +1403,7 @@ on 17 try routebuild Zironworks m
 on 17 ifnone try routebuild Zironworks m2
 on 17 ifnone try routebuild m Zironworks
 on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
@@ -1437,6 +1462,7 @@ on 17 try routebuild Zironworks m
 on 17 ifnone try routebuild Zironworks m2
 on 17 ifnone try routebuild m Zironworks
 on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
@@ -1495,6 +1521,7 @@ on 17 try routebuild Zironworks m
 on 17 ifnone try routebuild Zironworks m2
 on 17 ifnone try routebuild m Zironworks
 on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
@@ -1554,6 +1581,7 @@ on 17 try routebuild Zironworks m
 on 17 ifnone try routebuild Zironworks m2
 on 17 ifnone try routebuild m Zironworks
 on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
@@ -1612,6 +1640,7 @@ on 17 try routebuild Zironworks m
 on 17 ifnone try routebuild Zironworks m2
 on 17 ifnone try routebuild m Zironworks
 on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
@@ -1671,6 +1700,7 @@ on 17 try routebuild Zironworks m
 on 17 ifnone try routebuild Zironworks m2
 on 17 ifnone try routebuild m Zironworks
 on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
@@ -1729,6 +1759,7 @@ on 17 try routebuild Zironworks m
 on 17 ifnone try routebuild Zironworks m2
 on 17 ifnone try routebuild m Zironworks
 on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
@@ -1787,6 +1818,7 @@ on 17 try routebuild Zironworks m
 on 17 ifnone try routebuild Zironworks m2
 on 17 ifnone try routebuild m Zironworks
 on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
@@ -1845,6 +1877,7 @@ on 17 try routebuild Zironworks m
 on 17 ifnone try routebuild Zironworks m2
 on 17 ifnone try routebuild m Zironworks
 on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
@@ -1904,6 +1937,7 @@ on 17 try routebuild Zironworks m
 on 17 ifnone try routebuild Zironworks m2
 on 17 ifnone try routebuild m Zironworks
 on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
@@ -1962,6 +1996,7 @@ on 17 try routebuild Zironworks m
 on 17 ifnone try routebuild Zironworks m2
 on 17 ifnone try routebuild m Zironworks
 on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
@@ -2020,6 +2055,7 @@ on 17 try routebuild Zironworks m
 on 17 ifnone try routebuild Zironworks m2
 on 17 ifnone try routebuild m Zironworks
 on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
@@ -2078,6 +2114,7 @@ on 17 try routebuild Zironworks m
 on 17 ifnone try routebuild Zironworks m2
 on 17 ifnone try routebuild m Zironworks
 on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
@@ -2136,6 +2173,7 @@ on 17 try routebuild Zironworks m
 on 17 ifnone try routebuild Zironworks m2
 on 17 ifnone try routebuild m Zironworks
 on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
@@ -2194,6 +2232,7 @@ on 17 try routebuild Zironworks m
 on 17 ifnone try routebuild Zironworks m2
 on 17 ifnone try routebuild m Zironworks
 on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
@@ -2252,6 +2291,7 @@ on 17 try routebuild Zironworks m
 on 17 ifnone try routebuild Zironworks m2
 on 17 ifnone try routebuild m Zironworks
 on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
@@ -2310,6 +2350,7 @@ on 17 try routebuild Zironworks m
 on 17 ifnone try routebuild Zironworks m2
 on 17 ifnone try routebuild m Zironworks
 on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
@@ -2368,6 +2409,7 @@ on 17 try routebuild Zironworks m
 on 17 ifnone try routebuild Zironworks m2
 on 17 ifnone try routebuild m Zironworks
 on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
@@ -2426,6 +2468,7 @@ on 17 try routebuild Zironworks m
 on 17 ifnone try routebuild Zironworks m2
 on 17 ifnone try routebuild m Zironworks
 on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
@@ -2484,6 +2527,7 @@ on 17 try routebuild Zironworks m
 on 17 ifnone try routebuild Zironworks m2
 on 17 ifnone try routebuild m Zironworks
 on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
@@ -2542,6 +2586,7 @@ on 17 try routebuild Zironworks m
 on 17 ifnone try routebuild Zironworks m2
 on 17 ifnone try routebuild m Zironworks
 on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
@@ -2600,6 +2645,7 @@ on 17 try routebuild Zironworks m
 on 17 ifnone try routebuild Zironworks m2
 on 17 ifnone try routebuild m Zironworks
 on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
@@ -2658,6 +2704,7 @@ on 17 try routebuild Zironworks m
 on 17 ifnone try routebuild Zironworks m2
 on 17 ifnone try routebuild m Zironworks
 on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
@@ -2716,6 +2763,7 @@ on 17 try routebuild Zironworks m
 on 17 ifnone try routebuild Zironworks m2
 on 17 ifnone try routebuild m Zironworks
 on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
@@ -2774,6 +2822,7 @@ on 17 try routebuild Zironworks m
 on 17 ifnone try routebuild Zironworks m2
 on 17 ifnone try routebuild m Zironworks
 on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
@@ -2832,6 +2881,7 @@ on 17 try routebuild Zironworks m
 on 17 ifnone try routebuild Zironworks m2
 on 17 ifnone try routebuild m Zironworks
 on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
@@ -2890,6 +2940,7 @@ on 17 try routebuild Zironworks m
 on 17 ifnone try routebuild Zironworks m2
 on 17 ifnone try routebuild m Zironworks
 on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
@@ -2929,7 +2980,7 @@ expect nodeat 16 40 70
 expect nodeat 17 45 75
 expect nodeat 18 50 85
 expect nodeat 19 70 110
-expect nodeat 20 120 180
+expect nodeat 20 120 210
 expect idle 25
 research
 towns

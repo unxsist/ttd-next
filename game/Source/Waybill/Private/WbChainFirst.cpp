@@ -45,6 +45,8 @@ struct FWbFirstState
 		FIntPoint Depot = FIntPoint(-1, -1); int32 DepotExit = 3;
 	} Plan;
 	uint64 PlanKey = ~0ull, PlanRev = ~0ull;
+	TMap<uint64, FPlan> Plans;              // step 3: the plans found, by source and station, until the map changes
+	uint64 PlansRev = ~0ull;
 	double PlanAt = -1e9;
 	// the other searches, cached the same way (key, revision)
 	uint64 StationKey = ~0ull, StationRev = ~0ull; bool bStationOk = false; FIntRect StationTiles; int32 StationAxis = 0;
@@ -698,6 +700,13 @@ void FWbChain::FillFirst(FWbGuide& Gd)
 	{
 		if (SawKindForPlan < 0) { return nullptr; }
 		const uint64 Key = (uint64(CampS.Id) << 32) | FixedStation;
+		// step 3: plans kept per source (the camera's nearest pit may change from frame to frame: each plan asks the core
+		// hundreds of tests), forgotten when the map changes
+		if (St.PlansRev != C.revision()) { St.PlansRev = C.revision(); St.Plans.Reset(); }
+		if (Key != St.PlanKey)
+		{
+			if (const FWbFirstState::FPlan* Cached = St.Plans.Find(Key)) { St.PlanKey = Key; St.Plan = *Cached; return St.Plan.bOk ? &St.Plan : nullptr; }
+		}
 		if (Key != St.PlanKey)
 		{
 			St.PlanKey = Key;
@@ -706,6 +715,7 @@ void FWbChain::FillFirst(FWbGuide& Gd)
 			if (bFixed) { const wbg::StationView V = C.station_view(FixedStation); Axis = V.tiles.empty() ? 0 : V.tiles[0].axis; }
 			FWbFirstImpl::PlanLine(Game, *this, CampS.Tiles, bFixed ? &Fa : nullptr, Axis, WorksKindsV[SawKindForPlan], St.Plan);
 			UE_LOG(LogWb, Display, TEXT("LogWb: first: plan from camp %u (station %u): %s"), CampS.Id, FixedStation, St.Plan.bOk ? TEXT("found") : TEXT("none"));
+			St.Plans.Add(Key, St.Plan);
 		}
 		return St.Plan.bOk ? &St.Plan : nullptr;
 	};

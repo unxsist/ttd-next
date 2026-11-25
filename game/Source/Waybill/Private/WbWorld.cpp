@@ -819,11 +819,22 @@ void AWbWorld::TickTurnHouses(TMap<FName, TArray<FTransform>>& B)
 	if (!bTurnHeld && (PendingWorld.Num() == 0 && Now - TurnReleasedAt > 0.5)) { TurnHouses.Reset(); return; }
 	const FWbTune& Tune = FWbTune::Get();
 	const float SettleS = Tune.F(TEXT("town.house_settle_s"), 0.5f);
+	// every house is in the lists for the whole wave, old and new and its scaffolding, the ones not to be seen shrunk
+	// away under the ground: the instance counts never change while it plays, so only transforms move (a count that
+	// changes rebuilds a component's render data: the turn's first measure had render-thread spikes of 38 ms)
+	auto Hidden = [](const FTransform& X) { FTransform H = X; H.AddToTranslation(FVector(0, 0, -3000.0)); H.SetScale3D(FVector(0.001)); return H; };
 	for (auto& KV : TurnHouses)
 	{
 		FTurnHouse& Th = KV.Value;
 		if (!bTurnHeld || Tn.bSkipped) { B.FindOrAdd(Th.NewKey).Add(Th.Xf); continue; }     // the end state (a skip: at once)
-		if (Tn.T < Th.At) { B.FindOrAdd(Th.OldKey).Add(Th.Xf); continue; }
+		if (Tn.T < Th.At)
+		{
+			B.FindOrAdd(Th.OldKey).Add(Th.Xf);
+			B.FindOrAdd(Th.NewKey).Add(Hidden(Th.Xf));
+			B.FindOrAdd(TEXT("tw_site_s")).Add(Hidden(Th.Xf));
+			continue;
+		}
+		B.FindOrAdd(Th.OldKey).Add(Hidden(Th.Xf));
 		const float U = FMath::Clamp((Tn.T - Th.At) / SettleS, 0.0f, 1.0f);
 		if (!Th.bPuffed)
 		{
@@ -839,6 +850,7 @@ void AWbWorld::TickTurnHouses(TMap<FName, TArray<FTransform>>& B)
 			Sx.SetScale3D(FVector(1.0, 1.0, Sc));
 			B.FindOrAdd(TEXT("tw_site_s")).Add(Sx);
 		}
+		else { B.FindOrAdd(TEXT("tw_site_s")).Add(Hidden(Th.Xf)); }
 		// the new house drops in and settles with a small overshoot, as a town's new house does
 		FTransform X = Th.Xf;
 		const double Drop = (1.0 - U) * (1.0 - U) * 420.0;

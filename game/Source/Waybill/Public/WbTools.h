@@ -124,6 +124,7 @@ private:
 	bool bRemove = false;
 	bool bCtrlDrag = false;
 	bool bDragging = false;
+	int32 GhostPress = 0;     // step 3 round 2: the press was on the guide's ghost (1) or its dotted way (2): a click there builds it
 	FIntPoint DragStart = FIntPoint(-1, -1);
 	int32 DragFx = 128, DragFy = 128;
 	TArray<FIntPoint> DragPoints;     // raise and lower: the points passed

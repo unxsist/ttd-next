@@ -560,7 +560,7 @@ bool FWbTools::IsCmdGhostTool() const
 
 bool FWbTools::OnCmdGhost() const
 {
-	if (!bHover || bDragging || !IsCmdGhostTool()) { return false; }
+	if (!bHover || (bDragging && !(GhostPress == 1 && HoverTile == DragStart)) || !IsCmdGhostTool()) { return false; }
 	const FWbGuide& Gd = Game->Chain().Guide();
 	const FIntRect Near(Gd.CmdTiles.Min - FIntPoint(1, 1), Gd.CmdTiles.Max + FIntPoint(1, 1));
 	return Near.Contains(HoverTile);
@@ -786,8 +786,10 @@ void FWbTools::Press(bool bCtrl)
 		const wbg::Tile Td = Game->Core().tile(HoverTile.X, HoverTile.Y);
 		if (Td.depot) { SetTool(EWbTool::None); Game->OpenPanel(EWbPanel::Depot, Td.depot); return; }
 	}
-	if (OnCmdGhost() || (Tool == EWbTool::Works && OnGuideGhost())) { Game->Action(TEXT("ghost_build")); return; }
-	if (OnHintLine()) { Game->Action(TEXT("hint_build")); return; }     // (the newcomer's finding 2: the dotted way, one click)
+	if (Tool == EWbTool::Works && OnGuideGhost()) { Game->Action(TEXT("ghost_build")); return; }
+	// the station, line or depot ghost and the dotted way: a click on them builds them (on release, on the tile pressed);
+	// a drag that starts beside them stays the player's own drag
+	GhostPress = OnCmdGhost() ? 1 : OnHintLine() ? 2 : 0;
 	bDragging = true;
 	bCtrlDrag = bCtrl;
 	DragStart = HoverTile;
@@ -810,6 +812,18 @@ void FWbTools::Release()
 {
 	if (!bDragging) { return; }
 	UpdateHover();
+	if (GhostPress != 0 && HoverTile == DragStart)
+	{
+		const int32 Gp = GhostPress;
+		GhostPress = 0;
+		bDragging = false;
+		DragPoints.Reset();
+		ClearShown();
+		bHaveLast = false;
+		Game->Action(Gp == 1 ? FName(TEXT("ghost_build")) : FName(TEXT("hint_build")));
+		return;
+	}
+	GhostPress = 0;
 	wbg::Cmd C;
 	TArray<wbg::PieceRef> ExtraRed;
 	const bool bCmd = CommandNow(C, ExtraRed);

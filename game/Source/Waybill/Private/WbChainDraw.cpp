@@ -405,7 +405,7 @@ void AWbChainDraw::TickDraw(float Dt)
 	if (FlashArea.Area() > 0)
 	{
 		if (FPlatformTime::Seconds() >= FlashUntil) { const bool bMine = ReachArea == FlashArea; FlashArea = FIntRect(0, 0, 0, 0); if (bMine) { ShowReach(false); } }
-		else if (!IsReachShown()) { ShowReach(false); }
+		else if (ReachShown.Area() == 0) { ShowReach(false); }
 	}
 	const FWbChain& Ch = Game->Chain();
 	const wbg::Core& C = Game->Core();

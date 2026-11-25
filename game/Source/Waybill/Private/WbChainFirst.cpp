@@ -1121,7 +1121,20 @@ void FWbChain::FillFirst(FWbGuide& Gd)
 	}
 	if (!AnyEngine)
 	{
-		Gd.Step = TEXT("buy_train"); Gd.Glow.Add(TEXT("depot_new")); Gd.Glow.Add(TEXT("buy_0"));
+		Gd.Step = TEXT("buy_train"); Gd.Glow.Add(TEXT("depot_new"));
+		// step 3 round 2 (the second tester's moment 1): the engine the stock can pay for now, the tank engine first;
+		// none: the tank engine, and the good it lacks named (its well on the tray pulses red, Ui/WbStock.cpp)
+		{
+			int32 Pay = -1;
+			for (const FWbVehicleInfo& V : VehiclesV)
+			{
+				if (Pay >= 0 || !V.bEngine || V.bLocked || !V.bInAge || wbg::is_tender(wbg::VehicleKind(V.Kind))) { continue; }
+				const FWbCost Cv = VehicleCost(V.Kind);
+				if (!Cv.bLocked && Cv.bAffordable) { Pay = V.Kind; }
+			}
+			Gd.Glow.Add(FName(*FString::Printf(TEXT("buy_%d"), Pay >= 0 ? Pay : 0)));
+			if (Pay < 0) { const FWbCost C0 = VehicleCost(0); if (C0.Missing.Num() > 0) { if (const FWbGood* Gs = Good(C0.Missing[0].Good)) { Gd.Good = Gs->Picture; ShortGoodV = C0.Missing[0].Good; } } }
+		}
 		const bool bDepotOpen = Game->Panel == EWbPanel::Depot;
 		if (!bDepotOpen) { DepotRing(*LineDepot); }
 		Present(TEXT("train"));

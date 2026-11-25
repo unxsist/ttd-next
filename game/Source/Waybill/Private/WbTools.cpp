@@ -562,7 +562,10 @@ bool FWbTools::OnCmdGhost() const
 {
 	if (!bHover || (bDragging && !(GhostPress == 1 && HoverTile == DragStart)) || !IsCmdGhostTool()) { return false; }
 	const FWbGuide& Gd = Game->Chain().Guide();
-	const FIntRect Near(Gd.CmdTiles.Min - FIntPoint(1, 1), Gd.CmdTiles.Max + FIntPoint(1, 1));
+	// a tile round a station or a line counts; a depot's ghost only on its own tile (a depot is one tile: the player's
+	// own depot beside it is built where it is clicked)
+	const int32 M = Gd.CmdKind == int32(wbg::CmdKind::BuildDepot) ? 0 : 1;
+	const FIntRect Near(Gd.CmdTiles.Min - FIntPoint(M, M), Gd.CmdTiles.Max + FIntPoint(M, M));
 	return Near.Contains(HoverTile);
 }
 

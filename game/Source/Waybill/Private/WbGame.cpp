@@ -837,7 +837,15 @@ wbg::Result UWbGame::PanelExec(const wbg::Cmd& Cmd)
 	ToolsPtr->bLastExecOk = R.ok;
 	++ToolsPtr->ExecCount;
 	if (R.ok && Cmd.kind == wbg::CmdKind::CloneTrain && R.train) { Depot = CoreSim->train(R.train).depot; }
-	if (!R.ok) { HudPtr->Toast(FString(UTF8_TO_TCHAR(R.text.c_str())), 2.5f); }
+	if (!R.ok && !R.missing.empty())
+	{
+		// step 3 round 2 (the second tester's moment 1): refused for want of goods: no sentence; the wells of the goods
+		// that are short pulse red on the tray, and the tile shows how much of its price the stock holds
+		HudPtr->ShortGoods.Reset();
+		for (const wbg::GoodShort& Gs : R.missing) { HudPtr->ShortGoods.Add(int32(Gs.good)); }
+		HudPtr->ShortAt = FPlatformTime::Seconds();
+	}
+	else if (!R.ok) { HudPtr->Toast(FString(UTF8_TO_TCHAR(R.text.c_str())), 2.5f); }
 	else if (!FWbTools::CostText(R).IsEmpty())
 	{
 		// 2a: the goods it cost rise from the depot as a build's do from the pointer (no money any more)

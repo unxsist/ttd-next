@@ -53,6 +53,10 @@ public:
 	FVector TurnPitGo = FVector::ZeroVector;
 	float TurnPitGoDist = 0.0f;
 	double TurnPitGoAt = -1e9;
+	/** step 3 round 2 (the second tester's moment 1): goods a purchase or build was refused for, and when: their tray
+	 *  wells pulse red for a moment. */
+	TArray<int32> ShortGoods;
+	double ShortAt = -1e9;
 	bool Init(FString& OutError);
 	/** One frame: lays out and draws everything (device size in pixels), then hands the list to Slate. */
 	void Paint(FSlateWindowElementList& Out, int32& Layer, const FVector2f& Origin, const FVector2f& DeviceSize, float Dt);

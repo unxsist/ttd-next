@@ -432,8 +432,12 @@ void FWbChain::FillAge(float Dt)
 		const int32 Rest = int32(D) - Explained.FindRef(Gd.Index);
 		const FIntPoint Tile = Tl.HoverTile.X >= 0 ? Tl.HoverTile : FIntPoint(-1, -1);
 		const FVector Where = Tl.HoverTile.X >= 0 ? FWbAgeImpl::TileWorld(Game, Tl.HoverTile.X + 0.5, Tl.HoverTile.Y + 0.5, 200.0) : Focus;
-		if (Rest < 0 && (bExec || !Gd.bFuel)) { PostGoods(EWbGoodsEventKind::Spent, Gd.Index, -Rest, Rest, Tile, Where); }
-		else if (Rest < 0) { St.BurnOwed += -Rest; }
+		if (Rest < 0 && bExec) { PostGoods(EWbGoodsEventKind::Spent, Gd.Index, -Rest, Rest, Tile, Where); }
+		else if (Rest < 0 && Gd.bFuel) { St.BurnOwed += -Rest; }
+		// step 3 round 2 (the second tester's moment 1): goods the core spent with no build of the player's (a town on
+		// a timber line builds with the company's planks, core/src/age.cpp) are not the player's payment: no picture
+		// at the pointer, and the tray's trend counts them (it showed a rise while the planks fell)
+		else if (Rest < 0) {}
 		else if (Rest > 0) { PostGoods(EWbGoodsEventKind::Refund, Gd.Index, Rest, Rest, Tile, Where); }
 	}
 	// coal burnt: shown a few at a time, from the strip to an engine that burns it (each in its turn)
@@ -853,6 +857,7 @@ void FWbChain::FillGuide()
 	// second camp, a town to link, a coal pit, the ironworks' missing input), with a ring in the world round the thing
 	// it is about.
 	FWbGuide Gd;
+	ShortGoodV = -1;     // step 3 round 2: set again by the step that lacks a good
 	Gd.Node = SelectedV;
 	if (!Game || bSandbox) { PulseV = NAME_None; GuideV = Gd; return; }
 	// n5-first: the first chain led by the hand, and a train's cure, before everything else (WbChainFirst.cpp)

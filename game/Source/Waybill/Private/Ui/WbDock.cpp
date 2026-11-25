@@ -787,6 +787,17 @@ void FWbPanels::Depot(const FWbRect& R, float& Y)
 		const FWbRect Tr(Tx, RowY, Tw, Th);
 		// the hover is a card of pictures (BuyCard), not a line of words
 		if (Tile(Id, Tr, FName(*(TEXT("pic_") + WbPic::Vehicle(M.kind).ToString())), false, Lk.bLocked, FString(), Parts)) { HoverM = &M; HoverLk = Lk; HoverR = Tr; }
+		// step 3 round 2 (the second tester's moment 1): a price the stock cannot pay: how much of it the stock holds, as
+		// a red bar along the tile's foot (51 of 120: a bar 43 % full), and the short good's well on the tray pulses
+		if (!Lk.bLocked && Cost.bValid && !Cost.bAffordable)
+		{
+			float Fr = 1.0f;
+			for (const FWbGoodCount& Nd : Cost.Needs) { if (Nd.Count > 0) { Fr = FMath::Min(Fr, float(Nd.Cap) / float(Nd.Count)); } }
+			const FWbRect Bg(Tr.X + 8.0f, Tr.B() - 6.0f, Tr.W - 16.0f, 3.0f);
+			D.Fill(Bg, D.L.Neg.MulA(0.18f), 1.5f);
+			D.Fill(FWbRect(Bg.X, Bg.Y, Bg.W * FMath::Clamp(Fr, 0.0f, 1.0f), Bg.H), D.L.Neg, 1.5f);
+			if (Tr.Contains(H.MouseRef)) { H.ShortGoods.Reset(); for (const FWbGoodCount& Ms : Cost.Missing) { H.ShortGoods.Add(Ms.Good); } H.ShortAt = FPlatformTime::Seconds() - 2.0; }
+		}
 		{
 			// what a wagon carries, as the good's picture in the tile's corner (playtest 2a, finding 5)
 			uint8 Good = 0; int32 Capacity = 0;

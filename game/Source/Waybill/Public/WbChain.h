@@ -895,6 +895,8 @@ public:
 	 *  player's saves (Saved/Ready), never saved into; the camera on its largest town. Fast brings the turn. */
 	bool LoadReadyGate(FString* Why = nullptr);
 	bool bReadyCamPending = false;
+	/** step 3 round 2: the good the guide's next purchase lacks (its tray well pulses red); -1 none. Set by the guide. */
+	int32 ShortGoodV = -1;
 	/** At quit and when leaving a game: an autosave if anything was played since the last. */
 	void SaveOnQuit();
 	/** A screenshot of the world arrived (UWbGame::OnScreenshot); true when it was a save's picture. */

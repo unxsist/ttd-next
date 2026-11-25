@@ -1,0 +1,23 @@
+# Step 3 round 3 (game-age2): the play tester's track gap (pa19) tried again: the M11 fixture, the turn, the clay line
+# built by its ghosts (brickworks, pit station, works station, line), then the depot from its ghost; stills of the
+# junction the depot makes, close and from the game's camera, before and after the depot.
+#   tools/game/run.sh pa19 tools/game/scripts/age2_pa19_gap.txt --res 3440x1440
+fixture m11
+play
+speed 1
+hook open 5
+waitsec 12
+xfollowto build_depot 30
+expect guide build_depot
+chain cam ghost:0 -40 14
+waitsec 2
+jshot pa19_before_depot
+xfollow
+xfollow
+chain cam depot:last -40 14
+waitsec 3
+jshot pa19_after_depot_close
+chain cam depot:last -40 30
+waitsec 2
+jshot pa19_after_depot_game
+quit

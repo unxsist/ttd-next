@@ -204,11 +204,64 @@ sawmill; which ages' map passes have run (bits: 1 the map maker, 2 the second ag
 no place (bits by `WorksKind`); and the list of the map's works (id and the age whose pass placed it). Founded works
 are the rest. `kSaveFormat` becomes 6; a build without `WKS1` refuses these saves whole.
 
-## The pace (with works on the map)
+## The pace (with works on the map, 2026-11-25)
 
-To be filled in from the models (`age-pace.txt`, `age2-pace.txt`, `age-first.txt`, `age2-first.txt` with `world works
-1`): see the table below once measured. The rule for the model's play: it builds its first line from the start camp
-to the start sawmill, its second camp to the nearest sawmill, its coal line from the pit nearest the start to the
-nearest ironworks, its ore line from the mine nearest that ironworks; after the turn it uses the turn's brickworks and
-steelworks. It never founds a works. If the first age is more than a few minutes slower than M14's, the placement's
-distances change (the start sawmill's 10 to 18, the inputs' 24), never the deeds.
+The models with `world works 1`: `core/tests/scripts/age-pace.txt` and `age2-pace.txt` (ctests `age_pace_N`,
+`age2_pace_N`, seeds 1, 3, 7, 36), the lean `age-first.txt` and `age2-first.txt`. They play as before, but every line
+goes to a works of the map and they never found one: the first line from the start camp to the start sawmill, the
+second camp to its nearest sawmill, the coal line from the nearest pit to its nearest ironworks (asleep until Iron:
+the coal goes to the store), the ore line to the ironworks the coal line reaches; after the turn the clay lines to the
+turn's brickworks, the iron line from the busiest ironworks to the nearest steelworks and a coal train of its own to
+that steelworks (from a free pit, or a pit another station also reaches). M14's models are kept as `*-m14.txt`
+(ctests `age_first_m14`, `age2_first_m14`, `age2_pace_m14_1`) for old saves' rules.
+
+**The first age** (minutes after the first train; M14's model in brackets, seeds 1, 3, 7, 36):
+
+| Node | Seed 1 | Seed 3 | Seed 7 | Seed 36 | M14 |
+|---|---|---|---|---|---|
+| Signalling | 7.0 | 7.0 | 7.1 | 7.1 | 7.1, 7.0, 6.9, 7.6 |
+| Coal | 18.8 | 18.8 | 18.9 | 18.8 | 18.9, 18.8, 18.7, 18.8 |
+| A stronger engine | 24.8 | 24.9 | 24.9 | 24.9 | 24.9, 24.8, 24.7, 24.8 |
+| Town supplies | 30.3 | 30.0 | 20.8 | 29.5 | 29.9, 29.9, 21.1, 22.5 |
+| Bridges and tunnels | 31.0 | 31.0 | 31.1 | 31.1 | 31.1, 31.0, 30.9, 31.0 |
+| Iron | 39.8 | 39.9 | 39.9 | 39.9 | 39.9, 39.8, 39.7, 39.8 |
+| A goods engine | 55.1 | 51.3 | 51.6 | 54.1 | 73.2, 67.1, 72.3, 64.2 |
+| **Founding** | 57.1 | 53.3 | 53.6 | 56.1 | (none) |
+| Passenger service | 57.4 | 62.3 | 38.6 | 61.8 | 55.9, 63.0, 37.3, 39.4 |
+| Iron bridges and big stations | 59.6 | 56.9 | 57.1 | 58.6 | 80.0, 75.0, 83.1, 70.3 |
+| The next age | 70.2 | 64.5 | 63.9 | 72.3 | 93.3, 80.5, 95.7, 78.1 |
+
+- **The first 40 minutes are M14's to a tenth of a minute**: the map's sawmills stand where the model's own did, the
+  first line is as short.
+- **From Iron on the age is 15 to 23 minutes faster**: the ironworks stands on the map, so the model no longer holds
+  its timber trains back to save 520 timber for one (M14's "half hour from Iron to A goods engine was this model's
+  own"). Founding opens about two minutes after A goods engine, a little before Iron bridges.
+- Windows the test holds: as before for the first seven nodes; A goods engine 48 to 66, Founding 50 to 66, Iron
+  bridges and big stations 52 to 70, the gate 58 to 86. Most held: timber 617 to 649, coal 271 to 659, iron 300 to
+  348 (the limits 1,200, 1,500 and 400 hold).
+- Lean (`age-first.txt`, seed 1): Founding at 52.8, the gate at 141.5 (M14's lean play: 259).
+
+**The second age** (minutes after the turn; M14's model in brackets):
+
+| Node | Seed 1 | Seed 3 | Seed 7 | Seed 36 | M14 | Window |
+|---|---|---|---|---|---|---|
+| Brick towns | 9.7 | 11.1 | 10.1 | 13.0 | 12.1, 10.3, 9.5, 11.4 | 8-20 |
+| Steel | 18.2 | 19.6 | 18.6 | 21.5 | 20.5, 18.6, 18.0, 19.9 | 16-32 |
+| Deep pits | 36.0 | 36.1 | 39.0 | 40.5 | 36.3, 36.0, 38.0, 36.0 | 30-55 |
+| Viaducts | 39.3 | 41.4 | 40.2 | 44.5 | 41.5, 39.5, 39.6, 41.4 | 35-60 |
+| Express engine | 50.5 | 54.3 | 52.5 | 66.4 | 51.4, 67.0, 67.6, 58.6 | 40-70 |
+| Heavy goods engine | 54.7 | 60.0 | 55.8 | 71.2 | 57.1, 70.9, 73.7, 64.2 | 45-75 |
+| Steel wagons | 58.0 | 68.1 | 61.8 | 76.5 | 62.3, 79.7, 82.5, 72.1 | 50-85 |
+| Long trains | 75.9 | 90.9 | 82.4 | 101.5 | 78.2, 102.4, 107.2, 94.5 | 70-110 |
+| The third age | 119.2 | 154.9 | 201.5 | 167.4 | 121.6, 145.7, 176.7, 157.1 | **110-210** (was 120-180) |
+
+The longest stretch with nothing built or bought: 14.6, 24.3, 21.0, 18.7 minutes (the limit 25 holds). Lean
+(`age2-first.txt`): the third age at 151.4 minutes.
+
+- **The gate's window widened, the amounts left alone.** Seed 7's gate comes at 201.5 (M14's model: 176.7, already
+  the slowest) and seed 1's at 119.2. Its steel rides from the first age's ironworks, and on seed 7 the second chain
+  (the quiet ironworks and the second steelworks) finds no line the model can lay. A person who joins lines will be
+  faster. Cutting the gate's 2,200 steel would also move M14's saves' gate, so the window moved instead.
+- What it took to get here, all on paper above: sources share among their stations; the steelworks stands within
+  reach of the busiest ironworks; works keep 6 tiles from hamlets; and in the model: a coal train of its own for the
+  steelworks from a free pit or a shared one, fallbacks for towns and mines, and its coal watch only on fed ironworks.

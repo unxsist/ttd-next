@@ -648,7 +648,11 @@ bool FWbChain::ScriptExpect(const TArray<FString>& A, bool& bOk, FString& Found)
 	{
 		const wbg::Core& Cc = Game->Core();
 		// the train of the last command (a buy makes or changes it; the core may give a new train a freed id)
-		const wbg::TrainInfo Last = Game->Tools().LastExec.train ? Cc.train(Game->Tools().LastExec.train) : wbg::TrainInfo();
+		wbg::TrainInfo Last = Game->Tools().LastExec.train ? Cc.train(Game->Tools().LastExec.train) : wbg::TrainInfo();
+		if (!Last.id && Game->Panel == EWbPanel::Depot)     // (a wagon bought names no train: the longest in the open depot)
+		{
+			for (uint32 T : Cc.trains_in_depot(Game->PanelId)) { const wbg::TrainInfo Ti = Cc.train(T); if (Ti.vehicles.size() > Last.vehicles.size()) { Last = Ti; } }
+		}
 		const int32 N = int32(Last.vehicles.size());
 		if (S(2) == TEXT("len")) { bOk = Compare(N, S(3), I(4)); Found = FString::FromInt(N); return true; }
 		const int32 At = I(3);

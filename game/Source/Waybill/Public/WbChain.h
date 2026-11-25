@@ -958,7 +958,9 @@ private:
 	void FillTroubles();        // every train's trouble, the tray's icon for it
 	void FillFirst(FWbGuide& Gd);   // the first chain's links and step (FillGuide calls it first; true when it set a step)
 	bool ActionFirst(const FString& Id);
-	bool GhostWorks(int32 KindIndex, uint32 Station, const FIntRect& Near, FWbGuide& Gd);     // step 3 (WbChainFirst.cpp)
+	bool GhostWorks(int32 KindIndex, uint32 Station, const FIntRect& Near, FWbGuide& Gd);
+	/** step 3 round 2: a ghost of a station by a town (the guide's serve_town; one click builds it). False: none fits. */
+	bool StationGhostByTown(const FWbTown& T, FWbGuide& Gd) const;     // step 3 (WbChainFirst.cpp)
 	TMap<uint32, FWbTrainTrouble> TroublesV;
 	bool bFirstDone = false;
 	bool bBrickDone = false;    // step 3: the second age's first chain is done (bricks have been made)

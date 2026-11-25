@@ -486,7 +486,14 @@ bool FWbChain::ScriptRun(const TArray<FString>& A, FString& OutError)
 		const int32 N = FCString::Atoi(*A[2]);
 		const FIntRect& R = GuideV.CmdTiles;
 		const bool bX = R.Width() >= R.Height();     // the platform runs along x
-		const FIntPoint Off = bX ? FIntPoint(0, N) : FIntPoint(N, 0);
+		// (the side where the core takes it: away from the works, a road, the water)
+		FIntPoint Off = bX ? FIntPoint(0, N) : FIntPoint(N, 0);
+		for (const int32 Tn : { N, -N, N + 1, -(N + 1) })
+		{
+			const FIntPoint O = bX ? FIntPoint(0, Tn) : FIntPoint(Tn, 0);
+			wbg::Cmd Cm; Cm.kind = wbg::CmdKind::BuildStation; Cm.x = GuideV.CmdX + O.X; Cm.y = GuideV.CmdY + O.Y; Cm.x1 = GuideV.CmdX1 + O.X; Cm.y1 = GuideV.CmdY1 + O.Y; Cm.dir = uint8(GuideV.CmdDir);
+			if (Game->Core().test(Cm).ok) { Off = O; break; }
+		}
 		const FIntPoint P0 = R.Min + Off, P1 = R.Max - FIntPoint(1, 1) + Off;
 		Plan.Add(TEXT("off0"), FVector2D(P0.X + 0.5, P0.Y + 0.5));
 		Plan.Add(TEXT("off1"), FVector2D(P1.X + 0.5, P1.Y + 0.5));

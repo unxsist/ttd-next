@@ -11,6 +11,7 @@
 // The interface draws it (Ui/WbFirst.cpp). Nothing here changes the game's state but through the player's own
 // commands (a click on the ghost is the Works tool's click).
 #include "WbChain.h"
+#include "Ui/WbHud.h"     // step 3 round 2: the turn's nearest new pit (guide_go)
 #include "WbCamera.h"
 #include "WbChainDraw.h"
 #include "WbCommon.h"
@@ -1213,6 +1214,19 @@ void FWbChain::FillFirst(FWbGuide& Gd)
 	(void)Camp;
 }
 
+bool FWbChain::StationGhostByTown(const FWbTown& T, FWbGuide& Gd) const
+{
+	if (!Game) { return false; }
+	FIntRect Sr; int32 Ax = 0;
+	if (!FWbFirstImpl::StationByCamp(Game, T.Tiles, Sr, Ax)) { return false; }
+	const wbg::Cmd Cm = FWbFirstImpl::StationCmd(Sr, Ax);
+	if (!Game->Core().test(Cm).ok) { return false; }
+	Gd.CmdGhost = TEXT("station"); Gd.CmdKind = int32(Cm.kind); Gd.CmdX = Cm.x; Gd.CmdY = Cm.y; Gd.CmdX1 = Cm.x1; Gd.CmdY1 = Cm.y1; Gd.CmdDir = Cm.dir; Gd.CmdPiece = Cm.piece;
+	Gd.CmdTiles = Sr;
+	Gd.GoTo = FWbFirstImpl::TileWorld(Game, (Sr.Min.X + Sr.Max.X) * 0.5, (Sr.Min.Y + Sr.Max.Y) * 0.5); Gd.bGoTo = true;
+	return true;
+}
+
 bool FWbChain::GhostWorks(int32 KindIndex, uint32 Station, const FIntRect& Near, FWbGuide& Gd)
 {
 	// step 3: the guide's ghost of a works for the age's steps (the steelworks beside a coal line's far station, or a
@@ -1240,8 +1254,10 @@ bool FWbChain::ActionFirst(const FString& Id)
 	if (!Game) { return false; }
 	if (Id == TEXT("guide_go"))
 	{
-		// "go there": the camera to the present step's place
-		if (GuideV.bGoTo && Game->GetRig()) { Game->GetRig()->Target().Focus.X = GuideV.GoTo.X; Game->GetRig()->Target().Focus.Y = GuideV.GoTo.Y; }
+		// "go there": the camera to the present step's place; step 3 round 2: while a new clay pit's mark stands at the
+		// screen's edge (the turn's rings), to the nearest of them
+		if (Game->GetRig() && FPlatformTime::Seconds() - Game->Hud().TurnPitGoAt < 0.5) { Game->GetRig()->Target().Focus.X = Game->Hud().TurnPitGo.X; Game->GetRig()->Target().Focus.Y = Game->Hud().TurnPitGo.Y; }
+		else if (GuideV.bGoTo && Game->GetRig()) { Game->GetRig()->Target().Focus.X = GuideV.GoTo.X; Game->GetRig()->Target().Focus.Y = GuideV.GoTo.Y; }
 		return true;
 	}
 	if (Id.StartsWith(TEXT("badge_station_")))

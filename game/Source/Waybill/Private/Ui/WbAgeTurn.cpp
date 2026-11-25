@@ -280,6 +280,10 @@ void FWbHud::TurnRings()
 			const FVector2f E = C + Dir * Kd;
 			const float Fade = FMath::Clamp((Life - Age) / 5.0f, 0.0f, 1.0f) * WbEase::Out(FMath::Clamp(Age / 0.4f, 0.0f, 1.0f));
 			const FWbRect Mk(E.X - 22.0f, E.Y - 22.0f, 44.0f, 44.0f);
+			// the nearest pit off the screen is where the guide's eye button flies (and a click on its mark)
+			const float Dd = FVector::Dist2D(Mid, Game->GetRig()->Target().Focus);
+			{ const double Tn0 = FPlatformTime::Seconds(); if (Tn0 - TurnPitGoAt > 0.05 || Dd < TurnPitGoDist) { TurnPitGo = Mid; TurnPitGoDist = Dd; TurnPitGoAt = Tn0; } }
+			Hit(FName(*FString::Printf(TEXT("pit_go_%d_%d"), FMath::RoundToInt(Mid.X), FMath::RoundToInt(Mid.Y))), Mk);
 			D.PushXf(FVector2f(0.0f, 0.0f), 1.0f, FVector2f(E.X, E.Y), Fade);
 			for (const FWbShadowLayer& Sl : L.ShadowTight) { D.Shadow(Mk, Sl, 22.0f); }
 			D.Fill(Mk, L.CardSolid, 22.0f);

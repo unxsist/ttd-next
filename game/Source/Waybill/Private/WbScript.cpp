@@ -292,9 +292,9 @@ bool FWbScript::Run(const FString& Raw)
 		if (Tool == EWbTool::Pick)
 		{
 			// picking: the ringed stations, in order, that the train does not call at yet
-			TSet<uint32> Has;
-			for (const wbg::Order& O : Game->Core().orders(Game->PanelId)) { if (O.kind == wbg::OrderKind::Station) { Has.Add(O.target); } }
-			for (int32 i = 0; i < Gd.Rings.Num() && Do.Num() == 0; ++i) { if (Gd.Rings[i].Kind == FName(TEXT("station")) && !Has.Contains(Gd.Rings[i].Id)) { World(FString::Printf(TEXT("ring:%d"), i)); Why = FString::Printf(TEXT("pick the ringed station %u"), Gd.Rings[i].Id); } }
+			TSet<uint32> Calls;
+			for (const wbg::Order& O : Game->Core().orders(Game->PanelId)) { if (O.kind == wbg::OrderKind::Station) { Calls.Add(O.target); } }
+			for (int32 i = 0; i < Gd.Rings.Num() && Do.Num() == 0; ++i) { if (Gd.Rings[i].Kind == FName(TEXT("station")) && !Calls.Contains(Gd.Rings[i].Id)) { World(FString::Printf(TEXT("ring:%d"), i)); Why = FString::Printf(TEXT("pick the ringed station %u"), Gd.Rings[i].Id); } }
 			if (Do.Num() == 0) { Do.Add(TEXT("xkey Escape")); Why = TEXT("no ringed station left: Esc"); }
 		}
 		else if (Gd.bGhost && !Gd.bQuiet)

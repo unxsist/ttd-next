@@ -1179,6 +1179,16 @@ void FWbChain::FillGuide()
 					if (const FWbTown* T = NearestTown([](const FWbTown& X) { return !X.bServed; })) { Gd.Step = TEXT("serve_town"); Gd.Button = TEXT("tool_station"); TownRing(*T); }
 				}
 				else if (People >= 0 && !HasWagonFor(People)) { Gd.Step = TEXT("passenger_train"); Gd.Button = OpenDepot; Gd.Tile = BuyTile(People); DepotRing(); }
+				// step 3 round 2 (the newcomer's finding 3): more towns to serve than have a station: a ghost of a station by
+				// the nearest town without one (it was a dead end: nothing pointed anywhere)
+				else if (D.Kind == EWbDeedKind::TownsServed && Served < D.Need)
+				{
+					if (const FWbTown* T = NearestTown([](const FWbTown& X) { return !X.bServed; }))
+					{
+						Gd.Step = TEXT("serve_town"); Gd.Button = TEXT("tool_station"); TownRing(*T);
+						StationGhostByTown(*T, Gd);
+					}
+				}
 				break;
 			}
 			case EWbDeedKind::TownSize:

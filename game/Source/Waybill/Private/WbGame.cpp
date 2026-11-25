@@ -973,6 +973,11 @@ void UWbGame::Action(FName Id)
 	else if (S == TEXT("dock_close")) { ClosePanel(); }
 	else if (S.StartsWith(TEXT("open_train_"))) { OpenPanel(EWbPanel::Train, uint32(FCString::Atoi(*S.RightChop(11)))); }
 	else if (S.StartsWith(TEXT("open_station_"))) { OpenPanel(EWbPanel::Station, uint32(FCString::Atoi(*S.RightChop(13)))); }
+	else if (S.StartsWith(TEXT("pit_go_")) && Rig)     // step 3 round 2: a new clay pit's mark at the screen's edge: the camera there
+	{
+		TArray<FString> P; S.RightChop(7).ParseIntoArray(P, TEXT("_"));
+		if (P.Num() == 2) { Rig->Target().Focus.X = FCString::Atod(*P[0]); Rig->Target().Focus.Y = FCString::Atod(*P[1]); }
+	}
 	else if (S.StartsWith(TEXT("open_works_"))) { OpenPanel(EWbPanel::Works, uint32(FCString::Atoi(*S.RightChop(11)))); }     // 2a ui-panels
 	else if (S == TEXT("link_station")) { if (T.GetTool() != EWbTool::Station || T.IsRemove()) { T.SetRemove(false); T.SetTool(EWbTool::Station); } }     // 2b ui-age: a card's missing station is the button for it
 	else if (S.StartsWith(TEXT("open_town_"))) { OpenPanel(EWbPanel::Town, uint32(FCString::Atoi(*S.RightChop(10)))); }     // 2b ui-age: a town's card

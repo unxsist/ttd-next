@@ -49,6 +49,10 @@ public:
 	double ReachMissAt = -1e9;
 	uint32 ReachMissWorks = 0;
 	uint8 ReachMissKind = 0;     // EWbSiteKind
+	/** step 3 round 2: the nearest clay pit off the screen during the turn's rings (the eye button flies there). */
+	FVector TurnPitGo = FVector::ZeroVector;
+	float TurnPitGoDist = 0.0f;
+	double TurnPitGoAt = -1e9;
 	bool Init(FString& OutError);
 	/** One frame: lays out and draws everything (device size in pixels), then hands the list to Slate. */
 	void Paint(FSlateWindowElementList& Out, int32& Layer, const FVector2f& Origin, const FVector2f& DeviceSize, float Dt);

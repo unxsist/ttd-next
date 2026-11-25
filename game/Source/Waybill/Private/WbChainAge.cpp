@@ -803,6 +803,7 @@ void FWbChain::FillAge(float Dt)
 			// turned): a real change of the goal, never a flicker
 			int32 Open = 0;
 			for (const FWbNode& Nn : NodesV) { Open += Nn.State == EWbNodeState::Open ? 1 : 0; }
+			for (const TPair<uint32, FWbTrainTrouble>& Kv : TroublesV) { Open += Kv.Value.bShown ? 1000 : 0; }     // (a train in trouble is told at once)
 			const uint32 Ex = uint32(Game->ExecSerial) + uint32(Game->Panel) * 7919u + uint32(Game->PanelId) * 31u + uint32(Open) * 104729u + uint32(SelectedV) * 15485863u + uint32(AgeV) * 179424673u + (bFirstDone ? 1u : 0u) * 2654435761u + (bBrickDone ? 1u : 0u) * 40503u + (bSteelDone ? 1u : 0u) * 69069u;     // (a chain done: the first planks, bricks, steel)
 			if (GuideV.Step != St.ShownGuide.Step || GuideV.Button != St.ShownGuide.Button)
 			{

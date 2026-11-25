@@ -39,7 +39,8 @@ public:
 	/** The reach of a works or a station being placed: a thin outline round every tile within kReach of Area (tiles,
 	 *  Min inclusive) and a faint wash over them, laid on the land. bShow false hides it. Only while placing. */
 	void ShowReach(bool bShow, FIntRect Area = FIntRect());
-	bool IsReachShown() const { return ReachShown.Area() > 0; }
+	/** (a station's flash after it is built does not count: only the reach of something being placed) */
+	bool IsReachShown() const;
 	/** step 3 round 2: a station just built: its reach shows for a moment (red: it misses what the guide meant). */
 	void FlashReach(FIntRect Area, bool bRed);
 	FIntRect FlashArea = FIntRect(0, 0, 0, 0);

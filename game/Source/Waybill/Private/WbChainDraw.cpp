@@ -1,5 +1,6 @@
 // Step 2a: the first chain in the world (WbChainDraw.h).
 #include "WbChainDraw.h"
+#include "WbTools.h"
 #include "WbAssets.h"
 #include "WbBuildFx.h"
 #include "WbCamera.h"
@@ -240,6 +241,13 @@ void AWbChainDraw::Init(UWbGame* InGame)
 UMaterialInterface* AWbChainDraw::SafeGhost() const
 {
 	return Game && Game->Assets().GhostMaterial() ? Game->Assets().GhostMaterial() : nullptr;
+}
+
+bool AWbChainDraw::IsReachShown() const
+{
+	// while a station's flash plays (after it is built) only a reach being dragged out counts as one being placed
+	if (FlashArea.Area() > 0 && FPlatformTime::Seconds() < FlashUntil && !(Game && Game->Tools().IsDragging())) { return false; }
+	return ReachShown.Area() > 0;
 }
 
 void AWbChainDraw::FlashReach(FIntRect Area, bool bRed)

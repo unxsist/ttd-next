@@ -216,7 +216,8 @@ bool FWbScript::Run(const FString& Raw)
 		else if (Arg == TEXT("fields")) { AWbWorld::ForceFields = FCString::Atoi(*A[2]); }   // night-fields
 		else if (Arg == TEXT("fake")) { AWbWorld::ForceFake = FCString::Atoi(*A[2]); }
 		else if (Arg == TEXT("camps")) { AWbWorld::ForceCamps = FCString::Atoi(*A[2]); }     // 2a
-		else if (Arg == TEXT("mines")) { AWbWorld::ForceMines = FCString::Atoi(*A[2]); }     // 2b: the first age (with camps)
+		else if (Arg == TEXT("mines")) { AWbWorld::ForceMines = FCString::Atoi(*A[2]); }
+		else if (Arg == TEXT("works")) { AWbWorld::ForceWorks = FCString::Atoi(*A[2]); }     // 3b: works on the map     // 2b: the first age (with camps)
 		else if (Arg == TEXT("cam") && Game->GetRig())
 		{
 			FVector2D M;

@@ -24,6 +24,7 @@ namespace wbg
 		bool world_fields = true;                       // fields: with towns
 		bool world_camps = false;                       // 2a: camps, and the map starts as a game
 		bool world_mines = false;                       // 2b: pits and mines, and the first age's rules
+		bool world_works = false;                       // 3b: works on the map (rule 25)
 		// world-game's drawing test (debug_fake_world): per tile kind 0 none, 1 river, 2 road, 3 house
 		struct Fake { u8 kind = 0, links = 0, out = 0xFF, facing = 1, hkind = 0, variant = 0, rocks = 0; bool rapid = false; u32 town = 0; };
 		std::vector<Fake> fake;
@@ -205,6 +206,7 @@ namespace wbg
 		mo.fields = impl->world_fields;
 		mo.camps = impl->world_camps;     // 2a
 		mo.mines = impl->world_camps && impl->world_mines;     // 2b
+		mo.works = mo.mines && impl->world_works;     // 3b
 		impl->sim.new_game(seed, w, h, mo);
 		if (impl->fake_on) { debug_fake_world(true); }
 	}
@@ -845,11 +847,17 @@ namespace wbg
 			for (wb::Good g : w.lacks) { o.lacks.push_back(u8(g)); }
 			for (const wb::InputView& i : w.inputs) { o.inputs.push_back(InputInfo{ u8(i.good), i.pile, i.recent, i.lacking }); }     // step 3
 			o.hands_on = w.hands_on; o.age = w.age;
+			o.founded = w.founded; o.placed_age = w.placed_age; o.quiet = w.quiet;     // 3b
 			return o;
 		}
 	}
 
 	void Core::set_world_camps(bool camps) { impl->world_camps = camps; }
+	void Core::set_world_works(bool works) { impl->world_works = works; }     // 3b
+	bool Core::works_map() const { return wb::works_map(impl->sim); }
+	u32 Core::start_camp() const { return wb::start_camp(impl->sim); }
+	u32 Core::start_works() const { return wb::start_works(impl->sim); }
+	std::vector<u32> Core::map_works(u8 age) const { return wb::map_works(impl->sim, age); }
 	bool Core::world_camps() const { return impl->sim.map_options().camps; }
 	int Core::good_count() { return wb::kGoodCount; }
 	std::string Core::good_key(u8 good) { return good < wb::kGoodCount ? wb::good_key(wb::Good(good)) : ""; }
@@ -1055,6 +1063,7 @@ namespace wbg
 		NextStepInfo o;
 		o.kind = u8(s.kind); o.node = s.node; o.deed = s.deed; o.works = s.works; o.works_kind = u8(s.works_kind); o.good = u8(s.good);
 		o.town = s.town; o.town2 = s.town2; o.other_node = s.other_node; o.x = s.tile.x; o.y = s.tile.y; o.have = s.have; o.need = s.need;
+		o.to_works = s.to_works; o.to_x = s.to_tile.x; o.to_y = s.to_tile.y;     // 3b
 		return o;
 	}
 	i32 Core::crawl_percent() { return wb::kCrawlPercent; }

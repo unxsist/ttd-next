@@ -44,7 +44,13 @@ void Sim::new_game(uint64_t seed, int w, int h, const MapOptions& options) {
       make_mines(fresh);
       fresh.grow.assign(fresh.towns.size(), TownGrow{});
     }
-    if (fresh.opts.works) make_map_works(fresh);  // 3b: sawmills and ironworks, the very last pass (mapworks.cpp)
+    if (fresh.opts.works) {
+      make_map_works(fresh);  // 3b: sawmills and ironworks, the very last pass (mapworks.cpp)
+      // 4a (s4a-core-e): every source and works keeps a side a plain station builds on; the start pair face each other
+      std::vector<uint32_t> all;
+      for (const WorksData& wd : fresh.works) all.push_back(wd.id);
+      dress_station_sides(fresh, all, fresh.start_camp, fresh.start_works, false);
+    }
     fresh.sandbox = false;
     init_research(fresh);
   }

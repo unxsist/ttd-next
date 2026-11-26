@@ -1755,6 +1755,31 @@ int main(int argc, char** argv) {
         std::string v;
         ss >> v;
         run(wb::SetSandbox{v != "off" && v != "0"});
+      } else if (op == "sidewhy") {
+        unsigned id = 0;
+        ss >> id;
+        std::printf("%s", wb::detail::station_side_why(sim.state(), id).c_str());
+      } else if (op == "sides") {  // 4a (s4a-core-e): each works' side for a plain station (the focus pairs facing)
+        const wb::detail::State& st = sim.state();
+        const wb::TurnFocus f = wb::turn_focus(sim);
+        int bad = 0;
+        for (const wb::detail::WorksData& wk : st.works) {
+          uint32_t other = 0;
+          if (wk.id == f.works) other = f.source;
+          if (wk.id == f.source) other = f.works;
+          if (wb::age_number(sim) < 2 && wk.id == st.start_camp) other = st.start_works;
+          if (wb::age_number(sim) < 2 && wk.id == st.start_works) other = st.start_camp;
+          wb::TileXY to{};
+          if (const wb::detail::WorksData* o = st.find_works(other))
+            to = {o->tile.x + o->w() / 2, o->tile.y + o->h() / 2};
+          const wb::StationSide sd = wb::works_station_side(sim, wk.id, other ? &to : nullptr);
+          if (!sd.ok) ++bad;
+          std::printf("side: works %u %s at %d %d%s: %s", wk.id, wb::works_kind_info(wb::WorksKind(wk.kind)).key, wk.tile.x,
+                      wk.tile.y, other ? " (facing its pair)" : "", sd.ok ? "ok" : "NONE");
+          if (sd.ok) std::printf(" %d %d - %d %d %s", sd.a.x, sd.a.y, sd.b.x, sd.b.y, sd.axis == wb::Axis::X ? "x" : "y");
+          std::printf("\n");
+        }
+        std::printf("sides: %d without, %u dressed by the map maker\n", bad, st.sides_dressed);
       } else if (op == "works" || op == "unworks") {
         int x = 0, y = 0;
         if (op == "works" && !(ss >> x >> y)) {  // a bare `works`: list them

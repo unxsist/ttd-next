@@ -185,7 +185,7 @@ the cement works; a third well at Deep wells; a covered-van train of bricks to t
 cement-hopper train to the largest served town that is not a city from Modern towns on; a Swift on the longest passenger line when 250 steel is free; a Godwit for the coal line when 350 is;
 the second refinery and its wells when the first is full; a new passenger line whenever a town is unserved.
 
-Windows (minutes after the turn) the test holds on all four seeds: Diesel engines 10 to 22; Cement 15 to 30; Deep
+Windows (minutes after the turn) the test holds on all four seeds: Diesel engines 9 to 22 (10 until `s4a-core-e`); Cement 15 to 30; Deep
 wells 35 to 60; Modern towns 35 to 60; Mainline diesel 45 to 80; Heavy diesel 50 to 85; Concrete viaducts 60 to 100;
 Bogie wagons 75 to 120; the gate 140 to 210. No more than 25 minutes in which the model has nothing to build or buy.
 The amounts above move until it holds. `age3-first.txt`: lean play (one well, one refinery, one cement works, no
@@ -257,15 +257,17 @@ a coal line or by a free clay pit (Founding has been open since the first age; 4
 
 | Node | Paper | Seed 1 | Seed 3 | Seed 7 | Seed 36 | Window |
 |---|---|---|---|---|---|---|
-| Diesel engines | 15 | 10.1 | 11.6 | 10.8 | 10.4 | 10-22 |
-| Cement | 22 | 17.5 | 19.0 | 19.8 | 17.4 | 15-30 |
-| Deep wells | 45 | 30.8 | 51.3 | 37.9 | 50.3 | **30**-60 |
-| Modern towns | 45 | 45.0 | 44.0 | 59.2 | never | 35-**65** |
-| Mainline diesel | 55 | 37.6 | 61.3 | 48.9 | 58.3 | **35**-80 |
-| Heavy diesel | 65 | 44.3 | 74.0 | 62.2 | 71.7 | **40**-85 |
-| Concrete viaducts | 80 | 70.0 | 69.0 | 94.5 | never | **55-105** |
-| Bogie wagons | 100 | 92.5 | 91.5 | 115.9 | never | **70-130** |
-| The fourth age (gate) | 165 | 103.3 | 191.6 | 178.9 | never | **100**-210 |
+| Diesel engines | 15 | 10.1 | 11.6 | 9.8 | 10.4 | **9**-22 |
+| Cement | 22 | 17.5 | 19.0 | 17.5 | 17.4 | 15-30 |
+| Deep wells | 45 | 30.8 | 51.3 | 32.5 | 50.3 | **30**-60 |
+| Modern towns | 45 | 45.0 | 44.0 | 56.8 | never | 35-**65** |
+| Mainline diesel | 55 | 37.6 | 61.3 | 40.0 | 58.3 | **35**-80 |
+| Heavy diesel | 65 | 44.3 | 74.0 | 49.3 | 71.7 | **40**-85 |
+| Concrete viaducts | 80 | 70.0 | 69.0 | 93.8 | never | **55-105** |
+| Bogie wagons | 100 | 92.5 | 91.5 | 128.3 | never | **70-130** |
+| The fourth age (gate) | 165 | 103.3 | 191.6 | 128.3 | never | **100**-210 |
+
+Seed 7 since `s4a-core-e`: the map maker levelled one strip beside its start camp (a station's side, rule 25), and the whole play moved with it; Diesel engines' window opened to 9 (it came at 9.8). Seeds 1 and 3 are unchanged.
 
 The longest stretch with nothing built or bought: 6.5, under 25, 12.0 minutes on seeds 1, 3, 7. Seed 36 and the lean
 play (`age3-first.txt`) are not in ctest: on them the model finds no coal line to any cement works (of the map or

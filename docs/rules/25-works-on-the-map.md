@@ -92,6 +92,23 @@ Ties go by the pass's own generator (a shuffle before sorting).
 - When no camp has such a place, the start camp is the best camp by the score alone and the sawmills are placed by
   the general rule (the first then the one nearest the start camp).
 
+### A station's side 
+
+- **Every source and works the map maker or a turn places keeps, on at least one side, a strip where a plain station
+  of `kSideStationTiles` (4) platform tiles along that side builds as the land stands** (no refusal: no water, no
+  slope the station refuses, nothing in the way). `works_station_side(sim, works, toward)` names the first such
+  station: the sides facing `toward` first, each side's strip centred on it first, then sliding along (it overlaps the
+  side by at least a tile, so it reaches the works).
+- **The pairs face each other**: the start camp and the start sawmill, and each turn's focus (`turn_focus`: the first
+  brickworks and its clay pit; the first refinery and its oil well) each have such a side facing the other.
+- Where a placed works or source has none, the map maker levels the first strip it may (the order above) to the
+  works' own level, as it levels a works' own footprint: never where water, a river, a road, a house, track or a
+  structure lies on the strip or next to it, never moving a point of the works' own tiles, keeping the one-level rule
+  round it. Only works maps. Nothing else changes. On the four seeds' new games this levelled one strip on seed 7
+  (its start camp) and one on seed 36 (a camp); seeds 1 and 3 already had every side, and on seed 1's plays (the
+  fixture, the ready saves) the turns levelled nothing, so no save moved.
+- "Keeps" is at placing. A player's own track, station or town growth may later take a side, as in TTD.
+
 ## A works of the map
 
 - **It cannot be removed** (`RemoveWorks` is refused with `WorksOfMap`, "This works belongs to the map.") and cannot

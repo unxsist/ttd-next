@@ -4,7 +4,9 @@
 // runs and a map, its hash and its rules are exactly M14's. All integer, deterministic, no unordered iteration; every
 // pass has its own generator, so the land, towns and sources of a seed never move.
 #include <algorithm>
+#include <cstdio>
 #include <cstdlib>
+#include <string>
 #include <deque>
 
 #include "state.h"
@@ -408,6 +410,141 @@ long home_score(const State& s, const WorksData& c) {
 }
 }  // namespace
 
+// ---- 4a (s4a-core-e): a station's side for every placed source and works ----
+namespace {
+struct SideCand {
+  TileXY a, b;  // the strip's ends (a <= b)
+  Axis axis;
+};
+// The strips of kSideStationTiles tiles along each side of `r`, in the order tried: the sides facing `toward` first
+// (with `toward` only those), each side's strip centred on it first, then moving out (it overlaps the side by a tile).
+std::vector<SideCand> side_cands(const Rect& r, const TileXY* toward) {
+  struct Side {
+    int nx, ny, k;
+  };
+  std::vector<Side> sides = {{0, -1, 0}, {0, 1, 1}, {-1, 0, 2}, {1, 0, 3}};
+  if (toward) {
+    const int cx2 = r.lo.x + r.hi.x, cy2 = r.lo.y + r.hi.y;
+    auto dot = [&](const Side& sd) { return sd.nx * (2 * toward->x - cx2) + sd.ny * (2 * toward->y - cy2); };
+    std::vector<Side> f;
+    for (const Side& sd : sides)
+      if (dot(sd) > 0) f.push_back(sd);
+    std::stable_sort(f.begin(), f.end(), [&](const Side& p, const Side& q) { return dot(p) > dot(q); });
+    sides = f;
+  }
+  std::vector<SideCand> out;
+  const int n = kSideStationTiles;
+  for (const Side& sd : sides) {
+    const bool along_x = sd.ny != 0;
+    const int lo = along_x ? r.lo.x : r.lo.y, hi = along_x ? r.hi.x : r.hi.y;
+    const int fixed = sd.k == 0 ? r.lo.y - 1 : sd.k == 1 ? r.hi.y + 1 : sd.k == 2 ? r.lo.x - 1 : r.hi.x + 1;
+    const int d = hi - lo + 1 - n;  // the strip centred on the side (rounded down)
+    const int centred = lo + (d >= 0 ? d / 2 : -((1 - d) / 2));
+    std::vector<int> starts;
+    for (int st = lo - (n - 1); st <= hi; ++st) starts.push_back(st);
+    std::stable_sort(starts.begin(), starts.end(),
+                     [&](int p, int q) { return std::abs(p - centred) < std::abs(q - centred); });
+    for (int st : starts) {
+      SideCand c;
+      c.axis = along_x ? Axis::X : Axis::Y;
+      c.a = along_x ? TileXY{st, fixed} : TileXY{fixed, st};
+      c.b = along_x ? TileXY{st + n - 1, fixed} : TileXY{fixed, st + n - 1};
+      out.push_back(c);
+    }
+  }
+  return out;
+}
+bool side_builds(const State& s, const SideCand& c) {
+  if (!s.in_map(c.a) || !s.in_map(c.b)) return false;
+  return plan_build_station(s, BuildStation{c.a, c.b, c.axis}, nullptr).ok;
+}
+// May the map maker level this strip (and so the tiles round its points)? Nothing built, no water, river, road or
+// house on it or next to it (the works itself aside: dress_station_side keeps its points); not under a bridge or over
+// a tunnel.
+bool may_dress(const State& s, const SideCand& c, uint32_t works) {
+  for (int y = c.a.y - 1; y <= c.b.y + 1; ++y)
+    for (int x = c.a.x - 1; x <= c.b.x + 1; ++x) {
+      const TileXY t{x, y};
+      if (!s.in_inner(t) || s.is_water(t) || s.is_river(t)) return false;
+      const TileData& d = s.td(t);
+      const bool own = d.structure == Structure::Works && d.structure_id == works;
+      if ((d.structure != Structure::None && !own) || d.pieces || d.house || (d.road & kRoadSides)) return false;
+      const uint32_t i = s.ti(t);
+      if ((!s.over_x.empty() && (s.over_x[i] || s.over_y[i])) || (!s.under.empty() && s.under[i])) return false;
+    }
+  return true;
+}
+}  // namespace
+
+// Why no side (the headless tool's `sides why`): each strip, may it be levelled, the level rule, the station's refusal
+std::string station_side_why(const State& s0, uint32_t works) {
+  State s = s0;
+  const WorksData* w = s.find_works(works);
+  if (!w) return "no such works\n";
+  const int lv = s.ph({w->tile.x, w->tile.y});
+  std::string out;
+  for (const SideCand& c : side_cands(rect_of(*w), nullptr)) {
+    char b[200];
+    const bool in = s.in_map(c.a) && s.in_map(c.b);
+    const bool md = in && may_dress(s, c, works);
+    const bool lo = in && level_ok(s, c.a, c.b.x - c.a.x + 1, c.b.y - c.a.y + 1, lv);
+    const Reason r0 = in ? plan_build_station(s, BuildStation{c.a, c.b, c.axis}, nullptr).reason : Reason::OutsideMap;
+    std::snprintf(b, sizeof b, "  %d %d - %d %d: may dress %d, level %d ok %d, as it stands: %s\n", c.a.x, c.a.y, c.b.x,
+                  c.b.y, md, lv, lo, reason_key(r0));
+    out += b;
+  }
+  return out;
+}
+
+StationSide station_side(const State& s, const WorksData& w, const TileXY* toward) {
+  StationSide r;
+  for (const SideCand& c : side_cands(rect_of(w), toward))
+    if (side_builds(s, c)) {
+      r.ok = true, r.a = c.a, r.b = c.b, r.axis = c.axis;
+      return r;
+    }
+  return r;
+}
+
+// The map maker's guarantee (s4a-core-e): when a works has no side a plain station builds on as the land stands, the
+// first strip it may level (side_cands' order) is levelled to the works' own level, as the works' footprint was (the
+// one-level rule round it kept). Nothing else changes.
+void dress_station_side(State& s, uint32_t works, const TileXY* toward, bool live) {
+  const WorksData* w = s.find_works(works);
+  if (!w || station_side(s, *w, toward).ok) return;
+  const int lv = s.ph({w->tile.x, w->tile.y});
+  for (const SideCand& c : side_cands(rect_of(*w), toward)) {
+    if (!s.in_map(c.a) || !s.in_map(c.b) || !may_dress(s, c, works)) continue;
+    const int tw = c.b.x - c.a.x + 1, th = c.b.y - c.a.y + 1;
+    if (!level_ok(s, c.a, tw, th, lv)) continue;
+    bool tilts_works = false;  // a point of the works' own tiles that would move: never (the works stays as it stands)
+    for (int py = c.a.y; py <= c.b.y + 1 && !tilts_works; ++py)
+      for (int px = c.a.x; px <= c.b.x + 1 && !tilts_works; ++px)
+        if (s.ph({px, py}) != lv)
+          for (int ty = py - 1; ty <= py; ++ty)
+            for (int tx = px - 1; tx <= px; ++tx)
+              if (s.in_map({tx, ty}) && s.td({tx, ty}).structure == Structure::Works) tilts_works = true;
+    if (tilts_works) continue;
+    std::vector<std::pair<uint32_t, int8_t>> before;
+    for (int py = c.a.y; py <= c.b.y + 1; ++py)
+      for (int px = c.a.x; px <= c.b.x + 1; ++px) {
+        const uint32_t pi = s.pi({px, py});
+        before.push_back({pi, s.heights[pi]});
+        s.heights[pi] = int8_t(lv);
+      }
+    if (side_builds(s, c)) {
+      ++s.sides_dressed;
+      if (live) {
+        s.bump();
+        for (const auto& [pi, h] : before)
+          if (h != lv) s.mark_point(pi);
+      }
+      return;
+    }
+    for (const auto& [pi, h] : before) s.heights[pi] = h;
+  }
+}
+
 // ---- 4a: the oil wells of the turn into the third age (docs/rules/26-the-third-age.md, "The turn's pass") ----
 // Four to six on a 128 x 128 map, on free land, 3 clear of the player's track, 4 of roads and houses, 12 from every
 // other source; open land away from towns first (a place scores by its distance from the nearest town centre, up to
@@ -681,6 +818,9 @@ void sandbox_ages(State& s) {
         push_chain_event(s, e);
       }
     place_age_works(s, 2, nullptr);
+    for (const WorksData& w : s.works)
+      if (w.map_age == 2) pits.push_back(w.id);
+    dress_station_sides(s, pits, 0, 0, true);  // s4a-core-e
   }
   if (!(s.map_passes & (1u << 3))) {  // 4a: the third age's oil wells and works
     std::vector<uint32_t> wells;
@@ -695,6 +835,9 @@ void sandbox_ages(State& s) {
         push_chain_event(s, e);
       }
     place_age_works(s, 3, nullptr);
+    for (const WorksData& w : s.works)
+      if (w.map_age == 3) wells.push_back(w.id);
+    dress_station_sides(s, wells, 0, 0, true);  // s4a-core-e
   }
 }
 
@@ -815,8 +958,10 @@ bool load_map_works(State& s, const uint8_t* p, size_t n, size_t& at) {
 bool works_map(const Sim& sim) { return sim.state().opts.works; }
 uint32_t start_camp(const Sim& sim) { return sim.state().opts.works ? sim.state().start_camp : 0; }
 uint32_t start_works(const Sim& sim) { return sim.state().opts.works ? sim.state().start_works : 0; }
-TurnFocus turn_focus(const Sim& sim) {
-  const State& s = sim.state();
+TurnFocus turn_focus(const Sim& sim) { return focus_of(sim.state()); }
+
+namespace detail {
+TurnFocus focus_of(const State& s) {
   TurnFocus f;
   if (s.age < 2) return f;
   const WorksKind want = s.age >= 3 ? WorksKind::Refinery : WorksKind::Brickworks;
@@ -848,6 +993,26 @@ TurnFocus turn_focus(const Sim& sim) {
     if ((sv && !served) || (sv == served && d < bt)) bt = d, served = sv, f.town = s.towns[i].id;
   }
   return f;
+}
+
+// s4a-core-e: every works the pass placed (`ids`) keeps a side a plain station builds on; the focus pair first, each
+// facing the other (the start camp and start sawmill; the turn's first works and its source)
+void dress_station_sides(State& s, const std::vector<uint32_t>& ids, uint32_t pair_a, uint32_t pair_b, bool live) {
+  if (!s.opts.works) return;
+  const WorksData* pa = s.find_works(pair_a);
+  const WorksData* pb = s.find_works(pair_b);
+  if (pa && pb) {
+    const TileXY ca = centre_of(rect_of(*pa)), cb = centre_of(rect_of(*pb));
+    dress_station_side(s, pair_a, &cb, live);
+    dress_station_side(s, pair_b, &ca, live);
+  }
+  for (uint32_t id : ids) dress_station_side(s, id, nullptr, live);
+}
+}  // namespace detail
+
+StationSide works_station_side(const Sim& sim, uint32_t works, const TileXY* toward) {
+  const WorksData* w = sim.state().find_works(works);
+  return w ? station_side(sim.state(), *w, toward) : StationSide{};
 }
 
 std::vector<uint32_t> map_works(const Sim& sim, uint8_t age) {

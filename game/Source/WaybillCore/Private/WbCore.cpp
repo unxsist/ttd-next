@@ -7,6 +7,7 @@
 #include "wb/wb.h"
 #include "wb/testhooks.h"     // step 3: the scripts' test hooks
 #include "tests/save_m11_fixture.h"     // step 3: smoke_age2 loads the M11 fixture
+#include "tests/save_age2gate_fixture.h"     // step 4a: smoke_age3 loads the second age's gate
 
 // 1c: 1 once the core's signals are implemented (core/src/signals.cpp and friends, branch day-signals-core); until then
 // the signal functions answer "none" and signal commands are refused plainly.
@@ -155,7 +156,7 @@ namespace wbg
 			}
 			case CmdKind::BuildTrack: return wb::BuildTrack{ T(c.x, c.y), wb::Piece(c.piece), T(c.x1, c.y1) };
 			case CmdKind::RemoveTrack: return wb::RemoveTrack{ T(c.x, c.y), wb::Piece(c.piece), T(c.x1, c.y1) };
-			case CmdKind::BuildBridge: return wb::BuildBridge{ T(c.x, c.y), T(c.x1, c.y1), c.bridge_kind == 1 ? wb::BridgeKind::Viaduct : wb::BridgeKind::Girder };     // step 3: its kind
+			case CmdKind::BuildBridge: return wb::BuildBridge{ T(c.x, c.y), T(c.x1, c.y1), c.bridge_kind == 2 ? wb::BridgeKind::Concrete : c.bridge_kind == 1 ? wb::BridgeKind::Viaduct : wb::BridgeKind::Girder };     // step 3: its kind
 			case CmdKind::RemoveBridge: return wb::RemoveBridge{ T(c.x, c.y) };
 			case CmdKind::BuildTunnel: return wb::BuildTunnel{ T(c.x, c.y) };
 			case CmdKind::RemoveTunnel: return wb::RemoveTunnel{ T(c.x, c.y) };
@@ -671,6 +672,7 @@ namespace wbg
 		o.kind = HouseKind(u8(v.kind)); o.facing = u8(v.facing); o.yaw_deg = v.yaw_deg; o.z = v.z; o.town = v.town; o.variant = v.variant; o.zone = v.zone;
 		o.site = v.site; o.site_progress = v.site_progress;     // 2b
 		o.age = v.age;     // step 3
+		o.flats = v.flats;     // step 4a
 		return o;
 	}
 	void Core::set_world_fields(bool fields) { impl->world_fields = fields; }
@@ -960,11 +962,16 @@ namespace wbg
 		const wb::FuelView f = wb::fuel(impl->sim);
 		return FuelInfo{ f.coal, f.engines, f.crawling, f.burnt_recent, f.loaded_recent, f.low, f.out, f.minutes_left, f.burn_per_minute };
 	}
-	// ---- step 4a: the third age. Until the core's third age lands these answer "none" (wired with s4a-core) ----
+	// ---- step 4a: the third age (s4a-core-a) ----
 	int Core::vehicle_kind_count() { return wb::kVehicleKindCount; }
-	Core::TurnFocusInfo Core::turn_focus() const { return TurnFocusInfo(); }
-	FuelInfo Core::fuel_of(u8 which) const { return which == 0 ? fuel() : FuelInfo(); }
-	i32 Core::fuel_good(u8 which) { return which == 0 ? i32(wb::Good::Coal) : -1; }
+	Core::TurnFocusInfo Core::turn_focus() const { const wb::TurnFocus f = wb::turn_focus(impl->sim); return TurnFocusInfo{ f.works, f.source, f.town }; }
+	FuelInfo Core::fuel_of(u8 which) const
+	{
+		if (which == 0) { return fuel(); }
+		const wb::FuelView f = wb::fuel(impl->sim, wb::Fuel::Diesel);
+		return FuelInfo{ f.coal, f.engines, f.crawling, f.burnt_recent, f.loaded_recent, f.low, f.out, f.minutes_left, f.burn_per_minute };
+	}
+	i32 Core::fuel_good(u8 which) { return i32(wb::fuel_good(which == 0 ? wb::Fuel::Coal : wb::Fuel::Diesel)); }
 	StationPeopleInfo Core::station_people(u32 station) const
 	{
 		const wb::StationPeople p = wb::station_people(impl->sim, station);
@@ -1017,8 +1024,7 @@ namespace wbg
 	}
 	u32 Core::bridge_kind_locked_by(u8 kind) const
 	{
-		if (kind >= 2) { return ~0u; }     // step 4a: the concrete viaduct, locked until the core's third age lands (wired with s4a-core)
-		return wb::bridge_kind_locked_by(impl->sim, kind == 1 ? wb::BridgeKind::Viaduct : wb::BridgeKind::Girder);
+		return wb::bridge_kind_locked_by(impl->sim, kind == 2 ? wb::BridgeKind::Concrete : kind == 1 ? wb::BridgeKind::Viaduct : wb::BridgeKind::Girder);     // step 4a: the concrete viaduct
 	}
 	std::vector<TileRef> Core::viaduct_piers(u32 bridge) const { std::vector<TileRef> o; for (const wb::TileXY& t : wb::viaduct_piers(impl->sim, bridge)) { o.push_back(TileRef{ t.x, t.y }); } return o; }
 	void Core::test_grant_stock(u8 good, i64 n) { if (good < wb::kGoodCount) { wb::testhook::grant_stock(impl->sim, wb::Good(good), n); } }
@@ -1026,8 +1032,14 @@ namespace wbg
 	std::vector<u8> Core::test_fixture(const std::string& which)
 	{
 		std::vector<u8> b;
-		if (which != "m11") { return b; }
 		auto nib = [](char c) { return u8(c <= '9' ? c - '0' : c - 'a' + 10); };
+		if (which == "age2gate")     // step 4a: the second age a little short of its gate (s4a-core-a)
+		{
+			for (const char* l : wbt::kSaveAge2GateHex) { for (size_t i = 0; l[i] && l[i + 1]; i += 2) { b.push_back(u8(nib(l[i]) << 4 | nib(l[i + 1]))); } }
+			if (b.size() != wbt::kSaveAge2GateSize) { b.clear(); }
+			return b;
+		}
+		if (which != "m11") { return b; }
 		for (const char* l : wbt::kSaveM11Hex) { for (size_t i = 0; l[i] && l[i + 1]; i += 2) { b.push_back(u8(nib(l[i]) << 4 | nib(l[i + 1]))); } }
 		if (b.size() != wbt::kSaveM11Size) { b.clear(); }
 		return b;

@@ -1808,6 +1808,33 @@ int main(int argc, char** argv) {
         std::printf("; takes");
         for (wb::Good x : g.takes) std::printf(" %s", wb::good_key(x));
         std::printf("\n");
+      } else if (op == "follow") {  // 4a: follow <train> <ticks> <every>: its speed, tile, slope, state, fuel, load
+        unsigned id = 0;
+        long long n = 0, every = 30;
+        ss >> id >> n >> every;
+        if (every < 1) every = 1;
+        for (long long k = 0; k <= n; ++k) {
+          if (k % every == 0 || k == n) {
+            const std::vector<wb::TrainInfo> all = sim.trains();
+            const wb::TrainInfo* ti = nullptr;
+            for (const wb::TrainInfo& t : all)
+              if (t.id == id) ti = &t;
+            if (!ti) { std::printf("follow: train %u gone\n", id); break; }
+            const wb::TileXY ht = ti->head_tile;
+            const wb::TrainFuel tf = wb::train_fuel(sim, id);
+            int load = 0;
+            for (const wb::VehicleLoad& v : wb::train_cargo(sim, id).vehicles) load += v.amount;
+            const long long kmh = (long long)ti->speed * 36 * 16 * 30 / (wb::kTrackUnit * 10LL);
+            std::printf("follow %llu: train %u at %d %d (corners %d %d %d %d) %lld km/h (top %d, %d kW, %d t) %s st %u%s%s%s "
+                        "load %d, order %d\n",
+                        (unsigned long long)sim.tick(), id, ht.x, ht.y, sim.corner_height(ht, wb::Corner(0)),
+                        sim.corner_height(ht, wb::Corner(1)), sim.corner_height(ht, wb::Corner(2)),
+                        sim.corner_height(ht, wb::Corner(3)), kmh, ti->top_speed_kmh, ti->power_kw, ti->weight_t,
+                        wb::train_status_key(ti->status.key), ti->status.station, ti->standing ? " standing" : "",
+                        tf.crawling ? " CRAWLING" : "", ti->lost ? " LOST" : "", load, ti->current_order);
+          }
+          if (k < n) tick1();
+        }
       } else if (op == "cargo") {
         unsigned id = 0;
         ss >> id;

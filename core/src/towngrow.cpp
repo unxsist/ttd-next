@@ -516,7 +516,7 @@ void start_site(State& s, Town& tw, TownGrow& g) {
     TileData& d = s.td(at);
     const int zone = std::min(3, cheb(at, tw.centre) * 4 / (std::max(2, reach_of(tw.size)) + 2));
     d.house = uint8_t(uint8_t(kind) + 1);
-    d.house_info = uint8_t((d.house_info & 3) | (zone << 2) | kHouseSite | (s.age >= 2 ? kHouseAge2 : 0));  // 3
+    d.house_info = uint8_t((d.house_info & 3) | (zone << 2) | kHouseSite | (s.age >= 3 ? kHouseAge3 : s.age >= 2 ? kHouseAge2 : 0));  // 3, 4a
     s.mark_tile(s.ti(at));
     g.growth -= need / kRebuildShare;
     g.site = at;
@@ -538,7 +538,7 @@ void start_site(State& s, Town& tw, TownGrow& g) {
     claim(s, pl.tile, id);
     TileData& d = s.td(pl.tile);
     d.house = uint8_t(uint8_t(k) + 1);
-    d.house_info = uint8_t(uint8_t(pl.facing) | (zone << 2) | kHouseSite | (s.age >= 2 ? kHouseAge2 : 0));  // 3
+    d.house_info = uint8_t(uint8_t(pl.facing) | (zone << 2) | kHouseSite | (s.age >= 3 ? kHouseAge3 : s.age >= 2 ? kHouseAge2 : 0));  // 3, 4a
     d.variant = uint8_t(hash64(s.seed * 0x9e3779b97f4a7c15ull + s.ti(pl.tile) * 0x632be59bd9b4e019ull + 7) & 255);
     grow_box(tw, pl.tile);
     g.growth -= need;
@@ -630,6 +630,51 @@ int redress_town(State& s, Town& tw) {
     }
   if (n) ++s.towns_rev;
   return n;
+}
+
+// 4a (docs/rules/26-the-third-age.md, "Towns in the third age", the core's reading): in each village, town and city
+// the outer houses become the third age's, of whatever age they were: every cottage, terrace and shop farther from
+// the centre than the inner share of them (village: none, so all of it; town: the inner 40 %; city: the inner half).
+// By the end of the second age the towns have rebuilt most first-age houses in brick, and a dense city may hold all
+// its houses inside the rings the second age re-dressed; so "every house of the first age" would change nothing.
+// The heart stays brick, a ring of the 1950s round it. No points, no site, the count kept. Hamlets do not re-dress.
+int redress_town3(State& s, Town& tw) {
+  if (tw.size == TownSize::Hamlet) return 0;
+  const int heart_pct = tw.size == TownSize::Village ? 0 : tw.size == TownSize::Town ? 40 : 50;
+  auto eligible = [&](const TileData& d) {
+    if (d.town != tw.id || !d.house || (d.house_info & (kHouseSite | kHouseAge3))) return false;
+    const HouseKind k = HouseKind(d.house - 1);
+    return k == HouseKind::Cottage || k == HouseKind::Terrace || k == HouseKind::Shop;
+  };
+  std::vector<int> dist;
+  for (int y = tw.lo.y; y <= tw.hi.y; ++y)
+    for (int x = tw.lo.x; x <= tw.hi.x; ++x)
+      if (s.in_map({x, y}) && eligible(s.td({x, y}))) dist.push_back(cheb({x, y}, tw.centre));
+  if (dist.empty()) return 0;
+  std::sort(dist.begin(), dist.end());
+  const int thr = dist[std::min(dist.size() - 1, dist.size() * size_t(heart_pct) / 100)];
+  int n = 0;
+  for (int y = tw.lo.y; y <= tw.hi.y; ++y)
+    for (int x = tw.lo.x; x <= tw.hi.x; ++x) {
+      const TileXY t{x, y};
+      if (!s.in_map(t)) continue;
+      TileData& d = s.td(t);
+      if (!eligible(d) || cheb(t, tw.centre) < thr) continue;
+      if (!n) s.bump();
+      forget_undo(s, s.ti(t));
+      d.house_info = uint8_t((d.house_info & ~kHouseAge2) | kHouseAge3);
+      s.mark_tile(s.ti(t));
+      ++n;
+    }
+  if (n) ++s.towns_rev;
+  return n;
+}
+
+bool house_flats(const State& s, const TileData& d) {
+  if (!d.house || HouseKind(d.house - 1) != HouseKind::Terrace || !(d.house_info & kHouseAge3)) return false;
+  if (!age3_open(s, Unlock::TownCement)) return false;
+  const Town* tw = s.find_town(d.town);
+  return tw && tw->houses >= uint32_t(kFlatsHouses);
 }
 
 }  // namespace wb::detail

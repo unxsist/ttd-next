@@ -20,8 +20,13 @@ namespace detail {
 bool age2_open(const State& s, Unlock u) {
   return s.opts.mines && (s.age >= 2 || every_age(s)) && !unlock_locked_by(s, u);
 }
+// 4a: the same for the third age's unlocks
+bool age3_open(const State& s, Unlock u) {
+  return s.opts.mines && (s.age >= 3 || every_age(s)) && !unlock_locked_by(s, u);
+}
 
 uint8_t age_of_kind(WorksKind k) {
+  if (k == WorksKind::OilWell || k == WorksKind::Refinery || k == WorksKind::CementWorks) return 3;  // 4a
   return (k == WorksKind::ClayPit || k == WorksKind::Brickworks || k == WorksKind::Steelworks) ? 2 : 1;
 }
 
@@ -233,9 +238,10 @@ void make_clay_pits(State& s, std::vector<uint32_t>* placed_ids) {
 // ---- the turn (docs/rules/23-the-step-into-an-age.md) ----
 
 void run_turn(State& s) {
-  if (!s.opts.mines || s.sandbox || s.age >= 2) return;
-  // 1. the age, and 2. the totals at the turn (deeds of the new age count from them)
-  s.age = 2;
+  if (!s.opts.mines || s.sandbox || s.age >= 3) return;
+  // 1. the age, and 2. the totals at the turn (deeds of the new age count from them). 4a: the third age the same way
+  s.age = uint8_t(s.age + 1);
+  const uint8_t to = s.age;
   s.age_began = s.tick + 1;
   std::vector<int64_t> made = s.made;
   made.resize(size_t(kGoodCount), 0);
@@ -247,23 +253,24 @@ void run_turn(State& s) {
   // undo does not cross the turn
   s.undo.clear();
   s.redo.clear();
-  // 3. the new age's sources: clay pits, awake, piles full
+  // 3. the new age's sources: clay pits (4a: oil wells), awake, piles full
   std::vector<uint32_t> pits;
-  make_clay_pits(s, &pits);
+  if (to == 2) make_clay_pits(s, &pits);
+  else make_oil_wells(s, &pits);
   for (uint32_t id : pits)
     if (const WorksData* w = s.find_works(id)) {
       ChainEvent e;
       e.kind = ChainEventKind::SourceWoke;
       e.works = id;
       e.tile = w->tile;
-      e.good = Good::Clay;
+      e.good = to == 2 ? Good::Clay : Good::Oil;
       push_chain_event(s, e);
     }
-  // 3b: and the new age's works (brickworks, steelworks) on a works map (mapworks.cpp; rule 25)
-  place_age_works(s, 2, nullptr);
-  // 4. towns re-dress
+  // 3b: and the new age's works (brickworks, steelworks; 4a: refineries, cement works) on a works map (mapworks.cpp)
+  place_age_works(s, to, nullptr);
+  // 4. towns re-dress (4a: every house of the first age, rule 26)
   for (Town& tw : s.towns) {
-    const int n = redress_town(s, tw);
+    const int n = to == 2 ? redress_town(s, tw) : redress_town3(s, tw);
     if (!n) continue;
     ChainEvent e;
     e.kind = ChainEventKind::TownRedressed;
@@ -286,6 +293,10 @@ void age2_tick(State& s) {
   if (s.age < 2 && !s.sandbox && s.nodes.size() >= kNodeNextAge &&
       s.nodes[kNodeNextAge - 1].state == uint8_t(NodeState::Open))
     run_turn(s);
+  // 4a: a save of the second age whose gate is open turns into the third the same way
+  if (s.age == 2 && !s.sandbox && s.nodes.size() >= kNodeThirdAge &&
+      s.nodes[kNodeThirdAge - 1].state == uint8_t(NodeState::Open))
+    run_turn(s);
 }
 
 // ---- the BRG1 block: viaducts by their first head (a save without it has girder bridges only) ----
@@ -299,14 +310,19 @@ void w32(std::vector<uint8_t>& b, uint32_t v) {
 
 void save_bridges(const State& s, std::vector<uint8_t>& b) {
   uint32_t n = 0;
-  for (const Bridge& br : s.bridges) n += br.kind == BridgeKind::Viaduct ? 1u : 0u;
+  bool concrete = false;  // 4a: BRG2 carries each bridge's kind (a build without it refuses the save whole)
+  for (const Bridge& br : s.bridges) {
+    n += br.kind != BridgeKind::Girder ? 1u : 0u;
+    concrete = concrete || br.kind == BridgeKind::Concrete;
+  }
   if (!n) return;
-  for (char c : {'B', 'R', 'G', '1'}) w8(b, uint8_t(c));
+  for (char c : {'B', 'R', 'G', concrete ? '2' : '1'}) w8(b, uint8_t(c));
   w32(b, n);
   for (const Bridge& br : s.bridges)
-    if (br.kind == BridgeKind::Viaduct) {
+    if (br.kind != BridgeKind::Girder) {
       w32(b, uint32_t(br.a.x));
       w32(b, uint32_t(br.a.y));
+      if (concrete) w8(b, uint32_t(br.kind));
     }
 }
 
@@ -321,7 +337,9 @@ bool load_bridges(State& s, const uint8_t* p, size_t n, size_t& at) {
     for (int i = 0; i < 4; ++i) v |= uint32_t(p[at++]) << (8 * i);
     return v;
   };
-  if (u8() != 'B' || u8() != 'R' || u8() != 'G' || u8() != '1') return false;
+  if (u8() != 'B' || u8() != 'R' || u8() != 'G') return false;
+  const uint32_t ver = u8();
+  if (ver != '1' && ver != '2') return false;
   bool bad = false;
   const uint32_t k = u32(bad);
   if (bad || k == 0 || k > s.bridges.size()) return false;
@@ -329,12 +347,13 @@ bool load_bridges(State& s, const uint8_t* p, size_t n, size_t& at) {
     TileXY a;
     a.x = int32_t(u32(bad));
     a.y = int32_t(u32(bad));
-    if (bad) return false;
+    const uint32_t kind = ver == '2' ? u8() : uint32_t(BridgeKind::Viaduct);
+    if (bad || kind < 1 || kind > 2) return false;
     Bridge* found = nullptr;
     for (Bridge& br : s.bridges)
       if (br.a == a) found = &br;
-    if (!found || found->kind == BridgeKind::Viaduct) return false;
-    found->kind = BridgeKind::Viaduct;
+    if (!found || found->kind != BridgeKind::Girder) return false;
+    found->kind = BridgeKind(kind);
   }
   return true;
 }
@@ -347,7 +366,7 @@ std::vector<TileXY> viaduct_piers(const Sim& sim, uint32_t bridge) {
   const State& s = sim.state();
   std::vector<TileXY> r;
   const Bridge* b = s.find_bridge(bridge);
-  if (!b || b->kind != BridgeKind::Viaduct) return r;
+  if (!b || b->kind == BridgeKind::Girder) return r;  // 4a: the concrete viaduct has piers too
   const int dx = b->axis == Axis::X ? 1 : 0, dy = b->axis == Axis::Y ? 1 : 0;
   for (TileXY t{b->a.x + dx, b->a.y + dy}; t != b->b; t = {t.x + dx, t.y + dy}) {
     if (!s.in_map(t)) break;
@@ -366,6 +385,12 @@ std::vector<TileXY> viaduct_piers(const Sim& sim, uint32_t bridge) {
 
 uint32_t bridge_kind_locked_by(const Sim& sim, BridgeKind kind) {
   const State& s = sim.state();
+  if (kind == BridgeKind::Concrete) {  // 4a
+    if (s.sandbox) return 0;
+    if (!s.opts.mines) return kNodeNextAge;
+    if (s.age < 3) return kNodeConcreteViaducts;
+    return unlock_locked_by(s, Unlock::ConcreteViaducts);
+  }
   if (kind != BridgeKind::Viaduct || s.sandbox) return 0;
   if (!s.opts.mines) return kNodeNextAge;
   return unlock_locked_by(s, Unlock::Viaducts);

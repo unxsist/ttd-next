@@ -552,7 +552,7 @@ Outcome plan_build_bridge(const State& s, const BuildBridge& c, UndoEntry* e, bo
   br.deck = uint8_t(deck);
   br.ramp_a = ramp_a;
   br.ramp_b = ramp_b;
-  br.kind = c.kind == BridgeKind::Viaduct ? BridgeKind::Viaduct : BridgeKind::Girder;  // 3: the price says the rest
+  br.kind = (c.kind == BridgeKind::Viaduct || c.kind == BridgeKind::Concrete) ? c.kind : BridgeKind::Girder;  // 3, 4a
   o.ok = true;
   o.bridges_added.push_back(br);
   o.price.bridge = 2 * kPriceBridgeHead + bridge_span_price(dist - 1);

@@ -110,7 +110,7 @@ struct Coal {
 }  // namespace
 
 TEST(age_tables) {
-  CHECK_EQ(kGoodCount, 9);  // 3: clay, bricks, steel appended
+  CHECK_EQ(kGoodCount, 12);  // 4a  // 3: clay, bricks, steel appended
   CHECK(std::strcmp(good_key(Good::Coal), "coal") == 0);
   CHECK(std::strcmp(good_key(Good::IronOre), "iron_ore") == 0);
   CHECK(good_info(Good::Coal).raw && good_info(Good::Coal).spent);

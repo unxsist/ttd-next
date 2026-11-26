@@ -27,10 +27,8 @@ size_t town_index(const State& s, uint32_t town) {
   return s.towns.size();
 }
 
-bool engine_burns(VehicleKind k) {
-  return k == VehicleKind::TenderEngine || k == VehicleKind::GoodsEngine || k == VehicleKind::ExpressEngine ||
-         k == VehicleKind::HeavyEngine;
-}
+bool engine_burns(VehicleKind k) { return engine_fuel(k) != Fuel::None; }
+Good train_good(const Train& tr) { return fuel_good(engine_fuel(VehicleKind(tr.vehicles[0]))); }
 int wagons_of(const Train& tr) { return int(wagons_in(tr)); }  // 3: tenders are no wagons
 bool train_burns(const State& s, const Train& tr) {
   return s.opts.mines && !s.sandbox && !tr.vehicles.empty() && engine_burns(VehicleKind(tr.vehicles[0])) && !tr.wreck;
@@ -86,6 +84,11 @@ std::vector<StripChip> stock_strip(const Sim& sim) {
     chip(Good::Bricks, unlock_locked_by(s, Unlock::Brickworks));
     chip(Good::Steel, unlock_locked_by(s, Unlock::Steelworks));
   }
+  if (s.age >= 3 || every_age(s)) {  // 4a: diesel from the turn, cement padlocked until Cement (the game folds the tray)
+    chip(Good::Diesel, unlock_locked_by(s, Unlock::OilWells));
+    r.back().low = fuel(sim, Fuel::Diesel).low;
+    chip(Good::Cement, unlock_locked_by(s, Unlock::CementWorks));
+  }
   return r;
 }
 
@@ -96,10 +99,17 @@ uint32_t works_locked_by(const Sim& sim, WorksKind k) {
     if (k == WorksKind::Ironworks) l = unlock_locked_by(s, Unlock::Ironworks);
     if (k == WorksKind::Brickworks) l = s.age < 2 && !s.sandbox ? kNodeBrickStone : unlock_locked_by(s, Unlock::Brickworks);
     if (k == WorksKind::Steelworks) l = s.age < 2 && !s.sandbox ? kNodeSteel : unlock_locked_by(s, Unlock::Steelworks);
+    if (k == WorksKind::Refinery) l = s.age < 3 && !s.sandbox ? kNodeOil : unlock_locked_by(s, Unlock::Refinery);  // 4a
+    if (k == WorksKind::CementWorks) l = s.age < 3 && !s.sandbox ? kNodeCement : unlock_locked_by(s, Unlock::CementWorks);
     return l ? l : founding_lock(s, k);
   }
   if (k == WorksKind::Ironworks) return unlock_locked_by(s, Unlock::Ironworks);
   // 3: the second age's works (behind the first age's gate on a map without the age)
+  if (k == WorksKind::Refinery || k == WorksKind::CementWorks) {  // 4a (an old save: no Founding, as M14)
+    if (!s.opts.mines) return s.sandbox ? 0 : kNodeNextAge;
+    if (s.age < 3 && !s.sandbox) return k == WorksKind::Refinery ? kNodeOil : kNodeCement;
+    return unlock_locked_by(s, k == WorksKind::Refinery ? Unlock::Refinery : Unlock::CementWorks);
+  }
   if (k == WorksKind::Brickworks || k == WorksKind::Steelworks) {
     if (!s.opts.mines) return s.sandbox ? 0 : kNodeNextAge;
     if (s.age < 2 && !s.sandbox) return k == WorksKind::Brickworks ? kNodeBrickStone : kNodeSteel;
@@ -117,6 +127,7 @@ std::vector<GoodAmount> works_cost(const Sim& sim, WorksKind k) {
   if (st(sim).opts.works) return founding_price(st(sim), k);  // 3b: founding it (free while none of its kind stands)
   if (k == WorksKind::Ironworks && !st(sim).sandbox) return {{Good::Timber, kCostIronworks}};
   if (k == WorksKind::Steelworks && !st(sim).sandbox) return {{Good::Bricks, kCostSteelworks}};  // 3
+  if (k == WorksKind::CementWorks && !st(sim).sandbox) return {{Good::Bricks, kCostFoundCementWorks}};  // 4a
   return {};
 }
 int max_wagons(const Sim& sim) { return max_wagons_now(st(sim)); }
@@ -130,11 +141,28 @@ int64_t max_station_tiles(const Sim& sim) {
 
 // ---- fuel ----
 
+Fuel engine_fuel(VehicleKind k) {
+  switch (k) {
+    case VehicleKind::TenderEngine:
+    case VehicleKind::GoodsEngine:
+    case VehicleKind::ExpressEngine:
+    case VehicleKind::HeavyEngine: return Fuel::Coal;
+    case VehicleKind::Wagtail:
+    case VehicleKind::Swift:
+    case VehicleKind::Godwit: return Fuel::Diesel;  // 4a
+    default: return Fuel::None;
+  }
+}
+Good fuel_good(Fuel f) { return f == Fuel::Diesel ? Good::Diesel : Good::Coal; }
+
 int32_t fuel_per_minute(VehicleKind engine, int wagons) {
   const int32_t base = engine == VehicleKind::TenderEngine ? kFuelTenderPerMinute
                        : engine == VehicleKind::GoodsEngine ? kFuelGoodsPerMinute
                        : engine == VehicleKind::ExpressEngine ? kFuelExpressPerMinute  // 3
-                       : engine == VehicleKind::HeavyEngine ? kFuelHeavyPerMinute : 0;
+                       : engine == VehicleKind::HeavyEngine ? kFuelHeavyPerMinute
+                       : engine == VehicleKind::Wagtail ? kFuelWagtailPerMinute  // 4a
+                       : engine == VehicleKind::Swift ? kFuelSwiftPerMinute
+                       : engine == VehicleKind::Godwit ? kFuelGodwitPerMinute : 0;
   return base ? base + std::max(0, wagons) / kFuelWagonsPerCoal : 0;
 }
 int32_t fuel_per_100_tiles(VehicleKind engine, int wagons) {
@@ -154,16 +182,20 @@ TrainFuel train_fuel(const Sim& sim, uint32_t train) {
   f.per_minute = train_rate(*tr);
   f.in_steam = in_steam(s, *tr);
   f.crawling = tr->crawl != 0;
-  if (f.crawling) f.stall = Stall::NoCoal;
+  f.good = train_good(*tr);
+  if (f.crawling) f.stall = f.good == Good::Diesel ? Stall::NoDiesel : Stall::NoCoal;
   return f;
 }
 
-FuelView fuel(const Sim& sim) {
+FuelView fuel(const Sim& sim) { return fuel(sim, Fuel::Coal); }
+FuelView fuel(const Sim& sim, Fuel which) {
   const State& s = st(sim);
   FuelView f;
-  f.coal = s.stock[size_t(Good::Coal)];
+  const Good g = fuel_good(which);
+  f.good = g;
+  f.coal = f.stock = s.stock[size_t(g)];
   for (const Train& tr : s.trains) {
-    if (!train_burns(s, tr)) continue;
+    if (!train_burns(s, tr) || train_good(tr) != g) continue;
     ++f.engines;
     if (tr.crawl) ++f.crawling;
     if (in_steam(s, tr)) {
@@ -171,8 +203,8 @@ FuelView fuel(const Sim& sim) {
       f.burn_per_minute += train_rate(tr);
     }
   }
-  f.burnt_recent = s.coal_burnt_recent.sum(s.tick);
-  f.loaded_recent = s.coal_loaded_recent.sum(s.tick);
+  f.burnt_recent = (g == Good::Diesel ? s.diesel_burnt_recent : s.coal_burnt_recent).sum(s.tick);
+  f.loaded_recent = (g == Good::Diesel ? s.diesel_made_recent : s.coal_loaded_recent).sum(s.tick);
   f.out = f.in_steam > 0 && f.coal <= 0;
   // the warning: the engines in steam have less than kCoalLowMinutes of coal left
   f.low = f.burn_per_minute > 0 && f.coal < int64_t(f.burn_per_minute) * kCoalLowMinutes;
@@ -253,6 +285,7 @@ bool source_asleep(const State& s, const WorksData& w, uint32_t* node) {
   uint32_t lock = 0;
   if (WorksKind(w.kind) == WorksKind::CoalPit) lock = unlock_locked_by(s, Unlock::CoalPits);
   else if (WorksKind(w.kind) == WorksKind::OreMine) lock = unlock_locked_by(s, Unlock::OreMines);
+  else if (WorksKind(w.kind) == WorksKind::OilWell) lock = unlock_locked_by(s, Unlock::OilWells);  // 4a
   if (node) *node = lock;
   return lock != 0;
 }
@@ -361,10 +394,12 @@ TownGrowth make_town(const State& s, size_t i) {
   }
   const TownGrow* g = grow_of(s, i);
   // 3: bricks too once the second age has begun (wanted from Brick towns on)
-  for (int k = 0; k < (s.age >= 2 ? 3 : 2); ++k) {
+  // 4a: cement too once the third age has begun (wanted from Modern towns on)
+  for (int k = 0; k < (s.age >= 3 ? 4 : s.age >= 2 ? 3 : 2); ++k) {
     TownWant w;
-    w.good = k == 0 ? Good::Timber : k == 1 ? Good::Coal : Good::Bricks;
-    w.wanted = s.opts.mines && !v.stations.empty() && (k == 2 ? age2_open(s, Unlock::TownBricks) : !lock);
+    w.good = k == 0 ? Good::Timber : k == 1 ? Good::Coal : k == 2 ? Good::Bricks : Good::Cement;
+    w.wanted = s.opts.mines && !v.stations.empty() &&
+               (k == 3 ? age3_open(s, Unlock::TownCement) : k == 2 ? age2_open(s, Unlock::TownBricks) : !lock);
     w.delivered = g ? g->got[k] : 0;
     w.recent = i < s.town_got[k].size() ? s.town_got[k][i].sum(s.tick) : 0;
     v.wants.push_back(w);
@@ -414,7 +449,9 @@ uint64_t towns_revision(const Sim& sim) { return st(sim).towns_rev; }
 
 int age_number(const Sim& sim) { return st(sim).age; }
 namespace {
-uint32_t present_gate(const State& s) { return s.age >= 2 ? kNodeThirdAge : kNodeNextAge; }
+uint32_t present_gate(const State& s) {
+  return s.age >= 3 ? kNodeFourthAge : s.age >= 2 ? kNodeThirdAge : kNodeNextAge;  // 4a
+}
 }  // namespace
 // (3: these keep their meaning of step 2b, the first age's gate, so a game built against M11 reads them as before;
 // present_age_closed() speaks of the present age's gate)
@@ -590,17 +627,22 @@ std::vector<NextStep> next_steps(const Sim& sim, uint32_t node) {
       case DeedKind::Made: {
         // the source kind and the works kind this good needs, and the node that wakes its source
         // 3: bricks from clay pits at a brickworks; steel at a steelworks fed by iron (riding on) and coal
+        // 4a: oil and diesel from oil wells at a refinery; cement from clay (and coal) at a cement works
         const WorksKind src = d.good == Good::Coal ? WorksKind::CoalPit
                               : (d.good == Good::Iron || d.good == Good::Steel) ? WorksKind::OreMine
-                              : (d.good == Good::Bricks || d.good == Good::Clay) ? WorksKind::ClayPit : WorksKind::Camp;
+                              : (d.good == Good::Bricks || d.good == Good::Clay || d.good == Good::Cement) ? WorksKind::ClayPit
+                              : (d.good == Good::Oil || d.good == Good::Diesel) ? WorksKind::OilWell : WorksKind::Camp;
         const uint32_t lock = d.good == Good::Coal ? unlock_locked_by(s, Unlock::CoalPits)
                               : d.good == Good::Iron ? unlock_locked_by(s, Unlock::Ironworks)
                               : d.good == Good::Bricks ? unlock_locked_by(s, Unlock::Brickworks)
-                              : d.good == Good::Steel ? unlock_locked_by(s, Unlock::Steelworks) : 0;
+                              : d.good == Good::Steel ? unlock_locked_by(s, Unlock::Steelworks)
+                              : (d.good == Good::Oil || d.good == Good::Diesel) ? unlock_locked_by(s, Unlock::OilWells)
+                              : d.good == Good::Cement ? unlock_locked_by(s, Unlock::CementWorks) : 0;
         const WorksKind mill = d.good == Good::Iron ? WorksKind::Ironworks : d.good == Good::Bricks ? WorksKind::Brickworks
-                               : d.good == Good::Steel ? WorksKind::Steelworks : WorksKind::Sawmill;
+                               : d.good == Good::Steel ? WorksKind::Steelworks : d.good == Good::Diesel ? WorksKind::Refinery
+                               : d.good == Good::Cement ? WorksKind::CementWorks : WorksKind::Sawmill;
         const bool needs_works = d.good == Good::Timber || d.good == Good::Iron || d.good == Good::Bricks ||
-                                 d.good == Good::Steel;
+                                 d.good == Good::Steel || d.good == Good::Diesel || d.good == Good::Cement;
         if (lock && lock != node) {
           st2.kind = StepKind::OpenNode;
           st2.other_node = lock;
@@ -620,7 +662,8 @@ std::vector<NextStep> next_steps(const Sim& sim, uint32_t node) {
           break;
         }
         // a works of two inputs short of one (an ironworks; 3: a steelworks)
-        if (w && (d.good == Good::Iron || d.good == Good::Steel) && !w->lacks.empty() && !w->working) {
+        if (w && (d.good == Good::Iron || d.good == Good::Steel || d.good == Good::Cement) && !w->lacks.empty() &&
+            !w->working) {
           st2.kind = StepKind::Deliver;
           st2.works = w->id;
           st2.works_kind = w->kind;
@@ -636,7 +679,8 @@ std::vector<NextStep> next_steps(const Sim& sim, uint32_t node) {
           }
           // when no source of that good is served yet, the source is the thing to go to
           bool reached = false;
-          const WorksKind need_src = st2.good == Good::Coal ? WorksKind::CoalPit : WorksKind::OreMine;
+          const WorksKind need_src = st2.good == Good::Coal ? WorksKind::CoalPit
+                                     : st2.good == Good::Clay ? WorksKind::ClayPit : WorksKind::OreMine;  // 4a: clay
           bool any_served = false;
           for (const WorksView& o : all) any_served = any_served || (o.kind == need_src && o.served);
           if (!any_served)
@@ -670,7 +714,7 @@ std::vector<NextStep> next_steps(const Sim& sim, uint32_t node) {
           st2.works = sw->id;
           st2.works_kind = sw->kind;
           st2.tile = sw->tile;
-          if (d.works == WorksKind::Camp || d.works == WorksKind::ClayPit) line_to(st2, *sw);
+          if (d.works == WorksKind::Camp || d.works == WorksKind::ClayPit || d.works == WorksKind::OilWell) line_to(st2, *sw);
         }
         break;
       }
@@ -738,7 +782,7 @@ SaveInfo save_info(const uint8_t* data, size_t size) {
   if (!data || !sim.load(data, size)) return i;
   const State& s = st(sim);
   i.ok = true;
-  i.format = s.opts.works ? 6u : s.opts.mines ? 5u : (s.opts.camps || !s.sandbox || !s.works.empty()) ? 3u : !s.sigs.empty() ? 2u : 1u;
+  i.format = s.age >= 3 ? 7u : s.opts.works ? 6u : s.opts.mines ? 5u : (s.opts.camps || !s.sandbox || !s.works.empty()) ? 3u : !s.sigs.empty() ? 2u : 1u;
   i.seed = s.seed;
   i.w = s.w;
   i.h = s.h;
@@ -790,7 +834,7 @@ void node_opened(State& s, uint32_t id) {
         for (int32_t& v : w.out) v = 0;
   ++s.works_rev;
   ++s.stock_rev;  // a chip of the strip comes into play
-  if (id == kNodeNextAge || id == kNodeThirdAge) {
+  if (id == kNodeNextAge || id == kNodeThirdAge || id == kNodeFourthAge) {  // 4a: the third gate closes its age too
     ChainEvent ev;
     ev.kind = ChainEventKind::AgeClosed;
     ev.node = id;
@@ -819,7 +863,15 @@ void goods_taken(State& s, uint32_t station, Good g, int32_t n) {
       }
       if (d >= 0 && (!best || d < bd)) best = sid, bd = d;
     }
-    if (best == station) {
+    // 3b: on a works map a source shares its pile among every station that reaches it: any of them serves it
+    if (best == station || (s.opts.works && best && [&] {
+          for (uint32_t ti : s.station_tiles.at(station)) {
+            const TileXY t = s.txy(ti);
+            const int dx = std::max({w.tile.x - t.x, 0, t.x - hi.x}), dy = std::max({w.tile.y - t.y, 0, t.y - hi.y});
+            if (std::max(dx, dy) <= kReach) return true;
+          }
+          return false;
+        }())) {
       w.served = 1;
       ++s.works_rev;
       if (!s.sandbox) ++s.research_rev;
@@ -836,35 +888,38 @@ constexpr int64_t kCoalMinute = int64_t(kTicksPerSecond) * 60;
 // there is none (and takes the next coal the moment there is one). Running or waiting makes no difference; in a
 // depot, stopped by the player, or a tank engine: nothing.
 void fuel_tick(State& s) {
-  int64_t& coal = s.stock[size_t(Good::Coal)];
   for (Train& tr : s.trains) {
     if (!in_steam(s, tr)) {
       if (tr.crawl && !train_burns(s, tr)) tr.crawl = 0;  // its engine went, or a sandbox: no crawl
       continue;
     }
+    // 4a: each engine from its own fuel's well (rule 27): steam coal, diesel diesel
+    const bool diesel = train_good(tr) == Good::Diesel;
+    int64_t& fuel_stock = s.stock[size_t(diesel ? Good::Diesel : Good::Coal)];
     if (!tr.crawl) tr.fuel_acc += train_rate(tr);
     while (tr.fuel_acc >= kCoalMinute) {
-      if (coal <= 0) {
+      if (fuel_stock <= 0) {
         tr.fuel_acc = kCoalMinute;  // it takes the next coal the moment there is one
         if (!tr.crawl) {
           tr.crawl = 1;
-          if (!s.coal_out) {
-            s.coal_out = 1;
+          uint8_t& out = diesel ? s.diesel_out : s.coal_out;
+          if (!out) {
+            out = 1;
             ChainEvent ev;
-            ev.kind = ChainEventKind::CoalOut;
+            ev.kind = diesel ? ChainEventKind::DieselOut : ChainEventKind::CoalOut;
             ev.train = tr.id;
-            ev.good = Good::Coal;
+            ev.good = diesel ? Good::Diesel : Good::Coal;
             if (!tr.path.empty()) ev.tile = {tr.path.back().x, tr.path.back().y};
             push_chain_event(s, ev);
           }
         }
         break;
       }
-      --coal;
+      --fuel_stock;
       ++tr.burnt;
-      ++s.coal_burnt;
+      ++(diesel ? s.diesel_burnt : s.coal_burnt);
       ++s.stock_rev;
-      s.coal_burnt_recent.add(s.tick, 1);
+      (diesel ? s.diesel_burnt_recent : s.coal_burnt_recent).add(s.tick, 1);
       tr.fuel_acc -= kCoalMinute;
       tr.crawl = 0;
     }
@@ -910,30 +965,33 @@ void age_tick(State& s) {
     }
   }
   grow_towns(s);  // towngrow.cpp
-  // the warning comes on (an event for the tray; not game state)
-  {
+  // the warning comes on (an event for the tray; not game state); 4a: per fuel
+  for (const Good g : {Good::Coal, Good::Diesel}) {
+    const bool diesel = g == Good::Diesel;
     int64_t rate = 0;
-    for (const Train& tr : s.trains) rate += in_steam(s, tr) ? train_rate(tr) : 0;
-    const int64_t coal = s.stock[size_t(Good::Coal)];
-    const bool low = rate > 0 && coal < rate * kCoalLowMinutes;
-    if (low && !s.coal_low) {
+    for (const Train& tr : s.trains) rate += (in_steam(s, tr) && train_good(tr) == g) ? train_rate(tr) : 0;
+    const int64_t have = s.stock[size_t(g)];
+    const bool low = rate > 0 && have < rate * kCoalLowMinutes;
+    uint8_t& was = diesel ? s.diesel_low : s.coal_low;
+    if (low && !was) {
       ChainEvent ev;
-      ev.kind = ChainEventKind::CoalLow;
-      ev.good = Good::Coal;
+      ev.kind = diesel ? ChainEventKind::DieselLow : ChainEventKind::CoalLow;
+      ev.good = g;
       push_chain_event(s, ev);
     }
-    s.coal_low = low ? 1 : 0;
-  }
-  // coal is back: no train crawls and the stock has some (an event for the tray; not game state)
-  if (s.coal_out && s.stock[size_t(Good::Coal)] > 0) {
-    bool any = false;
-    for (const Train& tr : s.trains) any = any || tr.crawl;
-    if (!any) {
-      s.coal_out = 0;
-      ChainEvent ev;
-      ev.kind = ChainEventKind::CoalBack;
-      ev.good = Good::Coal;
-      push_chain_event(s, ev);
+    was = low ? 1 : 0;
+    // the fuel is back: no train of it crawls and the stock has some
+    uint8_t& out = diesel ? s.diesel_out : s.coal_out;
+    if (out && have > 0) {
+      bool any = false;
+      for (const Train& tr : s.trains) any = any || (tr.crawl && train_burns(s, tr) && train_good(tr) == g);
+      if (!any) {
+        out = 0;
+        ChainEvent ev;
+        ev.kind = diesel ? ChainEventKind::DieselBack : ChainEventKind::CoalBack;
+        ev.good = g;
+        push_chain_event(s, ev);
+      }
     }
   }
 }
@@ -975,19 +1033,21 @@ int32_t town_takes(State& s, uint32_t station, Good g, uint32_t from_station, in
   }
   if (g == Good::Bricks) {  // 3: from Brick towns on, spent like timber (rule 24)
     if (!age2_open(s, Unlock::TownBricks)) return 0;
+  } else if (g == Good::Cement) {  // 4a: from Modern towns on, spent (rule 26)
+    if (!age3_open(s, Unlock::TownCement)) return 0;
   } else {
     if (g != Good::Timber && g != Good::Coal) return 0;
     if (unlock_locked_by(s, Unlock::TownSupplies)) return 0;  // towns do not want them yet
   }
   if (test_only) return n;
-  const int k = g == Good::Timber ? 0 : g == Good::Coal ? 1 : 2;
-  if (((kTownsUseTimber && g == Good::Timber) || g == Good::Bricks) && s.stock[size_t(g)] > 0) {
+  const int k = g == Good::Timber ? 0 : g == Good::Coal ? 1 : g == Good::Bricks ? 2 : 3;
+  if (((kTownsUseTimber && g == Good::Timber) || g == Good::Bricks || g == Good::Cement) && s.stock[size_t(g)] > 0) {
     s.stock[size_t(g)] = std::max<int64_t>(0, s.stock[size_t(g)] - n);  // the town builds with the company's stock
     ++s.stock_rev;
   }
   s.grow[i].got[k] += n;
   if (i < s.town_got[k].size()) s.town_got[k][i].add(s.tick, n);
-  town_points(s, town, n * (k == 0 ? kGrowthPerTimber : k == 1 ? kGrowthPerCoal : kGrowthPerBrick));
+  town_points(s, town, n * (k == 0 ? kGrowthPerTimber : k == 1 ? kGrowthPerCoal : k == 2 ? kGrowthPerBrick : kGrowthPerCement));
   return n;
 }
 
@@ -1092,6 +1152,10 @@ void save_age(const State& s, std::vector<uint8_t>& b) {
   }
   w32(b, uint32_t(s.grow.size()));
   for (const TownGrow& g : s.grow) w64(b, uint64_t(g.got[2]));
+  // 4a (rule 27): diesel burnt in all, and cement delivered to each town (an older build skips these)
+  w64(b, uint64_t(s.diesel_burnt));
+  w32(b, uint32_t(s.grow.size()));
+  for (const TownGrow& g : s.grow) w64(b, uint64_t(g.got[3]));
   const uint32_t len = uint32_t(b.size() - len_at - 4);
   for (int i = 0; i < 4; ++i) b[len_at + size_t(i)] = uint8_t(len >> (8 * i));
 }
@@ -1172,6 +1236,12 @@ bool load_age(State& s, const uint8_t* p, size_t n, size_t& at) {
     // (3b: a works map keeps one more, Founding: its WKS1 block comes later, and load_state checks the count then)
     if (s.age >= 2 && s.nodes.size() != research_node_count(s) && s.nodes.size() != research_node_count(s) + 1)
       return false;
+    if (at < end) {  // 4a: diesel burnt, cement to towns
+      s.diesel_burnt = int64_t(r.u64());
+      const uint32_t nc = r.u32();
+      if (r.bad || nc != s.grow.size()) return false;
+      for (uint32_t i = 0; i < nc; ++i) s.grow[i].got[3] = int64_t(r.u64());
+    }
   }
   if (r.bad || at > end) return false;
   at = end;  // a later build's additions at the block's end are skipped

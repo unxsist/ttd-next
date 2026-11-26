@@ -50,7 +50,7 @@ Outcome done(uint32_t train) {
 Outcome plan_buy_vehicle(const State& s, const BuyVehicle& c, UndoEntry* e) {
   if (uint8_t(c.kind) >= kVehicleKindCount) return refused(Reason::BadCommand);
   if (!s.find_depot(c.depot)) return refused(Reason::NoDepot);
-  if (is_tender(c.kind)) return refused(Reason::TenderWithEngine);  // 3: it comes with its engine
+  if (is_tender(c.kind)) return refused(is_rear_half(c.kind) ? Reason::RearWithEngine : Reason::TenderWithEngine);  // 3, 4a
   const VehicleModel& m = vehicle_model(c.kind);
   Outcome o;
   o.price.vehicles = m.price;
@@ -113,7 +113,8 @@ Outcome plan_sell_vehicle(const State& s, const SellVehicle& c, UndoEntry* e) {
   }
   // 3: a tender goes with its engine: selling it when it is the last sells the engine too (nothing else is behind)
   if (is_tender(VehicleKind(tr->vehicles.back()))) {
-    if (tr->vehicles.size() != 2 || !has_engine(*tr)) return refused(Reason::TenderWithEngine);
+    if (tr->vehicles.size() != 2 || !has_engine(*tr))
+      return refused(is_rear_half(VehicleKind(tr->vehicles.back())) ? Reason::RearWithEngine : Reason::TenderWithEngine);
     o.price.vehicles = -vehicles_price(tr->vehicles);
     o.trains_removed.push_back(tr->id);
     if (e) e->trains.push_back({tr->id, std::nullopt});

@@ -265,3 +265,13 @@ The longest stretch with nothing built or bought: 14.6, 24.3, 21.0, 18.7 minutes
 - What it took to get here, all on paper above: sources share among their stations; the steelworks stands within
   reach of the busiest ironworks; works keep 6 tiles from hamlets; and in the model: a coal train of its own for the
   steelworks from a free pit or a shared one, fallbacks for towns and mines, and its coal watch only on fed ironworks.
+
+## Open (for a later night)
+
+- **The second age's pace model is fragile.** With the works fixed on the map its simple lines (an L, or a way that
+  never crosses track) often find no way where M14's model placed a works where its line fitted. The four seeds pass
+  after fifteen rounds of fixes and fallbacks, but a small change of placement still moves a seed by tens of minutes.
+  It needs a model that joins lines and crosses track as a player does.
+- **The second ironworks and the second steelworks are seldom used** by the models (their lines seldom fit). Whether
+  a player uses them, and whether two of each are the right number, wants a playtest.
+

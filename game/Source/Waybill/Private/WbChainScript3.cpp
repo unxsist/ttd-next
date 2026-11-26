@@ -53,6 +53,7 @@ bool FWbChain::PlanBetween(const FWbSite& Si, const FWbSite& Sj, const FString& 
 		return FMath::Max(Dx, Dy);
 	};
 	const FIntRect Fi = Si.Tiles, Fj = Sj.Tiles;
+	int32 Rj[12] = { 0 };     // (s4a-game-c: why each layout was refused, said in OutWhy)
 	auto Hits = [this](const FIntRect& R) { for (const FWbSite& W : SitesV) { if (W.Kind != EWbSiteKind::Station && W.Tiles.Intersect(R)) { return true; } } return false; };
 	// (a new station never within two tiles of an old one: it would join it, and the old one may not reach the works)
 	auto NearStation = [&C](const FIntRect& R)
@@ -84,24 +85,25 @@ bool FWbChain::PlanBetween(const FWbSite& Si, const FWbSite& Sj, const FString& 
 					const int32 B0 = D > 0 ? U0(Fj) + Kb : U1(Fj) - 4 + Kb;
 					const int32 A1 = A0 + 3, B1 = B0 + 3;
 					const int32 T0 = D > 0 ? A1 + 1 : B1 + 1, T1 = D > 0 ? B0 - 1 : A0 - 1;
-					if (T1 - T0 < 3) { continue; }
+					if (T1 - T0 < 3) { ++Rj[0]; continue; }
 					auto Rect = [&](int32 Lo, int32 Hi) { return Axis == 0 ? FIntRect(Lo, Wr, Hi + 1, Wr + 1) : FIntRect(Wr, Lo, Wr + 1, Hi + 1); };
 					const FIntRect Ra = Rect(A0, A1), Rb = Rect(B0, B1), Rt = Rect(T0, T1);
-					if (Gap(Ra, Fi) > Reach || Gap(Rb, Fj) > ReachB || Gap(Ra, Fj) <= Reach || Gap(Rb, Fi) <= Reach) { continue; }
-					if (Hits(Ra) || Hits(Rb) || Hits(Rt) || NearStation(Ra) || NearStation(Rb)) { continue; }
+					if (Gap(Ra, Fi) > Reach || Gap(Rb, Fj) > ReachB || Gap(Ra, Fj) <= Reach || Gap(Rb, Fi) <= Reach) { ++Rj[1]; continue; }
+					if (Hits(Ra) || Hits(Rb) || Hits(Rt)) { ++Rj[2]; continue; }
+					if ((PlanJoin3 < 1 && NearStation(Ra)) || (PlanJoin3 < 2 && NearStation(Rb))) { ++Rj[3]; continue; }
 					if (!Reaches(Ra.Min.X, Ra.Min.Y, Ra.Max.X - 1, Ra.Max.Y - 1, IdI) || !Reaches(Rb.Min.X, Rb.Min.Y, Rb.Max.X - 1, Rb.Max.Y - 1, IdJ)
-						|| Reaches(Ra.Min.X, Ra.Min.Y, Ra.Max.X - 1, Ra.Max.Y - 1, IdJ) || Reaches(Rb.Min.X, Rb.Min.Y, Rb.Max.X - 1, Rb.Max.Y - 1, IdI)) { continue; }
+						|| Reaches(Ra.Min.X, Ra.Min.Y, Ra.Max.X - 1, Ra.Max.Y - 1, IdJ) || Reaches(Rb.Min.X, Rb.Min.Y, Rb.Max.X - 1, Rb.Max.Y - 1, IdI)) { ++Rj[4]; continue; }
 					bool bWet = false;
 					// (nor across another line: joined to the company's busy network without signals the new train would wait
 					// in its depot for ever for the one block to clear)
 					for (int32 U = A0 - 1; U <= B1 + 1 && D > 0 && !bWet; ++U) { const wbg::Tile Tt = Axis == 0 ? C.tile(U, Wr) : C.tile(Wr, U); bWet = Tt.water || Tt.river || Tt.pieces != 0 || Tt.station != 0; }
 					for (int32 U = B0 - 1; U <= A1 + 1 && D < 0 && !bWet; ++U) { const wbg::Tile Tt = Axis == 0 ? C.tile(U, Wr) : C.tile(Wr, U); bWet = Tt.water || Tt.river || Tt.pieces != 0 || Tt.station != 0; }
-					if (bWet) { continue; }
+					if (bWet) { ++Rj[5]; continue; }
 					wbg::Cmd Sa; Sa.kind = wbg::CmdKind::BuildStation; Sa.dir = uint8(Axis);
 					wbg::Cmd Sb = Sa, Tr; Tr.kind = wbg::CmdKind::BuildTrack; Tr.piece = Axis == 0 ? wbg::PieceWE : wbg::PieceSN;
 					if (Axis == 0) { Sa.x = A0; Sa.x1 = A1; Sa.y = Sa.y1 = Wr; Sb.x = B0; Sb.x1 = B1; Sb.y = Sb.y1 = Wr; Tr.x = T0; Tr.x1 = T1; Tr.y = Tr.y1 = Wr; }
 					else { Sa.y = A0; Sa.y1 = A1; Sa.x = Sa.x1 = Wr; Sb.y = B0; Sb.y1 = B1; Sb.x = Sb.x1 = Wr; Tr.y = T0; Tr.y1 = T1; Tr.x = Tr.x1 = Wr; }
-					if (!Ok(Sa) || !Ok(Sb) || !Ok(Tr)) { continue; }
+					if (!Ok(Sa) || !Ok(Sb) || !Ok(Tr)) { ++Rj[6]; continue; }
 					FIntPoint Dp(-1, -1); int32 De = 3;
 					for (int32 Side : { -1, 1 })
 					{
@@ -114,7 +116,7 @@ bool FWbChain::PlanBetween(const FWbSite& Si, const FWbSite& Sj, const FString& 
 						}
 						if (Dp.X >= 0) { break; }
 					}
-					if (Dp.X < 0) { continue; }
+					if (Dp.X < 0) { ++Rj[7]; continue; }
 					auto Put = [&](const TCHAR* N, const FVector2D& P) { Plan.Add(FString(Pre) + N, P); };
 					auto At = [&](int32 U) { return Axis == 0 ? FVector2D(U + 0.5, Wr + 0.5) : FVector2D(Wr + 0.5, U + 0.5); };
 					Put(TEXT("a0"), At(A0)); Put(TEXT("a1"), At(A1)); Put(TEXT("b0"), At(B0)); Put(TEXT("b1"), At(B1));
@@ -148,8 +150,8 @@ bool FWbChain::PlanBetween(const FWbSite& Si, const FWbSite& Sj, const FString& 
 					const int32 B1 = B0 + 3;
 					if (V > 0 ? B0 < Ya + 3 : B1 > Ya - 3) { continue; }
 					if (Gap(FIntRect(Xb, B0, Xb + 1, B1 + 1), Fj) > ReachB) { continue; }
-					if (NearStation(FIntRect(Xb, B0, Xb + 1, B1 + 1)) || NearStation(FIntRect(A0, Ya, A1 + 1, Ya + 1))) { continue; }
-					if (!Reaches(A0, Ya, A1, Ya, IdI) || !Reaches(Xb, B0, Xb, B1, IdJ) || Reaches(A0, Ya, A1, Ya, IdJ) || Reaches(Xb, B0, Xb, B1, IdI)) { continue; }
+					if ((PlanJoin3 < 2 && NearStation(FIntRect(Xb, B0, Xb + 1, B1 + 1))) || (PlanJoin3 < 1 && NearStation(FIntRect(A0, Ya, A1 + 1, Ya + 1)))) { ++Rj[8]; continue; }
+					if (!Reaches(A0, Ya, A1, Ya, IdI) || !Reaches(Xb, B0, Xb, B1, IdJ) || Reaches(A0, Ya, A1, Ya, IdJ) || Reaches(Xb, B0, Xb, B1, IdI)) { ++Rj[9]; continue; }
 					if (FMath::Abs(B0 - Ya) > 36) { continue; }
 					wbg::Cmd Sa; Sa.kind = wbg::CmdKind::BuildStation; Sa.x = A0; Sa.y = Ya; Sa.x1 = A1; Sa.y1 = Ya; Sa.dir = 0;
 					wbg::Cmd Sb; Sb.kind = wbg::CmdKind::BuildStation; Sb.x = Xb; Sb.y = B0; Sb.x1 = Xb; Sb.y1 = B1; Sb.dir = 1;
@@ -166,8 +168,8 @@ bool FWbChain::PlanBetween(const FWbSite& Si, const FWbSite& Sj, const FString& 
 					// (and clear of every source's and works' footprint: the core's test of one piece let a corner inside one)
 					bWet = bWet || Hits(FIntRect(FMath::Min(Tx.x, Tx.x1), Ya, FMath::Max(Tx.x, Tx.x1) + 1, Ya + 1)) || Hits(FIntRect(Xb, FMath::Min(Ty.y, Ty.y1), Xb + 1, FMath::Max(Ty.y, Ty.y1) + 1))
 						|| Hits(FIntRect(Xb, Ya, Xb + 1, Ya + 1)) || Hits(FIntRect(A0, Ya, A1 + 1, Ya + 1)) || Hits(FIntRect(Xb, B0, Xb + 1, B1 + 1));
-					if (bWet) { continue; }
-					if (!Ok(Sa) || !Ok(Sb) || !Ok(Tx) || !Ok(Ty) || !Ok(Tc)) { continue; }
+					if (bWet) { ++Rj[10]; continue; }
+					if (!Ok(Sa) || !Ok(Sb) || !Ok(Tx) || !Ok(Ty) || !Ok(Tc)) { ++Rj[11]; continue; }
 					if (Gap(FIntRect(A0, Ya, A1 + 1, Ya + 1), Fi) > Reach) { continue; }
 					if (Gap(FIntRect(A0, Ya, A1 + 1, Ya + 1), Fj) <= Reach || Gap(FIntRect(Xb, B0, Xb + 1, B1 + 1), Fi) <= Reach) { continue; }
 					FIntPoint Dp(-1, -1); int32 De = 3;
@@ -201,7 +203,9 @@ bool FWbChain::PlanBetween(const FWbSite& Si, const FWbSite& Sj, const FString& 
 			}
 		}
 	}
-	OutWhy = FString::Printf(TEXT("no room for a line from %u to %u"), Si.Id, Sj.Id);
+	OutWhy = FString::Printf(TEXT("no room for a line from %u (%d,%d-%d,%d) to %u (%d,%d-%d,%d): straight short %d reach %d footprint %d nearstation %d corereach %d wet/crossing %d coretest %d depot %d; L nearstation %d corereach %d wet/crossing %d coretest %d"),
+		Si.Id, Fi.Min.X, Fi.Min.Y, Fi.Max.X, Fi.Max.Y, Sj.Id, Fj.Min.X, Fj.Min.Y, Fj.Max.X, Fj.Max.Y, Rj[0], Rj[1], Rj[2], Rj[3], Rj[4], Rj[5], Rj[6], Rj[7], Rj[8], Rj[9], Rj[10], Rj[11]);
+	UE_LOG(LogWb, Display, TEXT("LogWb: chain plan %s: %s"), *Pre, *OutWhy);
 	return false;
 }
 
@@ -246,6 +250,17 @@ bool FWbChain::ScriptRun3(const TArray<FString>& A, FString& OutError)
 		}
 		Pairs.Sort([&](const TPair<const FWbSite*, const FWbSite*>& P, const TPair<const FWbSite*, const FWbSite*>& Q) { return FVector2D::Distance(Mid(*P.Key), Mid(*P.Value)) < FVector2D::Distance(Mid(*Q.Key), Mid(*Q.Value)); });
 		for (const auto& Pr : Pairs) { if ((Pr.Key != From || Pr.Value != To) && PlanBetween(*Pr.Key, *Pr.Value, Pre, Why)) { return true; } }
+		// s4a-game-c (the re-made fixture: every clay pit by a cement works has its brick line's station): as a player
+		// would, the source end joins the station there (its platform beside the old one), then both ends may
+		if (A[2] != TEXT("oil"))
+		{
+			for (int32 J = 1; J <= 2; ++J)
+			{
+				PlanJoin3 = J;
+				for (const auto& Pr : Pairs) { if (PlanBetween(*Pr.Key, *Pr.Value, Pre, Why)) { PlanJoin3 = 0; UE_LOG(LogWb, Display, TEXT("LogWb: chain plan %s: joins an old station (%d)"), *Pre, J); return true; } }
+			}
+			PlanJoin3 = 0;
+		}
 		OutError = Why;
 		return true;
 	}

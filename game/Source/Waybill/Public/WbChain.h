@@ -1090,6 +1090,7 @@ private:
 	double HoursV = 0.0;
 	TSharedPtr<struct FWbAgeState> AgeState;    // what the 2b fill remembers between frames
 	FWbTurn TurnV;              // step 3 (WbChainTurn.cpp)
+	int32 PlanJoin3 = 0;       // s4a-game-c (scripts only): 1 the planned line's source end may join a station there, 2 both ends
 	bool bOilLeadV = false;    // s4a-game-c: the turn's oil lead holds the guide this frame (LetGo leaves its ghost)
 	int32 TurnEndExec = 0;     // step 4a: the game's command count then
 	double TurnEndedAt = -1e9;  // step 4a: FPlatformTime::Seconds() when the last turn ended (or was skipped)

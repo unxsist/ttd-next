@@ -1,0 +1,29 @@
+# s4a-game-c: why the clay line of the cement part finds no room on the re-made fixture (the planner says its refusals)
+#   tools/game/run.sh s4a-cdiag tools/game/scripts/age3_cement_diag.txt --res 3440x1440
+fixture age2gate
+play
+speed 1
+speed 4
+warp 8
+until agenow 3 0 300
+warp 1
+speed 1
+waitsec 2
+xkey Escape
+wait 4
+expect age_now = 3
+hook grant steel 600
+# ---- 5. Cement: the padlock goes, a clay train, a coal train of its own ----
+hook open 24
+wait 10
+expect nodeid 24 open
+expect works cement_works asleep 0
+hook grant timber 600
+chain plan clay3
+expect plan c
+chain cam works:cement_works -40 40
+waitsec 3
+jshot cdiag_works
+chain plan coal3
+expect plan k
+quit

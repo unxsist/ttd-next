@@ -1,16 +1,19 @@
 # game-age3 (step 4a): the frame rate at the turn into the third age and over the grown third-age town of the second
 # ready save, Top, 3440x1440, on a package with the slot to itself (UE_SLOT_EXCLUSIVE=1).
+#   (s4a-core-g: the save opens 10 s before its gate: paused at once after loading, so the hook opens it measured)
 #   1. "The third age begins" (save_s4a_age3_turn.hex): the turn at speed 1, the gate opened by the test hook (the gate
 #      is the core's node 20), ten seconds measured through the whole event, the camera gliding as a player sees it
 #   2. "The third age" (save_s4a_age3_town.hex): the city with its flats and station at 20 tiles, ten seconds; at the
 #      first view's distance; a tour
 #   UE_SLOT_EXCLUSIVE=1 UE_SLOT_WAIT_MIN=300 tools/game/run.sh age3-perf tools/game/scripts/age3_perf.txt --res 3440x1440 --packaged
 action load_ready_age3_turn
-wait 30
+wait 2
+speed 0
+wait 28
 expect age_now = 2
 speed 1
-waitsec 6
-perf age3_before_turn 6
+waitsec 2
+perf age3_before_turn 4
 hook open 20
 perf age3_turn 10
 waitsec 2

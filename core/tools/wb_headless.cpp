@@ -707,6 +707,10 @@ int main(int argc, char** argv) {
     struct Interrupt {};
     unsigned stop_node = 0;
     bool skipping = false;
+    // 4a: `stopat2 <node>` ... `resume2`: the same one level up (age3-pace.txt stops age2-pace.txt at its gate while
+    // age2-pace.txt uses stopat itself)
+    unsigned stop_node2 = 0;
+    bool skipping2 = false;
     // 3b: `savering <every> <keep>`: keep the last <keep> saves, one every <every> ticks; `writering <path>` writes the
     // oldest (the ready saves: a game a few minutes before a node, as M11's fixture was made)
     uint64_t ring_every = 0;
@@ -724,7 +728,14 @@ int main(int argc, char** argv) {
         while (ring.size() > ring_keep) ring.pop_front();
       }
       observe();
-      if (stop_node && !skipping) {
+      if (stop_node2 && !skipping2) {
+        wb::NodeView nv;
+        if (wb::research_node(sim, stop_node2, nv) && nv.state == wb::NodeState::Open) {
+          skipping2 = true;
+          throw Interrupt{};
+        }
+      }
+      if (stop_node && !skipping && !skipping2) {
         wb::NodeView nv;
         if (wb::research_node(sim, stop_node, nv) && nv.state == wb::NodeState::Open) {
           skipping = true;
@@ -738,6 +749,22 @@ int main(int argc, char** argv) {
       std::istringstream ss(ln);
       std::string op;
       if (!(ss >> op)) continue;
+      if (skipping2) {
+        if (op == "resume2") {
+          skipping2 = skipping = false;
+          stop_node2 = stop_node = 0;
+          std::printf("resume2 at tick %llu\n", (unsigned long long)sim.tick());
+        }
+        continue;
+      }
+      if (op == "stopat2") {
+        ss >> stop_node2;
+        continue;
+      }
+      if (op == "resume2") {
+        stop_node2 = 0;
+        continue;
+      }
       if (skipping) {
         if (op == "resume") {
           skipping = false;
@@ -797,8 +824,9 @@ int main(int argc, char** argv) {
         }
         return true;
       };
-      for (int pass = 0; pass < 3 && (op == "ifnocoal" || op == "try" || op == "iftrainless" || op == "iflow" ||
-                                      op == "ifdraining" || op == "ifnone" || op == "ifroute" || op == "ifnocoalsteel");
+      for (int pass = 0; pass < 5 && (op == "ifnocoal" || op == "try" || op == "iftrainless" || op == "iflow" ||
+                                      op == "ifdraining" || op == "ifnone" || op == "ifroute" || op == "ifnocoalsteel" ||
+                                      op == "ifunnamed" || op == "ifnamed" || op == "ifstock" || op == "iflack");
            ++pass) {
         if (op == "ifnone" || op == "ifroute") {  // 3: only when the last routebuild found nothing / built its line
           if ((op == "ifnone") == route_ok) {
@@ -820,6 +848,24 @@ int main(int argc, char** argv) {
           }
         } else if (op == "iftrainless") {  // only when the current line has no train (a `try linetrain` could not be paid)
           if (cur_line < 0 || (lines[size_t(cur_line)].train && sim.train(lines[size_t(cur_line)].train).id)) {
+            op.clear();
+            break;
+          }
+        } else if (op == "ifstock" || op == "iflack") {  // 4a: ifstock|iflack <good> <n> <line>: the stock has n or more|less
+          std::string gk;
+          long long n = 0;
+          ss >> gk >> n;
+          long long have = 0;
+          for (int q = 0; q < wb::kGoodCount; ++q)
+            if (gk == wb::good_key(wb::Good(q))) have = wb::stock(sim, wb::Good(q));
+          if ((op == "ifstock") != (have >= n)) {
+            op.clear();
+            break;
+          }
+        } else if (op == "ifunnamed" || op == "ifnamed") {  // 4a: if(un)named <line name> <line>: no line / a line has that name
+          std::string nm;
+          ss >> nm;
+          if ((op == "ifunnamed") == (line_names.count(nm) != 0)) {
             op.clear();
             break;
           }
@@ -1839,6 +1885,11 @@ int main(int argc, char** argv) {
         std::printf("home: camp at %d %d\n", focus.x, focus.y);
       } else if (op == "focus") {
         ss >> focus.x >> focus.y;
+      } else if (op == "focusturn") {  // 4a: the focus on the turn's focus works (turn_focus)
+        const wb::TurnFocus tf = wb::turn_focus(sim);
+        wb::WorksView fv;
+        if (tf.works && wb::works_view(sim, tf.works, fv)) focus = {fv.tile.x + fv.w / 2, fv.tile.y + fv.h / 2};
+        std::printf("focus %d %d\n", focus.x, focus.y);
       } else if (op == "focusline") {  // 3b: the focus on the current line's second station (its works' end)
         if (line_b && !sim.station_tiles(line_b).empty()) focus = sim.station_tiles(line_b).front();
         std::printf("focus %d %d\n", focus.x, focus.y);
@@ -1976,10 +2027,11 @@ int main(int argc, char** argv) {
               a.id = v[q].second;
               out.push_back(a);
             }
-          } else if (k == 'c' || k == 'k' || k == 'm' || k == 'W' || k == 'y' || k == 'K' || k == 'o') {
+          } else if (k == 'c' || k == 'k' || k == 'm' || k == 'W' || k == 'y' || k == 'K' || k == 'o' || k == 'Y') {
             // 4a: o, the nearest oil well no station reaches  // 3: y, the nearest clay pit no station reaches
             // 3b: K, the nearest coal pit whether a station reaches it or not (a works map: sources share)
             wb::WorksKind kind = k == 'c' ? wb::WorksKind::Camp : k == 'o' ? wb::WorksKind::OilWell
+                                 : k == 'Y' ? wb::WorksKind::ClayPit  // 4a: Y, the nearest clay pit, station or not
                                  : (k == 'k' || k == 'K') ? wb::WorksKind::CoalPit
                                  : k == 'y' ? wb::WorksKind::ClayPit : wb::WorksKind::OreMine;
             const size_t hash_at = spec.find(':');  // W<kind>:<n>: the n-th nearest works of that kind only
@@ -1994,7 +2046,7 @@ int main(int argc, char** argv) {
                 if (!wb::works_kind_info(w.kind).source) v.assign(1, {0, w.id});
                 continue;
               }
-              if (w.kind == kind && (k == 'W' || k == 'K' || w.stations.empty())) v.push_back({cheb(w.tile, ref), w.id});
+              if (w.kind == kind && (k == 'W' || k == 'K' || k == 'Y' || w.stations.empty())) v.push_back({cheb(w.tile, ref), w.id});
             }
             std::sort(v.begin(), v.end());
             const int nth = k == 'W' && hash_at != std::string::npos ? std::atoi(spec.c_str() + hash_at + 1) : 0;
@@ -2075,7 +2127,7 @@ int main(int argc, char** argv) {
               a.id = id;
               out.push_back(a);
             }
-          } else if (k == 'G' || k == 'U' || k == 'S' || k == 'V') {
+          } else if (k == 'G' || k == 'U' || k == 'S' || k == 'V' || k == 'H') {
             // 3: towns by service: G:<min> the largest served town that is not a city (then the next), U:<min> the
             // towns no passenger has reached yet, S:<min> the served towns; U and S nearest the reference first
             std::vector<std::pair<long long, uint32_t>> v;
@@ -2084,6 +2136,8 @@ int main(int argc, char** argv) {
               const wb::Town* t = sim.town(g.id);
               if (!t) continue;
               if (k == 'G' && served && g.houses < wb::kCityHouses) v.push_back({-(long long)g.houses, g.id});
+              // 4a: H, the largest served town under Modern towns' size
+              if (k == 'H' && served && g.houses < uint32_t(wb::kDeedModernHouses)) v.push_back({-(long long)g.houses, g.id});
               if (k == 'U' && !served && g.stations.empty()) v.push_back({cheb(t->centre, ref), g.id});
               if (k == 'S' && served) v.push_back({cheb(t->centre, ref), g.id});
               if (k == 'V' && !served) v.push_back({cheb(t->centre, ref), g.id});  // 3b: U, station or not

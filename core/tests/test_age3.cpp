@@ -379,3 +379,33 @@ TEST(age3_flats) {
   const auto f = flats();
   CHECK_EQ(f.first, f.second);  // every terrace of age 3 there
 }
+
+// Cement to towns (rule 26): from Modern towns on, 5 growth points each, spent from the stock, never below nothing
+TEST(age3_cement_to_towns) {
+  Sim sim = turned();
+  detail::State& s = raw(sim);
+  uint32_t station = 0, town = 0;
+  for (const Station& st : sim.stations()) {
+    const auto [tw, houses] = detail::station_town(s, st.id);
+    if (tw && houses > 0) {
+      station = st.id, town = tw;
+      break;
+    }
+  }
+  CHECK(station != 0);
+  testhook::grant_stock(sim, Good::Cement, 30);
+  CHECK_EQ(detail::town_takes(s, station, Good::Cement, 0, 10, false), 0);  // not before Modern towns
+  CHECK(testhook::open_node(sim, kNodeCement) && testhook::open_node(sim, kNodeModernTowns));
+  const int64_t before = stock(sim, Good::Cement);
+  CHECK_EQ(detail::town_takes(s, station, Good::Cement, 0, 10, false), 10);
+  CHECK_EQ(stock(sim, Good::Cement), before - 10);
+  bool wanted = false;
+  for (const TownGrowth& g : town_growths(sim))
+    if (g.id == town)
+      for (const TownWant& w : g.wants) wanted = wanted || (w.good == Good::Cement && w.wanted && w.delivered == 10);
+  CHECK(wanted);
+  CHECK_EQ(detail::town_takes(s, station, Good::Cement, 0, 40, false), 40);
+  CHECK_EQ(stock(sim, Good::Cement), 0);  // never below nothing
+  const StationGoods g = station_goods(sim, station);
+  CHECK(std::find(g.takes.begin(), g.takes.end(), Good::Cement) != g.takes.end());
+}

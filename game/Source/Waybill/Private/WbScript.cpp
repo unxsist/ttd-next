@@ -372,7 +372,13 @@ bool FWbScript::Run(const FString& Raw)
 				else { Do.Append({ TEXT("chain cam hint:0 -40 30"), TEXT("waitsec 1.5"), TEXT("xmouse hintcurve:0"), TEXT("wait 4"), TEXT("xclick"), TEXT("wait 8") }); Why = TEXT("the dotted way: a click on its curve"); }
 			}
 		}
-		else if (TrainRing >= 0 && !(Game->Panel == EWbPanel::Train && Game->PanelId == Gd.Rings[TrainRing].Id)) { World(FString::Printf(TEXT("ring:%d"), TrainRing)); Why = TEXT("the ringed train"); }
+		else if (TrainRing >= 0 && !(Game->Panel == EWbPanel::Train && Game->PanelId == Gd.Rings[TrainRing].Id))
+		{
+			// a moving train: the engine where it is on the frame of the click (a ring's tiles were last fill's)
+			const uint32 Tid = Gd.Rings[TrainRing].Id;
+			Do.Append({ FString::Printf(TEXT("chain cam train:%u -40 30"), Tid), TEXT("waitsec 1"), TEXT("speed 0"), TEXT("wait 2"), FString::Printf(TEXT("xmouse train:%u"), Tid), TEXT("wait 2"), TEXT("xclick"), TEXT("wait 6"), TEXT("speed 1") });
+			Why = TEXT("the ringed train");
+		}
 		else if (DepotRing >= 0 && !(Game->Panel == EWbPanel::Depot && Game->PanelId == Gd.Rings[DepotRing].Id)) { World(FString::Printf(TEXT("ring:%d"), DepotRing)); Why = TEXT("the ringed depot"); }
 		else { FVector2f P; if (Game->Hud().ControlAt(FName(TEXT("glowing")), P)) { Glowing(); Why = TEXT("the glowing button"); } else { Why = TEXT("nothing glows"); } }
 		UE_LOG(LogWb, Display, TEXT("LogWb: xfollow: guide %s (tool %d, panel %d): %s"), *Gd.Step.ToString(), int32(Tool), int32(Game->Panel), *Why);

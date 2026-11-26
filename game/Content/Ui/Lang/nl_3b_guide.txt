@@ -117,14 +117,30 @@ nl: IJzer voor de staalfabriek
 en: The steelworks needs coal
 nl: De staalfabriek wil kolen
 
-en: is coming in
-nl: komt binnen
-
-en: are coming in
-nl: komen binnen
 
 en: Planks are made here
 nl: Hier worden planken gemaakt
 
 en: Goods coming in
 nl: Goederen komen binnen
+
+en: Logs are coming in
+nl: Er komt hout binnen
+
+en: Coal is coming in
+nl: Er komen kolen binnen
+
+en: Ore is coming in
+nl: Er komt erts binnen
+
+en: Iron is coming in
+nl: Er komt ijzer binnen
+
+en: Clay is coming in
+nl: Er komt klei binnen
+
+en: Bricks are coming in
+nl: Er komen bakstenen binnen
+
+en: Steel is coming in
+nl: Er komt staal binnen

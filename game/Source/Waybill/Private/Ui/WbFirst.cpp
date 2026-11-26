@@ -81,10 +81,15 @@ namespace
 		if (Gd.Step == FName(TEXT("wait_goods")))
 		{
 			// the wait: the good it waits for coming in (its name: the stock's own word)
+			// a whole sentence per good (each language's own verb and order)
+			static const TMap<FName, const TCHAR*> Coming = {
+				{ TEXT("timber"), TEXT("Planks are coming in") }, { TEXT("logs"), TEXT("Logs are coming in") }, { TEXT("coal"), TEXT("Coal is coming in") },
+				{ TEXT("iron_ore"), TEXT("Ore is coming in") }, { TEXT("iron"), TEXT("Iron is coming in") }, { TEXT("clay"), TEXT("Clay is coming in") },
+				{ TEXT("bricks"), TEXT("Bricks are coming in") }, { TEXT("steel"), TEXT("Steel is coming in") },
+			};
 			const FWbGood* G = Ch.Good(Gd.PayGood);
-			// (the verb with the good: planks, coal, bricks and people are many; iron, ore, clay, steel one)
-			const bool bMany = G && (G->Id == TEXT("timber") || G->Id == TEXT("coal") || G->Id == TEXT("bricks") || G->Id == TEXT("passengers") || G->Id == TEXT("logs"));
-			return G ? FString::Printf(TEXT("%s %s"), *WbT(G->Name), *WbT(bMany ? TEXT("are coming in") : TEXT("is coming in"))) : WbT(TEXT("Goods coming in"));
+			const TCHAR* const* C = G ? Coming.Find(G->Id) : nullptr;
+			return WbT(C ? *C : TEXT("Goods coming in"));
 		}
 		// 3b (rule 25): on a map with works on it the first line's sawmill stands there: what it is
 		if (bWorksMap && Gd.LineNo == 1 && Gd.Step == FName(TEXT("serve_works"))) { return WbT(TEXT("Planks are made here")); }

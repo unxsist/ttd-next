@@ -490,3 +490,24 @@ TEST(works_sources_share_among_their_stations) {
     else CHECK((logs(st[0]) > 0) != (logs(st[1]) > 0));
   }
 }
+
+// Rule 18 in the view: coal is set down at any station, so every station of an age map takes it once coal is in play
+// (a coal train to a plain station is a fuel line, not a train with nowhere to unload: rule 21's check reads `takes`)
+TEST(works_every_station_takes_coal_once_coal_is_in_play) {
+  Sim sim;
+  sim.new_game(1, 128, 128, works_opts());
+  uint32_t st = 0;
+  for (int y = 20; y < 100 && !st; ++y)
+    for (int x = 20; x < 100 && !st; ++x) {
+      const Outcome o = sim.exec(BuildStation{{x, y}, {x, y}, Axis::X});
+      if (o.ok && station_goods(sim, o.station).reaches.empty()) st = o.station;
+    }
+  CHECK(st != 0);
+  auto takes_coal = [&]() {
+    const StationGoods g = station_goods(sim, st);
+    return std::find(g.takes.begin(), g.takes.end(), Good::Coal) != g.takes.end();
+  };
+  CHECK(!takes_coal());  // before Coal: no coal in play
+  CHECK(testhook::open_node(sim, kNodeCoal));
+  CHECK(takes_coal());
+}

@@ -3,6 +3,6 @@
 # and a Swift running, the cement works fed, Modern towns open, a city with flats. Its bytes as hex text:
 # game/Content/Data/save_s4a_age3_town.hex.
 #   wb_headless --seed 1 --towns 1 --rivers 1 --fields 1 --camps 1 --mines 1 --works 1 --script core/tests/scripts/ready-age3-town.txt
-savering 1800 1 29
+savering 1800 1 29 cure
 include age3-pace.txt
 writering core/out/ready_age3_town.wbsave

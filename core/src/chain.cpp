@@ -950,6 +950,11 @@ StationGoods station_goods(const Sim& sim, uint32_t station) {
         r.takes.push_back(Good::Cement);  // 4a
     }
   }
+  // 4a: coal is set down at any station but the one it was loaded at (rule 18): every station of an age map takes it
+  // once coal is in play (a coal train to a plain station is a fuel line, not a train with nowhere to unload)
+  if (s.opts.mines && !unlock_locked_by(s, Unlock::CoalPits) &&
+      std::find(r.takes.begin(), r.takes.end(), Good::Coal) == r.takes.end())
+    r.takes.push_back(Good::Coal);
   std::sort(r.takes.begin(), r.takes.end());
   std::sort(r.gives.begin(), r.gives.end());
   if (r.reaches.empty() && !town && r.gives.empty()) r.stall = Stall::ReachesNothing;

@@ -140,7 +140,7 @@ TEST(age3_the_turn_from_the_fixture) {
   CHECK_EQ(bytes.size(), kSaveAge2GateSize);
   Sim pre;
   CHECK(pre.load(bytes));
-  CHECK(age_number(pre) == 2 && works_map(pre) && pre.tick() == 327600);
+  CHECK(age_number(pre) == 2 && works_map(pre) && pre.tick() == 333000);
   const NodeView gate = node3(pre, kNodeThirdAge);
   CHECK(gate.state != NodeState::Open && !gate.deeds[0].done && gate.deeds[1].done && gate.deeds[2].done);
   CHECK(gate.deeds[0].target - gate.deeds[0].progress >= 100);  // a few hundred steel short
@@ -148,7 +148,7 @@ TEST(age3_the_turn_from_the_fixture) {
   for (const Town& tw : pre.towns()) brick_before.push_back(houses_of_age(pre, tw.id, 2));
   Sim sim = turned();
   CHECK_EQ(age_number(sim), 3);
-  CHECK_EQ(sim.tick(), uint64_t(340951));
+  CHECK_EQ(sim.tick(), uint64_t(346681));
   CHECK(present_age_closed(sim) == false && age_closed(sim));
   CHECK_EQ(events3(sim, ChainEventKind::AgeBegan), 1);
   // the pass: wells awake and full, two refineries awake and quiet, two cement works asleep until Cement

@@ -27,7 +27,9 @@ waitsec 3
 jshot age3_smoke_before
 # ---- 1. Fast until the gate opens ----
 speed 4
+warp 8
 until agenow 3 0 600
+warp 1
 speed 1
 # ---- 2. Esc one second into the event ----
 waitsec 1
@@ -106,7 +108,7 @@ expect panel depot
 xmouse ui:depot_new
 xclick
 wait 4
-xmouse ui:buy_0
+xmouse ui:buy_3
 xclick
 wait 4
 expect exec_ok

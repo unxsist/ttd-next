@@ -228,6 +228,8 @@ constexpr int64_t kCostConcreteSpan = 6;      // cement per tile between a concr
 constexpr int32_t kWagonCapacityBogie = 40;   // every goods wagon with Bogie wagons (coaches stay kCoachSeats)
 constexpr int32_t kGrowthPerCement = 5;       // growth points per cement set down in a town that wants it (spent)
 constexpr int32_t kFlatsHouses = 50;          // a town of this many houses builds flats (with Modern towns)
+constexpr int32_t kFlatsShare = 5;            // flats are at most one in this many of a town's houses of the third age
+constexpr int32_t kFlatsRingPct = 40;         // ... and only in its outer ring: this share of them, farthest from the centre
 constexpr int64_t kCostFoundRefinery = 300;   // steel (founding, rule 25)
 constexpr int64_t kCostFoundCementWorks = 400;// bricks
 // the turn's pass (rule 26), on a 128 x 128 map (in proportion elsewhere, at least one)

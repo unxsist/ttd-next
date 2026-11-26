@@ -135,6 +135,7 @@ bool Sim::load(const uint8_t* data, size_t size) {
   fresh.change_log_floor = fresh.revision;
   *s_ = std::move(fresh);
   s_->rebuild_caches();
+  detail::settle_all_flats(*s_);  // 4a: a third-age save of before the flats' rule takes it now (a settled one: no change)
   return true;
 }
 

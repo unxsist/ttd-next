@@ -280,6 +280,7 @@ void run_turn(State& s) {
     e.count = n;
     push_chain_event(s, e);
   }
+  settle_all_flats(s);  // 4a: (none until Modern towns, but a sandbox of every age has it)
   // 5. and 6. the new age's research; 7. its goods come into play (goods_in_play reads the age)
   turn_research(s);
   ++s.stock_rev;

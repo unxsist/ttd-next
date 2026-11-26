@@ -2,7 +2,7 @@
 # age's pace play (age2-pace.txt), a few minutes before its gate opens (a save every game minute kept, the ring stops
 # when the gate opens, the oldest written). Its bytes are core/tests/save_age2gate_fixture.h.
 #   wb_headless --seed 1 --towns 1 --rivers 1 --fields 1 --camps 1 --mines 1 --works 1 --script core/tests/scripts/fixture-age2gate.txt
-savering 1800 8 20
+savering 1800 8 20 cure
 stopat 5
 include age-pace.txt
 resume

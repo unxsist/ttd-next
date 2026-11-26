@@ -45,6 +45,8 @@ set down in a town that wants it). Oil, clay and coal set down at a works never 
 | `kWagonCapacityBogie` | 40 | Bogie wagons |
 | `kGrowthPerCement` | 5 | cement feeds a town best of all |
 | `kFlatsHouses` | 50 | a town of this many houses builds flats (with Modern towns) |
+| `kFlatsShare` | 5 | flats are at most one in five of a town's houses of the third age |
+| `kFlatsRingPct` | 40 | flats stand only in the outer ring: the 40 % of its third-age houses farthest from the centre |
 | `kFoundRefinery` | 300 steel | founding (`25`): about what an engine of the age costs |
 | `kFoundCementWorks` | 400 bricks | founding |
 
@@ -135,7 +137,7 @@ the core: the game reads `age(sim) >= 3`.
   a cement works hands its cement to every station in reach once Modern towns is open (`22`).
 - **The houses of the third age**: every house, site and rebuild started on or after the turn carries age 3. A cottage
   of age 3 is a pair of semi-detached houses; a terrace of age 3 is a short row of rendered houses, and in a town of
-  `kFlatsHouses` houses or more with Modern towns open, a block of flats; a shop of age 3 is a row of flat-roofed shops.
+  `kFlatsHouses` houses or more with Modern towns open, **some** become blocks of flats (below); a shop of age 3 is a row of flat-roofed shops.
   Farmhouses, churches, inns, the town hall and the square keep their models.
 - **The re-dress at the turn**: in each village, town and city, **every house of the first age** (cottage, terrace,
   shop) becomes age 3 at once; houses of age 2 stay brick. No points spent, no site, the count of houses kept. Every
@@ -231,8 +233,18 @@ layout changes (the core decides; a build that knows no age 3 refuses such a sav
   the straight line), and `turn_focus().source` is that well. **The first cement works stands by the nearest clay pit
   nobody serves** (else the busiest), not by the one the player serves: the land round a served pit is full of its
   own line, and on two seeds of four no line could reach a cement works placed there.
-- **Flats** are a derived house field (`HouseInfo::flats`): a terrace of age 3 in a town of `kFlatsHouses` houses or
-  more once Modern towns is open.
+- **Flats: a few at the edge, not an estate .** The first reading ("every
+  terrace of age 3 in a town of `kFlatsHouses` houses") turned the second ready game's city into some 200 identical
+  blocks round a small brick heart; the target painting has three blocks at a city's edge among semis and gardens. The
+  rule now: in a town of `kFlatsHouses` houses or more with Modern towns open, rank the town's standing houses of the
+  third age by distance from its centre, farthest first (squared distance; ties by tile index). The **outer ring** is
+  the first `kFlatsRingPct` % of them. Its terraces become flats in that order until the flats are
+  **one in `kFlatsShare`** of the town's third-age houses; every other terrace stays a row. `HouseInfo::flats` and
+  `HouseView::flats` are saved with the house (a `house_info` bit, `kHouseFlats`). The town settles them whenever one of
+  its houses or sites changes, when a node opens, at the turn and on loading. A house that changes is a changed tile,
+  so the game redraws it: as a town grows outward its flats move outward with it. The game draws exactly what the
+  core says. On the third-age ready save the city Feldark (127 houses, 94 of the third age, 60 terraces) has 15 blocks
+  of flats, where the first reading gave it 60.
 - An old save (no works on the map) turns too: the wells come; its player places the refinery (free, from Oil) and the
   cement works (400 bricks, from Cement), as M14's rules.
 

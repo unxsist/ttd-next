@@ -28,6 +28,9 @@ waitsec 10
 expect age_now = 3
 expect screen none
 expect flats >= 1
+expect flats <= 60
+chain cam town:big -40 20
+waitsec 3
 jshot age3_smoke_ready_town
 quit
 

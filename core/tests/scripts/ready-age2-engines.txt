@@ -139,3 +139,4 @@ expect age 2
 curetroubles
 expect notroubles
 save core/out/ready_age2_engines.wbsave
+playcheck core/out/ready_age2_engines.wbsave

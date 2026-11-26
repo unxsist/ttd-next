@@ -285,6 +285,9 @@ uint32_t put(State& s, const Cand& c, WorksKind k, uint8_t age, bool live) {
       for (int px = c.t.x; px <= c.t.x + w; ++px) s.mark_point(s.pi({px, py}));
   }
   for (auto& [ti, nd] : e.tiles) {
+    // s4a-core-f: the network's hash follows (a works' tiles are part of it): a game played on from the turn and the
+    // same game loaded must see one network (a lost train looks again only when it changes)
+    s.net_hash ^= net_contrib(ti, s.tiles[ti]) ^ net_contrib(ti, nd);
     s.tiles[ti] = nd;
     if (live) s.mark_tile(ti);
   }

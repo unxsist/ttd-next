@@ -103,7 +103,7 @@ void make_camps(State& s) {
     UndoEntry e;
     const Outcome o = plan_place_works(s, WorksKind::Camp, c.t, false, true, &e);
     if (!o.ok) continue;  // cannot happen: the tiles were checked
-    for (auto& [ti, nd] : e.tiles) s.tiles[ti] = nd;
+    for (auto& [ti, nd] : e.tiles) s.net_hash ^= net_contrib(ti, s.tiles[ti]) ^ net_contrib(ti, nd), s.tiles[ti] = nd;
     for (auto& [id, w] : e.works)
       if (w) s.works.push_back(*w);
     ++s.next_works;
@@ -195,7 +195,7 @@ void place_sources(State& s, WorksKind kind, uint64_t salt, int lo, int hi) {
         for (int px = c.t.x; px <= c.t.x + 2; ++px) s.heights[s.pi({px, py})] = before[k++];
       continue;
     }
-    for (auto& [ti, nd] : e.tiles) s.tiles[ti] = nd;
+    for (auto& [ti, nd] : e.tiles) s.net_hash ^= net_contrib(ti, s.tiles[ti]) ^ net_contrib(ti, nd), s.tiles[ti] = nd;
     for (auto& [id, w] : e.works)
       if (w) s.works.push_back(*w);
     ++s.next_works;

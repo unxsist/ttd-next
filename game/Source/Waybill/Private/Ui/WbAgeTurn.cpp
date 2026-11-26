@@ -144,7 +144,16 @@ void FWbHud::AgeTurn(float Dt)
 	}
 	// each new source a teal ring on the ground as it appears, breathing for turn.ring_s (30 s); a skip takes them away
 	if (Tn.bSkipped) { TurnRingAt.Reset(); }
-	else if (Tn.bOn) { for (const auto& KV : Tn.Sources) { if (Tn.T >= KV.Value && !TurnRingAt.Contains(KV.Key)) { TurnRingAt.Add(KV.Key, D.M.Now); } } }
+	else if (Tn.bOn)
+	{
+		// step 4a (section 10): in the third age one pin only, over the focus well, from the guide's moment (9.0 s)
+		for (const auto& KV : Tn.Sources)
+		{
+			if (Tn.Age >= 2 && Tn.FocusSource && KV.Key != Tn.FocusSource) { continue; }
+			const float At = Tn.Age >= 2 ? Tn.B.GuideAt : KV.Value;
+			if (Tn.T >= At && !TurnRingAt.Contains(KV.Key)) { TurnRingAt.Add(KV.Key, D.M.Now); }
+		}
+	}
 	TurnRings();
 	if (!Tn.bOn || !Game->InGame()) { TurnShownT = -1.0f; return; }
 	const float T = Tn.T;

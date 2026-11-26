@@ -1,6 +1,7 @@
 # smoke_age3, part: 1 and 2, the turn (the notes of step 4a-third-age section 14; the parts run as separate tickets under eight
 # minutes each, the whole smoke_age3.txt once on the package). Ids as smoke_age3.txt's head.
 #   tools/game/run.sh age3 tools/game/scripts/<this file> --res 3440x1440 [--packaged]
+fixture age2gate
 bail
 play
 speed 1

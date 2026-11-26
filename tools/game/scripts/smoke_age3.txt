@@ -4,6 +4,7 @@
 # vehicles Wagtail 15, Swift 16 (+17), Godwit 18 (+19), tank wagon 20, cement hopper 21; goods diesel 10, cement 11.
 #   tools/game/run.sh age3 tools/game/scripts/smoke_age3.txt --res 3440x1440 --packaged
 # ======== part: turn ========
+fixture age2gate
 bail
 play
 speed 1

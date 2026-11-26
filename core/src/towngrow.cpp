@@ -670,4 +670,11 @@ int redress_town3(State& s, Town& tw) {
   return n;
 }
 
+bool house_flats(const State& s, const TileData& d) {
+  if (!d.house || HouseKind(d.house - 1) != HouseKind::Terrace || !(d.house_info & kHouseAge3)) return false;
+  if (!age3_open(s, Unlock::TownCement)) return false;
+  const Town* tw = s.find_town(d.town);
+  return tw && tw->houses >= uint32_t(kFlatsHouses);
+}
+
 }  // namespace wb::detail

@@ -354,3 +354,28 @@ TEST(age3_an_old_save_turns_too) {
   CHECK_EQ(works_locked_by(sim, WorksKind::CementWorks), kNodeCement);
   CHECK_EQ(research_nodes(sim).size(), size_t(31));  // no Founding (22)
 }
+
+// Flats (rule 26): a terrace of the third age in a town of kFlatsHouses houses or more, once Modern towns is open
+TEST(age3_flats) {
+  Sim sim = turned();
+  const Town* big = nullptr;
+  for (const Town& tw : sim.towns())
+    if (tw.houses >= uint32_t(kFlatsHouses)) big = &tw;
+  CHECK(big != nullptr);
+  if (!big) return;
+  auto flats = [&]() {
+    int n = 0, terraces3 = 0;
+    for (int y = big->lo.y; y <= big->hi.y; ++y)
+      for (int x = big->lo.x; x <= big->hi.x; ++x) {
+        const TileInfo t = sim.tile({x, y});
+        if (t.kind != TileKind::House || t.house.town != big->id) continue;
+        n += t.house.flats ? 1 : 0;
+        terraces3 += (t.house.kind == HouseKind::Terrace && t.house.age == 3) ? 1 : 0;
+      }
+    return std::make_pair(n, terraces3);
+  };
+  CHECK_EQ(flats().first, 0);  // not before Modern towns
+  CHECK(testhook::open_node(sim, kNodeCement) && testhook::open_node(sim, kNodeModernTowns));
+  const auto f = flats();
+  CHECK_EQ(f.first, f.second);  // every terrace of age 3 there
+}

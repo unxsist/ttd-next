@@ -219,6 +219,7 @@ struct HouseView {
   // 2b (age.h): a building site: draw the site, not the house; site_progress runs 0..1 as it is built
   bool site = false;
   float site_progress = 0;
+  bool flats = false;         // 4a: draw this terrace of the third age as a block of flats (HouseInfo::flats)
   uint8_t age = 1;            // 3: the age of its manner (sim.h's HouseInfo::age)
 };
 HouseView house_view(const Sim& sim, TileXY tile);

@@ -877,6 +877,7 @@ bool FWbChain::ScriptExpect(const TArray<FString>& A, bool& bOk, FString& Found)
 		return true;
 	}
 	// ---- 2b: the first age ----
+	if (W == TEXT("guide_not")) { TArray<FString> No; S(2).ParseIntoArray(No, TEXT(",")); bOk = !No.Contains(GuideV.Step.ToString()); Found = GuideV.Step.ToString(); return true; }     // s3b-game-c: expect guide_not A,B,...
 	if (W == TEXT("guide")) { bOk = GuideV.Step == FName(*S(2)); Found = FString::Printf(TEXT("%s (button %s, %d rings)"), *GuideV.Step.ToString(), *GuideV.Button.ToString(), GuideV.Rings.Num()); return true; }
 	if (W == TEXT("scenery_people_min")) { bOk = SceneryPeopleEvents >= I(2); Found = FString::FromInt(SceneryPeopleEvents); return true; }     // expect scenery_people_min N
 	if (W == TEXT("rings_tiles_max"))     // expect rings_tiles_max N: no guide ring wider than N tiles (playtest 2b finding 12)

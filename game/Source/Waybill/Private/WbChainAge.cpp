@@ -945,9 +945,12 @@ void FWbChain::WaitingCopy(FWbGuide& Gd)
 	const wbg::Core& C = Game->Core();
 	const std::vector<wbg::TrainInfo> Infos = C.train_infos();
 	auto StationsOf = [&C](uint32 Id) { TArray<uint32> Out; for (const wbg::Order& O : C.orders(Id)) { if (O.kind == wbg::OrderKind::Station && O.target) { Out.AddUnique(O.target); } } return Out; };
+	// s3b-game-c (the second blind tester: "Stuur de kopie uit" over the third age's pin, a train waiting in a depot of a
+	// grown game): only the copy the guide itself led the player to buy for the first goal, never any train in a depot
+	if (!GuidedCopyV) { return; }
 	const wbg::TrainInfo* Copy = nullptr;
-	for (const wbg::TrainInfo& I : Infos) { if (I.has_engine && I.depot && I.stopped && StationsOf(I.id).Num() >= 2 && !Copy) { Copy = &I; } }
-	if (!Copy) { return; }
+	for (const wbg::TrainInfo& I : Infos) { if (I.id == GuidedCopyV && I.has_engine) { Copy = &I; } }
+	if (!Copy || !(Copy->depot && Copy->stopped) || StationsOf(Copy->id).Num() < 2) { if (!Copy || !Copy->stopped) { GuidedCopyV = 0; } return; }
 	const TArray<uint32> Mine = StationsOf(Copy->id);
 	bool bShared = false;
 	for (const wbg::TrainInfo& I : Infos)

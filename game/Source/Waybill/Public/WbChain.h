@@ -961,7 +961,12 @@ public:
 	int32 ShortGoodV = -1;
 	/** 3b: the guide's lead tested against the stock (GuardPay, WbChainAge.cpp): a click that would be refused never glows. */
 	void GuardPay(); void MapWorksLead(); void WaitingCopy(FWbGuide& Gd);
-	int32 OpenSeenV = -1; double ResearchPinUntilV = 0.0;     // s3b-game-c: a node that opened while the player waited
+	int32 OpenSeenV = -1; double ResearchPinUntilV = 0.0;
+public:
+	/** s3b-game-c (the second blind tester: "Stuur de kopie uit" in a grown game): the copy the guide itself led the player to
+	 *  buy for the first goal; only it has the copy's lead (0: none). */
+	uint32 GuidedCopyV = 0;
+private:     // s3b-game-c: a node that opened while the player waited
 	/** 3b: lead, then let go (LineNo): the guide's ghosts only on the first line. */
 	void LetGo();
 	/** At quit and when leaving a game: an autosave if anything was played since the last. */

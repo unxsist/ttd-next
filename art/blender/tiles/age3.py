@@ -40,7 +40,11 @@ C.PALETTE.update({
     "wk_tank_white": ((0.90, 0.90, 0.88), 0.6, 0.0),     # the oil well's small white tank
     "wk_pipe_y": ((0.80, 0.64, 0.30), 0.55, 0.0),        # dusty yellow pipes and handrails
     "wk_pipe_g": ((0.64, 0.66, 0.68), 0.55, 0.05),       # pale grey pipe racks
-    "wk_jack": ((0.24, 0.36, 0.26), 0.5, 0.0),           # the pump jacks' dark green
+    "wk_jack": ((0.34, 0.52, 0.37), 0.5, 0.0),           # the pump jacks' clean mid green (second pass: lighter, reads on the pad)
+    "wk_jack_cw": ((0.80, 0.78, 0.72), 0.6, 0.0),        # their pale counterweights
+    "wk_jack_head": ((0.80, 0.50, 0.22), 0.5, 0.0),      # the horse heads' warm ochre
+    "wk_kerb": ((0.78, 0.76, 0.71), 0.9, 0.0),           # the oil well pad's concrete kerb
+    "wk_fence_pale": ((0.86, 0.85, 0.80), 0.7, 0.0),     # a low pale fence
     "wk_jack_dk": ((0.15, 0.17, 0.16), 0.55, 0.0),       # their counterweights and gear boxes
     "wk_gravel": ((0.66, 0.63, 0.58), 0.97, 0.0),        # the gravel pads of the well and the refinery
     "wk_bund": ((0.47, 0.50, 0.36), 0.95, 0.0),          # the grassed earth bund round the tanks
@@ -150,7 +154,7 @@ JACKS = ((-5.5, 7.0), (-5.5, -7.5))        # the two pump jacks' Samson posts (x
 JACK_S = 1.35                              # second look: the jacks 35 % larger, so they read at the default camera
 BEAM_Z = 5.2 * JACK_S                      # the beam's pivot height (on the Samson post's bearing)
 BEAM_SWING = 11.0                          # degrees each way about Y
-OW_TANK = (7.0, 9.0, 2.6, 4.4)             # x, y, r, h
+OW_TANK = (7.0, 9.0, 3.3, 5.6)             # x, y, r, h (second pass: larger)
 OW_RACK = (13.6, -10.0, 2.0)               # the loading rack over the siding: x, y0, y1
 OW_DRUMS = (5.0, -15.0, 12.5, -7.5)        # where the drums stand (fill levels)
 OW_CRANE = (13.4, 12.6, 0.0)
@@ -168,7 +172,7 @@ def pump_jack(g, x, y, rng):
     gx = x + 2.4
     box(g, gx - 0.6, y - 0.55, 0.6, gx + 0.6, y + 0.55, 1.8, "wk_jack_dk")                             # the gear box
     for s in (-1, 1):                                         # cranks and their round counterweights
-        g.lathe([(0.0, -0.12), (0.95, -0.12), (0.95, 0.12), (0.0, 0.12)], "wk_jack_dk", axis="y", center=(gx + 0.3, y + s * 0.72, 1.3), n=16, smooth=False)
+        g.lathe([(0.0, -0.12), (0.95, -0.12), (0.95, 0.12), (0.0, 0.12)], "wk_jack_cw", axis="y", center=(gx + 0.3, y + s * 0.72, 1.3), n=16, smooth=False)
         g.lathe([(0.0, -0.04), (0.5, -0.04), (0.5, 0.04), (0.0, 0.04)], "wk_jack", axis="y", center=(gx + 0.3, y + s * 0.86, 1.3), n=12, smooth=False)
         bar(g, (gx + 0.3, y + s * 0.86, 1.3), (x + 2.9, y + s * 0.55, BEAM_Z - 0.35), 0.1, 0.1, "wk_jack")     # pitman arms
     box(g, gx + 0.9, y - 0.3, 0.6, gx + 1.6, y + 0.3, 1.3, "wk_pipe_g")                                 # the motor
@@ -187,17 +191,17 @@ def beam_geo(g):
     head at -X over the wellhead (3.0 m out), the tail at +X where the pitman arms hang."""
     box(g, -2.6, -0.3, -0.33, 3.1, 0.3, 0.33, "wk_jack")                       # the walking beam (thick: it must read from far)
     box(g, -2.6, -0.34, -0.36, 3.1, 0.34, -0.28, "wk_jack_dk")
-    box(g, -2.6, -0.34, 0.28, 3.1, 0.34, 0.36, "wk_jack_dk")
+    box(g, -2.6, -0.34, 0.28, 3.1, 0.34, 0.36, "wk_jack")
     # the horse head: a curved plate front, its cheeks, the bridle wires down to the rod
     pts = [(-2.6 - 0.9 * math.sin(a), 0.9 * math.cos(a) - 0.1) for a in np.linspace(-0.9, 1.4, 10)]
     for s in (-1, 1):
         q = [np.array([-2.5, s * 0.36, 0.6]), np.array([-2.5, s * 0.36, -0.9])] + [np.array([px, s * 0.36, pz]) for px, pz in pts[::-1]]
-        TW.opoly(g, q, "wk_jack", np.array([0, s, 0.0]))
+        TW.opoly(g, q, "wk_jack_head", np.array([0, s, 0.0]))
     for (a, b) in zip(pts[:-1], pts[1:]):
         q = [(a[0], -0.36, a[1]), (b[0], -0.36, b[1]), (b[0], 0.36, b[1]), (a[0], 0.36, a[1])]
         mid = np.array([(a[0] + b[0]) / 2 + 2.6, 0.0, (a[1] + b[1]) / 2 + 0.1])
         nrm = np.cross(np.subtract(q[1], q[0]), np.subtract(q[3], q[0]))
-        g.poly(q if np.dot(nrm, mid) > 0 else q[::-1], "wk_jack")
+        g.poly(q if np.dot(nrm, mid) > 0 else q[::-1], "wk_jack_head")
     for s in (-0.12, 0.12):
         bar(g, (-3.0, s, -0.6), (-3.0, s, -2.6), 0.03, 0.03, "wk_iron")
     box(g, -3.15, -0.2, -2.68, -2.85, 0.2, -2.6, "wk_iron")                     # the carrier bar
@@ -209,21 +213,25 @@ def beam_geo(g):
 def oilwell():
     g = C.Geo()
     rng = np.random.default_rng(401)
-    # the gravel pad, lighter along the ways; a low post-and-rail fence round three sides, open at +X
-    # gravel only where men and pipes go: a way from the gate along the jacks to the tank and the rack, the rack's
-    # apron; the rest the meadow's own grass inside the fence (the game's land shows through)
-    WK.ground_patch(g, -15.0, -1.6, 15.7, 1.2, 403, slot="wk_gravel", cell=1.4, rough=0.3, base=0.76, z=0.03)
-    WK.ground_patch(g, 10.6, -15.4, 15.7, 3.0, 405, slot="wk_gravel", cell=1.4, rough=0.3, base=0.74, z=0.035)
-    WK.ground_patch(g, 4.4, -15.4, 10.6, -7.0, 406, slot="wk_gravel", cell=1.4, rough=0.3, base=0.72, z=0.03)
-    for (a, b) in (((-15.5, -15.5), (-15.5, 15.5)), ((-15.5, 15.5), (11.0, 15.5)), ((-15.5, -15.5), (11.0, -15.5))):
-        TW.rail_fence(g, a, b, h=1.1, slot="tw_wood")
+    # second pass: a pale gravel pad over the whole 2 x 2, raised a hand's width (0.14 m) with a concrete kerb, so no
+    # grass shows through whatever the game clears; lighter ways from the gate to the jacks, the tank and the rack; a
+    # low pale fence round three sides, open at +X
+    P0, P1 = -15.4, 15.6
+    box(g, P0, P0, -0.3, P1, -P0, 0.12, "wk_gravel", col=(0.97, 0.97, 0.96))
+    for (a, b, c, d) in ((P0, P0, P1, P0 + 0.3), (P0, -P0 - 0.3, P1, -P0), (P0, P0, P0 + 0.3, -P0), (P1 - 0.3, P0, P1, -P0)):
+        box(g, a, b, -0.3, c, d, 0.2, "wk_kerb")
+    WK.ground_patch(g, -14.6, -1.6, 15.0, 1.2, 403, slot="wk_gravel", cell=1.4, rough=0.3, base=0.86, z=0.125)
+    WK.ground_patch(g, 10.6, -14.6, 15.0, 3.0, 405, slot="wk_gravel", cell=1.4, rough=0.3, base=0.84, z=0.13)
+    WK.ground_patch(g, 4.4, -14.6, 10.6, -7.0, 406, slot="wk_gravel", cell=1.4, rough=0.3, base=0.82, z=0.125)
+    for (a, b) in (((-15.0, -15.0), (-15.0, 15.0)), ((-15.0, 15.0), (11.0, 15.0)), ((-15.0, -15.0), (11.0, -15.0))):
+        TW.rail_fence(g, a, b, h=1.0, slot="wk_fence_pale")
     heads = []
     for (x, y) in JACKS:
         sub = C.Geo()
         hx, hy = pump_jack(sub, 0.0, 0.0, rng)
         g.extend(sub, xf=lambda p, x=x, y=y: np.array([x + p[0] * JACK_S, y + p[1] * JACK_S, p[2] * JACK_S]))
         heads.append((x + hx * JACK_S, y + hy * JACK_S))
-        WK.ground_patch(g, x - 5.4, y - 2.6, x + 5.0, y + 2.6, 404 + int(y), slot="wk_gravel", cell=1.3, rough=0.3, base=0.74, z=0.03)
+        WK.ground_patch(g, x - 5.4, y - 2.6, x + 5.0, y + 2.6, 404 + int(y), slot="wk_gravel", cell=1.3, rough=0.3, base=0.8, z=0.13)
     # the small white tank, its bund of low concrete, a stair
     tx, ty, tr, th = OW_TANK
     box(g, tx - tr - 1.0, ty - tr - 1.0, -0.2, tx + tr + 1.0, ty + tr + 1.0, 0.1, "wk_concrete")
@@ -291,6 +299,7 @@ def oilwell_oil(level):
             drum_stack(g, x, y, 3, 3, 2 if (level == 4 or (level == 3 and i % 2 == 0)) else 1, "gd_drum_k", None, rng)
         else:
             box(g, x - 0.35, y - 0.35, 0.0, x + 1.63, y + 1.63, 0.12, "wk_sticker", col=tone(rng, 0.1))
+    g.v = [(v[0], v[1], v[2] + 0.12) for v in g.v]           # on the raised pad (second pass)
     return g
 
 

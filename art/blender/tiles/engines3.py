@@ -23,8 +23,16 @@ import town as TW  # noqa: E402
 C.PALETTE.update({
     "vh_roof3": ((0.66, 0.67, 0.66), 0.6, 0.0),        # the diesels' pale grey roofs and the Godwit's lower band
     "vh_grille": ((0.14, 0.15, 0.16), 0.6, 0.0),       # grilles and louvres: dark slats
-    "vh_bellows": ((0.12, 0.12, 0.12), 0.85, 0.0),     # the gangway's concertina
-    "vh_tank": ((0.62, 0.64, 0.66), 0.42, 0.12),       # the tank wagon's silver-grey tank
+    "vh_bellows": ((0.20, 0.20, 0.21), 0.85, 0.0),     # the gangway's concertina: dark grey
+    "vh_tank": ((0.50, 0.52, 0.54), 0.55, 0.0),        # the tank wagon's silver-grey tank: painted, never metal (black) or white
+    "vh_wagtail": ((0.40, 0.44, 0.27), 0.5, 0.0),      # the Wagtail's dusty olive
+    "vh_swift": ((0.33, 0.45, 0.59), 0.5, 0.0),        # the Swift's dusty mid blue
+    "vh_godwit": ((0.44, 0.14, 0.12), 0.5, 0.0),       # the Godwit's maroon
+    "vh_cream3": ((0.88, 0.82, 0.64), 0.5, 0.0),       # the diesels' cream bands and faces
+    "vh_grey3": ((0.66, 0.66, 0.64), 0.6, 0.0),        # the Godwit's pale grey skirt and face
+    "vh_roof3d": ((0.38, 0.39, 0.40), 0.7, 0.0),       # machine-room roofs, the Wagtail's walkways
+    "vh_walk": ((0.24, 0.25, 0.26), 0.8, 0.0),         # the roof's walkway strip
+    "vh_beam": ((0.68, 0.24, 0.15), 0.5, 0.0),         # warm signal red buffer beams
     "vh_hopper": ((0.58, 0.59, 0.58), 0.75, 0.0),      # the cement hopper: mid grey, so the powder reads
 })
 P = "eng_paint"
@@ -66,13 +74,16 @@ def rounded_section(hw, z0, z1, rr, n=6):
     return pts
 
 
+SLAT = ["vh_roof3d"]     # the slats take the body colour of the engine being built (set by each builder)
+
+
 def grille(g, x0, x1, z0, z1, y, side, slats=None):
     """Louvres on a body side at y: a dark panel with pale slats across it."""
     g.box(((x0 + x1) / 2, y + side * 0.006, (z0 + z1) / 2), (x1 - x0, 0.012, z1 - z0), "vh_grille")
     n = slats or max(3, int((z1 - z0) / 0.09))
     for k in range(n):
         z = z0 + (z1 - z0) * (k + 0.5) / n
-        g.box(((x0 + x1) / 2, y + side * 0.014, z), (x1 - x0 - 0.04, 0.012, 0.025), P, col=(0.7, 0.7, 0.7))
+        g.box(((x0 + x1) / 2, y + side * 0.014, z), (x1 - x0 - 0.04, 0.012, 0.025), SLAT[0], col=(0.8, 0.8, 0.8))
 
 
 def window(g, x0, x1, z0, z1, y, side):
@@ -98,12 +109,39 @@ def underframe(g, x0, x1, z=1.15, w=2.66):
         g.box(((x0 + x1) / 2, y, z - 0.1), (x1 - x0, 0.1, 0.32), "vh_black")
 
 
-def end_beam(g, x, sign, z=1.05, buffers=True):
+def end_beam(g, x, sign, z=1.05, buffers=True, beam_slot="vh_black"):
     """A buffer beam with buffers and a coupling at an outer end (sign +1: +X)."""
     if buffers:
-        VH.buffers(g, x, sign, z=z, beam_slot="vh_black", beam=(0.14, 2.6, 0.48))
+        VH.buffers(g, x, sign, z=z, beam_slot=beam_slot, beam=(0.14, 2.6, 0.48))
     for y in (-0.5, 0.5):                                   # hoses
         g.cylinder((x + sign * 0.05, y, z - 0.25), (x + sign * 0.12, y, z - 0.55), 0.035, "vh_bellows", n=6)
+
+
+# ================================================================== shared: zoned bodies
+
+def body_loft(g, rings, slot_of, zc=2.4, cap_front=None, cap_back=None):
+    """A body lofted through rings of 3D points (all rings the same length, each a closed loop round the body). The face
+    between ring i and i+1 over the loop's edge k takes slot_of(k, xmid) (the edge index names the zone: band, roof...).
+    Caps: slot for the first / last ring's polygon (None: open)."""
+    for i in range(len(rings) - 1):
+        a, b = rings[i], rings[i + 1]
+        n = len(a)
+        for k in range(n):
+            k2 = (k + 1) % n
+            q = [a[k], a[k2], b[k2], b[k]]
+            m = np.mean(q, axis=0)
+            slot = slot_of(k, float(m[0]))
+            if slot is None:
+                continue
+            TW.opoly(g, [tuple(p) for p in q], slot, np.array([0.0, m[1], m[2] - zc]))
+    for ring, slot, d in ((rings[0], cap_back, -1.0), (rings[-1], cap_front, 1.0)):
+        if slot:
+            TW.opoly(g, [tuple(p) for p in ring], slot, np.array([d, 0.0, 0.0]))
+
+
+def zones_of(sec_z):
+    """The zone of each edge of a section, named by the z of its lower end (a lookup made by the builder)."""
+    return sec_z
 
 
 # ================================================================== the Wagtail (a small hood diesel, 8 m)
@@ -111,66 +149,74 @@ def end_beam(g, x, sign, z=1.05, buffers=True):
 WT_BOGIES = (2.05, -2.05)
 WT_AXLES = (-1.0, 1.0)
 WT_EXHAUST = (2.45, 0.0, 2.95)
+WT = "vh_wagtail"
 
 
 def wagtail():
+    """Seen from above: a long olive bonnet, a tall cab with a pale roof, a short bonnet; grey walkways with pale
+    handrails either side; red buffer beams at both ends."""
     g = C.Geo()
+    SLAT[0] = WT
     zf = 1.32                                    # the walkway's top
     underframe(g, -3.7, 3.7)
-    g.box((0, 0, zf - 0.04), (7.4, 2.76, 0.08), "vh_black")                       # the walkway
-    g.box((0, -1.36, zf - 0.14), (7.4, 0.04, 0.22), P)                          # its valance in the body colour
-    g.box((0, 1.36, zf - 0.14), (7.4, 0.04, 0.22), P)
-    g.box((0, -1.38, zf - 0.2), (7.4, 0.012, 0.04), "vh_cream")
-    g.box((0, 1.38, zf - 0.2), (7.4, 0.012, 0.04), "vh_cream")
-    end_beam(g, 3.78, 1)
-    end_beam(g, -3.78, -1)
-    # the long bonnet to +X: rounded top edges, louvres, a cream band, the radiator at the front, a lamp
-    bx0, bx1, bh = 0.3, 3.55, 2.62
-    sec = rounded_section(0.92, zf, bh, 0.22)
-    prism_x(g, bx0, bx1, sec, P)
+    g.box((0, 0, zf - 0.04), (7.4, 2.76, 0.08), "vh_roof3d")                    # the walkway, mid grey: reads round the bonnets
     for s in (-1, 1):
-        for (a, b) in ((0.6, 1.5), (1.8, 2.7)):
-            grille(g, a, b, zf + 0.35, bh - 0.35, s * 0.92, s)
-        g.box(((bx0 + bx1) / 2, s * 0.926, 2.05), (bx1 - bx0, 0.012, 0.06), "vh_cream")
-    g.box((bx1 + 0.006, 0, (zf + bh) / 2 + 0.1), (0.012, 1.3, bh - zf - 0.5), "vh_grille")
-    for k in range(7):
-        g.box((bx1 + 0.014, 0, zf + 0.35 + k * 0.12), (0.012, 1.24, 0.03), P, col=(0.7, 0.7, 0.7))
+        g.box((0, s * 1.36, zf - 0.17), (7.4, 0.04, 0.26), WT)                  # its valance in the body colour, a cream line
+        g.box((0, s * 1.385, zf - 0.12), (7.4, 0.012, 0.06), "vh_cream")
+    end_beam(g, 3.78, 1, beam_slot="vh_beam")
+    end_beam(g, -3.78, -1, beam_slot="vh_beam")
+    # the long bonnet to +X: rounded top edges, louvres, a cream band, the radiator at the front, lamps, the stack
+    bx0, bx1, bh, bw = 0.25, 3.55, 2.45, 0.8
+    prism_x(g, bx0, bx1, rounded_section(bw, zf, bh, 0.2), WT)
+    for s in (-1, 1):
+        for (a, b) in ((0.55, 1.45), (1.75, 2.65)):
+            grille(g, a, b, zf + 0.3, bh - 0.4, s * bw, s)
+        g.box(((bx0 + bx1) / 2, s * (bw + 0.006), bh - 0.25), (bx1 - bx0, 0.012, 0.09), "vh_cream")
+    g.box((bx1 + 0.006, 0, (zf + bh) / 2 + 0.05), (0.012, 1.2, bh - zf - 0.45), "vh_grille")
+    for k in range(6):
+        g.box((bx1 + 0.014, 0, zf + 0.33 + k * 0.12), (0.012, 1.14, 0.03), WT)
     headlamp(g, bx1, 0.0, bh - 0.12)
     for y in (-0.6, 0.6):
-        headlamp(g, bx1 + 0.05, y, zf + 0.25)
-    g.lathe([(0.12, bh - 0.02), (0.1, WT_EXHAUST[2] - 0.05), (0.13, WT_EXHAUST[2])], "vh_black", axis="z", center=(WT_EXHAUST[0], 0, 0), n=10, cap0=False, cap1=False)
-    g.box((1.3, 0, bh + 0.05), (1.0, 0.7, 0.1), "vh_grille")                     # a fan hatch on the bonnet's top
-    # the tall cab near the rear, windows all round, a pale grey roof that overhangs a little
-    cx0, cx1, ch = -2.35, 0.3, 3.62
-    prism_x(g, cx0, cx1, rounded_section(1.28, zf, ch - 0.2, 0.12), P)
+        headlamp(g, bx1 + 0.05, y, zf + 0.22)
+    for x in (1.0, 2.0):                                                       # louvred hatches on the bonnet's top
+        g.box((x, 0, bh + 0.02), (0.75, 0.9, 0.05), "vh_grille")
+        for k in range(5):
+            g.box((x - 0.3 + k * 0.15, 0, bh + 0.05), (0.04, 0.9, 0.02), WT)
+    g.lathe([(0.13, bh - 0.02), (0.11, WT_EXHAUST[2] - 0.05), (0.15, WT_EXHAUST[2])], "vh_black", axis="z", center=(WT_EXHAUST[0], 0, 0),
+            n=12, cap0=False, cap1=False)
+    # the cab: a tower well above the bonnets, windows all round, a pale roof that overhangs
+    cx0, cx1, ch = -2.3, 0.25, 3.82
+    prism_x(g, cx0, cx1, rounded_section(1.25, zf, ch - 0.18, 0.1), WT)
     for s in (-1, 1):
-        y = s * 1.28
-        window(g, cx0 + 0.25, cx0 + 1.1, 2.45, 3.15, y, s)
-        window(g, cx0 + 1.4, cx1 - 0.25, 2.45, 3.15, y, s)
-        g.box(((cx0 + cx1) / 2, y + s * 0.006, 2.2), (cx1 - cx0, 0.012, 0.06), "vh_cream")
-        g.box((cx0 + 1.25, y + s * 0.006, 1.85), (0.75, 0.012, 1.0), P, col=(0.8, 0.8, 0.8))        # the door
+        y = s * 1.25
+        window(g, cx0 + 0.22, cx0 + 1.05, 2.6, 3.35, y, s)
+        window(g, cx0 + 1.4, cx1 - 0.22, 2.6, 3.35, y, s)
+        g.box(((cx0 + cx1) / 2, y + s * 0.006, 2.35), (cx1 - cx0, 0.012, 0.09), "vh_cream")
+        g.box((cx0 + 1.22, y + s * 0.006, 1.9), (0.7, 0.012, 0.9), WT, col=(0.82, 0.82, 0.82))       # the door
     for (x, sg) in ((cx1, 1), (cx0, -1)):
-        for y in (-0.62, 0.62):
-            g.box((x + sg * 0.008, y, 2.85), (0.012, 0.95, 0.75), "vh_roof3")
-            g.box((x + sg * 0.014, y, 2.85), (0.012, 0.85, 0.65), "vh_window")
-    VH.roof(g, cx0 - 0.12, cx1 + 0.12, 2.74, 0.2, 0.07, ch, "vh_roof3")
-    g.box(((cx0 + cx1) / 2, 0, ch + 0.06), (0.5, 0.4, 0.12), "vh_roof3")       # the horn's housing
+        for y in (-0.6, 0.6):
+            g.box((x + sg * 0.008, y, 3.0), (0.012, 0.92, 0.8), "vh_roof3")
+            g.box((x + sg * 0.014, y, 3.0), (0.012, 0.82, 0.7), "vh_window")
+    VH.roof(g, cx0 - 0.15, cx1 + 0.15, 2.8, 0.18, 0.07, ch - 0.18, "vh_roof3")
+    g.box(((cx0 + cx1) / 2, 0, ch + 0.04), (0.6, 0.35, 0.1), "vh_roof3d")       # the horns' housing
     # the short rear bonnet
-    prism_x(g, -3.55, cx0, rounded_section(0.92, zf, 2.35, 0.2), P)
+    prism_x(g, -3.55, cx0, rounded_section(bw, zf, 2.25, 0.18), WT)
     for s in (-1, 1):
-        grille(g, -3.3, -2.6, zf + 0.3, 2.0, s * 0.92, s)
-    headlamp(g, -3.55, 0.0, 2.2, -1)
+        grille(g, -3.3, -2.6, zf + 0.25, 1.95, s * bw, s)
+        g.box(((-3.55 + cx0) / 2, s * (bw + 0.006), 2.0), (cx0 + 3.55, 0.012, 0.09), "vh_cream")
+    g.box((-3.0, 0, 2.27), (0.6, 0.8, 0.05), "vh_grille")
+    headlamp(g, -3.55, 0.0, 2.1, -1)
     for y in (-0.6, 0.6):
-        headlamp(g, -3.6, y, zf + 0.25, -1)
-    # handrails along the walkways and at the ends, steps
-    for s in (-1, 1):
-        handrail(g, bx0 + 0.2, bx1, s * 1.28, zf)
-        handrail(g, -3.55, cx0 - 0.1, s * 1.28, zf)
+        headlamp(g, -3.6, y, zf + 0.22, -1)
+    for s in (-1, 1):                                                          # pale handrails, steps
+        handrail(g, bx0 + 0.2, bx1, s * 1.3, zf)
+        handrail(g, -3.55, cx0 - 0.1, s * 1.3, zf)
         for x in (3.5, -3.5):
             g.box((x, s * 1.3, 0.85), (0.4, 0.2, 0.03), "vh_black")
             g.box((x, s * 1.3, 0.55), (0.4, 0.2, 0.03), "vh_black")
-    # under the frame: the fuel tank and battery box between the bogies
-    g.box((0.0, 0, 0.75), (1.6, 2.0, 0.55), "vh_black")
+    for x in (3.62, -3.62):                                                    # end handrails
+        g.cylinder((x, -1.2, zf + 0.9), (x, 1.2, zf + 0.9), 0.022, "vh_cream", n=6)
+    g.box((0.0, 0, 0.75), (1.6, 2.0, 0.55), "vh_black")                       # fuel tank and batteries
     return g
 
 
@@ -178,133 +224,198 @@ def wagtail():
 
 SW_BOGIE = 0.9
 SW_AXLES = (-1.65, 0.0, 1.65)
-SW_EXHAUST = (-0.6, 0.0, 3.95)
+SW_EXHAUST = (0.15, 0.0, 3.7)
 GW_BOGIE = 0.9
 GW_AXLES = (-1.7, 0.0, 1.7)
-GW_EXHAUST = (-0.2, 0.0, 3.98)
+GW_EXHAUST = (0.5, 0.0, 3.92)
+INNER = -3.62           # each half's body ends here; the gangway fills -3.62 .. -4.0 (a dark joint 0.76 m wide between halves)
 
 
-def gangway(g, x, sign=-1):
-    """The inner end's half of the concertina gangway: black folds standing out to x + sign * 0.05 (the other half's
-    meets it), a pale frame round the door in the bulkhead."""
-    for k in range(4):
-        xa = x + sign * (k * 0.012)
-        g.box((xa + sign * 0.006, 0, 2.3), (0.012, 1.25 - (k % 2) * 0.06, 2.0 - (k % 2) * 0.06), "vh_bellows")
-    g.box((x - sign * 0.02, 0, 2.3), (0.03, 1.4, 2.15), "vh_roof3")
+def gangway(g, x=INNER, sign=-1, z0=1.35, z1=3.35, hw=0.82):
+    """The inner end's half of the concertina gangway: dark grey folds from the bulkhead out to x -4.0, a dark frame."""
+    n = 7
+    L = abs(-4.0 - x)
+    for k in range(n):
+        xa = x + sign * L * k / n
+        xb = x + sign * L * (k + 1) / n
+        d = 0.0 if k % 2 == 0 else 0.07
+        g.box(((xa + xb) / 2, 0, (z0 + z1) / 2), (abs(xb - xa) + 0.002, 2 * (hw - d), z1 - z0 - 2 * d), "vh_bellows")
+    g.box((x - sign * 0.02, 0, (z0 + z1) / 2), (0.04, 2 * hw + 0.2, z1 - z0 + 0.2), "vh_black")
+    g.box((x + sign * 0.05, 0, 1.12), (0.3, 1.2, 0.12), "vh_black")            # the drawbar's cover
 
 
 def swift_half():
-    """Half of a long boxy mainline diesel: a rounded cab at +X with two windscreens and a headlamp, side windows and
-    grilles toward the inner end, a cream waist band, a pale grey roof; the inner end a plain bulkhead with the gangway."""
+    """Half of the mainline diesel: low, with a rounded nose; dusty blue with a broad cream band that wraps round the
+    nose; a cream face with two big windscreens on the raked front; side windows at the cab, a row of grilles along the
+    machine room; a pale cab roof, a darker machine-room roof with two dark fans, an exhaust port and a walkway strip;
+    the inner end a bulkhead with the concertina gangway. Bogie, frame and tanks dark below."""
     g = C.Geo()
-    z0, zs, zr = 1.18, 3.28, 3.95
+    B = "vh_swift"
+    SLAT[0] = B
+    z0, zb0, zb1, zs, zr = 1.28, 2.12, 2.52, 3.08, 3.62
     hw = 1.38
-    underframe(g, -3.95, 3.75, z=1.12, w=2.7)
-    end_beam(g, 3.78, 1)
-    # the body: straight sides, a curved roof; at +X the cab's nose rounds in plan and leans back
-    sec = [(hw, z0), (hw, zs)] + [(hw * math.cos(a) * 0.98, zs + (zr - zs) * math.sin(a)) for a in np.linspace(0.25, math.pi - 0.25, 9)] + [(-hw, zs), (-hw, z0)]
-    prism_x(g, -3.95, 2.6, sec, P, caps=False)
-    # the nose: sections shrinking in width and leaning back towards the front
-    xs = [2.6, 3.0, 3.35, 3.6, 3.78]
-    for xa, xb in zip(xs[:-1], xs[1:]):
-        fa = 1.0 - ((xa - 2.6) / 1.18) ** 2 * 0.28
-        fb = 1.0 - ((xb - 2.6) / 1.18) ** 2 * 0.28
-        ta = ((xa - 2.6) / 1.18) ** 1.5 * 0.35
-        tb = ((xb - 2.6) / 1.18) ** 1.5 * 0.35
-        sa = [(y * fa, z0 + (z - z0) * (1 - ta * (z - z0) / (zr - z0))) for y, z in sec]
-        sb = [(y * fb, z0 + (z - z0) * (1 - tb * (z - z0) / (zr - z0))) for y, z in sec]
-        lo = [np.array([xa, y, z]) for y, z in sa]
-        hi = [np.array([xb, y, z]) for y, z in sb]
-        g.prism(lo, hi, P, cap_lo=False, cap_hi=(xb == xs[-1]))
-    # the cab's windscreens: two, laid on the nose's sloping top just proud of it (seen from the camera and from above);
-    # a pale grey frame round them, a cream panel under them
-    def nose_top(x, y):
-        t = ((x - 2.6) / 1.18) ** 1.5 * 0.35
-        f = 1.0 - ((x - 2.6) / 1.18) ** 2 * 0.28
-        yy = min(abs(y) / f, hw * 0.98)
-        a = math.acos(min(1.0, yy / (hw * 0.98)))
-        zsec = zs + (zr - zs) * math.sin(a) if a > 0.25 else zs + (zr - zs) * math.sin(0.25) * (1 - (yy - hw * 0.98 * math.cos(0.25)) / (hw * 0.02 + 1e-6))
-        return z0 + (zsec - z0) * (1 - t * (zsec - z0) / (zr - z0))
-    for (ya, yb) in ((-0.95, -0.12), (0.12, 0.95)):
-        xa, xb = 3.36, 3.7
-        for slot, inset, lift in (("vh_roof3", 0.0, 0.02), ("vh_window", 0.06, 0.035)):
-            q = [(xa + inset, ya + inset, nose_top(xa + inset, ya + inset) + lift), (xa + inset, yb - inset, nose_top(xa + inset, yb - inset) + lift),
-                 (xb - inset, yb - inset, nose_top(xb - inset, yb - inset) + lift), (xb - inset, ya + inset, nose_top(xb - inset, ya + inset) + lift)]
-            TW.opoly(g, q, slot, np.array([0.6, 0, 1.0]))
-    headlamp(g, 3.76, 0.0, 2.05)
-    for y in (-0.75, 0.75):
-        headlamp(g, 3.8, y, 1.5)
-    # the cream waist band all round the sides and the nose, pale grey roof
-    for s in (-1, 1):
-        g.box((-0.7, s * (hw + 0.006), 2.42), (6.5, 0.012, 0.13), "vh_cream")
-        q = [(2.55, s * (hw + 0.006), 2.36), (3.62, s * (hw * 0.75), 2.36), (3.62, s * (hw * 0.75), 2.48), (2.55, s * (hw + 0.006), 2.48)]
-        TW.opoly(g, q, "vh_cream", np.array([0.3, s, 0.0]))
-    roof = [(hw * math.cos(a) * 0.99, zs + (zr - zs) * math.sin(a) + 0.01) for a in np.linspace(0.25, math.pi - 0.25, 9)]
-    for (ya, za), (yb, zb) in zip(roof[:-1], roof[1:]):
-        TW.opoly(g, [(-3.95, ya, za), (2.6, ya, za), (2.6, yb, zb), (-3.95, yb, zb)], "vh_roof3", np.array([0, (ya + yb) / 2, (za + zb) / 2 - zs]))
-    # the sides: the cab door and window at the front, a row of windows, grilles toward the inner end
+    underframe(g, -3.95, 3.75, z=1.12, w=2.66)
+    end_beam(g, 3.78, 1, beam_slot="vh_black")
+    arc = [(hw * math.cos(a) * 0.985, zs + (zr - zs) * math.sin(a)) for a in np.linspace(0.22, math.pi - 0.22, 11)]
+    sec = [(hw, z0), (hw, zb0), (hw, zb1), (hw, zs)] + arc + [(-hw, zs), (-hw, zb1), (-hw, zb0), (-hw, z0)]
+    zone = ["low", "band", "up"] + ["roof"] * (len(arc) + 1) + ["up", "band", "low", "bottom"]
+    zone[3] = "shoulder"
+    zone[3 + len(arc)] = "shoulder"
+    assert len(zone) == len(sec)
+    roof_y = [abs(p[0]) for p in arc]
+    # stations: the straight body, then the nose (narrowing in plan, the part above the band raked back)
+    xn, xr, xf = 2.55, 2.85, 3.8                 # nose begins, rake begins, the front face
+    stations = [INNER, -2.0, -0.4, 1.0, 1.75, xn, xr, 3.08, 3.35, 3.6, xf]
+
+    def ring(x):
+        t = max(0.0, (x - xn) / (xf - xn))
+        f = 1.0 - 0.26 * t * t
+        r = max(0.0, (x - xr) / (xf - xr))
+        top = zr - (zr - (zb1 + 0.08)) * r ** 1.1          # the roof line falls to just over the band at the front
+        pts = []
+        for y, z in sec:
+            zz = z if z <= zb1 else zb1 + (z - zb1) * (top - zb1) / (zr - zb1)
+            pts.append(np.array([x, y * f, zz]))
+        return pts
+    rings = [ring(x) for x in stations]
+
+    def slot_of(k, xm):
+        zk = zone[k]
+        if zk == "bottom":
+            return "vh_black"
+        if zk == "low":
+            return B
+        if zk == "band":
+            return "vh_cream3"
+        nose = xm > xr
+        if zk in ("up", "shoulder"):
+            if nose and 3.08 < xm < 3.6:
+                return "vh_window"                         # the windscreens wrap round to the sides
+            return "vh_cream3" if nose else B
+        # roof faces: the edge's y at its middle
+        yk = (abs(sec[k][0]) + abs(sec[(k + 1) % len(sec)][0])) / 2
+        if nose:
+            if 3.08 < xm < 3.6 and 0.3 < yk < 1.2:
+                return "vh_window"                         # two big windscreens either side of a cream pillar
+            return "vh_cream3"
+        if xm > 1.75:
+            return "vh_roof3"                              # the cab's pale roof
+        if yk < 0.42:
+            return "vh_walk"                               # the darker walkway strip down the machine room
+        return "vh_roof3d"
+    body_loft(g, rings, slot_of, zc=2.3, cap_front=B, cap_back=B)
+    # the front face below the band: the cream band across it, the headlamp and lamps, a cream bar
+    fw = hw * (1.0 - 0.26)
+    g.box((xf + 0.006, 0, (zb0 + zb1) / 2), (0.012, 2 * fw, zb1 - zb0), "vh_cream3")
+    headlamp(g, xf, 0.0, 1.85)
+    for y in (-0.7, 0.7):
+        headlamp(g, xf + 0.02, y, 1.55)
+    # the sides: the cab door and a window behind the nose; a row of grilles along the machine room in the upper zone;
+    # a lower row of louvres; a thin cream line low down
     for s in (-1, 1):
         y = s * hw
-        window(g, 2.05, 2.5, 2.6, 3.1, y, s)
-        g.box((1.7, y + s * 0.006, 2.1), (0.6, 0.012, 1.7), P, col=(0.82, 0.82, 0.82))
-        for x in (0.6, 0.0, -0.6):
-            window(g, x - 0.22, x + 0.22, 2.62, 3.05, y, s)
-        for (a, b) in ((-3.5, -2.35), (-2.15, -1.0)):
-            grille(g, a, b, 2.58, 3.15, y, s)
-        g.box((-0.6, y + s * 0.01, 1.7), (6.4, 0.012, 0.05), P, col=(0.7, 0.7, 0.7))
-    for x in (-2.8, -1.4):                                         # roof fittings: exhaust and a fan
-        g.box((x, 0, zr + 0.01), (0.8, 0.7, 0.05), "vh_grille")
-    g.box((SW_EXHAUST[0], 0, zr - 0.02), (0.45, 0.25, 0.08), "vh_black")
-    # the inner end: a plain bulkhead and the gangway
-    gangway(g, -3.95)
-    # under the frame: fuel tank and battery boxes ahead of and behind the bogie
-    g.box((-2.6, 0, 0.78), (2.0, 2.0, 0.55), "vh_black")
-    g.box((3.0, 0, 0.82), (0.6, 2.2, 0.4), "vh_black")
+        window(g, 2.05, 2.45, 2.62, 2.98, y, s)
+        g.box((1.55, y + s * 0.006, 1.95), (0.62, 0.012, 1.25), B, col=(0.8, 0.8, 0.8))
+        for (a, b) in ((-3.3, -2.25), (-2.05, -1.0), (-0.8, 0.25), (0.45, 1.1)):
+            grille(g, a, b, 2.62, 2.98, y, s, slats=4)
+        for (a, b) in ((-2.9, -1.9), (-0.6, 0.4)):
+            grille(g, a, b, 1.45, 1.95, y, s, slats=5)
+        g.box((-0.2, y + s * 0.008, 1.36), (7.0, 0.012, 0.05), "vh_cream3")
+    # the roof's fittings: two dark round fans in pale rings, the exhaust port
+    for x in (-2.65, -1.25):
+        fan(g, x, zr, 0.5)
+    g.box((SW_EXHAUST[0], 0, zr + 0.02), (0.5, 0.32, 0.08), "vh_black")
+    g.box((SW_EXHAUST[0], 0, zr + 0.065), (0.38, 0.2, 0.02), "vh_grille")
+    g.box((INNER + 0.01, 0, (z0 + zr) / 2), (0.02, 2 * hw - 0.1, zr - z0 - 0.15), B)      # the bulkhead
+    gangway(g, INNER, -1, z0=1.38, z1=3.25, hw=0.8)
+    g.box((-2.65, 0, 0.8), (1.9, 2.0, 0.55), "vh_black")                                   # fuel tank, battery boxes
+    g.box((3.1, 0, 0.84), (0.5, 2.2, 0.4), "vh_black")
     return g
 
 
+def fan(g, x, z, r):
+    """A round roof fan: a pale ring and a dark grille with a cross of bars, seen at once from above."""
+    g.lathe([(r + 0.08, z - 0.03), (r + 0.08, z + 0.06), (r, z + 0.06)], "vh_roof3", axis="z", center=(x, 0, 0), n=24, cap0=False, cap1=False)
+    g.lathe([(0.0, z + 0.04), (r, z + 0.04)], "vh_grille", axis="z", center=(x, 0, 0), n=24, cap0=False, cap1=False)
+    for k in range(3):
+        a = math.pi * k / 3
+        bar(g, (x - r * math.cos(a), -r * math.sin(a), z + 0.06), (x + r * math.cos(a), r * math.sin(a), z + 0.06), 0.04, 0.025, "vh_roof3d")
+    g.cylinder((x, 0, z + 0.04), (x, 0, z + 0.1), 0.1, "vh_roof3d", n=10)
+
+
 def godwit_half():
-    """Half of a heavier, squarer diesel: a flat-fronted cab, big side grilles, two roof fans; maroon with a pale grey
-    lower band and roof; taller and squarer than the Swift."""
+    """Half of the heavy diesel: taller and squarer than the Swift; maroon over a pale grey skirt; a flat, slightly raked
+    front with a pale grey panel round two windscreens that wraps round the corners to the cab's side windows; big
+    louvre panels along the sides; a pale cab roof and a dark machine-room roof with two big fans and the exhaust."""
     g = C.Geo()
-    z0, zs, zr = 1.16, 3.55, 3.97
+    B = "vh_godwit"
+    SLAT[0] = B
+    z0, zg, zw0, zw1, zs, zr = 1.22, 1.72, 2.72, 3.34, 3.48, 3.87
     hw = 1.37
-    underframe(g, -3.95, 3.8, z=1.1, w=2.72)
-    end_beam(g, 3.78, 1)
-    sec = [(hw, z0), (hw, zs), (hw - 0.25, zr - 0.06), (hw - 0.55, zr), (-hw + 0.55, zr), (-hw + 0.25, zr - 0.06), (-hw, zs), (-hw, z0)]
-    prism_x(g, -3.95, 3.55, sec, P, caps=False)
-    # the flat front, leaning back a little above the waist; the windscreens; the lamps
-    front_lo = [np.array([3.55, y, z]) for y, z in sec]
-    front_hi = [np.array([3.78 - 0.18 * max(0.0, (z - 2.5) / (zr - 2.5)), y * 0.99, z]) for y, z in sec]
-    g.prism(front_lo, front_hi, P, cap_lo=False, cap_hi=True)
-    for y in (-0.55, 0.55):
-        q = [(3.74, y - 0.45, 2.75), (3.74, y + 0.45, 2.75), (3.64, y + 0.45, 3.35), (3.64, y - 0.45, 3.35)]
-        TW.opoly(g, [np.array(p) + np.array([0.02, 0, 0]) for p in q], "vh_window", np.array([1.0, 0, 0.2]))
-    g.box((3.8, 0, 2.15), (0.03, 2.4, 0.22), "vh_roof3")                         # a pale grey band across the front
-    headlamp(g, 3.8, 0.0, 2.4)
+    underframe(g, -3.95, 3.8, z=1.1, w=2.7)
+    end_beam(g, 3.78, 1, beam_slot="vh_black")
+    top = [(hw - 0.22, zr - 0.05), (hw - 0.5, zr), (0.42, zr), (-0.42, zr), (-hw + 0.5, zr), (-hw + 0.22, zr - 0.05)]
+    sec = [(hw, z0), (hw, zg), (hw, 2.6), (hw, zw0), (hw, zw1), (hw, zs)] + top + [(-hw, zs), (-hw, zw1), (-hw, zw0), (-hw, 2.6), (-hw, zg), (-hw, z0)]
+    zone = ["skirt", "mid", "lowcab", "win", "upcab", "shoulder", "roof", "roof", "walk", "roof", "roof", "shoulder", "upcab", "win", "lowcab", "mid",
+            "skirt", "bottom"]
+    assert len(zone) == len(sec)
+    xn, xf = 3.4, 3.8
+    stations = [INNER, -2.0, -0.2, 1.4, 2.2, 3.0, xn, 3.6, xf]
+
+    def ring(x):
+        r = max(0.0, (x - xn) / (xf - xn))
+        pts = []
+        for y, z in sec:
+            lean = 0.2 * max(0.0, (z - 2.6) / (zr - 2.6)) * r          # the front's upper part leans back
+            pts.append(np.array([x - lean, y * (1.0 - 0.03 * r), z]))
+        return pts
+    rings = [ring(x) for x in stations]
+
+    def slot_of(k, xm):
+        zk = zone[k]
+        if zk == "bottom":
+            return "vh_black"
+        if zk == "skirt":
+            return "vh_grey3"
+        nose = xm > xn - 0.01
+        if zk in ("lowcab", "upcab", "win") and xm > 3.0:
+            if zk == "win" and 3.0 < xm < 3.4:
+                return "vh_window"                          # the cab's side window
+            return "vh_grey3" if (nose or zk != "lowcab") else B
+        if zk in ("mid", "lowcab", "win", "upcab"):
+            return B
+        if zk == "walk":
+            return "vh_roof3" if xm > 2.2 else "vh_walk"
+        return "vh_roof3" if xm > 2.2 else "vh_roof3d"
+    body_loft(g, rings, slot_of, zc=2.5, cap_front=B, cap_back=B)
+    # the front: the pale grey panel, two windscreens on the raked part, the grey skirt across, lamps
+    def front(y, z, d=0.0):
+        lean = 0.2 * max(0.0, (z - 2.6) / (zr - 2.6))
+        return (xf - lean + d, y, z)
+    fy = hw * 0.97
+    TW.opoly(g, [front(-fy, 2.6, 0.006), front(fy, 2.6, 0.006), front(fy, zs, 0.006), front(-fy, zs, 0.006)], "vh_grey3", np.array([1.0, 0, 0.15]))
+    for y in (-0.62, 0.62):
+        TW.opoly(g, [front(y - 0.48, zw0, 0.012), front(y + 0.48, zw0, 0.012), front(y + 0.48, zw1, 0.012), front(y - 0.48, zw1, 0.012)], "vh_window",
+                 np.array([1.0, 0, 0.15]))
+    g.box((xf + 0.006, 0, (z0 + zg) / 2), (0.012, 2 * fy, zg - z0), "vh_grey3")
+    headlamp(g, xf, 0.0, 2.3)
     for y in (-0.85, 0.85):
-        headlamp(g, 3.82, y, 1.55)
-    # the pale grey lower band and roof, the sides' grilles and windows
+        headlamp(g, xf + 0.02, y, 1.95)
+    # the sides: the cab door, big louvre panels along the machine room, a pale line over the skirt
     for s in (-1, 1):
         y = s * hw
-        g.box((-0.2, y + s * 0.006, 1.42), (7.5, 0.012, 0.5), "vh_roof3")
-        window(g, 2.8, 3.3, 2.75, 3.3, y, s)
-        g.box((2.3, y + s * 0.006, 2.2), (0.65, 0.012, 1.9), P, col=(0.82, 0.82, 0.82))
-        for (a, b) in ((-3.6, -2.3), (-2.1, -0.8), (-0.6, 0.7), (0.9, 1.8)):
-            grille(g, a, b, 2.15, 3.3, y, s)
-    top = [(hw - 0.25, zr - 0.06), (hw - 0.55, zr), (-hw + 0.55, zr), (-hw + 0.25, zr - 0.06)]
-    for (ya, za), (yb, zb) in zip(top[:-1], top[1:]):
-        TW.opoly(g, [(-3.95, ya, za + 0.01), (3.55, ya, za + 0.01), (3.55, yb, zb + 0.01), (-3.95, yb, zb + 0.01)], "vh_roof3", np.array([0, (ya + yb) / 2, 1.0]))
-    for x in (-2.6, -0.9):                                                    # two roof fans: round grilles in a ring
-        g.lathe([(0.62, zr - 0.03), (0.62, zr + 0.0)], "vh_roof3", axis="z", center=(x, 0, 0), n=20, cap0=False, cap1=False)
-        g.lathe([(0.0, zr + 0.0), (0.6, zr + 0.0)], "vh_grille", axis="z", center=(x, 0, 0), n=20, cap0=False, cap1=False)
-        for k in range(4):
-            a = math.pi * k / 4
-            bar(g, (x - 0.58 * math.cos(a), -0.58 * math.sin(a), zr + 0.015), (x + 0.58 * math.cos(a), 0.58 * math.sin(a), zr + 0.015), 0.04, 0.02, "vh_roof3")
-    g.box((GW_EXHAUST[0] + 1.0, 0, zr), (0.5, 0.3, 0.06), "vh_black")
-    gangway(g, -3.95)
-    g.box((-2.65, 0, 0.75), (2.0, 2.2, 0.6), "vh_black")
-    g.box((3.1, 0, 0.8), (0.6, 2.3, 0.45), "vh_black")
+        g.box((2.5, y + s * 0.006, 2.25), (0.62, 0.012, 1.75), B, col=(0.8, 0.8, 0.8))
+        for (a, b) in ((-3.3, -2.15), (-1.95, -0.8), (-0.6, 0.55), (0.75, 1.9)):
+            grille(g, a, b, 2.2, 3.35, y, s, slats=9)
+        g.box((-0.2, y + s * 0.008, zg + 0.03), (7.3, 0.012, 0.06), "vh_cream3")
+    for x in (-2.7, -1.05):
+        fan(g, x, zr, 0.68)
+    g.box((GW_EXHAUST[0], 0, zr + 0.02), (0.6, 0.36, 0.08), "vh_black")
+    g.box((GW_EXHAUST[0], 0, zr + 0.065), (0.46, 0.24, 0.02), "vh_grille")
+    g.box((INNER + 0.01, 0, (z0 + zr) / 2), (0.02, 2 * hw - 0.1, zr - z0 - 0.15), B)
+    gangway(g, INNER, -1, z0=1.35, z1=3.5, hw=0.82)
+    g.box((-2.65, 0, 0.77), (1.9, 2.2, 0.6), "vh_black")
+    g.box((3.1, 0, 0.82), (0.5, 2.3, 0.45), "vh_black")
     return g
 
 
@@ -423,20 +534,20 @@ def export_all():
     wt = wagtail()
     check_size(wt, "veh_wagtail")
     C.export_asset(wt.to_object("veh_wagtail"), "veh_wagtail", {
-        "origin": ORIGIN, "length_over_buffers_m": 8.0, "liveries": "eng_paint: the default (green) is the Wagtail's",
+        "origin": ORIGIN, "length_over_buffers_m": 8.0, "liveries": "none: its own colours (vh_wagtail dusty olive); no eng_paint slot",
         "bogies": bogie_meta("veh_bogie_2axle", WT_BOGIES, WT_AXLES, "veh_wheelset_diesel", BOGIE_R), "exhaust": list(WT_EXHAUST),
         "note": "a bogie turns about Z at (x, 0, 0) with the track; its wheelsets at (x + dx, 0, radius) turn about Y"})
     sw = swift_half()
     check_size(sw, "veh_swift_half")
     C.export_asset(sw.to_object("veh_swift_half"), "veh_swift_half", {
-        "origin": ORIGIN + " (the cab's end)", "length_over_buffers_m": 8.0, "liveries": "eng_paint: draw in `blue` (dusty blue)",
+        "origin": ORIGIN + " (the cab's end)", "length_over_buffers_m": 8.0, "liveries": "none: its own colours (vh_swift dusty blue, vh_cream3); no eng_paint slot",
         "twin": {"front": "Swift (16): this mesh as it is", "rear": "SwiftRear (17): the same mesh turned 180 degrees about Z, right behind (its origin 8 m back)",
                  "inner_end_x": -4.0, "note": "the two halves meet at their inner ends (x -4.0 each) with the gangway; they bend at that point on curves"},
         "bogies": bogie_meta("veh_bogie_3axle", (SW_BOGIE,), SW_AXLES, "veh_wheelset_diesel", BOGIE_R), "exhaust": list(SW_EXHAUST)})
     gw = godwit_half()
     check_size(gw, "veh_godwit_half")
     C.export_asset(gw.to_object("veh_godwit_half"), "veh_godwit_half", {
-        "origin": ORIGIN + " (the cab's end)", "length_over_buffers_m": 8.0, "liveries": "eng_paint: draw in `maroon`",
+        "origin": ORIGIN + " (the cab's end)", "length_over_buffers_m": 8.0, "liveries": "none: its own colours (vh_godwit maroon, vh_grey3); no eng_paint slot",
         "twin": {"front": "Godwit (18): this mesh as it is", "rear": "GodwitRear (19): the same mesh turned 180 degrees about Z, right behind (its origin 8 m back)",
                  "inner_end_x": -4.0},
         "bogies": bogie_meta("veh_bogie_3axle", (GW_BOGIE,), GW_AXLES, "veh_wheelset_diesel_l", BOGIE_R_L), "exhaust": list(GW_EXHAUST)})
@@ -509,21 +620,22 @@ def review():
         put(name, fn, 12.0 - 8 * i, y)
         wagon_ws(12.0 - 8 * i, y)
     y = 24.0
-    put("veh_swift_half", swift_half, 20.0, y, livery="blue")
-    put("veh_swift_half", swift_half, 12.0, y, math.pi, livery="blue")
+    put("veh_swift_half", swift_half, 20.0, y)
+    put("veh_swift_half", swift_half, 12.0, y, math.pi)
     running(20.0, y, 0.0, (SW_BOGIE,), SW_AXLES, BOGIE_R, "veh_bogie_3axle", "veh_wheelset_diesel")
     running(12.0, y, math.pi, (SW_BOGIE,), SW_AXLES, BOGIE_R, "veh_bogie_3axle", "veh_wheelset_diesel")
     y = 40.0
-    put("veh_godwit_half", godwit_half, 20.0, y, livery="maroon")
-    put("veh_godwit_half", godwit_half, 12.0, y, math.pi, livery="maroon")
+    put("veh_godwit_half", godwit_half, 20.0, y)
+    put("veh_godwit_half", godwit_half, 12.0, y, math.pi)
     running(20.0, y, 0.0, (GW_BOGIE,), GW_AXLES, BOGIE_R_L, "veh_bogie_3axle", "veh_wheelset_diesel_l")
     running(12.0, y, math.pi, (GW_BOGIE,), GW_AXLES, BOGIE_R_L, "veh_bogie_3axle", "veh_wheelset_diesel_l")
     C.review_world()
     out = os.path.join(C.OUT, "age3")
-    for name, tgt, w, yaw in (("diesels_family", (12.0, 24.0, 1.5), 44.0, -30.0), ("wagtail_close", (12.0, 8.0, 1.8), 20.0, -30.0),
-                              ("swift_close", (16.0, 24.0, 1.8), 20.0, -30.0), ("godwit_close", (16.0, 40.0, 1.8), 20.0, -30.0),
-                              ("diesels_side", (14.0, 24.0, 1.8), 40.0, 0.0), ("diesels_front", (18.0, 24.0, 1.8), 30.0, -150.0)):
-        C.game_camera(tgt, w, yaw=yaw)
+    for name, tgt, w, yaw, tilt in (("diesels_family", (12.0, 24.0, 1.5), 44.0, -30.0, 38.0), ("diesels_steep", (12.0, 24.0, 1.5), 44.0, -30.0, 62.0),
+                                    ("wagtail_close", (12.0, 8.0, 1.8), 20.0, -30.0, 38.0), ("swift_close", (16.0, 24.0, 1.8), 20.0, -30.0, 38.0),
+                                    ("godwit_close", (16.0, 40.0, 1.8), 20.0, -30.0, 38.0), ("diesels_side", (14.0, 24.0, 1.8), 40.0, 0.0, 12.0),
+                                    ("diesels_front", (18.0, 24.0, 1.8), 30.0, -150.0, 30.0)):
+        C.game_camera(tgt, w, yaw=yaw, tilt=tilt)
         C.render_still(os.path.join(out, name + ".jpg"), samples=48, label="s3-art")
 
 

@@ -516,7 +516,7 @@ void start_site(State& s, Town& tw, TownGrow& g) {
     TileData& d = s.td(at);
     const int zone = std::min(3, cheb(at, tw.centre) * 4 / (std::max(2, reach_of(tw.size)) + 2));
     d.house = uint8_t(uint8_t(kind) + 1);
-    d.house_info = uint8_t((d.house_info & 3) | (zone << 2) | kHouseSite | (s.age >= 2 ? kHouseAge2 : 0));  // 3
+    d.house_info = uint8_t((d.house_info & 3) | (zone << 2) | kHouseSite | (s.age >= 3 ? kHouseAge3 : s.age >= 2 ? kHouseAge2 : 0));  // 3, 4a
     s.mark_tile(s.ti(at));
     g.growth -= need / kRebuildShare;
     g.site = at;
@@ -538,7 +538,7 @@ void start_site(State& s, Town& tw, TownGrow& g) {
     claim(s, pl.tile, id);
     TileData& d = s.td(pl.tile);
     d.house = uint8_t(uint8_t(k) + 1);
-    d.house_info = uint8_t(uint8_t(pl.facing) | (zone << 2) | kHouseSite | (s.age >= 2 ? kHouseAge2 : 0));  // 3
+    d.house_info = uint8_t(uint8_t(pl.facing) | (zone << 2) | kHouseSite | (s.age >= 3 ? kHouseAge3 : s.age >= 2 ? kHouseAge2 : 0));  // 3, 4a
     d.variant = uint8_t(hash64(s.seed * 0x9e3779b97f4a7c15ull + s.ti(pl.tile) * 0x632be59bd9b4e019ull + 7) & 255);
     grow_box(tw, pl.tile);
     g.growth -= need;
@@ -596,12 +596,14 @@ void grow_towns(State& s) {
   for (size_t i = 0; i < s.towns.size(); ++i) {
     Town& tw = s.towns[i];
     TownGrow& g = s.grow[i];
+    const uint64_t rev = s.towns_rev;
     if (g.site_ticks > 0) {
       g.site_ticks -= kLoadStepTicks;
       if (g.site_ticks <= 0) finish_site(s, tw, g);
-      continue;
+    } else {
+      start_site(s, tw, g);
     }
-    start_site(s, tw, g);
+    if (s.towns_rev != rev && s.age >= 3) settle_flats(s, tw);  // 4a: the town changed: its flats (rule 26)
   }
 }
 
@@ -630,6 +632,97 @@ int redress_town(State& s, Town& tw) {
     }
   if (n) ++s.towns_rev;
   return n;
+}
+
+// 4a (docs/rules/26-the-third-age.md, "Towns in the third age", the core's reading): in each village, town and city
+// the outer houses become the third age's, of whatever age they were: every cottage, terrace and shop farther from
+// the centre than the inner share of them (village: none, so all of it; town: the inner 40 %; city: the inner half).
+// By the end of the second age the towns have rebuilt most first-age houses in brick, and a dense city may hold all
+// its houses inside the rings the second age re-dressed; so "every house of the first age" would change nothing.
+// The heart stays brick, a ring of the 1950s round it. No points, no site, the count kept. Hamlets do not re-dress.
+int redress_town3(State& s, Town& tw) {
+  if (tw.size == TownSize::Hamlet) return 0;
+  const int heart_pct = tw.size == TownSize::Village ? 0 : tw.size == TownSize::Town ? 40 : 50;
+  auto eligible = [&](const TileData& d) {
+    if (d.town != tw.id || !d.house || (d.house_info & (kHouseSite | kHouseAge3))) return false;
+    const HouseKind k = HouseKind(d.house - 1);
+    return k == HouseKind::Cottage || k == HouseKind::Terrace || k == HouseKind::Shop;
+  };
+  std::vector<int> dist;
+  for (int y = tw.lo.y; y <= tw.hi.y; ++y)
+    for (int x = tw.lo.x; x <= tw.hi.x; ++x)
+      if (s.in_map({x, y}) && eligible(s.td({x, y}))) dist.push_back(cheb({x, y}, tw.centre));
+  if (dist.empty()) return 0;
+  std::sort(dist.begin(), dist.end());
+  const int thr = dist[std::min(dist.size() - 1, dist.size() * size_t(heart_pct) / 100)];
+  int n = 0;
+  for (int y = tw.lo.y; y <= tw.hi.y; ++y)
+    for (int x = tw.lo.x; x <= tw.hi.x; ++x) {
+      const TileXY t{x, y};
+      if (!s.in_map(t)) continue;
+      TileData& d = s.td(t);
+      if (!eligible(d) || cheb(t, tw.centre) < thr) continue;
+      if (!n) s.bump();
+      forget_undo(s, s.ti(t));
+      d.house_info = uint8_t((d.house_info & ~kHouseAge2) | kHouseAge3);
+      s.mark_tile(s.ti(t));
+      ++n;
+    }
+  if (n) ++s.towns_rev;
+  return n;
+}
+
+bool house_flats(const State&, const TileData& d) { return d.house && (d.house_info & kHouseFlats); }
+
+// 4a (rule 26, the decision of 2026-11-26): in a town of kFlatsHouses houses or more with Modern towns
+// open, flats stand only in its outer ring and are at most one in kFlatsShare of its houses of the third age. Its
+// third-age houses (standing, not a site) are ranked by distance from the centre, farthest first (squared, ties by
+// tile index); the ring is the first kFlatsRingPct % of them; its terraces become flats in that order until the share
+// is full. Every other house of the town is not flats. A pure function of the houses, the town and the node.
+int settle_flats(State& s, Town& tw) {
+  struct H {
+    int64_t d2;
+    uint32_t ti;
+    bool terrace;
+  };
+  std::vector<H> h3;
+  const bool on = tw.houses >= uint32_t(kFlatsHouses) && age3_open(s, Unlock::TownCement);
+  if (on)
+    for (int y = tw.lo.y; y <= tw.hi.y; ++y)
+      for (int x = tw.lo.x; x <= tw.hi.x; ++x) {
+        if (!s.in_map({x, y})) continue;
+        const TileData& d = s.td({x, y});
+        if (d.town != tw.id || !d.house || (d.house_info & kHouseSite) || !(d.house_info & kHouseAge3)) continue;
+        const int64_t dx = x - tw.centre.x, dy = y - tw.centre.y;
+        h3.push_back({dx * dx + dy * dy, s.ti({x, y}), HouseKind(d.house - 1) == HouseKind::Terrace});
+      }
+  std::sort(h3.begin(), h3.end(), [](const H& a, const H& b) { return a.d2 != b.d2 ? a.d2 > b.d2 : a.ti < b.ti; });
+  const size_t ring = h3.size() * size_t(kFlatsRingPct) / 100, cap = h3.size() / size_t(kFlatsShare);
+  std::vector<uint32_t> flats;
+  for (size_t i = 0; i < ring && flats.size() < cap; ++i)
+    if (h3[i].terrace) flats.push_back(h3[i].ti);
+  std::sort(flats.begin(), flats.end());
+  int changed = 0;
+  for (int y = tw.lo.y; y <= tw.hi.y; ++y)
+    for (int x = tw.lo.x; x <= tw.hi.x; ++x) {
+      if (!s.in_map({x, y})) continue;
+      const uint32_t ti = s.ti({x, y});
+      TileData& d = s.tiles[ti];
+      if (d.town != tw.id || !d.house) continue;
+      const bool want = std::binary_search(flats.begin(), flats.end(), ti);
+      if (want == ((d.house_info & kHouseFlats) != 0)) continue;
+      if (!changed) s.bump();
+      d.house_info = uint8_t(want ? (d.house_info | kHouseFlats) : (d.house_info & ~kHouseFlats));
+      s.mark_tile(ti);
+      ++changed;
+    }
+  if (changed) ++s.towns_rev;
+  return changed;
+}
+
+void settle_all_flats(State& s) {
+  if (s.age < 3 && !every_age(s)) return;  // nothing of the third age stands (and a settled save stays as it is)
+  for (Town& tw : s.towns) settle_flats(s, tw);
 }
 
 }  // namespace wb::detail

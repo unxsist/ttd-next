@@ -1,0 +1,55 @@
+# game-age3 (step 4a): the two ready games of the third age, looked at as a player would: "The third age begins" at
+# speed 1 through its turn (stills of the beats), the goal row and its caption after it; "The third age" over its city
+# and station at 20 tiles, then close to a Swift and a Wagtail, the refinery and a cement works.
+#   tools/game/run.sh age3-look tools/game/scripts/age3_ready_look.txt --res 3440x1440
+action load_ready_age3_turn
+wait 20
+speed 1
+expect age_now = 2
+waitsec 2
+jshot look_turn_before
+until agenow 3 0 60
+waitsec 0.5
+jshot look_turn_0_5
+waitsec 2
+jshot look_turn_2_5
+waitsec 1.5
+jshot look_turn_4
+waitsec 2
+jshot look_turn_6
+waitsec 2
+jshot look_turn_8
+waitsec 1.5
+jshot look_turn_9_5
+waitsec 4
+jshot look_turn_after
+expect age_now = 3
+expect camfocus <= 20
+expect signals light 1
+action research_open
+wait 8
+jshot look_tree3
+action research_close
+wait 4
+waitsec 60
+jshot look_pin_after_60s
+action load_ready_age3_town
+wait 20
+speed 1
+expect age_now = 3
+waitsec 4
+jshot look_town_20
+expect flats >= 1
+chain cam town:big -40 12
+waitsec 3
+jshot look_town_12
+chain cam works:refinery -40 14
+waitsec 3
+jshot look_refinery
+chain cam works:cement_works -40 14
+waitsec 3
+jshot look_cement
+chain cam works:oil_well -30 10
+waitsec 3
+jshot look_oilwell
+quit

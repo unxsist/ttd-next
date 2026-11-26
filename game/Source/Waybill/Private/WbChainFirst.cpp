@@ -943,11 +943,16 @@ void FWbChain::FillFirst(FWbGuide& Gd)
 		Link(TEXT("timber"), bSteel ? TEXT("good_steel") : bBrick ? TEXT("good_bricks") : TEXT("good_timber"), false);
 		Gd.bFirst = true;
 	}
+	else if (AgeV >= 2) { FillAge3Row(Gd); }     // step 4a: the third age's goal row (WbChainScript3.cpp's neighbour, section 11)
 	auto Present = [&Gd](const TCHAR* Id) { for (int32 i = 0; i < Gd.Links.Num(); ++i) { if (Gd.Links[i].Id == FName(Id)) { Gd.Present = i; } } };
 
 	// ---- a train in trouble: its cure is the step (in the first chain and after it) ----
 	const FWbTrainTrouble* Tr = nullptr;
-	for (const TPair<uint32, FWbTrainTrouble>& Kv : TroublesV) { if (Kv.Value.bShown && (!Tr || Kv.Key < Tr->Train)) { Tr = &Kv.Value; } }
+	// step 4a : a new age's first lead wins over an old train's trouble through the turn and the
+	// minute after it, until the player acts (a player's own game has a troubled train somewhere at its gate)
+	const double NowT = FPlatformTime::Seconds();
+	const bool bTurnLead = TurnV.Serial > 0 && (TurnV.bOn || (NowT - TurnEndedAt < double(FWbTune::Get().F(TEXT("turn.lead_s"), 60.0f)) && Game->ExecSerial == TurnEndExec));
+	for (const TPair<uint32, FWbTrainTrouble>& Kv : TroublesV) { if (!bTurnLead && Kv.Value.bShown && (!Tr || Kv.Key < Tr->Train)) { Tr = &Kv.Value; } }
 	if (!Tr && LogTrouble && !bChainDone) { Tr = LogTrouble; }     // in the first chain, the log train's trouble at once (even in its depot)
 	const bool bPanelOf = [&]() { return Tr && Game->Panel == EWbPanel::Train && Game->PanelId == Tr->Train; }();
 	if (Tr)

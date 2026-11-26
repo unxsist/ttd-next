@@ -130,6 +130,38 @@ corner moves); the earth of both mouths counts.
 - `test(cmd)` equals `exec(cmd)`: the shaping is part of the plan.
 - The setting is saved in the settings byte (bit 1 set = off), so saves from before read as on.
 
+## Open: a station refused for the land (the core, 2026-11-26)
+
+The third-age game builder's hand play dragged a plain four-tile station beside the turn's focus oil well (seed 1, well 33 at
+82,59; the drag (82,58)-(85,58)), and it was refused "The land slopes the wrong way here". Stations already level their land (above): the
+footprint goes to one height. Here every height was held:
+
+- **Level 0 is held** (Bridges, 7: every point at level 0 is the water's edge). The strip's west end has a point at
+  level 0 by the lake, so neither raising it to the well's level 1 nor cutting the rest down to 0 is allowed.
+- **The works holds its own points**: the strip shares an edge with the well, so any height but the well's moves a
+  point of the well.
+- **The refusal names the wrong thing.** When no height works, the station falls back to the ordinary rule on the land
+  as it is and reports its reason (`wrong_slope`), not what held the land. Track names it ("The water's edge keeps the
+  land from moving"); stations, depots and works do not.
+
+The well's other side, the strip (81,61)-(84,61), takes the same station at once; it faces the refinery. The `s4a-core-e` guarantee and
+`works_station_side` give the game that place for its pin and its ghost.
+
+What the general cure would take, cheapest first:
+
+1. **Name what held the land** in a station's, depot's or works' refusal (as track does): about an hour with tests.
+   It changes the reason the game shows for these refusals, so the game's smokes that expect `wrong_slope` there would
+   change.
+2. **Lift a level-0 point that touches only land** (Bridges, 7, the option 3). It would not
+   have helped this exact drag: its end point touches a lake tile. Every track,
+   station and bridge beside water would shape differently, and the shore's look changes where a point leaves 0.
+   Half a day with the replays and smokes.
+3. **Shift a refused drag** to the nearest place that builds (the preview offers it). It is easy for a newcomer, but
+   it is a fourth way building differs from TTD, and the TTD test says no unless the player asks.
+
+Not built tonight. 1 is safe and small. I would do it next, together with the game builder, since the game's hint text
+follows the reason.
+
 ## Changed from the plan's outline
 
 - Corner pieces with equal edges and straight pieces only ever raise (as the plan); a corner piece with unequal edges

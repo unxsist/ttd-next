@@ -1,0 +1,36 @@
+# smoke_age3, part: 9, the two ready games on the load screen (the notes of step 4a-third-age section 14; the parts run as separate tickets under eight
+# minutes each, the whole smoke_age3.txt once on the package). Ids as smoke_age3.txt's head.
+#   tools/game/run.sh age3 tools/game/scripts/<this file> --res 3440x1440 [--packaged]
+play
+# ---- 9. the two ready games of the third age, at the head of the load screen ----
+speed 1
+action menu_load
+wait 8
+expect control saves_ready_age3_turn
+expect control saves_ready_age3_town
+jshot age3_smoke_load_screen
+xmouse ui:saves_ready_age3_turn
+wait 4
+xclick
+waitsec 8
+expect age_now = 2
+expect screen none
+until agenow 3 0 60
+expect age_now = 3
+waitsec 11
+jshot age3_smoke_ready_turned
+action menu_load
+wait 8
+xmouse ui:saves_ready_age3_town
+wait 4
+xclick
+waitsec 10
+expect age_now = 3
+expect screen none
+expect flats >= 1
+expect flats <= 60
+chain cam town:big -40 20
+waitsec 3
+jshot age3_smoke_ready_town
+quit
+

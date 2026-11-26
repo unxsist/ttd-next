@@ -44,7 +44,13 @@ void Sim::new_game(uint64_t seed, int w, int h, const MapOptions& options) {
       make_mines(fresh);
       fresh.grow.assign(fresh.towns.size(), TownGrow{});
     }
-    if (fresh.opts.works) make_map_works(fresh);  // 3b: sawmills and ironworks, the very last pass (mapworks.cpp)
+    if (fresh.opts.works) {
+      make_map_works(fresh);  // 3b: sawmills and ironworks, the very last pass (mapworks.cpp)
+      // 4a (s4a-core-e): every source and works keeps a side a plain station builds on; the start pair face each other
+      std::vector<uint32_t> all;
+      for (const WorksData& wd : fresh.works) all.push_back(wd.id);
+      dress_station_sides(fresh, all, fresh.start_camp, fresh.start_works, false);
+    }
     fresh.sandbox = false;
     init_research(fresh);
   }
@@ -135,6 +141,7 @@ bool Sim::load(const uint8_t* data, size_t size) {
   fresh.change_log_floor = fresh.revision;
   *s_ = std::move(fresh);
   s_->rebuild_caches();
+  detail::settle_all_flats(*s_);  // 4a: a third-age save of before the flats' rule takes it now (a settled one: no change)
   return true;
 }
 
@@ -226,7 +233,8 @@ TileInfo Sim::tile(TileXY t) const {
     r.house.kind = HouseKind(d.house - 1);
     r.house.facing = Edge(d.house_info & 3);
     r.house.zone = uint8_t((d.house_info >> 2) & 3);
-    r.house.age = (d.house_info & kHouseAge2) ? 2 : 1;  // 3
+    r.house.age = (d.house_info & kHouseAge3) ? 3 : (d.house_info & kHouseAge2) ? 2 : 1;  // 3, 4a
+    r.house.flats = house_flats(s, d);
     r.house.town = d.town;
     r.house.variant = d.variant;
     if (d.house_info & kHouseSite) {  // 2b: a building site of its town

@@ -1,0 +1,7 @@
+# Step 4a: the ready save "The third age begins" (the notes of step 4a-third-age, section 14): seed 1, works on the map,
+# the second age's pace play, the last save of a ring of one a minute, taken before its gate opens: the turn plays
+# within a minute at speed 1. Its bytes as hex text: game/Content/Data/save_s4a_age3_turn.hex.
+#   wb_headless --seed 1 --towns 1 --rivers 1 --fields 1 --camps 1 --mines 1 --works 1 --script core/tests/scripts/ready-age3-turn.txt
+savering 1800 1 20 cure
+include age2-pace.txt
+writering core/out/ready_age3_turn.wbsave

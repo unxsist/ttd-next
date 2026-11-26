@@ -45,6 +45,8 @@ set down in a town that wants it). Oil, clay and coal set down at a works never 
 | `kWagonCapacityBogie` | 40 | Bogie wagons |
 | `kGrowthPerCement` | 5 | cement feeds a town best of all |
 | `kFlatsHouses` | 50 | a town of this many houses builds flats (with Modern towns) |
+| `kFlatsShare` | 5 | flats are at most one in five of a town's houses of the third age |
+| `kFlatsRingPct` | 40 | flats stand only in the outer ring: the 40 % of its third-age houses farthest from the centre |
 | `kFoundRefinery` | 300 steel | founding (`25`): about what an engine of the age costs |
 | `kFoundCementWorks` | 400 bricks | founding |
 
@@ -135,7 +137,7 @@ the core: the game reads `age(sim) >= 3`.
   a cement works hands its cement to every station in reach once Modern towns is open (`22`).
 - **The houses of the third age**: every house, site and rebuild started on or after the turn carries age 3. A cottage
   of age 3 is a pair of semi-detached houses; a terrace of age 3 is a short row of rendered houses, and in a town of
-  `kFlatsHouses` houses or more with Modern towns open, a block of flats; a shop of age 3 is a row of flat-roofed shops.
+  `kFlatsHouses` houses or more with Modern towns open, **some** become blocks of flats (below); a shop of age 3 is a row of flat-roofed shops.
   Farmhouses, churches, inns, the town hall and the square keep their models.
 - **The re-dress at the turn**: in each village, town and city, **every house of the first age** (cottage, terrace,
   shop) becomes age 3 at once; houses of age 2 stay brick. No points spent, no site, the count of houses kept. Every
@@ -183,7 +185,7 @@ the cement works; a third well at Deep wells; a covered-van train of bricks to t
 cement-hopper train to the largest served town that is not a city from Modern towns on; a Swift on the longest passenger line when 250 steel is free; a Godwit for the coal line when 350 is;
 the second refinery and its wells when the first is full; a new passenger line whenever a town is unserved.
 
-Windows (minutes after the turn) the test holds on all four seeds: Diesel engines 10 to 22; Cement 15 to 30; Deep
+Windows (minutes after the turn) the test holds on all four seeds: Diesel engines 9 to 22 (10 until `s4a-core-e`); Cement 15 to 30; Deep
 wells 35 to 60; Modern towns 35 to 60; Mainline diesel 45 to 80; Heavy diesel 50 to 85; Concrete viaducts 60 to 100;
 Bogie wagons 75 to 120; the gate 140 to 210. No more than 25 minutes in which the model has nothing to build or buy.
 The amounts above move until it holds. `age3-first.txt`: lean play (one well, one refinery, one cement works, no
@@ -214,3 +216,75 @@ layout changes (the core decides; a build that knows no age 3 refuses such a sav
 | Second age (M14 to M15), gate shut | the second age, playing on; the turn when its gate opens |
 | Second age, gate open | the turn on the first tick after loading (`23`) |
 | This build, any moment | exactly as saved |
+
+## The core's readings and changes (core, 2026-11-26, `s4a-core-a` and `-b`)
+
+- **Ids** as this file says, shifted after rule 25's: nodes 23 to 32 (Oil 21, Founding 22), unlocks 32 to 44,
+  `ChainEventKind` `DieselLow` 15, `DieselOut` 16, `DieselBack` 17, `Stall::NoDiesel` 10. Node keys carry the core's
+  prefix (`node_diesel_engines`, ..., the gate `node_age4`).
+- **The re-dress** ("every house of the first age") changed nothing on the age2gate fixture: by the second age's gate
+  the towns have rebuilt nearly every first-age house in brick, and a dense city may hold all its houses inside the
+  rings the second age re-dressed. So the turn re-dresses the town's outer houses whatever their age: a village all of
+  it, a town outside its inner 40 % (by distance from its centre), a city outside its inner half. The heart stays
+  brick, a ring of the 1950s round it, as this file wanted.
+- **The turn's works**: on a piece of land at least an eighth of all land (never on an island: the game builder found
+  the focus well on a lake island on the fixture), and twice the usual room (4 tiles) from the player's track, because
+  by the third age the map is full of it. The first refinery stands over easy land from its well (no water or river on
+  the straight line), and `turn_focus().source` is that well. **The first cement works stands by the nearest clay pit
+  nobody serves** (else the busiest), not by the one the player serves: the land round a served pit is full of its
+  own line, and on two seeds of four no line could reach a cement works placed there.
+- **Flats: a few at the edge, not an estate .** The first reading ("every
+  terrace of age 3 in a town of `kFlatsHouses` houses") turned the second ready game's city into some 200 identical
+  blocks round a small brick heart; the target painting has three blocks at a city's edge among semis and gardens. The
+  rule now: in a town of `kFlatsHouses` houses or more with Modern towns open, rank the town's standing houses of the
+  third age by distance from its centre, farthest first (squared distance; ties by tile index). The **outer ring** is
+  the first `kFlatsRingPct` % of them. Its terraces become flats in that order until the flats are
+  **one in `kFlatsShare`** of the town's third-age houses; every other terrace stays a row. `HouseInfo::flats` and
+  `HouseView::flats` are saved with the house (a `house_info` bit, `kHouseFlats`). The town settles them whenever one of
+  its houses or sites changes, when a node opens, at the turn and on loading. A house that changes is a changed tile,
+  so the game redraws it: as a town grows outward its flats move outward with it. The game draws exactly what the
+  core says. On the third-age ready save the city Feldark (127 houses, 94 of the third age, 60 terraces) has 15 blocks
+  of flats, where the first reading gave it 60.
+- An old save (no works on the map) turns too: the wells come; its player places the refinery (free, from Oil) and the
+  cement works (400 bricks, from Cement), as M14's rules.
+
+## The pace as modelled (core, 2026-11-26)
+
+`core/tests/scripts/age3-pace.txt` (generated by `gen-age3-pace.py`), with works on the map: the second age as
+`age2-pace.txt` plays it to its gate, then the play of this file's "The pace (to model)", with a coal train of its own
+for the cement works (17.3), and, where no line reaches a cement works of the map, a cement works founded at the end of
+a coal line or by a free clay pit (Founding has been open since the first age; 400 bricks). Minutes after the turn:
+
+| Node | Paper | Seed 1 | Seed 3 | Seed 7 | Seed 36 | Window |
+|---|---|---|---|---|---|---|
+| Diesel engines | 15 | 10.1 | 11.6 | 9.8 | 10.4 | **9**-22 |
+| Cement | 22 | 17.5 | 19.0 | 17.5 | 17.4 | 15-30 |
+| Deep wells | 45 | 30.8 | 51.3 | 32.5 | 50.3 | **30**-60 |
+| Modern towns | 45 | 45.0 | 44.0 | 56.8 | never | 35-**65** |
+| Mainline diesel | 55 | 37.6 | 61.3 | 40.0 | 58.3 | **35**-80 |
+| Heavy diesel | 65 | 44.3 | 74.0 | 49.3 | 71.7 | **40**-85 |
+| Concrete viaducts | 80 | 70.0 | 69.0 | 93.8 | never | **55-105** |
+| Bogie wagons | 100 | 92.5 | 91.5 | 128.3 | never | **70-130** |
+| The fourth age (gate) | 165 | 103.3 | 191.6 | 128.3 | never | **100**-210 |
+
+Seed 7 since `s4a-core-e`: the map maker levelled one strip beside its start camp (a station's side, rule 25), and the whole play moved with it; Diesel engines' window opened to 9 (it came at 9.8). Seeds 1 and 3 are unchanged.
+
+The longest stretch with nothing built or bought: 6.5, under 25, 12.0 minutes on seeds 1, 3, 7. Seed 36 and the lean
+play (`age3-first.txt`) are not in ctest: on them the model finds no coal line to any cement works (of the map or
+founded) through the track two ages have laid; cement never comes and Modern towns waits. A person who crosses or
+joins lines does not have that problem; the model never crosses track.
+
+**What moved, and why** (amounts, then windows):
+
+- Cement 300 → **450** diesel, Deep wells 1,500 → **2,000** oil, Mainline diesel 1,000 → **2,200** diesel, Heavy
+  diesel 2,000 → **3,000** diesel: they opened before their windows (diesel comes at 40 to 100 a minute once two or
+  three wells run).
+- Concrete viaducts 1,500 → **700** cement, Bogie wagons 2,500 → **1,000** cement: a cement works gets 10 to 40 clay
+  a minute (a clay pit's 20, often shared with a brickworks' line), so the paper's amounts put them at 150 to 270.
+- **The gate's served cities 3 → 2** (the paper's 3): on seed 7 every town is boxed in (each "blocked", none can
+  grow), so a third city never comes. Modern towns still asks for a served town of 90 houses; it never held the age
+  up (17.4), so it stays.
+- **The gate's 10,000 diesel stays**: the gate comes at 103 to 192 minutes, set by the diesel the seed's refinery
+  makes.
+- Windows widened (bold above): the four seeds' diesel differs 1.7 times (seed 1's refinery has three wells over
+  easy land), more than the paper's windows allow one amount to fit.

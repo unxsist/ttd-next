@@ -1,6 +1,7 @@
 #include "WbSignals.h"
 #include "WbAssets.h"
 #include "WbAudio.h"
+#include "WbChain.h"     // step 4a: the age (colour lights from the third) and the turn's flick
 #include "WbTrains.h"
 #include "WbCamera.h"
 #include "WbCommon.h"
@@ -27,6 +28,9 @@ namespace
 	const TCHAR* ArmName(uint8 Kind) { return Kind >= 4 ? TEXT("sg_path_arm") : TEXT("sg_block_arm"); }
 	const FVector Spindle(-26.0, 260.0, 560.0);      // in the post's frame (cm)
 	const FVector LampC(-24.0, 215.0, 560.0);        // the lamp glass's middle in the post's frame (cm)
+	// step 4a (the notes of step 4a-third-age section 6, rule 26 "Signals of the third age"): from the third age every signal
+	// is drawn as a colour light, the same kinds and aspects; the art's sig_light_<kind> stands where the post stood
+	const TCHAR* const LightNames[6] = { TEXT("sig_light_block"), TEXT("sig_light_entry"), TEXT("sig_light_exit"), TEXT("sig_light_combo"), TEXT("sig_light_path"), TEXT("sig_light_path_oneway") };
 
 	uint64 HeadKey(int32 X, int32 Y, uint8 Piece, uint8 Dir) { return ((uint64(uint32(X)) * 65536ull + uint64(uint32(Y))) * 8ull + Piece) * 2ull + Dir; }
 
@@ -152,6 +156,25 @@ UStaticMesh* AWbSignals::MeshFor(FName Name)
 	UStaticMesh* M = K.Build(GetTransientPackage(), Mat);
 	MyMeshes.Add(Name, TStrongObjectPtr<UStaticMesh>(M));
 	return M;
+}
+
+bool AWbSignals::LightsNow() const
+{
+	// the third age (FWbChain::Age() 2) on, and only once the art's colour lights are imported (no stand-in lights; the
+	// semaphores stay until then); signal.lights 1 forces them (stand-ins) for a test, 0 keeps the semaphores
+	if (!Game || !Game->Chain().IsAge() || Game->Chain().IsSandbox()) { return false; }
+	const FWbTurn& Tn = Game->Chain().Turn();
+	const bool bAge3 = Game->Chain().Age() >= 2 || (Tn.bSignals && !Tn.bReal && Tn.Serial > 0);     // (a script's staged turn into the third age too)
+	const float Force = FWbTune::Get().F(TEXT("signal.lights"), -1.0f);
+	if (Force >= 0.0f) { return Force > 0.5f && bAge3; }
+	return bAge3 && Game->Assets().HasArt(TEXT("sig_light_block"));
+}
+
+FVector AWbSignals::LightLampC() const
+{
+	// the lit lamp's middle in the colour light's frame (the art's contract, signal.light_lamp_cm; cm, the post's frame)
+	const FLinearColor C = FWbTune::Get().C(TEXT("signal.light_lamp_cm"), FLinearColor(-24.0f, 215.0f, 470.0f));
+	return FVector(C.R, C.G, C.B);
 }
 
 UMaterialInterface* AWbSignals::LampMaterial(bool bGreen)
@@ -366,6 +389,7 @@ void AWbSignals::ShowGhost(const TArray<wbg::SignalView>& Add, const TArray<wbg:
 	auto Put = [&](const wbg::SignalView& S, TMap<FName, TArray<FTransform>>& Into)
 	{
 		const FTransform P = ViewXf(S);
+		if (LightsNow()) { Into.FindOrAdd(LightNames[uint8(S.kind) % 6]).Add(P); return; }     // step 4a
 		Into.FindOrAdd(PostNames[uint8(S.kind) % 6]).Add(P);
 		Into.FindOrAdd(ArmName(uint8(S.kind))).Add(FTransform(FRotator(0, 0, 0), Spindle) * P);
 	};
@@ -436,7 +460,7 @@ void AWbSignals::Refresh(bool bAnimateNew)
 		if (H->bGreen != S.green)
 		{
 			H->bGreen = S.green;
-			if (!bFirst) { UWbAudio::OnSignalArm(H->Post.TransformPosition(Spindle), S.green); }     // sound-2 (the notes of step 1c-sound)
+			if (!bFirst && !LightsNow()) { UWbAudio::OnSignalArm(H->Post.TransformPosition(Spindle), S.green); }     // (step 4a: a colour light has no arm to clank)     // sound-2 (the notes of step 1c-sound)
 		}
 	}
 	for (auto It = Heads.CreateIterator(); It; ++It) { if (!Live.Contains(It.Key())) { It.RemoveCurrent(); } }
@@ -461,9 +485,49 @@ void AWbSignals::DrawHeads(float Dt)
 	}
 	TMap<FName, TArray<FTransform>> Xf;
 	TArray<FTransform> Red, Green, Back;
+	// step 4a: colour lights in the third age; at the turn into it the signals in view flick one after another, nearest
+	// the view's middle first, each with a tiny green blink and a relay's click (FWbTurn::bSignals, B.SignalsAt..End)
+	const bool bLights = LightsNow();
+	const FWbTurn& Tn = Game->Chain().Turn();
+	const bool bFlick = bLights && Tn.bOn && !Tn.bSkipped && Tn.bSignals && Tn.B.SignalsAt >= 0.0f;
+	if (Tn.Serial != FlickSerial)
+	{
+		FlickSerial = Tn.Serial;
+		FlickAt.Reset(); FlickHeard.Reset();
+		if (bFlick && Game->GetRig())
+		{
+			const FVector Focus = Game->GetRig()->GetView().Focus;
+			const double Near = Game->GetRig()->TilesAcross() * Wb::TileUU * 0.7;
+			TArray<TPair<double, uint64>> Order;
+			for (const auto& KV : Heads) { Order.Add({ FVector::Dist2D(KV.Value.Post.GetLocation(), Focus), KV.Key }); }
+			Order.Sort([](const TPair<double, uint64>& A, const TPair<double, uint64>& B) { return A.Key < B.Key; });
+			int32 InView = 0;
+			for (const auto& O : Order) { InView += O.Key < Near ? 1 : 0; }
+			const float S0 = Tn.B.SignalsAt, S1 = FMath::Max(Tn.B.SignalsAt, Tn.B.SignalsEnd);
+			for (int32 i = 0; i < Order.Num(); ++i)
+			{
+				const bool bIn = Order[i].Key < Near;
+				FlickAt.Add(Order[i].Value, bIn && InView > 1 ? S0 + (S1 - S0) * float(i) / float(InView - 1) : bIn ? S0 : S1);
+				if (!bIn) { FlickHeard.Add(Order[i].Value); }     // (out of view: no click)
+			}
+		}
+	}
 	for (auto& KV : Heads)
 	{
 		FHead& H = KV.Value;
+		bool bLight = bLights;
+		float Blink = 0.0f;
+		if (bFlick)
+		{
+			const float* At = FlickAt.Find(KV.Key);
+			const float Fa = At ? *At : Tn.B.SignalsAt;
+			bLight = Tn.T >= Fa;
+			if (bLight)
+			{
+				Blink = FMath::Clamp(1.0f - (Tn.T - Fa) / 0.3f, 0.0f, 1.0f);
+				if (!FlickHeard.Contains(KV.Key)) { FlickHeard.Add(KV.Key); UWbAudio::Cue(TEXT("age3/signal_click"), H.Post.TransformPosition(LampC), 0.5f, uint32(KV.Key)); }
+			}
+		}
 		// the arm: a spring towards its aspect (a real arm bounces on its counterweight)
 		const float Target = H.bGreen ? 1.0f : 0.0f;
 		const float Sub = 1.0f / 120.0f;
@@ -483,6 +547,18 @@ void AWbSignals::DrawHeads(float Dt)
 			Post.AddToTranslation(FVector(0, 0, Drop));
 			if (U >= 1.0f) { H.Born = -1.0f; }
 		}
+		if (bLight)
+		{
+			// the colour light (s4a-art's contract): its post and head, no arm; the aspect's own lit lamp mesh
+			// (sig_light_lamp_red / _green) at the post's frame, grown about its lens face as the view widens so it reads
+			// from far, as the semaphores' lamp; the flick's blink a moment of green a little larger
+			const bool bG = H.bGreen || Blink > 0.0f;
+			const FVector Lc = bG ? FVector(-24.0, 215.0, 445.0) : FVector(-24.0, 215.0, 495.0);
+			Xf.FindOrAdd(LightNames[H.Kind % 6]).Add(Post);
+			const float Ls = FMath::Max(1.0f, LampScale * FWbTune::Get().F(TEXT("signal.light_lamp_k"), 0.6f)) * (1.0f + 0.6f * Blink);
+			Xf.FindOrAdd(bG ? TEXT("sig_light_lamp_green") : TEXT("sig_light_lamp_red")).Add(FTransform(-Lc) * FTransform(FRotator::ZeroRotator, Lc, FVector(Ls)) * Post);
+			continue;
+		}
 		Xf.FindOrAdd(PostNames[H.Kind % 6]).Add(Post);
 		Xf.FindOrAdd(ArmName(H.Kind)).Add(FTransform(FRotator(0, 0, -ClearDeg * H.Arm), Spindle) * Post);
 		const FTransform Lamp = FTransform(-LampC) * FTransform(FRotator::ZeroRotator, LampC, FVector(LampScale)) * Post;
@@ -490,6 +566,7 @@ void AWbSignals::DrawHeads(float Dt)
 		Back.Add(FTransform(-LampC) * FTransform(FRotator::ZeroRotator, LampC, FVector(LampScale * 1.12f)) * Post);
 	}
 	for (const TCHAR* N : PostNames) { Xf.FindOrAdd(N); }
+	if (bLights) { for (const TCHAR* N : LightNames) { Xf.FindOrAdd(N); } Xf.FindOrAdd(TEXT("sig_light_lamp_red")); Xf.FindOrAdd(TEXT("sig_light_lamp_green")); }
 	Xf.FindOrAdd(TEXT("sg_block_arm"));
 	Xf.FindOrAdd(TEXT("sg_path_arm"));
 	for (auto& KV : Xf) { SetAll(Comp(KV.Key, Main, nullptr, true), KV.Value); }

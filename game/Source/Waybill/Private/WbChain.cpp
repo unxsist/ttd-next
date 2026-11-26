@@ -78,7 +78,22 @@ namespace
 			{ TEXT("veh_heavy_engine"), nullptr, TEXT("buy_13"), TEXT("trains") },                    // 27 the Heron
 			{ TEXT("veh_open_wagon"), TEXT("good_steel"), nullptr, nullptr },                         // 28 steel wagons
 			{ TEXT("train_long"), nullptr, nullptr, nullptr },                                        // 29 trains of 22 wagons
-			{ TEXT("age_3"), nullptr, nullptr, nullptr } };                                           // 30 the third age
+			{ TEXT("age_3"), nullptr, nullptr, nullptr },                                             // 30 the third age
+			{ TEXT("tool_works"), nullptr, TEXT("tool_works"), TEXT("tool_works") },                  // 31 founding (3b)
+			// step 4a: the third age (core Unlock 32..44, rule 26 shifted by Founding)
+			{ TEXT("works_oil_well"), TEXT("good_oil"), nullptr, nullptr },                           // 32 oil wells
+			{ TEXT("works_refinery"), TEXT("good_diesel"), nullptr, nullptr },                        // 33 refineries
+			{ TEXT("veh_tank_wagon"), nullptr, TEXT("buy_20"), TEXT("trains") },                      // 34 the tank wagon
+			{ TEXT("veh_wagtail"), nullptr, TEXT("buy_15"), TEXT("trains") },                         // 35 the Wagtail
+			{ TEXT("works_cement_works"), TEXT("good_cement"), nullptr, nullptr },                    // 36 the cement works wake
+			{ TEXT("node_deep_wells"), TEXT("good_oil"), nullptr, nullptr },                          // 37 deep wells
+			{ TEXT("town_wants"), TEXT("good_cement"), nullptr, nullptr },                            // 38 towns want cement
+			{ TEXT("veh_cement_hopper"), nullptr, TEXT("buy_21"), TEXT("trains") },                   // 39 the cement hopper
+			{ TEXT("veh_swift"), nullptr, TEXT("buy_16"), TEXT("trains") },                           // 40 the Swift
+			{ TEXT("veh_godwit"), nullptr, TEXT("buy_18"), TEXT("trains") },                          // 41 the Godwit
+			{ TEXT("pic_bridge_concrete"), nullptr, TEXT("bridge_kind_2"), TEXT("tool_bridge") },     // 42 the concrete viaduct
+			{ TEXT("node_bogie_wagons"), nullptr, nullptr, nullptr },                                  // 43 bogie wagons
+			{ TEXT("age_4"), nullptr, nullptr, nullptr } };                                           // 44 the fourth age
 		return U < UE_ARRAY_COUNT(Rows) ? &Rows[U] : nullptr;
 	}
 	void UnlockPictures(uint8 U, TArray<FName>& Out)
@@ -217,7 +232,7 @@ void FWbChain::Fill()
 		for (FWbGood& X : GoodsV)
 		{
 			X.bStock = X.Id == TEXT("timber") || X.Id == TEXT("coal") || X.Id == TEXT("iron") || X.Id == TEXT("bricks") || X.Id == TEXT("steel");     // step 3: bricks and steel
-			X.bFuel = X.Id == TEXT("coal");
+			X.bFuel = X.Id == TEXT("coal") || X.Id == TEXT("diesel");     // step 4a: diesel, the second fuel (rule 27)
 			X.bPeople = X.Id == TEXT("passengers");
 			GGoodPictures.Add(X.Picture);
 		}
@@ -236,7 +251,7 @@ void FWbChain::Fill()
 				else { G.MadeAtPicture = Pic; for (const wbg::GoodCount& T : Wk.takes) { G.MadeFrom.AddUnique(T.good); } }
 			}
 		}
-		for (uint8 K = 0; K < uint8(wbg::VehicleKind::Count); ++K)
+		for (uint8 K = 0; K < uint8(FMath::Min(int32(wbg::VehicleKind::Count), wbg::Core::vehicle_kind_count())); ++K)
 		{
 			uint8 Gd = 0; int32 Cap = 0;
 			if (!wbg::Core::vehicle_carries(wbg::VehicleKind(K), Gd, Cap) || !GoodsV.IsValidIndex(Gd)) { continue; }
@@ -403,12 +418,14 @@ void FWbChain::Fill()
 		for (const FWbWorksKind& Wk : WorksKindsV) { if (!bCamp && Wk.CoreKind == W.kind) { S.WorksKind = Wk.Index; } }
 		S.Source = W.kind == 0 ? 0 : W.kind == 2 ? 1 : W.kind == 3 ? 2 : W.kind == 5 ? 3 /* step 3: a clay pit */ : -1;
 		S.KindId = W.kind == 0 ? FName(TEXT("camp")) : W.kind == 2 ? FName(TEXT("pit")) : W.kind == 3 ? FName(TEXT("mine")) : FName(UTF8_TO_TCHAR(Kd.key.c_str()));
+		S.KindAge = W.age; S.PlacedAge = W.placed_age;     // step 4a
+		if (S.Source < 0 && bCamp && S.KindId == TEXT("oil_well")) { S.Source = 4; }     // step 4a: an oil well
 		S.Picture = bCamp ? FName(*(FString(TEXT("site_")) + S.KindId.ToString())) : FName(*(FString(TEXT("works_")) + S.KindId.ToString()));
 		// step 3: the clay pit's picture is the art's works_clay_pit (no site_ picture of its own)
 		if (bCamp && !FWbUiPictures::Get().Has(S.Picture)) { const FName Wp(*(FString(TEXT("works_")) + S.KindId.ToString())); if (FWbUiPictures::Get().Has(Wp)) { S.Picture = Wp; } }
 		S.Name = W.kind == 0 ? FString(TEXT("Camp")) : FString(UTF8_TO_TCHAR(Kd.name.c_str()));
 		S.Tiles = FIntRect(W.x, W.y, W.x + W.w, W.y + W.h);
-		S.Anchor = Anchor(S.Tiles, bCamp ? (W.kind == 2 ? 1500.0 : 900.0) : (W.kind == 4 || W.kind == 6 || W.kind == 7 ? 3200.0 : 2000.0));     // step 3: the brickworks' and steelworks' chimneys are tall
+		S.Anchor = Anchor(S.Tiles, bCamp ? (W.kind == 2 ? 1500.0 : 900.0) : (W.kind == 4 || W.kind == 6 || W.kind == 7 || W.kind == 9 || W.kind == 10 ? 3200.0 : 2000.0));     // step 3: the brickworks' and steelworks' chimneys are tall
 		const int32 Cap = Kd.pile_cap;
 		const int32 InCap = W.kind == 1 ? FMath::Max(Cap, 60) : wbg::Core::input_pile_shown();
 		for (const wbg::GoodCount& G : W.input) { S.Inputs.Add(Count(G.good, G.count, InCap)); }
@@ -676,6 +693,7 @@ FWbLock FWbChain::Lock(FName ActionId) const
 	uint8 Kind = 0;
 	uint32 Node = 0;
 	if (S == TEXT("good_bricks") && GoodsV.ContainsByPredicate([](const FWbGood& G) { return G.Id == TEXT("bricks") && G.bInPlay; })) { return L; }     // step 3: bricks are in play from the turn
+	if (S == TEXT("bridge_kind_2")) { Node = Game->Core().bridge_kind_locked_by(2); if (!Node) { return L; } L.bLocked = true; for (const FWbNode& N : NodesV) { if (N.CoreId == Node) { L.Node = N.Id; L.NodePicture = N.Picture; } } return L; }     // step 4a: the concrete viaduct
 	if (S == TEXT("bridge_kind_1")) { Node = Game->Core().bridge_kind_locked_by(1); if (!Node) { return L; } L.bLocked = true; for (const FWbNode& N : NodesV) { if (N.CoreId == Node) { L.Node = N.Id; L.NodePicture = N.Picture; } } return L; }     // step 3: the viaduct
 	if (S == TEXT("good_bricks")) { L.bLocked = true; L.Node = TEXT("brick_stone"); L.NodePicture = TEXT("node_brick_stone"); for (const FWbNode& N : NodesV) { if (N.Id.ToString().StartsWith(TEXT("brick"))) { L.Node = N.Id; L.NodePicture = N.Picture; } } return L; }
 	const int32 U = UnlockOf(S, Kind);

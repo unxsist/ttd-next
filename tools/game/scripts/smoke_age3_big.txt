@@ -1,0 +1,97 @@
+# smoke_age3, part: 6, 7 and 8: the Swift, the Godwit, the concrete viaduct, save and load, F8 (the notes of step 4a-third-age section 14; the parts run as separate tickets under eight
+# minutes each, the whole smoke_age3.txt once on the package). Ids as smoke_age3.txt's head.
+#   tools/game/run.sh age3 tools/game/scripts/<this file> --res 3440x1440 [--packaged]
+fixture age2gate
+play
+speed 1
+speed 4
+warp 8
+until agenow 3 0 300
+warp 1
+speed 1
+waitsec 2
+xkey Escape
+wait 4
+expect age_now = 3
+# ---- 6. the other nodes by the hook; the Swift, the Godwit, the concrete viaduct, cement to a town, flats ----
+hook open 25
+hook open 26
+hook open 27
+hook open 28
+hook open 29
+hook open 30
+wait 10
+expect nodeid 30 open
+hook grant steel 2000
+hook grant cement 2000
+chain opendepot3 any
+wait 6
+expect panel depot
+xmouse ui:depot_new
+xclick
+wait 4
+xmouse ui:buy_16
+xclick
+wait 4
+expect exec_ok
+expect lasttrain at 0 16
+expect lasttrain at 1 17
+expect lasttrain halves 1
+xkey Escape
+wait 3
+chain opendepot3 any
+wait 6
+expect panel depot
+xmouse ui:depot_new
+xclick
+wait 4
+xmouse ui:buy_18
+xclick
+wait 4
+expect lasttrain at 0 18
+expect lasttrain at 1 19
+expect lasttrain halves 1
+jshot age3_smoke_twins
+xkey Escape
+wait 2
+chain viaduct 14
+action tool_bridge
+wait 3
+action bridge_kind_2
+wait 3
+chain cam plan:via0 -40 30
+wait 6
+xdrag plan:via0 plan:via1 30
+wait 4
+expect exec_ok
+expect concrete bridges >= 1
+expect concrete piers >= 1
+chain cam plan:via0 -40 26
+waitsec 2
+jshot age3_smoke_viaduct
+xkey Escape
+wait 2
+expect flats >= 0
+# ---- 7. save, load: the same state ----
+speed 0
+savegame slot 1
+expect save slot_1 used
+mark hash saved3
+speed 1
+waitsec 2
+speed 0
+loadgame slot 1
+wait 10
+expect hash saved3
+expect age_now = 3
+expect nodeid 30 open
+expect stock cement >= 1
+# ---- 8. F8: the note opens and writes ----
+xkey F8
+wait 10
+jshot age3_smoke_f8
+xkey Escape
+wait 4
+expect screen none
+expect default_materials_max 0
+quit

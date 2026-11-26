@@ -47,7 +47,7 @@ struct RemoveTrack {
 };
 // 3 (docs/rules/24-the-second-age.md): a bridge's kind. Every placing rule is the same; the kind sets its price and
 // lock (a girder bridge as before; a brick viaduct: kCostViaductSpan bricks a tile, Unlock::Viaducts).
-enum class BridgeKind : uint8_t { Girder = 0, Viaduct = 1 };
+enum class BridgeKind : uint8_t { Girder = 0, Viaduct = 1, Concrete = 2 };  // 4a: the concrete viaduct
 struct BuildBridge {
   TileXY a, b;  // the two head tiles, on one row or column
   BridgeKind kind = BridgeKind::Girder;  // 3
@@ -267,6 +267,7 @@ enum class Reason : uint8_t {
   TenderWithEngine,   // "A tender goes with its engine."
   TrainFullLong,      // "A train can have at most 22 wagons."
   WorksOfMap,         // 3b: "This works belongs to the map." (a works of the map cannot be removed)
+  RearWithEngine,     // 4a: "The rear half goes with its engine." (a Swift's or Godwit's rear half)
   Count
 };
 // One English sentence per reason; the game translates the whole sentence.

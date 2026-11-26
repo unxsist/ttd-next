@@ -79,6 +79,8 @@ bool FWbSaveUi::Action(UWbGame* Game, const FString& S)
 	if (S.StartsWith(TEXT("saves_ask_delete_"))) { GAsk = FCString::Atoi(*S.RightChop(17)); GAskDelete = true; return true; }
 	if (S == TEXT("saves_ready_gate")) { Close(Game); Game->Action(TEXT("load_ready_gate")); return true; }     // step 3 round 2 (item 11)
 	if (S == TEXT("saves_ready_late")) { Close(Game); Game->Action(TEXT("load_ready_late")); return true; }
+	if (S == TEXT("saves_ready_age3_turn")) { Close(Game); Game->Action(TEXT("load_ready_age3_turn")); return true; }     // step 4a
+	if (S == TEXT("saves_ready_age3_town")) { Close(Game); Game->Action(TEXT("load_ready_age3_town")); return true; }
 	if (S.StartsWith(TEXT("saves_pick_")))
 	{
 		const int32 Slot = FCString::Atoi(*S.RightChop(11));
@@ -158,11 +160,14 @@ void FWbPanels::SaveScreen()
 	if (!GSaving) { Rows.Sort([](const FWbAgeSave& A, const FWbAgeSave& B) { return A.When > B.When; }); }
 	// step 3 round 2 : loading, first of all: the game shipped with the build, "The first age,
 	// at its gate" (a card of its own: the age's ticket art, a ticket badge, no date, no bin; never the player's)
-	const int32 ReadySlot = -100, ReadyLate = -101;
+	const int32 ReadySlot = -100, ReadyLate = -101, Ready3Turn = -102, Ready3Town = -103;
 	if (!GSaving)
 	{
 		FWbAgeSave Rd; Rd.Slot = ReadySlot; Rd.bUsed = true; Rd.Name = WbT(TEXT("The first age, at its gate")); Rows.Insert(Rd, 0);
 		if (FPaths::FileExists(Wb::DataDir() / TEXT("save_s3b_age2_engines.hex"))) { FWbAgeSave Rl; Rl.Slot = ReadyLate; Rl.bUsed = true; Rl.Name = WbT(TEXT("The second age, its engines")); Rows.Insert(Rl, 1); }
+		// step 4a (section 14): the third age's two at the head of the load screen
+		if (FWbChain::HasReady3(4)) { FWbAgeSave R3; R3.Slot = Ready3Town; R3.bUsed = true; R3.Name = WbT(TEXT("The third age")); Rows.Insert(R3, 0); }
+		if (FWbChain::HasReady3(3)) { FWbAgeSave R3; R3.Slot = Ready3Turn; R3.bUsed = true; R3.Name = WbT(TEXT("The third age begins")); Rows.Insert(R3, 0); }
 	}
 	const int32 N = Rows.Num();
 	const FWbRect Screen(0.0f, 0.0f, H.W, H.H);
@@ -212,10 +217,11 @@ void FWbPanels::SaveScreen()
 		if (R.B() < Cr.Y + HeadH - 10.0f || R.Y > Cr.B()) { continue; }
 		const float Rad = GWbTicket ? 0.0f : D.L.Radius;     // ticket: square pictures inside a notched card
 		const FWbAgeSave& Sv = Rows[i];
-		if (Sv.Slot == ReadySlot || Sv.Slot == ReadyLate)
+		if (Sv.Slot == ReadySlot || Sv.Slot == ReadyLate || Sv.Slot == Ready3Turn || Sv.Slot == Ready3Town)
 		{
-			const bool bLate = Sv.Slot == ReadyLate;
-			const FName Rid(bLate ? TEXT("saves_ready_late") : TEXT("saves_ready_gate"));
+			const bool bLate = Sv.Slot == ReadyLate || Sv.Slot == Ready3Town;     // a game well into its age (its engines below)
+			const bool b3 = Sv.Slot == Ready3Turn || Sv.Slot == Ready3Town;     // step 4a
+			const FName Rid(Sv.Slot == Ready3Turn ? TEXT("saves_ready_age3_turn") : Sv.Slot == Ready3Town ? TEXT("saves_ready_age3_town") : bLate ? TEXT("saves_ready_late") : TEXT("saves_ready_gate"));
 			const EWbLook Rs = H.Hit(Rid, R, false, false);
 			const bool bRh = Rs == EWbLook::Hover || Rs == EWbLook::Pressed;
 			CtlBegin(R);
@@ -226,7 +232,7 @@ void FWbPanels::SaveScreen()
 			D.FillR(Pr, D.L.WellPress, FVector4f(Rad, Rad, 0.0f, 0.0f));
 			// the second age's ticket (the turn this game is for), at its own aspect inside the picture
 			{
-				const FName Art(bLate ? TEXT("pic_veh_express_engine") : TEXT("age_ticket_2"));
+				const FName Art(b3 ? (bLate ? TEXT("pic_veh_swift") : TEXT("age_ticket_3")) : bLate ? TEXT("pic_veh_express_engine") : TEXT("age_ticket_2"));
 				const float Asp = FMath::Max(0.2f, FWbUiPictures::Get().Aspect(Art));
 				float Ph = Pr.H - 16.0f, Pw = Ph * Asp;
 				if (Pw > Pr.W - 16.0f) { Pw = Pr.W - 16.0f; Ph = Pw / Asp; }
@@ -245,14 +251,20 @@ void FWbPanels::SaveScreen()
 				const FWbRect Ap(R.X + 12.0f, By + (InfoH - 28.0f) * 0.5f, 40.0f, 28.0f);
 				D.Fill(Ap, D.L.AccentWash, GWbTicket ? 0.0f : 14.0f);
 				D.Stroke(Ap, D.L.Accent, GWbTicket ? 0.0f : 14.0f, 1.5f, false);
-				D.TextBox(Ap.X, Ap.Y, Ap.H, bLate ? TEXT("II") : TEXT("I"), D.L.Number(15.0f), D.L.Accent, Ap.W, 0.5f);
+				D.TextBox(Ap.X, Ap.Y, Ap.H, b3 ? (bLate ? TEXT("III") : TEXT("II")) : bLate ? TEXT("II") : TEXT("I"), D.L.Number(15.0f), D.L.Accent, Ap.W, 0.5f);
 				D.TextBox(Ap.R() + 12.0f, By, InfoH, Sv.Name, D.L.Name(14.0f), D.L.Ink);
 				D.Leader(R.X + 12.0f, R.R() - 12.0f, Pr.B() + InfoH);
 				if (!bLate)
 				{
 					BoldIcon(TEXT("fast"), R.X + 14.0f, Pr.B() + InfoH + (StockH - 18.0f) * 0.5f, 18.0f, D.L.Accent);
 					D.IconBold(FName(TEXT("arrow_right")), R.X + 40.0f, Pr.B() + InfoH + (StockH - 12.0f) * 0.5f, 12.0f, D.L.Ink2, 0.5f);
-					D.TextBox(R.X + 58.0f, Pr.B() + InfoH, StockH, TEXT("II"), D.L.Number(15.0f), D.L.Accent);
+					D.TextBox(R.X + 58.0f, Pr.B() + InfoH, StockH, b3 ? TEXT("III") : TEXT("II"), D.L.Number(15.0f), D.L.Accent);
+				}
+				else if (b3)
+				{
+					// step 4a: the diesels it has running: the Wagtail and the Swift, side pictures
+					Pic(TEXT("side_veh_wagtail"), FWbRect(R.X + 12.0f, Pr.B() + InfoH + 6.0f, 70.0f, StockH - 12.0f), 1.0f, true);
+					Pic(TEXT("side_veh_swift"), FWbRect(R.X + 90.0f, Pr.B() + InfoH + 6.0f, 70.0f, StockH - 12.0f), 1.0f, true);
 				}
 				else
 				{

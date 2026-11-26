@@ -141,9 +141,9 @@ void FWbHud::Bar()
 			const FWbTurn& Tn = Ch.Turn();
 			int32 Ai = Ch.Age();
 			float K = 1.0f;
-			if (Tn.bOn && !Tn.bSkipped && Tn.T < 6.4f)
+			if (Tn.bOn && !Tn.bSkipped && Tn.T < Tn.B.ResearchAt + 0.4f)
 			{
-				const float U = FMath::Clamp((Tn.T - 6.0f) / 0.4f, 0.0f, 1.0f);
+				const float U = FMath::Clamp((Tn.T - Tn.B.ResearchAt) / 0.4f, 0.0f, 1.0f);
 				Ai = U < 0.5f ? Tn.Age - 1 : Tn.Age;
 				K = U > 0.0f ? FMath::Max(0.05f, FMath::Abs(1.0f - 2.0f * U)) : 1.0f;
 			}
@@ -280,6 +280,8 @@ void FWbHud::BarTray()
 		const FWbLock Vl = Ch.Lock(TEXT("bridge_kind_1"));
 		Tiles.Add({ TEXT("bridge_kind_0"), FWbUiPictures::Get().Has(TEXT("pic_bridge_girder")) ? FName(TEXT("pic_bridge_girder")) : FName(TEXT("pic_bridge")), TEXT("bridge"), TEXT("Girder bridge"), FString(), T.BridgeKind == 0, FWbLock() });
 		Tiles.Add({ TEXT("bridge_kind_1"), TEXT("pic_viaduct"), TEXT("bridge"), TEXT("Brick viaduct"), FString(), T.BridgeKind == 1, Vl });
+		// step 4a: the concrete viaduct, the third kind (locked until Concrete viaducts), from the third age on
+		if (Ch.Age() >= 2) { Tiles.Add({ TEXT("bridge_kind_2"), FWbUiPictures::Get().Has(TEXT("pic_bridge_concrete")) ? FName(TEXT("pic_bridge_concrete")) : FName(TEXT("pic_viaduct")), TEXT("bridge"), TEXT("Concrete viaduct"), FString(), T.BridgeKind == 2, Ch.Lock(TEXT("bridge_kind_2")) }); }
 		if (!Vl.bLocked && T.BridgeKind == 0 && T.IsDragging() && T.bHover && FMath::Max(FMath::Abs(T.HoverTile.X - T.DragStartTile().X), FMath::Abs(T.HoverTile.Y - T.DragStartTile().Y)) > 10) { GuideGlows.Add(TEXT("bridge_kind_1")); BridgeGlow = true; }
 	}
 	// ui-alive: a tray folding out or in is heard (once, as the motion starts)

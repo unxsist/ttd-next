@@ -147,6 +147,7 @@ private:
 	{
 		float LastTrav = -1.0f, Phase = 0.0f, JointAcc = 0.0f, LastSpeed = 0.0f, Gain = 0.0f;
 		bool bStanding = false, bBraked = false, bKnown = false, bInDepot = false, bEngine = false;
+		bool bDiesel = false, bCrawl = false;     // s3b: the third age's diesels (their engine note, their horn)
 		double WhistleAt = -100.0, TootAt = -100.0;
 		int32 Beat = 0;
 		FVector Pos = FVector::ZeroVector;
@@ -184,6 +185,9 @@ private:
 	TArray<float> BedVol;
 	TArray<float> HissVol;
 	TArray<uint32> HissTrain;
+	UPROPERTY(Transient) TArray<TObjectPtr<UAudioComponent>> Run;     // s3b: a diesel's engine note per voice
+	TArray<float> RunVol;
+	TArray<bool> RunCrawl;
 	TMap<FString, int32> LastPick;
 	TMap<FString, double> LastPlayed;
 	TMap<uint32, FEar> Ears;
@@ -207,6 +211,15 @@ private:
 	double DuckUntil = 0.0;
 	float DuckDepth = 0.0f;
 	bool bTurnMusic = false;          // step 3: the turn's music is wanted
+	// s3b: the playlists per age (PickTune); the tune last played (never twice running); the first tune after entering a
+	// game is the age's own; when the tune started (measuring) and the next music line of the recording
+	USoundWave* PickTune(int32 Age);
+	FString LastTune;
+	bool bMusicFirstDone = false;
+	bool bMusicAwaitEnd = false;      // s3b: the rest begins when the tune has really ended
+	bool bMusicSeenPlaying = false;   // ... and was seen playing first
+	double MusicStartedAt = 0.0;
+	double MusicLogAt = 0.0;
 	double TurnMusicSince = 0.0;
 	// -wbaudiotour (measuring, the notes of step 2b-sound): every new sound in turn at the view's middle, then two minutes of
 	// simulated callers at busy cadences, each step marked in the recording's events

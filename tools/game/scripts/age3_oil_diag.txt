@@ -135,23 +135,13 @@ wait 4
 jshot age3_smoke_oil_train
 speed 4
 warp 20
-until unload 23 0 240
+waitsec 180
 warp 1
-speed 1
+speed 0
 chain cam plan:ob0 -40 16
 waitsec 3
-jshot diag_at_b
+jshot diag_after_180s
 expect waiting station 46 oil >= 0
-waitsec 1
-warp 20
-speed 4
-waitsec 30
-warp 1
-speed 1
-chain cam plan:ob0 -40 16
-waitsec 3
-jshot diag_at_b2
-chain cam works:refinery -40 16
-waitsec 3
-jshot diag_refinery
+expect works refinery count >= 1
+savegame slot 7
 quit

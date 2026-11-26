@@ -604,7 +604,7 @@ void UWbGame::TickKeys(float Dt)
 	if (Down(EKeys::S) || Down(EKeys::Down)) { Dir.Y -= 1; }
 	if (Down(EKeys::D) || Down(EKeys::Right)) { Dir.X += 1; }
 	if (Down(EKeys::A) || Down(EKeys::Left)) { Dir.X -= 1; }
-	if (!Dir.IsNearlyZero()) { Rig->PanKeys(Dir.GetSafeNormal(), Dt); bFollow = false; }
+	if (!Dir.IsNearlyZero()) { Rig->PanKeys(Dir.GetSafeNormal(), Dt); bFollow = false; LastCamAt = FPlatformTime::Seconds(); }
 }
 
 void UWbGame::Tick(float DeltaTime)
@@ -713,7 +713,7 @@ bool UWbGame::OnMouse(int32 Kind, int32 Button, const FVector2f& Px, bool bCtrl,
 		// step 3: a left click on the world while the turn of an age plays skips it to its end (and does what it does)
 		if (Button == 0 && ChainPtr && ChainPtr->Turn().bOn) { ChainPtr->TurnSkip(); }
 		if (Button == 0) { if (ToolsPtr->GetTool() == EWbTool::None) { ClickWorld(); } else { ToolsPtr->Press(bCtrl); } }
-		else if (Button == 1) { bRightDrag = true; DragFrom = Px; DragMoved = 0.0f; Rig->BeginGrab(Px); bFollow = false; }
+		else if (Button == 1) { bRightDrag = true; DragFrom = Px; DragMoved = 0.0f; Rig->BeginGrab(Px); bFollow = false; LastCamAt = FPlatformTime::Seconds(); }
 		else if (Button == 2) { bMiddleDrag = true; Rig->BeginTurn(Px); }
 		return true;
 	}
@@ -742,6 +742,7 @@ bool UWbGame::OnWheel(float Delta, const FVector2f& Px)
 	if (Screen != EWbScreen::None) { return true; }
 	if (HudPtr->WantsPointer(Px)) { HudPtr->Wheel(Delta); return true; }
 	Rig->ZoomAt(Delta, Px);
+	LastCamAt = FPlatformTime::Seconds();
 	return true;
 }
 
@@ -828,8 +829,8 @@ bool UWbGame::OnKey(const FKey& Key, bool bDown, bool bCtrl, bool bShift, bool b
 	else if (Key == EKeys::SpaceBar) { SetSpeed(Speed == 0 ? 1 : 0); }
 	else if (Key == EKeys::Tab) { SetSpeed(Speed == 4 ? 1 : 4); }
 	else if (Key == EKeys::One) { SetSpeed(1); }
-	else if (Key == EKeys::Q) { Rig->TurnStep(-1); }
-	else if (Key == EKeys::E) { Rig->TurnStep(1); }
+	else if (Key == EKeys::Q) { Rig->TurnStep(-1); LastCamAt = FPlatformTime::Seconds(); }
+	else if (Key == EKeys::E) { Rig->TurnStep(1); LastCamAt = FPlatformTime::Seconds(); }
 	else if (Key == EKeys::W || Key == EKeys::A || Key == EKeys::S || Key == EKeys::D || Key == EKeys::Up || Key == EKeys::Down || Key == EKeys::Left || Key == EKeys::Right) { return true; }
 	else { return false; }
 	return true;
@@ -1119,11 +1120,13 @@ void UWbGame::Action(FName Id)
 	else if (S == TEXT("speed_4")) { SetSpeed(4); }
 	else if ((S == TEXT("newmap") || S == TEXT("menu_newmap")) && !ScriptPtr && AWbWarmup::Enabled())
 	{
+		AWbWorld::bPlayerMap = true;     // 3b: the player's map (camps, mines, works), script run or not
 		// first-view: the new map is made behind the loading screen, then the camera eases in
 		Warmup->Begin(uint64(FDateTime::UtcNow().GetTicks() % 1000000007ull), true);
 	}
 	else if (S == TEXT("newmap") || S == TEXT("menu_newmap"))
 	{
+		AWbWorld::bPlayerMap = true;     // 3b: the player's map (camps, mines, works), script run or not
 		// A new seed each time: the clock picks it (the core's own generator then makes the map from it).
 		NewMap(uint64(FDateTime::UtcNow().GetTicks() % 1000000007ull));
 		EnterGame();

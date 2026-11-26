@@ -960,7 +960,7 @@ public:
 	/** step 3 round 2: the good the guide's next purchase lacks (its tray well pulses red); -1 none. Set by the guide. */
 	int32 ShortGoodV = -1;
 	/** 3b: the guide's lead tested against the stock (GuardPay, WbChainAge.cpp): a click that would be refused never glows. */
-	void GuardPay();
+	void GuardPay(); void MapWorksLead(); void WaitingCopy(FWbGuide& Gd);
 	/** 3b: lead, then let go (LineNo): the guide's ghosts only on the first line. */
 	void LetGo();
 	/** At quit and when leaving a game: an autosave if anything was played since the last. */

@@ -498,6 +498,7 @@ void FWbHud::Paint(FSlateWindowElementList& Out, int32& Layer, const FVector2f& 
 	if (GWbTicket && Game) { static uint32 TuneRev = 0; if (TuneRev != FWbTune::Get().Revision) { TuneRev = FWbTune::Get().Revision; D.L.PaperA = FWbTune::Get().F(TEXT("ui.paper"), 1.0f); GWbTicketDbg = int32(FWbTune::Get().F(TEXT("ui.ticket_dbg"), 0.0f)); } }     // ticket: the grain's strength, live
 	PrevCtls = MoveTemp(Ctls); Ctls.Reset();
 	PrevPanes = MoveTemp(Panes); Panes.Reset();
+	PrevMapPins = MoveTemp(MapPins); MapPins.Reset(); PrevEdgePins = EdgePins; EdgePins = 0;     // 3b
 	bHoverTip = false;
 	const bool bLoading = Game->GetWarmup() && Game->GetWarmup()->IsBusy();     // first-view: the loading screen covers all
 	if (!bHidden && !bClean && !bLoading)

@@ -1,0 +1,71 @@
+# s3b-game-c1 (the blind tester: the first view showed neither the camp nor the sawmill): the player's New map on nine
+# seeds (1, 3, 7, 36 and five more); on each the first view holds the start camp with its pin whole, clear of every
+# panel (no pin at the edge), the guide at serve_camp. A still of each first screen.
+#   tools/game/run.sh fv tools/game/scripts/first_views.txt --res 3440x1440
+world camps 1
+world mines 1
+world works 1
+newmap_player 1
+waitsec 9
+speed 1
+expect guide serve_camp
+expect pins_edge 0
+expect pins_safe
+jshot fv_seed_1
+newmap_player 3
+waitsec 9
+speed 1
+expect guide serve_camp
+expect pins_edge 0
+expect pins_safe
+jshot fv_seed_3
+newmap_player 7
+waitsec 9
+speed 1
+expect guide serve_camp
+expect pins_edge 0
+expect pins_safe
+jshot fv_seed_7
+newmap_player 36
+waitsec 9
+speed 1
+expect guide serve_camp
+expect pins_edge 0
+expect pins_safe
+jshot fv_seed_36
+newmap_player 11
+waitsec 9
+speed 1
+expect guide serve_camp
+expect pins_edge 0
+expect pins_safe
+jshot fv_seed_11
+newmap_player 19
+waitsec 9
+speed 1
+expect guide serve_camp
+expect pins_edge 0
+expect pins_safe
+jshot fv_seed_19
+newmap_player 23
+waitsec 9
+speed 1
+expect guide serve_camp
+expect pins_edge 0
+expect pins_safe
+jshot fv_seed_23
+newmap_player 42
+waitsec 9
+speed 1
+expect guide serve_camp
+expect pins_edge 0
+expect pins_safe
+jshot fv_seed_42
+newmap_player 58
+waitsec 9
+speed 1
+expect guide serve_camp
+expect pins_edge 0
+expect pins_safe
+jshot fv_seed_58
+quit

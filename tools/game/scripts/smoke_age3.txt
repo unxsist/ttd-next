@@ -102,9 +102,7 @@ wait 4
 xclick
 expect exec_ok
 tool none
-xmouse plan:odepot
-wait 4
-xclick
+chain opendepot3 o
 wait 6
 expect panel depot
 xmouse ui:depot_new
@@ -167,8 +165,7 @@ expect nodeid 23 open
 expect stock diesel >= 1
 # the Wagtail, bought in the depot's panel (100 steel), on a second train
 hook grant steel 400
-xmouse plan:odepot
-xclick
+chain opendepot3 o
 wait 6
 expect panel depot
 xmouse ui:depot_new
@@ -283,8 +280,7 @@ wait 10
 expect nodeid 30 open
 hook grant steel 2000
 hook grant cement 2000
-xmouse plan:odepot
-xclick
+chain opendepot3 o
 wait 6
 expect panel depot
 xmouse ui:depot_new

@@ -242,6 +242,19 @@ private:
 	double Now = 0.0;
 	TArray<FCtl> Ctls, PrevCtls;
 	TArray<FWbRect> Panes, PrevPanes;
+	// 3b (the blind tester): the map's pins of the last frame (whole rects) and how many waited at the screen's edge;
+	// the safe area they keep to; the first line's glide to a pinned thing off screen
+	TArray<FWbRect> MapPins, PrevMapPins;
+	int32 EdgePins = 0, PrevEdgePins = 0;
+	bool bPinMapNow = false;
+	FString AutoCamKey; double AutoCamOffAt = 0.0; bool bAutoCamDone = false;
+	bool InSafeArea(const FWbRect& R) const;
+	void AutoCam(const FVector& MarkAt);
+public:
+	/** 3b: script checks: the map's pins of the last frame whole and clear of every panel; how many at the edge. */
+	bool PinsSafe(FString& Why) const;
+	int32 PinsAtEdge() const { return PrevEdgePins; }
+private:
 	FVector2f MouseRef = FVector2f(-1000, -1000);    // reference pixels
 	FName Pressed;
 	FName HoverId;

@@ -252,7 +252,11 @@ void FWbHud::GuideMarkOne(const FVector& MarkAt, const FIntRect& MarkTiles, int3
 	const float B = 0.5f + 0.5f * FMath::Sin(float(Now) * 2.0f * PI / 1.7f + float(Index) * 1.3f);
 	const FIntRect& T = MarkTiles;
 	FVector2f P;
-	const bool bOn = Game->GetRig()->Project(MarkAt, P) && P.X / Scale > 30.0f && P.X / Scale < W - 30.0f && P.Y / Scale > 30.0f && P.Y / Scale < H - 30.0f;
+	// 3b (the blind tester): on screen means where the whole pin stands clear of the tray, the cards, the bar and the
+	// panels (a place under the tray counted as on screen, and its pin was drawn behind it)
+	const bool bProjOn = Game->GetRig()->Project(MarkAt, P);
+	const bool bOn = bProjOn && InSafeArea(FWbRect(P.X / Scale - 22.0f, P.Y / Scale - 170.0f, 44.0f, 174.0f));
+	if (Index == 0) { AutoCam(MarkAt); }
 	if (!bOn)
 	{
 		FVector2f Q;
@@ -289,7 +293,7 @@ void FWbHud::GuideMarkOne(const FVector& MarkAt, const FIntRect& MarkTiles, int3
 		{
 			FVector2f Best = bA ? Pa : Pb;
 			if (bA && bB && bSign) { Best = FVector2f::DistSquared(Pa, Sg) >= FVector2f::DistSquared(Pb, Sg) ? Pa : Pb; }
-			Pin(Best / Scale, Index);
+			bPinMapNow = true; Pin(Best / Scale, Index); bPinMapNow = false;
 			return;
 		}
 	}
@@ -301,7 +305,62 @@ void FWbHud::GuideMarkOne(const FVector& MarkAt, const FIntRect& MarkTiles, int3
 			TipY = FMath::Min(TipY, Cp.Y / Scale - 28.0f - 10.0f);
 		}
 	}
-	Pin(FVector2f(P.X, TipY), Index);
+	bPinMapNow = true; Pin(FVector2f(P.X, TipY), Index); bPinMapNow = false;
+}
+
+bool FWbHud::InSafeArea(const FWbRect& R) const
+{
+	// whole on the screen, above the bar, and clear of every large pane of the last frame (the tray, the goal card, the
+	// panels, the news; the small chips over camps and works are not in the way of a pin)
+	const FWbLook& L = D.L;
+	const float BarTop = H - L.BarBottom - L.BarBtn - 2.0f * L.BarPad;
+	if (R.X < 8.0f || R.Y < 8.0f || R.R() > W - 8.0f || R.B() > BarTop - 6.0f) { return false; }
+	for (const FWbRect& O : PrevPanes)
+	{
+		if (O.W * O.H < 20000.0f || O.W >= W - 1.0f) { continue; }     // a chip, or a screen-wide pane (the title's, a scrim)
+		if (R.X < O.R() && R.R() > O.X && R.Y < O.B() && R.B() > O.Y) { return false; }
+	}
+	return true;
+}
+
+bool FWbHud::PinsSafe(FString& Why) const
+{
+	for (const FWbRect& R : PrevMapPins)
+	{
+		if (!InSafeArea(R)) { Why = FString::Printf(TEXT("a pin at %.0f,%.0f %.0fx%.0f is cut off or under a panel"), R.X, R.Y, R.W, R.H); return false; }
+	}
+	Why = FString::Printf(TEXT("%d pins whole and clear (%d at the edge)"), PrevMapPins.Num(), PrevEdgePins);
+	return true;
+}
+
+void FWbHud::AutoCam(const FVector& MarkAt)
+{
+	// 3b (the blind tester: the sawmill off screen, the camera never moved): on the first line, when the pinned thing is
+	// off screen and the player has not moved the camera for a few seconds, the camera glides to hold both where it
+	// looks now (the thing just built) and the pinned thing; once a step; any camera input takes over at once
+	AWbCameraRig* Rig = Game->GetRig();
+	const FWbGuide& Gd = Game->Chain().Guide();
+	if (!Rig || Gd.LineNo != 1 || Gd.PayGood >= 0 || Gd.Step == FName(TEXT("first_wait")) || Game->Panel != EWbPanel::None) { return; }
+	FVector2f P;
+	const bool bOn = Rig->Project(MarkAt, P) && InSafeArea(FWbRect(P.X / Scale - 22.0f, P.Y / Scale - 170.0f, 44.0f, 174.0f));
+	const double Tn = FPlatformTime::Seconds();
+	const FString Key = Gd.Step.ToString() + FString::Printf(TEXT("@%.0f,%.0f"), MarkAt.X, MarkAt.Y);
+	if (Key != AutoCamKey) { AutoCamKey = Key; AutoCamOffAt = Tn; bAutoCamDone = false; }
+	if (bOn) { AutoCamOffAt = Tn; return; }
+	if (bAutoCamDone || Tn - FMath::Max(AutoCamOffAt, Game->LastCamAt) < FWbTune::Get().F(TEXT("first.autocam_s"), 3.0f)) { return; }
+	bAutoCamDone = true;
+	const FVector F = Rig->GetView().Focus;
+	const FVector2D Dv((MarkAt.X - F.X) / Wb::TileUU, (MarkAt.Y - F.Y) / Wb::TileUU);
+	const double Dt = Dv.Size();
+	const double Share = FWbTune::Get().F(TEXT("first.camp_share_tiles"), 24.0f);
+	const FVector2D To = Dt <= Share ? Dv * 0.5 : Dv - Dv.GetSafeNormal() * FMath::Min(6.0, Dt * 0.25);
+	FWbView& Tg = Rig->Target();
+	Tg.Focus.X = F.X + To.X * Wb::TileUU; Tg.Focus.Y = F.Y + To.Y * Wb::TileUU;
+	// far apart: a little wider, so both stand in the view (at most first.autocam_tiles across)
+	const double Need = FMath::Min(double(FWbTune::Get().F(TEXT("first.autocam_tiles"), 56.0f)), Dt * 1.5 + 12.0);
+	const double Across = Rig->TilesAcross();
+	if (Dt <= Share && Need > Across && Across > 1.0) { Tg.Dist *= Need / Across; }
+	UE_LOG(LogWb, Display, TEXT("LogWb: guide: the camera glides to the pinned thing (%s, %.0f tiles away)"), *Gd.Step.ToString(), Dt);
 }
 
 bool FWbHud::GuidePinAt(int32 I, FVector& Out) const
@@ -366,6 +425,7 @@ void FWbHud::Pin(FVector2f Tip, int32 Index, float Alpha, bool bUp)
 	const FVector2f T(Tip.X, Tip.Y - Bob * Sg);
 	const float Hr = 16.5f, Stem = 24.0f;
 	const FVector2f Hc(T.X, T.Y - (Stem + Hr) * Sg);
+	if (bPinMapNow) { MapPins.Add(bUp ? FWbRect(Tip.X - Hr - 4.0f, Tip.Y, 2.0f * Hr + 8.0f, Stem + 2.0f * Hr + 16.0f) : FWbRect(Tip.X - Hr - 4.0f, Tip.Y - Stem - 2.0f * Hr - 14.0f, 2.0f * Hr + 8.0f, Stem + 2.0f * Hr + 18.0f)); }
 	D.PushXf(FVector2f(0, 0), 1.0f, FVector2f(0, 0), Alpha);
 	// its shadow on what it points at, smaller and fainter as it rises
 	const float Sw = 13.0f - 5.0f * B;
@@ -399,10 +459,15 @@ void FWbHud::PinEdge(FVector2f Toward, FName Id, int32 Index)
 	// 3b: never behind or on the bar (a pin waiting at the bottom edge stood on the Land button, seen at lay_track): the
 	// bottom edge is the bar's top, with room for the pin over the disc
 	const float BarTop = H - L.BarBottom - L.BarBtn - 2.0f * L.BarPad;
-	const float Mx = W * 0.5f - 56.0f, MyUp = H * 0.5f - 56.0f, MyDown = BarTop - 40.0f - H * 0.5f;
+	// (s3b-game-c, the blind tester: a pin at the top-left edge was cut in half behind the stock tray) the whole marker,
+	// the pin over the disc and the arrow, stays inside the safe area: margins that keep it whole, then along the way
+	// toward the middle until it is clear of every panel
+	const float Mx = W * 0.5f - 60.0f, MyUp = H * 0.5f - 76.0f, MyDown = BarTop - 44.0f - H * 0.5f;
 	const float My = Toward.Y > 0.0f ? MyDown : MyUp;
 	const float K = FMath::Min(Mx / FMath::Max(1e-3f, FMath::Abs(Toward.X)), My / FMath::Max(1e-3f, FMath::Abs(Toward.Y)));
-	const FVector2f E = C + Toward * K;
+	FVector2f E = C + Toward * K;
+	auto Marker = [](const FVector2f& At) { return FWbRect(At.X - 36.0f, At.Y - 60.0f, 72.0f, 96.0f); };
+	for (int32 Step = 1; Step <= 24 && !InSafeArea(Marker(E)); ++Step) { E = C + Toward * K * (1.0f - 0.04f * float(Step)); }
 	FVector2f Dv = Toward; Dv.Normalize();
 	const FVector2f Nv(-Dv.Y, Dv.X);
 	const FWbRect Disc(E.X - 22.0f, E.Y - 22.0f, 44.0f, 44.0f);
@@ -414,7 +479,8 @@ void FWbHud::PinEdge(FVector2f Toward, FName Id, int32 Index)
 	const FVector2f A = E + Dv * 32.0f;
 	D.Lines({ A - Dv * 10.0f + Nv * 9.0f, A, A - Dv * 10.0f - Nv * 9.0f }, PinEdgeColor(), 5.5f);
 	D.Lines({ A - Dv * 10.0f + Nv * 9.0f, A, A - Dv * 10.0f - Nv * 9.0f }, PinColor(), 3.4f);
-	Pin(FVector2f(E.X, E.Y + 14.0f), Index, 1.0f);
+	bPinMapNow = true; Pin(FVector2f(E.X, E.Y + 14.0f), Index, 1.0f); bPinMapNow = false;
+	++EdgePins;
 	Panes.Add(Disc);
 }
 

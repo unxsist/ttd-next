@@ -453,7 +453,7 @@ void AWbChainDraw::TickDraw(float Dt)
 		{
 			for (const auto& KV : Pass == 0 ? Tn.Sources : Tn.Works)
 			{
-				if (Tn.T < KV.Value) { TurnHidden.Add(KV.Key); bSettling = true; continue; }
+				if (Tn.T < KV.Value) { TurnHidden.Add(KV.Key); continue; }     // (step 4a: no rebuild every frame while they wait: the key counts them)
 				if (TurnLanded.Contains(KV.Key)) { continue; }
 				TurnLanded.Add(KV.Key);
 				const FWbSite* S = Ch.Site(Pass == 0 ? EWbSiteKind::Source : EWbSiteKind::Works, KV.Key);

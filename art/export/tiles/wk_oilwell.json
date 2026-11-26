@@ -1,25 +1,27 @@
 {
  "id": "wk_oilwell",
  "glb": "tiles/wk_oilwell.glb",
- "tris": 6558,
+ "tris": 6552,
  "bounds_m": {
   "min": [
-   -15.565,
-   -15.565,
+   -15.4,
+   -15.4,
    -0.3
   ],
   "max": [
    15.69,
-   15.565,
+   15.4,
    9.2745
   ]
  },
  "slots": [
   "wk_gravel",
-  "tw_wood",
+  "wk_kerb",
+  "wk_fence_pale",
   "wk_concrete",
   "wk_jack_dk",
   "wk_jack",
+  "wk_jack_cw",
   "wk_pipe_g",
   "wk_pipe_y",
   "wk_iron",

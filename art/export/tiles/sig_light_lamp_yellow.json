@@ -1,17 +1,17 @@
 {
  "id": "sig_light_lamp_yellow",
  "glb": "tiles/sig_light_lamp_yellow.glb",
- "tris": 142,
+ "tris": 238,
  "bounds_m": {
   "min": [
    -0.32,
-   -2.255,
+   -2.267,
    4.595
   ],
   "max": [
-   -0.23,
-   -2.045,
-   4.805
+   0.12,
+   -2.033,
+   5.32
   ]
  },
  "slots": [

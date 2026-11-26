@@ -1,17 +1,17 @@
 {
  "id": "veh_swift_half",
  "glb": "tiles/veh_swift_half.glb",
- "tris": 1513,
+ "tris": 2514,
  "bounds_m": {
   "min": [
-   -3.998,
+   -4.001,
    -1.4,
    0.4931
   ],
   "max": [
    4.0,
    1.4,
-   3.985
+   3.72
   ]
  },
  "slots": [
@@ -19,17 +19,19 @@
   "vh_iron",
   "vh_buffer",
   "vh_bellows",
-  "eng_paint",
+  "vh_swift",
+  "vh_cream3",
+  "vh_roof3d",
+  "vh_walk",
   "vh_roof3",
   "vh_window",
   "vh_lamp",
-  "vh_cream",
   "vh_grille"
  ],
  "axes": "Blender: metres, +X along, +Y left, +Z up",
  "origin": "the middle of the vehicle on the rail top (0.535 m above the formation); +X front (the cab's end)",
  "length_over_buffers_m": 8.0,
- "liveries": "eng_paint: draw in `blue` (dusty blue)",
+ "liveries": "none: its own colours (vh_swift dusty blue, vh_cream3); no eng_paint slot",
  "twin": {
   "front": "Swift (16): this mesh as it is",
   "rear": "SwiftRear (17): the same mesh turned 180 degrees about Z, right behind (its origin 8 m back)",
@@ -60,8 +62,8 @@
   }
  ],
  "exhaust": [
-  -0.6,
+  0.15,
   0.0,
-  3.95
+  3.7
  ]
 }

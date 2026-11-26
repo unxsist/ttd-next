@@ -12,7 +12,7 @@ turn skip
 waitsec 2
 speed 1
 expect age_now = 2
-tune signal.lights 1
+# (the art's colour lights are imported: no forcing)
 chain cam town:big -40 34
 waitsec 3
 jshot age3_stage_before

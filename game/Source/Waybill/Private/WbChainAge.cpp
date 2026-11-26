@@ -41,6 +41,7 @@ struct FWbAgeState
 	uint64 EventSeq = 0;                    // the core's chain events seen here (the age's kinds)
 	int32 BurnOwed = 0;                     // coal burnt and not yet shown as an event
 	int32 BurnOwedDiesel = 0;               // step 4a: diesel burnt, the same way
+	bool bDieselNews = false;               // step 4a: the diesel's "trains crawl" told (until diesel is back)
 	double BurnShownAt = 0.0;
 	int32 BurnTurn = 0;
 	TSet<FName> NodeOpenWas;
@@ -508,6 +509,20 @@ void FWbChain::FillAge(float Dt)
 			if (NewsV.Num()) { NewsV[0].Good = GoodIndex(TEXT("coal")); }
 		}
 		else if (E.kind == 7) { St.bCoalNews = false; }
+		// step 4a (rule 27): the diesel well's own news, as coal's (DieselLow 15, DieselOut 16, DieselBack 17)
+		else if (E.kind == wbg::EvDieselLow)
+		{
+			PostNews(EWbNewsKind::CoalLow, TEXT("good_diesel"), TEXT("Diesel runs low"), FIntPoint(E.x, E.y), E.train);
+			UWbAudio::Ui(EWbUiSound::LowCoal, TEXT("diesel"));
+			if (NewsV.Num()) { NewsV[0].Good = GoodIndex(TEXT("diesel")); }
+		}
+		else if (E.kind == wbg::EvDieselOut && !St.bDieselNews)
+		{
+			St.bDieselNews = true;
+			PostNews(EWbNewsKind::TrainCrawls, TEXT("stall_no_fuel"), TEXT("Out of diesel: trains crawl"), FIntPoint(E.x, E.y), E.train);
+			if (NewsV.Num()) { NewsV[0].Good = GoodIndex(TEXT("diesel")); }
+		}
+		else if (E.kind == wbg::EvDieselBack) { St.bDieselNews = false; }
 		else if (E.kind == 8)
 		{
 			// one icon for all the sources that woke: the camera goes to the one nearest the view

@@ -845,6 +845,7 @@ namespace wbg
 			for (wb::Good g : w.lacks) { o.lacks.push_back(u8(g)); }
 			for (const wb::InputView& i : w.inputs) { o.inputs.push_back(InputInfo{ u8(i.good), i.pile, i.recent, i.lacking }); }     // step 3
 			o.hands_on = w.hands_on; o.age = w.age;
+			o.founded = w.founded; o.placed_age = w.placed_age; o.quiet = w.quiet;     // 3b (rule 25)
 			return o;
 		}
 	}

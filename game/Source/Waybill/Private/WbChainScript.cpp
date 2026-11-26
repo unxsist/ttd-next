@@ -1095,6 +1095,17 @@ bool FWbChain::FrameCamp(const UWbGame* Game, const FVector2D& Near, FVector2D& 
 		if (D < BestD) { BestD = D; Camp = P; }
 	}
 	if (BestD > 1e17) { return false; }
+	if (BestD == 0.0)
+	{
+		// s3b-game-c1 (the blind tester, two maps of two: the camp under the bar's right end, or neither camp nor sawmill
+		// in view): on a works map the start camp stands in the middle of the screen, nudged a little toward its sawmill
+		// (at most 4 tiles); the camera turns as it was. The sawmill comes into view by the first line's glide.
+		InOutBest = Camp + (NearUse - Camp).GetClampedToMaxSize(FWbTune::Get().F(TEXT("first.view_nudge_tiles"), 4.0f));
+		InOutBest.X = FMath::Clamp(InOutBest.X, 10.0, C.width() - 10.0);
+		InOutBest.Y = FMath::Clamp(InOutBest.Y, 10.0, C.height() - 10.0);
+		UE_LOG(LogWb, Display, TEXT("LogWb: first view: the start camp at %.0f,%.0f in the middle (its sawmill %.0f tiles away)"), Camp.X, Camp.Y, FVector2D::Distance(Camp, NearUse));
+		return true;
+	}
 	const FVector2D D = Camp - NearUse;
 	const double Share = FWbTune::Get().F(TEXT("first.camp_share_tiles"), 24.0f);
 	InOutBest = D.Size() <= Share ? NearUse + D * 0.5 : Camp - D.GetSafeNormal() * FMath::Min(6.0, D.Size() * 0.25);

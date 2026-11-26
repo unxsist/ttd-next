@@ -796,6 +796,7 @@ void FWbChain::FillAge(float Dt)
 	{
 		const double G0 = FPlatformTime::Seconds();
 		FillGuide();
+		MapWorksLead();     // s3b-game-c1: on a works map, the map's works instead of founding one
 		LetGo();        // 3b: lead, then let go
 		GuardPay();     // 3b: never a dead end
 		// step 3 round 2 (the newcomer's finding 4): the glow never flips between two buttons from one second to the
@@ -866,6 +867,52 @@ void FWbChain::LetGo()
 	}
 }
 
+void FWbChain::MapWorksLead()
+{
+	// s3b-game-c1 (the blind tester, the ready save at its gate: after the turn the guide pinned the Works button, a
+	// founded works for 400 planks, while two brickworks had come onto the map): on a works map every "place a works"
+	// lead becomes "serve the map's works": the pin on the nearest works of that kind (the one the turn's glide ends on),
+	// the Station tool lit. Founding is never a lead; it is the player's own choice once its node is open. Only a kind
+	// the map has none of keeps its place lead (rule 25: Founding counts as open for it).
+	FWbGuide& Gd = GuideV;
+	if (!Game || bSandbox || Gd.Step.IsNone() || !Game->Core().works_map()) { return; }
+	const FString St = Gd.Step.ToString();
+	if (!St.StartsWith(TEXT("place_"))) { return; }
+	int32 Kind = -1;
+	const FString Tl = Gd.Tile.ToString();
+	if (Tl.StartsWith(TEXT("works_kind_"))) { Kind = FCString::Atoi(*Tl.RightChop(11)); }
+	if (Kind < 0 && Gd.bGhost) { for (const FWbWorksKind& K : WorksKindsV) { if (int32(K.CoreKind) == Gd.GhostKind) { Kind = K.Index; } } }
+	if (Kind < 0)
+	{
+		const FString Id = St.RightChop(6);     // place_brickworks: brickworks
+		for (const FWbWorksKind& K : WorksKindsV) { if (K.Id == Id) { Kind = K.Index; } }
+	}
+	const FVector Focus = Game->GetRig() ? Game->GetRig()->Target().Focus : FVector::ZeroVector;
+	const FWbSite* Best = nullptr;
+	double BestD = 1e30;
+	for (const FWbSite& S : SitesV)
+	{
+		if (S.Kind != EWbSiteKind::Works || (WorksKindsV.IsValidIndex(Kind) ? S.WorksKind != Kind : S.KindId != FName(*St.RightChop(6)))) { continue; }
+		const double D = FVector::DistSquared2D(S.Anchor, Focus) + (S.bServed ? 1e14 : 0.0);     // one nobody serves first
+		if (D < BestD) { BestD = D; Best = &S; }
+	}
+	if (!Best) { UE_LOG(LogWb, Display, TEXT("LogWb: guide: %s on a works map: no works of that kind on the map (kind %d)"), *St, Kind); return; }
+	UE_LOG(LogWb, Display, TEXT("LogWb: guide: %s on a works map: the map's %s instead"), *St, *Best->KindId.ToString());
+	Gd.Step = TEXT("serve_works");
+	Gd.Button = Best->bServed ? FName(NAME_None) : FName(TEXT("tool_station"));
+	Gd.Tile = NAME_None;
+	Gd.Glow.Reset();
+	Gd.bGhost = false; Gd.GhostKind = 0;
+	Gd.CmdKind = 0; Gd.CmdGhost = NAME_None; Gd.HintCmds.Reset(); Gd.bHintLine = false;
+	Gd.Rings.Reset();
+	FWbGuideRing R;
+	R.Kind = TEXT("works"); R.Picture = Best->Picture; R.Id = Best->Id; R.Tiles = Best->Tiles;
+	R.World = Best->Anchor; R.World.Z -= 2000.0;
+	R.RadiusUU = float(FMath::Max(Best->Tiles.Width(), Best->Tiles.Height()) * Wb::TileUU * 0.75);
+	Gd.Rings.Add(R);
+	Gd.GoTo = Best->Anchor; Gd.bGoTo = true;
+}
+
 void FWbChain::GuardPay()
 {
 	// 3b (never a dead end; M14: Clone glowed and was refused fourteen times for 100 timber of 120): the click the lead
@@ -931,8 +978,11 @@ void FWbChain::GuardPay()
 	Gd.PayGood = int32(M.good); Gd.PayHave = M.have; Gd.PayNeed = M.need; Gd.PayFor = For; Gd.PayStep = Gd.Step;
 	Gd.Step = TEXT("wait_goods");
 	Gd.Glow.Remove(For);
-	if (Gd.Tile == For) { Gd.Tile = NAME_None; }
-	if (Gd.Button == For) { Gd.Button = NAME_None; }
+	// s3b-game-c1 (the blind tester: the Works button pinned while its menu held only a works the stock could not pay):
+	// a wait pins nothing but the good's well; the button that opens the control's menu goes dark with it
+	if (Gd.Tile == For || Gd.Tile.ToString().StartsWith(TEXT("works_kind_"))) { Gd.Tile = NAME_None; }
+	if (Gd.Button == For || Gd.Button == FName(TEXT("tool_works"))) { Gd.Button = NAME_None; }
+	Gd.bGhost = false;
 	if (const FWbGood* Gg = Good(Gd.PayGood)) { Gd.Good = Gg->Picture; }
 	ShortGoodV = Gd.PayGood;
 	PulseV = Gd.Button;

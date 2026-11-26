@@ -92,7 +92,16 @@ namespace
 			return WbT(C ? *C : TEXT("Goods coming in"));
 		}
 		// 3b (rule 25): on a map with works on it the first line's sawmill stands there: what it is
-		if (bWorksMap && Gd.LineNo == 1 && Gd.Step == FName(TEXT("serve_works"))) { return WbT(TEXT("Planks are made here")); }
+		if (Gd.Step == FName(TEXT("serve_works")))
+		{
+			// s3b-game-c1: the caption belongs to the works pinned (a brickworks after the turn said the sawmill's line)
+			FName Kind = TEXT("sawmill");
+			for (const FWbGuideRing& R : Gd.Rings) { if (R.Kind == FName(TEXT("works"))) { for (const FWbSite& S : Ch.Sites()) { if (S.Kind == EWbSiteKind::Works && S.Id == R.Id) { Kind = S.KindId; } } } }
+			if (Kind == FName(TEXT("brickworks"))) { return WbT(TEXT("Clay becomes bricks here")); }
+			if (Kind == FName(TEXT("steelworks"))) { return WbT(TEXT("Iron and coal make steel")); }
+			if (Kind == FName(TEXT("ironworks"))) { return WbT(TEXT("Ore and coal make iron")); }
+			if (bWorksMap && Gd.LineNo == 1) { return WbT(TEXT("Planks are made here")); }
+		}
 		if (const TCHAR* const* C = Captions.Find(Gd.Step)) { return WbT(*C); }
 		return FString();
 	}
@@ -437,8 +446,19 @@ void FWbHud::GuideToolTarget()
 	const FWbTools& T = Game->Tools();
 	// 3b: the ghost stays shown (its tiles outlined, the pin) all the while its tool is in hand, also during a drag: the
 	// drag goes over it, piece by piece
-	if (!T.IsCmdGhostTool()) { return; }
 	const FWbGuide& Gd = Game->Chain().Guide();
+	if (!T.IsCmdGhostTool())
+	{
+		// s3b-game-c1 (the blind tester: two styles for one kind of step): a station's or a depot's place is shown the one
+		// way at every step, its tiles outlined in the pin's colour; with no tool in hand its white ghost stands in it too
+		const wbg::CmdKind K = wbg::CmdKind(Gd.CmdKind);
+		if (Game->InGame() && !Gd.bQuiet && (K == wbg::CmdKind::BuildStation || K == wbg::CmdKind::BuildDepot) && Gd.CmdTiles.Width() > 0 && Gd.CmdTiles.Width() <= 8 && Gd.CmdTiles.Height() <= 8)
+		{
+			const float B = 0.5f + 0.5f * FMath::Sin(float(Now) * 2.0f * PI / 1.7f);
+			OutlineTiles(Gd.CmdTiles, PinColor().WithA(0.75f + 0.25f * B), 2.6f);
+		}
+		return;
+	}
 	const FIntRect& R = Gd.CmdTiles;
 	const double Cx = (R.Min.X + R.Max.X) * 0.5, Cy = (R.Min.Y + R.Max.Y) * 0.5;
 	GuideMarkOne(Wb::ToUE(Cx, Cy, Game->GetLand() ? Game->GetLand()->SurfaceLevel(Cx, Cy) : 0.0), R, 3);

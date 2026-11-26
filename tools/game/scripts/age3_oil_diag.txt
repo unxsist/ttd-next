@@ -1,0 +1,157 @@
+# game-age3: why the oil line makes no diesel (smoke_age3's line, then looks at the refinery's station)
+# (seed 1 in the second age, a few hundred steel short of its gate, every other deed met), through the real input where
+# a player would use it. Ids as the core's (rule 26 shifted by Founding): nodes Oil 21, Diesel engines 23, Cement 24,
+# Deep wells 25, Modern towns 26, Mainline diesel 27, Heavy diesel 28, Concrete viaducts 29, Bogie wagons 30, the gate
+# 31; vehicles Wagtail 15, Swift 16 (+17), Godwit 18 (+19), tank wagon 20, cement hopper 21; goods diesel 10, cement 11.
+#   1. Fast until the gate opens: the turn (age 3, Oil open, 4 to 6 oil wells, 2 refineries, 2 cement works asleep,
+#      age-3 houses, the diesel well and the store, page III, the goal card on Diesel engines, colour lights, the camera
+#      at the focus refinery)
+#   2. Esc one second into the event: the end state at once, the bar takes a click
+#   3. the oil line through the real input (stations, track, depot by the tools; the train through the depot's panel;
+#      orders picked on the map): diesel made; Diesel engines by its deeds; a Wagtail that burns diesel and no coal
+#   4. the oil train stopped: the diesel well warns, the Wagtail crawls, steam runs; started again: the crawl ends
+#   5. Cement: the padlock goes; a clay train: coal named missing; a coal train of its own: cement within a minute
+#   6. the other nodes by the hook: a Swift and a Godwit with their rear halves, a 23rd wagon refused, a 14-tile
+#      concrete viaduct, cement to a town, flats
+#   7. save, load: the same state
+#   8. no stand-in, no default material; F8
+#   tools/game/run.sh age3 tools/game/scripts/smoke_age3.txt --res 3440x1440 [--packaged]
+fixture age2gate
+# (bail)
+play
+speed 1
+expect age_now = 2
+expect sandbox off
+chain cam town:big -40 40
+waitsec 3
+jshot age3_smoke_before
+# ---- 1. Fast until the gate opens ----
+speed 4
+until agenow 3 0 600
+speed 1
+# ---- 2. Esc one second into the event ----
+waitsec 1
+expect turn on = 1
+expect turn age = 2
+jshot age3_smoke_event_1s
+xkey Escape
+wait 3
+expect turn skipped = 1
+wait 3
+expect turn on = 0
+expect screen none
+expect camfocus <= 20
+jshot age3_smoke_skipped
+xmouse ui:tool_track
+wait 3
+xclick
+wait 3
+expect tool track
+xkey Escape
+wait 3
+expect tool none
+# ---- 1. the state after the turn ----
+expect age_now = 3
+expect nodeid 21 open
+expect nodeid 23 selected
+expect works oil_well count >= 4
+expect works oil_well count <= 6
+expect works refinery count >= 2
+expect works cement_works count >= 2
+expect works cement_works asleep 1
+expect houses age3 >= 1
+expect stock_ui intray diesel 1
+expect tray store 2
+expect signals light 1
+expect cue music/age_turn >= 1
+expect default_materials_max 0
+action research_open
+wait 6
+expect research_page = 3
+jshot age3_smoke_tree3
+action research_close
+wait 4
+# (bail)
+# ---- 3. the oil line through the real input ----
+chain plan oil
+expect plan o
+# (bail)
+chain cam plan:oa0 -40 24
+wait 6
+jshot age3_smoke_focus_well
+tool station
+xdrag plan:oa0 plan:oa1 20
+expect exec_ok
+xdrag plan:ob0 plan:ob1 20
+expect exec_ok
+tool track
+chain cam plan:omid -35 34
+wait 4
+xdrag plan:oline0 plan:oline1 30
+expect exec_ok
+chain lay3 o
+expect exec_ok
+expect exec_ok
+tool depot
+xmouse plan:odepot
+wait 4
+xclick
+expect exec_ok
+tool none
+xmouse plan:odepot
+wait 4
+xclick
+wait 6
+expect panel depot
+xmouse ui:depot_new
+xclick
+wait 4
+xmouse ui:buy_0
+xclick
+wait 4
+expect exec_ok
+xmouse ui:buy_20
+xclick
+wait 3
+xclick
+wait 3
+xclick
+wait 3
+xclick
+wait 3
+expect lasttrain len = 5
+xmouse ui:depot_open
+xclick
+wait 6
+chain cam plan:omid -40 62
+wait 8
+orders3 o
+wait 2
+xmouse ui:train_go
+xclick
+wait 4
+train3 start o
+wait 4
+jshot age3_smoke_oil_train
+speed 4
+warp 20
+until unload 23 0 240
+warp 1
+speed 1
+chain cam plan:ob0 -40 16
+waitsec 3
+jshot diag_at_b
+expect waiting station 46 oil >= 0
+waitsec 1
+warp 20
+speed 4
+waitsec 30
+warp 1
+speed 1
+chain cam plan:ob0 -40 16
+waitsec 3
+jshot diag_at_b2
+chain cam works:refinery -40 16
+waitsec 3
+jshot diag_refinery
+quit

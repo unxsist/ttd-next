@@ -1081,6 +1081,8 @@ private:
 	double HoursV = 0.0;
 	TSharedPtr<struct FWbAgeState> AgeState;    // what the 2b fill remembers between frames
 	FWbTurn TurnV;              // step 3 (WbChainTurn.cpp)
+	int32 TurnEndExec = 0;     // step 4a: the game's command count then
+	double TurnEndedAt = -1e9;  // step 4a: FPlatformTime::Seconds() when the last turn ended (or was skipped)
 	int32 TurnPending = 0;      // the core's AgeBegan seen: the age it began (the event begins after the fill)
 	int32 AgeSeenNumber = 0;    // the core's age number at the last fill (0: none seen since the reset)
 	void TickTurn(float Dt);

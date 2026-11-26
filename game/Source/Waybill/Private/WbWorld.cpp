@@ -782,10 +782,7 @@ bool AWbWorld::IsFlats(const wbg::House& Hs) const
 {
 	// step 4a (rule 26): a terrace of the third age in a town of kFlatsHouses houses or more with Modern towns open is a
 	// block of flats. The core's own word when it gives one (House::flats); else the rule read from the town and tree
-	// (look only: the core says where flats may stand; every other one of them is drawn as a rendered row, so a city
-	// reads as rows with blocks of flats among them, as the painting, not as an estate of flats: town.flats_every)
-	const int32 Share = FMath::Clamp(int32(FWbTune::Get().F(TEXT("town.flats_every"), 2.0f)), 1, 8);
-	if (Hs.flats) { return ((Hs.variant >> 3) % uint32(Share)) == 0; }
+	if (Hs.flats) { return true; }     // (the core's rule decides where flats stand: drawn exactly as it says)
 	if (!Game) { return false; }
 	const FWbChain& Ch = Game->Chain();
 	const FWbTown* T = Ch.Town(Hs.town);

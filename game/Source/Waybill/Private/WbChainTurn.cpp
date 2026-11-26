@@ -56,7 +56,7 @@ namespace
 		B.WorksAt = -1.0f;
 		B.DepotAt = K(TEXT("depot_at_s"), 7.0f); B.ResearchAt = K(TEXT("research_at_s"), 7.5f); B.BridgeAt = K(TEXT("bridge_at_s"), 8.0f);
 		B.GoalAt = K(TEXT("goal_at_s"), 8.0f); B.GuideAt = K(TEXT("guide_at_s"), 9.0f); B.TicketGoneAt = K(TEXT("ticket_gone_at_s"), 9.0f);
-		B.TownTiles = K(TEXT("camera_town_tiles"), 16.0f); B.FocusTiles = K(TEXT("camera_focus_tiles"), 18.0f);
+		B.TownTiles = K(TEXT("camera_town_tiles"), 16.0f); B.FocusTiles = K(TEXT("camera_focus_tiles"), 14.0f);
 		return B;
 	}
 }
@@ -205,7 +205,8 @@ void FWbChain::TurnBegin(int32 NewAge, bool bReal)
 			auto MidOf = [](const FWbSite* S) { return FVector2D((S->Tiles.Min.X + S->Tiles.Max.X) * 0.5, (S->Tiles.Min.Y + S->Tiles.Max.Y) * 0.5); };
 			const FVector2D M = (MidOf(A) + MidOf(Bs)) * 0.5;
 			const double Span = FVector2D::Distance(MidOf(A), MidOf(Bs)) + 8.0;
-			const double Across = FMath::Max(double(Bt.FocusTiles), FMath::Min(40.0, Span * 1.5));
+			// (as close as keeps both in view: about 14 tiles, wider only as far as the two stand apart)
+			const double Across = FMath::Max(double(Bt.FocusTiles), FMath::Min(30.0, Span * 1.1));
 			Tn.bCam2 = true; Tn.bCam2Set = true;
 			const FVector Ue = Wb::ToUE(M.X, M.Y, 0.0);
 			Tn.CamFocus2 = FVector(Ue.X, Ue.Y, Tn.CamFocus0.Z);
@@ -348,6 +349,8 @@ void FWbChain::TickTurn(float Dt)
 	if (Tn.T >= Tn.Length)
 	{
 		Tn.bOn = false;
+		TurnEndedAt = FPlatformTime::Seconds();     // step 4a: the new age's first lead outranks old troubles a while
+		TurnEndExec = Game ? Game->ExecSerial : 0;     // (... until the player's next command)
 		UWbAudio::TurnMusic(false);
 		UE_LOG(LogWb, Display, TEXT("LogWb: turn %llu done%s"), Tn.Serial, Tn.bSkipped ? TEXT(" (skipped)") : TEXT(""));
 	}

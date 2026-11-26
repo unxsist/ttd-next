@@ -113,3 +113,9 @@ nl: Hier ontbreekt klei
 
 en: Cement builds modern towns
 nl: Cement bouwt moderne steden
+
+en: Diesel is coming in
+nl: De diesel komt binnen
+
+en: Cement is coming in
+nl: Het cement komt binnen

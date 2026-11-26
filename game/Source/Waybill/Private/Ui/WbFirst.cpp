@@ -77,6 +77,11 @@ namespace
 			{ TEXT("place_brickworks"), TEXT("Clay becomes bricks here") }, { TEXT("clay_train"), TEXT("Clay for the brickworks") },
 			{ TEXT("bricks_to_town"), TEXT("Bricks make towns grow") }, { TEXT("place_steelworks"), TEXT("Iron and coal make steel") },
 			{ TEXT("iron_train"), TEXT("Iron for the steelworks") }, { TEXT("feed_steelworks_coal"), TEXT("The steelworks needs coal") },
+			// step 4a (the notes of step 4a-third-age section 11; Dutch in nl_4_age3.txt)
+			{ TEXT("serve_oil"), TEXT("Oil comes up here") }, { TEXT("oil_train"), TEXT("Diesel runs the new engines") },
+			{ TEXT("buy_wagtail"), TEXT("A diesel needs no coal") }, { TEXT("cement"), TEXT("Clay and coal make cement") },
+			{ TEXT("feed_cement_coal"), TEXT("Coal is missing here") }, { TEXT("feed_cement_clay"), TEXT("Clay is missing here") },
+			{ TEXT("cement_to_town"), TEXT("Cement builds modern towns") },
 		};
 		if (Gd.Step == FName(TEXT("wait_goods")))
 		{
@@ -86,6 +91,7 @@ namespace
 				{ TEXT("timber"), TEXT("Planks are coming in") }, { TEXT("logs"), TEXT("Logs are coming in") }, { TEXT("coal"), TEXT("Coal is coming in") },
 				{ TEXT("iron_ore"), TEXT("Ore is coming in") }, { TEXT("iron"), TEXT("Iron is coming in") }, { TEXT("clay"), TEXT("Clay is coming in") },
 				{ TEXT("bricks"), TEXT("Bricks are coming in") }, { TEXT("steel"), TEXT("Steel is coming in") },
+				{ TEXT("diesel"), TEXT("Diesel is coming in") }, { TEXT("cement"), TEXT("Cement is coming in") },     // step 4a
 			};
 			const FWbGood* G = Ch.Good(Gd.PayGood);
 			const TCHAR* const* C = G ? Coming.Find(G->Id) : nullptr;

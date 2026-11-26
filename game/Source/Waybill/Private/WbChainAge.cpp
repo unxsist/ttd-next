@@ -1205,12 +1205,12 @@ void FWbChain::FillGuide()
 			}
 			break;
 		case 2:     // a station by a source nobody serves
-			Gd.Step = !Sw || Sw->Source == 0 ? (bCampServed ? TEXT("second_camp") : TEXT("serve_camp")) : Sw->Source == 1 ? TEXT("serve_pit") : Sw->Source == 3 ? TEXT("serve_clay") : TEXT("serve_mine");
+			Gd.Step = !Sw || Sw->Source == 0 ? (bCampServed ? TEXT("second_camp") : TEXT("serve_camp")) : Sw->Source == 1 ? TEXT("serve_pit") : Sw->Source == 3 ? TEXT("serve_clay") : Sw->Source == 4 ? TEXT("serve_oil") /* step 4a */ : TEXT("serve_mine");
 			Gd.Button = TEXT("tool_station");
 			if (Sw) { Ring(*Sw, TEXT("source")); }
 			break;
 		case 3:     // a train with the right wagons for a source that has its station
-			Gd.Step = !Sw || Sw->Source == 0 ? TEXT("second_train") : Sw->Source == 1 ? TEXT("coal_train") : Sw->Source == 3 ? TEXT("clay_train") : TEXT("ore_train");
+			Gd.Step = !Sw || Sw->Source == 0 ? TEXT("second_train") : Sw->Source == 1 ? TEXT("coal_train") : Sw->Source == 3 ? TEXT("clay_train") : Sw->Source == 4 ? TEXT("oil_train") /* step 4a */ : TEXT("ore_train");
 			Gd.Button = OpenDepot;
 			if (Sw && Sw->Outputs.Num()) { Gd.Tile = BuyTile(Sw->Outputs[0].Good); }
 			DepotRing();

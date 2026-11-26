@@ -394,7 +394,7 @@ void FWbHud::ShortPopDraw()
 		D.Fill(Disc, L.CardSolid, Disc.W * 0.5f);
 		D.Stroke(Disc, L.Neg, Disc.W * 0.5f, 2.0f, false);
 		D.PictureOr(G->Picture, TEXT("goods"), FWbRect(C.X - Ps * 0.5f, C.Y - Ps * 0.5f, Ps, Ps));
-		const FString Txt = FWbDraw::Num(Sp.Have) + TEXT(" / ") + FWbDraw::Num(Sp.Need);
+		const FString Txt = FWbDraw::Num(FMath::Min(Game->Chain().StockOf(Sp.Good), Sp.Need)) + TEXT(" / ") + FWbDraw::Num(Sp.Need);     // live, as the card's row counts
 		const float Tw = D.TextW(Txt, Nf);
 		const FWbRect Tag(C.X - Tw * 0.5f - 6.0f, Disc.B() + 2.0f, Tw + 12.0f, 20.0f);
 		D.Fill(Tag, L.CardSolid, 3.0f);

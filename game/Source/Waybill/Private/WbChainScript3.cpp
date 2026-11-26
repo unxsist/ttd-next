@@ -53,6 +53,68 @@ bool FWbChain::PlanBetween(const FWbSite& Si, const FWbSite& Sj, const FString& 
 		return FMath::Max(Dx, Dy);
 	};
 	const FIntRect Fi = Si.Tiles, Fj = Sj.Tiles;
+	auto Hits = [this](const FIntRect& R) { for (const FWbSite& W : SitesV) { if (W.Kind != EWbSiteKind::Station && W.Tiles.Intersect(R)) { return true; } } return false; };
+	// first: a straight line, both stations on one row (or one column), no corner at all
+	for (int32 Axis = 0; Axis < 2; ++Axis)
+	{
+		// (Axis 0: along x on a row; 1: along y on a column; U the long coordinate, W the row/column)
+		auto U0 = [&](const FIntRect& R) { return Axis == 0 ? R.Min.X : R.Min.Y; };
+		auto U1 = [&](const FIntRect& R) { return Axis == 0 ? R.Max.X : R.Max.Y; };
+		auto W0 = [&](const FIntRect& R) { return Axis == 0 ? R.Min.Y : R.Min.X; };
+		auto W1 = [&](const FIntRect& R) { return Axis == 0 ? R.Max.Y : R.Max.X; };
+		const int32 D = (U0(Fj) + U1(Fj)) > (U0(Fi) + U1(Fi)) ? 1 : -1;
+		for (int32 Wr = FMath::Max(W0(Fi), W0(Fj)) - Reach; Wr <= FMath::Min(W1(Fi), W1(Fj)) + Reach - 1; ++Wr)
+		{
+			for (int32 Ka = -2; Ka <= 2; ++Ka)
+			{
+				for (int32 Kb = -2; Kb <= 2; ++Kb)
+				{
+					// A's four tiles start beside I on J's side; B's four end beside J on I's side
+					const int32 A0 = D > 0 ? U1(Fi) - 4 + Ka : U0(Fi) + Ka;
+					const int32 B0 = D > 0 ? U0(Fj) + Kb : U1(Fj) - 4 + Kb;
+					const int32 A1 = A0 + 3, B1 = B0 + 3;
+					const int32 T0 = D > 0 ? A1 + 1 : B1 + 1, T1 = D > 0 ? B0 - 1 : A0 - 1;
+					if (T1 - T0 < 3) { continue; }
+					auto Rect = [&](int32 Lo, int32 Hi) { return Axis == 0 ? FIntRect(Lo, Wr, Hi + 1, Wr + 1) : FIntRect(Wr, Lo, Wr + 1, Hi + 1); };
+					const FIntRect Ra = Rect(A0, A1), Rb = Rect(B0, B1), Rt = Rect(T0, T1);
+					if (Gap(Ra, Fi) > Reach || Gap(Rb, Fj) > Reach || Gap(Ra, Fj) <= Reach || Gap(Rb, Fi) <= Reach) { continue; }
+					if (Hits(Ra) || Hits(Rb) || Hits(Rt)) { continue; }
+					bool bWet = false;
+					for (int32 U = T0; U <= T1 && !bWet; ++U) { const wbg::Tile Tt = Axis == 0 ? C.tile(U, Wr) : C.tile(Wr, U); bWet = Tt.water || Tt.river; }
+					if (bWet) { continue; }
+					wbg::Cmd Sa; Sa.kind = wbg::CmdKind::BuildStation; Sa.dir = uint8(Axis);
+					wbg::Cmd Sb = Sa, Tr; Tr.kind = wbg::CmdKind::BuildTrack; Tr.piece = Axis == 0 ? wbg::PieceWE : wbg::PieceSN;
+					if (Axis == 0) { Sa.x = A0; Sa.x1 = A1; Sa.y = Sa.y1 = Wr; Sb.x = B0; Sb.x1 = B1; Sb.y = Sb.y1 = Wr; Tr.x = T0; Tr.x1 = T1; Tr.y = Tr.y1 = Wr; }
+					else { Sa.y = A0; Sa.y1 = A1; Sa.x = Sa.x1 = Wr; Sb.y = B0; Sb.y1 = B1; Sb.x = Sb.x1 = Wr; Tr.y = T0; Tr.y1 = T1; Tr.x = Tr.x1 = Wr; }
+					if (!Ok(Sa) || !Ok(Sb) || !Ok(Tr)) { continue; }
+					FIntPoint Dp(-1, -1); int32 De = 3;
+					for (int32 Side : { -1, 1 })
+					{
+						for (int32 U = T0 + 1; U <= T1 - 1 && Dp.X < 0; ++U)
+						{
+							wbg::Cmd Dc; Dc.kind = wbg::CmdKind::BuildDepot;
+							if (Axis == 0) { Dc.x = U; Dc.y = Wr + Side; Dc.dir = uint8(Side < 0 ? 3 : 2); } else { Dc.x = Wr + Side; Dc.y = U; Dc.dir = uint8(Side < 0 ? 1 : 0); }
+							if (Hits(FIntRect(Dc.x, Dc.y, Dc.x + 1, Dc.y + 1))) { continue; }
+							if (Ok(Dc)) { Dp = FIntPoint(Dc.x, Dc.y); De = Dc.dir; }
+						}
+						if (Dp.X >= 0) { break; }
+					}
+					if (Dp.X < 0) { continue; }
+					auto Put = [&](const TCHAR* N, const FVector2D& P) { Plan.Add(FString(Pre) + N, P); };
+					auto At = [&](int32 U) { return Axis == 0 ? FVector2D(U + 0.5, Wr + 0.5) : FVector2D(Wr + 0.5, U + 0.5); };
+					Put(TEXT("a0"), At(A0)); Put(TEXT("a1"), At(A1)); Put(TEXT("b0"), At(B0)); Put(TEXT("b1"), At(B1));
+					Put(TEXT("line0"), At(T0)); Put(TEXT("line1"), At(T1)); Put(TEXT("mid"), At((T0 + T1) / 2));
+					const FVector2D Dd = De == 3 ? FVector2D(0.0, 0.3) : De == 2 ? FVector2D(0.0, -0.3) : De == 1 ? FVector2D(0.3, 0.0) : FVector2D(-0.3, 0.0);
+					Put(TEXT("depot"), FVector2D(Dp.X + 0.5, Dp.Y + 0.5) + Dd);
+					Put(TEXT("works"), FVector2D((Fj.Min.X + Fj.Max.X) * 0.5, (Fj.Min.Y + Fj.Max.Y) * 0.5));
+					PlanCmds3.Add(Pre, {});     // (no corner: chain lay3 does nothing)
+					UE_LOG(LogWb, Display, TEXT("LogWb: chain plan %s (straight, axis %d): %u to %u; station A %d..%d, B %d..%d on %d; track %d..%d; depot %d,%d"),
+						*Pre, Axis, Si.Id, Sj.Id, A0, A1, B0, B1, Wr, T0, T1, Dp.X, Dp.Y);
+					return true;
+				}
+			}
+		}
+	}
 	const int32 Dir = (Fj.Min.X + Fj.Max.X) > (Fi.Min.X + Fi.Max.X) ? 1 : -1;
 	for (int32 Ya : { Fi.Min.Y - 1, Fi.Max.Y, Fi.Min.Y - 2, Fi.Max.Y + 1, Fi.Min.Y - 3, Fi.Max.Y + 2 })
 	{
@@ -83,6 +145,9 @@ bool FWbChain::PlanBetween(const FWbSite& Si, const FWbSite& Sj, const FString& 
 					bool bWet = false;
 					for (int32 X = FMath::Min(Tx.x, Tx.x1); X <= FMath::Max(Tx.x, Tx.x1) && !bWet; ++X) { const wbg::Tile Tt = C.tile(X, Ya); bWet = Tt.water || Tt.river; }
 					for (int32 Y = FMath::Min(Ty.y, Ty.y1); Y <= FMath::Max(Ty.y, Ty.y1) && !bWet; ++Y) { const wbg::Tile Tt = C.tile(Xb, Y); bWet = Tt.water || Tt.river; }
+					// (and clear of every source's and works' footprint: the core's test of one piece let a corner inside one)
+					bWet = bWet || Hits(FIntRect(FMath::Min(Tx.x, Tx.x1), Ya, FMath::Max(Tx.x, Tx.x1) + 1, Ya + 1)) || Hits(FIntRect(Xb, FMath::Min(Ty.y, Ty.y1), Xb + 1, FMath::Max(Ty.y, Ty.y1) + 1))
+						|| Hits(FIntRect(Xb, Ya, Xb + 1, Ya + 1)) || Hits(FIntRect(A0, Ya, A1 + 1, Ya + 1)) || Hits(FIntRect(Xb, B0, Xb + 1, B1 + 1));
 					if (bWet) { continue; }
 					if (!Ok(Sa) || !Ok(Sb) || !Ok(Tx) || !Ok(Ty) || !Ok(Tc)) { continue; }
 					if (Gap(FIntRect(A0, Ya, A1 + 1, Ya + 1), Fi) > Reach) { continue; }

@@ -55,7 +55,8 @@ struct FWbFirstState
 	uint64 StationKey = ~0ull, StationRev = ~0ull; bool bStationOk = false; FIntRect StationTiles; int32 StationAxis = 0;
 	uint64 DepotKey = ~0ull, DepotRev = ~0ull; bool bDepotOk = false; FIntPoint DepotAt; int32 DepotExitAt = 3;
 	uint64 LinkRev = ~0ull; uint64 LinkKey = ~0ull; bool bLinked = false;
-	uint64 HintKey = ~0ull, HintRev = ~0ull; TArray<wbg::Cmd> HintCmds;     // step 3 round 2: the dotted way's pieces
+	uint64 HintKey = ~0ull, HintRev = ~0ull; TArray<wbg::Cmd> HintCmds;
+	uint64 CoalWayKey = ~0ull, CoalWayRev = ~0ull; TArray<wbg::Cmd> CoalWay;     // 3b: the steelworks' own coal line's way     // step 3 round 2: the dotted way's pieces
 };
 
 class FWbFirstImpl
@@ -464,6 +465,38 @@ public:
 		}
 		for (int32 i = Rev.Num() - 1; i >= 0; --i) { Out.Add(Rev[i]); }
 		return Out.Num() > 0;
+	}
+
+	/** 3b: the way between two stations' platform ends: every pair of ends nearest first, an L or Z, else a searched way. */
+	static bool WayBetween(const wbg::Core& C, uint32 StA, uint32 StB, TArray<wbg::Cmd>& Out)
+	{
+		Out.Reset();
+		FIntRect Ra, Rb;
+		if (!StationRect(C, StA, Ra) || !StationRect(C, StB, Rb)) { return false; }
+		int32 Aa = 0, Ab = 0;
+		{ const wbg::StationView V = C.station_view(StA); Aa = V.tiles.empty() ? 0 : V.tiles[0].axis; }
+		{ const wbg::StationView V = C.station_view(StB); Ab = V.tiles.empty() ? 0 : V.tiles[0].axis; }
+		auto Ends = [](const FIntRect& Rr, int32 Ax) -> TArray<FIntPoint>
+		{
+			if (Ax == 0) { const int32 Y = Rr.Min.Y; return { FIntPoint(Rr.Min.X - 1, Y), FIntPoint(Rr.Max.X, Y) }; }
+			const int32 X = Rr.Min.X; return { FIntPoint(X, Rr.Min.Y - 1), FIntPoint(X, Rr.Max.Y) };
+		};
+		TArray<TPair<double, TPair<FIntPoint, FIntPoint>>> Pairs;
+		for (const FIntPoint& Ea : Ends(Ra, Aa)) { for (const FIntPoint& Eb : Ends(Rb, Ab)) { Pairs.Add(TPair<double, TPair<FIntPoint, FIntPoint>>(FVector2D::Distance(FVector2D(Ea), FVector2D(Eb)), TPair<FIntPoint, FIntPoint>(Ea, Eb))); } }
+		Pairs.Sort([](const auto& A, const auto& B) { return A.Key < B.Key; });
+		for (int32 Pass = 0; Pass < 2; ++Pass)
+		{
+			for (const auto& Pr : Pairs)
+			{
+				const FIntPoint Ta = Pr.Value.Key, Tb = Pr.Value.Value;
+				const int32 Da = Aa == 0 ? (Ta.X >= Ra.Max.X ? 1 : -1) : (Ta.Y >= Ra.Max.Y ? 1 : -1);
+				const int32 Db = Ab == 0 ? (Tb.X >= Rb.Max.X ? 1 : -1) : (Tb.Y >= Rb.Max.Y ? 1 : -1);
+				const bool bOk = Pass == 0 ? PathCmds(C, Ta, Aa, Da, Tb, Ab, Db, Out) : SearchCmds(C, Ta, Aa, Da, Tb, Ab, Db, Out);
+				if (bOk && Out.Num() > 0) { return true; }
+				Out.Reset();
+			}
+		}
+		return false;
 	}
 
 	/** A depot beside straight track within Area, its doors to the track (the core joins it). */
@@ -1376,35 +1409,114 @@ void FWbChain::FillFirst(FWbGuide& Gd)
 		Present(TEXT("train"));
 		return;
 	}
-	// step 3: the steel chain's second arm: coal into the steelworks' station (the coal train's orders get it)
+	// step 3 (3b, M14's open point): the steel chain's second arm: coal by a coal line of its own for the steelworks (a
+	// train sets down all its coal at the first station that takes it: a stop added to a running coal train that calls
+	// at the ironworks first brought none, M14 made no steel). A coal pit's own station, the way to the steelworks'
+	// station, a depot by the pit's station, an engine with coal wagons, its two stops, its start.
 	if (bSteel)
 	{
 		const FWbSite* Sw = Nearest([](const FWbSite& X) { return X.Kind == EWbSiteKind::Works && X.KindId == TEXT("steelworks"); });
 		const int32 CoalG = GoodIndex(TEXT("coal"));
-		if (Sw && Sw->Lacks.Contains(CoalG))
+		if (Sw && WorksSt && Sw->Lacks.Contains(CoalG))
 		{
-			Gd.Step = TEXT("feed_steelworks_coal"); Gd.Good = TEXT("good_coal");
-			SiteRing(*Sw, TEXT("works"));
-			// a coal train, the one that already calls at the ironworks' station first (its line reaches the steelworks)
-			Gd.Train = 0;
-			uint32 Any = 0;
-			for (const wbg::TrainInfo& I : Infos)
+			Gd.Good = TEXT("good_coal");
+			const FVector2D SwMid((Sw->Tiles.Min.X + Sw->Tiles.Max.X) * 0.5, (Sw->Tiles.Min.Y + Sw->Tiles.Max.Y) * 0.5);
+			auto CallsAt = [&C](uint32 Train, uint32 St) { for (const wbg::Order& O : C.orders(Train)) { if (O.kind == wbg::OrderKind::Station && O.target == St) { return true; } } return false; };
+			auto CarriesCoal = [&](const wbg::TrainInfo& I) { for (wbg::VehicleKind K : I.vehicles) { uint8 G = 0; int32 Cap = 0; if (C.vehicle_carries_now(K, G, Cap) && int32(G) == CoalG) { return true; } } return false; };
+			// the coal station of the steelworks' own line: gives coal, and every train calling there calls at the steelworks too
+			const FWbSite* Cs = nullptr; double Cd = 1e30;
+			for (const FWbSite& X : SitesV)
 			{
-				if (!I.has_engine || Gd.Train) { continue; }
-				bool bCoal = false;
-				for (wbg::VehicleKind K : I.vehicles) { uint8 G = 0; int32 Cap = 0; bCoal |= C.vehicle_carries_now(K, G, Cap) && int32(G) == CoalG; }
-				if (!bCoal) { continue; }
-				if (!Any) { Any = I.id; }
-				for (const wbg::Order& O : C.orders(I.id)) { if (CampSt && O.kind == wbg::OrderKind::Station && O.target == CampSt->Id) { Gd.Train = I.id; } }
+				if (X.Kind != EWbSiteKind::Station || !X.GivesGoods.Contains(CoalG) || &X == WorksSt) { continue; }
+				bool bOwn = true;
+				for (uint32 T : C.trains_calling_at(X.Id)) { bOwn &= CallsAt(T, WorksSt->Id); }
+				if (!bOwn) { continue; }
+				const double Dd = FVector2D::Distance(FVector2D((X.Tiles.Min.X + X.Tiles.Max.X) * 0.5, (X.Tiles.Min.Y + X.Tiles.Max.Y) * 0.5), SwMid);
+				if (Dd < Cd) { Cd = Dd; Cs = &X; }
 			}
-			if (!Gd.Train) { Gd.Train = Any; }
-			if (Gd.Train)
+			if (!Cs)
 			{
-				Gd.Glow.Add(TEXT("order_add"));
-				if (!(Game->Panel == EWbPanel::Train && Game->PanelId == Gd.Train)) { Gd.Button = TEXT("trains"); TrainRing(Gd.Train); }
-				// round 4: with its card open, the steelworks' station ringed: the stop to pick (it had nothing to aim at)
-				else if (WorksSt) { Gd.Rings.Reset(); SiteRing(*WorksSt, TEXT("station")); }
+				// a station of its own at the coal pit nearest the steelworks (a pit's pile goes to every station reaching it in turn)
+				Gd.Step = TEXT("serve_pit"); Gd.Button = TEXT("tool_station");
+				const FWbSite* Pit = nullptr; double Pd = 1e30;
+				for (const FWbSite& X : SitesV)
+				{
+					if (X.Kind != EWbSiteKind::Source || X.bDormant || !X.Outputs.ContainsByPredicate([CoalG](const FWbGoodCount& G) { return G.Good == CoalG; })) { continue; }
+					const double Dd = FVector2D::Distance(FVector2D((X.Tiles.Min.X + X.Tiles.Max.X) * 0.5, (X.Tiles.Min.Y + X.Tiles.Max.Y) * 0.5), SwMid);
+					if (Dd < Pd) { Pd = Dd; Pit = &X; }
+				}
+				if (Pit)
+				{
+					SiteRing(*Pit, TEXT("source"));
+					FIntRect Sr; int32 Ax = 0;
+					if (FWbFirstImpl::StationByCamp(Game, Pit->Tiles, Sr, Ax, &SwMid)) { CmdGhost(TEXT("station"), FWbFirstImpl::StationCmd(Sr, Ax), Sr); }
+				}
+				Present(TEXT("coal"));
+				return;
 			}
+			if (!FWbFirstImpl::Joined(C, Cs->Id, WorksSt->Id))
+			{
+				Gd.Step = TEXT("lay_track"); Gd.Button = TEXT("tool_track");
+				SiteRing(*Cs, TEXT("station")); SiteRing(*WorksSt, TEXT("station"));
+				const uint64 Key = (uint64(Cs->Id) << 32) | WorksSt->Id;
+				if (Key != St.CoalWayKey || C.revision() != St.CoalWayRev) { St.CoalWayKey = Key; St.CoalWayRev = C.revision(); FWbFirstImpl::WayBetween(C, Cs->Id, WorksSt->Id, St.CoalWay); }
+				Gd.HintCmds.Reset();
+				for (const wbg::Cmd& X : St.CoalWay) { FWbGuideCmd G; G.Kind = int32(X.kind); G.X = X.x; G.Y = X.y; G.X1 = X.x1; G.Y1 = X.y1; G.Piece = X.piece; Gd.HintCmds.Add(G); }
+				Gd.bHintLine = Gd.HintCmds.Num() > 0;
+				if (Gd.bHintLine) { Gd.HintA = FVector2D(St.CoalWay[0].x + 0.5, St.CoalWay[0].y + 0.5); Gd.HintB = FVector2D(St.CoalWay.Last().x1 + 0.5, St.CoalWay.Last().y1 + 0.5); }
+				Present(TEXT("coal"));
+				return;
+			}
+			FIntRect CsR;
+			FWbFirstImpl::StationRect(C, Cs->Id, CsR);
+			const FIntRect Area(CsR.Min - FIntPoint(3, 3), CsR.Max + FIntPoint(3, 3));
+			const wbg::DepotView* Dep = nullptr;
+			for (const wbg::DepotView& Dv : Ds) { if (Area.Contains(FIntPoint(Dv.x, Dv.y))) { Dep = &Dv; break; } }
+			if (!Dep)
+			{
+				Gd.Step = TEXT("build_depot"); Gd.Button = TEXT("tool_depot");
+				FIntPoint At; int32 Exit = 0;
+				if (FWbFirstImpl::DepotBeside(Game, Area, (CsR.Min + CsR.Max) / 2, At, Exit)) { CmdGhost(TEXT("depot"), FWbFirstImpl::DepotCmd(At, Exit), FIntRect(At, At + FIntPoint(1, 1))); }
+				else { SiteRing(*Cs, TEXT("station")); }
+				Present(TEXT("coal"));
+				return;
+			}
+			// the coal train of this line
+			const wbg::TrainInfo* Ct = nullptr;
+			for (const wbg::TrainInfo& I : Infos) { if (I.has_engine && CarriesCoal(I) && CallsAt(I.id, Cs->Id) && CallsAt(I.id, WorksSt->Id)) { Ct = &I; } }
+			if (!Ct)
+			{
+				const wbg::TrainInfo* E = nullptr;
+				for (const wbg::TrainInfo& I : Infos) { if (I.has_engine && I.depot == Dep->id && !E) { E = &I; } }
+				if (!E)
+				{
+					Gd.Step = TEXT("coal_train"); Gd.Glow.Add(TEXT("depot_new")); Gd.Glow.Add(TEXT("buy_0"));
+					if (Game->Panel != EWbPanel::Depot) { DepotRing(*Dep); }
+				}
+				else if (!CarriesCoal(*E))
+				{
+					Gd.Step = TEXT("add_wagons"); Gd.Train = E->id; Gd.Glow.Add(TEXT("depot_new"));
+					const uint8 Wk = FWbFirstImpl::WagonFor(*this, CoalG);
+					if (Wk != 0xFF) { Gd.Glow.Add(FName(*FString::Printf(TEXT("buy_%d"), int32(Wk)))); }
+					if (Game->Panel != EWbPanel::Depot) { DepotRing(*Dep); }
+				}
+				else
+				{
+					Gd.Step = TEXT("set_orders"); Gd.Train = E->id; Gd.Glow.Add(TEXT("order_add")); Gd.Glow.Add(TEXT("depot_open"));
+					SiteRing(*Cs, TEXT("station")); SiteRing(*WorksSt, TEXT("station"));
+				}
+				Present(TEXT("coal"));
+				return;
+			}
+			if (Ct->stopped)
+			{
+				Gd.Step = TEXT("start_train"); Gd.Train = Ct->id; Gd.Glow.Add(TEXT("depot_go")); Gd.Glow.Add(TEXT("train_go"));
+				if (Ct->depot && Game->Panel != EWbPanel::Depot) { DepotRing(*Dep); }
+				Present(TEXT("coal"));
+				return;
+			}
+			// the coal is on its way
+			Gd.Step = TEXT("feed_steelworks_coal");
 			Present(TEXT("coal"));
 			return;
 		}

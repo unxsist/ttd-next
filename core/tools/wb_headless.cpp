@@ -2202,6 +2202,38 @@ int main(int argc, char** argv) {
         std::printf("home: camp at %d %d\n", focus.x, focus.y);
       } else if (op == "focus") {
         ss >> focus.x >> focus.y;
+      } else if (op == "fuelwatch") {  // s4a-core-h: fuelwatch <ticks>: play on; fails if the fuel runs dry or a train crawls
+        long long n = 0;
+        ss >> n;
+        const wb::FuelView f0 = wb::fuel(sim);
+        long long lo = f0.coal, made0 = 0;
+        for (const wb::GoodAmount& a : wb::stock(sim)) (void)a;
+        bool dry = false;
+        int crawl = 0;
+        for (long long k = 0; k < n; ++k) {
+          tick1();
+          if (k % 30) continue;
+          const wb::FuelView f = wb::fuel(sim);
+          lo = std::min(lo, (long long)f.coal);
+          dry = dry || f.out;
+          int c = f.crawling;
+          if (wb::age_number(sim) >= 3) {
+            const wb::FuelView fd = wb::fuel(sim, wb::Fuel::Diesel);
+            dry = dry || fd.out;
+            c += fd.crawling;
+          }
+          crawl = std::max(crawl, c);
+        }
+        (void)made0;
+        const wb::FuelView f1 = wb::fuel(sim);
+        std::printf("fuelwatch: %lld ticks to tick %llu: coal %lld, lowest %lld, end %lld, engines %d, burnt recently %d, "
+                    "loaded recently %d%s, %d trains crawling at most\n", n, (unsigned long long)sim.tick(),
+                    (long long)f0.coal, lo, (long long)f1.coal, f1.engines, f1.burnt_recent, f1.loaded_recent,
+                    dry ? ", RAN DRY" : ", never dry", crawl);
+        if (dry || crawl) {
+          std::printf("line %d: fuelwatch failed\n", lineno);
+          ++failed;
+        }
       } else if (op == "curetroubles") {  // 4a: cure every train in trouble as a player would (s4a-core-f: cure_one)
         for (const wb::TrainInfo& ti : sim.trains()) cure_one(sim, ti, "curetroubles");
       } else if (op == "playcheck") {  // 4a (s4a-core-f): playcheck <save> [<gate node>]

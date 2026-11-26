@@ -1,0 +1,43 @@
+# s4a-game-c : in Dutch, from the ready game "Het derde
+# tijdperk begint", the turn's lead owns the card whole: at the turn's last beat and ten seconds after, the caption
+# "Hier komt olie omhoog", the row's station link lit, the one pin on the focus well's station strip (its foot on the
+# strip's middle tile), the Station button pinned; with the Station tool in hand the strip stays outlined with its
+# ghost; a real drag from the pin's foot over most of the strip builds exactly the strip and serves the well.
+#   tools/game/run.sh age3-lead tools/game/scripts/age3_lead.txt --res 3440x1440
+lang nl
+action load_ready_age3_turn
+wait 20
+speed 1
+expect age_now = 2
+until agenow 3 0 90
+waitsec 9.6
+jshot lead_turn_last_beat
+expect guide serve_oil
+expect turn3 lead 1
+waitsec 10
+jshot lead_10s_after
+expect guide serve_oil
+expect turn3 lead 1
+expect pins_safe
+action guide_go
+waitsec 3
+jshot lead_guide_go
+tool station
+wait 4
+expect turn3 lead 1
+jshot lead_station_tool_in_hand
+xmouse focus:pin
+xpress
+xmouse focus:pin0
+wait 4
+expect preview_ok
+jshot lead_drag_from_pin
+xrelease
+expect exec_ok
+wait 4
+expect focus3 wellserved 1
+expect turn3 lead 0
+xkey Escape
+wait 3
+jshot lead_after_build
+quit

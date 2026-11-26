@@ -203,10 +203,17 @@ void FWbChain::TurnBegin(int32 NewAge, bool bReal)
 			const FWbSite* A = Fw ? Fw : Fs;
 			const FWbSite* Bs = Fs ? Fs : Fw;
 			auto MidOf = [](const FWbSite* S) { return FVector2D((S->Tiles.Min.X + S->Tiles.Max.X) * 0.5, (S->Tiles.Min.Y + S->Tiles.Max.Y) * 0.5); };
-			const FVector2D M = (MidOf(A) + MidOf(Bs)) * 0.5;
+			FVector2D M = (MidOf(A) + MidOf(Bs)) * 0.5;
 			const double Span = FVector2D::Distance(MidOf(A), MidOf(Bs)) + 8.0;
 			// (as close as keeps both in view: about 14 tiles, wider only as far as the two stand apart)
-			const double Across = FMath::Max(double(Bt.FocusTiles), FMath::Min(30.0, Span * 1.1));
+			double Across = FMath::Max(double(Bt.FocusTiles), FMath::Min(30.0, Span * 1.1));
+			// s4a-game-c (the well at the screen's edge, the refinery at the other): a pair too far apart for one calm frame
+			// ends on the well, where the first thing is built (the guide's pin), a little toward the refinery
+			if (Fs && Fw && Span > double(Tu.F(TEXT("turn3.pair_tiles"), 22.0f)))
+			{
+				M = MidOf(Fs) + (MidOf(Fw) - MidOf(Fs)).GetSafeNormal() * 3.0;
+				Across = FMath::Max(double(Bt.FocusTiles), 18.0);
+			}
 			Tn.bCam2 = true; Tn.bCam2Set = true;
 			const FVector Ue = Wb::ToUE(M.X, M.Y, 0.0);
 			Tn.CamFocus2 = FVector(Ue.X, Ue.Y, Tn.CamFocus0.Z);
@@ -339,6 +346,21 @@ void FWbChain::TickTurn(float Dt)
 				const float K = Out * (1.0f - Back);
 				F = FMath::Lerp(Tn.CamFocus0, Tn.CamFocus1, double(K));
 				Dd = FMath::Lerp(Tn.CamDist0, Tn.CamDist1, double(K));
+			}
+			// s4a-game-c (the blind tester: "three unrelated views in 1.5 s"): a long leg is a glide that rises: at its
+			// middle the view is about as wide as the way is long, so the land passes at most a view's width a second
+			// and reads as one journey, never as cuts (turn.camera_hop_k; 0 none)
+			{
+				const double HopK = double(FWbTune::Get().F(TEXT("turn.camera_hop_k"), 0.9f));
+				const double TilesPerDist = Tn.CamAcross0 / FMath::Max(1.0, Tn.CamDist0);
+				auto Hop = [&](const FVector& A, const FVector& Bv, float U)
+				{
+					const double Lt = FVector::Dist2D(A, Bv) / Wb::TileUU;
+					const double Want = (Lt * HopK + 8.0) / FMath::Max(1e-6, TilesPerDist);
+					return FMath::Max(0.0, Want - Dd) * FMath::Sin(PI * double(FMath::Clamp(U, 0.0f, 1.0f)));
+				};
+				if (HopK > 0.0 && Tn.T < Tn.B.Leg1S) { Dd += Hop(Tn.CamFocus0, Tn.CamFocus1, Tn.T / FMath::Max(0.1f, Tn.B.Leg1S)); }
+				else if (HopK > 0.0 && Tn.bCam2 && !Tn.bCut && Tn.T > Tn.B.Leg2At && Tn.T < Tn.B.Leg2At + Leg2) { Dd += Hop(Tn.CamFocus1, Tn.CamFocus2, (Tn.T - Tn.B.Leg2At) / Leg2); }
 			}
 			Tg.Focus.X = F.X; Tg.Focus.Y = F.Y;
 			Tg.Dist = Dd;

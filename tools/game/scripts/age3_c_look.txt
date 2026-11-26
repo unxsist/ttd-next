@@ -1,0 +1,21 @@
+# s4a-game-c: the look items of the blind tester's r5 in Dutch: "Het derde tijdperk" opens on a served refinery or cement
+# works with its diesels and the town's 1950s ring behind (item 7); the goal card's can beside the tray's diesel well
+# (item 6); the cement works' drum and bays, the refinery's drums and flare, the oil well (item 4).
+#   tools/game/run.sh age3-clook tools/game/scripts/age3_c_look.txt --res 3440x1440
+lang nl
+action load_ready_age3_town
+wait 20
+speed 1
+expect age_now = 3
+waitsec 4
+jshot clook_town_open
+chain cam works:cement_works -40 12
+waitsec 4
+jshot clook_cement
+chain cam works:refinery -40 12
+waitsec 4
+jshot clook_refinery
+chain cam works:oil_well -30 9
+waitsec 4
+jshot clook_oilwell
+quit

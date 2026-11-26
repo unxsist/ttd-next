@@ -489,7 +489,28 @@ void FWbChain::TickSaves(float Dt)
 		if (Big && ReadyCamKind >= 3)
 		{
 			FVector2D P(Big->Centre.X + 0.5, Big->Centre.Y + 0.5);
+			double Across = ReadyCamKind == 3 ? 30.0 : 20.0;
+			bool bWorksView = false;
 			if (ReadyCamKind == 4)
+			{
+				// s4a-game-c (the plan: "opens on a view with no diesel"): on the served refinery (else cement
+				// works) nearest a town, its trains of oil and diesel in view, the town's 1950s ring behind it
+				double Wd = 1e18;
+				for (const FWbSite& S : SitesV)
+				{
+					const bool bRef = S.KindId == TEXT("refinery"), bCem = S.KindId == TEXT("cement_works");
+					if (S.Kind != EWbSiteKind::Works || !(bRef || bCem) || !S.bServed) { continue; }
+					const FVector2D M((S.Tiles.Min.X + S.Tiles.Max.X) * 0.5, (S.Tiles.Min.Y + S.Tiles.Max.Y) * 0.5);
+					for (const FWbTown& T : TownsV)
+					{
+						const FVector2D Tc(T.Centre.X + 0.5, T.Centre.Y + 0.5);
+						const double D = FVector2D::Distance(M, Tc) + (bRef ? 0.0 : 12.0) - FMath::Min(T.Houses, 60) * 0.2;
+						if (D < Wd) { Wd = D; P = M + (Tc - M).GetSafeNormal() * FMath::Min(6.0, FVector2D::Distance(M, Tc) * 0.3); bWorksView = true; }
+					}
+				}
+				if (bWorksView) { Across = 24.0; }
+			}
+			if (ReadyCamKind == 4 && !bWorksView)
 			{
 				double Bd = 1e18;
 				for (const FWbSite& S : SitesV)
@@ -500,7 +521,7 @@ void FWbChain::TickSaves(float Dt)
 					if (D < Bd && D < 14.0) { Bd = D; P = (FVector2D(Big->Centre.X + 0.5, Big->Centre.Y + 0.5) + M) * 0.5; }
 				}
 			}
-			Game->GetRig()->Place(P, Game->GetRig()->GetView().Yaw, ReadyCamKind == 3 ? 30.0 : 20.0);
+			Game->GetRig()->Place(P, Game->GetRig()->GetView().Yaw, Across);
 		}
 		else if (Big) { const FVector F = Wb::ToUE(Big->Centre.X + 0.5, Big->Centre.Y + 0.5, 0.0); Game->GetRig()->Target().Focus.X = F.X; Game->GetRig()->Target().Focus.Y = F.Y; }
 		ReadyCamKind = 0;

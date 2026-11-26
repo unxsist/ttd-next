@@ -709,6 +709,8 @@ void FWbChain::FillTroubles()
 		if (Was != uint8(T.Kind)) { Was = uint8(T.Kind); Since = Now; }
 		T.Since = Since;
 		T.bShown = I.depot == 0 && Now - Since >= After;
+		// step 3b: a train told of its trouble and sent to its depot keeps it there (its cure is the depot's: cure_wagons)
+		if (I.depot != 0) { if (const FWbTrainTrouble* Prev = TroublesV.Find(I.id)) { T.bShown |= Prev->bShown && Prev->Kind == T.Kind; } }
 		Out.Add(I.id, T);
 	}
 	// what was cured: a "start it" step follows for a train cured in its depot

@@ -13,7 +13,7 @@ console wb.FilmQuality 85
 waitsec 2
 filmui first_line 58 60
 xfollowto first_wait 60
+expect guide first_wait
 waitsec 3
 filmend
-expect guide first_wait
 quit

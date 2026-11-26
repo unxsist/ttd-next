@@ -218,6 +218,7 @@ void make_clay_pits(State& s, std::vector<uint32_t>* placed_ids) {
       for (int py = c.t.y; py <= c.t.y + 2; ++py)
         for (int px = c.t.x; px <= c.t.x + 2; ++px) s.mark_point(s.pi({px, py}));
       for (auto& [ti, nd] : e.tiles) {
+        s.net_hash ^= net_contrib(ti, s.tiles[ti]) ^ net_contrib(ti, nd);  // s4a-core-f: as a loaded game sees it
         s.tiles[ti] = nd;
         s.mark_tile(ti);
       }

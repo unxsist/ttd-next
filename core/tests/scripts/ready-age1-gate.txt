@@ -7,4 +7,4 @@ savering 1800 6 cure
 stopat 5
 include age-pace.txt
 resume
-writering core/out/ready_age1_gate.wbsave
+writering core/out/ready_age1_gate.wbsave gate 5

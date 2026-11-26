@@ -578,6 +578,10 @@ namespace wbg
 		/** The turn into the third age's focus: the first refinery, its well, the served town nearest them (0 none). */
 		struct TurnFocusInfo { u32 works = 0, source = 0, town = 0; };
 		TurnFocusInfo turn_focus() const;
+		/** Step 4a (s4a-core-e, rule 25 "A station's side"): a plain 4-tile station beside a works or source that builds as
+		 *  the land stands: its ends and axis (0 W-E, 1 S-N); with bToward only a side facing (tx, ty). ok false: none. */
+		struct StationSideInfo { bool ok = false; i32 ax = 0, ay = 0, bx = 0, by = 0; u8 axis = 0; };
+		StationSideInfo station_side(u32 works, bool bToward, i32 tx, i32 ty) const;
 		/** One fuel's view (0 coal, 1 diesel); the coal view is fuel(). Diesel's is empty before the core has it. */
 		FuelInfo fuel_of(u8 which) const;
 		/** The good a fuel is (0 coal: 2; 1 diesel), -1 when the core has no such good. */

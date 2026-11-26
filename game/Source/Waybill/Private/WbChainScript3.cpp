@@ -249,6 +249,19 @@ bool FWbChain::ScriptRun3(const TArray<FString>& A, FString& OutError)
 		OutError = Why;
 		return true;
 	}
+	if (C == TEXT("chain") && Arg == TEXT("sideaxis3") && A.Num() > 2)
+	{
+		// `chain sideaxis3 well|refinery`: the Station tool turned (the player's Z) to the focus pair's station side's axis
+		const bool bWell = A[2] == TEXT("well");
+		const FWbSite* S = bWell ? (TurnV.FocusSource ? Site(EWbSiteKind::Source, TurnV.FocusSource) : nullptr) : (TurnV.FocusWorks ? Site(EWbSiteKind::Works, TurnV.FocusWorks) : nullptr);
+		const FWbSite* O = bWell ? (TurnV.FocusWorks ? Site(EWbSiteKind::Works, TurnV.FocusWorks) : nullptr) : (TurnV.FocusSource ? Site(EWbSiteKind::Source, TurnV.FocusSource) : nullptr);
+		if (!S) { OutError = TEXT("chain sideaxis3: no focus"); return true; }
+		const FIntPoint Om = O ? FIntPoint((O->Tiles.Min.X + O->Tiles.Max.X) / 2, (O->Tiles.Min.Y + O->Tiles.Max.Y) / 2) : FIntPoint(0, 0);
+		const wbg::Core::StationSideInfo Sd = Game->Core().station_side(S->Id, O != nullptr, Om.X, Om.Y);
+		if (!Sd.ok) { OutError = TEXT("chain sideaxis3: no side"); return true; }
+		if (Game->Tools().StationAxis != int32(Sd.axis)) { Game->Tools().Turn(); }
+		return true;
+	}
 	if (C == TEXT("chain") && Arg == TEXT("axis3") && A.Num() > 2)
 	{
 		// `chain axis3 PREa|PREb`: with the Station tool in hand, turn its platforms (the player's Z) to the planned
@@ -392,6 +405,16 @@ bool FWbChain::ScriptTile3(const FString& Tok, FVector2D& Out) const
 	if (!S) { return false; }
 	const FString Part = R.Mid(bWell ? 4 : 8);
 	const int32 X0 = S->Tiles.Min.X, Y0 = S->Tiles.Min.Y;
+	if (Part.StartsWith(TEXT("side")))
+	{
+		// focus:wellside0/1, refineryside0/1: the ends of the station side the core guarantees, facing the other one
+		const FWbSite* O = bWell ? (TurnV.FocusWorks ? Site(EWbSiteKind::Works, TurnV.FocusWorks) : nullptr) : (TurnV.FocusSource ? Site(EWbSiteKind::Source, TurnV.FocusSource) : nullptr);
+		const FIntPoint Om = O ? FIntPoint((O->Tiles.Min.X + O->Tiles.Max.X) / 2, (O->Tiles.Min.Y + O->Tiles.Max.Y) / 2) : FIntPoint(0, 0);
+		const wbg::Core::StationSideInfo Sd = Game->Core().station_side(S->Id, O != nullptr, Om.X, Om.Y);
+		if (!Sd.ok) { return false; }
+		Out = Part.EndsWith(TEXT("1")) ? FVector2D(Sd.bx + 0.5, Sd.by + 0.5) : FVector2D(Sd.ax + 0.5, Sd.ay + 0.5);
+		return true;
+	}
 	if (Part.IsEmpty()) { Out = FVector2D((S->Tiles.Min.X + S->Tiles.Max.X) * 0.5, (S->Tiles.Min.Y + S->Tiles.Max.Y) * 0.5); return true; }
 	const int32 Y = Part.StartsWith(TEXT("over")) ? Y0 : Y0 - 1;
 	Out = FVector2D((Part.EndsWith(TEXT("1")) ? X0 + 3 : X0) + 0.5, Y + 0.5);

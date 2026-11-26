@@ -1,7 +1,8 @@
 # game-age3 (step 4a, the hand rules): after the turn into the third age, from the ready game "The third
 # age begins", does a player's station by eye work? A drag one tile onto the focus well's own tiles is refused (and says
 # why at the pointer: the still), a plain four-tile drag just beside it builds and serves the well; the same at the
-# focus refinery.
+# focus refinery. The plain drag goes on the side the core guarantees (s4a-core-e, works_station_side, facing the
+# other one of the pair).
 #   tools/game/run.sh age3-hand tools/game/scripts/age3_hand.txt --res 3440x1440
 action load_ready_age3_turn
 wait 20
@@ -20,9 +21,10 @@ jshot hand_well_over_refused
 xrelease
 expect exec_refused
 wait 2
-xmouse focus:wellrow0
+chain sideaxis3 well
+xmouse focus:wellside0
 xpress
-xmouse focus:wellrow1
+xmouse focus:wellside1
 wait 4
 expect preview_ok
 jshot hand_well_row_preview
@@ -41,9 +43,10 @@ jshot hand_ref_over_refused
 xrelease
 expect exec_refused
 wait 2
-xmouse focus:refineryrow0
+chain sideaxis3 refinery
+xmouse focus:refineryside0
 xpress
-xmouse focus:refineryrow1
+xmouse focus:refineryside1
 wait 4
 expect preview_ok
 xrelease

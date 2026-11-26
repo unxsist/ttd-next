@@ -971,6 +971,12 @@ namespace wbg
 	}
 	// ---- step 4a: the third age (s4a-core-a) ----
 	int Core::vehicle_kind_count() { return wb::kVehicleKindCount; }
+	Core::StationSideInfo Core::station_side(u32 works, bool bToward, i32 tx, i32 ty) const
+	{
+		const wb::TileXY To = T(tx, ty);
+		const wb::StationSide S = wb::works_station_side(impl->sim, works, bToward ? &To : nullptr);
+		return StationSideInfo{ S.ok, S.a.x, S.a.y, S.b.x, S.b.y, u8(S.axis) };
+	}
 	Core::TurnFocusInfo Core::turn_focus() const { const wb::TurnFocus f = wb::turn_focus(impl->sim); return TurnFocusInfo{ f.works, f.source, f.town }; }
 	FuelInfo Core::fuel_of(u8 which) const
 	{

@@ -56,6 +56,7 @@ struct FWbFirstState
 	uint64 DepotKey = ~0ull, DepotRev = ~0ull; bool bDepotOk = false; FIntPoint DepotAt; int32 DepotExitAt = 3;
 	uint64 LinkRev = ~0ull; uint64 LinkKey = ~0ull; bool bLinked = false;
 	uint64 HintKey = ~0ull, HintRev = ~0ull; TArray<wbg::Cmd> HintCmds;
+	uint32 LostTrain = 0; bool bLostShown = false; double LostFlipAt = 0.0;     // s3b-game-c: a lost train's lead held (no blinking)
 	uint64 CoalWayKey = ~0ull, CoalWayRev = ~0ull; TArray<wbg::Cmd> CoalWay;     // 3b: the steelworks' own coal line's way     // step 3 round 2: the dotted way's pieces
 };
 
@@ -1412,7 +1413,23 @@ void FWbChain::FillFirst(FWbGuide& Gd)
 		Present(TEXT("train"));
 		return;
 	}
-	if (LogTrain->lost || LogTrain->status == wbg::TrainStatus::NoWay)
+	// s3b-game-c (the clay line after the turn: the guide flipped between "lay track" and the wait every few seconds, the
+	// Track button pinned and unpinned): a train's "no way" goes on and off as it passes its decision points; the lead
+	// changes only once the new state has held for a few seconds
+	bool bLostLead = false;
+	{
+		const bool bLostNow = LogTrain->lost || LogTrain->status == wbg::TrainStatus::NoWay;
+		const double Tn = FPlatformTime::Seconds();
+		if (St.LostTrain != LogTrain->id) { St.LostTrain = LogTrain->id; St.bLostShown = bLostNow; St.LostFlipAt = 0.0; }
+		if (bLostNow != St.bLostShown)
+		{
+			if (St.LostFlipAt <= 0.0) { St.LostFlipAt = Tn; }
+			if (Tn - St.LostFlipAt >= FWbTune::Get().F(TEXT("guide.lost_hold_s"), 6.0f)) { St.bLostShown = bLostNow; St.LostFlipAt = 0.0; }
+		}
+		else { St.LostFlipAt = 0.0; }
+		bLostLead = St.bLostShown;
+	}
+	if (bLostLead)
 	{
 		// no way between its stations: track
 		Gd.Step = TEXT("lay_track"); Gd.Button = TEXT("tool_track");

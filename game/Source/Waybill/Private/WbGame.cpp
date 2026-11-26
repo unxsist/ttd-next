@@ -1119,11 +1119,13 @@ void UWbGame::Action(FName Id)
 	else if (S == TEXT("speed_4")) { SetSpeed(4); }
 	else if ((S == TEXT("newmap") || S == TEXT("menu_newmap")) && !ScriptPtr && AWbWarmup::Enabled())
 	{
+		AWbWorld::bPlayerMap = true;     // 3b: the player's map (camps, mines, works), script run or not
 		// first-view: the new map is made behind the loading screen, then the camera eases in
 		Warmup->Begin(uint64(FDateTime::UtcNow().GetTicks() % 1000000007ull), true);
 	}
 	else if (S == TEXT("newmap") || S == TEXT("menu_newmap"))
 	{
+		AWbWorld::bPlayerMap = true;     // 3b: the player's map (camps, mines, works), script run or not
 		// A new seed each time: the clock picks it (the core's own generator then makes the map from it).
 		NewMap(uint64(FDateTime::UtcNow().GetTicks() % 1000000007ull));
 		EnterGame();

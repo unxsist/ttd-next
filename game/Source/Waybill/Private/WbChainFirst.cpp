@@ -1418,9 +1418,10 @@ void FWbChain::FillFirst(FWbGuide& Gd)
 	// changes only once the new state has held for a few seconds
 	bool bLostLead = false;
 	{
-		const bool bLostNow = LogTrain->lost || LogTrain->status == wbg::TrainStatus::NoWay;
+		// (a train first seen, or one not yet started, has its way: only a started train turns lost, also one stuck in its depot)
+		const bool bLostNow = !LogTrain->stopped && (LogTrain->lost || LogTrain->status == wbg::TrainStatus::NoWay);
 		const double Tn = FPlatformTime::Seconds();
-		if (St.LostTrain != LogTrain->id) { St.LostTrain = LogTrain->id; St.bLostShown = bLostNow; St.LostFlipAt = 0.0; }
+		if (St.LostTrain != LogTrain->id) { St.LostTrain = LogTrain->id; St.bLostShown = false; St.LostFlipAt = 0.0; }
 		if (bLostNow != St.bLostShown)
 		{
 			if (St.LostFlipAt <= 0.0) { St.LostFlipAt = Tn; }

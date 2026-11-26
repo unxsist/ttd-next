@@ -99,8 +99,8 @@ speed 4
 warp 20
 warp 1
 speed 1
-# (Diesel engines by the hook: its deeds, 150 diesel and six trains running, are the core's pace; the hook spares minutes)
-hook open 23
+# (Diesel engines by its deeds, 150 diesel made and six trains running: they come with the first loads)
+until nodeid 23 0 120
 wait 6
 expect nodeid 23 open
 expect stock diesel >= 1
@@ -148,6 +148,7 @@ jshot age3_smoke_wagtail
 hook grant diesel -100000
 speed 4
 until dieselout 0 1 120
+waitsec 8
 speed 1
 expect fuel diesel crawling >= 1
 jshot age3_smoke_crawl

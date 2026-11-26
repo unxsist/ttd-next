@@ -54,6 +54,13 @@ bool FWbChain::PlanBetween(const FWbSite& Si, const FWbSite& Sj, const FString& 
 	};
 	const FIntRect Fi = Si.Tiles, Fj = Sj.Tiles;
 	auto Hits = [this](const FIntRect& R) { for (const FWbSite& W : SitesV) { if (W.Kind != EWbSiteKind::Station && W.Tiles.Intersect(R)) { return true; } } return false; };
+	// (a new station never within two tiles of an old one: it would join it, and the old one may not reach the works)
+	auto NearStation = [&C](const FIntRect& R)
+	{
+		for (int32 Y = R.Min.Y - 2; Y < R.Max.Y + 2; ++Y) { for (int32 X = R.Min.X - 2; X < R.Max.X + 2; ++X) { if (X >= 0 && Y >= 0 && X < C.width() && Y < C.height() && C.tile(X, Y).station) { return true; } } }
+		return false;
+	};
+	const int32 ReachB = FMath::Min(Reach, 2);     // the works' station close by its side
 	// first: a straight line, both stations on one row (or one column), no corner at all
 	for (int32 Axis = 0; Axis < 2; ++Axis)
 	{
@@ -77,8 +84,8 @@ bool FWbChain::PlanBetween(const FWbSite& Si, const FWbSite& Sj, const FString& 
 					if (T1 - T0 < 3) { continue; }
 					auto Rect = [&](int32 Lo, int32 Hi) { return Axis == 0 ? FIntRect(Lo, Wr, Hi + 1, Wr + 1) : FIntRect(Wr, Lo, Wr + 1, Hi + 1); };
 					const FIntRect Ra = Rect(A0, A1), Rb = Rect(B0, B1), Rt = Rect(T0, T1);
-					if (Gap(Ra, Fi) > Reach || Gap(Rb, Fj) > Reach || Gap(Ra, Fj) <= Reach || Gap(Rb, Fi) <= Reach) { continue; }
-					if (Hits(Ra) || Hits(Rb) || Hits(Rt)) { continue; }
+					if (Gap(Ra, Fi) > Reach || Gap(Rb, Fj) > ReachB || Gap(Ra, Fj) <= Reach || Gap(Rb, Fi) <= Reach) { continue; }
+					if (Hits(Ra) || Hits(Rb) || Hits(Rt) || NearStation(Ra) || NearStation(Rb)) { continue; }
 					bool bWet = false;
 					// (nor across another line: joined to the company's busy network without signals the new train would wait
 					// in its depot for ever for the one block to clear)
@@ -134,7 +141,8 @@ bool FWbChain::PlanBetween(const FWbSite& Si, const FWbSite& Sj, const FString& 
 					const int32 B0 = V > 0 ? Fj.Min.Y - 4 - Reach + K : Fj.Max.Y + Reach - K;
 					const int32 B1 = B0 + 3;
 					if (V > 0 ? B0 < Ya + 3 : B1 > Ya - 3) { continue; }
-					if (Gap(FIntRect(Xb, B0, Xb + 1, B1 + 1), Fj) > Reach) { continue; }
+					if (Gap(FIntRect(Xb, B0, Xb + 1, B1 + 1), Fj) > ReachB) { continue; }
+					if (NearStation(FIntRect(Xb, B0, Xb + 1, B1 + 1)) || NearStation(FIntRect(A0, Ya, A1 + 1, Ya + 1))) { continue; }
 					if (FMath::Abs(B0 - Ya) > 36) { continue; }
 					wbg::Cmd Sa; Sa.kind = wbg::CmdKind::BuildStation; Sa.x = A0; Sa.y = Ya; Sa.x1 = A1; Sa.y1 = Ya; Sa.dir = 0;
 					wbg::Cmd Sb; Sb.kind = wbg::CmdKind::BuildStation; Sb.x = Xb; Sb.y = B0; Sb.x1 = Xb; Sb.y1 = B1; Sb.dir = 1;

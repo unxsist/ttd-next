@@ -1342,7 +1342,8 @@ int main(int argc, char** argv) {
           uint64_t end = sim.tick();
           for (const auto& [nid, seen] : node_seen) {
             wb::NodeView nv;
-            if (wb::research_node(sim, nid, nv) && nv.gate && nv.age == wb::age_number(sim) && seen.tick > mark_tick)
+            // 4a: the first gate after the mark (the second age's gate now turns into the third age)
+            if (wb::research_node(sim, nid, nv) && nv.gate && seen.tick > mark_tick)
               end = std::min(end, seen.tick);
           }
           uint64_t prev = mark_tick, worst = 0, at = mark_tick;

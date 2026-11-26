@@ -60,7 +60,10 @@ bool FWbChain::PlanBetween(const FWbSite& Si, const FWbSite& Sj, const FString& 
 		for (int32 Y = R.Min.Y - 2; Y < R.Max.Y + 2; ++Y) { for (int32 X = R.Min.X - 2; X < R.Max.X + 2; ++X) { if (X >= 0 && Y >= 0 && X < C.width() && Y < C.height() && C.tile(X, Y).station) { return true; } } }
 		return false;
 	};
-	const int32 ReachB = FMath::Min(Reach, 2);     // the works' station close by its side
+	const int32 ReachB = Reach;     // (the core's works_in_reach below decides)
+	// the core's own reach decides (a footprint's distance alone let a station by a clay pit pass for the refinery's)
+	auto Reaches = [&C](int32 X0, int32 Y0, int32 X1, int32 Y1, uint32 Id) { for (const uint32 W : C.works_in_reach(X0, Y0, X1, Y1)) { if (W == Id) { return true; } } return false; };
+	const uint32 IdI = Si.Id, IdJ = Sj.Id;
 	// first: a straight line, both stations on one row (or one column), no corner at all
 	for (int32 Axis = 0; Axis < 2; ++Axis)
 	{
@@ -86,6 +89,8 @@ bool FWbChain::PlanBetween(const FWbSite& Si, const FWbSite& Sj, const FString& 
 					const FIntRect Ra = Rect(A0, A1), Rb = Rect(B0, B1), Rt = Rect(T0, T1);
 					if (Gap(Ra, Fi) > Reach || Gap(Rb, Fj) > ReachB || Gap(Ra, Fj) <= Reach || Gap(Rb, Fi) <= Reach) { continue; }
 					if (Hits(Ra) || Hits(Rb) || Hits(Rt) || NearStation(Ra) || NearStation(Rb)) { continue; }
+					if (!Reaches(Ra.Min.X, Ra.Min.Y, Ra.Max.X - 1, Ra.Max.Y - 1, IdI) || !Reaches(Rb.Min.X, Rb.Min.Y, Rb.Max.X - 1, Rb.Max.Y - 1, IdJ)
+						|| Reaches(Ra.Min.X, Ra.Min.Y, Ra.Max.X - 1, Ra.Max.Y - 1, IdJ) || Reaches(Rb.Min.X, Rb.Min.Y, Rb.Max.X - 1, Rb.Max.Y - 1, IdI)) { continue; }
 					bool bWet = false;
 					// (nor across another line: joined to the company's busy network without signals the new train would wait
 					// in its depot for ever for the one block to clear)
@@ -143,6 +148,7 @@ bool FWbChain::PlanBetween(const FWbSite& Si, const FWbSite& Sj, const FString& 
 					if (V > 0 ? B0 < Ya + 3 : B1 > Ya - 3) { continue; }
 					if (Gap(FIntRect(Xb, B0, Xb + 1, B1 + 1), Fj) > ReachB) { continue; }
 					if (NearStation(FIntRect(Xb, B0, Xb + 1, B1 + 1)) || NearStation(FIntRect(A0, Ya, A1 + 1, Ya + 1))) { continue; }
+					if (!Reaches(A0, Ya, A1, Ya, IdI) || !Reaches(Xb, B0, Xb, B1, IdJ) || Reaches(A0, Ya, A1, Ya, IdJ) || Reaches(Xb, B0, Xb, B1, IdI)) { continue; }
 					if (FMath::Abs(B0 - Ya) > 36) { continue; }
 					wbg::Cmd Sa; Sa.kind = wbg::CmdKind::BuildStation; Sa.x = A0; Sa.y = Ya; Sa.x1 = A1; Sa.y1 = Ya; Sa.dir = 0;
 					wbg::Cmd Sb; Sb.kind = wbg::CmdKind::BuildStation; Sb.x = Xb; Sb.y = B0; Sb.x1 = Xb; Sb.y1 = B1; Sb.dir = 1;

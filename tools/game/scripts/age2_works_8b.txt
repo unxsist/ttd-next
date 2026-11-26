@@ -11,16 +11,20 @@ speed 4
 until agenow 2 0 150
 speed 1
 waitsec 11
+expect stock coal >= 1
 expect guide serve_camp
 expect rings_min 2
 jshot a8b_00_lead
 xplanto first_wait 60
 expect guide first_wait
+expect stock coal >= 1
 jshot a8b_01_after_plan
 speed 4
 warp 20
 until made 7 1 300
 warp 1
 speed 1
+expect stock coal >= 1
+expect guide_not lay_track
 jshot a8b_02_bricks
 quit

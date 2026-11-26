@@ -27,6 +27,8 @@ class WAYBILL_API AWbSignals : public AActor
 	GENERATED_BODY()
 
 public:
+	/** Step 4a: every signal is drawn as a colour light now (the third age, once the art's lights are imported). */
+	bool LightsNow() const;
 	AWbSignals();
 	void Init(UWbGame* InGame);
 	/** Every frame after the core's ticks: signals, arms, lamps, reserved paths, wrecks, smoke, cards. */
@@ -105,6 +107,11 @@ private:
 		float Born = -1.0f;              // seconds since placed (the build animation), < 0 none
 	};
 	TMap<uint64, FHead> Heads;
+	// step 4a: the turn's flick (each head's moment, and whether its click was heard)
+	FVector LightLampC() const;
+	uint64 FlickSerial = 0;
+	TMap<uint64, float> FlickAt;
+	TSet<uint64> FlickHeard;
 	TArray<wbg::SignalView> Fake;
 	bool bFakeDirty = false;
 	uint64 SeenRevision = ~0ull, SeenTick = ~0ull;

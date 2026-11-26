@@ -88,10 +88,17 @@ namespace wbg
 	/** One vehicle of a train, posed on the rounded line (wb::present): the middle of the vehicle on the formation. */
 	enum class VehicleKind : u8 { TankEngine = 0, OpenWagon = 1, Coach = 2, TenderEngine = 3, CoveredVan = 4, LogWagon = 5 /* 2a */,
 		CoalWagon = 6, OreWagon = 7, FlatWagon = 8, GoodsEngine = 9 /* 2b */,
-		ClayWagon = 10, ExpressEngine = 11, ExpressTender = 12, HeavyEngine = 13, HeavyTender = 14 /* step 3 */, Count = 15 };
-	inline bool is_engine(VehicleKind k) { return k == VehicleKind::TankEngine || k == VehicleKind::TenderEngine || k == VehicleKind::GoodsEngine || k == VehicleKind::ExpressEngine || k == VehicleKind::HeavyEngine; }
-	/** Step 3: a tender (the Lapwing's, the Heron's): a vehicle of its own, always right behind its engine; not a wagon. */
-	inline bool is_tender(VehicleKind k) { return k == VehicleKind::ExpressTender || k == VehicleKind::HeavyTender; }
+		ClayWagon = 10, ExpressEngine = 11, ExpressTender = 12, HeavyEngine = 13, HeavyTender = 14 /* step 3 */,
+		Wagtail = 15, Swift = 16, SwiftRear = 17, Godwit = 18, GodwitRear = 19, TankWagon = 20, CementHopper = 21 /* step 4a: rule 26 */, Count = 22 };
+	inline bool is_engine(VehicleKind k) { return k == VehicleKind::TankEngine || k == VehicleKind::TenderEngine || k == VehicleKind::GoodsEngine || k == VehicleKind::ExpressEngine || k == VehicleKind::HeavyEngine
+		|| k == VehicleKind::Wagtail || k == VehicleKind::Swift || k == VehicleKind::Godwit; }
+	/** Step 3: a tender (the Lapwing's, the Heron's): a vehicle of its own, always right behind its engine; not a wagon.
+	 *  Step 4a: the rear half of a twin-unit diesel (the Swift's, the Godwit's) is one too (rule 26). */
+	inline bool is_tender(VehicleKind k) { return k == VehicleKind::ExpressTender || k == VehicleKind::HeavyTender || k == VehicleKind::SwiftRear || k == VehicleKind::GodwitRear; }
+	/** Step 4a: the rear half of a twin-unit diesel (drawn as its front half turned round). */
+	inline bool is_rear_half(VehicleKind k) { return k == VehicleKind::SwiftRear || k == VehicleKind::GodwitRear; }
+	/** Step 4a: an engine that burns diesel (rule 27). */
+	inline bool is_diesel(VehicleKind k) { return k == VehicleKind::Wagtail || k == VehicleKind::Swift || k == VehicleKind::Godwit || k == VehicleKind::SwiftRear || k == VehicleKind::GodwitRear; }
 	/** in_depot: behind the depot's doors (drawn hidden). travelled: tiles the train has run (wheels and rods). */
 	struct Vehicle { VehicleKind kind = VehicleKind::TankEngine; float x = 0, y = 0, z = 0; float yaw_deg = 0, pitch_deg = 0; bool in_depot = false; float travelled = 0; float roll_deg = 0; /* 1c: a wreck tipped over */ };
 	struct Train { u32 id = 0; std::vector<Vehicle> vehicles; float speed_tiles_per_s = 0; i32 head_x = 0, head_y = 0; u32 depot = 0; };
@@ -156,7 +163,8 @@ namespace wbg
 	enum class HouseKind : u8 { Cottage = 0, Terrace = 1, Shop = 2, Inn = 3, Farm = 4, Church = 5, TownHall = 6, Square = 7, Count = 8 };
 	struct House { i32 x = 0, y = 0; HouseKind kind = HouseKind::Cottage; u8 facing = 1; float yaw_deg = 0, z = 0; u32 town = 0; u32 variant = 0; u8 zone = 0;
 		bool site = false; float site_progress = 0; /* 2b: a building site: kind is what it becomes, progress 0..1 */
-		u8 age = 1; /* step 3: the age it was built (or re-dressed) in: 2 the second age's look (HouseInfo::age) */ };
+		u8 age = 1; /* step 3: the age it was built (or re-dressed) in: 2 the second age's look (HouseInfo::age) */
+		bool flats = false; /* step 4a: a terrace of the third age built as a block of flats (rule 26), when the core says so */ };
 	/** fields (docs/rules/12-fields.md): a farm field on a land tile. crop: 0 wheat, 1 barley, 2 green, 3 ploughed, 4 hay,
 	 *  5 pasture. edge[e] by edge (0 W, 1 E, 2 S, 3 N): 0 none, 1 hedge, 2 fence, 3 wall, 4 gate (each shared edge is given
 	 *  to one tile only). */
@@ -324,7 +332,8 @@ namespace wbg
 	struct NodeInfo { u32 id = 0; std::string key, name; u8 state = 0; i32 col = 0, row = 0; std::vector<u32> after; std::vector<u8> opens; std::vector<DeedInfo> deeds; u64 opened_tick = 0; u8 age = 1; bool gate = false; /* 2b */ };
 	/** The core's chain event kinds (wb::ChainEventKind) by name, as ChainEventInfo::kind carries them. */
 	enum ChainEv : u8 { EvFirstArrival = 0, EvFirstMade = 1, EvNodeOpened = 2, EvTownGrew = 3, EvHouseBuilt = 4, EvAgeClosed = 5, EvCoalOut = 6, EvCoalBack = 7,
-		EvSourceWoke = 8, EvSiteStarted = 9, EvHouseRebuilt = 10, EvCoalLow = 11, /* step 3 */ EvAgeBegan = 12, EvTownRedressed = 13, /* 3b */ EvWorksAppeared = 14 };
+		EvSourceWoke = 8, EvSiteStarted = 9, EvHouseRebuilt = 10, EvCoalLow = 11, /* step 3 */ EvAgeBegan = 12, EvTownRedressed = 13,
+		/* 3b */ EvWorksAppeared = 14, /* step 4a (rule 27), as the core numbers them */ EvDieselLow = 15, EvDieselOut = 16, EvDieselBack = 17 };
 	/** kind: 0 first arrival of a good at a station, 1 a works' first unit, 2 a node opened. */
 	struct ChainEventInfo { u64 seq = 0, tick = 0; u8 kind = 0; u8 good = 0; u32 station = 0, works = 0, node = 0, train = 0; i32 x = 0, y = 0; u32 town = 0; u8 tier = 0; /* 2b */ u8 age = 0; i32 count = 0; /* step 3 */ };
 
@@ -563,6 +572,20 @@ namespace wbg
 		AgeTotalsInfo age_totals_of(int age) const;
 		/** What a vehicle kind carries in this game now (the covered van bricks from Brick and stone, 30 with Steel wagons). */
 		bool vehicle_carries_now(VehicleKind k, u8& good, i32& capacity) const;
+		// ---- step 4a: the third age (docs/rules/26-the-third-age.md, 27-diesel.md) ----
+		/** How many vehicle kinds the core knows (a kind beyond is never asked of it). */
+		static int vehicle_kind_count();
+		/** The turn into the third age's focus: the first refinery, its well, the served town nearest them (0 none). */
+		struct TurnFocusInfo { u32 works = 0, source = 0, town = 0; };
+		TurnFocusInfo turn_focus() const;
+		/** Step 4a (s4a-core-e, rule 25 "A station's side"): a plain 4-tile station beside a works or source that builds as
+		 *  the land stands: its ends and axis (0 W-E, 1 S-N); with bToward only a side facing (tx, ty). ok false: none. */
+		struct StationSideInfo { bool ok = false; i32 ax = 0, ay = 0, bx = 0, by = 0; u8 axis = 0; };
+		StationSideInfo station_side(u32 works, bool bToward, i32 tx, i32 ty) const;
+		/** One fuel's view (0 coal, 1 diesel); the coal view is fuel(). Diesel's is empty before the core has it. */
+		FuelInfo fuel_of(u8 which) const;
+		/** The good a fuel is (0 coal: 2; 1 diesel), -1 when the core has no such good. */
+		static i32 fuel_good(u8 which);
 		/** The node that opens building a kind of bridge (0 girder, 1 viaduct); 0 when open. */
 		u32 bridge_kind_locked_by(u8 kind) const;
 		/** The tiles of a viaduct where the game draws a brick pier (empty for a girder bridge). */

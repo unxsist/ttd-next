@@ -7,6 +7,7 @@
 #include <utility>
 #include <vector>
 
+#include "wb/chain.h"
 #include "wb/sim.h"
 
 namespace wb::detail {
@@ -218,7 +219,7 @@ struct TownGrow {
   int32_t growth = 0;             // points gathered towards the next house
   int64_t pass_in = 0;            // passengers set down here
   int64_t pass_out = 0;           // passengers from here set down elsewhere
-  int64_t got[3] = {0, 0, 0};     // timber, coal delivered; 3: bricks (saved in AGE3)
+  int64_t got[4] = {0, 0, 0, 0};  // timber, coal delivered; 3: bricks (saved in AGE3); 4a: cement (its end)
   uint32_t built = 0;             // houses built since the game began
   uint64_t grew_tick = 0;         // tick + 1 the last house was finished
   // the building site (site_ticks > 0): a house being built on `site`, or a piece of street just laid there
@@ -231,7 +232,7 @@ struct TownGrow {
   uint8_t grid = 0;               // its street grid's spacing (3 or 4), found at its first growth step
   friend bool operator==(const TownGrow& a, const TownGrow& b) {
     return a.growth == b.growth && a.pass_in == b.pass_in && a.pass_out == b.pass_out && a.got[0] == b.got[0] &&
-           a.got[1] == b.got[1] && a.got[2] == b.got[2] && a.built == b.built && a.grew_tick == b.grew_tick && a.site == b.site &&
+           a.got[1] == b.got[1] && a.got[2] == b.got[2] && a.got[3] == b.got[3] && a.built == b.built && a.grew_tick == b.grew_tick && a.site == b.site &&
            a.site_kind == b.site_kind && a.site_ticks == b.site_ticks && a.site_start == b.site_start &&
            a.blocked == b.blocked && a.tries == b.tries && a.grid == b.grid;
   }
@@ -327,6 +328,7 @@ struct State {
   // 2b the first age: saved in an AGE1 block after the chain's, only on a map with MapOptions::mines
   std::vector<TownGrow> grow;        // one per town (empty: none has anything yet)
   int64_t coal_burnt = 0;            // by all engines since the game began
+  int64_t diesel_burnt = 0;          // 4a: by all diesel engines since the game began (saved at the end of AGE3)
   // 3 the second age (docs/rules/23-the-step-into-an-age.md): saved in the AGE3 block
   uint8_t age = 1;                   // the present age
   uint64_t age_began = 0;            // tick + 1 the present age began (0: the first age)
@@ -371,10 +373,13 @@ struct State {
   // 2b: a revision for the town views, the views' recent counts, and a cache of each station's town and houses
   uint64_t towns_rev = 1;
   std::vector<Recent> town_points, town_people;        // per town
-  std::vector<Recent> town_got[3];                     // per town: timber, coal; 3: bricks
+  std::vector<Recent> town_got[4];                     // per town: timber, coal; 3: bricks; 4a: cement
   Recent coal_burnt_recent, coal_loaded_recent;
   uint8_t coal_out = 0;              // the CoalOut event was sent and CoalBack not yet
   uint8_t coal_low = 0;              // the warning is on (the CoalLow event was sent)
+  Recent diesel_burnt_recent, diesel_made_recent;  // 4a: diesel's twins (rule 27)
+  uint8_t diesel_out = 0, diesel_low = 0;
+  uint32_t sides_dressed = 0;  // 4a (s4a-core-e): strips the map maker levelled for a station's side (a count to read)
   mutable uint64_t people_rev = ~0ull;                 // State::revision the cache below was built for
   mutable std::map<uint32_t, std::pair<uint32_t, int32_t>> people;  // station -> (its town, houses in reach)
 
@@ -669,6 +674,19 @@ bool load_age(State& s, const uint8_t* p, size_t n, size_t& at);
 // ---- 3 the second age (age2.cpp; docs/rules/22 to 24) ----
 // Is an unlock of the age open: a map of the ages, and its node open (in sandbox: always, on a map of the ages)?
 bool age2_open(const State& s, Unlock u);
+bool age3_open(const State& s, Unlock u);   // 4a: an unlock of the third age is open (a works sandbox: always)
+void make_oil_wells(State& s, std::vector<uint32_t>* placed);  // 4a: the turn's oil wells (mapworks.cpp)
+int redress_town3(State& s, Town& tw);       // 4a: the turn into the third age: the outer houses become age 3
+bool house_flats(const State& s, const TileData& d);  // 4a: the house is a block of flats (kHouseFlats)
+int settle_flats(State& s, Town& tw);         // 4a: which of a town's terraces are flats (rule 26); the changes
+void settle_all_flats(State& s);              // 4a: settle_flats for every town
+StationSide station_side(const State& s, const WorksData& w, const TileXY* toward);  // 4a: mapworks.cpp
+void dress_station_side(State& s, uint32_t works, const TileXY* toward, bool live);  // 4a: mapworks.cpp
+void dress_station_sides(State& s, const std::vector<uint32_t>& ids, uint32_t pair_a, uint32_t pair_b, bool live);
+TurnFocus focus_of(const State& s);  // turn_focus on the state (mapworks.cpp)
+std::string station_side_why(const State& s, uint32_t works);  // 4a: the headless tool's `sides why`
+constexpr uint8_t kHouseFlats = 0x80;         // 4a: house_info bit: a block of flats (settle_flats)
+constexpr uint8_t kHouseAge3 = 0x40;          // 4a: house_info bit: built (or re-dressed) in the third age's manner
 uint8_t age_of_kind(WorksKind k);             // the age a works kind belongs to (1 or 2)
 void run_turn(State& s);                      // the step into the next age (rule 23), in this tick
 void age2_tick(State& s);                     // the turn for a loaded save whose gate is open (chain_tick, first)

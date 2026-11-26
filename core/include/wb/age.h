@@ -63,11 +63,15 @@ int64_t max_station_tiles(const Sim& sim);
 // player; running or waiting) with `wagons` wagons behind it (0: it burns nothing): the number for the buy tile and
 // the train's card.
 int32_t fuel_per_minute(VehicleKind engine, int wagons);
+// 4a (docs/rules/27-diesel.md): steam burns coal, diesel burns diesel; the tank engine (and every wagon) none.
+enum class Fuel : uint8_t { None = 0, Coal = 1, Diesel = 2 };
+Fuel engine_fuel(VehicleKind engine);
+Good fuel_good(Fuel f);  // Coal, Diesel (None: Coal)
 // No longer used (burning by distance was replaced by burning by time): always 0. Kept so older code compiles.
 int32_t fuel_per_100_tiles(VehicleKind engine, int wagons);
 struct TrainFuel {
   bool burns = false;         // its engine burns coal (never in sandbox, never the tank engine)
-  Good good = Good::Coal;
+  Good good = Good::Coal;     // 4a: Diesel for a diesel engine (then crawling means no diesel, stall NoDiesel)
   int32_t per_100_tiles = 0;  // no longer used: always 0 (see per_minute)
   bool crawling = false;      // the stock has no coal: it runs at kCrawlPercent of its top speed (thin steam)
   int64_t burnt = 0;          // coal it has burnt since it was bought
@@ -91,8 +95,13 @@ struct FuelView {
                               // is in steam)
   int32_t burn_per_minute = 0;  // coal the engines in steam burn a game minute now (the sum of their per_minute)
   int32_t in_steam = 0;       // engines in steam now
+  // 4a: one view per fuel (fuel(sim, Fuel::Diesel)): `coal` and `stock` are then the diesel in the stock, `engines`
+  // the diesel engines, `in_steam` those in service, `loaded_recent` the diesel made in the last five game minutes
+  Good good = Good::Coal;
+  int64_t stock = 0;          // the same as `coal`, by its fuel's name
 };
-FuelView fuel(const Sim& sim);
+FuelView fuel(const Sim& sim);                // the coal view, as before
+FuelView fuel(const Sim& sim, Fuel f);        // 4a: Fuel::Coal or Fuel::Diesel
 
 // ---- passengers at stations (docs/rules/19-passengers-and-towns.md) ----
 
@@ -253,7 +262,8 @@ NextStep next_step(const Sim& sim, uint32_t node);
 // build is refused). The format number goes up whenever a block is added or changed.
 // 5: the second age (AGE3: the age, the turn's totals, bricks to towns; BRG1: viaducts; houses of age 2 in WLD)
 // 6: works on the map (WKS1: the start camp and sawmill, the passes run, the map's works; docs/rules/25)
-constexpr uint32_t kSaveFormat = 6;  // 1: 1b, 2: signals, 3: the first chain (CHN1-3), 4: the first age (CHN4, AGE1)
+// 7: the third age (AGE3 grows diesel burnt and cement to towns at its end; BRG2: bridge kinds; nodes 23 to 32)
+constexpr uint32_t kSaveFormat = 7;  // 1: 1b, 2: signals, 3: the first chain (CHN1-3), 4: the first age (CHN4, AGE1)
 // What a save holds, without loading it into the game (for the title's Continue and the slots).
 struct SaveInfo {
   bool ok = false;         // the bytes are a save this build can load

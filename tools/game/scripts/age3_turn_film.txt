@@ -1,0 +1,38 @@
+# game-age3 (step 4a): the turn into the third age filmed through (section 10), from the ready game "The third age begins"
+# at speed 1, the camera where it loads (over the largest town at 30 tiles), the gate
+# opened by the test hook at a known moment so both passes match. Pass 1: 11.5 s at 60 stills a second (fixed step);
+# pass 2: the same in real time with the game's sound recorded. Then stills of the end state, the tree's page III, the
+# tray, the depot's padlocked Wagtail.
+#   tools/game/run.sh turn3film tools/game/scripts/age3_turn_film.txt --res 3440x1440 --sound -wbaudioquiet=40 '-wbaudiorec=C:\ttd\captures\turn3film\mix.wav' -wbaudiorecmark
+console wb.FilmQuality 92
+action load_ready_age3_turn
+wait 20
+speed 1
+xmouse 1720 700
+waitsec 6
+filmui turn3 11.5 60
+hook open 20
+filmend
+expect age_now = 3
+jshot turn3film_end
+console t.MaxFPS 60
+filmsound on
+action load_ready_age3_turn
+wait 20
+speed 1
+xmouse 1720 700
+waitsec 6
+console wb.Set audio.mark 0
+filmui turn3rt 11.5 60
+hook open 20
+waitsec 12
+filmend
+expect age_now = 3
+waitsec 2
+jshot turn3_end_state
+action research_open
+wait 8
+jshot turn3_tree3
+action research_close
+wait 4
+quit

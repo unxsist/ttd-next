@@ -103,6 +103,11 @@ struct HouseInfo {
   // 3 (docs/rules/24-the-second-age.md): the age it was built (or re-dressed) in: 2 draws a cottage, terrace or shop
   // in the second age's manner (farmhouses, churches, inns, the town hall and the square keep the first age's models)
   uint8_t age = 1;
+  // 4a (docs/rules/26-the-third-age.md): a block of flats: a terrace of the third age in a town of kFlatsHouses houses
+  // or more with Modern towns open, in the town's outer ring (the kFlatsRingPct % of its third-age houses farthest from
+  // its centre), the farthest first, at most one in kFlatsShare of its third-age houses; the other terraces stay rows.
+  // Saved with the house; it moves outward as the town grows (each change is a changed tile).
+  bool flats = false;
 };
 // world: a town. 2b: with MapOptions::mines towns grow (age.h's TownGrowth has the rest): `size`, `houses`, `lo`, `hi`
 // follow.

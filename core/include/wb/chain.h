@@ -210,6 +210,53 @@ constexpr int64_t kCostFoundIronworks = 400;  // timber
 constexpr int64_t kCostFoundBrickworks = 400; // timber: the first brickworks never waits for bricks
 constexpr int64_t kCostFoundSteelworks = 300; // bricks (as kCostSteelworks)
 
+// ---- the numbers of the third age (step 4a; docs/rules/26-the-third-age.md, 27-diesel.md) ----
+constexpr int32_t kOilTicksPerOil = 90;       // an oil well pumps an oil every 3 seconds (20 a minute)
+constexpr int32_t kOilPile = 60;
+constexpr int32_t kDeepWellTicksPerOil = 60;  // Deep wells: 30 a minute
+constexpr int32_t kDieselTicksPerDiesel = 30; // a refinery makes a diesel of one oil every second (60 a minute)
+constexpr int32_t kDieselPile = 60;
+constexpr int32_t kCementTicksPerCement = 45; // a cement works makes a cement of one clay and one coal every 1.5 s
+constexpr int32_t kCementPile = 60;
+constexpr int64_t kCostWagtail = 100;         // steel
+constexpr int64_t kCostSwift = 250;           // steel
+constexpr int64_t kCostGodwit = 350;          // steel
+constexpr int32_t kFuelWagtailPerMinute = 4;  // diesel a game minute in service (+1 per two wagons)
+constexpr int32_t kFuelSwiftPerMinute = 8;
+constexpr int32_t kFuelGodwitPerMinute = 12;
+constexpr int64_t kCostConcreteSpan = 6;      // cement per tile between a concrete viaduct's heads, any length
+constexpr int32_t kWagonCapacityBogie = 40;   // every goods wagon with Bogie wagons (coaches stay kCoachSeats)
+constexpr int32_t kGrowthPerCement = 5;       // growth points per cement set down in a town that wants it (spent)
+constexpr int32_t kFlatsHouses = 50;          // a town of this many houses builds flats (with Modern towns)
+constexpr int32_t kFlatsShare = 5;            // flats are at most one in this many of a town's houses of the third age
+constexpr int32_t kFlatsRingPct = 40;         // ... and only in its outer ring: this share of them, farthest from the centre
+constexpr int64_t kCostFoundRefinery = 300;   // steel (founding, rule 25)
+constexpr int64_t kCostFoundCementWorks = 400;// bricks
+// the turn's pass (rule 26), on a 128 x 128 map (in proportion elsewhere, at least one)
+constexpr int kOilWellsMin = 4, kOilWellsMax = 6;
+constexpr int kMapRefineries = 2;
+constexpr int kMapCementWorks = 2;
+constexpr int kOilTownFar = 20;               // a well likes to be this far from the nearest town centre
+// research deeds of the third age (amounts since its turn)
+constexpr int64_t kDeedDieselEnginesDiesel = 150;  // Diesel engines: diesel made ...
+constexpr int64_t kDeedDieselEnginesRunning = 6;   // ... and trains running
+constexpr int64_t kDeedCementDiesel = 450;         // Cement: diesel made ...
+constexpr int64_t kDeedCementWells = 2;            // ... and oil wells served
+constexpr int64_t kDeedDeepWellsOil = 2000;        // Deep wells: oil loaded ...
+constexpr int64_t kDeedDeepWellsTrains = 12;       // ... and trains owned
+constexpr int64_t kDeedModernCement = 300;         // Modern towns: cement made ...
+constexpr int64_t kDeedModernHouses = 90;          // ... and a served town of this many houses
+constexpr int64_t kDeedMainlinePassengers = 2500;  // Mainline diesel: passengers carried ...
+constexpr int64_t kDeedMainlineDiesel = 2200;      // ... and diesel made
+constexpr int64_t kDeedHeavyDiesel = 3000;         // Heavy diesel: diesel made ...
+constexpr int64_t kDeedHeavyWells = 3;             // ... and oil wells served
+constexpr int64_t kDeedConcreteCement = 700;      // Concrete viaducts: cement made ...
+constexpr int64_t kDeedConcreteStations = 15;      // ... and stations
+constexpr int64_t kDeedBogieCement = 1000;         // Bogie wagons: cement made ...
+constexpr int64_t kDeedBogieTowns = 6;             // ... and towns served
+constexpr int64_t kDeedGate3Diesel = 10000;        // The fourth age: diesel made ...
+constexpr int64_t kDeedGate3Cities = 2;            // ... served cities, and every node above open
+
 // ---- goods ----
 
 // Every good the game knows. Ids are stable and never reused; new goods are appended (dozens by the last age).
@@ -217,8 +264,8 @@ constexpr int64_t kCostFoundSteelworks = 300; // bricks (as kCostSteelworks)
 // a thing in the stock: they wait at stations and ride in coaches like a good, so the same lists carry them).
 // 3: clay (raw; counts when loaded; not in the tray), bricks and steel (made; in the tray, spent).
 enum class Good : uint8_t { Logs = 0, Timber = 1, Coal = 2, IronOre = 3, Iron = 4, Passengers = 5, Clay = 6, Bricks = 7,
-                            Steel = 8 };
-constexpr int kGoodCount = 9;
+                            Steel = 8, Oil = 9, Diesel = 10, Cement = 11 };  // 4a: oil, diesel, cement (rule 26)
+constexpr int kGoodCount = 12;
 struct GoodInfo {
   Good good = Good::Logs;
   const char* key = "";   // language and picture key: "logs", "timber", "coal", "iron_ore", "iron", "passengers"
@@ -261,8 +308,8 @@ uint64_t stock_revision(const Sim& sim);
 // 3: the clay pit (a source the turn places, awake), the brickworks (clay into bricks), the steelworks (iron and coal
 // into steel; 4 x 3).
 enum class WorksKind : uint8_t { Camp = 0, Sawmill = 1, CoalPit = 2, OreMine = 3, Ironworks = 4, ClayPit = 5,
-                                 Brickworks = 6, Steelworks = 7 };
-constexpr int kWorksKindCount = 8;
+                                 Brickworks = 6, Steelworks = 7, OilWell = 8, Refinery = 9, CementWorks = 10 };  // 4a
+constexpr int kWorksKindCount = 11;
 struct WorksKindInfo {
   WorksKind kind = WorksKind::Camp;
   const char* key = "";   // "camp", "sawmill", "coal_pit", "ore_mine", "ironworks" (language key "works_<key>",
@@ -286,6 +333,24 @@ uint32_t start_works(const Sim& sim);      // the start sawmill, 10 to 18 tiles 
 // The works a map pass placed for an age (1: the map maker's sawmills and ironworks; 2: the turn's brickworks and
 // steelworks), in the order placed (the first is the one the turn's glide ends on).
 std::vector<uint32_t> map_works(const Sim& sim, uint8_t age);
+// 4a (docs/rules/26-the-third-age.md): the turn's focus for the camera: the present age's first works of the map (the
+// third age: the first refinery; the second: the first brickworks), the source of its input nearest it, and the
+// served town nearest it (no town served: the nearest town). Zeros before the second age or with none.
+struct TurnFocus {
+  uint32_t works = 0, source = 0, town = 0;
+};
+TurnFocus turn_focus(const Sim& sim);
+// 4a (s4a-core-e, the guarantee): every source and works the map maker or a turn places keeps, on at
+// least one side, a strip where a plain station of kSideStationTiles platform tiles along that side builds as it stands
+// (no refusal). The first one found: the sides facing `toward` first (with `toward`, only those: dot product > 0), the
+// strip centred on the side first. `ok` false: none (the station's ends and axis are then meaningless).
+constexpr int kSideStationTiles = 4;
+struct StationSide {
+  bool ok = false;
+  TileXY a, b;        // the station's ends (a BuildStation's a and b)
+  Axis axis = Axis::X;
+};
+StationSide works_station_side(const Sim& sim, uint32_t works, const TileXY* toward = nullptr);
 
 // Why nothing happens at a place, for a small picture over it (2a, added). None: all is well, or busy.
 enum class Stall : uint8_t {
@@ -302,6 +367,7 @@ enum class Stall : uint8_t {
   LacksInput = 8,      // a works with some of what it takes but not all (an ironworks short of ore or of coal;
                        // WorksView::lacks says which)
   NoCoal = 9,          // a train crawling: its engine burns coal and the stock has none (age.h's TrainFuel)
+  NoDiesel = 10,       // 4a: a train crawling: its engine burns diesel and the stock has none (rule 27)
 };
 const char* stall_key(Stall s);  // "stall_no_station", "stall_pile_full", ... ("" for None)
 
@@ -449,13 +515,28 @@ enum class Unlock : uint8_t {
   NextAge2 = 30,      // the second age's gate
   // 3b (docs/rules/25-works-on-the-map.md)
   Founding = 31,      // the Works tool: the player may found works of the kinds whose node is open (a works map)
+  // 4a: the third age (docs/rules/26-the-third-age.md; its ids after rule 25's)
+  OilWells = 32,      // Oil (opens in the turn): oil counts in the stock, the wells are awake
+  Refinery = 33,
+  TankWagon = 34,
+  Wagtail = 35,       // Diesel engines
+  CementWorks = 36,   // Cement: the cement works wake
+  DeepWells = 37,     // oil wells pump kDeepWellTicksPerOil
+  TownCement = 38,    // Modern towns: towns want cement; flats
+  CementHopper = 39,
+  Swift = 40,         // Mainline diesel
+  Godwit = 41,        // Heavy diesel
+  ConcreteViaducts = 42,
+  BogieWagons = 43,   // goods wagons carry kWagonCapacityBogie
+  NextAge3 = 44,      // the third age's gate (no turn after it)
 };
-constexpr int kUnlockCount = 32;
+constexpr int kUnlockCount = 45;
 // "signals", "tender_engine", "long_bridges", "tunnels", "coal_pits", "coal_wagon", "big_stations", "town_supplies",
 // "ore_mines", "ironworks", "ore_wagon", "flat_wagon", "goods_engine", "long_trains", "iron_bridges",
 // "grand_stations", "next_age"; 3: "clay_pits", "brickworks", "clay_wagon", "brick_van", "town_bricks", "steelworks",
 // "iron_rides", "deep_pits", "viaducts", "express_engine", "heavy_engine", "steel_wagons", "very_long_trains",
-// "next_age2"; 3b: "founding"
+// "next_age2"; 3b: "founding"; 4a: "oil_wells", "refinery", "tank_wagon", "wagtail", "cement_works", "deep_wells",
+// "town_cement", "cement_hopper", "swift", "godwit", "concrete_viaducts", "bogie_wagons", "next_age3"
 const char* unlock_key(Unlock u);
 
 enum class DeedKind : uint8_t {
@@ -539,6 +620,17 @@ constexpr uint32_t kNodeOil = 21;        // Later: the third age, shown beyond t
 // 3b (docs/rules/25-works-on-the-map.md): only on a map made with MapOptions::works, in the first age's tree (col 3,
 // row 2, after Iron); the first age's gate asks for it open too. A map without works has no node 22.
 constexpr uint32_t kNodeFounding = 22;
+// 4a: the third age (docs/rules/26-the-third-age.md): Oil (21) is its first node and opens in the turn
+constexpr uint32_t kNodeDieselEngines = 23;
+constexpr uint32_t kNodeCement = 24;
+constexpr uint32_t kNodeDeepWells = 25;
+constexpr uint32_t kNodeModernTowns = 26;
+constexpr uint32_t kNodeMainlineDiesel = 27;
+constexpr uint32_t kNodeHeavyDiesel = 28;
+constexpr uint32_t kNodeConcreteViaducts = 29;
+constexpr uint32_t kNodeBogieWagons = 30;
+constexpr uint32_t kNodeFourthAge = 31;   // the third age's gate: met by its deeds, no turn after it
+constexpr uint32_t kNodeElectricity = 32; // Later: the fourth age, shown beyond the gate
 std::vector<NodeView> research_nodes(const Sim& sim);  // by id
 bool research_node(const Sim& sim, uint32_t id, NodeView& out);
 uint32_t selected_node(const Sim& sim);  // 0: none
@@ -602,6 +694,10 @@ enum class ChainEventKind : uint8_t {
   TownRedressed = 13,// `town` re-dressed `count` houses in the new age's manner (`tile`: its centre)
   // 3b (docs/rules/25-works-on-the-map.md): the turn placed a works of the new age on the map (after the SourceWokes):
   WorksAppeared = 14,// `works` (`tile` its south-west tile, `good` what it makes); also for a sandbox's later ages
+  // 4a (docs/rules/27-diesel.md): diesel's twins of CoalLow, CoalOut, CoalBack
+  DieselLow = 15,
+  DieselOut = 16,      // `train` the first one crawling
+  DieselBack = 17,
 };
 struct ChainEvent {
   uint64_t seq = 0;

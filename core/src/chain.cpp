@@ -33,6 +33,10 @@ const GoodInfo kGoods[kGoodCount] = {
     {Good::Clay, "clay", "Clay", true, false, false},
     {Good::Bricks, "bricks", "Bricks", false, true, false},
     {Good::Steel, "steel", "Steel", false, true, false},
+    // 4a (docs/rules/26-the-third-age.md)
+    {Good::Oil, "oil", "Oil", true, false, false},
+    {Good::Diesel, "diesel", "Diesel", false, true, false},
+    {Good::Cement, "cement", "Cement", false, true, false},
 };
 
 const std::vector<WorksKindInfo>& kinds() {
@@ -51,6 +55,12 @@ const std::vector<WorksKindInfo>& kinds() {
        kBrickTicksPerBrick, kBrickPile},
       {WorksKind::Steelworks, "steelworks", "Steelworks", false, 4, 3, {{Good::Iron, 1}, {Good::Coal, 1}},
        {{Good::Steel, 1}}, kSteelTicksPerSteel, kSteelPile},
+      // 4a (docs/rules/26-the-third-age.md)
+      {WorksKind::OilWell, "oil_well", "Oil well", true, 2, 2, {}, {{Good::Oil, 1}}, kOilTicksPerOil, kOilPile},
+      {WorksKind::Refinery, "refinery", "Refinery", false, 4, 3, {{Good::Oil, 1}}, {{Good::Diesel, 1}},
+       kDieselTicksPerDiesel, kDieselPile},
+      {WorksKind::CementWorks, "cement_works", "Cement works", false, 3, 4, {{Good::Clay, 1}, {Good::Coal, 1}},
+       {{Good::Cement, 1}}, kCementTicksPerCement, kCementPile},
   };
   return k;
 }
@@ -151,6 +161,49 @@ const std::vector<NodeDef>& age2_node_defs() {
   }();
   return n;
 }
+// 4a: the research once the second age has turned (docs/rules/26-the-third-age.md): the first two ages' nodes as
+// they were, Oil (21) moved to the head of page III and opened in the turn, page III's nine nodes and its gate,
+// Electricity beyond. In id order (22, Founding, only on a works map: the caller adds it).
+const std::vector<NodeDef>& age3_node_defs() {
+  const Good D = Good::Diesel, O = Good::Oil, C = Good::Cement, P = Good::Passengers, T = Good::Timber;
+  static const std::vector<NodeDef> n = [&] {
+    std::vector<NodeDef> v = age2_node_defs();
+    v[kNodeOil - 1] = {kNodeOil, "node_oil", "Oil", false, 0, 1, {},
+                       {Unlock::OilWells, Unlock::Refinery, Unlock::TankWagon}, {}, 3};
+    const std::vector<NodeDef> more = {
+        {kNodeDieselEngines, "node_diesel_engines", "Diesel engines", false, 1, 0, {kNodeOil}, {Unlock::Wagtail},
+         {{DeedKind::Made, D, kDeedDieselEnginesDiesel}, {DeedKind::TrainsRunning, T, kDeedDieselEnginesRunning}}, 3},
+        {kNodeCement, "node_cement", "Cement", false, 1, 1, {kNodeOil}, {Unlock::CementWorks},
+         {{DeedKind::Made, D, kDeedCementDiesel}, {DeedKind::SourcesServed, T, kDeedCementWells, WorksKind::OilWell}}, 3},
+        {kNodeDeepWells, "node_deep_wells", "Deep wells", false, 1, 2, {kNodeOil}, {Unlock::DeepWells},
+         {{DeedKind::Made, O, kDeedDeepWellsOil}, {DeedKind::TrainsOwned, T, kDeedDeepWellsTrains}}, 3},
+        {kNodeModernTowns, "node_modern_towns", "Modern towns", false, 2, 1, {kNodeCement},
+         {Unlock::TownCement, Unlock::CementHopper},
+         {{DeedKind::Made, C, kDeedModernCement}, {DeedKind::TownHouses, T, kDeedModernHouses}}, 3},
+        {kNodeMainlineDiesel, "node_mainline_diesel", "Mainline diesel", false, 2, 0, {kNodeDieselEngines},
+         {Unlock::Swift},
+         {{DeedKind::Carried, P, kDeedMainlinePassengers}, {DeedKind::Made, D, kDeedMainlineDiesel}}, 3},
+        {kNodeHeavyDiesel, "node_heavy_diesel", "Heavy diesel", false, 2, 2, {kNodeDieselEngines, kNodeDeepWells},
+         {Unlock::Godwit},
+         {{DeedKind::Made, D, kDeedHeavyDiesel}, {DeedKind::SourcesServed, T, kDeedHeavyWells, WorksKind::OilWell}}, 3},
+        {kNodeConcreteViaducts, "node_concrete_viaducts", "Concrete viaducts", false, 3, 1, {kNodeModernTowns},
+         {Unlock::ConcreteViaducts},
+         {{DeedKind::Made, C, kDeedConcreteCement}, {DeedKind::Stations, T, kDeedConcreteStations}}, 3},
+        {kNodeBogieWagons, "node_bogie_wagons", "Bogie wagons", false, 3, 0, {kNodeMainlineDiesel},
+         {Unlock::BogieWagons},
+         {{DeedKind::Made, C, kDeedBogieCement}, {DeedKind::TownsServed, T, kDeedBogieTowns}}, 3},
+        {kNodeFourthAge, "node_age4", "The fourth age", false, 4, 1,
+         {kNodeBogieWagons, kNodeConcreteViaducts, kNodeHeavyDiesel}, {Unlock::NextAge3},
+         {{DeedKind::Made, D, kDeedGate3Diesel}, {DeedKind::ServedCities, T, kDeedGate3Cities},
+          {DeedKind::NodesOpen, T, 9}},
+         3, true},
+        {kNodeElectricity, "node_electricity", "Electricity", true, 5, 1, {kNodeFourthAge}, {}, {}, 4},
+    };
+    v.insert(v.end(), more.begin(), more.end());
+    return v;
+  }();
+  return n;
+}
 // Step 2a's research: a map without mines keeps it exactly.
 const std::vector<NodeDef>& chain_node_defs() {
   static const std::vector<NodeDef> n = {
@@ -193,14 +246,25 @@ const std::vector<NodeDef>& works_age2_node_defs() {
   }();
   return n;
 }
+// 4a: the third age's lists, in id order: 1 to 21, Founding (22) on a works map, 23 to 32
+const std::vector<NodeDef>& age3_list(bool works) {
+  static const std::vector<NodeDef> with = [] {
+    std::vector<NodeDef> v = age3_node_defs();
+    v[kNodeNextAge - 1].after.push_back(kNodeFounding);
+    v.insert(v.begin() + kNodeOil, founding_def());
+    return v;
+  }();
+  return works ? with : age3_node_defs();
+}
 const std::vector<NodeDef>& defs_for(const MapOptions& o, uint8_t age) {
   if (!o.mines) return chain_node_defs();
+  if (age >= 3) return age3_list(o.works);
   if (o.works) return age >= 2 ? works_age2_node_defs() : works_age_node_defs();
   return age >= 2 ? age2_node_defs() : age_node_defs();
 }
 const std::vector<NodeDef>& node_defs(const State& s) { return defs_for(s.opts, s.age); }
 // Every node whose opening a lock may wait for (3: on a map of the ages the second age's are known before the turn).
-const std::vector<NodeDef>& lock_defs(const State& s) { return defs_for(s.opts, 2); }
+const std::vector<NodeDef>& lock_defs(const State& s) { return defs_for(s.opts, 3); }
 const NodeDef* node_def(const State& s, uint32_t id) {
   for (const NodeDef& d : node_defs(s))
     if (d.id == id) return &d;
@@ -227,6 +291,7 @@ bool carries(const State& s, VehicleKind k, Good& g, int32_t& cap) {
   }
   if (!(s.opts.mines || k == VehicleKind::LogWagon || k == VehicleKind::OpenWagon)) return false;
   if (g != Good::Passengers && age2_open(s, Unlock::SteelWagons)) cap = kWagonCapacitySteel;
+  if (g != Good::Passengers && age3_open(s, Unlock::BogieWagons)) cap = kWagonCapacityBogie;  // 4a
   return true;
 }
 
@@ -279,11 +344,20 @@ bool good_wanted(const State& s, Good g) {
   for (const WorksKindInfo& k : kinds()) {
     if (!kind_takes(k, g)) continue;
     if (age_of_kind(k.kind) < 2) return true;
+    if (k.kind == WorksKind::Refinery) {  // 4a: oil is raw (a source hands it on); nothing else to say
+      if (age3_open(s, Unlock::Refinery)) return true;
+      continue;
+    }
+    if (k.kind == WorksKind::CementWorks) {
+      if (age3_open(s, Unlock::CementWorks)) return true;
+      continue;
+    }
     if (k.kind == WorksKind::Steelworks ? age2_open(s, Unlock::IronRides) || (g != Good::Iron && age2_open(s, Unlock::Steelworks))
                                         : age2_open(s, Unlock::Brickworks))
       return true;
   }
   if (g == Good::Bricks) return age2_open(s, Unlock::TownBricks);
+  if (g == Good::Cement) return age3_open(s, Unlock::TownCement);  // 4a: towns from Modern towns
   return s.opts.mines && g == Good::Timber && !unlock_locked_by(s, Unlock::TownSupplies);
 }
 
@@ -344,6 +418,7 @@ void credit(State& s, Good g, int64_t n) {
   if (n <= 0) return;
   s.stock[size_t(g)] += n;
   s.made[size_t(g)] += n;
+  if (g == Good::Diesel) s.diesel_made_recent.add(s.tick, int32_t(n));  // 4a: the diesel view's "made lately"
   ++s.stock_rev;
   if (!s.sandbox) ++s.research_rev;
 }
@@ -514,7 +589,7 @@ int64_t deed_target(const State& s, const DeedDef& d, uint8_t age = 1) {
   };
   if (d.kind == DeedKind::SourcesServed) {
     const int64_t n = count(d.works);
-    if (!n && d.works == WorksKind::ClayPit) return 0;  // 3: the turn found no place for a pit (rule 23: no dead ends)
+    if (!n && (d.works == WorksKind::ClayPit || d.works == WorksKind::OilWell)) return 0;  // 3, 4a: no place (rule 23)
     return n ? std::min<int64_t>(d.target, n) : d.target;
   }
   // (only on a map with camps: a map the map maker made. Should its pass have found no place for a pit or a mine,
@@ -527,6 +602,9 @@ int64_t deed_target(const State& s, const DeedDef& d, uint8_t age = 1) {
     if (d.good == Good::Steel &&
         (!count(WorksKind::ClayPit) || !count(WorksKind::CoalPit) || !count(WorksKind::OreMine)))
       return 0;
+    // 4a: oil and diesel need a well; cement a clay pit and a coal pit (rule 26: no dead ends)
+    if ((d.good == Good::Oil || d.good == Good::Diesel) && !count(WorksKind::OilWell)) return 0;
+    if (d.good == Good::Cement && (!count(WorksKind::ClayPit) || !count(WorksKind::CoalPit))) return 0;
   }
   if (d.kind == DeedKind::TownHouses && s.towns.empty()) return 0;  // a map without towns
   if (d.kind == DeedKind::NodesOpen) {  // all the age's other nodes
@@ -547,6 +625,7 @@ void open_node(State& s, uint32_t id) {
   ev.node = id;
   push_event(s, ev);
   node_opened(s, id);  // 2b: sources wake, the age closes (age.cpp)
+  settle_all_flats(s);  // 4a: Modern towns brings flats (rule 26)
   if (s.selected == id) {
     s.selected = 0;
     const NodeDef* next = nullptr;  // the next one waiting, in tree order: columns left to right, rows top to bottom
@@ -561,6 +640,7 @@ void open_node(State& s, uint32_t id) {
   }
   // 3: the first age's gate turns the age in this same tick, after its NodeOpened and AgeClosed (rule 23)
   if (id == kNodeNextAge && s.opts.mines && s.age < 2 && !s.sandbox) run_turn(s);
+  if (id == kNodeThirdAge && s.opts.mines && s.age == 2 && !s.sandbox) run_turn(s);  // 4a: into the third age
 }
 
 // Every node that is not open opens the moment all its deeds hold, selected or not (selection only says which node
@@ -594,8 +674,9 @@ void works_tick(State& s) {
       if (i >= w.in.size() || w.in[i] < k.takes[i].amount) have = false;
     const bool pile_room = k.source ? (!w.out.empty() && w.out[0] < k.pile_cap) : true;
     // 3: Deep pits: every coal pit digs faster
-    const int32_t every = (WorksKind(w.kind) == WorksKind::CoalPit && age2_open(s, Unlock::DeepPits))
-                              ? kDeepPitTicksPerCoal : k.ticks_per_unit;
+    const int32_t every = (WorksKind(w.kind) == WorksKind::CoalPit && age2_open(s, Unlock::DeepPits)) ? kDeepPitTicksPerCoal
+                          : (WorksKind(w.kind) == WorksKind::OilWell && age3_open(s, Unlock::DeepWells))
+                              ? kDeepWellTicksPerOil : k.ticks_per_unit;
     if (have && pile_room) {
       if (++w.timer >= every) {
         w.timer = 0;
@@ -712,6 +793,12 @@ std::vector<Good> goods_in_play(const Sim& sim) {
     }
     if (age2_open(s, Unlock::Steelworks)) r.push_back(Good::Steel);
   }
+  // 4a: oil and diesel from the turn (Oil), cement once Cement is open
+  if (age3_open(s, Unlock::OilWells)) {
+    r.push_back(Good::Oil);
+    r.push_back(Good::Diesel);
+  }
+  if (age3_open(s, Unlock::CementWorks)) r.push_back(Good::Cement);
   return r;
 }
 uint64_t stock_revision(const Sim& sim) { return st(sim).stock_rev; }
@@ -728,6 +815,8 @@ std::vector<WorksKind> placeable_works(const Sim& sim) {
     if (k.kind == WorksKind::Ironworks && (!s.opts.mines || unlock_locked_by(s, Unlock::Ironworks))) continue;
     if (k.kind == WorksKind::Brickworks && !age2_open(s, Unlock::Brickworks)) continue;  // 3
     if (k.kind == WorksKind::Steelworks && !age2_open(s, Unlock::Steelworks)) continue;
+    if (k.kind == WorksKind::Refinery && !age3_open(s, Unlock::Refinery)) continue;  // 4a
+    if (k.kind == WorksKind::CementWorks && !age3_open(s, Unlock::CementWorks)) continue;
     if (founding_lock(s, k.kind)) continue;  // 3b: a works map: Founding opens the Works tool
     r.push_back(k.kind);
   }
@@ -750,8 +839,9 @@ WorksView make_view(const State& s, const WorksData& w) {
   v.working = w.last_made && s.tick + 1 - w.last_made < kWorkingTicks;
   v.made = w.made;
   v.stations = reaching(s, w);
-  const int32_t every = (WorksKind(w.kind) == WorksKind::CoalPit && age2_open(s, Unlock::DeepPits))
-                            ? kDeepPitTicksPerCoal : k.ticks_per_unit;
+  const int32_t every = (WorksKind(w.kind) == WorksKind::CoalPit && age2_open(s, Unlock::DeepPits)) ? kDeepPitTicksPerCoal
+                        : (WorksKind(w.kind) == WorksKind::OilWell && age3_open(s, Unlock::DeepWells))
+                            ? kDeepWellTicksPerOil : k.ticks_per_unit;
   v.per_minute = every > 0 ? kTicksPerSecond * 60 / every : 0;
   v.served = w.served != 0;
   // 3 (docs/rules/22): every input's well, and whether what it makes goes on to stations
@@ -857,8 +947,15 @@ StationGoods station_goods(const Sim& sim, uint32_t station) {
           if (std::find(r.takes.begin(), r.takes.end(), g) == r.takes.end()) r.takes.push_back(g);
       if (age2_open(s, Unlock::TownBricks) && std::find(r.takes.begin(), r.takes.end(), Good::Bricks) == r.takes.end())
         r.takes.push_back(Good::Bricks);  // 3
+      if (age3_open(s, Unlock::TownCement) && std::find(r.takes.begin(), r.takes.end(), Good::Cement) == r.takes.end())
+        r.takes.push_back(Good::Cement);  // 4a
     }
   }
+  // 4a: coal is set down at any station but the one it was loaded at (rule 18): every station of an age map takes it
+  // once coal is in play (a coal train to a plain station is a fuel line, not a train with nowhere to unload)
+  if (s.opts.mines && !unlock_locked_by(s, Unlock::CoalPits) &&
+      std::find(r.takes.begin(), r.takes.end(), Good::Coal) == r.takes.end())
+    r.takes.push_back(Good::Coal);
   std::sort(r.takes.begin(), r.takes.end());
   std::sort(r.gives.begin(), r.gives.end());
   if (r.reaches.empty() && !town && r.gives.empty()) r.stall = Stall::ReachesNothing;
@@ -907,6 +1004,9 @@ bool vehicle_carries(VehicleKind k, Good& good, int32_t& capacity) {
     case VehicleKind::Coach: good = Good::Passengers, capacity = kCoachSeats; return true;
     // 3 (the covered van's bricks and Steel wagons' 30 depend on the game: the Sim overload below)
     case VehicleKind::ClayWagon: good = Good::Clay, capacity = kWagonCapacity; return true;
+    // 4a
+    case VehicleKind::TankWagon: good = Good::Oil, capacity = kWagonCapacity; return true;
+    case VehicleKind::CementHopper: good = Good::Cement, capacity = kWagonCapacity; return true;
     default: return false;
   }
 }
@@ -966,6 +1066,7 @@ const char* stall_key(Stall x) {
     case Stall::Asleep: return "stall_asleep";
     case Stall::LacksInput: return "stall_lacks_input";
     case Stall::NoCoal: return "stall_no_coal";
+    case Stall::NoDiesel: return "stall_no_diesel";
   }
   return "";
 }
@@ -1004,6 +1105,19 @@ const char* unlock_key(Unlock u) {
     case Unlock::VeryLongTrains: return "very_long_trains";
     case Unlock::NextAge2: return "next_age2";
     case Unlock::Founding: return "founding";
+    case Unlock::OilWells: return "oil_wells";
+    case Unlock::Refinery: return "refinery";
+    case Unlock::TankWagon: return "tank_wagon";
+    case Unlock::Wagtail: return "wagtail";
+    case Unlock::CementWorks: return "cement_works";
+    case Unlock::DeepWells: return "deep_wells";
+    case Unlock::TownCement: return "town_cement";
+    case Unlock::CementHopper: return "cement_hopper";
+    case Unlock::Swift: return "swift";
+    case Unlock::Godwit: return "godwit";
+    case Unlock::ConcreteViaducts: return "concrete_viaducts";
+    case Unlock::BogieWagons: return "bogie_wagons";
+    case Unlock::NextAge3: return "next_age3";
   }
   return "";
 }
@@ -1082,6 +1196,14 @@ uint32_t vehicle_locked_by(const Sim& sim, VehicleKind k) {
     case VehicleKind::HeavyEngine: return locked_by(sim, Unlock::HeavyEngine);
     case VehicleKind::ExpressTender: return locked_by(sim, Unlock::ExpressEngine);
     case VehicleKind::HeavyTender: return locked_by(sim, Unlock::HeavyEngine);
+    // 4a
+    case VehicleKind::Wagtail: return locked_by(sim, Unlock::Wagtail);
+    case VehicleKind::Swift:
+    case VehicleKind::SwiftRear: return locked_by(sim, Unlock::Swift);
+    case VehicleKind::Godwit:
+    case VehicleKind::GodwitRear: return locked_by(sim, Unlock::Godwit);
+    case VehicleKind::TankWagon: return locked_by(sim, Unlock::TankWagon);
+    case VehicleKind::CementHopper: return locked_by(sim, Unlock::CementHopper);
     default: return 0;
   }
 }
@@ -1096,6 +1218,9 @@ std::vector<GoodAmount> vehicle_cost(const Sim& sim, VehicleKind k) {
   if (k == VehicleKind::GoodsEngine) c.push_back({Good::Iron, kCostGoodsEngine});
   if (k == VehicleKind::ExpressEngine) c.push_back({Good::Steel, kCostExpressEngine});  // 3: the tender with it
   if (k == VehicleKind::HeavyEngine) c.push_back({Good::Steel, kCostHeavyEngine});
+  if (k == VehicleKind::Wagtail) c.push_back({Good::Steel, kCostWagtail});  // 4a; the rear half with its engine
+  if (k == VehicleKind::Swift) c.push_back({Good::Steel, kCostSwift});
+  if (k == VehicleKind::Godwit) c.push_back({Good::Steel, kCostGodwit});
   return c;
 }
 
@@ -1385,6 +1510,23 @@ void vehicle_price(const State& s, VehicleKind k, bool has_engine, uint32_t& loc
       l = s.opts.mines ? unlock_node(s, Unlock::HeavyEngine) : (s.sandbox ? 0 : kNodeNextAge);
       add_cost(cost, Good::Steel, kCostHeavyEngine);
       break;
+    // 4a: the diesels (a map without the ages: behind its last node), the tank wagon and the cement hopper
+    case VehicleKind::Wagtail:
+      l = s.opts.mines ? unlock_node(s, Unlock::Wagtail) : (s.sandbox ? 0 : kNodeNextAge);
+      add_cost(cost, Good::Steel, kCostWagtail);
+      break;
+    case VehicleKind::Swift:
+      l = s.opts.mines ? unlock_node(s, Unlock::Swift) : (s.sandbox ? 0 : kNodeNextAge);
+      add_cost(cost, Good::Steel, kCostSwift);
+      break;
+    case VehicleKind::Godwit:
+      l = s.opts.mines ? unlock_node(s, Unlock::Godwit) : (s.sandbox ? 0 : kNodeNextAge);
+      add_cost(cost, Good::Steel, kCostGodwit);
+      break;
+    case VehicleKind::TankWagon: l = s.opts.mines ? unlock_node(s, Unlock::TankWagon) : (s.sandbox ? 0 : kNodeNextAge); break;
+    case VehicleKind::CementHopper:
+      l = s.opts.mines ? unlock_node(s, Unlock::CementHopper) : (s.sandbox ? 0 : kNodeNextAge);
+      break;
     default: break;
   }
   if (!lock) lock = l;
@@ -1420,6 +1562,11 @@ void chain_price(const State& s, const Command& cmd, Outcome& o, UndoEntry* e) {
     (void)bb;
     for (const Bridge& b : o.bridges_added) {
       const int len = std::abs(b.b.x - b.a.x) + std::abs(b.b.y - b.a.y) + 1;  // head to head
+      if (b.kind == BridgeKind::Concrete) {  // 4a: cement a tile between its heads, any length
+        if (!lock) lock = s.opts.mines ? unlock_node(s, Unlock::ConcreteViaducts) : kNodeNextAge;
+        add_cost(cost, Good::Cement, int64_t(len - 2) * kCostConcreteSpan);
+        continue;
+      }
       if (b.kind == BridgeKind::Viaduct) {  // 3: bricks a tile between its heads, any length
         if (!lock) lock = s.opts.mines ? unlock_node(s, Unlock::Viaducts) : kNodeNextAge;
         add_cost(cost, Good::Bricks, int64_t(len - 2) * kCostViaductSpan);
@@ -1475,7 +1622,9 @@ void chain_price(const State& s, const Command& cmd, Outcome& o, UndoEntry* e) {
     // works of its kind stands
     lock = bw->kind == WorksKind::Ironworks ? unlock_node(s, Unlock::Ironworks)
            : bw->kind == WorksKind::Brickworks ? unlock_node(s, Unlock::Brickworks)
-           : bw->kind == WorksKind::Steelworks ? unlock_node(s, Unlock::Steelworks) : 0;
+           : bw->kind == WorksKind::Steelworks ? unlock_node(s, Unlock::Steelworks)
+           : bw->kind == WorksKind::Refinery ? unlock_node(s, Unlock::Refinery)
+           : bw->kind == WorksKind::CementWorks ? unlock_node(s, Unlock::CementWorks) : 0;
     if (!lock) lock = founding_lock(s, bw->kind);
     for (const GoodAmount& a : founding_price(s, bw->kind)) add_cost(cost, a.good, a.amount);
   } else if (auto* bw2 = std::get_if<BuildWorks>(&cmd)) {  // M14's rules (no works on the map)
@@ -1484,6 +1633,11 @@ void chain_price(const State& s, const Command& cmd, Outcome& o, UndoEntry* e) {
       add_cost(cost, Good::Timber, kCostIronworks);
     } else if (bw2->kind == WorksKind::Brickworks) {  // 3: free in its age
       lock = unlock_node(s, Unlock::Brickworks);
+    } else if (bw2->kind == WorksKind::Refinery) {  // 4a: as the brickworks, free in its age
+      lock = unlock_node(s, Unlock::Refinery);
+    } else if (bw2->kind == WorksKind::CementWorks) {  // as the steelworks
+      lock = unlock_node(s, Unlock::CementWorks);
+      add_cost(cost, Good::Bricks, kCostFoundCementWorks);
     } else if (bw2->kind == WorksKind::Steelworks) {
       lock = unlock_node(s, Unlock::Steelworks);
       add_cost(cost, Good::Bricks, kCostSteelworks);

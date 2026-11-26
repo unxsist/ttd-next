@@ -106,6 +106,7 @@ private:
 	int32 MapW = -1, MapH = -1;
 	bool bScanned = false, bMeshes = false;
 	bool bPassengerGame = false;      // life-works: this game counts passengers (a station with a passenger cap was seen)
+	bool bCarsAge = false;     // step 4a: the third age: cars and a bus on the towns' streets
 	FString Settings;
 	float TrainClock = 0.0f;
 	double Clock = 0.0;

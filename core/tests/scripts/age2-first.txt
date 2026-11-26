@@ -134,7 +134,8 @@ clock Long trains opens
 untilnode 20 4000000
 clock The third age opens
 expect node 20 open
-expect node 21 later
+expect node 21 open
+expect age 3
 nodetimes
 research
 towns

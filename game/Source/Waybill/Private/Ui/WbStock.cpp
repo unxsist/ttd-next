@@ -159,6 +159,13 @@ void FWbHud::StockChoose(const TArray<int32>& InPlay, int32 Slots)
 	auto Add = [&](int32 G) { if (G >= 0 && InPlay.Contains(G) && !Want.Contains(G) && Want.Num() < Slots) { Want.Add(G); } };
 	for (const FName& P : StockPinsV) { Add(Ch.GoodIndex(P)); }                                   // pinned
 	for (const FWbStockChip& C : Ch.Stock()) { if (!C.bLocked && C.bFuel) { Add(C.Good); } }       // fuels
+	// step 4a (section 17.1, decision 9): from the third age the tray's own list: timber, coal, diesel, steel, cement;
+	// iron and bricks go to the store
+	if (Ch.Age() >= 2)
+	{
+		static const TCHAR* const Order[] = { TEXT("timber"), TEXT("coal"), TEXT("diesel"), TEXT("steel"), TEXT("cement") };
+		for (const TCHAR* O : Order) { Add(Ch.GoodIndex(FName(O))); }
+	}
 	if (const FWbNode* N = Ch.SelectedNode()) { for (const FWbDeed& Dd : N->Deeds) { if (IsAmountDeed(Dd.Kind)) { Add(Dd.Good); } } }     // the goal's goods
 	for (const FWbStockChip& C : Ch.Stock()) { if (!C.bLocked && (C.bLow || C.bEmpty)) { Add(C.Good); } }     // running low
 	// the rest by the most recent change; a good already in the tray stays while it changed in the last ui.stock_keep_s
@@ -223,16 +230,21 @@ void FWbHud::StockStrip(float Dt)
 	}
 	// step 3 (the decision of 2026-11-24): six wells from the second age on, never more (ui.stock_slots_age2); the
 	// rest one click away in the panel. The sixth well comes with the turn's new wells (4.0 s)
-	const bool bAge2 = Ch.Age() >= 1 && !Ch.Turn().Before(4.0f);
-	const int32 Slots = FMath::Clamp(FMath::RoundToInt(FWbTune::Get().F(bAge2 ? TEXT("ui.stock_slots_age2") : TEXT("ui.stock_slots"), bAge2 ? 6.0f : 5.0f)), 1, 12);
+	const bool bAge2 = Ch.Age() >= 1 && !(Ch.Age() == 1 && Ch.Turn().Before(Ch.Turn().B.WellsAt));
+	int32 Slots = FMath::Clamp(FMath::RoundToInt(FWbTune::Get().F(bAge2 ? TEXT("ui.stock_slots_age2") : TEXT("ui.stock_slots"), bAge2 ? 6.0f : 5.0f)), 1, 12);
+	// step 4a (decision 9): the tray keeps six wells and never grows. When the goods in play do not fit, the last well
+	// is the store (+N: a click opens the stock panel); a good of the present age still under its padlock (cement before
+	// Cement) keeps a well of its own beside it
+	const bool bAgeLocked = Ch.Age() >= 2 && NextLocked && NextLocked->LockedBy != FName(TEXT("next_age")) && StockAgeOf.FindRef(NextLocked->Good) == Ch.Age();
+	if (Ch.Age() >= 2 && InPlay.Num() + (bAgeLocked ? 1 : 0) > Slots) { Slots = FMath::Max(1, Slots - 1 - (bAgeLocked ? 1 : 0)); }
 	StockChoose(InPlay, Slots);
 	StockMoreN = InPlay.Num() - StockSlotsV.Num();
 	if (StockMoreN <= 0) { bStockPanel = false; StockMoreN = 0; }
-	if (StockMoreN == 0 && NextLocked) { StockLockedGood = NextLocked->Good; }
+	if ((StockMoreN == 0 || bAgeLocked) && NextLocked) { StockLockedGood = NextLocked->Good; }
 
 	// the card and its wells
 	const float Ws = 52.0f, Cw = 66.0f, Pad = 7.0f, CountH = 17.0f, LineH = 3.0f;
-	const int32 Wells = StockSlotsV.Num() + (StockMoreN > 0 || StockLockedGood >= 0 ? 1 : 0);
+	const int32 Wells = StockSlotsV.Num() + (StockMoreN > 0 ? 1 : 0) + (StockLockedGood >= 0 ? 1 : 0);
 	const float Th = Pad + Ws + 3.0f + CountH + 2.0f + LineH + Pad;
 	const FWbRect Tray(L.Margin, L.Margin, Pad * 2.0f - (Cw - Ws) + Wells * Cw, Th);
 	D.Card(Tray);
@@ -359,6 +371,28 @@ void FWbHud::StockStrip(float Dt)
 		if (bHov) { StockCardGood = Good; StockCardAnchor = Col; bStockCardSide = false; }
 		X += Cw;
 	}
+	if (StockLockedGood >= 0)
+	{
+		// the next good still locked: a dimmed pile with the padlock (its node's picture on hover)
+		const FWbStockChip& C = *NextLocked;
+		const FWbGood* G = Ch.Good(C.Good);
+		const FWbRect Wr(X, Y, Ws, Ws);
+		const FWbRect Col(X - (Cw - Ws) * 0.5f, Tray.Y, Cw, Tray.H);
+		const FName Id(*FString::Printf(TEXT("stock_lock_%d"), C.Good));
+		const EWbLook S = Hit(Id, Col, false, true);
+		D.BeginControl(Wr);
+		D.Well(Wr, S);
+		const FName Pile = G ? PileName(*G, 2) : NAME_None;
+		D.PictureOr(Pile.IsNone() ? C.Picture : Pile, TEXT("goods"), Wr.Inset(Pile.IsNone() ? 8.0f : 3.0f), true);
+		D.Padlock(Wr.R() - 11.0f, Wr.B() - 11.0f, 11.0f);
+		D.EndControl();
+		Panes.Add(Col);
+		FName NodePic;
+		for (const FWbNode& N : Ch.Nodes()) { if (N.Id == C.LockedBy) { NodePic = N.Picture; } }
+		Tip(Id, Col, G ? G->Name : FString(), FString(), NodePic);
+		HoverBelow(Col);
+		X += Cw;
+	}
 	if (StockMoreN > 0)
 	{
 		// the store: every good in play that is not in the tray; a click (or C) opens the panel
@@ -379,8 +413,22 @@ void FWbHud::StockStrip(float Dt)
 		D.BeginControl(Wr);
 		if (FMath::Abs(Bump) > 0.0005f) { D.PushXf(FVector2f(0.0f, 0.0f), 1.0f + FMath::Clamp(Bump, -0.12f, 0.16f), FVector2f(Wr.X + Ws * 0.5f, Wr.Y + Ws * 0.5f), 1.0f); }
 		D.Well(Wr, S == EWbLook::Active ? EWbLook::Pressed : S);
-		D.PictureOr(TEXT("pic_store"), TEXT("goods"), Wr.Inset(3.0f));
+		D.PictureOr(FWbUiPictures::Get().Has(TEXT("store_well")) ? FName(TEXT("store_well")) : FName(TEXT("pic_store")), TEXT("goods"), Wr.Inset(3.0f));     // step 4a: the art's store well when it has one
 		if (Land > 0.0f) { D.Glint(Wr.Inset(2.0f), Land, 0.5f); }
+		// step 4a (decision 9, A2.4): a refusal for a good in the store, or the guide's next purchase lacking one, pulses
+		// the store red (the pointer shows the good's picture and numbers, WbHud)
+		{
+			const double Ns = FPlatformTime::Seconds();
+			bool bShortHere = false;
+			for (const int32 G : InPlay) { if (!StockSlotsV.Contains(G) && ((Ns - ShortAt < 3.0 && ShortGoods.Contains(G)) || Ch.ShortGoodV == G)) { bShortHere = true; } }
+			const float Sh = D.M.To(WbKey(TEXT("stock_store_short")), bShortHere ? 1.0f : 0.0f, 120.0f);
+			if (Sh > 0.0f)
+			{
+				const float Br = 0.5f + 0.5f * FMath::Sin(float(Ns) * 2.0f * PI / 0.8f);
+				D.Shadow(Wr, FWbShadowLayer{ 0.0f, 0.0f, 10.0f, L.Neg.MulA(Sh * (0.3f + 0.4f * Br)) }, L.RadiusWell);
+				D.Stroke(Wr.Inset(-1.0f), L.Neg.MulA(Sh), L.RadiusWell, 2.0f, false);
+			}
+		}
 		if (FMath::Abs(Bump) > 0.0005f) { D.PopXf(); }
 		D.EndControl();
 		const float Cy = Wr.B() + 3.0f;
@@ -388,28 +436,6 @@ void FWbHud::StockStrip(float Dt)
 		if (bStockPanel) { D.Fill(FWbRect(Wr.X + 6.0f, Cy + CountH + 2.0f, Ws - 12.0f, LineH), L.Accent, LineH * 0.5f); }
 		Panes.Add(Col);
 		Tip(Id, Col, TEXT("Stock"), TEXT("C"));
-		HoverBelow(Col);
-		X += Cw;
-	}
-	else if (StockLockedGood >= 0)
-	{
-		// the next good still locked: a dimmed pile with the padlock (its node's picture on hover)
-		const FWbStockChip& C = *NextLocked;
-		const FWbGood* G = Ch.Good(C.Good);
-		const FWbRect Wr(X, Y, Ws, Ws);
-		const FWbRect Col(X - (Cw - Ws) * 0.5f, Tray.Y, Cw, Tray.H);
-		const FName Id(*FString::Printf(TEXT("stock_lock_%d"), C.Good));
-		const EWbLook S = Hit(Id, Col, false, true);
-		D.BeginControl(Wr);
-		D.Well(Wr, S);
-		const FName Pile = G ? PileName(*G, 2) : NAME_None;
-		D.PictureOr(Pile.IsNone() ? C.Picture : Pile, TEXT("goods"), Wr.Inset(Pile.IsNone() ? 8.0f : 3.0f), true);
-		D.Padlock(Wr.R() - 11.0f, Wr.B() - 11.0f, 11.0f);
-		D.EndControl();
-		Panes.Add(Col);
-		FName NodePic;
-		for (const FWbNode& N : Ch.Nodes()) { if (N.Id == C.LockedBy) { NodePic = N.Picture; } }
-		Tip(Id, Col, G ? G->Name : FString(), FString(), NodePic);
 		HoverBelow(Col);
 		X += Cw;
 	}
@@ -544,7 +570,7 @@ void FWbHud::StockCard()
 		if (bWants) { Users.AddUnique(TEXT("pic_town")); break; }
 	}
 	if (Fl && Fl->bSpent) { Users.AddUnique(TEXT("pic_track")); }
-	for (uint8 K = 0; K < uint8(wbg::VehicleKind::Count); ++K)
+	for (uint8 K = 0; K < uint8(FMath::Min(int32(wbg::VehicleKind::Count), wbg::Core::vehicle_kind_count())); ++K)
 	{
 		const FWbCost Cost = Ch.VehicleCost(K);
 		bool bNeeds = false;

@@ -89,7 +89,8 @@ HouseView house_view(const Sim& sim, TileXY tile) {
   v.kind = HouseKind(d.house - 1);
   v.facing = Edge(d.house_info & 3);
   v.zone = uint8_t((d.house_info >> 2) & 3);
-  v.age = (d.house_info & kHouseAge2) ? 2 : 1;  // 3
+  v.age = (d.house_info & kHouseAge3) ? 3 : (d.house_info & kHouseAge2) ? 2 : 1;  // 3, 4a
+  v.flats = house_flats(s, d);
   v.yaw_deg = edge_yaw(v.facing);
   v.x = float(tile.x) + 0.5f;
   v.y = float(tile.y) + 0.5f;

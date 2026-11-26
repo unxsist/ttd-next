@@ -77,7 +77,8 @@ try routebuild m Liron_ore|Pironworks
 ifnone try routebuild m2 Liron_ore|Pironworks
 ifnone try routebuild Zironworks m
 ifnone try routebuild m Wironworks
-ifnone try routebuild m a12
+ifnone try routebuild m a12 fit ironworks
+ifroute try lineworks ironworks
 ifroute nameline ore2
 ifroute linetrain tank ore 3 full
 untilstock timber 120 30000
@@ -135,4 +136,7 @@ untilstock steel 300 200000
 lineswap heavy flat 4 full
 tick 6000
 expect age 2
+curetroubles
+expect notroubles
 save core/out/ready_age2_engines.wbsave
+playcheck core/out/ready_age2_engines.wbsave

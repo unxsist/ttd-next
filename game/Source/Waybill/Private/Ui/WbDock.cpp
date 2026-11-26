@@ -816,8 +816,14 @@ void FWbPanels::Depot(const FWbRect& R, float& Y)
 	const wbg::VehicleModel* HoverM = nullptr;
 	FWbLock HoverLk;
 	FWbRect HoverR;
-	for (const wbg::VehicleModel& M : wbg::Core::vehicle_models())
+	// step 4a (decision 6): in the third age its engines head the list (the Wagtail first, padlocked with its node's
+	// deed bars from the turn on), then the rest in the core's order
+	TArray<const wbg::VehicleModel*> Models;
+	for (const wbg::VehicleModel& M : wbg::Core::vehicle_models()) { Models.Add(&M); }
+	if (Game->Chain().Age() >= 2) { Models.StableSort([](const wbg::VehicleModel& A, const wbg::VehicleModel& B) { return wbg::is_diesel(A.kind) && !wbg::is_diesel(B.kind); }); }
+	for (const wbg::VehicleModel* Mp : Models)
 	{
+		const wbg::VehicleModel& M = *Mp;
 		// 2b: a later age's vehicle is not offered yet (the chain's table says which belong to this age)
 		if (const FWbVehicleInfo* Vi = Game->Chain().Vehicle(uint8(M.kind))) { if (!Vi->bInAge) { continue; } }
 		const int32 Cx = i % Cols;
@@ -834,6 +840,26 @@ void FWbPanels::Depot(const FWbRect& R, float& Y)
 		const FWbRect Tr(Tx, RowY, Tw, Th);
 		// the hover is a card of pictures (BuyCard), not a line of words
 		if (Tile(Id, Tr, FName(*(TEXT("pic_") + WbPic::Vehicle(M.kind).ToString())), false, Lk.bLocked, FString(), Parts)) { HoverM = &M; HoverLk = Lk; HoverR = Tr; }
+		// step 4a (decision 6): a locked vehicle of the age being played carries its node's deeds as small bars along
+		// the tile's foot, filling as they are done (one bar a deed)
+		if (Lk.bLocked && Game->Chain().Age() >= 2)
+		{
+			const FWbNode* Nd = nullptr;
+			for (const FWbNode& Nx : Game->Chain().Nodes()) { if (Nx.Id == Lk.Node) { Nd = &Nx; } }
+			if (Nd && Nd->Age == Game->Chain().Age() && Nd->Deeds.Num() > 0)
+			{
+				const int32 Nb = Nd->Deeds.Num();
+				const float Bw = (Tr.W - 16.0f - (Nb - 1) * 4.0f) / Nb;
+				for (int32 k = 0; k < Nb; ++k)
+				{
+					const FWbDeed& Dd = Nd->Deeds[k];
+					const float Fr = Dd.bDone ? 1.0f : Dd.Need > 0 ? FMath::Clamp(float(Dd.Have) / float(Dd.Need), 0.0f, 1.0f) : 0.0f;
+					const FWbRect Bg(Tr.X + 8.0f + k * (Bw + 4.0f), Tr.B() - 6.0f, Bw, 3.0f);
+					D.Fill(Bg, D.L.Accent.MulA(0.18f), 1.5f);
+					D.Fill(FWbRect(Bg.X, Bg.Y, Bg.W * Fr, Bg.H), D.L.Accent, 1.5f);
+				}
+			}
+		}
 		// step 3 round 2 (the second tester's moment 1): a price the stock cannot pay: how much of it the stock holds, as
 		// a red bar along the tile's foot (51 of 120: a bar 43 % full), and the short good's well on the tray pulses
 		if (!Lk.bLocked && Cost.bValid && !Cost.bAffordable)

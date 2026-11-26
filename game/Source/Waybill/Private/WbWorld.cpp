@@ -385,8 +385,30 @@ FName AWbWorld::HouseMesh(wbg::HouseKind Kind, uint32 Variant)
 	}
 }
 
-FName AWbWorld::HouseMeshAged(wbg::HouseKind Kind, uint32 Variant, int32 Age) const
+FName AWbWorld::HouseMeshAged(wbg::HouseKind Kind, uint32 Variant, int32 Age, bool bFlats) const
 {
+	if (Age >= 3 && Game)
+	{
+		// step 4a (the notes of step 4a-third-age section 9): the houses of about 1950: semi-detached pairs, rendered rows
+		// (a block of flats in a town of 50 houses with Modern towns), flat-roofed shops; the rest keep the second age's
+		static const TCHAR* const Ab[2] = { TEXT("a"), TEXT("b") };
+		FName N;
+		switch (Kind)
+		{
+		case wbg::HouseKind::Cottage: N = FName(*FString::Printf(TEXT("house_semi3_%s"), Ab[Variant % 2])); break;
+		case wbg::HouseKind::Terrace: N = bFlats ? FName(*FString::Printf(TEXT("house_flats3_%s"), Ab[Variant % 2])) : FName(TEXT("house_row3_a")); break;
+		case wbg::HouseKind::Shop: N = TEXT("house_shop3_a"); break;
+		default: break;
+		}
+		if (!N.IsNone())
+		{
+			if (Game->Assets().HasArt(N)) { return N; }
+			const FString Ns = N.ToString();
+			if (Ns.EndsWith(TEXT("_b"))) { const FString Sa = Ns.LeftChop(1) + TEXT("a"); if (Game->Assets().HasArt(FName(*Sa))) { return FName(*Sa); } }
+			if (bFlats && Game->Assets().HasArt(TEXT("house_row3_a"))) { return TEXT("house_row3_a"); }
+		}
+		// not made yet: the second age's look (never a stand-in)
+	}
 	if (Age >= 2 && Game)
 	{
 		// step 3: the second age's houses (art-age2: the notes of step 3-second-age section 13), a and b where the art has both
@@ -644,7 +666,7 @@ bool AWbWorld::HouseInstance(int32 X, int32 Y, FName& OutKey, FTransform& OutXf,
 	// step 3: a town re-dressed at the turn has the second age's town hall (the core keeps the hall's own age at 1)
 	int32 Age = AgeOverride > 0 ? AgeOverride : int32(Hs.age);
 	if (AgeOverride <= 0 && Age < 2 && Hs.kind == wbg::HouseKind::TownHall && TownIsAge2(Hs.town)) { Age = 2; }
-	const FName Mn = HouseMeshAged(Hs.kind, Hs.variant, Age);
+	const FName Mn = HouseMeshAged(Hs.kind, Hs.variant, Age, Age >= 3 && Hs.kind == wbg::HouseKind::Terrace && IsFlats(Hs));
 	const int32 Sets = FMath::Clamp(int32(FWbTune::Get().F(TEXT("town.livery_sets"), 4.0f)), 1, 8);
 	OutKey = Game->Assets().HasArt(Mn) ? FName(*FString::Printf(TEXT("%s#%d"), *Mn.ToString(), int32((Hs.variant >> 2) % uint32(Sets)))) : Mn;
 	// mirrored across its own X axis by one more bit (the art's note: no lettering, ends joinable)
@@ -731,7 +753,7 @@ void AWbWorld::TickGrow()
 		B.FindOrAdd(Hh.Key).Add(X);
 	}
 	// the grow layer's own components (movable; the chunks' are static)
-	for (auto& KV : GrowSet) { if (KV.Value && !B.Contains(KV.Key) && KV.Value->GetInstanceCount()) { KV.Value->ClearInstances(); } }
+	for (auto& KV : GrowSet) { if (KV.Value && !B.Contains(KV.Key) && KV.Value->GetInstanceCount()) { KV.Value->ClearInstances(); GrowLast.Remove(KV.Key); } }
 	for (const auto& KV : B)
 	{
 		TObjectPtr<UInstancedStaticMeshComponent>& Comp = GrowSet.FindOrAdd(KV.Key);
@@ -751,9 +773,23 @@ void AWbWorld::TickGrow()
 			Comp->RegisterComponent();
 			AllComponents.Add(Comp);
 		}
+		// step 4a (the turn's frame rate): only a component whose transforms changed since the last frame is touched (in
+		// the turn's wave most houses wait or have landed; one ring or two moves at a time)
+		TArray<FTransform>& Was = GrowLast.FindOrAdd(KV.Key);
+		bool bSame = Comp->GetInstanceCount() == KV.Value.Num() && Was.Num() == KV.Value.Num();
+		for (int32 i = 0; bSame && i < KV.Value.Num(); ++i) { bSame = Was[i].Equals(KV.Value[i], 0.01); }
+		if (bSame) { continue; }
+		Was = KV.Value;
 		if (Comp->GetInstanceCount() == KV.Value.Num()) { Comp->BatchUpdateInstancesTransforms(0, KV.Value, true, true, true); }
 		else { Comp->ClearInstances(); Comp->AddInstances(KV.Value, false, true, false); }
 	}
+}
+
+bool AWbWorld::IsFlats(const wbg::House& Hs) const
+{
+	// step 4a (rule 26, s4a-core-d): the core decides which terraces of the third age are flats (at most one in five, in
+	// a big town's outer ring, saved with the house); drawn exactly as it says
+	return Hs.flats;
 }
 
 bool AWbWorld::TownIsAge2(uint32 Town) const
@@ -801,7 +837,7 @@ void AWbWorld::TickTurnHouses(TMap<FName, TArray<FTransform>>& B)
 				FTurnHouse Th;
 				Th.At = KV.Value;
 				FTransform Xn;
-				if (!HouseInstance(KV.Key.X, KV.Key.Y, Th.OldKey, Th.Xf, 1) || !HouseInstance(KV.Key.X, KV.Key.Y, Th.NewKey, Xn, Tn.bReal ? 0 : 2)) { continue; }
+				if (!HouseInstance(KV.Key.X, KV.Key.Y, Th.OldKey, Th.Xf, 1) || !HouseInstance(KV.Key.X, KV.Key.Y, Th.NewKey, Xn, Tn.bReal ? 0 : Tn.Age + 1)) { continue; }
 				TurnHouses.Add(KV.Key, Th);
 				QueueChunk(KV.Key);
 			}

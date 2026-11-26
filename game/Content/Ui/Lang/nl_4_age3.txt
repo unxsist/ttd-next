@@ -1,0 +1,121 @@
+# Dutch for step 4a, the third age (game-age3; the plan the notes of step 4a-third-age section 15). Same format as nl.txt.
+
+en: Oil
+nl: Olie
+
+en: Diesel
+nl: Diesel
+
+en: Cement
+nl: Cement
+
+en: Oil well
+nl: Oliebron
+
+en: Refinery
+nl: Raffinaderij
+
+en: Cement works
+nl: Cementfabriek
+
+en: Wagtail diesel
+nl: Wagtail-diesel
+
+en: Swift mainline diesel
+nl: Swift-dieselloc
+
+en: Godwit heavy diesel
+nl: Godwit-dieselloc
+
+en: Tank wagon
+nl: Ketelwagen
+
+en: Cement hopper
+nl: Cementwagen
+
+en: Rear half
+nl: Achterhelft
+
+en: The rear half goes with its engine
+nl: De achterhelft hoort bij zijn loc
+
+en: The rear half goes with its engine.
+nl: De achterhelft hoort bij zijn loc.
+
+en: Concrete viaduct
+nl: Betonnen viaduct
+
+en: Diesel engines
+nl: Dieselloks
+
+en: Deep wells
+nl: Diepe bronnen
+
+en: Modern towns
+nl: Moderne steden
+
+en: Mainline diesel
+nl: Sneldiesel
+
+en: Heavy diesel
+nl: Zware diesel
+
+en: Concrete viaducts
+nl: Betonnen viaducten
+
+en: Bogie wagons
+nl: Draaistelwagens
+
+en: The fourth age
+nl: Het vierde tijdperk
+
+en: Electricity
+nl: Elektriciteit
+
+en: The third age: diesel
+nl: Het derde tijdperk: diesel
+
+en: The third age
+nl: Het derde tijdperk
+
+en: The third age begins
+nl: Het derde tijdperk begint
+
+en: No diesel: crawling
+nl: Geen diesel: kruipt
+
+en: Diesel runs low
+nl: De diesel raakt op
+
+en: Out of diesel: trains crawl
+nl: Geen diesel: treinen kruipen
+
+en: Wants cement
+nl: Wil cement
+
+en: Oil comes up here
+nl: Hier komt olie omhoog
+
+en: Diesel runs the new engines
+nl: Diesel drijft de nieuwe loks
+
+en: A diesel needs no coal
+nl: Een diesel heeft geen kolen nodig
+
+en: Clay and coal make cement
+nl: Klei en kolen maken cement
+
+en: Coal is missing here
+nl: Hier ontbreken kolen
+
+en: Clay is missing here
+nl: Hier ontbreekt klei
+
+en: Cement builds modern towns
+nl: Cement bouwt moderne steden
+
+en: Diesel is coming in
+nl: De diesel komt binnen
+
+en: Cement is coming in
+nl: Het cement komt binnen

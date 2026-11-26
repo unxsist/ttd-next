@@ -105,6 +105,8 @@ constexpr ReasonRow kReasons[] = {
     {"train_full_long", "A train can have at most 22 wagons."},
     // 3b
     {"works_of_map", "This works belongs to the map."},
+    // 4a
+    {"rear_with_engine", "The rear half goes with its engine."},
 };
 static_assert(sizeof(kReasons) / sizeof(kReasons[0]) == size_t(Reason::Count), "one row per reason");
 }  // namespace

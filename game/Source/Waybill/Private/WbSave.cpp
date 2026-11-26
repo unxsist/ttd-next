@@ -387,6 +387,40 @@ bool FWbChain::LoadReadyGate(FString* Why, bool bLate)
 	return true;
 }
 
+namespace
+{
+	const TCHAR* Ready3Hex(int32 Which) { return Which == 3 ? TEXT("save_s4a_age3_turn.hex") : TEXT("save_s4a_age3_town.hex"); }
+}
+
+bool FWbChain::HasReady3(int32 Which) { return FPaths::FileExists(Wb::DataDir() / Ready3Hex(Which)); }
+
+bool FWbChain::LoadReady3(int32 Which, FString* Why)
+{
+	// step 4a: a save kept as hex text in Content/Data (written by the core's pace model through wb_headless)
+	if (!Game) { return false; }
+	std::vector<uint8> B;
+	FString Text;
+	if (FFileHelper::LoadFileToString(Text, *(Wb::DataDir() / Ready3Hex(Which))))
+	{
+		TArray<FString> Lines;
+		Text.ParseIntoArrayLines(Lines);
+		auto Nib = [](TCHAR Ch) { return uint8(Ch <= TEXT('9') ? Ch - TEXT('0') : (Ch | 0x20) - TEXT('a') + 10); };
+		for (const FString& L : Lines) { if (L.StartsWith(TEXT("#"))) { continue; } for (int32 i = 0; i + 1 < L.Len(); i += 2) { B.push_back(uint8(Nib(L[i]) << 4 | Nib(L[i + 1]))); } }
+	}
+	const FString File = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / TEXT("Ready") / (Which == 3 ? TEXT("third_age_begins.wbsave") : TEXT("third_age.wbsave")));
+	if (B.empty() || !FFileHelper::SaveArrayToFile(TArrayView<const uint8>(B.data(), int32(B.size())), *File)) { if (Why) { *Why = TEXT("This save cannot be read."); } return false; }
+	if (!Game->LoadGame(File)) { if (Why) { *Why = TEXT("This save cannot be read."); } return false; }
+	if (Game->GetWarmup()) { Game->GetWarmup()->EndTitle(); }
+	FWbSaveState& St = FWbSaveImpl::State(*this);
+	St.SinceAuto = 0.0;
+	St.TickAtSave = Game->Core().tick(); St.bHaveTick = true;
+	bSaveOpen = false;
+	bReadyCamPending = true; ReadyCamKind = Which;
+	Game->EnterGame();
+	UE_LOG(LogWb, Display, TEXT("LogWb: loaded the ready game: %s"), Which == 3 ? TEXT("the third age begins") : TEXT("the third age"));
+	return true;
+}
+
 bool FWbChain::OnShot(int32 Width, int32 Height, const TArray<FColor>& Pixels)
 {
 	FWbSaveState& St = FWbSaveImpl::State(*this);
@@ -449,7 +483,27 @@ void FWbChain::TickSaves(float Dt)
 		bReadyCamPending = false;
 		const FWbTown* Big = nullptr;
 		for (const FWbTown& T : TownsV) { if (!Big || T.Houses > Big->Houses) { Big = &T; } }
-		if (Big) { const FVector F = Wb::ToUE(Big->Centre.X + 0.5, Big->Centre.Y + 0.5, 0.0); Game->GetRig()->Target().Focus.X = F.X; Game->GetRig()->Target().Focus.Y = F.Y; }
+		// step 4a: "The third age begins": over the town the turn will glide to (the served town nearest a refinery to
+		// come is not known before the turn: the largest served town) at 30 tiles; "The third age": the largest city
+		// and its station at 20 tiles
+		if (Big && ReadyCamKind >= 3)
+		{
+			FVector2D P(Big->Centre.X + 0.5, Big->Centre.Y + 0.5);
+			if (ReadyCamKind == 4)
+			{
+				double Bd = 1e18;
+				for (const FWbSite& S : SitesV)
+				{
+					if (S.Kind != EWbSiteKind::Station) { continue; }
+					const FVector2D M((S.Tiles.Min.X + S.Tiles.Max.X) * 0.5, (S.Tiles.Min.Y + S.Tiles.Max.Y) * 0.5);
+					const double D = FVector2D::Distance(M, P);
+					if (D < Bd && D < 14.0) { Bd = D; P = (FVector2D(Big->Centre.X + 0.5, Big->Centre.Y + 0.5) + M) * 0.5; }
+				}
+			}
+			Game->GetRig()->Place(P, Game->GetRig()->GetView().Yaw, ReadyCamKind == 3 ? 30.0 : 20.0);
+		}
+		else if (Big) { const FVector F = Wb::ToUE(Big->Centre.X + 0.5, Big->Centre.Y + 0.5, 0.0); Game->GetRig()->Target().Focus.X = F.X; Game->GetRig()->Target().Focus.Y = F.Y; }
+		ReadyCamKind = 0;
 	}
 	// a new map: nothing of it is saved yet
 	const uint64 TickNow = Game->Core().tick();
@@ -488,6 +542,8 @@ bool FWbChain::ActionSave(const FString& Id)
 	if (Id == TEXT("save_continue")) { LoadFrom(TEXT("latest")); return true; }
 	if (Id == TEXT("load_ready_gate")) { LoadReadyGate(); return true; }
 	if (Id == TEXT("load_ready_late")) { LoadReadyGate(nullptr, true); return true; }
+	if (Id == TEXT("load_ready_age3_turn")) { LoadReady3(3); return true; }     // step 4a
+	if (Id == TEXT("load_ready_age3_town")) { LoadReady3(4); return true; }
 	if (Id.StartsWith(TEXT("load_slot_")) || Id.StartsWith(TEXT("load_auto_"))) { LoadFrom(FName(*Id.RightChop(5))); return true; }
 	if (Id.StartsWith(TEXT("save_delete_")))
 	{

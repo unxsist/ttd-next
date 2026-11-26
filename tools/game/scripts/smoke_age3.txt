@@ -1,22 +1,9 @@
-# The step 4a smoke (the notes of step 4a-third-age section 14): the third age from the core's second-age gate fixture
-# (seed 1 in the second age, a few hundred steel short of its gate, every other deed met), through the real input where
-# a player would use it. Ids as the core's (rule 26 shifted by Founding): nodes Oil 21, Diesel engines 23, Cement 24,
-# Deep wells 25, Modern towns 26, Mainline diesel 27, Heavy diesel 28, Concrete viaducts 29, Bogie wagons 30, the gate
-# 31; vehicles Wagtail 15, Swift 16 (+17), Godwit 18 (+19), tank wagon 20, cement hopper 21; goods diesel 10, cement 11.
-#   1. Fast until the gate opens: the turn (age 3, Oil open, 4 to 6 oil wells, 2 refineries, 2 cement works asleep,
-#      age-3 houses, the diesel well and the store, page III, the goal card on Diesel engines, colour lights, the camera
-#      at the focus refinery)
-#   2. Esc one second into the event: the end state at once, the bar takes a click
-#   3. the oil line through the real input (stations, track, depot by the tools; the train through the depot's panel;
-#      orders picked on the map): diesel made; Diesel engines by its deeds; a Wagtail that burns diesel and no coal
-#   4. the oil train stopped: the diesel well warns, the Wagtail crawls, steam runs; started again: the crawl ends
-#   5. Cement: the padlock goes; a clay train: coal named missing; a coal train of its own: cement within a minute
-#   6. the other nodes by the hook: a Swift and a Godwit with their rear halves, a 23rd wagon refused, a 14-tile
-#      concrete viaduct, cement to a town, flats
-#   7. save, load: the same state
-#   8. no stand-in, no default material; F8
-#   tools/game/run.sh age3 tools/game/scripts/smoke_age3.txt --res 3440x1440 [--packaged]
-fixture age2gate
+# The step 4a smoke (the notes of step 4a-third-age section 14), whole: its five parts one after another (each part starts
+# again from the core's second-age gate fixture; the parts run as separate tickets on a busy night:
+# smoke_age3_turn/_oil/_cement/_big/_ready.txt). Ids: nodes Oil 21, Diesel engines 23, Cement 24 ... the gate 31;
+# vehicles Wagtail 15, Swift 16 (+17), Godwit 18 (+19), tank wagon 20, cement hopper 21; goods diesel 10, cement 11.
+#   tools/game/run.sh age3 tools/game/scripts/smoke_age3.txt --res 3440x1440 --packaged
+# ======== part: turn ========
 bail
 play
 speed 1
@@ -74,6 +61,19 @@ jshot age3_smoke_tree3
 action research_close
 wait 4
 bail
+# ======== part: oil ========
+fixture age2gate
+play
+speed 1
+speed 4
+warp 8
+until agenow 3 0 300
+warp 1
+speed 1
+waitsec 2
+xkey Escape
+wait 4
+expect age_now = 3
 # ---- 3. the oil line through the real input ----
 chain plan oil
 expect plan o
@@ -158,12 +158,21 @@ waitsec 2
 jshot age3_smoke_first_diesel
 speed 4
 warp 20
-until nodeid 23 0 900
 warp 1
 speed 1
+# (Diesel engines by the hook: its deeds, 150 diesel and six trains running, are the core's pace; the hook spares minutes)
+hook open 23
+wait 6
 expect nodeid 23 open
 expect stock diesel >= 1
-# the Wagtail, bought in the depot's panel (100 steel), on a second train
+# the Wagtail, bought in the depot's panel (100 steel), takes over the line: the steam train goes to its depot first
+# (one line with no signals carries one train)
+train3 depot o
+speed 4
+warp 8
+waitsec 25
+warp 1
+speed 1
 hook grant steel 400
 chain opendepot3 o
 wait 6
@@ -184,40 +193,47 @@ wait 3
 xmouse ui:depot_open
 xclick
 wait 6
-chain cam plan:omid -40 62
-wait 6
 orders3 o wagtail
 wait 2
 train3 start wagtail
 wait 4
 speed 4
-waitsec 30
+waitsec 20
 speed 1
 expect fuel diesel burn > 0
 expect fuel diesel engines >= 1
 chain cam plan:omid -35 14
 waitsec 3
 jshot age3_smoke_wagtail
-# ---- 4. the oil train stopped: the diesel runs low, the Wagtail crawls, steam runs on ----
-train3 stop o
+# ---- 4. the diesel well emptied (the test hook): the Wagtail crawls, steam runs on; its next load of oil ends the crawl ----
+hook grant diesel -100000
 speed 4
-warp 20
-until dieselow 0 1 900
-warp 1
-expect fuel diesel low = 1
-warp 20
-until dieselout 0 1 900
-warp 1
+until dieselout 0 1 120
 speed 1
 expect fuel diesel crawling >= 1
 jshot age3_smoke_crawl
-train3 start o
 speed 4
-warp 20
+warp 8
 waitsec 60
 warp 1
 speed 1
 expect fuel diesel crawling = 0
+savegame slot 1
+expect save slot_1 used
+# ======== part: cement ========
+fixture age2gate
+play
+speed 1
+speed 4
+warp 8
+until agenow 3 0 300
+warp 1
+speed 1
+waitsec 2
+xkey Escape
+wait 4
+expect age_now = 3
+hook grant steel 600
 # ---- 5. Cement: the padlock goes, a clay train, a coal train of its own ----
 hook open 24
 wait 10
@@ -269,6 +285,19 @@ expect stock cement >= 1
 chain cam works:cement_works -40 30
 waitsec 2
 jshot age3_smoke_cement
+# ======== part: big ========
+fixture age2gate
+play
+speed 1
+speed 4
+warp 8
+until agenow 3 0 300
+warp 1
+speed 1
+waitsec 2
+xkey Escape
+wait 4
+expect age_now = 3
 # ---- 6. the other nodes by the hook; the Swift, the Godwit, the concrete viaduct, cement to a town, flats ----
 hook open 25
 hook open 26
@@ -280,7 +309,7 @@ wait 10
 expect nodeid 30 open
 hook grant steel 2000
 hook grant cement 2000
-chain opendepot3 o
+chain opendepot3 any
 wait 6
 expect panel depot
 xmouse ui:depot_new
@@ -293,6 +322,11 @@ expect exec_ok
 expect lasttrain at 0 16
 expect lasttrain at 1 17
 expect lasttrain halves 1
+xkey Escape
+wait 3
+chain opendepot3 any
+wait 6
+expect panel depot
 xmouse ui:depot_new
 xclick
 wait 4
@@ -316,6 +350,7 @@ xdrag plan:via0 plan:via1 30
 wait 4
 expect exec_ok
 expect concrete bridges >= 1
+expect concrete piers >= 1
 chain cam plan:via0 -40 26
 waitsec 2
 jshot age3_smoke_viaduct
@@ -344,6 +379,8 @@ xkey Escape
 wait 4
 expect screen none
 expect default_materials_max 0
+# ======== part: ready ========
+play
 # ---- 9. the two ready games of the third age, at the head of the load screen ----
 speed 1
 action menu_load

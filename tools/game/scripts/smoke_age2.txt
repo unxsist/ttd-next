@@ -13,7 +13,6 @@
 #      wagons (a 23rd refused), a 14-tile viaduct (144 bricks) with its piers
 #   6. save, load: the same stock, nodes, house ages, trains
 #   8b. the ready save at its gate is a works map: after its turn the first lead is the clay line's two ends, pins safe
-#      led to bricks
 #   7. no stand-in (package.sh checks standins.txt); F8 opens and writes
 #   tools/game/run.sh age2 tools/game/scripts/smoke_age2.txt --res 3440x1440 [--packaged]
 fixture m11

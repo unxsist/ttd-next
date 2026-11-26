@@ -125,18 +125,7 @@ xclick
 wait 6
 chain cam plan:omid -40 62
 wait 8
-xmouse ui:order_add
-xclick
-wait 4
-xmouse plan:oa1
-wait 4
-xclick
-wait 4
-xmouse plan:ob0
-wait 4
-xclick
-wait 4
-xkey Escape
+orders3 o
 wait 2
 xmouse ui:train_go
 xclick
@@ -196,21 +185,9 @@ xclick
 wait 6
 chain cam plan:omid -40 62
 wait 6
-xmouse ui:order_add
-xclick
-wait 4
-xmouse plan:oa1
-wait 4
-xclick
-wait 4
-xmouse plan:ob0
-wait 4
-xclick
-wait 4
-xkey Escape
+orders3 o wagtail
 wait 2
-xmouse ui:train_go
-xclick
+train3 start wagtail
 wait 4
 speed 4
 waitsec 30

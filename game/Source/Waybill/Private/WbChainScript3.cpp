@@ -284,6 +284,28 @@ bool FWbChain::ScriptRun3(const TArray<FString>& A, FString& OutError)
 		UE_LOG(LogWb, Display, TEXT("LogWb: script: line3 %s: train %u from depot %u, stations %u to %u"), *Pre, Tr, Depot, Sa, Sb);
 		return true;
 	}
+	if (C == TEXT("orders3") && A.Num() > 1)
+	{
+		// `orders3 PRE`: the train last bought (its depot's) gets the planned line's two stations as its orders
+		const wbg::Core& Cc = Game->Core();
+		auto NearSt = [&](const FString& Name) -> uint32
+		{
+			const FVector2D* P = Plan.Find(Name);
+			if (!P) { return 0; }
+			uint32 Best = 0; double Bd = 1e9;
+			for (const FWbSite& S : SitesV) { if (S.Kind != EWbSiteKind::Station) { continue; } for (int32 Y = S.Tiles.Min.Y; Y < S.Tiles.Max.Y; ++Y) { for (int32 X = S.Tiles.Min.X; X < S.Tiles.Max.X; ++X) { const double D = FVector2D::Distance(FVector2D(X + 0.5, Y + 0.5), *P); if (D < Bd) { Bd = D; Best = S.Id; } } } }
+			return Bd < 1.5 ? Best : 0;
+		};
+		uint32 Tr = Game->Tools().LastExec.train;
+		if (!Tr) { for (const wbg::TrainInfo& T : Cc.train_infos()) { Tr = FMath::Max(Tr, T.id); } }
+		const uint32 Sa = NearSt(A[1] + TEXT("a0")), Sb = NearSt(A[1] + TEXT("b0"));
+		if (!Tr || !Sa || !Sb) { OutError = FString::Printf(TEXT("orders3: train %u, stations %u and %u"), Tr, Sa, Sb); return true; }
+		for (const wbg::Order& O : Cc.orders(Tr)) { (void)O; wbg::Cmd Rm; Rm.kind = wbg::CmdKind::RemoveOrder; Rm.id = Tr; Rm.index = 0; Game->Exec(Rm); }
+		for (const uint32 St : { Sa, Sb }) { wbg::Cmd O; O.kind = wbg::CmdKind::AddOrder; O.id = Tr; O.flag = false; O.target = St; Game->Exec(O); }
+		LineTrains3.Add(A.Num() > 2 ? A[2] : A[1], Tr);     // (orders3 PRE NAME: remembered under NAME)
+		UE_LOG(LogWb, Display, TEXT("LogWb: script: orders3 %s: train %u to stations %u and %u"), *A[1], Tr, Sa, Sb);
+		return true;
+	}
 	if (C == TEXT("train3") && A.Num() > 2)
 	{
 		// `train3 stop|start PRE`: the line's train (line3, or the first train calling at plan:<PRE>a0's station)

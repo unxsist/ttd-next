@@ -49,6 +49,13 @@ namespace
 
 bool FWbChain::ScriptTile(const FString& Tok, FVector2D& Out) const
 {
+	if (Tok.StartsWith(TEXT("tile:")))     // 3b: tile:X,Y, a map point (for chain cam over a planned run)
+	{
+		TArray<FString> P; Tok.Mid(5).ParseIntoArray(P, TEXT(","));
+		if (P.Num() < 2) { return false; }
+		Out = FVector2D(FCString::Atod(*P[0]), FCString::Atod(*P[1]));
+		return true;
+	}
 	// 2b: a camp is the woodcutters' (Source 0); pit:<n> and mine:<n> the other sources; town:<n> a town's centre;
 	// site:<id> a source or works by the core's id
 	auto Nth = [this](EWbSiteKind K, int32 N, FVector2D& O, int32 Source = 0)

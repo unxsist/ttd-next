@@ -300,11 +300,37 @@ bool FWbScript::Run(const FString& Raw)
 			else if (Gd.HidKind != 0) { Do = { TEXT("tool track"), TEXT("chain cam hidden:0 -40 40"), TEXT("waitsec 1"), TEXT("xdrag hidden:0 hidden:1 30"), TEXT("wait 8") }; }
 			else if (Gd.HidHint.Num() > 0)
 			{
-				const FWbGuideCmd& H0 = Gd.HidHint[0];
-				const bool bRun = H0.X != H0.X1 || H0.Y != H0.Y1 || H0.Piece == wbg::PieceWE || H0.Piece == wbg::PieceSN;
-				Do = { TEXT("tool track"), TEXT("chain cam hidhintend:0:0 -40 34"), TEXT("waitsec 1") };
-				if (bRun) { Do.Append({ TEXT("xdrag hidhintend:0:0 hidhintend:0:1 16"), TEXT("wait 8") }); }
-				else { Do.Append({ TEXT("xmouse hidcurve:0"), TEXT("wait 4"), TEXT("xclick"), TEXT("wait 8") }); }
+				// s3b-game-c: the plan read against the map itself (the guide's kept plan need not have been refreshed since
+				// the last piece): the first run with a bare tile, from its first bare tile to the end of that bare stretch,
+				// the camera over the whole stretch so both ends are on screen (a run of 13 tiles collapsed to one before)
+				const wbg::Core& Cr = Game->Core();
+				bool bFound = false;
+				for (const FWbGuideCmd& H : Gd.HidHint)
+				{
+					const int32 Dx = FMath::Sign(H.X1 - H.X), Dy = FMath::Sign(H.Y1 - H.Y), N = FMath::Max(FMath::Abs(H.X1 - H.X), FMath::Abs(H.Y1 - H.Y));
+					int32 K0 = -1, K1 = -1;
+					for (int32 k = 0; k <= N; ++k)
+					{
+						const bool bBare = !(Cr.tile(H.X + Dx * k, H.Y + Dy * k).pieces & (1 << H.Piece));
+						if (bBare && K0 < 0) { K0 = k; }
+						if (bBare) { K1 = k; } else if (K0 >= 0) { break; }
+					}
+					if (K0 < 0) { continue; }
+					const FVector2D P0(H.X + Dx * K0 + 0.5, H.Y + Dy * K0 + 0.5), P1(H.X + Dx * K1 + 0.5, H.Y + Dy * K1 + 0.5);
+					const bool bRun = K1 > K0 || H.Piece == wbg::PieceWE || H.Piece == wbg::PieceSN;
+					const double Dist = FMath::Max(34.0, 2.6 * (K1 - K0) + 20.0);
+					const FVector2D Mid = (P0 + P1) * 0.5;
+					Do = { TEXT("tool track"), FString::Printf(TEXT("chain cam tile:%.2f,%.2f -40 %.0f"), Mid.X, Mid.Y, Dist), TEXT("waitsec 1") };
+					if (bRun) { Do.Append({ FString::Printf(TEXT("xdrag tile:%.2f,%.2f tile:%.2f,%.2f 16"), P0.X, P0.Y, P1.X, P1.Y), TEXT("wait 8") }); }
+					else
+					{
+						const bool bE = H.Piece == wbg::PieceSE || H.Piece == wbg::PieceNE, bN = H.Piece == wbg::PieceNW || H.Piece == wbg::PieceNE;
+						Do.Append({ FString::Printf(TEXT("xmouse tile:%.2f,%.2f"), H.X + Dx * K0 + (bE ? 0.75 : 0.25), H.Y + Dy * K0 + (bN ? 0.75 : 0.25)), TEXT("wait 4"), TEXT("xclick"), TEXT("wait 8") });
+					}
+					bFound = true;
+					break;
+				}
+				if (!bFound) { Do = { TEXT("tool none"), TEXT("wait 4") }; }     // all laid: the guide moves on
 			}
 			else if (Gd.Step == FName(TEXT("wait_goods")) || Gd.Step == FName(TEXT("first_wait"))) { Do = { TEXT("tool none"), TEXT("speed 4"), TEXT("waitsec 6"), TEXT("speed 1") }; }     // the stock fills, the trains run: Fast
 			else { Do = { TEXT("xfollow") }; }     // nothing planned: what glows (a works' ghost, a depot, a button)

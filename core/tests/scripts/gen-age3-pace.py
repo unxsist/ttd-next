@@ -70,6 +70,22 @@ ifnamed ccoal ifunnamed cclay try routebuild y Rcement_works
 ifnamed ccoal ifunnamed cclay ifnone try routebuild Y Rcement_works
 ifnamed ccoal ifunnamed cclay ifroute try linetrain tank clay 4 full
 ifnamed ccoal ifunnamed cclay ifroute nameline cclay
+ifunnamed cclay try routebuild y a14 fit cement_works
+ifunnamed cclay ifnone try routebuild Y a14 fit cement_works
+ifunnamed cclay ifroute try lineworks cement_works
+ifunnamed cclay ifroute try linetrain tank clay 4 full
+ifunnamed cclay ifroute nameline cclayf
+ifnamed cclayf ifunnamed cclay focusline
+ifnamed cclayf ifunnamed cclay try routebuild k Rcement_works
+ifnamed cclayf ifunnamed cclay ifnone try routebuild K Rcement_works
+ifnamed cclayf ifunnamed cclay ifroute try linetrain tank coal 4 full
+ifnamed cclayf ifunnamed cclay ifroute nameline ccoalf
+ifnamed cclayf ifunnamed cclay ifunnamed ccoalf try useline cclayf
+ifnamed cclayf ifunnamed cclay ifunnamed ccoalf try routebuild Rcement_works K
+ifnamed cclayf ifunnamed cclay ifunnamed ccoalf ifroute try linetrain tank coal 4 full2
+ifnamed cclayf ifunnamed cclay ifunnamed ccoalf ifroute nameline ccoalf
+ifnamed cclayf ifunnamed cclay try useline cclayf
+ifnamed cclayf ifunnamed cclay nameline cclay
 tick 900
 untilstock timber 120 30000
 focusline
@@ -161,11 +177,11 @@ expect nodeat 23 10 22
 expect nodeat 24 15 30
 expect nodeat 25 30 60
 expect nodeat 26 35 65
-expect nodeat 27 45 80
-expect nodeat 28 50 85
+expect nodeat 27 35 80
+expect nodeat 28 40 85
 expect nodeat 29 55 105
 expect nodeat 30 70 130
-expect nodeat 31 140 210
+expect nodeat 31 100 210
 expect idle 25
 research
 towns

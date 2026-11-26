@@ -78,6 +78,22 @@ on 24 ifnamed ccoal ifunnamed cclay try routebuild y Rcement_works
 on 24 ifnamed ccoal ifunnamed cclay ifnone try routebuild Y Rcement_works
 on 24 ifnamed ccoal ifunnamed cclay ifroute try linetrain tank clay 4 full
 on 24 ifnamed ccoal ifunnamed cclay ifroute nameline cclay
+on 24 ifunnamed cclay try routebuild y a14 fit cement_works
+on 24 ifunnamed cclay ifnone try routebuild Y a14 fit cement_works
+on 24 ifunnamed cclay ifroute try lineworks cement_works
+on 24 ifunnamed cclay ifroute try linetrain tank clay 4 full
+on 24 ifunnamed cclay ifroute nameline cclayf
+on 24 ifnamed cclayf ifunnamed cclay focusline
+on 24 ifnamed cclayf ifunnamed cclay try routebuild k Rcement_works
+on 24 ifnamed cclayf ifunnamed cclay ifnone try routebuild K Rcement_works
+on 24 ifnamed cclayf ifunnamed cclay ifroute try linetrain tank coal 4 full
+on 24 ifnamed cclayf ifunnamed cclay ifroute nameline ccoalf
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf try useline cclayf
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf try routebuild Rcement_works K
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf ifroute try linetrain tank coal 4 full2
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf ifroute nameline ccoalf
+on 24 ifnamed cclayf ifunnamed cclay try useline cclayf
+on 24 ifnamed cclayf ifunnamed cclay nameline cclay
 on 24 tick 900
 on 24 untilstock timber 120 30000
 on 24 focusline
@@ -186,6 +202,22 @@ on 24 ifnamed ccoal ifunnamed cclay try routebuild y Rcement_works
 on 24 ifnamed ccoal ifunnamed cclay ifnone try routebuild Y Rcement_works
 on 24 ifnamed ccoal ifunnamed cclay ifroute try linetrain tank clay 4 full
 on 24 ifnamed ccoal ifunnamed cclay ifroute nameline cclay
+on 24 ifunnamed cclay try routebuild y a14 fit cement_works
+on 24 ifunnamed cclay ifnone try routebuild Y a14 fit cement_works
+on 24 ifunnamed cclay ifroute try lineworks cement_works
+on 24 ifunnamed cclay ifroute try linetrain tank clay 4 full
+on 24 ifunnamed cclay ifroute nameline cclayf
+on 24 ifnamed cclayf ifunnamed cclay focusline
+on 24 ifnamed cclayf ifunnamed cclay try routebuild k Rcement_works
+on 24 ifnamed cclayf ifunnamed cclay ifnone try routebuild K Rcement_works
+on 24 ifnamed cclayf ifunnamed cclay ifroute try linetrain tank coal 4 full
+on 24 ifnamed cclayf ifunnamed cclay ifroute nameline ccoalf
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf try useline cclayf
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf try routebuild Rcement_works K
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf ifroute try linetrain tank coal 4 full2
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf ifroute nameline ccoalf
+on 24 ifnamed cclayf ifunnamed cclay try useline cclayf
+on 24 ifnamed cclayf ifunnamed cclay nameline cclay
 on 24 tick 900
 on 24 untilstock timber 120 30000
 on 24 focusline
@@ -294,6 +326,22 @@ on 24 ifnamed ccoal ifunnamed cclay try routebuild y Rcement_works
 on 24 ifnamed ccoal ifunnamed cclay ifnone try routebuild Y Rcement_works
 on 24 ifnamed ccoal ifunnamed cclay ifroute try linetrain tank clay 4 full
 on 24 ifnamed ccoal ifunnamed cclay ifroute nameline cclay
+on 24 ifunnamed cclay try routebuild y a14 fit cement_works
+on 24 ifunnamed cclay ifnone try routebuild Y a14 fit cement_works
+on 24 ifunnamed cclay ifroute try lineworks cement_works
+on 24 ifunnamed cclay ifroute try linetrain tank clay 4 full
+on 24 ifunnamed cclay ifroute nameline cclayf
+on 24 ifnamed cclayf ifunnamed cclay focusline
+on 24 ifnamed cclayf ifunnamed cclay try routebuild k Rcement_works
+on 24 ifnamed cclayf ifunnamed cclay ifnone try routebuild K Rcement_works
+on 24 ifnamed cclayf ifunnamed cclay ifroute try linetrain tank coal 4 full
+on 24 ifnamed cclayf ifunnamed cclay ifroute nameline ccoalf
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf try useline cclayf
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf try routebuild Rcement_works K
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf ifroute try linetrain tank coal 4 full2
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf ifroute nameline ccoalf
+on 24 ifnamed cclayf ifunnamed cclay try useline cclayf
+on 24 ifnamed cclayf ifunnamed cclay nameline cclay
 on 24 tick 900
 on 24 untilstock timber 120 30000
 on 24 focusline
@@ -402,6 +450,22 @@ on 24 ifnamed ccoal ifunnamed cclay try routebuild y Rcement_works
 on 24 ifnamed ccoal ifunnamed cclay ifnone try routebuild Y Rcement_works
 on 24 ifnamed ccoal ifunnamed cclay ifroute try linetrain tank clay 4 full
 on 24 ifnamed ccoal ifunnamed cclay ifroute nameline cclay
+on 24 ifunnamed cclay try routebuild y a14 fit cement_works
+on 24 ifunnamed cclay ifnone try routebuild Y a14 fit cement_works
+on 24 ifunnamed cclay ifroute try lineworks cement_works
+on 24 ifunnamed cclay ifroute try linetrain tank clay 4 full
+on 24 ifunnamed cclay ifroute nameline cclayf
+on 24 ifnamed cclayf ifunnamed cclay focusline
+on 24 ifnamed cclayf ifunnamed cclay try routebuild k Rcement_works
+on 24 ifnamed cclayf ifunnamed cclay ifnone try routebuild K Rcement_works
+on 24 ifnamed cclayf ifunnamed cclay ifroute try linetrain tank coal 4 full
+on 24 ifnamed cclayf ifunnamed cclay ifroute nameline ccoalf
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf try useline cclayf
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf try routebuild Rcement_works K
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf ifroute try linetrain tank coal 4 full2
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf ifroute nameline ccoalf
+on 24 ifnamed cclayf ifunnamed cclay try useline cclayf
+on 24 ifnamed cclayf ifunnamed cclay nameline cclay
 on 24 tick 900
 on 24 untilstock timber 120 30000
 on 24 focusline
@@ -510,6 +574,22 @@ on 24 ifnamed ccoal ifunnamed cclay try routebuild y Rcement_works
 on 24 ifnamed ccoal ifunnamed cclay ifnone try routebuild Y Rcement_works
 on 24 ifnamed ccoal ifunnamed cclay ifroute try linetrain tank clay 4 full
 on 24 ifnamed ccoal ifunnamed cclay ifroute nameline cclay
+on 24 ifunnamed cclay try routebuild y a14 fit cement_works
+on 24 ifunnamed cclay ifnone try routebuild Y a14 fit cement_works
+on 24 ifunnamed cclay ifroute try lineworks cement_works
+on 24 ifunnamed cclay ifroute try linetrain tank clay 4 full
+on 24 ifunnamed cclay ifroute nameline cclayf
+on 24 ifnamed cclayf ifunnamed cclay focusline
+on 24 ifnamed cclayf ifunnamed cclay try routebuild k Rcement_works
+on 24 ifnamed cclayf ifunnamed cclay ifnone try routebuild K Rcement_works
+on 24 ifnamed cclayf ifunnamed cclay ifroute try linetrain tank coal 4 full
+on 24 ifnamed cclayf ifunnamed cclay ifroute nameline ccoalf
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf try useline cclayf
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf try routebuild Rcement_works K
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf ifroute try linetrain tank coal 4 full2
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf ifroute nameline ccoalf
+on 24 ifnamed cclayf ifunnamed cclay try useline cclayf
+on 24 ifnamed cclayf ifunnamed cclay nameline cclay
 on 24 tick 900
 on 24 untilstock timber 120 30000
 on 24 focusline
@@ -618,6 +698,22 @@ on 24 ifnamed ccoal ifunnamed cclay try routebuild y Rcement_works
 on 24 ifnamed ccoal ifunnamed cclay ifnone try routebuild Y Rcement_works
 on 24 ifnamed ccoal ifunnamed cclay ifroute try linetrain tank clay 4 full
 on 24 ifnamed ccoal ifunnamed cclay ifroute nameline cclay
+on 24 ifunnamed cclay try routebuild y a14 fit cement_works
+on 24 ifunnamed cclay ifnone try routebuild Y a14 fit cement_works
+on 24 ifunnamed cclay ifroute try lineworks cement_works
+on 24 ifunnamed cclay ifroute try linetrain tank clay 4 full
+on 24 ifunnamed cclay ifroute nameline cclayf
+on 24 ifnamed cclayf ifunnamed cclay focusline
+on 24 ifnamed cclayf ifunnamed cclay try routebuild k Rcement_works
+on 24 ifnamed cclayf ifunnamed cclay ifnone try routebuild K Rcement_works
+on 24 ifnamed cclayf ifunnamed cclay ifroute try linetrain tank coal 4 full
+on 24 ifnamed cclayf ifunnamed cclay ifroute nameline ccoalf
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf try useline cclayf
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf try routebuild Rcement_works K
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf ifroute try linetrain tank coal 4 full2
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf ifroute nameline ccoalf
+on 24 ifnamed cclayf ifunnamed cclay try useline cclayf
+on 24 ifnamed cclayf ifunnamed cclay nameline cclay
 on 24 tick 900
 on 24 untilstock timber 120 30000
 on 24 focusline
@@ -726,6 +822,22 @@ on 24 ifnamed ccoal ifunnamed cclay try routebuild y Rcement_works
 on 24 ifnamed ccoal ifunnamed cclay ifnone try routebuild Y Rcement_works
 on 24 ifnamed ccoal ifunnamed cclay ifroute try linetrain tank clay 4 full
 on 24 ifnamed ccoal ifunnamed cclay ifroute nameline cclay
+on 24 ifunnamed cclay try routebuild y a14 fit cement_works
+on 24 ifunnamed cclay ifnone try routebuild Y a14 fit cement_works
+on 24 ifunnamed cclay ifroute try lineworks cement_works
+on 24 ifunnamed cclay ifroute try linetrain tank clay 4 full
+on 24 ifunnamed cclay ifroute nameline cclayf
+on 24 ifnamed cclayf ifunnamed cclay focusline
+on 24 ifnamed cclayf ifunnamed cclay try routebuild k Rcement_works
+on 24 ifnamed cclayf ifunnamed cclay ifnone try routebuild K Rcement_works
+on 24 ifnamed cclayf ifunnamed cclay ifroute try linetrain tank coal 4 full
+on 24 ifnamed cclayf ifunnamed cclay ifroute nameline ccoalf
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf try useline cclayf
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf try routebuild Rcement_works K
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf ifroute try linetrain tank coal 4 full2
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf ifroute nameline ccoalf
+on 24 ifnamed cclayf ifunnamed cclay try useline cclayf
+on 24 ifnamed cclayf ifunnamed cclay nameline cclay
 on 24 tick 900
 on 24 untilstock timber 120 30000
 on 24 focusline
@@ -834,6 +946,22 @@ on 24 ifnamed ccoal ifunnamed cclay try routebuild y Rcement_works
 on 24 ifnamed ccoal ifunnamed cclay ifnone try routebuild Y Rcement_works
 on 24 ifnamed ccoal ifunnamed cclay ifroute try linetrain tank clay 4 full
 on 24 ifnamed ccoal ifunnamed cclay ifroute nameline cclay
+on 24 ifunnamed cclay try routebuild y a14 fit cement_works
+on 24 ifunnamed cclay ifnone try routebuild Y a14 fit cement_works
+on 24 ifunnamed cclay ifroute try lineworks cement_works
+on 24 ifunnamed cclay ifroute try linetrain tank clay 4 full
+on 24 ifunnamed cclay ifroute nameline cclayf
+on 24 ifnamed cclayf ifunnamed cclay focusline
+on 24 ifnamed cclayf ifunnamed cclay try routebuild k Rcement_works
+on 24 ifnamed cclayf ifunnamed cclay ifnone try routebuild K Rcement_works
+on 24 ifnamed cclayf ifunnamed cclay ifroute try linetrain tank coal 4 full
+on 24 ifnamed cclayf ifunnamed cclay ifroute nameline ccoalf
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf try useline cclayf
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf try routebuild Rcement_works K
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf ifroute try linetrain tank coal 4 full2
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf ifroute nameline ccoalf
+on 24 ifnamed cclayf ifunnamed cclay try useline cclayf
+on 24 ifnamed cclayf ifunnamed cclay nameline cclay
 on 24 tick 900
 on 24 untilstock timber 120 30000
 on 24 focusline
@@ -942,6 +1070,22 @@ on 24 ifnamed ccoal ifunnamed cclay try routebuild y Rcement_works
 on 24 ifnamed ccoal ifunnamed cclay ifnone try routebuild Y Rcement_works
 on 24 ifnamed ccoal ifunnamed cclay ifroute try linetrain tank clay 4 full
 on 24 ifnamed ccoal ifunnamed cclay ifroute nameline cclay
+on 24 ifunnamed cclay try routebuild y a14 fit cement_works
+on 24 ifunnamed cclay ifnone try routebuild Y a14 fit cement_works
+on 24 ifunnamed cclay ifroute try lineworks cement_works
+on 24 ifunnamed cclay ifroute try linetrain tank clay 4 full
+on 24 ifunnamed cclay ifroute nameline cclayf
+on 24 ifnamed cclayf ifunnamed cclay focusline
+on 24 ifnamed cclayf ifunnamed cclay try routebuild k Rcement_works
+on 24 ifnamed cclayf ifunnamed cclay ifnone try routebuild K Rcement_works
+on 24 ifnamed cclayf ifunnamed cclay ifroute try linetrain tank coal 4 full
+on 24 ifnamed cclayf ifunnamed cclay ifroute nameline ccoalf
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf try useline cclayf
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf try routebuild Rcement_works K
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf ifroute try linetrain tank coal 4 full2
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf ifroute nameline ccoalf
+on 24 ifnamed cclayf ifunnamed cclay try useline cclayf
+on 24 ifnamed cclayf ifunnamed cclay nameline cclay
 on 24 tick 900
 on 24 untilstock timber 120 30000
 on 24 focusline
@@ -1050,6 +1194,22 @@ on 24 ifnamed ccoal ifunnamed cclay try routebuild y Rcement_works
 on 24 ifnamed ccoal ifunnamed cclay ifnone try routebuild Y Rcement_works
 on 24 ifnamed ccoal ifunnamed cclay ifroute try linetrain tank clay 4 full
 on 24 ifnamed ccoal ifunnamed cclay ifroute nameline cclay
+on 24 ifunnamed cclay try routebuild y a14 fit cement_works
+on 24 ifunnamed cclay ifnone try routebuild Y a14 fit cement_works
+on 24 ifunnamed cclay ifroute try lineworks cement_works
+on 24 ifunnamed cclay ifroute try linetrain tank clay 4 full
+on 24 ifunnamed cclay ifroute nameline cclayf
+on 24 ifnamed cclayf ifunnamed cclay focusline
+on 24 ifnamed cclayf ifunnamed cclay try routebuild k Rcement_works
+on 24 ifnamed cclayf ifunnamed cclay ifnone try routebuild K Rcement_works
+on 24 ifnamed cclayf ifunnamed cclay ifroute try linetrain tank coal 4 full
+on 24 ifnamed cclayf ifunnamed cclay ifroute nameline ccoalf
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf try useline cclayf
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf try routebuild Rcement_works K
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf ifroute try linetrain tank coal 4 full2
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf ifroute nameline ccoalf
+on 24 ifnamed cclayf ifunnamed cclay try useline cclayf
+on 24 ifnamed cclayf ifunnamed cclay nameline cclay
 on 24 tick 900
 on 24 untilstock timber 120 30000
 on 24 focusline
@@ -1158,6 +1318,22 @@ on 24 ifnamed ccoal ifunnamed cclay try routebuild y Rcement_works
 on 24 ifnamed ccoal ifunnamed cclay ifnone try routebuild Y Rcement_works
 on 24 ifnamed ccoal ifunnamed cclay ifroute try linetrain tank clay 4 full
 on 24 ifnamed ccoal ifunnamed cclay ifroute nameline cclay
+on 24 ifunnamed cclay try routebuild y a14 fit cement_works
+on 24 ifunnamed cclay ifnone try routebuild Y a14 fit cement_works
+on 24 ifunnamed cclay ifroute try lineworks cement_works
+on 24 ifunnamed cclay ifroute try linetrain tank clay 4 full
+on 24 ifunnamed cclay ifroute nameline cclayf
+on 24 ifnamed cclayf ifunnamed cclay focusline
+on 24 ifnamed cclayf ifunnamed cclay try routebuild k Rcement_works
+on 24 ifnamed cclayf ifunnamed cclay ifnone try routebuild K Rcement_works
+on 24 ifnamed cclayf ifunnamed cclay ifroute try linetrain tank coal 4 full
+on 24 ifnamed cclayf ifunnamed cclay ifroute nameline ccoalf
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf try useline cclayf
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf try routebuild Rcement_works K
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf ifroute try linetrain tank coal 4 full2
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf ifroute nameline ccoalf
+on 24 ifnamed cclayf ifunnamed cclay try useline cclayf
+on 24 ifnamed cclayf ifunnamed cclay nameline cclay
 on 24 tick 900
 on 24 untilstock timber 120 30000
 on 24 focusline
@@ -1266,6 +1442,22 @@ on 24 ifnamed ccoal ifunnamed cclay try routebuild y Rcement_works
 on 24 ifnamed ccoal ifunnamed cclay ifnone try routebuild Y Rcement_works
 on 24 ifnamed ccoal ifunnamed cclay ifroute try linetrain tank clay 4 full
 on 24 ifnamed ccoal ifunnamed cclay ifroute nameline cclay
+on 24 ifunnamed cclay try routebuild y a14 fit cement_works
+on 24 ifunnamed cclay ifnone try routebuild Y a14 fit cement_works
+on 24 ifunnamed cclay ifroute try lineworks cement_works
+on 24 ifunnamed cclay ifroute try linetrain tank clay 4 full
+on 24 ifunnamed cclay ifroute nameline cclayf
+on 24 ifnamed cclayf ifunnamed cclay focusline
+on 24 ifnamed cclayf ifunnamed cclay try routebuild k Rcement_works
+on 24 ifnamed cclayf ifunnamed cclay ifnone try routebuild K Rcement_works
+on 24 ifnamed cclayf ifunnamed cclay ifroute try linetrain tank coal 4 full
+on 24 ifnamed cclayf ifunnamed cclay ifroute nameline ccoalf
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf try useline cclayf
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf try routebuild Rcement_works K
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf ifroute try linetrain tank coal 4 full2
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf ifroute nameline ccoalf
+on 24 ifnamed cclayf ifunnamed cclay try useline cclayf
+on 24 ifnamed cclayf ifunnamed cclay nameline cclay
 on 24 tick 900
 on 24 untilstock timber 120 30000
 on 24 focusline
@@ -1374,6 +1566,22 @@ on 24 ifnamed ccoal ifunnamed cclay try routebuild y Rcement_works
 on 24 ifnamed ccoal ifunnamed cclay ifnone try routebuild Y Rcement_works
 on 24 ifnamed ccoal ifunnamed cclay ifroute try linetrain tank clay 4 full
 on 24 ifnamed ccoal ifunnamed cclay ifroute nameline cclay
+on 24 ifunnamed cclay try routebuild y a14 fit cement_works
+on 24 ifunnamed cclay ifnone try routebuild Y a14 fit cement_works
+on 24 ifunnamed cclay ifroute try lineworks cement_works
+on 24 ifunnamed cclay ifroute try linetrain tank clay 4 full
+on 24 ifunnamed cclay ifroute nameline cclayf
+on 24 ifnamed cclayf ifunnamed cclay focusline
+on 24 ifnamed cclayf ifunnamed cclay try routebuild k Rcement_works
+on 24 ifnamed cclayf ifunnamed cclay ifnone try routebuild K Rcement_works
+on 24 ifnamed cclayf ifunnamed cclay ifroute try linetrain tank coal 4 full
+on 24 ifnamed cclayf ifunnamed cclay ifroute nameline ccoalf
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf try useline cclayf
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf try routebuild Rcement_works K
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf ifroute try linetrain tank coal 4 full2
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf ifroute nameline ccoalf
+on 24 ifnamed cclayf ifunnamed cclay try useline cclayf
+on 24 ifnamed cclayf ifunnamed cclay nameline cclay
 on 24 tick 900
 on 24 untilstock timber 120 30000
 on 24 focusline
@@ -1482,6 +1690,22 @@ on 24 ifnamed ccoal ifunnamed cclay try routebuild y Rcement_works
 on 24 ifnamed ccoal ifunnamed cclay ifnone try routebuild Y Rcement_works
 on 24 ifnamed ccoal ifunnamed cclay ifroute try linetrain tank clay 4 full
 on 24 ifnamed ccoal ifunnamed cclay ifroute nameline cclay
+on 24 ifunnamed cclay try routebuild y a14 fit cement_works
+on 24 ifunnamed cclay ifnone try routebuild Y a14 fit cement_works
+on 24 ifunnamed cclay ifroute try lineworks cement_works
+on 24 ifunnamed cclay ifroute try linetrain tank clay 4 full
+on 24 ifunnamed cclay ifroute nameline cclayf
+on 24 ifnamed cclayf ifunnamed cclay focusline
+on 24 ifnamed cclayf ifunnamed cclay try routebuild k Rcement_works
+on 24 ifnamed cclayf ifunnamed cclay ifnone try routebuild K Rcement_works
+on 24 ifnamed cclayf ifunnamed cclay ifroute try linetrain tank coal 4 full
+on 24 ifnamed cclayf ifunnamed cclay ifroute nameline ccoalf
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf try useline cclayf
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf try routebuild Rcement_works K
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf ifroute try linetrain tank coal 4 full2
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf ifroute nameline ccoalf
+on 24 ifnamed cclayf ifunnamed cclay try useline cclayf
+on 24 ifnamed cclayf ifunnamed cclay nameline cclay
 on 24 tick 900
 on 24 untilstock timber 120 30000
 on 24 focusline
@@ -1590,6 +1814,22 @@ on 24 ifnamed ccoal ifunnamed cclay try routebuild y Rcement_works
 on 24 ifnamed ccoal ifunnamed cclay ifnone try routebuild Y Rcement_works
 on 24 ifnamed ccoal ifunnamed cclay ifroute try linetrain tank clay 4 full
 on 24 ifnamed ccoal ifunnamed cclay ifroute nameline cclay
+on 24 ifunnamed cclay try routebuild y a14 fit cement_works
+on 24 ifunnamed cclay ifnone try routebuild Y a14 fit cement_works
+on 24 ifunnamed cclay ifroute try lineworks cement_works
+on 24 ifunnamed cclay ifroute try linetrain tank clay 4 full
+on 24 ifunnamed cclay ifroute nameline cclayf
+on 24 ifnamed cclayf ifunnamed cclay focusline
+on 24 ifnamed cclayf ifunnamed cclay try routebuild k Rcement_works
+on 24 ifnamed cclayf ifunnamed cclay ifnone try routebuild K Rcement_works
+on 24 ifnamed cclayf ifunnamed cclay ifroute try linetrain tank coal 4 full
+on 24 ifnamed cclayf ifunnamed cclay ifroute nameline ccoalf
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf try useline cclayf
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf try routebuild Rcement_works K
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf ifroute try linetrain tank coal 4 full2
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf ifroute nameline ccoalf
+on 24 ifnamed cclayf ifunnamed cclay try useline cclayf
+on 24 ifnamed cclayf ifunnamed cclay nameline cclay
 on 24 tick 900
 on 24 untilstock timber 120 30000
 on 24 focusline
@@ -1698,6 +1938,22 @@ on 24 ifnamed ccoal ifunnamed cclay try routebuild y Rcement_works
 on 24 ifnamed ccoal ifunnamed cclay ifnone try routebuild Y Rcement_works
 on 24 ifnamed ccoal ifunnamed cclay ifroute try linetrain tank clay 4 full
 on 24 ifnamed ccoal ifunnamed cclay ifroute nameline cclay
+on 24 ifunnamed cclay try routebuild y a14 fit cement_works
+on 24 ifunnamed cclay ifnone try routebuild Y a14 fit cement_works
+on 24 ifunnamed cclay ifroute try lineworks cement_works
+on 24 ifunnamed cclay ifroute try linetrain tank clay 4 full
+on 24 ifunnamed cclay ifroute nameline cclayf
+on 24 ifnamed cclayf ifunnamed cclay focusline
+on 24 ifnamed cclayf ifunnamed cclay try routebuild k Rcement_works
+on 24 ifnamed cclayf ifunnamed cclay ifnone try routebuild K Rcement_works
+on 24 ifnamed cclayf ifunnamed cclay ifroute try linetrain tank coal 4 full
+on 24 ifnamed cclayf ifunnamed cclay ifroute nameline ccoalf
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf try useline cclayf
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf try routebuild Rcement_works K
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf ifroute try linetrain tank coal 4 full2
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf ifroute nameline ccoalf
+on 24 ifnamed cclayf ifunnamed cclay try useline cclayf
+on 24 ifnamed cclayf ifunnamed cclay nameline cclay
 on 24 tick 900
 on 24 untilstock timber 120 30000
 on 24 focusline
@@ -1806,6 +2062,22 @@ on 24 ifnamed ccoal ifunnamed cclay try routebuild y Rcement_works
 on 24 ifnamed ccoal ifunnamed cclay ifnone try routebuild Y Rcement_works
 on 24 ifnamed ccoal ifunnamed cclay ifroute try linetrain tank clay 4 full
 on 24 ifnamed ccoal ifunnamed cclay ifroute nameline cclay
+on 24 ifunnamed cclay try routebuild y a14 fit cement_works
+on 24 ifunnamed cclay ifnone try routebuild Y a14 fit cement_works
+on 24 ifunnamed cclay ifroute try lineworks cement_works
+on 24 ifunnamed cclay ifroute try linetrain tank clay 4 full
+on 24 ifunnamed cclay ifroute nameline cclayf
+on 24 ifnamed cclayf ifunnamed cclay focusline
+on 24 ifnamed cclayf ifunnamed cclay try routebuild k Rcement_works
+on 24 ifnamed cclayf ifunnamed cclay ifnone try routebuild K Rcement_works
+on 24 ifnamed cclayf ifunnamed cclay ifroute try linetrain tank coal 4 full
+on 24 ifnamed cclayf ifunnamed cclay ifroute nameline ccoalf
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf try useline cclayf
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf try routebuild Rcement_works K
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf ifroute try linetrain tank coal 4 full2
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf ifroute nameline ccoalf
+on 24 ifnamed cclayf ifunnamed cclay try useline cclayf
+on 24 ifnamed cclayf ifunnamed cclay nameline cclay
 on 24 tick 900
 on 24 untilstock timber 120 30000
 on 24 focusline
@@ -1914,6 +2186,22 @@ on 24 ifnamed ccoal ifunnamed cclay try routebuild y Rcement_works
 on 24 ifnamed ccoal ifunnamed cclay ifnone try routebuild Y Rcement_works
 on 24 ifnamed ccoal ifunnamed cclay ifroute try linetrain tank clay 4 full
 on 24 ifnamed ccoal ifunnamed cclay ifroute nameline cclay
+on 24 ifunnamed cclay try routebuild y a14 fit cement_works
+on 24 ifunnamed cclay ifnone try routebuild Y a14 fit cement_works
+on 24 ifunnamed cclay ifroute try lineworks cement_works
+on 24 ifunnamed cclay ifroute try linetrain tank clay 4 full
+on 24 ifunnamed cclay ifroute nameline cclayf
+on 24 ifnamed cclayf ifunnamed cclay focusline
+on 24 ifnamed cclayf ifunnamed cclay try routebuild k Rcement_works
+on 24 ifnamed cclayf ifunnamed cclay ifnone try routebuild K Rcement_works
+on 24 ifnamed cclayf ifunnamed cclay ifroute try linetrain tank coal 4 full
+on 24 ifnamed cclayf ifunnamed cclay ifroute nameline ccoalf
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf try useline cclayf
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf try routebuild Rcement_works K
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf ifroute try linetrain tank coal 4 full2
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf ifroute nameline ccoalf
+on 24 ifnamed cclayf ifunnamed cclay try useline cclayf
+on 24 ifnamed cclayf ifunnamed cclay nameline cclay
 on 24 tick 900
 on 24 untilstock timber 120 30000
 on 24 focusline
@@ -2022,6 +2310,22 @@ on 24 ifnamed ccoal ifunnamed cclay try routebuild y Rcement_works
 on 24 ifnamed ccoal ifunnamed cclay ifnone try routebuild Y Rcement_works
 on 24 ifnamed ccoal ifunnamed cclay ifroute try linetrain tank clay 4 full
 on 24 ifnamed ccoal ifunnamed cclay ifroute nameline cclay
+on 24 ifunnamed cclay try routebuild y a14 fit cement_works
+on 24 ifunnamed cclay ifnone try routebuild Y a14 fit cement_works
+on 24 ifunnamed cclay ifroute try lineworks cement_works
+on 24 ifunnamed cclay ifroute try linetrain tank clay 4 full
+on 24 ifunnamed cclay ifroute nameline cclayf
+on 24 ifnamed cclayf ifunnamed cclay focusline
+on 24 ifnamed cclayf ifunnamed cclay try routebuild k Rcement_works
+on 24 ifnamed cclayf ifunnamed cclay ifnone try routebuild K Rcement_works
+on 24 ifnamed cclayf ifunnamed cclay ifroute try linetrain tank coal 4 full
+on 24 ifnamed cclayf ifunnamed cclay ifroute nameline ccoalf
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf try useline cclayf
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf try routebuild Rcement_works K
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf ifroute try linetrain tank coal 4 full2
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf ifroute nameline ccoalf
+on 24 ifnamed cclayf ifunnamed cclay try useline cclayf
+on 24 ifnamed cclayf ifunnamed cclay nameline cclay
 on 24 tick 900
 on 24 untilstock timber 120 30000
 on 24 focusline
@@ -2130,6 +2434,22 @@ on 24 ifnamed ccoal ifunnamed cclay try routebuild y Rcement_works
 on 24 ifnamed ccoal ifunnamed cclay ifnone try routebuild Y Rcement_works
 on 24 ifnamed ccoal ifunnamed cclay ifroute try linetrain tank clay 4 full
 on 24 ifnamed ccoal ifunnamed cclay ifroute nameline cclay
+on 24 ifunnamed cclay try routebuild y a14 fit cement_works
+on 24 ifunnamed cclay ifnone try routebuild Y a14 fit cement_works
+on 24 ifunnamed cclay ifroute try lineworks cement_works
+on 24 ifunnamed cclay ifroute try linetrain tank clay 4 full
+on 24 ifunnamed cclay ifroute nameline cclayf
+on 24 ifnamed cclayf ifunnamed cclay focusline
+on 24 ifnamed cclayf ifunnamed cclay try routebuild k Rcement_works
+on 24 ifnamed cclayf ifunnamed cclay ifnone try routebuild K Rcement_works
+on 24 ifnamed cclayf ifunnamed cclay ifroute try linetrain tank coal 4 full
+on 24 ifnamed cclayf ifunnamed cclay ifroute nameline ccoalf
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf try useline cclayf
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf try routebuild Rcement_works K
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf ifroute try linetrain tank coal 4 full2
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf ifroute nameline ccoalf
+on 24 ifnamed cclayf ifunnamed cclay try useline cclayf
+on 24 ifnamed cclayf ifunnamed cclay nameline cclay
 on 24 tick 900
 on 24 untilstock timber 120 30000
 on 24 focusline
@@ -2238,6 +2558,22 @@ on 24 ifnamed ccoal ifunnamed cclay try routebuild y Rcement_works
 on 24 ifnamed ccoal ifunnamed cclay ifnone try routebuild Y Rcement_works
 on 24 ifnamed ccoal ifunnamed cclay ifroute try linetrain tank clay 4 full
 on 24 ifnamed ccoal ifunnamed cclay ifroute nameline cclay
+on 24 ifunnamed cclay try routebuild y a14 fit cement_works
+on 24 ifunnamed cclay ifnone try routebuild Y a14 fit cement_works
+on 24 ifunnamed cclay ifroute try lineworks cement_works
+on 24 ifunnamed cclay ifroute try linetrain tank clay 4 full
+on 24 ifunnamed cclay ifroute nameline cclayf
+on 24 ifnamed cclayf ifunnamed cclay focusline
+on 24 ifnamed cclayf ifunnamed cclay try routebuild k Rcement_works
+on 24 ifnamed cclayf ifunnamed cclay ifnone try routebuild K Rcement_works
+on 24 ifnamed cclayf ifunnamed cclay ifroute try linetrain tank coal 4 full
+on 24 ifnamed cclayf ifunnamed cclay ifroute nameline ccoalf
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf try useline cclayf
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf try routebuild Rcement_works K
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf ifroute try linetrain tank coal 4 full2
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf ifroute nameline ccoalf
+on 24 ifnamed cclayf ifunnamed cclay try useline cclayf
+on 24 ifnamed cclayf ifunnamed cclay nameline cclay
 on 24 tick 900
 on 24 untilstock timber 120 30000
 on 24 focusline
@@ -2346,6 +2682,22 @@ on 24 ifnamed ccoal ifunnamed cclay try routebuild y Rcement_works
 on 24 ifnamed ccoal ifunnamed cclay ifnone try routebuild Y Rcement_works
 on 24 ifnamed ccoal ifunnamed cclay ifroute try linetrain tank clay 4 full
 on 24 ifnamed ccoal ifunnamed cclay ifroute nameline cclay
+on 24 ifunnamed cclay try routebuild y a14 fit cement_works
+on 24 ifunnamed cclay ifnone try routebuild Y a14 fit cement_works
+on 24 ifunnamed cclay ifroute try lineworks cement_works
+on 24 ifunnamed cclay ifroute try linetrain tank clay 4 full
+on 24 ifunnamed cclay ifroute nameline cclayf
+on 24 ifnamed cclayf ifunnamed cclay focusline
+on 24 ifnamed cclayf ifunnamed cclay try routebuild k Rcement_works
+on 24 ifnamed cclayf ifunnamed cclay ifnone try routebuild K Rcement_works
+on 24 ifnamed cclayf ifunnamed cclay ifroute try linetrain tank coal 4 full
+on 24 ifnamed cclayf ifunnamed cclay ifroute nameline ccoalf
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf try useline cclayf
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf try routebuild Rcement_works K
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf ifroute try linetrain tank coal 4 full2
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf ifroute nameline ccoalf
+on 24 ifnamed cclayf ifunnamed cclay try useline cclayf
+on 24 ifnamed cclayf ifunnamed cclay nameline cclay
 on 24 tick 900
 on 24 untilstock timber 120 30000
 on 24 focusline
@@ -2454,6 +2806,22 @@ on 24 ifnamed ccoal ifunnamed cclay try routebuild y Rcement_works
 on 24 ifnamed ccoal ifunnamed cclay ifnone try routebuild Y Rcement_works
 on 24 ifnamed ccoal ifunnamed cclay ifroute try linetrain tank clay 4 full
 on 24 ifnamed ccoal ifunnamed cclay ifroute nameline cclay
+on 24 ifunnamed cclay try routebuild y a14 fit cement_works
+on 24 ifunnamed cclay ifnone try routebuild Y a14 fit cement_works
+on 24 ifunnamed cclay ifroute try lineworks cement_works
+on 24 ifunnamed cclay ifroute try linetrain tank clay 4 full
+on 24 ifunnamed cclay ifroute nameline cclayf
+on 24 ifnamed cclayf ifunnamed cclay focusline
+on 24 ifnamed cclayf ifunnamed cclay try routebuild k Rcement_works
+on 24 ifnamed cclayf ifunnamed cclay ifnone try routebuild K Rcement_works
+on 24 ifnamed cclayf ifunnamed cclay ifroute try linetrain tank coal 4 full
+on 24 ifnamed cclayf ifunnamed cclay ifroute nameline ccoalf
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf try useline cclayf
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf try routebuild Rcement_works K
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf ifroute try linetrain tank coal 4 full2
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf ifroute nameline ccoalf
+on 24 ifnamed cclayf ifunnamed cclay try useline cclayf
+on 24 ifnamed cclayf ifunnamed cclay nameline cclay
 on 24 tick 900
 on 24 untilstock timber 120 30000
 on 24 focusline
@@ -2562,6 +2930,22 @@ on 24 ifnamed ccoal ifunnamed cclay try routebuild y Rcement_works
 on 24 ifnamed ccoal ifunnamed cclay ifnone try routebuild Y Rcement_works
 on 24 ifnamed ccoal ifunnamed cclay ifroute try linetrain tank clay 4 full
 on 24 ifnamed ccoal ifunnamed cclay ifroute nameline cclay
+on 24 ifunnamed cclay try routebuild y a14 fit cement_works
+on 24 ifunnamed cclay ifnone try routebuild Y a14 fit cement_works
+on 24 ifunnamed cclay ifroute try lineworks cement_works
+on 24 ifunnamed cclay ifroute try linetrain tank clay 4 full
+on 24 ifunnamed cclay ifroute nameline cclayf
+on 24 ifnamed cclayf ifunnamed cclay focusline
+on 24 ifnamed cclayf ifunnamed cclay try routebuild k Rcement_works
+on 24 ifnamed cclayf ifunnamed cclay ifnone try routebuild K Rcement_works
+on 24 ifnamed cclayf ifunnamed cclay ifroute try linetrain tank coal 4 full
+on 24 ifnamed cclayf ifunnamed cclay ifroute nameline ccoalf
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf try useline cclayf
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf try routebuild Rcement_works K
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf ifroute try linetrain tank coal 4 full2
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf ifroute nameline ccoalf
+on 24 ifnamed cclayf ifunnamed cclay try useline cclayf
+on 24 ifnamed cclayf ifunnamed cclay nameline cclay
 on 24 tick 900
 on 24 untilstock timber 120 30000
 on 24 focusline
@@ -2670,6 +3054,22 @@ on 24 ifnamed ccoal ifunnamed cclay try routebuild y Rcement_works
 on 24 ifnamed ccoal ifunnamed cclay ifnone try routebuild Y Rcement_works
 on 24 ifnamed ccoal ifunnamed cclay ifroute try linetrain tank clay 4 full
 on 24 ifnamed ccoal ifunnamed cclay ifroute nameline cclay
+on 24 ifunnamed cclay try routebuild y a14 fit cement_works
+on 24 ifunnamed cclay ifnone try routebuild Y a14 fit cement_works
+on 24 ifunnamed cclay ifroute try lineworks cement_works
+on 24 ifunnamed cclay ifroute try linetrain tank clay 4 full
+on 24 ifunnamed cclay ifroute nameline cclayf
+on 24 ifnamed cclayf ifunnamed cclay focusline
+on 24 ifnamed cclayf ifunnamed cclay try routebuild k Rcement_works
+on 24 ifnamed cclayf ifunnamed cclay ifnone try routebuild K Rcement_works
+on 24 ifnamed cclayf ifunnamed cclay ifroute try linetrain tank coal 4 full
+on 24 ifnamed cclayf ifunnamed cclay ifroute nameline ccoalf
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf try useline cclayf
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf try routebuild Rcement_works K
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf ifroute try linetrain tank coal 4 full2
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf ifroute nameline ccoalf
+on 24 ifnamed cclayf ifunnamed cclay try useline cclayf
+on 24 ifnamed cclayf ifunnamed cclay nameline cclay
 on 24 tick 900
 on 24 untilstock timber 120 30000
 on 24 focusline
@@ -2778,6 +3178,22 @@ on 24 ifnamed ccoal ifunnamed cclay try routebuild y Rcement_works
 on 24 ifnamed ccoal ifunnamed cclay ifnone try routebuild Y Rcement_works
 on 24 ifnamed ccoal ifunnamed cclay ifroute try linetrain tank clay 4 full
 on 24 ifnamed ccoal ifunnamed cclay ifroute nameline cclay
+on 24 ifunnamed cclay try routebuild y a14 fit cement_works
+on 24 ifunnamed cclay ifnone try routebuild Y a14 fit cement_works
+on 24 ifunnamed cclay ifroute try lineworks cement_works
+on 24 ifunnamed cclay ifroute try linetrain tank clay 4 full
+on 24 ifunnamed cclay ifroute nameline cclayf
+on 24 ifnamed cclayf ifunnamed cclay focusline
+on 24 ifnamed cclayf ifunnamed cclay try routebuild k Rcement_works
+on 24 ifnamed cclayf ifunnamed cclay ifnone try routebuild K Rcement_works
+on 24 ifnamed cclayf ifunnamed cclay ifroute try linetrain tank coal 4 full
+on 24 ifnamed cclayf ifunnamed cclay ifroute nameline ccoalf
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf try useline cclayf
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf try routebuild Rcement_works K
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf ifroute try linetrain tank coal 4 full2
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf ifroute nameline ccoalf
+on 24 ifnamed cclayf ifunnamed cclay try useline cclayf
+on 24 ifnamed cclayf ifunnamed cclay nameline cclay
 on 24 tick 900
 on 24 untilstock timber 120 30000
 on 24 focusline
@@ -2886,6 +3302,22 @@ on 24 ifnamed ccoal ifunnamed cclay try routebuild y Rcement_works
 on 24 ifnamed ccoal ifunnamed cclay ifnone try routebuild Y Rcement_works
 on 24 ifnamed ccoal ifunnamed cclay ifroute try linetrain tank clay 4 full
 on 24 ifnamed ccoal ifunnamed cclay ifroute nameline cclay
+on 24 ifunnamed cclay try routebuild y a14 fit cement_works
+on 24 ifunnamed cclay ifnone try routebuild Y a14 fit cement_works
+on 24 ifunnamed cclay ifroute try lineworks cement_works
+on 24 ifunnamed cclay ifroute try linetrain tank clay 4 full
+on 24 ifunnamed cclay ifroute nameline cclayf
+on 24 ifnamed cclayf ifunnamed cclay focusline
+on 24 ifnamed cclayf ifunnamed cclay try routebuild k Rcement_works
+on 24 ifnamed cclayf ifunnamed cclay ifnone try routebuild K Rcement_works
+on 24 ifnamed cclayf ifunnamed cclay ifroute try linetrain tank coal 4 full
+on 24 ifnamed cclayf ifunnamed cclay ifroute nameline ccoalf
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf try useline cclayf
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf try routebuild Rcement_works K
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf ifroute try linetrain tank coal 4 full2
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf ifroute nameline ccoalf
+on 24 ifnamed cclayf ifunnamed cclay try useline cclayf
+on 24 ifnamed cclayf ifunnamed cclay nameline cclay
 on 24 tick 900
 on 24 untilstock timber 120 30000
 on 24 focusline
@@ -2994,6 +3426,22 @@ on 24 ifnamed ccoal ifunnamed cclay try routebuild y Rcement_works
 on 24 ifnamed ccoal ifunnamed cclay ifnone try routebuild Y Rcement_works
 on 24 ifnamed ccoal ifunnamed cclay ifroute try linetrain tank clay 4 full
 on 24 ifnamed ccoal ifunnamed cclay ifroute nameline cclay
+on 24 ifunnamed cclay try routebuild y a14 fit cement_works
+on 24 ifunnamed cclay ifnone try routebuild Y a14 fit cement_works
+on 24 ifunnamed cclay ifroute try lineworks cement_works
+on 24 ifunnamed cclay ifroute try linetrain tank clay 4 full
+on 24 ifunnamed cclay ifroute nameline cclayf
+on 24 ifnamed cclayf ifunnamed cclay focusline
+on 24 ifnamed cclayf ifunnamed cclay try routebuild k Rcement_works
+on 24 ifnamed cclayf ifunnamed cclay ifnone try routebuild K Rcement_works
+on 24 ifnamed cclayf ifunnamed cclay ifroute try linetrain tank coal 4 full
+on 24 ifnamed cclayf ifunnamed cclay ifroute nameline ccoalf
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf try useline cclayf
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf try routebuild Rcement_works K
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf ifroute try linetrain tank coal 4 full2
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf ifroute nameline ccoalf
+on 24 ifnamed cclayf ifunnamed cclay try useline cclayf
+on 24 ifnamed cclayf ifunnamed cclay nameline cclay
 on 24 tick 900
 on 24 untilstock timber 120 30000
 on 24 focusline
@@ -3102,6 +3550,22 @@ on 24 ifnamed ccoal ifunnamed cclay try routebuild y Rcement_works
 on 24 ifnamed ccoal ifunnamed cclay ifnone try routebuild Y Rcement_works
 on 24 ifnamed ccoal ifunnamed cclay ifroute try linetrain tank clay 4 full
 on 24 ifnamed ccoal ifunnamed cclay ifroute nameline cclay
+on 24 ifunnamed cclay try routebuild y a14 fit cement_works
+on 24 ifunnamed cclay ifnone try routebuild Y a14 fit cement_works
+on 24 ifunnamed cclay ifroute try lineworks cement_works
+on 24 ifunnamed cclay ifroute try linetrain tank clay 4 full
+on 24 ifunnamed cclay ifroute nameline cclayf
+on 24 ifnamed cclayf ifunnamed cclay focusline
+on 24 ifnamed cclayf ifunnamed cclay try routebuild k Rcement_works
+on 24 ifnamed cclayf ifunnamed cclay ifnone try routebuild K Rcement_works
+on 24 ifnamed cclayf ifunnamed cclay ifroute try linetrain tank coal 4 full
+on 24 ifnamed cclayf ifunnamed cclay ifroute nameline ccoalf
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf try useline cclayf
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf try routebuild Rcement_works K
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf ifroute try linetrain tank coal 4 full2
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf ifroute nameline ccoalf
+on 24 ifnamed cclayf ifunnamed cclay try useline cclayf
+on 24 ifnamed cclayf ifunnamed cclay nameline cclay
 on 24 tick 900
 on 24 untilstock timber 120 30000
 on 24 focusline
@@ -3210,6 +3674,22 @@ on 24 ifnamed ccoal ifunnamed cclay try routebuild y Rcement_works
 on 24 ifnamed ccoal ifunnamed cclay ifnone try routebuild Y Rcement_works
 on 24 ifnamed ccoal ifunnamed cclay ifroute try linetrain tank clay 4 full
 on 24 ifnamed ccoal ifunnamed cclay ifroute nameline cclay
+on 24 ifunnamed cclay try routebuild y a14 fit cement_works
+on 24 ifunnamed cclay ifnone try routebuild Y a14 fit cement_works
+on 24 ifunnamed cclay ifroute try lineworks cement_works
+on 24 ifunnamed cclay ifroute try linetrain tank clay 4 full
+on 24 ifunnamed cclay ifroute nameline cclayf
+on 24 ifnamed cclayf ifunnamed cclay focusline
+on 24 ifnamed cclayf ifunnamed cclay try routebuild k Rcement_works
+on 24 ifnamed cclayf ifunnamed cclay ifnone try routebuild K Rcement_works
+on 24 ifnamed cclayf ifunnamed cclay ifroute try linetrain tank coal 4 full
+on 24 ifnamed cclayf ifunnamed cclay ifroute nameline ccoalf
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf try useline cclayf
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf try routebuild Rcement_works K
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf ifroute try linetrain tank coal 4 full2
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf ifroute nameline ccoalf
+on 24 ifnamed cclayf ifunnamed cclay try useline cclayf
+on 24 ifnamed cclayf ifunnamed cclay nameline cclay
 on 24 tick 900
 on 24 untilstock timber 120 30000
 on 24 focusline
@@ -3318,6 +3798,22 @@ on 24 ifnamed ccoal ifunnamed cclay try routebuild y Rcement_works
 on 24 ifnamed ccoal ifunnamed cclay ifnone try routebuild Y Rcement_works
 on 24 ifnamed ccoal ifunnamed cclay ifroute try linetrain tank clay 4 full
 on 24 ifnamed ccoal ifunnamed cclay ifroute nameline cclay
+on 24 ifunnamed cclay try routebuild y a14 fit cement_works
+on 24 ifunnamed cclay ifnone try routebuild Y a14 fit cement_works
+on 24 ifunnamed cclay ifroute try lineworks cement_works
+on 24 ifunnamed cclay ifroute try linetrain tank clay 4 full
+on 24 ifunnamed cclay ifroute nameline cclayf
+on 24 ifnamed cclayf ifunnamed cclay focusline
+on 24 ifnamed cclayf ifunnamed cclay try routebuild k Rcement_works
+on 24 ifnamed cclayf ifunnamed cclay ifnone try routebuild K Rcement_works
+on 24 ifnamed cclayf ifunnamed cclay ifroute try linetrain tank coal 4 full
+on 24 ifnamed cclayf ifunnamed cclay ifroute nameline ccoalf
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf try useline cclayf
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf try routebuild Rcement_works K
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf ifroute try linetrain tank coal 4 full2
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf ifroute nameline ccoalf
+on 24 ifnamed cclayf ifunnamed cclay try useline cclayf
+on 24 ifnamed cclayf ifunnamed cclay nameline cclay
 on 24 tick 900
 on 24 untilstock timber 120 30000
 on 24 focusline
@@ -3426,6 +3922,22 @@ on 24 ifnamed ccoal ifunnamed cclay try routebuild y Rcement_works
 on 24 ifnamed ccoal ifunnamed cclay ifnone try routebuild Y Rcement_works
 on 24 ifnamed ccoal ifunnamed cclay ifroute try linetrain tank clay 4 full
 on 24 ifnamed ccoal ifunnamed cclay ifroute nameline cclay
+on 24 ifunnamed cclay try routebuild y a14 fit cement_works
+on 24 ifunnamed cclay ifnone try routebuild Y a14 fit cement_works
+on 24 ifunnamed cclay ifroute try lineworks cement_works
+on 24 ifunnamed cclay ifroute try linetrain tank clay 4 full
+on 24 ifunnamed cclay ifroute nameline cclayf
+on 24 ifnamed cclayf ifunnamed cclay focusline
+on 24 ifnamed cclayf ifunnamed cclay try routebuild k Rcement_works
+on 24 ifnamed cclayf ifunnamed cclay ifnone try routebuild K Rcement_works
+on 24 ifnamed cclayf ifunnamed cclay ifroute try linetrain tank coal 4 full
+on 24 ifnamed cclayf ifunnamed cclay ifroute nameline ccoalf
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf try useline cclayf
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf try routebuild Rcement_works K
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf ifroute try linetrain tank coal 4 full2
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf ifroute nameline ccoalf
+on 24 ifnamed cclayf ifunnamed cclay try useline cclayf
+on 24 ifnamed cclayf ifunnamed cclay nameline cclay
 on 24 tick 900
 on 24 untilstock timber 120 30000
 on 24 focusline
@@ -3534,6 +4046,22 @@ on 24 ifnamed ccoal ifunnamed cclay try routebuild y Rcement_works
 on 24 ifnamed ccoal ifunnamed cclay ifnone try routebuild Y Rcement_works
 on 24 ifnamed ccoal ifunnamed cclay ifroute try linetrain tank clay 4 full
 on 24 ifnamed ccoal ifunnamed cclay ifroute nameline cclay
+on 24 ifunnamed cclay try routebuild y a14 fit cement_works
+on 24 ifunnamed cclay ifnone try routebuild Y a14 fit cement_works
+on 24 ifunnamed cclay ifroute try lineworks cement_works
+on 24 ifunnamed cclay ifroute try linetrain tank clay 4 full
+on 24 ifunnamed cclay ifroute nameline cclayf
+on 24 ifnamed cclayf ifunnamed cclay focusline
+on 24 ifnamed cclayf ifunnamed cclay try routebuild k Rcement_works
+on 24 ifnamed cclayf ifunnamed cclay ifnone try routebuild K Rcement_works
+on 24 ifnamed cclayf ifunnamed cclay ifroute try linetrain tank coal 4 full
+on 24 ifnamed cclayf ifunnamed cclay ifroute nameline ccoalf
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf try useline cclayf
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf try routebuild Rcement_works K
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf ifroute try linetrain tank coal 4 full2
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf ifroute nameline ccoalf
+on 24 ifnamed cclayf ifunnamed cclay try useline cclayf
+on 24 ifnamed cclayf ifunnamed cclay nameline cclay
 on 24 tick 900
 on 24 untilstock timber 120 30000
 on 24 focusline
@@ -3642,6 +4170,22 @@ on 24 ifnamed ccoal ifunnamed cclay try routebuild y Rcement_works
 on 24 ifnamed ccoal ifunnamed cclay ifnone try routebuild Y Rcement_works
 on 24 ifnamed ccoal ifunnamed cclay ifroute try linetrain tank clay 4 full
 on 24 ifnamed ccoal ifunnamed cclay ifroute nameline cclay
+on 24 ifunnamed cclay try routebuild y a14 fit cement_works
+on 24 ifunnamed cclay ifnone try routebuild Y a14 fit cement_works
+on 24 ifunnamed cclay ifroute try lineworks cement_works
+on 24 ifunnamed cclay ifroute try linetrain tank clay 4 full
+on 24 ifunnamed cclay ifroute nameline cclayf
+on 24 ifnamed cclayf ifunnamed cclay focusline
+on 24 ifnamed cclayf ifunnamed cclay try routebuild k Rcement_works
+on 24 ifnamed cclayf ifunnamed cclay ifnone try routebuild K Rcement_works
+on 24 ifnamed cclayf ifunnamed cclay ifroute try linetrain tank coal 4 full
+on 24 ifnamed cclayf ifunnamed cclay ifroute nameline ccoalf
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf try useline cclayf
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf try routebuild Rcement_works K
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf ifroute try linetrain tank coal 4 full2
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf ifroute nameline ccoalf
+on 24 ifnamed cclayf ifunnamed cclay try useline cclayf
+on 24 ifnamed cclayf ifunnamed cclay nameline cclay
 on 24 tick 900
 on 24 untilstock timber 120 30000
 on 24 focusline
@@ -3750,6 +4294,22 @@ on 24 ifnamed ccoal ifunnamed cclay try routebuild y Rcement_works
 on 24 ifnamed ccoal ifunnamed cclay ifnone try routebuild Y Rcement_works
 on 24 ifnamed ccoal ifunnamed cclay ifroute try linetrain tank clay 4 full
 on 24 ifnamed ccoal ifunnamed cclay ifroute nameline cclay
+on 24 ifunnamed cclay try routebuild y a14 fit cement_works
+on 24 ifunnamed cclay ifnone try routebuild Y a14 fit cement_works
+on 24 ifunnamed cclay ifroute try lineworks cement_works
+on 24 ifunnamed cclay ifroute try linetrain tank clay 4 full
+on 24 ifunnamed cclay ifroute nameline cclayf
+on 24 ifnamed cclayf ifunnamed cclay focusline
+on 24 ifnamed cclayf ifunnamed cclay try routebuild k Rcement_works
+on 24 ifnamed cclayf ifunnamed cclay ifnone try routebuild K Rcement_works
+on 24 ifnamed cclayf ifunnamed cclay ifroute try linetrain tank coal 4 full
+on 24 ifnamed cclayf ifunnamed cclay ifroute nameline ccoalf
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf try useline cclayf
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf try routebuild Rcement_works K
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf ifroute try linetrain tank coal 4 full2
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf ifroute nameline ccoalf
+on 24 ifnamed cclayf ifunnamed cclay try useline cclayf
+on 24 ifnamed cclayf ifunnamed cclay nameline cclay
 on 24 tick 900
 on 24 untilstock timber 120 30000
 on 24 focusline
@@ -3858,6 +4418,22 @@ on 24 ifnamed ccoal ifunnamed cclay try routebuild y Rcement_works
 on 24 ifnamed ccoal ifunnamed cclay ifnone try routebuild Y Rcement_works
 on 24 ifnamed ccoal ifunnamed cclay ifroute try linetrain tank clay 4 full
 on 24 ifnamed ccoal ifunnamed cclay ifroute nameline cclay
+on 24 ifunnamed cclay try routebuild y a14 fit cement_works
+on 24 ifunnamed cclay ifnone try routebuild Y a14 fit cement_works
+on 24 ifunnamed cclay ifroute try lineworks cement_works
+on 24 ifunnamed cclay ifroute try linetrain tank clay 4 full
+on 24 ifunnamed cclay ifroute nameline cclayf
+on 24 ifnamed cclayf ifunnamed cclay focusline
+on 24 ifnamed cclayf ifunnamed cclay try routebuild k Rcement_works
+on 24 ifnamed cclayf ifunnamed cclay ifnone try routebuild K Rcement_works
+on 24 ifnamed cclayf ifunnamed cclay ifroute try linetrain tank coal 4 full
+on 24 ifnamed cclayf ifunnamed cclay ifroute nameline ccoalf
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf try useline cclayf
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf try routebuild Rcement_works K
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf ifroute try linetrain tank coal 4 full2
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf ifroute nameline ccoalf
+on 24 ifnamed cclayf ifunnamed cclay try useline cclayf
+on 24 ifnamed cclayf ifunnamed cclay nameline cclay
 on 24 tick 900
 on 24 untilstock timber 120 30000
 on 24 focusline
@@ -3966,6 +4542,22 @@ on 24 ifnamed ccoal ifunnamed cclay try routebuild y Rcement_works
 on 24 ifnamed ccoal ifunnamed cclay ifnone try routebuild Y Rcement_works
 on 24 ifnamed ccoal ifunnamed cclay ifroute try linetrain tank clay 4 full
 on 24 ifnamed ccoal ifunnamed cclay ifroute nameline cclay
+on 24 ifunnamed cclay try routebuild y a14 fit cement_works
+on 24 ifunnamed cclay ifnone try routebuild Y a14 fit cement_works
+on 24 ifunnamed cclay ifroute try lineworks cement_works
+on 24 ifunnamed cclay ifroute try linetrain tank clay 4 full
+on 24 ifunnamed cclay ifroute nameline cclayf
+on 24 ifnamed cclayf ifunnamed cclay focusline
+on 24 ifnamed cclayf ifunnamed cclay try routebuild k Rcement_works
+on 24 ifnamed cclayf ifunnamed cclay ifnone try routebuild K Rcement_works
+on 24 ifnamed cclayf ifunnamed cclay ifroute try linetrain tank coal 4 full
+on 24 ifnamed cclayf ifunnamed cclay ifroute nameline ccoalf
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf try useline cclayf
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf try routebuild Rcement_works K
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf ifroute try linetrain tank coal 4 full2
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf ifroute nameline ccoalf
+on 24 ifnamed cclayf ifunnamed cclay try useline cclayf
+on 24 ifnamed cclayf ifunnamed cclay nameline cclay
 on 24 tick 900
 on 24 untilstock timber 120 30000
 on 24 focusline
@@ -4074,6 +4666,22 @@ on 24 ifnamed ccoal ifunnamed cclay try routebuild y Rcement_works
 on 24 ifnamed ccoal ifunnamed cclay ifnone try routebuild Y Rcement_works
 on 24 ifnamed ccoal ifunnamed cclay ifroute try linetrain tank clay 4 full
 on 24 ifnamed ccoal ifunnamed cclay ifroute nameline cclay
+on 24 ifunnamed cclay try routebuild y a14 fit cement_works
+on 24 ifunnamed cclay ifnone try routebuild Y a14 fit cement_works
+on 24 ifunnamed cclay ifroute try lineworks cement_works
+on 24 ifunnamed cclay ifroute try linetrain tank clay 4 full
+on 24 ifunnamed cclay ifroute nameline cclayf
+on 24 ifnamed cclayf ifunnamed cclay focusline
+on 24 ifnamed cclayf ifunnamed cclay try routebuild k Rcement_works
+on 24 ifnamed cclayf ifunnamed cclay ifnone try routebuild K Rcement_works
+on 24 ifnamed cclayf ifunnamed cclay ifroute try linetrain tank coal 4 full
+on 24 ifnamed cclayf ifunnamed cclay ifroute nameline ccoalf
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf try useline cclayf
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf try routebuild Rcement_works K
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf ifroute try linetrain tank coal 4 full2
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf ifroute nameline ccoalf
+on 24 ifnamed cclayf ifunnamed cclay try useline cclayf
+on 24 ifnamed cclayf ifunnamed cclay nameline cclay
 on 24 tick 900
 on 24 untilstock timber 120 30000
 on 24 focusline
@@ -4182,6 +4790,22 @@ on 24 ifnamed ccoal ifunnamed cclay try routebuild y Rcement_works
 on 24 ifnamed ccoal ifunnamed cclay ifnone try routebuild Y Rcement_works
 on 24 ifnamed ccoal ifunnamed cclay ifroute try linetrain tank clay 4 full
 on 24 ifnamed ccoal ifunnamed cclay ifroute nameline cclay
+on 24 ifunnamed cclay try routebuild y a14 fit cement_works
+on 24 ifunnamed cclay ifnone try routebuild Y a14 fit cement_works
+on 24 ifunnamed cclay ifroute try lineworks cement_works
+on 24 ifunnamed cclay ifroute try linetrain tank clay 4 full
+on 24 ifunnamed cclay ifroute nameline cclayf
+on 24 ifnamed cclayf ifunnamed cclay focusline
+on 24 ifnamed cclayf ifunnamed cclay try routebuild k Rcement_works
+on 24 ifnamed cclayf ifunnamed cclay ifnone try routebuild K Rcement_works
+on 24 ifnamed cclayf ifunnamed cclay ifroute try linetrain tank coal 4 full
+on 24 ifnamed cclayf ifunnamed cclay ifroute nameline ccoalf
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf try useline cclayf
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf try routebuild Rcement_works K
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf ifroute try linetrain tank coal 4 full2
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf ifroute nameline ccoalf
+on 24 ifnamed cclayf ifunnamed cclay try useline cclayf
+on 24 ifnamed cclayf ifunnamed cclay nameline cclay
 on 24 tick 900
 on 24 untilstock timber 120 30000
 on 24 focusline
@@ -4290,6 +4914,22 @@ on 24 ifnamed ccoal ifunnamed cclay try routebuild y Rcement_works
 on 24 ifnamed ccoal ifunnamed cclay ifnone try routebuild Y Rcement_works
 on 24 ifnamed ccoal ifunnamed cclay ifroute try linetrain tank clay 4 full
 on 24 ifnamed ccoal ifunnamed cclay ifroute nameline cclay
+on 24 ifunnamed cclay try routebuild y a14 fit cement_works
+on 24 ifunnamed cclay ifnone try routebuild Y a14 fit cement_works
+on 24 ifunnamed cclay ifroute try lineworks cement_works
+on 24 ifunnamed cclay ifroute try linetrain tank clay 4 full
+on 24 ifunnamed cclay ifroute nameline cclayf
+on 24 ifnamed cclayf ifunnamed cclay focusline
+on 24 ifnamed cclayf ifunnamed cclay try routebuild k Rcement_works
+on 24 ifnamed cclayf ifunnamed cclay ifnone try routebuild K Rcement_works
+on 24 ifnamed cclayf ifunnamed cclay ifroute try linetrain tank coal 4 full
+on 24 ifnamed cclayf ifunnamed cclay ifroute nameline ccoalf
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf try useline cclayf
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf try routebuild Rcement_works K
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf ifroute try linetrain tank coal 4 full2
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf ifroute nameline ccoalf
+on 24 ifnamed cclayf ifunnamed cclay try useline cclayf
+on 24 ifnamed cclayf ifunnamed cclay nameline cclay
 on 24 tick 900
 on 24 untilstock timber 120 30000
 on 24 focusline
@@ -4398,6 +5038,22 @@ on 24 ifnamed ccoal ifunnamed cclay try routebuild y Rcement_works
 on 24 ifnamed ccoal ifunnamed cclay ifnone try routebuild Y Rcement_works
 on 24 ifnamed ccoal ifunnamed cclay ifroute try linetrain tank clay 4 full
 on 24 ifnamed ccoal ifunnamed cclay ifroute nameline cclay
+on 24 ifunnamed cclay try routebuild y a14 fit cement_works
+on 24 ifunnamed cclay ifnone try routebuild Y a14 fit cement_works
+on 24 ifunnamed cclay ifroute try lineworks cement_works
+on 24 ifunnamed cclay ifroute try linetrain tank clay 4 full
+on 24 ifunnamed cclay ifroute nameline cclayf
+on 24 ifnamed cclayf ifunnamed cclay focusline
+on 24 ifnamed cclayf ifunnamed cclay try routebuild k Rcement_works
+on 24 ifnamed cclayf ifunnamed cclay ifnone try routebuild K Rcement_works
+on 24 ifnamed cclayf ifunnamed cclay ifroute try linetrain tank coal 4 full
+on 24 ifnamed cclayf ifunnamed cclay ifroute nameline ccoalf
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf try useline cclayf
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf try routebuild Rcement_works K
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf ifroute try linetrain tank coal 4 full2
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf ifroute nameline ccoalf
+on 24 ifnamed cclayf ifunnamed cclay try useline cclayf
+on 24 ifnamed cclayf ifunnamed cclay nameline cclay
 on 24 tick 900
 on 24 untilstock timber 120 30000
 on 24 focusline
@@ -4506,6 +5162,22 @@ on 24 ifnamed ccoal ifunnamed cclay try routebuild y Rcement_works
 on 24 ifnamed ccoal ifunnamed cclay ifnone try routebuild Y Rcement_works
 on 24 ifnamed ccoal ifunnamed cclay ifroute try linetrain tank clay 4 full
 on 24 ifnamed ccoal ifunnamed cclay ifroute nameline cclay
+on 24 ifunnamed cclay try routebuild y a14 fit cement_works
+on 24 ifunnamed cclay ifnone try routebuild Y a14 fit cement_works
+on 24 ifunnamed cclay ifroute try lineworks cement_works
+on 24 ifunnamed cclay ifroute try linetrain tank clay 4 full
+on 24 ifunnamed cclay ifroute nameline cclayf
+on 24 ifnamed cclayf ifunnamed cclay focusline
+on 24 ifnamed cclayf ifunnamed cclay try routebuild k Rcement_works
+on 24 ifnamed cclayf ifunnamed cclay ifnone try routebuild K Rcement_works
+on 24 ifnamed cclayf ifunnamed cclay ifroute try linetrain tank coal 4 full
+on 24 ifnamed cclayf ifunnamed cclay ifroute nameline ccoalf
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf try useline cclayf
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf try routebuild Rcement_works K
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf ifroute try linetrain tank coal 4 full2
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf ifroute nameline ccoalf
+on 24 ifnamed cclayf ifunnamed cclay try useline cclayf
+on 24 ifnamed cclayf ifunnamed cclay nameline cclay
 on 24 tick 900
 on 24 untilstock timber 120 30000
 on 24 focusline
@@ -4614,6 +5286,22 @@ on 24 ifnamed ccoal ifunnamed cclay try routebuild y Rcement_works
 on 24 ifnamed ccoal ifunnamed cclay ifnone try routebuild Y Rcement_works
 on 24 ifnamed ccoal ifunnamed cclay ifroute try linetrain tank clay 4 full
 on 24 ifnamed ccoal ifunnamed cclay ifroute nameline cclay
+on 24 ifunnamed cclay try routebuild y a14 fit cement_works
+on 24 ifunnamed cclay ifnone try routebuild Y a14 fit cement_works
+on 24 ifunnamed cclay ifroute try lineworks cement_works
+on 24 ifunnamed cclay ifroute try linetrain tank clay 4 full
+on 24 ifunnamed cclay ifroute nameline cclayf
+on 24 ifnamed cclayf ifunnamed cclay focusline
+on 24 ifnamed cclayf ifunnamed cclay try routebuild k Rcement_works
+on 24 ifnamed cclayf ifunnamed cclay ifnone try routebuild K Rcement_works
+on 24 ifnamed cclayf ifunnamed cclay ifroute try linetrain tank coal 4 full
+on 24 ifnamed cclayf ifunnamed cclay ifroute nameline ccoalf
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf try useline cclayf
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf try routebuild Rcement_works K
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf ifroute try linetrain tank coal 4 full2
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf ifroute nameline ccoalf
+on 24 ifnamed cclayf ifunnamed cclay try useline cclayf
+on 24 ifnamed cclayf ifunnamed cclay nameline cclay
 on 24 tick 900
 on 24 untilstock timber 120 30000
 on 24 focusline
@@ -4722,6 +5410,22 @@ on 24 ifnamed ccoal ifunnamed cclay try routebuild y Rcement_works
 on 24 ifnamed ccoal ifunnamed cclay ifnone try routebuild Y Rcement_works
 on 24 ifnamed ccoal ifunnamed cclay ifroute try linetrain tank clay 4 full
 on 24 ifnamed ccoal ifunnamed cclay ifroute nameline cclay
+on 24 ifunnamed cclay try routebuild y a14 fit cement_works
+on 24 ifunnamed cclay ifnone try routebuild Y a14 fit cement_works
+on 24 ifunnamed cclay ifroute try lineworks cement_works
+on 24 ifunnamed cclay ifroute try linetrain tank clay 4 full
+on 24 ifunnamed cclay ifroute nameline cclayf
+on 24 ifnamed cclayf ifunnamed cclay focusline
+on 24 ifnamed cclayf ifunnamed cclay try routebuild k Rcement_works
+on 24 ifnamed cclayf ifunnamed cclay ifnone try routebuild K Rcement_works
+on 24 ifnamed cclayf ifunnamed cclay ifroute try linetrain tank coal 4 full
+on 24 ifnamed cclayf ifunnamed cclay ifroute nameline ccoalf
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf try useline cclayf
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf try routebuild Rcement_works K
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf ifroute try linetrain tank coal 4 full2
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf ifroute nameline ccoalf
+on 24 ifnamed cclayf ifunnamed cclay try useline cclayf
+on 24 ifnamed cclayf ifunnamed cclay nameline cclay
 on 24 tick 900
 on 24 untilstock timber 120 30000
 on 24 focusline
@@ -4830,6 +5534,22 @@ on 24 ifnamed ccoal ifunnamed cclay try routebuild y Rcement_works
 on 24 ifnamed ccoal ifunnamed cclay ifnone try routebuild Y Rcement_works
 on 24 ifnamed ccoal ifunnamed cclay ifroute try linetrain tank clay 4 full
 on 24 ifnamed ccoal ifunnamed cclay ifroute nameline cclay
+on 24 ifunnamed cclay try routebuild y a14 fit cement_works
+on 24 ifunnamed cclay ifnone try routebuild Y a14 fit cement_works
+on 24 ifunnamed cclay ifroute try lineworks cement_works
+on 24 ifunnamed cclay ifroute try linetrain tank clay 4 full
+on 24 ifunnamed cclay ifroute nameline cclayf
+on 24 ifnamed cclayf ifunnamed cclay focusline
+on 24 ifnamed cclayf ifunnamed cclay try routebuild k Rcement_works
+on 24 ifnamed cclayf ifunnamed cclay ifnone try routebuild K Rcement_works
+on 24 ifnamed cclayf ifunnamed cclay ifroute try linetrain tank coal 4 full
+on 24 ifnamed cclayf ifunnamed cclay ifroute nameline ccoalf
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf try useline cclayf
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf try routebuild Rcement_works K
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf ifroute try linetrain tank coal 4 full2
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf ifroute nameline ccoalf
+on 24 ifnamed cclayf ifunnamed cclay try useline cclayf
+on 24 ifnamed cclayf ifunnamed cclay nameline cclay
 on 24 tick 900
 on 24 untilstock timber 120 30000
 on 24 focusline
@@ -4938,6 +5658,22 @@ on 24 ifnamed ccoal ifunnamed cclay try routebuild y Rcement_works
 on 24 ifnamed ccoal ifunnamed cclay ifnone try routebuild Y Rcement_works
 on 24 ifnamed ccoal ifunnamed cclay ifroute try linetrain tank clay 4 full
 on 24 ifnamed ccoal ifunnamed cclay ifroute nameline cclay
+on 24 ifunnamed cclay try routebuild y a14 fit cement_works
+on 24 ifunnamed cclay ifnone try routebuild Y a14 fit cement_works
+on 24 ifunnamed cclay ifroute try lineworks cement_works
+on 24 ifunnamed cclay ifroute try linetrain tank clay 4 full
+on 24 ifunnamed cclay ifroute nameline cclayf
+on 24 ifnamed cclayf ifunnamed cclay focusline
+on 24 ifnamed cclayf ifunnamed cclay try routebuild k Rcement_works
+on 24 ifnamed cclayf ifunnamed cclay ifnone try routebuild K Rcement_works
+on 24 ifnamed cclayf ifunnamed cclay ifroute try linetrain tank coal 4 full
+on 24 ifnamed cclayf ifunnamed cclay ifroute nameline ccoalf
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf try useline cclayf
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf try routebuild Rcement_works K
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf ifroute try linetrain tank coal 4 full2
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf ifroute nameline ccoalf
+on 24 ifnamed cclayf ifunnamed cclay try useline cclayf
+on 24 ifnamed cclayf ifunnamed cclay nameline cclay
 on 24 tick 900
 on 24 untilstock timber 120 30000
 on 24 focusline
@@ -5046,6 +5782,22 @@ on 24 ifnamed ccoal ifunnamed cclay try routebuild y Rcement_works
 on 24 ifnamed ccoal ifunnamed cclay ifnone try routebuild Y Rcement_works
 on 24 ifnamed ccoal ifunnamed cclay ifroute try linetrain tank clay 4 full
 on 24 ifnamed ccoal ifunnamed cclay ifroute nameline cclay
+on 24 ifunnamed cclay try routebuild y a14 fit cement_works
+on 24 ifunnamed cclay ifnone try routebuild Y a14 fit cement_works
+on 24 ifunnamed cclay ifroute try lineworks cement_works
+on 24 ifunnamed cclay ifroute try linetrain tank clay 4 full
+on 24 ifunnamed cclay ifroute nameline cclayf
+on 24 ifnamed cclayf ifunnamed cclay focusline
+on 24 ifnamed cclayf ifunnamed cclay try routebuild k Rcement_works
+on 24 ifnamed cclayf ifunnamed cclay ifnone try routebuild K Rcement_works
+on 24 ifnamed cclayf ifunnamed cclay ifroute try linetrain tank coal 4 full
+on 24 ifnamed cclayf ifunnamed cclay ifroute nameline ccoalf
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf try useline cclayf
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf try routebuild Rcement_works K
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf ifroute try linetrain tank coal 4 full2
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf ifroute nameline ccoalf
+on 24 ifnamed cclayf ifunnamed cclay try useline cclayf
+on 24 ifnamed cclayf ifunnamed cclay nameline cclay
 on 24 tick 900
 on 24 untilstock timber 120 30000
 on 24 focusline
@@ -5154,6 +5906,22 @@ on 24 ifnamed ccoal ifunnamed cclay try routebuild y Rcement_works
 on 24 ifnamed ccoal ifunnamed cclay ifnone try routebuild Y Rcement_works
 on 24 ifnamed ccoal ifunnamed cclay ifroute try linetrain tank clay 4 full
 on 24 ifnamed ccoal ifunnamed cclay ifroute nameline cclay
+on 24 ifunnamed cclay try routebuild y a14 fit cement_works
+on 24 ifunnamed cclay ifnone try routebuild Y a14 fit cement_works
+on 24 ifunnamed cclay ifroute try lineworks cement_works
+on 24 ifunnamed cclay ifroute try linetrain tank clay 4 full
+on 24 ifunnamed cclay ifroute nameline cclayf
+on 24 ifnamed cclayf ifunnamed cclay focusline
+on 24 ifnamed cclayf ifunnamed cclay try routebuild k Rcement_works
+on 24 ifnamed cclayf ifunnamed cclay ifnone try routebuild K Rcement_works
+on 24 ifnamed cclayf ifunnamed cclay ifroute try linetrain tank coal 4 full
+on 24 ifnamed cclayf ifunnamed cclay ifroute nameline ccoalf
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf try useline cclayf
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf try routebuild Rcement_works K
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf ifroute try linetrain tank coal 4 full2
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf ifroute nameline ccoalf
+on 24 ifnamed cclayf ifunnamed cclay try useline cclayf
+on 24 ifnamed cclayf ifunnamed cclay nameline cclay
 on 24 tick 900
 on 24 untilstock timber 120 30000
 on 24 focusline
@@ -5262,6 +6030,22 @@ on 24 ifnamed ccoal ifunnamed cclay try routebuild y Rcement_works
 on 24 ifnamed ccoal ifunnamed cclay ifnone try routebuild Y Rcement_works
 on 24 ifnamed ccoal ifunnamed cclay ifroute try linetrain tank clay 4 full
 on 24 ifnamed ccoal ifunnamed cclay ifroute nameline cclay
+on 24 ifunnamed cclay try routebuild y a14 fit cement_works
+on 24 ifunnamed cclay ifnone try routebuild Y a14 fit cement_works
+on 24 ifunnamed cclay ifroute try lineworks cement_works
+on 24 ifunnamed cclay ifroute try linetrain tank clay 4 full
+on 24 ifunnamed cclay ifroute nameline cclayf
+on 24 ifnamed cclayf ifunnamed cclay focusline
+on 24 ifnamed cclayf ifunnamed cclay try routebuild k Rcement_works
+on 24 ifnamed cclayf ifunnamed cclay ifnone try routebuild K Rcement_works
+on 24 ifnamed cclayf ifunnamed cclay ifroute try linetrain tank coal 4 full
+on 24 ifnamed cclayf ifunnamed cclay ifroute nameline ccoalf
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf try useline cclayf
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf try routebuild Rcement_works K
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf ifroute try linetrain tank coal 4 full2
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf ifroute nameline ccoalf
+on 24 ifnamed cclayf ifunnamed cclay try useline cclayf
+on 24 ifnamed cclayf ifunnamed cclay nameline cclay
 on 24 tick 900
 on 24 untilstock timber 120 30000
 on 24 focusline
@@ -5370,6 +6154,22 @@ on 24 ifnamed ccoal ifunnamed cclay try routebuild y Rcement_works
 on 24 ifnamed ccoal ifunnamed cclay ifnone try routebuild Y Rcement_works
 on 24 ifnamed ccoal ifunnamed cclay ifroute try linetrain tank clay 4 full
 on 24 ifnamed ccoal ifunnamed cclay ifroute nameline cclay
+on 24 ifunnamed cclay try routebuild y a14 fit cement_works
+on 24 ifunnamed cclay ifnone try routebuild Y a14 fit cement_works
+on 24 ifunnamed cclay ifroute try lineworks cement_works
+on 24 ifunnamed cclay ifroute try linetrain tank clay 4 full
+on 24 ifunnamed cclay ifroute nameline cclayf
+on 24 ifnamed cclayf ifunnamed cclay focusline
+on 24 ifnamed cclayf ifunnamed cclay try routebuild k Rcement_works
+on 24 ifnamed cclayf ifunnamed cclay ifnone try routebuild K Rcement_works
+on 24 ifnamed cclayf ifunnamed cclay ifroute try linetrain tank coal 4 full
+on 24 ifnamed cclayf ifunnamed cclay ifroute nameline ccoalf
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf try useline cclayf
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf try routebuild Rcement_works K
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf ifroute try linetrain tank coal 4 full2
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf ifroute nameline ccoalf
+on 24 ifnamed cclayf ifunnamed cclay try useline cclayf
+on 24 ifnamed cclayf ifunnamed cclay nameline cclay
 on 24 tick 900
 on 24 untilstock timber 120 30000
 on 24 focusline
@@ -5478,6 +6278,22 @@ on 24 ifnamed ccoal ifunnamed cclay try routebuild y Rcement_works
 on 24 ifnamed ccoal ifunnamed cclay ifnone try routebuild Y Rcement_works
 on 24 ifnamed ccoal ifunnamed cclay ifroute try linetrain tank clay 4 full
 on 24 ifnamed ccoal ifunnamed cclay ifroute nameline cclay
+on 24 ifunnamed cclay try routebuild y a14 fit cement_works
+on 24 ifunnamed cclay ifnone try routebuild Y a14 fit cement_works
+on 24 ifunnamed cclay ifroute try lineworks cement_works
+on 24 ifunnamed cclay ifroute try linetrain tank clay 4 full
+on 24 ifunnamed cclay ifroute nameline cclayf
+on 24 ifnamed cclayf ifunnamed cclay focusline
+on 24 ifnamed cclayf ifunnamed cclay try routebuild k Rcement_works
+on 24 ifnamed cclayf ifunnamed cclay ifnone try routebuild K Rcement_works
+on 24 ifnamed cclayf ifunnamed cclay ifroute try linetrain tank coal 4 full
+on 24 ifnamed cclayf ifunnamed cclay ifroute nameline ccoalf
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf try useline cclayf
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf try routebuild Rcement_works K
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf ifroute try linetrain tank coal 4 full2
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf ifroute nameline ccoalf
+on 24 ifnamed cclayf ifunnamed cclay try useline cclayf
+on 24 ifnamed cclayf ifunnamed cclay nameline cclay
 on 24 tick 900
 on 24 untilstock timber 120 30000
 on 24 focusline
@@ -5586,6 +6402,22 @@ on 24 ifnamed ccoal ifunnamed cclay try routebuild y Rcement_works
 on 24 ifnamed ccoal ifunnamed cclay ifnone try routebuild Y Rcement_works
 on 24 ifnamed ccoal ifunnamed cclay ifroute try linetrain tank clay 4 full
 on 24 ifnamed ccoal ifunnamed cclay ifroute nameline cclay
+on 24 ifunnamed cclay try routebuild y a14 fit cement_works
+on 24 ifunnamed cclay ifnone try routebuild Y a14 fit cement_works
+on 24 ifunnamed cclay ifroute try lineworks cement_works
+on 24 ifunnamed cclay ifroute try linetrain tank clay 4 full
+on 24 ifunnamed cclay ifroute nameline cclayf
+on 24 ifnamed cclayf ifunnamed cclay focusline
+on 24 ifnamed cclayf ifunnamed cclay try routebuild k Rcement_works
+on 24 ifnamed cclayf ifunnamed cclay ifnone try routebuild K Rcement_works
+on 24 ifnamed cclayf ifunnamed cclay ifroute try linetrain tank coal 4 full
+on 24 ifnamed cclayf ifunnamed cclay ifroute nameline ccoalf
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf try useline cclayf
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf try routebuild Rcement_works K
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf ifroute try linetrain tank coal 4 full2
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf ifroute nameline ccoalf
+on 24 ifnamed cclayf ifunnamed cclay try useline cclayf
+on 24 ifnamed cclayf ifunnamed cclay nameline cclay
 on 24 tick 900
 on 24 untilstock timber 120 30000
 on 24 focusline
@@ -5694,6 +6526,22 @@ on 24 ifnamed ccoal ifunnamed cclay try routebuild y Rcement_works
 on 24 ifnamed ccoal ifunnamed cclay ifnone try routebuild Y Rcement_works
 on 24 ifnamed ccoal ifunnamed cclay ifroute try linetrain tank clay 4 full
 on 24 ifnamed ccoal ifunnamed cclay ifroute nameline cclay
+on 24 ifunnamed cclay try routebuild y a14 fit cement_works
+on 24 ifunnamed cclay ifnone try routebuild Y a14 fit cement_works
+on 24 ifunnamed cclay ifroute try lineworks cement_works
+on 24 ifunnamed cclay ifroute try linetrain tank clay 4 full
+on 24 ifunnamed cclay ifroute nameline cclayf
+on 24 ifnamed cclayf ifunnamed cclay focusline
+on 24 ifnamed cclayf ifunnamed cclay try routebuild k Rcement_works
+on 24 ifnamed cclayf ifunnamed cclay ifnone try routebuild K Rcement_works
+on 24 ifnamed cclayf ifunnamed cclay ifroute try linetrain tank coal 4 full
+on 24 ifnamed cclayf ifunnamed cclay ifroute nameline ccoalf
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf try useline cclayf
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf try routebuild Rcement_works K
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf ifroute try linetrain tank coal 4 full2
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf ifroute nameline ccoalf
+on 24 ifnamed cclayf ifunnamed cclay try useline cclayf
+on 24 ifnamed cclayf ifunnamed cclay nameline cclay
 on 24 tick 900
 on 24 untilstock timber 120 30000
 on 24 focusline
@@ -5802,6 +6650,22 @@ on 24 ifnamed ccoal ifunnamed cclay try routebuild y Rcement_works
 on 24 ifnamed ccoal ifunnamed cclay ifnone try routebuild Y Rcement_works
 on 24 ifnamed ccoal ifunnamed cclay ifroute try linetrain tank clay 4 full
 on 24 ifnamed ccoal ifunnamed cclay ifroute nameline cclay
+on 24 ifunnamed cclay try routebuild y a14 fit cement_works
+on 24 ifunnamed cclay ifnone try routebuild Y a14 fit cement_works
+on 24 ifunnamed cclay ifroute try lineworks cement_works
+on 24 ifunnamed cclay ifroute try linetrain tank clay 4 full
+on 24 ifunnamed cclay ifroute nameline cclayf
+on 24 ifnamed cclayf ifunnamed cclay focusline
+on 24 ifnamed cclayf ifunnamed cclay try routebuild k Rcement_works
+on 24 ifnamed cclayf ifunnamed cclay ifnone try routebuild K Rcement_works
+on 24 ifnamed cclayf ifunnamed cclay ifroute try linetrain tank coal 4 full
+on 24 ifnamed cclayf ifunnamed cclay ifroute nameline ccoalf
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf try useline cclayf
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf try routebuild Rcement_works K
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf ifroute try linetrain tank coal 4 full2
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf ifroute nameline ccoalf
+on 24 ifnamed cclayf ifunnamed cclay try useline cclayf
+on 24 ifnamed cclayf ifunnamed cclay nameline cclay
 on 24 tick 900
 on 24 untilstock timber 120 30000
 on 24 focusline
@@ -5910,6 +6774,22 @@ on 24 ifnamed ccoal ifunnamed cclay try routebuild y Rcement_works
 on 24 ifnamed ccoal ifunnamed cclay ifnone try routebuild Y Rcement_works
 on 24 ifnamed ccoal ifunnamed cclay ifroute try linetrain tank clay 4 full
 on 24 ifnamed ccoal ifunnamed cclay ifroute nameline cclay
+on 24 ifunnamed cclay try routebuild y a14 fit cement_works
+on 24 ifunnamed cclay ifnone try routebuild Y a14 fit cement_works
+on 24 ifunnamed cclay ifroute try lineworks cement_works
+on 24 ifunnamed cclay ifroute try linetrain tank clay 4 full
+on 24 ifunnamed cclay ifroute nameline cclayf
+on 24 ifnamed cclayf ifunnamed cclay focusline
+on 24 ifnamed cclayf ifunnamed cclay try routebuild k Rcement_works
+on 24 ifnamed cclayf ifunnamed cclay ifnone try routebuild K Rcement_works
+on 24 ifnamed cclayf ifunnamed cclay ifroute try linetrain tank coal 4 full
+on 24 ifnamed cclayf ifunnamed cclay ifroute nameline ccoalf
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf try useline cclayf
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf try routebuild Rcement_works K
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf ifroute try linetrain tank coal 4 full2
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf ifroute nameline ccoalf
+on 24 ifnamed cclayf ifunnamed cclay try useline cclayf
+on 24 ifnamed cclayf ifunnamed cclay nameline cclay
 on 24 tick 900
 on 24 untilstock timber 120 30000
 on 24 focusline
@@ -6018,6 +6898,22 @@ on 24 ifnamed ccoal ifunnamed cclay try routebuild y Rcement_works
 on 24 ifnamed ccoal ifunnamed cclay ifnone try routebuild Y Rcement_works
 on 24 ifnamed ccoal ifunnamed cclay ifroute try linetrain tank clay 4 full
 on 24 ifnamed ccoal ifunnamed cclay ifroute nameline cclay
+on 24 ifunnamed cclay try routebuild y a14 fit cement_works
+on 24 ifunnamed cclay ifnone try routebuild Y a14 fit cement_works
+on 24 ifunnamed cclay ifroute try lineworks cement_works
+on 24 ifunnamed cclay ifroute try linetrain tank clay 4 full
+on 24 ifunnamed cclay ifroute nameline cclayf
+on 24 ifnamed cclayf ifunnamed cclay focusline
+on 24 ifnamed cclayf ifunnamed cclay try routebuild k Rcement_works
+on 24 ifnamed cclayf ifunnamed cclay ifnone try routebuild K Rcement_works
+on 24 ifnamed cclayf ifunnamed cclay ifroute try linetrain tank coal 4 full
+on 24 ifnamed cclayf ifunnamed cclay ifroute nameline ccoalf
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf try useline cclayf
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf try routebuild Rcement_works K
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf ifroute try linetrain tank coal 4 full2
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf ifroute nameline ccoalf
+on 24 ifnamed cclayf ifunnamed cclay try useline cclayf
+on 24 ifnamed cclayf ifunnamed cclay nameline cclay
 on 24 tick 900
 on 24 untilstock timber 120 30000
 on 24 focusline
@@ -6126,6 +7022,22 @@ on 24 ifnamed ccoal ifunnamed cclay try routebuild y Rcement_works
 on 24 ifnamed ccoal ifunnamed cclay ifnone try routebuild Y Rcement_works
 on 24 ifnamed ccoal ifunnamed cclay ifroute try linetrain tank clay 4 full
 on 24 ifnamed ccoal ifunnamed cclay ifroute nameline cclay
+on 24 ifunnamed cclay try routebuild y a14 fit cement_works
+on 24 ifunnamed cclay ifnone try routebuild Y a14 fit cement_works
+on 24 ifunnamed cclay ifroute try lineworks cement_works
+on 24 ifunnamed cclay ifroute try linetrain tank clay 4 full
+on 24 ifunnamed cclay ifroute nameline cclayf
+on 24 ifnamed cclayf ifunnamed cclay focusline
+on 24 ifnamed cclayf ifunnamed cclay try routebuild k Rcement_works
+on 24 ifnamed cclayf ifunnamed cclay ifnone try routebuild K Rcement_works
+on 24 ifnamed cclayf ifunnamed cclay ifroute try linetrain tank coal 4 full
+on 24 ifnamed cclayf ifunnamed cclay ifroute nameline ccoalf
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf try useline cclayf
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf try routebuild Rcement_works K
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf ifroute try linetrain tank coal 4 full2
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf ifroute nameline ccoalf
+on 24 ifnamed cclayf ifunnamed cclay try useline cclayf
+on 24 ifnamed cclayf ifunnamed cclay nameline cclay
 on 24 tick 900
 on 24 untilstock timber 120 30000
 on 24 focusline
@@ -6234,6 +7146,22 @@ on 24 ifnamed ccoal ifunnamed cclay try routebuild y Rcement_works
 on 24 ifnamed ccoal ifunnamed cclay ifnone try routebuild Y Rcement_works
 on 24 ifnamed ccoal ifunnamed cclay ifroute try linetrain tank clay 4 full
 on 24 ifnamed ccoal ifunnamed cclay ifroute nameline cclay
+on 24 ifunnamed cclay try routebuild y a14 fit cement_works
+on 24 ifunnamed cclay ifnone try routebuild Y a14 fit cement_works
+on 24 ifunnamed cclay ifroute try lineworks cement_works
+on 24 ifunnamed cclay ifroute try linetrain tank clay 4 full
+on 24 ifunnamed cclay ifroute nameline cclayf
+on 24 ifnamed cclayf ifunnamed cclay focusline
+on 24 ifnamed cclayf ifunnamed cclay try routebuild k Rcement_works
+on 24 ifnamed cclayf ifunnamed cclay ifnone try routebuild K Rcement_works
+on 24 ifnamed cclayf ifunnamed cclay ifroute try linetrain tank coal 4 full
+on 24 ifnamed cclayf ifunnamed cclay ifroute nameline ccoalf
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf try useline cclayf
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf try routebuild Rcement_works K
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf ifroute try linetrain tank coal 4 full2
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf ifroute nameline ccoalf
+on 24 ifnamed cclayf ifunnamed cclay try useline cclayf
+on 24 ifnamed cclayf ifunnamed cclay nameline cclay
 on 24 tick 900
 on 24 untilstock timber 120 30000
 on 24 focusline
@@ -6342,6 +7270,22 @@ on 24 ifnamed ccoal ifunnamed cclay try routebuild y Rcement_works
 on 24 ifnamed ccoal ifunnamed cclay ifnone try routebuild Y Rcement_works
 on 24 ifnamed ccoal ifunnamed cclay ifroute try linetrain tank clay 4 full
 on 24 ifnamed ccoal ifunnamed cclay ifroute nameline cclay
+on 24 ifunnamed cclay try routebuild y a14 fit cement_works
+on 24 ifunnamed cclay ifnone try routebuild Y a14 fit cement_works
+on 24 ifunnamed cclay ifroute try lineworks cement_works
+on 24 ifunnamed cclay ifroute try linetrain tank clay 4 full
+on 24 ifunnamed cclay ifroute nameline cclayf
+on 24 ifnamed cclayf ifunnamed cclay focusline
+on 24 ifnamed cclayf ifunnamed cclay try routebuild k Rcement_works
+on 24 ifnamed cclayf ifunnamed cclay ifnone try routebuild K Rcement_works
+on 24 ifnamed cclayf ifunnamed cclay ifroute try linetrain tank coal 4 full
+on 24 ifnamed cclayf ifunnamed cclay ifroute nameline ccoalf
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf try useline cclayf
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf try routebuild Rcement_works K
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf ifroute try linetrain tank coal 4 full2
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf ifroute nameline ccoalf
+on 24 ifnamed cclayf ifunnamed cclay try useline cclayf
+on 24 ifnamed cclayf ifunnamed cclay nameline cclay
 on 24 tick 900
 on 24 untilstock timber 120 30000
 on 24 focusline
@@ -6450,6 +7394,22 @@ on 24 ifnamed ccoal ifunnamed cclay try routebuild y Rcement_works
 on 24 ifnamed ccoal ifunnamed cclay ifnone try routebuild Y Rcement_works
 on 24 ifnamed ccoal ifunnamed cclay ifroute try linetrain tank clay 4 full
 on 24 ifnamed ccoal ifunnamed cclay ifroute nameline cclay
+on 24 ifunnamed cclay try routebuild y a14 fit cement_works
+on 24 ifunnamed cclay ifnone try routebuild Y a14 fit cement_works
+on 24 ifunnamed cclay ifroute try lineworks cement_works
+on 24 ifunnamed cclay ifroute try linetrain tank clay 4 full
+on 24 ifunnamed cclay ifroute nameline cclayf
+on 24 ifnamed cclayf ifunnamed cclay focusline
+on 24 ifnamed cclayf ifunnamed cclay try routebuild k Rcement_works
+on 24 ifnamed cclayf ifunnamed cclay ifnone try routebuild K Rcement_works
+on 24 ifnamed cclayf ifunnamed cclay ifroute try linetrain tank coal 4 full
+on 24 ifnamed cclayf ifunnamed cclay ifroute nameline ccoalf
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf try useline cclayf
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf try routebuild Rcement_works K
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf ifroute try linetrain tank coal 4 full2
+on 24 ifnamed cclayf ifunnamed cclay ifunnamed ccoalf ifroute nameline ccoalf
+on 24 ifnamed cclayf ifunnamed cclay try useline cclayf
+on 24 ifnamed cclayf ifunnamed cclay nameline cclay
 on 24 tick 900
 on 24 untilstock timber 120 30000
 on 24 focusline
@@ -6535,11 +7495,11 @@ expect nodeat 23 10 22
 expect nodeat 24 15 30
 expect nodeat 25 30 60
 expect nodeat 26 35 65
-expect nodeat 27 45 80
-expect nodeat 28 50 85
+expect nodeat 27 35 80
+expect nodeat 28 40 85
 expect nodeat 29 55 105
 expect nodeat 30 70 130
-expect nodeat 31 140 210
+expect nodeat 31 100 210
 expect idle 25
 research
 towns

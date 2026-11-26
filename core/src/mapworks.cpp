@@ -636,7 +636,7 @@ void place_age_works(State& s, uint8_t age, std::vector<uint32_t>* placed) {
     const Rect mr{mid, mid};
     auto value = [&](const Cand& c, bool first) {
       // 4a: the first refinery over easy land from its well (no water or river on the straight line): rule 26
-      if (first && have_by && row.kind == WorksKind::Refinery && line_cost(s, c.r, br) < 0) return long(1) << 40;
+      if (first && have_by && row.kind == WorksKind::Refinery && line_cost(s, c.r, br) < 0) return 1000000000L;  // (a 32-bit long on MSVC)
       if (first && have_fresh)  // by its own fresh source first, then as near `by` as that allows
         return long(std::abs(gap(c.r, fr) - kWorksInputBest)) * 3 + long(std::abs(gap(c.r, br) - kWorksInputBest)) +
                c.score;

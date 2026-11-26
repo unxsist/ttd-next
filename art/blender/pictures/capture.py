@@ -380,6 +380,12 @@ class Pic:
         if load_mesh:
             self.put(load_mesh, x, 0, 0, yaw)
         ws = s.get("wheelsets") or [{"mesh": s.get("wheelset"), "x": a, "radius": s.get("wheel_radius", 0.46)} for a in s.get("axles_x", [])]
+        if s.get("bogies"):                     # step 4a: diesels on bogies (a frame on the rail top, its wheelsets at their radius)
+            ws = []
+            for b in s["bogies"]:
+                px, py = at(b["x"])
+                self.put(b["mesh"], px, py, 0.0, yaw)
+                ws += [{"mesh": a["mesh"], "x": b["x"] + a["dx"], "radius": a["radius"]} for a in b["axles"]]
         for w in ws:
             if w.get("mesh"):
                 px, py = at(w["x"])
@@ -1151,8 +1157,9 @@ def r_steelworks(p, t=None):
 
 # s3-art: the second age's engines are drawn in their own liveries (the game: MI_eng_paint__maroon, __black); a picture
 # shows the same, its tint lifted a little as ICON_LIFT lifts the green, so a 58 px sign keeps its colour
-LIVERY_OF = {"veh_express_engine": "maroon", "veh_express_tender": "maroon", "veh_heavy_engine": "black", "veh_heavy_tender": "black"}
-LIVERY_LIFT = {"maroon": 2.0, "black": 2.2}
+LIVERY_OF = {"veh_express_engine": "maroon", "veh_express_tender": "maroon", "veh_heavy_engine": "black", "veh_heavy_tender": "black",
+             "veh_swift_half": "blue", "veh_godwit_half": "maroon"}
+LIVERY_LIFT = {"maroon": 2.0, "black": 2.2, "blue": 1.9}
 _put = Pic.put
 
 
@@ -1280,7 +1287,7 @@ def r_age3(p):
 
 @recipe("node_oil")
 def r_oil(p):
-    p.put("gd_oil")
+    p.put("gd_oil_derrick" if find("gd_oil_derrick") else "gd_oil")
     return {"az": -40, "el": 30, "margin": 0.04}
 
 
@@ -1294,6 +1301,140 @@ def r_cities(p):
         p.put("house_terrace2_b", cx - 8, cy + 8, 0, 180)
     return {"az": 40, "el": 38, "margin": 0.03}
 
+
+
+# ------------------------------------------------------------------ step 4a: the third age (the notes of step 4a)
+
+for _g in ("oil", "diesel", "cement"):
+    SQ[f"good_{_g}"] = (goods(f"gd_{_g}"), {})
+    for _n in (1, 2, 3):
+        SQ[f"pile_{_g}_{_n}"] = (pile(_g, _n), {})
+VEH.update({"wagtail": ("veh_wagtail", None, None), "swift_half": ("veh_swift_half", None, None), "godwit_half": ("veh_godwit_half", None, None),
+            "swift_rear": ("veh_swift_half", None, None), "godwit_rear": ("veh_godwit_half", None, None),
+            "tank_wagon": ("veh_tank_wagon", "veh_load_oil", None), "cement_hopper": ("veh_cement_hopper", "veh_load_cement", None)})
+
+
+def diesel_pic(body, twin):
+    """A diesel as the buy tray shows it: the Wagtail alone; a twin unit's two halves, the rear one turned round."""
+    def f(p, t=None):
+        if twin:
+            p.vehicle(body, 4.0)
+            p.vehicle(body, -4.0, yaw=180.0)
+            for x in (-12.0, -4.0, 4.0):
+                p.put("track_core_straight", x - 4.0, keep=(-0.5, 8.5, -3.0, 3.0))
+        else:
+            p.vehicle(body)
+            rails(p)
+        return {"az": 180 - 40, "el": 26}
+    return f
+
+
+SQ["pic_veh_wagtail"] = (diesel_pic("veh_wagtail", False), {})
+SQ["pic_veh_swift"] = (diesel_pic("veh_swift_half", True), {})
+SQ["pic_veh_godwit"] = (diesel_pic("veh_godwit_half", True), {})
+SQ["pic_veh_tank_wagon"] = (wagon("veh_tank_wagon", "veh_load_oil"), {})
+SQ["pic_veh_cement_hopper"] = (wagon("veh_cement_hopper", "veh_load_cement"), {})
+
+
+@recipe("works_oil_well")
+def r_oilwell(p, t=None):
+    """The oil well: its two pump jacks, nodding, the white tank, the rack; not the fence's far side or the pump house."""
+    p.put("wk_oilwell", keep=(-12.5, 16.0, -14.0, 13.5), floor=0.06)
+    p.put("wk_oilwell_oil_3")
+    for (x, y), pt in (((-5.5, 7.0), 9.0), ((-5.5, -7.5), -7.0)):
+        p.put("wk_oilwell_beam", x, y, 7.02, pitch=pt if t is None else pt * math.cos(2 * math.pi * t))
+    ground_patch(p, -12.0, 16.0, -14.0, 13.5, rgb=(0.52, 0.50, 0.46))
+    return {"az": -40, "el": 30, **WORKS_LOOK}
+
+
+@recipe("works_refinery")
+def r_refinery(p, t=None):
+    """The refinery: the four silver tanks, the three columns and the flare; not the bank's drums or the far yard."""
+    p.put("wk_refinery", keep=(-28.0, 30.0, -11.0, 21.0), floor=0.12)
+    ground_patch(p, -28.0, 30.0, -11.0, 21.0, rgb=(0.55, 0.53, 0.49))
+    return {"az": -40, "el": 26, **WORKS_LOOK}
+
+
+@recipe("works_cement_works")
+def r_cementworks(p, t=None):
+    """The cement works: the four round pale silos, the kiln drum on its piers, the preheater; not the shed or the bays."""
+    p.put("wk_cementworks", keep=(-10.0, 16.0, -20.0, 31.0), floor=0.12)
+    p.put("wk_cementworks_drum", -4.0, 4.0, 4.6)
+    ground_patch(p, -10.0, 16.0, -20.0, 31.0, rgb=(0.58, 0.57, 0.54))
+    return {"az": -50, "el": 26, **WORKS_LOOK}
+
+
+
+@recipe("node_diesel_engines")
+def r_node_diesel(p):
+    """Diesel engines: the Wagtail with a tank wagon of oil behind it."""
+    p.vehicle("veh_wagtail", 4.0)
+    p.vehicle("veh_tank_wagon", -4.0, load_mesh="veh_load_oil")
+    for x in (-8.0, 0.0):
+        p.put("track_core_straight", x)
+    return {"az": 180 - 40, "el": 28, "margin": 0.03}
+
+
+@recipe("node_deep_wells")
+def r_deep_wells(p):
+    """Deep wells: the oil well's two jacks with full stacks of oil drums."""
+    p.put("wk_oilwell", keep=(-12.5, 16.0, -16.0, 13.5), floor=0.06)
+    p.put("wk_oilwell_oil_4")
+    for (x, y), pt in (((-5.5, 7.0), 10.0), ((-5.5, -7.5), -9.0)):
+        p.put("wk_oilwell_beam", x, y, 7.02, pitch=pt)
+    return {"az": 30, "el": 34, **WORKS_LOOK}
+
+
+@recipe("node_modern_towns")
+def r_modern_towns(p):
+    """Modern towns: a block of flats and a row of shops of about 1950, cement set down before them."""
+    p.put("house_flats3_a", 0, -8, 0, 0)
+    p.put("house_shop3_a", 0, 8, 0, 0)
+    p.put("st_goods_cement_3_l", 8.4, -12.0, -0.95)
+    p.put("st_goods_cement_2_l", 8.4, 3.0, -0.95)
+    return {"az": 50, "el": 30, "margin": 0.03}
+
+
+def concrete_spans(p, n=3, x0=-24.0):
+    for k in range(n):
+        p.put("bridge_concrete_span", x0 + 16.0 * k, 0, 5, floor=-7.0)
+    for k in range(n + 1):
+        p.put("bridge_concrete_pier_top", x0 + 16.0 * k, 0, 0, keep=(-5, 5, -6, 6), floor=-0.05)
+
+
+@recipe("pic_bridge_concrete")
+def r_bridge_concrete(p):
+    """The concrete viaduct: three shallow arches on slim piers over water."""
+    concrete_spans(p)
+    water(p, -25.5, 25.5, -5.0, 5.0, -1.7)
+    return {"az": -30, "el": 18, "margin": 0.02}
+
+
+@recipe("node_bogie_wagons")
+def r_bogie_wagons(p):
+    """Bogie wagons: a tank wagon of oil and a cement hopper heaped full, side by side on the line."""
+    p.vehicle("veh_cement_hopper", 4.0, load_mesh="veh_load_cement")
+    p.vehicle("veh_tank_wagon", -4.0, load_mesh="veh_load_oil")
+    for x in (-8.0, 0.0):
+        p.put("track_core_straight", x)
+    return {"az": 180 - 40, "el": 30, "margin": 0.03}
+
+
+@recipe("node_age4")
+def r_age4(p):
+    """The fourth age's gate: a town of three ages, the clock-towered town hall among flats and semis of about 1950."""
+    p.put("house_townhall2", 0, 0, 0, 0)
+    p.put("house_flats3_a", 0, -16, 0, 0)
+    p.put("house_shop3_a", 0, 16, 0, 0)
+    p.put("house_flats3_b", -16, -16, 0, 180)
+    p.put("house_semi3_a", -16, 16, 0, 180)
+    return {"az": 52, "el": 36}
+
+
+@recipe("node_electricity")
+def r_electricity(p):
+    p.put("gd_electricity")
+    return {"az": -40, "el": 26, "margin": 0.04}
 
 
 def mat(name, rgb, rough=0.9, metal=0.0):
@@ -1531,7 +1672,7 @@ def main():
             if find(body) and (sidecar(body) or {}).get("rods"):
                 p.engine(body)
             elif find(body):
-                p.vehicle(body, yaw=0.0, load_mesh=load_mesh if load_mesh and find(load_mesh) else None)
+                p.vehicle(body, yaw=180.0 if k.endswith("_rear") else 0.0, load_mesh=load_mesh if load_mesh and find(load_mesh) else None)
                 if load_mesh and not find(load_mesh):
                     p.missing.append(f"{load_mesh} (shown without)")
             elif standin:

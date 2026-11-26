@@ -12,6 +12,7 @@
 #include "WbTune.h"
 #include "WbAudio.h"     // step 3: the turn's whistles
 #include "WbChain.h"
+#include "WbFrameGrab.h"     // s3b-sharp
 
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Misc/App.h"
@@ -476,6 +477,8 @@ void AWbTrains::Draw(float Alpha)
 void AWbTrains::TraceFrame(float Dt, float Alpha)
 {
 	// n5-sharp: one line a frame while train.trace names a train; written out every 120 lines (and appended)
+	FWbFrameGrab* Grab = FWbFrameGrab::IfAny();     // s3b-sharp: the real-time grab hands its finished frames on
+	if (Grab) { Grab->TickGame(); }
 	if (TraceP.Num() == 0 || !Game->GetRig()) { return; }
 	const AWbCameraRig* R = Game->GetRig();
 	const FVector Eye = R->GetActorLocation();
@@ -489,6 +492,14 @@ void AWbTrains::TraceFrame(float Dt, float Alpha)
 		FVector2f Px(-1.0f, -1.0f);
 		R->Project(P + FVector(0.0, 0.0, 150.0), Px);
 		L += FString::Printf(TEXT(",%.3f,%.3f"), Px.X, Px.Y);
+	}
+	// s3b-sharp: the grab's crop follows train.grab_vehicle of the traced train (its middle at 1.5 m above the rail)
+	if (Grab && Grab->IsBusy())
+	{
+		const int32 Gv = FMath::Clamp(int32(FWbTune::Get().F(TEXT("train.grab_vehicle"), 1.0f)), 0, TraceP.Num() - 1);
+		FVector2f Px(-1.0f, -1.0f);
+		if (FWbTune::Get().F(TEXT("train.grab_still"), 0.0f) < 0.5f && R->Project(TraceP[Gv] + FVector(0.0, 0.0, 150.0), Px)) { Grab->SetCentre(Px, L); }
+		else { Grab->SetCentre(FVector2f(-2.0f, -2.0f), L); }
 	}
 	TraceText += L + TEXT("\n");
 	if (++TraceLines % 120 == 0)

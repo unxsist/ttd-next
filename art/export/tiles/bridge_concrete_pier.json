@@ -1,0 +1,25 @@
+{
+ "id": "bridge_concrete_pier",
+ "glb": "tiles/bridge_concrete_pier.glb",
+ "tris": 44,
+ "bounds_m": {
+  "min": [
+   -0.6,
+   -2.325,
+   -2.0
+  ],
+  "max": [
+   0.6,
+   2.325,
+   5.0
+  ]
+ },
+ "slots": [
+  "br_concrete",
+  "br_concrete_dk"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "height_m": 5.0,
+ "buried_m": 2.0,
+ "place": "as bridge_viaduct_pier"
+}

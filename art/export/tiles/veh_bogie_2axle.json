@@ -1,0 +1,28 @@
+{
+ "id": "veh_bogie_2axle",
+ "glb": "tiles/veh_bogie_2axle.glb",
+ "tris": 356,
+ "bounds_m": {
+  "min": [
+   -1.75,
+   -1.1412,
+   0.3
+  ],
+  "max": [
+   1.75,
+   1.1412,
+   0.93
+  ]
+ },
+ "slots": [
+  "vh_black",
+  "vh_iron"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "the bogie's centre on the rail top: turn about Z with the track",
+ "axles_dx": [
+  -1.0,
+  1.0
+ ],
+ "wheel_radius": 0.5
+}

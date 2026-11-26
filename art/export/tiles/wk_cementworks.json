@@ -1,0 +1,102 @@
+{
+ "id": "wk_cementworks",
+ "glb": "tiles/wk_cementworks.glb",
+ "tris": 17950,
+ "bounds_m": {
+  "min": [
+   -24.0,
+   -31.76,
+   -0.4
+  ],
+  "max": [
+   24.0,
+   31.69,
+   32.0
+  ]
+ },
+ "slots": [
+  "wk_gravel",
+  "tw_stone",
+  "tw_dressing",
+  "rd_plank",
+  "wk_concrete",
+  "wk_concrete_dk",
+  "tw_glass",
+  "wk_iron",
+  "wk_dark",
+  "wk_sheet",
+  "wk_pipe_g",
+  "wk_sheet_roof",
+  "tw_door",
+  "tw_gold",
+  "tw_trim",
+  "tw_iron",
+  "tw_lamp_glass",
+  "tw_brick"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "the centre of the 3 x 4 footprint on the ground (x three tiles, y four); clay and coal in at -X, cement out at +X, the loading bank along -Y",
+ "smoke": [
+  [
+   -4.0,
+   27.5,
+   26.0
+  ]
+ ],
+ "smoke_name": "wk_cementworks.plume",
+ "glow": [
+  [
+   -4.0,
+   -14.6,
+   3.0
+  ]
+ ],
+ "glow_name": "wk_cementworks.kiln",
+ "points": {
+  "plume": [
+   -4.0,
+   27.5,
+   26.0
+  ],
+  "drum": [
+   -4.0,
+   4.0,
+   4.6
+  ],
+  "drum_axis": [
+   0.0,
+   0.9961,
+   0.0885
+  ],
+  "crane": [
+   19.0,
+   -29.9,
+   1.1
+  ]
+ },
+ "parts": {
+  "wk_cementworks_drum": {
+   "turns": "about its own axis (drum_axis)",
+   "at": [
+    -4.0,
+    4.0,
+    4.6
+   ],
+   "axis": [
+    0.0,
+    0.9961,
+    0.0885
+   ],
+   "note": "draw at `at`; its mesh is authored along that axis already: turn it about drum_axis (a slow turn, about 20 s a round)"
+  },
+  "crane": {
+   "at": [
+    19.0,
+    -29.9,
+    1.1
+   ],
+   "out_deg": -90,
+   "rest_deg": 60
+  }
+ }
+}

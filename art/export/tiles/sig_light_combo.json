@@ -1,0 +1,46 @@
+{
+ "id": "sig_light_combo",
+ "glb": "tiles/sig_light_combo.glb",
+ "tris": 1128,
+ "bounds_m": {
+  "min": [
+   -0.44,
+   -3.11,
+   -0.6
+  ],
+  "max": [
+   0.4,
+   -1.67,
+   5.66
+  ]
+ },
+ "slots": [
+  "sg_stone",
+  "sg3_post",
+  "sg_black",
+  "sg_white",
+  "sg_lens",
+  "sg_iron",
+  "sg_blue",
+  "sg_yellow"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "post frame (as sg_*_post): track centre line on the formation, +X the direction of travel governed; post at y = -2.60",
+ "lamps": {
+  "red": [
+   -0.24,
+   -2.15,
+   4.95
+  ],
+  "yellow": [
+   -0.24,
+   -2.15,
+   4.7
+  ],
+  "green": [
+   -0.24,
+   -2.15,
+   4.45
+  ]
+ }
+}

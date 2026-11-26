@@ -13,6 +13,7 @@
 #include "WbSignals.h"     // 1c
 #include "WbChain.h"     // 2a
 #include "WbTune.h"     // tr-footage
+#include "WbFrameGrab.h"     // s3b-sharp
 #include "Ui/WbHud.h"
 
 #include "HAL/FileManager.h"
@@ -597,6 +598,21 @@ bool FWbScript::Run(const FString& Raw)
 	else if (C == TEXT("hud")) { Game->Hud().bHidden = Arg == TEXT("off"); }
 	else if (C == TEXT("console")) { if (GEngine) { GEngine->Exec(Game->GetWorld(), *Raw.TrimStartAndEnd().Mid(8)); } }
 	else if (C == TEXT("fps") && Arg == TEXT("free")) { if (GEngine) { GEngine->bSmoothFrameRate = false; GEngine->Exec(Game->GetWorld(), TEXT("t.MaxFPS 0")); GEngine->Exec(Game->GetWorld(), TEXT("r.VSync 0")); } }
+	// s3b-sharp: real-time frames as the player sees them (WbFrameGrab.h): `grab NAME FRAMES W H`, `grabend` waits (60 s
+	// at most) until they are written; `camtrain ID YAW TILES` puts the camera over a train's engine
+	else if (C == TEXT("grab") && A.Num() >= 5) { FWbFrameGrab::Get().Start(Arg, FCString::Atoi(*A[2]), FIntPoint(FCString::Atoi(*A[3]), FCString::Atoi(*A[4]))); GrabSince = FPlatformTime::Seconds(); }
+	else if (C == TEXT("grabend"))
+	{
+		if (FWbFrameGrab::IfAny() && FWbFrameGrab::IfAny()->IsBusy() && FPlatformTime::Seconds() - GrabSince < 60.0) { --At; Wait = 1; }
+		else if (FWbFrameGrab::IfAny() && FWbFrameGrab::IfAny()->IsBusy()) { Check(false, TEXT("grabend"), TEXT("the grab did not finish in 60 s")); }
+	}
+	else if (C == TEXT("campan") && A.Num() >= 3) { PanTilesS = FVector2D(FCString::Atod(*A[1]), FCString::Atod(*A[2])); }     // tiles a second; campan 0 0 stops
+	else if (C == TEXT("camtrain") && A.Num() >= 4 && Game->GetRig() && Game->GetTrains())
+	{
+		FVector P;
+		if (Game->GetTrains()->EnginePos(uint32(FCString::Atoi(*Arg)), P)) { Game->GetRig()->Place(FVector2D(P.X / Wb::TileUU, -P.Y / Wb::TileUU), FCString::Atod(*A[2]), FCString::Atod(*A[3])); Wait = 2; }
+		else { Check(false, Raw.TrimStartAndEnd(), TEXT("no such train drawn")); }
+	}
 	else if (C == TEXT("log")) { UE_LOG(LogWb, Display, TEXT("LogWb: script: %s"), *Raw.TrimStartAndEnd().Mid(4)); }
 	else if (C == TEXT("quit")) { Finish(); return false; }
 	else if (C == TEXT("bail")) { if (Failed > 0) { Log.Add(FString::Printf(TEXT("bail at line %d: %d failed so far"), LineNo, Failed)); Finish(); return false; } }     // 2a: stop early once something failed
@@ -704,6 +720,13 @@ void FWbScript::Tick(float Dt)
 			FilmPhase = 3;
 		}
 		return;
+	}
+	// s3b-sharp: campan, an even pan of the view (a standing train moved over the screen by the camera, as a moving one is)
+	if (!PanTilesS.IsZero() && Game->GetRig())
+	{
+		AWbCameraRig* Rig = Game->GetRig();
+		const FVector F = Rig->GetView().Focus;
+		Rig->Place(FVector2D(F.X / Wb::TileUU, -F.Y / Wb::TileUU) + PanTilesS * Dt, Rig->GetView().Yaw, Rig->TilesAcross());
 	}
 	if (TourUntil > 0.0)
 	{

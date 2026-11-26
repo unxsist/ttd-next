@@ -1,0 +1,23 @@
+{
+ "id": "gd_pile_oil_3",
+ "glb": "tiles/gd_pile_oil_3.glb",
+ "tris": 672,
+ "bounds_m": {
+  "min": [
+   -0.83,
+   -0.58,
+   0.0
+  ],
+  "max": [
+   0.83,
+   0.53,
+   1.61
+  ]
+ },
+ "slots": [
+  "gd_drum_k",
+  "wk_iron"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "the middle of the pile's footprint on the ground; the pile inside x and y -0.85 .. 0.85"
+}

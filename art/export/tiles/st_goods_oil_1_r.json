@@ -1,0 +1,24 @@
+{
+ "id": "st_goods_oil_1_r",
+ "glb": "tiles/st_goods_oil_1_r.glb",
+ "tris": 1018,
+ "bounds_m": {
+  "min": [
+   0.85,
+   -6.03,
+   0.95
+  ],
+  "max": [
+   2.83,
+   -4.05,
+   1.98
+  ]
+ },
+ "slots": [
+  "wk_sticker",
+  "gd_drum_k",
+  "wk_iron"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "the platform tile's centre on the formation, +X along the station; authored on the front-left half (_r mirrored)"
+}

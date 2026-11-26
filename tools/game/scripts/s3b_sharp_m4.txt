@@ -1,0 +1,207 @@
+# s3b-sharp: before (r.TSR.Velocity.WeightClampingSampleCount 4, the engine's, M14) over after (2, the fix), real-time
+# grabs as the player sees it (steam on, interface on), the autosave of 2026-11-25, Top, 3440x1440, capped at 60. Close (12
+# tiles), default (24) and far (48) with a still camera at speed 1, Follow at 12, Fast (4) at 12, and the camera panning
+# over the standing train (the fix also changes what a moving camera shows: grass and houses must not shimmer).
+# UE_SLOT_EXCLUSIVE=1 tools/game/run.sh s3b-m4 tools/game/scripts/s3b_sharp_m4.txt --res 3440x1440 --packaged -wbcap=60
+console t.MaxFPS 60
+console wb.Set train.trace 1
+console wb.Set train.grab_vehicle 2
+log === close_before
+load C:/ttd/saves/2026-11-25_m14_auto0.wbsave
+play
+preset 3
+console r.TSR.Velocity.WeightClampingSampleCount 4
+hud on
+close
+speed 1
+console wb.Set train.trace_part 1
+cam 103.5 33 -45 12
+waitsec 2
+until at 1 102.5,33,0.7 120
+grab close_before 300 480 300
+waitsec 2
+speed 0
+grabend
+log === close_after
+load C:/ttd/saves/2026-11-25_m14_auto0.wbsave
+preset 3
+console r.TSR.Velocity.WeightClampingSampleCount 2
+hud on
+close
+speed 1
+console wb.Set train.trace_part 2
+cam 103.5 33 -45 12
+waitsec 2
+until at 1 102.5,33,0.7 120
+grab close_after 300 480 300
+waitsec 2
+speed 0
+grabend
+log === default_before
+load C:/ttd/saves/2026-11-25_m14_auto0.wbsave
+preset 3
+console r.TSR.Velocity.WeightClampingSampleCount 4
+hud on
+close
+speed 1
+console wb.Set train.trace_part 3
+cam 103.5 33 -45 24
+waitsec 2
+until at 1 102.5,33,0.7 120
+grab default_before 300 480 300
+waitsec 2
+speed 0
+grabend
+log === default_after
+load C:/ttd/saves/2026-11-25_m14_auto0.wbsave
+preset 3
+console r.TSR.Velocity.WeightClampingSampleCount 2
+hud on
+close
+speed 1
+console wb.Set train.trace_part 4
+cam 103.5 33 -45 24
+waitsec 2
+until at 1 102.5,33,0.7 120
+grab default_after 300 480 300
+waitsec 2
+speed 0
+grabend
+log === far_before
+load C:/ttd/saves/2026-11-25_m14_auto0.wbsave
+preset 3
+console r.TSR.Velocity.WeightClampingSampleCount 4
+hud on
+close
+speed 1
+console wb.Set train.trace_part 5
+cam 103.5 33 -45 48
+waitsec 2
+until at 1 102.5,33,0.7 120
+grab far_before 300 480 300
+waitsec 2
+speed 0
+grabend
+log === far_after
+load C:/ttd/saves/2026-11-25_m14_auto0.wbsave
+preset 3
+console r.TSR.Velocity.WeightClampingSampleCount 2
+hud on
+close
+speed 1
+console wb.Set train.trace_part 6
+cam 103.5 33 -45 48
+waitsec 2
+until at 1 102.5,33,0.7 120
+grab far_after 300 480 300
+waitsec 2
+speed 0
+grabend
+log === follow_before
+load C:/ttd/saves/2026-11-25_m14_auto0.wbsave
+preset 3
+console r.TSR.Velocity.WeightClampingSampleCount 4
+hud on
+close
+speed 1
+console wb.Set train.trace_part 7
+cam 103.5 33 -45 12
+waitsec 2
+until at 1 102.5,33,0.7 120
+open train 1
+action train_follow
+waitsec 1
+grab follow_before 300 480 300
+waitsec 2
+speed 0
+grabend
+log === follow_after
+load C:/ttd/saves/2026-11-25_m14_auto0.wbsave
+preset 3
+console r.TSR.Velocity.WeightClampingSampleCount 2
+hud on
+close
+speed 1
+console wb.Set train.trace_part 8
+cam 103.5 33 -45 12
+waitsec 2
+until at 1 102.5,33,0.7 120
+open train 1
+action train_follow
+waitsec 1
+grab follow_after 300 480 300
+waitsec 2
+speed 0
+grabend
+log === fast_before
+load C:/ttd/saves/2026-11-25_m14_auto0.wbsave
+preset 3
+console r.TSR.Velocity.WeightClampingSampleCount 4
+hud on
+close
+speed 1
+console wb.Set train.trace_part 9
+cam 103.5 33 -45 12
+waitsec 2
+until at 1 102.5,33,0.7 120
+speed 4
+grab fast_before 300 480 300
+waitsec 0.8
+speed 0
+grabend
+log === fast_after
+load C:/ttd/saves/2026-11-25_m14_auto0.wbsave
+preset 3
+console r.TSR.Velocity.WeightClampingSampleCount 2
+hud on
+close
+speed 1
+console wb.Set train.trace_part 10
+cam 103.5 33 -45 12
+waitsec 2
+until at 1 102.5,33,0.7 120
+speed 4
+grab fast_after 300 480 300
+waitsec 0.8
+speed 0
+grabend
+log === pan_before
+load C:/ttd/saves/2026-11-25_m14_auto0.wbsave
+preset 3
+console r.TSR.Velocity.WeightClampingSampleCount 4
+hud on
+close
+speed 1
+console wb.Set train.trace_part 11
+cam 103.5 33 -45 12
+waitsec 2
+until at 1 102.5,33,0.7 120
+waitsec 1
+speed 0
+waitsec 4
+grab pan_before 300 480 300
+campan 0.9 0
+waitsec 2
+campan 0 0
+grabend
+log === pan_after
+load C:/ttd/saves/2026-11-25_m14_auto0.wbsave
+preset 3
+console r.TSR.Velocity.WeightClampingSampleCount 2
+hud on
+close
+speed 1
+console wb.Set train.trace_part 12
+cam 103.5 33 -45 12
+waitsec 2
+until at 1 102.5,33,0.7 120
+waitsec 1
+speed 0
+waitsec 4
+grab pan_after 300 480 300
+campan 0.9 0
+waitsec 2
+campan 0 0
+grabend
+console wb.Set train.trace 0
+quit

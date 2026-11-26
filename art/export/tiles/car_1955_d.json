@@ -1,0 +1,28 @@
+{
+ "id": "car_1955_d",
+ "glb": "tiles/car_1955_d.glb",
+ "tris": 1576,
+ "bounds_m": {
+  "min": [
+   -2.27,
+   -0.89,
+   0.0083
+  ],
+  "max": [
+   2.27,
+   0.89,
+   1.52
+  ]
+ },
+ "slots": [
+  "car_red",
+  "car_glass",
+  "car_chrome",
+  "car_lamp",
+  "car_tyre",
+  "car_dark"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "the ground under the middle; front to +X",
+ "age": 3
+}

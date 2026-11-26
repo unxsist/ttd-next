@@ -1,0 +1,23 @@
+{
+ "id": "wk_cementworks_coal_0",
+ "glb": "tiles/wk_cementworks_coal_0.glb",
+ "tris": 100,
+ "bounds_m": {
+  "min": [
+   -22.6179,
+   9.8541,
+   -0.3
+  ],
+  "max": [
+   -15.0438,
+   22.7563,
+   0.0564
+  ]
+ },
+ "slots": [
+  "wk_coal"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "as wk_cementworks (in place)",
+ "level": 0
+}

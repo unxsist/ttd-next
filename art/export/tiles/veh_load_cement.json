@@ -1,0 +1,23 @@
+{
+ "id": "veh_load_cement",
+ "glb": "tiles/veh_load_cement.glb",
+ "tris": 454,
+ "bounds_m": {
+  "min": [
+   -3.45,
+   -0.55,
+   3.36
+  ],
+  "max": [
+   3.45,
+   0.55,
+   3.9721
+  ]
+ },
+ "slots": [
+  "wk_dark",
+  "gd_cement"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "as veh_cement_hopper; draw at the hopper's transform when it carries cement"
+}

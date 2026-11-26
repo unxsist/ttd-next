@@ -1,0 +1,31 @@
+# s3b-sharp: F7, the motion check, through the real key input: four presses (anti-aliasing off, steam off, sharper
+# motion, off), a still of each toast; then once more in Dutch. The log names each step ("LogWb: motion check N").
+# UE_SLOT_SHARE=1 tools/game/run.sh s3b-f7 tools/game/scripts/s3b_sharp_f7.txt --res 3440x1440 --packaged
+load C:/ttd/saves/2026-11-25_m14_auto0.wbsave
+play
+lang en
+hud on
+speed 1
+cam 103.5 33 -45 12
+waitsec 2
+xkey F7
+wait 20
+jshot f7_1_noaa
+xkey F7
+wait 20
+jshot f7_2_nosteam
+xkey F7
+wait 20
+jshot f7_3_sharper
+xkey F7
+wait 20
+jshot f7_0_off
+lang nl
+xkey F7
+wait 20
+jshot f7_1_nl
+xkey F7
+xkey F7
+xkey F7
+lang en
+quit

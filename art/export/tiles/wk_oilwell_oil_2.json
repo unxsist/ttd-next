@@ -1,0 +1,25 @@
+{
+ "id": "wk_oilwell_oil_2",
+ "glb": "tiles/wk_oilwell_oil_2.glb",
+ "tris": 4122,
+ "bounds_m": {
+  "min": [
+   5.15,
+   -14.75,
+   0.12
+  ],
+  "max": [
+   11.53,
+   -8.37,
+   1.15
+  ]
+ },
+ "slots": [
+  "wk_sticker",
+  "gd_drum_k",
+  "wk_iron"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "as wk_oilwell (in place)",
+ "level": 2
+}

@@ -1,0 +1,43 @@
+{
+ "id": "veh_coach3",
+ "glb": "tiles/veh_coach3.glb",
+ "tris": 1100,
+ "bounds_m": {
+  "min": [
+   -4.0,
+   -1.4,
+   0.425
+  ],
+  "max": [
+   4.0,
+   1.4,
+   3.86
+  ]
+ },
+ "slots": [
+  "coach3_blue",
+  "coach3_cream",
+  "vh_window",
+  "vh_roof3",
+  "vh_bellows",
+  "vh_black",
+  "vh_iron",
+  "vh_buffer"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "the middle of the vehicle on the rail top; +X front",
+ "length_over_buffers_m": 8.0,
+ "liveries": "coach3_blue, coach3_cream",
+ "wheelsets": [
+  {
+   "mesh": "veh_wheelset_coach",
+   "x": -2.2,
+   "radius": 0.475
+  },
+  {
+   "mesh": "veh_wheelset_coach",
+   "x": 2.2,
+   "radius": 0.475
+  }
+ ]
+}

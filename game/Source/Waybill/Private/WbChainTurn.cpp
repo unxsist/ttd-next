@@ -215,6 +215,7 @@ void FWbChain::TurnBegin(int32 NewAge, bool bReal)
 			Tn.bCut = FVector::Dist2D(Tn.CamFocus1, Tn.CamFocus2) / Wb::TileUU > Tu.F(TEXT("turn3.camera_cut_tiles"), 60.0f);
 		}
 	}
+	UE_LOG(LogWb, Display, TEXT("LogWb: turn: camera glide %d (town leg to %.0f,%.0f at %.0f), second leg %d%s"), Tn.bCam ? 1 : 0, Tn.CamFocus1.X, Tn.CamFocus1.Y, Tn.CamDist1, Tn.bCam2 ? 1 : 0, Tn.bCut ? TEXT(" (a cut)") : TEXT(""));
 	UWbAudio::TurnMusic(true);     // (the piece by the turn's age: WbAudio reads Turn().Age, music/age_turn3 for the third)
 }
 
@@ -267,7 +268,12 @@ void FWbChain::TickTurn(float Dt)
 	if (Tn.bCam && Game && Game->GetRig())
 	{
 		FWbView& Tg = Game->GetRig()->Target();
-		if (Tn.bSkipped || FVector::Dist2D(Tg.Focus, Tn.CamWrote) > 1.0 || FMath::Abs(Tg.Dist - Tn.CamWroteDist) > 1.0) { Tn.bCam = false; }
+		if (Tn.bSkipped || FVector::Dist2D(Tg.Focus, Tn.CamWrote) > 1.0 || FMath::Abs(Tg.Dist - Tn.CamWroteDist) > 1.0)
+		{
+			Tn.bCam = false;
+			UE_LOG(LogWb, Display, TEXT("LogWb: turn: the camera's glide let go at %.2f s (%s; moved %.0f, dist %.0f -> %.0f)"), Tn.T, Tn.bSkipped ? TEXT("skipped") : TEXT("the view was moved"),
+				FVector::Dist2D(Tg.Focus, Tn.CamWrote), Tn.CamWroteDist, Tg.Dist);
+		}
 		else
 		{
 			// at the goal card's return: on to the guide's first thing to build, the ghost and its source both in view,

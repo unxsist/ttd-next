@@ -22,8 +22,11 @@ namespace
 	const TCHAR* GMeshes[] = { TEXT("lf_man_a"), TEXT("lf_man_b"), TEXT("lf_man_c"), TEXT("lf_man_d"), TEXT("lf_man_e"), TEXT("lf_woman_a"), TEXT("lf_woman_b"),
 		TEXT("lf_woman_c"), TEXT("lf_woman_d"), TEXT("lf_child_a"), TEXT("lf_child_b"), TEXT("lf_cart_goods"), TEXT("lf_cart_hay"), TEXT("lf_rider"),
 		TEXT("lf_cow_a"), TEXT("lf_cow_b"), TEXT("lf_sheep_a"),
-		TEXT("car_1955_a"), TEXT("car_1955_b"), TEXT("car_1955_c"), TEXT("bus_1955"), TEXT("van_1955"), TEXT("car_1955_d") };     // step 4a: the third age's streets (the notes of step 4a-third-age section 9)
-	constexpr int32 NPeople = 11, CartGoods = 11, CartHay = 12, Rider = 13, CowA = 14, CowB = 15, Sheep = 16, CarA = 17, CarB = 18, CarC = 19, Bus = 20, Van = 21, CarD = 22;
+		TEXT("car_1955_a"), TEXT("car_1955_b"), TEXT("car_1955_c"), TEXT("bus_1955"), TEXT("van_1955"), TEXT("car_1955_d"),
+		// step 4a: the people of the 1950s (s4a-art-c, the lf_human rig), who walk the streets from the third age
+		TEXT("lf_1955_man_a"), TEXT("lf_1955_man_b"), TEXT("lf_1955_man_c"), TEXT("lf_1955_man_d"), TEXT("lf_1955_man_e"), TEXT("lf_1955_woman_a"), TEXT("lf_1955_woman_b"),
+		TEXT("lf_1955_woman_c"), TEXT("lf_1955_woman_d"), TEXT("lf_1955_child_a"), TEXT("lf_1955_child_b") };     // step 4a: the third age's streets (the notes of step 4a-third-age section 9)
+	constexpr int32 NPeople = 11, CartGoods = 11, CartHay = 12, Rider = 13, CowA = 14, CowB = 15, Sheep = 16, CarA = 17, CarB = 18, CarC = 19, Bus = 20, Van = 21, CarD = 22, People1955 = 23;     // (People1955 .. +10: the same eleven as 0 .. 10)
 
 	// edges as the core: 0 W, 1 E, 2 S, 3 N
 	FVector2D Edge(int32 E) { return E == 0 ? FVector2D(-1, 0) : E == 1 ? FVector2D(1, 0) : E == 2 ? FVector2D(0, -1) : FVector2D(0, 1); }
@@ -207,9 +210,11 @@ void AWbPeople::Populate(bool bPlatformsOnly)
 	const wbg::Core& Core = Game->Core();
 	TArray<FMover> Out;
 	auto Avail = [&](int32 Mesh) { return Mesh < MeshNames.Num() && InstCount.IsValidIndex(Mesh) && Ism[Mesh] != nullptr; };
-	auto PickPerson = [&](uint32& R) { for (int32 k = 0; k < 8; ++k) { const int32 m = FMath::Min(NPeople - 1, int32(Rand(R) * NPeople)); if (Avail(m)) { return m; } } return -1; };
+	// step 4a: from the third age the people wear the 1950s (their models when the art has them, each its own era twin)
+	const int32 PeopleAt = bCarsAge && Avail(People1955) ? People1955 : 0;
+	auto PickPerson = [&](uint32& R) { for (int32 k = 0; k < 8; ++k) { const int32 m = PeopleAt + FMath::Min(NPeople - 1, int32(Rand(R) * NPeople)); if (Avail(m)) { return m; } } return -1; };
 	const float PScale = T.F(TEXT("life.people_scale"), 1.3f);
-	auto PersonScale = [&](int32 Mesh, uint32& R) { return PScale * (Mesh >= 9 ? 0.68f : 1.0f) * FMath::Lerp(0.94f, 1.05f, Rand(R)); };
+	auto PersonScale = [&](int32 Mesh, uint32& R) { return PScale * (((Mesh >= 9 && Mesh < NPeople) || Mesh >= People1955 + 9) ? 0.68f : 1.0f) * FMath::Lerp(0.94f, 1.05f, Rand(R)); };
 	// towns: walkers on their streets, carts on their roads
 	if (!bPlatformsOnly)
 	{
@@ -829,7 +834,7 @@ void AWbPeople::Tick(float Dt)
 				C->NumCustomDataFloats = 4;
 				C->bAffectDistanceFieldLighting = false;
 				C->RegisterComponent();
-				if (m < NPeople)
+				if (m < NPeople || m >= People1955)
 				{
 					// the clothes of 1900 are dark: lifted a little so people read against the road at the normal zoom
 					if (UMaterialInstanceDynamic* Mid = C->CreateDynamicMaterialInstance(0)) { Mid->SetScalarParameterValue(TEXT("VcPow"), T.F(TEXT("life.people_vcpow"), 0.8f)); }

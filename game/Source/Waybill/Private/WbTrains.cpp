@@ -89,9 +89,8 @@ namespace
 		// step 3 (s3-art's contract): the Lapwing in crimson lake (maroon), the Heron in black, engine and tender alike
 		if (Mesh == ExpressEngine || Mesh == ExpressTender) { return FMath::Min(N - 1, 2); }
 		if (Mesh == HeavyEngine || Mesh == HeavyTender) { return FMath::Min(N - 1, 1); }
-		// step 4a (s4a-art's contract): the Swift in blue and cream, the Godwit in maroon, both halves alike
-		if (Mesh == SwiftHalf) { return FMath::Min(N - 1, 3); }
-		if (Mesh == GodwitHalf) { return FMath::Min(N - 1, 2); }
+		// step 4a (s4a-art-a2): the diesels carry their own colours (no eng_paint slot): livery 0
+		if (Mesh == SwiftHalf || Mesh == GodwitHalf) { return 0; }
 		// hero-3 (train.livery_spread 1): trains take the liveries in turn, so a busy line always shows several (with the
 		// hash two trains of a test could both be maroon and the deep green never show): green, maroon, blue, green,
 		// black, maroon, green, blue for the engines, each with a coach livery that sits well with it

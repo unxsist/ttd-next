@@ -679,6 +679,7 @@ int main(int argc, char** argv) {
         if (o.kind == wb::OrderKind::Station && o.target && std::find(st.begin(), st.end(), o.target) == st.end())
           st.push_back(o.target);
       if (st.size() < 2) return "no route";
+      if (ti.lost) return "lost: no track leads to its next station";  // s4a-core-f
       const std::vector<wb::WorksKind> placeable = wb::placeable_works(sm);
       auto placeable_takes = [&](wb::Good g) {
         for (wb::WorksKind k : placeable)
@@ -692,17 +693,9 @@ int main(int argc, char** argv) {
           if (s == from) continue;
           const wb::StationGoods sg = wb::station_goods(sm, s);
           if (std::find(sg.takes.begin(), sg.takes.end(), g) == sg.takes.end()) continue;
-          if (strict && g == wb::Good::Coal) {  // a works in reach that takes coal, or the town that wants it
-            bool used = false;
-            for (uint32_t wid : sg.reaches) {
-              wb::WorksView wv;
-              if (!wb::works_view(sm, wid, wv) || wv.stall == wb::Stall::Asleep) continue;
-              for (const wb::InputView& in : wv.inputs) used = used || in.good == wb::Good::Coal;
-            }
-            const wb::StationPeople pp = wb::station_people(sm, s);
-            used = used || std::find(pp.town_takes.begin(), pp.town_takes.end(), wb::Good::Coal) != pp.town_takes.end();
-            if (!used) continue;
-          }
+          // s4a-core-f: coal set down at a plain station is fuel for the stock (rule 18, `takes` of s4a-core-d): no
+          // stricter reading here (the s4a-core-d cleaner sold the first age's coal line for it)
+          (void)strict;
           if (g == wb::Good::Passengers && from && town_of(from) && town_of(from) == town_of(s)) continue;
           return true;
         }
@@ -739,6 +732,142 @@ int main(int argc, char** argv) {
       return "";
     };
     auto trouble_of = [&](const wb::TrainInfo& ti) { return trouble_in(sim, ti); };
+    // 4a (s4a-core-f): the save cleaner cures a train in trouble as a player would. A train that carries coal is never
+    // sold (it feeds the engines). One with nowhere to unload is sent to a station that takes what it carries, the
+    // nearest first (tried on a copy: two game minutes on it must not be lost or in trouble); only failing that, sold.
+    auto cure_one = [&](wb::Sim& sm, const wb::TrainInfo& ti, const char* who) {
+      const std::string tr = trouble_in(sm, ti, true);
+      if (tr.empty()) return;
+      std::vector<wb::Good> carries;
+      for (wb::VehicleKind k : ti.vehicles) {
+        wb::Good g;
+        int32_t cap = 0;
+        if (wb::vehicle_carries(sm, k, g, cap) && cap > 0 && std::find(carries.begin(), carries.end(), g) == carries.end())
+          carries.push_back(g);
+      }
+      if (std::find(carries.begin(), carries.end(), wb::Good::Coal) != carries.end()) {
+        std::printf("%s: train %u kept at tick %llu: it carries coal, the fuel (%s)\n", who, ti.id,
+                    (unsigned long long)sm.tick(), tr.c_str());
+        return;
+      }
+      const std::vector<wb::Order> ords = sm.orders(ti.id);
+      int bad = -1;  // the station order whose station gives nothing it carries (the end it cannot unload at)
+      std::vector<uint32_t> in_orders;
+      for (size_t i = 0; i < ords.size(); ++i) {
+        if (ords[i].kind != wb::OrderKind::Station || !ords[i].target) continue;
+        in_orders.push_back(ords[i].target);
+        bool gives = false;
+        for (wb::Good g : wb::station_goods(sm, ords[i].target).gives)
+          gives = gives || std::find(carries.begin(), carries.end(), g) != carries.end();
+        if (!gives) bad = int(i);
+      }
+      if (bad >= 0) {
+        std::vector<std::pair<int, uint32_t>> cands;
+        for (const wb::Station& st : sm.stations()) {
+          if (std::find(in_orders.begin(), in_orders.end(), st.id) != in_orders.end()) continue;
+          const wb::StationGoods sg = wb::station_goods(sm, st.id);
+          bool takes = false;
+          for (wb::Good g : carries)
+            takes = takes || (g != wb::Good::Passengers && std::find(sg.takes.begin(), sg.takes.end(), g) != sg.takes.end());
+          if (!takes) continue;
+          const auto it = sm.state().station_tiles.find(st.id);
+          if (it == sm.state().station_tiles.end() || it->second.empty()) continue;
+          const wb::TileXY t = sm.state().txy(it->second.front());
+          cands.push_back({std::max(std::abs(t.x - ti.head_tile.x), std::abs(t.y - ti.head_tile.y)), st.id});
+        }
+        std::sort(cands.begin(), cands.end());
+        if (cands.size() > 6) cands.resize(6);
+        for (const auto& [d, cand] : cands) {
+          (void)d;
+          wb::Sim cp;
+          if (!cp.load(sm.save())) break;
+          if (!cp.exec(wb::AddOrder{ti.id, bad, wb::OrderKind::Station, cand}).ok) continue;
+          if (!cp.exec(wb::RemoveOrder{ti.id, bad + 1}).ok) continue;
+          for (int k = 0; k < 3600; ++k) cp.step();
+          bool good = false;
+          for (const wb::TrainInfo& t2 : cp.trains())
+            if (t2.id == ti.id) good = !t2.lost && trouble_in(cp, t2, true).empty();
+          if (!good) continue;
+          sm.exec(wb::AddOrder{ti.id, bad, wb::OrderKind::Station, cand});
+          sm.exec(wb::RemoveOrder{ti.id, bad + 1});
+          std::printf("%s: train %u sent to station %u at tick %llu instead of %u (%s)\n", who, ti.id, cand,
+                      (unsigned long long)sm.tick(), ords[size_t(bad)].target, tr.c_str());
+          return;
+        }
+      }
+      std::printf("%s: train %u sold at tick %llu (%s)\n", who, ti.id, (unsigned long long)sm.tick(), tr.c_str());
+      sm.exec(wb::RemoveTrain{ti.id});
+    };
+    // 4a (s4a-core-f): a ready save or the fixture, played on with no input: through its gate when it stands before one
+    // (`gate`), then thirty game minutes. No fuel runs dry, no train crawls, no good in play that the stock holds runs
+    // out (ends the thirty minutes at nothing). Prints the numbers (start, lowest, end); returns the failures.
+    auto play_check = [&](const std::vector<uint8_t>& bytes, uint32_t gate) -> int {
+      wb::Sim c;
+      if (!c.load(bytes)) {
+        std::printf("playcheck: the save does not load\n");
+        return 1;
+      }
+      const unsigned long long t0 = c.tick();
+      std::vector<int64_t> start(size_t(wb::kGoodCount), -1), lo(size_t(wb::kGoodCount), -1), end(size_t(wb::kGoodCount), -1);
+      int fails = 0, crawl_max = 0;
+      bool coal_out = false, diesel_out = false;
+      unsigned long long gate_tick = 0;
+      auto sample = [&]() {
+        for (const wb::StripChip& ch : wb::stock_strip(c)) {
+          if (ch.locked_by) continue;
+          const size_t g = size_t(ch.good);
+          if (start[g] < 0) start[g] = lo[g] = ch.amount;
+          lo[g] = std::min(lo[g], int64_t(ch.amount));
+          end[g] = ch.amount;
+        }
+        const wb::FuelView fc = wb::fuel(c);
+        coal_out = coal_out || fc.out;
+        int crawling = fc.crawling;
+        if (wb::age_number(c) >= 3) {
+          const wb::FuelView fd = wb::fuel(c, wb::Fuel::Diesel);
+          diesel_out = diesel_out || fd.out;
+          crawling += fd.crawling;
+        }
+        crawl_max = std::max(crawl_max, crawling);
+      };
+      sample();
+      if (gate) {
+        for (int k = 0; k < 30 * 60 * 120; ++k) {
+          wb::NodeView nv;
+          if (wb::research_node(c, gate, nv) && nv.state == wb::NodeState::Open) break;
+          c.step();
+          if (k % 30 == 0) sample();
+        }
+        wb::NodeView nv;
+        if (!wb::research_node(c, gate, nv) || nv.state != wb::NodeState::Open) {
+          std::printf("playcheck: its gate (node %u) did not open in two game hours\n", gate);
+          ++fails;
+        }
+        gate_tick = c.tick();
+      }
+      for (int k = 0; k < 30 * 60 * 30; ++k) {
+        c.step();
+        if (k % 30 == 0) sample();
+      }
+      sample();
+      std::printf("playcheck: from tick %llu", t0);
+      if (gate) std::printf(", its gate (node %u) at tick %llu", gate, gate_tick);
+      std::printf(", 30 game minutes on to tick %llu: fuel %s, %d trains crawling at most |", (unsigned long long)c.tick(),
+                  coal_out || diesel_out ? (coal_out ? "COAL RAN DRY" : "DIESEL RAN DRY") : "never dry", crawl_max);
+      for (int g = 0; g < wb::kGoodCount; ++g) {
+        if (start[size_t(g)] < 0) continue;
+        // run out: it had some and ends with none (a dip to nothing on the way is printed: towns take timber and bricks
+        // from the stock as it comes, by design)
+        const bool short_ = start[size_t(g)] > 0 && end[size_t(g)] <= 0;
+        std::printf(" %s %lld min %lld end %lld%s", wb::good_key(wb::Good(g)), (long long)start[size_t(g)],
+                    (long long)lo[size_t(g)], (long long)end[size_t(g)], short_ ? " RAN OUT" : "");
+        if (short_) ++fails;
+      }
+      std::printf("\n");
+      if (coal_out || diesel_out) ++fails;
+      if (crawl_max > 0) ++fails;
+      return fails;
+    };
     uint32_t line_a = 0, line_b = 0, line_depot = 0;  // 2b: the stations and depot of the last `routebuild`
     struct LineRec {
       uint32_t a = 0, b = 0, depot = 0, train = 0;
@@ -798,12 +927,7 @@ int main(int argc, char** argv) {
       }
       if (ring_every && sim.tick() % ring_every == 0) {
         if (ring_cure)
-          for (const wb::TrainInfo& ti : sim.trains())
-            if (!trouble_in(sim, ti, true).empty()) {
-              std::printf("savering cure: train %u sold at tick %llu (%s)\n", ti.id, (unsigned long long)sim.tick(),
-                          trouble_in(sim, ti, true).c_str());
-              sim.exec(wb::RemoveTrain{ti.id});
-            }
+          for (const wb::TrainInfo& ti : sim.trains()) cure_one(sim, ti, "savering cure");
         ring.push_back(sim.save());
         while (ring.size() > ring_keep) ring.pop_front();
       }
@@ -1060,28 +1184,53 @@ int main(int argc, char** argv) {
         ring_every = every;
         ring_keep = size_t(keep);
         ring.clear();
-      } else if (op == "writering") {
-        std::string f;
-        ss >> f;
+      } else if (op == "writering") {  // writering <path> [gate <node>]: a save the ring keeps
+        // s4a-core-f: the oldest save of the ring that has no train in trouble and passes the play-on check (through its
+        // gate when it stands before one, then thirty game minutes); none: the oldest is written and the line fails
+        std::string f, gw;
+        unsigned gate_arg = 0;
+        ss >> f >> gw >> gate_arg;
+        if (gw != "gate") gate_arg = 0;
         if (ring.empty()) {
           std::printf("line %d: writering: the ring is empty\n", lineno);
           ++failed;
           continue;
         }
+        size_t pick = ring.size();
+        int pick_fails = 0;
+        for (size_t r = 0; r < ring.size() && pick == ring.size(); ++r) {
+          wb::Sim probe;
+          if (!probe.load(ring[r])) continue;
+          int fails = 0;
+          for (const wb::TrainInfo& ti : probe.trains()) {  // 4a: never a train in trouble (rule 21)
+            const std::string tr = trouble_in(probe, ti, true);
+            if (tr.empty()) continue;
+            std::printf("writering: the save at tick %llu: train %u in trouble: %s\n", (unsigned long long)probe.tick(),
+                        ti.id, tr.c_str());
+            ++fails;
+          }
+          uint32_t gate = gate_arg;
+          wb::NodeView gv;
+          if (ring_node && wb::research_node(probe, ring_node, gv) && gv.gate && gv.state != wb::NodeState::Open)
+            gate = ring_node;
+          fails += play_check(ring[r], gate);
+          if (!fails) pick = r;
+          else if (r == 0) pick_fails = fails;
+        }
+        const bool passed = pick < ring.size();
+        if (!passed) pick = 0;
         wb::Sim probe;
-        const bool ok = probe.load(ring.front());
+        const bool ok = probe.load(ring[pick]);
         std::ofstream o(f, std::ios::binary);
-        o.write(reinterpret_cast<const char*>(ring.front().data()), std::streamsize(ring.front().size()));
+        o.write(reinterpret_cast<const char*>(ring[pick].data()), std::streamsize(ring[pick].size()));
         o.close();
-        std::printf("writering: %zu bytes at tick %llu (%s)\n", ring.front().size(), (unsigned long long)probe.tick(),
-                    ok && o ? "ok" : "FAILED");
+        std::printf("writering: %zu bytes at tick %llu, save %zu of %zu kept (%s)\n", ring[pick].size(),
+                    (unsigned long long)probe.tick(), pick + 1, ring.size(), ok && o && passed ? "ok" : "FAILED");
         if (!ok || !o) ++failed;
-        // 4a: a save for the game never carries a train in trouble (rule 21: the guide would cure it first)
-        for (const wb::TrainInfo& ti : probe.trains()) {
-          const std::string tr = trouble_in(probe, ti, true);
-          if (tr.empty()) continue;
-          std::printf("line %d: writering: train %u in trouble: %s\n", lineno, ti.id, tr.c_str());
-          ++failed;
+        if (!passed) {
+          std::printf("line %d: writering: no save of the ring passes the checks (the oldest failed %d)\n", lineno,
+                      pick_fails);
+          failed += std::max(1, pick_fails);
         }
       } else if (op == "grant") {  // 3: the test hook (testhooks.h): grant <good> <n>
         std::string gs;
@@ -2052,13 +2201,15 @@ int main(int argc, char** argv) {
         std::printf("home: camp at %d %d\n", focus.x, focus.y);
       } else if (op == "focus") {
         ss >> focus.x >> focus.y;
-      } else if (op == "curetroubles") {  // 4a: sell every train in trouble (as a player would; strict)
-        for (const wb::TrainInfo& ti : sim.trains()) {
-          const std::string tr = trouble_in(sim, ti, true);
-          if (tr.empty()) continue;
-          std::printf("curetroubles: train %u sold (%s)\n", ti.id, tr.c_str());
-          sim.exec(wb::RemoveTrain{ti.id});
-        }
+      } else if (op == "curetroubles") {  // 4a: cure every train in trouble as a player would (s4a-core-f: cure_one)
+        for (const wb::TrainInfo& ti : sim.trains()) cure_one(sim, ti, "curetroubles");
+      } else if (op == "playcheck") {  // 4a (s4a-core-f): playcheck <save> [<gate node>]
+        std::string f;
+        unsigned gate = 0;
+        ss >> f >> gate;
+        std::ifstream i2(f, std::ios::binary);
+        const std::vector<uint8_t> b((std::istreambuf_iterator<char>(i2)), std::istreambuf_iterator<char>());
+        failed += play_check(b, gate);
       } else if (op == "troubles") {  // 4a: every train in trouble (rule 21), as the game tells it
         int n = 0;
         for (const wb::TrainInfo& ti : sim.trains()) {

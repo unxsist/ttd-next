@@ -1360,6 +1360,21 @@ void FWbChain::FillGuide()
 			// s3b-game-c1 (the blind tester: "Meer kampen, meer hout" lit only the Station button): the second line's two
 			// ends pinned, the source and the works of the map its line goes to
 			if (Ns.to_works) { if (const FWbSite* Tw = SiteById(Ns.to_works)) { Ring(*Tw, TEXT("works")); } }
+			// step 4a : an oil well's pin stands on the station side the core guarantees (a
+			// plain four-tile drag that builds as the land stands), facing the refinery its line goes to; that strip outlined
+			if (Sw && Sw->Source == 4 && Gd.Rings.Num())
+			{
+				const FWbSite* Tw = Ns.to_works ? SiteById(Ns.to_works) : nullptr;
+				const FIntPoint Tm = Tw ? FIntPoint((Tw->Tiles.Min.X + Tw->Tiles.Max.X) / 2, (Tw->Tiles.Min.Y + Tw->Tiles.Max.Y) / 2) : FIntPoint(0, 0);
+				const wbg::Core::StationSideInfo Sd = C.station_side(Sw->Id, Tw != nullptr, Tm.X, Tm.Y);
+				for (FWbGuideRing& R : Gd.Rings)
+				{
+					if (!Sd.ok || R.Id != Sw->Id) { continue; }
+					R.Tiles = FIntRect(FMath::Min(Sd.ax, Sd.bx), FMath::Min(Sd.ay, Sd.by), FMath::Max(Sd.ax, Sd.bx) + 1, FMath::Max(Sd.ay, Sd.by) + 1);
+					R.World = FWbAgeImpl::TileWorld(Game, (R.Tiles.Min.X + R.Tiles.Max.X) * 0.5, (R.Tiles.Min.Y + R.Tiles.Max.Y) * 0.5, 0.0);
+					R.RadiusUU = float(Wb::TileUU * 2.5);
+				}
+			}
 			break;
 		case 3:     // a train with the right wagons for a source that has its station
 			Gd.Step = !Sw || Sw->Source == 0 ? TEXT("second_train") : Sw->Source == 1 ? TEXT("coal_train") : Sw->Source == 3 ? TEXT("clay_train") : Sw->Source == 4 ? TEXT("oil_train") /* step 4a */ : TEXT("ore_train");

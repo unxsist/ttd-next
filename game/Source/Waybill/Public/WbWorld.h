@@ -129,6 +129,7 @@ private:
 	double TurnReleasedAt = -1.0; // the turn ended: the chunks draw them again; the grow layer lets go a moment later
 	void TickTurnHouses(TMap<FName, TArray<FTransform>>& B);
 	/** Step 3: a town with houses of the second age (its town hall is the stone one then). */
+	TMap<FName, TArray<FTransform>> GrowLast;     // step 4a: the grow layer's last transforms per component (touched only on change)
 	bool TownIsAge2(uint32 Town) const;
 	mutable TMap<uint32, bool> Age2Towns;
 	mutable uint64 Age2TownsRev = ~0ull;

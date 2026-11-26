@@ -41,7 +41,8 @@ struct FWbAgeState
 	uint64 EventSeq = 0;                    // the core's chain events seen here (the age's kinds)
 	int32 BurnOwed = 0;                     // coal burnt and not yet shown as an event
 	int32 BurnOwedDiesel = 0;               // step 4a: diesel burnt, the same way
-	bool bDieselNews = false;               // step 4a: the diesel's "trains crawl" told (until diesel is back)
+	bool bDieselNews = false;
+	double CoalNewsAt = -1e9, DieselNewsAt = -1e9;     // step 4a: when they were last told               // step 4a: the diesel's "trains crawl" told (until diesel is back)
 	double BurnShownAt = 0.0;
 	int32 BurnTurn = 0;
 	TSet<FName> NodeOpenWas;
@@ -502,9 +503,9 @@ void FWbChain::FillAge(float Dt)
 			UWbAudio::Ui(EWbUiSound::LowCoal, TEXT("coal"));
 			if (NewsV.Num()) { NewsV[0].Good = GoodIndex(TEXT("coal")); }
 		}
-		else if (E.kind == 6 && !St.bCoalNews)
+		else if (E.kind == 6 && !St.bCoalNews && Now - St.CoalNewsAt > 60.0)     // step 4a: a stock flapping round nothing tells it once a minute at most (it told it 59 times in ten minutes)
 		{
-			St.bCoalNews = true;
+			St.bCoalNews = true; St.CoalNewsAt = Now;
 			PostNews(EWbNewsKind::TrainCrawls, TEXT("stall_no_fuel"), TEXT("Out of coal: trains crawl"), FIntPoint(E.x, E.y), E.train);
 			if (NewsV.Num()) { NewsV[0].Good = GoodIndex(TEXT("coal")); }
 		}
@@ -516,9 +517,9 @@ void FWbChain::FillAge(float Dt)
 			UWbAudio::Ui(EWbUiSound::LowCoal, TEXT("diesel"));
 			if (NewsV.Num()) { NewsV[0].Good = GoodIndex(TEXT("diesel")); }
 		}
-		else if (E.kind == wbg::EvDieselOut && !St.bDieselNews)
+		else if (E.kind == wbg::EvDieselOut && !St.bDieselNews && Now - St.DieselNewsAt > 60.0)
 		{
-			St.bDieselNews = true;
+			St.bDieselNews = true; St.DieselNewsAt = Now;
 			PostNews(EWbNewsKind::TrainCrawls, TEXT("stall_no_fuel"), TEXT("Out of diesel: trains crawl"), FIntPoint(E.x, E.y), E.train);
 			if (NewsV.Num()) { NewsV[0].Good = GoodIndex(TEXT("diesel")); }
 		}

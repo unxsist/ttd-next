@@ -352,6 +352,7 @@ bool FWbChain::ScriptRun3(const TArray<FString>& A, FString& OutError)
 			}
 		}
 		if (!Tr) { OutError = TEXT("train3: no such train"); return true; }
+		if (Arg == TEXT("depot")) { wbg::Cmd Dp; Dp.kind = wbg::CmdKind::SendToDepot; Dp.id = Tr; Game->Exec(Dp); return true; }     // (train3 depot PRE)
 		wbg::Cmd Go; Go.kind = wbg::CmdKind::StartStopTrain; Go.id = Tr; Go.flag = Arg == TEXT("stop"); Game->Exec(Go);
 		return true;
 	}

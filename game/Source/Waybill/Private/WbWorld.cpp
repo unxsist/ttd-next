@@ -753,7 +753,7 @@ void AWbWorld::TickGrow()
 		B.FindOrAdd(Hh.Key).Add(X);
 	}
 	// the grow layer's own components (movable; the chunks' are static)
-	for (auto& KV : GrowSet) { if (KV.Value && !B.Contains(KV.Key) && KV.Value->GetInstanceCount()) { KV.Value->ClearInstances(); } }
+	for (auto& KV : GrowSet) { if (KV.Value && !B.Contains(KV.Key) && KV.Value->GetInstanceCount()) { KV.Value->ClearInstances(); GrowLast.Remove(KV.Key); } }
 	for (const auto& KV : B)
 	{
 		TObjectPtr<UInstancedStaticMeshComponent>& Comp = GrowSet.FindOrAdd(KV.Key);
@@ -773,6 +773,13 @@ void AWbWorld::TickGrow()
 			Comp->RegisterComponent();
 			AllComponents.Add(Comp);
 		}
+		// step 4a (the turn's frame rate): only a component whose transforms changed since the last frame is touched (in
+		// the turn's wave most houses wait or have landed; one ring or two moves at a time)
+		TArray<FTransform>& Was = GrowLast.FindOrAdd(KV.Key);
+		bool bSame = Comp->GetInstanceCount() == KV.Value.Num() && Was.Num() == KV.Value.Num();
+		for (int32 i = 0; bSame && i < KV.Value.Num(); ++i) { bSame = Was[i].Equals(KV.Value[i], 0.01); }
+		if (bSame) { continue; }
+		Was = KV.Value;
 		if (Comp->GetInstanceCount() == KV.Value.Num()) { Comp->BatchUpdateInstancesTransforms(0, KV.Value, true, true, true); }
 		else { Comp->ClearInstances(); Comp->AddInstances(KV.Value, false, true, false); }
 	}

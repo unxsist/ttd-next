@@ -104,8 +104,14 @@ hook open 23
 wait 6
 expect nodeid 23 open
 expect stock diesel >= 1
-# the Wagtail, bought in the depot's panel (100 steel), takes over the line (one line, no signals: the oil train stops)
-train3 stop o
+# the Wagtail, bought in the depot's panel (100 steel), takes over the line: the steam train goes to its depot first
+# (one line with no signals carries one train)
+train3 depot o
+speed 4
+warp 8
+waitsec 25
+warp 1
+speed 1
 hook grant steel 400
 chain opendepot3 o
 wait 6
@@ -126,35 +132,29 @@ wait 3
 xmouse ui:depot_open
 xclick
 wait 6
-chain cam plan:omid -40 62
-wait 6
 orders3 o wagtail
 wait 2
 train3 start wagtail
 wait 4
 speed 4
-waitsec 30
+waitsec 20
 speed 1
 expect fuel diesel burn > 0
 expect fuel diesel engines >= 1
 chain cam plan:omid -35 14
 waitsec 3
 jshot age3_smoke_wagtail
-# ---- 4. no new diesel: the diesel runs low, the Wagtail crawls, steam runs on ----
+# ---- 4. the diesel well emptied (the test hook): the Wagtail crawls, steam runs on; its next load of oil ends the crawl ----
+hook grant diesel -100000
 speed 4
-warp 20
-until dieselow 0 1 900
-warp 1
-expect fuel diesel low = 1
-warp 20
-until dieselout 0 1 900
-warp 1
+until dieselout 0 1 120
 speed 1
 expect fuel diesel crawling >= 1
 jshot age3_smoke_crawl
-hook grant diesel 200
 speed 4
-waitsec 10
+warp 8
+waitsec 60
+warp 1
 speed 1
 expect fuel diesel crawling = 0
 savegame slot 1

@@ -118,7 +118,7 @@ void FWbScript::Expect(const TArray<FString>& A)
 	else if (W == TEXT("trains_running"))     // s3b-game-c1: expect trains_running N: at least N engines out of their depots and not stopped
 	{
 		int32 N = 0;
-		for (const wbg::TrainInfo& I : C.train_infos()) { N += I.has_engine && !I.depot && !I.stopped ? 1 : 0; }
+		for (const wbg::TrainInfo& Ti : C.train_infos()) { N += Ti.has_engine && !Ti.depot && !Ti.stopped ? 1 : 0; }
 		Check(N >= I(2), Line, FString::Printf(TEXT("%d running"), N));
 	}
 	else if (W == TEXT("trains")) { Check(C.train_count() == I(2), Line, FString::FromInt(C.train_count())); }

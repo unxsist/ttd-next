@@ -56,6 +56,7 @@ struct FWbFirstState
 	uint64 DepotKey = ~0ull, DepotRev = ~0ull; bool bDepotOk = false; FIntPoint DepotAt; int32 DepotExitAt = 3;
 	uint64 LinkRev = ~0ull; uint64 LinkKey = ~0ull; bool bLinked = false;
 	uint64 HintKey = ~0ull, HintRev = ~0ull; TArray<wbg::Cmd> HintCmds;
+	uint32 LostTrain = 0; bool bLostShown = false; double LostFlipAt = 0.0;     // s3b-game-c: a lost train's lead held (no blinking)
 	uint64 CoalWayKey = ~0ull, CoalWayRev = ~0ull; TArray<wbg::Cmd> CoalWay;     // 3b: the steelworks' own coal line's way     // step 3 round 2: the dotted way's pieces
 };
 
@@ -384,7 +385,15 @@ public:
 					const int32 Gp = Gap(St, Camp);
 					if (Gp < 1 || Gp > Reach) { continue; }
 					// 3b: on the side toward where its line goes (the map's sawmill), when that is known
-					const int32 Score = Gp * 4 + Axis + (Toward ? int32(FVector2D::Distance(FVector2D((St.Min.X + St.Max.X) * 0.5, (St.Min.Y + St.Max.Y) * 0.5), *Toward) * 2.0) : 0);
+					int32 Score = Gp * 4 + Axis + (Toward ? int32(FVector2D::Distance(FVector2D((St.Min.X + St.Max.X) * 0.5, (St.Min.Y + St.Max.Y) * 0.5), *Toward) * 2.0) : 0);
+					// s3b-game-c (the blind tester: the ghost touched the sawmill and the drags along it hit "A works is in the
+					// way"): a tile of air between the platform and any works where the land allows
+					if (Score >= Best) { continue; }
+					{
+						bool bTouch = false;
+						for (int32 Ty = St.Min.Y - 1; Ty <= St.Max.Y && !bTouch; ++Ty) { for (int32 Tx = St.Min.X - 1; Tx <= St.Max.X && !bTouch; ++Tx) { bTouch = Tx >= 0 && Ty >= 0 && Tx < C.width() && Ty < C.height() && C.tile(Tx, Ty).works != 0; } }
+						if (bTouch) { Score += 40; }
+					}
 					if (Score >= Best) { continue; }
 					bool bFree = true;
 					for (int32 Ty = St.Min.Y; Ty < St.Max.Y && bFree; ++Ty) { for (int32 Tx = St.Min.X; Tx < St.Max.X && bFree; ++Tx) { bFree = FreeTile(C, Tx, Ty); } }
@@ -1409,7 +1418,24 @@ void FWbChain::FillFirst(FWbGuide& Gd)
 		Present(TEXT("train"));
 		return;
 	}
-	if (LogTrain->lost || LogTrain->status == wbg::TrainStatus::NoWay)
+	// s3b-game-c (the clay line after the turn: the guide flipped between "lay track" and the wait every few seconds, the
+	// Track button pinned and unpinned): a train's "no way" goes on and off as it passes its decision points; the lead
+	// changes only once the new state has held for a few seconds
+	bool bLostLead = false;
+	{
+		// (a train first seen, or one not yet started, has its way: only a started train turns lost, also one stuck in its depot)
+		const bool bLostNow = !LogTrain->stopped && (LogTrain->lost || LogTrain->status == wbg::TrainStatus::NoWay);
+		const double Tn = FPlatformTime::Seconds();
+		if (St.LostTrain != LogTrain->id) { St.LostTrain = LogTrain->id; St.bLostShown = false; St.LostFlipAt = 0.0; }
+		if (bLostNow != St.bLostShown)
+		{
+			if (St.LostFlipAt <= 0.0) { St.LostFlipAt = Tn; }
+			if (Tn - St.LostFlipAt >= FWbTune::Get().F(TEXT("guide.lost_hold_s"), 6.0f)) { St.bLostShown = bLostNow; St.LostFlipAt = 0.0; }
+		}
+		else { St.LostFlipAt = 0.0; }
+		bLostLead = St.bLostShown;
+	}
+	if (bLostLead)
 	{
 		// no way between its stations: track
 		Gd.Step = TEXT("lay_track"); Gd.Button = TEXT("tool_track");

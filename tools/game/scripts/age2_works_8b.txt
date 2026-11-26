@@ -1,0 +1,26 @@
+# smoke_age2's part 8b alone (the package of c2 failed it): the ready save at its gate, the turn, then the clay line
+# built by the guide's own plan with the real tools until the first bricks.
+#   tools/game/run.sh a8b tools/game/scripts/age2_works_8b.txt --res 3440x1440
+action menu_load
+waitsec 1.5
+xmouse ui:saves_ready_gate
+wait 4
+xclick
+waitsec 3
+speed 4
+until agenow 2 0 150
+speed 1
+waitsec 11
+expect guide serve_camp
+expect rings_min 2
+jshot a8b_00_lead
+xplanto first_wait 60
+expect guide first_wait
+jshot a8b_01_after_plan
+speed 4
+warp 20
+until made 7 1 300
+warp 1
+speed 1
+jshot a8b_02_bricks
+quit

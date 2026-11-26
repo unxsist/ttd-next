@@ -451,6 +451,7 @@ wbg::Result UWbGame::Exec(const wbg::Cmd& Cmd)
 			}
 		}
 		ChainDraw->FlashReach(Area, bMiss);
+		MissStation = bMiss ? FIntPoint(Cmd.x, Cmd.y) : FIntPoint(-1, -1);
 		if (bMiss && HudPtr) { HudPtr->ReachMissAt = FPlatformTime::Seconds(); HudPtr->ReachMissWorks = WantSite; HudPtr->ReachMissKind = uint8(WantKind); }
 		UE_LOG(LogWb, Display, TEXT("LogWb: station built: its reach flashes%s"), bMiss ? TEXT(" red (the place the guide meant is outside it)") : TEXT(""));
 	}
@@ -1068,6 +1069,7 @@ void UWbGame::Action(FName Id)
 		const wbg::Result R = PanelExec(C);
 		if (R.ok && R.train && S == TEXT("depot_clone")) { DepotSel = R.train; }
 		else if (R.ok && R.train) { HudPtr->Toast(FString::Printf(TEXT("Train %u is in the depot"), R.train), 2.0f); }
+		if (R.ok && R.train && ChainPtr && (ChainPtr->Guide().Step == FName(TEXT("second_train")) || ChainPtr->Guide().PayStep == FName(TEXT("second_train")))) { ChainPtr->GuidedCopyV = R.train; }     // s3b-game-c: the copy the guide led to
 	}
 	else if (S == TEXT("depot_open")) { if (DepotSel) { OpenPanel(EWbPanel::Train, DepotSel); } }
 	else if (S == TEXT("train_turn")) { wbg::Cmd C; C.kind = wbg::CmdKind::TurnRound; C.id = PanelId; PanelExec(C); }

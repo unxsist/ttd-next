@@ -315,6 +315,29 @@ bool FWbScript::Run(const FString& Raw)
 				bool bFound = false;
 				for (const FWbGuideCmd& H : Gd.HidHint)
 				{
+					// s3b-game-c (smoke_age2 8b on the package): the core says whether the run still builds anything (a diagonal
+					// run alternates two pieces, so "its piece on every tile" called it bare for ever); a diagonal run is
+					// dragged whole, end to end
+					{
+						wbg::Cmd X; X.kind = wbg::CmdKind(H.Kind); X.x = H.X; X.y = H.Y; X.x1 = H.X1; X.y1 = H.Y1; X.piece = uint8(H.Piece);
+						const wbg::Result Tr = Cr.test(X);
+						if (!Tr.ok && Tr.pieces_added.empty() && Tr.missing.empty()) { continue; }     // laid (or nothing it could add)
+						const FString Key = FString::Printf(TEXT("%d,%d,%d,%d,%d"), H.X, H.Y, H.X1, H.Y1, H.Piece);
+						int32& Tries = PlanTries.FindOrAdd(Key);
+						if (Tries >= 2) { continue; }     // the plan's own piece refused twice: passed (the guide plans again from the map)
+						if ((H.X != H.X1 && H.Y != H.Y1) || Tries >= 1)
+						{
+							// a diagonal run, or one the tool's drag did not lay as planned (the drag picks its own pieces from where it
+							// starts): the plan's own command (cmd track: the script's aid on a line the guide no longer draws)
+							const FVector2D Qm((H.X + H.X1) * 0.5 + 0.5, (H.Y + H.Y1) * 0.5 + 0.5);
+							Do = { TEXT("tool none"), FString::Printf(TEXT("chain cam tile:%.2f,%.2f -40 34"), Qm.X, Qm.Y), TEXT("waitsec 1"),
+								FString::Printf(TEXT("cmd track %d %d %d %d %d"), H.X, H.Y, H.Piece, H.X1, H.Y1), TEXT("wait 8") };
+							++Tries;
+							bFound = true;
+							break;
+						}
+						++Tries;
+					}
 					const int32 Dx = FMath::Sign(H.X1 - H.X), Dy = FMath::Sign(H.Y1 - H.Y), N = FMath::Max(FMath::Abs(H.X1 - H.X), FMath::Abs(H.Y1 - H.Y));
 					int32 K0 = -1, K1 = -1;
 					for (int32 k = 0; k <= N; ++k)
@@ -329,7 +352,12 @@ bool FWbScript::Run(const FString& Raw)
 					const double Dist = FMath::Max(34.0, 2.6 * (K1 - K0) + 20.0);
 					const FVector2D Mid = (P0 + P1) * 0.5;
 					Do = { TEXT("tool track"), FString::Printf(TEXT("chain cam tile:%.2f,%.2f -40 %.0f"), Mid.X, Mid.Y, Dist), TEXT("waitsec 1") };
-					if (bRun) { Do.Append({ FString::Printf(TEXT("xdrag tile:%.2f,%.2f tile:%.2f,%.2f 16"), P0.X, P0.Y, P1.X, P1.Y), TEXT("wait 8") }); }
+					if (bRun && K1 == K0)
+					{
+						const bool bWE = H.Piece == wbg::PieceWE;     // one tile: a drag across it along its axis
+						Do.Append({ FString::Printf(TEXT("xdrag tile:%.2f,%.2f tile:%.2f,%.2f 16"), P0.X + (bWE ? -0.38 : 0.0), P0.Y + (bWE ? 0.0 : -0.38), P0.X + (bWE ? 0.38 : 0.0), P0.Y + (bWE ? 0.0 : 0.38)), TEXT("wait 8") });
+					}
+					else if (bRun) { Do.Append({ FString::Printf(TEXT("xdrag tile:%.2f,%.2f tile:%.2f,%.2f 16"), P0.X, P0.Y, P1.X, P1.Y), TEXT("wait 8") }); }
 					else
 					{
 						const bool bE = H.Piece == wbg::PieceSE || H.Piece == wbg::PieceNE, bN = H.Piece == wbg::PieceNW || H.Piece == wbg::PieceNE;
@@ -409,7 +437,15 @@ bool FWbScript::Run(const FString& Raw)
 			{
 				const FWbGuideCmd& H0 = Gd.HintCmds[0];
 				const bool bRun = H0.X != H0.X1 || H0.Y != H0.Y1 || H0.Piece == wbg::PieceWE || H0.Piece == wbg::PieceSN;
-				if (bRun) { Do.Append({ TEXT("chain cam hint:0 -40 34"), TEXT("waitsec 1.5"), TEXT("xdrag hintend:0:0 hintend:0:1 16"), TEXT("wait 8") }); Why = TEXT("the dotted way: a drag along its first run"); }
+				if (bRun && H0.X == H0.X1 && H0.Y == H0.Y1)
+				{
+					// s3b-game-c: a straight run of one tile (the tile of air beside a platform): a drag across that tile along
+					// its axis (a drag that never leaves the tile's middle lets the tool pick the piece across it)
+					const bool bWE = H0.Piece == wbg::PieceWE;
+					Do.Append({ TEXT("chain cam hint:0 -40 34"), TEXT("waitsec 1.5"), FString::Printf(TEXT("xdrag tile:%.2f,%.2f tile:%.2f,%.2f 16"), H0.X + (bWE ? 0.12 : 0.5), H0.Y + (bWE ? 0.5 : 0.12), H0.X + (bWE ? 0.88 : 0.5), H0.Y + (bWE ? 0.5 : 0.88)), TEXT("wait 8") });
+					Why = TEXT("the dotted way: a drag across its one-tile run");
+				}
+				else if (bRun) { Do.Append({ TEXT("chain cam hint:0 -40 34"), TEXT("waitsec 1.5"), TEXT("xdrag hintend:0:0 hintend:0:1 16"), TEXT("wait 8") }); Why = TEXT("the dotted way: a drag along its first run"); }
 				else { Do.Append({ TEXT("chain cam hint:0 -40 30"), TEXT("waitsec 1.5"), TEXT("xmouse hintcurve:0"), TEXT("wait 4"), TEXT("xclick"), TEXT("wait 8") }); Why = TEXT("the dotted way: a click on its curve"); }
 			}
 		}

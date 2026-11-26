@@ -834,8 +834,32 @@ void FWbChain::FillAge(float Dt)
 		const double G0 = FPlatformTime::Seconds();
 		FillGuide();
 		MapWorksLead();     // s3b-game-c1: on a works map, the map's works instead of founding one
+		// s3b-game-c (the blind tester: a station built off the place flashed red, then nothing followed): while that
+		// station stands and the guide still asks for the station it missed, Undo is the lead
+		if (Game && Game->MissStation.X >= 0 && FWbTune::Get().F(TEXT("guide.undo_lead"), 0.0f) > 0.5f && (GuideV.Step == FName(TEXT("serve_camp")) || GuideV.Step == FName(TEXT("serve_works"))))     // (off until it has had its run)
+		{
+			if (Game->Core().station_at(Game->MissStation.X, Game->MissStation.Y))
+			{
+				GuideV.Step = TEXT("undo_station"); GuideV.Button = TEXT("undo"); GuideV.Tile = NAME_None; GuideV.Glow.Reset(); GuideV.Glow.Add(TEXT("undo"));
+				GuideV.CmdKind = 0; GuideV.CmdGhost = NAME_None;
+			}
+			else { Game->MissStation = FIntPoint(-1, -1); }
+		}
 		LetGo();        // 3b: lead, then let go
 		GuardPay();     // 3b: never a dead end
+		{
+			// s3b-game-c (the blind tester: a node opened by itself while he waited and nothing said so): the research
+			// button pinned once, for a while or until the research screen is opened; only over a wait (a lead with a
+			// button of its own goes on)
+			int32 OpenN = 0;
+			for (const FWbNode& N : NodesV) { OpenN += N.State == EWbNodeState::Open ? 1 : 0; }
+			const double Tn = FPlatformTime::Seconds();
+			if (OpenSeenV >= 0 && OpenN > OpenSeenV) { ResearchPinUntilV = Tn + FWbTune::Get().F(TEXT("guide.research_pin_s"), 15.0f); }
+			OpenSeenV = OpenN;
+			if (bResearchOpen) { ResearchPinUntilV = 0.0; }
+			const bool bWait = GuideV.Step == FName(TEXT("first_wait")) || GuideV.Step == FName(TEXT("wait_goods")) || GuideV.Step == FName(TEXT("copy_waits")) || (GuideV.Button.IsNone() && GuideV.Glow.Num() == 0 && GuideV.Rings.Num() == 0);
+			if (Tn < ResearchPinUntilV && bWait && !GuideV.Step.IsNone()) { GuideV.Button = TEXT("research_open"); PulseV = GuideV.Button; }
+		}
 		// step 3 round 2 (the newcomer's finding 4): the glow never flips between two buttons from one second to the
 		// next: a new step is shown once it has held for guide.steady_s, at once after the player built or bought
 		{
@@ -924,9 +948,12 @@ void FWbChain::WaitingCopy(FWbGuide& Gd)
 	const wbg::Core& C = Game->Core();
 	const std::vector<wbg::TrainInfo> Infos = C.train_infos();
 	auto StationsOf = [&C](uint32 Id) { TArray<uint32> Out; for (const wbg::Order& O : C.orders(Id)) { if (O.kind == wbg::OrderKind::Station && O.target) { Out.AddUnique(O.target); } } return Out; };
+	// s3b-game-c (the second blind tester: "Stuur de kopie uit" over the third age's pin, a train waiting in a depot of a
+	// grown game): only the copy the guide itself led the player to buy for the first goal, never any train in a depot
+	if (!GuidedCopyV) { return; }
 	const wbg::TrainInfo* Copy = nullptr;
-	for (const wbg::TrainInfo& I : Infos) { if (I.has_engine && I.depot && I.stopped && StationsOf(I.id).Num() >= 2 && !Copy) { Copy = &I; } }
-	if (!Copy) { return; }
+	for (const wbg::TrainInfo& I : Infos) { if (I.id == GuidedCopyV && I.has_engine) { Copy = &I; } }
+	if (!Copy || !(Copy->depot && Copy->stopped) || StationsOf(Copy->id).Num() < 2) { if (!Copy || !Copy->stopped) { GuidedCopyV = 0; } return; }
 	const TArray<uint32> Mine = StationsOf(Copy->id);
 	bool bShared = false;
 	for (const wbg::TrainInfo& I : Infos)
@@ -1112,6 +1139,9 @@ void FWbChain::GuardPay()
 	if (Gd.Tile == For || Gd.Tile.ToString().StartsWith(TEXT("works_kind_"))) { Gd.Tile = NAME_None; }
 	if (Gd.Button == For || Gd.Button == FName(TEXT("tool_works"))) { Gd.Button = NAME_None; }
 	Gd.bGhost = false;
+	// s3b-game-c (the blind tester: three pins at once during the wait, the well, a station's name, the Trains button):
+	// one lead, one pin: the wait's pin is the good's well alone (the control keeps its count, unlit)
+	Gd.Button = NAME_None; Gd.Rings.Reset(); Gd.Glow.Reset(); Gd.CmdKind = 0; Gd.CmdGhost = NAME_None; Gd.HintCmds.Reset(); Gd.bHintLine = false;
 	if (const FWbGood* Gg = Good(Gd.PayGood)) { Gd.Good = Gg->Picture; }
 	ShortGoodV = Gd.PayGood;
 	PulseV = Gd.Button;

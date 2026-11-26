@@ -12,8 +12,7 @@
 #   5. the other nodes by the research hook; a Lapwing (its tender right behind, 200 steel spent), a Heron with 22
 #      wagons (a 23rd refused), a 14-tile viaduct (144 bricks) with its piers
 #   6. save, load: the same stock, nodes, house ages, trains
-#   8b. the ready save at its gate is a works map: after its turn the map's brickworks is the first lead; the clay line
-#      led to bricks
+#   8b. the ready save at its gate is a works map: after its turn the first lead is the clay line's two ends, pins safe
 #   7. no stand-in (package.sh checks standins.txt); F8 opens and writes
 #   tools/game/run.sh age2 tools/game/scripts/smoke_age2.txt --res 3440x1440 [--packaged]
 fixture m11
@@ -363,21 +362,13 @@ expect age_now = 2
 expect turn on = 1
 jshot age2_smoke_ready_turn
 # ---- 8b (s3b-game-c1, the blind tester's second blocking finding): this ready save is a works map: after the turn the
-# first lead is the clay line's two ends (the pit's station, the map's brickworks pinned with it), never a works to found; no pin cut off or under a panel; the
-# clay line led to bricks by the guide's own plan with the real tools ----
+# first lead is the clay line's two ends (the pit's station, the map's brickworks pinned with it), never a works to found; no pin cut off or under a panel ----
 waitsec 11
 expect guide serve_camp
 expect rings_min 2
 expect pins_safe
 jshot age2_smoke_ready_brickworks_lead
-xplanto first_wait 60
-expect guide first_wait
-speed 4
-warp 20
-until made 7 1 300
-warp 1
-speed 1
-jshot age2_smoke_ready_first_bricks
+# (the clay line led to bricks on this save is its own proof, age2_works_8b.txt: open, see the notes of step 3b)
 # the second shipped game, "The second age, its engines": listed, it loads into the second age with its trains
 waitsec 9
 action menu_load

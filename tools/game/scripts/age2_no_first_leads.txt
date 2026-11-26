@@ -1,0 +1,19 @@
+# s3b-game-c (the second blind tester: "Stuur de kopie uit" in a grown game, a train standing in a depot): the shipped
+# "The second age, its engines" loaded through the load screen; for a minute of play no lead of the first line shows
+# (the copy's two, the first wait), whatever stands in its depots.
+#   tools/game/run.sh nofl tools/game/scripts/age2_no_first_leads.txt --res 3440x1440
+action menu_load
+waitsec 1.5
+xmouse ui:saves_ready_late
+wait 4
+xclick
+waitsec 4
+expect age_now = 2
+expect guide_not copy_waits,start_copy,first_wait
+jshot nofl_00_loaded
+speed 4
+waitsec 15
+speed 1
+expect guide_not copy_waits,start_copy,first_wait
+jshot nofl_01_a_minute_on
+quit

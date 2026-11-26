@@ -1,0 +1,25 @@
+{
+ "id": "st_goods_diesel_3_l",
+ "glb": "tiles/st_goods_diesel_3_l.glb",
+ "tris": 3702,
+ "bounds_m": {
+  "min": [
+   0.85,
+   3.45,
+   0.95
+  ],
+  "max": [
+   4.83,
+   7.43,
+   1.98
+  ]
+ },
+ "slots": [
+  "wk_sticker",
+  "gd_drum_r",
+  "wk_iron",
+  "gd_cream"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "the platform tile's centre on the formation, +X along the station; authored on the front-left half (_r mirrored)"
+}

@@ -1,0 +1,23 @@
+{
+ "id": "st_goods_cement_3_r",
+ "glb": "tiles/st_goods_cement_3_r.glb",
+ "tris": 1644,
+ "bounds_m": {
+  "min": [
+   0.8,
+   -7.2,
+   0.95
+  ],
+  "max": [
+   4.6,
+   -3.3,
+   2.77
+  ]
+ },
+ "slots": [
+  "wk_sticker",
+  "gd_sack"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "the platform tile's centre on the formation, +X along the station; authored on the front-left half (_r mirrored)"
+}

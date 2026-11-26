@@ -1,0 +1,77 @@
+{
+ "id": "wk_refinery",
+ "glb": "tiles/wk_refinery.glb",
+ "tris": 34938,
+ "bounds_m": {
+  "min": [
+   -31.69,
+   -23.76,
+   -0.4
+  ],
+  "max": [
+   31.69,
+   23.69,
+   31.2
+  ]
+ },
+ "slots": [
+  "wk_gravel",
+  "tw_stone",
+  "tw_dressing",
+  "rd_plank",
+  "wk_concrete",
+  "wk_bund",
+  "wk_tank",
+  "wk_pipe_y",
+  "wk_pipe_g",
+  "wk_concrete_dk",
+  "wk_iron",
+  "wk_glow",
+  "tw_glass",
+  "tw_door",
+  "tw_gold",
+  "tw_trim",
+  "tw_lead",
+  "tw_iron",
+  "tw_lamp_glass",
+  "tw_brick"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "the centre of the 4 x 3 footprint on the ground; oil in at -X, diesel out at +X, the loading bank along -Y",
+ "glow": [
+  [
+   27.0,
+   18.0,
+   22.6
+  ]
+ ],
+ "glow_name": "wk_refinery.flare",
+ "points": {
+  "flare": [
+   27.0,
+   18.0,
+   22.6
+  ],
+  "crane": [
+   25.0,
+   -21.9,
+   1.1
+  ],
+  "heater_stack": [
+   8.6,
+   2.2,
+   12.4
+  ]
+ },
+ "parts": {
+  "crane": {
+   "at": [
+    25.0,
+    -21.9,
+    1.1
+   ],
+   "out_deg": -90,
+   "rest_deg": 60
+  }
+ }
+}

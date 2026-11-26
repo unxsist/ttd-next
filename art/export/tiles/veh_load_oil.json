@@ -1,0 +1,22 @@
+{
+ "id": "veh_load_oil",
+ "glb": "tiles/veh_load_oil.glb",
+ "tris": 324,
+ "bounds_m": {
+  "min": [
+   -0.96,
+   -1.2096,
+   1.7928
+  ],
+  "max": [
+   0.75,
+   1.2096,
+   3.24
+  ]
+ },
+ "slots": [
+  "wk_oil"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "as veh_tank_wagon (the middle of the vehicle on the rail top); draw at the tank wagon's transform when it carries oil"
+}

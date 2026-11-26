@@ -1,0 +1,23 @@
+{
+ "id": "wk_cementworks_clay_2",
+ "glb": "tiles/wk_cementworks_clay_2.glb",
+ "tris": 1032,
+ "bounds_m": {
+  "min": [
+   -23.0,
+   -8.0,
+   0.0
+  ],
+  "max": [
+   -17.6,
+   6.0,
+   2.002
+  ]
+ },
+ "slots": [
+  "wk_clay"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "as wk_cementworks (in place)",
+ "level": 2
+}

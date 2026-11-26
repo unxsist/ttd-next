@@ -1,0 +1,31 @@
+{
+ "id": "bridge_concrete_span",
+ "glb": "tiles/bridge_concrete_span.glb",
+ "tris": 1772,
+ "bounds_m": {
+  "min": [
+   0.0,
+   -2.72,
+   -3.6
+  ],
+  "max": [
+   16.0,
+   2.72,
+   1.356
+  ]
+ },
+ "slots": [
+  "br_concrete",
+  "br_concrete_dk",
+  "br_rail3",
+  "tk_ballast",
+  "tk_sleeper",
+  "tk_chair",
+  "tk_rail",
+  "tk_railhead"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "length_m": 16.0,
+ "place": "as bridge_viaduct_span: origin on the formation at the span's start edge middle, z = 5 D",
+ "springing_m": -3.6
+}

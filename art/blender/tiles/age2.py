@@ -1114,8 +1114,8 @@ def load_steel():
     return g
 
 
-@part("gd_oil", origin=WK.GD_ORIGIN)
-def gd_oil():
+@part("gd_oil_derrick", origin=WK.GD_ORIGIN)
+def gd_oil_derrick():
     """Oil, for the locked node beyond the third age's gate: a small timber derrick, barrels at its foot, on the plinth."""
     g = C.Geo()
     WK.plinth(g)

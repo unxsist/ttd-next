@@ -1,0 +1,47 @@
+{
+ "id": "sig_light_path_oneway",
+ "glb": "tiles/sig_light_path_oneway.glb",
+ "tris": 852,
+ "bounds_m": {
+  "min": [
+   -1.02,
+   -3.15,
+   -0.6
+  ],
+  "max": [
+   1.112,
+   -1.53,
+   6.04
+  ]
+ },
+ "slots": [
+  "sg_stone",
+  "sg3_post",
+  "sg_black",
+  "sg_white",
+  "sg_lens",
+  "sg_iron",
+  "sg_cream",
+  "sg_red",
+  "sg_gilt"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "post frame (as sg_*_post): track centre line on the formation, +X the direction of travel governed; post at y = -2.60",
+ "lamps": {
+  "red": [
+   -0.24,
+   -2.15,
+   4.95
+  ],
+  "yellow": [
+   -0.24,
+   -2.15,
+   4.7
+  ],
+  "green": [
+   -0.24,
+   -2.15,
+   4.45
+  ]
+ }
+}

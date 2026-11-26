@@ -1,0 +1,25 @@
+{
+ "id": "wk_cementworks_drum",
+ "glb": "tiles/wk_cementworks_drum.glb",
+ "tris": 704,
+ "bounds_m": {
+  "min": [
+   -2.02,
+   -18.1505,
+   -3.2933
+  ],
+  "max": [
+   2.02,
+   18.1505,
+   3.3392
+  ]
+ },
+ "slots": [
+  "wk_kiln",
+  "wk_iron",
+  "wk_jack_dk",
+  "wk_glow"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "the drum's middle on its axis; turn about the sidecar's axis"
+}

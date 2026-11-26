@@ -1,0 +1,24 @@
+{
+ "id": "wk_cementworks_cement_4",
+ "glb": "tiles/wk_cementworks_cement_4.glb",
+ "tris": 16052,
+ "bounds_m": {
+  "min": [
+   14.3,
+   -24.7,
+   0.0
+  ],
+  "max": [
+   21.5,
+   -10.0,
+   2.01
+  ]
+ },
+ "slots": [
+  "wk_sticker",
+  "gd_sack"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "as wk_cementworks (in place)",
+ "level": 4
+}

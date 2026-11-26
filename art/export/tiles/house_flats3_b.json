@@ -1,0 +1,81 @@
+{
+ "id": "house_flats3_b",
+ "glb": "tiles/house_flats3_b.glb",
+ "tris": 6114,
+ "bounds_m": {
+  "min": [
+   -7.95,
+   -7.9601,
+   -0.15
+  ],
+  "max": [
+   7.95,
+   7.9601,
+   14.1939
+  ]
+ },
+ "slots": [
+  "tw_lawn3",
+  "tw_render3",
+  "tw_concrete3",
+  "tw_glass",
+  "tw_frame3",
+  "tw_door3",
+  "tw_roof3q",
+  "tw_iron",
+  "tw_brick3",
+  "tw_dressing",
+  "tw_pot",
+  "tw_flags",
+  "tw_bark",
+  "tw_leaf",
+  "tw_wood",
+  "tw_cloth",
+  "tw_cloth_b"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "the tile's centre on the ground; front (door, shopfront) towards +X (the road)",
+ "age": 3,
+ "chimneys": [
+  [
+   0.45,
+   -4.225,
+   14.146
+  ],
+  [
+   0.45,
+   -4.075,
+   14.147
+  ],
+  [
+   0.45,
+   -3.925,
+   14.18
+  ],
+  [
+   0.45,
+   -3.775,
+   14.104
+  ],
+  [
+   0.45,
+   3.775,
+   14.111
+  ],
+  [
+   0.45,
+   3.925,
+   14.194
+  ],
+  [
+   0.45,
+   4.075,
+   14.066
+  ],
+  [
+   0.45,
+   4.225,
+   14.026
+  ]
+ ]
+}

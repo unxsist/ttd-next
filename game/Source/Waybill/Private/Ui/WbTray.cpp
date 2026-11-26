@@ -278,7 +278,11 @@ void FWbHud::GuideMarkOne(const FVector& MarkAt, const FIntRect& MarkTiles, int3
 	// 3b (the blind tester): on screen means where the whole pin stands clear of the tray, the cards, the bar and the
 	// panels (a place under the tray counted as on screen, and its pin was drawn behind it)
 	const bool bProjOn = Game->GetRig()->Project(MarkAt, P);
-	const bool bOn = bProjOn && InSafeArea(FWbRect(P.X / Scale - 22.0f, P.Y / Scale - 170.0f, 44.0f, 174.0f));
+	// s3b-game-c2 (smoke_first on the package: the second station of the orders could not be picked): a thing that is
+	// itself in view never gets the edge pin (that disc, slid inward clear of the panels, came to lie on the very station
+	// and took the click); when there is no room for the pin above it, the pin points up at it from below
+	const bool bOn = bProjOn && InSafeArea(FWbRect(P.X / Scale - 4.0f, P.Y / Scale - 4.0f, 8.0f, 8.0f));
+	const bool bFlip = bOn && !InSafeArea(FWbRect(P.X / Scale - 22.0f, P.Y / Scale - 170.0f, 44.0f, 174.0f));
 	if (Index == 0) { AutoCam(MarkAt); }
 	if (!bOn)
 	{
@@ -316,7 +320,7 @@ void FWbHud::GuideMarkOne(const FVector& MarkAt, const FIntRect& MarkTiles, int3
 		{
 			FVector2f Best = bA ? Pa : Pb;
 			if (bA && bB && bSign) { Best = FVector2f::DistSquared(Pa, Sg) >= FVector2f::DistSquared(Pb, Sg) ? Pa : Pb; }
-			bPinMapNow = true; Pin(Best / Scale, Index); bPinMapNow = false;
+			bPinMapNow = true; Pin(Best / Scale + FVector2f(0.0f, bFlip ? 8.0f : 0.0f), Index, 1.0f, bFlip); bPinMapNow = false;
 			return;
 		}
 	}
@@ -328,7 +332,7 @@ void FWbHud::GuideMarkOne(const FVector& MarkAt, const FIntRect& MarkTiles, int3
 			TipY = FMath::Min(TipY, Cp.Y / Scale - 28.0f - 10.0f);
 		}
 	}
-	bPinMapNow = true; Pin(FVector2f(P.X, TipY), Index); bPinMapNow = false;
+	bPinMapNow = true; Pin(FVector2f(P.X, bFlip ? P.Y + 10.0f : TipY), Index, 1.0f, bFlip); bPinMapNow = false;
 }
 
 bool FWbHud::InSafeArea(const FWbRect& R) const
@@ -365,7 +369,7 @@ void FWbHud::AutoCam(const FVector& MarkAt)
 	const FWbGuide& Gd = Game->Chain().Guide();
 	if (!Rig || Gd.LineNo != 1 || Gd.PayGood >= 0 || Gd.Step == FName(TEXT("first_wait")) || Game->Panel != EWbPanel::None) { return; }
 	FVector2f P;
-	const bool bOn = Rig->Project(MarkAt, P) && InSafeArea(FWbRect(P.X / Scale - 22.0f, P.Y / Scale - 170.0f, 44.0f, 174.0f));
+	const bool bOn = Rig->Project(MarkAt, P) && InSafeArea(FWbRect(P.X / Scale - 4.0f, P.Y / Scale - 4.0f, 8.0f, 8.0f));
 	const double Tn = FPlatformTime::Seconds();
 	const FString Key = Gd.Step.ToString() + FString::Printf(TEXT("@%.0f,%.0f"), MarkAt.X, MarkAt.Y);
 	if (Key != AutoCamKey) { AutoCamKey = Key; AutoCamOffAt = Tn; bAutoCamDone = false; }

@@ -816,7 +816,9 @@ void FWbTools::Press(bool bCtrl)
 	// step 3 round 2 (the newcomer's finding 1): a click on the guide's ghost with its own tool builds exactly the ghost
 	// step 3 round 2: the Depot tool on a depot that stands opens it (the guide rings it for its trains; a refusal "A
 	// depot is in the way" answered an obvious wish)
-	if (Tool == EWbTool::Depot && !bRemove && bHover)
+	// s3b-game-c1: the Signal tool too (after the signals' helper the guide pins the depot with the waiting copy; a click
+	// on it with the Signal tool still in hand was refused "A depot is in the way" for ever)
+	if ((Tool == EWbTool::Depot || Tool == EWbTool::Signal) && !bRemove && bHover)
 	{
 		const wbg::Tile Td = Game->Core().tile(HoverTile.X, HoverTile.Y);
 		if (Td.depot) { SetTool(EWbTool::None); Game->OpenPanel(EWbPanel::Depot, Td.depot); return; }

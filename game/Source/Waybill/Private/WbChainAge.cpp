@@ -836,7 +836,7 @@ void FWbChain::FillAge(float Dt)
 		MapWorksLead();     // s3b-game-c1: on a works map, the map's works instead of founding one
 		// s3b-game-c (the blind tester: a station built off the place flashed red, then nothing followed): while that
 		// station stands and the guide still asks for the station it missed, Undo is the lead
-		if (Game && Game->MissStation.X >= 0 && (GuideV.Step == FName(TEXT("serve_camp")) || GuideV.Step == FName(TEXT("serve_works"))))
+		if (Game && Game->MissStation.X >= 0 && FWbTune::Get().F(TEXT("guide.undo_lead"), 0.0f) > 0.5f && (GuideV.Step == FName(TEXT("serve_camp")) || GuideV.Step == FName(TEXT("serve_works"))))     // (off until it has had its run)
 		{
 			if (Game->Core().station_at(Game->MissStation.X, Game->MissStation.Y))
 			{

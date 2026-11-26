@@ -62,7 +62,7 @@ namespace
 			{ TEXT("serve_works"), TEXT("The sawmill takes logs here") }, { TEXT("lay_track"), TEXT("Trains need a way") },
 			{ TEXT("build_depot"), TEXT("Trains are bought here") }, { TEXT("buy_train"), TEXT("An engine pulls the wagons") },
 			{ TEXT("add_wagons"), TEXT("Wagons carry the logs") }, { TEXT("set_orders"), TEXT("Where the train goes") },
-			{ TEXT("cure_orders"), TEXT("A train needs two stops") }, { TEXT("start_train"), TEXT("Send it on its way") },
+			{ TEXT("cure_orders"), TEXT("A train needs two stops") }, { TEXT("start_train"), TEXT("Send it on its way") }, { TEXT("copy_waits"), TEXT("The copy waits here") }, { TEXT("start_copy"), TEXT("Send the copy out") },
 			{ TEXT("first_wait"), TEXT("Planks pay for building") }, { TEXT("second_train"), TEXT("More trains, more planks") },
 			{ TEXT("cure_works"), TEXT("These logs need a sawmill") }, { TEXT("cure_to_depot"), TEXT("Wrong wagons: to the depot") },
 			{ TEXT("cure_wagons"), TEXT("Wagons that fit the load") }, { TEXT("signal_line"), TEXT("Signals keep trains apart") },

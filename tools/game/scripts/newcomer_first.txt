@@ -37,4 +37,11 @@ warp 1
 speed 1
 expect nodeid 1 open
 jshot g1_99_signalling_open
+# s3b-game-c1 (the blind tester, r7: the copy stood unstarted in its depot): the copy's line signalled by the helper,
+# then the copy started from its depot; only then the next goal (a second camp), with two trains running
+xfollowshot g1c second_camp 20
+expect guide second_camp
+expect trains_running 2
+expect pins_safe
+jshot g1_99c_two_trains_running
 quit

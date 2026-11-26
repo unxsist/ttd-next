@@ -241,6 +241,29 @@ void FWbHud::GuideMark()
 {
 	// ui-alive: each ringed place (at most two) arrives with a pop and leaves softly when the step moves on
 	for (int32 i = 0; i < GuideRings.Num(); ++i) { GuideMarkOne(GuideRings[i].At, GuideRings[i].Tiles, i); }
+	// s3b-game-c1 (the blind tester: the copy stood unseen in its depot): a depot with a train waiting in it shows it, a
+	// small count with the engine's picture beside its pin
+	const FWbGuide& Gd = Game->Chain().Guide();
+	if ((Gd.Step == FName(TEXT("copy_waits")) || Gd.Step == FName(TEXT("start_copy"))) && Gd.Rings.Num() > 0 && Gd.Rings[0].Kind == FName(TEXT("depot")) && Game->GetRig())
+	{
+		int32 N = 0;
+		for (const wbg::TrainInfo& I : Game->Core().train_infos()) { N += I.has_engine && I.depot == Gd.Rings[0].Id ? 1 : 0; }
+		FVector2f P;
+		if (N > 0 && Game->GetRig()->Project(Gd.Rings[0].World, P))
+		{
+			P /= Scale;
+			const FWbLook& L = D.L;
+			const FWbRect R(P.X + 26.0f, P.Y - 46.0f, 62.0f, 28.0f);
+			if (InSafeArea(R))
+			{
+				for (const FWbShadowLayer& Sh : L.ShadowTight) { D.Shadow(R, Sh, 6.0f); }
+				D.Fill(R, L.CardSolid, 6.0f);
+				D.Stroke(R, PinColor(), 6.0f, 1.5f, false);
+				D.PictureOr(TEXT("pic_veh_tank_engine"), TEXT("train"), FWbRect(R.X + 4.0f, R.Y + 3.0f, 30.0f, 22.0f));
+				D.TextBox(R.X + 36.0f, R.Y, R.H, FString::FromInt(N), L.Number(15.0f), L.Ink, 22.0f, 0.5f);
+			}
+		}
+	}
 }
 
 void FWbHud::GuideMarkOne(const FVector& MarkAt, const FIntRect& MarkTiles, int32 Index)

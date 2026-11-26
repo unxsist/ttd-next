@@ -115,6 +115,12 @@ void FWbScript::Expect(const TArray<FString>& A)
 		const bool bSame = H && *H == C.hash();
 		Check(W == TEXT("hash") ? bSame : (H && !bSame), Line, FString::Printf(TEXT("%016llx vs %016llx"), (unsigned long long)C.hash(), H ? (unsigned long long)*H : 0ull));
 	}
+	else if (W == TEXT("trains_running"))     // s3b-game-c1: expect trains_running N: at least N engines out of their depots and not stopped
+	{
+		int32 N = 0;
+		for (const wbg::TrainInfo& I : C.train_infos()) { N += I.has_engine && !I.depot && !I.stopped ? 1 : 0; }
+		Check(N >= I(2), Line, FString::Printf(TEXT("%d running"), N));
+	}
 	else if (W == TEXT("trains")) { Check(C.train_count() == I(2), Line, FString::FromInt(C.train_count())); }
 	else if (W == TEXT("bridges")) { Check(int32(C.bridges().size()) == I(2), Line, FString::FromInt(int32(C.bridges().size()))); }
 	else if (W == TEXT("tunnels")) { Check(int32(C.tunnels().size()) == I(2), Line, FString::FromInt(int32(C.tunnels().size()))); }
@@ -406,6 +412,15 @@ bool FWbScript::Run(const FString& Raw)
 				if (bRun) { Do.Append({ TEXT("chain cam hint:0 -40 34"), TEXT("waitsec 1.5"), TEXT("xdrag hintend:0:0 hintend:0:1 16"), TEXT("wait 8") }); Why = TEXT("the dotted way: a drag along its first run"); }
 				else { Do.Append({ TEXT("chain cam hint:0 -40 30"), TEXT("waitsec 1.5"), TEXT("xmouse hintcurve:0"), TEXT("wait 4"), TEXT("xclick"), TEXT("wait 8") }); Why = TEXT("the dotted way: a click on its curve"); }
 			}
+		}
+		else if (Gd.Step == FName(TEXT("signal_line")) && Tool == EWbTool::Signal && T.bSuggest && Gd.Rings.Num() > 0)
+		{
+			// s3b-game-c1: the signals' helper in hand: a click on the pinned piece of the line places what it suggests
+			World(TEXT("ring:0")); Why = TEXT("the signals' helper on the pinned line");
+		}
+		else if (Gd.Step == FName(TEXT("signal_line")) && Tool == EWbTool::Signal && !T.bSuggest)
+		{
+			Do.Append({ TEXT("xmouse ui:sig_suggest"), TEXT("wait 3"), TEXT("xclick"), TEXT("wait 8") }); Why = TEXT("the signals' helper in the fold-out");
 		}
 		else if (TrainRing >= 0 && !(Game->Panel == EWbPanel::Train && Game->PanelId == Gd.Rings[TrainRing].Id))
 		{

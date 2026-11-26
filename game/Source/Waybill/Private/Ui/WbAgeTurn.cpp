@@ -324,9 +324,8 @@ void FWbHud::TurnRings()
 		const float Come = WbEase::Out(FMath::Clamp(Age / 0.6f, 0.0f, 1.0f));
 		const float Fade = FMath::Clamp((Life - Age) / 5.0f, 0.0f, 1.0f) * Come;
 		const float Grow = (16.0f + 6.0f * B) + 40.0f * (1.0f - Come);
-		const FWbRect Ring(Lo.X - Grow, Lo.Y - Grow * 0.6f, Hi.X - Lo.X + 2.0f * Grow, Hi.Y - Lo.Y + 1.2f * Grow);
-		const float Rr = Ring.H * 0.5f;
-		D.Stroke(Ring.Inset(-1.5f), FWbCol(1.0f, 1.0f, 1.0f, (0.3f + 0.2f * B) * Fade), Rr, 4.0f, false);
-		D.Stroke(Ring, L.Accent.WithA((0.6f + 0.35f * B) * Fade), Rr, 2.5f, false);
+		// 3b: no ring on the ground: the pin over the new pit (the guide's one sign)
+		(void)Grow; (void)B;
+		Pin(FVector2f((Lo.X + Hi.X) * 0.5f, Lo.Y - 6.0f), int32(It.Key() % 5), Fade);
 	}
 }

@@ -1,12 +1,12 @@
-# n5-first smoke (the notes of step 2b, "first"): a newcomer's wrong first train is never a dead end.
-# Part 1, a new map: the player's start of 2026-11-23 through the real input (a station by one camp, an L of track to a
-# station by another camp, a depot, a tank engine with four log wagons, orders between the two camps, no sawmill).
-# The train says so (the tray's icon, its mark), the guide alone leads to a sawmill (one click on the ghost), timber
-# comes into the stock. Part 2: the own save (C:\ttd\saves\2026-11-23.wbsave on the build PC): the same.
-# Part 0 (round 2): the whole first chain built by clicking the guide's ghosts alone.
-#   tools/game/run.sh first tools/game/scripts/smoke_first.txt --res 3440x1440 [--packaged]
-# ---- Part 0: the whole first chain by clicking ghosts alone (round 2): the station by the camp, the sawmill, its
-# station, the line, the depot; then the train in the depot's panel by its glowing buttons ----
+# n5-first smoke (the notes of step 2b, "first"): a newcomer's wrong first train is never a dead end. Part 1, a new
+# map: the player's start of 2026-11-23 through the real input (a station by one camp, an L of track to a station by
+# another camp, a depot, a tank engine with four log wagons, orders between the two camps, no sawmill). The train says
+# so (the tray's icon, its mark), the guide alone leads to a sawmill (one click on the ghost), timber comes into the
+# stock. Part 2: the own save (C:\ttd\saves\2026-11-23.wbsave on the build PC): the same. Part 0 (3b: the
+# whole first chain built over the guide's ghosts with the real tools: a click on a ghost picks its tool, the drag (or
+# click) over it builds exactly the ghost. tools/game/run.sh first tools/game/scripts/smoke_first.txt --res 3440x1440
+# [--packaged] ---- Part 0: the whole first chain over the guide's ghosts with the real tools (3b): the station by the
+# camp, the sawmill, its station, the line, the depot; then the train in the depot's panel by its glowing buttons ----
 world camps 1
 world mines 1
 seed 1
@@ -22,8 +22,14 @@ tool none
 xmouse ghost:0
 wait 4
 xclick
+wait 4
+expect tool station
+expect stations 0
+xdrag ghostend:0 ghostend:1 16
 expect exec_ok
 expect stations 1
+wait 4
+tool none
 wait 4
 expect guide place_sawmill
 expect ghost on
@@ -33,8 +39,16 @@ jshot n5_first2_sawmill_ghost
 xmouse ghost:0
 wait 4
 xclick
+wait 4
+expect tool works
+expect works 0
+xmouse ghost:0
+wait 4
+xclick
 expect exec_ok
 expect works 1
+wait 4
+tool none
 wait 4
 expect guide serve_works
 expect cmdghost station
@@ -44,8 +58,13 @@ jshot n5_first2_works_station_ghost
 xmouse ghost:0
 wait 4
 xclick
+wait 4
+expect tool station
+xdrag ghostend:0 ghostend:1 16
 expect exec_ok
 expect stations 2
+wait 4
+tool none
 wait 4
 expect guide lay_track
 expect cmdghost track
@@ -55,7 +74,12 @@ jshot n5_first2_line_ghost
 xmouse ghost:0
 wait 4
 xclick
+wait 4
+expect tool track
+xdrag ghostend:0 ghostend:1 30
 expect exec_ok
+wait 4
+tool none
 wait 4
 expect guide build_depot
 expect cmdghost depot
@@ -65,8 +89,16 @@ jshot n5_first2_depot_ghost
 xmouse ghost:0
 wait 4
 xclick
+wait 4
+expect tool depot
+expect depots 0
+xmouse ghost:0
+wait 4
+xclick
 expect exec_ok
 expect depots 1
+wait 4
+tool none
 wait 4
 expect guide buy_train
 expect cmdghost none

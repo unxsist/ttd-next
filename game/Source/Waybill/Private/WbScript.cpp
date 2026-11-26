@@ -62,7 +62,7 @@ bool FWbScript::Place(const FString& Tok, FVector2f& Out) const
 	}
 	// 2a: camp:<n>, works:<n>, plan:<name>[+dx,dy] (FWbChain::ScriptTile)
 	if (Tok.StartsWith(TEXT("camp:")) || Tok.StartsWith(TEXT("works:")) || Tok.StartsWith(TEXT("plan:")) || Tok.StartsWith(TEXT("ghost:")) || Tok.StartsWith(TEXT("station:")) || Tok.StartsWith(TEXT("ring:"))     // n5-first: ghost:, station:, ring:
-		|| Tok.StartsWith(TEXT("hint:")) || Tok.StartsWith(TEXT("givesst:")) || Tok.StartsWith(TEXT("takesst:")) || Tok.StartsWith(TEXT("depot:")) || Tok.StartsWith(TEXT("claypit:")) || Tok.StartsWith(TEXT("town:")) || Tok.StartsWith(TEXT("pit:")) || Tok.StartsWith(TEXT("mine:")))     // step 3
+		|| Tok.StartsWith(TEXT("hint:")) || Tok.StartsWith(TEXT("hintend:")) || Tok.StartsWith(TEXT("ghostend:")) || Tok.StartsWith(TEXT("hidden:")) || Tok.StartsWith(TEXT("hidhintend:")) || Tok.StartsWith(TEXT("hidcurve:")) || Tok.StartsWith(TEXT("hintcurve:")) || Tok.StartsWith(TEXT("givesst:")) || Tok.StartsWith(TEXT("takesst:")) || Tok.StartsWith(TEXT("depot:")) || Tok.StartsWith(TEXT("claypit:")) || Tok.StartsWith(TEXT("town:")) || Tok.StartsWith(TEXT("pit:")) || Tok.StartsWith(TEXT("mine:")))     // step 3
 	{
 		FVector2D M;
 		if (!Game->GetRig() || !Game->GetLand() || !Game->Chain().ScriptTile(Tok, M)) { return false; }
@@ -217,7 +217,8 @@ bool FWbScript::Run(const FString& Raw)
 		else if (Arg == TEXT("fields")) { AWbWorld::ForceFields = FCString::Atoi(*A[2]); }   // night-fields
 		else if (Arg == TEXT("fake")) { AWbWorld::ForceFake = FCString::Atoi(*A[2]); }
 		else if (Arg == TEXT("camps")) { AWbWorld::ForceCamps = FCString::Atoi(*A[2]); }     // 2a
-		else if (Arg == TEXT("mines")) { AWbWorld::ForceMines = FCString::Atoi(*A[2]); }     // 2b: the first age (with camps)
+		else if (Arg == TEXT("mines")) { AWbWorld::ForceMines = FCString::Atoi(*A[2]); }
+		else if (Arg == TEXT("works")) { AWbWorld::ForceWorks = FCString::Atoi(*A[2]); }     // 3b: works on the map     // 2b: the first age (with camps)
 		else if (Arg == TEXT("cam") && Game->GetRig())
 		{
 			FVector2D M;
@@ -272,6 +273,45 @@ bool FWbScript::Run(const FString& Raw)
 		Send(1, B, Has(TEXT("ctrl")));
 		if (C == TEXT("xclick")) { Send(2, B, Has(TEXT("ctrl"))); Game->bCtrlHeld = false; Wait = 3; }
 	}
+	else if (C == TEXT("xfollowshot") && A.Num() > 3)
+	{
+		// 3b: xfollowshot PREFIX STEP MAX: as xfollowto, a still (PREFIX_NN_<step>) before each step taken
+		const int32 Left = FCString::Atoi(*A[3]);
+		const FName Step = Game->Chain().Guide().Step;
+		if (Step != FName(*A[2]) && Left > 0)
+		{
+			const int32 N = 99 - Left;
+			Lines.Insert({ FString::Printf(TEXT("jshot %s_%02d_%s"), *A[1], N, *Step.ToString()), TEXT("xfollow"), FString::Printf(TEXT("xfollowshot %s %s %d"), *A[1], *A[2], Left - 1) }, At);
+		}
+	}
+	else if (C == TEXT("xplanto") && A.Num() > 2)
+	{
+		// 3b: xplanto STEP MAX: the second and later lines show no ghost; a script builds where the guide's own (kept)
+		// plan has it, with the real tools: the tool picked, a drag over the planned station, the way run by run (a drag a
+		// run, a click a curve), a click on the depot's tile. Until the guide's step is STEP (at most MAX acts).
+		const int32 Left = FCString::Atoi(*A[2]);
+		const FWbGuide& Gd = Game->Chain().Guide();
+		if (Gd.Step != FName(*A[1]) && Left > 0)
+		{
+			TArray<FString> Do;
+			const wbg::CmdKind K = wbg::CmdKind(Gd.HidKind);
+			if (Gd.HidKind != 0 && K == wbg::CmdKind::BuildStation) { Do = { TEXT("tool station"), TEXT("chain cam hidden:0 -40 34"), TEXT("waitsec 1"), TEXT("xdrag hidden:0 hidden:1 16"), TEXT("wait 8") }; }
+			else if (Gd.HidKind != 0 && K == wbg::CmdKind::BuildDepot) { Do = { TEXT("tool depot"), TEXT("chain cam hidden:0 -40 26"), TEXT("waitsec 1"), TEXT("xmouse hidden:0"), TEXT("wait 4"), TEXT("xclick"), TEXT("wait 8") }; }
+			else if (Gd.HidKind != 0) { Do = { TEXT("tool track"), TEXT("chain cam hidden:0 -40 40"), TEXT("waitsec 1"), TEXT("xdrag hidden:0 hidden:1 30"), TEXT("wait 8") }; }
+			else if (Gd.HidHint.Num() > 0)
+			{
+				const FWbGuideCmd& H0 = Gd.HidHint[0];
+				const bool bRun = H0.X != H0.X1 || H0.Y != H0.Y1 || H0.Piece == wbg::PieceWE || H0.Piece == wbg::PieceSN;
+				Do = { TEXT("tool track"), TEXT("chain cam hidhintend:0:0 -40 34"), TEXT("waitsec 1") };
+				if (bRun) { Do.Append({ TEXT("xdrag hidhintend:0:0 hidhintend:0:1 16"), TEXT("wait 8") }); }
+				else { Do.Append({ TEXT("xmouse hidcurve:0"), TEXT("wait 4"), TEXT("xclick"), TEXT("wait 8") }); }
+			}
+			else if (Gd.Step == FName(TEXT("wait_goods")) || Gd.Step == FName(TEXT("first_wait"))) { Do = { TEXT("tool none"), TEXT("speed 4"), TEXT("waitsec 6"), TEXT("speed 1") }; }     // the stock fills, the trains run: Fast
+			else { Do = { TEXT("xfollow") }; }     // nothing planned: what glows (a works' ghost, a depot, a button)
+			Do.Add(FString::Printf(TEXT("xplanto %s %d"), *A[1], Left - 1));
+			Lines.Insert(Do, At);
+		}
+	}
 	else if (C == TEXT("xfollowto") && A.Num() > 2)
 	{
 		// step 3 round 2: xfollowto STEP MAX: xfollow until the guide's step is STEP (at most MAX steps)
@@ -313,15 +353,33 @@ bool FWbScript::Run(const FString& Raw)
 		}
 		else if (Gd.CmdKind != 0)
 		{
+			// 3b: the ghost never builds: with its tool in hand the newcomer builds it as the tool builds, over the ghost
 			if (!T.IsCmdGhostTool()) { Glowing(); Why = TEXT("the ghost: its glowing button"); }
-			else { World(TEXT("ghost:0")); Why = TEXT("the ghost"); }
+			else if (wbg::CmdKind(Gd.CmdKind) == wbg::CmdKind::BuildDepot) { World(TEXT("ghost:0")); Why = TEXT("the depot's ghost: a click on its tile"); }
+			else
+			{
+				Do.Append({ TEXT("chain cam ghost:0 -40 34"), TEXT("waitsec 1.5"), TEXT("xdrag ghostend:0 ghostend:1 16"), TEXT("wait 8") });
+				Why = TEXT("the ghost: a drag over it, end to end");
+			}
 		}
 		else if (Gd.HintCmds.Num() > 0)
 		{
 			if (Tool != EWbTool::Track) { Glowing(); Why = TEXT("the dotted way: the glowing Track button"); }
-			else { World(TEXT("hint:0")); Why = TEXT("the dotted way"); }
+			else
+			{
+				const FWbGuideCmd& H0 = Gd.HintCmds[0];
+				const bool bRun = H0.X != H0.X1 || H0.Y != H0.Y1 || H0.Piece == wbg::PieceWE || H0.Piece == wbg::PieceSN;
+				if (bRun) { Do.Append({ TEXT("chain cam hint:0 -40 34"), TEXT("waitsec 1.5"), TEXT("xdrag hintend:0:0 hintend:0:1 16"), TEXT("wait 8") }); Why = TEXT("the dotted way: a drag along its first run"); }
+				else { Do.Append({ TEXT("chain cam hint:0 -40 30"), TEXT("waitsec 1.5"), TEXT("xmouse hintcurve:0"), TEXT("wait 4"), TEXT("xclick"), TEXT("wait 8") }); Why = TEXT("the dotted way: a click on its curve"); }
+			}
 		}
-		else if (TrainRing >= 0 && !(Game->Panel == EWbPanel::Train && Game->PanelId == Gd.Rings[TrainRing].Id)) { World(FString::Printf(TEXT("ring:%d"), TrainRing)); Why = TEXT("the ringed train"); }
+		else if (TrainRing >= 0 && !(Game->Panel == EWbPanel::Train && Game->PanelId == Gd.Rings[TrainRing].Id))
+		{
+			// a moving train: the engine where it is on the frame of the click (a ring's tiles were last fill's)
+			const uint32 Tid = Gd.Rings[TrainRing].Id;
+			Do.Append({ FString::Printf(TEXT("chain cam train:%u -40 30"), Tid), TEXT("waitsec 1"), TEXT("speed 0"), TEXT("wait 2"), FString::Printf(TEXT("xmouse train:%u"), Tid), TEXT("wait 2"), TEXT("xclick"), TEXT("wait 6"), TEXT("speed 1") });
+			Why = TEXT("the ringed train");
+		}
 		else if (DepotRing >= 0 && !(Game->Panel == EWbPanel::Depot && Game->PanelId == Gd.Rings[DepotRing].Id)) { World(FString::Printf(TEXT("ring:%d"), DepotRing)); Why = TEXT("the ringed depot"); }
 		else { FVector2f P; if (Game->Hud().ControlAt(FName(TEXT("glowing")), P)) { Glowing(); Why = TEXT("the glowing button"); } else { Why = TEXT("nothing glows"); } }
 		UE_LOG(LogWb, Display, TEXT("LogWb: xfollow: guide %s (tool %d, panel %d): %s"), *Gd.Step.ToString(), int32(Tool), int32(Game->Panel), *Why);

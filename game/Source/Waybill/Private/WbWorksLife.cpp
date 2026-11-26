@@ -670,9 +670,9 @@ void AWbWorksLife::Activity()
 		const bool bSource = S.Kind == EWbSiteKind::Camp;
 		// a works works when the game says so; a source cuts or digs while its pile has room; a source asleep (its node
 		// not open) stands still, crane and all
-		C.bWork = !S.bDormant && (S.bWorking || (bSource && Count < Cap));
-		if (S.bDormant) { C.Crane.Want = 0; }
-		C.FadeTo = S.bDormant ? 0.0f : 1.0f;
+		C.bWork = !S.bDormant && !S.bQuiet && (S.bWorking || (bSource && Count < Cap));
+		if (S.bDormant || S.bQuiet) { C.Crane.Want = 0; }
+		C.FadeTo = S.bDormant || S.bQuiet ? 0.0f : 1.0f;     // 3b: a works of the map nobody has fed yet: no crew
 		// life.works_force 1 (measuring and filming only): every place at work and every crane swinging
 		if (FWbTune::Get().F(TEXT("life.works_force"), 0.0f) > 0.5f)
 		{

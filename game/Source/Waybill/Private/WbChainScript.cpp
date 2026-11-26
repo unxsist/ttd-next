@@ -82,6 +82,48 @@ bool FWbChain::ScriptTile(const FString& Tok, FVector2D& Out) const
 		}
 		return false;
 	}
+	if (Tok.StartsWith(TEXT("hidden:")))     // 3b: hidden:E, the guide's kept (not shown) command's start (0) or end (1) tile
+	{
+		if (GuideV.HidKind == 0) { return false; }
+		Out = Tok.Mid(7) == TEXT("1") ? FVector2D(GuideV.HidX1 + 0.5, GuideV.HidY1 + 0.5) : FVector2D(GuideV.HidX + 0.5, GuideV.HidY + 0.5);
+		return true;
+	}
+	if (Tok.StartsWith(TEXT("hidhintend:")) || Tok.StartsWith(TEXT("hidcurve:")))     // 3b: as hintend:/hintcurve: on the kept way
+	{
+		const bool bEnd = Tok.StartsWith(TEXT("hidhintend:"));
+		TArray<FString> P; Tok.Mid(bEnd ? 11 : 9).ParseIntoArray(P, TEXT(":"));
+		const int32 N = P.Num() > 0 ? FCString::Atoi(*P[0]) : 0, E = P.Num() > 1 ? FCString::Atoi(*P[1]) : 0;
+		if (!GuideV.HidHint.IsValidIndex(N)) { return false; }
+		const FWbGuideCmd& G = GuideV.HidHint[N];
+		if (bEnd) { Out = E == 0 ? FVector2D(G.X + 0.5, G.Y + 0.5) : FVector2D(G.X1 + 0.5, G.Y1 + 0.5); return true; }
+		const bool bE = G.Piece == wbg::PieceSE || G.Piece == wbg::PieceNE, bN = G.Piece == wbg::PieceNW || G.Piece == wbg::PieceNE;
+		Out = FVector2D(G.X + (bE ? 0.75 : 0.25), G.Y + (bN ? 0.75 : 0.25));
+		return true;
+	}
+	if (Tok.StartsWith(TEXT("ghostend:")))     // 3b: ghostend:E, the guide's command ghost's start (0) or end (1) tile
+	{
+		if (GuideV.CmdKind == 0) { return false; }
+		Out = Tok.Mid(9) == TEXT("1") ? FVector2D(GuideV.CmdX1 + 0.5, GuideV.CmdY1 + 0.5) : FVector2D(GuideV.CmdX + 0.5, GuideV.CmdY + 0.5);
+		return true;
+	}
+	if (Tok.StartsWith(TEXT("hintend:")))     // 3b: hintend:N:E, the tile at end E (0, 1) of the N-th run of the dotted way
+	{
+		TArray<FString> P; Tok.Mid(8).ParseIntoArray(P, TEXT(":"));
+		const int32 N = P.Num() > 0 ? FCString::Atoi(*P[0]) : 0, E = P.Num() > 1 ? FCString::Atoi(*P[1]) : 0;
+		if (!GuideV.HintCmds.IsValidIndex(N)) { return false; }
+		const FWbGuideCmd& G = GuideV.HintCmds[N];
+		Out = E == 0 ? FVector2D(G.X + 0.5, G.Y + 0.5) : FVector2D(G.X1 + 0.5, G.Y1 + 0.5);
+		return true;
+	}
+	if (Tok.StartsWith(TEXT("hintcurve:")))     // 3b: hintcurve:N, inside the N-th piece's tile, near the corner its curve turns round
+	{
+		const int32 N = FCString::Atoi(*Tok.Mid(10));
+		if (!GuideV.HintCmds.IsValidIndex(N)) { return false; }
+		const FWbGuideCmd& G = GuideV.HintCmds[N];
+		const bool bE = G.Piece == wbg::PieceSE || G.Piece == wbg::PieceNE, bN = G.Piece == wbg::PieceNW || G.Piece == wbg::PieceNE;
+		Out = FVector2D(G.X + (bE ? 0.75 : 0.25), G.Y + (bN ? 0.75 : 0.25));
+		return true;
+	}
 	if (Tok.StartsWith(TEXT("hint:")))     // step 3 round 2: hint:N, the middle of the N-th run of the guide's dotted way
 	{
 		const int32 N = FCString::Atoi(*Tok.Mid(5));
@@ -1024,8 +1066,23 @@ bool FWbChain::FrameCamp(const UWbGame* Game, const FVector2D& Near, FVector2D& 
 	const wbg::Core& C = Game->Core();
 	double BestD = 1e18;
 	FVector2D Camp(0, 0);
+	// 3b (rule 25): on a map with works on it, the core's start camp, and its start sawmill beside it in the view (it
+	// stands where "the town" would: both across the screen)
+	FVector2D NearUse = Near;
+	if (C.works_map() && C.start_camp())
+	{
+		for (const wbg::WorksInfo& W : C.works())
+		{
+			if (W.id == C.start_works()) { NearUse = FVector2D(W.x + W.w * 0.5, W.y + W.h * 0.5); }
+		}
+		for (const wbg::WorksInfo& W : C.works())
+		{
+			if (W.id == C.start_camp()) { Camp = FVector2D(W.x + W.w * 0.5, W.y + W.h * 0.5); BestD = 0.0; }
+		}
+	}
 	for (const wbg::WorksInfo& W : C.works())
 	{
+		if (BestD == 0.0) { break; }
 		if (W.kind != 0) { continue; }
 		const FVector2D P(W.x + W.w * 0.5, W.y + W.h * 0.5);
 		// a camp near the map's edge would put the edge in the first view: those only when there is no other
@@ -1034,9 +1091,9 @@ bool FWbChain::FrameCamp(const UWbGame* Game, const FVector2D& Near, FVector2D& 
 		if (D < BestD) { BestD = D; Camp = P; }
 	}
 	if (BestD > 1e17) { return false; }
-	const FVector2D D = Camp - Near;
+	const FVector2D D = Camp - NearUse;
 	const double Share = FWbTune::Get().F(TEXT("first.camp_share_tiles"), 24.0f);
-	InOutBest = D.Size() <= Share ? Near + D * 0.5 : Camp - D.GetSafeNormal() * FMath::Min(6.0, D.Size() * 0.25);
+	InOutBest = D.Size() <= Share ? NearUse + D * 0.5 : Camp - D.GetSafeNormal() * FMath::Min(6.0, D.Size() * 0.25);
 	// both in view: the camera turned so the camp and the town lie across the screen (the wide way), the turn nearest
 	// the one it had
 	if (InOutYawDeg && D.Size() <= Share && D.Size() > 2.0)

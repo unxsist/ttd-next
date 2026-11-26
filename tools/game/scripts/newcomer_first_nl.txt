@@ -1,0 +1,44 @@
+# Step 3b (game-guide), in Dutch (the player plays in Dutch: a caption that does not fit its card shows): the newcomer's first line, as a newcomer plays it: seed 7 with works on the map (rule 25), real
+# input only, following only what the guide pins (xfollow: the pinned button first; then with the tool in hand the
+# real acts: a drag over the station's ghost end to end, a drag along each run of the way, a click on each curve, a
+# click on the depot's tile; the ringed depot, the glowing tiles and buttons of the depot and train). A still before
+# each step (g1nl_NN_<step>), the wait for timber in it, to the first research node.
+#   tools/game/run.sh nc tools/game/scripts/newcomer_first_nl.txt --res 3440x1440
+action set_lang_nl
+wait 4
+world camps 1
+world mines 1
+world works 1
+newmap_player 7
+waitsec 10
+speed 1
+console wb.CapturePointer 28
+jshot g1nl_00_first_screen
+expect guide serve_camp
+xfollowshot g1nl first_wait 60
+expect guide first_wait
+jshot g1nl_90_first_wait
+# ---- the planks come; the second train costs timber the stock does not have yet: the wait (the pin on the well)
+speed 4
+warp 10
+until made 1 240 900
+warp 1
+speed 1
+waitsec 3
+jshot g1nl_91_goal_one_left
+speed 4
+until stock 1 125 600
+speed 1
+waitsec 3
+jshot g1nl_92_can_pay
+xfollowshot g1nlb none 3
+speed 4
+warp 10
+until nodeid 1 0 600
+warp 1
+speed 1
+expect nodeid 1 open
+jshot g1nl_99_signalling_open
+action set_lang_en
+wait 4
+quit

@@ -455,6 +455,7 @@ void FWbChain::Fill()
 			S.TicksPerUnit = K.ticks_per_unit;
 		}
 		S.bWorking = W.working && !S.bDormant;
+		S.bQuiet = W.quiet; S.bOfMap = !W.founded && !bCamp && W.placed_age > 0;     // 3b
 		S.Made = int32(W.made);
 		// a camp faces its open side (+X of the model, its loading bank) towards the station it sends to; without one,
 		// away from the wood (the side with the fewest trees beside it)

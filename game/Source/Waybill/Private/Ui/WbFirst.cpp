@@ -45,14 +45,57 @@ void FWbHud::GuideCue(const FWbRect& R, float Radius, int32 Index, bool bChevron
 	const float Rd = Radius >= 0.0f ? Radius : GWbTicket ? 2.0f : L.RadiusWell;     // n5-ticket: round the label's cut corners
 	for (FWbShadowLayer Layer : L.PulseGlow) { Layer.C = Layer.C.MulA(0.55f + 0.45f * B); D.Shadow(R, Layer, Rd); }
 	D.Stroke(R.Inset(-3.0f), L.Accent.WithA(0.9f), Rd + 3.0f, 2.0f, false);
+	(void)B;
+	// 3b: the one sign: the pin, its tip on the button's top edge (none on a tile in a grid: it would sit on the one above)
 	if (!bChevron) { return; }
-	// the chevron in a small cream disc, so it reads over grass and water as over a card
-	const float Cs = 16.0f, Dr = 12.0f, Cx = R.X + R.W * 0.5f, Cy = R.Y - 18.0f - 5.0f * B;
-	const FWbRect Disc(Cx - Dr, Cy - Dr, 2.0f * Dr, 2.0f * Dr);
-	for (const FWbShadowLayer& Sh : L.ShadowTight) { D.Shadow(Disc, Sh, Dr); }
-	D.Fill(Disc, L.CardSolid, Dr);
-	D.Stroke(Disc, L.Accent.WithA(0.8f), Dr, 1.5f, false);
-	D.IconBold(FName(TEXT("chevron_down")), Cx - Cs * 0.5f, Cy - Cs * 0.5f + 1.0f, Cs, L.Accent, 0.8f);
+	Pin(FVector2f(R.X + R.W * 0.5f, R.Y - 2.0f), Index);
+}
+
+namespace
+{
+	/** 3b (M14): what each guide step is for, at most five words, never what to click. Dutch through
+	 * WbT (Content/Ui/Lang/nl_3b_guide.txt). The table is the status file's (the notes of step 3b). */
+	FString WbCaptionFor(const FWbGuide& Gd, const FWbChain& Ch, bool bWorksMap)
+	{
+		static const TMap<FName, const TCHAR*> Captions = {
+			{ TEXT("serve_camp"), TEXT("Logs load here") }, { TEXT("place_sawmill"), TEXT("Logs become planks here") },
+			{ TEXT("serve_works"), TEXT("The sawmill takes logs here") }, { TEXT("lay_track"), TEXT("Trains need a way") },
+			{ TEXT("build_depot"), TEXT("Trains are bought here") }, { TEXT("buy_train"), TEXT("An engine pulls the wagons") },
+			{ TEXT("add_wagons"), TEXT("Wagons carry the logs") }, { TEXT("set_orders"), TEXT("Where the train goes") },
+			{ TEXT("cure_orders"), TEXT("A train needs two stops") }, { TEXT("start_train"), TEXT("Send it on its way") },
+			{ TEXT("first_wait"), TEXT("Planks pay for building") }, { TEXT("second_train"), TEXT("More trains, more planks") },
+			{ TEXT("cure_works"), TEXT("These logs need a sawmill") }, { TEXT("cure_to_depot"), TEXT("Wrong wagons: to the depot") },
+			{ TEXT("cure_wagons"), TEXT("Wagons that fit the load") }, { TEXT("signal_line"), TEXT("Signals keep trains apart") },
+			{ TEXT("second_camp"), TEXT("More camps, more logs") }, { TEXT("serve_pit"), TEXT("Coal loads here") },
+			{ TEXT("coal_train"), TEXT("Coal feeds the engines") }, { TEXT("serve_mine"), TEXT("Ore loads here") },
+			{ TEXT("ore_train"), TEXT("Ore for the ironworks") }, { TEXT("place_ironworks"), TEXT("Ore and coal make iron") },
+			{ TEXT("feed_ironworks_ore"), TEXT("The ironworks needs ore") }, { TEXT("feed_ironworks_coal"), TEXT("The ironworks needs coal") },
+			{ TEXT("serve_town"), TEXT("People board here") }, { TEXT("link_towns"), TEXT("People travel between towns") },
+			{ TEXT("passenger_train"), TEXT("Coaches carry the people") }, { TEXT("grow_town"), TEXT("Goods make towns grow") },
+			{ TEXT("more_stations"), TEXT("Reach more places") }, { TEXT("wait_faster"), TEXT("This speeds up the goal") },
+			{ TEXT("choose_node"), TEXT("Choose what comes next") }, { TEXT("serve_clay"), TEXT("Clay loads here") },
+			{ TEXT("place_brickworks"), TEXT("Clay becomes bricks here") }, { TEXT("clay_train"), TEXT("Clay for the brickworks") },
+			{ TEXT("bricks_to_town"), TEXT("Bricks make towns grow") }, { TEXT("place_steelworks"), TEXT("Iron and coal make steel") },
+			{ TEXT("iron_train"), TEXT("Iron for the steelworks") }, { TEXT("feed_steelworks_coal"), TEXT("The steelworks needs coal") },
+		};
+		if (Gd.Step == FName(TEXT("wait_goods")))
+		{
+			// the wait: the good it waits for coming in (its name: the stock's own word)
+			// a whole sentence per good (each language's own verb and order)
+			static const TMap<FName, const TCHAR*> Coming = {
+				{ TEXT("timber"), TEXT("Planks are coming in") }, { TEXT("logs"), TEXT("Logs are coming in") }, { TEXT("coal"), TEXT("Coal is coming in") },
+				{ TEXT("iron_ore"), TEXT("Ore is coming in") }, { TEXT("iron"), TEXT("Iron is coming in") }, { TEXT("clay"), TEXT("Clay is coming in") },
+				{ TEXT("bricks"), TEXT("Bricks are coming in") }, { TEXT("steel"), TEXT("Steel is coming in") },
+			};
+			const FWbGood* G = Ch.Good(Gd.PayGood);
+			const TCHAR* const* C = G ? Coming.Find(G->Id) : nullptr;
+			return WbT(C ? *C : TEXT("Goods coming in"));
+		}
+		// 3b (rule 25): on a map with works on it the first line's sawmill stands there: what it is
+		if (bWorksMap && Gd.LineNo == 1 && Gd.Step == FName(TEXT("serve_works"))) { return WbT(TEXT("Planks are made here")); }
+		if (const TCHAR* const* C = Captions.Find(Gd.Step)) { return WbT(*C); }
+		return FString();
+	}
 }
 
 void FWbHud::FirstRow()
@@ -63,7 +106,9 @@ void FWbHud::FirstRow()
 	const FWbLook& L = D.L;
 	const float Ps = 40.0f, As = 14.0f, Gap = 5.0f, Pad = 10.0f, Bs = 30.0f;
 	const int32 N = Gd.Links.Num();
-	const float Wd = Pad * 2.0f + N * Ps + (N - 1) * (As + 2.0f * Gap) + 12.0f + Bs, Ht = Ps + 2.0f * Pad + 6.0f;
+	const FString Cap = WbCaptionFor(Gd, Game->Chain(), Game->Core().works_map());
+	const float CapH = Cap.IsEmpty() ? 0.0f : 24.0f;     // 3b: the caption under the row
+	const float Wd = Pad * 2.0f + N * Ps + (N - 1) * (As + 2.0f * Gap) + 12.0f + Bs, Ht = Ps + 2.0f * Pad + 6.0f + CapH;
 	const float Bottom = GoalRect.W > 0.0f ? GoalRect.Y - 10.0f : H - L.BarBottom - 150.0f;
 	const FWbRect R(L.Margin - 6.0f, FMath::RoundToFloat(Bottom - Ht), Wd, Ht);
 	FirstRowRect = R;
@@ -101,23 +146,19 @@ void FWbHud::FirstRow()
 		const FName LinkId(*FString::Printf(TEXT("first_link_%d"), i));
 		Ctls.Add({ LinkId, Pr, false, true });
 		Tip(LinkId, Pr, LinkName(Lk.Id), FString());
-		if (bPresent)
-		{
-			const float B = 0.5f + 0.5f * FMath::Sin(float(Now) * 2.0f * PI / 1.4f);
-			const float Dr = 11.0f, Cx2 = Pr.X + Ps * 0.5f, Cy2 = R.Y - 14.0f - 4.0f * B;
-			const FWbRect Disc(Cx2 - Dr, Cy2 - Dr, 2.0f * Dr, 2.0f * Dr);
-			for (const FWbShadowLayer& Sh : L.ShadowTight) { D.Shadow(Disc, Sh, Dr); }
-			D.Fill(Disc, L.CardSolid, Dr);
-			D.Stroke(Disc, L.Accent.WithA(0.8f), Dr, 1.5f, false);
-			D.IconBold(FName(TEXT("chevron_down")), Cx2 - 7.5f, Cy2 - 6.5f, 15.0f, L.Accent, 0.8f);
-		}
 		Cx += Ps;
+	}
+	// 3b: what the step is for, in at most five words, under the row (the link in hand is lit above it)
+	if (!Cap.IsEmpty())
+	{
+		D.Leader(R.X + Pad, R.R() - Pad, R.B() - CapH - 2.0f);
+		D.TextBox(R.X + Pad, R.B() - CapH - 1.0f, CapH, Cap, L.Name(14.0f), L.Ink, R.W - 2.0f * Pad, 0.0f);
 	}
 	// "go there": the camera to the present step's place
 	if (Gd.bGoTo)
 	{
-		D.Divider(Cx + 6.0f, R.Y + 12.0f, R.H - 24.0f);
-		const FWbRect Br(Cx + 12.0f, R.Y + (R.H - Bs) * 0.5f, Bs, Bs);
+		D.Divider(Cx + 6.0f, R.Y + 12.0f, R.H - CapH - 24.0f);
+		const FWbRect Br(Cx + 12.0f, R.Y + (R.H - CapH - Bs) * 0.5f, Bs, Bs);
 		const FName Id(TEXT("guide_go"));
 		const EWbLook S = Hit(Id, Br);
 		D.RoundButton(Br, FName(TEXT("eye")), S);
@@ -247,6 +288,122 @@ void FWbHud::StationReachCard(float X, float& Y)
 	Y = R.B() + 6.0f;
 }
 
+namespace
+{
+	/** 3b: a small card of goods: each good's picture, "have / need" (the need in the refusal tone while short) and a thin
+	 *  bar of how full it is. Engine styling only (the card, the bar); the pictures are the goods' own. */
+	FWbRect WbShortCard(FWbDraw& D, const FWbLook& L, float X, float Y, const TArray<TPair<FName, TPair<int64, int64>>>& Items, float Alpha)
+	{
+		const FWbFont Nf = L.Number(13.0f);
+		const float Ps = 24.0f;
+		float W = 8.0f;
+		TArray<FString> Txt;
+		for (const auto& It : Items) { Txt.Add(FWbDraw::Num(It.Value.Key) + TEXT(" / ") + FWbDraw::Num(It.Value.Value)); W += Ps + 4.0f + D.TextW(Txt.Last(), Nf) + 10.0f; }
+		const FWbRect R(X, Y, W, Ps + 14.0f);
+		D.PushXf(FVector2f(0, 0), 1.0f, FVector2f(0, 0), Alpha);
+		for (const FWbShadowLayer& Sh : L.ShadowTight) { D.Shadow(R, Sh, 4.0f); }
+		D.Fill(R, L.CardSolid, 4.0f);
+		D.Stroke(R, L.Neg.MulA(0.8f), 4.0f, 1.5f, false);
+		float Cx = R.X + 8.0f;
+		for (int32 i = 0; i < Items.Num(); ++i)
+		{
+			D.PictureOr(Items[i].Key, TEXT("goods"), FWbRect(Cx, R.Y + 4.0f, Ps, Ps));
+			Cx += Ps + 4.0f;
+			const float Tw = D.TextW(Txt[i], Nf);
+			D.TextBox(Cx, R.Y + 4.0f, Ps, Txt[i], Nf, L.Ink, Tw + 1.0f, 0.0f);
+			const float Fr = Items[i].Value.Value > 0 ? FMath::Clamp(float(Items[i].Value.Key) / float(Items[i].Value.Value), 0.0f, 1.0f) : 1.0f;
+			const FWbRect Bg(Cx, R.B() - 7.0f, Tw, 3.0f);
+			D.Fill(Bg, L.Neg.MulA(0.18f), 1.5f);
+			D.Fill(FWbRect(Bg.X, Bg.Y, Bg.W * Fr, Bg.H), L.Neg, 1.5f);
+			Cx += Tw + 10.0f;
+		}
+		D.PopXf();
+		return R;
+	}
+}
+
+void FWbHud::GuidePayChip()
+{
+	const FWbGuide& Gd = Game->Chain().Guide();
+	if (Gd.PayGood < 0 || Gd.PayFor.IsNone()) { return; }
+	const FWbGood* G = Game->Chain().Good(Gd.PayGood);
+	if (!G) { return; }
+	// the wait teaches the stock: the pin on the good's well while it fills
+	if (const FWbRect* Wr = StockRects.Find(Gd.PayGood)) { Pin(FVector2f(Wr->X + Wr->W * 0.5f, Wr->B() + 22.0f), 3, 1.0f, true); }     // under the well's count, pointing up
+	// 3b : a clone's wait is a row inside its card (FWbPanels::PayRow)
+	if (Gd.PayFor == FName(TEXT("train_clone")) || Gd.PayFor == FName(TEXT("depot_clone"))) { return; }
+	const float Age = float(FPlatformTime::Seconds() - ShortPopTime);
+	const float Bump = ShortGoods.Contains(Gd.PayGood) && Age >= 0.0f && Age < 0.4f ? 1.0f + 0.22f * FMath::Sin(PI * Age / 0.4f) : 1.0f;
+	TArray<TPair<FName, TPair<int64, int64>>> Items;
+	Items.Add(TPair<FName, TPair<int64, int64>>(G->Picture, TPair<int64, int64>(Gd.PayHave, Gd.PayNeed)));
+	for (const FCtl& C : PrevCtls)
+	{
+		if (C.Id != Gd.PayFor) { continue; }
+		if (C.R.H >= 70.0f)
+		{
+			// a buy tile: a band inside its foot, over the cost chips it already shows
+			const FWbLook& L = D.L;
+			const FWbFont Nf = L.Number(12.0f);
+			const FString Txt = FWbDraw::Num(Gd.PayHave) + TEXT(" / ") + FWbDraw::Num(Gd.PayNeed);
+			const FWbRect Band(C.R.X + 3.0f, C.R.B() - 30.0f, C.R.W - 6.0f, 27.0f);
+			D.PushXf(FVector2f(0.0f, 0.0f), Bump, FVector2f(Band.X + Band.W * 0.5f, Band.Y + Band.H * 0.5f), 1.0f);
+			D.Fill(Band, L.CardSolid, 3.0f);
+			D.Stroke(Band, L.Neg.MulA(0.8f), 3.0f, 1.5f, false);
+			D.PictureOr(G->Picture, TEXT("goods"), FWbRect(Band.X + 3.0f, Band.Y + 2.0f, 19.0f, 19.0f));
+			D.TextBox(Band.X + 25.0f, Band.Y + 2.0f, 19.0f, Txt, Nf, L.Ink, Band.W - 28.0f, 0.0f);
+			const float Fr = Gd.PayNeed > 0 ? FMath::Clamp(float(Gd.PayHave) / float(Gd.PayNeed), 0.0f, 1.0f) : 1.0f;
+			const FWbRect Bg(Band.X + 4.0f, Band.B() - 5.0f, Band.W - 8.0f, 3.0f);
+			D.Fill(Bg, L.Neg.MulA(0.18f), 1.5f);
+			D.Fill(FWbRect(Bg.X, Bg.Y, Bg.W * Fr, Bg.H), L.Neg, 1.5f);
+			D.PopXf();
+			return;
+		}
+		// a bar button: over it (the bar sits low on the screen), else under the control
+		const float Y = C.R.B() + 46.0f > H - 10.0f ? C.R.Y - 44.0f : C.R.B() + 6.0f;
+		D.PushXf(FVector2f(0.0f, 0.0f), Bump, FVector2f(C.R.X + C.R.W * 0.5f, Y + 19.0f), 1.0f);
+		WbShortCard(D, D.L, FMath::Clamp(C.R.X + C.R.W * 0.5f - 60.0f, 6.0f, W - 180.0f), Y, Items, 1.0f);
+		D.PopXf();
+		return;
+	}
+}
+
+void FWbHud::ShortPopDraw()
+{
+	// 3b : at a refused click the missing good's picture rises from the pointer for a second,
+	// its "have / need" under it; the control's own wait (PayRow, the band, the chip) bumps at the same moment
+	const float Age = float(FPlatformTime::Seconds() - ShortPopTime);
+	const float Life = FWbTune::Get().F(TEXT("guide.short_pop_s"), 1.3f);
+	if (Age > Life || Age < 0.0f || ShortPop.Num() == 0) { return; }
+	const FWbLook& L = D.L;
+	const FVector2f P = ShortPopAt / Scale;
+	const float U = Age / Life;
+	const float Rise = 46.0f * (1.0f - FMath::Pow(1.0f - FMath::Min(1.0f, Age / 0.6f), 3.0f));
+	const float A = FMath::Clamp(Age / 0.08f, 0.0f, 1.0f) * FMath::Clamp((1.0f - U) / 0.3f, 0.0f, 1.0f);
+	const float Pop = Age < 0.25f ? 1.0f + 0.3f * FMath::Sin(PI * Age / 0.25f) : 1.0f;
+	const FWbFont Nf = L.Number(13.0f);
+	float Cx = P.X + 14.0f - (ShortPop.Num() - 1) * 26.0f;
+	for (const FShortPop& Sp : ShortPop)
+	{
+		const FWbGood* G = Game->Chain().Good(Sp.Good);
+		if (!G) { continue; }
+		const float Ps = 38.0f;
+		const FVector2f C(Cx, P.Y - 30.0f - Rise);
+		D.PushXf(FVector2f(0.0f, 0.0f), Pop, C, A);
+		const FWbRect Disc(C.X - Ps * 0.5f - 5.0f, C.Y - Ps * 0.5f - 5.0f, Ps + 10.0f, Ps + 10.0f);
+		for (const FWbShadowLayer& Sh : L.ShadowLift) { D.Shadow(Disc, Sh, Disc.W * 0.5f); }
+		D.Fill(Disc, L.CardSolid, Disc.W * 0.5f);
+		D.Stroke(Disc, L.Neg, Disc.W * 0.5f, 2.0f, false);
+		D.PictureOr(G->Picture, TEXT("goods"), FWbRect(C.X - Ps * 0.5f, C.Y - Ps * 0.5f, Ps, Ps));
+		const FString Txt = FWbDraw::Num(Sp.Have) + TEXT(" / ") + FWbDraw::Num(Sp.Need);
+		const float Tw = D.TextW(Txt, Nf);
+		const FWbRect Tag(C.X - Tw * 0.5f - 6.0f, Disc.B() + 2.0f, Tw + 12.0f, 20.0f);
+		D.Fill(Tag, L.CardSolid, 3.0f);
+		D.TextBox(Tag.X + 6.0f, Tag.Y + 1.0f, 18.0f, Txt, Nf, L.Neg, Tw + 1.0f, 0.0f);
+		D.PopXf();
+		Cx += 52.0f;
+	}
+}
+
 void FWbHud::OpenEndMarks()
 {
 	// step 3 round 2 (the newcomer's finding 2): with the Track tool in hand, every platform's open end carries a small
@@ -278,7 +435,9 @@ void FWbHud::GuideToolTarget()
 	// step 3 round 2 (the newcomer's finding 1): the ghost's own tool is in hand and the pointer is elsewhere: the ghost
 	// stays marked where it stands (its ring and chevron), the target of the tool; over it the tool's preview becomes it
 	const FWbTools& T = Game->Tools();
-	if (!T.IsCmdGhostTool() || T.OnCmdGhost() || T.IsDragging()) { return; }
+	// 3b: the ghost stays shown (its tiles outlined, the pin) all the while its tool is in hand, also during a drag: the
+	// drag goes over it, piece by piece
+	if (!T.IsCmdGhostTool()) { return; }
 	const FWbGuide& Gd = Game->Chain().Guide();
 	const FIntRect& R = Gd.CmdTiles;
 	const double Cx = (R.Min.X + R.Max.X) * 0.5, Cy = (R.Min.Y + R.Max.Y) * 0.5;
@@ -312,4 +471,20 @@ void FWbHud::GuideHintLine()
 			D.NewDot(S.X, S.Y, bOn ? 5.5f : 3.5f);     // the shared teal dot with its ivory ring (ticket's look)
 		}
 	}
+}
+
+void FWbHud::GuideCaption()
+{
+	// 3b: the age's leads (no chain row): the caption as a slip on the goal card's top edge
+	const FWbGuide& Gd = Game->Chain().Guide();
+	if (Gd.bFirst || Gd.Step.IsNone() || Gd.bQuiet || GoalRect.W <= 0.0f || Game->Chain().IsSandbox()) { return; }
+	const FString Cap = WbCaptionFor(Gd, Game->Chain(), Game->Core().works_map());
+	if (Cap.IsEmpty()) { return; }
+	const FWbLook& L = D.L;
+	const FWbFont F = L.Name(14.0f);
+	const float Tw = D.TextW(Cap, F) + 24.0f;
+	const FWbRect R(GoalRect.X, GoalRect.Y - 32.0f, Tw, 28.0f);
+	D.Card(R, 4.0f);
+	D.Fill(FWbRect(R.X + 8.0f, R.Y + 11.0f, 6.0f, 6.0f), L.Accent, 3.0f);
+	D.TextBox(R.X + 18.0f, R.Y, R.H, Cap, F, L.Ink);
 }

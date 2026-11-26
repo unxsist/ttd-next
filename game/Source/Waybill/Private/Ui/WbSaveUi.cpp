@@ -164,7 +164,7 @@ void FWbPanels::SaveScreen()
 	if (!GSaving)
 	{
 		FWbAgeSave Rd; Rd.Slot = ReadySlot; Rd.bUsed = true; Rd.Name = WbT(TEXT("The first age, at its gate")); Rows.Insert(Rd, 0);
-		if (FPaths::FileExists(Wb::DataDir() / TEXT("save_s3_age2_late.hex"))) { FWbAgeSave Rl; Rl.Slot = ReadyLate; Rl.bUsed = true; Rl.Name = WbT(TEXT("The second age, its engines")); Rows.Insert(Rl, 1); }
+		if (FPaths::FileExists(Wb::DataDir() / TEXT("save_s3b_age2_engines.hex"))) { FWbAgeSave Rl; Rl.Slot = ReadyLate; Rl.bUsed = true; Rl.Name = WbT(TEXT("The second age, its engines")); Rows.Insert(Rl, 1); }
 		// step 4a (section 14): the third age's two at the head of the load screen
 		if (FWbChain::HasReady3(4)) { FWbAgeSave R3; R3.Slot = Ready3Town; R3.bUsed = true; R3.Name = WbT(TEXT("The third age")); Rows.Insert(R3, 0); }
 		if (FWbChain::HasReady3(3)) { FWbAgeSave R3; R3.Slot = Ready3Turn; R3.bUsed = true; R3.Name = WbT(TEXT("The third age begins")); Rows.Insert(R3, 0); }

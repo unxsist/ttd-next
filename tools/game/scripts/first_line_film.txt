@@ -1,0 +1,19 @@
+# Step 3b (game-guide): a film of the first line built by hand by the scripted newcomer (newcomer_first.txt's acts:
+# the pinned button, then the real tool over the ghost), seed 7 with works on the map, 60 stills a second, the pointer
+# drawn. Cut with tools/trailer/cut.sh to C:\ttd\3b\first_line.mp4.
+#   tools/game/run.sh fl tools/game/scripts/first_line_film.txt --res 3440x1440
+world camps 1
+world mines 1
+world works 1
+newmap_player 7
+waitsec 10
+speed 1
+console wb.CapturePointer 28
+console wb.FilmQuality 85
+waitsec 2
+filmui first_line 58 60
+xfollowto first_wait 60
+expect guide first_wait
+waitsec 3
+filmend
+quit

@@ -64,7 +64,8 @@ jshot age2_smoke_tree2
 action research_close
 wait 4
 bail
-# ---- 3. the brick chain by its ghosts ----
+# ---- 3. the brick chain (3b: past the first line the guide pins the places and shows no ghost of a station, a line
+# or a depot: the player builds them; here at the guide's own kept plan, with the real tools: was "by its ghosts") ----
 # (a second tank engine costs timber and the fixture holds 31: granted by the test hook)
 hook grant timber 300
 expect guide place_brickworks
@@ -76,45 +77,27 @@ tool none
 xmouse ghost:0
 wait 4
 xclick
+wait 4
+expect tool works
+xmouse ghost:0
+wait 4
+xclick
 expect exec_ok
+wait 4
+tool none
 wait 4
 expect guide serve_camp
-expect cmdghost station
-chain cam ghost:0 -40 30
-waitsec 2
-jshot age2_smoke_pit_station_ghost
-xmouse ghost:0
-wait 4
-xclick
-expect exec_ok
-wait 4
+expect cmdghost none
+jshot age2_smoke_pit_pinned
+xplanto serve_works 2
 expect guide serve_works
-expect cmdghost station
-chain cam ghost:0 -40 30
-waitsec 2
-xmouse ghost:0
-wait 4
-xclick
-expect exec_ok
-wait 4
+xplanto lay_track 2
 expect guide lay_track
-expect cmdghost track
-chain cam ghost:0 -40 40
-waitsec 2
-jshot age2_smoke_line_ghost
-xmouse ghost:0
-wait 4
-xclick
-expect exec_ok
-wait 4
+jshot age2_smoke_line_pinned
+xplanto build_depot 12
 expect guide build_depot
-expect cmdghost depot
-chain cam ghost:0 -40 26
-waitsec 2
-xmouse ghost:0
-wait 4
-xclick
-expect exec_ok
+xplanto buy_train 3
+tool none
 wait 4
 expect guide buy_train
 xmouse ring:0
@@ -197,18 +180,21 @@ tool none
 xmouse ghost:0
 wait 4
 xclick
-expect exec_ok
 wait 4
-# its station by the guide's ghost (beside it, or the station of the coal line it stands by): then both its wells red
-# (nothing has come yet: NoInput); the chip and the card show it
-expect guide serve_works
-expect cmdghost station
-chain cam ghost:0 -40 30
-waitsec 2
+expect tool works
 xmouse ghost:0
 wait 4
 xclick
 expect exec_ok
+wait 4
+tool none
+wait 4
+# its station where the guide's kept plan has it (beside it, or the station of the coal line it stands by), built with
+# the Station tool (3b: no ghost past the first line): then both its wells red (nothing has come yet: NoInput)
+expect guide serve_works
+expect cmdghost none
+xplanto serve_camp 1
+tool none
 wait 6
 chain cam works:steelworks -40 30
 waitsec 2

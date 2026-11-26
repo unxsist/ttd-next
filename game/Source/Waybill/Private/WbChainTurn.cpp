@@ -283,7 +283,29 @@ void FWbChain::TickTurn(float Dt)
 			{
 				Tn.bCam2Set = true;
 				const FWbGuide& Gd = GuideV;
-				if ((Gd.bGhost || Gd.CmdKind != 0) && Gd.bGoTo)
+				// 3b (rule 25): on a map with works on it there is no ghost: the glide ends on the nearest works the turn
+				// placed (the brickworks by a clay pit), with that pit in view
+				FVector NewWorks = FVector::ZeroVector; bool bNewWorks = false;
+				if (Game->Core().works_map())
+				{
+					double Bd = 1e30;
+					for (const uint32 Wid : Game->Core().map_works(2))
+					{
+						for (const FWbSite& S : SitesV)
+						{
+							if (S.Kind != EWbSiteKind::Works || S.Id != Wid) { continue; }
+							const double Dd = FVector::Dist2D(S.Anchor, Tn.CamFocus1);
+							if (Dd < Bd) { Bd = Dd; NewWorks = S.Anchor; bNewWorks = true; }
+						}
+					}
+				}
+				if (bNewWorks)
+				{
+					Tn.bCam2 = true;
+					Tn.CamFocus2 = FVector(NewWorks.X, NewWorks.Y, Tn.CamFocus0.Z);
+					Tn.CamDist2 = FMath::Min(Tn.CamDist0, Tn.CamDist0 * 24.0 / FMath::Max(1.0, Tn.CamAcross0));
+				}
+				else if ((Gd.bGhost || Gd.CmdKind != 0) && Gd.bGoTo)
 				{
 					FVector C2 = Gd.GoTo;
 					double Span = 10.0;     // tiles between what must be in view

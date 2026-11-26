@@ -1589,7 +1589,10 @@ void AWbWorld::ApplyOptions(wbg::Core& Core)
 	// 2b (game-age): coal pits and ore mines, and with them the first age's rules (tune.txt world.mines); scripts ask
 	// for them (`world mines 1`), so step 2a's smokes play step 2a's game
 	Core.set_world_mines(ForceMines >= 0 ? ForceMines != 0 : !bScript && Tune.F(TEXT("world.mines"), 1.0f) > 0.5f);
+	// 3b (rule 25): works on the map, founding later (tune.txt world.works); scripts ask for it (`world works 1`)
+	Core.set_world_works(ForceWorks >= 0 ? ForceWorks != 0 : !bScript && Tune.F(TEXT("world.works"), 1.0f) > 0.5f);
 }
+int32 AWbWorld::ForceWorks = -1;     // 3b
 int32 AWbWorld::ForceFake = -1;
 int32 AWbWorld::ForceCamps = -1;     // 2a
 int32 AWbWorld::ForceMines = -1;     // 2b

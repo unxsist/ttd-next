@@ -274,9 +274,24 @@ void FWbHud::GuideMarkOne(const FVector& MarkAt, const FIntRect& MarkTiles, int3
 	{
 		// 3b : a station's pin stands on the platform's own middle, inside its outline (above
 		// it, it floated into the sawmill's yard beside it and read as pointing at the sawmill)
-		FVector2f Mid;
-		const double Mx = 0.5 * (T.Min.X + T.Max.X), My = 0.5 * (T.Min.Y + T.Max.Y);
-		if (Game->GetRig()->Project(Wb::ToUE(Mx, My, Game->GetLand()->SurfaceLevel(Mx, My)) + FVector(0, 0, 300.0), Mid)) { Pin(Mid / Scale, Index); return; }
+		// (s3b-game-c: at the platform's middle its head covered the name sign; it stands a tile in from the end of the
+		// platform farther from the sign on screen, still inside the outline)
+		auto At = [this](double X, double Y, FVector2f& Out) { return Game->GetRig()->Project(Wb::ToUE(X, Y, Game->GetLand()->SurfaceLevel(X, Y)) + FVector(0, 0, 300.0), Out); };
+		const bool bAlongX = T.Width() >= T.Height();
+		const double Cx = 0.5 * (T.Min.X + T.Max.X), Cy = 0.5 * (T.Min.Y + T.Max.Y);
+		const double In = FMath::Min(1.0, 0.25 * (bAlongX ? T.Width() : T.Height()));
+		const double Ax = bAlongX ? T.Min.X + In : Cx, Ay = bAlongX ? Cy : T.Min.Y + In;
+		const double Bx = bAlongX ? T.Max.X - In : Cx, By = bAlongX ? Cy : T.Max.Y - In;
+		FVector2f Pa, Pb, Sg;
+		const bool bA = At(Ax, Ay, Pa), bB = At(Bx, By, Pb);
+		const bool bSign = Game->GetRig()->Project(Site->Anchor, Sg);
+		if (bA || bB)
+		{
+			FVector2f Best = bA ? Pa : Pb;
+			if (bA && bB && bSign) { Best = FVector2f::DistSquared(Pa, Sg) >= FVector2f::DistSquared(Pb, Sg) ? Pa : Pb; }
+			Pin(Best / Scale, Index);
+			return;
+		}
 	}
 	if (Site)
 	{

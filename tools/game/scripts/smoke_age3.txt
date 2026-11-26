@@ -123,16 +123,16 @@ expect lasttrain len = 5
 xmouse ui:depot_open
 xclick
 wait 6
-chain cam plan:oa0 -40 48
+chain cam plan:omid -40 62
 wait 8
 xmouse ui:order_add
 xclick
 wait 4
-xmouse givesst:oil
+xmouse plan:oa1
 wait 4
 xclick
 wait 4
-xmouse takesst:oil
+xmouse plan:ob0
 wait 4
 xclick
 wait 4
@@ -182,14 +182,16 @@ wait 3
 xmouse ui:depot_open
 xclick
 wait 6
+chain cam plan:omid -40 62
+wait 6
 xmouse ui:order_add
 xclick
 wait 4
-xmouse givesst:oil
+xmouse plan:oa1
 wait 4
 xclick
 wait 4
-xmouse takesst:oil
+xmouse plan:ob0
 wait 4
 xclick
 wait 4

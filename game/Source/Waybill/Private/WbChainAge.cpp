@@ -1072,6 +1072,9 @@ void FWbChain::GuardPay()
 	if (Gd.Tile == For || Gd.Tile.ToString().StartsWith(TEXT("works_kind_"))) { Gd.Tile = NAME_None; }
 	if (Gd.Button == For || Gd.Button == FName(TEXT("tool_works"))) { Gd.Button = NAME_None; }
 	Gd.bGhost = false;
+	// s3b-game-c (the blind tester: three pins at once during the wait, the well, a station's name, the Trains button):
+	// one lead, one pin: the wait's pin is the good's well alone (the control keeps its count, unlit)
+	Gd.Button = NAME_None; Gd.Rings.Reset(); Gd.Glow.Reset(); Gd.CmdKind = 0; Gd.CmdGhost = NAME_None; Gd.HintCmds.Reset(); Gd.bHintLine = false;
 	if (const FWbGood* Gg = Good(Gd.PayGood)) { Gd.Good = Gg->Picture; }
 	ShortGoodV = Gd.PayGood;
 	PulseV = Gd.Button;

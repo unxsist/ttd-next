@@ -384,7 +384,15 @@ public:
 					const int32 Gp = Gap(St, Camp);
 					if (Gp < 1 || Gp > Reach) { continue; }
 					// 3b: on the side toward where its line goes (the map's sawmill), when that is known
-					const int32 Score = Gp * 4 + Axis + (Toward ? int32(FVector2D::Distance(FVector2D((St.Min.X + St.Max.X) * 0.5, (St.Min.Y + St.Max.Y) * 0.5), *Toward) * 2.0) : 0);
+					int32 Score = Gp * 4 + Axis + (Toward ? int32(FVector2D::Distance(FVector2D((St.Min.X + St.Max.X) * 0.5, (St.Min.Y + St.Max.Y) * 0.5), *Toward) * 2.0) : 0);
+					// s3b-game-c (the blind tester: the ghost touched the sawmill and the drags along it hit "A works is in the
+					// way"): a tile of air between the platform and any works where the land allows
+					if (Score >= Best) { continue; }
+					{
+						bool bTouch = false;
+						for (int32 Ty = St.Min.Y - 1; Ty <= St.Max.Y && !bTouch; ++Ty) { for (int32 Tx = St.Min.X - 1; Tx <= St.Max.X && !bTouch; ++Tx) { bTouch = Tx >= 0 && Ty >= 0 && Tx < C.width() && Ty < C.height() && C.tile(Tx, Ty).works != 0; } }
+						if (bTouch) { Score += 40; }
+					}
 					if (Score >= Best) { continue; }
 					bool bFree = true;
 					for (int32 Ty = St.Min.Y; Ty < St.Max.Y && bFree; ++Ty) { for (int32 Tx = St.Min.X; Tx < St.Max.X && bFree; ++Tx) { bFree = FreeTile(C, Tx, Ty); } }

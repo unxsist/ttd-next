@@ -1,0 +1,158 @@
+# smoke_age3, part: 3 and 4, the oil line to diesel, the Wagtail, the crawl (the notes of step 4a-third-age section 14; the parts run as separate tickets under eight
+# minutes each, the whole smoke_age3.txt once on the package). Ids as smoke_age3.txt's head.
+#   tools/game/run.sh age3 tools/game/scripts/<this file> --res 3440x1440 [--packaged]
+fixture age2gate
+play
+speed 1
+hook open 20
+waitsec 2
+xkey Escape
+wait 4
+expect age_now = 3
+# ---- 3. the oil line through the real input ----
+chain plan oil
+expect plan o
+bail
+chain cam plan:oa0 -40 24
+wait 6
+jshot age3_smoke_focus_well
+tool station
+chain axis3 oa
+xdrag plan:oa0 plan:oa1 20
+expect exec_ok
+chain axis3 ob
+xdrag plan:ob0 plan:ob1 20
+expect exec_ok
+tool track
+chain cam plan:omid -35 34
+wait 4
+xdrag plan:oline0 plan:oline1 30
+expect exec_ok
+chain lay3 o
+expect exec_ok
+expect exec_ok
+tool depot
+xmouse plan:odepot
+wait 4
+xclick
+expect exec_ok
+tool none
+chain opendepot3 o
+wait 6
+expect panel depot
+xmouse ui:depot_new
+xclick
+wait 4
+xmouse ui:buy_3
+xclick
+wait 4
+expect exec_ok
+xmouse ui:buy_20
+xclick
+wait 3
+xclick
+wait 3
+xclick
+wait 3
+xclick
+wait 3
+expect lasttrain len = 5
+xmouse ui:depot_open
+xclick
+wait 6
+chain cam plan:omid -40 62
+wait 8
+orders3 o
+wait 2
+xmouse ui:train_go
+xclick
+wait 4
+train3 start o
+wait 4
+jshot age3_smoke_oil_train
+speed 4
+warp 20
+waitsec 20
+warp 1
+chain cam plan:omid -35 34
+waitsec 2
+jshot age3_smoke_oil_run1
+warp 20
+waitsec 40
+warp 1
+chain cam plan:omid -35 34
+waitsec 2
+jshot age3_smoke_oil_run2
+warp 20
+until made 10 1 300
+bail
+warp 1
+speed 1
+chain cam plan:ob0 -40 30
+waitsec 2
+jshot age3_smoke_first_diesel
+speed 4
+warp 20
+warp 1
+speed 1
+# (Diesel engines by the hook: its deeds, 150 diesel and six trains running, are the core's pace; the hook spares minutes)
+hook open 23
+wait 6
+expect nodeid 23 open
+expect stock diesel >= 1
+# the Wagtail, bought in the depot's panel (100 steel), takes over the line (one line, no signals: the oil train stops)
+train3 stop o
+hook grant steel 400
+chain opendepot3 o
+wait 6
+expect panel depot
+xmouse ui:depot_new
+xclick
+wait 4
+xmouse ui:buy_15
+xclick
+wait 4
+expect exec_ok
+expect lasttrain at 0 15
+xmouse ui:buy_20
+xclick
+wait 3
+xclick
+wait 3
+xmouse ui:depot_open
+xclick
+wait 6
+chain cam plan:omid -40 62
+wait 6
+orders3 o wagtail
+wait 2
+train3 start wagtail
+wait 4
+speed 4
+waitsec 30
+speed 1
+expect fuel diesel burn > 0
+expect fuel diesel engines >= 1
+chain cam plan:omid -35 14
+waitsec 3
+jshot age3_smoke_wagtail
+# ---- 4. no new diesel: the diesel runs low, the Wagtail crawls, steam runs on ----
+speed 4
+warp 20
+until dieselow 0 1 900
+warp 1
+expect fuel diesel low = 1
+warp 20
+until dieselout 0 1 900
+warp 1
+speed 1
+expect fuel diesel crawling >= 1
+jshot age3_smoke_crawl
+hook grant diesel 200
+speed 4
+waitsec 10
+speed 1
+expect fuel diesel crawling = 0
+savegame slot 1
+expect save slot_1 used
+quit

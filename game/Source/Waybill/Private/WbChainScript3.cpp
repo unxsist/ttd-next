@@ -263,6 +263,7 @@ bool FWbChain::ScriptRun3(const TArray<FString>& A, FString& OutError)
 		// `chain opendepot3 PRE`: the planned line's depot's panel (a click beside a works can land on the works)
 		const FVector2D* P = Plan.Find(A[2] + TEXT("depot"));
 		uint32 Best = 0; double Bd = 2.0;
+		if (A[2] == TEXT("any") && !Game->Core().depots().empty()) { Best = Game->Core().depots().front().id; }     // (any depot: the first)
 		if (P) { for (const wbg::DepotView& Dv : Game->Core().depots()) { const double D = FVector2D::Distance(FVector2D(Dv.x + 0.5, Dv.y + 0.5), *P); if (D < Bd) { Bd = D; Best = Dv.id; } } }
 		if (!Best) { OutError = TEXT("chain opendepot3: no depot there"); return true; }
 		Game->OpenPanel(EWbPanel::Depot, Best);

@@ -1,0 +1,64 @@
+# smoke_age3, part: 5, cement (the notes of step 4a-third-age section 14; the parts run as separate tickets under eight
+# minutes each, the whole smoke_age3.txt once on the package). Ids as smoke_age3.txt's head.
+#   tools/game/run.sh age3 tools/game/scripts/<this file> --res 3440x1440 [--packaged]
+fixture age2gate
+play
+speed 1
+hook open 20
+waitsec 2
+xkey Escape
+wait 4
+expect age_now = 3
+hook grant steel 600
+# ---- 5. Cement: the padlock goes, a clay train, a coal train of its own ----
+hook open 24
+wait 10
+expect nodeid 24 open
+expect works cement_works asleep 0
+hook grant timber 600
+chain plan clay3
+expect plan c
+tool station
+chain axis3 ca
+xdrag plan:ca0 plan:ca1 20
+chain axis3 cb
+xdrag plan:cb0 plan:cb1 20
+tool track
+xdrag plan:cline0 plan:cline1 30
+chain lay3 c
+tool depot
+xmouse plan:cdepot
+xclick
+tool none
+line3 c 0 10 4
+speed 4
+warp 20
+until cementlacks 0 2 300
+warp 1
+speed 1
+expect lacksgood cement_works coal 1
+jshot age3_smoke_lacks_coal
+chain plan coal3
+tool station
+chain axis3 ka
+xdrag plan:ka0 plan:ka1 20
+chain axis3 kb
+xdrag plan:kb0 plan:kb1 20
+tool track
+xdrag plan:kline0 plan:kline1 30
+chain lay3 k
+tool depot
+xmouse plan:kdepot
+xclick
+tool none
+line3 k 0 6 4
+speed 4
+warp 20
+until made 11 1 600
+warp 1
+speed 1
+expect stock cement >= 1
+chain cam works:cement_works -40 30
+waitsec 2
+jshot age3_smoke_cement
+quit

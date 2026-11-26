@@ -1,0 +1,61 @@
+# smoke_age3, part: 1 and 2, the turn (the notes of step 4a-third-age section 14; the parts run as separate tickets under eight
+# minutes each, the whole smoke_age3.txt once on the package). Ids as smoke_age3.txt's head.
+#   tools/game/run.sh age3 tools/game/scripts/<this file> --res 3440x1440 [--packaged]
+bail
+play
+speed 1
+expect age_now = 2
+expect sandbox off
+chain cam town:big -40 40
+waitsec 3
+jshot age3_smoke_before
+# ---- 1. Fast until the gate opens ----
+speed 4
+warp 8
+until agenow 3 0 600
+warp 1
+speed 1
+# ---- 2. Esc one second into the event ----
+waitsec 1
+expect turn on = 1
+expect turn age = 2
+jshot age3_smoke_event_1s
+xkey Escape
+wait 3
+expect turn skipped = 1
+wait 3
+expect turn on = 0
+expect screen none
+expect camfocus <= 20
+jshot age3_smoke_skipped
+xmouse ui:tool_track
+wait 3
+xclick
+wait 3
+expect tool track
+xkey Escape
+wait 3
+expect tool none
+# ---- 1. the state after the turn ----
+expect age_now = 3
+expect nodeid 21 open
+expect nodeid 23 selected
+expect works oil_well count >= 4
+expect works oil_well count <= 6
+expect works refinery count >= 2
+expect works cement_works count >= 2
+expect works cement_works asleep 1
+expect houses age3 >= 1
+expect stock_ui intray diesel 1
+expect tray store 2
+expect signals light 1
+expect cue music/age_turn >= 1
+expect default_materials_max 0
+action research_open
+wait 6
+expect research_page = 3
+jshot age3_smoke_tree3
+action research_close
+wait 4
+bail
+quit

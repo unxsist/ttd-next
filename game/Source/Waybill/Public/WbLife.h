@@ -45,7 +45,7 @@ public:
 	/** Wind as a world velocity (cm/s) at the given height factor (1 near the ground). */
 	static FVector WindVelocity(float Scale);
 
-	struct FSprite { FVector P; float Size; float Spin; float Alpha; int32 Frame; FLinearColor Color; };
+	struct FSprite { FVector P; float Size; float Spin; float Alpha; int32 Frame; FLinearColor Color; uint64 Key = 0; };     // s3b-sharp: Key, one creature
 
 private:
 	struct FPuff { FVector P, V; float Age, Life, Size, Grow, Spin, SpinRate; int32 Frame; float Col = 0.0f;   // Col (art-rail): seconds it rises as a column
@@ -67,6 +67,14 @@ private:
 	double Ground(double X, double Y) const;
 	/** Close to the ground: butterflies fluttering round their spots, leaves carried on the gusts. */
 	void Small(float Dt);
+	/** s3b-sharp: butterflies and leaves, one small component each with its quad fixed and the component moved, so the
+	 *  renderer writes their motion vectors (as one mesh rebuilt every frame they had none, and TSR smeared them behind a
+	 *  passing wagon). fix.small_motion 0: the one rebuilt mesh, as before. */
+	void PlaceSmall(const TArray<FSprite>& S);
+	struct FSmallOne { int32 Ix = INDEX_NONE; int32 Frame = -1; uint8 A = 0; float Size = 0.0f; bool bSeen = false; };
+	TMap<uint64, FSmallOne> SmallOnes;
+	UPROPERTY(Transient) TArray<TObjectPtr<UProceduralMeshComponent>> SmallPool;
+	TArray<int32> SmallFree;
 
 	UPROPERTY(Transient) TObjectPtr<UProceduralMeshComponent> SteamMesh;
 	UPROPERTY(Transient) TObjectPtr<UProceduralMeshComponent> ShadowMesh;
@@ -80,7 +88,8 @@ private:
 	FWbMotion BirdMotion;     // fix-2a: last frame's transforms (motion vectors)
 	UPROPERTY(Transient) TObjectPtr<UProceduralMeshComponent> SmallMesh;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> SmallMat;
-	struct FLeaf { FVector P, V; float Age, Life, Spin, SpinRate; int32 Frame; };
+	struct FLeaf { FVector P, V; float Age, Life, Spin, SpinRate; int32 Frame; uint32 Id = 0; };
+	uint32 LeafSerial = 0;     // s3b-sharp
 	TArray<FLeaf> Leaves;
 	float LeafDebt = 0.0f;
 

@@ -616,7 +616,7 @@ void AWbLife::Small(float Dt)
 				P.Z = G + 130.0 + 60.0 * FMath::Sin(Tt * 5.0);
 				const double Dx = 900.0 * 1.3 * FMath::Cos(Tt * 1.3) + 400.0 * 3.1 * FMath::Cos(Tt * 3.1), Dy = -900.0 * 1.1 * FMath::Sin(Tt * 1.1) + 300.0 * 2.7 * FMath::Cos(Tt * 2.7);
 				const int32 Frame = FMath::Frac(Clock * 7.0 + Ph) < 0.5 ? 2 : 3;
-				S.Add(FSprite{ P, Size, float(FMath::Atan2(Dy, Dx)) + HALF_PI, Near, Frame, FLinearColor::White });
+				S.Add(FSprite{ P, Size, float(FMath::Atan2(Dy, Dx)) + HALF_PI, Near, Frame, FLinearColor::White, (uint64(uint32(Cx)) << 32) | uint64(uint32(Cy)) });
 			}
 		}
 	}
@@ -635,6 +635,7 @@ void AWbLife::Small(float Dt)
 			L.Age = 0.0f; L.Life = Rng.FRandRange(5.0f, 8.0f);
 			L.Spin = Rng.FRandRange(0.0f, 2.0f * PI); L.SpinRate = Rng.FRandRange(-3.0f, 3.0f);
 			L.Frame = Rng.RandRange(0, 1);
+			L.Id = ++LeafSerial;     // s3b-sharp
 			Leaves.Add(L);
 		}
 	}
@@ -651,9 +652,63 @@ void AWbLife::Small(float Dt)
 		L.Spin += L.SpinRate * Dt;
 		if (L.Age >= L.Life || L.P.Z < Ground(L.P.X, L.P.Y) + 5.0) { Leaves.RemoveAtSwap(i, 1, EAllowShrinking::No); continue; }
 		const float A = Near * Smooth(0.0f, 0.6f, L.Age) * (1.0f - Smooth(L.Life - 1.2f, L.Life, L.Age));
-		S.Add(FSprite{ L.P, LeafSize, L.Spin, A, L.Frame, FLinearColor::White });
+		S.Add(FSprite{ L.P, LeafSize, L.Spin, A, L.Frame, FLinearColor::White, (1ull << 63) | uint64(L.Id) });
 	}
-	BuildFlat(SmallMesh, SmallMat, S);
+	if (FWbTune::Get().F(TEXT("fix.small_motion"), 1.0f) > 0.5f && SmallMat)
+	{
+		if (SmallMesh->GetNumSections() > 0) { SmallMesh->ClearAllMeshSections(); }
+		PlaceSmall(S);
+	}
+	else
+	{
+		PlaceSmall(TArray<FSprite>());
+		BuildFlat(SmallMesh, SmallMat, S);
+	}
+}
+
+void AWbLife::PlaceSmall(const TArray<FSprite>& S)
+{
+	for (TPair<uint64, FSmallOne>& O : SmallOnes) { O.Value.bSeen = false; }
+	for (const FSprite& Sp : S)
+	{
+		bool bNew = false;
+		if (!SmallOnes.Contains(Sp.Key))
+		{
+			int32 Ix = SmallFree.Num() ? SmallFree.Pop(EAllowShrinking::No) : INDEX_NONE;
+			if (Ix == INDEX_NONE) { Ix = SmallPool.Add(NewMesh(this, RootComponent)); }
+			FSmallOne One; One.Ix = Ix;
+			SmallOnes.Add(Sp.Key, One);
+			bNew = true;
+		}
+		FSmallOne& O = SmallOnes[Sp.Key];
+		UProceduralMeshComponent* C = SmallPool[O.Ix];
+		const uint8 A = uint8(FMath::Clamp(Sp.Alpha, 0.0f, 1.0f) * 255.0f + 0.5f);
+		// the quad in the component's own frame (as BuildFlat's, turned by the component's yaw); rebuilt only when its wing
+		// frame, fade or size changes, so the proxy lives on and keeps the previous transform
+		if (bNew || O.Frame != Sp.Frame || O.A != A || O.Size != Sp.Size)
+		{
+			const float H = Sp.Size * 0.5f, U0 = (Sp.Frame % 2) * 0.5f, V0 = (Sp.Frame / 2 % 2) * 0.5f;
+			const TArray<FVector> Pos = { FVector(-H, -H, 0.0), FVector(H, -H, 0.0), FVector(H, H, 0.0), FVector(-H, H, 0.0) };
+			const TArray<FVector> Nrm = { FVector::UpVector, FVector::UpVector, FVector::UpVector, FVector::UpVector };
+			const TArray<FVector2D> Uv = { FVector2D(U0, V0), FVector2D(U0 + 0.5f, V0), FVector2D(U0 + 0.5f, V0 + 0.5f), FVector2D(U0, V0 + 0.5f) };
+			const FColor Cl(255, 255, 255, A);
+			const TArray<FColor> Col = { Cl, Cl, Cl, Cl };
+			if (C->GetNumSections() > 0 && C->GetProcMeshSection(0) && C->GetProcMeshSection(0)->ProcVertexBuffer.Num() == 4) { C->UpdateMeshSection(0, Pos, Nrm, Uv, Col, TArray<FProcMeshTangent>()); }
+			else { C->CreateMeshSection(0, Pos, TArray<int32>{ 0, 2, 1, 0, 3, 2 }, Nrm, Uv, Col, TArray<FProcMeshTangent>(), false); C->SetMaterial(0, SmallMat); }
+			O.Frame = Sp.Frame; O.A = A; O.Size = Sp.Size;
+		}
+		C->SetWorldLocationAndRotation(Sp.P, FRotator(0.0, FMath::RadiansToDegrees(Sp.Spin), 0.0));
+		// shown again after a rest: a fresh proxy, no streak from where it rested
+		if (bNew) { C->SetVisibility(true); }
+		O.bSeen = true;
+	}
+	for (auto It = SmallOnes.CreateIterator(); It; ++It)
+	{
+		if (It.Value().bSeen) { continue; }
+		if (UProceduralMeshComponent* C = SmallPool[It.Value().Ix]) { C->SetVisibility(false); }
+		SmallFree.Add(It.Value().Ix);
+		It.RemoveCurrent();
+	}
 }
 
 void AWbLife::Tick(float Dt)

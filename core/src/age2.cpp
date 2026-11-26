@@ -268,6 +268,13 @@ void run_turn(State& s) {
     }
   // 3b: and the new age's works (brickworks, steelworks; 4a: refineries, cement works) on a works map (mapworks.cpp)
   place_age_works(s, to, nullptr);
+  {  // 4a (s4a-core-e): the new sources and works keep a side a plain station builds on; the turn's focus pair face
+    std::vector<uint32_t> ids = pits;
+    for (const WorksData& w : s.works)
+      if (w.map_age == to) ids.push_back(w.id);
+    const TurnFocus f = focus_of(s);
+    dress_station_sides(s, ids, f.works, f.source, true);
+  }
   // 4. towns re-dress (4a: every house of the first age, rule 26)
   for (Town& tw : s.towns) {
     const int n = to == 2 ? redress_town(s, tw) : redress_town3(s, tw);

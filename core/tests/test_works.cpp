@@ -150,8 +150,12 @@ TEST(works_map_keeps_the_land_towns_and_sources_of_its_seed) {
     for (size_t i = 0; i < a.size() && i < b.size(); ++i) CHECK(a[i].id == b[i].id && a[i].tile == b[i].tile);
     CHECK_EQ(with.towns().size(), without.towns().size());
     for (size_t i = 0; i < with.towns().size(); ++i) CHECK(with.towns()[i].houses == without.towns()[i].houses);
-    // every tile away from the works is as without them (the works' own tiles are levelled and cleared)
+    // every tile away from the works is as without them (the works' own tiles are levelled and cleared; s4a-core-e: a
+    // strip beside a works or source with no side for a station is levelled, up to kSideStationTiles along and one out,
+    // and the tiles round its points)
     int differ = 0;
+    const std::vector<WorksView> all = works(with);
+    const int m = kSideStationTiles;
     for (int y = 0; y < 128; ++y)
       for (int x = 0; x < 128; ++x) {
         bool near_works = false;
@@ -160,6 +164,8 @@ TEST(works_map_keeps_the_land_towns_and_sources_of_its_seed) {
           works_view(with, id, w);
           near_works = near_works || (x >= w.tile.x - 1 && x <= w.tile.x + w.w && y >= w.tile.y - 1 && y <= w.tile.y + w.h);
         }
+        for (const WorksView& w : all)
+          near_works = near_works || (x >= w.tile.x - m && x < w.tile.x + w.w + m && y >= w.tile.y - m && y < w.tile.y + w.h + m);
         if (near_works) continue;
         const TileInfo p = with.tile({x, y}), q = without.tile({x, y});
         if (p.kind != q.kind || p.trees != q.trees || with.corner_height({x, y}, Corner::SW) != without.corner_height({x, y}, Corner::SW) ||
@@ -510,4 +516,70 @@ TEST(works_every_station_takes_coal_once_coal_is_in_play) {
   CHECK(!takes_coal());  // before Coal: no coal in play
   CHECK(testhook::open_node(sim, kNodeCoal));
   CHECK(takes_coal());
+}
+
+// s4a-core-e : every source and works the map maker or a turn places keeps, on at least
+// one side, a strip where a plain station of four platform tiles along that side builds as the land stands; the start
+// camp and start sawmill, and each turn's focus works and source, on the side facing the other. On the four seeds.
+TEST(works_every_placed_works_has_a_station_side) {
+  for (uint32_t seed : {1u, 3u, 7u, 36u}) {
+    Sim sim;
+    sim.new_game(seed, 128, 128, works_opts());
+    auto centre = [&](uint32_t id) {
+      for (const WorksView& w : works(sim))
+        if (w.id == id) return TileXY{w.tile.x + w.w / 2, w.tile.y + w.h / 2};
+      return TileXY{-1, -1};
+    };
+    // every works standing (first) or placed since `before` (a turn) builds its station; the pair faces each other
+    auto check = [&](const std::vector<uint32_t>& ids, uint32_t pa, uint32_t pb, const char* when) {
+      int n = 0;
+      for (uint32_t id : ids) {
+        const TileXY other = centre(id == pa ? pb : pa);
+        const bool paired = (id == pa || id == pb) && pa && pb;
+        const StationSide sd = works_station_side(sim, id, paired ? &other : nullptr);
+        if (!sd.ok) std::printf("  seed %u %s: works %u has no station side%s\n", seed, when, id, paired ? " facing its pair" : "");
+        CHECK(sd.ok);
+        if (!sd.ok) continue;
+        CHECK_EQ(std::abs(sd.b.x - sd.a.x) + std::abs(sd.b.y - sd.a.y) + 1, kSideStationTiles);
+        CHECK(sim.test(BuildStation{sd.a, sd.b, sd.axis}).ok);
+        ++n;
+      }
+      // and the pair's first station is built for real, then serves its works
+      if (pa && pb) {
+        const TileXY other = centre(pb);
+        const StationSide sd = works_station_side(sim, pa, &other);
+        Sim copy;
+        CHECK(copy.load(sim.save()));
+        const Outcome o = copy.exec(BuildStation{sd.a, sd.b, sd.axis});
+        CHECK(o.ok);
+        bool reaches = false;
+        for (uint32_t w : station_goods(copy, o.station).reaches) reaches = reaches || w == pa;
+        CHECK(reaches);
+      }
+      return n;
+    };
+    std::vector<uint32_t> all;
+    for (const WorksView& w : works(sim)) all.push_back(w.id);
+    CHECK(check(all, start_camp(sim), start_works(sim), "new game") > 10);
+    // the second age's turn: its clay pits and works
+    std::vector<uint32_t> before = all;
+    CHECK(testhook::open_node(sim, kNodeNextAge));
+    CHECK_EQ(age_number(sim), 2);
+    std::vector<uint32_t> fresh;
+    for (const WorksView& w : works(sim))
+      if (std::find(before.begin(), before.end(), w.id) == before.end()) fresh.push_back(w.id);
+    TurnFocus f = turn_focus(sim);
+    CHECK(fresh.size() >= 4 && f.works && f.source);
+    check(fresh, f.works, f.source, "second turn");
+    // the third age's turn: its oil wells and works
+    for (const WorksView& w : works(sim)) before.push_back(w.id);
+    CHECK(testhook::open_node(sim, kNodeThirdAge));
+    CHECK_EQ(age_number(sim), 3);
+    fresh.clear();
+    for (const WorksView& w : works(sim))
+      if (std::find(before.begin(), before.end(), w.id) == before.end()) fresh.push_back(w.id);
+    f = turn_focus(sim);
+    CHECK(fresh.size() >= 6 && f.works && f.source);
+    check(fresh, f.works, f.source, "third turn");
+  }
 }

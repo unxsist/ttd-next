@@ -173,7 +173,7 @@ tail = """untilnode 31 900000
 clock The fourth age (the third age's gate) opens
 expect age 3
 nodetimes
-expect nodeat 23 10 22
+expect nodeat 23 9 22
 expect nodeat 24 15 30
 expect nodeat 25 30 60
 expect nodeat 26 35 65

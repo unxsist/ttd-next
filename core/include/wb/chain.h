@@ -340,6 +340,17 @@ struct TurnFocus {
   uint32_t works = 0, source = 0, town = 0;
 };
 TurnFocus turn_focus(const Sim& sim);
+// 4a (s4a-core-e, the guarantee): every source and works the map maker or a turn places keeps, on at
+// least one side, a strip where a plain station of kSideStationTiles platform tiles along that side builds as it stands
+// (no refusal). The first one found: the sides facing `toward` first (with `toward`, only those: dot product > 0), the
+// strip centred on the side first. `ok` false: none (the station's ends and axis are then meaningless).
+constexpr int kSideStationTiles = 4;
+struct StationSide {
+  bool ok = false;
+  TileXY a, b;        // the station's ends (a BuildStation's a and b)
+  Axis axis = Axis::X;
+};
+StationSide works_station_side(const Sim& sim, uint32_t works, const TileXY* toward = nullptr);
 
 // Why nothing happens at a place, for a small picture over it (2a, added). None: all is well, or busy.
 enum class Stall : uint8_t {

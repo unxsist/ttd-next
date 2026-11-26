@@ -1755,6 +1755,31 @@ int main(int argc, char** argv) {
         std::string v;
         ss >> v;
         run(wb::SetSandbox{v != "off" && v != "0"});
+      } else if (op == "sidewhy") {
+        unsigned id = 0;
+        ss >> id;
+        std::printf("%s", wb::detail::station_side_why(sim.state(), id).c_str());
+      } else if (op == "sides") {  // 4a (s4a-core-e): each works' side for a plain station (the focus pairs facing)
+        const wb::detail::State& st = sim.state();
+        const wb::TurnFocus f = wb::turn_focus(sim);
+        int bad = 0;
+        for (const wb::detail::WorksData& wk : st.works) {
+          uint32_t other = 0;
+          if (wk.id == f.works) other = f.source;
+          if (wk.id == f.source) other = f.works;
+          if (wb::age_number(sim) < 2 && wk.id == st.start_camp) other = st.start_works;
+          if (wb::age_number(sim) < 2 && wk.id == st.start_works) other = st.start_camp;
+          wb::TileXY to{};
+          if (const wb::detail::WorksData* o = st.find_works(other))
+            to = {o->tile.x + o->w() / 2, o->tile.y + o->h() / 2};
+          const wb::StationSide sd = wb::works_station_side(sim, wk.id, other ? &to : nullptr);
+          if (!sd.ok) ++bad;
+          std::printf("side: works %u %s at %d %d%s: %s", wk.id, wb::works_kind_info(wb::WorksKind(wk.kind)).key, wk.tile.x,
+                      wk.tile.y, other ? " (facing its pair)" : "", sd.ok ? "ok" : "NONE");
+          if (sd.ok) std::printf(" %d %d - %d %d %s", sd.a.x, sd.a.y, sd.b.x, sd.b.y, sd.axis == wb::Axis::X ? "x" : "y");
+          std::printf("\n");
+        }
+        std::printf("sides: %d without, %u dressed by the map maker\n", bad, st.sides_dressed);
       } else if (op == "works" || op == "unworks") {
         int x = 0, y = 0;
         if (op == "works" && !(ss >> x >> y)) {  // a bare `works`: list them
@@ -1808,6 +1833,33 @@ int main(int argc, char** argv) {
         std::printf("; takes");
         for (wb::Good x : g.takes) std::printf(" %s", wb::good_key(x));
         std::printf("\n");
+      } else if (op == "follow") {  // 4a: follow <train> <ticks> <every>: its speed, tile, slope, state, fuel, load
+        unsigned id = 0;
+        long long n = 0, every = 30;
+        ss >> id >> n >> every;
+        if (every < 1) every = 1;
+        for (long long k = 0; k <= n; ++k) {
+          if (k % every == 0 || k == n) {
+            const std::vector<wb::TrainInfo> all = sim.trains();
+            const wb::TrainInfo* ti = nullptr;
+            for (const wb::TrainInfo& t : all)
+              if (t.id == id) ti = &t;
+            if (!ti) { std::printf("follow: train %u gone\n", id); break; }
+            const wb::TileXY ht = ti->head_tile;
+            const wb::TrainFuel tf = wb::train_fuel(sim, id);
+            int load = 0;
+            for (const wb::VehicleLoad& v : wb::train_cargo(sim, id).vehicles) load += v.amount;
+            const long long kmh = (long long)ti->speed * 36 * 16 * 30 / (wb::kTrackUnit * 10LL);
+            std::printf("follow %llu: train %u at %d %d (corners %d %d %d %d) %lld km/h (top %d, %d kW, %d t) %s st %u%s%s%s "
+                        "load %d, order %d\n",
+                        (unsigned long long)sim.tick(), id, ht.x, ht.y, sim.corner_height(ht, wb::Corner(0)),
+                        sim.corner_height(ht, wb::Corner(1)), sim.corner_height(ht, wb::Corner(2)),
+                        sim.corner_height(ht, wb::Corner(3)), kmh, ti->top_speed_kmh, ti->power_kw, ti->weight_t,
+                        wb::train_status_key(ti->status.key), ti->status.station, ti->standing ? " standing" : "",
+                        tf.crawling ? " CRAWLING" : "", ti->lost ? " LOST" : "", load, ti->current_order);
+          }
+          if (k < n) tick1();
+        }
       } else if (op == "cargo") {
         unsigned id = 0;
         ss >> id;

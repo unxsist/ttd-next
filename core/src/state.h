@@ -7,6 +7,7 @@
 #include <utility>
 #include <vector>
 
+#include "wb/chain.h"
 #include "wb/sim.h"
 
 namespace wb::detail {
@@ -378,6 +379,7 @@ struct State {
   uint8_t coal_low = 0;              // the warning is on (the CoalLow event was sent)
   Recent diesel_burnt_recent, diesel_made_recent;  // 4a: diesel's twins (rule 27)
   uint8_t diesel_out = 0, diesel_low = 0;
+  uint32_t sides_dressed = 0;  // 4a (s4a-core-e): strips the map maker levelled for a station's side (a count to read)
   mutable uint64_t people_rev = ~0ull;                 // State::revision the cache below was built for
   mutable std::map<uint32_t, std::pair<uint32_t, int32_t>> people;  // station -> (its town, houses in reach)
 
@@ -678,6 +680,11 @@ int redress_town3(State& s, Town& tw);       // 4a: the turn into the third age:
 bool house_flats(const State& s, const TileData& d);  // 4a: the house is a block of flats (kHouseFlats)
 int settle_flats(State& s, Town& tw);         // 4a: which of a town's terraces are flats (rule 26); the changes
 void settle_all_flats(State& s);              // 4a: settle_flats for every town
+StationSide station_side(const State& s, const WorksData& w, const TileXY* toward);  // 4a: mapworks.cpp
+void dress_station_side(State& s, uint32_t works, const TileXY* toward, bool live);  // 4a: mapworks.cpp
+void dress_station_sides(State& s, const std::vector<uint32_t>& ids, uint32_t pair_a, uint32_t pair_b, bool live);
+TurnFocus focus_of(const State& s);  // turn_focus on the state (mapworks.cpp)
+std::string station_side_why(const State& s, uint32_t works);  // 4a: the headless tool's `sides why`
 constexpr uint8_t kHouseFlats = 0x80;         // 4a: house_info bit: a block of flats (settle_flats)
 constexpr uint8_t kHouseAge3 = 0x40;          // 4a: house_info bit: built (or re-dressed) in the third age's manner
 uint8_t age_of_kind(WorksKind k);             // the age a works kind belongs to (1 or 2)

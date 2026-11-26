@@ -49,6 +49,7 @@ namespace
 
 bool FWbChain::ScriptTile(const FString& Tok, FVector2D& Out) const
 {
+	if (ScriptTile3(Tok, Out)) { return true; }     // step 4a: focus:<...> (WbChainScript3.cpp)
 	// 2b: a camp is the woodcutters' (Source 0); pit:<n> and mine:<n> the other sources; town:<n> a town's centre;
 	// site:<id> a source or works by the core's id
 	auto Nth = [this](EWbSiteKind K, int32 N, FVector2D& O, int32 Source = 0)

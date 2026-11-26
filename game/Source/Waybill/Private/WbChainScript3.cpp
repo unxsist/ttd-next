@@ -377,6 +377,25 @@ bool FWbChain::ScriptRun3(const TArray<FString>& A, FString& OutError)
 	return false;
 }
 
+bool FWbChain::ScriptTile3(const FString& Tok, FVector2D& Out) const
+{
+	// focus:well | focus:refinery: the turn's focus well or refinery, its middle; focus:wellrow0/1 (refineryrow0/1): the
+	// two ends of a four-tile row just south of its footprint, where a player would drag its station by eye;
+	// focus:wellover0/1 (refineryover0/1): the same row moved one tile north, onto its own tiles (a drag a tile off)
+	if (!Tok.StartsWith(TEXT("focus:"))) { return false; }
+	const FString R = Tok.Mid(6);
+	const bool bWell = R.StartsWith(TEXT("well"));
+	const FWbSite* S = bWell ? (TurnV.FocusSource ? Site(EWbSiteKind::Source, TurnV.FocusSource) : nullptr) : (TurnV.FocusWorks ? Site(EWbSiteKind::Works, TurnV.FocusWorks) : nullptr);
+	if (!S) { for (const FWbSite& X : SitesV) { if (X.KindId == (bWell ? FName(TEXT("oil_well")) : FName(TEXT("refinery")))) { S = &X; break; } } }
+	if (!S) { return false; }
+	const FString Part = R.Mid(bWell ? 4 : 8);
+	const int32 X0 = S->Tiles.Min.X, Y0 = S->Tiles.Min.Y;
+	if (Part.IsEmpty()) { Out = FVector2D((S->Tiles.Min.X + S->Tiles.Max.X) * 0.5, (S->Tiles.Min.Y + S->Tiles.Max.Y) * 0.5); return true; }
+	const int32 Y = Part.StartsWith(TEXT("over")) ? Y0 : Y0 - 1;
+	Out = FVector2D((Part.EndsWith(TEXT("1")) ? X0 + 3 : X0) + 0.5, Y + 0.5);
+	return true;
+}
+
 bool FWbChain::ScriptUntil3(const FString& What, uint32 A, int32 N, bool& bMet) const
 {
 	// step 4a: until dieselow 0 1 SEC (the diesel well warns) | until dieselout 0 1 SEC (it is empty, diesels crawl) |
@@ -490,6 +509,14 @@ bool FWbChain::ScriptExpect3(const TArray<FString>& A, bool& bOk, FString& Found
 		for (const wbg::Bridge& B : Cc.bridges()) { if (B.kind == 2) { ++N; P += int32(Cc.bridge_view(B.id).piers.size()); } }
 		const int64 V = S(2) == TEXT("piers") ? P : N;
 		bOk = Cmp3(V, S(3), I(4)); Found = FString::Printf(TEXT("%d concrete viaducts, %d piers"), N, P);
+		return true;
+	}
+	if (W == TEXT("focus3"))
+	{
+		// expect focus3 wellserved|refineryserved 0|1: the turn's focus well / refinery is in reach of a station
+		const bool bWell = S(2) == TEXT("wellserved");
+		const FWbSite* X = bWell ? (TurnV.FocusSource ? Site(EWbSiteKind::Source, TurnV.FocusSource) : nullptr) : (TurnV.FocusWorks ? Site(EWbSiteKind::Works, TurnV.FocusWorks) : nullptr);
+		bOk = X && X->bServed == (I(3) != 0); Found = X ? (X->bServed ? TEXT("served") : TEXT("not served")) : TEXT("no focus");
 		return true;
 	}
 	if (W == TEXT("camfocus"))

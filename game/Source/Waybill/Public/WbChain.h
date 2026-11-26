@@ -984,6 +984,7 @@ public:
 	bool ScriptRun3(const TArray<FString>& A, FString& OutError);
 	bool PlanBetween(const FWbSite& Si, const FWbSite& Sj, const FString& Pre, FString& OutWhy);
 	bool ScriptUntil3(const FString& What, uint32 A, int32 N, bool& bMet) const;
+	bool ScriptTile3(const FString& Tok, FVector2D& Out) const;     // step 4a: focus:well, focus:refinery, focus:<thing>row0|row1|over0|over1
 	/** Step 4a (section 11): the third age's goal row on the goal card: the oil chain (well, station, tank train, station,
 	 *  refinery, diesel, Wagtail) until a Wagtail runs on diesel, then once Cement is open the cement chain (clay pit,
 	 *  clay train, cement works, coal train, cement) until the first cement. The steps and pins are the guide's own. */

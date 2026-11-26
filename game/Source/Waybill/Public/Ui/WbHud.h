@@ -44,6 +44,8 @@ class WAYBILL_API FWbHud
 {
 public:
 	explicit FWbHud(UWbGame* InGame) : Game(InGame) {}
+	/** 3b: where the guide's pin number I points (for its edge pin's click); false: none. */
+	bool GuidePinAt(int32 I, FVector& Out) const;
 	/** step 3 round 2 (the newcomer's finding 6): a station was built that does not reach the place the guide meant (its
 	 *  badge rings red for a while). */
 	double ReachMissAt = -1e9;
@@ -57,6 +59,18 @@ public:
 	 *  wells pulse red for a moment. */
 	TArray<int32> ShortGoods;
 	double ShortAt = -1e9;
+	/** 3b: a click refused for want of goods, anywhere: at the pointer where it was clicked, each missing good's picture
+	 *  and "have / need" for a moment (ShortPopAt), never a sentence. */
+	struct FShortPop { int32 Good = 0; int64 Have = 0, Need = 0; };
+	TArray<FShortPop> ShortPop;
+	FVector2f ShortPopAt = FVector2f::ZeroVector;
+	double ShortPopTime = -1e9;
+	void ShortPopDraw();
+	/** 3b: the guide's lead waits for goods: beside the control it would light, the good's picture and the count filling. */
+	void GuidePayChip();
+	uint32 LastActKey = 0;
+	double LastActAt = 0.0;     // 3b: the player's last act (a command, a panel, a tool): the third line's pins wait for quiet
+	void GuideCaption();     // 3b: the age's leads: what the step is for, over the goal card
 	bool Init(FString& OutError);
 	/** One frame: lays out and draws everything (device size in pixels), then hands the list to Slate. */
 	void Paint(FSlateWindowElementList& Out, int32& Layer, const FVector2f& Origin, const FVector2f& DeviceSize, float Dt);
@@ -161,6 +175,19 @@ private:
 	void Guide();
 	void GuideMark();     // the marked place in the world: a soft teal ring and a bobbing chevron
 	void GuideMarkOne(const FVector& At, const FIntRect& Tiles, int32 Index);
+	/** 3b: a footprint's border on the land (each tile edge, following the slopes): a dark under-line and a coloured line;
+	 *  returns the topmost screen point (1e9 when nothing showed). */
+	FVector2f OutlineTiles(const FIntRect& Tiles, const FWbCol& Col, float Width);
+	/** 3b: placing a station: the camps and works its reach would serve outline their own tiles (their chips light). */
+	void ReachLitMarks();
+	/** 3b: the pin's one warm colour (nothing else on the map uses it) and its dark edge. */
+	static FWbCol PinColor();
+	static FWbCol PinEdgeColor();
+	/** 3b: the one sign of the guide: a small bright pin bobbing with its tip at Tip (screen, ref px). Engine styling:
+	 *  a teal head with a cream rim and a tapering stem, its shadow on what it points at. */
+	void Pin(FVector2f Tip, int32 Index, float Alpha = 1.0f, bool bUp = false);     // bUp: the head below, the tip pointing up (at the tray)
+	/** 3b: a pin at the screen's edge for a place off screen, an arrow pointing at it; a click flies there (Id). */
+	void PinEdge(FVector2f Toward, FName Id, int32 Index);
 	struct FGuideRing { FVector At = FVector::ZeroVector; FIntRect Tiles; };
 	TArray<FGuideRing> GuideRings;     // 2b: at most two places ringed (game-age's FWbGuide::Rings, or the first chain's own)
 	FName GuideTile;                   // 2b: the tile in the pulsing button's tray

@@ -1,0 +1,19 @@
+# The M14 fixture of the first age (docs/rules/25-works-on-the-map.md, "Old saves"): run with M14's core (main
+# earlier, before works stood on the map), seed 1, world, camps, mines:
+#   wb_headless --seed 1 --towns 1 --rivers 1 --fields 1 --camps 1 --mines 1 --script <this file>
+# The first age's natural play (age-pace.txt) to the tick A goods engine opens (two sawmills and an ironworks the
+# player placed), saved; then nine thousand ticks on, with what that build reached printed for the test.
+stopat 10
+include age-pace.txt
+resume
+save core/out/m14_age1.wbsave
+hash
+stock
+research
+works
+tick 9000
+hash
+stock
+research
+works
+trains

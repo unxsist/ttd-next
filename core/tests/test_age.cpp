@@ -1179,7 +1179,7 @@ TEST(age_save_info_and_bad_bytes) {
   for (int i = 0; i < 4000; ++i) sim.step();
   const std::vector<uint8_t> bytes = sim.save();
   const SaveInfo info = save_info(bytes);
-  CHECK(info.ok && info.format == kSaveFormat && info.age && !info.sandbox && !info.age_closed);
+  CHECK(info.ok && info.format == 5u && info.age && !info.sandbox && !info.age_closed);
   CHECK_EQ(info.ticks, sim.tick());
   CHECK(info.trains == 1 && info.stations == 2 && info.towns == 2);
   CHECK(info.nodes_open == 1 && info.nodes_total == 10 && info.age_number == 1);

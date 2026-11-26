@@ -184,6 +184,32 @@ constexpr int64_t kDeedLongMines = 2;            // ... and ore mines served
 constexpr int64_t kDeedGate2Steel = 2200;        // The third age: steel made ...
 constexpr int64_t kDeedGate2Cities = 2;          // ... served cities (kCityHouses), and every node above open
 
+// ---- works on the map (step 3b; docs/rules/25-works-on-the-map.md): a map made with MapOptions::works ----
+// how many on a 128 x 128 map (in proportion to the area elsewhere, at least one of each)
+constexpr int kMapSawmills = 3;               // the map maker
+constexpr int kMapIronworks = 2;
+constexpr int kMapBrickworks = 2;             // the turn into the second age
+constexpr int kMapSteelworks = 2;
+// where (tiles, the larger of x and y, footprint to footprint)
+constexpr int kWorksInputGap = 8;             // at least this far from every source of a good it takes
+constexpr int kWorksInputReach = 24;          // its nearest source of each input at most this far (dropped if none)
+constexpr int kWorksInputBest = 14;           // the distance to an input the pass likes best
+constexpr int kWorksSpacing = 6;              // at least this far from every other source and works
+constexpr int kWorksApart = 20;               // a works at least this far from every other of its kind
+constexpr int kWorksTownClear = 2;            // no road or house within this many tiles
+constexpr int kWorksTownNear = 6;             // ... and a road or house within this many scores best
+constexpr int kWorksHamletClear = 6;          // no house or road of a hamlet within this many (room for its station)
+constexpr int kWorksTrackClear = 2;           // the turn: no track, station or depot within this many tiles
+constexpr int kStartSawmillMin = 10;          // the start sawmill: this many to ...
+constexpr int kStartSawmillMax = 18;          // ... this many tiles from the start camp, over easy land
+// Founding (node 22): its deeds, and what founding a works costs (free while none of its kind stands)
+constexpr int64_t kDeedFoundingIron = 200;    // iron made ...
+constexpr int64_t kDeedFoundingTrains = 6;    // ... and trains owned
+constexpr int64_t kCostFoundSawmill = 400;    // timber (a tender engine)
+constexpr int64_t kCostFoundIronworks = 400;  // timber
+constexpr int64_t kCostFoundBrickworks = 400; // timber: the first brickworks never waits for bricks
+constexpr int64_t kCostFoundSteelworks = 300; // bricks (as kCostSteelworks)
+
 // ---- goods ----
 
 // Every good the game knows. Ids are stable and never reused; new goods are appended (dozens by the last age).
@@ -253,6 +279,14 @@ const WorksKindInfo& works_kind_info(WorksKind k);
 // The works the player can place now (the Works tool's tray), in kind order. Locked ones are left out.
 std::vector<WorksKind> placeable_works(const Sim& sim);
 
+// 3b (docs/rules/25-works-on-the-map.md): works on the map.
+bool works_map(const Sim& sim);            // the map was made with MapOptions::works (and so is its save)
+uint32_t start_camp(const Sim& sim);       // the camp a player begins at: the first view shows it (0: not a works map)
+uint32_t start_works(const Sim& sim);      // the start sawmill, 10 to 18 tiles from the start camp (0: none found)
+// The works a map pass placed for an age (1: the map maker's sawmills and ironworks; 2: the turn's brickworks and
+// steelworks), in the order placed (the first is the one the turn's glide ends on).
+std::vector<uint32_t> map_works(const Sim& sim, uint8_t age);
+
 // Why nothing happens at a place, for a small picture over it (2a, added). None: all is well, or busy.
 enum class Stall : uint8_t {
   None = 0,
@@ -302,6 +336,11 @@ struct WorksView {
   std::vector<InputView> inputs;  // a works: every good it takes, in its kind's order (empty for a source)
   bool hands_on = false;   // a works: what it makes goes to the stations that reach it (iron from Steel on, ...)
   uint8_t age = 1;         // the age its kind belongs to (clay pits, brickworks, steelworks: 2)
+  // 3b (docs/rules/25-works-on-the-map.md)
+  bool founded = true;     // a works the player placed (removable); false: a works of the map (and every source)
+  uint8_t placed_age = 0;  // a works of the map: the age whose pass placed it (1 the map maker, 2 the turn); 0 founded
+  bool quiet = false;      // a works of the map nobody has fed yet: no smoke, no crew, no sound (wakes with its first
+                           // load and stays awake). Asleep (locked_by, Stall::Asleep) is quiet too.
 };
 std::vector<WorksView> works(const Sim& sim);  // by id
 bool works_view(const Sim& sim, uint32_t id, WorksView& out);
@@ -408,13 +447,15 @@ enum class Unlock : uint8_t {
   SteelWagons = 28,   // goods wagons carry kWagonCapacitySteel
   VeryLongTrains = 29,// trains of up to kWagonsLong wagons
   NextAge2 = 30,      // the second age's gate
+  // 3b (docs/rules/25-works-on-the-map.md)
+  Founding = 31,      // the Works tool: the player may found works of the kinds whose node is open (a works map)
 };
-constexpr int kUnlockCount = 31;
+constexpr int kUnlockCount = 32;
 // "signals", "tender_engine", "long_bridges", "tunnels", "coal_pits", "coal_wagon", "big_stations", "town_supplies",
 // "ore_mines", "ironworks", "ore_wagon", "flat_wagon", "goods_engine", "long_trains", "iron_bridges",
 // "grand_stations", "next_age"; 3: "clay_pits", "brickworks", "clay_wagon", "brick_van", "town_bricks", "steelworks",
 // "iron_rides", "deep_pits", "viaducts", "express_engine", "heavy_engine", "steel_wagons", "very_long_trains",
-// "next_age2"
+// "next_age2"; 3b: "founding"
 const char* unlock_key(Unlock u);
 
 enum class DeedKind : uint8_t {
@@ -495,6 +536,9 @@ constexpr uint32_t kNodeSteelWagons = 18;
 constexpr uint32_t kNodeLongTrains2 = 19;
 constexpr uint32_t kNodeThirdAge = 20;   // the second age's gate
 constexpr uint32_t kNodeOil = 21;        // Later: the third age, shown beyond the gate
+// 3b (docs/rules/25-works-on-the-map.md): only on a map made with MapOptions::works, in the first age's tree (col 3,
+// row 2, after Iron); the first age's gate asks for it open too. A map without works has no node 22.
+constexpr uint32_t kNodeFounding = 22;
 std::vector<NodeView> research_nodes(const Sim& sim);  // by id
 bool research_node(const Sim& sim, uint32_t id, NodeView& out);
 uint32_t selected_node(const Sim& sim);  // 0: none
@@ -556,6 +600,8 @@ enum class ChainEventKind : uint8_t {
   AgeBegan = 12,     // the age `age` began (the event plays); then a SourceWoke per new source, a TownRedressed per
                      // town, and NodeOpened for the age's first node
   TownRedressed = 13,// `town` re-dressed `count` houses in the new age's manner (`tile`: its centre)
+  // 3b (docs/rules/25-works-on-the-map.md): the turn placed a works of the new age on the map (after the SourceWokes):
+  WorksAppeared = 14,// `works` (`tile` its south-west tile, `good` what it makes); also for a sandbox's later ages
 };
 struct ChainEvent {
   uint64_t seq = 0;

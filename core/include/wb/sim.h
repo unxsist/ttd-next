@@ -41,8 +41,13 @@ struct MapOptions {
   // rules: stations gather passengers, towns grow, the stronger engines burn coal, ten research nodes. Only with camps
   // on. Off: the map, the hash and the rules are exactly step 2a's (or older). The game reads world.mines from tune.txt.
   bool mines = false;
+  // 3b (docs/rules/25-works-on-the-map.md): the works stand on the map (sawmills, ironworks; the second age's at its
+  // turn), founding one of your own is a research reward (Founding). Only with mines on. Off: the map, the hash and
+  // the rules are exactly M14's (the player places every works). The game reads world.works from tune.txt.
+  bool works = false;
   friend bool operator==(const MapOptions& a, const MapOptions& b) {
-    return a.towns == b.towns && a.rivers == b.rivers && a.fields == b.fields && a.camps == b.camps && a.mines == b.mines;
+    return a.towns == b.towns && a.rivers == b.rivers && a.fields == b.fields && a.camps == b.camps &&
+           a.mines == b.mines && a.works == b.works;
   }
 };
 

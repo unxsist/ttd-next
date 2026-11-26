@@ -412,6 +412,16 @@ wbg::Result UWbGame::Exec(const wbg::Cmd& Cmd)
 	const wbg::Result R = CoreSim->exec(Cmd);
 	const double TExec1 = FPlatformTime::Seconds();
 	UWbAudio::OnExec(Cmd, R);
+	if (!R.ok && !R.missing.empty() && HudPtr)
+	{
+		// 3b (never a dead end, everywhere): a click refused for want of goods answers at the pointer with the missing
+		// goods' pictures and numbers, and their wells on the tray pulse
+		HudPtr->ShortPop.Reset();
+		HudPtr->ShortGoods.Reset();
+		for (const wbg::GoodShort& Gs : R.missing) { HudPtr->ShortPop.Add({ int32(Gs.good), Gs.have, Gs.need }); HudPtr->ShortGoods.Add(int32(Gs.good)); }
+		HudPtr->ShortPopAt = Pointer;
+		HudPtr->ShortPopTime = HudPtr->ShortAt = FPlatformTime::Seconds();
+	}
 	const double TExec2 = FPlatformTime::Seconds();
 	if (R.ok && IsUndoStep(Cmd))
 	{
@@ -867,7 +877,7 @@ wbg::Result UWbGame::PanelExec(const wbg::Cmd& Cmd)
 		for (const wbg::GoodShort& Gs : R.missing) { HudPtr->ShortGoods.Add(int32(Gs.good)); }
 		HudPtr->ShortAt = FPlatformTime::Seconds();
 	}
-	else if (!R.ok) { HudPtr->Toast(FString(UTF8_TO_TCHAR(R.text.c_str())), 2.5f); }
+	else if (!R.ok && R.missing.empty()) { HudPtr->Toast(FString(UTF8_TO_TCHAR(R.text.c_str())), 2.5f); }
 	else if (!FWbTools::CostText(R).IsEmpty())
 	{
 		// 2a: the goods it cost rise from the depot as a build's do from the pointer (no money any more)
@@ -958,14 +968,19 @@ bool UWbGame::ClickWorld()
 	if (!T.bHover) { return false; }
 	const wbg::Tile Ti = CoreSim->tile(T.HoverTile.X, T.HoverTile.Y);
 	{
-		// n5-first: one click on the guide's ghost builds it (a tile round its footprint counts: a tall ghost)
+		// 3b (M14: "it plays itself"): a ghost never builds. A click on it with no tool in hand picks the tool that builds
+		// it (the works' kind with it); the player then builds it piece by piece, as the tool really builds
 		const FWbGuide& Gd = ChainPtr->Guide();
 		const FIntRect Near(Gd.GhostTiles.Min - FIntPoint(1, 1), Gd.GhostTiles.Max + FIntPoint(1, 1));
-		if (Gd.bGhost && !Gd.bQuiet && Near.Contains(T.HoverTile) && !Ti.depot && !Ti.station) { Action(TEXT("ghost_build")); return true; }
-		// round 2: the station, line or depot ghost (a tile round it counts)
+		if (Gd.bGhost && !Gd.bQuiet && Near.Contains(T.HoverTile) && !Ti.depot && !Ti.station) { Action(TEXT("tool_works")); return true; }
 		const FIntRect NearCmd(Gd.CmdTiles.Min - FIntPoint(1, 1), Gd.CmdTiles.Max + FIntPoint(1, 1));
-		if (Gd.CmdKind != 0 && !Gd.bQuiet && NearCmd.Contains(T.HoverTile) && !Ti.depot && !Ti.station) { Action(TEXT("ghost_build")); return true; }
-		if (T.OnHintLine() && !Ti.depot && !Ti.station) { Action(TEXT("hint_build")); return true; }     // step 3 round 2: the dotted way
+		if (Gd.CmdKind != 0 && !Gd.bQuiet && NearCmd.Contains(T.HoverTile) && !Ti.depot && !Ti.station)
+		{
+			const wbg::CmdKind K = wbg::CmdKind(Gd.CmdKind);
+			Action(K == wbg::CmdKind::BuildStation ? FName(TEXT("tool_station")) : K == wbg::CmdKind::BuildDepot ? FName(TEXT("tool_depot")) : FName(TEXT("tool_track")));
+			return true;
+		}
+		if (T.OnHintLine() && !Ti.depot && !Ti.station) { Action(TEXT("tool_track")); return true; }     // the dotted way: the Track tool
 	}
 	if (Ti.depot) { OpenPanel(EWbPanel::Depot, Ti.depot); return true; }
 	if (Ti.station) { OpenPanel(EWbPanel::Station, Ti.station); return true; }
@@ -1003,6 +1018,12 @@ void UWbGame::Action(FName Id)
 	else if (S == TEXT("dock_close")) { ClosePanel(); }
 	else if (S.StartsWith(TEXT("open_train_"))) { OpenPanel(EWbPanel::Train, uint32(FCString::Atoi(*S.RightChop(11)))); }
 	else if (S.StartsWith(TEXT("open_station_"))) { OpenPanel(EWbPanel::Station, uint32(FCString::Atoi(*S.RightChop(13)))); }
+	else if (S.StartsWith(TEXT("pin_go_")) && Rig && HudPtr)     // 3b: a guide pin at the screen's edge: the camera there
+	{
+		const int32 I = FCString::Atoi(*S.RightChop(7));
+		FVector At;
+		if (HudPtr->GuidePinAt(I, At)) { Rig->Target().Focus.X = At.X; Rig->Target().Focus.Y = At.Y; }
+	}
 	else if (S.StartsWith(TEXT("pit_go_")) && Rig)     // step 3 round 2: a new clay pit's mark at the screen's edge: the camera there
 	{
 		TArray<FString> P; S.RightChop(7).ParseIntoArray(P, TEXT("_"));

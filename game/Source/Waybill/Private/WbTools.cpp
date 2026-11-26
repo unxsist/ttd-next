@@ -151,12 +151,8 @@ bool FWbTools::CommandNow(wbg::Cmd& C, TArray<wbg::PieceRef>& ExtraRed) const
 	}
 	if (Tool == EWbTool::None || (!bHover && !bPinned)) { return false; }
 	// step 3 round 2: the guide's ghost is the target of its own tool: over it, the preview is exactly the ghost
-	if (OnCmdGhost())
-	{
-		const FWbGuide& Gd = Game->Chain().Guide();
-		Out = wbg::Cmd(); Out.kind = wbg::CmdKind(Gd.CmdKind); Out.x = Gd.CmdX; Out.y = Gd.CmdY; Out.x1 = Gd.CmdX1; Out.y1 = Gd.CmdY1; Out.dir = uint8(Gd.CmdDir); Out.piece = uint8(Gd.CmdPiece);
-		return true;
-	}
+	// (3b: no snapping onto the guide's ghost: the preview is what the player drags; the ghost shows where)
+
 	if (!bHover) { return SignalCommand(Out); }
 	const wbg::Core& Core = Game->Core();
 	const int32 Tx = HoverTile.X, Ty = HoverTile.Y;
@@ -610,6 +606,9 @@ FIntRect FWbTools::WorksTiles() const
 void FWbTools::Show(const wbg::Cmd& C, const TArray<wbg::PieceRef>& ExtraRed)
 {
 	wbg::Core& Core = Game->Core();
+	// 3b : the land's tint only once the player drags, never under the guide's
+	// waiting ghost (no tool in hand)
+	Game->GetRail()->bLandTint = Tool != EWbTool::None && (bDragging || Tool == EWbTool::Works);
 	if (Tool == EWbTool::Signal || C.kind == wbg::CmdKind::RemoveSignal) { Game->GetRail()->ClearPreview(); ShowSignal(C); return; }     // 1c (and the one Remove on a signal)
 	Preview = Core.preview(C);
 	if ((C.kind == wbg::CmdKind::PlaceWorks || C.kind == wbg::CmdKind::RemoveWorks) && Game->GetChainDraw())     // 2a: the works' ghost and its reach; the land it would shape
@@ -649,7 +648,7 @@ void FWbTools::Show(const wbg::Cmd& C, const TArray<wbg::PieceRef>& ExtraRed)
 	// 2a: a station being placed shows its reach (the camps and works it would serve lie inside the outline)
 	if (AWbChainDraw* Cd = Game->GetChainDraw())
 	{
-		if (C.kind == wbg::CmdKind::BuildStation && Preview.ok) { Cd->ShowReach(true, FIntRect(FMath::Min(C.x, C.x1), FMath::Min(C.y, C.y1), FMath::Max(C.x, C.x1) + 1, FMath::Max(C.y, C.y1) + 1)); }
+		if (C.kind == wbg::CmdKind::BuildStation && Preview.ok && Tool == EWbTool::Station) { Cd->ShowReach(true, FIntRect(FMath::Min(C.x, C.x1), FMath::Min(C.y, C.y1), FMath::Max(C.x, C.x1) + 1, FMath::Max(C.y, C.y1) + 1)); }
 		else { Cd->ShowReach(false); }
 	}
 	Tag.Reset();
@@ -806,7 +805,7 @@ void FWbTools::Press(bool bCtrl)
 	if (Tool == EWbTool::Works && OnGuideGhost()) { Game->Action(TEXT("ghost_build")); return; }
 	// the station, line or depot ghost and the dotted way: a click on them builds them (on release, on the tile pressed);
 	// a drag that starts beside them stays the player's own drag
-	GhostPress = OnCmdGhost() ? 1 : OnHintLine() ? 2 : 0;
+	GhostPress = 0;     // 3b: the tool builds what is dragged, never the whole ghost (was: a click on the ghost built it)
 	bDragging = true;
 	bCtrlDrag = bCtrl;
 	DragStart = HoverTile;

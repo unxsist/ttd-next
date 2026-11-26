@@ -231,7 +231,7 @@ void AWbChainDraw::Init(UWbGame* InGame)
 	// the reach: a faint teal wash and a thin teal outline (the interface's accent), in the ghost's style
 	ReachMid = UMaterialInstanceDynamic::Create(G, this);
 	ReachMid->SetVectorParameterValue(TEXT("Color"), FWbTune::Get().C(TEXT("chain.reach_color"), FLinearColor(0.30f, 0.78f, 0.74f)));
-	ReachMid->SetScalarParameterValue(TEXT("Opacity"), FWbTune::Get().F(TEXT("chain.reach_opacity"), 0.07f));
+	ReachMid->SetScalarParameterValue(TEXT("Opacity"), FWbTune::Get().F(TEXT("chain.reach_opacity"), 0.0f));
 	ReachLineMid = UMaterialInstanceDynamic::Create(G, this);
 	ReachLineMid->SetVectorParameterValue(TEXT("Color"), FWbTune::Get().C(TEXT("chain.reach_line_color"), FLinearColor(0.36f, 0.86f, 0.80f)));
 	ReachLineMid->SetScalarParameterValue(TEXT("Opacity"), FWbTune::Get().F(TEXT("chain.reach_line_opacity"), 0.75f));
@@ -271,7 +271,7 @@ void AWbChainDraw::ShowReach(bool bShow, FIntRect Area)
 		const FWbTune& Tu = FWbTune::Get();
 		ReachMid->SetVectorParameterValue(TEXT("Color"), bRed ? Tu.C(TEXT("chain.reach_red_color"), FLinearColor(0.80f, 0.22f, 0.16f)) : Tu.C(TEXT("chain.reach_color"), FLinearColor(0.30f, 0.78f, 0.74f)));
 		ReachLineMid->SetVectorParameterValue(TEXT("Color"), bRed ? Tu.C(TEXT("chain.reach_red_color"), FLinearColor(0.80f, 0.22f, 0.16f)) : Tu.C(TEXT("chain.reach_line_color"), FLinearColor(0.36f, 0.86f, 0.80f)));
-		ReachMid->SetScalarParameterValue(TEXT("Opacity"), Tu.F(TEXT("chain.reach_opacity"), 0.07f) * (bRed ? 2.0f : 1.0f));
+		ReachMid->SetScalarParameterValue(TEXT("Opacity"), bRed ? Tu.F(TEXT("chain.reach_red_opacity"), 0.12f) : Tu.F(TEXT("chain.reach_opacity"), 0.0f));
 	}
 	if (!bShow || !SafeGhost())
 	{
@@ -315,8 +315,10 @@ void AWbChainDraw::ShowReach(bool bShow, FIntRect Area)
 		// both windings: seen from above whatever the order
 		I.Append({ Base, Base + 1, Base + 2, Base, Base + 2, Base + 3, Base, Base + 2, Base + 1, Base, Base + 3, Base + 2 });
 	};
-	// the wash: every tile in reach outside the area itself
-	for (int32 Y = Rr.Min.Y; Y < Rr.Max.Y; ++Y)
+	// the wash: every tile in reach outside the area itself (3b: none by default, a thin outline alone; tune
+	// chain.reach_opacity brings it back)
+	const bool bWash = FWbTune::Get().F(TEXT("chain.reach_opacity"), 0.0f) > 0.001f || bRed;
+	for (int32 Y = Rr.Min.Y; bWash && Y < Rr.Max.Y; ++Y)
 	{
 		for (int32 X = Rr.Min.X; X < Rr.Max.X; ++X)
 		{
@@ -328,7 +330,7 @@ void AWbChainDraw::ShowReach(bool bShow, FIntRect Area)
 	ReachComp->SetMaterial(0, ReachMid);
 	// the outline: a thin band just inside the reach's edge, one piece per tile edge so it follows the slopes
 	V.Reset(); I.Reset(); N.Reset(); Uv.Reset(); Col.Reset();
-	const double W = FWbTune::Get().F(TEXT("chain.reach_line_m"), 0.45f) / 16.0;     // tiles
+	const double W = FWbTune::Get().F(TEXT("chain.reach_line_m"), 0.3f) / 16.0;     // tiles
 	for (int32 X = Rr.Min.X; X < Rr.Max.X; ++X)
 	{
 		Quad(P(X, Rr.Min.Y), P(X + 1, Rr.Min.Y), P(X + 1, Rr.Min.Y + W), P(X, Rr.Min.Y + W));
@@ -413,6 +415,7 @@ void AWbChainDraw::TickDraw(float Dt)
 	// step 3 round 2: a station's reach flash: on while it lasts, gone after (unless a tool shows a reach of its own)
 	if (FlashArea.Area() > 0)
 	{
+		if (Game->Tools().GetTool() != EWbTool::Station) { FlashUntil = 0.0; }     // 3b: never during track, depot, orders
 		if (FPlatformTime::Seconds() >= FlashUntil) { const bool bMine = ReachArea == FlashArea; FlashArea = FIntRect(0, 0, 0, 0); if (bMine) { ShowReach(false); } }
 		else if (ReachShown.Area() == 0) { ShowReach(false); }
 	}
@@ -842,8 +845,9 @@ void AWbChainDraw::ShowGhost(bool bShow, int32 Kind, FIntRect Tiles, int32 Turn,
 	const FTransform X = SiteXf(Tiles, Turn);
 	const TCHAR* Model = Kind == 4 ? TEXT("wk_ironworks") : Kind == 6 ? TEXT("wk_brickworks") : Kind == 7 ? TEXT("wk_steelworks") : TEXT("wk_sawmill");     // the core's works kind (1 sawmill, 4 ironworks; step 3: 6 brickworks, 7 steelworks)
 	B.FindOrAdd(bOk ? FName(Model) : FName(*(FString(Model) + TEXT("#red")))).Add(X);
-	// the reach it would have: an outline on the land (ShowReach)
-	ShowReach(true, Tiles);
+	// the reach it would have: an outline on the land (ShowReach); 3b: only while the Works tool is in hand, never under
+	// the guide's waiting ghost
+	if (Game->Tools().GetTool() == EWbTool::Works) { ShowReach(true, Tiles); }
 	if (!SafeGhost()) { return; }     // no ghost material in this checkout: no translucent ghost (never the grey checker)
 	// the ghost components carry the ghost materials
 	for (auto& KV : B)

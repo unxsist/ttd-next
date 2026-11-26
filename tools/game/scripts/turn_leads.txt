@@ -1,0 +1,23 @@
+# Step 3b (game-guide): the turn's first leads on a works map, for review stills: the shipped save "The first age, at
+# its gate" (save_s3b_age1_gate.hex), Fast to the gate, the turn, the guide after it (the goal row alone on the third
+# line; the pins come back after guide.pin_idle_s of nothing done), then the brick line built at the guide's plan.
+#   tools/game/run.sh t2 tools/game/scripts/turn_leads.txt --res 3440x1440
+loadhex save_s3b_age1_gate.hex
+waitsec 6
+console wb.CapturePointer 28
+speed 4
+until agenow 2 0 200
+speed 1
+waitsec 4
+jshot t2_00_turn_glide
+waitsec 7
+jshot t2_01_after_turn_goal_row
+waitsec 47
+jshot t2_02_pins_after_quiet
+xplanto lay_track 6
+jshot t2_03_line_pinned
+xplanto build_depot 14
+jshot t2_04_depot
+xplanto first_wait 20
+jshot t2_05_clay_train_runs
+quit

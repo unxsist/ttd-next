@@ -114,6 +114,8 @@ struct FWbSite
 	TArray<FWbGoodCount> Waiting;
 	bool bServed = false;   // a camp or works within reach of a station's platform; a station that reaches one
 	bool bWorking = false;  // a works turning logs into timber right now (smoke, saw)
+	bool bQuiet = false;    // 3b (rule 25): a works of the map nobody has fed yet: no smoke, no crew, no sound
+	bool bOfMap = false;    // 3b: a works of the map (not founded: cannot be removed)
 	int32 Made = 0;         // a works: goods made in all (its stack grows with it, capped in the drawing)
 	/** Who reaches whom: for a camp or works the stations that serve it; for a station the camps and works it reaches
 	 *  (as FWbSite indices into Sites(), -1 when not in the list). */
@@ -669,6 +671,20 @@ struct FWbGuide
 	FVector2D HintA = FVector2D::ZeroVector, HintB = FVector2D::ZeroVector;
 	TArray<FWbGuideCmd> HintCmds;   // step 3 round 2: the runs and curves of the dotted way (one click on it builds them); empty: none fits
 	uint32 Train = 0;       // the train the step is about (orders, wagons), 0 none
+	/** 3b (never a dead end): the lead's own click was tested and the stock is short: the step became "wait_goods",
+	 *  nothing glows that would be refused; PayFor is the control it would have lit (its chip shows the good and
+	 *  PayHave / PayNeed), PayStep the step it waits to give. PayGood -1: payable (or nothing to pay). */
+	/** 3b (lead, then let go): which line the player is on. 1: the first line, every act shown as a ghost and pinned
+	 *  (the ghost never builds: the player builds it with the tool); 2: the second line, only the two ends pinned, no
+	 *  ghosts; 3: from the third, the goal row alone (the pins come back after guide.pin_idle_s with nothing done). */
+	int32 LineNo = 1;
+	/** 3b: after the first line the guide's own plan is not shown, but kept (scripts build at it: `xplan`): the command
+	 *  ghost and the dotted way it would have shown. */
+	int32 HidKind = 0, HidX = 0, HidY = 0, HidX1 = 0, HidY1 = 0, HidDir = 0, HidPiece = 0;
+	TArray<FWbGuideCmd> HidHint;
+	int32 PayGood = -1;
+	int64 PayHave = 0, PayNeed = 0;
+	FName PayFor, PayStep;
 	FVector GoTo = FVector::ZeroVector;     // where "go there" takes the camera (the ghost, the ring, the train)
 	bool bGoTo = false;
 };
@@ -899,10 +915,14 @@ public:
 	/** step 3 round 2 : the shipped game "The first age, at its gate": step 2b's M11 game,
 	 *  a few game minutes before the first age's gate (the core's fixture bytes), loaded from its own file outside the
 	 *  player's saves (Saved/Ready), never saved into; the camera on its largest town. Fast brings the turn. */
-	bool LoadReadyGate(FString* Why = nullptr, bool bLate = false);     // bLate: "The second age, its engines" (Content/Data/save_s3_age2_late.hex)
+	bool LoadReadyGate(FString* Why = nullptr, bool bLate = false);     // bLate: "The second age, its engines" (Content/Data/save_s3b_age2_engines.hex)
 	bool bReadyCamPending = false;
 	/** step 3 round 2: the good the guide's next purchase lacks (its tray well pulses red); -1 none. Set by the guide. */
 	int32 ShortGoodV = -1;
+	/** 3b: the guide's lead tested against the stock (GuardPay, WbChainAge.cpp): a click that would be refused never glows. */
+	void GuardPay();
+	/** 3b: lead, then let go (LineNo): the guide's ghosts only on the first line. */
+	void LetGo();
 	/** At quit and when leaving a game: an autosave if anything was played since the last. */
 	void SaveOnQuit();
 	/** A screenshot of the world arrived (UWbGame::OnScreenshot); true when it was a save's picture. */

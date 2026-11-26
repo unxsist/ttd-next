@@ -1,9 +1,12 @@
-# Step 3 round 2 (game-age2): the second ready save, well into the second age: step 3's lean play
-# (core/tests/scripts/age2-first.txt, copied up to the heavy engine's node) and then the new engines running: an
-# express engine (with its tender) on the towns' line, a heavy goods engine on the iron line. Written as hex text to
-# game/Content/Data/save_s3_age2_late.hex; shown on the load screen as "The second age, its engines".
-#   wb_headless --seed 1 --towns 1 --rivers 1 --fields 1 --camps 1 --mines 1 --script tools/game/saves/age2_late.txt
-include ../../../core/tests/scripts/age-first.txt
+# Step 3: the whole second age, played lean after the lean first age (docs/rules/22-works-that-feed-works.md,
+# 23-the-step-into-an-age.md, 24-the-second-age.md):
+#   wb_headless --seed 1 --towns 1 --rivers 1 --fields 1 --camps 1 --mines 1 --script core/tests/scripts/age2-first.txt
+# The least that opens every node: two clay pits to one brickworks, one steelworks fed by a flat-wagon train from the
+# ironworks and by coal trains, passenger lines until every town is served, a second ore mine, a covered-van train of
+# bricks to grow a second city; no new engine. Slower than the pace of age2-pace.txt, never for ever. A save in the
+# middle is loaded back.
+include age-first-m14.txt
+# ---- the turn: on the gate's tick (age-first.txt ends there) ----
 expect age 2
 expect node 4 open
 expect node 12 selected
@@ -14,6 +17,7 @@ works
 strip
 focus 100 90
 paths on
+# ---- the brick chain: the nearest clay pit to a brickworks (a tank engine costs timber: the company has engines) ----
 untilstock timber 120 30000
 routebuild y a12 fit brickworks
 nameline clay1
@@ -22,12 +26,14 @@ expect ok
 linetrain tank clay 4 full
 untilmade bricks 1 30000
 clock the first bricks
+# ---- a third town served (Brick towns), then the rest of the towns ----
 untilstock timber 120 30000
 routebuild t1:8 t2:8
 nameline people2
 linetrain tank coach 3
 untilnode 12 200000
 clock Brick towns opens
+# ---- a second clay pit to the same brickworks (Steel: 500 bricks, two pits served) ----
 untilstock timber 120 30000
 routebuild y Wbrickworks|a12 fit brickworks
 nameline clay2
@@ -37,6 +43,7 @@ linetrain tank clay 4 full
 untilnode 13 300000
 clock Steel opens
 expect node 13 open
+# ---- the steelworks: 300 bricks; iron rides from the ironworks on a flat-wagon train ----
 untilstock bricks 300 60000
 routebuild Wironworks a12 fit steelworks
 nameline iron
@@ -45,17 +52,20 @@ expect ok
 expect cost bricks 300
 untilstock timber 120 30000
 linetrain tank flat 3 full
+# coal: an unserved pit to the steelworks' station
 untilstock timber 120 30000
 routebuild k Wsteelworks
 nameline coal2
 linetrain tank coal 3 full
 untilmade steel 1 60000
 clock the first steel
+# ---- a save in the middle of the age is loaded back ----
 save age2-first.sav
 tick 600
 load age2-first.sav
 expect age 2
 expect node 13 open
+# ---- a third pit (Heavy goods engine), a second mine (Long trains), the last towns (Steel wagons) ----
 untilstock timber 120 30000
 routebuild k Wsteelworks|Wironworks|a12
 nameline coal3
@@ -68,6 +78,7 @@ untilstock timber 120 30000
 routebuild t4:3 t5:3
 nameline people3
 linetrain tank coach 3
+# ---- bricks to a town that is not a city yet (the gate wants two served cities) ----
 untilstock timber 120 30000
 routebuild Wbrickworks t3:8
 nameline bricks
@@ -80,12 +91,17 @@ untilnode 16 600000
 clock Express engine opens
 untilnode 17 600000
 clock Heavy goods engine opens
-# ---- the new engines on the lines
-useline people2
-untilstock steel 300 200000
-lineswap express coach 4
-useline iron
-untilstock steel 300 200000
-lineswap heavy flat 4 full
-tick 6000
-save age2_late.sav
+untilnode 18 600000
+clock Steel wagons opens
+untilnode 19 600000
+clock Long trains opens
+untilnode 20 2000000
+clock The third age opens
+expect node 20 open
+expect node 21 later
+nodetimes
+research
+towns
+fuel
+stock
+works

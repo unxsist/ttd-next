@@ -310,6 +310,9 @@ namespace wbg
 		u32 locked_by = 0; std::vector<u8> lacks; i32 per_minute = 0; bool served = false;
 		u8 stall = 0;     // ui-panels (2a): wb::Stall, why nothing happens here (1 no station, 2 pile full, 3 no input)
 		std::vector<InputInfo> inputs; bool hands_on = false; u8 age = 1;     // step 3
+		// 3b (docs/rules/25-works-on-the-map.md): placed by the player (removable); else of the map, placed_age the pass
+		// that placed it (1 the map maker, 2 the turn); quiet: nobody has fed it yet (no smoke, crew, sound)
+		bool founded = true; u8 placed_age = 0; bool quiet = false;
 	};
 	struct StationCargo { u32 station = 0; std::vector<GoodCount> waiting; std::vector<u32> reaches; std::vector<u8> gives, takes; u8 stall = 0; /* ui-panels: 4 reaches nothing */ };
 	struct VehicleLoad { VehicleKind kind = VehicleKind::TankEngine; bool carries = false; u8 good = 0; i32 amount = 0, capacity = 0; u32 from = 0; /* n5-first: the station its load was taken on at (never unloaded there); 0 empty */ };
@@ -321,7 +324,7 @@ namespace wbg
 	struct NodeInfo { u32 id = 0; std::string key, name; u8 state = 0; i32 col = 0, row = 0; std::vector<u32> after; std::vector<u8> opens; std::vector<DeedInfo> deeds; u64 opened_tick = 0; u8 age = 1; bool gate = false; /* 2b */ };
 	/** The core's chain event kinds (wb::ChainEventKind) by name, as ChainEventInfo::kind carries them. */
 	enum ChainEv : u8 { EvFirstArrival = 0, EvFirstMade = 1, EvNodeOpened = 2, EvTownGrew = 3, EvHouseBuilt = 4, EvAgeClosed = 5, EvCoalOut = 6, EvCoalBack = 7,
-		EvSourceWoke = 8, EvSiteStarted = 9, EvHouseRebuilt = 10, EvCoalLow = 11, /* step 3 */ EvAgeBegan = 12, EvTownRedressed = 13 };
+		EvSourceWoke = 8, EvSiteStarted = 9, EvHouseRebuilt = 10, EvCoalLow = 11, /* step 3 */ EvAgeBegan = 12, EvTownRedressed = 13, /* 3b */ EvWorksAppeared = 14 };
 	/** kind: 0 first arrival of a good at a station, 1 a works' first unit, 2 a node opened. */
 	struct ChainEventInfo { u64 seq = 0, tick = 0; u8 kind = 0; u8 good = 0; u32 station = 0, works = 0, node = 0, train = 0; i32 x = 0, y = 0; u32 town = 0; u8 tier = 0; /* 2b */ u8 age = 0; i32 count = 0; /* step 3 */ };
 
@@ -347,7 +350,8 @@ namespace wbg
 	/** The next step for a node (wb::NextStep): kind 0 none, 1 place a works, 2 serve a source, 3 run a train from it,
 	 *  4 deliver a good to a works, 5 a station at a town, 6 a passenger train, 7 the town to grow, 8 more trains,
 	 *  9 more stations, 10 another node first, 11 wait. x, y: where to point (-1: nowhere). */
-	struct NextStepInfo { u8 kind = 0; u32 node = 0; i32 deed = -1; u32 works = 0; u8 works_kind = 1; u8 good = 1; u32 town = 0, town2 = 0, other_node = 0; i32 x = -1, y = -1; i64 have = 0, need = 0; };
+	struct NextStepInfo { u8 kind = 0; u32 node = 0; i32 deed = -1; u32 works = 0; u8 works_kind = 1; u8 good = 1; u32 town = 0, town2 = 0, other_node = 0; i32 x = -1, y = -1; i64 have = 0, need = 0;
+		u32 to_works = 0; i32 to_x = -1, to_y = -1; /* 3b: the works of the map its line goes to */ };
 	/** What a save holds, without loading it. */
 	struct SaveFacts
 	{
@@ -490,6 +494,12 @@ namespace wbg
 		u64 stock_revision() const;
 		static WorksKindInfo works_kind(u8 kind);
 		std::vector<u8> placeable_works() const;
+		// ---- 3b: works on the map (rule 25) ----
+		void set_world_works(bool works);
+		bool works_map() const;
+		u32 start_camp() const;
+		u32 start_works() const;
+		std::vector<u32> map_works(u8 age) const;
 		std::vector<WorksInfo> works() const;
 		u32 works_at(i32 x, i32 y) const;
 		u64 works_revision() const;

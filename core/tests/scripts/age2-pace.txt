@@ -1,5 +1,8 @@
 # Step 3: the pace of the second age at normal speed on any map (docs/rules/24-the-second-age.md, "The pace"):
-#   wb_headless --seed N --towns 1 --rivers 1 --fields 1 --camps 1 --mines 1 --script core/tests/scripts/age2-pace.txt
+#   wb_headless --seed N --towns 1 --rivers 1 --fields 1 --camps 1 --mines 1 --works 1 --script core/tests/scripts/age2-pace.txt
+# 3b: with works on the map (docs/rules/25-works-on-the-map.md): the turn places the brickworks and steelworks and
+# every line goes to one of them; the model never founds a works. The steelworks has a coal train of its own (never a
+# stop added to another coal train). M14's model (the player placed the works): age2-pace-m14.txt, without --works.
 # The first age as age-pace.txt plays it, to its gate; then the second age's natural play, a minute or two of building
 # between steps, with a layout the script finds itself (`routebuild` anchors: y the nearest clay pit no station
 # reaches, P<kind> the busiest works of a kind, L<good> the works that lacks that good, U a town no passenger has
@@ -28,19 +31,16 @@ linestop timber1
 linestop timber2
 tick 1800
 untilstock timber 120 30000
-routebuild y a14 fit brickworks
+routebuild y Wbrickworks
 nameline clay1
-lineworks brickworks
-expect ok
 linetrain tank clay 4 full
 clock the first clay train starts
 # ---- the second pit when the first line runs ----
 untilmade bricks 20 30000
 tick 1800
 untilstock timber 120 30000
-routebuild y Pbrickworks|a14 fit brickworks
+routebuild y Pbrickworks|Wbrickworks
 nameline clay2
-lineworks brickworks
 untilstock timber 120 30000
 linetrain tank clay 4 full
 clock the second clay train starts
@@ -58,19 +58,19 @@ clock Steel opens
 # ---- the steelworks: 300 bricks saved; at the far end of a new coal line from a pit near the busiest ironworks;
 # iron rides from that ironworks on a flat-wagon train ----
 tick 1800
-untilstock bricks 300 60000
 untilstock timber 120 30000
 focusworks ironworks
-routebuild k a12 fit steelworks
-nameline coal2
-lineworks steelworks
-expect ok
-linetrain tank coal 3 full
-tick 900
-untilstock timber 120 30000
 routebuild Pironworks Wsteelworks
 nameline iron
 linetrain tank flat 3 full
+tick 900
+untilstock timber 120 30000
+focusline
+try routebuild k Rsteelworks
+ifnone try routebuild k2 Rsteelworks
+ifnone routebuild K Rsteelworks
+nameline coal2
+linetrain tank coal 3 full
 home
 try untilmade steel 1 60000
 clock the first steel
@@ -80,6 +80,9 @@ untilstock timber 120 30000
 try routebuild m Liron_ore|Pironworks
 ifnone try routebuild m2 Liron_ore|Pironworks
 ifnone try routebuild m3 Liron_ore|Pironworks
+ifnone try routebuild Zironworks m
+ifnone try routebuild m Wironworks
+ifnone try routebuild m a12
 ifroute nameline ore2
 ifroute try linetrain tank ore 4 full
 # ---- iron that waits at another ironworks rides to the steelworks too ----
@@ -100,6 +103,10 @@ untilstock timber 120 30000
 try routebuild U:4 S:6
 ifnone try routebuild U:2 S:2
 ifnone try routebuild U:2 U:2
+ifnone try routebuild V:2 S:2
+ifnone try routebuild S:2 V:2
+ifnone try routebuild V:1 S:1
+ifnone try routebuild V:1 V:1
 ifroute nameline people3
 untilstock timber 120 30000
 ifroute try linetrain tank coach 3
@@ -108,6 +115,7 @@ tick 1800
 untilstock timber 120 30000
 try routebuild k Lcoal:ironworks|Pironworks
 ifnone try routebuild k2 Lcoal:ironworks|Pironworks
+ifnone try routebuild K Lcoal:ironworks|Pironworks
 ifroute nameline coal4
 ifroute try linetrain tank coal 4 full
 # ---- the last towns ----
@@ -115,6 +123,10 @@ tick 1800
 untilstock timber 120 30000
 try routebuild U:2 S:2
 ifnone try routebuild U:2 U:2
+ifnone try routebuild V:2 S:2
+ifnone try routebuild S:2 V:2
+ifnone try routebuild V:1 S:1
+ifnone try routebuild V:1 V:1
 ifroute nameline people4
 untilstock timber 120 30000
 ifroute try linetrain tank coach 3
@@ -124,12 +136,12 @@ try untilany 9000 14 16 17 18 19
 on 14 clock Deep pits opens
 on 14 tick 1800
 on 14 untilstock timber 120 30000
-on 14 try routebuild y Pbrickworks|a14 fit brickworks
+on 14 try routebuild y Pbrickworks|Wbrickworks
 on 14 ifroute nameline clay3
-on 14 ifroute try lineworks brickworks
 on 14 ifroute try linetrain tank clay 4 full
 on 14 untilstock timber 120 30000
 on 14 try routebuild k Lcoal|Wsteelworks|a12
+on 14 ifnone try routebuild K Lcoal|Wsteelworks
 on 14 ifroute nameline coal3
 on 14 ifroute try linetrain tank coal 4 full
 on 14 done
@@ -142,31 +154,31 @@ on 16 done
 on 17 clock Heavy goods engine opens
 on 17 untilstock steel 300 60000
 on 17 useline coal2
-on 17 try lineswap heavy coal 10 full
+on 17 try lineswap heavy coal 6 full
 on 17 clock a Heron hauls coal to the steelworks
 on 17 tick 1800
-on 17 untilstock timber 520 60000
-on 17 try routebuild m a12 fit ironworks
-on 17 ifnone try routebuild m2 a12 fit ironworks
+on 17 untilstock timber 120 60000
+on 17 try routebuild Zironworks m
+on 17 ifnone try routebuild Zironworks m2
+on 17 ifnone try routebuild m Zironworks
+on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
-on 17 ifroute try lineworks ironworks
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast k
-on 17 ifnone try routebuild Wlast k2
+on 17 ifroute try routebuild Rironworks k
+on 17 ifnone try routebuild Rironworks k2
 on 17 ifroute nameline coal5
 on 17 ifroute try linetrain tank coal 4 full2
 on 17 tick 900
-on 17 untilstock bricks 300 60000
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast a12 fit steelworks
+on 17 ifroute try routebuild Rironworks Zsteelworks|Wsteelworks
 on 17 ifroute nameline iron2
-on 17 ifroute try lineworks steelworks
 on 17 ifroute try linetrain tank flat 4 full
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast k
-on 17 ifnone try routebuild Wlast k2
+on 17 ifroute try routebuild Rsteelworks k
+on 17 ifnone try routebuild Rsteelworks k2
 on 17 ifroute nameline coal6
 on 17 ifroute try linetrain tank coal 4 full2
 on 17 clock a second ironworks and steelworks
@@ -183,12 +195,12 @@ try untilany 9000 14 16 17 18 19
 on 14 clock Deep pits opens
 on 14 tick 1800
 on 14 untilstock timber 120 30000
-on 14 try routebuild y Pbrickworks|a14 fit brickworks
+on 14 try routebuild y Pbrickworks|Wbrickworks
 on 14 ifroute nameline clay3
-on 14 ifroute try lineworks brickworks
 on 14 ifroute try linetrain tank clay 4 full
 on 14 untilstock timber 120 30000
 on 14 try routebuild k Lcoal|Wsteelworks|a12
+on 14 ifnone try routebuild K Lcoal|Wsteelworks
 on 14 ifroute nameline coal3
 on 14 ifroute try linetrain tank coal 4 full
 on 14 done
@@ -201,31 +213,31 @@ on 16 done
 on 17 clock Heavy goods engine opens
 on 17 untilstock steel 300 60000
 on 17 useline coal2
-on 17 try lineswap heavy coal 10 full
+on 17 try lineswap heavy coal 6 full
 on 17 clock a Heron hauls coal to the steelworks
 on 17 tick 1800
-on 17 untilstock timber 520 60000
-on 17 try routebuild m a12 fit ironworks
-on 17 ifnone try routebuild m2 a12 fit ironworks
+on 17 untilstock timber 120 60000
+on 17 try routebuild Zironworks m
+on 17 ifnone try routebuild Zironworks m2
+on 17 ifnone try routebuild m Zironworks
+on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
-on 17 ifroute try lineworks ironworks
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast k
-on 17 ifnone try routebuild Wlast k2
+on 17 ifroute try routebuild Rironworks k
+on 17 ifnone try routebuild Rironworks k2
 on 17 ifroute nameline coal5
 on 17 ifroute try linetrain tank coal 4 full2
 on 17 tick 900
-on 17 untilstock bricks 300 60000
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast a12 fit steelworks
+on 17 ifroute try routebuild Rironworks Zsteelworks|Wsteelworks
 on 17 ifroute nameline iron2
-on 17 ifroute try lineworks steelworks
 on 17 ifroute try linetrain tank flat 4 full
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast k
-on 17 ifnone try routebuild Wlast k2
+on 17 ifroute try routebuild Rsteelworks k
+on 17 ifnone try routebuild Rsteelworks k2
 on 17 ifroute nameline coal6
 on 17 ifroute try linetrain tank coal 4 full2
 on 17 clock a second ironworks and steelworks
@@ -243,12 +255,12 @@ try untilany 9000 14 16 17 18 19
 on 14 clock Deep pits opens
 on 14 tick 1800
 on 14 untilstock timber 120 30000
-on 14 try routebuild y Pbrickworks|a14 fit brickworks
+on 14 try routebuild y Pbrickworks|Wbrickworks
 on 14 ifroute nameline clay3
-on 14 ifroute try lineworks brickworks
 on 14 ifroute try linetrain tank clay 4 full
 on 14 untilstock timber 120 30000
 on 14 try routebuild k Lcoal|Wsteelworks|a12
+on 14 ifnone try routebuild K Lcoal|Wsteelworks
 on 14 ifroute nameline coal3
 on 14 ifroute try linetrain tank coal 4 full
 on 14 done
@@ -261,31 +273,31 @@ on 16 done
 on 17 clock Heavy goods engine opens
 on 17 untilstock steel 300 60000
 on 17 useline coal2
-on 17 try lineswap heavy coal 10 full
+on 17 try lineswap heavy coal 6 full
 on 17 clock a Heron hauls coal to the steelworks
 on 17 tick 1800
-on 17 untilstock timber 520 60000
-on 17 try routebuild m a12 fit ironworks
-on 17 ifnone try routebuild m2 a12 fit ironworks
+on 17 untilstock timber 120 60000
+on 17 try routebuild Zironworks m
+on 17 ifnone try routebuild Zironworks m2
+on 17 ifnone try routebuild m Zironworks
+on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
-on 17 ifroute try lineworks ironworks
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast k
-on 17 ifnone try routebuild Wlast k2
+on 17 ifroute try routebuild Rironworks k
+on 17 ifnone try routebuild Rironworks k2
 on 17 ifroute nameline coal5
 on 17 ifroute try linetrain tank coal 4 full2
 on 17 tick 900
-on 17 untilstock bricks 300 60000
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast a12 fit steelworks
+on 17 ifroute try routebuild Rironworks Zsteelworks|Wsteelworks
 on 17 ifroute nameline iron2
-on 17 ifroute try lineworks steelworks
 on 17 ifroute try linetrain tank flat 4 full
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast k
-on 17 ifnone try routebuild Wlast k2
+on 17 ifroute try routebuild Rsteelworks k
+on 17 ifnone try routebuild Rsteelworks k2
 on 17 ifroute nameline coal6
 on 17 ifroute try linetrain tank coal 4 full2
 on 17 clock a second ironworks and steelworks
@@ -302,12 +314,12 @@ try untilany 9000 14 16 17 18 19
 on 14 clock Deep pits opens
 on 14 tick 1800
 on 14 untilstock timber 120 30000
-on 14 try routebuild y Pbrickworks|a14 fit brickworks
+on 14 try routebuild y Pbrickworks|Wbrickworks
 on 14 ifroute nameline clay3
-on 14 ifroute try lineworks brickworks
 on 14 ifroute try linetrain tank clay 4 full
 on 14 untilstock timber 120 30000
 on 14 try routebuild k Lcoal|Wsteelworks|a12
+on 14 ifnone try routebuild K Lcoal|Wsteelworks
 on 14 ifroute nameline coal3
 on 14 ifroute try linetrain tank coal 4 full
 on 14 done
@@ -320,31 +332,31 @@ on 16 done
 on 17 clock Heavy goods engine opens
 on 17 untilstock steel 300 60000
 on 17 useline coal2
-on 17 try lineswap heavy coal 10 full
+on 17 try lineswap heavy coal 6 full
 on 17 clock a Heron hauls coal to the steelworks
 on 17 tick 1800
-on 17 untilstock timber 520 60000
-on 17 try routebuild m a12 fit ironworks
-on 17 ifnone try routebuild m2 a12 fit ironworks
+on 17 untilstock timber 120 60000
+on 17 try routebuild Zironworks m
+on 17 ifnone try routebuild Zironworks m2
+on 17 ifnone try routebuild m Zironworks
+on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
-on 17 ifroute try lineworks ironworks
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast k
-on 17 ifnone try routebuild Wlast k2
+on 17 ifroute try routebuild Rironworks k
+on 17 ifnone try routebuild Rironworks k2
 on 17 ifroute nameline coal5
 on 17 ifroute try linetrain tank coal 4 full2
 on 17 tick 900
-on 17 untilstock bricks 300 60000
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast a12 fit steelworks
+on 17 ifroute try routebuild Rironworks Zsteelworks|Wsteelworks
 on 17 ifroute nameline iron2
-on 17 ifroute try lineworks steelworks
 on 17 ifroute try linetrain tank flat 4 full
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast k
-on 17 ifnone try routebuild Wlast k2
+on 17 ifroute try routebuild Rsteelworks k
+on 17 ifnone try routebuild Rsteelworks k2
 on 17 ifroute nameline coal6
 on 17 ifroute try linetrain tank coal 4 full2
 on 17 clock a second ironworks and steelworks
@@ -361,12 +373,12 @@ try untilany 9000 14 16 17 18 19
 on 14 clock Deep pits opens
 on 14 tick 1800
 on 14 untilstock timber 120 30000
-on 14 try routebuild y Pbrickworks|a14 fit brickworks
+on 14 try routebuild y Pbrickworks|Wbrickworks
 on 14 ifroute nameline clay3
-on 14 ifroute try lineworks brickworks
 on 14 ifroute try linetrain tank clay 4 full
 on 14 untilstock timber 120 30000
 on 14 try routebuild k Lcoal|Wsteelworks|a12
+on 14 ifnone try routebuild K Lcoal|Wsteelworks
 on 14 ifroute nameline coal3
 on 14 ifroute try linetrain tank coal 4 full
 on 14 done
@@ -379,31 +391,31 @@ on 16 done
 on 17 clock Heavy goods engine opens
 on 17 untilstock steel 300 60000
 on 17 useline coal2
-on 17 try lineswap heavy coal 10 full
+on 17 try lineswap heavy coal 6 full
 on 17 clock a Heron hauls coal to the steelworks
 on 17 tick 1800
-on 17 untilstock timber 520 60000
-on 17 try routebuild m a12 fit ironworks
-on 17 ifnone try routebuild m2 a12 fit ironworks
+on 17 untilstock timber 120 60000
+on 17 try routebuild Zironworks m
+on 17 ifnone try routebuild Zironworks m2
+on 17 ifnone try routebuild m Zironworks
+on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
-on 17 ifroute try lineworks ironworks
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast k
-on 17 ifnone try routebuild Wlast k2
+on 17 ifroute try routebuild Rironworks k
+on 17 ifnone try routebuild Rironworks k2
 on 17 ifroute nameline coal5
 on 17 ifroute try linetrain tank coal 4 full2
 on 17 tick 900
-on 17 untilstock bricks 300 60000
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast a12 fit steelworks
+on 17 ifroute try routebuild Rironworks Zsteelworks|Wsteelworks
 on 17 ifroute nameline iron2
-on 17 ifroute try lineworks steelworks
 on 17 ifroute try linetrain tank flat 4 full
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast k
-on 17 ifnone try routebuild Wlast k2
+on 17 ifroute try routebuild Rsteelworks k
+on 17 ifnone try routebuild Rsteelworks k2
 on 17 ifroute nameline coal6
 on 17 ifroute try linetrain tank coal 4 full2
 on 17 clock a second ironworks and steelworks
@@ -420,12 +432,12 @@ try untilany 9000 14 16 17 18 19
 on 14 clock Deep pits opens
 on 14 tick 1800
 on 14 untilstock timber 120 30000
-on 14 try routebuild y Pbrickworks|a14 fit brickworks
+on 14 try routebuild y Pbrickworks|Wbrickworks
 on 14 ifroute nameline clay3
-on 14 ifroute try lineworks brickworks
 on 14 ifroute try linetrain tank clay 4 full
 on 14 untilstock timber 120 30000
 on 14 try routebuild k Lcoal|Wsteelworks|a12
+on 14 ifnone try routebuild K Lcoal|Wsteelworks
 on 14 ifroute nameline coal3
 on 14 ifroute try linetrain tank coal 4 full
 on 14 done
@@ -438,31 +450,31 @@ on 16 done
 on 17 clock Heavy goods engine opens
 on 17 untilstock steel 300 60000
 on 17 useline coal2
-on 17 try lineswap heavy coal 10 full
+on 17 try lineswap heavy coal 6 full
 on 17 clock a Heron hauls coal to the steelworks
 on 17 tick 1800
-on 17 untilstock timber 520 60000
-on 17 try routebuild m a12 fit ironworks
-on 17 ifnone try routebuild m2 a12 fit ironworks
+on 17 untilstock timber 120 60000
+on 17 try routebuild Zironworks m
+on 17 ifnone try routebuild Zironworks m2
+on 17 ifnone try routebuild m Zironworks
+on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
-on 17 ifroute try lineworks ironworks
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast k
-on 17 ifnone try routebuild Wlast k2
+on 17 ifroute try routebuild Rironworks k
+on 17 ifnone try routebuild Rironworks k2
 on 17 ifroute nameline coal5
 on 17 ifroute try linetrain tank coal 4 full2
 on 17 tick 900
-on 17 untilstock bricks 300 60000
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast a12 fit steelworks
+on 17 ifroute try routebuild Rironworks Zsteelworks|Wsteelworks
 on 17 ifroute nameline iron2
-on 17 ifroute try lineworks steelworks
 on 17 ifroute try linetrain tank flat 4 full
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast k
-on 17 ifnone try routebuild Wlast k2
+on 17 ifroute try routebuild Rsteelworks k
+on 17 ifnone try routebuild Rsteelworks k2
 on 17 ifroute nameline coal6
 on 17 ifroute try linetrain tank coal 4 full2
 on 17 clock a second ironworks and steelworks
@@ -480,12 +492,12 @@ try untilany 9000 14 16 17 18 19
 on 14 clock Deep pits opens
 on 14 tick 1800
 on 14 untilstock timber 120 30000
-on 14 try routebuild y Pbrickworks|a14 fit brickworks
+on 14 try routebuild y Pbrickworks|Wbrickworks
 on 14 ifroute nameline clay3
-on 14 ifroute try lineworks brickworks
 on 14 ifroute try linetrain tank clay 4 full
 on 14 untilstock timber 120 30000
 on 14 try routebuild k Lcoal|Wsteelworks|a12
+on 14 ifnone try routebuild K Lcoal|Wsteelworks
 on 14 ifroute nameline coal3
 on 14 ifroute try linetrain tank coal 4 full
 on 14 done
@@ -498,31 +510,31 @@ on 16 done
 on 17 clock Heavy goods engine opens
 on 17 untilstock steel 300 60000
 on 17 useline coal2
-on 17 try lineswap heavy coal 10 full
+on 17 try lineswap heavy coal 6 full
 on 17 clock a Heron hauls coal to the steelworks
 on 17 tick 1800
-on 17 untilstock timber 520 60000
-on 17 try routebuild m a12 fit ironworks
-on 17 ifnone try routebuild m2 a12 fit ironworks
+on 17 untilstock timber 120 60000
+on 17 try routebuild Zironworks m
+on 17 ifnone try routebuild Zironworks m2
+on 17 ifnone try routebuild m Zironworks
+on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
-on 17 ifroute try lineworks ironworks
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast k
-on 17 ifnone try routebuild Wlast k2
+on 17 ifroute try routebuild Rironworks k
+on 17 ifnone try routebuild Rironworks k2
 on 17 ifroute nameline coal5
 on 17 ifroute try linetrain tank coal 4 full2
 on 17 tick 900
-on 17 untilstock bricks 300 60000
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast a12 fit steelworks
+on 17 ifroute try routebuild Rironworks Zsteelworks|Wsteelworks
 on 17 ifroute nameline iron2
-on 17 ifroute try lineworks steelworks
 on 17 ifroute try linetrain tank flat 4 full
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast k
-on 17 ifnone try routebuild Wlast k2
+on 17 ifroute try routebuild Rsteelworks k
+on 17 ifnone try routebuild Rsteelworks k2
 on 17 ifroute nameline coal6
 on 17 ifroute try linetrain tank coal 4 full2
 on 17 clock a second ironworks and steelworks
@@ -539,12 +551,12 @@ try untilany 9000 14 16 17 18 19
 on 14 clock Deep pits opens
 on 14 tick 1800
 on 14 untilstock timber 120 30000
-on 14 try routebuild y Pbrickworks|a14 fit brickworks
+on 14 try routebuild y Pbrickworks|Wbrickworks
 on 14 ifroute nameline clay3
-on 14 ifroute try lineworks brickworks
 on 14 ifroute try linetrain tank clay 4 full
 on 14 untilstock timber 120 30000
 on 14 try routebuild k Lcoal|Wsteelworks|a12
+on 14 ifnone try routebuild K Lcoal|Wsteelworks
 on 14 ifroute nameline coal3
 on 14 ifroute try linetrain tank coal 4 full
 on 14 done
@@ -557,31 +569,31 @@ on 16 done
 on 17 clock Heavy goods engine opens
 on 17 untilstock steel 300 60000
 on 17 useline coal2
-on 17 try lineswap heavy coal 10 full
+on 17 try lineswap heavy coal 6 full
 on 17 clock a Heron hauls coal to the steelworks
 on 17 tick 1800
-on 17 untilstock timber 520 60000
-on 17 try routebuild m a12 fit ironworks
-on 17 ifnone try routebuild m2 a12 fit ironworks
+on 17 untilstock timber 120 60000
+on 17 try routebuild Zironworks m
+on 17 ifnone try routebuild Zironworks m2
+on 17 ifnone try routebuild m Zironworks
+on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
-on 17 ifroute try lineworks ironworks
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast k
-on 17 ifnone try routebuild Wlast k2
+on 17 ifroute try routebuild Rironworks k
+on 17 ifnone try routebuild Rironworks k2
 on 17 ifroute nameline coal5
 on 17 ifroute try linetrain tank coal 4 full2
 on 17 tick 900
-on 17 untilstock bricks 300 60000
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast a12 fit steelworks
+on 17 ifroute try routebuild Rironworks Zsteelworks|Wsteelworks
 on 17 ifroute nameline iron2
-on 17 ifroute try lineworks steelworks
 on 17 ifroute try linetrain tank flat 4 full
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast k
-on 17 ifnone try routebuild Wlast k2
+on 17 ifroute try routebuild Rsteelworks k
+on 17 ifnone try routebuild Rsteelworks k2
 on 17 ifroute nameline coal6
 on 17 ifroute try linetrain tank coal 4 full2
 on 17 clock a second ironworks and steelworks
@@ -598,12 +610,12 @@ try untilany 9000 14 16 17 18 19
 on 14 clock Deep pits opens
 on 14 tick 1800
 on 14 untilstock timber 120 30000
-on 14 try routebuild y Pbrickworks|a14 fit brickworks
+on 14 try routebuild y Pbrickworks|Wbrickworks
 on 14 ifroute nameline clay3
-on 14 ifroute try lineworks brickworks
 on 14 ifroute try linetrain tank clay 4 full
 on 14 untilstock timber 120 30000
 on 14 try routebuild k Lcoal|Wsteelworks|a12
+on 14 ifnone try routebuild K Lcoal|Wsteelworks
 on 14 ifroute nameline coal3
 on 14 ifroute try linetrain tank coal 4 full
 on 14 done
@@ -616,31 +628,31 @@ on 16 done
 on 17 clock Heavy goods engine opens
 on 17 untilstock steel 300 60000
 on 17 useline coal2
-on 17 try lineswap heavy coal 10 full
+on 17 try lineswap heavy coal 6 full
 on 17 clock a Heron hauls coal to the steelworks
 on 17 tick 1800
-on 17 untilstock timber 520 60000
-on 17 try routebuild m a12 fit ironworks
-on 17 ifnone try routebuild m2 a12 fit ironworks
+on 17 untilstock timber 120 60000
+on 17 try routebuild Zironworks m
+on 17 ifnone try routebuild Zironworks m2
+on 17 ifnone try routebuild m Zironworks
+on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
-on 17 ifroute try lineworks ironworks
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast k
-on 17 ifnone try routebuild Wlast k2
+on 17 ifroute try routebuild Rironworks k
+on 17 ifnone try routebuild Rironworks k2
 on 17 ifroute nameline coal5
 on 17 ifroute try linetrain tank coal 4 full2
 on 17 tick 900
-on 17 untilstock bricks 300 60000
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast a12 fit steelworks
+on 17 ifroute try routebuild Rironworks Zsteelworks|Wsteelworks
 on 17 ifroute nameline iron2
-on 17 ifroute try lineworks steelworks
 on 17 ifroute try linetrain tank flat 4 full
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast k
-on 17 ifnone try routebuild Wlast k2
+on 17 ifroute try routebuild Rsteelworks k
+on 17 ifnone try routebuild Rsteelworks k2
 on 17 ifroute nameline coal6
 on 17 ifroute try linetrain tank coal 4 full2
 on 17 clock a second ironworks and steelworks
@@ -657,12 +669,12 @@ try untilany 9000 14 16 17 18 19
 on 14 clock Deep pits opens
 on 14 tick 1800
 on 14 untilstock timber 120 30000
-on 14 try routebuild y Pbrickworks|a14 fit brickworks
+on 14 try routebuild y Pbrickworks|Wbrickworks
 on 14 ifroute nameline clay3
-on 14 ifroute try lineworks brickworks
 on 14 ifroute try linetrain tank clay 4 full
 on 14 untilstock timber 120 30000
 on 14 try routebuild k Lcoal|Wsteelworks|a12
+on 14 ifnone try routebuild K Lcoal|Wsteelworks
 on 14 ifroute nameline coal3
 on 14 ifroute try linetrain tank coal 4 full
 on 14 done
@@ -675,31 +687,31 @@ on 16 done
 on 17 clock Heavy goods engine opens
 on 17 untilstock steel 300 60000
 on 17 useline coal2
-on 17 try lineswap heavy coal 10 full
+on 17 try lineswap heavy coal 6 full
 on 17 clock a Heron hauls coal to the steelworks
 on 17 tick 1800
-on 17 untilstock timber 520 60000
-on 17 try routebuild m a12 fit ironworks
-on 17 ifnone try routebuild m2 a12 fit ironworks
+on 17 untilstock timber 120 60000
+on 17 try routebuild Zironworks m
+on 17 ifnone try routebuild Zironworks m2
+on 17 ifnone try routebuild m Zironworks
+on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
-on 17 ifroute try lineworks ironworks
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast k
-on 17 ifnone try routebuild Wlast k2
+on 17 ifroute try routebuild Rironworks k
+on 17 ifnone try routebuild Rironworks k2
 on 17 ifroute nameline coal5
 on 17 ifroute try linetrain tank coal 4 full2
 on 17 tick 900
-on 17 untilstock bricks 300 60000
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast a12 fit steelworks
+on 17 ifroute try routebuild Rironworks Zsteelworks|Wsteelworks
 on 17 ifroute nameline iron2
-on 17 ifroute try lineworks steelworks
 on 17 ifroute try linetrain tank flat 4 full
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast k
-on 17 ifnone try routebuild Wlast k2
+on 17 ifroute try routebuild Rsteelworks k
+on 17 ifnone try routebuild Rsteelworks k2
 on 17 ifroute nameline coal6
 on 17 ifroute try linetrain tank coal 4 full2
 on 17 clock a second ironworks and steelworks
@@ -716,12 +728,12 @@ try untilany 9000 14 16 17 18 19
 on 14 clock Deep pits opens
 on 14 tick 1800
 on 14 untilstock timber 120 30000
-on 14 try routebuild y Pbrickworks|a14 fit brickworks
+on 14 try routebuild y Pbrickworks|Wbrickworks
 on 14 ifroute nameline clay3
-on 14 ifroute try lineworks brickworks
 on 14 ifroute try linetrain tank clay 4 full
 on 14 untilstock timber 120 30000
 on 14 try routebuild k Lcoal|Wsteelworks|a12
+on 14 ifnone try routebuild K Lcoal|Wsteelworks
 on 14 ifroute nameline coal3
 on 14 ifroute try linetrain tank coal 4 full
 on 14 done
@@ -734,31 +746,31 @@ on 16 done
 on 17 clock Heavy goods engine opens
 on 17 untilstock steel 300 60000
 on 17 useline coal2
-on 17 try lineswap heavy coal 10 full
+on 17 try lineswap heavy coal 6 full
 on 17 clock a Heron hauls coal to the steelworks
 on 17 tick 1800
-on 17 untilstock timber 520 60000
-on 17 try routebuild m a12 fit ironworks
-on 17 ifnone try routebuild m2 a12 fit ironworks
+on 17 untilstock timber 120 60000
+on 17 try routebuild Zironworks m
+on 17 ifnone try routebuild Zironworks m2
+on 17 ifnone try routebuild m Zironworks
+on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
-on 17 ifroute try lineworks ironworks
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast k
-on 17 ifnone try routebuild Wlast k2
+on 17 ifroute try routebuild Rironworks k
+on 17 ifnone try routebuild Rironworks k2
 on 17 ifroute nameline coal5
 on 17 ifroute try linetrain tank coal 4 full2
 on 17 tick 900
-on 17 untilstock bricks 300 60000
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast a12 fit steelworks
+on 17 ifroute try routebuild Rironworks Zsteelworks|Wsteelworks
 on 17 ifroute nameline iron2
-on 17 ifroute try lineworks steelworks
 on 17 ifroute try linetrain tank flat 4 full
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast k
-on 17 ifnone try routebuild Wlast k2
+on 17 ifroute try routebuild Rsteelworks k
+on 17 ifnone try routebuild Rsteelworks k2
 on 17 ifroute nameline coal6
 on 17 ifroute try linetrain tank coal 4 full2
 on 17 clock a second ironworks and steelworks
@@ -775,12 +787,12 @@ try untilany 9000 14 16 17 18 19
 on 14 clock Deep pits opens
 on 14 tick 1800
 on 14 untilstock timber 120 30000
-on 14 try routebuild y Pbrickworks|a14 fit brickworks
+on 14 try routebuild y Pbrickworks|Wbrickworks
 on 14 ifroute nameline clay3
-on 14 ifroute try lineworks brickworks
 on 14 ifroute try linetrain tank clay 4 full
 on 14 untilstock timber 120 30000
 on 14 try routebuild k Lcoal|Wsteelworks|a12
+on 14 ifnone try routebuild K Lcoal|Wsteelworks
 on 14 ifroute nameline coal3
 on 14 ifroute try linetrain tank coal 4 full
 on 14 done
@@ -793,31 +805,31 @@ on 16 done
 on 17 clock Heavy goods engine opens
 on 17 untilstock steel 300 60000
 on 17 useline coal2
-on 17 try lineswap heavy coal 10 full
+on 17 try lineswap heavy coal 6 full
 on 17 clock a Heron hauls coal to the steelworks
 on 17 tick 1800
-on 17 untilstock timber 520 60000
-on 17 try routebuild m a12 fit ironworks
-on 17 ifnone try routebuild m2 a12 fit ironworks
+on 17 untilstock timber 120 60000
+on 17 try routebuild Zironworks m
+on 17 ifnone try routebuild Zironworks m2
+on 17 ifnone try routebuild m Zironworks
+on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
-on 17 ifroute try lineworks ironworks
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast k
-on 17 ifnone try routebuild Wlast k2
+on 17 ifroute try routebuild Rironworks k
+on 17 ifnone try routebuild Rironworks k2
 on 17 ifroute nameline coal5
 on 17 ifroute try linetrain tank coal 4 full2
 on 17 tick 900
-on 17 untilstock bricks 300 60000
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast a12 fit steelworks
+on 17 ifroute try routebuild Rironworks Zsteelworks|Wsteelworks
 on 17 ifroute nameline iron2
-on 17 ifroute try lineworks steelworks
 on 17 ifroute try linetrain tank flat 4 full
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast k
-on 17 ifnone try routebuild Wlast k2
+on 17 ifroute try routebuild Rsteelworks k
+on 17 ifnone try routebuild Rsteelworks k2
 on 17 ifroute nameline coal6
 on 17 ifroute try linetrain tank coal 4 full2
 on 17 clock a second ironworks and steelworks
@@ -834,12 +846,12 @@ try untilany 9000 14 16 17 18 19
 on 14 clock Deep pits opens
 on 14 tick 1800
 on 14 untilstock timber 120 30000
-on 14 try routebuild y Pbrickworks|a14 fit brickworks
+on 14 try routebuild y Pbrickworks|Wbrickworks
 on 14 ifroute nameline clay3
-on 14 ifroute try lineworks brickworks
 on 14 ifroute try linetrain tank clay 4 full
 on 14 untilstock timber 120 30000
 on 14 try routebuild k Lcoal|Wsteelworks|a12
+on 14 ifnone try routebuild K Lcoal|Wsteelworks
 on 14 ifroute nameline coal3
 on 14 ifroute try linetrain tank coal 4 full
 on 14 done
@@ -852,31 +864,31 @@ on 16 done
 on 17 clock Heavy goods engine opens
 on 17 untilstock steel 300 60000
 on 17 useline coal2
-on 17 try lineswap heavy coal 10 full
+on 17 try lineswap heavy coal 6 full
 on 17 clock a Heron hauls coal to the steelworks
 on 17 tick 1800
-on 17 untilstock timber 520 60000
-on 17 try routebuild m a12 fit ironworks
-on 17 ifnone try routebuild m2 a12 fit ironworks
+on 17 untilstock timber 120 60000
+on 17 try routebuild Zironworks m
+on 17 ifnone try routebuild Zironworks m2
+on 17 ifnone try routebuild m Zironworks
+on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
-on 17 ifroute try lineworks ironworks
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast k
-on 17 ifnone try routebuild Wlast k2
+on 17 ifroute try routebuild Rironworks k
+on 17 ifnone try routebuild Rironworks k2
 on 17 ifroute nameline coal5
 on 17 ifroute try linetrain tank coal 4 full2
 on 17 tick 900
-on 17 untilstock bricks 300 60000
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast a12 fit steelworks
+on 17 ifroute try routebuild Rironworks Zsteelworks|Wsteelworks
 on 17 ifroute nameline iron2
-on 17 ifroute try lineworks steelworks
 on 17 ifroute try linetrain tank flat 4 full
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast k
-on 17 ifnone try routebuild Wlast k2
+on 17 ifroute try routebuild Rsteelworks k
+on 17 ifnone try routebuild Rsteelworks k2
 on 17 ifroute nameline coal6
 on 17 ifroute try linetrain tank coal 4 full2
 on 17 clock a second ironworks and steelworks
@@ -893,12 +905,12 @@ try untilany 9000 14 16 17 18 19
 on 14 clock Deep pits opens
 on 14 tick 1800
 on 14 untilstock timber 120 30000
-on 14 try routebuild y Pbrickworks|a14 fit brickworks
+on 14 try routebuild y Pbrickworks|Wbrickworks
 on 14 ifroute nameline clay3
-on 14 ifroute try lineworks brickworks
 on 14 ifroute try linetrain tank clay 4 full
 on 14 untilstock timber 120 30000
 on 14 try routebuild k Lcoal|Wsteelworks|a12
+on 14 ifnone try routebuild K Lcoal|Wsteelworks
 on 14 ifroute nameline coal3
 on 14 ifroute try linetrain tank coal 4 full
 on 14 done
@@ -911,31 +923,31 @@ on 16 done
 on 17 clock Heavy goods engine opens
 on 17 untilstock steel 300 60000
 on 17 useline coal2
-on 17 try lineswap heavy coal 10 full
+on 17 try lineswap heavy coal 6 full
 on 17 clock a Heron hauls coal to the steelworks
 on 17 tick 1800
-on 17 untilstock timber 520 60000
-on 17 try routebuild m a12 fit ironworks
-on 17 ifnone try routebuild m2 a12 fit ironworks
+on 17 untilstock timber 120 60000
+on 17 try routebuild Zironworks m
+on 17 ifnone try routebuild Zironworks m2
+on 17 ifnone try routebuild m Zironworks
+on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
-on 17 ifroute try lineworks ironworks
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast k
-on 17 ifnone try routebuild Wlast k2
+on 17 ifroute try routebuild Rironworks k
+on 17 ifnone try routebuild Rironworks k2
 on 17 ifroute nameline coal5
 on 17 ifroute try linetrain tank coal 4 full2
 on 17 tick 900
-on 17 untilstock bricks 300 60000
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast a12 fit steelworks
+on 17 ifroute try routebuild Rironworks Zsteelworks|Wsteelworks
 on 17 ifroute nameline iron2
-on 17 ifroute try lineworks steelworks
 on 17 ifroute try linetrain tank flat 4 full
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast k
-on 17 ifnone try routebuild Wlast k2
+on 17 ifroute try routebuild Rsteelworks k
+on 17 ifnone try routebuild Rsteelworks k2
 on 17 ifroute nameline coal6
 on 17 ifroute try linetrain tank coal 4 full2
 on 17 clock a second ironworks and steelworks
@@ -952,12 +964,12 @@ try untilany 9000 14 16 17 18 19
 on 14 clock Deep pits opens
 on 14 tick 1800
 on 14 untilstock timber 120 30000
-on 14 try routebuild y Pbrickworks|a14 fit brickworks
+on 14 try routebuild y Pbrickworks|Wbrickworks
 on 14 ifroute nameline clay3
-on 14 ifroute try lineworks brickworks
 on 14 ifroute try linetrain tank clay 4 full
 on 14 untilstock timber 120 30000
 on 14 try routebuild k Lcoal|Wsteelworks|a12
+on 14 ifnone try routebuild K Lcoal|Wsteelworks
 on 14 ifroute nameline coal3
 on 14 ifroute try linetrain tank coal 4 full
 on 14 done
@@ -970,31 +982,31 @@ on 16 done
 on 17 clock Heavy goods engine opens
 on 17 untilstock steel 300 60000
 on 17 useline coal2
-on 17 try lineswap heavy coal 10 full
+on 17 try lineswap heavy coal 6 full
 on 17 clock a Heron hauls coal to the steelworks
 on 17 tick 1800
-on 17 untilstock timber 520 60000
-on 17 try routebuild m a12 fit ironworks
-on 17 ifnone try routebuild m2 a12 fit ironworks
+on 17 untilstock timber 120 60000
+on 17 try routebuild Zironworks m
+on 17 ifnone try routebuild Zironworks m2
+on 17 ifnone try routebuild m Zironworks
+on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
-on 17 ifroute try lineworks ironworks
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast k
-on 17 ifnone try routebuild Wlast k2
+on 17 ifroute try routebuild Rironworks k
+on 17 ifnone try routebuild Rironworks k2
 on 17 ifroute nameline coal5
 on 17 ifroute try linetrain tank coal 4 full2
 on 17 tick 900
-on 17 untilstock bricks 300 60000
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast a12 fit steelworks
+on 17 ifroute try routebuild Rironworks Zsteelworks|Wsteelworks
 on 17 ifroute nameline iron2
-on 17 ifroute try lineworks steelworks
 on 17 ifroute try linetrain tank flat 4 full
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast k
-on 17 ifnone try routebuild Wlast k2
+on 17 ifroute try routebuild Rsteelworks k
+on 17 ifnone try routebuild Rsteelworks k2
 on 17 ifroute nameline coal6
 on 17 ifroute try linetrain tank coal 4 full2
 on 17 clock a second ironworks and steelworks
@@ -1011,12 +1023,12 @@ try untilany 9000 14 16 17 18 19
 on 14 clock Deep pits opens
 on 14 tick 1800
 on 14 untilstock timber 120 30000
-on 14 try routebuild y Pbrickworks|a14 fit brickworks
+on 14 try routebuild y Pbrickworks|Wbrickworks
 on 14 ifroute nameline clay3
-on 14 ifroute try lineworks brickworks
 on 14 ifroute try linetrain tank clay 4 full
 on 14 untilstock timber 120 30000
 on 14 try routebuild k Lcoal|Wsteelworks|a12
+on 14 ifnone try routebuild K Lcoal|Wsteelworks
 on 14 ifroute nameline coal3
 on 14 ifroute try linetrain tank coal 4 full
 on 14 done
@@ -1029,31 +1041,31 @@ on 16 done
 on 17 clock Heavy goods engine opens
 on 17 untilstock steel 300 60000
 on 17 useline coal2
-on 17 try lineswap heavy coal 10 full
+on 17 try lineswap heavy coal 6 full
 on 17 clock a Heron hauls coal to the steelworks
 on 17 tick 1800
-on 17 untilstock timber 520 60000
-on 17 try routebuild m a12 fit ironworks
-on 17 ifnone try routebuild m2 a12 fit ironworks
+on 17 untilstock timber 120 60000
+on 17 try routebuild Zironworks m
+on 17 ifnone try routebuild Zironworks m2
+on 17 ifnone try routebuild m Zironworks
+on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
-on 17 ifroute try lineworks ironworks
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast k
-on 17 ifnone try routebuild Wlast k2
+on 17 ifroute try routebuild Rironworks k
+on 17 ifnone try routebuild Rironworks k2
 on 17 ifroute nameline coal5
 on 17 ifroute try linetrain tank coal 4 full2
 on 17 tick 900
-on 17 untilstock bricks 300 60000
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast a12 fit steelworks
+on 17 ifroute try routebuild Rironworks Zsteelworks|Wsteelworks
 on 17 ifroute nameline iron2
-on 17 ifroute try lineworks steelworks
 on 17 ifroute try linetrain tank flat 4 full
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast k
-on 17 ifnone try routebuild Wlast k2
+on 17 ifroute try routebuild Rsteelworks k
+on 17 ifnone try routebuild Rsteelworks k2
 on 17 ifroute nameline coal6
 on 17 ifroute try linetrain tank coal 4 full2
 on 17 clock a second ironworks and steelworks
@@ -1070,12 +1082,12 @@ try untilany 9000 14 16 17 18 19
 on 14 clock Deep pits opens
 on 14 tick 1800
 on 14 untilstock timber 120 30000
-on 14 try routebuild y Pbrickworks|a14 fit brickworks
+on 14 try routebuild y Pbrickworks|Wbrickworks
 on 14 ifroute nameline clay3
-on 14 ifroute try lineworks brickworks
 on 14 ifroute try linetrain tank clay 4 full
 on 14 untilstock timber 120 30000
 on 14 try routebuild k Lcoal|Wsteelworks|a12
+on 14 ifnone try routebuild K Lcoal|Wsteelworks
 on 14 ifroute nameline coal3
 on 14 ifroute try linetrain tank coal 4 full
 on 14 done
@@ -1088,31 +1100,31 @@ on 16 done
 on 17 clock Heavy goods engine opens
 on 17 untilstock steel 300 60000
 on 17 useline coal2
-on 17 try lineswap heavy coal 10 full
+on 17 try lineswap heavy coal 6 full
 on 17 clock a Heron hauls coal to the steelworks
 on 17 tick 1800
-on 17 untilstock timber 520 60000
-on 17 try routebuild m a12 fit ironworks
-on 17 ifnone try routebuild m2 a12 fit ironworks
+on 17 untilstock timber 120 60000
+on 17 try routebuild Zironworks m
+on 17 ifnone try routebuild Zironworks m2
+on 17 ifnone try routebuild m Zironworks
+on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
-on 17 ifroute try lineworks ironworks
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast k
-on 17 ifnone try routebuild Wlast k2
+on 17 ifroute try routebuild Rironworks k
+on 17 ifnone try routebuild Rironworks k2
 on 17 ifroute nameline coal5
 on 17 ifroute try linetrain tank coal 4 full2
 on 17 tick 900
-on 17 untilstock bricks 300 60000
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast a12 fit steelworks
+on 17 ifroute try routebuild Rironworks Zsteelworks|Wsteelworks
 on 17 ifroute nameline iron2
-on 17 ifroute try lineworks steelworks
 on 17 ifroute try linetrain tank flat 4 full
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast k
-on 17 ifnone try routebuild Wlast k2
+on 17 ifroute try routebuild Rsteelworks k
+on 17 ifnone try routebuild Rsteelworks k2
 on 17 ifroute nameline coal6
 on 17 ifroute try linetrain tank coal 4 full2
 on 17 clock a second ironworks and steelworks
@@ -1129,12 +1141,12 @@ try untilany 9000 14 16 17 18 19
 on 14 clock Deep pits opens
 on 14 tick 1800
 on 14 untilstock timber 120 30000
-on 14 try routebuild y Pbrickworks|a14 fit brickworks
+on 14 try routebuild y Pbrickworks|Wbrickworks
 on 14 ifroute nameline clay3
-on 14 ifroute try lineworks brickworks
 on 14 ifroute try linetrain tank clay 4 full
 on 14 untilstock timber 120 30000
 on 14 try routebuild k Lcoal|Wsteelworks|a12
+on 14 ifnone try routebuild K Lcoal|Wsteelworks
 on 14 ifroute nameline coal3
 on 14 ifroute try linetrain tank coal 4 full
 on 14 done
@@ -1147,31 +1159,31 @@ on 16 done
 on 17 clock Heavy goods engine opens
 on 17 untilstock steel 300 60000
 on 17 useline coal2
-on 17 try lineswap heavy coal 10 full
+on 17 try lineswap heavy coal 6 full
 on 17 clock a Heron hauls coal to the steelworks
 on 17 tick 1800
-on 17 untilstock timber 520 60000
-on 17 try routebuild m a12 fit ironworks
-on 17 ifnone try routebuild m2 a12 fit ironworks
+on 17 untilstock timber 120 60000
+on 17 try routebuild Zironworks m
+on 17 ifnone try routebuild Zironworks m2
+on 17 ifnone try routebuild m Zironworks
+on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
-on 17 ifroute try lineworks ironworks
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast k
-on 17 ifnone try routebuild Wlast k2
+on 17 ifroute try routebuild Rironworks k
+on 17 ifnone try routebuild Rironworks k2
 on 17 ifroute nameline coal5
 on 17 ifroute try linetrain tank coal 4 full2
 on 17 tick 900
-on 17 untilstock bricks 300 60000
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast a12 fit steelworks
+on 17 ifroute try routebuild Rironworks Zsteelworks|Wsteelworks
 on 17 ifroute nameline iron2
-on 17 ifroute try lineworks steelworks
 on 17 ifroute try linetrain tank flat 4 full
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast k
-on 17 ifnone try routebuild Wlast k2
+on 17 ifroute try routebuild Rsteelworks k
+on 17 ifnone try routebuild Rsteelworks k2
 on 17 ifroute nameline coal6
 on 17 ifroute try linetrain tank coal 4 full2
 on 17 clock a second ironworks and steelworks
@@ -1188,12 +1200,12 @@ try untilany 9000 14 16 17 18 19
 on 14 clock Deep pits opens
 on 14 tick 1800
 on 14 untilstock timber 120 30000
-on 14 try routebuild y Pbrickworks|a14 fit brickworks
+on 14 try routebuild y Pbrickworks|Wbrickworks
 on 14 ifroute nameline clay3
-on 14 ifroute try lineworks brickworks
 on 14 ifroute try linetrain tank clay 4 full
 on 14 untilstock timber 120 30000
 on 14 try routebuild k Lcoal|Wsteelworks|a12
+on 14 ifnone try routebuild K Lcoal|Wsteelworks
 on 14 ifroute nameline coal3
 on 14 ifroute try linetrain tank coal 4 full
 on 14 done
@@ -1206,31 +1218,31 @@ on 16 done
 on 17 clock Heavy goods engine opens
 on 17 untilstock steel 300 60000
 on 17 useline coal2
-on 17 try lineswap heavy coal 10 full
+on 17 try lineswap heavy coal 6 full
 on 17 clock a Heron hauls coal to the steelworks
 on 17 tick 1800
-on 17 untilstock timber 520 60000
-on 17 try routebuild m a12 fit ironworks
-on 17 ifnone try routebuild m2 a12 fit ironworks
+on 17 untilstock timber 120 60000
+on 17 try routebuild Zironworks m
+on 17 ifnone try routebuild Zironworks m2
+on 17 ifnone try routebuild m Zironworks
+on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
-on 17 ifroute try lineworks ironworks
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast k
-on 17 ifnone try routebuild Wlast k2
+on 17 ifroute try routebuild Rironworks k
+on 17 ifnone try routebuild Rironworks k2
 on 17 ifroute nameline coal5
 on 17 ifroute try linetrain tank coal 4 full2
 on 17 tick 900
-on 17 untilstock bricks 300 60000
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast a12 fit steelworks
+on 17 ifroute try routebuild Rironworks Zsteelworks|Wsteelworks
 on 17 ifroute nameline iron2
-on 17 ifroute try lineworks steelworks
 on 17 ifroute try linetrain tank flat 4 full
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast k
-on 17 ifnone try routebuild Wlast k2
+on 17 ifroute try routebuild Rsteelworks k
+on 17 ifnone try routebuild Rsteelworks k2
 on 17 ifroute nameline coal6
 on 17 ifroute try linetrain tank coal 4 full2
 on 17 clock a second ironworks and steelworks
@@ -1247,12 +1259,12 @@ try untilany 9000 14 16 17 18 19
 on 14 clock Deep pits opens
 on 14 tick 1800
 on 14 untilstock timber 120 30000
-on 14 try routebuild y Pbrickworks|a14 fit brickworks
+on 14 try routebuild y Pbrickworks|Wbrickworks
 on 14 ifroute nameline clay3
-on 14 ifroute try lineworks brickworks
 on 14 ifroute try linetrain tank clay 4 full
 on 14 untilstock timber 120 30000
 on 14 try routebuild k Lcoal|Wsteelworks|a12
+on 14 ifnone try routebuild K Lcoal|Wsteelworks
 on 14 ifroute nameline coal3
 on 14 ifroute try linetrain tank coal 4 full
 on 14 done
@@ -1265,31 +1277,31 @@ on 16 done
 on 17 clock Heavy goods engine opens
 on 17 untilstock steel 300 60000
 on 17 useline coal2
-on 17 try lineswap heavy coal 10 full
+on 17 try lineswap heavy coal 6 full
 on 17 clock a Heron hauls coal to the steelworks
 on 17 tick 1800
-on 17 untilstock timber 520 60000
-on 17 try routebuild m a12 fit ironworks
-on 17 ifnone try routebuild m2 a12 fit ironworks
+on 17 untilstock timber 120 60000
+on 17 try routebuild Zironworks m
+on 17 ifnone try routebuild Zironworks m2
+on 17 ifnone try routebuild m Zironworks
+on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
-on 17 ifroute try lineworks ironworks
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast k
-on 17 ifnone try routebuild Wlast k2
+on 17 ifroute try routebuild Rironworks k
+on 17 ifnone try routebuild Rironworks k2
 on 17 ifroute nameline coal5
 on 17 ifroute try linetrain tank coal 4 full2
 on 17 tick 900
-on 17 untilstock bricks 300 60000
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast a12 fit steelworks
+on 17 ifroute try routebuild Rironworks Zsteelworks|Wsteelworks
 on 17 ifroute nameline iron2
-on 17 ifroute try lineworks steelworks
 on 17 ifroute try linetrain tank flat 4 full
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast k
-on 17 ifnone try routebuild Wlast k2
+on 17 ifroute try routebuild Rsteelworks k
+on 17 ifnone try routebuild Rsteelworks k2
 on 17 ifroute nameline coal6
 on 17 ifroute try linetrain tank coal 4 full2
 on 17 clock a second ironworks and steelworks
@@ -1306,12 +1318,12 @@ try untilany 9000 14 16 17 18 19
 on 14 clock Deep pits opens
 on 14 tick 1800
 on 14 untilstock timber 120 30000
-on 14 try routebuild y Pbrickworks|a14 fit brickworks
+on 14 try routebuild y Pbrickworks|Wbrickworks
 on 14 ifroute nameline clay3
-on 14 ifroute try lineworks brickworks
 on 14 ifroute try linetrain tank clay 4 full
 on 14 untilstock timber 120 30000
 on 14 try routebuild k Lcoal|Wsteelworks|a12
+on 14 ifnone try routebuild K Lcoal|Wsteelworks
 on 14 ifroute nameline coal3
 on 14 ifroute try linetrain tank coal 4 full
 on 14 done
@@ -1324,31 +1336,31 @@ on 16 done
 on 17 clock Heavy goods engine opens
 on 17 untilstock steel 300 60000
 on 17 useline coal2
-on 17 try lineswap heavy coal 10 full
+on 17 try lineswap heavy coal 6 full
 on 17 clock a Heron hauls coal to the steelworks
 on 17 tick 1800
-on 17 untilstock timber 520 60000
-on 17 try routebuild m a12 fit ironworks
-on 17 ifnone try routebuild m2 a12 fit ironworks
+on 17 untilstock timber 120 60000
+on 17 try routebuild Zironworks m
+on 17 ifnone try routebuild Zironworks m2
+on 17 ifnone try routebuild m Zironworks
+on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
-on 17 ifroute try lineworks ironworks
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast k
-on 17 ifnone try routebuild Wlast k2
+on 17 ifroute try routebuild Rironworks k
+on 17 ifnone try routebuild Rironworks k2
 on 17 ifroute nameline coal5
 on 17 ifroute try linetrain tank coal 4 full2
 on 17 tick 900
-on 17 untilstock bricks 300 60000
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast a12 fit steelworks
+on 17 ifroute try routebuild Rironworks Zsteelworks|Wsteelworks
 on 17 ifroute nameline iron2
-on 17 ifroute try lineworks steelworks
 on 17 ifroute try linetrain tank flat 4 full
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast k
-on 17 ifnone try routebuild Wlast k2
+on 17 ifroute try routebuild Rsteelworks k
+on 17 ifnone try routebuild Rsteelworks k2
 on 17 ifroute nameline coal6
 on 17 ifroute try linetrain tank coal 4 full2
 on 17 clock a second ironworks and steelworks
@@ -1365,12 +1377,12 @@ try untilany 9000 14 16 17 18 19
 on 14 clock Deep pits opens
 on 14 tick 1800
 on 14 untilstock timber 120 30000
-on 14 try routebuild y Pbrickworks|a14 fit brickworks
+on 14 try routebuild y Pbrickworks|Wbrickworks
 on 14 ifroute nameline clay3
-on 14 ifroute try lineworks brickworks
 on 14 ifroute try linetrain tank clay 4 full
 on 14 untilstock timber 120 30000
 on 14 try routebuild k Lcoal|Wsteelworks|a12
+on 14 ifnone try routebuild K Lcoal|Wsteelworks
 on 14 ifroute nameline coal3
 on 14 ifroute try linetrain tank coal 4 full
 on 14 done
@@ -1383,31 +1395,31 @@ on 16 done
 on 17 clock Heavy goods engine opens
 on 17 untilstock steel 300 60000
 on 17 useline coal2
-on 17 try lineswap heavy coal 10 full
+on 17 try lineswap heavy coal 6 full
 on 17 clock a Heron hauls coal to the steelworks
 on 17 tick 1800
-on 17 untilstock timber 520 60000
-on 17 try routebuild m a12 fit ironworks
-on 17 ifnone try routebuild m2 a12 fit ironworks
+on 17 untilstock timber 120 60000
+on 17 try routebuild Zironworks m
+on 17 ifnone try routebuild Zironworks m2
+on 17 ifnone try routebuild m Zironworks
+on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
-on 17 ifroute try lineworks ironworks
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast k
-on 17 ifnone try routebuild Wlast k2
+on 17 ifroute try routebuild Rironworks k
+on 17 ifnone try routebuild Rironworks k2
 on 17 ifroute nameline coal5
 on 17 ifroute try linetrain tank coal 4 full2
 on 17 tick 900
-on 17 untilstock bricks 300 60000
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast a12 fit steelworks
+on 17 ifroute try routebuild Rironworks Zsteelworks|Wsteelworks
 on 17 ifroute nameline iron2
-on 17 ifroute try lineworks steelworks
 on 17 ifroute try linetrain tank flat 4 full
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast k
-on 17 ifnone try routebuild Wlast k2
+on 17 ifroute try routebuild Rsteelworks k
+on 17 ifnone try routebuild Rsteelworks k2
 on 17 ifroute nameline coal6
 on 17 ifroute try linetrain tank coal 4 full2
 on 17 clock a second ironworks and steelworks
@@ -1424,12 +1436,12 @@ try untilany 9000 14 16 17 18 19
 on 14 clock Deep pits opens
 on 14 tick 1800
 on 14 untilstock timber 120 30000
-on 14 try routebuild y Pbrickworks|a14 fit brickworks
+on 14 try routebuild y Pbrickworks|Wbrickworks
 on 14 ifroute nameline clay3
-on 14 ifroute try lineworks brickworks
 on 14 ifroute try linetrain tank clay 4 full
 on 14 untilstock timber 120 30000
 on 14 try routebuild k Lcoal|Wsteelworks|a12
+on 14 ifnone try routebuild K Lcoal|Wsteelworks
 on 14 ifroute nameline coal3
 on 14 ifroute try linetrain tank coal 4 full
 on 14 done
@@ -1442,31 +1454,31 @@ on 16 done
 on 17 clock Heavy goods engine opens
 on 17 untilstock steel 300 60000
 on 17 useline coal2
-on 17 try lineswap heavy coal 10 full
+on 17 try lineswap heavy coal 6 full
 on 17 clock a Heron hauls coal to the steelworks
 on 17 tick 1800
-on 17 untilstock timber 520 60000
-on 17 try routebuild m a12 fit ironworks
-on 17 ifnone try routebuild m2 a12 fit ironworks
+on 17 untilstock timber 120 60000
+on 17 try routebuild Zironworks m
+on 17 ifnone try routebuild Zironworks m2
+on 17 ifnone try routebuild m Zironworks
+on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
-on 17 ifroute try lineworks ironworks
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast k
-on 17 ifnone try routebuild Wlast k2
+on 17 ifroute try routebuild Rironworks k
+on 17 ifnone try routebuild Rironworks k2
 on 17 ifroute nameline coal5
 on 17 ifroute try linetrain tank coal 4 full2
 on 17 tick 900
-on 17 untilstock bricks 300 60000
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast a12 fit steelworks
+on 17 ifroute try routebuild Rironworks Zsteelworks|Wsteelworks
 on 17 ifroute nameline iron2
-on 17 ifroute try lineworks steelworks
 on 17 ifroute try linetrain tank flat 4 full
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast k
-on 17 ifnone try routebuild Wlast k2
+on 17 ifroute try routebuild Rsteelworks k
+on 17 ifnone try routebuild Rsteelworks k2
 on 17 ifroute nameline coal6
 on 17 ifroute try linetrain tank coal 4 full2
 on 17 clock a second ironworks and steelworks
@@ -1483,12 +1495,12 @@ try untilany 9000 14 16 17 18 19
 on 14 clock Deep pits opens
 on 14 tick 1800
 on 14 untilstock timber 120 30000
-on 14 try routebuild y Pbrickworks|a14 fit brickworks
+on 14 try routebuild y Pbrickworks|Wbrickworks
 on 14 ifroute nameline clay3
-on 14 ifroute try lineworks brickworks
 on 14 ifroute try linetrain tank clay 4 full
 on 14 untilstock timber 120 30000
 on 14 try routebuild k Lcoal|Wsteelworks|a12
+on 14 ifnone try routebuild K Lcoal|Wsteelworks
 on 14 ifroute nameline coal3
 on 14 ifroute try linetrain tank coal 4 full
 on 14 done
@@ -1501,31 +1513,31 @@ on 16 done
 on 17 clock Heavy goods engine opens
 on 17 untilstock steel 300 60000
 on 17 useline coal2
-on 17 try lineswap heavy coal 10 full
+on 17 try lineswap heavy coal 6 full
 on 17 clock a Heron hauls coal to the steelworks
 on 17 tick 1800
-on 17 untilstock timber 520 60000
-on 17 try routebuild m a12 fit ironworks
-on 17 ifnone try routebuild m2 a12 fit ironworks
+on 17 untilstock timber 120 60000
+on 17 try routebuild Zironworks m
+on 17 ifnone try routebuild Zironworks m2
+on 17 ifnone try routebuild m Zironworks
+on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
-on 17 ifroute try lineworks ironworks
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast k
-on 17 ifnone try routebuild Wlast k2
+on 17 ifroute try routebuild Rironworks k
+on 17 ifnone try routebuild Rironworks k2
 on 17 ifroute nameline coal5
 on 17 ifroute try linetrain tank coal 4 full2
 on 17 tick 900
-on 17 untilstock bricks 300 60000
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast a12 fit steelworks
+on 17 ifroute try routebuild Rironworks Zsteelworks|Wsteelworks
 on 17 ifroute nameline iron2
-on 17 ifroute try lineworks steelworks
 on 17 ifroute try linetrain tank flat 4 full
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast k
-on 17 ifnone try routebuild Wlast k2
+on 17 ifroute try routebuild Rsteelworks k
+on 17 ifnone try routebuild Rsteelworks k2
 on 17 ifroute nameline coal6
 on 17 ifroute try linetrain tank coal 4 full2
 on 17 clock a second ironworks and steelworks
@@ -1543,12 +1555,12 @@ try untilany 9000 14 16 17 18 19
 on 14 clock Deep pits opens
 on 14 tick 1800
 on 14 untilstock timber 120 30000
-on 14 try routebuild y Pbrickworks|a14 fit brickworks
+on 14 try routebuild y Pbrickworks|Wbrickworks
 on 14 ifroute nameline clay3
-on 14 ifroute try lineworks brickworks
 on 14 ifroute try linetrain tank clay 4 full
 on 14 untilstock timber 120 30000
 on 14 try routebuild k Lcoal|Wsteelworks|a12
+on 14 ifnone try routebuild K Lcoal|Wsteelworks
 on 14 ifroute nameline coal3
 on 14 ifroute try linetrain tank coal 4 full
 on 14 done
@@ -1561,31 +1573,31 @@ on 16 done
 on 17 clock Heavy goods engine opens
 on 17 untilstock steel 300 60000
 on 17 useline coal2
-on 17 try lineswap heavy coal 10 full
+on 17 try lineswap heavy coal 6 full
 on 17 clock a Heron hauls coal to the steelworks
 on 17 tick 1800
-on 17 untilstock timber 520 60000
-on 17 try routebuild m a12 fit ironworks
-on 17 ifnone try routebuild m2 a12 fit ironworks
+on 17 untilstock timber 120 60000
+on 17 try routebuild Zironworks m
+on 17 ifnone try routebuild Zironworks m2
+on 17 ifnone try routebuild m Zironworks
+on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
-on 17 ifroute try lineworks ironworks
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast k
-on 17 ifnone try routebuild Wlast k2
+on 17 ifroute try routebuild Rironworks k
+on 17 ifnone try routebuild Rironworks k2
 on 17 ifroute nameline coal5
 on 17 ifroute try linetrain tank coal 4 full2
 on 17 tick 900
-on 17 untilstock bricks 300 60000
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast a12 fit steelworks
+on 17 ifroute try routebuild Rironworks Zsteelworks|Wsteelworks
 on 17 ifroute nameline iron2
-on 17 ifroute try lineworks steelworks
 on 17 ifroute try linetrain tank flat 4 full
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast k
-on 17 ifnone try routebuild Wlast k2
+on 17 ifroute try routebuild Rsteelworks k
+on 17 ifnone try routebuild Rsteelworks k2
 on 17 ifroute nameline coal6
 on 17 ifroute try linetrain tank coal 4 full2
 on 17 clock a second ironworks and steelworks
@@ -1602,12 +1614,12 @@ try untilany 9000 14 16 17 18 19
 on 14 clock Deep pits opens
 on 14 tick 1800
 on 14 untilstock timber 120 30000
-on 14 try routebuild y Pbrickworks|a14 fit brickworks
+on 14 try routebuild y Pbrickworks|Wbrickworks
 on 14 ifroute nameline clay3
-on 14 ifroute try lineworks brickworks
 on 14 ifroute try linetrain tank clay 4 full
 on 14 untilstock timber 120 30000
 on 14 try routebuild k Lcoal|Wsteelworks|a12
+on 14 ifnone try routebuild K Lcoal|Wsteelworks
 on 14 ifroute nameline coal3
 on 14 ifroute try linetrain tank coal 4 full
 on 14 done
@@ -1620,31 +1632,31 @@ on 16 done
 on 17 clock Heavy goods engine opens
 on 17 untilstock steel 300 60000
 on 17 useline coal2
-on 17 try lineswap heavy coal 10 full
+on 17 try lineswap heavy coal 6 full
 on 17 clock a Heron hauls coal to the steelworks
 on 17 tick 1800
-on 17 untilstock timber 520 60000
-on 17 try routebuild m a12 fit ironworks
-on 17 ifnone try routebuild m2 a12 fit ironworks
+on 17 untilstock timber 120 60000
+on 17 try routebuild Zironworks m
+on 17 ifnone try routebuild Zironworks m2
+on 17 ifnone try routebuild m Zironworks
+on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
-on 17 ifroute try lineworks ironworks
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast k
-on 17 ifnone try routebuild Wlast k2
+on 17 ifroute try routebuild Rironworks k
+on 17 ifnone try routebuild Rironworks k2
 on 17 ifroute nameline coal5
 on 17 ifroute try linetrain tank coal 4 full2
 on 17 tick 900
-on 17 untilstock bricks 300 60000
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast a12 fit steelworks
+on 17 ifroute try routebuild Rironworks Zsteelworks|Wsteelworks
 on 17 ifroute nameline iron2
-on 17 ifroute try lineworks steelworks
 on 17 ifroute try linetrain tank flat 4 full
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast k
-on 17 ifnone try routebuild Wlast k2
+on 17 ifroute try routebuild Rsteelworks k
+on 17 ifnone try routebuild Rsteelworks k2
 on 17 ifroute nameline coal6
 on 17 ifroute try linetrain tank coal 4 full2
 on 17 clock a second ironworks and steelworks
@@ -1662,12 +1674,12 @@ try untilany 9000 14 16 17 18 19
 on 14 clock Deep pits opens
 on 14 tick 1800
 on 14 untilstock timber 120 30000
-on 14 try routebuild y Pbrickworks|a14 fit brickworks
+on 14 try routebuild y Pbrickworks|Wbrickworks
 on 14 ifroute nameline clay3
-on 14 ifroute try lineworks brickworks
 on 14 ifroute try linetrain tank clay 4 full
 on 14 untilstock timber 120 30000
 on 14 try routebuild k Lcoal|Wsteelworks|a12
+on 14 ifnone try routebuild K Lcoal|Wsteelworks
 on 14 ifroute nameline coal3
 on 14 ifroute try linetrain tank coal 4 full
 on 14 done
@@ -1680,31 +1692,31 @@ on 16 done
 on 17 clock Heavy goods engine opens
 on 17 untilstock steel 300 60000
 on 17 useline coal2
-on 17 try lineswap heavy coal 10 full
+on 17 try lineswap heavy coal 6 full
 on 17 clock a Heron hauls coal to the steelworks
 on 17 tick 1800
-on 17 untilstock timber 520 60000
-on 17 try routebuild m a12 fit ironworks
-on 17 ifnone try routebuild m2 a12 fit ironworks
+on 17 untilstock timber 120 60000
+on 17 try routebuild Zironworks m
+on 17 ifnone try routebuild Zironworks m2
+on 17 ifnone try routebuild m Zironworks
+on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
-on 17 ifroute try lineworks ironworks
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast k
-on 17 ifnone try routebuild Wlast k2
+on 17 ifroute try routebuild Rironworks k
+on 17 ifnone try routebuild Rironworks k2
 on 17 ifroute nameline coal5
 on 17 ifroute try linetrain tank coal 4 full2
 on 17 tick 900
-on 17 untilstock bricks 300 60000
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast a12 fit steelworks
+on 17 ifroute try routebuild Rironworks Zsteelworks|Wsteelworks
 on 17 ifroute nameline iron2
-on 17 ifroute try lineworks steelworks
 on 17 ifroute try linetrain tank flat 4 full
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast k
-on 17 ifnone try routebuild Wlast k2
+on 17 ifroute try routebuild Rsteelworks k
+on 17 ifnone try routebuild Rsteelworks k2
 on 17 ifroute nameline coal6
 on 17 ifroute try linetrain tank coal 4 full2
 on 17 clock a second ironworks and steelworks
@@ -1721,12 +1733,12 @@ try untilany 9000 14 16 17 18 19
 on 14 clock Deep pits opens
 on 14 tick 1800
 on 14 untilstock timber 120 30000
-on 14 try routebuild y Pbrickworks|a14 fit brickworks
+on 14 try routebuild y Pbrickworks|Wbrickworks
 on 14 ifroute nameline clay3
-on 14 ifroute try lineworks brickworks
 on 14 ifroute try linetrain tank clay 4 full
 on 14 untilstock timber 120 30000
 on 14 try routebuild k Lcoal|Wsteelworks|a12
+on 14 ifnone try routebuild K Lcoal|Wsteelworks
 on 14 ifroute nameline coal3
 on 14 ifroute try linetrain tank coal 4 full
 on 14 done
@@ -1739,31 +1751,31 @@ on 16 done
 on 17 clock Heavy goods engine opens
 on 17 untilstock steel 300 60000
 on 17 useline coal2
-on 17 try lineswap heavy coal 10 full
+on 17 try lineswap heavy coal 6 full
 on 17 clock a Heron hauls coal to the steelworks
 on 17 tick 1800
-on 17 untilstock timber 520 60000
-on 17 try routebuild m a12 fit ironworks
-on 17 ifnone try routebuild m2 a12 fit ironworks
+on 17 untilstock timber 120 60000
+on 17 try routebuild Zironworks m
+on 17 ifnone try routebuild Zironworks m2
+on 17 ifnone try routebuild m Zironworks
+on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
-on 17 ifroute try lineworks ironworks
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast k
-on 17 ifnone try routebuild Wlast k2
+on 17 ifroute try routebuild Rironworks k
+on 17 ifnone try routebuild Rironworks k2
 on 17 ifroute nameline coal5
 on 17 ifroute try linetrain tank coal 4 full2
 on 17 tick 900
-on 17 untilstock bricks 300 60000
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast a12 fit steelworks
+on 17 ifroute try routebuild Rironworks Zsteelworks|Wsteelworks
 on 17 ifroute nameline iron2
-on 17 ifroute try lineworks steelworks
 on 17 ifroute try linetrain tank flat 4 full
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast k
-on 17 ifnone try routebuild Wlast k2
+on 17 ifroute try routebuild Rsteelworks k
+on 17 ifnone try routebuild Rsteelworks k2
 on 17 ifroute nameline coal6
 on 17 ifroute try linetrain tank coal 4 full2
 on 17 clock a second ironworks and steelworks
@@ -1780,12 +1792,12 @@ try untilany 9000 14 16 17 18 19
 on 14 clock Deep pits opens
 on 14 tick 1800
 on 14 untilstock timber 120 30000
-on 14 try routebuild y Pbrickworks|a14 fit brickworks
+on 14 try routebuild y Pbrickworks|Wbrickworks
 on 14 ifroute nameline clay3
-on 14 ifroute try lineworks brickworks
 on 14 ifroute try linetrain tank clay 4 full
 on 14 untilstock timber 120 30000
 on 14 try routebuild k Lcoal|Wsteelworks|a12
+on 14 ifnone try routebuild K Lcoal|Wsteelworks
 on 14 ifroute nameline coal3
 on 14 ifroute try linetrain tank coal 4 full
 on 14 done
@@ -1798,31 +1810,31 @@ on 16 done
 on 17 clock Heavy goods engine opens
 on 17 untilstock steel 300 60000
 on 17 useline coal2
-on 17 try lineswap heavy coal 10 full
+on 17 try lineswap heavy coal 6 full
 on 17 clock a Heron hauls coal to the steelworks
 on 17 tick 1800
-on 17 untilstock timber 520 60000
-on 17 try routebuild m a12 fit ironworks
-on 17 ifnone try routebuild m2 a12 fit ironworks
+on 17 untilstock timber 120 60000
+on 17 try routebuild Zironworks m
+on 17 ifnone try routebuild Zironworks m2
+on 17 ifnone try routebuild m Zironworks
+on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
-on 17 ifroute try lineworks ironworks
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast k
-on 17 ifnone try routebuild Wlast k2
+on 17 ifroute try routebuild Rironworks k
+on 17 ifnone try routebuild Rironworks k2
 on 17 ifroute nameline coal5
 on 17 ifroute try linetrain tank coal 4 full2
 on 17 tick 900
-on 17 untilstock bricks 300 60000
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast a12 fit steelworks
+on 17 ifroute try routebuild Rironworks Zsteelworks|Wsteelworks
 on 17 ifroute nameline iron2
-on 17 ifroute try lineworks steelworks
 on 17 ifroute try linetrain tank flat 4 full
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast k
-on 17 ifnone try routebuild Wlast k2
+on 17 ifroute try routebuild Rsteelworks k
+on 17 ifnone try routebuild Rsteelworks k2
 on 17 ifroute nameline coal6
 on 17 ifroute try linetrain tank coal 4 full2
 on 17 clock a second ironworks and steelworks
@@ -1839,12 +1851,12 @@ try untilany 9000 14 16 17 18 19
 on 14 clock Deep pits opens
 on 14 tick 1800
 on 14 untilstock timber 120 30000
-on 14 try routebuild y Pbrickworks|a14 fit brickworks
+on 14 try routebuild y Pbrickworks|Wbrickworks
 on 14 ifroute nameline clay3
-on 14 ifroute try lineworks brickworks
 on 14 ifroute try linetrain tank clay 4 full
 on 14 untilstock timber 120 30000
 on 14 try routebuild k Lcoal|Wsteelworks|a12
+on 14 ifnone try routebuild K Lcoal|Wsteelworks
 on 14 ifroute nameline coal3
 on 14 ifroute try linetrain tank coal 4 full
 on 14 done
@@ -1857,31 +1869,31 @@ on 16 done
 on 17 clock Heavy goods engine opens
 on 17 untilstock steel 300 60000
 on 17 useline coal2
-on 17 try lineswap heavy coal 10 full
+on 17 try lineswap heavy coal 6 full
 on 17 clock a Heron hauls coal to the steelworks
 on 17 tick 1800
-on 17 untilstock timber 520 60000
-on 17 try routebuild m a12 fit ironworks
-on 17 ifnone try routebuild m2 a12 fit ironworks
+on 17 untilstock timber 120 60000
+on 17 try routebuild Zironworks m
+on 17 ifnone try routebuild Zironworks m2
+on 17 ifnone try routebuild m Zironworks
+on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
-on 17 ifroute try lineworks ironworks
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast k
-on 17 ifnone try routebuild Wlast k2
+on 17 ifroute try routebuild Rironworks k
+on 17 ifnone try routebuild Rironworks k2
 on 17 ifroute nameline coal5
 on 17 ifroute try linetrain tank coal 4 full2
 on 17 tick 900
-on 17 untilstock bricks 300 60000
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast a12 fit steelworks
+on 17 ifroute try routebuild Rironworks Zsteelworks|Wsteelworks
 on 17 ifroute nameline iron2
-on 17 ifroute try lineworks steelworks
 on 17 ifroute try linetrain tank flat 4 full
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast k
-on 17 ifnone try routebuild Wlast k2
+on 17 ifroute try routebuild Rsteelworks k
+on 17 ifnone try routebuild Rsteelworks k2
 on 17 ifroute nameline coal6
 on 17 ifroute try linetrain tank coal 4 full2
 on 17 clock a second ironworks and steelworks
@@ -1899,12 +1911,12 @@ try untilany 9000 14 16 17 18 19
 on 14 clock Deep pits opens
 on 14 tick 1800
 on 14 untilstock timber 120 30000
-on 14 try routebuild y Pbrickworks|a14 fit brickworks
+on 14 try routebuild y Pbrickworks|Wbrickworks
 on 14 ifroute nameline clay3
-on 14 ifroute try lineworks brickworks
 on 14 ifroute try linetrain tank clay 4 full
 on 14 untilstock timber 120 30000
 on 14 try routebuild k Lcoal|Wsteelworks|a12
+on 14 ifnone try routebuild K Lcoal|Wsteelworks
 on 14 ifroute nameline coal3
 on 14 ifroute try linetrain tank coal 4 full
 on 14 done
@@ -1917,31 +1929,31 @@ on 16 done
 on 17 clock Heavy goods engine opens
 on 17 untilstock steel 300 60000
 on 17 useline coal2
-on 17 try lineswap heavy coal 10 full
+on 17 try lineswap heavy coal 6 full
 on 17 clock a Heron hauls coal to the steelworks
 on 17 tick 1800
-on 17 untilstock timber 520 60000
-on 17 try routebuild m a12 fit ironworks
-on 17 ifnone try routebuild m2 a12 fit ironworks
+on 17 untilstock timber 120 60000
+on 17 try routebuild Zironworks m
+on 17 ifnone try routebuild Zironworks m2
+on 17 ifnone try routebuild m Zironworks
+on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
-on 17 ifroute try lineworks ironworks
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast k
-on 17 ifnone try routebuild Wlast k2
+on 17 ifroute try routebuild Rironworks k
+on 17 ifnone try routebuild Rironworks k2
 on 17 ifroute nameline coal5
 on 17 ifroute try linetrain tank coal 4 full2
 on 17 tick 900
-on 17 untilstock bricks 300 60000
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast a12 fit steelworks
+on 17 ifroute try routebuild Rironworks Zsteelworks|Wsteelworks
 on 17 ifroute nameline iron2
-on 17 ifroute try lineworks steelworks
 on 17 ifroute try linetrain tank flat 4 full
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast k
-on 17 ifnone try routebuild Wlast k2
+on 17 ifroute try routebuild Rsteelworks k
+on 17 ifnone try routebuild Rsteelworks k2
 on 17 ifroute nameline coal6
 on 17 ifroute try linetrain tank coal 4 full2
 on 17 clock a second ironworks and steelworks
@@ -1958,12 +1970,12 @@ try untilany 9000 14 16 17 18 19
 on 14 clock Deep pits opens
 on 14 tick 1800
 on 14 untilstock timber 120 30000
-on 14 try routebuild y Pbrickworks|a14 fit brickworks
+on 14 try routebuild y Pbrickworks|Wbrickworks
 on 14 ifroute nameline clay3
-on 14 ifroute try lineworks brickworks
 on 14 ifroute try linetrain tank clay 4 full
 on 14 untilstock timber 120 30000
 on 14 try routebuild k Lcoal|Wsteelworks|a12
+on 14 ifnone try routebuild K Lcoal|Wsteelworks
 on 14 ifroute nameline coal3
 on 14 ifroute try linetrain tank coal 4 full
 on 14 done
@@ -1976,31 +1988,31 @@ on 16 done
 on 17 clock Heavy goods engine opens
 on 17 untilstock steel 300 60000
 on 17 useline coal2
-on 17 try lineswap heavy coal 10 full
+on 17 try lineswap heavy coal 6 full
 on 17 clock a Heron hauls coal to the steelworks
 on 17 tick 1800
-on 17 untilstock timber 520 60000
-on 17 try routebuild m a12 fit ironworks
-on 17 ifnone try routebuild m2 a12 fit ironworks
+on 17 untilstock timber 120 60000
+on 17 try routebuild Zironworks m
+on 17 ifnone try routebuild Zironworks m2
+on 17 ifnone try routebuild m Zironworks
+on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
-on 17 ifroute try lineworks ironworks
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast k
-on 17 ifnone try routebuild Wlast k2
+on 17 ifroute try routebuild Rironworks k
+on 17 ifnone try routebuild Rironworks k2
 on 17 ifroute nameline coal5
 on 17 ifroute try linetrain tank coal 4 full2
 on 17 tick 900
-on 17 untilstock bricks 300 60000
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast a12 fit steelworks
+on 17 ifroute try routebuild Rironworks Zsteelworks|Wsteelworks
 on 17 ifroute nameline iron2
-on 17 ifroute try lineworks steelworks
 on 17 ifroute try linetrain tank flat 4 full
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast k
-on 17 ifnone try routebuild Wlast k2
+on 17 ifroute try routebuild Rsteelworks k
+on 17 ifnone try routebuild Rsteelworks k2
 on 17 ifroute nameline coal6
 on 17 ifroute try linetrain tank coal 4 full2
 on 17 clock a second ironworks and steelworks
@@ -2017,12 +2029,12 @@ try untilany 9000 14 16 17 18 19
 on 14 clock Deep pits opens
 on 14 tick 1800
 on 14 untilstock timber 120 30000
-on 14 try routebuild y Pbrickworks|a14 fit brickworks
+on 14 try routebuild y Pbrickworks|Wbrickworks
 on 14 ifroute nameline clay3
-on 14 ifroute try lineworks brickworks
 on 14 ifroute try linetrain tank clay 4 full
 on 14 untilstock timber 120 30000
 on 14 try routebuild k Lcoal|Wsteelworks|a12
+on 14 ifnone try routebuild K Lcoal|Wsteelworks
 on 14 ifroute nameline coal3
 on 14 ifroute try linetrain tank coal 4 full
 on 14 done
@@ -2035,31 +2047,31 @@ on 16 done
 on 17 clock Heavy goods engine opens
 on 17 untilstock steel 300 60000
 on 17 useline coal2
-on 17 try lineswap heavy coal 10 full
+on 17 try lineswap heavy coal 6 full
 on 17 clock a Heron hauls coal to the steelworks
 on 17 tick 1800
-on 17 untilstock timber 520 60000
-on 17 try routebuild m a12 fit ironworks
-on 17 ifnone try routebuild m2 a12 fit ironworks
+on 17 untilstock timber 120 60000
+on 17 try routebuild Zironworks m
+on 17 ifnone try routebuild Zironworks m2
+on 17 ifnone try routebuild m Zironworks
+on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
-on 17 ifroute try lineworks ironworks
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast k
-on 17 ifnone try routebuild Wlast k2
+on 17 ifroute try routebuild Rironworks k
+on 17 ifnone try routebuild Rironworks k2
 on 17 ifroute nameline coal5
 on 17 ifroute try linetrain tank coal 4 full2
 on 17 tick 900
-on 17 untilstock bricks 300 60000
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast a12 fit steelworks
+on 17 ifroute try routebuild Rironworks Zsteelworks|Wsteelworks
 on 17 ifroute nameline iron2
-on 17 ifroute try lineworks steelworks
 on 17 ifroute try linetrain tank flat 4 full
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast k
-on 17 ifnone try routebuild Wlast k2
+on 17 ifroute try routebuild Rsteelworks k
+on 17 ifnone try routebuild Rsteelworks k2
 on 17 ifroute nameline coal6
 on 17 ifroute try linetrain tank coal 4 full2
 on 17 clock a second ironworks and steelworks
@@ -2076,12 +2088,12 @@ try untilany 9000 14 16 17 18 19
 on 14 clock Deep pits opens
 on 14 tick 1800
 on 14 untilstock timber 120 30000
-on 14 try routebuild y Pbrickworks|a14 fit brickworks
+on 14 try routebuild y Pbrickworks|Wbrickworks
 on 14 ifroute nameline clay3
-on 14 ifroute try lineworks brickworks
 on 14 ifroute try linetrain tank clay 4 full
 on 14 untilstock timber 120 30000
 on 14 try routebuild k Lcoal|Wsteelworks|a12
+on 14 ifnone try routebuild K Lcoal|Wsteelworks
 on 14 ifroute nameline coal3
 on 14 ifroute try linetrain tank coal 4 full
 on 14 done
@@ -2094,31 +2106,31 @@ on 16 done
 on 17 clock Heavy goods engine opens
 on 17 untilstock steel 300 60000
 on 17 useline coal2
-on 17 try lineswap heavy coal 10 full
+on 17 try lineswap heavy coal 6 full
 on 17 clock a Heron hauls coal to the steelworks
 on 17 tick 1800
-on 17 untilstock timber 520 60000
-on 17 try routebuild m a12 fit ironworks
-on 17 ifnone try routebuild m2 a12 fit ironworks
+on 17 untilstock timber 120 60000
+on 17 try routebuild Zironworks m
+on 17 ifnone try routebuild Zironworks m2
+on 17 ifnone try routebuild m Zironworks
+on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
-on 17 ifroute try lineworks ironworks
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast k
-on 17 ifnone try routebuild Wlast k2
+on 17 ifroute try routebuild Rironworks k
+on 17 ifnone try routebuild Rironworks k2
 on 17 ifroute nameline coal5
 on 17 ifroute try linetrain tank coal 4 full2
 on 17 tick 900
-on 17 untilstock bricks 300 60000
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast a12 fit steelworks
+on 17 ifroute try routebuild Rironworks Zsteelworks|Wsteelworks
 on 17 ifroute nameline iron2
-on 17 ifroute try lineworks steelworks
 on 17 ifroute try linetrain tank flat 4 full
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast k
-on 17 ifnone try routebuild Wlast k2
+on 17 ifroute try routebuild Rsteelworks k
+on 17 ifnone try routebuild Rsteelworks k2
 on 17 ifroute nameline coal6
 on 17 ifroute try linetrain tank coal 4 full2
 on 17 clock a second ironworks and steelworks
@@ -2135,12 +2147,12 @@ try untilany 9000 14 16 17 18 19
 on 14 clock Deep pits opens
 on 14 tick 1800
 on 14 untilstock timber 120 30000
-on 14 try routebuild y Pbrickworks|a14 fit brickworks
+on 14 try routebuild y Pbrickworks|Wbrickworks
 on 14 ifroute nameline clay3
-on 14 ifroute try lineworks brickworks
 on 14 ifroute try linetrain tank clay 4 full
 on 14 untilstock timber 120 30000
 on 14 try routebuild k Lcoal|Wsteelworks|a12
+on 14 ifnone try routebuild K Lcoal|Wsteelworks
 on 14 ifroute nameline coal3
 on 14 ifroute try linetrain tank coal 4 full
 on 14 done
@@ -2153,31 +2165,31 @@ on 16 done
 on 17 clock Heavy goods engine opens
 on 17 untilstock steel 300 60000
 on 17 useline coal2
-on 17 try lineswap heavy coal 10 full
+on 17 try lineswap heavy coal 6 full
 on 17 clock a Heron hauls coal to the steelworks
 on 17 tick 1800
-on 17 untilstock timber 520 60000
-on 17 try routebuild m a12 fit ironworks
-on 17 ifnone try routebuild m2 a12 fit ironworks
+on 17 untilstock timber 120 60000
+on 17 try routebuild Zironworks m
+on 17 ifnone try routebuild Zironworks m2
+on 17 ifnone try routebuild m Zironworks
+on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
-on 17 ifroute try lineworks ironworks
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast k
-on 17 ifnone try routebuild Wlast k2
+on 17 ifroute try routebuild Rironworks k
+on 17 ifnone try routebuild Rironworks k2
 on 17 ifroute nameline coal5
 on 17 ifroute try linetrain tank coal 4 full2
 on 17 tick 900
-on 17 untilstock bricks 300 60000
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast a12 fit steelworks
+on 17 ifroute try routebuild Rironworks Zsteelworks|Wsteelworks
 on 17 ifroute nameline iron2
-on 17 ifroute try lineworks steelworks
 on 17 ifroute try linetrain tank flat 4 full
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast k
-on 17 ifnone try routebuild Wlast k2
+on 17 ifroute try routebuild Rsteelworks k
+on 17 ifnone try routebuild Rsteelworks k2
 on 17 ifroute nameline coal6
 on 17 ifroute try linetrain tank coal 4 full2
 on 17 clock a second ironworks and steelworks
@@ -2194,12 +2206,12 @@ try untilany 9000 14 16 17 18 19
 on 14 clock Deep pits opens
 on 14 tick 1800
 on 14 untilstock timber 120 30000
-on 14 try routebuild y Pbrickworks|a14 fit brickworks
+on 14 try routebuild y Pbrickworks|Wbrickworks
 on 14 ifroute nameline clay3
-on 14 ifroute try lineworks brickworks
 on 14 ifroute try linetrain tank clay 4 full
 on 14 untilstock timber 120 30000
 on 14 try routebuild k Lcoal|Wsteelworks|a12
+on 14 ifnone try routebuild K Lcoal|Wsteelworks
 on 14 ifroute nameline coal3
 on 14 ifroute try linetrain tank coal 4 full
 on 14 done
@@ -2212,31 +2224,31 @@ on 16 done
 on 17 clock Heavy goods engine opens
 on 17 untilstock steel 300 60000
 on 17 useline coal2
-on 17 try lineswap heavy coal 10 full
+on 17 try lineswap heavy coal 6 full
 on 17 clock a Heron hauls coal to the steelworks
 on 17 tick 1800
-on 17 untilstock timber 520 60000
-on 17 try routebuild m a12 fit ironworks
-on 17 ifnone try routebuild m2 a12 fit ironworks
+on 17 untilstock timber 120 60000
+on 17 try routebuild Zironworks m
+on 17 ifnone try routebuild Zironworks m2
+on 17 ifnone try routebuild m Zironworks
+on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
-on 17 ifroute try lineworks ironworks
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast k
-on 17 ifnone try routebuild Wlast k2
+on 17 ifroute try routebuild Rironworks k
+on 17 ifnone try routebuild Rironworks k2
 on 17 ifroute nameline coal5
 on 17 ifroute try linetrain tank coal 4 full2
 on 17 tick 900
-on 17 untilstock bricks 300 60000
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast a12 fit steelworks
+on 17 ifroute try routebuild Rironworks Zsteelworks|Wsteelworks
 on 17 ifroute nameline iron2
-on 17 ifroute try lineworks steelworks
 on 17 ifroute try linetrain tank flat 4 full
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast k
-on 17 ifnone try routebuild Wlast k2
+on 17 ifroute try routebuild Rsteelworks k
+on 17 ifnone try routebuild Rsteelworks k2
 on 17 ifroute nameline coal6
 on 17 ifroute try linetrain tank coal 4 full2
 on 17 clock a second ironworks and steelworks
@@ -2253,12 +2265,12 @@ try untilany 9000 14 16 17 18 19
 on 14 clock Deep pits opens
 on 14 tick 1800
 on 14 untilstock timber 120 30000
-on 14 try routebuild y Pbrickworks|a14 fit brickworks
+on 14 try routebuild y Pbrickworks|Wbrickworks
 on 14 ifroute nameline clay3
-on 14 ifroute try lineworks brickworks
 on 14 ifroute try linetrain tank clay 4 full
 on 14 untilstock timber 120 30000
 on 14 try routebuild k Lcoal|Wsteelworks|a12
+on 14 ifnone try routebuild K Lcoal|Wsteelworks
 on 14 ifroute nameline coal3
 on 14 ifroute try linetrain tank coal 4 full
 on 14 done
@@ -2271,31 +2283,31 @@ on 16 done
 on 17 clock Heavy goods engine opens
 on 17 untilstock steel 300 60000
 on 17 useline coal2
-on 17 try lineswap heavy coal 10 full
+on 17 try lineswap heavy coal 6 full
 on 17 clock a Heron hauls coal to the steelworks
 on 17 tick 1800
-on 17 untilstock timber 520 60000
-on 17 try routebuild m a12 fit ironworks
-on 17 ifnone try routebuild m2 a12 fit ironworks
+on 17 untilstock timber 120 60000
+on 17 try routebuild Zironworks m
+on 17 ifnone try routebuild Zironworks m2
+on 17 ifnone try routebuild m Zironworks
+on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
-on 17 ifroute try lineworks ironworks
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast k
-on 17 ifnone try routebuild Wlast k2
+on 17 ifroute try routebuild Rironworks k
+on 17 ifnone try routebuild Rironworks k2
 on 17 ifroute nameline coal5
 on 17 ifroute try linetrain tank coal 4 full2
 on 17 tick 900
-on 17 untilstock bricks 300 60000
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast a12 fit steelworks
+on 17 ifroute try routebuild Rironworks Zsteelworks|Wsteelworks
 on 17 ifroute nameline iron2
-on 17 ifroute try lineworks steelworks
 on 17 ifroute try linetrain tank flat 4 full
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast k
-on 17 ifnone try routebuild Wlast k2
+on 17 ifroute try routebuild Rsteelworks k
+on 17 ifnone try routebuild Rsteelworks k2
 on 17 ifroute nameline coal6
 on 17 ifroute try linetrain tank coal 4 full2
 on 17 clock a second ironworks and steelworks
@@ -2312,12 +2324,12 @@ try untilany 9000 14 16 17 18 19
 on 14 clock Deep pits opens
 on 14 tick 1800
 on 14 untilstock timber 120 30000
-on 14 try routebuild y Pbrickworks|a14 fit brickworks
+on 14 try routebuild y Pbrickworks|Wbrickworks
 on 14 ifroute nameline clay3
-on 14 ifroute try lineworks brickworks
 on 14 ifroute try linetrain tank clay 4 full
 on 14 untilstock timber 120 30000
 on 14 try routebuild k Lcoal|Wsteelworks|a12
+on 14 ifnone try routebuild K Lcoal|Wsteelworks
 on 14 ifroute nameline coal3
 on 14 ifroute try linetrain tank coal 4 full
 on 14 done
@@ -2330,31 +2342,31 @@ on 16 done
 on 17 clock Heavy goods engine opens
 on 17 untilstock steel 300 60000
 on 17 useline coal2
-on 17 try lineswap heavy coal 10 full
+on 17 try lineswap heavy coal 6 full
 on 17 clock a Heron hauls coal to the steelworks
 on 17 tick 1800
-on 17 untilstock timber 520 60000
-on 17 try routebuild m a12 fit ironworks
-on 17 ifnone try routebuild m2 a12 fit ironworks
+on 17 untilstock timber 120 60000
+on 17 try routebuild Zironworks m
+on 17 ifnone try routebuild Zironworks m2
+on 17 ifnone try routebuild m Zironworks
+on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
-on 17 ifroute try lineworks ironworks
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast k
-on 17 ifnone try routebuild Wlast k2
+on 17 ifroute try routebuild Rironworks k
+on 17 ifnone try routebuild Rironworks k2
 on 17 ifroute nameline coal5
 on 17 ifroute try linetrain tank coal 4 full2
 on 17 tick 900
-on 17 untilstock bricks 300 60000
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast a12 fit steelworks
+on 17 ifroute try routebuild Rironworks Zsteelworks|Wsteelworks
 on 17 ifroute nameline iron2
-on 17 ifroute try lineworks steelworks
 on 17 ifroute try linetrain tank flat 4 full
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast k
-on 17 ifnone try routebuild Wlast k2
+on 17 ifroute try routebuild Rsteelworks k
+on 17 ifnone try routebuild Rsteelworks k2
 on 17 ifroute nameline coal6
 on 17 ifroute try linetrain tank coal 4 full2
 on 17 clock a second ironworks and steelworks
@@ -2371,12 +2383,12 @@ try untilany 9000 14 16 17 18 19
 on 14 clock Deep pits opens
 on 14 tick 1800
 on 14 untilstock timber 120 30000
-on 14 try routebuild y Pbrickworks|a14 fit brickworks
+on 14 try routebuild y Pbrickworks|Wbrickworks
 on 14 ifroute nameline clay3
-on 14 ifroute try lineworks brickworks
 on 14 ifroute try linetrain tank clay 4 full
 on 14 untilstock timber 120 30000
 on 14 try routebuild k Lcoal|Wsteelworks|a12
+on 14 ifnone try routebuild K Lcoal|Wsteelworks
 on 14 ifroute nameline coal3
 on 14 ifroute try linetrain tank coal 4 full
 on 14 done
@@ -2389,31 +2401,31 @@ on 16 done
 on 17 clock Heavy goods engine opens
 on 17 untilstock steel 300 60000
 on 17 useline coal2
-on 17 try lineswap heavy coal 10 full
+on 17 try lineswap heavy coal 6 full
 on 17 clock a Heron hauls coal to the steelworks
 on 17 tick 1800
-on 17 untilstock timber 520 60000
-on 17 try routebuild m a12 fit ironworks
-on 17 ifnone try routebuild m2 a12 fit ironworks
+on 17 untilstock timber 120 60000
+on 17 try routebuild Zironworks m
+on 17 ifnone try routebuild Zironworks m2
+on 17 ifnone try routebuild m Zironworks
+on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
-on 17 ifroute try lineworks ironworks
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast k
-on 17 ifnone try routebuild Wlast k2
+on 17 ifroute try routebuild Rironworks k
+on 17 ifnone try routebuild Rironworks k2
 on 17 ifroute nameline coal5
 on 17 ifroute try linetrain tank coal 4 full2
 on 17 tick 900
-on 17 untilstock bricks 300 60000
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast a12 fit steelworks
+on 17 ifroute try routebuild Rironworks Zsteelworks|Wsteelworks
 on 17 ifroute nameline iron2
-on 17 ifroute try lineworks steelworks
 on 17 ifroute try linetrain tank flat 4 full
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast k
-on 17 ifnone try routebuild Wlast k2
+on 17 ifroute try routebuild Rsteelworks k
+on 17 ifnone try routebuild Rsteelworks k2
 on 17 ifroute nameline coal6
 on 17 ifroute try linetrain tank coal 4 full2
 on 17 clock a second ironworks and steelworks
@@ -2430,12 +2442,12 @@ try untilany 9000 14 16 17 18 19
 on 14 clock Deep pits opens
 on 14 tick 1800
 on 14 untilstock timber 120 30000
-on 14 try routebuild y Pbrickworks|a14 fit brickworks
+on 14 try routebuild y Pbrickworks|Wbrickworks
 on 14 ifroute nameline clay3
-on 14 ifroute try lineworks brickworks
 on 14 ifroute try linetrain tank clay 4 full
 on 14 untilstock timber 120 30000
 on 14 try routebuild k Lcoal|Wsteelworks|a12
+on 14 ifnone try routebuild K Lcoal|Wsteelworks
 on 14 ifroute nameline coal3
 on 14 ifroute try linetrain tank coal 4 full
 on 14 done
@@ -2448,31 +2460,31 @@ on 16 done
 on 17 clock Heavy goods engine opens
 on 17 untilstock steel 300 60000
 on 17 useline coal2
-on 17 try lineswap heavy coal 10 full
+on 17 try lineswap heavy coal 6 full
 on 17 clock a Heron hauls coal to the steelworks
 on 17 tick 1800
-on 17 untilstock timber 520 60000
-on 17 try routebuild m a12 fit ironworks
-on 17 ifnone try routebuild m2 a12 fit ironworks
+on 17 untilstock timber 120 60000
+on 17 try routebuild Zironworks m
+on 17 ifnone try routebuild Zironworks m2
+on 17 ifnone try routebuild m Zironworks
+on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
-on 17 ifroute try lineworks ironworks
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast k
-on 17 ifnone try routebuild Wlast k2
+on 17 ifroute try routebuild Rironworks k
+on 17 ifnone try routebuild Rironworks k2
 on 17 ifroute nameline coal5
 on 17 ifroute try linetrain tank coal 4 full2
 on 17 tick 900
-on 17 untilstock bricks 300 60000
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast a12 fit steelworks
+on 17 ifroute try routebuild Rironworks Zsteelworks|Wsteelworks
 on 17 ifroute nameline iron2
-on 17 ifroute try lineworks steelworks
 on 17 ifroute try linetrain tank flat 4 full
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast k
-on 17 ifnone try routebuild Wlast k2
+on 17 ifroute try routebuild Rsteelworks k
+on 17 ifnone try routebuild Rsteelworks k2
 on 17 ifroute nameline coal6
 on 17 ifroute try linetrain tank coal 4 full2
 on 17 clock a second ironworks and steelworks
@@ -2489,12 +2501,12 @@ try untilany 9000 14 16 17 18 19
 on 14 clock Deep pits opens
 on 14 tick 1800
 on 14 untilstock timber 120 30000
-on 14 try routebuild y Pbrickworks|a14 fit brickworks
+on 14 try routebuild y Pbrickworks|Wbrickworks
 on 14 ifroute nameline clay3
-on 14 ifroute try lineworks brickworks
 on 14 ifroute try linetrain tank clay 4 full
 on 14 untilstock timber 120 30000
 on 14 try routebuild k Lcoal|Wsteelworks|a12
+on 14 ifnone try routebuild K Lcoal|Wsteelworks
 on 14 ifroute nameline coal3
 on 14 ifroute try linetrain tank coal 4 full
 on 14 done
@@ -2507,31 +2519,31 @@ on 16 done
 on 17 clock Heavy goods engine opens
 on 17 untilstock steel 300 60000
 on 17 useline coal2
-on 17 try lineswap heavy coal 10 full
+on 17 try lineswap heavy coal 6 full
 on 17 clock a Heron hauls coal to the steelworks
 on 17 tick 1800
-on 17 untilstock timber 520 60000
-on 17 try routebuild m a12 fit ironworks
-on 17 ifnone try routebuild m2 a12 fit ironworks
+on 17 untilstock timber 120 60000
+on 17 try routebuild Zironworks m
+on 17 ifnone try routebuild Zironworks m2
+on 17 ifnone try routebuild m Zironworks
+on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
-on 17 ifroute try lineworks ironworks
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast k
-on 17 ifnone try routebuild Wlast k2
+on 17 ifroute try routebuild Rironworks k
+on 17 ifnone try routebuild Rironworks k2
 on 17 ifroute nameline coal5
 on 17 ifroute try linetrain tank coal 4 full2
 on 17 tick 900
-on 17 untilstock bricks 300 60000
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast a12 fit steelworks
+on 17 ifroute try routebuild Rironworks Zsteelworks|Wsteelworks
 on 17 ifroute nameline iron2
-on 17 ifroute try lineworks steelworks
 on 17 ifroute try linetrain tank flat 4 full
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast k
-on 17 ifnone try routebuild Wlast k2
+on 17 ifroute try routebuild Rsteelworks k
+on 17 ifnone try routebuild Rsteelworks k2
 on 17 ifroute nameline coal6
 on 17 ifroute try linetrain tank coal 4 full2
 on 17 clock a second ironworks and steelworks
@@ -2548,12 +2560,12 @@ try untilany 9000 14 16 17 18 19
 on 14 clock Deep pits opens
 on 14 tick 1800
 on 14 untilstock timber 120 30000
-on 14 try routebuild y Pbrickworks|a14 fit brickworks
+on 14 try routebuild y Pbrickworks|Wbrickworks
 on 14 ifroute nameline clay3
-on 14 ifroute try lineworks brickworks
 on 14 ifroute try linetrain tank clay 4 full
 on 14 untilstock timber 120 30000
 on 14 try routebuild k Lcoal|Wsteelworks|a12
+on 14 ifnone try routebuild K Lcoal|Wsteelworks
 on 14 ifroute nameline coal3
 on 14 ifroute try linetrain tank coal 4 full
 on 14 done
@@ -2566,31 +2578,31 @@ on 16 done
 on 17 clock Heavy goods engine opens
 on 17 untilstock steel 300 60000
 on 17 useline coal2
-on 17 try lineswap heavy coal 10 full
+on 17 try lineswap heavy coal 6 full
 on 17 clock a Heron hauls coal to the steelworks
 on 17 tick 1800
-on 17 untilstock timber 520 60000
-on 17 try routebuild m a12 fit ironworks
-on 17 ifnone try routebuild m2 a12 fit ironworks
+on 17 untilstock timber 120 60000
+on 17 try routebuild Zironworks m
+on 17 ifnone try routebuild Zironworks m2
+on 17 ifnone try routebuild m Zironworks
+on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
-on 17 ifroute try lineworks ironworks
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast k
-on 17 ifnone try routebuild Wlast k2
+on 17 ifroute try routebuild Rironworks k
+on 17 ifnone try routebuild Rironworks k2
 on 17 ifroute nameline coal5
 on 17 ifroute try linetrain tank coal 4 full2
 on 17 tick 900
-on 17 untilstock bricks 300 60000
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast a12 fit steelworks
+on 17 ifroute try routebuild Rironworks Zsteelworks|Wsteelworks
 on 17 ifroute nameline iron2
-on 17 ifroute try lineworks steelworks
 on 17 ifroute try linetrain tank flat 4 full
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast k
-on 17 ifnone try routebuild Wlast k2
+on 17 ifroute try routebuild Rsteelworks k
+on 17 ifnone try routebuild Rsteelworks k2
 on 17 ifroute nameline coal6
 on 17 ifroute try linetrain tank coal 4 full2
 on 17 clock a second ironworks and steelworks
@@ -2607,12 +2619,12 @@ try untilany 9000 14 16 17 18 19
 on 14 clock Deep pits opens
 on 14 tick 1800
 on 14 untilstock timber 120 30000
-on 14 try routebuild y Pbrickworks|a14 fit brickworks
+on 14 try routebuild y Pbrickworks|Wbrickworks
 on 14 ifroute nameline clay3
-on 14 ifroute try lineworks brickworks
 on 14 ifroute try linetrain tank clay 4 full
 on 14 untilstock timber 120 30000
 on 14 try routebuild k Lcoal|Wsteelworks|a12
+on 14 ifnone try routebuild K Lcoal|Wsteelworks
 on 14 ifroute nameline coal3
 on 14 ifroute try linetrain tank coal 4 full
 on 14 done
@@ -2625,31 +2637,31 @@ on 16 done
 on 17 clock Heavy goods engine opens
 on 17 untilstock steel 300 60000
 on 17 useline coal2
-on 17 try lineswap heavy coal 10 full
+on 17 try lineswap heavy coal 6 full
 on 17 clock a Heron hauls coal to the steelworks
 on 17 tick 1800
-on 17 untilstock timber 520 60000
-on 17 try routebuild m a12 fit ironworks
-on 17 ifnone try routebuild m2 a12 fit ironworks
+on 17 untilstock timber 120 60000
+on 17 try routebuild Zironworks m
+on 17 ifnone try routebuild Zironworks m2
+on 17 ifnone try routebuild m Zironworks
+on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
-on 17 ifroute try lineworks ironworks
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast k
-on 17 ifnone try routebuild Wlast k2
+on 17 ifroute try routebuild Rironworks k
+on 17 ifnone try routebuild Rironworks k2
 on 17 ifroute nameline coal5
 on 17 ifroute try linetrain tank coal 4 full2
 on 17 tick 900
-on 17 untilstock bricks 300 60000
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast a12 fit steelworks
+on 17 ifroute try routebuild Rironworks Zsteelworks|Wsteelworks
 on 17 ifroute nameline iron2
-on 17 ifroute try lineworks steelworks
 on 17 ifroute try linetrain tank flat 4 full
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast k
-on 17 ifnone try routebuild Wlast k2
+on 17 ifroute try routebuild Rsteelworks k
+on 17 ifnone try routebuild Rsteelworks k2
 on 17 ifroute nameline coal6
 on 17 ifroute try linetrain tank coal 4 full2
 on 17 clock a second ironworks and steelworks
@@ -2666,12 +2678,12 @@ try untilany 9000 14 16 17 18 19
 on 14 clock Deep pits opens
 on 14 tick 1800
 on 14 untilstock timber 120 30000
-on 14 try routebuild y Pbrickworks|a14 fit brickworks
+on 14 try routebuild y Pbrickworks|Wbrickworks
 on 14 ifroute nameline clay3
-on 14 ifroute try lineworks brickworks
 on 14 ifroute try linetrain tank clay 4 full
 on 14 untilstock timber 120 30000
 on 14 try routebuild k Lcoal|Wsteelworks|a12
+on 14 ifnone try routebuild K Lcoal|Wsteelworks
 on 14 ifroute nameline coal3
 on 14 ifroute try linetrain tank coal 4 full
 on 14 done
@@ -2684,31 +2696,31 @@ on 16 done
 on 17 clock Heavy goods engine opens
 on 17 untilstock steel 300 60000
 on 17 useline coal2
-on 17 try lineswap heavy coal 10 full
+on 17 try lineswap heavy coal 6 full
 on 17 clock a Heron hauls coal to the steelworks
 on 17 tick 1800
-on 17 untilstock timber 520 60000
-on 17 try routebuild m a12 fit ironworks
-on 17 ifnone try routebuild m2 a12 fit ironworks
+on 17 untilstock timber 120 60000
+on 17 try routebuild Zironworks m
+on 17 ifnone try routebuild Zironworks m2
+on 17 ifnone try routebuild m Zironworks
+on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
-on 17 ifroute try lineworks ironworks
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast k
-on 17 ifnone try routebuild Wlast k2
+on 17 ifroute try routebuild Rironworks k
+on 17 ifnone try routebuild Rironworks k2
 on 17 ifroute nameline coal5
 on 17 ifroute try linetrain tank coal 4 full2
 on 17 tick 900
-on 17 untilstock bricks 300 60000
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast a12 fit steelworks
+on 17 ifroute try routebuild Rironworks Zsteelworks|Wsteelworks
 on 17 ifroute nameline iron2
-on 17 ifroute try lineworks steelworks
 on 17 ifroute try linetrain tank flat 4 full
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast k
-on 17 ifnone try routebuild Wlast k2
+on 17 ifroute try routebuild Rsteelworks k
+on 17 ifnone try routebuild Rsteelworks k2
 on 17 ifroute nameline coal6
 on 17 ifroute try linetrain tank coal 4 full2
 on 17 clock a second ironworks and steelworks
@@ -2725,12 +2737,12 @@ try untilany 9000 14 16 17 18 19
 on 14 clock Deep pits opens
 on 14 tick 1800
 on 14 untilstock timber 120 30000
-on 14 try routebuild y Pbrickworks|a14 fit brickworks
+on 14 try routebuild y Pbrickworks|Wbrickworks
 on 14 ifroute nameline clay3
-on 14 ifroute try lineworks brickworks
 on 14 ifroute try linetrain tank clay 4 full
 on 14 untilstock timber 120 30000
 on 14 try routebuild k Lcoal|Wsteelworks|a12
+on 14 ifnone try routebuild K Lcoal|Wsteelworks
 on 14 ifroute nameline coal3
 on 14 ifroute try linetrain tank coal 4 full
 on 14 done
@@ -2743,31 +2755,31 @@ on 16 done
 on 17 clock Heavy goods engine opens
 on 17 untilstock steel 300 60000
 on 17 useline coal2
-on 17 try lineswap heavy coal 10 full
+on 17 try lineswap heavy coal 6 full
 on 17 clock a Heron hauls coal to the steelworks
 on 17 tick 1800
-on 17 untilstock timber 520 60000
-on 17 try routebuild m a12 fit ironworks
-on 17 ifnone try routebuild m2 a12 fit ironworks
+on 17 untilstock timber 120 60000
+on 17 try routebuild Zironworks m
+on 17 ifnone try routebuild Zironworks m2
+on 17 ifnone try routebuild m Zironworks
+on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
-on 17 ifroute try lineworks ironworks
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast k
-on 17 ifnone try routebuild Wlast k2
+on 17 ifroute try routebuild Rironworks k
+on 17 ifnone try routebuild Rironworks k2
 on 17 ifroute nameline coal5
 on 17 ifroute try linetrain tank coal 4 full2
 on 17 tick 900
-on 17 untilstock bricks 300 60000
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast a12 fit steelworks
+on 17 ifroute try routebuild Rironworks Zsteelworks|Wsteelworks
 on 17 ifroute nameline iron2
-on 17 ifroute try lineworks steelworks
 on 17 ifroute try linetrain tank flat 4 full
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast k
-on 17 ifnone try routebuild Wlast k2
+on 17 ifroute try routebuild Rsteelworks k
+on 17 ifnone try routebuild Rsteelworks k2
 on 17 ifroute nameline coal6
 on 17 ifroute try linetrain tank coal 4 full2
 on 17 clock a second ironworks and steelworks
@@ -2784,12 +2796,12 @@ try untilany 9000 14 16 17 18 19
 on 14 clock Deep pits opens
 on 14 tick 1800
 on 14 untilstock timber 120 30000
-on 14 try routebuild y Pbrickworks|a14 fit brickworks
+on 14 try routebuild y Pbrickworks|Wbrickworks
 on 14 ifroute nameline clay3
-on 14 ifroute try lineworks brickworks
 on 14 ifroute try linetrain tank clay 4 full
 on 14 untilstock timber 120 30000
 on 14 try routebuild k Lcoal|Wsteelworks|a12
+on 14 ifnone try routebuild K Lcoal|Wsteelworks
 on 14 ifroute nameline coal3
 on 14 ifroute try linetrain tank coal 4 full
 on 14 done
@@ -2802,31 +2814,31 @@ on 16 done
 on 17 clock Heavy goods engine opens
 on 17 untilstock steel 300 60000
 on 17 useline coal2
-on 17 try lineswap heavy coal 10 full
+on 17 try lineswap heavy coal 6 full
 on 17 clock a Heron hauls coal to the steelworks
 on 17 tick 1800
-on 17 untilstock timber 520 60000
-on 17 try routebuild m a12 fit ironworks
-on 17 ifnone try routebuild m2 a12 fit ironworks
+on 17 untilstock timber 120 60000
+on 17 try routebuild Zironworks m
+on 17 ifnone try routebuild Zironworks m2
+on 17 ifnone try routebuild m Zironworks
+on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
-on 17 ifroute try lineworks ironworks
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast k
-on 17 ifnone try routebuild Wlast k2
+on 17 ifroute try routebuild Rironworks k
+on 17 ifnone try routebuild Rironworks k2
 on 17 ifroute nameline coal5
 on 17 ifroute try linetrain tank coal 4 full2
 on 17 tick 900
-on 17 untilstock bricks 300 60000
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast a12 fit steelworks
+on 17 ifroute try routebuild Rironworks Zsteelworks|Wsteelworks
 on 17 ifroute nameline iron2
-on 17 ifroute try lineworks steelworks
 on 17 ifroute try linetrain tank flat 4 full
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast k
-on 17 ifnone try routebuild Wlast k2
+on 17 ifroute try routebuild Rsteelworks k
+on 17 ifnone try routebuild Rsteelworks k2
 on 17 ifroute nameline coal6
 on 17 ifroute try linetrain tank coal 4 full2
 on 17 clock a second ironworks and steelworks
@@ -2843,12 +2855,12 @@ try untilany 9000 14 16 17 18 19
 on 14 clock Deep pits opens
 on 14 tick 1800
 on 14 untilstock timber 120 30000
-on 14 try routebuild y Pbrickworks|a14 fit brickworks
+on 14 try routebuild y Pbrickworks|Wbrickworks
 on 14 ifroute nameline clay3
-on 14 ifroute try lineworks brickworks
 on 14 ifroute try linetrain tank clay 4 full
 on 14 untilstock timber 120 30000
 on 14 try routebuild k Lcoal|Wsteelworks|a12
+on 14 ifnone try routebuild K Lcoal|Wsteelworks
 on 14 ifroute nameline coal3
 on 14 ifroute try linetrain tank coal 4 full
 on 14 done
@@ -2861,31 +2873,31 @@ on 16 done
 on 17 clock Heavy goods engine opens
 on 17 untilstock steel 300 60000
 on 17 useline coal2
-on 17 try lineswap heavy coal 10 full
+on 17 try lineswap heavy coal 6 full
 on 17 clock a Heron hauls coal to the steelworks
 on 17 tick 1800
-on 17 untilstock timber 520 60000
-on 17 try routebuild m a12 fit ironworks
-on 17 ifnone try routebuild m2 a12 fit ironworks
+on 17 untilstock timber 120 60000
+on 17 try routebuild Zironworks m
+on 17 ifnone try routebuild Zironworks m2
+on 17 ifnone try routebuild m Zironworks
+on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
-on 17 ifroute try lineworks ironworks
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast k
-on 17 ifnone try routebuild Wlast k2
+on 17 ifroute try routebuild Rironworks k
+on 17 ifnone try routebuild Rironworks k2
 on 17 ifroute nameline coal5
 on 17 ifroute try linetrain tank coal 4 full2
 on 17 tick 900
-on 17 untilstock bricks 300 60000
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast a12 fit steelworks
+on 17 ifroute try routebuild Rironworks Zsteelworks|Wsteelworks
 on 17 ifroute nameline iron2
-on 17 ifroute try lineworks steelworks
 on 17 ifroute try linetrain tank flat 4 full
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast k
-on 17 ifnone try routebuild Wlast k2
+on 17 ifroute try routebuild Rsteelworks k
+on 17 ifnone try routebuild Rsteelworks k2
 on 17 ifroute nameline coal6
 on 17 ifroute try linetrain tank coal 4 full2
 on 17 clock a second ironworks and steelworks
@@ -2902,12 +2914,12 @@ try untilany 9000 14 16 17 18 19
 on 14 clock Deep pits opens
 on 14 tick 1800
 on 14 untilstock timber 120 30000
-on 14 try routebuild y Pbrickworks|a14 fit brickworks
+on 14 try routebuild y Pbrickworks|Wbrickworks
 on 14 ifroute nameline clay3
-on 14 ifroute try lineworks brickworks
 on 14 ifroute try linetrain tank clay 4 full
 on 14 untilstock timber 120 30000
 on 14 try routebuild k Lcoal|Wsteelworks|a12
+on 14 ifnone try routebuild K Lcoal|Wsteelworks
 on 14 ifroute nameline coal3
 on 14 ifroute try linetrain tank coal 4 full
 on 14 done
@@ -2920,31 +2932,31 @@ on 16 done
 on 17 clock Heavy goods engine opens
 on 17 untilstock steel 300 60000
 on 17 useline coal2
-on 17 try lineswap heavy coal 10 full
+on 17 try lineswap heavy coal 6 full
 on 17 clock a Heron hauls coal to the steelworks
 on 17 tick 1800
-on 17 untilstock timber 520 60000
-on 17 try routebuild m a12 fit ironworks
-on 17 ifnone try routebuild m2 a12 fit ironworks
+on 17 untilstock timber 120 60000
+on 17 try routebuild Zironworks m
+on 17 ifnone try routebuild Zironworks m2
+on 17 ifnone try routebuild m Zironworks
+on 17 ifnone try routebuild m2 Zironworks
+on 17 ifnone try routebuild m a12
 on 17 ifroute nameline ore3
-on 17 ifroute try lineworks ironworks
 on 17 ifroute try linetrain tank ore 4 full
 on 17 tick 900
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast k
-on 17 ifnone try routebuild Wlast k2
+on 17 ifroute try routebuild Rironworks k
+on 17 ifnone try routebuild Rironworks k2
 on 17 ifroute nameline coal5
 on 17 ifroute try linetrain tank coal 4 full2
 on 17 tick 900
-on 17 untilstock bricks 300 60000
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast a12 fit steelworks
+on 17 ifroute try routebuild Rironworks Zsteelworks|Wsteelworks
 on 17 ifroute nameline iron2
-on 17 ifroute try lineworks steelworks
 on 17 ifroute try linetrain tank flat 4 full
 on 17 untilstock timber 120 30000
-on 17 ifroute try routebuild Wlast k
-on 17 ifnone try routebuild Wlast k2
+on 17 ifroute try routebuild Rsteelworks k
+on 17 ifnone try routebuild Rsteelworks k2
 on 17 ifroute nameline coal6
 on 17 ifroute try linetrain tank coal 4 full2
 on 17 clock a second ironworks and steelworks
@@ -2968,7 +2980,7 @@ expect nodeat 16 40 70
 expect nodeat 17 45 75
 expect nodeat 18 50 85
 expect nodeat 19 70 110
-expect nodeat 20 120 180
+expect nodeat 20 110 210
 expect idle 25
 research
 towns

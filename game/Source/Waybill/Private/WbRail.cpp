@@ -630,10 +630,9 @@ void AWbRail::ShowPreview(const wbg::Core& Real, const wbg::Core& Ghost, const w
 			GhostLand->CreateMeshSection(Section, S.Pos, S.Idx, S.Nrm, S.Uv, S.Col, Tan, false);
 			GhostLand->SetMaterial(Section, Mat);
 		};
-		Emit(FillS, 0, LandGhostMid);
+		if (bLandTint) { Emit(FillS, 0, LandGhostMid); }
 		Emit(RedS, 1, RedMid);
-		Emit(CutS, 2, LandCutMid);
-		Emit(EdgeS, 3, GhostMid);
+		if (bLandTint) { Emit(CutS, 2, LandCutMid); Emit(EdgeS, 3, GhostMid); }
 	}
 	// The trees it would clear make way at once, so the ghost reads clearly over a wood.
 	TSet<FIntPoint> Cleared;

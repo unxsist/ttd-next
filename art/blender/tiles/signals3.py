@@ -41,8 +41,8 @@ def head(g, path=False):
             S.face_out(g, q, slot, (-1, 0, 0))
             S.face_out(g, q, "sg_black", (1, 0, 0))
     else:                                       # a black backboard with a thin white border
-        g.box((HX + 0.13, hy, 4.7), (0.03, 0.78, 1.18), "sg_white")
-        g.box((HX + 0.115, hy, 4.7), (0.03, 0.70, 1.10), "sg_black")
+        g.box((HX + 0.13, hy, 4.7), (0.03, 0.96, 1.4), "sg_white")              # second pass: larger, reads from afar
+        g.box((HX + 0.115, hy, 4.7), (0.03, 0.86, 1.3), "sg_black")
     g.box((HX + 0.24, hy, 4.7), (0.2, 0.34, 0.9), "sg_black")                      # the case
     g.box((HX + 0.24, hy, 5.17), (0.24, 0.38, 0.04), "sg_black")
     for name, z in LAMPS.items():
@@ -87,6 +87,8 @@ def lamp(colour):
     z = LAMPS[colour]
     prof = [(0.0, HX - 0.08), (0.06, HX - 0.07), (0.09, HX - 0.04), (0.105, HX - 0.01), (0.105, HX + 0.01)]
     g.lathe(prof, f"sg_lamp_{colour}", axis="x", center=(0, HY, z), n=16, smooth=True)
+    # second pass: a small lit pip on the case's top in the aspect's colour, so the aspect reads from above and behind
+    g.lathe([(0.0, 5.32), (0.07, 5.3), (0.11, 5.25), (0.12, 5.19)], f"sg_lamp_{colour}", axis="z", center=(HX + 0.24, HY, 0), n=14, smooth=True)
     return g
 
 

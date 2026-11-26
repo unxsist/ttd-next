@@ -22,6 +22,8 @@ C.PALETTE.update({
     "tw_render3g": ((0.76, 0.77, 0.75), 0.92, 0.0),    # light grey render
     "tw_tile3": ((0.46, 0.33, 0.27), 0.85, 0.0),       # brown concrete tile
     "tw_tile3g": ((0.42, 0.43, 0.44), 0.85, 0.0),      # grey tile
+    "tw_roof3p": ((0.70, 0.70, 0.68), 0.85, 0.0),      # the flats' shallow pale grey roof
+    "tw_roof3q": ((0.64, 0.63, 0.60), 0.85, 0.0),      # and a warmer pale grey
     "tw_frame3": ((0.90, 0.90, 0.87), 0.6, 0.0),       # white-painted slim window frames, canopies
     "tw_door3": ((0.38, 0.52, 0.56), 0.5, 0.0),        # front doors in a 1950s teal
     "tw_door3b": ((0.62, 0.30, 0.22), 0.5, 0.0),       # and a dusty red
@@ -194,13 +196,15 @@ def flats(variant=0):
         z0 = 0.5 + k * fh + 0.75
         for s in (1.6, 4.4, L - 4.4, L - 1.6):
             wide_window(f, s, z0, 2.0, 1.45, panes=3)
-        if k > 0:                                               # the balcony stack, either side of the middle
-            for s in (L / 2 - 2.3, L / 2 + 2.3):
-                zb = 0.5 + k * fh
-                f.rect(s - 1.3, zb - 0.12, s + 1.3, zb, 0.0, 1.1, "tw_concrete3")
-                for sv in np.linspace(s - 1.25, s + 1.25, 11):
-                    f.rect(sv - 0.02, zb, sv + 0.02, zb + 0.9, 1.04, 1.08, "tw_frame3")
-                f.rect(s - 1.3, zb + 0.88, s + 1.3, zb + 0.94, 0.0, 1.12, "tw_frame3")
+        if k > 0:                                               # second pass: a long balcony band along the whole front
+            zb = 0.5 + k * fh
+            b0, b1 = 0.5, L - 0.5
+            f.rect(b0, zb - 0.14, b1, zb, 0.0, 1.25, "tw_concrete3")                       # the slab
+            f.rect(b0, zb, b1, zb + 0.85, 1.17, 1.23, "tw_frame3")                         # a solid pale parapet: a band from afar
+            f.rect(b0, zb + 0.85, b1, zb + 0.92, 0.0, 1.27, "tw_concrete3")                # its coping
+            for sv in (b0, L / 2, b1):                                                     # the dividing walls
+                f.rect(sv - 0.06, zb, sv + 0.06, zb + 0.85, 0.0, 1.23, "tw_concrete3")
+            for s in (L / 2 - 2.3, L / 2 + 2.3):                   # the balcony doors
                 f.rect(s - 0.5, zb + 0.05, s + 0.5, zb + 2.2, 0.0, 0.02, "tw_glass")
                 f.rect(s - 0.56, zb + 2.2, s + 0.56, zb + 2.26, 0.0, 0.05, "tw_frame3")
         else:
@@ -226,8 +230,9 @@ def flats(variant=0):
     for z in np.arange(1.0, ze - 0.3, fh / 2):
         tws["-x"].rect(0.5, z, tws["-x"].L - 0.5, z + 0.06, 0.0, 0.04, "tw_frame3")
     box(g, tx0 - 0.2, ty0 - 0.2, ze + 0.8, tx1 + 0.1, ty1 + 0.2, ze + 0.95, "tw_concrete3")
-    z = TW.roof(g, x0, x1, y0, y1, ze, 16, axis="y", ends=("hip", "hip"), over=0.6, og=0.5, slot="tw_tile3g" if variant == 0 else "tw_tile3", ridge="tw_ridge",
-                rng=rng)
+    # second pass: a shallow pale grey roof (never the semis' orange tile: a city's edge must read "flats" from above)
+    z = TW.roof(g, x0, x1, y0, y1, ze, 9, axis="y", ends=("hip", "hip"), over=0.7, og=0.5, slot="tw_roof3p" if variant == 0 else "tw_roof3q",
+                ridge="tw_concrete3", rng=rng)
     for yy in (-4.0, 4.0):
         TW.chimney(g, (x0 + x1) / 2, yy, ze - 0.5, z.ridge + 1.0, w=0.7, d=1.4, pots=4, pot_axis="y", slot="tw_brick3", rng=rng)
     # the grounds: a path to the door, a low wall at the road, washing poles, young trees, a bench

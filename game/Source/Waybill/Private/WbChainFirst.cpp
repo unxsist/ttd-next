@@ -1079,6 +1079,14 @@ void FWbChain::FillFirst(FWbGuide& Gd)
 		if (const FWbSite* S = Nearest([&IsSrc](const FWbSite& X) { return IsSrc(X) && !X.bServed && !X.bDormant; }))
 		{
 			SiteRing(*S, TEXT("source"));
+			// s3b-game-c1: a later chain's line on a works map has both its ends pinned: the source and the map's works of
+			// the chain (after the turn, the brickworks the glide ended on)
+			if (bLater && bWorksMap && SawKind >= 0)
+			{
+				const FWbSite* W = nullptr; double Wd = 1e30;
+				for (const FWbSite& X : SitesV) { if (X.Kind == EWbSiteKind::Works && X.WorksKind == SawKind) { const double D = FVector::DistSquared2D(X.Anchor, S->Anchor); if (D < Wd) { Wd = D; W = &X; } } }
+				if (W) { SiteRing(*W, TEXT("works")); }
+			}
 			// round 2: a ghost of the station, where the first line has room (else simply by the camp)
 			bool bShown = false;
 			if (const FWbFirstState::FPlan* Pl = GetPlan(*S, 0)) { bShown = CmdGhost(TEXT("station"), FWbFirstImpl::StationCmd(Pl->A, Pl->Axis), Pl->A); }

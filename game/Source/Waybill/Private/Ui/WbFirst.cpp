@@ -92,6 +92,22 @@ namespace
 			return WbT(C ? *C : TEXT("Goods coming in"));
 		}
 		// 3b (rule 25): on a map with works on it the first line's sawmill stands there: what it is
+		if (Gd.Step == FName(TEXT("serve_camp")))
+		{
+			// s3b-game-c1: the caption belongs to the source pinned (a clay pit said "Logs load here")
+			for (const FWbGuideRing& R : Gd.Rings)
+			{
+				if (R.Kind != FName(TEXT("source"))) { continue; }
+				for (const FWbSite& S : Ch.Sites())
+				{
+					if (S.Kind != EWbSiteKind::Source || S.Id != R.Id) { continue; }
+					if (S.Source == 3) { return WbT(TEXT("Clay loads here")); }
+					if (S.Source == 1) { return WbT(TEXT("Coal loads here")); }
+					if (S.Source == 2) { return WbT(TEXT("Ore loads here")); }
+				}
+				break;
+			}
+		}
 		if (Gd.Step == FName(TEXT("serve_works")))
 		{
 			// s3b-game-c1: the caption belongs to the works pinned (a brickworks after the turn said the sawmill's line)

@@ -363,10 +363,11 @@ expect age_now = 2
 expect turn on = 1
 jshot age2_smoke_ready_turn
 # ---- 8b (s3b-game-c1, the blind tester's second blocking finding): this ready save is a works map: after the turn the
-# first lead is the map's brickworks (a station by it), never a works to found; no pin cut off or under a panel; the
+# first lead is the clay line's two ends (the pit's station, the map's brickworks pinned with it), never a works to found; no pin cut off or under a panel; the
 # clay line led to bricks by the guide's own plan with the real tools ----
 waitsec 11
-expect guide serve_works
+expect guide serve_camp
+expect rings_min 2
 expect pins_safe
 jshot age2_smoke_ready_brickworks_lead
 xplanto first_wait 60

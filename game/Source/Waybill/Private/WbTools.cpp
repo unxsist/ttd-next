@@ -251,6 +251,25 @@ bool FWbTools::CommandNow(wbg::Cmd& C, TArray<wbg::PieceRef>& ExtraRed) const
 		C.kind = bRemove ? wbg::CmdKind::RemoveStation : wbg::CmdKind::BuildStation;
 		C.x = A.X; C.y = A.Y; C.x1 = Tx; C.y1 = Ty; C.dir = uint8(StationAxis);
 		if (bRemove && !bDragging && !T.station) { return false; }
+		// s3b-game-c1 (the blind tester: the drags along the guide's station refused twice, none of four builds by eye):
+		// while the guide shows a place for a station, a drag that stays within a tile of it and covers at least half
+		// of it builds exactly that place
+		if (!bRemove && bDragging)
+		{
+			const FWbGuide& Gd = Game->Chain().Guide();
+			if (wbg::CmdKind(Gd.CmdKind) == wbg::CmdKind::BuildStation && !Gd.bQuiet)
+			{
+				const int32 Gx0 = FMath::Min(Gd.CmdX, Gd.CmdX1), Gy0 = FMath::Min(Gd.CmdY, Gd.CmdY1), Gx1 = FMath::Max(Gd.CmdX, Gd.CmdX1), Gy1 = FMath::Max(Gd.CmdY, Gd.CmdY1);
+				const int32 Dx0 = FMath::Min(A.X, Tx), Dy0 = FMath::Min(A.Y, Ty), Dx1 = FMath::Max(A.X, Tx), Dy1 = FMath::Max(A.Y, Ty);
+				const bool bNear = Dx0 >= Gx0 - 1 && Dy0 >= Gy0 - 1 && Dx1 <= Gx1 + 1 && Dy1 <= Gy1 + 1;
+				const int32 Ox = FMath::Max(0, FMath::Min(Dx1, Gx1) - FMath::Max(Dx0, Gx0) + 1), Oy = FMath::Max(0, FMath::Min(Dy1, Gy1) - FMath::Max(Dy0, Gy0) + 1);
+				const int32 Ga = (Gx1 - Gx0 + 1) * (Gy1 - Gy0 + 1);
+				if (bNear && Ox * Oy * 2 >= Ga)
+				{
+					C.x = Gd.CmdX; C.y = Gd.CmdY; C.x1 = Gd.CmdX1; C.y1 = Gd.CmdY1; C.dir = uint8(Gd.CmdDir);
+				}
+			}
+		}
 		return true;
 	}
 	case EWbTool::Depot:

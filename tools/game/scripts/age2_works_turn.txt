@@ -1,6 +1,7 @@
 # s3b-game-c1 (the blind tester's second blocking finding): "The first age, at its gate" (a works map) loaded through
 # the load screen, Fast until the gate opens, the turn watched: what the guide leads to first in the second age, and the
-# planks over the first minute. The lead must be the map's brickworks (a station by it), never founding a works.
+# planks over the first minute. The lead is the clay line's two ends on the map (the clay pit's station, the map's
+# brickworks pinned with it), never founding a works; its caption the clay's.
 #   tools/game/run.sh agw tools/game/scripts/age2_works_turn.txt --res 3440x1440
 action menu_load
 waitsec 1.5
@@ -18,13 +19,14 @@ waitsec 11
 expect stock timber >= 0
 expect works_min 3
 jshot agw_01_after_turn
-expect guide serve_works
+expect guide serve_camp
+expect rings_min 2
 expect pins_safe
 waitsec 20
 expect stock timber >= 0
 jshot agw_02_20s
 waitsec 30
 expect stock timber >= 0
-expect guide serve_works
+expect guide serve_camp
 jshot agw_03_50s
 quit

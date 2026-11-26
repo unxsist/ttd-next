@@ -83,6 +83,7 @@ private:
 	TArray<FString> Lines;
 	int32 At = 0;
 	int32 Wait = 0;
+	TMap<FString, int32> PlanTries;     // s3b-game-c: xplanto's acts per planned run (a run its drag cannot reproduce falls back, then is passed)
 	double WaitUntil = 0.0;
 	double GrabSince = 0.0;     // s3b-sharp: grabend gives up after 60 s
 	FVector2D PanTilesS = FVector2D::ZeroVector;     // s3b-sharp: campan

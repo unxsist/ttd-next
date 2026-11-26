@@ -322,14 +322,21 @@ bool FWbScript::Run(const FString& Raw)
 						wbg::Cmd X; X.kind = wbg::CmdKind(H.Kind); X.x = H.X; X.y = H.Y; X.x1 = H.X1; X.y1 = H.Y1; X.piece = uint8(H.Piece);
 						const wbg::Result Tr = Cr.test(X);
 						if (!Tr.ok && Tr.pieces_added.empty() && Tr.missing.empty()) { continue; }     // laid (or nothing it could add)
-						if (H.X != H.X1 && H.Y != H.Y1)
+						const FString Key = FString::Printf(TEXT("%d,%d,%d,%d,%d"), H.X, H.Y, H.X1, H.Y1, H.Piece);
+						int32& Tries = PlanTries.FindOrAdd(Key);
+						if (Tries >= 2) { continue; }     // the plan's own piece refused twice: passed (the guide plans again from the map)
+						if ((H.X != H.X1 && H.Y != H.Y1) || Tries >= 1)
 						{
-							const FVector2D Q0(H.X + 0.5, H.Y + 0.5), Q1(H.X1 + 0.5, H.Y1 + 0.5), Qm = (Q0 + Q1) * 0.5;
-							Do = { TEXT("tool track"), FString::Printf(TEXT("chain cam tile:%.2f,%.2f -40 34"), Qm.X, Qm.Y), TEXT("waitsec 1"),
-								FString::Printf(TEXT("xdrag tile:%.2f,%.2f tile:%.2f,%.2f 16"), Q0.X, Q0.Y, Q1.X, Q1.Y), TEXT("wait 8") };
+							// a diagonal run, or one the tool's drag did not lay as planned (the drag picks its own pieces from where it
+							// starts): the plan's own command (cmd track: the script's aid on a line the guide no longer draws)
+							const FVector2D Qm((H.X + H.X1) * 0.5 + 0.5, (H.Y + H.Y1) * 0.5 + 0.5);
+							Do = { TEXT("tool none"), FString::Printf(TEXT("chain cam tile:%.2f,%.2f -40 34"), Qm.X, Qm.Y), TEXT("waitsec 1"),
+								FString::Printf(TEXT("cmd track %d %d %d %d %d"), H.X, H.Y, H.Piece, H.X1, H.Y1), TEXT("wait 8") };
+							++Tries;
 							bFound = true;
 							break;
 						}
+						++Tries;
 					}
 					const int32 Dx = FMath::Sign(H.X1 - H.X), Dy = FMath::Sign(H.Y1 - H.Y), N = FMath::Max(FMath::Abs(H.X1 - H.X), FMath::Abs(H.Y1 - H.Y));
 					int32 K0 = -1, K1 = -1;
@@ -349,7 +356,7 @@ bool FWbScript::Run(const FString& Raw)
 					else
 					{
 						const bool bE = H.Piece == wbg::PieceSE || H.Piece == wbg::PieceNE, bN = H.Piece == wbg::PieceNW || H.Piece == wbg::PieceNE;
-						Do.Append({ FString::Printf(TEXT("xmouse tile:%.2f,%.2f"), H.X + Dx * K0 + (bE ? 0.75 : 0.25), H.Y + Dy * K0 + (bN ? 0.75 : 0.25)), TEXT("wait 4"), TEXT("xclick"), TEXT("wait 8") });
+						Do.Append({ FString::Printf(TEXT("xmouse tile:%.2f,%.2f"), H.X + Dx * K0 + (bE ? 0.62 : 0.38), H.Y + Dy * K0 + (bN ? 0.62 : 0.38)), TEXT("wait 4"), TEXT("xclick"), TEXT("wait 8") });
 					}
 					bFound = true;
 					break;

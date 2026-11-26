@@ -104,7 +104,7 @@ bool FWbChain::ScriptTile(const FString& Tok, FVector2D& Out) const
 		const FWbGuideCmd& G = GuideV.HidHint[N];
 		if (bEnd) { Out = E == 0 ? FVector2D(G.X + 0.5, G.Y + 0.5) : FVector2D(G.X1 + 0.5, G.Y1 + 0.5); return true; }
 		const bool bE = G.Piece == wbg::PieceSE || G.Piece == wbg::PieceNE, bN = G.Piece == wbg::PieceNW || G.Piece == wbg::PieceNE;
-		Out = FVector2D(G.X + (bE ? 0.75 : 0.25), G.Y + (bN ? 0.75 : 0.25));
+		Out = FVector2D(G.X + (bE ? 0.62 : 0.38), G.Y + (bN ? 0.62 : 0.38));
 		return true;
 	}
 	if (Tok.StartsWith(TEXT("ghostend:")))     // 3b: ghostend:E, the guide's command ghost's start (0) or end (1) tile
@@ -128,7 +128,7 @@ bool FWbChain::ScriptTile(const FString& Tok, FVector2D& Out) const
 		if (!GuideV.HintCmds.IsValidIndex(N)) { return false; }
 		const FWbGuideCmd& G = GuideV.HintCmds[N];
 		const bool bE = G.Piece == wbg::PieceSE || G.Piece == wbg::PieceNE, bN = G.Piece == wbg::PieceNW || G.Piece == wbg::PieceNE;
-		Out = FVector2D(G.X + (bE ? 0.75 : 0.25), G.Y + (bN ? 0.75 : 0.25));
+		Out = FVector2D(G.X + (bE ? 0.62 : 0.38), G.Y + (bN ? 0.62 : 0.38));
 		return true;
 	}
 	if (Tok.StartsWith(TEXT("hint:")))     // step 3 round 2: hint:N, the middle of the N-th run of the guide's dotted way

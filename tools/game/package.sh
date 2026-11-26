@@ -49,13 +49,15 @@ for smoke in smoke_1a smoke_1b smoke_world smoke_adjust smoke_1c smoke_demo smok
   extra=(); [[ $smoke == smoke_demo ]] && extra=(-wbdemo)     # the game loads the demo at start, as without a script
   "$here/run.sh" "$label-$smoke" "$here/scripts/$smoke.txt" --res 3440x1440 --packaged "${extra[@]}"
   out="$repo/art/out/game/$label-$smoke"
-  if ! grep -q " 0 failed" "$out/expect.txt" 2>/dev/null; then echo "SMOKE FAILED ($smoke): the play folder is left as it is"; exit 1; fi
+  if ! grep -q " 0 failed" "$out/expect.txt" 2>/dev/null; then echo "SMOKE FAILED ($smoke): the play folder is left as it is"; failed=1; [[ ${PACKAGE_KEEP_GOING:-0} == 1 ]] && continue; exit 1; fi
   # fix-2a: no engine stand-in may be drawn in any smoke (sg_band and sg_lamp_back shipped as stand-ins on 2026-11-22:
   # the smokes drew them, nothing looked). standins.txt lists every mesh the game drew without its art.
-  if [[ ! -f "$out/standins.txt" ]]; then echo "SMOKE FAILED ($smoke): no standins.txt came back: the play folder is left as it is"; exit 1; fi
-  if [[ -s "$out/standins.txt" ]]; then echo "SMOKE FAILED ($smoke): stand-ins drawn: $(tr '\n' ' ' < "$out/standins.txt"): the play folder is left as it is"; exit 1; fi
+  if [[ ! -f "$out/standins.txt" ]]; then echo "SMOKE FAILED ($smoke): no standins.txt came back: the play folder is left as it is"; failed=1; [[ ${PACKAGE_KEEP_GOING:-0} == 1 ]] && continue; exit 1; fi
+  if [[ -s "$out/standins.txt" ]]; then echo "SMOKE FAILED ($smoke): stand-ins drawn: $(tr '\n' ' ' < "$out/standins.txt"): the play folder is left as it is"; failed=1; [[ ${PACKAGE_KEEP_GOING:-0} == 1 ]] && continue; exit 1; fi
   echo "$smoke passed: $(tail -1 "$out/expect.txt")"
 done
+# PACKAGE_KEEP_GOING=1 runs every smoke after a failure (to see the whole state of a candidate); a failure still stops the copy.
+[[ ${failed:-0} == 0 ]] || { echo "SMOKES FAILED: the play folder is left as it is"; exit 1; }
 [[ $copy == 1 ]] || { echo "--no-copy: the package stays in $stage"; exit 0; }
 "$repo/tools/buildpc/brun.sh" "
   \$running = @(Get-Process -Name Waybill* -ErrorAction SilentlyContinue | Where-Object { \$_.Path -and \$_.Path.StartsWith('$play', [StringComparison]::OrdinalIgnoreCase) })

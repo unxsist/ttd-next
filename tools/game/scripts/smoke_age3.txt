@@ -89,9 +89,8 @@ chain cam plan:omid -35 34
 wait 4
 xdrag plan:oline0 plan:oline1 30
 expect exec_ok
-xmouse plan:ocorner
-xclick
-xdrag plan:ov0 plan:ov1 30
+chain lay3 o
+expect exec_ok
 expect exec_ok
 tool depot
 xmouse plan:odepot
@@ -146,6 +145,7 @@ jshot age3_smoke_oil_train
 speed 4
 warp 20
 until made 10 1 300
+bail
 warp 1
 speed 1
 chain cam plan:ob0 -40 30
@@ -237,9 +237,7 @@ xdrag plan:ca0 plan:ca1 20
 xdrag plan:cb0 plan:cb1 20
 tool track
 xdrag plan:cline0 plan:cline1 30
-xmouse plan:ccorner
-xclick
-xdrag plan:cv0 plan:cv1 30
+chain lay3 c
 tool depot
 xmouse plan:cdepot
 xclick
@@ -258,9 +256,7 @@ xdrag plan:ka0 plan:ka1 20
 xdrag plan:kb0 plan:kb1 20
 tool track
 xdrag plan:kline0 plan:kline1 30
-xmouse plan:kcorner
-xclick
-xdrag plan:kv0 plan:kv1 30
+chain lay3 k
 tool depot
 xmouse plan:kdepot
 xclick

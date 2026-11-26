@@ -964,7 +964,8 @@ public:
 	bool ScriptRun3(const TArray<FString>& A, FString& OutError);
 	bool PlanBetween(const FWbSite& Si, const FWbSite& Sj, const FString& Pre, FString& OutWhy);
 	bool ScriptUntil3(const FString& What, uint32 A, int32 N, bool& bMet) const;
-	TMap<FString, uint32> LineTrains3;     // step 4a: the scripts' trains of planned lines (line3)     // step 4a: a line's parts between two places (chain plan oil)
+	TMap<FString, uint32> LineTrains3;     // step 4a: the scripts' trains of planned lines (line3)
+	TMap<FString, TArray<FWbGuideCmd>> PlanCmds3;     // step 4a: a planned line's corner and leg (chain lay3)
 	bool ScriptExpect3(const TArray<FString>& A, bool& bOk, FString& Found) const;
 	/** A place token: camp:<n>, works:<n>, plan:<name> (map tiles, the tile's middle). */
 	bool ScriptTile(const FString& Tok, FVector2D& Out) const;

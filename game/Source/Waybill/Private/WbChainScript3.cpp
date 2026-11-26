@@ -100,6 +100,8 @@ bool FWbChain::PlanBetween(const FWbSite& Si, const FWbSite& Sj, const FString& 
 					}
 					if (Dp.X < 0) { continue; }
 					auto Put = [&](const TCHAR* N, const FVector2D& P) { Plan.Add(FString(Pre) + N, P); };
+					auto G = [](const wbg::Cmd& X) { FWbGuideCmd O; O.Kind = int32(X.kind); O.X = X.x; O.Y = X.y; O.X1 = X.x1; O.Y1 = X.y1; O.Piece = int32(X.piece); return O; };
+					PlanCmds3.Add(Pre, { G(Tc), G(Ty) });     // (chain lay3 PRE: the corner and the short leg by command)
 					Put(TEXT("a0"), FVector2D(A0 + 0.5, Ya + 0.5)); Put(TEXT("a1"), FVector2D(A1 + 0.5, Ya + 0.5));
 					Put(TEXT("line0"), FVector2D(Tx.x + 0.5, Ya + 0.5)); Put(TEXT("line1"), FVector2D(Tx.x1 + 0.5, Ya + 0.5));
 					Put(TEXT("corner"), FVector2D(Xb + (Dir > 0 ? 0.25 : 0.75), Ya + (V > 0 ? 0.75 : 0.25)));
@@ -157,6 +159,20 @@ bool FWbChain::ScriptRun3(const TArray<FString>& A, FString& OutError)
 		Others.Sort([&](const FWbSite& P, const FWbSite& Q) { return FVector2D::Distance(Mid(P), Mid(*To)) < FVector2D::Distance(Mid(Q), Mid(*To)); });
 		for (const FWbSite* X : Others) { if (FVector2D::Distance(Mid(*X), Mid(*To)) > 6.0 && PlanBetween(*X, *To, Pre, Why)) { return true; } }
 		OutError = Why;
+		return true;
+	}
+	if (C == TEXT("chain") && Arg == TEXT("lay3") && A.Num() > 2)
+	{
+		// `chain lay3 PRE`: the planned line's corner and its leg into station B, by the core's commands (a click on a
+		// corner's quarter lands a tile off at a wide view; the stations and the long run stay real drags)
+		const TArray<FWbGuideCmd>* Cs = PlanCmds3.Find(A[2]);
+		if (!Cs) { OutError = TEXT("chain lay3: no such plan"); return true; }
+		for (const FWbGuideCmd& G : *Cs)
+		{
+			wbg::Cmd X; X.kind = wbg::CmdKind(G.Kind); X.x = G.X; X.y = G.Y; X.x1 = G.X1; X.y1 = G.Y1; X.piece = uint8(G.Piece);
+			const wbg::Result R = Game->Exec(X);
+			if (!R.ok) { OutError = TEXT("chain lay3: refused"); }
+		}
 		return true;
 	}
 	if (C == TEXT("line3") && A.Num() > 4)

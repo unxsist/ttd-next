@@ -1,18 +1,20 @@
 #!/usr/bin/env python3
 """s3b-sharp: a strip of 1:1 crops around the grabbed wagon (needs measure.csv from grab_measure.py).
-Usage: python tools/sharp/grab_strip.py OUT.jpg W H "LABEL|DIR|FRAME,FRAME..." [...] [--scale N] [--quality Q]
+Usage: python tools/sharp/grab_strip.py OUT.jpg W H "LABEL|DIR|FRAME,FRAME..." [...] [--scale N] [--quality Q] [--dx PX --dy PX (the crop's middle off the wagon)]
 Each quoted argument is a row; each frame a W x H crop centred on the wagon, at 1:1 or N x by pixel repeat, labelled."""
 import os, sys
 from PIL import Image, ImageDraw
 
 def main():
     args = sys.argv[1:]
-    scale, quality = 1, 88
-    for flag in ('--scale', '--quality'):
+    scale, quality, dx, dy = 1, 88, 0, 0
+    for flag in ('--scale', '--quality', '--dx', '--dy'):
         if flag in args:
             i = args.index(flag); v = int(args[i + 1]); del args[i:i + 2]
             if flag == '--scale': scale = v
-            else: quality = v
+            elif flag == '--quality': quality = v
+            elif flag == '--dx': dx = v
+            else: dy = v
     out, w, h = args[0], int(args[1]), int(args[2])
     rows = []
     for row in args[3:]:
@@ -23,7 +25,7 @@ def main():
         tiles = []
         for f in frames.split(','):
             r, q = m[f], g[f]
-            cx, cy = int(float(r[6])) - int(q[3]), int(float(r[7])) - int(q[4])
+            cx, cy = int(float(r[6])) - int(q[3]) + dx, int(float(r[7])) - int(q[4]) + dy
             im = Image.open(os.path.join(d, f'{name}_{int(f):04d}.png')).convert('RGB').crop((cx - w // 2, cy - h // 2, cx - w // 2 + w, cy - h // 2 + h))
             if scale > 1: im = im.resize((w * scale, h * scale), Image.NEAREST)
             t = Image.new('RGB', (im.width, im.height + 18), (32, 32, 32))

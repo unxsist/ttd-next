@@ -1,0 +1,75 @@
+# s3b-sharp round 5: the smudge the fix showed below a passing wagon (m4 close_after, frames 64-72: an orange-purple
+# blob on the grass): wc 2 again, wc 2 with the butterflies off (sprites without motion vectors), wc 3, against wc 4
+# (M14). Close, still camera, steam on, real-time grabs (s3b_sharp_m1.txt).
+# UE_SLOT_EXCLUSIVE=1 tools/game/run.sh s3b-m5 tools/game/scripts/s3b_sharp_m5.txt --res 3440x1440 --packaged -wbcap=60
+console t.MaxFPS 60
+console wb.Set train.trace 1
+console wb.Set train.grab_vehicle 2
+log === wc4
+load C:/ttd/saves/2026-11-25_m14_auto0.wbsave
+play
+preset 3
+console r.TSR.Velocity.WeightClampingSampleCount 4
+hud on
+close
+speed 1
+console wb.Set train.trace_part 1
+cam 103.5 33 -45 12
+waitsec 2
+until at 1 102.5,33,0.7 120
+grab m5_wc4 300 480 300
+waitsec 2
+speed 0
+grabend
+console wb.Set life.butterflies 0.3
+log === wc2
+load C:/ttd/saves/2026-11-25_m14_auto0.wbsave
+preset 3
+console r.TSR.Velocity.WeightClampingSampleCount 2
+hud on
+close
+speed 1
+console wb.Set train.trace_part 2
+cam 103.5 33 -45 12
+waitsec 2
+until at 1 102.5,33,0.7 120
+grab m5_wc2 300 480 300
+waitsec 2
+speed 0
+grabend
+console wb.Set life.butterflies 0.3
+log === wc2_nofly
+load C:/ttd/saves/2026-11-25_m14_auto0.wbsave
+preset 3
+console r.TSR.Velocity.WeightClampingSampleCount 2
+console wb.Set life.butterflies 0
+hud on
+close
+speed 1
+console wb.Set train.trace_part 3
+cam 103.5 33 -45 12
+waitsec 2
+until at 1 102.5,33,0.7 120
+grab m5_wc2_nofly 300 480 300
+waitsec 2
+speed 0
+grabend
+console wb.Set life.butterflies 0.3
+log === wc3
+load C:/ttd/saves/2026-11-25_m14_auto0.wbsave
+preset 3
+console r.TSR.Velocity.WeightClampingSampleCount 3
+hud on
+close
+speed 1
+console wb.Set train.trace_part 4
+cam 103.5 33 -45 12
+waitsec 2
+until at 1 102.5,33,0.7 120
+grab m5_wc3 300 480 300
+waitsec 2
+speed 0
+grabend
+console wb.Set life.butterflies 0.3
+console wb.Set train.trace 0
+quit

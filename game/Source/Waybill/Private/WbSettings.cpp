@@ -116,10 +116,10 @@ void WbGraphics::ApplyPreset(int32 Preset)
 	CVar(TEXT("r.PostProcessAAQuality"), Preset >= 1 ? TEXT("4") : TEXT("3"));
 	// s3b-sharp (the notes of step 3b): TSR clamps the history of a pixel that moves a pixel a frame or more to
 	// r.TSR.Velocity.WeightClampingSampleCount samples (the engine's 4), and every frame's reprojection of that history
-	// softens it again: a moving wagon lost its chains, stake edges and log ends while a standing one kept them. 2 keeps
-	// them (measured in real-time frames: 41 % more fine detail in motion, the standing picture unchanged); 1 left a
-	// smudge of rejected history under the wagons. fix.tsr_motion_samples 4: the engine's.
-	CVar(TEXT("r.TSR.Velocity.WeightClampingSampleCount"), *FString::SanitizeFloat(FWbTune::Get().F(TEXT("fix.tsr_motion_samples"), 2.0f)));
+	// softens it again: a moving wagon loses its chains, stake edges and log ends while a standing one keeps them. 3 keeps
+	// a little more of them; 2 keeps much more but shows the butterflies (sprites without motion vectors) as smudges
+	// where a wagon has just passed, and 1 smudges the wagons' own underframes. fix.tsr_motion_samples 4: the engine's.
+	CVar(TEXT("r.TSR.Velocity.WeightClampingSampleCount"), *FString::SanitizeFloat(FWbTune::Get().F(TEXT("fix.tsr_motion_samples"), 3.0f)));
 	CVar(TEXT("r.ViewDistanceScale"), Preset >= 2 ? TEXT("1.0") : TEXT("0.7"));
 	// The sky (art helper): volumetric clouds, whose shadows drift over the map, from Medium; Lumen bounce light and
 	// reflections (the water's) at Top.

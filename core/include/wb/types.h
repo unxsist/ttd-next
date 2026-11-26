@@ -136,18 +136,34 @@ enum class VehicleKind : uint8_t {
   ExpressTender = 12,  // its tender
   HeavyEngine = 13,    // Heron heavy goods engine
   HeavyTender = 14,    // its tender
+  // 4a (docs/rules/26-the-third-age.md): the diesels. A big diesel's rear half follows the tender rule.
+  Wagtail = 15,        // Wagtail diesel (one vehicle)
+  Swift = 16,          // Swift mainline diesel, front half
+  SwiftRear = 17,      // its rear half
+  Godwit = 18,         // Godwit heavy diesel, front half
+  GodwitRear = 19,     // its rear half
+  TankWagon = 20,      // oil
+  CementHopper = 21,   // cement
 };
-constexpr int kVehicleKindCount = 15;
+constexpr int kVehicleKindCount = 22;
 constexpr bool is_engine(VehicleKind k) {
   return k == VehicleKind::TankEngine || k == VehicleKind::TenderEngine || k == VehicleKind::GoodsEngine ||
-         k == VehicleKind::ExpressEngine || k == VehicleKind::HeavyEngine;
+         k == VehicleKind::ExpressEngine || k == VehicleKind::HeavyEngine || k == VehicleKind::Wagtail ||
+         k == VehicleKind::Swift || k == VehicleKind::Godwit;
 }
-// 3: a tender (never bought alone; it goes with its engine and is not counted as a wagon)
-constexpr bool is_tender(VehicleKind k) { return k == VehicleKind::ExpressTender || k == VehicleKind::HeavyTender; }
+// 3: a tender (never bought alone; it goes with its engine and is not counted as a wagon); 4a: a big diesel's rear half
+constexpr bool is_tender(VehicleKind k) {
+  return k == VehicleKind::ExpressTender || k == VehicleKind::HeavyTender || k == VehicleKind::SwiftRear ||
+         k == VehicleKind::GodwitRear;
+}
+// 4a: a big diesel's rear half ("The rear half goes with its engine")
+constexpr bool is_rear_half(VehicleKind k) { return k == VehicleKind::SwiftRear || k == VehicleKind::GodwitRear; }
 // 3: the tender an engine brings with it; false for an engine without one (and for every other vehicle)
 constexpr bool tender_of(VehicleKind engine, VehicleKind& tender) {
   if (engine == VehicleKind::ExpressEngine) return tender = VehicleKind::ExpressTender, true;
   if (engine == VehicleKind::HeavyEngine) return tender = VehicleKind::HeavyTender, true;
+  if (engine == VehicleKind::Swift) return tender = VehicleKind::SwiftRear, true;
+  if (engine == VehicleKind::Godwit) return tender = VehicleKind::GodwitRear, true;
   return false;
 }
 // 3: a wagon (not an engine, not a tender)

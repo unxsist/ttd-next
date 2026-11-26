@@ -24,6 +24,14 @@ const std::vector<VehicleModel>& vehicle_models() {
       {VehicleKind::ExpressTender, "vehicle_express_tender", "Lapwing's tender", false, 0, 0, 0, 45},
       {VehicleKind::HeavyEngine, "vehicle_heavy_engine", "Heron heavy goods engine", true, 18000, 90, 2200, 100},
       {VehicleKind::HeavyTender, "vehicle_heavy_tender", "Heron's tender", false, 0, 0, 0, 60},
+      // 4a (docs/rules/26-the-third-age.md): the diesels (a big one's rear half: no power, never bought alone), wagons
+      {VehicleKind::Wagtail, "vehicle_wagtail", "Wagtail diesel", true, 10000, 100, 900, 40},
+      {VehicleKind::Swift, "vehicle_swift", "Swift mainline diesel", true, 20000, 150, 2000, 45},
+      {VehicleKind::SwiftRear, "vehicle_swift_rear", "Swift's rear half", false, 0, 0, 0, 45},
+      {VehicleKind::Godwit, "vehicle_godwit", "Godwit heavy diesel", true, 24000, 110, 3200, 60},
+      {VehicleKind::GodwitRear, "vehicle_godwit_rear", "Godwit's rear half", false, 0, 0, 0, 60},
+      {VehicleKind::TankWagon, "vehicle_tank_wagon", "Tank wagon", false, 700, 0, 0, 14},
+      {VehicleKind::CementHopper, "vehicle_cement_hopper", "Cement hopper", false, 700, 0, 0, 14},
   };
   return models;
 }

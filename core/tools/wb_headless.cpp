@@ -55,6 +55,7 @@
 #include "wb/testhooks.h"
 #include "save_m11_fixture.h"  // 3: core/tests (writefixture)
 #include "save_m14_fixture.h"  // 3b
+#include "save_age2gate_fixture.h"  // 4a
 
 #include <algorithm>
 #include <bit>
@@ -394,6 +395,11 @@ bool parse_kind(const std::string& s, wb::VehicleKind& k) {
   else if (s == "clay") k = wb::VehicleKind::ClayWagon;  // 3
   else if (s == "express") k = wb::VehicleKind::ExpressEngine;
   else if (s == "heavy") k = wb::VehicleKind::HeavyEngine;
+  else if (s == "wagtail") k = wb::VehicleKind::Wagtail;  // 4a
+  else if (s == "swift") k = wb::VehicleKind::Swift;
+  else if (s == "godwit") k = wb::VehicleKind::Godwit;
+  else if (s == "tank_wagon" || s == "oilwagon" || s == "oil") k = wb::VehicleKind::TankWagon;
+  else if (s == "hopper") k = wb::VehicleKind::CementHopper;
   else if (s == "expresstender") k = wb::VehicleKind::ExpressTender;
   else if (s == "heavytender") k = wb::VehicleKind::HeavyTender;
   else return false;
@@ -705,9 +711,14 @@ int main(int argc, char** argv) {
     // oldest (the ready saves: a game a few minutes before a node, as M11's fixture was made)
     uint64_t ring_every = 0;
     size_t ring_keep = 0;
+    unsigned ring_node = 0;  // the ring stops the moment this node opens (0: never)
     std::deque<std::vector<uint8_t>> ring;
     auto tick1 = [&]() {
       sim.step();
+      if (ring_every && ring_node) {
+        wb::NodeView rv;
+        if (wb::research_node(sim, ring_node, rv) && rv.state == wb::NodeState::Open) ring_every = 0;
+      }
       if (ring_every && sim.tick() % ring_every == 0) {
         ring.push_back(sim.save());
         while (ring.size() > ring_keep) ring.pop_front();
@@ -884,7 +895,8 @@ int main(int argc, char** argv) {
         int ax, ay, bx, by;
         std::string kind;
         ss >> ax >> ay >> bx >> by >> kind;  // 3: "viaduct" for a brick viaduct
-        run(wb::BuildBridge{{ax, ay}, {bx, by}, kind == "viaduct" ? wb::BridgeKind::Viaduct : wb::BridgeKind::Girder});
+        run(wb::BuildBridge{{ax, ay}, {bx, by}, kind == "viaduct" ? wb::BridgeKind::Viaduct
+                                                 : kind == "concrete" ? wb::BridgeKind::Concrete : wb::BridgeKind::Girder});
       } else if (op == "writefixture") {  // 3: writefixture m11 <path>: the M11 save of core/tests/save_m11_fixture.h
         std::string which, f;
         ss >> which >> f;
@@ -899,6 +911,7 @@ int main(int argc, char** argv) {
         if (which == "m11") unhex(wbt::kSaveM11Hex, std::size(wbt::kSaveM11Hex)), want = wbt::kSaveM11Size;
         if (which == "m14a") unhex(wbt::kSaveM14AHex, std::size(wbt::kSaveM14AHex)), want = wbt::kSaveM14ASize;
         if (which == "m14b") unhex(wbt::kSaveM14BHex, std::size(wbt::kSaveM14BHex)), want = wbt::kSaveM14BSize;
+        if (which == "age2gate") unhex(wbt::kSaveAge2GateHex, std::size(wbt::kSaveAge2GateHex)), want = wbt::kSaveAge2GateSize;
         std::ofstream o(f, std::ios::binary);
         o.write(reinterpret_cast<const char*>(b.data()), std::streamsize(b.size()));
         o.close();
@@ -911,6 +924,7 @@ int main(int argc, char** argv) {
       } else if (op == "savering") {
         unsigned long long every = 0, keep = 0;
         ss >> every >> keep;
+        if (!(ss >> ring_node)) ring_node = 0;
         ring_every = every;
         ring_keep = size_t(keep);
         ring.clear();
@@ -1683,15 +1697,21 @@ int main(int argc, char** argv) {
         const bool ok = reached();
         std::printf("%-10s %s %lld %s after %d ticks\n", op.c_str(), a1.c_str(), n, ok ? "reached" : "NOT REACHED", k);
         if (!ok) ++failed;
-      } else if (op == "fuel") {  // 2b: the coal, the engines, each burning train
+      } else if (op == "fuel") {  // 2b: the coal, the engines, each burning train; 4a: diesel too
         const wb::FuelView f = wb::fuel(sim);
         std::printf("fuel: coal %lld, engines %d, crawling %d, burnt recently %d, loaded recently %d, minutes left %d%s%s\n",
                     (long long)f.coal, f.engines, f.crawling, f.burnt_recent, f.loaded_recent, f.minutes_left,
                     f.low ? ", low" : "", f.out ? ", out" : "");
+        if (wb::age_number(sim) >= 3) {
+          const wb::FuelView d = wb::fuel(sim, wb::Fuel::Diesel);
+          std::printf("fuel: diesel %lld, engines %d, crawling %d, burnt recently %d, made recently %d, minutes left %d%s%s\n",
+                      (long long)d.stock, d.engines, d.crawling, d.burnt_recent, d.loaded_recent, d.minutes_left,
+                      d.low ? ", low" : "", d.out ? ", out" : "");
+        }
         for (const wb::TrainInfo& ti : sim.trains()) {
           const wb::TrainFuel tf = wb::train_fuel(sim, ti.id);
           if (tf.burns)
-            std::printf("  train %u: %d coal a minute%s, burnt %lld%s\n", ti.id, tf.per_minute,
+            std::printf("  train %u: %d %s a minute%s, burnt %lld%s\n", ti.id, tf.per_minute, wb::good_key(tf.good),
                         tf.in_steam ? "" : " (not in steam)", (long long)tf.burnt, tf.crawling ? ", crawling" : "");
         }
       } else if (op == "townpoints") {  // 2b, probing only (not a rule): townpoints <town, 0: all> <points>
@@ -1955,9 +1975,11 @@ int main(int argc, char** argv) {
               a.id = v[q].second;
               out.push_back(a);
             }
-          } else if (k == 'c' || k == 'k' || k == 'm' || k == 'W' || k == 'y' || k == 'K') {  // 3: y, the nearest clay pit no station reaches
+          } else if (k == 'c' || k == 'k' || k == 'm' || k == 'W' || k == 'y' || k == 'K' || k == 'o') {
+            // 4a: o, the nearest oil well no station reaches  // 3: y, the nearest clay pit no station reaches
             // 3b: K, the nearest coal pit whether a station reaches it or not (a works map: sources share)
-            wb::WorksKind kind = k == 'c' ? wb::WorksKind::Camp : (k == 'k' || k == 'K') ? wb::WorksKind::CoalPit
+            wb::WorksKind kind = k == 'c' ? wb::WorksKind::Camp : k == 'o' ? wb::WorksKind::OilWell
+                                 : (k == 'k' || k == 'K') ? wb::WorksKind::CoalPit
                                  : k == 'y' ? wb::WorksKind::ClayPit : wb::WorksKind::OreMine;
             const size_t hash_at = spec.find(':');  // W<kind>:<n>: the n-th nearest works of that kind only
             const std::string wkey = spec.substr(1, hash_at == std::string::npos ? std::string::npos : hash_at - 1);

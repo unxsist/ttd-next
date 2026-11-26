@@ -226,7 +226,7 @@ TileInfo Sim::tile(TileXY t) const {
     r.house.kind = HouseKind(d.house - 1);
     r.house.facing = Edge(d.house_info & 3);
     r.house.zone = uint8_t((d.house_info >> 2) & 3);
-    r.house.age = (d.house_info & kHouseAge2) ? 2 : 1;  // 3
+    r.house.age = (d.house_info & kHouseAge3) ? 3 : (d.house_info & kHouseAge2) ? 2 : 1;  // 3, 4a
     r.house.town = d.town;
     r.house.variant = d.variant;
     if (d.house_info & kHouseSite) {  // 2b: a building site of its town

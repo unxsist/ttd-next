@@ -70,11 +70,11 @@ Sim m11_at_gate() {
 }  // namespace
 
 TEST(age2_tables) {
-  CHECK_EQ(kGoodCount, 9);
+  CHECK_EQ(kGoodCount, 12);  // 4a: oil, diesel, cement appended
   CHECK(std::strcmp(good_key(Good::Clay), "clay") == 0 && good_info(Good::Clay).raw && !good_info(Good::Clay).spent);
   CHECK(std::strcmp(good_key(Good::Bricks), "bricks") == 0 && good_info(Good::Bricks).spent);
   CHECK(std::strcmp(good_key(Good::Steel), "steel") == 0 && good_info(Good::Steel).spent);
-  CHECK_EQ(kWorksKindCount, 8);
+  CHECK_EQ(kWorksKindCount, 11);  // 4a
   const WorksKindInfo& pit = works_kind_info(WorksKind::ClayPit);
   CHECK(pit.source && pit.w == 2 && pit.h == 2 && pit.ticks_per_unit == kClayTicksPerClay && pit.pile_cap == kClayPile);
   const WorksKindInfo& bw = works_kind_info(WorksKind::Brickworks);
@@ -84,7 +84,7 @@ TEST(age2_tables) {
   CHECK(!sw.source && sw.w == 4 && sw.h == 3 && sw.takes.size() == 2 && sw.takes[0].good == Good::Iron);
   CHECK(sw.takes[1].good == Good::Coal && sw.makes[0].good == Good::Steel && sw.ticks_per_unit == kSteelTicksPerSteel);
   CHECK(std::strcmp(works_kind_info(WorksKind::Steelworks).key, "steelworks") == 0);
-  CHECK_EQ(kVehicleKindCount, 15);
+  CHECK_EQ(kVehicleKindCount, 22);  // 4a
   CHECK_EQ(vehicle_models().size(), size_t(kVehicleKindCount));
   CHECK(is_engine(VehicleKind::ExpressEngine) && is_engine(VehicleKind::HeavyEngine));
   CHECK(is_tender(VehicleKind::ExpressTender) && !is_engine(VehicleKind::ExpressTender));

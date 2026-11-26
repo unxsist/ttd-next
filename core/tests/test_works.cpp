@@ -329,7 +329,7 @@ TEST(works_the_turn_places_brickworks_and_steelworks) {
     for (int i = 0; i < 900; ++i) sim.step(), back.step();
     CHECK_EQ(back.state_hash(), sim.state_hash());
     const SaveInfo info = save_info(b);
-    CHECK(info.ok && info.works && info.format == kSaveFormat && info.age_number == 2);
+    CHECK(info.ok && info.works && info.format == 6u && info.age_number == 2);
   }
 }
 

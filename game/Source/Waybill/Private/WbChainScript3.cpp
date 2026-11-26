@@ -478,3 +478,66 @@ bool FWbChain::ScriptExpect3(const TArray<FString>& A, bool& bOk, FString& Found
 	}
 	return false;
 }
+
+// ------------------------------------------------------------------------------------------------ the third age's goal row
+
+void FWbChain::FillAge3Row(FWbGuide& Gd) const
+{
+	if (!Game) { return; }
+	const wbg::Core& C = Game->Core();
+	const int32 Oil = GoodIndex(TEXT("oil")), Diesel = GoodIndex(TEXT("diesel")), Clay = GoodIndex(TEXT("clay")), Coal = GoodIndex(TEXT("coal")), Cement = GoodIndex(TEXT("cement"));
+	if (Oil < 0 || Diesel < 0) { return; }
+	auto Link = [&Gd](const TCHAR* Id, const TCHAR* Pic, bool bDone, bool bTrouble = false) { FWbChainLink L; L.Id = Id; L.Picture = Pic; L.bDone = bDone; L.bTrouble = bTrouble; Gd.Links.Add(L); };
+	// what stands: a served well, a train carrying oil with two stops, a served refinery, diesel made, a Wagtail
+	bool bWell = false, bRefServed = false, bDiesel = false, bOilTrain = false, bWagtail = false;
+	bool bCementOpen = false, bClayServed = false, bCementServed = false, bClayTrain = false, bCoalIn = false, bCementMade = false, bCementWorks = false;
+	for (const FWbSite& S : SitesV)
+	{
+		if (S.KindId == TEXT("oil_well")) { bWell |= S.bServed; }
+		else if (S.KindId == TEXT("refinery")) { bRefServed |= S.bServed; bDiesel |= S.Made > 0; }
+		else if (S.KindId == TEXT("cement_works"))
+		{
+			bCementWorks = true; bCementOpen |= !S.bDormant; bCementServed |= S.bServed && !S.bDormant; bCementMade |= S.Made > 0;
+			for (const FWbGoodCount& G : S.Inputs) { bCoalIn |= G.Good == Coal && G.Count > 0; }
+		}
+		else if (S.KindId == TEXT("clay_pit")) { bClayServed |= S.bServed; }
+	}
+	bDiesel |= StockOf(Diesel) > 0;
+	for (const wbg::TrainInfo& I : C.train_infos())
+	{
+		if (!I.has_engine) { continue; }
+		bool bOilW = false, bClayW = false;
+		for (const wbg::VehicleKind K : I.vehicles)
+		{
+			bWagtail |= K == wbg::VehicleKind::Wagtail || K == wbg::VehicleKind::Swift || K == wbg::VehicleKind::Godwit;
+			uint8 G = 0; int32 Cap = 0;
+			if (C.vehicle_carries_now(K, G, Cap)) { bOilW |= int32(G) == Oil; bClayW |= int32(G) == Clay; }
+		}
+		const bool bLine = C.orders(I.id).size() >= 2 && !I.depot;
+		bOilTrain |= bOilW && bLine;
+		bClayTrain |= bClayW && bLine;
+	}
+	const bool bOilRow = !(bWagtail && bDiesel);
+	if (bOilRow)
+	{
+		Link(TEXT("camp"), TEXT("works_oil_well"), true);
+		Link(TEXT("camp_station"), TEXT("pic_station"), bWell);
+		Link(TEXT("train"), TEXT("pic_veh_tank_wagon"), bOilTrain);
+		Link(TEXT("works_station"), TEXT("pic_station"), bRefServed);
+		Link(TEXT("works"), TEXT("works_refinery"), bDiesel);
+		Link(TEXT("timber"), TEXT("good_diesel"), bDiesel);
+		Link(TEXT("wagtail"), TEXT("pic_veh_wagtail"), bWagtail);
+	}
+	else if (bCementWorks && bCementOpen && !bCementMade && Cement >= 0)
+	{
+		Link(TEXT("camp"), TEXT("works_clay_pit"), bClayServed);
+		Link(TEXT("train"), TEXT("pic_veh_open_wagon_clay"), bClayTrain);
+		Link(TEXT("works"), TEXT("works_cement_works"), bCementServed);
+		Link(TEXT("coal"), TEXT("good_coal"), bCoalIn, bCementServed && !bCoalIn && bClayTrain);
+		Link(TEXT("timber"), TEXT("good_cement"), false);
+	}
+	if (Gd.Links.Num() == 0) { return; }
+	Gd.bFirst = true;
+	// the link in hand: the first not yet done
+	for (int32 i = 0; i < Gd.Links.Num(); ++i) { if (!Gd.Links[i].bDone) { Gd.Present = i; break; } }
+}

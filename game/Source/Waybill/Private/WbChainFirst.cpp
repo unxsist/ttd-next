@@ -943,6 +943,7 @@ void FWbChain::FillFirst(FWbGuide& Gd)
 		Link(TEXT("timber"), bSteel ? TEXT("good_steel") : bBrick ? TEXT("good_bricks") : TEXT("good_timber"), false);
 		Gd.bFirst = true;
 	}
+	else if (AgeV >= 2) { FillAge3Row(Gd); }     // step 4a: the third age's goal row (WbChainScript3.cpp's neighbour, section 11)
 	auto Present = [&Gd](const TCHAR* Id) { for (int32 i = 0; i < Gd.Links.Num(); ++i) { if (Gd.Links[i].Id == FName(Id)) { Gd.Present = i; } } };
 
 	// ---- a train in trouble: its cure is the step (in the first chain and after it) ----

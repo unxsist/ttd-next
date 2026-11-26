@@ -984,6 +984,10 @@ public:
 	bool ScriptRun3(const TArray<FString>& A, FString& OutError);
 	bool PlanBetween(const FWbSite& Si, const FWbSite& Sj, const FString& Pre, FString& OutWhy);
 	bool ScriptUntil3(const FString& What, uint32 A, int32 N, bool& bMet) const;
+	/** Step 4a (section 11): the third age's goal row on the goal card: the oil chain (well, station, tank train, station,
+	 *  refinery, diesel, Wagtail) until a Wagtail runs on diesel, then once Cement is open the cement chain (clay pit,
+	 *  clay train, cement works, coal train, cement) until the first cement. The steps and pins are the guide's own. */
+	void FillAge3Row(FWbGuide& Gd) const;
 	TMap<FString, uint32> LineTrains3;     // step 4a: the scripts' trains of planned lines (line3)
 	TMap<FString, TArray<FWbGuideCmd>> PlanCmds3;     // step 4a: a planned line's corner and leg (chain lay3)
 	bool ScriptExpect3(const TArray<FString>& A, bool& bOk, FString& Found) const;

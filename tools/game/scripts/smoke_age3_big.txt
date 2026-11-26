@@ -37,6 +37,11 @@ expect exec_ok
 expect lasttrain at 0 16
 expect lasttrain at 1 17
 expect lasttrain halves 1
+xkey Escape
+wait 3
+chain opendepot3 any
+wait 6
+expect panel depot
 xmouse ui:depot_new
 xclick
 wait 4
@@ -60,6 +65,7 @@ xdrag plan:via0 plan:via1 30
 wait 4
 expect exec_ok
 expect concrete bridges >= 1
+expect concrete piers >= 1
 chain cam plan:via0 -40 26
 waitsec 2
 jshot age3_smoke_viaduct

@@ -221,11 +221,15 @@ bool FWbChain::ScriptRun3(const TArray<FString>& A, FString& OutError)
 		FString Why;
 		const FString Pre = A[2] == TEXT("oil") ? TEXT("o") : A[2] == TEXT("clay3") ? TEXT("c") : TEXT("k");
 		if (PlanBetween(*From, *To, Pre, Why)) { return true; }
-		// that one has no dry line: the other places of its kind, nearest the target first
-		TArray<const FWbSite*> Others;
-		for (const FWbSite& X : SitesV) { if (&X != From && X.Kind == From->Kind && X.KindId == From->KindId && !X.bDormant) { Others.Add(&X); } }
-		Others.Sort([&](const FWbSite& P, const FWbSite& Q) { return FVector2D::Distance(Mid(P), Mid(*To)) < FVector2D::Distance(Mid(Q), Mid(*To)); });
-		for (const FWbSite* X : Others) { if (FVector2D::Distance(Mid(*X), Mid(*To)) > 6.0 && PlanBetween(*X, *To, Pre, Why)) { return true; } }
+		// that one has no clear line: every other pair of a place of its kind and a works of the target's kind, nearest first
+		TArray<TPair<const FWbSite*, const FWbSite*>> Pairs;
+		for (const FWbSite& X : SitesV)
+		{
+			if (X.Kind != From->Kind || X.KindId != From->KindId || X.bDormant) { continue; }
+			for (const FWbSite& W : SitesV) { if (W.Kind == To->Kind && W.KindId == To->KindId && FVector2D::Distance(Mid(X), Mid(W)) > 6.0) { Pairs.Add({ &X, &W }); } }
+		}
+		Pairs.Sort([&](const TPair<const FWbSite*, const FWbSite*>& P, const TPair<const FWbSite*, const FWbSite*>& Q) { return FVector2D::Distance(Mid(*P.Key), Mid(*P.Value)) < FVector2D::Distance(Mid(*Q.Key), Mid(*Q.Value)); });
+		for (const auto& Pr : Pairs) { if ((Pr.Key != From || Pr.Value != To) && PlanBetween(*Pr.Key, *Pr.Value, Pre, Why)) { return true; } }
 		OutError = Why;
 		return true;
 	}

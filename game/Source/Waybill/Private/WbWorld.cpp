@@ -787,15 +787,9 @@ void AWbWorld::TickGrow()
 
 bool AWbWorld::IsFlats(const wbg::House& Hs) const
 {
-	// step 4a (rule 26): a terrace of the third age in a town of kFlatsHouses houses or more with Modern towns open is a
-	// block of flats. The core's own word when it gives one (House::flats); else the rule read from the town and tree
-	if (Hs.flats) { return true; }     // (the core's rule decides where flats stand: drawn exactly as it says)
-	if (!Game) { return false; }
-	const FWbChain& Ch = Game->Chain();
-	const FWbTown* T = Ch.Town(Hs.town);
-	if (!T || T->Houses < int32(FWbTune::Get().F(TEXT("town.flats_houses"), 50.0f))) { return false; }
-	for (const FWbNode& N : Ch.Nodes()) { if (N.Id == FName(TEXT("modern_towns"))) { return N.State == EWbNodeState::Open; } }
-	return false;
+	// step 4a (rule 26, s4a-core-d): the core decides which terraces of the third age are flats (at most one in five, in
+	// a big town's outer ring, saved with the house); drawn exactly as it says
+	return Hs.flats;
 }
 
 bool AWbWorld::TownIsAge2(uint32 Town) const

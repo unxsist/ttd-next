@@ -79,6 +79,11 @@ bool FWbChain::PlanBetween(const FWbSite& Si, const FWbSite& Sj, const FString& 
 					if (V > 0) { Ty.y = Ya + 1; Ty.y1 = B0 - 1; } else { Ty.y = B1 + 1; Ty.y1 = Ya - 1; }
 					wbg::Cmd Tc; Tc.kind = wbg::CmdKind::BuildTrack; Tc.x = Tc.x1 = Xb; Tc.y = Tc.y1 = Ya;
 					Tc.piece = Dir > 0 ? (V > 0 ? wbg::PieceNW : wbg::PieceSW) : (V > 0 ? wbg::PieceNE : wbg::PieceSE);
+					// (no water or river under the runs: a drag of the real tool stops at the shore)
+					bool bWet = false;
+					for (int32 X = FMath::Min(Tx.x, Tx.x1); X <= FMath::Max(Tx.x, Tx.x1) && !bWet; ++X) { const wbg::Tile Tt = C.tile(X, Ya); bWet = Tt.water || Tt.river; }
+					for (int32 Y = FMath::Min(Ty.y, Ty.y1); Y <= FMath::Max(Ty.y, Ty.y1) && !bWet; ++Y) { const wbg::Tile Tt = C.tile(Xb, Y); bWet = Tt.water || Tt.river; }
+					if (bWet) { continue; }
 					if (!Ok(Sa) || !Ok(Sb) || !Ok(Tx) || !Ok(Ty) || !Ok(Tc)) { continue; }
 					if (Gap(FIntRect(A0, Ya, A1 + 1, Ya + 1), Fi) > Reach) { continue; }
 					if (Gap(FIntRect(A0, Ya, A1 + 1, Ya + 1), Fj) <= Reach || Gap(FIntRect(Xb, B0, Xb + 1, B1 + 1), Fi) <= Reach) { continue; }
@@ -144,7 +149,14 @@ bool FWbChain::ScriptRun3(const TArray<FString>& A, FString& OutError)
 		}
 		if (!From || !To) { OutError = TEXT("chain plan: no such places"); return true; }
 		FString Why;
-		if (!PlanBetween(*From, *To, A[2] == TEXT("oil") ? TEXT("o") : A[2] == TEXT("clay3") ? TEXT("c") : TEXT("k"), Why)) { OutError = Why; }
+		const FString Pre = A[2] == TEXT("oil") ? TEXT("o") : A[2] == TEXT("clay3") ? TEXT("c") : TEXT("k");
+		if (PlanBetween(*From, *To, Pre, Why)) { return true; }
+		// that one has no dry line: the other places of its kind, nearest the target first
+		TArray<const FWbSite*> Others;
+		for (const FWbSite& X : SitesV) { if (&X != From && X.Kind == From->Kind && X.KindId == From->KindId && !X.bDormant) { Others.Add(&X); } }
+		Others.Sort([&](const FWbSite& P, const FWbSite& Q) { return FVector2D::Distance(Mid(P), Mid(*To)) < FVector2D::Distance(Mid(Q), Mid(*To)); });
+		for (const FWbSite* X : Others) { if (FVector2D::Distance(Mid(*X), Mid(*To)) > 6.0 && PlanBetween(*X, *To, Pre, Why)) { return true; } }
+		OutError = Why;
 		return true;
 	}
 	if (C == TEXT("line3") && A.Num() > 4)

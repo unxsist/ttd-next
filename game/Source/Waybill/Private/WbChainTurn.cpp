@@ -227,11 +227,12 @@ void FWbChain::TurnSkip()
 	Tn.SkippedAt = FPlatformTime::Seconds();
 	Tn.T = Tn.Length;
 	// step 4a: the end state has the camera at the focus (the first refinery and its well), as the event would end
-	if (Tn.bCam && Game && Game->GetRig())
+	// (the key or click that skips has already let the glide go, WbGame.cpp: the focus is landed on all the same)
+	if (Tn.bCam2 && Tn.B.FocusTiles > 0.0f && Game && Game->GetRig())
 	{
-		if (Tn.bCam2) { FWbView& Tg = Game->GetRig()->Target(); Tg.Focus.X = Tn.CamFocus2.X; Tg.Focus.Y = Tn.CamFocus2.Y; Tg.Dist = Tn.CamDist2; }
-		Tn.bCam = false;
+		FWbView& Tg = Game->GetRig()->Target(); Tg.Focus.X = Tn.CamFocus2.X; Tg.Focus.Y = Tn.CamFocus2.Y; Tg.Dist = Tn.CamDist2;
 	}
+	Tn.bCam = false;
 	UWbAudio::TurnMusic(false);     // fades in half a second
 	UE_LOG(LogWb, Display, TEXT("LogWb: turn %llu skipped"), Tn.Serial);
 }

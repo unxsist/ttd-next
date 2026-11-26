@@ -149,7 +149,9 @@ void FWbHud::AgeTurn(float Dt)
 		// step 4a (section 10): in the third age one pin only, over the focus well, from the guide's moment (9.0 s)
 		for (const auto& KV : Tn.Sources)
 		{
-			if (Tn.Age >= 2 && Tn.FocusSource && KV.Key != Tn.FocusSource) { continue; }
+			// s4a-game-c: in the third age the guide's one pin (the well's station place, FWbChain::TurnOilLead) is the turn's
+			// pin; a second one on the well itself drew over the research page (the blind tester: a pin on Elektriciteit)
+			if (Tn.Age >= 2) { continue; }
 			const float At = Tn.Age >= 2 ? Tn.B.GuideAt : KV.Value;
 			if (Tn.T >= At && !TurnRingAt.Contains(KV.Key)) { TurnRingAt.Add(KV.Key, D.M.Now); }
 		}
@@ -277,7 +279,7 @@ void FWbHud::AgeTurn(float Dt)
 
 void FWbHud::TurnRings()
 {
-	if (TurnRingAt.Num() == 0 || !Game->GetRig() || !Game->InGame()) { return; }
+	if (TurnRingAt.Num() == 0 || !Game->GetRig() || !Game->InGame() || Game->Chain().IsResearchOpen()) { return; }
 	const float Life = FWbTune::Get().F(TEXT("turn.ring_s"), 30.0f);
 	const FWbLook& L = D.L;
 	for (auto It = TurnRingAt.CreateIterator(); It; ++It)

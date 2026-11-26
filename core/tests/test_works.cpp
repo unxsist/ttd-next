@@ -583,3 +583,28 @@ TEST(works_every_placed_works_has_a_station_side) {
     check(fresh, f.works, f.source, "third turn");
   }
 }
+
+// s4a-core-f's determinism fault: the network's hash (not saved: a loaded game rebuilds it, and a lost train looks for a
+// way again only when it changes) must be what a loaded game computes after the map maker and after each turn, which
+// places works by writing their tiles. A stale hash parted a game played on from the turn and the same game loaded.
+TEST(works_the_network_hash_after_a_turn_is_a_loaded_games) {
+  for (uint32_t seed : {1u, 36u}) {
+    Sim sim;
+    sim.new_game(seed, 128, 128, works_opts());
+    auto rebuilt = [&]() {
+      detail::State copy = raw(sim);
+      copy.rebuild_caches();
+      return copy.net_hash;
+    };
+    CHECK_EQ(raw(sim).net_hash, rebuilt());
+    CHECK(testhook::open_node(sim, kNodeNextAge));  // the second age's clay pits and works
+    CHECK_EQ(age_number(sim), 2);
+    CHECK_EQ(raw(sim).net_hash, rebuilt());
+    CHECK(testhook::open_node(sim, kNodeThirdAge));  // the third age's wells, refineries and cement works
+    CHECK_EQ(age_number(sim), 3);
+    CHECK_EQ(raw(sim).net_hash, rebuilt());
+    Sim back;
+    CHECK(back.load(sim.save()));
+    CHECK_EQ(raw(back).net_hash, raw(sim).net_hash);
+  }
+}

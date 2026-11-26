@@ -1,0 +1,90 @@
+# s3b-sharp: the moving train in real time, as the player sees it (WbFrameGrab: a crop of every rendered frame,
+# after TSR and post, read back without a stall), the autosave of 2026-11-25 (M14, one timber train), Top, 3440x1440,
+# capped at 60 (-wbcap=60). Each sequence: 300 frames, a 640x400 crop following the second wagon (train.grab_vehicle 2);
+# the game is paused part way, so the same wagon is seen moving, then standing (TSR settled). The save is loaded before
+# each, so the sim (deterministic) puts the train at the same place.
+# UE_SLOT_EXCLUSIVE=1 tools/game/run.sh s3b-m1 tools/game/scripts/s3b_sharp_m1.txt --res 3440x1440 --packaged -wbcap=60
+console t.MaxFPS 60
+console wb.Set train.trace 1
+console wb.Set train.grab_vehicle 2
+log === close_s1
+load C:/ttd/saves/2026-11-25_m14_auto0.wbsave
+play
+preset 3
+hud on
+close
+speed 1
+cam 102.5 33 -45 12
+console wb.Set train.trace_part 1
+until at 1 100.5,33,0.7 120
+grab close_s1 300 640 400
+waitsec 2.5
+speed 0
+grabend
+log === default_s1
+load C:/ttd/saves/2026-11-25_m14_auto0.wbsave
+hud on
+close
+speed 1
+cam 102.5 33 -45 24
+console wb.Set train.trace_part 2
+until at 1 100.5,33,0.7 120
+grab default_s1 300 640 400
+waitsec 2.5
+speed 0
+grabend
+log === far_s1
+load C:/ttd/saves/2026-11-25_m14_auto0.wbsave
+hud on
+close
+speed 1
+cam 102.5 33 -45 48
+console wb.Set train.trace_part 3
+until at 1 100.5,33,0.7 120
+grab far_s1 300 640 400
+waitsec 2.5
+speed 0
+grabend
+log === follow_s1
+load C:/ttd/saves/2026-11-25_m14_auto0.wbsave
+hud on
+close
+speed 1
+cam 102.5 33 -45 12
+console wb.Set train.trace_part 4
+until at 1 100.5,33,0.7 120
+open train 1
+action train_follow
+waitsec 1
+grab follow_s1 300 640 400
+waitsec 2.5
+speed 0
+grabend
+log === close_fast
+load C:/ttd/saves/2026-11-25_m14_auto0.wbsave
+hud on
+close
+speed 1
+cam 102.5 33 -45 12
+console wb.Set train.trace_part 5
+until at 1 100.5,33,0.7 120
+speed 4
+grab close_fast 300 640 400
+waitsec 0.8
+speed 0
+grabend
+log === default_fast
+load C:/ttd/saves/2026-11-25_m14_auto0.wbsave
+hud on
+close
+speed 1
+cam 102.5 33 -45 24
+console wb.Set train.trace_part 6
+until at 1 100.5,33,0.7 120
+speed 4
+grab default_fast 300 640 400
+waitsec 0.8
+speed 0
+grabend
+console wb.Set train.trace 0
+quit

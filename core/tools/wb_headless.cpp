@@ -925,9 +925,10 @@ int main(int argc, char** argv) {
         wb::NodeView rv;
         if (wb::research_node(sim, ring_node, rv) && rv.state == wb::NodeState::Open) ring_every = 0;
       }
+      // the cure keeps its own minute whatever the ring's spacing (s4a-core-g: a finer ring plays the same game)
+      if (ring_every && ring_cure && sim.tick() % 1800 == 0)
+        for (const wb::TrainInfo& ti : sim.trains()) cure_one(sim, ti, "savering cure");
       if (ring_every && sim.tick() % ring_every == 0) {
-        if (ring_cure)
-          for (const wb::TrainInfo& ti : sim.trains()) cure_one(sim, ti, "savering cure");
         ring.push_back(sim.save());
         while (ring.size() > ring_keep) ring.pop_front();
       }

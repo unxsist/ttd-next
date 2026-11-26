@@ -140,3 +140,10 @@ curetroubles
 expect notroubles
 save core/out/ready_age2_engines.wbsave
 playcheck core/out/ready_age2_engines.wbsave
+# s4a-core-h: room for what comes next: the model's next train (a second clay train), thirty minutes on: the fuel
+# never runs dry and no train crawls (after the save: the save itself is unchanged)
+untilstock timber 120 30000
+useline clay1
+linetrain tank clay 4 full
+fuelwatch 54000
+fuel

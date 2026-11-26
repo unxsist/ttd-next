@@ -1,10 +1,53 @@
 # Step 3b (M15): the first ready save, "The first age, at its gate", a game on a works map: the first age's natural
-# play with works on the map (age-pace.txt) on seed 1, a few minutes before its gate opens (a save every game minute
-# kept, the oldest of six written when the gate opens), as M11's fixture was made.
+# play with works on the map (age-pace.txt) on seed 1, written moments before its gate opens.
+# s4a-core-h: with room for the second age. The pace model is stopped when Iron bridges and big stations (11) opens;
+# then the model readies the new age before it finishes the old one: it stops its timber-to-town and ore lines,
+# doubles its coal line, builds a second and a third with two trains each, banks 1,300 coal, starts the lines again and plays on to
+# the gate. The save is the oldest of a ring of three 150 ticks apart (the gate opens 10 to 20 seconds after
+# loading at speed 1); the cure still runs once a game minute. After writing, the same game plays its turn and the
+# second age's first step (the clay line to the brickworks with its train) and thirty minutes on: bricks are made, the
+# coal never runs dry, no train crawls.
 #   wb_headless --seed 1 --towns 1 --rivers 1 --fields 1 --camps 1 --mines 1 --works 1 --script core/tests/scripts/ready-age1-gate.txt
 # Its bytes as hex text: game/Content/Data/save_s3b_age1_gate.hex.
-savering 1800 6 cure
-stopat 5
+savering 150 3 5 cure
+stopat 11
 include age-pace.txt
 resume
+clock room for the second age
+linestop timber1
+linestop timber2
+linestop ore
+useline coal
+untilstock timber 120 30000
+try linetrain tank coal 3 full
+try routebuild k a12
+ifroute nameline coal2
+untilstock timber 120 30000
+ifroute try linetrain tank coal 3 full
+untilstock timber 120 30000
+ifroute try linetrain tank coal 3 full
+try routebuild k a12
+ifroute nameline coal3
+untilstock timber 120 30000
+ifroute try linetrain tank coal 3 full
+untilstock timber 120 30000
+ifroute try linetrain tank coal 3 full
+untilstock coal 1300 120000
+linestart ore
+linestart timber1
+linestart timber2
+fuel
+untilnode 5 600000
+fuel
 writering core/out/ready_age1_gate.wbsave gate 5
+expect age 2
+clock the second age begins
+untilstock timber 120 30000
+routebuild y Wbrickworks
+nameline clay1
+linetrain tank clay 4 full
+fuelwatch 54000
+untilmade bricks 1 1
+stock
+fuel
+works

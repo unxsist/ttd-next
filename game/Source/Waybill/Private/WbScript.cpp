@@ -305,6 +305,7 @@ bool FWbScript::Run(const FString& Raw)
 				if (bRun) { Do.Append({ TEXT("xdrag hidhintend:0:0 hidhintend:0:1 16"), TEXT("wait 8") }); }
 				else { Do.Append({ TEXT("xmouse hidcurve:0"), TEXT("wait 4"), TEXT("xclick"), TEXT("wait 8") }); }
 			}
+			else if (Gd.Step == FName(TEXT("wait_goods")) || Gd.Step == FName(TEXT("first_wait"))) { Do = { TEXT("tool none"), TEXT("speed 4"), TEXT("waitsec 6"), TEXT("speed 1") }; }     // the stock fills, the trains run: Fast
 			else { Do = { TEXT("xfollow") }; }     // nothing planned: what glows (a works' ghost, a depot, a button)
 			Do.Add(FString::Printf(TEXT("xplanto %s %d"), *A[1], Left - 1));
 			Lines.Insert(Do, At);

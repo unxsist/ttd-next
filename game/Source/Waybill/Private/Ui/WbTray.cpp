@@ -232,7 +232,7 @@ void FWbHud::Guide()
 		if (GuideRings.Num() >= 2 || bToolOnGhost) { break; }
 		// a depot's ring stands while its panel is shut (the click that is wanted opens it)
 		if (Rg.Kind == FName(TEXT("depot")) && Game->Panel == EWbPanel::Depot) { continue; }
-		GuideRings.Add({ Rg.World, Rg.Tiles });
+		GuideRings.Add({ Rg.World, Rg.Kind == FName(TEXT("train")) ? FIntRect() : Rg.Tiles });     // 3b: a moving train: the pin alone, no square of tiles
 	}
 	bGuideMark = GuideRings.Num() > 0;
 }

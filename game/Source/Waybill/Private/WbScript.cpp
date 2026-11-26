@@ -361,7 +361,7 @@ bool FWbScript::Run(const FString& Raw)
 					else
 					{
 						const bool bE = H.Piece == wbg::PieceSE || H.Piece == wbg::PieceNE, bN = H.Piece == wbg::PieceNW || H.Piece == wbg::PieceNE;
-						Do.Append({ FString::Printf(TEXT("xmouse tile:%.2f,%.2f"), H.X + Dx * K0 + (bE ? 0.62 : 0.38), H.Y + Dy * K0 + (bN ? 0.62 : 0.38)), TEXT("wait 4"), TEXT("xclick"), TEXT("wait 8") });
+						Do.Append({ FString::Printf(TEXT("xmouse tile:%.2f,%.2f"), H.X + Dx * K0 + (bE ? 0.75 : 0.25), H.Y + Dy * K0 + (bN ? 0.75 : 0.25)), TEXT("wait 4"), TEXT("xclick"), TEXT("wait 8") });
 					}
 					bFound = true;
 					break;

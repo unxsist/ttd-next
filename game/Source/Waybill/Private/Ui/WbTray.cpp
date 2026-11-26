@@ -269,7 +269,16 @@ void FWbHud::GuideMarkOne(const FVector& MarkAt, const FIntRect& MarkTiles, int3
 	if (T.Width() > 0 && T.Height() > 0 && T.Width() <= 8 && T.Height() <= 8) { Top = OutlineTiles(T, PinColor().WithA(0.8f + 0.2f * B), 2.6f); }
 	// the pin above the thing: over its chip when it has one (the chip hangs over the place)
 	float TipY = FMath::Min(P.Y, Top.Y < 1e8f ? Top.Y : P.Y) - 30.0f;
-	if (const FWbSite* Site = Game->Chain().SiteAt(T.Min.X, T.Min.Y))
+	const FWbSite* Site = Game->Chain().SiteAt(T.Min.X, T.Min.Y);
+	if (Site && Site->Kind == EWbSiteKind::Station && T.Width() > 0 && T.Height() > 0)
+	{
+		// 3b : a station's pin stands on the platform's own middle, inside its outline (above
+		// it, it floated into the sawmill's yard beside it and read as pointing at the sawmill)
+		FVector2f Mid;
+		const double Mx = 0.5 * (T.Min.X + T.Max.X), My = 0.5 * (T.Min.Y + T.Max.Y);
+		if (Game->GetRig()->Project(Wb::ToUE(Mx, My, Game->GetLand()->SurfaceLevel(Mx, My)) + FVector(0, 0, 300.0), Mid)) { Pin(Mid / Scale, Index); return; }
+	}
+	if (Site)
 	{
 		FVector2f Cp;
 		if (Site->Kind != EWbSiteKind::Station && Game->GetRig()->Project(Site->Anchor + FVector(0.0, 0.0, FWbTune::Get().F(TEXT("chips.lift_m"), 9.0f) * 100.0f), Cp))
@@ -349,9 +358,9 @@ void FWbHud::Pin(FVector2f Tip, int32 Index, float Alpha, bool bUp)
 	// the stem: a tapering wedge from the head to the tip, its dark edge first
 	for (int32 Pass = 0; Pass < 2; ++Pass)
 	{
-		for (int32 k = 0; k < 7; ++k)
+		for (int32 k = 0; k < 18; ++k)     // close enough to overlap: a solid wedge, not a ladder (seen at 3440)
 		{
-			const float U = float(k) / 7.0f;
+			const float U = float(k) / 18.0f;
 			const float Wd = (1.0f - U) * 10.5f + 2.0f + (Pass == 0 ? 3.0f : 0.0f);
 			const float Y0 = Hc.Y + (Hr * 0.6f + (Stem + Hr * 0.4f) * U) * Sg;
 			D.Lines({ FVector2f(T.X - Wd * 0.5f, Y0), FVector2f(T.X + Wd * 0.5f, Y0) }, Pass == 0 ? Ec : Pc, Pass == 0 ? 5.0f : 3.6f);
@@ -372,7 +381,11 @@ void FWbHud::PinEdge(FVector2f Toward, FName Id, int32 Index)
 	if (Toward.SizeSquared() < 1.0f) { return; }
 	const FWbLook& L = D.L;
 	const FVector2f C(W * 0.5f, H * 0.5f);
-	const float Mx = W * 0.5f - 56.0f, My = H * 0.5f - 56.0f - L.BarBottom * 0.5f;
+	// 3b: never behind or on the bar (a pin waiting at the bottom edge stood on the Land button, seen at lay_track): the
+	// bottom edge is the bar's top, with room for the pin over the disc
+	const float BarTop = H - L.BarBottom - L.BarBtn - 2.0f * L.BarPad;
+	const float Mx = W * 0.5f - 56.0f, MyUp = H * 0.5f - 56.0f, MyDown = BarTop - 40.0f - H * 0.5f;
+	const float My = Toward.Y > 0.0f ? MyDown : MyUp;
 	const float K = FMath::Min(Mx / FMath::Max(1e-3f, FMath::Abs(Toward.X)), My / FMath::Max(1e-3f, FMath::Abs(Toward.Y)));
 	const FVector2f E = C + Toward * K;
 	FVector2f Dv = Toward; Dv.Normalize();

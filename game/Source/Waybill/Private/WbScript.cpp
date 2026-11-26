@@ -314,9 +314,15 @@ bool FWbScript::Run(const FString& Raw)
 	}
 	else if (C == TEXT("xfollowto") && A.Num() > 2)
 	{
-		// step 3 round 2: xfollowto STEP MAX: xfollow until the guide's step is STEP (at most MAX steps)
+		// step 3 round 2: xfollowto STEP MAX: xfollow until the guide's step is STEP (at most MAX steps); 3b: an optional
+		// PAUSE in seconds after each act (a film at a pace a viewer can follow)
 		const int32 Left = FCString::Atoi(*A[2]);
-		if (Game->Chain().Guide().Step != FName(*A[1]) && Left > 0) { Lines.Insert({ TEXT("xfollow"), FString::Printf(TEXT("xfollowto %s %d"), *A[1], Left - 1) }, At); }
+		const FString Pause = A.Num() > 3 ? A[3] : FString();
+		if (Game->Chain().Guide().Step != FName(*A[1]) && Left > 0)
+		{
+			if (Pause.IsEmpty()) { Lines.Insert({ TEXT("xfollow"), FString::Printf(TEXT("xfollowto %s %d"), *A[1], Left - 1) }, At); }
+			else { Lines.Insert({ TEXT("xfollow"), FString::Printf(TEXT("waitsec %s"), *Pause), FString::Printf(TEXT("xfollowto %s %d %s"), *A[1], Left - 1, *Pause) }, At); }
+		}
 	}
 	else if (C == TEXT("tune") && A.Num() > 2) { FWbTune::Get().Set(A[1], A[2]); }     // step 3 round 2: tune KEY VALUE for the rest of the run (turn.camera 0/1)
 	else if (C == TEXT("xfollow"))

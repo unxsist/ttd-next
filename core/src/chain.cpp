@@ -946,6 +946,8 @@ StationGoods station_goods(const Sim& sim, uint32_t station) {
           if (std::find(r.takes.begin(), r.takes.end(), g) == r.takes.end()) r.takes.push_back(g);
       if (age2_open(s, Unlock::TownBricks) && std::find(r.takes.begin(), r.takes.end(), Good::Bricks) == r.takes.end())
         r.takes.push_back(Good::Bricks);  // 3
+      if (age3_open(s, Unlock::TownCement) && std::find(r.takes.begin(), r.takes.end(), Good::Cement) == r.takes.end())
+        r.takes.push_back(Good::Cement);  // 4a
     }
   }
   std::sort(r.takes.begin(), r.takes.end());

@@ -309,6 +309,7 @@ StationPeople station_people(const Sim& sim, uint32_t station) {
       p.town_takes.push_back(Good::Coal);
     }
     if (age2_open(s, Unlock::TownBricks)) p.town_takes.push_back(Good::Bricks);  // 3
+    if (age3_open(s, Unlock::TownCement)) p.town_takes.push_back(Good::Cement);  // 4a
     std::sort(p.town_takes.begin(), p.town_takes.end());
   }
   return p;

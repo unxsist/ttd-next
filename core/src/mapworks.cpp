@@ -114,6 +114,7 @@ struct Cand {
 
 struct Maps {
   std::vector<uint8_t> water, town, player, hamlet;
+  std::vector<uint8_t> mainland;  // 4a: 1 on a piece of land of at least an eighth of all land (water, not rivers, cuts it)
   bool towns = false;
 };
 Maps make_maps(const State& s) {
@@ -128,6 +129,39 @@ Maps make_maps(const State& s) {
            (!s.over_x.empty() && (s.over_x[i] || s.over_y[i])) || (!s.under.empty() && s.under[i]);
   });
   for (uint8_t v : m.town) m.towns = m.towns || v == 0;
+  // 4a: the mainland: pieces of land joined edge to edge without crossing water (a lake or the sea; rivers are
+  // bridged as a matter of course). The third age's wells and works stand on it, never on an island.
+  {
+    std::vector<uint32_t> comp(s.tiles.size(), 0);
+    std::vector<uint32_t> size(1, 0);
+    for (uint32_t i = 0; i < uint32_t(s.tiles.size()); ++i) {
+      if (comp[i] || s.is_water(s.txy(i))) continue;
+      const uint32_t c = uint32_t(size.size());
+      size.push_back(0);
+      std::deque<uint32_t> q{i};
+      comp[i] = c;
+      while (!q.empty()) {
+        const uint32_t k = q.front();
+        q.pop_front();
+        ++size[c];
+        const TileXY tk = s.txy(k);
+        for (const TileXY n : {TileXY{tk.x + 1, tk.y}, TileXY{tk.x - 1, tk.y}, TileXY{tk.x, tk.y + 1}, TileXY{tk.x, tk.y - 1}}) {
+          if (!s.in_map(n)) continue;
+          const uint32_t ni = s.ti(n);
+          if (comp[ni] || s.is_water(n)) continue;
+          comp[ni] = c;
+          q.push_back(ni);
+        }
+      }
+    }
+    // an island: a piece of land smaller than an eighth of all the land (a lake may split the land into two large
+    // halves; both are mainland)
+    uint64_t land = 0;
+    for (uint32_t c = 1; c < size.size(); ++c) land += size[c];
+    m.mainland.assign(s.tiles.size(), 0);
+    for (uint32_t i = 0; i < uint32_t(s.tiles.size()); ++i)
+      m.mainland[i] = comp[i] && uint64_t(size[comp[i]]) * 8 >= land ? 1 : 0;
+  }
   // a hamlet's houses and roads: a works keeps kWorksHamletClear from them (a hamlet must keep room for a station)
   std::vector<uint32_t> hamlets;
   for (const Town& tw : s.towns)
@@ -164,10 +198,13 @@ std::vector<Cand> candidates(const State& s, const Maps& m, WorksKind k, int sta
           for (int xx = x; xx < x + w && ok; ++xx) ok = tile_free(s, {xx, yy});
         if (!ok) continue;
         if (foot_min(m.water, s, r) < 2) continue;  // never at the water's edge
+        if (!m.mainland.empty() && age_of_kind(k) >= 3 && !m.mainland[s.ti(r.lo)]) continue;  // 4a: never on an island
         const int td = foot_min(m.town, s, r);
         if (td <= town_clear) continue;
         if (stage < 2 && foot_min(m.hamlet, s, r) <= kWorksHamletClear) continue;
-        if (foot_min(m.player, s, r) <= kWorksTrackClear) continue;
+        // 4a: the third age's works keep twice the room from the player's track (by then the map is full of it, and a
+        // station and its track must still fit beside them)
+        if (foot_min(m.player, s, r) <= (age_of_kind(k) >= 3 && stage < 2 ? 2 * kWorksTrackClear : kWorksTrackClear)) continue;
         // the inputs: never within the gap; the nearest of each within reach (stage 0)
         int score = 0;
         for (const auto& [ik, ir] : inputs)
@@ -395,6 +432,7 @@ void make_oil_wells(State& s, std::vector<uint32_t>* placed_ids) {
         for (int dy = 0; dy < 2 && ok; ++dy)
           for (int dx = 0; dx < 2 && ok; ++dx) ok = tile_free(s, {x + dx, y + dy});
         if (!ok || foot_min(m.water, s, r) < 2) continue;
+        if (!m.mainland.empty() && !m.mainland[s.ti(r.lo)]) continue;  // never on an island (rule 26, the core's)
         if (stage < 2 && (foot_min(m.player, s, r) <= clear || foot_min(m.town, s, r) <= 4)) continue;
         if (stage == 2 && (foot_min(m.player, s, r) < 1 || foot_min(m.town, s, r) < 1)) continue;
         int hmin = 99, hmax = -1;
@@ -542,7 +580,7 @@ const std::vector<AgeWorks>& age_works_table() {
       // 4a (rule 26): the first refinery by the oil well nearest the company's stations, the first cement works by the
       // clay pit that has dug most (the one the player serves), by a coal pit nobody serves where it can
       {3, WorksKind::Refinery, kMapRefineries, WorksKind::OilWell, false, false, WorksKind::Camp, 0x726566696e657233ull},
-      {3, WorksKind::CementWorks, kMapCementWorks, WorksKind::ClayPit, true, true, WorksKind::CoalPit,
+      {3, WorksKind::CementWorks, kMapCementWorks, WorksKind::ClayPit, false, true, WorksKind::CoalPit,
        0x63656d656e747733ull},
   };
   return t;
@@ -567,9 +605,21 @@ void place_age_works(State& s, uint8_t age, std::vector<uint32_t>* placed) {
   for (const AgeWorks& row : age_works_table()) {
     if (row.age != age) continue;
     const WorksData* by = nullptr;
+    // 4a: the cement works stands by a clay pit nobody serves yet (the nearest the company; the land round a served
+    // pit is full of its own line by the third age), else by the one that has dug most
+    const bool unserved_first = row.kind == WorksKind::CementWorks;
     for (const WorksData& w : s.works) {
       if (WorksKind(w.kind) != row.by) continue;
-      if (!by || (row.busiest ? w.made > by->made : cheb(w.tile, mid) < cheb(by->tile, mid))) by = &w;
+      if (unserved_first && by && (by->served != 0) != (w.served != 0)) {
+        if (!w.served) by = &w;
+        continue;
+      }
+      if (!by) {
+        by = &w;
+        continue;
+      }
+      const bool busy = row.busiest || (unserved_first && w.served);
+      if (busy ? w.made > by->made : cheb(w.tile, mid) < cheb(by->tile, mid)) by = &w;
     }
     const Rect br = by ? rect_of(*by) : Rect{};
     const bool have_by = by != nullptr;
@@ -585,6 +635,8 @@ void place_age_works(State& s, uint8_t age, std::vector<uint32_t>* placed) {
     rng.seed(s.seed ^ row.salt ^ (uint64_t(age) << 56));
     const Rect mr{mid, mid};
     auto value = [&](const Cand& c, bool first) {
+      // 4a: the first refinery over easy land from its well (no water or river on the straight line): rule 26
+      if (first && have_by && row.kind == WorksKind::Refinery && line_cost(s, c.r, br) < 0) return long(1) << 40;
       if (first && have_fresh)  // by its own fresh source first, then as near `by` as that allows
         return long(std::abs(gap(c.r, fr) - kWorksInputBest)) * 3 + long(std::abs(gap(c.r, br) - kWorksInputBest)) +
                c.score;
@@ -778,9 +830,15 @@ TurnFocus turn_focus(const Sim& sim) {
   if (!w) return f;
   f.works = w->id;
   const Rect wr = rect_of(*w);
+  // the source it was placed for: the nearest over easy land (no water or river on the straight line), else the nearest
   int best = 1 << 20;
-  for (const WorksData& x : s.works)
-    if (WorksKind(x.kind) == src && gap(rect_of(x), wr) < best) best = gap(rect_of(x), wr), f.source = x.id;
+  bool easy = false;
+  for (const WorksData& x : s.works) {
+    if (WorksKind(x.kind) != src) continue;
+    const bool e = line_cost(s, rect_of(x), wr) >= 0;
+    const int g = gap(rect_of(x), wr);
+    if ((e && !easy) || (e == easy && g < best)) best = g, easy = e, f.source = x.id;
+  }
   const TileXY c = centre_of(wr);
   int bt = 1 << 20;
   bool served = false;

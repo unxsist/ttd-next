@@ -550,14 +550,19 @@ void UWbGame::SaveSettings() const { Set.Save(); }
 
 void UWbGame::CycleMotionCheck()
 {
-	// s3b-sharp (the notes of step 3b): 1 anti-aliasing off (the game's frames of a moving train are then as sharp
-	// as a standing one's, measured: a smear that stays is made after the game, by the screen or the driver), 2 the steam
-	// off (its trail lies over the wagons), then back to the preset. Not saved: a new start is always the normal picture.
-	MotionCheck = (MotionCheck + 1) % 3;
+	// s3b-sharp (the notes of step 3b), a test while a train runs: 1 anti-aliasing off (the game's frames of a
+	// moving train are then as sharp as a standing one's, measured: a smear that stays is made after the game, by the
+	// screen or the driver), 2 the steam off (its trail lies over the wagons), 3 TSR keeps more detail in motion (history
+	// clamped to 2 samples instead of 4: sharper wagons, but a butterfly near a passing train can smudge), then back to
+	// the preset. Not saved: a new start is always the normal picture.
+	MotionCheck = (MotionCheck + 1) % 4;
 	FWbTune::Get().Set(TEXT("steam.hide"), MotionCheck == 2 ? TEXT("1") : TEXT("0"));
 	ApplySettings();
-	if (MotionCheck == 1) { if (IConsoleVariable* V = IConsoleManager::Get().FindConsoleVariable(TEXT("r.AntiAliasingMethod"))) { V->Set(0, ECVF_SetByCode); } }
-	static const TCHAR* Says[3] = { TEXT("Motion check off"), TEXT("Motion check 1 of 2: anti-aliasing off"), TEXT("Motion check 2 of 2: steam off") };
+	auto CV = [](const TCHAR* Name, int32 V) { if (IConsoleVariable* C = IConsoleManager::Get().FindConsoleVariable(Name)) { C->Set(V, ECVF_SetByCode); } };
+	if (MotionCheck == 1) { CV(TEXT("r.AntiAliasingMethod"), 0); }
+	if (MotionCheck == 3) { CV(TEXT("r.TSR.Velocity.WeightClampingSampleCount"), 2); }
+	static const TCHAR* Says[4] = { TEXT("Motion check off"), TEXT("Motion check 1 of 3: anti-aliasing off"), TEXT("Motion check 2 of 3: steam off"),
+		TEXT("Motion check 3 of 3: sharper motion") };
 	if (HudPtr) { HudPtr->Toast(Says[MotionCheck], 4.0f); }
 	UE_LOG(LogWb, Display, TEXT("LogWb: motion check %d (%s)"), MotionCheck, Says[MotionCheck]);
 }

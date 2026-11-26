@@ -3,8 +3,11 @@
 en: Motion check off
 nl: Bewegingstest uit
 
-en: Motion check 1 of 2: anti-aliasing off
-nl: Bewegingstest 1 van 2: anti-aliasing uit
+en: Motion check 1 of 3: anti-aliasing off
+nl: Bewegingstest 1 van 3: anti-aliasing uit
 
-en: Motion check 2 of 2: steam off
-nl: Bewegingstest 2 van 2: stoom uit
+en: Motion check 2 of 3: steam off
+nl: Bewegingstest 2 van 3: stoom uit
+
+en: Motion check 3 of 3: sharper motion
+nl: Bewegingstest 3 van 3: scherpere beweging

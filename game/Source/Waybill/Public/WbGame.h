@@ -103,7 +103,7 @@ public:
 	FWbSettings& Settings() { return Set; }
 	void ApplySettings();
 	void SaveSettings() const;
-	/** s3b-sharp: F7, the motion check: anti-aliasing off, then the steam off, then the normal picture again. */
+	/** s3b-sharp: F7, the motion check: anti-aliasing off, the steam off, sharper motion (TSR), then the normal picture. */
 	void CycleMotionCheck();
 	FWbScript* GetScript() const { return ScriptPtr; }
 	FWbFeedback& Feedback() { return *FeedbackPtr; }

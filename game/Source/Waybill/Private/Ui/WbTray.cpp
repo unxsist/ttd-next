@@ -349,9 +349,9 @@ void FWbHud::Pin(FVector2f Tip, int32 Index, float Alpha, bool bUp)
 	// the stem: a tapering wedge from the head to the tip, its dark edge first
 	for (int32 Pass = 0; Pass < 2; ++Pass)
 	{
-		for (int32 k = 0; k < 7; ++k)
+		for (int32 k = 0; k < 18; ++k)     // close enough to overlap: a solid wedge, not a ladder (seen at 3440)
 		{
-			const float U = float(k) / 7.0f;
+			const float U = float(k) / 18.0f;
 			const float Wd = (1.0f - U) * 10.5f + 2.0f + (Pass == 0 ? 3.0f : 0.0f);
 			const float Y0 = Hc.Y + (Hr * 0.6f + (Stem + Hr * 0.4f) * U) * Sg;
 			D.Lines({ FVector2f(T.X - Wd * 0.5f, Y0), FVector2f(T.X + Wd * 0.5f, Y0) }, Pass == 0 ? Ec : Pc, Pass == 0 ? 5.0f : 3.6f);
@@ -372,7 +372,11 @@ void FWbHud::PinEdge(FVector2f Toward, FName Id, int32 Index)
 	if (Toward.SizeSquared() < 1.0f) { return; }
 	const FWbLook& L = D.L;
 	const FVector2f C(W * 0.5f, H * 0.5f);
-	const float Mx = W * 0.5f - 56.0f, My = H * 0.5f - 56.0f - L.BarBottom * 0.5f;
+	// 3b: never behind or on the bar (a pin waiting at the bottom edge stood on the Land button, seen at lay_track): the
+	// bottom edge is the bar's top, with room for the pin over the disc
+	const float BarTop = H - L.BarBottom - L.BarBtn - 2.0f * L.BarPad;
+	const float Mx = W * 0.5f - 56.0f, MyUp = H * 0.5f - 56.0f, MyDown = BarTop - 40.0f - H * 0.5f;
+	const float My = Toward.Y > 0.0f ? MyDown : MyUp;
 	const float K = FMath::Min(Mx / FMath::Max(1e-3f, FMath::Abs(Toward.X)), My / FMath::Max(1e-3f, FMath::Abs(Toward.Y)));
 	const FVector2f E = C + Toward * K;
 	FVector2f Dv = Toward; Dv.Normalize();

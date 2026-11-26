@@ -41,6 +41,8 @@ jshot g1_99_signalling_open
 # then the copy started from its depot; only then the next goal (a second camp), with two trains running
 xfollowshot g1c second_camp 20
 expect guide second_camp
+# the copy started leaves its depot within a few seconds
+waitsec 6
 expect trains_running 2
 expect pins_safe
 jshot g1_99c_two_trains_running

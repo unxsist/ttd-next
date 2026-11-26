@@ -315,6 +315,22 @@ bool FWbScript::Run(const FString& Raw)
 				bool bFound = false;
 				for (const FWbGuideCmd& H : Gd.HidHint)
 				{
+					// s3b-game-c (smoke_age2 8b on the package): the core says whether the run still builds anything (a diagonal
+					// run alternates two pieces, so "its piece on every tile" called it bare for ever); a diagonal run is
+					// dragged whole, end to end
+					{
+						wbg::Cmd X; X.kind = wbg::CmdKind(H.Kind); X.x = H.X; X.y = H.Y; X.x1 = H.X1; X.y1 = H.Y1; X.piece = uint8(H.Piece);
+						const wbg::Result Tr = Cr.test(X);
+						if (!Tr.ok && Tr.pieces_added.empty() && Tr.missing.empty()) { continue; }     // laid (or nothing it could add)
+						if (H.X != H.X1 && H.Y != H.Y1)
+						{
+							const FVector2D Q0(H.X + 0.5, H.Y + 0.5), Q1(H.X1 + 0.5, H.Y1 + 0.5), Qm = (Q0 + Q1) * 0.5;
+							Do = { TEXT("tool track"), FString::Printf(TEXT("chain cam tile:%.2f,%.2f -40 34"), Qm.X, Qm.Y), TEXT("waitsec 1"),
+								FString::Printf(TEXT("xdrag tile:%.2f,%.2f tile:%.2f,%.2f 16"), Q0.X, Q0.Y, Q1.X, Q1.Y), TEXT("wait 8") };
+							bFound = true;
+							break;
+						}
+					}
 					const int32 Dx = FMath::Sign(H.X1 - H.X), Dy = FMath::Sign(H.Y1 - H.Y), N = FMath::Max(FMath::Abs(H.X1 - H.X), FMath::Abs(H.Y1 - H.Y));
 					int32 K0 = -1, K1 = -1;
 					for (int32 k = 0; k <= N; ++k)

@@ -269,7 +269,16 @@ void FWbHud::GuideMarkOne(const FVector& MarkAt, const FIntRect& MarkTiles, int3
 	if (T.Width() > 0 && T.Height() > 0 && T.Width() <= 8 && T.Height() <= 8) { Top = OutlineTiles(T, PinColor().WithA(0.8f + 0.2f * B), 2.6f); }
 	// the pin above the thing: over its chip when it has one (the chip hangs over the place)
 	float TipY = FMath::Min(P.Y, Top.Y < 1e8f ? Top.Y : P.Y) - 30.0f;
-	if (const FWbSite* Site = Game->Chain().SiteAt(T.Min.X, T.Min.Y))
+	const FWbSite* Site = Game->Chain().SiteAt(T.Min.X, T.Min.Y);
+	if (Site && Site->Kind == EWbSiteKind::Station && T.Width() > 0 && T.Height() > 0)
+	{
+		// 3b : a station's pin stands on the platform's own middle, inside its outline (above
+		// it, it floated into the sawmill's yard beside it and read as pointing at the sawmill)
+		FVector2f Mid;
+		const double Mx = 0.5 * (T.Min.X + T.Max.X), My = 0.5 * (T.Min.Y + T.Max.Y);
+		if (Game->GetRig()->Project(Wb::ToUE(Mx, My, Game->GetLand()->SurfaceLevel(Mx, My)) + FVector(0, 0, 300.0), Mid)) { Pin(Mid / Scale, Index); return; }
+	}
+	if (Site)
 	{
 		FVector2f Cp;
 		if (Site->Kind != EWbSiteKind::Station && Game->GetRig()->Project(Site->Anchor + FVector(0.0, 0.0, FWbTune::Get().F(TEXT("chips.lift_m"), 9.0f) * 100.0f), Cp))

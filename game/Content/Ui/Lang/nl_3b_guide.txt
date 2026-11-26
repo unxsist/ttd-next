@@ -144,3 +144,9 @@ nl: Er komen bakstenen binnen
 
 en: Steel is coming in
 nl: Er komt staal binnen
+
+en: The copy waits here
+nl: De kopie wacht hier
+
+en: Send the copy out
+nl: Stuur de kopie uit

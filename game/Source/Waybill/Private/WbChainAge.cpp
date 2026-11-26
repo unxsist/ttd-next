@@ -796,6 +796,7 @@ void FWbChain::FillAge(float Dt)
 	{
 		const double G0 = FPlatformTime::Seconds();
 		FillGuide();
+		MapWorksLead();     // s3b-game-c1: on a works map, the map's works instead of founding one
 		LetGo();        // 3b: lead, then let go
 		GuardPay();     // 3b: never a dead end
 		// step 3 round 2 (the newcomer's finding 4): the glow never flips between two buttons from one second to the
@@ -846,14 +847,20 @@ void FWbChain::LetGo()
 	FWbGuide& Gd = GuideV;
 	if (!Game) { return; }
 	const wbg::Core& C = Game->Core();
-	int32 Lines = 0;
+	// s3b-game-c1 (the blind tester: after the first line's copy the second camp's lead showed no pin): a line is its
+	// stations, not its trains; a second train on the first line is still the first line
+	TSet<FString> LineKeys;
 	for (const wbg::TrainInfo& I : C.train_infos())
 	{
 		if (!I.has_engine) { continue; }
-		int32 Stops = 0;
-		for (const wbg::Order& O : C.orders(I.id)) { Stops += O.kind == wbg::OrderKind::Station ? 1 : 0; }
-		Lines += Stops >= 2 ? 1 : 0;
+		TArray<uint32> Sts;
+		for (const wbg::Order& O : C.orders(I.id)) { if (O.kind == wbg::OrderKind::Station && O.target) { Sts.AddUnique(O.target); } }
+		if (Sts.Num() < 2) { continue; }
+		Sts.Sort();
+		FString K; for (uint32 X : Sts) { K += FString::Printf(TEXT("%u,"), X); }
+		LineKeys.Add(K);
 	}
+	const int32 Lines = LineKeys.Num();
 	Gd.LineNo = !bFirstDone && Lines == 0 ? 1 : Lines <= 1 ? 2 : 3;
 	if (Gd.LineNo >= 2)
 	{
@@ -864,6 +871,135 @@ void FWbChain::LetGo()
 		Gd.CmdKind = 0; Gd.CmdGhost = NAME_None; Gd.CmdTiles = FIntRect();
 		Gd.bHintLine = false; Gd.HintCmds.Reset();
 	}
+}
+
+void FWbChain::WaitingCopy(FWbGuide& Gd)
+{
+	// s3b-game-c1 (the blind tester, run r7: "Meer treinen, meer planken" pinned Clone, the copy was bought for 120
+	// planks, and no second train ever showed: the copy stood in its depot, unstarted, and the guide went on;
+	// copy button did nothing" a second time). A train with its orders standing in a depot is the guide's until it runs:
+	// on a line another train already runs, unsignalled, the signals first (the helper on that line; while Signalling
+	// is still shut, the copy waits, pinned in its depot); then into the depot to its Start. Only then the next goal.
+	if (!Game) { return; }
+	const wbg::Core& C = Game->Core();
+	const std::vector<wbg::TrainInfo> Infos = C.train_infos();
+	auto StationsOf = [&C](uint32 Id) { TArray<uint32> Out; for (const wbg::Order& O : C.orders(Id)) { if (O.kind == wbg::OrderKind::Station && O.target) { Out.AddUnique(O.target); } } return Out; };
+	const wbg::TrainInfo* Copy = nullptr;
+	for (const wbg::TrainInfo& I : Infos) { if (I.has_engine && I.depot && I.stopped && StationsOf(I.id).Num() >= 2 && !Copy) { Copy = &I; } }
+	if (!Copy) { return; }
+	const TArray<uint32> Mine = StationsOf(Copy->id);
+	bool bShared = false;
+	for (const wbg::TrainInfo& I : Infos)
+	{
+		if (I.id == Copy->id || !I.has_engine || I.depot) { continue; }
+		for (uint32 X : StationsOf(I.id)) { bShared |= Mine.Contains(X); }
+	}
+	// the line's box: its stations and a margin; any signal in it counts as the line signalled
+	FIntRect Box(INT32_MAX, INT32_MAX, INT32_MIN, INT32_MIN);
+	FVector2D Mid(0, 0); int32 Nm = 0;
+	for (uint32 X : Mine)
+	{
+		FIntRect R;
+		for (const FWbSite& S : SitesV) { if (S.Kind == EWbSiteKind::Station && S.Id == X) { R = S.Tiles; } }
+		if (R.Width() <= 0) { continue; }
+		Box.Min.X = FMath::Min(Box.Min.X, R.Min.X); Box.Min.Y = FMath::Min(Box.Min.Y, R.Min.Y); Box.Max.X = FMath::Max(Box.Max.X, R.Max.X); Box.Max.Y = FMath::Max(Box.Max.Y, R.Max.Y);
+		Mid += FVector2D((R.Min.X + R.Max.X) * 0.5, (R.Min.Y + R.Max.Y) * 0.5); ++Nm;
+	}
+	bool bSignalled = false;
+	if (Nm > 0)
+	{
+		Mid /= double(Nm);
+		const FIntRect Bx(Box.Min - FIntPoint(3, 3), Box.Max + FIntPoint(3, 3));
+		for (int32 Y = Bx.Min.Y; Y < Bx.Max.Y && !bSignalled && (Bx.Max.Y - Bx.Min.Y) < 80; ++Y) { for (int32 X = Bx.Min.X; X < Bx.Max.X && !bSignalled && (Bx.Max.X - Bx.Min.X) < 80; ++X) { bSignalled = !C.signals_on(X, Y).empty(); } }
+	}
+	Gd.Train = Copy->id;
+	auto DepotPin = [&]()
+	{
+		for (const wbg::DepotView& Dv : C.depots())
+		{
+			if (Dv.id != Copy->depot) { continue; }
+			FWbGuideRing R; R.Kind = TEXT("depot"); R.Picture = TEXT("pic_depot"); R.Id = Dv.id; R.Tiles = FIntRect(Dv.x, Dv.y, Dv.x + 1, Dv.y + 1);
+			R.World = Wb::ToUE(Dv.x + 0.5, Dv.y + 0.5, Game->GetLand() ? Game->GetLand()->SurfaceLevel(Dv.x + 0.5, Dv.y + 0.5) : 0.0);
+			Gd.Rings.Add(R);
+			Gd.GoTo = R.World; Gd.bGoTo = true;
+		}
+	};
+	if (bShared && !bSignalled)
+	{
+		if (Lock(TEXT("tool_signal")).bLocked) { Gd.Step = TEXT("copy_waits"); DepotPin(); return; }
+		// the helper on that line: a track tile of it near the middle between its stations, pinned
+		FIntPoint Best(-1, -1); double BestD = 1e30;
+		for (int32 Y = int32(Mid.Y) - 12; Y <= int32(Mid.Y) + 12; ++Y)
+		{
+			for (int32 X = int32(Mid.X) - 12; X <= int32(Mid.X) + 12; ++X)
+			{
+				if (X < 0 || Y < 0 || X >= C.width() || Y >= C.height()) { continue; }
+				const wbg::Tile T = C.tile(X, Y);
+				if ((T.pieces & 0x3F) == 0 || T.station || T.depot) { continue; }
+				const double D = FVector2D::DistSquared(FVector2D(X + 0.5, Y + 0.5), Mid);
+				if (D < BestD) { BestD = D; Best = FIntPoint(X, Y); }
+			}
+		}
+		Gd.Step = TEXT("signal_line"); Gd.Button = TEXT("tool_signal"); Gd.Tile = TEXT("sig_suggest");
+		if (Best.X >= 0)
+		{
+			FWbGuideRing R; R.Kind = TEXT("track"); R.Picture = TEXT("pic_suggest"); R.Tiles = FIntRect(Best, Best + FIntPoint(1, 1));
+			R.World = Wb::ToUE(Best.X + 0.5, Best.Y + 0.5, Game->GetLand() ? Game->GetLand()->SurfaceLevel(Best.X + 0.5, Best.Y + 0.5) : 0.0);
+			Gd.Rings.Add(R);
+			Gd.GoTo = R.World; Gd.bGoTo = true;
+		}
+		return;
+	}
+	// into the depot to its Start
+	Gd.Step = TEXT("start_copy");
+	Gd.Glow.Add(TEXT("depot_go")); Gd.Glow.Add(TEXT("train_go"));
+	if (Game->Panel != EWbPanel::Depot) { DepotPin(); }
+}
+
+void FWbChain::MapWorksLead()
+{
+	// s3b-game-c1 (the blind tester, the ready save at its gate: after the turn the guide pinned the Works button, a
+	// founded works for 400 planks, while two brickworks had come onto the map): on a works map every "place a works"
+	// lead becomes "serve the map's works": the pin on the nearest works of that kind (the one the turn's glide ends on),
+	// the Station tool lit. Founding is never a lead; it is the player's own choice once its node is open. Only a kind
+	// the map has none of keeps its place lead (rule 25: Founding counts as open for it).
+	FWbGuide& Gd = GuideV;
+	if (!Game || bSandbox || Gd.Step.IsNone() || !Game->Core().works_map()) { return; }
+	const FString St = Gd.Step.ToString();
+	if (!St.StartsWith(TEXT("place_"))) { return; }
+	int32 Kind = -1;
+	const FString Tl = Gd.Tile.ToString();
+	if (Tl.StartsWith(TEXT("works_kind_"))) { Kind = FCString::Atoi(*Tl.RightChop(11)); }
+	if (Kind < 0 && Gd.bGhost) { for (const FWbWorksKind& K : WorksKindsV) { if (int32(K.CoreKind) == Gd.GhostKind) { Kind = K.Index; } } }
+	if (Kind < 0)
+	{
+		const FString Id = St.RightChop(6);     // place_brickworks: brickworks
+		for (const FWbWorksKind& K : WorksKindsV) { if (K.Id == Id) { Kind = K.Index; } }
+	}
+	const FVector Focus = Game->GetRig() ? Game->GetRig()->Target().Focus : FVector::ZeroVector;
+	const FWbSite* Best = nullptr;
+	double BestD = 1e30;
+	for (const FWbSite& S : SitesV)
+	{
+		if (S.Kind != EWbSiteKind::Works || (WorksKindsV.IsValidIndex(Kind) ? S.WorksKind != Kind : S.KindId != FName(*St.RightChop(6)))) { continue; }
+		const double D = FVector::DistSquared2D(S.Anchor, Focus) + (S.bServed ? 1e14 : 0.0);     // one nobody serves first
+		if (D < BestD) { BestD = D; Best = &S; }
+	}
+	if (!Best) { UE_LOG(LogWb, Display, TEXT("LogWb: guide: %s on a works map: no works of that kind on the map (kind %d)"), *St, Kind); return; }
+	UE_LOG(LogWb, Display, TEXT("LogWb: guide: %s on a works map: the map's %s instead"), *St, *Best->KindId.ToString());
+	Gd.Step = TEXT("serve_works");
+	Gd.Button = Best->bServed ? FName(NAME_None) : FName(TEXT("tool_station"));
+	Gd.Tile = NAME_None;
+	Gd.Glow.Reset();
+	Gd.bGhost = false; Gd.GhostKind = 0;
+	Gd.CmdKind = 0; Gd.CmdGhost = NAME_None; Gd.HintCmds.Reset(); Gd.bHintLine = false;
+	Gd.Rings.Reset();
+	FWbGuideRing R;
+	R.Kind = TEXT("works"); R.Picture = Best->Picture; R.Id = Best->Id; R.Tiles = Best->Tiles;
+	R.World = Best->Anchor; R.World.Z -= 2000.0;
+	R.RadiusUU = float(FMath::Max(Best->Tiles.Width(), Best->Tiles.Height()) * Wb::TileUU * 0.75);
+	Gd.Rings.Add(R);
+	Gd.GoTo = Best->Anchor; Gd.bGoTo = true;
 }
 
 void FWbChain::GuardPay()
@@ -931,8 +1067,11 @@ void FWbChain::GuardPay()
 	Gd.PayGood = int32(M.good); Gd.PayHave = M.have; Gd.PayNeed = M.need; Gd.PayFor = For; Gd.PayStep = Gd.Step;
 	Gd.Step = TEXT("wait_goods");
 	Gd.Glow.Remove(For);
-	if (Gd.Tile == For) { Gd.Tile = NAME_None; }
-	if (Gd.Button == For) { Gd.Button = NAME_None; }
+	// s3b-game-c1 (the blind tester: the Works button pinned while its menu held only a works the stock could not pay):
+	// a wait pins nothing but the good's well; the button that opens the control's menu goes dark with it
+	if (Gd.Tile == For || Gd.Tile.ToString().StartsWith(TEXT("works_kind_"))) { Gd.Tile = NAME_None; }
+	if (Gd.Button == For || Gd.Button == FName(TEXT("tool_works"))) { Gd.Button = NAME_None; }
+	Gd.bGhost = false;
 	if (const FWbGood* Gg = Good(Gd.PayGood)) { Gd.Good = Gg->Picture; }
 	ShortGoodV = Gd.PayGood;
 	PulseV = Gd.Button;
@@ -968,6 +1107,15 @@ void FWbChain::FillGuide()
 	if (!Game || bSandbox) { PulseV = NAME_None; GuideV = Gd; return; }
 	// n5-first: the first chain led by the hand, and a train's cure, before everything else (WbChainFirst.cpp)
 	FillFirst(Gd);
+	// s3b-game-c1: a copy standing in its depot comes before the next goal (and before another copy, or the wait)
+	if (Gd.Step.IsNone() || Gd.Step == FName(TEXT("second_train")) || Gd.Step == FName(TEXT("first_wait")))
+	{
+		FWbGuide Wc = Gd;
+		Wc.Step = NAME_None; Wc.Button = NAME_None; Wc.Tile = NAME_None; Wc.Glow.Reset(); Wc.Rings.Reset();
+		Wc.CmdKind = 0; Wc.CmdGhost = NAME_None; Wc.bGhost = false; Wc.HintCmds.Reset(); Wc.bHintLine = false; Wc.bGoTo = false;
+		WaitingCopy(Wc);
+		if (!Wc.Step.IsNone()) { Gd = Wc; }
+	}
 	if (!Gd.Step.IsNone())
 	{
 		if (Gd.Rings.Num() > 2) { Gd.Rings.SetNum(2); }
@@ -1172,6 +1320,9 @@ void FWbChain::FillGuide()
 			Gd.Step = !Sw || Sw->Source == 0 ? (bCampServed ? TEXT("second_camp") : TEXT("serve_camp")) : Sw->Source == 1 ? TEXT("serve_pit") : Sw->Source == 3 ? TEXT("serve_clay") : TEXT("serve_mine");
 			Gd.Button = TEXT("tool_station");
 			if (Sw) { Ring(*Sw, TEXT("source")); }
+			// s3b-game-c1 (the blind tester: "Meer kampen, meer hout" lit only the Station button): the second line's two
+			// ends pinned, the source and the works of the map its line goes to
+			if (Ns.to_works) { if (const FWbSite* Tw = SiteById(Ns.to_works)) { Ring(*Tw, TEXT("works")); } }
 			break;
 		case 3:     // a train with the right wagons for a source that has its station
 			Gd.Step = !Sw || Sw->Source == 0 ? TEXT("second_train") : Sw->Source == 1 ? TEXT("coal_train") : Sw->Source == 3 ? TEXT("clay_train") : TEXT("ore_train");

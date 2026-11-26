@@ -1549,7 +1549,10 @@ void AWbWorld::ApplyOptions(wbg::Core& Core)
 	Core.debug_fake_world(ForceFake > 0);
 	// 2a: camps, and a game instead of a sandbox (tune.txt world.camps); scripts get the older maps unless they ask
 	// (`world camps 1`), so their fixed sites stay where they were
-	const bool bScript = FCString::Strifind(FCommandLine::Get(), TEXT("wbscript=")) != nullptr;
+	// 3b: a New map chosen through the real input is the player's map, script or not (a long-play helper's new game
+	// was the old map without camps, mines or works); maps made by script words keep the scripts' defaults
+	const bool bScript = FCString::Strifind(FCommandLine::Get(), TEXT("wbscript=")) != nullptr && !bPlayerMap;
+	bPlayerMap = false;
 	Core.set_world_camps(ForceCamps >= 0 ? ForceCamps != 0 : !bScript && Tune.F(TEXT("world.camps"), 1.0f) > 0.5f);
 	// 2b (game-age): coal pits and ore mines, and with them the first age's rules (tune.txt world.mines); scripts ask
 	// for them (`world mines 1`), so step 2a's smokes play step 2a's game
@@ -1558,6 +1561,7 @@ void AWbWorld::ApplyOptions(wbg::Core& Core)
 	Core.set_world_works(ForceWorks >= 0 ? ForceWorks != 0 : !bScript && Tune.F(TEXT("world.works"), 1.0f) > 0.5f);
 }
 int32 AWbWorld::ForceWorks = -1;     // 3b
+bool AWbWorld::bPlayerMap = false;     // 3b
 int32 AWbWorld::ForceFake = -1;
 int32 AWbWorld::ForceCamps = -1;     // 2a
 int32 AWbWorld::ForceMines = -1;     // 2b

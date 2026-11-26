@@ -11,7 +11,6 @@
 
 namespace
 {
-	const TCHAR* StepLine = TEXT("Working title · step 2b: the first age");
 }
 
 void FWbHud::Title()
@@ -48,12 +47,14 @@ void FWbHud::Title()
 			Rows.Add({ TEXT("saves_save"), TEXT("Save"), TEXT("Ctrl+Shift+S"), TEXT("save") });
 			Rows.Add({ TEXT("menu_load"), TEXT("Load"), TEXT(""), TEXT("layers") });
 		}
-		if (bSaves && i == 1) { Rows.Add({ TEXT("menu_load"), TEXT("Load"), TEXT(""), TEXT("layers") }); }
+		// 3b (the blind tester): Load whenever the load screen shows anything, and it always shows the game's two ready
+		// saves: a newcomer with no save of his own reached them only through Esc in a running game
+		if (!bPlay && i == 1) { Rows.Add({ TEXT("menu_load"), TEXT("Load"), TEXT(""), TEXT("layers") }); }
 	}
 	const int32 Nb = Rows.Num();
 	const int32 Rule = Nb - 1;     // the thin rule stands before Quit
 	const float Cw = 360.0f, Rh = 40.0f;
-	const float Ch = 34.0f + 48.0f + 20.0f + 18.0f + 26.0f + Nb * (Rh + 4.0f) + 12.0f + 24.0f;
+	const float Ch = 34.0f + 48.0f + 20.0f + 18.0f + 14.0f + Nb * (Rh + 4.0f) + 12.0f + 24.0f;     // 3b: 12 less (no step line)
 	const FWbRect C(56.0f, FMath::RoundToFloat(FMath::Max(60.0f, H * 0.42f - Ch * 0.5f)), Cw, Ch);
 	// ui-alive: the card arrives from the left; its rows lift under the pointer
 	D.BeginArrive(WbKey(TEXT("title")), C, EWbArrive::FromLeft);
@@ -64,8 +65,7 @@ void FWbHud::Title()
 	Y += 56.0f;
 	D.Fill(FWbRect(X, Y, 32.0f * D.M.From(WbKey(TEXT("title_rule")), 0.0f, 1.0f, 90.0f), 2.0f), L.Accent, GWbTicket ? 0.0f : 1.0f);     // ui-alive: the rule draws itself
 	Y += 12.0f;
-	D.TextBox(X, Y, 16.0f, StepLine, FWbFont::W(400, 11.0f), L.Ink3);
-	Y += 34.0f;
+	Y += 22.0f;     // 3b: no step line under the name (the title names no step)
 	for (int32 i = 0; i < Nb; ++i)
 	{
 		const FB& B = Rows[i];
@@ -173,5 +173,4 @@ void FWbHud::Loading()
 		}
 	}
 	D.TextBox(0.0f, Cy + 22.0f, 18.0f, Wu->StatusLine(), FWbFont::W(500, 12.0f), Ink2.MulA(A), W, 0.5f);
-	D.TextBox(0.0f, Cy + 52.0f, 16.0f, StepLine, FWbFont::W(400, 10.5f), Ink3.MulA(A), W, 0.5f);
 }

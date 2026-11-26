@@ -1,0 +1,27 @@
+# 3b (the blind tester's three faults before the guide): a newcomer at the title with no save of his own. The title has
+# Load (the load screen always shows the game's two ready saves) and no step line; "New map" chosen through the real
+# input in a script run gives the map a player gets (camps, pits and mines, works on the map), with no `world` lines.
+#   tools/game/run.sh titlenc tools/game/scripts/title_newcomer.txt --res 3440x1440
+title
+wait 30
+expect screen menu
+expect control menu_load
+jshot tn_title
+xmouse ui:menu_load
+xclick
+waitsec 1.5
+expect control saves_ready_gate
+expect control saves_ready_late
+jshot tn_load_screen
+xkey Escape
+waitsec 1
+xmouse ui:menu_newmap
+xclick
+waitsec 12
+expect screen none
+expect camps_min 1
+expect works_min 2
+expect locked tool_works
+expect guide serve_camp
+jshot tn_new_map
+quit

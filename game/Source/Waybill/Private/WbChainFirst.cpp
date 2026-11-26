@@ -1079,6 +1079,14 @@ void FWbChain::FillFirst(FWbGuide& Gd)
 		if (const FWbSite* S = Nearest([&IsSrc](const FWbSite& X) { return IsSrc(X) && !X.bServed && !X.bDormant; }))
 		{
 			SiteRing(*S, TEXT("source"));
+			// s3b-game-c1: a later chain's line on a works map has both its ends pinned: the source and the map's works of
+			// the chain (after the turn, the brickworks the glide ended on)
+			if (bLater && bWorksMap && SawKind >= 0)
+			{
+				const FWbSite* W = nullptr; double Wd = 1e30;
+				for (const FWbSite& X : SitesV) { if (X.Kind == EWbSiteKind::Works && X.WorksKind == SawKind) { const double D = FVector::DistSquared2D(X.Anchor, S->Anchor); if (D < Wd) { Wd = D; W = &X; } } }
+				if (W) { SiteRing(*W, TEXT("works")); }
+			}
 			// round 2: a ghost of the station, where the first line has room (else simply by the camp)
 			bool bShown = false;
 			if (const FWbFirstState::FPlan* Pl = GetPlan(*S, 0)) { bShown = CmdGhost(TEXT("station"), FWbFirstImpl::StationCmd(Pl->A, Pl->Axis), Pl->A); }
@@ -1243,7 +1251,9 @@ void FWbChain::FillFirst(FWbGuide& Gd)
 								if (!bBare && k0 >= 0)
 								{
 									wbg::Cmd Y = X; Y.x = X.x + Dx * k0; Y.y = X.y + Dy * k0; Y.x1 = X.x + Dx * (k - 1); Y.y1 = X.y + Dy * (k - 1);
-									bFits &= C.test(Y).ok;
+									const wbg::Result Ty = C.test(Y);
+									if (!Ty.ok) { UE_LOG(LogWb, Display, TEXT("LogWb: the dotted way: the rest refused at (%d,%d)-(%d,%d) piece %d: %hs"), Y.x, Y.y, Y.x1, Y.y1, int32(Y.piece), Ty.key.c_str()); }
+									bFits &= Ty.ok;
 									Rest.Add(Y);
 									k0 = -1;
 								}
@@ -1278,6 +1288,7 @@ void FWbChain::FillFirst(FWbGuide& Gd)
 						}
 					}
 					if (St.HintCmds.Num() > 0) { Gd.HintA = St.HintA; Gd.HintB = St.HintB; }
+					else if (St.HintRev == C.revision()) { static uint64 LoggedRev = 0; if (LoggedRev != C.revision()) { LoggedRev = C.revision(); UE_LOG(LogWb, Display, TEXT("LogWb: the dotted way: none found between the two stations (%d end pairs)"), Pairs.Num()); } }
 					Gd.HintCmds.Reset();
 					for (const wbg::Cmd& X : St.HintCmds) { FWbGuideCmd G; G.Kind = int32(X.kind); G.X = X.x; G.Y = X.y; G.X1 = X.x1; G.Y1 = X.y1; G.Piece = X.piece; Gd.HintCmds.Add(G); }
 				}

@@ -103,6 +103,8 @@ void FWbScript::Expect(const TArray<FString>& A)
 	wbg::Core& C = Game->Core();
 	FWbTools& T = Game->Tools();
 	{ bool bChainOk = false; FString Found; if (Game->Chain().ScriptExpect(A, bChainOk, Found)) { Check(bChainOk, Line, Found); return; } }     // 2a
+	if (W == TEXT("pins_safe")) { FString Why; const bool b = Game->Hud().PinsSafe(Why); Check(b, Line, Why); return; }     // 3b: every map pin whole and clear of the panels
+	if (W == TEXT("pins_edge") && A.Num() > 2) { const int32 N = Game->Hud().PinsAtEdge(); Check(N == FCString::Atoi(*A[2]), Line, FString::Printf(TEXT("%d at the edge"), N)); return; }     // 3b: expect pins_edge N
 	if (W == TEXT("control")) { FVector2f P; const bool bOn = A.Num() > 2 && Game->Hud().ControlAt(FName(*A[2]), P); Check(bOn, Line, bOn ? TEXT("on screen") : TEXT("not on screen")); return; }     // step 3 round 2: expect control ID
 	if (W == TEXT("tick")) { Check(true, Line, FString::Printf(TEXT("tick %llu"), (unsigned long long)C.tick())); }     // playtest: the game's time (30 ticks a second) for pacing
 	else if (W == TEXT("exec_ok")) { Check(T.bLastExecOk, Line, T.bLastExecOk ? TEXT("ok") : FString(UTF8_TO_TCHAR(T.LastExec.text.c_str()))); }
@@ -112,6 +114,12 @@ void FWbScript::Expect(const TArray<FString>& A)
 		const uint64* H = Hashes.Find(A.Num() > 2 ? A[2] : FString());
 		const bool bSame = H && *H == C.hash();
 		Check(W == TEXT("hash") ? bSame : (H && !bSame), Line, FString::Printf(TEXT("%016llx vs %016llx"), (unsigned long long)C.hash(), H ? (unsigned long long)*H : 0ull));
+	}
+	else if (W == TEXT("trains_running"))     // s3b-game-c1: expect trains_running N: at least N engines out of their depots and not stopped
+	{
+		int32 N = 0;
+		for (const wbg::TrainInfo& Ti : C.train_infos()) { N += Ti.has_engine && !Ti.depot && !Ti.stopped ? 1 : 0; }
+		Check(N >= I(2), Line, FString::Printf(TEXT("%d running"), N));
 	}
 	else if (W == TEXT("trains")) { Check(C.train_count() == I(2), Line, FString::FromInt(C.train_count())); }
 	else if (W == TEXT("bridges")) { Check(int32(C.bridges().size()) == I(2), Line, FString::FromInt(int32(C.bridges().size()))); }
@@ -300,11 +308,37 @@ bool FWbScript::Run(const FString& Raw)
 			else if (Gd.HidKind != 0) { Do = { TEXT("tool track"), TEXT("chain cam hidden:0 -40 40"), TEXT("waitsec 1"), TEXT("xdrag hidden:0 hidden:1 30"), TEXT("wait 8") }; }
 			else if (Gd.HidHint.Num() > 0)
 			{
-				const FWbGuideCmd& H0 = Gd.HidHint[0];
-				const bool bRun = H0.X != H0.X1 || H0.Y != H0.Y1 || H0.Piece == wbg::PieceWE || H0.Piece == wbg::PieceSN;
-				Do = { TEXT("tool track"), TEXT("chain cam hidhintend:0:0 -40 34"), TEXT("waitsec 1") };
-				if (bRun) { Do.Append({ TEXT("xdrag hidhintend:0:0 hidhintend:0:1 16"), TEXT("wait 8") }); }
-				else { Do.Append({ TEXT("xmouse hidcurve:0"), TEXT("wait 4"), TEXT("xclick"), TEXT("wait 8") }); }
+				// s3b-game-c: the plan read against the map itself (the guide's kept plan need not have been refreshed since
+				// the last piece): the first run with a bare tile, from its first bare tile to the end of that bare stretch,
+				// the camera over the whole stretch so both ends are on screen (a run of 13 tiles collapsed to one before)
+				const wbg::Core& Cr = Game->Core();
+				bool bFound = false;
+				for (const FWbGuideCmd& H : Gd.HidHint)
+				{
+					const int32 Dx = FMath::Sign(H.X1 - H.X), Dy = FMath::Sign(H.Y1 - H.Y), N = FMath::Max(FMath::Abs(H.X1 - H.X), FMath::Abs(H.Y1 - H.Y));
+					int32 K0 = -1, K1 = -1;
+					for (int32 k = 0; k <= N; ++k)
+					{
+						const bool bBare = !(Cr.tile(H.X + Dx * k, H.Y + Dy * k).pieces & (1 << H.Piece));
+						if (bBare && K0 < 0) { K0 = k; }
+						if (bBare) { K1 = k; } else if (K0 >= 0) { break; }
+					}
+					if (K0 < 0) { continue; }
+					const FVector2D P0(H.X + Dx * K0 + 0.5, H.Y + Dy * K0 + 0.5), P1(H.X + Dx * K1 + 0.5, H.Y + Dy * K1 + 0.5);
+					const bool bRun = K1 > K0 || H.Piece == wbg::PieceWE || H.Piece == wbg::PieceSN;
+					const double Dist = FMath::Max(34.0, 2.6 * (K1 - K0) + 20.0);
+					const FVector2D Mid = (P0 + P1) * 0.5;
+					Do = { TEXT("tool track"), FString::Printf(TEXT("chain cam tile:%.2f,%.2f -40 %.0f"), Mid.X, Mid.Y, Dist), TEXT("waitsec 1") };
+					if (bRun) { Do.Append({ FString::Printf(TEXT("xdrag tile:%.2f,%.2f tile:%.2f,%.2f 16"), P0.X, P0.Y, P1.X, P1.Y), TEXT("wait 8") }); }
+					else
+					{
+						const bool bE = H.Piece == wbg::PieceSE || H.Piece == wbg::PieceNE, bN = H.Piece == wbg::PieceNW || H.Piece == wbg::PieceNE;
+						Do.Append({ FString::Printf(TEXT("xmouse tile:%.2f,%.2f"), H.X + Dx * K0 + (bE ? 0.75 : 0.25), H.Y + Dy * K0 + (bN ? 0.75 : 0.25)), TEXT("wait 4"), TEXT("xclick"), TEXT("wait 8") });
+					}
+					bFound = true;
+					break;
+				}
+				if (!bFound) { Do = { TEXT("tool none"), TEXT("wait 4") }; }     // all laid: the guide moves on
 			}
 			else if (Gd.Step == FName(TEXT("wait_goods")) || Gd.Step == FName(TEXT("first_wait"))) { Do = { TEXT("tool none"), TEXT("speed 4"), TEXT("waitsec 6"), TEXT("speed 1") }; }     // the stock fills, the trains run: Fast
 			else { Do = { TEXT("xfollow") }; }     // nothing planned: what glows (a works' ghost, a depot, a button)
@@ -378,6 +412,15 @@ bool FWbScript::Run(const FString& Raw)
 				if (bRun) { Do.Append({ TEXT("chain cam hint:0 -40 34"), TEXT("waitsec 1.5"), TEXT("xdrag hintend:0:0 hintend:0:1 16"), TEXT("wait 8") }); Why = TEXT("the dotted way: a drag along its first run"); }
 				else { Do.Append({ TEXT("chain cam hint:0 -40 30"), TEXT("waitsec 1.5"), TEXT("xmouse hintcurve:0"), TEXT("wait 4"), TEXT("xclick"), TEXT("wait 8") }); Why = TEXT("the dotted way: a click on its curve"); }
 			}
+		}
+		else if (Gd.Step == FName(TEXT("signal_line")) && Tool == EWbTool::Signal && T.bSuggest && Gd.Rings.Num() > 0)
+		{
+			// s3b-game-c1: the signals' helper in hand: a click on the pinned piece of the line places what it suggests
+			World(TEXT("ring:0")); Why = TEXT("the signals' helper on the pinned line");
+		}
+		else if (Gd.Step == FName(TEXT("signal_line")) && Tool == EWbTool::Signal && !T.bSuggest)
+		{
+			Do.Append({ TEXT("xmouse ui:sig_suggest"), TEXT("wait 3"), TEXT("xclick"), TEXT("wait 8") }); Why = TEXT("the signals' helper in the fold-out");
 		}
 		else if (TrainRing >= 0 && !(Game->Panel == EWbPanel::Train && Game->PanelId == Gd.Rings[TrainRing].Id))
 		{

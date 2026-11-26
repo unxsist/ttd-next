@@ -1,0 +1,34 @@
+# s3b-game-c1 (the blind tester: the guide stuck at step 2, the sawmill off screen, its pin a half circle behind the
+# stock tray, the camera never moving): seed 36 (a seed other than the newcomer's 7), works on the map; the camp's
+# station built by following the pins; then the view close over the camp so the map's sawmill is off screen: its pin
+# waits whole at the edge, clear of every panel, the arrow the way; nothing touched for a few seconds, the camera
+# glides by itself to hold the sawmill, its pin on the map. (A part of the newcomer's proof kept as its own short run,
+# under eight minutes: newcomer_first.txt is the long one.)
+#   tools/game/run.sh nco tools/game/scripts/newcomer_offscreen.txt --res 3440x1440
+world camps 1
+world mines 1
+world works 1
+newmap_player 36
+waitsec 9
+speed 1
+console wb.CapturePointer 28
+expect guide serve_camp
+expect pins_edge 0
+expect pins_safe
+jshot nco_00_first_screen
+xfollowto serve_works 6
+expect guide serve_works
+tool none
+chain cam givesst:logs -40 10
+waitsec 0.5
+expect pins_edge 1
+expect pins_safe
+jshot nco_01_sawmill_off_screen
+waitsec 5
+expect pins_edge 0
+expect pins_safe
+jshot nco_02_camera_glided
+xfollowto lay_track 4
+expect guide lay_track
+jshot nco_03_station_by_the_sawmill
+quit

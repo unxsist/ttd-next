@@ -139,13 +139,13 @@ speed 4
 warp 20
 waitsec 20
 warp 1
-chain cam train:23 -35 20
+chain cam plan:omid -35 34
 waitsec 2
 jshot age3_smoke_oil_run1
 warp 20
 waitsec 40
 warp 1
-chain cam train:23 -35 20
+chain cam plan:omid -35 34
 waitsec 2
 jshot age3_smoke_oil_run2
 warp 20

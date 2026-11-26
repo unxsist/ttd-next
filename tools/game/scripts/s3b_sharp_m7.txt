@@ -1,0 +1,235 @@
+# s3b-sharp round 7: two TSR history samples for moving pixels, all that moves. A: the wagon passing at 12 tiles,
+# butterflies with motion vectors (fix.small_motion 1) and without (0), at wc 2. B: a still camera over the town
+# (people, carts, chimney smoke) and the station (steam), wc 4 and 2. C: an even pan over the town, the wood at the
+# camp, the track and the station's roofs, and a zoom over the town, wc 4 and 2 (the crop held in the screen's middle).
+# UE_SLOT_EXCLUSIVE=1 tools/game/run.sh s3b-m7 tools/game/scripts/s3b_sharp_m7.txt --res 3440x1440 --packaged -wbcap=60
+console t.MaxFPS 60
+console wb.Set train.trace 1
+console wb.Set train.grab_vehicle 2
+load C:/ttd/saves/2026-11-25_m14_auto0.wbsave
+play
+log === a_wc2_fly1
+load C:/ttd/saves/2026-11-25_m14_auto0.wbsave
+preset 3
+console r.TSR.Velocity.WeightClampingSampleCount 2
+console wb.Set fix.small_motion 1
+console wb.Set train.grab_still 0
+hud on
+close
+speed 1
+console wb.Set train.trace_part 1
+cam 103.5 33 -45 12
+waitsec 2
+until at 1 102.5,33,0.7 120
+grab a_wc2_fly1 240 480 300
+grabend
+log === a_wc2_fly0
+load C:/ttd/saves/2026-11-25_m14_auto0.wbsave
+preset 3
+console r.TSR.Velocity.WeightClampingSampleCount 2
+console wb.Set fix.small_motion 0
+console wb.Set train.grab_still 0
+hud on
+close
+speed 1
+console wb.Set train.trace_part 2
+cam 103.5 33 -45 12
+waitsec 2
+until at 1 102.5,33,0.7 120
+grab a_wc2_fly0 240 480 300
+grabend
+log === b_town_wc4
+load C:/ttd/saves/2026-11-25_m14_auto0.wbsave
+preset 3
+console r.TSR.Velocity.WeightClampingSampleCount 4
+console wb.Set train.grab_still 1
+console wb.Set fix.small_motion 1
+hud on
+close
+speed 1
+console wb.Set train.trace_part 3
+cam 85.8 29.2 -45 12
+waitsec 3
+grab b_town_wc4 180 960 540
+grabend
+log === b_station_wc4
+load C:/ttd/saves/2026-11-25_m14_auto0.wbsave
+preset 3
+console r.TSR.Velocity.WeightClampingSampleCount 4
+console wb.Set train.grab_still 1
+hud on
+close
+speed 1
+console wb.Set train.trace_part 4
+cam 108.5 31.5 -45 12
+waitsec 3
+grab b_station_wc4 180 960 540
+grabend
+log === c_pan_town_wc4
+load C:/ttd/saves/2026-11-25_m14_auto0.wbsave
+preset 3
+console r.TSR.Velocity.WeightClampingSampleCount 4
+console wb.Set train.grab_still 1
+hud on
+close
+speed 1
+console wb.Set train.trace_part 5
+cam 84.5 29.2 -45 14
+speed 0
+waitsec 3
+grab c_pan_town_wc4 200 960 540
+campan 0.75 0
+waitsec 3
+campan 0 0
+grabend
+log === c_pan_wood_wc4
+load C:/ttd/saves/2026-11-25_m14_auto0.wbsave
+preset 3
+console r.TSR.Velocity.WeightClampingSampleCount 4
+console wb.Set train.grab_still 1
+hud on
+close
+speed 1
+console wb.Set train.trace_part 6
+cam 94 34 -45 14
+speed 0
+waitsec 3
+grab c_pan_wood_wc4 200 960 540
+campan 0.75 0
+waitsec 3
+campan 0 0
+grabend
+log === c_pan_track_wc4
+load C:/ttd/saves/2026-11-25_m14_auto0.wbsave
+preset 3
+console r.TSR.Velocity.WeightClampingSampleCount 4
+console wb.Set train.grab_still 1
+hud on
+close
+speed 1
+console wb.Set train.trace_part 7
+cam 104 32.5 -45 12
+speed 0
+waitsec 3
+grab c_pan_track_wc4 200 960 540
+campan 0.75 0
+waitsec 3
+campan 0 0
+grabend
+log === c_zoom_town_wc4
+load C:/ttd/saves/2026-11-25_m14_auto0.wbsave
+preset 3
+console r.TSR.Velocity.WeightClampingSampleCount 4
+console wb.Set train.grab_still 1
+hud on
+close
+speed 1
+console wb.Set train.trace_part 8
+cam 85.8 29.2 -45 20
+speed 0
+waitsec 3
+grab c_zoom_town_wc4 200 960 540
+xmouse 1720 720
+xwheel 2
+waitsec 1.2
+xwheel -2
+grabend
+log === b_town_wc2
+load C:/ttd/saves/2026-11-25_m14_auto0.wbsave
+preset 3
+console r.TSR.Velocity.WeightClampingSampleCount 2
+console wb.Set train.grab_still 1
+console wb.Set fix.small_motion 1
+hud on
+close
+speed 1
+console wb.Set train.trace_part 9
+cam 85.8 29.2 -45 12
+waitsec 3
+grab b_town_wc2 180 960 540
+grabend
+log === b_station_wc2
+load C:/ttd/saves/2026-11-25_m14_auto0.wbsave
+preset 3
+console r.TSR.Velocity.WeightClampingSampleCount 2
+console wb.Set train.grab_still 1
+hud on
+close
+speed 1
+console wb.Set train.trace_part 10
+cam 108.5 31.5 -45 12
+waitsec 3
+grab b_station_wc2 180 960 540
+grabend
+log === c_pan_town_wc2
+load C:/ttd/saves/2026-11-25_m14_auto0.wbsave
+preset 3
+console r.TSR.Velocity.WeightClampingSampleCount 2
+console wb.Set train.grab_still 1
+hud on
+close
+speed 1
+console wb.Set train.trace_part 11
+cam 84.5 29.2 -45 14
+speed 0
+waitsec 3
+grab c_pan_town_wc2 200 960 540
+campan 0.75 0
+waitsec 3
+campan 0 0
+grabend
+log === c_pan_wood_wc2
+load C:/ttd/saves/2026-11-25_m14_auto0.wbsave
+preset 3
+console r.TSR.Velocity.WeightClampingSampleCount 2
+console wb.Set train.grab_still 1
+hud on
+close
+speed 1
+console wb.Set train.trace_part 12
+cam 94 34 -45 14
+speed 0
+waitsec 3
+grab c_pan_wood_wc2 200 960 540
+campan 0.75 0
+waitsec 3
+campan 0 0
+grabend
+log === c_pan_track_wc2
+load C:/ttd/saves/2026-11-25_m14_auto0.wbsave
+preset 3
+console r.TSR.Velocity.WeightClampingSampleCount 2
+console wb.Set train.grab_still 1
+hud on
+close
+speed 1
+console wb.Set train.trace_part 13
+cam 104 32.5 -45 12
+speed 0
+waitsec 3
+grab c_pan_track_wc2 200 960 540
+campan 0.75 0
+waitsec 3
+campan 0 0
+grabend
+log === c_zoom_town_wc2
+load C:/ttd/saves/2026-11-25_m14_auto0.wbsave
+preset 3
+console r.TSR.Velocity.WeightClampingSampleCount 2
+console wb.Set train.grab_still 1
+hud on
+close
+speed 1
+console wb.Set train.trace_part 14
+cam 85.8 29.2 -45 20
+speed 0
+waitsec 3
+grab c_zoom_town_wc2 200 960 540
+xmouse 1720 720
+xwheel 2
+waitsec 1.2
+xwheel -2
+grabend
+console wb.Set train.grab_still 0
+console wb.Set train.trace 0
+quit

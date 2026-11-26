@@ -141,6 +141,8 @@ wait 2
 xmouse ui:train_go
 xclick
 wait 4
+train3 start o
+wait 4
 jshot age3_smoke_oil_train
 speed 4
 warp 20

@@ -175,6 +175,14 @@ private:
 	void Guide();
 	void GuideMark();     // the marked place in the world: a soft teal ring and a bobbing chevron
 	void GuideMarkOne(const FVector& At, const FIntRect& Tiles, int32 Index);
+	/** 3b: a footprint's border on the land (each tile edge, following the slopes): a dark under-line and a coloured line;
+	 *  returns the topmost screen point (1e9 when nothing showed). */
+	FVector2f OutlineTiles(const FIntRect& Tiles, const FWbCol& Col, float Width);
+	/** 3b: placing a station: the camps and works its reach would serve outline their own tiles (their chips light). */
+	void ReachLitMarks();
+	/** 3b: the pin's one warm colour (nothing else on the map uses it) and its dark edge. */
+	static FWbCol PinColor();
+	static FWbCol PinEdgeColor();
 	/** 3b: the one sign of the guide: a small bright pin bobbing with its tip at Tip (screen, ref px). Engine styling:
 	 *  a teal head with a cream rim and a tapering stem, its shadow on what it points at. */
 	void Pin(FVector2f Tip, int32 Index, float Alpha = 1.0f, bool bUp = false);     // bUp: the head below, the tip pointing up (at the tray)

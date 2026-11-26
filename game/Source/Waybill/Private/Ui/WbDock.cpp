@@ -717,7 +717,37 @@ void FWbPanels::Train(const FWbRect& R, float& Y)
 		Round(FName(T.depot ? TEXT("off_follow") : TEXT("train_follow")), X + Rr + 3 * Step, Cy, Rr, TEXT("eye"), Game->bFollow, !T.depot, TEXT("Follow"));
 		Round(FName(TEXT("train_clone")), X + Rr + 4 * Step, Cy, Rr, TEXT("clone"), false, true, TEXT("Clone"));
 		Y += 2 * Rr + 4.0f;
+		PayRow(FName(TEXT("train_clone")), X, Wd, X + Rr + 4 * Step, Y);
 	}
+}
+
+void FWbPanels::PayRow(FName For, float X, float Wd, float Cx, float& Y)
+{
+	// 3b : the wait's answer on the button it belongs to, inside the card (it hung under the
+	// card's edge before): the good's picture, the two numbers, the bar filling; at a refused click one clear bump
+	const FWbGuide& Gd = Game->Chain().Guide();
+	if (Gd.PayFor != For || Gd.PayGood < 0) { return; }
+	const FWbGood* G = Game->Chain().Good(Gd.PayGood);
+	if (!G) { return; }
+	const FWbFont Nf = D.L.Number(13.0f);
+	const FString Txt = FWbDraw::Num(Gd.PayHave) + TEXT(" / ") + FWbDraw::Num(Gd.PayNeed);
+	const float Ps = 22.0f, Tw = D.TextW(Txt, Nf), Rw = Ps + 5.0f + Tw + 12.0f, Rh = Ps + 10.0f;
+	const float Age = float(FPlatformTime::Seconds() - H.ShortPopTime);
+	const float Bump = H.ShortGoods.Contains(Gd.PayGood) && Age >= 0.0f && Age < 0.4f ? 1.0f + 0.22f * FMath::Sin(PI * Age / 0.4f) : 1.0f;
+	const FWbRect R0(FMath::Clamp(Cx - Rw * 0.5f, X, X + Wd - Rw), Y + 2.0f, Rw, Rh);
+	D.PushXf(FVector2f(0.0f, 0.0f), Bump, FVector2f(R0.X + R0.W * 0.5f, R0.Y + R0.H * 0.5f), 1.0f);
+	// a small notch pointing up at the button
+	D.Lines({ FVector2f(Cx - 5.0f, R0.Y + 0.5f), FVector2f(Cx, R0.Y - 4.5f), FVector2f(Cx + 5.0f, R0.Y + 0.5f) }, D.L.Neg.MulA(0.8f), 1.5f);
+	D.Fill(R0, D.L.CardSolid, 4.0f);
+	D.Stroke(R0, D.L.Neg.MulA(0.8f), 4.0f, 1.5f, false);
+	D.PictureOr(G->Picture, TEXT("goods"), FWbRect(R0.X + 6.0f, R0.Y + 3.0f, Ps, Ps));
+	D.TextBox(R0.X + 6.0f + Ps + 5.0f, R0.Y + 3.0f, Ps, Txt, Nf, D.L.Ink, Tw + 1.0f, 0.0f);
+	const float Fr = Gd.PayNeed > 0 ? FMath::Clamp(float(Gd.PayHave) / float(Gd.PayNeed), 0.0f, 1.0f) : 1.0f;
+	const FWbRect Bg(R0.X + 6.0f, R0.B() - 6.0f, R0.W - 12.0f, 3.0f);
+	D.Fill(Bg, D.L.Neg.MulA(0.18f), 1.5f);
+	D.Fill(FWbRect(Bg.X, Bg.Y, Bg.W * Fr, Bg.H), D.L.Neg, 1.5f);
+	D.PopXf();
+	Y += Rh + 6.0f;
 }
 
 void FWbPanels::Depot(const FWbRect& R, float& Y)
@@ -755,6 +785,7 @@ void FWbPanels::Depot(const FWbRect& R, float& Y)
 		Round(FName(bHave && S.vehicles.size() > 1 ? TEXT("depot_sell_last") : TEXT("off_sell_last")), X + Rr + 4 * Step, Cy, Rr, TEXT("minus"), false, bHave && S.vehicles.size() > 1, TEXT("Sell the last wagon"));
 		Round(FName(bHave && S.has_engine ? TEXT("depot_clone") : TEXT("off_clone")), X + Rr + 5 * Step, Cy, Rr, TEXT("clone"), false, bHave && S.has_engine, TEXT("Clone"));
 		Y += 2 * Rr + 8.0f;
+		{ const float Y0 = Y; PayRow(FName(TEXT("depot_clone")), X, Wd, X + Rr + 5 * Step, Y); if (Y > Y0) { Y += 2.0f; } }
 	}
 	if (Game->bBuyList)
 	{

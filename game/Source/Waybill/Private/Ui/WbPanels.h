@@ -172,6 +172,9 @@ struct FWbPanels
 	void Dock();
 	float Header(const FWbRect& R, float Y);      // the close button; returns Y
 	void Train(const FWbRect& R, float& Y);
+	/** 3b: the guide's lead waits for goods (FWbGuide::PayFor is this control): a row inside the card right under it, the
+	 *  good's picture, "have / need" and a bar filling; it bumps once at a refused click. Grows the card (nothing moves). */
+	void PayRow(FName For, float X, float Wd, float Cx, float& Y);
 	void Depot(const FWbRect& R, float& Y);
 	void Station(const FWbRect& R, float& Y);
 	void List(const FWbRect& R, float& Y);

@@ -249,10 +249,8 @@ void FWbHud::GuideMarkOne(const FVector& MarkAt, const FIntRect& MarkTiles, int3
 	// own tiles outlined on the land, and the pin bobbing above it; off the screen, the pin waits at the edge with an
 	// arrow and a click on it flies there.
 	if (!Game->GetRig() || !Game->GetLand()) { return; }
-	const FWbLook& L = D.L;
 	const float B = 0.5f + 0.5f * FMath::Sin(float(Now) * 2.0f * PI / 1.7f + float(Index) * 1.3f);
 	const FIntRect& T = MarkTiles;
-	auto Ground = [this](double X, double Y) { return Wb::ToUE(X, Y, Game->GetLand()->SurfaceLevel(X, Y)) + FVector(0, 0, 40.0); };
 	FVector2f P;
 	const bool bOn = Game->GetRig()->Project(MarkAt, P) && P.X / Scale > 30.0f && P.X / Scale < W - 30.0f && P.Y / Scale > 30.0f && P.Y / Scale < H - 30.0f;
 	if (!bOn)
@@ -266,24 +264,9 @@ void FWbHud::GuideMarkOne(const FVector& MarkAt, const FIntRect& MarkTiles, int3
 	}
 	P /= Scale;
 	const FWbArrive Arrive(D, WbKey(TEXT("guide_pin"), T.Min.X * 1024 + T.Min.Y), FWbRect(P.X - 20.0f, P.Y - 20.0f, 40.0f, 40.0f), EWbArrive::Pop);
-	// the outline: each tile edge of the footprint's border on the land (it follows the slopes)
+	// the outline: each tile edge of the footprint's border on the land, in the pin's colour
 	FVector2f Top(P.X, 1e9f);
-	if (T.Width() > 0 && T.Height() > 0 && T.Width() <= 8 && T.Height() <= 8)
-	{
-		auto Edge = [&](double X0, double Y0, double X1, double Y1)
-		{
-			FVector2f A, Bq;
-			if (Game->GetRig()->Project(Ground(X0, Y0), A) && Game->GetRig()->Project(Ground(X1, Y1), Bq))
-			{
-				A /= Scale; Bq /= Scale;
-				D.Lines({ A, Bq }, FWbCol(1.0f, 1.0f, 1.0f, 0.55f), 4.0f);
-				D.Lines({ A, Bq }, L.Accent.WithA(0.75f + 0.25f * B), 2.0f);
-				if (A.Y < Top.Y) { Top = A; } if (Bq.Y < Top.Y) { Top = Bq; }
-			}
-		};
-		for (int32 X = T.Min.X; X < T.Max.X; ++X) { Edge(X, T.Min.Y, X + 1, T.Min.Y); Edge(X, T.Max.Y, X + 1, T.Max.Y); }
-		for (int32 Y = T.Min.Y; Y < T.Max.Y; ++Y) { Edge(T.Min.X, Y, T.Min.X, Y + 1); Edge(T.Max.X, Y, T.Max.X, Y + 1); }
-	}
+	if (T.Width() > 0 && T.Height() > 0 && T.Width() <= 8 && T.Height() <= 8) { Top = OutlineTiles(T, PinColor().WithA(0.8f + 0.2f * B), 2.6f); }
 	// the pin above the thing: over its chip when it has one (the chip hangs over the place)
 	float TipY = FMath::Min(P.Y, Top.Y < 1e8f ? Top.Y : P.Y) - 30.0f;
 	if (const FWbSite* Site = Game->Chain().SiteAt(T.Min.X, T.Min.Y))
@@ -304,34 +287,83 @@ bool FWbHud::GuidePinAt(int32 I, FVector& Out) const
 	return true;
 }
 
+FWbCol FWbHud::PinColor()
+{
+	// 3b : the one warm, bright thing on the screen; the map's other marks are teal or white
+	const FLinearColor C = FWbTune::Get().C(TEXT("guide.pin_color"), FLinearColor(0.953f, 0.576f, 0.145f));
+	return FWbCol(C.R, C.G, C.B, 1.0f);
+}
+
+FWbCol FWbHud::PinEdgeColor() { return FWbCol::Hex(0x3A2412, 0.92f); }
+
+FVector2f FWbHud::OutlineTiles(const FIntRect& T, const FWbCol& Col, float Width)
+{
+	FVector2f Top(0.0f, 1e9f);
+	if (!Game->GetRig() || !Game->GetLand()) { return Top; }
+	auto Ground = [this](double X, double Y) { return Wb::ToUE(X, Y, Game->GetLand()->SurfaceLevel(X, Y)) + FVector(0, 0, 40.0); };
+	auto Edge = [&](double X0, double Y0, double X1, double Y1)
+	{
+		FVector2f A, Bq;
+		if (Game->GetRig()->Project(Ground(X0, Y0), A) && Game->GetRig()->Project(Ground(X1, Y1), Bq))
+		{
+			A /= Scale; Bq /= Scale;
+			D.Lines({ A, Bq }, PinEdgeColor().WithA(0.45f * Col.A), Width + 2.0f);
+			D.Lines({ A, Bq }, Col, Width);
+			if (A.Y < Top.Y) { Top = A; } if (Bq.Y < Top.Y) { Top = Bq; }
+		}
+	};
+	for (int32 X = T.Min.X; X < T.Max.X; ++X) { Edge(X, T.Min.Y, X + 1, T.Min.Y); Edge(X, T.Max.Y, X + 1, T.Max.Y); }
+	for (int32 Y = T.Min.Y; Y < T.Max.Y; ++Y) { Edge(T.Min.X, Y, T.Min.X, Y + 1); Edge(T.Max.X, Y, T.Max.X, Y + 1); }
+	return Top;
+}
+
+void FWbHud::ReachLitMarks()
+{
+	// 3b: what a station's reach is *for*, seen at the thing itself: with the Station tool in hand, every camp, pit or works
+	// inside the reach outlines its own tiles (its chip lights too, WbWorldChips); the reach itself is a thin line only
+	const FWbTools& Tl = Game->Tools();
+	if (Tl.GetTool() != EWbTool::Station || Tl.IsRemove() || !Game->GetRig()) { return; }
+	const float B = 0.5f + 0.5f * FMath::Sin(float(Now) * 2.0f * PI / 1.6f);
+	for (const FWbSite& S : Game->Chain().Sites())
+	{
+		if (!S.bLit || S.Kind == EWbSiteKind::Station || S.Tiles.Width() <= 0 || S.Tiles.Width() > 8 || S.Tiles.Height() > 8) { continue; }
+		OutlineTiles(S.Tiles, FWbCol(1.0f, 1.0f, 1.0f, 0.7f + 0.3f * B), 2.2f);
+	}
+}
+
 void FWbHud::Pin(FVector2f Tip, int32 Index, float Alpha, bool bUp)
 {
+	// 3b: half as big again as the first pin (it was about 20 px at 3440), warm with a dark edge and a soft shadow
 	const FWbLook& L = D.L;
+	const FWbCol Pc = PinColor(), Ec = PinEdgeColor();
 	const float B = 0.5f + 0.5f * FMath::Sin(float(Now) * 2.0f * PI / 1.2f + float(Index) * 1.1f);
 	const float Sg = bUp ? -1.0f : 1.0f;     // down the screen is +y: a pin pointing up has its head below
-	const float Bob = 7.0f * B;
+	const float Bob = 10.0f * B;
 	const FVector2f T(Tip.X, Tip.Y - Bob * Sg);
-	const float Hr = 11.0f, Stem = 16.0f;
+	const float Hr = 16.5f, Stem = 24.0f;
 	const FVector2f Hc(T.X, T.Y - (Stem + Hr) * Sg);
 	D.PushXf(FVector2f(0, 0), 1.0f, FVector2f(0, 0), Alpha);
-	// its shadow on what it points at, smaller as it rises
-	const float Sw = 10.0f - 4.0f * B;
-	if (!bUp) { D.Fill(FWbRect(Tip.X - Sw, Tip.Y - 2.0f, 2.0f * Sw, 4.0f), FWbCol(0.1f, 0.08f, 0.05f, 0.25f), 2.0f); }
-	// the stem: a tapering wedge from the head to the tip
-	for (int32 k = 0; k < 6; ++k)
+	// its shadow on what it points at, smaller and fainter as it rises
+	const float Sw = 13.0f - 5.0f * B;
+	if (!bUp) { D.Fill(FWbRect(Tip.X - Sw, Tip.Y - 3.0f, 2.0f * Sw, 6.0f), FWbCol(0.1f, 0.07f, 0.04f, 0.32f - 0.1f * B), 3.0f); }
+	// the stem: a tapering wedge from the head to the tip, its dark edge first
+	for (int32 Pass = 0; Pass < 2; ++Pass)
 	{
-		const float U = float(k) / 6.0f;
-		const float Wd = (1.0f - U) * 7.0f + 1.5f;
-		const float Y0 = Hc.Y + (Hr * 0.6f + (Stem + Hr * 0.4f) * U) * Sg;
-		D.Lines({ FVector2f(T.X - Wd * 0.5f, Y0), FVector2f(T.X + Wd * 0.5f, Y0) }, L.Accent, 3.4f);
+		for (int32 k = 0; k < 7; ++k)
+		{
+			const float U = float(k) / 7.0f;
+			const float Wd = (1.0f - U) * 10.5f + 2.0f + (Pass == 0 ? 3.0f : 0.0f);
+			const float Y0 = Hc.Y + (Hr * 0.6f + (Stem + Hr * 0.4f) * U) * Sg;
+			D.Lines({ FVector2f(T.X - Wd * 0.5f, Y0), FVector2f(T.X + Wd * 0.5f, Y0) }, Pass == 0 ? Ec : Pc, Pass == 0 ? 5.0f : 3.6f);
+		}
 	}
-	D.Lines({ FVector2f(T.X, Hc.Y), T }, L.Accent, 2.0f);
-	// the head: a cream rim, the teal disc, a bright dot
+	D.Lines({ FVector2f(T.X, Hc.Y), T }, Ec, 2.4f);
+	// the head: a soft shadow, the dark edge, the warm disc, a cream dot
 	const FWbRect Rim(Hc.X - Hr - 2.0f, Hc.Y - Hr - 2.0f, 2.0f * Hr + 4.0f, 2.0f * Hr + 4.0f);
-	for (const FWbShadowLayer& Sh : L.ShadowTight) { D.Shadow(Rim, Sh, Hr + 2.0f); }
-	D.Fill(Rim, L.CardSolid, Hr + 2.0f);
-	D.Fill(FWbRect(Hc.X - Hr, Hc.Y - Hr, 2.0f * Hr, 2.0f * Hr), L.Accent, Hr);
-	D.Fill(FWbRect(Hc.X - 3.5f, Hc.Y - 3.5f, 7.0f, 7.0f), FWbCol(1.0f, 1.0f, 1.0f, 0.95f), 3.5f);
+	for (const FWbShadowLayer& Sh : L.ShadowLift) { D.Shadow(Rim, Sh, Hr + 2.0f); }
+	D.Fill(Rim, Ec, Hr + 2.0f);
+	D.Fill(FWbRect(Hc.X - Hr, Hc.Y - Hr, 2.0f * Hr, 2.0f * Hr), Pc, Hr);
+	D.Fill(FWbRect(Hc.X - 5.0f, Hc.Y - 5.0f, 10.0f, 10.0f), FWbCol::Hex(0xFFF6E4, 0.97f), 5.0f);
 	D.PopXf();
 }
 
@@ -349,10 +381,11 @@ void FWbHud::PinEdge(FVector2f Toward, FName Id, int32 Index)
 	const EWbLook S = Hit(Id, Disc);
 	for (const FWbShadowLayer& Sh : L.ShadowTight) { D.Shadow(Disc, Sh, 22.0f); }
 	D.Fill(Disc, S == EWbLook::Hover ? L.WellHover : L.CardSolid, 22.0f);
-	D.Stroke(Disc, L.Accent, 22.0f, 2.0f, false);
+	D.Stroke(Disc, PinColor(), 22.0f, 2.5f, false);
 	// the arrow toward the place, outside the disc
-	const FVector2f A = E + Dv * 30.0f;
-	D.Lines({ A - Dv * 9.0f + Nv * 8.0f, A, A - Dv * 9.0f - Nv * 8.0f }, L.Accent, 3.0f);
+	const FVector2f A = E + Dv * 32.0f;
+	D.Lines({ A - Dv * 10.0f + Nv * 9.0f, A, A - Dv * 10.0f - Nv * 9.0f }, PinEdgeColor(), 5.5f);
+	D.Lines({ A - Dv * 10.0f + Nv * 9.0f, A, A - Dv * 10.0f - Nv * 9.0f }, PinColor(), 3.4f);
 	Pin(FVector2f(E.X, E.Y + 14.0f), Index, 1.0f);
 	Panes.Add(Disc);
 }

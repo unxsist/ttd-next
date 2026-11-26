@@ -606,6 +606,9 @@ FIntRect FWbTools::WorksTiles() const
 void FWbTools::Show(const wbg::Cmd& C, const TArray<wbg::PieceRef>& ExtraRed)
 {
 	wbg::Core& Core = Game->Core();
+	// 3b : the land's tint only once the player drags, never under the guide's
+	// waiting ghost (no tool in hand)
+	Game->GetRail()->bLandTint = Tool != EWbTool::None && (bDragging || Tool == EWbTool::Works);
 	if (Tool == EWbTool::Signal || C.kind == wbg::CmdKind::RemoveSignal) { Game->GetRail()->ClearPreview(); ShowSignal(C); return; }     // 1c (and the one Remove on a signal)
 	Preview = Core.preview(C);
 	if ((C.kind == wbg::CmdKind::PlaceWorks || C.kind == wbg::CmdKind::RemoveWorks) && Game->GetChainDraw())     // 2a: the works' ghost and its reach; the land it would shape
@@ -645,7 +648,7 @@ void FWbTools::Show(const wbg::Cmd& C, const TArray<wbg::PieceRef>& ExtraRed)
 	// 2a: a station being placed shows its reach (the camps and works it would serve lie inside the outline)
 	if (AWbChainDraw* Cd = Game->GetChainDraw())
 	{
-		if (C.kind == wbg::CmdKind::BuildStation && Preview.ok) { Cd->ShowReach(true, FIntRect(FMath::Min(C.x, C.x1), FMath::Min(C.y, C.y1), FMath::Max(C.x, C.x1) + 1, FMath::Max(C.y, C.y1) + 1)); }
+		if (C.kind == wbg::CmdKind::BuildStation && Preview.ok && Tool == EWbTool::Station) { Cd->ShowReach(true, FIntRect(FMath::Min(C.x, C.x1), FMath::Min(C.y, C.y1), FMath::Max(C.x, C.x1) + 1, FMath::Max(C.y, C.y1) + 1)); }
 		else { Cd->ShowReach(false); }
 	}
 	Tag.Reset();

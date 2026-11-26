@@ -330,28 +330,78 @@ void FWbHud::GuidePayChip()
 	if (!G) { return; }
 	// the wait teaches the stock: the pin on the good's well while it fills
 	if (const FWbRect* Wr = StockRects.Find(Gd.PayGood)) { Pin(FVector2f(Wr->X + Wr->W * 0.5f, Wr->B() + 22.0f), 3, 1.0f, true); }     // under the well's count, pointing up
+	// 3b : a clone's wait is a row inside its card (FWbPanels::PayRow)
+	if (Gd.PayFor == FName(TEXT("train_clone")) || Gd.PayFor == FName(TEXT("depot_clone"))) { return; }
+	const float Age = float(FPlatformTime::Seconds() - ShortPopTime);
+	const float Bump = ShortGoods.Contains(Gd.PayGood) && Age >= 0.0f && Age < 0.4f ? 1.0f + 0.22f * FMath::Sin(PI * Age / 0.4f) : 1.0f;
+	TArray<TPair<FName, TPair<int64, int64>>> Items;
+	Items.Add(TPair<FName, TPair<int64, int64>>(G->Picture, TPair<int64, int64>(Gd.PayHave, Gd.PayNeed)));
 	for (const FCtl& C : PrevCtls)
 	{
 		if (C.Id != Gd.PayFor) { continue; }
-		// under the control (above it when it sits low on the screen)
+		if (C.R.H >= 70.0f)
+		{
+			// a buy tile: a band inside its foot, over the cost chips it already shows
+			const FWbLook& L = D.L;
+			const FWbFont Nf = L.Number(12.0f);
+			const FString Txt = FWbDraw::Num(Gd.PayHave) + TEXT(" / ") + FWbDraw::Num(Gd.PayNeed);
+			const FWbRect Band(C.R.X + 3.0f, C.R.B() - 30.0f, C.R.W - 6.0f, 27.0f);
+			D.PushXf(FVector2f(0.0f, 0.0f), Bump, FVector2f(Band.X + Band.W * 0.5f, Band.Y + Band.H * 0.5f), 1.0f);
+			D.Fill(Band, L.CardSolid, 3.0f);
+			D.Stroke(Band, L.Neg.MulA(0.8f), 3.0f, 1.5f, false);
+			D.PictureOr(G->Picture, TEXT("goods"), FWbRect(Band.X + 3.0f, Band.Y + 2.0f, 19.0f, 19.0f));
+			D.TextBox(Band.X + 25.0f, Band.Y + 2.0f, 19.0f, Txt, Nf, L.Ink, Band.W - 28.0f, 0.0f);
+			const float Fr = Gd.PayNeed > 0 ? FMath::Clamp(float(Gd.PayHave) / float(Gd.PayNeed), 0.0f, 1.0f) : 1.0f;
+			const FWbRect Bg(Band.X + 4.0f, Band.B() - 5.0f, Band.W - 8.0f, 3.0f);
+			D.Fill(Bg, L.Neg.MulA(0.18f), 1.5f);
+			D.Fill(FWbRect(Bg.X, Bg.Y, Bg.W * Fr, Bg.H), L.Neg, 1.5f);
+			D.PopXf();
+			return;
+		}
+		// a bar button: over it (the bar sits low on the screen), else under the control
 		const float Y = C.R.B() + 46.0f > H - 10.0f ? C.R.Y - 44.0f : C.R.B() + 6.0f;
-		TArray<TPair<FName, TPair<int64, int64>>> Items;
-		Items.Add(TPair<FName, TPair<int64, int64>>(G->Picture, TPair<int64, int64>(Gd.PayHave, Gd.PayNeed)));
+		D.PushXf(FVector2f(0.0f, 0.0f), Bump, FVector2f(C.R.X + C.R.W * 0.5f, Y + 19.0f), 1.0f);
 		WbShortCard(D, D.L, FMath::Clamp(C.R.X + C.R.W * 0.5f - 60.0f, 6.0f, W - 180.0f), Y, Items, 1.0f);
+		D.PopXf();
 		return;
 	}
 }
 
 void FWbHud::ShortPopDraw()
 {
+	// 3b : at a refused click the missing good's picture rises from the pointer for a second,
+	// its "have / need" under it; the control's own wait (PayRow, the band, the chip) bumps at the same moment
 	const float Age = float(FPlatformTime::Seconds() - ShortPopTime);
-	if (Age > 2.6f || ShortPop.Num() == 0) { return; }
-	TArray<TPair<FName, TPair<int64, int64>>> Items;
-	for (const FShortPop& P : ShortPop) { if (const FWbGood* G = Game->Chain().Good(P.Good)) { Items.Add(TPair<FName, TPair<int64, int64>>(G->Picture, TPair<int64, int64>(P.Have, P.Need))); } }
-	if (Items.Num() == 0) { return; }
+	const float Life = FWbTune::Get().F(TEXT("guide.short_pop_s"), 1.3f);
+	if (Age > Life || Age < 0.0f || ShortPop.Num() == 0) { return; }
+	const FWbLook& L = D.L;
 	const FVector2f P = ShortPopAt / Scale;
-	const float A = FMath::Clamp((2.6f - Age) / 0.4f, 0.0f, 1.0f) * FMath::Clamp(Age / 0.08f, 0.0f, 1.0f);
-	WbShortCard(D, D.L, FMath::Min(P.X + 18.0f, W - 200.0f), FMath::Clamp(P.Y - 52.0f, 6.0f, H - 50.0f), Items, A);
+	const float U = Age / Life;
+	const float Rise = 46.0f * (1.0f - FMath::Pow(1.0f - FMath::Min(1.0f, Age / 0.6f), 3.0f));
+	const float A = FMath::Clamp(Age / 0.08f, 0.0f, 1.0f) * FMath::Clamp((1.0f - U) / 0.3f, 0.0f, 1.0f);
+	const float Pop = Age < 0.25f ? 1.0f + 0.3f * FMath::Sin(PI * Age / 0.25f) : 1.0f;
+	const FWbFont Nf = L.Number(13.0f);
+	float Cx = P.X + 14.0f - (ShortPop.Num() - 1) * 26.0f;
+	for (const FShortPop& Sp : ShortPop)
+	{
+		const FWbGood* G = Game->Chain().Good(Sp.Good);
+		if (!G) { continue; }
+		const float Ps = 38.0f;
+		const FVector2f C(Cx, P.Y - 30.0f - Rise);
+		D.PushXf(FVector2f(0.0f, 0.0f), Pop, C, A);
+		const FWbRect Disc(C.X - Ps * 0.5f - 5.0f, C.Y - Ps * 0.5f - 5.0f, Ps + 10.0f, Ps + 10.0f);
+		for (const FWbShadowLayer& Sh : L.ShadowLift) { D.Shadow(Disc, Sh, Disc.W * 0.5f); }
+		D.Fill(Disc, L.CardSolid, Disc.W * 0.5f);
+		D.Stroke(Disc, L.Neg, Disc.W * 0.5f, 2.0f, false);
+		D.PictureOr(G->Picture, TEXT("goods"), FWbRect(C.X - Ps * 0.5f, C.Y - Ps * 0.5f, Ps, Ps));
+		const FString Txt = FWbDraw::Num(Sp.Have) + TEXT(" / ") + FWbDraw::Num(Sp.Need);
+		const float Tw = D.TextW(Txt, Nf);
+		const FWbRect Tag(C.X - Tw * 0.5f - 6.0f, Disc.B() + 2.0f, Tw + 12.0f, 20.0f);
+		D.Fill(Tag, L.CardSolid, 3.0f);
+		D.TextBox(Tag.X + 6.0f, Tag.Y + 1.0f, 18.0f, Txt, Nf, L.Neg, Tw + 1.0f, 0.0f);
+		D.PopXf();
+		Cx += 52.0f;
+	}
 }
 
 void FWbHud::OpenEndMarks()

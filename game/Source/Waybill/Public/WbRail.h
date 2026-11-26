@@ -46,6 +46,9 @@ public:
 	/** The preview of a command: Ghost is the core's preview state, R what it would do. */
 	void ShowPreview(const wbg::Core& Real, const wbg::Core& Ghost, const wbg::Result& R, const TArray<wbg::PieceRef>& ExtraRed);
 	void ClearPreview();
+	/** 3b: the land-adjust tint under a preview (fill, cut, edge): on only while the player drags (never under the guide's
+	 *  waiting ghost); a refused corner's red shows always. Set by FWbTools::Show before each preview. */
+	bool bLandTint = true;
 
 	/** Height of the rail tops above the formation (Unreal units): where wheels stand. */
 	static double RailTopUU();

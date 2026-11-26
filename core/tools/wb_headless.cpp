@@ -1717,6 +1717,19 @@ int main(int argc, char** argv) {
           std::printf("town %u \"%s\" %s centre %d %d, %u houses, box %d %d - %d %d\n", tw.id, tw.name.c_str(),
                       wb::town_tier_key(tw.size), tw.centre.x, tw.centre.y, tw.houses, tw.lo.x, tw.lo.y, tw.hi.x,
                       tw.hi.y);
+        if (wb::age_number(sim) >= 3)  // 4a: the third age's houses, its terraces and its flats (rule 26)
+          for (const wb::Town& tw : sim.towns()) {
+            int h3 = 0, t3 = 0, fl = 0;
+            for (int y = tw.lo.y; y <= tw.hi.y; ++y)
+              for (int x = tw.lo.x; x <= tw.hi.x; ++x) {
+                const wb::TileInfo t = sim.tile({x, y});
+                if (t.kind != wb::TileKind::House || t.house.town != tw.id || t.house.site || t.house.age != 3) continue;
+                ++h3;
+                t3 += t.house.kind == wb::HouseKind::Terrace ? 1 : 0;
+                fl += t.house.flats ? 1 : 0;
+              }
+            if (h3) std::printf("  town %u third age: %d houses, %d terraces, %d flats\n", tw.id, h3, t3, fl);
+          }
         if (wb::age_rules(sim))  // 2b: growth
           for (const wb::TownGrowth& g : wb::town_growths(sim)) {
             std::printf("  town %u growth %d/%d (recent %d), passengers in %lld out %lld, built %u%s%s, stations", g.id,

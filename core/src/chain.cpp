@@ -625,6 +625,7 @@ void open_node(State& s, uint32_t id) {
   ev.node = id;
   push_event(s, ev);
   node_opened(s, id);  // 2b: sources wake, the age closes (age.cpp)
+  settle_all_flats(s);  // 4a: Modern towns brings flats (rule 26)
   if (s.selected == id) {
     s.selected = 0;
     const NodeDef* next = nullptr;  // the next one waiting, in tree order: columns left to right, rows top to bottom

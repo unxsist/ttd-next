@@ -355,29 +355,78 @@ TEST(age3_an_old_save_turns_too) {
   CHECK_EQ(research_nodes(sim).size(), size_t(31));  // no Founding (22)
 }
 
-// Flats (rule 26): a terrace of the third age in a town of kFlatsHouses houses or more, once Modern towns is open
-TEST(age3_flats) {
+// Flats (rule 26, the decision of 2026-11-26): in a town of kFlatsHouses houses or more with Modern
+// towns open, flats only in the outer ring (the kFlatsRingPct % of its third-age houses farthest from the centre) and at
+// most one in kFlatsShare of its third-age houses; the other terraces stay rows; saved with the house
+TEST(age3_flats_a_share_in_the_outer_ring) {
   Sim sim = turned();
-  const Town* big = nullptr;
-  for (const Town& tw : sim.towns())
-    if (tw.houses >= uint32_t(kFlatsHouses)) big = &tw;
-  CHECK(big != nullptr);
-  if (!big) return;
-  auto flats = [&]() {
-    int n = 0, terraces3 = 0;
-    for (int y = big->lo.y; y <= big->hi.y; ++y)
-      for (int x = big->lo.x; x <= big->hi.x; ++x) {
-        const TileInfo t = sim.tile({x, y});
-        if (t.kind != TileKind::House || t.house.town != big->id) continue;
-        n += t.house.flats ? 1 : 0;
-        terraces3 += (t.house.kind == HouseKind::Terrace && t.house.age == 3) ? 1 : 0;
-      }
-    return std::make_pair(n, terraces3);
+  struct Count {
+    int h3 = 0, terraces = 0, flats = 0, rows_in_ring = 0, flats_out_of_ring = 0;
   };
-  CHECK_EQ(flats().first, 0);  // not before Modern towns
+  auto count = [&](const Town& tw) {
+    struct H {
+      int64_t d2;
+      uint32_t ti;
+      bool terrace, flats;
+    };
+    std::vector<H> hs;
+    Count c;
+    for (int y = tw.lo.y; y <= tw.hi.y; ++y)
+      for (int x = tw.lo.x; x <= tw.hi.x; ++x) {
+        const TileInfo t = sim.tile({x, y});
+        if (t.kind != TileKind::House || t.house.town != tw.id) continue;
+        if (t.house.flats) CHECK(t.house.kind == HouseKind::Terrace && t.house.age == 3 && !t.house.site);
+        if (t.house.site || t.house.age != 3) continue;
+        const int64_t dx = x - tw.centre.x, dy = y - tw.centre.y;
+        hs.push_back({dx * dx + dy * dy, uint32_t(y * sim.width() + x), t.house.kind == HouseKind::Terrace, t.house.flats});
+      }
+    std::sort(hs.begin(), hs.end(), [](const H& a, const H& b) { return a.d2 != b.d2 ? a.d2 > b.d2 : a.ti < b.ti; });
+    const size_t ring = hs.size() * size_t(kFlatsRingPct) / 100;
+    c.h3 = int(hs.size());
+    for (size_t i = 0; i < hs.size(); ++i) {
+      c.terraces += hs[i].terrace;
+      c.flats += hs[i].flats;
+      if (i >= ring && hs[i].flats) ++c.flats_out_of_ring;
+      if (i < ring && hs[i].terrace && !hs[i].flats) ++c.rows_in_ring;
+    }
+    return c;
+  };
+  auto total_flats = [&]() {
+    int n = 0;
+    for (const Town& tw : sim.towns()) n += count(tw).flats;
+    return n;
+  };
+  CHECK_EQ(total_flats(), 0);  // not before Modern towns
   CHECK(testhook::open_node(sim, kNodeCement) && testhook::open_node(sim, kNodeModernTowns));
-  const auto f = flats();
-  CHECK_EQ(f.first, f.second);  // every terrace of age 3 there
+  int big = 0, flats = 0, terraces = 0;
+  for (const Town& tw : sim.towns()) {
+    const Count c = count(tw);
+    if (tw.houses < uint32_t(kFlatsHouses)) {
+      CHECK_EQ(c.flats, 0);  // a smaller town has none
+      continue;
+    }
+    ++big;
+    flats += c.flats;
+    terraces += c.terraces;
+    CHECK(c.flats <= c.h3 / kFlatsShare);  // the share
+    CHECK_EQ(c.flats_out_of_ring, 0);      // the ring
+    CHECK(c.rows_in_ring == 0 || c.flats == c.h3 / kFlatsShare);  // the ring's terraces fill the share, farthest first
+    std::printf("  town %u: %u houses, %d of the third age, %d terraces, %d flats\n", tw.id, tw.houses, c.h3,
+                c.terraces, c.flats);
+  }
+  CHECK(big > 0 && flats > 0 && flats * 2 < terraces);  // flats there are, and most terraces stay rows
+  // saved with the house: a loaded game has the very same, and settling again changes nothing
+  Sim back;
+  CHECK(back.load(sim.save()));
+  CHECK_EQ(back.state_hash(), sim.state_hash());
+  for (Town& tw : raw(sim).towns) CHECK_EQ(detail::settle_flats(raw(sim), tw), 0);
+  // the town plays on: the rule holds as it grows
+  for (int k = 0; k < 30 * 60 * 10; ++k) sim.step();
+  for (const Town& tw : sim.towns()) {
+    const Count c = count(tw);
+    if (tw.houses < uint32_t(kFlatsHouses)) continue;
+    CHECK(c.flats <= c.h3 / kFlatsShare && c.flats_out_of_ring == 0);
+  }
 }
 
 // Cement to towns (rule 26): from Modern towns on, 5 growth points each, spent from the stock, never below nothing

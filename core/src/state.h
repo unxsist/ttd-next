@@ -675,7 +675,10 @@ bool age2_open(const State& s, Unlock u);
 bool age3_open(const State& s, Unlock u);   // 4a: an unlock of the third age is open (a works sandbox: always)
 void make_oil_wells(State& s, std::vector<uint32_t>* placed);  // 4a: the turn's oil wells (mapworks.cpp)
 int redress_town3(State& s, Town& tw);       // 4a: the turn into the third age: the outer houses become age 3
-bool house_flats(const State& s, const TileData& d);  // 4a: a terrace of age 3 in a town of kFlatsHouses with Modern towns
+bool house_flats(const State& s, const TileData& d);  // 4a: the house is a block of flats (kHouseFlats)
+int settle_flats(State& s, Town& tw);         // 4a: which of a town's terraces are flats (rule 26); the changes
+void settle_all_flats(State& s);              // 4a: settle_flats for every town
+constexpr uint8_t kHouseFlats = 0x80;         // 4a: house_info bit: a block of flats (settle_flats)
 constexpr uint8_t kHouseAge3 = 0x40;          // 4a: house_info bit: built (or re-dressed) in the third age's manner
 uint8_t age_of_kind(WorksKind k);             // the age a works kind belongs to (1 or 2)
 void run_turn(State& s);                      // the step into the next age (rule 23), in this tick

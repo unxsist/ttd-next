@@ -6,3 +6,4 @@
 savering 1800 1 29 cure
 include age3-pace.txt
 writering core/out/ready_age3_town.wbsave
+towns

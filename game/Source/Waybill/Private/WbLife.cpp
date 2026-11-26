@@ -184,6 +184,8 @@ bool AWbLife::Steam(float Dt, const TMap<uint32, FTransform>& Chimneys, const TM
 {
 	if (!SteamMat || FWbTune::Get().F(TEXT("steam.sprites"), 1.0f) < 0.5f) { return false; }
 	const FWbTune& T = FWbTune::Get();
+	// s3b-sharp: steam.hide 1 draws no steam at all (a measuring switch: the trail lies over the wagons)
+	if (SteamMesh) { SteamMesh->SetVisibility(T.F(TEXT("steam.hide"), 0.0f) < 0.5f); }
 	const float ChuffCm = T.F(TEXT("steam.chuff_m"), 2.4f) * 100.0f;
 	const float FullSpeed = T.F(TEXT("steam.full_cms"), 1400.0f);
 	const float Rise = T.F(TEXT("steam.rise_cm"), 420.0f), Life = T.F(TEXT("steam.life"), 4.2f), Size = T.F(TEXT("steam.size_cm"), 50.0f);

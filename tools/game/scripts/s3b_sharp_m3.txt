@@ -1,0 +1,165 @@
+# s3b-sharp round 3: is it TSR itself? The same wagon at 12 tiles, steam hidden, real-time grabs (s3b_sharp_m1.txt).
+# m3_pan: the train standing (game paused, TSR settled) and the camera panning over it at about the speed the train
+# moves on the screen: if the panned wagon stays sharp and the moving one does not, the train's own motion vectors are
+# wrong; if both soften alike, TSR loses the detail of anything that moves on the screen. Then TSR's settings and the
+# render resolution one at a time.
+# UE_SLOT_EXCLUSIVE=1 tools/game/run.sh s3b-m3 tools/game/scripts/s3b_sharp_m3.txt --res 3440x1440 --packaged -wbcap=60
+console t.MaxFPS 60
+console wb.Set train.trace 1
+console wb.Set train.grab_vehicle 2
+console wb.Set steam.hide 1
+log === m3_base
+load C:/ttd/saves/2026-11-25_m14_auto0.wbsave
+play
+preset 3
+hud on
+close
+speed 1
+console wb.Set train.trace_part 1
+cam 103.5 33 -45 12
+waitsec 2
+until at 1 102.5,33,0.7 120
+grab m3_base 360 480 300
+waitsec 2
+speed 0
+grabend
+log === m3_pan
+load C:/ttd/saves/2026-11-25_m14_auto0.wbsave
+hud on
+close
+speed 1
+console wb.Set train.trace_part 2
+cam 103.5 33 -45 12
+waitsec 2
+until at 1 102.5,33,0.7 120
+waitsec 1
+speed 0
+waitsec 4
+grab m3_pan 360 480 300
+campan 0.9 0
+waitsec 2
+campan 0 0
+grabend
+log === m3_wc2
+load C:/ttd/saves/2026-11-25_m14_auto0.wbsave
+hud on
+close
+speed 1
+console wb.Set train.trace_part 3
+console r.TSR.Velocity.WeightClampingSampleCount 2
+cam 103.5 33 -45 12
+waitsec 2
+until at 1 102.5,33,0.7 120
+grab m3_wc2 360 480 300
+waitsec 2
+speed 0
+grabend
+console r.TSR.Velocity.WeightClampingSampleCount 4
+log === m3_wc1
+load C:/ttd/saves/2026-11-25_m14_auto0.wbsave
+hud on
+close
+speed 1
+console wb.Set train.trace_part 4
+console r.TSR.Velocity.WeightClampingSampleCount 1
+cam 103.5 33 -45 12
+waitsec 2
+until at 1 102.5,33,0.7 120
+grab m3_wc1 360 480 300
+waitsec 2
+speed 0
+grabend
+console r.TSR.Velocity.WeightClampingSampleCount 4
+log === m3_ps8
+load C:/ttd/saves/2026-11-25_m14_auto0.wbsave
+hud on
+close
+speed 1
+console wb.Set train.trace_part 5
+console r.TSR.Velocity.WeightClampingPixelSpeed 8
+cam 103.5 33 -45 12
+waitsec 2
+until at 1 102.5,33,0.7 120
+grab m3_ps8 360 480 300
+waitsec 2
+speed 0
+grabend
+console r.TSR.Velocity.WeightClampingPixelSpeed 1
+log === m3_sc32
+load C:/ttd/saves/2026-11-25_m14_auto0.wbsave
+hud on
+close
+speed 1
+console wb.Set train.trace_part 6
+console r.TSR.History.SampleCount 32
+cam 103.5 33 -45 12
+waitsec 2
+until at 1 102.5,33,0.7 120
+grab m3_sc32 360 480 300
+waitsec 2
+speed 0
+grabend
+console r.TSR.History.SampleCount 16
+log === m3_sp133
+load C:/ttd/saves/2026-11-25_m14_auto0.wbsave
+hud on
+close
+speed 1
+console wb.Set train.trace_part 7
+console r.ScreenPercentage 133
+cam 103.5 33 -45 12
+waitsec 2
+until at 1 102.5,33,0.7 120
+grab m3_sp133 360 480 300
+waitsec 2
+speed 0
+grabend
+console r.ScreenPercentage 100
+log === m3_sp150
+load C:/ttd/saves/2026-11-25_m14_auto0.wbsave
+hud on
+close
+speed 1
+console wb.Set train.trace_part 8
+console r.ScreenPercentage 150
+cam 103.5 33 -45 12
+waitsec 2
+until at 1 102.5,33,0.7 120
+grab m3_sp150 360 480 300
+waitsec 2
+speed 0
+grabend
+console r.ScreenPercentage 100
+log === m3_rf0
+load C:/ttd/saves/2026-11-25_m14_auto0.wbsave
+hud on
+close
+speed 1
+console wb.Set train.trace_part 9
+console r.TSR.ReprojectionField 0
+cam 103.5 33 -45 12
+waitsec 2
+until at 1 102.5,33,0.7 120
+grab m3_rf0 360 480 300
+waitsec 2
+speed 0
+grabend
+console r.TSR.ReprojectionField 1
+log === m3_res0
+load C:/ttd/saves/2026-11-25_m14_auto0.wbsave
+hud on
+close
+speed 1
+console wb.Set train.trace_part 10
+console r.TSR.Resurrection 0
+cam 103.5 33 -45 12
+waitsec 2
+until at 1 102.5,33,0.7 120
+grab m3_res0 360 480 300
+waitsec 2
+speed 0
+grabend
+console r.TSR.Resurrection 1
+console wb.Set steam.hide 0
+console wb.Set train.trace 0
+quit

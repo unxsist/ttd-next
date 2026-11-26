@@ -1,0 +1,20 @@
+# s3b-sharp: does the real-time grab work? The autosave of 2026-11-25 (M14), Top, 3440x1440, capped at 60.
+load C:/ttd/saves/2026-11-25_m14_auto0.wbsave
+play
+preset 3
+hud on
+console t.MaxFPS 60
+console wb.Set train.trace 1
+console wb.Set train.grab_vehicle 2
+speed 1
+waitsec 3
+camtrain 1 -45 12
+waitsec 4
+grab probe_move 150 800 480
+grabend
+speed 0
+waitsec 2
+grab probe_stop 30 800 480
+grabend
+console wb.Set train.trace 0
+quit

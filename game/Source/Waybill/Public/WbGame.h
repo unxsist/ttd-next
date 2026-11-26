@@ -103,6 +103,8 @@ public:
 	FWbSettings& Settings() { return Set; }
 	void ApplySettings();
 	void SaveSettings() const;
+	/** s3b-sharp: F7, the motion check: anti-aliasing off, the steam off, sharper motion (TSR), then the normal picture. */
+	void CycleMotionCheck();
 	FWbScript* GetScript() const { return ScriptPtr; }
 	FWbFeedback& Feedback() { return *FeedbackPtr; }
 	/** 2a: the chain's views and actions for the interface (WbChain.h). */
@@ -165,6 +167,7 @@ public:
 	int32 FrameAt = 0;
 	FString LastRedraw;     // fix-2a: the last redraw's cost, step by step (the build cost log line)
 	bool bNoteLastFrame = false;     // fix-2a: the F8 note's frames are kept out of FrameMs
+	int32 MotionCheck = 0;     // s3b-sharp: F7 (CycleMotionCheck)
 	/** Measured game, render and GPU time of the last frame (ms). */
 	float LastGameMs = 0, LastRenderMs = 0, LastGpuMs = 0;
 

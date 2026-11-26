@@ -399,6 +399,14 @@ bool FWbChain::ScriptTile3(const FString& Tok, FVector2D& Out) const
 	// focus:wellover0/1 (refineryover0/1): the same row moved one tile north, onto its own tiles (a drag a tile off)
 	if (!Tok.StartsWith(TEXT("focus:"))) { return false; }
 	const FString R = Tok.Mid(6);
+	if (R.StartsWith(TEXT("pin")))
+	{
+		// focus:pin: the tile under the guide's pin foot; focus:pin0/pin1: the guide's station ghost's two ends
+		if (GuideV.Rings.Num() == 0) { return false; }
+		if (R == TEXT("pin0") || R == TEXT("pin1")) { Out = R == TEXT("pin1") ? FVector2D(GuideV.CmdX1 + 0.5, GuideV.CmdY1 + 0.5) : FVector2D(GuideV.CmdX + 0.5, GuideV.CmdY + 0.5); return GuideV.CmdKind != 0; }
+		Out = FVector2D(FMath::FloorToDouble(GuideV.Rings[0].World.X / Wb::TileUU) + 0.5, FMath::FloorToDouble(-GuideV.Rings[0].World.Y / Wb::TileUU) + 0.5);
+		return true;
+	}
 	const bool bWell = R.StartsWith(TEXT("well"));
 	const FWbSite* S = bWell ? (TurnV.FocusSource ? Site(EWbSiteKind::Source, TurnV.FocusSource) : nullptr) : (TurnV.FocusWorks ? Site(EWbSiteKind::Works, TurnV.FocusWorks) : nullptr);
 	if (!S) { for (const FWbSite& X : SitesV) { if (X.KindId == (bWell ? FName(TEXT("oil_well")) : FName(TEXT("refinery")))) { S = &X; break; } } }
@@ -518,6 +526,21 @@ bool FWbChain::ScriptExpect3(const TArray<FString>& A, bool& bOk, FString& Found
 		bOk = Game->Hud().StockScriptExpect(B, Found);
 		return true;
 	}
+	if (W == TEXT("turn3") && S(2) == TEXT("lead"))
+	{
+		// expect turn3 lead 1: the guide is the turn's oil lead whole (s4a-game-c): step, caption (by the step), the Station
+		// button, the one pin on the strip's middle tile at the focus well, the ghost exactly that strip, the row's station
+		const FWbGuide& Gd = GuideV;
+		const bool bLead = Gd.Step == FName(TEXT("serve_oil")) && Gd.Button == FName(TEXT("tool_station")) && Gd.Rings.Num() == 1
+			&& Gd.Rings[0].Tiles == Gd.CmdTiles && wbg::CmdKind(Gd.CmdKind) == wbg::CmdKind::BuildStation && Gd.CmdTiles.Width() * Gd.CmdTiles.Height() >= 2
+			&& (TurnV.FocusSource == 0 || Gd.Rings[0].Id == TurnV.FocusSource) && Gd.Links.IsValidIndex(Gd.Present) && Gd.Links[Gd.Present].Id == FName(TEXT("camp_station"));
+		const FIntPoint Pf(FMath::FloorToInt(Gd.Rings.Num() ? Gd.Rings[0].World.X / Wb::TileUU : -1.0), FMath::FloorToInt(Gd.Rings.Num() ? -Gd.Rings[0].World.Y / Wb::TileUU : -1.0));
+		const bool bFoot = Gd.CmdTiles.Contains(Pf);
+		bOk = (bLead && bFoot) == (I(3) != 0);
+		Found = FString::Printf(TEXT("step %s, button %s, %d pins (foot %d,%d), ghost %d,%d-%d,%d, link %s"), *Gd.Step.ToString(), *Gd.Button.ToString(), Gd.Rings.Num(), Pf.X, Pf.Y,
+			Gd.CmdX, Gd.CmdY, Gd.CmdX1, Gd.CmdY1, Gd.Links.IsValidIndex(Gd.Present) ? *Gd.Links[Gd.Present].Id.ToString() : TEXT("none"));
+		return true;
+	}
 	if (W == TEXT("turn3"))
 	{
 		// expect turn3 works|focus|signals|cut OP N: the third age's turn (the works it placed, a focus named, ...)
@@ -551,7 +574,9 @@ bool FWbChain::ScriptExpect3(const TArray<FString>& A, bool& bOk, FString& Found
 		if (!Fw) { for (const FWbSite& X : SitesV) { if (X.KindId == TEXT("refinery")) { Fw = &X; break; } } }
 		if (!Fw || !Game->GetRig()) { bOk = false; Found = TEXT("no focus"); return true; }
 		const FVector M = Wb::ToMap(Game->GetRig()->Target().Focus);
-		const double D = FVector2D::Distance(FVector2D(M.X, M.Y), FVector2D((Fw->Tiles.Min.X + Fw->Tiles.Max.X) * 0.5, (Fw->Tiles.Min.Y + Fw->Tiles.Max.Y) * 0.5));
+		double D = FVector2D::Distance(FVector2D(M.X, M.Y), FVector2D((Fw->Tiles.Min.X + Fw->Tiles.Max.X) * 0.5, (Fw->Tiles.Min.Y + Fw->Tiles.Max.Y) * 0.5));
+		// (s4a-game-c: a pair far apart ends on the well: the nearer of the two counts)
+		if (const FWbSite* Fs = TurnV.FocusSource ? Site(EWbSiteKind::Source, TurnV.FocusSource) : nullptr) { D = FMath::Min(D, FVector2D::Distance(FVector2D(M.X, M.Y), FVector2D((Fs->Tiles.Min.X + Fs->Tiles.Max.X) * 0.5, (Fs->Tiles.Min.Y + Fs->Tiles.Max.Y) * 0.5))); }
 		bOk = Cmp3(int64(D), S(2), I(3)); Found = FString::Printf(TEXT("%.1f tiles"), D);
 		return true;
 	}
@@ -619,4 +644,43 @@ void FWbChain::FillAge3Row(FWbGuide& Gd) const
 	Gd.bFirst = true;
 	// the link in hand: the first not yet done
 	for (int32 i = 0; i < Gd.Links.Num(); ++i) { if (!Gd.Links[i].bDone) { Gd.Present = i; break; } }
+}
+
+bool FWbChain::TurnOilLead(FWbGuide& Gd) const
+{
+	// s4a-game-c (the blind tester, the ready save "Het derde tijdperk begint": after the turn the caption read "Stuur de
+	// kopie uit", the pin stood on grass by the lake, Enter did nothing): the turn's lead owns the card whole. From the
+	// turn until the player has acted (any command), while the focus well has no station: the well's station place (the
+	// side the core guarantees, facing the refinery) outlined with its ghost, the pin on its middle tile, the Station
+	// button lit, the row's station link the one in hand. No other lead writes any of it meanwhile.
+	if (!Game || bSandbox || TurnV.Serial == 0 || TurnV.Age < 2 || AgeV < 2) { return false; }
+	// (a refused try at the strip is part of acting on it: the lead lets go once the well has its station, or once the
+	// player has gone on to other building, turn3.lead_cmds commands since the turn)
+	if (!TurnV.bOn && (Game->ExecSerial - TurnEndExec > int32(FWbTune::Get().F(TEXT("turn3.lead_cmds"), 6.0f)))) { return false; }
+	const wbg::Core& C = Game->Core();
+	const FWbSite* Well = nullptr;
+	for (const FWbSite& S : SitesV) { if (S.KindId == TEXT("oil_well") && (TurnV.FocusSource == 0 || S.Id == TurnV.FocusSource) && !Well) { Well = &S; } }
+	if (!Well || Well->bServed) { return false; }
+	const FWbSite* Ref = nullptr;
+	for (const FWbSite& S : SitesV) { if (S.Kind == EWbSiteKind::Works && S.KindId == TEXT("refinery") && (TurnV.FocusWorks == 0 || S.Id == TurnV.FocusWorks) && !Ref) { Ref = &S; } }
+	const FIntPoint Tm = Ref ? FIntPoint((Ref->Tiles.Min.X + Ref->Tiles.Max.X) / 2, (Ref->Tiles.Min.Y + Ref->Tiles.Max.Y) / 2) : FIntPoint(0, 0);
+	const wbg::Core::StationSideInfo Sd = C.station_side(Well->Id, Ref != nullptr, Tm.X, Tm.Y);
+	if (!Sd.ok) { return false; }
+	const FIntRect Strip(FMath::Min(Sd.ax, Sd.bx), FMath::Min(Sd.ay, Sd.by), FMath::Max(Sd.ax, Sd.bx) + 1, FMath::Max(Sd.ay, Sd.by) + 1);
+	Gd.Step = TEXT("serve_oil"); Gd.Button = TEXT("tool_station"); Gd.Tile = NAME_None; Gd.Glow.Reset(); Gd.Rings.Reset();
+	Gd.Train = 0; Gd.bQuiet = false; Gd.bGhost = false; Gd.HintCmds.Reset(); Gd.bHintLine = false;
+	// the pin: its foot on the strip's middle tile
+	const FIntPoint Mid(Strip.Min.X + Strip.Width() / 2, Strip.Min.Y + Strip.Height() / 2);
+	FWbGuideRing R; R.Kind = TEXT("source"); R.Picture = Well->Picture; R.Id = Well->Id; R.Tiles = Strip;
+	R.World = Wb::ToUE(Mid.X + 0.5, Mid.Y + 0.5, Game->GetLand() ? Game->GetLand()->SurfaceLevel(Mid.X + 0.5, Mid.Y + 0.5) : 0.0);
+	R.RadiusUU = float(Wb::TileUU * 2.5);
+	Gd.Rings.Add(R);
+	Gd.GoTo = R.World; Gd.bGoTo = true;
+	// the ghost: exactly the strip (the Station tool's drag over most of it builds it, FWbTools::CommandNow)
+	Gd.CmdGhost = TEXT("station"); Gd.CmdKind = int32(wbg::CmdKind::BuildStation);
+	Gd.CmdX = Strip.Min.X; Gd.CmdY = Strip.Min.Y; Gd.CmdX1 = Strip.Max.X - 1; Gd.CmdY1 = Strip.Max.Y - 1; Gd.CmdDir = int32(Sd.axis); Gd.CmdPiece = 0;
+	Gd.CmdTiles = Strip;
+	// the row: the oil row's station link in hand
+	for (int32 i = 0; i < Gd.Links.Num(); ++i) { if (Gd.Links[i].Id == FName(TEXT("camp_station"))) { Gd.Present = i; break; } }
+	return true;
 }

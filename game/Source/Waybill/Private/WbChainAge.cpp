@@ -883,6 +883,9 @@ void FWbChain::LetGo()
 	// counted by the trains that run between two stations.
 	FWbGuide& Gd = GuideV;
 	if (!Game) { return; }
+	// s4a-game-c: the turn's oil lead is a new age's first station: shown as the first line's are (ghost, pin, also with
+	// the tool in hand), never let go of while it holds
+	if (bOilLeadV) { Gd.LineNo = 1; return; }
 	const wbg::Core& C = Game->Core();
 	// s3b-game-c1 (the blind tester: after the first line's copy the second camp's lead showed no pin): a line is its
 	// stations, not its trains; a second train on the first line is still the first line
@@ -1144,8 +1147,12 @@ void FWbChain::FillGuide()
 	if (!Game || bSandbox) { PulseV = NAME_None; GuideV = Gd; return; }
 	// n5-first: the first chain led by the hand, and a train's cure, before everything else (WbChainFirst.cpp)
 	FillFirst(Gd);
-	// s3b-game-c1: a copy standing in its depot comes before the next goal (and before another copy, or the wait)
-	if (Gd.Step.IsNone() || Gd.Step == FName(TEXT("second_train")) || Gd.Step == FName(TEXT("first_wait")))
+	// s4a-game-c: the third age's turn lead owns the card whole until the player acts (WbChainScript3.cpp)
+	bOilLeadV = TurnOilLead(Gd);
+	if (bOilLeadV) { PulseV = Gd.Button; GuideV = Gd; return; }
+	// s3b-game-c1: a copy standing in its depot comes before the next goal (and before another copy, or the wait);
+	// s4a-game-c: only the copy of the first goal, in the first age (never a train standing in a depot of a grown game)
+	if (AgeV == 0 && (Gd.Step.IsNone() || Gd.Step == FName(TEXT("second_train")) || Gd.Step == FName(TEXT("first_wait"))))
 	{
 		FWbGuide Wc = Gd;
 		Wc.Step = NAME_None; Wc.Button = NAME_None; Wc.Tile = NAME_None; Wc.Glow.Reset(); Wc.Rings.Reset();

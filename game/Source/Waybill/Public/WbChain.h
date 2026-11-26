@@ -989,6 +989,9 @@ public:
 	 *  refinery, diesel, Wagtail) until a Wagtail runs on diesel, then once Cement is open the cement chain (clay pit,
 	 *  clay train, cement works, coal train, cement) until the first cement. The steps and pins are the guide's own. */
 	void FillAge3Row(FWbGuide& Gd) const;
+	/** s4a-game-c: the third age's turn lead owns the guide whole (step, caption, the row's lit picture, the pin, the
+	 *  station's ghost) from the turn until the player acts: the focus well's station place. False: not now. */
+	bool TurnOilLead(FWbGuide& Gd) const;
 	TMap<FString, uint32> LineTrains3;     // step 4a: the scripts' trains of planned lines (line3)
 	TMap<FString, int32> PlanAxis3;     // step 4a: a planned station's platforms' axis (chain axis3)
 	TMap<FString, TArray<FWbGuideCmd>> PlanCmds3;     // step 4a: a planned line's corner and leg (chain lay3)
@@ -1083,6 +1086,7 @@ private:
 	double HoursV = 0.0;
 	TSharedPtr<struct FWbAgeState> AgeState;    // what the 2b fill remembers between frames
 	FWbTurn TurnV;              // step 3 (WbChainTurn.cpp)
+	bool bOilLeadV = false;    // s4a-game-c: the turn's oil lead holds the guide this frame (LetGo leaves its ghost)
 	int32 TurnEndExec = 0;     // step 4a: the game's command count then
 	double TurnEndedAt = -1e9;  // step 4a: FPlatformTime::Seconds() when the last turn ended (or was skipped)
 	int32 TurnPending = 0;      // the core's AgeBegan seen: the age it began (the event begins after the fill)

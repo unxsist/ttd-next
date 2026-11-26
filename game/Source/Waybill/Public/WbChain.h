@@ -989,6 +989,7 @@ public:
 	 *  clay train, cement works, coal train, cement) until the first cement. The steps and pins are the guide's own. */
 	void FillAge3Row(FWbGuide& Gd) const;
 	TMap<FString, uint32> LineTrains3;     // step 4a: the scripts' trains of planned lines (line3)
+	TMap<FString, int32> PlanAxis3;     // step 4a: a planned station's platforms' axis (chain axis3)
 	TMap<FString, TArray<FWbGuideCmd>> PlanCmds3;     // step 4a: a planned line's corner and leg (chain lay3)
 	bool ScriptExpect3(const TArray<FString>& A, bool& bOk, FString& Found) const;
 	/** A place token: camp:<n>, works:<n>, plan:<name> (map tiles, the tile's middle). */

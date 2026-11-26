@@ -82,8 +82,10 @@ chain cam plan:oa0 -40 24
 wait 6
 jshot age3_smoke_focus_well
 tool station
+chain axis3 oa
 xdrag plan:oa0 plan:oa1 20
 expect exec_ok
+chain axis3 ob
 xdrag plan:ob0 plan:ob1 20
 expect exec_ok
 tool track
@@ -228,7 +230,9 @@ hook grant timber 600
 chain plan clay3
 expect plan c
 tool station
+chain axis3 ca
 xdrag plan:ca0 plan:ca1 20
+chain axis3 cb
 xdrag plan:cb0 plan:cb1 20
 tool track
 xdrag plan:cline0 plan:cline1 30
@@ -247,7 +251,9 @@ expect lacksgood cement_works coal 1
 jshot age3_smoke_lacks_coal
 chain plan coal3
 tool station
+chain axis3 ka
 xdrag plan:ka0 plan:ka1 20
+chain axis3 kb
 xdrag plan:kb0 plan:kb1 20
 tool track
 xdrag plan:kline0 plan:kline1 30

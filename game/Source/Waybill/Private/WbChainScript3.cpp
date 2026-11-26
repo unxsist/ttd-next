@@ -123,6 +123,7 @@ bool FWbChain::PlanBetween(const FWbSite& Si, const FWbSite& Sj, const FString& 
 					Put(TEXT("depot"), FVector2D(Dp.X + 0.5, Dp.Y + 0.5) + Dd);
 					Put(TEXT("works"), FVector2D((Fj.Min.X + Fj.Max.X) * 0.5, (Fj.Min.Y + Fj.Max.Y) * 0.5));
 					PlanCmds3.Add(Pre, {});     // (no corner: chain lay3 does nothing)
+					PlanAxis3.Add(Pre + TEXT("a"), Axis); PlanAxis3.Add(Pre + TEXT("b"), Axis);
 					UE_LOG(LogWb, Display, TEXT("LogWb: chain plan %s (straight, axis %d): %u to %u; station A %d..%d, B %d..%d on %d; track %d..%d; depot %d,%d"),
 						*Pre, Axis, Si.Id, Sj.Id, A0, A1, B0, B1, Wr, T0, T1, Dp.X, Dp.Y);
 					return true;
@@ -183,7 +184,8 @@ bool FWbChain::PlanBetween(const FWbSite& Si, const FWbSite& Sj, const FString& 
 					if (Dp.X < 0) { continue; }
 					auto Put = [&](const TCHAR* N, const FVector2D& P) { Plan.Add(FString(Pre) + N, P); };
 					auto G = [](const wbg::Cmd& X) { FWbGuideCmd O; O.Kind = int32(X.kind); O.X = X.x; O.Y = X.y; O.X1 = X.x1; O.Y1 = X.y1; O.Piece = int32(X.piece); return O; };
-					PlanCmds3.Add(Pre, { G(Tc), G(Ty) });     // (chain lay3 PRE: the corner and the short leg by command)
+					PlanCmds3.Add(Pre, { G(Tc), G(Ty) });
+					PlanAxis3.Add(Pre + TEXT("a"), 0); PlanAxis3.Add(Pre + TEXT("b"), 1);     // (A along the row, B along the column)     // (chain lay3 PRE: the corner and the short leg by command)
 					Put(TEXT("a0"), FVector2D(A0 + 0.5, Ya + 0.5)); Put(TEXT("a1"), FVector2D(A1 + 0.5, Ya + 0.5));
 					Put(TEXT("line0"), FVector2D(Tx.x + 0.5, Ya + 0.5)); Put(TEXT("line1"), FVector2D(Tx.x1 + 0.5, Ya + 0.5));
 					Put(TEXT("corner"), FVector2D(Xb + (Dir > 0 ? 0.25 : 0.75), Ya + (V > 0 ? 0.75 : 0.25)));
@@ -245,6 +247,15 @@ bool FWbChain::ScriptRun3(const TArray<FString>& A, FString& OutError)
 		Pairs.Sort([&](const TPair<const FWbSite*, const FWbSite*>& P, const TPair<const FWbSite*, const FWbSite*>& Q) { return FVector2D::Distance(Mid(*P.Key), Mid(*P.Value)) < FVector2D::Distance(Mid(*Q.Key), Mid(*Q.Value)); });
 		for (const auto& Pr : Pairs) { if ((Pr.Key != From || Pr.Value != To) && PlanBetween(*Pr.Key, *Pr.Value, Pre, Why)) { return true; } }
 		OutError = Why;
+		return true;
+	}
+	if (C == TEXT("chain") && Arg == TEXT("axis3") && A.Num() > 2)
+	{
+		// `chain axis3 PREa|PREb`: with the Station tool in hand, turn its platforms (the player's Z) to the planned
+		// station's axis
+		const int32* Ax = PlanAxis3.Find(A[2]);
+		if (!Ax) { OutError = TEXT("chain axis3: no such station in the plan"); return true; }
+		if (Game->Tools().StationAxis != *Ax) { Game->Tools().Turn(); }
 		return true;
 	}
 	if (C == TEXT("chain") && Arg == TEXT("lay3") && A.Num() > 2)

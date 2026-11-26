@@ -80,7 +80,10 @@ bool FWbChain::PlanBetween(const FWbSite& Si, const FWbSite& Sj, const FString& 
 					if (Gap(Ra, Fi) > Reach || Gap(Rb, Fj) > Reach || Gap(Ra, Fj) <= Reach || Gap(Rb, Fi) <= Reach) { continue; }
 					if (Hits(Ra) || Hits(Rb) || Hits(Rt)) { continue; }
 					bool bWet = false;
-					for (int32 U = T0; U <= T1 && !bWet; ++U) { const wbg::Tile Tt = Axis == 0 ? C.tile(U, Wr) : C.tile(Wr, U); bWet = Tt.water || Tt.river; }
+					// (nor across another line: joined to the company's busy network without signals the new train would wait
+					// in its depot for ever for the one block to clear)
+					for (int32 U = A0 - 1; U <= B1 + 1 && D > 0 && !bWet; ++U) { const wbg::Tile Tt = Axis == 0 ? C.tile(U, Wr) : C.tile(Wr, U); bWet = Tt.water || Tt.river || Tt.pieces != 0 || Tt.station != 0; }
+					for (int32 U = B0 - 1; U <= A1 + 1 && D < 0 && !bWet; ++U) { const wbg::Tile Tt = Axis == 0 ? C.tile(U, Wr) : C.tile(Wr, U); bWet = Tt.water || Tt.river || Tt.pieces != 0 || Tt.station != 0; }
 					if (bWet) { continue; }
 					wbg::Cmd Sa; Sa.kind = wbg::CmdKind::BuildStation; Sa.dir = uint8(Axis);
 					wbg::Cmd Sb = Sa, Tr; Tr.kind = wbg::CmdKind::BuildTrack; Tr.piece = Axis == 0 ? wbg::PieceWE : wbg::PieceSN;
@@ -143,8 +146,8 @@ bool FWbChain::PlanBetween(const FWbSite& Si, const FWbSite& Sj, const FString& 
 					Tc.piece = Dir > 0 ? (V > 0 ? wbg::PieceNW : wbg::PieceSW) : (V > 0 ? wbg::PieceNE : wbg::PieceSE);
 					// (no water or river under the runs: a drag of the real tool stops at the shore)
 					bool bWet = false;
-					for (int32 X = FMath::Min(Tx.x, Tx.x1); X <= FMath::Max(Tx.x, Tx.x1) && !bWet; ++X) { const wbg::Tile Tt = C.tile(X, Ya); bWet = Tt.water || Tt.river; }
-					for (int32 Y = FMath::Min(Ty.y, Ty.y1); Y <= FMath::Max(Ty.y, Ty.y1) && !bWet; ++Y) { const wbg::Tile Tt = C.tile(Xb, Y); bWet = Tt.water || Tt.river; }
+					for (int32 X = FMath::Min(Tx.x, Tx.x1); X <= FMath::Max(Tx.x, Tx.x1) && !bWet; ++X) { const wbg::Tile Tt = C.tile(X, Ya); bWet = Tt.water || Tt.river || Tt.pieces != 0; }
+					for (int32 Y = FMath::Min(Ty.y, Ty.y1); Y <= FMath::Max(Ty.y, Ty.y1) && !bWet; ++Y) { const wbg::Tile Tt = C.tile(Xb, Y); bWet = Tt.water || Tt.river || Tt.pieces != 0; }
 					// (and clear of every source's and works' footprint: the core's test of one piece let a corner inside one)
 					bWet = bWet || Hits(FIntRect(FMath::Min(Tx.x, Tx.x1), Ya, FMath::Max(Tx.x, Tx.x1) + 1, Ya + 1)) || Hits(FIntRect(Xb, FMath::Min(Ty.y, Ty.y1), Xb + 1, FMath::Max(Ty.y, Ty.y1) + 1))
 						|| Hits(FIntRect(Xb, Ya, Xb + 1, Ya + 1)) || Hits(FIntRect(A0, Ya, A1 + 1, Ya + 1)) || Hits(FIntRect(Xb, B0, Xb + 1, B1 + 1));

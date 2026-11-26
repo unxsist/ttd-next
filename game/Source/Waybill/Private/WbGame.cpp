@@ -451,6 +451,7 @@ wbg::Result UWbGame::Exec(const wbg::Cmd& Cmd)
 			}
 		}
 		ChainDraw->FlashReach(Area, bMiss);
+		MissStation = bMiss ? FIntPoint(Cmd.x, Cmd.y) : FIntPoint(-1, -1);
 		if (bMiss && HudPtr) { HudPtr->ReachMissAt = FPlatformTime::Seconds(); HudPtr->ReachMissWorks = WantSite; HudPtr->ReachMissKind = uint8(WantKind); }
 		UE_LOG(LogWb, Display, TEXT("LogWb: station built: its reach flashes%s"), bMiss ? TEXT(" red (the place the guide meant is outside it)") : TEXT(""));
 	}

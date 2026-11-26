@@ -150,3 +150,9 @@ nl: De kopie wacht hier
 
 en: Send the copy out
 nl: Stuur de kopie uit
+
+en: Too far away: undo it
+nl: Te ver: maak het ongedaan
+
+en: Founding
+nl: Stichten

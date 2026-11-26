@@ -283,9 +283,25 @@ bool FWbPanels::WrongWagons(const wbg::TrainInfo& T, const TArray<FWbRect>& Rect
 {
 	const FWbChain& Ch = Game->Chain();
 	const FWbTrainTrouble* Tr = Ch.Troubles().Find(T.id);
-	if (!Tr || Tr->Kind != EWbTrouble::NothingToCarry || Tr->CureWagon == 0xFF || (bShownOnly && !Tr->bShown)) { return false; }
+	TSet<int32> Keep;
 	const FWbVehicleInfo* Right = nullptr;
-	for (const FWbVehicleInfo& V : Ch.Vehicles()) { if (V.Kind == Tr->CureWagon) { Right = &V; } }
+	if (Tr && Tr->Kind == EWbTrouble::NothingToCarry && Tr->CureWagon != 0xFF && (!bShownOnly || Tr->bShown))
+	{
+		Keep.Add(Tr->Good);
+		for (const FWbVehicleInfo& V : Ch.Vehicles()) { if (V.Kind == Tr->CureWagon) { Right = &V; } }
+	}
+	else if (!Tr && !bShownOnly)
+	{
+		// s3b-game-c (the blind tester: the coach stayed on the log train for good, without a sign, once the log wagon was
+		// added): a wagon that carries nothing its stations give is crossed out too, out of trouble
+		for (const wbg::Order& O : Game->Core().orders(T.id))
+		{
+			if (O.kind != wbg::OrderKind::Station) { continue; }
+			for (const FWbSite& S : Ch.Sites()) { if (S.Kind == EWbSiteKind::Station && S.Id == O.target) { Keep.Append(S.GivesGoods); } }
+		}
+		if (Keep.Num() == 0) { return false; }
+	}
+	else { return false; }
 	float EndX = -1.0f, EndY = 0.0f, EndH = 0.0f;
 	for (int32 k = 0; k < int32(T.vehicles.size()) && k < Rects.Num(); ++k)
 	{
@@ -294,7 +310,7 @@ bool FWbPanels::WrongWagons(const wbg::TrainInfo& T, const TArray<FWbRect>& Rect
 		if (R.R() > EndX) { EndX = R.R(); EndY = R.Y; EndH = R.H; }
 		const FWbVehicleInfo* V = nullptr;
 		for (const FWbVehicleInfo& X : Ch.Vehicles()) { if (X.Kind == uint8(T.vehicles[k])) { V = &X; } }
-		if (!V || V->bEngine || V->Good == Tr->Good) { continue; }
+		if (!V || V->bEngine || V->Good < 0 || Keep.Contains(V->Good)) { continue; }
 		// the wrong wagon: a red cross over its picture (marked for selling)
 		const FWbRect C = R.Inset(FMath::Min(R.W, R.H) * 0.12f);
 		D.Lines({ FVector2f(C.X, C.Y), FVector2f(C.R(), C.B()) }, D.L.Neg, 2.5f);
@@ -1594,14 +1610,27 @@ void FWbPanels::Dock()
 	// the camera after)
 	{
 		static uint32 PlacedFor = 0; static FVector2f PlacedAt(-1.0f, -1.0f);
-		if (Game->Panel == EWbPanel::Depot && Game->GetRig() && FWbTune::Get().F(TEXT("ui.depot_panel_near"), 1.0f) > 0.5f)
+		// s3b-game-c (the blind tester: the train's panel always at the screen's right edge): a train's panel opens beside
+		// where its engine stood when it was opened, as a depot's does beside its depot
+		const bool bDepotNear = Game->Panel == EWbPanel::Depot && FWbTune::Get().F(TEXT("ui.depot_panel_near"), 1.0f) > 0.5f;
+		const bool bTrainNear = Game->Panel == EWbPanel::Train && FWbTune::Get().F(TEXT("ui.train_panel_near"), 1.0f) > 0.5f;
+		if ((bDepotNear || bTrainNear) && Game->GetRig())
 		{
-			if (PlacedFor != Game->PanelId)
+			const uint32 Key = Game->PanelId | (bTrainNear ? 0x80000000u : 0u);
+			if (PlacedFor != Key)
 			{
-				PlacedFor = Game->PanelId; PlacedAt = FVector2f(-1.0f, -1.0f);
-				const wbg::DepotView Dv = Game->Core().depot_view(Game->PanelId);
+				PlacedFor = Key; PlacedAt = FVector2f(-1.0f, -1.0f);
 				FVector2f P;
-				if (Dv.id && Game->GetRig()->Project(Wb::ToUE(Dv.x + 0.5, Dv.y + 0.5, double(Game->Core().point(Dv.x, Dv.y))), P)) { PlacedAt = P / H.Scale; }
+				if (bDepotNear)
+				{
+					const wbg::DepotView Dv = Game->Core().depot_view(Game->PanelId);
+					if (Dv.id && Game->GetRig()->Project(Wb::ToUE(Dv.x + 0.5, Dv.y + 0.5, double(Game->Core().point(Dv.x, Dv.y))), P)) { PlacedAt = P / H.Scale; }
+				}
+				else
+				{
+					FVector E;
+					if (Game->GetTrains() && Game->GetTrains()->EnginePos(Game->PanelId, E) && Game->GetRig()->Project(E, P)) { PlacedAt = P / H.Scale; }
+				}
 			}
 			if (PlacedAt.X >= 0.0f)
 			{

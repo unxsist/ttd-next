@@ -78,7 +78,8 @@ namespace
 			{ TEXT("veh_heavy_engine"), nullptr, TEXT("buy_13"), TEXT("trains") },                    // 27 the Heron
 			{ TEXT("veh_open_wagon"), TEXT("good_steel"), nullptr, nullptr },                         // 28 steel wagons
 			{ TEXT("train_long"), nullptr, nullptr, nullptr },                                        // 29 trains of 22 wagons
-			{ TEXT("age_3"), nullptr, nullptr, nullptr } };                                           // 30 the third age
+			{ TEXT("age_3"), nullptr, nullptr, nullptr },                                             // 30 the third age
+			{ TEXT("pic_works"), nullptr, TEXT("tool_works"), TEXT("tool_works") } };                 // 31 Founding (s3b-game-c: the Works tool's own picture)
 		return U < UE_ARRAY_COUNT(Rows) ? &Rows[U] : nullptr;
 	}
 	void UnlockPictures(uint8 U, TArray<FName>& Out)
@@ -289,7 +290,7 @@ void FWbChain::Fill()
 		const wbg::NodeInfo& X = Ns[I];
 		FWbNode& N = NodesV[I];
 		const FString Key = UTF8_TO_TCHAR(X.key.c_str());
-		N.Index = I; N.CoreId = X.id; N.Picture = FName(*Key); N.Id = FName(*(Key.StartsWith(TEXT("node_")) ? Key.Mid(5) : Key));
+		N.Index = I; N.CoreId = X.id; N.Picture = Key == TEXT("node_founding") ? FName(TEXT("pic_works")) : FName(*Key);     // s3b-game-c: Founding has no picture of its own: the Works tool's N.Id = FName(*(Key.StartsWith(TEXT("node_")) ? Key.Mid(5) : Key));
 		N.Name = UTF8_TO_TCHAR(X.name.c_str());
 		const EWbNodeState Was = N.State;
 		N.State = X.state == 3 ? EWbNodeState::Open : X.state == 2 ? EWbNodeState::Selected : X.state == 1 ? EWbNodeState::Ready : EWbNodeState::Later;

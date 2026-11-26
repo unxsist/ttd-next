@@ -62,7 +62,7 @@ namespace
 			{ TEXT("serve_works"), TEXT("The sawmill takes logs here") }, { TEXT("lay_track"), TEXT("Trains need a way") },
 			{ TEXT("build_depot"), TEXT("Trains are bought here") }, { TEXT("buy_train"), TEXT("An engine pulls the wagons") },
 			{ TEXT("add_wagons"), TEXT("Wagons carry the logs") }, { TEXT("set_orders"), TEXT("Where the train goes") },
-			{ TEXT("cure_orders"), TEXT("A train needs two stops") }, { TEXT("start_train"), TEXT("Send it on its way") }, { TEXT("copy_waits"), TEXT("The copy waits here") }, { TEXT("start_copy"), TEXT("Send the copy out") },
+			{ TEXT("cure_orders"), TEXT("A train needs two stops") }, { TEXT("start_train"), TEXT("Send it on its way") }, { TEXT("copy_waits"), TEXT("The copy waits here") }, { TEXT("undo_station"), TEXT("Too far away: undo it") }, { TEXT("start_copy"), TEXT("Send the copy out") },
 			{ TEXT("first_wait"), TEXT("Planks pay for building") }, { TEXT("second_train"), TEXT("More trains, more planks") },
 			{ TEXT("cure_works"), TEXT("These logs need a sawmill") }, { TEXT("cure_to_depot"), TEXT("Wrong wagons: to the depot") },
 			{ TEXT("cure_wagons"), TEXT("Wagons that fit the load") }, { TEXT("signal_line"), TEXT("Signals keep trains apart") },
@@ -133,7 +133,18 @@ void FWbHud::FirstRow()
 	const int32 N = Gd.Links.Num();
 	const FString Cap = WbCaptionFor(Gd, Game->Chain(), Game->Core().works_map());
 	const float CapH = Cap.IsEmpty() ? 0.0f : 24.0f;     // 3b: the caption under the row
-	const float Wd = Pad * 2.0f + N * Ps + (N - 1) * (As + 2.0f * Gap) + 12.0f + Bs, Ht = Ps + 2.0f * Pad + 6.0f + CapH;
+	// s3b-game-c (the blind tester: nothing tied the chain to its purpose): the row ends in what the chain pays for, the
+	// selected research node's picture with the count of its deed in the chain's good (52 / 240)
+	const FWbNode* Nd = Game->Chain().SelectedNode();
+	const FWbDeed* Dd = nullptr;
+	if (Nd && Nd->State != EWbNodeState::Open)
+	{
+		const FWbChainLink& Last = Gd.Links.Last();
+		for (const FWbDeed& X : Nd->Deeds) { const FWbGood* G = X.Good >= 0 ? Game->Chain().Good(X.Good) : nullptr; if (!Dd && G && G->Picture == Last.Picture) { Dd = &X; } }
+		if (!Dd) { for (const FWbDeed& X : Nd->Deeds) { if (!Dd && !X.bDone && X.Need > 0) { Dd = &X; } } }
+	}
+	const float NodeW = Dd ? As + 2.0f * Gap + Ps + 18.0f : 0.0f;
+	const float Wd = Pad * 2.0f + N * Ps + (N - 1) * (As + 2.0f * Gap) + 12.0f + Bs + NodeW, Ht = Ps + 2.0f * Pad + 6.0f + CapH + (Dd ? 12.0f : 0.0f);
 	const float Bottom = GoalRect.W > 0.0f ? GoalRect.Y - 10.0f : H - L.BarBottom - 150.0f;
 	const FWbRect R(L.Margin - 6.0f, FMath::RoundToFloat(Bottom - Ht), Wd, Ht);
 	FirstRowRect = R;
@@ -172,6 +183,20 @@ void FWbHud::FirstRow()
 		Ctls.Add({ LinkId, Pr, false, true });
 		Tip(LinkId, Pr, LinkName(Lk.Id), FString());
 		Cx += Ps;
+	}
+	if (Dd && Nd)
+	{
+		// the purpose: an arrow, the node's picture, its count under it
+		D.IconBold(FName(TEXT("arrow_right")), Cx + Gap, Py + (Ps - As) * 0.5f, As, L.Ink3, 0.5f);
+		Cx += As + 2.0f * Gap;
+		const FWbRect Pr(Cx + 9.0f, Py, Ps, Ps);
+		D.PictureOr(Nd->Picture, TEXT("research"), Pr);
+		const FString Ct = FWbDraw::Num(FMath::Min(Dd->Have, Dd->Need)) + TEXT(" / ") + FWbDraw::Num(Dd->Need);
+		D.TextBox(Pr.X - 9.0f, Pr.B() + 1.0f, 13.0f, Ct, L.Number(11.5f), L.Ink2, Ps + 18.0f, 0.5f);
+		const FName NodeId(TEXT("first_link_node"));
+		Ctls.Add({ NodeId, Pr, false, true });
+		Tip(NodeId, Pr, WbT(Nd->Name.IsEmpty() ? Nd->Id.ToString() : Nd->Name), FString());
+		Cx += Ps + 18.0f;
 	}
 	// 3b: what the step is for, in at most five words, under the row (the link in hand is lit above it)
 	if (!Cap.IsEmpty())

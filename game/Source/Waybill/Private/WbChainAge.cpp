@@ -797,8 +797,32 @@ void FWbChain::FillAge(float Dt)
 		const double G0 = FPlatformTime::Seconds();
 		FillGuide();
 		MapWorksLead();     // s3b-game-c1: on a works map, the map's works instead of founding one
+		// s3b-game-c (the blind tester: a station built off the place flashed red, then nothing followed): while that
+		// station stands and the guide still asks for the station it missed, Undo is the lead
+		if (Game && Game->MissStation.X >= 0 && (GuideV.Step == FName(TEXT("serve_camp")) || GuideV.Step == FName(TEXT("serve_works"))))
+		{
+			if (Game->Core().station_at(Game->MissStation.X, Game->MissStation.Y))
+			{
+				GuideV.Step = TEXT("undo_station"); GuideV.Button = TEXT("undo"); GuideV.Tile = NAME_None; GuideV.Glow.Reset(); GuideV.Glow.Add(TEXT("undo"));
+				GuideV.CmdKind = 0; GuideV.CmdGhost = NAME_None;
+			}
+			else { Game->MissStation = FIntPoint(-1, -1); }
+		}
 		LetGo();        // 3b: lead, then let go
 		GuardPay();     // 3b: never a dead end
+		{
+			// s3b-game-c (the blind tester: a node opened by itself while he waited and nothing said so): the research
+			// button pinned once, for a while or until the research screen is opened; only over a wait (a lead with a
+			// button of its own goes on)
+			int32 OpenN = 0;
+			for (const FWbNode& N : NodesV) { OpenN += N.State == EWbNodeState::Open ? 1 : 0; }
+			const double Tn = FPlatformTime::Seconds();
+			if (OpenSeenV >= 0 && OpenN > OpenSeenV) { ResearchPinUntilV = Tn + FWbTune::Get().F(TEXT("guide.research_pin_s"), 15.0f); }
+			OpenSeenV = OpenN;
+			if (bResearchOpen) { ResearchPinUntilV = 0.0; }
+			const bool bWait = GuideV.Step == FName(TEXT("first_wait")) || GuideV.Step == FName(TEXT("wait_goods")) || GuideV.Step == FName(TEXT("copy_waits")) || (GuideV.Button.IsNone() && GuideV.Glow.Num() == 0 && GuideV.Rings.Num() == 0);
+			if (Tn < ResearchPinUntilV && bWait && !GuideV.Step.IsNone()) { GuideV.Button = TEXT("research_open"); PulseV = GuideV.Button; }
+		}
 		// step 3 round 2 (the newcomer's finding 4): the glow never flips between two buttons from one second to the
 		// next: a new step is shown once it has held for guide.steady_s, at once after the player built or bought
 		{

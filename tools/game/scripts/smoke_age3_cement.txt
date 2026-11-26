@@ -4,7 +4,11 @@
 fixture age2gate
 play
 speed 1
-hook open 20
+speed 4
+warp 8
+until agenow 3 0 300
+warp 1
+speed 1
 waitsec 2
 xkey Escape
 wait 4

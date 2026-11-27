@@ -27,15 +27,8 @@ jshot log_nl_2_first_line_done
 speed 4
 until stock 1 125 600
 speed 1
-chain cam train:1 -40 30
-waitsec 1
-speed 0
-wait 2
-xmouse train:1
-wait 2
-xclick
+action open_train_1
 wait 6
-speed 1
 xmouse ui:train_clone
 wait 3
 xclick

@@ -92,8 +92,8 @@ bool FWbChain::ScriptTile(const FString& Tok, FVector2D& Out) const
 	}
 	if (Tok.StartsWith(TEXT("hidden:")))     // 3b: hidden:E, the guide's kept (not shown) command's start (0) or end (1) tile
 	{
-		if (GuideV.HidKind == 0) { return false; }
-		Out = Tok.Mid(7) == TEXT("1") ? FVector2D(GuideV.HidX1 + 0.5, GuideV.HidY1 + 0.5) : FVector2D(GuideV.HidX + 0.5, GuideV.HidY + 0.5);
+		if (GuideFullV.HidKind == 0) { return false; }
+		Out = Tok.Mid(7) == TEXT("1") ? FVector2D(GuideFullV.HidX1 + 0.5, GuideFullV.HidY1 + 0.5) : FVector2D(GuideFullV.HidX + 0.5, GuideFullV.HidY + 0.5);
 		return true;
 	}
 	if (Tok.StartsWith(TEXT("hidhintend:")) || Tok.StartsWith(TEXT("hidcurve:")))     // 3b: as hintend:/hintcurve: on the kept way
@@ -101,8 +101,8 @@ bool FWbChain::ScriptTile(const FString& Tok, FVector2D& Out) const
 		const bool bEnd = Tok.StartsWith(TEXT("hidhintend:"));
 		TArray<FString> P; Tok.Mid(bEnd ? 11 : 9).ParseIntoArray(P, TEXT(":"));
 		const int32 N = P.Num() > 0 ? FCString::Atoi(*P[0]) : 0, E = P.Num() > 1 ? FCString::Atoi(*P[1]) : 0;
-		if (!GuideV.HidHint.IsValidIndex(N)) { return false; }
-		const FWbGuideCmd& G = GuideV.HidHint[N];
+		if (!GuideFullV.HidHint.IsValidIndex(N)) { return false; }
+		const FWbGuideCmd& G = GuideFullV.HidHint[N];
 		if (bEnd) { Out = E == 0 ? FVector2D(G.X + 0.5, G.Y + 0.5) : FVector2D(G.X1 + 0.5, G.Y1 + 0.5); return true; }
 		const bool bE = G.Piece == wbg::PieceSE || G.Piece == wbg::PieceNE, bN = G.Piece == wbg::PieceNW || G.Piece == wbg::PieceNE;
 		Out = FVector2D(G.X + (bE ? 0.75 : 0.25), G.Y + (bN ? 0.75 : 0.25));
@@ -110,24 +110,24 @@ bool FWbChain::ScriptTile(const FString& Tok, FVector2D& Out) const
 	}
 	if (Tok.StartsWith(TEXT("ghostend:")))     // 3b: ghostend:E, the guide's command ghost's start (0) or end (1) tile
 	{
-		if (GuideV.CmdKind == 0) { return false; }
-		Out = Tok.Mid(9) == TEXT("1") ? FVector2D(GuideV.CmdX1 + 0.5, GuideV.CmdY1 + 0.5) : FVector2D(GuideV.CmdX + 0.5, GuideV.CmdY + 0.5);
+		if (GuideFullV.CmdKind == 0) { return false; }
+		Out = Tok.Mid(9) == TEXT("1") ? FVector2D(GuideFullV.CmdX1 + 0.5, GuideFullV.CmdY1 + 0.5) : FVector2D(GuideFullV.CmdX + 0.5, GuideFullV.CmdY + 0.5);
 		return true;
 	}
 	if (Tok.StartsWith(TEXT("hintend:")))     // 3b: hintend:N:E, the tile at end E (0, 1) of the N-th run of the dotted way
 	{
 		TArray<FString> P; Tok.Mid(8).ParseIntoArray(P, TEXT(":"));
 		const int32 N = P.Num() > 0 ? FCString::Atoi(*P[0]) : 0, E = P.Num() > 1 ? FCString::Atoi(*P[1]) : 0;
-		if (!GuideV.HintCmds.IsValidIndex(N)) { return false; }
-		const FWbGuideCmd& G = GuideV.HintCmds[N];
+		if (!GuideFullV.HintCmds.IsValidIndex(N)) { return false; }
+		const FWbGuideCmd& G = GuideFullV.HintCmds[N];
 		Out = E == 0 ? FVector2D(G.X + 0.5, G.Y + 0.5) : FVector2D(G.X1 + 0.5, G.Y1 + 0.5);
 		return true;
 	}
 	if (Tok.StartsWith(TEXT("hintcurve:")))     // 3b: hintcurve:N, inside the N-th piece's tile, near the corner its curve turns round
 	{
 		const int32 N = FCString::Atoi(*Tok.Mid(10));
-		if (!GuideV.HintCmds.IsValidIndex(N)) { return false; }
-		const FWbGuideCmd& G = GuideV.HintCmds[N];
+		if (!GuideFullV.HintCmds.IsValidIndex(N)) { return false; }
+		const FWbGuideCmd& G = GuideFullV.HintCmds[N];
 		const bool bE = G.Piece == wbg::PieceSE || G.Piece == wbg::PieceNE, bN = G.Piece == wbg::PieceNW || G.Piece == wbg::PieceNE;
 		Out = FVector2D(G.X + (bE ? 0.75 : 0.25), G.Y + (bN ? 0.75 : 0.25));
 		return true;
@@ -135,8 +135,8 @@ bool FWbChain::ScriptTile(const FString& Tok, FVector2D& Out) const
 	if (Tok.StartsWith(TEXT("hint:")))     // step 3 round 2: hint:N, the middle of the N-th run of the guide's dotted way
 	{
 		const int32 N = FCString::Atoi(*Tok.Mid(5));
-		if (!GuideV.HintCmds.IsValidIndex(N)) { return false; }
-		const FWbGuideCmd& G = GuideV.HintCmds[N];
+		if (!GuideFullV.HintCmds.IsValidIndex(N)) { return false; }
+		const FWbGuideCmd& G = GuideFullV.HintCmds[N];
 		Out = FVector2D((G.X + G.X1) * 0.5 + 0.5, (G.Y + G.Y1) * 0.5 + 0.5);
 		return true;
 	}
@@ -169,8 +169,8 @@ bool FWbChain::ScriptTile(const FString& Tok, FVector2D& Out) const
 	}
 	if (Tok.StartsWith(TEXT("ghost:")))     // n5-first: the middle of the guide's ghost (ghost:0)
 	{
-		if (!GuideV.bGhost && GuideV.CmdKind == 0) { return false; }
-		const FIntRect& R = GuideV.bGhost ? GuideV.GhostTiles : GuideV.CmdTiles;     // round 2: or the station, line or depot
+		if (!GuideFullV.bGhost && GuideFullV.CmdKind == 0) { return false; }
+		const FIntRect& R = GuideFullV.bGhost ? GuideFullV.GhostTiles : GuideFullV.CmdTiles;     // round 2: or the station, line or depot
 		Out = FVector2D((R.Min.X + R.Max.X) * 0.5, (R.Min.Y + R.Max.Y) * 0.5);
 		return true;
 	}
@@ -186,8 +186,8 @@ bool FWbChain::ScriptTile(const FString& Tok, FVector2D& Out) const
 	if (Tok.StartsWith(TEXT("ring:")))     // the guide's n-th ring (the middle of what it rings)
 	{
 		const int32 N = FCString::Atoi(*Tok.Mid(5));
-		if (!GuideV.Rings.IsValidIndex(N)) { return false; }
-		const FIntRect& R = GuideV.Rings[N].Tiles;
+		if (!GuideFullV.Rings.IsValidIndex(N)) { return false; }
+		const FIntRect& R = GuideFullV.Rings[N].Tiles;
 		Out = FVector2D((R.Min.X + R.Max.X) * 0.5, (R.Min.Y + R.Max.Y) * 0.5);
 		return true;
 	}
@@ -877,6 +877,27 @@ bool FWbChain::ScriptExpect(const TArray<FString>& A, bool& bOk, FString& Found)
 		return true;
 	}
 	// ---- 2b: the first age ----
+	// s3c: the log. expect log KEY open|done|any; expect log_has WORDS... (a line containing them); expect log_open_min N;
+	// expect research_news N (the research button's count, at least N)
+	if (W == TEXT("log"))
+	{
+		const FWbLogLine* Ln = nullptr;
+		for (const FWbLogLine& X : LogV) { if (X.Key == S(2)) { Ln = &X; } }
+		const FString Want = S(3);
+		bOk = Ln && (Want == TEXT("any") || (Want == TEXT("done")) == Ln->bDone);
+		Found = Ln ? FString::Printf(TEXT("%s: %s"), Ln->bDone ? TEXT("done") : TEXT("open"), *Ln->Text) : TEXT("no such line");
+		return true;
+	}
+	if (W == TEXT("log_has"))
+	{
+		TArray<FString> Words(A.GetData() + 2, FMath::Max(0, A.Num() - 2));
+		const FString Want = FString::Join(Words, TEXT(" "));
+		bOk = false; Found = TEXT("no line has it");
+		for (const FWbLogLine& X : LogV) { if (X.Text.Contains(Want)) { bOk = true; Found = X.Text; } }
+		return true;
+	}
+	if (W == TEXT("log_open_min")) { int32 N = 0; for (const FWbLogLine& X : LogV) { N += X.bDone ? 0 : 1; } bOk = N >= I(2); Found = FString::Printf(TEXT("%d open"), N); return true; }
+	if (W == TEXT("research_news")) { bOk = ResearchNewsV >= I(2); Found = FString::FromInt(ResearchNewsV); return true; }
 	if (W == TEXT("guide_not")) { TArray<FString> No; S(2).ParseIntoArray(No, TEXT(",")); bOk = !No.Contains(GuideV.Step.ToString()); Found = GuideV.Step.ToString(); return true; }     // s3b-game-c: expect guide_not A,B,...
 	if (W == TEXT("guide")) { bOk = GuideV.Step == FName(*S(2)); Found = FString::Printf(TEXT("%s (button %s, %d rings)"), *GuideV.Step.ToString(), *GuideV.Button.ToString(), GuideV.Rings.Num()); return true; }
 	if (W == TEXT("scenery_people_min")) { bOk = SceneryPeopleEvents >= I(2); Found = FString::FromInt(SceneryPeopleEvents); return true; }     // expect scenery_people_min N

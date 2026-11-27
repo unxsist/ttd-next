@@ -169,6 +169,8 @@ private:
 	void StockStrip(float Dt);
 	void NewsTray();
 	void GoalCard();
+	void LogPanel();     // s3c: the log (Ui/WbLog.cpp)
+	FWbRect LogRect;
 	// ---- 2a round 2: show, don't tell (Ui/WbTray.cpp) ----
 	/** The first chain's guide: which bar button pulses and what is marked in the world, one thing at a time, from a
 	 *  new map to the first timber (then it stops for good on that map). Once a frame before the bar. */

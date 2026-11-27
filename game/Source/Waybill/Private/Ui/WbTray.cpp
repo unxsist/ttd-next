@@ -95,7 +95,7 @@ void FWbHud::GoalCard()
 	// age's node, laid down like a page from its left edge
 	const FWbTurn& Tn = Game->Chain().Turn();
 	if (Tn.Before(Tn.B.GoalAt)) { GoalRect = FWbRect(); AgeMarkRect = FWbRect(); return; }
-	if (!N) { GoalRect = FWbRect(); AgeMark(); FirstRow(); return; }     // ui-alive: after the age's gate its place holds the closed-age mark
+	if (!N) { GoalRect = FWbRect(); AgeMark(); if (FWbTune::Get().F(TEXT("guide.leads"), 0.0f) >= 0.5f) { FirstRow(); } return; }     // ui-alive: after the age's gate its place holds the closed-age mark
 	AgeMarkRect = FWbRect();
 	const int32 Nd = FMath::Clamp(N->Deeds.Num(), 1, 3);
 	const float Row = 40.0f, Pw = 148.0f;
@@ -133,7 +133,7 @@ void FWbHud::GoalCard()
 		D.Fill(Mk, L.CardSolid, Mr);
 		D.Stroke(Mk, N->State == EWbNodeState::Open ? L.Accent : L.Edge, Mr, N->State == EWbNodeState::Open ? 1.5f : 1.0f, false);
 		D.PictureOr(TEXT("pic_research"), TEXT("diagram"), Mk.Inset(3.0f));
-		if (N->State == EWbNodeState::Open) { GuideCue(Mk.Inset(-2.0f), 0.0f, 2, false); }
+		if (N->State == EWbNodeState::Open && FWbTune::Get().F(TEXT("guide.leads"), 0.0f) >= 0.5f) { GuideCue(Mk.Inset(-2.0f), 0.0f, 2, false); }     // s3c: nothing lights up because of the guide
 	}
 	D.Divider(R.X + Pw, R.Y + 14.0f, R.H - 28.0f);
 	// each deed: picture, numbers, bar
@@ -176,7 +176,7 @@ void FWbHud::GoalCard()
 		const FWbRect RowR(Dx, Y, Dw, Row);
 		GoalDeedRects.Add(RowR);
 		// step 3 round 2 (the newcomer's finding 3): the one deed left glows, as the next button does
-		if (Game->Chain().Guide().bOneLeft && !Dd.bDone && !Game->Chain().Guide().bFirst) { GuideCue(RowR.Inset(-3.0f), 0.0f, 2, false); }
+		if (Game->Chain().Guide().bOneLeft && !Dd.bDone && !Game->Chain().Guide().bFirst && FWbTune::Get().F(TEXT("guide.leads"), 0.0f) >= 0.5f) { GuideCue(RowR.Inset(-3.0f), 0.0f, 2, false); }
 		const FName DeedId(*FString::Printf(TEXT("goal_deed_%d"), i));
 		Ctls.Add({ DeedId, RowR, false, true });
 		if (Dd.Good >= 0 && RowR.Contains(MouseRef)) { RecipeGood = Dd.Good; RecipeAnchor = R; bRecipeBelow = false; }     // how it is made
@@ -188,8 +188,8 @@ void FWbHud::GoalCard()
 		Y += Row;
 	}
 	if (R.Contains(MouseRef) && !bHoverTip && RecipeGood < 0) { Tip(Id, R, N->Name, TEXT("H")); }
-	FirstRow();     // n5-first: the first chain as a row of pictures over the card
-	if (FirstRowRect.W <= 0.0f) { GuideCaption(); }
+	// s3c: the first chain's row and its caption fold into the log (LogPanel)
+	if (FWbTune::Get().F(TEXT("guide.leads"), 0.0f) >= 0.5f) { FirstRow(); if (FirstRowRect.W <= 0.0f) { GuideCaption(); } }
 }
 
 // ------------------------------------------------------------------------------------------------ round 2: show, don't tell

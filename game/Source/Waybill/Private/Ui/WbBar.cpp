@@ -153,6 +153,14 @@ void FWbHud::Bar()
 			D.TextBox(Nr.X, Nr.Y, Nr.H, Roman[FMath::Clamp(Ai, 0, 5)], L.Number(10.0f), L.Ink, Nr.W, 0.5f);
 			D.PopXf();
 		}
+		if (Id == TEXT("research_open") && Ch.ResearchNews() > 0 && !Ch.IsResearchOpen())
+		{
+			// s3c: research is announced: a small count on the research button (nodes unlocked since it was last open, one
+			// waiting to be chosen); the log says what they are
+			const FWbRect Cr(Br.R() - 17.0f, Br.Y - 3.0f, 18.0f, 18.0f);
+			D.Fill(Cr, L.Stamp, 9.0f);
+			D.TextBox(Cr.X, Cr.Y, Cr.H, FString::FromInt(FMath::Min(9, Ch.ResearchNews())), L.Number(10.5f), FWbCol(1, 1, 1, 1), Cr.W, 0.5f);
+		}
 		if (Pulse > 0.0f && bGuideStrong) { GuideCue(Br); }     // n5-first: plain to see while the first chain is led
 		if (Wt < 0.6f) { D.Glint(Br.Inset(2.0f), Wt / 0.6f, 0.6f); }
 		if (bPop) { D.PopXf(); }

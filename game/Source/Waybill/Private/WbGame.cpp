@@ -412,6 +412,17 @@ wbg::Result UWbGame::Exec(const wbg::Cmd& Cmd)
 	const wbg::Result R = CoreSim->exec(Cmd);
 	const double TExec1 = FPlatformTime::Seconds();
 	UWbAudio::OnExec(Cmd, R);
+	if (!R.ok && ChainPtr)
+	{
+		// s3c: every refusal says why in the log too (the stock: which good, how much of how much)
+		if (!R.missing.empty())
+		{
+			const wbg::GoodShort& Gs = R.missing[0];
+			const FWbGood* Gg = ChainPtr->Good(int32(Gs.good));
+			ChainPtr->LogRefusal(FString::Printf(TEXT("Not enough %s: %lld / %lld"), Gg ? *Gg->Name.ToLower() : TEXT("goods"), (long long)Gs.have, (long long)Gs.need));
+		}
+		else if (!R.text.empty()) { ChainPtr->LogRefusal(UTF8_TO_TCHAR(R.text.c_str())); }
+	}
 	if (!R.ok && !R.missing.empty() && HudPtr)
 	{
 		// 3b (never a dead end, everywhere): a click refused for want of goods answers at the pointer with the missing
@@ -921,6 +932,12 @@ FString UWbGame::TrainStatusText(const wbg::TrainInfo& T) const
 	// 1c: a train that waits at a signal says what it waits for ("Waiting for Train 4 to clear the junction"), a wreck "Crashed"
 	// playtest (2026-11-22): a started train held in its depot by the depot rule said "Heading for Pellum" in the train
 	// list; the core's own words ("Waiting in the depot for the line to clear") are asked for in a depot too
+	// s3c: a waiting train says why, with what cures it ("this line can hold one train. Unlock Signalling ...")
+	if (T.id && !T.stopped && ChainPtr)
+	{
+		const FString Why = ChainPtr->TrainWaitReason(T.id);
+		if (!Why.IsEmpty()) { return Why; }
+	}
 	if (T.id && !T.stopped)
 	{
 		const FString W = UTF8_TO_TCHAR(CoreSim->wait_text(T.id).c_str());
@@ -1020,6 +1037,12 @@ void UWbGame::Action(FName Id)
 	else if (S == TEXT("dock_close")) { ClosePanel(); }
 	else if (S.StartsWith(TEXT("open_train_"))) { OpenPanel(EWbPanel::Train, uint32(FCString::Atoi(*S.RightChop(11)))); }
 	else if (S.StartsWith(TEXT("open_station_"))) { OpenPanel(EWbPanel::Station, uint32(FCString::Atoi(*S.RightChop(13)))); }
+	else if (S.StartsWith(TEXT("log_go_")) && Rig && ChainPtr)     // s3c: a log line that names a place: the camera there
+	{
+		const int32 I = FCString::Atoi(*S.RightChop(7));
+		const TArray<FWbLogLine>& Lg = ChainPtr->Log();
+		if (Lg.IsValidIndex(I) && Lg[I].bPlace) { Rig->Target().Focus.X = Lg[I].Place.X; Rig->Target().Focus.Y = Lg[I].Place.Y; }
+	}
 	else if (S.StartsWith(TEXT("pin_go_")) && Rig && HudPtr)     // 3b: a guide pin at the screen's edge: the camera there
 	{
 		const int32 I = FCString::Atoi(*S.RightChop(7));

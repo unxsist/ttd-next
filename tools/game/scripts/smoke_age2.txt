@@ -70,16 +70,20 @@ bail
 # (a second tank engine costs timber and the fixture holds 31: granted by the test hook)
 hook grant timber 300
 expect guide place_brickworks
-expect ghostkind 6
+expect ghost off
+expect log c_works open
+expect log_has Place a brickworks
 chain cam ghost:0 -40 36
 waitsec 2
 jshot age2_smoke_brickworks_ghost
 tool none
-xmouse ghost:0
+xmouse ui:tool_works
 wait 4
 xclick
 wait 4
 expect tool works
+action works_kind_2
+wait 4
 xmouse ghost:0
 wait 4
 xclick
@@ -114,7 +118,6 @@ wait 4
 expect exec_ok
 jshot age2_smoke_depot_engine
 expect guide add_wagons
-expect glow buy_10
 xmouse ui:buy_10
 xclick
 wait 3
@@ -124,7 +127,6 @@ xclick
 wait 3
 xclick
 wait 3
-expect glow depot_open
 xmouse ui:depot_open
 xclick
 wait 6
@@ -173,16 +175,18 @@ hook open 13
 wait 10
 expect nodeid 13 open
 expect guide place_steelworks
-expect ghostkind 7
+expect ghost off
 chain cam ghost:0 -40 36
 waitsec 2
 jshot age2_smoke_steelworks_ghost
 tool none
-xmouse ghost:0
+xmouse ui:tool_works
 wait 4
 xclick
 wait 4
 expect tool works
+action works_kind_3
+wait 4
 xmouse ghost:0
 wait 4
 xclick
@@ -365,7 +369,7 @@ jshot age2_smoke_ready_turn
 # first lead is the clay line's two ends (the pit's station, the map's brickworks pinned with it), never a works to found; no pin cut off or under a panel ----
 waitsec 11
 expect guide serve_camp
-expect rings_min 2
+expect log c_pit open
 expect pins_safe
 jshot age2_smoke_ready_brickworks_lead
 # (the clay line led to bricks on this save is its own proof, age2_works_8b.txt: open, see the notes of step 3b)

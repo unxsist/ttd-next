@@ -285,7 +285,7 @@ bool FWbScript::Run(const FString& Raw)
 	{
 		// 3b: xfollowshot PREFIX STEP MAX: as xfollowto, a still (PREFIX_NN_<step>) before each step taken
 		const int32 Left = FCString::Atoi(*A[3]);
-		const FName Step = Game->Chain().Guide().Step;
+		const FName Step = Game->Chain().GuideFull().Step;
 		if (Step != FName(*A[2]) && Left > 0)
 		{
 			const int32 N = 99 - Left;
@@ -298,7 +298,7 @@ bool FWbScript::Run(const FString& Raw)
 		// plan has it, with the real tools: the tool picked, a drag over the planned station, the way run by run (a drag a
 		// run, a click a curve), a click on the depot's tile. Until the guide's step is STEP (at most MAX acts).
 		const int32 Left = FCString::Atoi(*A[2]);
-		const FWbGuide& Gd = Game->Chain().Guide();
+		const FWbGuide& Gd = Game->Chain().GuideFull();
 		if (Gd.Step != FName(*A[1]) && Left > 0)
 		{
 			TArray<FString> Do;
@@ -380,7 +380,7 @@ bool FWbScript::Run(const FString& Raw)
 		// PAUSE in seconds after each act (a film at a pace a viewer can follow)
 		const int32 Left = FCString::Atoi(*A[2]);
 		const FString Pause = A.Num() > 3 ? A[3] : FString();
-		if (Game->Chain().Guide().Step != FName(*A[1]) && Left > 0)
+		if (Game->Chain().GuideFull().Step != FName(*A[1]) && Left > 0)
 		{
 			if (Pause.IsEmpty()) { Lines.Insert({ TEXT("xfollow"), FString::Printf(TEXT("xfollowto %s %d"), *A[1], Left - 1) }, At); }
 			else { Lines.Insert({ TEXT("xfollow"), FString::Printf(TEXT("waitsec %s"), *Pause), FString::Printf(TEXT("xfollowto %s %d %s"), *A[1], Left - 1, *Pause) }, At); }
@@ -393,7 +393,7 @@ bool FWbScript::Run(const FString& Raw)
 		// when the ghost's tool is not in hand, then the ghost (the camera brought to it, as the eye button does); a ring
 		// on a train or a depot whose panel is not open is clicked; picking orders, the ringed stations not yet called
 		// at. The step is written out as plain lines (xmouse, xclick) run next, so it is the real input.
-		const FWbGuide& Gd = Game->Chain().Guide();
+		const FWbGuide& Gd = Game->Chain().GuideFull();
 		const FWbTools& T = Game->Tools();
 		const EWbTool Tool = T.GetTool();
 		TArray<FString> Do;
@@ -422,7 +422,10 @@ bool FWbScript::Run(const FString& Raw)
 		else if (Gd.CmdKind != 0)
 		{
 			// 3b: the ghost never builds: with its tool in hand the newcomer builds it as the tool builds, over the ghost
-			if (!T.IsCmdGhostTool()) { Glowing(); Why = TEXT("the ghost: its glowing button"); }
+			// s3c: the tools see no ghost now (the leads are off): its tool is the one its command needs
+			const wbg::CmdKind Ck = wbg::CmdKind(Gd.CmdKind);
+			const bool bGhostTool = (Ck == wbg::CmdKind::BuildStation && Tool == EWbTool::Station) || (Ck == wbg::CmdKind::BuildDepot && Tool == EWbTool::Depot) || (Ck == wbg::CmdKind::BuildTrack && Tool == EWbTool::Track);
+			if (!bGhostTool) { Glowing(); Why = TEXT("the ghost: its glowing button"); }
 			else if (wbg::CmdKind(Gd.CmdKind) == wbg::CmdKind::BuildDepot) { World(TEXT("ghost:0")); Why = TEXT("the depot's ghost: a click on its tile"); }
 			else
 			{

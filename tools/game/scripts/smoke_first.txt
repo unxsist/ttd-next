@@ -3,24 +3,28 @@
 # another camp, a depot, a tank engine with four log wagons, orders between the two camps, no sawmill). The train says
 # so (the tray's icon, its mark), the guide alone leads to a sawmill (one click on the ghost), timber comes into the
 # stock. Part 2: the own save (C:\ttd\saves\2026-11-23.wbsave on the build PC): the same. Part 3 (3b): the
-# first line on a works map, as a player gets it. Part 0 (3b: the whole first chain built over the guide's ghosts with
-# the real tools: a click on a ghost picks its tool, the drag (or click) over it builds exactly the ghost.
-# tools/game/run.sh first tools/game/scripts/smoke_first.txt --res 3440x1440 [--packaged] ---- Part 0: the whole first
-# chain over the guide's ghosts with the real tools (3b): the station by the camp, the sawmill, its station, the line,
-# the depot; then the train in the depot's panel by its glowing buttons ----
+# first line on a works map, as a player gets it. Part 4 (s3c): a copy of train 1 before Signalling: the reason it
+# waits, in the log and its panel. (s3c: the guide is a log: every check of a pin, a glow, a ghost or the goal row is
+# now a check of the log's lines; the tools are picked from the bar; the guide's plan, never shown, still gives the
+# scripts their drags.) Part 0 (3b: the whole first chain built over the guide's ghosts with the real tools: a click
+# on a ghost picks its tool, the drag (or click) over it builds exactly the ghost. tools/game/run.sh first
+# tools/game/scripts/smoke_first.txt --res 3440x1440 [--packaged] ---- Part 0: the whole first chain over the guide's
+# ghosts with the real tools (3b): the station by the camp, the sawmill, its station, the line, the depot; then the
+# train in the depot's panel by its glowing buttons ----
 world camps 1
 world mines 1
 seed 1
 play
 speed 1
-expect first on
+expect log b_camp open
 expect guide serve_camp
-expect cmdghost station
+expect cmdghost none
+expect pins_edge 0
 chain cam ghost:0 -40 30
 waitsec 2
 jshot n5_first2_station_ghost
 tool none
-xmouse ghost:0
+xmouse ui:tool_station
 wait 4
 xclick
 wait 4
@@ -32,12 +36,14 @@ expect stations 1
 wait 4
 tool none
 wait 4
+expect log b_camp done
+expect log b_mill open
 expect guide place_sawmill
-expect ghost on
+expect ghost off
 chain cam ghost:0 -40 34
 waitsec 2
 jshot n5_first2_sawmill_ghost
-xmouse ghost:0
+xmouse ui:tool_works
 wait 4
 xclick
 wait 4
@@ -52,11 +58,11 @@ wait 4
 tool none
 wait 4
 expect guide serve_works
-expect cmdghost station
+expect cmdghost none
 chain cam ghost:0 -40 30
 waitsec 2
 jshot n5_first2_works_station_ghost
-xmouse ghost:0
+xmouse ui:tool_station
 wait 4
 xclick
 wait 4
@@ -67,12 +73,14 @@ expect stations 2
 wait 4
 tool none
 wait 4
+expect log b_mill done
+expect log b_track open
 expect guide lay_track
-expect cmdghost track
+expect cmdghost none
 chain cam ghost:0 -40 40
 waitsec 2
 jshot n5_first2_line_ghost
-xmouse ghost:0
+xmouse ui:tool_track
 wait 4
 xclick
 wait 4
@@ -83,11 +91,13 @@ wait 4
 tool none
 wait 4
 expect guide build_depot
-expect cmdghost depot
+expect log b_track done
+expect log b_depot open
+expect cmdghost none
 chain cam ghost:0 -40 26
 waitsec 2
 jshot n5_first2_depot_ghost
-xmouse ghost:0
+xmouse ui:tool_depot
 wait 4
 xclick
 wait 4
@@ -102,6 +112,8 @@ wait 4
 tool none
 wait 4
 expect guide buy_train
+expect log b_depot done
+expect log b_train open
 expect cmdghost none
 xmouse ring:0
 xclick
@@ -114,7 +126,6 @@ xmouse ui:buy_0
 xclick
 wait 4
 expect guide add_wagons
-expect glow buy_5
 xmouse ui:buy_5
 xclick
 wait 3
@@ -122,7 +133,8 @@ xclick
 wait 3
 xclick
 wait 3
-expect glow depot_open
+expect log b_train done
+expect log b_orders open
 xmouse ui:depot_open
 xclick
 wait 6
@@ -146,13 +158,16 @@ xclick
 wait 4
 until trouble 1 0 10
 expect trouble 1 none
+expect log b_orders done
+expect log b_planks open
+expect log f_research any
 speed 4
 warp 20
 until stock 1 1 300
 warp 1
 speed 1
 expect stock timber >= 1
-expect first off
+expect log b_planks done
 expect cmdghost none
 waitsec 2
 jshot n5_first2_ghosts_timber
@@ -168,10 +183,8 @@ expect age on
 chain plan pair
 bail
 # ---- the start: the goal card's chain, the station button glows, the camp is ringed ----
-expect first on
+expect log b_camp open
 expect guide serve_camp
-expect glow tool_station
-expect present camp_station
 chain cam plan:pcampa -40 30
 waitsec 1
 jshot n5_first_start
@@ -183,8 +196,9 @@ xdrag plan:pa0 plan:pa1 16
 expect exec_ok
 expect stations 1
 expect guide place_sawmill
-expect ghost on
-expect present works
+expect ghost off
+expect log b_mill open
+expect log_has Place a sawmill
 waitsec 1
 jshot n5_first_ghost_start
 # the player does not take the hint: track along the row, the corner, track to the second camp
@@ -263,14 +277,15 @@ wait 2
 # the logs it will load have nowhere to go: said at once, in the goal card (the train's link red) and as the step
 expect trouble 1 stuck logs
 expect guide cure_works
-expect ghost on
+expect ghost off
 xmouse ui:train_go
 xclick
 wait 4
 speed 1
 until trouble 1 1 40
 expect news stuck
-expect glow tool_works
+expect log train_1 open
+expect log_has no station on its route takes
 chain cam train:1 -40 30
 waitsec 2
 jshot n5_first_alert
@@ -301,7 +316,7 @@ until stock 1 1 300
 warp 1
 speed 1
 expect stock timber >= 1
-expect first off
+expect log b_planks done
 waitsec 2
 jshot n5_first_timber
 # its logs from the second camp go nowhere in turn: the guide says so again; a second sawmill ends it
@@ -311,7 +326,8 @@ until trouble 1 1 300
 warp 1
 speed 1
 expect guide cure_works
-expect ghost on
+expect ghost off
+expect log train_1 open
 wait 10
 xmouse ui:news_stuck
 wait 10
@@ -331,14 +347,13 @@ bail
 loadfile C:/ttd/saves/2026-11-23.wbsave
 waitsec 1
 speed 1
-expect first on
 expect stock timber <= 0
 expect load 1 logs >= 80
 expect trouble 1 stuck logs
 until trouble 1 1 30
 expect news stuck
 expect guide cure_works
-expect present works
+expect log train_1 open
 chain cam train:1 -40 40
 waitsec 2
 jshot n5_first_his_save_alert
@@ -347,7 +362,7 @@ wait 10
 xclick
 wait 10
 expect tool works
-expect ghost on
+expect ghost off
 waitsec 2
 jshot n5_first_his_save_cure
 xmouse ghost:0
@@ -365,7 +380,7 @@ warp 20
 until stock 1 80 300
 warp 1
 expect stock timber >= 80
-expect first off
+expect log train_1 done
 speed 1
 waitsec 2
 jshot n5_first_his_save_timber
@@ -382,9 +397,12 @@ speed 1
 expect works_min 2
 expect locked tool_works
 expect guide serve_camp
-expect cmdghost station
+expect cmdghost none
+expect log b_camp open
 xfollowto first_wait 60
 expect guide first_wait
+expect log b_orders done
+expect log b_planks open
 expect locked tool_works
 expect stations 2
 expect depots 1
@@ -395,4 +413,32 @@ warp 1
 speed 1
 expect stock timber >= 1
 jshot n5_first_works_map_planks
+# ---- Part 4 (s3c, the M16 session): train 1 copied before Signalling, the copy started: it waits in the
+# depot, and the log and the copy's own panel say why and what cures it ----
+speed 4
+until stock 1 125 600
+speed 1
+chain cam train:1 -40 30
+waitsec 1
+speed 0
+wait 2
+xmouse train:1
+wait 2
+xclick
+wait 6
+speed 1
+expect panel train
+xmouse ui:train_clone
+wait 3
+xclick
+wait 8
+expect trains 2
+expect log_has this line can hold one train
+cmd start 2
+waitsec 3
+expect log_has Unlock Signalling in Research
+action open_train_2
+wait 6
+expect panel train
+jshot n5_first_copy_waits_reason
 quit

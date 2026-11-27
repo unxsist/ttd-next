@@ -658,6 +658,21 @@ struct FWbChainLink
 
 /** Show, don't tell: one thing at a time. Button is Pulse(). Nothing nags: a step that was shown for a while with no
  *  answer goes quiet (bQuiet) until something changes. */
+/** s3c (after M16): one line of the log. A goal names the place and the good, never a button; a met
+ *  goal turns into its done form; a fact or an alert says what happened and why. The text is English and is drawn
+ *  through the language table (its patterns translate the names' sentences). */
+struct FWbLogLine
+{
+	FString Key;                // stable: "b_camp", "train_2_waits", "node_7" ...
+	FString Text;               // the line as it reads now (the done form once done)
+	bool bGoal = false;         // a goal (open or done); else a fact or an alert
+	bool bDone = false;
+	bool bAlert = false;        // a wait or a refusal, with its reason
+	double At = 0.0;            // when it came or last changed (the panel's brief mark)
+	FVector Place = FVector::ZeroVector;
+	bool bPlace = false;        // a click moves the camera there
+};
+
 struct FWbGuide
 {
 	FName Step;             // a stable key: "serve_camp", "place_sawmill", "serve_works", "build_depot", "buy_train",
@@ -916,6 +931,16 @@ public:
 
 	// ---- the guide ----
 	const FWbGuide& Guide() const { return GuideV; }
+	/** s3c: the guide's whole knowledge before its leads are taken off (the scripts' plan follows it; nothing on screen). */
+	const FWbGuide& GuideFull() const { return GuideFullV; }
+	/** s3c: the log (oldest first) and how many research things are new to the player (the research button's count). */
+	const TArray<FWbLogLine>& Log() const { return LogV; }
+	int32 ResearchNews() const { return ResearchNewsV; }
+	uint64 LogSerial() const { return LogSerialV; }
+	/** s3c: a refused command's reason, into the log (UWbGame::Exec). */
+	void LogRefusal(const FString& Reason);
+	/** s3c: a waiting train's reason in words (the log, the train's panel, the news): "this line can hold one train ...". */
+	FString TrainWaitReason(uint32 Train) const;
 	// ---- n5-first: trains that cannot do their job ----
 	/** The train's trouble (nullptr when it has none). bShown: held long enough to be told (the tray, the mark). */
 	const FWbTrainTrouble* Trouble(uint32 Train) const { return TroublesV.Find(Train); }
@@ -1079,6 +1104,20 @@ private:
 	TArray<FWbLoadingAt> LoadingV;
 	TArray<FWbPlatformPeople> PlatformsV;
 	FWbGuide GuideV;
+	FWbGuide GuideFullV;                     // s3c: before the leads are taken off
+	TArray<FWbLogLine> LogV;                 // s3c: the log
+	uint64 LogSerialV = 0;                   // s3c: bumped when a line comes (the sound, the panel's mark)
+	int32 BasicsV = 0;                       // s3c: how far the first line's basics are (0: not begun; 99: a grown game)
+	int32 BricksV = 0;                       // s3c: the same for the second age's brick chain
+	bool bLogPrimedV = false, bResearchToldV = false;
+	TSet<uint32> NodesOpenSeenV;             // s3c: nodes the log has announced as open
+	int32 ResearchNewsV = 0;                 // s3c: nodes opened since the research screen was last open (+1 when one can be chosen)
+	TMap<uint32, double> LostSinceV;         // s3c: a train without a way since (held before the log says so)
+	void UpdateLog();
+	void LogPut(const FString& Key, const FString& Text, bool bGoal, bool bAlert, const FVector* Place = nullptr);
+	void LogDone(const FString& Key, const FString& DoneText);
+	FWbLogLine* LogFind(const FString& Key);
+	void StripLeads(FWbGuide& Gd) const;
 	TArray<FWbBuildSite> BuildSitesV;
 	int32 GhostHousesV = 0, MaxWagonsV = 0, MaxStationTilesV = 0;
 	uint32 GhostTownV = 0;

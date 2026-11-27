@@ -28,9 +28,13 @@ wait 3
 expect turn on = 0
 expect screen none
 expect camfocus <= 20
-# s4a-game-c: the guide is the turn's oil lead whole (step, caption, the one pin on the well's station strip, its ghost)
+# s4a-game-c: the guide knows the turn's oil step; s3c (the player after M16, no leads): nothing on the map leads, the log
+# names the age's next goal instead
 expect guide serve_oil
-expect turn3 lead 1
+expect cmdghost none
+expect ghost off
+expect log_has Research goal: Diesel engines
+expect log_has Oil unlocked
 expect pins_safe
 jshot age3_smoke_skipped
 xmouse ui:tool_track

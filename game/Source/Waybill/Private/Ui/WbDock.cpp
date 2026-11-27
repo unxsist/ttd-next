@@ -743,10 +743,10 @@ void FWbPanels::Train(const FWbRect& R, float& Y)
 			TArray<FString> Words, Rows;
 			Tr.ParseIntoArray(Words, TEXT(" "));
 			FString Cur;
+			GWbRawText = true;     // measured as it is: the pieces of a wrap are not texts of their own (no "untranslated" noise)
 			for (const FString& Wd2 : Words) { const FString Try = Cur.IsEmpty() ? Wd2 : Cur + TEXT(" ") + Wd2; if (!Cur.IsEmpty() && D.TextW(Try, Wf) > Wd) { Rows.Add(Cur); Cur = Wd2; } else { Cur = Try; } }
 			if (!Cur.IsEmpty()) { Rows.Add(Cur); }
 			Y += 4.0f;
-			GWbRawText = true;
 			for (const FString& Rw : Rows) { D.TextBox(X, Y, 15.0f, Rw, Wf, D.L.Stamp, Wd + 2.0f, 0.0f); Y += 15.0f; }
 			GWbRawText = false;
 			Y += 4.0f;

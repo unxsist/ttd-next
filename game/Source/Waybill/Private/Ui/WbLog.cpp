@@ -18,6 +18,8 @@ namespace
 	{
 		TArray<FString> Words, Out;
 		S.ParseIntoArray(Words, TEXT(" "));
+		const bool bWasRaw = GWbRawText;
+		GWbRawText = true;     // measured as it is: the pieces of a wrap are not texts of their own (no "untranslated" noise)
 		FString Cur;
 		for (const FString& W : Words)
 		{
@@ -26,6 +28,7 @@ namespace
 			else { Cur = Try; }
 		}
 		if (!Cur.IsEmpty()) { Out.Add(Cur); }
+		GWbRawText = bWasRaw;
 		return Out;
 	}
 }

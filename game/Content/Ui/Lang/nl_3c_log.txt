@@ -211,3 +211,9 @@ nl: Eerste bakstenen gemaakt
 
 en: Place a sawmill near the line from the camp
 nl: Plaats een zagerij bij de lijn vanaf het kamp
+
+# the research card's time left (M16 logged "untranslated (nl): 21 min")
+en: {1#} min
+nl: {1} min
+en: 999+ min
+nl: 999+ min

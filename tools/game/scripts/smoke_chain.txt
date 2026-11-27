@@ -195,7 +195,11 @@ cmd start 2
 speed 4
 until node 0 0 900
 expect node 0 open
-expect node_events_min 1
+# s3c-c (the newcomer's still 08: rings and dust on the map read as a pin): a node that opens draws nothing on the map
+# any more; the log says it and the research button counts it (a check of zero rings needs a check word the staged
+# package lacks: node_events_min can only ask for at least)
+expect log_has Signalling unlocked
+expect research_news 1
 expect news node
 expect unlocked tool_signal
 speed 1

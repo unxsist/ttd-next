@@ -427,6 +427,7 @@ wait 3
 xclick
 wait 8
 expect trains 2
+waitsec 1
 expect log_has this line can hold one train
 cmd start 2
 waitsec 3
@@ -487,9 +488,9 @@ expect exec_ok
 tool none
 wait 4
 cmd start 2
-waitsec 16
+waitsec 3
 expect log pass_2 open
-expect log_has so far, but its trains still cannot pass
+expect log_has The line of train 2 has a second platform at
 expect log_hasnt share its line now
 expect log_reopened_max 0
 action set_lang_nl
@@ -499,6 +500,7 @@ waitsec 2
 jshot pass_nl_2_one_end
 action set_lang_en
 wait 4
+# the second end, the newcomer's second use: the helper at the camp's station
 xmouse ui:tool_signal
 wait 4
 xclick
@@ -507,9 +509,9 @@ xmouse ui:sig_suggest
 wait 3
 xclick
 wait 4
-chain cam log:pass_2 -40 20
+chain cam givesst:logs -40 20
 waitsec 2
-xmouse log:pass_2
+xmouse givesst:logs
 wait 8
 jshot pass_helper_preview_2
 xclick
@@ -523,6 +525,7 @@ waitsec 40
 speed 1
 expect trains_running 2
 expect log pass_2 done
+expect log_has Train 2 runs: two trains share its line now
 expect log train_2 done
 expect log_reopened_max 0
 action set_lang_nl

@@ -274,7 +274,7 @@ void FWbChain::UpdateLog()
 		if (!I.has_engine) { continue; }
 		const FString Kw = FString::Printf(TEXT("train_%u"), I.id);
 		// held in its depot (started, not yet moving out): since when (TrainWaitReason says it after two seconds)
-		if (I.depot && !I.depot_moving && !I.stopped) { HeldSinceV.FindOrAdd(I.id, Now); } else { HeldSinceV.Remove(I.id); }
+		if (I.depot && !I.depot_moving && !I.stopped) { HeldSinceV.FindOrAdd(I.id, Now); HeldTickV.FindOrAdd(I.id, C.tick()); } else { HeldSinceV.Remove(I.id); HeldTickV.Remove(I.id); }
 		FString Why;
 		if (const FWbTrainTrouble* T = TroublesV.Find(I.id))
 		{
@@ -464,14 +464,17 @@ void FWbChain::UpdatePassing(double Now)
 		Places += Loops;
 		// stuck: a train held in its depot eight seconds, or the core's hint that trains of this line wait for each other
 		// (or one waits long); the place the hint asks for is where the line's click goes
-		bool bStuck = false, bP = false; FVector P;
-		for (const wbg::TrainInfo* T : Ln.Trains) { const double* H = HeldSinceV.Find(T->id); bStuck |= !T->stopped && H && Now - *H >= 8.0; }
+		// (a train waiting its turn at a line with a place to pass is no fault: a long wait is 30 s of game time in its
+		// depot; trains that wait for each other are the core's deadlock, 20 s of it)
+		bool bStuck = false, bDeadlock = false, bP = false; FVector P;
+		uint32 Waiter = 0;
+		for (const wbg::TrainInfo* T : Ln.Trains) { const uint64* H = HeldTickV.Find(T->id); if (!T->stopped && H && C.tick() - *H >= 900) { bStuck = true; Waiter = T->id; } }
 		for (const wbg::Hint& H : Hints)
 		{
 			bool bMine = false;
 			for (uint32 Tr : H.trains) { for (const wbg::TrainInfo* T : Ln.Trains) { bMine |= T->id == Tr; } }
 			if (!bMine || !(H.kind == 5 || H.kind == 0 || H.kind == 1)) { continue; }
-			bStuck |= H.kind != 1;
+			if (H.kind == 0) { bStuck = true; bDeadlock = true; }
 			if (H.has_fix && !bP) { bP = true; P = Wb::ToUE(H.fix_x + 0.5, H.fix_y + 0.5, Game->GetLand() ? Game->GetLand()->SurfaceLevel(H.fix_x + 0.5, H.fix_y + 0.5) : 0.0); }
 		}
 		if (!bP && Boxes.Num() >= 2)
@@ -509,9 +512,9 @@ void FWbChain::UpdatePassing(double Now)
 		if (Places == 0) { T = FString::Printf(TEXT("Two trains on one line need a place to pass: build a passing loop or a second platform on the line of train %u"), Id); }
 		else if (!bSignals) { T = FString::Printf(TEXT("The line of train %u has %s: place signals at it, so one train waits there while the other passes"), Id, *Has); }
 		else if (Cp && Cp->stopped) { T = FString::Printf(TEXT("Start train %u: its line has a place to pass now"), Cp->id); }
-		else if (bStuck) { T = FString::Printf(TEXT("The line of train %u has %s so far, but its trains still cannot pass: add another place to pass further along the line"), Id, *Has); }
-		else if (L) { T = L->Text; }     // started a moment ago: the words stay until it is plain
-		else { T = FString::Printf(TEXT("Start train %u: its line has a place to pass now"), Id); }
+		else if (bDeadlock) { T = FString::Printf(TEXT("The line of train %u has %s so far, but its trains wait for each other: add another place to pass further along the line"), Id, *Has); }
+		else if (bStuck) { T = FString::Printf(TEXT("The line of train %u has %s so far, but train %u still waits in its depot: add another place to pass further along the line"), Id, *Has, Waiter); }
+		else { T = FString::Printf(TEXT("The line of train %u has %s now"), Id, *Has); }     // its trains take turns there, or soon pass
 		LogPut(Kp, T, true, false, bP ? &P : nullptr);
 	}
 }

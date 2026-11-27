@@ -341,3 +341,12 @@ nl: IJzererts gemaakt
 
 en: The line of train {1#} has {2}: place signals at it, so one train waits there while the other passes
 nl: De lijn van trein {1} heeft {2}: plaats er seinen bij, zodat de ene trein daar wacht terwijl de andere passeert
+
+en: The line of train {1#} has {2} now
+nl: De lijn van trein {1} heeft nu {2}
+
+en: The line of train {1#} has {2} so far, but train {3#} still waits in its depot: add another place to pass further along the line
+nl: De lijn van trein {1} heeft nu {2}, maar trein {3} wacht nog in de remise: maak verderop op de lijn nog een plek om te passeren
+
+en: The line of train {1#} has {2} so far, but its trains wait for each other: add another place to pass further along the line
+nl: De lijn van trein {1} heeft nu {2}, maar de treinen wachten op elkaar: maak verderop op de lijn nog een plek om te passeren

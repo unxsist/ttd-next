@@ -1118,6 +1118,7 @@ private:
 	int32 LogReopenedV = 0;                  // lines that went from done back to open (scripts: no flipping)
 	TMap<uint32, double> ClearSinceV;
 	TMap<uint32, double> HeldSinceV;
+	TMap<uint32, uint64> HeldTickV;          // the same in game ticks (a long wait: 30 s of game time)
 	TMap<uint32, double> BriefSinceV;       // since when a train waits at a red signal or behind another (said after 20 s)
 	double PassAtV = 0.0;
 	TMap<uint32, double> PassRunSinceV;      // per line (its copy's id): since when all its trains run

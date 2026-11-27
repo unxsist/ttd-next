@@ -1,0 +1,100 @@
+# s3c-track-d (the newcomer's "Confusing" 4, the notes of step 3c-newcomer): a train's panel opens at one place, and its
+# row of actions (Start, turn, depot, follow, Copy) keeps its place when stops are added: two trains, by the real
+# pointer; Start's place marked on the first train's panel with no stops, checked after two stops are added, and on the
+# second train's panel (opened from the trains' list, the first one's panel from its depot).
+#   tools/game/run.sh s3c-panel tools/game/scripts/train_panel_place.txt --res 3440x1440
+world towns 0
+world rivers 0
+seed 1
+sandbox on
+play
+speed 0
+cam 51.5 21 -30 26
+wait 30
+tool station
+xdrag tile:44.5,20.5 tile:47.5,20.5 20
+xdrag tile:56.5,20.5 tile:59.5,20.5 20
+tool track
+xdrag tile:48.5,20.5 tile:55.5,20.5 20
+tool depot
+xmouse tile:50.5,21.3
+wait 4
+xclick
+expect depots 1
+tool none
+waitsec 0.5
+# ---- the first train: bought, its panel from the depot, no stops yet ----
+xmouse tile:50.5,21.5
+xclick
+expect panel depot
+xmouse ui:depot_new
+xclick
+wait 4
+xmouse ui:buy_0
+xclick
+xmouse ui:buy_1
+xclick
+expect trains 1
+xmouse ui:depot_open
+xclick
+wait 6
+expect panel train
+mark ui train_go
+mark ui train_clone
+jshot tp_01_train1_no_stops
+# ---- two stops added: Start and Copy stay ----
+xmouse ui:order_add
+xclick
+xmouse tile:45.5,20.5
+wait 3
+xclick
+xmouse tile:58.5,20.5
+wait 3
+xclick
+expect orders 1 2
+xkey Escape
+wait 4
+expect panel train
+expect ui_at train_go
+expect ui_at train_clone
+jshot tp_02_train1_two_stops
+# ---- the second train, its panel from the trains' list: the same place ----
+xkey Escape
+wait 4
+xmouse tile:50.5,21.5
+xclick
+expect panel depot
+xmouse ui:depot_new
+xclick
+wait 4
+xmouse ui:buy_0
+xclick
+expect trains 2
+xkey Escape
+wait 4
+xmouse ui:trains
+xclick
+wait 6
+xmouse ui:open_train_2
+xclick
+wait 6
+expect panel train
+expect ui_at train_go
+expect ui_at train_clone
+jshot tp_03_train2
+# ---- and a stop added to it, then removed ----
+xmouse ui:order_add
+xclick
+xmouse tile:45.5,20.5
+wait 3
+xclick
+xkey Escape
+wait 4
+expect ui_at train_go
+xmouse ui:order_del
+xclick
+wait 4
+expect ui_at train_go
+expect ui_at train_clone
+jshot tp_04_train2_stop_removed
+quit

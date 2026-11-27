@@ -172,6 +172,10 @@ bool FWbChain::ScriptTile(const FString& Tok, FVector2D& Out) const
 		if (!GuideFullV.bGhost && GuideFullV.CmdKind == 0) { return false; }
 		const FIntRect& R = GuideFullV.bGhost ? GuideFullV.GhostTiles : GuideFullV.CmdTiles;     // round 2: or the station, line or depot
 		Out = FVector2D((R.Min.X + R.Max.X) * 0.5, (R.Min.Y + R.Max.Y) * 0.5);
+		// s3c-track-d: a works' ghost: the middle of the tile the Works tool must hover to place exactly that footprint
+		// (FWbTools::WorksTiles centres it on the hovered tile); the footprint's own middle lies on a tile edge for an even
+		// side, and a pixel's change of the camera put the works a tile off (smoke_first's second sawmill, 62,88 for 63,88)
+		if (GuideFullV.bGhost && R.Width() > 0 && R.Height() > 0) { Out = FVector2D(R.Min.X + (R.Width() - 1) / 2 + 0.5, R.Min.Y + (R.Height() - 1) / 2 + 0.5); }
 		return true;
 	}
 	if (Tok.StartsWith(TEXT("station:")))     // n5-first: a station's platforms, their middle (station:<id>)

@@ -1,0 +1,80 @@
+# s3c-track-d: a click on each part of a used save card (the age plate, the time played, the date, the stock row, the
+# name on the picture) in the save window: each must ask to write over it, none may close the window having done nothing
+#   tools/game/run.sh s3c-savep tools/game/scripts/save_card_parts.txt --res 3440x1440
+world towns 0
+world rivers 0
+seed 1
+play
+speed 0
+wait 20
+xkey S ctrl shift
+wait 10
+xmouse ui:saves_pick_3
+xclick
+wait 8
+expect save slot_0 used
+jshot svp_00
+xmouse 762 796
+wait 4
+xclick
+wait 6
+expect saves_ui open
+expect saves_ui ask 3
+jshot svp_01_age_plate
+xkey Escape
+wait 4
+xmouse 850 796
+wait 4
+xclick
+wait 6
+expect saves_ui open
+expect saves_ui ask 3
+jshot svp_02_time
+xkey Escape
+wait 4
+xmouse 1040 796
+wait 4
+xclick
+wait 6
+expect saves_ui open
+expect saves_ui ask 3
+xkey Escape
+wait 4
+xmouse 760 842
+wait 4
+xclick
+wait 6
+expect saves_ui open
+expect saves_ui ask 3
+jshot svp_03_stock
+xkey Escape
+wait 4
+xmouse 780 746
+wait 4
+xclick
+wait 6
+expect saves_ui open
+expect saves_ui ask 3
+jshot svp_04_name
+xkey Escape
+wait 4
+# ---- clicks just off a card: a gap between cards, the window's head, the dimmed screen round it: nothing happens ----
+xmouse 1120 700
+wait 3
+xclick
+wait 6
+expect saves_ui open
+expect saves_ui noask
+xmouse 1700 505
+wait 3
+xclick
+wait 6
+expect saves_ui open
+xmouse 2000 1200
+wait 3
+xclick
+wait 6
+expect saves_ui open
+expect save slot_0 used
+jshot svp_05_after_off_clicks
+quit

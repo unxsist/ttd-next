@@ -582,7 +582,10 @@ void FWbPanels::Train(const FWbRect& R, float& Y)
 	Y += 26.0f;
 	// the route
 	const std::vector<wbg::Order> O = C.orders(T.id);
-	if (O.size() >= 2) { Route(X, Y, Wd, T, O); Y += O.size() == 2 ? 34.0f : 44.0f; }
+	// s3c-track-d (the newcomer: Start and Copy moved under the pointer as stops were added): the route's room is kept
+	// whether it has two stops, more, or none yet, so nothing under it moves when the first stops are added
+	if (O.size() >= 2) { Route(X, Y, Wd, T, O); }
+	Y += 44.0f;
 	Y += 4.0f;
 	// the facts: speed, power, weight
 	{
@@ -649,6 +652,46 @@ void FWbPanels::Train(const FWbRect& R, float& Y)
 		}
 		Y += 26.0f + 8.0f;
 	}
+	// the round buttons: stop or start, turn, to the depot, follow, clone. s3c-track-d (the newcomer: three clicks on
+	// Start and Copy hit "+" or nothing): above the orders, so a stop added or removed never moves them; everything
+	// above them has a fixed height
+	D.Leader(X, X + Wd, Y);     // ticket: a dotted rule (else the hair line)
+	Y += 10.0f;
+	{
+		const bool bStopped = T.stopped || T.depot != 0;
+		const float Rr = D.L.RoundSmall * 0.5f, Step = (Wd - 2 * Rr) / 4.0f;
+		const float Cy = Y + Rr;
+		// running: a red stop square; stopped: a teal play
+		const FWbCol GoInk = bStopped ? D.L.Accent : D.L.Neg;
+		Round(FName(TEXT("train_go")), X + Rr, Cy, Rr, bStopped ? FName(TEXT("play")) : FName(TEXT("stop_square")), false, true, bStopped ? TEXT("Start") : TEXT("Stop"), TEXT("Enter"), &GoInk);
+		Round(FName(T.depot ? TEXT("off_turn") : TEXT("train_turn")), X + Rr + Step, Cy, Rr, TEXT("rotate"), false, !T.depot, TEXT("Turn round"));
+		Round(FName(T.depot ? TEXT("off_depot") : TEXT("train_depot")), X + Rr + 2 * Step, Cy, Rr, TEXT("depot"), T.status == wbg::TrainStatus::HeadingDepot, !T.depot, TEXT("Send to depot"));
+		Round(FName(T.depot ? TEXT("off_follow") : TEXT("train_follow")), X + Rr + 3 * Step, Cy, Rr, TEXT("eye"), Game->bFollow, !T.depot, TEXT("Follow"));
+		Round(FName(TEXT("train_clone")), X + Rr + 4 * Step, Cy, Rr, TEXT("clone"), false, true, TEXT("Clone"));
+		Y += 2 * Rr + 4.0f;
+		// s3c (M16: train 2 copied before Signalling, Start pressed three times, no reason on the screen): a train that
+		// waits says why right under its Start, in the words of the log
+		const FString Why = Game->Chain().TrainWaitReason(T.id);
+		if (!Why.IsEmpty())
+		{
+			const FWbFont Wf = D.L.Name(11.5f);
+			const FString Tr = WbT(Why);
+			TArray<FString> Words, Rows;
+			Tr.ParseIntoArray(Words, TEXT(" "));
+			FString Cur;
+			GWbRawText = true;     // measured as it is: the pieces of a wrap are not texts of their own (no "untranslated" noise)
+			for (const FString& Wd2 : Words) { const FString Try = Cur.IsEmpty() ? Wd2 : Cur + TEXT(" ") + Wd2; if (!Cur.IsEmpty() && D.TextW(Try, Wf) > Wd) { Rows.Add(Cur); Cur = Wd2; } else { Cur = Try; } }
+			if (!Cur.IsEmpty()) { Rows.Add(Cur); }
+			Y += 4.0f;
+			for (const FString& Rw : Rows) { D.TextBox(X, Y, 15.0f, Rw, Wf, D.L.Stamp, Wd + 2.0f, 0.0f); Y += 15.0f; }
+			GWbRawText = false;
+			Y += 4.0f;
+		}
+		PayRow(FName(TEXT("train_clone")), X, Wd, X + Rr + 4 * Step, Y);
+	}
+	Y += 6.0f;
+	D.Leader(X, X + Wd, Y);
+	Y += 10.0f;
 	// the orders: the station's picture, its name, the flags (full load, non-stop) that are clicked to toggle
 	const bool bPicking = Game->Tools().GetTool() == EWbTool::Pick;
 	if (O.size() > 0)
@@ -717,41 +760,6 @@ void FWbPanels::Train(const FWbRect& R, float& Y)
 		Round(FName(O.empty() ? TEXT("off_skip") : TEXT("order_skip")), X + Wd - 3 * Rr - 10.0f, Cy, Rr, TEXT("fast"), false, !O.empty(), TEXT("Skip to the next order"));
 		Round(FName(O.empty() ? TEXT("off_del") : TEXT("order_del")), X + Wd - Rr, Cy, Rr, TEXT("trash"), false, !O.empty(), TEXT("Delete order"), TEXT("Del"));
 		Y += 2 * Rr + 10.0f;
-	}
-	// the round buttons: stop or start, turn, to the depot, follow, clone
-	D.Leader(X, X + Wd, Y);     // ticket: a dotted rule (else the hair line)
-	Y += 10.0f;
-	{
-		const bool bStopped = T.stopped || T.depot != 0;
-		const float Rr = D.L.RoundSmall * 0.5f, Step = (Wd - 2 * Rr) / 4.0f;
-		const float Cy = Y + Rr;
-		// running: a red stop square; stopped: a teal play
-		const FWbCol GoInk = bStopped ? D.L.Accent : D.L.Neg;
-		Round(FName(TEXT("train_go")), X + Rr, Cy, Rr, bStopped ? FName(TEXT("play")) : FName(TEXT("stop_square")), false, true, bStopped ? TEXT("Start") : TEXT("Stop"), TEXT("Enter"), &GoInk);
-		Round(FName(T.depot ? TEXT("off_turn") : TEXT("train_turn")), X + Rr + Step, Cy, Rr, TEXT("rotate"), false, !T.depot, TEXT("Turn round"));
-		Round(FName(T.depot ? TEXT("off_depot") : TEXT("train_depot")), X + Rr + 2 * Step, Cy, Rr, TEXT("depot"), T.status == wbg::TrainStatus::HeadingDepot, !T.depot, TEXT("Send to depot"));
-		Round(FName(T.depot ? TEXT("off_follow") : TEXT("train_follow")), X + Rr + 3 * Step, Cy, Rr, TEXT("eye"), Game->bFollow, !T.depot, TEXT("Follow"));
-		Round(FName(TEXT("train_clone")), X + Rr + 4 * Step, Cy, Rr, TEXT("clone"), false, true, TEXT("Clone"));
-		Y += 2 * Rr + 4.0f;
-		// s3c (M16: train 2 copied before Signalling, Start pressed three times, no reason on the screen): a train that
-		// waits says why right under its Start, in the words of the log
-		const FString Why = Game->Chain().TrainWaitReason(T.id);
-		if (!Why.IsEmpty())
-		{
-			const FWbFont Wf = D.L.Name(11.5f);
-			const FString Tr = WbT(Why);
-			TArray<FString> Words, Rows;
-			Tr.ParseIntoArray(Words, TEXT(" "));
-			FString Cur;
-			GWbRawText = true;     // measured as it is: the pieces of a wrap are not texts of their own (no "untranslated" noise)
-			for (const FString& Wd2 : Words) { const FString Try = Cur.IsEmpty() ? Wd2 : Cur + TEXT(" ") + Wd2; if (!Cur.IsEmpty() && D.TextW(Try, Wf) > Wd) { Rows.Add(Cur); Cur = Wd2; } else { Cur = Try; } }
-			if (!Cur.IsEmpty()) { Rows.Add(Cur); }
-			Y += 4.0f;
-			for (const FString& Rw : Rows) { D.TextBox(X, Y, 15.0f, Rw, Wf, D.L.Stamp, Wd + 2.0f, 0.0f); Y += 15.0f; }
-			GWbRawText = false;
-			Y += 4.0f;
-		}
-		PayRow(FName(TEXT("train_clone")), X, Wd, X + Rr + 4 * Step, Y);
 	}
 }
 
@@ -1648,7 +1656,9 @@ void FWbPanels::Dock()
 	if (Game->Chain().IsResearchOpen()) { Research(); return; }     // the tree covers the panel
 	if (Game->Panel == EWbPanel::None) { return; }
 	// on the right edge, a little above the middle, under the icon tray (as the mock-up)
-	FWbRect R(H.W - DockW - D.L.Margin, FMath::Max(H.BarBottom + 8.0f, 300.0f), DockW, 0.0f);
+	// (s3c-track-d: 26 px higher than before, the room the train card's fixed action row added above its orders, so a
+	// two-stop train's card ends where it did and covers no more of the map)
+	FWbRect R(H.W - DockW - D.L.Margin, FMath::Max(H.BarBottom + 8.0f, 274.0f), DockW, 0.0f);
 	// 3b (M14's open point, the newcomer's finding 8): the depot's panel opens beside its depot, not at the far right of
 	// a wide screen: just right of it (left of it near the right edge), where it was when it opened (it does not follow
 	// the camera after)
@@ -1657,7 +1667,8 @@ void FWbPanels::Dock()
 		// s3b-game-c (the blind tester: the train's panel always at the screen's right edge): a train's panel opens beside
 		// where its engine stood when it was opened, as a depot's does beside its depot
 		const bool bDepotNear = Game->Panel == EWbPanel::Depot && FWbTune::Get().F(TEXT("ui.depot_panel_near"), 1.0f) > 0.5f;
-		const bool bTrainNear = Game->Panel == EWbPanel::Train && FWbTune::Get().F(TEXT("ui.train_panel_near"), 1.0f) > 0.5f;
+		// s3c-track-d (the newcomer: "opens at a different place each time"): a train's panel opens at the dock's one place
+		const bool bTrainNear = Game->Panel == EWbPanel::Train && FWbTune::Get().F(TEXT("ui.train_panel_near"), 0.0f) > 0.5f;
 		if ((bDepotNear || bTrainNear) && Game->GetRig())
 		{
 			const uint32 Key = Game->PanelId | (bTrainNear ? 0x80000000u : 0u);

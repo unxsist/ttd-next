@@ -95,6 +95,7 @@ private:
 	TArray<FString> Log;
 	int32 Failed = 0;
 	TMap<FString, uint64> Hashes;
+	TMap<FString, FVector2f> UiMarks;     // s3c-track-d: `mark ui ID` (a control's place on screen) for `expect ui_at ID`
 	TMap<uint32, FVector> TrainMarks;
 	bool bTrainMark = false;
 	// a drag in progress

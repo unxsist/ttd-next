@@ -108,6 +108,15 @@ void FWbScript::Expect(const TArray<FString>& A)
 	if (W == TEXT("control")) { FVector2f P; const bool bOn = A.Num() > 2 && Game->Hud().ControlAt(FName(*A[2]), P); Check(bOn, Line, bOn ? TEXT("on screen") : TEXT("not on screen")); return; }     // step 3 round 2: expect control ID
 	if (W == TEXT("tick")) { Check(true, Line, FString::Printf(TEXT("tick %llu"), (unsigned long long)C.tick())); }     // playtest: the game's time (30 ticks a second) for pacing
 	else if (W == TEXT("exec_ok")) { Check(T.bLastExecOk, Line, T.bLastExecOk ? TEXT("ok") : FString(UTF8_TO_TCHAR(T.LastExec.text.c_str()))); }
+	else if (W == TEXT("exec_loose") || W == TEXT("preview_loose"))     // s3c-track: expect exec_loose|preview_loose N: the added pieces' ends meeting nothing
+	{
+		const bool bEx = W == TEXT("exec_loose");
+		const bool bHave = bEx ? T.bLastExecOk : (T.bHasPreview && T.bPreviewOk);
+		const wbg::Result& R = bEx ? T.LastExec : T.Preview;
+		const int32 N = bHave ? T.LooseEnds(R) : -1;
+		FString Ps; for (const wbg::PieceRef& P : R.pieces_added) { Ps += FString::Printf(TEXT(" %d,%d:%d"), P.x, P.y, int32(P.piece)); }
+		Check(bHave && N == I(2), Line, FString::Printf(TEXT("%d loose ends, added%s"), N, *Ps));
+	}
 	else if (W == TEXT("exec_refused")) { Check(!T.bLastExecOk, Line, T.bLastExecOk ? TEXT("ok") : FString(UTF8_TO_TCHAR(T.LastExec.text.c_str()))); }
 	else if (W == TEXT("hash") || W == TEXT("hash_not"))
 	{

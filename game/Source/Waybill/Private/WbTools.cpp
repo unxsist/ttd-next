@@ -172,16 +172,11 @@ bool FWbTools::CommandNow(wbg::Cmd& C, TArray<wbg::PieceRef>& ExtraRed) const
 		if (bDragging && !(bRem && Tx == DragStart.X && Ty == DragStart.Y))
 		{
 			C.x = DragStart.X; C.y = DragStart.Y; C.x1 = Tx; C.y1 = Ty;
-			// step 3 round 2 (the newcomer's finding 2): a drag that ends within a tile of a platform's open end joins it
-			if (!bRem)
-			{
-				for (const FOpenEnd& E : OpenEnds())
-				{
-					if (FMath::Max(FMath::Abs(E.Tile.X - Tx), FMath::Abs(E.Tile.Y - Ty)) <= 1 && E.Tile != DragStart) { C.x1 = E.Tile.X; C.y1 = E.Tile.Y; break; }
-				}
-				if (C.x1 != Tx || C.y1 != Ty) { C.piece = Core.drag_piece(DragStart.X, DragStart.Y, DragFx, DragFy, C.x1, C.y1); return true; }
-			}
 			C.piece = Core.drag_piece(DragStart.X, DragStart.Y, DragFx, DragFy, Tx, Ty);
+			// step 3 round 2 (the newcomer's finding 2) and s3c-track (the M16 video): a drag that starts or ends on or
+			// beside track, or within a tile of a platform's open end, joins it: of the commands of the same intent the one
+			// leaving the fewest loose ends (JoinTrack); never a stub beside the track
+			if (!bRem) { JoinTrack(C, DragStart, FIntPoint(Tx, Ty)); }
 		}
 		else
 		{
@@ -1008,7 +1003,10 @@ const TArray<FWbTools::FOpenEnd>& FWbTools::OpenEnds() const
 				if (N.X < 0 || N.Y < 0 || N.X >= C.width() || N.Y >= C.height()) { continue; }
 				const wbg::Tile T = C.tile(N.X, N.Y);
 				if (T.station || T.depot || T.house || T.works) { continue; }
-				if (T.pieces & (P.axis == 0 ? 0x1 : 0x2)) { continue; }     // track along the axis there: joined
+				// track there meeting the platform's end (s3c-track: a corner piece counts too; the staircase into the platform
+				// was taken for an open end, and every drag near it was pulled onto it)
+				const uint8 Meets = D.X < 0 ? uint8((1 << 0) | (1 << 3) | (1 << 5)) : D.X > 0 ? uint8((1 << 0) | (1 << 2) | (1 << 4)) : D.Y < 0 ? uint8((1 << 1) | (1 << 4) | (1 << 5)) : uint8((1 << 1) | (1 << 2) | (1 << 3));
+				if (T.pieces & Meets) { continue; }
 				bool bHave = false;
 				for (const FOpenEnd& E : OpenEndsV) { bHave |= E.Tile == N; }
 				if (!bHave) { OpenEndsV.Add({ N, D }); }
@@ -1016,4 +1014,140 @@ const TArray<FWbTools::FOpenEnd>& FWbTools::OpenEnds() const
 		}
 	}
 	return OpenEndsV;
+}
+
+namespace WbJoin
+{
+	// edges: 0 W (x-1), 1 E (x+1), 2 S (y-1), 3 N (y+1); a piece's two edges (WE, SN, SW, SE, NW, NE)
+	static const uint8 PieceEdges[6] = { 0x3, 0xC, 0x5, 0x6, 0x9, 0xA };
+	static const FIntPoint EdgeStep[4] = { FIntPoint(-1, 0), FIntPoint(1, 0), FIntPoint(0, -1), FIntPoint(0, 1) };
+	static uint8 EdgesOf(uint8 Pieces) { uint8 M = 0; for (int32 P = 0; P < 6; ++P) { if (Pieces & (1 << P)) { M |= PieceEdges[P]; } } return M; }
+}
+
+int32 FWbTools::LooseEnds(const wbg::Result& R) const
+{
+	// the ends of the pieces a command adds that meet nothing: no piece (there or added) on the other side's facing edge,
+	// no platform along that way, no depot, bridge end or tunnel mouth
+	const wbg::Core& Core = Game->Core();
+	if (PlatformRev != Core.revision())
+	{
+		PlatformRev = Core.revision(); PlatformAxis.Reset();
+		for (const wbg::StationView& V : Core.station_views()) { for (const wbg::PlatformView& P : V.tiles) { PlatformAxis.Add(FIntPoint(P.x, P.y), P.axis); } }
+	}
+	TMap<FIntPoint, uint8> Added;
+	for (const wbg::PieceRef& P : R.pieces_added) { Added.FindOrAdd(FIntPoint(P.x, P.y)) |= uint8(1 << P.piece); }
+	int32 Loose = 0;
+	for (const wbg::PieceRef& P : R.pieces_added)
+	{
+		for (int32 E = 0; E < 4; ++E)
+		{
+			if (!(WbJoin::PieceEdges[P.piece] & (1 << E))) { continue; }
+			const FIntPoint N = FIntPoint(P.x, P.y) + WbJoin::EdgeStep[E];
+			if (N.X < 0 || N.Y < 0 || N.X >= Core.width() || N.Y >= Core.height()) { ++Loose; continue; }
+			const wbg::Tile T = Core.tile(N.X, N.Y);
+			const uint8 Facing = uint8(1 << (E ^ 1));
+			if (WbJoin::EdgesOf(uint8(T.pieces | Added.FindRef(N))) & Facing) { continue; }
+			if (const int32* Ax = PlatformAxis.Find(N)) { if ((*Ax == 0) == (E < 2)) { continue; } }
+			if (T.depot || T.bridge_head || T.tunnel_mouth) { continue; }
+			++Loose;
+		}
+	}
+	return Loose;
+}
+
+bool FWbTools::JoinTrack(wbg::Cmd& C, const FIntPoint& S, const FIntPoint& E) const
+{
+	// s3c-track (the TTD test): dragging track onto or beside track joins them with points wherever the pieces can share
+	// the tile; never a piece meeting nothing when the drag ends on or beside track. The drag's own command stands unless
+	// another of the same intent leaves fewer loose ends: the other phase of a diagonal, the run a tile shorter or longer
+	// at its end, the end pulled onto a platform's open end within a tile, and for a short drag (two tiles at most) one
+	// piece on the start or the end tile. Asked of the core (test); kept while the drag and the map stay the same.
+	const wbg::Core& Core = Game->Core();
+	auto HasTrackNear = [&](const FIntPoint& P)
+	{
+		for (int32 Dy = -1; Dy <= 1; ++Dy) { for (int32 Dx = -1; Dx <= 1; ++Dx)
+		{
+			const int32 X = P.X + Dx, Y = P.Y + Dy;
+			if (X < 0 || Y < 0 || X >= Core.width() || Y >= Core.height()) { continue; }
+			const wbg::Tile T = Core.tile(X, Y);
+			if (T.pieces || T.station || T.depot) { return true; }
+		} }
+		return false;
+	};
+	if (!HasTrackNear(S) && !HasTrackNear(E)) { return false; }
+	const uint64 Key = (uint64(uint16(S.X)) << 48) ^ (uint64(uint16(S.Y)) << 32) ^ (uint64(uint16(E.X)) << 16) ^ uint64(uint16(E.Y)) ^ (uint64(C.piece) << 60);
+	if (Key == JoinKey && JoinRev == Core.revision()) { if (bJoinChanged) { C = JoinCmd; } return bJoinChanged; }
+	JoinKey = Key; JoinRev = Core.revision(); bJoinChanged = false;
+	const wbg::Cmd Base = C;
+	// (a candidate keeps to the drag: every piece it adds within the drag's box and a tile round it; a lone piece faces
+	// the way the drag goes; moving its start or end costs a little, so the drag's own ends win a tie)
+	const FIntRect Box(FMath::Min(S.X, E.X) - 1, FMath::Min(S.Y, E.Y) - 1, FMath::Max(S.X, E.X) + 2, FMath::Max(S.Y, E.Y) + 2);
+	const FIntPoint DirD(FMath::Sign(E.X - S.X), FMath::Sign(E.Y - S.Y));
+	auto Score = [&](const wbg::Cmd& X, int32& Out) -> bool
+	{
+		const wbg::Result R = Core.test(X);
+		if (!R.ok || R.pieces_added.empty()) { return false; }
+		for (const wbg::PieceRef& Pr : R.pieces_added) { if (!Box.Contains(FIntPoint(Pr.x, Pr.y))) { return false; } }
+		if (R.pieces_added.size() == 1 && DirD != FIntPoint(0, 0))
+		{
+			const uint8 Ed = WbJoin::PieceEdges[R.pieces_added[0].piece];
+			const bool bFaces = (DirD.X < 0 && (Ed & 0x1)) || (DirD.X > 0 && (Ed & 0x2)) || (DirD.Y < 0 && (Ed & 0x4)) || (DirD.Y > 0 && (Ed & 0x8));
+			if (!bFaces) { return false; }
+		}
+		const int32 Moved = (X.x != Base.x || X.y != Base.y ? 10 : 0) + (X.x1 != Base.x1 || X.y1 != Base.y1 ? 5 : 0);
+		Out = LooseEnds(R) * 100 + Moved + int32(R.pieces_added.size());
+		return true;
+	};
+	int32 BaseScore = INT32_MAX;
+	const bool bBaseOk = Score(Base, BaseScore);
+	TArray<wbg::Cmd> Cands;
+	auto Add = [&](const FIntPoint& A, const FIntPoint& B, uint8 Piece) { wbg::Cmd X = Base; X.x = A.X; X.y = A.Y; X.x1 = B.X; X.y1 = B.Y; X.piece = Piece; Cands.Add(X); };
+	// the run's ends a tile either way: the start a tile on towards the end (beyond the track pressed on: a passing
+	// loop's end, a second platform's), the end a tile short, beyond, or across (onto the track beside it); each with
+	// both phases of a diagonal
+	const FIntPoint Dir(FMath::Sign(E.X - S.X), FMath::Sign(E.Y - S.Y));
+	auto OtherOf = [](uint8 Q) { return uint8(Q == wbg::PieceSE ? wbg::PieceNW : Q == wbg::PieceNW ? wbg::PieceSE : Q == wbg::PieceSW ? wbg::PieceNE : Q == wbg::PieceNE ? wbg::PieceSW : Q); };
+	TArray<FIntPoint> Starts = { S }, Ends = { E };
+	if (Dir != FIntPoint(0, 0))
+	{
+		for (const FIntPoint& D : { Dir, FIntPoint(Dir.X, 0), FIntPoint(0, Dir.Y) }) { if (D != FIntPoint(0, 0)) { Starts.AddUnique(S + D); } }
+		for (const FIntPoint& D : { Dir, FIntPoint(-Dir.X, -Dir.Y), FIntPoint(Dir.X, 0), FIntPoint(0, Dir.Y), FIntPoint(-Dir.X, 0), FIntPoint(0, -Dir.Y) }) { if (D != FIntPoint(0, 0)) { Ends.AddUnique(E + D); } }
+	}
+	for (const FOpenEnd& O : OpenEnds())
+	{
+		// the end pulled onto a platform's open end within a tile (step 3 round 2's join, now one candidate among others)
+		if (FMath::Max(FMath::Abs(O.Tile.X - E.X), FMath::Abs(O.Tile.Y - E.Y)) <= 1) { Ends.AddUnique(O.Tile); }
+	}
+	for (const FIntPoint& A : Starts)
+	{
+		for (const FIntPoint& B : Ends)
+		{
+			if (A == B && (A != S || B != E)) { continue; }
+			if (A == S && B == E) { if (Base.piece >= wbg::PieceSW) { Add(S, E, OtherOf(Base.piece)); } continue; }
+			const uint8 Q = Core.drag_piece(A.X, A.Y, DragFx, DragFy, B.X, B.Y);
+			Add(A, B, Q);
+			if (Q >= wbg::PieceSW) { Add(A, B, OtherOf(Q)); }
+			// a short step (two tiles at most) may be a corner pair even where the drag reads straight: a passing loop's
+			// end steps one row across onto the line beside it
+			if (FMath::Max(FMath::Abs(B.X - A.X), FMath::Abs(B.Y - A.Y)) <= 2 && A != B) { for (uint8 Cq = wbg::PieceSW; Cq <= wbg::PieceNE; ++Cq) { if (Cq != Q && Cq != OtherOf(Q)) { Add(A, B, Cq); } } }
+		}
+	}
+	// a short drag: one piece on the start tile or on the end tile, of any of the six
+	if (FMath::Max(FMath::Abs(E.X - S.X), FMath::Abs(E.Y - S.Y)) <= 2)
+	{
+		for (uint8 Q = 0; Q < 6; ++Q) { Add(S, S, Q); if (E != S) { Add(E, E, Q); } }
+	}
+	int32 Best = bBaseOk ? BaseScore : INT32_MAX;
+	const int32 BaseLoose = bBaseOk ? BaseScore / 100 : INT32_MAX;
+	for (const wbg::Cmd& X : Cands)
+	{
+		int32 Sc = 0;
+		if (!Score(X, Sc)) { continue; }
+		// only fewer loose ends wins over the drag's own command (a piece more or less alone never does); when the drag's
+		// own is refused, only a clean join (no loose end) stands in for it: else its refusal and reason show
+		if (!bBaseOk && Sc / 100 > 0) { continue; }
+		if (Sc / 100 < BaseLoose && Sc < Best) { Best = Sc; JoinCmd = X; bJoinChanged = true; }
+	}
+	if (bJoinChanged) { C = JoinCmd; }
+	return bJoinChanged;
 }

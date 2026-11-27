@@ -286,6 +286,11 @@ private:
 	// ---- ui-alive (n3): flights, flourishes, what changed since last frame (Ui/WbAlive.cpp) ----
 	struct FFly { FName Picture; FVector2f From, To; float Size = 26.0f, Age = 0.0f, Delay = 0.0f, Dur = 0.55f; uint64 Bump = 0; int32 Good = -1; int32 Amount = 0; bool bIn = true; bool bWorldTo = false; FVector World = FVector::ZeroVector; float Arc = 0.0f; float Swoop = 0.0f; /* > 0: it comes into (or leaves) the chip from below by this much */ };
 	TArray<FFly> Flies;
+	/** s3c-track (the M16 note: "the animation for goods coming out of factories ... is distracting; just a little counter
+	 *  above the production site"): what a works made, or a station unloaded into the stock, shows as a small tag over
+	 *  the place (the good's picture and "+N"), appearing with each batch and fading where it is; no flight. */
+	struct FMadeTag { int32 Good = -1; FName Picture; int32 Count = 0; FVector World = FVector::ZeroVector; float Age = 0.0f; };
+	TArray<FMadeTag> MadeTags;
 	struct FPuff { FVector2f At; float Age = 0.0f; };
 	TArray<FPuff> Puffs;                   // where a paid good landed: a small ring
 	TMap<int32, int64> StockHeld;          // per good: what is still flying to its chip (the chip's number waits for it)

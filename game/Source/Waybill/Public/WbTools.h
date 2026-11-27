@@ -105,6 +105,8 @@ public:
 public:
 	/** playtest 2a: also used by a plain click on the world (UWbGame::ClickWorld), so it reads the tile under the click, not last frame's. */
 	void UpdateHover();
+	/** s3c-track: the ends of the pieces a command adds that meet nothing (track, a platform along, a depot, a bridge or tunnel end). */
+	int32 LooseEnds(const wbg::Result& R) const;
 private:
 	bool CommandNow(wbg::Cmd& Out, TArray<wbg::PieceRef>& ExtraRed) const;
 	void Show(const wbg::Cmd& Cmd, const TArray<wbg::PieceRef>& ExtraRed);
@@ -135,4 +137,13 @@ private:
 	bool bLastValid = false;
 	mutable TArray<FOpenEnd> OpenEndsV;
 	mutable uint64 OpenEndsRev = ~0ull;
+	/** s3c-track (the M16 video: a drag beside the first station laid a loose three-piece stub ten times): a drag that
+	 *  starts or ends on or beside track takes, among a few commands of the same intent, the one that leaves the fewest
+	 *  added piece ends meeting nothing (FWbTools::JoinTrack). Kept per drag key and map revision. */
+	bool JoinTrack(wbg::Cmd& C, const FIntPoint& S, const FIntPoint& E) const;
+	mutable uint64 JoinKey = ~0ull, JoinRev = ~0ull;
+	mutable wbg::Cmd JoinCmd;
+	mutable bool bJoinChanged = false;
+	mutable TMap<FIntPoint, int32> PlatformAxis;     // platform tile -> its axis (0 along x, 1 along y), per revision
+	mutable uint64 PlatformRev = ~0ull;
 };

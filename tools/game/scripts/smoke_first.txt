@@ -339,7 +339,9 @@ wait 10
 xmouse ui:news_stuck
 wait 10
 xclick
-wait 10
+# s3c-c: the click on the news takes the camera to the cure's place; the pointer goes there once the camera has come to
+# rest (before, the Works tool snapped onto the guide's ghost and hid a pointer placed mid-glide)
+waitsec 3
 xmouse ghost:0
 wait 10
 xclick

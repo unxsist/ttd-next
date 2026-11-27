@@ -25,6 +25,8 @@ struct FWbSaveUi
 	 *  steps back (a question first, then the screen) and Enter says yes to a question. True when the key was taken.
 	 *  Asked from UWbGame::OnKey. */
 	static bool Key(UWbGame* Game, const FKey& K, bool bCtrl, bool bShift);
+	/** s3c-track-d (scripts): the slot a question is asked about (-1 none), and whether it is a delete. */
+	static int32 Asking(bool* bDelete = nullptr);
 	/** The wheel over the screen (rows of cards). */
 	static void Wheel(float Delta);
 };

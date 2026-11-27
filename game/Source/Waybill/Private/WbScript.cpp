@@ -15,6 +15,7 @@
 #include "WbTune.h"     // tr-footage
 #include "WbFrameGrab.h"     // s3b-sharp
 #include "Ui/WbHud.h"
+#include "Ui/WbSaveUi.h"
 
 #include "HAL/FileManager.h"
 #include "HAL/IConsoleManager.h"     // tr-footage
@@ -108,6 +109,22 @@ void FWbScript::Expect(const TArray<FString>& A)
 	if (W == TEXT("control")) { FVector2f P; const bool bOn = A.Num() > 2 && Game->Hud().ControlAt(FName(*A[2]), P); Check(bOn, Line, bOn ? TEXT("on screen") : TEXT("not on screen")); return; }     // step 3 round 2: expect control ID
 	if (W == TEXT("tick")) { Check(true, Line, FString::Printf(TEXT("tick %llu"), (unsigned long long)C.tick())); }     // playtest: the game's time (30 ticks a second) for pacing
 	else if (W == TEXT("exec_ok")) { Check(T.bLastExecOk, Line, T.bLastExecOk ? TEXT("ok") : FString(UTF8_TO_TCHAR(T.LastExec.text.c_str()))); }
+	else if (W == TEXT("ui_at"))     // s3c-track-d: expect ui_at ID: the control stands where `mark ui ID` found it (a pixel either way)
+	{
+		const FString Id = A.Num() > 2 ? A[2] : FString();
+		FVector2f P;
+		const bool bNow = Game->Hud().ControlAt(FName(*Id), P);
+		const FVector2f* M = UiMarks.Find(Id);
+		Check(bNow && M && FMath::Abs(P.X - M->X) <= 1.0f && FMath::Abs(P.Y - M->Y) <= 1.0f, Line, !bNow ? FString(TEXT("not on screen")) : !M ? FString(TEXT("never marked")) : FString::Printf(TEXT("at %.0f,%.0f (marked %.0f,%.0f)"), P.X, P.Y, M->X, M->Y));
+	}
+	else if (W == TEXT("saves_ui"))     // s3c-track-d: expect saves_ui open|closed|ask N|noask: the screen of saves and its question
+	{
+		bool bDel = false;
+		const int32 Ask = FWbSaveUi::Asking(&bDel);
+		const FString K = A.Num() > 2 ? A[2] : FString();
+		const bool bOk = K == TEXT("open") ? FWbSaveUi::IsOpen() : K == TEXT("closed") ? !FWbSaveUi::IsOpen() : K == TEXT("ask") ? (Ask == I(3) && !bDel) : K == TEXT("noask") ? Ask < 0 : false;
+		Check(bOk, Line, FString::Printf(TEXT("%s, %s"), FWbSaveUi::IsOpen() ? TEXT("open") : TEXT("closed"), Ask >= 0 ? *FString::Printf(TEXT("asking about %d%s"), Ask, bDel ? TEXT(" (delete)") : TEXT("")) : TEXT("no question")));
+	}
 	else if (W == TEXT("exec_loose") || W == TEXT("preview_loose"))     // s3c-track: expect exec_loose|preview_loose N: the added pieces' ends meeting nothing
 	{
 		const bool bEx = W == TEXT("exec_loose");
@@ -596,6 +613,7 @@ bool FWbScript::Run(const FString& Raw)
 		Wait = 2;
 	}
 	else if (C == TEXT("mark") && Arg == TEXT("hash") && A.Num() > 2) { Hashes.Add(A[2], Game->Core().hash()); }
+	else if (C == TEXT("mark") && Arg == TEXT("ui") && A.Num() > 2) { FVector2f P; if (Game->Hud().ControlAt(FName(*A[2]), P)) { UiMarks.Add(A[2], P); } else { Check(false, Raw.TrimStartAndEnd(), TEXT("no such control on screen")); } }     // s3c-track-d
 	else if (C == TEXT("mark") && Arg == TEXT("train"))
 	{
 		TrainMarks.Reset();

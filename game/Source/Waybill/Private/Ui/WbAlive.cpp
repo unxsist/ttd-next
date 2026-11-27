@@ -322,8 +322,10 @@ void FWbHud::AliveDraw(float Dt)
 			const FString Txt = TEXT("+") + FWbDraw::Num(T.Count);
 			const float Ht = 20.0f, Pic = 15.0f;
 			const float Wd = 4.0f + Pic + 3.0f + D.TextW(Txt, Nf) + 6.0f;
-			// above the place's own chip (it stands at the same lift, about 28 px tall), rising 6 px as it shows
-			const FWbRect R(FMath::RoundToFloat(P.X - Wd * 0.5f), FMath::RoundToFloat(P.Y - 24.0f - Ht - 6.0f * WbEase::Out(FMath::Clamp(T.Age / Life, 0.0f, 1.0f))), Wd, Ht);
+			// above the place's own chip (WbWorldChips: its top at P.Y - 28 - 6), with 2 px of air before it rises 6 px
+			// (s3c-track-c: it had covered the chip's top border by about 3 px)
+			const float ChipTop = P.Y - 28.0f - 6.0f;
+			const FWbRect R(FMath::RoundToFloat(P.X - Wd * 0.5f), FMath::RoundToFloat(ChipTop - 2.0f - Ht - 6.0f * WbEase::Out(FMath::Clamp(T.Age / Life, 0.0f, 1.0f))), Wd, Ht);
 			if (R.R() < 0.0f || R.X > W || R.B() < 0.0f || R.Y > H) { continue; }
 			D.PushXf(FVector2f(0, 0), 1.0f, FVector2f(0, 0), A);
 			D.Fill(R, L.Card.WithA(0.88f), Ht * 0.5f);

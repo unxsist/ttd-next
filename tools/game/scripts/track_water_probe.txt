@@ -1,0 +1,66 @@
+# s3c-track: where seed 1's water edge is (plain commands; the log says each refusal). Found 2026-11-27: every
+# column from 44 to 56 builds down to row 16 and is refused at row 15 and beyond ("Track cannot end at the water's
+# edge."), so the expects below fail by design there; a probe, not a smoke.
+world towns 0
+world rivers 0
+seed 1
+play
+speed 0
+wait 10
+cmd track 44 19 1 44 16
+expect exec_ok
+cmd track 44 19 1 44 15
+expect exec_ok
+cmd track 44 19 1 44 14
+expect exec_ok
+cmd track 44 19 1 44 13
+expect exec_ok
+cmd track 46 19 1 46 16
+expect exec_ok
+cmd track 46 19 1 46 15
+expect exec_ok
+cmd track 46 19 1 46 14
+expect exec_ok
+cmd track 46 19 1 46 13
+expect exec_ok
+cmd track 48 19 1 48 16
+expect exec_ok
+cmd track 48 19 1 48 15
+expect exec_ok
+cmd track 48 19 1 48 14
+expect exec_ok
+cmd track 48 19 1 48 13
+expect exec_ok
+cmd track 50 19 1 50 16
+expect exec_ok
+cmd track 50 19 1 50 15
+expect exec_ok
+cmd track 50 19 1 50 14
+expect exec_ok
+cmd track 50 19 1 50 13
+expect exec_ok
+cmd track 52 19 1 52 16
+expect exec_ok
+cmd track 52 19 1 52 15
+expect exec_ok
+cmd track 52 19 1 52 14
+expect exec_ok
+cmd track 52 19 1 52 13
+expect exec_ok
+cmd track 54 19 1 54 16
+expect exec_ok
+cmd track 54 19 1 54 15
+expect exec_ok
+cmd track 54 19 1 54 14
+expect exec_ok
+cmd track 54 19 1 54 13
+expect exec_ok
+cmd track 56 19 1 56 16
+expect exec_ok
+cmd track 56 19 1 56 15
+expect exec_ok
+cmd track 56 19 1 56 14
+expect exec_ok
+cmd track 56 19 1 56 13
+expect exec_ok
+quit

@@ -414,6 +414,12 @@ wbg::Result UWbGame::Exec(const wbg::Cmd& Cmd)
 	UWbAudio::OnExec(Cmd, R);
 	if (!R.ok && ChainPtr)
 	{
+		// s3c-c: a refused build and the guide's own place side by side, for the scripts' logs (one line)
+		{
+			const FWbGuide& Gf = ChainPtr->GuideFull();
+			UE_LOG(LogWb, Display, TEXT("LogWb: refused cmd kind %d at %d,%d dir %d target %d (guide ghost %d at %d,%d turn %d kind %d): %s"), int32(Cmd.kind), Cmd.x, Cmd.y, int32(Cmd.dir), int32(Cmd.target),
+				Gf.bGhost ? 1 : 0, Gf.GhostX, Gf.GhostY, Gf.GhostTurn, Gf.GhostKind, UTF8_TO_TCHAR(R.text.c_str()));
+		}
 		// s3c: every refusal says why in the log too (the stock: which good, how much of how much)
 		if (!R.missing.empty())
 		{

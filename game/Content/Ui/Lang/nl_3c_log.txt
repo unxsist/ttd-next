@@ -258,3 +258,83 @@ nl: {1} Molen
 en: {1} Lane
 nl: {1} Laan
 
+
+# s3c-c (the newcomer's report, the notes of step 3c-newcomer): the second train's line, the loose end, the research goal's deeds
+en: Train {1#} waits in the depot: another train holds its line. Two trains on one line need a place to pass.
+nl: Trein {1} wacht in de remise: een andere trein bezet zijn lijn. Twee treinen op één lijn hebben een plek nodig om te passeren.
+
+en: Train {1#} is stopped
+nl: Trein {1} staat stil
+
+en: Two trains on one line need a place to pass: build a passing loop or a second platform on the line of train {1#}
+nl: Twee treinen op één lijn hebben een plek nodig om te passeren: bouw een wisselspoor of een tweede perron op de lijn van trein {1}
+
+en: Start train {1#}: its line has a place to pass now
+nl: Start trein {1}: zijn lijn heeft nu een plek om te passeren
+
+en: The line of train {1#} has {2} so far, but its trains still cannot pass: add another place to pass further along the line
+nl: De lijn van trein {1} heeft nu {2}, maar de treinen kunnen elkaar nog niet passeren: maak verderop op de lijn nog een plek om te passeren
+
+en: {1#} places to pass
+nl: {1} plekken om te passeren
+
+en: a second platform at {1}
+nl: een tweede perron in {1}
+
+en: a passing loop
+nl: een wisselspoor
+
+en: Train {1#} runs: two trains share its line now
+nl: Trein {1} rijdt: twee treinen delen nu zijn lijn
+
+en: The track does not join yet: a loose end near {1}
+nl: Het spoor sluit nog niet aan: een los eind bij {1}
+
+en: The track does not reach {1} yet
+nl: Het spoor bereikt {1} nog niet
+
+# the deeds' words in the research goal line (Ui/WbLog.cpp translates each on its own)
+en: Camps served
+nl: Kampen bediend
+
+en: Coal pits served
+nl: Kolenmijnen bediend
+
+en: Ore mines served
+nl: Ertsmijnen bediend
+
+en: A city
+nl: Een grote stad
+
+en: A town
+nl: Een stad
+
+en: A village
+nl: Een dorp
+
+en: A hamlet
+nl: Een gehucht
+
+en: Logs made
+nl: Boomstammen gemaakt
+
+en: Coal made
+nl: Kolen gemaakt
+
+en: Clay made
+nl: Klei gemaakt
+
+en: Iron ore made
+nl: IJzererts gemaakt
+
+en: The line of train {1#} has {2}: place signals at it, so one train waits there while the other passes
+nl: De lijn van trein {1} heeft {2}: plaats er seinen bij, zodat de ene trein daar wacht terwijl de andere passeert
+
+en: The line of train {1#} has {2} now
+nl: De lijn van trein {1} heeft nu {2}
+
+en: The line of train {1#} has {2} so far, but train {3#} still waits in its depot: add another place to pass further along the line
+nl: De lijn van trein {1} heeft nu {2}, maar trein {3} wacht nog in de remise: maak verderop op de lijn nog een plek om te passeren
+
+en: The line of train {1#} has {2} so far, but its trains wait for each other: add another place to pass further along the line
+nl: De lijn van trein {1} heeft nu {2}, maar de treinen wachten op elkaar: maak verderop op de lijn nog een plek om te passeren

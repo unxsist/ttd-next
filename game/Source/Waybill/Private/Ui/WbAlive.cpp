@@ -16,6 +16,7 @@
 #include "WbLand.h"
 #include "WbTools.h"
 #include "WbTrains.h"
+#include "WbTune.h"
 
 namespace
 {
@@ -62,36 +63,21 @@ void FWbHud::Fly(FName Picture, const FVector2f& From, const FVector2f& To, floa
 
 void FWbHud::FlyToStock(int32 Good, int32 Count, const FVector& World)
 {
+	// s3c-track (the M16 note): no flight from the place to the strip. The chip takes the count with a soft bump and its
+	// tick; over the place a small tag (the good's picture, "+N") appears with the batch and fades where it is. A batch
+	// at the same place within the tag's life adds to it.
 	const FWbGood* G = Game->Chain().Good(Good);
 	FWbRect Chip;
-	if (!G || Count <= 0 || !StockChipRect(Good, Chip)) { return; }
-	const uint64 Bump = StockBumpKey(Good);
-	FVector2f P;
-	const bool bSeen = D.M.bOn && Game->GetRig() && Game->GetRig()->Project(World, P) && P.X > 0.0f && P.Y > 0.0f && P.X < W * Scale && P.Y < H * Scale;
-	if (!bSeen)
+	if (!G || Count <= 0) { return; }
+	if (StockChipRect(Good, Chip)) { D.M.Kick(StockBumpKey(Good), 3.5f); UiSound(WbUiSnd::ChipIn, G->Id, Count, Chip.X + Chip.W * 0.5f); }
+	if (!D.M.bOn) { return; }
+	for (FMadeTag& T : MadeTags)
 	{
-		// made out of view: no flight; the chip takes it with one soft bump and a tick
-		D.M.Kick(Bump, 3.5f);
-		UiSound(WbUiSnd::ChipIn, G->Id, Count, Chip.X);
-		return;
+		if (T.Good == Good && FVector::DistSquared(T.World, World) < 400.0 * 400.0 && T.Age < 1.2f) { T.Count += Count; T.Age = FMath::Min(T.Age, 0.25f); return; }
 	}
-	P /= Scale;
-	const int32 N = Pictures(Count);
-	const FVector2f To(Chip.X + Chip.W * 0.5f, Chip.Y + Chip.H * 0.5f);     // n4-stock: the good's well (or the store well)
-	int32 Left = Count;
-	for (int32 i = 0; i < N; ++i)
-	{
-		const float Jx = float((i * 37 + Good * 11) % 21) - 10.0f, Jy = float((i * 53 + 7) % 13) - 6.0f;
-		const int32 Before = Flies.Num();
-		Fly(G->Picture, P + FVector2f(Jx, Jy - 14.0f), To, 30.0f, 0.07f * float(i), Bump);
-		if (Flies.Num() == Before) { break; }     // too many in the air: the rest arrives unseen
-		FFly& F = Flies.Last();
-		F.Good = Good;
-		F.Amount = i == N - 1 ? Left : Count / N;     // its share of the count: the chip's number goes up by it on landing
-		Left -= F.Amount;
-		F.bIn = true;
-		F.Swoop = FMath::Clamp(FVector2f::Distance(F.From, F.To) * 0.28f, 70.0f, 210.0f);     // up into the chip from below, never across its number
-	}
+	if (MadeTags.Num() >= 24) { MadeTags.RemoveAt(0); }
+	FMadeTag T; T.Good = Good; T.Picture = G->Picture; T.Count = Count; T.World = World;
+	MadeTags.Add(T);
 }
 
 void FWbHud::FlyFromStock(int32 Good, int32 Count, const FVector& World)
@@ -316,6 +302,37 @@ void FWbHud::AliveDraw(float Dt)
 {
 	const FWbLook& L = D.L;
 	AWbCameraRig* Rig = Game->GetRig();
+
+	// ---- s3c-track: the tags of goods made, over their place (in at 0.25 s, held, out by 2.6 s; a few pixels' rise)
+	{
+		const float Life = FWbTune::Get().F(TEXT("alive.made_tag_s"), 2.6f);
+		const float Lift = FWbTune::Get().F(TEXT("chips.lift_m"), 9.0f) * 100.0f;
+		const FWbFont Nf = L.Number(12.0f);
+		for (int32 i = MadeTags.Num() - 1; i >= 0; --i)
+		{
+			FMadeTag& T = MadeTags[i];
+			T.Age += Dt;
+			if (T.Age >= Life) { MadeTags.RemoveAt(i); continue; }
+			FVector2f P;
+			if (!Rig || !Rig->Project(T.World + FVector(0, 0, Lift), P)) { continue; }
+			P /= Scale;
+			const float In = FMath::Clamp(T.Age / 0.25f, 0.0f, 1.0f), Out = FMath::Clamp((Life - T.Age) / 0.8f, 0.0f, 1.0f);
+			const float A = WbEase::Out(In) * Out;
+			if (A <= 0.02f) { continue; }
+			const FString Txt = TEXT("+") + FWbDraw::Num(T.Count);
+			const float Ht = 20.0f, Pic = 15.0f;
+			const float Wd = 4.0f + Pic + 3.0f + D.TextW(Txt, Nf) + 6.0f;
+			// above the place's own chip (it stands at the same lift, about 28 px tall), rising 6 px as it shows
+			const FWbRect R(FMath::RoundToFloat(P.X - Wd * 0.5f), FMath::RoundToFloat(P.Y - 24.0f - Ht - 6.0f * WbEase::Out(FMath::Clamp(T.Age / Life, 0.0f, 1.0f))), Wd, Ht);
+			if (R.R() < 0.0f || R.X > W || R.B() < 0.0f || R.Y > H) { continue; }
+			D.PushXf(FVector2f(0, 0), 1.0f, FVector2f(0, 0), A);
+			D.Fill(R, L.Card.WithA(0.88f), Ht * 0.5f);
+			D.Stroke(R, L.Edge, Ht * 0.5f, 1.0f, true);
+			D.Picture(T.Picture, FWbRect(R.X + 4.0f, R.Y + (Ht - Pic) * 0.5f, Pic, Pic));
+			D.TextBox(R.X + 4.0f + Pic + 3.0f, R.Y, Ht, Txt, Nf, L.Ink);
+			D.PopXf();
+		}
+	}
 
 	// ---- the flights
 	for (int32 i = 0; i < Flies.Num(); ++i)

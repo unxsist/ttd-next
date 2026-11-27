@@ -1656,7 +1656,9 @@ void FWbPanels::Dock()
 	if (Game->Chain().IsResearchOpen()) { Research(); return; }     // the tree covers the panel
 	if (Game->Panel == EWbPanel::None) { return; }
 	// on the right edge, a little above the middle, under the icon tray (as the mock-up)
-	FWbRect R(H.W - DockW - D.L.Margin, FMath::Max(H.BarBottom + 8.0f, 300.0f), DockW, 0.0f);
+	// (s3c-track-d: 26 px higher than before, the room the train card's fixed action row added above its orders, so a
+	// two-stop train's card ends where it did and covers no more of the map)
+	FWbRect R(H.W - DockW - D.L.Margin, FMath::Max(H.BarBottom + 8.0f, 274.0f), DockW, 0.0f);
 	// 3b (M14's open point, the newcomer's finding 8): the depot's panel opens beside its depot, not at the far right of
 	// a wide screen: just right of it (left of it near the right edge), where it was when it opened (it does not follow
 	// the camera after)

@@ -1,0 +1,64 @@
+# s3c-track-d: the newcomer's path to the save window, by the real pointer: three slots saved, back to the title,
+# Continue (Verder), Esc, the menu's Save, then a click on a used card (the left one, then the middle one): it must ask.
+#   tools/game/run.sh s3c-savet tools/game/scripts/save_overwrite_title.txt --res 3440x1440
+world towns 0
+world rivers 0
+seed 1
+play
+speed 0
+wait 20
+xkey S ctrl shift
+wait 10
+xmouse ui:saves_pick_3
+xclick
+wait 8
+xmouse ui:saves_pick_4
+xclick
+wait 8
+xmouse ui:saves_pick_5
+xclick
+wait 8
+expect save slot_2 used
+xkey Escape
+wait 6
+expect saves_ui closed
+title
+wait 30
+jshot svt_01_title
+xmouse ui:save_continue
+wait 3
+xclick
+wait 30
+expect screen none
+xkey Escape
+wait 8
+jshot svt_02_menu
+xmouse ui:saves_save
+wait 3
+xclick
+wait 10
+expect saves_ui open
+jshot svt_03_window
+xmouse ui:saves_pick_3
+wait 4
+jshot svt_04_hover_left
+xclick
+wait 8
+expect saves_ui open
+expect saves_ui ask 3
+jshot svt_05_click_left
+xkey Escape
+wait 4
+expect saves_ui open
+xmouse ui:saves_pick_5
+wait 4
+xclick
+wait 8
+expect saves_ui open
+expect saves_ui ask 5
+jshot svt_06_click_middle
+xkey Enter
+wait 10
+expect saves_ui open
+expect saves_ui noask
+quit

@@ -38,6 +38,7 @@ namespace
 }
 
 bool FWbSaveUi::IsOpen() { return GOpen; }
+int32 FWbSaveUi::Asking(bool* bDelete) { if (bDelete) { *bDelete = GAskDelete; } return GOpen ? GAsk : -1; }
 
 void FWbSaveUi::Open(bool bSaving)
 {

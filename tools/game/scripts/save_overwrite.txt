@@ -1,0 +1,103 @@
+# s3c-track-d (the newcomer's "Confusing" 3, the notes of step 3c-newcomer): saving over a used slot by the real pointer,
+# as the player did it: the Esc menu's Save, a click on the first slot (empty: saved at once), a change to the map, the save
+# window again (Ctrl+Shift+S this time), a click on the now used card: it must ask to write over it (Esc backs out,
+# Enter or the tick says yes) and then save; never close the window having done nothing. Then load it back.
+#   tools/game/run.sh s3c-save tools/game/scripts/save_overwrite.txt --res 3440x1440
+world towns 0
+world rivers 0
+seed 1
+play
+speed 0
+wait 20
+# ---- the menu's Save, the first slot (empty) ----
+xkey Escape
+wait 8
+jshot sv_01_menu
+xmouse ui:saves_save
+wait 2
+xclick
+wait 10
+expect saves_ui open
+jshot sv_02_window
+xmouse ui:saves_pick_3
+wait 3
+xclick
+wait 10
+expect save slot_0 used
+expect saves_ui open
+expect saves_ui noask
+jshot sv_03_saved_once
+xkey Escape
+wait 6
+expect saves_ui closed
+xkey Escape
+wait 6
+expect screen none
+# ---- a change to the map, then the window by key and a click on the used card: it asks ----
+cmd track 48 20 0 51 20
+expect piece 50 20 0
+xkey S ctrl shift
+wait 10
+expect saves_ui open
+xmouse ui:saves_pick_3
+wait 3
+jshot sv_04_hover_used
+xclick
+wait 6
+expect saves_ui open
+expect saves_ui ask 3
+jshot sv_05_asks
+# Esc backs out of the question, the window stays
+xkey Escape
+wait 4
+expect saves_ui open
+expect saves_ui noask
+# ask again, Enter says yes
+xmouse ui:saves_pick_3
+wait 3
+xclick
+wait 6
+expect saves_ui ask 3
+xkey Enter
+wait 10
+expect saves_ui open
+expect saves_ui noask
+expect save slot_0 used
+jshot sv_06_overwritten
+# once more by the pointer: the card, then the tick
+cmd track 48 22 0 51 22
+xmouse ui:saves_pick_3
+wait 3
+xclick
+wait 6
+expect saves_ui ask 3
+xmouse ui:saves_yes
+wait 3
+xclick
+wait 10
+expect saves_ui open
+expect saves_ui noask
+xkey Escape
+wait 6
+expect saves_ui closed
+# ---- a change after the save, then load the slot back: the change is gone, the saved track is there ----
+cmd track 48 24 0 51 24
+expect piece 50 24 0
+xkey Escape
+wait 8
+xmouse ui:menu_load
+wait 2
+xclick
+wait 10
+expect saves_ui open
+jshot sv_07_load_window
+xmouse ui:saves_pick_3
+wait 3
+xclick
+wait 20
+expect saves_ui closed
+expect piece 50 20 0
+expect piece 50 22 0
+expect nopiece 50 24 0
+jshot sv_08_loaded
+quit

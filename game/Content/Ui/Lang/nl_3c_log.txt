@@ -217,3 +217,44 @@ en: {1#} min
 nl: {1} min
 en: 999+ min
 nl: 999+ min
+
+# station names: the core names a town's second station by a word after the town (core/src/world.cpp); in Dutch that word is Dutch
+en: {1} Central
+nl: {1} Centraal
+
+en: {1} East
+nl: {1} Oost
+
+en: {1} West
+nl: {1} West
+
+en: {1} North
+nl: {1} Noord
+
+en: {1} South
+nl: {1} Zuid
+
+en: {1} Halt
+nl: {1} Halte
+
+en: {1} Junction
+nl: {1} Knooppunt
+
+en: {1} Road
+nl: {1} Weg
+
+en: {1} Green
+nl: {1} Brink
+
+en: {1} Fields
+nl: {1} Velden
+
+en: {1} Sidings
+nl: {1} Emplacement
+
+en: {1} Mill
+nl: {1} Molen
+
+en: {1} Lane
+nl: {1} Laan
+

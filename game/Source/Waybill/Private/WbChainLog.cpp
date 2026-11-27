@@ -475,7 +475,38 @@ void FWbChain::UpdatePassing(double Now)
 			for (uint32 Tr : H.trains) { for (const wbg::TrainInfo* T : Ln.Trains) { bMine |= T->id == Tr; } }
 			if (!bMine || !(H.kind == 5 || H.kind == 0 || H.kind == 1)) { continue; }
 			if (H.kind == 0) { bStuck = true; bDeadlock = true; }
-			if (H.has_fix && !bP) { bP = true; P = Wb::ToUE(H.fix_x + 0.5, H.fix_y + 0.5, Game->GetLand() ? Game->GetLand()->SurfaceLevel(H.fix_x + 0.5, H.fix_y + 0.5) : 0.0); }
+
+		}
+		// the place: where the helper can really build one (the hint's place first, then the line's track from its middle
+		// out), tried without building (Core::test), once per change of the map
+		if (Boxes.Num() >= 2)
+		{
+			FPassPlace& Pp = PassPlaceV.FindOrAdd(Id);
+			if (Pp.Rev != C.revision())
+			{
+				Pp.Rev = C.revision(); Pp.bOk = false;
+				TArray<FIntPoint> Cand;
+				for (const wbg::Hint& H : Hints) { if (H.has_fix) { for (uint32 Tr : H.trains) { for (const wbg::TrainInfo* T : Ln.Trains) { if (T->id == Tr) { Cand.AddUnique(FIntPoint(H.fix_x, H.fix_y)); } } } } }
+				const FVector2D Mid((Boxes[0].Min.X + Boxes[0].Max.X + Boxes[1].Min.X + Boxes[1].Max.X) * 0.25, (Boxes[0].Min.Y + Boxes[0].Max.Y + Boxes[1].Min.Y + Boxes[1].Max.Y) * 0.25);
+				TArray<FIntPoint> Track;
+				const FIntRect Bx(FMath::Max(0, Box.Min.X - 4), FMath::Max(0, Box.Min.Y - 4), FMath::Min(C.width(), Box.Max.X + 4), FMath::Min(C.height(), Box.Max.Y + 4));
+				for (int32 Y = Bx.Min.Y; Y < Bx.Max.Y && Bx.Width() < 90 && Bx.Height() < 90; ++Y)
+				{
+					for (int32 X = Bx.Min.X; X < Bx.Max.X; ++X)
+					{
+						const wbg::Tile T = C.tile(X, Y);
+						if (LogBits(uint8(T.pieces & 0x3F)) == 1 && !T.station && !T.depot) { Track.Add(FIntPoint(X, Y)); }
+					}
+				}
+				Track.Sort([&Mid](const FIntPoint& A, const FIntPoint& B) { return FVector2D::DistSquared(FVector2D(A.X + 0.5, A.Y + 0.5), Mid) < FVector2D::DistSquared(FVector2D(B.X + 0.5, B.Y + 0.5), Mid); });
+				for (int32 k = 0; k < Track.Num() && Cand.Num() < 48; k += 2) { Cand.AddUnique(Track[k]); }
+				for (const FIntPoint& Tp : Cand)
+				{
+					wbg::Cmd Cm; Cm.kind = wbg::CmdKind::PlaceSuggested; Cm.x = Tp.X; Cm.y = Tp.Y;
+					if (C.test(Cm).ok) { Pp.Tile = Tp; Pp.bOk = true; break; }
+				}
+			}
+			if (Pp.bOk) { bP = true; P = Wb::ToUE(Pp.Tile.X + 0.5, Pp.Tile.Y + 0.5, Game->GetLand() ? Game->GetLand()->SurfaceLevel(Pp.Tile.X + 0.5, Pp.Tile.Y + 0.5) : 0.0); }
 		}
 		if (!bP && Boxes.Num() >= 2)
 		{

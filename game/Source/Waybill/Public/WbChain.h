@@ -1121,6 +1121,8 @@ private:
 	TMap<uint32, uint64> HeldTickV;          // the same in game ticks (a long wait: 30 s of game time)
 	TMap<uint32, double> BriefSinceV;       // since when a train waits at a red signal or behind another (said after 20 s)
 	double PassAtV = 0.0;
+	struct FPassPlace { uint64 Rev = ~0ull; FIntPoint Tile = FIntPoint(-1, -1); bool bOk = false; };
+	TMap<uint32, FPassPlace> PassPlaceV;      // per line: a place where the helper can build its passing place (per map revision)
 	TMap<uint32, double> PassRunSinceV;      // per line (its copy's id): since when all its trains run
 	// the track step: the loose end the log names, worked out again only when the map changes
 	uint64 LooseRevV = ~0ull; FString LooseKeyV; FString LooseTextV; FVector LoosePlaceV = FVector::ZeroVector; bool bLooseV = false;

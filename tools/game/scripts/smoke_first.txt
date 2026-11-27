@@ -500,7 +500,7 @@ waitsec 2
 jshot pass_nl_2_one_end
 action set_lang_en
 wait 4
-# the second end, the newcomer's second use: the helper at the camp's station
+# the second end, the newcomer's second use: the helper where the log's line points (its click goes there)
 xmouse ui:tool_signal
 wait 4
 xclick
@@ -509,9 +509,9 @@ xmouse ui:sig_suggest
 wait 3
 xclick
 wait 4
-chain cam givesst:logs -40 20
+chain cam log:pass_2 -40 20
 waitsec 2
-xmouse givesst:logs
+xmouse log:pass_2
 wait 8
 jshot pass_helper_preview_2
 xclick

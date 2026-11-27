@@ -1635,7 +1635,7 @@ bool FWbChain::ActionFirst(const FString& Id)
 		if (T.IsRemove()) { T.SetRemove(false); }
 		if (T.GetTool() != EWbTool::Station) { T.SetTool(EWbTool::Station); }
 		FillGuide();
-		if (GuideV.CmdKind == int32(wbg::CmdKind::BuildStation) && GuideV.bGoTo && Game->GetRig()) { Game->GetRig()->Target().Focus.X = GuideV.GoTo.X; Game->GetRig()->Target().Focus.Y = GuideV.GoTo.Y; }
+		if (GuideFullV.CmdKind == int32(wbg::CmdKind::BuildStation) && GuideFullV.bGoTo && Game->GetRig()) { Game->GetRig()->Target().Focus.X = GuideFullV.GoTo.X; Game->GetRig()->Target().Focus.Y = GuideFullV.GoTo.Y; }     // s3c-c: a click's answer reads the full guide
 		return true;
 	}
 	if (Id == TEXT("hint_build"))
@@ -1690,7 +1690,9 @@ bool FWbChain::ActionFirst(const FString& Id)
 				if (Game->Tools().GetTool() != EWbTool::Works) { Game->Tools().SetTool(EWbTool::Works); }
 			}
 			FillGuide();
-			if (GuideV.bGoTo) { Look(GuideV.GoTo); }
+			// s3c-c: the player clicked the news: the camera goes to the cure's place (the full guide knows it; the leads
+			// are off what the screen shows, a click's answer is not a lead)
+			if (GuideFullV.bGoTo) { Look(GuideFullV.GoTo); }
 			return true;
 		}
 		// nothing to carry: the depot's buy tray with the right wagon, or the train's card with "to the depot"

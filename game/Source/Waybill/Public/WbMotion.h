@@ -49,8 +49,23 @@ struct FWbMotion
 			else
 			{
 				C->ClearInstances();
+				// s3c-sharp: Unreal 5.8's ClearInstances empties the instances but not PerInstancePrevTransform, and
+				// AddInstances appends to it. After the first clear of a component that held instances (a train into a
+				// depot and out, wagons added, a load put on or taken off) the list was longer than the instances for
+				// good: the proxy had no velocity data (MakeInstanceDataFlags wants the two counts equal), the update
+				// below took its branch without previous transforms, and TSR smeared every moving instance of that
+				// component: the wagons as one strip with the sleepers showing through (the print screen of
+				// 2026-11-27). fix.mv_prev_reset 0: the old behaviour, for a before-and-after in one build.
+				if (FWbTune::Get().F(TEXT("fix.mv_prev_reset"), 1.0f) > 0.5f) { C->PerInstancePrevTransform.Reset(); }
 				if (N) { C->AddInstances(Xf, false, true, false); }
 			}
+		}
+		// s3c-sharp: whatever else changed the instances behind this struct's back, the two lists must have one entry
+		// each; otherwise rebuild the previous transforms from the current ones (no motion for this one frame)
+		if (bOn && C->PerInstancePrevTransform.Num() != C->GetInstanceCount() && FWbTune::Get().F(TEXT("fix.mv_prev_reset"), 1.0f) > 0.5f)
+		{
+			C->SetHasPerInstancePrevTransforms(false);
+			C->SetHasPerInstancePrevTransforms(true);
 		}
 		if (N == 0) { Last.Reset(); LastKeys.Reset(); bMoved = false; return; }
 		TArray<FTransform> Prev = Xf;

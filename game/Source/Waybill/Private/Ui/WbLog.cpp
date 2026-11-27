@@ -31,6 +31,33 @@ namespace
 		GWbRawText = bWasRaw;
 		return Out;
 	}
+
+	/** A log line in the language in use. s3c-c: a research goal with its deeds ("Research goal: Coal: 240 / 700 timber
+	 *  made, 1 / 2 camps served") goes in pieces: the goal through its pattern, each deed's words on their own (as on the
+	 *  research card, lower case inside the sentence); the table's patterns cannot hold a list of deeds. */
+	FString LogTr(const FString& S)
+	{
+		static const FString Head = TEXT("Research goal: ");
+		const int32 Colon = S.StartsWith(Head) ? S.Find(TEXT(": "), ESearchCase::CaseSensitive, ESearchDir::FromStart, Head.Len()) : INDEX_NONE;
+		if (Colon == INDEX_NONE) { return WbT(S); }
+		TArray<FString> Deeds;
+		S.Mid(Colon + 2).ParseIntoArray(Deeds, TEXT(", "));
+		for (FString& D : Deeds)
+		{
+			// "240 / 700 timber made": the numbers kept, the words translated
+			int32 Sp = D.Find(TEXT(" / "));
+			Sp = Sp == INDEX_NONE ? INDEX_NONE : D.Find(TEXT(" "), ESearchCase::CaseSensitive, ESearchDir::FromStart, Sp + 3);
+			if (Sp == INDEX_NONE) { continue; }
+			FString Words = D.Mid(Sp + 1);
+			if (Words.IsEmpty()) { continue; }
+			Words[0] = FChar::ToUpper(Words[0]);
+			FString Tr = WbT(Words);
+			if (Tr.Len() > 1 && Tr[0] == TEXT('I') && Tr[1] == TEXT('J')) { Tr[0] = TEXT('i'); Tr[1] = TEXT('j'); }
+			else if (Tr.Len() > 0) { Tr[0] = FChar::ToLower(Tr[0]); }
+			D = D.Left(Sp + 1) + Tr;
+		}
+		return WbT(S.Left(Colon)) + TEXT(": ") + FString::Join(Deeds, TEXT(", "));
+	}
 }
 
 void FWbHud::LogPanel()
@@ -64,7 +91,7 @@ void FWbHud::LogPanel()
 	for (int32 I : Show)
 	{
 		FRow R; R.I = I;
-		const FString Tr = WbT(All[I].Text);
+		const FString Tr = LogTr(All[I].Text);
 		R.Lines = WbWrap(D, Tr, F, TextW);
 		Ht += R.Lines.Num() * LineH + Gap;
 		Rows.Add(MoveTemp(R));

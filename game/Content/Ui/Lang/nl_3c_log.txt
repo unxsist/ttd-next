@@ -293,19 +293,7 @@ nl: Het spoor sluit nog niet aan: een los eind bij {1}
 en: The track does not reach {1} yet
 nl: Het spoor bereikt {1} nog niet
 
-en: Research goal: {1}: {2}
-nl: Onderzoeksdoel: {1}: {2}
-
-en: Research goal: {1}: {2}, {3}
-nl: Onderzoeksdoel: {1}: {2}, {3}
-
-en: Research goal: {1}: {2}, {3}, {4}
-nl: Onderzoeksdoel: {1}: {2}, {3}, {4}
-
-# a deed in the goal line: "240 / 240 timber made", "1 / 2 trains" (its words from the Dutch table, as on the card)
-en: {1#} / {2#} {3}
-nl: {1} / {2} {3}
-
+# the deeds' words in the research goal line (Ui/WbLog.cpp translates each on its own)
 en: Camps served
 nl: Kampen bediend
 

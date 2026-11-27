@@ -485,6 +485,9 @@ void FWbChain::UpdatePassing(double Now)
 			if (Pp.Rev != C.revision())
 			{
 				Pp.Rev = C.revision(); Pp.bOk = false;
+				// the track changed: a train's long wait counts again from now (a wait from before the new place is no sign
+				// that the place fails)
+				for (const wbg::TrainInfo* T : Ln.Trains) { if (uint64* H = HeldTickV.Find(T->id)) { *H = C.tick(); } }
 				TArray<FIntPoint> Cand;
 				for (const wbg::Hint& H : Hints) { if (H.has_fix) { for (uint32 Tr : H.trains) { for (const wbg::TrainInfo* T : Ln.Trains) { if (T->id == Tr) { Cand.AddUnique(FIntPoint(H.fix_x, H.fix_y)); } } } } }
 				const FVector2D Mid((Boxes[0].Min.X + Boxes[0].Max.X + Boxes[1].Min.X + Boxes[1].Max.X) * 0.25, (Boxes[0].Min.Y + Boxes[0].Max.Y + Boxes[1].Min.Y + Boxes[1].Max.Y) * 0.25);
@@ -507,23 +510,6 @@ void FWbChain::UpdatePassing(double Now)
 				}
 			}
 			if (Pp.bOk) { bP = true; P = Wb::ToUE(Pp.Tile.X + 0.5, Pp.Tile.Y + 0.5, Game->GetLand() ? Game->GetLand()->SurfaceLevel(Pp.Tile.X + 0.5, Pp.Tile.Y + 0.5) : 0.0); }
-		}
-		if (!bP && Boxes.Num() >= 2)
-		{
-			// the line's middle: the track tile nearest the middle between its stations
-			const FVector2D Mid((Boxes[0].Min.X + Boxes[0].Max.X + Boxes[1].Min.X + Boxes[1].Max.X) * 0.25, (Boxes[0].Min.Y + Boxes[0].Max.Y + Boxes[1].Min.Y + Boxes[1].Max.Y) * 0.25);
-			double BestD = 1e30;
-			for (int32 Y = int32(Mid.Y) - 12; Y <= int32(Mid.Y) + 12; ++Y)
-			{
-				for (int32 X = int32(Mid.X) - 12; X <= int32(Mid.X) + 12; ++X)
-				{
-					if (X < 0 || Y < 0 || X >= C.width() || Y >= C.height()) { continue; }
-					const wbg::Tile T = C.tile(X, Y);
-					if ((T.pieces & 0x3F) == 0 || T.station || T.depot) { continue; }
-					const double D = FVector2D::DistSquared(FVector2D(X + 0.5, Y + 0.5), Mid);
-					if (D < BestD) { BestD = D; bP = true; P = Wb::ToUE(X + 0.5, Y + 0.5, Game->GetLand() ? Game->GetLand()->SurfaceLevel(X + 0.5, Y + 0.5) : 0.0); }
-				}
-			}
 		}
 		// done: a place to pass with its signals, and every train of the line out and running a while, none stuck
 		bool bAllRun = !bStuck;

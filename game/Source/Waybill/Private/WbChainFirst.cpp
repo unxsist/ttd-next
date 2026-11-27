@@ -91,7 +91,7 @@ public:
 	/** A place for a works of a kind: beside Station (within its reach), or when Station is 0, some way off from Near
 	 *  (where a line from a camp could run to it), never within a camp's or pit's reach of any station it would get.
 	 *  Asked of the core (test), nearest first. */
-	static bool FindWorksSite(UWbGame* G, const FWbChain& Ch, uint32 Station, const FIntRect& Near, const FWbWorksKind& K, int32& OutX, int32& OutY, int32& OutTurn, FIntRect& OutTiles)
+	static bool FindWorksSite(UWbGame* G, const FWbChain& Ch, uint32 Station, const FIntRect& Near, const FWbWorksKind& K, int32& OutX, int32& OutY, int32& OutTurn, FIntRect& OutTiles, int32 OnlyTurn = -1)
 	{
 		const wbg::Core& C = G->Core();
 		const int32 Reach = wbg::Core::reach();
@@ -106,6 +106,7 @@ public:
 		const FIntPoint Mid((Sr.Min.X + Sr.Max.X) / 2, (Sr.Min.Y + Sr.Max.Y) / 2);
 		for (int32 Turn = 0; Turn < 2; ++Turn)
 		{
+			if (OnlyTurn >= 0 && Turn != OnlyTurn) { continue; }     // s3c-c: only the way the Works tool in hand will build it
 			const FIntPoint Size = Turn ? FIntPoint(K.Size.Y, K.Size.X) : K.Size;
 			const int32 Span = Station ? Reach + FMath::Max(Size.X, Size.Y) + 1 : 18;
 			for (int32 Dy = -Span; Dy <= Span; ++Dy)
@@ -837,13 +838,17 @@ void FWbChain::FillFirst(FWbGuide& Gd)
 	{
 		if (!WorksKindsV.IsValidIndex(KindIndex)) { return; }
 		const FWbWorksKind& K = WorksKindsV[KindIndex];
-		const uint64 Key = (uint64(Station) << 32) ^ (uint64(uint32(KindIndex)) << 24) ^ uint64(uint32(Near.Min.X * 1024 + Near.Min.Y));
+		// s3c-c (smoke_first's second sawmill refused on a slope, the track helper's finding): with the leads off the Works
+		// tool no longer snaps to this ghost, so a click builds the tool's own footprint, turned as the tool is: the spot
+		// is looked for in that turn only, so the place the guide knows is one the game accepts for that click
+		const int32 OnlyTurn = FWbTune::Get().F(TEXT("guide.leads"), 0.0f) < 0.5f ? (Game->Tools().WorksTurn & 1) : -1;
+		const uint64 Key = (uint64(Station) << 32) ^ (uint64(uint32(KindIndex)) << 24) ^ uint64(uint32(Near.Min.X * 1024 + Near.Min.Y)) ^ (uint64(OnlyTurn + 1) << 60);
 		const uint64 Rev = C.revision();
 		const double Now = FPlatformTime::Seconds();
 		if (Key != St.GhostKey || (Rev != St.GhostRev && Now - St.GhostAt > 0.5))
 		{
 			St.GhostKey = Key; St.GhostRev = Rev; St.GhostAt = Now;
-			St.bGhostOk = FWbFirstImpl::FindWorksSite(Game, *this, Station, Near, K, St.Gx, St.Gy, St.Gt, St.GTiles);
+			St.bGhostOk = FWbFirstImpl::FindWorksSite(Game, *this, Station, Near, K, St.Gx, St.Gy, St.Gt, St.GTiles, OnlyTurn);
 		}
 		if (!St.bGhostOk) { return; }
 		Gd.bGhost = true; Gd.GhostKind = K.CoreKind; Gd.GhostX = St.Gx; Gd.GhostY = St.Gy; Gd.GhostTurn = St.Gt; Gd.GhostTiles = St.GTiles; Gd.GhostStation = Station;
@@ -1596,13 +1601,14 @@ bool FWbChain::GhostWorks(int32 KindIndex, uint32 Station, const FIntRect& Near,
 	FWbFirstState& St = *FirstState;
 	if (!Game || !WorksKindsV.IsValidIndex(KindIndex)) { return false; }
 	const FWbWorksKind& K = WorksKindsV[KindIndex];
-	const uint64 Key = (uint64(Station) << 32) ^ (uint64(uint32(KindIndex)) << 24) ^ uint64(uint32(Near.Min.X * 1024 + Near.Min.Y)) ^ 0x5733ull;
+	const int32 OnlyTurn = FWbTune::Get().F(TEXT("guide.leads"), 0.0f) < 0.5f ? (Game->Tools().WorksTurn & 1) : -1;     // s3c-c: as above
+	const uint64 Key = (uint64(Station) << 32) ^ (uint64(uint32(KindIndex)) << 24) ^ uint64(uint32(Near.Min.X * 1024 + Near.Min.Y)) ^ 0x5733ull ^ (uint64(OnlyTurn + 1) << 60);
 	const uint64 Rev = Game->Core().revision();
 	const double Now = FPlatformTime::Seconds();
 	if (Key != St.GhostKey || (Rev != St.GhostRev && Now - St.GhostAt > 0.5))
 	{
 		St.GhostKey = Key; St.GhostRev = Rev; St.GhostAt = Now;
-		St.bGhostOk = FWbFirstImpl::FindWorksSite(Game, *this, Station, Near, K, St.Gx, St.Gy, St.Gt, St.GTiles);
+		St.bGhostOk = FWbFirstImpl::FindWorksSite(Game, *this, Station, Near, K, St.Gx, St.Gy, St.Gt, St.GTiles, OnlyTurn);
 	}
 	if (!St.bGhostOk) { return false; }
 	Gd.bGhost = true; Gd.GhostKind = K.CoreKind; Gd.GhostX = St.Gx; Gd.GhostY = St.Gy; Gd.GhostTurn = St.Gt; Gd.GhostTiles = St.GTiles; Gd.GhostStation = Station;

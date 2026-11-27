@@ -1,0 +1,23 @@
+# s3c: the turn into the second age in Dutch (the ready save at its gate), so the log of the run can be searched for
+# "untranslated (nl)"; a still of the log after the turn.
+#   tools/game/run.sh nlturn tools/game/scripts/nl_turn_check.txt --res 3440x1440
+action set_lang_nl
+wait 4
+action menu_load
+waitsec 1.5
+xmouse ui:saves_ready_gate
+wait 4
+xclick
+waitsec 3
+speed 4
+until agenow 2 0 150
+speed 1
+waitsec 12
+jshot nlturn_log_after_turn
+speed 4
+waitsec 20
+speed 1
+jshot nlturn_log_a_minute_on
+action set_lang_en
+wait 4
+quit

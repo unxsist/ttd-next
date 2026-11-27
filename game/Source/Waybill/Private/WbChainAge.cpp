@@ -896,6 +896,11 @@ void FWbChain::FillAge(float Dt)
 	GuideV.bOneLeft = OpenDeeds == 1;
 	GuideV.bQuiet = !GuideV.Step.IsNone() && !GuideV.bFirst && GuideV.Train == 0 && !GuideV.bOneLeft && Now - St.StepSince > FWbTune::Get().F(TEXT("guide.quiet_after_s"), 180.0f);
 	if (GuideV.bQuiet) { PulseV = NAME_None; }
+	// s3c: the guide becomes a log (the player after M16): its knowledge feeds the log's lines (WbChainLog.cpp); its leads are
+	// taken off what the screen sees, unless guide.leads is set (1: the old leading guide)
+	GuideFullV = GuideV;
+	UpdateLog();
+	if (FWbTune::Get().F(TEXT("guide.leads"), 0.0f) < 0.5f) { StripLeads(GuideV); PulseV = NAME_None; ShortGoodV = -1; }
 
 	St.bPrimed = true;
 }

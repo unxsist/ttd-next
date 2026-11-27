@@ -33,6 +33,7 @@ namespace
 	};
 	FTable GTable;
 	TSet<FString> GOutputs;     // every translation in the table (a text already in the language is not a miss)
+	TSet<FString> GMadeOutputs; // s3c: sentences the patterns made ("Trein 1: Op weg naar Lommek"), drawn again later: not a miss
 	FCaseMap GDrawCache;        // game thread: what the draw layer asked, and the answer ("" = no translation)
 
 	bool Compile(const FString& En, const FString& Out, FPattern& P)
@@ -264,7 +265,9 @@ void WbSetLanguage(const FString& Code)
 FString WbT(const FString& English)
 {
 	FString Out;
-	return Lookup(English, Out) ? Out : English;
+	if (!Lookup(English, Out)) { return English; }
+	if (IsInGameThread()) { if (GMadeOutputs.Num() > 6000) { GMadeOutputs.Reset(); } GMadeOutputs.Add(Out); }     // s3c: drawn later as it is
+	return Out;
 }
 
 FString WbT(const TCHAR* English) { return WbT(FString(English)); }
@@ -285,13 +288,21 @@ bool WbTrDraw(const FString& S, FString& Out)
 	FString Tr;
 	const bool bHit = Lookup(S, Tr);
 	GDrawCache.Add(S, bHit ? Tr : FString());
-	if (bHit) { Out = MoveTemp(Tr); }
+	if (bHit)
+	{
+		if (GMadeOutputs.Num() > 6000) { GMadeOutputs.Reset(); }
+		GMadeOutputs.Add(Tr);
+		Out = MoveTemp(Tr);
+	}
 	else
 	{
 		// Every text on screen must be in the table: a miss is logged once (scripts collect them: tools/game/scripts/nl_check.txt).
+		// s3c (M16's log: "untranslated (nl): Lommek", "Esc", "Ctrl+N"): one word alone is a name or a key, never a miss;
+		// a sentence a pattern made is in the language already
 		bool bWord = false;
 		for (TCHAR C : S) { if (FChar::IsLower(C)) { bWord = true; break; } }
-		if (bWord && !GOutputs.Contains(S)) { UE_LOG(LogTemp, Display, TEXT("LogWb: untranslated (%s): %s"), *GTable.Code, *S); }
+		const bool bOneWord = !S.TrimStartAndEnd().Contains(TEXT(" "));
+		if (bWord && !bOneWord && !GOutputs.Contains(S) && !GMadeOutputs.Contains(S)) { UE_LOG(LogTemp, Display, TEXT("LogWb: untranslated (%s): %s"), *GTable.Code, *S); }
 	}
 	return bHit;
 }

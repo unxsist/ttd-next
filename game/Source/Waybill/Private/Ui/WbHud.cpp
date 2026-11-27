@@ -110,7 +110,7 @@ bool FWbHud::ControlAt(FName Id, FVector2f& Out) const
 	// tile and the panel buttons that is on the screen (the tile once the tray is open, the + until the tray is open)
 	if (Id == FName(TEXT("glowing")))
 	{
-		const FWbGuide& Gd = Game->Chain().Guide();
+		const FWbGuide& Gd = Game->Chain().GuideFull();     // s3c: in scripts "glowing" is what the guide knows is next (nothing glows on screen)
 		TArray<FName> Order;
 		if (!Gd.Button.IsNone()) { Order.Add(Gd.Button); }
 		if (!Gd.Tile.IsNone()) { Order.Add(Gd.Tile); }
@@ -511,7 +511,7 @@ void FWbHud::Paint(FSlateWindowElementList& Out, int32& Layer, const FVector2f& 
 			RecipeGood = ChipRecipeGood; RecipeAnchor = ChipRecipeAnchor; bRecipeBelow = false; ChipRecipeGood = -1;     // n5-first: a source's chip shows what its good becomes
 			Guide(); GuideMark(); TroubleMarks(); GuideGhost(); GuideHintLine(); GuideToolTarget(); OpenEndMarks(); ReachLitMarks();     // n5-first: the marks of trains in trouble, the guide's ghost
 			Alive(Dt);     // ui-alive: what happened in the world since last frame (flights, flourishes)
-			StockStrip(Dt); NewsTray(); GoalCard();
+			StockStrip(Dt); NewsTray(); GoalCard(); LogPanel();     // s3c: the log over the research card
 			Dock();
 			D.Leaving();     // ui-alive: cards and trays that are leaving fade out here, under the bar
 			Bar();

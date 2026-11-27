@@ -1,0 +1,260 @@
+# Dutch for step 3c: the log (Source/Waybill/Private/WbChainLog.cpp), the reasons of waits and refusals, the news lines
+# that printed "untranslated (nl)" in M16 (the notes of step 3c-after-m16 part A). Same format as nl.txt.
+
+en: Build a station at the logging camp
+nl: Bouw een station bij het houthakkerskamp
+
+en: Station built at the logging camp
+nl: Station gebouwd bij het houthakkerskamp
+
+en: Build a station at the sawmill
+nl: Bouw een station bij de zagerij
+
+en: Station built at the sawmill
+nl: Station gebouwd bij de zagerij
+
+en: Connect the two stations with track
+nl: Verbind de twee stations met spoor
+
+en: The two stations are connected
+nl: De twee stations zijn verbonden
+
+en: Build a depot beside the line
+nl: Bouw een remise naast de lijn
+
+en: Depot built
+nl: Remise gebouwd
+
+en: Add a train for logs at the depot
+nl: Zet in de remise een trein voor boomstammen in
+
+en: Train for logs added
+nl: Trein voor boomstammen ingezet
+
+en: Send the train between the two stations
+nl: Laat de trein tussen de twee stations rijden
+
+en: Train 1 runs between the camp and the sawmill
+nl: Trein 1 rijdt tussen het kamp en de zagerij
+
+en: Deliver logs to the sawmill: it makes timber
+nl: Breng boomstammen naar de zagerij: die maakt er hout van
+
+en: First timber made
+nl: Eerste hout gemaakt
+
+en: Research: each node opens new things once its goals are met (the card under this log)
+nl: Onderzoek: elk onderdeel opent nieuwe dingen zodra zijn doelen gehaald zijn (de kaart onder dit logboek)
+
+en: Research goal: {1}
+nl: Onderzoeksdoel: {1}
+
+en: Research goal chosen: {1}
+nl: Onderzoeksdoel gekozen: {1}
+
+en: {1} unlocked
+nl: {1} vrijgespeeld
+
+en: Signalling unlocked: signals let two trains share a line
+nl: Seinen vrijgespeeld: met seinen delen twee treinen één lijn
+
+en: A research node can be chosen: open Research
+nl: Er kan een onderzoeksdoel gekozen worden: open Onderzoek
+
+en: Train {1#} waits in the depot: this line can hold one train. Unlock Signalling in Research, then place signals.
+nl: Trein {1} wacht in de remise: deze lijn kan maar één trein aan. Speel Seinen vrij in Onderzoek en plaats dan seinen.
+
+en: Train {1#} waits in the depot: another train holds its line. Place signals on the line so two trains can use it.
+nl: Trein {1} wacht in de remise: een andere trein bezet zijn lijn. Plaats seinen op de lijn zodat twee treinen hem kunnen gebruiken.
+
+en: Train {1#} finds no way: the track to its next stop is not joined.
+nl: Trein {1} vindt geen weg: het spoor naar zijn volgende halte sluit niet aan.
+
+en: Train {1#} crawls: there is no coal in the stock for its engine.
+nl: Trein {1} kruipt: er zijn geen kolen in de voorraad voor zijn locomotief.
+
+en: Train {1#} waits at a red signal: another train holds the line ahead.
+nl: Trein {1} wacht voor een rood sein: een andere trein bezet de lijn verderop.
+
+en: Train {1#} waits: another train holds the line ahead.
+nl: Trein {1} wacht: een andere trein bezet de lijn verderop.
+
+en: Train {1#} waits for a free platform.
+nl: Trein {1} wacht op een vrij perron.
+
+en: Signalling is unlocked for train {1#}'s line
+nl: Seinen zijn vrijgespeeld voor de lijn van trein {1}
+
+en: Place signals on the line of train {1#} so two trains can share it
+nl: Plaats seinen op de lijn van trein {1} zodat twee treinen hem kunnen delen
+
+en: Signals placed on the line
+nl: Seinen geplaatst op de lijn
+
+en: Start train {1#}: its line has signals now
+nl: Start trein {1}: zijn lijn heeft nu seinen
+
+en: Train {1#} carries {2} that no station on its route takes
+nl: Trein {1} vervoert {2} die geen station op zijn route aanneemt
+
+en: Train {1#} carries nothing: its wagons do not fit the {2} at its stations
+nl: Trein {1} vervoert niets: zijn wagons passen niet bij de {2} op zijn stations
+
+en: Train {1#} needs two stations in its orders
+nl: Trein {1} heeft twee stations nodig in zijn orders
+
+en: Train {1#} runs again
+nl: Trein {1} rijdt weer
+
+en: Waiting for {1}: {2#} / {3#}
+nl: Wachten op {1}: {2} / {3}
+
+en: Enough {1} now
+nl: Nu genoeg {1}
+
+en: Not enough {1}: {2#} / {3#}
+nl: Niet genoeg {1}: {2} / {3}
+
+# the news lines (M16's log printed them untranslated)
+
+en: First {1} at {2}
+nl: Eerste {1} in {2}
+
+en: The first {1} is made
+nl: De eerste {1} is gemaakt
+
+en: {1} researched
+nl: {1} onderzocht
+
+en: Trains crashed
+nl: Treinen gebotst
+
+en: Trains block each other
+nl: Treinen blokkeren elkaar
+
+en: {1} waits in the depot
+nl: {1} wacht in de remise
+
+en: {1} waits
+nl: {1} wacht
+
+en: Coal runs low
+nl: De kolen raken op
+
+en: Out of coal: trains crawl
+nl: Geen kolen meer: treinen kruipen
+
+en: The coal pits are open
+nl: De kolenmijnen zijn open
+
+en: The ore mines are open
+nl: De ertsmijnen zijn open
+
+en: {1} is a {2} now
+nl: {1} is nu een {2}
+
+en: {1} is done
+nl: {1} is klaar
+
+en: {1} needs {2}
+nl: {1} heeft {2} nodig
+
+en: A works is in the way.
+nl: Er staat een bedrijf in de weg.
+
+# the second age's brick chain
+
+en: Build a station at a clay pit
+nl: Bouw een station bij een kleigroeve
+
+en: Station built at the clay pit
+nl: Station gebouwd bij de kleigroeve
+
+en: Build a station at the brickworks
+nl: Bouw een station bij de steenbakkerij
+
+en: Station built at the brickworks
+nl: Station gebouwd bij de steenbakkerij
+
+en: Place a brickworks near a clay pit
+nl: Plaats een steenbakkerij bij een kleigroeve
+
+en: Connect the clay pit's station and the brickworks' station
+nl: Verbind het station van de kleigroeve met dat van de steenbakkerij
+
+en: The clay line is connected
+nl: De kleilijn is verbonden
+
+en: Build a depot beside the clay line
+nl: Bouw een remise naast de kleilijn
+
+en: Depot built by the clay line
+nl: Remise gebouwd bij de kleilijn
+
+en: Add a train for clay at that depot
+nl: Zet in die remise een trein voor klei in
+
+en: Train for clay added
+nl: Trein voor klei ingezet
+
+en: Send the clay train between its two stations
+nl: Laat de kleitrein tussen zijn twee stations rijden
+
+en: The clay train runs
+nl: De kleitrein rijdt
+
+en: Deliver clay to the brickworks: it makes bricks
+nl: Breng klei naar de steenbakkerij: die maakt er bakstenen van
+
+en: First bricks made
+nl: Eerste bakstenen gemaakt
+
+en: Place a sawmill near the line from the camp
+nl: Plaats een zagerij bij de lijn vanaf het kamp
+
+# the research card's time left (M16 logged "untranslated (nl): 21 min")
+en: {1#} min
+nl: {1} min
+en: 999+ min
+nl: 999+ min
+
+# station names: the core names a town's second station by a word after the town (core/src/world.cpp); in Dutch that word is Dutch
+en: {1} Central
+nl: {1} Centraal
+
+en: {1} East
+nl: {1} Oost
+
+en: {1} West
+nl: {1} West
+
+en: {1} North
+nl: {1} Noord
+
+en: {1} South
+nl: {1} Zuid
+
+en: {1} Halt
+nl: {1} Halte
+
+en: {1} Junction
+nl: {1} Knooppunt
+
+en: {1} Road
+nl: {1} Weg
+
+en: {1} Green
+nl: {1} Brink
+
+en: {1} Fields
+nl: {1} Velden
+
+en: {1} Sidings
+nl: {1} Emplacement
+
+en: {1} Mill
+nl: {1} Molen
+
+en: {1} Lane
+nl: {1} Laan
+

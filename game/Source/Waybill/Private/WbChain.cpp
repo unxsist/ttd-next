@@ -131,6 +131,7 @@ FWbChain::FWbChain(UWbGame* InGame) : Game(InGame)
 
 void FWbChain::Reset()
 {
+	LogV.Reset(); BasicsV = 0; BricksV = 0; bLogPrimedV = false; bResearchToldV = false; NodesOpenSeenV.Reset(); ResearchNewsV = 0; LostSinceV.Reset();     // s3c: the log
 	TroublesV.Reset(); GuidedCopyV = 0; bFirstDone = false; bBrickDone = false; bSteelDone = false; FirstState.Reset();     // n5-first; step 3
 	GoodsV.Reset();
 	StockV.Reset();
@@ -566,7 +567,12 @@ void FWbChain::Fill()
 		if (H.kind == 4) { PostNews(EWbNewsKind::Crash, TEXT("news_crash"), TEXT("Trains crashed"), FIntPoint(H.x, H.y), Tr); }
 		else if (H.kind == 0) { PostNews(EWbNewsKind::TrainWaits, TEXT("veh_tank_engine"), TEXT("Trains block each other"), FIntPoint(H.x, H.y), Tr); }
 		else if (H.kind == 1 || H.kind == 3) { PostNews(EWbNewsKind::TrainWaits, TEXT("veh_tank_engine"), Who + TEXT(" waits"), FIntPoint(H.x, H.y), Tr); }
-		else if (H.kind == 5) { PostNews(EWbNewsKind::DepotBlocked, NodePic.IsNone() ? FName(TEXT("depot")) : NodePic, Who + TEXT(" waits in the depot"), FIntPoint(H.x, H.y), Tr); }
+		else if (H.kind == 5)
+		{
+			// s3c (M16: "Train 2 waits in the depot" and nothing more, three presses of Start): the reason and its cure
+			const FString Why = Tr ? TrainWaitReason(Tr) : FString();
+			PostNews(EWbNewsKind::DepotBlocked, NodePic.IsNone() ? FName(TEXT("depot")) : NodePic, Why.IsEmpty() ? Who + TEXT(" waits in the depot") : Why, FIntPoint(H.x, H.y), Tr);
+		}
 	}
 	bFilled = true;
 	FillPulse();

@@ -280,6 +280,7 @@ void FWbHud::AgeTurn(float Dt)
 void FWbHud::TurnRings()
 {
 	if (TurnRingAt.Num() == 0 || !Game->GetRig() || !Game->InGame() || Game->Chain().IsResearchOpen()) { return; }
+	if (FWbTune::Get().F(TEXT("guide.leads"), 0.0f) < 0.5f) { return; }     // s3c: no pins on the map (the log names the new places)
 	const float Life = FWbTune::Get().F(TEXT("turn.ring_s"), 30.0f);
 	const FWbLook& L = D.L;
 	for (auto It = TurnRingAt.CreateIterator(); It; ++It)

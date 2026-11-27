@@ -85,13 +85,20 @@ wait 4
 xclick
 wait 4
 expect tool track
-xdrag ghostend:0 ghostend:1 30
+# s3c-c (the newcomer's U-turn, five tries): half the line first; the log says where the track does not join yet
+xdrag ghostend:0 ghost:0 30
+expect exec_ok
+wait 6
+expect log b_track open
+expect log_has The track does not join yet: a loose end near
+xdrag ghost:0 ghostend:1 30
 expect exec_ok
 wait 4
 tool none
 wait 4
 expect guide build_depot
 expect log b_track done
+expect log_hasnt The track does not
 expect log b_depot open
 expect cmdghost none
 chain cam ghost:0 -40 26
@@ -439,7 +446,91 @@ waitsec 2
 expect stock timber >= 1
 expect nodeid 1 open
 expect log_has Signalling unlocked
-expect log_has Place signals on the line
 expect research_news 1
 jshot n5_first_works_map_planks
+# ---- Part 4b (s3c-c, the newcomer's path at the signals step, the notes of step 3c-newcomer blocking 1): train 2 copied
+# before the log asked and started before any signal; Signalling opens: the step says what the line lacks (a place to
+# pass), nothing opens or lights by itself; one use of the helper at the sawmill's station builds one end (a second
+# platform): the step stays open and says what the line has and that its trains still cannot pass, never "runs again"
+# while train 2 stands in its depot; Start again; the helper where the log's line points: both trains run, then the
+# step turns done, once ----
+waitsec 10
+expect log pass_2 open
+expect log_has Two trains on one line need a place to pass
+expect log_hasnt runs again
+expect tool none
+expect trains_running 1
+action set_lang_nl
+wait 4
+chain cam givesst:logs -40 40
+waitsec 2
+jshot pass_nl_1_step_open
+action set_lang_en
+wait 4
+xmouse ui:tool_signal
+wait 4
+xclick
+wait 4
+xmouse ui:sig_suggest
+wait 3
+xclick
+wait 4
+expect tool signal
+chain cam takesst:logs -40 20
+waitsec 2
+xmouse takesst:logs
+wait 8
+jshot pass_helper_preview_1
+xclick
+wait 4
+expect exec_ok
+tool none
+wait 4
+cmd start 2
+waitsec 16
+expect log pass_2 open
+expect log_has so far, but its trains still cannot pass
+expect log_hasnt runs again
+expect log_reopened_max 0
+expect trains_running 1
+action set_lang_nl
+wait 4
+chain cam givesst:logs -40 40
+waitsec 2
+jshot pass_nl_2_one_end
+action set_lang_en
+wait 4
+xmouse ui:tool_signal
+wait 4
+xclick
+wait 4
+xmouse ui:sig_suggest
+wait 3
+xclick
+wait 4
+chain cam log:pass_2 -40 20
+waitsec 2
+xmouse log:pass_2
+wait 8
+jshot pass_helper_preview_2
+xclick
+wait 4
+expect exec_ok
+tool none
+wait 4
+cmd start 2
+speed 2
+waitsec 40
+speed 1
+expect trains_running 2
+expect log pass_2 done
+expect log train_2 done
+expect log_reopened_max 0
+action set_lang_nl
+wait 4
+chain cam givesst:logs -40 40
+waitsec 2
+jshot pass_nl_3_both_run
+action set_lang_en
+wait 4
 quit

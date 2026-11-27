@@ -749,6 +749,9 @@ void AWbChainDraw::NodeEvent(float Dt)
 		// turn's wave is the world's event then
 		if (N.OpenedAt > Now - 5.0 && !(Game->Chain().Turn().bOn && Game->Chain().Turn().T < 1.0f))
 		{
+			// s3c-c (the newcomer's still 08: three rings and dust on the line read as a pin): nothing on the map lights up
+			// by itself; the log and the research button's count say it (chain.node_rings 1 brings the rings back)
+			if (FWbTune::Get().F(TEXT("chain.node_rings"), 0.0f) < 0.5f) { UWbAudio::OnHint(); continue; }
 			++NodeEvents;
 			EventAt = Now;
 			// where it means something: what it opens is a tool or an engine, never a thing on the map, so the middle of

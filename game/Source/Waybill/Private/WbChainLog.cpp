@@ -64,6 +64,7 @@ void FWbChain::LogPut(const FString& Key, const FString& Text, bool bGoal, bool 
 	if (FWbLogLine* L = LogFind(Key))
 	{
 		// a line that is there: its words may change (a count, a reason), it comes back if it was done
+		if (L->bDone) { ++LogReopenedV; L->At = FPlatformTime::Seconds(); UE_LOG(LogWb, Display, TEXT("LogWb: log again: %s"), *Text); }
 		if (L->Text != Text || L->bDone) { L->Text = Text; L->bDone = false; }
 		if (Place) { L->Place = *Place; L->bPlace = true; }
 		return;
@@ -104,14 +105,20 @@ FString FWbChain::TrainWaitReason(uint32 Train) const
 	const wbg::TrainInfo I = C.train(Train);
 	if (!I.id || I.stopped) { return FString(); }
 	const FString W = UTF8_TO_TCHAR(C.wait_text(Train).c_str());
-	if (I.depot && W.StartsWith(TEXT("Waiting in the depot")))
+	// s3c-c (the newcomer, r30: "Train 2 runs again" ten times in 75 s while it stood in its depot): a started train still
+	// inside its depot waits there, whatever kind of wait the core gives it this tick (the line, a way out, no safe place,
+	// or none between two tries); held two seconds first, so a train that simply drives out says nothing
+	const double* Held = HeldSinceV.Find(Train);
+	const bool bInDepot = I.depot && !I.depot_moving;
+	if (bInDepot && (W.StartsWith(TEXT("Waiting in the depot")) || (Held && FPlatformTime::Seconds() - *Held >= 2.0)))
 	{
 		// the case (M16): a copy started on a line without signals; three presses of Start, no reason
 		if (Lock(TEXT("tool_signal")).bLocked)
 		{
 			return FString::Printf(TEXT("Train %u waits in the depot: this line can hold one train. Unlock Signalling in Research, then place signals."), Train);
 		}
-		return FString::Printf(TEXT("Train %u waits in the depot: another train holds its line. Place signals on the line so two trains can use it."), Train);
+		// signals alone do not let two trains pass on one track: the place to pass is what the line lacks
+		return FString::Printf(TEXT("Train %u waits in the depot: another train holds its line. Two trains on one line need a place to pass."), Train);
 	}
 	if (I.status == wbg::TrainStatus::NoWay || I.status == wbg::TrainStatus::NoWayDepot || I.lost)
 	{
@@ -222,8 +229,19 @@ void FWbChain::UpdateLog()
 		{
 			if (Sn->State != EWbNodeState::Open)
 			{
+				// s3c-c (the newcomer: the card's "1/2" said nothing): what the node asks, in words and numbers that move
 				const FString K = FString::Printf(TEXT("node_%u"), Sn->CoreId);
-				LogPut(K, FString::Printf(TEXT("Research goal: %s"), *Sn->Name), true, false);
+				FString T = FString::Printf(TEXT("Research goal: %s"), *Sn->Name);
+				if (Sn->Deeds.Num() > 0 && Sn->Deeds.Num() <= 3)
+				{
+					T += TEXT(":");
+					for (int32 d = 0; d < Sn->Deeds.Num(); ++d)
+					{
+						const FWbDeed& Dd = Sn->Deeds[d];
+						T += FString::Printf(TEXT("%s %d / %d %s"), d ? TEXT(",") : TEXT(""), FMath::Min(Dd.Have, Dd.Need), Dd.Need, *Dd.Text);
+					}
+				}
+				LogPut(K, T, true, false);
 			}
 			if (FWbLogLine* Ch = LogFind(TEXT("choose"))) { if (!Ch->bDone) { LogDone(TEXT("choose"), FString::Printf(TEXT("Research goal chosen: %s"), *Sn->Name)); } }
 		}
@@ -242,32 +260,19 @@ void FWbChain::UpdateLog()
 		ResearchNewsV = FMath::Max(ResearchNewsV, bChoose ? 1 : 0);
 	}
 
-	// ---- 3. the second train on the first line (WaitingCopy): why it waits, then signals, then its Start ----
-	{
-		const FString S = G.Step.ToString();
-		const FString Kc = FString::Printf(TEXT("train_%u"), G.Train);     // one line per train: the copy's reason changes in place
-		if (G.Train && S == TEXT("copy_waits")) { LogPut(Kc, TrainWaitReason(G.Train).IsEmpty() ? FString::Printf(TEXT("Train %u waits in the depot: this line can hold one train. Unlock Signalling in Research, then place signals."), G.Train) : TrainWaitReason(G.Train), false, true); }
-		if (G.Train && S == TEXT("signal_line"))
-		{
-			LogDone(Kc, FString::Printf(TEXT("Signalling is unlocked for train %u's line"), G.Train));
-			FVector P; const bool bP = PlaceOfRing(0, P);
-			LogPut(FString::Printf(TEXT("signals_%u"), G.Train), FString::Printf(TEXT("Place signals on the line of train %u so two trains can share it"), G.Train), true, false, bP ? &P : nullptr);
-		}
-		if (G.Train && S == TEXT("start_copy"))
-		{
-			LogDone(Kc, FString::Printf(TEXT("Signalling is unlocked for train %u's line"), G.Train));
-			LogDone(FString::Printf(TEXT("signals_%u"), G.Train), TEXT("Signals placed on the line"));
-			LogPut(FString::Printf(TEXT("start_%u"), G.Train), FString::Printf(TEXT("Start train %u: its line has signals now"), G.Train), true, false);
-		}
-	}
+	// ---- 3. a second train on a line (s3c-c, the newcomer's stop): why it waits, then a place to pass, then its Start;
+	// worked out from the trains and the track, so it is the same after a load ----
+	if (AgeV == 0) { UpdatePassing(Now); }
+	// the track step: where the track does not join yet
+	UpdateLooseEnd();
 
 	// ---- 4. every train that waits or cannot work: its reason (and its line turns done when it runs again) ----
 	for (const wbg::TrainInfo& I : C.train_infos())
 	{
 		if (!I.has_engine) { continue; }
 		const FString Kw = FString::Printf(TEXT("train_%u"), I.id);
-		// the copy the guide follows (3.) has its own words while it stands in its depot
-		if (I.id == G.Train && I.stopped && (G.Step == FName(TEXT("copy_waits")) || G.Step == FName(TEXT("signal_line")) || G.Step == FName(TEXT("start_copy")))) { continue; }
+		// held in its depot (started, not yet moving out): since when (TrainWaitReason says it after two seconds)
+		if (I.depot && !I.depot_moving && !I.stopped) { HeldSinceV.FindOrAdd(I.id, Now); } else { HeldSinceV.Remove(I.id); }
 		FString Why;
 		if (const FWbTrainTrouble* T = TroublesV.Find(I.id))
 		{
@@ -284,22 +289,35 @@ void FWbChain::UpdateLog()
 				}
 			}
 		}
+		bool bWaitsNow = !Why.IsEmpty();
 		if (Why.IsEmpty())
 		{
 			// held a few seconds, so a train passing a junction never makes a line come and go
 			const FString R = TrainWaitReason(I.id);
+			bWaitsNow = !R.IsEmpty();
 			const bool bLost = I.lost || I.status == wbg::TrainStatus::NoWay || I.status == wbg::TrainStatus::NoWayDepot;
 			if (bLost && !I.stopped) { double& S0 = LostSinceV.FindOrAdd(I.id, Now); if (Now - S0 < 6.0) { continue; } }
 			else { LostSinceV.Remove(I.id); }
 			if (!R.IsEmpty())
 			{
 				// a red signal or a busy line ahead is normal running: said only when it holds a train a while
+				// s3c-c: and only after twenty seconds of it, so a line with a passing loop never flips between waiting and
+				// running at every red signal
 				const bool bBrief = R.Contains(TEXT("red signal")) || R.Contains(TEXT("holds the line ahead")) || R.Contains(TEXT("free platform"));
-				if (!bBrief || LogFind(Kw)) { Why = R; }
+				if (bBrief) { const double& B0 = BriefSinceV.FindOrAdd(I.id, Now); if (Now - B0 >= 20.0) { Why = R; } }
+				else { BriefSinceV.Remove(I.id); Why = R; }
 			}
+			else { BriefSinceV.Remove(I.id); }
 		}
+		// it runs clear: out of its depot, started, nothing holding it; "runs again" only after five seconds of that
+		const bool bClear = !bWaitsNow && !I.depot && !I.stopped;
+		if (bClear) { ClearSinceV.FindOrAdd(I.id, Now); } else { ClearSinceV.Remove(I.id); }
 		if (!Why.IsEmpty()) { LogPut(Kw, Why, false, true); }
-		else if (FWbLogLine* L = LogFind(Kw)) { if (!L->bDone) { LogDone(Kw, FString::Printf(TEXT("Train %u runs again"), I.id)); } }
+		else if (FWbLogLine* L = LogFind(Kw))
+		{
+			if (!L->bDone && I.stopped && L->bAlert) { LogDone(Kw, FString::Printf(TEXT("Train %u is stopped"), I.id)); }
+			else if (!L->bDone && L->bAlert && bClear && Now - ClearSinceV.FindRef(I.id) >= 5.0) { LogDone(Kw, FString::Printf(TEXT("Train %u runs again"), I.id)); }
+		}
 	}
 
 	// ---- 5. a wait for goods (a purchase the stock cannot pay yet): the good and the count in the line ----
@@ -327,4 +345,249 @@ void FWbChain::UpdateLog()
 		for (int32 i = 0; i < LogV.Num(); ++i) { if (LogV[i].bDone || !LogV[i].bGoal) { Drop = i; break; } }
 		LogV.RemoveAt(Drop);
 	}
+}
+
+namespace
+{
+	// edges: 0 W (x-1), 1 E (x+1), 2 S (y-1), 3 N (y+1); a piece's two edges (WE, SN, SW, SE, NW, NE)
+	const uint8 GLogPieceEdges[6] = { 0x3, 0xC, 0x5, 0x6, 0x9, 0xA };
+	const FIntPoint GLogEdgeStep[4] = { FIntPoint(-1, 0), FIntPoint(1, 0), FIntPoint(0, -1), FIntPoint(0, 1) };
+	uint8 LogEdgesOf(uint8 Pieces) { uint8 M = 0; for (int32 P = 0; P < 6; ++P) { if (Pieces & (1 << P)) { M |= GLogPieceEdges[P]; } } return M; }
+	int32 LogBits(uint8 M) { int32 N = 0; for (; M; M &= M - 1) { ++N; } return N; }
+	FIntRect StationBox(const wbg::StationView& V) { return FIntRect(V.lo_x, V.lo_y, V.hi_x + 1, V.hi_y + 1); }
+	int32 BoxDist(const FIntRect& R, const FIntPoint& P)
+	{
+		const int32 Dx = P.X < R.Min.X ? R.Min.X - P.X : (P.X >= R.Max.X ? P.X - R.Max.X + 1 : 0);
+		const int32 Dy = P.Y < R.Min.Y ? R.Min.Y - P.Y : (P.Y >= R.Max.Y ? P.Y - R.Max.Y + 1 : 0);
+		return FMath::Max(Dx, Dy);
+	}
+	/** Platform lines side by side at a station (two: a second platform, a place where one train waits for the other). */
+	int32 PlatformLines(const wbg::StationView& V)
+	{
+		TSet<int32> Lines;
+		for (const wbg::PlatformView& P : V.tiles) { Lines.Add(P.axis == 0 ? P.y : P.x); }
+		return Lines.Num();
+	}
+}
+
+void FWbChain::UpdatePassing(double Now)
+{
+	// S3c-c (the newcomer, the notes of step 3c-newcomer, blocking 1): A line with a second train on it is a step of its
+	// own until both its trains have run a while: what the line still lacks, in the player's words (two trains on one
+	// track need a place to pass; what it has so far), the place the core's hint names for it, then Start.
+	const wbg::Core& C = Game->Core();
+	const std::vector<wbg::TrainInfo> Infos = C.train_infos();
+	auto StationsOf = [&C](uint32 Id) { TArray<uint32> Out; for (const wbg::Order& O : C.orders(Id)) { if (O.kind == wbg::OrderKind::Station && O.target) { Out.AddUnique(O.target); } } return Out; };
+	// the lines: trains that share a station
+	struct FLine { TArray<const wbg::TrainInfo*> Trains; TArray<uint32> Stations; };
+	TArray<FLine> Lines;
+	for (const wbg::TrainInfo& I : Infos)
+	{
+		if (!I.has_engine) { continue; }
+		const TArray<uint32> St = StationsOf(I.id);
+		if (St.Num() < 2) { continue; }
+		int32 Found = -1;
+		for (int32 k = 0; k < Lines.Num() && Found < 0; ++k) { for (uint32 X : St) { if (Lines[k].Stations.Contains(X)) { Found = k; break; } } }
+		if (Found < 0) { Found = Lines.AddDefaulted(); }
+		Lines[Found].Trains.Add(&I);
+		for (uint32 X : St) { Lines[Found].Stations.AddUnique(X); }
+	}
+	const bool bLocked = Lock(TEXT("tool_signal")).bLocked;
+	const std::vector<wbg::Hint> Hints = C.hints();
+	const std::vector<wbg::StationView> Views = C.station_views();
+	for (const FLine& Ln : Lines)
+	{
+		if (Ln.Trains.Num() < 2) { continue; }
+		// the second train: the newest one standing in a depot; and is another out on the line?
+		const wbg::TrainInfo* Cp = nullptr;
+		bool bOut = false;
+		for (const wbg::TrainInfo* T : Ln.Trains)
+		{
+			if (T->depot && (!Cp || T->id > Cp->id)) { Cp = T; }
+			if (!T->depot && !T->stopped) { bOut = true; }
+		}
+		// this line's step, if it has one already (keyed by its second train)
+		FString Kp;
+		for (const wbg::TrainInfo* T : Ln.Trains) { const FString K = FString::Printf(TEXT("pass_%u"), T->id); if (LogFind(K)) { Kp = K; } }
+		if (!Cp)
+		{
+			// every train out of its depot: the step is done once all have run clear a while
+			if (Kp.IsEmpty()) { continue; }
+			FWbLogLine* L = LogFind(Kp);
+			bool bAllRun = true;
+			for (const wbg::TrainInfo* T : Ln.Trains) { bAllRun &= !T->stopped && !T->depot; }
+			// (a red signal on the way is running on a line with a place to pass; trains that wait for each other are not)
+			for (const wbg::Hint& H : C.hints()) { if (H.kind != 0) { continue; } for (uint32 Tr : H.trains) { for (const wbg::TrainInfo* T : Ln.Trains) { bAllRun &= T->id != Tr; } } }
+			const uint32 Id = uint32(FCString::Atoi(*Kp.RightChop(5)));
+			if (bAllRun) { PassRunSinceV.FindOrAdd(Id, Now); } else { PassRunSinceV.Remove(Id); }
+			if (L && !L->bDone && bAllRun && Now - PassRunSinceV.FindRef(Id) >= 15.0) { LogDone(Kp, FString::Printf(TEXT("Train %u runs: two trains share its line now"), Id)); }
+			continue;
+		}
+		if (!bOut) { continue; }     // nobody else on the line: a train standing in a depot is no step
+		if (Kp.IsEmpty()) { Kp = FString::Printf(TEXT("pass_%u"), Cp->id); }
+		PassRunSinceV.Remove(Cp->id);
+		const FString Kw = FString::Printf(TEXT("train_%u"), Cp->id);
+		if (bLocked)
+		{
+			// Signalling still shut: the copy waits (a started one says so in section 4, with the same words)
+			if (Cp->stopped) { LogPut(Kw, FString::Printf(TEXT("Train %u waits in the depot: this line can hold one train. Unlock Signalling in Research, then place signals."), Cp->id), false, true); }
+			continue;
+		}
+		if (FWbLogLine* Lw = LogFind(Kw)) { if (!Lw->bDone && Cp->stopped && Lw->Text.Contains(TEXT("Unlock Signalling"))) { LogDone(Kw, FString::Printf(TEXT("Signalling is unlocked for train %u's line"), Cp->id)); } }
+		// what the line has so far: a second platform at one of its stations, a passing loop (points away from the
+		// stations' fans and the depots' spurs, two to a loop)
+		TArray<FIntRect> Boxes;
+		FString Second;
+		int32 Places = 0;
+		FIntRect Box(INT32_MAX, INT32_MAX, INT32_MIN, INT32_MIN);
+		for (const wbg::StationView& V : Views)
+		{
+			if (!Ln.Stations.Contains(V.id) || V.tiles.empty()) { continue; }
+			const FIntRect R = StationBox(V);
+			Boxes.Add(R);
+			Box.Min.X = FMath::Min(Box.Min.X, R.Min.X); Box.Min.Y = FMath::Min(Box.Min.Y, R.Min.Y); Box.Max.X = FMath::Max(Box.Max.X, R.Max.X); Box.Max.Y = FMath::Max(Box.Max.Y, R.Max.Y);
+			if (PlatformLines(V) >= 2) { ++Places; if (Second.IsEmpty()) { Second = Game->StationName(V.id); } }
+		}
+		int32 Points = 0;
+		if (Boxes.Num() > 0 && Box.Width() < 90 && Box.Height() < 90)
+		{
+			const FIntRect Bx(FMath::Max(0, Box.Min.X - 6), FMath::Max(0, Box.Min.Y - 6), FMath::Min(C.width(), Box.Max.X + 6), FMath::Min(C.height(), Box.Max.Y + 6));
+			for (int32 Y = Bx.Min.Y; Y < Bx.Max.Y; ++Y)
+			{
+				for (int32 X = Bx.Min.X; X < Bx.Max.X; ++X)
+				{
+					const wbg::Tile T = C.tile(X, Y);
+					if (T.station || T.depot) { continue; }
+					const uint8 P = uint8(T.pieces & 0x3F);
+					if (LogBits(P) < 2 || LogBits(LogEdgesOf(P)) != 3) { continue; }     // points: two pieces sharing an edge
+					bool bNear = false;
+					for (const FIntRect& R : Boxes) { bNear |= BoxDist(R, FIntPoint(X, Y)) <= 3; }
+					for (int32 Dy = -2; Dy <= 2 && !bNear; ++Dy) { for (int32 Dx = -2; Dx <= 2 && !bNear; ++Dx) { const int32 Nx = X + Dx, Ny = Y + Dy; if (Nx >= 0 && Ny >= 0 && Nx < C.width() && Ny < C.height() && C.tile(Nx, Ny).depot) { bNear = true; } } }
+					if (!bNear) { ++Points; }
+				}
+			}
+		}
+		const int32 Loops = (Points + 1) / 2;
+		Places += Loops;
+		// where: the place the core's hint asks for (a train held in its depot, trains waiting for each other)
+		bool bP = false; FVector P;
+		for (const wbg::Hint& H : Hints)
+		{
+			if (!H.has_fix || bP) { continue; }
+			bool bMine = false;
+			for (uint32 Tr : H.trains) { for (const wbg::TrainInfo* T : Ln.Trains) { bMine |= T->id == Tr; } }
+			if (bMine && (H.kind == 5 || H.kind == 0 || H.kind == 1)) { bP = true; P = Wb::ToUE(H.fix_x + 0.5, H.fix_y + 0.5, Game->GetLand() ? Game->GetLand()->SurfaceLevel(H.fix_x + 0.5, H.fix_y + 0.5) : 0.0); }
+		}
+		if (!bP && Boxes.Num() >= 2)
+		{
+			// the line's middle: the track tile nearest the middle between its stations
+			const FVector2D Mid((Boxes[0].Min.X + Boxes[0].Max.X + Boxes[1].Min.X + Boxes[1].Max.X) * 0.25, (Boxes[0].Min.Y + Boxes[0].Max.Y + Boxes[1].Min.Y + Boxes[1].Max.Y) * 0.25);
+			double BestD = 1e30;
+			for (int32 Y = int32(Mid.Y) - 12; Y <= int32(Mid.Y) + 12; ++Y)
+			{
+				for (int32 X = int32(Mid.X) - 12; X <= int32(Mid.X) + 12; ++X)
+				{
+					if (X < 0 || Y < 0 || X >= C.width() || Y >= C.height()) { continue; }
+					const wbg::Tile T = C.tile(X, Y);
+					if ((T.pieces & 0x3F) == 0 || T.station || T.depot) { continue; }
+					const double D = FVector2D::DistSquared(FVector2D(X + 0.5, Y + 0.5), Mid);
+					if (D < BestD) { BestD = D; bP = true; P = Wb::ToUE(X + 0.5, Y + 0.5, Game->GetLand() ? Game->GetLand()->SurfaceLevel(X + 0.5, Y + 0.5) : 0.0); }
+				}
+			}
+		}
+		// the words: nothing to pass at yet; a place, Start; started and still held (eight seconds): what it has, and more
+		const double* Held = HeldSinceV.Find(Cp->id);
+		const bool bHeld = !Cp->stopped && Held && Now - *Held >= 8.0;
+		FString T;
+		if (Places == 0) { T = FString::Printf(TEXT("Two trains on one line need a place to pass: build a passing loop or a second platform on the line of train %u"), Cp->id); }
+		else if (Cp->stopped) { T = FString::Printf(TEXT("Start train %u: its line has a place to pass now"), Cp->id); }
+		else if (bHeld)
+		{
+			const FString Has = Places >= 2 ? FString::Printf(TEXT("%d places to pass"), Places) : (!Second.IsEmpty() ? FString::Printf(TEXT("a second platform at %s"), *Second) : FString(TEXT("a passing loop")));
+			T = FString::Printf(TEXT("The line of train %u has %s so far, but its trains still cannot pass: add another place to pass further along the line"), Cp->id, *Has);
+		}
+		else if (const FWbLogLine* L = LogFind(Kp)) { T = L->Text; }     // just started: the words stay until it is plain
+		else { T = FString::Printf(TEXT("Start train %u: its line has a place to pass now"), Cp->id); }
+		LogPut(Kp, T, true, false, bP ? &P : nullptr);
+	}
+}
+
+void FWbChain::UpdateLooseEnd()
+{
+	// s3c-c (the newcomer, confusing 1: five tries for a U-turn between two stations, "Connect the two stations" all along):
+	// while the line between the first two stations is being laid, one line says where the track does not join yet, and
+	// its click goes there: a piece's end that meets nothing near them, or the station the track does not reach yet
+	const FWbGuide& G = GuideFullV;
+	const bool bStep = G.Step == FName(TEXT("lay_track")) && G.Rings.Num() >= 2 && G.Rings[0].Kind == FName(TEXT("station")) && G.Rings[1].Kind == FName(TEXT("station"));
+	if (!bStep)
+	{
+		if (FWbLogLine* L = LogFind(TEXT("track_gap"))) { (void)L; LogV.RemoveAll([](const FWbLogLine& X) { return X.Key == TEXT("track_gap"); }); }
+		LooseRevV = ~0ull;
+		return;
+	}
+	const wbg::Core& C = Game->Core();
+	if (LooseRevV != C.revision())
+	{
+		LooseRevV = C.revision();
+		bLooseV = false;
+		const wbg::StationView A = C.station_view(G.Rings[0].Id), B = C.station_view(G.Rings[1].Id);
+		if (A.id && B.id && !A.tiles.empty() && !B.tiles.empty())
+		{
+			const FIntRect Ra = StationBox(A), Rb = StationBox(B);
+			const FIntRect Bx(FMath::Max(0, FMath::Min(Ra.Min.X, Rb.Min.X) - 10), FMath::Max(0, FMath::Min(Ra.Min.Y, Rb.Min.Y) - 10), FMath::Min(C.width(), FMath::Max(Ra.Max.X, Rb.Max.X) + 10), FMath::Min(C.height(), FMath::Max(Ra.Max.Y, Rb.Max.Y) + 10));
+			if (Bx.Width() < 100 && Bx.Height() < 100)
+			{
+				TMap<FIntPoint, uint8> Axis;
+				for (const wbg::StationView& V : C.station_views()) { for (const wbg::PlatformView& Pv : V.tiles) { Axis.Add(FIntPoint(Pv.x, Pv.y), Pv.axis); } }
+				bool bTrack = false, bLoose = false;
+				int32 BestD = INT32_MAX; FIntPoint Best(-1, -1); bool bNearA = true;
+				bool bReachA = false, bReachB = false;
+				for (int32 Y = Bx.Min.Y; Y < Bx.Max.Y; ++Y)
+				{
+					for (int32 X = Bx.Min.X; X < Bx.Max.X; ++X)
+					{
+						const wbg::Tile T = C.tile(X, Y);
+						const uint8 Pc = uint8(T.pieces & 0x3F);
+						if (!Pc || T.station) { continue; }
+						bTrack = true;
+						const uint8 E = LogEdgesOf(Pc);
+						for (int32 e = 0; e < 4; ++e)
+						{
+							if (!(E & (1 << e))) { continue; }
+							const FIntPoint N = FIntPoint(X, Y) + GLogEdgeStep[e];
+							bool bMeets = false;
+							if (N.X >= 0 && N.Y >= 0 && N.X < C.width() && N.Y < C.height())
+							{
+								const wbg::Tile Tn = C.tile(N.X, N.Y);
+								if (LogEdgesOf(uint8(Tn.pieces & 0x3F)) & (1 << (e ^ 1))) { bMeets = true; }
+								if (const uint8* Ax = Axis.Find(N)) { if ((*Ax == 0) == (e < 2)) { bMeets = true; if (Tn.station == A.id) { bReachA = true; } if (Tn.station == B.id) { bReachB = true; } } }
+								if (Tn.depot || Tn.bridge_head || Tn.tunnel_mouth) { bMeets = true; }
+							}
+							if (bMeets) { continue; }
+							bLoose = true;
+							const int32 Da = BoxDist(Ra, FIntPoint(X, Y)), Db = BoxDist(Rb, FIntPoint(X, Y));
+							if (FMath::Min(Da, Db) < BestD) { BestD = FMath::Min(Da, Db); Best = FIntPoint(X, Y); bNearA = Da <= Db; }
+						}
+					}
+				}
+				const auto Ground = [this](double X, double Y) { return Wb::ToUE(X, Y, Game->GetLand() ? Game->GetLand()->SurfaceLevel(X, Y) : 0.0); };
+				if (bLoose)
+				{
+					bLooseV = true;
+					LooseTextV = FString::Printf(TEXT("The track does not join yet: a loose end near %s"), *Game->StationName(bNearA ? A.id : B.id));
+					LoosePlaceV = Ground(Best.X + 0.5, Best.Y + 0.5);
+				}
+				else if (bTrack && (!bReachA || !bReachB))
+				{
+					const wbg::StationView& Not = !bReachA ? A : B;
+					const FIntRect R = StationBox(Not);
+					bLooseV = true;
+					LooseTextV = FString::Printf(TEXT("The track does not reach %s yet"), *Game->StationName(Not.id));
+					LoosePlaceV = Ground((R.Min.X + R.Max.X) * 0.5, (R.Min.Y + R.Max.Y) * 0.5);
+				}
+			}
+		}
+	}
+	if (bLooseV) { LogPut(TEXT("track_gap"), LooseTextV, false, false, &LoosePlaceV); }
+	else { LogV.RemoveAll([](const FWbLogLine& X) { return X.Key == TEXT("track_gap"); }); }
 }

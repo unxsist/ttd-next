@@ -174,6 +174,11 @@ bool FWbChain::ScriptTile(const FString& Tok, FVector2D& Out) const
 		Out = FVector2D((R.Min.X + R.Max.X) * 0.5, (R.Min.Y + R.Max.Y) * 0.5);
 		return true;
 	}
+	if (Tok.StartsWith(TEXT("log:")))     // s3c-c: the place a log line names (log:<key>), where its click flies
+	{
+		for (const FWbLogLine& L : LogV) { if (L.Key == Tok.Mid(4) && L.bPlace) { const FVector M = Wb::ToMap(L.Place); Out = FVector2D(M.X, M.Y); return true; } }
+		return false;
+	}
 	if (Tok.StartsWith(TEXT("station:")))     // n5-first: a station's platforms, their middle (station:<id>)
 	{
 		const wbg::StationView V = Game ? Game->Core().station_view(uint32(FCString::Atoi(*Tok.Mid(8)))) : wbg::StationView();
@@ -896,6 +901,17 @@ bool FWbChain::ScriptExpect(const TArray<FString>& A, bool& bOk, FString& Found)
 		for (const FWbLogLine& X : LogV) { if (X.Text.Contains(Want)) { bOk = true; Found = X.Text; } }
 		return true;
 	}
+	// s3c-c: expect log_hasnt WORDS... (no line has them: "runs again" while the train waits); expect log_reopened_max N
+	// (lines that went from done back to open, at most N: the flip the newcomer saw ten times)
+	if (W == TEXT("log_hasnt"))
+	{
+		TArray<FString> Words(A.GetData() + 2, FMath::Max(0, A.Num() - 2));
+		const FString Want = FString::Join(Words, TEXT(" "));
+		bOk = true; Found = TEXT("no line has it");
+		for (const FWbLogLine& X : LogV) { if (X.Text.Contains(Want)) { bOk = false; Found = X.Text; } }
+		return true;
+	}
+	if (W == TEXT("log_reopened_max")) { bOk = LogReopenedV <= I(2); Found = FString::FromInt(LogReopenedV); return true; }
 	if (W == TEXT("log_open_min")) { int32 N = 0; for (const FWbLogLine& X : LogV) { N += X.bDone ? 0 : 1; } bOk = N >= I(2); Found = FString::Printf(TEXT("%d open"), N); return true; }
 	if (W == TEXT("research_news")) { bOk = ResearchNewsV >= I(2); Found = FString::FromInt(ResearchNewsV); return true; }
 	if (W == TEXT("guide_not")) { TArray<FString> No; S(2).ParseIntoArray(No, TEXT(",")); bOk = !No.Contains(GuideV.Step.ToString()); Found = GuideV.Step.ToString(); return true; }     // s3b-game-c: expect guide_not A,B,...

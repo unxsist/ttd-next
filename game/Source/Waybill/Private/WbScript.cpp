@@ -62,7 +62,7 @@ bool FWbScript::Place(const FString& Tok, FVector2f& Out) const
 	}
 	// 2a: camp:<n>, works:<n>, plan:<name>[+dx,dy] (FWbChain::ScriptTile)
 	if (Tok.StartsWith(TEXT("camp:")) || Tok.StartsWith(TEXT("works:")) || Tok.StartsWith(TEXT("plan:")) || Tok.StartsWith(TEXT("ghost:")) || Tok.StartsWith(TEXT("station:")) || Tok.StartsWith(TEXT("ring:"))     // n5-first: ghost:, station:, ring:
-		|| Tok.StartsWith(TEXT("hint:")) || Tok.StartsWith(TEXT("hintend:")) || Tok.StartsWith(TEXT("ghostend:")) || Tok.StartsWith(TEXT("hidden:")) || Tok.StartsWith(TEXT("hidhintend:")) || Tok.StartsWith(TEXT("hidcurve:")) || Tok.StartsWith(TEXT("hintcurve:")) || Tok.StartsWith(TEXT("givesst:")) || Tok.StartsWith(TEXT("takesst:")) || Tok.StartsWith(TEXT("depot:")) || Tok.StartsWith(TEXT("claypit:")) || Tok.StartsWith(TEXT("town:")) || Tok.StartsWith(TEXT("pit:")) || Tok.StartsWith(TEXT("mine:")) || Tok.StartsWith(TEXT("focus:")))     // step 3; step 4a: focus:
+		|| Tok.StartsWith(TEXT("hint:")) || Tok.StartsWith(TEXT("hintend:")) || Tok.StartsWith(TEXT("ghostend:")) || Tok.StartsWith(TEXT("hidden:")) || Tok.StartsWith(TEXT("hidhintend:")) || Tok.StartsWith(TEXT("hidcurve:")) || Tok.StartsWith(TEXT("hintcurve:")) || Tok.StartsWith(TEXT("givesst:")) || Tok.StartsWith(TEXT("takesst:")) || Tok.StartsWith(TEXT("depot:")) || Tok.StartsWith(TEXT("claypit:")) || Tok.StartsWith(TEXT("town:")) || Tok.StartsWith(TEXT("pit:")) || Tok.StartsWith(TEXT("mine:")) || Tok.StartsWith(TEXT("focus:")) || Tok.StartsWith(TEXT("log:")))     // step 3; step 4a: focus:; s3c-c: log:<key>
 	{
 		FVector2D M;
 		if (!Game->GetRig() || !Game->GetLand() || !Game->Chain().ScriptTile(Tok, M)) { return false; }

@@ -16,17 +16,12 @@ jshot log_nl_1_new_game
 xfollowto first_wait 60
 expect guide first_wait
 speed 4
-warp 10
-until made 1 240 900
-warp 1
+until stock 1 125 600
 speed 1
 expect log b_planks done
 chain cam givesst:logs -40 40
 waitsec 2
 jshot log_nl_2_first_line_done
-speed 4
-until stock 1 125 600
-speed 1
 action open_train_1
 wait 6
 xmouse ui:train_clone
@@ -43,6 +38,7 @@ expect log_has this line can hold one train
 jshot log_nl_3_train2_waits
 speed 4
 warp 10
+until made 1 240 900
 until nodeid 1 0 600
 warp 1
 speed 1

@@ -245,7 +245,7 @@ void FWbChain::UpdateLog()
 	// ---- 3. the second train on the first line (WaitingCopy): why it waits, then signals, then its Start ----
 	{
 		const FString S = G.Step.ToString();
-		const FString Kc = FString::Printf(TEXT("copy_%u"), G.Train);
+		const FString Kc = FString::Printf(TEXT("train_%u"), G.Train);     // one line per train: the copy's reason changes in place
 		if (G.Train && S == TEXT("copy_waits")) { LogPut(Kc, TrainWaitReason(G.Train).IsEmpty() ? FString::Printf(TEXT("Train %u waits in the depot: this line can hold one train. Unlock Signalling in Research, then place signals."), G.Train) : TrainWaitReason(G.Train), false, true); }
 		if (G.Train && S == TEXT("signal_line"))
 		{
@@ -266,6 +266,8 @@ void FWbChain::UpdateLog()
 	{
 		if (!I.has_engine) { continue; }
 		const FString Kw = FString::Printf(TEXT("train_%u"), I.id);
+		// the copy the guide follows (3.) has its own words while it stands in its depot
+		if (I.id == G.Train && I.stopped && (G.Step == FName(TEXT("copy_waits")) || G.Step == FName(TEXT("signal_line")) || G.Step == FName(TEXT("start_copy")))) { continue; }
 		FString Why;
 		if (const FWbTrainTrouble* T = TroublesV.Find(I.id))
 		{
@@ -289,7 +291,7 @@ void FWbChain::UpdateLog()
 			const bool bLost = I.lost || I.status == wbg::TrainStatus::NoWay || I.status == wbg::TrainStatus::NoWayDepot;
 			if (bLost && !I.stopped) { double& S0 = LostSinceV.FindOrAdd(I.id, Now); if (Now - S0 < 6.0) { continue; } }
 			else { LostSinceV.Remove(I.id); }
-			if (!R.IsEmpty() && !(BasicsV < 99 && G.Train == I.id && G.Step == FName(TEXT("copy_waits"))))
+			if (!R.IsEmpty())
 			{
 				// a red signal or a busy line ahead is normal running: said only when it holds a train a while
 				const bool bBrief = R.Contains(TEXT("red signal")) || R.Contains(TEXT("holds the line ahead")) || R.Contains(TEXT("free platform"));

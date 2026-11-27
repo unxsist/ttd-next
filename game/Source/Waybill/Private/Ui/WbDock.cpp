@@ -733,6 +733,24 @@ void FWbPanels::Train(const FWbRect& R, float& Y)
 		Round(FName(T.depot ? TEXT("off_follow") : TEXT("train_follow")), X + Rr + 3 * Step, Cy, Rr, TEXT("eye"), Game->bFollow, !T.depot, TEXT("Follow"));
 		Round(FName(TEXT("train_clone")), X + Rr + 4 * Step, Cy, Rr, TEXT("clone"), false, true, TEXT("Clone"));
 		Y += 2 * Rr + 4.0f;
+		// s3c (M16: train 2 copied before Signalling, Start pressed three times, no reason on the screen): a train that
+		// waits says why right under its Start, in the words of the log
+		const FString Why = Game->Chain().TrainWaitReason(T.id);
+		if (!Why.IsEmpty())
+		{
+			const FWbFont Wf = D.L.Name(11.5f);
+			const FString Tr = WbT(Why);
+			TArray<FString> Words, Rows;
+			Tr.ParseIntoArray(Words, TEXT(" "));
+			FString Cur;
+			for (const FString& Wd2 : Words) { const FString Try = Cur.IsEmpty() ? Wd2 : Cur + TEXT(" ") + Wd2; if (!Cur.IsEmpty() && D.TextW(Try, Wf) > Wd) { Rows.Add(Cur); Cur = Wd2; } else { Cur = Try; } }
+			if (!Cur.IsEmpty()) { Rows.Add(Cur); }
+			Y += 4.0f;
+			GWbRawText = true;
+			for (const FString& Rw : Rows) { D.TextBox(X, Y, 15.0f, Rw, Wf, D.L.Stamp, Wd + 2.0f, 0.0f); Y += 15.0f; }
+			GWbRawText = false;
+			Y += 4.0f;
+		}
 		PayRow(FName(TEXT("train_clone")), X, Wd, X + Rr + 4 * Step, Y);
 	}
 }

@@ -406,15 +406,9 @@ expect log b_planks open
 expect locked tool_works
 expect stations 2
 expect depots 1
-speed 4
-warp 10
-until made 1 240 900
-warp 1
-speed 1
-expect stock timber >= 1
-jshot n5_first_works_map_planks
-# ---- Part 4 (s3c, the M16 session): train 1 copied before Signalling, the copy started: it waits in the
-# depot, and the log and the copy's own panel say why and what cures it ----
+# ---- Part 4 (s3c, the M16 session): train 1 copied before Signalling (timber made under 240), the copy
+# started: it waits in the depot; the log and the copy's own card say why and what cures it; once Signalling opens
+# (240 timber, two trains) the reason changes to placing signals ----
 speed 4
 until stock 1 125 600
 speed 1
@@ -441,4 +435,18 @@ action open_train_2
 wait 6
 expect panel train
 jshot n5_first_copy_waits_reason
+xkey Escape
+wait 4
+speed 4
+warp 10
+until made 1 240 900
+warp 1
+speed 1
+waitsec 2
+expect stock timber >= 1
+expect nodeid 1 open
+expect log_has Signalling unlocked
+expect log_has Place signals on the line
+expect research_news 1
+jshot n5_first_works_map_planks
 quit

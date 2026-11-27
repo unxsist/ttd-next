@@ -131,7 +131,7 @@ FWbChain::FWbChain(UWbGame* InGame) : Game(InGame)
 
 void FWbChain::Reset()
 {
-	LogV.Reset(); BasicsV = 0; BricksV = 0; bLogPrimedV = false; bResearchToldV = false; NodesOpenSeenV.Reset(); ResearchNewsV = 0; LostSinceV.Reset(); ClearSinceV.Reset(); HeldSinceV.Reset(); BriefSinceV.Reset(); LogReopenedV = 0; PassRunSinceV.Reset(); LooseRevV = ~0ull; bLooseV = false;     // s3c: the log
+	LogV.Reset(); BasicsV = 0; BricksV = 0; bLogPrimedV = false; bResearchToldV = false; NodesOpenSeenV.Reset(); ResearchNewsV = 0; LostSinceV.Reset(); ClearSinceV.Reset(); HeldSinceV.Reset(); BriefSinceV.Reset(); LogReopenedV = 0; PassRunSinceV.Reset(); PassAtV = 0.0; LooseRevV = ~0ull; bLooseV = false;     // s3c: the log
 	TroublesV.Reset(); GuidedCopyV = 0; bFirstDone = false; bBrickDone = false; bSteelDone = false; FirstState.Reset();     // n5-first; step 3
 	GoodsV.Reset();
 	StockV.Reset();

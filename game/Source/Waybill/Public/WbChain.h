@@ -1119,6 +1119,7 @@ private:
 	TMap<uint32, double> ClearSinceV;
 	TMap<uint32, double> HeldSinceV;
 	TMap<uint32, double> BriefSinceV;       // since when a train waits at a red signal or behind another (said after 20 s)
+	double PassAtV = 0.0;
 	TMap<uint32, double> PassRunSinceV;      // per line (its copy's id): since when all its trains run
 	// the track step: the loose end the log names, worked out again only when the map changes
 	uint64 LooseRevV = ~0ull; FString LooseKeyV; FString LooseTextV; FVector LoosePlaceV = FVector::ZeroVector; bool bLooseV = false;

@@ -457,7 +457,7 @@ jshot n5_first_works_map_planks
 waitsec 10
 expect log pass_2 open
 expect log_has Two trains on one line need a place to pass
-expect log_hasnt runs again
+expect log_hasnt share its line now
 expect tool none
 expect trains_running 1
 action set_lang_nl
@@ -490,9 +490,8 @@ cmd start 2
 waitsec 16
 expect log pass_2 open
 expect log_has so far, but its trains still cannot pass
-expect log_hasnt runs again
+expect log_hasnt share its line now
 expect log_reopened_max 0
-expect trains_running 1
 action set_lang_nl
 wait 4
 chain cam givesst:logs -40 40

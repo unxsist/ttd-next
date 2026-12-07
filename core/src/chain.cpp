@@ -3,6 +3,7 @@
 // The rules: docs/rules/16-goods-and-stock.md and 17-research.md. All integer, deterministic, no unordered iteration.
 #include "wb/chain.h"
 #include "wb/age.h"
+#include "wb/demand.h"
 
 #include <algorithm>
 #include <cstdlib>
@@ -256,8 +257,33 @@ const std::vector<NodeDef>& age3_list(bool works) {
   }();
   return works ? with : age3_node_defs();
 }
+// 3d (docs/rules/28-demand.md): on a demand map the first age's nodes that counted goods made count asks met (the
+// first node, Signalling, keeps its deeds: the first line plays as before). The second and third ages' are as they are.
+std::vector<NodeDef> demand_patch(std::vector<NodeDef> v) {
+  for (NodeDef& d : v) {
+    int64_t asks = 0;
+    switch (d.id) {
+      case kNodeCoal: asks = kDeedCoalAsks; break;
+      case kNodeTownSupplies: asks = kDeedSuppliesAsks; break;
+      case kNodeBridgesTunnels: asks = kDeedBridgesAsks; break;
+      case kNodeIron: asks = kDeedIronAsks; break;
+      case kNodeFounding: asks = kDeedFoundingAsks; break;
+      case kNodeNextAge: asks = kDeedGateAsks; break;
+      default: break;
+    }
+    if (asks && !d.deeds.empty()) d.deeds[0] = {DeedKind::AsksMet, Good::Timber, asks};
+  }
+  return v;
+}
+const std::vector<NodeDef>& demand_defs(uint8_t age) {
+  static const std::vector<NodeDef> a1 = demand_patch(works_age_node_defs());
+  static const std::vector<NodeDef> a2 = demand_patch(works_age2_node_defs());
+  static const std::vector<NodeDef> a3 = demand_patch(age3_list(true));
+  return age >= 3 ? a3 : age >= 2 ? a2 : a1;
+}
 const std::vector<NodeDef>& defs_for(const MapOptions& o, uint8_t age) {
   if (!o.mines) return chain_node_defs();
+  if (o.demand && o.works) return demand_defs(age);
   if (age >= 3) return age3_list(o.works);
   if (o.works) return age >= 2 ? works_age2_node_defs() : works_age_node_defs();
   return age >= 2 ? age2_node_defs() : age_node_defs();
@@ -341,6 +367,7 @@ bool kind_takes(const WorksKindInfo& k, Good g) {
 // 3 (docs/rules/22): only a kind open to the player counts (iron rides once Steel is open, not before), and towns
 // take bricks from Brick towns on.
 bool good_wanted(const State& s, Good g) {
+  if (good_askable(s, g)) return true;  // 3d: a works hands on what an ask may name now (rule 28)
   for (const WorksKindInfo& k : kinds()) {
     if (!kind_takes(k, g)) continue;
     if (age_of_kind(k.kind) < 2) return true;
@@ -358,6 +385,7 @@ bool good_wanted(const State& s, Good g) {
   }
   if (g == Good::Bricks) return age2_open(s, Unlock::TownBricks);
   if (g == Good::Cement) return age3_open(s, Unlock::TownCement);  // 4a: towns from Modern towns
+  if (s.opts.demand) return false;  // 3d: towns take only what they ask (good_askable above)
   return s.opts.mines && g == Good::Timber && !unlock_locked_by(s, Unlock::TownSupplies);
 }
 
@@ -420,6 +448,7 @@ void credit(State& s, Good g, int64_t n) {
   s.made[size_t(g)] += n;
   if (g == Good::Diesel) s.diesel_made_recent.add(s.tick, int32_t(n));  // 4a: the diesel view's "made lately"
   ++s.stock_rev;
+  if (s.owes_sent) stock_changed(s, g);  // 3d: what works make fills a hole first
   if (!s.sandbox) ++s.research_rev;
 }
 
@@ -568,6 +597,7 @@ int64_t deed_now(const State& s, const DeedDef& d, const NodeData* nd, size_t i,
       return n;
     }
     case DeedKind::ServedCities: return served_cities(s);
+    case DeedKind::AsksMet: return asks_met_since(s, age);  // 3d: since its age began
   }
   return 0;
 }
@@ -607,6 +637,7 @@ int64_t deed_target(const State& s, const DeedDef& d, uint8_t age = 1) {
     if (d.good == Good::Cement && (!count(WorksKind::ClayPit) || !count(WorksKind::CoalPit))) return 0;
   }
   if (d.kind == DeedKind::TownHouses && s.towns.empty()) return 0;  // a map without towns
+  if (d.kind == DeedKind::AsksMet && s.towns.empty()) return 0;     // 3d: nobody to ask (every town asks again and again)
   if (d.kind == DeedKind::NodesOpen) {  // all the age's other nodes
     int64_t n = 0;
     for (const NodeDef& o : node_defs(s)) n += (!o.later && !o.gate && o.age == age) ? 1 : 0;
@@ -942,12 +973,17 @@ StationGoods station_goods(const Sim& sim, uint32_t station) {
     if (tw) {
       town = true;
       r.takes.push_back(Good::Passengers);
-      if (!unlock_locked_by(s, Unlock::TownSupplies))
+      if (demand_on(s)) {  // 3d: its town takes what it asks for, nothing else (coal still goes to the store)
+        for (Good g : {Good::Timber, Good::Iron, Good::Bricks, Good::Steel, Good::Cement})
+          if (town_asks_for(s, tw, g)) r.takes.push_back(g);
+      } else if (!unlock_locked_by(s, Unlock::TownSupplies))
         for (Good g : {Good::Timber, Good::Coal})
           if (std::find(r.takes.begin(), r.takes.end(), g) == r.takes.end()) r.takes.push_back(g);
-      if (age2_open(s, Unlock::TownBricks) && std::find(r.takes.begin(), r.takes.end(), Good::Bricks) == r.takes.end())
+      if (!demand_on(s) && age2_open(s, Unlock::TownBricks) &&
+          std::find(r.takes.begin(), r.takes.end(), Good::Bricks) == r.takes.end())
         r.takes.push_back(Good::Bricks);  // 3
-      if (age3_open(s, Unlock::TownCement) && std::find(r.takes.begin(), r.takes.end(), Good::Cement) == r.takes.end())
+      if (!demand_on(s) && age3_open(s, Unlock::TownCement) &&
+          std::find(r.takes.begin(), r.takes.end(), Good::Cement) == r.takes.end())
         r.takes.push_back(Good::Cement);  // 4a
     }
   }
@@ -957,6 +993,7 @@ StationGoods station_goods(const Sim& sim, uint32_t station) {
       std::find(r.takes.begin(), r.takes.end(), Good::Coal) == r.takes.end())
     r.takes.push_back(Good::Coal);
   std::sort(r.takes.begin(), r.takes.end());
+  r.takes.erase(std::unique(r.takes.begin(), r.takes.end()), r.takes.end());
   std::sort(r.gives.begin(), r.gives.end());
   if (r.reaches.empty() && !town && r.gives.empty()) r.stall = Stall::ReachesNothing;
   return r;
@@ -1134,6 +1171,7 @@ const char* deed_key(DeedKind k) {
     case DeedKind::SourcesServed: return "deed_sources_served";
     case DeedKind::NodesOpen: return "deed_nodes_open";
     case DeedKind::ServedCities: return "deed_served_cities";
+    case DeedKind::AsksMet: return "deed_asks_met";
   }
   return "";
 }
@@ -1163,7 +1201,8 @@ NodeView make_node(const State& s, const NodeDef& d) {
     dv.progress = v.state == NodeState::Open ? dv.target
                                              : std::clamp<int64_t>(deed_now(s, d.deeds[i], nd, i, d.age), 0, dv.target);
     dv.done = dv.progress >= dv.target;
-    dv.since_age = d.age >= 2 && (dv.kind == DeedKind::Made || dv.kind == DeedKind::Carried);
+    dv.since_age = (d.age >= 2 && (dv.kind == DeedKind::Made || dv.kind == DeedKind::Carried)) ||
+                   dv.kind == DeedKind::AsksMet;  // 3d
     v.deeds.push_back(dv);
   }
   return v;
@@ -1650,8 +1689,11 @@ void chain_price(const State& s, const Command& cmd, Outcome& o, UndoEntry* e) {
     o.locked_by = lock;
     return;
   }
+  // 3d: only what it spends is checked: goods given back (a negative amount) never refuse it, also while the stock
+  // owes (below nothing, a demand map); with a stock that never went below nothing that was always so
   for (const GoodAmount& a : cost)
-    if (a.amount > s.stock[size_t(a.good)]) o.missing.push_back({a.good, a.amount, s.stock[size_t(a.good)]});
+    if (a.amount > 0 && a.amount > s.stock[size_t(a.good)])
+      o.missing.push_back({a.good, a.amount, s.stock[size_t(a.good)]});
   if (!o.missing.empty()) {
     o.ok = false;
     o.reason = Reason::NotEnoughGoods;
@@ -1689,6 +1731,7 @@ void apply_chain(State& s, UndoEntry& e) {
     for (GoodAmount& a : e.spend) {
       s.stock[size_t(a.good)] -= a.amount;
       a.amount = -a.amount;
+      if (s.owes_sent) stock_changed(s, a.good);  // 3d: an undo gave goods back
     }
     ++s.stock_rev;
   }

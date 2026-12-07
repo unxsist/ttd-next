@@ -884,8 +884,9 @@ Outcome plan_command(const State& s, const Command& cmd, UndoEntry* e) {
     if (o.ok) {
       const std::vector<UndoEntry>& stack = undoing ? s.undo : s.redo;
       o.cost = stack.back().spend;  // on the undo stack: what it gives back (negative); on the redo stack: what it spends
-      for (const GoodAmount& a : o.cost)
-        if (a.amount > s.stock[size_t(a.good)]) o.missing.push_back({a.good, a.amount, s.stock[size_t(a.good)]});
+      for (const GoodAmount& a : o.cost)  // 3d: what an undo gives back (negative) never refuses it
+        if (a.amount > 0 && a.amount > s.stock[size_t(a.good)])
+          o.missing.push_back({a.good, a.amount, s.stock[size_t(a.good)]});
       if (!o.missing.empty()) {
         o.ok = false;
         o.reason = Reason::NotEnoughGoods;

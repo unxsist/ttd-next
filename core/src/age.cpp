@@ -3,6 +3,7 @@
 // All integer, deterministic, no unordered iteration. Everything here runs only on a map made with
 // MapOptions::mines (age_rules): older maps and saves play exactly as they did.
 #include "wb/age.h"
+#include "wb/demand.h"
 
 #include <algorithm>
 #include <cstdlib>
@@ -72,6 +73,7 @@ std::vector<StripChip> stock_strip(const Sim& sim) {
     StripChip c;
     c.good = g;
     c.amount = s.stock[size_t(g)];
+    c.owed = c.amount < 0 ? -c.amount : 0;  // 3d: deliveries to asks took more than the stock held
     c.locked_by = lock;
     r.push_back(c);
   };
@@ -302,7 +304,11 @@ StationPeople station_people(const Sim& sim, uint32_t station) {
   p.houses = houses;
   p.waiting = waiting_at(s, station, Good::Passengers);
   p.per_minute = p.waiting >= p.cap ? 0 : int32_t(int64_t(houses) * kTicksPerSecond * 60 / kPassengerTicksPerHouse);
-  if (town) {
+  if (town && demand_on(s)) {  // 3d: passengers, and what its town asks for
+    p.town_takes.push_back(Good::Passengers);
+    for (Good g : {Good::Timber, Good::Iron, Good::Bricks, Good::Steel, Good::Cement})
+      if (town_asks_for(s, town, g)) p.town_takes.push_back(g);
+  } else if (town) {
     p.town_takes.push_back(Good::Passengers);
     if (!unlock_locked_by(s, Unlock::TownSupplies)) {
       p.town_takes.push_back(Good::Timber);
@@ -387,8 +393,14 @@ TownGrowth make_town(const State& s, size_t i) {
   v.tier_from = std::min(tier_houses(tw.size), tw.houses);
   v.next_tier_houses = tw.size == TownSize::City ? 0 : tier_houses(TownSize(uint8_t(tw.size) + 1));
   v.growth_need = house_need(tw.houses);
-  const uint32_t lock = s.opts.mines ? unlock_locked_by(s, Unlock::TownSupplies) : 0;
+  const uint32_t lock = s.opts.mines && !demand_on(s) ? unlock_locked_by(s, Unlock::TownSupplies) : 0;
   v.wants_locked_by = lock;
+  if (s.opts.demand && i < s.asks.size()) {  // 3d
+    const TownAsk& a = s.asks[i];
+    v.room = a.room;
+    v.gift_left = a.gift_left;
+    v.waits_for_ask = demand_on(s) && a.open && !a.gift_left && tw.houses >= a.room;
+  }
   for (const auto& [sid, tiles] : s.station_tiles) {
     (void)tiles;
     if (station_town(s, sid).first == tw.id) v.stations.push_back(sid);
@@ -401,6 +413,7 @@ TownGrowth make_town(const State& s, size_t i) {
     w.good = k == 0 ? Good::Timber : k == 1 ? Good::Coal : k == 2 ? Good::Bricks : Good::Cement;
     w.wanted = s.opts.mines && !v.stations.empty() &&
                (k == 3 ? age3_open(s, Unlock::TownCement) : k == 2 ? age2_open(s, Unlock::TownBricks) : !lock);
+    if (demand_on(s)) w.wanted = !v.stations.empty() && town_asks_for(s, tw.id, w.good);  // 3d: what it asks
     w.delivered = g ? g->got[k] : 0;
     w.recent = i < s.town_got[k].size() ? s.town_got[k][i].sum(s.tick) : 0;
     v.wants.push_back(w);
@@ -423,7 +436,8 @@ TownGrowth make_town(const State& s, size_t i) {
     if (d.house) sv.house = HouseKind(d.house - 1);
     sv.facing = Edge(d.house_info & 3);
     sv.ticks_left = g->site_ticks;
-    sv.progress = std::clamp(100 - g->site_ticks * 100 / kSiteTicks, 0, 100);
+    const int32_t full = (s.opts.demand && i < s.asks.size() && s.asks[i].gift_site) ? kGiftSiteTicks : kSiteTicks;
+    sv.progress = std::clamp(100 - g->site_ticks * 100 / full, 0, 100);  // 3d: a gift house's site is shorter
     sv.started_tick = g->site_start;
     v.sites.push_back(sv);
   }
@@ -516,6 +530,7 @@ const char* step_key(StepKind k) {
     case StepKind::BuildStation: return "step_build_station";
     case StepKind::OpenNode: return "step_open_node";
     case StepKind::Wait: return "step_wait";
+    case StepKind::ServeAsk: return "step_serve_ask";
   }
   return "";
 }
@@ -755,6 +770,40 @@ std::vector<NextStep> next_steps(const Sim& sim, uint32_t node) {
         if (const Town* tw = s.find_town(best)) st2.tile = tw->centre;
         break;
       }
+      case DeedKind::AsksMet: {  // 3d: the open ask of a served town nearest the middle; else the invitation's town
+        const AskView* best = nullptr;
+        const std::vector<AskView> open = asks(sim);
+        for (const AskView& a : open)
+          if (!a.invitation && (!best || dist(a.centre) < dist(best->centre))) best = &a;
+        if (!best) {
+          for (const AskView& a : open)
+            if (a.invitation) {
+              st2.kind = StepKind::LinkTown;
+              st2.town = a.town;
+              st2.town2 = with_station.empty() ? 0 : with_station.front();
+              st2.tile = a.centre;
+            }
+          if (st2.kind == StepKind::None) passengers(st2);  // no ask open yet: a town to serve
+          break;
+        }
+        st2.kind = StepKind::ServeAsk;
+        st2.town = best->town;
+        st2.good = best->good;
+        st2.have = best->come;
+        st2.need = best->amount;
+        st2.tile = best->centre;
+        const WorksKind mill = best->good == Good::Iron ? WorksKind::Ironworks
+                               : best->good == Good::Bricks ? WorksKind::Brickworks
+                               : best->good == Good::Steel ? WorksKind::Steelworks
+                               : best->good == Good::Cement ? WorksKind::CementWorks : WorksKind::Sawmill;
+        const WorksView* mw = nullptr;
+        auto gap = [&](TileXY t) { return std::max(std::abs(t.x - best->centre.x), std::abs(t.y - best->centre.y)); };
+        for (const WorksView& w : all)
+          if (w.kind == mill && !w.quiet && (!mw || gap(w.tile) < gap(mw->tile))) mw = &w;
+        if (!mw) mw = works_of(mill);
+        if (mw) st2.works = mw->id, st2.works_kind = mw->kind;
+        break;
+      }
       case DeedKind::NodesOpen:
         st2.kind = StepKind::OpenNode;
         for (const NodeView& o : research_nodes(sim))
@@ -783,7 +832,7 @@ SaveInfo save_info(const uint8_t* data, size_t size) {
   if (!data || !sim.load(data, size)) return i;
   const State& s = st(sim);
   i.ok = true;
-  i.format = s.age >= 3 ? 7u : s.opts.works ? 6u : s.opts.mines ? 5u : (s.opts.camps || !s.sandbox || !s.works.empty()) ? 3u : !s.sigs.empty() ? 2u : 1u;
+  i.format = s.opts.demand ? 8u : s.age >= 3 ? 7u : s.opts.works ? 6u : s.opts.mines ? 5u : (s.opts.camps || !s.sandbox || !s.works.empty()) ? 3u : !s.sigs.empty() ? 2u : 1u;
   i.seed = s.seed;
   i.w = s.w;
   i.h = s.h;
@@ -791,6 +840,7 @@ SaveInfo save_info(const uint8_t* data, size_t size) {
   i.sandbox = s.sandbox;
   i.age = s.opts.mines;
   i.works = s.opts.works;  // 3b
+  i.demand = s.opts.demand;  // 3d
   i.age_number = age_number(sim);
   i.age_closed = age_closed(sim);  // the first age's gate, as in step 2b (age_number says which age it is)
   const AgeTotals t = age_totals(sim);
@@ -966,6 +1016,7 @@ void age_tick(State& s) {
     }
   }
   grow_towns(s);  // towngrow.cpp
+  demand_tick(s);  // 3d: asks open, towns at their room wait (demand.cpp)
   // the warning comes on (an event for the tray; not game state); 4a: per fuel
   for (const Good g : {Good::Coal, Good::Diesel}) {
     const bool diesel = g == Good::Diesel;
@@ -1032,6 +1083,7 @@ int32_t town_takes(State& s, uint32_t station, Good g, uint32_t from_station, in
     if (!s.sandbox) ++s.research_rev;
     return n;
   }
+  if (demand_on(s)) return demand_takes(s, station, g, n, test_only);  // 3d: only what it asks (demand.cpp)
   if (g == Good::Bricks) {  // 3: from Brick towns on, spent like timber (rule 24)
     if (!age2_open(s, Unlock::TownBricks)) return 0;
   } else if (g == Good::Cement) {  // 4a: from Modern towns on, spent (rule 26)

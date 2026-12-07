@@ -45,9 +45,14 @@ struct MapOptions {
   // turn), founding one of your own is a research reward (Founding). Only with mines on. Off: the map, the hash and
   // the rules are exactly M14's (the player places every works). The game reads world.works from tune.txt.
   bool works = false;
+  // 3d (wb/demand.h, docs/rules/28-demand.md): towns ask for goods; what a train brings to an ask is paid from the
+  // stock (which may go below nothing through deliveries only); a town grows on passengers up to its room and then
+  // waits for its ask; research counts asks met. Only with works on. Off: the map, the hash and the rules are exactly
+  // M17's. The game reads world.demand from tune.txt.
+  bool demand = false;
   friend bool operator==(const MapOptions& a, const MapOptions& b) {
     return a.towns == b.towns && a.rivers == b.rivers && a.fields == b.fields && a.camps == b.camps &&
-           a.mines == b.mines && a.works == b.works;
+           a.mines == b.mines && a.works == b.works && a.demand == b.demand;
   }
 };
 

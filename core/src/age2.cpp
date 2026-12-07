@@ -247,6 +247,7 @@ void run_turn(State& s) {
   std::vector<int64_t> made = s.made;
   made.resize(size_t(kGoodCount), 0);
   s.turn_made.push_back(made);
+  demand_turn(s);  // 3d: asks met count again from the turn
   ChainEvent ev;
   ev.kind = ChainEventKind::AgeBegan;
   ev.age = s.age;

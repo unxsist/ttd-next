@@ -7,6 +7,7 @@
 
 #include "state.h"
 #include "wb/age.h"
+#include "wb/demand.h"
 
 namespace wb::detail {
 
@@ -471,6 +472,7 @@ void finish_site(State& s, Town& tw, TownGrow& g) {
       d.house_info = uint8_t(d.house_info & ~kHouseSite);
       ++tw.houses;
       ++g.built;
+      if (s.opts.demand) demand_house_built(s, size_t(&tw - s.towns.data()));  // 3d: a gift house counts down
       g.grew_tick = s.tick + 1;
       s.bump();  // a new revision first: the change log lists the tile under it
       s.mark_tile(s.ti(g.site));
@@ -498,7 +500,15 @@ void finish_site(State& s, Town& tw, TownGrow& g) {
 // Start a building site if the town has the points: a house on the best plot, else a piece of street.
 void start_site(State& s, Town& tw, TownGrow& g) {
   const int32_t need = kHousePointsBase + kHousePointsPerHouse * int32_t(tw.houses);
-  if (g.growth < need) return;
+  // 3d (docs/rules/28-demand.md): a met ask's gift houses need no points and go up fast; at its room a town waits for
+  // its ask (its points stop at one house's worth: nothing gathers to spill over when it grows again)
+  const size_t ti0 = size_t(&tw - s.towns.data());
+  const bool gift = s.opts.demand && demand_gift_next(s, ti0);
+  if (s.opts.demand && !gift && !demand_may_grow(s, ti0)) {
+    if (g.growth > need) g.growth = need;
+    return;
+  }
+  if (g.growth < need && !gift) return;
   if (g.blocked && s.tick % kRetryTicks != 0) return;
   const uint16_t id = uint16_t(tw.id);
   // its street grid, found once and kept (saved in one byte: the spacing, and the main street's axis)
@@ -528,7 +538,7 @@ void start_site(State& s, Town& tw, TownGrow& g) {
     send(s, ChainEventKind::SiteStarted, tw, at);
     return true;
   };
-  if (g.tries % 3 == 2 && rebuild()) return;
+  if (!gift && g.tries % 3 == 2 && rebuild()) return;
   Plot pl;
   if (best_plot(s, tw, grid, g.tries + 1, pl)) {
     ++g.tries;
@@ -541,10 +551,11 @@ void start_site(State& s, Town& tw, TownGrow& g) {
     d.house_info = uint8_t(uint8_t(pl.facing) | (zone << 2) | kHouseSite | (s.age >= 3 ? kHouseAge3 : s.age >= 2 ? kHouseAge2 : 0));  // 3, 4a
     d.variant = uint8_t(hash64(s.seed * 0x9e3779b97f4a7c15ull + s.ti(pl.tile) * 0x632be59bd9b4e019ull + 7) & 255);
     grow_box(tw, pl.tile);
-    g.growth -= need;
+    if (gift) s.asks[ti0].gift_site = 1;  // 3d: no points; a third of the time
+    else g.growth -= need;
     g.site = pl.tile;
     g.site_kind = uint8_t(SiteKind::House);
-    g.site_ticks = kSiteTicks;
+    g.site_ticks = gift ? kGiftSiteTicks : kSiteTicks;
     g.site_start = s.tick;
     g.blocked = 0;
     ++s.towns_rev;
@@ -581,7 +592,7 @@ void start_site(State& s, Town& tw, TownGrow& g) {
     send(s, ChainEventKind::SiteStarted, tw, st.to);
     return;
   }
-  if (rebuild()) return;  // no plot and no street: the centre can still fill in
+  if (!gift && rebuild()) return;  // no plot and no street: the centre can still fill in
   if (!g.blocked) {
     g.blocked = 1;
     ++s.towns_rev;

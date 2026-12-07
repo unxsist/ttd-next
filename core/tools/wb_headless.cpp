@@ -604,6 +604,7 @@ int main(int argc, char** argv) {
     else if (a == "--camps") opts.camps = std::atoi(next().c_str()) != 0;  // 2a
     else if (a == "--mines") opts.mines = std::atoi(next().c_str()) != 0;  // 2b: the first age
     else if (a == "--works") opts.works = std::atoi(next().c_str()) != 0;  // 3b: works on the map
+    else if (a == "--demand") opts.demand = std::atoi(next().c_str()) != 0;  // 3d: towns ask
     else {
       std::fprintf(stderr, "unknown argument %s\n", a.c_str());
       return 2;
@@ -876,6 +877,7 @@ int main(int argc, char** argv) {
     std::map<std::string, int> line_names;
     bool use_paths = false;      // `paths on`: routebuild may lay a way of any shape where an L does not fit
     bool route_ok = true;        // 3: the last routebuild found and built its line (`ifnone`, `ifroute`)
+    bool routed_now = false, routed_before = false;  // 3d: `ifnew`: the script line before built a line
     int cur_line = -1;
     wb::TileXY focus{-1, -1};    // where "nearest" anchors measure from (`home`, `focus x y`; else the first line's end)
     std::map<unsigned, bool> handled;  // nodes whose `on <node>` block is done
@@ -919,8 +921,34 @@ int main(int argc, char** argv) {
     unsigned ring_node = 0;  // the ring stops the moment this node opens (0: never)
     bool ring_cure = false;  // 4a: `cure`: before each save the ring keeps, every train in trouble is sold (as a player)
     std::deque<std::vector<uint8_t>> ring;
+    // 3d: the pace model's ask measures (`set askwatch 1` from the mark; `asksreport` prints them). Once a game minute:
+    // is there something to decide? Two or more open asks of served towns to compare, or an open ask of a served town
+    // no train brings to (serve it now or not). The invitation alone is not counted.
+    bool ask_watch = false;
+    long long ask_minutes = 0, ask_decide = 0, ask_two = 0, ask_longest = 0, ask_run = 0, ask_run_from = 0,
+              ask_longest_from = 0, ask_choices = 0, ask_picks = 0;
+    auto ask_sample = [&]() {
+      if (!ask_watch || sim.tick() <= mark_tick || sim.tick() % 1800 != 0) return;
+      int served = 0, free_ = 0;
+      for (const wb::AskView& a : wb::asks(sim)) {
+        if (a.invitation) continue;
+        ++served;
+        if (a.trains.empty()) ++free_;
+      }
+      ++ask_minutes;
+      const bool d = served >= 2 || free_ >= 1;
+      if (served >= 2) ++ask_two;
+      if (d) {
+        ++ask_decide;
+        ask_run = 0;
+      } else {
+        if (!ask_run) ask_run_from = (long long)((sim.tick() - mark_tick) / 1800);
+        if (++ask_run > ask_longest) ask_longest = ask_run, ask_longest_from = ask_run_from;
+      }
+    };
     auto tick1 = [&]() {
       sim.step();
+      ask_sample();
       if (ring_every && ring_node) {
         wb::NodeView rv;
         if (wb::research_node(sim, ring_node, rv) && rv.state == wb::NodeState::Open) ring_every = 0;
@@ -986,6 +1014,8 @@ int main(int argc, char** argv) {
         stop_node = 0;
         continue;
       }
+      routed_before = routed_now;  // 3d: `ifnew` (only the line just before counts)
+      routed_now = false;
       try {
       if (soft_pending) {  // the line before was a `try`: its failure does not count
         failed = soft_failed;
@@ -1031,7 +1061,8 @@ int main(int argc, char** argv) {
       };
       for (int pass = 0; pass < 5 && (op == "ifnocoal" || op == "try" || op == "iftrainless" || op == "iflow" ||
                                       op == "ifdraining" || op == "ifnone" || op == "ifroute" || op == "ifnocoalsteel" ||
-                                      op == "ifunnamed" || op == "ifnamed" || op == "ifstock" || op == "iflack");
+                                      op == "ifunnamed" || op == "ifnamed" || op == "ifstock" || op == "iflack" ||
+                                      op == "ifaskfree" || op == "ifnew");
            ++pass) {
         if (op == "ifnone" || op == "ifroute") {  // 3: only when the last routebuild found nothing / built its line
           if ((op == "ifnone") == route_ok) {
@@ -1067,6 +1098,26 @@ int main(int argc, char** argv) {
             op.clear();
             break;
           }
+        } else if (op == "ifnew") {  // 3d: only when the script line just before built a line (routebuild)
+          if (!routed_before) {
+            op.clear();
+            break;
+          }
+          routed_now = true;  // a chain of ifnew lines follows one routebuild
+        } else if (op == "ifaskfree") {
+          // 3d: ifaskfree <good>|any <line>: only when an open ask of that good no train brings to stands (the
+          // invitation too); the model's pick among two or more is counted as a choice (asksreport)
+          std::string gk;
+          ss >> gk;
+          int n = 0;
+          for (const wb::AskView& a : wb::asks(sim))
+            if (a.trains.empty() && (gk == "any" || gk == wb::good_key(a.good))) ++n;
+          if (!n) {
+            op.clear();
+            break;
+          }
+          ++ask_picks;
+          if (n >= 2) ++ask_choices;
         } else if (op == "ifunnamed" || op == "ifnamed") {  // 4a: if(un)named <line name> <line>: no line / a line has that name
           std::string nm;
           ss >> nm;
@@ -1284,6 +1335,10 @@ int main(int argc, char** argv) {
         if (key == "allow90") st.allow_90 = v != 0;
         if (key == "stoponlyordered") st.stop_only_where_ordered = v != 0;
         if (key == "adjust") st.adjust_land = v != 0;  // land adjusts
+        if (key == "askwatch") {  // 3d: the ask measures (asksreport), once a game minute after the mark
+          ask_watch = v != 0;
+          continue;
+        }
         if (key == "crashes") {  // 1c: not a game setting (tests and old scripts only)
           wb::detail::set_crashes(sim, v != 0);
           std::printf("set crashes %d\n", v);
@@ -1655,6 +1710,9 @@ int main(int argc, char** argv) {
           std::printf("  (the longest stretch without building: %.1f minutes, from minute %.1f)\n", m,
                       double(at - mark_tick) / 1800.0);
           good = m <= std::atof(arg.c_str());
+        } else if (what == "asksmet") {  // 3d: expect asksmet <at least>
+          good = wb::asks_met(sim) >= std::atoll(arg.c_str());
+          if (!good) std::printf("  (asks met %lld)\n", (long long)wb::asks_met(sim));
         } else if (what == "age") {  // 3: expect age <n> (the age turns on the tick its gate opens)
           good = wb::age_number(sim) == std::atoi(arg.c_str());
         } else if (what == "asleep") {  // expect asleep <works> 0|1
@@ -1850,7 +1908,8 @@ int main(int argc, char** argv) {
         else if (what == "camps") opts.camps = v != 0;  // 2a
         else if (what == "mines") opts.mines = v != 0;  // 2b
         else if (what == "works") opts.works = v != 0;  // 3b
-        else { std::printf("line %d: world towns|rivers|fields|camps|mines|works 0|1\n", lineno); ++failed; }
+        else if (what == "demand") opts.demand = v != 0;  // 3d
+        else { std::printf("line %d: world towns|rivers|fields|camps|mines|works|demand 0|1\n", lineno); ++failed; }
       } else if (op == "seed") {
         unsigned long long sd = 1;
         int nw = 0, nh = 0;
@@ -1966,6 +2025,25 @@ int main(int argc, char** argv) {
         unsigned n = 0;
         ss >> n;
         run(wb::SelectNode{n});
+      } else if (op == "asksreport") {  // 3d: the ask measures since `set askwatch 1`
+        std::printf("asksreport: %lld minutes; something to decide in %lld; two or more open asks in %lld; the longest "
+                    "stretch with nothing to decide %lld minutes (from minute %lld); the model served an ask %lld times, "
+                    "%lld of them choosing among two or more; asks met %lld\n",
+                    ask_minutes, ask_decide, ask_two, ask_longest, ask_longest_from, ask_picks, ask_choices,
+                    (long long)wb::asks_met(sim));
+      } else if (op == "asks") {  // 3d: the open asks, each town's room
+        std::printf("asks met %lld (this age %lld), askable:", (long long)wb::asks_met(sim),
+                    (long long)wb::asks_met_this_age(sim));
+        for (wb::Good g : wb::askable_goods(sim)) std::printf(" %s", wb::good_key(g));
+        std::printf("\n");
+        for (const wb::AskView& a : wb::asks(sim)) {
+          wb::TownGrowth tg;
+          wb::town_growth(sim, a.town, tg);
+          std::printf("  ask %u \"%s\" #%u: %d of %d %s, +%d houses%s%s; houses %u room %u, %zu station(s), %zu train(s)\n",
+                      a.town, tg.name.c_str(), a.number, a.come, a.amount, wb::good_key(a.good), a.gift,
+                      a.invitation ? " (invitation)" : "", a.waits ? " WAITS" : "", tg.houses, tg.room,
+                      a.stations.size(), a.trains.size());
+        }
       } else if (op == "stock") {
         std::printf("stock:");
         for (const wb::GoodAmount& a : wb::stock(sim)) std::printf(" %lld %s", (long long)a.amount, wb::good_key(a.good));
@@ -2524,6 +2602,28 @@ int main(int argc, char** argv) {
                 out.push_back(a);
               }
             }
+          } else if (k == 'A') {
+            // 3d: A[<good>]:<min>: the towns with an open ask (of that good) no train brings to yet: a served town's
+            // first, then the invitation; the least still to come first, then the nearest the reference
+            const size_t colon = spec.find(':');
+            const std::string gk = spec.substr(1, colon == std::string::npos ? std::string::npos : colon - 1);
+            const int min = colon == std::string::npos ? 1 : std::atoi(spec.c_str() + colon + 1);
+            std::vector<std::pair<std::pair<int, long long>, uint32_t>> v;
+            for (const wb::AskView& a : wb::asks(sim)) {
+              if (!a.trains.empty() || (!gk.empty() && gk != wb::good_key(a.good))) continue;
+              v.push_back({{a.invitation ? 1 : 0, (long long)(a.amount - a.come) * 1000 + cheb(a.centre, ref)}, a.town});
+            }
+            std::sort(v.begin(), v.end());
+            for (const auto& [score, id] : v) {
+              (void)score;
+              for (int m = min; m >= 1; --m) {
+                wbsites::Anchor a;
+                a.kind = 't';
+                a.id = id;
+                a.min = m;
+                out.push_back(a);
+              }
+            }
           } else if (k == 'a') {
             wbsites::Anchor a;  // a marker: the places are worked out once the first anchor is known
             a.kind = 'a';
@@ -2623,6 +2723,7 @@ int main(int argc, char** argv) {
           continue;
         }
         route_ok = true;
+        routed_now = true;
         bool all = true;
         for (const wb::Command& c : l.commands) {
           if (std::holds_alternative<wb::BuildWorks>(c)) continue;  // `fit` only makes sure there is room

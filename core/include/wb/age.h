@@ -40,6 +40,9 @@ struct StripChip {
   uint32_t locked_by = 0;  // the node that brings this good into play, while it is shut (the chip is dimmed, with
                            // that node's picture); 0: in play
   bool low = false;        // coal: engines burn it and it is nearly gone (FuelView::low)
+  // 3d (wb/demand.h): on a demand map `amount` may be below nothing (deliveries to asks took more than the stock
+  // held); `owed` is then what is owed (-amount), else 0. Draw it in the stamp's red; building waits until it is paid.
+  int64_t owed = 0;
 };
 std::vector<StripChip> stock_strip(const Sim& sim);
 
@@ -168,6 +171,10 @@ struct TownGrowth {
   std::vector<SiteView> sites;    // its building sites (one at a time in the first age)
   uint32_t built = 0;             // houses built since the game began
   uint64_t grew_tick = 0;         // tick + 1 the last house was finished (0: none yet)
+  // 3d (wb/demand.h, docs/rules/28-demand.md), on a demand map (else 0, false):
+  uint32_t room = 0;              // the houses it may reach on passengers; beyond it, only by a met ask's gift
+  bool waits_for_ask = false;     // at its room with its ask not met: it does not grow (the red edge)
+  uint32_t gift_left = 0;         // houses of a met ask's gift still to be built
 };
 // (wb::present::TownView and town_view() are the label's; these are the game's.)
 std::vector<TownGrowth> town_growths(const Sim& sim);  // by id
@@ -233,6 +240,9 @@ enum class StepKind : uint8_t {
   OpenNode = 10,    // research `other_node` first (it wakes the pits, or it is one of the nodes the gate asks for)
   Wait = 11,        // it counts up by itself while the trains run: `have` of `need` of `good`; `works` (if not 0) is
                     // the nearest source that would speed it up
+  // 3d (docs/rules/28-demand.md): an AsksMet deed: bring `good` to `town`'s ask (`have` come of `need`, `tile` its
+  // centre, `works` the nearest works that makes the good). The invitation (no station yet) is a LinkTown of it.
+  ServeAsk = 12,
 };
 const char* step_key(StepKind k);  // "step_place_works", "step_serve_source", ... ("" for None)
 struct NextStep {
@@ -263,7 +273,8 @@ NextStep next_step(const Sim& sim, uint32_t node);
 // 5: the second age (AGE3: the age, the turn's totals, bricks to towns; BRG1: viaducts; houses of age 2 in WLD)
 // 6: works on the map (WKS1: the start camp and sawmill, the passes run, the map's works; docs/rules/25)
 // 7: the third age (AGE3 grows diesel burnt and cement to towns at its end; BRG2: bridge kinds; nodes 23 to 32)
-constexpr uint32_t kSaveFormat = 7;  // 1: 1b, 2: signals, 3: the first chain (CHN1-3), 4: the first age (CHN4, AGE1)
+// 8: demand (DMD1: per town its room and ask, the asks met; docs/rules/28-demand.md)
+constexpr uint32_t kSaveFormat = 8;  // 1: 1b, 2: signals, 3: the first chain (CHN1-3), 4: the first age (CHN4, AGE1)
 // What a save holds, without loading it into the game (for the title's Continue and the slots).
 struct SaveInfo {
   bool ok = false;         // the bytes are a save this build can load
@@ -274,6 +285,7 @@ struct SaveInfo {
   bool sandbox = false;
   bool age = false;        // an age map (MapOptions::mines)
   bool works = false;      // 3b: works on the map (MapOptions::works; Founding in the tree)
+  bool demand = false;     // 3d: a demand map (MapOptions::demand; towns ask)
   int age_number = 1;
   bool age_closed = false;  // the first age's gate is open (as in step 2b; age_number says which age it is)
   int32_t nodes_open = 0, nodes_total = 0;

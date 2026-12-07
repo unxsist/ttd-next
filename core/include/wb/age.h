@@ -175,6 +175,10 @@ struct TownGrowth {
   uint32_t room = 0;              // the houses it may reach on passengers; beyond it, only by a met ask's gift
   bool waits_for_ask = false;     // at its room with its ask not met: it does not grow (the red edge)
   uint32_t gift_left = 0;         // houses of a met ask's gift still to be built
+  // s3d-core-b: no plot and no street left for the gift houses still to build and its next ask's gift: no new ask
+  // opens until it is free (ChainEventKind::TownHemmedIn, TownFreed). Not `blocked` (rule 19's: it has the points and
+  // no place for the next house); on a demand map only
+  bool hemmed_in = false;
 };
 // (wb::present::TownView and town_view() are the label's; these are the game's.)
 std::vector<TownGrowth> town_growths(const Sim& sim);  // by id
@@ -274,7 +278,8 @@ NextStep next_step(const Sim& sim, uint32_t node);
 // 6: works on the map (WKS1: the start camp and sawmill, the passes run, the map's works; docs/rules/25)
 // 7: the third age (AGE3 grows diesel burnt and cement to towns at its end; BRG2: bridge kinds; nodes 23 to 32)
 // 8: demand (DMD1: per town its room and ask, the asks met; docs/rules/28-demand.md)
-constexpr uint32_t kSaveFormat = 8;  // 1: 1b, 2: signals, 3: the first chain (CHN1-3), 4: the first age (CHN4, AGE1)
+// 9: s3d-core-b, DMD2: a town hemmed in (two bytes per town); a format 8 save still loads
+constexpr uint32_t kSaveFormat = 9;  // 1: 1b, 2: signals, 3: the first chain (CHN1-3), 4: the first age (CHN4, AGE1)
 // What a save holds, without loading it into the game (for the title's Continue and the slots).
 struct SaveInfo {
   bool ok = false;         // the bytes are a save this build can load

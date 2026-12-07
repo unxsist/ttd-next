@@ -601,6 +601,35 @@ void start_site(State& s, Town& tw, TownGrow& g) {
 
 }  // namespace
 
+// s3d-core-b (docs/rules/28-demand.md, "A town hemmed in"): can the town place `need` more houses now? Yes when it has
+// that many free plots (as best_plot takes them: free ground beside one of its roads, off its street grid, not a
+// garden kept far out), or a street it may still lay (a street opens plots; rule 19 keeps the grid free so a town is
+// never sealed by its own houses). No: no plot or street left for them. Reads the state only.
+bool room_for_houses(const State& s, size_t i, int32_t need) {
+  if (i >= s.towns.size() || need <= 0) return true;
+  const Town& tw = s.towns[i];
+  const uint8_t gb = i < s.grow.size() ? s.grow[i].grid : 0;
+  const int gap = (gb & 15) == 3 || (gb & 15) == 4 ? (gb & 15) : find_gap(s, tw);
+  const bool ax = (gb & 16) ? (gb & 32) != 0 : find_axis_x(s, tw);
+  const Grid grid{tw.centre, gap, ax};
+  const uint16_t id = uint16_t(tw.id);
+  int32_t n = 0;
+  for (int y = std::max(1, tw.lo.y - 1); y <= std::min(s.h - 2, tw.hi.y + 1) && n < need; ++y)
+    for (int x = std::max(1, tw.lo.x - 1); x <= std::min(s.w - 2, tw.hi.x + 1) && n < need; ++x) {
+      const TileXY t{x, y};
+      if (cheb(t, tw.centre) > kTownReach || grid.on(t) || !free_ground(s, t, id)) continue;
+      const int zone = std::min(3, cheb(t, tw.centre) * 4 / (std::max(2, reach_of(tw.size)) + 2));
+      const uint32_t roll = uint32_t(hash64(s.seed * 0xd6e8feb86659fd93ull + s.ti(t) * 0x2545f4914f6cdd1dull + 5) % 100);
+      if ((zone == 3 && roll < 30) || (zone == 2 && roll < 12)) continue;
+      bool road = false;
+      for (int e = 0; e < 4 && !road; ++e) road = town_road(s, across(t, Edge(e)), id);
+      if (road) ++n;
+    }
+  if (n >= need) return true;
+  Street st;
+  return best_street(s, tw, grid, 1, st);
+}
+
 // Every half second: building sites run down and finish; a town with the points starts the next.
 void grow_towns(State& s) {
   if (s.grow.size() != s.towns.size()) s.grow.resize(s.towns.size());

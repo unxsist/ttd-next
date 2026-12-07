@@ -709,6 +709,9 @@ enum class ChainEventKind : uint8_t {
   TownReleased = 21,   // `town` grows again (its ask was met); `tile` its centre
   StockOwes = 22,      // a delivery to `town`'s ask at `station` took the stock of `good` below nothing: `amount` owed
   StockPaid = 23,      // what the works made filled the hole: the stock of `good` is at nothing or above again
+  // 3d, s3d-core-b (docs/rules/28-demand.md, "A town hemmed in"): only for a town a station serves (or the invitation)
+  TownHemmedIn = 24,   // `town` has no plot or street left for its next gift of `gift` houses: no new ask opens
+  TownFreed = 25,      // `town` has room for its next gift again (track taken away, land freed): its next ask may open
 };
 struct ChainEvent {
   uint64_t seq = 0;

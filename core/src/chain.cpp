@@ -566,10 +566,11 @@ int64_t made_at_turn(const State& s, uint8_t age, Good g) {
   const std::vector<int64_t>& t = s.turn_made[size_t(age - 2)];
   return size_t(g) < t.size() ? t[size_t(g)] : 0;
 }
-int64_t served_cities(const State& s) {
+int64_t served_cities(const State& s) {  // served as towns_served says (s3d-core-b: a station, on a demand map)
+  const std::vector<uint8_t> sv = s.opts.demand ? demand_served(s) : std::vector<uint8_t>{};
   int64_t n = 0;
   for (size_t i = 0; i < s.towns.size() && i < s.grow.size(); ++i)
-    if (s.grow[i].pass_in > 0 && s.towns[i].houses >= kCityHouses) ++n;
+    if (deed_served(s, i, sv) && s.towns[i].houses >= kCityHouses) ++n;
   return n;
 }
 

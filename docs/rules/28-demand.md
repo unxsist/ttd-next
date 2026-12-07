@@ -12,8 +12,8 @@ the notes of step 3d.
 ## One switch
 
 The rules of this file hold on a map made with `MapOptions::demand` (needs `works`; the game's `world.demand`, on for
-every new game). Without it a map, its hash and its rules are exactly M17's. The switch is in the save (the `DMD1`
-block is there or it is not). An older save plays on as M17 did.
+every new game). Without it a map, its hash and its rules are exactly M17's. The switch is in the save (the `DMD1` or
+`DMD2` block is there or it is not). An older save plays on as M17 did.
 
 ## The one rule of scarcity
 
@@ -70,7 +70,7 @@ It stays open until it is met. It never runs out, never shrinks, and nothing is 
   site after another, each standing a third of a house's 20 seconds (as fast as three at a time; the core keeps one
   site a town), on rule 19's places. Its room rises by the gift plus 4. The class landmarks come with the class, as
   now.
-- **Its next ask** opens one game minute after its ask is met.
+- **Its next ask** opens one game minute after its ask is met, unless the town is hemmed in (below).
 - **Which good.** A town's asks alternate: every second ask is the newest good that can be asked; the others go through
   the older askable goods in turn, starting at a place fixed by the town's id, so neighbouring towns differ.
 - **How much, and what it gives** (age 1; amounts × 1½ in age 2, × 2 in age 3; the gift stays):
@@ -84,6 +84,32 @@ It stays open until it is met. It never runs out, never shrinks, and nothing is 
 
 - Coal set down in a town of a demand map goes to the store (rule 18) and gives no growth. Towns take nothing they
   do not ask for: an unasked good stays aboard (the train's trouble says so, rule 21).
+
+## A town hemmed in
+
+Built in s3d-core-b : a town that has no room for its gift opens no new ask, so no goods
+are wasted on it, and it says so.
+
+- **Hemmed in**: the town cannot place the houses of its gift now. The core counts the free plots rule 19 would build
+  on (free ground in the town's reach, off its street grid, beside its road, its gardens left free as they would be)
+  for the gift houses still to build and the next gift (the open ask's, or the next ask's); a gift house standing as a
+  building site already has its plot. When there are fewer plots than that and no new street can be laid either, the
+  town is hemmed in (`TownGrowth::hemmed_in`, `AskView::hemmed_in`). It is looked at every two seconds. Rule 19's
+  `blocked` (no plot or street for the next house on points) is another thing and stays.
+- **While hemmed in no new ask opens.** An ask that is already open stays open and is met as usual; its gift's houses
+  are built one after another as soon as there is room. The town is never the invitation (the next town is).
+- **Told once:** `ChainEvent::TownHemmedIn` (its `gift` is how many houses it needs room for) when a town a station
+  serves, or the invitation, becomes hemmed in; `ChainEvent::TownFreed` once it is free again (track taken away, a
+  station moved, land freed). A town that is not shown is not told; it is told when it is shown and still hemmed in.
+- **Free again:** its next ask opens as soon as its minute after the last one met is past.
+
+## Served
+
+On a demand map a town counts as **served** when a station of the company serves it (it is the station's town, rule
+19), whether the station brings goods or people: for its ask, the invitation, and every town deed (towns served, the
+size of the largest served town, served cities) and the next step that grows a town. Without the switch rule 19's
+served stays: a town passengers come to. (s3d-core-b: on a demand map towns grow on goods, so a town that grows on
+goods alone is a served town; the pace model met a hamlet that grew to 242 houses on asks and did not count.)
 
 ## Sources and works ask (from the node Workshops): NOT IN THE FIRST BUILD
 
@@ -141,16 +167,16 @@ ages' rows are not built: their nodes keep the deeds of before on a demand map, 
 
 Every other node keeps its deeds. The first node of each age keeps its own (Signalling, Brick towns, Diesel engines),
 so the first line of a game and the first minutes of an age play as now. Town sizes (a served village, town, city)
-now grow only with met asks, so they ask for decisions too.
-
-"A served city" stays rule 19's served: a town passengers come to. A town grown by gifts alone, with no passengers,
-does not count (the pace model met this: a hamlet grew to 242 houses on asks and the gate still waited).
+now grow only with met asks, so they ask for decisions too. A served town is one a station serves ("Served", above).
 
 **The pace** (the first build; the notes of step 3d has the table): a model player who serves asks
 (`core/tests/scripts/age-pace-demand.txt`) reaches the second age in 81.5, 75.4 and 71.4 minutes on seeds 1, 3 and 36,
 against 70.2, 64.5 and 72.3 without demand; on seed 7 the model never gets its city (its own lines box the passenger
 town in). The gate's count moved from 12 asks met to 10: with 12, seeds 3 and 36 waited on asks alone (86.4 and 82.5
-minutes). No other amount moved.
+minutes). No other amount moved. A town hemmed in and the served deeds (s3d-core-b) left the three times exactly as
+they were: no town was hemmed in before the gate on those maps, and no town without passengers reached 70 houses
+before the passenger city did. On seed 7 Ardir is hemmed in at 20 minutes by the model's own lines and opens no ask
+after that.
 
 No dead ends (rule 17): an ask only asks for a good the company can make now (its node open, a source of it on the
 map); a deed never asks for more asks than can open.
@@ -163,17 +189,20 @@ map); a deed never asks for more asks than can open.
 | The stock owes | a delivery took more than the stock held | the strip's chip in red with what is owed; the log once ("The stock owes 30 timber: the works fill it first"); building waits |
 | A train keeps an unasked good aboard | no place on its route asks for it now | the train's trouble (rule 21), with the open asks for that good as the cure |
 | A works stops | an input is empty | as now |
+| A town opens no new ask | it is hemmed in: no plot or street for its gift | on the town (the game draws it); the log once ("<town> has no room left to grow"), and once more when it is free |
 
 ## Events and views
 
-`ChainEvent::AskOpened`, `AskMet`, `TownStalled`, `TownReleased`, `StockOwes`, `StockPaid`. `asks(sim)`: every
-open ask shown (town, good, amount, come, gift, invitation, waits, the stations and trains that bring it).
-`TownGrowth::room`, `waits_for_ask`, `gift_left`. `StripChip::owed`. `next_step` learns `ServeAsk` (the open ask of a
+`ChainEvent::AskOpened`, `AskMet`, `TownStalled`, `TownReleased`, `StockOwes`, `StockPaid`, `TownHemmedIn`,
+`TownFreed`. `asks(sim)`: every open ask shown (town, good, amount, come, gift, invitation, waits, hemmed in, the
+stations and trains that bring it). `TownGrowth::room`, `waits_for_ask`, `gift_left`, `hemmed_in`. `StripChip::owed`. `next_step` learns `ServeAsk` (the open ask of a
 served town nearest the middle of the company's stations; for the invitation `LinkTown`). The whole list:
 the notes of step 3d.
 
 ## Saving
 
-A `DMD1` block, written only on a demand map: per town its room, its ask (open, good, amount, come, gift, when it
-opened), the count of asks it has had, when its next may open, the gift houses still to build, whether it is stalled;
-the asks met since the game began and the count at each turn. `kSaveFormat` 8. A save without `DMD1` plays as M17.
+A `DMD2` block, written only on a demand map: per town its room, its ask (open, good, amount, come, gift, when it
+opened), the count of asks it has had, when its next may open, the gift houses still to build, whether it is stalled,
+whether it is hemmed in and whether that was told; the asks met since the game began and the count at each turn.
+`kSaveFormat` 9. A `DMD1` save (format 8, s3d-core-a) loads with no town hemmed in; each is looked at again within two
+seconds and told then. A save without either block plays as M17.

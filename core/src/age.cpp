@@ -266,16 +266,20 @@ std::pair<uint32_t, int32_t> station_town(const State& s, uint32_t station) {
   return it == s.people.end() ? std::pair<uint32_t, int32_t>{0, 0} : it->second;
 }
 
+// Served (rule 19): passengers set down there. s3d-core-b, on a demand map: a station of the company serves it (its
+// town), whether it brings goods or people, as for asks (docs/rules/28-demand.md, "Served").
 int64_t towns_served(const State& s) {
+  const std::vector<uint8_t> sv = s.opts.demand ? demand_served(s) : std::vector<uint8_t>{};
   int64_t n = 0;
-  for (const TownGrow& g : s.grow) n += g.pass_in > 0 ? 1 : 0;
+  for (size_t i = 0; i < s.towns.size() && i < s.grow.size(); ++i) n += deed_served(s, i, sv) ? 1 : 0;
   return n;
 }
-// The houses of the largest town the company serves (passengers set down there).
+// The houses of the largest town the company serves.
 int64_t largest_town_houses(const State& s) {
+  const std::vector<uint8_t> sv = s.opts.demand ? demand_served(s) : std::vector<uint8_t>{};
   int64_t n = 0;
   for (size_t i = 0; i < s.towns.size() && i < s.grow.size(); ++i)
-    if (s.grow[i].pass_in > 0) n = std::max<int64_t>(n, s.towns[i].houses);
+    if (deed_served(s, i, sv)) n = std::max<int64_t>(n, s.towns[i].houses);
   return n;
 }
 int64_t sources_served(const State& s, WorksKind k) {
@@ -399,6 +403,7 @@ TownGrowth make_town(const State& s, size_t i) {
     const TownAsk& a = s.asks[i];
     v.room = a.room;
     v.gift_left = a.gift_left;
+    v.hemmed_in = demand_on(s) && a.hemmed;
     v.waits_for_ask = demand_on(s) && a.open && !a.gift_left && tw.houses >= a.room;
   }
   for (const auto& [sid, tiles] : s.station_tiles) {
@@ -756,8 +761,9 @@ std::vector<NextStep> next_steps(const Sim& sim, uint32_t node) {
       case DeedKind::TownHouses: {
         uint32_t best = 0, houses = 0;
         const bool cities = d.kind == DeedKind::ServedCities;
+        const std::vector<uint8_t> sv = s.opts.demand ? demand_served(s) : std::vector<uint8_t>{};  // s3d-core-b
         for (size_t k = 0; k < s.towns.size() && k < s.grow.size(); ++k)
-          if (s.grow[k].pass_in > 0 && s.towns[k].houses >= houses && !(cities && s.towns[k].houses >= kCityHouses))
+          if (deed_served(s, k, sv) && s.towns[k].houses >= houses && !(cities && s.towns[k].houses >= kCityHouses))
             best = s.towns[k].id, houses = s.towns[k].houses;
         if (!best) {
           passengers(st2);
@@ -832,7 +838,7 @@ SaveInfo save_info(const uint8_t* data, size_t size) {
   if (!data || !sim.load(data, size)) return i;
   const State& s = st(sim);
   i.ok = true;
-  i.format = s.opts.demand ? 8u : s.age >= 3 ? 7u : s.opts.works ? 6u : s.opts.mines ? 5u : (s.opts.camps || !s.sandbox || !s.works.empty()) ? 3u : !s.sigs.empty() ? 2u : 1u;
+  i.format = s.opts.demand ? 9u : s.age >= 3 ? 7u : s.opts.works ? 6u : s.opts.mines ? 5u : (s.opts.camps || !s.sandbox || !s.works.empty()) ? 3u : !s.sigs.empty() ? 2u : 1u;
   i.seed = s.seed;
   i.w = s.w;
   i.h = s.h;

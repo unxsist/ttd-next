@@ -238,7 +238,7 @@ struct TownGrow {
   }
 };
 // 3d (demand.cpp, docs/rules/28-demand.md): a town's room and ask, one per town in State::asks (the order of
-// State::towns); saved in the DMD1 block, only on a demand map.
+// State::towns); saved in the DMD2 block (DMD1 before s3d-core-b), only on a demand map.
 struct TownAsk {
   uint32_t room = 0;          // the houses it may reach on passengers
   uint8_t open = 0;           // an ask is open (shown when the town is served, or as the invitation)
@@ -252,10 +252,13 @@ struct TownAsk {
   uint32_t gift_left = 0;     // gift houses still to build
   uint8_t gift_site = 0;      // its building site is a gift house
   uint8_t stalled = 0;        // TownStalled was sent and TownReleased not yet
+  uint8_t hemmed = 0;         // s3d-core-b: no plot or street for its gift houses (looked at every two seconds)
+  uint8_t hemmed_told = 0;    // TownHemmedIn was sent and TownFreed not yet
   friend bool operator==(const TownAsk& a, const TownAsk& b) {
     return a.room == b.room && a.open == b.open && a.good == b.good && a.amount == b.amount && a.come == b.come &&
            a.gift == b.gift && a.count == b.count && a.opened_tick == b.opened_tick && a.next_tick == b.next_tick &&
-           a.gift_left == b.gift_left && a.gift_site == b.gift_site && a.stalled == b.stalled;
+           a.gift_left == b.gift_left && a.gift_site == b.gift_site && a.stalled == b.stalled &&
+           a.hemmed == b.hemmed && a.hemmed_told == b.hemmed_told;
   }
 };
 // "Recent" counts for the views (the last kRecentTicks in buckets of a game minute). Not game state, not saved.
@@ -358,7 +361,7 @@ struct State {
   uint32_t start_camp = 0, start_works = 0;  // the camp a player begins at, the start sawmill
   uint8_t map_passes = 0;            // bit (1 << age): that age's map pass has run (1 the map maker, 2 the turn's)
   uint32_t founding_free = 0;        // bit (1 << WorksKind): a pass found no place for that kind: Founding is open for it
-  // 3d demand (docs/rules/28-demand.md): saved in the DMD1 block, only with MapOptions::demand
+  // 3d demand (docs/rules/28-demand.md): saved in the DMD2 block, only with MapOptions::demand
   std::vector<TownAsk> asks;         // one per town (the order of State::towns)
   int64_t asks_met = 0;              // since the game began
   std::vector<int64_t> asks_at_turn; // per turn (into age 2, 3, ...): asks_met at the turn
@@ -750,8 +753,15 @@ void demand_house_built(State& s, size_t town_index);   // a house of the town f
 void demand_turn(State& s);                  // the turn into the next age: the asks met so far are written down
 int64_t asks_met_since(const State& s, uint8_t age);
 void stock_changed(State& s, Good g);        // the stock of g changed: StockOwes / StockPaid
-void save_demand(const State& s, std::vector<uint8_t>& out);   // DMD1
+void save_demand(const State& s, std::vector<uint8_t>& out);   // DMD2 (s3d-core-b; DMD1 still loads)
 bool load_demand(State& s, const uint8_t* p, size_t n, size_t& at);
+// s3d-core-b: the towns a station serves (a station's town), a flag per town index; on a demand map this is what
+// "served" means for the town deeds (TownsServed, TownHouses, ServedCities) too
+std::vector<uint8_t> demand_served(const State& s);
+// served for the town deeds: on a demand map a station serves it; else passengers have come (rule 19)
+bool deed_served(const State& s, size_t town_index, const std::vector<uint8_t>& served);
+// towngrow.cpp: can the town place `need` more houses now (that many free plots, or a street it may still lay)
+bool room_for_houses(const State& s, size_t town_index, int32_t need);
 
 template <class F> void seg_pieces(const State& s, const Seg& g, F f) {
   if (g.worm == 1) {

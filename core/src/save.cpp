@@ -231,7 +231,7 @@ std::vector<uint8_t> save_state(const State& s) {
   save_age(s, w.b);      // 2b: the AGE1 block, only on a map with the first age (age.cpp); 3: AGE3
   save_bridges(s, w.b);  // 3: the BRG1 block, only when a viaduct stands (age2.cpp)
   save_map_works(s, w.b);  // 3b: the WKS1 block, only on a works map (mapworks.cpp)
-  save_demand(s, w.b);     // 3d: the DMD1 block, only on a demand map (demand.cpp)
+  save_demand(s, w.b);     // 3d: the DMD2 block, only on a demand map (demand.cpp)
   return std::move(w.b);
 }
 

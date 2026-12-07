@@ -93,6 +93,51 @@ int32_t deliver(Sim& sim, uint32_t station, Good g, int32_t n) {
   return got;
 }
 
+// s3d-core-b: ring the town in with another town's ground, as a neighbour's streets would: every tile in and just
+// beyond its reach that no town owns and holds no house or road is given to `other`. Returns them, to free them again.
+std::vector<uint32_t> hem_in(Sim& sim, uint32_t town, uint32_t other) {
+  detail::State& s = raw(sim);
+  const TileXY c = sim.town(town)->centre;
+  std::vector<uint32_t> v;
+  for (int dy = -kTownReach - 2; dy <= kTownReach + 2; ++dy)
+    for (int dx = -kTownReach - 2; dx <= kTownReach + 2; ++dx) {
+      const TileXY t{c.x + dx, c.y + dy};
+      if (!s.in_map(t)) continue;
+      detail::TileData& d = s.td(t);
+      if (d.town || d.house || (d.road & detail::kRoadSides)) continue;
+      d.town = uint16_t(other);
+      v.push_back(s.ti(t));
+    }
+  return v;
+}
+void free_land(Sim& sim, const std::vector<uint32_t>& v) {  // (what the other town built there stays its own)
+  detail::State& s = raw(sim);
+  for (uint32_t i : v)
+    if (!s.tiles[i].house && !(s.tiles[i].road & detail::kRoadSides)) s.tiles[i].town = 0;
+}
+// a town that is neither `a` nor `b`, the farthest from `a` (its ground is never in a's reach)
+uint32_t other_town(const Sim& sim, uint32_t a, uint32_t b = 0) {
+  const TileXY c = sim.town(a)->centre;
+  uint32_t best = 0;
+  int far = -1;
+  for (const Town& tw : sim.towns()) {
+    const int d = std::max(std::abs(tw.centre.x - c.x), std::abs(tw.centre.y - c.y));
+    if (tw.id != a && tw.id != b && d > far) far = d, best = tw.id;
+  }
+  return best;
+}
+// the largest progress of any first-age deed of `kind` (TownsServed, TownHouses, ServedCities)
+int64_t deed_progress(const Sim& sim, DeedKind kind) {
+  int64_t p = -1;
+  for (uint32_t id = 1; id < 64; ++id) {
+    NodeView nv;
+    if (!research_node(sim, id, nv)) continue;
+    for (const DeedView& d : nv.deeds)
+      if (d.kind == kind) p = std::max(p, d.progress);
+  }
+  return p;
+}
+
 }  // namespace
 
 TEST(demand_off_is_m17) {
@@ -102,7 +147,7 @@ TEST(demand_off_is_m17) {
   CHECK(!demand_map(off));
   const std::vector<uint8_t> b = off.save();
   bool dmd = false;
-  for (size_t i = 0; i + 4 <= b.size(); ++i) dmd = dmd || std::memcmp(&b[i], "DMD1", 4) == 0;
+  for (size_t i = 0; i + 4 <= b.size(); ++i) dmd = dmd || std::memcmp(&b[i], "DMD1", 4) == 0 || std::memcmp(&b[i], "DMD2", 4) == 0;
   CHECK(!dmd);
   CHECK_EQ(save_info(b).format, 6u);
   CHECK(!save_info(b).demand);
@@ -116,7 +161,7 @@ TEST(demand_off_is_m17) {
   CHECK(demand_map(on));
   CHECK(raw(on).tiles == raw(off).tiles && raw(on).heights == raw(off).heights);
   CHECK(raw(on).works.size() == raw(off).works.size());
-  CHECK_EQ(save_info(on.save()).format, 8u);
+  CHECK_EQ(save_info(on.save()).format, 9u);
   CHECK(save_info(on.save()).demand);
   // without works the switch does nothing
   MapOptions o = demand_opts(true);
@@ -472,7 +517,7 @@ TEST(demand_saves_and_determinism) {
   run(c, 2400);
   CHECK_EQ(c.state_hash(), ha[2]);
   CHECK(raw(c).asks == raw(a).asks);
-  CHECK(demand_map(c) && save_info(saved).demand && save_info(saved).format == 8u);
+  CHECK(demand_map(c) && save_info(saved).demand && save_info(saved).format == 9u);
   // a save without the block (a works map) loads as before; a demand block on a map without works is refused
   Sim w;
   w.new_game(3, 128, 128, demand_opts(false));
@@ -482,4 +527,191 @@ TEST(demand_saves_and_determinism) {
   bad.resize(bad.size() - 3);
   Sim d;
   CHECK(!d.load(bad));
+}
+
+// ---- s3d-core-b (docs/rules/28-demand.md, "A town hemmed in") ----
+
+TEST(demand_hemmed_in_town_opens_no_ask) {
+  // its ask met, the town is hemmed in before its next opens: no ask opens, the gift's houses wait, it is told once
+  Sim sim;
+  sim.new_game(1, 128, 128, demand_opts());
+  first_timber(sim);
+  const uint32_t town = serve_a_town(sim);
+  CHECK(town != 0);
+  run(sim, 30);
+  const size_t i = town_index(sim, town);
+  detail::State& s = raw(sim);
+  AskView a;
+  CHECK(town_ask(sim, town, a) && !a.hemmed_in);
+  TownGrowth tg;
+  CHECK(town_growth(sim, town, tg) && !tg.hemmed_in);
+  testhook::grant_stock(sim, Good::Timber, 1000);
+  CHECK_EQ(deliver(sim, station_of(sim, town), a.good, a.amount), a.amount);
+  const uint32_t h0 = s.towns[i].houses;
+  const std::vector<uint32_t> ring = hem_in(sim, town, other_town(sim, town));
+  CHECK(!ring.empty());
+  run(sim, kAskNextTicks * 3);
+  CHECK(!town_ask(sim, town, a));  // no new ask
+  CHECK_EQ(s.asks[i].count, 1u);
+  CHECK_EQ(count_events(sim, ChainEventKind::AskOpened, town), 1);
+  CHECK(town_growth(sim, town, tg) && tg.hemmed_in && !tg.waits_for_ask);
+  CHECK_EQ(count_events(sim, ChainEventKind::TownHemmedIn, town), 1);
+  CHECK_EQ(count_events(sim, ChainEventKind::TownFreed, town), 0);
+  CHECK_EQ(s.towns[i].houses, h0);  // the gift waits for room
+  CHECK_EQ(s.asks[i].gift_left, uint32_t(a.gift));
+  for (const ChainEvent& e : chain_events(sim, 0))
+    if (e.kind == ChainEventKind::TownHemmedIn) CHECK(e.gift > a.gift);  // the gift still to build and the next
+  // a town hemmed in is never the invitation
+  const uint32_t inv = sim.state().invitation;
+  if (inv) {
+    const std::vector<uint32_t> ring2 = hem_in(sim, inv, other_town(sim, inv, town));
+    run(sim, 150);
+    CHECK(sim.state().invitation != inv);
+    CHECK_EQ(count_events(sim, ChainEventKind::TownHemmedIn, inv), 0);  // never shown hemmed in: never told
+    free_land(sim, ring2);
+  }
+  std::printf("  demand: town %u hemmed in at %u houses (%zu tiles), the gift of %d waits, no ask opens\n", town, h0,
+              ring.size(), a.gift);
+}
+
+TEST(demand_hemmed_in_town_freed) {
+  // the land freed (track taken away, a field gone): TownFreed once, the gift is built, the next ask opens
+  Sim sim;
+  sim.new_game(1, 128, 128, demand_opts());
+  first_timber(sim);
+  const uint32_t town = serve_a_town(sim);
+  run(sim, 30);
+  const size_t i = town_index(sim, town);
+  detail::State& s = raw(sim);
+  AskView a;
+  CHECK(town_ask(sim, town, a));
+  const int32_t g1 = a.gift;
+  testhook::grant_stock(sim, Good::Timber, 1000);
+  deliver(sim, station_of(sim, town), a.good, a.amount);
+  const uint32_t h0 = s.towns[i].houses;
+  const std::vector<uint32_t> ring = hem_in(sim, town, other_town(sim, town));
+  run(sim, kAskNextTicks * 2);
+  TownGrowth tg;
+  CHECK(town_growth(sim, town, tg) && tg.hemmed_in);
+  free_land(sim, ring);
+  run(sim, 150);
+  CHECK(town_growth(sim, town, tg) && !tg.hemmed_in);
+  CHECK_EQ(count_events(sim, ChainEventKind::TownHemmedIn, town), 1);
+  CHECK_EQ(count_events(sim, ChainEventKind::TownFreed, town), 1);
+  CHECK(town_ask(sim, town, a) && a.number == 2 && !a.hemmed_in);  // its next ask opens at once (its minute is past)
+  run(sim, kGiftSiteTicks * (a.gift + 4) + 600);
+  CHECK_EQ(s.towns[i].houses, h0 + uint32_t(g1));
+  CHECK_EQ(s.asks[i].gift_left, 0u);
+}
+
+TEST(demand_open_ask_stays_open_while_hemmed_in) {
+  // hemmed in with its ask open: the ask stays, says so, is met as usual; its houses are built once there is room
+  Sim sim;
+  sim.new_game(1, 128, 128, demand_opts());
+  first_timber(sim);
+  const uint32_t town = serve_a_town(sim);
+  run(sim, 30);
+  const size_t i = town_index(sim, town);
+  detail::State& s = raw(sim);
+  AskView a;
+  CHECK(town_ask(sim, town, a));
+  const std::vector<uint32_t> ring = hem_in(sim, town, other_town(sim, town));
+  run(sim, 150);
+  CHECK(town_ask(sim, town, a) && a.hemmed_in && a.number == 1);
+  CHECK_EQ(count_events(sim, ChainEventKind::TownHemmedIn, town), 1);
+  const uint32_t h0 = s.towns[i].houses;
+  testhook::grant_stock(sim, Good::Timber, 1000);
+  CHECK_EQ(deliver(sim, station_of(sim, town), a.good, a.amount), a.amount);
+  CHECK_EQ(count_events(sim, ChainEventKind::AskMet, town), 1);
+  CHECK_EQ(asks_met(sim), 1);
+  run(sim, kAskNextTicks * 2);
+  CHECK_EQ(s.towns[i].houses, h0);
+  CHECK_EQ(s.asks[i].gift_left, uint32_t(a.gift));
+  CHECK(!town_ask(sim, town, a));
+  free_land(sim, ring);
+  run(sim, kGiftSiteTicks * (a.gift + 4) + 600);
+  CHECK_EQ(s.towns[i].houses, h0 + uint32_t(a.gift));
+  CHECK_EQ(s.asks[i].gift_left, 0u);
+  CHECK_EQ(count_events(sim, ChainEventKind::TownFreed, town), 1);
+  CHECK(town_ask(sim, town, a) && a.number == 2);
+}
+
+TEST(demand_hemmed_in_saves) {
+  // DMD2 keeps the hemmed-in bytes (the same hash after a load); a DMD1 save (format 8) still loads
+  Sim sim;
+  sim.new_game(1, 128, 128, demand_opts());
+  first_timber(sim);
+  const uint32_t town = serve_a_town(sim);
+  run(sim, 30);
+  const std::vector<uint32_t> ring = hem_in(sim, town, other_town(sim, town));
+  run(sim, 150);
+  const size_t i = town_index(sim, town);
+  CHECK(raw(sim).asks[i].hemmed && raw(sim).asks[i].hemmed_told);
+  const std::vector<uint8_t> b = sim.save();
+  Sim c;
+  CHECK(c.load(b));
+  CHECK_EQ(c.state_hash(), sim.state_hash());
+  CHECK(raw(c).asks == raw(sim).asks);
+  run(sim, 600);
+  run(c, 600);
+  CHECK_EQ(c.state_hash(), sim.state_hash());
+  CHECK_EQ(count_events(c, ChainEventKind::TownHemmedIn, town), 0);  // told before the save: not told again
+  // the same save as format 8 wrote it: DMD1, 44 bytes a town (no hemmed-in bytes)
+  const std::vector<uint8_t> b2 = sim.save();
+  const uint32_t towns = uint32_t(raw(sim).asks.size());
+  size_t at = std::string::npos;
+  for (size_t k = 0; k + 8 <= b2.size(); ++k)
+    if (std::memcmp(&b2[k], "DMD2", 4) == 0 && (uint32_t(b2[k + 4]) | uint32_t(b2[k + 5]) << 8 |
+                                                uint32_t(b2[k + 6]) << 16 | uint32_t(b2[k + 7]) << 24) == towns)
+      at = k;
+  CHECK(at != std::string::npos);
+  std::vector<uint8_t> old(b2.begin(), b2.begin() + long(at));
+  for (char ch : {'D', 'M', 'D', '1'}) old.push_back(uint8_t(ch));
+  size_t p = at + 4;
+  old.insert(old.end(), b2.begin() + long(p), b2.begin() + long(p + 4));
+  p += 4;
+  for (uint32_t t = 0; t < towns; ++t, p += 46) old.insert(old.end(), b2.begin() + long(p), b2.begin() + long(p + 44));
+  old.insert(old.end(), b2.begin() + long(p), b2.end());
+  Sim o;
+  CHECK(o.load(old));
+  CHECK(demand_map(o));
+  CHECK(!raw(o).asks[i].hemmed && !raw(o).asks[i].hemmed_told);
+  run(o, 150);  // looked at again: hemmed in, and told once
+  CHECK(raw(o).asks[i].hemmed);
+  TownGrowth tg;
+  CHECK(town_growth(o, town, tg) && tg.hemmed_in);
+  free_land(sim, ring);
+}
+
+TEST(demand_served_deeds_count_stations) {
+  // on a demand map a town counts as served for the town deeds when a station of the company serves it, goods or
+  // people; without the switch rule 19's served (passengers come) stays
+  for (int dm = 0; dm < 2; ++dm) {
+    Sim sim;
+    sim.new_game(1, 128, 128, demand_opts(dm == 1));
+    first_timber(sim);
+    const uint32_t town = serve_a_town(sim);
+    CHECK(town != 0);
+    run(sim, 30);
+    const size_t i = town_index(sim, town);
+    detail::State& s = raw(sim);
+    CHECK_EQ(s.grow[i].pass_in, 0);  // no passengers
+    const uint32_t h = s.towns[i].houses;
+    CHECK_EQ(deed_progress(sim, DeedKind::TownsServed), dm ? 1 : 0);
+    CHECK_EQ(deed_progress(sim, DeedKind::TownHouses), dm ? int64_t(h) : 0);
+    // a city (the first age's gate: a served town of 70 houses): its houses read as 70 for a moment (a view, no tick)
+    s.towns[i].houses = uint32_t(kCityHouses);
+    NodeView gate;
+    CHECK(research_node(sim, kNodeNextAge, gate));
+    bool city = false;
+    for (const DeedView& d : gate.deeds) city = city || (d.kind == DeedKind::TownHouses && d.done);
+    CHECK_EQ(city, dm == 1);
+    if (deed_progress(sim, DeedKind::ServedCities) >= 0)  // the later ages' gates, when the list shows them
+      CHECK_EQ(deed_progress(sim, DeedKind::ServedCities), dm ? 1 : 0);
+    s.towns[i].houses = h;
+    // passengers set down count in both
+    s.grow[i].pass_in = 1;
+    CHECK_EQ(deed_progress(sim, DeedKind::TownsServed), 1);
+    s.grow[i].pass_in = 0;
+  }
 }

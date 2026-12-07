@@ -87,6 +87,12 @@ __declspec(dllimport) int __stdcall K32GetProcessMemoryInfo(void* process, void*
 }
 #endif
 
+// s3d-core-b: served as the town deeds count it (docs/rules/28-demand.md, "Served"): on a demand map a station of the
+// company serves the town, else passengers come to it (rule 19)
+static bool deed_served(const wb::Sim& sim, const wb::TownGrowth& g) {
+  return sim.map_options().demand ? !g.stations.empty() : g.passengers_in > 0;
+}
+
 namespace {
 // Megabytes of memory the process has used at its peak (0: not known on this platform).
 double peak_memory_mb() {
@@ -927,6 +933,7 @@ int main(int argc, char** argv) {
     bool ask_watch = false;
     long long ask_minutes = 0, ask_decide = 0, ask_two = 0, ask_longest = 0, ask_run = 0, ask_run_from = 0,
               ask_longest_from = 0, ask_choices = 0, ask_picks = 0;
+    std::map<uint32_t, bool> hemmed_seen;  // s3d-core-b
     auto ask_sample = [&]() {
       if (!ask_watch || sim.tick() <= mark_tick || sim.tick() % 1800 != 0) return;
       int served = 0, free_ = 0;
@@ -936,6 +943,15 @@ int main(int argc, char** argv) {
         if (a.trains.empty()) ++free_;
       }
       ++ask_minutes;
+      // s3d-core-b: a town hemmed in or free again (TownHemmedIn, TownFreed), as the player hears of it
+      for (const wb::TownGrowth& g : wb::town_growths(sim)) {
+        bool& was = hemmed_seen[g.id];
+        if (g.hemmed_in == was) continue;
+        was = g.hemmed_in;
+        std::printf("askwatch %5.1f min: town %u %s at %u houses (%s)\n", double(sim.tick() - mark_tick) / 1800.0, g.id,
+                    g.hemmed_in ? "hemmed in" : "free again", g.houses,
+                    g.stations.empty() ? "no station" : "served");
+      }
       const bool d = served >= 2 || free_ >= 1;
       if (served >= 2) ++ask_two;
       if (d) {
@@ -1133,10 +1149,10 @@ int main(int argc, char** argv) {
             op.clear();
             break;
           }
-        } else if (op == "ifnocity") {  // 3d: while no town passengers come to is a city (the gate's "a served city")
-          bool city = false;
+        } else if (op == "ifnocity") {  // 3d: while no served town is a city (the gate's "a served city"; s3d-core-b:
+          bool city = false;            // on a demand map a station serves it, else passengers come to it)
           for (const wb::TownGrowth& g : wb::town_growths(sim))
-            city = city || (g.passengers_in > 0 && g.houses >= uint32_t(wb::kCityHouses));
+            city = city || (deed_served(sim, g) && g.houses >= uint32_t(wb::kCityHouses));
           if (city) {
             op.clear();
             break;
@@ -1953,6 +1969,7 @@ int main(int argc, char** argv) {
                         g.growth, g.growth_need, g.growth_recent, (long long)g.passengers_in,
                         (long long)g.passengers_out, g.built, g.blocked ? ", blocked" : "",
                         g.sites.empty() ? "" : ", a building site");
+            if (g.hemmed_in) std::printf(" [hemmed in]");  // s3d-core-b
             for (uint32_t st : g.stations) std::printf(" %u", st);
             for (const wb::TownWant& tw2 : g.wants)
               std::printf("; %s %lld%s", wb::good_key(tw2.good), (long long)tw2.delivered, tw2.wanted ? " (wanted)" : "");
@@ -2617,16 +2634,18 @@ int main(int argc, char** argv) {
           } else if (k == 'A' || k == 'B') {
             // 3d: A[<good>]:<min>: the towns with an open ask (of that good) no train brings to yet: a served town's
             // first, then the invitation; the least still to come first, then the nearest the reference.
-            // B[<good>]:<min>: the same towns, while no town passengers come to is a city (the gate's "a served
-            // city", rule 19's served) the ones passengers come to first (a blocked one after the others), the biggest
-            // first (a player who wants a city for the gate); as A once one is
+            // B[<good>]:<min>: the same towns, while no served town is a city (the gate's "a served city"; s3d-core-b:
+            // on a demand map a town a station serves) the ones passengers come to first (a blocked or hemmed-in one
+            // after the others), the biggest first (a player who wants a city for the gate); as A once one is
             const size_t colon = spec.find(':');
-            std::map<uint32_t, int64_t> pin;  // a blocked town (no plot, no street) after the others: it cannot grow
+            // the towns passengers come to first (they grow on two counts: the quicker city), a blocked or hemmed-in
+            // one (no plot, no street) after the others
+            std::map<uint32_t, int64_t> pin;
             for (const wb::TownGrowth& g : wb::town_growths(sim))
-              pin[g.id] = g.passengers_in <= 0 ? 0 : g.blocked ? 1 : 2;
-            bool city = false;
+              pin[g.id] = g.passengers_in <= 0 ? 0 : g.blocked || g.hemmed_in ? 1 : 2;
+            bool city = false;  // s3d-core-b: served as the deed counts it (deed_served)
             for (const wb::TownGrowth& g : wb::town_growths(sim))
-              city = city || (g.passengers_in > 0 && g.houses >= uint32_t(wb::kCityHouses));
+              city = city || (deed_served(sim, g) && g.houses >= uint32_t(wb::kCityHouses));
             const std::string gk = spec.substr(1, colon == std::string::npos ? std::string::npos : colon - 1);
             const int min = colon == std::string::npos ? 1 : std::atoi(spec.c_str() + colon + 1);
             std::vector<std::pair<std::pair<int, long long>, uint32_t>> v;

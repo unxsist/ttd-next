@@ -79,4 +79,34 @@ speed 4
 until giftleft 0 0 300
 speed 1
 expect gift_left_min 0
+# ---- a demand save (format 9) through the save window, and loaded again from the menu ----
+xkey Escape
+wait 8
+xmouse ui:saves_save
+wait 2
+xclick
+wait 10
+expect saves_ui open
+xmouse ui:saves_pick_3
+wait 3
+xclick
+wait 10
+expect save slot_0 used
+xkey Escape
+wait 6
+expect saves_ui closed
+xmouse ui:menu_load
+wait 2
+xclick
+wait 10
+expect saves_ui open
+jshot demand_save_window
+xmouse ui:saves_pick_3
+wait 3
+xclick
+waitsec 6
+expect screen none
+expect demand 1
+expect asks_min 1
+expect asks_met 1
 quit

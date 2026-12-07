@@ -1,0 +1,27 @@
+# s3d (a probe, not a smoke): the player's New map (seed 7, demand on), the first line by the guide's plan, the first
+# timber: what asks and where (asks_dump), the land round them as text, a still at the camera distance
+#   tools/game/run.sh dprobe tools/game/scripts/demand_probe.txt --res 3440x1440
+world camps 1
+world mines 1
+world works 1
+world demand 1
+newmap_player 7
+speed 1
+expect demand 1
+xfollowto first_wait 60
+speed 4
+until stock 1 1 300
+speed 1
+waitsec 3
+expect asks_min 1
+expect asks_dump
+expect area 52 24 96 50
+jshot dprobe_first_timber
+chain cam askinv:0 -40 40
+waitsec 3
+jshot dprobe_invitation
+speed 4
+until stock 1 60 300
+speed 1
+expect asks_dump
+quit

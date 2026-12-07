@@ -382,7 +382,7 @@ FWbRect FWbPanels::AskTicket(const FWbAgeTown& Tn, const FWbRect& Chip, float Al
 	const int32 Load = FMath::Max(1, Ch.WagonLoad(Good));
 	const int32 Boxes = FMath::Clamp((Amount + Load - 1) / Load, 1, 12);
 	// the size: small and calm at the usual distance (about 40 tiles across at 3440 x 1440)
-	const float Th = 24.0f, Pic = 18.0f, Bw = 7.0f, Bh = 10.0f, Bg = 2.0f, Pad = 6.0f;
+	const float Th = 26.0f, Pic = 22.0f, Bw = 7.0f, Bh = 11.0f, Bg = 2.0f, Pad = 5.0f;
 	const FWbFont Nf = D.L.Number(12.5f);
 	const FString GiftText = FString::Printf(TEXT("+%d"), Gift);
 	const float BoxesW = Boxes * Bw + (Boxes - 1) * Bg;
@@ -399,7 +399,7 @@ FWbRect FWbPanels::AskTicket(const FWbAgeTown& Tn, const FWbRect& Chip, float Al
 		if (!bMoved) { break; }
 	}
 	if (R.R() < 0 || R.X > H.W || R.B() < H.BarBottom || R.Y > H.H || UnderPane(R)) { return FWbRect(); }
-	float A = Alpha * (St == EState::Invitation ? 0.62f : 1.0f);
+	float A = Alpha * (St == EState::Invitation ? 0.78f : 1.0f);
 	if (A <= 0.02f) { return FWbRect(); }
 	const bool bOpen = Game->Panel == EWbPanel::Town && Game->PanelId == Tn.Id;
 	D.PushXf(FVector2f(0, 0), 1.0f, FVector2f(0, 0), A);

@@ -1,0 +1,138 @@
+# smoke_first, part 5 (s3d, the notes of step 3d-demand; its own ticket: smoke_first takes nearly the eight minutes alone):
+# the player's map with demand (seed 7) after the first line: with the first timber a town asks (Ardir, the invitation,
+# dimmed); the log says it and how to serve it; then the ask served by the real pointer: a second station at the
+# sawmill, track along to a station at Ardir (its ask is then served: no longer an invitation), a depot beside the new
+# line, a train with open wagons in its own line's orders, until the ask is met: the log stamps it, the town's ticket
+# carries the stamp, the gift's houses go up, the research goal counts the ask. A line of its own: without signals one
+# line can hold one train (the first line's depot would hold the new train).
+#   tools/game/run.sh first5 tools/game/scripts/smoke_first_ask.txt --res 3440x1440
+world camps 1
+world mines 1
+world works 1
+world demand 1
+newmap_player 7
+speed 1
+expect demand 1
+xfollowto first_wait 60
+speed 4
+until stock 1 1 300
+speed 1
+waitsec 2
+# ---- the first ask: an invitation, the log's two lines ----
+expect asks_min 1
+expect ask_invitation 1
+expect log_has Ardir asks for 120 timber: it has no station yet
+expect log_has Towns ask for goods and grow on them
+expect log_has Research goal: Signalling
+chain cam askinv:0 -40 40
+waitsec 2
+jshot first5_invitation
+# ---- a second station at the sawmill, east of it (row 44), by the real pointer ----
+xmouse ui:tool_station
+wait 4
+xclick
+wait 4
+expect tool station
+chain cam tile:74,44 -40 26
+waitsec 2
+xdrag tile:66.5,44.5 tile:69.5,44.5 16
+expect exec_ok
+expect stations 3
+# ---- Ardir's station, at its west edge (row 44) ----
+xdrag tile:80.5,44.5 tile:83.5,44.5 16
+expect exec_ok
+expect stations 4
+wait 6
+expect ask_invitation 0
+expect log_has Ardir asks for 120 timber
+# ---- the track between them ----
+tool none
+wait 4
+xmouse ui:tool_track
+wait 4
+xclick
+wait 4
+expect tool track
+xdrag tile:70.5,44.5 tile:79.5,44.5 30
+expect exec_ok
+wait 4
+# ---- a depot beside the new line ----
+tool none
+wait 4
+xmouse ui:tool_depot
+wait 4
+xclick
+wait 4
+expect tool depot
+xmouse tile:73.5,45.5
+wait 4
+xclick
+expect exec_ok
+expect depots 2
+tool none
+wait 4
+# ---- a train: an engine and three open wagons; its orders: the sawmill's second station, then Ardir ----
+speed 4
+until stock 1 150 600
+speed 1
+xmouse depot:last
+wait 4
+xclick
+wait 6
+expect panel depot
+xmouse ui:depot_new
+xclick
+wait 4
+xmouse ui:buy_0
+xclick
+wait 4
+xmouse ui:buy_1
+xclick
+wait 3
+xclick
+wait 3
+xclick
+wait 3
+expect trains 2
+xmouse ui:depot_open
+xclick
+wait 6
+xmouse ui:order_add
+xclick
+wait 4
+xmouse station:3
+wait 4
+xclick
+wait 4
+xmouse station:4
+wait 4
+xclick
+wait 4
+expect orders 2 2
+xkey Escape
+wait 2
+xmouse ui:train_go
+xclick
+wait 4
+# ---- timber comes to Ardir: the boxes fill; then the ask is met ----
+speed 4
+until askcome 0 40 400
+speed 1
+waitsec 2
+expect ask_trains_min 1
+chain cam ask:0 -40 40
+waitsec 2
+jshot first5_ask_filling
+speed 4
+until asksmet 0 1 600
+speed 1
+waitsec 2
+expect asks_met 1
+expect log_has Ardir has its timber: 6 houses
+expect log_has asks met
+chain cam tile:86,38 -40 30
+waitsec 3
+jshot first5_ask_met
+waitsec 8
+jshot first5_gift_building
+quit

@@ -65,6 +65,7 @@ struct FWbAgeTown
 	float PaxPerMinute = 0.0f;
 	TArray<uint32> Stations;    // station ids
 	bool bWantsUnmet = false;   // asks for something nobody brings (the mark over the map)
+	int32 Room = 0; bool bWaits = false; int32 GiftLeft = 0; bool bBlocked = false; bool bHemmedIn = false;     // 3d: see FWbTown
 };
 struct FWbAgeTree
 {
@@ -191,6 +192,8 @@ struct FWbPanels
 	void ForgetStall(uint64 Key);
 	/** R lies under a pane of the last frame other than a world chip (the dock, the bar, a card). */
 	bool UnderPane(const FWbRect& R) const;
+	/** 3d: a town's ask as a ticket under its chip (the notes of step 3d-demand, variant A). Returns its rect (W 0: none). */
+	FWbRect AskTicket(const FWbAgeTown& Tn, const FWbRect& Chip, float Alpha, bool bInteract);
 	/** A standing train's mark (nothing fits, waits its turn) centred at Cx, Cy; false when it has none. */
 	bool TrainStall(uint32 Train, float Cx, float Cy, float Size, FName TipId);
 	/** The card of a source or a works (Ui/WbDock.cpp). */
@@ -208,6 +211,7 @@ struct FWbPanels
 	bool Link(const FWbRect& R, FName Picture, bool bThere, FName TipId, const FString& TipLine, FName ClickId = NAME_None);
 	/** A town's card (Ui/WbDock.cpp). */
 	void TownCard(const FWbRect& R, float& Y);
+	void AskBlock(const FWbAgeTown& T, float X, float Wd, float& Y);     // 3d: the town's ask in its card
 	/** The one short line for a works that stands for want of an input (whole lines, so each is in the language table). */
 	static FString NoInputLine(FName GoodId)
 	{

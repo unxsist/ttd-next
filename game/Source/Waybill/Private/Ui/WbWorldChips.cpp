@@ -287,7 +287,10 @@ void FWbPanels::WorldChips()
 		if (!Rig->Project(Tn.Anchor + FVector(0, 0, TownLift), P)) { continue; }
 		P /= H.Scale;
 		TArray<const FWbAgeWant*> Unmet;
-		for (const FWbAgeWant& Wn : Tn.Wants) { if (!Wn.bLocked && !Wn.bServed) { Unmet.Add(&Wn); } }
+		// 3d: on a demand map a town's goods are its ask (the ticket below); only passengers keep their mark here
+		const bool bDemand = Game->Chain().IsDemand();
+		const int32 Pax = Game->Chain().GoodIndex(TEXT("passengers"));
+		for (const FWbAgeWant& Wn : Tn.Wants) { if (!Wn.bLocked && !Wn.bServed && (!bDemand || Wn.Good == Pax)) { Unmet.Add(&Wn); } }
 		const FString Houses = FWbDraw::Num(Tn.Houses);
 		const FWbFont Nf = D.L.Number(12.5f);
 		const float Th = 24.0f, Bw = 44.0f;
@@ -348,5 +351,129 @@ void FWbPanels::WorldChips()
 			if (Ls == EWbLook::Hover) { D.Stroke(R, D.L.Accent.MulA(0.5f), GWbTicket ? 0.0f : Th * 0.5f, 1.5f, false); }
 			if (Unmet.Num() == 0 || !FWbRect(X - Unmet.Num() * (Th + 2.0f), R.Y, Unmet.Num() * (Th + 2.0f), Th).Contains(H.MouseRef)) { Tip(Id, R, Tn.Name, FString()); }
 		}
+		if (bDemand) { AskTicket(Tn, R, A, !bTool && !bAiming && A > 0.5f); }
 	}
+}
+
+FWbRect FWbPanels::AskTicket(const FWbAgeTown& Tn, const FWbRect& Chip, float Alpha, bool bInteract)
+{
+	// 3d (the notes of step 3d-demand, variant A; docs/rules/28-demand.md): under the town's chip, a slip of ticket card
+	// with the asked good's picture, one box per wagon-load (inked as loads come), an arrow and the gift (the houses'
+	// picture and "+6"). The same layout for every town, so two neighbours compare at a glance. States: open;
+	// invitation (no station yet: dimmed); waits (at its room: the stamp's red edge); met (the ink stamp over the boxes
+	// until the next ask opens a game minute later); blocked (no plot or street left to build its gift: the boxes pale
+	// and a padlock in place of the arrow; the core's builder adds a blocked town opening no ask, this is its place).
+	const FWbChain& Ch = Game->Chain();
+	const FWbAsk* Ask = Ch.AskOfTown(Tn.Id);
+	const FWbAskMet* Met = Ask ? nullptr : Ch.MetOf(Tn.Id);
+	// round two (s3d-core-b): a town a station serves with no room for its next gift opens no new ask: its ticket says
+	// so plainly (the building site greyed and a padlock; never red: the player owes nothing), with or without an ask
+	const bool bHemmed = (Ask && Ask->hemmed_in) || (Tn.bHemmedIn && Tn.Stations.Num() > 0);
+	if (!Ask && !Met && !bHemmed) { return FWbRect(); }
+	enum class EState : uint8 { Open, Invitation, Waits, Met, Blocked };
+	EState St = EState::Open;
+	if (bHemmed && (!Ask || !Ask->invitation)) { St = EState::Blocked; }
+	else if (Met) { St = EState::Met; }
+	else if (Ask->invitation) { St = EState::Invitation; }
+	else if (Ask->waits || Tn.bWaits) { St = EState::Waits; }
+	if (!Ask && !Met)
+	{
+		// hemmed in between asks: only the mark (the site greyed, the padlock), the same height as a ticket
+		const float Th0 = 26.0f, Ps = 22.0f;
+		FWbRect R0(Chip.X + Chip.W * 0.5f - 30.0f, Chip.B() + 3.0f, 60.0f, Th0);
+		if (R0.R() < 0 || R0.X > H.W || R0.B() < H.BarBottom || R0.Y > H.H || UnderPane(R0)) { return FWbRect(); }
+		D.PushXf(FVector2f(0, 0), 1.0f, FVector2f(0, 0), Alpha);
+		D.Tag(R0, D.L.Card.WithA(0.95f), D.L.Edge);
+		D.Picture(TEXT("pic_site"), FWbRect(R0.X + 6.0f, R0.Y + 2.0f, Ps, Ps), FWbCol(1, 1, 1, 1), true);
+		D.Padlock(R0.R() - 16.0f, R0.Y + Th0 * 0.5f, 12.0f);
+		D.PopXf();
+		if (bInteract)
+		{
+			const FName Id(*FString::Printf(TEXT("open_town_%u_ask"), Tn.Id));
+			H.Hit(Id, R0, false, false);
+			H.Panes.Add(R0);
+			GChipPanesNow.Add(R0);
+			Tip(Id, R0, FString::Printf(TEXT("%s has no land left to build on"), *Tn.Name), FString());
+		}
+		return R0;
+	}
+	const int32 Good = Ask ? int32(Ask->good) : Met->Good;
+	const int32 Amount = Ask ? Ask->amount : Met->Amount;
+	const int32 Come = Ask ? Ask->come : Met->Amount;
+	const int32 Gift = Ask ? Ask->gift : Met->Gift;
+	const FWbGood* Gd = Ch.Good(Good);
+	if (!Gd || Amount <= 0) { return FWbRect(); }
+	const int32 Load = FMath::Max(1, Ch.WagonLoad(Good));
+	const int32 Boxes = FMath::Clamp((Amount + Load - 1) / Load, 1, 12);
+	// the size: small and calm at the usual distance (about 40 tiles across at 3440 x 1440)
+	const float Th = 26.0f, Pic = 22.0f, Bw = 7.0f, Bh = 11.0f, Bg = 2.0f, Pad = 5.0f;
+	const FWbFont Nf = D.L.Number(12.5f);
+	const FString GiftText = FString::Printf(TEXT("+%d"), Gift);
+	const float BoxesW = Boxes * Bw + (Boxes - 1) * Bg;
+	const float Wd = Pad + Pic + 5.0f + BoxesW + 6.0f + 9.0f + 6.0f + Pic + 2.0f + D.TextW(GiftText, Nf) + Pad;
+	FWbRect R(Chip.X + Chip.W * 0.5f - Wd * 0.5f, Chip.B() + 3.0f, Wd, Th);
+	// out of the way of a station's sign: below it (the signs stay readable; a ticket never covers one)
+	for (int32 Tries = 0; Tries < 3; ++Tries)
+	{
+		bool bMoved = false;
+		for (const FWbHud::FSign& Sg : H.SignRects)
+		{
+			if (R.X < Sg.R.R() + 2.0f && R.R() > Sg.R.X - 2.0f && R.Y < Sg.R.B() + 2.0f && R.B() > Sg.R.Y - 2.0f) { R.Y = Sg.R.B() + 3.0f; bMoved = true; }
+		}
+		if (!bMoved) { break; }
+	}
+	if (R.R() < 0 || R.X > H.W || R.B() < H.BarBottom || R.Y > H.H || UnderPane(R)) { return FWbRect(); }
+	float A = Alpha * (St == EState::Invitation ? 0.78f : 1.0f);
+	if (A <= 0.02f) { return FWbRect(); }
+	const bool bOpen = Game->Panel == EWbPanel::Town && Game->PanelId == Tn.Id;
+	D.PushXf(FVector2f(0, 0), 1.0f, FVector2f(0, 0), A);
+	D.Shadow(R, FWbShadowLayer{ 0.0f, 1.0f, 4.0f, FWbCol(0.16f, 0.11f, 0.05f, St == EState::Invitation ? 0.14f : 0.26f) }, 3.0f);
+	const FWbCol Edge = St == EState::Waits ? D.L.Stamp : bOpen ? D.L.Accent : D.L.Edge;
+	D.Tag(R, D.L.Card.WithA(0.95f), Edge);
+	if (St == EState::Waits) { D.Stroke(R.Inset(0.5f), D.L.Stamp, 0.0f, 1.6f, false); }     // the red edge: the town waits at its room
+	float X = R.X + Pad;
+	const float Cy = R.Y + Th * 0.5f;
+	D.Picture(Gd->Picture, FWbRect(X, Cy - Pic * 0.5f, Pic, Pic), FWbCol(1, 1, 1, 1), St == EState::Blocked);
+	X += Pic + 5.0f;
+	// the boxes: one per wagon-load; a full load inked, the load on its way a part
+	const float Bx0 = X;
+	for (int32 i = 0; i < Boxes; ++i)
+	{
+		const FWbRect Bx(X, Cy - Bh * 0.5f, Bw, Bh);
+		const float Fill = FMath::Clamp(float(Come - i * Load) / float(Load), 0.0f, 1.0f);
+		const FWbCol Ink = St == EState::Blocked ? D.L.Ink3 : D.L.Rule;
+		D.Stroke(Bx, Ink.WithA(0.55f), 0.0f, 1.0f, false);
+		if (Fill > 0.0f) { D.Fill(FWbRect(Bx.X + 1.0f, Bx.B() - 1.0f - (Bh - 2.0f) * Fill, Bw - 2.0f, (Bh - 2.0f) * Fill), Ink.WithA(0.92f), 0.0f); }
+		X += Bw + Bg;
+	}
+	X += 6.0f - Bg;
+	if (St == EState::Met)
+	{
+		// met: the ink stamp over the boxes (the finished thing, never red)
+		D.Stamp(Bx0 + BoxesW * 0.5f, Cy, FMath::Min(22.0f, BoxesW + 4.0f), 0.8f);
+	}
+	if (St == EState::Blocked) { D.Padlock(X + 4.5f, Cy, 10.0f); }
+	else { D.IconBold(TEXT("arrow_right"), X, Cy - 4.5f, 9.0f, St == EState::Waits ? D.L.Stamp : D.L.Ink2, 0.5f); }
+	X += 9.0f + 6.0f;
+	// the gift: the houses' picture and "+6"
+	D.Picture(TEXT("pic_site"), FWbRect(X, Cy - Pic * 0.5f, Pic, Pic), FWbCol(1, 1, 1, 1), St == EState::Blocked);     // the houses it builds (the village pictures go flat this small)
+	X += Pic + 2.0f;
+	D.TextBox(X, R.Y, Th, GiftText, Nf, St == EState::Blocked ? D.L.Ink3 : D.L.Ink, R.R() - X, 0.0f);
+	D.PopXf();
+	if (bInteract)
+	{
+		// a click opens the town's card (the same as its chip); the hover says it in words
+		const FName Id(*FString::Printf(TEXT("open_town_%u_ask"), Tn.Id));
+		const EWbLook Ls = H.Hit(Id, R, bOpen, false);
+		H.Panes.Add(R);
+		GChipPanesNow.Add(R);
+		if (Ls == EWbLook::Hover) { D.Stroke(R, D.L.Accent.MulA(0.5f), 0.0f, 1.5f, false); }
+		const FString Line = St == EState::Met ? FString::Printf(TEXT("%s has its %s"), *Tn.Name, *Gd->Name.ToLower())
+			: St == EState::Invitation ? FString::Printf(TEXT("%s asks for %d %s: it has no station yet"), *Tn.Name, Amount, *Gd->Name.ToLower())
+			: St == EState::Waits ? FString::Printf(TEXT("%s has stopped growing: it waits for %s"), *Tn.Name, *Gd->Name.ToLower())
+			: St == EState::Blocked ? FString::Printf(TEXT("%s has no land left to build on"), *Tn.Name)
+			: FString::Printf(TEXT("%s asks for %d %s"), *Tn.Name, Amount, *Gd->Name.ToLower());
+		Tip(Id, R, Line, FString());
+	}
+	return R;
 }

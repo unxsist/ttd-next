@@ -8,6 +8,8 @@
 #   a save written with its picture, played on, loaded back to the same state
 #   Passenger service, Town supplies and Iron open; the ironworks placed, fed with coal and ore; iron in the stock
 #   tools/game/run.sh age tools/game/scripts/smoke_age.txt --res 3440x1440 [--packaged]
+# 3d: M17's rules to the gate: pinned to a map without demand (older saves play those rules; the notes of step 3d)
+world demand 0
 world camps 1
 world mines 1
 seed 1

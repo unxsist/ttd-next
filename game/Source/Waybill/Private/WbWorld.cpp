@@ -1595,8 +1595,11 @@ void AWbWorld::ApplyOptions(wbg::Core& Core)
 	Core.set_world_mines(ForceMines >= 0 ? ForceMines != 0 : !bScript && Tune.F(TEXT("world.mines"), 1.0f) > 0.5f);
 	// 3b (rule 25): works on the map, founding later (tune.txt world.works); scripts ask for it (`world works 1`)
 	Core.set_world_works(ForceWorks >= 0 ? ForceWorks != 0 : !bScript && Tune.F(TEXT("world.works"), 1.0f) > 0.5f);
+	// 3d (rule 28): towns ask (tune.txt world.demand, on for every new game; needs works); scripts ask (`world demand 1`)
+	Core.set_world_demand(ForceDemand >= 0 ? ForceDemand != 0 : !bScript && Tune.F(TEXT("world.demand"), 1.0f) > 0.5f);
 }
 int32 AWbWorld::ForceWorks = -1;     // 3b
+int32 AWbWorld::ForceDemand = -1;     // 3d
 bool AWbWorld::bPlayerMap = false;     // 3b
 int32 AWbWorld::ForceFake = -1;
 int32 AWbWorld::ForceCamps = -1;     // 2a

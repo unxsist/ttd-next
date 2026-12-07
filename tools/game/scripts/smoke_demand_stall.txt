@@ -1,0 +1,82 @@
+# smoke_demand, part 2 (s3d; its own ticket for the eight minutes): a town stalled at its room and released. Seed 7
+# with demand; Ardir's station (4) and the sawmill's second station (3) joined as in smoke_demand, and from that
+# station's free end a line to a station at Wolmow (5) laid as the guide plans one (`way`). A coach train between Ardir
+# and Wolmow, on the fast clock: Wolmow (a village of 21 houses, room 25) grows on passengers alone to its room and
+# stops: its ticket's red edge, the log in red. Released: the coach train to its depot, a timber train from the
+# sawmill's station to Wolmow meets its ask: it grows again. One train at a time on the joined lines (no signals here).
+#   tools/game/run.sh dstall tools/game/scripts/smoke_demand_stall.txt --res 3440x1440
+world camps 1
+world mines 1
+world works 1
+world demand 1
+newmap_player 7
+speed 1
+xfollowto first_wait 60
+speed 4
+until stock 1 1 300
+speed 1
+waitsec 2
+cmd station 66 44 69 44 0
+cmd station 80 44 83 44 0
+cmd track 70 44 0 79 44
+cmd depot 73 45 2
+cmd station 38 60 41 60 0
+expect stations 5
+way 5 3
+waitsec 3
+expect log_has Wolmow asks for 120 timber
+expect log_hasnt Wolmow asks for 120 timber: it has no station yet
+speed 4
+until stock 1 130 600
+speed 1
+# the coach train between Ardir and Wolmow (through the sawmill's second station)
+cmd buy 2 0
+cmd buy 2 2
+cmd buy 2 2
+cmd buy 2 2
+cmd order 2 station 4
+cmd order 2 station 5
+cmd start 2
+expect trains 2
+speed 4
+warp 30
+until stalled 0 1 420
+warp 1
+speed 1
+waitsec 2
+expect ask_waits 1
+expect log_has has stopped growing: it waits for timber
+chain cam tile:40,64 -40 40
+waitsec 2
+action set_lang_nl
+wait 4
+jshot demand_nl_town_waits
+action set_lang_en
+wait 4
+# released: the coach train in its depot, a timber train from the sawmill's station to Wolmow
+cmd senddepot 2
+speed 4
+until status 2 train_in_depot 120
+speed 1
+cmd stop 2
+speed 4
+until stock 1 130 300
+speed 1
+cmd buy 2 0
+cmd buy 2 1
+cmd buy 2 1
+cmd buy 2 1
+cmd order 3 station 3
+cmd order 3 station 5
+cmd start 3
+expect trains 3
+speed 4
+warp 10
+until asksmet 0 1 420
+warp 1
+speed 1
+waitsec 2
+expect asks_met 1
+expect log_has grows again
+expect log_has has its timber: 6 houses
+quit

@@ -270,7 +270,8 @@ void FWbHud::StockStrip(float Dt)
 		// the shown count rolls to the real one, less what is still flying to the well (each picture brings its
 		// share when it lands); the number is teal while it moves; the well bumps as goods land and dips as it pays
 		const int64 Held = StockHeld.FindRef(Good);
-		const int64 Real = FMath::Max<int64>(0, C.Count - Held);
+		// 3d: a delivery to an ask may take the stock below nothing: the count shows what is owed, in the stamp's red
+		const int64 Real = C.Owed > 0 ? C.Count : FMath::Max<int64>(0, C.Count - Held);
 		const int64 Show = D.M.Roll(WbKey(TEXT("stock_roll"), Good), Real);
 		const float Flash = D.M.To(WbKey(TEXT("stock_flash"), Good), Show != Real ? 1.0f : 0.0f, Show != Real ? 20.0f : 160.0f);
 		// a fuel that runs low: a slow breath round the well, the count and line amber; empty (engines crawl): the
@@ -340,7 +341,7 @@ void FWbHud::StockStrip(float Dt)
 		float Pw = Per != 0 ? 3.0f + TriW + 2.0f + D.TextW(PerText, TrendF) : 0.0f;
 		if (Tw + Pw > Cw - 2.0f && Per != 0) { PerText.Reset(); Pw = 3.0f + TriW; }     // too wide: the mark alone
 		const float Gx = Col.X + (Cw - Tw - Pw) * 0.5f, Cy = Wr.B() + 3.0f;
-		const FWbCol Ink = FWbCol::Mix(FWbCol::Mix(L.Ink, WarnC, Warn), L.Accent, Flash);
+		const FWbCol Ink = C.Owed > 0 ? L.Stamp : FWbCol::Mix(FWbCol::Mix(L.Ink, WarnC, Warn), L.Accent, Flash);
 		D.TextBox(Gx, Cy, CountH, Text, CountF, Ink, Tw, 0.0f);
 		if (Per != 0)
 		{
@@ -508,10 +509,10 @@ void FWbHud::StockPanelDraw(const FWbRect& Tray, const FWbRect& MoreWell)
 					D.Fill(FWbRect(Wr.R() - Ps + 1.0f, Wr.Y - 3.0f, Ps + 2.0f, Ps + 2.0f), L.CardSolid.MulA(0.9f), (Ps + 2.0f) * 0.5f);
 					D.IconBold(TEXT("pin"), Wr.R() - Ps + 2.0f, Wr.Y - 2.0f, Ps, bPinned ? L.Accent : L.Ink3, bPinned ? 0.5f : 0.2f);
 				}
-				const FString Num = FWbDraw::Num(D.M.Roll(WbKey(TEXT("stock_roll"), C.Good), FMath::Max<int64>(0, C.Count - StockHeld.FindRef(C.Good))));
+				const FString Num = FWbDraw::Num(D.M.Roll(WbKey(TEXT("stock_roll"), C.Good), C.Owed > 0 ? C.Count : FMath::Max<int64>(0, C.Count - StockHeld.FindRef(C.Good))));
 				const float Tw = D.TextW(Num, NumF), Dot = (C.bLow || C.bEmpty) ? 6.0f : 0.0f;
 				const float Tx = Cr.X + (Cell - Tw - Dot) * 0.5f;
-				D.TextBox(Tx, Wr.B() + 2.0f, 14.0f, Num, NumF, C.bEmpty ? L.Neg : C.bLow ? ColAmber : L.Ink, Tw, 0.0f);
+				D.TextBox(Tx, Wr.B() + 2.0f, 14.0f, Num, NumF, C.Owed > 0 ? L.Stamp : C.bEmpty ? L.Neg : C.bLow ? ColAmber : L.Ink, Tw, 0.0f);     // 3d: owed in the stamp's red
 				if (Dot > 0.0f) { D.Fill(FWbRect(Tx + Tw + 2.0f, Wr.B() + 2.0f + 6.0f, 4.0f, 4.0f), C.bEmpty ? L.Neg : ColAmber, 2.0f); }
 				if (Cr.Contains(MouseRef)) { StockCardGood = C.Good; StockCardAnchor = FWbRect(P.X, Cr.Y, P.W, Cr.H); bStockCardSide = true; }     // beside the panel, level with the good
 			}
@@ -604,7 +605,7 @@ void FWbHud::StockCard()
 	// the head: the good larger, its count, and for a fuel that shrinks a clock and the minutes it lasts
 	float Cy = R.Y + Pad;
 	D.PictureOr(G->Picture, TEXT("goods"), FWbRect(R.X + Pad, Cy, HeadH, HeadH));     // the good's own picture, filling its square
-	const FString Num = FWbDraw::Num(FMath::Max<int64>(0, C->Count - StockHeld.FindRef(StockCardGood)));
+	const FString Num = FWbDraw::Num(C->Owed > 0 ? C->Count : FMath::Max<int64>(0, C->Count - StockHeld.FindRef(StockCardGood)));     // 3d: owed shows below nothing
 	D.TextBox(R.X + Pad + HeadH + 8.0f, Cy, HeadH, Num, GWbTicket ? L.Number(16.0f) : FWbFont::W(700, 16.0f), C->bEmpty ? L.Neg : C->bLow ? ColAmber : L.Ink);
 	if (bShrinks)
 	{

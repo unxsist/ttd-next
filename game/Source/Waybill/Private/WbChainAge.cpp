@@ -582,6 +582,7 @@ void FWbChain::FillAge(float Dt)
 				for (uint32 Sid : G->stations) { const int32 J = StationIndex(Sid); if (J >= 0) { W.Stations.Add(J); W.Waiting += SitesV[J].Passengers; } }
 				W.Left = G->passengers_out; W.Arrived = G->passengers_in;
 				W.PassengersPerMinute = G->passengers_recent / 5.0f;
+				W.Room = int32(G->room); W.bWaits = G->waits_for_ask; W.GiftLeft = int32(G->gift_left); W.bBlocked = G->blocked; W.bHemmedIn = G->hemmed_in;     // 3d
 				W.bLinked = G->passengers_in > 0 || G->passengers_out > 0;
 				for (const wbg::TownWantInfo& X : G->wants)
 				{

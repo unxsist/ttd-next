@@ -1525,6 +1525,12 @@ void FWbPanels::TownCard(const FWbRect& R, float& Y)
 		Hint(FWbRect(X, Y - 8.0f, Wd, 24.0f), TEXT("town_house"), TEXT("The next house"));
 		Y += 10.0f + 12.0f;
 	}
+	// 3d (the notes of step 3d-demand, the card A): on a demand map the town's ask: the good and "80 / 120", one box per
+	// wagon-load, what it gives (the houses, and the class's picture when the gift lifts the town to it), the research
+	// deed it counts for with its progress, and the trains that bring it (a click opens one). Its goods leave the wants
+	// row below (the ask is what it wants); passengers stay.
+	const bool bDemand = Game->Chain().IsDemand();
+	if (bDemand) { AskBlock(T, X, Wd, Y); T.Wants.RemoveAll([this](const FWbAgeWant& W) { return W.Good != Game->Chain().GoodIndex(TEXT("passengers")); }); }
 	// what it wants: a slot per want (passengers, then goods). It comes: a teal tick and under it how well it is
 	// supplied as a small bar; asked and not brought: the ghost with a plus; not asked yet: a padlock (its node on
 	// hover)
@@ -1882,4 +1888,134 @@ void FWbHud::TrainMark()
 	// a small pointer down to the engine
 	const TArray<FVector2f> Tip = { FVector2f(S.X - 4.0f, R.B()), FVector2f(S.X, R.B() + 5.0f), FVector2f(S.X + 4.0f, R.B()) };
 	D.Lines(Tip, D.L.Accent, 2.0f);
+}
+
+void FWbPanels::AskBlock(const FWbAgeTown& T, float X, float Wd, float& Y)
+{
+	const FWbChain& Ch = Game->Chain();
+	const FWbAsk* Ask = Ch.AskOfTown(T.Id);
+	const FWbAskMet* Met = Ask ? nullptr : Ch.MetOf(T.Id);
+	// round two: a town hemmed in says why in one line (with an ask open or between asks)
+	const bool bHemmed = (Ask && Ask->hemmed_in) || (T.bHemmedIn && T.Stations.Num() > 0);
+	if (bHemmed && !Ask && !Met)
+	{
+		D.Leader(X, X + Wd, Y);
+		Y += 10.0f;
+		Pic(TEXT("pic_site"), FWbRect(X, Y, 30.0f, 30.0f), 0.7f, true, true);
+		D.TextBox(X + 38.0f, Y, 30.0f, TEXT("No land left to build on: track or a station hems it in"), D.L.Name(12.0f), D.L.Ink2, Wd - 38.0f, 0.0f);
+		Y += 30.0f + 8.0f;
+		return;
+	}
+	if (!Ask && !Met) { return; }
+	const int32 Good = Ask ? int32(Ask->good) : Met->Good;
+	const int32 Amount = Ask ? Ask->amount : Met->Amount, Come = Ask ? Ask->come : Met->Amount, Gift = Ask ? Ask->gift : Met->Gift;
+	const FWbGood* Gd = Ch.Good(Good);
+	if (!Gd || Amount <= 0) { return; }
+	D.Leader(X, X + Wd, Y);
+	Y += 10.0f;
+	// the good and how much has come
+	{
+		const float Ps = 40.0f;
+		Pic(Gd->Picture, FWbRect(X, Y, Ps, Ps), 1.0f, true);
+		const FWbFont Nf = D.L.Number(18.0f);
+		const FString Nums = FString::Printf(TEXT("%s / %s"), *FWbDraw::Num(FMath::Min(Come, Amount)), *FWbDraw::Num(Amount));
+		D.TextBox(X + Ps + 8.0f, Y, Ps, Nums, Nf, D.L.Ink, Wd - Ps - 8.0f, 1.0f);
+		Hint(FWbRect(X, Y, Wd, Ps), TEXT("ask_good"), Ask && Ask->invitation ? FString::Printf(TEXT("%s asks for %d %s: it has no station yet"), *T.Name, Amount, *Gd->Name.ToLower()) : FString::Printf(TEXT("%s asks for %d %s"), *T.Name, Amount, *Gd->Name.ToLower()));
+		Y += Ps + 6.0f;
+	}
+	// one box per wagon-load, inked as loads come; met: the stamp over them
+	{
+		const int32 Load = FMath::Max(1, Ch.WagonLoad(Good));
+		const int32 Boxes = FMath::Clamp((Amount + Load - 1) / Load, 1, 12);
+		const float Gp = 4.0f, Bw = FMath::Min(30.0f, (Wd - (Boxes - 1) * Gp) / Boxes), Bh = 18.0f;
+		for (int32 i = 0; i < Boxes; ++i)
+		{
+			const FWbRect Bx(X + i * (Bw + Gp), Y, Bw, Bh);
+			const float F = FMath::Clamp(float(Come - i * Load) / float(Load), 0.0f, 1.0f);
+			D.Stroke(Bx, D.L.Rule.WithA(0.55f), 0.0f, 1.0f, false);
+			if (F > 0.0f) { D.Fill(FWbRect(Bx.X + 1.5f, Bx.B() - 1.5f - (Bh - 3.0f) * F, Bw - 3.0f, (Bh - 3.0f) * F), D.L.Rule.WithA(0.9f), 0.0f); }
+		}
+		if (Met) { D.Stamp(X + (Boxes * (Bw + Gp) - Gp) * 0.5f, Y + Bh * 0.5f, 34.0f, 0.9f); }
+		Hint(FWbRect(X, Y, Wd, Bh), TEXT("ask_boxes"), FString::Printf(TEXT("One box a wagon-load (%d)"), Load));
+		Y += Bh + 8.0f;
+	}
+	// what it gives: the houses and "+6"; the class's picture when the gift brings the next class (its landmark)
+	{
+		const float Ps = 34.0f;
+		Pic(TEXT("pic_hamlet"), FWbRect(X, Y, Ps, Ps), 1.0f, true);
+		const FWbFont Nf = D.L.Number(16.0f);
+		const FString Gt = FString::Printf(TEXT("+%d"), Gift);
+		D.TextBox(X + Ps + 6.0f, Y, Ps, Gt, Nf, D.L.Ink);
+		float Rx = X + Ps + 6.0f + D.TextW(Gt, Nf) + 12.0f;
+		const bool bClass = T.NextAt > 0 && T.Houses + Gift >= T.NextAt && T.Size < 3;
+		if (bClass)
+		{
+			static const FName Pics[4] = { TEXT("town_hamlet"), TEXT("town_village"), TEXT("town_town"), TEXT("town_city") };
+			Pic(Pics[FMath::Clamp(T.Size + 1, 0, 3)], FWbRect(Rx, Y, Ps, Ps), 1.0f, true);
+		}
+		Hint(FWbRect(X, Y, Wd, Ps), TEXT("ask_gift"), bClass ? FString::Printf(TEXT("It gives %d houses, and the town grows a size"), Gift) : FString::Printf(TEXT("It gives %d houses"), Gift));
+		if (Met && T.GiftLeft > 0) { D.TextBox(X + Wd - 80.0f, Y, Ps, FString::Printf(TEXT("+%d"), T.GiftLeft), D.L.Number(13.0f), D.L.Accent, 80.0f, 1.0f); }
+		Y += Ps + 6.0f;
+	}
+	// the stall, the invitation, no land: in words (red only for the stall)
+	if (bHemmed)
+	{
+		D.TextBox(X, Y, 18.0f, TEXT("No land left to build on: track or a station hems it in"), D.L.Name(12.0f), D.L.Ink2, Wd, 0.0f);
+		Y += 20.0f;
+	}
+	else if (Ask && (Ask->waits || T.bWaits) && !Ask->invitation)
+	{
+		D.TextBox(X, Y, 18.0f, FString::Printf(TEXT("It has stopped growing: it waits for %s"), *Gd->Name.ToLower()), D.L.Name(12.0f), D.L.Stamp, Wd, 0.0f);
+		Y += 20.0f;
+	}
+	else if (Ask && Ask->invitation)
+	{
+		D.TextBox(X, Y, 18.0f, TEXT("No station serves it yet"), D.L.Name(12.0f), D.L.Ink2, Wd, 0.0f);
+		Y += 20.0f;
+	}
+	// the research deed it counts for: the selected node's "asks met", its progress
+	if (const FWbNode* Sn = Ch.SelectedNode())
+	{
+		for (const FWbDeed& Dd : Sn->Deeds)
+		{
+			if (Dd.Kind != EWbDeedKind::AsksMet) { continue; }
+			const float Ps = 30.0f;
+			Pic(Dd.Picture, FWbRect(X, Y, Ps, Ps), 1.0f, true);
+			D.TextBox(X + Ps + 8.0f, Y, Ps, FString::Printf(TEXT("%s / %s"), *FWbDraw::Num(FMath::Min(Dd.Have, Dd.Need)), *FWbDraw::Num(Dd.Need)), D.L.Number(15.0f), D.L.Ink);
+			Pic(Sn->Picture, FWbRect(X + Wd - Ps, Y, Ps, Ps), 1.0f, true);
+			Hint(FWbRect(X, Y, Wd, Ps), TEXT("ask_deed"), FString::Printf(TEXT("It counts for %s: asks met"), *Sn->Name));
+			Y += Ps + 6.0f;
+			break;
+		}
+	}
+	// the trains that bring it: each engine's picture and its number, a click opens the train
+	if (Ask && Ask->trains.Num() > 0)
+	{
+		const float Th = 26.0f;
+		float Tx = X;
+		for (uint32 Tr : Ask->trains)
+		{
+			const wbg::TrainInfo Ti = Game->Core().train(Tr);
+			if (!Ti.id) { continue; }
+			const TArray<FName> Sp = SidePics(Ti);
+			const FString Nm = FString::FromInt(int32(Tr));
+			const float Pw = Sp.Num() ? PicW(Sp[0], Th) : Th;
+			const FWbRect Br(Tx, Y, Pw + 6.0f + D.TextW(Nm, D.L.Number(13.0f)) + 6.0f, Th);
+			if (Br.R() > X + Wd) { break; }
+			const FName Id(*FString::Printf(TEXT("open_train_%u"), Tr));
+			const EWbLook Ls = H.Hit(Id, Br, false, false);
+			if (Ls == EWbLook::Hover) { D.Fill(Br, D.L.WellHover, 3.0f); }
+			if (Sp.Num()) { Pic(Sp[0], FWbRect(Tx, Y, Pw, Th), 1.0f, true); }
+			D.TextBox(Tx + Pw + 6.0f, Y, Th, Nm, D.L.Number(13.0f), D.L.Ink);
+			H.Tip(Id, Br, TrainName(Tr), FString());
+			Tx = Br.R() + 10.0f;
+		}
+		Y += Th + 6.0f;
+	}
+	else if (Ask && !Ask->invitation)
+	{
+		D.TextBox(X, Y, 18.0f, FString::Printf(TEXT("No train brings %s here yet"), *Gd->Name.ToLower()), D.L.Name(12.0f), D.L.Ink2, Wd, 0.0f);
+		Y += 20.0f;
+	}
+	Y += 4.0f;
 }

@@ -66,6 +66,7 @@ namespace WbAge
 		Out.PaxIn = T.Arrived;
 		Out.PaxOut = T.Left;
 		Out.PaxPerMinute = T.PassengersPerMinute;
+		Out.Room = T.Room; Out.bWaits = T.bWaits; Out.GiftLeft = T.GiftLeft; Out.bBlocked = T.bBlocked; Out.bHemmedIn = T.bHemmedIn;     // 3d
 		const TArray<FWbSite>& Sites = Ch.Sites();
 		for (int32 Si : T.Stations) { if (Sites.IsValidIndex(Si)) { Out.Stations.Add(Sites[Si].Id); } }
 		// what it wants: passengers carried first (always asked), then the goods its node opens

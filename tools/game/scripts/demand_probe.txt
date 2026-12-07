@@ -1,0 +1,26 @@
+# s3d (a probe, not a smoke): the player's New map (seed 7, demand on), the first line by the guide's plan, the first
+# timber, Ardir served by cmd: the asks, the towns, the land as text
+#   tools/game/run.sh dprobe tools/game/scripts/demand_probe.txt --res 3440x1440
+world camps 1
+world mines 1
+world works 1
+world demand 1
+newmap_player 7
+speed 1
+expect demand 1
+xfollowto first_wait 60
+speed 4
+until stock 1 1 300
+speed 1
+cmd station 66 44 69 44 0
+cmd station 80 44 83 44 0
+cmd track 70 44 0 79 44
+cmd depot 73 45 2
+expect stations 4
+expect depots 2
+waitsec 3
+expect asks_dump
+expect towns_dump
+expect area 26 52 62 76
+expect area 76 24 99 48
+quit

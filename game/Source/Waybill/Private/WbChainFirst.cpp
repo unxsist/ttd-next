@@ -644,6 +644,21 @@ void FWbChain::FillTroubles()
 				AboardAll += V.amount;
 				if (T.Kind != EWbTrouble::None) { if (T.Good == int32(V.good)) { T.Aboard += V.amount; } continue; }
 				if (Taker(int32(V.good), V.from)) { continue; }
+				// 3d (rule 28): on a demand map an asked good no place on its route asks for now: the cure is a town
+				// elsewhere that asks for it (a served one first, else the invitation); none: it waits for the next ask
+				if (bDemandV)
+				{
+					uint32 Cure = 0; bool bServedCure = false;
+					for (const FWbAsk& A : AsksV)
+					{
+						if (int32(A.good) != int32(V.good)) { continue; }
+						bool bOnRoute = false;
+						for (uint32 Sa : A.stations) { bOnRoute |= Stations.Contains(Sa); }
+						if (bOnRoute) { continue; }
+						if (!Cure || (!A.invitation && !bServedCure)) { Cure = A.town; bServedCure = !A.invitation; }
+					}
+					if (Cure) { T.Kind = EWbTrouble::StuckGoods; T.Good = int32(V.good); T.Aboard = V.amount; StuckFrom = V.from; T.CureTown = Cure; continue; }
+				}
 				if (FWbFirstImpl::WorksTaking(*this, int32(V.good)) < 0) { continue; }    // no works could take it yet: nothing to cure
 				T.Kind = EWbTrouble::StuckGoods; T.Good = int32(V.good); T.Aboard = V.amount; StuckFrom = V.from;
 			}
@@ -978,6 +993,7 @@ void FWbChain::FillFirst(FWbGuide& Gd)
 		case EWbTrouble::StuckGoods:
 			Gd.Step = TEXT("cure_works"); Gd.Button = TEXT("tool_works");
 			if (WorksKindsV.IsValidIndex(Tr->CureWorksKind)) { Gd.Tile = FName(*FString::Printf(TEXT("works_kind_%d"), Tr->CureWorksKind)); Ghost(Tr->CureWorksKind, Tr->CureStation, FIntRect()); }
+			if (Tr->CureTown) { if (const FWbTown* Tw = Town(Tr->CureTown)) { Gd.GoTo = Tw->Anchor; Gd.bGoTo = true; } }     // 3d: the town that asks for it
 			if (const FWbGood* Gg = Good(Tr->Good)) { Gd.Good = Gg->Picture; }
 			Present(TEXT("works"));
 			break;
@@ -1707,4 +1723,19 @@ bool FWbChain::ActionFirst(const FString& Id)
 		return true;
 	}
 	return false;
+}
+
+bool FWbChain::ScriptWay(uint32 StA, uint32 StB, FString& OutWhy)
+{
+	// 3d (scripts only): the line between two stations the guide would plan (FWbFirstImpl::WayBetween), built command by
+	// command through the game's own Exec, as a drag of the track tool would be
+	if (!Game) { OutWhy = TEXT("way: no game"); return false; }
+	TArray<wbg::Cmd> Cmds;
+	if (!FWbFirstImpl::WayBetween(Game->Core(), StA, StB, Cmds)) { OutWhy = TEXT("way: no way between those stations"); return false; }
+	for (const wbg::Cmd& Cm : Cmds)
+	{
+		const wbg::Result R = Game->Exec(Cm);
+		if (!R.ok) { OutWhy = FString::Printf(TEXT("way: refused: %s"), UTF8_TO_TCHAR(R.text.c_str())); return false; }
+	}
+	return true;
 }

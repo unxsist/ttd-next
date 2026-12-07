@@ -333,13 +333,16 @@ namespace wbg
 	/** The core's chain event kinds (wb::ChainEventKind) by name, as ChainEventInfo::kind carries them. */
 	enum ChainEv : u8 { EvFirstArrival = 0, EvFirstMade = 1, EvNodeOpened = 2, EvTownGrew = 3, EvHouseBuilt = 4, EvAgeClosed = 5, EvCoalOut = 6, EvCoalBack = 7,
 		EvSourceWoke = 8, EvSiteStarted = 9, EvHouseRebuilt = 10, EvCoalLow = 11, /* step 3 */ EvAgeBegan = 12, EvTownRedressed = 13,
-		/* 3b */ EvWorksAppeared = 14, /* step 4a (rule 27), as the core numbers them */ EvDieselLow = 15, EvDieselOut = 16, EvDieselBack = 17 };
+		/* 3b */ EvWorksAppeared = 14, /* step 4a (rule 27), as the core numbers them */ EvDieselLow = 15, EvDieselOut = 16, EvDieselBack = 17,
+		/* 3d (rule 28) */ EvAskOpened = 18, EvAskMet = 19, EvTownStalled = 20, EvTownReleased = 21, EvStockOwes = 22, EvStockPaid = 23,
+		/* 3d round two */ EvTownHemmedIn = 24, EvTownFreed = 25 };
 	/** kind: 0 first arrival of a good at a station, 1 a works' first unit, 2 a node opened. */
-	struct ChainEventInfo { u64 seq = 0, tick = 0; u8 kind = 0; u8 good = 0; u32 station = 0, works = 0, node = 0, train = 0; i32 x = 0, y = 0; u32 town = 0; u8 tier = 0; /* 2b */ u8 age = 0; i32 count = 0; /* step 3 */ };
+	struct ChainEventInfo { u64 seq = 0, tick = 0; u8 kind = 0; u8 good = 0; u32 station = 0, works = 0, node = 0, train = 0; i32 x = 0, y = 0; u32 town = 0; u8 tier = 0; /* 2b */ u8 age = 0; i32 count = 0; /* step 3 */
+		i32 amount = 0, gift = 0; bool invitation = false; /* 3d: AskOpened/AskMet the ask's amount and gift; StockOwes what is owed */ };
 
 	// ---- 2b: the first age (core/include/wb/age.h; docs/rules/18-fuel.md, 19-passengers-and-towns.md, 20-the-first-age.md) ----
 	/** A chip of the stock strip: locked_by the node that brings the good into play (0: in play); low: coal nearly gone. */
-	struct StripChipInfo { u8 good = 1; i64 amount = 0; u32 locked_by = 0; bool low = false; };
+	struct StripChipInfo { u8 good = 1; i64 amount = 0; u32 locked_by = 0; bool low = false; i64 owed = 0; /* 3d: a delivery took the stock below nothing (amount < 0): what is owed */ };
 	// per_100_tiles is always 0 since fuel is burnt by time (rule 18): per_minute is the figure, in_steam whether it burns now
 	struct TrainFuelInfo { bool burns = false; u8 good = 2; i32 per_100_tiles = 0; bool crawling = false; i64 burnt = 0; i32 per_minute = 0; bool in_steam = false; };
 	struct FuelInfo { i64 coal = 0; i32 engines = 0, crawling = 0, burnt_recent = 0, loaded_recent = 0; bool low = false, out = false; i32 minutes_left = -1, burn_per_minute = 0; /* round 2 */ };
@@ -354,6 +357,16 @@ namespace wbg
 		i64 passengers_in = 0, passengers_out = 0; i32 passengers_recent = 0;
 		std::vector<TownWantInfo> wants; u32 wants_locked_by = 0; std::vector<u32> stations; std::vector<SiteInfo> sites;
 		u32 built = 0; u64 grew_tick = 0;
+		u32 room = 0; bool waits_for_ask = false; u32 gift_left = 0;     // 3d (rule 28): 0, false, 0 off a demand map
+		bool hemmed_in = false;     // 3d round two: no room for its next gift: no new ask opens (not rule 19's blocked)
+	};
+	/** 3d (core/include/wb/demand.h): a town's open ask as shown. good: as everywhere; come 0..amount; gift: houses when met;
+	 *  invitation: no station serves the town yet (dimmed); waits: at its room, it waits for this ask (the red edge). */
+	struct AskInfo
+	{
+		u32 town = 0; i32 cx = 0, cy = 0; u8 good = 1; i32 amount = 0, come = 0, gift = 0; bool invitation = false, waits = false;
+		u32 number = 1; u64 opened_tick = 0; std::vector<u32> stations, trains;
+		bool hemmed_in = false;     // 3d round two: the town has no room for this ask's gift (it stays open and is met)
 	};
 	struct AgeTotalsInfo { u64 ticks = 0; std::vector<i64> made; i32 nodes_open = 0, nodes_total = 0, trains = 0, stations = 0; u32 largest_town = 0, largest_houses = 0; i64 houses_built = 0, coal_burnt = 0; };
 	/** The next step for a node (wb::NextStep): kind 0 none, 1 place a works, 2 serve a source, 3 run a train from it,
@@ -366,6 +379,7 @@ namespace wbg
 	{
 		bool ok = false; u32 format = 0; u64 seed = 0; i32 w = 0, h = 0; u64 ticks = 0; bool sandbox = false, age = false; i32 age_number = 1; bool age_closed = false;
 		i32 nodes_open = 0, nodes_total = 0, trains = 0, stations = 0, towns = 0; std::vector<GoodCount> stock; std::string largest_town; u32 largest_houses = 0;
+		bool demand = false;     // 3d: a save of a demand map (format 8)
 	};
 
 	/** Changes since a revision: the tiles to draw again. */
@@ -506,6 +520,17 @@ namespace wbg
 		// ---- 3b: works on the map (rule 25) ----
 		void set_world_works(bool works);
 		bool works_map() const;
+		// ---- 3d: demand (core/include/wb/demand.h, docs/rules/28-demand.md) ----
+		/** Towns ask, for the next new_game (needs works). */
+		void set_world_demand(bool demand);
+		bool demand_map() const;
+		std::vector<AskInfo> asks() const;
+		bool town_ask(u32 town, AskInfo& out) const;
+		std::vector<u8> askable_goods() const;
+		i64 asks_met() const;
+		i64 asks_met_this_age() const;
+		u64 demand_revision() const;
+		static i32 ask_next_ticks();
 		u32 start_camp() const;
 		u32 start_works() const;
 		std::vector<u32> map_works(u8 age) const;

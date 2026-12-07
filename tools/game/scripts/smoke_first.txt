@@ -400,6 +400,8 @@ jshot n5_first_his_save_timber
 world camps 1
 world mines 1
 world works 1
+# 3d: the player's configuration is a demand map (towns ask, docs/rules/28-demand.md)
+world demand 1
 newmap_player 7
 waitsec 10
 speed 1

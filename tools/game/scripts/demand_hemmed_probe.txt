@@ -1,0 +1,35 @@
+# s3d (a probe for a still, not a smoke): Ardir hemmed in by track along its west and north sides (the core's own
+# seed-7 finding, the notes of step 3d round two), served by a station: does the town say it has no land left?
+#   tools/game/run.sh dhemmed tools/game/scripts/demand_hemmed_probe.txt --res 3440x1440
+world camps 1
+world mines 1
+world works 1
+world demand 1
+newmap_player 7
+preset 3
+speed 1
+xfollowto first_wait 60
+close
+wait 4
+speed 4
+until stock 1 1 300
+speed 1
+cmd station 80 44 83 44 0
+cmd track 79 26 1 79 43
+cmd track 80 28 0 92 28
+cmd track 80 27 0 92 27
+cmd track 78 26 1 78 46
+waitsec 6
+expect towns_dump
+expect asks_dump
+expect hemmed_min 1
+action set_lang_nl
+wait 4
+chain cam tile:86,38 -40 40
+waitsec 3
+jshot dhemmed_map
+action open_town_4
+wait 8
+waitsec 1
+jshot dhemmed_card
+quit

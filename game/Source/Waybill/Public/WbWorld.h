@@ -66,6 +66,7 @@ public:
 	static int32 ForceFields;
 	static int32 ForceCamps;     // 2a: woodcutters' camps (the map starts as a game); -1 tune world.camps, off in scripts
 	static int32 ForceWorks;     // 3b: works on the map (rule 25); -1 tune world.works, off in scripts
+	static int32 ForceDemand;     // 3d: towns ask (rule 28); -1 tune world.demand, off in scripts
 	/** 3b (the blind tester): the next map is the player's (New map through the real input: the title, the Esc menu,
 	 *  Ctrl+N): it gets the player's camps, mines and works even in a script run. Used once by ApplyOptions. */
 	static bool bPlayerMap;

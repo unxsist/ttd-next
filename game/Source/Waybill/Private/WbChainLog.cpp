@@ -284,7 +284,11 @@ void FWbChain::UpdateLog()
 				const FString GoodName = Gg ? Gg->Name.ToLower() : FString(TEXT("goods"));
 				switch (T->Kind)
 				{
-				case EWbTrouble::StuckGoods: Why = FString::Printf(TEXT("Train %u carries %s that no station on its route takes"), I.id, *GoodName); break;
+				case EWbTrouble::StuckGoods:
+					// 3d: no place on its route asks for it now; a town elsewhere does (the line's click goes there)
+					if (T->CureTown) { const FWbTown* Tw = Town(T->CureTown); Why = FString::Printf(TEXT("Train %u carries %s that no place on its route asks for now: %s asks for it"), I.id, *GoodName, Tw ? *Tw->Name : TEXT("another town")); }
+					else { Why = FString::Printf(TEXT("Train %u carries %s that no station on its route takes"), I.id, *GoodName); }
+					break;
 				case EWbTrouble::NothingToCarry: Why = FString::Printf(TEXT("Train %u carries nothing: its wagons do not fit the %s at its stations"), I.id, *GoodName); break;
 				case EWbTrouble::NoRoute: Why = FString::Printf(TEXT("Train %u needs two stations in its orders"), I.id); break;
 				default: break;
@@ -314,7 +318,13 @@ void FWbChain::UpdateLog()
 		// it runs clear: out of its depot, started, nothing holding it; "runs again" only after five seconds of that
 		const bool bClear = !bWaitsNow && !I.depot && !I.stopped;
 		if (bClear) { ClearSinceV.FindOrAdd(I.id, Now); } else { ClearSinceV.Remove(I.id); }
-		if (!Why.IsEmpty()) { LogPut(Kw, Why, false, true); }
+		if (!Why.IsEmpty())
+		{
+			// 3d: a trouble whose cure is a town that asks: the line's click goes to that town
+			FVector Tp; bool bTp = false;
+			if (const FWbTrainTrouble* T = TroublesV.Find(I.id)) { if (T->bShown && T->CureTown) { if (const FWbTown* Tw = Town(T->CureTown)) { Tp = Tw->Anchor; bTp = true; } } }
+			LogPut(Kw, Why, false, true, bTp ? &Tp : nullptr);
+		}
 		else if (FWbLogLine* L = LogFind(Kw))
 		{
 			const double Hold = L->Text.Contains(TEXT("in the depot")) ? 5.0 : 1.5;
@@ -323,12 +333,16 @@ void FWbChain::UpdateLog()
 		}
 	}
 
+	// ---- 4b. 3d: demand (rule 28): asks opened and met, towns stalled and released, the stock owing ----
+	if (bDemandV) { UpdateDemandLog(Now); }
+
 	// ---- 5. a wait for goods (a purchase the stock cannot pay yet): the good and the count in the line ----
 	if (G.PayGood >= 0 && G.PayNeed > 0)
 	{
 		const FWbGood* Gg = Good(G.PayGood);
 		const FString Name = Gg ? Gg->Name : FString(TEXT("Goods"));
-		LogPut(FString::Printf(TEXT("wait_%d"), G.PayGood), FString::Printf(TEXT("Waiting for %s: %lld / %lld"), *Name.ToLower(), (long long)FMath::Min(G.PayHave, G.PayNeed), (long long)G.PayNeed), false, false);
+		if (G.PayHave < 0) { LogPut(FString::Printf(TEXT("wait_%d"), G.PayGood), FString::Printf(TEXT("Waiting for %s: the stock owes %lld first"), *Name.ToLower(), (long long)-G.PayHave), false, false); }     // 3d
+		else { LogPut(FString::Printf(TEXT("wait_%d"), G.PayGood), FString::Printf(TEXT("Waiting for %s: %lld / %lld"), *Name.ToLower(), (long long)FMath::Min(G.PayHave, G.PayNeed), (long long)G.PayNeed), false, false); }
 	}
 	for (FWbLogLine& L : LogV)
 	{
@@ -614,4 +628,89 @@ void FWbChain::UpdateLooseEnd()
 	}
 	if (bLooseV) { LogPut(TEXT("track_gap"), LooseTextV, false, false, &LoosePlaceV); }
 	else { LogV.RemoveAll([](const FWbLogLine& X) { return X.Key == TEXT("track_gap"); }); }
+}
+
+void FWbChain::UpdateDemandLog(double Now)
+{
+	// 3d (the notes of step 3d-demand, docs/rules/28-demand.md): the log learns the asks. A town's ask is a goal line that
+	// turns done when it is met ("Lindach has its timber: 6 houses"); the first ask brings one line on how; a town that
+	// stops growing waits in red until it is released; the stock owing is said while it owes. A click flies to the town.
+	const wbg::Core& C = Game->Core();
+	auto TownPlace = [this](uint32 Town, FVector& Out) { if (const FWbTown* T = this->Town(Town)) { Out = T->Anchor; return true; } return false; };
+	auto TownName = [this](uint32 Town) { const FWbTown* T = this->Town(Town); return T ? T->Name : FString(TEXT("A town")); };
+	auto GoodWord = [this](int32 G) { const FWbGood* Gg = Good(G); return Gg ? Gg->Name.ToLower() : FString(TEXT("goods")); };
+	const bool bPrimed = bLogEventsPrimedV;
+	bLogEventsPrimedV = true;
+	for (const wbg::ChainEventInfo& E : C.chain_events(LogEventSeqV))
+	{
+		LogEventSeqV = FMath::Max<uint64>(LogEventSeqV, E.seq);
+		if (E.kind == wbg::EvAskMet) { FWbAskMet& M = MetV.FindOrAdd(E.town); M.Good = E.good; M.Amount = E.amount; M.Gift = E.gift; M.Tick = E.tick; }
+		if (!bPrimed) { continue; }     // a loaded game: nothing of before is told again (its open asks are below)
+		FVector P; const bool bP = TownPlace(E.town, P);
+		const FString Kt = FString::Printf(TEXT("ask_%u"), E.town);
+		if (E.kind == wbg::EvAskMet)
+		{
+			if (!LogFind(Kt)) { LogPut(Kt, FString::Printf(TEXT("%s asks for %d %s"), *TownName(E.town), E.amount, *GoodWord(E.good)), true, false, bP ? &P : nullptr); }
+			LogDone(Kt, FString::Printf(TEXT("%s has its %s: %d houses"), *TownName(E.town), *GoodWord(E.good), E.gift));
+		}
+		else if (E.kind == wbg::EvTownStalled)
+		{
+			LogPut(FString::Printf(TEXT("stall_%u"), E.town), FString::Printf(TEXT("%s has stopped growing: it waits for %s"), *TownName(E.town), *GoodWord(E.good)), false, true, bP ? &P : nullptr);
+		}
+		else if (E.kind == wbg::EvTownReleased)
+		{
+			LogDone(FString::Printf(TEXT("stall_%u"), E.town), FString::Printf(TEXT("%s grows again"), *TownName(E.town)));
+		}
+		else if (E.kind == wbg::EvTownHemmedIn)
+		{
+			// round two: plain, not red (nothing is owed by the player); what to do: give it land
+			LogPut(FString::Printf(TEXT("hemmed_%u"), E.town), FString::Printf(TEXT("%s has no land left to build on: track or a station hems it in, so it asks for nothing more"), *TownName(E.town)), false, false, bP ? &P : nullptr);
+		}
+		else if (E.kind == wbg::EvTownFreed)
+		{
+			LogDone(FString::Printf(TEXT("hemmed_%u"), E.town), FString::Printf(TEXT("%s has land to build on again"), *TownName(E.town)));
+		}
+		else if (E.kind == wbg::EvStockPaid)
+		{
+			LogDone(FString::Printf(TEXT("owes_%d"), int32(E.good)), FString::Printf(TEXT("The stock owes no %s any more"), *GoodWord(E.good)));
+		}
+	}
+	// a met ask's stamp lasts until the town's next ask opens (a game minute), and a little longer if it has none
+	for (auto It = MetV.CreateIterator(); It; ++It)
+	{
+		const FWbAsk* A = AskOfTown(It.Key());
+		if ((A && A->opened_tick > It.Value().Tick + 1) || C.tick() > It.Value().Tick + uint64(wbg::Core::ask_next_ticks()) * 3) { It.RemoveCurrent(); }
+	}
+	// every ask shown now: its goal line (the same key all along: the next ask of a town opens its line again)
+	for (const FWbAsk& A : AsksV)
+	{
+		FVector P; const bool bP = TownPlace(A.town, P);
+		const FString Kt = FString::Printf(TEXT("ask_%u"), A.town);
+		const FString T = A.invitation
+			? FString::Printf(TEXT("%s asks for %d %s: it has no station yet"), *TownName(A.town), A.amount, *GoodWord(A.good))
+			: FString::Printf(TEXT("%s asks for %d %s"), *TownName(A.town), A.amount, *GoodWord(A.good));
+		const FWbLogLine* L = LogFind(Kt);
+		// a met ask's done line stays until the next one opens (its tick is newer than the met one)
+		const FWbAskMet* M = MetOf(A.town);
+		if (L && L->bDone && M && A.opened_tick <= M->Tick + 1) { continue; }
+		if (!L || L->Text != T || L->bDone)
+		{
+			// a new ask of a town that had one: the old line goes, the new one comes in its place at the end
+			if (L && L->bDone) { LogV.RemoveAll([&Kt](const FWbLogLine& X) { return X.Key == Kt; }); }
+			LogPut(Kt, T, true, false, bP ? &P : nullptr);
+		}
+		// the first ask: one line on how (the TTD way: a station there, the town in a train's orders)
+		if (!bAskToldV)
+		{
+			bAskToldV = true;
+			LogPut(TEXT("f_ask"), FString::Printf(TEXT("Towns ask for goods and grow on them: a station at %s, and a train with %s wagons that stops there"), *TownName(A.town), *GoodWord(A.good)), false, false, bP ? &P : nullptr);
+		}
+	}
+	// the stock owing: said while it owes, with what it owes now
+	for (const FWbStockChip& Sc : StockV)
+	{
+		const FString Ko = FString::Printf(TEXT("owes_%d"), Sc.Good);
+		if (Sc.Owed > 0) { LogPut(Ko, FString::Printf(TEXT("The stock owes %lld %s: what the works make fills it first, building waits"), (long long)Sc.Owed, *GoodWord(Sc.Good)), false, true); }
+		else if (FWbLogLine* L = LogFind(Ko)) { if (!L->bDone) { LogDone(Ko, FString::Printf(TEXT("The stock owes no %s any more"), *GoodWord(Sc.Good))); } }
+	}
 }

@@ -1,0 +1,114 @@
+# smoke_demand (s3d, the notes of step 3d-demand, docs/rules/28-demand.md): the player's map with demand (seed 7), built by
+# script words where his hand is not the point (smoke_first part 5 serves an ask by the real pointer):
+#  1. Ardir's ask served by a line of its own; a delivery takes the stock below nothing: the strip owes in red, the log
+#     says it, a build is refused meanwhile in the game's words, the works fill the hole, the log says it is paid;
+#  2. the ask met: the log stamps it, its gift's houses are built, the research goal counts it;
+#  (a town stalled at its room and released: smoke_demand_stall, its own ticket for the eight minutes)
+#   tools/game/run.sh demand tools/game/scripts/smoke_demand.txt --res 3440x1440
+world camps 1
+world mines 1
+world works 1
+world demand 1
+newmap_player 7
+speed 1
+expect demand 1
+xfollowto first_wait 60
+speed 4
+until stock 1 1 300
+speed 1
+waitsec 2
+expect asks_min 1
+# ---- 1. Ardir served: a station by the sawmill (3), one at Ardir (4), the track between, a depot (2) ----
+cmd station 66 44 69 44 0
+cmd station 80 44 83 44 0
+cmd track 70 44 0 79 44
+cmd depot 73 45 2
+expect stations 4
+expect depots 2
+waitsec 3
+expect log_has Ardir asks for 120 timber
+speed 4
+until stock 1 130 600
+speed 1
+# its train: a tank engine, three open wagons
+cmd buy 2 0
+cmd buy 2 1
+cmd buy 2 1
+cmd buy 2 1
+cmd order 2 station 3
+cmd order 2 station 4
+cmd start 2
+expect trains 2
+# once it has a load aboard the stock is taken to nothing (a test hook: the stock never goes below nothing by itself;
+# only a delivery takes it there): the delivery takes it below nothing
+speed 4
+until load 2 60 300
+speed 1
+hook grant timber -100000
+speed 4
+until owed 1 1 300
+speed 1
+waitsec 1
+expect owed timber 1
+expect log_has The stock owes
+action set_lang_nl
+wait 4
+jshot demand_nl_strip_owed
+action set_lang_en
+wait 4
+# a build while it owes: refused, in the game's words
+cmd buy 2 0
+wait 4
+expect trains 2
+expect log_has building waits until the works fill it
+speed 4
+until unowed 1 0 600
+speed 1
+expect owed timber 0
+expect log_has The stock owes no timber any more
+# ---- 2. the ask met; its houses built ----
+speed 4
+until asksmet 0 1 600
+speed 1
+waitsec 2
+expect asks_met 1
+expect log_has Ardir has its timber: 6 houses
+expect log_has asks met
+expect gift_left_min 1
+speed 4
+until giftleft 0 0 300
+speed 1
+expect gift_left_min 0
+# ---- a demand save (format 9) through the save window, and loaded again from the menu ----
+close
+wait 4
+xkey Escape
+wait 8
+xmouse ui:saves_save
+wait 2
+xclick
+wait 10
+expect saves_ui open
+xmouse ui:saves_pick_3
+wait 3
+xclick
+wait 10
+expect save slot_0 used
+xkey Escape
+wait 6
+expect saves_ui closed
+xmouse ui:menu_load
+wait 2
+xclick
+wait 10
+expect saves_ui open
+jshot demand_save_window
+xmouse ui:saves_pick_3
+wait 3
+xclick
+waitsec 6
+expect screen none
+expect demand 1
+expect asks_min 1
+expect asks_met 1
+quit

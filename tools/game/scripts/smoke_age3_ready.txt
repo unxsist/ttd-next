@@ -1,6 +1,8 @@
 # smoke_age3, part: 9, the two ready games on the load screen (the notes of step 4a-third-age section 14; the parts run as separate tickets under eight
 # minutes each, the whole smoke_age3.txt once on the package). Ids as smoke_age3.txt's head.
 #   tools/game/run.sh age3 tools/game/scripts/<this file> --res 3440x1440 [--packaged]
+# 3d: M17's rules to the gate: pinned to a map without demand (older saves play those rules; the notes of step 3d)
+world demand 0
 play
 # ---- 9. the two ready games of the third age, at the head of the load screen ----
 speed 1

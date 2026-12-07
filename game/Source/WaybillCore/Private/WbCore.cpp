@@ -26,6 +26,7 @@ namespace wbg
 		bool world_camps = false;                       // 2a: camps, and the map starts as a game
 		bool world_mines = false;                       // 2b: pits and mines, and the first age's rules
 		bool world_works = false;                       // 3b: works on the map (rule 25)
+		bool world_demand = false;                      // 3d: towns ask (rule 28)
 		// world-game's drawing test (debug_fake_world): per tile kind 0 none, 1 river, 2 road, 3 house
 		struct Fake { u8 kind = 0, links = 0, out = 0xFF, facing = 1, hkind = 0, variant = 0, rocks = 0; bool rapid = false; u32 town = 0; };
 		std::vector<Fake> fake;
@@ -208,6 +209,7 @@ namespace wbg
 		mo.camps = impl->world_camps;     // 2a
 		mo.mines = impl->world_camps && impl->world_mines;     // 2b
 		mo.works = mo.mines && impl->world_works;     // 3b
+		mo.demand = mo.works && impl->world_demand;     // 3d
 		impl->sim.new_game(seed, w, h, mo);
 		if (impl->fake_on) { debug_fake_world(true); }
 	}
@@ -856,6 +858,24 @@ namespace wbg
 
 	void Core::set_world_camps(bool camps) { impl->world_camps = camps; }
 	void Core::set_world_works(bool works) { impl->world_works = works; }     // 3b
+	// ---- 3d: demand ----
+	void Core::set_world_demand(bool demand) { impl->world_demand = demand; }
+	bool Core::demand_map() const { return wb::demand_map(impl->sim); }
+	static AskInfo AskOf(const wb::AskView& a)
+	{
+		AskInfo o;
+		o.town = a.town; o.cx = a.centre.x; o.cy = a.centre.y; o.good = u8(a.good); o.amount = a.amount; o.come = a.come; o.gift = a.gift;
+		o.invitation = a.invitation; o.waits = a.waits; o.number = a.number; o.opened_tick = a.opened_tick; o.stations = a.stations; o.trains = a.trains;
+		o.hemmed_in = a.hemmed_in;
+		return o;
+	}
+	std::vector<AskInfo> Core::asks() const { std::vector<AskInfo> o; for (const wb::AskView& a : wb::asks(impl->sim)) { o.push_back(AskOf(a)); } return o; }
+	bool Core::town_ask(u32 town, AskInfo& out) const { wb::AskView a; if (!wb::town_ask(impl->sim, town, a)) { return false; } out = AskOf(a); return true; }
+	std::vector<u8> Core::askable_goods() const { std::vector<u8> o; for (wb::Good g : wb::askable_goods(impl->sim)) { o.push_back(u8(g)); } return o; }
+	i64 Core::asks_met() const { return wb::asks_met(impl->sim); }
+	i64 Core::asks_met_this_age() const { return wb::asks_met_this_age(impl->sim); }
+	u64 Core::demand_revision() const { return wb::demand_revision(impl->sim); }
+	i32 Core::ask_next_ticks() { return wb::kAskNextTicks; }
 	bool Core::works_map() const { return wb::works_map(impl->sim); }
 	u32 Core::start_camp() const { return wb::start_camp(impl->sim); }
 	u32 Core::start_works() const { return wb::start_works(impl->sim); }
@@ -933,7 +953,7 @@ namespace wbg
 		std::vector<ChainEventInfo> o;
 		for (const wb::ChainEvent& e : wb::chain_events(impl->sim, after_seq))
 		{
-			o.push_back(ChainEventInfo{ e.seq, e.tick, u8(e.kind), u8(e.good), e.station, e.works, e.node, e.train, e.tile.x, e.tile.y, e.town, u8(e.tier), e.age, e.count });
+			o.push_back(ChainEventInfo{ e.seq, e.tick, u8(e.kind), u8(e.good), e.station, e.works, e.node, e.train, e.tile.x, e.tile.y, e.town, u8(e.tier), e.age, e.count, e.amount, e.gift, e.invitation });
 		}
 		return o;
 	}
@@ -949,7 +969,7 @@ namespace wbg
 	std::vector<StripChipInfo> Core::stock_strip() const
 	{
 		std::vector<StripChipInfo> o;
-		for (const wb::StripChip& c : wb::stock_strip(impl->sim)) { o.push_back(StripChipInfo{ u8(c.good), c.amount, c.locked_by, c.low }); }
+		for (const wb::StripChip& c : wb::stock_strip(impl->sim)) { o.push_back(StripChipInfo{ u8(c.good), c.amount, c.locked_by, c.low, c.owed }); }
 		return o;
 	}
 	u32 Core::works_locked_by(u8 kind) const { return kind < wb::kWorksKindCount ? wb::works_locked_by(impl->sim, wb::WorksKind(kind)) : 0; }
@@ -1007,6 +1027,7 @@ namespace wbg
 			x.wants_locked_by = g.wants_locked_by; x.stations = g.stations;
 			for (const wb::SiteView& s : g.sites) { x.sites.push_back(SiteInfo{ s.tile.x, s.tile.y, u8(s.kind), u8(s.house), u8(s.facing), s.progress, s.ticks_left, s.started_tick }); }
 			x.built = g.built; x.grew_tick = g.grew_tick;
+			x.room = g.room; x.waits_for_ask = g.waits_for_ask; x.gift_left = g.gift_left; x.hemmed_in = g.hemmed_in;     // 3d
 			o.push_back(x);
 		}
 		return o;
@@ -1075,6 +1096,7 @@ namespace wbg
 		o.ok = i.ok; o.format = i.format; o.seed = i.seed; o.w = i.w; o.h = i.h; o.ticks = i.ticks; o.sandbox = i.sandbox; o.age = i.age; o.age_number = i.age_number; o.age_closed = i.age_closed;
 		o.nodes_open = i.nodes_open; o.nodes_total = i.nodes_total; o.trains = i.trains; o.stations = i.stations; o.towns = i.towns;
 		o.stock = Goods(i.stock); o.largest_town = i.largest_town; o.largest_houses = i.largest_houses;
+		o.demand = i.demand;     // 3d
 		return o;
 	}
 	NextStepInfo Core::next_step(u32 node) const

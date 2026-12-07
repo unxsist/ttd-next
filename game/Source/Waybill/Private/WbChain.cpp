@@ -131,7 +131,7 @@ FWbChain::FWbChain(UWbGame* InGame) : Game(InGame)
 
 void FWbChain::Reset()
 {
-	LogV.Reset(); BasicsV = 0; BricksV = 0; bLogPrimedV = false; bResearchToldV = false; NodesOpenSeenV.Reset(); ResearchNewsV = 0; LostSinceV.Reset(); ClearSinceV.Reset(); HeldSinceV.Reset(); HeldTickV.Reset(); BriefSinceV.Reset(); LogReopenedV = 0; PassRunSinceV.Reset(); PassAtV = 0.0; PassPlaceV.Reset(); LooseRevV = ~0ull; bLooseV = false;     // s3c: the log
+	LogV.Reset(); BasicsV = 0; BricksV = 0; bLogPrimedV = false; bResearchToldV = false; NodesOpenSeenV.Reset(); ResearchNewsV = 0; LostSinceV.Reset(); AsksV.Reset(); MetV.Reset(); AsksRevV = ~0ull; bDemandV = false; WagonLoadV.Reset(); LogEventSeqV = 0; bLogEventsPrimedV = false; bAskToldV = false; ClearSinceV.Reset(); HeldSinceV.Reset(); HeldTickV.Reset(); BriefSinceV.Reset(); LogReopenedV = 0; PassRunSinceV.Reset(); PassAtV = 0.0; PassPlaceV.Reset(); LooseRevV = ~0ull; bLooseV = false;     // s3c: the log
 	TroublesV.Reset(); GuidedCopyV = 0; bFirstDone = false; bBrickDone = false; bSteelDone = false; FirstState.Reset();     // n5-first; step 3
 	GoodsV.Reset();
 	StockV.Reset();
@@ -204,6 +204,23 @@ void FWbChain::Fill()
 	const double Now = FPlatformTime::Seconds();
 	bStandIn = false;
 	bSandbox = C.sandbox();
+	// ---- 3d: the asks (rule 28), read again when the core says anything on them changed ----
+	bDemandV = C.demand_map();
+	if (!bDemandV) { AsksV.Reset(); AsksRevV = ~0ull; }
+	else if (C.demand_revision() != AsksRevV)
+	{
+		AsksRevV = C.demand_revision();
+		AsksV.Reset();
+		for (const wbg::AskInfo& A : C.asks())
+		{
+			FWbAsk X;
+			X.town = A.town; X.cx = A.cx; X.cy = A.cy; X.good = A.good; X.amount = A.amount; X.come = A.come; X.gift = A.gift;
+			X.invitation = A.invitation; X.waits = A.waits; X.number = A.number; X.opened_tick = A.opened_tick; X.hemmed_in = A.hemmed_in;
+			for (uint32 Sx : A.stations) { X.stations.Add(Sx); }
+			for (uint32 Tx : A.trains) { X.trains.Add(Tx); }
+			AsksV.Add(MoveTemp(X));
+		}
+	}
 
 	// ---- goods and the stock strip ----
 	const std::vector<uint8> InPlay = C.goods_in_play();
@@ -276,9 +293,9 @@ void FWbChain::Fill()
 		const bool bShowUnspent = FWbTune::Get().F(TEXT("chain.strip_unspent"), 0.0f) > 0.5f;
 		// 2b: the strip shows what can be spent: timber, coal, iron (the core's stock_strip: a good not in play yet is a
 		// dimmed chip with its node's padlock, set below once the nodes are read), then the next age's first good, locked.
-		auto Chip = [&](const FWbGood& Gd, uint32 LockedByNode, bool bLow)
+		auto Chip = [&](const FWbGood& Gd, uint32 LockedByNode, bool bLow, int64 Owed = 0)
 		{
-			FWbStockChip S; S.Good = Gd.Index; S.Picture = Gd.Picture; S.bFuel = Gd.bFuel; S.bLow = bLow;
+			FWbStockChip S; S.Good = Gd.Index; S.Picture = Gd.Picture; S.bFuel = Gd.bFuel; S.bLow = bLow; S.Owed = Owed;
 			if (LockedByNode && !bSandbox) { S.bLocked = true; S.LockedBy = FName(*FString::Printf(TEXT("#%u"), LockedByNode)); StockV.Add(S); return; }
 			S.Count = Gd.Index < wbg::Core::good_count() ? C.stock(uint8(Gd.Index)) : 0;
 			for (const FWbStockChip& O : Old)
@@ -289,7 +306,7 @@ void FWbChain::Fill()
 			}
 			StockV.Add(S);
 		};
-		if (bAge) { for (const wbg::StripChipInfo& X : C.stock_strip()) { if (GoodsV.IsValidIndex(X.good)) { Chip(GoodsV[X.good], X.locked_by, X.low); } } }
+		if (bAge) { for (const wbg::StripChipInfo& X : C.stock_strip()) { if (GoodsV.IsValidIndex(X.good)) { Chip(GoodsV[X.good], X.locked_by, X.low, X.owed); } } }
 		else { for (const FWbGood& Gd : GoodsV) { if (Gd.bInPlay && (bShowUnspent || !Gd.bRaw)) { Chip(Gd, 0, false); } } }
 		FWbStockChip L; L.Good = GoodIndex(TEXT("bricks")); L.Picture = GoodPicture(L.Good); L.bLocked = true; L.LockedBy = bAge ? TEXT("next_age") : TEXT("brick");
 		StockV.Add(L);
@@ -353,6 +370,7 @@ void FWbChain::Fill()
 				break;
 			case 9: W.Kind = EWbDeedKind::NodesOpen; W.Picture = TEXT("deed_nodes"); W.Text = TEXT("everything researched"); break;
 			case 10: W.Kind = EWbDeedKind::CitiesServed; W.Picture = TEXT("deed_cities"); W.Text = TEXT("cities served"); break;     // step 3: served cities
+			case 11: W.Kind = EWbDeedKind::AsksMet; W.Picture = TEXT("deed_asks_met"); W.Text = TEXT("asks met"); break;     // 3d: asks met since the age began
 			default: W.Kind = EWbDeedKind::Stations; W.Picture = TEXT("deed_stations"); W.Text = TEXT("stations"); break;
 			}
 			if (W.Text.Len()) { W.Text[0] = FChar::ToUpper(W.Text[0]); }
@@ -821,4 +839,24 @@ bool FWbChain::Action(const FString& Id)
 		return true;
 	}
 	return false;
+}
+
+int32 FWbChain::WagonLoad(int32 Good) const
+{
+	// 3d: the ticket draws one box per wagon-load: what one wagon of the good carries
+	// (the wagons of the age being played: a later age's longer wagon would make the boxes wrong)
+	const int32 Key = Good * 16 + AgeV;
+	if (const int32* Have = WagonLoadV.Find(Key)) { return *Have; }
+	int32 Cap = 0;
+	if (Game)
+	{
+		for (int32 K = 0; K < wbg::Core::vehicle_kind_count(); ++K)
+		{
+			uint8 G = 0; wbg::i32 Ci = 0;
+			if (Game->Core().vehicle_carries_now(wbg::VehicleKind(uint8(K)), G, Ci) && int32(G) == Good && Ci > Cap) { Cap = Ci; }
+		}
+	}
+	if (Cap <= 0) { Cap = 20; }
+	WagonLoadV.Add(Key, Cap);
+	return Cap;
 }

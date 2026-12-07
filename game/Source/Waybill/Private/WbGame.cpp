@@ -425,7 +425,9 @@ wbg::Result UWbGame::Exec(const wbg::Cmd& Cmd)
 		{
 			const wbg::GoodShort& Gs = R.missing[0];
 			const FWbGood* Gg = ChainPtr->Good(int32(Gs.good));
-			ChainPtr->LogRefusal(FString::Printf(TEXT("Not enough %s: %lld / %lld"), Gg ? *Gg->Name.ToLower() : TEXT("goods"), (long long)Gs.have, (long long)Gs.need));
+			// 3d: a stock that owes (a delivery to an ask took it below nothing) builds nothing until the works fill it
+			if (Gs.have < 0) { ChainPtr->LogRefusal(FString::Printf(TEXT("The stock owes %lld %s: building waits until the works fill it"), (long long)-Gs.have, Gg ? *Gg->Name.ToLower() : TEXT("goods"))); }
+			else { ChainPtr->LogRefusal(FString::Printf(TEXT("Not enough %s: %lld / %lld"), Gg ? *Gg->Name.ToLower() : TEXT("goods"), (long long)Gs.have, (long long)Gs.need)); }
 		}
 		else if (!R.text.empty()) { ChainPtr->LogRefusal(UTF8_TO_TCHAR(R.text.c_str())); }
 	}

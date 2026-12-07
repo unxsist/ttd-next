@@ -49,6 +49,7 @@ namespace
 
 bool FWbChain::ScriptTile(const FString& Tok, FVector2D& Out) const
 {
+	if (ScriptTileD(Tok, Out)) { return true; }     // 3d: ask:N, askinv:0, askst:N
 	if (ScriptTile3(Tok, Out)) { return true; }     // step 4a: focus:<...> (WbChainScript3.cpp)
 	if (Tok.StartsWith(TEXT("tile:")))     // 3b: tile:X,Y, a map point (for chain cam over a planned run)
 	{
@@ -453,6 +454,14 @@ bool FWbChain::ScriptRun(const TArray<FString>& A, FString& OutError)
 		else if (Arg == TEXT("close")) { bResearchOpen = false; }
 		return true;
 	}
+	if (C == TEXT("way") && A.Num() > 2)
+	{
+		// 3d: `way STA STB` builds a line between two stations as the guide plans one (WayBetween), command by command;
+		// scripts that need a long line laid without a mouse (smoke_demand's passenger and timber lines)
+		FString Why;
+		if (!ScriptWay(uint32(FCString::Atoi(*A[1])), uint32(FCString::Atoi(*A[2])), Why)) { OutError = Why; }
+		return true;
+	}
 	if (C == TEXT("fixture") && A.Num() > 1)
 	{
 		// step 3: `fixture m11` loads the core's fixture save (step 2b's M11 game, five game minutes before its gate)
@@ -618,6 +627,7 @@ bool FWbChain::ScriptRun(const TArray<FString>& A, FString& OutError)
 bool FWbChain::ScriptExpect(const TArray<FString>& A, bool& bOk, FString& Found) const
 {
 	if (ScriptExpect3(A, bOk, Found)) { return true; }     // step 4a
+	if (ScriptExpectD(A, bOk, Found)) { return true; }     // 3d
 	const FString W = A.Num() > 1 ? A[1] : FString();
 	auto S = [&](int32 k) { return A.Num() > k ? A[k] : FString(); };
 	auto I = [&](int32 k) { return A.Num() > k ? FCString::Atoi(*A[k]) : 0; };
@@ -1048,6 +1058,7 @@ bool FWbChain::ScriptExpect(const TArray<FString>& A, bool& bOk, FString& Found)
 bool FWbChain::ScriptUntil(const FString& What, uint32 A, int32 N, bool& bMet) const
 {
 	if (ScriptUntil3(What, A, N, bMet)) { return true; }     // step 4a
+	if (ScriptUntilD(What, A, N, bMet)) { return true; }     // 3d
 	if (What == TEXT("trouble")) { const FWbTrainTrouble* T = TroublesV.Find(A); bMet = T ? (T->bShown && int32(T->Kind) == N) : N == 0; return true; }     // n5-first: until trouble TRAIN KIND SEC (0 none, 1 stuck, 2 nothing, 3 route)
 	if (What == TEXT("aboard")) { const FWbTrainCargo T = TrainCargo(A); int32 V = 0; for (const FWbGoodCount& G : T.Totals) { V += G.Count; } bMet = V <= N; return true; }     // n5-first: until aboard TRAIN N SEC (at most N aboard)
 	if (What == TEXT("stock")) { bMet = StockOf(int32(A)) >= N; return true; }

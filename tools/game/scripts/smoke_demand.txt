@@ -3,9 +3,7 @@
 #  1. Ardir's ask served by a line of its own; a delivery takes the stock below nothing: the strip owes in red, the log
 #     says it, a build is refused meanwhile in the game's words, the works fill the hole, the log says it is paid;
 #  2. the ask met: the log stamps it, its gift's houses are built, the research goal counts it;
-#  3. a town stalled at its room: Wolmow (invited, then served by a passenger line from Ardir) grows on passengers alone
-#     to its room and stops, red on its ticket and in the log; then released: timber brought to its ask, it grows
-#     again. One train at a time on the joined lines (no signals in this smoke: one line holds one train).
+#  (a town stalled at its room and released: smoke_demand_stall, its own ticket for the eight minutes)
 #   tools/game/run.sh demand tools/game/scripts/smoke_demand.txt --res 3440x1440
 world camps 1
 world mines 1
@@ -81,57 +79,4 @@ speed 4
 until giftleft 0 0 300
 speed 1
 expect gift_left_min 0
-# ---- 3. Wolmow: stalled at its room, released ----
-# the timber train to its depot and stopped (one train at a time on the joined lines)
-cmd senddepot 2
-speed 4
-until status 2 train_in_depot 120
-speed 1
-cmd stop 2
-# a station at Wolmow (5), the line on from Ardir's station, a passenger train between Ardir and Wolmow (bought in the
-# timber line's depot, beside the stopped timber train: a wagon joins the last train there)
-cmd station 38 60 41 60 0
-expect stations 5
-way 4 5
-cmd buy 2 0
-cmd buy 2 2
-cmd buy 2 2
-cmd buy 2 2
-cmd order 3 station 4
-cmd order 3 station 5
-cmd start 3
-expect trains 3
-speed 4
-warp 20
-until stalled 0 1 600
-warp 1
-speed 1
-waitsec 2
-expect ask_waits 1
-expect log_has Wolmow has stopped growing: it waits for timber
-chain cam ask:1 -40 40
-waitsec 2
-action set_lang_nl
-wait 4
-jshot demand_nl_town_waits
-action set_lang_en
-wait 4
-# released: the passenger train to its depot and stopped, the timber train on through Ardir to Wolmow
-cmd senddepot 3
-speed 4
-until status 3 train_in_depot 120
-speed 1
-cmd stop 3
-cmd unorder 2 1
-cmd order 2 station 5
-cmd start 2
-speed 4
-warp 10
-until asksmet 0 2 600
-warp 1
-speed 1
-waitsec 2
-expect asks_met 2
-expect log_has Wolmow grows again
-expect ask_waits 0
 quit

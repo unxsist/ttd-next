@@ -24,7 +24,7 @@ expect asks_min 1
 cmd station 66 44 69 44 0
 cmd station 80 44 83 44 0
 cmd track 70 44 0 79 44
-cmd depot 73 45 3
+cmd depot 73 45 2
 expect stations 4
 expect depots 2
 waitsec 3

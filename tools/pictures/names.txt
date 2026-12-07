@@ -219,6 +219,7 @@ node_long_trains2    sq   node
 node_age3            sq   node
 node_oil             sq   node
 deed_cities          sq   place
+deed_asks_met        sq   place
 alias veh_express_engine     pic_veh_express_engine
 alias veh_heavy_engine       pic_veh_heavy_engine
 alias node_express           pic_veh_express_engine

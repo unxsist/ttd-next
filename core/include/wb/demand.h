@@ -36,7 +36,7 @@ constexpr int64_t kDeedSuppliesAsks = 3;
 constexpr int64_t kDeedBridgesAsks = 4;
 constexpr int64_t kDeedIronAsks = 6;
 constexpr int64_t kDeedFoundingAsks = 8;
-constexpr int64_t kDeedGateAsks = 12;
+constexpr int64_t kDeedGateAsks = 10;
 
 // ---- reading ----
 

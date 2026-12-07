@@ -1062,7 +1062,7 @@ int main(int argc, char** argv) {
       for (int pass = 0; pass < 5 && (op == "ifnocoal" || op == "try" || op == "iftrainless" || op == "iflow" ||
                                       op == "ifdraining" || op == "ifnone" || op == "ifroute" || op == "ifnocoalsteel" ||
                                       op == "ifunnamed" || op == "ifnamed" || op == "ifstock" || op == "iflack" ||
-                                      op == "ifaskfree" || op == "ifnew");
+                                      op == "ifaskfree" || op == "ifnew" || op == "ifnocity");
            ++pass) {
         if (op == "ifnone" || op == "ifroute") {  // 3: only when the last routebuild found nothing / built its line
           if ((op == "ifnone") == route_ok) {
@@ -1130,6 +1130,14 @@ int main(int argc, char** argv) {
           for (const wb::WorksView& iw : wb::works(sim))
             dry = dry || (iw.kind == wb::WorksKind::Steelworks && coal_starved(iw));
           if (!dry) {
+            op.clear();
+            break;
+          }
+        } else if (op == "ifnocity") {  // 3d: while no town passengers come to is a city (the gate's "a served city")
+          bool city = false;
+          for (const wb::TownGrowth& g : wb::town_growths(sim))
+            city = city || (g.passengers_in > 0 && g.houses >= uint32_t(wb::kCityHouses));
+          if (city) {
             op.clear();
             break;
           }
@@ -2474,7 +2482,9 @@ int main(int argc, char** argv) {
               a.id = v[q].second;
               out.push_back(a);
             }
-          } else if (k == 'c' || k == 'k' || k == 'm' || k == 'W' || k == 'y' || k == 'K' || k == 'o' || k == 'Y') {
+          } else if (k == 'c' || k == 'k' || k == 'm' || k == 'W' || k == 'y' || k == 'K' || k == 'o' || k == 'Y' ||
+                     k == 'M') {
+            // 3d: M, the nearest ore mine whether a station reaches it or not (as K)
             // 4a: o, the nearest oil well no station reaches  // 3: y, the nearest clay pit no station reaches
             // 3b: K, the nearest coal pit whether a station reaches it or not (a works map: sources share)
             wb::WorksKind kind = k == 'c' ? wb::WorksKind::Camp : k == 'o' ? wb::WorksKind::OilWell
@@ -2493,7 +2503,8 @@ int main(int argc, char** argv) {
                 if (!wb::works_kind_info(w.kind).source) v.assign(1, {0, w.id});
                 continue;
               }
-              if (w.kind == kind && (k == 'W' || k == 'K' || k == 'Y' || w.stations.empty())) v.push_back({cheb(w.tile, ref), w.id});
+              if (w.kind == kind && (k == 'W' || k == 'K' || k == 'Y' || k == 'M' || w.stations.empty()))
+                v.push_back({cheb(w.tile, ref), w.id});
             }
             std::sort(v.begin(), v.end());
             const int nth = k == 'W' && hash_at != std::string::npos ? std::atoi(spec.c_str() + hash_at + 1) : 0;
@@ -2574,7 +2585,7 @@ int main(int argc, char** argv) {
               a.id = id;
               out.push_back(a);
             }
-          } else if (k == 'G' || k == 'U' || k == 'S' || k == 'V' || k == 'H') {
+          } else if (k == 'G' || k == 'U' || k == 'S' || k == 'V' || k == 'H' || k == 'X') {
             // 3: towns by service: G:<min> the largest served town that is not a city (then the next), U:<min> the
             // towns no passenger has reached yet, S:<min> the served towns; U and S nearest the reference first
             std::vector<std::pair<long long, uint32_t>> v;
@@ -2588,6 +2599,7 @@ int main(int argc, char** argv) {
               if (k == 'U' && !served && g.stations.empty()) v.push_back({cheb(t->centre, ref), g.id});
               if (k == 'S' && served) v.push_back({cheb(t->centre, ref), g.id});
               if (k == 'V' && !served) v.push_back({cheb(t->centre, ref), g.id});  // 3b: U, station or not
+              if (k == 'X' && !served) v.push_back({-(long long)g.houses, g.id});  // 3d: X, V the biggest first
             }
             std::sort(v.begin(), v.end());
             const size_t colon = spec.find(':');
@@ -2602,16 +2614,29 @@ int main(int argc, char** argv) {
                 out.push_back(a);
               }
             }
-          } else if (k == 'A') {
+          } else if (k == 'A' || k == 'B') {
             // 3d: A[<good>]:<min>: the towns with an open ask (of that good) no train brings to yet: a served town's
-            // first, then the invitation; the least still to come first, then the nearest the reference
+            // first, then the invitation; the least still to come first, then the nearest the reference.
+            // B[<good>]:<min>: the same towns, while no town passengers come to is a city (the gate's "a served
+            // city", rule 19's served) the ones passengers come to first (a blocked one after the others), the biggest
+            // first (a player who wants a city for the gate); as A once one is
             const size_t colon = spec.find(':');
+            std::map<uint32_t, int64_t> pin;  // a blocked town (no plot, no street) after the others: it cannot grow
+            for (const wb::TownGrowth& g : wb::town_growths(sim))
+              pin[g.id] = g.passengers_in <= 0 ? 0 : g.blocked ? 1 : 2;
+            bool city = false;
+            for (const wb::TownGrowth& g : wb::town_growths(sim))
+              city = city || (g.passengers_in > 0 && g.houses >= uint32_t(wb::kCityHouses));
             const std::string gk = spec.substr(1, colon == std::string::npos ? std::string::npos : colon - 1);
             const int min = colon == std::string::npos ? 1 : std::atoi(spec.c_str() + colon + 1);
             std::vector<std::pair<std::pair<int, long long>, uint32_t>> v;
             for (const wb::AskView& a : wb::asks(sim)) {
               if (!a.trains.empty() || (!gk.empty() && gk != wb::good_key(a.good))) continue;
-              v.push_back({{a.invitation ? 1 : 0, (long long)(a.amount - a.come) * 1000 + cheb(a.centre, ref)}, a.town});
+              const wb::Town* tw = sim.town(a.town);
+              const long long big = k == 'B' && !city && tw
+                                        ? ((2 - pin[a.town]) * 100000 + 100000 - (long long)tw->houses) * 100000
+                                        : 0;
+              v.push_back({{a.invitation ? 1 : 0, big + (long long)(a.amount - a.come) * 1000 + cheb(a.centre, ref)}, a.town});
             }
             std::sort(v.begin(), v.end());
             for (const auto& [score, id] : v) {

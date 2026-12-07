@@ -80,6 +80,8 @@ until giftleft 0 0 300
 speed 1
 expect gift_left_min 0
 # ---- a demand save (format 9) through the save window, and loaded again from the menu ----
+close
+wait 4
 xkey Escape
 wait 8
 xmouse ui:saves_save

@@ -11,10 +11,11 @@ head = """# Step 3d: the pace of the whole first age on a demand map at normal s
 # any mine to the coal line's ironworks, looked at once a minute); a
 # third camp for the sawmill before any ask train and a fourth once the coal line runs (timber is what towns ask),
 # another pit whenever the engines burn more coal than comes in (age-pace.txt's habit, checked once a minute), once
-# Passenger service is open and no town passengers come to is a city, the biggest town without passengers linked to
-# the nearest town (the gate's "a served city" is rule 19's served: passengers come), and a player who serves asks: once a game minute, when a town asks for a
-# good no train brings to it and the stock holds 300 timber, a line from the nearest fed works of that good to the
-# town (while no town passengers come to is a city, those towns first, a blocked one last, and the biggest first;
+# Passenger service is open and no served town is a city, the biggest town without passengers linked to the nearest
+# town (s3d-core-b: on a demand map the gate's "a served city" is a town a station serves, goods or people), and a
+# player who serves asks: once a game minute, when a town asks for a good no train brings to it and the stock holds
+# 300 timber, a line from the nearest fed works of that good to the town (while no served town is a city, the served
+# towns first, a blocked or hemmed-in one last, and the biggest first;
 # then the least still to come; a served town before the invitation) and a tank engine with three
 # wagons. The model's lines never join, so a train is never moved to another town: a train whose town asks
 # for another good shuttles on, full, until it asks its good again (tank engines burn nothing).

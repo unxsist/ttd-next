@@ -53,6 +53,9 @@ struct AskView {
   bool waits = false;        // the town is at its room and waits for this ask: the red edge
   uint32_t number = 1;       // the town's how-manyth ask (1: its first)
   uint64_t opened_tick = 0;  // tick + 1 it opened
+  // s3d-core-b: the town has no plot or street left for its next gift: this ask stays open and is met as usual (its
+  // houses are built when there is room), but no ask opens after it until the town is free (TownGrowth::hemmed_in)
+  bool hemmed_in = false;
   std::vector<uint32_t> stations;  // stations that serve the town (a station takes the asked good for it), by id
   std::vector<uint32_t> trains;    // trains whose orders stop at one of them and that have a wagon for the good, by id
 };

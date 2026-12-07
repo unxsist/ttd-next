@@ -45,8 +45,8 @@ std::vector<uint8_t> served_towns(const State& s) {
   }
   return v;
 }
-// The invitation: the town without a station nearest the middle of the company's stations (ties: the lower id); 0
-// while the company has no station or every town is served.
+// The invitation: the town without a station nearest the middle of the company's stations (ties: the lower id), not
+// one hemmed in (s3d-core-b: it could take no gift); 0 while the company has no station or every town is served.
 uint32_t find_invitation(const State& s, const std::vector<uint8_t>& served) {
   int64_t sx = 0, sy = 0, n = 0;
   for (const auto& [sid, tiles] : s.station_tiles) {
@@ -59,7 +59,7 @@ uint32_t find_invitation(const State& s, const std::vector<uint8_t>& served) {
   uint32_t best = 0;
   int bd = 0;
   for (size_t i = 0; i < s.towns.size(); ++i) {
-    if (served[i]) continue;
+    if (served[i] || (i < s.asks.size() && s.asks[i].hemmed)) continue;
     const Town& tw = s.towns[i];
     const int d = std::max(std::abs(tw.centre.x - mid.x), std::abs(tw.centre.y - mid.y));
     if (!best || d < bd) best = tw.id, bd = d;
@@ -81,6 +81,12 @@ bool waits(const State& s, size_t i) {
 }  // namespace
 
 bool demand_on(const State& s) { return s.opts.demand && !s.sandbox; }
+
+std::vector<uint8_t> demand_served(const State& s) { return served_towns(s); }
+bool deed_served(const State& s, size_t i, const std::vector<uint8_t>& served) {
+  if (s.opts.demand) return i < served.size() && served[i];
+  return i < s.grow.size() && s.grow[i].pass_in > 0;
+}
 
 void init_demand(State& s) {
   s.asks.assign(s.towns.size(), TownAsk{});
@@ -126,6 +132,21 @@ void demand_tick(State& s) {
     s.asks.resize(s.towns.size());
     for (size_t i = was; i < s.towns.size(); ++i) s.asks[i].room = s.towns[i].houses + kRoomExtra;
   }
+  // s3d-core-b: is the town hemmed in (no plot or street for the gift houses still to build and the next gift)? Each
+  // town is looked at every two seconds, a quarter of them each half second
+  for (size_t i = 0; i < s.towns.size(); ++i) {
+    if ((s.tick / uint64_t(kLoadStepTicks) + i) % 4 != 0) continue;
+    TownAsk& a = s.asks[i];
+    const size_t cls = std::min<size_t>(3, size_t(s.towns[i].size));
+    // (a gift house standing as a building site has its plot already)
+    const int32_t need = int32_t(a.gift_left) - (a.gift_site ? 1 : 0) + (a.open ? a.gift : kAskGift[cls]);
+    const uint8_t h = room_for_houses(s, i, need) ? 0 : 1;
+    if (h != a.hemmed) {
+      a.hemmed = h;
+      ++s.demand_rev;
+      ++s.towns_rev;
+    }
+  }
   const std::vector<uint8_t> served = served_towns(s);
   const std::vector<Good> list = askable_list(s);
   const uint32_t inv = list.empty() ? 0 : find_invitation(s, served);
@@ -139,7 +160,31 @@ void demand_tick(State& s) {
   for (size_t i = 0; i < s.towns.size(); ++i) {
     Town& tw = s.towns[i];
     TownAsk& a = s.asks[i];
-    if (!a.open && !list.empty() && (served[i] || tw.id == inv) && (!a.next_tick || s.tick + 1 >= a.next_tick)) {
+    // told: TownHemmedIn once for a town that is shown (served, or the invitation); TownFreed when it is free again
+    const bool shown = served[i] || tw.id == inv;
+    if (a.hemmed && shown && !a.hemmed_told) {
+      a.hemmed_told = 1;
+      const size_t cls = std::min<size_t>(3, size_t(tw.size));
+      ChainEvent ev;
+      ev.kind = ChainEventKind::TownHemmedIn;
+      ev.town = tw.id;
+      ev.tier = tw.size;
+      ev.tile = tw.centre;
+      ev.gift = int32_t(a.gift_left) - (a.gift_site ? 1 : 0) + (a.open ? a.gift : kAskGift[cls]);  // as checked
+      push_chain_event(s, ev);
+      ++s.demand_rev;
+    } else if (!a.hemmed && a.hemmed_told) {
+      a.hemmed_told = 0;
+      ChainEvent ev;
+      ev.kind = ChainEventKind::TownFreed;
+      ev.town = tw.id;
+      ev.tier = tw.size;
+      ev.tile = tw.centre;
+      push_chain_event(s, ev);
+      ++s.demand_rev;
+    }
+    // no new ask while hemmed in; an open one stays open and is met as usual
+    if (!a.open && !a.hemmed && !list.empty() && shown && (!a.next_tick || s.tick + 1 >= a.next_tick)) {
       const Good g = ask_good(list, tw.id, a.count);
       const size_t cls = std::min<size_t>(3, size_t(tw.size));
       const int32_t base = fine_good(g) ? kAskFine[cls] : kAskBulk[cls];
@@ -262,7 +307,7 @@ int64_t asks_met_since(const State& s, uint8_t age) {
   return s.asks_met - s.asks_at_turn[size_t(age - 2)];
 }
 
-// ---- the DMD1 block ----
+// ---- the DMD2 block ----
 
 namespace {
 void w8(std::vector<uint8_t>& b, uint32_t v) { b.push_back(uint8_t(v)); }
@@ -276,7 +321,7 @@ void w64(std::vector<uint8_t>& b, uint64_t v) {
 
 void save_demand(const State& s, std::vector<uint8_t>& b) {
   if (!s.opts.demand) return;
-  for (char c : {'D', 'M', 'D', '1'}) w8(b, uint8_t(c));
+  for (char c : {'D', 'M', 'D', '2'}) w8(b, uint8_t(c));  // s3d-core-b: DMD1 and the two hemmed-in bytes
   w32(b, uint32_t(s.asks.size()));
   for (const TownAsk& a : s.asks) {
     w32(b, a.room);
@@ -291,6 +336,8 @@ void save_demand(const State& s, std::vector<uint8_t>& b) {
     w32(b, a.gift_left);
     w8(b, a.gift_site);
     w8(b, a.stalled);
+    w8(b, a.hemmed);
+    w8(b, a.hemmed_told);
   }
   w64(b, uint64_t(s.asks_met));
   w32(b, uint32_t(s.asks_at_turn.size()));
@@ -324,7 +371,9 @@ bool load_demand(State& s, const uint8_t* p, size_t n, size_t& at) {
     for (int i = 0; i < 8; ++i) v |= uint64_t(p[at++]) << (8 * i);
     return v;
   };
-  if (u8() != 'D' || u8() != 'M' || u8() != 'D' || u8() != '1' || bad) return false;
+  if (u8() != 'D' || u8() != 'M' || u8() != 'D' || bad) return false;
+  const uint32_t version = u8();  // '1': s3d-core-a (no hemmed-in bytes: looked at again within two seconds)
+  if (bad || (version != '1' && version != '2')) return false;
   if (!s.opts.works) return false;  // demand comes with works on the map
   s.opts.demand = true;
   const uint32_t k = u32();
@@ -343,7 +392,11 @@ bool load_demand(State& s, const uint8_t* p, size_t n, size_t& at) {
     a.gift_left = u32();
     a.gift_site = uint8_t(u8());
     a.stalled = uint8_t(u8());
-    if (bad || a.good >= uint8_t(kGoodCount) || a.open > 1 || a.come < 0 || a.amount < 0) return false;
+    if (version >= '2') {
+      a.hemmed = uint8_t(u8());
+      a.hemmed_told = uint8_t(u8());
+    }
+    if (bad || a.hemmed > 1 || a.hemmed_told > 1 || a.good >= uint8_t(kGoodCount) || a.open > 1 || a.come < 0 || a.amount < 0) return false;
   }
   s.asks_met = int64_t(u64());
   const uint32_t t = u32();
@@ -379,6 +432,7 @@ AskView make_view(const Sim& sim, size_t i, bool served) {
   v.waits = detail::waits(s, i);
   v.number = a.count;
   v.opened_tick = a.opened_tick;
+  v.hemmed_in = a.hemmed != 0;
   for (const auto& [sid, tiles] : s.station_tiles) {
     (void)tiles;
     if (detail::station_town(s, sid).first == tw.id) v.stations.push_back(sid);

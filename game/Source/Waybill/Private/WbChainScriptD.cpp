@@ -63,6 +63,13 @@ bool FWbChain::ScriptExpectD(const TArray<FString>& A, bool& bOk, FString& Found
 		for (const wbg::DepotView& Dv : C.depots()) { Found += FString::Printf(TEXT("{depot %u %d,%d exit %d} "), Dv.id, Dv.x, Dv.y, int32(Dv.exit)); }
 		return true;
 	}
+	if (W == TEXT("towns_dump"))     // expect towns_dump: every town (id, name, centre, bounds, houses, room, waits, gift left)
+	{
+		bOk = true;
+		for (const FWbTown& T : TownsV) { Found += FString::Printf(TEXT("[%u %s c %d,%d tiles %d,%d-%d,%d h %d room %d waits %d gift %d] "), T.Id, *T.Name, T.Centre.X, T.Centre.Y, T.Tiles.Min.X, T.Tiles.Min.Y, T.Tiles.Max.X, T.Tiles.Max.Y, T.Houses, T.Room, T.bWaits ? 1 : 0, T.GiftLeft); }
+		Found += FString::Printf(TEXT("map %d x %d"), C.width(), C.height());
+		return true;
+	}
 	if (W == TEXT("area"))
 	{
 		bOk = true;

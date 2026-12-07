@@ -426,13 +426,13 @@ FWbRect FWbPanels::AskTicket(const FWbAgeTown& Tn, const FWbRect& Chip, float Al
 	if (St == EState::Met)
 	{
 		// met: the ink stamp over the boxes (the finished thing, never red)
-		D.Stamp(Bx0 + BoxesW * 0.5f, Cy, FMath::Min(26.0f, BoxesW + 6.0f), 0.9f);
+		D.Stamp(Bx0 + BoxesW * 0.5f, Cy, FMath::Min(22.0f, BoxesW + 4.0f), 0.8f);
 	}
 	if (St == EState::Blocked) { D.Padlock(X + 4.5f, Cy, 10.0f); }
 	else { D.IconBold(TEXT("arrow_right"), X, Cy - 4.5f, 9.0f, St == EState::Waits ? D.L.Stamp : D.L.Ink2, 0.5f); }
 	X += 9.0f + 6.0f;
 	// the gift: the houses' picture and "+6"
-	D.Picture(TEXT("pic_hamlet"), FWbRect(X, Cy - Pic * 0.5f, Pic, Pic), FWbCol(1, 1, 1, 1), St == EState::Blocked);
+	D.Picture(TEXT("pic_site"), FWbRect(X, Cy - Pic * 0.5f, Pic, Pic), FWbCol(1, 1, 1, 1), St == EState::Blocked);     // the houses it builds (the village pictures go flat this small)
 	X += Pic + 2.0f;
 	D.TextBox(X, R.Y, Th, GiftText, Nf, St == EState::Blocked ? D.L.Ink3 : D.L.Ink, R.R() - X, 0.0f);
 	D.PopXf();

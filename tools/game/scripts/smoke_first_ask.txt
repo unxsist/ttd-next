@@ -43,8 +43,11 @@ xdrag tile:80.5,44.5 tile:83.5,44.5 16
 expect exec_ok
 expect stations 4
 wait 6
-expect ask_invitation 0
+expect log_hasnt Ardir asks for 120 timber: it has no station yet
 expect log_has Ardir asks for 120 timber
+# served now; the next town without a station is the invitation
+expect asks_min 2
+expect ask_invitation 1
 # ---- the track between them ----
 tool none
 wait 4

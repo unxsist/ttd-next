@@ -1,0 +1,14 @@
+# s3d (a probe): towns on the player's maps of seed 1 and 7 (after the first timber)
+world camps 1
+world mines 1
+world works 1
+world demand 1
+newmap_player 1
+speed 1
+xfollowto first_wait 60
+speed 4
+until stock 1 1 300
+speed 1
+expect asks_dump
+expect towns_dump
+quit

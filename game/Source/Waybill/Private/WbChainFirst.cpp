@@ -649,7 +649,7 @@ void FWbChain::FillTroubles()
 				if (bDemandV)
 				{
 					uint32 Cure = 0; bool bServedCure = false;
-					for (const wbg::AskInfo& A : AsksV)
+					for (const FWbAsk& A : AsksV)
 					{
 						if (int32(A.good) != int32(V.good)) { continue; }
 						bool bOnRoute = false;

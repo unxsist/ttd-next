@@ -1893,7 +1893,7 @@ void FWbHud::TrainMark()
 void FWbPanels::AskBlock(const FWbAgeTown& T, float X, float Wd, float& Y)
 {
 	const FWbChain& Ch = Game->Chain();
-	const wbg::AskInfo* Ask = Ch.AskOfTown(T.Id);
+	const FWbAsk* Ask = Ch.AskOfTown(T.Id);
 	const FWbAskMet* Met = Ask ? nullptr : Ch.MetOf(T.Id);
 	if (!Ask && !Met) { return; }
 	const int32 Good = Ask ? int32(Ask->good) : Met->Good;
@@ -1973,7 +1973,7 @@ void FWbPanels::AskBlock(const FWbAgeTown& T, float X, float Wd, float& Y)
 		}
 	}
 	// the trains that bring it: each engine's picture and its number, a click opens the train
-	if (Ask && Ask->trains.size() > 0)
+	if (Ask && Ask->trains.Num() > 0)
 	{
 		const float Th = 26.0f;
 		float Tx = X;

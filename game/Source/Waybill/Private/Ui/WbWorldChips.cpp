@@ -364,7 +364,7 @@ FWbRect FWbPanels::AskTicket(const FWbAgeTown& Tn, const FWbRect& Chip, float Al
 	// until the next ask opens a game minute later); blocked (no plot or street left to build its gift: the boxes pale
 	// and a padlock in place of the arrow; the core's builder adds a blocked town opening no ask, this is its place).
 	const FWbChain& Ch = Game->Chain();
-	const wbg::AskInfo* Ask = Ch.AskOfTown(Tn.Id);
+	const FWbAsk* Ask = Ch.AskOfTown(Tn.Id);
 	const FWbAskMet* Met = Ask ? nullptr : Ch.MetOf(Tn.Id);
 	if (!Ask && !Met) { return FWbRect(); }
 	enum class EState : uint8 { Open, Invitation, Waits, Met, Blocked };

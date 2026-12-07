@@ -669,11 +669,11 @@ void FWbChain::UpdateDemandLog(double Now)
 	// a met ask's stamp lasts until the town's next ask opens (a game minute), and a little longer if it has none
 	for (auto It = MetV.CreateIterator(); It; ++It)
 	{
-		const wbg::AskInfo* A = AskOfTown(It.Key());
+		const FWbAsk* A = AskOfTown(It.Key());
 		if ((A && A->opened_tick > It.Value().Tick + 1) || C.tick() > It.Value().Tick + uint64(wbg::Core::ask_next_ticks()) * 3) { It.RemoveCurrent(); }
 	}
 	// every ask shown now: its goal line (the same key all along: the next ask of a town opens its line again)
-	for (const wbg::AskInfo& A : AsksV)
+	for (const FWbAsk& A : AsksV)
 	{
 		FVector P; const bool bP = TownPlace(A.town, P);
 		const FString Kt = FString::Printf(TEXT("ask_%u"), A.town);

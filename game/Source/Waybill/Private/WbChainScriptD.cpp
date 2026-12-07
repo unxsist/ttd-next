@@ -33,10 +33,10 @@ bool FWbChain::ScriptExpectD(const TArray<FString>& A, bool& bOk, FString& Found
 	if (W == TEXT("demand")) { bOk = C.demand_map() == (I(2) != 0); Found = C.demand_map() ? TEXT("demand map") : TEXT("no demand"); return true; }
 	if (W == TEXT("asks_min")) { bOk = AsksV.Num() >= I(2); Found = FString::Printf(TEXT("%d asks"), AsksV.Num()); return true; }
 	if (W == TEXT("asks_met")) { const int64 N = C.asks_met(); bOk = N >= I(2); Found = FString::Printf(TEXT("%lld met"), (long long)N); return true; }
-	if (W == TEXT("ask_invitation")) { bool b = false; for (const wbg::AskInfo& X : AsksV) { b |= X.invitation; } bOk = b == (I(2) != 0); Found = b ? TEXT("an invitation") : TEXT("none"); return true; }
-	if (W == TEXT("ask_waits")) { bool b = false; for (const wbg::AskInfo& X : AsksV) { b |= X.waits; } bOk = b == (I(2) != 0); Found = b ? TEXT("a town waits") : TEXT("none waits"); return true; }
-	if (W == TEXT("ask_come_min")) { int32 M = -1; for (const wbg::AskInfo& X : AsksV) { if (!X.invitation) { M = FMath::Max(M, X.come); } } bOk = M >= I(2); Found = FString::Printf(TEXT("%d come"), M); return true; }
-	if (W == TEXT("ask_trains_min")) { int32 M = 0; for (const wbg::AskInfo& X : AsksV) { if (!X.invitation) { M = FMath::Max(M, int32(X.trains.size())); } } bOk = M >= I(2); Found = FString::Printf(TEXT("%d trains"), M); return true; }
+	if (W == TEXT("ask_invitation")) { bool b = false; for (const FWbAsk& X : AsksV) { b |= X.invitation; } bOk = b == (I(2) != 0); Found = b ? TEXT("an invitation") : TEXT("none"); return true; }
+	if (W == TEXT("ask_waits")) { bool b = false; for (const FWbAsk& X : AsksV) { b |= X.waits; } bOk = b == (I(2) != 0); Found = b ? TEXT("a town waits") : TEXT("none waits"); return true; }
+	if (W == TEXT("ask_come_min")) { int32 M = -1; for (const FWbAsk& X : AsksV) { if (!X.invitation) { M = FMath::Max(M, X.come); } } bOk = M >= I(2); Found = FString::Printf(TEXT("%d come"), M); return true; }
+	if (W == TEXT("ask_trains_min")) { int32 M = 0; for (const FWbAsk& X : AsksV) { if (!X.invitation) { M = FMath::Max(M, int32(X.trains.Num())); } } bOk = M >= I(2); Found = FString::Printf(TEXT("%d trains"), M); return true; }
 	if (W == TEXT("gift_left_min")) { int32 M = 0; for (const FWbTown& T : TownsV) { M = FMath::Max(M, T.GiftLeft); } bOk = M >= I(2); Found = FString::Printf(TEXT("%d left"), M); return true; }
 	if (W == TEXT("owed"))
 	{
@@ -50,7 +50,7 @@ bool FWbChain::ScriptExpectD(const TArray<FString>& A, bool& bOk, FString& Found
 	if (W == TEXT("asks_dump"))
 	{
 		bOk = true;
-		for (const wbg::AskInfo& X : AsksV)
+		for (const FWbAsk& X : AsksV)
 		{
 			const FWbTown* T = Town(X.town);
 			FString Sts, Trs;
@@ -96,8 +96,8 @@ bool FWbChain::ScriptUntilD(const FString& What, uint32 A, int32 N, bool& bMet) 
 {
 	if (!Game) { return false; }
 	if (What == TEXT("asksmet")) { bMet = Game->Core().asks_met() >= N; return true; }
-	if (What == TEXT("askcome")) { bMet = false; for (const wbg::AskInfo& X : AsksV) { bMet |= !X.invitation && X.come >= N; } return true; }
-	if (What == TEXT("stalled")) { bMet = false; for (const wbg::AskInfo& X : AsksV) { bMet |= X.waits; } return true; }
+	if (What == TEXT("askcome")) { bMet = false; for (const FWbAsk& X : AsksV) { bMet |= !X.invitation && X.come >= N; } return true; }
+	if (What == TEXT("stalled")) { bMet = false; for (const FWbAsk& X : AsksV) { bMet |= X.waits; } return true; }
 	if (What == TEXT("asks")) { bMet = AsksV.Num() >= N; return true; }
 	if (What == TEXT("owed") || What == TEXT("unowed"))
 	{
@@ -111,16 +111,16 @@ bool FWbChain::ScriptUntilD(const FString& What, uint32 A, int32 N, bool& bMet) 
 
 bool FWbChain::ScriptTileD(const FString& Tok, FVector2D& Out) const
 {
-	auto Nth = [this](int32 N) -> const wbg::AskInfo* { int32 K = 0; for (const wbg::AskInfo& X : AsksV) { if (!X.invitation) { if (K++ == N) { return &X; } } } return nullptr; };
+	auto Nth = [this](int32 N) -> const FWbAsk* { int32 K = 0; for (const FWbAsk& X : AsksV) { if (!X.invitation) { if (K++ == N) { return &X; } } } return nullptr; };
 	if (Tok.StartsWith(TEXT("askinv:")))
 	{
-		for (const wbg::AskInfo& X : AsksV) { if (X.invitation) { Out = FVector2D(X.cx + 0.5, X.cy + 0.5); return true; } }
+		for (const FWbAsk& X : AsksV) { if (X.invitation) { Out = FVector2D(X.cx + 0.5, X.cy + 0.5); return true; } }
 		return false;
 	}
 	if (Tok.StartsWith(TEXT("askst:")))
 	{
-		const wbg::AskInfo* X = Nth(FCString::Atoi(*Tok.Mid(6)));
-		if (!X || X->stations.empty()) { return false; }
+		const FWbAsk* X = Nth(FCString::Atoi(*Tok.Mid(6)));
+		if (!X || X->stations.Num() == 0) { return false; }
 		const FWbSite* S = Site(EWbSiteKind::Station, X->stations[0]);
 		if (!S) { return false; }
 		Out = FVector2D((S->Tiles.Min.X + S->Tiles.Max.X) * 0.5, (S->Tiles.Min.Y + S->Tiles.Max.Y) * 0.5);
@@ -128,7 +128,7 @@ bool FWbChain::ScriptTileD(const FString& Tok, FVector2D& Out) const
 	}
 	if (Tok.StartsWith(TEXT("ask:")))
 	{
-		const wbg::AskInfo* X = Nth(FCString::Atoi(*Tok.Mid(4)));
+		const FWbAsk* X = Nth(FCString::Atoi(*Tok.Mid(4)));
 		if (!X) { return false; }
 		Out = FVector2D(X->cx + 0.5, X->cy + 0.5);
 		return true;

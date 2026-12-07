@@ -666,6 +666,17 @@ struct FWbChainLink
 /** s3c (after M16): one line of the log. A goal names the place and the good, never a button; a met
  *  goal turns into its done form; a fact or an alert says what happened and why. The text is English and is drawn
  *  through the language table (its patterns translate the names' sentences). */
+/** 3d (docs/rules/28-demand.md): a town's open ask as the core shows it (FWbAsk's fields, as plain values). */
+struct FWbAsk
+{
+	uint32 town = 0; int32 cx = 0, cy = 0; uint8 good = 1;
+	int32 amount = 0, come = 0, gift = 0;     // come 0..amount; gift: the houses it builds when met
+	bool invitation = false;                  // no station serves the town yet (dimmed)
+	bool waits = false;                       // the town waits at its room for it (the red edge)
+	uint32 number = 1; uint64 opened_tick = 0;
+	TArray<uint32> stations, trains;          // the stations that take it for the town; the trains that bring it
+};
+
 /** 3d: an ask just met (its ticket shows the stamp until the town's next ask opens). */
 struct FWbAskMet
 {
@@ -950,8 +961,8 @@ public:
 	const TArray<FWbLogLine>& Log() const { return LogV; }
 	// ---- 3d: demand (docs/rules/28-demand.md): the open asks as the core shows them, by town ----
 	bool IsDemand() const { return bDemandV; }
-	const TArray<wbg::AskInfo>& Asks() const { return AsksV; }
-	const wbg::AskInfo* AskOfTown(uint32 Town) const { for (const wbg::AskInfo& A : AsksV) { if (A.town == Town) { return &A; } } return nullptr; }
+	const TArray<FWbAsk>& Asks() const { return AsksV; }
+	const FWbAsk* AskOfTown(uint32 Town) const { for (const FWbAsk& A : AsksV) { if (A.town == Town) { return &A; } } return nullptr; }
 	/** What one wagon of the good carries (the ticket's box: one per wagon-load), 20 when no wagon carries it. */
 	int32 WagonLoad(int32 Good) const;
 	uint64 AsksRevision() const { return AsksRevV; }
@@ -1141,7 +1152,7 @@ private:
 	TMap<uint32, double> LostSinceV;         // s3c: a train without a way since (held before the log says so)
 	// 3d: demand
 	bool bDemandV = false;
-	TArray<wbg::AskInfo> AsksV;
+	TArray<FWbAsk> AsksV;
 	TMap<uint32, FWbAskMet> MetV;
 	uint64 AsksRevV = ~0ull;
 	mutable TMap<int32, int32> WagonLoadV;

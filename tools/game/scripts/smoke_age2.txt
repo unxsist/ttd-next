@@ -15,6 +15,8 @@
 #   8b. the ready save at its gate is a works map: after its turn the first lead is the clay line's two ends, pins safe
 #   7. no stand-in (package.sh checks standins.txt); F8 opens and writes
 #   tools/game/run.sh age2 tools/game/scripts/smoke_age2.txt --res 3440x1440 [--packaged]
+# 3d: M17's rules to the gate: pinned to a map without demand (older saves play those rules; the notes of step 3d)
+world demand 0
 fixture m11
 play
 speed 1

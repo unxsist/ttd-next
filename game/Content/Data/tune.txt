@@ -376,6 +376,9 @@ audio.music_earlier_w = 0.75
 # world scenery (world-game, the notes of step night-world): the new map's options (0 or 1) and how the scenery is drawn
 world.towns = 1
 world.rivers = 1
+# 3d (docs/rules/28-demand.md): towns ask for goods, a delivery to an ask is paid from the stock (needs works on the
+# map); 0: the rules of M17. Scripts get it only with `world demand 1`
+world.demand = 1
 # farm fields (night-fields, docs/rules/12-fields.md, WbFields.cpp): with towns, 0 or 1. field.saturation: the crop
 # textures' saturation (1: as painted); field.<crop>: a tint over the
 # art's crop texture (1 1 1: as painted), and the stand-in's colour multiplier without the art; field.texture_m: metres

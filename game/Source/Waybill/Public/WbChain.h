@@ -64,6 +64,7 @@ struct FWbStockChip
 	bool bFuel = false;     // engines burn this good (coal)
 	bool bLow = false;      // a fuel good that runs low: less than a few minutes of what the trains burn now (the warning)
 	bool bEmpty = false;    // a fuel good at nothing while engines want it: they crawl
+	int64 Owed = 0;         // 3d: a delivery to an ask took the stock below nothing: what is owed (Count is then below 0)
 	float BurnPerMinute = 0.0f;     // what the company's trains burn of it a minute now (0: nothing burns it)
 	float MadePerMinute = 0.0f;     // what came into the stock a minute over the last minutes
 	float MinutesLeft = -1.0f;      // Count / (burn - made) when it shrinks; -1 when it does not
@@ -275,6 +276,7 @@ enum class EWbDeedKind : uint8
 	SourcesServed = 10,     // sources of a kind served by a station (Good: what they give): "deed_sources"
 	NodesOpen = 11,         // the gate: every other node of the age open: "deed_nodes"
 	CitiesServed = 12,      // step 3: served towns of a city's size (70 houses): "deed_cities"
+	AsksMet = 13,           // 3d (rule 28): asks met since the age began: "deed_asks_met"
 };
 
 struct FWbDeed
@@ -434,6 +436,9 @@ struct FWbTown
 	TArray<FWbTownWant> Wants;
 	TArray<FWbBuildSite> Sites;     // what is being built there now
 	double GrewAt = -1e9;   // FPlatformTime::Seconds() when a house last finished
+	// 3d (rule 28), on a demand map: the houses it may reach on passengers, whether it waits there for its ask (the
+	// stall), gift houses still to be built; blocked: no plot and no street left (rule 19)
+	int32 Room = 0; bool bWaits = false; int32 GiftLeft = 0; bool bBlocked = false;
 	double TierAt = -1e9;   // ... when it last rose a tier (the celebration)
 	FIntPoint GrewTile = FIntPoint(-1, -1);  // where that house stands
 	bool bLit = false;      // a station being placed would serve this town (its label or chip lights up)
@@ -661,6 +666,13 @@ struct FWbChainLink
 /** s3c (after M16): one line of the log. A goal names the place and the good, never a button; a met
  *  goal turns into its done form; a fact or an alert says what happened and why. The text is English and is drawn
  *  through the language table (its patterns translate the names' sentences). */
+/** 3d: an ask just met (its ticket shows the stamp until the town's next ask opens). */
+struct FWbAskMet
+{
+	int32 Good = -1, Amount = 0, Gift = 0;
+	uint64 Tick = 0;        // the game tick it was met
+};
+
 struct FWbLogLine
 {
 	FString Key;                // stable: "b_camp", "train_2_waits", "node_7" ...
@@ -758,6 +770,7 @@ struct FWbTrainTrouble
 	// the cure
 	int32 CureWorksKind = -1;   // StuckGoods: FWbWorksKind::Index of the works that takes the good (the sawmill)
 	uint32 CureStation = 0;     // ... the station on its orders it goes beside
+	uint32 CureTown = 0;        // 3d: StuckGoods on a demand map: a town elsewhere that asks for the good
 	uint8 CureWagon = 0xFF;     // NothingToCarry: the vehicle kind to buy (the log wagon); 0xFF none
 	double Since = 0.0;         // FPlatformTime::Seconds() since when it holds
 	bool bShown = false;        // held long enough to be told (a train being set up is not nagged at)
@@ -935,6 +948,15 @@ public:
 	const FWbGuide& GuideFull() const { return GuideFullV; }
 	/** s3c: the log (oldest first) and how many research things are new to the player (the research button's count). */
 	const TArray<FWbLogLine>& Log() const { return LogV; }
+	// ---- 3d: demand (docs/rules/28-demand.md): the open asks as the core shows them, by town ----
+	bool IsDemand() const { return bDemandV; }
+	const TArray<wbg::AskInfo>& Asks() const { return AsksV; }
+	const wbg::AskInfo* AskOfTown(uint32 Town) const { for (const wbg::AskInfo& A : AsksV) { if (A.town == Town) { return &A; } } return nullptr; }
+	/** What one wagon of the good carries (the ticket's box: one per wagon-load), 20 when no wagon carries it. */
+	int32 WagonLoad(int32 Good) const;
+	uint64 AsksRevision() const { return AsksRevV; }
+	/** The ask a town met last, while its next has not opened yet (the ticket's stamp); null otherwise. */
+	const FWbAskMet* MetOf(uint32 Town) const { return MetV.Find(Town); }
 	int32 ResearchNews() const { return ResearchNewsV; }
 	uint64 LogSerial() const { return LogSerialV; }
 	/** s3c: a refused command's reason, into the log (UWbGame::Exec). */
@@ -1025,6 +1047,10 @@ public:
 	TMap<FString, int32> PlanAxis3;     // step 4a: a planned station's platforms' axis (chain axis3)
 	TMap<FString, TArray<FWbGuideCmd>> PlanCmds3;     // step 4a: a planned line's corner and leg (chain lay3)
 	bool ScriptExpect3(const TArray<FString>& A, bool& bOk, FString& Found) const;
+	// 3d: demand's script words (WbChainScriptD.cpp)
+	bool ScriptExpectD(const TArray<FString>& A, bool& bOk, FString& Found) const;
+	bool ScriptUntilD(const FString& What, uint32 A, int32 N, bool& bMet) const;
+	bool ScriptTileD(const FString& Tok, FVector2D& Out) const;
 	/** A place token: camp:<n>, works:<n>, plan:<name> (map tiles, the tile's middle). */
 	bool ScriptTile(const FString& Tok, FVector2D& Out) const;
 	/** `until <what> A N SECONDS` of the chain: stock GOOD N, load TRAIN N, waiting STATION N, node NODE 0, made 0 N;
@@ -1113,6 +1139,15 @@ private:
 	TSet<uint32> NodesOpenSeenV;             // s3c: nodes the log has announced as open
 	int32 ResearchNewsV = 0;                 // s3c: nodes opened since the research screen was last open (+1 when one can be chosen)
 	TMap<uint32, double> LostSinceV;         // s3c: a train without a way since (held before the log says so)
+	// 3d: demand
+	bool bDemandV = false;
+	TArray<wbg::AskInfo> AsksV;
+	TMap<uint32, FWbAskMet> MetV;
+	uint64 AsksRevV = ~0ull;
+	mutable TMap<int32, int32> WagonLoadV;
+	uint64 LogEventSeqV = 0; bool bLogEventsPrimedV = false;     // the core's events the log has read (3d's kinds)
+	bool bAskToldV = false;                  // the first ask's "how" line was said
+	void UpdateDemandLog(double Now);
 	// s3c-c (the newcomer's stop at the signals step): when each train was last seen held (in its depot, started, or
 	// waiting with a reason) and since when it runs clear of its depot; a line turns "runs again" only after a while
 	int32 LogReopenedV = 0;                  // lines that went from done back to open (scripts: no flipping)

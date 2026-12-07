@@ -1,0 +1,68 @@
+# Dutch for step 3d: demand (towns ask; the notes of step 3d-demand). The log's lines (Source/Waybill/Private/WbChainLog.cpp),
+# the ticket's hover (Ui/WbWorldChips.cpp), the town card's ask (Ui/WbDock.cpp), the stock owing, the train's trouble.
+# The player's word for an ask is the verb: "Lindach vraagt 120 hout".
+
+en: {1} asks for {2#} {3}
+nl: {1} vraagt {2} {3}
+
+en: {1} asks for {2#} {3}: it has no station yet
+nl: {1} vraagt {2} {3}: er is nog geen station
+
+en: {1} has its {2}: {3#} houses
+nl: {1} heeft zijn {2}: {3} huizen
+
+en: {1} has its {2}
+nl: {1} heeft zijn {2}
+
+en: {1} has stopped growing: it waits for {2}
+nl: {1} groeit niet meer: het wacht op {2}
+
+en: {1} grows again
+nl: {1} groeit weer
+
+en: {1} has no room left to build
+nl: {1} heeft geen ruimte meer om te bouwen
+
+en: Towns ask for goods and grow on them: a station at {1}, and a train with {2} wagons that stops there
+nl: Plaatsen vragen goederen en groeien ervan: een station in {1}, en een trein met wagons voor {2} die daar stopt
+
+en: The stock owes {1#} {2}: what the works make fills it first, building waits
+nl: De voorraad is {1} {2} schuldig: wat de bedrijven maken vult dat eerst aan, bouwen wacht
+
+en: The stock owes {1#} {2}: building waits until the works fill it
+nl: De voorraad is {1} {2} schuldig: bouwen wacht tot de bedrijven dat aanvullen
+
+en: The stock owes no {1} any more
+nl: De voorraad is geen {1} meer schuldig
+
+en: Waiting for {1}: the stock owes {2#} first
+nl: Wachten op {1}: de voorraad is eerst {2} schuldig
+
+en: Train {1#} carries {2} that no place on its route asks for now: {3} asks for it
+nl: Trein {1} vervoert {2} waar nu geen plaats op zijn route om vraagt: {3} vraagt erom
+
+# the town card's ask
+en: One box a wagon-load ({1#})
+nl: Eén vakje per wagonlading ({1})
+
+en: It gives {1#} houses, and the town grows a size
+nl: Het geeft {1} huizen, en de plaats wordt een maat groter
+
+en: It gives {1#} houses
+nl: Het geeft {1} huizen
+
+en: It has stopped growing: it waits for {1}
+nl: Het groeit niet meer: het wacht op {1}
+
+en: No station serves it yet
+nl: Er is nog geen station
+
+en: It counts for {1}: asks met
+nl: Het telt voor {1}: vervulde vragen
+
+en: No train brings {1} here yet
+nl: Nog geen trein brengt hier {1}
+
+# the research deed
+en: Asks met
+nl: Vervulde vragen

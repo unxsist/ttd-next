@@ -1895,6 +1895,17 @@ void FWbPanels::AskBlock(const FWbAgeTown& T, float X, float Wd, float& Y)
 	const FWbChain& Ch = Game->Chain();
 	const FWbAsk* Ask = Ch.AskOfTown(T.Id);
 	const FWbAskMet* Met = Ask ? nullptr : Ch.MetOf(T.Id);
+	// round two: a town hemmed in says why in one line (with an ask open or between asks)
+	const bool bHemmed = (Ask && Ask->hemmed_in) || (T.bHemmedIn && T.Stations.Num() > 0);
+	if (bHemmed && !Ask && !Met)
+	{
+		D.Leader(X, X + Wd, Y);
+		Y += 10.0f;
+		Pic(TEXT("pic_site"), FWbRect(X, Y, 30.0f, 30.0f), 0.7f, true, true);
+		D.TextBox(X + 38.0f, Y, 30.0f, TEXT("No land left to build on: track or a station hems it in"), D.L.Name(12.0f), D.L.Ink2, Wd - 38.0f, 0.0f);
+		Y += 30.0f + 8.0f;
+		return;
+	}
 	if (!Ask && !Met) { return; }
 	const int32 Good = Ask ? int32(Ask->good) : Met->Good;
 	const int32 Amount = Ask ? Ask->amount : Met->Amount, Come = Ask ? Ask->come : Met->Amount, Gift = Ask ? Ask->gift : Met->Gift;
@@ -1946,8 +1957,13 @@ void FWbPanels::AskBlock(const FWbAgeTown& T, float X, float Wd, float& Y)
 		if (Met && T.GiftLeft > 0) { D.TextBox(X + Wd - 80.0f, Y, Ps, FString::Printf(TEXT("+%d"), T.GiftLeft), D.L.Number(13.0f), D.L.Accent, 80.0f, 1.0f); }
 		Y += Ps + 6.0f;
 	}
-	// the stall, the invitation: in words (red only for the stall)
-	if (Ask && (Ask->waits || T.bWaits) && !Ask->invitation)
+	// the stall, the invitation, no land: in words (red only for the stall)
+	if (bHemmed)
+	{
+		D.TextBox(X, Y, 18.0f, TEXT("No land left to build on: track or a station hems it in"), D.L.Name(12.0f), D.L.Ink2, Wd, 0.0f);
+		Y += 20.0f;
+	}
+	else if (Ask && (Ask->waits || T.bWaits) && !Ask->invitation)
 	{
 		D.TextBox(X, Y, 18.0f, FString::Printf(TEXT("It has stopped growing: it waits for %s"), *Gd->Name.ToLower()), D.L.Name(12.0f), D.L.Stamp, Wd, 0.0f);
 		Y += 20.0f;

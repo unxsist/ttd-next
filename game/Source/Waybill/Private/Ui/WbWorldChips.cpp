@@ -366,13 +366,37 @@ FWbRect FWbPanels::AskTicket(const FWbAgeTown& Tn, const FWbRect& Chip, float Al
 	const FWbChain& Ch = Game->Chain();
 	const FWbAsk* Ask = Ch.AskOfTown(Tn.Id);
 	const FWbAskMet* Met = Ask ? nullptr : Ch.MetOf(Tn.Id);
-	if (!Ask && !Met) { return FWbRect(); }
+	// round two (s3d-core-b): a town a station serves with no room for its next gift opens no new ask: its ticket says
+	// so plainly (the building site greyed and a padlock; never red: the player owes nothing), with or without an ask
+	const bool bHemmed = (Ask && Ask->hemmed_in) || (Tn.bHemmedIn && Tn.Stations.Num() > 0);
+	if (!Ask && !Met && !bHemmed) { return FWbRect(); }
 	enum class EState : uint8 { Open, Invitation, Waits, Met, Blocked };
 	EState St = EState::Open;
-	if (Met) { St = EState::Met; }
-	else if (Tn.bBlocked && !Ask->invitation) { St = EState::Blocked; }
+	if (bHemmed && (!Ask || !Ask->invitation)) { St = EState::Blocked; }
+	else if (Met) { St = EState::Met; }
 	else if (Ask->invitation) { St = EState::Invitation; }
 	else if (Ask->waits || Tn.bWaits) { St = EState::Waits; }
+	if (!Ask && !Met)
+	{
+		// hemmed in between asks: only the mark (the site greyed, the padlock), the same height as a ticket
+		const float Th0 = 26.0f, Ps = 22.0f;
+		FWbRect R0(Chip.X + Chip.W * 0.5f - 30.0f, Chip.B() + 3.0f, 60.0f, Th0);
+		if (R0.R() < 0 || R0.X > H.W || R0.B() < H.BarBottom || R0.Y > H.H || UnderPane(R0)) { return FWbRect(); }
+		D.PushXf(FVector2f(0, 0), 1.0f, FVector2f(0, 0), Alpha);
+		D.Tag(R0, D.L.Card.WithA(0.95f), D.L.Edge);
+		D.Picture(TEXT("pic_site"), FWbRect(R0.X + 6.0f, R0.Y + 2.0f, Ps, Ps), FWbCol(1, 1, 1, 1), true);
+		D.Padlock(R0.R() - 16.0f, R0.Y + Th0 * 0.5f, 12.0f);
+		D.PopXf();
+		if (bInteract)
+		{
+			const FName Id(*FString::Printf(TEXT("open_town_%u_ask"), Tn.Id));
+			H.Hit(Id, R0, false, false);
+			H.Panes.Add(R0);
+			GChipPanesNow.Add(R0);
+			Tip(Id, R0, FString::Printf(TEXT("%s has no land left to build on"), *Tn.Name), FString());
+		}
+		return R0;
+	}
 	const int32 Good = Ask ? int32(Ask->good) : Met->Good;
 	const int32 Amount = Ask ? Ask->amount : Met->Amount;
 	const int32 Come = Ask ? Ask->come : Met->Amount;
@@ -447,7 +471,7 @@ FWbRect FWbPanels::AskTicket(const FWbAgeTown& Tn, const FWbRect& Chip, float Al
 		const FString Line = St == EState::Met ? FString::Printf(TEXT("%s has its %s"), *Tn.Name, *Gd->Name.ToLower())
 			: St == EState::Invitation ? FString::Printf(TEXT("%s asks for %d %s: it has no station yet"), *Tn.Name, Amount, *Gd->Name.ToLower())
 			: St == EState::Waits ? FString::Printf(TEXT("%s has stopped growing: it waits for %s"), *Tn.Name, *Gd->Name.ToLower())
-			: St == EState::Blocked ? FString::Printf(TEXT("%s has no room left to build"), *Tn.Name)
+			: St == EState::Blocked ? FString::Printf(TEXT("%s has no land left to build on"), *Tn.Name)
 			: FString::Printf(TEXT("%s asks for %d %s"), *Tn.Name, Amount, *Gd->Name.ToLower());
 		Tip(Id, R, Line, FString());
 	}

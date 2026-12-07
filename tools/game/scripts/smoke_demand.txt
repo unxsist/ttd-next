@@ -18,6 +18,7 @@ xfollowto first_wait 60
 speed 4
 until stock 1 1 300
 speed 1
+waitsec 2
 expect asks_min 1
 # ---- 1. Ardir served: a station by the sawmill (3), one at Ardir (4), the track between, a depot (2) ----
 cmd station 66 44 69 44 0
@@ -26,12 +27,12 @@ cmd track 70 44 0 79 44
 cmd depot 73 45 3
 expect stations 4
 expect depots 2
-wait 10
+waitsec 3
 expect log_has Ardir asks for 120 timber
 speed 4
 until stock 1 130 600
 speed 1
-# its train: a tank engine, three open wagons; the stock pays the engine: what is left is soon taken below nothing
+# its train: a tank engine, three open wagons
 cmd buy 2 0
 cmd buy 2 1
 cmd buy 2 1
@@ -40,8 +41,14 @@ cmd order 2 station 3
 cmd order 2 station 4
 cmd start 2
 expect trains 2
+# once it has a load aboard the stock is taken to nothing (a test hook: the stock never goes below nothing by itself;
+# only a delivery takes it there): the delivery takes it below nothing
 speed 4
-until owed 1 1 600
+until load 2 60 300
+speed 1
+hook grant timber -100000
+speed 4
+until owed 1 1 300
 speed 1
 waitsec 1
 expect owed timber 1

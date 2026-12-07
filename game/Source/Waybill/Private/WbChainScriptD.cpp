@@ -37,6 +37,7 @@ bool FWbChain::ScriptExpectD(const TArray<FString>& A, bool& bOk, FString& Found
 	if (W == TEXT("ask_waits")) { bool b = false; for (const FWbAsk& X : AsksV) { b |= X.waits; } bOk = b == (I(2) != 0); Found = b ? TEXT("a town waits") : TEXT("none waits"); return true; }
 	if (W == TEXT("ask_come_min")) { int32 M = -1; for (const FWbAsk& X : AsksV) { if (!X.invitation) { M = FMath::Max(M, X.come); } } bOk = M >= I(2); Found = FString::Printf(TEXT("%d come"), M); return true; }
 	if (W == TEXT("ask_trains_min")) { int32 M = 0; for (const FWbAsk& X : AsksV) { if (!X.invitation) { M = FMath::Max(M, int32(X.trains.Num())); } } bOk = M >= I(2); Found = FString::Printf(TEXT("%d trains"), M); return true; }
+	if (W == TEXT("hemmed_min")) { int32 N = 0; for (const FWbTown& T : TownsV) { N += T.bHemmedIn ? 1 : 0; } bOk = N >= I(2); Found = FString::Printf(TEXT("%d hemmed in"), N); return true; }     // round two
 	if (W == TEXT("gift_left_min")) { int32 M = 0; for (const FWbTown& T : TownsV) { M = FMath::Max(M, T.GiftLeft); } bOk = M >= I(2); Found = FString::Printf(TEXT("%d left"), M); return true; }
 	if (W == TEXT("owed"))
 	{

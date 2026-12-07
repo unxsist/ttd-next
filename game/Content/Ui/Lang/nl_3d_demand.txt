@@ -20,9 +20,6 @@ nl: {1} groeit niet meer: het wacht op {2}
 en: {1} grows again
 nl: {1} groeit weer
 
-en: {1} has no room left to build
-nl: {1} heeft geen ruimte meer om te bouwen
-
 en: Towns ask for goods and grow on them: a station at {1}, and a train with {2} wagons that stops there
 nl: Plaatsen vragen goederen en groeien ervan: een station in {1}, en een trein met wagons voor {2} die daar stopt
 
@@ -66,3 +63,16 @@ nl: Nog geen trein brengt hier {1}
 # the research deed
 en: Asks met
 nl: Vervulde vragen
+
+# round two (s3d-core-b): a town with no land left to build on
+en: {1} has no land left to build on
+nl: {1} heeft geen grond meer om op te bouwen
+
+en: {1} has no land left to build on: track or a station hems it in, so it asks for nothing more
+nl: {1} heeft geen grond meer om op te bouwen: spoor of een station sluit het in, dus het vraagt niets meer
+
+en: {1} has land to build on again
+nl: {1} heeft weer grond om op te bouwen
+
+en: No land left to build on: track or a station hems it in
+nl: Geen grond meer om op te bouwen: spoor of een station sluit het in

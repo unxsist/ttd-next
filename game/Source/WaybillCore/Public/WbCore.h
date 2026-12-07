@@ -334,7 +334,8 @@ namespace wbg
 	enum ChainEv : u8 { EvFirstArrival = 0, EvFirstMade = 1, EvNodeOpened = 2, EvTownGrew = 3, EvHouseBuilt = 4, EvAgeClosed = 5, EvCoalOut = 6, EvCoalBack = 7,
 		EvSourceWoke = 8, EvSiteStarted = 9, EvHouseRebuilt = 10, EvCoalLow = 11, /* step 3 */ EvAgeBegan = 12, EvTownRedressed = 13,
 		/* 3b */ EvWorksAppeared = 14, /* step 4a (rule 27), as the core numbers them */ EvDieselLow = 15, EvDieselOut = 16, EvDieselBack = 17,
-		/* 3d (rule 28) */ EvAskOpened = 18, EvAskMet = 19, EvTownStalled = 20, EvTownReleased = 21, EvStockOwes = 22, EvStockPaid = 23 };
+		/* 3d (rule 28) */ EvAskOpened = 18, EvAskMet = 19, EvTownStalled = 20, EvTownReleased = 21, EvStockOwes = 22, EvStockPaid = 23,
+		/* 3d round two */ EvTownHemmedIn = 24, EvTownFreed = 25 };
 	/** kind: 0 first arrival of a good at a station, 1 a works' first unit, 2 a node opened. */
 	struct ChainEventInfo { u64 seq = 0, tick = 0; u8 kind = 0; u8 good = 0; u32 station = 0, works = 0, node = 0, train = 0; i32 x = 0, y = 0; u32 town = 0; u8 tier = 0; /* 2b */ u8 age = 0; i32 count = 0; /* step 3 */
 		i32 amount = 0, gift = 0; bool invitation = false; /* 3d: AskOpened/AskMet the ask's amount and gift; StockOwes what is owed */ };
@@ -357,6 +358,7 @@ namespace wbg
 		std::vector<TownWantInfo> wants; u32 wants_locked_by = 0; std::vector<u32> stations; std::vector<SiteInfo> sites;
 		u32 built = 0; u64 grew_tick = 0;
 		u32 room = 0; bool waits_for_ask = false; u32 gift_left = 0;     // 3d (rule 28): 0, false, 0 off a demand map
+		bool hemmed_in = false;     // 3d round two: no room for its next gift: no new ask opens (not rule 19's blocked)
 	};
 	/** 3d (core/include/wb/demand.h): a town's open ask as shown. good: as everywhere; come 0..amount; gift: houses when met;
 	 *  invitation: no station serves the town yet (dimmed); waits: at its room, it waits for this ask (the red edge). */
@@ -364,6 +366,7 @@ namespace wbg
 	{
 		u32 town = 0; i32 cx = 0, cy = 0; u8 good = 1; i32 amount = 0, come = 0, gift = 0; bool invitation = false, waits = false;
 		u32 number = 1; u64 opened_tick = 0; std::vector<u32> stations, trains;
+		bool hemmed_in = false;     // 3d round two: the town has no room for this ask's gift (it stays open and is met)
 	};
 	struct AgeTotalsInfo { u64 ticks = 0; std::vector<i64> made; i32 nodes_open = 0, nodes_total = 0, trains = 0, stations = 0; u32 largest_town = 0, largest_houses = 0; i64 houses_built = 0, coal_burnt = 0; };
 	/** The next step for a node (wb::NextStep): kind 0 none, 1 place a works, 2 serve a source, 3 run a train from it,

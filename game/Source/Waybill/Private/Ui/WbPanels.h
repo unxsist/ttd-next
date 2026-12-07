@@ -65,7 +65,7 @@ struct FWbAgeTown
 	float PaxPerMinute = 0.0f;
 	TArray<uint32> Stations;    // station ids
 	bool bWantsUnmet = false;   // asks for something nobody brings (the mark over the map)
-	int32 Room = 0; bool bWaits = false; int32 GiftLeft = 0; bool bBlocked = false;     // 3d: see FWbTown
+	int32 Room = 0; bool bWaits = false; int32 GiftLeft = 0; bool bBlocked = false; bool bHemmedIn = false;     // 3d: see FWbTown
 };
 struct FWbAgeTree
 {

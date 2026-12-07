@@ -866,6 +866,7 @@ namespace wbg
 		AskInfo o;
 		o.town = a.town; o.cx = a.centre.x; o.cy = a.centre.y; o.good = u8(a.good); o.amount = a.amount; o.come = a.come; o.gift = a.gift;
 		o.invitation = a.invitation; o.waits = a.waits; o.number = a.number; o.opened_tick = a.opened_tick; o.stations = a.stations; o.trains = a.trains;
+		o.hemmed_in = a.hemmed_in;
 		return o;
 	}
 	std::vector<AskInfo> Core::asks() const { std::vector<AskInfo> o; for (const wb::AskView& a : wb::asks(impl->sim)) { o.push_back(AskOf(a)); } return o; }
@@ -1026,7 +1027,7 @@ namespace wbg
 			x.wants_locked_by = g.wants_locked_by; x.stations = g.stations;
 			for (const wb::SiteView& s : g.sites) { x.sites.push_back(SiteInfo{ s.tile.x, s.tile.y, u8(s.kind), u8(s.house), u8(s.facing), s.progress, s.ticks_left, s.started_tick }); }
 			x.built = g.built; x.grew_tick = g.grew_tick;
-			x.room = g.room; x.waits_for_ask = g.waits_for_ask; x.gift_left = g.gift_left;     // 3d
+			x.room = g.room; x.waits_for_ask = g.waits_for_ask; x.gift_left = g.gift_left; x.hemmed_in = g.hemmed_in;     // 3d
 			o.push_back(x);
 		}
 		return o;

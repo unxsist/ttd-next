@@ -661,6 +661,15 @@ void FWbChain::UpdateDemandLog(double Now)
 		{
 			LogDone(FString::Printf(TEXT("stall_%u"), E.town), FString::Printf(TEXT("%s grows again"), *TownName(E.town)));
 		}
+		else if (E.kind == wbg::EvTownHemmedIn)
+		{
+			// round two: plain, not red (nothing is owed by the player); what to do: give it land
+			LogPut(FString::Printf(TEXT("hemmed_%u"), E.town), FString::Printf(TEXT("%s has no land left to build on: track or a station hems it in, so it asks for nothing more"), *TownName(E.town)), false, false, bP ? &P : nullptr);
+		}
+		else if (E.kind == wbg::EvTownFreed)
+		{
+			LogDone(FString::Printf(TEXT("hemmed_%u"), E.town), FString::Printf(TEXT("%s has land to build on again"), *TownName(E.town)));
+		}
 		else if (E.kind == wbg::EvStockPaid)
 		{
 			LogDone(FString::Printf(TEXT("owes_%d"), int32(E.good)), FString::Printf(TEXT("The stock owes no %s any more"), *GoodWord(E.good)));

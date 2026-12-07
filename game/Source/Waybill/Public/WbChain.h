@@ -439,6 +439,7 @@ struct FWbTown
 	// 3d (rule 28), on a demand map: the houses it may reach on passengers, whether it waits there for its ask (the
 	// stall), gift houses still to be built; blocked: no plot and no street left (rule 19)
 	int32 Room = 0; bool bWaits = false; int32 GiftLeft = 0; bool bBlocked = false;
+	bool bHemmedIn = false;     // 3d round two: no room for its next gift: it opens no new ask until freed
 	double TierAt = -1e9;   // ... when it last rose a tier (the celebration)
 	FIntPoint GrewTile = FIntPoint(-1, -1);  // where that house stands
 	bool bLit = false;      // a station being placed would serve this town (its label or chip lights up)
@@ -675,6 +676,7 @@ struct FWbAsk
 	bool waits = false;                       // the town waits at its room for it (the red edge)
 	uint32 number = 1; uint64 opened_tick = 0;
 	TArray<uint32> stations, trains;          // the stations that take it for the town; the trains that bring it
+	bool hemmed_in = false;                   // round two: no room for its gift (it stays open and is met; no next ask)
 };
 
 /** 3d: an ask just met (its ticket shows the stamp until the town's next ask opens). */

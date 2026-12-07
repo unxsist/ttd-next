@@ -215,7 +215,7 @@ void FWbChain::Fill()
 		{
 			FWbAsk X;
 			X.town = A.town; X.cx = A.cx; X.cy = A.cy; X.good = A.good; X.amount = A.amount; X.come = A.come; X.gift = A.gift;
-			X.invitation = A.invitation; X.waits = A.waits; X.number = A.number; X.opened_tick = A.opened_tick;
+			X.invitation = A.invitation; X.waits = A.waits; X.number = A.number; X.opened_tick = A.opened_tick; X.hemmed_in = A.hemmed_in;
 			for (uint32 Sx : A.stations) { X.stations.Add(Sx); }
 			for (uint32 Tx : A.trains) { X.trains.Add(Tx); }
 			AsksV.Add(MoveTemp(X));

@@ -21,4 +21,6 @@ expect depots 2
 waitsec 3
 expect asks_dump
 expect towns_dump
+expect area 26 52 62 76
+expect area 76 24 99 48
 quit

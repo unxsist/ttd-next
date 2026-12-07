@@ -106,6 +106,7 @@ bool FWbChain::ScriptUntilD(const FString& What, uint32 A, int32 N, bool& bMet) 
 	if (What == TEXT("askcome")) { bMet = false; for (const FWbAsk& X : AsksV) { bMet |= !X.invitation && X.come >= N; } return true; }
 	if (What == TEXT("stalled")) { bMet = false; for (const FWbAsk& X : AsksV) { bMet |= X.waits; } return true; }
 	if (What == TEXT("asks")) { bMet = AsksV.Num() >= N; return true; }
+	if (What == TEXT("giftleft")) { int32 M = 0; for (const FWbTown& T : TownsV) { M = FMath::Max(M, T.GiftLeft); } bMet = M <= N; return true; }     // until giftleft 0 N SEC: every town has at most N gift houses still to build
 	if (What == TEXT("owed") || What == TEXT("unowed"))
 	{
 		int64 Owed = 0;

@@ -1062,6 +1062,7 @@ public:
 	bool ScriptExpectD(const TArray<FString>& A, bool& bOk, FString& Found) const;
 	bool ScriptUntilD(const FString& What, uint32 A, int32 N, bool& bMet) const;
 	bool ScriptTileD(const FString& Tok, FVector2D& Out) const;
+	bool ScriptWay(uint32 StA, uint32 StB, FString& OutWhy);     // WbChainFirst.cpp: a line as the guide plans it
 	/** A place token: camp:<n>, works:<n>, plan:<name> (map tiles, the tile's middle). */
 	bool ScriptTile(const FString& Tok, FVector2D& Out) const;
 	/** `until <what> A N SECONDS` of the chain: stock GOOD N, load TRAIN N, waiting STATION N, node NODE 0, made 0 N;

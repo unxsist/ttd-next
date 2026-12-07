@@ -454,6 +454,14 @@ bool FWbChain::ScriptRun(const TArray<FString>& A, FString& OutError)
 		else if (Arg == TEXT("close")) { bResearchOpen = false; }
 		return true;
 	}
+	if (C == TEXT("way") && A.Num() > 2)
+	{
+		// 3d: `way STA STB` builds a line between two stations as the guide plans one (WayBetween), command by command;
+		// scripts that need a long line laid without a mouse (smoke_demand's passenger and timber lines)
+		FString Why;
+		if (!ScriptWay(uint32(FCString::Atoi(*A[1])), uint32(FCString::Atoi(*A[2])), Why)) { OutError = Why; }
+		return true;
+	}
 	if (C == TEXT("fixture") && A.Num() > 1)
 	{
 		// step 3: `fixture m11` loads the core's fixture save (step 2b's M11 game, five game minutes before its gate)

@@ -1724,3 +1724,18 @@ bool FWbChain::ActionFirst(const FString& Id)
 	}
 	return false;
 }
+
+bool FWbChain::ScriptWay(uint32 StA, uint32 StB, FString& OutWhy)
+{
+	// 3d (scripts only): the line between two stations the guide would plan (FWbFirstImpl::WayBetween), built command by
+	// command through the game's own Exec, as a drag of the track tool would be
+	if (!Game) { OutWhy = TEXT("way: no game"); return false; }
+	TArray<wbg::Cmd> Cmds;
+	if (!FWbFirstImpl::WayBetween(Game->Core(), StA, StB, Cmds)) { OutWhy = TEXT("way: no way between those stations"); return false; }
+	for (const wbg::Cmd& Cm : Cmds)
+	{
+		const wbg::Result R = Game->Exec(Cm);
+		if (!R.ok) { OutWhy = FString::Printf(TEXT("way: refused: %s"), UTF8_TO_TCHAR(R.text.c_str())); return false; }
+	}
+	return true;
+}

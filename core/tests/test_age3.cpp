@@ -205,7 +205,7 @@ TEST(age3_the_turn_from_the_fixture) {
   for (int k = 0; k < 1800; ++k) sim.step(), back.step();
   CHECK_EQ(back.state_hash(), sim.state_hash());
   const SaveInfo info = save_info(b);
-  CHECK(info.ok && info.format == kSaveFormat && info.age_number == 3 && info.nodes_total == 10 && info.nodes_open == 1);
+  CHECK(info.ok && info.format == 7u && info.age_number == 3 && info.nodes_total == 10 && info.nodes_open == 1);
   // the turn happens once; the third gate has no turn after it
   CHECK(testhook::open_node(sim, kNodeFourthAge));
   for (int k = 0; k < 60; ++k) sim.step();

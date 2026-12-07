@@ -37,6 +37,7 @@ void Sim::new_game(uint64_t seed, int w, int h, const MapOptions& options) {
   // 2a: woodcutters' camps after everything else, and a game instead of a sandbox (chain.cpp, mapchain.cpp)
   if (!options.camps) fresh.opts.mines = false;  // the first age comes with the first chain (age.h)
   if (!fresh.opts.mines) fresh.opts.works = false;  // 3b: works on the map come with the ages
+  if (!fresh.opts.works) fresh.opts.demand = false;  // 3d: demand comes with works on the map
   if (options.camps) {
     fresh.rebuild_caches();
     make_camps(fresh);
@@ -53,6 +54,7 @@ void Sim::new_game(uint64_t seed, int w, int h, const MapOptions& options) {
     }
     fresh.sandbox = false;
     init_research(fresh);
+    if (fresh.opts.demand) init_demand(fresh);  // 3d: every town's room (demand.cpp)
   }
   fresh.revision = s_ ? s_->revision + 1 : 1;
   fresh.change_log_floor = fresh.revision;  // everything changed

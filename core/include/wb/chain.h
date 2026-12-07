@@ -555,10 +555,13 @@ enum class DeedKind : uint8_t {
   NodesOpen = 9,      // `target` of the age's other nodes open (the gate: all of them)
   // 3
   ServedCities = 10,  // `target` towns the company serves (passengers set down there) with kCityHouses houses or more
+  // 3d (docs/rules/28-demand.md): only on a demand map
+  AsksMet = 11,       // `target` asks met since the age began (DeedView::since_age true)
 };
 const char* deed_key(DeedKind k);  // "deed_made", "deed_trains_running", "deed_towns_linked", "deed_stations",
                                    // "deed_trains_owned", "deed_carried", "deed_towns_served", "deed_town_houses",
-                                   // "deed_sources_served", "deed_nodes_open"; 3: "deed_served_cities"
+                                   // "deed_sources_served", "deed_nodes_open"; 3: "deed_served_cities";
+                                   // 3d: "deed_asks_met"
 struct DeedView {
   DeedKind kind = DeedKind::Made;
   Good good = Good::Timber;  // Made
@@ -698,6 +701,14 @@ enum class ChainEventKind : uint8_t {
   DieselLow = 15,
   DieselOut = 16,      // `train` the first one crawling
   DieselBack = 17,
+  // 3d (wb/demand.h, docs/rules/28-demand.md), only on a demand map:
+  AskOpened = 18,      // `town` asks for `amount` of `good`, giving `gift` houses (`invitation`: no station serves it
+                       // yet, its ticket is dimmed); `tile` its centre
+  AskMet = 19,         // `town`'s ask for `amount` of `good` is met: `gift` houses come; `tile` its centre
+  TownStalled = 20,    // `town` is at its room and waits for its ask of `good` (once, until released); `tile` its centre
+  TownReleased = 21,   // `town` grows again (its ask was met); `tile` its centre
+  StockOwes = 22,      // a delivery to `town`'s ask at `station` took the stock of `good` below nothing: `amount` owed
+  StockPaid = 23,      // what the works made filled the hole: the stock of `good` is at nothing or above again
 };
 struct ChainEvent {
   uint64_t seq = 0;
@@ -712,6 +723,10 @@ struct ChainEvent {
   // 3
   uint8_t age = 0;      // AgeBegan: the age that began
   int32_t count = 0;    // TownRedressed: houses re-dressed
+  // 3d
+  int32_t amount = 0;   // AskOpened, AskMet: the ask's amount; StockOwes: what is owed now
+  int32_t gift = 0;     // AskOpened, AskMet: the houses the ask gives
+  bool invitation = false;  // AskOpened: the town has no station yet (the dimmed ticket)
 };
 std::vector<ChainEvent> chain_events(const Sim& sim, uint64_t after_seq);
 

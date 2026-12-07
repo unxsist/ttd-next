@@ -237,6 +237,27 @@ struct TownGrow {
            a.blocked == b.blocked && a.tries == b.tries && a.grid == b.grid;
   }
 };
+// 3d (demand.cpp, docs/rules/28-demand.md): a town's room and ask, one per town in State::asks (the order of
+// State::towns); saved in the DMD1 block, only on a demand map.
+struct TownAsk {
+  uint32_t room = 0;          // the houses it may reach on passengers
+  uint8_t open = 0;           // an ask is open (shown when the town is served, or as the invitation)
+  uint8_t good = 0;           // Good
+  int32_t amount = 0;
+  int32_t come = 0;
+  int32_t gift = 0;           // houses
+  uint32_t count = 0;         // asks it has had opened (this one included)
+  uint64_t opened_tick = 0;   // tick + 1 the open ask opened
+  uint64_t next_tick = 0;     // tick + 1 from which its next ask may open (0: now)
+  uint32_t gift_left = 0;     // gift houses still to build
+  uint8_t gift_site = 0;      // its building site is a gift house
+  uint8_t stalled = 0;        // TownStalled was sent and TownReleased not yet
+  friend bool operator==(const TownAsk& a, const TownAsk& b) {
+    return a.room == b.room && a.open == b.open && a.good == b.good && a.amount == b.amount && a.come == b.come &&
+           a.gift == b.gift && a.count == b.count && a.opened_tick == b.opened_tick && a.next_tick == b.next_tick &&
+           a.gift_left == b.gift_left && a.gift_site == b.gift_site && a.stalled == b.stalled;
+  }
+};
 // "Recent" counts for the views (the last kRecentTicks in buckets of a game minute). Not game state, not saved.
 struct Recent {
   static constexpr int kBuckets = 5;
@@ -337,6 +358,10 @@ struct State {
   uint32_t start_camp = 0, start_works = 0;  // the camp a player begins at, the start sawmill
   uint8_t map_passes = 0;            // bit (1 << age): that age's map pass has run (1 the map maker, 2 the turn's)
   uint32_t founding_free = 0;        // bit (1 << WorksKind): a pass found no place for that kind: Founding is open for it
+  // 3d demand (docs/rules/28-demand.md): saved in the DMD1 block, only with MapOptions::demand
+  std::vector<TownAsk> asks;         // one per town (the order of State::towns)
+  int64_t asks_met = 0;              // since the game began
+  std::vector<int64_t> asks_at_turn; // per turn (into age 2, 3, ...): asks_met at the turn
 
   // ---- not saved ----
   std::vector<UndoEntry> undo, redo;
@@ -379,6 +404,12 @@ struct State {
   uint8_t coal_low = 0;              // the warning is on (the CoalLow event was sent)
   Recent diesel_burnt_recent, diesel_made_recent;  // 4a: diesel's twins (rule 27)
   uint8_t diesel_out = 0, diesel_low = 0;
+  // 3d (not saved): the town whose ask is the invitation (derived each half second), the goods whose StockOwes was
+  // sent (bit per good; set again on load from the stock), a revision for the ask views
+  uint32_t invitation = 0;
+  uint32_t owes_sent = 0;
+  uint64_t demand_rev = 1;
+  uint64_t demand_sig = 0;           // the served towns at the last half second (demand_rev bumps on a change)
   uint32_t sides_dressed = 0;  // 4a (s4a-core-e): strips the map maker levelled for a station's side (a count to read)
   mutable uint64_t people_rev = ~0ull;                 // State::revision the cache below was built for
   mutable std::map<uint32_t, std::pair<uint32_t, int32_t>> people;  // station -> (its town, houses in reach)
@@ -700,6 +731,27 @@ size_t research_node_count(const State& s);
 bool test_open_node(State& s, uint32_t id);   // chain.cpp: testhook::open_node   // chain.cpp: the nodes of this map's research in its present age
 void save_bridges(const State& s, std::vector<uint8_t>& out);   // BRG1: viaducts, only when there is one
 bool load_bridges(State& s, const uint8_t* p, size_t n, size_t& at);
+
+// ---- 3d demand (demand.cpp; docs/rules/28-demand.md) ----
+bool demand_on(const State& s);              // a demand map, not in sandbox: towns ask
+void init_demand(State& s);                  // a new demand map: every town's room
+void demand_tick(State& s);                  // every half second (age_tick, after the towns grow): asks open, stalls
+// A station's town takes an asked good: what of n it takes (0: none), paid from the stock in full (below nothing if
+// it must). test_only: only say how much.
+int32_t demand_takes(State& s, uint32_t station, Good g, int32_t n, bool test_only);
+bool town_asks_for(const State& s, uint32_t town, Good g);  // its ask is open and names g
+bool good_askable(const State& s, Good g);   // an ask may name it now (askable_goods)
+std::vector<Good> askable_list(const State& s);  // askable_goods on the state
+// towngrow.cpp's two questions: may the town start a site now (false: at its room, it waits), and is the next site a
+// gift house (then it needs no points)
+bool demand_may_grow(const State& s, size_t town_index);
+bool demand_gift_next(const State& s, size_t town_index);
+void demand_house_built(State& s, size_t town_index);   // a house of the town finished (a gift house counts down)
+void demand_turn(State& s);                  // the turn into the next age: the asks met so far are written down
+int64_t asks_met_since(const State& s, uint8_t age);
+void stock_changed(State& s, Good g);        // the stock of g changed: StockOwes / StockPaid
+void save_demand(const State& s, std::vector<uint8_t>& out);   // DMD1
+bool load_demand(State& s, const uint8_t* p, size_t n, size_t& at);
 
 template <class F> void seg_pieces(const State& s, const Seg& g, F f) {
   if (g.worm == 1) {

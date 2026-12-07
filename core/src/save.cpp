@@ -231,6 +231,7 @@ std::vector<uint8_t> save_state(const State& s) {
   save_age(s, w.b);      // 2b: the AGE1 block, only on a map with the first age (age.cpp); 3: AGE3
   save_bridges(s, w.b);  // 3: the BRG1 block, only when a viaduct stands (age2.cpp)
   save_map_works(s, w.b);  // 3b: the WKS1 block, only on a works map (mapworks.cpp)
+  save_demand(s, w.b);     // 3d: the DMD1 block, only on a demand map (demand.cpp)
   return std::move(w.b);
 }
 
@@ -427,6 +428,7 @@ bool load_state(State& s, const uint8_t* data, size_t size) {
   if (!r.bad && r.at != r.n && data[r.at] == 'A' && !load_age(n, data, size, r.at)) return false;      // 2b
   if (!r.bad && r.at != r.n && data[r.at] == 'B' && !load_bridges(n, data, size, r.at)) return false;  // 3
   if (!r.bad && r.at != r.n && data[r.at] == 'W' && !load_map_works(n, data, size, r.at)) return false;  // 3b
+  if (!r.bad && r.at != r.n && data[r.at] == 'D' && !load_demand(n, data, size, r.at)) return false;     // 3d
   // 3b: a works map keeps its research list's slots (Founding is node 22 in either age)
   if (n.opts.works && !n.nodes.empty() && n.nodes.size() != research_node_count(n)) return false;
   if (!n.opts.works && n.opts.mines && n.age >= 2 && n.nodes.size() != research_node_count(n)) return false;

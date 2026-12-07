@@ -58,6 +58,11 @@ add_test(NAME age2_first_m14 COMMAND wb_headless --seed 1 --towns 1 --rivers 1 -
 foreach(seed 1 3 7 36)
   add_test(NAME age_pace_${seed} COMMAND wb_headless --seed ${seed} --towns 1 --rivers 1 --fields 1 --camps 1 --mines 1 --works 1 --script ${CMAKE_CURRENT_SOURCE_DIR}/tests/scripts/age-pace.txt)
 endforeach()
+# 3d: the pace of the first age on a demand map (towns ask; docs/rules/28-demand.md): the natural play and a player
+# who serves asks (core/tests/scripts/gen-age-pace-demand.py makes the script); seed 7 is not run (see the script)
+foreach(seed 1 3 36)
+  add_test(NAME age_pace_demand_${seed} COMMAND wb_headless --seed ${seed} --towns 1 --rivers 1 --fields 1 --camps 1 --mines 1 --works 1 --demand 1 --script ${CMAKE_CURRENT_SOURCE_DIR}/tests/scripts/age-pace-demand.txt)
+endforeach()
 # 3: the pace of the second age after the first age's (docs/rules/24-the-second-age.md, "The pace"): every node in its
 # window, never more than 25 minutes without something to build or buy
 foreach(seed 1 3 7 36)

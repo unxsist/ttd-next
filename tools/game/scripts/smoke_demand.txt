@@ -93,6 +93,10 @@ xmouse ui:saves_pick_3
 wait 3
 xclick
 wait 10
+# s3d-c: a slot used by an earlier run under the same label asks first (overwrite?): Enter says yes; with no question
+# Enter does nothing (a second run under the same label failed here: Escape only took the question away)
+xkey Enter
+wait 10
 expect save slot_0 used
 xkey Escape
 wait 6

@@ -493,9 +493,16 @@ wait 4
 cmd start 2
 waitsec 3
 expect log pass_2 open
-expect log_has The line of train 2 has a second platform at Bramcombe now
+# s3d-c: on a demand map the sawmill's station is named after it (the core's round three): Ardir Sawmill
+expect log_has The line of train 2 has a second platform at Ardir Sawmill now
 expect log_hasnt share its line now
 expect log_hasnt Train 2 runs again
+action set_lang_nl
+wait 4
+waitsec 1
+jshot first_nl_log_works_station
+action set_lang_en
+wait 4
 expect log_reopened_max 0
 action set_lang_nl
 wait 4

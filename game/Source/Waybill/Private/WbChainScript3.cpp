@@ -384,7 +384,7 @@ bool FWbChain::ScriptRun3(const TArray<FString>& A, FString& OutError)
 		wbg::Cmd Go; Go.kind = wbg::CmdKind::StartStopTrain; Go.id = Tr; Go.flag = Arg == TEXT("stop"); Game->Exec(Go);
 		return true;
 	}
-	if (C == TEXT("fixture") && (Arg == TEXT("age2gate") || Arg == TEXT("age3")))
+	if (C == TEXT("fixture") && (Arg == TEXT("age2gate") || Arg == TEXT("age3") || Arg == TEXT("jam")))
 	{
 		// `fixture age2gate`: the core's save of seed 1 in the second age a few hundred steel short of its gate (14)
 		const std::vector<uint8> B = wbg::Core::test_fixture(TCHAR_TO_UTF8(*Arg));

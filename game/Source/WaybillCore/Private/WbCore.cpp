@@ -8,6 +8,7 @@
 #include "wb/testhooks.h"     // step 3: the scripts' test hooks
 #include "tests/save_m11_fixture.h"     // step 3: smoke_age2 loads the M11 fixture
 #include "tests/save_age2gate_fixture.h"     // step 4a: smoke_age3 loads the second age's gate
+#include "tests/save_jam_fixture.h"     // s3d-c: smoke_demand_jam loads the newcomer's jam
 
 // 1c: 1 once the core's signals are implemented (core/src/signals.cpp and friends, branch day-signals-core); until then
 // the signal functions answer "none" and signal commands are refused plainly.
@@ -1071,6 +1072,12 @@ namespace wbg
 		{
 			for (const char* l : wbt::kSaveAge2GateHex) { for (size_t i = 0; l[i] && l[i + 1]; i += 2) { b.push_back(u8(nib(l[i]) << 4 | nib(l[i + 1]))); } }
 			if (b.size() != wbt::kSaveAge2GateSize) { b.clear(); }
+			return b;
+		}
+		if (which == "jam")     // s3d-c: the newcomer's two trains face to face (s3d-core-c)
+		{
+			for (const char* l : wbt::kSaveJamHex) { for (size_t i = 0; l[i] && l[i + 1]; i += 2) { b.push_back(u8(nib(l[i]) << 4 | nib(l[i + 1]))); } }
+			if (b.size() != wbt::kSaveJamSize) { b.clear(); }
 			return b;
 		}
 		if (which != "m11") { return b; }

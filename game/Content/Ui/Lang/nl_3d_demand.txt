@@ -144,3 +144,55 @@ nl: {1} en {2}
 
 en: The trains run again
 nl: De treinen rijden weer
+
+# s3d-c (the core's round three): a works station's name already taken gets a number after the kind ("Barrek Camp 2")
+
+en: {1} Camp {2#}
+nl: {1} Kamp {2}
+
+en: {1} Sawmill {2#}
+nl: {1} Zagerij {2}
+
+en: {1} Coal Pit {2#}
+nl: {1} Kolenmijn {2}
+
+en: {1} Ore Mine {2#}
+nl: {1} Ertsmijn {2}
+
+en: {1} Ironworks {2#}
+nl: {1} IJzerfabriek {2}
+
+en: {1} Clay Pit {2#}
+nl: {1} Kleiput {2}
+
+en: {1} Brickworks {2#}
+nl: {1} Steenfabriek {2}
+
+en: {1} Steelworks {2#}
+nl: {1} Staalfabriek {2}
+
+en: {1} Oil Well {2#}
+nl: {1} Oliebron {2}
+
+en: {1} Refinery {2#}
+nl: {1} Raffinaderij {2}
+
+en: {1} Cement Works {2#}
+nl: {1} Cementfabriek {2}
+
+# s3d-c: "to depot" turns a train round itself head to head (the core's round three): the jam's cure is one act
+en: Train {1#} and train {2#} wait for each other on one track: send train {3#} to the depot. Then build a passing loop on that line
+nl: Trein {1} en trein {2} wachten op elkaar op één spoor: stuur trein {3} naar de remise. Bouw daarna een wisselspoor op die lijn
+
+en: Trains {1} wait for each other on one track: send train {2#} to the depot. Then build a passing loop on that line
+nl: Treinen {1} wachten op elkaar op één spoor: stuur trein {2} naar de remise. Bouw daarna een wisselspoor op die lijn
+
+# "to depot" refused head to head (depot_beyond_train): the other train is the one to send
+en: Train {1#} has no depot behind it, and train {2#} faces it on the way to its depot: send train {3#} to the depot
+nl: Trein {1} heeft geen remise achter zich, en trein {2} staat ervoor op de weg naar zijn remise: stuur trein {3} naar de remise
+
+en: Train {1#} has no depot behind it, and a train faces it on the way to its depot: send the other train to the depot
+nl: Trein {1} heeft geen remise achter zich, en een trein staat ervoor op de weg naar zijn remise: stuur de andere trein naar de remise
+
+en: The depot ahead lies beyond a train that faces this one, and no depot lies behind.
+nl: De remise vooruit ligt voorbij een trein die tegenover deze staat, en er ligt geen remise achter.

@@ -898,6 +898,13 @@ wbg::Result UWbGame::PanelExec(const wbg::Cmd& Cmd)
 		for (const wbg::GoodShort& Gs : R.missing) { HudPtr->ShortGoods.Add(int32(Gs.good)); }
 		HudPtr->ShortAt = FPlatformTime::Seconds();
 	}
+	else if (!R.ok && R.missing.empty() && R.key == "depot_beyond_train" && ChainPtr)
+	{
+		// s3d-c: head to head with no depot behind: which train to send instead, on the toast and in the log
+		const FString Why = ChainPtr->DepotRefusal(Cmd.id);
+		HudPtr->Toast(Why, 4.0f);
+		ChainPtr->LogRefusal(Why);
+	}
 	else if (!R.ok && R.missing.empty()) { HudPtr->Toast(FString(UTF8_TO_TCHAR(R.text.c_str())), 2.5f); }
 	else if (!FWbTools::CostText(R).IsEmpty())
 	{

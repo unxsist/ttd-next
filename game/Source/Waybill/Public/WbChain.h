@@ -974,6 +974,7 @@ public:
 	uint64 LogSerial() const { return LogSerialV; }
 	/** s3c: a refused command's reason, into the log (UWbGame::Exec). */
 	void LogRefusal(const FString& Reason);
+	FString DepotRefusal(uint32 Train) const;     // s3d-c: "to depot" refused head to head (depot_beyond_train), in the player's words: the other train is the one to send
 	/** s3c: a waiting train's reason in words (the log, the train's panel, the news): "this line can hold one train ...". */
 	FString TrainWaitReason(uint32 Train) const;
 	// ---- n5-first: trains that cannot do their job ----
@@ -1164,13 +1165,13 @@ private:
 	void UpdateDemandLog(double Now);
 	// s3d-b (the newcomer's jam): trains that wait for each other (the core's deadlock hint), the train whose turning
 	// round and sending to its depot frees the others (tried on a copy of the game), the words for the log and the cards
-	struct FJam { TArray<uint32> Trains; FIntPoint Tile = FIntPoint(0, 0); uint32 Cure = 0; bool bCureHeadsDepot = false; uint64 Rev = ~0ull; };
+	struct FJam { TArray<uint32> Trains; FIntPoint Tile = FIntPoint(0, 0); uint32 Cure = 0; uint8 CureMode = 0; uint64 Rev = ~0ull; };     // CureMode: 1 "to depot" alone, 2 turn then depot, 3 turn (heading there already)
 	TMap<FString, FJam> JamsV;
 	TMap<uint32, FString> JamTextV;          // a train in a jam: the line's words (its card says them under Start)
 	double JamAtV = 0.0;
 	double LogSettleAtV = 0.0; bool bLogSettledV = true;     // s3d-b: a loaded game: the log waits until the chain has read it
 	void UpdateJams(double Now);
-	uint32 JamCure(const TArray<uint32>& Trains, bool& bOutHeadsDepot) const;
+	uint32 JamCure(const TArray<uint32>& Trains, uint8& OutMode) const;
 	// s3c-c (the newcomer's stop at the signals step): when each train was last seen held (in its depot, started, or
 	// waiting with a reason) and since when it runs clear of its depot; a line turns "runs again" only after a while
 	int32 LogReopenedV = 0;                  // lines that went from done back to open (scripts: no flipping)

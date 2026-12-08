@@ -739,36 +739,73 @@ void FWbChain::UpdateDemandLog(double Now)
 	}
 }
 
-uint32 FWbChain::JamCure(const TArray<uint32>& Trains, bool& bOutHeadsDepot) const
+uint32 FWbChain::JamCure(const TArray<uint32>& Trains, uint8& OutMode) const
 {
-	bOutHeadsDepot = false;
-	// s3d-b (the newcomer's jam, the notes of step 3d-newcomer blocking 1): the cure is tried on a copy of the game. For each
-	// train in turn: turn it round, send it to its depot, run half a minute; the first one after which none of them
-	// waits for another any more is the cure (turning alone sends a train straight back towards its goal; sending to a
-	// depot alone picks the depot ahead, through the other train). 0: neither frees them.
+	OutMode = 0;
+	// s3d-b (the newcomer's jam, the notes of step 3d-newcomer blocking 1): the cure is tried on a copy of the game, run half
+	// a minute; the first try after which none of the trains waits for another any more is the cure. s3d-c (the core's
+	// round three: "to depot" head to head turns the train round itself when a depot lies behind it): first "to depot"
+	// alone on each train (one act), then turn round and "to depot" (a train sent there already: turn round alone, a
+	// second press would take its order back). 0: none frees them.
 	if (!Game) { return 0; }
 	const std::vector<uint8> Bytes = Game->Core().save();
-	for (uint32 X : Trains)
+	auto Freed = [&Trains](const wbg::Core& T)
 	{
-		wbg::Core T;
-		if (!T.load(Bytes)) { return 0; }
-		// a train already sent to its depot keeps that order (a second press would take it back)
-		const bool bHeads = T.train(X).status == wbg::TrainStatus::HeadingDepot;
-		wbg::Cmd Turn; Turn.kind = wbg::CmdKind::TurnRound; Turn.id = X;
-		if (!T.exec(Turn).ok) { continue; }
-		if (!bHeads) { wbg::Cmd Dep; Dep.kind = wbg::CmdKind::SendToDepot; Dep.id = X; if (!T.exec(Dep).ok) { continue; } }
-		for (int32 k = 0; k < 900; ++k) { T.step(); }
-		bool bStill = false;
-		for (const wbg::Hint& H : T.hints()) { if (H.kind != 0) { continue; } for (uint32 Tr : H.trains) { bStill |= Trains.Contains(Tr); } }
+		for (const wbg::Hint& H : T.hints()) { if (H.kind != 0) { continue; } for (uint32 Tr : H.trains) { if (Trains.Contains(Tr)) { return false; } } }
 		for (uint32 Y : Trains)
 		{
-			if (Y == X) { continue; }
 			const FString W = UTF8_TO_TCHAR(T.wait_text(Y).c_str());
-			for (uint32 Z : Trains) { bStill |= W.Contains(FString::Printf(TEXT("Train %u "), Z)); }
+			for (uint32 Z : Trains) { if (Z != Y && W.Contains(FString::Printf(TEXT("Train %u "), Z))) { return false; } }
 		}
-		if (!bStill) { bOutHeadsDepot = bHeads; return X; }
+		return true;
+	};
+	for (int32 Pass = 0; Pass < 2; ++Pass)
+	{
+		for (uint32 X : Trains)
+		{
+			wbg::Core T;
+			if (!T.load(Bytes)) { return 0; }
+			const bool bHeads = T.train(X).status == wbg::TrainStatus::HeadingDepot;
+			uint8 Mode = 0;
+			if (Pass == 0)
+			{
+				if (bHeads) { continue; }
+				wbg::Cmd Dep; Dep.kind = wbg::CmdKind::SendToDepot; Dep.id = X; if (!T.exec(Dep).ok) { continue; }
+				Mode = 1;
+			}
+			else
+			{
+				wbg::Cmd Turn; Turn.kind = wbg::CmdKind::TurnRound; Turn.id = X;
+				if (!T.exec(Turn).ok) { continue; }
+				// half a second between the two presses, as a player's hands take: the core's head-to-head check
+				// (round three) reads the trains' waits of the last tick, so a send in the turn's own tick still sees
+				// the turned train face the other and picks the depot beyond it
+				for (int32 k = 0; k < 15; ++k) { T.step(); }
+				if (!bHeads) { wbg::Cmd Dep; Dep.kind = wbg::CmdKind::SendToDepot; Dep.id = X; if (!T.exec(Dep).ok) { continue; } }
+				Mode = bHeads ? 3 : 2;
+			}
+			for (int32 k = 0; k < 900; ++k) { T.step(); }
+			if (Freed(T)) { OutMode = Mode; return X; }
+		}
 	}
 	return 0;
+}
+
+FString FWbChain::DepotRefusal(uint32 Train) const
+{
+	// s3d-c: the core refuses "to depot" with depot_beyond_train when the depot ahead lies beyond a train facing this one
+	// and none lies behind: the other train is the one to send away (the jam's cure when it is known, else the train it
+	// waits for)
+	uint32 Other = 0;
+	for (const TPair<FString, FJam>& Jp : JamsV) { if (Jp.Value.Trains.Contains(Train) && Jp.Value.Cure && Jp.Value.Cure != Train) { Other = Jp.Value.Cure; break; } }
+	if (!Other && Game)
+	{
+		const FString W = UTF8_TO_TCHAR(Game->Core().wait_text(Train).c_str());
+		int32 At = W.Find(TEXT("Train "));
+		if (At != INDEX_NONE) { Other = uint32(FCString::Atoi(*W.Mid(At + 6))); }
+	}
+	if (Other) { return FString::Printf(TEXT("Train %u has no depot behind it, and train %u faces it on the way to its depot: send train %u to the depot"), Train, Other, Other); }
+	return FString::Printf(TEXT("Train %u has no depot behind it, and a train faces it on the way to its depot: send the other train to the depot"), Train);
 }
 
 void FWbChain::UpdateJams(double Now)
@@ -791,7 +828,7 @@ void FWbChain::UpdateJams(double Now)
 		// tried again when the map changes or one of the trains' states does (sent to a depot, turned, stopped)
 		uint64 Key2 = C.revision() * 1000003ull;
 		for (uint32 Tr : Trs) { const wbg::TrainInfo Ti = C.train(Tr); Key2 = Key2 * 31ull + uint64(Ti.status) * 7ull + (Ti.stopped ? 1ull : 0ull); }
-		if (J.Rev != Key2) { J.Rev = Key2; J.Cure = JamCure(Trs, J.bCureHeadsDepot); }
+		if (J.Rev != Key2) { J.Rev = Key2; J.Cure = JamCure(Trs, J.CureMode); }
 		// the trains named: "Train 2 and train 3", "Trains 2, 3 and 5"
 		FString Names;
 		if (Trs.Num() == 2) { Names = FString::Printf(TEXT("Train %u and train %u"), Trs[0], Trs[1]); }
@@ -805,11 +842,11 @@ void FWbChain::UpdateJams(double Now)
 				else { Names += FString::Printf(TEXT(", %u"), Trs[i]); }
 			}
 		}
-		const FString Text = J.Cure && J.bCureHeadsDepot
-			? FString::Printf(TEXT("%s wait for each other on one track: turn train %u round (it is on its way to the depot already). Then build a passing loop on that line"), *Names, J.Cure)
-			: J.Cure
-			? FString::Printf(TEXT("%s wait for each other on one track: turn train %u round, then send it to the depot. Then build a passing loop on that line"), *Names, J.Cure)
-			: FString::Printf(TEXT("%s wait for each other on one track and none can go back to a depot: lay track to a depot behind one of them"), *Names);
+		FString Text;
+		if (J.Cure && J.CureMode == 1) { Text = FString::Printf(TEXT("%s wait for each other on one track: send train %u to the depot. Then build a passing loop on that line"), *Names, J.Cure); }
+		else if (J.Cure && J.CureMode == 3) { Text = FString::Printf(TEXT("%s wait for each other on one track: turn train %u round (it is on its way to the depot already). Then build a passing loop on that line"), *Names, J.Cure); }
+		else if (J.Cure) { Text = FString::Printf(TEXT("%s wait for each other on one track: turn train %u round, then send it to the depot. Then build a passing loop on that line"), *Names, J.Cure); }
+		else { Text = FString::Printf(TEXT("%s wait for each other on one track and none can go back to a depot: lay track to a depot behind one of them"), *Names); }
 		for (uint32 Tr : Trs) { JamTextV.Add(Tr, Text); }
 		const FVector P = Wb::ToUE(H.x + 0.5, H.y + 0.5, Game->GetLand() ? Game->GetLand()->SurfaceLevel(H.x + 0.5, H.y + 0.5) : 0.0);
 		LogPut(Key, Text, false, true, &P);

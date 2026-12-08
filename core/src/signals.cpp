@@ -357,7 +357,10 @@ int64_t sig_route_penalty(const State& s, const Seg& g, const Goal& goal) {
     // 2b: a busy platform of the destination costs more than the back of a path signal (10): where one platform's
     // end has a signal and the other's has no room for one, the free platform must still win
     constexpr int64_t kBusyPlatform = 30;
-    if (seg_held_by(s, g, goal.reserving)) {
+    auto held = [&](const Seg& x) {  // s3d-core-d: by the given trains only, when given
+      return goal.held_by ? seg_held_by_any(s, x, *goal.held_by) : seg_held_by(s, x, goal.reserving) != 0;
+    };
+    if (held(g)) {
       p += (at_goal ? kBusyPlatform : 10) * int64_t(U);  // track another train holds
     } else if (at_goal) {
       // 2b (signals-2): a platform of the destination with a train standing further in is a busy platform too. The
@@ -375,7 +378,7 @@ int64_t sig_route_penalty(const State& s, const Seg& g, const Goal& goal) {
             break;
           cur.x = n.x;
           cur.y = n.y;
-          if (seg_held_by(s, cur, goal.reserving)) {
+          if (held(cur)) {
             p += kBusyPlatform * int64_t(U);
             break;
           }

@@ -184,6 +184,137 @@ TEST(depot_head_to_head_no_depot_behind) {
               reason_key(o.reason), before);
 }
 
+// ---- s3d-core-d: a jam that has stood for a while ----
+
+namespace {
+bool wrecked_any(const Sim& sim) {
+  for (const auto& t : sim.state().trains)
+    if (t.wreck) return true;
+  return false;
+}
+bool any_deadlock(const Sim& sim) {
+  for (const Hint& h : hints(sim))
+    if (h.kind == HintKind::Deadlock) return true;
+  return false;
+}
+// train 1 runs its round on the line behind train 2 and is no part of the jam: out on the line it holds track that train
+// 2's way behind crosses
+bool one_out(const Sim& sim) { return train_of(sim, 1).at_station == 0 && train_of(sim, 1).depot == 0; }
+// "To depot" on train 2 pressed in `sim` (a moment of the jam): accepted, turned round, to depot 1 behind it; then it
+// gets there within three minutes with no crash and no new jam. Returns whether it waited for train 1 on the way
+bool press_frees(Sim& sim, const char* when) {
+  const detail::Seg h0 = head_seg(sim, 2);
+  CHECK(train_of(sim, 2).wait_train == 3 && train_of(sim, 3).wait_train == 2);
+  const Outcome o = sim.exec(SendToDepot{2});
+  if (!o.ok) std::printf("  jam: the press %s refused (%s)\n", when, reason_key(o.reason));
+  CHECK(o.ok);
+  CHECK_EQ(train_of(sim, 2).send_depot, 1u);
+  CHECK(!(head_seg(sim, 2) == h0));
+  bool waited_for_1 = false;
+  for (int k = 0; k < 30 * 180 && train_of(sim, 2).depot == 0; ++k) {
+    sim.step();
+    waited_for_1 = waited_for_1 || (train_of(sim, 2).wait_kind && train_of(sim, 2).wait_train == 1);
+    if (k % 30 == 0) CHECK(!wrecked_any(sim));
+  }
+  CHECK_EQ(train_of(sim, 2).depot, 1u);
+  CHECK(!wrecked_any(sim));
+  for (int k = 0; k < 30 * 30; ++k) sim.step();
+  CHECK(!any_deadlock(sim));
+  CHECK(!wrecked_any(sim));
+  return waited_for_1;
+}
+}  // namespace
+
+TEST(depot_head_to_head_a_jam_that_stood) {
+  // the press a second and ten seconds after the take-back: train 1 is out on the line behind train 2 by then, holding
+  // track train 2's way behind crosses. It is accepted all the same (s3d-core-c refused it: depot_beyond_train)
+  for (int wait : {30, 300}) {
+    Sim sim;
+    CHECK(sim.load(jam_bytes()));
+    CHECK(sim.exec(SendToDepot{2}).ok);  // taken back
+    for (int k = 0; k < wait; ++k) sim.step();
+    CHECK(one_out(sim));
+    CHECK(deadlock_of(sim, 2, 3) || wait < 600);
+    // train 3 still has no way out: its only depot lies beyond train 2
+    CHECK(sim.test(SendToDepot{3}).reason == Reason::DepotBeyondTrain);
+    const bool w = press_frees(sim, wait == 30 ? "after a second" : "after ten seconds");
+    std::printf("  jam: pressed %d s after the take-back: freed%s\n", wait / 30, w ? ", waited for train 1 on the way" : "");
+  }
+  // after train 1 has gone round and come back to its station, and once more when it is out again
+  Sim sim;
+  CHECK(sim.load(jam_bytes()));
+  CHECK(sim.exec(SendToDepot{2}).ok);
+  const uint32_t home = train_of(sim, 1).at_station;
+  CHECK(home != 0);
+  int phase = 0;  // 0: still home, 1: out, 2: back home
+  for (int k = 0; k < 30 * 60 * 10 && phase < 2; ++k) {
+    sim.step();
+    if (phase == 0 && one_out(sim)) phase = 1;
+    if (phase == 1 && train_of(sim, 1).at_station == home) phase = 2;
+  }
+  CHECK_EQ(phase, 2);
+  CHECK(deadlock_of(sim, 2, 3));  // the jam has stood minutes
+  Sim back;
+  CHECK(back.load(sim.save()));
+  press_frees(back, "with train 1 back home");
+  while (!one_out(sim)) sim.step();
+  for (int k = 0; k < 60; ++k) sim.step();
+  CHECK(one_out(sim));
+  press_frees(sim, "with train 1 out again");
+}
+
+TEST(depot_head_to_head_any_moment) {
+  // the press at every moment of train 1's round (every five seconds over four minutes): always accepted, train 2
+  // always reaches the depot behind it, never a crash or a second jam; where train 1 holds the way, train 2 waits at a
+  // signal for it as any train does. Train 3 is refused at every moment
+  Sim base;
+  CHECK(base.load(jam_bytes()));
+  CHECK(base.exec(SendToDepot{2}).ok);
+  int presses = 0, out = 0, waited = 0;
+  for (int k = 0; k <= 30 * 240; ++k) {
+    if (k % 150 == 0) {
+      Sim c;
+      CHECK(c.load(base.save()));
+      CHECK(c.test(SendToDepot{3}).reason == Reason::DepotBeyondTrain);
+      out += one_out(c) ? 1 : 0;
+      waited += press_frees(c, "in the sweep") ? 1 : 0;
+      ++presses;
+    }
+    base.step();
+  }
+  CHECK(out > 0);
+  std::printf("  jam: %d presses over four minutes, all freed (train 1 out on the line at %d, train 2 waited for it at %d)\n",
+              presses, out, waited);
+}
+
+TEST(depot_turned_then_sent_in_one_tick) {
+  // the two-step in one tick while train 1 is out (the game waited half a second between them): the turned train still
+  // carries the last tick's waits naming train 3, but its way ahead no longer runs into the jam, so "To depot" picks
+  // what the rule of before picks and does not turn it back towards train 3
+  for (int wait : {0, 30, 300}) {
+    Sim sim;
+    CHECK(sim.load(jam_bytes()));
+    CHECK(sim.exec(SendToDepot{2}).ok);
+    for (int k = 0; k < wait; ++k) sim.step();
+    CHECK(wait == 0 || one_out(sim));
+    CHECK(sim.exec(TurnRound{2}).ok);
+    CHECK(train_of(sim, 2).wait_train == 3);  // the last tick's waits
+    bool turns = true;
+    const uint32_t want = depot_of_before(sim, 2, turns);
+    CHECK(want != 0);
+    const detail::Seg h0 = head_seg(sim, 2);
+    CHECK(sim.exec(SendToDepot{2}).ok);
+    CHECK_EQ(train_of(sim, 2).send_depot, want);
+    CHECK_EQ(head_seg(sim, 2) == h0, !turns);
+    CHECK(!turns);
+    for (int k = 0; k < 30 * 180 && train_of(sim, 2).depot == 0; ++k) sim.step();
+    CHECK_EQ(train_of(sim, 2).depot, want);
+    for (int k = 0; k < 30 * 30; ++k) sim.step();
+    CHECK(!any_deadlock(sim));
+    CHECK(!wrecked_any(sim));
+  }
+}
+
 // ---- station names ----
 
 TEST(station_names_after_the_works) {

@@ -524,6 +524,8 @@ struct Goal {
   uint32_t id = 0;
   TileXY lo, hi;     // the destination's tiles' bounding box (kinds 1, 2)
   uint32_t reserving = 0;  // 1c: searching for this train's reservation: track held by other trains costs more
+  // s3d-core-d: with `reserving`, only track held by one of these trains (sorted) costs more; null: by any other train
+  const std::vector<uint32_t>* held_by = nullptr;
 };
 Goal train_goal(const State& s, const Train& tr);
 struct RouteStart {
@@ -633,6 +635,8 @@ void hold_occupy(const State& s, const Seg& g, uint32_t train);   // a train's h
 void hold_reserve(const State& s, const Seg& g, uint32_t train);
 // The train holding (standing on or reserving) g or a piece that touches or crosses it, other than `train` (0: free).
 uint32_t seg_held_by(const State& s, const Seg& g, uint32_t train, bool* reserved_only = nullptr);
+// s3d-core-d: whether one of `trains` (sorted) holds or occupies track that conflicts with the seg
+bool seg_held_by_any(const State& s, const Seg& g, const std::vector<uint32_t>& trains);
 template <class F> void seg_pieces(const State& s, const Seg& g, F f);  // (ti, piece) of the pieces a seg stands on
 // reserve.cpp
 int64_t signal_gate(State& s, Train& tr);  // distance to where the signals hold it (-1: nothing holds it)

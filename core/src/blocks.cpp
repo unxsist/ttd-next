@@ -347,4 +347,17 @@ uint32_t seg_held_by(const State& s, const Seg& g, uint32_t train, bool* reserve
   return by;
 }
 
+bool seg_held_by_any(const State& s, const Seg& g, const std::vector<uint32_t>& trains) {
+  bool hit = false;
+  auto in = [&](uint32_t id) { return id && std::binary_search(trains.begin(), trains.end(), id); };
+  seg_pieces(s, g, [&](uint32_t ti, uint8_t p) {
+    if (hit) return;
+    const HoldTile* h = hold_at(s, ti);
+    if (!h) return;
+    for (uint8_t q = 0; q < kPieceCount && !hit; ++q)
+      if (pieces_conflict(Piece(p), Piece(q)) && (in(h->occ[q]) || in(h->res[q]))) hit = true;
+  });
+  return hit;
+}
+
 }  // namespace wb::detail

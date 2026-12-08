@@ -184,6 +184,25 @@ static bool head_to_head(const State& s, const Train& tr) {
   const Train* y = s.find_train(tr.wait_train);
   return y && !y->wreck && y->wait_kind && y->wait_train == tr.id;
 }
+// s3d-core-d: the jam of train x and the train y facing it: y, and every train whose waits lead to x or to y (a train
+// queued behind either). A train that waits on none of them only passes through and is no part of it. Sorted.
+static std::vector<uint32_t> jam_trains(const State& s, uint32_t x, uint32_t y) {
+  std::vector<uint32_t> out{y};
+  for (const Train& t : s.trains) {
+    if (t.id == x || t.id == y || t.wreck) continue;
+    uint32_t at = t.wait_kind ? t.wait_train : 0;
+    for (size_t k = 0; at && k < s.trains.size(); ++k) {
+      if (at == x || at == y) {
+        out.push_back(t.id);
+        break;
+      }
+      const Train* n = s.find_train(at);
+      at = n && n->wait_kind ? n->wait_train : 0;
+    }
+  }
+  std::sort(out.begin(), out.end());
+  return out;
+}
 // The train is on its way to n.send_depot from where it stands
 static Outcome depot_sent(const State& s, Train& n, UndoEntry* e) {
   (void)s;
@@ -222,21 +241,27 @@ Outcome plan_send_to_depot(const State& s, const SendToDepot& c, UndoEntry* e) {
   RouteResult turn;  // second try: a way that turns round at a dead end
   if (!fwd.found && !bwd.found) turn = route_search(s, {RouteStart{n.path.back(), 0, 0}}, any, true);
   if (!fwd.found && !bwd.found && !turn.found) return refused(Reason::NoDepotReachable);
-  // s3d-core-c (docs/rules/09-orders-and-routes.md, "To the depot, head to head"): the way ahead held by a train that faces this
-  // one: it waits for that train and that train waits for it, and the way to the depot ahead (the plain way, else the
-  // one that turns at a dead end) runs over track another train holds, so a train already turned away from it is free
-  // again. Then a depot behind is chosen (the plain way, else one that turns at a dead end) and the train turns round
-  // at once; with none behind the command is refused.
+  // s3d-core-c, s3d-core-d (docs/rules/09-orders-and-routes.md, "To the depot, head to head"): the way ahead held by a
+  // train that faces this one: it waits for that train and that train waits for it, and the way to the depot ahead (the
+  // plain way, else the one that turns at a dead end) runs over track the jam holds (the facing train, or a train whose
+  // waits lead to either of the two); a train already turned away from it is free again, even while its waits of the
+  // last tick still name the other. Then a depot behind is chosen (the plain way, else one that turns at a dead end)
+  // whose way does not run over track the jam holds, and the train turns round at once; with none the command is
+  // refused. Track a train outside the jam holds is no part of it: that train passes, and this one waits at a signal
+  // for it as any train does.
   if (head_to_head(s, *tr)) {
     const bool ahead_turns = !fwd.found;
     const RouteResult ahead = fwd.found ? fwd : turn.found ? turn : route_search(s, {RouteStart{n.path.back(), 0, 0}}, any, true);
     if (ahead.found) {
+      const std::vector<uint32_t> jam = jam_trains(s, tr->id, tr->wait_train);
       Goal held = any;
-      held.reserving = tr->id;  // track other trains hold costs more
+      held.reserving = tr->id;
+      held.held_by = &jam;  // track the jam holds costs more
       const RouteResult fh = route_search(s, {RouteStart{n.path.back(), 0, 0}}, held, ahead_turns);
       if (!fh.found || fh.cost > ahead.cost) {
-        // behind: the plain way, else one that turns at a dead end; never one that runs over held track (a way that
-        // turns behind and comes back through the train facing it is no way out)
+        // behind: the plain way, else one that turns at a dead end; never one that runs over track the jam holds (a
+        // way that turns behind and comes back through the train facing it, or meets a train queued behind, is no
+        // way out)
         RouteResult behind = bwd;
         bool turns_behind = false;
         if (!behind.found && have_back) {

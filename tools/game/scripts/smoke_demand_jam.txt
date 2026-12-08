@@ -2,18 +2,18 @@
 # 2 and 3 face to face on a single-track branch), the core's fixture `jam` (s3d-core-c). The log names both trains in
 # one red line with the cure that works (tried on a copy of the game); the trains' cards say the same under Start; the
 # cure done by the real pointer on the card's own buttons frees them and the line turns done.
-#  A: the own "to the depot" on train 2 taken back (a script word), the game paused at that moment: "to depot" alone,
-# one press (the core turns the train round itself head to head, round three). B: the save as it is (train 2 already
-#     on its way to the depot): turn round alone. C: "to depot" on train 3, which has no depot behind it: refused, and
-#     the words name train 2 as the one to send. D: as A but five seconds on, running: the core refuses the one press
-# then (train 1 holds the way behind train 2; the notes of step 3d, s3d-c), so the line names the two-step
-#     (turn round, then to the depot), and that frees them.
+#  A: the own "to the depot" on train 2 taken back (a script word), the game running: a few seconds on, "to depot"
+# alone, one press (the core turns the train round itself head to head, rounds three and four). B: the save as it is
+#     (train 2 already on its way to the depot): turn round alone. C: "to depot" on train 3, which has no depot behind
+#     it: refused, and the words name train 2 as the one to send. D: the two-step (turn round, then to the depot) still
+#     frees them.
 #   tools/game/run.sh djam tools/game/scripts/smoke_demand_jam.txt --res 3440x1440
 # ---- A ----
 fixture jam
-speed 0
+play
+speed 1
 cmd senddepot 2
-waitsec 4
+waitsec 8
 expect log jam_2_3 open
 expect log_has Train 2 and train 3 wait for each other on one track: send train 2 to the depot
 expect log_has Then build a passing loop on that line
@@ -34,8 +34,6 @@ wait 4
 xmouse ui:train_depot
 wait 4
 xclick
-wait 4
-speed 1
 waitsec 25
 expect log jam_2_3 done
 expect log_has Train 2 and train 3 run again
@@ -87,7 +85,7 @@ play
 speed 1
 cmd senddepot 2
 waitsec 6
-expect log_has Train 2 and train 3 wait for each other on one track: turn train 2 round, then send it to the depot
+expect log_has Train 2 and train 3 wait for each other on one track: send train 2 to the depot
 chain cam log:jam_2_3 -40 26
 waitsec 2
 xmouse train:2

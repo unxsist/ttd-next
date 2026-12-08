@@ -777,10 +777,6 @@ uint32 FWbChain::JamCure(const TArray<uint32>& Trains, uint8& OutMode) const
 			{
 				wbg::Cmd Turn; Turn.kind = wbg::CmdKind::TurnRound; Turn.id = X;
 				if (!T.exec(Turn).ok) { continue; }
-				// half a second between the two presses, as a player's hands take: the core's head-to-head check
-				// (round three) reads the trains' waits of the last tick, so a send in the turn's own tick still sees
-				// the turned train face the other and picks the depot beyond it
-				for (int32 k = 0; k < 15; ++k) { T.step(); }
 				if (!bHeads) { wbg::Cmd Dep; Dep.kind = wbg::CmdKind::SendToDepot; Dep.id = X; if (!T.exec(Dep).ok) { continue; } }
 				Mode = bHeads ? 3 : 2;
 			}

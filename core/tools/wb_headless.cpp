@@ -56,6 +56,7 @@
 #include "save_m11_fixture.h"  // 3: core/tests (writefixture)
 #include "save_m14_fixture.h"  // 3b
 #include "save_age2gate_fixture.h"  // 4a
+#include "save_jam_fixture.h"  // 3d, s3d-core-c
 
 #include <algorithm>
 #include <bit>
@@ -1238,6 +1239,7 @@ int main(int argc, char** argv) {
         if (which == "m14a") unhex(wbt::kSaveM14AHex, std::size(wbt::kSaveM14AHex)), want = wbt::kSaveM14ASize;
         if (which == "m14b") unhex(wbt::kSaveM14BHex, std::size(wbt::kSaveM14BHex)), want = wbt::kSaveM14BSize;
         if (which == "age2gate") unhex(wbt::kSaveAge2GateHex, std::size(wbt::kSaveAge2GateHex)), want = wbt::kSaveAge2GateSize;
+        if (which == "jam") unhex(wbt::kSaveJamHex, std::size(wbt::kSaveJamHex)), want = wbt::kSaveJamSize;  // s3d-core-c
         std::ofstream o(f, std::ios::binary);
         o.write(reinterpret_cast<const char*>(b.data()), std::streamsize(b.size()));
         o.close();

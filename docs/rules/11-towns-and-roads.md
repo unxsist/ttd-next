@@ -66,7 +66,8 @@ no opinion of the player. They are in the save and the state hash.
   free of: "Central" (within 3 tiles of the centre), the side it lies on ("North", "South", "East", "West", by the
   larger offset), then "Halt", "Junction", "Road", "Green", "Fields", "Sidings", "Mill", "Lane"; then "<name> 2", 3, and
   so on. Further than 16 tiles from every town, the 1b name maker still names the station. The preview shows the same
-  name the build gives (no random numbers).
+  name the build gives (no random numbers). On a demand map a station at a works or a source is named after it
+  instead ("<town> Camp"): `28-demand.md`, "Station names".
 
 ## Building near a town
 

@@ -41,6 +41,15 @@ Our own rules, after the plan (section 5) and how OpenTTD behaves (`docs/mechani
 - "Send to depot": the nearest depot the train can reach, ahead or behind (it turns round if behind is shorter), or
   as a second try one it reaches by turning at a dead end. None: refused ("No depot can be reached from here"). Sending again while on the way cancels it. On arrival it
   stays inside, stopped. Its order list is kept; the current order stays.
+- **To the depot, head to head** (s3d-core-c, the decision after the newcomer's jam,
+  the notes of step 3d-newcomer; our comfort: a depot it can actually reach). When the way ahead is held by a train that
+  faces this one (each waits for the other) and the way to the depot ahead (the plain way, else the one that turns at a
+  dead end) runs over track another train holds, the train turns round at once and goes to a depot behind it (the
+  plain way, else one it reaches by turning at a dead end), in one command. A way behind that also runs over held
+  track (it turns at a dead end and comes back through the train facing it) counts as none. With no depot behind the
+  command is refused: "The depot ahead lies beyond a train that faces this one, and no depot lies behind"
+  (`depot_beyond_train`), and the train is left as it stands. A train turned round by hand first has a free way ahead:
+  it chooses as before. Everywhere else the choice is as above, unchanged.
 
 ## Start, stop, turn round
 

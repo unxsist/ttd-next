@@ -504,6 +504,7 @@ Reason crossing_check(const State& s, TileXY t, Piece p);
 constexpr int64_t kPriceRocks = 60;
 // The town names (world.cpp) and the name of a new station at tile t (stations.cpp uses it before its 1b name maker).
 std::string town_station_name(const State& s, uint32_t station_id, TileXY t);
+std::string works_station_name(const State& s, TileXY lo, TileXY hi);  // s3d-core-c: "" when not a works' station
 uint32_t nearest_town_of(const State& s, TileXY t);
 
 // trains (trains.cpp)

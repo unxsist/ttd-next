@@ -131,6 +131,8 @@ struct TurnRound {
   uint32_t train = 0;
 };
 // Go to the nearest depot it can reach and stay there, stopped. Sent again while on the way: cancelled.
+// s3d-core-c: when the way ahead is held by a train that faces this one (each waits for the other), a depot that lies
+// behind is chosen and the train turns round at once; with no depot behind it is refused (DepotBeyondTrain).
 struct SendToDepot {
   uint32_t train = 0;
 };
@@ -268,6 +270,8 @@ enum class Reason : uint8_t {
   TrainFullLong,      // "A train can have at most 22 wagons."
   WorksOfMap,         // 3b: "This works belongs to the map." (a works of the map cannot be removed)
   RearWithEngine,     // 4a: "The rear half goes with its engine." (a Swift's or Godwit's rear half)
+  // 3d, s3d-core-c: SendToDepot when a train facing this one holds the way ahead and no depot lies behind
+  DepotBeyondTrain,   // "The depot ahead lies beyond a train that faces this one, and no depot lies behind."
   Count
 };
 // One English sentence per reason; the game translates the whole sentence.

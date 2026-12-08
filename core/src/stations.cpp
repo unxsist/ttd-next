@@ -207,7 +207,8 @@ Outcome plan_build_station(const State& s, const BuildStation& c, UndoEntry* e) 
   if (!join) {
     Station st;
     st.id = id;
-    st.name = town_station_name(s, id, {(lo.x + hi.x) / 2, (lo.y + hi.y) / 2});  // world: after the nearest town
+    st.name = works_station_name(s, lo, hi);  // s3d-core-c: on a demand map a works' station after the works
+    if (st.name.empty()) st.name = town_station_name(s, id, {(lo.x + hi.x) / 2, (lo.y + hi.y) / 2});  // world: the town
     if (st.name.empty()) st.name = make_station_name(s, id);
     o.stations_added.push_back(st);
     if (e) {

@@ -795,7 +795,16 @@ void FWbChain::UpdateJams(double Now)
 		// the trains named: "Train 2 and train 3", "Trains 2, 3 and 5"
 		FString Names;
 		if (Trs.Num() == 2) { Names = FString::Printf(TEXT("Train %u and train %u"), Trs[0], Trs[1]); }
-		else { Names = TEXT("Trains "); for (int32 i = 0; i < Trs.Num(); ++i) { Names += FString::Printf(i == 0 ? TEXT("%u") : i + 1 == Trs.Num() ? TEXT(" and %u") : TEXT(", %u"), Trs[i]); } }
+		else
+		{
+			Names = TEXT("Trains ");
+			for (int32 i = 0; i < Trs.Num(); ++i)
+			{
+				if (i == 0) { Names += FString::Printf(TEXT("%u"), Trs[i]); }
+				else if (i + 1 == Trs.Num()) { Names += FString::Printf(TEXT(" and %u"), Trs[i]); }
+				else { Names += FString::Printf(TEXT(", %u"), Trs[i]); }
+			}
+		}
 		const FString Text = J.Cure && J.bCureHeadsDepot
 			? FString::Printf(TEXT("%s wait for each other on one track: turn train %u round (it is on its way to the depot already). Then build a passing loop on that line"), *Names, J.Cure)
 			: J.Cure

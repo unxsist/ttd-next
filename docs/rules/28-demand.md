@@ -111,6 +111,31 @@ size of the largest served town, served cities) and the next step that grows a t
 served stays: a town passengers come to. (s3d-core-b: on a demand map towns grow on goods, so a town that grows on
 goods alone is a served town; the pace model met a hamlet that grew to 242 houses on asks and did not count.)
 
+## Station names
+
+Built in s3d-core-c, after the newcomer's play (the notes of step 3d-newcomer: a camp's station was "Vedade" and the
+town's "Vedade Central"; a camp, a sawmill and a town were all "Ivelia..."). On a demand map a **new station whose reach
+holds a works or a source and fewer than 3 houses** (`kWorksNameHouses`) is named "<nearest town> <Kind>":
+
+| Kind | Camp, Sawmill, Coal Pit, Ore Mine, Ironworks, Clay Pit, Brickworks, Steelworks, Oil Well, Refinery, Cement Works |
+|---|---|
+
+- **Reach**: a works or a source within 3 tiles of the new platforms (rule 16's reach, as for feeding); houses within 3
+  tiles too, finished houses of any town (a building site and the square are no house).
+- **Several in reach**: the one nearest the platforms; ties go to the lower id.
+- **A works and a town**: 3 houses or more in reach, the town's name and its suffixes (rule 11), as before. A station
+  among houses serves people first; a works at a town's edge with fewer houses near is the works' station.
+- **No town near**: the nearest town at any distance (rule 11's 16 tiles do not apply). No town on the map: the kind
+  alone ("Camp").
+- **Taken**: "<town> <Kind> 2", 3 and so on.
+- **A works whose age has not come** (a clay pit in the first age) names nothing yet: the station takes the town's
+  name. **Names never change after building**: a station built before a works was founded beside it, or before its age,
+  keeps its name; a platform added to a station keeps the station's name.
+- **Old saves**: names are saved with the stations, so every station keeps the name it has. The rule follows the map's
+  switch (`MapOptions::demand`): a map without it names as rule 11 does, so every M17 map, save and golden value is as
+  it was; a station built from now on in an older demand save is named by this rule.
+- The game shows the kind in its own words (the language table's "{1} Camp" ...); the town's name stays as it is.
+
 ## Sources and works ask (from the node Workshops): NOT IN THE FIRST BUILD
 
 Not built. On a demand map the node Town supplies keeps its

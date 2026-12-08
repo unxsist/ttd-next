@@ -37,6 +37,9 @@ constexpr int64_t kDeedBridgesAsks = 4;
 constexpr int64_t kDeedIronAsks = 6;
 constexpr int64_t kDeedFoundingAsks = 8;
 constexpr int64_t kDeedGateAsks = 10;
+// s3d-core-c: a new station whose reach holds a works or a source and fewer houses than this is named after the works
+// ("<nearest town> <Kind>", docs/rules/28-demand.md, "Station names")
+constexpr int kWorksNameHouses = 3;
 
 // ---- reading ----
 

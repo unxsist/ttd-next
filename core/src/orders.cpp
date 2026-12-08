@@ -178,6 +178,28 @@ Outcome plan_turn_round(const State& s, const TurnRound& c, UndoEntry* e) {
   return done(n.id);
 }
 
+// s3d-core-c: a train and the train it waits for wait for each other (they face each other on the line)
+static bool head_to_head(const State& s, const Train& tr) {
+  if (!tr.wait_kind || !tr.wait_train) return false;
+  const Train* y = s.find_train(tr.wait_train);
+  return y && !y->wreck && y->wait_kind && y->wait_train == tr.id;
+}
+// The train is on its way to n.send_depot from where it stands
+static Outcome depot_sent(const State& s, Train& n, UndoEntry* e) {
+  (void)s;
+  n.lost = 0;
+  keep_reserved_ahead(n);  // 1c: a reserved way stays reserved (was: n.ahead.clear())
+  n.dead_end = 0;
+  if (n.stand > 0) {  // leaves the station at once
+    n.stand = 0;
+    n.at_station = 0;
+    n.load_state = 0;  // 2a
+    n.arrived = 0;
+  }
+  put(e, n);
+  return done(n.id);
+}
+
 Outcome plan_send_to_depot(const State& s, const SendToDepot& c, UndoEntry* e) {
   const Train* tr = s.find_train(c.train);
   if (!tr) return refused(Reason::NoTrain);
@@ -195,24 +217,47 @@ Outcome plan_send_to_depot(const State& s, const SendToDepot& c, UndoEntry* e) {
   const RouteResult fwd = route_search(s, {RouteStart{n.path.back(), 0, 0}}, any);
   RouteResult bwd;
   Seg back;
-  if (tail_start(s, n, back)) bwd = route_search(s, {RouteStart{back, kPenReverse, 0}}, any);
+  const bool have_back = tail_start(s, n, back);
+  if (have_back) bwd = route_search(s, {RouteStart{back, kPenReverse, 0}}, any);
   RouteResult turn;  // second try: a way that turns round at a dead end
   if (!fwd.found && !bwd.found) turn = route_search(s, {RouteStart{n.path.back(), 0, 0}}, any, true);
   if (!fwd.found && !bwd.found && !turn.found) return refused(Reason::NoDepotReachable);
+  // s3d-core-c (docs/rules/09-orders-and-routes.md, "To the depot, head to head"): the way ahead held by a train that faces this
+  // one: it waits for that train and that train waits for it, and the way to the depot ahead (the plain way, else the
+  // one that turns at a dead end) runs over track another train holds, so a train already turned away from it is free
+  // again. Then a depot behind is chosen (the plain way, else one that turns at a dead end) and the train turns round
+  // at once; with none behind the command is refused.
+  if (head_to_head(s, *tr)) {
+    const bool ahead_turns = !fwd.found;
+    const RouteResult ahead = fwd.found ? fwd : turn.found ? turn : route_search(s, {RouteStart{n.path.back(), 0, 0}}, any, true);
+    if (ahead.found) {
+      Goal held = any;
+      held.reserving = tr->id;  // track other trains hold costs more
+      const RouteResult fh = route_search(s, {RouteStart{n.path.back(), 0, 0}}, held, ahead_turns);
+      if (!fh.found || fh.cost > ahead.cost) {
+        // behind: the plain way, else one that turns at a dead end; never one that runs over held track (a way that
+        // turns behind and comes back through the train facing it is no way out)
+        RouteResult behind = bwd;
+        bool turns_behind = false;
+        if (!behind.found && have_back) {
+          behind = route_search(s, {RouteStart{back, kPenReverse, 0}}, any, true);
+          turns_behind = true;
+        }
+        if (behind.found) {
+          const RouteResult bh = route_search(s, {RouteStart{back, kPenReverse, 0}}, held, turns_behind);
+          if (!bh.found || bh.cost > behind.cost) behind.found = false;
+        }
+        if (!behind.found) return refused(Reason::DepotBeyondTrain);
+        reverse_train(s, n);
+        n.send_depot = behind.depot;
+        return depot_sent(s, n, e);
+      }
+    }
+  }
   const bool behind = bwd.found && (!fwd.found || bwd.cost < fwd.cost);
   if (behind) reverse_train(s, n);
   n.send_depot = turn.found ? turn.depot : behind ? bwd.depot : fwd.depot;
-  n.lost = 0;
-  keep_reserved_ahead(n);  // 1c: a reserved way stays reserved (was: n.ahead.clear())
-  n.dead_end = 0;
-  if (n.stand > 0) {  // leaves the station at once
-    n.stand = 0;
-    n.at_station = 0;
-    n.load_state = 0;  // 2a
-    n.arrived = 0;
-  }
-  put(e, n);
-  return done(n.id);
+  return depot_sent(s, n, e);
 }
 
 Outcome plan_add_order(const State& s, const AddOrder& c, UndoEntry* e) {

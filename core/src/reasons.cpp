@@ -107,6 +107,8 @@ constexpr ReasonRow kReasons[] = {
     {"works_of_map", "This works belongs to the map."},
     // 4a
     {"rear_with_engine", "The rear half goes with its engine."},
+    // 3d (s3d-core-c)
+    {"depot_beyond_train", "The depot ahead lies beyond a train that faces this one, and no depot lies behind."},
 };
 static_assert(sizeof(kReasons) / sizeof(kReasons[0]) == size_t(Reason::Count), "one row per reason");
 }  // namespace

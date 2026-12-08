@@ -11,6 +11,7 @@
 #include <utility>
 
 #include "state.h"
+#include "wb/demand.h"
 
 namespace wb::detail {
 
@@ -993,6 +994,51 @@ uint32_t nearest_town_of(const State& s, TileXY t) {
     }
   }
   return best;
+}
+
+// s3d-core-c (docs/rules/28-demand.md, "Station names"): on a demand map a new station whose reach holds a works or a
+// source whose age has come, and fewer than kWorksNameHouses houses, is named after it: "<nearest town> <Kind>" (the
+// nearest town at any distance; no town on the map: the kind alone), numbered from 2 when the name is taken. The
+// works nearest the platforms (ties: the lower id). Empty: name it as before (after the town).
+std::string works_station_name(const State& s, TileXY lo, TileXY hi) {
+  if (!s.opts.demand) return std::string();
+  static const char* const kKind[] = {"Camp",       "Sawmill",    "Coal Pit", "Ore Mine", "Ironworks",   "Clay Pit",
+                                      "Brickworks", "Steelworks", "Oil Well", "Refinery", "Cement Works"};
+  static_assert(sizeof(kKind) / sizeof(kKind[0]) == size_t(kWorksKindCount), "one word per works kind");
+  auto gap = [](int a0, int a1, int b0, int b1) { return std::max({b0 - a1, a0 - b1, 0}); };
+  const WorksData* best = nullptr;
+  int best_d = kReach + 1;
+  for (const WorksData& w : s.works) {  // by id: ties go to the lower id
+    if (w.kind >= kWorksKindCount || age_of_kind(WorksKind(w.kind)) > std::max<int>(1, s.age)) continue;
+    const TileXY wl = w.tile, wh{w.tile.x + w.w() - 1, w.tile.y + w.h() - 1};
+    const int d = std::max(gap(lo.x, hi.x, wl.x, wh.x), gap(lo.y, hi.y, wl.y, wh.y));
+    if (d < best_d) best_d = d, best = &w;
+  }
+  if (!best) return std::string();
+  int houses = 0;  // finished houses in the station's reach (the square is no house)
+  for (int y = std::max(0, lo.y - kReach); y <= std::min(s.h - 1, hi.y + kReach); ++y)
+    for (int x = std::max(0, lo.x - kReach); x <= std::min(s.w - 1, hi.x + kReach); ++x) {
+      const TileData& d = s.td({x, y});
+      if (d.house && d.town && !(d.house_info & kHouseSite) && d.house != uint8_t(HouseKind::Square) + 1) ++houses;
+    }
+  if (houses >= kWorksNameHouses) return std::string();
+  const TileXY mid{(lo.x + hi.x) / 2, (lo.y + hi.y) / 2};
+  const Town* closest = nullptr;
+  int closest_d = 0;
+  for (const Town& tw : s.towns) {  // by id: ties go to the lower id
+    const int d = std::max(std::abs(tw.centre.x - mid.x), std::abs(tw.centre.y - mid.y));
+    if (!closest || d < closest_d) closest = &tw, closest_d = d;
+  }
+  const std::string base = (closest ? closest->name + " " : std::string()) + kKind[best->kind];
+  auto used = [&](const std::string& n) {
+    for (const Station& st : s.stations)
+      if (st.name == n) return true;
+    return false;
+  };
+  if (!used(base)) return base;
+  for (int k = 2; k < 1000; ++k)
+    if (std::string n = base + " " + std::to_string(k); !used(n)) return n;
+  return std::string();
 }
 
 std::string town_station_name(const State& s, uint32_t station_id, TileXY t) {

@@ -1162,6 +1162,15 @@ private:
 	uint64 LogEventSeqV = 0; bool bLogEventsPrimedV = false;     // the core's events the log has read (3d's kinds)
 	bool bAskToldV = false;                  // the first ask's "how" line was said
 	void UpdateDemandLog(double Now);
+	// s3d-b (the newcomer's jam): trains that wait for each other (the core's deadlock hint), the train whose turning
+	// round and sending to its depot frees the others (tried on a copy of the game), the words for the log and the cards
+	struct FJam { TArray<uint32> Trains; FIntPoint Tile = FIntPoint(0, 0); uint32 Cure = 0; bool bCureHeadsDepot = false; uint64 Rev = ~0ull; };
+	TMap<FString, FJam> JamsV;
+	TMap<uint32, FString> JamTextV;          // a train in a jam: the line's words (its card says them under Start)
+	double JamAtV = 0.0;
+	double LogSettleAtV = 0.0; bool bLogSettledV = true;     // s3d-b: a loaded game: the log waits until the chain has read it
+	void UpdateJams(double Now);
+	uint32 JamCure(const TArray<uint32>& Trains, bool& bOutHeadsDepot) const;
 	// s3c-c (the newcomer's stop at the signals step): when each train was last seen held (in its depot, started, or
 	// waiting with a reason) and since when it runs clear of its depot; a line turns "runs again" only after a while
 	int32 LogReopenedV = 0;                  // lines that went from done back to open (scripts: no flipping)

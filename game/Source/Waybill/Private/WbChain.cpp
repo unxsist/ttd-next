@@ -131,7 +131,7 @@ FWbChain::FWbChain(UWbGame* InGame) : Game(InGame)
 
 void FWbChain::Reset()
 {
-	LogV.Reset(); BasicsV = 0; BricksV = 0; bLogPrimedV = false; bResearchToldV = false; NodesOpenSeenV.Reset(); ResearchNewsV = 0; LostSinceV.Reset(); AsksV.Reset(); MetV.Reset(); AsksRevV = ~0ull; bDemandV = false; WagonLoadV.Reset(); LogEventSeqV = 0; bLogEventsPrimedV = false; bAskToldV = false; ClearSinceV.Reset(); HeldSinceV.Reset(); HeldTickV.Reset(); BriefSinceV.Reset(); LogReopenedV = 0; PassRunSinceV.Reset(); PassAtV = 0.0; PassPlaceV.Reset(); LooseRevV = ~0ull; bLooseV = false;     // s3c: the log
+	LogV.Reset(); BasicsV = 0; BricksV = 0; bLogPrimedV = false; bResearchToldV = false; NodesOpenSeenV.Reset(); ResearchNewsV = 0; LostSinceV.Reset(); JamsV.Reset(); JamTextV.Reset(); JamAtV = 0.0; LogSettleAtV = 0.0; bLogSettledV = true; AsksV.Reset(); MetV.Reset(); AsksRevV = ~0ull; bDemandV = false; WagonLoadV.Reset(); LogEventSeqV = 0; bLogEventsPrimedV = false; bAskToldV = false; ClearSinceV.Reset(); HeldSinceV.Reset(); HeldTickV.Reset(); BriefSinceV.Reset(); LogReopenedV = 0; PassRunSinceV.Reset(); PassAtV = 0.0; PassPlaceV.Reset(); LooseRevV = ~0ull; bLooseV = false;     // s3c: the log
 	TroublesV.Reset(); GuidedCopyV = 0; bFirstDone = false; bBrickDone = false; bSteelDone = false; FirstState.Reset();     // n5-first; step 3
 	GoodsV.Reset();
 	StockV.Reset();

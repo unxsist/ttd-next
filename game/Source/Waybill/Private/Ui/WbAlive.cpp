@@ -327,6 +327,10 @@ void FWbHud::AliveDraw(float Dt)
 			const float ChipTop = P.Y - 28.0f - 6.0f;
 			const FWbRect R(FMath::RoundToFloat(P.X - Wd * 0.5f), FMath::RoundToFloat(ChipTop - 2.0f - Ht - 6.0f * WbEase::Out(FMath::Clamp(T.Age / Life, 0.0f, 1.0f))), Wd, Ht);
 			if (R.R() < 0.0f || R.X > W || R.B() < 0.0f || R.Y > H) { continue; }
+			// s3d-b (the newcomer's stills: "+4" over the log): no world tag draws over a panel (the log, a card, the bar)
+			bool bUnder = false;
+			for (const FWbRect& Pn : PrevPanes) { if (R.X < Pn.R() && R.R() > Pn.X && R.Y < Pn.B() && R.B() > Pn.Y) { bUnder = true; break; } }
+			if (bUnder) { continue; }
 			D.PushXf(FVector2f(0, 0), 1.0f, FVector2f(0, 0), A);
 			D.Fill(R, L.Card.WithA(0.88f), Ht * 0.5f);
 			D.Stroke(R, L.Edge, Ht * 0.5f, 1.0f, true);

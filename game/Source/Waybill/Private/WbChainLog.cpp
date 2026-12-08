@@ -104,6 +104,7 @@ FString FWbChain::TrainWaitReason(uint32 Train) const
 	const wbg::Core& C = Game->Core();
 	const wbg::TrainInfo I = C.train(Train);
 	if (!I.id || I.stopped) { return FString(); }
+	if (const FString* Jam = JamTextV.Find(Train)) { return *Jam; }     // s3d-b: trains that wait for each other: what frees them
 	const FString W = UTF8_TO_TCHAR(C.wait_text(Train).c_str());
 	// s3c-c (the newcomer, r30: "Train 2 runs again" ten times in 75 s while it stood in its depot): a started train still
 	// inside its depot waits there, whatever kind of wait the core gives it this tick (the line, a way out, no safe place,
@@ -157,8 +158,26 @@ void FWbChain::UpdateLog()
 	if (!bLogPrimedV)
 	{
 		bLogPrimedV = true;
+		// s3d-b (the newcomer: after a load the log showed the first step for a few seconds, and its click flew to the
+		// camp): a game that has run a while (a save) is read for a moment and a half before the log says anything
+		if (C.tick() > 300) { bLogSettledV = false; LogSettleAtV = Now + 1.5; }
+	}
+	if (!bLogSettledV)
+	{
+		if (Now < LogSettleAtV) { return; }
+		bLogSettledV = true;
 		if (bBrickDone) { BricksV = 99; }
-		if (bFirstDone || AgeV > 0) { BasicsV = 99; bResearchToldV = true; for (const FWbNode& N : NodesV) { if (N.State == EWbNodeState::Open) { NodesOpenSeenV.Add(N.CoreId); } } }
+		if (bFirstDone || AgeV > 0) { BasicsV = 99; bResearchToldV = true; }
+		else
+		{
+			// in the first line still: its present goal alone (the ones behind it are not told again)
+			const int32 At = BasicOf(G.Step);
+			if (At > 0) { BasicsV = At; FVector P; const bool bP = PlaceOfRing(0, P); if (At <= GBasicsN) { LogPut(GBasics[At].Key, GBasics[At].Goal, true, false, bP ? &P : nullptr); } }
+			bResearchToldV = At >= 7;
+		}
+		for (const FWbNode& N : NodesV) { if (N.State == EWbNodeState::Open) { NodesOpenSeenV.Add(N.CoreId); } }
+		// asks served before: the how-line is not told again
+		bAskToldV = C.asks_met() > 0 || AsksV.ContainsByPredicate([](const FWbAsk& A) { return !A.invitation; });
 	}
 
 	// ---- 1. the first line, goal by goal ----
@@ -268,11 +287,16 @@ void FWbChain::UpdateLog()
 	// the track step: where the track does not join yet
 	UpdateLooseEnd();
 
+	// ---- 3b. s3d-b: trains that wait for each other ----
+	if (Now >= JamAtV) { JamAtV = Now + 1.0; UpdateJams(Now); }
+
 	// ---- 4. every train that waits or cannot work: its reason (and its line turns done when it runs again) ----
 	for (const wbg::TrainInfo& I : C.train_infos())
 	{
 		if (!I.has_engine) { continue; }
 		const FString Kw = FString::Printf(TEXT("train_%u"), I.id);
+		// in a jam: the jam's one line says it (its own line of waiting goes)
+		if (JamTextV.Contains(I.id)) { LogV.RemoveAll([&Kw](const FWbLogLine& X) { return X.Key == Kw; }); continue; }
 		// held in its depot (started, not yet moving out): since when (TrainWaitReason says it after two seconds)
 		if (I.depot && !I.depot_moving && !I.stopped) { HeldSinceV.FindOrAdd(I.id, Now); HeldTickV.FindOrAdd(I.id, C.tick()); } else { HeldSinceV.Remove(I.id); HeldTickV.Remove(I.id); }
 		FString Why;
@@ -703,14 +727,100 @@ void FWbChain::UpdateDemandLog(double Now)
 		if (!bAskToldV)
 		{
 			bAskToldV = true;
-			LogPut(TEXT("f_ask"), FString::Printf(TEXT("Towns ask for goods and grow on them: a station at %s, and a train with %s wagons that stops there"), *TownName(A.town), *GoodWord(A.good)), false, false, bP ? &P : nullptr);
+			LogPut(TEXT("f_ask"), FString::Printf(TEXT("Towns ask for goods and grow on them, and what a train brings them is paid from the stock: a station at %s, and a train with %s wagons that stops there"), *TownName(A.town), *GoodWord(A.good)), false, false, bP ? &P : nullptr);
 		}
 	}
 	// the stock owing: said while it owes, with what it owes now
 	for (const FWbStockChip& Sc : StockV)
 	{
 		const FString Ko = FString::Printf(TEXT("owes_%d"), Sc.Good);
-		if (Sc.Owed > 0) { LogPut(Ko, FString::Printf(TEXT("The stock owes %lld %s: what the works make fills it first, building waits"), (long long)Sc.Owed, *GoodWord(Sc.Good)), false, true); }
+		if (Sc.Owed > 0) { LogPut(Ko, FString::Printf(TEXT("Deliveries took the stock below nothing: it owes %lld %s. What the works make fills it first, and building waits"), (long long)Sc.Owed, *GoodWord(Sc.Good)), false, true); }
 		else if (FWbLogLine* L = LogFind(Ko)) { if (!L->bDone) { LogDone(Ko, FString::Printf(TEXT("The stock owes no %s any more"), *GoodWord(Sc.Good))); } }
+	}
+}
+
+uint32 FWbChain::JamCure(const TArray<uint32>& Trains, bool& bOutHeadsDepot) const
+{
+	bOutHeadsDepot = false;
+	// s3d-b (the newcomer's jam, the notes of step 3d-newcomer blocking 1): the cure is tried on a copy of the game. For each
+	// train in turn: turn it round, send it to its depot, run half a minute; the first one after which none of them
+	// waits for another any more is the cure (turning alone sends a train straight back towards its goal; sending to a
+	// depot alone picks the depot ahead, through the other train). 0: neither frees them.
+	if (!Game) { return 0; }
+	const std::vector<uint8> Bytes = Game->Core().save();
+	for (uint32 X : Trains)
+	{
+		wbg::Core T;
+		if (!T.load(Bytes)) { return 0; }
+		// a train already sent to its depot keeps that order (a second press would take it back)
+		const bool bHeads = T.train(X).status == wbg::TrainStatus::HeadingDepot;
+		wbg::Cmd Turn; Turn.kind = wbg::CmdKind::TurnRound; Turn.id = X;
+		if (!T.exec(Turn).ok) { continue; }
+		if (!bHeads) { wbg::Cmd Dep; Dep.kind = wbg::CmdKind::SendToDepot; Dep.id = X; if (!T.exec(Dep).ok) { continue; } }
+		for (int32 k = 0; k < 900; ++k) { T.step(); }
+		bool bStill = false;
+		for (const wbg::Hint& H : T.hints()) { if (H.kind != 0) { continue; } for (uint32 Tr : H.trains) { bStill |= Trains.Contains(Tr); } }
+		for (uint32 Y : Trains)
+		{
+			if (Y == X) { continue; }
+			const FString W = UTF8_TO_TCHAR(T.wait_text(Y).c_str());
+			for (uint32 Z : Trains) { bStill |= W.Contains(FString::Printf(TEXT("Train %u "), Z)); }
+		}
+		if (!bStill) { bOutHeadsDepot = bHeads; return X; }
+	}
+	return 0;
+}
+
+void FWbChain::UpdateJams(double Now)
+{
+	(void)Now;
+	const wbg::Core& C = Game->Core();
+	TSet<FString> Live;
+	JamTextV.Reset();
+	for (const wbg::Hint& H : C.hints())
+	{
+		if (H.kind != 0 || H.trains.size() < 2) { continue; }
+		TArray<uint32> Trs;
+		for (uint32 Tr : H.trains) { Trs.Add(Tr); }
+		Trs.Sort();
+		FString Key = TEXT("jam");
+		for (uint32 Tr : Trs) { Key += FString::Printf(TEXT("_%u"), Tr); }
+		Live.Add(Key);
+		FJam& J = JamsV.FindOrAdd(Key);
+		J.Trains = Trs; J.Tile = FIntPoint(H.x, H.y);
+		// tried again when the map changes or one of the trains' states does (sent to a depot, turned, stopped)
+		uint64 Key2 = C.revision() * 1000003ull;
+		for (uint32 Tr : Trs) { const wbg::TrainInfo Ti = C.train(Tr); Key2 = Key2 * 31ull + uint64(Ti.status) * 7ull + (Ti.stopped ? 1ull : 0ull); }
+		if (J.Rev != Key2) { J.Rev = Key2; J.Cure = JamCure(Trs, J.bCureHeadsDepot); }
+		// the trains named: "Train 2 and train 3", "Trains 2, 3 and 5"
+		FString Names;
+		if (Trs.Num() == 2) { Names = FString::Printf(TEXT("Train %u and train %u"), Trs[0], Trs[1]); }
+		else
+		{
+			Names = TEXT("Trains ");
+			for (int32 i = 0; i < Trs.Num(); ++i)
+			{
+				if (i == 0) { Names += FString::Printf(TEXT("%u"), Trs[i]); }
+				else if (i + 1 == Trs.Num()) { Names += FString::Printf(TEXT(" and %u"), Trs[i]); }
+				else { Names += FString::Printf(TEXT(", %u"), Trs[i]); }
+			}
+		}
+		const FString Text = J.Cure && J.bCureHeadsDepot
+			? FString::Printf(TEXT("%s wait for each other on one track: turn train %u round (it is on its way to the depot already). Then build a passing loop on that line"), *Names, J.Cure)
+			: J.Cure
+			? FString::Printf(TEXT("%s wait for each other on one track: turn train %u round, then send it to the depot. Then build a passing loop on that line"), *Names, J.Cure)
+			: FString::Printf(TEXT("%s wait for each other on one track and none can go back to a depot: lay track to a depot behind one of them"), *Names);
+		for (uint32 Tr : Trs) { JamTextV.Add(Tr, Text); }
+		const FVector P = Wb::ToUE(H.x + 0.5, H.y + 0.5, Game->GetLand() ? Game->GetLand()->SurfaceLevel(H.x + 0.5, H.y + 0.5) : 0.0);
+		LogPut(Key, Text, false, true, &P);
+	}
+	// a jam gone: its line done, once
+	for (auto It = JamsV.CreateIterator(); It; ++It)
+	{
+		if (Live.Contains(It.Key())) { continue; }
+		const TArray<uint32>& Trs = It.Value().Trains;
+		FString Names = Trs.Num() == 2 ? FString::Printf(TEXT("Train %u and train %u"), Trs[0], Trs[1]) : FString(TEXT("The trains"));
+		LogDone(It.Key(), FString::Printf(TEXT("%s run again"), *Names));
+		It.RemoveCurrent();
 	}
 }

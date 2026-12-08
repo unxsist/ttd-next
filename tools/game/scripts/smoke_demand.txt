@@ -50,7 +50,7 @@ until owed 1 1 300
 speed 1
 waitsec 1
 expect owed timber 1
-expect log_has The stock owes
+expect log_has Deliveries took the stock below nothing
 action set_lang_nl
 wait 4
 jshot demand_nl_strip_owed

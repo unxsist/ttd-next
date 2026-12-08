@@ -648,6 +648,11 @@ void FWbChain::FillTroubles()
 				// elsewhere that asks for it (a served one first, else the invitation); none: it waits for the next ask
 				if (bDemandV)
 				{
+					// s3d-b (the newcomer: the warning went stale within the minute): a town on its route whose ask was just
+					// met asks again a game minute later: no trouble meanwhile
+					bool bComing = false;
+					for (uint32 S : Stations) { if (const FWbSite* Ss = StationSite(S)) { bComing |= Ss->Town && MetV.Contains(Ss->Town) && !AskOfTown(Ss->Town); } }
+					if (bComing) { continue; }
 					uint32 Cure = 0; bool bServedCure = false;
 					for (const FWbAsk& A : AsksV)
 					{

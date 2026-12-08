@@ -671,22 +671,25 @@ void FWbPanels::Train(const FWbRect& R, float& Y)
 		Y += 2 * Rr + 4.0f;
 		// s3c (M16: train 2 copied before Signalling, Start pressed three times, no reason on the screen): a train that
 		// waits says why right under its Start, in the words of the log
+		// s3d-b (the newcomer: the add-stop button moved 30 px when this line came and went): a slot of a fixed height,
+		// always there; a long reason (a jam's) takes a smaller face to fit it
 		const FString Why = Game->Chain().TrainWaitReason(T.id);
+		const float Slot = 48.0f;
+		Y += 4.0f;
 		if (!Why.IsEmpty())
 		{
-			const FWbFont Wf = D.L.Name(11.5f);
 			const FString Tr = WbT(Why);
-			TArray<FString> Words, Rows;
-			Tr.ParseIntoArray(Words, TEXT(" "));
-			FString Cur;
+			auto Wrap = [&](const FWbFont& Wf) { TArray<FString> Words, Rows; Tr.ParseIntoArray(Words, TEXT(" ")); FString Cur; for (const FString& Wd2 : Words) { const FString Try = Cur.IsEmpty() ? Wd2 : Cur + TEXT(" ") + Wd2; if (!Cur.IsEmpty() && D.TextW(Try, Wf) > Wd) { Rows.Add(Cur); Cur = Wd2; } else { Cur = Try; } } if (!Cur.IsEmpty()) { Rows.Add(Cur); } return Rows; };
 			GWbRawText = true;     // measured as it is: the pieces of a wrap are not texts of their own (no "untranslated" noise)
-			for (const FString& Wd2 : Words) { const FString Try = Cur.IsEmpty() ? Wd2 : Cur + TEXT(" ") + Wd2; if (!Cur.IsEmpty() && D.TextW(Try, Wf) > Wd) { Rows.Add(Cur); Cur = Wd2; } else { Cur = Try; } }
-			if (!Cur.IsEmpty()) { Rows.Add(Cur); }
-			Y += 4.0f;
-			for (const FString& Rw : Rows) { D.TextBox(X, Y, 15.0f, Rw, Wf, D.L.Stamp, Wd + 2.0f, 0.0f); Y += 15.0f; }
+			FWbFont Wf = D.L.Name(11.5f);
+			float Lh = 15.0f;
+			TArray<FString> Rows = Wrap(Wf);
+			if (Rows.Num() * Lh > Slot) { Wf = D.L.Name(10.0f); Rows = Wrap(Wf); Lh = FMath::Min(12.5f, Slot / FMath::Max(1, Rows.Num())); }
+			float Ly = Y;
+			for (const FString& Rw : Rows) { D.TextBox(X, Ly, Lh, Rw, Wf, D.L.Stamp, Wd + 2.0f, 0.0f); Ly += Lh; }
 			GWbRawText = false;
-			Y += 4.0f;
 		}
+		Y += Slot + 4.0f;
 		PayRow(FName(TEXT("train_clone")), X, Wd, X + Rr + 4 * Step, Y);
 	}
 	Y += 6.0f;
@@ -1938,6 +1941,10 @@ void FWbPanels::AskBlock(const FWbAgeTown& T, float X, float Wd, float& Y)
 		if (Met) { D.Stamp(X + (Boxes * (Bw + Gp) - Gp) * 0.5f, Y + Bh * 0.5f, 34.0f, 0.9f); }
 		Hint(FWbRect(X, Y, Wd, Bh), TEXT("ask_boxes"), FString::Printf(TEXT("One box a wagon-load (%d)"), Load));
 		Y += Bh + 8.0f;
+		// s3d-b (the newcomer learned only from the stock's red mark that a delivery costs): what it costs, in one line
+		Pic(Gd->Picture, FWbRect(X, Y - 2.0f, 22.0f, 22.0f), 1.0f, true);
+		D.TextBox(X + 28.0f, Y, 18.0f, FString::Printf(TEXT("Paid from the stock: %s %s"), *FWbDraw::Num(Amount), *Gd->Name.ToLower()), D.L.Name(12.0f), D.L.Ink2, Wd - 28.0f, 0.0f);
+		Y += 24.0f;
 	}
 	// what it gives: the houses and "+6"; the class's picture when the gift brings the next class (its landmark)
 	{

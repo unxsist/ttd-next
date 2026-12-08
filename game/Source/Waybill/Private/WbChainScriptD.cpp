@@ -64,6 +64,22 @@ bool FWbChain::ScriptExpectD(const TArray<FString>& A, bool& bOk, FString& Found
 		for (const wbg::DepotView& Dv : C.depots()) { Found += FString::Printf(TEXT("{depot %u %d,%d exit %d} "), Dv.id, Dv.x, Dv.y, int32(Dv.exit)); }
 		return true;
 	}
+	if (W == TEXT("trains_dump"))     // expect trains_dump: every train (status, wait, its order now, its orders) and the core's hints
+	{
+		bOk = true;
+		for (const wbg::TrainInfo& Ti : C.train_infos())
+		{
+			FString Od;
+			for (const wbg::Order& O : C.orders(Ti.id)) { Od += FString::Printf(TEXT("%s%u,"), O.kind == wbg::OrderKind::Depot ? TEXT("d") : TEXT("s"), O.target); }
+			Found += FString::Printf(TEXT("[train %u status %d stopped %d depot %u order %d/%d (%s) wait '%s' lost %d] "), Ti.id, int32(Ti.status), Ti.stopped ? 1 : 0, Ti.depot, Ti.current_order, Ti.order_count, *Od, UTF8_TO_TCHAR(C.wait_text(Ti.id).c_str()), Ti.lost ? 1 : 0);
+		}
+		for (const wbg::Hint& H : C.hints())
+		{
+			FString Tr; for (uint32 X : H.trains) { Tr += FString::Printf(TEXT("%u,"), X); }
+			Found += FString::Printf(TEXT("{hint %d trains %s at %d,%d fix %d %d,%d: %s} "), int32(H.kind), *Tr, H.x, H.y, H.has_fix ? 1 : 0, H.fix_x, H.fix_y, UTF8_TO_TCHAR(H.text.c_str()));
+		}
+		return true;
+	}
 	if (W == TEXT("towns_dump"))     // expect towns_dump: every town (id, name, centre, bounds, houses, room, waits, gift left)
 	{
 		bOk = true;

@@ -20,11 +20,11 @@ nl: {1} groeit niet meer: het wacht op {2}
 en: {1} grows again
 nl: {1} groeit weer
 
-en: Towns ask for goods and grow on them: a station at {1}, and a train with {2} wagons that stops there
-nl: Plaatsen vragen goederen en groeien ervan: een station in {1}, en een trein met wagons voor {2} die daar stopt
+en: Towns ask for goods and grow on them, and what a train brings them is paid from the stock: a station at {1}, and a train with {2} wagons that stops there
+nl: Plaatsen vragen goederen en groeien ervan, en wat een trein hun brengt betaalt de voorraad: een station in {1}, en een trein met wagons voor {2} die daar stopt
 
-en: The stock owes {1#} {2}: what the works make fills it first, building waits
-nl: De voorraad is {1} {2} schuldig: wat de bedrijven maken vult dat eerst aan, bouwen wacht
+en: Deliveries took the stock below nothing: it owes {1#} {2}. What the works make fills it first, and building waits
+nl: Leveringen brachten de voorraad onder nul: hij is {1} {2} schuldig. Wat de bedrijven maken vult dat eerst aan, en bouwen wacht
 
 en: The stock owes {1#} {2}: building waits until the works fill it
 nl: De voorraad is {1} {2} schuldig: bouwen wacht tot de bedrijven dat aanvullen
@@ -76,3 +76,71 @@ nl: {1} heeft weer grond om op te bouwen
 
 en: No land left to build on: track or a station hems it in
 nl: Geen grond meer om op te bouwen: spoor of een station sluit het in
+
+# s3d-b (the newcomer's report, the notes of step 3d-newcomer): the jam, what a delivery costs
+en: Train {1#} and train {2#} wait for each other on one track: turn train {3#} round, then send it to the depot. Then build a passing loop on that line
+nl: Trein {1} en trein {2} wachten op elkaar op één spoor: keer trein {3} om en stuur hem dan naar de remise. Bouw daarna een wisselspoor op die lijn
+
+en: Train {1#} and train {2#} wait for each other on one track and none can go back to a depot: lay track to a depot behind one of them
+nl: Trein {1} en trein {2} wachten op elkaar op één spoor en geen van beide kan terug naar een remise: leg spoor naar een remise achter een van hen
+
+en: Train {1#} and train {2#} run again
+nl: Trein {1} en trein {2} rijden weer
+
+en: Paid from the stock: {1#} {2}
+nl: De voorraad betaalt: {1} {2}
+
+# s3d-b, for the core (not yet built): a station whose reach holds a works or a source and few houses is named after it,
+# "<town> <kind>" in English; the game shows the kind word in Dutch (as East, West ...)
+en: {1} Camp
+nl: {1} Kamp
+
+en: {1} Sawmill
+nl: {1} Zagerij
+
+en: {1} Coal Pit
+nl: {1} Kolenmijn
+
+en: {1} Ore Mine
+nl: {1} Ertsmijn
+
+en: {1} Ironworks
+nl: {1} IJzerfabriek
+
+en: {1} Clay Pit
+nl: {1} Kleiput
+
+en: {1} Brickworks
+nl: {1} Steenfabriek
+
+en: {1} Steelworks
+nl: {1} Staalfabriek
+
+en: {1} Oil Well
+nl: {1} Oliebron
+
+en: {1} Refinery
+nl: {1} Raffinaderij
+
+en: {1} Cement Works
+nl: {1} Cementfabriek
+
+en: Train {1#} and train {2#} wait for each other on one track: turn train {3#} round (it is on its way to the depot already). Then build a passing loop on that line
+nl: Trein {1} en trein {2} wachten op elkaar op één spoor: keer trein {3} om (hij is al op weg naar de remise). Bouw daarna een wisselspoor op die lijn
+
+
+# s3d-b: a jam of three trains or more ("Trains 2, 3 and 5"), its names a hole of their own
+en: Trains {1} wait for each other on one track: turn train {2#} round, then send it to the depot. Then build a passing loop on that line
+nl: Treinen {1} wachten op elkaar op één spoor: keer trein {2} om en stuur hem dan naar de remise. Bouw daarna een wisselspoor op die lijn
+
+en: Trains {1} wait for each other on one track: turn train {2#} round (it is on its way to the depot already). Then build a passing loop on that line
+nl: Treinen {1} wachten op elkaar op één spoor: keer trein {2} om (hij is al op weg naar de remise). Bouw daarna een wisselspoor op die lijn
+
+en: Trains {1} wait for each other on one track and none can go back to a depot: lay track to a depot behind one of them
+nl: Treinen {1} wachten op elkaar op één spoor en geen van hen kan terug naar een remise: leg spoor naar een remise achter een van hen
+
+en: {1} and {2#}
+nl: {1} en {2}
+
+en: The trains run again
+nl: De treinen rijden weer

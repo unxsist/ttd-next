@@ -128,3 +128,19 @@ nl: {1} Cementfabriek
 en: Train {1#} and train {2#} wait for each other on one track: turn train {3#} round (it is on its way to the depot already). Then build a passing loop on that line
 nl: Trein {1} en trein {2} wachten op elkaar op één spoor: keer trein {3} om (hij is al op weg naar de remise). Bouw daarna een wisselspoor op die lijn
 
+
+# s3d-b: a jam of three trains or more ("Trains 2, 3 and 5"), its names a hole of their own
+en: Trains {1} wait for each other on one track: turn train {2#} round, then send it to the depot. Then build a passing loop on that line
+nl: Treinen {1} wachten op elkaar op één spoor: keer trein {2} om en stuur hem dan naar de remise. Bouw daarna een wisselspoor op die lijn
+
+en: Trains {1} wait for each other on one track: turn train {2#} round (it is on its way to the depot already). Then build a passing loop on that line
+nl: Treinen {1} wachten op elkaar op één spoor: keer trein {2} om (hij is al op weg naar de remise). Bouw daarna een wisselspoor op die lijn
+
+en: Trains {1} wait for each other on one track and none can go back to a depot: lay track to a depot behind one of them
+nl: Treinen {1} wachten op elkaar op één spoor en geen van hen kan terug naar een remise: leg spoor naar een remise achter een van hen
+
+en: {1} and {2#}
+nl: {1} en {2}
+
+en: The trains run again
+nl: De treinen rijden weer
